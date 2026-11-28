@@ -9,13 +9,7 @@ In this document, "decision 13 of the architecture" refers to the [decisions of 
 
 1. **Database:** PostgreSQL with TimescaleDB (decision 13 of the architecture). Done on 2026-11-21 ([#2252](https://github.com/simonknittel/sam/pull/2252)).
 2. **Foundation and Log Analyzer:** the relay service, the browser runtime with the log file connector, and the Log Analyzer as a control UI. Done on 2026-11-26.
-3. **Desktop companion with the log file connector:**
-   - The repository of the desktop companion (decision 32 of the architecture), the export of the shared definitions in SAM, and the sync of the definitions into the repository of the desktop companion.
-   - The changes of the OAuth server (see [Changes of existing parts](#changes-of-existing-parts)), the connection token for the desktop companion, the runtime kind of the desktop companion, and the version 2 of the protocol with the read of the own entry keys.
-   - The Rust program with GPUI (decision 33 of the architecture) for Windows and Linux: the native OAuth client, the onboarding (the sign-in and the Star Citizen folder), the channel client, the log file connector (`log_entries`) for all environment folders, the local access layer with the upload of older entries, the tray icon and the start with the operating system.
-   - The game environment (for example LIVE or PTU) and the build number of each log entry, from the header of its log file, in both runtimes, and their column in the Log Analyzer (decision 17 of the architecture).
-   - In the sharing popover, the tab "Runtimes" with one sub-tab for each runtime (see [Sharing popover](./README.md#sharing-popover)). The sub-tab of the desktop companion tells that the program comes soon, and shows the connected desktop companions and the sign-ins of the owner.
-   - No distribution of the program, and no entry in the changelog.
+3. **Desktop companion with the log file connector:** the desktop companion as a program for the owner only (decision 32 of the architecture), version 2 of the protocol, and the game environment and the build number of each log entry. Done on 2026-11-28 (`release-1485`).
 4. **gRPC connector, states and lineup status:**
    - First, an estimate of the sizes: the connections, the messages and the rows of the history for each day.
    - The relay for states, the current state and the history in TimescaleDB: the first hypertable, and the changes of the mirror scripts for hypertables (see [Mirror the database](../mirror-database.md)).
@@ -33,10 +27,3 @@ In this document, "decision 13 of the architecture" refers to the [decisions of 
    - In SAM: the download in the sub-tab of the desktop companion, the matrix of the start tab, the guides and an entry in the changelog.
 6. **Actions:** the down channel, the action lifecycle, "ask each time", the action log, and the first action through the gRPC interface.
 7. **AI agents:** the MCP read tools first, the action tool later.
-
-## Changes of existing parts
-
-- **OAuth server:** today, it issues tokens only for the MCP server. The audience is the URL of the MCP server, `mcp` is the only scope, and the consent and the token endpoint require `mcp;use`. Step 3 adds the Remote Control Program as a resource with its own audience and scope, a consent with `remoteControlProgram;use`, and the Client ID Metadata Document of the desktop companion (see [Desktop companion](./README.md#desktop-companion) and decision 35 of the architecture). The Unleash flag `DisableMcpServer` then stops only the MCP resource, and `DisableRemoteControlProgram` stops the resource of the Remote Control Program.
-- **The app KI-Agenten:** it lists the OAuth grants of the user. From step 3, it lists only the grants of the MCP server. The sub-tab of the desktop companion in the sharing popover lists the grants of the desktop companion.
-- **Ban:** today, a ban closes the connections of Soketi and of the wiki editor. Step 2 adds the connections of the relay service.
-- **Permissions:** the existing permissions do not change. No migration gives `remoteControlProgram;use` to roles: the admins assign it.
