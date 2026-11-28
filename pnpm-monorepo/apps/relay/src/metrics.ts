@@ -49,11 +49,17 @@ const UPLOAD_DURATION_BUCKET_BOUNDARIES_SECONDS = [
 export const createRelayMetrics = () => {
   const meter = metrics.getMeter("sam-relay");
 
+  const openConnections = meter.createUpDownCounter("sam.relay.connections", {
+    unit: "{connection}",
+    description: "The open runtime connections (after the welcome)",
+  });
+  // OpenTelemetry exports only an instrument with a recorded value. With the
+  // 0 at the start, the metrics of the relay service exist from the first
+  // export, also before the first connection after a restart.
+  openConnections.add(0);
+
   return {
-    openConnections: meter.createUpDownCounter("sam.relay.connections", {
-      unit: "{connection}",
-      description: "The open runtime connections (after the welcome)",
-    }),
+    openConnections,
     messages: meter.createCounter("sam.relay.messages", {
       unit: "{message}",
       description:
