@@ -479,11 +479,15 @@ test("the sign-up lifecycle: sign up with comment, edit, cancel, re-sign-up", as
   await expect(participationState("Zugesagt")).toBeVisible();
 
   await page.goto(`/app/events/${event.id}/participants`);
-  await expect(page.getByText("Teilnehmer (1)")).toBeVisible();
+  await expect(
+    page.getByText("Teilnehmer (1)").filter({ visible: true }),
+  ).toBeVisible();
   await expect(
     page.getByRole("link", { name: "anmelder", exact: true }),
   ).toBeVisible();
-  await expect(page.getByText("Bringe Snacks mit")).toBeVisible();
+  await expect(
+    page.getByText("Bringe Snacks mit").filter({ visible: true }),
+  ).toBeVisible();
   await expect(
     page.getByRole("link", { name: "anmelde-orga", exact: true }),
   ).toBeVisible();
@@ -512,7 +516,9 @@ test("the sign-up lifecycle: sign up with comment, edit, cancel, re-sign-up", as
 
   await page.goto(`/app/events/${event.id}`);
   await waitForAppShellHydration(page);
-  await expect(page.getByText("Sanitäter")).toBeVisible();
+  await expect(
+    page.getByText("Sanitäter").filter({ visible: true }),
+  ).toBeVisible();
 
   await page.getByRole("button", { name: "Abmelden", exact: true }).click();
   await page
@@ -545,10 +551,16 @@ test("the sign-up lifecycle: sign up with comment, edit, cancel, re-sign-up", as
     page.getByText("Angemeldet", { exact: true }).first(),
   ).toBeVisible();
   await expect(
-    page.getByText("Bringe Snacks mit", { exact: true }),
+    page
+      .getByText("Bringe Snacks mit", { exact: true })
+      .filter({ visible: true }),
   ).toBeVisible();
-  await expect(page.getByText("Kommentar aktualisiert")).toBeVisible();
-  await expect(page.getByText("Abgemeldet", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("Kommentar aktualisiert").filter({ visible: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Abgemeldet", { exact: true }).filter({ visible: true }),
+  ).toBeVisible();
 
   const affectedCell = page
     .getByRole("row")
