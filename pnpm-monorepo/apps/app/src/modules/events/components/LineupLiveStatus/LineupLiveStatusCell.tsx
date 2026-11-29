@@ -11,7 +11,7 @@ import { FaSkull, FaUser } from "react-icons/fa6";
 import {
   getPersonSeverity,
   getShipSeverity,
-  LiveStatusSeverity,
+  isDead,
 } from "../../utils/lineupLiveStatus";
 import { LineupLiveStatusDetails } from "./LineupLiveStatusDetails";
 import { useLineupLiveStatus } from "./LineupLiveStatusProvider";
@@ -74,8 +74,7 @@ const getPersonIcon = (vitals: CurrentStateView<CapabilityId.PlayerVitals>) => {
       const severity = getPersonSeverity(vitals.state.value);
 
       return {
-        // Only a health of 0 gives the severity High
-        icon: severity === LiveStatusSeverity.High ? FaSkull : FaUser,
+        icon: isDead(vitals.state.value) ? FaSkull : FaUser,
         className: LIVE_STATUS_SEVERITY_CLASS_NAMES[severity],
         text: PERSON_SEVERITY_TEXTS[severity],
       };

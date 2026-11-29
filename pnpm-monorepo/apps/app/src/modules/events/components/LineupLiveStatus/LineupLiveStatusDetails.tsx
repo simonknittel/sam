@@ -17,6 +17,8 @@ import type { ReactNode } from "react";
 import {
   getCountermeasureSeverities,
   getVitalSeverities,
+  HEART_RATE_DECIMALS,
+  STAT_DECIMALS,
   type LiveStatusSeverity,
   type ShipVehicle,
 } from "../../utils/lineupLiveStatus";
@@ -46,7 +48,7 @@ const formatRatio = (format: Formatter, ratio: number) =>
   format.number(ratio, { style: "percent", maximumFractionDigits: 0 });
 
 const formatStat = (format: Formatter, { current, maximum }: StatValue) =>
-  `${formatNumber(format, current, 1)} / ${formatNumber(format, maximum, 1)}`;
+  `${formatNumber(format, current, STAT_DECIMALS)} / ${formatNumber(format, maximum, STAT_DECIMALS)}`;
 
 /** The oxygen has the maximum 1, thus the ratio is easier to read */
 const formatStatRatio = (format: Formatter, { current, maximum }: StatValue) =>
@@ -281,7 +283,7 @@ const PersonValues = ({ vitals, isStale }: PersonValuesProps) => {
         field={LiveStatusField.HeartRate}
         severity={severities?.heartRate}
       >
-        {formatNumber(format, vitals.heart_rate, 0)} bpm
+        {formatNumber(format, vitals.heart_rate, HEART_RATE_DECIMALS)} bpm
       </ValueRow>
       <ValueRow field={LiveStatusField.Gravity}>
         {formatNumber(format, vitals.gravity, 2)} g

@@ -10,6 +10,7 @@ import {
   getPersonSeverity,
   getShipSeverity,
   getVitalSeverities,
+  isDead,
   LiveStatusSeverity,
   type VitalSeverities,
 } from "./lineupLiveStatus";
@@ -194,32 +195,47 @@ describe("the severities of the vitals", () => {
       severities: { bodyTemperature: LiveStatusSeverity.Low },
       person: LiveStatusSeverity.Low,
     },
-    // The pulse has no effect on the person icon
+    // The pulse has no effect on the person icon. The popover shows it
+    // without decimals, and the limits compare the shown value.
     {
-      name: "pulse 89.9",
-      change: { heart_rate: 89.9 },
+      name: "pulse 89.4 (shown as 89)",
+      change: { heart_rate: 89.4 },
       severities: {},
       person: LiveStatusSeverity.None,
     },
     {
-      name: "pulse 90",
-      change: { heart_rate: 90 },
+      name: "pulse 89.5 (shown as 90)",
+      change: { heart_rate: 89.5 },
       severities: { heartRate: LiveStatusSeverity.Low },
       person: LiveStatusSeverity.None,
     },
     {
-      name: "pulse 169.9",
-      change: { heart_rate: 169.9 },
+      name: "pulse 169.4 (shown as 169)",
+      change: { heart_rate: 169.4 },
       severities: { heartRate: LiveStatusSeverity.Low },
       person: LiveStatusSeverity.None,
     },
     {
-      name: "pulse 170",
-      change: { heart_rate: 170 },
+      name: "pulse 169.5 (shown as 170)",
+      change: { heart_rate: 169.5 },
       severities: { heartRate: LiveStatusSeverity.High },
       person: LiveStatusSeverity.None,
     },
     ...SUPPLY_CASES,
+    // The popover shows the hunger and the thirst with one decimal
+    {
+      name: "thirst 9.96 (shown as 10)",
+      change: { thirst: { current: 9.96, maximum: 100 } },
+      severities: { thirst: LiveStatusSeverity.Medium },
+      person: LiveStatusSeverity.Low,
+    },
+    // A missing value has the maximum 0 (proto3 omits it)
+    {
+      name: "hunger without a maximum",
+      change: { hunger: { current: 0, maximum: 0 } },
+      severities: {},
+      person: LiveStatusSeverity.None,
+    },
     {
       name: "critical health with low oxygen",
       change: {
@@ -290,6 +306,22 @@ describe("the person icon", () => {
       expect(getPersonSeverity(vitals)).toBe(person);
     },
   );
+
+  test("only a health of 0 is dead", () => {
+    expect(
+      isDead({ ...HEALTHY_VITALS, health: { current: 0, maximum: 100 } }),
+    ).toBe(true);
+    expect(
+      isDead({ ...HEALTHY_VITALS, health: { current: 0.1, maximum: 100 } }),
+    ).toBe(false);
+    expect(
+      isDead({
+        ...HEALTHY_VITALS,
+        health: { current: 100, maximum: 100 },
+        hunger: { current: 0, maximum: 100 },
+      }),
+    ).toBe(false);
+  });
 });
 
 /** The pilot seat of an Aegis Tiburon in flight (recordings of 2026-11-29) */

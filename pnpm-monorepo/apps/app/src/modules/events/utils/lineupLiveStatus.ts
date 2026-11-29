@@ -65,6 +65,19 @@ const EMPTY_SUPPLY = 10;
 /** The decoys or the noise: below this count yellow, at 0 red */
 const LOW_COUNTERMEASURE_COUNT = 3;
 
+/**
+ * The popover shows the pulse with no decimal and a value with a maximum
+ * with one decimal. The limits compare the shown value, thus a pulse of 89.6
+ * ("90") is yellow.
+ */
+export const HEART_RATE_DECIMALS = 0;
+export const STAT_DECIMALS = 1;
+
+const round = (value: number, decimals: number) => {
+  const factor = 10 ** decimals;
+  return Math.round(value * factor) / factor;
+};
+
 /** Null when the maximum is 0, because then the ratio has no meaning */
 const getRatio = ({ current, maximum }: StatValue) =>
   maximum > 0 ? current / maximum : null;
@@ -102,23 +115,35 @@ const getHealthSeverity = ({ current }: StatValue) => {
 };
 
 const getHeartRateSeverity = (heartRate: number) => {
-  if (heartRate >= DANGEROUS_HEART_RATE) return LiveStatusSeverity.High;
-  if (heartRate >= ELEVATED_HEART_RATE) return LiveStatusSeverity.Low;
+  const shownHeartRate = round(heartRate, HEART_RATE_DECIMALS);
+  if (shownHeartRate >= DANGEROUS_HEART_RATE) return LiveStatusSeverity.High;
+  if (shownHeartRate >= ELEVATED_HEART_RATE) return LiveStatusSeverity.Low;
   return LiveStatusSeverity.None;
 };
 
+/**
+ * The shown hunger or thirst. Null without a maximum: proto3 omits a missing
+ * value, which then has the maximum 0, like the oxygen.
+ */
+const getShownSupply = ({ current, maximum }: StatValue) =>
+  maximum > 0 ? round(current, STAT_DECIMALS) : null;
+
 /** The hunger or the thirst in the popover */
-const getSupplySeverity = ({ current }: StatValue) => {
-  if (current < EMPTY_SUPPLY) return LiveStatusSeverity.High;
-  if (current < VERY_LOW_SUPPLY) return LiveStatusSeverity.Medium;
-  if (current < LOW_SUPPLY) return LiveStatusSeverity.Low;
+const getSupplySeverity = (supply: StatValue) => {
+  const shownSupply = getShownSupply(supply);
+  if (shownSupply === null) return LiveStatusSeverity.None;
+  if (shownSupply < EMPTY_SUPPLY) return LiveStatusSeverity.High;
+  if (shownSupply < VERY_LOW_SUPPLY) return LiveStatusSeverity.Medium;
+  if (shownSupply < LOW_SUPPLY) return LiveStatusSeverity.Low;
   return LiveStatusSeverity.None;
 };
 
 /** The effect of the hunger or of the thirst on the person icon */
-const getSupplyPersonSeverity = ({ current }: StatValue) => {
-  if (current < EMPTY_SUPPLY) return LiveStatusSeverity.Medium;
-  if (current < VERY_LOW_SUPPLY) return LiveStatusSeverity.Low;
+const getSupplyPersonSeverity = (supply: StatValue) => {
+  const shownSupply = getShownSupply(supply);
+  if (shownSupply === null) return LiveStatusSeverity.None;
+  if (shownSupply < EMPTY_SUPPLY) return LiveStatusSeverity.Medium;
+  if (shownSupply < VERY_LOW_SUPPLY) return LiveStatusSeverity.Low;
   return LiveStatusSeverity.None;
 };
 
@@ -147,9 +172,15 @@ export const getVitalSeverities = (
 });
 
 /**
+ * A health of 0. The game interface gives no "downed" yet, thus it includes
+ * it. The person icon is then a skull.
+ */
+export const isDead = (vitals: PlayerVitalsValue) => vitals.health.current <= 0;
+
+/**
  * The person icon has the worst severity of the effects of the values. The
  * hunger and the thirst have their own limits for the icon, and the pulse
- * has no effect. Only a health of 0 gives High: the icon is then a skull.
+ * has no effect. Only a health of 0 gives High.
  */
 export const getPersonSeverity = (
   vitals: PlayerVitalsValue,
@@ -191,7 +222,7 @@ export const getCountermeasureSeverities = ({
 });
 
 /** The ship icon is yellow when one kind of countermeasures is used up */
-export type ShipSeverity = ReturnType<typeof getLimitSeverity>;
+export type ShipSeverity = LiveStatusSeverity.None | LiveStatusSeverity.Low;
 
 /**
  * The severity of the ship icon. Null without countermeasures (a seat that
