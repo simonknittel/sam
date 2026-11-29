@@ -1,27 +1,39 @@
 import { CurrentStateStatus } from "@/modules/remote-control-program/consumer/currentStates";
-import { GameLocomotion } from "@sam-monorepo/domain";
+import { GameLocomotion, GameMasterModeLamp } from "@sam-monorepo/domain";
 import type { IconType } from "react-icons";
 import {
   FaArrowsUpDownLeftRight,
   FaBolt,
+  FaBurst,
   FaChair,
   FaCloudSun,
+  FaCrosshairs,
   FaDroplet,
+  FaFireFlameSimple,
   FaGasPump,
   FaGaugeHigh,
   FaGaugeSimple,
   FaHeart,
   FaHeartPulse,
+  FaLightbulb,
+  FaLinkSlash,
   FaLungs,
   FaMountain,
   FaPersonWalking,
+  FaPowerOff,
   FaRocket,
+  FaShieldHalved,
+  FaSliders,
   FaTemperatureHalf,
   FaUtensils,
+  FaWaveSquare,
   FaWeightHanging,
   FaWind,
 } from "react-icons/fa6";
-import { VitalLevel } from "../../utils/lineupLiveStatus";
+import {
+  LiveStatusLevel,
+  type CountermeasureLevel,
+} from "../../utils/lineupLiveStatus";
 
 /**
  * The ship of the cell and of the popover: the icon of the org fleet in the
@@ -49,6 +61,15 @@ export enum LiveStatusField {
   Boost = "boost",
   GLoad = "g_load",
   AltitudeAboveGround = "altitude_above_ground",
+  Decoys = "decoys",
+  Noise = "noise",
+  MainPower = "main_power",
+  ThrusterPower = "thruster_power",
+  WeaponPower = "weapon_power",
+  ShieldPower = "shield_power",
+  Lights = "lights",
+  Decoupled = "decoupled",
+  MasterMode = "master_mode",
 }
 
 interface LiveStatusFieldLabel {
@@ -93,6 +114,18 @@ export const LIVE_STATUS_FIELD_LABELS: Readonly<
     label: "Höhe über Grund",
     icon: FaMountain,
   },
+  [LiveStatusField.Decoys]: { label: "Decoys", icon: FaBurst },
+  [LiveStatusField.Noise]: { label: "Noise", icon: FaWaveSquare },
+  [LiveStatusField.MainPower]: { label: "Energie", icon: FaPowerOff },
+  [LiveStatusField.ThrusterPower]: {
+    label: "Triebwerke",
+    icon: FaFireFlameSimple,
+  },
+  [LiveStatusField.WeaponPower]: { label: "Waffen", icon: FaCrosshairs },
+  [LiveStatusField.ShieldPower]: { label: "Schilde", icon: FaShieldHalved },
+  [LiveStatusField.Lights]: { label: "Beleuchtung", icon: FaLightbulb },
+  [LiveStatusField.Decoupled]: { label: "Entkoppelt", icon: FaLinkSlash },
+  [LiveStatusField.MasterMode]: { label: "Modus", icon: FaSliders },
 };
 
 /** The statuses without a value, which the popover shows instead of the values */
@@ -112,22 +145,37 @@ export const STATUS_WITHOUT_VALUE_TEXTS: Readonly<
 };
 
 /** The texts for screen readers of the person icon */
-export const PERSON_LEVEL_TEXTS: Readonly<Record<VitalLevel, string>> = {
-  [VitalLevel.Normal]: "Vitalwerte in Ordnung",
-  [VitalLevel.Impaired]: "Vitalwerte auffällig",
-  [VitalLevel.Critical]: "Gesundheit kritisch",
-  [VitalLevel.Dead]: "Tot",
+export const PERSON_LEVEL_TEXTS: Readonly<Record<LiveStatusLevel, string>> = {
+  [LiveStatusLevel.Normal]: "Vitalwerte in Ordnung",
+  [LiveStatusLevel.Impaired]: "Vitalwerte auffällig",
+  [LiveStatusLevel.Critical]: "Gesundheit kritisch",
+  [LiveStatusLevel.Dead]: "Tot",
 };
 
 /** The texts for screen readers of a colored value of the popover */
-export const VALUE_LEVEL_TEXTS: Readonly<Record<VitalLevel, string>> = {
-  [VitalLevel.Normal]: "in Ordnung",
-  [VitalLevel.Impaired]: "auffällig",
-  [VitalLevel.Critical]: "kritisch",
-  [VitalLevel.Dead]: "tot",
+export const VALUE_LEVEL_TEXTS: Readonly<Record<LiveStatusLevel, string>> = {
+  [LiveStatusLevel.Normal]: "in Ordnung",
+  [LiveStatusLevel.Impaired]: "auffällig",
+  [LiveStatusLevel.Critical]: "kritisch",
+  [LiveStatusLevel.Dead]: "tot",
 };
 
 export const STALE_PERSON_TEXT = "Vitalwerte veraltet";
+
+/** The texts for screen readers of the color of the ship icon */
+export const SHIP_LEVEL_TEXTS: Readonly<Record<CountermeasureLevel, string>> = {
+  [LiveStatusLevel.Normal]: "Countermeasures vorhanden",
+  [LiveStatusLevel.Impaired]: "Countermeasures leer",
+};
+
+/** The values of the game that the recordings show. Each other value shows as a number. */
+const MASTER_MODE_TEXTS: ReadonlyMap<number, string> = new Map([
+  [GameMasterModeLamp.Scm, "SCM"],
+  [GameMasterModeLamp.Nav, "NAV"],
+]);
+
+export const formatMasterMode = (masterModeLamp: number) =>
+  MASTER_MODE_TEXTS.get(masterModeLamp) ?? `Unbekannt (${masterModeLamp})`;
 
 /**
  * The values of the game that the recordings show. The schema accepts each

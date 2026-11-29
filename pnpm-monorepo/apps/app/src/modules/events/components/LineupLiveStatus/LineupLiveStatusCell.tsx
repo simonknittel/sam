@@ -8,19 +8,40 @@ import {
 import { CapabilityId } from "@sam-monorepo/domain";
 import clsx from "clsx";
 import { FaUser } from "react-icons/fa6";
-import { getPersonLevel } from "../../utils/lineupLiveStatus";
+import {
+  getPersonLevel,
+  getShipLevel,
+  type ShipVehicle,
+} from "../../utils/lineupLiveStatus";
 import { LineupLiveStatusDetails } from "./LineupLiveStatusDetails";
 import { useLineupLiveStatus } from "./LineupLiveStatusProvider";
+import { LIVE_STATUS_LEVEL_CLASS_NAMES } from "./liveStatusLevelClassNames";
 import {
   LINEUP_SHIP_ICON,
   PERSON_LEVEL_TEXTS,
+  SHIP_LEVEL_TEXTS,
   STALE_PERSON_TEXT,
   STATUS_WITHOUT_VALUE_TEXTS,
 } from "./liveStatusTexts";
-import { VITAL_LEVEL_CLASS_NAMES } from "./vitalLevelClassNames";
 
 /** Without readable live data, or with a stale value */
 const GREY_ICON_CLASS_NAME = "text-neutral-600";
+
+/** A ship without a level, for example in a seat without countermeasures */
+const NEUTRAL_ICON_CLASS_NAME = "text-neutral-300";
+
+/** The countermeasures give the color of the ship icon */
+const getShipIcon = (vehicle: ShipVehicle) => {
+  const level = getShipLevel(vehicle);
+  const shipText = `im Schiff: ${vehicle.class_name}`;
+
+  return level === null
+    ? { className: NEUTRAL_ICON_CLASS_NAME, text: shipText }
+    : {
+        className: LIVE_STATUS_LEVEL_CLASS_NAMES[level],
+        text: `${shipText}, ${SHIP_LEVEL_TEXTS[level]}`,
+      };
+};
 
 const getPersonIcon = (vitals: CurrentStateView<CapabilityId.PlayerVitals>) => {
   switch (vitals.status) {
@@ -28,7 +49,7 @@ const getPersonIcon = (vitals: CurrentStateView<CapabilityId.PlayerVitals>) => {
       const level = getPersonLevel(vitals.state.value);
 
       return {
-        className: VITAL_LEVEL_CLASS_NAMES[level],
+        className: LIVE_STATUS_LEVEL_CLASS_NAMES[level],
         text: PERSON_LEVEL_TEXTS[level],
       };
     }
@@ -56,8 +77,9 @@ interface Props {
 
 /**
  * The live status of the citizen of a position: the person icon with the
- * color of the vitals, and the neutral ship icon while the citizen sits in
- * a powered ship. The popover shows the values.
+ * color of the vitals, and the ship icon with the color of the
+ * countermeasures while the citizen sits in a powered ship. The popover
+ * shows the values.
  */
 export const LineupLiveStatusCell = ({ citizen }: Props) => {
   const { getState, now } = useLineupLiveStatus();
@@ -65,11 +87,12 @@ export const LineupLiveStatusCell = ({ citizen }: Props) => {
   const ship = getState(citizen.id, CapabilityId.ShipStatus);
 
   const personIcon = getPersonIcon(vitals);
-  // LIVE 4.10.3 supplies no hull health, thus the ship icon has no color
+  // A stale ship status shows no ship icon
   const vehicle =
     ship.status === CurrentStateStatus.Current
       ? ship.state.value.vehicle
       : null;
+  const shipIcon = vehicle && getShipIcon(vehicle);
 
   return (
     <PopoverBaseUI
@@ -81,8 +104,8 @@ export const LineupLiveStatusCell = ({ citizen }: Props) => {
         <>
           {/* One text, because the browser adds a space between the items of a flex container */}
           <span className="sr-only">
-            {vehicle
-              ? `${personIcon.text}, im Schiff: ${vehicle.class_name}`
+            {shipIcon
+              ? `${personIcon.text}, ${shipIcon.text}`
               : personIcon.text}
           </span>
 
@@ -91,8 +114,11 @@ export const LineupLiveStatusCell = ({ citizen }: Props) => {
             className={clsx("size-5", personIcon.className)}
           />
 
-          {vehicle && (
-            <LINEUP_SHIP_ICON aria-hidden className="size-5 text-neutral-300" />
+          {shipIcon && (
+            <LINEUP_SHIP_ICON
+              aria-hidden
+              className={clsx("size-5", shipIcon.className)}
+            />
           )}
         </>
       }

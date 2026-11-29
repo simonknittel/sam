@@ -1,4 +1,8 @@
-import type { PlayerVitalsValue, StatValue } from "@sam-monorepo/domain";
+import type {
+  PlayerVitalsValue,
+  ShipStatusValue,
+  StatValue,
+} from "@sam-monorepo/domain";
 
 /**
  * The derivations of the lineup status (see "Lineup status" of
@@ -7,10 +11,11 @@ import type { PlayerVitalsValue, StatValue } from "@sam-monorepo/domain";
  */
 
 /**
- * The level of a vital value and of the person icon, from the best to the
- * worst. The order of the members is the order of the levels.
+ * The level of a value with a limit, of the person icon and of the ship
+ * icon, from the best to the worst. The order of the members is the order of
+ * the levels.
  */
-export enum VitalLevel {
+export enum LiveStatusLevel {
   /** Green */
   Normal = "normal",
   /** Yellow */
@@ -24,7 +29,7 @@ export enum VitalLevel {
   Dead = "dead",
 }
 
-const VITAL_LEVEL_ORDER = Object.values(VitalLevel);
+const LIVE_STATUS_LEVEL_ORDER = Object.values(LiveStatusLevel);
 
 /**
  * The full health of the player: the maximum at full health in the
@@ -61,23 +66,38 @@ const isBelowRatio = (stat: StatValue, limit: number) => {
 };
 
 const getHealthLevel = ({ current }: StatValue) => {
-  if (current <= 0) return VitalLevel.Dead;
-  if (current < CRITICAL_HEALTH_RATIO * FULL_HEALTH) return VitalLevel.Critical;
-  if (current < IMPAIRED_HEALTH_RATIO * FULL_HEALTH) return VitalLevel.Impaired;
-  return VitalLevel.Normal;
+  if (current <= 0) return LiveStatusLevel.Dead;
+  if (current < CRITICAL_HEALTH_RATIO * FULL_HEALTH)
+    return LiveStatusLevel.Critical;
+  if (current < IMPAIRED_HEALTH_RATIO * FULL_HEALTH)
+    return LiveStatusLevel.Impaired;
+  return LiveStatusLevel.Normal;
 };
 
 /** A value other than the health is at most impaired */
 const getLimitLevel = (isOutsideOfLimit: boolean) =>
-  isOutsideOfLimit ? VitalLevel.Impaired : VitalLevel.Normal;
+  isOutsideOfLimit ? LiveStatusLevel.Impaired : LiveStatusLevel.Normal;
+
+const getWorstLevel = (
+  first: LiveStatusLevel,
+  others: readonly LiveStatusLevel[],
+) =>
+  others.reduce(
+    (worst, level) =>
+      LIVE_STATUS_LEVEL_ORDER.indexOf(level) >
+      LIVE_STATUS_LEVEL_ORDER.indexOf(worst)
+        ? level
+        : worst,
+    first,
+  );
 
 /** The levels of the values of the vitals that have a limit */
 export interface VitalLevels {
-  readonly health: VitalLevel;
-  readonly oxygen: VitalLevel;
-  readonly hunger: VitalLevel;
-  readonly thirst: VitalLevel;
-  readonly bodyTemperature: VitalLevel;
+  readonly health: LiveStatusLevel;
+  readonly oxygen: LiveStatusLevel;
+  readonly hunger: LiveStatusLevel;
+  readonly thirst: LiveStatusLevel;
+  readonly bodyTemperature: LiveStatusLevel;
 }
 
 export const getVitalLevels = (vitals: PlayerVitalsValue): VitalLevels => ({
@@ -92,15 +112,47 @@ export const getVitalLevels = (vitals: PlayerVitalsValue): VitalLevels => ({
 });
 
 /** The person icon has the worst level of the values */
-export const getPersonLevel = (vitals: PlayerVitalsValue): VitalLevel => {
+export const getPersonLevel = (vitals: PlayerVitalsValue): LiveStatusLevel => {
   const { health, oxygen, hunger, thirst, bodyTemperature } =
     getVitalLevels(vitals);
 
-  return [oxygen, hunger, thirst, bodyTemperature].reduce(
-    (worst, level) =>
-      VITAL_LEVEL_ORDER.indexOf(level) > VITAL_LEVEL_ORDER.indexOf(worst)
-        ? level
-        : worst,
-    health,
-  );
+  return getWorstLevel(health, [oxygen, hunger, thirst, bodyTemperature]);
+};
+
+/** The powered vehicle of a `ship_status` */
+export type ShipVehicle = NonNullable<ShipStatusValue["vehicle"]>;
+
+export type Countermeasures = NonNullable<ShipVehicle["countermeasures"]>;
+
+/** The level of the countermeasures. Yellow when one kind is used up. */
+export type CountermeasureLevel = ReturnType<typeof getLimitLevel>;
+
+export interface CountermeasureLevels {
+  readonly decoys: CountermeasureLevel;
+  readonly noise: CountermeasureLevel;
+}
+
+export const getCountermeasureLevels = ({
+  decoys,
+  noise,
+}: Countermeasures): CountermeasureLevels => ({
+  decoys: getLimitLevel(decoys <= 0),
+  noise: getLimitLevel(noise <= 0),
+});
+
+/**
+ * The ship icon has the worst level of the countermeasures. Null without
+ * countermeasures (a seat that does not control them, for example a turret):
+ * then the icon is neutral.
+ */
+export const getShipLevel = (
+  vehicle: ShipVehicle,
+): CountermeasureLevel | null => {
+  if (vehicle.countermeasures === null) return null;
+
+  const { decoys, noise } = getCountermeasureLevels(vehicle.countermeasures);
+  return decoys === LiveStatusLevel.Impaired ||
+    noise === LiveStatusLevel.Impaired
+    ? LiveStatusLevel.Impaired
+    : LiveStatusLevel.Normal;
 };

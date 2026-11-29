@@ -8,23 +8,28 @@ import {
 import type {
   CapabilityId,
   PlayerVitalsValue,
-  ShipStatusValue,
   StateCapabilityId,
   StatValue,
 } from "@sam-monorepo/domain";
 import clsx from "clsx";
 import { useFormatter } from "next-intl";
 import type { ReactNode } from "react";
-import { getVitalLevels, type VitalLevel } from "../../utils/lineupLiveStatus";
+import {
+  getCountermeasureLevels,
+  getVitalLevels,
+  type LiveStatusLevel,
+  type ShipVehicle,
+} from "../../utils/lineupLiveStatus";
+import { LIVE_STATUS_LEVEL_CLASS_NAMES } from "./liveStatusLevelClassNames";
 import {
   formatLocomotion,
+  formatMasterMode,
   LIVE_STATUS_FIELD_LABELS,
   LiveStatusField,
   STATUS_WITHOUT_VALUE_TEXTS,
   VALUE_LEVEL_TEXTS,
   type StatusWithoutValue,
 } from "./liveStatusTexts";
-import { VITAL_LEVEL_CLASS_NAMES } from "./vitalLevelClassNames";
 
 /** For a value that the game does not give, for example the altitude in space */
 const NO_VALUE_TEXT = "–";
@@ -107,7 +112,12 @@ export const LineupLiveStatusDetails = ({ vitals, ship, now }: Props) => {
 
         {hasShipGroup && (
           <StateGroup heading="Schiff" view={ship}>
-            {vehicle && <ShipValues vehicle={vehicle} />}
+            {vehicle && (
+              <ShipValues
+                vehicle={vehicle}
+                isStale={ship.status === CurrentStateStatus.Stale}
+              />
+            )}
           </StateGroup>
         )}
       </div>
@@ -199,7 +209,7 @@ const ValueList = ({ children }: ValueListProps) => (
 interface ValueRowProps {
   readonly field: LiveStatusField;
   /** The color of a value with a limit. Undefined: a value without a color. */
-  readonly level?: VitalLevel;
+  readonly level?: LiveStatusLevel;
   readonly children: ReactNode;
 }
 
@@ -216,7 +226,7 @@ const ValueRow = ({ field, level, children }: ValueRowProps) => {
       <dd
         className={clsx(
           "text-right break-words tabular-nums",
-          level && VITAL_LEVEL_CLASS_NAMES[level],
+          level && LIVE_STATUS_LEVEL_CLASS_NAMES[level],
         )}
       >
         {children}
@@ -301,11 +311,20 @@ const PersonValues = ({ vitals, isStale }: PersonValuesProps) => {
 };
 
 interface ShipValuesProps {
-  readonly vehicle: NonNullable<ShipStatusValue["vehicle"]>;
+  readonly vehicle: ShipVehicle;
+  /** A stale value has no color, like the ship icon */
+  readonly isStale: boolean;
 }
 
-const ShipValues = ({ vehicle }: ShipValuesProps) => {
+const formatOnOff = (isOn: boolean) => (isOn ? "an" : "aus");
+
+const ShipValues = ({ vehicle, isStale }: ShipValuesProps) => {
   const format = useFormatter();
+  const { countermeasures } = vehicle;
+  const countermeasureLevels =
+    countermeasures === null || isStale
+      ? null
+      : getCountermeasureLevels(countermeasures);
 
   return (
     <ValueList>
@@ -328,6 +347,44 @@ const ShipValues = ({ vehicle }: ShipValuesProps) => {
         {vehicle.altitude_above_ground === null
           ? NO_VALUE_TEXT
           : `${formatNumber(format, vehicle.altitude_above_ground, 0)} m`}
+      </ValueRow>
+      {/* A seat without countermeasures, for example a turret, gives no count */}
+      {countermeasures && (
+        <>
+          <ValueRow
+            field={LiveStatusField.Decoys}
+            level={countermeasureLevels?.decoys}
+          >
+            {formatNumber(format, countermeasures.decoys, 0)}
+          </ValueRow>
+          <ValueRow
+            field={LiveStatusField.Noise}
+            level={countermeasureLevels?.noise}
+          >
+            {formatNumber(format, countermeasures.noise, 0)}
+          </ValueRow>
+        </>
+      )}
+      <ValueRow field={LiveStatusField.MainPower}>
+        {formatOnOff(vehicle.power.main)}
+      </ValueRow>
+      <ValueRow field={LiveStatusField.ThrusterPower}>
+        {formatOnOff(vehicle.power.thrusters)}
+      </ValueRow>
+      <ValueRow field={LiveStatusField.WeaponPower}>
+        {formatOnOff(vehicle.power.weapons)}
+      </ValueRow>
+      <ValueRow field={LiveStatusField.ShieldPower}>
+        {formatOnOff(vehicle.power.shields)}
+      </ValueRow>
+      <ValueRow field={LiveStatusField.Lights}>
+        {formatOnOff(vehicle.has_lights_on)}
+      </ValueRow>
+      <ValueRow field={LiveStatusField.Decoupled}>
+        {vehicle.is_decoupled ? "ja" : "nein"}
+      </ValueRow>
+      <ValueRow field={LiveStatusField.MasterMode}>
+        {formatMasterMode(vehicle.master_mode_lamp)}
       </ValueRow>
     </ValueList>
   );
