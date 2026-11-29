@@ -16,6 +16,7 @@ import { endWatchLease } from "./routers/remoteControlProgram/endWatchLease";
 import { getSharingPopover } from "./routers/remoteControlProgram/getSharingPopover";
 import { listOwnRuntimes } from "./routers/remoteControlProgram/listOwnRuntimes";
 import { listSharingOwners } from "./routers/remoteControlProgram/listSharingOwners";
+import { readCurrentStates } from "./routers/remoteControlProgram/readCurrentStates";
 import { readFeedEntries } from "./routers/remoteControlProgram/readFeedEntries";
 import { renewWatchLease } from "./routers/remoteControlProgram/renewWatchLease";
 import { getAssignableRoles } from "./routers/roles/getAssignableRoles";
@@ -66,6 +67,7 @@ export const appRouter = createTRPCRouter({
     getSharingPopover,
     listOwnRuntimes,
     listSharingOwners,
+    readCurrentStates,
     readFeedEntries,
     renewWatchLease,
   }),

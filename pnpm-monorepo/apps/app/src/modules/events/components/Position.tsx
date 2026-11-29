@@ -20,6 +20,8 @@ import { CopyEventPositionButton } from "./CopyEventPositionButton";
 import { CreateOrUpdateEventPosition } from "./CreateOrUpdateEventPosition";
 import { DeleteEventPosition } from "./DeleteEventPosition";
 import { DuplicateEventPositionButton } from "./DuplicateEventPositionButton";
+import { LineupLiveStatusCell } from "./LineupLiveStatus/LineupLiveStatusCell";
+import { useIsLineupLiveStatusShown } from "./LineupLiveStatus/LineupLiveStatusProvider";
 import { useLineupOrder } from "./LineupOrderContext/Context";
 import { DragHandle } from "./LineupOrderContext/DragHandle";
 import { DragTarget } from "./LineupOrderContext/DragTarget";
@@ -77,6 +79,7 @@ export const Position = ({
    * apply and nobody to assign, so both columns stay out of its lineup.
    */
   const supportsStaffing = container.kind === EventContainerKind.Event;
+  const showLiveStatus = useIsLineupLiveStatusShown() && supportsStaffing;
 
   const { openItems, open, close } = useLineupVisibility();
   const isOpen = openItems.includes(position.id);
@@ -141,12 +144,12 @@ export const Position = ({
         {showManage && <DragHandle position={position} />}
 
         <div
-          className={clsx(
-            "flex flex-1 flex-col gap-2 @3xl:grid",
-            supportsStaffing
-              ? "@3xl:grid-cols-[1fr_256px_256px]"
-              : "@3xl:grid-cols-[1fr_256px]",
-          )}
+          className={clsx("flex flex-1 flex-col gap-2 @3xl:grid", {
+            "@3xl:grid-cols-[1fr_96px_256px_256px]": showLiveStatus,
+            "@3xl:grid-cols-[1fr_256px_256px]":
+              supportsStaffing && !showLiveStatus,
+            "@3xl:grid-cols-[1fr_256px]": !supportsStaffing,
+          })}
         >
           <div className="flex flex-col justify-center overflow-hidden pl-2">
             <h3
@@ -188,6 +191,24 @@ export const Position = ({
               </p>
             )}
           </div>
+
+          {showLiveStatus && (
+            <div className="flex flex-col justify-center py-1">
+              <h3
+                className={clsx("font-mono text-xs text-white/40 uppercase", {
+                  "sr-only": !isOpen,
+                })}
+              >
+                Live-Status
+              </h3>
+
+              {position.citizen && !position.citizen.deletedAt ? (
+                <LineupLiveStatusCell citizen={position.citizen} />
+              ) : (
+                <p className="text-neutral-500">-</p>
+              )}
+            </div>
+          )}
 
           <div className="flex flex-col justify-center py-1">
             <h3
