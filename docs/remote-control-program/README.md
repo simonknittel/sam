@@ -323,7 +323,7 @@ The runtimes and the relay service use one protocol over the WebSocket connectio
 
 - Each message has an envelope: the type of the message, an id, the version of the protocol and the content.
 - The handshake: the runtime sends the version of the protocol and its own version. The relay service refuses a version that is older than a minimum version. The runtime then tells the owner to update.
-- The version of the handshake applies to the full connection. The relay service accepts only one version: the minimum version is the current version. Thus a new version also raises the minimum version, and a runtime of an older version gets `update_necessary`. Version 2 adds the request for the keys of the own feed entries (decision 34).
+- The version of the handshake applies to the full connection. The relay service accepts the versions from the minimum version to the current version (decision 41). On a connection of an older version, it does not read or send the message types of a newer version. A runtime of a version below the minimum gets `update_necessary`. Version 2 adds the request for the keys of the own feed entries (decision 34). Version 3 adds the upload of the states (`state_values`).
 - The relay service accepts only the current version of each capability (`CAPABILITY_CATALOG` in [catalog.ts](../../pnpm-monorepo/packages/domain/src/remoteControlProgram/catalog.ts)).
 - The relay service acknowledges each upload. The runtime sends an upload again until it gets the acknowledgement.
 - A resend is a new message with a new id. Thus the relay cannot remove duplicates with the id of a message. Each feed entry has a unique key (for `log_entries`, the hash of the entry, see [Log Analyzer](#log-analyzer)), and the relay stores an entry with a key that it already has only once. Each action request has a unique key too, and the relay ignores a second request with the same key. Thus a resend after a reconnect makes no duplicate.
@@ -482,12 +482,13 @@ The Log Analyzer is the control UI of the feed `log_entries`. It needs `logAnaly
 
 The lineup status shows the current status of the citizens in the lineup of a SAM event (`/app/events/[id]/lineup`).
 
+- The column "Live-Status" is left of "Erforderliches Schiff", only in the lineup of an event. It shows when the Unleash flag permits the Remote Control Program and the viewer can use it (`remoteControlProgram;use` or admin mode). The lineup status has no permission of its own.
 - Each position with a citizen (`EventPosition.citizenId`) shows the status of this citizen:
-  - in the game or not (the gRPC connector of the citizen is connected to the game client),
-  - the vitals (`player_vitals`, for example the health, and "downed" or "dead"),
-  - the vehicle (`ship_status`, for example the name, the health and the shields).
-- The values arrive in realtime through the private channel of the viewer (see [Channels](#channels)). Each value shows its age. A stale value looks different.
-- A position shows only the data that the viewer can read. Without a grant, the position shows "not shared", and the viewer can send an access request.
+  - a person icon from `player_vitals`: red below 30 % of the maximum health, yellow below 70 %, else green. Also yellow when the oxygen is below 30 % of its maximum, the hunger or the thirst is below 25 of 100, or the body temperature is outside 35 to 39 °C. Later also "downed" and "dead", when the interface supplies them.
+  - a ship icon from `ship_status`, only while the citizen sits in a powered vehicle. It has no color while the gRPC interface gives no hull health (see [Field map of LIVE 4.10.3](./grpc-interface.md#field-map-of-live-4103)).
+  - a popover with all shared fields of both states, the age of each value, and the game environment.
+- The values arrive in realtime through the private channel of the viewer (see [Channels](#channels)). Each value shows its age. A stale value gives grey icons.
+- A position shows only the data that the viewer can read. Without a grant, the position shows grey icons with "Nicht geteilt", and the viewer can send an access request. With a grant but without a value, it shows grey icons with "Keine Live-Daten".
 - A citizen with an own position sees a suggestion to share the own status. A click opens the sharing popover with a prepared grant: the grantee kind "Event participants" of this event, the capabilities of the lineup status, and the validity from the start to the end of the event. The citizen confirms or changes the grant.
 - The lineup status only reads. It requests no actions.
 
@@ -634,6 +635,11 @@ These ideas have no use case or no reliable source yet. They are not part of the
     - The versions of Rust, of the MSVC toolset and of the Windows SDK are pinned in the repository. A different version gives a different file.
     - One build script sets the path remapping and the options of the linker that remove the paths and the times of the build machine. The continuous integration uses the same script.
     - Each release publishes the SHA-256 of the program and a manifest with the versions and the SHA-256 of the address, not the address itself. A check of the continuous integration builds the program twice in different folders and compares the files.
+
+39. **The gRPC connector of LIVE 4.10.3 marks its values as LIVE.** The desktop companion does not detect the running game yet (decision 17). Thus the gRPC connector gives the game environment `LIVE` and no build number to each value. The owner turns off its capabilities before playing the PTU. A later backfill can take the environment and the build number from the own log entries of the same time. Until the detection, only the owner uses the gRPC connector (step 4 of the [migration](./migration.md#order-of-the-steps)).
+40. **A state contains only the fields whose meaning the recordings show.** The other fields of the gRPC interface stay on the machine, and a later version of a capability can add them (principle 10). No entity id of the game leaves the machine: `ship_status` uses the class name of the vehicle, and the seat name loses its entity id.
+41. **The relay service accepts more than one protocol version.** A new version does not need a new minimum version when the relay service can still serve the older one. Thus an open tab of an older release continues to upload its log entries, while the desktop companion uploads the states with version 3.
+42. **One typed history table for each state.** Each history table has one column for each field of the state and is a hypertable with compression (see [History](#history)). Reason: plain SQL for the statistics, and a better compression than JSON. A new field of a new version is a new column.
 
 ## Open questions
 
