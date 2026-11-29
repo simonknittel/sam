@@ -104,6 +104,7 @@ export const useIsLineupLiveStatusShown = () =>
 
 export const useLineupLiveStatus = () => {
   const context = useContext(LineupLiveStatusContext);
-  if (!context) throw new Error("[LineupLiveStatusContext] Provider is missing!");
+  if (!context)
+    throw new Error("[LineupLiveStatusContext] Provider is missing!");
   return context;
 };

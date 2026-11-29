@@ -138,7 +138,10 @@ export const applyDeliveredCurrentStates = (
     const previousState =
       previous?.access === StateReadAccess.Granted ? previous.state : null;
     const newerState = getNewerState(previousState, state);
-    if (previous?.access === StateReadAccess.Granted && newerState === previous.state)
+    if (
+      previous?.access === StateReadAccess.Granted &&
+      newerState === previous.state
+    )
       continue;
 
     nextStore ??= new Map(store);

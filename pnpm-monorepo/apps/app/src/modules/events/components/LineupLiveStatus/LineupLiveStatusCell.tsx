@@ -31,9 +31,7 @@ const PERSON_CONDITION_CLASS_NAMES: Readonly<Record<PersonCondition, string>> =
 /** Without readable live data, or with a stale value */
 const GREY_ICON_CLASS_NAME = "text-neutral-600";
 
-const getPersonIcon = (
-  vitals: CurrentStateView<CapabilityId.PlayerVitals>,
-) => {
+const getPersonIcon = (vitals: CurrentStateView<CapabilityId.PlayerVitals>) => {
   switch (vitals.status) {
     case CurrentStateStatus.Current: {
       const condition = getPersonCondition(vitals.state.value);
@@ -78,7 +76,9 @@ export const LineupLiveStatusCell = ({ citizen }: Props) => {
   const personIcon = getPersonIcon(vitals);
   // LIVE 4.10.3 supplies no hull health, thus the ship icon has no color
   const vehicle =
-    ship.status === CurrentStateStatus.Current ? ship.state.value.vehicle : null;
+    ship.status === CurrentStateStatus.Current
+      ? ship.state.value.vehicle
+      : null;
 
   return (
     <PopoverBaseUI
@@ -94,7 +94,10 @@ export const LineupLiveStatusCell = ({ citizen }: Props) => {
               : personIcon.text}
           </span>
 
-          <FaUser aria-hidden className={clsx("size-5", personIcon.className)} />
+          <FaUser
+            aria-hidden
+            className={clsx("size-5", personIcon.className)}
+          />
 
           {vehicle && (
             <FaShuttleSpace aria-hidden className="size-5 text-neutral-300" />

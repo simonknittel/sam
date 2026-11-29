@@ -53,20 +53,20 @@ export default async function Page({
     allEventCitizens,
     showLiveStatus,
   ] = await Promise.all([
-      getEventPositions(event.id),
+    getEventPositions(event.id),
 
-      // Only the position forms use the catalog. It is large, thus a viewer
-      // who cannot manage the positions does not get it.
-      showManagePositions ? getVariantCatalog() : EMPTY_VARIANT_CATALOG,
+    // Only the position forms use the catalog. It is large, thus a viewer
+    // who cannot manage the positions does not get it.
+    showManagePositions ? getVariantCatalog() : EMPTY_VARIANT_CATALOG,
 
-      getMyShipsOfRequiredVariants(event.id),
+    getMyShipsOfRequiredVariants(event.id),
 
-      getMyRequiredRoleIds(event.id),
+    getMyRequiredRoleIds(event.id),
 
-      getEventCitizens(event.id),
+    getEventCitizens(event.id),
 
-      isLineupLiveStatusVisible(),
-    ]);
+    isLineupLiveStatusVisible(),
+  ]);
 
   return (
     <LineupTab

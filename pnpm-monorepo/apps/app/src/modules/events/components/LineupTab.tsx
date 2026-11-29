@@ -100,7 +100,10 @@ export const LineupTab = ({
         ))}
 
       {positions.length > 0 ? (
-        <LineupLiveStatusProvider isShown={showLiveStatus} positions={positions}>
+        <LineupLiveStatusProvider
+          isShown={showLiveStatus}
+          positions={positions}
+        >
           <Positions
             container={toEventContainer(eventId)}
             positions={positions}

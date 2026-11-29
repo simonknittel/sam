@@ -134,9 +134,7 @@ describe("getPersonCondition", () => {
     change: Partial<PlayerVitalsValue>;
     expected: PersonCondition;
   }[])("$name", ({ change, expected }) => {
-    expect(getPersonCondition({ ...HEALTHY_VITALS, ...change })).toBe(
-      expected,
-    );
+    expect(getPersonCondition({ ...HEALTHY_VITALS, ...change })).toBe(expected);
   });
 });
 

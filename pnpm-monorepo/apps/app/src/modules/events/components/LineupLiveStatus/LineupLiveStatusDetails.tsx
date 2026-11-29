@@ -59,7 +59,11 @@ interface Props {
  */
 export const LineupLiveStatusDetails = ({ vitals, ship, now }: Props) => {
   // One reason for both states, for example without a grant
-  if (vitals.state === null && ship.state === null && vitals.status === ship.status)
+  if (
+    vitals.state === null &&
+    ship.state === null &&
+    vitals.status === ship.status
+  )
     return (
       <p className="text-neutral-400">
         {STATUS_WITHOUT_VALUE_TEXTS[vitals.status]}
@@ -101,7 +105,9 @@ const StateGroup = ({ heading, view, now, children }: StateGroupProps) => {
             {view.status === CurrentStateStatus.Stale && "Veraltet · "}
             <RelativeDate
               // A clock of the browser before the relay gives no age in the future
-              date={new Date(Math.min(view.receivedAt.getTime(), now.getTime()))}
+              date={
+                new Date(Math.min(view.receivedAt.getTime(), now.getTime()))
+              }
               now={now}
             />
             {" · "}
@@ -156,7 +162,9 @@ const PersonValues = ({ vitals }: PersonValuesProps) => {
 
   return (
     <ValueList>
-      <ValueRow label="Gesundheit">{formatStat(format, vitals.health)}</ValueRow>
+      <ValueRow label="Gesundheit">
+        {formatStat(format, vitals.health)}
+      </ValueRow>
       <ValueRow label="Sauerstoff">
         {formatStatRatio(format, vitals.oxygen)}
       </ValueRow>

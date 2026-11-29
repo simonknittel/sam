@@ -104,8 +104,7 @@ const CLASS_NAME_SEPARATOR = "_";
 export const formatVehicleClassName = (className: string) => {
   const [code, ...nameParts] = className.split(CLASS_NAME_SEPARATOR);
   const manufacturerName = MANUFACTURER_NAMES.get(code);
-  if (manufacturerName === undefined || nameParts.length <= 0)
-    return className;
+  if (manufacturerName === undefined || nameParts.length <= 0) return className;
 
   return [manufacturerName, ...nameParts].join(" ");
 };

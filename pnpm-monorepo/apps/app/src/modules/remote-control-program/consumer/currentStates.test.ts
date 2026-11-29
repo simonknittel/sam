@@ -92,13 +92,17 @@ describe("the status without a value", () => {
       expected: CurrentStateStatus.Unavailable,
     },
   ])("$name", ({ hasProblem, expected }) => {
-    expect(viewOf(EMPTY_CURRENT_STATE_STORE, RECEIVED_AT, hasProblem)).toEqual(
-      { status: expected, state: null },
-    );
+    expect(viewOf(EMPTY_CURRENT_STATE_STORE, RECEIVED_AT, hasProblem)).toEqual({
+      status: expected,
+      state: null,
+    });
   });
 
   test.each([
-    { access: StateReadAccess.NotShared, expected: CurrentStateStatus.NotShared },
+    {
+      access: StateReadAccess.NotShared,
+      expected: CurrentStateStatus.NotShared,
+    },
     { access: StateReadAccess.Granted, expected: CurrentStateStatus.NoValue },
   ])("the snapshot gives $access", ({ access, expected }) => {
     const store = applyCurrentStateSnapshot(
