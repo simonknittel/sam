@@ -131,12 +131,14 @@ const compareWaitingEntries = (
 /**
  * The realtime delivery of the new feed entries to the watching viewers (see
  * "Delivery to the consumers" of `docs/remote-control-program/README.md`). Each
- * `deliver` checks the access at once (`findWatchingViewers`, no cache) and
- * puts the visible entries into the queue of each viewer. A viewer gets a
- * maximum of one publication in the interval (`ViewerPublications`). A
- * publication sends one or more events of `FEED_DELIVERY_EVENT_NAME` to the
- * private channel of the Remote Control Program of the viewer, each below
- * the size limit.
+ * `deliver` checks the access at once (`findWatchingViewers`) and puts the
+ * visible entries into the queue of each viewer. Unlike the state delivery,
+ * it reuses no lookup: a consumer registers its watch lease before it reads
+ * the snapshot, and an old lookup without the new lease would lose the
+ * entries of the time between them. A viewer gets a maximum of one
+ * publication in the interval (`ViewerPublications`). A publication sends
+ * one or more events of `FEED_DELIVERY_EVENT_NAME` to the private channel of
+ * the Remote Control Program of the viewer, each below the size limit.
  *
  * The state is in memory. The consumer client reads the changes since its
  * cursor after a reconnect of the realtime service and after an event with
@@ -311,10 +313,13 @@ export const createFeedEntryDelivery = ({
     acceptedAt: number,
     getQueue: (viewerCitizenId: string) => ViewerQueue,
   ) => {
-    const viewers = await findViewers(context, {
-      ownerCitizenId,
-      capabilityId,
-    });
+    const viewers =
+      (
+        await findViewers(context, {
+          ownerCitizenId,
+          capabilityIds: [capabilityId],
+        })
+      ).get(capabilityId) ?? [];
 
     const changedViewerCitizenIds: string[] = [];
     for (const { viewerCitizenId, visibleTimeRange } of viewers) {

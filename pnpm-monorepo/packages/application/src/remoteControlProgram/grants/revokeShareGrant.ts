@@ -30,8 +30,8 @@ export interface RevokeShareGrantOutput {
  * `remoteControlProgram;use` can still stop the sharing.
  *
  * The data stops within seconds (principle 5) without more steps: the loaders
- * of the access keep no cache, thus the next read and the next delivery
- * (`findWatchingViewers()`) load the grants again.
+ * of the access keep no cache, thus the next read and the next lookup of the
+ * viewers (`findWatchingViewers()`) load the grants again.
  *
  * @throws ForbiddenError without a citizen, or for an admin who assumes the
  * user (`RemoteControlProgramErrorMessage`)

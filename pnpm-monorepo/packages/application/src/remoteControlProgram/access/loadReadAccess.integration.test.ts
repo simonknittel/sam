@@ -27,11 +27,32 @@ import {
 import {
   loadReadAccessOfViewer,
   loadReadAccessToOwner,
+  type WatchingCitizen,
 } from "./loadReadAccess.js";
 
 beforeEach(async () => {
   await truncateAllTables();
 });
+
+/** The access to the entries of one capability */
+const loadAccessToOwner = async (
+  context: ReturnType<typeof createTestApplicationContext>["context"],
+  {
+    ownerCitizenId,
+    capabilityId,
+    viewers,
+  }: {
+    readonly ownerCitizenId: string;
+    readonly capabilityId: CapabilityId;
+    readonly viewers: readonly WatchingCitizen[];
+  },
+) =>
+  (
+    await loadReadAccessToOwner(context, {
+      ownerCitizenId,
+      viewersByCapabilityId: new Map([[capabilityId, viewers]]),
+    })
+  ).get(capabilityId) ?? new Map();
 
 /**
  * The viewer has a role. The owners share with the viewer through each
@@ -161,7 +182,7 @@ test("gives the access of many viewers to one owner, with the current roles and 
     ].map((citizenId) => ({ citizenId, adminMode: false })),
   };
 
-  const access = await loadReadAccessToOwner(context, input);
+  const access = await loadAccessToOwner(context, input);
   expect(Object.fromEntries(access)).toEqual({
     [citizens.viewer.id]: {
       isGranted: true,
@@ -191,10 +212,10 @@ test("gives the access of many viewers to one owner, with the current roles and 
   }).context;
 
   expect(
-    (await loadReadAccessToOwner(context, input)).get(citizens.viewer.id),
+    (await loadAccessToOwner(context, input)).get(citizens.viewer.id),
   ).toEqual({ isGranted: false, refusal: ReadAccessRefusal.NoValidGrant });
   await expect(
-    loadReadAccessToOwner(turnedOff, {
+    loadAccessToOwner(turnedOff, {
       ...input,
       viewers: [{ citizenId: otherViewer.id, adminMode: false }],
     }),
@@ -234,7 +255,7 @@ test("gives no access to a viewer who does not pass the clearance page", async (
   });
   const { context } = createTestApplicationContext();
 
-  const access = await loadReadAccessToOwner(context, {
+  const access = await loadAccessToOwner(context, {
     ownerCitizenId: owner.id,
     capabilityId: CapabilityId.LogEntries,
     viewers: [
@@ -283,7 +304,7 @@ test("lets admin mode replace the permissions of an admin, but never a grant", a
     adminMode: boolean,
   ) =>
     Object.fromEntries(
-      await loadReadAccessToOwner(context, {
+      await loadAccessToOwner(context, {
         ownerCitizenId,
         capabilityId: CapabilityId.LogEntries,
         viewers: [admin, member].map(({ id }) => ({

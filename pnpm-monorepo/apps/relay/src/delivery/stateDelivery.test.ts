@@ -11,13 +11,18 @@ import {
   ConnectorId,
   GameLocomotion,
   MAXIMUM_STATE_DELIVERY_EVENT_STATES,
+  STATE_CAPABILITY_IDS,
   STATE_DELIVERY_EVENT_NAME,
   stateDeliveryEventPayloadSchema,
   type CurrentState,
   type PlayerVitalsValue,
 } from "@sam-monorepo/domain";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { createStateDelivery } from "./stateDelivery.js";
+import {
+  createStateDelivery,
+  VIEWER_REUSE_MILLISECONDS,
+} from "./stateDelivery.js";
+import { MAXIMUM_WAITING_MILLISECONDS } from "./viewerPublications.js";
 
 const VIEWER_ID = "viewer";
 const START = new Date("2026-11-29T18:00:00.000Z");
@@ -72,6 +77,7 @@ const setUp = ({
   maximumEventPayloadBytes = MAXIMUM_EVENT_PAYLOAD_BYTES,
 }: { readonly maximumEventPayloadBytes?: number } = {}) => {
   const publications: CitizenRealtimeEvent[][] = [];
+  let failingPublications = 0;
   let viewersByCapability: Partial<Record<CapabilityId, WatchingViewer[]>> = {
     [CapabilityId.PlayerVitals]: [
       { viewerCitizenId: VIEWER_ID, visibleTimeRange: UNLIMITED },
@@ -83,7 +89,12 @@ const setUp = ({
 
   const findWatchingViewers = vi.fn(
     async (_context: ApplicationContext, input: FindWatchingViewersInput) =>
-      viewersByCapability[input.capabilityId] ?? [],
+      new Map(
+        input.capabilityIds.map((capabilityId) => [
+          capabilityId,
+          viewersByCapability[capabilityId] ?? [],
+        ]),
+      ),
   );
   const context = {
     log: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
@@ -91,6 +102,10 @@ const setUp = ({
     realtime: {
       terminateUserConnections: async () => undefined,
       publishToCitizens: async (events: readonly CitizenRealtimeEvent[]) => {
+        if (failingPublications > 0) {
+          failingPublications -= 1;
+          throw new Error("The realtime server cannot be reached");
+        }
         publications.push([...events]);
       },
     },
@@ -109,6 +124,9 @@ const setUp = ({
       nextViewers: Partial<Record<CapabilityId, WatchingViewer[]>>,
     ) => {
       viewersByCapability = nextViewers;
+    },
+    failNextPublications: (count: number) => {
+      failingPublications = count;
     },
     deliver: (states: readonly CurrentState[]) => {
       for (const ownerId of new Set(states.map((state) => state.owner_id)))
@@ -203,7 +221,7 @@ test("sends a maximum of one publication in 2 seconds with the newest state of e
   ]);
 });
 
-test("checks the access of each capability at each delivery, and splits the states by their maximum in one event", async () => {
+test("checks the access of all states of an upload in one lookup, and splits the states by their maximum in one event", async () => {
   // The size limit holds more states than the maximum of one event
   const { deliver, publications, setViewers, findWatchingViewers } = setUp({
     maximumEventPayloadBytes: 1_024 * 1_024,
@@ -217,7 +235,12 @@ test("checks the access of each capability at each delivery, and splits the stat
   });
   deliver([createPlayerVitals("owner", 70), createShipStatus("owner")]);
   await advance(0);
-  expect(findWatchingViewers).toHaveBeenCalledTimes(2);
+  // One lookup for all states of the upload
+  expect(findWatchingViewers).toHaveBeenCalledTimes(1);
+  expect(findWatchingViewers).toHaveBeenCalledWith(expect.anything(), {
+    ownerCitizenId: "owner",
+    capabilityIds: STATE_CAPABILITY_IDS,
+  });
   expect(parsePublication(publications[0] ?? []).map(summarize)).toEqual([
     [
       {
@@ -240,10 +263,43 @@ test("checks the access of each capability at each delivery, and splits the stat
     MAXIMUM_STATE_DELIVERY_EVENT_STATES,
     1,
   ]);
+});
 
-  // The grant ends
+test("reuses the viewers of an owner in the reuse time, thus an ended grant stops the states within the reuse time and the waiting time", async () => {
+  const {
+    deliver,
+    publications,
+    setViewers,
+    failNextPublications,
+    findWatchingViewers,
+  } = setUp();
+  const at = (milliseconds: number) => new Date(START.getTime() + milliseconds);
+
+  deliver([createPlayerVitals("owner", 70)]);
+  await advance(0);
+  expect(publications).toHaveLength(1);
+
+  // The grant ends after the lookup, and the realtime server fails for 5 publications
   setViewers({});
-  deliver([createPlayerVitals("owner", 80)]);
-  await advance(5_000);
-  expect(publications).toHaveLength(2);
+  failNextPublications(5);
+
+  // An upload in the reuse time uses the old lookup
+  await advance(VIEWER_REUSE_MILLISECONDS - 100);
+  deliver([
+    createPlayerVitals("owner", 80, at(VIEWER_REUSE_MILLISECONDS - 100)),
+  ]);
+  await advance(0);
+  expect(findWatchingViewers).toHaveBeenCalledTimes(1);
+
+  // The first upload after the reuse time looks up the viewers again
+  await advance(200);
+  deliver([
+    createPlayerVitals("owner", 90, at(VIEWER_REUSE_MILLISECONDS + 100)),
+  ]);
+  await advance(0);
+  expect(findWatchingViewers).toHaveBeenCalledTimes(2);
+
+  // The state of the old lookup waits after the failed publications, until the waiting time ends
+  await advance(MAXIMUM_WAITING_MILLISECONDS + 10_000);
+  expect(publications).toHaveLength(1);
 });

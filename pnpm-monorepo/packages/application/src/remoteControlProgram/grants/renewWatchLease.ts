@@ -62,8 +62,10 @@ const coversOwners = (
  * whether admin mode was on at the last renewal. Each renewal deletes the
  * expired leases of the viewer for the capability.
  *
- * Register the lease before the first read of the snapshot, thus no entry
- * falls between the snapshot and the first delivery.
+ * Register the lease before the first read of the snapshot, thus no feed
+ * entry falls between the snapshot and the first delivery. The state
+ * delivery can use a lookup of the viewers from before the new lease for 2
+ * seconds. The next state of the owner replaces such a state.
  *
  * @throws ForbiddenError without a citizen, `remoteControlProgram;use` or the
  * permission of the consumer of the capability, or for an admin who assumes

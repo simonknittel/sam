@@ -18,6 +18,7 @@ export {
   findWatchingViewers,
   type FindWatchingViewersInput,
   type WatchingViewer,
+  type WatchingViewers,
 } from "./findWatchingViewers.js";
 export {
   listOwnShareGrants,

@@ -5,6 +5,7 @@
 export {
   loadReadAccessOfViewer,
   loadReadAccessToOwner,
+  type OwnerReadAccess,
   type OwnerReadAccessInput,
   type ViewerReadAccess,
   type ViewerReadAccessInput,

@@ -26,9 +26,11 @@ import {
  * The loaders of the effective access (see "Effective access" of
  * `docs/remote-control-program/README.md`). They read the Unleash flag, the
  * viewers and the grants, and apply `getEffectiveReadAccess()` of the domain.
- * They keep no cache: each read and each delivery loads the grants again,
- * thus a revocation or the end of a grant stops the data at once (principle
- * 5). The time of the validity is `context.now()`, the time of the relay.
+ * They keep no cache: each read and each lookup of the viewers loads the
+ * grants again, thus a revocation or the end of a grant stops the data
+ * within seconds (principle 5). The state delivery of the relay service
+ * reuses a lookup for a short time (see `findWatchingViewers()`). The time
+ * of the validity is `context.now()`, the time of the relay.
  */
 
 const toViewer = (
@@ -87,7 +89,7 @@ export const loadReadAccessOfViewer = (
       context.prisma.shareGrant.findMany({
         where: {
           AND: [
-            createReadableGrantWhere(capabilityId, now),
+            createReadableGrantWhere([capabilityId], now),
             ownerCitizenIds ? { ownerId: { in: [...ownerCitizenIds] } } : {},
             {
               OR: [
@@ -145,20 +147,32 @@ export interface WatchingCitizen {
 
 export interface OwnerReadAccessInput {
   readonly ownerCitizenId: string;
-  readonly capabilityId: CapabilityId;
-  /** For example the viewers with a valid watch lease. Each citizen once. */
-  readonly viewers: readonly WatchingCitizen[];
+  /**
+   * The viewers of each capability, for example the viewers with a valid
+   * watch lease. Each citizen once for each capability.
+   */
+  readonly viewersByCapabilityId: ReadonlyMap<
+    CapabilityId,
+    readonly WatchingCitizen[]
+  >;
 }
 
+/** One access for each viewer of the input, for each capability */
+export type OwnerReadAccess = ReadonlyMap<
+  CapabilityId,
+  ReadonlyMap<string, EffectiveReadAccess>
+>;
+
 /**
- * The actors of the viewers, without a session. A viewer who is deleted,
- * banned or has no user has no actor.
+ * Loads the viewers once, and gives the actor of a viewer with admin mode
+ * or without it. The actor has no session. A viewer who is deleted, banned
+ * or has no user has no actor.
  */
-const loadActorsOfViewers = async (
+const loadViewerActors = async (
   context: ApplicationContext,
-  viewers: readonly WatchingCitizen[],
-): Promise<ReadonlyMap<string, Actor>> => {
-  const where = { id: { in: viewers.map((viewer) => viewer.citizenId) } };
+  citizenIds: readonly string[],
+): Promise<(citizenId: string, adminMode: boolean) => Actor | null> => {
+  const where = { id: { in: [...citizenIds] } };
   const [citizens, permissionsByCitizenId] = await Promise.all([
     context.prisma.citizen.findMany({
       where: {
@@ -176,86 +190,101 @@ const loadActorsOfViewers = async (
     }),
     loadEffectivePermissionsOfCitizens(context, where),
   ]);
-  const adminModeByCitizenId = new Map(
-    viewers.map((viewer) => [viewer.citizenId, viewer.adminMode]),
-  );
-
-  return new Map(
+  const accountsByCitizenId = new Map(
     citizens.flatMap(({ user, ...citizen }) =>
-      user
-        ? [
-            [
-              citizen.id,
-              createUserActor({
-                userId: user.id,
-                user,
-                citizen,
-                effectiveRoles: permissionsByCitizenId.get(citizen.id) ?? null,
-                adminMode: adminModeByCitizenId.get(citizen.id) ?? false,
-              }),
-            ] as const,
-          ]
-        : [],
+      user ? [[citizen.id, { user, citizen }] as const] : [],
     ),
   );
+
+  return (citizenId, adminMode) => {
+    const account = accountsByCitizenId.get(citizenId);
+    if (!account) return null;
+
+    return createUserActor({
+      userId: account.user.id,
+      user: account.user,
+      citizen: account.citizen,
+      effectiveRoles: permissionsByCitizenId.get(citizenId) ?? null,
+      adminMode,
+    });
+  };
 };
 
 /**
- * The access of many viewers to the entries of one capability of one owner,
- * for the delivery of new entries. The relay service has no session, thus it
- * builds the actor of each viewer: the current roles, and admin mode for an
- * admin whose lease has it. A viewer must pass the clearance page: a banned
- * or deleted viewer, or a viewer without `login;manage`, gets
- * `remote_control_program_permission_missing`. No permission check of a
- * caller: the relay service calls it for each delivery.
- *
- * @returns one access for each viewer
+ * The access of many viewers to the entries of some capabilities of one
+ * owner, for the delivery of new entries. The relay service has no session,
+ * thus it builds the actor of each viewer: the current roles, and admin mode
+ * for an admin whose lease of the capability has it. A viewer must pass the
+ * clearance page: a banned or deleted viewer, or a viewer without
+ * `login;manage`, gets `remote_control_program_permission_missing`. No
+ * permission check of a caller: the relay service calls it for each lookup
+ * of the viewers. The queries are the same for one capability and for many.
  */
 export const loadReadAccessToOwner = (
   context: ApplicationContext,
-  { ownerCitizenId, capabilityId, viewers }: OwnerReadAccessInput,
-): Promise<ReadonlyMap<string, EffectiveReadAccess>> =>
+  { ownerCitizenId, viewersByCapabilityId }: OwnerReadAccessInput,
+): Promise<OwnerReadAccess> =>
   withSpan(context, "loadReadAccessToOwner", async () => {
-    if (viewers.length === 0) return new Map();
+    const capabilityIdsWithViewers = Array.from(viewersByCapabilityId).flatMap(
+      ([capabilityId, viewers]) => (viewers.length > 0 ? [capabilityId] : []),
+    );
+    const viewerCitizenIds = new Set(
+      Array.from(viewersByCapabilityId.values()).flatMap((viewers) =>
+        viewers.map((viewer) => viewer.citizenId),
+      ),
+    );
+    if (viewerCitizenIds.size === 0)
+      return new Map(
+        Array.from(viewersByCapabilityId.keys(), (capabilityId) => [
+          capabilityId,
+          new Map(),
+        ]),
+      );
 
     const now = context.now();
-    const [isProgramTurnedOff, grants, actorsByCitizenId] = await Promise.all([
+    const [isProgramTurnedOff, grants, getActor] = await Promise.all([
       context.isRemoteControlProgramTurnedOff(),
       context.prisma.shareGrant.findMany({
         where: {
           AND: [
-            createReadableGrantWhere(capabilityId, now),
+            createReadableGrantWhere(capabilityIdsWithViewers, now),
             { ownerId: ownerCitizenId },
           ],
         },
         select: SHARE_GRANT_SOURCE_SELECT,
       }),
-      loadActorsOfViewers(context, viewers),
+      loadViewerActors(context, Array.from(viewerCitizenIds)),
     ]);
 
     return new Map(
-      viewers.map(({ citizenId }) => {
-        const actor = actorsByCitizenId.get(citizenId);
-        if (!actor?.hasClearance())
-          return [
-            citizenId,
-            {
-              isGranted: false,
-              refusal: ReadAccessRefusal.RemoteControlProgramPermissionMissing,
-            },
-          ];
+      Array.from(viewersByCapabilityId, ([capabilityId, viewers]) => [
+        capabilityId,
+        new Map(
+          viewers.map(({ citizenId, adminMode }) => {
+            const actor = getActor(citizenId, adminMode);
+            if (!actor?.hasClearance())
+              return [
+                citizenId,
+                {
+                  isGranted: false,
+                  refusal:
+                    ReadAccessRefusal.RemoteControlProgramPermissionMissing,
+                },
+              ];
 
-        return [
-          citizenId,
-          getEffectiveReadAccess({
-            isProgramTurnedOff,
-            viewer: toViewer(citizenId, actor, capabilityId),
-            ownerCitizenId,
-            capabilityId,
-            grants,
-            now,
+            return [
+              citizenId,
+              getEffectiveReadAccess({
+                isProgramTurnedOff,
+                viewer: toViewer(citizenId, actor, capabilityId),
+                ownerCitizenId,
+                capabilityId,
+                grants,
+                now,
+              }),
+            ];
           }),
-        ];
-      }),
+        ),
+      ]),
     );
   });

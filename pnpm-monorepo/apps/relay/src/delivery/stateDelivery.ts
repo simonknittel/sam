@@ -3,16 +3,19 @@ import {
   findWatchingViewers,
   withSpan,
   type CitizenRealtimeEvent,
+  type WatchingViewers,
 } from "@sam-monorepo/application";
 import {
   CitizenRealtimeChannel,
   isInVisibleTimeRange,
   MAXIMUM_STATE_DELIVERY_EVENT_STATES,
+  STATE_CAPABILITY_IDS,
   STATE_DELIVERY_EVENT_NAME,
   type CurrentState,
   type StateDeliveryEventPayload,
 } from "@sam-monorepo/domain";
 import { MILLISECONDS_PER_SECOND } from "../time.js";
+import { STATE_PUBLICATION_SPAN_NAME } from "../traceSampler.js";
 import {
   createStateDeliveryMetrics,
   DeliveryStage,
@@ -26,9 +29,29 @@ import {
 import {
   getMaximumPayloadBytes,
   MAXIMUM_WAITING_MILLISECONDS,
+  PUBLICATION_INTERVAL_MILLISECONDS,
   ViewerPublications,
   type DeliveryOptions,
 } from "./viewerPublications.js";
+
+/**
+ * The state delivery reuses the viewers of an owner for this time after the
+ * start of their lookup: the interval of the publications. An owner sends
+ * approximately one upload each second, thus one lookup serves approximately
+ * two uploads. A revoked grant or an ended watch lease stops the delivery a
+ * maximum of this time plus `MAXIMUM_WAITING_MILLISECONDS` later (principle
+ * 5). A new watch lease gets the states a maximum of this time later: the
+ * consumer reads a snapshot, and the next state replaces a state that the
+ * viewer did not get.
+ */
+export const VIEWER_REUSE_MILLISECONDS = PUBLICATION_INTERVAL_MILLISECONDS;
+
+/** A lookup of the viewers of all states of one owner */
+interface ViewerLookup {
+  /** `Date.now()` at the start of the lookup */
+  readonly startedAt: number;
+  readonly viewers: Promise<WatchingViewers>;
+}
 
 export interface StateDeliveryInput {
   readonly ownerCitizenId: string;
@@ -92,8 +115,10 @@ const putNewestState = (queue: ViewerQueue, waitingState: WaitingState) => {
  * The realtime delivery of the new current states to the watching viewers
  * (see "Delivery to the consumers" of
  * `docs/remote-control-program/README.md`). Each `deliver` checks the access
- * at once for each capability (`findWatchingViewers`, no cache) and puts the
- * visible states into the queue of each viewer. The queue keeps only the
+ * with one lookup for all states of the owner (`findWatchingViewers`), or
+ * reuses a lookup of the owner that started less than
+ * `VIEWER_REUSE_MILLISECONDS` before. It puts the visible states into the
+ * queue of each viewer. The queue keeps only the
  * newest state of each owner and capability. A viewer gets a maximum of one
  * publication in the interval (`ViewerPublications`). A publication sends
  * one or more events of `STATE_DELIVERY_EVENT_NAME` to the private channel of
@@ -120,6 +145,34 @@ export const createStateDelivery = ({
 
   const metrics = createStateDeliveryMetrics();
   const maximumPayloadBytes = getMaximumPayloadBytes(maximumEventPayloadBytes);
+  /** The lookups of the last `VIEWER_REUSE_MILLISECONDS`, by the owner */
+  const viewerLookups = new Map<string, ViewerLookup>();
+
+  const findViewersOfStates = (ownerCitizenId: string) => {
+    const now = Date.now();
+    for (const [lookupOwnerCitizenId, lookup] of viewerLookups)
+      if (now - lookup.startedAt >= VIEWER_REUSE_MILLISECONDS)
+        viewerLookups.delete(lookupOwnerCitizenId);
+
+    const reusableLookup = viewerLookups.get(ownerCitizenId);
+    if (reusableLookup) return reusableLookup.viewers;
+
+    // All states in one lookup, thus each upload of the owner can reuse it
+    const lookup: ViewerLookup = {
+      startedAt: now,
+      viewers: findViewers(context, {
+        ownerCitizenId,
+        capabilityIds: STATE_CAPABILITY_IDS,
+      }),
+    };
+    viewerLookups.set(ownerCitizenId, lookup);
+    // The next upload looks up the viewers again. Each `collect` that waits for the lookup handles the error.
+    lookup.viewers.catch(() => {
+      if (viewerLookups.get(ownerCitizenId) === lookup)
+        viewerLookups.delete(ownerCitizenId);
+    });
+    return lookup.viewers;
+  };
 
   const recordPublication = (
     batches: readonly (readonly PreparedItem<WaitingState, CurrentState>[])[],
@@ -136,7 +189,7 @@ export const createStateDelivery = ({
   };
 
   const publish = (viewerCitizenId: string, queue: ViewerQueue) =>
-    withSpan(context, "flushStateDelivery", async (span) => {
+    withSpan(context, STATE_PUBLICATION_SPAN_NAME, async (span) => {
       const now = Date.now();
       const takenStates = Array.from(queue.waitingStates.values());
       queue.waitingStates.clear();
@@ -210,18 +263,11 @@ export const createStateDelivery = ({
     acceptedAt: number,
     getQueue: (viewerCitizenId: string) => ViewerQueue,
   ) => {
-    const viewersOfStates = await Promise.all(
-      states.map(async (state) => ({
-        state,
-        viewers: await findViewers(context, {
-          ownerCitizenId,
-          capabilityId: state.capability_id,
-        }),
-      })),
-    );
+    const viewersByCapabilityId = await findViewersOfStates(ownerCitizenId);
 
     const changedViewerCitizenIds = new Set<string>();
-    for (const { state, viewers } of viewersOfStates)
+    for (const state of states) {
+      const viewers = viewersByCapabilityId.get(state.capability_id) ?? [];
       for (const { viewerCitizenId, visibleTimeRange } of viewers) {
         if (
           !isInVisibleTimeRange(visibleTimeRange, new Date(state.observed_at))
@@ -231,6 +277,7 @@ export const createStateDelivery = ({
         putNewestState(getQueue(viewerCitizenId), { state, acceptedAt });
         changedViewerCitizenIds.add(viewerCitizenId);
       }
+    }
 
     return changedViewerCitizenIds;
   };

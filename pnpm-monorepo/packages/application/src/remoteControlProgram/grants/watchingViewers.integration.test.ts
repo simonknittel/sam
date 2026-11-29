@@ -1,5 +1,9 @@
 import { prisma } from "@sam-monorepo/database";
-import { CapabilityId, GranteeKind } from "@sam-monorepo/domain";
+import {
+  CapabilityId,
+  GranteeKind,
+  STATE_CAPABILITY_IDS,
+} from "@sam-monorepo/domain";
 import { beforeEach, expect, test } from "vitest";
 import {
   createTestActor,
@@ -52,17 +56,28 @@ const createLease = (
     },
   });
 
+/** The viewers of one capability */
+const findViewersOfCapability = async (
+  context: ReturnType<typeof createTestApplicationContext>["context"],
+  ownerCitizenId: string,
+  capabilityId = CapabilityId.LogEntries,
+) =>
+  (
+    await findWatchingViewers(context, {
+      ownerCitizenId,
+      capabilityIds: [capabilityId],
+    })
+  ).get(capabilityId) ?? [];
+
 const findViewerRanges = async (
   context: ReturnType<typeof createTestApplicationContext>["context"],
   ownerCitizenId: string,
 ) =>
   Object.fromEntries(
-    (
-      await findWatchingViewers(context, {
-        ownerCitizenId,
-        capabilityId: CapabilityId.LogEntries,
-      })
-    ).map((viewer) => [viewer.viewerCitizenId, viewer.visibleTimeRange]),
+    (await findViewersOfCapability(context, ownerCitizenId)).map((viewer) => [
+      viewer.viewerCitizenId,
+      viewer.visibleTimeRange,
+    ]),
   );
 
 test("renews and ends the lease of one consumer, tells when the relay can have skipped entries, and limits the leases of a viewer", async () => {
@@ -179,12 +194,9 @@ test("combines the leases of the consumers of one viewer", async () => {
   const firstConsumerId = crypto.randomUUID();
   const secondConsumerId = crypto.randomUUID();
   const findViewerIds = async (ownerCitizenId: string) =>
-    (
-      await findWatchingViewers(context, {
-        ownerCitizenId,
-        capabilityId: CapabilityId.LogEntries,
-      })
-    ).map((watchingViewer) => watchingViewer.viewerCitizenId);
+    (await findViewersOfCapability(context, ownerCitizenId)).map(
+      (watchingViewer) => watchingViewer.viewerCitizenId,
+    );
 
   await renewWatchLease(context, viewer, {
     consumer_id: firstConsumerId,
@@ -379,21 +391,35 @@ test("gives the viewers of a state with one lease for each capability, without a
       owner_citizen_ids: [owner.id],
     });
 
-  const findViewerIds = async (capabilityId: CapabilityId) =>
-    (
-      await findWatchingViewers(context, {
-        ownerCitizenId: owner.id,
-        capabilityId,
-      })
-    ).map((watchingViewer) => watchingViewer.viewerCitizenId);
+  // One lookup for all states, like the state delivery of the relay service
+  const findViewerIdsOfStates = async () =>
+    Object.fromEntries(
+      Array.from(
+        await findWatchingViewers(context, {
+          ownerCitizenId: owner.id,
+          capabilityIds: STATE_CAPABILITY_IDS,
+        }),
+        ([capabilityId, viewers]) => [
+          capabilityId,
+          viewers.map((watchingViewer) => watchingViewer.viewerCitizenId),
+        ],
+      ),
+    );
 
   // The grant gives only `player_vitals`
-  expect(await findViewerIds(CapabilityId.PlayerVitals)).toEqual([viewer.id]);
-  expect(await findViewerIds(CapabilityId.ShipStatus)).toEqual([]);
+  expect(await findViewerIdsOfStates()).toEqual({
+    [CapabilityId.PlayerVitals]: [viewer.id],
+    [CapabilityId.ShipStatus]: [],
+    [CapabilityId.WalletBalance]: [],
+  });
 
   await endWatchLease(context, viewerActor, {
     consumer_id: consumerId,
     capability_id: CapabilityId.PlayerVitals,
   });
-  expect(await findViewerIds(CapabilityId.PlayerVitals)).toEqual([]);
+  expect(await findViewerIdsOfStates()).toEqual({
+    [CapabilityId.PlayerVitals]: [],
+    [CapabilityId.ShipStatus]: [],
+    [CapabilityId.WalletBalance]: [],
+  });
 });

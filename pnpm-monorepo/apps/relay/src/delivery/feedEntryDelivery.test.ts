@@ -3,6 +3,7 @@ import type {
   ApplicationContext,
   CitizenRealtimeEvent,
   FeedLogEntry,
+  FindWatchingViewersInput,
   WatchingViewer,
 } from "@sam-monorepo/application";
 import {
@@ -55,7 +56,12 @@ const setUp = ({
     { viewerCitizenId: VIEWER_ID, visibleTimeRange: UNLIMITED },
   ];
 
-  const findWatchingViewers = vi.fn(async () => viewers);
+  const findWatchingViewers = vi.fn(
+    async (_context: ApplicationContext, input: FindWatchingViewersInput) =>
+      new Map(
+        input.capabilityIds.map((capabilityId) => [capabilityId, viewers]),
+      ),
+  );
   const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
   const context = {
     log,

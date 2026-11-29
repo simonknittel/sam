@@ -1,19 +1,21 @@
+import { context as otelContext, ROOT_CONTEXT } from "@opentelemetry/api";
 import type {
   ApplicationContext,
   FindWatchingViewersInput,
-  WatchingViewer,
+  WatchingViewers,
 } from "@sam-monorepo/application";
 
 /**
  * A maximum of one publication to each viewer in this interval (see
  * "Channels" of `docs/remote-control-program/README.md`)
  */
-const PUBLICATION_INTERVAL_MILLISECONDS = 2_000;
+export const PUBLICATION_INTERVAL_MILLISECONDS = 2_000;
 
 /**
- * The access check is at the acceptance of the data. Data that waits
- * longer, for example after failed publications, goes away. Thus a revoked
- * grant stops the data within seconds (principle 5).
+ * The access check is at the acceptance of the data (the state delivery
+ * reuses a check for `VIEWER_REUSE_MILLISECONDS`). Data that waits longer,
+ * for example after failed publications, goes away. Thus a revoked grant
+ * stops the data within seconds (principle 5).
  */
 export const MAXIMUM_WAITING_MILLISECONDS = 10_000;
 
@@ -37,7 +39,7 @@ export interface DeliveryOptions {
   readonly findWatchingViewers?: (
     context: ApplicationContext,
     input: FindWatchingViewersInput,
-  ) => Promise<readonly WatchingViewer[]>;
+  ) => Promise<WatchingViewers>;
 }
 
 /** The limit of the payload of one event without the margin for the envelope */
@@ -163,28 +165,35 @@ export class ViewerPublications<Input, Queue> {
     }
   }
 
+  /**
+   * Each publication is the root of its own trace. It sends the data of
+   * many uploads, and else it and the timers after it would stay in the
+   * trace of the upload that started the first publication of the viewer.
+   */
   #startPublication(viewerCitizenId: string, slot: ViewerSlot<Queue>) {
-    slot.lastPublicationStartedAt = Date.now();
-    slot.publication = this.#handlers
-      .publish(viewerCitizenId, slot.queue)
-      .catch((error: unknown) => {
-        this.#handlers.onPublicationError(error);
-      })
-      .finally(() => {
-        slot.publication = null;
-        if (this.#isClosing) return;
+    otelContext.with(ROOT_CONTEXT, () => {
+      slot.lastPublicationStartedAt = Date.now();
+      slot.publication = this.#handlers
+        .publish(viewerCitizenId, slot.queue)
+        .catch((error: unknown) => {
+          this.#handlers.onPublicationError(error);
+        })
+        .finally(() => {
+          slot.publication = null;
+          if (this.#isClosing) return;
 
-        const remainingMilliseconds =
-          (slot.lastPublicationStartedAt ?? 0) +
-          PUBLICATION_INTERVAL_MILLISECONDS -
-          Date.now();
-        slot.timer = setTimeout(
-          () => {
-            this.#handleIntervalEnd(viewerCitizenId, slot);
-          },
-          Math.max(0, remainingMilliseconds),
-        );
-      });
+          const remainingMilliseconds =
+            (slot.lastPublicationStartedAt ?? 0) +
+            PUBLICATION_INTERVAL_MILLISECONDS -
+            Date.now();
+          slot.timer = setTimeout(
+            () => {
+              this.#handleIntervalEnd(viewerCitizenId, slot);
+            },
+            Math.max(0, remainingMilliseconds),
+          );
+        });
+    });
   }
 
   #handleIntervalEnd(viewerCitizenId: string, slot: ViewerSlot<Queue>) {
