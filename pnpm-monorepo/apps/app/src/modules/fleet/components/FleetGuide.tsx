@@ -118,7 +118,7 @@ export const FleetGuide = ({ className }: Props) => {
               title: "Aufstellung bei Events",
               screenshot: eventLineupScreenshot,
               screenshotAlt:
-                "Die Aufstellung eines Events mit drei Posten und den zugeteilten Citizens",
+                "Die Aufstellung eines Events mit drei Posten, den zugeteilten Citizens und ihrem Live-Status",
               content:
                 "Posten einer Aufstellung können bestimmte Schiffe verlangen. Halte deine Flotte aktuell, damit du für diese Posten infrage kommst.",
             },

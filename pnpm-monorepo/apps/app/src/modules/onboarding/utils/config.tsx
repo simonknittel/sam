@@ -184,7 +184,7 @@ const ONBOARDING_STEP_CONTENT: Record<
 
         <OnboardingStepScreenshot
           source={eventLineupScreenshot}
-          alternativeText="Die Aufstellung eines Events mit drei Posten und den zugeteilten Citizens"
+          alternativeText="Die Aufstellung eines Events mit drei Posten, den zugeteilten Citizens und ihrem Live-Status"
         />
       </>
     ),
