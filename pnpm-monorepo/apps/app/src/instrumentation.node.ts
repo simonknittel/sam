@@ -1,11 +1,4 @@
-import {
-  diag,
-  DiagConsoleLogger,
-  DiagLogLevel,
-  type Attributes,
-  type Context,
-  type SpanKind,
-} from "@opentelemetry/api";
+import { diag, DiagConsoleLogger, DiagLogLevel } from "@opentelemetry/api";
 import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-proto";
 import { AwsInstrumentation } from "@opentelemetry/instrumentation-aws-sdk";
 import { HttpInstrumentation } from "@opentelemetry/instrumentation-http";
@@ -14,45 +7,14 @@ import { NodeSDK } from "@opentelemetry/sdk-node";
 import {
   BatchSpanProcessor,
   ParentBasedSampler,
-  SamplingDecision,
-  type Sampler,
-  type SamplingResult,
 } from "@opentelemetry/sdk-trace-node";
-import { ATTR_URL_PATH } from "@opentelemetry/semantic-conventions";
 import { PrismaInstrumentation } from "@prisma/instrumentation";
 import { FlushOnRootSpanEndProcessor } from "./modules/tracing/utils/FlushOnRootSpanEndProcessor";
+import { RequestSampler } from "./modules/tracing/utils/RequestSampler";
 
 // The SDK reports a rejected export and a full queue only through this
 // channel. Without a logger, telemetry disappears without any evidence.
 diag.setLogger(new DiagConsoleLogger(), DiagLogLevel.WARN);
-
-/** Vercel requests this path to keep the function warm. */
-const PING_PATH = "/_vercel/ping";
-
-class IgnorePingSampler implements Sampler {
-  shouldSample(
-    context: Context,
-    traceId: string,
-    spanName: string,
-    spanKind: SpanKind,
-    attributes: Attributes,
-  ): SamplingResult {
-    // The HTTP instrumentation uses the stable attribute; the tracer of
-    // Next.js, which makes its own root spans, still uses the legacy one.
-    const path = attributes[ATTR_URL_PATH] ?? attributes["http.target"];
-
-    return {
-      decision:
-        path === PING_PATH
-          ? SamplingDecision.NOT_RECORD
-          : SamplingDecision.RECORD_AND_SAMPLED,
-    };
-  }
-
-  toString(): string {
-    return "IgnorePingSampler";
-  }
-}
 
 const sdk = new NodeSDK({
   serviceName: "sam",
@@ -90,12 +52,13 @@ const sdk = new NodeSDK({
     new PrismaInstrumentation(),
   ],
   // Only the root span of a request carries the path. The wrapper hands the
-  // decision of the root to all children, thus a ping creates no span at all.
+  // decision of the root to all children, thus a ping creates no span at all,
+  // and 9 of 10 polls of the lineup status send no spans (`RequestSampler`).
   // A caller which sends a sampled traceparent must not lift the filter,
   // therefore the same sampler also decides for a remote parent.
   sampler: new ParentBasedSampler({
-    root: new IgnorePingSampler(),
-    remoteParentSampled: new IgnorePingSampler(),
+    root: new RequestSampler(),
+    remoteParentSampled: new RequestSampler(),
   }),
 });
 

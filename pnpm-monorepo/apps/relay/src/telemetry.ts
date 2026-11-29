@@ -6,6 +6,7 @@ import { NodeSDK } from "@opentelemetry/sdk-node";
 import { BatchSpanProcessor } from "@opentelemetry/sdk-trace";
 import type { Logger } from "@sam-monorepo/application";
 import type { RelayEnvironment } from "./env.js";
+import { createRelaySampler } from "./traceSampler.js";
 
 // API reference: https://open-telemetry.github.io/opentelemetry-js/
 
@@ -39,7 +40,9 @@ const createDiagLogger = (log: Logger): DiagLogger => {
  * exporters send `http/protobuf`, like the app, and read the endpoint and
  * the headers from the `OTEL_EXPORTER_OTLP_*` variables. Without the SDK,
  * the API of OpenTelemetry records nothing. The logs go to the standard
- * output of the container, not to OpenTelemetry.
+ * output of the container, not to OpenTelemetry. The sampler records 1 of 10
+ * traces of the state uploads and the state publications, and all other
+ * traces (`traceSampler.ts`), thus `OTEL_TRACES_SAMPLER` has no effect.
  *
  * Start it before the modules that make meters (see `index.ts`).
  */
@@ -60,6 +63,7 @@ export const startTelemetry = ({
     spanProcessors: [
       new BatchSpanProcessor({ exporter: new OTLPTraceExporter() }),
     ],
+    sampler: createRelaySampler(),
     metricReaders: [
       new PeriodicExportingMetricReader({ exporter: new OTLPMetricExporter() }),
     ],
