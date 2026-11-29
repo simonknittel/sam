@@ -6,30 +6,48 @@ import type { PlayerVitalsValue, StatValue } from "@sam-monorepo/domain";
  * values (principle 15), thus the limits stay in the app.
  */
 
-/** The color of the person icon */
-export enum PersonCondition {
+/**
+ * The level of a vital value and of the person icon, from the best to the
+ * worst. The order of the members is the order of the levels.
+ */
+export enum VitalLevel {
   /** Green */
   Normal = "normal",
   /** Yellow */
   Impaired = "impaired",
-  /** Red */
+  /** Orange */
   Critical = "critical",
+  /**
+   * Red: a health of 0. The game interface gives no "downed" yet, thus this
+   * level includes it.
+   */
+  Dead = "dead",
 }
 
-/** Below this ratio of the maximum health, the condition is critical */
+const VITAL_LEVEL_ORDER = Object.values(VitalLevel);
+
+/**
+ * The full health of the player: the maximum at full health in the
+ * recordings of LIVE 4.10.3. An injury reduces the maximum, thus the levels
+ * compare the current health with this value and not with the maximum (50 of
+ * 50 is not good).
+ */
+const FULL_HEALTH = 100;
+
+/** Below this ratio of the full health, the health is critical */
 const CRITICAL_HEALTH_RATIO = 0.3;
 
-/** Below this ratio of the maximum health, the condition is impaired */
+/** Below this ratio of the full health, the health is impaired */
 const IMPAIRED_HEALTH_RATIO = 0.7;
 
-/** Below this ratio of the maximum oxygen, the condition is impaired */
+/** Below this ratio of the maximum oxygen, the oxygen is impaired */
 const IMPAIRED_OXYGEN_RATIO = 0.3;
 
-/** Below this value of 100 (100 is full), the condition is impaired */
+/** Below this value of 100 (100 is full), the value is impaired */
 const IMPAIRED_HUNGER = 25;
 const IMPAIRED_THIRST = 25;
 
-/** Outside of this range in °C, the condition is impaired */
+/** Outside of this range in °C, the body temperature is impaired */
 const MINIMUM_NORMAL_BODY_TEMPERATURE = 35;
 const MAXIMUM_NORMAL_BODY_TEMPERATURE = 39;
 
@@ -42,93 +60,47 @@ const isBelowRatio = (stat: StatValue, limit: number) => {
   return ratio !== null && ratio < limit;
 };
 
-/**
- * The health gives the color. Each other value outside of its limit makes
- * the condition at least impaired. The game interface gives no "downed"
- * and no "dead" yet: a health of 0 is critical.
- */
-export const getPersonCondition = (
-  vitals: PlayerVitalsValue,
-): PersonCondition => {
-  if (
-    vitals.health.current <= 0 ||
-    isBelowRatio(vitals.health, CRITICAL_HEALTH_RATIO)
-  )
-    return PersonCondition.Critical;
+const getHealthLevel = ({ current }: StatValue) => {
+  if (current <= 0) return VitalLevel.Dead;
+  if (current < CRITICAL_HEALTH_RATIO * FULL_HEALTH) return VitalLevel.Critical;
+  if (current < IMPAIRED_HEALTH_RATIO * FULL_HEALTH) return VitalLevel.Impaired;
+  return VitalLevel.Normal;
+};
 
-  if (
-    isBelowRatio(vitals.health, IMPAIRED_HEALTH_RATIO) ||
-    isBelowRatio(vitals.oxygen, IMPAIRED_OXYGEN_RATIO) ||
-    vitals.hunger.current < IMPAIRED_HUNGER ||
-    vitals.thirst.current < IMPAIRED_THIRST ||
+/** A value other than the health is at most impaired */
+const getLimitLevel = (isOutsideOfLimit: boolean) =>
+  isOutsideOfLimit ? VitalLevel.Impaired : VitalLevel.Normal;
+
+/** The levels of the values of the vitals that have a limit */
+export interface VitalLevels {
+  readonly health: VitalLevel;
+  readonly oxygen: VitalLevel;
+  readonly hunger: VitalLevel;
+  readonly thirst: VitalLevel;
+  readonly bodyTemperature: VitalLevel;
+}
+
+export const getVitalLevels = (vitals: PlayerVitalsValue): VitalLevels => ({
+  health: getHealthLevel(vitals.health),
+  oxygen: getLimitLevel(isBelowRatio(vitals.oxygen, IMPAIRED_OXYGEN_RATIO)),
+  hunger: getLimitLevel(vitals.hunger.current < IMPAIRED_HUNGER),
+  thirst: getLimitLevel(vitals.thirst.current < IMPAIRED_THIRST),
+  bodyTemperature: getLimitLevel(
     vitals.body_temperature < MINIMUM_NORMAL_BODY_TEMPERATURE ||
-    vitals.body_temperature > MAXIMUM_NORMAL_BODY_TEMPERATURE
-  )
-    return PersonCondition.Impaired;
+      vitals.body_temperature > MAXIMUM_NORMAL_BODY_TEMPERATURE,
+  ),
+});
 
-  return PersonCondition.Normal;
-};
+/** The person icon has the worst level of the values */
+export const getPersonLevel = (vitals: PlayerVitalsValue): VitalLevel => {
+  const { health, oxygen, hunger, thirst, bodyTemperature } =
+    getVitalLevels(vitals);
 
-/**
- * The manufacturer codes at the start of the class names of the game, for
- * example `AEGS` of `AEGS_Tiburon`
- */
-const MANUFACTURER_NAMES: ReadonlyMap<string, string> = new Map([
-  ["AEGS", "Aegis"],
-  ["ANVL", "Anvil"],
-  ["ARGO", "Argo"],
-  ["BANU", "Banu"],
-  ["CNOU", "Consolidated Outland"],
-  ["CRUS", "Crusader"],
-  ["DRAK", "Drake"],
-  ["ESPR", "Esperia"],
-  ["GAMA", "Gatac"],
-  ["GRIN", "Greycat"],
-  ["KRIG", "Kruger"],
-  ["MISC", "MISC"],
-  ["MRAI", "Mirai"],
-  ["ORIG", "Origin"],
-  ["RSI", "Roberts Space Industries"],
-  ["TMBL", "Tumbril"],
-  ["VNCL", "Vanduul"],
-  ["XIAN", "Aopoa"],
-  ["XNAA", "Aopoa"],
-]);
-
-const CLASS_NAME_SEPARATOR = "_";
-
-/**
- * For example `AEGS_Tiburon` as "Aegis Tiburon". A class name without a
- * known manufacturer code stays as it is.
- */
-export const formatVehicleClassName = (className: string) => {
-  const [code, ...nameParts] = className.split(CLASS_NAME_SEPARATOR);
-  const manufacturerName = MANUFACTURER_NAMES.get(code);
-  if (manufacturerName === undefined || nameParts.length <= 0) return className;
-
-  return [manufacturerName, ...nameParts].join(" ");
-};
-
-/** The part of a seat name that names the kind of the seat, for example `SeatDashboard` */
-const SEAT_PART_PREFIX = "Seat";
-
-/**
- * For example `AEGS_Tiburon_SeatDashboard_Pilot` as "Aegis Tiburon · Pilot".
- * A seat name without a seat part shows its parts with spaces.
- */
-export const formatSeatName = (seatName: string) => {
-  const parts = seatName.split(CLASS_NAME_SEPARATOR);
-  const seatPartIndex = parts.findIndex((part) =>
-    part.startsWith(SEAT_PART_PREFIX),
+  return [oxygen, hunger, thirst, bodyTemperature].reduce(
+    (worst, level) =>
+      VITAL_LEVEL_ORDER.indexOf(level) > VITAL_LEVEL_ORDER.indexOf(worst)
+        ? level
+        : worst,
+    health,
   );
-  if (seatPartIndex <= 0) return parts.join(" ");
-
-  const vehicleName = formatVehicleClassName(
-    parts.slice(0, seatPartIndex).join(CLASS_NAME_SEPARATOR),
-  );
-  const roleParts = parts.slice(seatPartIndex + 1);
-
-  return roleParts.length > 0
-    ? `${vehicleName} · ${roleParts.join(" ")}`
-    : vehicleName;
 };

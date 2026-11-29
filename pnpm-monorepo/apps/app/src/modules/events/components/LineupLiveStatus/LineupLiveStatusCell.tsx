@@ -7,26 +7,17 @@ import {
 } from "@/modules/remote-control-program/consumer/currentStates";
 import { CapabilityId } from "@sam-monorepo/domain";
 import clsx from "clsx";
-import { FaShuttleSpace, FaUser } from "react-icons/fa6";
-import {
-  formatVehicleClassName,
-  getPersonCondition,
-  PersonCondition,
-} from "../../utils/lineupLiveStatus";
+import { FaUser } from "react-icons/fa6";
+import { getPersonLevel } from "../../utils/lineupLiveStatus";
 import { LineupLiveStatusDetails } from "./LineupLiveStatusDetails";
 import { useLineupLiveStatus } from "./LineupLiveStatusProvider";
 import {
-  PERSON_CONDITION_TEXTS,
+  LINEUP_SHIP_ICON,
+  PERSON_LEVEL_TEXTS,
   STALE_PERSON_TEXT,
   STATUS_WITHOUT_VALUE_TEXTS,
 } from "./liveStatusTexts";
-
-const PERSON_CONDITION_CLASS_NAMES: Readonly<Record<PersonCondition, string>> =
-  {
-    [PersonCondition.Normal]: "text-green-500",
-    [PersonCondition.Impaired]: "text-yellow-500",
-    [PersonCondition.Critical]: "text-red-500",
-  };
+import { VITAL_LEVEL_CLASS_NAMES } from "./vitalLevelClassNames";
 
 /** Without readable live data, or with a stale value */
 const GREY_ICON_CLASS_NAME = "text-neutral-600";
@@ -34,11 +25,11 @@ const GREY_ICON_CLASS_NAME = "text-neutral-600";
 const getPersonIcon = (vitals: CurrentStateView<CapabilityId.PlayerVitals>) => {
   switch (vitals.status) {
     case CurrentStateStatus.Current: {
-      const condition = getPersonCondition(vitals.state.value);
+      const level = getPersonLevel(vitals.state.value);
 
       return {
-        className: PERSON_CONDITION_CLASS_NAMES[condition],
-        text: PERSON_CONDITION_TEXTS[condition],
+        className: VITAL_LEVEL_CLASS_NAMES[level],
+        text: PERSON_LEVEL_TEXTS[level],
       };
     }
 
@@ -84,13 +75,14 @@ export const LineupLiveStatusCell = ({ citizen }: Props) => {
     <PopoverBaseUI
       title={`Live-Status von ${citizen.handle ?? "Unbekannt"}`}
       triggerClassName="-mx-1 flex w-fit cursor-help items-center gap-1.5 rounded-secondary p-1 hover:bg-white/10 focus-visible:bg-white/10 active:bg-white/20"
-      childrenClassName="w-72 max-w-[calc(100vw-2rem)] text-sm"
+      // The content sets the width: one or two columns. On a phone, the popover with one column can be taller than the space on each side of the cell.
+      childrenClassName="max-h-(--available-height) overflow-y-auto overscroll-contain text-sm"
       trigger={
         <>
           {/* One text, because the browser adds a space between the items of a flex container */}
           <span className="sr-only">
             {vehicle
-              ? `${personIcon.text}, im Schiff: ${formatVehicleClassName(vehicle.class_name)}`
+              ? `${personIcon.text}, im Schiff: ${vehicle.class_name}`
               : personIcon.text}
           </span>
 
@@ -100,7 +92,7 @@ export const LineupLiveStatusCell = ({ citizen }: Props) => {
           />
 
           {vehicle && (
-            <FaShuttleSpace aria-hidden className="size-5 text-neutral-300" />
+            <LINEUP_SHIP_ICON aria-hidden className="size-5 text-neutral-300" />
           )}
         </>
       }

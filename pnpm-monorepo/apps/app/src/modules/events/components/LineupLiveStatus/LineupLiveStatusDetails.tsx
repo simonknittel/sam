@@ -12,17 +12,19 @@ import type {
   StateCapabilityId,
   StatValue,
 } from "@sam-monorepo/domain";
+import clsx from "clsx";
 import { useFormatter } from "next-intl";
 import type { ReactNode } from "react";
-import {
-  formatSeatName,
-  formatVehicleClassName,
-} from "../../utils/lineupLiveStatus";
+import { getVitalLevels, type VitalLevel } from "../../utils/lineupLiveStatus";
 import {
   formatLocomotion,
+  LIVE_STATUS_FIELD_LABELS,
+  LiveStatusField,
   STATUS_WITHOUT_VALUE_TEXTS,
+  VALUE_LEVEL_TEXTS,
   type StatusWithoutValue,
 } from "./liveStatusTexts";
+import { VITAL_LEVEL_CLASS_NAMES } from "./vitalLevelClassNames";
 
 /** For a value that the game does not give, for example the altitude in space */
 const NO_VALUE_TEXT = "–";
@@ -51,11 +53,19 @@ interface Props {
   readonly now: Date;
 }
 
+/** A state with a value, for the footer */
+type ViewWithValue = Extract<
+  CurrentStateView<StateCapabilityId>,
+  { readonly receivedAt: Date }
+>;
+
 /**
  * The values of the popover of the lineup status in the groups "Person" and
- * "Schiff", with the age and the game environment of each state. Without a
- * value, a group shows the reason. The group "Schiff" shows only while the
- * citizen sits in a powered ship.
+ * "Schiff". Without a value, a group shows the reason. The group "Schiff"
+ * shows only while the citizen sits in a powered ship. The values of
+ * "Person" with a limit have the color of their level, like the person icon.
+ * The footer shows the game environment and the age of the oldest state of
+ * the groups with values.
  */
 export const LineupLiveStatusDetails = ({ vitals, ship, now }: Props) => {
   // One reason for both states, for example without a grant
@@ -65,23 +75,45 @@ export const LineupLiveStatusDetails = ({ vitals, ship, now }: Props) => {
     vitals.status === ship.status
   )
     return (
-      <p className="text-neutral-400">
+      <p className="w-72 max-w-[calc(100vw-4rem)] text-neutral-400">
         {STATUS_WITHOUT_VALUE_TEXTS[vitals.status]}
       </p>
     );
 
   const vehicle = ship.state?.value.vehicle ?? null;
+  const hasShipGroup = ship.state === null || vehicle !== null;
+  const viewsWithValues: ViewWithValue[] = [
+    ...(vitals.state === null ? [] : [vitals]),
+    ...(ship.state === null || vehicle === null ? [] : [ship]),
+  ];
 
   return (
-    <div className="flex flex-col gap-4">
-      <StateGroup heading="Person" view={vitals} now={now}>
-        {vitals.state && <PersonValues vitals={vitals.state.value} />}
-      </StateGroup>
-
-      {(ship.state === null || vehicle !== null) && (
-        <StateGroup heading="Schiff" view={ship} now={now}>
-          {vehicle && <ShipValues vehicle={vehicle} />}
+    // Two groups show next to each other when the popover has the space, for example not on a phone
+    <div
+      className={clsx("@container max-w-[calc(100vw-4rem)]", {
+        "w-[34rem]": hasShipGroup,
+        "w-72": !hasShipGroup,
+      })}
+    >
+      <div className="grid gap-4 @lg:grid-cols-2 @lg:gap-6">
+        <StateGroup heading="Person" view={vitals}>
+          {vitals.state && (
+            <PersonValues
+              vitals={vitals.state.value}
+              isStale={vitals.status === CurrentStateStatus.Stale}
+            />
+          )}
         </StateGroup>
+
+        {hasShipGroup && (
+          <StateGroup heading="Schiff" view={ship}>
+            {vehicle && <ShipValues vehicle={vehicle} />}
+          </StateGroup>
+        )}
+      </div>
+
+      {viewsWithValues.length > 0 && (
+        <StatesFooter views={viewsWithValues} now={now} />
       )}
     </div>
   );
@@ -90,31 +122,18 @@ export const LineupLiveStatusDetails = ({ vitals, ship, now }: Props) => {
 interface StateGroupProps {
   readonly heading: string;
   readonly view: CurrentStateView<StateCapabilityId>;
-  readonly now: Date;
   readonly children: ReactNode;
 }
 
-const StateGroup = ({ heading, view, now, children }: StateGroupProps) => {
+const StateGroup = ({ heading, view, children }: StateGroupProps) => {
   return (
-    <section className="flex flex-col gap-1">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-2">
-        <h4 className="font-mono text-xs text-white/40 uppercase">{heading}</h4>
-
-        {view.state && (
-          <p className="text-xs text-neutral-500">
-            {view.status === CurrentStateStatus.Stale && "Veraltet · "}
-            <RelativeDate
-              // A clock of the browser before the relay gives no age in the future
-              date={
-                new Date(Math.min(view.receivedAt.getTime(), now.getTime()))
-              }
-              now={now}
-            />
-            {" · "}
-            {view.state.game_environment ?? "Unbekannte Umgebung"}
-          </p>
-        )}
-      </div>
+    <section
+      className={clsx("flex flex-col gap-1", {
+        // The values of a stale state are grey, like the person icon
+        "text-neutral-500": view.status === CurrentStateStatus.Stale,
+      })}
+    >
+      <h4 className="font-mono text-xs text-white/40 uppercase">{heading}</h4>
 
       {view.state === null ? (
         <StatusWithoutValueText status={view.status} />
@@ -122,6 +141,39 @@ const StateGroup = ({ heading, view, now, children }: StateGroupProps) => {
         children
       )}
     </section>
+  );
+};
+
+interface StatesFooterProps {
+  /** At least one state */
+  readonly views: readonly ViewWithValue[];
+  readonly now: Date;
+}
+
+/** A clock of the browser before the relay gives no age in the future */
+const getAgeStart = (receivedAt: Date, now: Date) =>
+  receivedAt < now ? receivedAt : now;
+
+/** The game environment once, and the age of the oldest state */
+const StatesFooter = ({ views, now }: StatesFooterProps) => {
+  const environments = [
+    ...new Set(
+      views.map(({ state }) => state.game_environment ?? "Unbekannte Umgebung"),
+    ),
+  ];
+  const oldest = views.reduce((older, view) =>
+    view.receivedAt < older.receivedAt ? view : older,
+  );
+
+  return (
+    <footer className="mt-4 flex flex-wrap justify-between gap-x-3 border-t border-white/10 pt-2 text-xs text-neutral-500">
+      <p>{environments.join(" · ")}</p>
+
+      <p>
+        {oldest.status === CurrentStateStatus.Stale && "Veraltet · "}
+        <RelativeDate date={getAgeStart(oldest.receivedAt, now)} now={now} />
+      </p>
+    </footer>
   );
 };
 
@@ -137,62 +189,111 @@ interface ValueListProps {
   readonly children: ReactNode;
 }
 
+/** The second column can shrink below its content, thus a long name truncates */
 const ValueList = ({ children }: ValueListProps) => (
-  <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">{children}</dl>
+  <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5">
+    {children}
+  </dl>
 );
 
 interface ValueRowProps {
-  readonly label: string;
+  readonly field: LiveStatusField;
+  /** The color of a value with a limit. Undefined: a value without a color. */
+  readonly level?: VitalLevel;
   readonly children: ReactNode;
 }
 
-const ValueRow = ({ label, children }: ValueRowProps) => (
-  <>
-    <dt className="text-neutral-400">{label}</dt>
-    <dd className="text-right break-words tabular-nums">{children}</dd>
-  </>
+const ValueRow = ({ field, level, children }: ValueRowProps) => {
+  const { label, icon: Icon } = LIVE_STATUS_FIELD_LABELS[field];
+
+  return (
+    <>
+      <dt className="flex items-center gap-1.5 text-neutral-400">
+        {/* Muted like the headings of the lineup: the label and the value stay the focus */}
+        <Icon aria-hidden className="size-3 flex-none text-white/40" />
+        {label}
+      </dt>
+      <dd
+        className={clsx(
+          "text-right break-words tabular-nums",
+          level && VITAL_LEVEL_CLASS_NAMES[level],
+        )}
+      >
+        {children}
+        {/* The color is not the only sign of the level */}
+        {level && (
+          <span className="sr-only"> ({VALUE_LEVEL_TEXTS[level]})</span>
+        )}
+      </dd>
+    </>
+  );
+};
+
+interface GameNameProps {
+  readonly name: string;
+}
+
+/** A name of the game interface as uploaded, for example `AEGS_Tiburon` */
+const GameName = ({ name }: GameNameProps) => (
+  <span className="block truncate" title={name}>
+    {name}
+  </span>
 );
 
 interface PersonValuesProps {
   readonly vitals: PlayerVitalsValue;
+  /** A stale value has no color, like the person icon */
+  readonly isStale: boolean;
 }
 
-const PersonValues = ({ vitals }: PersonValuesProps) => {
+const PersonValues = ({ vitals, isStale }: PersonValuesProps) => {
   const format = useFormatter();
+  const levels = isStale ? null : getVitalLevels(vitals);
 
   return (
     <ValueList>
-      <ValueRow label="Gesundheit">
+      <ValueRow field={LiveStatusField.Health} level={levels?.health}>
         {formatStat(format, vitals.health)}
       </ValueRow>
-      <ValueRow label="Sauerstoff">
+      <ValueRow field={LiveStatusField.Oxygen} level={levels?.oxygen}>
         {formatStatRatio(format, vitals.oxygen)}
       </ValueRow>
-      <ValueRow label="Hunger">{formatStat(format, vitals.hunger)}</ValueRow>
-      <ValueRow label="Durst">{formatStat(format, vitals.thirst)}</ValueRow>
-      <ValueRow label="Körpertemperatur">
+      <ValueRow field={LiveStatusField.Hunger} level={levels?.hunger}>
+        {formatStat(format, vitals.hunger)}
+      </ValueRow>
+      <ValueRow field={LiveStatusField.Thirst} level={levels?.thirst}>
+        {formatStat(format, vitals.thirst)}
+      </ValueRow>
+      <ValueRow
+        field={LiveStatusField.BodyTemperature}
+        level={levels?.bodyTemperature}
+      >
         {formatNumber(format, vitals.body_temperature, 1)} °C
       </ValueRow>
-      <ValueRow label="Puls">
+      <ValueRow field={LiveStatusField.HeartRate}>
         {formatNumber(format, vitals.heart_rate, 0)} bpm
       </ValueRow>
-      <ValueRow label="Schwerkraft">
+      <ValueRow field={LiveStatusField.Gravity}>
         {formatNumber(format, vitals.gravity, 2)} g
       </ValueRow>
       {/* A ratio of the normal pressure */}
-      <ValueRow label="Druck">{formatRatio(format, vitals.pressure)}</ValueRow>
-      <ValueRow label="Fortbewegung">
+      <ValueRow field={LiveStatusField.Pressure}>
+        {formatRatio(format, vitals.pressure)}
+      </ValueRow>
+      <ValueRow field={LiveStatusField.Locomotion}>
         {formatLocomotion(vitals.locomotion)}
       </ValueRow>
-      <ValueRow label="Sitz">
-        {vitals.seat_name === null
-          ? NO_VALUE_TEXT
-          : formatSeatName(vitals.seat_name)}
+      <ValueRow field={LiveStatusField.Seat}>
+        {vitals.seat_name === null ? (
+          NO_VALUE_TEXT
+        ) : (
+          <GameName name={vitals.seat_name} />
+        )}
       </ValueRow>
-      <ValueRow label="Außentemperatur">
+      <ValueRow field={LiveStatusField.OutsideTemperature}>
         {formatNumber(format, vitals.outside_temperature, 1)} °C
       </ValueRow>
-      <ValueRow label="Atembare Luft">
+      <ValueRow field={LiveStatusField.BreathableAir}>
         {vitals.has_breathable_air ? "Ja" : "Nein"}
       </ValueRow>
     </ValueList>
@@ -208,22 +309,22 @@ const ShipValues = ({ vehicle }: ShipValuesProps) => {
 
   return (
     <ValueList>
-      <ValueRow label="Modell">
-        {formatVehicleClassName(vehicle.class_name)}
+      <ValueRow field={LiveStatusField.VehicleClass}>
+        <GameName name={vehicle.class_name} />
       </ValueRow>
-      <ValueRow label="Geschwindigkeit">
+      <ValueRow field={LiveStatusField.Speed}>
         {formatNumber(format, vehicle.speed, 0)} m/s
       </ValueRow>
-      <ValueRow label="Wasserstoff">
+      <ValueRow field={LiveStatusField.HydrogenFuel}>
         {formatRatio(format, vehicle.hydrogen_fuel)}
       </ValueRow>
-      <ValueRow label="Boost">
+      <ValueRow field={LiveStatusField.Boost}>
         {formatRatio(format, vehicle.boost_capacity)}
       </ValueRow>
-      <ValueRow label="G-Kraft">
+      <ValueRow field={LiveStatusField.GLoad}>
         {formatNumber(format, vehicle.g_load, 1)} g
       </ValueRow>
-      <ValueRow label="Höhe über Grund">
+      <ValueRow field={LiveStatusField.AltitudeAboveGround}>
         {vehicle.altitude_above_ground === null
           ? NO_VALUE_TEXT
           : `${formatNumber(format, vehicle.altitude_above_ground, 0)} m`}

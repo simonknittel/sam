@@ -1,10 +1,10 @@
 import { GameLocomotion, type PlayerVitalsValue } from "@sam-monorepo/domain";
 import { describe, expect, test } from "vitest";
 import {
-  formatSeatName,
-  formatVehicleClassName,
-  getPersonCondition,
-  PersonCondition,
+  getPersonLevel,
+  getVitalLevels,
+  VitalLevel,
+  type VitalLevels,
 } from "./lineupLiveStatus";
 
 /** The values of the owner on foot in a hangar (recordings of 2026-11-29) */
@@ -24,102 +24,150 @@ const HEALTHY_VITALS: PlayerVitalsValue = {
   has_breathable_air: true,
 };
 
-describe("getPersonCondition", () => {
+const HEALTHY_LEVELS: VitalLevels = {
+  health: VitalLevel.Normal,
+  oxygen: VitalLevel.Normal,
+  hunger: VitalLevel.Normal,
+  thirst: VitalLevel.Normal,
+  bodyTemperature: VitalLevel.Normal,
+};
+
+/** Each limit of each value, with the level of the value and of the person icon */
+describe("the levels of the vitals", () => {
   test.each([
+    { name: "healthy", change: {}, levels: {}, person: VitalLevel.Normal },
     {
-      name: "healthy",
-      change: {},
-      expected: PersonCondition.Normal,
-    },
-    {
-      name: "health at 70 %",
+      name: "health 70",
       change: { health: { current: 70, maximum: 100 } },
-      expected: PersonCondition.Normal,
+      levels: {},
+      person: VitalLevel.Normal,
     },
     {
-      name: "health below 70 %",
+      name: "health below 70",
       change: { health: { current: 69.9, maximum: 100 } },
-      expected: PersonCondition.Impaired,
+      levels: { health: VitalLevel.Impaired },
+      person: VitalLevel.Impaired,
     },
     {
-      name: "health at 30 %",
+      name: "health 30",
       change: { health: { current: 30, maximum: 100 } },
-      expected: PersonCondition.Impaired,
+      levels: { health: VitalLevel.Impaired },
+      person: VitalLevel.Impaired,
     },
     {
-      name: "health below 30 %",
+      name: "health below 30",
       change: { health: { current: 29.9, maximum: 100 } },
-      expected: PersonCondition.Critical,
+      levels: { health: VitalLevel.Critical },
+      person: VitalLevel.Critical,
+    },
+    {
+      name: "health just above 0",
+      change: { health: { current: 0.1, maximum: 100 } },
+      levels: { health: VitalLevel.Critical },
+      person: VitalLevel.Critical,
     },
     {
       name: "health 0",
       change: { health: { current: 0, maximum: 100 } },
-      expected: PersonCondition.Critical,
+      levels: { health: VitalLevel.Dead },
+      person: VitalLevel.Dead,
     },
     {
       name: "health 0 without a maximum",
       change: { health: { current: 0, maximum: 0 } },
-      expected: PersonCondition.Critical,
+      levels: { health: VitalLevel.Dead },
+      person: VitalLevel.Dead,
     },
     {
-      name: "health without a maximum",
-      change: { health: { current: 50, maximum: 0 } },
-      expected: PersonCondition.Normal,
+      name: "health 80 without a maximum",
+      change: { health: { current: 80, maximum: 0 } },
+      levels: {},
+      person: VitalLevel.Normal,
+    },
+    // An injury reduces the maximum: the levels use the full health of 100
+    {
+      name: "health 50 of a maximum of 50",
+      change: { health: { current: 50, maximum: 50 } },
+      levels: { health: VitalLevel.Impaired },
+      person: VitalLevel.Impaired,
+    },
+    {
+      name: "health 20 of a maximum of 50",
+      change: { health: { current: 20, maximum: 50 } },
+      levels: { health: VitalLevel.Critical },
+      person: VitalLevel.Critical,
+    },
+    {
+      name: "health 80 of a maximum of 100",
+      change: { health: { current: 80, maximum: 100 } },
+      levels: {},
+      person: VitalLevel.Normal,
     },
     {
       name: "oxygen at 30 %",
       change: { oxygen: { current: 0.3, maximum: 1 } },
-      expected: PersonCondition.Normal,
+      levels: {},
+      person: VitalLevel.Normal,
     },
     {
       name: "oxygen below 30 %",
       change: { oxygen: { current: 0.29, maximum: 1 } },
-      expected: PersonCondition.Impaired,
+      levels: { oxygen: VitalLevel.Impaired },
+      person: VitalLevel.Impaired,
     },
     {
       name: "oxygen without a maximum",
       change: { oxygen: { current: 0, maximum: 0 } },
-      expected: PersonCondition.Normal,
+      levels: {},
+      person: VitalLevel.Normal,
     },
     {
       name: "hunger at 25",
       change: { hunger: { current: 25, maximum: 100 } },
-      expected: PersonCondition.Normal,
+      levels: {},
+      person: VitalLevel.Normal,
     },
     {
       name: "hunger below 25",
       change: { hunger: { current: 24.9, maximum: 100 } },
-      expected: PersonCondition.Impaired,
+      levels: { hunger: VitalLevel.Impaired },
+      person: VitalLevel.Impaired,
     },
     {
       name: "thirst at 25",
       change: { thirst: { current: 25, maximum: 100 } },
-      expected: PersonCondition.Normal,
+      levels: {},
+      person: VitalLevel.Normal,
     },
     {
       name: "thirst below 25",
       change: { thirst: { current: 24.9, maximum: 100 } },
-      expected: PersonCondition.Impaired,
+      levels: { thirst: VitalLevel.Impaired },
+      person: VitalLevel.Impaired,
     },
     {
       name: "body temperature at 35 °C",
       change: { body_temperature: 35 },
-      expected: PersonCondition.Normal,
+      levels: {},
+      person: VitalLevel.Normal,
     },
     {
       name: "body temperature below 35 °C",
       change: { body_temperature: 34.9 },
-      expected: PersonCondition.Impaired,
+      levels: { bodyTemperature: VitalLevel.Impaired },
+      person: VitalLevel.Impaired,
     },
     {
       name: "body temperature at 39 °C",
       change: { body_temperature: 39 },
-      expected: PersonCondition.Normal,
+      levels: {},
+      person: VitalLevel.Normal,
     },
     {
       name: "body temperature above 39 °C",
       change: { body_temperature: 39.1 },
-      expected: PersonCondition.Impaired,
+      levels: { bodyTemperature: VitalLevel.Impaired },
+      person: VitalLevel.Impaired,
     },
     {
       name: "critical health with low oxygen",
@@ -127,42 +175,27 @@ describe("getPersonCondition", () => {
         health: { current: 10, maximum: 100 },
         oxygen: { current: 0.1, maximum: 1 },
       },
-      expected: PersonCondition.Critical,
+      levels: { health: VitalLevel.Critical, oxygen: VitalLevel.Impaired },
+      person: VitalLevel.Critical,
+    },
+    {
+      name: "dead with low oxygen",
+      change: {
+        health: { current: 0, maximum: 100 },
+        oxygen: { current: 0, maximum: 1 },
+      },
+      levels: { health: VitalLevel.Dead, oxygen: VitalLevel.Impaired },
+      person: VitalLevel.Dead,
     },
   ] satisfies {
     name: string;
     change: Partial<PlayerVitalsValue>;
-    expected: PersonCondition;
-  }[])("$name", ({ change, expected }) => {
-    expect(getPersonCondition({ ...HEALTHY_VITALS, ...change })).toBe(expected);
-  });
-});
+    levels: Partial<VitalLevels>;
+    person: VitalLevel;
+  }[])("$name", ({ change, levels, person }) => {
+    const vitals = { ...HEALTHY_VITALS, ...change };
 
-describe("formatVehicleClassName", () => {
-  test.each([
-    { className: "AEGS_Tiburon", expected: "Aegis Tiburon" },
-    { className: "ANVL_Hornet_F7C_Mk2", expected: "Anvil Hornet F7C Mk2" },
-    {
-      className: "RSI_Constellation_Andromeda",
-      expected: "Roberts Space Industries Constellation Andromeda",
-    },
-    { className: "XXXX_Unknown", expected: "XXXX_Unknown" },
-    { className: "AEGS", expected: "AEGS" },
-    { className: "constructor_Ship", expected: "constructor_Ship" },
-  ])("$className", ({ className, expected }) => {
-    expect(formatVehicleClassName(className)).toBe(expected);
-  });
-});
-
-describe("formatSeatName", () => {
-  test.each([
-    {
-      seatName: "AEGS_Tiburon_SeatDashboard_Pilot",
-      expected: "Aegis Tiburon · Pilot",
-    },
-    { seatName: "AEGS_Tiburon_SeatDashboard", expected: "Aegis Tiburon" },
-    { seatName: "Bench_Left", expected: "Bench Left" },
-  ])("$seatName", ({ seatName, expected }) => {
-    expect(formatSeatName(seatName)).toBe(expected);
+    expect(getVitalLevels(vitals)).toEqual({ ...HEALTHY_LEVELS, ...levels });
+    expect(getPersonLevel(vitals)).toBe(person);
   });
 });
