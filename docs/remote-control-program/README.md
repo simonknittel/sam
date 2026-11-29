@@ -552,7 +552,7 @@ These ideas have no use case or no reliable source yet. They are not part of the
 
 ## Risks
 
-- CIG can change or remove the gRPC interface with each build (see [The gRPC interface of the game client](./grpc-interface.md)). Until version 5.0 comes to LIVE, the gRPC connector works only for players in the PTU.
+- CIG can change or remove the gRPC interface with each build (see [The gRPC interface of the game client](./grpc-interface.md)). LIVE 4.10.3 has the telemetry, but no triggerable actions. The actions work only in the PTU until version 5.0 comes to LIVE.
 - When the gRPC server of the game client is on, each local program can trigger each listed game action, also `v_self_destruct` (see [TriggerGameAction](./grpc-interface.md#triggergameaction)). The Remote Control Program cannot prevent this. It must not make it larger: it accepts only actions from the catalog.
 - The history keeps personal data permanently, for example the location, the vitals and the wallet balance. The owner cannot delete it (decision 12). After the upload, the owner has no control of it: the grants apply only to the live data (decision 30). Thus the sharing popover must tell the owner before the upload, and a permission for the history must be narrow. A request for deletion under data protection law (for example Article 17 of the GDPR) is then a manual task.
 - The history can become large (see the estimate in step 4 of the [migration](./migration.md#order-of-the-steps)).
