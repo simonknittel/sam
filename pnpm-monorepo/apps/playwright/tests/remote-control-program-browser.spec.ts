@@ -328,15 +328,6 @@ test("the sharing popover and the upload of older entries work with the keyboard
  */
 const PATIENT_CLICK_THRESHOLD = 500;
 
-/** React renders a close of the popover in the next frames */
-const waitForRender = (page: Page) =>
-  page.evaluate(
-    () =>
-      new Promise((resolve) =>
-        requestAnimationFrame(() => requestAnimationFrame(resolve)),
-      ),
-  );
-
 test("a hover opens the sharing popover, and after an input in its form a pointer that leaves does not close it", async ({
   page,
   prisma,
@@ -372,7 +363,9 @@ test("a hover opens the sharing popover, and after an input in its form a pointe
   await citizen.fill("rcp");
 
   await page.mouse.move(0, 0);
-  await waitForRender(page);
+  // A hover close comes after a delay: an assertion at once would pass
+  // before it. The popover must still be open after this time.
+  await page.waitForTimeout(500);
   await expect(trigger).toHaveAttribute("aria-expanded", "true");
   await expect(citizen).toHaveValue("rcp");
 
