@@ -124,7 +124,7 @@ export const LIVE_STATUS_FIELD_LABELS: Readonly<
   [LiveStatusField.WeaponPower]: { label: "Waffen", icon: FaCrosshairs },
   [LiveStatusField.ShieldPower]: { label: "Schilde", icon: FaShieldHalved },
   [LiveStatusField.Lights]: { label: "Beleuchtung", icon: FaLightbulb },
-  [LiveStatusField.Decoupled]: { label: "Entkoppelt", icon: FaLinkSlash },
+  [LiveStatusField.Decoupled]: { label: "Decoupled", icon: FaLinkSlash },
   [LiveStatusField.MasterMode]: { label: "Modus", icon: FaSliders },
 };
 
@@ -135,13 +135,20 @@ export type StatusWithoutValue =
   | CurrentStateStatus.NotShared
   | CurrentStateStatus.NoValue;
 
+/** The text of the lineup when the viewer has no grant and when the owner has no value */
+const NO_DATA_TEXT = "Keine Live-Daten";
+
+/**
+ * The lineup status does not tell a missing grant from a missing value
+ * (decision of the owner): both show the same text.
+ */
 export const STATUS_WITHOUT_VALUE_TEXTS: Readonly<
   Record<StatusWithoutValue, string>
 > = {
   [CurrentStateStatus.Loading]: "Wird geladen …",
   [CurrentStateStatus.Unavailable]: "Nicht verfügbar",
-  [CurrentStateStatus.NotShared]: "Nicht geteilt",
-  [CurrentStateStatus.NoValue]: "Keine Live-Daten",
+  [CurrentStateStatus.NotShared]: NO_DATA_TEXT,
+  [CurrentStateStatus.NoValue]: NO_DATA_TEXT,
 };
 
 /** The texts for screen readers of the person icon */
@@ -161,6 +168,14 @@ export const VALUE_LEVEL_TEXTS: Readonly<Record<LiveStatusLevel, string>> = {
 };
 
 export const STALE_PERSON_TEXT = "Vitalwerte veraltet";
+
+/**
+ * The ship without a grant, without a value, or with a value without a
+ * vehicle: the player sits in no seat of a powered vehicle
+ */
+export const NO_VEHICLE_TEXT = `${NO_DATA_TEXT}, oder in keinem Sitz`;
+
+export const STALE_SHIP_TEXT = "Schiff veraltet";
 
 /** The texts for screen readers of the color of the ship icon */
 export const SHIP_LEVEL_TEXTS: Readonly<Record<CountermeasureLevel, string>> = {

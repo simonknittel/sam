@@ -26,9 +26,9 @@ import {
   formatMasterMode,
   LIVE_STATUS_FIELD_LABELS,
   LiveStatusField,
+  NO_VEHICLE_TEXT,
   STATUS_WITHOUT_VALUE_TEXTS,
   VALUE_LEVEL_TEXTS,
-  type StatusWithoutValue,
 } from "./liveStatusTexts";
 
 /** For a value that the game does not give, for example the altitude in space */
@@ -66,60 +66,43 @@ type ViewWithValue = Extract<
 
 /**
  * The values of the popover of the lineup status in the groups "Person" and
- * "Schiff". Without a value, a group shows the reason. The group "Schiff"
- * shows only while the citizen sits in a powered ship. The values of
+ * "Schiff". Without a value, a group shows the reason. The values of
  * "Person" with a limit have the color of their level, like the person icon.
  * The footer shows the game environment and the age of the oldest state of
  * the groups with values.
  */
 export const LineupLiveStatusDetails = ({ vitals, ship, now }: Props) => {
-  // One reason for both states, for example without a grant
-  if (
-    vitals.state === null &&
-    ship.state === null &&
-    vitals.status === ship.status
-  )
-    return (
-      <p className="w-72 max-w-[calc(100vw-4rem)] text-neutral-400">
-        {STATUS_WITHOUT_VALUE_TEXTS[vitals.status]}
-      </p>
-    );
-
   const vehicle = ship.state?.value.vehicle ?? null;
-  const hasShipGroup = ship.state === null || vehicle !== null;
   const viewsWithValues: ViewWithValue[] = [
     ...(vitals.state === null ? [] : [vitals]),
     ...(ship.state === null || vehicle === null ? [] : [ship]),
   ];
 
   return (
-    // Two groups show next to each other when the popover has the space, for example not on a phone
-    <div
-      className={clsx("@container max-w-[calc(100vw-4rem)]", {
-        "w-[34rem]": hasShipGroup,
-        "w-72": !hasShipGroup,
-      })}
-    >
+    // The groups show next to each other when the popover has the space, for example not on a phone
+    <div className="@container w-[34rem] max-w-[calc(100vw-4rem)]">
       <div className="grid gap-4 @lg:grid-cols-2 @lg:gap-6">
         <StateGroup heading="Person" view={vitals}>
-          {vitals.state && (
+          {vitals.state ? (
             <PersonValues
               vitals={vitals.state.value}
               isStale={vitals.status === CurrentStateStatus.Stale}
             />
+          ) : (
+            <ReasonText>{STATUS_WITHOUT_VALUE_TEXTS[vitals.status]}</ReasonText>
           )}
         </StateGroup>
 
-        {hasShipGroup && (
-          <StateGroup heading="Schiff" view={ship}>
-            {vehicle && (
-              <ShipValues
-                vehicle={vehicle}
-                isStale={ship.status === CurrentStateStatus.Stale}
-              />
-            )}
-          </StateGroup>
-        )}
+        <StateGroup heading="Schiff" view={ship}>
+          {vehicle ? (
+            <ShipValues
+              vehicle={vehicle}
+              isStale={ship.status === CurrentStateStatus.Stale}
+            />
+          ) : (
+            <ReasonText>{getShipReason(ship)}</ReasonText>
+          )}
+        </StateGroup>
       </div>
 
       {viewsWithValues.length > 0 && (
@@ -127,6 +110,25 @@ export const LineupLiveStatusDetails = ({ vitals, ship, now }: Props) => {
       )}
     </div>
   );
+};
+
+/** Why the group "Schiff" has no values */
+const getShipReason = (ship: CurrentStateView<CapabilityId.ShipStatus>) => {
+  switch (ship.status) {
+    case CurrentStateStatus.Loading:
+    case CurrentStateStatus.Unavailable:
+      return STATUS_WITHOUT_VALUE_TEXTS[ship.status];
+
+    // The lineup does not tell a missing grant from a missing value or a missing vehicle
+    case CurrentStateStatus.NotShared:
+    case CurrentStateStatus.NoValue:
+    case CurrentStateStatus.Stale:
+    case CurrentStateStatus.Current:
+      return NO_VEHICLE_TEXT;
+
+    default:
+      throw new Error(`Unknown state status: ${ship satisfies never}`);
+  }
 };
 
 interface StateGroupProps {
@@ -139,17 +141,12 @@ const StateGroup = ({ heading, view, children }: StateGroupProps) => {
   return (
     <section
       className={clsx("flex flex-col gap-1", {
-        // The values of a stale state are grey, like the person icon
+        // The values of a stale state are grey, like the icons
         "text-neutral-500": view.status === CurrentStateStatus.Stale,
       })}
     >
       <h4 className="font-mono text-xs text-white/40 uppercase">{heading}</h4>
-
-      {view.state === null ? (
-        <StatusWithoutValueText status={view.status} />
-      ) : (
-        children
-      )}
+      {children}
     </section>
   );
 };
@@ -187,12 +184,13 @@ const StatesFooter = ({ views, now }: StatesFooterProps) => {
   );
 };
 
-interface StatusWithoutValueTextProps {
-  readonly status: StatusWithoutValue;
+interface ReasonTextProps {
+  readonly children: string;
 }
 
-const StatusWithoutValueText = ({ status }: StatusWithoutValueTextProps) => (
-  <p className="text-neutral-400">{STATUS_WITHOUT_VALUE_TEXTS[status]}</p>
+/** Why a group has no values */
+const ReasonText = ({ children }: ReasonTextProps) => (
+  <p className="text-neutral-400">{children}</p>
 );
 
 interface ValueListProps {
