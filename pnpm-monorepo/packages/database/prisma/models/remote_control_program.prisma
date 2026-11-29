@@ -174,3 +174,186 @@ model RemoteControlProgramWatchLease {
   /// The valid leases of a capability, at each delivery
   @@index([capabilityId, expiresAt])
 }
+
+/// The current value of one state of one owner from one connector of one
+/// runtime (see "History" of the concept). Each accepted upload replaces the
+/// row. A consumer reads the newest row across the runtimes and the
+/// connectors of an owner. The relay writes it only through
+/// `publishStateValues()`.
+model RemoteControlProgramCurrentState {
+  id                String    @id @default(cuid(2))
+  /// The deletion of the owner deletes the current states
+  ownerId           String
+  owner             Citizen   @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  /// A value of `CapabilityId` of the domain with the kind "state", for
+  /// example "player_vitals". Text for the same reason as
+  /// `ShareGrant.capabilityIds`.
+  capabilityId      String
+  /// A value of `ConnectorId` of the domain, for example "grpc". Text for the
+  /// same reason as `capabilityId`.
+  connectorId       String
+  /// The `runtimeId` of a `RemoteControlProgramRuntime` of the owner. No
+  /// foreign key, like `LogAnalyzerEntry.runtimeId`.
+  runtimeId         String    @db.Uuid
+  connectorVersion  Int
+  capabilityVersion Int
+  /// The value of the capability version (the schema of `stateValues.ts` of
+  /// the domain, with its snake_case JSON keys). Validate it with the schema
+  /// of the catalog when you read it.
+  value             Json
+  /// For example "LIVE". NULL when the connector does not know it.
+  gameEnvironment   String?
+  /// For example "13220821". NULL when the connector does not know it.
+  gameBuild         String?
+  /// The time of the observation. A time in the future becomes the time of
+  /// the arrival.
+  observedAt        DateTime  @db.Timestamptz(3)
+  /// The time of the arrival at the relay
+  receivedAt        DateTime  @db.Timestamptz(3)
+  /// The arrival time of the last history row that an upload of this row
+  /// wrote. NULL before the first history row. The relay writes the next
+  /// history row of the owner, capability and connector when
+  /// `historyIntervalMilliseconds` of the capability passed since the latest
+  /// value of this column in the rows of all runtimes.
+  historyRecordedAt DateTime? @db.Timestamptz(3)
+  createdAt         DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime  @updatedAt @db.Timestamptz(3)
+
+  /// The owner and the capability come first, thus the same index also
+  /// serves the reads of the consumers and the history interval
+  @@unique([ownerId, capabilityId, connectorId, runtimeId])
+}
+
+// The history of the states (see "History" of the concept). Each model is a
+// hypertable of TimescaleDB with a compression policy (see the migration
+// remote_control_program_states). TimescaleDB requires the time column in
+// each unique index, thus the primary key contains `observedAt`. The rows are
+// immutable: the relay only inserts. No foreign keys: the rows stay when the
+// owner or the runtime goes, and an insert does not check other tables.
+//
+// The columns of the context (principle 13) are the same in each model. Each
+// value column is one field of the value of the capability version.
+
+/// The history of `player_vitals`, one row each `historyIntervalMilliseconds`
+/// at most for each owner and connector
+model RemoteControlProgramPlayerVitalsHistory {
+  id                 String   @default(cuid(2))
+  /// The citizen id of the owner
+  ownerId            String
+  runtimeId          String   @db.Uuid
+  /// A value of `ConnectorId` of the domain, for example "grpc"
+  connectorId        String
+  connectorVersion   Int
+  capabilityVersion  Int
+  /// For example "LIVE". NULL when the connector does not know it.
+  gameEnvironment    String?
+  /// For example "13220821". NULL when the connector does not know it.
+  gameBuild          String?
+  /// The time of the observation, the partition column of the hypertable
+  observedAt         DateTime @db.Timestamptz(3)
+  /// The time of the arrival at the relay
+  receivedAt         DateTime @db.Timestamptz(3)
+  healthCurrent      Float
+  healthMaximum      Float
+  oxygenCurrent      Float
+  oxygenMaximum      Float
+  hungerCurrent      Float
+  hungerMaximum      Float
+  thirstCurrent      Float
+  thirstMaximum      Float
+  bodyTemperature    Float
+  heartRate          Float
+  gravity            Float
+  pressure           Float
+  /// A raw value of the game (see `GameLocomotion` of the domain)
+  locomotion         Int
+  /// A raw value of the game
+  crewRole           Int
+  /// NULL without a seat
+  seatName           String?
+  outsideTemperature Float
+  hasBreathableAir   Boolean
+
+  @@id([id, observedAt])
+  /// The history of one owner in a time range
+  @@index([ownerId, observedAt])
+}
+
+/// The history of `ship_status`. A row without a vehicle has NULL in all
+/// vehicle columns. A hand-written CHECK constraint (see the migration
+/// ship_status_history_systems) makes sure that a row with
+/// `vehicleClassName` has all vehicle columns except
+/// `vehicleAltitudeAboveGround` and the countermeasures, that the two
+/// columns of the countermeasures are both NULL or both set, and that a row
+/// without `vehicleClassName` has no vehicle column.
+model RemoteControlProgramShipStatusHistory {
+  id                          String   @default(cuid(2))
+  /// The citizen id of the owner
+  ownerId                     String
+  runtimeId                   String   @db.Uuid
+  /// A value of `ConnectorId` of the domain, for example "grpc"
+  connectorId                 String
+  connectorVersion            Int
+  capabilityVersion           Int
+  /// For example "LIVE". NULL when the connector does not know it.
+  gameEnvironment             String?
+  /// For example "13220821". NULL when the connector does not know it.
+  gameBuild                   String?
+  /// The time of the observation, the partition column of the hypertable
+  observedAt                  DateTime @db.Timestamptz(3)
+  /// The time of the arrival at the relay
+  receivedAt                  DateTime @db.Timestamptz(3)
+  /// NULL: the player sits in no powered vehicle
+  vehicleClassName            String?
+  vehicleSpeed                Float?
+  vehicleHydrogenFuel         Float?
+  vehicleBoostCapacity        Float?
+  vehicleGLoad                Float?
+  /// Also NULL with a vehicle in space
+  vehicleAltitudeAboveGround  Float?
+  /// The decoys that are left. Also NULL when the seat of the player does
+  /// not control the countermeasures.
+  vehicleCountermeasureDecoys Int?
+  /// The noise countermeasures that are left. NULL like
+  /// `vehicleCountermeasureDecoys`.
+  vehicleCountermeasureNoise  Int?
+  vehiclePowerMain            Boolean?
+  vehiclePowerThrusters       Boolean?
+  vehiclePowerWeapons         Boolean?
+  vehiclePowerShields         Boolean?
+  vehicleHasLightsOn          Boolean?
+  vehicleIsDecoupled          Boolean?
+  /// A raw value of the game (see `GameMasterModeLamp` of the domain)
+  vehicleMasterModeLamp       Int?
+
+  @@id([id, observedAt])
+  /// The history of one owner in a time range
+  @@index([ownerId, observedAt])
+}
+
+/// The history of `wallet_balance`
+model RemoteControlProgramWalletBalanceHistory {
+  id                String   @default(cuid(2))
+  /// The citizen id of the owner
+  ownerId           String
+  runtimeId         String   @db.Uuid
+  /// A value of `ConnectorId` of the domain, for example "grpc"
+  connectorId       String
+  connectorVersion  Int
+  capabilityVersion Int
+  /// For example "LIVE". NULL when the connector does not know it.
+  gameEnvironment   String?
+  /// For example "13220821". NULL when the connector does not know it.
+  gameBuild         String?
+  /// The time of the observation, the partition column of the hypertable
+  observedAt        DateTime @db.Timestamptz(3)
+  /// The time of the arrival at the relay
+  receivedAt        DateTime @db.Timestamptz(3)
+  /// In aUEC. A 64-bit integer, because a balance can be above the 32-bit
+  /// limit.
+  balance           BigInt
+
+  @@id([id, observedAt])
+  /// The history of one owner in a time range
+  @@index([ownerId, observedAt])
+}

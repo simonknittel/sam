@@ -13,13 +13,18 @@ import { RemoteControlProgramErrorMessage } from "./remoteControlProgramErrors.j
  */
 
 /**
- * The permission of the consumer of each capability. In step 2, each
- * capability has one consumer: the Log Analyzer reads `log_entries`.
+ * The permission of the consumer of each capability. The Log Analyzer reads
+ * `log_entries`. The lineup status reads the states: the lineup has no
+ * permission of its own for them, because each viewer of the lineup can read
+ * the event (see "Lineup status" of `docs/remote-control-program/README.md`).
  */
 const CONSUMER_PERMISSION_SETS: Readonly<
   Record<CapabilityId, PermissionSet | null>
 > = {
   [CapabilityId.LogEntries]: { resource: "logAnalyzer", operation: "read" },
+  [CapabilityId.PlayerVitals]: null,
+  [CapabilityId.ShipStatus]: null,
+  [CapabilityId.WalletBalance]: null,
 };
 
 export const hasRemoteControlProgramUse = (

@@ -11,6 +11,7 @@ import { toEventContainer } from "../utils/eventContainer";
 import { CopyLineupFromEventButton } from "./CopyLineupFromEventButton";
 import { CreateOrUpdateEventPosition } from "./CreateOrUpdateEventPosition";
 import { DiscordWarning } from "./DiscordWarning";
+import { LineupLiveStatusProvider } from "./LineupLiveStatus/LineupLiveStatusProvider";
 import type { PositionType } from "./Position";
 import { PositionSkeleton } from "./PositionSkeleton";
 import { Unassigned } from "./Unassigned";
@@ -33,6 +34,8 @@ interface Props {
   readonly myRoleIds: readonly string[];
   readonly allEventCitizens: EventLineupCitizen[];
   readonly showActions?: boolean;
+  /** See `isLineupLiveStatusVisible()` */
+  readonly showLiveStatus: boolean;
 }
 
 export const LineupTab = ({
@@ -47,6 +50,7 @@ export const LineupTab = ({
   myRoleIds,
   allEventCitizens,
   showActions,
+  showLiveStatus,
 }: Props) => {
   const authentication = useAuthentication();
   if (!authentication) throw new Error("Unauthorized");
@@ -96,16 +100,21 @@ export const LineupTab = ({
         ))}
 
       {positions.length > 0 ? (
-        <Positions
-          container={toEventContainer(eventId)}
+        <LineupLiveStatusProvider
+          isShown={showLiveStatus}
           positions={positions}
-          canManagePositions={canManagePositions}
-          variantCatalog={variantCatalog}
-          myShips={myShips}
-          myRoleIds={myRoleIds}
-          allEventCitizens={allEventCitizens}
-          showActions={showActions}
-        />
+        >
+          <Positions
+            container={toEventContainer(eventId)}
+            positions={positions}
+            canManagePositions={canManagePositions}
+            variantCatalog={variantCatalog}
+            myShips={myShips}
+            myRoleIds={myRoleIds}
+            allEventCitizens={allEventCitizens}
+            showActions={showActions}
+          />
+        </LineupLiveStatusProvider>
       ) : (
         <p className="rounded-primary bg-neutral-800/50 p-4">
           Keine Posten vorhanden. Diese können vom Organisator des Events

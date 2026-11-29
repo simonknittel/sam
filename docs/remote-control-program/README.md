@@ -323,7 +323,7 @@ The runtimes and the relay service use one protocol over the WebSocket connectio
 
 - Each message has an envelope: the type of the message, an id, the version of the protocol and the content.
 - The handshake: the runtime sends the version of the protocol and its own version. The relay service refuses a version that is older than a minimum version. The runtime then tells the owner to update.
-- The version of the handshake applies to the full connection. The relay service accepts only one version: the minimum version is the current version. Thus a new version also raises the minimum version, and a runtime of an older version gets `update_necessary`. Version 2 adds the request for the keys of the own feed entries (decision 34).
+- The version of the handshake applies to the full connection. The relay service accepts the versions from the minimum version to the current version (decision 41). On a connection of an older version, it does not read or send the message types of a newer version. A runtime of a version below the minimum gets `update_necessary`. Version 2 adds the request for the keys of the own feed entries (decision 34). Version 3 adds the upload of the states (`state_values`).
 - The relay service accepts only the current version of each capability (`CAPABILITY_CATALOG` in [catalog.ts](../../pnpm-monorepo/packages/domain/src/remoteControlProgram/catalog.ts)).
 - The relay service acknowledges each upload. The runtime sends an upload again until it gets the acknowledgement.
 - A resend is a new message with a new id. Thus the relay cannot remove duplicates with the id of a message. Each feed entry has a unique key (for `log_entries`, the hash of the entry, see [Log Analyzer](#log-analyzer)), and the relay stores an entry with a key that it already has only once. Each action request has a unique key too, and the relay ignores a second request with the same key. Thus a resend after a reconnect makes no duplicate.
@@ -441,7 +441,7 @@ The grantee kinds:
      - **Browser:** the settings of the browser runtime in this browser (its state, the start and the stop, the autostart), and, below the heading "Connectors", one sub-tab for each connector with its rules of the local access layer (for the game logs: a part with the instructions, the log folder, a part with the types, and a part for the upload of the older entries of a date range). The sub-tab shows the content of its connector directly, thus a problem (for example the browser needs the permission for the log folder again, or the runtime has an error) is visible without a click. A note when the browser runtime needs a click (for example to give the file access again).
      - **Desktop Companion:** the connected desktop companions of the owner (from the presence: the time of the connection, the version and the active connectors; a connector is active when at least one of its capabilities leaves the machine), the sign-ins of the desktop companion of the owner, each with a sign-out, a link that opens the program when the owner has a sign-in (decision 37), and from step 5 of the [migration](./migration.md#order-of-the-steps) the download of the Windows program (the Linux program is not named in the UI, decision 3). SAM has no settings of the desktop companion: the owner changes them in the desktop companion (decision 23).
   4. **Action log:** the action requests to the runtimes of the owner, with their results (see [Action log](#action-log)). This includes the requests that the relay refused.
-- The item of the popover, and the item "Apps" of the action bar, have a mark when the browser runtime needs a click. Thus the owner sees it also while the popover is closed.
+- The item of the popover, and the item "Apps" of the action bar, have a mark when the browser runtime needs a click. Thus the owner sees it also while the popover is closed. Without this mark, the item shows a green dot while a runtime of the owner is connected: the browser runtime of this browser, or a desktop companion with a valid lease of the presence.
 - A control UI never has its own UI for access. When it needs an access, it opens the sharing popover with a prepared request. Examples:
   - The Log Analyzer asks the owner to select the log folder.
   - The lineup status sends an access request to a different citizen.
@@ -482,12 +482,13 @@ The Log Analyzer is the control UI of the feed `log_entries`. It needs `logAnaly
 
 The lineup status shows the current status of the citizens in the lineup of a SAM event (`/app/events/[id]/lineup`).
 
+- The column "Live-Status" is left of "Erforderliches Schiff", only in the lineup of an event. It shows when the Unleash flag permits the Remote Control Program and the viewer can use it (`remoteControlProgram;use` or admin mode). The lineup status has no permission of its own.
 - Each position with a citizen (`EventPosition.citizenId`) shows the status of this citizen:
-  - in the game or not (the gRPC connector of the citizen is connected to the game client),
-  - the vitals (`player_vitals`, for example the health, and "downed" or "dead"),
-  - the vehicle (`ship_status`, for example the name, the health and the shields).
-- The values arrive in realtime through the private channel of the viewer (see [Channels](#channels)). Each value shows its age. A stale value looks different.
-- A position shows only the data that the viewer can read. Without a grant, the position shows "not shared", and the viewer can send an access request.
+  - a person icon from `player_vitals`: red at a health of 0 (dead), orange above 0 and below 30 (critical), yellow below 70, else green. The health counts against the full health of 100, not against its maximum, because an injury reduces the maximum. Also yellow when the oxygen is below 30 % of its maximum, the hunger or the thirst is below 25 of 100, or the body temperature is outside 35 to 39 °C. Later also "downed", when the interface supplies it.
+  - a ship icon from `ship_status`: yellow when the decoys or the noise are used up, else green. It has no color in a seat without the countermeasures (for example a turret), because the gRPC interface gives no hull health (see [Field map of LIVE 4.10.3](./grpc-interface.md#field-map-of-live-4103)). It is grey while the citizen sits in no powered vehicle, and the popover then says "Keine Live-Daten, oder in keinem Sitz".
+  - a popover with all shared fields of both states in two columns ("Person" and "Schiff"), the age of each value, and the game environment. Each value that the color of the person icon uses has the same color.
+- The values arrive in realtime through the private channel of the viewer (see [Channels](#channels)). Each value shows its age. A stale value gives grey icons.
+- A position shows only the data that the viewer can read. Without a grant, and with a grant but without a value, the position shows grey icons with "Keine Live-Daten" (the ship: "Keine Live-Daten, oder in keinem Sitz"). Thus the viewer cannot tell "not shared" from "no data". Later the viewer can send an access request.
 - A citizen with an own position sees a suggestion to share the own status. A click opens the sharing popover with a prepared grant: the grantee kind "Event participants" of this event, the capabilities of the lineup status, and the validity from the start to the end of the event. The citizen confirms or changes the grant.
 - The lineup status only reads. It requests no actions.
 
@@ -517,11 +518,12 @@ The paths of the pnpm monorepo are relative to `pnpm-monorepo/`. The MCP tools c
 
 | Location | Content |
 | - | - |
-| `packages/domain/src/remoteControlProgram/` | The catalog of the capabilities, the protocol of the relay service, the pure rules of the grants, the rule of the header of the log files, the rule for the IP addresses and the hash of the feed entries. The patterns of the Log Analyzer stay in `packages/domain/src/logAnalyzer/`. |
+| `packages/domain/src/remoteControlProgram/` | The catalog of the capabilities, the values of the states (`stateValues.ts`), the protocol of the relay service, the pure rules of the grants, the rule of the header of the log files, the rule for the IP addresses and the hash of the feed entries. The patterns of the Log Analyzer stay in `packages/domain/src/logAnalyzer/`. |
 | `remote-control-program-definitions/` next to `pnpm-monorepo/` | The export of the shared definitions for Rust (decision 5): the JSON Schema of the protocol and the catalog, the patterns of the log file, the rule of the header of the log files, the IP rule, the values of the login of the desktop companion, and the German labels of the log entry types for the UI of the desktop companion. A script of SAM makes it, and a test makes sure that it is current (decision 32). |
 | `packages/application/src/remoteControlProgram/` | The use cases of the relay. |
 | `packages/remote-control-program-runtime` | The core of the browser runtime: the TypeScript connectors (only the log file connector, thus no shared base types of the connectors yet), the local access layer, the channel client, and their orchestration (`BrowserRuntime`) with the store of the own entries. No `next` and no `react`. |
-| `apps/app/src/modules/remote-control-program/` | The parts of the browser runtime that need the browser or the app: the election of the tab with the Web Locks API, the BroadcastChannel between the tabs, the handle of the log folder and the token source. Also the consumer client and the sharing popover. |
+| `apps/app/src/modules/remote-control-program/` | The parts of the browser runtime that need the browser or the app: the election of the tab with the Web Locks API, the BroadcastChannel between the tabs, the handle of the log folder and the token source. Also the consumer clients and the sharing popover. |
+| `apps/app/src/modules/events/components/LineupLiveStatus/` | The lineup status: the column "Live-Status" of the lineup of an event. |
 | `packages/mcp/src/tools/remoteControlProgram/` | The MCP tools. |
 | `apps/relay` | The relay service: a Node.js container, like `apps/collab`. |
 | The repository `sam-desktop-companion` | The desktop companion (decision 32). |
@@ -544,7 +546,7 @@ These ideas have no use case or no reliable source yet. They are not part of the
 - **Grantee kind "In-game party":** the current members of the in-game party of the owner. The gRPC interface supplies no party state (see [TelemetryStream](./grpc-interface.md#telemetrystream)), and the party lines of `Game.log` are not reliable enough. A reliable source of the party state makes this idea possible.
 - **A separate permission for the history of the Log Analyzer**, for example `logAnalyzerHistorical;read` (decision 31).
 - **The location in the lineup status:** a separate feed for the location lines of the log file. Then the owner can share the location without the other log entries (decision 26).
-- **Required variants in the lineup status:** the lineup status shows if a citizen sits in one of the required variants of the position (`EventPosition.requiredVariants`). This needs a mapping from the class name of the vehicle in the gRPC interface to the variants of SAM.
+- **Required variants in the lineup status:** the lineup status shows if a citizen sits in one of the required variants of the position (`EventPosition.requiredVariants`), and the name of the vehicle of SAM instead of the class name of the game. This needs a new field for the class name of the game on the manufacturers, the series and the variants of the fleet catalog. Until then, the lineup status shows the class name and the seat name as the gRPC interface gives them (for example `AEGS_Tiburon`).
 - **The MCP extensions Tasks and Events** (see [Extensions](https://modelcontextprotocol.io/extensions/overview), both in beta in 2026-11):
   - Tasks (`io.modelcontextprotocol/tasks`): an action request becomes a task that the client asks for until the result is there. This fits "ask each time", which can take longer than a tool call. The server must keep the tasks, for example in the database.
   - Events (`io.modelcontextprotocol/events`): a client subscribes to changes, for example of a state. In the poll mode, the server keeps no state for each client. Thus it fits the stateless MCP server.
@@ -552,7 +554,7 @@ These ideas have no use case or no reliable source yet. They are not part of the
 
 ## Risks
 
-- CIG can change or remove the gRPC interface with each build (see [The gRPC interface of the game client](./grpc-interface.md)). Until version 5.0 comes to LIVE, the gRPC connector works only for players in the PTU.
+- CIG can change or remove the gRPC interface with each build (see [The gRPC interface of the game client](./grpc-interface.md)). LIVE 4.10.3 has the telemetry, but no triggerable actions. The actions work only in the PTU until version 5.0 comes to LIVE.
 - When the gRPC server of the game client is on, each local program can trigger each listed game action, also `v_self_destruct` (see [TriggerGameAction](./grpc-interface.md#triggergameaction)). The Remote Control Program cannot prevent this. It must not make it larger: it accepts only actions from the catalog.
 - The history keeps personal data permanently, for example the location, the vitals and the wallet balance. The owner cannot delete it (decision 12). After the upload, the owner has no control of it: the grants apply only to the live data (decision 30). Thus the sharing popover must tell the owner before the upload, and a permission for the history must be narrow. A request for deletion under data protection law (for example Article 17 of the GDPR) is then a manual task.
 - The history can become large (see the estimate in step 4 of the [migration](./migration.md#order-of-the-steps)).
@@ -634,6 +636,11 @@ These ideas have no use case or no reliable source yet. They are not part of the
     - The versions of Rust, of the MSVC toolset and of the Windows SDK are pinned in the repository. A different version gives a different file.
     - One build script sets the path remapping and the options of the linker that remove the paths and the times of the build machine. The continuous integration uses the same script.
     - Each release publishes the SHA-256 of the program and a manifest with the versions and the SHA-256 of the address, not the address itself. A check of the continuous integration builds the program twice in different folders and compares the files.
+
+39. **The gRPC connector of LIVE 4.10.3 marks its values as LIVE.** The desktop companion does not detect the running game yet (decision 17). Thus the gRPC connector gives the game environment `LIVE` and no build number to each value. The owner turns off its capabilities before playing the PTU. A later backfill can take the environment and the build number from the own log entries of the same time. Until the detection, only the owner uses the gRPC connector (step 4 of the [migration](./migration.md#order-of-the-steps)).
+40. **A state contains only the fields whose meaning the recordings show.** The other fields of the gRPC interface stay on the machine, and a later version of a capability can add them (principle 10). No entity id of the game leaves the machine: `ship_status` uses the class name of the vehicle, and the seat name loses its entity id.
+41. **The relay service accepts more than one protocol version.** A new version does not need a new minimum version when the relay service can still serve the older one. Thus an open tab of an older release continues to upload its log entries, while the desktop companion uploads the states with version 3.
+42. **One typed history table for each state.** Each history table has one column for each field of the state and is a hypertable with compression (see [History](#history)). Reason: plain SQL for the statistics, and a better compression than JSON. A new field of a new version is a new column.
 
 ## Open questions
 

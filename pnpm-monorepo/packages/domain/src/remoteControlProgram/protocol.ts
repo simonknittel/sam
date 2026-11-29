@@ -11,6 +11,7 @@ import {
   RuntimeKind,
 } from "./catalog.js";
 import { gameBuildSchema, gameEnvironmentSchema } from "./logFileHeader.js";
+import { stateValuesContentSchema } from "./stateValues.js";
 
 /**
  * The protocol between a runtime and the relay service over one WebSocket
@@ -35,17 +36,26 @@ import { gameBuildSchema, gameEnvironmentSchema } from "./logFileHeader.js";
  * refuse unknown message types and unknown enum values. Thus a change that a
  * runtime of an older protocol version cannot read (a new message type, a new
  * required field, a new enum value in a message to the runtime) needs a new
- * protocol version. The two values are the same: the relay accepts only one
- * version, thus a new version also raises the minimum version. A relay that
- * accepts an older version next to a newer one must not read or send the
- * message types of the newer version on a connection of the older version.
+ * protocol version. A relay that accepts an older version next to a newer one
+ * must not read or send the message types of the newer version on a
+ * connection of the older version.
  */
 
-/** Version 2 adds `feed_entry_keys_request` and `feed_entry_keys` (decision 34) */
-export const RELAY_PROTOCOL_VERSION = 2;
+/**
+ * Version 2 adds `feed_entry_keys_request` and `feed_entry_keys` (decision
+ * 34). Version 3 adds `state_values`.
+ */
+export const RELAY_PROTOCOL_VERSION = 3;
 
-/** The relay refuses a `hello` of an older version with `update_necessary` */
+/**
+ * The relay refuses a `hello` of an older version with `update_necessary`.
+ * The relay accepts version 2 next to version 3, thus an open tab of an older
+ * release of the app continues to upload its log entries.
+ */
 export const MINIMUM_RELAY_PROTOCOL_VERSION = 2;
+
+/** The relay refuses `state_values` on a connection of an older version */
+export const STATE_VALUES_PROTOCOL_VERSION = 3;
 
 /** The messages from the runtime to the relay */
 export enum UpMessageType {
@@ -55,6 +65,8 @@ export enum UpMessageType {
   TokenRenewal = "token_renewal",
   FeedEntries = "feed_entries",
   FeedEntryKeysRequest = "feed_entry_keys_request",
+  /** Since protocol version 3 (`STATE_VALUES_PROTOCOL_VERSION`) */
+  StateValues = "state_values",
 }
 
 /** The messages from the relay to the runtime */
@@ -395,13 +407,24 @@ export type FeedEntriesContent = z.infer<typeof feedEntriesContentSchema>;
 export type FeedEntriesSource = Omit<FeedEntriesContent, "entries">;
 
 /**
- * The connector, the capability and both versions of the source are in the
- * announcement. The relay refuses a batch of a source that the runtime did
- * not announce, thus the runtime sends only these batches.
+ * The connector and the capability of an upload with their versions: the
+ * source of a feed batch (`FeedEntriesSource`) or of a state value
  */
-export const isFeedSourceAnnounced = (
+export interface CapabilitySource {
+  readonly connector_id: ConnectorId;
+  readonly connector_version: number;
+  readonly capability_id: CapabilityId;
+  readonly capability_version: number;
+}
+
+/**
+ * The connector, the capability and both versions of the source are in the
+ * announcement. The relay refuses an upload of a source that the runtime did
+ * not announce, thus the runtime sends only these uploads.
+ */
+export const isCapabilitySourceAnnounced = (
   announcement: AnnounceContent,
-  source: FeedEntriesSource,
+  source: CapabilitySource,
 ) =>
   announcement.connectors.some(
     (connector) =>
@@ -452,6 +475,7 @@ export const upMessageSchema = z.discriminatedUnion("type", [
     UpMessageType.FeedEntryKeysRequest,
     feedEntryKeysRequestContentSchema,
   ),
+  createMessageSchema(UpMessageType.StateValues, stateValuesContentSchema),
 ]);
 
 export const downMessageSchema = z.discriminatedUnion("type", [

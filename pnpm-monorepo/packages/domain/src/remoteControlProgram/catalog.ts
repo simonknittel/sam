@@ -37,12 +37,20 @@ export enum RemoteControlProgramUnleashFlag {
 
 export enum CapabilityId {
   LogEntries = "log_entries",
+  PlayerVitals = "player_vitals",
+  ShipStatus = "ship_status",
+  WalletBalance = "wallet_balance",
 }
 
-/** The kinds "state" (step 4) and "action" (step 6) come later */
+/** The kind "action" (step 6) comes later */
 export enum CapabilityKind {
   /** Entries that the relay appends. Each entry has a time and a unique key. */
   Feed = "feed",
+  /**
+   * A value that changes. The latest value is the current state, and the
+   * relay keeps the history of the values.
+   */
+  State = "state",
 }
 
 /** The timing "periodic" comes when a capability needs it */
@@ -62,6 +70,8 @@ export enum CapabilitySensitivity {
 
 export enum ConnectorId {
   LogFile = "log_file",
+  /** The gRPC interface of the game client. Only the desktop companion has it. */
+  Grpc = "grpc",
 }
 
 /**
@@ -91,7 +101,37 @@ export interface FeedCapabilityDefinition {
   readonly maximumEntriesPerBatch: number;
 }
 
-export type CapabilityDefinition = FeedCapabilityDefinition;
+export interface StateCapabilityDefinition {
+  readonly id: CapabilityId;
+  /** The current version. A released version does not change. */
+  readonly version: number;
+  readonly kind: CapabilityKind.State;
+  readonly timing: CapabilityTiming;
+  /**
+   * A runtime sends a maximum of one value of the capability in this
+   * interval, and only after a change. The relay refuses the values above
+   * this rate (see `RELAY_LIMITS.uploadBurstBatches`).
+   */
+  readonly minimumUploadIntervalMilliseconds: number;
+  /**
+   * A runtime sends the value again after this interval also without a
+   * change. Thus a consumer can tell a value without a change from a stale
+   * value.
+   */
+  readonly maximumUploadIntervalMilliseconds: number;
+  /** The minimum time between two rows of the history of one owner */
+  readonly historyIntervalMilliseconds: number;
+  /**
+   * A consumer shows a value as stale after this age. It is longer than
+   * `maximumUploadIntervalMilliseconds`, thus one late upload does not make
+   * a value stale.
+   */
+  readonly staleAfterMilliseconds: number;
+  readonly sensitivity: CapabilitySensitivity;
+}
+
+export type CapabilityDefinition =
+  FeedCapabilityDefinition | StateCapabilityDefinition;
 
 /** The matched lines of `Game.log` (see "Log Analyzer" of the concept) */
 export const LOG_ENTRIES_CAPABILITY = {
@@ -120,11 +160,68 @@ export const LOG_ENTRIES_CAPABILITY = {
   readonly maximumRawLineLength: number;
 };
 
-export const CAPABILITY_CATALOG: Readonly<
-  Record<CapabilityId, CapabilityDefinition>
-> = {
+/**
+ * The rates of the states of the gRPC connector. The game sends approximately
+ * 16 frames each second, and the heart rate and the speed change almost each
+ * second, thus a value goes up approximately every 2 seconds. With one
+ * history row each 30 seconds, a session of 4 hours gives approximately 480
+ * rows for each capability and player.
+ */
+const GRPC_STATE_TIMING = {
+  timing: CapabilityTiming.Realtime,
+  minimumUploadIntervalMilliseconds: 2_000,
+  maximumUploadIntervalMilliseconds: 15_000,
+  historyIntervalMilliseconds: 30_000,
+  staleAfterMilliseconds: 30_000,
+} as const;
+
+/** The vitals, the seat and the surroundings of the player (see `stateValues.ts`) */
+export const PLAYER_VITALS_CAPABILITY = {
+  id: CapabilityId.PlayerVitals,
+  version: 1,
+  kind: CapabilityKind.State,
+  ...GRPC_STATE_TIMING,
+  sensitivity: CapabilitySensitivity.Normal,
+} as const satisfies StateCapabilityDefinition;
+
+/** The powered vehicle in which the player sits (see `stateValues.ts`) */
+export const SHIP_STATUS_CAPABILITY = {
+  id: CapabilityId.ShipStatus,
+  version: 1,
+  kind: CapabilityKind.State,
+  ...GRPC_STATE_TIMING,
+  sensitivity: CapabilitySensitivity.Normal,
+} as const satisfies StateCapabilityDefinition;
+
+/** The money of the player in the game (see `stateValues.ts`) */
+export const WALLET_BALANCE_CAPABILITY = {
+  id: CapabilityId.WalletBalance,
+  version: 1,
+  kind: CapabilityKind.State,
+  ...GRPC_STATE_TIMING,
+  sensitivity: CapabilitySensitivity.High,
+} as const satisfies StateCapabilityDefinition;
+
+export const CAPABILITY_CATALOG = {
   [CapabilityId.LogEntries]: LOG_ENTRIES_CAPABILITY,
-};
+  [CapabilityId.PlayerVitals]: PLAYER_VITALS_CAPABILITY,
+  [CapabilityId.ShipStatus]: SHIP_STATUS_CAPABILITY,
+  [CapabilityId.WalletBalance]: WALLET_BALANCE_CAPABILITY,
+} as const satisfies Readonly<Record<CapabilityId, CapabilityDefinition>>;
+
+/** The capabilities of the kind "state", in the order of the catalog */
+export const STATE_CAPABILITY_IDS = [
+  CapabilityId.PlayerVitals,
+  CapabilityId.ShipStatus,
+  CapabilityId.WalletBalance,
+] as const satisfies readonly CapabilityId[];
+
+export type StateCapabilityId = (typeof STATE_CAPABILITY_IDS)[number];
+
+export const isStateCapabilityId = (
+  capabilityId: CapabilityId,
+): capabilityId is StateCapabilityId =>
+  (STATE_CAPABILITY_IDS as readonly CapabilityId[]).includes(capabilityId);
 
 export interface ConnectorDefinition {
   readonly id: ConnectorId;
@@ -159,6 +256,15 @@ export const CONNECTOR_CATALOG: Readonly<
     /** Version 2 reads the header of each log file (see `logFileHeader.ts`) */
     version: 2,
     capabilityIds: [CapabilityId.LogEntries],
+  },
+  [ConnectorId.Grpc]: {
+    id: ConnectorId.Grpc,
+    version: 1,
+    capabilityIds: [
+      CapabilityId.PlayerVitals,
+      CapabilityId.ShipStatus,
+      CapabilityId.WalletBalance,
+    ],
   },
 };
 

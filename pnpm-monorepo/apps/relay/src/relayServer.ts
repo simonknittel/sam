@@ -11,7 +11,7 @@ import {
 import type { AddressInfo } from "node:net";
 import type { Duplex } from "node:stream";
 import { WebSocketServer } from "ws";
-import type { FeedEntryDelivery } from "./delivery/index.js";
+import type { FeedEntryDelivery, StateDelivery } from "./delivery/index.js";
 import { createHttpRequestHandler, getRequestPath } from "./httpEndpoints.js";
 import { createThrottledLogger } from "./logger.js";
 import { createRelayMetrics } from "./metrics.js";
@@ -76,7 +76,8 @@ const DISCONNECTED_USER_MEMORY_MILLISECONDS =
 
 export interface RelayServerOptions {
   readonly context: ApplicationContext;
-  readonly delivery: FeedEntryDelivery;
+  readonly feedEntryDelivery: FeedEntryDelivery;
+  readonly stateDelivery: StateDelivery;
   readonly programSwitch: ProgramSwitch;
   /** The JSON Web Key Set of the app, for the tokens of the internal requests */
   readonly keySet: JWTVerifyGetKey;
@@ -117,7 +118,8 @@ const refuseUpgrade = (socket: Duplex, status: number) => {
  */
 export const createRelayServer = ({
   context,
-  delivery,
+  feedEntryDelivery,
+  stateDelivery,
   programSwitch,
   keySet,
   isDatabaseAvailable,
@@ -153,7 +155,8 @@ export const createRelayServer = ({
   const hub: ConnectionHub = {
     context,
     metrics,
-    delivery,
+    feedEntryDelivery,
+    stateDelivery,
     programSwitch,
     timing,
     rateLimits,

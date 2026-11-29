@@ -12,24 +12,32 @@ import {
   DownMessageType,
   LOG_ENTRIES_CAPABILITY,
   LogAnalyzerEntryType,
+  PLAYER_VITALS_CAPABILITY,
   RELAY_CLOSE_CODES,
   RELAY_LIMITS,
   RELAY_PROTOCOL_VERSION,
   RelayCloseReason,
   RuntimeKind,
+  SHIP_STATUS_CAPABILITY,
+  STATE_VALUES_PROTOCOL_VERSION,
   UpMessageType,
   type FeedEntriesContent,
   type FeedEntryKeysRequestContent,
+  type StateValuesContent,
 } from "@sam-monorepo/domain";
 import { SignJWT } from "jose";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import {
   createJoinPuLine,
+  GRPC_ANNOUNCEMENT,
   LOG_FILE_ANNOUNCEMENT,
+  PLAYER_VITALS_VALUE,
+  SHIP_STATUS_VALUE,
 } from "../../../packages/application/test/remoteControlProgram.js";
 import {
   createLogEntryRows,
   createOwner,
+  findCurrentStateRows,
   findLogEntryRows,
   findRuntimeLease,
   findUploadCountEvents,
@@ -110,12 +118,42 @@ afterEach(async () => {
 
 type TestClient = Awaited<ReturnType<TestRelay["connect"]>>["client"];
 
-const announce = async (client: TestClient) => {
+const announce = async (
+  client: TestClient,
+  content = LOG_FILE_ANNOUNCEMENT,
+) => {
   const acknowledgement = await client.request(
-    createUpMessage(UpMessageType.Announce, LOG_FILE_ANNOUNCEMENT),
+    createUpMessage(UpMessageType.Announce, content),
   );
   expect(acknowledgement.result).toBe(AcknowledgementResult.Accepted);
 };
+
+/** The values of `player_vitals` and `ship_status` of the gRPC connector */
+const STATE_VALUES: StateValuesContent = {
+  connector_id: ConnectorId.Grpc,
+  connector_version: CONNECTOR_CATALOG[ConnectorId.Grpc].version,
+  values: [
+    {
+      capability_id: CapabilityId.PlayerVitals,
+      capability_version: PLAYER_VITALS_CAPABILITY.version,
+      value: PLAYER_VITALS_VALUE,
+      observed_at: new Date(Date.UTC(2026, 10, 1, 12)).toISOString(),
+      game_environment: "LIVE",
+      game_build: null,
+    },
+    {
+      capability_id: CapabilityId.ShipStatus,
+      capability_version: SHIP_STATUS_CAPABILITY.version,
+      value: SHIP_STATUS_VALUE,
+      observed_at: new Date(Date.UTC(2026, 10, 1, 12)).toISOString(),
+      game_environment: "LIVE",
+      game_build: null,
+    },
+  ],
+};
+
+const createStateValuesMessage = () =>
+  createUpMessage(UpMessageType.StateValues, STATE_VALUES);
 
 const upload = (client: TestClient, batch = BATCH) =>
   client.request(createUpMessage(UpMessageType.FeedEntries, batch));
@@ -701,4 +739,119 @@ test("limits the key requests of a connection", async () => {
       (answer) => answer.content.message_id === requests[0]?.id,
     ),
   ).resolves.toMatchObject({ content: { keys: [], next_page_cursor: null } });
+});
+
+test("a desktop companion of protocol version 3 uploads states, and the relay limits the rate of each capability", async () => {
+  const { openClient, signInDesktopCompanion, stateDeliveries, connect } =
+    await start();
+  const owner = await createOwner();
+  const { issueToken } = await signInDesktopCompanion(owner);
+
+  const client = await openClient();
+  client.sendHello(await issueToken(RUNTIME_ID), RUNTIME_ID, {
+    runtimeKind: RuntimeKind.desktop_companion,
+  });
+  await client.waitForMessage(DownMessageType.Welcome);
+  await announce(client, GRPC_ANNOUNCEMENT);
+
+  await expect(client.request(createStateValuesMessage())).resolves.toEqual({
+    message_id: expect.any(String),
+    result: AcknowledgementResult.Accepted,
+  });
+  await expect(findCurrentStateRows(owner.citizenId)).resolves.toEqual([
+    {
+      capabilityId: CapabilityId.PlayerVitals,
+      runtimeId: RUNTIME_ID,
+      value: PLAYER_VITALS_VALUE,
+    },
+    {
+      capabilityId: CapabilityId.ShipStatus,
+      runtimeId: RUNTIME_ID,
+      value: SHIP_STATUS_VALUE,
+    },
+  ]);
+  expect(stateDeliveries).toEqual([
+    {
+      ownerCitizenId: owner.citizenId,
+      states: [
+        expect.objectContaining({
+          capability_id: CapabilityId.PlayerVitals,
+          owner_id: owner.citizenId,
+          connector_id: ConnectorId.Grpc,
+        }),
+        expect.objectContaining({ capability_id: CapabilityId.ShipStatus }),
+      ],
+    },
+  ]);
+
+  // The burst of the rate, then one message above the rate
+  const messages = Array.from(
+    { length: RELAY_LIMITS.uploadBurstBatches },
+    createStateValuesMessage,
+  );
+  for (const message of messages) client.send(message);
+  const acknowledgements = await Promise.all(
+    messages.map(
+      async (message) => (await client.waitForAcknowledgement(message)).content,
+    ),
+  );
+  expect(acknowledgements.at(-1)).toMatchObject({
+    result: AcknowledgementResult.Refused,
+    error_code: AcknowledgementErrorCode.RateLimitExceeded,
+  });
+  expect(
+    acknowledgements
+      .slice(0, -1)
+      .every(
+        (acknowledgement) =>
+          acknowledgement.result === AcknowledgementResult.Accepted,
+      ),
+  ).toBe(true);
+
+  // A browser runtime has no connector of states
+  const { client: browserClient } = await connect(owner, OTHER_RUNTIME_ID);
+  await announce(browserClient, GRPC_ANNOUNCEMENT);
+  await expect(
+    browserClient.request(createStateValuesMessage()),
+  ).resolves.toMatchObject({
+    result: AcknowledgementResult.Refused,
+    error_code: AcknowledgementErrorCode.MessageNotValid,
+  });
+});
+
+test("a runtime of protocol version 2 connects and uploads its log entries, and the relay refuses its state values", async () => {
+  const { openClient, signInDesktopCompanion, stateDeliveries } = await start();
+  const owner = await createOwner();
+  const { issueToken } = await signInDesktopCompanion(owner);
+  const protocolVersion = STATE_VALUES_PROTOCOL_VERSION - 1;
+
+  const client = await openClient();
+  client.sendHello(await issueToken(RUNTIME_ID), RUNTIME_ID, {
+    protocolVersion,
+    runtimeKind: RuntimeKind.desktop_companion,
+  });
+  await client.waitForMessage(DownMessageType.Welcome);
+  await announce(client, {
+    ...GRPC_ANNOUNCEMENT,
+    connectors: [
+      ...LOG_FILE_ANNOUNCEMENT.connectors,
+      ...GRPC_ANNOUNCEMENT.connectors,
+    ],
+  });
+  await expect(upload(client)).resolves.toMatchObject({
+    result: AcknowledgementResult.Accepted,
+    new_entry_count: 2,
+  });
+
+  await expect(
+    client.request({
+      ...createStateValuesMessage(),
+      protocol_version: protocolVersion,
+    }),
+  ).resolves.toMatchObject({
+    result: AcknowledgementResult.Refused,
+    error_code: AcknowledgementErrorCode.MessageNotValid,
+  });
+  await expect(findCurrentStateRows(owner.citizenId)).resolves.toEqual([]);
+  expect(stateDeliveries).toEqual([]);
 });

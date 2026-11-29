@@ -112,6 +112,10 @@ test("a second tab uses the runtime of the first tab, and starts a new runtime w
   await turnOnLogEntryTypes(page, [BLUEPRINT_TYPE_TITLE]);
   await expect(relayConnectionState(page, "Verbunden")).toBeVisible();
   await closeSharingPopover(page);
+  // The item of the popover shows the connection of the runtime with a green dot
+  await expect(sharingPopoverTrigger(page)).toHaveAccessibleName(
+    "Remote Control Program: Runtime verbunden",
+  );
 
   const secondTab = await context.newPage();
   const secondTabConnections = recordRelayConnections(secondTab, relayUrl);

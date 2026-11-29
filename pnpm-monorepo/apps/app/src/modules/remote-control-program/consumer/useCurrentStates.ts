@@ -1,0 +1,119 @@
+import { useAuthentication } from "@/modules/auth/hooks/useAuthentication";
+import { useChannelsContext } from "@/modules/pusher/components/ChannelsContext";
+import { api } from "@/trpc/react";
+import {
+  getRemoteControlProgramChannelName,
+  STATE_DELIVERY_EVENT_NAME,
+  type StateCapabilityId,
+} from "@sam-monorepo/domain";
+import { useNow } from "next-intl";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import {
+  CurrentStatesConsumer,
+  CurrentStatesProblem,
+} from "./CurrentStatesConsumer";
+import {
+  CurrentStateStatus,
+  getCurrentStateView,
+  type CurrentStateView,
+} from "./currentStates";
+import { watchRealtimeChannel } from "./realtimeChannel";
+
+/**
+ * The stale state and the ages change with the time. The control UIs show
+ * the ages in seconds.
+ */
+const CLOCK_INTERVAL_MILLISECONDS = 1_000;
+
+export interface CurrentStates {
+  /** The status and the value of one state of one owner at `now` */
+  readonly getState: <Id extends StateCapabilityId>(
+    ownerCitizenId: string,
+    capabilityId: Id,
+  ) => CurrentStateView<Id>;
+  /** The clock of the stale state */
+  readonly now: Date;
+  readonly problem: CurrentStatesProblem | null;
+}
+
+/**
+ * The consumer client of the states for a control UI, for example the
+ * lineup status (see "Delivery to the consumers" of
+ * `docs/remote-control-program/README.md`). It gives the access and the
+ * current value of each owner and capability, and marks a value as stale
+ * after the stale time of its capability. See `CurrentStatesConsumer` for
+ * the reads of the relay.
+ *
+ * Use it in one component of a control UI, and give its value to the other
+ * components: each use registers its own watch leases. Give the lists in a
+ * stable order: the hook compares them by their items. A maximum of 100
+ * owners (`MAXIMUM_WATCHED_OWNERS`).
+ */
+export const useCurrentStates = (
+  ownerCitizenIds: readonly string[],
+  capabilityIds: readonly StateCapabilityId[],
+): CurrentStates => {
+  const authentication = useAuthentication();
+  const ownCitizenId = authentication
+    ? (authentication.session.entity?.id ?? null)
+    : null;
+
+  const utils = api.useUtils();
+  const { client: realtimeClient } = useChannelsContext();
+  const now = useNow({ updateInterval: CLOCK_INTERVAL_MILLISECONDS });
+
+  const [consumer] = useState(
+    () =>
+      new CurrentStatesConsumer(utils.client, {
+        ownerCitizenIds,
+        capabilityIds,
+      }),
+  );
+  const state = useSyncExternalStore(
+    consumer.subscribe,
+    consumer.getSnapshot,
+    consumer.getServerSnapshot,
+  );
+
+  useEffect(() => {
+    consumer.setScope({ ownerCitizenIds, capabilityIds });
+  }, [consumer, ownerCitizenIds, capabilityIds]);
+
+  useEffect(() => {
+    if (ownCitizenId === null) return;
+
+    consumer.start();
+    return () => {
+      consumer.stop();
+    };
+  }, [consumer, ownCitizenId]);
+
+  useEffect(() => {
+    if (realtimeClient === null || ownCitizenId === null) return;
+
+    return watchRealtimeChannel(
+      realtimeClient,
+      getRemoteControlProgramChannelName(ownCitizenId),
+      STATE_DELIVERY_EVENT_NAME,
+      consumer.realtimeHandlers,
+    );
+  }, [consumer, realtimeClient, ownCitizenId]);
+
+  // The use cases refuse each read without a citizen
+  const problem =
+    ownCitizenId === null ? CurrentStatesProblem.Forbidden : state.problem;
+
+  return {
+    getState: (ownerCitizenId, capabilityId) =>
+      state.scope.ownerCitizenIds.includes(ownerCitizenId) &&
+      state.scope.capabilityIds.includes(capabilityId)
+        ? getCurrentStateView(state.store, ownerCitizenId, capabilityId, {
+            now,
+            hasProblem: problem !== null,
+          })
+        : // For example an owner above the maximum
+          { status: CurrentStateStatus.Unavailable, state: null },
+    now,
+    problem,
+  };
+};

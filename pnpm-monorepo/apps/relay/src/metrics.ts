@@ -25,7 +25,20 @@ export enum FeedEntryResult {
   Refused = "refused",
 }
 
-/** The value of the attribute `result` of `sam.relay.upload.duration` */
+/** The value of the attribute `result` of `sam.relay.upload.state_values` */
+export enum StateValueResult {
+  /** Replaced the current state */
+  Stored = "stored",
+  /** Older than the current state of the runtime, thus ignored */
+  Outdated = "outdated",
+  /** In a message that the relay service refused */
+  Refused = "refused",
+}
+
+/**
+ * The value of the attribute `result` of `sam.relay.upload.duration` and
+ * `sam.relay.upload.state_duration`
+ */
 export enum UploadResult {
   Accepted = "accepted",
   Refused = "refused",
@@ -33,8 +46,8 @@ export enum UploadResult {
 }
 
 /**
- * The upload of one batch is one transaction. 10 seconds and more show an
- * overload of the database.
+ * The upload of one batch or of one `state_values` message is one
+ * transaction. 10 seconds and more show an overload of the database.
  */
 const UPLOAD_DURATION_BUCKET_BOUNDARIES_SECONDS = [
   0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10,
@@ -99,6 +112,30 @@ export const createRelayMetrics = () => {
         explicitBucketBoundaries: UPLOAD_DURATION_BUCKET_BOUNDARIES_SECONDS,
       },
     }),
+    uploadedStateValues: meter.createCounter("sam.relay.upload.state_values", {
+      unit: "{value}",
+      description:
+        "The values of the state_values messages, with the attributes capability_id and result",
+    }),
+    stateHistoryRows: meter.createCounter(
+      "sam.relay.upload.state_history_rows",
+      {
+        unit: "{row}",
+        description:
+          "The history rows of the accepted state values, with the attribute capability_id",
+      },
+    ),
+    stateUploadDuration: meter.createHistogram(
+      "sam.relay.upload.state_duration",
+      {
+        unit: "s",
+        description:
+          "The time of publishStateValues for one state_values message, with the attribute result",
+        advice: {
+          explicitBucketBoundaries: UPLOAD_DURATION_BUCKET_BOUNDARIES_SECONDS,
+        },
+      },
+    ),
   };
 };
 

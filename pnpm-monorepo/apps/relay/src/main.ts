@@ -1,6 +1,9 @@
 import type { Logger } from "@sam-monorepo/application";
 import { createRelayApplicationContext } from "./applicationContext.js";
-import { createFeedEntryDelivery } from "./delivery/index.js";
+import {
+  createFeedEntryDelivery,
+  createStateDelivery,
+} from "./delivery/index.js";
 import type { RelayEnvironment } from "./env.js";
 import {
   createProgramSwitch,
@@ -73,15 +76,18 @@ export const runRelayService = async ({
   const { context, keySet, isDatabaseAvailable, disconnectDatabase } =
     createRelayApplicationContext({ environment, log, programSwitch });
 
-  const delivery = createFeedEntryDelivery({
+  const deliveryOptions = {
     context,
     maximumEventPayloadBytes:
       environment.PUSHER_CHANNELS_MAXIMUM_EVENT_PAYLOAD_KILOBYTES *
       BYTES_PER_KILOBYTE,
-  });
+  };
+  const feedEntryDelivery = createFeedEntryDelivery(deliveryOptions);
+  const stateDelivery = createStateDelivery(deliveryOptions);
   const server = createRelayServer({
     context,
-    delivery,
+    feedEntryDelivery,
+    stateDelivery,
     programSwitch,
     keySet,
     isDatabaseAvailable,
@@ -103,9 +109,9 @@ export const runRelayService = async ({
     }, SHUTDOWN_TIMEOUT_MILLISECONDS).unref();
 
     try {
-      // The uploads stop first, then the delivery sends the waiting entries
+      // The uploads stop first, then the deliveries send the waiting data
       await server.close();
-      await delivery.close();
+      await Promise.all([feedEntryDelivery.close(), stateDelivery.close()]);
       programSwitch.close();
       await telemetry.shutdown();
       await disconnectDatabase();

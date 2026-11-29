@@ -1,15 +1,22 @@
 import { prisma } from "@sam-monorepo/database";
 import {
+  CAPABILITY_CATALOG,
   CapabilityId,
   CONNECTOR_CATALOG,
   ConnectorId,
   createLogEntryHash,
+  GameLocomotion,
+  GameMasterModeLamp,
   GranteeKind,
   GrantOperation,
   IP_ADDRESS_MARKER,
   LOG_ENTRIES_CAPABILITY,
   LogAnalyzerEntryType,
+  STATE_CAPABILITY_IDS,
   type AnnounceContent,
+  type PlayerVitalsValue,
+  type ShipStatusValue,
+  type WalletBalanceValue,
 } from "@sam-monorepo/domain";
 import { createTestActor, TEST_NOW } from "./applicationContext.js";
 import {
@@ -104,11 +111,12 @@ export const EVERYONE_GRANTEE: ShareGrantRowGrantee = {
   granteeKind: GranteeKind.everyone,
 };
 
-/** A grant of `read` on `log_entries`, without the use case */
+/** A grant of `read` on the capabilities (by default `log_entries`), without the use case */
 export const createShareGrantRow = (
   ownerId: string,
   grantee: ShareGrantRowGrantee,
   validity: ShareGrantRowValidity = { startsAt: ONE_HOUR_AGO },
+  capabilityIds: readonly CapabilityId[] = [CapabilityId.LogEntries],
 ) => {
   const granteeRoleIds =
     grantee.granteeKind === GranteeKind.role ? grantee.granteeRoleIds : [];
@@ -122,7 +130,7 @@ export const createShareGrantRow = (
           ? grantee.granteeCitizenId
           : null,
       granteeRoles: { create: granteeRoleIds.map((roleId) => ({ roleId })) },
-      capabilityIds: [CapabilityId.LogEntries],
+      capabilityIds: [...capabilityIds],
       operations: [GrantOperation.Read],
       ...validity,
     },
@@ -184,4 +192,81 @@ export const LOG_FILE_ANNOUNCEMENT: AnnounceContent = {
       },
     ],
   },
+};
+
+/** The `announce` of a desktop companion with the gRPC connector and all states */
+export const GRPC_ANNOUNCEMENT: AnnounceContent = {
+  connectors: [
+    {
+      id: ConnectorId.Grpc,
+      version: CONNECTOR_CATALOG[ConnectorId.Grpc].version,
+      capabilities: STATE_CAPABILITY_IDS.map((capabilityId) => ({
+        id: capabilityId,
+        version: CAPABILITY_CATALOG[capabilityId].version,
+      })),
+    },
+  ],
+  local_access_layer: {
+    capability_rules: STATE_CAPABILITY_IDS.map((capabilityId) => ({
+      capability_id: capabilityId,
+      is_on: true,
+      is_filtered: false,
+    })),
+  },
+};
+
+/** The values of the recordings of LIVE 4.10.3: the pilot seat of a powered ship */
+export const PLAYER_VITALS_VALUE: PlayerVitalsValue = {
+  health: { current: 99.85, maximum: 100 },
+  oxygen: { current: 1, maximum: 1 },
+  hunger: { current: 100, maximum: 100 },
+  thirst: { current: 73.69, maximum: 100 },
+  body_temperature: 36.5,
+  heart_rate: 72,
+  gravity: 1,
+  pressure: 1,
+  locomotion: GameLocomotion.Seated,
+  crew_role: 1,
+  seat_name: "AEGS_Tiburon_SeatDashboard_Pilot",
+  outside_temperature: 21,
+  has_breathable_air: true,
+};
+
+/** The pilot seat in space with the shields off: no altitude above the ground */
+export const SHIP_STATUS_VALUE: ShipStatusValue = {
+  vehicle: {
+    class_name: "AEGS_Tiburon",
+    speed: 975,
+    hydrogen_fuel: 0.94,
+    boost_capacity: 0.5,
+    g_load: 1.2,
+    altitude_above_ground: null,
+    countermeasures: { decoys: 38, noise: 18 },
+    power: { main: true, thrusters: true, weapons: true, shields: false },
+    has_lights_on: false,
+    is_decoupled: true,
+    master_mode_lamp: GameMasterModeLamp.Nav,
+  },
+};
+
+/** A turret seat in the hangar: the seat does not control the countermeasures */
+export const TURRET_SHIP_STATUS_VALUE: ShipStatusValue = {
+  vehicle: {
+    class_name: "AEGS_Tiburon",
+    speed: 0,
+    hydrogen_fuel: 0,
+    boost_capacity: 1,
+    g_load: 0,
+    altitude_above_ground: 8.45,
+    countermeasures: null,
+    power: { main: true, thrusters: false, weapons: true, shields: true },
+    has_lights_on: true,
+    is_decoupled: false,
+    master_mode_lamp: GameMasterModeLamp.Scm,
+  },
+};
+
+/** Above the limit of a 32-bit integer */
+export const WALLET_BALANCE_VALUE: WalletBalanceValue = {
+  balance: 3_000_000_000,
 };

@@ -39,10 +39,15 @@ The dumps of both scripts do not include the extension `timescaledb`
 in a container of the image of the `psql` service in
 [compose.yml](../compose.yml), which has `pg_dump` 18.
 
-The databases have no hypertables yet. A dump of a hypertable needs the
-extension and a different restore (`timescaledb_pre_restore()` and
-`timescaledb_post_restore()`). Before the first hypertable, change the three
-dumps that leave out the extension: the two scripts, and the seed of a
+> [!WARNING]
+> The migration `remote_control_program_states` makes the first hypertables
+> (the history of the states of the Remote Control Program). The scripts do
+> not support hypertables yet. Do not mirror a database with this migration
+> until the scripts are changed.
+
+A dump of a hypertable needs the extension and a different restore
+(`timescaledb_pre_restore()` and `timescaledb_post_restore()`). Change the
+three dumps that leave out the extension: the two scripts, and the seed of a
 worktree stack in the `up.sh` script of the
 [run-app skill](../.agents/skills/run-app/SKILL.md), which copies the
 database of the main checkout.

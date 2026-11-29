@@ -3,11 +3,15 @@ import { CapabilityId, ConnectorId } from "@sam-monorepo/domain";
 /** The German names of the capabilities of the catalog */
 export const CAPABILITY_LABELS: Readonly<Record<CapabilityId, string>> = {
   [CapabilityId.LogEntries]: "Game Logs",
+  [CapabilityId.PlayerVitals]: "Vitalwerte",
+  [CapabilityId.ShipStatus]: "Schiffsstatus",
+  [CapabilityId.WalletBalance]: "Kontostand",
 };
 
 /** The German names of the connectors of the catalog */
 export const CONNECTOR_LABELS: Readonly<Record<ConnectorId, string>> = {
   [ConnectorId.LogFile]: "Game Logs",
+  [ConnectorId.Grpc]: "Spieldaten (gRPC)",
 };
 
 export const formatCapabilityLabels = (

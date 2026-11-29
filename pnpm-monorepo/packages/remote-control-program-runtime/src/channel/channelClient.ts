@@ -10,7 +10,7 @@ import {
   UpMessageType,
   createUpMessage,
   getRelayCloseReasonOfCode,
-  isFeedSourceAnnounced,
+  isCapabilitySourceAnnounced,
   parseDownMessage,
   shouldReconnectAfterClose,
   type AnnounceContent,
@@ -927,7 +927,7 @@ export class ChannelClient {
       const capabilityId = batch.source.capability_id;
       if (
         blockedCapabilityIds.has(capabilityId) ||
-        !isFeedSourceAnnounced(announcement, batch.source)
+        !isCapabilitySourceAnnounced(announcement, batch.source)
       )
         continue;
 

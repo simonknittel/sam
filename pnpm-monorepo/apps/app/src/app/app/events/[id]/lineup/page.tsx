@@ -8,6 +8,7 @@ import { getMyShipsOfRequiredVariants } from "@/modules/events/queries/getMyShip
 import { getEventCitizens } from "@/modules/events/utils/getEventCitizens";
 import { isAllowedToManagePositions } from "@/modules/events/utils/isAllowedToManagePositions";
 import { isEventUpdatable } from "@/modules/events/utils/isEventUpdatable";
+import { isLineupLiveStatusVisible } from "@/modules/events/utils/isLineupLiveStatusVisible";
 import { isLineupVisible } from "@/modules/events/utils/isLineupVisible";
 import {
   EMPTY_VARIANT_CATALOG,
@@ -44,20 +45,28 @@ export default async function Page({
 
   if (!(await isLineupVisible(event))) forbidden();
 
-  const [positions, variantCatalog, myShips, myRoleIds, allEventCitizens] =
-    await Promise.all([
-      getEventPositions(event.id),
+  const [
+    positions,
+    variantCatalog,
+    myShips,
+    myRoleIds,
+    allEventCitizens,
+    showLiveStatus,
+  ] = await Promise.all([
+    getEventPositions(event.id),
 
-      // Only the position forms use the catalog. It is large, thus a viewer
-      // who cannot manage the positions does not get it.
-      showManagePositions ? getVariantCatalog() : EMPTY_VARIANT_CATALOG,
+    // Only the position forms use the catalog. It is large, thus a viewer
+    // who cannot manage the positions does not get it.
+    showManagePositions ? getVariantCatalog() : EMPTY_VARIANT_CATALOG,
 
-      getMyShipsOfRequiredVariants(event.id),
+    getMyShipsOfRequiredVariants(event.id),
 
-      getMyRequiredRoleIds(event.id),
+    getMyRequiredRoleIds(event.id),
 
-      getEventCitizens(event.id),
-    ]);
+    getEventCitizens(event.id),
+
+    isLineupLiveStatusVisible(),
+  ]);
 
   return (
     <LineupTab
@@ -71,6 +80,7 @@ export default async function Page({
       myRoleIds={myRoleIds}
       allEventCitizens={allEventCitizens}
       showActions={showActions}
+      showLiveStatus={showLiveStatus}
     />
   );
 }

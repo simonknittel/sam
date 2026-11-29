@@ -663,6 +663,376 @@
           "keys": []
         }
       }
+    },
+    {
+      "description": "state_values with the three states of the gRPC connector, seated in a powered ship in space",
+      "direction": "up",
+      "valid": true,
+      "message": {
+        "type": "state_values",
+        "id": "9b1f3a52-6c1d-4e8a-9f2b-3d4c5e6f7a81",
+        "protocol_version": 3,
+        "content": {
+          "connector_id": "grpc",
+          "connector_version": 1,
+          "values": [
+            {
+              "capability_id": "player_vitals",
+              "capability_version": 1,
+              "observed_at": "2026-11-29T09:52:10.250Z",
+              "game_environment": "LIVE",
+              "game_build": null,
+              "value": {
+                "health": {
+                  "current": 99.85,
+                  "maximum": 100
+                },
+                "oxygen": {
+                  "current": 1,
+                  "maximum": 1
+                },
+                "hunger": {
+                  "current": 100,
+                  "maximum": 100
+                },
+                "thirst": {
+                  "current": 73.69,
+                  "maximum": 100
+                },
+                "body_temperature": 36.5,
+                "heart_rate": 60.18,
+                "gravity": 1,
+                "pressure": 1,
+                "locomotion": 3,
+                "crew_role": 1,
+                "seat_name": "AEGS_Tiburon_SeatDashboard_Pilot",
+                "outside_temperature": 21,
+                "has_breathable_air": true
+              }
+            },
+            {
+              "capability_id": "ship_status",
+              "capability_version": 1,
+              "observed_at": "2026-11-29T09:52:10.250Z",
+              "game_environment": "LIVE",
+              "game_build": null,
+              "value": {
+                "vehicle": {
+                  "class_name": "AEGS_Tiburon",
+                  "speed": 271.9,
+                  "hydrogen_fuel": 0.9292,
+                  "boost_capacity": 0.7422,
+                  "g_load": 2.09,
+                  "altitude_above_ground": null,
+                  "countermeasures": {
+                    "decoys": 50,
+                    "noise": 24
+                  },
+                  "power": {
+                    "main": true,
+                    "thrusters": true,
+                    "weapons": true,
+                    "shields": false
+                  },
+                  "has_lights_on": false,
+                  "is_decoupled": false,
+                  "master_mode_lamp": 1
+                }
+              }
+            },
+            {
+              "capability_id": "wallet_balance",
+              "capability_version": 1,
+              "observed_at": "2026-11-29T09:52:10.250Z",
+              "game_environment": "LIVE",
+              "game_build": null,
+              "value": {
+                "balance": 4970074
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "description": "state_values on foot without a vehicle: the seat is null, and ship_status has no vehicle",
+      "direction": "up",
+      "valid": true,
+      "message": {
+        "type": "state_values",
+        "id": "9b1f3a52-6c1d-4e8a-9f2b-3d4c5e6f7a82",
+        "protocol_version": 3,
+        "content": {
+          "connector_id": "grpc",
+          "connector_version": 1,
+          "values": [
+            {
+              "capability_id": "player_vitals",
+              "capability_version": 1,
+              "observed_at": "2026-11-29T09:52:10.250Z",
+              "game_environment": "LIVE",
+              "game_build": null,
+              "value": {
+                "health": {
+                  "current": 99.85,
+                  "maximum": 100
+                },
+                "oxygen": {
+                  "current": 1,
+                  "maximum": 1
+                },
+                "hunger": {
+                  "current": 100,
+                  "maximum": 100
+                },
+                "thirst": {
+                  "current": 73.69,
+                  "maximum": 100
+                },
+                "body_temperature": 36.5,
+                "heart_rate": 60.18,
+                "gravity": 1,
+                "pressure": 1,
+                "locomotion": 1,
+                "crew_role": 0,
+                "seat_name": null,
+                "outside_temperature": 21,
+                "has_breathable_air": true
+              }
+            },
+            {
+              "capability_id": "ship_status",
+              "capability_version": 1,
+              "observed_at": "2026-11-29T09:52:10.250Z",
+              "game_environment": "LIVE",
+              "game_build": null,
+              "value": {
+                "vehicle": null
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "description": "state_values with the same capability two times",
+      "direction": "up",
+      "valid": false,
+      "message": {
+        "type": "state_values",
+        "id": "9b1f3a52-6c1d-4e8a-9f2b-3d4c5e6f7a83",
+        "protocol_version": 3,
+        "content": {
+          "connector_id": "grpc",
+          "connector_version": 1,
+          "values": [
+            {
+              "capability_id": "player_vitals",
+              "capability_version": 1,
+              "observed_at": "2026-11-29T09:52:10.250Z",
+              "game_environment": "LIVE",
+              "game_build": null,
+              "value": {
+                "health": {
+                  "current": 99.85,
+                  "maximum": 100
+                },
+                "oxygen": {
+                  "current": 1,
+                  "maximum": 1
+                },
+                "hunger": {
+                  "current": 100,
+                  "maximum": 100
+                },
+                "thirst": {
+                  "current": 73.69,
+                  "maximum": 100
+                },
+                "body_temperature": 36.5,
+                "heart_rate": 60.18,
+                "gravity": 1,
+                "pressure": 1,
+                "locomotion": 3,
+                "crew_role": 1,
+                "seat_name": "AEGS_Tiburon_SeatDashboard_Pilot",
+                "outside_temperature": 21,
+                "has_breathable_air": true
+              }
+            },
+            {
+              "capability_id": "player_vitals",
+              "capability_version": 1,
+              "observed_at": "2026-11-29T09:52:10.250Z",
+              "game_environment": "LIVE",
+              "game_build": null,
+              "value": {
+                "health": {
+                  "current": 99.85,
+                  "maximum": 100
+                },
+                "oxygen": {
+                  "current": 1,
+                  "maximum": 1
+                },
+                "hunger": {
+                  "current": 100,
+                  "maximum": 100
+                },
+                "thirst": {
+                  "current": 73.69,
+                  "maximum": 100
+                },
+                "body_temperature": 36.5,
+                "heart_rate": 60.18,
+                "gravity": 1,
+                "pressure": 1,
+                "locomotion": 3,
+                "crew_role": 1,
+                "seat_name": "AEGS_Tiburon_SeatDashboard_Pilot",
+                "outside_temperature": 21,
+                "has_breathable_air": true
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "description": "state_values without values",
+      "direction": "up",
+      "valid": false,
+      "message": {
+        "type": "state_values",
+        "id": "9b1f3a52-6c1d-4e8a-9f2b-3d4c5e6f7a84",
+        "protocol_version": 3,
+        "content": {
+          "connector_id": "grpc",
+          "connector_version": 1,
+          "values": []
+        }
+      }
+    },
+    {
+      "description": "state_values with a health far above the range of the schema",
+      "direction": "up",
+      "valid": false,
+      "message": {
+        "type": "state_values",
+        "id": "9b1f3a52-6c1d-4e8a-9f2b-3d4c5e6f7a85",
+        "protocol_version": 3,
+        "content": {
+          "connector_id": "grpc",
+          "connector_version": 1,
+          "values": [
+            {
+              "capability_id": "player_vitals",
+              "capability_version": 1,
+              "observed_at": "2026-11-29T09:52:10.250Z",
+              "game_environment": "LIVE",
+              "game_build": null,
+              "value": {
+                "health": {
+                  "current": 1000000000.0,
+                  "maximum": 100
+                },
+                "oxygen": {
+                  "current": 1,
+                  "maximum": 1
+                },
+                "hunger": {
+                  "current": 100,
+                  "maximum": 100
+                },
+                "thirst": {
+                  "current": 73.69,
+                  "maximum": 100
+                },
+                "body_temperature": 36.5,
+                "heart_rate": 60.18,
+                "gravity": 1,
+                "pressure": 1,
+                "locomotion": 3,
+                "crew_role": 1,
+                "seat_name": "AEGS_Tiburon_SeatDashboard_Pilot",
+                "outside_temperature": 21,
+                "has_breathable_air": true
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "description": "state_values with a negative wallet balance",
+      "direction": "up",
+      "valid": false,
+      "message": {
+        "type": "state_values",
+        "id": "9b1f3a52-6c1d-4e8a-9f2b-3d4c5e6f7a86",
+        "protocol_version": 3,
+        "content": {
+          "connector_id": "grpc",
+          "connector_version": 1,
+          "values": [
+            {
+              "capability_id": "wallet_balance",
+              "capability_version": 1,
+              "observed_at": "2026-11-29T09:52:10.250Z",
+              "game_environment": "LIVE",
+              "game_build": null,
+              "value": {
+                "balance": -1
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "description": "state_values without the field altitude_above_ground: the field is necessary, also when its value is null in space",
+      "direction": "up",
+      "valid": false,
+      "message": {
+        "type": "state_values",
+        "id": "9b1f3a52-6c1d-4e8a-9f2b-3d4c5e6f7a87",
+        "protocol_version": 3,
+        "content": {
+          "connector_id": "grpc",
+          "connector_version": 1,
+          "values": [
+            {
+              "capability_id": "ship_status",
+              "capability_version": 1,
+              "observed_at": "2026-11-29T09:52:10.250Z",
+              "game_environment": "LIVE",
+              "game_build": null,
+              "value": {
+                "vehicle": {
+                  "class_name": "AEGS_Tiburon",
+                  "speed": 271.9,
+                  "hydrogen_fuel": 0.9292,
+                  "boost_capacity": 0.7422,
+                  "g_load": 2.09,
+                  "countermeasures": {
+                    "decoys": 50,
+                    "noise": 24
+                  },
+                  "power": {
+                    "main": true,
+                    "thrusters": true,
+                    "weapons": true,
+                    "shields": false
+                  },
+                  "has_lights_on": false,
+                  "is_decoupled": false,
+                  "master_mode_lamp": 1
+                }
+              }
+            }
+          ]
+        }
+      }
     }
   ]
 }
