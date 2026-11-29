@@ -268,7 +268,9 @@ A channel is the transport of a capability. The catalog gives the timing. The ru
 
 ### Delivery to the consumers
 
-- A control UI tells the relay (through the app) which owners and capabilities it watches, with a lease that it renews. The relay sends messages only to the viewers that watch. Thus a grant with the grantee kind "Everyone" or "Role" does not send a message to each citizen with access. The lease also tells the admin mode of the viewer at its last renewal. The relay checks the admin role at each delivery. Admin mode counts while one lease of the viewer has it, because all control UIs of a viewer share one channel. Thus its end in one browser applies when the last lease with admin mode expires.
+- A control UI tells the relay (through the app) which owners and capabilities it watches, with a lease that it renews. The relay sends messages only to the viewers that watch. Thus a grant with the grantee kind "Everyone" or "Role" does not send a message to each citizen with access. The lease also tells the admin mode of the viewer at its last renewal. The relay checks the admin role together with the access. Admin mode counts while one lease of the viewer has it, because all control UIs of a viewer share one channel. Thus its end in one browser applies when the last lease with admin mode expires.
+- The relay checks the access of the viewers when it accepts new data (principle 5). For a feed, it checks each batch. For the states, one check covers all states of an owner, and the relay uses it again for 2 seconds (the interval of the messages to a viewer). Data waits a maximum of 10 seconds for its message. Thus a revoked grant or an ended lease stops the states a maximum of 12 seconds later, and the feed entries a maximum of 10 seconds later.
+- A feed cannot use a check again: a control UI renews its lease before it reads the snapshot, and an older check without the lease would lose the entries between them. A new state replaces the older state, thus a state that a new lease does not get in the first 2 seconds is not lost.
 - When a control UI opens, it reads a snapshot of the current values with a cursor. Then it gets the changes through Soketi. After a reconnect of Soketi, it reads the changes since its cursor.
 - A batch for a viewer stays below the size limit of a Soketi message. A larger batch goes into more messages.
 - The active tab of the browser runtime gives its local data to the other tabs of the same citizen in the same browser through a BroadcastChannel.
@@ -279,6 +281,8 @@ A channel is the transport of a capability. The catalog gives the timing. The ru
 - The relay service is a separate host, outside of the Next.js app and Vercel (see decision 14). It keeps the WebSocket connections of the runtimes and calls the use cases. It builds its own application context, like each host (see [Architecture](../architecture.md#the-layers)).
 - The app and the MCP server call the read use cases and the grant use cases directly. They send an action request to the relay service through an internal HTTP endpoint. The endpoint answers immediately with the id of the request. The result arrives through Soketi in the private channel of the requester, and it is in the action log. The endpoint accepts only requests with a secret or a signed token of the app, like the collab server.
 - Each use case validates its input with the schema of the catalog.
+- The relay ignores a value of a state whose seat name or class name ends in an entity id of the game: an underscore and 6 or more digits (decision 40). The desktop companion removes the entity ids. The check applies the rule also to a different runtime. A shorter number can be a part of a name, for example an index.
+- The relay service runs as one instance. It keeps the times of the current states in its memory: the time of the last history row, and the time of the observation of each runtime. Thus an upload does not read the current states before its write. After a restart, the first upload of each owner and capability reads them again.
 - Each use case applies the Unleash flag of the Remote Control Program and the remote access layer.
 - The relay stores the history and the feed entries (see [History](#history)).
 - The relay sends an action request to one runtime of the owner that is online and supplies the action. When more than one runtime supplies it, the priority of the connectors decides. The relay sends the request only through the connection of this runtime.
@@ -352,7 +356,8 @@ The runtimes and the relay service use one protocol over the WebSocket connectio
 
 ### Time
 
-- Each value has two times: the time of the observation and the time of the arrival (from the relay). The relay replaces a time of the observation in the future with the time of the arrival. It does not limit how old an observation is, because the owner can upload older entries on an explicit request (decision 27).
+- Each value has two times: the time of the observation and the time of the arrival (from the relay). The relay replaces a time of the observation in the future with the time of the arrival. It does not limit how old the observation of a feed entry is, because the owner can upload older entries on an explicit request (decision 27).
+- The relay also replaces the time of the observation of a state with the time of the arrival when the observation is older than the stale time of its capability. The desktop companion sends each value within seconds, thus such a time comes from a wrong clock of the machine. A machine with a late clock still uploads its states, and the history gets the time of the relay instead of an old time. The consumers show the age from the time of the arrival.
 - A log entry has the time of its raw line when the pattern has one. An entry whose pattern has no time of its own (`takesTimeOfPrecedingLine`) takes the time of the last line with a timestamp before it in the same log file. Without such a line, the connector makes no entry.
 - The gRPC frames contain no time. Thus the gRPC connector uses the time when it receives a frame.
 - The grant windows, the stale time and the history use the time of the relay.
@@ -441,6 +446,7 @@ The grantee kinds:
      - **Browser:** the settings of the browser runtime in this browser (its state, the start and the stop, the autostart), and, below the heading "Connectors", one sub-tab for each connector with its rules of the local access layer (for the game logs: a part with the instructions, the log folder, a part with the types, and a part for the upload of the older entries of a date range). The sub-tab shows the content of its connector directly, thus a problem (for example the browser needs the permission for the log folder again, or the runtime has an error) is visible without a click. A note when the browser runtime needs a click (for example to give the file access again).
      - **Desktop Companion:** the connected desktop companions of the owner (from the presence: the time of the connection, the version and the active connectors; a connector is active when at least one of its capabilities leaves the machine), the sign-ins of the desktop companion of the owner, each with a sign-out, a link that opens the program when the owner has a sign-in (decision 37), and from step 5 of the [migration](./migration.md#order-of-the-steps) the download of the Windows program (the Linux program is not named in the UI, decision 3). SAM has no settings of the desktop companion: the owner changes them in the desktop companion (decision 23).
   4. **Action log:** the action requests to the runtimes of the owner, with their results (see [Action log](#action-log)). This includes the requests that the relay refused.
+- A hover opens the popover, like the other popovers of the top bar. After an interaction in the popover (a press or a focus, for example in a form), a pointer that leaves does not close it. Then only Escape, a press outside of the popover or a press of the item closes it.
 - The item of the popover, and the item "Apps" of the action bar, have a mark when the browser runtime needs a click. Thus the owner sees it also while the popover is closed. Without this mark, the item shows a green dot while a runtime of the owner is connected: the browser runtime of this browser, or a desktop companion with a valid lease of the presence.
 - A control UI never has its own UI for access. When it needs an access, it opens the sharing popover with a prepared request. Examples:
   - The Log Analyzer asks the owner to select the log folder.
@@ -484,11 +490,22 @@ The lineup status shows the current status of the citizens in the lineup of a SA
 
 - The column "Live-Status" is left of "Erforderliches Schiff", only in the lineup of an event. It shows when the Unleash flag permits the Remote Control Program and the viewer can use it (`remoteControlProgram;use` or admin mode). The lineup status has no permission of its own.
 - Each position with a citizen (`EventPosition.citizenId`) shows the status of this citizen:
-  - a person icon from `player_vitals`: red at a health of 0 (dead), orange above 0 and below 30 (critical), yellow below 70, else green. The health counts against the full health of 100, not against its maximum, because an injury reduces the maximum. Also yellow when the oxygen is below 30 % of its maximum, the hunger or the thirst is below 25 of 100, or the body temperature is outside 35 to 39 °C. Later also "downed", when the interface supplies it.
-  - a ship icon from `ship_status`: yellow when the decoys or the noise are used up, else green. It has no color in a seat without the countermeasures (for example a turret), because the gRPC interface gives no hull health (see [Field map of LIVE 4.10.3](./grpc-interface.md#field-map-of-live-4103)). It is grey while the citizen sits in no powered vehicle, and the popover then says "Keine Live-Daten, oder in keinem Sitz".
-  - a popover with all shared fields of both states in two columns ("Person" and "Schiff"), the age of each value, and the game environment. Each value that the color of the person icon uses has the same color.
-- The values arrive in realtime through the private channel of the viewer (see [Channels](#channels)). Each value shows its age. A stale value gives grey icons.
-- A position shows only the data that the viewer can read. Without a grant, and with a grant but without a value, the position shows grey icons with "Keine Live-Daten" (the ship: "Keine Live-Daten, oder in keinem Sitz"). Thus the viewer cannot tell "not shared" from "no data". Later the viewer can send an access request.
+  - a person icon from `player_vitals`. At a health of 0 (dead), it is a red skull. Later also "downed", when the interface supplies it.
+  - a ship icon from `ship_status`, only while the citizen sits in a powered vehicle. It has no color in a seat without the countermeasures (for example a turret), because the gRPC interface gives no hull health (see [Field map of LIVE 4.10.3](./grpc-interface.md#field-map-of-live-4103)).
+  - a popover with all shared fields of both states in two columns ("Person" and "Schiff"), the age of each value, and the game environment. Without a vehicle, the column "Schiff" says "Keine Live-Daten, oder in keinem Sitz".
+- The colors are green, yellow, orange and red, from the best to the worst. Each value has its own limits for its color in the popover and for its effect on an icon. The worst effect gives the color of the icon. The health counts against the full health of 100, not against its maximum, because an injury reduces the maximum.
+
+  | Value | Color in the popover | Effect on the icon |
+  | - | - | - |
+  | Health | Red at 0, orange below 30, yellow below 70, else green | Person icon: the same, the skull at 0 |
+  | Oxygen | Yellow below 30 % of its maximum, else green | Person icon: the same |
+  | Hunger and thirst (100 is full) | Red below 10, orange below 25, yellow below 40, else green | Person icon: orange below 10, yellow below 25 |
+  | Body temperature | Yellow outside 35 to 39 °C, else green | Person icon: the same |
+  | Pulse | Red from 170, yellow from 90, else green | None |
+  | Decoys and noise (each) | Red at 0, yellow at 1 or 2, else green | Ship icon: yellow when the decoys or the noise are at 0, else green |
+
+- The values arrive in realtime through the private channel of the viewer (see [Channels](#channels)). Each value shows its age. A stale value gives grey icons and values without colors.
+- A position shows only the data that the viewer can read. Without a grant, and with a grant but without a value, the position shows a grey person icon with "Keine Live-Daten", and no ship icon. Thus the viewer cannot tell "not shared" from "no data". Later the viewer can send an access request.
 - A citizen with an own position sees a suggestion to share the own status. A click opens the sharing popover with a prepared grant: the grantee kind "Event participants" of this event, the capabilities of the lineup status, and the validity from the start to the end of the event. The citizen confirms or changes the grant.
 - The lineup status only reads. It requests no actions.
 
@@ -531,7 +548,7 @@ The paths of the pnpm monorepo are relative to `pnpm-monorepo/`. The MCP tools c
 
 ## Operations and tests
 
-- The relay service sends metrics (the connections, the messages, the errors, the delays) and traces (decision 28).
+- The relay service sends metrics (the connections, the messages, the errors, the delays) and traces (decision 28). It records 1 of 10 traces of the state uploads and of the state messages to the viewers, and all other traces. The app records 1 of 10 requests that contain only the polling procedures of the lineup status. Each error still goes into the logs, and the relay service also counts it in its metrics.
 - The relay service reads the Unleash flag with its own Unleash client.
 - The preview deployments have no relay service (decision 29). The browser runtime then works only on the machine.
 - A fake gRPC server replays recorded frames. Thus the tests of the gRPC connector need no game.
