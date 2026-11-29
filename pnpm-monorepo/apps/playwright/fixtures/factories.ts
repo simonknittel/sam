@@ -1031,11 +1031,12 @@ interface CreateShareGrantOptions {
   readonly startsAt: Date;
   /** Null: no end */
   readonly endsAt?: Date | null;
+  readonly capabilityIds?: readonly CapabilityId[];
 }
 
 /**
  * A grant of the Remote Control Program, as the sharing popover makes it: a
- * citizen reads the log entries of the owner
+ * citizen reads the data of the owner, by default the log entries
  */
 export const createShareGrant = (
   prisma: PrismaClient,
@@ -1044,6 +1045,7 @@ export const createShareGrant = (
     granteeCitizenId,
     startsAt,
     endsAt = null,
+    capabilityIds = [CapabilityId.LogEntries],
   }: CreateShareGrantOptions,
 ) =>
   prisma.shareGrant.create({
@@ -1051,7 +1053,7 @@ export const createShareGrant = (
       ownerId,
       granteeKind: GranteeKind.citizen,
       granteeCitizenId,
-      capabilityIds: [CapabilityId.LogEntries],
+      capabilityIds: [...capabilityIds],
       operations: [GrantOperation.Read],
       startsAt,
       endsAt,

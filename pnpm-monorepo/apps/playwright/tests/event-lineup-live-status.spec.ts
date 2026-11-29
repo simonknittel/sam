@@ -1,0 +1,292 @@
+import type { Page } from "@playwright/test";
+import {
+  CapabilityId,
+  ConnectorId,
+  GameLocomotion,
+  PLAYER_VITALS_CAPABILITY,
+  SHIP_STATUS_CAPABILITY,
+  type PlayerVitalsValue,
+  type ShipStatusValue,
+} from "@sam-monorepo/domain";
+import { randomUUID } from "node:crypto";
+import {
+  createAppEvent,
+  createCitizen,
+  createShareGrant,
+  futureEvent,
+  LINEUP_PERMISSIONS,
+  type TestCitizen,
+} from "../fixtures/factories";
+import { hoverUntilVisible } from "../fixtures/interactions";
+import {
+  openShareGrantForm,
+  openSharingPopover,
+  REMOTE_CONTROL_PROGRAM_PERMISSION,
+  sharingPopoverSection,
+  SharingPopoverSection,
+  submitShareGrantForm,
+} from "../fixtures/remote-control-program";
+import { expect, test } from "../fixtures/test";
+
+/**
+ * The column "Live-Status" of the lineup of an event (see "Lineup status" of
+ * docs/remote-control-program/README.md). The current states come from the
+ * database: the relay service writes them for an upload of the desktop
+ * companion, which the tests do not run.
+ */
+
+type PrismaClient = Parameters<typeof createCitizen>[0];
+
+const ONE_HOUR_MS = 60 * 60 * 1000;
+
+/** A grenade took the health below 30 % of the maximum */
+const WOUNDED_VITALS: PlayerVitalsValue = {
+  health: { current: 20, maximum: 100 },
+  oxygen: { current: 1, maximum: 1 },
+  hunger: { current: 100, maximum: 100 },
+  thirst: { current: 100, maximum: 100 },
+  body_temperature: 36.5,
+  heart_rate: 88,
+  gravity: 1,
+  pressure: 1,
+  locomotion: GameLocomotion.Seated,
+  crew_role: 1,
+  seat_name: "AEGS_Tiburon_SeatDashboard_Pilot",
+  outside_temperature: 21,
+  has_breathable_air: true,
+};
+
+const FLYING_SHIP: ShipStatusValue = {
+  vehicle: {
+    class_name: "AEGS_Tiburon",
+    speed: 212,
+    hydrogen_fuel: 0.94,
+    boost_capacity: 0.5,
+    g_load: 1.2,
+    altitude_above_ground: null,
+  },
+};
+
+/** The current states as the relay service writes them for an upload of the gRPC connector */
+const createCurrentStates = (prisma: PrismaClient, owner: TestCitizen) => {
+  const now = new Date();
+  const context = {
+    ownerId: owner.entity.id,
+    connectorId: ConnectorId.Grpc,
+    runtimeId: randomUUID(),
+    connectorVersion: 1,
+    gameEnvironment: "LIVE",
+    observedAt: now,
+    receivedAt: now,
+  };
+
+  return prisma.remoteControlProgramCurrentState.createMany({
+    data: [
+      {
+        ...context,
+        capabilityId: CapabilityId.PlayerVitals,
+        capabilityVersion: PLAYER_VITALS_CAPABILITY.version,
+        value: WOUNDED_VITALS,
+      },
+      {
+        ...context,
+        capabilityId: CapabilityId.ShipStatus,
+        capabilityVersion: SHIP_STATUS_CAPABILITY.version,
+        value: FLYING_SHIP,
+      },
+    ],
+  });
+};
+
+const STATE_CAPABILITY_IDS = [
+  CapabilityId.PlayerVitals,
+  CapabilityId.ShipStatus,
+] as const;
+
+/**
+ * The trigger of the popover of the live status in the row of the position.
+ * Its name starts with the text of the person icon.
+ */
+const liveStatusTrigger = (page: Page, positionName: string) =>
+  page
+    .locator(".\\@container")
+    .filter({ has: page.getByText(positionName, { exact: true }) })
+    .getByRole("button", { name: /^(Vitalwerte|Gesundheit)/ });
+
+test("the lineup of an event shows the live status of each citizen that the viewer can read", async ({
+  page,
+  prisma,
+  signIn,
+}) => {
+  // Not the organizer: the position names of a manager are inputs
+  const organizer = await createCitizen(prisma, {
+    handle: "live-status-organizer",
+  });
+  const viewer = await createCitizen(prisma, {
+    handle: "live-status-viewer",
+    permissionStrings: [
+      ...LINEUP_PERMISSIONS,
+      REMOTE_CONTROL_PROGRAM_PERMISSION,
+    ],
+  });
+  const pilot = await createCitizen(prisma, { handle: "live-status-pilot" });
+  const gunner = await createCitizen(prisma, { handle: "live-status-gunner" });
+  const scout = await createCitizen(prisma, { handle: "live-status-scout" });
+  const event = await createAppEvent(prisma, {
+    name: "Operation Live-Status",
+    createdById: organizer.entity.id,
+    lineupEnabled: true,
+    ...futureEvent(),
+  });
+
+  const grantStart = new Date(Date.now() - ONE_HOUR_MS);
+  for (const owner of [pilot, scout])
+    await createShareGrant(prisma, {
+      ownerId: owner.entity.id,
+      granteeCitizenId: viewer.entity.id,
+      startsAt: grantStart,
+      capabilityIds: STATE_CAPABILITY_IDS,
+    });
+
+  await prisma.eventPosition.createMany({
+    data: [
+      {
+        eventId: event.id,
+        name: "Pilot",
+        citizenId: pilot.entity.id,
+        order: 0,
+      },
+      {
+        eventId: event.id,
+        name: "Gunner",
+        citizenId: gunner.entity.id,
+        order: 1,
+      },
+      {
+        eventId: event.id,
+        name: "Scout",
+        citizenId: scout.entity.id,
+        order: 2,
+      },
+      { eventId: event.id, name: "Escort", order: 3 },
+    ],
+  });
+
+  // The gunner shares nothing, thus the value of the gunner stays hidden
+  await createCurrentStates(prisma, pilot);
+  await createCurrentStates(prisma, gunner);
+
+  await signIn(viewer.user);
+  await page.goto(`/app/events/${event.id}/lineup`);
+
+  // A stale value would be grey: the values are new
+  const pilotStatus = liveStatusTrigger(page, "Pilot");
+  await expect(pilotStatus).toHaveAccessibleName(
+    "Gesundheit kritisch, im Schiff: Aegis Tiburon",
+  );
+  await expect(liveStatusTrigger(page, "Gunner")).toHaveAccessibleName(
+    "Vitalwerte: Nicht geteilt",
+  );
+  await expect(liveStatusTrigger(page, "Scout")).toHaveAccessibleName(
+    "Vitalwerte: Keine Live-Daten",
+  );
+  await expect(liveStatusTrigger(page, "Escort")).toHaveCount(0);
+
+  const popover = page.getByRole("dialog", {
+    name: "Live-Status von live-status-pilot",
+  });
+  await hoverUntilVisible(pilotStatus, popover);
+  await expect(popover).toContainText("Gesundheit20 / 100");
+  await expect(popover).toContainText("SitzAegis Tiburon · Pilot");
+  await expect(popover).toContainText("ModellAegis Tiburon");
+  await expect(popover).toContainText("LIVE");
+});
+
+test("the owner shares the vitals and the ship status in the sharing popover, and the lineup then shows them", async ({
+  page,
+  prisma,
+  signIn,
+  openSignedInBrowser,
+}) => {
+  const organizer = await createCitizen(prisma, { handle: "share-organizer" });
+  const viewerHandle = "share-viewer";
+  const viewer = await createCitizen(prisma, {
+    handle: viewerHandle,
+    permissionStrings: [
+      ...LINEUP_PERMISSIONS,
+      REMOTE_CONTROL_PROGRAM_PERMISSION,
+    ],
+  });
+  // The citizen picker of the grant needs `citizen;read`
+  const pilot = await createCitizen(prisma, {
+    handle: "share-pilot",
+    permissionStrings: [REMOTE_CONTROL_PROGRAM_PERMISSION, "citizen;read"],
+  });
+  const event = await createAppEvent(prisma, {
+    name: "Operation Freigabe",
+    createdById: organizer.entity.id,
+    lineupEnabled: true,
+    ...futureEvent(),
+  });
+  await prisma.eventPosition.create({
+    data: { eventId: event.id, name: "Pilot", citizenId: pilot.entity.id },
+  });
+
+  await signIn(pilot.user);
+  await page.goto("/app");
+  await openSharingPopover(page);
+  const form = await openShareGrantForm(page, viewerHandle);
+  await form.getByText("Game Logs", { exact: true }).click();
+  await form.getByText("Kontostand", { exact: true }).click();
+  await submitShareGrantForm(page, form, viewerHandle);
+  await expect(
+    sharingPopoverSection(page, SharingPopoverSection.Grants),
+  ).toContainText("Vitalwerte, Schiffsstatus");
+  expect(
+    await prisma.shareGrant.findFirstOrThrow({
+      where: { ownerId: pilot.entity.id },
+      select: { capabilityIds: true },
+    }),
+  ).toEqual({ capabilityIds: [...STATE_CAPABILITY_IDS] });
+
+  // A grant gives only the values that the owner observed after its start
+  await createCurrentStates(prisma, pilot);
+
+  const viewerPage = await openSignedInBrowser(viewer.user);
+  await viewerPage.goto(`/app/events/${event.id}/lineup`);
+  await expect(liveStatusTrigger(viewerPage, "Pilot")).toHaveAccessibleName(
+    "Gesundheit kritisch, im Schiff: Aegis Tiburon",
+  );
+});
+
+test("the lineup shows no live status without the permission of the Remote Control Program", async ({
+  page,
+  prisma,
+  signIn,
+}) => {
+  const organizer = await createCitizen(prisma, { handle: "lineup-organizer" });
+  const viewer = await createCitizen(prisma, {
+    handle: "lineup-viewer",
+    permissionStrings: LINEUP_PERMISSIONS,
+  });
+  const pilot = await createCitizen(prisma, { handle: "lineup-pilot" });
+  const event = await createAppEvent(prisma, {
+    name: "Operation ohne Live-Status",
+    createdById: organizer.entity.id,
+    lineupEnabled: true,
+    ...futureEvent(),
+  });
+  await prisma.eventPosition.create({
+    data: { eventId: event.id, name: "Pilot", citizenId: pilot.entity.id },
+  });
+
+  await signIn(viewer.user);
+  await page.goto(`/app/events/${event.id}/lineup`);
+
+  await expect(
+    page.getByRole("heading", { name: "Erforderliches Schiff" }),
+  ).toBeAttached();
+  await expect(page.getByRole("heading", { name: "Live-Status" })).toHaveCount(
+    0,
+  );
+});

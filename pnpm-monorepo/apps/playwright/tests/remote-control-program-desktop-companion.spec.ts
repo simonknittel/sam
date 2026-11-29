@@ -59,41 +59,77 @@ const showDesktopCompanionSection = async (page: Page) => {
   return section;
 };
 
+const LOG_FILE_CONNECTOR = {
+  id: "log_file",
+  version: 2,
+  capabilities: [{ id: "log_entries", version: 2 }],
+};
+
+/** Only the desktop companion has the gRPC connector */
+const GRPC_CONNECTOR = {
+  id: "grpc",
+  version: 1,
+  capabilities: [
+    { id: "player_vitals", version: 1 },
+    { id: "ship_status", version: 1 },
+    { id: "wallet_balance", version: 1 },
+  ],
+};
+
 /**
  * The presence of a runtime whose local access layer lets `log_entries`
- * leave the machine. The relay service writes this row for a connected
- * runtime.
+ * leave the machine, and for a desktop companion also `player_vitals` and
+ * `ship_status`. The relay service writes this row for a connected runtime.
  */
 const createRuntimePresence = (
   prisma: PrismaClient,
   ownerId: string,
   kind: RuntimeKind,
-) =>
-  prisma.remoteControlProgramRuntime.create({
+) => {
+  const isDesktopCompanion = kind === RuntimeKind.desktop_companion;
+
+  return prisma.remoteControlProgramRuntime.create({
     data: {
       runtimeId: randomUUID(),
       ownerId,
       kind,
       runtimeVersion: "0.1.0",
-      protocolVersion: 2,
+      // Version 3 adds the upload of states
+      protocolVersion: isDesktopCompanion ? 3 : 2,
       connectedAt: new Date(),
       leaseExpiresAt: new Date(Date.now() + 10 * 60 * 1000),
       announcement: {
-        connectors: [
-          {
-            id: "log_file",
-            version: 2,
-            capabilities: [{ id: "log_entries", version: 2 }],
-          },
-        ],
+        connectors: isDesktopCompanion
+          ? [LOG_FILE_CONNECTOR, GRPC_CONNECTOR]
+          : [LOG_FILE_CONNECTOR],
         local_access_layer: {
           capability_rules: [
             { capability_id: "log_entries", is_on: true, is_filtered: true },
+            ...(isDesktopCompanion
+              ? [
+                  {
+                    capability_id: "player_vitals",
+                    is_on: true,
+                    is_filtered: false,
+                  },
+                  {
+                    capability_id: "ship_status",
+                    is_on: true,
+                    is_filtered: false,
+                  },
+                  {
+                    capability_id: "wallet_balance",
+                    is_on: false,
+                    is_filtered: false,
+                  },
+                ]
+              : []),
           ],
         },
       },
     },
   });
+};
 
 test.describe("the OAuth login of the desktop companion", () => {
   test("the metadata names the resource of the Remote Control Program and the document of the desktop companion", async ({
@@ -345,7 +381,7 @@ test.describe("the sub-tab of the desktop companion", () => {
     await expect(companions).toHaveCount(1);
     await expect(companions).toContainText("Online seit");
     await expect(companions).toContainText(
-      "Version 0.1.0 · Aktive Connectors: Game Logs",
+      "Version 0.1.0 · Aktive Connectors: Game Logs, Spieldaten (gRPC)",
     );
 
     // After the presence of the desktop companion is loaded: the own entries
