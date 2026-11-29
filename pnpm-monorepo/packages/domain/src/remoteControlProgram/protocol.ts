@@ -407,13 +407,24 @@ export type FeedEntriesContent = z.infer<typeof feedEntriesContentSchema>;
 export type FeedEntriesSource = Omit<FeedEntriesContent, "entries">;
 
 /**
- * The connector, the capability and both versions of the source are in the
- * announcement. The relay refuses a batch of a source that the runtime did
- * not announce, thus the runtime sends only these batches.
+ * The connector and the capability of an upload with their versions: the
+ * source of a feed batch (`FeedEntriesSource`) or of a state value
  */
-export const isFeedSourceAnnounced = (
+export interface CapabilitySource {
+  readonly connector_id: ConnectorId;
+  readonly connector_version: number;
+  readonly capability_id: CapabilityId;
+  readonly capability_version: number;
+}
+
+/**
+ * The connector, the capability and both versions of the source are in the
+ * announcement. The relay refuses an upload of a source that the runtime did
+ * not announce, thus the runtime sends only these uploads.
+ */
+export const isCapabilitySourceAnnounced = (
   announcement: AnnounceContent,
-  source: FeedEntriesSource,
+  source: CapabilitySource,
 ) =>
   announcement.connectors.some(
     (connector) =>

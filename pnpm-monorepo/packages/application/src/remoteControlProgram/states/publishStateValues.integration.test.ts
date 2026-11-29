@@ -1,0 +1,458 @@
+import { prisma } from "@sam-monorepo/database";
+import {
+  AcknowledgementErrorCode,
+  AcknowledgementResult,
+  CapabilityId,
+  CONNECTOR_CATALOG,
+  ConnectorId,
+  PLAYER_VITALS_CAPABILITY,
+  SHIP_STATUS_CAPABILITY,
+  WALLET_BALANCE_CAPABILITY,
+  type StateValuesContent,
+} from "@sam-monorepo/domain";
+import { beforeEach, expect, test } from "vitest";
+import {
+  createTestApplicationContext,
+  TEST_NOW,
+} from "../../../test/applicationContext.js";
+import { truncateAllTables } from "../../../test/database.js";
+import {
+  createCitizenActor,
+  getTimeAfterNow,
+  getTimeBeforeNow,
+  GRPC_ANNOUNCEMENT,
+  PLAYER_VITALS_VALUE,
+  SHIP_STATUS_VALUE,
+  WALLET_BALANCE_VALUE,
+} from "../../../test/remoteControlProgram.js";
+import { ForbiddenError } from "../../errors.js";
+import { RemoteControlProgramErrorMessage } from "../access/remoteControlProgramErrors.js";
+import {
+  publishStateValues,
+  type PublishStateValuesInput,
+} from "./publishStateValues.js";
+
+const RUNTIME_ID = "3f2b1c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
+const OTHER_RUNTIME_ID = "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d";
+
+/** The game environment of the gRPC connector of LIVE 4.10.3 */
+const LIVE_CONTEXT = { game_environment: "LIVE", game_build: null } as const;
+
+type StateValueOfContent = StateValuesContent["values"][number];
+
+beforeEach(async () => {
+  await truncateAllTables();
+});
+
+const createOwner = () =>
+  createCitizenActor("owner", ["login;manage", "remoteControlProgram;use"]);
+
+const playerVitals = (
+  observedAt: Date,
+  heartRate = PLAYER_VITALS_VALUE.heart_rate,
+): StateValueOfContent => ({
+  capability_id: CapabilityId.PlayerVitals,
+  capability_version: PLAYER_VITALS_CAPABILITY.version,
+  value: { ...PLAYER_VITALS_VALUE, heart_rate: heartRate },
+  observed_at: observedAt.toISOString(),
+  ...LIVE_CONTEXT,
+});
+
+const createInput = (
+  values: StateValueOfContent[],
+  {
+    runtimeId = RUNTIME_ID,
+    announcement = GRPC_ANNOUNCEMENT,
+  }: {
+    readonly runtimeId?: string;
+    readonly announcement?: PublishStateValuesInput["announcement"];
+  } = {},
+): PublishStateValuesInput => ({
+  runtime_id: runtimeId,
+  announcement,
+  content: {
+    connector_id: ConnectorId.Grpc,
+    connector_version: CONNECTOR_CATALOG[ConnectorId.Grpc].version,
+    values,
+  },
+});
+
+const findCurrentStates = () =>
+  prisma.remoteControlProgramCurrentState.findMany({
+    orderBy: [{ capabilityId: "asc" }, { runtimeId: "asc" }],
+    select: {
+      ownerId: true,
+      capabilityId: true,
+      connectorId: true,
+      runtimeId: true,
+      connectorVersion: true,
+      capabilityVersion: true,
+      value: true,
+      gameEnvironment: true,
+      gameBuild: true,
+      observedAt: true,
+      receivedAt: true,
+      historyRecordedAt: true,
+    },
+  });
+
+const countHistoryRows = async () => ({
+  playerVitals: await prisma.remoteControlProgramPlayerVitalsHistory.count(),
+  shipStatus: await prisma.remoteControlProgramShipStatusHistory.count(),
+  walletBalance: await prisma.remoteControlProgramWalletBalanceHistory.count(),
+});
+
+test("stores the current states and the first history rows with their context", async () => {
+  const owner = await createOwner();
+  const { context } = createTestApplicationContext();
+  const observedAt = getTimeBeforeNow(1_000);
+
+  const output = await publishStateValues(
+    context,
+    owner,
+    createInput([
+      playerVitals(observedAt),
+      {
+        capability_id: CapabilityId.ShipStatus,
+        capability_version: SHIP_STATUS_CAPABILITY.version,
+        value: SHIP_STATUS_VALUE,
+        // A time of the observation in the future becomes the time of the arrival
+        observed_at: getTimeAfterNow(60_000).toISOString(),
+        ...LIVE_CONTEXT,
+      },
+      {
+        capability_id: CapabilityId.WalletBalance,
+        capability_version: WALLET_BALANCE_CAPABILITY.version,
+        value: WALLET_BALANCE_VALUE,
+        observed_at: observedAt.toISOString(),
+        game_environment: null,
+        game_build: "13220821",
+      },
+    ]),
+  );
+
+  const ownerId = owner.citizen!.id;
+  const rowContext = {
+    ownerId,
+    connectorId: ConnectorId.Grpc,
+    runtimeId: RUNTIME_ID,
+    connectorVersion: CONNECTOR_CATALOG[ConnectorId.Grpc].version,
+    capabilityVersion: 1,
+    receivedAt: TEST_NOW,
+    historyRecordedAt: TEST_NOW,
+  };
+  expect(await findCurrentStates()).toEqual([
+    {
+      ...rowContext,
+      capabilityId: CapabilityId.PlayerVitals,
+      value: PLAYER_VITALS_VALUE,
+      gameEnvironment: "LIVE",
+      gameBuild: null,
+      observedAt,
+    },
+    {
+      ...rowContext,
+      capabilityId: CapabilityId.ShipStatus,
+      value: SHIP_STATUS_VALUE,
+      gameEnvironment: "LIVE",
+      gameBuild: null,
+      observedAt: TEST_NOW,
+    },
+    {
+      ...rowContext,
+      capabilityId: CapabilityId.WalletBalance,
+      value: WALLET_BALANCE_VALUE,
+      gameEnvironment: null,
+      gameBuild: "13220821",
+      observedAt,
+    },
+  ]);
+
+  const historyContext = {
+    ownerId,
+    runtimeId: RUNTIME_ID,
+    connectorId: ConnectorId.Grpc,
+    connectorVersion: CONNECTOR_CATALOG[ConnectorId.Grpc].version,
+    capabilityVersion: 1,
+    receivedAt: TEST_NOW,
+  };
+  expect(
+    await prisma.remoteControlProgramPlayerVitalsHistory.findMany({
+      omit: { id: true },
+    }),
+  ).toEqual([
+    {
+      ...historyContext,
+      gameEnvironment: "LIVE",
+      gameBuild: null,
+      observedAt,
+      healthCurrent: 99.85,
+      healthMaximum: 100,
+      oxygenCurrent: 1,
+      oxygenMaximum: 1,
+      hungerCurrent: 100,
+      hungerMaximum: 100,
+      thirstCurrent: 73.69,
+      thirstMaximum: 100,
+      bodyTemperature: 36.5,
+      heartRate: 72,
+      gravity: 1,
+      pressure: 1,
+      locomotion: 3,
+      crewRole: 1,
+      seatName: "AEGS_Tiburon_SeatDashboard_Pilot",
+      outsideTemperature: 21,
+      hasBreathableAir: true,
+    },
+  ]);
+  expect(
+    await prisma.remoteControlProgramShipStatusHistory.findMany({
+      omit: { id: true },
+    }),
+  ).toEqual([
+    {
+      ...historyContext,
+      gameEnvironment: "LIVE",
+      gameBuild: null,
+      observedAt: TEST_NOW,
+      vehicleClassName: "AEGS_Tiburon",
+      vehicleSpeed: 975,
+      vehicleHydrogenFuel: 0.94,
+      vehicleBoostCapacity: 0.5,
+      vehicleGLoad: 1.2,
+      vehicleAltitudeAboveGround: null,
+    },
+  ]);
+  expect(
+    await prisma.remoteControlProgramWalletBalanceHistory.findMany({
+      select: { observedAt: true, balance: true },
+    }),
+  ).toEqual([{ observedAt, balance: 3_000_000_000n }]);
+
+  const currentStateContext = {
+    capability_version: 1,
+    owner_id: ownerId,
+    connector_id: ConnectorId.Grpc,
+    received_at: TEST_NOW.toISOString(),
+  };
+  expect(output).toEqual({
+    result: AcknowledgementResult.Accepted,
+    states: [
+      {
+        ...currentStateContext,
+        capability_id: CapabilityId.PlayerVitals,
+        value: PLAYER_VITALS_VALUE,
+        observed_at: observedAt.toISOString(),
+        ...LIVE_CONTEXT,
+      },
+      {
+        ...currentStateContext,
+        capability_id: CapabilityId.ShipStatus,
+        value: SHIP_STATUS_VALUE,
+        observed_at: TEST_NOW.toISOString(),
+        ...LIVE_CONTEXT,
+      },
+      {
+        ...currentStateContext,
+        capability_id: CapabilityId.WalletBalance,
+        value: WALLET_BALANCE_VALUE,
+        observed_at: observedAt.toISOString(),
+        game_environment: null,
+        game_build: "13220821",
+      },
+    ],
+    historyCapabilityIds: [
+      CapabilityId.PlayerVitals,
+      CapabilityId.ShipStatus,
+      CapabilityId.WalletBalance,
+    ],
+    outdatedCapabilityIds: [],
+  });
+});
+
+test("replaces the current state at each upload, and writes a history row of an owner and a connector only after the history interval", async () => {
+  const owner = await createOwner();
+  const publishAt = (secondsAfterNow: number, input: PublishStateValuesInput) =>
+    publishStateValues(
+      createTestApplicationContext({
+        now: getTimeAfterNow(secondsAfterNow * 1_000),
+      }).context,
+      owner,
+      input,
+    );
+  const valueAt = (secondsAfterNow: number, heartRate: number) =>
+    playerVitals(getTimeAfterNow(secondsAfterNow * 1_000), heartRate);
+
+  await publishAt(0, createInput([valueAt(0, 70)]));
+  const second = await publishAt(10, createInput([valueAt(10, 80)]));
+  expect(second).toMatchObject({ historyCapabilityIds: [] });
+  expect(await findCurrentStates()).toMatchObject([
+    {
+      value: { heart_rate: 80 },
+      observedAt: getTimeAfterNow(10_000),
+      receivedAt: getTimeAfterNow(10_000),
+      historyRecordedAt: TEST_NOW,
+    },
+  ]);
+
+  // The interval of the history passed: 30 seconds
+  const third = await publishAt(30, createInput([valueAt(30, 90)]));
+  expect(third).toMatchObject({
+    historyCapabilityIds: [CapabilityId.PlayerVitals],
+  });
+
+  // A second runtime of the owner with the same connector: the interval applies to both runtimes
+  const otherRuntime = await publishAt(
+    45,
+    createInput([valueAt(45, 100)], { runtimeId: OTHER_RUNTIME_ID }),
+  );
+  expect(otherRuntime).toMatchObject({ historyCapabilityIds: [] });
+
+  // A late value of the first runtime with an older observation changes nothing
+  const late = await publishAt(50, createInput([valueAt(20, 75)]));
+  expect(late).toEqual({
+    result: AcknowledgementResult.Accepted,
+    states: [],
+    historyCapabilityIds: [],
+    outdatedCapabilityIds: [CapabilityId.PlayerVitals],
+  });
+
+  expect(await findCurrentStates()).toMatchObject([
+    {
+      runtimeId: RUNTIME_ID,
+      value: { heart_rate: 90 },
+      historyRecordedAt: getTimeAfterNow(30_000),
+    },
+    {
+      runtimeId: OTHER_RUNTIME_ID,
+      value: { heart_rate: 100 },
+      historyRecordedAt: null,
+    },
+  ]);
+  expect(
+    await prisma.remoteControlProgramPlayerVitalsHistory.findMany({
+      orderBy: { observedAt: "asc" },
+      select: { runtimeId: true, heartRate: true },
+    }),
+  ).toEqual([
+    { runtimeId: RUNTIME_ID, heartRate: 70 },
+    { runtimeId: RUNTIME_ID, heartRate: 90 },
+  ]);
+});
+
+test("refuses a content that the catalog does not accept and a value that the runtime did not announce", async () => {
+  const owner = await createOwner();
+  const { context } = createTestApplicationContext();
+  const value = playerVitals(TEST_NOW);
+
+  const refusals = [
+    {
+      // The schema refuses a health below 0
+      input: createInput([
+        {
+          capability_id: CapabilityId.PlayerVitals,
+          capability_version: PLAYER_VITALS_CAPABILITY.version,
+          value: {
+            ...PLAYER_VITALS_VALUE,
+            health: { current: -1, maximum: 100 },
+          },
+          observed_at: TEST_NOW.toISOString(),
+          ...LIVE_CONTEXT,
+        },
+      ]),
+      errorCode: AcknowledgementErrorCode.MessageNotValid,
+    },
+    {
+      // The schema refuses the same capability twice
+      input: createInput([value, value]),
+      errorCode: AcknowledgementErrorCode.MessageNotValid,
+    },
+    {
+      // The log file connector supplies no states
+      input: {
+        ...createInput([value]),
+        content: {
+          connector_id: ConnectorId.LogFile,
+          connector_version: CONNECTOR_CATALOG[ConnectorId.LogFile].version,
+          values: [value],
+        },
+      },
+      errorCode: AcknowledgementErrorCode.MessageNotValid,
+    },
+    {
+      // A newer version of the connector than the catalog knows
+      input: {
+        ...createInput([value]),
+        content: {
+          connector_id: ConnectorId.Grpc,
+          connector_version: CONNECTOR_CATALOG[ConnectorId.Grpc].version + 1,
+          values: [value],
+        },
+      },
+      errorCode: AcknowledgementErrorCode.MessageNotValid,
+    },
+    {
+      // No `announce` before the upload
+      input: createInput([value], { announcement: null }),
+      errorCode: AcknowledgementErrorCode.CapabilityNotAnnounced,
+    },
+    {
+      // The runtime announced the connector without `player_vitals`
+      input: createInput([value], {
+        announcement: {
+          ...GRPC_ANNOUNCEMENT,
+          connectors: GRPC_ANNOUNCEMENT.connectors.map((connector) => ({
+            ...connector,
+            capabilities: connector.capabilities.filter(
+              (capability) => capability.id !== CapabilityId.PlayerVitals,
+            ),
+          })),
+        },
+      }),
+      errorCode: AcknowledgementErrorCode.CapabilityNotAnnounced,
+    },
+  ];
+
+  for (const { input, errorCode } of refusals)
+    expect(await publishStateValues(context, owner, input)).toEqual({
+      result: AcknowledgementResult.Refused,
+      errorCode,
+    });
+
+  expect(await findCurrentStates()).toEqual([]);
+  expect(await countHistoryRows()).toEqual({
+    playerVitals: 0,
+    shipStatus: 0,
+    walletBalance: 0,
+  });
+});
+
+test("refuses the upload when the switch turned off the program, and without the permission", async () => {
+  const owner = await createOwner();
+  const input = createInput([playerVitals(TEST_NOW)]);
+
+  await expect(
+    publishStateValues(
+      createTestApplicationContext({
+        isRemoteControlProgramTurnedOff: async () => true,
+      }).context,
+      owner,
+      input,
+    ),
+  ).rejects.toThrow(
+    new ForbiddenError(RemoteControlProgramErrorMessage.ProgramTurnedOff),
+  );
+
+  const withoutPermission = await createCitizenActor("other", ["login;manage"]);
+  await expect(
+    publishStateValues(
+      createTestApplicationContext().context,
+      withoutPermission,
+      input,
+    ),
+  ).rejects.toThrow(
+    new ForbiddenError(RemoteControlProgramErrorMessage.PermissionMissing),
+  );
+
+  expect(await findCurrentStates()).toEqual([]);
+});

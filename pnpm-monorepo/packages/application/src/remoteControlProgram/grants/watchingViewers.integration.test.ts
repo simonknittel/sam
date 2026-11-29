@@ -353,3 +353,47 @@ test("keeps the admin mode of the last renewal in the lease", async () => {
   await renewWatchLease(context, actorWithoutAdminMode, input);
   await expect(findViewerRanges(context, owner.id)).resolves.toEqual({});
 });
+
+test("gives the viewers of a state with one lease for each capability, without a permission of the consumer", async () => {
+  const owner = await createClearedCitizen("owner");
+  const statePermissions = ["login;manage", "remoteControlProgram;use"];
+  const viewer = await createClearedCitizen("viewer", statePermissions);
+  await createShareGrantRow(owner.id, EVERYONE_GRANTEE, undefined, [
+    CapabilityId.PlayerVitals,
+  ]);
+  const { context } = createTestApplicationContext();
+  const viewerActor = createTestActor({
+    userId: viewer.userId!,
+    citizen: viewer,
+    permissionStrings: statePermissions,
+  });
+  const consumerId = crypto.randomUUID();
+
+  for (const capabilityId of [
+    CapabilityId.PlayerVitals,
+    CapabilityId.ShipStatus,
+  ])
+    await renewWatchLease(context, viewerActor, {
+      consumer_id: consumerId,
+      capability_id: capabilityId,
+      owner_citizen_ids: [owner.id],
+    });
+
+  const findViewerIds = async (capabilityId: CapabilityId) =>
+    (
+      await findWatchingViewers(context, {
+        ownerCitizenId: owner.id,
+        capabilityId,
+      })
+    ).map((watchingViewer) => watchingViewer.viewerCitizenId);
+
+  // The grant gives only `player_vitals`
+  expect(await findViewerIds(CapabilityId.PlayerVitals)).toEqual([viewer.id]);
+  expect(await findViewerIds(CapabilityId.ShipStatus)).toEqual([]);
+
+  await endWatchLease(context, viewerActor, {
+    consumer_id: consumerId,
+    capability_id: CapabilityId.PlayerVitals,
+  });
+  expect(await findViewerIds(CapabilityId.PlayerVitals)).toEqual([]);
+});
