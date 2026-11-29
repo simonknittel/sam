@@ -302,12 +302,20 @@ export const submitShareGrantForm = async (
   await expect(shareGrantItem(page, granteeHandle).last()).toBeVisible();
 };
 
-/** A grant for the citizen with the default validity of the form (1 hour from now) */
+/**
+ * A grant of the game logs for the citizen with the default validity of the
+ * form (1 hour from now). The form does not preselect the game logs, because
+ * their sensitivity is high.
+ */
 export const createShareGrantInPopover = async (
   page: Page,
   granteeHandle: string,
 ) => {
   const form = await openShareGrantForm(page, granteeHandle);
+  const gameLogs = form.getByRole("checkbox", { name: "Game Logs" });
+  await expect(gameLogs).not.toBeChecked();
+  await form.getByText("Game Logs", { exact: true }).click();
+  await expect(gameLogs).toBeChecked();
   await submitShareGrantForm(page, form, granteeHandle);
 };
 

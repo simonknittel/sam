@@ -236,8 +236,16 @@ test("the owner shares the vitals and the ship status in the sharing popover, an
   await page.goto("/app");
   await openSharingPopover(page);
   const form = await openShareGrantForm(page, viewerHandle);
-  await form.getByText("Game Logs", { exact: true }).click();
-  await form.getByText("Kontostand", { exact: true }).click();
+  // The form preselects only the capabilities with a normal sensitivity
+  for (const [name, isChecked] of [
+    ["Game Logs", false],
+    ["Vitalwerte", true],
+    ["Schiffsstatus", true],
+    ["Kontostand", false],
+  ] as const)
+    await expect(form.getByRole("checkbox", { name })).toBeChecked({
+      checked: isChecked,
+    });
   await submitShareGrantForm(page, form, viewerHandle);
   await expect(
     sharingPopoverSection(page, SharingPopoverSection.Grants),
