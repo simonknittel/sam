@@ -2,6 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 import { createCitizen, createRole } from "../fixtures/factories";
 import {
   clickUntilVisible,
+  hoverUntilVisible,
   pickRoles,
   waitForAppShellHydration,
 } from "../fixtures/interactions";
@@ -41,8 +42,8 @@ import { expect, test } from "../fixtures/test";
 
 /**
  * The browser runtime of the Remote Control Program in the tabs of one
- * browser, and the sharing popover with the keyboard and on mobile (see
- * apps/app/src/modules/remote-control-program/runtime/README.md)
+ * browser, and the sharing popover with a hover, with the keyboard and on
+ * mobile (see apps/app/src/modules/remote-control-program/runtime/README.md)
  */
 
 /** Two tabs and some reads of the folder */
@@ -318,6 +319,67 @@ test("the sharing popover and the upload of older entries work with the keyboard
 
   await page.keyboard.press("Escape");
   await expect(sharingPopover(page)).toHaveCount(0);
+});
+
+/**
+ * In this time after a hover open, a press of the trigger keeps the popover
+ * open, because the press follows the hover (`PATIENT_CLICK_THRESHOLD` of
+ * Base UI)
+ */
+const PATIENT_CLICK_THRESHOLD = 500;
+
+/** React renders a close of the popover in the next frames */
+const waitForRender = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve)),
+      ),
+  );
+
+test("a hover opens the sharing popover, and after an input in its form a pointer that leaves does not close it", async ({
+  page,
+  prisma,
+  signIn,
+}) => {
+  // The citizen picker of a grant needs `citizen;read`
+  const owner = await createCitizen(prisma, {
+    handle: "rcp-hover",
+    permissionStrings: [REMOTE_CONTROL_PROGRAM_PERMISSION, "citizen;read"],
+  });
+  await signIn(owner.user);
+  await page.goto("/app");
+
+  const trigger = sharingPopoverTrigger(page);
+  const popover = sharingPopover(page);
+
+  // Without an interaction, a pointer that leaves closes it, like the other popovers of the top bar
+  await hoverUntilVisible(trigger, popover);
+  await page.mouse.move(0, 0);
+  await expect(popover).toHaveCount(0);
+
+  await hoverUntilVisible(trigger, popover);
+  const grants = await showSharingPopoverSection(
+    page,
+    SharingPopoverSection.Grants,
+  );
+  const form = grants.getByRole("form", { name: "Neue Freigabe" });
+  await clickUntilVisible(
+    grants.getByRole("button", { name: "Neue Freigabe" }),
+    form,
+  );
+  const citizen = form.getByRole("combobox", { name: "Citizen", exact: true });
+  await citizen.fill("rcp");
+
+  await page.mouse.move(0, 0);
+  await waitForRender(page);
+  await expect(trigger).toHaveAttribute("aria-expanded", "true");
+  await expect(citizen).toHaveValue("rcp");
+
+  // The first press of the trigger closes it, as after an open through a press
+  await page.waitForTimeout(PATIENT_CLICK_THRESHOLD);
+  await trigger.click();
+  await expect(popover).toHaveCount(0);
 });
 
 test.describe("mobile", () => {

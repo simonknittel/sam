@@ -128,6 +128,13 @@ interface PopoverBaseUIContextProviderProps {
   readonly moveFocusIntoPopup?: boolean;
   readonly hoverOnly?: boolean;
   readonly openOnHover?: boolean;
+  /**
+   * An interaction inside the popover (a press or a focus) pins it: then it
+   * ignores the hover close, as after an open through a press. For a popover
+   * with forms that opens on hover: a pointer that leaves it must not close
+   * it after the user started to fill in a form.
+   */
+  readonly pinOnInteraction?: boolean;
   readonly disabled?: boolean;
   readonly side?: "top" | "bottom" | "left" | "right";
   readonly align?: "start" | "center" | "end";
@@ -151,6 +158,7 @@ export const PopoverBaseUI = ({
   moveFocusIntoPopup,
   hoverOnly = false,
   openOnHover = true,
+  pinOnInteraction = false,
   disabled = false,
   side = "top",
   align = "center",
@@ -183,6 +191,18 @@ export const PopoverBaseUI = ({
    */
   const wasOpenedByHoverRef = useRef(false);
 
+  /** See `pinOnInteraction`. A close also through `open` ends the pin. */
+  const [isPinned, setIsPinned] = useState(false);
+  if (!isOpen && isPinned) setIsPinned(false);
+
+  const pinOnInteractionInside = () => {
+    if (!pinOnInteraction || isPinned) return;
+
+    setIsPinned(true);
+    // The next press of the trigger closes the popover
+    wasOpenedByHoverRef.current = false;
+  };
+
   const { keepOpen, isKeptOpen } = useKeepOpen();
 
   const handleOpenChange = (
@@ -197,8 +217,14 @@ export const PopoverBaseUI = ({
     if (hoverOnly && nextOpen && eventDetails.reason !== "trigger-hover")
       return;
 
-    if (!nextOpen && isOpenedByOwner && eventDetails.reason === "trigger-hover")
+    if (
+      !nextOpen &&
+      (isOpenedByOwner || isPinned) &&
+      eventDetails.reason === "trigger-hover"
+    ) {
+      eventDetails.cancel();
       return;
+    }
 
     if (
       !nextOpen &&
@@ -251,6 +277,8 @@ export const PopoverBaseUI = ({
             <Popover.Popup
               className="z-30 outline-hidden"
               initialFocus={moveFocusIntoPopup ?? false}
+              onPointerDown={pinOnInteractionInside}
+              onFocus={pinOnInteractionInside}
             >
               <PopoverChrome
                 title={title}

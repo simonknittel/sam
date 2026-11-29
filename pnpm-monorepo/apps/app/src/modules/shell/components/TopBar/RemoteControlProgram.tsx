@@ -44,8 +44,8 @@ const SharingPopover = () => {
       }
       triggerClassName="h-full px-4 flex items-center text-neutral-500 hover:bg-tertiary hover:text-white focus-visible:bg-tertiary focus-visible:text-white active:text-neutral-300 cursor-pointer"
       triggerTitle={triggerLabel}
-      // The popover contains forms: a hover must not open it, and a pointer that leaves it must not close it
-      openOnHover={false}
+      // The popover contains forms: a pointer that leaves it must not close it after an interaction
+      pinOnInteraction
       side="bottom"
       align="end"
       childrenClassName="w-[42rem] max-w-[calc(100vw-1rem)] max-h-[calc(100dvh-5rem)] overflow-y-auto overscroll-contain"
