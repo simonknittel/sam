@@ -1,7 +1,11 @@
 "use client";
 
 import { YesNoCheckbox } from "@/modules/common/components/form/YesNoCheckbox";
-import { CapabilityId } from "@sam-monorepo/domain";
+import {
+  CAPABILITY_CATALOG,
+  CapabilityId,
+  CapabilitySensitivity,
+} from "@sam-monorepo/domain";
 import { useId, useState } from "react";
 import { ShareGrantFormField } from "../../utils/shareGrantFormFields";
 import { CAPABILITY_LABELS } from "./catalogTexts";
@@ -9,12 +13,24 @@ import { CAPABILITY_LABELS } from "./catalogTexts";
 const CAPABILITY_IDS = Object.values(CapabilityId);
 
 /**
+ * The owner selects a capability with a high sensitivity (for example the
+ * log entries or the wallet balance) explicitly. Thus a grant to "Everyone"
+ * does not share it by accident.
+ */
+const DEFAULT_CAPABILITY_IDS = CAPABILITY_IDS.filter(
+  (capabilityId) =>
+    CAPABILITY_CATALOG[capabilityId].sensitivity ===
+    CapabilitySensitivity.Normal,
+);
+
+/**
  * The capabilities of a new grant. A grant always covers a full capability
  * (decision 10).
  */
 export const CapabilityFields = () => {
-  const [selectedCapabilityIds, setSelectedCapabilityIds] =
-    useState<readonly CapabilityId[]>(CAPABILITY_IDS);
+  const [selectedCapabilityIds, setSelectedCapabilityIds] = useState<
+    readonly CapabilityId[]
+  >(DEFAULT_CAPABILITY_IDS);
 
   const toggleCapability = (capabilityId: CapabilityId, isChecked: boolean) => {
     setSelectedCapabilityIds((capabilityIds) =>
