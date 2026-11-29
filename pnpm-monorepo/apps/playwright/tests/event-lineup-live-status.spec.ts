@@ -3,6 +3,7 @@ import {
   CapabilityId,
   ConnectorId,
   GameLocomotion,
+  GameMasterModeLamp,
   PLAYER_VITALS_CAPABILITY,
   SHIP_STATUS_CAPABILITY,
   type PlayerVitalsValue,
@@ -56,6 +57,7 @@ const WOUNDED_VITALS: PlayerVitalsValue = {
   has_breathable_air: true,
 };
 
+/** The pilot has used up the decoys */
 const FLYING_SHIP: ShipStatusValue = {
   vehicle: {
     class_name: "AEGS_Tiburon",
@@ -64,6 +66,11 @@ const FLYING_SHIP: ShipStatusValue = {
     boost_capacity: 0.5,
     g_load: 1.2,
     altitude_above_ground: null,
+    countermeasures: { decoys: 0, noise: 24 },
+    power: { main: true, thrusters: true, weapons: true, shields: false },
+    has_lights_on: true,
+    is_decoupled: false,
+    master_mode_lamp: GameMasterModeLamp.Scm,
   },
 };
 
@@ -182,7 +189,7 @@ test("the lineup of an event shows the live status of each citizen that the view
   // A stale value would be grey: the values are new
   const pilotStatus = liveStatusTrigger(page, "Pilot");
   await expect(pilotStatus).toHaveAccessibleName(
-    "Gesundheit kritisch, im Schiff: AEGS_Tiburon",
+    "Gesundheit kritisch, im Schiff: AEGS_Tiburon, Countermeasures leer",
   );
   await expect(liveStatusTrigger(page, "Gunner")).toHaveAccessibleName(
     "Vitalwerte: Nicht geteilt",
@@ -200,6 +207,10 @@ test("the lineup of an event shows the live status of each citizen that the view
   await expect(popover).toContainText("Gesundheit20 / 100 (kritisch)");
   await expect(popover).toContainText("SitzAEGS_Tiburon_SeatDashboard_Pilot");
   await expect(popover).toContainText("ModellAEGS_Tiburon");
+  await expect(popover).toContainText("Decoys0 (auffällig)");
+  await expect(popover).toContainText("Noise24 (in Ordnung)");
+  await expect(popover).toContainText("Schildeaus");
+  await expect(popover).toContainText("ModusSCM");
   // One footer with the game environment and the age of the oldest state
   await expect(popover.locator("footer")).toContainText(
     /^LIVE(jetzt|vor \d+ Sekunden?)$/,
@@ -267,7 +278,7 @@ test("the owner shares the vitals and the ship status in the sharing popover, an
   const viewerPage = await openSignedInBrowser(viewer.user);
   await viewerPage.goto(`/app/events/${event.id}/lineup`);
   await expect(liveStatusTrigger(viewerPage, "Pilot")).toHaveAccessibleName(
-    "Gesundheit kritisch, im Schiff: AEGS_Tiburon",
+    "Gesundheit kritisch, im Schiff: AEGS_Tiburon, Countermeasures leer",
   );
 });
 
