@@ -86,23 +86,30 @@ export class OwnerRateLimits {
   }
 
   /**
-   * The batches of one capability of one runtime: the minimum interval of
-   * the capability, and a burst of `RELAY_LIMITS.uploadBurstBatches`. False
-   * when the batch is above the rate. A refused batch does not count.
+   * The uploads of one message of a runtime, one key for each capability of
+   * the message (one for a feed batch, one for each state value). Each
+   * capability of each runtime has the minimum interval of the capability,
+   * and a burst of `RELAY_LIMITS.uploadBurstBatches`. False when one
+   * capability is above the rate. A refused message counts for no
+   * capability.
    */
-  tryTakeUpload(
-    { ownerCitizenId, runtimeId, capabilityId }: UploadKey,
-    now: number,
-  ) {
-    return getOrCreate(
-      this.#uploads,
-      JSON.stringify([ownerCitizenId, runtimeId, capabilityId]),
-      () =>
-        new RateLimiter(
-          CAPABILITY_CATALOG[capabilityId].minimumUploadIntervalMilliseconds,
-          RELAY_LIMITS.uploadBurstBatches,
-        ),
-    ).tryTake(now);
+  tryTakeUploads(keys: readonly UploadKey[], now: number) {
+    const limiters = keys.map(({ ownerCitizenId, runtimeId, capabilityId }) =>
+      getOrCreate(
+        this.#uploads,
+        JSON.stringify([ownerCitizenId, runtimeId, capabilityId]),
+        () =>
+          new RateLimiter(
+            CAPABILITY_CATALOG[capabilityId].minimumUploadIntervalMilliseconds,
+            RELAY_LIMITS.uploadBurstBatches,
+          ),
+      ),
+    );
+    if (limiters.some((limiter) => now < limiter.getNextAllowedAt()))
+      return false;
+
+    for (const limiter of limiters) limiter.record(now);
+    return true;
   }
 
   /**

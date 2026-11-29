@@ -1,14 +1,14 @@
 import { metrics } from "@opentelemetry/api";
 
-/** Why the delivery dropped entries for a viewer (the attribute `reason`) */
-export enum DroppedEntryReason {
-  /** The viewer had `MAXIMUM_WAITING_ENTRIES_PER_VIEWER` waiting entries */
+/** Why a delivery dropped data for a viewer (the attribute `reason`) */
+export enum DroppedDataReason {
+  /** Only the feed entries: the viewer had `MAXIMUM_WAITING_ENTRIES_PER_VIEWER` waiting entries */
   ViewerLimit = "viewer_limit",
-  /** All viewers together had `MAXIMUM_WAITING_ENTRIES` waiting entries */
+  /** Only the feed entries: all viewers together had `MAXIMUM_WAITING_ENTRIES` waiting entries */
   TotalLimit = "total_limit",
-  /** The entry waited longer than `MAXIMUM_WAITING_MILLISECONDS` */
+  /** The data waited longer than `MAXIMUM_WAITING_MILLISECONDS` */
   Expired = "expired",
-  /** One entry alone is larger than the size limit of an event */
+  /** One entry or one state alone is larger than the size limit of an event */
   TooLarge = "too_large",
   /** The publication at the controlled close failed */
   Closed = "closed",
@@ -16,7 +16,7 @@ export enum DroppedEntryReason {
 
 /** The step of the delivery that failed (the attribute `stage`) */
 export enum DeliveryStage {
-  /** `findWatchingViewers` and the queue of the entries for each viewer */
+  /** `findWatchingViewers` and the queue of the data for each viewer */
   Collection = "collection",
   /** `publishToCitizens` of the realtime port */
   Publication = "publication",
@@ -31,40 +31,66 @@ const DELAY_BUCKET_BOUNDARIES_SECONDS = [
   0.05, 0.1, 0.25, 0.5, 1, 1.5, 2, 2.5, 3, 5, 7.5, 10,
 ];
 
-/**
- * The instruments of the delivery. Call it after the start of the
- * OpenTelemetry SDK: before the SDK registers its meter provider, the API
- * gives instruments that record nothing.
- */
-export const createDeliveryMetrics = () => {
+/** The names of the instruments of one delivery */
+interface DeliveryMetricNames {
+  /** For example `sam.relay.delivery` */
+  readonly prefix: string;
+  /** The data in the plural, for example `entries` */
+  readonly items: string;
+  /** The unit of one item, for example `entry` */
+  readonly item: string;
+}
+
+const FEED_ENTRY_METRIC_NAMES: DeliveryMetricNames = {
+  prefix: "sam.relay.delivery",
+  items: "entries",
+  item: "entry",
+};
+
+const STATE_METRIC_NAMES: DeliveryMetricNames = {
+  prefix: "sam.relay.state_delivery",
+  items: "states",
+  item: "state",
+};
+
+const createMetrics = ({ prefix, items, item }: DeliveryMetricNames) => {
   const meter = metrics.getMeter("sam-relay");
 
   return {
-    deliveredEntries: meter.createCounter("sam.relay.delivery.entries", {
-      unit: "{entry}",
-      description:
-        "The entries in the events that the realtime server accepted. An entry for two viewers counts two times.",
+    delivered: meter.createCounter(`${prefix}.${items}`, {
+      unit: `{${item}}`,
+      description: `The ${items} in the events that the realtime server accepted. One ${item} for two viewers counts two times.`,
     }),
-    deliveredEvents: meter.createCounter("sam.relay.delivery.events", {
+    deliveredEvents: meter.createCounter(`${prefix}.events`, {
       unit: "{event}",
       description: "The events that the realtime server accepted",
     }),
-    delay: meter.createHistogram("sam.relay.delivery.delay", {
+    delay: meter.createHistogram(`${prefix}.delay`, {
       unit: "s",
-      description:
-        "The time from the acceptance of the oldest entry of an event to the publication of the event",
+      description: `The time from the acceptance of the oldest ${item} of an event to the publication of the event`,
       advice: { explicitBucketBoundaries: DELAY_BUCKET_BOUNDARIES_SECONDS },
     }),
-    droppedEntries: meter.createCounter("sam.relay.delivery.dropped_entries", {
-      unit: "{entry}",
-      description:
-        "The entries that the delivery dropped for a viewer, with the attribute reason",
+    dropped: meter.createCounter(`${prefix}.dropped_${items}`, {
+      unit: `{${item}}`,
+      description: `The ${items} that the delivery dropped for a viewer, with the attribute reason`,
     }),
-    errors: meter.createCounter("sam.relay.delivery.errors", {
+    errors: meter.createCounter(`${prefix}.errors`, {
       unit: "{error}",
       description: "The failed steps of the delivery, with the attribute stage",
     }),
   };
 };
 
-export type DeliveryMetrics = ReturnType<typeof createDeliveryMetrics>;
+/**
+ * The instruments of the delivery of the feed entries. Call it after the
+ * start of the OpenTelemetry SDK: before the SDK registers its meter
+ * provider, the API gives instruments that record nothing.
+ */
+export const createFeedEntryDeliveryMetrics = () =>
+  createMetrics(FEED_ENTRY_METRIC_NAMES);
+
+/** The instruments of the delivery of the states, like `createFeedEntryDeliveryMetrics()` */
+export const createStateDeliveryMetrics = () =>
+  createMetrics(STATE_METRIC_NAMES);
+
+export type DeliveryMetrics = ReturnType<typeof createMetrics>;

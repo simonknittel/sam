@@ -21,7 +21,10 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { createTestSigningKey } from "../../../packages/application/test/signingKey.js";
 import { createRelayApplicationContext } from "../src/applicationContext.js";
-import type { FeedEntryDelivery } from "../src/delivery/index.js";
+import type {
+  FeedEntryDelivery,
+  StateDelivery,
+} from "../src/delivery/index.js";
 import { parseRelayEnvironment } from "../src/env.js";
 import { createProgramSwitch } from "../src/programSwitch.js";
 import type { RelayTiming } from "../src/relayConnection.js";
@@ -76,11 +79,11 @@ const getUrl = (server: Server, path: string) =>
   new URL(path, `http://127.0.0.1:${(server.address() as AddressInfo).port}`);
 
 /** Records the deliveries instead of the publication to the realtime server */
-const createTestDelivery = () => {
-  const deliveries: Parameters<FeedEntryDelivery["deliver"]>[0][] = [];
+const createTestDelivery = <Input>() => {
+  const deliveries: Input[] = [];
 
-  const delivery: FeedEntryDelivery = {
-    deliver: (input) => {
+  const delivery = {
+    deliver: (input: Input) => {
       deliveries.push(input);
     },
     close: async () => undefined,
@@ -118,7 +121,10 @@ export const startRelay = async ({
   const signingKey = await createTestSigningKey();
   const keySet = await startKeySetServer(signingKey);
   const programSwitch = createProgramSwitch();
-  const { delivery, deliveries } = createTestDelivery();
+  const feedEntryDelivery =
+    createTestDelivery<Parameters<FeedEntryDelivery["deliver"]>[0]>();
+  const stateDelivery =
+    createTestDelivery<Parameters<StateDelivery["deliver"]>[0]>();
   const logRecords: LogRecord[] = [];
   const log: Logger = {
     info: (message, args) => logRecords.push({ level: "info", message, args }),
@@ -141,7 +147,8 @@ export const startRelay = async ({
   const { context } = relayContext;
   const server = createRelayServer({
     context,
-    delivery,
+    feedEntryDelivery: feedEntryDelivery.delivery,
+    stateDelivery: stateDelivery.delivery,
     programSwitch,
     keySet: relayContext.keySet,
     isDatabaseAvailable: relayContext.isDatabaseAvailable,
@@ -230,7 +237,10 @@ export const startRelay = async ({
     /** The log records of the relay service */
     logRecords,
     context,
-    deliveries,
+    /** The calls of the delivery of the feed entries */
+    deliveries: feedEntryDelivery.deliveries,
+    /** The calls of the delivery of the states */
+    stateDeliveries: stateDelivery.deliveries,
     /** Sets the Unleash flag `DisableRemoteControlProgram` (the kill switch) */
     setProgramTurnedOff: (isTurnedOff: boolean) => {
       programSwitch.set(isTurnedOff);

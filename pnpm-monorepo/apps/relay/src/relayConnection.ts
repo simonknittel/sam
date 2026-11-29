@@ -8,6 +8,7 @@ import {
   endRuntimeLease,
   findOwnFeedEntryKeys,
   ForbiddenError,
+  publishStateValues,
   recordFeedEntryUploadCounts,
   RemoteControlProgramErrorMessage,
   renewRuntimeLease,
@@ -18,6 +19,7 @@ import {
   type Logger,
   type OwnFeedEntryKeys,
   type OwnRuntime,
+  type PublishStateValuesOutput,
   type RuntimeConnection,
 } from "@sam-monorepo/application";
 import {
@@ -26,11 +28,13 @@ import {
   createDownMessage,
   DownMessageType,
   getRefusalReasonOfProtocolVersion,
-  isFeedSourceAnnounced,
+  isCapabilitySourceAnnounced,
   parseUpMessage,
   RELAY_CLOSE_CODES,
   RELAY_LIMITS,
   RelayCloseReason,
+  RuntimeKind,
+  STATE_VALUES_PROTOCOL_VERSION,
   UpMessageType,
   type AnnounceContent,
   type DownMessage,
@@ -38,10 +42,11 @@ import {
   type UpMessageOfType,
 } from "@sam-monorepo/domain";
 import { WebSocket, type RawData } from "ws";
-import type { FeedEntryDelivery } from "./delivery/index.js";
+import type { FeedEntryDelivery, StateDelivery } from "./delivery/index.js";
 import { MessageLane } from "./messageLane.js";
 import {
   FeedEntryResult,
+  StateValueResult,
   UnexplainedCloseReason,
   UploadResult,
   type RelayMetrics,
@@ -86,7 +91,8 @@ export const DEFAULT_RELAY_TIMING: RelayTiming = {
 export interface ConnectionHub {
   readonly context: ApplicationContext;
   readonly metrics: RelayMetrics;
-  readonly delivery: FeedEntryDelivery;
+  readonly feedEntryDelivery: FeedEntryDelivery;
+  readonly stateDelivery: StateDelivery;
   readonly programSwitch: ProgramSwitch;
   readonly timing: RelayTiming;
   /** The limits of the owners and the runtimes, for all connections */
@@ -222,12 +228,11 @@ const toText = (data: RawData) => {
  * - The control lane: `heartbeat` and `token_renewal`. Thus a slow upload
  *   never delays the `ack` of a `heartbeat`, which the runtime needs within
  *   `RELAY_LIMITS.heartbeatIntervalMilliseconds`.
- * - The data lane: `announce`, `feed_entries` and
- *   `feed_entry_keys_request`, and the hourly upload counts. Thus the relay
- *   service checks each batch against the announcement that the runtime sent
- *   before the batch, stores the batches in the sequence in which the
- *   runtime sent them, and reads the keys after the batches before the
- *   request.
+ * - The data lane: `announce`, `feed_entries`, `feed_entry_keys_request`
+ *   and `state_values`, and the hourly upload counts. Thus the relay service
+ *   checks each upload against the announcement that the runtime sent before
+ *   the upload, stores the uploads in the sequence in which the runtime sent
+ *   them, and reads the keys after the batches before the request.
  *
  * The rate limits apply at the arrival of a message: a message above its
  * rate gets its `ack` at once and does not go into a lane. The limits of the
@@ -258,6 +263,8 @@ export class RelayConnection {
   #runtime: RuntimeConnection | null = null;
   /** The `connectedAt` of `claimRuntimePresence()`: the lease of this connection */
   #connectedAt: Date | null = null;
+  /** The protocol version of the `hello`. It applies to the full connection. */
+  #protocolVersion: number | null = null;
   /** The last announcement that the relay service stored */
   #announcement: AnnounceContent | null = null;
   #uploadCounts: UploadCounts | null = null;
@@ -519,6 +526,7 @@ export class RelayConnection {
     const { context, metrics, programSwitch } = this.#hub;
 
     this.#phase = ConnectionPhase.Open;
+    this.#protocolVersion = hello.protocol_version;
     clearTimeout(this.#handshakeTimer);
     const now = Date.now();
     this.#lastHeartbeatAt = now;
@@ -643,6 +651,23 @@ export class RelayConnection {
           );
         break;
 
+      case UpMessageType.StateValues:
+        if (this.#isStateUploadPermitted(message, now))
+          this.#enqueue(this.#dataLane, message, () =>
+            withSpan(
+              this.#hub.context,
+              "handleRuntimeStateValues",
+              async (span) => {
+                span.setAttribute(
+                  RUNTIME_ID_SPAN_ATTRIBUTE,
+                  this.#requireRuntime().runtimeId,
+                );
+                await this.#publishStateValues(message);
+              },
+            ),
+          );
+        break;
+
       default:
         throw new Error(
           `Unknown message type: ${JSON.stringify(message satisfies never)}`,
@@ -687,12 +712,14 @@ export class RelayConnection {
     const runtime = this.#requireRuntime();
     const batch = message.content;
 
-    const isWithinRate = rateLimits.tryTakeUpload(
-      {
-        ownerCitizenId: runtime.citizenId,
-        runtimeId: runtime.runtimeId,
-        capabilityId: batch.capability_id,
-      },
+    const isWithinRate = rateLimits.tryTakeUploads(
+      [
+        {
+          ownerCitizenId: runtime.citizenId,
+          runtimeId: runtime.runtimeId,
+          capabilityId: batch.capability_id,
+        },
+      ],
       now,
     );
     if (!this.#isWithinRate(isWithinRate, message)) return false;
@@ -705,6 +732,39 @@ export class RelayConnection {
     });
     this.#refuseMessage(message, AcknowledgementErrorCode.RateLimitExceeded);
     return false;
+  }
+
+  /**
+   * `state_values` comes with protocol version 3, and only the desktop
+   * companion has a connector of states (the gRPC connector). Then the rate
+   * of each capability of the message applies.
+   */
+  #isStateUploadPermitted(
+    message: UpMessageOfType<UpMessageType.StateValues>,
+    now: number,
+  ) {
+    const runtime = this.#requireRuntime();
+    if (
+      this.#protocolVersion === null ||
+      this.#protocolVersion < STATE_VALUES_PROTOCOL_VERSION ||
+      runtime.runtimeKind !== RuntimeKind.desktop_companion
+    ) {
+      this.#refuseMessage(message, AcknowledgementErrorCode.MessageNotValid);
+      this.#recordError();
+      return false;
+    }
+
+    return this.#isWithinRate(
+      this.#hub.rateLimits.tryTakeUploads(
+        message.content.values.map((value) => ({
+          ownerCitizenId: runtime.citizenId,
+          runtimeId: runtime.runtimeId,
+          capabilityId: value.capability_id,
+        })),
+        now,
+      ),
+      message,
+    );
   }
 
   async #renewLease(message: UpMessageOfType<UpMessageType.Heartbeat>) {
@@ -787,13 +847,13 @@ export class RelayConnection {
   async #appendFeedEntries(
     message: UpMessageOfType<UpMessageType.FeedEntries>,
   ) {
-    const { context, metrics, delivery } = this.#hub;
+    const { context, metrics, feedEntryDelivery } = this.#hub;
     const runtime = this.#requireRuntime();
     const batch = message.content;
 
     if (
       this.#announcement === null ||
-      !isFeedSourceAnnounced(this.#announcement, batch)
+      !isCapabilitySourceAnnounced(this.#announcement, batch)
     ) {
       this.#refuseMessage(
         message,
@@ -849,11 +909,78 @@ export class RelayConnection {
     this.#acknowledge(message, counts.newEntryCount);
     // Also after a close in the meantime: the entries are stored
     if (output.newEntries.length > 0)
-      delivery.deliver({
+      feedEntryDelivery.deliver({
         ownerCitizenId: runtime.citizenId,
         capabilityId: batch.capability_id,
         entries: output.newEntries,
       });
+  }
+
+  /** The use case checks the announcement, the catalog and the schema */
+  async #publishStateValues(
+    message: UpMessageOfType<UpMessageType.StateValues>,
+  ) {
+    const { context, metrics, stateDelivery } = this.#hub;
+    const runtime = this.#requireRuntime();
+    const { values } = message.content;
+
+    const startedAt = performance.now();
+    const recordDuration = (result: UploadResult) =>
+      metrics.stateUploadDuration.record(
+        (performance.now() - startedAt) / MILLISECONDS_PER_SECOND,
+        { result },
+      );
+    const countValues = (
+      capabilityIds: readonly string[],
+      result: StateValueResult,
+    ) => {
+      for (const capabilityId of capabilityIds)
+        metrics.uploadedStateValues.add(1, {
+          capability_id: capabilityId,
+          result,
+        });
+    };
+
+    let output: PublishStateValuesOutput;
+    try {
+      output = await publishStateValues(context, runtime.actor, {
+        runtime_id: runtime.runtimeId,
+        announcement: this.#announcement,
+        content: message.content,
+      });
+    } catch (error) {
+      recordDuration(UploadResult.Failed);
+      this.#handleUseCaseError(error, message);
+      return;
+    }
+
+    if (output.result === AcknowledgementResult.Refused) {
+      recordDuration(UploadResult.Refused);
+      countValues(
+        values.map((value) => value.capability_id),
+        StateValueResult.Refused,
+      );
+      this.#refuseMessage(message, output.errorCode);
+      if (output.errorCode === AcknowledgementErrorCode.MessageNotValid)
+        this.#recordError();
+      return;
+    }
+
+    recordDuration(UploadResult.Accepted);
+    countValues(
+      output.states.map((state) => state.capability_id),
+      StateValueResult.Stored,
+    );
+    countValues(output.outdatedCapabilityIds, StateValueResult.Outdated);
+    for (const capabilityId of output.historyCapabilityIds)
+      metrics.stateHistoryRows.add(1, { capability_id: capabilityId });
+
+    this.#acknowledge(message);
+    // Also after a close in the meantime: the states are stored
+    stateDelivery.deliver({
+      ownerCitizenId: runtime.citizenId,
+      states: output.states,
+    });
   }
 
   /**

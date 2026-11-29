@@ -90,6 +90,13 @@ export const findRuntimeLease = (ownerCitizenId: string, runtimeId: string) =>
     select: { leaseExpiresAt: true, announcement: true },
   });
 
+export const findCurrentStateRows = (ownerCitizenId: string) =>
+  prisma.remoteControlProgramCurrentState.findMany({
+    where: { ownerId: ownerCitizenId },
+    orderBy: { capabilityId: "asc" },
+    select: { capabilityId: true, runtimeId: true, value: true },
+  });
+
 export const findUploadCountEvents = () =>
   prisma.auditEvent.findMany({
     where: {
