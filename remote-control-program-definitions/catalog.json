@@ -9,6 +9,39 @@
       "sensitivity": "high",
       "maximum_entries_per_batch": 100,
       "maximum_raw_line_length": 1000
+    },
+    {
+      "id": "player_vitals",
+      "version": 1,
+      "kind": "state",
+      "timing": "realtime",
+      "minimum_upload_interval_milliseconds": 2000,
+      "maximum_upload_interval_milliseconds": 15000,
+      "history_interval_milliseconds": 30000,
+      "stale_after_milliseconds": 30000,
+      "sensitivity": "normal"
+    },
+    {
+      "id": "ship_status",
+      "version": 1,
+      "kind": "state",
+      "timing": "realtime",
+      "minimum_upload_interval_milliseconds": 2000,
+      "maximum_upload_interval_milliseconds": 15000,
+      "history_interval_milliseconds": 30000,
+      "stale_after_milliseconds": 30000,
+      "sensitivity": "normal"
+    },
+    {
+      "id": "wallet_balance",
+      "version": 1,
+      "kind": "state",
+      "timing": "realtime",
+      "minimum_upload_interval_milliseconds": 2000,
+      "maximum_upload_interval_milliseconds": 15000,
+      "history_interval_milliseconds": 30000,
+      "stale_after_milliseconds": 30000,
+      "sensitivity": "high"
     }
   ],
   "connectors": [
@@ -17,6 +50,15 @@
       "version": 2,
       "capability_ids": [
         "log_entries"
+      ]
+    },
+    {
+      "id": "grpc",
+      "version": 1,
+      "capability_ids": [
+        "player_vitals",
+        "ship_status",
+        "wallet_balance"
       ]
     }
   ],

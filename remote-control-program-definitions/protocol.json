@@ -1,5 +1,5 @@
 {
-  "protocol_version": 2,
+  "protocol_version": 3,
   "minimum_protocol_version": 2,
   "close_reasons": [
     {
