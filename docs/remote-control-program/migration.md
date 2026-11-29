@@ -11,13 +11,16 @@ In this document, "decision 13 of the architecture" refers to the [decisions of 
 2. **Foundation and Log Analyzer:** the relay service, the browser runtime with the log file connector, and the Log Analyzer as a control UI. Done on 2026-11-26.
 3. **Desktop companion with the log file connector:** the desktop companion as a program for the owner only (decision 32 of the architecture), version 2 of the protocol, and the game environment and the build number of each log entry. Done on 2026-11-28 (`release-1485`).
 4. **gRPC connector, states and lineup status:**
-   - First, an estimate of the sizes: the connections, the messages and the rows of the history for each day.
-   - The relay for states, the current state and the history in TimescaleDB: the first hypertable, and the changes of the mirror scripts for hypertables (see [Mirror the database](../mirror-database.md)).
-   - The gRPC connector in the desktop companion and the first gRPC capabilities (for example `player_vitals`; `ship_status` and the death states need a test of the `vehicle` and `events` frames first).
-   - The check of `USER.cfg` when the owner turns on the gRPC connector, and the change of the file after the consent of the owner (see [Desktop companion](./README.md#desktop-companion)).
-   - The detection of the running process of the game client in the desktop companion. The gRPC connector uses it for its connection, and for the game environment and the build number of the running game (decision 17 of the architecture). The UI of the desktop companion shows the detected game. The log file connector does not use it.
-   - The lineup status as the first control UI of the states (see [Lineup status](./README.md#lineup-status)), the grantee kind "Event participants", and the access requests with their notification. The first states need a control UI that shows them. The lineup status is the first control UI that knows whose data it wants, thus the access requests come with it: until then, only the owner makes grants.
-   - Still no distribution of the program: only the owner of SAM uses it, with builds from the private repository (decision 32 of the architecture). Open question for the plan of this step: does the lineup status show before step 5, when no citizen can download the desktop companion? Recommendation: show the status of the positions, but show the suggestion to share the own status only from step 5.
+   - In progress for LIVE 4.10.3, only for the owner: the gRPC connector in the desktop companion with `player_vitals`, `ship_status` and `wallet_balance`, protocol version 3, the current state and the history in TimescaleDB (the first hypertables), and the column "Live-Status" of the lineup (see [Lineup status](./README.md#lineup-status) and decisions 39 to 42 of the architecture).
+   - Open:
+     - The change of the mirror scripts for hypertables (see [Mirror the database](../mirror-database.md)). Until then, do not mirror the production database.
+     - The PTU 5.0, and the versioning of the states between game environments and builds.
+     - The detection of the running process of the game client in the desktop companion. The gRPC connector uses it for its connection, and for the game environment and the build number of the running game (decision 17 of the architecture). The UI of the desktop companion shows the detected game. The log file connector does not use it.
+     - The check of `USER.cfg` when the owner turns on the gRPC connector, and the change of the file after the consent of the owner (see [Desktop companion](./README.md#desktop-companion)).
+     - The grantee kind "Event participants" with the preset "until the end of the event", and the access requests with their notification. The lineup status is the first control UI that knows whose data it wants, thus the access requests come with it: until then, only the owner makes grants.
+     - The suggestion in the lineup to share the own status, from step 5.
+     - The hourly counts of the state uploads as audit events. Until then, only the metrics of the relay service count them.
+   - Still no distribution of the program: only the owner of SAM uses it, with builds from the private repository (decision 32 of the architecture).
 5. **Public distribution of the desktop companion:**
    - The releases of the desktop companion: the versions, the GitHub releases, the signature of the updates with a key that only the release process holds, and the update function of the program with the consent of the owner (see [Desktop companion](./README.md#desktop-companion)).
    - The repository of the desktop companion becomes public, with a license.

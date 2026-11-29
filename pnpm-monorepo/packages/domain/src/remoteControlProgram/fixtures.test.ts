@@ -17,6 +17,11 @@ import {
 import { createLogEntryHash } from "./logEntryHash.js";
 import { readLogFileHeader } from "./logFileHeader.js";
 import { downMessageSchema, upMessageSchema } from "./protocol.js";
+import {
+  playerVitalsValueSchema,
+  shipStatusValueSchema,
+  walletBalanceValueSchema,
+} from "./stateValues.js";
 
 /**
  * The shared test data of the TypeScript and the Rust implementations, in the
@@ -111,6 +116,26 @@ interface ProtocolMessageCase {
   readonly valid: boolean;
   readonly message: unknown;
 }
+
+/**
+ * One frame of `TelemetryStream` with the values of the states that the gRPC
+ * connector maps from it. The TypeScript side has no gRPC connector: it only
+ * checks that the expected values agree with the schemas of the states.
+ */
+interface GrpcFrameCase {
+  readonly description: string;
+  /** The protobuf message in Base64 */
+  readonly frame: string;
+  readonly expected: {
+    readonly player_vitals: unknown;
+    readonly ship_status: unknown;
+    readonly wallet_balance: unknown;
+  };
+}
+
+const { cases: grpcFrameCases } = await readJson<{
+  cases: GrpcFrameCase[];
+}>("grpc-frames/cases.json");
 
 const { cases: protocolMessageCases } = await readJson<{
   readonly cases: readonly ProtocolMessageCase[];
@@ -234,4 +259,18 @@ describe("the protocol messages", () => {
       expect(schema.safeParse(message).success).toBe(valid);
     },
   );
+});
+
+describe("the expected values of the gRPC frames", () => {
+  test.each(grpcFrameCases)("$description", ({ expected }) => {
+    expect(playerVitalsValueSchema.parse(expected.player_vitals)).toEqual(
+      expected.player_vitals,
+    );
+    expect(shipStatusValueSchema.parse(expected.ship_status)).toEqual(
+      expected.ship_status,
+    );
+    expect(walletBalanceValueSchema.parse(expected.wallet_balance)).toEqual(
+      expected.wallet_balance,
+    );
+  });
 });

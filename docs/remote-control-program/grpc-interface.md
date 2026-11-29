@@ -3,7 +3,7 @@
 The Star Citizen game client can start a local gRPC server. The [gRPC connector](./README.md#the-grpc-connector) of the Remote Control Program uses it. Cloud Imperium Games (CIG) has not documented the interface. This document collects all that we learn about it.
 
 > [!IMPORTANT]
-> The gRPC server is new in Star Citizen 5.0. In 2026-11, version 5.0 is only in the PTU (the test environment), and CIG has not spoken openly about the interface. Thus each finding in this document describes the status quo of the PTU at the date of its test. CIG can change or remove the interface with each build.
+> In 2026-11, the gRPC server is in LIVE 4.10.3 without the triggerable actions, and in the PTU 5.0 with them. CIG has not spoken openly about the interface. Thus each finding in this document describes the status quo of one build at the date of its test (see [Test log](#test-log)). CIG can change or remove the interface with each build.
 
 Rules for this document:
 
@@ -19,14 +19,15 @@ Rules for this document:
 | Transport | gRPC over HTTP/2 without TLS (prior knowledge), no authentication |
 | Discovery | No server reflection, no health service, no metadata |
 | Service | `sc.game.telemetry.v1.GameTelemetryService` |
-| Calls | `TelemetryStream` (server-streaming, approximately 19 frames each second), `ListTriggerableActions` (112 actions), `TriggerGameAction` |
-| Actions | They work. `emote_wave` gave the status `OK`, and the character waved in the game. |
+| Calls | `TelemetryStream` (server-streaming, approximately 16 frames each second on LIVE and 19 on the PTU). On the PTU also `ListTriggerableActions` (112 actions) and `TriggerGameAction`. |
+| Actions | LIVE 4.10.3: none (`ListTriggerableActions` gives `UNIMPLEMENTED`). PTU 5.0: they work. `emote_wave` gave the status `OK`, and the character waved in the game. |
+| Clients | More than one client gets the full stream at the same time. |
 | Game build | Not in the interface. The desktop companion finds the build of the running game itself (see [Game build](#game-build)). |
 | Browser | No access. A native program on the machine is necessary. |
 
 ## Enable the server
 
-Tested: these lines in `USER.cfg` in the folder of the game environment (for example `StarCitizen/PTU/USER.cfg`):
+Tested on LIVE and on the PTU: these lines in `USER.cfg` in the folder of the game environment (for example `StarCitizen/PTU/USER.cfg`). Spaces around `=` also work.
 
 ```ini
 grpc.client.server.enabled=true
@@ -34,7 +35,7 @@ grpc.client.server.port=2942
 server.game.telemetry.enabled=true
 ```
 
-`Game.log` then shows the server and its endpoint:
+`Game.log` of the PTU 5.0 then shows the server and its endpoint:
 
 ```text
 [Notice] <Register Service> Service 'sc.game.telemetry.v1.GameTelemetryService' registered [Team_OnlineTech][gRPC]
@@ -42,7 +43,15 @@ server.game.telemetry.enabled=true
 [Notice] <GameTelemetry> Using the local services server started at launch [Team_GameServices][Services]
 ```
 
-The game also writes a line when a client connects or disconnects. These lines appeared for the stream calls of the test:
+`Game.log` of LIVE 4.10.3 shows other lines:
+
+```text
+[Notice] <Register Service> Service 'sc.game.telemetry.v1.GameTelemetryService' registered [Team_OnlineTech][gRPC]
+[Notice] <GRPC Server> Services configured: 1 [Team_OnlineTech][gRPC]
+   [sc.game.telemetry.v1.GameTelemetryService]: 127.0.0.1:2942 [Insecure]
+```
+
+The game also writes a line when a client connects or disconnects, on LIVE and on the PTU. These lines appeared for the stream calls of the test:
 
 ```text
 [Notice] <GameTelemetry> Client connected (id=1 total=1) [Team_GameServices][Services]
@@ -93,8 +102,9 @@ service GameTelemetryService {
 ### TelemetryStream
 
 - The request is empty.
-- The server sends approximately 19 frames each second (58 frames and 59 frames in two tests of 3 seconds).
-- `TelemetryStreamResponse` has the fields 3 to 8. A frame contains only the parts that apply at that time. On foot, a frame contains only `actor` and has 97 bytes. The fields 1 and 2 did not occur.
+- The PTU 5.0 sends approximately 19 frames each second (58 frames and 59 frames in two tests of 3 seconds). LIVE 4.10.3 sends 15.7 to 16.7 frames each second, with gaps of a maximum of 292 ms.
+- `TelemetryStreamResponse` has the fields 3 to 8. A frame contains only the parts that apply at that time. On foot, a frame contains only `actor` and has 95 to 97 bytes. In a powered ship, a frame has 436 to 442 bytes. The fields 1, 2, 7 and 8 did not occur.
+- Proto3 does not send a field with its default value (0, false, an empty text). Thus an absent number is 0, and an absent flag is false.
 
 | Field | Content (from the definitions) | Seen in the test |
 | - | - | - |
@@ -106,6 +116,46 @@ service GameTelemetryService {
 | `turret` (8) | Light amplification. | No |
 
 The definitions contain no state of the in-game party.
+
+The vehicle part (`vehicle`) exists only while the player sits in a powered vehicle. After the power off, it disappears also while the player still sits in the seat.
+
+#### Field map of LIVE 4.10.3
+
+The decode of the recordings of 2026-11-29 without definitions: the paths are field numbers, and the names are our names. The recordings are an Aegis Tiburon in a hangar of Checkmate: power, lights, landing gear, take-off, flight with boost, NAV mode and SCM, a quantum jump, the landing, the power off, the leave of the seat, the helmet, on foot, collisions with the shields off, a repair, a restock and a refuel, a grenade, a heal and a drink. The [shared test data](../../remote-control-program-fixtures/README.md#grpc-frames) contains frames of these situations.
+
+| Path | Type | Meaning |
+| - | - | - |
+| `6.1.1.1` / `6.1.1.2` | float | Health, current and maximum (99.85 → 42.85 after a grenade, 100 after a heal) |
+| `6.1.2.1` / `6.1.2.2` | float | Oxygen of the suit, current and maximum (1 of 1; 0.48 outside the breathable air) |
+| `6.1.3.1` / `6.1.3.2` | float | Hunger, current and maximum (100 of 100; not tested) |
+| `6.1.4.1` / `6.1.4.2` | float | Thirst, current and maximum (73.69 → 100 after a drink) |
+| `6.1.5.1` | float | Body temperature in °C (36.5). `6.1.5.2` is always 100. |
+| `6.1.7` | float | Heart rate (59 to 88) |
+| `6.1.8` | float | Gravity (1.0) |
+| `6.1.9` | float | Pressure (1.0; 0.44 outside) |
+| `6.2.1` | enum | Locomotion: 1 on foot, 3 seated |
+| `6.2.2` | enum | Crew role: 1 in the pilot seat of a powered ship |
+| `6.2.3` | text | Seat name with an entity id, for example `AEGS_Tiburon_SeatDashboard_Pilot_<id>` |
+| `6.2.4` | integer | Wallet balance in aUEC (falls after a repair, a restock and a refuel) |
+| `6.3.1` | float | Outside temperature in °C (21; 9.1 outside) |
+| `6.3.3` | flag | Breathable air (absent outside) |
+| `3.2.1` | text | Vehicle name with an entity id |
+| `3.2.2` | text | Class name, for example `AEGS_Tiburon` |
+| `3.2.8.3.1` | float | Speed in m/s (0 to 975) |
+| `3.2.8.3.2` | float | Hydrogen fuel, a ratio (0.94 → 0.90 in 15 minutes) |
+| `3.2.8.3.4.1` | float | G-load (1 at rest, 355 at a collision). `3.2.8.3.4.2` (4.3 to 7.5) is not clear. |
+| `3.2.8.3.5.3` | float | Boost capacity, a ratio (falls while boosting) |
+| `3.2.8.3.7` | float | Altitude above the ground in m. In space, the largest value of a 32-bit float. |
+| `3.2.8.3.8` | float | Probably the vertical speed in m/s (absent in space) |
+| `3.2.8.3.9` | float | Probably the air density (1.2 in the hangar, approximately 0.01 in space) |
+| `3.2.8.3.10` | float | Probably the heading in degrees |
+| `3.2.4`, `3.2.5`, `3.2.7.*`, `3.2.8.1.*`, `3.2.8.2.*`, `3.2.9.*` | enums and flags | The lamps (`3.2.7.8` follows the landing gear), the master mode and the power (`3.2.9.8` and `3.2.9.9` are off in NAV mode and with the shields off). The meaning of each value is not clear. |
+| `4` | message | Weapons: settings, the weapon with an entity id, and the countermeasures with their counts (for example 50 and 24, refilled by a restock) |
+| `5.1.1` | enum | One event (value 4) each time the vehicle part disappears |
+
+LIVE 4.10.3 gives no hull health, no shield values, no manufacturer (`3.2.3` is always absent), no doors (`3.2.6` is always absent) and no quantum fuel. No field changed during the collisions with the shields off.
+
+#### Values of the PTU 5.0
 
 Values of the test, on foot: health 100 of 100, oxygen 1 of 1, hunger 100 of 100, thirst 100 of 100, body temperature 36.5 (maximum 100), heart rate approximately 60 and increasing, gravity 1.0, pressure 1.0, external temperature 21.0, breathable atmosphere, locomotion "on foot". The wallet balance was in the frame. Its value is not in this document.
 
@@ -181,10 +231,11 @@ Each answer can change with the next build of the PTU.
 
 Tests can answer these questions:
 
-- Which events occur in `events`?
-- How do the `vehicle` and `weapons` frames look in a ship?
-- Does the list of actions change with the situation (on foot, in a seat, in a ship)?
-- Can more than one client connect at the same time? The log line `total=1` counts the clients.
+- Which events occur in `events`, and what is the value 4 of LIVE 4.10.3? Not tested yet: EVA, downed, dead and the respawn.
+- What does the stream do when the game stops, and in the main menu?
+- What is the meaning of the enums and the flags of the vehicle (see the [field map](#field-map-of-live-4103))?
+- How do the frames of the PTU 5.0 differ from LIVE 4.10.3?
+- Does the list of actions of the PTU change with the situation (on foot, in a seat, in a ship)?
 - When does the game answer `RATE_LIMITED` or `FILTERED`?
 - Does the opt-in variable for actions exist, and can it turn the actions off?
 
@@ -204,5 +255,8 @@ Only CIG can answer these questions:
 | 2026-11-21 | PTU 5.0.202.10025, build 13248297 | `ListTriggerableActions` | 112 actions in 11 categories |
 | 2026-11-21 | PTU 5.0.202.10025, build 13248297 | HTTP/1.1, gRPC-Web and a CORS preflight with `curl` | Refused (see [Browser access](#browser-access)) |
 | 2026-11-21 | PTU 5.0.202.10025, build 13248297 | `TriggerGameAction` with `emote_wave` | `OK`, the character waved |
+| 2026-11-29 | LIVE 4.10.201.48085, build 13220821 | `ListTriggerableActions` | `UNIMPLEMENTED` (status 12) |
+| 2026-11-29 | LIVE 4.10.201.48085, build 13220821 | `TelemetryStream` with two clients at the same time | Both got the full stream, `Game.log` showed `total=2` |
+| 2026-11-29 | LIVE 4.10.201.48085, build 13220821 | `TelemetryStream` for 15 minutes in a ship and on foot (see the [field map](#field-map-of-live-4103)) | 16 frames each second. A vehicle part without a hull health and without shield values. |
 
-The tests used Python with `grpcio` 1.71.0 and raw calls: the client sent and decoded the bytes of the protobuf wire format without generated code, because the server has no reflection.
+The tests used Python with `grpcio` 1.71.0 and raw calls: the client sent and decoded the bytes of the protobuf wire format without generated code, because the server has no reflection. The tests of 2026-11-29 used no definitions of other sources: the recorder of the repository of the desktop companion wrote each message, and a decoder of the wire format read them.

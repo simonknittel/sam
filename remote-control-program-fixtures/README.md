@@ -1,6 +1,6 @@
 # Shared test data of the Remote Control Program
 
-The implementations of the log file connector (TypeScript and Rust), the protocol, the relay and the migration `log_analyzer_entry_ip_marker` (SQL) use this data. The repository of the desktop companion gets a copy (decision 32 of the concept). They must give the same results (principle 11 and decision 22 of the [concept](../docs/remote-control-program/README.md)). The format is neutral: plain log files and JSON with snake_case keys.
+The implementations of the log file connector (TypeScript and Rust), the gRPC connector (Rust), the protocol, the relay and the migration `log_analyzer_entry_ip_marker` (SQL) use this data. The repository of the desktop companion gets a copy (decision 32 of the concept). They must give the same results (principle 11 and decision 22 of the [concept](../docs/remote-control-program/README.md)). The format is neutral: plain log files and JSON with snake_case keys.
 
 The expected values are immutable data, like the patterns of the Log Analyzer. Do not change an expected value to make a test pass. A different result needs a new version of the rule (see `pnpm-monorepo/packages/domain/src/remoteControlProgram/ipAddressMarker.ts`). You can add files and cases. Check a new expected value with a second implementation or by hand.
 
@@ -8,6 +8,16 @@ Tests that use this data:
 
 - `pnpm-monorepo/packages/domain/src/remoteControlProgram/fixtures.test.ts`
 - `pnpm-monorepo/packages/remote-control-program-runtime/src/logFile/logFileReader.fixtures.test.ts`
+
+## `grpc-frames/`
+
+`cases.json` contains `cases`: frames of `TelemetryStream` of the gRPC interface of the game client, recorded on LIVE 4.10.3 (build 13220821) on 2026-11-29 (see [The gRPC interface of the game client](../docs/remote-control-program/grpc-interface.md)). Each case has:
+
+- `description`: the situation in the game.
+- `frame`: one protobuf message of the stream in Base64, without the 5 bytes of the gRPC framing.
+- `expected`: the values of `player_vitals`, `ship_status` and `wallet_balance` (version 1 of each) that the gRPC connector maps from the frame. A number is the exact value of the 32-bit float of the frame as a 64-bit float.
+
+The TypeScript side has no gRPC connector. Its test only checks that the expected values agree with the schemas of the states.
 
 ## `ip-address-marker/`
 

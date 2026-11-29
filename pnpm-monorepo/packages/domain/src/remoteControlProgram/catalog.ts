@@ -163,8 +163,9 @@ export const LOG_ENTRIES_CAPABILITY = {
 /**
  * The rates of the states of the gRPC connector. The game sends approximately
  * 16 frames each second, and the heart rate and the speed change almost each
- * second, thus a value goes up approximately every 2 seconds (see the size
- * estimate in `docs/remote-control-program/grpc-interface.md`).
+ * second, thus a value goes up approximately every 2 seconds. With one
+ * history row each 30 seconds, a session of 4 hours gives approximately 480
+ * rows for each capability and player.
  */
 const GRPC_STATE_TIMING = {
   timing: CapabilityTiming.Realtime,

@@ -1,0 +1,337 @@
+{
+  "cases": [
+    {
+      "description": "On foot in the hangar, without a vehicle",
+      "frame": "Ml8KSwoKDQDlx0IVAADIQhIKDQAAgD8VAACAPxoKDQAAyEIVAADIQiIKDZpik0IVAADIQioKDQAAEkIVAADIQj24/nNCRTILgD9NAACAPxIHCAEg2qyvAhoHDf3/p0EYAQ==",
+      "expected": {
+        "player_vitals": {
+          "health": {
+            "current": 99.947265625,
+            "maximum": 100.0
+          },
+          "oxygen": {
+            "current": 1.0,
+            "maximum": 1.0
+          },
+          "hunger": {
+            "current": 100.0,
+            "maximum": 100.0
+          },
+          "thirst": {
+            "current": 73.69258117675781,
+            "maximum": 100.0
+          },
+          "body_temperature": 36.5,
+          "heart_rate": 60.998748779296875,
+          "gravity": 1.0003416538238525,
+          "pressure": 1.0,
+          "locomotion": 1,
+          "crew_role": 0,
+          "seat_name": null,
+          "outside_temperature": 20.9999942779541,
+          "has_breathable_air": true
+        },
+        "ship_status": {
+          "vehicle": null
+        },
+        "wallet_balance": {
+          "balance": 4970074
+        }
+      }
+    },
+    {
+      "description": "Seated as the pilot of a powered Aegis Tiburon, landed in the hangar",
+      "frame": "Gt0BEtoBChlBRUdTX1RpYnVyb25fOTQyMzg5MjMzMjA5EgxBRUdTX1RpYnVyb24gASgBOhQIARABGAEgASgCMAI4AUABSAFQAUKEAQoGCAEQAxgDEkcKBAgBEAESBAgBEAEaBAgBEAEiACoAMAE6AEICCAFKAggBUgQIARABWgQIARABYAFoAXABeAGCAQQIARABiAEBkgEECAEQARoxDQepezUVeQFwPyIFFUXxikAqBR0AAIA/Nf//f389FjMHQUUCqXs1TVGZmT9VEzvFOUoOCAEQARgBIAE4AUABSAEiPwoGGAEwAUABIikKI0hSU1RfTGFzZXJCZWFtX1RpYnVyb25fOTQyMzg5MjMzMzgwEAEgASoECAEQMioECAIQGDKQAQpLCgoNAOXHQhUAAMhCEgoNAACAPxUAAIA/GgoNAADIQhUAAMhCIgoNmmKTQhUAAMhCKgoNAAASQhUAAMhCPe2ubEJFMguAP00kAIA/EjgIAxABGi1BRUdTX1RpYnVyb25fU2VhdERhc2hib2FyZF9QaWxvdF85NDIzODkyMzMyNzgg2qyvAhoHDRgAqEEYAQ==",
+      "expected": {
+        "player_vitals": {
+          "health": {
+            "current": 99.947265625,
+            "maximum": 100.0
+          },
+          "oxygen": {
+            "current": 1.0,
+            "maximum": 1.0
+          },
+          "hunger": {
+            "current": 100.0,
+            "maximum": 100.0
+          },
+          "thirst": {
+            "current": 73.69258117675781,
+            "maximum": 100.0
+          },
+          "body_temperature": 36.5,
+          "heart_rate": 59.17082595825195,
+          "gravity": 1.0003416538238525,
+          "pressure": 1.0000042915344238,
+          "locomotion": 3,
+          "crew_role": 1,
+          "seat_name": "AEGS_Tiburon_SeatDashboard_Pilot",
+          "outside_temperature": 21.000045776367188,
+          "has_breathable_air": true
+        },
+        "ship_status": {
+          "vehicle": {
+            "class_name": "AEGS_Tiburon",
+            "speed": 9.375075364914665e-07,
+            "hydrogen_fuel": 0.9375224709510803,
+            "boost_capacity": 1.0,
+            "g_load": 0,
+            "altitude_above_ground": 8.449972152709961
+          }
+        },
+        "wallet_balance": {
+          "balance": 4970074
+        }
+      }
+    },
+    {
+      "description": "Flight in space with boost: the altitude above the ground is null",
+      "frame": "GtcBEtQBChlBRUdTX1RpYnVyb25fOTQyMzg5MjMzMjA5EgxBRUdTX1RpYnVyb24gAToUCAEQBBgBIAIoAjABOAFAAUgBUAFChAEKBBABGAMSRwoECAEQARIECAEQARoECAEQASIAKgAwAToAQgIIAUoCCAFSBAgBEAFaBAgBEAFgAWgBcAF4AYIBBAgBEAGIAQGSAQQIARABGjMNIadzRBVN8ms/IgoNvxf5PxX4Xt9AKgcdtocQPiABNf//f389//9/f02gUgQ7VQGc50JKCggBEAEYASABOAEiPwoGGAEwAUABIikKI0hSU1RfTGFzZXJCZWFtX1RpYnVyb25fOTQyMzg5MjMzMzgwEAEgASoECAEQJioECAIQEjKQAQpLCgoNAOXHQhUAAMhCEgoNAACAPxUAAIA/GgoNAADIQhUAAMhCIgoNmmKTQhUAAMhCKgoNAAASQhUAAMhCPWi4bUJFMguAP00kAIA/EjgIAxABGi1BRUdTX1RpYnVyb25fU2VhdERhc2hib2FyZF9QaWxvdF85NDIzODkyMzMyNzgg2qyvAhoHDRgAqEEYAQ==",
+      "expected": {
+        "player_vitals": {
+          "health": {
+            "current": 99.947265625,
+            "maximum": 100.0
+          },
+          "oxygen": {
+            "current": 1.0,
+            "maximum": 1.0
+          },
+          "hunger": {
+            "current": 100.0,
+            "maximum": 100.0
+          },
+          "thirst": {
+            "current": 73.69258117675781,
+            "maximum": 100.0
+          },
+          "body_temperature": 36.5,
+          "heart_rate": 59.430084228515625,
+          "gravity": 1.0003416538238525,
+          "pressure": 1.0000042915344238,
+          "locomotion": 3,
+          "crew_role": 1,
+          "seat_name": "AEGS_Tiburon_SeatDashboard_Pilot",
+          "outside_temperature": 21.000045776367188,
+          "has_breathable_air": true
+        },
+        "ship_status": {
+          "vehicle": {
+            "class_name": "AEGS_Tiburon",
+            "speed": 974.6113891601562,
+            "hydrogen_fuel": 0.9216659665107727,
+            "boost_capacity": 0.14114269614219666,
+            "g_load": 1.9460371732711792,
+            "altitude_above_ground": null
+          }
+        },
+        "wallet_balance": {
+          "balance": 4970074
+        }
+      }
+    },
+    {
+      "description": "A collision with the shields off: the highest g-load",
+      "frame": "GuMBEuABChlBRUdTX1RpYnVyb25fOTQyMzg5MjMzMjA5EgxBRUdTX1RpYnVyb24gAToUCAEQBhgBIAIoAjACOAFAAUgBUAFCjgEKBBABGAMSRwoECAEQARIECAEQARoECAEQASIAKgAwAToAQgIIAUoCCAFSBAgBEAFaBAgBEAFgAWgBcAF4AYIBBAgBEAGIAQGSAQQIARABGj0NDpoQQBXcKGY/IgoNsVSxQxVF8YpAKgwIARUAAIA/HfBnZz81//9/fz0INIxBRUUKwT5NUZmZP1VGnTVDSgwIARABGAEgASgBOAEiPwoGGAEwAUABIikKI0hSU1RfTGFzZXJCZWFtX1RpYnVyb25fOTQyMzg5MjMzMzgwEAEgASoECAEQJioECAIQEjKQAQpLCgoNarXHQhUAAMhCEgoNAACAPxUAAIA/GgoNAADIQhUAAMhCIgoNmmKTQhUAAMhCKgoNAAASQhUAAMhCPSCkb0JFMguAP00AAIA/EjgIAxABGi1BRUdTX1RpYnVyb25fU2VhdERhc2hib2FyZF9QaWxvdF85NDIzODkyMzMyNzgg2qyvAhoHDf3/p0EYAQ==",
+      "expected": {
+        "player_vitals": {
+          "health": {
+            "current": 99.85432434082031,
+            "maximum": 100.0
+          },
+          "oxygen": {
+            "current": 1.0,
+            "maximum": 1.0
+          },
+          "hunger": {
+            "current": 100.0,
+            "maximum": 100.0
+          },
+          "thirst": {
+            "current": 73.69258117675781,
+            "maximum": 100.0
+          },
+          "body_temperature": 36.5,
+          "heart_rate": 59.9102783203125,
+          "gravity": 1.0003416538238525,
+          "pressure": 1.0,
+          "locomotion": 3,
+          "crew_role": 1,
+          "seat_name": "AEGS_Tiburon_SeatDashboard_Pilot",
+          "outside_temperature": 20.9999942779541,
+          "has_breathable_air": true
+        },
+        "ship_status": {
+          "vehicle": {
+            "class_name": "AEGS_Tiburon",
+            "speed": 2.2594027519226074,
+            "hydrogen_fuel": 0.8990609645843506,
+            "boost_capacity": 0.9039297103881836,
+            "g_load": 354.6616516113281,
+            "altitude_above_ground": 17.525405883789062
+          }
+        },
+        "wallet_balance": {
+          "balance": 4970074
+        }
+      }
+    },
+    {
+      "description": "Seated in a vehicle without power: no vehicle, the seat stays",
+      "frame": "Mo4BCksKCg0A5cdCFQAAyEISCg0AAIA/FQAAgD8aCg0AAMhCFQAAyEIiCg2aYpNCFQAAyEIqCg0AABJCFQAAyEI9jnlrQkUyC4A/TSQAgD8SNggDGi1BRUdTX1RpYnVyb25fU2VhdERhc2hib2FyZF9QaWxvdF85NDIzODkyMzMyNzgg2qyvAhoHDRgAqEEYAQ==",
+      "expected": {
+        "player_vitals": {
+          "health": {
+            "current": 99.947265625,
+            "maximum": 100.0
+          },
+          "oxygen": {
+            "current": 1.0,
+            "maximum": 1.0
+          },
+          "hunger": {
+            "current": 100.0,
+            "maximum": 100.0
+          },
+          "thirst": {
+            "current": 73.69258117675781,
+            "maximum": 100.0
+          },
+          "body_temperature": 36.5,
+          "heart_rate": 58.86870574951172,
+          "gravity": 1.0003416538238525,
+          "pressure": 1.0000042915344238,
+          "locomotion": 3,
+          "crew_role": 0,
+          "seat_name": "AEGS_Tiburon_SeatDashboard_Pilot",
+          "outside_temperature": 21.000045776367188,
+          "has_breathable_air": true
+        },
+        "ship_status": {
+          "vehicle": null
+        },
+        "wallet_balance": {
+          "balance": 4970074
+        }
+      }
+    },
+    {
+      "description": "Outside the breathable air: the oxygen of the suit falls",
+      "frame": "Ml0KSwoKDQDlx0IVAADIQhIKDQj89j4VAACAPxoKDQAAyEIVAADIQiIKDZpik0IVAADIQioKDQAAEkIVAADIQj15gnBCRTILgD9N4q/rPhIHCAEg2qyvAhoFDeWQGkE=",
+      "expected": {
+        "player_vitals": {
+          "health": {
+            "current": 99.947265625,
+            "maximum": 100.0
+          },
+          "oxygen": {
+            "current": 0.4823915958404541,
+            "maximum": 1.0
+          },
+          "hunger": {
+            "current": 100.0,
+            "maximum": 100.0
+          },
+          "thirst": {
+            "current": 73.69258117675781,
+            "maximum": 100.0
+          },
+          "body_temperature": 36.5,
+          "heart_rate": 60.12741470336914,
+          "gravity": 1.0003416538238525,
+          "pressure": 0.46032625436782837,
+          "locomotion": 1,
+          "crew_role": 0,
+          "seat_name": null,
+          "outside_temperature": 9.660374641418457,
+          "has_breathable_air": false
+        },
+        "ship_status": {
+          "vehicle": null
+        },
+        "wallet_balance": {
+          "balance": 4970074
+        }
+      }
+    },
+    {
+      "description": "After a grenade: the lowest health",
+      "frame": "Ml8KSwoKDcRqK0IVAADIQhIKDQAAgD8VAACAPxoKDQAAyEIVAADIQiIKDZpik0IVAADIQioKDQAAEkIVAADIQj2qVIZCRTILgD9NAACAPxIHCAEg8umuAhoHDf3/p0EYAQ==",
+      "expected": {
+        "player_vitals": {
+          "health": {
+            "current": 42.85426330566406,
+            "maximum": 100.0
+          },
+          "oxygen": {
+            "current": 1.0,
+            "maximum": 1.0
+          },
+          "hunger": {
+            "current": 100.0,
+            "maximum": 100.0
+          },
+          "thirst": {
+            "current": 73.69258117675781,
+            "maximum": 100.0
+          },
+          "body_temperature": 36.5,
+          "heart_rate": 67.16535949707031,
+          "gravity": 1.0003416538238525,
+          "pressure": 1.0,
+          "locomotion": 1,
+          "crew_role": 0,
+          "seat_name": null,
+          "outside_temperature": 20.9999942779541,
+          "has_breathable_air": true
+        },
+        "ship_status": {
+          "vehicle": null
+        },
+        "wallet_balance": {
+          "balance": 4961522
+        }
+      }
+    },
+    {
+      "description": "After a drink: the thirst is full",
+      "frame": "Ml8KSwoKDQAAyEIVAADIQhIKDQAAgD8VAACAPxoKDQAAyEIVAADIQiIKDQAAyEIVAADIQioKDQAAEkIVAADIQj1rSHFCRTILgD9NAACAPxIHCAEg8umuAhoHDf3/p0EYAQ==",
+      "expected": {
+        "player_vitals": {
+          "health": {
+            "current": 100.0,
+            "maximum": 100.0
+          },
+          "oxygen": {
+            "current": 1.0,
+            "maximum": 1.0
+          },
+          "hunger": {
+            "current": 100.0,
+            "maximum": 100.0
+          },
+          "thirst": {
+            "current": 100.0,
+            "maximum": 100.0
+          },
+          "body_temperature": 36.5,
+          "heart_rate": 60.32072067260742,
+          "gravity": 1.0003416538238525,
+          "pressure": 1.0,
+          "locomotion": 1,
+          "crew_role": 0,
+          "seat_name": null,
+          "outside_temperature": 20.9999942779541,
+          "has_breathable_air": true
+        },
+        "ship_status": {
+          "vehicle": null
+        },
+        "wallet_balance": {
+          "balance": 4961522
+        }
+      }
+    }
+  ]
+}
