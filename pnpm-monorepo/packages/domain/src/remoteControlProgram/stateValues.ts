@@ -45,10 +45,11 @@ const ratioSchema = z.number().min(0).max(1);
 
 /**
  * The values of the gRPC interface for the locomotion of the player. The
- * recordings show only these two values. The schema accepts each value.
+ * recordings show only these values. The schema accepts each value.
  */
 export enum GameLocomotion {
   OnFoot = 1,
+  Eva = 2,
   Seated = 3,
 }
 

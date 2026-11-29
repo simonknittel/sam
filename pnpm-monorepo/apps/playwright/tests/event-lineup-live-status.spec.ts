@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import {
   CapabilityId,
   ConnectorId,
@@ -45,9 +45,9 @@ const WOUNDED_VITALS: PlayerVitalsValue = {
   health: { current: 20, maximum: 100 },
   oxygen: { current: 1, maximum: 1 },
   hunger: { current: 100, maximum: 100 },
-  thirst: { current: 100, maximum: 100 },
+  thirst: { current: 15, maximum: 100 },
   body_temperature: 36.5,
-  heart_rate: 88,
+  heart_rate: 153.3,
   gravity: 1,
   pressure: 1,
   locomotion: GameLocomotion.Seated,
@@ -74,8 +74,28 @@ const FLYING_SHIP: ShipStatusValue = {
   },
 };
 
+/** Dead during an EVA: the player sits in no vehicle */
+const DEAD_ON_EVA_VITALS: PlayerVitalsValue = {
+  ...WOUNDED_VITALS,
+  health: { current: 0, maximum: 100 },
+  thirst: { current: 100, maximum: 100 },
+  heart_rate: 0,
+  locomotion: GameLocomotion.Eva,
+  crew_role: 0,
+  seat_name: null,
+  outside_temperature: -273.15,
+  has_breathable_air: false,
+};
+
+const NO_VEHICLE: ShipStatusValue = { vehicle: null };
+
 /** The current states as the relay service writes them for an upload of the gRPC connector */
-const createCurrentStates = (prisma: PrismaClient, owner: TestCitizen) => {
+const createCurrentStates = (
+  prisma: PrismaClient,
+  owner: TestCitizen,
+  vitals = WOUNDED_VITALS,
+  ship = FLYING_SHIP,
+) => {
   const now = new Date();
   const context = {
     ownerId: owner.entity.id,
@@ -93,13 +113,13 @@ const createCurrentStates = (prisma: PrismaClient, owner: TestCitizen) => {
         ...context,
         capabilityId: CapabilityId.PlayerVitals,
         capabilityVersion: PLAYER_VITALS_CAPABILITY.version,
-        value: WOUNDED_VITALS,
+        value: vitals,
       },
       {
         ...context,
         capabilityId: CapabilityId.ShipStatus,
         capabilityVersion: SHIP_STATUS_CAPABILITY.version,
-        value: FLYING_SHIP,
+        value: ship,
       },
     ],
   });
@@ -118,7 +138,17 @@ const liveStatusTrigger = (page: Page, positionName: string) =>
   page
     .locator(".\\@container")
     .filter({ has: page.getByText(positionName, { exact: true }) })
-    .getByRole("button", { name: /^(Vitalwerte|Gesundheit)/ });
+    .getByRole("button", { name: /^(Vitalwerte|Tot)/ });
+
+/** The icons are decorative: the name of the trigger tells their colors */
+const liveStatusIcons = (trigger: Locator) => trigger.locator("svg");
+
+/** The value of the label in the popover. A colored value has a text for screen readers. */
+const liveStatusValue = (popover: Locator, label: string) =>
+  popover
+    .getByRole("term")
+    .filter({ hasText: new RegExp(`^${label}$`) })
+    .locator("xpath=following-sibling::dd[1]");
 
 test("the lineup of an event shows the live status of each citizen that the viewer can read", async ({
   page,
@@ -139,6 +169,9 @@ test("the lineup of an event shows the live status of each citizen that the view
   const pilot = await createCitizen(prisma, { handle: "live-status-pilot" });
   const gunner = await createCitizen(prisma, { handle: "live-status-gunner" });
   const scout = await createCitizen(prisma, { handle: "live-status-scout" });
+  const engineer = await createCitizen(prisma, {
+    handle: "live-status-engineer",
+  });
   const event = await createAppEvent(prisma, {
     name: "Operation Live-Status",
     createdById: organizer.entity.id,
@@ -147,7 +180,7 @@ test("the lineup of an event shows the live status of each citizen that the view
   });
 
   const grantStart = new Date(Date.now() - ONE_HOUR_MS);
-  for (const owner of [pilot, scout])
+  for (const owner of [pilot, scout, engineer])
     await createShareGrant(prisma, {
       ownerId: owner.entity.id,
       granteeCitizenId: viewer.entity.id,
@@ -176,46 +209,86 @@ test("the lineup of an event shows the live status of each citizen that the view
         order: 2,
       },
       { eventId: event.id, name: "Escort", order: 3 },
+      {
+        eventId: event.id,
+        name: "Engineer",
+        citizenId: engineer.entity.id,
+        order: 4,
+      },
     ],
   });
 
   // The gunner shares nothing, thus the value of the gunner stays hidden
   await createCurrentStates(prisma, pilot);
   await createCurrentStates(prisma, gunner);
+  await createCurrentStates(prisma, engineer, DEAD_ON_EVA_VITALS, NO_VEHICLE);
 
   await signIn(viewer.user);
   await page.goto(`/app/events/${event.id}/lineup`);
 
-  // A stale value would be grey: the values are new
+  // A stale value would be grey: the values are new. The thirst makes the
+  // person icon only yellow, thus the health makes it orange.
   const pilotStatus = liveStatusTrigger(page, "Pilot");
   await expect(pilotStatus).toHaveAccessibleName(
-    "Gesundheit kritisch, im Schiff: AEGS_Tiburon, Countermeasures leer",
+    "Vitalwerte kritisch, im Schiff: AEGS_Tiburon, Countermeasures leer",
   );
-  // The ship icon is always there, grey without a current vehicle. The
-  // lineup does not tell a missing grant from a missing value.
-  await expect(liveStatusTrigger(page, "Gunner")).toHaveAccessibleName(
-    "Vitalwerte: Keine Live-Daten, Schiff: Keine Live-Daten, oder in keinem Sitz",
-  );
-  await expect(liveStatusTrigger(page, "Scout")).toHaveAccessibleName(
-    "Vitalwerte: Keine Live-Daten, Schiff: Keine Live-Daten, oder in keinem Sitz",
-  );
+  await expect(liveStatusIcons(pilotStatus)).toHaveCount(2);
+  // The ship icon shows only with a vehicle. The lineup does not tell a
+  // missing grant from a missing value.
+  for (const positionName of ["Gunner", "Scout"]) {
+    const status = liveStatusTrigger(page, positionName);
+    await expect(status).toHaveAccessibleName("Vitalwerte: Keine Live-Daten");
+    await expect(liveStatusIcons(status)).toHaveCount(1);
+  }
   await expect(liveStatusTrigger(page, "Escort")).toHaveCount(0);
+
+  // A health of 0 gives a red skull, and no vehicle gives no ship icon
+  const engineerStatus = liveStatusTrigger(page, "Engineer");
+  await expect(engineerStatus).toHaveAccessibleName("Tot");
+  await expect(liveStatusIcons(engineerStatus)).toHaveCount(1);
+  await expect(liveStatusIcons(engineerStatus)).toHaveClass(/text-red-500/);
 
   const popover = page.getByRole("dialog", {
     name: "Live-Status von live-status-pilot",
   });
   await hoverUntilVisible(pilotStatus, popover);
-  // The color of the health has a text for screen readers
-  await expect(popover).toContainText("Gesundheit20 / 100 (kritisch)");
+  // Each value with limits has its own limits for its color
+  for (const [label, text, colorClassName] of [
+    ["Gesundheit", "20 / 100 (kritisch)", "text-orange-500"],
+    ["Durst", "15 / 100 (kritisch)", "text-orange-500"],
+    ["Hunger", "100 / 100 (in Ordnung)", "text-green-500"],
+    ["Puls", "153 bpm (auffällig)", "text-yellow-500"],
+    ["Decoys", "0 (sehr kritisch)", "text-red-500"],
+    ["Noise", "24 (in Ordnung)", "text-green-500"],
+  ] as const) {
+    const value = liveStatusValue(popover, label);
+    await expect(value).toHaveText(text);
+    await expect(value).toHaveClass(new RegExp(colorClassName));
+  }
+  await expect(popover).toContainText("FortbewegungSitzt");
   await expect(popover).toContainText("SitzAEGS_Tiburon_SeatDashboard_Pilot");
   await expect(popover).toContainText("ModellAEGS_Tiburon");
-  await expect(popover).toContainText("Decoys0 (auffällig)");
-  await expect(popover).toContainText("Noise24 (in Ordnung)");
+  await expect(popover).toContainText("Hydrogen94");
+  await expect(popover).toContainText("G-Force1,2");
+  await expect(popover).toContainText("Höhe–");
   await expect(popover).toContainText("Schildeaus");
-  await expect(popover).toContainText("ModusSCM");
+  await expect(popover).toContainText("ModeSCM");
   // One footer with the game environment and the age of the oldest state
   await expect(popover.locator("footer")).toContainText(
     /^LIVE(jetzt|vor \d+ Sekunden?)$/,
+  );
+
+  // Without a vehicle, the group "Schiff" of the popover tells why
+  const engineerPopover = page.getByRole("dialog", {
+    name: "Live-Status von live-status-engineer",
+  });
+  await hoverUntilVisible(engineerStatus, engineerPopover);
+  await expect(liveStatusValue(engineerPopover, "Gesundheit")).toHaveText(
+    "0 / 100 (sehr kritisch)",
+  );
+  await expect(engineerPopover).toContainText("FortbewegungEVA");
+  await expect(engineerPopover).toContainText(
+    "SchiffKeine Live-Daten, oder in keinem Sitz",
   );
 });
 
@@ -280,7 +353,7 @@ test("the owner shares the vitals and the ship status in the sharing popover, an
   const viewerPage = await openSignedInBrowser(viewer.user);
   await viewerPage.goto(`/app/events/${event.id}/lineup`);
   await expect(liveStatusTrigger(viewerPage, "Pilot")).toHaveAccessibleName(
-    "Gesundheit kritisch, im Schiff: AEGS_Tiburon, Countermeasures leer",
+    "Vitalwerte kritisch, im Schiff: AEGS_Tiburon, Countermeasures leer",
   );
 });
 

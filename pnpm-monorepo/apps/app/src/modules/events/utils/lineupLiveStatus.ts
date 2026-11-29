@@ -11,50 +11,59 @@ import type {
  */
 
 /**
- * The level of a value with a limit, of the person icon and of the ship
- * icon, from the best to the worst. The order of the members is the order of
- * the levels.
+ * The severity of a value of the popover and of an icon, from the best to
+ * the worst. The order of the members is the order of the severities. Each
+ * value has its own limits for the popover and for its effect on an icon.
  */
-export enum LiveStatusLevel {
+export enum LiveStatusSeverity {
   /** Green */
-  Normal = "normal",
+  None = "none",
   /** Yellow */
-  Impaired = "impaired",
+  Low = "low",
   /** Orange */
-  Critical = "critical",
-  /**
-   * Red: a health of 0. The game interface gives no "downed" yet, thus this
-   * level includes it.
-   */
-  Dead = "dead",
+  Medium = "medium",
+  /** Red */
+  High = "high",
 }
 
-const LIVE_STATUS_LEVEL_ORDER = Object.values(LiveStatusLevel);
+const SEVERITY_ORDER = Object.values(LiveStatusSeverity);
 
 /**
  * The full health of the player: the maximum at full health in the
- * recordings of LIVE 4.10.3. An injury reduces the maximum, thus the levels
- * compare the current health with this value and not with the maximum (50 of
- * 50 is not good).
+ * recordings of LIVE 4.10.3. An injury reduces the maximum, thus the
+ * severity compares the current health with this value and not with the
+ * maximum (50 of 50 is not good).
  */
 const FULL_HEALTH = 100;
 
-/** Below this ratio of the full health, the health is critical */
+/** Below this ratio of the full health, the health is orange */
 const CRITICAL_HEALTH_RATIO = 0.3;
 
-/** Below this ratio of the full health, the health is impaired */
+/** Below this ratio of the full health, the health is yellow */
 const IMPAIRED_HEALTH_RATIO = 0.7;
 
-/** Below this ratio of the maximum oxygen, the oxygen is impaired */
+/** Below this ratio of the maximum oxygen, the oxygen is yellow */
 const IMPAIRED_OXYGEN_RATIO = 0.3;
 
-/** Below this value of 100 (100 is full), the value is impaired */
-const IMPAIRED_HUNGER = 25;
-const IMPAIRED_THIRST = 25;
-
-/** Outside of this range in °C, the body temperature is impaired */
+/** Outside of this range in °C, the body temperature is yellow */
 const MINIMUM_NORMAL_BODY_TEMPERATURE = 35;
 const MAXIMUM_NORMAL_BODY_TEMPERATURE = 39;
+
+/** In beats each minute: from this pulse yellow, and from the second red */
+const ELEVATED_HEART_RATE = 90;
+const DANGEROUS_HEART_RATE = 170;
+
+/**
+ * The limits of the hunger and of the thirst (100 is full) in the popover:
+ * below 40 yellow, below 25 orange, below 10 red. On the person icon: below
+ * 25 yellow, below 10 orange.
+ */
+const LOW_SUPPLY = 40;
+const VERY_LOW_SUPPLY = 25;
+const EMPTY_SUPPLY = 10;
+
+/** The decoys or the noise: below this count yellow, at 0 red */
+const LOW_COUNTERMEASURE_COUNT = 3;
 
 /** Null when the maximum is 0, because then the ratio has no meaning */
 const getRatio = ({ current, maximum }: StatValue) =>
@@ -65,58 +74,95 @@ const isBelowRatio = (stat: StatValue, limit: number) => {
   return ratio !== null && ratio < limit;
 };
 
-const getHealthLevel = ({ current }: StatValue) => {
-  if (current <= 0) return LiveStatusLevel.Dead;
-  if (current < CRITICAL_HEALTH_RATIO * FULL_HEALTH)
-    return LiveStatusLevel.Critical;
-  if (current < IMPAIRED_HEALTH_RATIO * FULL_HEALTH)
-    return LiveStatusLevel.Impaired;
-  return LiveStatusLevel.Normal;
-};
+/** For a value with one limit */
+const getLimitSeverity = (isOutsideOfLimit: boolean) =>
+  isOutsideOfLimit ? LiveStatusSeverity.Low : LiveStatusSeverity.None;
 
-/** A value other than the health is at most impaired */
-const getLimitLevel = (isOutsideOfLimit: boolean) =>
-  isOutsideOfLimit ? LiveStatusLevel.Impaired : LiveStatusLevel.Normal;
-
-const getWorstLevel = (
-  first: LiveStatusLevel,
-  others: readonly LiveStatusLevel[],
-) =>
-  others.reduce(
-    (worst, level) =>
-      LIVE_STATUS_LEVEL_ORDER.indexOf(level) >
-      LIVE_STATUS_LEVEL_ORDER.indexOf(worst)
-        ? level
+const getWorstSeverity = (severities: readonly LiveStatusSeverity[]) =>
+  severities.reduce(
+    (worst, severity) =>
+      SEVERITY_ORDER.indexOf(severity) > SEVERITY_ORDER.indexOf(worst)
+        ? severity
         : worst,
-    first,
+    LiveStatusSeverity.None,
   );
 
-/** The levels of the values of the vitals that have a limit */
-export interface VitalLevels {
-  readonly health: LiveStatusLevel;
-  readonly oxygen: LiveStatusLevel;
-  readonly hunger: LiveStatusLevel;
-  readonly thirst: LiveStatusLevel;
-  readonly bodyTemperature: LiveStatusLevel;
+/**
+ * The same severity in the popover and on the person icon. A health of 0
+ * (dead) is the only value that gives the severity High to the person icon.
+ * The game interface gives no "downed" yet, thus a health of 0 includes it.
+ */
+const getHealthSeverity = ({ current }: StatValue) => {
+  if (current <= 0) return LiveStatusSeverity.High;
+  if (current < CRITICAL_HEALTH_RATIO * FULL_HEALTH)
+    return LiveStatusSeverity.Medium;
+  if (current < IMPAIRED_HEALTH_RATIO * FULL_HEALTH)
+    return LiveStatusSeverity.Low;
+  return LiveStatusSeverity.None;
+};
+
+const getHeartRateSeverity = (heartRate: number) => {
+  if (heartRate >= DANGEROUS_HEART_RATE) return LiveStatusSeverity.High;
+  if (heartRate >= ELEVATED_HEART_RATE) return LiveStatusSeverity.Low;
+  return LiveStatusSeverity.None;
+};
+
+/** The hunger or the thirst in the popover */
+const getSupplySeverity = ({ current }: StatValue) => {
+  if (current < EMPTY_SUPPLY) return LiveStatusSeverity.High;
+  if (current < VERY_LOW_SUPPLY) return LiveStatusSeverity.Medium;
+  if (current < LOW_SUPPLY) return LiveStatusSeverity.Low;
+  return LiveStatusSeverity.None;
+};
+
+/** The effect of the hunger or of the thirst on the person icon */
+const getSupplyPersonSeverity = ({ current }: StatValue) => {
+  if (current < EMPTY_SUPPLY) return LiveStatusSeverity.Medium;
+  if (current < VERY_LOW_SUPPLY) return LiveStatusSeverity.Low;
+  return LiveStatusSeverity.None;
+};
+
+/** The severities of the values of the vitals with limits, for the popover */
+export interface VitalSeverities {
+  readonly health: LiveStatusSeverity;
+  readonly oxygen: LiveStatusSeverity;
+  readonly hunger: LiveStatusSeverity;
+  readonly thirst: LiveStatusSeverity;
+  readonly bodyTemperature: LiveStatusSeverity;
+  readonly heartRate: LiveStatusSeverity;
 }
 
-export const getVitalLevels = (vitals: PlayerVitalsValue): VitalLevels => ({
-  health: getHealthLevel(vitals.health),
-  oxygen: getLimitLevel(isBelowRatio(vitals.oxygen, IMPAIRED_OXYGEN_RATIO)),
-  hunger: getLimitLevel(vitals.hunger.current < IMPAIRED_HUNGER),
-  thirst: getLimitLevel(vitals.thirst.current < IMPAIRED_THIRST),
-  bodyTemperature: getLimitLevel(
+export const getVitalSeverities = (
+  vitals: PlayerVitalsValue,
+): VitalSeverities => ({
+  health: getHealthSeverity(vitals.health),
+  oxygen: getLimitSeverity(isBelowRatio(vitals.oxygen, IMPAIRED_OXYGEN_RATIO)),
+  hunger: getSupplySeverity(vitals.hunger),
+  thirst: getSupplySeverity(vitals.thirst),
+  bodyTemperature: getLimitSeverity(
     vitals.body_temperature < MINIMUM_NORMAL_BODY_TEMPERATURE ||
       vitals.body_temperature > MAXIMUM_NORMAL_BODY_TEMPERATURE,
   ),
+  heartRate: getHeartRateSeverity(vitals.heart_rate),
 });
 
-/** The person icon has the worst level of the values */
-export const getPersonLevel = (vitals: PlayerVitalsValue): LiveStatusLevel => {
-  const { health, oxygen, hunger, thirst, bodyTemperature } =
-    getVitalLevels(vitals);
+/**
+ * The person icon has the worst severity of the effects of the values. The
+ * hunger and the thirst have their own limits for the icon, and the pulse
+ * has no effect. Only a health of 0 gives High: the icon is then a skull.
+ */
+export const getPersonSeverity = (
+  vitals: PlayerVitalsValue,
+): LiveStatusSeverity => {
+  const { health, oxygen, bodyTemperature } = getVitalSeverities(vitals);
 
-  return getWorstLevel(health, [oxygen, hunger, thirst, bodyTemperature]);
+  return getWorstSeverity([
+    health,
+    oxygen,
+    bodyTemperature,
+    getSupplyPersonSeverity(vitals.hunger),
+    getSupplyPersonSeverity(vitals.thirst),
+  ]);
 };
 
 /** The powered vehicle of a `ship_status` */
@@ -124,35 +170,36 @@ export type ShipVehicle = NonNullable<ShipStatusValue["vehicle"]>;
 
 export type Countermeasures = NonNullable<ShipVehicle["countermeasures"]>;
 
-/** The level of the countermeasures. Yellow when one kind is used up. */
-export type CountermeasureLevel = ReturnType<typeof getLimitLevel>;
+const getCountermeasureSeverity = (count: number) => {
+  if (count <= 0) return LiveStatusSeverity.High;
+  if (count < LOW_COUNTERMEASURE_COUNT) return LiveStatusSeverity.Low;
+  return LiveStatusSeverity.None;
+};
 
-export interface CountermeasureLevels {
-  readonly decoys: CountermeasureLevel;
-  readonly noise: CountermeasureLevel;
+/** The severities of the countermeasures, for the popover */
+export interface CountermeasureSeverities {
+  readonly decoys: LiveStatusSeverity;
+  readonly noise: LiveStatusSeverity;
 }
 
-export const getCountermeasureLevels = ({
+export const getCountermeasureSeverities = ({
   decoys,
   noise,
-}: Countermeasures): CountermeasureLevels => ({
-  decoys: getLimitLevel(decoys <= 0),
-  noise: getLimitLevel(noise <= 0),
+}: Countermeasures): CountermeasureSeverities => ({
+  decoys: getCountermeasureSeverity(decoys),
+  noise: getCountermeasureSeverity(noise),
 });
 
+/** The ship icon is yellow when one kind of countermeasures is used up */
+export type ShipSeverity = ReturnType<typeof getLimitSeverity>;
+
 /**
- * The ship icon has the worst level of the countermeasures. Null without
- * countermeasures (a seat that does not control them, for example a turret):
- * then the icon is neutral.
+ * The severity of the ship icon. Null without countermeasures (a seat that
+ * does not control them, for example a turret): then the icon is neutral.
  */
-export const getShipLevel = (
-  vehicle: ShipVehicle,
-): CountermeasureLevel | null => {
+export const getShipSeverity = (vehicle: ShipVehicle): ShipSeverity | null => {
   if (vehicle.countermeasures === null) return null;
 
-  const { decoys, noise } = getCountermeasureLevels(vehicle.countermeasures);
-  return decoys === LiveStatusLevel.Impaired ||
-    noise === LiveStatusLevel.Impaired
-    ? LiveStatusLevel.Impaired
-    : LiveStatusLevel.Normal;
+  const { decoys, noise } = vehicle.countermeasures;
+  return getLimitSeverity(decoys <= 0 || noise <= 0);
 };

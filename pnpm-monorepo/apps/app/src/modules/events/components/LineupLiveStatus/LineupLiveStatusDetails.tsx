@@ -15,12 +15,12 @@ import clsx from "clsx";
 import { useFormatter } from "next-intl";
 import type { ReactNode } from "react";
 import {
-  getCountermeasureLevels,
-  getVitalLevels,
-  type LiveStatusLevel,
+  getCountermeasureSeverities,
+  getVitalSeverities,
+  type LiveStatusSeverity,
   type ShipVehicle,
 } from "../../utils/lineupLiveStatus";
-import { LIVE_STATUS_LEVEL_CLASS_NAMES } from "./liveStatusLevelClassNames";
+import { LIVE_STATUS_SEVERITY_CLASS_NAMES } from "./liveStatusSeverityClassNames";
 import {
   formatLocomotion,
   formatMasterMode,
@@ -28,7 +28,7 @@ import {
   LiveStatusField,
   NO_VEHICLE_TEXT,
   STATUS_WITHOUT_VALUE_TEXTS,
-  VALUE_LEVEL_TEXTS,
+  VALUE_SEVERITY_TEXTS,
 } from "./liveStatusTexts";
 
 /** For a value that the game does not give, for example the altitude in space */
@@ -66,10 +66,9 @@ type ViewWithValue = Extract<
 
 /**
  * The values of the popover of the lineup status in the groups "Person" and
- * "Schiff". Without a value, a group shows the reason. The values of
- * "Person" with a limit have the color of their level, like the person icon.
- * The footer shows the game environment and the age of the oldest state of
- * the groups with values.
+ * "Schiff". Without a value, a group shows the reason. The values with
+ * limits have the color of their severity. The footer shows the game
+ * environment and the age of the oldest state of the groups with values.
  */
 export const LineupLiveStatusDetails = ({ vitals, ship, now }: Props) => {
   const vehicle = ship.state?.value.vehicle ?? null;
@@ -206,12 +205,12 @@ const ValueList = ({ children }: ValueListProps) => (
 
 interface ValueRowProps {
   readonly field: LiveStatusField;
-  /** The color of a value with a limit. Undefined: a value without a color. */
-  readonly level?: LiveStatusLevel;
+  /** The color of a value with limits. Undefined: a value without a color. */
+  readonly severity?: LiveStatusSeverity;
   readonly children: ReactNode;
 }
 
-const ValueRow = ({ field, level, children }: ValueRowProps) => {
+const ValueRow = ({ field, severity, children }: ValueRowProps) => {
   const { label, icon: Icon } = LIVE_STATUS_FIELD_LABELS[field];
 
   return (
@@ -224,13 +223,13 @@ const ValueRow = ({ field, level, children }: ValueRowProps) => {
       <dd
         className={clsx(
           "text-right break-words tabular-nums",
-          level && LIVE_STATUS_LEVEL_CLASS_NAMES[level],
+          severity && LIVE_STATUS_SEVERITY_CLASS_NAMES[severity],
         )}
       >
         {children}
-        {/* The color is not the only sign of the level */}
-        {level && (
-          <span className="sr-only"> ({VALUE_LEVEL_TEXTS[level]})</span>
+        {/* The color is not the only sign of the severity */}
+        {severity && (
+          <span className="sr-only"> ({VALUE_SEVERITY_TEXTS[severity]})</span>
         )}
       </dd>
     </>
@@ -256,29 +255,32 @@ interface PersonValuesProps {
 
 const PersonValues = ({ vitals, isStale }: PersonValuesProps) => {
   const format = useFormatter();
-  const levels = isStale ? null : getVitalLevels(vitals);
+  const severities = isStale ? null : getVitalSeverities(vitals);
 
   return (
     <ValueList>
-      <ValueRow field={LiveStatusField.Health} level={levels?.health}>
+      <ValueRow field={LiveStatusField.Health} severity={severities?.health}>
         {formatStat(format, vitals.health)}
       </ValueRow>
-      <ValueRow field={LiveStatusField.Oxygen} level={levels?.oxygen}>
+      <ValueRow field={LiveStatusField.Oxygen} severity={severities?.oxygen}>
         {formatStatRatio(format, vitals.oxygen)}
       </ValueRow>
-      <ValueRow field={LiveStatusField.Hunger} level={levels?.hunger}>
+      <ValueRow field={LiveStatusField.Hunger} severity={severities?.hunger}>
         {formatStat(format, vitals.hunger)}
       </ValueRow>
-      <ValueRow field={LiveStatusField.Thirst} level={levels?.thirst}>
+      <ValueRow field={LiveStatusField.Thirst} severity={severities?.thirst}>
         {formatStat(format, vitals.thirst)}
       </ValueRow>
       <ValueRow
         field={LiveStatusField.BodyTemperature}
-        level={levels?.bodyTemperature}
+        severity={severities?.bodyTemperature}
       >
         {formatNumber(format, vitals.body_temperature, 1)} °C
       </ValueRow>
-      <ValueRow field={LiveStatusField.HeartRate}>
+      <ValueRow
+        field={LiveStatusField.HeartRate}
+        severity={severities?.heartRate}
+      >
         {formatNumber(format, vitals.heart_rate, 0)} bpm
       </ValueRow>
       <ValueRow field={LiveStatusField.Gravity}>
@@ -319,10 +321,10 @@ const formatOnOff = (isOn: boolean) => (isOn ? "an" : "aus");
 const ShipValues = ({ vehicle, isStale }: ShipValuesProps) => {
   const format = useFormatter();
   const { countermeasures } = vehicle;
-  const countermeasureLevels =
+  const countermeasureSeverities =
     countermeasures === null || isStale
       ? null
-      : getCountermeasureLevels(countermeasures);
+      : getCountermeasureSeverities(countermeasures);
 
   return (
     <ValueList>
@@ -351,13 +353,13 @@ const ShipValues = ({ vehicle, isStale }: ShipValuesProps) => {
         <>
           <ValueRow
             field={LiveStatusField.Decoys}
-            level={countermeasureLevels?.decoys}
+            severity={countermeasureSeverities?.decoys}
           >
             {formatNumber(format, countermeasures.decoys, 0)}
           </ValueRow>
           <ValueRow
             field={LiveStatusField.Noise}
-            level={countermeasureLevels?.noise}
+            severity={countermeasureSeverities?.noise}
           >
             {formatNumber(format, countermeasures.noise, 0)}
           </ValueRow>

@@ -6,12 +6,12 @@ import {
 } from "@sam-monorepo/domain";
 import { describe, expect, test } from "vitest";
 import {
-  getCountermeasureLevels,
-  getPersonLevel,
-  getShipLevel,
-  getVitalLevels,
-  LiveStatusLevel,
-  type VitalLevels,
+  getCountermeasureSeverities,
+  getPersonSeverity,
+  getShipSeverity,
+  getVitalSeverities,
+  LiveStatusSeverity,
+  type VitalSeverities,
 } from "./lineupLiveStatus";
 
 /** The values of the owner on foot in a hangar (recordings of 2026-11-29) */
@@ -31,162 +31,206 @@ const HEALTHY_VITALS: PlayerVitalsValue = {
   has_breathable_air: true,
 };
 
-const HEALTHY_LEVELS: VitalLevels = {
-  health: LiveStatusLevel.Normal,
-  oxygen: LiveStatusLevel.Normal,
-  hunger: LiveStatusLevel.Normal,
-  thirst: LiveStatusLevel.Normal,
-  bodyTemperature: LiveStatusLevel.Normal,
+const HEALTHY_SEVERITIES: VitalSeverities = {
+  health: LiveStatusSeverity.None,
+  oxygen: LiveStatusSeverity.None,
+  hunger: LiveStatusSeverity.None,
+  thirst: LiveStatusSeverity.None,
+  bodyTemperature: LiveStatusSeverity.None,
+  heartRate: LiveStatusSeverity.None,
 };
 
-/** Each limit of each value, with the level of the value and of the person icon */
-describe("the levels of the vitals", () => {
-  test.each([
-    { name: "healthy", change: {}, levels: {}, person: LiveStatusLevel.Normal },
+interface VitalsCase {
+  readonly name: string;
+  readonly change: Partial<PlayerVitalsValue>;
+  /** The severities of the popover that are not None */
+  readonly severities: Partial<VitalSeverities>;
+  /** The severity of the person icon */
+  readonly person: LiveStatusSeverity;
+}
+
+/**
+ * The hunger and the thirst have the same limits: in the popover below 40
+ * yellow, below 25 orange, below 10 red, and on the person icon below 25
+ * yellow, below 10 orange
+ */
+const SUPPLY_LIMITS: readonly (readonly [
+  current: number,
+  severity: LiveStatusSeverity,
+  person: LiveStatusSeverity,
+])[] = [
+  [40, LiveStatusSeverity.None, LiveStatusSeverity.None],
+  [39.9, LiveStatusSeverity.Low, LiveStatusSeverity.None],
+  [25, LiveStatusSeverity.Low, LiveStatusSeverity.None],
+  [24.9, LiveStatusSeverity.Medium, LiveStatusSeverity.Low],
+  [10, LiveStatusSeverity.Medium, LiveStatusSeverity.Low],
+  [9.9, LiveStatusSeverity.High, LiveStatusSeverity.Medium],
+];
+
+const SUPPLY_CASES = SUPPLY_LIMITS.flatMap(
+  ([current, severity, person]): VitalsCase[] => {
+    const stat = { current, maximum: 100 };
+
+    return [
+      {
+        name: `hunger ${current}`,
+        change: { hunger: stat },
+        severities: { hunger: severity },
+        person,
+      },
+      {
+        name: `thirst ${current}`,
+        change: { thirst: stat },
+        severities: { thirst: severity },
+        person,
+      },
+    ];
+  },
+);
+
+/** Each limit of each value, with the severity of the value and of the person icon */
+describe("the severities of the vitals", () => {
+  test.each<VitalsCase>([
+    {
+      name: "healthy",
+      change: {},
+      severities: {},
+      person: LiveStatusSeverity.None,
+    },
     {
       name: "health 70",
       change: { health: { current: 70, maximum: 100 } },
-      levels: {},
-      person: LiveStatusLevel.Normal,
+      severities: {},
+      person: LiveStatusSeverity.None,
     },
     {
       name: "health below 70",
       change: { health: { current: 69.9, maximum: 100 } },
-      levels: { health: LiveStatusLevel.Impaired },
-      person: LiveStatusLevel.Impaired,
+      severities: { health: LiveStatusSeverity.Low },
+      person: LiveStatusSeverity.Low,
     },
     {
       name: "health 30",
       change: { health: { current: 30, maximum: 100 } },
-      levels: { health: LiveStatusLevel.Impaired },
-      person: LiveStatusLevel.Impaired,
+      severities: { health: LiveStatusSeverity.Low },
+      person: LiveStatusSeverity.Low,
     },
     {
       name: "health below 30",
       change: { health: { current: 29.9, maximum: 100 } },
-      levels: { health: LiveStatusLevel.Critical },
-      person: LiveStatusLevel.Critical,
+      severities: { health: LiveStatusSeverity.Medium },
+      person: LiveStatusSeverity.Medium,
     },
     {
       name: "health just above 0",
       change: { health: { current: 0.1, maximum: 100 } },
-      levels: { health: LiveStatusLevel.Critical },
-      person: LiveStatusLevel.Critical,
-    },
-    {
-      name: "health 0",
-      change: { health: { current: 0, maximum: 100 } },
-      levels: { health: LiveStatusLevel.Dead },
-      person: LiveStatusLevel.Dead,
+      severities: { health: LiveStatusSeverity.Medium },
+      person: LiveStatusSeverity.Medium,
     },
     {
       name: "health 0 without a maximum",
       change: { health: { current: 0, maximum: 0 } },
-      levels: { health: LiveStatusLevel.Dead },
-      person: LiveStatusLevel.Dead,
+      severities: { health: LiveStatusSeverity.High },
+      person: LiveStatusSeverity.High,
     },
     {
       name: "health 80 without a maximum",
       change: { health: { current: 80, maximum: 0 } },
-      levels: {},
-      person: LiveStatusLevel.Normal,
+      severities: {},
+      person: LiveStatusSeverity.None,
     },
-    // An injury reduces the maximum: the levels use the full health of 100
+    // An injury reduces the maximum: the severity uses the full health of 100
     {
       name: "health 50 of a maximum of 50",
       change: { health: { current: 50, maximum: 50 } },
-      levels: { health: LiveStatusLevel.Impaired },
-      person: LiveStatusLevel.Impaired,
+      severities: { health: LiveStatusSeverity.Low },
+      person: LiveStatusSeverity.Low,
     },
     {
       name: "health 20 of a maximum of 50",
       change: { health: { current: 20, maximum: 50 } },
-      levels: { health: LiveStatusLevel.Critical },
-      person: LiveStatusLevel.Critical,
-    },
-    {
-      name: "health 80 of a maximum of 100",
-      change: { health: { current: 80, maximum: 100 } },
-      levels: {},
-      person: LiveStatusLevel.Normal,
+      severities: { health: LiveStatusSeverity.Medium },
+      person: LiveStatusSeverity.Medium,
     },
     {
       name: "oxygen at 30 %",
       change: { oxygen: { current: 0.3, maximum: 1 } },
-      levels: {},
-      person: LiveStatusLevel.Normal,
+      severities: {},
+      person: LiveStatusSeverity.None,
     },
     {
       name: "oxygen below 30 %",
       change: { oxygen: { current: 0.29, maximum: 1 } },
-      levels: { oxygen: LiveStatusLevel.Impaired },
-      person: LiveStatusLevel.Impaired,
+      severities: { oxygen: LiveStatusSeverity.Low },
+      person: LiveStatusSeverity.Low,
     },
     {
       name: "oxygen without a maximum",
       change: { oxygen: { current: 0, maximum: 0 } },
-      levels: {},
-      person: LiveStatusLevel.Normal,
-    },
-    {
-      name: "hunger at 25",
-      change: { hunger: { current: 25, maximum: 100 } },
-      levels: {},
-      person: LiveStatusLevel.Normal,
-    },
-    {
-      name: "hunger below 25",
-      change: { hunger: { current: 24.9, maximum: 100 } },
-      levels: { hunger: LiveStatusLevel.Impaired },
-      person: LiveStatusLevel.Impaired,
-    },
-    {
-      name: "thirst at 25",
-      change: { thirst: { current: 25, maximum: 100 } },
-      levels: {},
-      person: LiveStatusLevel.Normal,
-    },
-    {
-      name: "thirst below 25",
-      change: { thirst: { current: 24.9, maximum: 100 } },
-      levels: { thirst: LiveStatusLevel.Impaired },
-      person: LiveStatusLevel.Impaired,
+      severities: {},
+      person: LiveStatusSeverity.None,
     },
     {
       name: "body temperature at 35 °C",
       change: { body_temperature: 35 },
-      levels: {},
-      person: LiveStatusLevel.Normal,
+      severities: {},
+      person: LiveStatusSeverity.None,
     },
     {
       name: "body temperature below 35 °C",
       change: { body_temperature: 34.9 },
-      levels: { bodyTemperature: LiveStatusLevel.Impaired },
-      person: LiveStatusLevel.Impaired,
+      severities: { bodyTemperature: LiveStatusSeverity.Low },
+      person: LiveStatusSeverity.Low,
     },
     {
       name: "body temperature at 39 °C",
       change: { body_temperature: 39 },
-      levels: {},
-      person: LiveStatusLevel.Normal,
+      severities: {},
+      person: LiveStatusSeverity.None,
     },
     {
       name: "body temperature above 39 °C",
       change: { body_temperature: 39.1 },
-      levels: { bodyTemperature: LiveStatusLevel.Impaired },
-      person: LiveStatusLevel.Impaired,
+      severities: { bodyTemperature: LiveStatusSeverity.Low },
+      person: LiveStatusSeverity.Low,
     },
+    // The pulse has no effect on the person icon
+    {
+      name: "pulse 89.9",
+      change: { heart_rate: 89.9 },
+      severities: {},
+      person: LiveStatusSeverity.None,
+    },
+    {
+      name: "pulse 90",
+      change: { heart_rate: 90 },
+      severities: { heartRate: LiveStatusSeverity.Low },
+      person: LiveStatusSeverity.None,
+    },
+    {
+      name: "pulse 169.9",
+      change: { heart_rate: 169.9 },
+      severities: { heartRate: LiveStatusSeverity.Low },
+      person: LiveStatusSeverity.None,
+    },
+    {
+      name: "pulse 170",
+      change: { heart_rate: 170 },
+      severities: { heartRate: LiveStatusSeverity.High },
+      person: LiveStatusSeverity.None,
+    },
+    ...SUPPLY_CASES,
     {
       name: "critical health with low oxygen",
       change: {
         health: { current: 10, maximum: 100 },
         oxygen: { current: 0.1, maximum: 1 },
       },
-      levels: {
-        health: LiveStatusLevel.Critical,
-        oxygen: LiveStatusLevel.Impaired,
+      severities: {
+        health: LiveStatusSeverity.Medium,
+        oxygen: LiveStatusSeverity.Low,
       },
-      person: LiveStatusLevel.Critical,
+      person: LiveStatusSeverity.Medium,
     },
     {
       name: "dead with low oxygen",
@@ -194,23 +238,58 @@ describe("the levels of the vitals", () => {
         health: { current: 0, maximum: 100 },
         oxygen: { current: 0, maximum: 1 },
       },
-      levels: {
-        health: LiveStatusLevel.Dead,
-        oxygen: LiveStatusLevel.Impaired,
+      severities: {
+        health: LiveStatusSeverity.High,
+        oxygen: LiveStatusSeverity.Low,
       },
-      person: LiveStatusLevel.Dead,
+      person: LiveStatusSeverity.High,
     },
-  ] satisfies {
-    name: string;
-    change: Partial<PlayerVitalsValue>;
-    levels: Partial<VitalLevels>;
-    person: LiveStatusLevel;
-  }[])("$name", ({ change, levels, person }) => {
+  ])("$name", ({ change, severities, person }) => {
     const vitals = { ...HEALTHY_VITALS, ...change };
 
-    expect(getVitalLevels(vitals)).toEqual({ ...HEALTHY_LEVELS, ...levels });
-    expect(getPersonLevel(vitals)).toBe(person);
+    expect(getVitalSeverities(vitals)).toEqual({
+      ...HEALTHY_SEVERITIES,
+      ...severities,
+    });
+    expect(getPersonSeverity(vitals)).toBe(person);
   });
+});
+
+/** The examples of the owner for the person icon, at a health of 100 */
+describe("the person icon", () => {
+  test.each([
+    {
+      name: "thirst 15 gives yellow",
+      change: { thirst: { current: 15, maximum: 100 } },
+      person: LiveStatusSeverity.Low,
+    },
+    {
+      name: "hunger 5 gives orange",
+      change: { hunger: { current: 5, maximum: 100 } },
+      person: LiveStatusSeverity.Medium,
+    },
+    {
+      name: "thirst 30 gives green",
+      change: { thirst: { current: 30, maximum: 100 } },
+      person: LiveStatusSeverity.None,
+    },
+    {
+      name: "health 0 gives dead",
+      change: { health: { current: 0, maximum: 100 } },
+      person: LiveStatusSeverity.High,
+    },
+  ] satisfies Omit<VitalsCase, "severities">[])(
+    "$name",
+    ({ change, person }) => {
+      const vitals = {
+        ...HEALTHY_VITALS,
+        health: { current: 100, maximum: 100 },
+        ...change,
+      };
+
+      expect(getPersonSeverity(vitals)).toBe(person);
+    },
+  );
 });
 
 /** The pilot seat of an Aegis Tiburon in flight (recordings of 2026-11-29) */
@@ -228,40 +307,42 @@ const FLYING_VEHICLE: NonNullable<ShipStatusValue["vehicle"]> = {
   master_mode_lamp: GameMasterModeLamp.Scm,
 };
 
-describe("the levels of the countermeasures", () => {
+describe("the severities of the countermeasures", () => {
+  test.each([
+    { count: 0, severity: LiveStatusSeverity.High },
+    { count: 1, severity: LiveStatusSeverity.Low },
+    { count: 2, severity: LiveStatusSeverity.Low },
+    { count: 3, severity: LiveStatusSeverity.None },
+  ])("$count decoys and noise", ({ count, severity }) => {
+    expect(
+      getCountermeasureSeverities({ decoys: count, noise: count }),
+    ).toEqual({ decoys: severity, noise: severity });
+  });
+
+  // The ship icon is yellow only when one kind is used up
   test.each([
     {
       name: "decoys and noise left",
-      countermeasures: { decoys: 50, noise: 24 },
-      levels: { decoys: LiveStatusLevel.Normal, noise: LiveStatusLevel.Normal },
-      ship: LiveStatusLevel.Normal,
+      countermeasures: { decoys: 1, noise: 1 },
+      ship: LiveStatusSeverity.None,
     },
     {
       name: "no decoys left",
       countermeasures: { decoys: 0, noise: 24 },
-      levels: {
-        decoys: LiveStatusLevel.Impaired,
-        noise: LiveStatusLevel.Normal,
-      },
-      ship: LiveStatusLevel.Impaired,
+      ship: LiveStatusSeverity.Low,
     },
     {
       name: "no noise left",
       countermeasures: { decoys: 50, noise: 0 },
-      levels: {
-        decoys: LiveStatusLevel.Normal,
-        noise: LiveStatusLevel.Impaired,
-      },
-      ship: LiveStatusLevel.Impaired,
+      ship: LiveStatusSeverity.Low,
     },
-  ])("$name", ({ countermeasures, levels, ship }) => {
-    expect(getCountermeasureLevels(countermeasures)).toEqual(levels);
-    expect(getShipLevel({ ...FLYING_VEHICLE, countermeasures })).toBe(ship);
+  ])("the ship icon with $name", ({ countermeasures, ship }) => {
+    expect(getShipSeverity({ ...FLYING_VEHICLE, countermeasures })).toBe(ship);
   });
 
   test("a seat without countermeasures gives a neutral ship icon", () => {
     expect(
-      getShipLevel({ ...FLYING_VEHICLE, countermeasures: null }),
+      getShipSeverity({ ...FLYING_VEHICLE, countermeasures: null }),
     ).toBeNull();
   });
 });

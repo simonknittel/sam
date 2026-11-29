@@ -133,7 +133,7 @@ The decode of the recordings of 2026-11-29 without definitions: the paths are fi
 | `6.1.7` | float | Heart rate (59 to 88) |
 | `6.1.8` | float | Gravity (1.0) |
 | `6.1.9` | float | Pressure (1.0; 0.44 outside) |
-| `6.2.1` | enum | Locomotion: 1 on foot, 3 seated |
+| `6.2.1` | enum | Locomotion: 1 on foot, 2 EVA, 3 seated |
 | `6.2.2` | enum | Crew role: 1 in the pilot seat, 3 in the remote turret seat |
 | `6.2.3` | text | Seat name with an entity id, for example `AEGS_Tiburon_SeatDashboard_Pilot_<id>` |
 | `6.2.4` | integer | Wallet balance in aUEC (falls after a repair, a restock and a refuel) |

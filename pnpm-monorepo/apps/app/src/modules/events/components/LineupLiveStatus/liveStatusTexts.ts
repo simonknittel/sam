@@ -31,8 +31,8 @@ import {
   FaWind,
 } from "react-icons/fa6";
 import {
-  LiveStatusLevel,
-  type CountermeasureLevel,
+  LiveStatusSeverity,
+  type ShipSeverity,
 } from "../../utils/lineupLiveStatus";
 
 /**
@@ -104,16 +104,13 @@ export const LIVE_STATUS_FIELD_LABELS: Readonly<
   [LiveStatusField.BreathableAir]: { label: "Atembare Luft", icon: FaLungs },
   [LiveStatusField.VehicleClass]: { label: "Modell", icon: LINEUP_SHIP_ICON },
   [LiveStatusField.Speed]: { label: "Geschwindigkeit", icon: FaGaugeHigh },
-  [LiveStatusField.HydrogenFuel]: { label: "Wasserstoff", icon: FaGasPump },
+  [LiveStatusField.HydrogenFuel]: { label: "Hydrogen", icon: FaGasPump },
   [LiveStatusField.Boost]: { label: "Boost", icon: FaBolt },
   [LiveStatusField.GLoad]: {
-    label: "G-Kraft",
+    label: "G-Force",
     icon: FaArrowsUpDownLeftRight,
   },
-  [LiveStatusField.AltitudeAboveGround]: {
-    label: "Höhe über Grund",
-    icon: FaMountain,
-  },
+  [LiveStatusField.AltitudeAboveGround]: { label: "Höhe", icon: FaMountain },
   [LiveStatusField.Decoys]: { label: "Decoys", icon: FaBurst },
   [LiveStatusField.Noise]: { label: "Noise", icon: FaWaveSquare },
   [LiveStatusField.MainPower]: { label: "Energie", icon: FaPowerOff },
@@ -125,7 +122,7 @@ export const LIVE_STATUS_FIELD_LABELS: Readonly<
   [LiveStatusField.ShieldPower]: { label: "Schilde", icon: FaShieldHalved },
   [LiveStatusField.Lights]: { label: "Beleuchtung", icon: FaLightbulb },
   [LiveStatusField.Decoupled]: { label: "Decoupled", icon: FaLinkSlash },
-  [LiveStatusField.MasterMode]: { label: "Modus", icon: FaSliders },
+  [LiveStatusField.MasterMode]: { label: "Mode", icon: FaSliders },
 };
 
 /** The statuses without a value, which the popover shows instead of the values */
@@ -151,36 +148,44 @@ export const STATUS_WITHOUT_VALUE_TEXTS: Readonly<
   [CurrentStateStatus.NoValue]: NO_DATA_TEXT,
 };
 
-/** The texts for screen readers of the person icon */
-export const PERSON_LEVEL_TEXTS: Readonly<Record<LiveStatusLevel, string>> = {
-  [LiveStatusLevel.Normal]: "Vitalwerte in Ordnung",
-  [LiveStatusLevel.Impaired]: "Vitalwerte auffällig",
-  [LiveStatusLevel.Critical]: "Gesundheit kritisch",
-  [LiveStatusLevel.Dead]: "Tot",
+/**
+ * The texts for screen readers of the person icon. Only a health of 0 gives
+ * the severity High.
+ */
+export const PERSON_SEVERITY_TEXTS: Readonly<
+  Record<LiveStatusSeverity, string>
+> = {
+  [LiveStatusSeverity.None]: "Vitalwerte in Ordnung",
+  [LiveStatusSeverity.Low]: "Vitalwerte auffällig",
+  [LiveStatusSeverity.Medium]: "Vitalwerte kritisch",
+  [LiveStatusSeverity.High]: "Tot",
 };
 
 /** The texts for screen readers of a colored value of the popover */
-export const VALUE_LEVEL_TEXTS: Readonly<Record<LiveStatusLevel, string>> = {
-  [LiveStatusLevel.Normal]: "in Ordnung",
-  [LiveStatusLevel.Impaired]: "auffällig",
-  [LiveStatusLevel.Critical]: "kritisch",
-  [LiveStatusLevel.Dead]: "tot",
+export const VALUE_SEVERITY_TEXTS: Readonly<
+  Record<LiveStatusSeverity, string>
+> = {
+  [LiveStatusSeverity.None]: "in Ordnung",
+  [LiveStatusSeverity.Low]: "auffällig",
+  [LiveStatusSeverity.Medium]: "kritisch",
+  [LiveStatusSeverity.High]: "sehr kritisch",
 };
 
 export const STALE_PERSON_TEXT = "Vitalwerte veraltet";
 
 /**
- * The ship without a grant, without a value, or with a value without a
- * vehicle: the player sits in no seat of a powered vehicle
+ * The group "Schiff" of the popover without a grant, without a value, or
+ * with a value without a vehicle: the player sits in no seat of a powered
+ * vehicle
  */
 export const NO_VEHICLE_TEXT = `${NO_DATA_TEXT}, oder in keinem Sitz`;
 
 export const STALE_SHIP_TEXT = "Schiff veraltet";
 
 /** The texts for screen readers of the color of the ship icon */
-export const SHIP_LEVEL_TEXTS: Readonly<Record<CountermeasureLevel, string>> = {
-  [LiveStatusLevel.Normal]: "Countermeasures vorhanden",
-  [LiveStatusLevel.Impaired]: "Countermeasures leer",
+export const SHIP_SEVERITY_TEXTS: Readonly<Record<ShipSeverity, string>> = {
+  [LiveStatusSeverity.None]: "Countermeasures vorhanden",
+  [LiveStatusSeverity.Low]: "Countermeasures leer",
 };
 
 /** The values of the game that the recordings show. Each other value shows as a number. */
@@ -198,6 +203,7 @@ export const formatMasterMode = (masterModeLamp: number) =>
  */
 const LOCOMOTION_TEXTS: ReadonlyMap<number, string> = new Map([
   [GameLocomotion.OnFoot, "Zu Fuß"],
+  [GameLocomotion.Eva, "EVA"],
   [GameLocomotion.Seated, "Sitzt"],
 ]);
 
