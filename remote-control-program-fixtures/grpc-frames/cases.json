@@ -77,7 +77,20 @@
             "hydrogen_fuel": 0.9375224709510803,
             "boost_capacity": 1.0,
             "g_load": 0,
-            "altitude_above_ground": 8.449972152709961
+            "altitude_above_ground": 8.449972152709961,
+            "countermeasures": {
+              "decoys": 50,
+              "noise": 24
+            },
+            "power": {
+              "main": true,
+              "thrusters": true,
+              "weapons": true,
+              "shields": true
+            },
+            "has_lights_on": true,
+            "is_decoupled": false,
+            "master_mode_lamp": 2
           }
         },
         "wallet_balance": {
@@ -123,7 +136,20 @@
             "hydrogen_fuel": 0.9216659665107727,
             "boost_capacity": 0.14114269614219666,
             "g_load": 1.9460371732711792,
-            "altitude_above_ground": null
+            "altitude_above_ground": null,
+            "countermeasures": {
+              "decoys": 38,
+              "noise": 18
+            },
+            "power": {
+              "main": true,
+              "thrusters": true,
+              "weapons": true,
+              "shields": false
+            },
+            "has_lights_on": false,
+            "is_decoupled": false,
+            "master_mode_lamp": 1
           }
         },
         "wallet_balance": {
@@ -169,7 +195,20 @@
             "hydrogen_fuel": 0.8990609645843506,
             "boost_capacity": 0.9039297103881836,
             "g_load": 354.6616516113281,
-            "altitude_above_ground": 17.525405883789062
+            "altitude_above_ground": 17.525405883789062,
+            "countermeasures": {
+              "decoys": 38,
+              "noise": 18
+            },
+            "power": {
+              "main": true,
+              "thrusters": true,
+              "weapons": true,
+              "shields": false
+            },
+            "has_lights_on": false,
+            "is_decoupled": false,
+            "master_mode_lamp": 2
           }
         },
         "wallet_balance": {
@@ -327,6 +366,534 @@
         },
         "ship_status": {
           "vehicle": null
+        },
+        "wallet_balance": {
+          "balance": 4961522
+        }
+      }
+    },
+    {
+      "description": "Seated in the remote turret seat: no counts of the countermeasures",
+      "frame": "GrMBErABChlBRUdTX1RpYnVyb25fOTQyMzg5MjMzMjA5EgxBRUdTX1RpYnVyb24gAToUCAEQBhgCIAEoAjACOAFAAUgBUAFCXQoECAEQAxI9CgQIARABEgIIARoECAEQASIAKgAwAToAQgIIAUoCCAFSBAgBEAFaBAgBEAGCAQQIARABiAEBkgEECAEQARoWKgUdAACAPzX//39/PVYzB0FNUZmZP0oOCAEYASABKAE4AUABSAEiRAoEGAEwASI0CixCRUhSX0JhbGxpc3RpY0Nhbm5vbl9TN19UaWJ1cm9uXzk0MjM4OTIzMzM2MBABGAEgASoCCAEqAggCMpYBCksKCg3y9sdCFQAAyEISCg0AAIA/FQAAgD8aCg0AAMhCFQAAyEIiCg0AAMhCFQAAyEIqCg0AABJCFQAAyEI9TjdvQkUyC4A/TQEAgD8SPggDEAMaM0FFR1NfVGlidXJvbl9TQ0l0ZW1fUmVtb3RlX1R1cnJldF9TZWF0Xzk0MjM4OTIzMzIyMCDy6a4CGgcN/f+nQRgBQgA=",
+      "expected": {
+        "player_vitals": {
+          "health": {
+            "current": 99.98231506347656,
+            "maximum": 100.0
+          },
+          "oxygen": {
+            "current": 1.0,
+            "maximum": 1.0
+          },
+          "hunger": {
+            "current": 100.0,
+            "maximum": 100.0
+          },
+          "thirst": {
+            "current": 100.0,
+            "maximum": 100.0
+          },
+          "body_temperature": 36.5,
+          "heart_rate": 59.80400848388672,
+          "gravity": 1.0003416538238525,
+          "pressure": 1.0000001192092896,
+          "locomotion": 3,
+          "crew_role": 3,
+          "seat_name": "AEGS_Tiburon_SCItem_Remote_Turret_Seat",
+          "outside_temperature": 20.9999942779541,
+          "has_breathable_air": true
+        },
+        "ship_status": {
+          "vehicle": {
+            "class_name": "AEGS_Tiburon",
+            "speed": 0,
+            "hydrogen_fuel": 0,
+            "boost_capacity": 1.0,
+            "g_load": 0,
+            "altitude_above_ground": 8.450033187866211,
+            "countermeasures": null,
+            "power": {
+              "main": true,
+              "thrusters": false,
+              "weapons": true,
+              "shields": true
+            },
+            "has_lights_on": false,
+            "is_decoupled": false,
+            "master_mode_lamp": 2
+          }
+        },
+        "wallet_balance": {
+          "balance": 4961522
+        }
+      }
+    },
+    {
+      "description": "Pilot seat after launches of decoys and noise",
+      "frame": "Gt4BEtsBChlBRUdTX1RpYnVyb25fOTQyMzg5MjMzMjA5EgxBRUdTX1RpYnVyb24gAToUCAEQARgBIAEoAjACOAFAAUgBUAFChwEKBBADGAMSRwoECAEQARIECAEQARoECAEQASIAKgAwAToAQgIIAUoCCAFSBAgBEAFaBAgBEAFgAWgBcAF4AYIBBAgBEAGIAQGSAQQIARABGjYNhRQtOhV9Gn8/IgoNMwuAPxVF8YpAKgUdAACAPzX//39/PfPwQEFFtrKItE1RmZk/VfX/s0NKDggBEAEYASABOAFAAUgBIj8KBhgBMAFAASIpCiNIUlNUX0xhc2VyQmVhbV9UaWJ1cm9uXzk0MjM4OTIzMzM4MBABIAEqBAgBECAqBAgCEBQykAEKSwoKDfL2x0IVAADIQhIKDQAAgD8VAACAPxoKDQAAyEIVAADIQiIKDQAAyEIVAADIQioKDQAAEkIVAADIQj0KBnFCRTILgD9NAACAPxI4CAMQARotQUVHU19UaWJ1cm9uX1NlYXREYXNoYm9hcmRfUGlsb3RfOTQyMzg5MjMzMjc4IPLprgIaBw39/6dBGAE=",
+      "expected": {
+        "player_vitals": {
+          "health": {
+            "current": 99.98231506347656,
+            "maximum": 100.0
+          },
+          "oxygen": {
+            "current": 1.0,
+            "maximum": 1.0
+          },
+          "hunger": {
+            "current": 100.0,
+            "maximum": 100.0
+          },
+          "thirst": {
+            "current": 100.0,
+            "maximum": 100.0
+          },
+          "body_temperature": 36.5,
+          "heart_rate": 60.255897521972656,
+          "gravity": 1.0003416538238525,
+          "pressure": 1.0,
+          "locomotion": 3,
+          "crew_role": 1,
+          "seat_name": "AEGS_Tiburon_SeatDashboard_Pilot",
+          "outside_temperature": 20.9999942779541,
+          "has_breathable_air": true
+        },
+        "ship_status": {
+          "vehicle": {
+            "class_name": "AEGS_Tiburon",
+            "speed": 0.0006602483917959034,
+            "hydrogen_fuel": 0.9964979290962219,
+            "boost_capacity": 1.0,
+            "g_load": 1.000341773033142,
+            "altitude_above_ground": 12.058825492858887,
+            "countermeasures": {
+              "decoys": 32,
+              "noise": 20
+            },
+            "power": {
+              "main": true,
+              "thrusters": true,
+              "weapons": true,
+              "shields": true
+            },
+            "has_lights_on": false,
+            "is_decoupled": false,
+            "master_mode_lamp": 2
+          }
+        },
+        "wallet_balance": {
+          "balance": 4961522
+        }
+      }
+    },
+    {
+      "description": "Pilot seat with the shields off",
+      "frame": "GtoBEtcBChlBRUdTX1RpYnVyb25fOTQyMzg5MjMzMjA5EgxBRUdTX1RpYnVyb24gAToUCAEQARgBIAIoAjACOAFAAUgBUAFChwEKBBADGAMSRwoECAEQARIECAEQARoECAEQASIAKgAwAToAQgIIAUoCCAFSBAgBEAFaBAgBEAFgAWgBcAF4AYIBBAgBEAGIAQGSAQQIARABGjYN7jyDOBVDdXg/IgoNMwuAPxVF8YpAKgUdAACAPzX//39/Pfo5QUFFjnU2NU1RmZk/VfX/s0NKCggBEAEYASABOAEiPwoGGAEwAUABIikKI0hSU1RfTGFzZXJCZWFtX1RpYnVyb25fOTQyMzg5MjMzMzgwEAEgASoECAEQICoECAIQFDKQAQpLCgoN8vbHQhUAAMhCEgoNAACAPxUAAIA/GgoNAADIQhUAAMhCIgoNAADIQhUAAMhCKgoNAAASQhUAAMhCPcJNa0JFMguAP03GAYA/EjgIAxABGi1BRUdTX1RpYnVyb25fU2VhdERhc2hib2FyZF9QaWxvdF85NDIzODkyMzMyNzgg8umuAhoHDekNqEEYAQ==",
+      "expected": {
+        "player_vitals": {
+          "health": {
+            "current": 99.98231506347656,
+            "maximum": 100.0
+          },
+          "oxygen": {
+            "current": 1.0,
+            "maximum": 1.0
+          },
+          "hunger": {
+            "current": 100.0,
+            "maximum": 100.0
+          },
+          "thirst": {
+            "current": 100.0,
+            "maximum": 100.0
+          },
+          "body_temperature": 36.5,
+          "heart_rate": 58.82593536376953,
+          "gravity": 1.0003416538238525,
+          "pressure": 1.000054121017456,
+          "locomotion": 3,
+          "crew_role": 1,
+          "seat_name": "AEGS_Tiburon_SeatDashboard_Pilot",
+          "outside_temperature": 21.006792068481445,
+          "has_breathable_air": true
+        },
+        "ship_status": {
+          "vehicle": {
+            "class_name": "AEGS_Tiburon",
+            "speed": 6.257915811147541e-05,
+            "hydrogen_fuel": 0.9705392718315125,
+            "boost_capacity": 1.0,
+            "g_load": 1.000341773033142,
+            "altitude_above_ground": 12.076654434204102,
+            "countermeasures": {
+              "decoys": 32,
+              "noise": 20
+            },
+            "power": {
+              "main": true,
+              "thrusters": true,
+              "weapons": true,
+              "shields": false
+            },
+            "has_lights_on": false,
+            "is_decoupled": false,
+            "master_mode_lamp": 2
+          }
+        },
+        "wallet_balance": {
+          "balance": 4961522
+        }
+      }
+    },
+    {
+      "description": "Pilot seat with the thrusters off",
+      "frame": "GswBEskBChlBRUdTX1RpYnVyb25fOTQyMzg5MjMzMjA5EgxBRUdTX1RpYnVyb24gAToUCAEQARgCIAEoAjACOAFAAUgBUAFCeAoGCAEQAxgDEkUKBAgBEAESAggBGgQIARABIgAqADABOgBCAggBSgIIAVIECAEQAVoECAEQAWABaAFwAXgBggEECAEQAYgBAZIBBAgBEAEaJw2w6ow7IgAqBR0AAIA/Nf//f389pTcHQUWw6oy7TVGZmT9V9/+zQ0oMCAEYASABOAFAAUgBIj8KBhgBMAFAASIpCiNIUlNUX0xhc2VyQmVhbV9UaWJ1cm9uXzk0MjM4OTIzMzM4MBABIAEqBAgBECAqBAgCEBQykAEKSwoKDfL2x0IVAADIQhIKDQAAgD8VAACAPxoKDQAAyEIVAADIQiIKDQAAyEIVAADIQioKDQAAEkIVAADIQj1yBnBCRTILgD9NxgGAPxI4CAMQARotQUVHU19UaWJ1cm9uX1NlYXREYXNoYm9hcmRfUGlsb3RfOTQyMzg5MjMzMjc4IPLprgIaBw3pDahBGAE=",
+      "expected": {
+        "player_vitals": {
+          "health": {
+            "current": 99.98231506347656,
+            "maximum": 100.0
+          },
+          "oxygen": {
+            "current": 1.0,
+            "maximum": 1.0
+          },
+          "hunger": {
+            "current": 100.0,
+            "maximum": 100.0
+          },
+          "thirst": {
+            "current": 100.0,
+            "maximum": 100.0
+          },
+          "body_temperature": 36.5,
+          "heart_rate": 60.00629425048828,
+          "gravity": 1.0003416538238525,
+          "pressure": 1.000054121017456,
+          "locomotion": 3,
+          "crew_role": 1,
+          "seat_name": "AEGS_Tiburon_SeatDashboard_Pilot",
+          "outside_temperature": 21.006792068481445,
+          "has_breathable_air": true
+        },
+        "ship_status": {
+          "vehicle": {
+            "class_name": "AEGS_Tiburon",
+            "speed": 0.004300437867641449,
+            "hydrogen_fuel": 0,
+            "boost_capacity": 1.0,
+            "g_load": 0,
+            "altitude_above_ground": 8.451085090637207,
+            "countermeasures": {
+              "decoys": 32,
+              "noise": 20
+            },
+            "power": {
+              "main": true,
+              "thrusters": false,
+              "weapons": true,
+              "shields": true
+            },
+            "has_lights_on": false,
+            "is_decoupled": false,
+            "master_mode_lamp": 2
+          }
+        },
+        "wallet_balance": {
+          "balance": 4961522
+        }
+      }
+    },
+    {
+      "description": "Pilot seat with the weapons off",
+      "frame": "GtkBEtYBChlBRUdTX1RpYnVyb25fOTQyMzg5MjMzMjA5EgxBRUdTX1RpYnVyb24gAToUCAEQAhgBIAEoAjACOAFAAUgBUAFChAEKBggBEAMYAxJHCgQIARABEgQIARABGgQIARABIgAqADABOgBCAggBSgIIAVIECAEQAVoECAEQAWABaAFwAXgBggEECAEQAYgBAZIBBAgBEAEaMQ1QNgk1FbUSeD8iBRVF8YpAKgUdAACAPzX//39/PYczB0FFUDYJNU1RmZk/Vff/s0NKDAgBEAEgATgBQAFIASI9CgYYATABQAEiJwojSFJTVF9MYXNlckJlYW1fVGlidXJvbl85NDIzODkyMzMzODAgASoECAEQICoECAIQFDKQAQpLCgoN8vbHQhUAAMhCEgoNAACAPxUAAIA/GgoNAADIQhUAAMhCIgoNAADIQhUAAMhCKgoNAAASQhUAAMhCPUo2cUJFMguAP03GAYA/EjgIAxABGi1BRUdTX1RpYnVyb25fU2VhdERhc2hib2FyZF9QaWxvdF85NDIzODkyMzMyNzgg8umuAhoHDekNqEEYAQ==",
+      "expected": {
+        "player_vitals": {
+          "health": {
+            "current": 99.98231506347656,
+            "maximum": 100.0
+          },
+          "oxygen": {
+            "current": 1.0,
+            "maximum": 1.0
+          },
+          "hunger": {
+            "current": 100.0,
+            "maximum": 100.0
+          },
+          "thirst": {
+            "current": 100.0,
+            "maximum": 100.0
+          },
+          "body_temperature": 36.5,
+          "heart_rate": 60.303016662597656,
+          "gravity": 1.0003416538238525,
+          "pressure": 1.000054121017456,
+          "locomotion": 3,
+          "crew_role": 1,
+          "seat_name": "AEGS_Tiburon_SeatDashboard_Pilot",
+          "outside_temperature": 21.006792068481445,
+          "has_breathable_air": true
+        },
+        "ship_status": {
+          "vehicle": {
+            "class_name": "AEGS_Tiburon",
+            "speed": 5.111551217851229e-07,
+            "hydrogen_fuel": 0.9690354466438293,
+            "boost_capacity": 1.0,
+            "g_load": 0,
+            "altitude_above_ground": 8.450079917907715,
+            "countermeasures": {
+              "decoys": 32,
+              "noise": 20
+            },
+            "power": {
+              "main": true,
+              "thrusters": true,
+              "weapons": false,
+              "shields": true
+            },
+            "has_lights_on": false,
+            "is_decoupled": false,
+            "master_mode_lamp": 2
+          }
+        },
+        "wallet_balance": {
+          "balance": 4961522
+        }
+      }
+    },
+    {
+      "description": "Pilot seat with the lights on",
+      "frame": "Gt0BEtoBChlBRUdTX1RpYnVyb25fOTQyMzg5MjMzMjA5EgxBRUdTX1RpYnVyb24gASgBOhQIARABGAEgASgCMAI4AUABSAFQAUKEAQoGCAEQAxgDEkcKBAgBEAESBAgBEAEaBAgBEAEiACoAMAE6AEICCAFKAggBUgQIARABWgQIARABYAFoAXABeAGCAQQIARABiAEBkgEECAEQARoxDaNH8DMVqfZ3PyIFFUXxikAqBR0AAIA/Nf//f389hzMHQUW2RvAzTVGZmT9V9/+zQ0oOCAEQARgBIAE4AUABSAEiPwoGGAEwAUABIikKI0hSU1RfTGFzZXJCZWFtX1RpYnVyb25fOTQyMzg5MjMzMzgwEAEgASoECAEQICoECAIQFDKQAQpLCgoN8vbHQhUAAMhCEgoNAACAPxUAAIA/GgoNAADIQhUAAMhCIgoNAADIQhUAAMhCKgoNAAASQhUAAMhCPaefdEJFMguAP03GAYA/EjgIAxABGi1BRUdTX1RpYnVyb25fU2VhdERhc2hib2FyZF9QaWxvdF85NDIzODkyMzMyNzgg8umuAhoHDekNqEEYAQ==",
+      "expected": {
+        "player_vitals": {
+          "health": {
+            "current": 99.98231506347656,
+            "maximum": 100.0
+          },
+          "oxygen": {
+            "current": 1.0,
+            "maximum": 1.0
+          },
+          "hunger": {
+            "current": 100.0,
+            "maximum": 100.0
+          },
+          "thirst": {
+            "current": 100.0,
+            "maximum": 100.0
+          },
+          "body_temperature": 36.5,
+          "heart_rate": 61.15591049194336,
+          "gravity": 1.0003416538238525,
+          "pressure": 1.000054121017456,
+          "locomotion": 3,
+          "crew_role": 1,
+          "seat_name": "AEGS_Tiburon_SeatDashboard_Pilot",
+          "outside_temperature": 21.006792068481445,
+          "has_breathable_air": true
+        },
+        "ship_status": {
+          "vehicle": {
+            "class_name": "AEGS_Tiburon",
+            "speed": 1.1188901538616847e-07,
+            "hydrogen_fuel": 0.968607485294342,
+            "boost_capacity": 1.0,
+            "g_load": 0,
+            "altitude_above_ground": 8.450079917907715,
+            "countermeasures": {
+              "decoys": 32,
+              "noise": 20
+            },
+            "power": {
+              "main": true,
+              "thrusters": true,
+              "weapons": true,
+              "shields": true
+            },
+            "has_lights_on": true,
+            "is_decoupled": false,
+            "master_mode_lamp": 2
+          }
+        },
+        "wallet_balance": {
+          "balance": 4961522
+        }
+      }
+    },
+    {
+      "description": "Pilot seat in decoupled mode",
+      "frame": "GtcBEtQBChlBRUdTX1RpYnVyb25fOTQyMzg5MjMzMjA5EgxBRUdTX1RpYnVyb24gAToUCAEQARgBIAEoAjACOAFAAUgBUAFCgAEKBggBEAMYAxJDCgASBAgBEAEaBAgBEAEiACoAMAE6AEICCAFKAggBUgQIARABWgQIARABYAFoAXABeAGCAQQIARABiAEBkgEECAEQARoxDXoQBDQVjNl3PyIFFUXxikAqBR0AAIA/Nf//f389hzMHQUXEDwS0TVGZmT9V9/+zQ0oOCAEQARgBIAE4AUABSAEiPwoGGAEwAUABIikKI0hSU1RfTGFzZXJCZWFtX1RpYnVyb25fOTQyMzg5MjMzMzgwEAEgASoECAEQICoECAIQFDKQAQpLCgoN8vbHQhUAAMhCEgoNAACAPxUAAIA/GgoNAADIQhUAAMhCIgoNAADIQhUAAMhCKgoNAAASQhUAAMhCPUr+ckJFMguAP03GAYA/EjgIAxABGi1BRUdTX1RpYnVyb25fU2VhdERhc2hib2FyZF9QaWxvdF85NDIzODkyMzMyNzgg8umuAhoHDekNqEEYAQ==",
+      "expected": {
+        "player_vitals": {
+          "health": {
+            "current": 99.98231506347656,
+            "maximum": 100.0
+          },
+          "oxygen": {
+            "current": 1.0,
+            "maximum": 1.0
+          },
+          "hunger": {
+            "current": 100.0,
+            "maximum": 100.0
+          },
+          "thirst": {
+            "current": 100.0,
+            "maximum": 100.0
+          },
+          "body_temperature": 36.5,
+          "heart_rate": 60.748329162597656,
+          "gravity": 1.0003416538238525,
+          "pressure": 1.000054121017456,
+          "locomotion": 3,
+          "crew_role": 1,
+          "seat_name": "AEGS_Tiburon_SeatDashboard_Pilot",
+          "outside_temperature": 21.006792068481445,
+          "has_breathable_air": true
+        },
+        "ship_status": {
+          "vehicle": {
+            "class_name": "AEGS_Tiburon",
+            "speed": 1.2299452123443189e-07,
+            "hydrogen_fuel": 0.968163251876831,
+            "boost_capacity": 1.0,
+            "g_load": 0,
+            "altitude_above_ground": 8.450079917907715,
+            "countermeasures": {
+              "decoys": 32,
+              "noise": 20
+            },
+            "power": {
+              "main": true,
+              "thrusters": true,
+              "weapons": true,
+              "shields": true
+            },
+            "has_lights_on": false,
+            "is_decoupled": true,
+            "master_mode_lamp": 2
+          }
+        },
+        "wallet_balance": {
+          "balance": 4961522
+        }
+      }
+    },
+    {
+      "description": "Pilot seat in NAV mode",
+      "frame": "GtcBEtQBChlBRUdTX1RpYnVyb25fOTQyMzg5MjMzMjA5EgxBRUdTX1RpYnVyb24gAToUCAEQBBgBIAIoAjABOAFAAUgBUAFChAEKBggBEAMYAxJHCgQIARABEgQIARABGgQIARABIgAqADABOgBCAggBSgIIAVIECAEQAVoECAEQAWABaAFwAXgBggEECAEQAYgBAZIBBAgBEAEaMQ2wSo02FRi0dz8iBRVF8YpAKgUdAACAPzX//39/PYczB0FFsEqNtk1RmZk/Vff/s0NKCggBEAEYASABOAEiPwoGGAEwAUABIikKI0hSU1RfTGFzZXJCZWFtX1RpYnVyb25fOTQyMzg5MjMzMzgwEAEgASoECAEQICoECAIQFDKQAQpLCgoN8vbHQhUAAMhCEgoNAACAPxUAAIA/GgoNAADIQhUAAMhCIgoNAADIQhUAAMhCKgoNAAASQhUAAMhCPeLNbEJFMguAP03GAYA/EjgIAxABGi1BRUdTX1RpYnVyb25fU2VhdERhc2hib2FyZF9QaWxvdF85NDIzODkyMzMyNzgg8umuAhoHDekNqEEYAQ==",
+      "expected": {
+        "player_vitals": {
+          "health": {
+            "current": 99.98231506347656,
+            "maximum": 100.0
+          },
+          "oxygen": {
+            "current": 1.0,
+            "maximum": 1.0
+          },
+          "hunger": {
+            "current": 100.0,
+            "maximum": 100.0
+          },
+          "thirst": {
+            "current": 100.0,
+            "maximum": 100.0
+          },
+          "body_temperature": 36.5,
+          "heart_rate": 59.20105743408203,
+          "gravity": 1.0003416538238525,
+          "pressure": 1.000054121017456,
+          "locomotion": 3,
+          "crew_role": 1,
+          "seat_name": "AEGS_Tiburon_SeatDashboard_Pilot",
+          "outside_temperature": 21.006792068481445,
+          "has_breathable_air": true
+        },
+        "ship_status": {
+          "vehicle": {
+            "class_name": "AEGS_Tiburon",
+            "speed": 4.210822226013988e-06,
+            "hydrogen_fuel": 0.9675917625427246,
+            "boost_capacity": 1.0,
+            "g_load": 0,
+            "altitude_above_ground": 8.450079917907715,
+            "countermeasures": {
+              "decoys": 32,
+              "noise": 20
+            },
+            "power": {
+              "main": true,
+              "thrusters": true,
+              "weapons": true,
+              "shields": false
+            },
+            "has_lights_on": false,
+            "is_decoupled": false,
+            "master_mode_lamp": 1
+          }
+        },
+        "wallet_balance": {
+          "balance": 4961522
+        }
+      }
+    },
+    {
+      "description": "Pilot seat with the main power off",
+      "frame": "GsIBEr8BChlBRUdTX1RpYnVyb25fOTQyMzg5MjMzMjA5EgxBRUdTX1RpYnVyb24gAToUCAEQAhgCIAIoAjACOAJAAUgBUAFCeAoGCAEQAxgDEkUKBAgBEAESAggBGgQIARABIgAqADABOgBCAggBSgIIAVIECAEQAVoECAEQAWABaAFwAXgBggEECAEQAYgBAZIBBAgBEAEaJw2yOBwzIgAqBR0AAIA/Nf//f389hzMHQUXVMRyzTVGZmT9V9/+zQ0oCGAEiPQoGGAEwAUABIicKI0hSU1RfTGFzZXJCZWFtX1RpYnVyb25fOTQyMzg5MjMzMzgwIAEqBAgBECAqBAgCEBQykAEKSwoKDfL2x0IVAADIQhIKDQAAgD8VAACAPxoKDQAAyEIVAADIQiIKDQAAyEIVAADIQioKDQAAEkIVAADIQj0Tr3NCRTILgD9NxgGAPxI4CAMQARotQUVHU19UaWJ1cm9uX1NlYXREYXNoYm9hcmRfUGlsb3RfOTQyMzg5MjMzMjc4IPLprgIaBw3pDahBGAE=",
+      "expected": {
+        "player_vitals": {
+          "health": {
+            "current": 99.98231506347656,
+            "maximum": 100.0
+          },
+          "oxygen": {
+            "current": 1.0,
+            "maximum": 1.0
+          },
+          "hunger": {
+            "current": 100.0,
+            "maximum": 100.0
+          },
+          "thirst": {
+            "current": 100.0,
+            "maximum": 100.0
+          },
+          "body_temperature": 36.5,
+          "heart_rate": 60.92097091674805,
+          "gravity": 1.0003416538238525,
+          "pressure": 1.000054121017456,
+          "locomotion": 3,
+          "crew_role": 1,
+          "seat_name": "AEGS_Tiburon_SeatDashboard_Pilot",
+          "outside_temperature": 21.006792068481445,
+          "has_breathable_air": true
+        },
+        "ship_status": {
+          "vehicle": {
+            "class_name": "AEGS_Tiburon",
+            "speed": 3.637314449633777e-08,
+            "hydrogen_fuel": 0,
+            "boost_capacity": 1.0,
+            "g_load": 0,
+            "altitude_above_ground": 8.450079917907715,
+            "countermeasures": {
+              "decoys": 32,
+              "noise": 20
+            },
+            "power": {
+              "main": false,
+              "thrusters": false,
+              "weapons": true,
+              "shields": false
+            },
+            "has_lights_on": false,
+            "is_decoupled": false,
+            "master_mode_lamp": 2
+          }
         },
         "wallet_balance": {
           "balance": 4961522

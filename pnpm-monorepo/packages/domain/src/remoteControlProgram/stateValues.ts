@@ -52,6 +52,19 @@ export enum GameLocomotion {
   Seated = 3,
 }
 
+/**
+ * The values of the lamp of the master mode of the vehicle. The gRPC
+ * interface has no field for the master mode: the lamp follows it. The
+ * recordings show only these two values. The schema accepts each value.
+ */
+export enum GameMasterModeLamp {
+  Nav = 1,
+  Scm = 2,
+}
+
+/** The number of countermeasures that are left. The recordings show 50 decoys and 24 noise. */
+const countermeasureCountSchema = z.int32().min(0).max(10_000);
+
 export const playerVitalsValueSchema = z.object({
   health: statSchema,
   /** The oxygen of the suit, a ratio of the maximum 1 */
@@ -101,6 +114,28 @@ export const shipStatusValueSchema = z.object({
       g_load: z.number().min(0).max(100_000),
       /** In m. Null in space, where the game gives no ground. */
       altitude_above_ground: z.number().min(0).max(1_000_000_000).nullable(),
+      /**
+       * The countermeasures that are left. Null when the seat of the player
+       * does not control them: the gRPC interface gives no count in such a
+       * seat (for example a turret), which is the same as 0.
+       */
+      countermeasures: z
+        .object({
+          decoys: countermeasureCountSchema,
+          noise: countermeasureCountSchema,
+        })
+        .nullable(),
+      /** The power of the vehicle and of its systems */
+      power: z.object({
+        main: z.boolean(),
+        thrusters: z.boolean(),
+        weapons: z.boolean(),
+        shields: z.boolean(),
+      }),
+      has_lights_on: z.boolean(),
+      is_decoupled: z.boolean(),
+      /** A raw value (see `GameMasterModeLamp`) */
+      master_mode_lamp: gameEnumSchema,
     })
     .nullable(),
 });

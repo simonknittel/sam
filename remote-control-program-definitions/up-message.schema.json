@@ -765,6 +765,66 @@
                                         "type": "null"
                                       }
                                     ]
+                                  },
+                                  "countermeasures": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "decoys": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 10000
+                                          },
+                                          "noise": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 10000
+                                          }
+                                        },
+                                        "required": [
+                                          "decoys",
+                                          "noise"
+                                        ]
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "power": {
+                                    "type": "object",
+                                    "properties": {
+                                      "main": {
+                                        "type": "boolean"
+                                      },
+                                      "thrusters": {
+                                        "type": "boolean"
+                                      },
+                                      "weapons": {
+                                        "type": "boolean"
+                                      },
+                                      "shields": {
+                                        "type": "boolean"
+                                      }
+                                    },
+                                    "required": [
+                                      "main",
+                                      "thrusters",
+                                      "weapons",
+                                      "shields"
+                                    ]
+                                  },
+                                  "has_lights_on": {
+                                    "type": "boolean"
+                                  },
+                                  "is_decoupled": {
+                                    "type": "boolean"
+                                  },
+                                  "master_mode_lamp": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 1000
                                   }
                                 },
                                 "required": [
@@ -773,7 +833,12 @@
                                   "hydrogen_fuel",
                                   "boost_capacity",
                                   "g_load",
-                                  "altitude_above_ground"
+                                  "altitude_above_ground",
+                                  "countermeasures",
+                                  "power",
+                                  "has_lights_on",
+                                  "is_decoupled",
+                                  "master_mode_lamp"
                                 ]
                               },
                               {

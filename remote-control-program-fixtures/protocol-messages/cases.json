@@ -723,7 +723,20 @@
                   "hydrogen_fuel": 0.9292,
                   "boost_capacity": 0.7422,
                   "g_load": 2.09,
-                  "altitude_above_ground": null
+                  "altitude_above_ground": null,
+                  "countermeasures": {
+                    "decoys": 50,
+                    "noise": 24
+                  },
+                  "power": {
+                    "main": true,
+                    "thrusters": true,
+                    "weapons": true,
+                    "shields": false
+                  },
+                  "has_lights_on": false,
+                  "is_decoupled": false,
+                  "master_mode_lamp": 1
                 }
               }
             },
@@ -1000,7 +1013,20 @@
                   "speed": 271.9,
                   "hydrogen_fuel": 0.9292,
                   "boost_capacity": 0.7422,
-                  "g_load": 2.09
+                  "g_load": 2.09,
+                  "countermeasures": {
+                    "decoys": 50,
+                    "noise": 24
+                  },
+                  "power": {
+                    "main": true,
+                    "thrusters": true,
+                    "weapons": true,
+                    "shields": false
+                  },
+                  "has_lights_on": false,
+                  "is_decoupled": false,
+                  "master_mode_lamp": 1
                 }
               }
             }

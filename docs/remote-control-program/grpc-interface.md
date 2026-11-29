@@ -134,7 +134,7 @@ The decode of the recordings of 2026-11-29 without definitions: the paths are fi
 | `6.1.8` | float | Gravity (1.0) |
 | `6.1.9` | float | Pressure (1.0; 0.44 outside) |
 | `6.2.1` | enum | Locomotion: 1 on foot, 3 seated |
-| `6.2.2` | enum | Crew role: 1 in the pilot seat of a powered ship |
+| `6.2.2` | enum | Crew role: 1 in the pilot seat, 3 in the remote turret seat |
 | `6.2.3` | text | Seat name with an entity id, for example `AEGS_Tiburon_SeatDashboard_Pilot_<id>` |
 | `6.2.4` | integer | Wallet balance in aUEC (falls after a repair, a restock and a refuel) |
 | `6.3.1` | float | Outside temperature in °C (21; 9.1 outside) |
@@ -149,11 +149,23 @@ The decode of the recordings of 2026-11-29 without definitions: the paths are fi
 | `3.2.8.3.8` | float | Probably the vertical speed in m/s (absent in space) |
 | `3.2.8.3.9` | float | Probably the air density (1.2 in the hangar, approximately 0.01 in space) |
 | `3.2.8.3.10` | float | Probably the heading in degrees |
-| `3.2.4`, `3.2.5`, `3.2.7.*`, `3.2.8.1.*`, `3.2.8.2.*`, `3.2.9.*` | enums and flags | The lamps (`3.2.7.8` follows the landing gear), the master mode and the power (`3.2.9.8` and `3.2.9.9` are off in NAV mode and with the shields off). The meaning of each value is not clear. |
-| `4` | message | Weapons: settings, the weapon with an entity id, and the countermeasures with their counts (for example 50 and 24, refilled by a restock) |
-| `5.1.1` | enum | One event (value 4) each time the vehicle part disappears |
+| `3.2.5` | flag | Lights on |
+| `3.2.8.2.1.1` | flag | Coupled flight. Absent (with `3.2.8.2.1.2`) in decoupled mode. |
+| `3.2.9.1` | flag | Main power of the vehicle |
+| `3.2.9.2` | flag | Power of the thrusters. Without it, the g-load (`3.2.8.3.4`) is absent. |
+| `3.2.9.3` | flag | Power of the weapons |
+| `3.2.9.8`, `3.2.9.9` | flags | Power of the shields. Both are off with the shields off and in NAV mode. |
+| `3.2.9.4`, `3.2.9.5`, `3.2.9.7` | flags | Off after the main power off. The systems are not clear. |
+| `3.2.7.6` | enum | The lamp of the master mode: 2 in SCM, 1 in NAV |
+| `3.2.7.2`, `3.2.7.3`, `3.2.7.4`, `3.2.7.8` | enums | The lamps of the weapons, the thrusters, the shields and the landing gear (1 normal, 2 off, 6 while it changes, 4 not clear) |
+| `3.2.4`, `3.2.7.*` (the others), `3.2.8.1.*`, `3.2.8.2.*` (the others) | enums and flags | The meaning of each value is not clear. |
+| `4.4.1` | text | The weapon of the seat with an entity id, for example `HRST_LaserBeam_Tiburon_<id>` in the pilot seat and `BEHR_BallisticCannon_S7_Tiburon_<id>` in the turret |
+| `4.4.2` | flag | The weapon has power (off with the power of the weapons) |
+| `4.4.3` | flag | Only with the ballistic cannon. Not clear. |
+| `4.5[n].1` / `4.5[n].2` | enum / integer | The countermeasures: type 1 decoys, type 2 noise, with the count that is left (each launch takes 2). Only the pilot seat has the counts. In the turret, the types come without a count. |
+| `5.1.1` | enum | An event: 3 when the vehicle part appears for the seat of the player, 4 when it disappears |
 
-LIVE 4.10.3 gives no hull health, no shield values, no manufacturer (`3.2.3` is always absent), no doors (`3.2.6` is always absent) and no quantum fuel. No field changed during the collisions with the shields off.
+LIVE 4.10.3 gives no hull health, no health of the components, no shield values, no power distribution, no ammunition (no field changed while the laser and the ballistic cannon fired), no manufacturer (`3.2.3` is always absent), no doors (`3.2.6` is always absent), no quantum fuel and no location (also not inside a vehicle without a seat). No field changed during the collisions with the shields off.
 
 #### Values of the PTU 5.0
 
@@ -258,5 +270,6 @@ Only CIG can answer these questions:
 | 2026-11-29 | LIVE 4.10.201.48085, build 13220821 | `ListTriggerableActions` | `UNIMPLEMENTED` (status 12) |
 | 2026-11-29 | LIVE 4.10.201.48085, build 13220821 | `TelemetryStream` with two clients at the same time | Both got the full stream, `Game.log` showed `total=2` |
 | 2026-11-29 | LIVE 4.10.201.48085, build 13220821 | `TelemetryStream` for 15 minutes in a ship and on foot (see the [field map](#field-map-of-live-4103)) | 16 frames each second. A vehicle part without a hull health and without shield values. |
+| 2026-11-29 | LIVE 4.10.201.48085, build 13220821 | `TelemetryStream` inside the ship without a seat, in the turret, while firing and launching countermeasures, and with each system off and on | No location, no ammunition. The countermeasures, the power of the systems, the lights, the decoupled mode and the lamp of the master mode are in the frames. |
 
 The tests used Python with `grpcio` 1.71.0 and raw calls: the client sent and decoded the bytes of the protobuf wire format without generated code, because the server has no reflection. The tests of 2026-11-29 used no definitions of other sources: the recorder of the repository of the desktop companion wrote each message, and a decoder of the wire format read them.
