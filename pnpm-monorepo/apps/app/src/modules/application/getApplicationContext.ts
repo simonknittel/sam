@@ -142,6 +142,8 @@ const createApplicationContext = (): ApplicationContext => ({
     : null,
   // The app verifies the connection tokens with its own signing key
   connectionTokenVerificationKey: null,
+  // Only the relay service publishes states
+  stateUploadMemory: null,
 });
 
 /**

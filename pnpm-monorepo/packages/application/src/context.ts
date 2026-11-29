@@ -15,6 +15,7 @@ import type { ClientMetadataFetcher } from "./ports/clientMetadata.js";
 import type { EmailRequester } from "./ports/email.js";
 import type { ImageReader } from "./ports/images.js";
 import type { FileStorage } from "./ports/storage.js";
+import type { StateUploadMemory } from "./remoteControlProgram/states/stateUploadMemory.js";
 
 export * from "./ports/changelog.js";
 export * from "./ports/clientMetadata.js";
@@ -303,6 +304,12 @@ export interface ApplicationContext {
    * cases verify with the public key of `signingKey`.
    */
   readonly connectionTokenVerificationKey: JWTVerifyGetKey | null;
+  /**
+   * The memory of the times of the current states for `publishStateValues()`.
+   * Only the relay service has it: it writes the current states in one
+   * process. Null: each upload reads the times from the database.
+   */
+  readonly stateUploadMemory: StateUploadMemory | null;
   /** Permits client ids with plain HTTP on a loopback host (tests only) */
   readonly allowInsecureLoopbackClientIds: boolean;
 }

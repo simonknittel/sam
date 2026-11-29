@@ -3,12 +3,14 @@ import {
   AcknowledgementResult,
   announceContentSchema,
   CAPABILITY_CATALOG,
+  CapabilityId,
   CONNECTOR_CATALOG,
   isCapabilitySourceAnnounced,
   runtimeIdSchema,
   stateValuesContentSchema,
   type CurrentState,
   type StateCapabilityId,
+  type StateValue,
   type StateValuesContent,
 } from "@sam-monorepo/domain";
 import * as z from "zod";
@@ -19,6 +21,11 @@ import { withSpan } from "../../withSpan.js";
 import { RemoteControlProgramErrorMessage } from "../access/remoteControlProgramErrors.js";
 import { requireRemoteControlProgramUse } from "../access/remoteControlProgramPermissions.js";
 import { createStateHistoryRow } from "./stateHistory.js";
+import {
+  loadStateUploadTimes,
+  StateUploadMemory,
+  type StateUploadWrite,
+} from "./stateUploadMemory.js";
 
 export const publishStateValuesInputSchema = z.object({
   /** The runtime of the connection (`RuntimeConnection.runtimeId`) */
@@ -44,6 +51,22 @@ export type StateValuesRefusal =
   | AcknowledgementErrorCode.MessageNotValid
   | AcknowledgementErrorCode.CapabilityNotAnnounced;
 
+/** Why the relay ignored a value of an accepted message */
+export enum IgnoredStateValueReason {
+  /**
+   * The current state of the runtime has a newer observation, for example
+   * after a late resend
+   */
+  Outdated = "outdated",
+  /** The seat name or the class name ends in an entity id of the game (decision 40) */
+  EntityId = "entity_id",
+}
+
+export interface IgnoredStateValue {
+  readonly capabilityId: StateCapabilityId;
+  readonly reason: IgnoredStateValueReason;
+}
+
 export type PublishStateValuesOutput =
   | {
       readonly result: AcknowledgementResult.Accepted;
@@ -51,11 +74,8 @@ export type PublishStateValuesOutput =
       readonly states: CurrentState[];
       /** The capabilities whose value also went into the history */
       readonly historyCapabilityIds: StateCapabilityId[];
-      /**
-       * The capabilities whose value the relay ignored, because the current
-       * state of the runtime has a newer observation
-       */
-      readonly outdatedCapabilityIds: StateCapabilityId[];
+      /** The values that changed nothing */
+      readonly ignoredValues: IgnoredStateValue[];
     }
   | {
       readonly result: AcknowledgementResult.Refused;
@@ -89,6 +109,55 @@ const findContentProblem = (
   return isAnnounced ? null : AcknowledgementErrorCode.CapabilityNotAnnounced;
 };
 
+/**
+ * An entity id of the game at the end of a name, for example
+ * `AEGS_Tiburon_942389233209`. The entity ids of the recordings have 12
+ * digits. A short number at the end can be a part of a name (for example an
+ * index `_01` or a year), thus the rule needs 6 digits or more.
+ */
+const TRAILING_ENTITY_ID = /_\d{6,}$/;
+
+/**
+ * The desktop companion sends each value within seconds of its observation.
+ * A time in the future or older than the stale time thus comes from a wrong
+ * clock of the machine, and the time of the arrival replaces it. A machine
+ * with a late clock still uploads its states, and the history gets the time
+ * of the relay instead of an old time.
+ */
+const getObservedAt = (
+  reportedObservedAt: Date,
+  now: Date,
+  staleAfterMilliseconds: number,
+) =>
+  reportedObservedAt > now ||
+  now.getTime() - reportedObservedAt.getTime() > staleAfterMilliseconds
+    ? now
+    : reportedObservedAt;
+
+/**
+ * The desktop companion removes the entity ids (decision 40). This check
+ * applies the rule also to a runtime that does not.
+ */
+const hasEntityId = (stateValue: StateValue): boolean => {
+  switch (stateValue.capability_id) {
+    case CapabilityId.PlayerVitals:
+      return TRAILING_ENTITY_ID.test(stateValue.value.seat_name ?? "");
+
+    case CapabilityId.ShipStatus:
+      return TRAILING_ENTITY_ID.test(
+        stateValue.value.vehicle?.class_name ?? "",
+      );
+
+    case CapabilityId.WalletBalance:
+      return false;
+
+    default:
+      throw new Error(
+        `Unknown state capability: ${JSON.stringify(stateValue satisfies never)}`,
+      );
+  }
+};
+
 const refuse = (errorCode: StateValuesRefusal): PublishStateValuesOutput => ({
   result: AcknowledgementResult.Refused,
   errorCode,
@@ -103,15 +172,23 @@ const refuse = (errorCode: StateValuesRefusal): PublishStateValuesOutput => ({
  * call.
  *
  * Each value replaces the current state of the owner, the capability, the
- * connector and the runtime. A value with an older observation than the
- * current state of the runtime changes nothing, for example a late resend.
- * A value also goes into the history when `historyIntervalMilliseconds` of
- * the capability passed since the last history row of the owner, the
- * capability and the connector (of all runtimes). The relay never changes or
- * deletes a history row.
+ * connector and the runtime. A value also goes into the history when
+ * `historyIntervalMilliseconds` of the capability passed since the last
+ * history row of the owner, the capability and the connector (of all
+ * runtimes). The relay never changes or deletes a history row.
+ *
+ * A value changes nothing (`IgnoredStateValueReason`) when its seat name or
+ * class name ends in an entity id, or when the current state of the runtime
+ * has a newer observation (for example a late resend). The message is still
+ * accepted: one `ack` cannot refuse one value of a message.
+ *
+ * The times of the current states come from `context.stateUploadMemory`.
+ * Without the memory, and for the first upload after a restart, the use case
+ * reads them from the database.
  *
  * The time of the arrival is `context.now()`, the time of the relay. It also
- * applies to the history interval. A time of the observation after it
+ * applies to the history interval and to the stale time. A time of the
+ * observation after it, or older than the stale time of the capability,
  * becomes the time of the arrival (see "Time" of
  * `docs/remote-control-program/README.md`).
  *
@@ -153,47 +230,62 @@ export const publishStateValues = (
       );
 
     const now = context.now();
-    const previousRows =
-      await context.prisma.remoteControlProgramCurrentState.findMany({
-        where: {
-          ownerId: citizen.id,
-          connectorId: content.connector_id,
-          capabilityId: {
-            in: content.values.map((value) => value.capability_id),
-          },
-        },
-        select: {
-          runtimeId: true,
-          capabilityId: true,
-          observedAt: true,
-          historyRecordedAt: true,
-        },
-      });
+    const ignoredValues: IgnoredStateValue[] = [];
+    const ignore = (
+      capabilityId: StateCapabilityId,
+      reason: IgnoredStateValueReason,
+    ) => {
+      ignoredValues.push({ capabilityId, reason });
+    };
 
-    const states: CurrentState[] = [];
-    const historyCapabilityIds: StateCapabilityId[] = [];
-    const outdatedCapabilityIds: StateCapabilityId[] = [];
-    const writes = content.values.flatMap((stateValue) => {
+    const acceptableValues = content.values.flatMap((stateValue) => {
       const { capability_id: capabilityId } = stateValue;
-      const capabilityRows = previousRows.filter(
-        (row) => row.capabilityId === capabilityId,
-      );
-      const ownRow = capabilityRows.find(
-        (row) => row.runtimeId === input.runtime_id,
-      );
-      const reportedObservedAt = new Date(stateValue.observed_at);
-      const observedAt = reportedObservedAt > now ? now : reportedObservedAt;
-      if (ownRow && ownRow.observedAt > observedAt) {
-        outdatedCapabilityIds.push(capabilityId);
+      if (hasEntityId(stateValue)) {
+        ignore(capabilityId, IgnoredStateValueReason.EntityId);
         return [];
       }
 
-      const historyTimes = capabilityRows.flatMap((row) =>
-        row.historyRecordedAt ? [row.historyRecordedAt.getTime()] : [],
+      const observedAt = getObservedAt(
+        new Date(stateValue.observed_at),
+        now,
+        CAPABILITY_CATALOG[capabilityId].staleAfterMilliseconds,
       );
+      return [{ stateValue, observedAt }];
+    });
+
+    const memory = context.stateUploadMemory ?? new StateUploadMemory();
+    const toKey = (capabilityId: StateCapabilityId) => ({
+      ownerId: citizen.id,
+      connectorId: content.connector_id,
+      capabilityId,
+    });
+    const timesByCapabilityId = await loadStateUploadTimes(context, memory, {
+      ownerId: citizen.id,
+      connectorId: content.connector_id,
+      capabilityIds: acceptableValues.map(
+        ({ stateValue }) => stateValue.capability_id,
+      ),
+    });
+
+    const states: CurrentState[] = [];
+    const historyCapabilityIds: StateCapabilityId[] = [];
+    const memoryWrites: {
+      readonly capabilityId: StateCapabilityId;
+      readonly write: StateUploadWrite;
+    }[] = [];
+    const writes = acceptableValues.flatMap(({ stateValue, observedAt }) => {
+      const { capability_id: capabilityId } = stateValue;
+      const times = timesByCapabilityId.get(capabilityId);
+      const ownObservedAt = times?.observedAtByRuntimeId.get(input.runtime_id);
+      if (ownObservedAt && ownObservedAt > observedAt) {
+        ignore(capabilityId, IgnoredStateValueReason.Outdated);
+        return [];
+      }
+
+      const lastHistoryRecordedAt = times?.historyRecordedAt ?? null;
       const isHistoryDue =
-        historyTimes.length === 0 ||
-        now.getTime() - Math.max(...historyTimes) >=
+        lastHistoryRecordedAt === null ||
+        now.getTime() - lastHistoryRecordedAt.getTime() >=
           CAPABILITY_CATALOG[capabilityId].historyIntervalMilliseconds;
 
       const rowContext = {
@@ -237,6 +329,14 @@ export const publishStateValues = (
         connector_id: content.connector_id,
         received_at: now.toISOString(),
       });
+      memoryWrites.push({
+        capabilityId,
+        write: {
+          runtimeId: input.runtime_id,
+          observedAt,
+          historyRecordedAt: isHistoryDue ? now : null,
+        },
+      });
       if (!isHistoryDue) return [currentStateWrite];
 
       historyCapabilityIds.push(capabilityId);
@@ -255,18 +355,29 @@ export const publishStateValues = (
       ];
     });
 
-    // The current state and its history row commit together. Thus after a failed write, the resend of the runtime finds the same history interval.
-    if (writes.length > 0) await context.prisma.$transaction(writes);
+    if (writes.length > 0) {
+      // The current state and its history row commit together. Thus after a failed write, the resend of the runtime finds the same history interval.
+      try {
+        await context.prisma.$transaction(writes);
+      } catch (error) {
+        for (const { capabilityId } of memoryWrites)
+          memory.forget(toKey(capabilityId));
+        throw error;
+      }
+      for (const { capabilityId, write } of memoryWrites)
+        memory.recordWrite(toKey(capabilityId), write);
+    }
     span.setAttributes({
       "remote_control_program.history_row_count": historyCapabilityIds.length,
-      "remote_control_program.outdated_value_count":
-        outdatedCapabilityIds.length,
+      "remote_control_program.ignored_value_reasons": ignoredValues.map(
+        (ignoredValue) => ignoredValue.reason,
+      ),
     });
 
     return {
       result: AcknowledgementResult.Accepted,
       states,
       historyCapabilityIds,
-      outdatedCapabilityIds,
+      ignoredValues,
     };
   });

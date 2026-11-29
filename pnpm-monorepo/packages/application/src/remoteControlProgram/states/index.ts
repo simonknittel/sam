@@ -3,8 +3,10 @@
  * and the snapshot of the consumers
  */
 export {
+  IgnoredStateValueReason,
   publishStateValues,
   publishStateValuesInputSchema,
+  type IgnoredStateValue,
   type PublishStateValuesInput,
   type PublishStateValuesOutput,
   type StateValuesRefusal,
@@ -14,3 +16,9 @@ export {
   readCurrentStatesInputSchema,
   type ReadCurrentStatesInput,
 } from "./readCurrentStates.js";
+export {
+  StateUploadMemory,
+  type StateUploadKey,
+  type StateUploadTimes,
+  type StateUploadWrite,
+} from "./stateUploadMemory.js";

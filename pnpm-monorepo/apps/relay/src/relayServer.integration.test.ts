@@ -128,8 +128,11 @@ const announce = async (
   expect(acknowledgement.result).toBe(AcknowledgementResult.Accepted);
 };
 
-/** The values of `player_vitals` and `ship_status` of the gRPC connector */
-const STATE_VALUES: StateValuesContent = {
+/**
+ * The values of `player_vitals` and `ship_status` of the gRPC connector,
+ * observed now: the relay ignores a value older than the stale time
+ */
+const createStateValues = (): StateValuesContent => ({
   connector_id: ConnectorId.Grpc,
   connector_version: CONNECTOR_CATALOG[ConnectorId.Grpc].version,
   values: [
@@ -137,7 +140,7 @@ const STATE_VALUES: StateValuesContent = {
       capability_id: CapabilityId.PlayerVitals,
       capability_version: PLAYER_VITALS_CAPABILITY.version,
       value: PLAYER_VITALS_VALUE,
-      observed_at: new Date(Date.UTC(2026, 10, 1, 12)).toISOString(),
+      observed_at: new Date().toISOString(),
       game_environment: "LIVE",
       game_build: null,
     },
@@ -145,15 +148,15 @@ const STATE_VALUES: StateValuesContent = {
       capability_id: CapabilityId.ShipStatus,
       capability_version: SHIP_STATUS_CAPABILITY.version,
       value: SHIP_STATUS_VALUE,
-      observed_at: new Date(Date.UTC(2026, 10, 1, 12)).toISOString(),
+      observed_at: new Date().toISOString(),
       game_environment: "LIVE",
       game_build: null,
     },
   ],
-};
+});
 
 const createStateValuesMessage = () =>
-  createUpMessage(UpMessageType.StateValues, STATE_VALUES);
+  createUpMessage(UpMessageType.StateValues, createStateValues());
 
 const upload = (client: TestClient, batch = BATCH) =>
   client.request(createUpMessage(UpMessageType.FeedEntries, batch));

@@ -46,6 +46,7 @@ import type { FeedEntryDelivery, StateDelivery } from "./delivery/index.js";
 import { MessageLane } from "./messageLane.js";
 import {
   FeedEntryResult,
+  getResultOfIgnoredValue,
   StateValueResult,
   UnexplainedCloseReason,
   UploadResult,
@@ -62,6 +63,7 @@ import {
   ONE_HOUR_MILLISECONDS,
   ONE_MINUTE_MILLISECONDS,
 } from "./time.js";
+import { STATE_UPLOAD_SPAN_NAME } from "./traceSampler.js";
 import { UploadCounts } from "./uploadCounts.js";
 
 /** The times of the relay service. The tests make them shorter. */
@@ -656,7 +658,7 @@ export class RelayConnection {
           this.#enqueue(this.#dataLane, message, () =>
             withSpan(
               this.#hub.context,
-              "handleRuntimeStateValues",
+              STATE_UPLOAD_SPAN_NAME,
               async (span) => {
                 span.setAttribute(
                   RUNTIME_ID_SPAN_ATTRIBUTE,
@@ -971,7 +973,8 @@ export class RelayConnection {
       output.states.map((state) => state.capability_id),
       StateValueResult.Stored,
     );
-    countValues(output.outdatedCapabilityIds, StateValueResult.Outdated);
+    for (const { capabilityId, reason } of output.ignoredValues)
+      countValues([capabilityId], getResultOfIgnoredValue(reason));
     for (const capabilityId of output.historyCapabilityIds)
       metrics.stateHistoryRows.add(1, { capability_id: capabilityId });
 

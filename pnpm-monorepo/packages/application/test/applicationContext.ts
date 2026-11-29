@@ -83,6 +83,7 @@ export const createTestApplicationContext = ({
     isRemoteControlProgramTurnedOff: async () => false,
     relay: null,
     connectionTokenVerificationKey: null,
+    stateUploadMemory: null,
     ...overrides,
   };
 

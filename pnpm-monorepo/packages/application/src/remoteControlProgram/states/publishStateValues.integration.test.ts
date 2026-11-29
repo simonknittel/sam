@@ -30,9 +30,11 @@ import {
 import { ForbiddenError } from "../../errors.js";
 import { RemoteControlProgramErrorMessage } from "../access/remoteControlProgramErrors.js";
 import {
+  IgnoredStateValueReason,
   publishStateValues,
   type PublishStateValuesInput,
 } from "./publishStateValues.js";
+import { StateUploadMemory } from "./stateUploadMemory.js";
 
 const RUNTIME_ID = "3f2b1c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
 const OTHER_RUNTIME_ID = "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d";
@@ -277,79 +279,128 @@ test("stores the current states and the first history rows with their context", 
       CapabilityId.ShipStatus,
       CapabilityId.WalletBalance,
     ],
-    outdatedCapabilityIds: [],
+    ignoredValues: [],
   });
 });
 
-test("replaces the current state at each upload, and writes a history row of an owner and a connector only after the history interval", async () => {
-  const owner = await createOwner();
-  const publishAt = (secondsAfterNow: number, input: PublishStateValuesInput) =>
-    publishStateValues(
-      createTestApplicationContext({
-        now: getTimeAfterNow(secondsAfterNow * 1_000),
-      }).context,
-      owner,
-      input,
+/** The database of the tests, which counts the reads of the current states */
+const createReadCountingDatabase = () => {
+  const counter = { readCount: 0 };
+  const countingPrisma = prisma.$extends({
+    query: {
+      remoteControlProgramCurrentState: {
+        findMany: ({ args, query }) => {
+          counter.readCount += 1;
+          return query(args);
+        },
+      },
+    },
+  }) as unknown as typeof prisma;
+
+  return { counter, countingPrisma };
+};
+
+test.each([
+  {
+    memoryKind: "without a memory",
+    createMemory: () => null,
+    // Each upload reads the current states
+    expectedReadCount: 5,
+  },
+  {
+    memoryKind: "with the memory of the relay service",
+    createMemory: () => new StateUploadMemory(),
+    // The first upload after each start of the relay service
+    expectedReadCount: 2,
+  },
+])(
+  "replaces the current state at each upload, and writes a history row of an owner and a connector only after the history interval, $memoryKind",
+  async ({ createMemory, expectedReadCount }) => {
+    const owner = await createOwner();
+    const { counter, countingPrisma } = createReadCountingDatabase();
+    let memory = createMemory();
+    const publishAt = (
+      secondsAfterNow: number,
+      input: PublishStateValuesInput,
+    ) =>
+      publishStateValues(
+        createTestApplicationContext({
+          now: getTimeAfterNow(secondsAfterNow * 1_000),
+          prisma: countingPrisma,
+          stateUploadMemory: memory,
+        }).context,
+        owner,
+        input,
+      );
+    const valueAt = (secondsAfterNow: number, heartRate: number) =>
+      playerVitals(getTimeAfterNow(secondsAfterNow * 1_000), heartRate);
+
+    await publishAt(0, createInput([valueAt(0, 70)]));
+    const second = await publishAt(10, createInput([valueAt(10, 80)]));
+    expect(second).toMatchObject({ historyCapabilityIds: [] });
+    expect(await findCurrentStates()).toMatchObject([
+      {
+        value: { heart_rate: 80 },
+        observedAt: getTimeAfterNow(10_000),
+        receivedAt: getTimeAfterNow(10_000),
+        historyRecordedAt: TEST_NOW,
+      },
+    ]);
+
+    // The interval of the history passed: 30 seconds
+    const third = await publishAt(30, createInput([valueAt(30, 90)]));
+    expect(third).toMatchObject({
+      historyCapabilityIds: [CapabilityId.PlayerVitals],
+    });
+
+    // A restart of the relay service empties the memory
+    memory = createMemory();
+
+    // A second runtime of the owner with the same connector: the interval applies to both runtimes
+    const otherRuntime = await publishAt(
+      45,
+      createInput([valueAt(45, 100)], { runtimeId: OTHER_RUNTIME_ID }),
     );
-  const valueAt = (secondsAfterNow: number, heartRate: number) =>
-    playerVitals(getTimeAfterNow(secondsAfterNow * 1_000), heartRate);
+    expect(otherRuntime).toMatchObject({ historyCapabilityIds: [] });
 
-  await publishAt(0, createInput([valueAt(0, 70)]));
-  const second = await publishAt(10, createInput([valueAt(10, 80)]));
-  expect(second).toMatchObject({ historyCapabilityIds: [] });
-  expect(await findCurrentStates()).toMatchObject([
-    {
-      value: { heart_rate: 80 },
-      observedAt: getTimeAfterNow(10_000),
-      receivedAt: getTimeAfterNow(10_000),
-      historyRecordedAt: TEST_NOW,
-    },
-  ]);
+    // A late value of the first runtime with an older observation changes nothing
+    const late = await publishAt(50, createInput([valueAt(25, 75)]));
+    expect(late).toEqual({
+      result: AcknowledgementResult.Accepted,
+      states: [],
+      historyCapabilityIds: [],
+      ignoredValues: [
+        {
+          capabilityId: CapabilityId.PlayerVitals,
+          reason: IgnoredStateValueReason.Outdated,
+        },
+      ],
+    });
+    expect(counter.readCount).toBe(expectedReadCount);
 
-  // The interval of the history passed: 30 seconds
-  const third = await publishAt(30, createInput([valueAt(30, 90)]));
-  expect(third).toMatchObject({
-    historyCapabilityIds: [CapabilityId.PlayerVitals],
-  });
-
-  // A second runtime of the owner with the same connector: the interval applies to both runtimes
-  const otherRuntime = await publishAt(
-    45,
-    createInput([valueAt(45, 100)], { runtimeId: OTHER_RUNTIME_ID }),
-  );
-  expect(otherRuntime).toMatchObject({ historyCapabilityIds: [] });
-
-  // A late value of the first runtime with an older observation changes nothing
-  const late = await publishAt(50, createInput([valueAt(20, 75)]));
-  expect(late).toEqual({
-    result: AcknowledgementResult.Accepted,
-    states: [],
-    historyCapabilityIds: [],
-    outdatedCapabilityIds: [CapabilityId.PlayerVitals],
-  });
-
-  expect(await findCurrentStates()).toMatchObject([
-    {
-      runtimeId: RUNTIME_ID,
-      value: { heart_rate: 90 },
-      historyRecordedAt: getTimeAfterNow(30_000),
-    },
-    {
-      runtimeId: OTHER_RUNTIME_ID,
-      value: { heart_rate: 100 },
-      historyRecordedAt: null,
-    },
-  ]);
-  expect(
-    await prisma.remoteControlProgramPlayerVitalsHistory.findMany({
-      orderBy: { observedAt: "asc" },
-      select: { runtimeId: true, heartRate: true },
-    }),
-  ).toEqual([
-    { runtimeId: RUNTIME_ID, heartRate: 70 },
-    { runtimeId: RUNTIME_ID, heartRate: 90 },
-  ]);
-});
+    expect(await findCurrentStates()).toMatchObject([
+      {
+        runtimeId: RUNTIME_ID,
+        value: { heart_rate: 90 },
+        historyRecordedAt: getTimeAfterNow(30_000),
+      },
+      {
+        runtimeId: OTHER_RUNTIME_ID,
+        value: { heart_rate: 100 },
+        historyRecordedAt: null,
+      },
+    ]);
+    expect(
+      await prisma.remoteControlProgramPlayerVitalsHistory.findMany({
+        orderBy: { observedAt: "asc" },
+        select: { runtimeId: true, heartRate: true },
+      }),
+    ).toEqual([
+      { runtimeId: RUNTIME_ID, heartRate: 70 },
+      { runtimeId: RUNTIME_ID, heartRate: 90 },
+    ]);
+  },
+);
 
 test("stores a ship status without countermeasures and without a vehicle in the history", async () => {
   const owner = await createOwner();
@@ -414,6 +465,109 @@ test("stores a ship status without countermeasures and without a vehicle in the 
     },
     Object.fromEntries(Object.keys(vehicleColumns).map((key) => [key, null])),
   ]);
+});
+
+test("ignores a value with an entity id in a name, gives an old observation the time of the arrival, and accepts the message", async () => {
+  const owner = await createOwner();
+  const { context } = createTestApplicationContext();
+  const playerVitalsInSeat = (seatName: string): StateValueOfContent => ({
+    capability_id: CapabilityId.PlayerVitals,
+    capability_version: PLAYER_VITALS_CAPABILITY.version,
+    value: { ...PLAYER_VITALS_VALUE, seat_name: seatName },
+    observed_at: TEST_NOW.toISOString(),
+    ...LIVE_CONTEXT,
+  });
+  const shipStatusOfClass = (className: string): StateValueOfContent => ({
+    capability_id: CapabilityId.ShipStatus,
+    capability_version: SHIP_STATUS_CAPABILITY.version,
+    value: {
+      vehicle: { ...SHIP_STATUS_VALUE.vehicle!, class_name: className },
+    },
+    observed_at: TEST_NOW.toISOString(),
+    ...LIVE_CONTEXT,
+  });
+
+  // The names of the gRPC interface with their entity ids
+  await expect(
+    publishStateValues(
+      context,
+      owner,
+      createInput([
+        playerVitalsInSeat("AEGS_Tiburon_SeatDashboard_Pilot_942389233278"),
+        shipStatusOfClass("AEGS_Tiburon_942389233209"),
+      ]),
+    ),
+  ).resolves.toEqual({
+    result: AcknowledgementResult.Accepted,
+    states: [],
+    historyCapabilityIds: [],
+    ignoredValues: [
+      {
+        capabilityId: CapabilityId.PlayerVitals,
+        reason: IgnoredStateValueReason.EntityId,
+      },
+      {
+        capabilityId: CapabilityId.ShipStatus,
+        reason: IgnoredStateValueReason.EntityId,
+      },
+    ],
+  });
+
+  // A name can end in a short number
+  await expect(
+    publishStateValues(
+      context,
+      owner,
+      createInput([
+        playerVitalsInSeat("AEGS_Tiburon_SCItem_Remote_Turret_Seat_01"),
+        shipStatusOfClass("ANVL_Hornet_F7CM_Mk2"),
+      ]),
+    ),
+  ).resolves.toMatchObject({ ignoredValues: [] });
+
+  // The clock of the machine is later than the stale time
+  await expect(
+    publishStateValues(
+      context,
+      owner,
+      createInput([
+        {
+          capability_id: CapabilityId.WalletBalance,
+          capability_version: WALLET_BALANCE_CAPABILITY.version,
+          value: WALLET_BALANCE_VALUE,
+          observed_at: getTimeBeforeNow(
+            WALLET_BALANCE_CAPABILITY.staleAfterMilliseconds + 1,
+          ).toISOString(),
+          ...LIVE_CONTEXT,
+        },
+      ]),
+    ),
+  ).resolves.toMatchObject({
+    result: AcknowledgementResult.Accepted,
+    historyCapabilityIds: [CapabilityId.WalletBalance],
+    ignoredValues: [],
+  });
+
+  expect(await findCurrentStates()).toMatchObject([
+    {
+      capabilityId: CapabilityId.PlayerVitals,
+      value: { seat_name: "AEGS_Tiburon_SCItem_Remote_Turret_Seat_01" },
+    },
+    {
+      capabilityId: CapabilityId.ShipStatus,
+      value: { vehicle: { class_name: "ANVL_Hornet_F7CM_Mk2" } },
+    },
+    {
+      capabilityId: CapabilityId.WalletBalance,
+      observedAt: TEST_NOW,
+      receivedAt: TEST_NOW,
+    },
+  ]);
+  expect(await countHistoryRows()).toEqual({
+    playerVitals: 1,
+    shipStatus: 1,
+    walletBalance: 1,
+  });
 });
 
 test("refuses a content that the catalog does not accept and a value that the runtime did not announce", async () => {

@@ -1,4 +1,5 @@
 import { metrics } from "@opentelemetry/api";
+import { IgnoredStateValueReason } from "@sam-monorepo/application";
 
 /**
  * The value of the attribute `reason` of `sam.relay.closes` for a close
@@ -31,9 +32,28 @@ export enum StateValueResult {
   Stored = "stored",
   /** Older than the current state of the runtime, thus ignored */
   Outdated = "outdated",
+  /** The seat name or the class name ends in an entity id, thus ignored */
+  EntityId = "entity_id",
   /** In a message that the relay service refused */
   Refused = "refused",
 }
+
+export const getResultOfIgnoredValue = (
+  reason: IgnoredStateValueReason,
+): StateValueResult => {
+  switch (reason) {
+    case IgnoredStateValueReason.Outdated:
+      return StateValueResult.Outdated;
+
+    case IgnoredStateValueReason.EntityId:
+      return StateValueResult.EntityId;
+
+    default:
+      throw new Error(
+        `Unknown reason of an ignored value: ${reason satisfies never}`,
+      );
+  }
+};
 
 /**
  * The value of the attribute `result` of `sam.relay.upload.duration` and
