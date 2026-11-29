@@ -11,7 +11,7 @@ export const CAPABILITY_LABELS: Readonly<Record<CapabilityId, string>> = {
 /** The German names of the connectors of the catalog */
 export const CONNECTOR_LABELS: Readonly<Record<ConnectorId, string>> = {
   [ConnectorId.LogFile]: "Game Logs",
-  [ConnectorId.Grpc]: "Spieldaten (gRPC)",
+  [ConnectorId.Grpc]: "Telemetry (gRPC)",
 };
 
 export const formatCapabilityLabels = (

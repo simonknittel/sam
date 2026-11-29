@@ -388,7 +388,7 @@ test.describe("the sub-tab of the desktop companion", () => {
     await expect(companions).toHaveCount(1);
     await expect(companions).toContainText("Online seit");
     await expect(companions).toContainText(
-      "Version 0.1.0 · Aktive Connectors: Game Logs, Spieldaten (gRPC)",
+      "Version 0.1.0 · Aktive Connectors: Game Logs, Telemetry (gRPC)",
     );
 
     // After the presence of the desktop companion is loaded: the own entries
