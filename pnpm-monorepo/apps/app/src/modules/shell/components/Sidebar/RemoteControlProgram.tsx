@@ -36,6 +36,7 @@ const SharingBottomSheet = () => {
     locationOfControlUi,
     onOpenChange,
     isWaitingForFolderPermission,
+    isRuntimeConnected,
     triggerLabel,
   } = useSharingPopoverTrigger(isSmallViewport);
 
@@ -45,6 +46,7 @@ const SharingBottomSheet = () => {
       trigger={
         <SharingPopoverIcon
           isWaitingForFolderPermission={isWaitingForFolderPermission}
+          isRuntimeConnected={isRuntimeConnected}
         />
       }
       triggerRender={<Button2 variant={Button2Variant.Secondary} />}

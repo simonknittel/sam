@@ -29,6 +29,7 @@ const SharingPopover = () => {
     locationOfControlUi,
     onOpenChange,
     isWaitingForFolderPermission,
+    isRuntimeConnected,
     triggerLabel,
   } = useSharingPopoverTrigger(isLargeViewport);
 
@@ -38,6 +39,7 @@ const SharingPopover = () => {
       trigger={
         <SharingPopoverIcon
           isWaitingForFolderPermission={isWaitingForFolderPermission}
+          isRuntimeConnected={isRuntimeConnected}
         />
       }
       triggerClassName="h-full px-4 flex items-center text-neutral-500 hover:bg-tertiary hover:text-white focus-visible:bg-tertiary focus-visible:text-white active:text-neutral-300 cursor-pointer"
