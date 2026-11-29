@@ -467,7 +467,7 @@ test("stores a ship status without countermeasures and without a vehicle in the 
   ]);
 });
 
-test("ignores a value with an entity id in a name, gives an old observation the time of the arrival, and accepts the message", async () => {
+test("ignores a value with an entity id in a name, moves an old observation into the stale time, and accepts the message", async () => {
   const owner = await createOwner();
   const { context } = createTestApplicationContext();
   const playerVitalsInSeat = (seatName: string): StateValueOfContent => ({
@@ -559,7 +559,9 @@ test("ignores a value with an entity id in a name, gives an old observation the 
     },
     {
       capabilityId: CapabilityId.WalletBalance,
-      observedAt: TEST_NOW,
+      observedAt: getTimeBeforeNow(
+        WALLET_BALANCE_CAPABILITY.staleAfterMilliseconds,
+      ),
       receivedAt: TEST_NOW,
     },
   ]);
@@ -568,6 +570,39 @@ test("ignores a value with an entity id in a name, gives an old observation the 
     shipStatus: 1,
     walletBalance: 1,
   });
+
+  // A late resend of a value older than the stale time stays older than the
+  // newer value of the runtime
+  await expect(
+    publishStateValues(
+      context,
+      owner,
+      createInput([
+        {
+          ...playerVitalsInSeat("AEGS_Tiburon_SeatDashboard_Pilot"),
+          observed_at: getTimeBeforeNow(
+            PLAYER_VITALS_CAPABILITY.staleAfterMilliseconds + 10_000,
+          ).toISOString(),
+        },
+      ]),
+    ),
+  ).resolves.toMatchObject({
+    result: AcknowledgementResult.Accepted,
+    ignoredValues: [
+      {
+        capabilityId: CapabilityId.PlayerVitals,
+        reason: IgnoredStateValueReason.Outdated,
+      },
+    ],
+  });
+  expect(await findCurrentStates()).toMatchObject([
+    {
+      capabilityId: CapabilityId.PlayerVitals,
+      value: { seat_name: "AEGS_Tiburon_SCItem_Remote_Turret_Seat_01" },
+    },
+    { capabilityId: CapabilityId.ShipStatus },
+    { capabilityId: CapabilityId.WalletBalance },
+  ]);
 });
 
 test("refuses a content that the catalog does not accept and a value that the runtime did not announce", async () => {

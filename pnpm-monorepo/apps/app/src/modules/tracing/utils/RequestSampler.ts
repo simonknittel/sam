@@ -14,9 +14,10 @@ const PING_PATH = "/_vercel/ping";
 const TRPC_PATH_PREFIX = "/api/trpc/";
 
 /**
- * The procedures that the lineup status calls in the background: the
- * snapshot every 15 seconds for each viewer, and the renewal of its watch
- * leases. They are the most frequent requests. Their errors go to the logs
+ * The procedures that the consumers of the Remote Control Program call in
+ * the background: the snapshot of the lineup status every 15 seconds for
+ * each viewer, and the renewal of the watch leases (also of the Log
+ * Analyzer). They are the most frequent requests. Their errors go to the logs
  * (`toTrpcError()`), thus 1 of 10 traces is sufficient.
  */
 const POLLING_PROCEDURES: ReadonlySet<string> = new Set([
@@ -62,7 +63,7 @@ const isPollingRequest = (pathname: string) => {
 
 /**
  * The decision for the root span of a request: no ping, 1 of 10 requests
- * with only the polling procedures of the lineup status (by the trace id),
+ * with only the polling procedures of the consumers (by the trace id),
  * and all other requests. Only the root span of a request carries the path.
  */
 export class RequestSampler implements Sampler {

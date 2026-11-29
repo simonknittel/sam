@@ -120,19 +120,25 @@ const TRAILING_ENTITY_ID = /_\d{6,}$/;
 /**
  * The desktop companion sends each value within seconds of its observation.
  * A time in the future or older than the stale time thus comes from a wrong
- * clock of the machine, and the time of the arrival replaces it. A machine
- * with a late clock still uploads its states, and the history gets the time
- * of the relay instead of an old time.
+ * clock of the machine. The time goes into the range from the stale time to
+ * the arrival: a machine with a late clock still uploads its states, and the
+ * history gets no old time. The order of the times of one runtime stays the
+ * same, thus a late resend of an older value is still outdated.
  */
 const getObservedAt = (
   reportedObservedAt: Date,
   now: Date,
   staleAfterMilliseconds: number,
 ) =>
-  reportedObservedAt > now ||
-  now.getTime() - reportedObservedAt.getTime() > staleAfterMilliseconds
-    ? now
-    : reportedObservedAt;
+  new Date(
+    Math.min(
+      now.getTime(),
+      Math.max(
+        reportedObservedAt.getTime(),
+        now.getTime() - staleAfterMilliseconds,
+      ),
+    ),
+  );
 
 /**
  * The desktop companion removes the entity ids (decision 40). This check
@@ -188,9 +194,9 @@ const refuse = (errorCode: StateValuesRefusal): PublishStateValuesOutput => ({
  *
  * The time of the arrival is `context.now()`, the time of the relay. It also
  * applies to the history interval and to the stale time. A time of the
- * observation after it, or older than the stale time of the capability,
- * becomes the time of the arrival (see "Time" of
- * `docs/remote-control-program/README.md`).
+ * observation after it becomes the time of the arrival, and a time older than
+ * the stale time of the capability becomes the oldest time within the stale
+ * time (see "Time" of `docs/remote-control-program/README.md`).
  *
  * The relay service parses the message with the schema of the protocol
  * before the call. The use case validates the content again, thus each

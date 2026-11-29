@@ -18,7 +18,5 @@ export {
 } from "./readCurrentStates.js";
 export {
   StateUploadMemory,
-  type StateUploadKey,
-  type StateUploadTimes,
   type StateUploadWrite,
 } from "./stateUploadMemory.js";

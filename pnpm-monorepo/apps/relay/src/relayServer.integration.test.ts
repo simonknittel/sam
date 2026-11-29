@@ -130,7 +130,7 @@ const announce = async (
 
 /**
  * The values of `player_vitals` and `ship_status` of the gRPC connector,
- * observed now: the relay ignores a value older than the stale time
+ * observed now: the relay moves a time older than the stale time
  */
 const createStateValues = (): StateValuesContent => ({
   connector_id: ConnectorId.Grpc,
