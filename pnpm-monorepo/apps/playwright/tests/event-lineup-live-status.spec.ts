@@ -191,11 +191,13 @@ test("the lineup of an event shows the live status of each citizen that the view
   await expect(pilotStatus).toHaveAccessibleName(
     "Gesundheit kritisch, im Schiff: AEGS_Tiburon, Countermeasures leer",
   );
+  // The ship icon is always there, grey without a current vehicle. The
+  // lineup does not tell a missing grant from a missing value.
   await expect(liveStatusTrigger(page, "Gunner")).toHaveAccessibleName(
-    "Vitalwerte: Nicht geteilt",
+    "Vitalwerte: Keine Live-Daten, Schiff: Keine Live-Daten, oder in keinem Sitz",
   );
   await expect(liveStatusTrigger(page, "Scout")).toHaveAccessibleName(
-    "Vitalwerte: Keine Live-Daten",
+    "Vitalwerte: Keine Live-Daten, Schiff: Keine Live-Daten, oder in keinem Sitz",
   );
   await expect(liveStatusTrigger(page, "Escort")).toHaveCount(0);
 
