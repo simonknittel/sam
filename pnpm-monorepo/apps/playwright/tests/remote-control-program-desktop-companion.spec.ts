@@ -366,6 +366,9 @@ test.describe("the sub-tab of the desktop companion", () => {
     await expect(
       page.getByText("braucht das Remote Control Program deinen Log-Ordner"),
     ).toBeVisible();
+    await expect(sharingPopoverTrigger(page)).toHaveAccessibleName(
+      "Remote Control Program",
+    );
 
     await createRuntimePresence(
       prisma,
@@ -374,6 +377,10 @@ test.describe("the sub-tab of the desktop companion", () => {
     );
     await createRuntimePresence(prisma, owner.entity.id, RuntimeKind.browser);
     await page.reload();
+    // The online desktop companion gives the green dot of the item of the popover
+    await expect(sharingPopoverTrigger(page)).toHaveAccessibleName(
+      "Remote Control Program: Runtime verbunden",
+    );
 
     const section = await showDesktopCompanionSection(page);
     const connected = section.getByRole("region", { name: "Verbunden" });

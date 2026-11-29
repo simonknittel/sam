@@ -182,7 +182,7 @@ test("the lineup of an event shows the live status of each citizen that the view
   // A stale value would be grey: the values are new
   const pilotStatus = liveStatusTrigger(page, "Pilot");
   await expect(pilotStatus).toHaveAccessibleName(
-    "Gesundheit kritisch, im Schiff: Aegis Tiburon",
+    "Gesundheit kritisch, im Schiff: AEGS_Tiburon",
   );
   await expect(liveStatusTrigger(page, "Gunner")).toHaveAccessibleName(
     "Vitalwerte: Nicht geteilt",
@@ -196,10 +196,14 @@ test("the lineup of an event shows the live status of each citizen that the view
     name: "Live-Status von live-status-pilot",
   });
   await hoverUntilVisible(pilotStatus, popover);
-  await expect(popover).toContainText("Gesundheit20 / 100");
-  await expect(popover).toContainText("SitzAegis Tiburon · Pilot");
-  await expect(popover).toContainText("ModellAegis Tiburon");
-  await expect(popover).toContainText("LIVE");
+  // The color of the health has a text for screen readers
+  await expect(popover).toContainText("Gesundheit20 / 100 (kritisch)");
+  await expect(popover).toContainText("SitzAEGS_Tiburon_SeatDashboard_Pilot");
+  await expect(popover).toContainText("ModellAEGS_Tiburon");
+  // One footer with the game environment and the age of the oldest state
+  await expect(popover.locator("footer")).toContainText(
+    /^LIVE(jetzt|vor \d+ Sekunden?)$/,
+  );
 });
 
 test("the owner shares the vitals and the ship status in the sharing popover, and the lineup then shows them", async ({
@@ -263,7 +267,7 @@ test("the owner shares the vitals and the ship status in the sharing popover, an
   const viewerPage = await openSignedInBrowser(viewer.user);
   await viewerPage.goto(`/app/events/${event.id}/lineup`);
   await expect(liveStatusTrigger(viewerPage, "Pilot")).toHaveAccessibleName(
-    "Gesundheit kritisch, im Schiff: Aegis Tiburon",
+    "Gesundheit kritisch, im Schiff: AEGS_Tiburon",
   );
 });
 
