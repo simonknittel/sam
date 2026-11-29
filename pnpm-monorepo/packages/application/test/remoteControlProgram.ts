@@ -6,6 +6,7 @@ import {
   ConnectorId,
   createLogEntryHash,
   GameLocomotion,
+  GameMasterModeLamp,
   GranteeKind,
   GrantOperation,
   IP_ADDRESS_MARKER,
@@ -231,7 +232,7 @@ export const PLAYER_VITALS_VALUE: PlayerVitalsValue = {
   has_breathable_air: true,
 };
 
-/** In space: no altitude above the ground */
+/** The pilot seat in space with the shields off: no altitude above the ground */
 export const SHIP_STATUS_VALUE: ShipStatusValue = {
   vehicle: {
     class_name: "AEGS_Tiburon",
@@ -240,6 +241,28 @@ export const SHIP_STATUS_VALUE: ShipStatusValue = {
     boost_capacity: 0.5,
     g_load: 1.2,
     altitude_above_ground: null,
+    countermeasures: { decoys: 38, noise: 18 },
+    power: { main: true, thrusters: true, weapons: true, shields: false },
+    has_lights_on: false,
+    is_decoupled: true,
+    master_mode_lamp: GameMasterModeLamp.Nav,
+  },
+};
+
+/** A turret seat in the hangar: the seat does not control the countermeasures */
+export const TURRET_SHIP_STATUS_VALUE: ShipStatusValue = {
+  vehicle: {
+    class_name: "AEGS_Tiburon",
+    speed: 0,
+    hydrogen_fuel: 0,
+    boost_capacity: 1,
+    g_load: 0,
+    altitude_above_ground: 8.45,
+    countermeasures: null,
+    power: { main: true, thrusters: false, weapons: true, shields: true },
+    has_lights_on: true,
+    is_decoupled: false,
+    master_mode_lamp: GameMasterModeLamp.Scm,
   },
 };
 

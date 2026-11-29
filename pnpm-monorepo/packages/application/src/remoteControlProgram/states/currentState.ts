@@ -1,5 +1,6 @@
 import type { Prisma } from "@sam-monorepo/database/client";
 import { currentStateSchema, type CurrentState } from "@sam-monorepo/domain";
+import type * as z from "zod";
 
 export const CURRENT_STATE_SELECT = {
   ownerId: true,
@@ -18,12 +19,14 @@ type CurrentStateRow = Prisma.RemoteControlProgramCurrentStateGetPayload<{
 }>;
 
 /**
- * Validates a row with the schema of the catalog. Null for a row of a
- * capability version that the catalog does not accept any more, or for a
- * row that the schema refuses.
+ * Validates a row with the schema of the catalog. The parse fails for a row
+ * of a capability version that the catalog does not accept any more, or for
+ * a row that the schema refuses.
  */
-export const toCurrentState = (row: CurrentStateRow): CurrentState | null => {
-  const result = currentStateSchema.safeParse({
+export const parseCurrentState = (
+  row: CurrentStateRow,
+): z.ZodSafeParseResult<CurrentState> =>
+  currentStateSchema.safeParse({
     capability_id: row.capabilityId,
     capability_version: row.capabilityVersion,
     value: row.value,
@@ -34,6 +37,3 @@ export const toCurrentState = (row: CurrentStateRow): CurrentState | null => {
     game_environment: row.gameEnvironment,
     game_build: row.gameBuild,
   });
-
-  return result.success ? result.data : null;
-};

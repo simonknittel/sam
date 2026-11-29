@@ -16,7 +16,7 @@ import { withSpan } from "../../withSpan.js";
 import { loadReadAccessOfViewer } from "../access/loadReadAccess.js";
 import { requireGrantedReadAccess } from "../access/requireGrantedReadAccess.js";
 import { MAXIMUM_WATCHED_OWNERS } from "../grants/watchLease.js";
-import { CURRENT_STATE_SELECT, toCurrentState } from "./currentState.js";
+import { CURRENT_STATE_SELECT, parseCurrentState } from "./currentState.js";
 
 export const readCurrentStatesInputSchema = z.object({
   /** For example the citizens of the positions of a lineup */
@@ -30,6 +30,9 @@ export const readCurrentStatesInputSchema = z.object({
 export type ReadCurrentStatesInput = z.output<
   typeof readCurrentStatesInputSchema
 >;
+
+/** Bounds the log record of a stored value that does not parse */
+const MAXIMUM_LOGGED_ISSUES = 10;
 
 const getStateKey = (ownerCitizenId: string, capabilityId: StateCapabilityId) =>
   JSON.stringify([ownerCitizenId, capabilityId]);
@@ -121,8 +124,20 @@ export const readCurrentStates = (
     // The rows are newest first, thus the first visible value of each owner and capability applies
     const newestStates = new Map<string, CurrentState>();
     for (const row of rows) {
-      const state = toCurrentState(row);
-      if (state === null) continue;
+      const result = parseCurrentState(row);
+      if (!result.success) {
+        // A stored value is no value. The log gets only the paths of the problems, never the value.
+        context.log.warn("A stored current state does not match the catalog", {
+          ownerCitizenId: row.ownerId,
+          capabilityId: row.capabilityId,
+          capabilityVersion: row.capabilityVersion,
+          issuePaths: result.error.issues
+            .slice(0, MAXIMUM_LOGGED_ISSUES)
+            .map((issue) => issue.path.map(String).join(".")),
+        });
+        continue;
+      }
+      const state = result.data;
 
       const key = getStateKey(state.owner_id, state.capability_id);
       const access = accessByCapability

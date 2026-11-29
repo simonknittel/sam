@@ -6,7 +6,7 @@ import {
   StateReadAccess,
   type StateValue,
 } from "@sam-monorepo/domain";
-import { beforeEach, expect, test } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import {
   createTestActor,
   createTestApplicationContext,
@@ -104,7 +104,7 @@ const summarize = (snapshots: Awaited<ReturnType<typeof read>>) =>
     value: state?.value ?? null,
   }));
 
-test("gives the owner the newest own value of all runtimes, and no value for a capability without one", async () => {
+test("gives the owner the newest own value of all runtimes, and no value for a capability without a valid one", async () => {
   const owner = await createCitizenActor("owner", STATE_PERMISSIONS);
   const ownerId = owner.citizen!.id;
   await createCurrentStateRow(
@@ -118,8 +118,36 @@ test("gives the owner the newest own value of all runtimes, and no value for a c
     getTimeBeforeNow(1_000),
     OTHER_RUNTIME_ID,
   );
+  // A stored value of an earlier form, which the catalog does not accept any more
+  const outdatedValue = {
+    vehicle: {
+      class_name: "AEGS_Tiburon",
+      speed: 975,
+      hydrogen_fuel: 0.94,
+      boost_capacity: 0.5,
+      g_load: 1.2,
+      altitude_above_ground: null,
+    },
+  };
+  await prisma.remoteControlProgramCurrentState.create({
+    data: {
+      ownerId,
+      capabilityId: CapabilityId.ShipStatus,
+      connectorId: ConnectorId.Grpc,
+      runtimeId: RUNTIME_ID,
+      connectorVersion: CONNECTOR_CATALOG[ConnectorId.Grpc].version,
+      capabilityVersion: 1,
+      value: outdatedValue,
+      observedAt: TEST_NOW,
+      receivedAt: TEST_NOW,
+    },
+  });
+  const warn = vi.fn();
+  const { context } = createTestApplicationContext({
+    log: { info: vi.fn(), warn, error: vi.fn() },
+  });
 
-  const snapshots = await read(owner, [ownerId]);
+  const snapshots = await read(owner, [ownerId], undefined, context);
 
   expect(snapshots).toEqual([
     {
@@ -144,6 +172,24 @@ test("gives the owner the newest own value of all runtimes, and no value for a c
       access: StateReadAccess.Granted,
       state: null,
     },
+  ]);
+  // Only the paths of the problems, never the value
+  expect(warn.mock.calls).toEqual([
+    [
+      "A stored current state does not match the catalog",
+      {
+        ownerCitizenId: ownerId,
+        capabilityId: CapabilityId.ShipStatus,
+        capabilityVersion: 1,
+        issuePaths: [
+          "value.vehicle.countermeasures",
+          "value.vehicle.power",
+          "value.vehicle.has_lights_on",
+          "value.vehicle.is_decoupled",
+          "value.vehicle.master_mode_lamp",
+        ],
+      },
+    ],
   ]);
 });
 

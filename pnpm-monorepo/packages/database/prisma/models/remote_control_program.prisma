@@ -281,34 +281,50 @@ model RemoteControlProgramPlayerVitalsHistory {
 
 /// The history of `ship_status`. A row without a vehicle has NULL in all
 /// vehicle columns. A hand-written CHECK constraint (see the migration
-/// remote_control_program_states) makes sure that a row with
+/// ship_status_history_systems) makes sure that a row with
 /// `vehicleClassName` has all vehicle columns except
-/// `vehicleAltitudeAboveGround`, and that a row without it has none.
+/// `vehicleAltitudeAboveGround` and the countermeasures, that the two
+/// columns of the countermeasures are both NULL or both set, and that a row
+/// without `vehicleClassName` has no vehicle column.
 model RemoteControlProgramShipStatusHistory {
-  id                         String   @default(cuid(2))
+  id                          String   @default(cuid(2))
   /// The citizen id of the owner
-  ownerId                    String
-  runtimeId                  String   @db.Uuid
+  ownerId                     String
+  runtimeId                   String   @db.Uuid
   /// A value of `ConnectorId` of the domain, for example "grpc"
-  connectorId                String
-  connectorVersion           Int
-  capabilityVersion          Int
+  connectorId                 String
+  connectorVersion            Int
+  capabilityVersion           Int
   /// For example "LIVE". NULL when the connector does not know it.
-  gameEnvironment            String?
+  gameEnvironment             String?
   /// For example "13220821". NULL when the connector does not know it.
-  gameBuild                  String?
+  gameBuild                   String?
   /// The time of the observation, the partition column of the hypertable
-  observedAt                 DateTime @db.Timestamptz(3)
+  observedAt                  DateTime @db.Timestamptz(3)
   /// The time of the arrival at the relay
-  receivedAt                 DateTime @db.Timestamptz(3)
+  receivedAt                  DateTime @db.Timestamptz(3)
   /// NULL: the player sits in no powered vehicle
-  vehicleClassName           String?
-  vehicleSpeed               Float?
-  vehicleHydrogenFuel        Float?
-  vehicleBoostCapacity       Float?
-  vehicleGLoad               Float?
+  vehicleClassName            String?
+  vehicleSpeed                Float?
+  vehicleHydrogenFuel         Float?
+  vehicleBoostCapacity        Float?
+  vehicleGLoad                Float?
   /// Also NULL with a vehicle in space
-  vehicleAltitudeAboveGround Float?
+  vehicleAltitudeAboveGround  Float?
+  /// The decoys that are left. Also NULL when the seat of the player does
+  /// not control the countermeasures.
+  vehicleCountermeasureDecoys Int?
+  /// The noise countermeasures that are left. NULL like
+  /// `vehicleCountermeasureDecoys`.
+  vehicleCountermeasureNoise  Int?
+  vehiclePowerMain            Boolean?
+  vehiclePowerThrusters       Boolean?
+  vehiclePowerWeapons         Boolean?
+  vehiclePowerShields         Boolean?
+  vehicleHasLightsOn          Boolean?
+  vehicleIsDecoupled          Boolean?
+  /// A raw value of the game (see `GameMasterModeLamp` of the domain)
+  vehicleMasterModeLamp       Int?
 
   @@id([id, observedAt])
   /// The history of one owner in a time range

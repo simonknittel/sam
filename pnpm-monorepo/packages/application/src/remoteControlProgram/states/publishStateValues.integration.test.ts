@@ -8,6 +8,7 @@ import {
   PLAYER_VITALS_CAPABILITY,
   SHIP_STATUS_CAPABILITY,
   WALLET_BALANCE_CAPABILITY,
+  type ShipStatusValue,
   type StateValuesContent,
 } from "@sam-monorepo/domain";
 import { beforeEach, expect, test } from "vitest";
@@ -23,6 +24,7 @@ import {
   GRPC_ANNOUNCEMENT,
   PLAYER_VITALS_VALUE,
   SHIP_STATUS_VALUE,
+  TURRET_SHIP_STATUS_VALUE,
   WALLET_BALANCE_VALUE,
 } from "../../../test/remoteControlProgram.js";
 import { ForbiddenError } from "../../errors.js";
@@ -221,6 +223,15 @@ test("stores the current states and the first history rows with their context", 
       vehicleBoostCapacity: 0.5,
       vehicleGLoad: 1.2,
       vehicleAltitudeAboveGround: null,
+      vehicleCountermeasureDecoys: 38,
+      vehicleCountermeasureNoise: 18,
+      vehiclePowerMain: true,
+      vehiclePowerThrusters: true,
+      vehiclePowerWeapons: true,
+      vehiclePowerShields: false,
+      vehicleHasLightsOn: false,
+      vehicleIsDecoupled: true,
+      vehicleMasterModeLamp: 1,
     },
   ]);
   expect(
@@ -337,6 +348,71 @@ test("replaces the current state at each upload, and writes a history row of an 
   ).toEqual([
     { runtimeId: RUNTIME_ID, heartRate: 70 },
     { runtimeId: RUNTIME_ID, heartRate: 90 },
+  ]);
+});
+
+test("stores a ship status without countermeasures and without a vehicle in the history", async () => {
+  const owner = await createOwner();
+  const shipStatusAt = (
+    secondsAfterNow: number,
+    value: ShipStatusValue,
+  ): StateValueOfContent => ({
+    capability_id: CapabilityId.ShipStatus,
+    capability_version: SHIP_STATUS_CAPABILITY.version,
+    value,
+    observed_at: getTimeAfterNow(secondsAfterNow * 1_000).toISOString(),
+    ...LIVE_CONTEXT,
+  });
+
+  // The history interval passes between the two uploads
+  for (const [secondsAfterNow, value] of [
+    [0, TURRET_SHIP_STATUS_VALUE],
+    [30, { vehicle: null }],
+  ] as const)
+    await publishStateValues(
+      createTestApplicationContext({
+        now: getTimeAfterNow(secondsAfterNow * 1_000),
+      }).context,
+      owner,
+      createInput([shipStatusAt(secondsAfterNow, value)]),
+    );
+
+  expect(await findCurrentStates()).toMatchObject([
+    { capabilityId: CapabilityId.ShipStatus, value: { vehicle: null } },
+  ]);
+  const vehicleColumns = {
+    vehicleClassName: true,
+    vehicleAltitudeAboveGround: true,
+    vehicleCountermeasureDecoys: true,
+    vehicleCountermeasureNoise: true,
+    vehiclePowerMain: true,
+    vehiclePowerThrusters: true,
+    vehiclePowerWeapons: true,
+    vehiclePowerShields: true,
+    vehicleHasLightsOn: true,
+    vehicleIsDecoupled: true,
+    vehicleMasterModeLamp: true,
+  } as const;
+  expect(
+    await prisma.remoteControlProgramShipStatusHistory.findMany({
+      orderBy: { observedAt: "asc" },
+      select: vehicleColumns,
+    }),
+  ).toEqual([
+    {
+      vehicleClassName: "AEGS_Tiburon",
+      vehicleAltitudeAboveGround: 8.45,
+      vehicleCountermeasureDecoys: null,
+      vehicleCountermeasureNoise: null,
+      vehiclePowerMain: true,
+      vehiclePowerThrusters: false,
+      vehiclePowerWeapons: true,
+      vehiclePowerShields: true,
+      vehicleHasLightsOn: true,
+      vehicleIsDecoupled: false,
+      vehicleMasterModeLamp: 2,
+    },
+    Object.fromEntries(Object.keys(vehicleColumns).map((key) => [key, null])),
   ]);
 });
 
