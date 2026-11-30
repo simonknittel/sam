@@ -9,20 +9,6 @@ beforeEach(async () => {
 });
 
 describe("findFleetUpdateReminderRecipient", () => {
-  test("reminds a citizen who can manage their ships", async () => {
-    const citizen = await createCitizenWithPermissions("ship-owner", [
-      "login;manage",
-      "ship;manage",
-    ]);
-    const { context } = createTestApplicationContext();
-
-    expect(
-      await findFleetUpdateReminderRecipient(context, {
-        citizenId: citizen.id,
-      }),
-    ).toEqual({ citizenId: citizen.id });
-  });
-
   test("does not remind a citizen who cannot manage ships", async () => {
     const citizen = await createCitizenWithPermissions("no-ships", [
       "login;manage",

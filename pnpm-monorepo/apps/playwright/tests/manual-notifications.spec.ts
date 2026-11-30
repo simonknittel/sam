@@ -1,10 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expectAuditEvents } from "../fixtures/audit";
-import {
-  createCitizen,
-  createOnSiteNotification,
-  createRole,
-} from "../fixtures/factories";
+import { createCitizen, createRole } from "../fixtures/factories";
 import {
   clickUntilVisible,
   fillUntilUrl,
@@ -275,41 +271,4 @@ test("the create menu offers no notification without manualNotification;manage",
   await expect(
     createMenu.getByRole("button", { name: "Benachrichtigung", exact: true }),
   ).toHaveCount(0);
-});
-
-test("the notification center shows a manual notification with its title and text", async ({
-  page,
-  prisma,
-  signIn,
-}) => {
-  const citizen = await createCitizen(prisma, { handle: "leserin" });
-  await createOnSiteNotification(prisma, {
-    citizenId: citizen.entity.id,
-    notificationType: "manual_notification",
-    payload: {
-      title: "Treffen am Samstag",
-      body: "Wir treffen uns um 20 Uhr in Port Tressler.",
-    },
-  });
-  await signIn(citizen.user);
-
-  await page.goto("/app");
-  /** The unread notification opens the popover by itself. */
-  const popover = page.getByRole("dialog", { name: "Benachrichtigungen" });
-  await expect(popover.getByRole("tab", { name: "Inbox" })).toBeVisible();
-
-  await expect(popover.getByText("Treffen am Samstag")).toBeVisible();
-  await expect(
-    popover.getByText("Wir treffen uns um 20 Uhr in Port Tressler."),
-  ).toBeVisible();
-  /**
-   * Scoped to the item: the hidden title of the popover has the same text as
-   * the app.
-   */
-  await expect(
-    popover
-      .getByRole("listitem")
-      .filter({ hasText: "Treffen am Samstag" })
-      .getByText("Benachrichtigungen", { exact: true }),
-  ).toBeVisible();
 });

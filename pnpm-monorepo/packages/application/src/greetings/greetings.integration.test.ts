@@ -84,7 +84,7 @@ test("greets a citizen once on the birthday in their own time zone", async () =>
   expect(secondRun.auditEvents).toEqual([]);
 });
 
-test("greets a cleared citizen at the start of January 1 in their time zone", async () => {
+test("greets a cleared citizen without a time zone at the start of January 1 in Europe/Berlin, but not a citizen whose login a role negates", async () => {
   const now = new Date("2027-01-01T00:05:00+01:00");
   const citizen = await createCitizenWithPermissions(
     "berlin",

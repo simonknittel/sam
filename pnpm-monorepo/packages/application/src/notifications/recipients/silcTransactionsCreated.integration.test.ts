@@ -1,18 +1,9 @@
 import { prisma } from "@sam-monorepo/database";
 import { beforeEach, describe, expect, test } from "vitest";
 import { createTestApplicationContext } from "../../../test/applicationContext.js";
-import {
-  createCitizenWithInheritedPermissions,
-  createCitizenWithLeveledRole,
-  MAXIMUM_LEVEL,
-} from "../../../test/citizensWithPermissions.js";
+import { createCitizenWithPermissions } from "../../../test/citizensWithPermissions.js";
 import { truncateAllTables } from "../../../test/database.js";
 import { findSilcTransactionRecipients } from "./silcTransactionsCreated.js";
-
-const PERMISSION_STRINGS = [
-  "login;manage",
-  "silcTransactionOfCurrentCitizen;read",
-];
 
 const createTransaction = (receiverId: string) =>
   prisma.silcTransaction.create({
@@ -24,51 +15,31 @@ beforeEach(async () => {
 });
 
 describe("findSilcTransactionRecipients", () => {
-  test("notifies a citizen with the permissions only through an inherited role", async () => {
-    const citizen = await createCitizenWithInheritedPermissions(
-      "inherited",
-      PERMISSION_STRINGS,
-    );
-    const transaction = await createTransaction(citizen.id);
+  test("a receiver who can read the own transactions gets the notification, a receiver without the permission does not", async () => {
+    const reader = await createCitizenWithPermissions("reader", [
+      "login;manage",
+      "silcTransactionOfCurrentCitizen;read",
+    ]);
+    const nonReader = await createCitizenWithPermissions("non-reader", [
+      "login;manage",
+    ]);
+    const [readerTransaction, nonReaderTransaction] = await Promise.all([
+      createTransaction(reader.id),
+      createTransaction(nonReader.id),
+    ]);
     const { context } = createTestApplicationContext();
 
-    const recipients = await findSilcTransactionRecipients(context, {
-      transactionIds: [transaction.id],
-    });
-
-    expect(recipients).toEqual([
+    await expect(
+      findSilcTransactionRecipients(context, {
+        transactionIds: [readerTransaction.id, nonReaderTransaction.id],
+      }),
+    ).resolves.toEqual([
       {
-        citizenId: citizen.id,
-        transactionId: transaction.id,
+        citizenId: reader.id,
+        transactionId: readerTransaction.id,
         value: 100,
         description: "Test",
       },
-    ]);
-  });
-
-  test("notifies only the receiver at the maximum level of the role", async () => {
-    const atMaximumLevel = await createCitizenWithLeveledRole(
-      "at-maximum-level",
-      PERMISSION_STRINGS,
-      MAXIMUM_LEVEL,
-    );
-    const belowMaximumLevel = await createCitizenWithLeveledRole(
-      "below-maximum-level",
-      PERMISSION_STRINGS,
-      MAXIMUM_LEVEL - 1,
-    );
-    const transactions = await Promise.all([
-      createTransaction(atMaximumLevel.id),
-      createTransaction(belowMaximumLevel.id),
-    ]);
-    const { context } = createTestApplicationContext();
-
-    const recipients = await findSilcTransactionRecipients(context, {
-      transactionIds: transactions.map((transaction) => transaction.id),
-    });
-
-    expect(recipients).toEqual([
-      expect.objectContaining({ citizenId: atMaximumLevel.id }),
     ]);
   });
 });

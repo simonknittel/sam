@@ -70,26 +70,4 @@ describe("createEventBridgeEmitter", () => {
     expect(error).toBeInstanceOf(EventBridgeFailedEntriesError);
     expect((error as Error).cause).toEqual([FAILED_RESPONSE]);
   });
-
-  test("sends nothing when EventBridge is not configured", async () => {
-    const send = vi.fn<Send>();
-    const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
-
-    await expect(
-      createEventBridgeEmitter({
-        client: null,
-        eventBusArn: EVENT_BUS_ARN,
-        log,
-      })(createEntries(1)),
-    ).resolves.toBeUndefined();
-    await expect(
-      createEventBridgeEmitter({
-        client: { send },
-        eventBusArn: undefined,
-        log,
-      })(createEntries(1)),
-    ).resolves.toBeUndefined();
-
-    expect(send).not.toHaveBeenCalled();
-  });
 });

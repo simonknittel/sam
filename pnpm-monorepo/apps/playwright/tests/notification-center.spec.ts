@@ -1,5 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { TaskRewardType, TaskVisibility } from "@sam-monorepo/database/client";
+import { BIRTHDAY_FALLBACK_WORDING } from "@sam-monorepo/domain";
 import { expectAuditEvents } from "../fixtures/audit";
 import {
   createAppEvent,
@@ -54,7 +55,7 @@ const notificationRow = (page: Page, text: string) =>
 const onboardingPopover = (page: Page) =>
   page.getByRole("dialog", { name: "Erste Schritte" });
 
-test("the popover lists notifications with their content", async ({
+test("the popover lists notifications with their content, and a fallback for an unknown type or a missing wording", async ({
   page,
   prisma,
   signIn,
@@ -65,11 +66,33 @@ test("the popover lists notifications with their content", async ({
     notificationType: "event_created",
     payload: { eventId: "evt-1", eventName: "Operation Pitchfork" },
   });
+  const readAt = new Date();
   await createOnSiteNotification(prisma, {
     citizenId: citizen.entity.id,
     notificationType: "task_assignment_updated",
     payload: { taskId: "task-1", taskTitle: "Schiff betanken" },
-    readAt: new Date(),
+    readAt,
+  });
+  await createOnSiteNotification(prisma, {
+    citizenId: citizen.entity.id,
+    notificationType: "manual_notification",
+    payload: {
+      title: "Treffen am Samstag",
+      body: "Wir treffen uns um 20 Uhr in Port Tressler.",
+    },
+    readAt,
+  });
+  await createOnSiteNotification(prisma, {
+    citizenId: citizen.entity.id,
+    notificationType: "birthday",
+    payload: {},
+    readAt,
+  });
+  await createOnSiteNotification(prisma, {
+    citizenId: citizen.entity.id,
+    notificationType: "mystery_type",
+    payload: {},
+    readAt,
   });
   await signIn(citizen.user);
 
@@ -88,71 +111,27 @@ test("the popover lists notifications with their content", async ({
   await expect(
     popover(page).getByText("Dir wurde ein Task zugewiesen: Schiff betanken"),
   ).toBeVisible();
-});
 
-test("a birthday greeting reads its wording", async ({
-  page,
-  prisma,
-  signIn,
-}) => {
-  const citizen = await createCitizen(prisma, { handle: "geburtstagskind" });
-  await createOnSiteNotification(prisma, {
-    citizenId: citizen.entity.id,
-    notificationType: "birthday",
-    payload: {
-      title: "Ein Hoch auf dich!",
-      body: "Zum Geburtstag wünschen wir dir nur das Beste und immer volle Tanks.",
-    },
-  });
-  await createOnSiteNotification(prisma, {
-    citizenId: citizen.entity.id,
-    notificationType: "birthday",
-    payload: {},
-  });
-  await signIn(citizen.user);
-
-  await page.goto("/app");
-  await waitForOpenedNotificationCenter(page);
-
-  await expect(popover(page).getByText("Ein Hoch auf dich!")).toBeVisible();
+  await expect(popover(page).getByText("Treffen am Samstag")).toBeVisible();
   await expect(
-    popover(page).getByText(
-      "Zum Geburtstag wünschen wir dir nur das Beste und immer volle Tanks.",
+    popover(page).getByText("Wir treffen uns um 20 Uhr in Port Tressler."),
+  ).toBeVisible();
+  /**
+   * Scoped to the row: the hidden title of the popover has the same text as
+   * the app.
+   */
+  await expect(
+    notificationRow(page, "Treffen am Samstag").getByText(
+      "Benachrichtigungen",
+      { exact: true },
     ),
   ).toBeVisible();
 
   await expect(
-    popover(page).getByText("Alles Gute zum Geburtstag!"),
+    popover(page).getByText(BIRTHDAY_FALLBACK_WORDING.title),
   ).toBeVisible();
   await expect(
-    popover(page).getByText("Wir wünschen dir einen schönen Tag."),
-  ).toBeVisible();
-});
-
-test("a New Year greeting reads its wording", async ({
-  page,
-  prisma,
-  signIn,
-}) => {
-  const citizen = await createCitizen(prisma, { handle: "neujahrskind" });
-  await createOnSiteNotification(prisma, {
-    citizenId: citizen.entity.id,
-    notificationType: "new_year",
-    payload: {
-      title: "Willkommen in 2957!",
-      body: "Ein neues Jahr, ein neues Verse. Auf viele gemeinsame Flüge.",
-    },
-  });
-  await signIn(citizen.user);
-
-  await page.goto("/app");
-  await waitForOpenedNotificationCenter(page);
-
-  await expect(popover(page).getByText("Willkommen in 2957!")).toBeVisible();
-  await expect(
-    popover(page).getByText(
-      "Ein neues Jahr, ein neues Verse. Auf viele gemeinsame Flüge.",
-    ),
+    popover(page).getByText("Benachrichtigung", { exact: true }),
   ).toBeVisible();
 });
 
@@ -220,27 +199,6 @@ test("a fleet update reminder opens the own ships", async ({
     .click();
 
   await expect(page).toHaveURL("/app/fleet/my-ships");
-});
-
-test("unknown notification types render a generic fallback", async ({
-  page,
-  prisma,
-  signIn,
-}) => {
-  const citizen = await createCitizen(prisma, { handle: "fallback" });
-  await createOnSiteNotification(prisma, {
-    citizenId: citizen.entity.id,
-    notificationType: "mystery_type",
-    payload: {},
-  });
-  await signIn(citizen.user);
-
-  await page.goto("/app");
-  await waitForOpenedNotificationCenter(page);
-
-  await expect(
-    popover(page).getByText("Benachrichtigung", { exact: true }),
-  ).toBeVisible();
 });
 
 test("opening the popover marks nothing as read, the toggle marks one notification", async ({
@@ -340,6 +298,10 @@ test("reading the notification about a new task marks the task as read", async (
       }),
     )
     .toBe(1);
+  await expectAuditEvents(prisma, [
+    "ON_SITE_NOTIFICATIONS_READ",
+    "READ_MARKER_CREATED",
+  ]);
   await expect(sectionByHeading(page, "Neue Tasks")).toHaveCount(0);
   await expect(page).toHaveTitle(/^[^(]/);
 });
@@ -512,7 +474,11 @@ test("the bulk actions mark everything read with the announced events and archiv
     .toBe(0);
 });
 
-test("long lists page with Mehr laden", async ({ page, prisma, signIn }) => {
+test("the inbox shows the newest 25 notifications and loads the rest with Mehr laden", async ({
+  page,
+  prisma,
+  signIn,
+}) => {
   const citizen = await createCitizen(prisma, { handle: "pager" });
   await createOnSiteNotifications(prisma, {
     citizenId: citizen.entity.id,

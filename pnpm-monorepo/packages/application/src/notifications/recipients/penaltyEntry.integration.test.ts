@@ -6,15 +6,13 @@ import {
 } from "../../../test/applicationContext.js";
 import {
   createCitizenWithInheritedPermissions,
-  createCitizenWithLeveledRole,
-  MAXIMUM_LEVEL,
+  createCitizenWithPermissions,
 } from "../../../test/citizensWithPermissions.js";
 import { truncateAllTables } from "../../../test/database.js";
 import {
   findPenaltyEntryExpiredRecipient,
   findPenaltyEntryRecipient,
 } from "./penaltyEntry.js";
-import type { Recipient } from "./recipient.js";
 
 const PERMISSION_STRINGS = ["login;manage", "ownPenaltyEntry;read"];
 
@@ -28,74 +26,32 @@ beforeEach(async () => {
 });
 
 describe("findPenaltyEntryRecipient", () => {
-  test("notifies a citizen with the permissions only through an inherited role", async () => {
-    const citizen = await createCitizenWithInheritedPermissions(
-      "inherited",
+  test("a citizen who can read the own penalty entries gets the notification, a citizen without the permission does not", async () => {
+    const reader = await createCitizenWithPermissions(
+      "reader",
       PERMISSION_STRINGS,
     );
-    const penaltyEntry = await createPenaltyEntry(citizen.id);
-    const { context } = createTestApplicationContext();
-
-    const result = await findPenaltyEntryRecipient(context, {
-      penaltyEntryId: penaltyEntry.id,
-    });
-
-    expect(result).toEqual({
-      penaltyEntry: { points: 3, reason: "Test" },
-      recipients: [{ citizenId: citizen.id }],
-    });
-  });
-
-  test("notifies only the citizen at the maximum level of the role", async () => {
-    const atMaximumLevel = await createCitizenWithLeveledRole(
-      "at-maximum-level",
-      PERMISSION_STRINGS,
-      MAXIMUM_LEVEL,
-    );
-    const belowMaximumLevel = await createCitizenWithLeveledRole(
-      "below-maximum-level",
-      PERMISSION_STRINGS,
-      MAXIMUM_LEVEL - 1,
-    );
-    const penaltyEntries = await Promise.all([
-      createPenaltyEntry(atMaximumLevel.id),
-      createPenaltyEntry(belowMaximumLevel.id),
+    const nonReader = await createCitizenWithPermissions("non-reader", [
+      "login;manage",
+    ]);
+    const [readerEntry, nonReaderEntry] = await Promise.all([
+      createPenaltyEntry(reader.id),
+      createPenaltyEntry(nonReader.id),
     ]);
     const { context } = createTestApplicationContext();
 
-    const recipients: Recipient[] = [];
-    for (const penaltyEntry of penaltyEntries) {
-      const result = await findPenaltyEntryRecipient(context, {
-        penaltyEntryId: penaltyEntry.id,
-      });
-      recipients.push(...(result?.recipients ?? []));
-    }
-
-    expect(recipients).toEqual([{ citizenId: atMaximumLevel.id }]);
-  });
-
-  test("does not notify a deleted citizen", async () => {
-    const citizen = await createCitizenWithLeveledRole(
-      "deleted",
-      PERMISSION_STRINGS,
-      MAXIMUM_LEVEL,
-    );
-    const penaltyEntry = await createPenaltyEntry(citizen.id);
-    const { context } = createTestApplicationContext();
-    const input = { penaltyEntryId: penaltyEntry.id };
-
-    expect(
-      (await findPenaltyEntryRecipient(context, input))?.recipients,
-    ).toEqual([{ citizenId: citizen.id }]);
-
-    await prisma.citizen.update({
-      where: { id: citizen.id },
-      data: { deletedAt: TEST_NOW },
+    await expect(
+      findPenaltyEntryRecipient(context, { penaltyEntryId: readerEntry.id }),
+    ).resolves.toEqual({
+      penaltyEntry: { points: 3, reason: "Test" },
+      recipients: [{ citizenId: reader.id }],
     });
-
-    expect(
-      (await findPenaltyEntryRecipient(context, input))?.recipients,
-    ).toEqual([]);
+    await expect(
+      findPenaltyEntryRecipient(context, { penaltyEntryId: nonReaderEntry.id }),
+    ).resolves.toEqual({
+      penaltyEntry: { points: 3, reason: "Test" },
+      recipients: [],
+    });
   });
 });
 

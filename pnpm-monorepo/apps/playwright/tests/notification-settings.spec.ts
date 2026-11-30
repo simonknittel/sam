@@ -79,7 +79,7 @@ test("browser notifications are enabled by default", async ({
   expect(settingsCount).toBe(0);
 });
 
-test("toggling a browser notification off and on again is a round trip", async ({
+test("a citizen switches a browser notification off and on again, and the setting is saved with an audit event and removed again", async ({
   page,
   prisma,
   signIn,

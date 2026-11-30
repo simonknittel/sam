@@ -111,44 +111,6 @@ beforeEach(async () => {
 });
 
 describe("notification read → item read", () => {
-  test("the read of a new task notification marks the task as read", async () => {
-    const { citizen, actor } = await createReader();
-    const task = await createTask();
-    const notification = await createTaskCreatedNotification(
-      citizen.id,
-      task.id,
-    );
-    const { context, auditEvents } = createTestApplicationContext();
-
-    await expect(
-      markOnSiteNotificationRead(context, actor, {
-        notification_id: notification.id,
-      }),
-    ).resolves.toEqual({
-      notification_id: notification.id,
-      changed: true,
-      new_item_read: true,
-    });
-
-    expect(await findMarkerSubjectIds(citizen.id)).toEqual([task.id]);
-    expect(auditEvents).toEqual([
-      {
-        type: AuditEventType.ON_SITE_NOTIFICATIONS_READ,
-        data: { citizenId: citizen.id, count: 1 },
-        createdById: actor.userId,
-      },
-      {
-        type: AuditEventType.READ_MARKER_CREATED,
-        data: {
-          citizenId: citizen.id,
-          subject: ReadMarkerSubject.Task,
-          subjectId: task.id,
-        },
-        createdById: actor.userId,
-      },
-    ]);
-  });
-
   test("mark all as read marks the announced tasks and events with one audit event, and skips invisible items and other types", async () => {
     const { citizen, actor } = await createReader();
     const task = await createTask();

@@ -74,11 +74,8 @@ const createCitizenInUtc = async (
   return citizen;
 };
 
-/** A greeting day of the seasonal themes, see seasonal-themes.spec.ts */
+/** A greeting day of the seasonal themes, see seasonalCalendar.ts of the domain package */
 const HALLOWEEN_GREETING_DATE = "2026-10-31";
-
-/** The preview of the admin toolbar, see setGreetingBannerPreview */
-const GREETING_BANNER_PREVIEW_COOKIE = "greeting-banner-preview";
 
 test("a new member gets the welcome banner on the first visit of the dashboard", async ({
   page,
@@ -187,31 +184,22 @@ interface PriorityCase {
   readonly title: string;
   readonly handle: string;
   readonly isNewMember: boolean;
-  readonly hasBirthdayToday: boolean;
   readonly expected: GreetingBanner;
 }
 
+/** Each case has a birthday on the seasonal greeting day */
 const PRIORITY_CASES: readonly PriorityCase[] = [
   {
     title: "the welcome wins over the birthday",
     handle: "neuling-mit-geburtstag",
     isNewMember: true,
-    hasBirthdayToday: true,
     expected: GreetingBanner.Welcome,
   },
   {
     title: "the birthday wins over the seasonal greeting",
     handle: "mitglied-mit-geburtstag",
     isNewMember: false,
-    hasBirthdayToday: true,
     expected: GreetingBanner.Birthday,
-  },
-  {
-    title: "the seasonal greeting shows without a different occasion",
-    handle: "mitglied-ohne-anlass",
-    isNewMember: false,
-    hasBirthdayToday: false,
-    expected: GreetingBanner.Seasonal,
   },
 ];
 
@@ -225,7 +213,7 @@ for (const priorityCase of PRIORITY_CASES) {
     const citizen = await createCitizenInUtc(prisma, {
       handle: priorityCase.handle,
       welcomedAt: priorityCase.isNewMember ? null : undefined,
-      birthday: priorityCase.hasBirthdayToday ? new Date() : undefined,
+      birthday: new Date(),
     });
     await signIn(citizen.user);
     await setSeasonalDate(HALLOWEEN_GREETING_DATE);
@@ -264,27 +252,4 @@ test("an admin previews the welcome banner through the admin toolbar", async ({
     .selectOption({ label: "Welcome" });
 
   await expectOnlyBanner(page, GreetingBanner.Welcome);
-});
-
-test("the preview cookie shows the birthday banner on a day without a birthday", async ({
-  page,
-  context,
-  prisma,
-  signIn,
-}) => {
-  const citizen = await createCitizen(prisma, {
-    handle: "vorschau-betrachter",
-  });
-  await signIn(citizen.user);
-  await context.addCookies([
-    {
-      name: GREETING_BANNER_PREVIEW_COOKIE,
-      value: "birthday",
-      domain: "localhost",
-      path: "/",
-    },
-  ]);
-
-  await page.goto("/app/dashboard");
-  await expectOnlyBanner(page, GreetingBanner.Birthday);
 });

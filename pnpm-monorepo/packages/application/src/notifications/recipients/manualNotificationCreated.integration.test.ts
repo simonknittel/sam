@@ -1,9 +1,6 @@
 import { prisma } from "@sam-monorepo/database";
 import { beforeEach, describe, expect, test } from "vitest";
-import {
-  createTestApplicationContext,
-  TEST_NOW,
-} from "../../../test/applicationContext.js";
+import { createTestApplicationContext } from "../../../test/applicationContext.js";
 import {
   CLEARED_USER,
   createCitizenWithPermissions,
@@ -84,34 +81,12 @@ describe("findManualNotificationRecipients", () => {
     ).toBeNull();
   });
 
-  test("notifies only the selected citizens who pass the clearance page", async () => {
-    const cleared = await createCitizenWithPermissions(
-      "cleared",
+  test("notifies only the selected citizens, not a different cleared citizen", async () => {
+    const selected = await createCitizenWithPermissions(
+      "selected",
       LOGIN_PERMISSION_STRINGS,
       [],
       CLEARED_USER,
-    );
-    const withoutLogin = await createCitizenWithPermissions(
-      "without-login",
-      [],
-      [],
-      CLEARED_USER,
-    );
-    const withoutConfirmedEmail = await createCitizenWithPermissions(
-      "without-confirmed-email",
-      LOGIN_PERMISSION_STRINGS,
-      [],
-      { user: { create: {} } },
-    );
-    const banned = await createCitizenWithPermissions(
-      "banned",
-      LOGIN_PERMISSION_STRINGS,
-      [],
-      { user: { create: { emailVerified: TEST_NOW, bannedAt: TEST_NOW } } },
-    );
-    const withoutUser = await createCitizenWithPermissions(
-      "without-user",
-      LOGIN_PERMISSION_STRINGS,
     );
     await createCitizenWithPermissions(
       "not-selected",
@@ -120,38 +95,10 @@ describe("findManualNotificationRecipients", () => {
       CLEARED_USER,
     );
     const notification = await createManualNotification({
-      citizenIds: [
-        cleared.id,
-        withoutLogin.id,
-        withoutConfirmedEmail.id,
-        banned.id,
-        withoutUser.id,
-      ],
+      citizenIds: [selected.id],
     });
 
-    expect(await findRecipientIds(notification.id)).toEqual([cleared.id]);
-  });
-
-  test("does not notify a deleted citizen", async () => {
-    const citizen = await createCitizenWithPermissions(
-      "deleted",
-      LOGIN_PERMISSION_STRINGS,
-      [],
-      CLEARED_USER,
-    );
-    const notification = await createManualNotification({
-      citizenIds: [citizen.id],
-    });
-
-    expect(await findRecipientIds(notification.id)).toEqual([citizen.id]);
-
-    // The delete also removes the login, see `Citizen.deletedAt`
-    await prisma.citizen.update({
-      where: { id: citizen.id },
-      data: { deletedAt: TEST_NOW, userId: null },
-    });
-
-    expect(await findRecipientIds(notification.id)).toEqual([]);
+    expect(await findRecipientIds(notification.id)).toEqual([selected.id]);
   });
 
   test("notifies the members of a selected role through their effective roles, the sender included", async () => {

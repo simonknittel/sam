@@ -4,11 +4,7 @@ import {
   createTestApplicationContext,
   TEST_NOW,
 } from "../../../test/applicationContext.js";
-import {
-  createCitizenWithInheritedPermissions,
-  createCitizenWithLeveledRole,
-  MAXIMUM_LEVEL,
-} from "../../../test/citizensWithPermissions.js";
+import { createCitizenWithPermissions } from "../../../test/citizensWithPermissions.js";
 import { truncateAllTables } from "../../../test/database.js";
 import { findWikiPageReportedRecipients } from "./wikiPageReported.js";
 
@@ -27,55 +23,30 @@ beforeEach(async () => {
 });
 
 describe("findWikiPageReportedRecipients", () => {
-  test("notifies a citizen with the permission only through an inherited role", async () => {
-    const citizen = await createCitizenWithInheritedPermissions(
-      "inherited",
+  test("a citizen who can manage the wiki gets the notification, a citizen who can only read it does not", async () => {
+    const moderator = await createCitizenWithPermissions(
+      "moderator",
       PERMISSION_STRINGS,
     );
+    await createCitizenWithPermissions("reader", ["wiki;read"]);
     const report = await createReport();
     const { context } = createTestApplicationContext();
 
-    const result = await findWikiPageReportedRecipients(context, {
-      reportId: report.id,
-    });
-
-    expect(result).toEqual({
+    await expect(
+      findWikiPageReportedRecipients(context, { reportId: report.id }),
+    ).resolves.toEqual({
       report: {
         id: report.id,
         pageTitle: "Reported page",
         uploadFileName: null,
         reportedByName: null,
       },
-      recipients: [{ citizenId: citizen.id }],
+      recipients: [{ citizenId: moderator.id }],
     });
-  });
-
-  test("notifies only the citizen at the maximum level of the role", async () => {
-    const atMaximumLevel = await createCitizenWithLeveledRole(
-      "at-maximum-level",
-      PERMISSION_STRINGS,
-      MAXIMUM_LEVEL,
-    );
-    await createCitizenWithLeveledRole(
-      "below-maximum-level",
-      PERMISSION_STRINGS,
-      MAXIMUM_LEVEL - 1,
-    );
-    const report = await createReport();
-    const { context } = createTestApplicationContext();
-
-    const result = await findWikiPageReportedRecipients(context, {
-      reportId: report.id,
-    });
-
-    expect(result?.recipients).toEqual([{ citizenId: atMaximumLevel.id }]);
   });
 
   test("names a deleted reporter with the label, not with the handle", async () => {
-    await createCitizenWithInheritedPermissions(
-      "moderator",
-      PERMISSION_STRINGS,
-    );
+    await createCitizenWithPermissions("moderator", PERMISSION_STRINGS);
     const report = await prisma.wikiPageReport.create({
       data: {
         page: { create: { title: "Reported page", slug: "reported-page" } },

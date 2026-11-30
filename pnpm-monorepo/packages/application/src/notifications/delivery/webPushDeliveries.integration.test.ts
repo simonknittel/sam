@@ -1,9 +1,12 @@
-import { prisma } from "@sam-monorepo/database";
+import { NotificationChannel, prisma } from "@sam-monorepo/database";
 import { AuditEventType, WebPushPruneReason } from "@sam-monorepo/domain";
 import { beforeEach, describe, expect, test } from "vitest";
 import { createTestApplicationContext } from "../../../test/applicationContext.js";
 import { truncateAllTables } from "../../../test/database.js";
-import { pruneWebPushSubscriptions } from "./webPushDeliveries.js";
+import {
+  findWebPushDeliveries,
+  pruneWebPushSubscriptions,
+} from "./webPushDeliveries.js";
 
 const FIREFOX_USER_AGENT =
   "Mozilla/5.0 (X11; Linux x86_64; rv:144.0) Gecko/20100101 Firefox/144.0";
@@ -27,6 +30,52 @@ const createSubscription = (
     },
     select: { id: true, citizenId: true },
   });
+
+describe("findWebPushDeliveries", () => {
+  test("a citizen gets web pushes only for the types that are switched on, and only to the allowed endpoints", async () => {
+    const receiver = await prisma.citizen.create({
+      data: {
+        handle: "receiver",
+        notificationSettings: {
+          create: {
+            notificationType: "task_created",
+            channel: NotificationChannel.WEB_PUSH,
+          },
+        },
+      },
+    });
+    const keys = { p256dh: "p256dh", auth: "auth" };
+    const allowed = await prisma.webPushSubscription.create({
+      data: {
+        citizenId: receiver.id,
+        endpoint: "https://fcm.googleapis.com/fcm/send/allowed",
+        ...keys,
+      },
+      select: { id: true, endpoint: true },
+    });
+    await prisma.webPushSubscription.create({
+      data: {
+        citizenId: receiver.id,
+        endpoint: "https://localhost/push",
+        ...keys,
+      },
+    });
+    const eventDraft = {
+      receiverId: receiver.id,
+      notificationType: "event_created",
+    };
+    const { context } = createTestApplicationContext();
+
+    await expect(
+      findWebPushDeliveries(context, [
+        eventDraft,
+        { receiverId: receiver.id, notificationType: "task_created" },
+      ]),
+    ).resolves.toEqual([
+      { draft: eventDraft, subscription: { ...allowed, keys } },
+    ]);
+  });
+});
 
 describe("pruneWebPushSubscriptions", () => {
   test("deletes the subscriptions and writes each deleted subscription to the audit event", async () => {
