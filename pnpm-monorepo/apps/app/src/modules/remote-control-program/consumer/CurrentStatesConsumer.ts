@@ -8,6 +8,7 @@ import {
   applyCurrentStateSnapshot,
   applyDeliveredCurrentStates,
   EMPTY_CURRENT_STATE_STORE,
+  getServerClockOffsetMilliseconds,
   retainCurrentStatesInScope,
   type CurrentStateScope,
   type CurrentStateStore,
@@ -85,6 +86,11 @@ export interface CurrentStatesConsumerState {
   readonly scope: CurrentStateScope;
   readonly store: CurrentStateStore;
   readonly problem: CurrentStatesProblem | null;
+  /**
+   * The time of SAM minus the clock of the browser, from the last snapshot.
+   * 0 before the first snapshot.
+   */
+  readonly serverClockOffsetMilliseconds: number;
 }
 
 /** The data of one mount of the consumer. A new mount starts a new session. */
@@ -168,6 +174,7 @@ export class CurrentStatesConsumer {
       scope,
       store: EMPTY_CURRENT_STATE_STORE,
       problem: null,
+      serverClockOffsetMilliseconds: 0,
     };
     this.#state = this.#initialState;
   }
@@ -474,7 +481,8 @@ export class CurrentStatesConsumer {
     session.snapshotAbortController = snapshotAbortController;
 
     try {
-      const snapshots =
+      const requestedAt = Date.now();
+      const snapshot =
         await this.#client.remoteControlProgram.readCurrentStates.query(
           {
             owner_citizen_ids: [...scope.ownerCitizenIds],
@@ -487,11 +495,21 @@ export class CurrentStatesConsumer {
             ]),
           },
         );
+      const answeredAt = Date.now();
       if (!this.#isCurrent(session)) return;
       if (snapshotAbortController.signal.aborted) return;
 
       this.#setState({
-        store: applyCurrentStateSnapshot(this.#state.store, snapshots, scope),
+        store: applyCurrentStateSnapshot(
+          this.#state.store,
+          snapshot.states,
+          scope,
+        ),
+        serverClockOffsetMilliseconds: getServerClockOffsetMilliseconds(
+          snapshot.serverTime,
+          requestedAt,
+          answeredAt,
+        ),
       });
       this.#setProblem(ProblemSource.Snapshot, null);
     } catch (error) {

@@ -4,6 +4,7 @@ import {
   STATE_CAPABILITY_IDS,
   StateReadAccess,
   type CurrentState,
+  type CurrentStatesSnapshot,
   type EffectiveReadAccess,
   type OwnerStateSnapshot,
   type StateCapabilityId,
@@ -54,9 +55,9 @@ const requireViewerAccess = (
 /**
  * Reads the snapshot of the current states of some owners for a consumer,
  * for example the lineup status: one entry for each owner and capability, in
- * the order of the input. The access is loaded again for each read
- * (principle 5): the viewer is the owner, or has a valid grant of the owner
- * for the capability. A grant gives only a value whose time of the
+ * the order of the input, and the time of SAM at the read. The access is
+ * loaded again for each read (principle 5): the viewer is the owner, or has a
+ * valid grant of the owner for the capability. A grant gives only a value whose time of the
  * observation is in the validity of the grant (decision 8). Without access,
  * the entry has no state and does not tell whether a value exists.
  *
@@ -79,7 +80,7 @@ export const readCurrentStates = (
   context: ApplicationContext,
   actor: Actor,
   input: ReadCurrentStatesInput,
-): Promise<OwnerStateSnapshot[]> =>
+): Promise<CurrentStatesSnapshot> =>
   withSpan(context, "readCurrentStates", async (span) => {
     const ownerCitizenIds = [...new Set(input.owner_citizen_ids)];
     const capabilityIds = [...new Set(input.capability_ids)];
@@ -156,7 +157,7 @@ export const readCurrentStates = (
       newestStates.set(key, state);
     }
 
-    return ownerCitizenIds.flatMap((ownerCitizenId) =>
+    const states = ownerCitizenIds.flatMap((ownerCitizenId) =>
       capabilityIds.map((capabilityId): OwnerStateSnapshot => {
         const isGranted =
           accessByCapability.get(capabilityId)?.get(ownerCitizenId)
@@ -175,4 +176,6 @@ export const readCurrentStates = (
         };
       }),
     );
+
+    return { serverTime: context.now(), states };
   });

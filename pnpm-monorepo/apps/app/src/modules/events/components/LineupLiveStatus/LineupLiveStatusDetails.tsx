@@ -158,7 +158,7 @@ interface StatesFooterProps {
   readonly now: Date;
 }
 
-/** A clock of the browser before the relay gives no age in the future */
+/** The offset of the clock is an estimate: an arrival after `now` gives the age 0 */
 const getAgeStart = (receivedAt: Date, now: Date) =>
   receivedAt < now ? receivedAt : now;
 

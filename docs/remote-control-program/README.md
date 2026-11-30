@@ -361,6 +361,7 @@ The runtimes and the relay service use one protocol over the WebSocket connectio
 - A log entry has the time of its raw line when the pattern has one. An entry whose pattern has no time of its own (`takesTimeOfPrecedingLine`) takes the time of the last line with a timestamp before it in the same log file. Without such a line, the connector makes no entry.
 - The gRPC frames contain no time. Thus the gRPC connector uses the time when it receives a frame.
 - The grant windows, the stale time and the history use the time of the relay.
+- The consumer client of the states gets the time of the app with each snapshot. It adds the difference to the clock of the browser, and compares the time of the arrival with the result. Thus a wrong clock of the browser does not change the ages and the stale state.
 - An action request has a relative time to live (for example 10 seconds), not an absolute expiry time. Thus a wrong clock on the machine does not change the expiry.
 
 ### Limits

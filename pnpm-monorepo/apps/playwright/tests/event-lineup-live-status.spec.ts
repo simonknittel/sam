@@ -357,6 +357,49 @@ test("the owner shares the vitals and the ship status in the sharing popover, an
   );
 });
 
+test("a wrong clock of the browser does not make the values stale", async ({
+  page,
+  prisma,
+  signIn,
+}) => {
+  const organizer = await createCitizen(prisma, { handle: "clock-organizer" });
+  const pilot = await createCitizen(prisma, {
+    handle: "clock-pilot",
+    permissionStrings: [
+      ...LINEUP_PERMISSIONS,
+      REMOTE_CONTROL_PROGRAM_PERMISSION,
+    ],
+  });
+  const event = await createAppEvent(prisma, {
+    name: "Operation Uhrzeit",
+    createdById: organizer.entity.id,
+    lineupEnabled: true,
+    ...futureEvent(),
+  });
+  await prisma.eventPosition.create({
+    data: { eventId: event.id, name: "Pilot", citizenId: pilot.entity.id },
+  });
+  // The own values need no grant
+  await createCurrentStates(prisma, pilot);
+
+  // The clock of the browser is 10 minutes ahead, and it continues to run
+  await page.clock.install({ time: Date.now() + 10 * 60 * 1000 });
+  await signIn(pilot.user);
+  await page.goto(`/app/events/${event.id}/lineup`);
+
+  const pilotStatus = liveStatusTrigger(page, "Pilot");
+  await expect(pilotStatus).toHaveAccessibleName(
+    "Vitalwerte kritisch, im Schiff: AEGS_Tiburon, Countermeasures leer",
+  );
+  const popover = page.getByRole("dialog", {
+    name: "Live-Status von clock-pilot",
+  });
+  await hoverUntilVisible(pilotStatus, popover);
+  await expect(popover.locator("footer")).toContainText(
+    /^LIVE(jetzt|vor \d+ Sekunden?)$/,
+  );
+});
+
 test("the lineup shows no live status without the permission of the Remote Control Program", async ({
   page,
   prisma,

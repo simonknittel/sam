@@ -31,7 +31,10 @@ export interface CurrentStates {
     ownerCitizenId: string,
     capabilityId: Id,
   ) => CurrentStateView<Id>;
-  /** The clock of the stale state */
+  /**
+   * The time of SAM for the stale state and the ages: the clock of the
+   * browser with the offset of the last snapshot
+   */
   readonly now: Date;
   readonly problem: CurrentStatesProblem | null;
 }
@@ -41,8 +44,8 @@ export interface CurrentStates {
  * lineup status (see "Delivery to the consumers" of
  * `docs/remote-control-program/README.md`). It gives the access and the
  * current value of each owner and capability, and marks a value as stale
- * after the stale time of its capability. See `CurrentStatesConsumer` for
- * the reads of the relay.
+ * after the stale time of its capability, on the time of SAM. See
+ * `CurrentStatesConsumer` for the reads of the relay.
  *
  * Use it in one component of a control UI, and give its value to the other
  * components: each use registers its own watch leases. Give the lists in a
@@ -60,7 +63,7 @@ export const useCurrentStates = (
 
   const utils = api.useUtils();
   const { client: realtimeClient } = useChannelsContext();
-  const now = useNow({ updateInterval: CLOCK_INTERVAL_MILLISECONDS });
+  const browserNow = useNow({ updateInterval: CLOCK_INTERVAL_MILLISECONDS });
 
   const [consumer] = useState(
     () =>
@@ -102,6 +105,9 @@ export const useCurrentStates = (
   // The use cases refuse each read without a citizen
   const problem =
     ownCitizenId === null ? CurrentStatesProblem.Forbidden : state.problem;
+  const now = new Date(
+    browserNow.getTime() + state.serverClockOffsetMilliseconds,
+  );
 
   return {
     getState: (ownerCitizenId, capabilityId) =>
