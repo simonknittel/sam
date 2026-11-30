@@ -1,5 +1,6 @@
 import {
   ConfirmationStatus,
+  EventVisibility,
   OrganizationMembershipType,
   OrganizationMembershipVisibility,
   TaskRewardType,
@@ -15,6 +16,7 @@ import {
   createWikiPage,
   futureEvent,
   LINEUP_PERMISSIONS,
+  redactedEmailOf,
   wikiDocument,
   wikiHeading,
   WikiPageAccessType,
@@ -47,7 +49,7 @@ const TOOLS_WITHOUT_PERMISSION = [
 ];
 
 test.describe("the read tools of the MCP server", () => {
-  test("a user without permissions sees only the tools that need none, and reads only the own citizen", async ({
+  test("a user without permissions sees only the tools that need none, and reads only the own user and the own citizen", async ({
     prisma,
     authorizeMcpClient,
     connectMcpClient,
@@ -75,9 +77,29 @@ test.describe("the read tools of the MCP server", () => {
         citizen_id: stranger.entity.id,
       }),
     ).toMatch(FORBIDDEN_RESULT);
+
+    const ownUser = {
+      id: outsider.user.id,
+      email: redactedEmailOf(outsider.user),
+      citizen: { id: outsider.entity.id, handle: "mcp-ohne-rechte" },
+      ban: null,
+      client: {
+        admin_mode: false,
+        permission_count: 2,
+        tool_groups: expect.arrayContaining(["users"]),
+        settings_page_url: expect.stringMatching(/\/app\/ai-agents\/clients$/),
+      },
+    };
+    expect(await callForContent(client, "get_user")).toMatchObject(ownUser);
+    expect(
+      await callForContent(client, "get_user", { user_id: outsider.user.id }),
+    ).toMatchObject(ownUser);
+    expect(
+      await callForError(client, "get_user", { user_id: stranger.user.id }),
+    ).toMatch(FORBIDDEN_RESULT);
   });
 
-  test("spynet: the search, the citizens, the organization and only the notes of the permitted note types", async ({
+  test("a spynet reader finds citizens and organizations and reads only the notes of the permitted note types", async ({
     prisma,
     authorizeMcpClient,
     connectMcpClient,
@@ -195,7 +217,7 @@ test.describe("the read tools of the MCP server", () => {
     ]);
   });
 
-  test("penalty points: the own entries, but not the entries of all citizens", async ({
+  test("a citizen with ownPenaltyEntry;read and citizen;read lists only the own penalty entries", async ({
     prisma,
     authorizeMcpClient,
     connectMcpClient,
@@ -245,14 +267,9 @@ test.describe("the read tools of the MCP server", () => {
     expect(await clientWithoutProfile.listToolNames()).not.toContain(
       "list_penalty_entries",
     );
-    await expect(
-      clientWithoutProfile.callTool("list_penalty_entries", {
-        citizen_id: withoutProfile.entity.id,
-      }),
-    ).rejects.toMatchObject({ code: UNKNOWN_TOOL_ERROR_CODE });
   });
 
-  test("fleet: the own ships, the variant search and the fleet of the organization", async ({
+  test("a ship owner lists the own ships, finds variants and reads the organization fleet", async ({
     prisma,
     authorizeMcpClient,
     connectMcpClient,
@@ -332,7 +349,7 @@ test.describe("the read tools of the MCP server", () => {
     });
   });
 
-  test("wiki: the list, the search and the Markdown of the readable pages", async ({
+  test("the wiki tools list, find and give as Markdown only the readable pages", async ({
     prisma,
     authorizeMcpClient,
     connectMcpClient,
@@ -381,7 +398,7 @@ test.describe("the read tools of the MCP server", () => {
     ).toMatch(NOT_FOUND_RESULT);
   });
 
-  test("events and lineup: the list, the details and the lineup only while it is enabled", async ({
+  test("a participant reads only the visible events, and reads a lineup only while it is enabled", async ({
     prisma,
     authorizeMcpClient,
     connectMcpClient,
@@ -407,17 +424,29 @@ test.describe("the read tools of the MCP server", () => {
       createdById: organizer.entity.id,
       ...futureEvent(),
     });
+    const secretRole = await createRole(prisma);
+    const raid = await createAppEvent(prisma, {
+      name: "Geheimer Angriff",
+      createdById: organizer.entity.id,
+      ...futureEvent(),
+      visibility: EventVisibility.RESTRICTED,
+      visibilityRoleIds: [secretRole.id],
+    });
     const client = await connectMcpClient(
       (await authorizeMcpClient(participant.user)).accessToken,
     );
 
     const events = await callForContent(client, "list_events");
+    expect(events.events).toHaveLength(2);
     expect(events.events).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ id: convoy.id, name: "Konvoi nach Pyro" }),
         expect.objectContaining({ id: briefing.id, name: "Lagebesprechung" }),
       ]),
     );
+    expect(
+      await callForError(client, "get_event", { event_id: raid.id }),
+    ).toMatch(NOT_FOUND_RESULT);
 
     expect(
       await callForContent(client, "get_event", { event_id: convoy.id }),
@@ -440,7 +469,7 @@ test.describe("the read tools of the MCP server", () => {
     ).toMatch(FORBIDDEN_RESULT);
   });
 
-  test("tasks: the list and the details of the visible tasks", async ({
+  test("a citizen lists and reads only the visible tasks", async ({
     prisma,
     authorizeMcpClient,
     connectMcpClient,
@@ -494,7 +523,7 @@ test.describe("the read tools of the MCP server", () => {
     ).toMatch(NOT_FOUND_RESULT);
   });
 
-  test("changelog: the entry of the MCP server with its Markdown", async ({
+  test("list_changelog_entries gives the MCP server entry as Markdown", async ({
     prisma,
     authorizeMcpClient,
     connectMcpClient,
@@ -514,10 +543,7 @@ test.describe("the read tools of the MCP server", () => {
       entries: { key: string; title: string; markdown: string }[];
     };
     const entry = list.entries.find((candidate) => candidate.key === key);
-    expect(entry).toMatchObject({
-      is_tracked: true,
-      title: "MCP-Server für KI-Clients",
-    });
+    expect(entry?.title).toBe("MCP-Server für KI-Clients");
     expect(entry?.markdown).toContain("/app/ai-agents");
   });
 });

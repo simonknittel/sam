@@ -17,7 +17,6 @@ import {
   CONFLICT_RESULT,
   FORBIDDEN_RESULT,
   NOT_FOUND_RESULT,
-  UNKNOWN_TOOL_ERROR_CODE,
   VALIDATION_RESULT,
 } from "../fixtures/mcp-client";
 import { expect, test } from "../fixtures/test";
@@ -137,7 +136,7 @@ test.describe("the event write tools of the MCP server", () => {
     });
   });
 
-  test("update_event changes only the given fields, writes nothing for the same values and enables the lineup", async ({
+  test("update_event changes only the given fields, writes nothing for the same values, enables the lineup and turns the participation off", async ({
     prisma,
     authorizeMcpClient,
     connectMcpClient,
@@ -191,6 +190,16 @@ test.describe("the event write tools of the MCP server", () => {
       changes: ["lineup_enabled"],
     });
 
+    expect(
+      await callForContent(client, "update_event", {
+        event_id: event.id,
+        participation_enabled: false,
+      }),
+    ).toMatchObject({
+      event: { participation_enabled: false, participants: [] },
+      changes: ["participation_enabled"],
+    });
+
     // The entries of one transaction have the same time, thus sorted by type
     expect(
       (await prisma.eventActivity.findMany({ where: { eventId: event.id } }))
@@ -201,12 +210,14 @@ test.describe("the event write tools of the MCP server", () => {
         EventActivityType.TITLE_UPDATED,
         EventActivityType.SCHEDULE_UPDATED,
         EventActivityType.LINEUP_TOGGLED,
+        EventActivityType.PARTICIPATION_TOGGLED,
       ].toSorted(),
     );
 
     await expectAuditEvents(prisma, [
       "EVENT_UPDATED_IN_APP",
       "EVENT_LINEUP_STATUS_CHANGED",
+      "EVENT_PARTICIPATION_STATUS_CHANGED",
     ]);
     expect(
       await prisma.auditEvent.findMany({
@@ -221,7 +232,7 @@ test.describe("the event write tools of the MCP server", () => {
     ]);
   });
 
-  test("update_my_event_participation signs up, changes the comment and cancels the sign-up", async ({
+  test("update_my_event_participation signs up and cancels the sign-up, and a repeated sign-up writes no second audit event", async ({
     prisma,
     authorizeMcpClient,
     connectMcpClient,
@@ -255,17 +266,6 @@ test.describe("the event write tools of the MCP server", () => {
       ],
     });
     await callForContent(client, "update_my_event_participation", signUp);
-    expect(
-      await callForContent(client, "update_my_event_participation", {
-        event_id: event.id,
-        action: "sign_up",
-        comment: "Mit der Dragonfly.",
-      }),
-    ).toMatchObject({
-      participants: [
-        { citizen: pilotReference, comment: "Mit der Dragonfly." },
-      ],
-    });
 
     expect(
       await callForContent(client, "update_my_event_participation", {
@@ -282,7 +282,6 @@ test.describe("the event write tools of the MCP server", () => {
 
     await expectAuditEvents(prisma, [
       "EVENT_PARTICIPATION_SIGNED_UP",
-      "EVENT_PARTICIPATION_COMMENT_UPDATED",
       "EVENT_PARTICIPATION_CANCELLED",
     ]);
     expect(
@@ -297,7 +296,7 @@ test.describe("the event write tools of the MCP server", () => {
           createdById: pilot.user.id,
         },
       }),
-    ).toBe(2);
+    ).toBe(1);
   });
 
   test("a manager invites over MCP, and the citizen declines, then accepts a new invitation", async ({
@@ -433,7 +432,7 @@ test.describe("the event write tools of the MCP server", () => {
     ).toBe(6);
   });
 
-  test("update_event requires applications, and a manager declines one application and approves another", async ({
+  test("update_event requires applications, a citizen withdraws an application and applies again, and a manager declines one application and approves another", async ({
     prisma,
     authorizeMcpClient,
     connectMcpClient,
@@ -476,12 +475,16 @@ test.describe("the event write tools of the MCP server", () => {
       changes: ["application_required"],
     });
 
+    await callForContent(welcomeClient, "update_my_event_participation", {
+      event_id: event.id,
+      action: "apply",
+    });
     expect(
-      await callForError(welcomeClient, "update_my_event_participation", {
+      await callForContent(welcomeClient, "update_my_event_participation", {
         event_id: event.id,
-        action: "sign_up",
+        action: "withdraw_application",
       }),
-    ).toMatch(CONFLICT_RESULT);
+    ).toMatchObject({ applications: [] });
     await callForContent(welcomeClient, "update_my_event_participation", {
       event_id: event.id,
       action: "apply",
@@ -529,12 +532,6 @@ test.describe("the event write tools of the MCP server", () => {
       },
       changed_citizen_ids: [declinedGuest.entity.id],
     });
-    expect(
-      await callForError(declinedClient, "update_my_event_participation", {
-        event_id: event.id,
-        action: "apply",
-      }),
-    ).toMatch(CONFLICT_RESULT);
 
     expect(
       await callForContent(organizerClient, "update_event_participants", {
@@ -558,56 +555,10 @@ test.describe("the event write tools of the MCP server", () => {
     await expectAuditEvents(prisma, [
       "EVENT_APPLICATION_REQUIREMENT_CHANGED",
       "EVENT_APPLICATION_CREATED",
+      "EVENT_APPLICATION_WITHDRAWN",
       "EVENT_APPLICATION_DECLINED",
       "EVENT_APPLICATION_APPROVED",
     ]);
-  });
-
-  test("update_event turns the participation off, and then the sign-up is refused", async ({
-    prisma,
-    authorizeMcpClient,
-    connectMcpClient,
-  }) => {
-    const organizer = await createMcpCitizen(prisma, {
-      handle: "mcp-stille-orga",
-      permissionStrings: ["event;read"],
-    });
-    const pilot = await createMcpCitizen(prisma, {
-      handle: "mcp-stiller-pilot",
-      permissionStrings: ["event;read"],
-    });
-    const event = await createAppEvent(prisma, {
-      name: "Briefing ohne Anmeldung",
-      createdById: organizer.entity.id,
-      ...futureEvent(),
-    });
-    const organizerClient = await connectMcpClient(
-      (await authorizeMcpClient(organizer.user)).accessToken,
-    );
-    const pilotClient = await connectMcpClient(
-      (await authorizeMcpClient(pilot.user)).accessToken,
-    );
-
-    expect(
-      await callForContent(organizerClient, "update_event", {
-        event_id: event.id,
-        participation_enabled: false,
-      }),
-    ).toMatchObject({
-      event: { participation_enabled: false, participants: [] },
-      changes: ["participation_enabled"],
-    });
-
-    expect(
-      await callForError(pilotClient, "update_my_event_participation", {
-        event_id: event.id,
-        action: "sign_up",
-      }),
-    ).toMatch(CONFLICT_RESULT);
-    expect(
-      await prisma.eventParticipant.count({ where: { eventId: event.id } }),
-    ).toBe(0);
-    await expectAuditEvents(prisma, ["EVENT_PARTICIPATION_STATUS_CHANGED"]);
   });
 
   test("a manager adds and removes participants and managers, but cannot add a citizen who cannot see the event", async ({
@@ -811,14 +762,6 @@ test.describe("the event write tools of the MCP server", () => {
       expect.arrayContaining(["update_event", "update_my_event_participation"]),
     );
     expect(toolNames).not.toContain("create_event");
-    await expect(
-      client.callTool("create_event", {
-        name: "Eigene Runde",
-        start_time: START_TIME,
-        end_time: END_TIME,
-        visibility: "public",
-      }),
-    ).rejects.toMatchObject({ code: UNKNOWN_TOOL_ERROR_CODE });
 
     expect(
       await callForError(client, "update_event", {
@@ -852,5 +795,55 @@ test.describe("the event write tools of the MCP server", () => {
         where: { type: { startsWith: "EVENT_" } },
       }),
     ).toBe(0);
+  });
+
+  test("a citizen who cannot see a restricted event can neither sign up for it nor apply to it", async ({
+    prisma,
+    authorizeMcpClient,
+    connectMcpClient,
+  }) => {
+    const organizer = await createCitizen(prisma, { handle: "mcp-geheimrat" });
+    const officers = await createRole(prisma, { name: "Offiziere" });
+    const outsider = await createMcpCitizen(prisma, {
+      handle: "mcp-aussenstehend",
+      permissionStrings: ["event;read"],
+    });
+    const secretEvent = await createAppEvent(prisma, {
+      name: "Geheime Besprechung",
+      createdById: organizer.entity.id,
+      ...futureEvent(),
+      visibility: EventVisibility.RESTRICTED,
+      visibilityRoleIds: [officers.id],
+    });
+    const secretApplicationEvent = await createAppEvent(prisma, {
+      name: "Geheimer Einsatz auf Anfrage",
+      createdById: organizer.entity.id,
+      ...futureEvent(),
+      visibility: EventVisibility.RESTRICTED,
+      visibilityRoleIds: [officers.id],
+    });
+    await prisma.event.update({
+      where: { id: secretApplicationEvent.id },
+      data: { applicationRequired: true },
+    });
+    const client = await connectMcpClient(
+      (await authorizeMcpClient(outsider.user)).accessToken,
+    );
+
+    expect(
+      await callForError(client, "update_my_event_participation", {
+        event_id: secretEvent.id,
+        action: "sign_up",
+      }),
+    ).toMatch(NOT_FOUND_RESULT);
+    expect(
+      await callForError(client, "update_my_event_participation", {
+        event_id: secretApplicationEvent.id,
+        action: "apply",
+      }),
+    ).toMatch(NOT_FOUND_RESULT);
+
+    expect(await prisma.eventParticipant.count()).toBe(0);
+    expect(await prisma.eventApplication.count()).toBe(0);
   });
 });

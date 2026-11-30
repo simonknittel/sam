@@ -1,12 +1,10 @@
 import type { AuditEvent, PrismaClient } from "@sam-monorepo/database/client";
-import { createMcpCitizen, ONE_MINUTE_MS } from "../fixtures/factories";
+import { createMcpCitizen } from "../fixtures/factories";
+import { minutesAgo } from "../fixtures/log-analyzer";
 import { callForContent } from "../fixtures/mcp-client";
 import { expect, test } from "../fixtures/test";
 
 const TOOL_NAME = "list_audit_events";
-
-const minutesAgo = (minutes: number) =>
-  new Date(Date.now() - minutes * ONE_MINUTE_MS);
 
 /**
  * From the oldest to the newest: a task by the viewer, a ship without a

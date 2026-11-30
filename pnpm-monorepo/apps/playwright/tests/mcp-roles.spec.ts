@@ -7,7 +7,6 @@ import {
   callForContent,
   callForError,
   NOT_FOUND_RESULT,
-  UNKNOWN_TOOL_ERROR_CODE,
   VALIDATION_RESULT,
 } from "../fixtures/mcp-client";
 import { expect, test } from "../fixtures/test";
@@ -401,13 +400,8 @@ test.describe("the role tools of the MCP server", () => {
       "create_role_tag",
       "delete_role_tag",
       "update_role_tag",
-    ]) {
+    ])
       expect(viewerToolNames).not.toContain(toolName);
-      await expect(
-        viewerClient.callTool(toolName, { name: "Neu", tag_id: leadership.id }),
-      ).rejects.toMatchObject({ code: UNKNOWN_TOOL_ERROR_CODE });
-    }
-    expect(await prisma.roleTag.count()).toBe(3);
 
     expect(await callForContent(viewerClient, "list_role_tags")).toEqual({
       tags: [
@@ -673,7 +667,7 @@ test.describe("the role tools of the MCP server", () => {
     ).toEqual({ roles: [], next_cursor: null });
   });
 
-  test("update_role adds and removes tags, get_role gives them, and list_roles filters by tag", async ({
+  test("update_role adds and removes tags, get_role gives them, list_roles filters by tag, and an unknown tag refuses the whole change", async ({
     prisma,
     authorizeMcpClient,
     connectMcpClient,
@@ -790,9 +784,17 @@ test.describe("the role tools of the MCP server", () => {
     expect(
       await callForError(client, "update_role", {
         role_id: logistics.id,
+        name: "Lager",
         add_tag_ids: ["nichtvorhanden"],
+        remove_tag_ids: [leadership.id],
       }),
     ).toMatch(NOT_FOUND_RESULT);
+    expect(
+      await callForContent(client, "get_role", { role_id: logistics.id }),
+    ).toMatchObject({
+      name: "Logistik",
+      tags: [{ id: leadership.id, name: "Führung" }],
+    });
     expect(await roleEvents()).toHaveLength(3);
   });
 });

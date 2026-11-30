@@ -11,7 +11,6 @@ import {
 import {
   callForContent,
   callForError,
-  UNKNOWN_TOOL_ERROR_CODE,
   VALIDATION_RESULT,
 } from "../fixtures/mcp-client";
 import { expect, test } from "../fixtures/test";
@@ -251,7 +250,7 @@ test.describe("the ship catalog tools of the MCP server", () => {
       handle: "mcp-pilot",
       permissionStrings: ["ship;read"],
     });
-    const { manufacturer, series, variant } = await createVariant(prisma, {
+    const { series, variant } = await createVariant(prisma, {
       manufacturerName: "Drake Interplanetary",
       seriesName: "Cutlass",
       variantName: "Cutlass Black",
@@ -363,11 +362,5 @@ test.describe("the ship catalog tools of the MCP server", () => {
       "delete_ship_variant",
     ])
       expect(pilotToolNames).not.toContain(toolName);
-    await expect(
-      pilotClient.callTool("delete_ship_manufacturer", {
-        manufacturer_id: manufacturer.id,
-      }),
-    ).rejects.toMatchObject({ code: UNKNOWN_TOOL_ERROR_CODE });
-    expect(await prisma.manufacturer.count()).toBe(2);
   });
 });

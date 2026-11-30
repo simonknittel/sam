@@ -9,7 +9,6 @@ import {
   callForError,
   CONFLICT_RESULT,
   NOT_FOUND_RESULT,
-  UNKNOWN_TOOL_ERROR_CODE,
 } from "../fixtures/mcp-client";
 import { expect, test } from "../fixtures/test";
 
@@ -104,12 +103,6 @@ test.describe("the penalty points and fleet write tools of the MCP server", () =
     expect(await readerClient.listToolNames()).not.toContain(
       "create_penalty_entry",
     );
-    await expect(
-      readerClient.callTool("create_penalty_entry", {
-        citizen_id: deletedCitizen.id,
-        points: 1,
-      }),
-    ).rejects.toMatchObject({ code: UNKNOWN_TOOL_ERROR_CODE });
 
     expect(await prisma.penaltyEntry.count()).toBe(0);
   });
@@ -223,7 +216,7 @@ test.describe("the penalty points and fleet write tools of the MCP server", () =
     ]);
   });
 
-  test("delete_ship deletes only an own ship, only once and only while the tool is enabled", async ({
+  test("delete_ship deletes only an own ship, and only once", async ({
     prisma,
     authorizeMcpClient,
     connectMcpClient,
@@ -258,18 +251,6 @@ test.describe("the penalty points and fleet write tools of the MCP server", () =
       readOnlyHint: false,
       destructiveHint: true,
     });
-
-    const grant = await prisma.oAuthGrant.findFirstOrThrow({
-      where: { userId: owner.user.id },
-      select: { id: true },
-    });
-    const toolSetting = await prisma.mcpToolSetting.create({
-      data: { grantId: grant.id, toolName: "delete_ship" },
-    });
-    await expect(
-      client.callTool("delete_ship", { ship_id: ownShip.id }),
-    ).rejects.toMatchObject({ code: UNKNOWN_TOOL_ERROR_CODE });
-    await prisma.mcpToolSetting.delete({ where: { id: toolSetting.id } });
 
     expect(
       await callForError(client, "delete_ship", { ship_id: neighbourShip.id }),

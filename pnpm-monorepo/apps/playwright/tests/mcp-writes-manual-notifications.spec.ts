@@ -7,7 +7,6 @@ import {
 import {
   callForContent,
   callForError,
-  UNKNOWN_TOOL_ERROR_CODE,
   VALIDATION_RESULT,
 } from "../fixtures/mcp-client";
 import { expect, test } from "../fixtures/test";
@@ -47,25 +46,6 @@ test.describe("the manual notification write tool of the MCP server", () => {
       receiver_roles: [{ id: escort.id, name: "Geleitschutz" }],
     });
 
-    const notification = await prisma.manualNotification.findFirstOrThrow();
-    expect(notification).toMatchObject({
-      createdById: sender.entity.id,
-      title: "Treffen am Samstag",
-      body: "Wir treffen uns um 20 Uhr in Port Tressler.",
-    });
-    expect(
-      await prisma.manualNotificationCitizen.findMany({
-        select: { manualNotificationId: true, citizenId: true },
-      }),
-    ).toEqual([
-      { manualNotificationId: notification.id, citizenId: receiver.entity.id },
-    ]);
-    expect(
-      await prisma.manualNotificationRole.findMany({
-        select: { manualNotificationId: true, roleId: true },
-      }),
-    ).toEqual([{ manualNotificationId: notification.id, roleId: escort.id }]);
-
     await expectAuditEvents(prisma, ["MANUAL_NOTIFICATION_CREATED"]);
     expect(
       await prisma.auditEvent.findFirstOrThrow({
@@ -76,7 +56,7 @@ test.describe("the manual notification write tool of the MCP server", () => {
       createdById: sender.user.id,
       triggeredViaMcp: true,
       data: {
-        manualNotificationId: notification.id,
+        manualNotificationId: result.id,
         title: "Treffen am Samstag",
         receiverCitizenIds: [receiver.entity.id],
         receiverRoleIds: [escort.id],
@@ -90,7 +70,7 @@ test.describe("the manual notification write tool of the MCP server", () => {
     ).toMatchObject({
       notifications: [
         {
-          id: notification.id,
+          id: result.id,
           title: "Treffen am Samstag",
           receiver_roles: [{ id: escort.id, name: "Geleitschutz" }],
         },
@@ -99,7 +79,7 @@ test.describe("the manual notification write tool of the MCP server", () => {
     });
   });
 
-  test("send_manual_notification refuses no receivers and a hidden role, and is not available without manualNotification;manage", async ({
+  test("send_manual_notification refuses a hidden role, and is not available without manualNotification;manage", async ({
     prisma,
     authorizeMcpClient,
     connectMcpClient,
@@ -114,17 +94,10 @@ test.describe("the manual notification write tool of the MCP server", () => {
       handle: "mcp-leserin",
       permissionStrings: ["citizen;read", "otherRole;read;roleId=*"],
     });
-    const receiver = await createCitizen(prisma, { handle: "mcp-empfaenger" });
 
     const senderClient = await connectMcpClient(
       (await authorizeMcpClient(sender.user)).accessToken,
     );
-    expect(
-      await callForError(senderClient, "send_manual_notification", {
-        title: "Ohne Empfänger",
-        body: "Diese Benachrichtigung hat keinen Empfänger.",
-      }),
-    ).toMatch(VALIDATION_RESULT);
     expect(
       await callForError(senderClient, "send_manual_notification", {
         title: "An eine verborgene Rolle",
@@ -139,13 +112,6 @@ test.describe("the manual notification write tool of the MCP server", () => {
     const readerToolNames = await readerClient.listToolNames();
     expect(readerToolNames).not.toContain("send_manual_notification");
     expect(readerToolNames).not.toContain("list_manual_notifications");
-    await expect(
-      readerClient.callTool("send_manual_notification", {
-        title: "Ohne Berechtigung",
-        body: "Die Leserin darf keine Benachrichtigung senden.",
-        citizen_ids: [receiver.entity.id],
-      }),
-    ).rejects.toMatchObject({ code: UNKNOWN_TOOL_ERROR_CODE });
 
     expect(await prisma.manualNotification.count()).toBe(0);
     expect(

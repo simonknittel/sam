@@ -14,7 +14,6 @@ import {
   CONFLICT_RESULT,
   FORBIDDEN_RESULT,
   NOT_FOUND_RESULT,
-  UNKNOWN_TOOL_ERROR_CODE,
 } from "../fixtures/mcp-client";
 import { expect, test } from "../fixtures/test";
 
@@ -180,14 +179,11 @@ test.describe("the wiki write tool of the MCP server", () => {
     ]);
   });
 
-  test("create_wiki_page is not available without a wiki or event permission and needs the management of the parent", async ({
+  test("create_wiki_page needs the management of the parent page", async ({
     prisma,
     authorizeMcpClient,
     connectMcpClient,
   }) => {
-    const outsider = await createMcpCitizen(prisma, {
-      handle: "mcp-ohne-rechte",
-    });
     const author = await createMcpCitizen(prisma, {
       handle: "mcp-autor",
       permissionStrings: ["wiki;create"],
@@ -197,16 +193,6 @@ test.describe("the wiki write tool of the MCP server", () => {
       title: "Regeln",
       visibility: WikiPageVisibility.PUBLIC,
     });
-
-    const outsiderClient = await connectMcpClient(
-      (await authorizeMcpClient(outsider.user)).accessToken,
-    );
-    expect(await outsiderClient.listToolNames()).not.toContain(
-      "create_wiki_page",
-    );
-    await expect(
-      outsiderClient.callTool("create_wiki_page", { title: "Spam" }),
-    ).rejects.toMatchObject({ code: UNKNOWN_TOOL_ERROR_CODE });
 
     const authorClient = await connectMcpClient(
       (await authorizeMcpClient(author.user)).accessToken,

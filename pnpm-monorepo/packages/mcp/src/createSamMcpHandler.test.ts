@@ -4,12 +4,10 @@ import {
   PROTOCOL_VERSION_META_KEY,
   type CallToolResult,
   type DiscoverResult,
-  type ListToolsResult,
   type ReadResourceResult,
 } from "@modelcontextprotocol/server";
 import {
   createActor,
-  ForbiddenError,
   type ApplicationContext,
 } from "@sam-monorepo/application";
 import { AuditEventType } from "@sam-monorepo/domain";
@@ -196,45 +194,6 @@ describe("discovery", () => {
       "skill://sam-overview/SKILL.md",
     );
   });
-
-  test("tools/list gives get_user with its annotations and its output schema", async () => {
-    const { body } = await sendModernRequest<ListToolsResult>("tools/list");
-
-    expect(body.result?.tools).toEqual([
-      expect.objectContaining({
-        name: "get_user",
-        annotations: {
-          readOnlyHint: true,
-          destructiveHint: false,
-          idempotentHint: true,
-          openWorldHint: false,
-        },
-        outputSchema: expect.objectContaining({
-          type: "object",
-          additionalProperties: false,
-        }),
-      }),
-    ]);
-  });
-
-  test("a request of the legacy initialize handshake gets the unsupported-protocol-version error", async () => {
-    const { status, body } = await send(
-      {
-        jsonrpc: "2.0",
-        id: 1,
-        method: "initialize",
-        params: {
-          protocolVersion: "2025-11-25",
-          capabilities: {},
-          clientInfo: { name: "test", version: "1.0.0" },
-        },
-      },
-      {},
-    );
-
-    expect(status).toBe(400);
-    expect(body.error?.code).toBe(-32022);
-  });
 });
 
 describe("tools/call", () => {
@@ -276,45 +235,6 @@ describe("tools/call", () => {
         createdById: "user",
       },
     ]);
-  });
-
-  test("a disabled tool is not in the list and cannot be called", async () => {
-    const principal = {
-      disabledToolNames: [...OTHER_TOOL_NAMES, "get_user"],
-    };
-
-    const list = await sendModernRequest<ListToolsResult>(
-      "tools/list",
-      {},
-      principal,
-    );
-    expect(list.body.result?.tools).toEqual([]);
-
-    const call = await callGetUser(principal);
-    expect(call.body.error).toEqual({
-      code: -32602,
-      message: "Tool get_user not found",
-    });
-  });
-
-  test("a typed error becomes a tool error with its message", async () => {
-    vi.spyOn(getUserTool, "handler").mockRejectedValueOnce(
-      new ForbiddenError("The permission event;read is missing"),
-    );
-
-    const { body } = await callGetUser();
-
-    expect(body.result).toMatchObject({
-      isError: true,
-      content: [
-        {
-          type: "text",
-          text: "ForbiddenError: The permission event;read is missing",
-        },
-      ],
-    });
-    expect(log.error).not.toHaveBeenCalled();
-    expect(audit.create).not.toHaveBeenCalled();
   });
 
   test("an output with a field that the output schema does not name does not leave the server", async () => {

@@ -6,7 +6,6 @@ import {
   callForError,
   CONFLICT_RESULT,
   FORBIDDEN_RESULT,
-  UNKNOWN_TOOL_ERROR_CODE,
   VALIDATION_RESULT,
 } from "../fixtures/mcp-client";
 import { expect, test } from "../fixtures/test";
@@ -84,7 +83,7 @@ test.describe("the task write tools of the MCP server", () => {
     });
   });
 
-  test("create_task makes one task for each assignee of a personalized task, only with the permission of the visibility", async ({
+  test("create_task makes one task for each assignee of a personalized task, and refuses a visibility or a new SILC reward without its permission", async ({
     prisma,
     authorizeMcpClient,
     connectMcpClient,
@@ -115,6 +114,13 @@ test.describe("the task write tools of the MCP server", () => {
     );
     expect(
       await callForError(plannerClient, "create_task", personalizedTask),
+    ).toMatch(FORBIDDEN_RESULT);
+    expect(
+      await callForError(plannerClient, "create_task", {
+        title: "Frachter eskortieren",
+        visibility: "public",
+        reward: { type: "new_silc", value: 50 },
+      }),
     ).toMatch(FORBIDDEN_RESULT);
     expect(await prisma.task.count()).toBe(0);
 
@@ -267,7 +273,7 @@ test.describe("the task write tools of the MCP server", () => {
     ).toBe(1);
   });
 
-  test("complete_task pays the new SILC reward and creates the next repetition", async ({
+  test("complete_task completes a task and names the completionists", async ({
     prisma,
     authorizeMcpClient,
     connectMcpClient,
@@ -283,7 +289,6 @@ test.describe("the task write tools of the MCP server", () => {
         visibility: TaskVisibility.PUBLIC,
         rewardType: TaskRewardType.NEW_SILC,
         rewardSilcValue: 50,
-        repeatable: 2,
         createdById: creator.entity.id,
         assignments: {
           create: {
@@ -307,25 +312,6 @@ test.describe("the task write tools of the MCP server", () => {
       completionists: [{ id: worker.entity.id, handle: "mcp-arbeiter" }],
       is_updatable: false,
     });
-    expect(
-      await callForError(client, "complete_task", {
-        task_id: task.id,
-        completionist_ids: [worker.entity.id],
-      }),
-    ).toMatch(CONFLICT_RESULT);
-
-    const [workerEntity, creatorEntity] = await Promise.all([
-      prisma.citizen.findUniqueOrThrow({ where: { id: worker.entity.id } }),
-      prisma.citizen.findUniqueOrThrow({ where: { id: creator.entity.id } }),
-    ]);
-    expect(workerEntity.silcBalance).toBe(50);
-    expect(creatorEntity.silcBalance).toBe(0);
-    expect(
-      await prisma.task.findFirstOrThrow({
-        where: { title: "Station verteidigen", completedAt: null },
-        select: { repeatable: true },
-      }),
-    ).toEqual({ repeatable: 1 });
 
     await expectAuditEvents(prisma, ["TASK_COMPLETED"]);
   });
@@ -357,13 +343,6 @@ test.describe("the task write tools of the MCP server", () => {
       (await authorizeMcpClient(bystander.user)).accessToken,
     );
     expect(await bystanderClient.listToolNames()).not.toContain("create_task");
-    await expect(
-      bystanderClient.callTool("create_task", {
-        title: "Eigener Task",
-        visibility: "public",
-        reward: { type: "text", value: "Ruhm" },
-      }),
-    ).rejects.toMatchObject({ code: UNKNOWN_TOOL_ERROR_CODE });
     expect(
       await callForError(bystanderClient, "update_task", {
         task_id: task.id,

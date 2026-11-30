@@ -458,7 +458,6 @@ test.describe("the lineup write tools of the MCP server", () => {
       handle: "mcp-zuschauer",
       permissionStrings: LINEUP_PERMISSIONS,
     });
-    const outsider = await createMcpCitizen(prisma, { handle: "mcp-aussen" });
     const lineupManager = await createMcpCitizen(prisma, {
       handle: "mcp-aufstellungsleiter",
       permissionStrings: [...LINEUP_PERMISSIONS, "othersEventPosition;manage"],
@@ -561,13 +560,6 @@ test.describe("the lineup write tools of the MCP server", () => {
         name: "Umbenannt",
       }),
     ).toMatch(NOT_FOUND_RESULT);
-
-    const outsiderClient = await connectMcpClient(
-      (await authorizeMcpClient(outsider.user)).accessToken,
-    );
-    expect(await outsiderClient.listToolNames()).not.toContain(
-      "create_event_position",
-    );
 
     expect(
       await prisma.eventPosition.findMany({

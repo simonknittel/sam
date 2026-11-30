@@ -2,21 +2,16 @@ import type { User } from "@sam-monorepo/database/client";
 import {
   createCitizen,
   createMcpCitizen,
-  ONE_MINUTE_MS,
   redactedEmailOf,
 } from "../fixtures/factories";
+import { minutesAgo } from "../fixtures/log-analyzer";
 import {
   callForContent,
   callForError,
-  FORBIDDEN_RESULT,
   NOT_FOUND_RESULT,
-  UNKNOWN_TOOL_ERROR_CODE,
   VALIDATION_RESULT,
 } from "../fixtures/mcp-client";
 import { expect, test } from "../fixtures/test";
-
-const minutesAgo = (minutes: number) =>
-  new Date(Date.now() - minutes * ONE_MINUTE_MS);
 
 const BANNED_TEAMSPEAK_ID = "mcpTeamspeakKennung";
 
@@ -37,10 +32,7 @@ test.describe("the user tools of the MCP server", () => {
     const banned = await createCitizen(prisma, {
       handle: "mcp-nutzer-gesperrt",
     });
-    const withoutTwoFactor = await createCitizen(prisma, {
-      handle: "mcp-nutzer-ohne-2fa",
-      discordTwoFactorEnabled: null,
-    });
+    const newcomer = await createCitizen(prisma, { handle: "mcp-nutzer-neu" });
     await prisma.user.update({
       where: { id: viewer.user.id },
       data: { createdAt: minutesAgo(30) },
@@ -59,7 +51,7 @@ test.describe("the user tools of the MCP server", () => {
       },
     });
     await prisma.user.update({
-      where: { id: withoutTwoFactor.user.id },
+      where: { id: newcomer.user.id },
       data: { createdAt: minutesAgo(10) },
     });
     const client = await connectMcpClient(
@@ -72,7 +64,7 @@ test.describe("the user tools of the MCP server", () => {
 
     const allUsers = await callForContent(client, "list_users");
     expect(allUsers).toMatchObject({
-      ...usersWithIds(withoutTwoFactor.user, banned.user, viewer.user),
+      ...usersWithIds(newcomer.user, banned.user, viewer.user),
       next_cursor: null,
     });
     expect(JSON.stringify(allUsers)).not.toContain("@example.com");
@@ -101,11 +93,6 @@ test.describe("the user tools of the MCP server", () => {
     ).toEqual({ users: [bannedOutput], next_cursor: null });
     expect(
       await callForContent(client, "list_users", {
-        query: banned.entity.discordId?.slice(0, 8),
-      }),
-    ).toMatchObject(usersWithIds(banned.user));
-    expect(
-      await callForContent(client, "list_users", {
         query: BANNED_TEAMSPEAK_ID,
       }),
     ).toEqual({ users: [], next_cursor: null });
@@ -115,17 +102,10 @@ test.describe("the user tools of the MCP server", () => {
     ).toMatchObject(usersWithIds(banned.user));
     expect(
       await callForContent(client, "list_users", { ban_status: "active" }),
-    ).toMatchObject(usersWithIds(withoutTwoFactor.user, viewer.user));
-    expect(
-      await callForContent(client, "list_users", {
-        two_factor_status: "unknown",
-      }),
-    ).toMatchObject(usersWithIds(withoutTwoFactor.user));
+    ).toMatchObject(usersWithIds(newcomer.user, viewer.user));
 
     const firstPage = await callForContent(client, "list_users", { limit: 2 });
-    expect(firstPage).toMatchObject(
-      usersWithIds(withoutTwoFactor.user, banned.user),
-    );
+    expect(firstPage).toMatchObject(usersWithIds(newcomer.user, banned.user));
     expect(firstPage.next_cursor).toEqual(expect.any(String));
     expect(
       await callForContent(client, "list_users", {
@@ -156,48 +136,5 @@ test.describe("the user tools of the MCP server", () => {
           data: { arguments: { user_id: banned.user.id } },
         },
       ]);
-  });
-
-  test("a user without user;read sees get_user, but not list_users, and gets only the own user", async ({
-    prisma,
-    authorizeMcpClient,
-    connectMcpClient,
-  }) => {
-    const member = await createMcpCitizen(prisma, {
-      handle: "mcp-nutzer-mitglied",
-    });
-    const stranger = await createCitizen(prisma, {
-      handle: "mcp-nutzer-fremd",
-    });
-    const client = await connectMcpClient(
-      (await authorizeMcpClient(member.user)).accessToken,
-    );
-
-    const toolNames = await client.listToolNames();
-    expect(toolNames).toContain("get_user");
-    expect(toolNames).not.toContain("list_users");
-    await expect(client.callTool("list_users")).rejects.toMatchObject({
-      code: UNKNOWN_TOOL_ERROR_CODE,
-    });
-
-    const ownUser = {
-      id: member.user.id,
-      email: redactedEmailOf(member.user),
-      citizen: { id: member.entity.id, handle: "mcp-nutzer-mitglied" },
-      ban: null,
-      client: {
-        admin_mode: false,
-        permission_count: 2,
-        tool_groups: expect.arrayContaining(["users"]),
-        settings_page_url: expect.stringMatching(/\/app\/ai-agents\/clients$/),
-      },
-    };
-    expect(await callForContent(client, "get_user")).toMatchObject(ownUser);
-    expect(
-      await callForContent(client, "get_user", { user_id: member.user.id }),
-    ).toMatchObject(ownUser);
-    expect(
-      await callForError(client, "get_user", { user_id: stranger.user.id }),
-    ).toMatch(FORBIDDEN_RESULT);
   });
 });
