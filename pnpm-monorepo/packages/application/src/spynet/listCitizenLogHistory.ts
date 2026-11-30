@@ -4,6 +4,7 @@ import * as z from "zod";
 import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
 import { idSchema } from "../pagination.js";
+import { requireCitizenReadAccess } from "./citizenAccess.js";
 import { getReadableCitizenLogWhere } from "./readableCitizenLogWhere.js";
 
 export const listCitizenLogHistoryInputSchema = z.object({
@@ -30,12 +31,18 @@ export interface CitizenLogHistoryEntry {
   readonly submittedBy: AuthorName | null;
 }
 
-/** The same visibility as the Spynet log tables */
+/**
+ * The same visibility as the Spynet log tables
+ *
+ * @throws ForbiddenError when the actor cannot read the citizen
+ */
 export const listCitizenLogHistory = async (
   context: ApplicationContext,
   actor: Actor,
   input: ListCitizenLogHistoryInput,
 ): Promise<CitizenLogHistoryEntry[]> => {
+  requireCitizenReadAccess(actor, input.citizen_id);
+
   const readableWhere = await getReadableCitizenLogWhere(context, actor, [
     input.type,
   ]);

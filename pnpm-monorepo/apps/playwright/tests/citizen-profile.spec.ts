@@ -1,5 +1,8 @@
 import type { Locator, Page } from "@playwright/test";
-import type { PrismaClient } from "@sam-monorepo/database/client";
+import {
+  ConfirmationStatus,
+  type PrismaClient,
+} from "@sam-monorepo/database/client";
 import { randomUUID } from "node:crypto";
 import { expectAuditEvents } from "../fixtures/audit";
 import {
@@ -332,6 +335,45 @@ test("the profile query answers FORBIDDEN and sends no profile of a different ci
     body.includes("verdeckter-inhaber"),
     "the response has the handle",
   ).toBe(false);
+});
+
+test("the log history query answers FORBIDDEN and sends no log to a viewer without the permission to read citizens", async ({
+  page,
+  prisma,
+  signIn,
+}) => {
+  const viewer = await createCitizen(prisma, {
+    handle: "nur-event-leser",
+    permissionStrings: ["event;read"],
+  });
+  const target = await prisma.citizen.create({
+    data: { handle: "verdeckter" },
+  });
+  await prisma.citizenLog.create({
+    data: {
+      citizenId: target.id,
+      type: "handle",
+      content: "geheimer-handle",
+      confirmed: ConfirmationStatus.CONFIRMED,
+      confirmedAt: new Date(),
+    },
+  });
+
+  await signIn(viewer.user);
+  const response = await page.request.get("/api/trpc/citizenLog.getHistory", {
+    params: new URLSearchParams({
+      input: JSON.stringify({ json: { type: "handle", citizenId: target.id } }),
+    }),
+  });
+
+  expect(response.status()).toBe(403);
+  const body = await response.text();
+  expect(JSON.parse(body)).toMatchObject({
+    error: { json: { data: { code: "FORBIDDEN" } } },
+  });
+  expect(body.includes("geheimer-handle"), "the response has the handle").toBe(
+    false,
+  );
 });
 
 test("the dashboard tile shows the profile of the own citizen", async ({
