@@ -2,10 +2,8 @@
 
 import Note from "@/modules/common/components/Note";
 import { formatDate } from "@/modules/common/utils/formatDate";
-import {
-  LogEntriesFeedProblem,
-  RelayFeedAvailability,
-} from "@/modules/remote-control-program/consumer/LogEntriesFeedConsumer";
+import { RelayFeedAvailability } from "@/modules/remote-control-program/consumer/LogEntriesFeedConsumer";
+import { ConsumerProblem } from "@/modules/remote-control-program/consumer/consumerProblem";
 import {
   NO_RELAY_TEXT,
   SESSION_EXPIRED_TEXT,
@@ -13,26 +11,23 @@ import {
 import type { ComponentProps } from "react";
 import { useLogAnalyzerContext } from "./LogAnalyzerContext";
 
-const PROBLEM_TEXTS: Readonly<Record<LogEntriesFeedProblem, string>> = {
-  [LogEntriesFeedProblem.RequestFailed]:
+const PROBLEM_TEXTS: Readonly<Record<ConsumerProblem, string>> = {
+  [ConsumerProblem.RequestFailed]:
     "Die Einträge anderer konnten nicht geladen werden. Es wird gleich erneut versucht.",
-  [LogEntriesFeedProblem.TooManyConsumers]:
+  [ConsumerProblem.TooManyConsumers]:
     "Der Log Analyzer ist in zu vielen Tabs geöffnet. In diesem Tab erscheinen neue Einträge anderer deshalb nur etwa einmal pro Minute. Schließe am besten ein paar Tabs.",
-  [LogEntriesFeedProblem.Forbidden]:
+  [ConsumerProblem.Forbidden]:
     "Du kannst die Einträge anderer gerade nicht sehen. Entweder fehlt dir eine Berechtigung, oder das Remote Control Program ist derzeit abgeschaltet. Deine eigenen Einträge aus diesem Browser siehst du weiterhin.",
-  [LogEntriesFeedProblem.SessionExpired]: SESSION_EXPIRED_TEXT,
+  [ConsumerProblem.SessionExpired]: SESSION_EXPIRED_TEXT,
 };
 
 const PROBLEM_NOTE_TYPES: Readonly<
-  Record<
-    LogEntriesFeedProblem,
-    NonNullable<ComponentProps<typeof Note>["type"]>
-  >
+  Record<ConsumerProblem, NonNullable<ComponentProps<typeof Note>["type"]>>
 > = {
-  [LogEntriesFeedProblem.RequestFailed]: "warning",
-  [LogEntriesFeedProblem.TooManyConsumers]: "warning",
-  [LogEntriesFeedProblem.Forbidden]: "error",
-  [LogEntriesFeedProblem.SessionExpired]: "error",
+  [ConsumerProblem.RequestFailed]: "warning",
+  [ConsumerProblem.TooManyConsumers]: "warning",
+  [ConsumerProblem.Forbidden]: "error",
+  [ConsumerProblem.SessionExpired]: "error",
 };
 
 /**

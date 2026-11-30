@@ -3,7 +3,12 @@ import {
   stateDeliveryEventPayloadSchema,
   type StateCapabilityId,
 } from "@sam-monorepo/domain";
-import { TRPCClientError } from "@trpc/client";
+import {
+  getMostSevereProblem,
+  isAccessProblem,
+  toConsumerProblem,
+  type ConsumerProblem,
+} from "./consumerProblem";
 import {
   applyCurrentStateSnapshot,
   applyDeliveredCurrentStates,
@@ -41,42 +46,6 @@ const SNAPSHOT_INTERVAL_WITHOUT_REALTIME_MILLISECONDS = 5_000;
 /** The renewal and the snapshot need some small queries */
 const REQUEST_TIMEOUT_MILLISECONDS = 10_000;
 
-export enum CurrentStatesProblem {
-  /**
-   * A request failed, for example without a network. The consumer tries
-   * again at the next snapshot.
-   */
-  RequestFailed = "request_failed",
-  /**
-   * The viewer has the maximum number of open consumers of a capability
-   * (see `MAXIMUM_WATCH_LEASES_PER_VIEWER`), for example many open tabs. The
-   * relay sends no new values to this consumer: it reads them with the
-   * snapshots.
-   */
-  TooManyConsumers = "too_many_consumers",
-  /**
-   * The viewer cannot read the states: no citizen, no
-   * `remoteControlProgram;use`, the program is off, or an admin assumes the
-   * user
-   */
-  Forbidden = "forbidden",
-  /** The session of the browser ended: the user must log in again */
-  SessionExpired = "session_expired",
-}
-
-/** The state shows the most severe problem */
-const PROBLEM_SEVERITY: Record<CurrentStatesProblem, number> = {
-  [CurrentStatesProblem.RequestFailed]: 0,
-  [CurrentStatesProblem.TooManyConsumers]: 1,
-  [CurrentStatesProblem.Forbidden]: 2,
-  [CurrentStatesProblem.SessionExpired]: 3,
-};
-
-/** The viewer cannot read the states of the owners */
-const isAccessProblem = (problem: CurrentStatesProblem | null | undefined) =>
-  problem === CurrentStatesProblem.Forbidden ||
-  problem === CurrentStatesProblem.SessionExpired;
-
 enum ProblemSource {
   Lease = "lease",
   Snapshot = "snapshot",
@@ -85,7 +54,7 @@ enum ProblemSource {
 export interface CurrentStatesConsumerState {
   readonly scope: CurrentStateScope;
   readonly store: CurrentStateStore;
-  readonly problem: CurrentStatesProblem | null;
+  readonly problem: ConsumerProblem | null;
   /**
    * The time of SAM minus the clock of the browser, from the last snapshot.
    * 0 before the first snapshot.
@@ -121,17 +90,6 @@ interface Session {
   snapshotAbortController: AbortController | null;
 }
 
-const toProblem = (error: unknown) => {
-  if (error instanceof TRPCClientError) {
-    const code: unknown = (error.data as { code?: unknown } | undefined)?.code;
-    if (code === "UNAUTHORIZED") return CurrentStatesProblem.SessionExpired;
-    if (code === "FORBIDDEN") return CurrentStatesProblem.Forbidden;
-    if (code === "CONFLICT") return CurrentStatesProblem.TooManyConsumers;
-  }
-
-  return CurrentStatesProblem.RequestFailed;
-};
-
 const isSameList = <Item>(first: readonly Item[], second: readonly Item[]) =>
   first.length === second.length &&
   first.every((item, index) => item === second[index]);
@@ -163,7 +121,7 @@ export class CurrentStatesConsumer {
   readonly #initialState: CurrentStatesConsumerState;
   #state: CurrentStatesConsumerState;
   readonly #listeners = new Set<() => void>();
-  readonly #problems = new Map<ProblemSource, CurrentStatesProblem>();
+  readonly #problems = new Map<ProblemSource, ConsumerProblem>();
   #session: Session | null = null;
   /** The subscription of the channel of the viewer is ready */
   #isRealtimeSubscribed = false;
@@ -275,18 +233,11 @@ export class CurrentStatesConsumer {
     for (const listener of this.#listeners) listener();
   }
 
-  #setProblem(source: ProblemSource, problem: CurrentStatesProblem | null) {
+  #setProblem(source: ProblemSource, problem: ConsumerProblem | null) {
     if (problem === null) this.#problems.delete(source);
     else this.#problems.set(source, problem);
 
-    let mostSevereProblem: CurrentStatesProblem | null = null;
-    for (const candidate of this.#problems.values())
-      if (
-        mostSevereProblem === null ||
-        PROBLEM_SEVERITY[candidate] > PROBLEM_SEVERITY[mostSevereProblem]
-      )
-        mostSevereProblem = candidate;
-
+    const mostSevereProblem = getMostSevereProblem(this.#problems.values());
     if (mostSevereProblem !== this.#state.problem)
       this.#setState({ problem: mostSevereProblem });
 
@@ -386,7 +337,7 @@ export class CurrentStatesConsumer {
       if (!this.#isCurrent(session)) return;
 
       session.isLeaseValid = false;
-      this.#setProblem(ProblemSource.Lease, toProblem(error));
+      this.#setProblem(ProblemSource.Lease, toConsumerProblem(error));
       isSnapshotNecessary = true;
     }
 
@@ -517,7 +468,7 @@ export class CurrentStatesConsumer {
       // A change of the scope replaced the snapshot and requested a new one
       if (snapshotAbortController.signal.aborted) return;
 
-      this.#setProblem(ProblemSource.Snapshot, toProblem(error));
+      this.#setProblem(ProblemSource.Snapshot, toConsumerProblem(error));
     }
   }
 }

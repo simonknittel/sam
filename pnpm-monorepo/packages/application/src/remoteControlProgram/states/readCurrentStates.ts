@@ -1,5 +1,6 @@
 import {
   isInVisibleTimeRange,
+  MAXIMUM_WATCHED_OWNERS,
   ReadAccessRefusal,
   STATE_CAPABILITY_IDS,
   StateReadAccess,
@@ -16,7 +17,6 @@ import { idSchema } from "../../pagination.js";
 import { withSpan } from "../../withSpan.js";
 import { loadReadAccessOfViewer } from "../access/loadReadAccess.js";
 import { requireGrantedReadAccess } from "../access/requireGrantedReadAccess.js";
-import { MAXIMUM_WATCHED_OWNERS } from "../grants/watchLease.js";
 import { findNewestCurrentStates, parseCurrentState } from "./currentState.js";
 
 export const readCurrentStatesInputSchema = z.object({

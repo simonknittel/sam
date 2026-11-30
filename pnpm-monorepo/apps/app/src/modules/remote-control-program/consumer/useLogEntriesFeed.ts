@@ -16,9 +16,9 @@ import {
   useBrowserRuntime,
   useLocalLogEntries,
 } from "../runtime/useBrowserRuntime";
+import { ConsumerProblem } from "./consumerProblem";
 import {
   LogEntriesFeedConsumer,
-  LogEntriesFeedProblem,
   RelayFeedAvailability,
 } from "./LogEntriesFeedConsumer";
 import {
@@ -41,8 +41,8 @@ export interface LogEntriesFeedOptions {
    */
   readonly entryWindow: EntryWindow;
   /**
-   * The owners whose entries the consumer shows, a maximum of 100
-   * (`MAXIMUM_WATCHED_OWNERS`). Null: the own entries and the entries of all
+   * The owners whose entries the consumer shows, a maximum of
+   * `MAXIMUM_WATCHED_OWNERS`. Null: the own entries and the entries of all
    * owners who share with the viewer.
    */
   readonly ownerCitizenIds?: readonly string[] | null;
@@ -65,7 +65,7 @@ export interface LogEntriesFeed {
    * only the own entries of this browser. Show a note.
    */
   readonly relayAvailability: RelayFeedAvailability;
-  readonly problem: LogEntriesFeedProblem | null;
+  readonly problem: ConsumerProblem | null;
   /**
    * Null: the consumer has all entries of the relay in the window. Else,
    * the window has more entries of the relay than the consumer keeps: the
@@ -197,7 +197,7 @@ export const useLogEntriesFeed = ({
       getUploadState,
       isLoading: false,
       relayAvailability: state.relayAvailability,
-      problem: LogEntriesFeedProblem.Forbidden,
+      problem: ConsumerProblem.Forbidden,
       incompleteUntil: null,
       sharingOwners: [],
       hasMoreSharingOwners: false,

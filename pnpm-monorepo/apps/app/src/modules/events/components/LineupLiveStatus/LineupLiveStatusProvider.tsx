@@ -4,7 +4,11 @@ import {
   useCurrentStates,
   type CurrentStates,
 } from "@/modules/remote-control-program/consumer/useCurrentStates";
-import { CapabilityId, type StateCapabilityId } from "@sam-monorepo/domain";
+import {
+  CapabilityId,
+  MAXIMUM_WATCHED_OWNERS,
+  type StateCapabilityId,
+} from "@sam-monorepo/domain";
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 import type { PositionType } from "../Position";
 
@@ -15,13 +19,6 @@ const LINEUP_CAPABILITY_IDS: readonly StateCapabilityId[] = [
 ];
 
 /**
- * `MAXIMUM_WATCHED_OWNERS` of the application package, which the browser
- * cannot load. A lineup seldom has more citizens: the positions of the other
- * citizens show no live status.
- */
-const MAXIMUM_WATCHED_OWNERS = 100;
-
-/**
  * True in the lineup of an event when the viewer can use the Remote Control
  * Program. A separate context from the states, thus the rows do not render
  * again with each tick of the clock.
@@ -30,7 +27,11 @@ const IsLineupLiveStatusShownContext = createContext(false);
 
 const LineupLiveStatusContext = createContext<CurrentStates | null>(null);
 
-/** The citizens of the positions in the order of the lineup, without the deleted citizens */
+/**
+ * The citizens of the positions in the order of the lineup, without the
+ * deleted citizens. A lineup seldom has more than `MAXIMUM_WATCHED_OWNERS`
+ * citizens: the positions of the other citizens show no live status.
+ */
 const getOwnerCitizenIds = (positions: readonly PositionType[]) => {
   const ownerCitizenIds = new Set<string>();
 

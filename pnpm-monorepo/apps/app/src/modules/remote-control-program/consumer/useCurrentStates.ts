@@ -8,15 +8,13 @@ import {
 } from "@sam-monorepo/domain";
 import { useNow } from "next-intl";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import {
-  CurrentStatesConsumer,
-  CurrentStatesProblem,
-} from "./CurrentStatesConsumer";
+import { ConsumerProblem } from "./consumerProblem";
 import {
   CurrentStateStatus,
   getCurrentStateView,
   type CurrentStateView,
 } from "./currentStates";
+import { CurrentStatesConsumer } from "./CurrentStatesConsumer";
 import { watchRealtimeChannel } from "./realtimeChannel";
 
 /**
@@ -36,7 +34,7 @@ export interface CurrentStates {
    * browser with the offset of the last snapshot
    */
   readonly now: Date;
-  readonly problem: CurrentStatesProblem | null;
+  readonly problem: ConsumerProblem | null;
 }
 
 /**
@@ -49,8 +47,8 @@ export interface CurrentStates {
  *
  * Use it in one component of a control UI, and give its value to the other
  * components: each use registers its own watch leases. Give the lists in a
- * stable order: the hook compares them by their items. A maximum of 100
- * owners (`MAXIMUM_WATCHED_OWNERS`).
+ * stable order: the hook compares them by their items. A maximum of
+ * `MAXIMUM_WATCHED_OWNERS` owners.
  */
 export const useCurrentStates = (
   ownerCitizenIds: readonly string[],
@@ -104,7 +102,7 @@ export const useCurrentStates = (
 
   // The use cases refuse each read without a citizen
   const problem =
-    ownCitizenId === null ? CurrentStatesProblem.Forbidden : state.problem;
+    ownCitizenId === null ? ConsumerProblem.Forbidden : state.problem;
   const now = new Date(
     browserNow.getTime() + state.serverClockOffsetMilliseconds,
   );
