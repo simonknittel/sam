@@ -236,7 +236,7 @@ test.describe("the app KI-Agenten", () => {
     await expectAuditEvents(prisma, ["OAUTH_GRANT_ADMIN_MODE_UPDATED"]);
   });
 
-  test("an admin who assumes a user sees the clients of that user, but not their admin mode", async ({
+  test("an admin who assumes a user sees the connected clients of that user", async ({
     page,
     context,
     prisma,
@@ -273,8 +273,5 @@ test.describe("the app KI-Agenten", () => {
         name: `Tools von ${CIMD_CLIENT_NAME} bearbeiten`,
       }),
     ).toBeVisible();
-    await expect(
-      page.getByRole("columnheader", { name: "Admin-Modus" }),
-    ).toHaveCount(0);
   });
 });

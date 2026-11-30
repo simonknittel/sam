@@ -104,6 +104,7 @@ describe("resolve embed URL", () => {
       // Not the `wiki;manage` the session also holds
       permissions: ["event;read"],
     });
+    expect(payload.jti).toEqual(expect.any(String));
     expect(payload.exp! - payload.iat!).toBe(
       DEFAULT_EMBED_TOKEN_LIFETIME_IN_SECONDS,
     );

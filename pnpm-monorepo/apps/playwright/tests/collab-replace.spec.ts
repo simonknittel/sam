@@ -102,16 +102,17 @@ test("a programmatic /replace creates suppressed links only", async ({
   expect(pendingCount).toBe(0);
 });
 
-const REJECTED_TOKENS = [
+const REJECTED_AUTHORIZATIONS = [
   {
-    name: "a signature from a foreign secret",
-    options: { secret: "not-the-collab-secret" },
+    name: "with a signature from a foreign secret",
+    tokenOptions: { secret: "not-the-collab-secret" },
   },
-  { name: "an expired token", options: { expiresInSeconds: -60 } },
+  { name: "with an expired token", tokenOptions: { expiresInSeconds: -60 } },
+  { name: "without an authorization header", tokenOptions: null },
 ] as const;
 
-for (const { name, options } of REJECTED_TOKENS) {
-  test(`a /replace with ${name} is refused and writes nothing`, async ({
+for (const { name, tokenOptions } of REJECTED_AUTHORIZATIONS) {
+  test(`a /replace ${name} is refused and writes nothing`, async ({
     collabHttpUrl,
     prisma,
   }) => {
@@ -125,11 +126,13 @@ for (const { name, options } of REJECTED_TOKENS) {
     const response = await fetch(`${collabHttpUrl}/replace`, {
       method: "POST",
       headers: {
-        authorization: `Bearer ${signReplaceToken(
-          wikiPage.id,
-          author.entity.id,
-          options,
-        )}`,
+        ...(tokenOptions && {
+          authorization: `Bearer ${signReplaceToken(
+            wikiPage.id,
+            author.entity.id,
+            tokenOptions,
+          )}`,
+        }),
         "content-type": "application/json",
       },
       body: JSON.stringify(replaceBody(mentioned.entity.id)),
@@ -151,28 +154,3 @@ for (const { name, options } of REJECTED_TOKENS) {
     ).toBe(0);
   });
 }
-
-test("a /replace without an authorization header is refused", async ({
-  collabHttpUrl,
-  prisma,
-}) => {
-  const mentioned = await createCitizen(prisma, { handle: "Zielperson" });
-  const wikiPage = await createWikiPage(prisma, {
-    title: "Unantastbar",
-    visibility: WikiPageVisibility.PUBLIC,
-  });
-
-  const response = await fetch(`${collabHttpUrl}/replace`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(replaceBody(mentioned.entity.id)),
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT),
-  });
-
-  expect(response.status).toBe(401);
-  const stored = await prisma.wikiPage.findUniqueOrThrow({
-    where: { id: wikiPage.id },
-    select: { content: true },
-  });
-  expect(stored.content).toBeNull();
-});

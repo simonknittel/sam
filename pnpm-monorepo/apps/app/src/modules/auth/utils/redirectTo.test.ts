@@ -38,6 +38,10 @@ describe("validateRedirectTo", () => {
     expect(validateRedirectTo("mailto:someone@example.com")).toBeNull();
   });
 
+  it("rejects a percent-encoded absolute URL", () => {
+    expect(validateRedirectTo("%2Fhttps%3A%2F%2Fevil.example.com")).toBeNull();
+  });
+
   it("rejects a path outside of /app", () => {
     expect(validateRedirectTo("/clearance")).toBeNull();
     expect(validateRedirectTo("/api/auth/signout")).toBeNull();

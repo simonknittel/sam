@@ -44,14 +44,6 @@ test("an admin's pages stay redacted until admin mode is enabled", async ({
 
   await expect(page.getByText(FORBIDDEN_TEXT)).toBeVisible();
 
-  await page
-    .context()
-    .addCookies([
-      { name: "enable_admin", value: "true", domain: "localhost", path: "/" },
-    ]);
-  await page.reload();
-  await expect(page.getByText(FORBIDDEN_TEXT)).toBeVisible();
-
   await openToolbar(page);
   await toolbarPanel(page)
     .getByRole("button", { name: "Enable admin" })
@@ -253,7 +245,7 @@ test("the seasonal theme tool works while the admin assumes a user who switched 
   await expect(page.getByText("Assuming themenmuffel")).toBeVisible();
 });
 
-test("the toolbar works on the clearance page", async ({
+test("an admin without a citizen searches users and enables admin mode in the toolbar on the clearance page, and admin mode opens the dashboard", async ({
   page,
   prisma,
   signIn,
@@ -282,15 +274,17 @@ test("the toolbar works on the clearance page", async ({
   await expect(page).toHaveURL("/app/dashboard");
 });
 
-test("only an admin gets the toolbar and the list of users", async ({
+test("a user who is not an admin sets the cookies of the toolbar, but gets no toolbar, no list of users, no assumed user and no admin mode", async ({
   page,
   prisma,
   signIn,
+  enableAdminMode,
 }) => {
   const citizen = await createCitizen(prisma, { handle: "normalo" });
   const otherCitizen = await createCitizen(prisma, { handle: "anderer" });
 
   await signIn(citizen.user);
+  await enableAdminMode();
   await page.context().addCookies([
     {
       name: "assume_user",
@@ -308,4 +302,7 @@ test("only an admin gets the toolbar and the list of users", async ({
 
   const response = await page.request.get("/api/trpc/users.getAssumableUsers");
   expect(response.status()).toBe(403);
+
+  await page.goto("/app/statistics");
+  await expect(page.getByText(FORBIDDEN_TEXT)).toBeVisible();
 });

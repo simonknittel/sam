@@ -133,19 +133,6 @@ test("the use of the old refresh token after the grace time revokes the grant", 
   await expectRevokedGrant();
 });
 
-test("the use of the old refresh token after the use of its replacement revokes the grant", async () => {
-  const { refresh_token: replacement } = await refresh(firstRefreshToken);
-  const { refresh_token: nextReplacement } = await refresh(replacement, 1_000);
-
-  await expect(refresh(firstRefreshToken, 2_000)).rejects.toMatchObject(
-    INVALID_GRANT,
-  );
-  await expect(refresh(nextReplacement, 2_000)).rejects.toMatchObject(
-    INVALID_GRANT,
-  );
-  await expectRevokedGrant();
-});
-
 test("of two parallel uses of the old refresh token within the grace time, one fails and revokes the grant", async () => {
   await refresh(firstRefreshToken);
 

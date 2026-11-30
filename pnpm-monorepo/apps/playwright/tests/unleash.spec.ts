@@ -124,7 +124,7 @@ const holdPageRefresh = async (page: Page, path: string) => {
   };
 };
 
-test("the kill switch flag takes the log analyzer offline, and the retry of the error tile brings it back", async ({
+test("the crash flag breaks the Log Analyzer tile, its retry button waits for the refresh, and the retry shows the Log Analyzer after the flag is off", async ({
   page,
   prisma,
   signIn,

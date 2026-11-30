@@ -1,5 +1,6 @@
 import type { PrismaClient, User } from "@sam-monorepo/database/client";
 import { randomUUID } from "node:crypto";
+import { expectAuditEvents } from "../fixtures/audit";
 import { createCitizen, ONE_DAY_MS } from "../fixtures/factories";
 import { clickUntilVisible, DELETED_TEXT } from "../fixtures/interactions";
 import { expect, test } from "../fixtures/test";
@@ -134,8 +135,5 @@ test("deleting a session logs that device out", async ({
   await expect
     .poll(() => prisma.session.count({ where: { id: otherDevice.id } }))
     .toBe(0);
-  const auditEvent = await prisma.auditEvent.findFirst({
-    where: { type: "USER_SESSION_DELETED" },
-  });
-  expect(auditEvent).not.toBeNull();
+  await expectAuditEvents(prisma, ["USER_SESSION_DELETED"]);
 });

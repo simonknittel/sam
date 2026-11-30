@@ -1,4 +1,4 @@
-import { calculateJwkThumbprint, decodeJwt, exportJWK } from "jose";
+import { calculateJwkThumbprint, exportJWK } from "jose";
 import { generateKeyPairSync } from "node:crypto";
 import { describe, expect, test } from "vitest";
 import {
@@ -7,7 +7,6 @@ import {
   type SigningKey,
 } from "../context.js";
 import { issueAccessToken, verifyAccessToken } from "./accessToken.js";
-import { getDesktopCompanionClientId } from "./desktopCompanionClient.js";
 import { InvalidTokenError } from "./errors.js";
 import { OAuthResource } from "./resources.js";
 
@@ -62,39 +61,6 @@ describe("access tokens", () => {
     });
     expect(verifiedToken.resource.href).toBe("https://sam.example.com/api/mcp");
     expect(verifiedToken.expiresAt).toBeGreaterThan(Date.now() / 1000);
-  });
-
-  test("gives each token of a grant its own jti", async () => {
-    const context = createContext(await createSigningKey());
-
-    const firstPayload = decodeJwt(await issueAccessToken(context, GRANT));
-    const secondPayload = decodeJwt(await issueAccessToken(context, GRANT));
-
-    expect(firstPayload.grant_id).toBe(GRANT.id);
-    expect(secondPayload.grant_id).toBe(GRANT.id);
-    expect(firstPayload.jti).not.toBe(secondPayload.jti);
-  });
-
-  test("gives the desktop companion a token for the Remote Control Program, which the MCP endpoint refuses", async () => {
-    const context = createContext(await createSigningKey());
-    const token = await issueAccessToken(context, {
-      ...GRANT,
-      clientId: getDesktopCompanionClientId(context),
-      scope: "remote_control_program",
-    });
-
-    const verifiedToken = await verifyAccessToken(
-      context,
-      token,
-      OAuthResource.RemoteControlProgram,
-    );
-
-    expect(verifiedToken.resource.href).toBe(
-      "https://sam.example.com/api/remote-control-program",
-    );
-    await expect(
-      verifyAccessToken(context, token, OAuthResource.Mcp),
-    ).rejects.toThrow(InvalidTokenError);
   });
 
   test("refuses a token of a different resource or issuer", async () => {

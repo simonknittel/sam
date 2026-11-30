@@ -1,15 +1,22 @@
 import { createCitizen } from "../fixtures/factories";
 import { expect, test } from "../fixtures/test";
 
-test("an unauthenticated deep link visit lands on the login page with the target preserved", async ({
+test("a visitor opens a deep link, signs in, and the login page sends them to the deep link", async ({
   page,
+  prisma,
+  signIn,
 }) => {
-  await page.goto("/app/account?tab=sessions");
+  const citizen = await createCitizen(prisma, { handle: "deep-link" });
 
-  await expect(page).toHaveURL(
-    "/?redirect-to=%2Fapp%2Faccount%3Ftab%3Dsessions",
-  );
+  await page.goto("/app/account/sessions");
+
+  await expect(page).toHaveURL("/?redirect-to=%2Fapp%2Faccount%2Fsessions");
   await expect(page.getByRole("button", { name: "Login" })).toBeVisible();
+
+  await signIn(citizen.user);
+  await page.reload();
+
+  await expect(page).toHaveURL("/app/account/sessions");
 });
 
 test("a deep link visit with a stale session cookie lands on the login page with the target preserved", async ({
@@ -28,30 +35,11 @@ test("a deep link visit with a stale session cookie lands on the login page with
   await expect(page.getByRole("button", { name: "Login" })).toBeVisible();
 });
 
-test("the login page sends an authenticated user to the preserved deep link", async ({
-  page,
-  prisma,
-  signIn,
-}) => {
-  const citizen = await createCitizen(prisma, { handle: "deep-link" });
-  await signIn(citizen.user);
-
-  await page.goto("/?redirect-to=%2Fapp%2Faccount");
-
-  await expect(page).toHaveURL("/app/account");
-});
-
-const OPEN_REDIRECT_VECTORS: readonly [name: string, target: string][] = [
-  ["absolute URL", "https://evil.example.com/app"],
-  ["protocol-relative URL", "//evil.example.com/app"],
-  ["backslash-prefixed URL", "\\\\evil.example.com/app"],
-  ["mixed slash URL", "/\\evil.example.com/app"],
-  ["javascript: URL", "javascript:alert(1)"],
-  ["double-encoded absolute URL", "%2Fhttps%3A%2F%2Fevil.example.com"],
-  ["path outside /app", "/imprint"],
-];
-
-test("the login page rejects every redirect target that leaves /app", async ({
+/**
+ * One vector proves that the login page validates the target. The unit test of
+ * `validateRedirectTo()` has the other vectors.
+ */
+test("the login page refuses a redirect target on a different host and sends the user to the dashboard", async ({
   page,
   prisma,
   signIn,
@@ -59,8 +47,9 @@ test("the login page rejects every redirect target that leaves /app", async ({
   const citizen = await createCitizen(prisma, { handle: "open-redirect" });
   await signIn(citizen.user);
 
-  for (const [name, target] of OPEN_REDIRECT_VECTORS) {
-    await page.goto(`/?redirect-to=${encodeURIComponent(target)}`);
-    await expect(page, `${name} must be refused`).toHaveURL("/app/dashboard");
-  }
+  await page.goto(
+    `/?redirect-to=${encodeURIComponent("//evil.example.com/app")}`,
+  );
+
+  await expect(page).toHaveURL("/app/dashboard");
 });

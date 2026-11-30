@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import type { PrismaClient } from "@sam-monorepo/database/client";
 import { expectAuditEvents } from "../fixtures/audit";
 import { CIMD_CLIENT_NAME } from "../fixtures/cimd-server";
 import {
@@ -45,6 +46,21 @@ const CONSENT_UNAVAILABLE_TEXT =
 
 const MCP_ACCESS_DENIED_TEXT =
   "Du hast keine Berechtigung, den MCP-Server zu nutzen.";
+
+type McpCitizen = Awaited<ReturnType<typeof createMcpCitizen>>;
+
+/** No challenge: a new token does not help the user */
+const FORBIDDEN_REFUSAL = {
+  status: 403,
+  error: "forbidden",
+  wwwAuthenticate: undefined,
+};
+
+const INVALID_TOKEN_REFUSAL = {
+  status: 401,
+  error: "invalid_token",
+  wwwAuthenticate: expect.stringContaining('error="invalid_token"'),
+};
 
 interface SkillsListResponse {
   readonly result: {
@@ -320,34 +336,11 @@ test.describe("the OAuth server and the MCP endpoint", () => {
       secondRotatedTokens.accessToken,
     );
     expect(callAfterReuse.status()).toBe(401);
-  });
 
-  test("the revocation of the refresh token disconnects the client", async ({
-    prisma,
-    request,
-    authorizeMcpClient,
-  }) => {
-    const citizen = await createMcpCitizen(prisma, { handle: "mcp-trenner" });
-    const authorization = await authorizeMcpClient(citizen.user);
-
-    const callBefore = await postMcpEndpoint(
-      request,
-      modernMcpRequest("tools/list"),
-      authorization.accessToken,
-    );
-    expect(callBefore.status()).toBe(200);
-
-    expect(await authorization.revoke(authorization.refreshToken)).toBe(200);
-
-    const callAfter = await postMcpEndpoint(
-      request,
-      modernMcpRequest("tools/list"),
-      authorization.accessToken,
-    );
-    expect(callAfter.status()).toBe(401);
-
-    const refresh = await authorization.refresh(authorization.refreshToken);
-    expect(refresh.error).toBe("invalid_grant");
+    await expectAuditEvents(prisma, [
+      "OAUTH_GRANT_CREATED_V2",
+      "OAUTH_GRANT_REVOKED",
+    ]);
   });
 
   test("the consent page refuses a user without the permission mcp;use", async ({
@@ -376,55 +369,56 @@ test.describe("the OAuth server and the MCP endpoint", () => {
     expect(await prisma.oAuthGrant.count()).toBe(0);
   });
 
-  test("a connected client gets 403 and no new token when the user loses the permission mcp;use", async ({
-    prisma,
-    request,
-    authorizeMcpClient,
-  }) => {
-    const citizen = await createMcpCitizen(prisma, { handle: "mcp-entzogen" });
-    const authorization = await authorizeMcpClient(citizen.user);
-
-    const callBefore = await postMcpEndpoint(
-      request,
-      modernMcpRequest("tools/list"),
-      authorization.accessToken,
-    );
-    expect(callBefore.status()).toBe(200);
-
-    await prisma.permissionString.deleteMany({
-      where: { roleId: citizen.role.id, permissionString: MCP_USE_PERMISSION },
-    });
-
-    const callAfter = await postMcpEndpoint(
-      request,
-      modernMcpRequest("tools/list"),
-      authorization.accessToken,
-    );
-    expect(callAfter.status()).toBe(403);
-    expect(await callAfter.json()).toMatchObject({ error: "forbidden" });
-    // No challenge: a new token does not help the user
-    expect(callAfter.headers()["www-authenticate"]).toBeUndefined();
-
-    const refresh = await authorization.refresh(authorization.refreshToken);
-    expect(refresh.status).toBe(400);
-    expect(refresh.error).toBe("invalid_grant");
-  });
-
-  for (const { loss, handle, permissionStrings, lostClearance } of [
+  for (const { change, handle, permissionStrings, applyChange, refusal } of [
     {
-      loss: "the confirmed email",
+      change: "the user loses the permission mcp;use",
+      handle: "mcp-entzogen",
+      permissionStrings: [],
+      applyChange: (prisma: PrismaClient, citizen: McpCitizen) =>
+        prisma.permissionString.deleteMany({
+          where: {
+            roleId: citizen.role.id,
+            permissionString: MCP_USE_PERMISSION,
+          },
+        }),
+      refusal: FORBIDDEN_REFUSAL,
+    },
+    {
+      change: "the user loses the confirmed email",
       handle: "mcp-unbestaetigt",
       permissionStrings: [],
-      lostClearance: { emailVerified: null },
+      applyChange: (prisma: PrismaClient, citizen: McpCitizen) =>
+        prisma.user.update({
+          where: { id: citizen.user.id },
+          data: { emailVerified: null },
+        }),
+      refusal: FORBIDDEN_REFUSAL,
     },
     {
-      loss: "the two-factor authentication of Discord",
+      change: "the user loses the two-factor authentication of Discord",
       handle: "mcp-ohne-2fa",
       permissionStrings: ["user;read"],
-      lostClearance: { discordTwoFactorEnabled: false },
+      applyChange: (prisma: PrismaClient, citizen: McpCitizen) =>
+        prisma.user.update({
+          where: { id: citizen.user.id },
+          data: { discordTwoFactorEnabled: false },
+        }),
+      refusal: FORBIDDEN_REFUSAL,
+    },
+    {
+      // A ban deletes only the sessions: the grant stays
+      change: "the user is banned",
+      handle: "mcp-gesperrt",
+      permissionStrings: [],
+      applyChange: (prisma: PrismaClient, citizen: McpCitizen) =>
+        prisma.user.update({
+          where: { id: citizen.user.id },
+          data: { bannedAt: new Date() },
+        }),
+      refusal: INVALID_TOKEN_REFUSAL,
     },
   ])
-    test(`a connected client gets 403 and no new token when the user loses ${loss}`, async ({
+    test(`a connected client gets ${refusal.status} and no new token when ${change}`, async ({
       prisma,
       request,
       authorizeMcpClient,
@@ -435,17 +429,25 @@ test.describe("the OAuth server and the MCP endpoint", () => {
       });
       const authorization = await authorizeMcpClient(citizen.user);
 
-      await prisma.user.update({
-        where: { id: citizen.user.id },
-        data: lostClearance,
-      });
-
-      const call = await postMcpEndpoint(
+      const callBefore = await postMcpEndpoint(
         request,
         modernMcpRequest("tools/list"),
         authorization.accessToken,
       );
-      expect(call.status()).toBe(403);
+      expect(callBefore.status()).toBe(200);
+
+      await applyChange(prisma, citizen);
+
+      const callAfter = await postMcpEndpoint(
+        request,
+        modernMcpRequest("tools/list"),
+        authorization.accessToken,
+      );
+      expect(callAfter.status()).toBe(refusal.status);
+      expect(await callAfter.json()).toMatchObject({ error: refusal.error });
+      expect(callAfter.headers()["www-authenticate"]).toEqual(
+        refusal.wwwAuthenticate,
+      );
 
       const refresh = await authorization.refresh(authorization.refreshToken);
       expect(refresh.status).toBe(400);

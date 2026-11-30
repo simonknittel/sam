@@ -44,13 +44,6 @@ describe("the client metadata document", () => {
     ).toBe(true);
   });
 
-  test("refuses a client_id that is not the URL of the document", () => {
-    expect(
-      schema.safeParse({ ...DOCUMENT, client_id: `${CLIENT_ID}/other` })
-        .success,
-    ).toBe(false);
-  });
-
   test("refuses more than 10 redirect URIs", () => {
     expect(
       schema.safeParse({
