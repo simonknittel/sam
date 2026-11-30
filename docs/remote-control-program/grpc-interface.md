@@ -139,7 +139,7 @@ The decode of the recordings of 2026-11-29 without definitions: the paths are fi
 | `6.2.4` | integer | Wallet balance in aUEC (falls after a repair, a restock and a refuel) |
 | `6.3.1` | float | Outside temperature in °C (21; 9.1 outside; -273.15 in the EVA in space) |
 | `6.3.3` | flag | Breathable air (absent outside and in the EVA) |
-| `3.2.1` | text | Vehicle name with the entity id of the vehicle, for example `AEGS_Tiburon_942389233209`. No state contains it yet. |
+| `3.2.1` | text | Vehicle name with the entity id of the vehicle, for example `AEGS_Tiburon_942389233209`. Each frame of the recordings with the vehicle part has it. Version 2 of `ship_status` uploads it as `vehicle.name`. |
 | `3.2.2` | text | Class name, for example `AEGS_Tiburon`. The recordings show no entity id in it. Version 2 of `ship_status` gives it without a change (`class_name`). |
 | `3.2.8.3.1` | float | Speed in m/s (0 to 975) |
 | `3.2.8.3.2` | float | Hydrogen fuel, a ratio (0.94 → 0.90 in 15 minutes) |
