@@ -12,6 +12,7 @@ import { canAssignRole, canDismissRole } from "./roleAssignmentPermissions.js";
 import { createRoleAssignmentChanges } from "./roleAssignmentWrites.js";
 import { RoleAssignmentErrorMessage } from "./roleErrors.js";
 import { MAXIMUM_ROLE_RELATIONS } from "./roleInputSchemas.js";
+import { isRoleVisible } from "./roleVisibility.js";
 
 export const updateRoleAssignmentsInputSchema = z.object({
   citizen_id: idSchema,
@@ -19,7 +20,7 @@ export const updateRoleAssignmentsInputSchema = z.object({
     .array(idSchema)
     .max(MAXIMUM_ROLE_RELATIONS)
     .describe(
-      "All roles that the citizen has after the change. Each role that is not in the list is removed.",
+      "All roles that the citizen has after the change. Each role that is not in the list and that the actor can see is removed.",
     ),
 });
 
@@ -39,7 +40,8 @@ export interface UpdateRoleAssignmentsOutput {
 
 /**
  * A change that the actor may not make (see `canAssignRole()` and
- * `canDismissRole()`) is left out without an error.
+ * `canDismissRole()`) is left out without an error. An assigned role that the
+ * actor cannot see stays: the clients send only the visible roles.
  *
  * @throws NotFoundError when the citizen does not exist
  * @throws ConflictError when the citizen is deleted
@@ -75,6 +77,7 @@ export const updateRoleAssignments = (
     const changes = allRoles.flatMap((role): RoleAssignmentUpdate[] => {
       const enabled = selectedRoleIds.has(role.id);
       if (enabled === assignedRoleIds.has(role.id)) return [];
+      if (!enabled && !isRoleVisible(actor, role.id)) return [];
 
       const isPermitted = enabled
         ? canAssignRole(actor, role.id)

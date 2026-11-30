@@ -103,3 +103,42 @@ test("a manager changes only the role assignments that the permissions allow, an
     },
   ]);
 });
+
+test("a save keeps an assigned role that the manager may dismiss but cannot see", async () => {
+  const [visible, hidden] = await Promise.all([
+    prisma.role.create({ data: { name: "Visible" } }),
+    prisma.role.create({ data: { name: "Hidden" } }),
+  ]);
+  const [member, manager] = await Promise.all([
+    prisma.citizen.create({
+      data: {
+        handle: "member",
+        roleAssignments: {
+          create: [{ roleId: visible.id }, { roleId: hidden.id }],
+        },
+      },
+    }),
+    prisma.citizen.create({ data: { handle: "manager" } }),
+  ]);
+  const actor = createTestActor({
+    userId: "manager",
+    citizen: { id: manager.id, handle: manager.handle },
+    permissionStrings: [
+      `otherRole;read;roleId=${visible.id}`,
+      "otherRole;dismiss;roleId=*",
+    ],
+  });
+  const { context } = createTestApplicationContext();
+
+  const output = await updateRoleAssignments(context, actor, {
+    citizen_id: member.id,
+    role_ids: [visible.id],
+  });
+
+  expect(output.changes).toEqual([]);
+  expect(
+    await prisma.roleAssignment.count({
+      where: { citizenId: member.id, roleId: hidden.id },
+    }),
+  ).toBe(1);
+});
