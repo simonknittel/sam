@@ -518,13 +518,21 @@ test("moves an old observation into the stale time, and accepts the message", as
     ...LIVE_CONTEXT,
   });
 
-  await publishStateValues(
-    context,
-    owner,
-    createInput([
-      playerVitalsInSeat("AEGS_Tiburon_SCItem_Remote_Turret_Seat_942389233220"),
-    ]),
-  );
+  await expect(
+    publishStateValues(
+      context,
+      owner,
+      createInput([
+        playerVitalsInSeat(
+          "AEGS_Tiburon_SCItem_Remote_Turret_Seat_942389233220",
+        ),
+      ]),
+    ),
+  ).resolves.toMatchObject({
+    result: AcknowledgementResult.Accepted,
+    historyCapabilityIds: [CapabilityId.PlayerVitals],
+    ignoredValues: [],
+  });
 
   // The clock of the machine is later than the stale time
   await expect(
@@ -607,6 +615,43 @@ test("moves an old observation into the stale time, and accepts the message", as
   ]);
 });
 
+test("stores a name that ends in the digits of an entity id unchanged", async () => {
+  const owner = await createOwner();
+  const { context } = createTestApplicationContext();
+  const className = "AEGS_Tiburon_942389233209";
+
+  await expect(
+    publishStateValues(
+      context,
+      owner,
+      createInput([
+        {
+          capability_id: CapabilityId.ShipStatus,
+          capability_version: SHIP_STATUS_CAPABILITY.version,
+          value: {
+            vehicle: { ...SHIP_STATUS_VALUE.vehicle!, class_name: className },
+          },
+          observed_at: TEST_NOW.toISOString(),
+          ...LIVE_CONTEXT,
+        },
+      ]),
+    ),
+  ).resolves.toMatchObject({
+    result: AcknowledgementResult.Accepted,
+    states: [{ value: { vehicle: { class_name: className } } }],
+    ignoredValues: [],
+  });
+
+  expect(await findCurrentStates()).toMatchObject([
+    { value: { vehicle: { class_name: className } } },
+  ]);
+  expect(
+    await prisma.remoteControlProgramShipStatusHistory.findMany({
+      select: { vehicleClassName: true },
+    }),
+  ).toEqual([{ vehicleClassName: className }]);
+});
+
 test("refuses a content that the catalog does not accept and a value that the runtime did not announce", async () => {
   const owner = await createOwner();
   const { context } = createTestApplicationContext();
@@ -632,6 +677,21 @@ test("refuses a content that the catalog does not accept and a value that the ru
     {
       // The schema refuses the same capability twice
       input: createInput([value, value]),
+      errorCode: AcknowledgementErrorCode.MessageNotValid,
+    },
+    {
+      // The released version 1 of `player_vitals`, as a desktop companion of
+      // that release sends it: the relay accepts only the current version
+      input: {
+        ...createInput([value]),
+        content: {
+          connector_id: ConnectorId.Grpc,
+          connector_version: 1,
+          values: [
+            { ...value, capability_version: 1 } as unknown as typeof value,
+          ],
+        },
+      },
       errorCode: AcknowledgementErrorCode.MessageNotValid,
     },
     {

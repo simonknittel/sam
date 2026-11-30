@@ -197,14 +197,17 @@ test("gives the owner the newest own value of all runtimes, and no value for a c
   ]);
 });
 
-test("skips a stored value of an older version of the capability without a warning", async () => {
+test("skips a stored value of an older version of the capability without a warning, and warns about a newer version", async () => {
   const owner = await createCitizenActor("owner", STATE_PERMISSIONS);
   const ownerId = owner.citizen!.id;
-  // Stored before the release of the current versions. Each value also
-  // matches the current schemas: only the version is older.
-  for (const [capabilityId, value] of [
-    [CapabilityId.PlayerVitals, PLAYER_VITALS_VALUE],
-    [CapabilityId.ShipStatus, { vehicle: null }],
+  // Each value also matches the current schema: only the version differs.
+  // Version 1 is from before the release of the current versions. A version
+  // above the catalog is not expected, for example after the rollback of a
+  // release.
+  const newerVersion = PLAYER_VITALS_CAPABILITY.version + 1;
+  for (const [capabilityId, capabilityVersion, value] of [
+    [CapabilityId.PlayerVitals, newerVersion, PLAYER_VITALS_VALUE],
+    [CapabilityId.ShipStatus, 1, { vehicle: null }],
   ] as const)
     await prisma.remoteControlProgramCurrentState.create({
       data: {
@@ -213,7 +216,7 @@ test("skips a stored value of an older version of the capability without a warni
         connectorId: ConnectorId.Grpc,
         runtimeId: RUNTIME_ID,
         connectorVersion: 1,
-        capabilityVersion: 1,
+        capabilityVersion,
         value,
         observedAt: TEST_NOW,
         receivedAt: TEST_NOW,
@@ -236,7 +239,17 @@ test("skips a stored value of an older version of the capability without a warni
       }),
     ),
   );
-  expect(warn).not.toHaveBeenCalled();
+  expect(warn.mock.calls).toEqual([
+    [
+      "A stored current state does not match the catalog",
+      {
+        ownerCitizenId: ownerId,
+        capabilityId: CapabilityId.PlayerVitals,
+        capabilityVersion: newerVersion,
+        issuePaths: ["capability_version"],
+      },
+    ],
+  ]);
 });
 
 test("gives a viewer the values of a valid grant, and tells not_shared without a grant", async () => {
