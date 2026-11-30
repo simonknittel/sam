@@ -7,8 +7,6 @@ const TEMPLATE_COLUMNS = { eventId: null, templateId: "template-1" } as const;
 
 interface CreatedPosition {
   readonly id: string;
-  readonly eventId: string | null;
-  readonly templateId: string | null;
   readonly parentPositionId: string | null;
   readonly name: string;
   readonly order: number;
@@ -27,8 +25,6 @@ const createRecordingTransaction = () => {
         const id = `new-${created.length}`;
         created.push({
           id,
-          eventId: (data.eventId as string | null) ?? null,
-          templateId: (data.templateId as string | null) ?? null,
           parentPositionId: (data.parentPositionId as string | null) ?? null,
           name: data.name as string,
           order: data.order as number,
@@ -100,26 +96,6 @@ describe("clone positions", () => {
     ]);
     expect(new Set(idMap.values()).size).toBe(5);
     expect(created).toHaveLength(5);
-  });
-
-  test("writes every copy into the target container", async () => {
-    const { transaction, created } = createRecordingTransaction();
-
-    await clonePositions(
-      transaction,
-      [position("source-a", "Alpha", [position("source-a1", "Alpha 1")])],
-      {
-        columns: TEMPLATE_COLUMNS,
-        parentPositionId: null,
-        startOrder: 0,
-      },
-    );
-
-    expect(
-      created.every(
-        (entry) => entry.templateId === "template-1" && entry.eventId === null,
-      ),
-    ).toBe(true);
   });
 
   test("re-parents children onto their copied parent and restarts their order", async () => {

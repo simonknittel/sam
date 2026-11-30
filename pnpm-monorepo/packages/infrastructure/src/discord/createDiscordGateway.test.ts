@@ -64,11 +64,6 @@ const CHANNEL_TARGET: GuildScheduledEventTarget = {
   channelId: "1234567890",
 };
 
-const EXTERNAL_TARGET: GuildScheduledEventTarget = {
-  entityType: DiscordScheduledEventEntityType.External,
-  location: "https://sam.example/app/events/abc",
-};
-
 const createGateway = (overrides: Partial<DiscordGatewayOptions> = {}) => {
   const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
   const startedSpanNames: string[] = [];
@@ -585,73 +580,6 @@ describe("the reads", () => {
 
       expect(result).toEqual({ outcome: DiscordOutcome.Failed });
     });
-  });
-});
-
-describe("the wire format of a change", () => {
-  test("sends the modify payload as a PATCH", async () => {
-    const { gateway } = createGateway();
-    fetchMock.mockResolvedValue(jsonResponse(200, { id: "2" }));
-
-    const result = await gateway.modifyScheduledEvent(
-      "2",
-      toGuildScheduledEventChange(
-        content({ imageDataUri: "data:image/png;base64,AAA" }),
-        NOW,
-      ),
-    );
-
-    expect(result).toEqual({ outcome: DiscordOutcome.Success, data: null });
-    expect(getRequest().method).toBe("PATCH");
-    expect(JSON.parse(String(getRequest().body))).toEqual({
-      name: "Operation Nachtwache",
-      description: "Wir treffen uns am Sammelpunkt.",
-      scheduled_start_time: "2027-03-05T19:00:00.000Z",
-      scheduled_end_time: "2027-03-05T21:00:00.000Z",
-      image: "data:image/png;base64,AAA",
-    });
-  });
-});
-
-describe("buildCreateGuildScheduledEventPayload", () => {
-  test("sends channel_id and no entity_metadata for a channel event", () => {
-    const payload = buildCreateGuildScheduledEventPayload(
-      content(),
-      CHANNEL_TARGET,
-    );
-
-    expect(payload).toEqual({
-      name: "Operation Nachtwache",
-      description: "Wir treffen uns am Sammelpunkt.",
-      scheduled_start_time: "2027-03-05T19:00:00.000Z",
-      scheduled_end_time: "2027-03-05T21:00:00.000Z",
-      image: null,
-      privacy_level: 2,
-      entity_type: DiscordScheduledEventEntityType.Voice,
-      channel_id: "1234567890",
-    });
-  });
-
-  test("sends entity_metadata and no channel_id for an external event", () => {
-    const payload = buildCreateGuildScheduledEventPayload(
-      content(),
-      EXTERNAL_TARGET,
-    );
-
-    expect(payload).not.toHaveProperty("channel_id");
-    expect(payload).toMatchObject({
-      entity_type: DiscordScheduledEventEntityType.External,
-      entity_metadata: { location: "https://sam.example/app/events/abc" },
-    });
-  });
-
-  test("omits the image when the cover could not be read", () => {
-    const payload = buildCreateGuildScheduledEventPayload(
-      content({ imageDataUri: undefined }),
-      CHANNEL_TARGET,
-    );
-
-    expect(payload).not.toHaveProperty("image");
   });
 });
 

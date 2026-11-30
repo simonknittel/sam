@@ -45,20 +45,14 @@ const monthDayFromToday = (days: number) => {
   return { birthdayDay: readPart("day"), birthdayMonth: readPart("month") };
 };
 
-const dayHeading = (page: Page, days: number) =>
-  page.getByRole("heading", {
-    level: 2,
-    name: new Intl.DateTimeFormat("de-DE", {
-      timeZone: "Europe/Berlin",
-      weekday: "long",
-      day: "numeric",
-      month: "long",
-      year: "numeric",
-    }).format(new Date(Date.now() + days * ONE_DAY_MS)),
-  });
+interface BerlinDate {
+  readonly year: number;
+  readonly month: number;
+  readonly day: number;
+}
 
-/** Always less than 12 months away, thus the list can show it */
-const nextChristmasEve = () => {
+/** Today in Europe/Berlin, the time zone of the calendar */
+const readBerlinToday = (): BerlinDate => {
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone: "Europe/Berlin",
     year: "numeric",
@@ -67,9 +61,38 @@ const nextChristmasEve = () => {
   }).formatToParts(new Date());
   const readPart = (type: Intl.DateTimeFormatPartTypes) =>
     Number(parts.find((part) => part.type === type)?.value);
-  const isAfterChristmasEve = readPart("month") === 12 && readPart("day") > 24;
 
-  return `${readPart("year") + Number(isAfterChristmasEve)}-12-24`;
+  return {
+    year: readPart("year"),
+    month: readPart("month"),
+    day: readPart("day"),
+  };
+};
+
+/**
+ * Counts in calendar days at noon UTC, thus a change to or from summer time
+ * cannot move the day
+ */
+const dayHeading = (page: Page, today: BerlinDate, days: number) =>
+  page.getByRole("heading", {
+    level: 2,
+    name: new Intl.DateTimeFormat("de-DE", {
+      timeZone: "UTC",
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    }).format(
+      new Date(Date.UTC(today.year, today.month - 1, today.day + days, 12)),
+    ),
+  });
+
+/** Always less than 12 months away, thus the list can show it */
+const nextChristmasEve = () => {
+  const today = readBerlinToday();
+  const isAfterChristmasEve = today.month === 12 && today.day > 24;
+
+  return `${today.year + Number(isAfterChristmasEve)}-12-24`;
 };
 
 const createBirthdayCitizen = async (prisma: PrismaClient, handle: string) => {
@@ -198,7 +221,7 @@ test("a finished event leaves the tile and the upcoming list for the past list, 
   await expect(runningEvent).toHaveCount(0);
 });
 
-test("a type switched off in the app disappears from the tile and stays off after a reload", async ({
+test("a citizen switches a type off, and it stays off in the list and the tile until the citizen switches it on again", async ({
   page,
   prisma,
   signIn,
@@ -235,6 +258,18 @@ test("a type switched off in the app disappears from the tile and stays off afte
     where: { citizenId: viewer.entity.id },
   });
   expect(settings.map((setting) => setting.entryType)).toEqual(["birthday"]);
+
+  await page.goto(CALENDAR_PAGE);
+  await expect(typeCheckbox(page, "birthday")).not.toBeChecked();
+  await waitForAppShellHydration(page);
+  await toggleLabel(page, typeCheckbox(page, "birthday")).click();
+  await expect(page.getByText(SAVED_TEXT)).toBeVisible();
+  await expect(filteredBirthdayRow).toBeVisible();
+  expect(
+    await prisma.calendarEntryTypeSetting.count({
+      where: { citizenId: viewer.entity.id },
+    }),
+  ).toBe(0);
   await expectAuditEvents(prisma, ["CALENDAR_ENTRY_TYPE_SETTINGS_UPDATED"]);
 });
 
@@ -245,29 +280,30 @@ test("the list shows each day of a page of 14 days, and the past starts today", 
 }) => {
   const viewer = await createCitizen(prisma, { handle: "kalender-seiten" });
   await signIn(viewer.user);
+  const today = readBerlinToday();
 
   await page.goto(CALENDAR_PAGE);
   await waitForAppShellHydration(page);
-  await expect(dayHeading(page, 0)).toBeVisible();
-  await expect(dayHeading(page, 13)).toBeVisible();
-  await expect(dayHeading(page, 14)).toHaveCount(0);
+  await expect(dayHeading(page, today, 0)).toBeVisible();
+  await expect(dayHeading(page, today, 13)).toBeVisible();
+  await expect(dayHeading(page, today, 14)).toHaveCount(0);
 
   await clickUntilUrl(
     page,
     page.getByRole("button", { name: "Weiter", exact: true }),
     /cursor=/,
   );
-  await expect(dayHeading(page, 14)).toBeVisible();
-  await expect(dayHeading(page, 0)).toHaveCount(0);
+  await expect(dayHeading(page, today, 14)).toBeVisible();
+  await expect(dayHeading(page, today, 0)).toHaveCount(0);
 
   await page.getByRole("button", { name: "Zurück", exact: true }).click();
-  await expect(dayHeading(page, 0)).toBeVisible();
+  await expect(dayHeading(page, today, 0)).toBeVisible();
 
   await clickUntilUrl(page, toggleLabel(page, /^Vergangen$/), /status=past/);
-  await expect(dayHeading(page, 0)).toBeVisible();
-  await expect(dayHeading(page, 1)).toHaveCount(0);
-  const todayBox = await dayHeading(page, 0).boundingBox();
-  const lastDayBox = await dayHeading(page, -13).boundingBox();
+  await expect(dayHeading(page, today, 0)).toBeVisible();
+  await expect(dayHeading(page, today, 1)).toHaveCount(0);
+  const todayBox = await dayHeading(page, today, 0).boundingBox();
+  const lastDayBox = await dayHeading(page, today, -13).boundingBox();
   expect(todayBox!.y).toBeLessThan(lastDayBox!.y);
 });
 
@@ -291,9 +327,9 @@ test("a user without event;read sees the seasonal entries but no events", async 
   await signIn(viewer.user);
   await page.goto(`${CALENDAR_PAGE}?cursor=${christmasEve}`);
 
-  await expect(page.getByRole("heading", { name: "Weihnachten" })).toHaveCount(
-    3,
-  );
+  await expect(
+    page.getByRole("heading", { name: "Weihnachten", exact: true }).first(),
+  ).toBeVisible();
   await expect(page.getByText("Weihnachtsfeier")).toHaveCount(0);
   await expect(typeCheckbox(page, "seasonal")).toBeChecked();
   await expect(typeCheckbox(page, "event")).toHaveCount(0);

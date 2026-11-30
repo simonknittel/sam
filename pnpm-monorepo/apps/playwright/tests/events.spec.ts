@@ -17,7 +17,7 @@ import {
 } from "../fixtures/interactions";
 import { expect, test } from "../fixtures/test";
 
-test("the fleet tab counts the ships of both participation kinds", async ({
+test("the fleet tab counts the flight-ready ships of app sign-ups and of unmatched Discord RSVPs", async ({
   page,
   prisma,
   signIn,
@@ -86,7 +86,7 @@ test("the fleet tab counts the ships of both participation kinds", async ({
   ).toHaveCount(0);
 });
 
-test("a position application travels from the participant to the manager's assignment", async ({
+test("a position application travels from the participant to the manager's assignment, and the manager removes the citizen again", async ({
   page,
   prisma,
   signIn,
@@ -196,6 +196,23 @@ test("a position application travels from the participant to the manager's assig
       return updatedPosition?.citizenId;
     })
     .toBe(applicant.entity.id);
+
+  const assignedDialog = await openPositionCitizenModal(page, "Navigator");
+  await expect(assignedDialog).toContainText("Zugewiesen: bewerber");
+  await assignedDialog.getByRole("button", { name: "Entfernen" }).click();
+  await expect(assignedDialog).toBeHidden();
+  await expect(unassignedNote).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Citizen für Navigator:" }),
+  ).toHaveText("-");
+  await expect
+    .poll(async () => {
+      const updatedPosition = await prisma.eventPosition.findUnique({
+        where: { id: position.id },
+      });
+      return updatedPosition?.citizenId;
+    })
+    .toBeNull();
 });
 
 test("a position application that a different tab changed shows the current state", async ({

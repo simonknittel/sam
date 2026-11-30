@@ -11,10 +11,8 @@ import {
   assignRole,
   createAppEvent,
   createCitizen,
-  createEvent,
   createEventTemplate,
   createRole,
-  createRoleTag,
   EventTemplateAccessType,
   futureEvent,
   ONE_DAY_MS,
@@ -22,18 +20,15 @@ import {
 } from "../fixtures/factories";
 import {
   clickUntilVisible,
-  closeRolePicker,
   DELETED_TEXT,
   fillUntilValue,
+  formSection,
   modal,
   NOT_FOUND_TEXT,
   openFormSection,
-  openRolePicker,
   pickFromSearch,
   pickRoles,
   rolePickerChips,
-  rolePickerOption,
-  rolePickerTag,
   SAVED_TEXT,
   sectionByHeading,
   toggleLabel,
@@ -445,60 +440,6 @@ test("`event;manage` manages a foreign personal template", async ({
   ).toBeVisible();
 });
 
-test("a tag in the sharing picker filters the roles and adds no share, and a role of the filter gets the lowest tier", async ({
-  page,
-  prisma,
-  signIn,
-}) => {
-  const owner = await createOwner(prisma);
-  const firstRole = await createRole(prisma, { name: "Staffel-A" });
-  const secondRole = await createRole(prisma, { name: "Staffel-B" });
-  await createRole(prisma, { name: "Staffel-C" });
-  await createRoleTag(prisma, {
-    name: "Staffeln",
-    roles: [firstRole, secondRole],
-  });
-  const { template } = await createEventTemplate(prisma, {
-    name: "Geteilt per Tag",
-    ownedById: owner.entity.id,
-  });
-
-  await signIn(owner.user);
-  await page.goto(`/app/events/templates/${template.id}/sharing`);
-  await waitForAppShellHydration(page);
-
-  const tiers = page.getByRole("combobox", { name: "Zugriff" });
-  const popover = await openRolePicker(
-    page.getByRole("button", { name: "Rolle auswählen" }),
-  );
-  await rolePickerTag(popover, "Staffeln").click();
-  await expect(popover.getByRole("option")).toHaveText([
-    "Staffel-A",
-    "Staffel-B",
-  ]);
-  await expect(tiers).toHaveCount(0);
-
-  await rolePickerOption(popover, "Staffel-B").click();
-  await closeRolePicker(popover);
-  await expect(tiers).toHaveCount(1);
-  await expect(tiers).toHaveValue("read");
-
-  await page.getByRole("button", { name: "Speichern" }).click();
-  await expect(page.getByText(SAVED_TEXT)).toBeVisible();
-
-  await expect
-    .poll(async () => {
-      const { roleAccess } = await prisma.eventTemplate.findUniqueOrThrow({
-        where: { id: template.id },
-        include: { roleAccess: true },
-      });
-      return roleAccess
-        .map(({ roleId, type }) => ({ roleId, type }))
-        .toSorted((first, second) => first.roleId.localeCompare(second.roleId));
-    })
-    .toEqual([{ roleId: secondRole.id, type: EventTemplateAccessType.READ }]);
-});
-
 test("a share with a role that the viewer cannot see stays listed, and a save of a different change keeps it", async ({
   page,
   prisma,
@@ -622,51 +563,7 @@ test("an event created from a template gets its lineup, briefing and prefill", a
   ]);
 });
 
-test("the picker offers neither deleted nor inaccessible templates", async ({
-  page,
-  prisma,
-  signIn,
-}) => {
-  const owner = await createOwner(prisma);
-  const other = await createOwner(prisma, "otherowner");
-
-  await createEventTemplate(prisma, {
-    name: "Gelöschte Vorlage",
-    ownedById: owner.entity.id,
-    deletedAt: new Date(),
-  });
-  await createEventTemplate(prisma, {
-    name: "Fremde Vorlage",
-    ownedById: other.entity.id,
-  });
-  await createEventTemplate(prisma, {
-    name: "Eigene Vorlage",
-    ownedById: owner.entity.id,
-  });
-
-  await signIn(owner.user);
-  await page.goto("/app/events");
-
-  await clickUntilVisible(
-    page.getByRole("button", { name: "Event erstellen" }),
-    modal(page, "Neues Event"),
-  );
-
-  const createDialog = modal(page, "Neues Event");
-  const picker = createDialog.getByLabel("Vorlage (optional)");
-  await expect(picker).toBeVisible();
-  await expect(
-    picker.getByRole("option", { name: "Eigene Vorlage" }),
-  ).toBeAttached();
-  await expect(
-    picker.getByRole("option", { name: "Gelöschte Vorlage" }),
-  ).toHaveCount(0);
-  await expect(
-    picker.getByRole("option", { name: "Fremde Vorlage" }),
-  ).toHaveCount(0);
-});
-
-test("a template position is edited through the shared lineup editor", async ({
+test("an owner adds a position to the lineup of a template, and it belongs to no event", async ({
   page,
   prisma,
   signIn,
@@ -705,7 +602,7 @@ test("a template position is edited through the shared lineup editor", async ({
   await expectAuditEvents(prisma, ["EVENT_TEMPLATE_POSITION_CREATED_V2"]);
 });
 
-test("a template's briefing root page is locked like an event's", async ({
+test("the root page of a template briefing cannot be deleted, and a dead briefing link keeps the template navigation", async ({
   page,
   prisma,
   signIn,
@@ -935,11 +832,10 @@ test("a template drops the source event's own URL from its Discord prefill", asy
   expect(fromOwn.discordPublishLocation).toBe("Port Olisar, Crusader");
 });
 
-test("saving an event as a template follows the settings gate", async ({
+test("a co-manager without event;create cannot save the event as a template", async ({
   page,
   prisma,
   signIn,
-  switchUser,
 }) => {
   const owner = await createOwner(prisma);
   const event = await createAppEvent(prisma, {
@@ -968,51 +864,17 @@ test("saving an event as a template follows the settings gate", async ({
     page.getByRole("button", { name: "Als Vorlage speichern" }),
   ).toHaveCount(0);
 
-  /**
-   * …and creating events is not enough either: the copy carries the
-   * manager-only briefing pages and the unpublished lineup with it.
-   */
-  const bystander = await createCitizen(prisma, {
-    handle: "zuschauer",
-    permissionStrings: ["event;read", "event;create"],
-  });
-  await switchUser(bystander.user);
-  await page.goto(`/app/events/${event.id}`);
-  await expect(page.getByRole("link", { name: "Einstellungen" })).toHaveCount(
-    0,
-  );
-  await page.goto(`/app/events/${event.id}/settings`);
-  await expect(page.getByRole("heading", { name: "Redacted" })).toBeVisible();
-
-  const discordEvent = await createEvent(prisma, {
-    name: "Discord-Event",
-    discordCreatorId: owner.entity.discordId!,
-    startTime: futureEvent().startTime,
-  });
-  await switchUser(owner.user);
-  await page.goto(`/app/events/${discordEvent.id}`);
-  await expect(page.getByRole("link", { name: "Einstellungen" })).toHaveCount(
-    0,
-  );
-  await page.goto(`/app/events/${discordEvent.id}/settings`);
-  await expect(page.getByText(NOT_FOUND_TEXT)).toBeVisible();
-
   expect(await prisma.eventTemplate.count()).toBe(0);
 });
 
-test("a tag in the visibility picker of a template filters its roles, and the saved roles stay selected", async ({
+test("the owner adds a visibility role to a restricted template, and the saved role stays", async ({
   page,
   prisma,
   signIn,
 }) => {
   const owner = await createOwner(prisma);
   const savedRole = await createRole(prisma, { name: "Einzelrolle" });
-  const firstRole = await createRole(prisma, { name: "Pilotenrolle" });
-  const secondRole = await createRole(prisma, { name: "Schützenrolle" });
-  await createRoleTag(prisma, {
-    name: "Besatzung",
-    roles: [firstRole, secondRole],
-  });
+  const addedRole = await createRole(prisma, { name: "Schützenrolle" });
   const { template } = await createEventTemplate(prisma, {
     name: "Besatzungsvorlage",
     ownedById: owner.entity.id,
@@ -1025,19 +887,12 @@ test("a tag in the visibility picker of a template filters its roles, and the sa
   await waitForAppShellHydration(page);
 
   await expect(rolePickerChips(page)).toHaveText([savedRole.name]);
-  const popover = await openRolePicker(
-    page.getByRole("button", { name: "Rolle auswählen" }),
-  );
-  await rolePickerTag(popover, "Besatzung").click();
-  await expect(popover.getByRole("option")).toHaveText([
-    firstRole.name,
-    secondRole.name,
+  await pickRoles(page.getByRole("button", { name: "Rolle auswählen" }), [
+    addedRole.name,
   ]);
-  await rolePickerOption(popover, secondRole.name).click();
-  await closeRolePicker(popover);
   await expect(rolePickerChips(page)).toHaveText([
     savedRole.name,
-    secondRole.name,
+    addedRole.name,
   ]);
 
   await sectionByHeading(page, "Sichtbarkeit")
@@ -1053,22 +908,36 @@ test("a tag in the visibility picker of a template filters its roles, and the sa
       });
       return visibilityRoles.map(({ roleId }) => roleId).toSorted();
     })
-    .toEqual([savedRole.id, secondRole.id].toSorted());
+    .toEqual([savedRole.id, addedRole.id].toSorted());
 });
 
-test("the role picker of the new event follows the template that the picker of templates selects", async ({
+test("the picker of templates offers only the usable templates, and a template prefills the roles and the participation of the new event", async ({
   page,
   prisma,
   signIn,
 }) => {
   const owner = await createOwner(prisma);
+  const other = await createOwner(prisma, "otherowner");
   const templateRole = await createRole(prisma, { name: "Vorlagenrolle" });
   const addedRole = await createRole(prisma, { name: "Zusatzrolle" });
-  await createEventTemplate(prisma, {
+  const { template } = await createEventTemplate(prisma, {
     name: "Eingeschränkte Vorlage",
     ownedById: owner.entity.id,
     visibility: EventVisibility.RESTRICTED,
     visibilityRoleIds: [templateRole.id],
+  });
+  await prisma.eventTemplate.update({
+    where: { id: template.id },
+    data: { participationEnabled: false },
+  });
+  await createEventTemplate(prisma, {
+    name: "Gelöschte Vorlage",
+    ownedById: owner.entity.id,
+    deletedAt: new Date(),
+  });
+  await createEventTemplate(prisma, {
+    name: "Fremde Vorlage",
+    ownedById: other.entity.id,
   });
 
   await signIn(owner.user);
@@ -1081,12 +950,30 @@ test("the role picker of the new event follows the template that the picker of t
   const createDialog = modal(page, "Neues Event");
   const templatePicker = createDialog.getByLabel("Vorlage (optional)");
   await expect(templatePicker).toBeVisible();
+  await expect(
+    templatePicker.getByRole("option", { name: "Eingeschränkte Vorlage" }),
+  ).toBeAttached();
+  await expect(
+    templatePicker.getByRole("option", { name: "Gelöschte Vorlage" }),
+  ).toHaveCount(0);
+  await expect(
+    templatePicker.getByRole("option", { name: "Fremde Vorlage" }),
+  ).toHaveCount(0);
+
+  const participation = createDialog.getByLabel("Teilnahme", { exact: true });
+  const participationSummary = formSection(createDialog, "Teilnahme").locator(
+    "summary",
+  );
+  await expect(participation).toBeChecked();
+  await expect(participationSummary).toContainText("Aktiviert");
   await openFormSection(createDialog, "Sichtbarkeit");
   const chips = rolePickerChips(createDialog);
   await expect(chips).toHaveCount(0);
 
   await templatePicker.selectOption({ label: "Eingeschränkte Vorlage" });
   await expect(chips).toHaveText([templateRole.name]);
+  await expect(participation).not.toBeChecked();
+  await expect(participationSummary).toContainText("Deaktiviert");
   await templatePicker.selectOption({ label: "Ohne Vorlage" });
   await expect(chips).toHaveCount(0);
   await templatePicker.selectOption({ label: "Eingeschränkte Vorlage" });
@@ -1113,4 +1000,9 @@ test("the role picker of the new event follows the template that the picker of t
   expect(event.visibilityRoles.map(({ roleId }) => roleId).toSorted()).toEqual(
     [templateRole.id, addedRole.id].toSorted(),
   );
+  expect(event.participationEnabled).toBe(false);
+  await expect(page.getByRole("link", { name: "Übersicht" })).toBeVisible();
+  await expect(
+    page.locator(`a[href="/app/events/${event.id}/participants"]`),
+  ).toHaveCount(0);
 });

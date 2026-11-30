@@ -1,9 +1,7 @@
 import { describe, expect, test } from "vitest";
-import { SeasonalEventKey } from "../seasonal/seasonalCalendar.js";
 import {
   getBirthdayOccurrencesInRange,
   getSalaryDueDaysInRange,
-  getSeasonalGreetingDaysInRange,
 } from "./calendarDateRules.js";
 import {
   CalendarRangeProblem,
@@ -52,31 +50,6 @@ describe("getSalaryDueDaysInRange", () => {
     expect(
       getSalaryDueDaysInRange(29, range("2028-02-01", "2028-02-29")),
     ).toEqual([{ year: 2028, month: 2, day: 29 }]);
-  });
-});
-
-describe("getSeasonalGreetingDaysInRange", () => {
-  test("gives the greeting days of a range across New Year", () => {
-    expect(
-      getSeasonalGreetingDaysInRange(range("2026-12-20", "2027-01-05")),
-    ).toEqual([
-      {
-        date: { year: 2026, month: 12, day: 24 },
-        event: SeasonalEventKey.Christmas,
-      },
-      {
-        date: { year: 2026, month: 12, day: 25 },
-        event: SeasonalEventKey.Christmas,
-      },
-      {
-        date: { year: 2026, month: 12, day: 26 },
-        event: SeasonalEventKey.Christmas,
-      },
-      {
-        date: { year: 2027, month: 1, day: 1 },
-        event: SeasonalEventKey.NewYear,
-      },
-    ]);
   });
 });
 

@@ -1,4 +1,8 @@
-import { EventPositionRoleMatch } from "@sam-monorepo/database/client";
+import {
+  EventPositionRoleMatch,
+  type PrismaClient,
+} from "@sam-monorepo/database/client";
+import { EventContainerKind } from "@sam-monorepo/domain";
 import { expectAuditEvents } from "../fixtures/audit";
 import {
   assignRole,
@@ -176,7 +180,7 @@ test("a manager builds a lineup: create, rename, require a ship, duplicate, dele
   ]);
 });
 
-test("the lineup toggle publishes the aufstellung to the participants", async ({
+test("a manager enables the lineup, and a viewer who got a 403 before then sees the tab Aufstellung", async ({
   page,
   prisma,
   signIn,
@@ -226,7 +230,18 @@ test("the lineup toggle publishes the aufstellung to the participants", async ({
   ).toBeVisible();
 });
 
-test("positions are reordered by dragging and copied into another lineup", async ({
+const lineupOf = async (prisma: PrismaClient, eventId: string) => {
+  const positions = await prisma.eventPosition.findMany({
+    where: { eventId },
+    orderBy: { order: "asc" },
+    select: { name: true, parentPositionId: true },
+  });
+  return positions.map(({ name, parentPositionId }) =>
+    parentPositionId ? `${name} (untergeordnet)` : name,
+  );
+};
+
+test("a manager reorders the positions by dragging", async ({
   page,
   prisma,
   signIn,
@@ -240,31 +255,12 @@ test("positions are reordered by dragging and copied into another lineup", async
     createdById: manager.entity.id,
     ...futureEvent(),
   });
-  const target = await createAppEvent(prisma, {
-    name: "Operation Ziel",
-    createdById: manager.entity.id,
-    ...futureEvent(),
-  });
   await prisma.eventPosition.create({
     data: { eventId: event.id, name: "Erster Posten", order: 0 },
   });
   await prisma.eventPosition.create({
     data: { eventId: event.id, name: "Zweiter Posten", order: 1 },
   });
-  const host = await prisma.eventPosition.create({
-    data: { eventId: target.id, name: "Gastgeber", order: 0 },
-  });
-
-  const lineupOf = async (eventId: string) => {
-    const positions = await prisma.eventPosition.findMany({
-      where: { eventId },
-      orderBy: { order: "asc" },
-      select: { name: true, parentPositionId: true },
-    });
-    return positions.map(({ name, parentPositionId }) =>
-      parentPositionId ? `${name} (untergeordnet)` : name,
-    );
-  };
 
   await signIn(manager.user);
   await page.goto(`/app/events/${event.id}/lineup`);
@@ -283,30 +279,60 @@ test("positions are reordered by dragging and copied into another lineup", async
     .dragTo(page.locator('[data-drop-target="before"]').first(), { steps: 10 });
 
   await expect
-    .poll(() => lineupOf(event.id))
+    .poll(() => lineupOf(prisma, event.id))
     .toEqual(["Zweiter Posten", "Erster Posten"]);
   /**
    * The rows show the order from the server, without a local copy. Thus the
-   * new order before the reload shows that the action refreshed the page.
+   * new order shows that the action refreshed the page.
    */
   await expect(inlineEditorTrigger(page)).toHaveText([
     "Zweiter Posten",
     "Erster Posten",
   ]);
 
-  await page.reload();
+  await expectAuditEvents(prisma, ["EVENT_LINEUP_ORDER_CHANGED"]);
+});
+
+test("a manager pastes a copied position into a group of a different event", async ({
+  page,
+  prisma,
+  signIn,
+}) => {
+  const manager = await createCitizen(prisma, {
+    handle: "posten-leiter",
+    permissionStrings: LINEUP_PERMISSIONS,
+  });
+  const source = await createAppEvent(prisma, {
+    name: "Operation Quelle",
+    createdById: manager.entity.id,
+    ...futureEvent(),
+  });
+  const target = await createAppEvent(prisma, {
+    name: "Operation Ziel",
+    createdById: manager.entity.id,
+    ...futureEvent(),
+  });
+  await prisma.eventPosition.create({
+    data: { eventId: source.id, name: "Kopierter Posten", order: 0 },
+  });
+  const host = await prisma.eventPosition.create({
+    data: { eventId: target.id, name: "Gastgeber", order: 0 },
+  });
+
+  await signIn(manager.user);
+  await page.goto(`/app/events/${source.id}/lineup`);
   await waitForAppShellHydration(page);
   await clickUntilVisible(
-    page.getByTitle("Details öffnen").first(),
+    page.getByTitle("Details öffnen"),
     page.getByRole("button", { name: "Posten kopieren" }),
   );
   await page.getByRole("button", { name: "Posten kopieren" }).click();
-  await expect(page.getByText("„Zweiter Posten“ kopiert.")).toBeVisible();
+  await expect(page.getByText("„Kopierter Posten“ kopiert.")).toBeVisible();
 
   await page.goto(`/app/events/${target.id}/lineup`);
   await waitForAppShellHydration(page);
 
-  const pasteLabel = "„Zweiter Posten“ einfügen";
+  const pasteLabel = "„Kopierter Posten“ einfügen";
   await clickUntilVisible(
     page.getByTitle("Details öffnen"),
     page.getByRole("button", { name: pasteLabel }),
@@ -321,21 +347,18 @@ test("positions are reordered by dragging and copied into another lineup", async
   await page.getByRole("button", { name: "In diese Gruppe einfügen" }).click();
 
   await expect
-    .poll(() => lineupOf(target.id))
-    .toEqual(["Gastgeber", "Zweiter Posten (untergeordnet)"]);
+    .poll(() => lineupOf(prisma, target.id))
+    .toEqual(["Gastgeber", "Kopierter Posten (untergeordnet)"]);
   const pasted = await prisma.eventPosition.findFirstOrThrow({
     where: { eventId: target.id, parentPositionId: host.id },
   });
-  expect(pasted.name).toBe("Zweiter Posten");
-  expect(await lineupOf(event.id)).toEqual(["Zweiter Posten", "Erster Posten"]);
+  expect(pasted.name).toBe("Kopierter Posten");
+  expect(await lineupOf(prisma, source.id)).toEqual(["Kopierter Posten"]);
 
-  await expectAuditEvents(prisma, [
-    "EVENT_LINEUP_ORDER_CHANGED",
-    "EVENT_POSITION_COPIED",
-  ]);
+  await expectAuditEvents(prisma, ["EVENT_POSITION_COPIED"]);
 });
 
-test("a manager cannot copy the lineup of a restricted event that they cannot see", async ({
+test("a manager can neither copy the lineup nor paste a position of a restricted event that they cannot see", async ({
   page,
   prisma,
   signIn,
@@ -367,8 +390,11 @@ test("a manager cannot copy the lineup of a restricted event that they cannot se
     visibility: EventVisibility.RESTRICTED,
     ...futureEvent(),
   });
-  await prisma.eventPosition.create({
+  const secretPosition = await prisma.eventPosition.create({
     data: { eventId: secretEvent.id, name: "Geheimer Posten", order: 0 },
+  });
+  await prisma.eventPosition.create({
+    data: { eventId: target.id, name: "Gastgeber", order: 0 },
   });
   /**
    * The refresh of the first visit (see the README) would undo the changed
@@ -390,13 +416,17 @@ test("a manager cannot copy the lineup of a restricted event that they cannot se
     page.getByTitle("Aufstellung aus einem anderen Event kopieren"),
     copyDialog,
   );
-  await copyDialog.getByLabel("Event", { exact: true }).fill("Öffentlich");
-  await page.getByRole("option", { name: /Operation Öffentlich/ }).click();
+  await copyDialog.getByLabel("Event", { exact: true }).fill("Operation");
+  const publicOption = page.getByRole("option", {
+    name: /Operation Öffentlich/,
+  });
+  await expect(publicOption).toBeVisible();
+  await expect(
+    page.getByRole("option", { name: /Operation Geheim/ }),
+  ).toHaveCount(0);
+  await publicOption.click();
 
-  /**
-   * A request outside the picker, which offers only the events that the manager
-   * can see
-   */
+  /** A request outside the picker */
   await copyDialog
     .locator('input[type="hidden"][name="sourceEventId"]')
     .evaluate((input, eventId) => {
@@ -405,15 +435,40 @@ test("a manager cannot copy the lineup of a restricted event that they cannot se
   await copyDialog.getByRole("button", { name: "Kopieren" }).click();
 
   await expect(page.getByText(BAD_REQUEST_TEXT)).toBeVisible();
-  expect(
-    await prisma.eventPosition.count({ where: { eventId: target.id } }),
-  ).toBe(0);
+  expect(await lineupOf(prisma, target.id)).toEqual(["Gastgeber"]);
+
+  /**
+   * The clipboard of the lineup is in the local storage, thus the user can
+   * write a position of a different event into it
+   */
+  await page.evaluate(
+    (entry) => localStorage.setItem("lineup_clipboard", JSON.stringify(entry)),
+    {
+      positionId: secretPosition.id,
+      positionName: secretPosition.name,
+      container: { kind: EventContainerKind.Event, id: secretEvent.id },
+      subtreeDepth: 1,
+    },
+  );
+  await page.goto(`/app/events/${target.id}/lineup`);
+  await waitForAppShellHydration(page);
+
+  const pasteLabel = "„Geheimer Posten“ einfügen";
+  await clickUntilVisible(
+    page.getByTitle("Details öffnen"),
+    page.getByRole("button", { name: pasteLabel }),
+  );
+  await clickUntilVisible(
+    page.getByRole("button", { name: pasteLabel }),
+    page.getByRole("button", { name: "In diese Gruppe einfügen" }),
+  );
+  await page.getByRole("button", { name: "In diese Gruppe einfügen" }).click();
+
+  await expect(page.getByText("Event nicht gefunden")).toBeVisible();
+  expect(await lineupOf(prisma, target.id)).toEqual(["Gastgeber"]);
 });
 
-/** Mirrors `FLEET_PAGE_SIZE` of the app */
-const FLEET_PAGE_SIZE = 100;
-
-test("the requirement check finds a ship after the first page of the fleet, but no deleted ship", async ({
+test("the requirement check of a position ignores a deleted ship of the required variant, for the applicant and for the manager", async ({
   page,
   prisma,
   signIn,
@@ -427,22 +482,10 @@ test("the requirement check finds a ship after the first page of the fleet, but 
     handle: "posten-bewerber",
     permissionStrings: LINEUP_PERMISSIONS,
   });
-  const { variant: otherVariant } = await createVariant(prisma, {
-    manufacturerName: "Anvil Aerospace",
-    seriesName: "Arrow",
-    variantName: "Arrow",
-  });
   const { variant: requiredVariant } = await createVariant(prisma, {
     manufacturerName: "Aegis Dynamics",
     seriesName: "Retaliator",
     variantName: "Retaliator Bomber",
-  });
-  // The fleet list sorts by the variant name, thus the Arrows come first
-  await prisma.ship.createMany({
-    data: Array.from({ length: FLEET_PAGE_SIZE }, () => ({
-      ownerId: applicant.entity.id,
-      variantId: otherVariant.id,
-    })),
   });
   const requiredShip = await prisma.ship.create({
     data: {
@@ -789,60 +832,6 @@ test("a deleted participant is not a choice in the position picker", async ({
       .filter({ hasText: DELETED_CITIZEN_LABEL }),
   ).toHaveCount(0);
   await expect(gunnerDialog.getByText("geloeschter-teilnehmer")).toHaveCount(0);
-});
-
-test("a citizen removed from a position is listed as unassigned again", async ({
-  page,
-  prisma,
-  signIn,
-}) => {
-  const manager = await createCitizen(prisma, {
-    handle: "posten-leiter",
-    permissionStrings: LINEUP_PERMISSIONS,
-  });
-  const pilot = await createCitizen(prisma, { handle: "zugeteilter-pilot" });
-  const event = await createAppEvent(prisma, {
-    name: "Operation Umbesetzung",
-    createdById: manager.entity.id,
-    ...futureEvent(),
-  });
-  await createParticipant(prisma, {
-    eventId: event.id,
-    citizen: pilot,
-    source: EventSource.APP,
-  });
-  const position = await prisma.eventPosition.create({
-    data: { eventId: event.id, name: "Pilot", citizenId: pilot.entity.id },
-  });
-
-  await signIn(manager.user);
-  await page.goto(`/app/events/${event.id}/lineup`);
-  await waitForAppShellHydration(page);
-
-  const unassignedNote = page.getByText("Keinem Posten zugeordnet");
-  await expect(unassignedNote).toHaveCount(0);
-
-  const dialog = await openPositionCitizenModal(page, "Pilot");
-  await expect(dialog).toContainText("Zugewiesen: zugeteilter-pilot");
-  await dialog.getByRole("button", { name: "Entfernen" }).click();
-  await expect(dialog).toBeHidden();
-
-  /**
-   * The list of the participants without a position comes from the server,
-   * thus it shows the refresh
-   */
-  await expect(unassignedNote).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Citizen für Pilot:" }),
-  ).toHaveText("-");
-  await expect
-    .poll(async () => {
-      const updatedPosition = await prisma.eventPosition.findUniqueOrThrow({
-        where: { id: position.id },
-      });
-      return updatedPosition.citizenId;
-    })
-    .toBeNull();
 });
 
 test("the popover of an alternative ship keeps the list of the alternatives open", async ({

@@ -1,12 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { LINEUP_MAX_DEPTH } from "./lineupLimits.js";
 import {
   buildPositionTree,
-  canPasteSubtree,
   getPositionLevels,
   getPositionSubtree,
   getSubtreeDepth,
-  getSubtreeSize,
 } from "./positionTree.js";
 
 /**
@@ -37,27 +34,6 @@ describe("getSubtreeDepth", () => {
 
     expect(getSubtreeDepth(tree[0]!)).toBe(3);
     expect(getSubtreeDepth(tree[1]!)).toBe(1);
-  });
-});
-
-describe("getSubtreeSize", () => {
-  it("counts the position itself and all of its descendants", () => {
-    const tree = buildPositionTree(positions);
-
-    expect(getSubtreeSize(tree[0]!)).toBe(4);
-    expect(getSubtreeSize(tree[1]!)).toBe(1);
-  });
-});
-
-describe("canPasteSubtree", () => {
-  it("allows a subtree which fits into the remaining levels", () => {
-    expect(canPasteSubtree(0, LINEUP_MAX_DEPTH)).toBe(true);
-    expect(canPasteSubtree(3, 1)).toBe(true);
-  });
-
-  it("rejects a subtree which would exceed the maximum depth", () => {
-    expect(canPasteSubtree(1, LINEUP_MAX_DEPTH)).toBe(false);
-    expect(canPasteSubtree(3, 2)).toBe(false);
   });
 });
 

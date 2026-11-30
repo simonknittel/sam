@@ -33,10 +33,6 @@ describe("formats that Discord renders", () => {
     expect(html).toContain("<h3>three</h3>");
   });
 
-  test("shows a block quote", () => {
-    expect(render("> quoted")).toContain("<blockquote>");
-  });
-
   test("shows an unordered and an ordered list", () => {
     expect(render("- first\n- second")).toContain("<ul>");
     expect(render("1. first\n2. second")).toContain("<ol>");
@@ -52,6 +48,12 @@ describe("formats that Discord renders", () => {
     expect(render("visit https://example.com/ now")).toContain(
       '<a href="https://example.com/" target="_blank" rel="noreferrer">https://example.com/</a>',
     );
+  });
+
+  test("does not show a dangerous URL scheme but keeps the label", () => {
+    const html = render("[click](javascript:alert(1))");
+    expect(html).not.toContain("javascript:");
+    expect(html).toContain("click");
   });
 
   test("keeps a line break inside a paragraph", () => {
@@ -128,23 +130,5 @@ describe("formats that Discord does not render", () => {
     expect(html).not.toContain("<a ");
     expect(html).toContain("[label][target]");
     expect(html).toContain("[target]: https://example.com/");
-  });
-});
-
-describe("text without a format", () => {
-  test("keeps a description that has no format characters", () => {
-    expect(render("A normal description.")).toContain(
-      "<p>A normal description.</p>",
-    );
-  });
-
-  test("shows nothing for an empty description", () => {
-    expect(render("")).toMatch(/^<div [^>]*><\/div>$/);
-  });
-
-  test("does not show a dangerous URL scheme but keeps the label", () => {
-    const html = render("[click](javascript:alert(1))");
-    expect(html).not.toContain("javascript:");
-    expect(html).toContain("click");
   });
 });

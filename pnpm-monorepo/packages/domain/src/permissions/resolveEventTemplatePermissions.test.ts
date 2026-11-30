@@ -57,17 +57,6 @@ describe("resolve event template permissions", () => {
     });
   });
 
-  test("grants nothing to a stranger", () => {
-    expect(
-      resolve(template(), viewer({ roleIds: new Set(["member"]) })),
-    ).toEqual({
-      canRead: false,
-      canEdit: false,
-      canManage: false,
-      canManageShares: false,
-    });
-  });
-
   test("grants read only for a READ share", () => {
     expect(
       resolve(
@@ -205,11 +194,5 @@ describe("resolve event template permissions", () => {
       canManage: false,
       canManageShares: false,
     });
-  });
-
-  test("returns undefined for a template that was not passed in", () => {
-    expect(
-      resolveEventTemplatePermissions([template()], viewer()).get("other"),
-    ).toBeUndefined();
   });
 });

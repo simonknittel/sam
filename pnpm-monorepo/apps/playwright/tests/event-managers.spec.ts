@@ -50,7 +50,7 @@ const openActivityTab = (page: Page, eventId: string) =>
     new RegExp(`/app/events/${eventId}/activity$`),
   );
 
-test("adding managers writes one feed entry for each of them", async ({
+test("adding managers writes one feed entry for each of them, and the type filter of the activity shows only these entries", async ({
   page,
   prisma,
   signIn,
@@ -139,7 +139,7 @@ test("adding managers writes one feed entry for each of them", async ({
   ).toBeVisible();
 });
 
-test("removing a manager writes a feed entry", async ({
+test("removing a manager writes a feed entry, and the actor filter of the activity shows it only for the remover", async ({
   page,
   prisma,
   signIn,

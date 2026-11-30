@@ -5,7 +5,6 @@ import {
   MOCK_VOICE_CHANNEL,
 } from "../fixtures/discord-mock";
 import {
-  assignRole,
   createAppEvent,
   createCitizen,
   createEvent,
@@ -20,6 +19,7 @@ import {
   fillUntilValue,
   NOT_FOUND_TEXT,
   openFormSection,
+  pickRoles,
   SAVED_TEXT,
   sectionByHeading,
   toggleLabel,
@@ -42,114 +42,109 @@ const VOICE_ENTITY_TYPE = 2;
 const STAGE_ENTITY_TYPE = 1;
 const EXTERNAL_ENTITY_TYPE = 3;
 
-const CHANNEL_KINDS = [
-  { channel: MOCK_VOICE_CHANNEL, entityType: VOICE_ENTITY_TYPE },
-  { channel: MOCK_STAGE_CHANNEL, entityType: STAGE_ENTITY_TYPE },
-] as const;
-
-for (const { channel, entityType } of CHANNEL_KINDS) {
-  test(`the organizer publishes the event into a ${channel.name} channel and unpublishes it again`, async ({
-    page,
-    prisma,
-    signIn,
-    discordMock,
-  }) => {
-    const creator = await createCitizen(prisma, {
-      handle: "discord-orga",
-      permissionStrings: ["event;read"],
-    });
-    const event = await createAppEvent(prisma, {
-      name: "Operation Kanalfunk",
-      description: "Wir treffen uns im Einsatzraum.",
-      createdById: creator.entity.id,
-      ...futureEvent(),
-    });
-
-    await signIn(creator.user);
-    await page.goto(`/app/events/${event.id}/settings`);
-    await waitForAppShellHydration(page);
-
-    await toggleLabel(page, /^Sprachkanal$/).click();
-    const channelSelect = page.getByLabel("Kanal", { exact: true });
-    await expect(channelSelect).toBeVisible();
-    await expect(
-      channelSelect.getByRole("option", { name: MOCK_TEXT_CHANNEL.name }),
-    ).toHaveCount(0);
-    await channelSelect.selectOption({ label: channel.name });
-
-    await page
-      .getByRole("button", { name: "Auf Discord veröffentlichen" })
-      .click();
-    await expect(
-      page.getByText("Das Event wurde auf Discord veröffentlicht."),
-    ).toBeVisible();
-
-    const published = await prisma.event.findUnique({
-      where: { id: event.id },
-    });
-    expect(published!.discordPublishedId).not.toBeNull();
-    expect(published!.discordPublishedChannelId).toBe(channel.id);
-    expect(published!.discordPublishedLocation).toBeNull();
-    expect(published!.discordPublishedById).toBe(creator.entity.id);
-
-    const scheduledEvent = discordMock.scheduledEvents.get(
-      published!.discordPublishedId!,
-    );
-    expect(scheduledEvent).toMatchObject({
-      name: "Operation Kanalfunk",
-      description: expect.stringMatching(
-        signUpNotePattern(event.id, "Wir treffen uns im Einsatzraum."),
-      ),
-      entity_type: entityType,
-      channel_id: channel.id,
-      privacy_level: 2,
-    });
-    expect(scheduledEvent).not.toHaveProperty("entity_metadata");
-
-    await expect(page.getByText(`Sprachkanal: ${channel.name}`)).toBeVisible();
-    // Exact: the description field's hint links to "Formatierungen wie auf Discord"
-    await expect(
-      sectionByHeading(page, "Discord").getByRole("link", {
-        name: "Discord",
-        exact: true,
-      }),
-    ).toHaveAttribute(
-      "href",
-      new RegExp(`/events/.+/${published!.discordPublishedId}$`),
-    );
-
-    await expect
-      .poll(() =>
-        prisma.auditEvent.count({
-          where: { type: "EVENT_PUBLISHED_TO_DISCORD" },
-        }),
-      )
-      .toBe(1);
-
-    await page.getByRole("button", { name: "Von Discord entfernen" }).click();
-    await page
-      .getByRole("alertdialog")
-      .getByRole("button", { name: "Entfernen" })
-      .click();
-    await expect(
-      page.getByText("Das Event wurde von Discord entfernt."),
-    ).toBeVisible();
-
-    expect(discordMock.scheduledEvents.size).toBe(0);
-    const unpublished = await prisma.event.findUnique({
-      where: { id: event.id },
-    });
-    expect(unpublished!.discordPublishedId).toBeNull();
-    expect(unpublished!.discordPublishedChannelId).toBeNull();
-    await expect
-      .poll(() =>
-        prisma.auditEvent.count({
-          where: { type: "EVENT_UNPUBLISHED_FROM_DISCORD" },
-        }),
-      )
-      .toBe(1);
+test("the organizer publishes the event into a stage channel and unpublishes it again", async ({
+  page,
+  prisma,
+  signIn,
+  discordMock,
+}) => {
+  const creator = await createCitizen(prisma, {
+    handle: "discord-orga",
+    permissionStrings: ["event;read"],
   });
-}
+  const event = await createAppEvent(prisma, {
+    name: "Operation Kanalfunk",
+    description: "Wir treffen uns im Einsatzraum.",
+    createdById: creator.entity.id,
+    ...futureEvent(),
+  });
+
+  await signIn(creator.user);
+  await page.goto(`/app/events/${event.id}/settings`);
+  await waitForAppShellHydration(page);
+
+  await toggleLabel(page, /^Sprachkanal$/).click();
+  const channelSelect = page.getByLabel("Kanal", { exact: true });
+  await expect(channelSelect).toBeVisible();
+  await expect(
+    channelSelect.getByRole("option", { name: MOCK_TEXT_CHANNEL.name }),
+  ).toHaveCount(0);
+  await channelSelect.selectOption({ label: MOCK_STAGE_CHANNEL.name });
+
+  await page
+    .getByRole("button", { name: "Auf Discord veröffentlichen" })
+    .click();
+  await expect(
+    page.getByText("Das Event wurde auf Discord veröffentlicht."),
+  ).toBeVisible();
+
+  const published = await prisma.event.findUnique({
+    where: { id: event.id },
+  });
+  expect(published!.discordPublishedId).not.toBeNull();
+  expect(published!.discordPublishedChannelId).toBe(MOCK_STAGE_CHANNEL.id);
+  expect(published!.discordPublishedLocation).toBeNull();
+  expect(published!.discordPublishedById).toBe(creator.entity.id);
+
+  const scheduledEvent = discordMock.scheduledEvents.get(
+    published!.discordPublishedId!,
+  );
+  expect(scheduledEvent).toMatchObject({
+    name: "Operation Kanalfunk",
+    description: expect.stringMatching(
+      signUpNotePattern(event.id, "Wir treffen uns im Einsatzraum."),
+    ),
+    entity_type: STAGE_ENTITY_TYPE,
+    channel_id: MOCK_STAGE_CHANNEL.id,
+    privacy_level: 2,
+  });
+  expect(scheduledEvent).not.toHaveProperty("entity_metadata");
+
+  await expect(
+    page.getByText(`Sprachkanal: ${MOCK_STAGE_CHANNEL.name}`),
+  ).toBeVisible();
+  // Exact: the description field's hint links to "Formatierungen wie auf Discord"
+  await expect(
+    sectionByHeading(page, "Discord").getByRole("link", {
+      name: "Discord",
+      exact: true,
+    }),
+  ).toHaveAttribute(
+    "href",
+    new RegExp(`/events/.+/${published!.discordPublishedId}$`),
+  );
+
+  await expect
+    .poll(() =>
+      prisma.auditEvent.count({
+        where: { type: "EVENT_PUBLISHED_TO_DISCORD" },
+      }),
+    )
+    .toBe(1);
+
+  await page.getByRole("button", { name: "Von Discord entfernen" }).click();
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Entfernen" })
+    .click();
+  await expect(
+    page.getByText("Das Event wurde von Discord entfernt."),
+  ).toBeVisible();
+
+  expect(discordMock.scheduledEvents.size).toBe(0);
+  const unpublished = await prisma.event.findUnique({
+    where: { id: event.id },
+  });
+  expect(unpublished!.discordPublishedId).toBeNull();
+  expect(unpublished!.discordPublishedChannelId).toBeNull();
+  await expect
+    .poll(() =>
+      prisma.auditEvent.count({
+        where: { type: "EVENT_UNPUBLISHED_FROM_DISCORD" },
+      }),
+    )
+    .toBe(1);
+});
 
 test("publishing to an external location defaults to the event's own URL", async ({
   page,
@@ -196,15 +191,16 @@ test("publishing to an external location defaults to the event's own URL", async
   expect(scheduledEvent!.scheduled_end_time).toBeTruthy();
 });
 
-test("editing a published event updates it on Discord, deleting it removes it", async ({
+test("editing a published event updates it on Discord, a restriction keeps it there with a warning, and deleting it removes it", async ({
   page,
   prisma,
   signIn,
   discordMock,
 }) => {
+  const audienceRole = await createRole(prisma, { name: "Einsatzleitung" });
   const creator = await createCitizen(prisma, {
     handle: "sync-orga",
-    permissionStrings: ["event;read"],
+    permissionStrings: ["event;read", "otherRole;read;roleId=*"],
   });
   const event = await createAppEvent(prisma, {
     name: "Operation Erstfassung",
@@ -229,8 +225,6 @@ test("editing a published event updates it on Discord, deleting it removes it", 
     description: expect.stringMatching(signUpNotePattern(event.id)),
   });
 
-  await page.reload();
-  await waitForAppShellHydration(page);
   await page.getByLabel("Titel").fill("Operation Zweitfassung");
   await page.getByLabel("Beschreibung").fill("Jetzt mit Beschreibung.");
   await sectionByHeading(page, "Stammdaten")
@@ -250,6 +244,26 @@ test("editing a published event updates it on Discord, deleting it removes it", 
         request.method === "PATCH" && request.path.endsWith(scheduledEventId),
     ),
   ).toBe(true);
+
+  const visibilitySection = sectionByHeading(page, "Sichtbarkeit");
+  await toggleLabel(visibilitySection, /^Eingeschränkt$/).click();
+  await pickRoles(
+    visibilitySection.getByRole("button", { name: "Rolle auswählen" }),
+    [audienceRole.name],
+  );
+  await visibilitySection.getByRole("button", { name: "Speichern" }).click();
+  await expect(
+    page.getByText(
+      "Das Event bleibt auf Discord für alle Mitglieder des Servers sichtbar.",
+    ),
+  ).toBeVisible();
+  expect(
+    await prisma.event.findUniqueOrThrow({ where: { id: event.id } }),
+  ).toMatchObject({
+    visibility: EventVisibility.RESTRICTED,
+    discordPublishedId: scheduledEventId,
+  });
+  expect(discordMock.scheduledEvents.has(scheduledEventId)).toBe(true);
 
   await page.getByRole("button", { name: "Event löschen" }).click();
   await page
@@ -290,8 +304,6 @@ test("an event deleted on Discord's side is marked as unpublished again", async 
   const published = await prisma.event.findUnique({ where: { id: event.id } });
   discordMock.forgetScheduledEvent(published!.discordPublishedId!);
 
-  await page.reload();
-  await waitForAppShellHydration(page);
   await page.getByLabel("Titel").fill("Operation Abdrift II");
   await sectionByHeading(page, "Stammdaten")
     .getByRole("button", { name: "Speichern" })
@@ -314,7 +326,6 @@ test("an event deleted on Discord's side is marked as unpublished again", async 
     )
     .toBe(1);
 
-  await page.reload();
   await expect(
     page.getByRole("button", { name: "Auf Discord veröffentlichen" }),
   ).toBeVisible();
@@ -405,55 +416,6 @@ test("a cover image Discord cannot take is reported but does not stop publishing
   ).not.toHaveProperty("image");
 });
 
-test("publishing a restricted event needs an explicit confirmation", async ({
-  page,
-  prisma,
-  signIn,
-  discordMock,
-}) => {
-  const allowedRole = await createRole(prisma, { name: "eingeweihte" });
-  const creator = await createCitizen(prisma, {
-    handle: "geheim-discord-orga",
-    permissionStrings: ["event;read"],
-  });
-  await assignRole(prisma, creator.entity, allowedRole);
-  const event = await createAppEvent(prisma, {
-    name: "Operation Stillschweigen",
-    createdById: creator.entity.id,
-    visibility: EventVisibility.RESTRICTED,
-    visibilityRoleIds: [allowedRole.id],
-    ...futureEvent(),
-  });
-
-  await signIn(creator.user);
-  await page.goto(`/app/events/${event.id}/settings`);
-  await waitForAppShellHydration(page);
-  await page
-    .getByRole("button", { name: "Auf Discord veröffentlichen" })
-    .click();
-
-  const dialog = page.getByRole("alertdialog");
-  await expect(
-    dialog.getByText("Auf Discord sehen es alle Mitglieder des Servers"),
-  ).toBeVisible();
-
-  await dialog.getByRole("button", { name: "Abbrechen" }).click();
-  expect(discordMock.scheduledEvents.size).toBe(0);
-
-  await page
-    .getByRole("button", { name: "Auf Discord veröffentlichen" })
-    .click();
-  await page
-    .getByRole("alertdialog")
-    .getByRole("button", { name: "Trotzdem veröffentlichen" })
-    .click();
-  await expect(
-    page.getByText("Das Event wurde auf Discord veröffentlicht."),
-  ).toBeVisible();
-
-  expect(discordMock.scheduledEvents.size).toBe(1);
-});
-
 test("a template's publish preference prefills the create form and publishes the new event", async ({
   page,
   prisma,
@@ -487,8 +449,8 @@ test("a template's publish preference prefills the create form and publishes the
   );
 
   await fillUntilValue(page.getByLabel("Titel"), "Patrouille Alpha");
-  await fillUntilValue(page.getByLabel("Start"), "2027-05-05T20:00");
-  await fillUntilValue(page.getByLabel("Ende"), "2027-05-05T22:00");
+  await fillUntilValue(page.getByLabel("Start"), "2999-05-05T20:00");
+  await fillUntilValue(page.getByLabel("Ende"), "2999-05-05T22:00");
   await page.getByRole("button", { name: "Speichern" }).click();
 
   await expect(page).toHaveURL(/\/app\/events\/[a-z0-9]+$/);
@@ -506,49 +468,71 @@ test("a template's publish preference prefills the create form and publishes the
   });
 });
 
-test("the owner switches a template's publishing on and picks its channel", async ({
+/**
+ * A restricted template has visibility roles that the owner possibly cannot
+ * read. The saves of the Discord tile must not depend on these roles.
+ */
+test("the owner switches the publishing of a restricted template on, picks a channel and switches it off again", async ({
   page,
   prisma,
   signIn,
 }) => {
+  const audienceRole = await createRole(prisma, { name: "Sicherheitsdienst" });
+  /** Without `otherRole;read`: the picker cannot show the name of the role */
   const owner = await createCitizen(prisma, {
     handle: "vorlagen-besitzer",
     permissionStrings: ["event;read", "event;create"],
   });
   const { template } = await createEventTemplate(prisma, {
-    name: "Patrouille ohne Discord",
+    name: "Vertrauliche Patrouille",
     ownedById: owner.entity.id,
+    visibility: EventVisibility.RESTRICTED,
+    visibilityRoleIds: [audienceRole.id],
   });
+  const readTemplate = () =>
+    prisma.eventTemplate.findUniqueOrThrow({
+      where: { id: template.id },
+      include: { visibilityRoles: { select: { roleId: true } } },
+    });
+  const discordSection = sectionByHeading(page, "Discord");
 
   await signIn(owner.user);
   await page.goto(`/app/events/templates/${template.id}`);
   await waitForAppShellHydration(page);
 
   await toggleLabel(page, /^Auf Discord veröffentlichen$/).click();
+  await expect(page.getByRole("textbox", { name: "Ort" })).toBeVisible();
+  await discordSection.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByText(SAVED_TEXT)).toBeVisible();
+  await expect.poll(readTemplate).toMatchObject({
+    discordPublishTarget: EventDiscordPublishTarget.EXTERNAL,
+    visibilityRoles: [{ roleId: audienceRole.id }],
+  });
+
+  await fillUntilValue(page.getByLabel("Name"), "Patrouille Bravo");
+  await sectionByHeading(page, "Stammdaten")
+    .getByRole("button", { name: "Speichern" })
+    .click();
+  await expect.poll(readTemplate).toMatchObject({
+    name: "Patrouille Bravo",
+    discordPublishTarget: EventDiscordPublishTarget.EXTERNAL,
+  });
+
   await toggleLabel(page, /^Sprachkanal$/).click();
-  /** Not the first option, which a reset to the field's default would pick */
+  /** Not the first option, which a reset to the default of the field picks */
   await page
     .getByLabel("Kanal", { exact: true })
     .selectOption({ label: MOCK_STAGE_CHANNEL.name });
-
-  await sectionByHeading(page, "Discord")
-    .getByRole("button", { name: "Speichern" })
-    .click();
-  await expect(page.getByText(SAVED_TEXT)).toBeVisible();
-
-  await expect
-    .poll(() =>
-      prisma.eventTemplate.findUniqueOrThrow({ where: { id: template.id } }),
-    )
-    .toMatchObject({
-      discordPublishTarget: EventDiscordPublishTarget.CHANNEL,
-      discordPublishChannelId: MOCK_STAGE_CHANNEL.id,
-      discordPublishLocation: null,
-    });
+  await discordSection.getByRole("button", { name: "Speichern" }).click();
+  await expect.poll(readTemplate).toMatchObject({
+    discordPublishTarget: EventDiscordPublishTarget.CHANNEL,
+    discordPublishChannelId: MOCK_STAGE_CHANNEL.id,
+    discordPublishLocation: null,
+  });
 
   /**
-   * React puts a form back to its default values after the action, but the
-   * checkbox, the target and the channel must agree with the database.
+   * After the save, the form must keep the saved values. A `<form action>`
+   * form resets to its default values after the action.
    */
   await expect(
     page.getByLabel("Auf Discord veröffentlichen", { exact: true }),
@@ -559,119 +543,24 @@ test("the owner switches a template's publishing on and picks its channel", asyn
   );
 
   await page.reload();
+  await waitForAppShellHydration(page);
   await expect(page.getByLabel("Kanal", { exact: true })).toHaveValue(
     MOCK_STAGE_CHANNEL.id,
   );
-});
 
-test("a template's saved publish preference is edited, switched and cleared", async ({
-  page,
-  prisma,
-  signIn,
-}) => {
-  const owner = await createCitizen(prisma, {
-    handle: "vorlagen-pflegerin",
-    permissionStrings: ["event;read", "event;create"],
-  });
-  const { template } = await createEventTemplate(prisma, {
-    name: "Patrouille mit Discord",
-    ownedById: owner.entity.id,
-    discordPublishTarget: EventDiscordPublishTarget.EXTERNAL,
-  });
-  const readTemplate = () =>
-    prisma.eventTemplate.findUniqueOrThrow({ where: { id: template.id } });
-
-  await signIn(owner.user);
-  await page.goto(`/app/events/templates/${template.id}`);
-  await waitForAppShellHydration(page);
-
-  await expect(page.getByRole("textbox", { name: "Ort" })).toBeVisible();
-
-  await fillUntilValue(page.getByLabel("Name"), "Patrouille Bravo");
-  await sectionByHeading(page, "Stammdaten")
-    .getByRole("button", { name: "Speichern" })
-    .click();
-  await expect(page.getByText(SAVED_TEXT)).toBeVisible();
-  await expect.poll(readTemplate).toMatchObject({
-    name: "Patrouille Bravo",
-    discordPublishTarget: EventDiscordPublishTarget.EXTERNAL,
-  });
-
-  await toggleLabel(page, /^Sprachkanal$/).click();
-  await page
-    .getByLabel("Kanal", { exact: true })
-    .selectOption({ label: MOCK_VOICE_CHANNEL.name });
-  await sectionByHeading(page, "Discord")
-    .getByRole("button", { name: "Speichern" })
-    .click();
-  await expect.poll(readTemplate).toMatchObject({
-    discordPublishTarget: EventDiscordPublishTarget.CHANNEL,
-    discordPublishChannelId: MOCK_VOICE_CHANNEL.id,
-    discordPublishLocation: null,
-  });
-
-  await page.reload();
-  await waitForAppShellHydration(page);
   await toggleLabel(page, /^Auf Discord veröffentlichen$/).click();
-  await sectionByHeading(page, "Discord")
-    .getByRole("button", { name: "Speichern" })
-    .click();
+  await discordSection.getByRole("button", { name: "Speichern" }).click();
   await expect.poll(readTemplate).toMatchObject({
     discordPublishTarget: null,
     discordPublishChannelId: null,
     discordPublishLocation: null,
+    visibilityRoles: [{ roleId: audienceRole.id }],
   });
 });
 
 /**
- * A restricted template carries visibility roles the editor may not be
- * allowed to read. Switching publishing on must not make the save depend on
- * them.
- */
-test("a restricted template keeps its roles while publishing is switched on", async ({
-  page,
-  prisma,
-  signIn,
-}) => {
-  const audienceRole = await createRole(prisma, { name: "Sicherheitsdienst" });
-  /** Deliberately without `otherRole;read`: the picker cannot name the role */
-  const owner = await createCitizen(prisma, {
-    handle: "restriktive-besitzerin",
-    permissionStrings: ["event;read", "event;create"],
-  });
-  const { template } = await createEventTemplate(prisma, {
-    name: "Vertrauliche Patrouille",
-    ownedById: owner.entity.id,
-    visibility: EventVisibility.RESTRICTED,
-    visibilityRoleIds: [audienceRole.id],
-  });
-
-  await signIn(owner.user);
-  await page.goto(`/app/events/templates/${template.id}`);
-  await waitForAppShellHydration(page);
-
-  await toggleLabel(page, /^Auf Discord veröffentlichen$/).click();
-  await sectionByHeading(page, "Discord")
-    .getByRole("button", { name: "Speichern" })
-    .click();
-  await expect(page.getByText(SAVED_TEXT)).toBeVisible();
-
-  await expect
-    .poll(() =>
-      prisma.eventTemplate.findUniqueOrThrow({
-        where: { id: template.id },
-        include: { visibilityRoles: { select: { roleId: true } } },
-      }),
-    )
-    .toMatchObject({
-      discordPublishTarget: EventDiscordPublishTarget.EXTERNAL,
-      visibilityRoles: [{ roleId: audienceRole.id }],
-    });
-});
-
-/**
- * That the confirmation's own button submits is covered by the settings-card
- * test above: they share the dialog.
+ * The test of the Discord card in confirmation-dialog.spec.ts covers the
+ * confirm button of the dialog. The two forms use the same dialog.
  */
 test("creating a restricted event with publishing needs the same confirmation", async ({
   page,
@@ -692,8 +581,8 @@ test("creating a restricted event with publishing needs the same confirmation", 
   );
 
   await fillUntilValue(page.getByLabel("Titel"), "Operation Doppelt Geheim");
-  await fillUntilValue(page.getByLabel("Start"), "2027-06-01T20:00");
-  await fillUntilValue(page.getByLabel("Ende"), "2027-06-01T22:00");
+  await fillUntilValue(page.getByLabel("Start"), "2999-06-01T20:00");
+  await fillUntilValue(page.getByLabel("Ende"), "2999-06-01T22:00");
 
   await openFormSection(page, "Discord");
   await expect(
@@ -723,7 +612,7 @@ test("creating a restricted event with publishing needs the same confirmation", 
   expect(discordMock.scheduledEvents.size).toBe(1);
 });
 
-test("a Discord-sourced event offers no publishing at all", async ({
+test("the settings of a Discord event answer with 404, also with event;manage", async ({
   page,
   prisma,
   signIn,

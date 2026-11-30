@@ -152,12 +152,8 @@ const liveStatusValue = (popover: Locator, label: string) =>
     .filter({ hasText: new RegExp(`^${label}$`) })
     .locator("xpath=following-sibling::dd[1]");
 
-test("the lineup of an event shows the live status of each citizen that the viewer can read", async ({
-  page,
-  prisma,
-  signIn,
-}) => {
-  // Not the organizer: the position names of a manager are inputs
+/** Not the organizer: the position names of a manager are inputs */
+const createLiveStatusEvent = async (prisma: PrismaClient) => {
   const organizer = await createCitizen(prisma, {
     handle: "live-status-organizer",
   });
@@ -168,12 +164,6 @@ test("the lineup of an event shows the live status of each citizen that the view
       REMOTE_CONTROL_PROGRAM_PERMISSION,
     ],
   });
-  const pilot = await createCitizen(prisma, { handle: "live-status-pilot" });
-  const gunner = await createCitizen(prisma, { handle: "live-status-gunner" });
-  const scout = await createCitizen(prisma, { handle: "live-status-scout" });
-  const engineer = await createCitizen(prisma, {
-    handle: "live-status-engineer",
-  });
   const event = await createAppEvent(prisma, {
     name: "Operation Live-Status",
     createdById: organizer.entity.id,
@@ -181,14 +171,35 @@ test("the lineup of an event shows the live status of each citizen that the view
     ...futureEvent(),
   });
 
-  const grantStart = new Date(Date.now() - ONE_HOUR_MS);
+  return { viewer, event };
+};
+
+const shareStates = (
+  prisma: PrismaClient,
+  owner: TestCitizen,
+  grantee: TestCitizen,
+) =>
+  createShareGrant(prisma, {
+    ownerId: owner.entity.id,
+    granteeCitizenId: grantee.entity.id,
+    startsAt: new Date(Date.now() - ONE_HOUR_MS),
+    capabilityIds: STATE_CAPABILITY_IDS,
+  });
+
+test("the lineup of an event shows the live status of each citizen that the viewer can read", async ({
+  page,
+  prisma,
+  signIn,
+}) => {
+  const { viewer, event } = await createLiveStatusEvent(prisma);
+  const pilot = await createCitizen(prisma, { handle: "live-status-pilot" });
+  const gunner = await createCitizen(prisma, { handle: "live-status-gunner" });
+  const scout = await createCitizen(prisma, { handle: "live-status-scout" });
+  const engineer = await createCitizen(prisma, {
+    handle: "live-status-engineer",
+  });
   for (const owner of [pilot, scout, engineer])
-    await createShareGrant(prisma, {
-      ownerId: owner.entity.id,
-      granteeCitizenId: viewer.entity.id,
-      startsAt: grantStart,
-      capabilityIds: STATE_CAPABILITY_IDS,
-    });
+    await shareStates(prisma, owner, viewer);
 
   await prisma.eventPosition.createMany({
     data: [
@@ -249,11 +260,46 @@ test("the lineup of an event shows the live status of each citizen that the view
   await expect(engineerStatus).toHaveAccessibleName("Tot");
   await expect(liveStatusIcons(engineerStatus)).toHaveCount(1);
   await expect(liveStatusIcons(engineerStatus)).toHaveClass(/text-red-500/);
+});
+
+test("the popover of the live status shows the vitals and the ship values", async ({
+  page,
+  prisma,
+  signIn,
+}) => {
+  const { viewer, event } = await createLiveStatusEvent(prisma);
+  const pilot = await createCitizen(prisma, { handle: "live-status-pilot" });
+  const engineer = await createCitizen(prisma, {
+    handle: "live-status-engineer",
+  });
+  for (const owner of [pilot, engineer])
+    await shareStates(prisma, owner, viewer);
+  await prisma.eventPosition.createMany({
+    data: [
+      {
+        eventId: event.id,
+        name: "Pilot",
+        citizenId: pilot.entity.id,
+        order: 0,
+      },
+      {
+        eventId: event.id,
+        name: "Engineer",
+        citizenId: engineer.entity.id,
+        order: 1,
+      },
+    ],
+  });
+  await createCurrentStates(prisma, pilot);
+  await createCurrentStates(prisma, engineer, DEAD_ON_EVA_VITALS, NO_VEHICLE);
+
+  await signIn(viewer.user);
+  await page.goto(`/app/events/${event.id}/lineup`);
 
   const popover = page.getByRole("dialog", {
     name: "Live-Status von live-status-pilot",
   });
-  await hoverUntilVisible(pilotStatus, popover);
+  await hoverUntilVisible(liveStatusTrigger(page, "Pilot"), popover);
   // Each value with limits has its own limits for its color
   for (const [label, text, colorClassName] of [
     ["Gesundheit", "20 / 100 (kritisch)", "text-orange-500"],
@@ -287,7 +333,7 @@ test("the lineup of an event shows the live status of each citizen that the view
   const engineerPopover = page.getByRole("dialog", {
     name: "Live-Status von live-status-engineer",
   });
-  await hoverUntilVisible(engineerStatus, engineerPopover);
+  await hoverUntilVisible(liveStatusTrigger(page, "Engineer"), engineerPopover);
   await expect(liveStatusValue(engineerPopover, "Gesundheit")).toHaveText(
     "0 / 100 (sehr kritisch)",
   );

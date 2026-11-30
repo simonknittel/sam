@@ -13,6 +13,7 @@ import {
   ONE_HOUR_MS,
 } from "../fixtures/factories";
 import {
+  clickUntilUrl,
   clickUntilVisible,
   collectHydrationErrors,
   fillUntilValue,
@@ -25,7 +26,7 @@ import {
 } from "../fixtures/interactions";
 import { expect, test } from "../fixtures/test";
 
-test("an authorized user creates a public event via the modal", async ({
+test("an authorized user creates a public event with a formatted description via the modal", async ({
   page,
   prisma,
   signIn,
@@ -34,6 +35,16 @@ test("an authorized user creates a public event via the modal", async ({
     handle: "event-ersteller",
     permissionStrings: ["event;read", "event;create"],
   });
+  const description = [
+    "**Sammelpunkt** um 20 Uhr.",
+    "",
+    "- Erster Punkt",
+    "- Zweiter Punkt",
+    "",
+    "| Schiff | Rolle |",
+    "| --- | --- |",
+    "| Carrack | Aufklaerung |",
+  ].join("\n");
 
   await signIn(creator.user);
   await page.goto("/app/events");
@@ -42,21 +53,36 @@ test("an authorized user creates a public event via the modal", async ({
     page.getByRole("button", { name: "Event erstellen" }),
     page.getByRole("heading", { name: "Neues Event" }),
   );
+  await expect(
+    page.getByRole("link", { name: "Formatierungen wie auf Discord" }),
+  ).toBeVisible();
 
   /**
    * The dialog mounts its lazily loaded template picker while these are
    * filled, and a fill landing in that re-render is dropped.
    */
   await fillUntilValue(page.getByLabel("Titel"), "Operation Nachtwache");
-  await fillUntilValue(
-    page.getByLabel("Beschreibung"),
-    "Wir treffen uns am Sammelpunkt.",
-  );
-  // Wall time is interpreted as Europe/Berlin (2027-03-05 is CET, UTC+1)
-  await fillUntilValue(page.getByLabel("Start"), "2027-03-05T20:00");
-  await fillUntilValue(page.getByLabel("Ende"), "2027-03-05T22:00");
-  // A new event goes to Discord by default; this one stays in the app
+  await fillUntilValue(page.getByLabel("Beschreibung"), description);
+  await expect(
+    page.getByText(new RegExp(`^${description.length} / [\\d.]+$`)),
+  ).toBeVisible();
+  // Wall time is interpreted as Europe/Berlin (2999-03-05 is CET, UTC+1)
+  await fillUntilValue(page.getByLabel("Start"), "2999-03-05T20:00");
+  await fillUntilValue(page.getByLabel("Ende"), "2999-03-05T22:00");
+
   await openFormSection(page, "Discord");
+  const preview = page.getByRole("region", { name: "Vorschau" });
+  await expect(preview.getByText("Sammelpunkt")).toHaveJSProperty(
+    "tagName",
+    "STRONG",
+  );
+  await expect(preview).toContainText("um 20 Uhr");
+  await expect(preview).toContainText(
+    "Anmeldung nur über SAM, nicht über Discord:",
+  );
+  await expect(preview).toContainText("/app/events/…");
+
+  // A new event goes to Discord by default; this one stays in the app
   await toggleLabel(page, /^Auf Discord veröffentlichen$/).click();
   await page.getByRole("button", { name: "Speichern" }).click();
 
@@ -72,56 +98,40 @@ test("an authorized user creates a public event via the modal", async ({
   expect(event).not.toBeNull();
   expect(event!.source).toBe(EventSource.APP);
   expect(event!.createdById).toBe(creator.entity.id);
-  expect(event!.startTime.toISOString()).toBe("2027-03-05T19:00:00.000Z");
-  expect(event!.endTime!.toISOString()).toBe("2027-03-05T21:00:00.000Z");
+  expect(event!.startTime.toISOString()).toBe("2999-03-05T19:00:00.000Z");
+  expect(event!.endTime!.toISOString()).toBe("2999-03-05T21:00:00.000Z");
   expect(event!.wikiPages).toHaveLength(1);
   expect(event!.wikiPages[0]!.title).toBe("BRIEFING");
 
   await expect(page).toHaveURL(`/app/events/${event!.id}`);
   await expect(page.getByText("20:00").first()).toBeVisible();
-  await expect(page.getByText("Wir treffen uns am Sammelpunkt.")).toBeVisible();
   await expect(page.getByRole("link", { name: "Discord" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Briefing" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Einstellungen" })).toBeVisible();
-});
-
-test("the description field previews the text and the sign-up note", async ({
-  page,
-  prisma,
-  signIn,
-}) => {
-  const creator = await createCitizen(prisma, {
-    handle: "vorschau-ersteller",
-    permissionStrings: ["event;read", "event;create"],
-  });
-
-  await signIn(creator.user);
-  await page.goto("/app/events");
-
-  await clickUntilVisible(
-    page.getByRole("button", { name: "Event erstellen" }),
-    page.getByRole("heading", { name: "Neues Event" }),
-  );
-
-  const description = "**Sammelpunkt** um 20 Uhr";
-  await fillUntilValue(page.getByLabel("Beschreibung"), description);
-
-  await openFormSection(page, "Discord");
-  const preview = page.getByRole("region", { name: "Vorschau" });
-  await expect(preview.getByText("Sammelpunkt")).toHaveJSProperty(
-    "tagName",
-    "STRONG",
-  );
-  await expect(preview).toContainText("um 20 Uhr");
-
-  await expect(preview).toContainText(
-    "Anmeldung nur über SAM, nicht über Discord:",
-  );
-  await expect(preview).toContainText("/app/events/…");
 
   await expect(
-    page.getByText(new RegExp(`^${description.length} / [\\d.]+$`)),
+    page.locator("strong", { hasText: "Sammelpunkt" }),
   ).toBeVisible();
+  await expect(page.getByText("**Sammelpunkt**")).toHaveCount(0);
+  await expect(
+    page.getByRole("listitem").filter({ hasText: "Erster Punkt" }),
+  ).toBeVisible();
+  await expect(page.getByRole("cell", { name: "Carrack" })).toHaveCount(0);
+  await expect(page.getByText("| Schiff | Rolle |")).toBeVisible();
+
+  await page
+    .getByRole("button", { name: "Zum eigenen Kalender hinzufügen" })
+    .click();
+  const icsHref = await page
+    .getByRole("menuitem", { name: "ICS-Datei herunterladen" })
+    .getAttribute("href");
+  // RFC 5545 folds a long line; unfold it before the text assertions
+  const icsFile = decodeURIComponent(
+    icsHref!.replace("data:text/calendar;charset=utf-8,", ""),
+  ).replaceAll(/\r\n[\t ]/g, "");
+  expect(icsFile).toContain("Sammelpunkt um 20 Uhr.");
+  expect(icsFile).not.toContain("**Sammelpunkt**");
+  expect(icsFile).toContain("- Erster Punkt");
 });
 
 test("a user without event;create sees no create button and cannot open foreign settings", async ({
@@ -222,8 +232,8 @@ test("the organizer edits the event via the settings tab", async ({
   await expect(
     sectionByHeading(page, "Discord").getByRole("region", { name: "Vorschau" }),
   ).toContainText("Jetzt mit Beschreibung.");
-  await page.getByLabel("Start").fill("2027-07-10T18:30");
-  await page.getByLabel("Ende").fill("2027-07-10T21:30");
+  await page.getByLabel("Start").fill("2999-07-10T18:30");
+  await page.getByLabel("Ende").fill("2999-07-10T21:30");
   await sectionByHeading(page, "Stammdaten")
     .getByRole("button", { name: "Speichern" })
     .click();
@@ -234,7 +244,7 @@ test("the organizer edits the event via the settings tab", async ({
     page.getByRole("heading", { name: "Operation Neuer Name" }).first(),
   ).toBeVisible();
   await expect(page.getByText("Jetzt mit Beschreibung.")).toBeVisible();
-  // 2027-07-10 is CEST — the Berlin wall time renders unchanged
+  // 2999-07-10 is CEST — the Berlin wall time renders unchanged
   await expect(page.getByText("18:30").first()).toBeVisible();
 
   const activityTypes = await prisma.eventActivity.findMany({
@@ -300,7 +310,7 @@ test.describe("in a browser outside the time zones of the server and the organiz
   });
 });
 
-test("deleting an event hides it everywhere", async ({
+test("deleting an event removes it from the list, and its page answers with 404", async ({
   page,
   prisma,
   signIn,
@@ -662,7 +672,7 @@ test("the type filter narrows the list to app or Discord events", async ({
     page.getByRole("heading", { name: "Operation Discord-Event" }),
   ).toBeVisible();
 
-  await toggleLabel(page, /^App$/).click();
+  await clickUntilUrl(page, toggleLabel(page, /^App$/), /type=app/);
   await expect(
     page.getByRole("heading", { name: "Operation Discord-Event" }),
   ).toHaveCount(0);
@@ -670,7 +680,7 @@ test("the type filter narrows the list to app or Discord events", async ({
     page.getByRole("heading", { name: "Operation App-Event" }),
   ).toBeVisible();
 
-  await toggleLabel(page, /^Discord$/).click();
+  await clickUntilUrl(page, toggleLabel(page, /^Discord$/), /type=discord/);
   await expect(
     page.getByRole("heading", { name: "Operation App-Event" }),
   ).toHaveCount(0);
@@ -725,73 +735,6 @@ test("the personal briefing on a Discord event shows RSVP state and assigned pos
   await expect(
     page.getByRole("link", { name: "Retaliator Bomber" }),
   ).toBeVisible();
-});
-
-test("the description renders the formats of Discord and exports plain text", async ({
-  page,
-  prisma,
-  signIn,
-}) => {
-  const creator = await createCitizen(prisma, {
-    handle: "formatierungs-orga",
-    permissionStrings: ["event;read", "event;create"],
-  });
-
-  const description = [
-    "**Sammelpunkt** um 20 Uhr.",
-    "",
-    "- Erster Punkt",
-    "- Zweiter Punkt",
-    "",
-    "| Schiff | Rolle |",
-    "| --- | --- |",
-    "| Carrack | Aufklaerung |",
-  ].join("\n");
-
-  await signIn(creator.user);
-  await page.goto("/app/events");
-
-  await page.getByRole("button", { name: "Event erstellen" }).click();
-  await expect(
-    page.getByRole("heading", { name: "Neues Event" }),
-  ).toBeVisible();
-
-  await expect(
-    page.getByRole("link", { name: "Formatierungen wie auf Discord" }),
-  ).toBeVisible();
-
-  await page.getByLabel("Titel").fill("Operation Formatierung");
-  await page.getByLabel("Beschreibung").fill(description);
-  await page.getByLabel("Start").fill("2027-04-08T20:00");
-  await page.getByLabel("Ende").fill("2027-04-08T22:00");
-  await page.getByRole("button", { name: "Speichern" }).click();
-
-  await expect(page).toHaveURL(/\/app\/events\/[a-z0-9]+$/);
-
-  await expect(
-    page.locator("strong", { hasText: "Sammelpunkt" }),
-  ).toBeVisible();
-  await expect(page.getByText("**Sammelpunkt**")).toHaveCount(0);
-  await expect(
-    page.getByRole("listitem").filter({ hasText: "Erster Punkt" }),
-  ).toBeVisible();
-
-  await expect(page.getByRole("cell", { name: "Carrack" })).toHaveCount(0);
-  await expect(page.getByText("| Schiff | Rolle |")).toBeVisible();
-
-  await page
-    .getByRole("button", { name: "Zum eigenen Kalender hinzufügen" })
-    .click();
-  const icsHref = await page
-    .getByRole("menuitem", { name: "ICS-Datei herunterladen" })
-    .getAttribute("href");
-  // RFC 5545 folds a long line; unfold it before the text assertions
-  const icsFile = decodeURIComponent(
-    icsHref!.replace("data:text/calendar;charset=utf-8,", ""),
-  ).replaceAll(/\r\n[\t ]/g, "");
-  expect(icsFile).toContain("Sammelpunkt um 20 Uhr.");
-  expect(icsFile).not.toContain("**Sammelpunkt**");
-  expect(icsFile).toContain("- Erster Punkt");
 });
 
 /**

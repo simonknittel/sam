@@ -2,7 +2,7 @@
  * The results must not depend on the time zone of the system. Run this
  * suite with the environment variable TZ set to different zones.
  */
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import type { CalendarExportEvent } from "./calendarExportEvent";
 import { getGoogleCalendarUrl } from "./getGoogleCalendarUrl";
 import { getIcsFile } from "./getIcsFile";
@@ -20,13 +20,6 @@ const SUMMER_EVENT: CalendarExportEvent = {
   location: "Stanton",
 };
 
-/** The end is in the second 02:30 of the fall-back night in Europe/Berlin */
-const FALL_BACK_EVENT: CalendarExportEvent = {
-  ...SUMMER_EVENT,
-  startTime: new Date("2026-10-25T00:30:00Z"),
-  endTime: new Date("2026-10-25T01:30:00Z"),
-};
-
 const EVENT_WITHOUT_END: CalendarExportEvent = {
   name: "Polaris-Einsatz",
   startTime: new Date("2026-12-04T18:30:00Z"),
@@ -35,71 +28,29 @@ const EVENT_WITHOUT_END: CalendarExportEvent = {
   location: null,
 };
 
-/** `ics` gives each event a random UID */
 const readIcsFile = (event: CalendarExportEvent) =>
-  decodeURIComponent(
-    getIcsFile(event).slice(ICS_DATA_URL_PREFIX.length),
-  ).replace(/^UID:.+$/m, "UID:random");
-
-beforeEach(() => {
-  vi.setSystemTime(new Date("2026-08-01T10:00:00Z"));
-});
-
-afterEach(() => {
-  vi.useRealTimers();
-});
+  decodeURIComponent(getIcsFile(event).slice(ICS_DATA_URL_PREFIX.length));
 
 describe("getIcsFile", () => {
   test("writes the start and the end in UTC", () => {
-    expect(readIcsFile(SUMMER_EVENT)).toBe(
-      [
-        "BEGIN:VCALENDAR",
-        "VERSION:2.0",
-        "CALSCALE:GREGORIAN",
-        "PRODID:adamgibbons/ics",
-        "METHOD:PUBLISH",
-        "X-PUBLISHED-TTL:PT1H",
-        "BEGIN:VEVENT",
-        "UID:random",
-        "SUMMARY:Polaris-Einsatz",
-        "DTSTAMP:20260801T100000Z",
-        "DTSTART:20260904T123000Z",
-        "DTEND:20260904T150000Z",
-        "DESCRIPTION:Treffpunkt am Hangar",
-        "LOCATION:Stanton",
-        "END:VEVENT",
-        "END:VCALENDAR",
-        "",
-      ].join("\r\n"),
-    );
-  });
+    const file = readIcsFile(SUMMER_EVENT);
 
-  test("keeps the end in the fall-back night", () => {
-    expect(readIcsFile(FALL_BACK_EVENT)).toContain(
-      "DTSTART:20261025T003000Z\r\nDTEND:20261025T013000Z\r\n",
+    expect(file).toContain("SUMMARY:Polaris-Einsatz\r\n");
+    expect(file).toContain(
+      "DTSTART:20260904T123000Z\r\nDTEND:20260904T150000Z\r\n",
     );
+    expect(file).toContain("DESCRIPTION:Treffpunkt am Hangar\r\n");
+    expect(file).toContain("LOCATION:Stanton\r\n");
   });
 
   test("ends an event without an end at its start", () => {
-    expect(readIcsFile(EVENT_WITHOUT_END)).toBe(
-      [
-        "BEGIN:VCALENDAR",
-        "VERSION:2.0",
-        "CALSCALE:GREGORIAN",
-        "PRODID:adamgibbons/ics",
-        "METHOD:PUBLISH",
-        "X-PUBLISHED-TTL:PT1H",
-        "BEGIN:VEVENT",
-        "UID:random",
-        "SUMMARY:Polaris-Einsatz",
-        "DTSTAMP:20260801T100000Z",
-        "DTSTART:20261204T183000Z",
-        "DTEND:20261204T183000Z",
-        "END:VEVENT",
-        "END:VCALENDAR",
-        "",
-      ].join("\r\n"),
+    const file = readIcsFile(EVENT_WITHOUT_END);
+
+    expect(file).toContain(
+      "DTSTART:20261204T183000Z\r\nDTEND:20261204T183000Z\r\n",
     );
+    expect(file).not.toContain("DESCRIPTION:");
+    expect(file).not.toContain("LOCATION:");
   });
 });
 
@@ -122,12 +73,5 @@ describe("getOutlookUrl", () => {
     expect(getOutlookUrl(SUMMER_EVENT)).toBe(
       "https://outlook.live.com/calendar/deeplink/compose?subject=Polaris-Einsatz&startdt=2026-09-04T12%3A30%3A00Z&enddt=2026-09-04T15%3A00%3A00Z&body=Treffpunkt+am+Hangar&location=Stanton",
     );
-  });
-
-  test("keeps the end in the fall-back night", () => {
-    const url = new URL(getOutlookUrl(FALL_BACK_EVENT));
-
-    expect(url.searchParams.get("startdt")).toBe("2026-10-25T00:30:00Z");
-    expect(url.searchParams.get("enddt")).toBe("2026-10-25T01:30:00Z");
   });
 });

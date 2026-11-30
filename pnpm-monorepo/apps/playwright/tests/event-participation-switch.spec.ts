@@ -3,17 +3,12 @@ import { expectAuditEvents } from "../fixtures/audit";
 import {
   createAppEvent,
   createCitizen,
-  createEventTemplate,
   createParticipant,
   EventSource,
   futureEvent,
   LINEUP_PERMISSIONS,
 } from "../fixtures/factories";
 import {
-  clickUntilVisible,
-  fillUntilValue,
-  formSection,
-  modal,
   NOT_FOUND_TEXT,
   SAVED_TEXT,
   toggleLabel,
@@ -180,59 +175,4 @@ test("a manager turns the participation off: the sign-ups are cancelled and the 
       where: { eventId: event.id, cancelledAt: null },
     }),
   ).toBe(0);
-});
-
-test("the create dialog offers the participation switch, and a template prefills it", async ({
-  page,
-  prisma,
-  signIn,
-}) => {
-  const creator = await createCitizen(prisma, {
-    handle: "teilnahme-ersteller",
-    permissionStrings: ["event;read", "event;create"],
-  });
-  const { template } = await createEventTemplate(prisma, {
-    name: "Briefing ohne Anmeldung",
-    ownedById: creator.entity.id,
-  });
-  await prisma.eventTemplate.update({
-    where: { id: template.id },
-    data: { participationEnabled: false },
-  });
-
-  await signIn(creator.user);
-  await page.goto("/app/events");
-  await clickUntilVisible(
-    page.getByRole("button", { name: "Event erstellen" }),
-    modal(page, "Neues Event"),
-  );
-
-  const createDialog = modal(page, "Neues Event");
-  const participation = createDialog.getByLabel("Teilnahme", { exact: true });
-  const participationSection = formSection(createDialog, "Teilnahme");
-  await expect(participation).toBeChecked();
-  await expect(participationSection.locator("summary")).toContainText(
-    "Aktiviert",
-  );
-
-  await createDialog
-    .getByLabel("Vorlage (optional)")
-    .selectOption({ label: "Briefing ohne Anmeldung" });
-  await expect(participation).not.toBeChecked();
-  await expect(participationSection.locator("summary")).toContainText(
-    "Deaktiviert",
-  );
-
-  await fillUntilValue(createDialog.getByLabel("Start"), "2999-01-01T18:00");
-  await fillUntilValue(createDialog.getByLabel("Ende"), "2999-01-01T20:00");
-  await createDialog.getByRole("button", { name: "Speichern" }).click();
-  await expect(page).toHaveURL(/\/app\/events\/[^/]+$/);
-
-  const event = await prisma.event.findFirstOrThrow({
-    where: { name: "Briefing ohne Anmeldung" },
-    select: { id: true, participationEnabled: true },
-  });
-  expect(event.participationEnabled).toBe(false);
-  await expect(page.getByRole("link", { name: "Übersicht" })).toBeVisible();
-  await expect(eventTab(page, event.id, "participants")).toHaveCount(0);
 });
