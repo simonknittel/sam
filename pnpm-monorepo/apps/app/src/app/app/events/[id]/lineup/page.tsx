@@ -1,6 +1,7 @@
 import { requireAuthenticationPage } from "@/modules/auth/server";
 import { generateMetadataWithTryCatch } from "@/modules/common/utils/generateMetadataWithTryCatch";
 import { LineupTab } from "@/modules/events/components/LineupTab";
+import { canCopyLineupPositions } from "@/modules/events/queries/canCopyLineupPositions";
 import { getEventById } from "@/modules/events/queries/getEventById";
 import { getEventPositions } from "@/modules/events/queries/getEventPositions";
 import { getMyRequiredRoleIds } from "@/modules/events/queries/getMyRequiredRoleIds";
@@ -52,6 +53,7 @@ export default async function Page({
     myRoleIds,
     allEventCitizens,
     showLiveStatus,
+    canCopyPositions,
   ] = await Promise.all([
     getEventPositions(event.id),
 
@@ -66,6 +68,8 @@ export default async function Page({
     getEventCitizens(event.id),
 
     isLineupLiveStatusVisible(),
+
+    showManagePositions ? false : canCopyLineupPositions(),
   ]);
 
   return (
@@ -75,6 +79,7 @@ export default async function Page({
       lineupEnabled={event.lineupEnabled}
       positions={positions}
       canManagePositions={showManagePositions}
+      canCopyPositions={canCopyPositions}
       variantCatalog={variantCatalog}
       myShips={myShips}
       myRoleIds={myRoleIds}

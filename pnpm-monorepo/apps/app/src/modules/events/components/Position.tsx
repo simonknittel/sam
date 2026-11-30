@@ -49,6 +49,7 @@ interface Props {
   readonly className?: string;
   readonly position: PositionType;
   readonly showManage?: boolean;
+  readonly showCopy?: boolean;
   readonly variantCatalog: VariantCatalog;
   readonly myShips: readonly Pick<Ship, "variantId">[];
   readonly myRoleIds: readonly string[];
@@ -62,6 +63,7 @@ export const Position = ({
   className,
   position,
   showManage,
+  showCopy,
   variantCatalog,
   myShips,
   myRoleIds,
@@ -300,7 +302,7 @@ export const Position = ({
             </div>
           </div>
 
-          {((supportsStaffing && showActions) || showManage) && (
+          {((supportsStaffing && showActions) || showManage || showCopy) && (
             <div className="flex border-t border-white/10 p-2">
               {showManage && (
                 <div className="flex items-center justify-center gap-2">
@@ -337,6 +339,13 @@ export const Position = ({
                 </div>
               )}
 
+              {!showManage && showCopy && (
+                <CopyEventPositionButton
+                  position={position}
+                  className="flex-none"
+                />
+              )}
+
               {supportsStaffing && (
                 <div className="ml-auto">
                   <ToggleEventPositionApplicationForCurrentUser
@@ -370,6 +379,7 @@ export const Position = ({
               key={position.id}
               position={position}
               showManage={showManage}
+              showCopy={showCopy}
               variantCatalog={variantCatalog}
               myShips={myShips}
               myRoleIds={myRoleIds}

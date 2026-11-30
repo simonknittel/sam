@@ -293,7 +293,7 @@ test("a manager reorders the positions by dragging", async ({
   await expectAuditEvents(prisma, ["EVENT_LINEUP_ORDER_CHANGED"]);
 });
 
-test("a manager pastes a copied position into a group of a different event", async ({
+test("a manager copies a position from a lineup that they only read and pastes it into a group of their own event", async ({
   page,
   prisma,
   signIn,
@@ -302,9 +302,17 @@ test("a manager pastes a copied position into a group of a different event", asy
     handle: "posten-leiter",
     permissionStrings: LINEUP_PERMISSIONS,
   });
+  const reader = await createCitizen(prisma, {
+    handle: "nur-leser",
+    permissionStrings: LINEUP_PERMISSIONS,
+  });
+  const otherOrganizer = await createCitizen(prisma, {
+    handle: "quellen-orga",
+  });
   const source = await createAppEvent(prisma, {
     name: "Operation Quelle",
-    createdById: manager.entity.id,
+    createdById: otherOrganizer.entity.id,
+    lineupEnabled: true,
     ...futureEvent(),
   });
   const target = await createAppEvent(prisma, {
@@ -356,6 +364,18 @@ test("a manager pastes a copied position into a group of a different event", asy
   expect(await lineupOf(prisma, source.id)).toEqual(["Kopierter Posten"]);
 
   await expectAuditEvents(prisma, ["EVENT_POSITION_COPIED"]);
+
+  /** A reader who manages no lineup has nothing to paste into */
+  await signIn(reader.user);
+  await page.goto(`/app/events/${source.id}/lineup`);
+  await waitForAppShellHydration(page);
+  await clickUntilVisible(
+    page.getByTitle("Details öffnen"),
+    page.getByTitle("Details schließen"),
+  );
+  await expect(
+    page.getByRole("button", { name: "Posten kopieren" }),
+  ).toHaveCount(0);
 });
 
 test("a manager can neither copy the lineup nor paste a position of a restricted event that they cannot see", async ({

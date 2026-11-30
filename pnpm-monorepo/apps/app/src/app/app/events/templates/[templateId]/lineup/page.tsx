@@ -3,6 +3,7 @@ import { SuspenseWithErrorBoundaryTile } from "@/modules/common/components/Suspe
 import { EventTemplateLineupTab } from "@/modules/event-templates/components/EventTemplateLineupTab";
 import { getEventTemplateById } from "@/modules/event-templates/queries/getEventTemplateById";
 import { getEventTemplateLineup } from "@/modules/event-templates/queries/getEventTemplateLineup";
+import { canCopyLineupPositions } from "@/modules/events/queries/canCopyLineupPositions";
 import {
   EMPTY_VARIANT_CATALOG,
   getVariantCatalog,
@@ -38,9 +39,10 @@ const EventTemplateLineup = async ({ templateId }: Props) => {
   const canEdit =
     context.permissions.canEdit && context.template.deletedAt === null;
 
-  const [positions, variantCatalog] = await Promise.all([
+  const [positions, variantCatalog, canCopyPositions] = await Promise.all([
     getEventTemplateLineup(templateId),
     canEdit ? getVariantCatalog() : EMPTY_VARIANT_CATALOG,
+    canEdit ? false : canCopyLineupPositions(),
   ]);
 
   return (
@@ -48,6 +50,7 @@ const EventTemplateLineup = async ({ templateId }: Props) => {
       templateId={templateId}
       positions={positions}
       canEdit={canEdit}
+      canCopyPositions={canCopyPositions}
       variantCatalog={variantCatalog}
     />
   );

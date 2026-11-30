@@ -45,6 +45,8 @@ interface Props {
   readonly container: EventContainer;
   readonly positions: PositionType[];
   readonly showManage?: boolean;
+  /** See `Positions` */
+  readonly showCopy?: boolean;
   readonly variantCatalog: VariantCatalog;
   readonly myShips: readonly Pick<Ship, "variantId">[];
   /** Only the roles that the lineup requires */
@@ -58,6 +60,7 @@ export const LineupOrderProvider = ({
   container,
   positions,
   showManage,
+  showCopy,
   variantCatalog,
   myShips,
   myRoleIds,
@@ -202,6 +205,7 @@ export const LineupOrderProvider = ({
             key={position.id}
             position={position}
             showManage={showManage}
+            showCopy={showCopy}
             variantCatalog={variantCatalog}
             myShips={myShips}
             myRoleIds={myRoleIds}

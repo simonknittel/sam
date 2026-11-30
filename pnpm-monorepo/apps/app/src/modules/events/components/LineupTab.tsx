@@ -29,6 +29,7 @@ interface Props {
   readonly lineupEnabled: boolean;
   readonly positions: PositionType[];
   readonly canManagePositions?: boolean;
+  readonly canCopyPositions?: boolean;
   readonly variantCatalog: VariantCatalog;
   readonly myShips: readonly Pick<Ship, "variantId">[];
   readonly myRoleIds: readonly string[];
@@ -45,6 +46,7 @@ export const LineupTab = ({
   lineupEnabled,
   positions,
   canManagePositions,
+  canCopyPositions,
   variantCatalog,
   myShips,
   myRoleIds,
@@ -108,6 +110,7 @@ export const LineupTab = ({
             container={toEventContainer(eventId)}
             positions={positions}
             canManagePositions={canManagePositions}
+            canCopyPositions={canCopyPositions}
             variantCatalog={variantCatalog}
             myShips={myShips}
             myRoleIds={myRoleIds}

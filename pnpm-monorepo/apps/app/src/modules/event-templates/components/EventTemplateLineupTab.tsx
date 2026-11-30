@@ -21,6 +21,7 @@ interface Props {
   readonly templateId: string;
   readonly positions: PositionType[];
   readonly canEdit: boolean;
+  readonly canCopyPositions: boolean;
   readonly variantCatalog: VariantCatalog;
 }
 
@@ -33,6 +34,7 @@ export const EventTemplateLineupTab = ({
   templateId,
   positions,
   canEdit,
+  canCopyPositions,
   variantCatalog,
 }: Props) => {
   const container = toTemplateContainer(templateId);
@@ -55,6 +57,7 @@ export const EventTemplateLineupTab = ({
           container={container}
           positions={positions}
           canManagePositions={canEdit}
+          canCopyPositions={canCopyPositions}
           variantCatalog={variantCatalog}
           myShips={[]}
           myRoleIds={[]}

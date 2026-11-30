@@ -8,6 +8,7 @@ export {
   assignEventPositionInputSchema,
   type AssignEventPositionInput,
 } from "./assignEventPosition.js";
+export { canManageAnyEventLineup } from "./canManageAnyEventLineup.js";
 export {
   copyEventLineup,
   copyEventLineupInputSchema,

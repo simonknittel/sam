@@ -8,12 +8,18 @@ import { LineupVisibilityProvider, ToggleAll } from "./LineupVisibilityContext";
 interface Props extends ComponentProps<typeof LineupOrderProvider> {
   readonly className?: string;
   readonly canManagePositions?: boolean;
+  /**
+   * A viewer who cannot manage this lineup copies a position into a lineup
+   * that they manage
+   */
+  readonly canCopyPositions?: boolean;
 }
 
 export const Positions = ({
   container,
   positions,
   canManagePositions,
+  canCopyPositions,
   variantCatalog,
   myShips,
   myRoleIds,
@@ -29,6 +35,7 @@ export const Positions = ({
           container={container}
           positions={positions}
           showManage={canManagePositions}
+          showCopy={canCopyPositions}
           variantCatalog={variantCatalog}
           myShips={myShips}
           myRoleIds={myRoleIds}
