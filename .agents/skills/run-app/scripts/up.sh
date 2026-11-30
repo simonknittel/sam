@@ -241,8 +241,10 @@ if [ "$SLOT" -ne 0 ] && [ "$SEED" -eq 1 ]; then
     docker exec sam-psql-1 pg_dump -U postgres --exclude-extension=timescaledb --exclude-schema=_timescaledb_internal db \
       | sed 's/^CREATE SCHEMA statistics;$/CREATE SCHEMA IF NOT EXISTS statistics;/' \
       | psql_local -q >/dev/null
+    # The documentation of psql gives --single-transaction only with
+    # --command or --file, thus --file=- for the statements on stdin
     printf '%s\n' "$HYPERTABLE_STATEMENTS" \
-      | psql_local --quiet --single-transaction --set ON_ERROR_STOP=1 >/dev/null
+      | psql_local --quiet --single-transaction --set ON_ERROR_STOP=1 --file=- >/dev/null
     # The dump is the only reason to start the database of the main checkout
     if [ "$MAIN_PSQL_WAS_RUNNING" != "true" ]; then
       docker stop sam-psql-1 >/dev/null
