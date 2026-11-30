@@ -86,6 +86,7 @@ export const useWikiEditorExtensions = ({
             withWikiPageLinkNodeView(
               getWikiEditorExtensions({
                 collaboration,
+                trailingNode: interactive,
                 twitchParentHost: getWikiTwitchParentHost(),
                 iframeAllowlist,
                 pages: linkedPages,

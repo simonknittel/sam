@@ -338,26 +338,18 @@ test("a pasted copy keeps an image in use after the source removes it", async ({
   expect(
     await prisma.wikiPageUpload.count({ where: { pageId: source.id } }),
   ).toBe(0);
-  /**
-   * Only the snapshots of the source: the copy opened in the collab editor
-   * after the paste, and its first store can write an automatic snapshot
-   * that keeps the image.
-   */
   expect(
     await prisma.wikiPageSnapshotUpload.count({
-      where: { uploadId: image.id, snapshot: { pageId: source.id } },
+      where: { uploadId: image.id },
     }),
   ).toBe(0);
 
   await page.goto("/app/uploads");
   const row = page.getByRole("row").filter({ hasText: "Kopiertes Bild.png" });
-  /** Not the usage as a snapshot, for the same reason. */
-  const attachmentUsage = row
-    .getByRole("listitem")
-    .filter({ hasText: "Wiki-Bild/-Anhang" });
   await expect(
-    attachmentUsage.getByRole("link", { name: "Bildvorlage (Kopie)" }),
+    row.getByRole("link", { name: "Bildvorlage (Kopie)" }),
   ).toHaveAttribute("href", `/app/wiki/${copy.id}/${copy.slug}`);
+  await expect(row.getByText("Wiki-Snapshot")).toHaveCount(0);
 
   await page.goto("/app/uploads?usage=unused");
   await expect(

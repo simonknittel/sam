@@ -61,6 +61,12 @@ import { WikiVariantLink } from "./wikiVariantLinkNode.js";
 export interface WikiEditorExtensionsOptions {
   /** Undo/redo comes from Yjs in the collab editor instead of StarterKit */
   collaboration?: boolean;
+  /**
+   * Set to false for an editor that only shows the page. The trailing node
+   * also changes a read-only document, and the collab server stores this
+   * change as an edit of the viewer.
+   */
+  trailingNode?: boolean;
   /** See `WikiEmbedOptions` */
   twitchParentHost?: string;
   iframeAllowlist?: readonly string[];
@@ -198,6 +204,7 @@ export const getWikiEditorExtensions = (
         openOnClick: false,
       },
       undoRedo: options?.collaboration ? false : undefined,
+      trailingNode: options?.trailingNode === false ? false : undefined,
       dropcursor: {
         color: "var(--color-green-500)",
         width: 2,
