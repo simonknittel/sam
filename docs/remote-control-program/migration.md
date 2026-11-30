@@ -13,7 +13,6 @@ In this document, "decision 13 of the architecture" refers to the [decisions of 
 4. **gRPC connector, states and lineup status:**
    - In progress for LIVE 4.10.3, only for the owner: the gRPC connector in the desktop companion with `player_vitals`, `ship_status` and `wallet_balance`, protocol version 3, the current state and the history in TimescaleDB (the first hypertables), and the column "Live-Status" of the lineup (see [Lineup status](./README.md#lineup-status) and decisions 39 to 42 of the architecture).
    - Open:
-     - The change of the mirror scripts for hypertables (see [Mirror the database](../mirror-database.md)). Until then, do not mirror the production database.
      - The PTU 5.0, and the versioning of the states between game environments and builds.
      - The detection of the running process of the game client in the desktop companion. The gRPC connector uses it for its connection, and for the game environment and the build number of the running game (decision 17 of the architecture). The UI of the desktop companion shows the detected game. The log file connector does not use it.
      - The check of `USER.cfg` when the owner turns on the gRPC connector, and the change of the file after the consent of the owner (see [Desktop companion](./README.md#desktop-companion)).
