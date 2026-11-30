@@ -85,7 +85,6 @@ describe("replaceContent", () => {
       pageId: "page-1",
       entityId: "citizen-1",
     });
-    expect(parseWikiCollabSessionTokenPayload(payload)).toBeNull();
     expect((payload.exp ?? 0) - (payload.iat ?? 0)).toBe(
       REQUEST_TOKEN_LIFETIME_SECONDS,
     );
@@ -127,7 +126,6 @@ describe("createSessionToken", () => {
       entityId: null,
       canEdit: true,
     });
-    expect(parseWikiCollabReplaceTokenPayload(payload)).toBeNull();
     expect((payload.exp ?? 0) - (payload.iat ?? 0)).toBe(
       SESSION_TOKEN_LIFETIME_SECONDS,
     );
@@ -136,7 +134,7 @@ describe("createSessionToken", () => {
 });
 
 describe("disconnectUser", () => {
-  test("sends a disconnect token for the user that only the disconnect endpoint accepts", async () => {
+  test("sends a disconnect token for the user that the collab server accepts", async () => {
     const timeoutSpy = vi.spyOn(AbortSignal, "timeout");
 
     await createClient("wss://collab.example").disconnectUser("user-1");
@@ -150,7 +148,6 @@ describe("disconnectUser", () => {
       scope: "disconnect",
       sub: "user-1",
     });
-    expect(parseWikiCollabSessionTokenPayload(payload)).toBeNull();
     expect((payload.exp ?? 0) - (payload.iat ?? 0)).toBe(
       REQUEST_TOKEN_LIFETIME_SECONDS,
     );

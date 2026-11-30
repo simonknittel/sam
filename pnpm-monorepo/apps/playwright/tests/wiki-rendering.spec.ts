@@ -37,7 +37,9 @@ test("a page is reached through its canonical URL and through the sidebar tree",
     page.getByRole("heading", { level: 1, name: "Flotte" }),
   ).toBeVisible();
   await expect(page.getByRole("heading", { name: "Willkommen" })).toBeVisible();
-  await expect(page.getByText("Alles über die Flotte.")).toBeVisible();
+  await expect(
+    page.getByText("Alles über die Flotte.").filter({ visible: true }),
+  ).toBeVisible();
 
   await clickUntilUrl(
     page,

@@ -28,5 +28,7 @@ test("the token kinds do not authorize each other", () => {
   expect(parseWikiCollabDisconnectTokenPayload(SESSION_PAYLOAD)).toBeNull();
   expect(parseWikiCollabDisconnectTokenPayload(REPLACE_PAYLOAD)).toBeNull();
   expect(parseWikiCollabSessionTokenPayload(DISCONNECT_PAYLOAD)).toBeNull();
+  expect(parseWikiCollabSessionTokenPayload(REPLACE_PAYLOAD)).toBeNull();
   expect(parseWikiCollabReplaceTokenPayload(DISCONNECT_PAYLOAD)).toBeNull();
+  expect(parseWikiCollabReplaceTokenPayload(SESSION_PAYLOAD)).toBeNull();
 });

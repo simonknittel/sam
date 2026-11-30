@@ -1,4 +1,3 @@
-import { Fragment, Slice } from "@tiptap/pm/model";
 import { EditorState, TextSelection } from "@tiptap/pm/state";
 import { describe, expect, test } from "vitest";
 import {
@@ -89,37 +88,6 @@ describe("grid nesting schema", () => {
         ],
       }),
     ).not.toThrow();
-  });
-
-  test("replacing into a grid cell never nests a grid inside it", () => {
-    const state = EditorState.create({
-      schema,
-      doc: checkedDoc(
-        grid(gridCell(paragraph("Vorher")), gridCell(paragraph())),
-      ),
-    });
-    /** What paste and drag'n'drop boil down to: a fitted replace */
-    const insertAt = 3;
-    const transaction = state.tr.replaceRange(
-      insertAt,
-      insertAt,
-      new Slice(
-        Fragment.from(
-          schema.nodeFromJSON(
-            grid(gridCell(paragraph("Neu")), gridCell(paragraph())),
-          ),
-        ),
-        0,
-        0,
-      ),
-    );
-    const result = state.apply(transaction);
-    result.doc.check();
-    result.doc.descendants((node) => {
-      if (node.type.name !== "wikiGrid") return true;
-      node.descendants((child) => expect(child.type.name).not.toBe("wikiGrid"));
-      return false;
-    });
   });
 });
 

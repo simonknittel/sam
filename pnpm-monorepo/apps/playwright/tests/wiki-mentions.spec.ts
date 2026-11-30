@@ -18,7 +18,7 @@ const insertMention = async (page: Page, handle: string) => {
     .click();
 };
 
-test("@mentions link the mentioned citizens, a self-mention already suppressed", async ({
+test("an editor mentions two citizens: the links are stored, the self-mention starts suppressed, and deleting the mentions removes the links", async ({
   page,
   prisma,
   signIn,

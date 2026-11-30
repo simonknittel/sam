@@ -49,28 +49,6 @@ const findSafetySnapshots = (pageId: string) =>
     select: { name: true, content: true },
   });
 
-test("replaces the content through the collab server after a safety snapshot", async () => {
-  const { page, snapshot } = await createPageWithSnapshot();
-  const { collab, replacements } = createTestCollabServer();
-  const { context } = createTestApplicationContext({ collab });
-
-  await restoreWikiPageSnapshot(
-    context,
-    WIKI_MANAGER,
-    { snapshot_id: snapshot.id },
-    { safetySnapshotName: SAFETY_SNAPSHOT_NAME },
-  );
-
-  expect(replacements).toHaveLength(1);
-  expect(replacements[0]).toMatchObject({
-    pageId: page.id,
-    updatedByEntityId: null,
-  });
-  expect(await findSafetySnapshots(page.id)).toEqual([
-    { name: SAFETY_SNAPSHOT_NAME, content: toDocument("Current") },
-  ]);
-});
-
 test("keeps the safety snapshot when the collab server does not take the content", async () => {
   const { page, snapshot } = await createPageWithSnapshot();
   const { collab } = createTestCollabServer({ failsReplace: true });

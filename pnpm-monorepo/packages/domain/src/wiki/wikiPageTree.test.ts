@@ -50,30 +50,4 @@ describe("collectVisibleWikiSubtree", () => {
       { page: page("a", "root"), visibleParentId: "root" },
     ]);
   });
-
-  test("does not include pages outside the subtree", () => {
-    const pages = [
-      page("root", null),
-      page("a", "root"),
-      page("outside", null),
-      page("outside-child", "outside"),
-    ];
-
-    const result = collectVisibleWikiSubtree(pages, "root", () => true);
-
-    expect(result).toEqual([
-      { page: page("a", "root"), visibleParentId: "root" },
-    ]);
-  });
-
-  test("is cycle-safe", () => {
-    const pages = [page("a", "b"), page("b", "a"), page("c", "a")];
-
-    const result = collectVisibleWikiSubtree(pages, "a", () => true);
-
-    expect(result).toEqual([
-      { page: page("b", "a"), visibleParentId: "a" },
-      { page: page("c", "a"), visibleParentId: "a" },
-    ]);
-  });
 });

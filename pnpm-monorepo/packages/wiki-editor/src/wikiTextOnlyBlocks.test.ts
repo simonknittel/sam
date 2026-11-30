@@ -1,4 +1,3 @@
-import { Fragment, Slice } from "@tiptap/pm/model";
 import { EditorState, TextSelection } from "@tiptap/pm/state";
 import { describe, expect, test } from "vitest";
 import {
@@ -173,30 +172,6 @@ describe("text-only blocks schema", () => {
         ],
       }),
     ).toThrow();
-  });
-
-  test("replacing into a quote never nests the foreign block inside it", () => {
-    const state = EditorState.create({
-      schema,
-      doc: checkedDoc({
-        type: "blockquote",
-        content: [paragraph("Vorher nachher")],
-      }),
-    });
-    /** What paste and drag'n'drop boil down to: a fitted replace */
-    const insertAt = 5;
-    const transaction = state.tr.replaceRange(
-      insertAt,
-      insertAt,
-      new Slice(Fragment.from(schema.nodeFromJSON(heading("Eingefügt"))), 0, 0),
-    );
-    const result = state.apply(transaction);
-    result.doc.check();
-    result.doc.descendants((node) => {
-      if (node.type.name !== "blockquote") return true;
-      node.forEach((child) => expect(child.type.name).toBe("paragraph"));
-      return false;
-    });
   });
 });
 

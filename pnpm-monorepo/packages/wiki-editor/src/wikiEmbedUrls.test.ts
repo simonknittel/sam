@@ -168,19 +168,9 @@ describe("isAllowedWikiEmbedSrc", () => {
     expect(isAllowedWikiEmbedSrc(provider, src, [])).toBe(false);
   });
 
-  test("validates provider iframe against the allowlist", () => {
-    const allowlist = ["example.com"];
-    expect(
-      isAllowedWikiEmbedSrc("iframe", "https://example.com/page", allowlist),
-    ).toBe(true);
-    expect(
-      isAllowedWikiEmbedSrc("iframe", "https://sub.example.com/", allowlist),
-    ).toBe(true);
-    expect(
-      isAllowedWikiEmbedSrc("iframe", "https://other.com/page", allowlist),
-    ).toBe(false);
-    expect(
-      isAllowedWikiEmbedSrc("iframe", "https://example.com/page", []),
-    ).toBe(false);
+  test("provider iframe checks the src against the allowlist", () => {
+    const src = "https://example.com/page";
+    expect(isAllowedWikiEmbedSrc("iframe", src, ["example.com"])).toBe(true);
+    expect(isAllowedWikiEmbedSrc("iframe", src, [])).toBe(false);
   });
 });

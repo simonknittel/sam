@@ -4,9 +4,11 @@ import {
   createAppEvent,
   createCitizen,
   createEventBriefingPage,
+  createParticipant,
   createRole,
   createRoleTag,
   createWikiPage,
+  EventSource,
   futureEvent,
   ONE_DAY_MS,
   ONE_HOUR_MS,
@@ -35,7 +37,8 @@ import { expect, test } from "../fixtures/test";
 /**
  * The trailing space keeps the caption span inside the badge out of the match.
  */
-const audienceBadge = (page: Page) => page.getByText(/^Sichtbar für: /);
+const audienceBadge = (page: Page) =>
+  page.getByText(/^Sichtbar für: /).filter({ visible: true });
 
 const audienceBadgeButton = (page: Page) =>
   page.getByRole("button", { name: /^Sichtbar für: / });
@@ -66,7 +69,9 @@ test("a RESTRICTED page is readable for its role members and invisible to the re
 
   await signIn(member.user);
   await page.goto(`/app/wiki/${restrictedPage.id}/${restrictedPage.slug}`);
-  await expect(page.getByText("Streng vertraulicher Inhalt.")).toBeVisible();
+  await expect(
+    page.getByText("Streng vertraulicher Inhalt.").filter({ visible: true }),
+  ).toBeVisible();
 
   await switchUser(outsider.user);
 
@@ -104,7 +109,9 @@ test("INHERIT is bounded by the parent's read access", async ({
 
   await signIn(member.user);
   await page.goto(`/app/wiki/${child.id}/${child.slug}`);
-  await expect(page.getByText("Interne Details.")).toBeVisible();
+  await expect(
+    page.getByText("Interne Details.").filter({ visible: true }),
+  ).toBeVisible();
 
   await switchUser(outsider.user);
   await page.goto(`/app/wiki/${child.id}/${child.slug}`);
@@ -129,7 +136,9 @@ test("a top-level INHERIT page is only visible with wiki;manage", async ({
 
   await signIn(manager.user);
   await page.goto(`/app/wiki/${unmanagedPage.id}/${unmanagedPage.slug}`);
-  await expect(page.getByText("Noch nicht freigegeben.")).toBeVisible();
+  await expect(
+    page.getByText("Noch nicht freigegeben.").filter({ visible: true }),
+  ).toBeVisible();
 
   await switchUser(regular.user);
   await page.goto(`/app/wiki/${unmanagedPage.id}/${unmanagedPage.slug}`);
@@ -167,6 +176,45 @@ test("the edit-mode toggle only shows for users with edit permission", async ({
     page.getByRole("heading", { level: 1, name: "Ankündigungen" }),
   ).toBeVisible();
   await expect(editModeToggle).toHaveCount(0);
+});
+
+test("an outsider gets neither a collab token nor the export of a RESTRICTED page, and a reader gets a read-only token", async ({
+  page,
+  prisma,
+  signIn,
+  switchUser,
+}) => {
+  const readerRole = await createRole(prisma, { name: "geheim-leser" });
+  const reader = await createCitizen(prisma, { handle: "reader" });
+  await assignRole(prisma, reader.entity, readerRole);
+  const outsider = await createCitizen(prisma, { handle: "outsider" });
+  const restrictedPage = await createWikiPage(prisma, {
+    title: "Geheimplan",
+    visibility: WikiPageVisibility.RESTRICTED,
+    editability: WikiPageEditability.RESTRICTED,
+    roleAccess: [{ roleId: readerRole.id, type: WikiPageAccessType.READ }],
+    content: wikiDocument(wikiParagraph("Streng vertraulicher Inhalt.")),
+  });
+  const collabTokenPath = `/api/wiki/${restrictedPage.id}/collab-token`;
+  const exportPath = `/api/wiki/${restrictedPage.id}/export`;
+
+  await signIn(outsider.user);
+  const outsiderToken = await page.request.get(collabTokenPath);
+  expect(outsiderToken.status()).toBe(403);
+  expect(await outsiderToken.json()).not.toHaveProperty("token");
+  const outsiderExport = await page.request.get(exportPath);
+  expect(outsiderExport.status()).toBe(404);
+  expect(await outsiderExport.text()).not.toContain(
+    "Streng vertraulicher Inhalt.",
+  );
+
+  await switchUser(reader.user);
+  const readerToken = await page.request.get(collabTokenPath);
+  expect(readerToken.status()).toBe(200);
+  expect(await readerToken.json()).toMatchObject({
+    token: expect.any(String),
+    canEdit: false,
+  });
 });
 
 test("the header badge names who may read the page", async ({
@@ -261,42 +309,6 @@ test("only page managers open the permissions from the badge", async ({
   );
 });
 
-test("a role reading only through wiki;manage is no audience of its own", async ({
-  page,
-  prisma,
-  signIn,
-}) => {
-  const manager = await createCitizen(prisma, {
-    handle: "global-manager",
-    permissionStrings: ["wiki;manage"],
-  });
-
-  const wikiPage = await createWikiPage(prisma, {
-    title: "Einsatzbefehl",
-    visibility: WikiPageVisibility.RESTRICTED,
-  });
-  const href = `/app/wiki/${wikiPage.id}/${wikiPage.slug}`;
-
-  // The manager's role reads the page, but only because it manages the wiki
-  await signIn(manager.user);
-  await page.goto(href);
-  await expect(audienceBadge(page)).toContainText(
-    "Sichtbar für: nur Besitzer & Manager",
-  );
-
-  await prisma.wikiPageRoleAccess.create({
-    data: {
-      pageId: wikiPage.id,
-      roleId: manager.role.id,
-      type: WikiPageAccessType.READ,
-    },
-  });
-  await page.reload();
-  await expect(audienceBadge(page)).toContainText(
-    "Sichtbar für: ausgewählte Rollen",
-  );
-});
-
 test("the briefing badge names the event scope of the page", async ({
   page,
   prisma,
@@ -362,6 +374,60 @@ test("the briefing badge names the event scope of the page", async ({
   await expect(audienceBadge(page)).toContainText(
     "Sichtbar für: Aufstellung „Marine“",
   );
+});
+
+test("a briefing page for the participants stays hidden from a citizen until the citizen takes part", async ({
+  page,
+  prisma,
+  signIn,
+}) => {
+  const organizer = await createCitizen(prisma, {
+    handle: "einsatzleiter",
+    permissionStrings: ["event;read"],
+  });
+  const citizen = await createCitizen(prisma, {
+    handle: "zuschauer",
+    permissionStrings: ["event;read"],
+  });
+  const event = await createAppEvent(prisma, {
+    name: "Operation Geheimhaltung",
+    createdById: organizer.entity.id,
+    ...futureEvent(),
+  });
+  const rootPage = event.wikiPages[0]!;
+  await prisma.wikiPage.update({
+    where: { id: rootPage.id },
+    data: { eventReadScope: WikiPageEventScope.ALL },
+  });
+  const participantsPage = await createEventBriefingPage(prisma, {
+    eventId: event.id,
+    parentId: rootPage.id,
+    title: "Ablauf",
+    readScope: WikiPageEventScope.PARTICIPANTS,
+  });
+  const briefingPath = `/app/events/${event.id}/briefing`;
+  const participantsPagePath = `${briefingPath}/${participantsPage.id}/${participantsPage.slug}`;
+  const treeLink = page.getByRole("link", { name: "Ablauf", exact: true });
+
+  await signIn(citizen.user);
+  await page.goto(briefingPath);
+  await expect(audienceBadge(page)).toContainText("Sichtbar für: alle");
+  await expect(treeLink).toHaveCount(0);
+
+  await page.goto(participantsPagePath);
+  await expect(page.getByText(NOT_FOUND_TEXT)).toBeVisible();
+
+  await createParticipant(prisma, {
+    eventId: event.id,
+    citizen,
+    source: EventSource.APP,
+  });
+  await page.goto(participantsPagePath);
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Ablauf" }),
+  ).toBeVisible();
+  await page.goto(briefingPath);
+  await expect(treeLink).toBeVisible();
 });
 
 test("a finished event leaves its managers the badge without the dialog", async ({

@@ -3,6 +3,7 @@ import {
   WikiPageSnapshotKind,
   WikiPageUploadKind,
 } from "@sam-monorepo/database/client";
+import { expectAuditEvents } from "../fixtures/audit";
 import {
   createCitizen,
   createEventTemplate,
@@ -170,6 +171,7 @@ test("a new page can start as a copy of an existing page", async ({
   await page.getByRole("button", { name: "Erstellen", exact: true }).click();
 
   await expect(page.getByText("Struktur der Vorlage.")).toBeVisible();
+  await expect(page).toHaveURL(/\/neu-aus-vorlage$/);
   await expect(sidebarTreeLink(page, "Neu aus Vorlage")).toBeVisible();
 
   const created = await prisma.wikiPage.findFirstOrThrow({
@@ -219,7 +221,12 @@ test("replace mode transplants the copy onto an existing page", async ({
   ).toBeChecked();
   await page.getByRole("button", { name: "Einfügen", exact: true }).click();
 
-  await expect(page).toHaveURL(new RegExp(`/app/wiki/${target.id}/`));
+  /**
+   * The page has the URL of the target already, and the collab server sends
+   * the new content before the action copies the children. The audit event
+   * comes after the response of the action.
+   */
+  await expectAuditEvents(prisma, ["WIKI_PAGE_COPIED"]);
   await expect(page.getByText("Muster-Inhalt.")).toBeVisible();
 
   const targetRow = await prisma.wikiPage.findUniqueOrThrow({
@@ -243,19 +250,11 @@ test("replace mode transplants the copy onto an existing page", async ({
       where: { title: "Altes Kind", parentId: target.id },
     }),
   ).toBe(1);
-  /**
-   * The action copies the children only after the collab replace, whose
-   * store already satisfies the searchText poll above — so the
-   * action may still be running here. Poll until the child copy lands;
-   * this also orders the "no (Kopie) page" check below after the action.
-   */
-  await expect
-    .poll(() =>
-      prisma.wikiPage.count({
-        where: { title: "Muster-Kind", parentId: target.id },
-      }),
-    )
-    .toBe(1);
+  expect(
+    await prisma.wikiPage.count({
+      where: { title: "Muster-Kind", parentId: target.id },
+    }),
+  ).toBe(1);
   expect(
     await prisma.wikiPage.count({ where: { title: "Muster (Kopie)" } }),
   ).toBe(0);

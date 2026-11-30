@@ -15,6 +15,7 @@ import {
 import {
   clickUntilVisible,
   DELETED_TEXT,
+  FORBIDDEN_ACTION_TEXT,
   waitForAppShellHydration,
 } from "../fixtures/interactions";
 import { expect, test } from "../fixtures/test";
@@ -26,6 +27,7 @@ import {
 } from "../fixtures/wiki-editor";
 import { readStackState, s3BucketName } from "../setup/stack";
 
+/** 64x48 PNG: the dimension probe stores these on the Upload row */
 const imagePath = path.join(
   __dirname,
   "..",
@@ -33,9 +35,14 @@ const imagePath = path.join(
   "assets",
   "upload.png",
 );
+const IMAGE_WIDTH = 64;
+const IMAGE_HEIGHT = 48;
 
-/** Deleting the object in the bucket happens after the action responded. */
-const BUCKET_TIMEOUT = 15_000;
+/**
+ * The dimension probe runs after the assign response (next/server after())
+ * and needs S3 round trips of its own.
+ */
+const PROBE_TIMEOUT = 20_000;
 
 const mainContentText = (page: Page, text: string) =>
   page.locator("#main-content").getByText(text);
@@ -44,6 +51,10 @@ const objectUrl = (uploadId: string) => {
   const { s3Port } = readStackState();
   return `http://localhost:${s3Port}/${s3BucketName}/${uploadId}`;
 };
+
+const fetchObjectStatus = async (uploadId: string) =>
+  (await fetch(objectUrl(uploadId), { signal: AbortSignal.timeout(5_000) }))
+    .status;
 
 const seedRoleIcon = async (
   prisma: Parameters<typeof createUpload>[0],
@@ -300,7 +311,7 @@ test("an image removed from a page stays in use through the snapshot of the old 
   ).toBeVisible();
 });
 
-test("a manager deletes an upload from the database and the bucket", async ({
+test("a manager uploads a role icon, which shows with its dimensions, and deletes it from the database and the bucket", async ({
   page,
   prisma,
   signIn,
@@ -314,23 +325,29 @@ test("a manager deletes an upload from the database and the bucket", async ({
 
   await page.goto(`/app/roles/${role.id}`);
   await waitForAppShellHydration(page);
+  /** The icon input comes before the thumbnail input in the "Bilder" section */
   await page.locator('input[type="file"]').first().setInputFiles(imagePath);
   await expect(page.getByText("Erfolgreich hochgeladen")).toBeVisible();
 
-  const upload = await prisma.upload.findFirstOrThrow();
   await expect
     .poll(
-      async () =>
-        (
-          await fetch(objectUrl(upload.id), {
-            signal: AbortSignal.timeout(5_000),
-          })
-        ).status,
-      {
-        timeout: BUCKET_TIMEOUT,
+      async () => {
+        const stored = await prisma.role.findUniqueOrThrow({
+          where: { id: role.id },
+          select: { icon: { select: { width: true, height: true } } },
+        });
+        return stored.icon;
       },
+      { timeout: PROBE_TIMEOUT },
     )
-    .toBe(200);
+    .toEqual({ width: IMAGE_WIDTH, height: IMAGE_HEIGHT });
+
+  const upload = await prisma.upload.findFirstOrThrow();
+  const iconImage = page.locator(`img[src*="${upload.id}"]`).first();
+  await expect(iconImage).toBeVisible();
+  // The natural width stays 0 until the browser has loaded the image
+  await expect(iconImage).not.toHaveJSProperty("naturalWidth", 0);
+  expect(await fetchObjectStatus(upload.id)).toBe(200);
 
   await page.goto("/app/uploads");
 
@@ -357,19 +374,7 @@ test("a manager deletes an upload from the database and the bucket", async ({
   });
   expect(storedRole.iconId).toBeNull();
 
-  await expect
-    .poll(
-      async () =>
-        (
-          await fetch(objectUrl(upload.id), {
-            signal: AbortSignal.timeout(5_000),
-          })
-        ).status,
-      {
-        timeout: BUCKET_TIMEOUT,
-      },
-    )
-    .toBe(404);
+  expect(await fetchObjectStatus(upload.id)).toBe(404);
 
   await expect
     .poll(() =>
@@ -378,24 +383,35 @@ test("a manager deletes an upload from the database and the bucket", async ({
     .not.toBeNull();
 });
 
-test("deleting is forbidden without the permission", async ({
+test("the server refuses a delete after the manager loses the permission, and the upload stays", async ({
   page,
   prisma,
   signIn,
 }) => {
-  const citizen = await createCitizen(prisma, {
-    handle: "ohne-loeschrecht",
-    permissionStrings: ["role;manage"],
+  const manager = await createCitizen(prisma, {
+    handle: "ehemaliger-verwalter",
+    permissionStrings: ["upload;manage"],
   });
-  const role = await createRole(prisma, { name: "Bildrolle" });
-  const upload = await seedRoleIcon(prisma, citizen.entity, role.id);
-  await signIn(citizen.user);
+  const upload = await createUpload(prisma, manager.entity, {
+    fileName: "upload.png",
+    mimeType: "image/png",
+  });
+  await signIn(manager.user);
 
   await page.goto("/app/uploads");
-  await expect(
-    page.getByRole("row").filter({ hasText: "upload.png" }),
-  ).toBeVisible();
+  const row = page.getByRole("row").filter({ hasText: "upload.png" });
+  const dialog = page.getByRole("alertdialog");
+  await clickUntilVisible(
+    row.getByRole("button", { name: '"upload.png" löschen' }),
+    dialog,
+  );
 
-  await expect(page.getByRole("button", { name: "Löschen" })).toHaveCount(0);
+  await prisma.permissionString.deleteMany({
+    where: { roleId: manager.role.id, permissionString: "upload;manage" },
+  });
+
+  await dialog.getByRole("button", { name: "Löschen" }).click();
+  await expect(page.getByText(FORBIDDEN_ACTION_TEXT)).toBeVisible();
+  await expect(row).toBeVisible();
   expect(await prisma.upload.count({ where: { id: upload.id } })).toBe(1);
 });

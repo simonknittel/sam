@@ -43,7 +43,7 @@ const openTwoParagraphPage = async (
   return page.locator('.tiptap[contenteditable="true"]');
 };
 
-test("a click opens the block menu and a second click closes it", async ({
+test("the block menu opens on a click, moves to another block, and closes on a second click, on Escape and on a click outside", async ({
   page,
   prisma,
   signIn,
@@ -52,7 +52,7 @@ test("a click opens the block menu and a second click closes it", async ({
     page,
     prisma,
     signIn,
-    "Umschalten",
+    "Blockmenü",
   );
   const firstParagraph = editorRoot.locator("p").first();
 
@@ -61,35 +61,25 @@ test("a click opens the block menu and a second click closes it", async ({
     page.getByRole("button", { name: "Überschrift 1" }),
   ).toBeVisible();
 
+  await editorRoot.locator("p").nth(1).click();
+  await expect(blockMenu(page)).toHaveCount(1);
+  await page.getByRole("button", { name: "Überschrift 2" }).click();
+  await expect(editorRoot.locator("h2")).toHaveText(SECOND_TEXT);
+  await expect(firstParagraph).toHaveText(FIRST_TEXT);
+
+  await page.keyboard.press("Escape");
+  await expect(blockMenu(page)).toBeHidden();
+
+  await clickUntilVisible(firstParagraph, blockMenu(page));
   /**
    * Away from the first click's spot: two presses within 500ms at the same
    * place are a double click, which selects a word instead of toggling.
    */
   await firstParagraph.click({ position: { x: 8, y: 6 } });
   await expect(blockMenu(page)).toBeHidden();
-});
 
-test("clicking another block moves the single popover over, Escape closes it", async ({
-  page,
-  prisma,
-  signIn,
-}) => {
-  const editorRoot = await openTwoParagraphPage(
-    page,
-    prisma,
-    signIn,
-    "Wechseln",
-  );
-
-  await clickUntilVisible(editorRoot.locator("p").first(), blockMenu(page));
-  await editorRoot.locator("p").nth(1).click();
-
-  await expect(blockMenu(page)).toHaveCount(1);
-  await page.getByRole("button", { name: "Überschrift 2" }).click();
-  await expect(editorRoot.locator("h2")).toHaveText(SECOND_TEXT);
-  await expect(editorRoot.locator("p").first()).toHaveText(FIRST_TEXT);
-
-  await page.keyboard.press("Escape");
+  await clickUntilVisible(firstParagraph, blockMenu(page));
+  await page.getByText("Aktualisiert:").click();
   await expect(blockMenu(page)).toBeHidden();
 });
 
@@ -108,23 +98,6 @@ test("typing keeps the popover open, moving the caret out of the block closes it
   await expect(blockMenu(page)).toBeVisible();
 
   await page.keyboard.press("ArrowDown");
-  await expect(blockMenu(page)).toBeHidden();
-});
-
-test("a click outside the editor closes the popover", async ({
-  page,
-  prisma,
-  signIn,
-}) => {
-  const editorRoot = await openTwoParagraphPage(
-    page,
-    prisma,
-    signIn,
-    "Daneben",
-  );
-
-  await clickUntilVisible(editorRoot.locator("p").first(), blockMenu(page));
-  await page.getByText("Aktualisiert:").click();
   await expect(blockMenu(page)).toBeHidden();
 });
 

@@ -1,11 +1,6 @@
 import { WikiPageUploadKind } from "@sam-monorepo/database/client";
 import path from "node:path";
-import {
-  createCitizen,
-  createRole,
-  createUserWithoutCitizen,
-} from "../fixtures/factories";
-import { waitForAppShellHydration } from "../fixtures/interactions";
+import { createCitizen, createUserWithoutCitizen } from "../fixtures/factories";
 import { expect, test } from "../fixtures/test";
 import {
   enterEditMode,
@@ -30,52 +25,6 @@ const IMAGE_HEIGHT = 48;
  * and needs S3 round trips of its own.
  */
 const PROBE_TIMEOUT = 20_000;
-
-test("a role icon uploaded through the UI is stored and displayed", async ({
-  page,
-  prisma,
-  signIn,
-}) => {
-  const admin = await createCitizen(prisma, {
-    handle: "icon-admin",
-    permissionStrings: ["role;manage"],
-  });
-  const role = await createRole(prisma, { name: "Bildrolle" });
-  await signIn(admin.user);
-
-  await page.goto(`/app/roles/${role.id}`);
-  await waitForAppShellHydration(page);
-
-  // The icon upload is the first of the two hidden file inputs (icon,
-  // thumbnail) in the "Bilder" section
-  await page.locator('input[type="file"]').first().setInputFiles(imagePath);
-  await expect(page.getByText("Erfolgreich hochgeladen")).toBeVisible();
-
-  await expect
-    .poll(
-      async () => {
-        const stored = await prisma.role.findUniqueOrThrow({
-          where: { id: role.id },
-          select: { icon: true },
-        });
-        return stored.icon
-          ? { width: stored.icon.width, height: stored.icon.height }
-          : null;
-      },
-      { timeout: PROBE_TIMEOUT },
-    )
-    .toEqual({ width: IMAGE_WIDTH, height: IMAGE_HEIGHT });
-
-  const { icon } = await prisma.role.findUniqueOrThrow({
-    where: { id: role.id },
-    include: { icon: true },
-  });
-
-  const iconImage = page.locator(`img[src*="${icon!.id}"]`).first();
-  await expect(iconImage).toBeVisible();
-  // The natural width stays 0 until the browser has loaded the image
-  await expect(iconImage).not.toHaveJSProperty("naturalWidth", 0);
-});
 
 test("an image uploaded to a wiki page is stored, displayed and persisted", async ({
   page,

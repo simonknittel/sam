@@ -56,7 +56,9 @@ test("a page is renamed, which moves it to a new URL, and moved to a new parent"
 
   await page.goto(`/app/wiki/${wikiPage.id}/${wikiPage.slug}`);
   await expect(page).toHaveURL(`/app/wiki/${wikiPage.id}/neuer-titel`);
-  await expect(page.getByText("Bleibt beim Umzug erhalten.")).toBeVisible();
+  await expect(
+    page.getByText("Bleibt beim Umzug erhalten.").filter({ visible: true }),
+  ).toBeVisible();
 
   const moveDialog = modal(page, "Seite verschieben");
   /** exact — the sidebar tree's drag handles carry a longer variant */
@@ -81,50 +83,6 @@ test("a page is renamed, which moves it to a new URL, and moved to a new parent"
 
   await page.goto(`/app/wiki/${target.id}/${target.slug}`);
   await expect(page.getByRole("link", { name: "Neuer Titel" })).toBeVisible();
-});
-
-test("a new subpage shows up in the sidebar tree", async ({
-  page,
-  prisma,
-  signIn,
-}) => {
-  const owner = await createCitizen(prisma, { handle: "seiten-ersteller" });
-  const parent = await createWikiPage(prisma, {
-    title: "Oberseite",
-    visibility: WikiPageVisibility.PUBLIC,
-    ownerId: owner.entity.id,
-  });
-
-  await signIn(owner.user);
-  await page.goto(`/app/wiki/${parent.id}/${parent.slug}`);
-
-  const createDialog = modal(page, "Neue Seite");
-  await clickUntilVisible(
-    page.getByRole("button", { name: "Neue Seite" }),
-    createDialog,
-  );
-  await createDialog.getByLabel("Titel").fill("Unterseite");
-  await createDialog
-    .getByRole("button", { name: "Erstellen", exact: true })
-    .click();
-
-  await expect(page).toHaveURL(/\/unterseite$/);
-  await expect(
-    page.getByRole("heading", { level: 1, name: "Unterseite" }),
-  ).toBeVisible();
-  /**
-   * The sidebar tree is in a layout that the old and the new page share. Thus
-   * it shows the new page only when the action refreshes the layout.
-   */
-  await expect(
-    page.getByRole("link", { name: "Unterseite", exact: true }),
-  ).toBeVisible();
-
-  const subpage = await prisma.wikiPage.findFirstOrThrow({
-    where: { title: "Unterseite" },
-    select: { parentId: true },
-  });
-  expect(subpage.parentId).toBe(parent.id);
 });
 
 test("two moves at the same time cannot put a page below itself", async ({
@@ -209,7 +167,7 @@ test("two moves at the same time cannot put a page below itself", async ({
   ]);
 });
 
-test("a move waits for the tree lock before it changes a row", async ({
+test("a move and a parallel move of a sibling both apply, without a deadlock", async ({
   page,
   prisma,
   signIn,

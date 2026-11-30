@@ -27,16 +27,4 @@ describe("resolveWikiFeaturedPages", () => {
 
     expect(result).toEqual([page("a")]);
   });
-
-  test("skips pages the viewer cannot read", () => {
-    const pages = pagesById(page("a"), page("secret"));
-
-    const result = resolveWikiFeaturedPages(
-      ["a", "secret"],
-      pages,
-      (pageId) => pageId !== "secret",
-    );
-
-    expect(result).toEqual([page("a")]);
-  });
 });

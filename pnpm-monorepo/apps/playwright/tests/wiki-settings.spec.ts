@@ -100,7 +100,9 @@ test("the settings curate the featured pages, the dashboard page and the support
   ).toBeVisible();
 
   await page.goto("/app/dashboard");
-  await expect(page.getByText("Wichtige Neuigkeiten.")).toBeVisible();
+  await expect(
+    page.getByText("Wichtige Neuigkeiten.").filter({ visible: true }),
+  ).toBeVisible();
 
   await page.goto("/app/wiki/link/support");
   await expect(page).toHaveURL(`/app/wiki/${support.id}/${support.slug}`);

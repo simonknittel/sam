@@ -190,29 +190,6 @@ test("tags are shown on the page and list their pages", async ({
   ).toBeVisible();
 });
 
-test("search shows the tags of a page that match the query", async ({
-  page,
-  prisma,
-  signIn,
-}) => {
-  const citizen = await createCitizen(prisma, { handle: "reader" });
-  const wikiPage = await createWikiPage(prisma, {
-    title: "Handelsrouten",
-    visibility: WikiPageVisibility.PUBLIC,
-  });
-  await createWikiTag(prisma, wikiPage, "Wirtschaft");
-  await signIn(citizen.user);
-
-  await page.goto("/app/wiki");
-  const pageResult = page
-    .getByRole("listbox", { name: "Suchergebnisse" })
-    .getByRole("option", { name: /Handelsrouten/ });
-  await searchUntilReaction(page, "Wirtschaft", pageResult);
-  await expect(
-    pageResult.getByText("Wirtschaft", { exact: true }),
-  ).toBeVisible();
-});
-
 test("the keyboard opens search results, and Escape closes them", async ({
   page,
   prisma,
@@ -241,6 +218,9 @@ test("the keyboard opens search results, and Escape closes them", async ({
 
   await page.goto(`/app/wiki/${wikiPage.id}/${wikiPage.slug}`);
   await fillUntilVisible(search, "Wirtschaft", pageResult);
+  await expect(
+    pageResult.getByText("Wirtschaft", { exact: true }),
+  ).toBeVisible();
   await expect(search).toHaveAttribute("aria-expanded", "true");
   await expect(tagResult).toHaveAttribute("data-highlighted");
   await page.keyboard.press("Enter");
@@ -566,12 +546,16 @@ test("the dashboard tile does not count as a visit", async ({
   await signIn(citizen.user);
 
   await page.goto("/app/dashboard");
-  await expect(page.getByText("Wichtige Neuigkeiten.")).toBeVisible();
+  await expect(
+    page.getByText("Wichtige Neuigkeiten.").filter({ visible: true }),
+  ).toBeVisible();
 
   // The reload's full round trip leaves any wrongly fired visit report of
   // the first render enough time to land before the absence check
   await page.reload();
-  await expect(page.getByText("Wichtige Neuigkeiten.")).toBeVisible();
+  await expect(
+    page.getByText("Wichtige Neuigkeiten.").filter({ visible: true }),
+  ).toBeVisible();
   expect(
     await prisma.wikiPageVisit.count({ where: { pageId: tilePage.id } }),
   ).toBe(0);

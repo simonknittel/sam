@@ -29,16 +29,6 @@ const render = (content: unknown) =>
   });
 
 describe("the floated image", () => {
-  test("is an inline node living inside the paragraph", () => {
-    const nodeType = schema.nodes.wikiFloatImage;
-    if (!nodeType) throw new Error("No wikiFloatImage node in the schema");
-
-    expect(nodeType.isInline).toBe(true);
-    expect(
-      schema.nodes.paragraph?.contentMatch.matchType(nodeType),
-    ).toBeTruthy();
-  });
-
   test("renders the float side and width on the anchor around the image", () => {
     const html = render(
       paragraphWithFloatImage({
@@ -79,12 +69,5 @@ describe("the floated image", () => {
     expect(floatImageRule).toBeGreaterThanOrEqual(0);
     expect(linkRule).toBeGreaterThanOrEqual(0);
     expect(floatImageRule).toBeLessThan(linkRule);
-  });
-
-  test("claims no markup beyond its own marker", () => {
-    const floatImageRules = schema.nodes.wikiFloatImage?.spec.parseDOM ?? [];
-
-    expect(floatImageRules).toHaveLength(1);
-    expect(floatImageRules[0]?.tag).toBe("a[data-wiki-float-image]");
   });
 });

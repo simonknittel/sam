@@ -77,7 +77,9 @@ test("editing a page snapshots its previous state, which can be restored again",
     .toBe(1);
 
   await page.goto(`/app/wiki/${wikiPage.id}/${wikiPage.slug}`);
-  await expect(page.getByText("Erste Fassung.")).toBeVisible();
+  await expect(
+    page.getByText("Erste Fassung.").filter({ visible: true }),
+  ).toBeVisible();
   await expect(page.getByText("Zweite Fassung.")).toHaveCount(0);
 
   await expectAuditEvents(prisma, ["WIKI_PAGE_SNAPSHOT_RESTORED"]);

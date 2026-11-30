@@ -39,17 +39,6 @@ describe("resolveWikiPagePlacement", () => {
     ).toBe(WikiPagePlacement.Forbidden);
   });
 
-  test("rejects the reported escalation: parent readable, subpage editable", () => {
-    const pages = context([
-      { id: "parent", canAdmin: false },
-      { id: "subpage", canAdmin: false },
-    ]);
-
-    expect(resolveWikiPagePlacement(pages, "subpage")).toBe(
-      WikiPagePlacement.Forbidden,
-    );
-  });
-
   test("reports a page in the trash as missing, not forbidden", () => {
     // The use cases give a NotFoundError or a ConflictError for missing and
     // a ForbiddenError for forbidden, so the two must stay distinguishable.

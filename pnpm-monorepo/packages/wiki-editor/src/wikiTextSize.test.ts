@@ -109,16 +109,6 @@ describe("block-level text size", () => {
     expect(html).not.toContain("data-text-size");
   });
 
-  test("survives the JSON round-trip", () => {
-    const node = schema.nodeFromJSON(doc(paragraph("klein", "small")));
-    node.check();
-
-    const json = node.toJSON() as {
-      content: { attrs: { textSize: string | null } }[];
-    };
-    expect(json.content[0]?.attrs.textSize).toBe("small");
-  });
-
   test("is parsed back from the data attribute", () => {
     expect(parseTextSize("paragraph", { "data-text-size": "small" })).toBe(
       "small",

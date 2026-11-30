@@ -109,6 +109,7 @@ test("a reader reports a page and its attachment, an admin resolves both", async
   for (const report of reports) {
     await page.goto(`/app/wiki/reports/${report.id}`);
     await expect(page.getByText("Offen")).toBeVisible();
+    await waitForAppShellHydration(page);
 
     await page
       .getByLabel("Kommentar (optional)")
@@ -131,7 +132,9 @@ test("a reader reports a page and its attachment, an admin resolves both", async
   }
 
   await page.goto("/app/wiki/reports");
-  await expect(page.getByText("Keine Meldungen vorhanden")).toBeVisible();
+  await expect(
+    page.getByText("Keine Meldungen vorhanden").filter({ visible: true }),
+  ).toBeVisible();
   await page.goto("/app/wiki/reports?status=resolved");
   await expect(
     page.getByRole("row").filter({ hasText: "Inhalt ist veraltet" }),

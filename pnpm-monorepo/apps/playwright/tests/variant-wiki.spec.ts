@@ -62,7 +62,7 @@ const sidebarSearch = (page: Page) =>
 
 const WIKI_PAGE_PROMPT_TEXT = "Diese Variante hat noch keine Wiki-Seite";
 
-test("the linked subtree renders on the variant page, limited to the subtree", async ({
+test("a fleet reader browses the linked wiki of a variant: only the subtree, subpages under the variant URL, the embed search, and the tag and jump-out links", async ({
   page,
   prisma,
   signIn,
@@ -73,6 +73,7 @@ test("the linked subtree renders on the variant page, limited to the subtree", a
   });
   const { rootPage, childPage, outsidePage, variant } =
     await seedLinkedVariant(prisma);
+  const tag = await createWikiTag(prisma, childPage, "Bewaffnung");
   await signIn(citizen.user);
 
   await page.goto(`/app/fleet/variant/${variant.id}`);
@@ -80,26 +81,14 @@ test("the linked subtree renders on the variant page, limited to the subtree", a
   await expect(
     page.getByRole("heading", { name: rootPage.title }),
   ).toBeVisible();
-  await expect(page.getByText("Alles über die Polaris.")).toBeVisible();
+  await expect(
+    page.getByText("Alles über die Polaris.").filter({ visible: true }),
+  ).toBeVisible();
   await expect(page.getByRole("link", { name: childPage.title })).toBeVisible();
   await expect(page.getByRole("link", { name: outsidePage.title })).toHaveCount(
     0,
   );
-});
 
-test("tree navigation opens subpages under the variant URL, keeping the metadata", async ({
-  page,
-  prisma,
-  signIn,
-}) => {
-  const citizen = await createCitizen(prisma, {
-    handle: "leser",
-    permissionStrings: ["orgFleet;read"],
-  });
-  const { rootPage, childPage, variant } = await seedLinkedVariant(prisma);
-  await signIn(citizen.user);
-
-  await page.goto(`/app/fleet/variant/${variant.id}`);
   await clickUntilUrl(
     page,
     page.getByRole("link", { name: childPage.title }),
@@ -113,21 +102,14 @@ test("tree navigation opens subpages under the variant URL, keeping the metadata
       .getByRole("navigation", { name: "Übergeordnete Seiten" })
       .getByRole("link", { name: rootPage.title }),
   ).toHaveAttribute("href", `/app/fleet/variant/${variant.id}`);
-});
+  await expect(page.getByRole("link", { name: "Bewaffnung" })).toHaveAttribute(
+    "href",
+    `/app/wiki/tags/${tag.id}`,
+  );
+  await expect(
+    page.getByRole("link", { name: "Im Wiki öffnen" }),
+  ).toHaveAttribute("href", `/app/wiki/${childPage.id}/${childPage.slug}`);
 
-test("the embed search only finds subtree pages", async ({
-  page,
-  prisma,
-  signIn,
-}) => {
-  const citizen = await createCitizen(prisma, {
-    handle: "sucher",
-    permissionStrings: ["orgFleet;read"],
-  });
-  const { childPage, variant } = await seedLinkedVariant(prisma);
-  await signIn(citizen.user);
-
-  await page.goto(`/app/fleet/variant/${variant.id}`);
   const results = page.getByRole("listbox", { name: "Suchergebnisse" });
   await fillUntilVisible(
     sidebarSearch(page),
@@ -251,32 +233,6 @@ test("the linked root is locked inside the embed, its children are not", async (
   ).toBeVisible();
 });
 
-test("tag chips and the jump-out link lead to the global wiki", async ({
-  page,
-  prisma,
-  signIn,
-}) => {
-  const citizen = await createCitizen(prisma, {
-    handle: "leser",
-    permissionStrings: ["orgFleet;read"],
-  });
-  const { childPage, variant } = await seedLinkedVariant(prisma);
-  const tag = await createWikiTag(prisma, childPage, "Bewaffnung");
-  await signIn(citizen.user);
-
-  await page.goto(
-    `/app/fleet/variant/${variant.id}/wiki/${childPage.id}/${childPage.slug}`,
-  );
-
-  await expect(page.getByRole("link", { name: "Bewaffnung" })).toHaveAttribute(
-    "href",
-    `/app/wiki/tags/${tag.id}`,
-  );
-  await expect(
-    page.getByRole("link", { name: "Im Wiki öffnen" }),
-  ).toHaveAttribute("href", `/app/wiki/${childPage.id}/${childPage.slug}`);
-});
-
 test("creating a page from the embed lands inside the embed", async ({
   page,
   prisma,
@@ -363,7 +319,9 @@ test("the update variant modal links a wiki page", async ({
     .toMatchObject({ wikiPageId: rootPage.id });
 
   await page.goto(`/app/fleet/variant/${variant.id}`);
-  await expect(page.getByText("Alles über die Polaris.")).toBeVisible();
+  await expect(
+    page.getByText("Alles über die Polaris.").filter({ visible: true }),
+  ).toBeVisible();
 });
 
 test("the prompt on the variant page links an existing page", async ({
@@ -473,7 +431,9 @@ test("linked root pages show fleet-gated backlink chips in the global wiki", asy
   await signIn(fleetViewer.user);
 
   await page.goto(`/app/wiki/${rootPage.id}/${rootPage.slug}`);
-  await expect(page.getByText("Eingebunden bei:")).toBeVisible();
+  await expect(
+    page.getByText("Eingebunden bei:").filter({ visible: true }),
+  ).toBeVisible();
   await expect(
     page.getByRole("link", { name: variant.name, exact: true }),
   ).toHaveAttribute("href", `/app/fleet/variant/${variant.id}`);

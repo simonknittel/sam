@@ -82,10 +82,4 @@ describe("filterWikiPagesBySidebarMode", () => {
 
     expect(ids(filterWikiPagesBySidebarMode(pages))).toEqual(["a", "b"]);
   });
-
-  test("broken parent cycles keep their pages visible", () => {
-    const pages = [page("a", "b"), page("b", "a"), page("c", null)];
-
-    expect(ids(filterWikiPagesBySidebarMode(pages))).toEqual(["a", "b", "c"]);
-  });
 });

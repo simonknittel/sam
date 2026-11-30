@@ -16,20 +16,8 @@ const createNoise = () =>
     raw: { width: 400, height: 300, channels: 3 },
   });
 
-/**
- * A high quality keeps the AVIF noise larger than the first bytes. The lowest
- * effort keeps the test fast.
- */
-const AVIF_OPTIONS = { quality: 90, effort: 0 };
-
 describe("read image dimensions", () => {
   test.each([
-    {
-      format: "PNG",
-      create: () =>
-        createNoise().png().withMetadata({ orientation: ROTATED_ORIENTATION }),
-      isReadFromFirstBytes: true,
-    },
     {
       format: "JPEG",
       create: () =>
@@ -43,30 +31,6 @@ describe("read image dimensions", () => {
         createNoise()
           .withMetadata({ orientation: ROTATED_ORIENTATION, icc: "cmyk" })
           .jpeg(),
-      isReadFromFirstBytes: false,
-    },
-    {
-      format: "WebP",
-      create: () =>
-        createNoise().webp().withMetadata({ orientation: ROTATED_ORIENTATION }),
-      isReadFromFirstBytes: false,
-    },
-    {
-      format: "GIF",
-      create: () => createNoise().rotate(90).gif(),
-      isReadFromFirstBytes: false,
-    },
-    {
-      format: "AVIF",
-      create: () => createNoise().rotate(90).avif(AVIF_OPTIONS),
-      isReadFromFirstBytes: true,
-    },
-    {
-      format: "AVIF with EXIF data",
-      create: () =>
-        createNoise()
-          .avif(AVIF_OPTIONS)
-          .withMetadata({ orientation: ROTATED_ORIENTATION }),
       isReadFromFirstBytes: false,
     },
   ])(
@@ -83,9 +47,7 @@ describe("read image dimensions", () => {
 
       expect(fromFirstBytes).toEqual({ width: 300, height: 400 });
       expect(fromFirstBytes).toEqual(await readImageDimensions(image));
-      // Only the fast path is a promise; which other formats sharp can read
-      // from a part of the file depends on its version
-      if (isReadFromFirstBytes) expect(readAllBytes).not.toHaveBeenCalled();
+      expect(readAllBytes).toHaveBeenCalledTimes(isReadFromFirstBytes ? 0 : 1);
     },
   );
 

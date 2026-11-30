@@ -1,9 +1,13 @@
+import { WikiPageSnapshotKind } from "@sam-monorepo/database/client";
 import { expectAuditEvents } from "../fixtures/audit";
 import { startParallelChange } from "../fixtures/database";
 import {
+  assignRole,
   createCitizen,
+  createRole,
   createWikiPage,
   wikiDocument,
+  WikiPageAccessType,
   WikiPageVisibility,
   wikiParagraph,
 } from "../fixtures/factories";
@@ -66,6 +70,7 @@ test("a page travels to the trash, back out of it and finally out of existence",
   await expect(
     page.getByRole("row").filter({ hasText: "Kapitel" }),
   ).toHaveCount(0);
+  await waitForAppShellHydration(page);
 
   await trashRow.getByRole("button", { name: "Wiederherstellen" }).click();
   await expect(page.getByText("Erfolgreich wiederhergestellt.")).toBeVisible();
@@ -78,7 +83,9 @@ test("a page travels to the trash, back out of it and finally out of existence",
     .toBe(2);
 
   await page.goto(`/app/wiki/${parent.id}/${parent.slug}`);
-  await expect(page.getByText("Grundlagen des Bergbaus.")).toBeVisible();
+  await expect(
+    page.getByText("Grundlagen des Bergbaus.").filter({ visible: true }),
+  ).toBeVisible();
 
   await clickUntilVisible(
     page.getByRole("button", { name: "Seite löschen" }),
@@ -111,6 +118,57 @@ test("a page travels to the trash, back out of it and finally out of existence",
     "WIKI_PAGE_RESTORED",
     "WIKI_PAGE_DESTROYED",
   ]);
+});
+
+test("a reader sees no trashed page and no snapshots, and the owner sees the own trashed page", async ({
+  page,
+  prisma,
+  signIn,
+  switchUser,
+}) => {
+  const readerRole = await createRole(prisma, { name: "leser" });
+  const reader = await createCitizen(prisma, { handle: "leser" });
+  await assignRole(prisma, reader.entity, readerRole);
+  const owner = await createCitizen(prisma, { handle: "besitzer" });
+  const trashedPage = await createWikiPage(prisma, {
+    title: "Geheimes Protokoll",
+    visibility: WikiPageVisibility.RESTRICTED,
+    roleAccess: [{ roleId: readerRole.id, type: WikiPageAccessType.READ }],
+    ownerId: owner.entity.id,
+  });
+  await prisma.wikiPage.update({
+    where: { id: trashedPage.id },
+    data: { deletedAt: new Date() },
+  });
+  const readablePage = await createWikiPage(prisma, {
+    title: "Handbuch",
+    visibility: WikiPageVisibility.PUBLIC,
+  });
+  await prisma.wikiPageSnapshot.create({
+    data: {
+      pageId: readablePage.id,
+      kind: WikiPageSnapshotKind.MANUAL,
+      name: "Alter Stand",
+      content: { type: "doc", content: [] },
+    },
+  });
+
+  await signIn(reader.user);
+  await page.goto("/app/wiki/trash");
+  await expect(
+    page.getByText("Der Papierkorb ist leer").filter({ visible: true }),
+  ).toBeVisible();
+  await expect(page.getByText("Geheimes Protokoll")).toHaveCount(0);
+
+  await page.goto(`/app/wiki/${readablePage.id}/snapshots`);
+  await expect(page.getByText(NOT_FOUND_TEXT)).toBeVisible();
+  await expect(page.getByText("Alter Stand")).toHaveCount(0);
+
+  await switchUser(owner.user);
+  await page.goto("/app/wiki/trash");
+  await expect(
+    page.getByRole("row").filter({ hasText: "Geheimes Protokoll" }),
+  ).toBeVisible();
 });
 
 test("a page that a different manager restored first leaves the trash", async ({

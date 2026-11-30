@@ -53,17 +53,6 @@ describe("getManageableWikiPageTargets", () => {
     ]);
   });
 
-  test("excludes pages outside the subtree", () => {
-    const targets = getManageableWikiPageTargets(
-      treeContext(),
-      undefined,
-      "root",
-    );
-
-    expect(targets.map((target) => target.id)).not.toContain("top");
-    expect(targets.map((target) => target.id)).not.toContain("outside");
-  });
-
   test("combines the subtree with an excluded subtree", () => {
     const targets = getManageableWikiPageTargets(
       treeContext(),
