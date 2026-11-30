@@ -21,6 +21,8 @@ const TRPC_PATH_PREFIX = "/api/trpc/";
  * (`toTrpcError()`), thus 1 of 10 traces is sufficient.
  */
 const POLLING_PROCEDURES: ReadonlySet<string> = new Set([
+  "remoteControlProgram.readCurrentStatesSnapshot",
+  // Deprecated: for the open tabs of the older releases. Remove it with the procedure.
   "remoteControlProgram.readCurrentStates",
   "remoteControlProgram.renewWatchLease",
 ]);
@@ -43,7 +45,7 @@ const getPathname = (target: string) => {
  * True for a request of the tRPC client with only the polling procedures.
  * The client (`httpBatchStreamLink` in `src/trpc/react.tsx`) puts the names
  * of the batched procedures into the path, separated by commas, for example
- * `/api/trpc/remoteControlProgram.readCurrentStates,remoteControlProgram.renewWatchLease`.
+ * `/api/trpc/remoteControlProgram.readCurrentStatesSnapshot,remoteControlProgram.renewWatchLease`.
  * A query is a GET with the input in the query string, a mutation is a POST.
  * The client batches the queries and the mutations separately.
  */

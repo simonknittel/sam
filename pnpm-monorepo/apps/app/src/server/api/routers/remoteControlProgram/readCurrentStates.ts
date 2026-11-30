@@ -6,20 +6,21 @@ import {
 import { protectedProcedure, toTrpcError } from "../../trpc";
 
 /**
- * The snapshot of the current states of some owners for the consumer client
- * (see `readCurrentStates()` of the application package). A procedure and
- * not a server action: the consumer reads in the background, and the id of
- * a server action changes with each deploy.
+ * @deprecated Only for the open tabs of the releases before
+ * `readCurrentStatesSnapshot`: they read the snapshot without the time of
+ * SAM. Remove this procedure in the release after the first release with
+ * `readCurrentStatesSnapshot`.
  */
 export const readCurrentStates = protectedProcedure
   .input(readCurrentStatesInputSchema)
   .query(async ({ ctx, input }) => {
     try {
-      return await readCurrentStatesUseCase(
+      const { states } = await readCurrentStatesUseCase(
         getApplicationContext(),
         await toActor(ctx.session),
         input,
       );
+      return states;
     } catch (error) {
       throw toTrpcError(error, "Failed to read the current states");
     }

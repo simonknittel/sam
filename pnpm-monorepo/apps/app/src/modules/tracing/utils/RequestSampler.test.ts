@@ -34,7 +34,7 @@ describe("RequestSampler", () => {
       // The tracer of Next.js gives the target with the query string of a batched query
       {
         "http.target":
-          "/api/trpc/remoteControlProgram.readCurrentStates?batch=1&input=%7B%7D",
+          "/api/trpc/remoteControlProgram.readCurrentStatesSnapshot?batch=1&input=%7B%7D",
       },
       { [ATTR_URL_PATH]: POLLING_PATH.replaceAll(",", "%2C") },
     ]) {
@@ -49,7 +49,7 @@ describe("RequestSampler", () => {
       // A batch with a different procedure
       {
         [ATTR_URL_PATH]:
-          "/api/trpc/remoteControlProgram.readCurrentStates,remoteControlProgram.listOwnRuntimes",
+          "/api/trpc/remoteControlProgram.readCurrentStatesSnapshot,remoteControlProgram.listOwnRuntimes",
       },
       { [ATTR_URL_PATH]: "/api/trpc/remoteControlProgram.readFeedEntries" },
       { "http.target": "/events/123" },

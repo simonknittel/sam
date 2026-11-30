@@ -434,7 +434,7 @@ export class CurrentStatesConsumer {
     try {
       const requestedAt = Date.now();
       const snapshot =
-        await this.#client.remoteControlProgram.readCurrentStates.query(
+        await this.#client.remoteControlProgram.readCurrentStatesSnapshot.query(
           {
             owner_citizen_ids: [...scope.ownerCitizenIds],
             capability_ids: [...scope.capabilityIds],
