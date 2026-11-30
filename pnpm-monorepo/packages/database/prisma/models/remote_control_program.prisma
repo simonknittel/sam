@@ -281,12 +281,13 @@ model RemoteControlProgramPlayerVitalsHistory {
 
 /// The history of `ship_status`. A row without a vehicle has NULL in all
 /// vehicle columns. A hand-written CHECK constraint (see the migration
-/// ship_status_history_systems) makes sure that a row with
+/// ship_status_history_vehicle_name_check) makes sure that a row with
 /// `vehicleClassName` has all vehicle columns except
 /// `vehicleAltitudeAboveGround` and the countermeasures, that the two
 /// columns of the countermeasures are both NULL or both set, and that a row
-/// without `vehicleClassName` has no vehicle column. The constraint does not
-/// check `vehicleName`, because the rows of version 1 have no name.
+/// without `vehicleClassName` has no vehicle column. `vehicleName` is
+/// necessary with a vehicle only in the rows of version 2 and later: version
+/// 1 has no name.
 model RemoteControlProgramShipStatusHistory {
   id                          String   @default(cuid(2))
   /// The citizen id of the owner
