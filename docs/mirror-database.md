@@ -13,7 +13,8 @@
 The production-to-local mirror removes sensitive data:
 
 - The dump does not include the data of the `Session`, `VerificationToken`, `EmailConfirmationToken` and `WebPushSubscription` tables. The restore creates these tables empty.
-- After the restore, `scripts/anonymize-mirrored-database.sql` sets the OAuth tokens on `Account` to null and anonymizes the email addresses on `User` and in `AuditEvent` payloads.
+- Directly after the restore, also after a failed restore, `scripts/anonymize-mirrored-database.sql` sets the OAuth tokens on `Account` to null and anonymizes the email addresses on `User` and in `AuditEvent` payloads. The statements that make the hypertables again (see below) run after the anonymization. Thus a failure of these statements leaves no data that is not anonymized.
+- The script removes the dump in the container also after a failure.
 
 The production-to-stage mirror copies the database without changes.
 
@@ -41,10 +42,15 @@ the main checkout) use the same procedure:
    hypertables as tables without rows.
 3. Only the stage script:
    [drop-hypertables.sql](../scripts/drop-hypertables.sql) drops the
-   hypertables of the stage database. `pg_restore --clean` cannot drop them.
+   hypertables of the stage database, in one transaction.
+   `pg_restore --clean` cannot drop them. Before the drop, the script stops
+   when the source and the target are the same database: the same
+   connection string, or the same database name, server address and port.
    The local script and the seed restore into an empty database.
 4. The restore makes the tables.
-5. The printed statements make the hypertables again, in one transaction.
+5. Only the local script: the anonymization (see
+   [Sensitive data](#sensitive-data)).
+6. The printed statements make the hypertables again, in one transaction.
 
 Results:
 
