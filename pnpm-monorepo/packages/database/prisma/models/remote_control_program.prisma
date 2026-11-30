@@ -285,7 +285,8 @@ model RemoteControlProgramPlayerVitalsHistory {
 /// `vehicleClassName` has all vehicle columns except
 /// `vehicleAltitudeAboveGround` and the countermeasures, that the two
 /// columns of the countermeasures are both NULL or both set, and that a row
-/// without `vehicleClassName` has no vehicle column.
+/// without `vehicleClassName` has no vehicle column. The constraint does not
+/// check `vehicleName`, because the rows of version 1 have no name.
 model RemoteControlProgramShipStatusHistory {
   id                          String   @default(cuid(2))
   /// The citizen id of the owner
@@ -303,6 +304,9 @@ model RemoteControlProgramShipStatusHistory {
   observedAt                  DateTime @db.Timestamptz(3)
   /// The time of the arrival at the relay
   receivedAt                  DateTime @db.Timestamptz(3)
+  /// The vehicle entity with its entity id of the game, which identifies the
+  /// vehicle. NULL without a vehicle, and in the rows of version 1.
+  vehicleName                 String?
   /// NULL: the player sits in no powered vehicle
   vehicleClassName            String?
   vehicleSpeed                Float?
