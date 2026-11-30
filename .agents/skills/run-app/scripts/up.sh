@@ -232,12 +232,17 @@ if [ "$SLOT" -ne 0 ] && [ "$SEED" -eq 1 ]; then
     MAIN_PSQL_WAS_RUNNING="$(docker inspect -f '{{.State.Running}}' sam-psql-1)"
     docker start sam-psql-1 >/dev/null
     until docker exec sam-psql-1 pg_isready -U postgres >/dev/null 2>&1; do sleep 1; done
-    # grafana-bootstrap made the schema `statistics` already. The database
-    # of this stack has the extension timescaledb already (see
-    # docs/mirror-database.md).
-    docker exec sam-psql-1 pg_dump -U postgres --exclude-extension=timescaledb db \
+    # grafana-bootstrap made the schema `statistics` already. The dump leaves
+    # out the extension timescaledb and the chunks of the hypertables, and
+    # the statements of print-hypertable-statements.sql make the hypertables
+    # again (see docs/mirror-database.md).
+    HYPERTABLE_STATEMENTS="$(docker exec -i sam-psql-1 psql -X -U postgres -d db --quiet --tuples-only --no-align --set ON_ERROR_STOP=1 \
+      < "$CHECKOUT/scripts/print-hypertable-statements.sql")"
+    docker exec sam-psql-1 pg_dump -U postgres --exclude-extension=timescaledb --exclude-schema=_timescaledb_internal db \
       | sed 's/^CREATE SCHEMA statistics;$/CREATE SCHEMA IF NOT EXISTS statistics;/' \
       | psql_local -q >/dev/null
+    printf '%s\n' "$HYPERTABLE_STATEMENTS" \
+      | psql_local --quiet --single-transaction --set ON_ERROR_STOP=1 >/dev/null
     # The dump is the only reason to start the database of the main checkout
     if [ "$MAIN_PSQL_WAS_RUNNING" != "true" ]; then
       docker stop sam-psql-1 >/dev/null
