@@ -4,13 +4,9 @@ import { AsciiSpinner } from "@/modules/common/components/AsciiSpinner";
 import { cursorPaginationParsers } from "@/modules/common/CursorPagination/cursorPaginationParsers";
 import clsx from "clsx";
 import { parseAsString, useQueryState, useQueryStates } from "nuqs";
-import {
-  useRef,
-  useTransition,
-  type ChangeEventHandler,
-  type FocusEventHandler,
-} from "react";
+import { useRef, type ChangeEventHandler, type FocusEventHandler } from "react";
 import { FaSearch, FaTimes } from "react-icons/fa";
+import { useFilterTransition } from "../FilterTransition";
 
 interface Props {
   readonly name?: string;
@@ -27,7 +23,7 @@ export const TextSearchFilter = ({
   className,
   resetCursorPagination,
 }: Props) => {
-  const [isLoading, startTransition] = useTransition();
+  const [isLoading, startTransition] = useFilterTransition();
 
   const [query, setQuery] = useQueryState(
     name,

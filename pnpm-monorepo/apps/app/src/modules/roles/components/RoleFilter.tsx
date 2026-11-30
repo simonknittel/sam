@@ -1,6 +1,7 @@
 "use client";
 
 import { ItemPickerMode } from "@/modules/common/components/ItemPicker/ItemPickerMode";
+import { useFilterTransition } from "@/modules/common/components/layouts/SidebarLayout/FilterTransition";
 import { cursorPaginationParsers } from "@/modules/common/CursorPagination/cursorPaginationParsers";
 import { RolePicker } from "@/modules/roles/components/RolePicker/RolePicker";
 import type { BadgeRole } from "@/modules/roles/queries/getRoles";
@@ -11,7 +12,7 @@ import {
   useQueryState,
   useQueryStates,
 } from "nuqs";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useState } from "react";
 
 interface Props {
   readonly name: string;
@@ -21,7 +22,7 @@ interface Props {
 
 /** A change in the open popover applies when the popover closes */
 export const RoleFilter = ({ name, resetCursorPagination, max }: Props) => {
-  const [isLoading, startTransition] = useTransition();
+  const [isLoading, startTransition] = useFilterTransition();
   const [roleIds, setRoleIds] = useQueryState(
     name,
     parseAsArrayOf(parseAsString).withDefault([]).withOptions({

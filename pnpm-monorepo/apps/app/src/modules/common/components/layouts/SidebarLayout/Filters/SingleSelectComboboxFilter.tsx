@@ -5,8 +5,9 @@ import { Combobox } from "@base-ui/react/combobox";
 import clsx from "clsx";
 import { useTopLoader } from "nextjs-toploader";
 import { parseAsString, useQueryState, useQueryStates } from "nuqs";
-import { useEffect, useId, useTransition } from "react";
+import { useEffect, useId } from "react";
 import { FaCheck, FaChevronDown } from "react-icons/fa";
+import { useFilterTransition } from "../FilterTransition";
 
 interface Item {
   readonly value: string;
@@ -31,7 +32,7 @@ export const SingleSelectComboboxFilter = ({
   resetCursorPagination,
 }: Props) => {
   const id = useId();
-  const [isLoading, startTransition] = useTransition();
+  const [isLoading, startTransition] = useFilterTransition();
 
   const [selectedValue, setSelectedValue] = useQueryState(
     name,

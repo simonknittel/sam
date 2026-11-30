@@ -5,7 +5,8 @@ import { cursorPaginationParsers } from "@/modules/common/CursorPagination/curso
 import clsx from "clsx";
 import { useTopLoader } from "nextjs-toploader";
 import { parseAsString, useQueryStates } from "nuqs";
-import { useEffect, useTransition } from "react";
+import { useEffect } from "react";
+import { useFilterTransition } from "../FilterTransition";
 
 interface Props {
   readonly fromName: string;
@@ -35,7 +36,7 @@ export const DateRangeFilter = ({
   defaultFrom,
   defaultTo,
 }: Props) => {
-  const [isLoading, startTransition] = useTransition();
+  const [isLoading, startTransition] = useFilterTransition();
 
   const [range, setRange] = useQueryStates(
     {

@@ -4,8 +4,9 @@ import { cursorPaginationParsers } from "@/modules/common/CursorPagination/curso
 import clsx from "clsx";
 import { useTopLoader } from "nextjs-toploader";
 import { useQueryState, useQueryStates } from "nuqs";
-import { useEffect, useTransition } from "react";
+import { useEffect } from "react";
 import { RadioGroup } from "../../../form/RadioGroup";
+import { useFilterTransition } from "../FilterTransition";
 
 interface Props {
   readonly name: string;
@@ -22,7 +23,7 @@ export const RadioFilter = ({
   className,
   resetCursorPagination,
 }: Props) => {
-  const [isLoading, startTransition] = useTransition();
+  const [isLoading, startTransition] = useFilterTransition();
 
   const [value, setValue] = useQueryState(name, {
     shallow: false,

@@ -1,10 +1,11 @@
 "use client";
 
 import { Button2, Button2Variant } from "@/modules/common/components/Button2";
+import { useFilterTransition } from "@/modules/common/components/layouts/SidebarLayout/FilterTransition";
 import clsx from "clsx";
 import { useTopLoader } from "nextjs-toploader";
 import { useQueryStates } from "nuqs";
-import { useEffect, useTransition } from "react";
+import { useEffect } from "react";
 import { FaChevronLeft, FaChevronRight } from "react-icons/fa";
 import {
   CursorDirection,
@@ -17,12 +18,16 @@ interface Props {
   readonly prevCursor: string | null;
 }
 
+/**
+ * The buttons stay disabled while a filter or a page loads: until the server
+ * render arrives, the cursors belong to the old filter or sort order.
+ */
 export const CursorPaginationControls = ({
   className,
   nextCursor,
   prevCursor,
 }: Props) => {
-  const [isLoading, startTransition] = useTransition();
+  const [isLoading, startTransition] = useFilterTransition();
 
   const [, setPagination] = useQueryStates(cursorPaginationParsers, {
     shallow: false,
@@ -45,7 +50,7 @@ export const CursorPaginationControls = ({
       <Button2
         type="button"
         variant={Button2Variant.Secondary}
-        disabled={!prevCursor}
+        disabled={!prevCursor || isLoading}
         onClick={() =>
           void setPagination({
             cursor: prevCursor,
@@ -60,7 +65,7 @@ export const CursorPaginationControls = ({
       <Button2
         type="button"
         variant={Button2Variant.Secondary}
-        disabled={!nextCursor}
+        disabled={!nextCursor || isLoading}
         onClick={() =>
           void setPagination({
             cursor: nextCursor,

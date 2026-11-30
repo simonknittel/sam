@@ -10,8 +10,9 @@ import {
   useQueryState,
   useQueryStates,
 } from "nuqs";
-import { useEffect, useId, useMemo, useTransition } from "react";
+import { useEffect, useId, useMemo } from "react";
 import { FaCheck, FaChevronDown, FaTimes } from "react-icons/fa";
+import { useFilterTransition } from "../FilterTransition";
 
 interface Item {
   readonly value: string;
@@ -68,7 +69,7 @@ export const MultiSelectComboboxFilter = ({
   resetCursorPagination,
 }: Props) => {
   const id = useId();
-  const [isLoading, startTransition] = useTransition();
+  const [isLoading, startTransition] = useFilterTransition();
 
   const [selectedValues, setSelectedValues] = useQueryState(
     name,

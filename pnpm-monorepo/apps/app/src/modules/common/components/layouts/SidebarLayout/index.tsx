@@ -1,5 +1,6 @@
 import clsx from "clsx";
 import { type ReactElement, type ReactNode } from "react";
+import { FilterTransitionProvider } from "./FilterTransition";
 import { SidebarContainer } from "./SidebarContainer";
 
 interface Props {
@@ -24,21 +25,25 @@ export const SidebarLayout = ({
   isSticky = false,
 }: Props) => {
   return (
-    <div className={clsx("flex flex-col gap-4 md:flex-row", className)}>
-      <SidebarContainer
-        className={clsx("md:flex-none", sidebarWidthClassName, {
-          "md:sticky md:top-16 md:max-h-[calc(100dvh-9rem)] md:self-start md:overflow-y-auto md:overscroll-contain lg:top-32":
-            isSticky,
-        })}
-        mobileToggleLabel={mobileToggleLabel}
-        mobileToggleIcon={mobileToggleIcon}
-      >
-        {sidebar}
-      </SidebarContainer>
+    <FilterTransitionProvider>
+      <div className={clsx("flex flex-col gap-4 md:flex-row", className)}>
+        <SidebarContainer
+          className={clsx("md:flex-none", sidebarWidthClassName, {
+            "md:sticky md:top-16 md:max-h-[calc(100dvh-9rem)] md:self-start md:overflow-y-auto md:overscroll-contain lg:top-32":
+              isSticky,
+          })}
+          mobileToggleLabel={mobileToggleLabel}
+          mobileToggleIcon={mobileToggleIcon}
+        >
+          {sidebar}
+        </SidebarContainer>
 
-      <div className={clsx("md:min-w-0 md:flex-1", childrenContainerClassName)}>
-        {children}
+        <div
+          className={clsx("md:min-w-0 md:flex-1", childrenContainerClassName)}
+        >
+          {children}
+        </div>
       </div>
-    </div>
+    </FilterTransitionProvider>
   );
 };

@@ -101,9 +101,6 @@ can have no effect.
   ignore the case, thus a loose locator can find an element of the shell. Use
   the full text or `exact: true`. After a change to the shell, run the full
   suite.
-- After a change of a filter or of the sort order, wait for the new rows
-  before you click a pagination control. Until the new render arrives, the
-  control holds the cursor of the old render.
 - Escape in a Base UI combobox whose list is closed clears the selection.
   After `pickFilterOption()`, press Escape only while the list is open.
 - The suite sets `reducedMotion: "reduce"`. A test of an animation must call

@@ -813,8 +813,6 @@ test("a viewer with the confirm permission sees all logs of the readable types, 
   await pickFilterOption(page, "Sortierung", "Bestätigt am ↓");
   await expect(page).toHaveURL(/sort=confirmed-at-desc/);
   await expect(logContent(page, CONFIRMED_DISCORD_ID)).toBeVisible();
-  /** The cursor of "Weiter" comes from the render of the new sort */
-  await expect(logContent(page, UNCONFIRMED_HANDLE)).toHaveCount(0);
   await clickUntilUrl(page, nextPageButton(page), /cursor=/);
   await expect(page).toHaveURL(/sort=confirmed-at-desc/);
   await expect(tableRows(page)).toHaveCount(4);
