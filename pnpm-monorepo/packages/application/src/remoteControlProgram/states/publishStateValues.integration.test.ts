@@ -141,7 +141,6 @@ test("stores the current states and the first history rows with their context", 
     connectorId: ConnectorId.Grpc,
     runtimeId: RUNTIME_ID,
     connectorVersion: CONNECTOR_CATALOG[ConnectorId.Grpc].version,
-    capabilityVersion: 1,
     receivedAt: TEST_NOW,
     historyRecordedAt: TEST_NOW,
   };
@@ -149,6 +148,7 @@ test("stores the current states and the first history rows with their context", 
     {
       ...rowContext,
       capabilityId: CapabilityId.PlayerVitals,
+      capabilityVersion: PLAYER_VITALS_CAPABILITY.version,
       value: PLAYER_VITALS_VALUE,
       gameEnvironment: "LIVE",
       gameBuild: null,
@@ -157,6 +157,7 @@ test("stores the current states and the first history rows with their context", 
     {
       ...rowContext,
       capabilityId: CapabilityId.ShipStatus,
+      capabilityVersion: SHIP_STATUS_CAPABILITY.version,
       value: SHIP_STATUS_VALUE,
       gameEnvironment: "LIVE",
       gameBuild: null,
@@ -165,6 +166,7 @@ test("stores the current states and the first history rows with their context", 
     {
       ...rowContext,
       capabilityId: CapabilityId.WalletBalance,
+      capabilityVersion: WALLET_BALANCE_CAPABILITY.version,
       value: WALLET_BALANCE_VALUE,
       gameEnvironment: null,
       gameBuild: "13220821",
@@ -177,7 +179,6 @@ test("stores the current states and the first history rows with their context", 
     runtimeId: RUNTIME_ID,
     connectorId: ConnectorId.Grpc,
     connectorVersion: CONNECTOR_CATALOG[ConnectorId.Grpc].version,
-    capabilityVersion: 1,
     receivedAt: TEST_NOW,
   };
   expect(
@@ -187,6 +188,7 @@ test("stores the current states and the first history rows with their context", 
   ).toEqual([
     {
       ...historyContext,
+      capabilityVersion: PLAYER_VITALS_CAPABILITY.version,
       gameEnvironment: "LIVE",
       gameBuild: null,
       observedAt,
@@ -204,7 +206,7 @@ test("stores the current states and the first history rows with their context", 
       pressure: 1,
       locomotion: 3,
       crewRole: 1,
-      seatName: "AEGS_Tiburon_SeatDashboard_Pilot",
+      seatName: "AEGS_Tiburon_SeatDashboard_Pilot_942389233278",
       outsideTemperature: 21,
       hasBreathableAir: true,
     },
@@ -216,6 +218,7 @@ test("stores the current states and the first history rows with their context", 
   ).toEqual([
     {
       ...historyContext,
+      capabilityVersion: SHIP_STATUS_CAPABILITY.version,
       gameEnvironment: "LIVE",
       gameBuild: null,
       observedAt: TEST_NOW,
@@ -238,12 +241,17 @@ test("stores the current states and the first history rows with their context", 
   ]);
   expect(
     await prisma.remoteControlProgramWalletBalanceHistory.findMany({
-      select: { observedAt: true, balance: true },
+      select: { capabilityVersion: true, observedAt: true, balance: true },
     }),
-  ).toEqual([{ observedAt, balance: 3_000_000_000n }]);
+  ).toEqual([
+    {
+      capabilityVersion: WALLET_BALANCE_CAPABILITY.version,
+      observedAt,
+      balance: 3_000_000_000n,
+    },
+  ]);
 
   const currentStateContext = {
-    capability_version: 1,
     owner_id: ownerId,
     connector_id: ConnectorId.Grpc,
     received_at: TEST_NOW.toISOString(),
@@ -254,6 +262,7 @@ test("stores the current states and the first history rows with their context", 
       {
         ...currentStateContext,
         capability_id: CapabilityId.PlayerVitals,
+        capability_version: PLAYER_VITALS_CAPABILITY.version,
         value: PLAYER_VITALS_VALUE,
         observed_at: observedAt.toISOString(),
         ...LIVE_CONTEXT,
@@ -261,6 +270,7 @@ test("stores the current states and the first history rows with their context", 
       {
         ...currentStateContext,
         capability_id: CapabilityId.ShipStatus,
+        capability_version: SHIP_STATUS_CAPABILITY.version,
         value: SHIP_STATUS_VALUE,
         observed_at: TEST_NOW.toISOString(),
         ...LIVE_CONTEXT,
@@ -268,6 +278,7 @@ test("stores the current states and the first history rows with their context", 
       {
         ...currentStateContext,
         capability_id: CapabilityId.WalletBalance,
+        capability_version: WALLET_BALANCE_CAPABILITY.version,
         value: WALLET_BALANCE_VALUE,
         observed_at: observedAt.toISOString(),
         game_environment: null,
@@ -493,7 +504,7 @@ test("stores a ship status without countermeasures and without a vehicle in the 
   ]);
 });
 
-test("ignores a value with an entity id in a name, moves an old observation into the stale time, and accepts the message", async () => {
+test("moves an old observation into the stale time, and accepts the message", async () => {
   const owner = await createOwner();
   const { context } = createTestApplicationContext();
   const playerVitalsInSeat = (seatName: string): StateValueOfContent => ({
@@ -503,53 +514,14 @@ test("ignores a value with an entity id in a name, moves an old observation into
     observed_at: TEST_NOW.toISOString(),
     ...LIVE_CONTEXT,
   });
-  const shipStatusOfClass = (className: string): StateValueOfContent => ({
-    capability_id: CapabilityId.ShipStatus,
-    capability_version: SHIP_STATUS_CAPABILITY.version,
-    value: {
-      vehicle: { ...SHIP_STATUS_VALUE.vehicle!, class_name: className },
-    },
-    observed_at: TEST_NOW.toISOString(),
-    ...LIVE_CONTEXT,
-  });
 
-  // The names of the gRPC interface with their entity ids
-  await expect(
-    publishStateValues(
-      context,
-      owner,
-      createInput([
-        playerVitalsInSeat("AEGS_Tiburon_SeatDashboard_Pilot_942389233278"),
-        shipStatusOfClass("AEGS_Tiburon_942389233209"),
-      ]),
-    ),
-  ).resolves.toEqual({
-    result: AcknowledgementResult.Accepted,
-    states: [],
-    historyCapabilityIds: [],
-    ignoredValues: [
-      {
-        capabilityId: CapabilityId.PlayerVitals,
-        reason: IgnoredStateValueReason.EntityId,
-      },
-      {
-        capabilityId: CapabilityId.ShipStatus,
-        reason: IgnoredStateValueReason.EntityId,
-      },
-    ],
-  });
-
-  // A name can end in a short number
-  await expect(
-    publishStateValues(
-      context,
-      owner,
-      createInput([
-        playerVitalsInSeat("AEGS_Tiburon_SCItem_Remote_Turret_Seat_01"),
-        shipStatusOfClass("ANVL_Hornet_F7CM_Mk2"),
-      ]),
-    ),
-  ).resolves.toMatchObject({ ignoredValues: [] });
+  await publishStateValues(
+    context,
+    owner,
+    createInput([
+      playerVitalsInSeat("AEGS_Tiburon_SCItem_Remote_Turret_Seat_942389233220"),
+    ]),
+  );
 
   // The clock of the machine is later than the stale time
   await expect(
@@ -577,11 +549,9 @@ test("ignores a value with an entity id in a name, moves an old observation into
   expect(await findCurrentStates()).toMatchObject([
     {
       capabilityId: CapabilityId.PlayerVitals,
-      value: { seat_name: "AEGS_Tiburon_SCItem_Remote_Turret_Seat_01" },
-    },
-    {
-      capabilityId: CapabilityId.ShipStatus,
-      value: { vehicle: { class_name: "ANVL_Hornet_F7CM_Mk2" } },
+      value: {
+        seat_name: "AEGS_Tiburon_SCItem_Remote_Turret_Seat_942389233220",
+      },
     },
     {
       capabilityId: CapabilityId.WalletBalance,
@@ -593,7 +563,7 @@ test("ignores a value with an entity id in a name, moves an old observation into
   ]);
   expect(await countHistoryRows()).toEqual({
     playerVitals: 1,
-    shipStatus: 1,
+    shipStatus: 0,
     walletBalance: 1,
   });
 
@@ -605,7 +575,9 @@ test("ignores a value with an entity id in a name, moves an old observation into
       owner,
       createInput([
         {
-          ...playerVitalsInSeat("AEGS_Tiburon_SeatDashboard_Pilot"),
+          ...playerVitalsInSeat(
+            "AEGS_Tiburon_SeatDashboard_Pilot_942389233278",
+          ),
           observed_at: getTimeBeforeNow(
             PLAYER_VITALS_CAPABILITY.staleAfterMilliseconds + 10_000,
           ).toISOString(),
@@ -624,9 +596,10 @@ test("ignores a value with an entity id in a name, moves an old observation into
   expect(await findCurrentStates()).toMatchObject([
     {
       capabilityId: CapabilityId.PlayerVitals,
-      value: { seat_name: "AEGS_Tiburon_SCItem_Remote_Turret_Seat_01" },
+      value: {
+        seat_name: "AEGS_Tiburon_SCItem_Remote_Turret_Seat_942389233220",
+      },
     },
-    { capabilityId: CapabilityId.ShipStatus },
     { capabilityId: CapabilityId.WalletBalance },
   ]);
 });

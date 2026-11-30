@@ -3,15 +3,12 @@ import {
   AcknowledgementResult,
   announceContentSchema,
   CAPABILITY_CATALOG,
-  CapabilityId,
   CONNECTOR_CATALOG,
-  hasTrailingEntityId,
   isCapabilitySourceAnnounced,
   runtimeIdSchema,
   stateValuesContentSchema,
   type CurrentState,
   type StateCapabilityId,
-  type StateValue,
   type StateValuesContent,
 } from "@sam-monorepo/domain";
 import * as z from "zod";
@@ -59,8 +56,6 @@ export enum IgnoredStateValueReason {
    * for example a resend after a lost `ack`
    */
   Outdated = "outdated",
-  /** The seat name or the class name ends in an entity id of the game (decision 40) */
-  EntityId = "entity_id",
 }
 
 export interface IgnoredStateValue {
@@ -134,29 +129,6 @@ const getObservedAt = (
     ),
   );
 
-/**
- * The desktop companion removes the entity ids (decision 40, see
- * `entityIdRule.ts` of the domain package). This check applies the rule also
- * to a runtime that does not.
- */
-const hasEntityId = (stateValue: StateValue): boolean => {
-  switch (stateValue.capability_id) {
-    case CapabilityId.PlayerVitals:
-      return hasTrailingEntityId(stateValue.value.seat_name ?? "");
-
-    case CapabilityId.ShipStatus:
-      return hasTrailingEntityId(stateValue.value.vehicle?.class_name ?? "");
-
-    case CapabilityId.WalletBalance:
-      return false;
-
-    default:
-      throw new Error(
-        `Unknown state capability: ${JSON.stringify(stateValue satisfies never)}`,
-      );
-  }
-};
-
 const refuse = (errorCode: StateValuesRefusal): PublishStateValuesOutput => ({
   result: AcknowledgementResult.Refused,
   errorCode,
@@ -176,13 +148,12 @@ const refuse = (errorCode: StateValuesRefusal): PublishStateValuesOutput => ({
  * history row of the owner, the capability and the connector (of all
  * runtimes). The relay never changes or deletes a history row.
  *
- * A value changes nothing (`IgnoredStateValueReason`) when its seat name or
- * class name ends in an entity id, or when its observation is not newer than
- * the observation of the current state of the runtime (for example a resend
- * after a lost `ack`). Thus a resend does not change the time of the arrival
- * of an old value. The keep-alive of an unchanged value has a new
- * observation. The message is still accepted: one `ack` cannot refuse one
- * value of a message.
+ * A value changes nothing (`IgnoredStateValueReason`) when its observation
+ * is not newer than the observation of the current state of the runtime (for
+ * example a resend after a lost `ack`). Thus a resend does not change the
+ * time of the arrival of an old value. The keep-alive of an unchanged value
+ * has a new observation. The message is still accepted: one `ack` cannot
+ * refuse one value of a message.
  *
  * The times of the current states come from `context.stateUploadMemory`.
  * Without the memory, and for the times that the memory does not have (for
@@ -233,27 +204,15 @@ export const publishStateValues = (
 
     const now = context.now();
     const ignoredValues: IgnoredStateValue[] = [];
-    const ignore = (
-      capabilityId: StateCapabilityId,
-      reason: IgnoredStateValueReason,
-    ) => {
-      ignoredValues.push({ capabilityId, reason });
-    };
 
-    const acceptableValues = content.values.flatMap((stateValue) => {
-      const { capability_id: capabilityId } = stateValue;
-      if (hasEntityId(stateValue)) {
-        ignore(capabilityId, IgnoredStateValueReason.EntityId);
-        return [];
-      }
-
-      const observedAt = getObservedAt(
+    const observedValues = content.values.map((stateValue) => ({
+      stateValue,
+      observedAt: getObservedAt(
         new Date(stateValue.observed_at),
         now,
-        CAPABILITY_CATALOG[capabilityId].staleAfterMilliseconds,
-      );
-      return [{ stateValue, observedAt }];
-    });
+        CAPABILITY_CATALOG[stateValue.capability_id].staleAfterMilliseconds,
+      ),
+    }));
 
     const memory = context.stateUploadMemory ?? new StateUploadMemory();
     const toKey = (capabilityId: StateCapabilityId) => ({
@@ -266,7 +225,7 @@ export const publishStateValues = (
       ownerId: citizen.id,
       connectorId: content.connector_id,
       runtimeId: input.runtime_id,
-      capabilityIds: acceptableValues.map(
+      capabilityIds: observedValues.map(
         ({ stateValue }) => stateValue.capability_id,
       ),
     });
@@ -277,7 +236,7 @@ export const publishStateValues = (
       readonly capabilityId: StateCapabilityId;
       readonly write: StateUploadWrite;
     }[] = [];
-    const writes = acceptableValues.flatMap(({ stateValue, observedAt }) => {
+    const writes = observedValues.flatMap(({ stateValue, observedAt }) => {
       const { capability_id: capabilityId } = stateValue;
       const times = timesByCapabilityId.get(capabilityId);
       const ownObservedAt = times?.observedAt ?? null;
@@ -285,7 +244,10 @@ export const publishStateValues = (
         ownObservedAt !== null &&
         ownObservedAt.getTime() >= observedAt.getTime()
       ) {
-        ignore(capabilityId, IgnoredStateValueReason.Outdated);
+        ignoredValues.push({
+          capabilityId,
+          reason: IgnoredStateValueReason.Outdated,
+        });
         return [];
       }
 

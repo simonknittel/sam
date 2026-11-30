@@ -3,6 +3,8 @@ import {
   CapabilityId,
   CONNECTOR_CATALOG,
   ConnectorId,
+  PLAYER_VITALS_CAPABILITY,
+  SHIP_STATUS_CAPABILITY,
   StateReadAccess,
   type StateValue,
 } from "@sam-monorepo/domain";
@@ -67,13 +69,13 @@ const createCurrentStateRow = (
 
 const playerVitals = (heartRate: number): StateValue => ({
   capability_id: CapabilityId.PlayerVitals,
-  capability_version: 1,
+  capability_version: PLAYER_VITALS_CAPABILITY.version,
   value: { ...PLAYER_VITALS_VALUE, heart_rate: heartRate },
 });
 
 const SHIP_STATUS: StateValue = {
   capability_id: CapabilityId.ShipStatus,
-  capability_version: 1,
+  capability_version: SHIP_STATUS_CAPABILITY.version,
   value: SHIP_STATUS_VALUE,
 };
 
@@ -118,7 +120,7 @@ test("gives the owner the newest own value of all runtimes, and no value for a c
     getTimeBeforeNow(1_000),
     OTHER_RUNTIME_ID,
   );
-  // A stored value of an earlier form, which the catalog does not accept any more
+  // A stored value of version 1 in an earlier form, which the catalog does not accept any more
   const outdatedValue = {
     vehicle: {
       class_name: "AEGS_Tiburon",
@@ -157,7 +159,7 @@ test("gives the owner the newest own value of all runtimes, and no value for a c
       access: StateReadAccess.Granted,
       state: {
         capability_id: CapabilityId.PlayerVitals,
-        capability_version: 1,
+        capability_version: PLAYER_VITALS_CAPABILITY.version,
         value: { ...PLAYER_VITALS_VALUE, heart_rate: 80 },
         owner_id: ownerId,
         connector_id: ConnectorId.Grpc,
@@ -183,6 +185,7 @@ test("gives the owner the newest own value of all runtimes, and no value for a c
         capabilityId: CapabilityId.ShipStatus,
         capabilityVersion: 1,
         issuePaths: [
+          "capability_version",
           "value.vehicle.countermeasures",
           "value.vehicle.power",
           "value.vehicle.has_lights_on",

@@ -178,7 +178,11 @@ const GRPC_STATE_TIMING = {
 /** The vitals, the seat and the surroundings of the player (see `stateValues.ts`) */
 export const PLAYER_VITALS_CAPABILITY = {
   id: CapabilityId.PlayerVitals,
-  version: 1,
+  /**
+   * Version 2 gives the seat name as the gRPC interface gives it, with the
+   * entity id of the game (decision 40). The relay accepts only version 2.
+   */
+  version: 2,
   kind: CapabilityKind.State,
   ...GRPC_STATE_TIMING,
   sensitivity: CapabilitySensitivity.Normal,
@@ -187,7 +191,12 @@ export const PLAYER_VITALS_CAPABILITY = {
 /** The powered vehicle in which the player sits (see `stateValues.ts`) */
 export const SHIP_STATUS_CAPABILITY = {
   id: CapabilityId.ShipStatus,
-  version: 1,
+  /**
+   * Version 2 gives the class name as the gRPC interface gives it: the
+   * connector does not remove an entity id of the game (decision 40). The
+   * relay accepts only version 2.
+   */
+  version: 2,
   kind: CapabilityKind.State,
   ...GRPC_STATE_TIMING,
   sensitivity: CapabilitySensitivity.Normal,
@@ -259,7 +268,8 @@ export const CONNECTOR_CATALOG: Readonly<
   },
   [ConnectorId.Grpc]: {
     id: ConnectorId.Grpc,
-    version: 1,
+    /** Version 2 keeps the entity ids of the game in the names (decision 40) */
+    version: 2,
     capabilityIds: [
       CapabilityId.PlayerVitals,
       CapabilityId.ShipStatus,

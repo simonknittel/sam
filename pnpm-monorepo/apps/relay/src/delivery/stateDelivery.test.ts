@@ -11,6 +11,8 @@ import {
   ConnectorId,
   GameLocomotion,
   MAXIMUM_STATE_DELIVERY_EVENT_STATES,
+  PLAYER_VITALS_CAPABILITY,
+  SHIP_STATUS_CAPABILITY,
   STATE_CAPABILITY_IDS,
   STATE_DELIVERY_EVENT_NAME,
   stateDeliveryEventPayloadSchema,
@@ -51,7 +53,7 @@ const createPlayerVitals = (
   observedAt = START,
 ): CurrentState => ({
   capability_id: CapabilityId.PlayerVitals,
-  capability_version: 1,
+  capability_version: PLAYER_VITALS_CAPABILITY.version,
   value: { ...PLAYER_VITALS_VALUE, heart_rate: heartRate },
   owner_id: ownerId,
   connector_id: ConnectorId.Grpc,
@@ -63,7 +65,7 @@ const createPlayerVitals = (
 
 const createShipStatus = (ownerId: string): CurrentState => ({
   capability_id: CapabilityId.ShipStatus,
-  capability_version: 1,
+  capability_version: SHIP_STATUS_CAPABILITY.version,
   value: { vehicle: null },
   owner_id: ownerId,
   connector_id: ConnectorId.Grpc,

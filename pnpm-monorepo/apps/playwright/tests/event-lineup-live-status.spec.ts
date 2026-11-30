@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import {
   CapabilityId,
+  CONNECTOR_CATALOG,
   ConnectorId,
   GameLocomotion,
   GameMasterModeLamp,
@@ -52,7 +53,7 @@ const WOUNDED_VITALS: PlayerVitalsValue = {
   pressure: 1,
   locomotion: GameLocomotion.Seated,
   crew_role: 1,
-  seat_name: "AEGS_Tiburon_SeatDashboard_Pilot",
+  seat_name: "AEGS_Tiburon_SeatDashboard_Pilot_942389233278",
   outside_temperature: 21,
   has_breathable_air: true,
 };
@@ -101,7 +102,7 @@ const createCurrentStates = (
     ownerId: owner.entity.id,
     connectorId: ConnectorId.Grpc,
     runtimeId: randomUUID(),
-    connectorVersion: 1,
+    connectorVersion: CONNECTOR_CATALOG[ConnectorId.Grpc].version,
     gameEnvironment: "LIVE",
     observedAt: now,
     receivedAt: now,
@@ -266,7 +267,10 @@ test("the lineup of an event shows the live status of each citizen that the view
     await expect(value).toHaveClass(new RegExp(colorClassName));
   }
   await expect(popover).toContainText("FortbewegungSitzt");
-  await expect(popover).toContainText("SitzAEGS_Tiburon_SeatDashboard_Pilot");
+  // The names of the game as the gRPC interface gives them, with the entity id
+  await expect(popover).toContainText(
+    "SitzAEGS_Tiburon_SeatDashboard_Pilot_942389233278",
+  );
   await expect(popover).toContainText("ModellAEGS_Tiburon");
   await expect(popover).toContainText("Hydrogen94");
   await expect(popover).toContainText("G-Force1,2");

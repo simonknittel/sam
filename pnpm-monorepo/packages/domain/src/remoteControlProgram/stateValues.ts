@@ -24,7 +24,7 @@ import { gameBuildSchema, gameEnvironmentSchema } from "./logFileHeader.js";
 
 const MAXIMUM_STAT_VALUE = 100_000;
 
-/** A text of the game, for example a class name. The recordings have approximately 40 characters. */
+/** A text of the game, for example a class name. The recordings have a maximum of 51 characters. */
 const MAXIMUM_GAME_TEXT_LENGTH = 128;
 
 /** A value with its maximum, for example the health (99.85 of 100) */
@@ -87,8 +87,9 @@ export const playerVitalsValueSchema = z.object({
   /** A raw value. 1 in the pilot seat of a powered ship. */
   crew_role: gameEnumSchema,
   /**
-   * The seat without the entity id of the game, for example
-   * `AEGS_Tiburon_SeatDashboard_Pilot`. Null without a seat.
+   * The seat as the gRPC interface gives it, with the entity id of the game,
+   * for example `AEGS_Tiburon_SeatDashboard_Pilot_942389233278`. Null
+   * without a seat.
    */
   seat_name: gameTextSchema.nullable(),
   /** In °C */
@@ -105,7 +106,10 @@ export const shipStatusValueSchema = z.object({
    */
   vehicle: z
     .object({
-      /** For example `AEGS_Tiburon`, without the entity id of the game */
+      /**
+       * As the gRPC interface gives it, for example `AEGS_Tiburon`. The
+       * recordings show no entity id of the game in it.
+       */
       class_name: gameTextSchema,
       /** In m/s */
       speed: z.number().min(0).max(1_000_000_000),

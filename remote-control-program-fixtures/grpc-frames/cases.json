@@ -1,4 +1,10 @@
 {
+  "connector_version": 2,
+  "capability_versions": {
+    "player_vitals": 2,
+    "ship_status": 2,
+    "wallet_balance": 1
+  },
   "cases": [
     {
       "description": "On foot in the hangar, without a vehicle",
@@ -66,7 +72,7 @@
           "pressure": 1.0000042915344238,
           "locomotion": 3,
           "crew_role": 1,
-          "seat_name": "AEGS_Tiburon_SeatDashboard_Pilot",
+          "seat_name": "AEGS_Tiburon_SeatDashboard_Pilot_942389233278",
           "outside_temperature": 21.000045776367188,
           "has_breathable_air": true
         },
@@ -125,7 +131,7 @@
           "pressure": 1.0000042915344238,
           "locomotion": 3,
           "crew_role": 1,
-          "seat_name": "AEGS_Tiburon_SeatDashboard_Pilot",
+          "seat_name": "AEGS_Tiburon_SeatDashboard_Pilot_942389233278",
           "outside_temperature": 21.000045776367188,
           "has_breathable_air": true
         },
@@ -184,7 +190,7 @@
           "pressure": 1.0,
           "locomotion": 3,
           "crew_role": 1,
-          "seat_name": "AEGS_Tiburon_SeatDashboard_Pilot",
+          "seat_name": "AEGS_Tiburon_SeatDashboard_Pilot_942389233278",
           "outside_temperature": 20.9999942779541,
           "has_breathable_air": true
         },
@@ -243,7 +249,7 @@
           "pressure": 1.0000042915344238,
           "locomotion": 3,
           "crew_role": 0,
-          "seat_name": "AEGS_Tiburon_SeatDashboard_Pilot",
+          "seat_name": "AEGS_Tiburon_SeatDashboard_Pilot_942389233278",
           "outside_temperature": 21.000045776367188,
           "has_breathable_air": true
         },
@@ -399,7 +405,7 @@
           "pressure": 1.0000001192092896,
           "locomotion": 3,
           "crew_role": 3,
-          "seat_name": "AEGS_Tiburon_SCItem_Remote_Turret_Seat",
+          "seat_name": "AEGS_Tiburon_SCItem_Remote_Turret_Seat_942389233220",
           "outside_temperature": 20.9999942779541,
           "has_breathable_air": true
         },
@@ -455,7 +461,7 @@
           "pressure": 1.0,
           "locomotion": 3,
           "crew_role": 1,
-          "seat_name": "AEGS_Tiburon_SeatDashboard_Pilot",
+          "seat_name": "AEGS_Tiburon_SeatDashboard_Pilot_942389233278",
           "outside_temperature": 20.9999942779541,
           "has_breathable_air": true
         },
@@ -514,7 +520,7 @@
           "pressure": 1.000054121017456,
           "locomotion": 3,
           "crew_role": 1,
-          "seat_name": "AEGS_Tiburon_SeatDashboard_Pilot",
+          "seat_name": "AEGS_Tiburon_SeatDashboard_Pilot_942389233278",
           "outside_temperature": 21.006792068481445,
           "has_breathable_air": true
         },
@@ -573,7 +579,7 @@
           "pressure": 1.000054121017456,
           "locomotion": 3,
           "crew_role": 1,
-          "seat_name": "AEGS_Tiburon_SeatDashboard_Pilot",
+          "seat_name": "AEGS_Tiburon_SeatDashboard_Pilot_942389233278",
           "outside_temperature": 21.006792068481445,
           "has_breathable_air": true
         },
@@ -632,7 +638,7 @@
           "pressure": 1.000054121017456,
           "locomotion": 3,
           "crew_role": 1,
-          "seat_name": "AEGS_Tiburon_SeatDashboard_Pilot",
+          "seat_name": "AEGS_Tiburon_SeatDashboard_Pilot_942389233278",
           "outside_temperature": 21.006792068481445,
           "has_breathable_air": true
         },
@@ -691,7 +697,7 @@
           "pressure": 1.000054121017456,
           "locomotion": 3,
           "crew_role": 1,
-          "seat_name": "AEGS_Tiburon_SeatDashboard_Pilot",
+          "seat_name": "AEGS_Tiburon_SeatDashboard_Pilot_942389233278",
           "outside_temperature": 21.006792068481445,
           "has_breathable_air": true
         },
@@ -750,7 +756,7 @@
           "pressure": 1.000054121017456,
           "locomotion": 3,
           "crew_role": 1,
-          "seat_name": "AEGS_Tiburon_SeatDashboard_Pilot",
+          "seat_name": "AEGS_Tiburon_SeatDashboard_Pilot_942389233278",
           "outside_temperature": 21.006792068481445,
           "has_breathable_air": true
         },
@@ -809,7 +815,7 @@
           "pressure": 1.000054121017456,
           "locomotion": 3,
           "crew_role": 1,
-          "seat_name": "AEGS_Tiburon_SeatDashboard_Pilot",
+          "seat_name": "AEGS_Tiburon_SeatDashboard_Pilot_942389233278",
           "outside_temperature": 21.006792068481445,
           "has_breathable_air": true
         },
@@ -868,7 +874,7 @@
           "pressure": 1.000054121017456,
           "locomotion": 3,
           "crew_role": 1,
-          "seat_name": "AEGS_Tiburon_SeatDashboard_Pilot",
+          "seat_name": "AEGS_Tiburon_SeatDashboard_Pilot_942389233278",
           "outside_temperature": 21.006792068481445,
           "has_breathable_air": true
         },

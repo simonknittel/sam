@@ -12,7 +12,7 @@
     },
     {
       "id": "player_vitals",
-      "version": 1,
+      "version": 2,
       "kind": "state",
       "timing": "realtime",
       "minimum_upload_interval_milliseconds": 2000,
@@ -23,7 +23,7 @@
     },
     {
       "id": "ship_status",
-      "version": 1,
+      "version": 2,
       "kind": "state",
       "timing": "realtime",
       "minimum_upload_interval_milliseconds": 2000,
@@ -54,7 +54,7 @@
     },
     {
       "id": "grpc",
-      "version": 1,
+      "version": 2,
       "capability_ids": [
         "player_vitals",
         "ship_status",

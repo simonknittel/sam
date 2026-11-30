@@ -523,7 +523,7 @@
                       },
                       "capability_version": {
                         "type": "number",
-                        "const": 1
+                        "const": 2
                       },
                       "value": {
                         "type": "object",
@@ -719,7 +719,7 @@
                       },
                       "capability_version": {
                         "type": "number",
-                        "const": 1
+                        "const": 2
                       },
                       "value": {
                         "type": "object",

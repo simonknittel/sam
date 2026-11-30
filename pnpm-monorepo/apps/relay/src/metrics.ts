@@ -32,8 +32,6 @@ export enum StateValueResult {
   Stored = "stored",
   /** Older than the current state of the runtime, thus ignored */
   Outdated = "outdated",
-  /** The seat name or the class name ends in an entity id, thus ignored */
-  EntityId = "entity_id",
   /** In a message that the relay service refused */
   Refused = "refused",
 }
@@ -44,9 +42,6 @@ export const getResultOfIgnoredValue = (
   switch (reason) {
     case IgnoredStateValueReason.Outdated:
       return StateValueResult.Outdated;
-
-    case IgnoredStateValueReason.EntityId:
-      return StateValueResult.EntityId;
 
     default:
       throw new Error(

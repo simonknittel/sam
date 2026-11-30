@@ -227,7 +227,7 @@ export const PLAYER_VITALS_VALUE: PlayerVitalsValue = {
   pressure: 1,
   locomotion: GameLocomotion.Seated,
   crew_role: 1,
-  seat_name: "AEGS_Tiburon_SeatDashboard_Pilot",
+  seat_name: "AEGS_Tiburon_SeatDashboard_Pilot_942389233278",
   outside_temperature: 21,
   has_breathable_air: true,
 };

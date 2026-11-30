@@ -674,11 +674,11 @@
         "protocol_version": 3,
         "content": {
           "connector_id": "grpc",
-          "connector_version": 1,
+          "connector_version": 2,
           "values": [
             {
               "capability_id": "player_vitals",
-              "capability_version": 1,
+              "capability_version": 2,
               "observed_at": "2026-11-29T09:52:10.250Z",
               "game_environment": "LIVE",
               "game_build": null,
@@ -705,14 +705,14 @@
                 "pressure": 1,
                 "locomotion": 3,
                 "crew_role": 1,
-                "seat_name": "AEGS_Tiburon_SeatDashboard_Pilot",
+                "seat_name": "AEGS_Tiburon_SeatDashboard_Pilot_942389233278",
                 "outside_temperature": 21,
                 "has_breathable_air": true
               }
             },
             {
               "capability_id": "ship_status",
-              "capability_version": 1,
+              "capability_version": 2,
               "observed_at": "2026-11-29T09:52:10.250Z",
               "game_environment": "LIVE",
               "game_build": null,
@@ -755,6 +755,56 @@
       }
     },
     {
+      "description": "state_values of the capability version 1 of player_vitals: the relay accepts only version 2",
+      "direction": "up",
+      "valid": false,
+      "message": {
+        "type": "state_values",
+        "id": "9b1f3a52-6c1d-4e8a-9f2b-3d4c5e6f7a88",
+        "protocol_version": 3,
+        "content": {
+          "connector_id": "grpc",
+          "connector_version": 1,
+          "values": [
+            {
+              "capability_id": "player_vitals",
+              "capability_version": 1,
+              "observed_at": "2026-11-29T09:52:10.250Z",
+              "game_environment": "LIVE",
+              "game_build": null,
+              "value": {
+                "health": {
+                  "current": 99.85,
+                  "maximum": 100
+                },
+                "oxygen": {
+                  "current": 1,
+                  "maximum": 1
+                },
+                "hunger": {
+                  "current": 100,
+                  "maximum": 100
+                },
+                "thirst": {
+                  "current": 73.69,
+                  "maximum": 100
+                },
+                "body_temperature": 36.5,
+                "heart_rate": 60.18,
+                "gravity": 1,
+                "pressure": 1,
+                "locomotion": 3,
+                "crew_role": 1,
+                "seat_name": "AEGS_Tiburon_SeatDashboard_Pilot",
+                "outside_temperature": 21,
+                "has_breathable_air": true
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
       "description": "state_values on foot without a vehicle: the seat is null, and ship_status has no vehicle",
       "direction": "up",
       "valid": true,
@@ -764,11 +814,11 @@
         "protocol_version": 3,
         "content": {
           "connector_id": "grpc",
-          "connector_version": 1,
+          "connector_version": 2,
           "values": [
             {
               "capability_id": "player_vitals",
-              "capability_version": 1,
+              "capability_version": 2,
               "observed_at": "2026-11-29T09:52:10.250Z",
               "game_environment": "LIVE",
               "game_build": null,
@@ -802,7 +852,7 @@
             },
             {
               "capability_id": "ship_status",
-              "capability_version": 1,
+              "capability_version": 2,
               "observed_at": "2026-11-29T09:52:10.250Z",
               "game_environment": "LIVE",
               "game_build": null,
@@ -824,11 +874,11 @@
         "protocol_version": 3,
         "content": {
           "connector_id": "grpc",
-          "connector_version": 1,
+          "connector_version": 2,
           "values": [
             {
               "capability_id": "player_vitals",
-              "capability_version": 1,
+              "capability_version": 2,
               "observed_at": "2026-11-29T09:52:10.250Z",
               "game_environment": "LIVE",
               "game_build": null,
@@ -855,14 +905,14 @@
                 "pressure": 1,
                 "locomotion": 3,
                 "crew_role": 1,
-                "seat_name": "AEGS_Tiburon_SeatDashboard_Pilot",
+                "seat_name": "AEGS_Tiburon_SeatDashboard_Pilot_942389233278",
                 "outside_temperature": 21,
                 "has_breathable_air": true
               }
             },
             {
               "capability_id": "player_vitals",
-              "capability_version": 1,
+              "capability_version": 2,
               "observed_at": "2026-11-29T09:52:10.250Z",
               "game_environment": "LIVE",
               "game_build": null,
@@ -889,7 +939,7 @@
                 "pressure": 1,
                 "locomotion": 3,
                 "crew_role": 1,
-                "seat_name": "AEGS_Tiburon_SeatDashboard_Pilot",
+                "seat_name": "AEGS_Tiburon_SeatDashboard_Pilot_942389233278",
                 "outside_temperature": 21,
                 "has_breathable_air": true
               }
@@ -908,7 +958,7 @@
         "protocol_version": 3,
         "content": {
           "connector_id": "grpc",
-          "connector_version": 1,
+          "connector_version": 2,
           "values": []
         }
       }
@@ -923,11 +973,11 @@
         "protocol_version": 3,
         "content": {
           "connector_id": "grpc",
-          "connector_version": 1,
+          "connector_version": 2,
           "values": [
             {
               "capability_id": "player_vitals",
-              "capability_version": 1,
+              "capability_version": 2,
               "observed_at": "2026-11-29T09:52:10.250Z",
               "game_environment": "LIVE",
               "game_build": null,
@@ -954,7 +1004,7 @@
                 "pressure": 1,
                 "locomotion": 3,
                 "crew_role": 1,
-                "seat_name": "AEGS_Tiburon_SeatDashboard_Pilot",
+                "seat_name": "AEGS_Tiburon_SeatDashboard_Pilot_942389233278",
                 "outside_temperature": 21,
                 "has_breathable_air": true
               }
@@ -973,7 +1023,7 @@
         "protocol_version": 3,
         "content": {
           "connector_id": "grpc",
-          "connector_version": 1,
+          "connector_version": 2,
           "values": [
             {
               "capability_id": "wallet_balance",
@@ -999,11 +1049,11 @@
         "protocol_version": 3,
         "content": {
           "connector_id": "grpc",
-          "connector_version": 1,
+          "connector_version": 2,
           "values": [
             {
               "capability_id": "ship_status",
-              "capability_version": 1,
+              "capability_version": 2,
               "observed_at": "2026-11-29T09:52:10.250Z",
               "game_environment": "LIVE",
               "game_build": null,
