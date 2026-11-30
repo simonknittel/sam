@@ -120,7 +120,7 @@ test("gives the owner the newest own value of all runtimes, and no value for a c
     getTimeBeforeNow(1_000),
     OTHER_RUNTIME_ID,
   );
-  // A stored value of version 1 in an earlier form, which the catalog does not accept any more
+  // A stored value of the current version in an earlier form, which the catalog does not accept
   const outdatedValue = {
     vehicle: {
       class_name: "AEGS_Tiburon",
@@ -138,7 +138,7 @@ test("gives the owner the newest own value of all runtimes, and no value for a c
       connectorId: ConnectorId.Grpc,
       runtimeId: RUNTIME_ID,
       connectorVersion: CONNECTOR_CATALOG[ConnectorId.Grpc].version,
-      capabilityVersion: 1,
+      capabilityVersion: SHIP_STATUS_CAPABILITY.version,
       value: outdatedValue,
       observedAt: TEST_NOW,
       receivedAt: TEST_NOW,
@@ -183,9 +183,8 @@ test("gives the owner the newest own value of all runtimes, and no value for a c
       {
         ownerCitizenId: ownerId,
         capabilityId: CapabilityId.ShipStatus,
-        capabilityVersion: 1,
+        capabilityVersion: SHIP_STATUS_CAPABILITY.version,
         issuePaths: [
-          "capability_version",
           "value.vehicle.countermeasures",
           "value.vehicle.power",
           "value.vehicle.has_lights_on",
@@ -195,6 +194,48 @@ test("gives the owner the newest own value of all runtimes, and no value for a c
       },
     ],
   ]);
+});
+
+test("skips a stored value of an older version of the capability without a warning", async () => {
+  const owner = await createCitizenActor("owner", STATE_PERMISSIONS);
+  const ownerId = owner.citizen!.id;
+  // Stored before the release of the current versions. Each value also
+  // matches the current schemas: only the version is older.
+  for (const [capabilityId, value] of [
+    [CapabilityId.PlayerVitals, PLAYER_VITALS_VALUE],
+    [CapabilityId.ShipStatus, { vehicle: null }],
+  ] as const)
+    await prisma.remoteControlProgramCurrentState.create({
+      data: {
+        ownerId,
+        capabilityId,
+        connectorId: ConnectorId.Grpc,
+        runtimeId: RUNTIME_ID,
+        connectorVersion: 1,
+        capabilityVersion: 1,
+        value,
+        observedAt: TEST_NOW,
+        receivedAt: TEST_NOW,
+      },
+    });
+  const warn = vi.fn();
+  const { context } = createTestApplicationContext({
+    log: { info: vi.fn(), warn, error: vi.fn() },
+  });
+
+  const snapshot = await read(owner, [ownerId], undefined, context);
+
+  expect(snapshot.states).toEqual(
+    [CapabilityId.PlayerVitals, CapabilityId.ShipStatus].map(
+      (capabilityId) => ({
+        ownerId,
+        capabilityId,
+        access: StateReadAccess.Granted,
+        state: null,
+      }),
+    ),
+  );
+  expect(warn).not.toHaveBeenCalled();
 });
 
 test("gives a viewer the values of a valid grant, and tells not_shared without a grant", async () => {

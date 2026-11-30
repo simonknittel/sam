@@ -17,7 +17,11 @@ import { idSchema } from "../../pagination.js";
 import { withSpan } from "../../withSpan.js";
 import { loadReadAccessOfViewer } from "../access/loadReadAccess.js";
 import { requireGrantedReadAccess } from "../access/requireGrantedReadAccess.js";
-import { findNewestCurrentStates, parseCurrentState } from "./currentState.js";
+import {
+  findNewestCurrentStates,
+  hasOlderCapabilityVersion,
+  parseCurrentState,
+} from "./currentState.js";
 
 export const readCurrentStatesInputSchema = z.object({
   /** For example the citizens of the positions of a lineup */
@@ -121,6 +125,8 @@ export const readCurrentStates = (
     // The valid grants contain the current time, thus an older value is not visible when the newest value is not visible
     const newestStates = new Map<string, CurrentState>();
     for (const row of rows) {
+      if (hasOlderCapabilityVersion(row)) continue;
+
       const result = parseCurrentState(row);
       if (!result.success) {
         // A stored value is no value. The log gets only the paths of the problems, never the value.

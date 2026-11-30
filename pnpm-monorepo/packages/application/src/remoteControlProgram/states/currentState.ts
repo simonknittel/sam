@@ -3,6 +3,7 @@ import {
   type RemoteControlProgramCurrentState,
 } from "@sam-monorepo/database/client";
 import {
+  CAPABILITY_CATALOG,
   currentStateSchema,
   type CurrentState,
   type StateCapabilityId,
@@ -67,9 +68,28 @@ export const findNewestCurrentStates = (
   `;
 
 /**
+ * A row of an older version of its capability. The relay accepts only the
+ * current version, thus such a row is from before the release of the current
+ * version, and its value is stale. It is expected after the release of a new
+ * version, thus a read skips it without a warning.
+ */
+export const hasOlderCapabilityVersion = (
+  row: Pick<CurrentStateRow, "capabilityId" | "capabilityVersion">,
+) => {
+  const capability = Object.values(CAPABILITY_CATALOG).find(
+    ({ id }) => id === row.capabilityId,
+  );
+  return (
+    capability !== undefined &&
+    row.capabilityVersion >= 1 &&
+    row.capabilityVersion < capability.version
+  );
+};
+
+/**
  * Validates a row with the schema of the catalog. The parse fails for a row
- * of a capability version that the catalog does not accept any more, or for
- * a row that the schema refuses.
+ * of a different capability version (see `hasOlderCapabilityVersion`), or
+ * for a row that the schema refuses.
  */
 export const parseCurrentState = (
   row: CurrentStateRow,
