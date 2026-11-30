@@ -18,6 +18,7 @@ import {
   clickUntilVisible,
   DELETED_TEXT,
   fillUntilUrl,
+  fillUntilVisible,
   hoverUntilVisible,
   inlineEditorTrigger,
   modal,
@@ -31,6 +32,7 @@ import {
   variantPickerPopover,
   variantPickerSearchField,
 } from "../fixtures/interactions";
+import { holdServerActions } from "../fixtures/server-actions";
 import { expect, test } from "../fixtures/test";
 
 test("the org fleet filters narrow the server-rendered table", async ({
@@ -985,4 +987,60 @@ test("a delete of a variant that a different user deleted shows the message and 
   expect(
     await prisma.auditEvent.count({ where: { type: "VARIANT_DELETED" } }),
   ).toBe(0);
+});
+
+test("the Herkunft filter keeps the typed text when a save renders the page again", async ({
+  page,
+  prisma,
+  signIn,
+}) => {
+  const owner = await createCitizen(prisma, {
+    handle: "schiffs-besitzer",
+    permissionStrings: ["ship;manage"],
+  });
+  const { variant } = await createVariant(prisma, {
+    manufacturerName: "Roberts Space Industries",
+    seriesName: "Polaris",
+    variantName: "Polaris",
+  });
+  await prisma.variant.update({
+    where: { id: variant.id },
+    data: { storePriceUsdCents: 97_500 },
+  });
+  await prisma.ship.create({
+    data: {
+      ownerId: owner.entity.id,
+      variantId: variant.id,
+      acquisitionSource: ShipAcquisitionSource.STORE,
+    },
+  });
+
+  await signIn(owner.user);
+  await page.goto("/app/fleet/my-ships");
+  const shipRow = page.getByRole("row").filter({ hasText: "Polaris" });
+  const acquisitionSourceSelect = page.locator(
+    'select[name="acquisitionSource"]',
+  );
+  await clickUntilVisible(
+    inlineEditorTrigger(shipRow).filter({ hasText: "Store" }),
+    acquisitionSourceSelect,
+  );
+  await acquisitionSourceSelect.selectOption({ label: "In-game" });
+  const releaseSave = await holdServerActions(page, "/app/fleet/my-ships");
+  await saveInlineEditor(page);
+
+  /** The open inline editor has a select with the same name */
+  const filterInput = page
+    .getByRole("combobox", { name: "Herkunft" })
+    .and(page.locator("input"));
+  const option = page.getByRole("option", { name: "In-game", exact: true });
+  await fillUntilVisible(filterInput, "In-game", option);
+
+  releaseSave();
+  /** The server renders the tiles, thus the save rendered the page again */
+  await expect(statisticTile(page, "Wert (Herkunft: In-game)")).toContainText(
+    "$975",
+  );
+  await expect(filterInput).toHaveValue("In-game");
+  await expect(option).toBeVisible();
 });

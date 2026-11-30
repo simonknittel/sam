@@ -46,11 +46,15 @@ export const SingleSelectComboboxFilter = ({
     startTransition,
   });
 
-  const selectedItem =
-    items.find((item) => item.value === selectedValue) ?? null;
+  /**
+   * The combobox gets the plain values, not the item objects: a server render
+   * gives new objects, and Base UI compares the value by identity. A new
+   * object resets the text that the user typed.
+   */
+  const labelByValue = new Map(items.map((item) => [item.value, item.label]));
 
-  const setValueAndResetPagination = (newValue: Item | null) => {
-    void setSelectedValue(newValue?.value ?? null);
+  const setValueAndResetPagination = (newValue: string | null) => {
+    void setSelectedValue(newValue);
     if (resetCursorPagination)
       void setPagination({ cursor: null, direction: null });
   };
@@ -68,8 +72,9 @@ export const SingleSelectComboboxFilter = ({
       <p className="font-mono text-sm text-white/40 uppercase">{label}</p>
 
       <Combobox.Root
-        items={items}
-        value={selectedItem}
+        items={items.map((item) => item.value)}
+        value={labelByValue.has(selectedValue) ? selectedValue : null}
+        itemToStringLabel={(value: string) => labelByValue.get(value) ?? value}
         onValueChange={setValueAndResetPagination}
       >
         <div className="mt-1">
@@ -106,18 +111,21 @@ export const SingleSelectComboboxFilter = ({
               </Combobox.Empty>
 
               <Combobox.List>
-                {(item: Item) => (
+                {(value: string) => (
                   <Combobox.Item
-                    key={item.value}
-                    value={item}
+                    key={value}
+                    value={value}
                     className="grid cursor-pointer grid-cols-[0.75rem_1fr] items-center gap-2 px-3 py-1.5 text-sm outline-none data-highlighted:bg-neutral-800"
                   >
                     <Combobox.ItemIndicator className="col-start-1 text-brand-red-300">
                       <FaCheck className="size-2.5" />
                     </Combobox.ItemIndicator>
 
-                    <div title={item.label} className="col-start-2 truncate">
-                      {item.label}
+                    <div
+                      title={labelByValue.get(value)}
+                      className="col-start-2 truncate"
+                    >
+                      {labelByValue.get(value)}
                     </div>
                   </Combobox.Item>
                 )}
