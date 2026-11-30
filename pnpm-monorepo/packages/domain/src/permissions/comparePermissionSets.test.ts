@@ -28,7 +28,7 @@ describe("compare permission sets", () => {
     ).toBe(false);
   });
 
-  test("permission set containing no attributes vs. one permission set which", () => {
+  test("a permission of a different resource never matches", () => {
     expect(
       comparePermissionSets({ resource: "login", operation: "manage" }, [
         { resource: "otherRole", operation: "assign" },
@@ -250,19 +250,5 @@ describe("compare permission sets", () => {
         { resource: "login", operation: "negate" },
       ]),
     ).toBe(false);
-  });
-
-  // TODO
-  test.skip("permission set containing no attributes vs. one permission set which is matching but with a negation of a more specific permission set", () => {
-    expect(
-      comparePermissionSets({ resource: "login", operation: "manage" }, [
-        { resource: "login", operation: "manage" },
-        {
-          resource: "login",
-          operation: "negate",
-          attributes: [{ key: "confirmed", value: true }],
-        },
-      ]),
-    ).toBe(true);
   });
 });

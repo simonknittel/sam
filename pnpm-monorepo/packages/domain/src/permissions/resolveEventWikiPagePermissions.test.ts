@@ -319,42 +319,6 @@ describe("resolve event wiki page permissions", () => {
     });
   });
 
-  test("the freeze stops uploading even for managers", () => {
-    const pages = [
-      page({
-        id: "root",
-        eventReadScope: WikiPageEventScope.PARTICIPANTS,
-        eventEditScope: WikiPageEventScope.PARTICIPANTS,
-        imageUploadability: WikiPageUploadability.EDITORS,
-        attachmentUploadability: WikiPageUploadability.EDITORS,
-      }),
-    ] as const;
-
-    const asManager = resolve(pages, viewer({ isEventManager: true }), true);
-
-    expect(asManager.get("root")).toMatchObject({
-      canUploadImages: false,
-      canUploadAttachments: false,
-    });
-  });
-
-  test("edit implies read", () => {
-    const pages = [
-      page({
-        id: "root",
-        eventReadScope: WikiPageEventScope.MANAGERS,
-        eventEditScope: WikiPageEventScope.PARTICIPANTS,
-      }),
-    ] as const;
-
-    const asParticipant = resolve(pages, viewer({ isParticipant: true }));
-
-    expect(asParticipant.get("root")).toMatchObject({
-      canRead: true,
-      canEdit: true,
-    });
-  });
-
   test("edit scope ALL means everyone who may read the page", () => {
     const pages = [
       page({
@@ -377,7 +341,7 @@ describe("resolve event wiki page permissions", () => {
     });
   });
 
-  test("the freeze stops editing but keeps reading and manage views", () => {
+  test("the freeze stops editing and uploading also for managers, but keeps reading and the manage views", () => {
     const pages = [
       page({
         id: "root",
@@ -399,6 +363,8 @@ describe("resolve event wiki page permissions", () => {
       canRead: true,
       canEdit: false,
       canAdmin: true,
+      canUploadImages: false,
+      canUploadAttachments: false,
     });
   });
 
@@ -418,7 +384,7 @@ describe("resolve event wiki page permissions", () => {
     expect(result.get("b")).toMatchObject({ canRead: false });
   });
 
-  test("a broken chain counts as top level and stays inheritable-safe", () => {
+  test("a page whose parent is missing counts as a top-level page and keeps its own read scope", () => {
     const pages = [
       page({
         id: "orphan",

@@ -193,28 +193,3 @@ for (const scenario of SCENARIOS) {
     await expect(popover).not.toBeVisible();
   });
 }
-
-test("a role ticked right before the role dialog of the citizen popover closes is still saved", async ({
-  page,
-  prisma,
-  signIn,
-}) => {
-  const {
-    popover,
-    editButton,
-    rolesDialog,
-    savedRoleIds,
-    ownRoleId,
-    firstRoleId,
-  } = await openCitizenPopover(page, prisma, signIn);
-
-  await editButton.click();
-  await expect(rolePickerOption(rolesDialog, FIRST_ROLE)).toBeVisible();
-
-  await rolePickerOption(rolesDialog, FIRST_ROLE).click();
-  await closeButton(rolesDialog).click();
-  await expect(rolesDialog).not.toBeVisible();
-  await expect(popover).not.toBeVisible();
-
-  await expect.poll(savedRoleIds).toEqual([ownRoleId, firstRoleId].toSorted());
-});

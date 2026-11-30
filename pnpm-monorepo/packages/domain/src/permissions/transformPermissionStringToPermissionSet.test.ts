@@ -2,13 +2,6 @@ import { describe, expect, test } from "vitest";
 import { transformPermissionStringToPermissionSet } from "./transformPermissionStringToPermissionSet.js";
 
 describe("transform permission string to permission set", () => {
-  test("splits resource and operation", () => {
-    expect(transformPermissionStringToPermissionSet("wiki;read")).toEqual({
-      resource: "wiki",
-      operation: "read",
-    });
-  });
-
   test("omits the attributes key when there are none", () => {
     expect(
       transformPermissionStringToPermissionSet("wiki;read"),

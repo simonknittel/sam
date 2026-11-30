@@ -52,10 +52,26 @@ beforeEach(async () => {
   await truncateAllTables();
 });
 
-test("removes the expired role of an inactive citizen with a login", async () => {
-  const citizen = await createAssignment({
+test("the job removes the expired role of an inactive citizen with a login and keeps the roles of a citizen without a login, of an active citizen and a role assigned after the last visit", async () => {
+  const inactive = await createAssignment({
     handle: "inactive",
     lastSeenAt: daysAgo(MAXIMUM_AGE_DAYS + 5),
+    assignedAt: daysAgo(MAXIMUM_AGE_DAYS + 10),
+  });
+  const withoutLogin = await createAssignment({
+    handle: "no-login",
+    lastSeenAt: null,
+    assignedAt: daysAgo(MAXIMUM_AGE_DAYS + 10),
+    withLogin: false,
+  });
+  const recentlyAssigned = await createAssignment({
+    handle: "recently-assigned",
+    lastSeenAt: daysAgo(MAXIMUM_AGE_DAYS + 70),
+    assignedAt: daysAgo(1),
+  });
+  const active = await createAssignment({
+    handle: "active",
+    lastSeenAt: daysAgo(1),
     assignedAt: daysAgo(MAXIMUM_AGE_DAYS + 10),
   });
   const { context, auditEvents } = createTestApplicationContext();
@@ -63,17 +79,19 @@ test("removes the expired role of an inactive citizen with a login", async () =>
   const output = await removeExpiredRoleAssignments(context);
 
   expect(output).toEqual({ removedCount: 1 });
-  expect(await hasRole(citizen.id)).toBe(false);
+  expect(await hasRole(inactive.id)).toBe(false);
+  for (const citizen of [withoutLogin, recentlyAssigned, active])
+    expect(await hasRole(citizen.id)).toBe(true);
   expect(
     await prisma.roleAssignmentChange.count({
-      where: { citizenId: citizen.id, type: "REMOVE" },
+      where: { citizenId: inactive.id, type: "REMOVE" },
     }),
   ).toBe(1);
   expect(auditEvents).toEqual([
     {
       type: AuditEventType.ROLE_AUTO_REMOVED,
       data: {
-        citizenId: citizen.id,
+        citizenId: inactive.id,
         citizenHandle: "inactive",
         roleId: expect.any(String),
         roleName: "Expiring",
@@ -81,49 +99,6 @@ test("removes the expired role of an inactive citizen with a login", async () =>
       createdById: null,
     },
   ]);
-});
-
-test("keeps the role of a citizen without a login", async () => {
-  const citizen = await createAssignment({
-    handle: "no-login",
-    lastSeenAt: null,
-    assignedAt: daysAgo(MAXIMUM_AGE_DAYS + 10),
-    withLogin: false,
-  });
-
-  const { context } = createTestApplicationContext();
-
-  await removeExpiredRoleAssignments(context);
-
-  expect(await hasRole(citizen.id)).toBe(true);
-});
-
-test("keeps a role that was assigned after the last visit", async () => {
-  const citizen = await createAssignment({
-    handle: "recently-assigned",
-    lastSeenAt: daysAgo(MAXIMUM_AGE_DAYS + 70),
-    assignedAt: daysAgo(1),
-  });
-
-  const { context } = createTestApplicationContext();
-
-  await removeExpiredRoleAssignments(context);
-
-  expect(await hasRole(citizen.id)).toBe(true);
-});
-
-test("keeps the role of an active citizen", async () => {
-  const citizen = await createAssignment({
-    handle: "active",
-    lastSeenAt: daysAgo(1),
-    assignedAt: daysAgo(MAXIMUM_AGE_DAYS + 10),
-  });
-
-  const { context } = createTestApplicationContext();
-
-  await removeExpiredRoleAssignments(context);
-
-  expect(await hasRole(citizen.id)).toBe(true);
 });
 
 test("uses the maximum age of each role", async () => {

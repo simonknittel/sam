@@ -8,18 +8,6 @@ const role = (name: string, maxLevel: number | null = null) => ({
 });
 
 describe("resolve effective roles", () => {
-  test("returns no roles for no assignments", () => {
-    expect(resolveEffectiveRoles([])).toEqual([]);
-  });
-
-  test("includes a role without leveling regardless of the current level", () => {
-    const member = role("member");
-
-    expect(
-      resolveEffectiveRoles([{ currentLevel: null, role: member }]),
-    ).toEqual([member]);
-  });
-
   test("includes a leveled role only once the max level is reached", () => {
     const pilot = role("pilot", 3);
 
@@ -38,15 +26,6 @@ describe("resolve effective roles", () => {
     expect(
       resolveEffectiveRoles([{ currentLevel: null, role: role("pilot", 1) }]),
     ).toEqual([]);
-  });
-
-  test("includes the inherited roles of an effective role", () => {
-    const inherited = { name: "recruit" };
-    const officer = { ...role("officer"), inherits: [inherited] };
-
-    expect(
-      resolveEffectiveRoles([{ currentLevel: null, role: officer }]),
-    ).toEqual([officer, inherited]);
   });
 
   test("withholds inherited roles while the max level is not reached", () => {

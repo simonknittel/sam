@@ -20,7 +20,7 @@ import { expect, test } from "../fixtures/test";
 
 const USER_MANAGER_PERMISSIONS = ["user;read", "user;manage"];
 
-test("banning a user revokes their sessions and closes their runtimes, unbanning lets them back in", async ({
+test("an admin bans a user, which revokes their sessions and closes their runtimes, and unbans them again", async ({
   page,
   prisma,
   signIn,

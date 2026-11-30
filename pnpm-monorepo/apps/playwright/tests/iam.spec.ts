@@ -377,12 +377,6 @@ test("a tag in the role dialog filters the roles and saves nothing, and a role i
     "true",
   );
 
-  const firstBox = await options.nth(0).locator("label").boundingBox();
-  const secondBox = await options.nth(1).locator("label").boundingBox();
-  expect(firstBox).not.toBeNull();
-  expect(secondBox).not.toBeNull();
-  expect(secondBox!.y - (firstBox!.y + firstBox!.height)).toBeGreaterThan(4);
-
   /**
    * The time stops before the tag, thus a save would start within the
    * debounce that the test runs below

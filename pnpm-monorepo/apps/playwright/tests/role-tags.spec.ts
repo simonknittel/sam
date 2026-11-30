@@ -552,7 +552,7 @@ test("the role badge popover lists the tags, and a tag with only hidden roles do
   await expect(popover.getByTitle("Alle fliegenden Rollen")).toBeVisible();
 });
 
-test("without role;manage, the IAM app has no tag page", async ({
+test("without role;manage, the IAM app has no tag page and no role page", async ({
   page,
   prisma,
   signIn,
@@ -562,6 +562,7 @@ test("without role;manage, the IAM app has no tag page", async ({
     permissionStrings: ["user;read"],
   });
   const tag = await createRoleTag(prisma, { name: "Flug" });
+  const role = await createRole(prisma, { name: "Geheimrolle" });
 
   await signIn(reader.user);
   await page.goto("/app/iam/users");
@@ -575,4 +576,21 @@ test("without role;manage, the IAM app has no tag page", async ({
   await page.goto(`/app/iam/tags/${tag.id}`);
   await expect(page.getByText(FORBIDDEN_TEXT)).toBeVisible();
   await expect(page.getByText("Flug", { exact: true })).toHaveCount(0);
+
+  for (const route of [
+    `/app/roles/${role.id}`,
+    `/app/roles/${role.id}/permissions`,
+    `/app/roles/${role.id}/inheritance`,
+  ]) {
+    await page.goto(route);
+    await expect(
+      page.getByText(FORBIDDEN_TEXT),
+      `${route} must be forbidden`,
+    ).toBeVisible();
+    /** The raw response also has the page title and the streamed layout */
+    expect(
+      await (await page.request.get(route)).text(),
+      `${route} must not name the role`,
+    ).not.toContain("Geheimrolle");
+  }
 });

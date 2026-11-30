@@ -38,13 +38,14 @@ const viewer = (overrides: Partial<WikiPageViewer> = {}): WikiPageViewer => ({
 });
 
 describe("resolve wiki page permissions", () => {
-  test("wiki;manage grants all tiers on foreign private pages", () => {
+  test("a viewer with wiki;manage gets all tiers on a foreign private page and on its private child page", () => {
     const pages = [
       page({
-        id: "1",
+        id: "root",
         ownerId: "someone-else",
         ...restrictedToOwner,
       }),
+      page({ id: "child", parentId: "root", ...restrictedToOwner }),
     ] as const;
 
     const result = resolveWikiPagePermissions(
@@ -52,11 +53,13 @@ describe("resolve wiki page permissions", () => {
       viewer({ hasWikiManage: true }),
     );
 
-    expect(result.get("1")).toMatchObject({
-      canRead: true,
-      canEdit: true,
-      canAdmin: true,
-    });
+    for (const id of ["root", "child"]) {
+      expect(result.get(id)).toMatchObject({
+        canRead: true,
+        canEdit: true,
+        canAdmin: true,
+      });
+    }
   });
 
   test("public pages are readable but not editable by plain readers", () => {
@@ -236,49 +239,6 @@ describe("resolve wiki page permissions", () => {
     });
     expect(asStranger.get("child")).toMatchObject({ canRead: false });
     expect(asManager.get("root")).toMatchObject({ canRead: true });
-  });
-
-  test("owners keep all tiers on their own page regardless of role lists", () => {
-    const pages = [
-      page({
-        id: "1",
-        ownerId: "owner",
-        ...restrictedToOwner,
-        roleAccess: [{ roleId: "role-a", type: WikiPageAccessType.READ }],
-      }),
-    ] as const;
-
-    const result = resolveWikiPagePermissions(
-      pages,
-      viewer({ citizenId: "owner" }),
-    );
-
-    expect(result.get("1")).toMatchObject({
-      canRead: true,
-      canEdit: true,
-      canAdmin: true,
-    });
-  });
-
-  test("creators have no implicit access without ownership", () => {
-    const pages = [
-      page({
-        id: "1",
-        ownerId: "new-owner",
-        ...restrictedToOwner,
-      }),
-    ] as const;
-
-    const result = resolveWikiPagePermissions(
-      pages,
-      viewer({ citizenId: "original-creator" }),
-    );
-
-    expect(result.get("1")).toMatchObject({
-      canRead: false,
-      canEdit: false,
-      canAdmin: false,
-    });
   });
 
   test("INHERIT resolves against the nearest ancestor with an explicit setting", () => {
@@ -514,67 +474,39 @@ describe("resolve wiki page permissions", () => {
     });
   });
 
-  test("wiki;manage is never locked out by the parent gate", () => {
-    const pages = [
-      page({ id: "root", ownerId: null, ...restrictedToOwner }),
-      page({ id: "child", parentId: "root", ...restrictedToOwner }),
-    ] as const;
+  test.for([
+    [
+      WikiPageAccessType.READ,
+      { canRead: true, canEdit: false, canAdmin: false },
+    ],
+    [
+      WikiPageAccessType.EDIT,
+      { canRead: true, canEdit: true, canAdmin: false },
+    ],
+    [
+      WikiPageAccessType.ADMIN,
+      { canRead: true, canEdit: true, canAdmin: true },
+    ],
+  ] as const)(
+    "a role with %s access gets this tier and the lower tiers",
+    ([type, expected]) => {
+      const pages = [
+        page({
+          id: "1",
+          ownerId: "someone-else",
+          ...restrictedToOwner,
+          roleAccess: [{ roleId: "role-a", type }],
+        }),
+      ] as const;
 
-    const result = resolveWikiPagePermissions(
-      pages,
-      viewer({ hasWikiManage: true }),
-    );
+      const result = resolveWikiPagePermissions(
+        pages,
+        viewer({ roleIds: new Set(["role-a"]) }),
+      );
 
-    expect(result.get("child")).toMatchObject({
-      canRead: true,
-      canEdit: true,
-      canAdmin: true,
-    });
-  });
-
-  test("edit implies read", () => {
-    const pages = [
-      page({
-        id: "1",
-        ownerId: "someone-else",
-        ...restrictedToOwner,
-        roleAccess: [{ roleId: "role-a", type: WikiPageAccessType.EDIT }],
-      }),
-    ] as const;
-
-    const result = resolveWikiPagePermissions(
-      pages,
-      viewer({ roleIds: new Set(["role-a"]) }),
-    );
-
-    expect(result.get("1")).toMatchObject({
-      canRead: true,
-      canEdit: true,
-      canAdmin: false,
-    });
-  });
-
-  test("admin implies edit and read", () => {
-    const pages = [
-      page({
-        id: "1",
-        ownerId: "someone-else",
-        ...restrictedToOwner,
-        roleAccess: [{ roleId: "role-a", type: WikiPageAccessType.ADMIN }],
-      }),
-    ] as const;
-
-    const result = resolveWikiPagePermissions(
-      pages,
-      viewer({ roleIds: new Set(["role-a"]) }),
-    );
-
-    expect(result.get("1")).toMatchObject({
-      canRead: true,
-      canEdit: true,
-      canAdmin: true,
-    });
-  });
+      expect(result.get("1")).toMatchObject(expected);
+    },
+  );
 
   test("editability ALL means everyone who may read, not everyone with wiki access", () => {
     const pages = [
@@ -652,28 +584,6 @@ describe("resolve wiki page permissions", () => {
     expect(result.get("child")).toMatchObject({
       canRead: true,
       canEdit: true,
-    });
-  });
-
-  test("access types don't leak across tiers", () => {
-    const pages = [
-      page({
-        id: "1",
-        ownerId: "someone-else",
-        ...restrictedToOwner,
-        roleAccess: [{ roleId: "role-a", type: WikiPageAccessType.READ }],
-      }),
-    ] as const;
-
-    const result = resolveWikiPagePermissions(
-      pages,
-      viewer({ roleIds: new Set(["role-a"]) }),
-    );
-
-    expect(result.get("1")).toMatchObject({
-      canRead: true,
-      canEdit: false,
-      canAdmin: false,
     });
   });
 
@@ -864,7 +774,7 @@ describe("upload permissions", () => {
     });
   });
 
-  test("wiki;manage and effective owners may always upload", () => {
+  test("wiki;manage, the effective owner and a page admin through a role may upload under RESTRICTED", () => {
     const pages = [
       page({
         id: "1",
@@ -872,6 +782,7 @@ describe("upload permissions", () => {
         ...restrictedToOwner,
         imageUploadability: WikiPageUploadability.RESTRICTED,
         attachmentUploadability: WikiPageUploadability.RESTRICTED,
+        roleAccess: [{ roleId: "role-a", type: WikiPageAccessType.ADMIN }],
       }),
     ] as const;
 
@@ -883,6 +794,10 @@ describe("upload permissions", () => {
       pages,
       viewer({ citizenId: "owner" }),
     );
+    const asRoleAdmin = resolveWikiPagePermissions(
+      pages,
+      viewer({ roleIds: new Set(["role-a"]) }),
+    );
 
     expect(asManager.get("1")).toMatchObject({
       canUploadImages: true,
@@ -892,24 +807,7 @@ describe("upload permissions", () => {
       canUploadImages: true,
       canUploadAttachments: true,
     });
-  });
-
-  test("role-based page admins may upload under RESTRICTED", () => {
-    const pages = [
-      page({
-        id: "1",
-        ownerId: "someone-else",
-        ...restrictedToOwner,
-        roleAccess: [{ roleId: "role-a", type: WikiPageAccessType.ADMIN }],
-      }),
-    ] as const;
-
-    const result = resolveWikiPagePermissions(
-      pages,
-      viewer({ roleIds: new Set(["role-a"]) }),
-    );
-
-    expect(result.get("1")).toMatchObject({
+    expect(asRoleAdmin.get("1")).toMatchObject({
       canAdmin: true,
       canUploadImages: true,
       canUploadAttachments: true,

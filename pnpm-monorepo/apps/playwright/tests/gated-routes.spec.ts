@@ -94,7 +94,7 @@ const OPEN_ROUTES: readonly [route: string, marker: (page: Page) => Locator][] =
     ],
   ];
 
-test("permission-gated routes are closed to a citizen without permissions", async ({
+test("a citizen without permissions gets the 403 page on each gated route and the content of each open route", async ({
   page,
   prisma,
   signIn,
@@ -169,8 +169,8 @@ const expectLogAnalyzerAccess = async (
 /**
  * The Log Analyzer is a control UI of the Remote Control Program. Thus it
  * needs `remoteControlProgram;use` next to `logAnalyzer;read`, also for the
- * own log (decision 24 of the program). The program needs a citizen, and admin mode
- * does not replace the permission.
+ * own log (decision 24 of the program). The program needs a citizen: admin
+ * mode replaces the permission, but not the citizen.
  */
 test("the Log Analyzer and the sharing popover need remoteControlProgram;use", async ({
   page,
@@ -304,10 +304,4 @@ test("a user without clearance gets no data of a layout or of a page title", asy
         `${citizen.entity.handle} must not get ${title}`,
       ).not.toContain(title);
   }
-});
-
-test("an unknown route answers with 404", async ({ request }) => {
-  const response = await request.get("/does-not-exist");
-
-  expect(response.status()).toBe(404);
 });

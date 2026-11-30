@@ -160,25 +160,6 @@ test("lowers the level down to 0", async () => {
   });
 });
 
-test("refuses a change without the permission to assign or to dismiss the role", async () => {
-  const { actor, input } = await createAssignment({
-    currentLevel: 1,
-    operations: [],
-  });
-  const { context, auditEvents } = createTestApplicationContext();
-
-  await expect(
-    increaseRoleAssignmentLevel(context, actor, input),
-  ).rejects.toThrow(ForbiddenError);
-  await expect(
-    decreaseRoleAssignmentLevel(context, actor, input),
-  ).rejects.toThrow(ForbiddenError);
-
-  expect((await findAssignment(input.citizen_id)).currentLevel).toBe(1);
-  expect(await prisma.roleAssignmentLevelChange.count()).toBe(0);
-  expect(auditEvents).toEqual([]);
-});
-
 test.each([
   {
     operation: "assign",
@@ -199,11 +180,14 @@ test.each([
       currentLevel: 1,
       operations: [operation],
     });
-    const { context } = createTestApplicationContext();
+    const { context, auditEvents } = createTestApplicationContext();
 
     await expect(refusedChange(context, actor, input)).rejects.toThrow(
       ForbiddenError,
     );
+    expect((await findAssignment(input.citizen_id)).currentLevel).toBe(1);
+    expect(await prisma.roleAssignmentLevelChange.count()).toBe(0);
+    expect(auditEvents).toEqual([]);
     expect((await permittedChange(context, actor, input)).current_level).toBe(
       expectedLevel,
     );
