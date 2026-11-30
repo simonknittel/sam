@@ -34,6 +34,11 @@ export interface CurrentStateFilter {
  * capability, of all runtimes and connectors. The table keeps one current
  * state for each runtime, also for a runtime that the owner does not use any
  * more. The read gives only the newest of them.
+ *
+ * Only the gRPC connector supplies states, thus the read ignores the priority
+ * of the connectors (see "Capabilities" of
+ * `docs/remote-control-program/README.md`). A second connector of a state
+ * needs the priority in the query, before the time of the observation.
  */
 export const findNewestCurrentStates = (
   prisma: ApplicationContext["prisma"],

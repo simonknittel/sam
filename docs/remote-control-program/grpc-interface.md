@@ -162,14 +162,14 @@ The decode of the recordings of 2026-11-29 without definitions: the paths are fi
 | `3.2.4`, `3.2.7.*` (the others), `3.2.8.1.*`, `3.2.8.2.*` (the others) | enums and flags | The meaning of each value is not clear. |
 | `4.4[n].1` | text | A weapon of the seat with an entity id, for example `HRST_LaserBeam_Tiburon_<id>` in the pilot seat of the Tiburon and `BEHR_BallisticCannon_S7_Tiburon_<id>` in its turret. `4.4` is a repeated field with one entry for each weapon: six in the pilot seat of the Hornet (four `KLWE_LaserRepeater_S3` and two `APAR_BallisticGatling_S4`). The Prospector gives only its two `KLWE_LaserRepeater_S1`, without the mining laser. |
 | `4.4[n].2` | flag | The weapon has power (off with the power of the weapons) |
-| `4.4[n].3` | flag | Probably "ready to fire" (the definitions name it after the name and the power). Never on for the laser beam of the Tiburon. In the Prospector, it was on for the first 7 minutes, and then 12 times for less than 3 seconds. |
+| `4.4[n].3` | flag | Probably "ready to fire": the community definitions of the PTU test (see [Service and calls](#service-and-calls)) name "ready to fire" after the name and the power. This guess comes from these definitions, not from the recordings. Never on for the laser beam of the Tiburon. In the Prospector, it was on for the first 7 minutes, and then 12 times for less than 3 seconds. |
 | `4.4[n].4` | flag | Always on. Not clear. |
 | `4.5[n].1` / `4.5[n].2` | enum / integer | The countermeasures: type 1 decoys, type 2 noise, with the count that is left (each launch takes 2). Only the pilot seat has the counts. In the turret, the types come without a count. |
 | `5.1.1` | enum | An event: 3 when the vehicle part appears for the seat of the player, 4 when it disappears. Not each time: in the recordings, 3 came at 3 of 7 appearances, and 4 at 6 of 7 disappearances. |
 
 LIVE 4.10.3 gives no hull health, no health of the components, no shield values, no power distribution, no ammunition (no field changed while the laser and the ballistic cannon fired), no manufacturer (`3.2.3` is always absent), no doors (`3.2.6` is always absent), no quantum fuel and no location (also not inside a vehicle without a seat). No field changed during the collisions with the shields off.
 
-The definitions name the quantum fuel. It is probably `3.2.8.3.3`: in the order of the definitions, it comes after the hydrogen fuel (`3.2.8.3.2`) and before the g-load (`3.2.8.3.4`). No recording contains `3.2.8.3.3`, also not the quantum jump of the Tiburon. The recordings also show no crime stat, no shard, no state of the in-game party and no mining data. During the mining in the Prospector, no new field occurred.
+The community definitions of the PTU test (see [Service and calls](#service-and-calls)) name the quantum fuel. It is probably `3.2.8.3.3`: in the order of these definitions, it comes after the hydrogen fuel (`3.2.8.3.2`) and before the g-load (`3.2.8.3.4`). This guess comes from these definitions, not from the recordings. No recording contains `3.2.8.3.3`, also not the quantum jump of the Tiburon. The recordings also show no crime stat, no shard, no state of the in-game party and no mining data. During the mining in the Prospector, no new field occurred.
 
 #### Values of the PTU 5.0
 
