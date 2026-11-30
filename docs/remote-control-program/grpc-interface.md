@@ -121,7 +121,7 @@ The vehicle part (`vehicle`) exists only while the player sits in a powered vehi
 
 #### Field map of LIVE 4.10.3
 
-The decode of the recordings of 2026-11-29 without definitions: the paths are field numbers, and the names are our names. The recordings are an Aegis Tiburon in a hangar of Checkmate: power, lights, landing gear, take-off, flight with boost, NAV mode and SCM, a quantum jump, the landing, the power off, the leave of the seat, the helmet, on foot, collisions with the shields off, a repair, a restock and a refuel, a grenade, a heal and a drink. The [shared test data](../../remote-control-program-fixtures/README.md#grpc-frames) contains frames of these situations.
+The decode of the recordings of 2026-11-29 without definitions: the paths are field numbers, and the names are our names. The recordings are an Aegis Tiburon in a hangar of Checkmate: power, lights, landing gear, take-off, flight with boost, NAV mode and SCM, a quantum jump, the landing, the power off, the leave of the seat, the helmet, on foot, collisions with the shields off, a repair, a restock and a refuel, a grenade, a heal and a drink. The [shared test data](../../remote-control-program-fixtures/README.md#grpc-frames) contains frames of these situations. A later recording of the same day (approximately 60 minutes) adds the player on foot, the pilot seat of an Anvil Hornet F7C-M Mk2, an EVA, and approximately 30 minutes of mining in the seat of a MISC Prospector in space. The shared test data contains no frames of it.
 
 | Path | Type | Meaning |
 | - | - | - |
@@ -131,14 +131,14 @@ The decode of the recordings of 2026-11-29 without definitions: the paths are fi
 | `6.1.4.1` / `6.1.4.2` | float | Thirst, current and maximum (73.69 → 100 after a drink) |
 | `6.1.5.1` | float | Body temperature in °C (36.5). `6.1.5.2` is always 100. |
 | `6.1.7` | float | Heart rate (59 to 88) |
-| `6.1.8` | float | Gravity (1.0) |
-| `6.1.9` | float | Pressure (1.0; 0.44 outside) |
+| `6.1.8` | float | Gravity (1.0; 0 in the EVA) |
+| `6.1.9` | float | Pressure (1.0; 0.44 outside; 0 in the EVA) |
 | `6.2.1` | enum | Locomotion: 1 on foot, 2 EVA, 3 seated |
 | `6.2.2` | enum | Crew role: 1 in the pilot seat, 3 in the remote turret seat |
 | `6.2.3` | text | Seat name with an entity id, for example `AEGS_Tiburon_SeatDashboard_Pilot_<id>` |
 | `6.2.4` | integer | Wallet balance in aUEC (falls after a repair, a restock and a refuel) |
-| `6.3.1` | float | Outside temperature in °C (21; 9.1 outside) |
-| `6.3.3` | flag | Breathable air (absent outside) |
+| `6.3.1` | float | Outside temperature in °C (21; 9.1 outside; -273.15 in the EVA in space) |
+| `6.3.3` | flag | Breathable air (absent outside and in the EVA) |
 | `3.2.1` | text | Vehicle name with an entity id |
 | `3.2.2` | text | Class name, for example `AEGS_Tiburon` |
 | `3.2.8.3.1` | float | Speed in m/s (0 to 975) |
@@ -151,6 +151,7 @@ The decode of the recordings of 2026-11-29 without definitions: the paths are fi
 | `3.2.8.3.10` | float | Probably the heading in degrees |
 | `3.2.5` | flag | Lights on |
 | `3.2.8.2.1.1` | flag | Coupled flight. Absent (with `3.2.8.2.1.2`) in decoupled mode. |
+| `3.2.8.2.7.2`, `3.2.8.2.2.2` | flags | Probably the quantum travel (not verified in the game). In NAV mode, `3.2.8.2.7.2` was on and `3.2.8.2.2.2` was off: for 4.5 minutes in the Prospector in space, and for 6.5 and 9.3 seconds in the Tiburon. During this time, the speed stayed constant (136.5 m/s in the Prospector; in the 6.5 seconds of the Tiburon after a short decrease). When `3.2.8.2.7.2` went off, the speed became 0 and the air density got a new value in the same frame. Thus the cruise control is less probable. |
 | `3.2.9.1` | flag | Main power of the vehicle |
 | `3.2.9.2` | flag | Power of the thrusters. Without it, the g-load (`3.2.8.3.4`) is absent. |
 | `3.2.9.3` | flag | Power of the weapons |
@@ -159,13 +160,16 @@ The decode of the recordings of 2026-11-29 without definitions: the paths are fi
 | `3.2.7.6` | enum | The lamp of the master mode: 2 in SCM, 1 in NAV |
 | `3.2.7.2`, `3.2.7.3`, `3.2.7.4`, `3.2.7.8` | enums | The lamps of the weapons, the thrusters, the shields and the landing gear (1 normal, 2 off, 6 while it changes, 4 not clear) |
 | `3.2.4`, `3.2.7.*` (the others), `3.2.8.1.*`, `3.2.8.2.*` (the others) | enums and flags | The meaning of each value is not clear. |
-| `4.4.1` | text | The weapon of the seat with an entity id, for example `HRST_LaserBeam_Tiburon_<id>` in the pilot seat and `BEHR_BallisticCannon_S7_Tiburon_<id>` in the turret |
-| `4.4.2` | flag | The weapon has power (off with the power of the weapons) |
-| `4.4.3` | flag | Only with the ballistic cannon. Not clear. |
+| `4.4[n].1` | text | A weapon of the seat with an entity id, for example `HRST_LaserBeam_Tiburon_<id>` in the pilot seat of the Tiburon and `BEHR_BallisticCannon_S7_Tiburon_<id>` in its turret. `4.4` is a repeated field with one entry for each weapon: six in the pilot seat of the Hornet (four `KLWE_LaserRepeater_S3` and two `APAR_BallisticGatling_S4`). The Prospector gives only its two `KLWE_LaserRepeater_S1`, without the mining laser. |
+| `4.4[n].2` | flag | The weapon has power (off with the power of the weapons) |
+| `4.4[n].3` | flag | Probably "ready to fire" (the definitions name it after the name and the power). Never on for the laser beam of the Tiburon. In the Prospector, it was on for the first 7 minutes, and then 12 times for less than 3 seconds. |
+| `4.4[n].4` | flag | Always on. Not clear. |
 | `4.5[n].1` / `4.5[n].2` | enum / integer | The countermeasures: type 1 decoys, type 2 noise, with the count that is left (each launch takes 2). Only the pilot seat has the counts. In the turret, the types come without a count. |
-| `5.1.1` | enum | An event: 3 when the vehicle part appears for the seat of the player, 4 when it disappears |
+| `5.1.1` | enum | An event: 3 when the vehicle part appears for the seat of the player, 4 when it disappears. Not each time: in the recordings, 3 came at 3 of 7 appearances, and 4 at 6 of 7 disappearances. |
 
 LIVE 4.10.3 gives no hull health, no health of the components, no shield values, no power distribution, no ammunition (no field changed while the laser and the ballistic cannon fired), no manufacturer (`3.2.3` is always absent), no doors (`3.2.6` is always absent), no quantum fuel and no location (also not inside a vehicle without a seat). No field changed during the collisions with the shields off.
+
+The definitions name the quantum fuel. It is probably `3.2.8.3.3`: in the order of the definitions, it comes after the hydrogen fuel (`3.2.8.3.2`) and before the g-load (`3.2.8.3.4`). No recording contains `3.2.8.3.3`, also not the quantum jump of the Tiburon. The recordings also show no crime stat, no shard, no state of the in-game party and no mining data. During the mining in the Prospector, no new field occurred.
 
 #### Values of the PTU 5.0
 
@@ -231,7 +235,7 @@ Decision 17 of the [architecture](./README.md#decisions) tells how each connecto
 
 - It runs in the desktop companion (see [Browser access](#browser-access)). It is written in Rust and supports Windows and Linux (see [Decisions](./README.md#decisions)).
 - It connects to `127.0.0.1` on the port that the owner sets in the desktop companion. The default port is 2942. It does not read the port from `Game.log` (see principle 14 in [Principles](./README.md#principles)).
-- It contains the message definitions as `.proto` files and generates the Rust code from them, because the server has no reflection. The interface gives no game build, thus the connector cannot select definitions for each build. It uses only the fields of its definitions and ignores unknown fields. When a call fails or a message does not match the definitions, it stops and shows a note in the desktop companion.
+- It contains the message definitions of LIVE 4.10.3, because the server has no reflection. The definitions are hand-written `prost` structs in Rust, without `.proto` files and without generated code: the build machines have no `protoc`. The interface gives no game build, thus the connector cannot select definitions for each build. It uses only the fields of its definitions and ignores unknown fields. When a call fails or a message does not match the definitions, it stops and shows a note in the desktop companion.
 - It reduces the 19 frames each second to the rate of the channel.
 - It removes each field that no permitted capability needs before the data leaves the machine (for example the wallet balance).
 - It triggers only the game actions of the catalog. It maps the status of the game to the result of the Remote Control Program: `OK` is `applied`, each other status is `failed` with the status as the reason.
@@ -243,9 +247,9 @@ Each answer can change with the next build of the PTU.
 
 Tests can answer these questions:
 
-- Which events occur in `events`, and what is the value 4 of LIVE 4.10.3? Not tested yet: EVA, downed, dead and the respawn.
+- Which events occur in `events`, and when does LIVE 4.10.3 send the values 3 and 4? An EVA gave no event (2026-11-29). Not tested yet: downed, dead and the respawn.
 - What does the stream do when the game stops, and in the main menu?
-- What is the meaning of the enums and the flags of the vehicle (see the [field map](#field-map-of-live-4103))?
+- What is the meaning of the enums and the flags of the vehicle and of the weapons (see the [field map](#field-map-of-live-4103))? For example: is `3.2.8.2.7.2` the quantum travel, and is `4.4[n].3` "ready to fire"?
 - How do the frames of the PTU 5.0 differ from LIVE 4.10.3?
 - Does the list of actions of the PTU change with the situation (on foot, in a seat, in a ship)?
 - When does the game answer `RATE_LIMITED` or `FILTERED`?
@@ -271,5 +275,7 @@ Only CIG can answer these questions:
 | 2026-11-29 | LIVE 4.10.201.48085, build 13220821 | `TelemetryStream` with two clients at the same time | Both got the full stream, `Game.log` showed `total=2` |
 | 2026-11-29 | LIVE 4.10.201.48085, build 13220821 | `TelemetryStream` for 15 minutes in a ship and on foot (see the [field map](#field-map-of-live-4103)) | 16 frames each second. A vehicle part without a hull health and without shield values. |
 | 2026-11-29 | LIVE 4.10.201.48085, build 13220821 | `TelemetryStream` inside the ship without a seat, in the turret, while firing and launching countermeasures, and with each system off and on | No location, no ammunition. The countermeasures, the power of the systems, the lights, the decoupled mode and the lamp of the master mode are in the frames. |
+| 2026-11-29 | LIVE 4.10.201.48085, build 13220821 | `TelemetryStream` for 1.5 minutes | Only on foot: frames of 97 bytes with only `actor`. The file has only 602 frames (less than 40 seconds) and stops in the middle of a frame. |
+| 2026-11-29 | LIVE 4.10.201.48085, build 13220821 | `TelemetryStream` for approximately 60 minutes: on foot, the pilot seat of an Anvil Hornet F7C-M Mk2, an EVA, and approximately 30 minutes of mining in the seat of a MISC Prospector in space (see the [field map](#field-map-of-live-4103)) | 62,289 frames. More than one weapon in the repeated field `4.4`. The EVA gave the locomotion 2 and no event. No quantum fuel, no crime stat, no shard, no party state and no mining data. |
 
 The tests used Python with `grpcio` 1.71.0 and raw calls: the client sent and decoded the bytes of the protobuf wire format without generated code, because the server has no reflection. The tests of 2026-11-29 used no definitions of other sources: the recorder of the repository of the desktop companion wrote each message, and a decoder of the wire format read them.
