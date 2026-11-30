@@ -432,3 +432,55 @@ test("the payout checkboxes keep the focus while their saves refresh the table",
       [secondCitizen.entity.id]: true,
     });
 });
+
+test("a participant of a cycle in the payout phase gets no data of the other participants", async ({
+  page,
+  prisma,
+  signIn,
+}) => {
+  const manager = await createCitizen(prisma, {
+    handle: "sincome-verwalter",
+    permissionStrings: MANAGER_PERMISSIONS,
+  });
+  const participant = await createCitizen(prisma, {
+    handle: "sincome-teilnehmer",
+    permissionStrings: PARTICIPANT_PERMISSIONS,
+  });
+  const otherParticipant = await createCitizen(prisma, {
+    handle: "sincome-andere",
+  });
+  await createSilcTransaction(prisma, {
+    receiverId: otherParticipant.entity.id,
+    value: 876_543,
+  });
+  const cycle = await prisma.profitDistributionCycle.create({
+    data: {
+      title: "Auszahlungszyklus",
+      createdById: manager.entity.id,
+      collectionEndsAt: new Date(Date.now() - 2 * ONE_DAY_MS),
+      collectionEndedAt: new Date(Date.now() - 2 * ONE_DAY_MS),
+      payoutStartedAt: new Date(Date.now() - ONE_DAY_MS),
+      payoutEndsAt: new Date(Date.now() + 7 * ONE_DAY_MS),
+      auecProfit: BigInt(1_000_000),
+      participants: {
+        create: [
+          { citizenId: participant.entity.id, silcBalanceSnapshot: 100 },
+          {
+            citizenId: otherParticipant.entity.id,
+            silcBalanceSnapshot: 987_654,
+          },
+        ],
+      },
+    },
+  });
+
+  await signIn(participant.user);
+  const response = await page.goto(`/app/sincome/${cycle.id}`);
+  await expect(page.getByText("Zustimmung ausstehend")).toBeVisible();
+
+  const body = await response!.text();
+  expect(body).not.toContain("sincome-andere");
+  expect(body).not.toContain(otherParticipant.entity.id);
+  expect(body).not.toContain("987654");
+  expect(body).not.toContain("876543");
+});

@@ -17,6 +17,10 @@ import { CYCLE_DETAILS_SELECT, type CycleDetailsRow } from "./cycleSelects.js";
 import { getOwnCycleView } from "./ownCycleView.js";
 
 export interface ProfitDistributionCycleDetails {
+  /**
+   * The participants hold the SILC balances of all citizens of the cycle,
+   * thus only a manager gets them. The other actors get an empty list.
+   */
   readonly cycle: CycleDetailsRow;
   readonly currentPhase: CyclePhase;
   readonly myParticipant: CycleDetailsRow["participants"][number] | undefined;
@@ -72,7 +76,7 @@ export const findProfitDistributionCycleDetails = (
       : [];
 
     return {
-      cycle,
+      cycle: isManager ? cycle : { ...cycle, participants: [] },
       ...ownCycleView,
       myShare: auecPerSilc !== null ? mySilcBalance * auecPerSilc : null,
       allSilcBalances,
