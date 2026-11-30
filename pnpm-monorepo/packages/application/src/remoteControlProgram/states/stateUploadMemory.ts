@@ -2,54 +2,83 @@ import type { ConnectorId, StateCapabilityId } from "@sam-monorepo/domain";
 import type { ApplicationContext } from "../../context.js";
 
 /**
- * The times of the current states of one owner, capability and connector
- * that `publishStateValues()` compares before its write
+ * The times of the current states that `publishStateValues()` compares
+ * before the write of a value of one runtime
  */
 export interface StateUploadTimes {
   /**
-   * The latest `historyRecordedAt` of the current states of all runtimes.
-   * Null before the first history row.
+   * The latest `historyRecordedAt` of the current states of all runtimes of
+   * the owner, the capability and the connector. Null before the first
+   * history row.
    */
   readonly historyRecordedAt: Date | null;
-  /** The `observedAt` of the current state of each runtime */
-  readonly observedAtByRuntimeId: ReadonlyMap<string, Date>;
+  /**
+   * The `observedAt` of the current state of the runtime. Null when the
+   * runtime has no current state.
+   */
+  readonly observedAt: Date | null;
 }
 
 export interface StateUploadKey {
   readonly ownerId: string;
   readonly connectorId: ConnectorId;
   readonly capabilityId: StateCapabilityId;
+  readonly runtimeId: string;
 }
 
 /** One value that `publishStateValues()` wrote */
 export interface StateUploadWrite {
-  readonly runtimeId: string;
   readonly observedAt: Date;
   /** Null when the value did not go into the history */
   readonly historyRecordedAt: Date | null;
 }
 
-const toMapKey = ({ ownerId, connectorId, capabilityId }: StateUploadKey) =>
+/** The history interval applies to all runtimes of an owner */
+const toHistoryKey = ({ ownerId, connectorId, capabilityId }: StateUploadKey) =>
   JSON.stringify([ownerId, connectorId, capabilityId]);
+
+const toRuntimeKey = ({
+  ownerId,
+  runtimeId,
+}: Pick<StateUploadKey, "ownerId" | "runtimeId">) =>
+  JSON.stringify([ownerId, runtimeId]);
+
+const toStateKey = ({ connectorId, capabilityId }: StateUploadKey) =>
+  JSON.stringify([connectorId, capabilityId]);
 
 /**
  * The memory of the relay service for `publishStateValues()` (the port
  * `stateUploadMemory` of the context): the times of the current states, thus
  * an upload does not read them before its write. The first upload of each
- * owner, capability and connector reads the times from the current states
- * of the database. Then each write changes the memory after its commit.
+ * runtime, capability and connector reads the times from the current states
+ * of the database. Then each write changes the memory after its commit. The
+ * next upload reads a missing time again from the database, thus the memory
+ * can forget a time at any time.
  *
  * The memory is correct only while one process writes the current states:
  * the relay service runs as one instance. After a restart, the memory is
- * empty, and the next upload reads the times again. It keeps one entry for
- * each owner, capability and connector with an upload, thus the number of
- * citizens bounds it.
+ * empty. The relay service forgets the times of a runtime when its
+ * connection closes, thus the open connections bound the times of the
+ * runtimes. The citizens with an upload bound the history times: one for
+ * each owner, capability and connector.
  */
 export class StateUploadMemory {
-  readonly #timesByKey = new Map<string, StateUploadTimes>();
+  /** By `toHistoryKey()` */
+  readonly #historyRecordedAtByKey = new Map<string, Date | null>();
+  /** By `toRuntimeKey()`, then by `toStateKey()` */
+  readonly #observedAtByRuntime = new Map<string, Map<string, Date | null>>();
 
-  get(key: StateUploadKey) {
-    return this.#timesByKey.get(toMapKey(key));
+  get(key: StateUploadKey): StateUploadTimes | undefined {
+    const historyRecordedAt = this.#historyRecordedAtByKey.get(
+      toHistoryKey(key),
+    );
+    const observedAt = this.#observedAtByRuntime
+      .get(toRuntimeKey(key))
+      ?.get(toStateKey(key));
+
+    return historyRecordedAt === undefined || observedAt === undefined
+      ? undefined
+      : { historyRecordedAt, observedAt };
   }
 
   /**
@@ -57,29 +86,36 @@ export class StateUploadMemory {
    * upload that loaded or wrote the times in the meantime has newer times.
    */
   setIfAbsent(key: StateUploadKey, times: StateUploadTimes) {
-    const mapKey = toMapKey(key);
-    if (!this.#timesByKey.has(mapKey)) this.#timesByKey.set(mapKey, times);
+    const historyKey = toHistoryKey(key);
+    if (!this.#historyRecordedAtByKey.has(historyKey))
+      this.#historyRecordedAtByKey.set(historyKey, times.historyRecordedAt);
+
+    const runtimeKey = toRuntimeKey(key);
+    const observedAtByState =
+      this.#observedAtByRuntime.get(runtimeKey) ??
+      new Map<string, Date | null>();
+    const stateKey = toStateKey(key);
+    if (!observedAtByState.has(stateKey))
+      observedAtByState.set(stateKey, times.observedAt);
+    this.#observedAtByRuntime.set(runtimeKey, observedAtByState);
   }
 
-  /** After the commit of the write. Without times of the key, the next upload reads them again. */
+  /** After the commit of the write. A time that is missing stays missing. */
   recordWrite(key: StateUploadKey, write: StateUploadWrite) {
-    const mapKey = toMapKey(key);
-    const times = this.#timesByKey.get(mapKey);
-    if (!times) return;
-
-    const isNewerHistoryRow =
+    const historyKey = toHistoryKey(key);
+    const lastHistoryRecordedAt = this.#historyRecordedAtByKey.get(historyKey);
+    if (
       write.historyRecordedAt !== null &&
-      (times.historyRecordedAt === null ||
-        write.historyRecordedAt > times.historyRecordedAt);
-    this.#timesByKey.set(mapKey, {
-      historyRecordedAt: isNewerHistoryRow
-        ? write.historyRecordedAt
-        : times.historyRecordedAt,
-      observedAtByRuntimeId: new Map(times.observedAtByRuntimeId).set(
-        write.runtimeId,
-        write.observedAt,
-      ),
-    });
+      lastHistoryRecordedAt !== undefined &&
+      (lastHistoryRecordedAt === null ||
+        write.historyRecordedAt > lastHistoryRecordedAt)
+    )
+      this.#historyRecordedAtByKey.set(historyKey, write.historyRecordedAt);
+
+    const observedAtByState = this.#observedAtByRuntime.get(toRuntimeKey(key));
+    const stateKey = toStateKey(key);
+    if (observedAtByState?.has(stateKey))
+      observedAtByState.set(stateKey, write.observedAt);
   }
 
   /**
@@ -87,13 +123,19 @@ export class StateUploadMemory {
    * error, thus the next upload reads the times again
    */
   forget(key: StateUploadKey) {
-    this.#timesByKey.delete(toMapKey(key));
+    this.#historyRecordedAtByKey.delete(toHistoryKey(key));
+    this.#observedAtByRuntime.get(toRuntimeKey(key))?.delete(toStateKey(key));
+  }
+
+  /** When the connection of the runtime closes */
+  forgetRuntime(ownerId: string, runtimeId: string) {
+    this.#observedAtByRuntime.delete(toRuntimeKey({ ownerId, runtimeId }));
   }
 }
 
 /**
- * The times of each capability. Reads the times that are not in the memory
- * from the current states, in one query.
+ * The times of each capability for the upload of one runtime. Reads the
+ * times that are not in the memory from the current states, in one query.
  */
 export const loadStateUploadTimes = async (
   context: Pick<ApplicationContext, "prisma">,
@@ -101,10 +143,12 @@ export const loadStateUploadTimes = async (
   {
     ownerId,
     connectorId,
+    runtimeId,
     capabilityIds,
   }: {
     readonly ownerId: string;
     readonly connectorId: ConnectorId;
+    readonly runtimeId: string;
     readonly capabilityIds: readonly StateCapabilityId[];
   },
 ): Promise<ReadonlyMap<StateCapabilityId, StateUploadTimes>> => {
@@ -112,6 +156,7 @@ export const loadStateUploadTimes = async (
     ownerId,
     connectorId,
     capabilityId,
+    runtimeId,
   });
   const timesByCapabilityId = new Map<StateCapabilityId, StateUploadTimes>();
   for (const capabilityId of capabilityIds) {
@@ -123,6 +168,7 @@ export const loadStateUploadTimes = async (
   );
   if (missingCapabilityIds.length === 0) return timesByCapabilityId;
 
+  // All runtimes of the owner, for the latest history row
   const rows = await context.prisma.remoteControlProgramCurrentState.findMany({
     where: {
       ownerId,
@@ -147,9 +193,9 @@ export const loadStateUploadTimes = async (
     const loadedTimes: StateUploadTimes = {
       historyRecordedAt:
         historyTimes.length > 0 ? new Date(Math.max(...historyTimes)) : null,
-      observedAtByRuntimeId: new Map(
-        capabilityRows.map((row) => [row.runtimeId, row.observedAt]),
-      ),
+      observedAt:
+        capabilityRows.find((row) => row.runtimeId === runtimeId)?.observedAt ??
+        null,
     };
     const key = toKey(capabilityId);
     memory.setIfAbsent(key, loadedTimes);

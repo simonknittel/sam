@@ -22,6 +22,7 @@ import {
   REMOTE_CONTROL_PROGRAM_SCOPE,
   RUNTIME_CONNECTION_TOKEN_PATH,
 } from "./desktopCompanionLogin.js";
+import { TRAILING_ENTITY_ID_PATTERN } from "./entityIdRule.js";
 import {
   IP_ADDRESS_MARKER,
   IP_ADDRESS_PATTERNS,
@@ -181,5 +182,14 @@ describe("the export of the shared definitions", () => {
         replacement: { rust: IP_ADDRESS_REPLACEMENT_FOR_RUST },
       }),
     ).toMatchFileSnapshot(`${DEFINITIONS}ip-address-rule.json`);
+  });
+
+  test("of the rule of the entity ids", async () => {
+    await expect(
+      toJson({
+        source: TRAILING_ENTITY_ID_PATTERN.source,
+        flags: TRAILING_ENTITY_ID_PATTERN.flags,
+      }),
+    ).toMatchFileSnapshot(`${DEFINITIONS}entity-id-rule.json`);
   });
 });

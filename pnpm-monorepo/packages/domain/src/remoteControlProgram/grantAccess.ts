@@ -26,6 +26,12 @@ export { GranteeKind };
  */
 export const MAXIMUM_GRANTEE_ROLES = 50;
 
+/**
+ * The owners that one consumer can watch and read at a time, for example the
+ * citizens of a lineup. It bounds the rows of each read and each delivery.
+ */
+export const MAXIMUM_WATCHED_OWNERS = 100;
+
 /** The operation "request" for actions comes in step 6 */
 export enum GrantOperation {
   Read = "read",

@@ -1,22 +1,65 @@
-import type { Prisma } from "@sam-monorepo/database/client";
-import { currentStateSchema, type CurrentState } from "@sam-monorepo/domain";
+import {
+  Prisma,
+  type RemoteControlProgramCurrentState,
+} from "@sam-monorepo/database/client";
+import {
+  currentStateSchema,
+  type CurrentState,
+  type StateCapabilityId,
+} from "@sam-monorepo/domain";
 import type * as z from "zod";
+import type { ApplicationContext } from "../../context.js";
 
-export const CURRENT_STATE_SELECT = {
-  ownerId: true,
-  capabilityId: true,
-  capabilityVersion: true,
-  connectorId: true,
-  value: true,
-  gameEnvironment: true,
-  gameBuild: true,
-  observedAt: true,
-  receivedAt: true,
-} as const satisfies Prisma.RemoteControlProgramCurrentStateSelect;
+type CurrentStateRow = Pick<
+  RemoteControlProgramCurrentState,
+  | "ownerId"
+  | "capabilityId"
+  | "capabilityVersion"
+  | "connectorId"
+  | "value"
+  | "gameEnvironment"
+  | "gameBuild"
+  | "observedAt"
+  | "receivedAt"
+>;
 
-type CurrentStateRow = Prisma.RemoteControlProgramCurrentStateGetPayload<{
-  select: typeof CURRENT_STATE_SELECT;
-}>;
+/** The owners of one capability */
+export interface CurrentStateFilter {
+  readonly capabilityId: StateCapabilityId;
+  readonly ownerIds: readonly string[];
+}
+
+/**
+ * The current state with the newest observation of each owner and
+ * capability, of all runtimes and connectors. The table keeps one current
+ * state for each runtime, also for a runtime that the owner does not use any
+ * more. The read gives only the newest of them.
+ */
+export const findNewestCurrentStates = (
+  prisma: ApplicationContext["prisma"],
+  filters: readonly CurrentStateFilter[],
+) =>
+  prisma.$queryRaw<CurrentStateRow[]>`
+    SELECT DISTINCT ON ("ownerId", "capabilityId")
+      "ownerId",
+      "capabilityId",
+      "capabilityVersion",
+      "connectorId",
+      "value",
+      "gameEnvironment",
+      "gameBuild",
+      "observedAt",
+      "receivedAt"
+    FROM "RemoteControlProgramCurrentState"
+    WHERE ${Prisma.join(
+      filters.map(
+        ({ capabilityId, ownerIds }) =>
+          Prisma.sql`("capabilityId" = ${capabilityId} AND "ownerId" = ANY(${ownerIds}::text[]))`,
+      ),
+      " OR ",
+    )}
+    ORDER BY "ownerId", "capabilityId", "observedAt" DESC, "receivedAt" DESC
+  `;
 
 /**
  * Validates a row with the schema of the catalog. The parse fails for a row

@@ -1,0 +1,58 @@
+{
+  "cases": [
+    {
+      "description": "The class name of a vehicle with its entity id",
+      "name": "AEGS_Tiburon_942389233209",
+      "name_without_entity_id": "AEGS_Tiburon",
+      "contains_entity_id": true
+    },
+    {
+      "description": "A seat name with an entity id",
+      "name": "AEGS_Tiburon_SeatDashboard_Pilot_942389233278",
+      "name_without_entity_id": "AEGS_Tiburon_SeatDashboard_Pilot",
+      "contains_entity_id": true
+    },
+    {
+      "description": "A name without an entity id",
+      "name": "AEGS_Tiburon_SeatDashboard_Pilot",
+      "name_without_entity_id": "AEGS_Tiburon_SeatDashboard_Pilot",
+      "contains_entity_id": false
+    },
+    {
+      "description": "6 digits are an entity id",
+      "name": "Seat_Pilot_123456",
+      "name_without_entity_id": "Seat_Pilot",
+      "contains_entity_id": true
+    },
+    {
+      "description": "5 digits can be a part of the name",
+      "name": "Seat_Pilot_12345",
+      "name_without_entity_id": "Seat_Pilot_12345",
+      "contains_entity_id": false
+    },
+    {
+      "description": "An index at the end is a part of the name",
+      "name": "Seat_Turret_01",
+      "name_without_entity_id": "Seat_Turret_01",
+      "contains_entity_id": false
+    },
+    {
+      "description": "Digits without an underscore before them",
+      "name": "SeatPilot942389233278",
+      "name_without_entity_id": "SeatPilot942389233278",
+      "contains_entity_id": false
+    },
+    {
+      "description": "An entity id that is not at the end",
+      "name": "AEGS_942389233209_Tiburon",
+      "name_without_entity_id": "AEGS_942389233209_Tiburon",
+      "contains_entity_id": false
+    },
+    {
+      "description": "Only ASCII digits: Arabic-Indic digits are not an entity id",
+      "name": "Seat_Pilot_١٢٣٤٥٦",
+      "name_without_entity_id": "Seat_Pilot_١٢٣٤٥٦",
+      "contains_entity_id": false
+    }
+  ]
+}

@@ -50,7 +50,6 @@ export {
 } from "./revokeShareGrant.js";
 export { ShareGrantErrorMessage } from "./shareGrantErrors.js";
 export {
-  MAXIMUM_WATCHED_OWNERS,
   MAXIMUM_WATCH_LEASES_PER_VIEWER,
   WATCH_LEASE_MILLISECONDS,
   WATCH_LEASE_RENEWAL_INTERVAL_MILLISECONDS,

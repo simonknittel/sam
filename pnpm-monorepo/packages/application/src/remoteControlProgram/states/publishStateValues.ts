@@ -5,6 +5,7 @@ import {
   CAPABILITY_CATALOG,
   CapabilityId,
   CONNECTOR_CATALOG,
+  hasTrailingEntityId,
   isCapabilitySourceAnnounced,
   runtimeIdSchema,
   stateValuesContentSchema,
@@ -110,14 +111,6 @@ const findContentProblem = (
 };
 
 /**
- * An entity id of the game at the end of a name, for example
- * `AEGS_Tiburon_942389233209`. The entity ids of the recordings have 12
- * digits. A short number at the end can be a part of a name (for example an
- * index `_01` or a year), thus the rule needs 6 digits or more.
- */
-const TRAILING_ENTITY_ID = /_\d{6,}$/;
-
-/**
  * The desktop companion sends each value within seconds of its observation.
  * A time in the future or older than the stale time thus comes from a wrong
  * clock of the machine. The time goes into the range from the stale time to
@@ -141,18 +134,17 @@ const getObservedAt = (
   );
 
 /**
- * The desktop companion removes the entity ids (decision 40). This check
- * applies the rule also to a runtime that does not.
+ * The desktop companion removes the entity ids (decision 40, see
+ * `entityIdRule.ts` of the domain package). This check applies the rule also
+ * to a runtime that does not.
  */
 const hasEntityId = (stateValue: StateValue): boolean => {
   switch (stateValue.capability_id) {
     case CapabilityId.PlayerVitals:
-      return TRAILING_ENTITY_ID.test(stateValue.value.seat_name ?? "");
+      return hasTrailingEntityId(stateValue.value.seat_name ?? "");
 
     case CapabilityId.ShipStatus:
-      return TRAILING_ENTITY_ID.test(
-        stateValue.value.vehicle?.class_name ?? "",
-      );
+      return hasTrailingEntityId(stateValue.value.vehicle?.class_name ?? "");
 
     case CapabilityId.WalletBalance:
       return false;
@@ -189,8 +181,8 @@ const refuse = (errorCode: StateValuesRefusal): PublishStateValuesOutput => ({
  * accepted: one `ack` cannot refuse one value of a message.
  *
  * The times of the current states come from `context.stateUploadMemory`.
- * Without the memory, and for the first upload after a restart, the use case
- * reads them from the database.
+ * Without the memory, and for the times that the memory does not have (for
+ * example after a restart), the use case reads them from the database.
  *
  * The time of the arrival is `context.now()`, the time of the relay. It also
  * applies to the history interval and to the stale time. A time of the
@@ -264,10 +256,12 @@ export const publishStateValues = (
       ownerId: citizen.id,
       connectorId: content.connector_id,
       capabilityId,
+      runtimeId: input.runtime_id,
     });
     const timesByCapabilityId = await loadStateUploadTimes(context, memory, {
       ownerId: citizen.id,
       connectorId: content.connector_id,
+      runtimeId: input.runtime_id,
       capabilityIds: acceptableValues.map(
         ({ stateValue }) => stateValue.capability_id,
       ),
@@ -282,8 +276,8 @@ export const publishStateValues = (
     const writes = acceptableValues.flatMap(({ stateValue, observedAt }) => {
       const { capability_id: capabilityId } = stateValue;
       const times = timesByCapabilityId.get(capabilityId);
-      const ownObservedAt = times?.observedAtByRuntimeId.get(input.runtime_id);
-      if (ownObservedAt && ownObservedAt > observedAt) {
+      const ownObservedAt = times?.observedAt ?? null;
+      if (ownObservedAt !== null && ownObservedAt > observedAt) {
         ignore(capabilityId, IgnoredStateValueReason.Outdated);
         return [];
       }
@@ -338,7 +332,6 @@ export const publishStateValues = (
       memoryWrites.push({
         capabilityId,
         write: {
-          runtimeId: input.runtime_id,
           observedAt,
           historyRecordedAt: isHistoryDue ? now : null,
         },

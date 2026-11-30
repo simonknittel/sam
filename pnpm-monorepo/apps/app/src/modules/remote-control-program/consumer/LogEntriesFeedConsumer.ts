@@ -7,8 +7,13 @@ import {
   getLogAnalyzerHistoryEnd,
   type FeedDeliveryEventPayload,
 } from "@sam-monorepo/domain";
-import { TRPCClientError } from "@trpc/client";
 import type { inferRouterInputs } from "@trpc/server";
+import {
+  ConsumerProblem,
+  getMostSevereProblem,
+  isAccessProblem,
+  toConsumerProblem,
+} from "./consumerProblem";
 import { toRelayLogFeedEntry, type RelayLogEntry } from "./logFeedEntry";
 import {
   addRelayEntries,
@@ -83,40 +88,6 @@ export enum RelayFeedAvailability {
   Available = "available",
 }
 
-export enum LogEntriesFeedProblem {
-  /**
-   * A request failed, for example without a network. The consumer tries
-   * again at the next renewal.
-   */
-  RequestFailed = "request_failed",
-  /**
-   * The viewer has the maximum number of open consumers of the feed (see
-   * `MAXIMUM_WATCH_LEASES_PER_VIEWER`), for example many open tabs. The relay
-   * sends no new entries to this consumer: it reads them at each renewal.
-   */
-  TooManyConsumers = "too_many_consumers",
-  /**
-   * The viewer cannot read the feed: no citizen, no `remoteControlProgram;use`
-   * or `logAnalyzer;read`, the program is off, or an admin assumes the user
-   */
-  Forbidden = "forbidden",
-  /** The session of the browser ended: the user must log in again */
-  SessionExpired = "session_expired",
-}
-
-/** The state shows the most severe problem */
-const PROBLEM_SEVERITY: Record<LogEntriesFeedProblem, number> = {
-  [LogEntriesFeedProblem.RequestFailed]: 0,
-  [LogEntriesFeedProblem.TooManyConsumers]: 1,
-  [LogEntriesFeedProblem.Forbidden]: 2,
-  [LogEntriesFeedProblem.SessionExpired]: 3,
-};
-
-/** The viewer cannot read the entries of the other owners */
-const isAccessProblem = (problem: LogEntriesFeedProblem | null | undefined) =>
-  problem === LogEntriesFeedProblem.Forbidden ||
-  problem === LogEntriesFeedProblem.SessionExpired;
-
 enum ProblemSource {
   Lease = "lease",
   SharingOwners = "sharing_owners",
@@ -148,7 +119,7 @@ export interface LogEntriesFeedConsumerState {
    * last delivery is necessary or in progress: new entries can be missing
    */
   readonly isCatchingUp: boolean;
-  readonly problem: LogEntriesFeedProblem | null;
+  readonly problem: ConsumerProblem | null;
   /** The other owners who share with the viewer now, sorted by the handle */
   readonly sharingOwners: readonly SharingOwner[];
   /** More owners share than `sharingOwners` contains */
@@ -203,17 +174,6 @@ interface SnapshotProgress {
   oldestEventAt: Date | null;
   readonly ownerCitizenIds: Set<string>;
 }
-
-const toProblem = (error: unknown) => {
-  if (error instanceof TRPCClientError) {
-    const code: unknown = (error.data as { code?: unknown } | undefined)?.code;
-    if (code === "UNAUTHORIZED") return LogEntriesFeedProblem.SessionExpired;
-    if (code === "FORBIDDEN") return LogEntriesFeedProblem.Forbidden;
-    if (code === "CONFLICT") return LogEntriesFeedProblem.TooManyConsumers;
-  }
-
-  return LogEntriesFeedProblem.RequestFailed;
-};
 
 const isSameScope = (first: LogFeedScope, second: LogFeedScope) =>
   first.entryWindow.start?.getTime() === second.entryWindow.start?.getTime() &&
@@ -299,7 +259,7 @@ export class LogEntriesFeedConsumer {
   readonly #initialState: LogEntriesFeedConsumerState;
   #state: LogEntriesFeedConsumerState;
   readonly #listeners = new Set<() => void>();
-  readonly #problems = new Map<ProblemSource, LogEntriesFeedProblem>();
+  readonly #problems = new Map<ProblemSource, ConsumerProblem>();
   #session: Session | null = null;
   /** The subscription of the channel of the viewer is ready */
   #isRealtimeSubscribed = false;
@@ -428,18 +388,11 @@ export class LogEntriesFeedConsumer {
     for (const listener of this.#listeners) listener();
   }
 
-  #setProblem(source: ProblemSource, problem: LogEntriesFeedProblem | null) {
+  #setProblem(source: ProblemSource, problem: ConsumerProblem | null) {
     if (problem === null) this.#problems.delete(source);
     else this.#problems.set(source, problem);
 
-    let mostSevereProblem: LogEntriesFeedProblem | null = null;
-    for (const candidate of this.#problems.values())
-      if (
-        mostSevereProblem === null ||
-        PROBLEM_SEVERITY[candidate] > PROBLEM_SEVERITY[mostSevereProblem]
-      )
-        mostSevereProblem = candidate;
-
+    const mostSevereProblem = getMostSevereProblem(this.#problems.values());
     if (mostSevereProblem !== this.#state.problem)
       this.#setState({ problem: mostSevereProblem });
 
@@ -514,11 +467,11 @@ export class LogEntriesFeedConsumer {
     } catch (error) {
       if (!this.#isCurrent(session)) return;
 
-      const problem = toProblem(error);
+      const problem = toConsumerProblem(error);
       session.isLeaseValid = false;
       this.#setProblem(ProblemSource.Lease, problem);
       // The use case refused the lease, thus the app has a relay service
-      if (problem !== LogEntriesFeedProblem.RequestFailed)
+      if (problem !== ConsumerProblem.RequestFailed)
         this.#setState({ relayAvailability: RelayFeedAvailability.Available });
     }
 
@@ -573,7 +526,7 @@ export class LogEntriesFeedConsumer {
     } catch (error) {
       if (!this.#isCurrent(session)) return;
 
-      this.#setProblem(ProblemSource.SharingOwners, toProblem(error));
+      this.#setProblem(ProblemSource.SharingOwners, toConsumerProblem(error));
     }
 
     session.isSharingOwnersReadRunning = false;
@@ -779,7 +732,7 @@ export class LogEntriesFeedConsumer {
     if (!this.#isCurrent(session)) return ReadOutcome.Ended;
     if (readAbortController.signal.aborted) return ReadOutcome.Superseded;
 
-    this.#setProblem(ProblemSource.Reads, toProblem(error));
+    this.#setProblem(ProblemSource.Reads, toConsumerProblem(error));
     this.#setState({ isLoading: false });
     return ReadOutcome.Failed;
   }

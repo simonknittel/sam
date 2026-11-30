@@ -12,6 +12,7 @@ import {
   CurrentStateStatus,
   EMPTY_CURRENT_STATE_STORE,
   getCurrentStateView,
+  getServerClockOffsetMilliseconds,
   type CurrentStateScope,
 } from "./currentStates";
 
@@ -70,13 +71,36 @@ describe("the stale state", () => {
       age: SHIP_STATUS_CAPABILITY.staleAfterMilliseconds + 1,
       expected: CurrentStateStatus.Stale,
     },
-    // A clock of the browser before the relay
+    // An offset of the clock that is not exact
     { age: -5_000, expected: CurrentStateStatus.Current },
   ])("an age of $age ms", ({ age, expected }) => {
     expect(viewOf(store, millisecondsAfter(RECEIVED_AT, age)).status).toBe(
       expected,
     );
   });
+
+  test.each([
+    { clock: "behind", clockErrorMilliseconds: -600_000 },
+    { clock: "ahead", clockErrorMilliseconds: 600_000 },
+  ])(
+    "uses the time of SAM with a browser clock that is 10 minutes $clock",
+    ({ clockErrorMilliseconds }) => {
+      // A snapshot 1 second after the arrival, with a round trip of 200 ms
+      const requestedAt =
+        RECEIVED_AT.getTime() + 1_000 + clockErrorMilliseconds - 100;
+      const offset = getServerClockOffsetMilliseconds(
+        millisecondsAfter(RECEIVED_AT, 1_000),
+        requestedAt,
+        requestedAt + 200,
+      );
+      expect(offset).toBe(-clockErrorMilliseconds);
+
+      const browserNow = RECEIVED_AT.getTime() + 2_000 + clockErrorMilliseconds;
+      expect(viewOf(store, new Date(browserNow + offset)).status).toBe(
+        CurrentStateStatus.Current,
+      );
+    },
+  );
 });
 
 describe("the status without a value", () => {

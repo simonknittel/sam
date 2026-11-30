@@ -1,6 +1,7 @@
 import {
   CapabilityId,
   lockCitizen,
+  MAXIMUM_WATCHED_OWNERS,
   runtimeIdSchema,
 } from "@sam-monorepo/domain";
 import * as z from "zod";
@@ -17,7 +18,6 @@ import {
 import { ShareGrantErrorMessage } from "./shareGrantErrors.js";
 import {
   MAXIMUM_WATCH_LEASES_PER_VIEWER,
-  MAXIMUM_WATCHED_OWNERS,
   WATCH_LEASE_MILLISECONDS,
   WATCH_LEASE_RENEWAL_INTERVAL_MILLISECONDS,
   type WatchLease,

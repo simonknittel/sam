@@ -5,6 +5,7 @@ import {
   getOldestLogAnalyzerEntryVersion,
   toLogAnalyzerEntryType,
 } from "../logAnalyzer/logAnalyzerEntries.js";
+import { hasTrailingEntityId } from "./entityIdRule.js";
 import {
   containsIpAddress,
   IP_ADDRESS_MARKER,
@@ -91,6 +92,19 @@ interface LogFileHeaderRule {
   }[];
 }
 
+interface EntityIdCase {
+  readonly description: string;
+  readonly name: string;
+  readonly name_without_entity_id: string;
+  readonly contains_entity_id: boolean;
+}
+
+/** `entity-id-rule.json` of the export of the shared definitions */
+interface EntityIdRule {
+  readonly source: string;
+  readonly flags: string;
+}
+
 const ipRule = await readJson<IpRule>("ip-address-marker/rule.json");
 const { cases: ipCases } = await readJson<{
   readonly cases: readonly IpCase[];
@@ -103,6 +117,12 @@ const { cases: logFileHeaderCases } = await readJson<{
 }>("log-file-header/cases.json");
 const logFileHeaderRule = await readJson<LogFileHeaderRule>(
   "../remote-control-program-definitions/log-file-header.json",
+);
+const { cases: entityIdCases } = await readJson<{
+  readonly cases: readonly EntityIdCase[];
+}>("entity-id-rule/cases.json");
+const entityIdRule = await readJson<EntityIdRule>(
+  "../remote-control-program-definitions/entity-id-rule.json",
 );
 
 enum MessageDirection {
@@ -230,6 +250,27 @@ describe("readLogFileHeader", () => {
         game_environment,
         game_build,
       });
+    },
+  );
+});
+
+describe("the rule of the entity ids", () => {
+  /**
+   * Applies `entity-id-rule.json` of the export like a different engine, as
+   * the `README.md` of the export tells
+   */
+  const entityIdExpression = new RegExp(
+    entityIdRule.source,
+    entityIdRule.flags,
+  );
+
+  test.each(entityIdCases)(
+    "$description",
+    ({ name, name_without_entity_id, contains_entity_id }) => {
+      expect(hasTrailingEntityId(name)).toBe(contains_entity_id);
+      expect(entityIdExpression.test(name)).toBe(contains_entity_id);
+      expect(name.replace(entityIdExpression, "")).toBe(name_without_entity_id);
+      expect(hasTrailingEntityId(name_without_entity_id)).toBe(false);
     },
   );
 });

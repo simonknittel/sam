@@ -306,3 +306,13 @@ export interface OwnerStateSnapshot {
   readonly access: StateReadAccess;
   readonly state: CurrentState | null;
 }
+
+/** The snapshot of the current states of some owners for a consumer */
+export interface CurrentStatesSnapshot {
+  /**
+   * The time of SAM at the read. The consumer compares `received_at` with its
+   * clock, thus it corrects its clock with the offset to this time.
+   */
+  readonly serverTime: Date;
+  readonly states: OwnerStateSnapshot[];
+}

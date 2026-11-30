@@ -305,13 +305,13 @@ test.each([
     memoryKind: "without a memory",
     createMemory: () => null,
     // Each upload reads the current states
-    expectedReadCount: 5,
+    expectedReadCount: 6,
   },
   {
     memoryKind: "with the memory of the relay service",
     createMemory: () => new StateUploadMemory(),
-    // The first upload after each start of the relay service
-    expectedReadCount: 2,
+    // The first upload of each runtime after each start of the relay service and after each close of its connection
+    expectedReadCount: 4,
   },
 ])(
   "replaces the current state at each upload, and writes a history row of an owner and a connector only after the history interval, $memoryKind",
@@ -363,9 +363,8 @@ test.each([
     );
     expect(otherRuntime).toMatchObject({ historyCapabilityIds: [] });
 
-    // A late value of the first runtime with an older observation changes nothing
-    const late = await publishAt(50, createInput([valueAt(25, 75)]));
-    expect(late).toEqual({
+    // A late value of the first runtime with an older observation changes nothing, also after the close of its connection
+    const lateOutput = {
       result: AcknowledgementResult.Accepted,
       states: [],
       historyCapabilityIds: [],
@@ -375,7 +374,14 @@ test.each([
           reason: IgnoredStateValueReason.Outdated,
         },
       ],
-    });
+    };
+    expect(await publishAt(50, createInput([valueAt(25, 75)]))).toEqual(
+      lateOutput,
+    );
+    memory?.forgetRuntime(owner.citizen!.id, RUNTIME_ID);
+    expect(await publishAt(55, createInput([valueAt(26, 76)]))).toEqual(
+      lateOutput,
+    );
     expect(counter.readCount).toBe(expectedReadCount);
 
     expect(await findCurrentStates()).toMatchObject([

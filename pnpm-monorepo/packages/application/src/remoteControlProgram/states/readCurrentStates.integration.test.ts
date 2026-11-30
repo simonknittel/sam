@@ -96,8 +96,8 @@ const read = (
   );
 
 /** The capability, the access and the heart rate or the class name of each entry */
-const summarize = (snapshots: Awaited<ReturnType<typeof read>>) =>
-  snapshots.map(({ ownerId, capabilityId, access, state }) => ({
+const summarize = ({ states }: Awaited<ReturnType<typeof read>>) =>
+  states.map(({ ownerId, capabilityId, access, state }) => ({
     ownerId,
     capabilityId,
     access,
@@ -147,9 +147,10 @@ test("gives the owner the newest own value of all runtimes, and no value for a c
     log: { info: vi.fn(), warn, error: vi.fn() },
   });
 
-  const snapshots = await read(owner, [ownerId], undefined, context);
+  const snapshot = await read(owner, [ownerId], undefined, context);
 
-  expect(snapshots).toEqual([
+  expect(snapshot.serverTime).toEqual(TEST_NOW);
+  expect(snapshot.states).toEqual([
     {
       ownerId,
       capabilityId: CapabilityId.PlayerVitals,

@@ -151,7 +151,19 @@ export const applyDeliveredCurrentStates = (
   return nextStore ?? store;
 };
 
-/** The age of the value on the clock of the browser, never below 0 */
+/**
+ * The time of SAM minus the clock of the browser. SAM reads its time between
+ * the request and the answer, thus the middle of the two times is the
+ * estimate. Its error is at most half of the round trip.
+ */
+export const getServerClockOffsetMilliseconds = (
+  serverTime: Date,
+  requestedAtMilliseconds: number,
+  answeredAtMilliseconds: number,
+) =>
+  serverTime.getTime() - (requestedAtMilliseconds + answeredAtMilliseconds) / 2;
+
+/** The age of the value at `now` (the time of SAM), never below 0 */
 export const getCurrentStateAgeMilliseconds = (
   state: CurrentState,
   now: Date,
