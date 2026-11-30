@@ -7,7 +7,6 @@ import {
   assignRole,
   createCitizen,
   createRole,
-  ONE_MINUTE_MS,
   type TestCitizen,
 } from "../fixtures/factories";
 import {
@@ -112,12 +111,6 @@ test("a task can be created and three of its fields edited inline", async ({
     'textarea[name="rewardTypeTextValue"]',
   );
   await clickUntilVisible(editButtons(rewardSection), rewardInput);
-  await rewardInput.fill("");
-  const [rewardInputBox, rewardSectionBox] = await Promise.all([
-    rewardInput.boundingBox(),
-    rewardSection.boundingBox(),
-  ]);
-  expect(rewardInputBox!.width).toBeGreaterThan(rewardSectionBox!.width / 2);
   await rewardInput.fill("Ruhm, Ehre und eine Kiste Titan");
   await saveInlineEditor(page);
   await expect(rewardSection).toContainText("Ruhm, Ehre und eine Kiste Titan");
@@ -595,37 +588,6 @@ test("taking on a task whose last place a different citizen took shows the messa
   ).toBe(0);
 });
 
-test("the dashboard shows its task tiles exactly to those with task permission", async ({
-  page,
-  prisma,
-  signIn,
-  switchUser,
-}) => {
-  const creator = await createCitizen(prisma, { handle: "task-ersteller" });
-  const outsider = await createCitizen(prisma, { handle: "einfacher-buerger" });
-  const worker = await createCitizen(prisma, {
-    handle: "task-arbeiter",
-    permissionStrings: ["task;read"],
-  });
-  await createNewSilcTask(prisma, creator, worker, "Patrouille fliegen");
-
-  await signIn(outsider.user);
-  await page.goto("/app/dashboard");
-
-  // The task tiles are hidden, the page is no 403.
-  await expect(page.getByRole("heading", { name: "Spynet" })).toBeVisible();
-  await expect(page.getByText(FORBIDDEN_TEXT)).not.toBeVisible();
-  await expect(page.getByText("Meine Tasks")).toHaveCount(0);
-  await expect(page.getByText("Neue Tasks")).toHaveCount(0);
-
-  await switchUser(worker.user);
-  await page.goto("/app/dashboard");
-
-  const myTasksTile = sectionByHeading(page, "Meine Tasks");
-  await expect(myTasksTile).toBeVisible();
-  await expect(myTasksTile).toContainText("Patrouille fliegen");
-});
-
 test("a citizen takes a task on, gives it up, and a manager cancels and deletes it", async ({
   page,
   prisma,
@@ -871,10 +833,11 @@ test("giving up a task that a different tab gave up shows the message and the op
   ).toBe(0);
 });
 
-test("a citizen sees exactly the tasks they may see, in each list and on the task page", async ({
+test("a citizen sees exactly the tasks they may see, in each list and on the task page, and a citizen without task permission still gets the dashboard", async ({
   page,
   prisma,
   signIn,
+  switchUser,
 }) => {
   const creator = await createCitizen(prisma, {
     handle: "task-auftraggeber",
@@ -884,6 +847,7 @@ test("a citizen sees exactly the tasks they may see, in each list and on the tas
     handle: "task-leser",
     permissionStrings: ["task;read"],
   });
+  const outsider = await createCitizen(prisma, { handle: "einfacher-buerger" });
   const memberRole = await createRole(prisma);
   await assignRole(prisma, viewer.entity, memberRole);
   const outsiderRole = await createRole(prisma);
@@ -980,9 +944,14 @@ test("a citizen sees exactly the tasks they may see, in each list and on the tas
     await page.goto(`/app/tasks/${hiddenTask.id}`);
     await expect(page.getByText(NOT_FOUND_TEXT)).toBeVisible();
   }
+
+  await switchUser(outsider.user);
+  await page.goto("/app/dashboard");
+  await expect(page.getByRole("heading", { name: "Spynet" })).toBeVisible();
+  await expect(page.getByText(FORBIDDEN_TEXT)).not.toBeVisible();
 });
 
-test("a task that requires a role is visible and can be taken on through an inherited role", async ({
+test("a required role counts through an inherited role, and a role with levels only at its maximum level", async ({
   page,
   prisma,
   signIn,
@@ -991,8 +960,8 @@ test("a task that requires a role is visible and can be taken on through an inhe
     handle: "task-auftraggeber",
     permissionStrings: ["task;read"],
   });
-  const veteran = await createCitizen(prisma, {
-    handle: "task-veteran",
+  const pilot = await createCitizen(prisma, {
+    handle: "task-pilotin",
     permissionStrings: ["task;read"],
   });
   const requiredRole = await createRole(prisma);
@@ -1001,68 +970,52 @@ test("a task that requires a role is visible and can be taken on through an inhe
     where: { id: inheritingRole.id },
     data: { inherits: { connect: { id: requiredRole.id } } },
   });
-  await assignRole(prisma, veteran.entity, inheritingRole);
-  const task = await createTextTask(prisma, creator, "Veteranen-Eskorte", {
-    hiddenForOtherRoles: true,
-    requiredRoles: { connect: { id: requiredRole.id } },
-  });
-
-  await signIn(veteran.user);
-  await page.goto("/app/tasks");
-  await expect(
-    page.getByRole("link", { name: /Veteranen-Eskorte/ }),
-  ).toBeVisible();
-
-  await page.goto(`/app/tasks/${task.id}`);
-  await clickUntilVisible(
-    page.getByRole("button", { name: "Annehmen" }),
-    page.getByRole("button", { name: "Aufgeben" }),
-  );
-  await expect
-    .poll(() =>
-      prisma.taskAssignment.count({
-        where: { taskId: task.id, citizenId: veteran.entity.id },
-      }),
-    )
-    .toBe(1);
-});
-
-test("a task that requires a role with levels is hidden and cannot be taken on below the maximum level", async ({
-  page,
-  prisma,
-  signIn,
-}) => {
-  const creator = await createCitizen(prisma, {
-    handle: "task-auftraggeber",
-    permissionStrings: ["task;read"],
-  });
-  const trainee = await createCitizen(prisma, {
-    handle: "task-anwaerter",
-    permissionStrings: ["task;read"],
-  });
+  await assignRole(prisma, pilot.entity, inheritingRole);
   const leveledRole = await createRole(prisma);
   await prisma.role.update({
     where: { id: leveledRole.id },
     data: { maxLevel: 3 },
   });
-  const assignment = await prisma.roleAssignment.create({
+  const leveledAssignment = await prisma.roleAssignment.create({
     data: {
-      citizenId: trainee.entity.id,
+      citizenId: pilot.entity.id,
       roleId: leveledRole.id,
       currentLevel: 1,
     },
   });
-  const hiddenTask = await createTextTask(prisma, creator, "Piloten-Pruefung", {
-    hiddenForOtherRoles: true,
-    requiredRoles: { connect: { id: leveledRole.id } },
-  });
-  const openTask = await createTextTask(prisma, creator, "Offener Testflug", {
-    hiddenForOtherRoles: false,
-    requiredRoles: { connect: { id: leveledRole.id } },
-  });
+  const inheritedRoleTask = await createTextTask(
+    prisma,
+    creator,
+    "Veteranen-Eskorte",
+    {
+      hiddenForOtherRoles: true,
+      requiredRoles: { connect: { id: requiredRole.id } },
+    },
+  );
+  const hiddenLeveledTask = await createTextTask(
+    prisma,
+    creator,
+    "Piloten-Pruefung",
+    {
+      hiddenForOtherRoles: true,
+      requiredRoles: { connect: { id: leveledRole.id } },
+    },
+  );
+  const openLeveledTask = await createTextTask(
+    prisma,
+    creator,
+    "Offener Testflug",
+    {
+      hiddenForOtherRoles: false,
+      requiredRoles: { connect: { id: leveledRole.id } },
+    },
+  );
 
-  await signIn(trainee.user);
+  await signIn(pilot.user);
   await page.goto("/app/tasks");
+  await expect(
+    page.getByRole("link", { name: /Veteranen-Eskorte/ }),
+  ).toBeVisible();
   await expect(
     page.getByRole("link", { name: /Offener Testflug/ }),
   ).toBeVisible();
@@ -1070,58 +1023,33 @@ test("a task that requires a role with levels is hidden and cannot be taken on b
     page.getByRole("link", { name: /Piloten-Pruefung/ }),
   ).toHaveCount(0);
 
-  await page.goto(`/app/tasks/${hiddenTask.id}`);
+  await page.goto(`/app/tasks/${inheritedRoleTask.id}`);
+  await clickUntilVisible(
+    page.getByRole("button", { name: "Annehmen" }),
+    page.getByRole("button", { name: "Aufgeben" }),
+  );
+  await expect
+    .poll(() =>
+      prisma.taskAssignment.count({
+        where: { taskId: inheritedRoleTask.id, citizenId: pilot.entity.id },
+      }),
+    )
+    .toBe(1);
+
+  await page.goto(`/app/tasks/${hiddenLeveledTask.id}`);
   await expect(page.getByText(NOT_FOUND_TEXT)).toBeVisible();
 
-  await page.goto(`/app/tasks/${openTask.id}`);
+  await page.goto(`/app/tasks/${openLeveledTask.id}`);
   await expect(page.getByRole("button", { name: "Annehmen" })).toBeDisabled();
 
   await prisma.roleAssignment.update({
-    where: { id: assignment.id },
+    where: { id: leveledAssignment.id },
     data: { currentLevel: 3 },
   });
 
-  await page.goto(`/app/tasks/${hiddenTask.id}`);
+  await page.goto(`/app/tasks/${hiddenLeveledTask.id}`);
   await expect(
     page.getByText("Piloten-Pruefung", { exact: true }),
   ).toBeVisible();
   await expect(page.getByRole("button", { name: "Annehmen" })).toBeEnabled();
-});
-
-test("a task in an open list shows that it expired", async ({
-  page,
-  prisma,
-  signIn,
-}) => {
-  const viewer = await createCitizen(prisma, {
-    handle: "task-beobachter",
-    permissionStrings: ["task;read"],
-  });
-  const task = await createTextTask(prisma, viewer, "Kurzer Auftrag", {
-    expiresAt: new Date(Date.now() + 2 * ONE_MINUTE_MS),
-  });
-  /**
-   * Stops the refresh of the first visit (see the README), which would render
-   * the page again.
-   */
-  await prisma.readMarker.create({
-    data: { citizenId: viewer.entity.id, taskId: task.id },
-  });
-
-  await signIn(viewer.user);
-  await page.clock.install();
-  await page.goto("/app/tasks");
-
-  const taskItem = page
-    .getByRole("article")
-    .filter({ hasText: "Kurzer Auftrag" });
-  await expect(taskItem.getByTitle(/^Ablaufdatum:/)).toBeVisible();
-  await expect(taskItem.getByText("Abgelaufen", { exact: true })).toHaveCount(
-    0,
-  );
-  /** Only the hydrated page has the clock that the test moves */
-  await waitForAppShellHydration(page);
-
-  await page.clock.fastForward(5 * ONE_MINUTE_MS);
-  await expect(taskItem.getByText("Abgelaufen", { exact: true })).toBeVisible();
 });

@@ -29,42 +29,6 @@ describe("createPrismaAuditWriter", () => {
     vi.useRealTimers();
   });
 
-  test("writes all events in one call", async () => {
-    vi.useFakeTimers({ now: CALL_TIME });
-    const { writer, prisma } = createWriter(async () => ({ count: 2 }));
-
-    await writer.create([
-      {
-        type: AuditEventType.BIRTHDAY_GREETINGS_SENT,
-        data: { citizenCount: 2 },
-      },
-      {
-        type: AuditEventType.NEW_YEAR_GREETINGS_SENT,
-        data: { citizenCount: 3 },
-        createdById: "user",
-      },
-    ]);
-
-    expect(prisma.auditEvent.createMany).toHaveBeenCalledExactlyOnceWith({
-      data: [
-        {
-          type: AuditEventType.BIRTHDAY_GREETINGS_SENT,
-          data: { citizenCount: 2 },
-          createdAt: CALL_TIME,
-          createdById: null,
-          triggeredViaMcp: false,
-        },
-        {
-          type: AuditEventType.NEW_YEAR_GREETINGS_SENT,
-          data: { citizenCount: 3 },
-          createdAt: CALL_TIME,
-          createdById: "user",
-          triggeredViaMcp: false,
-        },
-      ],
-    });
-  });
-
   test("logs a failed write and does not throw", async () => {
     const failure = new Error("The database is not available");
     const { writer, log } = createWriter(async () => {

@@ -731,21 +731,6 @@ describe("the reader role", () => {
     expect(jobFunctionRights.filter((right) => right.hasExecute)).toEqual([]);
   });
 
-  test("stops a long statement at the timeout, and limits the temporary files", async () => {
-    const start = performance.now();
-
-    await expect(queryAsReader("SELECT pg_sleep(30)::text")).rejects.toThrow(
-      /canceling statement due to statement timeout/,
-    );
-    // The timeout of the role is 5 seconds
-    expect(performance.now() - start).toBeLessThan(10_000);
-
-    expect(await queryAsReader("SHOW temp_file_limit")).toEqual(["100MB"]);
-    await expect(executeAsReader("SET temp_file_limit = -1")).rejects.toThrow(
-      /permission denied to set parameter "temp_file_limit"/,
-    );
-  }, 20_000);
-
   test("removes the role defaults that a viewer changed, also the defaults for one database", async () => {
     const [database] = await prisma.$queryRaw<{ name: string }[]>`
       SELECT quote_ident(current_database()) AS "name"

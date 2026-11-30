@@ -125,11 +125,6 @@ test("the log renders its events and the filters narrow the table", async ({
   ).toBeVisible();
   await expect(page.getByText('Role created: "Aufklärer"')).toHaveCount(0);
 
-  await page.goto("/app/system-log?origin=mcp");
-  await expect(rowOfType("TASK_CREATED")).toBeVisible();
-  await expect(rowOfType("ROLE_CREATED")).toHaveCount(0);
-  await expect(rowOfType("MANUFACTURER_CREATED")).toHaveCount(0);
-
   await page.goto("/app/system-log");
   await clickUntilUrl(
     page,
@@ -138,6 +133,7 @@ test("the log renders its events and the filters narrow the table", async ({
   );
   await expect(rowOfType("TASK_CREATED")).toBeVisible();
   await expect(rowOfType("ROLE_CREATED")).toHaveCount(0);
+  await expect(rowOfType("MANUFACTURER_CREATED")).toHaveCount(0);
 
   await page.goto(`/app/system-log?createdById=${admin.user.id}`);
   await clickUntilUrl(

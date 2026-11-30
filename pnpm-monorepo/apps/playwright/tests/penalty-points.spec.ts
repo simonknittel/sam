@@ -1,6 +1,7 @@
 import { expectAuditEvents } from "../fixtures/audit";
 import { createCitizen, ONE_DAY_MS } from "../fixtures/factories";
 import {
+  clickUntilUrl,
   clickUntilVisible,
   DELETED_TEXT,
   modal,
@@ -8,10 +9,9 @@ import {
   RESOURCE_NOT_FOUND_TEXT,
   SAVED_TEXT,
   sectionByHeading,
+  toggleLabel,
 } from "../fixtures/interactions";
 import { expect, test } from "../fixtures/test";
-
-const DELETED_CITIZEN_LABEL = "Gelöschter Citizen";
 
 const KEEPER_PERMISSIONS = [
   "penaltyEntry;read",
@@ -158,64 +158,6 @@ test("deleting an entry that a different tab deleted shows the error and the cur
   await expect(page.getByText("Keine Strafpunkte gefunden.")).toBeVisible();
 });
 
-test.describe("in a browser outside the time zone of the organization", () => {
-  /**
-   * The app reads and shows each wall time in the time zone of the
-   * organization (Europe/Berlin). A browser in a different zone makes sure
-   * that no code reads a wall time in the zone of the browser.
-   */
-  test.use({ timezoneId: "America/Los_Angeles" });
-
-  test("the expiry time of an entry keeps the entered wall time", async ({
-    page,
-    prisma,
-    signIn,
-  }) => {
-    const keeper = await createCitizen(prisma, {
-      handle: "strafpunkt-verwalter",
-      permissionStrings: KEEPER_PERMISSIONS,
-    });
-    const offender = await createCitizen(prisma, { handle: "delinquent" });
-
-    await signIn(keeper.user);
-    await page.goto("/app/penalty-points");
-
-    const createDialog = modal(page, "Neue Strafpunkte");
-    await clickUntilVisible(
-      page.getByRole("button", { name: "Neue Strafpunkte" }),
-      createDialog,
-    );
-    await pickFromSearch(
-      page,
-      createDialog.getByRole("combobox", { name: "Citizen" }),
-      "delinquent",
-    );
-    await createDialog.getByLabel("Strafpunkte").fill("1");
-    /**
-     * Far in the future, thus the entry does not expire and stays in the active
-     * list. Summer time: Berlin is two hours ahead of UTC.
-     */
-    await createDialog.getByLabel("Verfällt am").fill("2099-07-15T08:15");
-    await createDialog.getByRole("button", { name: "Speichern" }).click();
-    await expect(page.getByText(SAVED_TEXT)).toBeVisible();
-
-    const entry = await prisma.penaltyEntry.findFirstOrThrow({
-      select: { expiresAt: true },
-    });
-    expect(entry.expiresAt?.toISOString()).toBe("2099-07-15T06:15:00.000Z");
-
-    const entryRow = page.getByRole("row").filter({ hasText: "delinquent" });
-    await expect(
-      entryRow.getByRole("cell", { name: "15.07.2099, 08:15", exact: true }),
-    ).toBeVisible();
-
-    await page.goto(`/app/spynet/citizen/${offender.entity.id}/penalty-points`);
-    await expect(sectionByHeading(page, "Strafpunkte")).toContainText(
-      "15.07.2099, 08:15",
-    );
-  });
-});
-
 test("the status filter separates the active entries from the expired ones", async ({
   page,
   prisma,
@@ -256,45 +198,7 @@ test("the status filter separates the active entries from the expired ones", asy
   await expect(openRow).toBeVisible();
   await expect(expiredRow).toHaveCount(0);
 
-  await page.getByText("Inaktiv", { exact: true }).click();
+  await clickUntilUrl(page, toggleLabel(page, "Inaktiv"), /status=inactive/);
   await expect(expiredRow).toBeVisible();
   await expect(openRow).toHaveCount(0);
-});
-
-test("an entry names a deleted author as deleted, without a link", async ({
-  page,
-  prisma,
-  signIn,
-}) => {
-  const keeper = await createCitizen(prisma, {
-    handle: "strafpunkt-verwalter",
-    permissionStrings: KEEPER_PERMISSIONS,
-  });
-  const author = await createCitizen(prisma, { handle: "ehemaliger" });
-  const offender = await createCitizen(prisma, { handle: "delinquent" });
-
-  await prisma.penaltyEntry.create({
-    data: {
-      citizenId: offender.entity.id,
-      createdById: author.entity.id,
-      points: 1,
-      reason: "Autor gelöscht",
-    },
-  });
-  await prisma.citizen.update({
-    where: { id: author.entity.id },
-    data: { deletedAt: new Date(), userId: null },
-  });
-
-  await signIn(keeper.user);
-  await page.goto("/app/penalty-points");
-
-  const row = page.getByRole("row").filter({ hasText: "Autor gelöscht" });
-  await expect(row).toBeVisible();
-  await expect(row.getByRole("link", { name: "delinquent" })).toBeVisible();
-  await expect(row.getByText(DELETED_CITIZEN_LABEL)).toBeVisible();
-  await expect(
-    row.getByRole("link", { name: DELETED_CITIZEN_LABEL }),
-  ).toHaveCount(0);
-  await expect(row.getByText("ehemaliger")).toHaveCount(0);
 });

@@ -8,6 +8,7 @@ import {
 import {
   clickUntilVisible,
   dateParam,
+  FORBIDDEN_TEXT,
   modal,
   SAVED_TEXT,
   toggleLabel,
@@ -151,7 +152,7 @@ test("ending the collection phase debits every participant", async ({
   await expectAuditEvents(prisma, ["PROFIT_CYCLE_COLLECTION_ENDED"]);
 });
 
-test("a manager runs a cycle from its creation to a closed payout", async ({
+test("a manager runs a cycle from its creation to a closed payout, and a participant cannot open its management page", async ({
   page,
   prisma,
   signIn,
@@ -247,6 +248,9 @@ test("a manager runs a cycle from its creation to a closed payout", async ({
     });
 
   await switchUser(participant.user);
+  await page.goto(`/app/sincome/${cycle.id}/management`);
+  await expect(page.getByText(FORBIDDEN_TEXT)).toBeVisible();
+
   await page.goto(`/app/sincome/${cycle.id}`);
   await waitForAppShellHydration(page);
   await expect(page.getByText("Zustimmung ausstehend")).toBeVisible();

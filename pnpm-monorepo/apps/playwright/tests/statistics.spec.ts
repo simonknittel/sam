@@ -135,7 +135,7 @@ test("the statistics page shows the dashboard and signs a new token after the ex
   expect(frameRequestCount()).toBe(2);
 });
 
-test("the frame of the statistics page keeps its token when a different action renders the page again", async ({
+test("the frame keeps its token when a different action renders the page again, and the reload button shows only the token of its own render", async ({
   page,
   prisma,
   signIn,

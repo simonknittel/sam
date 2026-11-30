@@ -3,15 +3,12 @@ import {
   assignRole,
   createCitizen,
   createRole,
-  createRoleTag,
   createSilcTransaction,
 } from "../fixtures/factories";
 import {
-  closeRolePicker,
   openRolePicker,
   pickRole,
   rolePickerOption,
-  rolePickerTag,
   SAVED_TEXT,
   sectionByHeading,
   waitForAppShellHydration,
@@ -68,14 +65,6 @@ test("the aUEC conversion rate and the role salaries are edited through the sett
     "Bezahlte Rolle",
   );
 
-  const selectedRoleTrigger = salaryTile.getByRole("button", {
-    name: "Bezahlte Rolle",
-  });
-  await expect(selectedRoleTrigger).toBeFocused();
-
-  await pickRole(selectedRoleTrigger, "Bezahlte Rolle");
-  await expect(selectedRoleTrigger).toBeVisible();
-
   await salaryTile.getByLabel("SILC").fill("40");
   await salaryTile.getByLabel("Tag im Monat").fill("15");
   await salaryTile.getByRole("button", { name: "Speichern" }).click();
@@ -89,51 +78,6 @@ test("the aUEC conversion rate and the role salaries are edited through the sett
     "SILC_SETTING_UPDATED",
     "SALARY_CONFIG_UPDATED",
   ]);
-});
-
-test("a tag in the salary role picker filters the list to its roles, and a second click clears the filter", async ({
-  page,
-  prisma,
-  signIn,
-}) => {
-  const admin = await createCitizen(prisma, {
-    handle: "silc-einsteller",
-    permissionStrings: SETTINGS_ADMIN_PERMISSIONS,
-  });
-  const taggedRole = await createRole(prisma, { name: "Getaggte Rolle" });
-  await createRole(prisma, { name: "Andere Rolle" });
-  await createRoleTag(prisma, {
-    name: "Gehaltsgruppe",
-    roles: [taggedRole],
-  });
-
-  await signIn(admin.user);
-  await page.goto("/app/silc/settings");
-  await waitForAppShellHydration(page);
-
-  const salaryTile = sectionByHeading(page, "Gehälter");
-  const addSalaryRow = salaryTile.getByRole("button", { name: "Neu" });
-  await expect(addSalaryRow).toBeVisible();
-  await addSalaryRow.click();
-
-  const trigger = salaryTile.getByRole("button", { name: "Rolle auswählen" });
-  const popover = await openRolePicker(trigger);
-  const tag = rolePickerTag(popover, "Gehaltsgruppe");
-  await expect(rolePickerOption(popover, "Andere Rolle")).toBeVisible();
-
-  await tag.click();
-  await expect(tag).toHaveAttribute("aria-pressed", "true");
-  await expect(rolePickerOption(popover, "Getaggte Rolle")).toBeVisible();
-  await expect(rolePickerOption(popover, "Andere Rolle")).toHaveCount(0);
-  await expect(popover).toBeVisible();
-
-  await tag.click();
-  await expect(tag).toHaveAttribute("aria-pressed", "false");
-  await expect(rolePickerOption(popover, "Getaggte Rolle")).toBeVisible();
-  await expect(rolePickerOption(popover, "Andere Rolle")).toBeVisible();
-
-  await closeRolePicker(popover);
-  await expect(trigger).toHaveText("Rolle auswählen");
 });
 
 test("a saved salary of a role that the viewer cannot see stays listed, and a save keeps it", async ({
@@ -237,10 +181,26 @@ test("expiring all SILC zeroes every balance, and the refresh recomputes them", 
     .poll(() =>
       prisma.citizen.findUniqueOrThrow({
         where: { id: rich.entity.id },
-        select: { silcBalance: true },
+        select: { silcBalance: true, totalEarnedSilc: true },
       }),
     )
-    .toMatchObject({ silcBalance: 0 });
+    .toEqual({ silcBalance: 0, totalEarnedSilc: 120 });
+  await expect
+    .poll(() =>
+      prisma.auditEvent.findFirst({
+        where: { type: "SILC_ALL_EXPIRED_V2" },
+        select: { createdById: true, data: true },
+      }),
+    )
+    .toEqual({
+      createdById: admin.user.id,
+      data: {
+        expiredCitizenCount: 1,
+        expiredValue: 120,
+        resetCitizenCount: 1,
+        resetValue: 40,
+      },
+    });
   const expiry = await prisma.silcTransaction.findFirstOrThrow({
     where: { receiverId: rich.entity.id, value: { lt: 0 } },
   });

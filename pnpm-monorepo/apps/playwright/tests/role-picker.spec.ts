@@ -223,7 +223,7 @@ test("the role picker works with the keyboard and gives the focus back to its tr
   expect(await readHumanResourcesRoleIds(prisma)).toEqual([pilot.id]);
 });
 
-test("a required role picker stops the submit of its form without a role and shows why", async ({
+test("a required single role picker stops the submit of its form without a role and shows why, and a pick gives the focus back and keeps a role that is picked again", async ({
   page,
   prisma,
   signIn,
@@ -259,6 +259,13 @@ test("a required role picker stops the submit of its form without a role and sho
 
   await pickRole(trigger, "Bezahlte Rolle");
   await expect(requiredText).not.toBeVisible();
+  const selectedRoleTrigger = salaryTile.getByRole("button", {
+    name: "Bezahlte Rolle",
+  });
+  await expect(selectedRoleTrigger).toBeFocused();
+
+  await pickRole(selectedRoleTrigger, "Bezahlte Rolle");
+  await expect(selectedRoleTrigger).toBeVisible();
   await salaryTile.getByRole("button", { name: "Speichern" }).click();
   await expect
     .poll(() => prisma.silcRoleSalary.count({ where: { value: 40 } }))

@@ -128,3 +128,42 @@ test("only a creator of new SILC can change the repetitions of a task with new S
     }),
   ).toEqual({ repeatable: 1_000 });
 });
+
+test("an assignee cannot credit a citizen who is not an assignee, nor complete a task without self-completion, and the ledger stays empty", async () => {
+  const { assignee, task } = await createNewSilcTask();
+  const stranger = await prisma.citizen.create({
+    data: { handle: "fremder" },
+  });
+  const { context } = createTestApplicationContext();
+  const actor = createTestActor({
+    userId: "assignee",
+    citizen: assignee,
+    permissionStrings: ["task;read"],
+  });
+
+  await expect(
+    completeTask(context, actor, {
+      task_id: task.id,
+      completionist_ids: [assignee.id, stranger.id],
+    }),
+  ).rejects.toThrow(ForbiddenError);
+
+  await prisma.task.update({
+    where: { id: task.id },
+    data: { canSelfComplete: false },
+  });
+  await expect(
+    completeTask(context, actor, {
+      task_id: task.id,
+      completionist_ids: [assignee.id],
+    }),
+  ).rejects.toThrow(ForbiddenError);
+
+  expect(await prisma.silcTransaction.count()).toBe(0);
+  expect(
+    await prisma.task.findUniqueOrThrow({
+      where: { id: task.id },
+      select: { completedAt: true },
+    }),
+  ).toEqual({ completedAt: null });
+});

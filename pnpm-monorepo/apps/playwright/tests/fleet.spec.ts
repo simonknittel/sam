@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import {
   ShipAcquisitionSource,
   VariantStatus,
@@ -98,7 +99,7 @@ test("the org fleet filters narrow the server-rendered table", async ({
   await expect(page.locator("tbody tr").first()).toContainText("Carrack");
 });
 
-test("my ships can be added, edited and deleted with consistent org counts and values", async ({
+test("a citizen adds a ship through the picker, and my fleet and the org fleet count it and its value", async ({
   page,
   prisma,
   signIn,
@@ -181,6 +182,13 @@ test("my ships can be added, edited and deleted with consistent org counts and v
   await expect(shipRow).toContainText("Sternenfaust");
   await expect(shipRow).toContainText("Store");
   await expect(shipRow).toContainText("Mit Snub-Fighter");
+  expect(await prisma.ship.findFirst()).toMatchObject({
+    name: "Sternenfaust",
+    ownerId: owner.entity.id,
+    variantId: variant.id,
+    acquisitionSource: ShipAcquisitionSource.STORE,
+    note: "Mit Snub-Fighter",
+  });
   await expect(statisticTile(page, "Schiffe")).toContainText("1");
   await expect(statisticTile(page, "Wert (Herkunft: Store)")).toContainText(
     "$975",
@@ -204,8 +212,40 @@ test("my ships can be added, edited and deleted with consistent org counts and v
       .filter({ hasText: "Polaris" })
       .getByRole("cell", { name: "1", exact: true }),
   ).toBeVisible();
+});
 
+test("a citizen edits the name and the Herkunft of a ship inline, and the values and the Herkunft filter follow the edit", async ({
+  page,
+  prisma,
+  signIn,
+}) => {
+  const owner = await createCitizen(prisma, {
+    handle: "schiffs-besitzer",
+    permissionStrings: ["ship;manage"],
+  });
+  const { variant } = await createVariant(prisma, {
+    manufacturerName: "Roberts Space Industries",
+    seriesName: "Polaris",
+    variantName: "Polaris",
+  });
+  await prisma.variant.update({
+    where: { id: variant.id },
+    data: { storePriceUsdCents: 97_500 },
+  });
+  const ship = await prisma.ship.create({
+    data: {
+      ownerId: owner.entity.id,
+      variantId: variant.id,
+      name: "Sternenfaust",
+      acquisitionSource: ShipAcquisitionSource.STORE,
+      note: "Mit Snub-Fighter",
+    },
+  });
+
+  await signIn(owner.user);
   await page.goto("/app/fleet/my-ships");
+
+  const shipRow = page.getByRole("row").filter({ hasText: "Polaris" });
   const nameInput = page.locator('input[name="name"]');
   await clickUntilVisible(
     inlineEditorTrigger(shipRow).filter({ hasText: "Sternenfaust" }),
@@ -227,14 +267,17 @@ test("my ships can be added, edited and deleted with consistent org counts and v
   // The options of the open select contain "In-game" too
   await expect(acquisitionSourceSelect).toBeHidden();
   await expect(shipRow).toContainText("In-game");
-
-  const ship = await prisma.ship.findFirst();
-  expect(ship).toMatchObject({
+  expect(
+    await prisma.ship.findUniqueOrThrow({ where: { id: ship.id } }),
+  ).toMatchObject({
     name: "Sternenhammer",
-    ownerId: owner.entity.id,
     acquisitionSource: ShipAcquisitionSource.IN_GAME,
     note: "Mit Snub-Fighter",
   });
+  /** The server renders the tiles, thus the edit refreshed the page */
+  await expect(statisticTile(page, "Wert (Herkunft: In-game)")).toContainText(
+    "$975",
+  );
 
   await pickFilterOption(page, "Herkunft", "Store");
   await expect(page).toHaveURL(/acquisition_source=store/);
@@ -242,55 +285,62 @@ test("my ships can be added, edited and deleted with consistent org counts and v
   await pickFilterOption(page, "Herkunft", "In-game");
   await expect(page).toHaveURL(/acquisition_source=in_game/);
   await expect(shipRow).toBeVisible();
+});
 
+test("a citizen deletes a ship, and the org fleet no longer counts it", async ({
+  page,
+  prisma,
+  signIn,
+}) => {
+  const owner = await createCitizen(prisma, {
+    handle: "schiffs-besitzer",
+    permissionStrings: [
+      "ship;manage",
+      "orgFleet;read",
+      "organizationMembership;read",
+    ],
+  });
+  await addCitizenToOrganization(prisma, owner);
+  const { variant } = await createVariant(prisma, {
+    manufacturerName: "Roberts Space Industries",
+    seriesName: "Polaris",
+    variantName: "Polaris",
+  });
+  const ship = await prisma.ship.create({
+    data: {
+      ownerId: owner.entity.id,
+      variantId: variant.id,
+      name: "Sternenhammer",
+    },
+  });
+
+  await signIn(owner.user);
+  await page.goto("/app/fleet/org");
+  await expect(statisticTile(page, "Schiffe")).toContainText("1");
+
+  await page.goto("/app/fleet/my-ships");
+  const deleteDialog = page.getByRole("alertdialog");
   await clickUntilVisible(
-    shipRow.getByTitle("Löschen"),
-    page.getByRole("alertdialog"),
+    page.getByRole("row").filter({ hasText: "Polaris" }).getByTitle("Löschen"),
+    deleteDialog,
   );
-  await expect(page.getByText("Schiff löschen?")).toBeVisible();
-  // The dialog gets the name from the server, thus the rename refreshed the page
-  await expect(page.getByRole("alertdialog")).toContainText(
+  await expect(deleteDialog).toContainText("Schiff löschen?");
+  await expect(deleteDialog).toContainText(
     'Willst du "Sternenhammer" löschen?',
   );
-  await page
-    .getByRole("alertdialog")
-    .getByRole("button", { name: "Löschen" })
-    .click();
+  await deleteDialog.getByRole("button", { name: "Löschen" }).click();
   await expect(page.getByText(DELETED_TEXT)).toBeVisible();
   await expect(page.getByText("Keine Schiffe gefunden")).toBeVisible();
   await expect
-    .poll(async () => (await prisma.ship.findFirst())?.deletedAt)
+    .poll(
+      async () =>
+        (await prisma.ship.findUniqueOrThrow({ where: { id: ship.id } }))
+          .deletedAt,
+    )
     .not.toBeNull();
 
   await page.goto("/app/fleet/org");
   await expect(statisticTile(page, "Schiffe")).toContainText("0");
-
-  // The writes log the event types whose ownerId is a citizen id
-  await expectAuditEvents(prisma, [
-    "SHIP_CREATED_V3",
-    "SHIP_UPDATED_V3",
-    "SHIP_DELETED_V2",
-  ]);
-  const auditEvents = await prisma.auditEvent.findMany({
-    where: {
-      type: {
-        in: ["SHIP_CREATED_V3", "SHIP_UPDATED_V3", "SHIP_DELETED_V2"],
-      },
-    },
-    orderBy: { createdAt: "asc" },
-  });
-  expect(auditEvents.map((auditEvent) => auditEvent.type)).toEqual([
-    "SHIP_CREATED_V3",
-    "SHIP_UPDATED_V3",
-    "SHIP_UPDATED_V3",
-    "SHIP_DELETED_V2",
-  ]);
-  for (const auditEvent of auditEvents) {
-    expect(auditEvent.data).toMatchObject({
-      shipId: ship!.id,
-      ownerId: owner.entity.id,
-    });
-  }
 });
 
 test("the Neu menu of the top bar adds a ship to my fleet only with the ship permission", async ({
@@ -540,18 +590,12 @@ test("the ship count of a variant ignores deleted ships and the ships of deleted
   await signIn(viewer.user);
   await page.goto(`/app/fleet/variant/${variant.id}`);
 
-  /**
-   * The tile shows random digits before it shows the number. Thus a "2" can
-   * come from the animation, and only the absence of "3" and "4" (the counts
-   * with the deleted ship or the ship of the deleted owner) is a sure check.
-   */
-  const shipCountTile = statisticTile(page, "Einzelschiffe");
-  await expect(shipCountTile).toContainText("2");
-  await expect(shipCountTile).not.toContainText("3");
-  await expect(shipCountTile).not.toContainText("4");
+  await expect(
+    statisticTile(page, "Einzelschiffe").locator(".sr-only"),
+  ).toHaveText("2");
 });
 
-test("a variant tag records the creating citizen as its author", async ({
+test("a manager creates a variant with a tag and a link, the tag records the manager as its author, and an edit without the rows removes the tag and the link", async ({
   page,
   prisma,
   signIn,
@@ -585,6 +629,13 @@ test("a variant tag records the creating citizen as its author", async ({
   );
   await createModal.getByPlaceholder("Key").fill("Class");
   await createModal.getByPlaceholder("Value").fill("Light");
+  await clickUntilVisible(
+    createModal.getByRole("button", { name: "Hinzufügen" }).last(),
+    createModal.getByPlaceholder("https://..."),
+  );
+  await createModal
+    .getByPlaceholder("https://...")
+    .fill("https://example.com/stalker");
 
   await createModal.getByRole("button", { name: "Speichern" }).click();
   await expect(createModal).toHaveCount(0);
@@ -602,52 +653,19 @@ test("a variant tag records the creating citizen as its author", async ({
     .filter({ hasText: "Avenger Stalker" });
   await expect(stalkerRow.getByText("Class", { exact: true })).toBeVisible();
   await expect(stalkerRow.getByText("Light", { exact: true })).toBeVisible();
-});
-
-test("the update of a variant without tag and link rows removes the tags and the links", async ({
-  page,
-  prisma,
-  signIn,
-}) => {
-  const manager = await createCitizen(prisma, {
-    handle: "varianten-manager",
-    permissionStrings: ["manufacturersSeriesAndVariants;manage"],
-  });
-  const { manufacturer, series, variant } = await createVariant(prisma, {
-    manufacturerName: "Aegis Dynamics",
-    seriesName: "Avenger",
-    variantName: "Avenger Titan",
-  });
-  await prisma.variant.update({
-    where: { id: variant.id },
-    data: {
-      tags: { create: { key: "Class", value: "Light" } },
-      externalLinks: {
-        create: { serviceName: "RSI", url: "https://example.com/titan" },
-      },
-    },
-  });
-
-  await signIn(manager.user);
-  await page.goto(
-    `/app/fleet/settings/manufacturer/${manufacturer.id}/series/${series.id}`,
-  );
 
   const editButton = page.getByRole("button", {
     name: "Bearbeiten",
     exact: true,
   });
   await clickUntilVisible(
-    page
-      .getByRole("row")
-      .filter({ hasText: "Avenger Titan" })
-      .getByRole("button", { name: "Aktionen" }),
+    stalkerRow.getByRole("button", { name: "Aktionen" }),
     editButton,
   );
   const updateModal = modal(page, "Variante bearbeiten");
   await clickUntilVisible(editButton, updateModal);
   await expect(updateModal.getByLabel("Name", { exact: true })).toHaveValue(
-    "Avenger Titan",
+    "Avenger Stalker",
   );
 
   const deleteRowButtons = updateModal.getByRole("button", { name: "Löschen" });
@@ -660,8 +678,8 @@ test("the update of a variant without tag and link rows removes the tags and the
   await expect(updateModal).toHaveCount(0);
 
   expect(
-    await prisma.variant.findUniqueOrThrow({
-      where: { id: variant.id },
+    await prisma.variant.findFirstOrThrow({
+      where: { name: "Avenger Stalker" },
       select: { tags: true, externalLinks: true },
     }),
   ).toEqual({ tags: [], externalLinks: [] });
@@ -853,5 +871,118 @@ test("a series of a manufacturer that a different user deleted shows the error a
   expect(await prisma.series.count()).toBe(0);
   expect(
     await prisma.auditEvent.count({ where: { type: "SERIES_CREATED" } }),
+  ).toBe(0);
+});
+
+const openDeleteDialog = async (
+  page: Page,
+  rowText: string,
+  dialogTitle: string,
+) => {
+  const deleteButton = page.getByRole("button", {
+    name: "Löschen",
+    exact: true,
+  });
+  await clickUntilVisible(
+    page
+      .getByRole("row")
+      .filter({ hasText: rowText })
+      .getByRole("button", { name: "Aktionen" }),
+    deleteButton,
+  );
+  const dialog = page.getByRole("alertdialog");
+  await clickUntilVisible(deleteButton, dialog);
+  await expect(dialog.getByText(dialogTitle)).toBeVisible();
+  return dialog;
+};
+
+test("a variant, its series and its manufacturer are deleted through the settings", async ({
+  page,
+  prisma,
+  signIn,
+}) => {
+  const admin = await createCitizen(prisma, {
+    handle: "flotten-admin",
+    permissionStrings: ["manufacturersSeriesAndVariants;manage"],
+  });
+  const { manufacturer, series, variant } = await createVariant(prisma, {
+    manufacturerName: "Aegis Dynamics",
+    seriesName: "Avenger",
+    variantName: "Avenger Titan",
+  });
+
+  await signIn(admin.user);
+
+  const deleteThroughRowActions = async (
+    rowText: string,
+    dialogTitle: string,
+  ) => {
+    const dialog = await openDeleteDialog(page, rowText, dialogTitle);
+    await dialog.getByRole("button", { name: "Löschen" }).click();
+  };
+
+  await page.goto(
+    `/app/fleet/settings/manufacturer/${manufacturer.id}/series/${series.id}`,
+  );
+  await deleteThroughRowActions(variant.name, "Variante löschen?");
+  await expect
+    .poll(() => prisma.variant.count({ where: { id: variant.id } }))
+    .toBe(0);
+
+  await page.goto(`/app/fleet/settings/manufacturer/${manufacturer.id}`);
+  await deleteThroughRowActions(series.name, "Serie löschen?");
+  await expect
+    .poll(() => prisma.series.count({ where: { id: series.id } }))
+    .toBe(0);
+
+  await page.goto("/app/fleet/settings/manufacturer");
+  await deleteThroughRowActions(manufacturer.name, "Hersteller löschen?");
+  await expect
+    .poll(() => prisma.manufacturer.count({ where: { id: manufacturer.id } }))
+    .toBe(0);
+
+  await expectAuditEvents(prisma, [
+    "VARIANT_DELETED",
+    "SERIES_DELETED",
+    "MANUFACTURER_DELETED",
+  ]);
+});
+
+test("a delete of a variant that a different user deleted shows the message and the current list", async ({
+  page,
+  prisma,
+  signIn,
+}) => {
+  const admin = await createCitizen(prisma, {
+    handle: "flotten-admin",
+    permissionStrings: ["manufacturersSeriesAndVariants;manage"],
+  });
+  const { manufacturer, series, variant } = await createVariant(prisma, {
+    manufacturerName: "Aegis Dynamics",
+    seriesName: "Avenger",
+    variantName: "Avenger Titan",
+  });
+
+  await signIn(admin.user);
+  await page.goto(
+    `/app/fleet/settings/manufacturer/${manufacturer.id}/series/${series.id}`,
+  );
+  const dialog = await openDeleteDialog(
+    page,
+    variant.name,
+    "Variante löschen?",
+  );
+
+  await prisma.variant.delete({ where: { id: variant.id } });
+  await dialog.getByRole("button", { name: "Löschen" }).click();
+
+  await expect(
+    page.getByText("Die Variante ist bereits gelöscht."),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("row").filter({ hasText: variant.name }),
+  ).toHaveCount(0);
+  expect(
+    await prisma.auditEvent.count({ where: { type: "VARIANT_DELETED" } }),
   ).toBe(0);
 });

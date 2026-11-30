@@ -6,8 +6,8 @@ import {
   clickUntilVisible,
   DELETED_TEXT,
   fillUntilValue,
-  fillUntilVisible,
   modal,
+  pickFilterOption,
   pickFromSearch,
   SAVED_TEXT,
   sectionByHeading,
@@ -25,7 +25,7 @@ const balancesTile = (page: Page) => sectionByHeading(page, "Übersicht");
 const balanceTableHandles = (page: Page) =>
   balancesTile(page).getByRole("table").getByRole("link");
 
-test("a transaction created through the UI updates balances and the system log", async ({
+test("a transaction created through the UI updates the balances table, its order and the system log", async ({
   page,
   prisma,
   signIn,
@@ -34,10 +34,21 @@ test("a transaction created through the UI updates balances and the system log",
     handle: "silc-verwalter",
     permissionStrings: [...SILC_ADMIN_PERMISSIONS, "systemLog;read"],
   });
+  const leader = await createCitizen(prisma, { handle: "silc-spitze" });
   const receiver = await createCitizen(prisma, { handle: "silc-empfaenger" });
+  await createSilcTransaction(prisma, {
+    receiverId: leader.entity.id,
+    value: 30,
+  });
+  await createSilcTransaction(prisma, {
+    receiverId: receiver.entity.id,
+    value: 10,
+  });
 
   await signIn(admin.user);
   await page.goto("/app/silc/dashboard");
+  const handles = balanceTableHandles(page);
+  await expect(handles).toHaveText(["silc-spitze", "silc-empfaenger"]);
 
   const createModal = modal(page, "Transaktion erstellen");
   await clickUntilVisible(
@@ -67,24 +78,23 @@ test("a transaction created through the UI updates balances and the system log",
   await expect(page.getByText(SAVED_TEXT)).toBeVisible();
   await expect(createModal).not.toBeVisible();
 
-  const balanceRow = page
-    .getByRole("row")
-    .filter({ hasText: "silc-empfaenger" });
-  await expect(balanceRow).toBeVisible();
-  await expect(balanceRow).toContainText("42");
+  await expect(handles).toHaveText(["silc-empfaenger", "silc-spitze"]);
+  await expect(
+    balancesTile(page).getByRole("row").filter({ hasText: "silc-empfaenger" }),
+  ).toContainText("52");
 
   const transaction = await prisma.silcTransaction.findFirst({
-    where: { receiverId: receiver.entity.id },
+    where: { receiverId: receiver.entity.id, value: 42 },
   });
   expect(transaction).toMatchObject({
-    value: 42,
     description: "Belohnung für den Testeinsatz",
+    createdById: admin.entity.id,
   });
   const receiverEntity = await prisma.citizen.findUnique({
     where: { id: receiver.entity.id },
   });
-  expect(receiverEntity?.silcBalance).toBe(42);
-  expect(receiverEntity?.totalEarnedSilc).toBe(42);
+  expect(receiverEntity?.silcBalance).toBe(52);
+  expect(receiverEntity?.totalEarnedSilc).toBe(52);
 
   await page.goto("/app/silc/transactions");
   const transactionRow = page
@@ -169,7 +179,7 @@ test('"Speichern und weitere Transaktion erstellen" keeps the modal open with a 
   expect(receiverEntity?.silcBalance).toBe(11);
 });
 
-test("deleting a transaction soft deletes it and reverts the balance", async ({
+test("an edit of a transaction recomputes the balance, and a delete soft deletes the transaction and reverts the balance", async ({
   page,
   prisma,
   signIn,
@@ -193,6 +203,44 @@ test("deleting a transaction soft deletes it and reverts the balance", async ({
     .getByRole("row")
     .filter({ hasText: "Fehlbuchung" });
   await expect(transactionRow).toBeVisible();
+
+  const editModal = modal(page, "Transaktion bearbeiten");
+  await clickUntilVisible(
+    transactionRow.getByRole("button", { name: "Transaktion bearbeiten" }),
+    editModal,
+  );
+  await fillUntilValue(editModal.getByLabel("Wert"), "17");
+  await editModal.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByText(SAVED_TEXT)).toBeVisible();
+  await expect(editModal).not.toBeVisible();
+  await expect(
+    transactionRow.getByRole("cell", { name: "17", exact: true }),
+  ).toBeVisible();
+  expect(
+    await prisma.citizen.findUniqueOrThrow({
+      where: { id: receiver.entity.id },
+      select: { silcBalance: true, totalEarnedSilc: true },
+    }),
+  ).toEqual({ silcBalance: 17, totalEarnedSilc: 17 });
+  await expect
+    .poll(() =>
+      prisma.auditEvent.findFirst({
+        where: { type: "SILC_TRANSACTION_UPDATED" },
+        select: { createdById: true, data: true },
+      }),
+    )
+    .toEqual({
+      createdById: admin.user.id,
+      data: {
+        transactionId: transaction.id,
+        previousValue: 42,
+        newValue: 17,
+        previousDescription: "Fehlbuchung",
+        newDescription: "Fehlbuchung",
+        receiverId: receiver.entity.id,
+      },
+    });
+
   await clickUntilVisible(
     transactionRow.getByTitle("Löschen"),
     page.getByRole("alertdialog"),
@@ -257,22 +305,17 @@ test("the sort in the sidebar orders the balances table", async ({
   await page.goto("/app/silc/dashboard");
 
   const handles = balanceTableHandles(page);
-  const sort = page.getByRole("combobox", { name: "Sortierung" });
 
-  const pickSort = async (label: string) => {
-    const option = page.getByRole("option", { name: label, exact: true });
-    await fillUntilVisible(sort, label, option);
-    await option.click();
-  };
-
-  await expect(sort).toHaveValue("Kontostand ↓");
+  await expect(page.getByRole("combobox", { name: "Sortierung" })).toHaveValue(
+    "Kontostand ↓",
+  );
   await expect(handles).toHaveText([
     "silc-bravo",
     "silc-charlie",
     "silc-alpha",
   ]);
 
-  await pickSort("Kontostand ↑");
+  await pickFilterOption(page, "Sortierung", "Kontostand ↑");
   await expect(page).toHaveURL(/sort=balance-asc/);
   await expect(handles).toHaveText([
     "silc-alpha",
@@ -280,63 +323,11 @@ test("the sort in the sidebar orders the balances table", async ({
     "silc-bravo",
   ]);
 
-  await pickSort("Citizen A - Z");
+  await pickFilterOption(page, "Sortierung", "Citizen A - Z");
   await expect(page).toHaveURL(/sort=handle-asc/);
   await expect(handles).toHaveText([
     "silc-alpha",
     "silc-bravo",
     "silc-charlie",
   ]);
-});
-
-test("a transaction updates the balances table that already shows rows", async ({
-  page,
-  prisma,
-  signIn,
-}) => {
-  const admin = await createCitizen(prisma, {
-    handle: "silc-verwalter",
-    permissionStrings: SILC_ADMIN_PERMISSIONS,
-  });
-  const leader = await createCitizen(prisma, { handle: "silc-spitze" });
-  const follower = await createCitizen(prisma, { handle: "silc-verfolger" });
-  await createSilcTransaction(prisma, {
-    receiverId: leader.entity.id,
-    value: 30,
-  });
-  await createSilcTransaction(prisma, {
-    receiverId: follower.entity.id,
-    value: 10,
-  });
-
-  await signIn(admin.user);
-  await page.goto("/app/silc/dashboard");
-
-  const handles = balanceTableHandles(page);
-  await expect(handles).toHaveText(["silc-spitze", "silc-verfolger"]);
-
-  const createModal = modal(page, "Transaktion erstellen");
-  await clickUntilVisible(
-    page.getByRole("button", { name: "Transaktion erstellen" }),
-    createModal,
-  );
-  await fillUntilValue(createModal.getByLabel("Wert"), "100");
-  await pickFromSearch(
-    page,
-    createModal.getByRole("combobox", { name: "Citizens" }),
-    "silc-verfolger",
-  );
-  await expect(
-    createModal.getByRole("link", { name: "silc-verfolger" }),
-  ).toBeVisible();
-  await expect(createModal.getByLabel("Wert")).toHaveValue("100");
-  await createModal
-    .getByRole("button", { name: "Speichern", exact: true })
-    .click();
-  await expect(page.getByText(SAVED_TEXT)).toBeVisible();
-
-  await expect(handles).toHaveText(["silc-verfolger", "silc-spitze"]);
-  await expect(
-    balancesTile(page).getByRole("row").filter({ hasText: "silc-verfolger" }),
-  ).toContainText("110");
 });
