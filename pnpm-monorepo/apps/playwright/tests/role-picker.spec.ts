@@ -231,11 +231,7 @@ test("a required single role picker stops the submit of its form without a role 
   await createRole(prisma, { name: "Bezahlte Rolle" });
   const admin = await createCitizen(prisma, {
     handle: "silc-einsteller",
-    permissionStrings: [
-      "silcSetting;manage",
-      "silcBalanceOfOtherCitizen;manage",
-      "otherRole;read;roleId=*",
-    ],
+    permissionStrings: ["silcSetting;manage", "otherRole;read;roleId=*"],
   });
 
   await signIn(admin.user);

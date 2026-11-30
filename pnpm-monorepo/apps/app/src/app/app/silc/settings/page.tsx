@@ -15,15 +15,18 @@ export default async function Page() {
   const authentication = await requireAuthenticationPage("/app/silc/settings");
   await authentication.authorizePage("silcSetting", "manage");
 
-  const silcBalanceOfOtherCitizenManage = await authentication.authorize(
-    "silcBalanceOfOtherCitizen",
-    "manage",
-  );
+  const [silcBalanceOfOtherCitizenRead, silcBalanceOfOtherCitizenManage] =
+    await Promise.all([
+      authentication.authorize("silcBalanceOfOtherCitizen", "read"),
+      authentication.authorize("silcBalanceOfOtherCitizen", "manage"),
+    ]);
 
   return (
     <div className="flex flex-col gap-4">
       <SuspenseWithErrorBoundaryTile>
-        <AuecConversionRateSetting />
+        <AuecConversionRateSetting
+          showTotalSilc={silcBalanceOfOtherCitizenRead}
+        />
       </SuspenseWithErrorBoundaryTile>
 
       <SuspenseWithErrorBoundaryTile>
