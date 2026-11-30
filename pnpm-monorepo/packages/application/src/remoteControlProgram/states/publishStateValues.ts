@@ -5,6 +5,7 @@ import {
   CAPABILITY_CATALOG,
   CapabilityId,
   CONNECTOR_CATALOG,
+  hasTrailingEntityId,
   isCapabilitySourceAnnounced,
   runtimeIdSchema,
   stateValuesContentSchema,
@@ -110,14 +111,6 @@ const findContentProblem = (
 };
 
 /**
- * An entity id of the game at the end of a name, for example
- * `AEGS_Tiburon_942389233209`. The entity ids of the recordings have 12
- * digits. A short number at the end can be a part of a name (for example an
- * index `_01` or a year), thus the rule needs 6 digits or more.
- */
-const TRAILING_ENTITY_ID = /_\d{6,}$/;
-
-/**
  * The desktop companion sends each value within seconds of its observation.
  * A time in the future or older than the stale time thus comes from a wrong
  * clock of the machine. The time goes into the range from the stale time to
@@ -141,18 +134,17 @@ const getObservedAt = (
   );
 
 /**
- * The desktop companion removes the entity ids (decision 40). This check
- * applies the rule also to a runtime that does not.
+ * The desktop companion removes the entity ids (decision 40, see
+ * `entityIdRule.ts` of the domain package). This check applies the rule also
+ * to a runtime that does not.
  */
 const hasEntityId = (stateValue: StateValue): boolean => {
   switch (stateValue.capability_id) {
     case CapabilityId.PlayerVitals:
-      return TRAILING_ENTITY_ID.test(stateValue.value.seat_name ?? "");
+      return hasTrailingEntityId(stateValue.value.seat_name ?? "");
 
     case CapabilityId.ShipStatus:
-      return TRAILING_ENTITY_ID.test(
-        stateValue.value.vehicle?.class_name ?? "",
-      );
+      return hasTrailingEntityId(stateValue.value.vehicle?.class_name ?? "");
 
     case CapabilityId.WalletBalance:
       return false;

@@ -34,6 +34,15 @@ The TypeScript side has no gRPC connector. Its test only checks that the expecte
 - `output`: the raw line after the rule.
 - `input_contains_ip_address`, `output_contains_ip_address`: the result of the check of the relay. The check is true when one of the expressions finds a match.
 
+## `entity-id-rule/`
+
+`cases.json` contains `cases`: names with and without an entity id of the game (see the rule of the entity ids in the [export of the shared definitions](../remote-control-program-definitions/README.md)). Each case has:
+
+- `description`
+- `name`: a seat name or a class name as the gRPC interface gives it.
+- `name_without_entity_id`: the name after the gRPC connector removed the match of the rule.
+- `contains_entity_id`: the result of the check of the relay for `name`.
+
 ## `log-file-header/`
 
 `cases.json` contains `cases`: the first lines of log files with the values of their header (see the header rule in the [export of the shared definitions](../remote-control-program-definitions/README.md)). Each case has:
