@@ -55,8 +55,8 @@ export type StateValuesRefusal =
 /** Why the relay ignored a value of an accepted message */
 export enum IgnoredStateValueReason {
   /**
-   * The current state of the runtime has a newer observation, for example
-   * after a late resend
+   * The current state of the runtime has the same or a newer observation,
+   * for example a resend after a lost `ack`
    */
   Outdated = "outdated",
   /** The seat name or the class name ends in an entity id of the game (decision 40) */
@@ -115,8 +115,9 @@ const findContentProblem = (
  * A time in the future or older than the stale time thus comes from a wrong
  * clock of the machine. The time goes into the range from the stale time to
  * the arrival: a machine with a late clock still uploads its states, and the
- * history gets no old time. The order of the times of one runtime stays the
- * same, thus a late resend of an older value is still outdated.
+ * history gets no old time. A time in the range does not move, thus a resend
+ * of the same or an older value is still outdated. Only with a wrong clock, a
+ * resend gets a newer moved time, and the relay accepts it again.
  */
 const getObservedAt = (
   reportedObservedAt: Date,
@@ -176,9 +177,12 @@ const refuse = (errorCode: StateValuesRefusal): PublishStateValuesOutput => ({
  * runtimes). The relay never changes or deletes a history row.
  *
  * A value changes nothing (`IgnoredStateValueReason`) when its seat name or
- * class name ends in an entity id, or when the current state of the runtime
- * has a newer observation (for example a late resend). The message is still
- * accepted: one `ack` cannot refuse one value of a message.
+ * class name ends in an entity id, or when its observation is not newer than
+ * the observation of the current state of the runtime (for example a resend
+ * after a lost `ack`). Thus a resend does not change the time of the arrival
+ * of an old value. The keep-alive of an unchanged value has a new
+ * observation. The message is still accepted: one `ack` cannot refuse one
+ * value of a message.
  *
  * The times of the current states come from `context.stateUploadMemory`.
  * Without the memory, and for the times that the memory does not have (for
@@ -277,7 +281,10 @@ export const publishStateValues = (
       const { capability_id: capabilityId } = stateValue;
       const times = timesByCapabilityId.get(capabilityId);
       const ownObservedAt = times?.observedAt ?? null;
-      if (ownObservedAt !== null && ownObservedAt > observedAt) {
+      if (
+        ownObservedAt !== null &&
+        ownObservedAt.getTime() >= observedAt.getTime()
+      ) {
         ignore(capabilityId, IgnoredStateValueReason.Outdated);
         return [];
       }

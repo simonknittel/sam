@@ -305,7 +305,7 @@ test.each([
     memoryKind: "without a memory",
     createMemory: () => null,
     // Each upload reads the current states
-    expectedReadCount: 6,
+    expectedReadCount: 8,
   },
   {
     memoryKind: "with the memory of the relay service",
@@ -353,6 +353,24 @@ test.each([
       historyCapabilityIds: [CapabilityId.PlayerVitals],
     });
 
+    // A resend after a lost `ack` has the same observation, thus it does not change the time of the arrival
+    expect(await publishAt(32, createInput([valueAt(30, 90)]))).toEqual({
+      result: AcknowledgementResult.Accepted,
+      states: [],
+      historyCapabilityIds: [],
+      ignoredValues: [
+        {
+          capabilityId: CapabilityId.PlayerVitals,
+          reason: IgnoredStateValueReason.Outdated,
+        },
+      ],
+    });
+    // The keep-alive of an unchanged value has a new observation
+    expect(await publishAt(34, createInput([valueAt(34, 90)]))).toMatchObject({
+      states: [{ value: { heart_rate: 90 } }],
+      ignoredValues: [],
+    });
+
     // A restart of the relay service empties the memory
     memory = createMemory();
 
@@ -388,6 +406,8 @@ test.each([
       {
         runtimeId: RUNTIME_ID,
         value: { heart_rate: 90 },
+        observedAt: getTimeAfterNow(34_000),
+        receivedAt: getTimeAfterNow(34_000),
         historyRecordedAt: getTimeAfterNow(30_000),
       },
       {
