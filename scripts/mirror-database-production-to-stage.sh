@@ -10,6 +10,7 @@ set -e
 # are not in the arguments of a process.
 export SOURCE_CONNECTION_STRING="$1"
 export TARGET_CONNECTION_STRING="$2"
+SCRIPT_DIRECTORY=$(cd "$(dirname "$0")" && pwd)
 
 # Same image as the psql service in compose.yml — keep the two in sync.
 # The container has no `~/.postgresql/root.crt`. Thus a connection with
@@ -17,12 +18,19 @@ export TARGET_CONNECTION_STRING="$2"
 # libpq refuses `sslrootcert=system` with a weaker `sslmode`, thus the restore
 # uses it only when the target connection string has `sslmode=verify-full`.
 # The production connection string always has it.
-# The dump leaves out the extension timescaledb. See docs/mirror-database.md,
-# also before the first hypertable.
+# The dump leaves out the extension timescaledb and the chunks of the
+# hypertables. drop-hypertables.sql drops the hypertables of the stage
+# database before the restore, and the statements of
+# print-hypertable-statements.sql make the hypertables again. See
+# docs/mirror-database.md.
 docker container run -it --rm --env SOURCE_CONNECTION_STRING --env TARGET_CONNECTION_STRING \
+	--volume "$SCRIPT_DIRECTORY:/scripts:ro" \
 	"timescale/timescaledb:2.32.1-pg18@sha256:70e6526ad8e31e3f4833f2c5863b50b92d7a6bee4d432ad1f660e2c6dd956d94" bash -c '
-	PGSSLROOTCERT=system pg_dump --dbname="$SOURCE_CONNECTION_STRING" --no-owner --no-privileges --no-acl --no-tablespaces --exclude-extension=timescaledb --format=custom --file dump &&
+	PGSSLROOTCERT=system psql --dbname="$SOURCE_CONNECTION_STRING" --no-psqlrc --quiet --tuples-only --no-align --set ON_ERROR_STOP=1 --file=/scripts/print-hypertable-statements.sql --output=hypertable-statements.sql &&
+	PGSSLROOTCERT=system pg_dump --dbname="$SOURCE_CONNECTION_STRING" --no-owner --no-privileges --no-acl --no-tablespaces --exclude-extension=timescaledb --exclude-schema=_timescaledb_internal --format=custom --file dump &&
 	case "$TARGET_CONNECTION_STRING" in *sslmode=verify-full*) export PGSSLROOTCERT=system ;; esac &&
-	pg_restore --dbname="$TARGET_CONNECTION_STRING" --no-owner --clean --if-exists dump'
+	psql --dbname="$TARGET_CONNECTION_STRING" --no-psqlrc --quiet --set ON_ERROR_STOP=1 --file=/scripts/drop-hypertables.sql &&
+	pg_restore --dbname="$TARGET_CONNECTION_STRING" --no-owner --clean --if-exists dump &&
+	psql --dbname="$TARGET_CONNECTION_STRING" --no-psqlrc --quiet --single-transaction --set ON_ERROR_STOP=1 --file=hypertable-statements.sql --output=/dev/null'
 
 echo "✅ Successfully mirrored database (production to stage)"
