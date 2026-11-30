@@ -69,7 +69,10 @@ const requireViewerAccess = (
  * observation applies (see "Capabilities" of
  * `docs/remote-control-program/README.md`: only the gRPC connector supplies
  * states, thus the priority of the connectors has one entry). A stale value
- * is in the snapshot: the consumer shows its age.
+ * is in the snapshot: the consumer shows its age. A current state of an
+ * older capability version gives no value: the relay accepts only the
+ * current version, thus such a state is from before the release of the
+ * current version.
  *
  * Register the watch leases before the read, thus no change falls between
  * the snapshot and the first delivery.

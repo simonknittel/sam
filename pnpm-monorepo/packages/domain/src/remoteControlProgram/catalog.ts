@@ -268,7 +268,10 @@ export const CONNECTOR_CATALOG: Readonly<
   },
   [ConnectorId.Grpc]: {
     id: ConnectorId.Grpc,
-    /** Version 2 keeps the entity ids of the game in the names (decision 40) */
+    /**
+     * Version 2 keeps the entity ids of the game in the names and supplies
+     * `vehicle.name` (decision 40)
+     */
     version: 2,
     capabilityIds: [
       CapabilityId.PlayerVitals,
