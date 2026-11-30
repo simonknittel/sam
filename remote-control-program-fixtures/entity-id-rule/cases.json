@@ -53,6 +53,18 @@
       "name": "Seat_Pilot_١٢٣٤٥٦",
       "name_without_entity_id": "Seat_Pilot_١٢٣٤٥٦",
       "contains_entity_id": false
+    },
+    {
+      "description": "Two entity ids at the end",
+      "name": "AEGS_Tiburon_SeatDashboard_Pilot_942389233278_942389233209",
+      "name_without_entity_id": "AEGS_Tiburon_SeatDashboard_Pilot",
+      "contains_entity_id": true
+    },
+    {
+      "description": "An entity id after an index: the index stays",
+      "name": "Seat_Turret_01_942389233278",
+      "name_without_entity_id": "Seat_Turret_01",
+      "contains_entity_id": true
     }
   ]
 }
