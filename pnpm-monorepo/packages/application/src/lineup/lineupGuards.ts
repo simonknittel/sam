@@ -68,6 +68,27 @@ export const requireManageableEventLineup = async (
   return event;
 };
 
+/** The read of a lineup with the checks of the lineup page */
+export const requireReadableEventLineup = async (
+  context: ApplicationContext,
+  actor: Actor,
+  eventId: string,
+) => {
+  requireLineupPermissions(actor);
+
+  const event = await context.prisma.event.findUnique({
+    where: { id: eventId, deletedAt: null },
+    select: LINEUP_EVENT_SELECT,
+  });
+  if (!event || !canActorSeeEvent(actor, event))
+    throw new NotFoundError(EventErrorMessage.NotFound);
+
+  if (!isLineupVisible(actor, event))
+    throw new ForbiddenError("The lineup of the event is not enabled");
+
+  return event;
+};
+
 /**
  * A position of an event template does not exist for the use cases: they
  * change only the lineups of events

@@ -15,7 +15,10 @@ import { idSchema } from "../pagination.js";
 import { withSpan } from "../withSpan.js";
 import { buildPositionCopiedAuditEvent } from "./lineupAuditEvents.js";
 import { clonePositions, findClonablePositions } from "./lineupClone.js";
-import { requireEditableLineupContainer } from "./lineupContainerGuard.js";
+import {
+  requireEditableLineupContainer,
+  requireReadableLineupContainer,
+} from "./lineupContainerGuard.js";
 import { LineupErrorMessage } from "./lineupErrors.js";
 import type { LineupCopyOutput } from "./lineupOutput.js";
 import { findLineupPosition } from "./lineupWrites.js";
@@ -33,6 +36,10 @@ export type PasteLineupPositionInput = z.infer<
 const isSameContainer = (first: EventContainer, second: EventContainer) =>
   first.kind === second.kind && first.id === second.id;
 
+/**
+ * The same access rule as `copyEventLineup()`: the actor reads the lineup of
+ * the source and manages the lineup of the target
+ */
 export const pasteLineupPosition = (
   context: ApplicationContext,
   actor: Actor,
@@ -44,15 +51,11 @@ export const pasteLineupPosition = (
       findLineupPosition(context, input.target_position_id),
     ]);
 
-    /**
-     * The source can be an event that ended: a copy from a past event into
-     * a new event is the usual case
-     */
-    const sourceColumns = await requireEditableLineupContainer(
+    /** The source needs only the read of its lineup, the target its management */
+    const sourceColumns = await requireReadableLineupContainer(
       context,
       actor,
       source.container,
-      { ignoreFreeze: true },
     );
     const targetColumns = await requireEditableLineupContainer(
       context,
