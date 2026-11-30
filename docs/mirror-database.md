@@ -22,32 +22,55 @@ The production-to-stage mirror copies the database without changes.
 - fish: `bwu && bw sync && ./scripts/mirror-database-production-to-stage.sh (bw get password "SAM (Prod) | PostgreSQL") (bw get password "SAM (develop) | PostgreSQL"); bw lock`
 - bash: `bwu && bw sync && ./scripts/mirror-database-production-to-stage.sh $(bw get password "SAM (Prod) | PostgreSQL") $(bw get password "SAM (develop) | PostgreSQL"); bw lock`
 
-## The extension TimescaleDB
+## The extension TimescaleDB and the hypertables
 
-The dumps of both scripts do not include the extension `timescaledb`
-(`pg_dump --exclude-extension=timescaledb`):
+The two scripts and the seed of a worktree stack in the `up.sh` script of the
+[run-app skill](../.agents/skills/run-app/SKILL.md) (a copy of the database of
+the main checkout) use the same procedure:
 
-- Only a superuser can drop or create the extension. The restore into the
-  stage database runs as the owner of that database, which is not a
-  superuser.
-- The target database has the extension already. The local database gets it
-  from the image of the `psql` service in [compose.yml](../compose.yml), and
-  the stage database from the setup of its server (see
-  [Test and Production](./setup-test-and-production.md#1-set-up-a-postgresql-database)).
+1. [print-hypertable-statements.sql](../scripts/print-hypertable-statements.sql)
+   reads the hypertables of the source database. It prints the statements
+   that make them again: the time dimension, the columnstore settings and the
+   columnstore policies. When the source uses a different feature of
+   TimescaleDB (for example a retention policy or a continuous aggregate),
+   the file stops the mirror before the restore. Then add the feature to the
+   file.
+2. The dump does not include the extension `timescaledb`
+   (`--exclude-extension=timescaledb`) and the chunks of the hypertables
+   (`--exclude-schema=_timescaledb_internal`). Thus the dump contains the
+   hypertables as tables without rows.
+3. Only the stage script:
+   [drop-hypertables.sql](../scripts/drop-hypertables.sql) drops the
+   hypertables of the stage database. `pg_restore --clean` cannot drop them.
+   The local script and the seed restore into an empty database.
+4. The restore makes the tables.
+5. The printed statements make the hypertables again, in one transaction.
+
+Results:
+
+- The history tables of the mirror have no rows (for example the history of
+  the states of the Remote Control Program). No UI shows the history.
+- The user of the restore owns the columnstore policies.
+- For each hypertable, the restore shows the warning
+  `column "id" should be used for segmenting or ordering`. The migrations
+  show the same warning.
+
+The scripts do not use the restore procedure of TimescaleDB
+(`timescaledb_pre_restore()`, a dump with the extension, and
+`timescaledb_post_restore()`):
+
+- The procedure needs a superuser. The restore into the stage database runs
+  as the owner of that database, which is not a superuser. Only a superuser
+  can drop or create the extension, change the setting
+  `timescaledb.restoring` and write the catalog of TimescaleDB.
+- The procedure needs the same version of TimescaleDB in the source and the
+  target database.
+
+The target database has the extension already. The local database gets it
+from the image of the `psql` service in [compose.yml](../compose.yml), and
+the stage database from the setup of its server (see
+[Test and Production](./setup-test-and-production.md#1-set-up-a-postgresql-database)).
 
 `--exclude-extension` needs `pg_dump` 17 or later. The scripts run `pg_dump`
 in a container of the image of the `psql` service in
 [compose.yml](../compose.yml), which has `pg_dump` 18.
-
-> [!WARNING]
-> The migration `remote_control_program_states` makes the first hypertables
-> (the history of the states of the Remote Control Program). The scripts do
-> not support hypertables yet. Do not mirror a database with this migration
-> until the scripts are changed.
-
-A dump of a hypertable needs the extension and a different restore
-(`timescaledb_pre_restore()` and `timescaledb_post_restore()`). Change the
-three dumps that leave out the extension: the two scripts, and the seed of a
-worktree stack in the `up.sh` script of the
-[run-app skill](../.agents/skills/run-app/SKILL.md), which copies the
-database of the main checkout.

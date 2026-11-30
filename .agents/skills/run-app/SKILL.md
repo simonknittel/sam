@@ -138,7 +138,8 @@ Admin pages also require the cookie `enable_admin=1`.
 ## Personal data
 
 The database of the main checkout can be a mirror of production (see
-`docs/mirror-database.md`), and the seed copies it into each new stack. The
+`docs/mirror-database.md`), and the seed copies it into each new stack,
+without the rows of the hypertables. The
 mirror has no tokens and no email addresses, but it has the citizens, their
 notes and their Discord IDs. Do not print rows of these databases into the
 transcript. Print counts or status codes, and create your own rows for a
