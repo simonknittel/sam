@@ -234,7 +234,7 @@ Decision 17 of the [architecture](./README.md#decisions) tells how each connecto
 ## Requirements for the gRPC connector
 
 - It runs in the desktop companion (see [Browser access](#browser-access)). It is written in Rust and supports Windows and Linux (see [Decisions](./README.md#decisions)).
-- It connects to `127.0.0.1` on the port that the owner sets in the desktop companion. The default port is 2942. It does not read the port from `Game.log` (see principle 14 in [Principles](./README.md#principles)).
+- It connects to `127.0.0.1` on the port of `grpc.client.server.port` in `USER.cfg` (see [Enable the server](#enable-the-server)). Until the check of `USER.cfg` (step 4 of the [migration](./migration.md#order-of-the-steps)), it uses the port 2942 of its instructions. It does not read the port from `Game.log` (see principle 14 in [Principles](./README.md#principles)).
 - It contains the message definitions of LIVE 4.10.3, because the server has no reflection. The definitions are hand-written `prost` structs in Rust, without `.proto` files and without generated code: the build machines have no `protoc`. The interface gives no game build, thus the connector cannot select definitions for each build. It uses only the fields of its definitions and ignores unknown fields. When a call fails or a message does not match the definitions, it stops and shows a note in the desktop companion.
 - It reduces the frames of the game (approximately 16 each second in LIVE 4.10.3, approximately 19 in the PTU 5.0) to the rate of the channel.
 - It removes each field that no permitted capability needs before the data leaves the machine (for example the wallet balance).

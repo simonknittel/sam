@@ -4,6 +4,8 @@ The implementations of the log file connector (TypeScript and Rust), the gRPC co
 
 The expected values are immutable data, like the patterns of the Log Analyzer. Do not change an expected value to make a test pass. A different result needs a new version of the rule (see `pnpm-monorepo/packages/domain/src/remoteControlProgram/ipAddressMarker.ts`). You can add files and cases. Check a new expected value with a second implementation or by hand.
 
+Exception: a new version of the gRPC connector or of a capability replaces the expected values of the gRPC frame cases (`grpc-frames/`) and of the protocol message cases (`protocol-messages/`), because the relay accepts only the current version. `connector_version` and `capability_versions` of `grpc-frames/cases.json` name the versions of the expected values.
+
 Tests that use this data:
 
 - `pnpm-monorepo/packages/domain/src/remoteControlProgram/fixtures.test.ts`
