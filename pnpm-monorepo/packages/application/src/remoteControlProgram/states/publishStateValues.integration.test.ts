@@ -222,6 +222,7 @@ test("stores the current states and the first history rows with their context", 
       gameEnvironment: "LIVE",
       gameBuild: null,
       observedAt: TEST_NOW,
+      vehicleName: "AEGS_Tiburon_942389233209",
       vehicleClassName: "AEGS_Tiburon",
       vehicleSpeed: 975,
       vehicleHydrogenFuel: 0.94,
@@ -469,6 +470,7 @@ test("stores a ship status without countermeasures and without a vehicle in the 
     { capabilityId: CapabilityId.ShipStatus, value: { vehicle: null } },
   ]);
   const vehicleColumns = {
+    vehicleName: true,
     vehicleClassName: true,
     vehicleAltitudeAboveGround: true,
     vehicleCountermeasureDecoys: true,
@@ -488,6 +490,7 @@ test("stores a ship status without countermeasures and without a vehicle in the 
     }),
   ).toEqual([
     {
+      vehicleName: "AEGS_Tiburon_942389233209",
       vehicleClassName: "AEGS_Tiburon",
       vehicleAltitudeAboveGround: 8.45,
       vehicleCountermeasureDecoys: null,

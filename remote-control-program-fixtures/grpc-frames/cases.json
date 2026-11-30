@@ -78,6 +78,7 @@
         },
         "ship_status": {
           "vehicle": {
+            "name": "AEGS_Tiburon_942389233209",
             "class_name": "AEGS_Tiburon",
             "speed": 9.375075364914665e-07,
             "hydrogen_fuel": 0.9375224709510803,
@@ -137,6 +138,7 @@
         },
         "ship_status": {
           "vehicle": {
+            "name": "AEGS_Tiburon_942389233209",
             "class_name": "AEGS_Tiburon",
             "speed": 974.6113891601562,
             "hydrogen_fuel": 0.9216659665107727,
@@ -196,6 +198,7 @@
         },
         "ship_status": {
           "vehicle": {
+            "name": "AEGS_Tiburon_942389233209",
             "class_name": "AEGS_Tiburon",
             "speed": 2.2594027519226074,
             "hydrogen_fuel": 0.8990609645843506,
@@ -411,6 +414,7 @@
         },
         "ship_status": {
           "vehicle": {
+            "name": "AEGS_Tiburon_942389233209",
             "class_name": "AEGS_Tiburon",
             "speed": 0,
             "hydrogen_fuel": 0,
@@ -467,6 +471,7 @@
         },
         "ship_status": {
           "vehicle": {
+            "name": "AEGS_Tiburon_942389233209",
             "class_name": "AEGS_Tiburon",
             "speed": 0.0006602483917959034,
             "hydrogen_fuel": 0.9964979290962219,
@@ -526,6 +531,7 @@
         },
         "ship_status": {
           "vehicle": {
+            "name": "AEGS_Tiburon_942389233209",
             "class_name": "AEGS_Tiburon",
             "speed": 6.257915811147541e-05,
             "hydrogen_fuel": 0.9705392718315125,
@@ -585,6 +591,7 @@
         },
         "ship_status": {
           "vehicle": {
+            "name": "AEGS_Tiburon_942389233209",
             "class_name": "AEGS_Tiburon",
             "speed": 0.004300437867641449,
             "hydrogen_fuel": 0,
@@ -644,6 +651,7 @@
         },
         "ship_status": {
           "vehicle": {
+            "name": "AEGS_Tiburon_942389233209",
             "class_name": "AEGS_Tiburon",
             "speed": 5.111551217851229e-07,
             "hydrogen_fuel": 0.9690354466438293,
@@ -703,6 +711,7 @@
         },
         "ship_status": {
           "vehicle": {
+            "name": "AEGS_Tiburon_942389233209",
             "class_name": "AEGS_Tiburon",
             "speed": 1.1188901538616847e-07,
             "hydrogen_fuel": 0.968607485294342,
@@ -762,6 +771,7 @@
         },
         "ship_status": {
           "vehicle": {
+            "name": "AEGS_Tiburon_942389233209",
             "class_name": "AEGS_Tiburon",
             "speed": 1.2299452123443189e-07,
             "hydrogen_fuel": 0.968163251876831,
@@ -821,6 +831,7 @@
         },
         "ship_status": {
           "vehicle": {
+            "name": "AEGS_Tiburon_942389233209",
             "class_name": "AEGS_Tiburon",
             "speed": 4.210822226013988e-06,
             "hydrogen_fuel": 0.9675917625427246,
@@ -880,6 +891,7 @@
         },
         "ship_status": {
           "vehicle": {
+            "name": "AEGS_Tiburon_942389233209",
             "class_name": "AEGS_Tiburon",
             "speed": 3.637314449633777e-08,
             "hydrogen_fuel": 0,

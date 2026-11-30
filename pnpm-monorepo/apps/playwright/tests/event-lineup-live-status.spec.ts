@@ -61,6 +61,7 @@ const WOUNDED_VITALS: PlayerVitalsValue = {
 /** The pilot has used up the decoys */
 const FLYING_SHIP: ShipStatusValue = {
   vehicle: {
+    name: "AEGS_Tiburon_942389233209",
     class_name: "AEGS_Tiburon",
     speed: 212,
     hydrogen_fuel: 0.94,

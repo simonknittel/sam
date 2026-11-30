@@ -185,6 +185,7 @@ test("gives the owner the newest own value of all runtimes, and no value for a c
         capabilityId: CapabilityId.ShipStatus,
         capabilityVersion: SHIP_STATUS_CAPABILITY.version,
         issuePaths: [
+          "value.vehicle.name",
           "value.vehicle.countermeasures",
           "value.vehicle.power",
           "value.vehicle.has_lights_on",

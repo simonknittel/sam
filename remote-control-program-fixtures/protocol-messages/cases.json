@@ -718,6 +718,7 @@
               "game_build": null,
               "value": {
                 "vehicle": {
+                  "name": "AEGS_Tiburon_942389233209",
                   "class_name": "AEGS_Tiburon",
                   "speed": 271.9,
                   "hydrogen_fuel": 0.9292,
@@ -1059,6 +1060,7 @@
               "game_build": null,
               "value": {
                 "vehicle": {
+                  "name": "AEGS_Tiburon_942389233209",
                   "class_name": "AEGS_Tiburon",
                   "speed": 271.9,
                   "hydrogen_fuel": 0.9292,

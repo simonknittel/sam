@@ -192,9 +192,9 @@ export const PLAYER_VITALS_CAPABILITY = {
 export const SHIP_STATUS_CAPABILITY = {
   id: CapabilityId.ShipStatus,
   /**
-   * Version 2 gives the class name as the gRPC interface gives it: the
-   * connector does not remove an entity id of the game (decision 40). The
-   * relay accepts only version 2.
+   * Version 2 adds the name of the vehicle with its entity id, and gives the
+   * class name as the gRPC interface gives it: the connector does not remove
+   * an entity id of the game (decision 40). The relay accepts only version 2.
    */
   version: 2,
   kind: CapabilityKind.State,

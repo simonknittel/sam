@@ -235,6 +235,7 @@ export const PLAYER_VITALS_VALUE: PlayerVitalsValue = {
 /** The pilot seat in space with the shields off: no altitude above the ground */
 export const SHIP_STATUS_VALUE: ShipStatusValue = {
   vehicle: {
+    name: "AEGS_Tiburon_942389233209",
     class_name: "AEGS_Tiburon",
     speed: 975,
     hydrogen_fuel: 0.94,
@@ -252,6 +253,7 @@ export const SHIP_STATUS_VALUE: ShipStatusValue = {
 /** A turret seat in the hangar: the seat does not control the countermeasures */
 export const TURRET_SHIP_STATUS_VALUE: ShipStatusValue = {
   vehicle: {
+    name: "AEGS_Tiburon_942389233209",
     class_name: "AEGS_Tiburon",
     speed: 0,
     hydrogen_fuel: 0,

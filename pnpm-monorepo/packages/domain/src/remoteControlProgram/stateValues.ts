@@ -107,6 +107,13 @@ export const shipStatusValueSchema = z.object({
   vehicle: z
     .object({
       /**
+       * The vehicle entity with its entity id of the game, as the gRPC
+       * interface gives it, for example `AEGS_Tiburon_942389233209`. It
+       * identifies the vehicle. In the recordings, each frame with a vehicle
+       * has it.
+       */
+      name: gameTextSchema,
+      /**
        * As the gRPC interface gives it, for example `AEGS_Tiburon`. The
        * recordings show no entity id of the game in it.
        */

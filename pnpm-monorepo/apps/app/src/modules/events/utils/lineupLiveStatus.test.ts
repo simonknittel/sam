@@ -326,6 +326,7 @@ describe("the person icon", () => {
 
 /** The pilot seat of an Aegis Tiburon in flight (recordings of 2026-11-29) */
 const FLYING_VEHICLE: NonNullable<ShipStatusValue["vehicle"]> = {
+  name: "AEGS_Tiburon_942389233209",
   class_name: "AEGS_Tiburon",
   speed: 212,
   hydrogen_fuel: 0.94,

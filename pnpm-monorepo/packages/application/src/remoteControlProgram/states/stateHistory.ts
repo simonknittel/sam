@@ -69,6 +69,7 @@ export const createStateHistoryRow = (
       return prisma.remoteControlProgramShipStatusHistory.create({
         data: {
           ...data,
+          vehicleName: vehicle?.name ?? null,
           vehicleClassName: vehicle?.class_name ?? null,
           vehicleSpeed: vehicle?.speed ?? null,
           vehicleHydrogenFuel: vehicle?.hydrogen_fuel ?? null,
