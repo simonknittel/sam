@@ -14,7 +14,8 @@ export const isAllowedWebPushEndpointUrl = (value: string) => {
   const url = URL.parse(value);
   if (url?.protocol !== "https:") return false;
 
-  const hostname = url.hostname;
+  // "localhost." names the same host as "localhost"
+  const hostname = url.hostname.replace(/\.$/, "");
 
   // IPv6 literals keep their brackets in URL.hostname
   if (hostname.startsWith("[")) return false;

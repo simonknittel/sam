@@ -16,9 +16,11 @@ test("the guard accepts the https endpoints of the push services and refuses htt
     "https://0x7f000001/push",
     "https://[::1]/push",
     "https://localhost/push",
+    "https://localhost./push",
     "https://push.localhost/push",
     "https://printer.local/push",
     "https://metadata.google.internal/computeMetadata/v1",
+    "https://metadata.google.internal./computeMetadata/v1",
   ])
     expect(isAllowedWebPushEndpointUrl(endpoint), endpoint).toBe(false);
 });
