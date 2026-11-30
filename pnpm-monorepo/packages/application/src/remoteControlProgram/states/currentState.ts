@@ -14,7 +14,6 @@ import type { ApplicationContext } from "../../context.js";
 type CurrentStateRow = Pick<
   RemoteControlProgramCurrentState,
   | "ownerId"
-  | "capabilityId"
   | "capabilityVersion"
   | "connectorId"
   | "value"
@@ -22,7 +21,10 @@ type CurrentStateRow = Pick<
   | "gameBuild"
   | "observedAt"
   | "receivedAt"
->;
+> & {
+  /** The query reads only the capabilities of its filters */
+  readonly capabilityId: StateCapabilityId;
+};
 
 /** The owners of one capability */
 export interface CurrentStateFilter {
@@ -75,16 +77,9 @@ export const findNewestCurrentStates = (
  */
 export const hasOlderCapabilityVersion = (
   row: Pick<CurrentStateRow, "capabilityId" | "capabilityVersion">,
-) => {
-  const capability = Object.values(CAPABILITY_CATALOG).find(
-    ({ id }) => id === row.capabilityId,
-  );
-  return (
-    capability !== undefined &&
-    row.capabilityVersion >= 1 &&
-    row.capabilityVersion < capability.version
-  );
-};
+) =>
+  row.capabilityVersion >= 1 &&
+  row.capabilityVersion < CAPABILITY_CATALOG[row.capabilityId].version;
 
 /**
  * Validates a row with the schema of the catalog. The parse fails for a row
