@@ -745,8 +745,13 @@ test("limits the key requests of a connection", async () => {
 });
 
 test("a desktop companion of protocol version 3 uploads states, and the relay limits the rate of each capability", async () => {
-  const { openClient, signInDesktopCompanion, stateDeliveries, connect } =
-    await start();
+  const {
+    openClient,
+    signInDesktopCompanion,
+    stateDeliveries,
+    connect,
+    context,
+  } = await start();
   const owner = await createOwner();
   const { issueToken } = await signInDesktopCompanion(owner);
 
@@ -819,6 +824,19 @@ test("a desktop companion of protocol version 3 uploads states, and the relay li
   ).resolves.toMatchObject({
     result: AcknowledgementResult.Refused,
     error_code: AcknowledgementErrorCode.MessageNotValid,
+  });
+
+  // The close forgets the upload times of the runtime
+  const uploadKey = {
+    ownerId: owner.citizenId,
+    connectorId: ConnectorId.Grpc,
+    capabilityId: CapabilityId.PlayerVitals as const,
+    runtimeId: RUNTIME_ID,
+  };
+  expect(context.stateUploadMemory?.get(uploadKey)).toBeDefined();
+  await client.close();
+  await vi.waitFor(() => {
+    expect(context.stateUploadMemory?.get(uploadKey)).toBeUndefined();
   });
 });
 

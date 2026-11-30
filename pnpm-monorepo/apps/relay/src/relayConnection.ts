@@ -1207,12 +1207,22 @@ export class RelayConnection {
       .finally(() => this.#finished.resolve());
   }
 
-  /** Writes the upload counts and ends the lease, after the running messages */
+  /**
+   * Forgets the upload times of the runtime, writes the upload counts and ends
+   * the lease, after the running messages
+   */
   async #cleanUp(wasOpen: boolean) {
     await this.#handshake;
     await Promise.all([this.#controlLane.stop(), this.#dataLane.stop()]);
 
     const runtime = this.#runtime;
+    // A new connection of the runtime reads the times again
+    if (runtime !== null)
+      this.#hub.context.stateUploadMemory?.forgetRuntime(
+        runtime.citizenId,
+        runtime.runtimeId,
+      );
+
     const connectedAt = this.#connectedAt;
     if (runtime !== null && connectedAt !== null) {
       await this.#recordUploadCounts();

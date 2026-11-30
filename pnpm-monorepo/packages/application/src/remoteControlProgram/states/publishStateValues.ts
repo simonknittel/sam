@@ -189,8 +189,8 @@ const refuse = (errorCode: StateValuesRefusal): PublishStateValuesOutput => ({
  * accepted: one `ack` cannot refuse one value of a message.
  *
  * The times of the current states come from `context.stateUploadMemory`.
- * Without the memory, and for the first upload after a restart, the use case
- * reads them from the database.
+ * Without the memory, and for the times that the memory does not have (for
+ * example after a restart), the use case reads them from the database.
  *
  * The time of the arrival is `context.now()`, the time of the relay. It also
  * applies to the history interval and to the stale time. A time of the
@@ -264,10 +264,12 @@ export const publishStateValues = (
       ownerId: citizen.id,
       connectorId: content.connector_id,
       capabilityId,
+      runtimeId: input.runtime_id,
     });
     const timesByCapabilityId = await loadStateUploadTimes(context, memory, {
       ownerId: citizen.id,
       connectorId: content.connector_id,
+      runtimeId: input.runtime_id,
       capabilityIds: acceptableValues.map(
         ({ stateValue }) => stateValue.capability_id,
       ),
@@ -282,8 +284,8 @@ export const publishStateValues = (
     const writes = acceptableValues.flatMap(({ stateValue, observedAt }) => {
       const { capability_id: capabilityId } = stateValue;
       const times = timesByCapabilityId.get(capabilityId);
-      const ownObservedAt = times?.observedAtByRuntimeId.get(input.runtime_id);
-      if (ownObservedAt && ownObservedAt > observedAt) {
+      const ownObservedAt = times?.observedAt ?? null;
+      if (ownObservedAt !== null && ownObservedAt > observedAt) {
         ignore(capabilityId, IgnoredStateValueReason.Outdated);
         return [];
       }
@@ -338,7 +340,6 @@ export const publishStateValues = (
       memoryWrites.push({
         capabilityId,
         write: {
-          runtimeId: input.runtime_id,
           observedAt,
           historyRecordedAt: isHistoryDue ? now : null,
         },

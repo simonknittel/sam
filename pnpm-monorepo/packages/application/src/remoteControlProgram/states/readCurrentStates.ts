@@ -17,7 +17,7 @@ import { withSpan } from "../../withSpan.js";
 import { loadReadAccessOfViewer } from "../access/loadReadAccess.js";
 import { requireGrantedReadAccess } from "../access/requireGrantedReadAccess.js";
 import { MAXIMUM_WATCHED_OWNERS } from "../grants/watchLease.js";
-import { CURRENT_STATE_SELECT, parseCurrentState } from "./currentState.js";
+import { findNewestCurrentStates, parseCurrentState } from "./currentState.js";
 
 export const readCurrentStatesInputSchema = z.object({
   /** For example the citizens of the positions of a lineup */
@@ -109,20 +109,16 @@ export const readCurrentStates = (
           accessByCapability.get(capabilityId)?.get(ownerCitizenId)?.isGranted,
       );
       return grantedOwnerIds.length > 0
-        ? [{ capabilityId, ownerId: { in: grantedOwnerIds } }]
+        ? [{ capabilityId, ownerIds: grantedOwnerIds }]
         : [];
     });
 
     const rows =
       grantedFilters.length > 0
-        ? await context.prisma.remoteControlProgramCurrentState.findMany({
-            where: { OR: grantedFilters },
-            orderBy: { observedAt: "desc" },
-            select: CURRENT_STATE_SELECT,
-          })
+        ? await findNewestCurrentStates(context.prisma, grantedFilters)
         : [];
 
-    // The rows are newest first, thus the first visible value of each owner and capability applies
+    // The valid grants contain the current time, thus an older value is not visible when the newest value is not visible
     const newestStates = new Map<string, CurrentState>();
     for (const row of rows) {
       const result = parseCurrentState(row);
@@ -145,7 +141,6 @@ export const readCurrentStates = (
         .get(state.capability_id)
         ?.get(state.owner_id);
       if (
-        newestStates.has(key) ||
         !access?.isGranted ||
         !isInVisibleTimeRange(
           access.visibleTimeRange,
