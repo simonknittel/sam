@@ -135,7 +135,9 @@ test("adding managers writes one feed entry for each of them, and the type filte
     `/app/events/${event.id}/activity?type=${EventActivityType.MANAGER_REMOVED}`,
   );
   await expect(
-    page.getByText("Keine Aktivität für diese Filter."),
+    page
+      .locator("#main-content")
+      .getByText("Keine Aktivität für diese Filter."),
   ).toBeVisible();
 });
 
