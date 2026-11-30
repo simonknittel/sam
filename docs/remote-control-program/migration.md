@@ -15,7 +15,7 @@ In this document, "decision 13 of the architecture" refers to the [decisions of 
    - Open:
      - The PTU 5.0 with its own message definitions, and the versioning of the states between game environments and builds.
      - The detection of the running process of the game client in the desktop companion. The gRPC connector uses it for its connection, and for the game environment and the build number of the running game (decision 17 of the architecture). The UI of the desktop companion shows the detected game. The log file connector does not use it. Until then, only the owner uses the gRPC connector (decision 39 of the architecture).
-     - The check of `USER.cfg` when the owner turns on the gRPC connector, and the change of the file after the consent of the owner (see [Desktop companion](./README.md#desktop-companion)).
+     - The check of `USER.cfg` when the owner turns on the gRPC connector, and the change of the file after the consent of the owner (see [Desktop companion](./README.md#desktop-companion)). Then the gRPC connector also takes the port from the file. Until then, it uses the port 2942 of its instructions.
      - More states from the gRPC interface when tests show the meaning of their fields, for example the death states from `events` and the weapons (see the [field map](./grpc-interface.md#field-map-of-live-4103)).
      - The grantee kind "Event participants" with the preset "until the end of the event", and the access requests with their notification. The lineup status is the first control UI that knows whose data it wants, thus the access requests come with it: until then, only the owner makes grants.
      - The suggestion in the lineup to share the own status, from step 5.

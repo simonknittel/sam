@@ -135,12 +135,12 @@ The decode of the recordings of 2026-11-29 without definitions: the paths are fi
 | `6.1.9` | float | Pressure (1.0; 0.44 outside; 0 in the EVA) |
 | `6.2.1` | enum | Locomotion: 1 on foot, 2 EVA, 3 seated |
 | `6.2.2` | enum | Crew role: 1 in the pilot seat, 3 in the remote turret seat |
-| `6.2.3` | text | Seat name with an entity id, for example `AEGS_Tiburon_SeatDashboard_Pilot_<id>` |
+| `6.2.3` | text | Seat name with an entity id, for example `AEGS_Tiburon_SeatDashboard_Pilot_942389233278`. Version 2 of `player_vitals` gives it without a change (`seat_name`). |
 | `6.2.4` | integer | Wallet balance in aUEC (falls after a repair, a restock and a refuel) |
 | `6.3.1` | float | Outside temperature in °C (21; 9.1 outside; -273.15 in the EVA in space) |
 | `6.3.3` | flag | Breathable air (absent outside and in the EVA) |
-| `3.2.1` | text | Vehicle name with an entity id |
-| `3.2.2` | text | Class name, for example `AEGS_Tiburon` |
+| `3.2.1` | text | Vehicle name with the entity id of the vehicle, for example `AEGS_Tiburon_942389233209`. No state contains it yet. |
+| `3.2.2` | text | Class name, for example `AEGS_Tiburon`. The recordings show no entity id in it. Version 2 of `ship_status` gives it without a change (`class_name`). |
 | `3.2.8.3.1` | float | Speed in m/s (0 to 975) |
 | `3.2.8.3.2` | float | Hydrogen fuel, a ratio (0.94 → 0.90 in 15 minutes) |
 | `3.2.8.3.4.1` | float | G-load (1 at rest, 355 at a collision). `3.2.8.3.4.2` (4.3 to 7.5) is not clear. |
