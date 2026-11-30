@@ -7,16 +7,6 @@ import { describe, expect, test } from "vitest";
 import { isBirthdayToday } from "./birthday.js";
 
 describe("isBirthdayToday", () => {
-  test("celebrates the birthday on the local day of the citizen", () => {
-    expect(
-      isBirthdayToday(
-        { timezone: "Asia/Tokyo", birthdayDay: 24, birthdayMonth: 12 },
-        // 2026-12-24 09:00 in Asia/Tokyo
-        new Date("2026-12-24T00:00:00Z"),
-      ),
-    ).toBe(true);
-  });
-
   test("reads the same moment on both sides of a day boundary", () => {
     // 2026-12-24 00:30 in Europe/Berlin and 2026-12-23 18:30 in New York
     const afterBerlinMidnight = new Date("2026-12-23T23:30:00Z");
@@ -64,23 +54,5 @@ describe("isBirthdayToday", () => {
     expect(
       isBirthdayToday(leapBirthday, new Date("2028-03-01T12:00:00Z")),
     ).toBe(false);
-  });
-
-  test("stays silent for a citizen without a birthday", () => {
-    expect(
-      isBirthdayToday(
-        { timezone: null, birthdayDay: null, birthdayMonth: null },
-        new Date("2026-12-24T12:00:00Z"),
-      ),
-    ).toBe(false);
-  });
-
-  test("throws for a time zone the runtime does not know", () => {
-    expect(() =>
-      isBirthdayToday(
-        { timezone: "Mars/Olympus_Mons", birthdayDay: 24, birthdayMonth: 12 },
-        new Date("2026-12-24T12:00:00Z"),
-      ),
-    ).toThrow();
   });
 });

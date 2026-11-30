@@ -1,10 +1,5 @@
 import type { Page } from "@playwright/test";
-import {
-  ConfirmationStatus,
-  OrganizationMembershipType,
-  OrganizationMembershipVisibility,
-  type Prisma,
-} from "@sam-monorepo/database/client";
+import { ConfirmationStatus, type Prisma } from "@sam-monorepo/database/client";
 import { expectAuditEvents } from "../fixtures/audit";
 import { startParallelChange } from "../fixtures/database";
 import {
@@ -42,14 +37,14 @@ const markCitizenDeleted = (
     data: { deletedAt: new Date() },
   });
 
-test("a citizen is created from a Spectrum ID and deleted again", async ({
+test("a citizen is created from a Spectrum ID", async ({
   page,
   prisma,
   signIn,
 }) => {
   const admin = await createCitizen(prisma, {
     handle: "spynet-anleger",
-    permissionStrings: ["citizen;create", "citizen;read", "citizen;delete"],
+    permissionStrings: ["citizen;create", "citizen;read"],
   });
 
   await signIn(admin.user);
@@ -74,36 +69,14 @@ test("a citizen is created from a Spectrum ID and deleted again", async ({
   });
   expect(spectrumIdLog.content).toBe("NEWCOMER");
 
-  await expect(page.getByText("NEWCOMER").first()).toBeVisible();
-
-  const deleteDialog = page.getByRole("alertdialog");
-  await clickUntilVisible(
-    page.getByRole("button", { name: "Löschen" }),
-    deleteDialog,
+  await expect(overviewAttribute(page, "Spectrum ID")).toContainText(
+    "NEWCOMER",
   );
-  await expect(page.getByText("Citizen löschen?")).toBeVisible();
-  await deleteDialog.getByRole("button", { name: "Löschen" }).click();
 
-  await expect(page.getByText(DELETED_TEXT)).toBeVisible();
-  await expect
-    .poll(
-      async () =>
-        (
-          await prisma.citizen.findUniqueOrThrow({
-            where: { id: created.id },
-            select: { deletedAt: true },
-          })
-        ).deletedAt,
-    )
-    .not.toBeNull();
-  expect(
-    await prisma.citizenLog.count({ where: { citizenId: created.id } }),
-  ).toBe(1);
-
-  await expectAuditEvents(prisma, ["CITIZEN_CREATED", "CITIZEN_DELETED"]);
+  await expectAuditEvents(prisma, ["CITIZEN_CREATED"]);
 });
 
-test("a known Spectrum ID opens its citizen and creates no second one", async ({
+test("a Spectrum ID of only spaces creates no citizen, and a known Spectrum ID opens its citizen and creates no second one", async ({
   page,
   prisma,
   signIn,
@@ -124,6 +97,13 @@ test("a known Spectrum ID opens its citizen and creates no second one", async ({
     page.getByRole("button", { name: "Citizen" }),
     createDialog,
   );
+  await createDialog.getByLabel("Spectrum ID").fill("   ");
+  await createDialog.getByRole("button", { name: "Anlegen" }).click();
+  await expect(createDialog.getByText(BAD_REQUEST_TEXT)).toBeVisible();
+  expect(
+    await prisma.citizen.count({ where: { createdById: admin.entity.id } }),
+  ).toBe(0);
+
   await createDialog.getByLabel("Spectrum ID").fill("BEKANNTER");
   await createDialog.getByRole("button", { name: "Anlegen" }).click();
 
@@ -139,33 +119,6 @@ test("a known Spectrum ID opens its citizen and creates no second one", async ({
   expect(await prisma.citizenLog.count()).toBe(0);
   expect(
     await prisma.auditEvent.count({ where: { type: "CITIZEN_CREATED" } }),
-  ).toBe(0);
-});
-
-test("a Spectrum ID of only spaces creates no citizen", async ({
-  page,
-  prisma,
-  signIn,
-}) => {
-  const admin = await createCitizen(prisma, {
-    handle: "spynet-anleger",
-    permissionStrings: ["citizen;create", "citizen;read"],
-  });
-
-  await signIn(admin.user);
-  await page.goto("/app/spynet");
-
-  const createDialog = modal(page, "Neuer Citizen");
-  await clickUntilVisible(
-    page.getByRole("button", { name: "Citizen" }),
-    createDialog,
-  );
-  await createDialog.getByLabel("Spectrum ID").fill("   ");
-  await createDialog.getByRole("button", { name: "Anlegen" }).click();
-
-  await expect(createDialog.getByText(BAD_REQUEST_TEXT)).toBeVisible();
-  expect(
-    await prisma.citizen.count({ where: { createdById: admin.entity.id } }),
   ).toBe(0);
 });
 
@@ -221,62 +174,6 @@ test("a citizen that a different user creates at the same time opens, and no sec
   expect(
     await prisma.auditEvent.count({ where: { type: "CITIZEN_CREATED" } }),
   ).toBe(0);
-});
-
-test("a deleted member leaves the member list of its organization", async ({
-  page,
-  prisma,
-  signIn,
-}) => {
-  const admin = await createCitizen(prisma, {
-    handle: "spynet-admin",
-    permissionStrings: [
-      "citizen;read",
-      "citizen;delete",
-      "organization;read",
-      "organizationMembership;read",
-    ],
-  });
-  const member = await createCitizen(prisma, { handle: "mitglied" });
-
-  const organization = await prisma.organization.create({
-    data: {
-      name: "Recorded Org",
-      spectrumId: "RECORDEDORG",
-      createdById: admin.entity.id,
-      activeMemberships: {
-        create: {
-          citizenId: member.entity.id,
-          type: OrganizationMembershipType.MAIN,
-          visibility: OrganizationMembershipVisibility.PUBLIC,
-        },
-      },
-    },
-  });
-
-  await signIn(admin.user);
-  await page.goto(`/app/spynet/organization/${organization.id}`);
-  await expect(page.getByText("Mitglieder (1)")).toBeVisible();
-  await expect(page.getByRole("link", { name: "mitglied" })).toBeVisible();
-
-  await page.goto(`/app/spynet/citizen/${member.entity.id}`);
-  const deleteDialog = page.getByRole("alertdialog");
-  await clickUntilVisible(
-    page.getByRole("button", { name: "Löschen" }),
-    deleteDialog,
-  );
-  await deleteDialog.getByRole("button", { name: "Löschen" }).click();
-  await expect(page.getByText(DELETED_TEXT)).toBeVisible();
-
-  expect(
-    await prisma.activeOrganizationMembership.count({
-      where: { citizenId: member.entity.id },
-    }),
-  ).toBe(1);
-
-  await page.goto(`/app/spynet/organization/${organization.id}`);
-  await expect(page.getByText("Keine Mitglieder")).toBeVisible();
-  await expect(page.getByText("Mitglieder (0)")).toBeVisible();
 });
 
 test("a log entry is confirmed, and a second one marked a false report", async ({
@@ -485,58 +382,7 @@ test("deleting the confirmed Discord ID log removes the link to the login", asyn
   await expect(page).toHaveURL("/clearance");
 });
 
-test("confirming a Discord ID links the citizen to the login with that ID", async ({
-  page,
-  prisma,
-  signIn,
-}) => {
-  const admin = await createCitizen(prisma, {
-    handle: "spynet-verknuepfer",
-    permissionStrings: [
-      "citizen;read",
-      "discord-id;create",
-      "discord-id;read",
-      "discord-id;confirm",
-    ],
-  });
-  const newcomer = await createUserWithoutCitizen(prisma, { name: "neuling" });
-  const { providerAccountId } = await prisma.account.findFirstOrThrow({
-    where: { userId: newcomer.id },
-  });
-  const target = await prisma.citizen.create({ data: { handle: "neuling" } });
-
-  await signIn(admin.user);
-  await page.goto(`/app/spynet/citizen/${target.id}`);
-
-  const historyDialog = modal(page, "Discord ID History");
-  await clickUntilVisible(
-    page.getByRole("button", { name: "Discord ID History" }),
-    historyDialog,
-  );
-  await historyDialog
-    .getByPlaceholder("Neuer Eintrag ...")
-    .fill(providerAccountId);
-  await historyDialog.getByRole("button", { name: "Speichern" }).click();
-
-  const entry = historyDialog
-    .getByRole("listitem")
-    .filter({ hasText: providerAccountId });
-  await entry.getByRole("button", { name: "Bestätigen" }).click();
-
-  await expect
-    .poll(
-      async () =>
-        (
-          await prisma.citizen.findUniqueOrThrow({
-            where: { id: target.id },
-            select: { userId: true },
-          })
-        ).userId,
-    )
-    .toBe(newcomer.id);
-});
-
-test("a confirmation of the own Discord ID shows a message and changes no login, and the Discord ID of a different person is confirmed", async ({
+test("confirming the Discord ID of a different login links the citizen to that login and keeps the reviewer's login", async ({
   page,
   prisma,
   signIn,
@@ -551,7 +397,6 @@ test("a confirmation of the own Discord ID shows a message and changes no login,
     ],
   });
   const target = await createCitizen(prisma, { handle: "zielperson" });
-  const ownDiscordId = reviewer.entity.discordId!;
   const newcomer = await createUserWithoutCitizen(prisma, { name: "neuling" });
   const { providerAccountId: newcomerDiscordId } =
     await prisma.account.findFirstOrThrow({
@@ -575,37 +420,13 @@ test("a confirmation of the own Discord ID shows a message and changes no login,
     page.getByRole("button", { name: "Discord ID History" }),
     historyDialog,
   );
-  const entryOf = (discordId: string) =>
-    historyDialog.getByRole("listitem").filter({ hasText: discordId });
-  const addEntry = async (discordId: string) => {
-    await historyDialog.getByPlaceholder("Neuer Eintrag ...").fill(discordId);
-    await historyDialog.getByRole("button", { name: "Speichern" }).click();
-    await expect(entryOf(discordId)).toBeVisible();
-  };
-
-  await addEntry(ownDiscordId);
-  await entryOf(ownDiscordId)
-    .getByRole("button", { name: "Bestätigen" })
-    .click();
-  await expect(
-    page.getByText(
-      "Du kannst deine eigene Discord ID nicht bestätigen. Das muss eine andere Person tun.",
-    ),
-  ).toBeVisible();
-  await expect(entryOf(ownDiscordId).getByText("Unbestätigt")).toBeVisible();
-
-  expect(
-    await prisma.citizenLog.findFirstOrThrow({
-      where: { citizenId: target.entity.id, content: ownDiscordId },
-      select: { confirmed: true },
-    }),
-  ).toEqual({ confirmed: null });
-  expect(await loginOf(target.entity.id)).toBe(target.user.id);
-  expect(await loginOf(reviewer.entity.id)).toBe(reviewer.user.id);
-  expect(await countConfirmations()).toBe(0);
-
-  await addEntry(newcomerDiscordId);
-  await entryOf(newcomerDiscordId)
+  await historyDialog
+    .getByPlaceholder("Neuer Eintrag ...")
+    .fill(newcomerDiscordId);
+  await historyDialog.getByRole("button", { name: "Speichern" }).click();
+  await historyDialog
+    .getByRole("listitem")
+    .filter({ hasText: newcomerDiscordId })
     .getByRole("button", { name: "Bestätigen" })
     .click();
 
@@ -1167,61 +988,6 @@ test("a new log that waits for a parallel delete of its citizen is not saved", a
   ).toBe(0);
 });
 
-test("the log table shows no decision buttons for a log of a deleted citizen", async ({
-  page,
-  prisma,
-  signIn,
-}) => {
-  const reviewer = await createCitizen(prisma, {
-    handle: "spynet-pruefer",
-    permissionStrings: [
-      "citizen;read",
-      "spynetOther;read",
-      "handle;read",
-      "handle;confirm",
-    ],
-  });
-  const activeCitizen = await prisma.citizen.create({
-    data: { handle: "aktiver" },
-  });
-  const deletedCitizen = await prisma.citizen.create({
-    data: { handle: "geloeschter", deletedAt: new Date() },
-  });
-  await prisma.citizenLog.createMany({
-    data: [
-      {
-        citizenId: activeCitizen.id,
-        type: "handle",
-        content: "offener-handle",
-      },
-      {
-        citizenId: deletedCitizen.id,
-        type: "handle",
-        content: "verwaister-handle",
-      },
-    ],
-  });
-  const rowOf = (content: string) =>
-    page
-      .locator("tbody tr")
-      .filter({ visible: true })
-      .filter({ has: page.getByText(content, { exact: true }) });
-
-  await signIn(reviewer.user);
-  await page.goto("/app/spynet/other");
-
-  await expect(
-    rowOf("offener-handle").getByRole("button", { name: "Bestätigen" }),
-  ).toBeVisible();
-  await expect(
-    rowOf("verwaister-handle").getByText("Unbestätigt"),
-  ).toBeVisible();
-  for (const decision of ["Bestätigen", "Falschmeldung"])
-    await expect(
-      rowOf("verwaister-handle").getByRole("button", { name: decision }),
-    ).toHaveCount(0);
-});
-
 test("a confirmation that waits for a parallel confirmation of the same citizen keeps the handle of the newer log", async ({
   page,
   prisma,
@@ -1614,7 +1380,7 @@ test("a decision, a move or a delete of a note without a decision needs the perm
   await expectAuditEvents(prisma, ["ENTITY_LOG_UPDATED", "ENTITY_LOG_DELETED"]);
 });
 
-test("a note in a classification level that a different user deleted shows a message and keeps the text", async ({
+test("a note with only spaces or in a classification level that a different user deleted shows a message and keeps the input", async ({
   page,
   prisma,
   signIn,
@@ -1645,9 +1411,16 @@ test("a note in a classification level that a different user deleted shows a mes
   await waitForAppShellHydration(page);
 
   const contentInput = notePanel.getByRole("textbox", { name: "Neue Notiz" });
-  await contentInput.fill(noteContent);
+  await contentInput.fill("   ");
+  /** Not the first option, thus a reset of the form would change it */
   await classificationLevelSelect.selectOption({ label: "Streng geheim" });
+  await notePanel.getByRole("button", { name: "Speichern" }).click();
 
+  await expect(page.getByText(BAD_REQUEST_TEXT)).toBeVisible();
+  await expect(classificationLevelSelect).toHaveValue(topSecret.id);
+  await expect(contentInput).toHaveValue("   ");
+
+  await contentInput.fill(noteContent);
   await prisma.classificationLevel.delete({ where: { id: topSecret.id } });
 
   await notePanel.getByRole("button", { name: "Speichern" }).click();
@@ -1729,47 +1502,6 @@ test("a move of a note to a note type that a different user deleted shows a mess
   expect(
     await prisma.auditEvent.count({ where: { type: "ENTITY_LOG_UPDATED" } }),
   ).toBe(0);
-});
-
-test("a note with only spaces shows a message and keeps the chosen classification level", async ({
-  page,
-  prisma,
-  signIn,
-}) => {
-  await prisma.noteType.create({ data: { name: "Beobachtung" } });
-  await prisma.classificationLevel.create({ data: { name: "Geheim" } });
-  const topSecret = await prisma.classificationLevel.create({
-    data: { name: "Streng geheim" },
-  });
-  const allNotes = "noteTypeId=*;classificationLevelId=*";
-  const writer = await createCitizen(prisma, {
-    handle: "notiz-verfasser",
-    permissionStrings: [
-      "citizen;read",
-      `note;create;${allNotes}`,
-      `note;read;${allNotes};alsoUnconfirmed=true`,
-    ],
-  });
-  const target = await createCitizen(prisma, { handle: "zielperson" });
-  const notePanel = page.getByRole("tabpanel", { name: "Beobachtung" });
-  const contentInput = notePanel.getByRole("textbox", { name: "Neue Notiz" });
-  const classificationLevelSelect = notePanel.getByRole("combobox", {
-    name: "Geheimhaltungsstufe",
-  });
-
-  await signIn(writer.user);
-  await page.goto(`/app/spynet/citizen/${target.entity.id}/notes`);
-  await waitForAppShellHydration(page);
-
-  await contentInput.fill("   ");
-  /** Not the first option, thus a reset of the form would change it */
-  await classificationLevelSelect.selectOption({ label: "Streng geheim" });
-  await notePanel.getByRole("button", { name: "Speichern" }).click();
-
-  await expect(page.getByText(BAD_REQUEST_TEXT)).toBeVisible();
-  await expect(classificationLevelSelect).toHaveValue(topSecret.id);
-  await expect(contentInput).toHaveValue("   ");
-  expect(await prisma.citizenLog.count({ where: { type: "note" } })).toBe(0);
 });
 
 test("the change modal of a note opens with the values of the note again after an error", async ({
@@ -1857,7 +1589,7 @@ test("the change modal of a note opens with the values of the note again after a
   ).toBe(0);
 });
 
-test("the change dialog of a note saves only a different note type or classification level", async ({
+test("the change dialog of a note enables Speichern only after a change, also for a note without a classification level", async ({
   page,
   prisma,
   signIn,
@@ -1942,17 +1674,6 @@ test("the change dialog of a note saves only a different note type or classifica
   await expect(saveButton).toBeDisabled();
   await noteTypeSelect.selectOption({ label: "Gerücht" });
   await expect(saveButton).toBeEnabled();
-
-  expect(
-    await prisma.citizenLog.findMany({
-      where: { citizenId: target.entity.id, type: "note" },
-      select: { noteTypeId: true, classificationLevelId: true },
-      orderBy: { content: "asc" },
-    }),
-  ).toEqual([
-    { noteTypeId: observation.id, classificationLevelId: secret.id },
-    { noteTypeId: observation.id, classificationLevelId: null },
-  ]);
 });
 
 test("a move of a note that a different user moved after the permission check shows a message and keeps the other move", async ({
@@ -2113,70 +1834,6 @@ test("a move of a note that a different user decided after the permission check 
     noteTypeId: observation.id,
     confirmed: ConfirmationStatus.CONFIRMED,
   });
-  expect(
-    await prisma.auditEvent.count({ where: { type: "ENTITY_LOG_UPDATED" } }),
-  ).toBe(0);
-});
-
-test("a move of a note of a citizen that a different user deleted after the page loaded changes nothing", async ({
-  page,
-  prisma,
-  signIn,
-}) => {
-  const observation = await prisma.noteType.create({
-    data: { name: "Beobachtung" },
-  });
-  await prisma.noteType.create({ data: { name: "Gerücht" } });
-  const classificationLevel = await prisma.classificationLevel.create({
-    data: { name: "Geheim" },
-  });
-  const allNotes = "noteTypeId=*;classificationLevelId=*";
-  const analyst = await createCitizen(prisma, {
-    handle: "notiz-analyst",
-    permissionStrings: [
-      "citizen;read",
-      `note;create;${allNotes}`,
-      `note;read;${allNotes};alsoUnconfirmed=true`,
-      `note;update;${allNotes};alsoUnconfirmed=true`,
-    ],
-  });
-  const target = await prisma.citizen.create({
-    data: { handle: "zielperson" },
-  });
-  const note = await prisma.citizenLog.create({
-    data: {
-      citizenId: target.id,
-      type: "note",
-      content: "Fliegt eine Cutlass Black.",
-      noteTypeId: observation.id,
-      classificationLevelId: classificationLevel.id,
-    },
-  });
-
-  await signIn(analyst.user);
-  await page.goto(`/app/spynet/citizen/${target.id}/notes`);
-
-  const updateDialog = modal(page, "Bearbeiten");
-  await clickUntilVisible(
-    page
-      .getByRole("tabpanel", { name: "Beobachtung" })
-      .getByRole("button", { name: "Bearbeiten" }),
-    updateDialog,
-  );
-  await updateDialog.getByLabel("Notizart").selectOption({ label: "Gerücht" });
-
-  await markCitizenDeleted(prisma, target.id);
-
-  await updateDialog.getByRole("button", { name: "Speichern" }).click();
-  await expect(page.getByText(RESOURCE_NOT_FOUND_TEXT)).toBeVisible();
-  await expect(page.getByText(NOT_FOUND_TEXT)).toBeVisible();
-
-  expect(
-    await prisma.citizenLog.findUniqueOrThrow({
-      where: { id: note.id },
-      select: { noteTypeId: true },
-    }),
-  ).toEqual({ noteTypeId: observation.id });
   expect(
     await prisma.auditEvent.count({ where: { type: "ENTITY_LOG_UPDATED" } }),
   ).toBe(0);

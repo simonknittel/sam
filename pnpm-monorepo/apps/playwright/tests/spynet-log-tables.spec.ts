@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import {
   ConfirmationStatus,
   type Prisma,
@@ -118,40 +118,6 @@ test("a viewer without the confirm permission sees only the confirmed logs of th
   await expect(tableRows(page)).toHaveCount(1);
   await expect(nextPageButton(page)).toBeDisabled();
   await expect(logContent(page, OLDEST_CONFIRMED_HANDLE)).toBeVisible();
-});
-
-test("a viewer with the confirm and read permissions sees all logs of these types and filters the false reports", async ({
-  page,
-  prisma,
-  signIn,
-}) => {
-  const viewer = await createCitizen(prisma, {
-    handle: "log-pruefer",
-    permissionStrings: [
-      ...OTHER_TABLE_PERMISSIONS,
-      "handle;read",
-      "handle;confirm",
-      "discord-id;read",
-    ],
-  });
-  await createLogs(prisma);
-
-  await signIn(viewer.user);
-  await page.goto("/app/spynet/other");
-
-  for (const content of [
-    UNCONFIRMED_HANDLE,
-    FALSE_REPORT_HANDLE,
-    CONFIRMED_DISCORD_ID,
-    NEWEST_CONFIRMED_HANDLE,
-  ])
-    await expect(logContent(page, content)).toBeVisible();
-
-  await pickFilterOption(page, "Bestätigungsstatus", "Falschmeldung");
-  await expect(page).toHaveURL(/\?confirmation=false-report$/);
-
-  await expect(tableRows(page)).toHaveCount(1);
-  await expect(logContent(page, FALSE_REPORT_HANDLE)).toBeVisible();
 });
 
 const EDITOR_PERMISSIONS = [
@@ -285,14 +251,22 @@ test("the delete of a log that a different user deleted shows a message and remo
 const actionsButton = (page: Page, content: string) =>
   rowOf(page, content).getByRole("button", { name: "Aktionen" });
 
-test("the log table shows no delete button for a log of a deleted citizen", async ({
+const DECISION_BUTTONS = ["Bestätigen", "Falschmeldung"];
+
+test("the log table shows the decision and delete buttons only with the permission of the log type, and none for a log of a deleted citizen", async ({
   page,
   prisma,
   signIn,
 }) => {
-  const editor = await createCitizen(prisma, {
-    handle: "log-bearbeiter",
-    permissionStrings: EDITOR_PERMISSIONS,
+  const reviewer = await createCitizen(prisma, {
+    handle: "log-pruefer",
+    permissionStrings: [
+      ...OTHER_TABLE_PERMISSIONS,
+      "handle;read",
+      "handle;confirm",
+      "teamspeak-id;read",
+      "teamspeak-id;delete",
+    ],
   });
   const activeCitizen = await prisma.citizen.create({
     data: { handle: "aktiver" },
@@ -300,78 +274,60 @@ test("the log table shows no delete button for a log of a deleted citizen", asyn
   const deletedCitizen = await prisma.citizen.create({
     data: { handle: "geloeschter", deletedAt: new Date() },
   });
+  /** Without `teamspeak-id;confirm`, the table shows only confirmed TeamSpeak IDs */
+  const confirmed = {
+    confirmed: ConfirmationStatus.CONFIRMED,
+    confirmedAt: new Date(),
+  };
   await prisma.citizenLog.createMany({
     data: [
       {
         citizenId: activeCitizen.id,
         type: "handle",
-        content: "aktiver-handle",
-        confirmed: ConfirmationStatus.CONFIRMED,
-        confirmedAt: new Date(),
+        content: "offener-handle",
+      },
+      {
+        citizenId: activeCitizen.id,
+        type: "teamspeak-id",
+        content: "loeschbare-teamspeak-id",
+        ...confirmed,
       },
       {
         citizenId: deletedCitizen.id,
         type: "handle",
         content: "verwaister-handle",
-        confirmed: ConfirmationStatus.CONFIRMED,
-        confirmedAt: new Date(),
-      },
-    ],
-  });
-
-  await signIn(editor.user);
-  await page.goto("/app/spynet/other");
-
-  await expect(actionsButton(page, "aktiver-handle")).toBeVisible();
-  await expect(rowOf(page, "verwaister-handle")).toBeVisible();
-  await expect(actionsButton(page, "verwaister-handle")).toHaveCount(0);
-});
-
-test("the log table shows the delete button only with the delete permission of the log type", async ({
-  page,
-  prisma,
-  signIn,
-}) => {
-  const viewer = await createCitizen(prisma, {
-    handle: "log-leser",
-    permissionStrings: [
-      ...OTHER_TABLE_PERMISSIONS,
-      "handle;read",
-      "teamspeak-id;read",
-      "teamspeak-id;delete",
-    ],
-  });
-  const citizen = await prisma.citizen.create({ data: { handle: "aktiver" } });
-  await prisma.citizenLog.createMany({
-    data: [
-      {
-        citizenId: citizen.id,
-        type: "handle",
-        content: "nur-lesbarer-handle",
-        confirmed: ConfirmationStatus.CONFIRMED,
-        confirmedAt: new Date(),
       },
       {
-        citizenId: citizen.id,
+        citizenId: deletedCitizen.id,
         type: "teamspeak-id",
-        content: "loeschbare-teamspeak-id",
-        confirmed: ConfirmationStatus.CONFIRMED,
-        confirmedAt: new Date(),
+        content: "verwaiste-teamspeak-id",
+        ...confirmed,
       },
     ],
   });
 
-  await signIn(viewer.user);
+  await signIn(reviewer.user);
   await page.goto("/app/spynet/other");
 
+  for (const decision of DECISION_BUTTONS)
+    await expect(
+      rowOf(page, "offener-handle").getByRole("button", { name: decision }),
+    ).toBeVisible();
+  await expect(actionsButton(page, "offener-handle")).toHaveCount(0);
   await expect(actionsButton(page, "loeschbare-teamspeak-id")).toBeVisible();
-  await expect(rowOf(page, "nur-lesbarer-handle")).toBeVisible();
-  await expect(actionsButton(page, "nur-lesbarer-handle")).toHaveCount(0);
+
+  await expect(
+    rowOf(page, "verwaister-handle").getByText("Unbestätigt"),
+  ).toBeVisible();
+  for (const decision of DECISION_BUTTONS)
+    await expect(
+      rowOf(page, "verwaister-handle").getByRole("button", { name: decision }),
+    ).toHaveCount(0);
+  await expect(rowOf(page, "verwaiste-teamspeak-id")).toBeVisible();
+  await expect(actionsButton(page, "verwaiste-teamspeak-id")).toHaveCount(0);
 });
 
 const READ_CONFIRMED_NOTES = "note;read;noteTypeId=*;classificationLevelId=*";
-
-const DECISION_BUTTONS = ["Bestätigen", "Falschmeldung"];
 
 /**
  * An open modal hides the page from the accessibility tree, thus the check of
@@ -394,6 +350,20 @@ const openUpdateModal = async (
   return updateDialog;
 };
 
+/**
+ * Under load, an Escape directly after the dialog shows can have no effect.
+ * The dialog is ready when it holds the focus.
+ */
+const closeWithEscape = async (page: Page, dialog: Locator) => {
+  await expect
+    .poll(() =>
+      dialog.evaluate((element) => element.contains(document.activeElement)),
+    )
+    .toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(dialog).not.toBeVisible();
+};
+
 test("the notes table shows the change and delete buttons only with the permissions for the note, and not for a note of a deleted citizen", async ({
   page,
   prisma,
@@ -407,7 +377,6 @@ test("the notes table shows the change and delete buttons only with the permissi
   const secret = await prisma.classificationLevel.create({
     data: { name: "Geheim" },
   });
-  await prisma.classificationLevel.create({ data: { name: "Streng geheim" } });
   const observationAttributes = `noteTypeId=${observation.id};classificationLevelId=${secret.id}`;
   const reader = await createCitizen(prisma, {
     handle: "notiz-leser",
@@ -423,7 +392,6 @@ test("the notes table shows the change and delete buttons only with the permissi
       "citizen;read",
       "spynetNotes;read",
       READ_CONFIRMED_NOTES,
-      `note;create;${observationAttributes}`,
       `note;update;${observationAttributes}`,
       `note;delete;${observationAttributes}`,
       `note;update;noteTypeId=${rumour.id};classificationLevelId=${secret.id}`,
@@ -471,31 +439,16 @@ test("the notes table shows the change and delete buttons only with the permissi
     0,
   );
 
-  let updateDialog = await openUpdateModal(page, "Beobachtung über aktiver", 1);
-  await expect(
-    updateDialog.getByLabel("Notizart").locator("option"),
-  ).toHaveText(["Beobachtung"]);
-  await expect(
-    updateDialog.getByLabel("Geheimhaltungsstufe").locator("option"),
-  ).toHaveText(["Geheim"]);
-  await page.keyboard.press("Escape");
-  await expect(updateDialog).not.toBeVisible();
-  await expect(
-    page.getByRole("dialog", { name: "Aktionen" }),
-  ).not.toBeVisible();
-  await expect(actionsButton(page, "Beobachtung über aktiver")).toBeFocused();
-
-  updateDialog = await openUpdateModal(page, "Gerücht über aktiver", 0);
-  await expect(
-    updateDialog.getByLabel("Notizart").locator("option"),
-  ).toHaveText(["Beobachtung", "Gerücht"]);
-  await expect(updateDialog.getByLabel("Notizart")).toHaveValue(rumour.id);
-  await expect(
-    updateDialog.getByLabel("Geheimhaltungsstufe").locator("option"),
-  ).toHaveText(["Geheim"]);
+  const updateDialog = await openUpdateModal(
+    page,
+    "Beobachtung über aktiver",
+    1,
+  );
+  await closeWithEscape(page, updateDialog);
+  await openUpdateModal(page, "Gerücht über aktiver", 0);
 });
 
-test("the change dialog of a note offers the classification levels of the selected note type", async ({
+test("the focus goes back to the button of the row menu when the change dialog of a note closes with Escape", async ({
   page,
   prisma,
   signIn,
@@ -503,31 +456,22 @@ test("the change dialog of a note offers the classification levels of the select
   const observation = await prisma.noteType.create({
     data: { name: "Beobachtung" },
   });
-  const rumour = await prisma.noteType.create({ data: { name: "Gerücht" } });
   const secret = await prisma.classificationLevel.create({
     data: { name: "Geheim" },
   });
-  const topSecret = await prisma.classificationLevel.create({
-    data: { name: "Streng geheim" },
-  });
-  const classification = (noteTypeId: string, classificationLevelId: string) =>
-    `noteTypeId=${noteTypeId};classificationLevelId=${classificationLevelId}`;
   const editor = await createCitizen(prisma, {
     handle: "notiz-bearbeiter",
     permissionStrings: [
       "citizen;read",
       "spynetNotes;read",
       READ_CONFIRMED_NOTES,
-      `note;update;${classification(observation.id, secret.id)}`,
-      `note;create;${classification(observation.id, secret.id)}`,
-      `note;create;${classification(rumour.id, secret.id)}`,
-      `note;create;${classification(rumour.id, topSecret.id)}`,
+      `note;update;noteTypeId=${observation.id};classificationLevelId=${secret.id}`,
     ],
   });
   const citizen = await prisma.citizen.create({
     data: { handle: "beobachteter" },
   });
-  const note = await prisma.citizenLog.create({
+  await prisma.citizenLog.create({
     data: {
       citizenId: citizen.id,
       type: "note",
@@ -546,10 +490,93 @@ test("the change dialog of a note offers the classification levels of the select
     "Beobachtung über beobachteter",
     0,
   );
+  await closeWithEscape(page, updateDialog);
+  await expect(
+    page.getByRole("dialog", { name: "Aktionen" }),
+  ).not.toBeVisible();
+  await expect(
+    actionsButton(page, "Beobachtung über beobachteter"),
+  ).toBeFocused();
+});
+
+test("the change dialog of a note offers the current and the creatable note types, and the current and the creatable classification levels of the selected note type", async ({
+  page,
+  prisma,
+  signIn,
+}) => {
+  const observation = await prisma.noteType.create({
+    data: { name: "Beobachtung" },
+  });
+  const rumour = await prisma.noteType.create({ data: { name: "Gerücht" } });
+  const sighting = await prisma.noteType.create({
+    data: { name: "Sichtung" },
+  });
+  const secret = await prisma.classificationLevel.create({
+    data: { name: "Geheim" },
+  });
+  const topSecret = await prisma.classificationLevel.create({
+    data: { name: "Streng geheim" },
+  });
+  const classification = (noteTypeId: string, classificationLevelId: string) =>
+    `noteTypeId=${noteTypeId};classificationLevelId=${classificationLevelId}`;
+  const editor = await createCitizen(prisma, {
+    handle: "notiz-bearbeiter",
+    permissionStrings: [
+      "citizen;read",
+      "spynetNotes;read",
+      READ_CONFIRMED_NOTES,
+      `note;update;${classification(observation.id, secret.id)}`,
+      `note;create;${classification(observation.id, secret.id)}`,
+      `note;create;${classification(rumour.id, secret.id)}`,
+      `note;create;${classification(rumour.id, topSecret.id)}`,
+      /** No permission to create a note of the note type "Sichtung" */
+      `note;update;${classification(sighting.id, secret.id)}`,
+    ],
+  });
+  const citizen = await prisma.citizen.create({
+    data: { handle: "beobachteter" },
+  });
+  const note = (content: string, noteTypeId: string) =>
+    prisma.citizenLog.create({
+      data: {
+        citizenId: citizen.id,
+        type: "note",
+        content,
+        noteTypeId,
+        classificationLevelId: secret.id,
+        confirmed: ConfirmationStatus.CONFIRMED,
+        confirmedAt: new Date(),
+      },
+    });
+  const observationNote = await note(
+    "Beobachtung über beobachteter",
+    observation.id,
+  );
+  await note("Sichtung über beobachteter", sighting.id);
+
+  await signIn(editor.user);
+  await page.goto("/app/spynet/notes");
+  const updateDialog = await openUpdateModal(
+    page,
+    "Sichtung über beobachteter",
+    0,
+  );
   const noteTypeSelect = updateDialog.getByLabel("Notizart");
   const classificationLevelSelect = updateDialog.getByLabel(
     "Geheimhaltungsstufe",
   );
+  await expect(noteTypeSelect.locator("option")).toHaveText([
+    "Beobachtung",
+    "Gerücht",
+    "Sichtung",
+  ]);
+  await expect(noteTypeSelect).toHaveValue(sighting.id);
+  await expect(classificationLevelSelect.locator("option")).toHaveText([
+    "Geheim",
+  ]);
+  await closeWithEscape(page, updateDialog);
+
+  await openUpdateModal(page, "Beobachtung über beobachteter", 0);
   await expect(noteTypeSelect.locator("option")).toHaveText([
     "Beobachtung",
     "Gerücht",
@@ -569,7 +596,7 @@ test("the change dialog of a note offers the classification levels of the select
   await expect(page.getByText(SAVED_TEXT)).toBeVisible();
   expect(
     await prisma.citizenLog.findUniqueOrThrow({
-      where: { id: note.id },
+      where: { id: observationNote.id },
       select: { noteTypeId: true, classificationLevelId: true },
     }),
   ).toEqual({ noteTypeId: rumour.id, classificationLevelId: topSecret.id });
@@ -746,7 +773,7 @@ test("the notes table shows the decision buttons only with the permission to con
   await expectAuditEvents(prisma, ["ENTITY_LOG_CONFIRMED"]);
 });
 
-test("the log table sorts by the confirmation time and keeps the sort and the filters on the next page", async ({
+test("a viewer with the confirm permission sees all logs of the readable types, and the log table filters the false reports, sorts by the confirmation time and keeps the sort and the filters on the next page", async ({
   page,
   prisma,
   signIn,
@@ -765,6 +792,20 @@ test("the log table sorts by the confirmation time and keeps the sort and the fi
   await signIn(viewer.user);
   await page.goto("/app/spynet/other");
 
+  for (const content of [
+    UNCONFIRMED_HANDLE,
+    FALSE_REPORT_HANDLE,
+    CONFIRMED_DISCORD_ID,
+    NEWEST_CONFIRMED_HANDLE,
+  ])
+    await expect(logContent(page, content)).toBeVisible();
+
+  await pickFilterOption(page, "Bestätigungsstatus", "Falschmeldung");
+  await expect(page).toHaveURL(/\?confirmation=false-report$/);
+  await expect(tableRows(page)).toHaveCount(1);
+  await expect(logContent(page, FALSE_REPORT_HANDLE)).toBeVisible();
+
+  await page.goto("/app/spynet/other");
   await pickFilterOption(page, "Sortierung", "Eingereicht am ↑");
   await expect(page).toHaveURL(/sort=created-at-asc/);
   await expect(tableRows(page).first()).toContainText(OLDEST_CONFIRMED_HANDLE);

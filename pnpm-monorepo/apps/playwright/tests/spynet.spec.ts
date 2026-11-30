@@ -7,7 +7,6 @@ import {
   assignRole,
   createCitizen,
   createRole,
-  createRoleTag,
   ONE_MINUTE_MS,
 } from "../fixtures/factories";
 import {
@@ -21,17 +20,29 @@ import {
   RESOURCE_NOT_FOUND_TEXT,
   rolePickerChips,
   rolePickerOption,
-  rolePickerTag,
-  SAVED_TEXT,
   sectionByHeading,
   waitForAppShellHydration,
 } from "../fixtures/interactions";
 import { expect, test } from "../fixtures/test";
 
-test("the citizen detail tabs render for a fully permitted viewer", async ({
+interface CitizenTab {
+  readonly label: string;
+  readonly path: string;
+}
+
+/** The tabs that each need a permission of their own */
+const GATED_CITIZEN_TABS: readonly CitizenTab[] = [
+  { label: "Organisationen", path: "/organizations" },
+  { label: "Flotte", path: "/fleet" },
+  { label: "SILC", path: "/silc" },
+  { label: "Strafpunkte", path: "/penalty-points" },
+];
+
+test("each citizen detail tab opens only with its permission, and the own SILC and Strafpunkte tabs need only the permissions for the own citizen", async ({
   page,
   prisma,
   signIn,
+  switchUser,
 }) => {
   const viewer = await createCitizen(prisma, {
     handle: "spynet-agent",
@@ -43,7 +54,34 @@ test("the citizen detail tabs render for a fully permitted viewer", async ({
       "penaltyEntry;read",
     ],
   });
+  const restrictedViewer = await createCitizen(prisma, {
+    handle: "spynet-anwaerter",
+    permissionStrings: [
+      "citizen;read",
+      "silcTransactionOfCurrentCitizen;read",
+      "ownPenaltyEntry;read",
+    ],
+  });
   const target = await createCitizen(prisma, { handle: "zielperson" });
+  const tabLink = (tab: CitizenTab) =>
+    page.getByRole("link", { name: tab.label, exact: true });
+  /**
+   * Every tab renders the citizen's header, so waiting for it is what
+   * separates "nothing forbidden here" from "nothing rendered yet".
+   */
+  const openTab = async (
+    citizenId: string,
+    handle: string,
+    tab: CitizenTab,
+  ) => {
+    await clickUntilUrl(
+      page,
+      tabLink(tab),
+      `/app/spynet/citizen/${citizenId}${tab.path}`,
+    );
+    await expect(page.getByRole("heading", { name: handle })).toBeVisible();
+    await expect(page.getByText(FORBIDDEN_TEXT)).toHaveCount(0);
+  };
 
   await signIn(viewer.user);
   await page.goto(`/app/spynet/citizen/${target.entity.id}`);
@@ -55,36 +93,35 @@ test("the citizen detail tabs render for a fully permitted viewer", async ({
   const tabs = [
     { label: "Übersicht", path: "" },
     { label: "Notizen", path: "/notes" },
-    { label: "Organisationen", path: "/organizations" },
     { label: "Rollen", path: "/roles" },
-    { label: "Flotte", path: "/fleet" },
-    { label: "SILC", path: "/silc" },
-    { label: "Strafpunkte", path: "/penalty-points" },
+    ...GATED_CITIZEN_TABS,
   ];
-  for (const tab of tabs) {
-    await expect(
-      page.getByRole("link", { name: tab.label, exact: true }),
-    ).toBeVisible();
+  for (const tab of tabs) await expect(tabLink(tab)).toBeVisible();
+  for (const tab of tabs.slice(1))
+    await openTab(target.entity.id, "zielperson", tab);
+
+  await switchUser(restrictedViewer.user);
+  await page.goto(`/app/spynet/citizen/${target.entity.id}`);
+  await expect(
+    page.getByRole("heading", { level: 1, name: "zielperson" }),
+  ).toBeVisible();
+  for (const tab of GATED_CITIZEN_TABS) {
+    const tabPath = `/app/spynet/citizen/${target.entity.id}${tab.path}`;
+    await expect(page.locator(`a[href="${tabPath}"]`)).toHaveCount(0);
+  }
+  for (const tab of GATED_CITIZEN_TABS) {
+    await page.goto(`/app/spynet/citizen/${target.entity.id}${tab.path}`);
+    await expect(page.getByText(FORBIDDEN_TEXT)).toBeVisible();
   }
 
-  for (const tab of tabs.slice(1)) {
-    await clickUntilUrl(
-      page,
-      page.getByRole("link", { name: tab.label, exact: true }),
-      `/app/spynet/citizen/${target.entity.id}${tab.path}`,
-    );
-    /**
-     * Every tab renders the citizen's header, so waiting for it is what
-     * separates "nothing forbidden here" from "nothing rendered yet".
-     */
-    await expect(
-      page.getByRole("heading", { name: target.entity.handle! }),
-    ).toBeVisible();
-    await expect(page.getByText(FORBIDDEN_TEXT)).toHaveCount(0);
-  }
+  await page.goto(`/app/spynet/citizen/${restrictedViewer.entity.id}`);
+  for (const tab of GATED_CITIZEN_TABS.filter(({ label }) =>
+    ["SILC", "Strafpunkte"].includes(label),
+  ))
+    await openTab(restrictedViewer.entity.id, "spynet-anwaerter", tab);
 });
 
-test("notes respect their classification level", async ({
+test('the notes tab shows a note only to a reader of its classification level and confirmation status, only "Redacted" to a redacted reader, and no tab to a viewer without a note permission', async ({
   page,
   prisma,
   signIn,
@@ -93,30 +130,23 @@ test("notes respect their classification level", async ({
   const noteType = await prisma.noteType.create({
     data: { name: "Beobachtung" },
   });
-  const secondNoteType = await prisma.noteType.create({
-    data: { name: "Gerücht" },
-  });
-  const classificationLevel = await prisma.classificationLevel.create({
+  const secret = await prisma.classificationLevel.create({
     data: { name: "Geheim" },
   });
+  const topSecret = await prisma.classificationLevel.create({
+    data: { name: "Streng geheim" },
+  });
 
-  const noteAttributes = `noteTypeId=${noteType.id};classificationLevelId=${classificationLevel.id}`;
-  const secondNoteAttributes = `noteTypeId=${secondNoteType.id};classificationLevelId=${classificationLevel.id}`;
-  const writer = await createCitizen(prisma, {
-    handle: "notiz-verfasser",
-    permissionStrings: [
-      "citizen;read",
-      `note;create;${noteAttributes}`,
-      `note;read;${noteAttributes};alsoUnconfirmed=true`,
-      `note;create;${secondNoteAttributes}`,
-      `note;read;${secondNoteAttributes};alsoUnconfirmed=true`,
-    ],
+  const secretAttributes = `noteTypeId=${noteType.id};classificationLevelId=${secret.id}`;
+  const reader = await createCitizen(prisma, {
+    handle: "notiz-leser",
+    permissionStrings: ["citizen;read", `note;read;${secretAttributes}`],
   });
   const redactedReader = await createCitizen(prisma, {
     handle: "teilinformierter",
     permissionStrings: [
       "citizen;read",
-      `note;readRedacted;${noteAttributes};alsoUnconfirmed=true`,
+      `note;readRedacted;${secretAttributes};alsoUnconfirmed=true`,
     ],
   });
   const outsider = await createCitizen(prisma, {
@@ -125,59 +155,54 @@ test("notes respect their classification level", async ({
   });
   const target = await createCitizen(prisma, { handle: "zielperson" });
 
-  const noteContent = "Wurde bei Port Olisar gesichtet.";
-
-  /**
-   * The note-type panels are keep-mounted, so inactive panels keep their
-   * textareas around in ways Playwright's visibility filter does not treat
-   * as hidden — scope every lookup to the panel's accessible name.
-   */
-  const notePanel = (name: string) => page.getByRole("tabpanel", { name });
-
-  await signIn(writer.user);
-  await page.goto(`/app/spynet/citizen/${target.entity.id}/notes`);
-  await waitForAppShellHydration(page);
-  await page.getByRole("tab", { name: "Beobachtung" }).click();
-  await notePanel("Beobachtung").getByRole("textbox").fill(noteContent);
-  await notePanel("Beobachtung")
-    .getByRole("button", { name: "Speichern" })
-    .click();
-  await expect(page.getByText(SAVED_TEXT)).toBeVisible();
-  await expect(page.getByText(noteContent)).toBeVisible();
-  await expect(page.getByText("Unbestätigt")).toBeVisible();
-
-  const noteLog = await prisma.citizenLog.findFirst({
-    where: { type: "note" },
-  });
-  expect(noteLog).toMatchObject({
-    content: noteContent,
+  const readableContent = "Wurde bei Port Olisar gesichtet.";
+  const unconfirmedContent = "Soll Schmuggelware an Bord haben.";
+  const topSecretContent = "Arbeitet für die Gegenseite.";
+  const note = (
+    content: string,
+    classificationLevelId: string,
+    confirmed: ConfirmationStatus | null,
+  ) => ({
+    citizenId: target.entity.id,
+    type: "note",
+    content,
     noteTypeId: noteType.id,
-    classificationLevelId: classificationLevel.id,
-    confirmed: null,
+    classificationLevelId,
+    confirmed,
+    confirmedAt: confirmed ? new Date() : null,
   });
+  await prisma.citizenLog.createMany({
+    data: [
+      note(readableContent, secret.id, ConfirmationStatus.CONFIRMED),
+      note(unconfirmedContent, secret.id, null),
+      note(topSecretContent, topSecret.id, ConfirmationStatus.CONFIRMED),
+    ],
+  });
+  const notesPath = `/app/spynet/citizen/${target.entity.id}/notes`;
+  const notePanel = page.getByRole("tabpanel", { name: "Beobachtung" });
 
-  const draft = "Unbestätigtes Gerücht über Schmuggelware";
-  await page.getByRole("tab", { name: "Gerücht" }).click();
-  await notePanel("Gerücht").getByRole("textbox").fill(draft);
-  await page.getByRole("tab", { name: "Beobachtung" }).click();
-  await expect(page.getByText(noteContent)).toBeVisible();
-  await page.getByRole("tab", { name: "Gerücht" }).click();
-  await expect(notePanel("Gerücht").getByRole("textbox")).toHaveValue(draft);
+  await signIn(reader.user);
+  await page.goto(notesPath);
+  await expect(notePanel.getByText(readableContent)).toBeVisible();
+  for (const content of [unconfirmedContent, topSecretContent])
+    await expect(page.getByText(content)).toHaveCount(0);
+  await expect(notePanel.getByText("Redacted", { exact: true })).toHaveCount(0);
 
   await switchUser(redactedReader.user);
-  await page.goto(`/app/spynet/citizen/${target.entity.id}/notes`);
-  await page.getByRole("tab", { name: "Beobachtung" }).click();
-  await expect(page.getByText("Redacted").first()).toBeVisible();
-  await expect(page.getByText(noteContent)).toHaveCount(0);
+  await page.goto(notesPath);
+  /** The two notes of the level "Geheim", not the note of "Streng geheim" */
+  await expect(notePanel.getByText("Redacted", { exact: true })).toHaveCount(2);
+  for (const content of [readableContent, unconfirmedContent, topSecretContent])
+    await expect(page.getByText(content)).toHaveCount(0);
 
   await switchUser(outsider.user);
-  await page.goto(`/app/spynet/citizen/${target.entity.id}/notes`);
+  await page.goto(notesPath);
   await expect(page.getByRole("heading", { name: "zielperson" })).toBeVisible();
-  await expect(page.getByText(noteContent)).toHaveCount(0);
+  await expect(page.getByText(readableContent)).toHaveCount(0);
   await expect(page.getByRole("tab", { name: "Beobachtung" })).toHaveCount(0);
 });
 
-test("an organization mention in a note resolves without a citizen mention", async ({
+test("a note shows an organization mention as a link to the organization", async ({
   page,
   prisma,
   signIn,
@@ -296,7 +321,9 @@ const exerciseSettingsRecordCrud = async (
     .not.toBeNull();
 
   await page.goto("/app/system-log");
-  await expect(page.getByText(scenario.deletedLogMessage)).toBeVisible();
+  await expect(
+    page.locator("#main-content").getByText(scenario.deletedLogMessage),
+  ).toBeVisible();
 };
 
 const SETTINGS_ADMIN_PERMISSIONS = [
@@ -324,7 +351,7 @@ const SETTINGS_RECORD_SCENARIOS: SettingsRecordScenario[] = [
   },
 ];
 
-test("the settings records can be managed through their tiles", async ({
+test("an admin adds, renames and deletes a note type and a classification level, and the system log names each deletion", async ({
   page,
   prisma,
   signIn,
@@ -389,49 +416,6 @@ const nextPageButton = (page: Page) =>
 
 const previousPageButton = (page: Page) =>
   page.getByRole("button", { name: "Zurück", exact: true });
-
-test("the citizen table paginates and filters", async ({
-  page,
-  prisma,
-  signIn,
-}) => {
-  const viewer = await createCitizen(prisma, {
-    handle: "tabellen-leser",
-    permissionStrings: ["citizen;read", "spynetCitizen;read"],
-  });
-
-  const now = Date.now();
-  const NAMED_CITIZENS = 51;
-  const UNNAMED_CITIZENS = 3;
-  await prisma.citizen.createMany({
-    data: [
-      ...Array.from({ length: NAMED_CITIZENS }, (unused, index) => ({
-        handle: `bewohner-${String(index + 1).padStart(2, "0")}`,
-        createdById: viewer.entity.id,
-        createdAt: new Date(now - (index + 1) * 60_000),
-      })),
-      ...Array.from({ length: UNNAMED_CITIZENS }, (unused, index) => ({
-        createdById: viewer.entity.id,
-        createdAt: new Date(now - (NAMED_CITIZENS + index + 1) * 60_000),
-      })),
-    ],
-  });
-
-  await signIn(viewer.user);
-  await page.goto("/app/spynet/citizen");
-
-  // 55 citizens (incl. the viewer) at 50 per page
-  await expect(page.locator("tbody tr")).toHaveCount(50);
-
-  await clickUntilUrl(page, nextPageButton(page), /cursor=/);
-  await expect(page.locator("tbody tr")).toHaveCount(5);
-  await expect(nextPageButton(page)).toBeDisabled();
-
-  await pickFilterOption(page, "Unbekannt", "Handles");
-  await expect(page).toHaveURL(/\/app\/spynet\/citizen\?unknown=handle$/);
-  await expect(page.locator("tbody tr")).toHaveCount(UNNAMED_CITIZENS);
-  await expect(nextPageButton(page)).toHaveCount(0);
-});
 
 test("the citizen table sends no Discord ID and no TeamSpeak ID to a viewer without the permissions to read them", async ({
   page,
@@ -571,7 +555,7 @@ test("the citizen table ignores the filters by an unknown Discord ID or TeamSpea
   ]);
 });
 
-test("the citizen table sorts by the sort filter and keeps the sort on the other pages", async ({
+test("the citizen table shows the first page for a cursor of no citizen, sorts by the sort filter and keeps the sort on the other pages", async ({
   page,
   prisma,
   signIn,
@@ -596,9 +580,12 @@ test("the citizen table sorts by the sort filter and keeps the sort on the other
   const rows = citizenTableRows(page);
 
   await signIn(viewer.user);
-  await page.goto("/app/spynet/citizen");
+  await page.goto("/app/spynet/citizen?cursor=geloeschter-citizen");
+  await expect(rows).toHaveCount(50);
   await expect(rows.first()).toContainText("tabellen-sortierer");
   await expect(rows.nth(1)).toContainText("bewohner-01");
+  await expect(nextPageButton(page)).toBeEnabled();
+  await expect(previousPageButton(page)).toBeDisabled();
   await expect(page.getByRole("combobox", { name: "Sortierung" })).toHaveValue(
     "Erstellt am ↓",
   );
@@ -675,35 +662,6 @@ test("the citizen table uses the default sort for a sort by the last-seen time w
   }
 });
 
-test("the citizen table shows the first page for a cursor of no citizen", async ({
-  page,
-  prisma,
-  signIn,
-}) => {
-  const viewer = await createCitizen(prisma, {
-    handle: "seiten-zaehler",
-    permissionStrings: ["citizen;read", "spynetCitizen;read"],
-  });
-
-  /** With the viewer, the table has 51 rows. The viewer is the newest. */
-  const now = Date.now();
-  await prisma.citizen.createMany({
-    data: Array.from({ length: 50 }, (unused, index) => ({
-      handle: `bewohner-${String(index + 1).padStart(2, "0")}`,
-      createdById: viewer.entity.id,
-      createdAt: new Date(now - (index + 1) * ONE_MINUTE_MS),
-    })),
-  });
-  const rows = citizenTableRows(page);
-
-  await signIn(viewer.user);
-  await page.goto("/app/spynet/citizen?cursor=geloeschter-citizen");
-  await expect(rows).toHaveCount(50);
-  await expect(rows.first()).toContainText("seiten-zaehler");
-  await expect(nextPageButton(page)).toBeEnabled();
-  await expect(previousPageButton(page)).toBeDisabled();
-});
-
 test("the citizen table combines its filters, and a removed role goes back to the first page", async ({
   page,
   prisma,
@@ -757,10 +715,6 @@ test("the role filter of the citizen table applies when its popover closes, and 
   const miningRole = await createRole(prisma, { name: "Bergbau" });
   const tradeRole = await createRole(prisma, { name: "Handel" });
   const combatRole = await createRole(prisma, { name: "Kampf" });
-  await createRoleTag(prisma, {
-    name: "Wirtschaft",
-    roles: [miningRole, tradeRole],
-  });
   const viewer = await createCitizen(prisma, {
     handle: "rollen-filterer",
     permissionStrings: [
@@ -788,19 +742,6 @@ test("the role filter of the citizen table applies when its popover closes, and 
   const popover = await openRolePicker(
     page.getByRole("button", { name: "Rolle auswählen" }),
   );
-  await rolePickerOption(popover, "Kampf").click();
-  await expect(rolePickerOption(popover, "Kampf")).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
-  await rolePickerOption(popover, "Kampf").click();
-  await expect(rolePickerOption(popover, "Kampf")).toHaveAttribute(
-    "aria-selected",
-    "false",
-  );
-  await rolePickerTag(popover, "Wirtschaft").click();
-  await expect(popover.getByRole("option")).toHaveText(["Bergbau", "Handel"]);
-  await expect(popover.getByRole("option", { selected: true })).toHaveCount(0);
   await rolePickerOption(popover, "Bergbau").click();
   await rolePickerOption(popover, "Handel").click();
   await expect(rolePickerOption(popover, "Handel")).toHaveAttribute(

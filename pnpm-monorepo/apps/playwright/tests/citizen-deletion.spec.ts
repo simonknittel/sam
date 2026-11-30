@@ -1,5 +1,9 @@
 import type { Locator, Page } from "@playwright/test";
-import { EventSource } from "@sam-monorepo/database/client";
+import {
+  EventSource,
+  OrganizationMembershipType,
+  OrganizationMembershipVisibility,
+} from "@sam-monorepo/database/client";
 import { expectAuditEvents } from "../fixtures/audit";
 import {
   createAppEvent,
@@ -14,6 +18,7 @@ import {
   fillUntilVisible,
   modal,
   NOT_FOUND_TEXT,
+  sectionByHeading,
 } from "../fixtures/interactions";
 import { expect, test } from "../fixtures/test";
 
@@ -52,6 +57,8 @@ test("a deleted citizen leaves the lists and its records name it as deleted", as
       "event;read",
       "penaltyEntry;read",
       "silcTransactionOfOtherCitizen;read",
+      "organization;read",
+      "organizationMembership;read",
     ],
   });
   const target = await createCitizen(prisma, { handle: "verschwinder" });
@@ -78,6 +85,27 @@ test("a deleted citizen leaves the lists and its records name it as deleted", as
     value: 7,
     description: "Sold für den Probeflug",
     createdById: admin.entity.id,
+  });
+  await prisma.citizenLog.create({
+    data: {
+      citizenId: target.entity.id,
+      type: "spectrum-id",
+      content: "ABSCHIED",
+    },
+  });
+  const organization = await prisma.organization.create({
+    data: {
+      name: "Abschiedsgilde",
+      spectrumId: "ABSCHIEDSGILDE",
+      createdById: admin.entity.id,
+      activeMemberships: {
+        create: {
+          citizenId: target.entity.id,
+          type: OrganizationMembershipType.MAIN,
+          visibility: OrganizationMembershipVisibility.PUBLIC,
+        },
+      },
+    },
   });
 
   await signIn(admin.user);
@@ -108,6 +136,14 @@ test("a deleted citizen leaves the lists and its records name it as deleted", as
     }),
   ).toBe(1);
   expect(
+    await prisma.citizenLog.count({ where: { citizenId: target.entity.id } }),
+  ).toBe(1);
+  expect(
+    await prisma.activeOrganizationMembership.count({
+      where: { citizenId: target.entity.id },
+    }),
+  ).toBe(1);
+  expect(
     await prisma.user.findUniqueOrThrow({
       where: { id: target.user.id },
       select: { name: true },
@@ -119,6 +155,9 @@ test("a deleted citizen leaves the lists and its records name it as deleted", as
   const rows = page.getByRole("row");
   await expect(rows.filter({ hasText: "spynet-admin" })).toBeVisible();
   await expect(rows.filter({ hasText: "verschwinder" })).toHaveCount(0);
+
+  await page.goto(`/app/spynet/organization/${organization.id}`);
+  await expect(sectionByHeading(page, "Mitglieder (0)")).toBeVisible();
 
   await page.goto(`/app/spynet/citizen/${target.entity.id}`);
   await expect(page.getByText(NOT_FOUND_TEXT)).toBeVisible();

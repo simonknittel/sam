@@ -2,9 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 import type { PrismaClient } from "@sam-monorepo/database/client";
 import { createCitizen, type TestCitizen } from "../fixtures/factories";
 import {
-  clickUntilVisible,
   fillUntilVisible,
-  modal,
   waitForAppShellHydration,
 } from "../fixtures/interactions";
 import { expect, test } from "../fixtures/test";
@@ -146,53 +144,6 @@ test("the arrow keys and Enter open an organization from the tile", async ({
     page.getByRole("heading", { name: "Sirius Kartell" }),
   ).toBeVisible();
   await expect(page).toHaveURL(`/app/spynet/organization/${organization.id}`);
-});
-
-test("the search finds the latest confirmed handle without an index sync", async ({
-  page,
-  prisma,
-  signIn,
-}) => {
-  const viewer = await createCitizen(prisma, {
-    handle: "spynet-pruefer",
-    permissionStrings: [
-      "citizen;read",
-      "handle;create",
-      "handle;read",
-      "handle;confirm",
-    ],
-  });
-  const target = await createCitizen(prisma, { handle: "kopernikus" });
-
-  await signIn(viewer.user);
-  await page.goto(`/app/spynet/citizen/${target.entity.id}`);
-
-  const historyDialog = modal(page, "Handle History");
-  await clickUntilVisible(
-    page.getByRole("button", { name: "Handle History" }),
-    historyDialog,
-  );
-
-  for (const content of ["galileo", "tychobrahe"]) {
-    await historyDialog.getByPlaceholder("Neuer Eintrag ...").fill(content);
-    await historyDialog.getByRole("button", { name: "Speichern" }).click();
-    await expect(
-      historyDialog.getByText(content, { exact: true }),
-    ).toBeVisible();
-  }
-
-  const confirmedEntry = historyDialog
-    .getByRole("listitem")
-    .filter({ hasText: "galileo" });
-  await confirmedEntry.getByRole("button", { name: "Bestätigen" }).click();
-  await expect(confirmedEntry.getByText("Unbestätigt")).toHaveCount(0);
-
-  await searchInTile(page, "galileo", hitOf(page, target.entity.id));
-  await expect(tileHits(page)).toHaveCount(1);
-
-  for (const query of ["kopernikus", "tychobrahe"]) {
-    await searchInTile(page, query, page.getByText(NO_RESULTS_TEXT));
-  }
 });
 
 test.describe("permissions", () => {

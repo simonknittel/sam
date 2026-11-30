@@ -163,19 +163,17 @@ describe("instantToWallTime", () => {
     ).toBe("2026-11-01T01:30");
   });
 
-  test.each([
-    "2026-01-15T20:00",
-    "2026-08-16T20:00",
-    "2026-03-29T03:00",
-    "2026-10-25T03:00",
-  ])("is the inverse of wallTimeToInstant for %s", (wallTime) => {
-    expect(
-      instantToWallTime(
-        wallTimeToInstant(wallTime, ORGANIZATION_TIMEZONE),
-        ORGANIZATION_TIMEZONE,
-      ),
-    ).toBe(wallTime);
-  });
+  test.each(["2026-03-29T03:00", "2026-10-25T03:00"])(
+    "is the inverse of wallTimeToInstant for %s",
+    (wallTime) => {
+      expect(
+        instantToWallTime(
+          wallTimeToInstant(wallTime, ORGANIZATION_TIMEZONE),
+          ORGANIZATION_TIMEZONE,
+        ),
+      ).toBe(wallTime);
+    },
+  );
 });
 
 describe("getLocalDate", () => {

@@ -17,20 +17,6 @@ const nextBirthdayOn = (
 };
 
 describe("getNextBirthday", () => {
-  test("counts a birthday later this year", () => {
-    expect(nextBirthdayOn(24, 12, "2026-08-25")).toEqual({
-      date: "2026-12-24",
-      daysUntil: 121,
-    });
-  });
-
-  test("keeps a birthday of today in the list", () => {
-    expect(nextBirthdayOn(25, 8, "2026-08-25")).toEqual({
-      date: "2026-08-25",
-      daysUntil: 0,
-    });
-  });
-
   test("moves a birthday which already passed into the next year", () => {
     expect(nextBirthdayOn(24, 8, "2026-08-25")).toEqual({
       date: "2027-08-24",

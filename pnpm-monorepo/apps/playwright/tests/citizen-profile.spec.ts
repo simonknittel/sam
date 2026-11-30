@@ -52,18 +52,21 @@ const monthSelect = (page: Page) => page.getByLabel("Monat", { exact: true });
 const saveButton = (page: Page) =>
   page.getByRole("button", { name: "Speichern" });
 
+/**
+ * The name of a metric link is its value and its label. The values are the
+ * ones of `seedProfile()`.
+ */
 const expectMetricLinks = async (scope: Locator, citizenId: string) => {
   const spynetHref = `/app/spynet/citizen/${citizenId}`;
 
-  for (const [label, subPage] of [
-    ["SILC", "silc"],
-    ["Strafpunkte", "penalty-points"],
-    ["Flotte", "fleet"],
-  ]) {
-    await expect(scope.getByRole("link", { name: label })).toHaveAttribute(
-      "href",
-      `${spynetHref}/${subPage}`,
-    );
+  for (const [label, subPage, accessibleName] of [
+    ["SILC", "silc", /^1\.234\s*\+50 monatlich\s*SILC$/],
+    ["Strafpunkte", "penalty-points", /^7\s*Strafpunkte$/],
+    ["Flotte", "fleet", /^2\s*Flotte$/],
+  ] as const) {
+    const link = scope.getByRole("link", { name: label });
+    await expect(link).toHaveAttribute("href", `${spynetHref}/${subPage}`);
+    await expect(link).toHaveAccessibleName(accessibleName);
   }
 };
 
@@ -191,7 +194,7 @@ test("a citizen sets, keeps and clears their time zone and birthday", async ({
   ).toEqual({ timezone: null, birthdayDay: null, birthdayMonth: null });
 });
 
-test("a birthday without a month is rejected", async ({
+test("the day list follows the month, and a birthday without a month is rejected and keeps the day", async ({
   page,
   prisma,
   signIn,
@@ -253,12 +256,6 @@ test("the popover shows the profile of another citizen", async ({
   );
 
   await expect(popover).toContainText(owner.entity.handle!);
-  await expect(popover).toContainText("1.234");
-  await expect(popover).toContainText("+50 monatlich");
-  await expect(popover).toContainText("SILC");
-  await expect(popover).toContainText("Strafpunkte");
-  await expect(popover).toContainText("7");
-  await expect(popover).toContainText("Flotte");
   await expect(popover).toContainText("Europe/Berlin");
   await expect(popover).toContainText(/\d{2}:\d{2} Uhr/);
 
@@ -299,6 +296,44 @@ test("the popover hides the metrics a viewer must not see", async ({
   await expect(popover).not.toContainText("Flotte");
 });
 
+/** The request of the tRPC client without a batch, with a superjson input */
+const requestProfile = (page: Page, citizenId: string) =>
+  page.request.get("/api/trpc/citizens.getCitizenById", {
+    params: new URLSearchParams({
+      input: JSON.stringify({ json: { id: citizenId } }),
+    }),
+  });
+
+test("the profile query answers FORBIDDEN and sends no profile of a different citizen to a viewer without the permission to read citizens", async ({
+  page,
+  prisma,
+  signIn,
+}) => {
+  const viewer = await createCitizen(prisma, {
+    handle: "nur-event-leser",
+    permissionStrings: ["event;read"],
+  });
+  const owner = await createCitizen(prisma, { handle: "verdeckter-inhaber" });
+
+  await signIn(viewer.user);
+
+  /** The own profile needs no permission, thus the request gets through */
+  const ownResponse = await requestProfile(page, viewer.entity.id);
+  expect(ownResponse.status()).toBe(200);
+  expect(await ownResponse.text()).toContain("nur-event-leser");
+
+  const response = await requestProfile(page, owner.entity.id);
+  expect(response.status()).toBe(403);
+  const body = await response.text();
+  expect(JSON.parse(body)).toMatchObject({
+    error: { json: { data: { code: "FORBIDDEN" } } },
+  });
+  expect(
+    body.includes("verdeckter-inhaber"),
+    "the response has the handle",
+  ).toBe(false);
+});
+
 test("the dashboard tile shows the profile of the own citizen", async ({
   page,
   prisma,
@@ -315,11 +350,6 @@ test("the dashboard tile shows the profile of the own citizen", async ({
 
   const spynetSection = sectionByHeading(page, "Spynet");
   await expect(spynetSection).toContainText(citizen.entity.handle!);
-  await expect(spynetSection).toContainText("1.234");
-  await expect(spynetSection).toContainText("+50 monatlich");
-  await expect(spynetSection).toContainText("SILC");
-  await expect(spynetSection).toContainText("Strafpunkte");
-  await expect(spynetSection).toContainText("Flotte");
   await expect(spynetSection).toContainText("Europe/Berlin");
   await expect(
     spynetSection.getByRole("link", { name: "Spynet öffnen" }),
@@ -354,13 +384,12 @@ test("the dashboard tile hides what the own permissions do not cover", async ({
   );
 });
 
-test("the Spynet overview shows the profile next to the attributes", async ({
+test("the Spynet overview shows the profile without the link to the same page, next to the attributes", async ({
   page,
   prisma,
   signIn,
 }) => {
   const owner = await createCitizen(prisma, { handle: "spynet-profilinhaber" });
-  await seedProfile(prisma, owner);
   const viewer = await createCitizen(prisma, {
     handle: "spynet-profilbetrachter",
     permissionStrings: FULL_VIEWER_PERMISSIONS,
@@ -370,10 +399,7 @@ test("the Spynet overview shows the profile next to the attributes", async ({
   await page.goto(`/app/spynet/citizen/${owner.entity.id}`);
 
   const profileTile = sectionByHeading(page, new RegExp(owner.entity.handle!));
-  await expect(profileTile).toContainText("1.234");
-  await expect(profileTile).toContainText("+50 monatlich");
-  await expect(profileTile).toContainText("Europe/Berlin");
-  await expectMetricLinks(profileTile, owner.entity.id);
+  await expect(profileTile).toBeVisible();
 
   /** The link would open the same page */
   await expect(
@@ -383,7 +409,7 @@ test("the Spynet overview shows the profile next to the attributes", async ({
   await expect(sectionByHeading(page, "Übersicht")).toBeVisible();
 });
 
-test("the account popover shows the profile of the own citizen", async ({
+test("the account popover shows the settings and the logout next to the profile, and its fleet link opens the own fleet and closes the popover", async ({
   page,
   prisma,
   signIn,
@@ -392,7 +418,6 @@ test("the account popover shows the profile of the own citizen", async ({
     handle: "konto-profilinhaber",
     permissionStrings: OWN_PROFILE_PERMISSIONS,
   });
-  await seedProfile(prisma, citizen);
 
   await signIn(citizen.user);
   await page.goto("/app/account");
@@ -403,10 +428,6 @@ test("the account popover shows the profile of the own citizen", async ({
     popover,
   );
 
-  await expect(popover).toContainText(citizen.entity.handle!);
-  await expect(popover).toContainText("1.234");
-  await expect(popover).toContainText("Europe/Berlin");
-  await expectMetricLinks(popover, citizen.entity.id);
   await expect(
     popover.getByRole("link", { name: "Einstellungen" }),
   ).toBeVisible();
@@ -474,72 +495,19 @@ const createCitizenWithBirthday = async (
   return citizen;
 };
 
-test("the birthday list names every citizen once, sorted by the next birthday", async ({
-  page,
-  prisma,
-  signIn,
-}) => {
-  const viewer = await createCitizen(prisma, {
-    handle: "geburtstags-betrachter",
-    permissionStrings: ["citizen;read"],
-  });
+const minutesUntilBerlinMidnight = () => {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: BIRTHDAY_LIST_TIMEZONE,
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(new Date());
 
-  const today = berlinDate(0);
-  const tomorrow = berlinDate(1);
-  const inTenDays = berlinDate(10);
+  const readNumber = (type: Intl.DateTimeFormatPartTypes) =>
+    Number(parts.find((part) => part.type === type)?.value);
 
-  await createCitizenWithBirthday(prisma, {
-    handle: "geburtstagskind-heute",
-    ...today,
-  });
-  await createCitizenWithBirthday(prisma, {
-    handle: "geburtstagskind-morgen",
-    ...tomorrow,
-  });
-  await createCitizenWithBirthday(prisma, {
-    handle: "geburtstagskind-spaeter",
-    ...inTenDays,
-  });
-  await createCitizen(prisma, { handle: "ohne-geburtstag" });
-
-  /**
-   * A citizen without a role that grants the login permission never gets a
-   * greeting either, thus the list leaves them out.
-   */
-  const lockedOut = await prisma.citizen.create({
-    data: {
-      handle: "ohne-zugang",
-      discordId: randomUUID(),
-      createdById: viewer.entity.id,
-      birthdayDay: today.day,
-      birthdayMonth: today.month,
-    },
-  });
-
-  await signIn(viewer.user);
-  await page.goto("/app/spynet/birthdays");
-
-  const rows = page.getByRole("row");
-  await expect(rows.filter({ hasText: "geburtstagskind-heute" })).toContainText(
-    "heute",
-  );
-  await expect(
-    rows.filter({ hasText: "geburtstagskind-morgen" }),
-  ).toContainText("morgen");
-  await expect(
-    rows.filter({ hasText: "geburtstagskind-spaeter" }),
-  ).toContainText("in 10 Tagen");
-
-  await expect(page.getByText("ohne-geburtstag")).toHaveCount(0);
-  await expect(page.getByText(lockedOut.handle!)).toHaveCount(0);
-
-  const handles = await rows.allInnerTexts();
-  const listed = handles.filter((row) => row.includes("geburtstagskind"));
-  expect(listed).toHaveLength(3);
-  expect(listed[0]).toContain("geburtstagskind-heute");
-  expect(listed[1]).toContain("geburtstagskind-morgen");
-  expect(listed[2]).toContain("geburtstagskind-spaeter");
-});
+  return 24 * 60 - (readNumber("hour") * 60 + readNumber("minute"));
+};
 
 /**
  * A profile carries more than one: the avatar wears a hat and the header
@@ -548,112 +516,194 @@ test("the birthday list names every citizen once, sorted by the next birthday", 
 const birthdayHats = (scope: Page | Locator) =>
   scope.getByRole("img", { name: "Hat heute Geburtstag" });
 
-test("the party hat marks the citizen whose birthday is today", async ({
-  page,
-  prisma,
-  signIn,
-}) => {
-  const today = berlinDate(0);
-  const tomorrow = berlinDate(1);
-
-  const birthdayChild = await createCitizenWithBirthday(prisma, {
-    handle: "hut-traeger",
-    ...today,
-    permissionStrings: ["citizen;read"],
-  });
-  const nextInLine = await createCitizenWithBirthday(prisma, {
-    handle: "morgen-dran",
-    ...tomorrow,
-    permissionStrings: ["citizen;read"],
+test.describe("birthdays", () => {
+  /**
+   * The test computes "today" before the seed, and the server computes it
+   * again for each page. A test that runs over the midnight of Berlin
+   * thus expects a different day than the server shows.
+   */
+  test.beforeEach(() => {
+    test.skip(
+      minutesUntilBerlinMidnight() < 2,
+      "the Berlin day changes during the test",
+    );
   });
 
-  await signIn(birthdayChild.user);
-
-  await page.goto("/app/dashboard");
-  const profileTile = sectionByHeading(page, "Spynet");
-  await expect(birthdayHats(profileTile).first()).toBeVisible();
-  await expect(profileTile).toContainText("Happy Birthday");
-  await expect(
-    birthdayHats(page.getByRole("button", { name: "Account" })),
-  ).toBeVisible();
-
-  await page.goto("/app/spynet/birthdays");
-  const rows = page.getByRole("row");
-  await expect(
-    birthdayHats(rows.filter({ hasText: birthdayChild.entity.handle! })),
-  ).toBeVisible();
-  await expect(
-    birthdayHats(rows.filter({ hasText: nextInLine.entity.handle! })),
-  ).toHaveCount(0);
-});
-
-/**
- * The hat of another citizen, which travels through the profile query
- * instead of through the session.
- */
-test("the popover carries the party hat of the citizen it is about", async ({
-  page,
-  prisma,
-  signIn,
-}) => {
-  const today = berlinDate(0);
-  const tomorrow = berlinDate(1);
-
-  const birthdayChild = await createCitizenWithBirthday(prisma, {
-    handle: "hut-im-popover",
-    ...today,
-  });
-  const nextInLine = await createCitizenWithBirthday(prisma, {
-    handle: "morgen-im-popover",
-    ...tomorrow,
-  });
-
-  const viewer = await createCitizen(prisma, {
-    handle: "hut-betrachter",
-    permissionStrings: ["citizen;read"],
-  });
-  await signIn(viewer.user);
-
-  await page.goto("/app/spynet/birthdays");
-  const popover = page.getByRole("dialog", { name: "Citizen-Details" });
-
-  await hoverUntilVisible(
-    page.getByRole("link", { name: birthdayChild.entity.handle! }).first(),
-    popover,
-  );
-  await expect(birthdayHats(popover).first()).toBeVisible();
-  await expect(popover).toContainText("Happy Birthday");
-
-  await page.mouse.move(0, 0);
-  await expect(popover).toHaveCount(0);
-
-  await hoverUntilVisible(
-    page.getByRole("link", { name: nextInLine.entity.handle! }).first(),
-    popover,
-  );
-  await expect(popover).toContainText(nextInLine.entity.handle!);
-  await expect(birthdayHats(popover)).toHaveCount(0);
-});
-
-test.describe("mobile", () => {
-  test.use({ viewport: { width: 390, height: 844 } });
-
-  test("the account avatar of the flyout wears the party hat", async ({
+  test("the birthday list names every citizen once, sorted by the next birthday", async ({
     page,
     prisma,
     signIn,
   }) => {
-    const citizen = await createCitizenWithBirthday(prisma, {
-      handle: "mobiler-hut",
-      ...berlinDate(0),
+    const viewer = await createCitizen(prisma, {
+      handle: "geburtstags-betrachter",
+      permissionStrings: ["citizen;read"],
     });
 
-    await signIn(citizen.user);
-    await page.goto("/app");
+    const today = berlinDate(0);
+    const tomorrow = berlinDate(1);
+    const inTenDays = berlinDate(10);
 
-    const actionBar = page.locator("nav");
-    await actionBar.getByRole("button", { name: "Apps" }).click();
+    await createCitizenWithBirthday(prisma, {
+      handle: "geburtstagskind-heute",
+      ...today,
+    });
+    await createCitizenWithBirthday(prisma, {
+      handle: "geburtstagskind-morgen",
+      ...tomorrow,
+    });
+    await createCitizenWithBirthday(prisma, {
+      handle: "geburtstagskind-spaeter",
+      ...inTenDays,
+    });
+    await createCitizen(prisma, { handle: "ohne-geburtstag" });
 
-    await expect(birthdayHats(actionBar)).toBeVisible();
+    /**
+     * A citizen without a role that grants the login permission never gets a
+     * greeting either, thus the list leaves them out.
+     */
+    const lockedOut = await prisma.citizen.create({
+      data: {
+        handle: "ohne-zugang",
+        discordId: randomUUID(),
+        createdById: viewer.entity.id,
+        birthdayDay: today.day,
+        birthdayMonth: today.month,
+      },
+    });
+
+    await signIn(viewer.user);
+    await page.goto("/app/spynet/birthdays");
+
+    const rows = page.getByRole("row");
+    await expect(
+      rows.filter({ hasText: "geburtstagskind-heute" }),
+    ).toContainText("heute");
+    await expect(
+      rows.filter({ hasText: "geburtstagskind-morgen" }),
+    ).toContainText("morgen");
+    await expect(
+      rows.filter({ hasText: "geburtstagskind-spaeter" }),
+    ).toContainText("in 10 Tagen");
+
+    await expect(page.getByText("ohne-geburtstag")).toHaveCount(0);
+    await expect(page.getByText(lockedOut.handle!)).toHaveCount(0);
+
+    const handles = await rows.allInnerTexts();
+    const listed = handles.filter((row) => row.includes("geburtstagskind"));
+    expect(listed).toHaveLength(3);
+    expect(listed[0]).toContain("geburtstagskind-heute");
+    expect(listed[1]).toContain("geburtstagskind-morgen");
+    expect(listed[2]).toContain("geburtstagskind-spaeter");
+  });
+
+  test("the party hat marks the citizen whose birthday is today", async ({
+    page,
+    prisma,
+    signIn,
+  }) => {
+    const today = berlinDate(0);
+    const tomorrow = berlinDate(1);
+
+    const birthdayChild = await createCitizenWithBirthday(prisma, {
+      handle: "hut-traeger",
+      ...today,
+      permissionStrings: ["citizen;read"],
+    });
+    const nextInLine = await createCitizenWithBirthday(prisma, {
+      handle: "morgen-dran",
+      ...tomorrow,
+      permissionStrings: ["citizen;read"],
+    });
+
+    await signIn(birthdayChild.user);
+
+    await page.goto("/app/dashboard");
+    const profileTile = sectionByHeading(page, "Spynet");
+    await expect(birthdayHats(profileTile).first()).toBeVisible();
+    await expect(profileTile).toContainText("Happy Birthday");
+    await expect(
+      birthdayHats(page.getByRole("button", { name: "Account" })),
+    ).toBeVisible();
+
+    await page.goto("/app/spynet/birthdays");
+    const rows = page.getByRole("row");
+    await expect(
+      birthdayHats(rows.filter({ hasText: birthdayChild.entity.handle! })),
+    ).toBeVisible();
+    await expect(
+      birthdayHats(rows.filter({ hasText: nextInLine.entity.handle! })),
+    ).toHaveCount(0);
+  });
+
+  /**
+   * The hat of another citizen, which travels through the profile query
+   * instead of through the session.
+   */
+  test("the popover carries the party hat of the citizen it is about", async ({
+    page,
+    prisma,
+    signIn,
+  }) => {
+    const today = berlinDate(0);
+    const tomorrow = berlinDate(1);
+
+    const birthdayChild = await createCitizenWithBirthday(prisma, {
+      handle: "hut-im-popover",
+      ...today,
+    });
+    const nextInLine = await createCitizenWithBirthday(prisma, {
+      handle: "morgen-im-popover",
+      ...tomorrow,
+    });
+
+    const viewer = await createCitizen(prisma, {
+      handle: "hut-betrachter",
+      permissionStrings: ["citizen;read"],
+    });
+    await signIn(viewer.user);
+
+    await page.goto("/app/spynet/birthdays");
+    const popover = page.getByRole("dialog", { name: "Citizen-Details" });
+
+    await hoverUntilVisible(
+      page.getByRole("link", { name: birthdayChild.entity.handle! }).first(),
+      popover,
+    );
+    await expect(birthdayHats(popover).first()).toBeVisible();
+    await expect(popover).toContainText("Happy Birthday");
+
+    await page.mouse.move(0, 0);
+    await expect(popover).toHaveCount(0);
+
+    await hoverUntilVisible(
+      page.getByRole("link", { name: nextInLine.entity.handle! }).first(),
+      popover,
+    );
+    await expect(popover).toContainText(nextInLine.entity.handle!);
+    await expect(birthdayHats(popover)).toHaveCount(0);
+  });
+
+  test.describe("mobile", () => {
+    test.use({ viewport: { width: 390, height: 844 } });
+
+    test("the account avatar of the flyout wears the party hat", async ({
+      page,
+      prisma,
+      signIn,
+    }) => {
+      const citizen = await createCitizenWithBirthday(prisma, {
+        handle: "mobiler-hut",
+        ...berlinDate(0),
+      });
+
+      await signIn(citizen.user);
+      await page.goto("/app");
+
+      const actionBar = page.locator("nav");
+      await clickUntilVisible(
+        actionBar.getByRole("button", { name: "Apps" }),
+        birthdayHats(actionBar),
+      );
+    });
   });
 });

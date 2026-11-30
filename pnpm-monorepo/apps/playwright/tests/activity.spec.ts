@@ -70,11 +70,16 @@ test("the spynet activity table paginates and filters", async ({
     },
   });
 
+  const rows = page.locator("tbody tr").filter({ visible: true });
+  const organizationCreatedText = page
+    .locator("#main-content")
+    .getByText("Erstellt unter dem Namen");
+
   await signIn(viewer.user);
   await page.goto("/app/spynet/activity");
 
-  await expect(page.locator("tbody tr")).toHaveCount(ACTIVITY_PAGE_SIZE);
-  await expect(page.locator("tbody tr").first()).toContainText("Rolle");
+  await expect(rows).toHaveCount(ACTIVITY_PAGE_SIZE);
+  await expect(rows.first()).toContainText("Rolle");
   await expect(page.getByRole("button", { name: "Zurück" })).toBeDisabled();
 
   await clickUntilUrl(
@@ -82,28 +87,26 @@ test("the spynet activity table paginates and filters", async ({
     page.getByRole("button", { name: "Weiter" }),
     /cursor=/,
   );
-  await expect(page.locator("tbody tr")).toHaveCount(
-    MEMBERSHIP_ENTRIES + 2 - ACTIVITY_PAGE_SIZE,
-  );
-  await expect(page.getByText("Erstellt unter dem Namen")).toBeVisible();
+  await expect(rows).toHaveCount(MEMBERSHIP_ENTRIES + 2 - ACTIVITY_PAGE_SIZE);
+  await expect(organizationCreatedText).toBeVisible();
 
   await clickUntilUrl(
     page,
     page.getByRole("button", { name: "Zurück" }),
     /direction=prev/,
   );
-  await expect(page.locator("tbody tr")).toHaveCount(ACTIVITY_PAGE_SIZE);
-  await expect(page.getByText("Erstellt unter dem Namen")).toHaveCount(0);
+  await expect(rows).toHaveCount(ACTIVITY_PAGE_SIZE);
+  await expect(organizationCreatedText).toHaveCount(0);
 
   await page.goto("/app/spynet/activity?type=role-assignment");
-  await expect(page.locator("tbody tr")).toHaveCount(1);
-  await expect(page.locator("tbody tr").first()).toContainText(
-    "Rollen-Zuweisung",
-  );
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText("Rollen-Zuweisung");
 
   await page.goto(`/app/spynet/activity?actor=${target.entity.id}`);
   await expect(
-    page.getByText("Keine Aktivität für diese Filter."),
+    page
+      .locator("#main-content")
+      .getByText("Keine Aktivität für diese Filter."),
   ).toBeVisible();
 
   await page.goto("/app/spynet/activity");
@@ -114,8 +117,15 @@ test("the spynet activity table paginates and filters", async ({
     fromDate,
     new RegExp(`from=${fromDate}`),
   );
-  await expect(page.getByText("Erstellt unter dem Namen")).toHaveCount(0);
-  await expect(page.locator("tbody tr").first()).toContainText("Rolle");
+  await expect(rows.first()).toContainText("Rolle");
+  /** Without the filter, the organization of 10 days ago is the third row of page 2 */
+  await clickUntilUrl(
+    page,
+    page.getByRole("button", { name: "Weiter" }),
+    /cursor=/,
+  );
+  await expect(rows).toHaveCount(MEMBERSHIP_ENTRIES + 1 - ACTIVITY_PAGE_SIZE);
+  await expect(organizationCreatedText).toHaveCount(0);
 });
 
 test("the citizen's role history only shows for readable roles", async ({
@@ -147,7 +157,9 @@ test("the citizen's role history only shows for readable roles", async ({
   await signIn(reader.user);
   await page.goto(`/app/spynet/citizen/${target.entity.id}/roles`);
   await expect(page.getByRole("heading", { name: "Verlauf" })).toBeVisible();
-  await expect(page.locator("tbody tr")).toHaveCount(1);
+  await expect(page.locator("tbody tr").filter({ visible: true })).toHaveCount(
+    1,
+  );
 
   await switchUser(outsider.user);
   await page.goto(`/app/spynet/citizen/${target.entity.id}/roles`);

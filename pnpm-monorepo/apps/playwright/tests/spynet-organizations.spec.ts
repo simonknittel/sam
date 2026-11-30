@@ -35,6 +35,9 @@ const ALREADY_CONFIRMED_TEXT = "Der Eintrag wurde bereits bestätigt.";
 /** The tile counts its members in its heading, so it is matched loosely */
 const membershipsTile = (page: Page) => sectionByHeading(page, /^Mitglieder/);
 
+const membersHeading = (page: Page, count: number) =>
+  membershipsTile(page).getByRole("heading", { name: `Mitglieder (${count})` });
+
 const removeMembership = async (page: Page) => {
   const dialog = page.getByRole("alertdialog", {
     name: "Citizen aus der Organisation entfernen?",
@@ -105,7 +108,9 @@ test("an organization is created, staffed and cleared out again", async ({
   await expect(
     page.getByRole("heading", { name: "Testorganisation" }),
   ).toBeVisible();
-  await expect(page.getByText("Keine Mitglieder")).toBeVisible();
+  await expect(
+    membershipsTile(page).getByText("Keine Mitglieder"),
+  ).toBeVisible();
 
   const membershipDialog = modal(page, "Citizen hinzufügen");
   await clickUntilVisible(
@@ -121,9 +126,9 @@ test("an organization is created, staffed and cleared out again", async ({
 
   await expect(page.getByText(SAVED_TEXT)).toBeVisible();
   await expect(membershipDialog).toHaveCount(0);
-  await expect(page.getByText("Mitglieder (1)")).toBeVisible();
+  await expect(membersHeading(page, 1)).toBeVisible();
   await expect(
-    page.getByRole("link", { name: "org-mitglied" }).first(),
+    membershipsTile(page).getByRole("link", { name: "org-mitglied" }),
   ).toBeVisible();
 
   const membership = await prisma.activeOrganizationMembership.findFirstOrThrow(
@@ -144,7 +149,9 @@ test("an organization is created, staffed and cleared out again", async ({
   await removeMembership(page);
 
   await expect(page.getByText(REMOVED_TEXT)).toBeVisible();
-  await expect(page.getByText("Keine Mitglieder")).toBeVisible();
+  await expect(
+    membershipsTile(page).getByText("Keine Mitglieder"),
+  ).toBeVisible();
   expect(
     await prisma.activeOrganizationMembership.count({
       where: { organizationId: organization.id },
@@ -344,14 +351,16 @@ test("a confirmed report becomes an active membership, a false report does not",
 
   await signIn(admin.user);
   await page.goto(`/app/spynet/organization/${organization.id}`);
-  await expect(page.getByText("Keine Mitglieder")).toBeVisible();
+  await expect(
+    membershipsTile(page).getByText("Keine Mitglieder"),
+  ).toBeVisible();
 
   await waitForAppShellHydration(page);
   await unconfirmedRow(page, "org-mitglied")
     .getByRole("button", { name: "Bestätigen" })
     .click();
 
-  await expect(page.getByText("Mitglieder (1)")).toBeVisible();
+  await expect(membersHeading(page, 1)).toBeVisible();
   await expect(unconfirmedRow(page, "org-mitglied")).toHaveCount(0);
 
   await unconfirmedRow(page, "org-geruecht")
@@ -365,7 +374,7 @@ test("a confirmed report becomes an active membership, a false report does not",
       .filter({ hasText: "org-geruecht" })
       .filter({ hasText: "Falschmeldung" }),
   ).toBeVisible();
-  await expect(page.getByText("Mitglieder (1)")).toBeVisible();
+  await expect(membersHeading(page, 1)).toBeVisible();
 
   expect(
     await prisma.activeOrganizationMembership.findMany({
@@ -438,7 +447,9 @@ test("two confirmations of a reported membership at the same time: one wins, the
 
     for (const currentPage of pages) {
       await currentPage.goto(`/app/spynet/organization/${organization.id}`);
-      await expect(currentPage.getByText("Keine Mitglieder")).toBeVisible();
+      await expect(
+        membershipsTile(currentPage).getByText("Keine Mitglieder"),
+      ).toBeVisible();
       await waitForAppShellHydration(currentPage);
     }
 
@@ -479,7 +490,7 @@ test("two confirmations of a reported membership at the same time: one wins, the
         await expect(feedback).toBeVisible();
         const feedbackText = await feedback.innerText();
 
-        await expect(currentPage.getByText("Mitglieder (1)")).toBeVisible();
+        await expect(membersHeading(currentPage, 1)).toBeVisible();
 
         return feedbackText;
       }),
@@ -578,7 +589,7 @@ test("a confirmation with the ID of a different citizen changes nothing", async 
 
   await signIn(admin.user);
   await page.goto(`/app/spynet/organization/${organization.id}`);
-  await expect(page.getByText("Mitglieder (1)")).toBeVisible();
+  await expect(membersHeading(page, 1)).toBeVisible();
   await waitForAppShellHydration(page);
 
   const entryWritersBefore = await getHistoryEntryWriters(
@@ -682,14 +693,16 @@ test("a membership that a different tab removed before is not removed again", as
   const otherTab = await context.newPage();
   for (const tab of [page, otherTab]) {
     await tab.goto(`/app/spynet/organization/${organization.id}`);
-    await expect(tab.getByText("Mitglieder (1)")).toBeVisible();
+    await expect(membersHeading(tab, 1)).toBeVisible();
   }
 
   await removeMembership(otherTab);
   await expect(otherTab.getByText(REMOVED_TEXT)).toBeVisible();
-  await expect(otherTab.getByText("Keine Mitglieder")).toBeVisible();
+  await expect(
+    membershipsTile(otherTab).getByText("Keine Mitglieder"),
+  ).toBeVisible();
 
-  await expect(page.getByText("Mitglieder (1)")).toBeVisible();
+  await expect(membersHeading(page, 1)).toBeVisible();
   const writersBefore = await getActiveMembershipWriters(
     prisma,
     member.entity.id,
@@ -697,7 +710,9 @@ test("a membership that a different tab removed before is not removed again", as
   await removeMembership(page);
 
   await expect(page.getByText(RESOURCE_NOT_FOUND_TEXT)).toBeVisible();
-  await expect(page.getByText("Keine Mitglieder")).toBeVisible();
+  await expect(
+    membershipsTile(page).getByText("Keine Mitglieder"),
+  ).toBeVisible();
   expect(await getActiveMembershipWriters(prisma, member.entity.id)).toEqual(
     writersBefore,
   );
@@ -713,57 +728,6 @@ test("a membership that a different tab removed before is not removed again", as
       }),
     )
     .toBe(1);
-});
-
-test("a deleted citizen gets no new membership", async ({
-  page,
-  prisma,
-  signIn,
-}) => {
-  const admin = await createCitizen(prisma, {
-    handle: "spynet-organisator",
-    permissionStrings: ORGANIZATION_ADMIN_PERMISSIONS,
-  });
-  const deletedCitizen = await createCitizen(prisma, {
-    handle: "org-geloescht",
-  });
-  await prisma.citizen.update({
-    where: { id: deletedCitizen.entity.id },
-    /** A deleted citizen keeps no login, see Citizen_deleted_login_check */
-    data: { deletedAt: new Date(), userId: null },
-  });
-  const organization = await prisma.organization.create({
-    data: {
-      name: "Testorganisation",
-      spectrumId: "TESTORG",
-      createdById: admin.entity.id,
-    },
-  });
-
-  await signIn(admin.user);
-  await page.goto(`/app/spynet/organization/${organization.id}`);
-
-  const dialog = modal(page, "Citizen hinzufügen");
-  await clickUntilVisible(
-    membershipsTile(page).getByRole("button", { name: "Hinzufügen" }),
-    dialog,
-  );
-  await dialog
-    .getByLabel("Citizen (Internal ID)")
-    .fill(deletedCitizen.entity.id);
-  await dialog
-    .getByRole("button", { name: "Speichern und bestätigen" })
-    .click();
-
-  await expect(page.getByText(RESOURCE_NOT_FOUND_TEXT)).toBeVisible();
-  await expect(dialog).toBeVisible();
-  expect(await prisma.organizationMembershipHistoryEntry.count()).toBe(0);
-  expect(await prisma.activeOrganizationMembership.count()).toBe(0);
-  expect(
-    await prisma.auditEvent.count({
-      where: { type: "ORGANIZATION_MEMBERSHIP_CREATED" },
-    }),
-  ).toBe(0);
 });
 
 test("a citizen deleted while its page was open gets no new membership", async ({
@@ -868,7 +832,7 @@ test("a citizen deleted while the page was open gets no removal and no decision"
   const decisionTab = await context.newPage();
   for (const tab of [page, decisionTab]) {
     await tab.goto(`/app/spynet/organization/${organization.id}`);
-    await expect(tab.getByText("Mitglieder (1)")).toBeVisible();
+    await expect(membersHeading(tab, 1)).toBeVisible();
     await waitForAppShellHydration(tab);
   }
 
@@ -883,7 +847,9 @@ test("a citizen deleted while the page was open gets no removal and no decision"
 
   await removeMembership(page);
   await expect(page.getByText(RESOURCE_NOT_FOUND_TEXT)).toBeVisible();
-  await expect(page.getByText("Keine Mitglieder")).toBeVisible();
+  await expect(
+    membershipsTile(page).getByText("Keine Mitglieder"),
+  ).toBeVisible();
 
   await unconfirmedRow(decisionTab, "org-geruecht")
     .getByRole("button", { name: "Bestätigen", exact: true })
@@ -928,6 +894,111 @@ test("a citizen deleted while the page was open gets no removal and no decision"
       },
     }),
   ).toBe(0);
+});
+
+test("a redacted membership shows only to a viewer with the permission for redacted memberships: in the member list, on the page of the citizen and in the activity", async ({
+  page,
+  prisma,
+  signIn,
+  switchUser,
+}) => {
+  const readPermissions = [
+    "citizen;read",
+    "organization;read",
+    "organizationMembership;read",
+    "spynetActivity;read",
+  ];
+  const viewer = await createCitizen(prisma, {
+    handle: "org-betrachter",
+    permissionStrings: readPermissions,
+  });
+  const redactedViewer = await createCitizen(prisma, {
+    handle: "org-einsicht",
+    permissionStrings: [
+      ...readPermissions,
+      "organizationMembership;read;alsoVisibilityRedacted=true",
+    ],
+  });
+  const publicMember = await createCitizen(prisma, {
+    handle: "offenes-mitglied",
+  });
+  const redactedMember = await createCitizen(prisma, {
+    handle: "verdecktes-mitglied",
+  });
+  const memberships = [
+    {
+      citizenId: publicMember.entity.id,
+      type: OrganizationMembershipType.MAIN,
+      visibility: OrganizationMembershipVisibility.PUBLIC,
+    },
+    {
+      citizenId: redactedMember.entity.id,
+      type: OrganizationMembershipType.MAIN,
+      visibility: OrganizationMembershipVisibility.REDACTED,
+    },
+  ];
+  const organization = await prisma.organization.create({
+    data: {
+      name: "Testorganisation",
+      spectrumId: "TESTORG",
+      createdById: viewer.entity.id,
+      membershipHistoryEntries: {
+        create: memberships.map((membership) => ({
+          ...membership,
+          createdById: viewer.entity.id,
+          confirmed: ConfirmationStatus.CONFIRMED,
+          confirmedAt: new Date(),
+          confirmedById: viewer.entity.id,
+        })),
+      },
+      activeMemberships: { create: memberships },
+    },
+  });
+
+  const expectRedactedMembership = async (count: number) => {
+    await page.goto(`/app/spynet/organization/${organization.id}`);
+    await expect(membersHeading(page, 1 + count)).toBeVisible();
+    await expect(
+      membershipsTile(page).getByRole("link", { name: "verdecktes-mitglied" }),
+    ).toHaveCount(count);
+    const organizationActivity = sectionByHeading(page, "Aktivität");
+    await expect(
+      organizationActivity
+        .getByRole("row")
+        .filter({ hasText: "offenes-mitglied" }),
+    ).toHaveCount(1);
+    await expect(
+      organizationActivity
+        .getByRole("row")
+        .filter({ hasText: "verdecktes-mitglied" }),
+    ).toHaveCount(count);
+
+    await page.goto(
+      `/app/spynet/citizen/${redactedMember.entity.id}/organizations`,
+    );
+    for (const heading of ["Aktuell", "Verlauf"]) {
+      const tile = sectionByHeading(page, heading);
+      await expect(tile).toBeVisible();
+      await expect(
+        tile.getByRole("link", { name: "Testorganisation" }),
+      ).toHaveCount(count);
+    }
+
+    await page.goto("/app/spynet/activity");
+    const activityRows = page.getByRole("row");
+    await expect(
+      activityRows.filter({ hasText: "offenes-mitglied" }),
+    ).toHaveCount(1);
+    await expect(
+      activityRows.filter({ hasText: "verdecktes-mitglied" }),
+    ).toHaveCount(count);
+  };
+
+  await signIn(viewer.user);
+  await expectRedactedMembership(0);
+
+  await switchUser(redactedViewer.user);
+  await expectRedactedMembership(1);
 });
 
 /**
