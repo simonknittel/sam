@@ -1,4 +1,5 @@
 import { defineConfig } from "@playwright/test";
+import { availableParallelism } from "node:os";
 import { ACTION_FEEDBACK_TIMEOUT } from "./fixtures/interactions";
 
 export default defineConfig({
@@ -6,10 +7,16 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
-  // Every worker runs its own stack (see README.md), so more workers cost real
-  // memory.
-  workers: 2,
-  reporter: "html",
+  /**
+   * Every worker runs its own stack (see README.md): about 2 GB of memory, and
+   * the CPU for the app next to the browser. With more than half of the cores
+   * as workers, the load makes tests fail.
+   */
+  workers:
+    Number(process.env.PLAYWRIGHT_WORKERS) ||
+    Math.max(2, Math.floor(availableParallelism() / 2)),
+  /** The CI shards upload blob reports, and a last job merges them */
+  reporter: process.env.CI ? [["blob"], ["line"]] : "html",
 
   globalSetup: "./setup/global-setup.ts",
 

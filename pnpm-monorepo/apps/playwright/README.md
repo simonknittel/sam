@@ -58,6 +58,10 @@ pnpm exec playwright test tests/wiki-snapshots.spec.ts # single file
 `PLAYWRIGHT_SKIP_BUILD=1` also reuses an old build after a change to the app
 or after a branch switch. Then the tests do not test your change.
 
+The suite uses half of the CPU cores as workers (at least 2).
+`PLAYWRIGHT_WORKERS=<n>` sets a different number. The CI workflow runs the
+suite in 4 shards on 4 runners and merges their reports into one HTML report.
+
 Requirements: Docker runs and is logged in to `dhi.io` (see the
 [requirements of the local machine](../../../docs/setup-local-machine.md#requirements)),
 and the Playwright browsers are installed
