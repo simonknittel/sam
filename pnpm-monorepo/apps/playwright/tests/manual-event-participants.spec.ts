@@ -484,7 +484,9 @@ const openRoleShortcutAfterPick = async (page: Page) => {
   const addModal = await openAddModal(page);
   await pickCitizen(addModal, page, "zuvor-gewaehlt");
 
-  const popover = await openRolePicker(addModal.getByTitle("Rolle auswählen"));
+  const popover = await openRolePicker(
+    addModal.getByTitle("Citizens einer Rolle auswählen"),
+  );
   await expect(
     addModal.getByRole("link", { name: "zuvor-gewaehlt" }),
   ).toBeVisible();

@@ -298,7 +298,7 @@ const Multiple = ({
           triggerRender={
             <Button
               type="button"
-              title="Rolle auswählen"
+              title="Citizens einer Rolle auswählen"
               variant="secondary"
               iconOnly
               className="flex-none"

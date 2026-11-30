@@ -78,14 +78,8 @@ test("a notification from the create menu goes to a citizen and a role, and list
   );
   await expect(dialog.getByRole("link", { name: "empfaenger" })).toBeVisible();
 
-  /**
-   * The citizen picker has an icon button with the same name, which selects
-   * the citizens of a role instead. The role picker's trigger has a text.
-   */
   const popover = await openRolePicker(
-    dialog
-      .getByRole("button", { name: "Rolle auswählen" })
-      .filter({ hasText: "Rolle auswählen" }),
+    dialog.getByRole("button", { name: "Rolle auswählen", exact: true }),
   );
   const option = rolePickerOption(popover, "Geleitschutz");
   await option.click();
