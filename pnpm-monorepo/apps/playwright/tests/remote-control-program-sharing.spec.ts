@@ -22,7 +22,6 @@ import {
   expectUploadedLines,
   LIVE_UPLOAD_TIMEOUT,
   openOlderEntriesUpload,
-  REALTIME_DELIVERY_GRACE,
   relayConnectionState,
   revokeShareGrantInPopover,
   startBrowserRuntime,
@@ -77,6 +76,30 @@ const waitForFeed = async (page: Page) => {
     page.getByRole("button", { name: "Filter", exact: true }),
   ).toBeVisible();
   await expect(page.getByText("Lade Einträge …")).toHaveCount(0);
+};
+
+/**
+ * Collects the text of each WebSocket frame that the page gets from now on,
+ * also after a reload. The relay service sends the new entries through the
+ * realtime service.
+ */
+const recordReceivedFrames = (page: Page) => {
+  const frames: string[] = [];
+  page.on("websocket", (webSocket) => {
+    webSocket.on("framereceived", ({ payload }) => {
+      frames.push(payload.toString());
+    });
+  });
+
+  return {
+    /** Waits until a frame contains the text */
+    expectFrameWith: (text: string) =>
+      expect
+        .poll(() => frames.some((frame) => frame.includes(text)))
+        .toBe(true),
+    framesWith: (text: string) =>
+      frames.filter((frame) => frame.includes(text)),
+  };
 };
 
 test("only the lines that the runtime reads live leave the machine, and only of the types that are on", async ({
@@ -169,6 +192,7 @@ test("a grant shows the new entries of the owner in realtime, and a revocation s
 
   /** Without a grant, the grantee sees nothing of the owner */
   const granteePage = await openSignedInBrowser(grantee.user);
+  const granteeFrames = recordReceivedFrames(granteePage);
   await granteePage.goto(LOG_ANALYZER_PAGE_PATH);
   await waitForFeed(granteePage);
   await expect(tableRows(granteePage)).toHaveCount(0);
@@ -186,7 +210,11 @@ test("a grant shows the new entries of the owner in realtime, and a revocation s
       name: "rcp-eigentuemer",
     }),
   ).toBeVisible();
+
   /** The grant shows only the entries from its start (decision 8) */
+  await granteePage.reload();
+  await waitForFeed(granteePage);
+  await expect(rowOf(granteePage, "Mit Freigabe")).toBeVisible();
   await expect(rowOf(granteePage, "Vor der Freigabe")).toHaveCount(0);
 
   await revokeShareGrantInPopover(page, "rcp-empfaenger");
@@ -199,13 +227,28 @@ test("a grant shows the new entries of the owner in realtime, and a revocation s
     lineAfterRevocation,
   ]);
 
-  /** The relay sends the accepted entries at once, thus a wait shows that none comes */
-  await granteePage.waitForTimeout(REALTIME_DELIVERY_GRACE);
-  await expect(rowOf(granteePage, "Nach dem Widerruf")).toHaveCount(0);
+  /**
+   * The entry of a new grant goes up at least one read of the folder later,
+   * through the same queue of the grantee in the relay service. Thus an
+   * entry after the revocation comes before it.
+   */
+  await createShareGrant(prisma, {
+    ownerId: owner.entity.id,
+    granteeCitizenId: grantee.entity.id,
+    startsAt: new Date(),
+  });
+  await appendLogLines(page, [blueprintLine(new Date(), "Zweite Freigabe")]);
+  await expect(rowOf(granteePage, "Zweite Freigabe")).toBeVisible({
+    timeout: LIVE_UPLOAD_TIMEOUT,
+  });
+  await granteeFrames.expectFrameWith("Zweite Freigabe");
+  expect(granteeFrames.framesWith("Nach dem Widerruf")).toEqual([]);
 
   await granteePage.reload();
   await waitForFeed(granteePage);
-  await expect(tableRows(granteePage)).toHaveCount(0);
+  await expect(rowOf(granteePage, "Zweite Freigabe")).toBeVisible();
+  /** The header row and the entry of the new grant */
+  await expect(tableRows(granteePage)).toHaveCount(2);
 });
 
 test("admin mode replaces the permissions of an admin, but not a grant", async ({
@@ -226,6 +269,7 @@ test("admin mode replaces the permissions of an admin, but not a grant", async (
     permissionStrings: LOG_ANALYZER_PERMISSIONS,
   });
   await signIn(admin.user);
+  const adminFrames = recordReceivedFrames(page);
   await page.goto(LOG_ANALYZER_PAGE_PATH);
   await expect(page.getByText(FORBIDDEN_TEXT)).toBeVisible();
 
@@ -242,12 +286,13 @@ test("admin mode replaces the permissions of an admin, but not a grant", async (
   const lineWithoutGrant = blueprintLine(new Date(), "Ohne Freigabe");
   await appendLogLines(ownerPage, [lineWithoutGrant]);
   await expectUploadedLines(prisma, owner, [lineWithoutGrant]);
-
-  /** The relay sends the accepted entries at once, thus a wait shows that none comes */
-  await page.waitForTimeout(REALTIME_DELIVERY_GRACE);
   await expect(rowOf(page, "Vom Admin")).toBeVisible();
-  await expect(rowOf(page, "Ohne Freigabe")).toHaveCount(0);
 
+  /**
+   * The entry of the grant goes up at least one read of the folder later,
+   * through the same queue of the admin in the relay service. Thus an entry
+   * without a grant comes before it.
+   */
   await createShareGrant(prisma, {
     ownerId: owner.entity.id,
     granteeCitizenId: admin.entity.id,
@@ -257,6 +302,8 @@ test("admin mode replaces the permissions of an admin, but not a grant", async (
   await expect(rowOf(page, "Mit Freigabe")).toBeVisible({
     timeout: LIVE_UPLOAD_TIMEOUT,
   });
+  await adminFrames.expectFrameWith("Mit Freigabe");
+  expect(adminFrames.framesWith("Ohne Freigabe")).toEqual([]);
   await expect(rowOf(page, "Ohne Freigabe")).toHaveCount(0);
 });
 

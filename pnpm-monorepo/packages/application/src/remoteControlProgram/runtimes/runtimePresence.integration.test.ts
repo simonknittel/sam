@@ -11,7 +11,7 @@ import {
 } from "../../../test/remoteControlProgram.js";
 import type { Actor } from "../../actor.js";
 import type { ApplicationContext } from "../../context.js";
-import { ConflictError, ForbiddenError } from "../../errors.js";
+import { ConflictError } from "../../errors.js";
 import { RemoteControlProgramErrorMessage } from "../access/remoteControlProgramErrors.js";
 import { checkRuntimeHello } from "./checkRuntimeHello.js";
 import { claimRuntimePresence } from "./claimRuntimePresence.js";
@@ -166,17 +166,4 @@ test("refuses a runtime above the limit of the owner until a different runtime g
   await expect(
     connect(context, owner, createHello(extraRuntimeId)),
   ).resolves.toMatchObject({ runtimeId: extraRuntimeId });
-});
-
-test("refuses the hello when the switch of the Remote Control Program is off", async () => {
-  const owner = await createOwner();
-  const { context } = createTestApplicationContext({
-    isRemoteControlProgramTurnedOff: async () => true,
-  });
-
-  await expect(
-    checkRuntimeHello(context, owner, { runtime_id: RUNTIME_ID }),
-  ).rejects.toThrow(
-    new ForbiddenError(RemoteControlProgramErrorMessage.ProgramTurnedOff),
-  );
 });

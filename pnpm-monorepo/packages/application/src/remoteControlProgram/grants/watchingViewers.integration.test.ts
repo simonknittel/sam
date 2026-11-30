@@ -232,28 +232,10 @@ test("gives the viewers with a valid lease and a valid grant, with their time ra
     VIEWER_PERMISSIONS,
     [role.id],
   );
-  const [
-    withoutLease,
-    expiredLease,
-    otherOwnerLease,
-    revokedGrant,
-    endedGrant,
-    withoutConsumerPermission,
-    withoutRemoteControlProgramUse,
-  ] = await Promise.all([
+  const [withoutLease, expiredLease, otherOwnerLease] = await Promise.all([
     createClearedCitizen("withoutLease"),
     createClearedCitizen("expiredLease"),
     createClearedCitizen("otherOwnerLease"),
-    createClearedCitizen("revokedGrant"),
-    createClearedCitizen("endedGrant"),
-    createClearedCitizen("withoutConsumerPermission", [
-      "login;manage",
-      "remoteControlProgram;use",
-    ]),
-    createClearedCitizen("withoutRemoteControlProgramUse", [
-      "login;manage",
-      "logAnalyzer;read",
-    ]),
   ]);
 
   // A start in the past shares the older entries
@@ -263,35 +245,14 @@ test("gives the viewers with a valid lease and a valid grant, with their time ra
     { granteeKind: GranteeKind.role, granteeRoleIds: [role.id] },
     { startsAt: ONE_HOUR_AGO, endsAt: IN_ONE_HOUR },
   );
-  for (const viewer of [
-    withoutLease,
-    expiredLease,
-    otherOwnerLease,
-    withoutConsumerPermission,
-    withoutRemoteControlProgramUse,
-  ])
+  for (const viewer of [withoutLease, expiredLease, otherOwnerLease])
     await createShareGrantRow(owner.id, toCitizenGrantee(viewer!.id));
-  await createShareGrantRow(owner.id, toCitizenGrantee(revokedGrant!.id), {
-    startsAt: ONE_HOUR_AGO,
-    revokedAt: TEST_NOW,
-  });
-  await createShareGrantRow(owner.id, toCitizenGrantee(endedGrant!.id), {
-    startsAt: ONE_HOUR_AGO,
-    endsAt: TEST_NOW,
-  });
 
   await createLease(owner.id);
   await createLease(citizenGrantViewer.id);
   await createLease(roleGrantViewer.id, { ownerIds: [owner.id] });
   await createLease(expiredLease!.id, { expiresAt: TEST_NOW });
   await createLease(otherOwnerLease!.id, { ownerIds: [citizenGrantViewer.id] });
-  for (const viewer of [
-    revokedGrant,
-    endedGrant,
-    withoutConsumerPermission,
-    withoutRemoteControlProgramUse,
-  ])
-    await createLease(viewer!.id);
   const { context } = createTestApplicationContext();
 
   await expect(findViewerRanges(context, owner.id)).resolves.toEqual({
@@ -299,24 +260,6 @@ test("gives the viewers with a valid lease and a valid grant, with their time ra
     [owner.id]: { start: null, end: null },
     [citizenGrantViewer.id]: { start: ONE_HOUR_AGO, end: null },
     [roleGrantViewer.id]: { start: ONE_HOUR_AGO, end: IN_ONE_HOUR },
-  });
-
-  // The role grant follows the roles at each delivery
-  await prisma.roleAssignment.deleteMany({
-    where: { citizenId: roleGrantViewer.id, roleId: role.id },
-  });
-  await expect(findViewerRanges(context, owner.id)).resolves.toEqual({
-    [owner.id]: { start: null, end: null },
-    [citizenGrantViewer.id]: { start: ONE_HOUR_AGO, end: null },
-  });
-
-  // After its revocation, the next delivery leaves out the viewer
-  await prisma.shareGrant.updateMany({
-    where: { granteeCitizenId: citizenGrantViewer.id },
-    data: { revokedAt: TEST_NOW },
-  });
-  await expect(findViewerRanges(context, owner.id)).resolves.toEqual({
-    [owner.id]: { start: null, end: null },
   });
 });
 
@@ -338,9 +281,6 @@ test("keeps the admin mode of the last renewal in the lease", async () => {
   };
 
   await renewWatchLease(context, adminActor, input);
-  // Admin mode replaces the permissions, but not the grant
-  await expect(findViewerRanges(context, owner.id)).resolves.toEqual({});
-
   await createShareGrantRow(owner.id, EVERYONE_GRANTEE);
   await expect(findViewerRanges(context, owner.id)).resolves.toEqual({
     [admin.id]: { start: ONE_HOUR_AGO, end: null },

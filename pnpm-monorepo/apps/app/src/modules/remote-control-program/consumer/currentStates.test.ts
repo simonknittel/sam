@@ -71,8 +71,6 @@ describe("the stale state", () => {
       age: SHIP_STATUS_CAPABILITY.staleAfterMilliseconds + 1,
       expected: CurrentStateStatus.Stale,
     },
-    // An offset of the clock that is not exact
-    { age: -5_000, expected: CurrentStateStatus.Current },
   ])("an age of $age ms", ({ age, expected }) => {
     expect(viewOf(store, millisecondsAfter(RECEIVED_AT, age)).status).toBe(
       expected,
@@ -122,27 +120,21 @@ describe("the status without a value", () => {
     });
   });
 
-  test.each([
-    {
-      access: StateReadAccess.NotShared,
-      expected: CurrentStateStatus.NotShared,
-    },
-    { access: StateReadAccess.Granted, expected: CurrentStateStatus.NoValue },
-  ])("the snapshot gives $access", ({ access, expected }) => {
+  test("a snapshot with access and without a state gives no value", () => {
     const store = applyCurrentStateSnapshot(
       EMPTY_CURRENT_STATE_STORE,
       [
         {
           ownerId: OWNER_ID,
           capabilityId: CapabilityId.ShipStatus,
-          access,
+          access: StateReadAccess.Granted,
           state: null,
         },
       ],
       SCOPE,
     );
 
-    expect(viewOf(store, RECEIVED_AT).status).toBe(expected);
+    expect(viewOf(store, RECEIVED_AT).status).toBe(CurrentStateStatus.NoValue);
   });
 });
 

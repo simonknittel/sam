@@ -182,8 +182,9 @@ test("creates a grant to a citizen, to roles and to everyone, and writes the aud
   ]);
 });
 
-test("refuses a grant to the owner, a grant without the permission, an ended validity and more active grants than the limit", async () => {
+test("refuses a grant to the owner, a grant to a role that the owner cannot see, a grant without the permission, an ended validity and more active grants than the limit", async () => {
   const owner = await createCitizenActor("owner");
+  const role = await prisma.role.create({ data: { name: "Pilots" } });
   const withoutPermission = await createCitizenActor("withoutPermission", [
     "login;manage",
     "logAnalyzer;read",
@@ -205,6 +206,15 @@ test("refuses a grant to the owner, a grant without the permission, an ended val
       grantee: { kind: GranteeKind.citizen, citizen_id: owner.citizen!.id },
     }),
   ).rejects.toThrow(new ValidationError(ShareGrantErrorMessage.GranteeIsOwner));
+  // The owner has no `otherRole;read` for the role
+  await expect(
+    createShareGrant(context, owner, {
+      ...input,
+      grantee: { kind: GranteeKind.role, role_ids: [role.id] },
+    }),
+  ).rejects.toThrow(
+    new ValidationError(ShareGrantErrorMessage.GranteeRoleNotFound),
+  );
   await expect(
     createShareGrant(context, withoutPermission, input),
   ).rejects.toThrow(
@@ -222,6 +232,7 @@ test("refuses a grant to the owner, a grant without the permission, an ended val
   ).rejects.toThrow(
     new ValidationError(ShareGrantErrorMessage.ValidityEndNotInFuture),
   );
+  await expect(prisma.shareGrant.count()).resolves.toBe(0);
 
   // The revoked and the ended grants do not count
   await createShareGrantRow(owner.citizen!.id, EVERYONE_GRANTEE, {

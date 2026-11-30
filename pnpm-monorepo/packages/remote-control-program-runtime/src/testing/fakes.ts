@@ -4,7 +4,6 @@ import {
   UpMessageType,
   createDownMessage,
   upMessageSchema,
-  type AcknowledgementErrorCode,
   type DownMessage,
   type UpMessage,
   type UpMessageOfType,
@@ -105,16 +104,6 @@ export class FakeWebSocket implements ChannelWebSocket {
         message_id: message.id,
         result: AcknowledgementResult.Accepted,
         new_entry_count: newEntryCount,
-      }),
-    );
-  }
-
-  refuse(message: UpMessage, errorCode: AcknowledgementErrorCode) {
-    this.receive(
-      createDownMessage(DownMessageType.Acknowledgement, {
-        message_id: message.id,
-        result: AcknowledgementResult.Refused,
-        error_code: errorCode,
       }),
     );
   }

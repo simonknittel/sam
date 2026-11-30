@@ -161,15 +161,9 @@ test("gives one viewer the own entries and the entries of the owners with a vali
   });
 });
 
-test("gives the access of many viewers to one owner, with the current roles and the clearance", async () => {
+test("gives the access of many viewers to one owner, with the current roles", async () => {
   const citizens = await createSharingCitizens();
   const otherViewer = await createClearedCitizen("otherViewer");
-  // Without a user, the citizen does not pass the clearance page
-  const viewerWithoutUser = await createCitizenWithPermissions(
-    "viewerWithoutUser",
-    VIEWER_PERMISSIONS,
-    [citizens.viewerRoleId],
-  );
   const { context } = createTestApplicationContext();
   const input = {
     ownerCitizenId: citizens.roleGrantOwner.id,
@@ -177,7 +171,6 @@ test("gives the access of many viewers to one owner, with the current roles and 
     viewers: [
       citizens.viewer.id,
       otherViewer.id,
-      viewerWithoutUser.id,
       citizens.roleGrantOwner.id,
     ].map((citizenId) => ({ citizenId, adminMode: false })),
   };
@@ -191,10 +184,6 @@ test("gives the access of many viewers to one owner, with the current roles and 
     [otherViewer.id]: {
       isGranted: false,
       refusal: ReadAccessRefusal.NoValidGrant,
-    },
-    [viewerWithoutUser.id]: {
-      isGranted: false,
-      refusal: ReadAccessRefusal.RemoteControlProgramPermissionMissing,
     },
     // The owner does not pass the clearance page: no user
     [citizens.roleGrantOwner.id]: {
@@ -229,7 +218,7 @@ test("gives the access of many viewers to one owner, with the current roles and 
   );
 });
 
-test("gives no access to a viewer who does not pass the clearance page", async () => {
+test("gives no access to a viewer who does not pass the clearance page or misses a permission of the capability", async () => {
   const owner = await createClearedCitizen("owner");
   await createShareGrantRow(owner.id, EVERYONE_GRANTEE);
   const cleared = await createClearedCitizen("cleared");
@@ -237,14 +226,33 @@ test("gives no access to a viewer who does not pass the clearance page", async (
     "remoteControlProgram;use",
     "logAnalyzer;read",
   ]);
-  const [banned, unconfirmed, withoutTwoFactor] = await Promise.all([
+  const [
+    banned,
+    unconfirmed,
+    withoutTwoFactor,
+    withoutConsumerPermission,
+    withoutRemoteControlProgramUse,
+  ] = await Promise.all([
     createClearedCitizen("banned"),
     createClearedCitizen("unconfirmed"),
     createClearedCitizen("withoutTwoFactor", [
       ...VIEWER_PERMISSIONS,
       "role;manage",
     ]),
+    createClearedCitizen("withoutConsumerPermission", [
+      "login;manage",
+      "remoteControlProgram;use",
+    ]),
+    createClearedCitizen("withoutRemoteControlProgramUse", [
+      "login;manage",
+      "logAnalyzer;read",
+    ]),
   ]);
+  // Without a user, the citizen does not pass the clearance page
+  const withoutUser = await createCitizenWithPermissions(
+    "withoutUser",
+    VIEWER_PERMISSIONS,
+  );
   await prisma.user.update({
     where: { id: banned!.userId! },
     data: { bannedAt: TEST_NOW },
@@ -264,6 +272,9 @@ test("gives no access to a viewer who does not pass the clearance page", async (
       banned!,
       unconfirmed!,
       withoutTwoFactor!,
+      withoutConsumerPermission!,
+      withoutRemoteControlProgramUse!,
+      withoutUser,
     ].map(({ id }) => ({ citizenId: id, adminMode: false })),
   });
 

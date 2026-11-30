@@ -198,7 +198,10 @@ test("the live status of another citizen ignores the type filters, and follows t
     eventAt: contractAt,
     createdById: uploader.entity.id,
   });
-  /** An entry of the past date range at the end of the test */
+  /**
+   * An entry of the past date range at the end of the test. Without an entry,
+   * the page shows neither the table nor the Live-Status.
+   */
   const pastEntryAt = daysAgo(2.5);
   await createLogAnalyzerEntry(prisma, {
     type: LogAnalyzerEntryType.BlueprintReceivedNotification,
@@ -256,12 +259,13 @@ test("the live status of another citizen ignores the type filters, and follows t
   await expect(panel).toBeVisible();
 
   await applyDateRange(page, daysAgo(3), daysAgo(2));
+  await expect(rowOf(page, "Blueprint erhalten")).toBeVisible();
   await expect(
     panel.getByText(/für einen vergangenen Zeitraum ausgeblendet/),
   ).toBeVisible();
 });
 
-test("the history of a citizen without a grant shows in the table, but not in the live status", async ({
+test("the live status of a citizen leaves out the history from before the grant, but the table shows it", async ({
   page,
   prisma,
   signIn,
@@ -271,8 +275,16 @@ test("the history of a citizen without a grant shows in the table, but not in th
     permissionStrings: LOG_ANALYZER_PERMISSIONS,
   });
   const owner = await createCitizen(prisma, { handle: "log-live-fremder" });
+  await createShareGrant(prisma, {
+    ownerId: owner.entity.id,
+    granteeCitizenId: viewer.entity.id,
+    startsAt: hoursAgo(1),
+  });
 
-  /** History, thus too old for a session of the live status */
+  /**
+   * History, thus visible without a grant. It is outside the grant: the live
+   * status does not continue its session with the later entry.
+   */
   const historyAt = hoursAgo(LOG_ANALYZER_HISTORY_MINIMUM_AGE_HOURS + 0.5);
   await createLogAnalyzerEntry(prisma, {
     type: LogAnalyzerEntryType.JoinPu,
@@ -280,11 +292,11 @@ test("the history of a citizen without a grant shows in the table, but not in th
     eventAt: historyAt,
     createdById: owner.entity.id,
   });
-  const liveAt = hoursAgo(1);
+  const grantedAt = minutesAgo(30);
   await createLogAnalyzerEntry(prisma, {
     type: LogAnalyzerEntryType.BlueprintReceivedNotification,
-    rawLine: blueprintLine(liveAt),
-    eventAt: liveAt,
+    rawLine: blueprintLine(grantedAt),
+    eventAt: grantedAt,
     createdById: owner.entity.id,
   });
 
@@ -296,10 +308,13 @@ test("the history of a citizen without a grant shows in the table, but not in th
       name: "log-live-fremder",
     }),
   ).toBeVisible();
-  await expect(rowOf(page, "Blueprint erhalten")).toHaveCount(0);
+  await expect(rowOf(page, "Blueprint erhalten")).toBeVisible();
+
+  const panel = liveStatus(page);
   await expect(
-    liveStatus(page).getByText("Gerade ist niemand aktiv."),
+    panel.getByRole("link", { name: "log-live-fremder" }),
   ).toBeVisible();
+  await expect(panel.getByText("Shard: EU 100")).toHaveCount(0);
 });
 
 test("the table and the live status show the lines of one instant in the order of the log file", async ({

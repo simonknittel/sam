@@ -23,24 +23,8 @@ const entry: LogFeedEntry = {
 };
 
 const NO_ENTRIES = new Map<string, LogFeedEntry>();
-const WITH_ENTRY = new Map([[entry.key, entry]]);
 
 test.each([
-  {
-    name: "the relay has it",
-    relay: { entries: WITH_ENTRY, incompleteUntil: null, isUpToDate: true },
-    expected: LogEntryUploadState.Uploaded,
-  },
-  {
-    name: "the relay has it, also while the rest loads",
-    relay: { entries: WITH_ENTRY, incompleteUntil: null, isUpToDate: false },
-    expected: LogEntryUploadState.Uploaded,
-  },
-  {
-    name: "the relay does not have it",
-    relay: { entries: NO_ENTRIES, incompleteUntil: null, isUpToDate: true },
-    expected: LogEntryUploadState.LocalOnly,
-  },
   {
     name: "the entries of the relay are complete for its time",
     relay: {

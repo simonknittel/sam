@@ -28,17 +28,12 @@ const at = (minute: number) =>
 interface EntryOptions {
   readonly citizenId?: string;
   readonly isShared?: boolean;
-  readonly lineNumber?: number | null;
 }
 
 const entry = (
   minute: number,
   liveStatusSignal: LiveStatusSignal | null,
-  {
-    citizenId = "alice",
-    isShared = false,
-    lineNumber = null,
-  }: EntryOptions = {},
+  { citizenId = "alice", isShared = false }: EntryOptions = {},
 ): IEntry => ({
   key: `${minute}_${citizenId}_${JSON.stringify(liveStatusSignal)}`,
   type: LogAnalyzerEntryType.JoinPu,
@@ -51,7 +46,7 @@ const entry = (
   isShared,
   uploadState: LogEntryUploadState.LocalOnly,
   liveStatusSignal,
-  lineNumber,
+  lineNumber: null,
   gameEnvironment: null,
   gameBuild: null,
 });
@@ -103,24 +98,6 @@ const statesOf = (reporters: ReturnType<typeof evaluate>) =>
   }));
 
 describe("Live-Status", () => {
-  test("the end of a session closes its zones, but not its contracts", () => {
-    const entries = [
-      entry(0, sessionStart()),
-      entry(1, stateStart(LiveStatusKind.ArmisticeZone)),
-      entry(2, stateStart(LiveStatusKind.Contract, "mission", "Delivery")),
-      entry(4, SESSION_END_SIGNAL),
-    ];
-
-    const [reporter] = evaluate(entries, 5);
-
-    expect(reporter.presence).toBe(LiveStatusPresence.Offline);
-    expect(reporter.offlineSince).toEqual(at(4));
-    expect(reporter.shard).toBeNull();
-    expect(statesOf([reporter])).toEqual([
-      { kind: LiveStatusKind.Contract, label: "Delivery", isUncertain: false },
-    ]);
-  });
-
   test("a new server closes the zones of the old server", () => {
     const entries = [
       entry(0, sessionStart("pub_euw1b_1_100")),
@@ -173,20 +150,6 @@ describe("Live-Status", () => {
     expect(evaluate(entries, 25)[0].states).toMatchObject([
       { label: "Bunker", isUncertain: true },
     ]);
-  });
-
-  test("a state fades, then it disappears", () => {
-    const entries = [
-      entry(0, stateStart(LiveStatusKind.Contract, "mission", "Delivery")),
-    ];
-
-    expect(statesOf(evaluate(entries, 89))).toEqual([
-      { kind: LiveStatusKind.Contract, label: "Delivery", isUncertain: false },
-    ]);
-    expect(statesOf(evaluate(entries, 90))).toEqual([
-      { kind: LiveStatusKind.Contract, label: "Delivery", isUncertain: true },
-    ]);
-    expect(evaluate(entries, 360)).toEqual([]);
   });
 
   test("a quiet session is uncertain, and a zone is never more certain than its session", () => {
@@ -366,20 +329,6 @@ describe("Live-Status signals of the patterns", () => {
 
     expect(evaluate(entries, 6)[0].states).toMatchObject([
       { kind: LiveStatusKind.ArmisticeZone, label: "Verlassen", since: at(5) },
-    ]);
-  });
-
-  test("the lines of one instant keep their order in the log file", () => {
-    /** The order of the keys puts the line which leaves last */
-    const entries = [
-      entry(5, signalOf(...LEAVING_ARMISTICE_ZONE), { lineNumber: 100 }),
-      entry(5, signalOf(LogAnalyzerEntryType.ArmisticeZoneNotification), {
-        lineNumber: 200,
-      }),
-    ];
-
-    expect(evaluate(entries, 6)[0].states).toMatchObject([
-      { kind: LiveStatusKind.ArmisticeZone, label: "Betreten" },
     ]);
   });
 

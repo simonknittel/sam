@@ -50,8 +50,8 @@ import { expect, test } from "../fixtures/test";
 const RUNTIME_TEST_TIMEOUT = 120_000;
 
 /**
- * The popover lists more than 60 types of log entries. A Tab moves the focus
- * through all of them.
+ * The popover lists about 50 types of log entries in sections. A Tab moves
+ * the focus through all of them.
  */
 const MAXIMUM_TAB_PRESSES = 150;
 
@@ -339,6 +339,7 @@ test("a hover opens the sharing popover, and after an input in its form a pointe
     permissionStrings: [REMOTE_CONTROL_PROGRAM_PERMISSION, "citizen;read"],
   });
   await signIn(owner.user);
+  await page.clock.install();
   await page.goto("/app");
 
   const trigger = sharingPopoverTrigger(page);
@@ -364,13 +365,12 @@ test("a hover opens the sharing popover, and after an input in its form a pointe
 
   await page.mouse.move(0, 0);
   // A hover close comes after a delay: an assertion at once would pass
-  // before it. The popover must still be open after this time.
-  await page.waitForTimeout(500);
+  // before it. This time also ends the time of a patient click.
+  await page.clock.runFor(PATIENT_CLICK_THRESHOLD);
   await expect(trigger).toHaveAttribute("aria-expanded", "true");
   await expect(citizen).toHaveValue("rcp");
 
   // The first press of the trigger closes it, as after an open through a press
-  await page.waitForTimeout(PATIENT_CLICK_THRESHOLD);
   await trigger.click();
   await expect(popover).toHaveCount(0);
 });

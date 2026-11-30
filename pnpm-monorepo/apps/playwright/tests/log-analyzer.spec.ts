@@ -205,7 +205,7 @@ test("the entries of the citizens who share with the viewer mix into the table w
   ).toBeVisible();
 });
 
-test("a date range shows the entries of its files and a reset the rolling window", async ({
+test("a preset with one click and a date range show the entries of their log files, and a reset shows the rolling window again", async ({
   page,
   prisma,
   signIn,
@@ -220,50 +220,15 @@ test("a date range shows the entries of its files and a reset the rolling window
     page,
     [disconnectionLine(hoursAgo(1))],
     [
-      createBackupFile(daysAgo(40), joinPuLine(daysAgo(40))),
-      createBackupFile(daysAgo(60), blueprintLine(daysAgo(60))),
-    ],
-  );
-  await page.goto(LOG_ANALYZER_PAGE_PATH);
-
-  await selectFolder(page);
-  await expect(rowOf(page, "Verbindung getrennt")).toBeVisible();
-  await expect(tableRows(page)).toHaveCount(HEADER_ROWS + 1);
-
-  await applyDateRange(page, daysAgo(42), daysAgo(38));
-
-  await expect(rowOf(page, "Shard-Beitritt")).toBeVisible();
-  await expect(tableRows(page)).toHaveCount(HEADER_ROWS + 1);
-
-  await resetDateRange(page);
-
-  await expect(rowOf(page, "Verbindung getrennt")).toBeVisible();
-  await expect(tableRows(page)).toHaveCount(HEADER_ROWS + 1);
-  await expect(dateRangeButton(page)).toHaveAccessibleName("Zeitraum");
-});
-
-test("a preset of the date range applies with one click", async ({
-  page,
-  prisma,
-  signIn,
-}) => {
-  const citizen = await createCitizen(prisma, {
-    handle: "log-vorauswahl",
-    permissionStrings: LOG_ANALYZER_PERMISSIONS,
-  });
-
-  await signIn(citizen.user);
-  await stubDirectoryPicker(
-    page,
-    [disconnectionLine(hoursAgo(1))],
-    [
       createBackupFile(daysAgo(20), joinPuLine(daysAgo(20))),
-      createBackupFile(daysAgo(60), blueprintLine(daysAgo(60))),
+      createBackupFile(daysAgo(40), blueprintLine(daysAgo(40))),
+      createBackupFile(daysAgo(60), ownDeathLine(daysAgo(60))),
     ],
   );
   await page.goto(LOG_ANALYZER_PAGE_PATH);
 
   await selectFolder(page);
+  await expect(rowOf(page, "Verbindung getrennt")).toBeVisible();
   await expect(tableRows(page)).toHaveCount(HEADER_ROWS + 1);
 
   await openDateRange(page);
@@ -276,6 +241,17 @@ test("a preset of the date range applies with one click", async ({
   await expect(rowOf(page, "Verbindung getrennt")).toBeVisible();
   await expect(tableRows(page)).toHaveCount(HEADER_ROWS + 2);
   await expect(dateRangeButton(page)).toHaveAccessibleName(/^Zeitraum: \d/);
+
+  await applyDateRange(page, daysAgo(42), daysAgo(38));
+
+  await expect(rowOf(page, "Blueprint erhalten")).toBeVisible();
+  await expect(tableRows(page)).toHaveCount(HEADER_ROWS + 1);
+
+  await resetDateRange(page);
+
+  await expect(rowOf(page, "Verbindung getrennt")).toBeVisible();
+  await expect(tableRows(page)).toHaveCount(HEADER_ROWS + 1);
+  await expect(dateRangeButton(page)).toHaveAccessibleName("Zeitraum");
 });
 
 test("a section sets all types of a column at once", async ({

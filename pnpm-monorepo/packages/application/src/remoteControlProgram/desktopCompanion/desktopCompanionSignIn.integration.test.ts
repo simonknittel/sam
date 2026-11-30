@@ -6,29 +6,21 @@ import { beforeEach, expect, test } from "vitest";
 import {
   createTestActor,
   createTestApplicationContext,
-  TEST_NOW,
 } from "../../../test/applicationContext.js";
 import { truncateAllTables } from "../../../test/database.js";
 import { createTestRelayService } from "../../../test/relayService.js";
-import { createClearedCitizen } from "../../../test/remoteControlProgram.js";
+import { createCitizenActor } from "../../../test/remoteControlProgram.js";
 import { createTestSigningKey } from "../../../test/signingKey.js";
 import type { Actor } from "../../actor.js";
 import { SIGNING_KEY_ALGORITHM, type SigningKey } from "../../context.js";
-import { ForbiddenError } from "../../errors.js";
-import { listOwnGrants } from "../../mcpSettings/listOwnGrants.js";
-import { verifyAccessToken } from "../../oauth/accessToken.js";
+import { ForbiddenError, NotFoundError } from "../../errors.js";
 import { createGrantWithAuthorizationCode } from "../../oauth/createGrantWithAuthorizationCode.js";
 import { getDesktopCompanionClientId } from "../../oauth/desktopCompanionClient.js";
-import {
-  InvalidTokenError,
-  OAuthTokenError,
-  OAuthTokenErrorCode,
-} from "../../oauth/errors.js";
+import { OAuthTokenErrorCode } from "../../oauth/errors.js";
 import { redeemAuthorizationCode } from "../../oauth/redeemAuthorizationCode.js";
 import { refreshAccessToken } from "../../oauth/refreshAccessToken.js";
 import { OAuthResource } from "../../oauth/resources.js";
 import {
-  AuthorizationErrorCode,
   AuthorizationRequestValidationKind,
   validateAuthorizationRequest,
 } from "../../oauth/validateAuthorizationRequest.js";
@@ -85,15 +77,8 @@ const createRelayContext = () =>
     }),
   }).context;
 
-const createOwner = async (permissionStrings = OWNER_PERMISSIONS) => {
-  const citizen = await createClearedCitizen("owner", permissionStrings);
-
-  return createTestActor({
-    userId: citizen.userId!,
-    citizen,
-    permissionStrings,
-  });
-};
+const createOwner = (permissionStrings = OWNER_PERMISSIONS) =>
+  createCitizenActor("owner", permissionStrings);
 
 const createPkcePair = () => {
   const verifier = randomBytes(32).toString("base64url");
@@ -160,152 +145,99 @@ const signInDesktopCompanion = async (actor: Actor) => {
   };
 };
 
-test("the desktop companion signs in, connects as a runtime of the owner, and the sign-out stops the next renewal", async () => {
+test("a connection token works only for the runtime kind of its source", async () => {
   const owner = await createOwner();
-  const { context, auditEvents } = createAppContext();
-  const { clientId, tokens } = await signInDesktopCompanion(owner);
-
-  expect(tokens.scope).toBe("remote_control_program");
-  // The MCP endpoint refuses the access token
-  await expect(
-    verifyAccessToken(context, tokens.access_token, OAuthResource.Mcp),
-  ).rejects.toThrow(InvalidTokenError);
-  // The app KI-Agenten lists only the grants of the MCP server
-  expect(await listOwnGrants(context, owner)).toEqual([]);
-
-  const issued = await issueDesktopCompanionConnectionToken(
-    context,
-    await authenticateDesktopCompanion(context, tokens.access_token),
-    { runtime_id: RUNTIME_ID },
-  );
-  expect(issued).toMatchObject({
-    relayUrl: "wss://relay.example.com/",
-    citizenId: owner.citizen?.id,
-    handle: "owner",
-  });
-
-  const authenticate = (runtimeKind: RuntimeKind) =>
+  const { context } = createAppContext();
+  const { tokens } = await signInDesktopCompanion(owner);
+  const authenticate = (token: string, runtimeKind: RuntimeKind) =>
     authenticateRuntimeConnection(createRelayContext(), {
-      token: issued.token,
+      token,
       runtime_id: RUNTIME_ID,
       runtime_kind: runtimeKind,
     });
+  const refusal = new ForbiddenError(
+    RemoteControlProgramErrorMessage.ConnectionTokenNotValid,
+  );
 
-  const connection = await authenticate(RuntimeKind.desktop_companion);
-  expect(connection).toMatchObject({
+  // The token of the OAuth grant of the desktop companion
+  const { token: desktopCompanionToken } =
+    await issueDesktopCompanionConnectionToken(
+      context,
+      await authenticateDesktopCompanion(context, tokens.access_token),
+      { runtime_id: RUNTIME_ID },
+    );
+  await expect(
+    authenticate(desktopCompanionToken, RuntimeKind.desktop_companion),
+  ).resolves.toMatchObject({
     userId: owner.userId,
     runtimeKind: RuntimeKind.desktop_companion,
     actor: { adminMode: false },
   });
-  await expect(authenticate(RuntimeKind.browser)).rejects.toThrow(
-    new ForbiddenError(
-      RemoteControlProgramErrorMessage.ConnectionTokenNotValid,
-    ),
-  );
+  await expect(
+    authenticate(desktopCompanionToken, RuntimeKind.browser),
+  ).rejects.toThrow(refusal);
 
-  const { signIns } = await listOwnDesktopCompanionSignIns(context, owner);
-  expect(signIns).toEqual([
-    {
-      id: expect.any(String),
-      userAgent: USER_AGENT,
-      createdAt: expect.any(Date),
-      lastUsedAt: TEST_NOW,
+  // The token of a session
+  const { token: sessionToken } = await issueRuntimeConnectionToken(
+    context,
+    owner,
+    { runtime_id: RUNTIME_ID },
+  );
+  await expect(
+    authenticate(sessionToken, RuntimeKind.desktop_companion),
+  ).rejects.toThrow(refusal);
+});
+
+test("the sign-out revokes only an own grant of the desktop companion, and a second sign-out changes nothing", async () => {
+  const owner = await createOwner();
+  const otherUser = await createCitizenActor("otherUser", OWNER_PERMISSIONS);
+  const { context, auditEvents } = createAppContext();
+  await signInDesktopCompanion(owner);
+  const {
+    signIns: [signIn],
+  } = await listOwnDesktopCompanionSignIns(context, owner);
+  const signOut = (actor: Actor, grantId: string) =>
+    revokeOwnDesktopCompanionSignIn(context, actor, { grant_id: grantId });
+  const notFound = new NotFoundError(
+    RemoteControlProgramErrorMessage.DesktopCompanionSignInNotFound,
+  );
+  const mcpGrant = await prisma.oAuthGrant.create({
+    data: {
+      userId: owner.userId,
+      clientId: MCP_CLIENT_ID,
+      clientName: "MCP client",
+      redirectHost: "client.example.com",
+      scope: "mcp",
+      resource: "https://sam.example.com/api/mcp",
     },
-  ]);
-
-  const grantId = signIns[0]!.id;
-  expect(
-    await revokeOwnDesktopCompanionSignIn(context, owner, {
-      grant_id: grantId,
-    }),
-  ).toEqual({ isChanged: true });
-  expect(
-    await revokeOwnDesktopCompanionSignIn(context, owner, {
-      grant_id: grantId,
-    }),
-  ).toEqual({ isChanged: false });
-
-  // The renewal with the token from before the sign-out closes the connection
-  await expect(authenticate(RuntimeKind.desktop_companion)).rejects.toThrow(
-    new ForbiddenError(RemoteControlProgramErrorMessage.OAuthGrantRevoked),
-  );
-  await expect(
-    authenticateDesktopCompanion(context, tokens.access_token),
-  ).rejects.toThrow(InvalidTokenError);
-  await expect(
-    refreshAccessToken(context, {
-      grant_type: "refresh_token",
-      refresh_token: tokens.refresh_token,
-      client_id: clientId,
-    }),
-  ).rejects.toThrow(OAuthTokenError);
-  expect(await listOwnDesktopCompanionSignIns(context, owner)).toEqual({
-    signIns: [],
   });
-  // The second sign-out changed nothing
+
+  await expect(signOut(otherUser, signIn!.id)).rejects.toThrow(notFound);
+  await expect(signOut(owner, mcpGrant.id)).rejects.toThrow(notFound);
+  await expect(
+    prisma.oAuthGrant.count({ where: { revokedAt: { not: null } } }),
+  ).resolves.toBe(0);
+
+  await expect(signOut(owner, signIn!.id)).resolves.toEqual({
+    isChanged: true,
+  });
+  await expect(signOut(owner, signIn!.id)).resolves.toEqual({
+    isChanged: false,
+  });
   expect(auditEvents.map((event) => event.type)).toEqual([
     AuditEventType.OAUTH_GRANT_REVOKED,
   ]);
 });
 
-test("only the desktop companion gets the resource of the Remote Control Program, and a browser runtime gets no token of it", async () => {
-  const owner = await createOwner();
-  const { context } = createAppContext();
-  const { challenge } = createPkcePair();
-  await prisma.oAuthClientMetadata.create({
-    data: {
-      clientId: MCP_CLIENT_ID,
-      document: {},
-      clientName: "MCP client",
-      redirectUris: ["https://client.example.com/callback"],
-      fetchedAt: TEST_NOW,
-      expiresAt: new Date(TEST_NOW.getTime() + 60 * 60 * 1000),
-    },
-  });
-
-  expect(
-    await validateAuthorizationRequest(
-      context,
-      createAuthorizationParameters(
-        MCP_CLIENT_ID,
-        "https://client.example.com/callback",
-        challenge,
-      ),
-    ),
-  ).toMatchObject({
-    kind: AuthorizationRequestValidationKind.RedirectError,
-    error: AuthorizationErrorCode.InvalidTarget,
-  });
-
-  // The connection token of a session is only for a browser runtime
-  const { token } = await issueRuntimeConnectionToken(context, owner, {
-    runtime_id: RUNTIME_ID,
-  });
-  await expect(
-    authenticateRuntimeConnection(createRelayContext(), {
-      token,
-      runtime_id: RUNTIME_ID,
-      runtime_kind: RuntimeKind.desktop_companion,
-    }),
-  ).rejects.toThrow(
-    new ForbiddenError(
-      RemoteControlProgramErrorMessage.ConnectionTokenNotValid,
-    ),
-  );
-});
-
-test("the consent of the desktop companion needs remoteControlProgram;use, also for an admin in admin mode", async () => {
-  const mcpUser = await createOwner(["login;manage", "mcp;use"]);
-  await expect(signInDesktopCompanion(mcpUser)).rejects.toThrow(
-    new ForbiddenError(RemoteControlProgramErrorMessage.PermissionMissing),
-  );
-
+test("an admin in admin mode cannot consent to the desktop companion without remoteControlProgram;use", async () => {
+  const member = await createOwner(["login;manage"]);
   const admin = createTestActor({
-    userId: mcpUser.userId,
-    citizen: mcpUser.citizen,
+    userId: member.userId,
+    citizen: member.citizen,
     permissionStrings: ["login;manage"],
     adminMode: true,
   });
+
   await expect(signInDesktopCompanion(admin)).rejects.toThrow(
     new ForbiddenError(RemoteControlProgramErrorMessage.PermissionMissing),
   );

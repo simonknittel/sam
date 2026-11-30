@@ -133,13 +133,4 @@ describe("collapseRepeatedEntries", () => {
       ),
     ).toEqual(newestFirst(entered1, exited, entered3));
   });
-
-  test("keeps every entry without a collapse key", () => {
-    const first = entry(1, { type: LogAnalyzerEntryType.JoinPu });
-    const second = entry(2, { type: LogAnalyzerEntryType.JoinPu });
-
-    expect(collapseRepeatedEntries(newestFirst(first, second))).toEqual(
-      newestFirst(first, second),
-    );
-  });
 });

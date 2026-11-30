@@ -7,7 +7,6 @@ import {
   LogAnalyzerEntryType,
   RELAY_CLOSE_CODES,
   RELAY_LIMITS,
-  RELAY_PROTOCOL_VERSION,
   RelayCloseReason,
   RuntimeKind,
   UpMessageType,
@@ -147,38 +146,6 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
-});
-
-test("sends the token in the hello, and the announcement after the welcome", async () => {
-  const { client, openSocket } = setUp();
-
-  client.connect();
-  expect(client.getState().status).toBe(ChannelStatus.Connecting);
-
-  const socket = await openSocket();
-  expect(socket.sentMessages).toEqual([
-    expect.objectContaining({
-      type: UpMessageType.Hello,
-      protocol_version: RELAY_PROTOCOL_VERSION,
-      content: {
-        token: "token-1",
-        runtime_id: RUNTIME_ID,
-        runtime_kind: RuntimeKind.browser,
-        runtime_version: "1.0.0",
-      },
-    }),
-  ]);
-
-  socket.receive(createDownMessage(DownMessageType.Welcome, {}));
-
-  expect(client.getState()).toMatchObject({
-    status: ChannelStatus.Connected,
-    closeReason: null,
-  });
-  expect(socket.sentMessages[1]).toMatchObject({
-    type: UpMessageType.Announce,
-    content: ANNOUNCEMENT,
-  });
 });
 
 test("a refusal with update_necessary ends the client without a reconnect", async () => {

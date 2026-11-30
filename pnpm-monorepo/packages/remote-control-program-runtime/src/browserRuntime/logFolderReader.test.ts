@@ -186,35 +186,52 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-test("reads Game.log and the backups of all environment folders, each entry with the header of its own file", async () => {
-  const folder = createLauncherFolder().getFolder("StarCitizen");
-
-  // The game environment is the name of the folder in the header, not its path
-  expect(await readFolder(folder)).toEqual({
-    hasEnvironmentFolder: true,
-    failedFileCount: 0,
-    entries: [
-      { port: 1101, gameEnvironment: "LIVE", gameBuild: LIVE_BUILD },
-      { port: 1102, gameEnvironment: "PTU", gameBuild: PTU_BUILD },
-      { port: 1103, gameEnvironment: "LIVE", gameBuild: OLDER_LIVE_BUILD },
-    ],
-  });
-});
+// The game environment is the name of the folder in the header, not its path
+const LIVE_GAME_LOG_ENTRY = {
+  port: 1101,
+  gameEnvironment: "LIVE",
+  gameBuild: LIVE_BUILD,
+};
+const PTU_GAME_LOG_ENTRY = {
+  port: 1102,
+  gameEnvironment: "PTU",
+  gameBuild: PTU_BUILD,
+};
+const LIVE_BACKUP_ENTRY = {
+  port: 1103,
+  gameEnvironment: "LIVE",
+  gameBuild: OLDER_LIVE_BUILD,
+};
+const ALL_ENVIRONMENT_ENTRIES = [
+  LIVE_GAME_LOG_ENTRY,
+  PTU_GAME_LOG_ENTRY,
+  LIVE_BACKUP_ENTRY,
+];
 
 test.each([
-  { selected: "the launcher", path: null, ports: [1101, 1102, 1103] },
-  { selected: "LIVE", path: "StarCitizen/LIVE", ports: [1101, 1103] },
+  { selected: "the launcher", path: null, entries: ALL_ENVIRONMENT_ENTRIES },
+  {
+    selected: "StarCitizen",
+    path: "StarCitizen",
+    entries: ALL_ENVIRONMENT_ENTRIES,
+  },
+  {
+    selected: "LIVE",
+    path: "StarCitizen/LIVE",
+    entries: [LIVE_GAME_LOG_ENTRY, LIVE_BACKUP_ENTRY],
+  },
 ])(
-  "reads the log files of the folder of $selected",
-  async ({ path, ports }) => {
+  "the reader of the folder of $selected reads Game.log and the backups of its environment folders, each entry with the header of its own file",
+  async ({ path, entries }) => {
     const launcherFolder = createLauncherFolder();
     const folder =
       path === null ? launcherFolder : launcherFolder.getFolder(path);
 
-    const { hasEnvironmentFolder, entries } = await readFolder(folder);
-
-    expect(hasEnvironmentFolder).toBe(true);
-    expect(entries.map(({ port }) => port)).toEqual(ports);
+    expect(await readFolder(folder)).toEqual({
+      hasEnvironmentFolder: true,
+      failedFileCount: 0,
+      entries,
+    });
   },
 );
 

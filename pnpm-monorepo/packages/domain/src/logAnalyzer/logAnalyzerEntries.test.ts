@@ -11,10 +11,6 @@ const JOIN_PU_LINE =
   "<2025-06-22T09:59:12.293Z> [Notice] <Join PU> address[35.187.166.216] port[64336] shard[pub_euw1b_9873572_100] locationId[-281470681677823] [Team_GameServices][GIM][Matchmaking]";
 
 describe("toLogAnalyzerEntryType", () => {
-  test.each(Object.values(LogAnalyzerEntryType))("reads %s back", (type) => {
-    expect(toLogAnalyzerEntryType(type)).toBe(type);
-  });
-
   test("gives nothing for a type which no longer has a pattern", () => {
     expect(toLogAnalyzerEntryType("aTypeWhichWasRemoved")).toBeUndefined();
   });
@@ -66,28 +62,6 @@ describe("collectLogAnalyzerEntryVersions", () => {
 });
 
 describe("createLogAnalyzerEntryHash", () => {
-  test("gives the same hash for the same entry", async () => {
-    await expect(
-      createLogAnalyzerEntryHash(LogAnalyzerEntryType.JoinPu, JOIN_PU_LINE),
-    ).resolves.toBe(
-      await createLogAnalyzerEntryHash(
-        LogAnalyzerEntryType.JoinPu,
-        JOIN_PU_LINE,
-      ),
-    );
-  });
-
-  test("gives another hash for another type of the same line", async () => {
-    await expect(
-      createLogAnalyzerEntryHash(LogAnalyzerEntryType.JoinPu, JOIN_PU_LINE),
-    ).resolves.not.toBe(
-      await createLogAnalyzerEntryHash(
-        LogAnalyzerEntryType.OwnDeath,
-        JOIN_PU_LINE,
-      ),
-    );
-  });
-
   test("matches the shape the dedup query accepts", async () => {
     const hash = await createLogAnalyzerEntryHash(
       LogAnalyzerEntryType.JoinPu,

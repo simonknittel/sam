@@ -1,6 +1,11 @@
 import type { Page } from "@playwright/test";
 import type { PrismaClient } from "@sam-monorepo/database/client";
-import { RuntimeKind } from "@sam-monorepo/domain";
+import {
+  CAPABILITY_CATALOG,
+  CONNECTOR_CATALOG,
+  ConnectorId,
+  RuntimeKind,
+} from "@sam-monorepo/domain";
 import { randomUUID } from "node:crypto";
 import { createCitizen, MCP_USE_PERMISSION } from "../fixtures/factories";
 import { clickUntilVisible } from "../fixtures/interactions";
@@ -59,22 +64,24 @@ const showDesktopCompanionSection = async (page: Page) => {
   return section;
 };
 
-const LOG_FILE_CONNECTOR = {
-  id: "log_file",
-  version: 2,
-  capabilities: [{ id: "log_entries", version: 2 }],
+/** A connector in the announcement, with the current versions of the catalog */
+const toAnnouncedConnector = (connectorId: ConnectorId) => {
+  const { id, version, capabilityIds } = CONNECTOR_CATALOG[connectorId];
+
+  return {
+    id,
+    version,
+    capabilities: capabilityIds.map((capabilityId) => ({
+      id: capabilityId,
+      version: CAPABILITY_CATALOG[capabilityId].version,
+    })),
+  };
 };
 
+const LOG_FILE_CONNECTOR = toAnnouncedConnector(ConnectorId.LogFile);
+
 /** Only the desktop companion has the gRPC connector */
-const GRPC_CONNECTOR = {
-  id: "grpc",
-  version: 1,
-  capabilities: [
-    { id: "player_vitals", version: 1 },
-    { id: "ship_status", version: 1 },
-    { id: "wallet_balance", version: 1 },
-  ],
-};
+const GRPC_CONNECTOR = toAnnouncedConnector(ConnectorId.Grpc);
 
 /**
  * The presence of a runtime whose local access layer lets `log_entries`

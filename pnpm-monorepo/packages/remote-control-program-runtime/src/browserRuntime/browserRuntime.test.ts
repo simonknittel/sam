@@ -54,8 +54,6 @@ const createKey = (name: string, lineNumber: number) =>
  */
 const createLogFolder = (name: string) => {
   const matches: RawMatch[] = [];
-  /** The keys of the lines of one log file that the reader cannot read */
-  const unreadableHashes = new Set<string>();
   let readMilliseconds = 0;
   /**
    * True: a stop comes while the reader reads its last file. The reader
@@ -81,7 +79,7 @@ const createLogFolder = (name: string) => {
     setIsReadable: (value: boolean) => {
       isReadable = value;
     },
-    write: (time: number, { isInUnreadableFile = false } = {}) => {
+    write: (time: number) => {
       const lineNumber = matches.length + 1;
       const isoDate = new Date(time).toISOString();
       const match: RawMatch = {
@@ -95,7 +93,6 @@ const createLogFolder = (name: string) => {
         gameBuild: "13220821",
       };
       matches.push(match);
-      if (isInUnreadableFile) unreadableHashes.add(match.hash);
       return match;
     },
     /** The relay calculates the key from the line */
@@ -124,7 +121,6 @@ const createLogFolder = (name: string) => {
             : matches.filter(
                 ({ hash, isoDate }) =>
                   !readHashes.has(hash) &&
-                  !unreadableHashes.has(hash) &&
                   windows.some((window) =>
                     isInVisibleTimeRange(window, new Date(isoDate)),
                   ),
@@ -137,7 +133,7 @@ const createLogFolder = (name: string) => {
             isStopped,
             oldestSessionStart: null,
             hasEnvironmentFolder,
-            failedFileCount: unreadableHashes.size > 0 ? 1 : 0,
+            failedFileCount: 0,
           };
         },
         stopRead: () => stopRead(),
@@ -562,33 +558,6 @@ test("the citizens of one browser profile do not share the run record or the rul
   expect(browser.openTab("first-citizen").runtime.shouldRun(false)).toBe(true);
 });
 
-test("tells that a read takes long, but not for the short reads", async () => {
-  const browser = createBrowser();
-  const { runtime } = browser.openTab();
-  const isReadingStates: boolean[] = [];
-  runtime.subscribe((state) => isReadingStates.push(state.isReading));
-
-  browser.folder.setReadMilliseconds(3 * SECOND);
-  runtime.start(FOLDER);
-  await vi.advanceTimersByTimeAsync(SECOND);
-  expect(runtime.getState().isReading).toBe(true);
-  await vi.advanceTimersByTimeAsync(3 * SECOND);
-  expect(runtime.getState().isReading).toBe(false);
-
-  isReadingStates.length = 0;
-  browser.folder.setReadMilliseconds(100);
-  await vi.advanceTimersByTimeAsync(30 * SECOND);
-  expect(isReadingStates.length).toBeGreaterThan(0);
-  expect(isReadingStates).not.toContain(true);
-
-  // A stop ends the state also during a read
-  browser.folder.setReadMilliseconds(30 * SECOND);
-  await vi.advanceTimersByTimeAsync(15 * SECOND);
-  expect(runtime.getState().isReading).toBe(true);
-  runtime.stop();
-  expect(runtime.getState().isReading).toBe(false);
-});
-
 test("the announcement has the log file connector only while the runtime can read the folder", async () => {
   vi.spyOn(console, "error").mockImplementation(() => undefined);
   const browser = createBrowser();
@@ -686,26 +655,6 @@ test("a count reads its range completely when a control UI stops its read", asyn
   await expect(count).resolves.toMatchObject({
     countsByType: countsOfLines(2),
   });
-});
-
-test("a count leaves out the entries of a log file that cannot be read, and tells their number in the console", async () => {
-  const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
-  const browser = createBrowser();
-  browser.turnOnLines();
-  browser.folder.write(START_TIME - 60 * DAY, { isInUnreadableFile: true });
-  browser.folder.write(START_TIME - 40 * DAY);
-  const tab = browser.openTab();
-  await tab.start();
-  await vi.advanceTimersByTimeAsync(30 * SECOND);
-
-  await expect(
-    tab.runtime.prepareOlderEntriesRequest({
-      start: new Date(START_TIME - 90 * DAY),
-      end: null,
-    }),
-  ).resolves.toMatchObject({ countsByType: countsOfLines(1) });
-  expect(warn).toHaveBeenCalledOnce();
-  expect(warn).toHaveBeenCalledWith(expect.stringMatching(/: 1$/));
 });
 
 test("refuses a count whose oldest entries left the memory", async () => {

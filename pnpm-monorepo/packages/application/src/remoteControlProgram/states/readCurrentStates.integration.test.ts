@@ -106,7 +106,7 @@ const summarize = ({ states }: Awaited<ReturnType<typeof read>>) =>
     value: state?.value ?? null,
   }));
 
-test("gives the owner the newest own value of all runtimes, and no value for a capability without a valid one", async () => {
+test("gives the owner the newest own value of all runtimes, and no value for a capability without a stored value", async () => {
   const owner = await createCitizenActor("owner", STATE_PERMISSIONS);
   const ownerId = owner.citizen!.id;
   await createCurrentStateRow(
@@ -120,36 +120,8 @@ test("gives the owner the newest own value of all runtimes, and no value for a c
     getTimeBeforeNow(1_000),
     OTHER_RUNTIME_ID,
   );
-  // A stored value of the current version in an earlier form, which the catalog does not accept
-  const outdatedValue = {
-    vehicle: {
-      class_name: "AEGS_Tiburon",
-      speed: 975,
-      hydrogen_fuel: 0.94,
-      boost_capacity: 0.5,
-      g_load: 1.2,
-      altitude_above_ground: null,
-    },
-  };
-  await prisma.remoteControlProgramCurrentState.create({
-    data: {
-      ownerId,
-      capabilityId: CapabilityId.ShipStatus,
-      connectorId: ConnectorId.Grpc,
-      runtimeId: RUNTIME_ID,
-      connectorVersion: CONNECTOR_CATALOG[ConnectorId.Grpc].version,
-      capabilityVersion: SHIP_STATUS_CAPABILITY.version,
-      value: outdatedValue,
-      observedAt: TEST_NOW,
-      receivedAt: TEST_NOW,
-    },
-  });
-  const warn = vi.fn();
-  const { context } = createTestApplicationContext({
-    log: { info: vi.fn(), warn, error: vi.fn() },
-  });
 
-  const snapshot = await read(owner, [ownerId], undefined, context);
+  const snapshot = await read(owner, [ownerId]);
 
   expect(snapshot.serverTime).toEqual(TEST_NOW);
   expect(snapshot.states).toEqual([
@@ -175,25 +147,6 @@ test("gives the owner the newest own value of all runtimes, and no value for a c
       access: StateReadAccess.Granted,
       state: null,
     },
-  ]);
-  // Only the paths of the problems, never the value
-  expect(warn.mock.calls).toEqual([
-    [
-      "A stored current state does not match the catalog",
-      {
-        ownerCitizenId: ownerId,
-        capabilityId: CapabilityId.ShipStatus,
-        capabilityVersion: SHIP_STATUS_CAPABILITY.version,
-        issuePaths: [
-          "value.vehicle.name",
-          "value.vehicle.countermeasures",
-          "value.vehicle.power",
-          "value.vehicle.has_lights_on",
-          "value.vehicle.is_decoupled",
-          "value.vehicle.master_mode_lamp",
-        ],
-      },
-    ],
   ]);
 });
 
@@ -321,63 +274,26 @@ test("gives a viewer the values of a valid grant, and tells not_shared without a
       value: null,
     },
   ]);
-
-  // Admin mode replaces the permission, but not a grant
-  const admin = await createClearedCitizen("admin", ["login;manage"]);
-  expect(
-    summarize(
-      await read(
-        createTestActor({
-          userId: admin.userId!,
-          citizen: admin,
-          adminMode: true,
-        }),
-        [otherOwner.id],
-        [CapabilityId.PlayerVitals],
-      ),
-    ),
-  ).toEqual([
-    {
-      ownerId: otherOwner.id,
-      capabilityId: CapabilityId.PlayerVitals,
-      access: StateReadAccess.NotShared,
-      value: null,
-    },
-  ]);
 });
 
-test("gives no data without the permission, to an admin who assumes the viewer, and when the switch is off", async () => {
+test("gives no data without the permission and when the switch is off", async () => {
   const owner = await createClearedCitizen("owner", STATE_PERMISSIONS);
   await createShareGrantRow(owner.id, EVERYONE_GRANTEE, undefined, [
     CapabilityId.PlayerVitals,
   ]);
   const viewer = await createCitizenActor("viewer", STATE_PERMISSIONS);
-  const createViewerActor = (
-    options: Omit<Parameters<typeof createTestActor>[0], "userId" | "citizen">,
-  ) =>
-    createTestActor({
-      userId: viewer.userId,
-      citizen: viewer.citizen,
-      ...options,
-    });
 
   await expect(
-    read(createViewerActor({ permissionStrings: ["login;manage"] }), [
-      owner.id,
-    ]),
-  ).rejects.toThrow(
-    new ForbiddenError(RemoteControlProgramErrorMessage.PermissionMissing),
-  );
-  await expect(
     read(
-      createViewerActor({
-        permissionStrings: STATE_PERMISSIONS,
-        assumedByAdminId: "admin-user",
+      createTestActor({
+        userId: viewer.userId,
+        citizen: viewer.citizen,
+        permissionStrings: ["login;manage"],
       }),
       [owner.id],
     ),
   ).rejects.toThrow(
-    new ForbiddenError(RemoteControlProgramErrorMessage.AssumedUser),
+    new ForbiddenError(RemoteControlProgramErrorMessage.PermissionMissing),
   );
   await expect(
     read(

@@ -274,7 +274,7 @@ test("refuses each line with an IP address, a different pattern or too much text
   );
 });
 
-test("refuses the batches while the program is off, of a stopped owner, of an unknown connector version and of a user without the permission", async () => {
+test("refuses the batches while the program is off, of an unknown connector version and of a user without the permission", async () => {
   const owner = await createOwner();
   const input = createInput([createJoinPuEntry(ONE_HOUR_AGO, 1)]);
   const refusal = (errorCode: AcknowledgementErrorCode) => ({

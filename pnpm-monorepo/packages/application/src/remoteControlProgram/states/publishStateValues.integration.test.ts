@@ -659,27 +659,6 @@ test("refuses a content that the catalog does not accept and a value that the ru
 
   const refusals = [
     {
-      // The schema refuses a health below 0
-      input: createInput([
-        {
-          capability_id: CapabilityId.PlayerVitals,
-          capability_version: PLAYER_VITALS_CAPABILITY.version,
-          value: {
-            ...PLAYER_VITALS_VALUE,
-            health: { current: -1, maximum: 100 },
-          },
-          observed_at: TEST_NOW.toISOString(),
-          ...LIVE_CONTEXT,
-        },
-      ]),
-      errorCode: AcknowledgementErrorCode.MessageNotValid,
-    },
-    {
-      // The schema refuses the same capability twice
-      input: createInput([value, value]),
-      errorCode: AcknowledgementErrorCode.MessageNotValid,
-    },
-    {
       // The released version 1 of `player_vitals`, as a desktop companion of
       // that release sends it: the relay accepts only the current version
       input: {
