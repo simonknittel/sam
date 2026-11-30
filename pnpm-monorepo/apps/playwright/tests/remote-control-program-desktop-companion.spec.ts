@@ -92,6 +92,7 @@ const createRuntimePresence = (
   prisma: PrismaClient,
   ownerId: string,
   kind: RuntimeKind,
+  grpcConnector = GRPC_CONNECTOR,
 ) => {
   const isDesktopCompanion = kind === RuntimeKind.desktop_companion;
 
@@ -107,7 +108,7 @@ const createRuntimePresence = (
       leaseExpiresAt: new Date(Date.now() + 10 * 60 * 1000),
       announcement: {
         connectors: isDesktopCompanion
-          ? [LOG_FILE_CONNECTOR, GRPC_CONNECTOR]
+          ? [LOG_FILE_CONNECTOR, grpcConnector]
           : [LOG_FILE_CONNECTOR],
         local_access_layer: {
           capability_rules: [
@@ -217,7 +218,9 @@ test.describe("the OAuth login of the desktop companion", () => {
     /** The app KI-Agenten lists only the clients of the MCP server */
     await page.goto("/app/ai-agents/clients");
     await expect(
-      page.getByText("Du hast noch keinen Client verbunden."),
+      page
+        .locator("#main-content")
+        .getByText("Du hast noch keinen Client verbunden."),
     ).toBeVisible();
 
     /** The log-out of the program revokes the grant */
@@ -397,11 +400,47 @@ test.describe("the sub-tab of the desktop companion", () => {
     await expect(companions).toContainText(
       "Version 0.1.0 · Aktive Connectors: Game Logs, Telemetry (gRPC)",
     );
+    await expect(companions).not.toContainText("Veraltet");
 
     // After the presence of the desktop companion is loaded: the own entries
     // come from it, thus no note asks for the folder of this browser
     await expect(
       page.getByText("braucht das Remote Control Program deinen Log-Ordner"),
     ).toHaveCount(0);
+  });
+
+  test("marks a connector of an old version as outdated", async ({
+    page,
+    prisma,
+    signIn,
+  }) => {
+    const owner = await createCitizen(prisma, {
+      handle: "companion-veraltet",
+      permissionStrings: LOG_ANALYZER_PERMISSIONS,
+    });
+    await createRuntimePresence(
+      prisma,
+      owner.entity.id,
+      RuntimeKind.desktop_companion,
+      {
+        ...GRPC_CONNECTOR,
+        version: 1,
+        capabilities: GRPC_CONNECTOR.capabilities.map((capability) => ({
+          ...capability,
+          version: 1,
+        })),
+      },
+    );
+
+    await signIn(owner.user);
+    await page.goto(LOG_ANALYZER_PAGE_PATH);
+    const section = await showDesktopCompanionSection(page);
+    const companion = section
+      .getByRole("region", { name: "Verbunden" })
+      .getByRole("listitem");
+    await expect(companion).toContainText(
+      "Aktive Connectors: Game Logs, Telemetry (gRPC)",
+    );
+    await expect(companion).toContainText("Veraltet: Telemetry (gRPC).");
   });
 });
