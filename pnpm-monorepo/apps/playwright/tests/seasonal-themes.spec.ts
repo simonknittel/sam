@@ -34,7 +34,7 @@ const SEASONAL_EVENTS: readonly SeasonalEventCase[] = [
   {
     event: "christmas",
     insideDate: "2026-12-15",
-    dayBefore: { date: "2026-11-30", event: null },
+    dayBefore: { date: "2026-12-09", event: null },
     dayAfter: { date: "2026-12-27", event: "new-year" },
     greetingDate: "2026-12-24",
   },

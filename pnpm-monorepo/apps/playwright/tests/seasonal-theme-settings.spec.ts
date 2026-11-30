@@ -29,7 +29,7 @@ const SEASONAL_EVENT_SWITCHES = [
   },
   {
     title: "Weihnachten",
-    rangeLabel: "1. bis 26. Dezember",
+    rangeLabel: "10. bis 26. Dezember",
   },
   {
     title: "Neujahr",

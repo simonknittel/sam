@@ -32,9 +32,9 @@ describe("the theme ranges", () => {
     expect(getActiveSeasonalEvent(localDate(11, 1))).toBeNull();
   });
 
-  test("Christmas runs from December 1 to December 26", () => {
-    expect(getActiveSeasonalEvent(localDate(11, 30))).toBeNull();
-    expect(getActiveSeasonalEvent(localDate(12, 1))).toBe(
+  test("Christmas runs from December 10 to December 26", () => {
+    expect(getActiveSeasonalEvent(localDate(12, 9))).toBeNull();
+    expect(getActiveSeasonalEvent(localDate(12, 10))).toBe(
       SeasonalEventKey.Christmas,
     );
     expect(getActiveSeasonalEvent(localDate(12, 26))).toBe(
@@ -141,7 +141,7 @@ describe("the next dates", () => {
   });
 
   test("find the first day after the themes of the turn of the year", () => {
-    expect(getNextDayWithoutSeasonalEvent(localDate(12, 1))).toEqual(
+    expect(getNextDayWithoutSeasonalEvent(localDate(12, 10))).toEqual(
       localDate(1, 2, DEFAULT_YEAR + 1),
     );
   });

@@ -74,7 +74,7 @@ export const SEASONAL_EVENT_DEFINITIONS: Record<
   [SeasonalEventKey.Christmas]: {
     key: SeasonalEventKey.Christmas,
     themeRange: {
-      start: { month: DECEMBER, day: 1 },
+      start: { month: DECEMBER, day: 10 },
       end: { month: DECEMBER, day: 26 },
     },
     greetingRange: {
