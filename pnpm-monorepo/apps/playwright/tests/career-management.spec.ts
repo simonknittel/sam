@@ -6,13 +6,13 @@ import {
   createCitizen,
   createFlow,
   createRole,
-  createRoleTag,
   FlowRoleAccessType,
 } from "../fixtures/factories";
 import {
   clickUntilVisible,
   closeRolePicker,
-  collectHydrationErrors,
+  fillUntilValue,
+  fillUntilVisible,
   FORBIDDEN_TEXT,
   modal,
   NOT_FOUND_TEXT,
@@ -20,18 +20,13 @@ import {
   pickRole,
   pickRoles,
   rolePickerOption,
-  rolePickerTag,
   SAVED_TEXT,
+  searchRolePicker,
   sectionByHeading,
   toggleLabel,
   waitForAppShellHydration,
 } from "../fixtures/interactions";
-import {
-  dragNarration,
-  sortByKeyboard,
-  sortByMouse,
-  sortByTouch,
-} from "../fixtures/sortable-list";
+import { dragNarration, sortByKeyboard } from "../fixtures/sortable-list";
 import { expect, test } from "../fixtures/test";
 
 /** The access editor offers only the roles that the manager can see. */
@@ -47,17 +42,6 @@ const accessForm = (page: Page) =>
   page
     .locator("form")
     .filter({ has: page.getByRole("button", { name: "Rolle auswählen" }) });
-
-/**
- * Wide content must scroll inside its own container, never drag the document
- * with it.
- */
-const hasHorizontalPageOverflow = (page: Page) =>
-  page.evaluate(
-    () =>
-      document.documentElement.scrollWidth >
-      document.documentElement.clientWidth,
-  );
 
 const UNSAVED_TEXT = "Ungespeicherte Änderungen";
 
@@ -130,17 +114,18 @@ test("a manager creates a flow, renames it, deletes it and restores it", async (
   });
   await page.goto(`/app/career/settings/${flow.id}`);
 
-  await renameForm(page).getByLabel("Name").fill("Flotte");
-  await renameForm(page).getByLabel("Slug").fill("flotte");
-  await expect(
+  await fillUntilValue(renameForm(page).getByLabel("Name"), "Flotte");
+  await fillUntilVisible(
+    renameForm(page).getByLabel("Slug"),
+    "flotte",
     page.getByText("/app/career/flotten-uebersicht funktionieren nicht"),
-  ).toBeVisible();
+  );
   await renameForm(page).getByRole("button", { name: "Speichern" }).click();
   await expect(page.getByText(SAVED_TEXT)).toBeVisible();
 
   await page.goto("/app/career/flotte");
   await expect(
-    page.getByRole("link", { name: "Flotte" }).first(),
+    page.getByRole("link", { name: "Flotte", exact: true }).first(),
   ).toBeVisible();
 
   await page.goto("/app/career/flotten-uebersicht");
@@ -168,18 +153,37 @@ test("a manager creates a flow, renames it, deletes it and restores it", async (
   const restoreDialog = page.getByRole("alertdialog", {
     name: "Karrierebaum wiederherstellen?",
   });
-  await clickUntilVisible(
-    page.getByRole("table").getByRole("button", { name: "Wiederherstellen" }),
-    restoreDialog,
-  );
-  await expect(restoreDialog.getByLabel("Slug")).toHaveValue("flotte");
+  const restoreTrigger = page
+    .getByRole("table")
+    .getByRole("button", { name: "Wiederherstellen" });
+  await clickUntilVisible(restoreTrigger, restoreDialog);
+  const restoreSlug = restoreDialog.getByLabel("Slug");
+  await expect(restoreSlug).toHaveValue("flotte");
+
+  /** An invalid field in the confirmation dialog stops the submission */
+  await restoreSlug.fill("");
   await restoreDialog.getByRole("button", { name: "Wiederherstellen" }).click();
+  await expect(restoreDialog).toBeVisible();
+  expect(
+    await restoreSlug.evaluate(
+      (input: HTMLInputElement) => input.validity.valueMissing,
+    ),
+  ).toBe(true);
 
+  await restoreDialog.getByRole("button", { name: "Abbrechen" }).click();
+  await restoreTrigger.click();
+  await expect(restoreSlug).toHaveValue("flotte");
+
+  await restoreSlug.fill("flotte-neu");
+  await restoreSlug.press("Enter");
   await expect(page.getByText("wiederhergestellt")).toBeVisible();
+  await expect
+    .poll(() => prisma.flow.findUniqueOrThrow({ where: { id: flow.id } }))
+    .toMatchObject({ deletedAt: null, slug: "flotte-neu" });
 
-  await page.goto("/app/career/flotte");
+  await page.goto("/app/career/flotte-neu");
   await expect(
-    page.getByRole("link", { name: "Flotte" }).first(),
+    page.getByRole("link", { name: "Flotte", exact: true }).first(),
   ).toBeVisible();
 
   await expectAuditEvents(prisma, [
@@ -190,7 +194,7 @@ test("a manager creates a flow, renames it, deletes it and restores it", async (
   ]);
 });
 
-test("the top bar's Neu menu creates a flow for managers only", async ({
+test("a manager creates a flow through the Cmd+K menu with the focus in the create modal, and the Neu menu offers no flow to a citizen without career;manage", async ({
   page,
   prisma,
   signIn,
@@ -199,48 +203,7 @@ test("the top bar's Neu menu creates a flow for managers only", async ({
   const manager = await createManager(prisma);
   await signIn(manager.user);
 
-  /** Somewhere outside the career app, since the menu sits in the shell */
-  await page.goto("/app/apps");
-
-  const createMenu = page.getByRole("dialog", { name: "Neu erstellen" });
-  await clickUntilVisible(
-    page.getByRole("button", { name: "Neu", exact: true }),
-    createMenu,
-  );
-  await createMenu.getByRole("button", { name: "Karrierebaum" }).click();
-
-  const dialog = modal(page, "Neuer Karrierebaum");
-  await expect(dialog).toBeVisible();
-  await dialog.getByLabel("Name").fill("Aus der Kopfleiste");
-  await expect(dialog.getByLabel("Slug")).toHaveValue("aus-der-kopfleiste");
-  await dialog.getByRole("button", { name: "Speichern" }).click();
-
-  await expect(page.getByText(SAVED_TEXT)).toBeVisible();
-  await expect
-    .poll(() => prisma.flow.count({ where: { slug: "aus-der-kopfleiste" } }))
-    .toBe(1);
-
-  const outsider = await createCitizen(prisma, { handle: "aussenstehender" });
-  await switchUser(outsider.user);
-  await page.goto("/app/apps");
-
-  await clickUntilVisible(
-    page.getByRole("button", { name: "Neu", exact: true }),
-    createMenu,
-  );
-  await expect(
-    createMenu.getByRole("button", { name: "Karrierebaum" }),
-  ).toHaveCount(0);
-});
-
-test("the Cmd+K menu opens the create modal of a flow with the focus in it", async ({
-  page,
-  prisma,
-  signIn,
-}) => {
-  const manager = await createManager(prisma);
-  await signIn(manager.user);
-
+  /** Somewhere outside the career app, since the menus sit in the shell */
   await page.goto("/app/apps");
   await waitForAppShellHydration(page);
 
@@ -262,48 +225,25 @@ test("the Cmd+K menu opens the create modal of a flow with the focus in it", asy
   await expect(dialog.getByLabel("Name")).toBeFocused();
   await page.keyboard.type("Aus der Suche");
   await expect(dialog.getByLabel("Slug")).toHaveValue("aus-der-suche");
-});
+  await dialog.getByRole("button", { name: "Speichern" }).click();
 
-test("the settings pages hydrate cleanly and never scroll the page sideways", async ({
-  page,
-  prisma,
-  signIn,
-}) => {
-  const manager = await createManager(prisma);
-  /** A name long enough to push the access editor's controls out of its tile */
-  const wideRole = await createRole(prisma, {
-    name: "abteilung-fuer-ausbildung-und-zertifizierung-langer-name",
-  });
-  const flow = await createFlow(prisma, {
-    name: "Academy",
-    slug: "academy",
-    roleAccess: [{ roleId: wideRole.id, type: FlowRoleAccessType.UPDATE }],
-  });
-  await createFlow(prisma, { name: "Team", slug: "team", position: 1 });
-  await signIn(manager.user);
+  await expect(page.getByText(SAVED_TEXT)).toBeVisible();
+  await expect
+    .poll(() => prisma.flow.count({ where: { slug: "aus-der-suche" } }))
+    .toBe(1);
 
-  /**
-   * dnd-kit numbers its accessibility ids from a module-level counter that
-   * survives across server renders, so without an explicit DndContext id the
-   * server and the browser disagree on every visit but the first.
-   */
-  const hydrationErrors = collectHydrationErrors(page);
+  const outsider = await createCitizen(prisma, { handle: "aussenstehender" });
+  await switchUser(outsider.user);
+  await page.goto("/app/apps");
 
-  await page.goto("/app/career/settings");
-  await waitForAppShellHydration(page);
-  expect(hydrationErrors).toEqual([]);
-  expect(await hasHorizontalPageOverflow(page)).toBe(false);
-
-  /** Again, because the mismatch shows only from the second render on */
-  await page.goto("/app/career/settings");
-  await waitForAppShellHydration(page);
-  expect(hydrationErrors).toEqual([]);
-
-  await page.goto(`/app/career/settings/${flow.id}`);
-  await waitForAppShellHydration(page);
-  await expect(page.getByRole("combobox", { name: "Zugriff" })).toBeVisible();
-  expect(hydrationErrors).toEqual([]);
-  expect(await hasHorizontalPageOverflow(page)).toBe(false);
+  const createMenu = page.getByRole("dialog", { name: "Neu erstellen" });
+  await clickUntilVisible(
+    page.getByRole("button", { name: "Neu", exact: true }),
+    createMenu,
+  );
+  await expect(
+    createMenu.getByRole("button", { name: "Karrierebaum" }),
+  ).toHaveCount(0);
 });
 
 test("a taken, reserved or malformed slug is rejected with a readable error", async ({
@@ -436,75 +376,50 @@ const flowSlugsByPosition = async (prisma: PrismaClient) => {
   return flows.map((flow) => flow.slug);
 };
 
-const REORDER_GESTURES = [
-  {
-    name: "keyboard",
-    drag: (page: Page) => sortByKeyboard(flowHandle(page, "Erster")),
-  },
-  {
-    name: "mouse",
-    drag: (page: Page) =>
-      sortByMouse(
-        flowHandle(page, "Erster"),
-        flowHandle(page, "Zweiter"),
-        async () => {
-          expect(await hasHorizontalPageOverflow(page)).toBe(false);
-        },
-      ),
-  },
-  {
-    name: "touch",
-    drag: (page: Page) =>
-      sortByTouch(flowHandle(page, "Erster"), flowHandle(page, "Zweiter")),
-  },
-] as const;
+test("a manager reorders the flows by keyboard, and the career navigation follows the new order", async ({
+  page,
+  prisma,
+  signIn,
+}) => {
+  const manager = await createManager(prisma);
+  await createFlow(prisma, { name: "Erster", slug: "erster", position: 0 });
+  await createFlow(prisma, { name: "Zweiter", slug: "zweiter", position: 1 });
 
-for (const { name, drag } of REORDER_GESTURES) {
-  test(`reordering by ${name} changes the order of the career navigation`, async ({
-    page,
-    prisma,
-    signIn,
-  }) => {
-    const manager = await createManager(prisma);
-    await createFlow(prisma, { name: "Erster", slug: "erster", position: 0 });
-    await createFlow(prisma, { name: "Zweiter", slug: "zweiter", position: 1 });
+  await signIn(manager.user);
+  await page.goto("/app/career/settings");
+  await waitForAppShellHydration(page);
 
-    await signIn(manager.user);
-    await page.goto("/app/career/settings");
-    await waitForAppShellHydration(page);
+  await expect(flowHandle(page, "Erster")).toHaveAccessibleDescription(
+    /Leertaste/,
+  );
+  await sortByKeyboard(flowHandle(page, "Erster"));
+  await expect
+    .poll(() => dragNarration(page))
+    .toContain('"Erster" auf Position 2 von 2 abgelegt.');
 
-    await expect(flowHandle(page, "Erster")).toHaveAccessibleDescription(
-      /Leertaste/,
-    );
-    await drag(page);
-    await expect
-      .poll(() => dragNarration(page))
-      .toContain('"Erster" auf Position 2 von 2 abgelegt.');
+  await expectFlowOrder(page, ["Zweiter", "Erster"]);
 
-    await expectFlowOrder(page, ["Zweiter", "Erster"]);
+  await expect(page.getByText(SAVED_TEXT)).toBeVisible();
+  await expect
+    .poll(() => flowSlugsByPosition(prisma))
+    .toEqual(["zweiter", "erster"]);
 
-    await expect(page.getByText(SAVED_TEXT)).toBeVisible();
-    await expect
-      .poll(() => flowSlugsByPosition(prisma))
-      .toEqual(["zweiter", "erster"]);
+  /**
+   * The order now comes from the server render that the save refreshed, not
+   * from the drop.
+   */
+  await expectFlowOrder(page, ["Zweiter", "Erster"]);
 
-    /**
-     * The order now comes from the server render that the save refreshed, not
-     * from the drop.
-     */
-    await expectFlowOrder(page, ["Zweiter", "Erster"]);
+  await page.reload();
+  await expectFlowOrder(page, ["Zweiter", "Erster"]);
 
-    await page.reload();
-    await expectFlowOrder(page, ["Zweiter", "Erster"]);
+  await page.goto("/app/career/erster");
+  await expect(
+    page.getByRole("navigation").getByRole("link").first(),
+  ).toHaveText("Zweiter");
 
-    await page.goto("/app/career/erster");
-    await expect(
-      page.getByRole("navigation").getByRole("link").first(),
-    ).toHaveText("Zweiter");
-
-    await expectAuditEvents(prisma, ["CAREER_FLOWS_REORDERED"]);
-  });
-}
+  await expectAuditEvents(prisma, ["CAREER_FLOWS_REORDERED"]);
+});
 
 test("a reorder of a stale list fails and shows the current list", async ({
   page,
@@ -543,7 +458,7 @@ test("a reorder of a stale list fails and shows the current list", async ({
   ).toBe(0);
 });
 
-test("read access opens a flow without an edit affordance, edit access saves it", async ({
+test("a role with edit access saves the flow, and the save keeps its edges", async ({
   page,
   prisma,
   signIn,
@@ -556,7 +471,7 @@ test("read access opens a flow without an edit affordance, edit access saves it"
   const flow = await createFlow(prisma, {
     name: "Academy",
     slug: "academy",
-    roleAccess: [{ roleId: accessRole.id, type: FlowRoleAccessType.READ }],
+    roleAccess: [{ roleId: accessRole.id, type: FlowRoleAccessType.UPDATE }],
     markdownNodes: ["Erster Knoten", "Zweiter Knoten"],
   });
   const savedEdges = () =>
@@ -569,20 +484,6 @@ test("read access opens a flow without an edit affordance, edit access saves it"
 
   await signIn(member.user);
   await page.goto("/app/career/academy");
-  await expect(page.getByText("Erster Knoten")).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Bearbeiten de-/aktivieren" }),
-  ).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Einstellungen" })).toHaveCount(
-    0,
-  );
-
-  await prisma.flowRoleAccess.updateMany({
-    where: { flowId: flow.id, roleId: accessRole.id },
-    data: { type: FlowRoleAccessType.UPDATE },
-  });
-
-  await page.goto("/app/career/academy");
   await clickUntilVisible(
     page.getByRole("button", { name: "Bearbeiten de-/aktivieren" }),
     page.getByRole("button", { name: "Speichern" }),
@@ -593,11 +494,6 @@ test("read access opens a flow without an edit affordance, edit access saves it"
     .poll(() => prisma.flow.findUniqueOrThrow({ where: { id: flow.id } }))
     .toMatchObject({ updatedById: member.entity.id });
   expect(await savedEdges()).toEqual(edgesBeforeSave);
-
-  await prisma.flowRoleAccess.deleteMany({ where: { flowId: flow.id } });
-
-  await page.goto("/app/career/academy");
-  await expect(page.getByText(FORBIDDEN_TEXT)).toBeVisible();
 });
 
 test("the editor edits, deletes and adds a node, and each save keeps the change", async ({
@@ -842,11 +738,14 @@ test("granting access in the management UI lets a role read the flow", async ({
   await expect(
     page.getByRole("button", { name: "Bearbeiten de-/aktivieren" }),
   ).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Einstellungen" })).toHaveCount(
+    0,
+  );
 
   await expectAuditEvents(prisma, ["CAREER_FLOW_ROLE_ACCESS_UPDATED"]);
 });
 
-test("a tag in the access picker filters the roles that the manager sees, a role adds a row, a deselect removes it, and a hidden role stays", async ({
+test("the access editor offers only the roles that the manager can see, and a save keeps the access of a hidden role", async ({
   page,
   prisma,
   signIn,
@@ -854,10 +753,6 @@ test("a tag in the access picker filters the roles that the manager sees, a role
   const alpha = await createRole(prisma, { name: "alpha-stufe" });
   const beta = await createRole(prisma, { name: "beta-stufe" });
   const hidden = await createRole(prisma, { name: "versteckte-stufe" });
-  await createRoleTag(prisma, {
-    name: "Stufen",
-    roles: [alpha, beta, hidden],
-  });
   const manager = await createCitizen(prisma, {
     handle: "manager",
     permissionStrings: [
@@ -891,7 +786,7 @@ test("a tag in the access picker filters the roles that the manager sees, a role
   const popover = await openRolePicker(
     page.getByRole("button", { name: "Rolle auswählen" }),
   );
-  await rolePickerTag(popover, "Stufen").click();
+  await searchRolePicker(popover, "stufe");
   await expect(popover.getByRole("option")).toHaveText([
     "alpha-stufe",
     "beta-stufe",

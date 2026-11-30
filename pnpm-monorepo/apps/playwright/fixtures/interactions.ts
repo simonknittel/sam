@@ -88,18 +88,33 @@ export const themeRoot = (page: Page) => page.locator("[data-seasonal-event]");
 const REACTION_TIMEOUT = 2_000;
 const HYDRATION_TIMEOUT = 15_000;
 
-export const clickUntilVisible = (target: Locator, reaction: Locator) =>
-  expect(async () => {
-    await target.click({ timeout: REACTION_TIMEOUT });
+/**
+ * A retry does the action again only while the reaction is not visible. Under
+ * load, the reaction to an action after the hydration can come after the
+ * reaction timeout, also when the action itself timed out. A second click
+ * then closes a toggle (for example the bell), and it cannot get to the
+ * trigger behind an open modal.
+ */
+const actUntilVisible = (act: () => Promise<void>, reaction: Locator) => {
+  let isRetry = false;
+  return expect(async () => {
+    if (!isRetry || !(await reaction.isVisible())) {
+      isRetry = true;
+      await act();
+    }
     await expect(reaction).toBeVisible({ timeout: REACTION_TIMEOUT });
   }).toPass({ timeout: HYDRATION_TIMEOUT });
+};
+
+export const clickUntilVisible = (target: Locator, reaction: Locator) =>
+  actUntilVisible(() => target.click({ timeout: REACTION_TIMEOUT }), reaction);
 
 /**
  * For the popovers which only open on hover (`hoverOnly`), where a click would
  * do nothing.
  */
 export const hoverUntilVisible = (target: Locator, reaction: Locator) =>
-  expect(async () => {
+  actUntilVisible(async () => {
     /**
      * A hover of the point where the pointer already is fires no pointer
      * events, thus a retry after a hover before the hydration would never
@@ -107,8 +122,7 @@ export const hoverUntilVisible = (target: Locator, reaction: Locator) =>
      */
     await target.page().mouse.move(0, 0);
     await target.hover({ timeout: REACTION_TIMEOUT });
-    await expect(reaction).toBeVisible({ timeout: REACTION_TIMEOUT });
-  }).toPass({ timeout: HYDRATION_TIMEOUT });
+  }, reaction);
 
 export const clickUntilUrl = (
   page: Page,
@@ -276,9 +290,6 @@ export const pickFromSearch = async (
   );
 };
 
-/** The value of a date input */
-export const toDateValue = (date: Date) => date.toISOString().slice(0, 10);
-
 /** Only one popover is open at a time, thus it needs no scope. */
 export const rolePickerPopover = (page: Page) =>
   page.getByRole("dialog", { name: "Rolle auswählen" });
@@ -415,6 +426,7 @@ export const swipe = async (page: Page, from: Point, to: Point) => {
   }
 };
 
+/** The value of a date input or of a date parameter of a URL */
 export const dateParam = (date: Date) => date.toISOString().slice(0, 10);
 
 /**

@@ -3,8 +3,8 @@ import type { PrismaClient } from "@sam-monorepo/database/client";
 import type { TestCitizen } from "./factories";
 import {
   clickUntilVisible,
+  dateParam,
   pickFromSearch,
-  toDateValue,
   toggleLabel,
 } from "./interactions";
 import { expect } from "./test";
@@ -26,13 +26,6 @@ export const LOG_FOLDER_READ_INTERVAL = 10_000;
  * headroom for the load of the suite.
  */
 export const LIVE_UPLOAD_TIMEOUT = LOG_FOLDER_READ_INTERVAL + 15_000;
-
-/**
- * The time in which the relay sends an accepted entry to the viewers: one
- * interval of the delivery (2 seconds) and headroom. After it, an entry that
- * did not arrive does not arrive.
- */
-export const REALTIME_DELIVERY_GRACE = 6_000;
 
 /** The raw lines of the owner in the database, in the order of the log file */
 export const uploadedLines = (prisma: PrismaClient, owner: TestCitizen) =>
@@ -254,8 +247,8 @@ export const countOlderEntries = async (
   from: Date,
   to: Date,
 ) => {
-  await form.getByLabel("Von").fill(toDateValue(from));
-  await form.getByLabel("Bis").fill(toDateValue(to));
+  await form.getByLabel("Von").fill(dateParam(from));
+  await form.getByLabel("Bis").fill(dateParam(to));
   await form.getByRole("button", { name: "Einträge zählen" }).click();
 };
 

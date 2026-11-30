@@ -29,7 +29,7 @@ const appTile = (page: Page) =>
       has: page.getByRole("link", { name: "Dashboard", exact: true }),
     });
 
-test("favoriting an app adds it to the popover's favorites section and persists", async ({
+test("a citizen stars an app in the Apps popover, the favorites section keeps it after a reload, and removing the star empties the section", async ({
   page,
   prisma,
   signIn,

@@ -2,14 +2,11 @@ import { describe, expect, test } from "vitest";
 import { getDateRangeFilter } from "./getDateRangeFilter";
 
 describe("get date range filter", () => {
-  test("starts the range at midnight Berlin time, not UTC", () => {
+  test("starts the range at midnight Berlin time, not UTC, in summer and in winter", () => {
     /** 9 August is CEST, so Berlin midnight is 22:00 UTC the day before */
     expect(getDateRangeFilter("2026-08-09", null).gte?.toISOString()).toBe(
       "2026-08-08T22:00:00.000Z",
     );
-  });
-
-  test("uses the winter offset outside daylight saving time", () => {
     expect(getDateRangeFilter("2026-01-15", null).gte?.toISOString()).toBe(
       "2026-01-14T23:00:00.000Z",
     );

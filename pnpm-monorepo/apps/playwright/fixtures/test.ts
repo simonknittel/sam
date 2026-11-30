@@ -105,6 +105,28 @@ const SESSION_COOKIE_NAME = "next-auth.session-token";
 const SEASONAL_DATE_COOKIE_NAME = "seasonal-date";
 
 /**
+ * Without the override, the seasonal themes and greetings follow the real date.
+ * Thus each browser context starts on this day, which has no theme, and the
+ * result of a test does not depend on the day of the run.
+ */
+const NEUTRAL_SEASONAL_DATE = "2026-06-15";
+
+/**
+ * The cookie is a host-only cookie, the same as the cookie of the seasonal
+ * theme tool of the admin toolbar. Thus the tool and `setSeasonalDate` replace
+ * it.
+ */
+const setSeasonalDateCookie = (browserContext: BrowserContext, date: string) =>
+  browserContext.addCookies([
+    {
+      name: SEASONAL_DATE_COOKIE_NAME,
+      value: date,
+      domain: "localhost",
+      path: "/",
+    },
+  ]);
+
+/**
  * Inserts a next-auth database session for the user and sets its cookie in
  * the browser context
  */
@@ -285,6 +307,11 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
     await use(stack.baseURL);
   },
 
+  context: async ({ context }, use) => {
+    await setSeasonalDateCookie(context, NEUTRAL_SEASONAL_DATE);
+    await use(context);
+  },
+
   prisma: async ({ stack }, use) => {
     await use(stack.prisma);
   },
@@ -328,6 +355,7 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
       });
       browserContexts.push(browserContext);
 
+      await setSeasonalDateCookie(browserContext, NEUTRAL_SEASONAL_DATE);
       await addSessionCookie(stack.prisma, browserContext, user);
       return browserContext.newPage();
     });
@@ -402,16 +430,7 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
   },
 
   setSeasonalDate: async ({ context }, use) => {
-    await use(async (date) => {
-      await context.addCookies([
-        {
-          name: SEASONAL_DATE_COOKIE_NAME,
-          value: date,
-          domain: "localhost",
-          path: "/",
-        },
-      ]);
-    });
+    await use((date) => setSeasonalDateCookie(context, date));
   },
 });
 

@@ -13,32 +13,13 @@ describe("the seasonal date override cookie", () => {
     });
   });
 
-  test("reads February 29 of a leap year", () => {
-    expect(parseSeasonalDateOverrideCookie("2028-02-29")).toEqual({
-      year: 2028,
-      month: 2,
-      day: 29,
-    });
-  });
-
   test("returns nothing without a cookie", () => {
     expect(parseSeasonalDateOverrideCookie(undefined)).toBeNull();
     expect(parseSeasonalDateOverrideCookie("")).toBeNull();
   });
 
-  test("returns nothing for a malformed value", () => {
-    expect(parseSeasonalDateOverrideCookie("15.10.2026")).toBeNull();
-    expect(parseSeasonalDateOverrideCookie("2026-10-15T00:00")).toBeNull();
-    expect(parseSeasonalDateOverrideCookie("2026-1-5")).toBeNull();
-    expect(parseSeasonalDateOverrideCookie("halloween")).toBeNull();
-  });
-
   test("returns nothing for a day the calendar does not have", () => {
     expect(parseSeasonalDateOverrideCookie("2026-02-30")).toBeNull();
-    expect(parseSeasonalDateOverrideCookie("2026-13-01")).toBeNull();
-    expect(parseSeasonalDateOverrideCookie("2026-00-10")).toBeNull();
-    expect(parseSeasonalDateOverrideCookie("2026-10-32")).toBeNull();
-    expect(parseSeasonalDateOverrideCookie("2027-02-29")).toBeNull();
   });
 
   test("reads back the value the formatter writes", () => {

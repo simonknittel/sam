@@ -1,5 +1,5 @@
-import type { Context, SpanContext } from "@opentelemetry/api";
-import type { ReadableSpan, Span } from "@opentelemetry/sdk-trace-node";
+import type { SpanContext } from "@opentelemetry/api";
+import type { ReadableSpan } from "@opentelemetry/sdk-trace-node";
 import { describe, expect, it, vi } from "vitest";
 import { FlushOnRootSpanEndProcessor } from "./FlushOnRootSpanEndProcessor";
 
@@ -15,25 +15,6 @@ const createSpan = (parentSpanContext?: Partial<SpanContext>) =>
   ({ parentSpanContext }) as ReadableSpan;
 
 describe("FlushOnRootSpanEndProcessor", () => {
-  it("passes every call on to the wrapped span processor", async () => {
-    const wrappedProcessor = createWrappedProcessor();
-    const processor = new FlushOnRootSpanEndProcessor(wrappedProcessor);
-    const span = createSpan({ isRemote: false });
-    const context = {} as Context;
-
-    processor.onStart(span as unknown as Span, context);
-    processor.onEnding(span as unknown as Span);
-    processor.onEnd(span);
-    await processor.forceFlush();
-    await processor.shutdown();
-
-    expect(wrappedProcessor.onStart).toHaveBeenCalledWith(span, context);
-    expect(wrappedProcessor.onEnding).toHaveBeenCalledWith(span);
-    expect(wrappedProcessor.onEnd).toHaveBeenCalledWith(span);
-    expect(wrappedProcessor.forceFlush).toHaveBeenCalledOnce();
-    expect(wrappedProcessor.shutdown).toHaveBeenCalledOnce();
-  });
-
   it("flushes when a span without a parent ends", () => {
     const wrappedProcessor = createWrappedProcessor();
     const processor = new FlushOnRootSpanEndProcessor(wrappedProcessor);

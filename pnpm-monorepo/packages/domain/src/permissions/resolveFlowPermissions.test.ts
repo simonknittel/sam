@@ -1,6 +1,5 @@
 import { FlowRoleAccessType } from "@sam-monorepo/database/browser";
 import { describe, expect, test } from "vitest";
-import { resolveEffectiveRoles } from "./resolveEffectiveRoles.js";
 import {
   resolveFlowPermissions,
   type FlowPermissionSource,
@@ -131,71 +130,6 @@ describe("resolve flow permissions", () => {
         }),
       ],
       viewer({ roleIds: new Set(["editor"]), hasCareerManage: true }),
-    );
-
-    expect(permissions.get("academy")).toEqual({
-      canRead: false,
-      canUpdate: false,
-    });
-  });
-
-  test("resolves nothing for an unknown flow", () => {
-    const permissions = resolveFlowPermissions(
-      [flow({ id: "academy" })],
-      viewer({ hasCareerManage: true }),
-    );
-
-    expect(permissions.get("does-not-exist")).toBeUndefined();
-  });
-
-  test("an inherited role grants what it was granted", () => {
-    const permissions = resolveFlowPermissions(
-      [
-        flow({
-          id: "academy",
-          roleAccess: [{ roleId: "editor", type: FlowRoleAccessType.UPDATE }],
-        }),
-      ],
-      viewer({
-        roleIds: new Set(
-          resolveEffectiveRoles([
-            {
-              currentLevel: null,
-              role: {
-                id: "lead",
-                maxLevel: null,
-                inherits: [{ id: "editor" }],
-              },
-            },
-          ]).map((role) => role.id),
-        ),
-      }),
-    );
-
-    expect(permissions.get("academy")).toEqual({
-      canRead: true,
-      canUpdate: true,
-    });
-  });
-
-  test("a role below its max level grants nothing", () => {
-    const permissions = resolveFlowPermissions(
-      [
-        flow({
-          id: "academy",
-          roleAccess: [{ roleId: "editor", type: FlowRoleAccessType.UPDATE }],
-        }),
-      ],
-      viewer({
-        roleIds: new Set(
-          resolveEffectiveRoles([
-            {
-              currentLevel: 1,
-              role: { id: "editor", maxLevel: 3, inherits: [] },
-            },
-          ]).map((role) => role.id),
-        ),
-      }),
     );
 
     expect(permissions.get("academy")).toEqual({

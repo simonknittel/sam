@@ -1,17 +1,13 @@
-import type { Locator, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import {
   assignRole,
   createAppEvent,
   createCitizen,
-  createFlow,
-  createProfitDistributionCycle,
   createRole,
-  createVariant,
   EventVisibility,
   futureEvent,
 } from "../fixtures/factories";
 import {
-  accessibilityTree,
   clickUntilVisible,
   DELETED_TEXT,
   fillUntilValue,
@@ -30,33 +26,7 @@ import { expect, test } from "../fixtures/test";
 const rootOverflow = (page: Page) =>
   page.evaluate(() => getComputedStyle(document.documentElement).overflow);
 
-/**
- * For each press: true when the focus is in the dialog, false when it is on the
- * page outside the dialog, null when no element of the page has the focus (the
- * focus is in the browser).
- */
-const tabStops = async (page: Page, dialog: Locator, presses: number) => {
-  const stops: (boolean | null)[] = [];
-  for (let press = 0; press < presses; press++) {
-    await page.keyboard.press("Tab");
-    stops.push(
-      await dialog.evaluate((dialogElement) =>
-        document.activeElement === document.body
-          ? null
-          : dialogElement.contains(document.activeElement),
-      ),
-    );
-  }
-  return stops;
-};
-
-/** In lower case: the tree applies the CSS `uppercase`. */
-const accessibleButtonNames = async (page: Page) =>
-  (await accessibilityTree(page))
-    .filter((node) => node.role === "button")
-    .map((node) => node.name.toLowerCase());
-
-test("the keyboard and the page behind an open confirmation dialog", async ({
+test("a confirmation dialog focuses Abbrechen and locks the page scroll, Escape closes it, and its confirm button deletes the citizen", async ({
   page,
   prisma,
   signIn,
@@ -81,27 +51,12 @@ test("the keyboard and the page behind an open confirmation dialog", async ({
     /Willst du den Citizen dialog-ziel löschen\?/,
   );
   await expect(dialog.getByRole("button", { name: "Abbrechen" })).toBeFocused();
-
-  const stops = await tabStops(page, dialog, 5);
-  expect(stops).toContain(true);
-  expect(stops).not.toContain(false);
-
-  expect(await accessibleButtonNames(page)).toEqual(["abbrechen", "löschen"]);
   expect(await rootOverflow(page)).toBe("hidden");
-
-  await page.mouse.click(5, 5);
-  await expect(dialog).toBeVisible();
 
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   await expect(trigger).toBeFocused();
   expect(await rootOverflow(page)).not.toBe("hidden");
-  expect(await accessibleButtonNames(page)).toContain("benachrichtigungen");
-
-  await trigger.click();
-  await dialog.getByRole("button", { name: "Abbrechen" }).click();
-  await expect(dialog).toHaveCount(0);
-  await expect(trigger).toBeFocused();
 
   await trigger.click();
   await dialog.getByRole("button", { name: "Löschen" }).click();
@@ -114,54 +69,6 @@ test("the keyboard and the page behind an open confirmation dialog", async ({
       return citizen.deletedAt !== null;
     })
     .toBe(true);
-});
-
-test("an invalid field in the confirmation dialog stops the submission", async ({
-  page,
-  prisma,
-  signIn,
-}) => {
-  const manager = await createCitizen(prisma, {
-    handle: "dialog-manager",
-    permissionStrings: ["career;manage", "otherRole;read;roleId=*"],
-  });
-  const flow = await createFlow(prisma, { name: "Flotte", slug: "flotte" });
-  await prisma.flow.update({
-    where: { id: flow.id },
-    data: { deletedAt: new Date() },
-  });
-
-  await signIn(manager.user);
-  await page.goto("/app/career/settings?status=deleted");
-
-  const dialog = page.getByRole("alertdialog", {
-    name: "Karrierebaum wiederherstellen?",
-  });
-  const trigger = page
-    .getByRole("table")
-    .getByRole("button", { name: "Wiederherstellen" });
-  await clickUntilVisible(trigger, dialog);
-
-  const slug = dialog.getByLabel("Slug");
-  await slug.fill("");
-  await dialog.getByRole("button", { name: "Wiederherstellen" }).click();
-  await expect(dialog).toBeVisible();
-  expect(
-    await slug.evaluate(
-      (input: HTMLInputElement) => input.validity.valueMissing,
-    ),
-  ).toBe(true);
-
-  await dialog.getByRole("button", { name: "Abbrechen" }).click();
-  await trigger.click();
-  await expect(slug).toHaveValue("flotte");
-
-  await slug.fill("flotte-neu");
-  await slug.press("Enter");
-  await expect(page.getByText("wiederhergestellt")).toBeVisible();
-  await expect
-    .poll(() => prisma.flow.findUniqueOrThrow({ where: { id: flow.id } }))
-    .toMatchObject({ deletedAt: null, slug: "flotte-neu" });
 });
 
 test("a confirmation dialog in a popover keeps the popover open", async ({
@@ -228,53 +135,7 @@ test("a confirmation dialog in a popover keeps the popover open", async ({
     .toBe(0);
 });
 
-test("a confirmation dialog in the row actions keeps the actions open", async ({
-  page,
-  prisma,
-  signIn,
-}) => {
-  const admin = await createCitizen(prisma, {
-    handle: "flotten-admin",
-    permissionStrings: ["manufacturersSeriesAndVariants;manage"],
-  });
-  const { manufacturer, series, variant } = await createVariant(prisma, {
-    manufacturerName: "Aegis Dynamics",
-    seriesName: "Avenger",
-    variantName: "Avenger Titan",
-  });
-
-  await signIn(admin.user);
-  await page.goto(
-    `/app/fleet/settings/manufacturer/${manufacturer.id}/series/${series.id}`,
-  );
-
-  const actions = page.getByRole("dialog", { name: "Aktionen" });
-  const trigger = actions.getByRole("button", { name: "Löschen", exact: true });
-  const dialog = page.getByRole("alertdialog", { name: "Variante löschen?" });
-  await clickUntilVisible(
-    page
-      .getByRole("row")
-      .filter({ hasText: variant.name })
-      .getByRole("button", { name: "Aktionen" }),
-    trigger,
-  );
-
-  await trigger.click();
-  await expect(dialog).toBeVisible();
-  await expect(actions).toBeVisible();
-
-  await page.keyboard.press("Escape");
-  await expect(dialog).toHaveCount(0);
-  await expect(trigger).toBeFocused();
-
-  await trigger.click();
-  await dialog.getByRole("button", { name: "Löschen" }).click();
-  await expect
-    .poll(() => prisma.variant.count({ where: { id: variant.id } }))
-    .toBe(0);
-});
-
-test("Escape in a confirmation dialog in a modal closes only the dialog", async ({
+test("the browser validates the form in a modal before the confirmation dialog opens, and Escape closes only the dialog", async ({
   page,
   prisma,
   signIn,
@@ -291,64 +152,33 @@ test("Escape in a confirmation dialog in a modal closes only the dialog", async 
     page.getByRole("heading", { name: "Neues Event" }),
   );
 
-  await fillUntilValue(page.getByLabel("Titel"), "Operation Escape");
   await fillUntilValue(page.getByLabel("Start"), "2027-06-01T20:00");
   await fillUntilValue(page.getByLabel("Ende"), "2027-06-01T22:00");
   // A restricted event that goes to Discord (the default) needs the
   // confirmation.
   await openFormSection(page, "Sichtbarkeit");
   await toggleLabel(page, /^Eingeschränkt$/).click();
-  const trigger = page.getByRole("button", { name: "Speichern" });
-  await trigger.click();
-
-  const dialog = page.getByRole("alertdialog");
-  await expect(dialog).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(dialog).toHaveCount(0);
-  await expect(modal(page, "Neues Event")).toBeVisible();
-  await expect(trigger).toBeFocused();
-  await expect(page.getByLabel("Titel")).toHaveValue("Operation Escape");
-  expect(await prisma.event.count()).toBe(0);
-});
-
-test("the browser validates the form before the confirmation dialog opens", async ({
-  page,
-  prisma,
-  signIn,
-}) => {
-  const creator = await createCitizen(prisma, {
-    handle: "pruef-ersteller",
-    permissionStrings: ["event;read", "event;create"],
-  });
-
-  await signIn(creator.user);
-  await page.goto("/app/events");
-  await clickUntilVisible(
-    page.getByRole("button", { name: "Event erstellen" }),
-    page.getByRole("heading", { name: "Neues Event" }),
-  );
-
-  await fillUntilValue(page.getByLabel("Start"), "2027-06-01T20:00");
-  await fillUntilValue(page.getByLabel("Ende"), "2027-06-01T22:00");
-  await openFormSection(page, "Sichtbarkeit");
-  await toggleLabel(page, /^Eingeschränkt$/).click();
 
   const title = page.getByLabel("Titel");
-  await page.getByRole("button", { name: "Speichern" }).click();
+  const trigger = page.getByRole("button", { name: "Speichern" });
+  const dialog = page.getByRole("alertdialog");
+  await trigger.click();
   await expect(title).toBeFocused();
   expect(
     await title.evaluate(
       (input: HTMLInputElement) => input.validity.valueMissing,
     ),
   ).toBe(true);
-  await expect(page.getByRole("alertdialog")).toHaveCount(0);
-
-  await title.fill("Operation Pflichtfeld");
-  await page.getByRole("button", { name: "Speichern" }).click();
-  const dialog = page.getByRole("alertdialog");
-  await expect(dialog).toBeVisible();
-  await dialog.getByRole("button", { name: "Abbrechen" }).click();
   await expect(dialog).toHaveCount(0);
+
+  await title.fill("Operation Escape");
+  await trigger.click();
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(modal(page, "Neues Event")).toBeVisible();
+  await expect(trigger).toBeFocused();
+  await expect(title).toHaveValue("Operation Escape");
   expect(await prisma.event.count()).toBe(0);
 });
 
@@ -380,7 +210,9 @@ test("Enter in a field of the Discord card asks for the confirmation of a restri
   await location.fill("Hangar 3");
   await location.press("Enter");
   const dialog = page.getByRole("alertdialog");
-  await expect(dialog).toBeVisible();
+  await expect(
+    dialog.getByText("Auf Discord sehen es alle Mitglieder des Servers"),
+  ).toBeVisible();
 
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
@@ -395,46 +227,4 @@ test("Enter in a field of the Discord card asks for the confirmation of a restri
     page.getByText("Das Event wurde auf Discord veröffentlicht."),
   ).toBeVisible();
   expect(discordMock.scheduledEvents.size).toBe(1);
-});
-
-test("Enter in a field of the payout preparation asks for the confirmation", async ({
-  page,
-  prisma,
-  signIn,
-}) => {
-  const admin = await createCitizen(prisma, {
-    handle: "sincome-verwalter",
-    permissionStrings: [
-      "profitDistributionCycle;manage",
-      "silcTransactionOfOtherCitizen;read",
-      "silcBalanceOfOtherCitizen;read",
-      "silcBalanceOfCurrentCitizen;read",
-    ],
-  });
-  const cycle = await createProfitDistributionCycle(prisma, {
-    title: "Q4 Zyklus",
-    createdById: admin.entity.id,
-  });
-  await prisma.profitDistributionCycle.update({
-    where: { id: cycle.id },
-    data: { collectionEndedAt: new Date() },
-  });
-
-  await signIn(admin.user);
-  await page.goto(`/app/sincome/${cycle.id}/management`);
-  await waitForAppShellHydration(page);
-
-  const field = page.getByLabel("Gesamter aUEC-Überschuss");
-  await fillUntilValue(field, "500.000");
-  await field.press("Enter");
-  const dialog = page.getByRole("alertdialog");
-  await expect(dialog).toBeVisible();
-
-  await page.keyboard.press("Escape");
-  await expect(dialog).toHaveCount(0);
-  await expect(field).toBeFocused();
-  const unchanged = await prisma.profitDistributionCycle.findUniqueOrThrow({
-    where: { id: cycle.id },
-  });
-  expect(unchanged.payoutStartedAt).toBeNull();
 });

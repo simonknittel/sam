@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { ONE_DAY_MS, ONE_HOUR_MS, ONE_MINUTE_MS } from "./factories";
-import { clickUntilVisible, toDateValue, toggleLabel } from "./interactions";
+import { clickUntilVisible, dateParam, toggleLabel } from "./interactions";
 import {
   closeSharingPopover,
   REMOTE_CONTROL_PROGRAM_PERMISSION,
@@ -313,8 +313,8 @@ export const applyDateRange = async (page: Page, from: Date, to: Date) => {
   await openDateRange(page);
 
   const dialog = dateRangeDialog(page);
-  await dialog.getByLabel("Von").fill(toDateValue(from));
-  await dialog.getByLabel("Bis").fill(toDateValue(to));
+  await dialog.getByLabel("Von").fill(dateParam(from));
+  await dialog.getByLabel("Bis").fill(dateParam(to));
   await dialog.getByRole("button", { name: "Anwenden" }).click();
 
   await expect(dialog).toHaveCount(0);

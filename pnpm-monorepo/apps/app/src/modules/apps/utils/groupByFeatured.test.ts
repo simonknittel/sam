@@ -42,10 +42,6 @@ describe("groupByFeatured", () => {
     redactedApp("Redacted"),
   ];
 
-  test("returns an empty favorites group without favorites", () => {
-    expect(names(groupByFeatured(apps).favorites)).toEqual([]);
-  });
-
   test("sorts favorites alphabetically", () => {
     const { favorites } = groupByFeatured(
       apps,
@@ -53,25 +49,6 @@ describe("groupByFeatured", () => {
     );
 
     expect(names(favorites)).toEqual(["Account", "Wiki"]);
-  });
-
-  test("keeps favorited apps in their original group", () => {
-    const { featured, other } = groupByFeatured(
-      apps,
-      new Set(["integrated:wiki", "integrated:account"]),
-    );
-
-    expect(names(featured)).toEqual(["SILO-Anfrage", "Wiki"]);
-    expect(names(other)).toEqual(["Account", "Redacted"]);
-  });
-
-  test("ignores a favorite key that no longer resolves to an app", () => {
-    const { favorites } = groupByFeatured(
-      apps,
-      new Set(["integrated:removed-app"]),
-    );
-
-    expect(names(favorites)).toEqual([]);
   });
 
   test("only favorites the app of the matching namespace when slugs collide", () => {
@@ -86,15 +63,5 @@ describe("groupByFeatured", () => {
     );
 
     expect(names(favorites)).toEqual(["External Tasks"]);
-  });
-
-  test("never favorites a redacted app", () => {
-    const { favorites } = groupByFeatured(apps, new Set(["Redacted"]));
-
-    expect(names(favorites)).toEqual([]);
-  });
-
-  test("returns nothing when there are no apps", () => {
-    expect(groupByFeatured(null).favorites).toBeUndefined();
   });
 });

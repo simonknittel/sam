@@ -52,11 +52,7 @@ export const sortByKeyboard = async (handle: Locator) => {
  * The drag goes to the far edge of the target handle, thus the entry moves past
  * the target.
  */
-export const sortByMouse = async (
-  source: Locator,
-  target: Locator,
-  whileDragging?: () => Promise<void>,
-) => {
+export const sortByMouse = async (source: Locator, target: Locator) => {
   const page = source.page();
   const sourceBox = await boundingBoxOf(source);
   const targetBox = await boundingBoxOf(target);
@@ -78,7 +74,6 @@ export const sortByMouse = async (
     isDownward ? targetBox.y + targetBox.height : targetBox.y,
     { steps: 10 },
   );
-  await whileDragging?.();
 
   await page.mouse.up();
   await expectDropped(source);

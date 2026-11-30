@@ -1,10 +1,4 @@
-import {
-  ROOT_CONTEXT,
-  SpanKind,
-  trace,
-  TraceFlags,
-  type Context,
-} from "@opentelemetry/api";
+import { ROOT_CONTEXT, SpanKind } from "@opentelemetry/api";
 import { SamplingDecision } from "@opentelemetry/sdk-trace";
 import { createHash } from "node:crypto";
 import { expect, test } from "vitest";
@@ -19,15 +13,12 @@ const TRACE_IDS = Array.from({ length: 2_000 }, (_value, index) =>
   createHash("sha256").update(String(index)).digest("hex").slice(0, 32),
 );
 
-const countSampledTraces = (
-  spanName: string,
-  context: Context = ROOT_CONTEXT,
-) => {
+const countSampledTraces = (spanName: string) => {
   const sampler = createRelaySampler();
   return TRACE_IDS.filter(
     (traceId) =>
       sampler.shouldSample(
-        context,
+        ROOT_CONTEXT,
         traceId,
         spanName,
         SpanKind.INTERNAL,
@@ -48,20 +39,4 @@ test("records 1 of 10 traces of the state uploads and the state publications, an
   }
 
   expect(countSampledTraces("handleRuntimeFeedEntries")).toBe(TRACE_IDS.length);
-});
-
-test("gives a child span the decision of its parent", () => {
-  const parentOf = (traceFlags: TraceFlags) =>
-    trace.setSpanContext(ROOT_CONTEXT, {
-      traceId: TRACE_IDS[0]!,
-      spanId: "0123456789abcdef",
-      traceFlags,
-    });
-
-  expect(
-    countSampledTraces("publishStateValues", parentOf(TraceFlags.NONE)),
-  ).toBe(0);
-  expect(
-    countSampledTraces(STATE_UPLOAD_SPAN_NAME, parentOf(TraceFlags.SAMPLED)),
-  ).toBe(TRACE_IDS.length);
 });

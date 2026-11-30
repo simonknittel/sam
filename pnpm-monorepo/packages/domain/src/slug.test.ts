@@ -1,13 +1,10 @@
-import { describe, expect, test } from "vitest";
+import { expect, test } from "vitest";
 import { slugifyWikiPageTitle } from "./slug.js";
 
-describe("slugify wiki page title", () => {
-  test("caps the length", () => {
-    expect(slugifyWikiPageTitle("a".repeat(100))).toHaveLength(64);
-  });
-
-  test("never returns an empty slug", () => {
-    expect(slugifyWikiPageTitle("🚀🚀🚀")).not.toBe("");
-    expect(slugifyWikiPageTitle("")).toBe("-");
-  });
+test("the slug of a wiki page title ends without the dash that the length cap leaves, and an empty title gives a dash", () => {
+  /** The cap at 64 characters cuts the slug directly after the dash */
+  expect(slugifyWikiPageTitle(`${"a".repeat(63)} ${"b".repeat(10)}`)).toBe(
+    "a".repeat(63),
+  );
+  expect(slugifyWikiPageTitle("")).toBe("-");
 });

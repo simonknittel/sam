@@ -182,7 +182,7 @@ test("the events tour highlights the dashboard calendar and shows screenshot ste
   await expect(signUpStep).not.toBeVisible();
 });
 
-test("exiting a tour keeps the progress and resumes at the open step", async ({
+test("a citizen exits a tour with Escape, the focus returns to its trigger, and the tour resumes at the open step", async ({
   page,
   prisma,
   signIn,
@@ -202,9 +202,12 @@ test("exiting a tour keeps the progress and resumes at the open step", async ({
     .click();
 
   const enableStep = stepDialog(page, "Aktiviere die Benachrichtigungen");
-  await expect(enableStep).toBeVisible();
-  await enableStep.getByRole("button", { name: "Tour beenden" }).click();
+  await expect(
+    enableStep.getByRole("button", { name: "Fertig" }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
   await expect(enableStep).not.toBeVisible();
+  await expect(onboardingButton(page)).toBeFocused();
 
   await openOnboardingPopover(page);
   const notificationsTask = taskItem(
@@ -221,7 +224,7 @@ test("exiting a tour keeps the progress and resumes at the open step", async ({
   ).toBeVisible();
 });
 
-test("skipping single tasks and mark-all clear the dot and store SKIPPED rows", async ({
+test("a citizen skips a task and replays it, which updates its stored time and completion method, and mark-all clears the dot", async ({
   page,
   prisma,
   signIn,
@@ -232,48 +235,9 @@ test("skipping single tasks and mark-all clear the dot and store SKIPPED rows", 
   await page.goto("/app");
   await openOnboardingPopover(page);
 
-  const avatarTask = taskItem(page, "Erstelle dir einen Sinister-Avatar");
-  await avatarTask.getByRole("button", { name: "Überspringen" }).click();
-  await expect(avatarTask).toContainText("Erledigt");
-
-  await expect
-    .poll(() =>
-      prisma.onboardingTaskProgress.findFirst({
-        where: { citizenId: citizen.entity.id, taskKey: "avatar-creator" },
-      }),
-    )
-    .toMatchObject({ completionMethod: "SKIPPED" });
-
-  await popover(page)
-    .getByRole("button", { name: "Alle als erledigt markieren" })
-    .click();
-  await popover(page).getByRole("button", { name: "Ja" }).click();
-
-  await expect(popover(page).getByText("Erledigt")).toHaveCount(3);
-  await expect(onboardingDot(page)).not.toBeVisible();
-
-  await expect
-    .poll(() =>
-      prisma.onboardingTaskProgress.count({
-        where: { citizenId: citizen.entity.id },
-      }),
-    )
-    .toBe(3);
-});
-
-test("a replay updates the stored timestamps and the completion method", async ({
-  page,
-  prisma,
-  signIn,
-}) => {
-  const citizen = await createCitizen(prisma, { handle: "wiederholer" });
-  await signIn(citizen.user);
-
-  await page.goto("/app");
-  await openOnboardingPopover(page);
-
   const profileTask = taskItem(page, "Vervollständige dein Profil");
   await profileTask.getByRole("button", { name: "Überspringen" }).click();
+  await expect(profileTask).toContainText("Erledigt");
 
   await expect
     .poll(() =>
@@ -303,6 +267,23 @@ test("a replay updates the stored timestamps and the completion method", async (
       };
     })
     .toEqual({ completionMethod: "TOUR", movedForward: true });
+
+  await openOnboardingPopover(page);
+  await popover(page)
+    .getByRole("button", { name: "Alle als erledigt markieren" })
+    .click();
+  await popover(page).getByRole("button", { name: "Ja" }).click();
+
+  await expect(popover(page).getByText("Erledigt")).toHaveCount(3);
+  await expect(onboardingDot(page)).not.toBeVisible();
+
+  await expect
+    .poll(() =>
+      prisma.onboardingTaskProgress.count({
+        where: { citizenId: citizen.entity.id },
+      }),
+    )
+    .toBe(3);
 });
 
 test("the query parameter opens the popover once and leaves the URL", async ({

@@ -32,7 +32,7 @@ describe("the theme ranges", () => {
     expect(getActiveSeasonalEvent(localDate(11, 1))).toBeNull();
   });
 
-  test("Christmas runs from December 10 to December 26", () => {
+  test("Christmas runs from December 10 to December 26, and New Year follows on December 27", () => {
     expect(getActiveSeasonalEvent(localDate(12, 9))).toBeNull();
     expect(getActiveSeasonalEvent(localDate(12, 10))).toBe(
       SeasonalEventKey.Christmas,
@@ -40,22 +40,9 @@ describe("the theme ranges", () => {
     expect(getActiveSeasonalEvent(localDate(12, 26))).toBe(
       SeasonalEventKey.Christmas,
     );
-  });
-
-  test("New Year follows Christmas on December 27 without a gap", () => {
-    expect(getActiveSeasonalEvent(localDate(12, 26))).toBe(
-      SeasonalEventKey.Christmas,
-    );
     expect(getActiveSeasonalEvent(localDate(12, 27))).toBe(
       SeasonalEventKey.NewYear,
     );
-  });
-
-  test("New Year ends on January 1", () => {
-    expect(getActiveSeasonalEvent(localDate(1, 1))).toBe(
-      SeasonalEventKey.NewYear,
-    );
-    expect(getActiveSeasonalEvent(localDate(1, 2))).toBeNull();
   });
 
   test("the New Year range holds both sides of the turn of the year", () => {

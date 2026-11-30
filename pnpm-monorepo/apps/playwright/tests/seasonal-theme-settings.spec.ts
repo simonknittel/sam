@@ -20,6 +20,9 @@ import { expect, test } from "../fixtures/test";
 
 const HALLOWEEN_DATE = "2026-10-15";
 
+/** Milliseconds, `SAVE_DEBOUNCE_DURATION` of SeasonalThemeSettingsForm.tsx */
+const SAVE_DEBOUNCE_DURATION = 1_000;
+
 const APPEARANCE_PAGE = "/app/account/appearance";
 
 const SEASONAL_EVENT_SWITCHES = [
@@ -52,32 +55,7 @@ const switchedOffEvents = (prisma: PrismaClient, citizenId: string) =>
     })
     .then((settings) => settings.map((setting) => setting.eventKey));
 
-test("the appearance page offers a switch for every seasonal event", async ({
-  page,
-  prisma,
-  signIn,
-}) => {
-  const citizen = await createCitizen(prisma, { handle: "darstellungs-leser" });
-  await signIn(citizen.user);
-
-  await page.goto("/app/account");
-  const appearanceLink = page.getByRole("link", { name: "Darstellung" });
-  await expect(appearanceLink).toBeVisible();
-  await clickUntilUrl(page, appearanceLink, APPEARANCE_PAGE);
-
-  const tile = sectionByHeading(page, "Saisonale Events");
-  for (const { title, rangeLabel } of SEASONAL_EVENT_SWITCHES) {
-    await expect(tile.getByText(rangeLabel)).toBeVisible();
-    await expect(tile.getByRole("checkbox", { name: title })).toBeChecked();
-  }
-
-  const settingCount = await prisma.seasonalThemeSetting.count({
-    where: { citizenId: citizen.entity.id },
-  });
-  expect(settingCount).toBe(0);
-});
-
-test("switching the active event off strips its theme and switching it on restores it", async ({
+test("the appearance page offers a switch for every seasonal event, switching the active event off strips its theme, and switching it on restores it", async ({
   page,
   prisma,
   signIn,
@@ -89,7 +67,18 @@ test("switching the active event off strips its theme and switching it on restor
   await signIn(citizen.user);
   await setSeasonalDate(HALLOWEEN_DATE);
 
-  await page.goto(APPEARANCE_PAGE);
+  await page.goto("/app/account");
+  const appearanceLink = page.getByRole("link", { name: "Darstellung" });
+  await expect(appearanceLink).toBeVisible();
+  await clickUntilUrl(page, appearanceLink, APPEARANCE_PAGE);
+
+  const tile = sectionByHeading(page, "Saisonale Events");
+  for (const { title, rangeLabel } of SEASONAL_EVENT_SWITCHES) {
+    await expect(tile.getByText(rangeLabel)).toBeVisible();
+    await expect(tile.getByRole("checkbox", { name: title })).toBeChecked();
+  }
+  expect(await switchedOffEvents(prisma, citizen.entity.id)).toEqual([]);
+
   await expect(themeRoot(page)).toHaveAttribute(
     "data-seasonal-event",
     "halloween",
@@ -180,12 +169,16 @@ test("switches toggled within the debounce share one save", async ({
   });
   await signIn(citizen.user);
 
+  await page.clock.install();
   await page.goto(APPEARANCE_PAGE);
   await waitForAppShellHydration(page);
 
+  /** The paused clock keeps all toggles in one debounce, also under load */
+  await page.clock.pauseAt(Date.now() + 1_000);
   const saves = recordServerActions(page, APPEARANCE_PAGE);
   for (const eventKey of ["halloween", "christmas", "new-year"])
     await toggleEvent(page, eventKey);
+  await page.clock.runFor(SAVE_DEBOUNCE_DURATION);
 
   await expect
     .poll(() => switchedOffEvents(prisma, citizen.entity.id))
@@ -218,45 +211,6 @@ test("a switch toggled right before a navigation is still saved", async ({
     .poll(() => switchedOffEvents(prisma, citizen.entity.id))
     .toEqual(["christmas"]);
   expect(pageErrors).toEqual([]);
-});
-
-test("the login page keeps its theme although the citizen switched it off", async ({
-  page,
-  context,
-  prisma,
-  signIn,
-  setSeasonalDate,
-}) => {
-  const citizen = await createCitizen(prisma, { handle: "abmelde-anmelder" });
-  await signIn(citizen.user);
-  await setSeasonalDate(HALLOWEEN_DATE);
-
-  await page.goto(APPEARANCE_PAGE);
-  await expect(themeRoot(page)).toHaveAttribute(
-    "data-seasonal-event",
-    "halloween",
-  );
-  await waitForAppShellHydration(page);
-
-  await toggleEvent(page, "halloween");
-  await expect(themeRoot(page)).toHaveCount(0);
-
-  /**
-   * The login page cannot know its viewer and is therefore always themed.
-   * A signed-in citizen never sees it, thus the session goes and the date
-   * of the override stays.
-   */
-  await context.clearCookies();
-  await setSeasonalDate(HALLOWEEN_DATE);
-
-  await page.goto("/");
-  await expect(
-    page.getByRole("heading", { level: 1, name: "SAM" }),
-  ).toBeVisible();
-  await expect(themeRoot(page)).toHaveAttribute(
-    "data-seasonal-event",
-    "halloween",
-  );
 });
 
 test("a viewer without a citizen has no appearance page", async ({

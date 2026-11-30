@@ -52,7 +52,7 @@ database for each test case.
 ```bash
 pnpm test                          # full suite (builds app, collab and relay images)
 PLAYWRIGHT_SKIP_BUILD=1 pnpm test  # reuse the previous app build and images
-pnpm exec playwright test tests/wiki-editing.spec.ts   # single file
+pnpm exec playwright test tests/wiki-snapshots.spec.ts # single file
 ```
 
 `PLAYWRIGHT_SKIP_BUILD=1` also reuses an old build after a change to the app
@@ -108,6 +108,9 @@ can have no effect.
   After `pickFilterOption()`, press Escape only while the list is open.
 - The suite sets `reducedMotion: "reduce"`. A test of an animation must call
   `page.emulateMedia({ reducedMotion: "no-preference" })`.
+- Each browser context starts on a seasonal date without a theme
+  (`fixtures/test.ts`), thus the real date does not change a page. A test of a
+  seasonal theme or greeting sets its date with `setSeasonalDate()`.
 - The browser runtime of the Remote Control Program reads a log folder in
   the origin private file system of the browser (`stubDirectoryPicker()` in
   `fixtures/log-analyzer.ts`). It reads the folder each 10 seconds, thus a
@@ -136,17 +139,11 @@ can have no effect.
   the cause in your change:
   - The keyboard tests of `wiki-block-menu.spec.ts`: ProseMirror reads a
     selection change too slowly in the collab editor.
-  - The "replace mode" test of `wiki-copy-paste.spec.ts`: cause unknown.
   - The pagination test of `activity.spec.ts`: only in full runs.
   - The "my ships" test of `fleet.spec.ts`: the option of the filter or the
     add dialog does not open, cause unknown.
   - `notification-center.spec.ts`: `ERR_NETWORK_CHANGED`.
   - The popover tests of `citizen-profile.spec.ts`: after a new build.
-  - Under load, a dialog or the bell popover of `waitForAppShellHydration()`
-    does not open in the reaction timeout (seen in
-    `seasonal-theme-settings.spec.ts`, `spynet-organizations.spec.ts`,
-    `wiki-permissions.spec.ts`, `discord-publishing.spec.ts`,
-    `event-lineup.spec.ts` and `event-applications.spec.ts`).
 - To reproduce a hydration problem, make the CPU slower in a temporary spec:
 
   ```ts

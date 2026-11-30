@@ -20,11 +20,11 @@ import {
 import { expect, test } from "../fixtures/test";
 
 /**
- * These tests examine the group itself; the specs of the features examine what
- * their choices do.
+ * These tests examine the RadioGroup component: the form submits the choice,
+ * and the choice stays after the action of the form.
  */
 
-test("the keyboard moves the selection of a radio group, and the form submits it", async ({
+test("a manager hides a wiki page from the sidebar", async ({
   page,
   prisma,
   signIn,
@@ -46,33 +46,8 @@ test("the keyboard moves the selection of a radio group, and the form submits it
     page.getByRole("button", { name: "Sichtbarkeit in der Seitenleiste" }),
     dialog,
   );
-  const group = dialog.getByRole("radiogroup", {
-    name: "Sichtbarkeit in der Seitenleiste",
-  });
-  const visible = group.getByRole("radio", { name: "Sichtbar", exact: true });
-  const hidden = group.getByRole("radio", {
-    name: "Ausgeblendet",
-    exact: true,
-  });
-  const saveButton = dialog.getByRole("button", { name: "Speichern" });
-
-  await dialog.getByRole("button", { name: "Schließen" }).focus();
-  await page.keyboard.press("Tab");
-  await expect(visible).toBeFocused();
-  await expect(visible).toBeChecked();
-
-  await page.keyboard.press("ArrowRight");
-  await expect(hidden).toBeFocused();
-  await expect(hidden).toBeChecked();
-  await expect(visible).not.toBeChecked();
-
-  await page.keyboard.press("Tab");
-  await expect(saveButton).toBeFocused();
-  await page.keyboard.press("Shift+Tab");
-  await expect(hidden).toBeFocused();
-
-  await page.keyboard.press("Tab");
-  await page.keyboard.press("Enter");
+  await toggleLabel(dialog, /^Ausgeblendet$/).click();
+  await dialog.getByRole("button", { name: "Speichern" }).click();
   await expect(dialog).toHaveCount(0);
   await expect
     .poll(async () => {

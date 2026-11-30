@@ -31,9 +31,10 @@ import {
   CapabilityId,
   GranteeKind,
   GrantOperation,
+  prepareLogEntryLine,
   type LogAnalyzerEntryType,
 } from "@sam-monorepo/domain";
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 
 export const ONE_MINUTE_MS = 60 * 1000;
 export const ONE_HOUR_MS = 60 * ONE_MINUTE_MS;
@@ -49,7 +50,7 @@ export const futureEvent = () => ({
  * The base permission every signed-in user needs to get past the clearance
  * gate (see requireAuthenticationPage).
  */
-export const LOGIN_PERMISSION = "login;manage";
+const LOGIN_PERMISSION = "login;manage";
 
 export interface TestCitizen {
   readonly user: User;
@@ -446,7 +447,7 @@ export const setWikiFeaturedPages = (
     update: { value: [...pageIds] },
   });
 
-export const WIKI_SETTING_DASHBOARD_PAGE = "dashboardPage";
+const WIKI_SETTING_DASHBOARD_PAGE = "dashboardPage";
 
 export const setWikiDashboardPage = (prisma: PrismaClient, pageId: string) =>
   prisma.wikiSetting.upsert({
@@ -767,7 +768,7 @@ export const createVariant = async (
  * packages/domain/src/ORG_ID.ts. The org fleet only counts ships of its
  * active members.
  */
-export const ORG_ID = "cm4wm57sw0001opxo2c8oq0o0";
+const ORG_ID = "cm4wm57sw0001opxo2c8oq0o0";
 
 export const addCitizenToOrganization = async (
   prisma: PrismaClient,
@@ -993,11 +994,8 @@ interface CreateLogAnalyzerEntryOptions {
   readonly gameBuild?: string;
 }
 
-/**
- * The hash only has to be unique for one citizen: a seeded entry never has to
- * match the value the app computes.
- */
-export const createLogAnalyzerEntry = (
+/** An entry as the relay stores it: the line with the IP marker, and its hash */
+export const createLogAnalyzerEntry = async (
   prisma: PrismaClient,
   {
     type,
@@ -1008,19 +1006,22 @@ export const createLogAnalyzerEntry = (
     gameEnvironment,
     gameBuild,
   }: CreateLogAnalyzerEntryOptions,
-) =>
-  prisma.logAnalyzerEntry.create({
+) => {
+  const preparedLine = await prepareLogEntryLine(type, rawLine);
+
+  return prisma.logAnalyzerEntry.create({
     data: {
       type,
-      rawLine,
+      rawLine: preparedLine.rawLine,
       eventAt,
       lineNumber,
       gameEnvironment,
       gameBuild,
-      hash: createHash("sha256").update(`${type}\n${rawLine}`).digest("hex"),
+      hash: preparedLine.hash,
       createdById,
     },
   });
+};
 
 interface CreateShareGrantOptions {
   /** Citizen id of the owner of the entries */
