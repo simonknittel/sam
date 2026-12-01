@@ -22,6 +22,7 @@ Rules for this document:
 | Calls | `TelemetryStream` (server-streaming, approximately 16 frames each second on LIVE and 19 on the PTU). On the PTU also `ListTriggerableActions` (112 actions) and `TriggerGameAction`. |
 | Actions | LIVE 4.10.3: none (`ListTriggerableActions` gives `UNIMPLEMENTED`). PTU 5.0: they work. `emote_wave` gave the status `OK`, and the character waved in the game. |
 | Clients | More than one client gets the full stream at the same time. |
+| Main menu, stop | In the main menu, the stream repeats the last frame of the universe. When the game stops, the connection resets without a gRPC status (see [Main menu and stop of the game](#main-menu-and-stop-of-the-game)). |
 | Game build | Not in the interface. The desktop companion finds the build of the running game itself (see [Game build](#game-build)). |
 | Browser | No access. A native program on the machine is necessary. |
 
@@ -102,7 +103,7 @@ service GameTelemetryService {
 ### TelemetryStream
 
 - The request is empty.
-- The PTU 5.0 sends approximately 19 frames each second (58 frames and 59 frames in two tests of 3 seconds). LIVE 4.10.3 sends 15.7 to 16.7 frames each second, with gaps of a maximum of 292 ms.
+- The PTU 5.0 sends approximately 19 frames each second (58 frames and 59 frames in two tests of 3 seconds). LIVE 4.10.3 sends 15.7 to 17.7 frames each second, with gaps of a maximum of 292 ms (811 ms at the start of a quantum jump). In the main menu, it sends 15 frames each second.
 - `TelemetryStreamResponse` has the fields 3 to 8. A frame contains only the parts that apply at that time. On foot, a frame contains only `actor` and has 95 to 97 bytes. In a powered ship, a frame has 436 to 442 bytes. The fields 1, 2, 7 and 8 did not occur.
 - Proto3 does not send a field with its default value (0, false, an empty text). Thus an absent number is 0, and an absent flag is false.
 
@@ -119,9 +120,18 @@ The definitions contain no state of the in-game party.
 
 The vehicle part (`vehicle`) exists only while the player sits in a powered vehicle. After the power off, it disappears also while the player still sits in the seat.
 
+#### Main menu and stop of the game
+
+Test of 2026-12-01 (LIVE 4.10.3): a recording of 9 minutes with a quantum jump in the pilot seat, approximately 2 minutes in the main menu, and the stop of the game. `Game.log` of the same session gives the times of the game.
+
+- **Main menu:** the stream does not end. It repeats the last frame of the universe without a change, 15 frames each second (each 66 or 67 ms), until the game stops. In the test, the stream repeated the last frame 2,079 times in 139 seconds. Thus the frames still show the player in the pilot seat (locomotion 3, crew role 1), the vehicle part with the power on, the weapons, the vitals and the wallet balance. No field tells that the game is in the main menu. A client can see the main menu only from the equal frames.
+- The frames stopped changing when the game disconnected from the game server: the last changed frame came 0.6 seconds before `Channel Disconnected` in `Game.log`.
+- In the universe, the heart rate (`6.1.7`) changes approximately each second. In all recordings, equal frames in the universe came in sequence for a maximum of approximately 1 second (20 frames). One exception: the 60-minute recording of 2026-11-29 has 738 equal frames (approximately 43 seconds) at the end of the EVA. After them, the player was on foot with a heart rate of exactly 60. The recording does not show the cause.
+- **Stop of the game:** the stream sent frames until the quit (`SystemQuit` in `Game.log`). 0.4 seconds after the last frame, the connection reset. The server sent no gRPC status and no trailers: the client library gave `UNAVAILABLE` (status 14) with `recvmsg:Connection reset by peer`. `Game.log` showed no `Client disconnected` line. Thus the stop is not a normal end of the call: the process of the game ends, and the connection resets.
+
 #### Field map of LIVE 4.10.3
 
-The decode of the recordings of 2026-11-29 without definitions: the paths are field numbers, and the names are our names. The recordings are an Aegis Tiburon in a hangar of Checkmate: power, lights, landing gear, take-off, flight with boost, NAV mode and SCM, a quantum jump, the landing, the power off, the leave of the seat, the helmet, on foot, collisions with the shields off, a repair, a restock and a refuel, a grenade, a heal and a drink. The [shared test data](../../remote-control-program-fixtures/README.md#grpc-frames) contains frames of these situations. A later recording of the same day (approximately 60 minutes) adds the player on foot, the pilot seat of an Anvil Hornet F7C-M Mk2, an EVA, and approximately 30 minutes of mining in the seat of a MISC Prospector in space. The shared test data contains no frames of it.
+The decode of the recordings of 2026-11-29 without definitions: the paths are field numbers, and the names are our names. The recordings are an Aegis Tiburon in a hangar of Checkmate: power, lights, landing gear, take-off, flight with boost, NAV mode and SCM, a quantum jump, the landing, the power off, the leave of the seat, the helmet, on foot, collisions with the shields off, a repair, a restock and a refuel, a grenade, a heal and a drink. The [shared test data](../../remote-control-program-fixtures/README.md#grpc-frames) contains frames of these situations. A later recording of the same day (approximately 60 minutes) adds the player on foot, the pilot seat of an Anvil Hornet F7C-M Mk2, an EVA, and approximately 30 minutes of mining in the seat of a MISC Prospector in space. The shared test data contains no frames of it. A recording of 2026-12-01 (9 minutes) adds a quantum jump of approximately 5 minutes in the pilot seat of an Origin 325a, the main menu and the stop of the game (see [Main menu and stop of the game](#main-menu-and-stop-of-the-game)).
 
 | Path | Type | Meaning |
 | - | - | - |
@@ -141,9 +151,9 @@ The decode of the recordings of 2026-11-29 without definitions: the paths are fi
 | `6.3.3` | flag | Breathable air (absent outside and in the EVA) |
 | `3.2.1` | text | Vehicle name with the entity id of the vehicle, for example `AEGS_Tiburon_942389233209`. Each frame of the recordings with the vehicle part has it. Version 2 of `ship_status` uploads it as `vehicle.name`. |
 | `3.2.2` | text | Class name, for example `AEGS_Tiburon`. The recordings show no entity id in it. Version 2 of `ship_status` gives it without a change (`class_name`). |
-| `3.2.8.3.1` | float | Speed in m/s (0 to 975) |
+| `3.2.8.3.1` | float | Speed in m/s (0 to 975). It does not show the speed of the quantum travel (see `3.2.8.2.7.2`). |
 | `3.2.8.3.2` | float | Hydrogen fuel, a ratio (0.94 → 0.90 in 15 minutes) |
-| `3.2.8.3.4.1` | float | G-load (1 at rest, 355 at a collision). `3.2.8.3.4.2` (4.3 to 7.5) is not clear. |
+| `3.2.8.3.4.1` | float | G-load (1 at rest, 355 at a collision). `3.2.8.3.4.2` (0.7 to 26.7) is not clear. It changed at the end of each quantum jump. |
 | `3.2.8.3.5.3` | float | Boost capacity, a ratio (falls while boosting) |
 | `3.2.8.3.7` | float | Altitude above the ground in m. In space, the largest value of a 32-bit float. |
 | `3.2.8.3.8` | float | Probably the vertical speed in m/s (absent in space) |
@@ -151,7 +161,7 @@ The decode of the recordings of 2026-11-29 without definitions: the paths are fi
 | `3.2.8.3.10` | float | Probably the heading in degrees |
 | `3.2.5` | flag | Lights on |
 | `3.2.8.2.1.1` | flag | Coupled flight. Absent (with `3.2.8.2.1.2`) in decoupled mode. |
-| `3.2.8.2.7.2`, `3.2.8.2.2.2` | flags | Probably the quantum travel (not verified in the game). In NAV mode, `3.2.8.2.7.2` was on and `3.2.8.2.2.2` was off: for 4.5 minutes in the Prospector in space, and for 6.5 and 9.3 seconds in the Tiburon. During this time, the speed stayed constant (136.5 m/s in the Prospector; in the 6.5 seconds of the Tiburon after a short decrease). When `3.2.8.2.7.2` went off, the speed became 0 and the air density got a new value in the same frame. Thus the cruise control is less probable. |
+| `3.2.8.2.7.2` | flag | Quantum travel (confirmed on 2026-12-01). It was on only during the quantum jumps: for 308.5 seconds in the 325a, for 4.5 minutes in the Prospector, and for 6.5 and 9.3 seconds in the Tiburon. One exception: one single frame when the vehicle part of the Prospector appeared. During a jump, the speed (`3.2.8.3.1`) stays constant at approximately its value at the start (0.0002 m/s in the 325a at rest, 136.5 m/s in the Prospector; in the 6.5 seconds of the Tiburon after a short decrease), and the lamp `3.2.7.3` is 6 for most of the time. When the flag goes off, the speed becomes 0 and the air density gets a new value in the same frame. On 2026-12-01, the scenario had one jump, and `Game.log` wrote `Quantum Drive Arrived - Arrived at Final Destination` less than 1 second after the flag went off. `3.2.8.2.2.2` is off during each jump, but also at other times (for example in the turret seat). |
 | `3.2.9.1` | flag | Main power of the vehicle |
 | `3.2.9.2` | flag | Power of the thrusters. Without it, the g-load (`3.2.8.3.4`) is absent. |
 | `3.2.9.3` | flag | Power of the weapons |
@@ -169,7 +179,7 @@ The decode of the recordings of 2026-11-29 without definitions: the paths are fi
 
 LIVE 4.10.3 gives no hull health, no health of the components, no shield values, no power distribution, no ammunition (no field changed while the laser and the ballistic cannon fired), no manufacturer (`3.2.3` is always absent), no doors (`3.2.6` is always absent), no quantum fuel and no location (also not inside a vehicle without a seat). No field changed during the collisions with the shields off.
 
-The community definitions of the PTU test (see [Service and calls](#service-and-calls)) name the quantum fuel. It is probably `3.2.8.3.3`: in the order of these definitions, it comes after the hydrogen fuel (`3.2.8.3.2`) and before the g-load (`3.2.8.3.4`). This guess comes from these definitions, not from the recordings. No recording contains `3.2.8.3.3`, also not the quantum jump of the Tiburon. The recordings also show no crime stat, no shard, no state of the in-game party and no mining data. During the mining in the Prospector, no new field occurred.
+The community definitions of the PTU test (see [Service and calls](#service-and-calls)) name the quantum fuel. It is probably `3.2.8.3.3`: in the order of these definitions, it comes after the hydrogen fuel (`3.2.8.3.2`) and before the g-load (`3.2.8.3.4`). This guess comes from these definitions, not from the recordings. No recording contains `3.2.8.3.3`, also not the quantum jumps of the Tiburon, the Prospector and the 325a. The recordings also show no crime stat, no shard, no state of the in-game party and no mining data. During the mining in the Prospector, no new field occurred.
 
 #### Values of the PTU 5.0
 
@@ -248,8 +258,8 @@ Each answer can change with the next build of the PTU.
 Tests can answer these questions:
 
 - Which events occur in `events`, and when does LIVE 4.10.3 send the values 3 and 4? An EVA gave no event (2026-11-29). Not tested yet: downed, dead and the respawn.
-- What does the stream do when the game stops, and in the main menu?
-- What is the meaning of the enums and the flags of the vehicle and of the weapons (see the [field map](#field-map-of-live-4103))? For example: is `3.2.8.2.7.2` the quantum travel, and is `4.4[n].3` "ready to fire"?
+- Does the stream also repeat the last frame in other states outside of the universe, for example on a loading screen, after a death or at a disconnect from the game server (see [Main menu and stop of the game](#main-menu-and-stop-of-the-game))?
+- What is the meaning of the enums and the flags of the vehicle and of the weapons (see the [field map](#field-map-of-live-4103))? For example: is `4.4[n].3` "ready to fire"?
 - How do the frames of the PTU 5.0 differ from LIVE 4.10.3?
 - Does the list of actions of the PTU change with the situation (on foot, in a seat, in a ship)?
 - When does the game answer `RATE_LIMITED` or `FILTERED`?
@@ -277,5 +287,6 @@ Only CIG can answer these questions:
 | 2026-11-29 | LIVE 4.10.201.48085, build 13220821 | `TelemetryStream` inside the ship without a seat, in the turret, while firing and launching countermeasures, and with each system off and on | No location, no ammunition. The countermeasures, the power of the systems, the lights, the decoupled mode and the lamp of the master mode are in the frames. |
 | 2026-11-29 | LIVE 4.10.201.48085, build 13220821 | `TelemetryStream` for 1.5 minutes | Only on foot: frames of 97 bytes with only `actor`. The file has only 602 frames (less than 40 seconds) and stops in the middle of a frame. |
 | 2026-11-29 | LIVE 4.10.201.48085, build 13220821 | `TelemetryStream` for approximately 60 minutes: on foot, the pilot seat of an Anvil Hornet F7C-M Mk2, an EVA, and approximately 30 minutes of mining in the seat of a MISC Prospector in space (see the [field map](#field-map-of-live-4103)) | 62,289 frames. More than one weapon in the repeated field `4.4`. The EVA gave the locomotion 2 and no event. No quantum fuel, no crime stat, no shard, no party state and no mining data. |
+| 2026-12-01 | LIVE 4.10.201.48085, build 13220821 | `TelemetryStream` for 9 minutes: a quantum jump in the pilot seat of an Origin 325a, approximately 2 minutes in the main menu, and the stop of the game (see [Main menu and stop of the game](#main-menu-and-stop-of-the-game)) | 9,048 frames. `3.2.8.2.7.2` was on for the 308.5 seconds of the jump. In the main menu, the same frame 15 times each second. At the stop, a reset of the connection (`UNAVAILABLE`, no gRPC status). |
 
-The tests used Python with `grpcio` 1.71.0 and raw calls: the client sent and decoded the bytes of the protobuf wire format without generated code, because the server has no reflection. The tests of 2026-11-29 used no definitions of other sources: the recorder of the repository of the desktop companion wrote each message, and a decoder of the wire format read them.
+The tests used Python with `grpcio` 1.71.0 and raw calls: the client sent and decoded the bytes of the protobuf wire format without generated code, because the server has no reflection. The tests of 2026-11-29 and 2026-12-01 used no definitions of other sources: the recorder of the repository of the desktop companion wrote each message, and a decoder of the wire format read them.
