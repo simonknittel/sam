@@ -14,15 +14,15 @@ import {
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { ConsumerProblem } from "./consumerProblem";
 import {
-  CurrentStatesConsumer,
-  type CurrentStatesProcedures,
-  type TrpcClient,
-} from "./CurrentStatesConsumer";
-import {
   CurrentStateStatus,
   getCurrentStateView,
   type CurrentStateScope,
 } from "./currentStates";
+import {
+  CurrentStatesConsumer,
+  type CurrentStatesProcedures,
+  type TrpcClient,
+} from "./CurrentStatesConsumer";
 
 const OWNER_ID = "owner";
 
