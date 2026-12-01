@@ -113,9 +113,9 @@ interface Session {
   /** Aborts the running request when a change of the scope replaces it */
   requestAbortController: AbortController | null;
   /**
-   * The keys of the store that a delivery changed since the start of the
-   * last request. Its snapshot keeps these changes (see
-   * `applyCurrentStateSnapshot()`).
+   * The keys of the store that a delivery or the end of an access changed
+   * since the start of the last request. Its snapshot keeps these changes
+   * (see `applyCurrentStateSnapshot()`).
    */
   readonly changedKeys: Set<string>;
   /**
@@ -301,13 +301,17 @@ export class CurrentStatesConsumer {
     for (const listener of this.#listeners) listener();
   }
 
-  /** A change of the store between the snapshots, for example a delivery */
+  /**
+   * A change of the store between the snapshots: a delivery or the end of an
+   * access. False when nothing changed.
+   */
   #changeStore(session: Session, store: CurrentStateStore) {
-    if (store === this.#state.store) return;
+    if (store === this.#state.store) return false;
 
     for (const [key, entry] of store)
       if (entry !== this.#state.store.get(key)) session.changedKeys.add(key);
     this.#setState({ store });
+    return true;
   }
 
   #setProblem(source: ProblemSource, problem: ConsumerProblem | null) {
@@ -543,7 +547,7 @@ export class CurrentStatesConsumer {
 
     session.accessEndTimeout = window.setTimeout(
       () => {
-        this.#removeEndedAccess(session);
+        this.#handleAccessEnd(session);
       },
       Math.min(
         Math.max(0, accessEnd - Date.now()),
@@ -552,18 +556,20 @@ export class CurrentStatesConsumer {
     );
   }
 
-  /** Removes the values whose access ended, then reads again */
+  /** Removes the values whose access ended. False when no access ended. */
   #removeEndedAccess(session: Session) {
+    return this.#changeStore(
+      session,
+      removeEndedAccess(this.#state.store, Date.now()),
+    );
+  }
+
+  /** Removes the values of the ended access, then reads again */
+  #handleAccessEnd(session: Session) {
     if (!this.#isCurrent(session)) return;
 
-    const store = removeEndedAccess(this.#state.store, Date.now());
-    if (store === this.#state.store) {
-      this.#planAccessEnd(session);
-      return;
-    }
-
-    this.#setState({ store });
-    this.#requestNow(session);
+    if (this.#removeEndedAccess(session)) this.#requestNow(session);
+    else this.#planAccessEnd(session);
   }
 
   #handleVisibilityChange = () => {
@@ -575,8 +581,7 @@ export class CurrentStatesConsumer {
       return;
     }
 
-    const store = removeEndedAccess(this.#state.store, Date.now());
-    if (store !== this.#state.store) this.#setState({ store });
+    this.#removeEndedAccess(session);
     this.#requestNow(session);
   };
 

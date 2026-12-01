@@ -74,6 +74,27 @@ const viewOf = (
     hasProblem,
   });
 
+/** The store after a snapshot with access to the ship status of the owner */
+const applyGranted = (
+  store: CurrentStateStore,
+  state: CurrentState | null,
+  request: SnapshotRequest,
+) =>
+  applyCurrentStateSnapshot(
+    store,
+    [
+      {
+        ownerId: OWNER_ID,
+        capabilityId: CapabilityId.ShipStatus,
+        access: StateReadAccess.Granted,
+        state,
+        accessEndsAt: null,
+      },
+    ],
+    SCOPE,
+    request,
+  );
+
 describe("the stale state", () => {
   const store = deliver(EMPTY_CURRENT_STATE_STORE, [
     createShipStatus(RECEIVED_AT),
@@ -139,20 +160,7 @@ describe("the status without a value", () => {
   });
 
   test("a snapshot with access and without a state gives no value", () => {
-    const store = applyCurrentStateSnapshot(
-      EMPTY_CURRENT_STATE_STORE,
-      [
-        {
-          ownerId: OWNER_ID,
-          capabilityId: CapabilityId.ShipStatus,
-          access: StateReadAccess.Granted,
-          state: null,
-          accessEndsAt: null,
-        },
-      ],
-      SCOPE,
-      REQUEST,
-    );
+    const store = applyGranted(EMPTY_CURRENT_STATE_STORE, null, REQUEST);
 
     expect(viewOf(store, RECEIVED_AT).status).toBe(CurrentStateStatus.NoValue);
   });
@@ -161,26 +169,6 @@ describe("the status without a value", () => {
 describe("the merge of the snapshots and the deliveries", () => {
   const olderState = createShipStatus(RECEIVED_AT);
   const newerState = createShipStatus(millisecondsAfter(RECEIVED_AT, 2_000));
-
-  const applyGranted = (
-    store: CurrentStateStore,
-    state: CurrentState | null,
-    request: SnapshotRequest,
-  ) =>
-    applyCurrentStateSnapshot(
-      store,
-      [
-        {
-          ownerId: OWNER_ID,
-          capabilityId: CapabilityId.ShipStatus,
-          access: StateReadAccess.Granted,
-          state,
-          accessEndsAt: null,
-        },
-      ],
-      SCOPE,
-      request,
-    );
 
   test("a snapshot with access and without a value removes the old value", () => {
     // For example a revoked live grant next to a history grant, or a value outside of the live window
@@ -291,4 +279,15 @@ test("the end of the access moves to the clock of the browser, and removes the v
     state: null,
   });
   expect(getNextAccessEnd(storeAfterEnd)).toBeNull();
+
+  // The answer of a request from before the end does not give back the access
+  expect(
+    viewOf(
+      applyGranted(storeAfterEnd, createShipStatus(RECEIVED_AT), {
+        ...REQUEST,
+        changedKeys: new Set([KEY]),
+      }),
+      RECEIVED_AT,
+    ).status,
+  ).toBe(CurrentStateStatus.NotShared);
 });

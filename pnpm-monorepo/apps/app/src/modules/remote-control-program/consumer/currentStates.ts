@@ -72,8 +72,8 @@ const NOT_SHARED: OwnerCapabilityState = {
 
 export interface SnapshotRequest {
   /**
-   * The keys of the store that a delivery of the relay changed after the
-   * start of the request
+   * The keys of the store that a delivery of the relay or the end of an
+   * access changed after the start of the request
    */
   readonly changedKeys: ReadonlySet<string>;
   /**
@@ -91,8 +91,10 @@ export interface SnapshotRequest {
  * value leaves also when the access stays, but no longer covers the value
  * (principle 5). Examples: a revoked live grant next to a history grant, a
  * remaining grant with a later start, or a value outside of the live window.
- * Only a value that the relay delivered during the request stays, when it is
- * newer. Without access, the value of the owner leaves at once.
+ * Only a change during the request stays: a delivered value stays when it is
+ * newer, and an ended access stays without access, because the read can be
+ * from before the end (the end requests a new snapshot). Without access, the
+ * value of the owner leaves at once.
  */
 export const applyCurrentStateSnapshot = (
   store: CurrentStateStore,
@@ -113,11 +115,16 @@ export const applyCurrentStateSnapshot = (
         break;
 
       case StateReadAccess.Granted: {
-        const delivered = changedKeys.has(key) ? store.get(key) : undefined;
+        const changed = changedKeys.has(key) ? store.get(key) : undefined;
+        // A delivery never removes the access, thus the access ended
+        if (changed?.access === StateReadAccess.NotShared) {
+          nextStore.set(key, NOT_SHARED);
+          break;
+        }
 
         nextStore.set(key, {
           access: StateReadAccess.Granted,
-          state: getNewerState(delivered?.state ?? null, snapshot.state),
+          state: getNewerState(changed?.state ?? null, snapshot.state),
           accessEndsAt:
             snapshot.accessEndsAt === null
               ? null

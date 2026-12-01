@@ -370,6 +370,40 @@ test("removes the value at the end of the access, and reads again", async () => 
   consumer.stop();
 });
 
+test("keeps the value out after the end of the access, also when a request from before the end answers later", async () => {
+  const accessEndsAt = new Date(getServerTime().getTime() + 10_000);
+  watchCurrentStates.mockImplementation((input) =>
+    Promise.resolve(answerWithAccess(input, accessEndsAt)),
+  );
+  const consumer = await startConsumer();
+  await vi.advanceTimersByTimeAsync(9_000);
+
+  // SAM reads before the end, and the answer arrives after the end
+  let answerRequest = () => undefined;
+  watchCurrentStates.mockImplementationOnce(
+    (input) =>
+      new Promise((resolve) => {
+        const answer = answerWithAccess(input, accessEndsAt);
+        answerRequest = () => {
+          resolve(answer);
+        };
+      }),
+  );
+  consumer.realtimeHandlers.events[ACCESS_CHANGED_EVENT_NAME]({});
+  await vi.advanceTimersByTimeAsync(0);
+  watchCurrentStates.mockImplementation(() => new Promise(() => undefined));
+  await vi.advanceTimersByTimeAsync(2_000);
+  expect(getStatus(consumer)).toBe(CurrentStateStatus.NotShared);
+
+  answerRequest();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(getStatus(consumer)).toBe(CurrentStateStatus.NotShared);
+  // The end requested a new snapshot
+  expect(watchCurrentStates).toHaveBeenCalledTimes(4);
+
+  consumer.stop();
+});
+
 test("reads at once after the event of a changed access, and keeps a late delivery out", async () => {
   const consumer = await startConsumer();
   watchCurrentStates.mockClear();
