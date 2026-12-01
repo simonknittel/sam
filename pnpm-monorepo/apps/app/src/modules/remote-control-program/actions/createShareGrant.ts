@@ -35,6 +35,7 @@ const parseShareGrantFormData = (formData: FormData) => {
       kind: formData.get(ShareGrantFormField.GranteeKind),
       citizen_id: formData.get(ShareGrantFormField.CitizenId) ?? undefined,
       role_ids: formData.getAll(ShareGrantFormField.RoleIds),
+      event_id: formData.get(ShareGrantFormField.EventId) ?? undefined,
     },
     capability_ids: formData.getAll(ShareGrantFormField.CapabilityIds),
     operation,

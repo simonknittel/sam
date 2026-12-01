@@ -8,6 +8,7 @@ import {
 } from "@/modules/common/components/Button2";
 import { CitizenLink } from "@/modules/common/components/CitizenLink";
 import { ConfirmActionButton } from "@/modules/common/components/ConfirmActionButton";
+import { Link } from "@/modules/common/components/Link";
 import { RelativeDate } from "@/modules/common/components/RelativeDate";
 import { formatDate } from "@/modules/common/utils/formatDate";
 import type {
@@ -20,6 +21,7 @@ import {
   GrantOperation,
 } from "@sam-monorepo/domain";
 import { FaBan, FaGlobe, FaUsers } from "react-icons/fa";
+import { MdEvent } from "react-icons/md";
 import { revokeShareGrant } from "../../actions/revokeShareGrant";
 import { formatCapabilityLabels } from "./catalogTexts";
 import { useSharingPopoverAction } from "./useSharingPopoverQuery";
@@ -90,6 +92,25 @@ const GranteeLabel = ({ grantee }: GranteeLabelProps) => {
           Alle
         </span>
       );
+
+    case GranteeKind.event_participants: {
+      const label = `Teilnehmer von ${grantee.event.name}`;
+
+      return (
+        <span className="flex min-w-0 items-center gap-1.5">
+          <MdEvent aria-hidden className="flex-none text-neutral-500" />
+          <span className="truncate" title={label}>
+            Teilnehmer von{" "}
+            <Link
+              href={`/app/events/${grantee.event.id}`}
+              className="text-interaction-500 hover:underline focus-visible:underline active:text-interaction-300"
+            >
+              {grantee.event.name}
+            </Link>
+          </span>
+        </span>
+      );
+    }
 
     default:
       throw new Error(`Unknown grantee kind: ${grantee satisfies never}`);

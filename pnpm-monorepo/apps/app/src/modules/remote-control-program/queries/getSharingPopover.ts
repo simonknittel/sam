@@ -29,6 +29,11 @@ export interface SharingPopover {
   readonly canChooseCitizen: boolean;
   /** The form offers the grantee kind "role" only when the owner can see a role */
   readonly canChooseRole: boolean;
+  /**
+   * The event picker of the grantee kind "event_participants" reads the
+   * events, which needs `event;read` (see `listShareableEvents()`)
+   */
+  readonly canChooseEvent: boolean;
   /** The newest first */
   readonly desktopCompanionSignIns: DesktopCompanionSignIn[];
 }
@@ -58,5 +63,6 @@ export const getSharingPopover = async (
     maximumActiveGrantCount: MAXIMUM_ACTIVE_SHARE_GRANTS_PER_OWNER,
     canChooseCitizen: actor.authorize("citizen", "read"),
     canChooseRole: canSeeAnyRole(actor),
+    canChooseEvent: actor.authorize("event", "read"),
   };
 };

@@ -20,6 +20,7 @@ import { unreadCount as countUnreadOnSiteNotifications } from "./routers/onSiteN
 import { endWatchLease } from "./routers/remoteControlProgram/endWatchLease";
 import { getSharingPopover } from "./routers/remoteControlProgram/getSharingPopover";
 import { listOwnRuntimes } from "./routers/remoteControlProgram/listOwnRuntimes";
+import { listShareableEvents } from "./routers/remoteControlProgram/listShareableEvents";
 import { getAssignableRoles } from "./routers/roles/getAssignableRoles";
 import { getRolesForSalaries } from "./routers/silc/getRolesForSalaries";
 import { search as searchSpynet } from "./routers/spynet/search";
@@ -76,6 +77,7 @@ export const appRouter = createTRPCRouter({
     endWatchLease,
     getSharingPopover,
     listOwnRuntimes,
+    listShareableEvents,
   }),
   roles: createTRPCRouter({
     getAssignableRoles,

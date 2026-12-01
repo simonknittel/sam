@@ -23,8 +23,7 @@ interface ValidityItem {
   readonly hint: string;
 }
 
-/** The presets of step 2. "Until the end of an event" comes in step 4. */
-const VALIDITY_ITEMS: ValidityItem[] = [
+const SHORT_ITEMS: ValidityItem[] = [
   {
     value: GrantValidityPreset.OneHour,
     label: "1 Stunde",
@@ -35,6 +34,16 @@ const VALIDITY_ITEMS: ValidityItem[] = [
     label: "2 Stunden",
     hint: "Ab jetzt für 2 Stunden.",
   },
+];
+
+/** Only for the grantee kind "Event-Teilnehmer" */
+const EVENT_END_ITEM: ValidityItem = {
+  value: GrantValidityPreset.EventEnd,
+  label: "Bis zum Ende des Events",
+  hint: "Ab jetzt bis zum Ende des Events. Eine spätere Änderung der Zeit des Events ändert die Freigabe nicht.",
+};
+
+const OTHER_ITEMS: ValidityItem[] = [
   {
     value: GrantValidityPreset.NoEnd,
     label: "Ohne Ende",
@@ -67,12 +76,24 @@ const getEarliestStart = (now: Date) => {
   );
 };
 
+interface Props {
+  /**
+   * The grantee kind "Event-Teilnehmer": the form offers the end of the
+   * event, and selects it. The form gives the fields a new key when this
+   * changes, thus the choice starts again.
+   */
+  readonly isEventGrantee: boolean;
+}
+
 /** The validity of a new live grant: a preset, or a custom start and end */
-export const ValidityFields = () => {
+export const ValidityFields = ({ isEventGrantee }: Props) => {
   const now = useNow({ updateInterval: MINUTE_MILLISECONDS });
-  // The shortest preset is the default
+  const items = isEventGrantee
+    ? [...SHORT_ITEMS, EVENT_END_ITEM, ...OTHER_ITEMS]
+    : [...SHORT_ITEMS, ...OTHER_ITEMS];
+  // The end of the event, else the shortest preset is the default
   const [choice, setChoice] = useState<ShareGrantValidityChoice>(
-    GrantValidityPreset.OneHour,
+    isEventGrantee ? GrantValidityPreset.EventEnd : GrantValidityPreset.OneHour,
   );
   const [startsAt, setStartsAt] = useState("");
   const [endsAt, setEndsAt] = useState("");
@@ -92,7 +113,7 @@ export const ValidityFields = () => {
         <RadioGroup
           name={ShareGrantFormField.Validity}
           label={VALIDITY_LABEL}
-          items={VALIDITY_ITEMS}
+          items={items}
           value={choice}
           onChange={(nextChoice) =>
             changeChoice(nextChoice as ShareGrantValidityChoice)

@@ -8,6 +8,7 @@ import { useId, useRef, useState } from "react";
 import { FaPlus } from "react-icons/fa";
 import { GRANT_KINDS_TEXT } from "../../utils/remoteControlProgramTexts";
 import { SHARE_GRANT_KIND_TEXTS } from "../../utils/shareGrantKinds";
+import type { GranteeKindOptions } from "./GranteeFields";
 import { ShareGrantForm } from "./ShareGrantForm";
 import { ShareGrantListItem } from "./ShareGrantListItem";
 import {
@@ -24,21 +25,18 @@ const CLOCK_INTERVAL_MILLISECONDS = 60_000;
 
 const GRANT_OPERATIONS = [GrantOperation.Read, GrantOperation.ReadHistory];
 
-interface Props {
+interface Props extends Omit<GranteeKindOptions, "operation"> {
   /** The active grants of both kinds, the newest first */
   readonly grants: readonly OwnShareGrant[];
   /** The limit counts the grants of both kinds */
   readonly maximumActiveGrantCount: number;
-  readonly canChooseCitizen: boolean;
-  readonly canChooseRole: boolean;
 }
 
 /** The active grants and a new grant, in one list for each kind */
 export const SharedWithOthersSection = ({
   grants,
   maximumActiveGrantCount,
-  canChooseCitizen,
-  canChooseRole,
+  ...granteeChoices
 }: Props) => {
   const now = useNow({ updateInterval: CLOCK_INTERVAL_MILLISECONDS });
 
@@ -50,22 +48,20 @@ export const SharedWithOthersSection = ({
 
       {GRANT_OPERATIONS.map((operation) => (
         <ShareGrantKindSection
+          {...granteeChoices}
           key={operation}
           operation={operation}
           grants={grants.filter((grant) => grant.operation === operation)}
           now={now}
           isAtMaximum={grants.length >= maximumActiveGrantCount}
           maximumActiveGrantCount={maximumActiveGrantCount}
-          canChooseCitizen={canChooseCitizen}
-          canChooseRole={canChooseRole}
         />
       ))}
     </SharingPopoverSection>
   );
 };
 
-interface ShareGrantKindSectionProps {
-  readonly operation: GrantOperation;
+interface ShareGrantKindSectionProps extends GranteeKindOptions {
   /** The active grants of the kind */
   readonly grants: readonly OwnShareGrant[];
   /** One clock for all grants */
@@ -73,21 +69,17 @@ interface ShareGrantKindSectionProps {
   /** The owner has the maximum of active grants of both kinds */
   readonly isAtMaximum: boolean;
   readonly maximumActiveGrantCount: number;
-  readonly canChooseCitizen: boolean;
-  readonly canChooseRole: boolean;
 }
 
 /** The active grants of one kind and a new grant of this kind */
 const ShareGrantKindSection = ({
-  operation,
   grants,
   now,
   isAtMaximum,
   maximumActiveGrantCount,
-  canChooseCitizen,
-  canChooseRole,
+  ...granteeKindOptions
 }: ShareGrantKindSectionProps) => {
-  const texts = SHARE_GRANT_KIND_TEXTS[operation];
+  const texts = SHARE_GRANT_KIND_TEXTS[granteeKindOptions.operation];
 
   return (
     <SharingPopoverSubsection heading={texts.listHeading}>
@@ -107,28 +99,15 @@ const ShareGrantKindSection = ({
           zuerst eine davon, um eine neue zu erstellen.
         </p>
       ) : (
-        <NewShareGrant
-          operation={operation}
-          canChooseCitizen={canChooseCitizen}
-          canChooseRole={canChooseRole}
-        />
+        <NewShareGrant {...granteeKindOptions} />
       )}
     </SharingPopoverSubsection>
   );
 };
 
-interface NewShareGrantProps {
-  readonly operation: GrantOperation;
-  readonly canChooseCitizen: boolean;
-  readonly canChooseRole: boolean;
-}
-
 /** A button that shows the form for a new grant */
-const NewShareGrant = ({
-  operation,
-  canChooseCitizen,
-  canChooseRole,
-}: NewShareGrantProps) => {
+const NewShareGrant = (granteeKindOptions: GranteeKindOptions) => {
+  const { operation } = granteeKindOptions;
   const [isFormOpen, setIsFormOpen] = useState(false);
   const formId = useId();
   const toggleRef = useRef<HTMLButtonElement>(null);
@@ -156,10 +135,8 @@ const NewShareGrant = ({
 
       {isFormOpen && (
         <ShareGrantForm
+          {...granteeKindOptions}
           id={formId}
-          operation={operation}
-          canChooseCitizen={canChooseCitizen}
-          canChooseRole={canChooseRole}
           onClose={closeForm}
         />
       )}

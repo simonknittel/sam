@@ -37,6 +37,13 @@ export const SHARE_GRANT_ERROR_TEXTS: ApplicationErrorTexts = {
     "Diesen Citizen gibt es nicht mehr.",
   [ShareGrantErrorMessage.GranteeRoleNotFound]:
     "Eine der Rollen gibt es nicht, oder du kannst sie nicht sehen.",
+  [ShareGrantErrorMessage.GranteeEventNotFound]:
+    "Dieses Event gibt es nicht mehr, oder du bist dort weder Teilnehmer noch Manager noch Organisator.",
+  [ShareGrantErrorMessage.GranteeEventEnded]: "Dieses Event ist schon vorbei.",
+  [ShareGrantErrorMessage.GranteeKindNeedsLiveGrant]:
+    "Event-Teilnehmer bekommen nur Live-Freigaben.",
+  [ShareGrantErrorMessage.ValidityPresetNeedsEvent]:
+    "„Bis zum Ende des Events“ gibt es nur für Event-Teilnehmer.",
   [ShareGrantErrorMessage.ValidityTimeNotValid]:
     "Der Start oder das Ende ist ungültig.",
   [ShareGrantErrorMessage.ValidityEndNotAfterStart]:

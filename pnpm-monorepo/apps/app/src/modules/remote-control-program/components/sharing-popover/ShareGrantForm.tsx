@@ -21,7 +21,11 @@ import { HISTORY_UPLOADED_DATA_TEXT } from "../../utils/remoteControlProgramText
 import { ShareGrantFormField } from "../../utils/shareGrantFormFields";
 import { SHARE_GRANT_KIND_TEXTS } from "../../utils/shareGrantKinds";
 import { CapabilityFields } from "./CapabilityFields";
-import { GranteeFields } from "./GranteeFields";
+import {
+  getDefaultGranteeKind,
+  GranteeFields,
+  type GranteeKindOptions,
+} from "./GranteeFields";
 import { useSharingPopoverAction } from "./useSharingPopoverQuery";
 import { ValidityFields } from "./ValidityFields";
 
@@ -52,6 +56,15 @@ const findFormProblem = (formData: FormData): FormProblem | null => {
       message: "Wähle mindestens eine Rolle aus.",
     };
 
+  if (
+    granteeKind === GranteeKind.event_participants &&
+    !formData.get(ShareGrantFormField.EventId)
+  )
+    return {
+      field: ShareGrantFormField.EventId,
+      message: "Wähle ein Event aus.",
+    };
+
   if (formData.getAll(ShareGrantFormField.CapabilityIds).length <= 0)
     return {
       field: ShareGrantFormField.CapabilityIds,
@@ -61,12 +74,8 @@ const findFormProblem = (formData: FormData): FormProblem | null => {
   return null;
 };
 
-interface Props {
+interface Props extends GranteeKindOptions {
   readonly id: string;
-  /** The kind of the new grant */
-  readonly operation: GrantOperation;
-  readonly canChooseCitizen: boolean;
-  readonly canChooseRole: boolean;
   /** After a new grant, and after "Abbrechen" */
   readonly onClose: () => void;
 }
@@ -78,17 +87,19 @@ interface Props {
  */
 export const ShareGrantForm = ({
   id,
-  operation,
-  canChooseCitizen,
-  canChooseRole,
   onClose,
+  ...granteeKindOptions
 }: Props) => {
+  const { operation } = granteeKindOptions;
   const createGrant = useSharingPopoverAction(createShareGrant);
   const { state, isPending, submitWithoutReset } = useAction(createGrant, {
     errorToast: false,
     onSuccess: onClose,
   });
   const [problem, setProblem] = useState<FormProblem | null>(null);
+  const [granteeKind, setGranteeKind] = useState(() =>
+    getDefaultGranteeKind(granteeKindOptions),
+  );
   const getProblemMessage = (field: ShareGrantFormField) =>
     problem?.field === field ? problem.message : null;
   const capabilitiesError = getProblemMessage(
@@ -122,17 +133,19 @@ export const ShareGrantForm = ({
       />
 
       <GranteeFields
+        {...granteeKindOptions}
         label={texts.granteeQuestion}
-        canChooseCitizen={canChooseCitizen}
-        canChooseRole={canChooseRole}
+        granteeKind={granteeKind}
+        onGranteeKindChange={setGranteeKind}
         citizenError={getProblemMessage(ShareGrantFormField.CitizenId)}
         rolesError={getProblemMessage(ShareGrantFormField.RoleIds)}
-        onRolesChange={() => setProblem(null)}
+        eventError={getProblemMessage(ShareGrantFormField.EventId)}
+        onGranteeChange={() => setProblem(null)}
       />
 
       <CapabilityFields />
 
-      <KindFields operation={operation} />
+      <KindFields operation={operation} granteeKind={granteeKind} />
 
       {capabilitiesError && (
         <div role="alert">
@@ -163,13 +176,22 @@ export const ShareGrantForm = ({
 
 interface KindFieldsProps {
   readonly operation: GrantOperation;
+  readonly granteeKind: GranteeKind;
 }
 
 /** A history grant has no validity: it is valid until the owner revokes it */
-const KindFields = ({ operation }: KindFieldsProps) => {
+const KindFields = ({ operation, granteeKind }: KindFieldsProps) => {
   switch (operation) {
-    case GrantOperation.Read:
-      return <ValidityFields />;
+    case GrantOperation.Read: {
+      const isEventGrantee = granteeKind === GranteeKind.event_participants;
+
+      return (
+        <ValidityFields
+          key={String(isEventGrantee)}
+          isEventGrantee={isEventGrantee}
+        />
+      );
+    }
 
     case GrantOperation.ReadHistory:
       return (

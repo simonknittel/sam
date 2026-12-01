@@ -121,6 +121,7 @@ export const SharingPopoverContent = ({ locationOfControlUi }: Props) => {
             maximumActiveGrantCount={data.maximumActiveGrantCount}
             canChooseCitizen={data.canChooseCitizen}
             canChooseRole={data.canChooseRole}
+            canChooseEvent={data.canChooseEvent}
           />
         )}
       </TabPanel>

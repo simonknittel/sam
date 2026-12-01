@@ -11,6 +11,7 @@ export enum ShareGrantFormField {
   GranteeKind = "grantee_kind",
   CitizenId = "citizen_id",
   RoleIds = "role_ids",
+  EventId = "event_id",
   CapabilityIds = "capability_ids",
   /** A `ShareGrantValidityChoice`. Only for a live grant. */
   Validity = "validity",
