@@ -82,10 +82,10 @@ const setUp = ({
   let failingPublications = 0;
   let viewersByCapability: Partial<Record<CapabilityId, WatchingViewer[]>> = {
     [CapabilityId.PlayerVitals]: [
-      { viewerCitizenId: VIEWER_ID, visibleTimeRange: UNLIMITED },
+      { viewerCitizenId: VIEWER_ID, visibleTimeRanges: [UNLIMITED] },
     ],
     [CapabilityId.ShipStatus]: [
-      { viewerCitizenId: VIEWER_ID, visibleTimeRange: UNLIMITED },
+      { viewerCitizenId: VIEWER_ID, visibleTimeRanges: [UNLIMITED] },
     ],
   };
 
@@ -232,7 +232,7 @@ test("checks the access of all states of an upload in one lookup, and splits the
   // A grant only for `player_vitals`
   setViewers({
     [CapabilityId.PlayerVitals]: [
-      { viewerCitizenId: VIEWER_ID, visibleTimeRange: UNLIMITED },
+      { viewerCitizenId: VIEWER_ID, visibleTimeRanges: [UNLIMITED] },
     ],
   });
   deliver([createPlayerVitals("owner", 70), createShipStatus("owner")]);

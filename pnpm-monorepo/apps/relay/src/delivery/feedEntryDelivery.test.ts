@@ -53,7 +53,7 @@ const setUp = ({
   const publications: CitizenRealtimeEvent[][] = [];
   let failingPublications = 0;
   let viewers: WatchingViewer[] = [
-    { viewerCitizenId: VIEWER_ID, visibleTimeRange: UNLIMITED },
+    { viewerCitizenId: VIEWER_ID, visibleTimeRanges: [UNLIMITED] },
   ];
 
   const findWatchingViewers = vi.fn(
@@ -173,10 +173,10 @@ test("sends each viewer only the entries in its visible time range", async () =>
   const { deliver, publications, setViewers } = setUp();
   const grantStart = new Date(START.getTime() - 60_000);
   setViewers([
-    { viewerCitizenId: VIEWER_ID, visibleTimeRange: UNLIMITED },
+    { viewerCitizenId: VIEWER_ID, visibleTimeRanges: [UNLIMITED] },
     {
       viewerCitizenId: OTHER_VIEWER_ID,
-      visibleTimeRange: { start: grantStart, end: null },
+      visibleTimeRanges: [{ start: grantStart, end: null }],
     },
   ]);
   const olderEntry = createEntry(new Date(grantStart.getTime() - 1));

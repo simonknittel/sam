@@ -9,7 +9,7 @@ import {
   CapabilityId,
   CitizenRealtimeChannel,
   FEED_DELIVERY_EVENT_NAME,
-  isInVisibleTimeRange,
+  isInVisibleTimeRanges,
   MAXIMUM_FEED_DELIVERY_EVENT_ENTRIES,
   type FeedDeliveryEventPayload,
 } from "@sam-monorepo/domain";
@@ -322,10 +322,10 @@ export const createFeedEntryDelivery = ({
       ).get(capabilityId) ?? [];
 
     const changedViewerCitizenIds: string[] = [];
-    for (const { viewerCitizenId, visibleTimeRange } of viewers) {
+    for (const { viewerCitizenId, visibleTimeRanges } of viewers) {
       const visibleEntries = entries
         .filter((entry) =>
-          isInVisibleTimeRange(visibleTimeRange, entry.eventAt),
+          isInVisibleTimeRanges(visibleTimeRanges, entry.eventAt),
         )
         .map((entry) => ({ entry, acceptedAt }));
       if (visibleEntries.length === 0) continue;

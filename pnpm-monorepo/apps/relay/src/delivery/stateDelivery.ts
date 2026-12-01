@@ -7,7 +7,7 @@ import {
 } from "@sam-monorepo/application";
 import {
   CitizenRealtimeChannel,
-  isInVisibleTimeRange,
+  isInVisibleTimeRanges,
   MAXIMUM_STATE_DELIVERY_EVENT_STATES,
   STATE_CAPABILITY_IDS,
   STATE_DELIVERY_EVENT_NAME,
@@ -268,9 +268,9 @@ export const createStateDelivery = ({
     const changedViewerCitizenIds = new Set<string>();
     for (const state of states) {
       const viewers = viewersByCapabilityId.get(state.capability_id) ?? [];
-      for (const { viewerCitizenId, visibleTimeRange } of viewers) {
+      for (const { viewerCitizenId, visibleTimeRanges } of viewers) {
         if (
-          !isInVisibleTimeRange(visibleTimeRange, new Date(state.observed_at))
+          !isInVisibleTimeRanges(visibleTimeRanges, new Date(state.observed_at))
         )
           continue;
 
