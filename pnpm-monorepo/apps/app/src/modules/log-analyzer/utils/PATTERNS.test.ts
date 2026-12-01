@@ -224,19 +224,45 @@ describe("PATTERNS", () => {
   });
 
   test.each([
-    { killer: "Test_pilot", expected: "Kollision mit Test_pilot" },
     {
+      reason: "Collision",
+      killer: "Test_pilot",
+      expected: "Kollision mit Test_pilot",
+    },
+    {
+      reason: "Collision",
       killer: "DRAK_Ironclad_Assault_936827114181",
       expected: "Kollision mit DRAK Ironclad Assault",
     },
-    { killer: "ANVL_Asgard_932957595142", expected: "Kollision" },
-    { killer: "none", expected: "Kollision" },
+    {
+      reason: "Collision",
+      killer: "ANVL_Asgard_932957595142",
+      expected: "Kollision",
+    },
+    { reason: "Collision", killer: "none", expected: "Kollision" },
+    {
+      reason: "Combat",
+      killer: "Test_pilot",
+      expected: "Zerstört durch Test_pilot",
+    },
+    { reason: "Combat", killer: "none", expected: "Kampf" },
+    {
+      reason: "SelfDestruct",
+      killer: "Test_pilot",
+      expected: "Selbstzerstörung durch Test_pilot",
+    },
+    {
+      reason: "SelfDestruct",
+      killer: "ANVL_Asgard_932957595142",
+      expected: "Selbstzerstörung",
+    },
   ])(
-    "shows the killer $killer of a vehicle destruction",
-    ({ killer, expected }) => {
+    "shows the reason $reason with the killer $killer of a vehicle destruction",
+    ({ reason, killer, expected }) => {
       expect(
         formatVehicleDestructionCause({
           ...groupsOf(LogAnalyzerEntryType.VehicleDestroyed),
+          reason,
           killer,
         }),
       ).toBe(expected);

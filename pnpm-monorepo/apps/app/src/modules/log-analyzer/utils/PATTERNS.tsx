@@ -228,10 +228,22 @@ const RESTRICTED_AREA_LABELS: Record<RestrictedAreaEvent, string> = {
  * A reason without a label, for example `GameRules` or an unknown reason, shows
  * as the game writes it.
  */
-const VEHICLE_DESTRUCTION_REASON_LABELS: Record<string, string> = {
-  Combat: "Kampf",
-  Collision: "Kollision",
-  SelfDestruct: "Selbstzerstörung",
+interface VehicleDestructionReasonLabels {
+  readonly withoutKiller: string;
+  /** The text in front of the name of the killer */
+  readonly beforeKiller: string;
+}
+
+const VEHICLE_DESTRUCTION_REASON_LABELS: Record<
+  string,
+  VehicleDestructionReasonLabels
+> = {
+  Combat: { withoutKiller: "Kampf", beforeKiller: "Zerstört durch" },
+  Collision: { withoutKiller: "Kollision", beforeKiller: "Kollision mit" },
+  SelfDestruct: {
+    withoutKiller: "Selbstzerstörung",
+    beforeKiller: "Selbstzerstörung durch",
+  },
 };
 
 /**
@@ -250,10 +262,12 @@ const toVehicleKiller = (groups: Record<string, string>) => {
 export const formatVehicleDestructionCause = (
   groups: Record<string, string>,
 ) => {
-  const reason =
-    VEHICLE_DESTRUCTION_REASON_LABELS[groups.reason] ?? groups.reason;
+  const labels = VEHICLE_DESTRUCTION_REASON_LABELS[groups.reason] ?? {
+    withoutKiller: groups.reason,
+    beforeKiller: `${groups.reason} mit`,
+  };
   const killer = toVehicleKiller(groups);
-  return killer ? `${reason} mit ${killer}` : reason;
+  return killer ? `${labels.beforeKiller} ${killer}` : labels.withoutKiller;
 };
 
 interface Pattern {
