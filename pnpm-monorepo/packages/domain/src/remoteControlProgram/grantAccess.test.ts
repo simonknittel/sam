@@ -3,9 +3,11 @@ import { CapabilityId } from "./catalog.js";
 import {
   findGrantValidityProblem,
   getEffectiveReadAccess,
+  getVisibleTimeRanges,
   GranteeKind,
   GrantOperation,
   GrantValidityProblem,
+  isInVisibleTimeRanges,
   ReadAccessRefusal,
   type ReadAccessInput,
   type ShareGrantSource,
@@ -13,6 +15,8 @@ import {
 
 const NOW = new Date("2026-11-23T20:00:00.000Z");
 const ONE_HOUR_AGO = new Date("2026-11-23T19:00:00.000Z");
+/** The start of the live window */
+const EIGHT_HOURS_AGO = new Date("2026-11-23T12:00:00.000Z");
 const YESTERDAY = new Date("2026-11-22T20:00:00.000Z");
 const IN_ONE_HOUR = new Date("2026-11-23T21:00:00.000Z");
 const IN_TWO_HOURS = new Date("2026-11-23T22:00:00.000Z");
@@ -33,6 +37,17 @@ const createGrant = (
   ...overrides,
 });
 
+/** Valid from its creation, without an end */
+const createHistoryGrant = (
+  overrides: Partial<ShareGrantSource> = {},
+): ShareGrantSource =>
+  createGrant({
+    operations: [GrantOperation.ReadHistory],
+    startsAt: ONE_HOUR_AGO,
+    endsAt: null,
+    ...overrides,
+  });
+
 const createInput = (
   overrides: Partial<ReadAccessInput> = {},
 ): ReadAccessInput => ({
@@ -41,7 +56,6 @@ const createInput = (
     citizenId: "viewer",
     roleIds: new Set(["pilot"]),
     hasRemoteControlProgramUse: true,
-    hasConsumerPermission: true,
   },
   ownerCitizenId: "owner",
   capabilityId: CapabilityId.LogEntries,
@@ -60,7 +74,8 @@ describe("getEffectiveReadAccess", () => {
       ),
     ).toEqual({
       isGranted: true,
-      visibleTimeRange: { start: null, end: null },
+      liveTimeRange: { start: null, end: null },
+      hasHistory: true,
     });
   });
 
@@ -74,11 +89,6 @@ describe("getEffectiveReadAccess", () => {
       "remoteControlProgram;use is missing",
       { viewer: { ...viewer, hasRemoteControlProgramUse: false } },
       ReadAccessRefusal.RemoteControlProgramPermissionMissing,
-    ],
-    [
-      "the permission of the consumer is missing",
-      { viewer: { ...viewer, hasConsumerPermission: false } },
-      ReadAccessRefusal.ConsumerPermissionMissing,
     ],
   ])("refuses the owner too when %s", (_, overrides, refusal) => {
     expect(
@@ -108,7 +118,8 @@ describe("getEffectiveReadAccess", () => {
   ])("%s shows the entries of its validity period", (_, grant) => {
     expect(getEffectiveReadAccess(createInput({ grants: [grant] }))).toEqual({
       isGranted: true,
-      visibleTimeRange: { start: ONE_HOUR_AGO, end: IN_ONE_HOUR },
+      liveTimeRange: { start: ONE_HOUR_AGO, end: IN_ONE_HOUR },
+      hasHistory: false,
     });
   });
 
@@ -145,7 +156,7 @@ describe("getEffectiveReadAccess", () => {
     });
   });
 
-  test("more valid grants give one range from the earliest start to the latest end", () => {
+  test("more live grants give one range from the earliest start to the latest end", () => {
     expect(
       getEffectiveReadAccess(
         createInput({
@@ -162,21 +173,107 @@ describe("getEffectiveReadAccess", () => {
       ),
     ).toEqual({
       isGranted: true,
-      visibleTimeRange: { start: YESTERDAY, end: null },
+      liveTimeRange: { start: YESTERDAY, end: null },
+      hasHistory: false,
     });
+  });
+
+  test("a valid history grant gives the history", () => {
+    expect(
+      getEffectiveReadAccess(createInput({ grants: [createHistoryGrant()] })),
+    ).toEqual({ isGranted: true, liveTimeRange: null, hasHistory: true });
+    expect(
+      getEffectiveReadAccess(
+        createInput({
+          grants: [createHistoryGrant({ revokedAt: ONE_HOUR_AGO })],
+        }),
+      ),
+    ).toEqual({ isGranted: false, refusal: ReadAccessRefusal.NoValidGrant });
+  });
+});
+
+describe("getVisibleTimeRanges", () => {
+  test.each([
+    [
+      "a live grant inside the live window gives its period",
+      {
+        liveTimeRange: { start: ONE_HOUR_AGO, end: IN_ONE_HOUR },
+        hasHistory: false,
+      },
+      [{ start: ONE_HOUR_AGO, end: IN_ONE_HOUR }],
+    ],
+    [
+      "a live grant gives no data before the live window",
+      { liveTimeRange: { start: YESTERDAY, end: null }, hasHistory: false },
+      [{ start: EIGHT_HOURS_AGO, end: null }],
+    ],
+    [
+      "a history grant gives all data before the live window, also from before the grant",
+      { liveTimeRange: null, hasHistory: true },
+      [{ start: null, end: EIGHT_HOURS_AGO }],
+    ],
+    [
+      "both kinds join when the live grant reaches the live window",
+      {
+        liveTimeRange: { start: YESTERDAY, end: IN_ONE_HOUR },
+        hasHistory: true,
+      },
+      [{ start: null, end: IN_ONE_HOUR }],
+    ],
+    [
+      "both kinds keep the gap before a live grant inside the live window",
+      {
+        liveTimeRange: { start: ONE_HOUR_AGO, end: IN_ONE_HOUR },
+        hasHistory: true,
+      },
+      [
+        { start: null, end: EIGHT_HOURS_AGO },
+        { start: ONE_HOUR_AGO, end: IN_ONE_HOUR },
+      ],
+    ],
+    [
+      "the owner gives all data",
+      { liveTimeRange: { start: null, end: null }, hasHistory: true },
+      [{ start: null, end: null }],
+    ],
+  ])("%s", (_, grants, ranges) => {
+    expect(getVisibleTimeRanges(grants, NOW)).toEqual(ranges);
+  });
+});
+
+describe("isInVisibleTimeRanges", () => {
+  const ranges = [
+    { start: null, end: EIGHT_HOURS_AGO },
+    { start: ONE_HOUR_AGO, end: IN_ONE_HOUR },
+  ];
+
+  test.each([
+    [YESTERDAY, true],
+    [EIGHT_HOURS_AGO, false],
+    [ONE_HOUR_AGO, true],
+    [IN_ONE_HOUR, false],
+  ])("%s is visible: %s", (time, isVisible) => {
+    expect(isInVisibleTimeRanges(ranges, time)).toBe(isVisible);
   });
 });
 
 describe("grant validity", () => {
   test.each([
-    [{ startsAt: YESTERDAY, endsAt: IN_ONE_HOUR }, null],
-    [{ startsAt: YESTERDAY, endsAt: null }, null],
+    [{ startsAt: EIGHT_HOURS_AGO, endsAt: IN_ONE_HOUR }, null],
+    [{ startsAt: EIGHT_HOURS_AGO, endsAt: null }, null],
+    [
+      { startsAt: YESTERDAY, endsAt: null },
+      GrantValidityProblem.StartBeforeLiveWindow,
+    ],
     [{ startsAt: IN_ONE_HOUR, endsAt: IN_TWO_HOURS }, null],
     [
       { startsAt: IN_ONE_HOUR, endsAt: IN_ONE_HOUR },
       GrantValidityProblem.EndNotAfterStart,
     ],
-    [{ startsAt: YESTERDAY, endsAt: NOW }, GrantValidityProblem.EndNotInFuture],
+    [
+      { startsAt: ONE_HOUR_AGO, endsAt: NOW },
+      GrantValidityProblem.EndNotInFuture,
+    ],
     [
       { startsAt: new Date(Number.NaN), endsAt: null },
       GrantValidityProblem.TimeNotValid,

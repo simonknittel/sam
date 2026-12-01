@@ -32,10 +32,31 @@ export const MAXIMUM_GRANTEE_ROLES = 50;
  */
 export const MAXIMUM_WATCHED_OWNERS = 100;
 
-/** The operation "request" for actions comes in step 6 */
+/**
+ * The operation of a grant tells its kind. A grant has exactly one operation
+ * (a CHECK constraint of the database). The operation "request" for actions
+ * comes in step 6.
+ */
 export enum GrantOperation {
+  /** A live grant: the data of its validity period inside the live window */
   Read = "read",
+  /** A history grant: all data before the live window. It has no end. */
+  ReadHistory = "read_history",
 }
+
+/**
+ * The data of the last 8 hours (the time of the observation) is live data
+ * (decision 31 of `docs/remote-control-program/README.md`). The live grants
+ * decide on it, and the history grants decide on the older data (decision
+ * 30).
+ */
+export const LIVE_WINDOW_HOURS = 8;
+
+const LIVE_WINDOW_MILLISECONDS = LIVE_WINDOW_HOURS * 60 * 60 * 1000;
+
+/** The data before this time is history */
+export const getLiveWindowStart = (now: Date) =>
+  new Date(now.getTime() - LIVE_WINDOW_MILLISECONDS);
 
 /**
  * The columns of a grant that the rule reads. An unknown value of
@@ -64,11 +85,6 @@ export interface RemoteControlProgramViewer {
   readonly roleIds: ReadonlySet<string>;
   /** `remoteControlProgram;use` */
   readonly hasRemoteControlProgramUse: boolean;
-  /**
-   * The permission of the consumer, for example `logAnalyzer;read` for the
-   * Log Analyzer. True for a consumer without its own permission.
-   */
-  readonly hasConsumerPermission: boolean;
 }
 
 /**
@@ -83,12 +99,30 @@ export interface VisibleTimeRange {
 export enum ReadAccessRefusal {
   ProgramTurnedOff = "program_turned_off",
   RemoteControlProgramPermissionMissing = "remote_control_program_permission_missing",
-  ConsumerPermissionMissing = "consumer_permission_missing",
   NoValidGrant = "no_valid_grant",
 }
 
+/**
+ * The grants of an access. The values do not depend on the time of the read,
+ * thus a consumer can compare two of them. `getVisibleTimeRanges()` gives
+ * the data of a time.
+ */
+export interface ReadAccessGrants {
+  /**
+   * The validity periods of the valid live grants together. They give only
+   * the data inside the live window. Null: no valid live grant. No limit for
+   * the owner.
+   */
+  readonly liveTimeRange: VisibleTimeRange | null;
+  /**
+   * A valid history grant gives all data before the live window. True for
+   * the owner.
+   */
+  readonly hasHistory: boolean;
+}
+
 export type EffectiveReadAccess =
-  | { readonly isGranted: true; readonly visibleTimeRange: VisibleTimeRange }
+  | ({ readonly isGranted: true } & ReadAccessGrants)
   | { readonly isGranted: false; readonly refusal: ReadAccessRefusal };
 
 export interface ReadAccessInput {
@@ -134,18 +168,37 @@ const isValidAt = (grant: ShareGrantSource, now: Date) =>
   (grant.endsAt === null || now < grant.endsAt);
 
 /**
- * The access of a viewer to the entries of one capability of one owner
- * (see "Effective access" of the concept). The local access layer of the
- * owner is not a part of this rule: it decides which entries exist. Admin
- * mode does not bypass the grants (decision 4).
+ * The valid live grants together give one range: they all contain the
+ * current time, thus their periods overlap
+ */
+const getLiveTimeRange = (
+  liveGrants: readonly ShareGrantSource[],
+): VisibleTimeRange | null => {
+  const [firstGrant, ...otherGrants] = liveGrants;
+  if (!firstGrant) return null;
+
+  let start = firstGrant.startsAt;
+  let end = firstGrant.endsAt;
+  for (const grant of otherGrants) {
+    if (grant.startsAt < start) start = grant.startsAt;
+    if (end !== null && (grant.endsAt === null || grant.endsAt > end))
+      end = grant.endsAt;
+  }
+
+  return { start, end };
+};
+
+/**
+ * The access of a viewer to the data of one capability of one owner (see
+ * "Effective access" of `docs/remote-control-program/README.md`). The local
+ * access layer of the owner is not a part of this rule: it decides which
+ * data exists. Admin mode replaces `remoteControlProgram;use`, but never a
+ * grant (decision 4). The consumers check their own permissions.
  *
- * The rule is for the live data. A consumer has its own rule for the history
- * (decision 30).
- *
- * The owner sees all own entries. A grant shows only the entries of its
- * validity period (decision 8): a start in the past shares older entries.
- * The grants that are valid now all contain the current time, thus their
- * periods together give one range, from the earliest start to the latest end.
+ * The owner sees all own data. The age of the data decides which grants
+ * apply (decision 30): a valid live grant shows the data of its validity
+ * period inside the live window, and a valid history grant shows all data
+ * before the live window.
  */
 export const getEffectiveReadAccess = ({
   isProgramTurnedOff,
@@ -162,42 +215,71 @@ export const getEffectiveReadAccess = ({
       isGranted: false,
       refusal: ReadAccessRefusal.RemoteControlProgramPermissionMissing,
     };
-  if (!viewer.hasConsumerPermission)
-    return {
-      isGranted: false,
-      refusal: ReadAccessRefusal.ConsumerPermissionMissing,
-    };
 
   if (viewer.citizenId === ownerCitizenId)
-    return { isGranted: true, visibleTimeRange: UNLIMITED_TIME_RANGE };
+    return {
+      isGranted: true,
+      liveTimeRange: UNLIMITED_TIME_RANGE,
+      hasHistory: true,
+    };
 
   const validGrants = grants.filter(
     (grant) =>
       grant.ownerId === ownerCitizenId &&
       grant.capabilityIds.includes(capabilityId) &&
-      grant.operations.includes(GrantOperation.Read) &&
       isValidAt(grant, now) &&
       isGrantee(grant, viewer),
   );
-
-  const [firstGrant, ...otherGrants] = validGrants;
-  if (!firstGrant)
+  const liveTimeRange = getLiveTimeRange(
+    validGrants.filter((grant) =>
+      grant.operations.includes(GrantOperation.Read),
+    ),
+  );
+  const hasHistory = validGrants.some((grant) =>
+    grant.operations.includes(GrantOperation.ReadHistory),
+  );
+  if (liveTimeRange === null && !hasHistory)
     return { isGranted: false, refusal: ReadAccessRefusal.NoValidGrant };
 
-  let start = firstGrant.startsAt;
-  let end = firstGrant.endsAt;
-  for (const grant of otherGrants) {
-    if (grant.startsAt < start) start = grant.startsAt;
-    if (end !== null && (grant.endsAt === null || grant.endsAt > end))
-      end = grant.endsAt;
-  }
+  return { isGranted: true, liveTimeRange, hasHistory };
+};
 
-  return { isGranted: true, visibleTimeRange: { start, end } };
+/**
+ * The data that the grants give at the time: one or two ranges, sorted and
+ * without overlap. The history before the live window, and the range of the
+ * live grants inside the live window. Empty without data.
+ */
+export const getVisibleTimeRanges = (
+  { liveTimeRange, hasHistory }: ReadAccessGrants,
+  now: Date,
+): VisibleTimeRange[] => {
+  const liveWindowStart = getLiveWindowStart(now);
+  const liveStart =
+    liveTimeRange?.start && liveTimeRange.start > liveWindowStart
+      ? liveTimeRange.start
+      : liveWindowStart;
+  const liveRange =
+    liveTimeRange &&
+    (liveTimeRange.end === null || liveStart < liveTimeRange.end)
+      ? { start: liveStart, end: liveTimeRange.end }
+      : null;
+
+  if (!hasHistory) return liveRange ? [liveRange] : [];
+  if (!liveRange) return [{ start: null, end: liveWindowStart }];
+  if (liveRange.start.getTime() === liveWindowStart.getTime())
+    return [{ start: null, end: liveRange.end }];
+
+  return [{ start: null, end: liveWindowStart }, liveRange];
 };
 
 export const isInVisibleTimeRange = (range: VisibleTimeRange, time: Date) =>
   (range.start === null || range.start <= time) &&
   (range.end === null || time < range.end);
+
+export const isInVisibleTimeRanges = (
+  ranges: readonly VisibleTimeRange[],
+  time: Date,
+) => ranges.some((range) => isInVisibleTimeRange(range, time));
 
 /** The presets of the sharing popover. "Until the end of an event" comes in step 4. */
 export enum GrantValidityPreset {
@@ -248,12 +330,15 @@ export enum GrantValidityProblem {
   EndNotAfterStart = "end_not_after_start",
   /** A grant that ended gives no access, because the access needs a valid grant now */
   EndNotInFuture = "end_not_in_future",
+  /** The older data belongs to the history grants */
+  StartBeforeLiveWindow = "start_before_live_window",
 }
 
 /**
- * Checks a custom validity. The start can be in the past (decision 8) and in
- * the future. There is no maximum length, because the preset "no end"
- * already gives a grant without a limit.
+ * Checks a custom validity of a live grant. The start can be in the past,
+ * but not before the live window (decision 8), and in the future. There is
+ * no maximum length, because the preset "no end" already gives a grant
+ * without a limit.
  */
 export const findGrantValidityProblem = (
   { startsAt, endsAt }: GrantValidity,
@@ -264,6 +349,8 @@ export const findGrantValidityProblem = (
     (endsAt !== null && Number.isNaN(endsAt.getTime()))
   )
     return GrantValidityProblem.TimeNotValid;
+  if (startsAt < getLiveWindowStart(now))
+    return GrantValidityProblem.StartBeforeLiveWindow;
   if (endsAt === null) return null;
   if (endsAt <= startsAt) return GrantValidityProblem.EndNotAfterStart;
   if (endsAt <= now) return GrantValidityProblem.EndNotInFuture;
