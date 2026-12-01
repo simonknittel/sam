@@ -27,7 +27,7 @@ Rules for this document:
 
 ## Enable the server
 
-Tested on LIVE and on the PTU: these lines in `USER.cfg` in the folder of the game environment (for example `StarCitizen/PTU/USER.cfg`). Spaces around `=` also work.
+Tested on LIVE and on the PTU: these lines in `USER.cfg` in the folder of the game environment (for example `StarCitizen/PTU/USER.cfg`). Spaces around `=` also work. The desktop companion checks these lines in each environment folder, and can add them (see [Desktop companion](./README.md#desktop-companion)).
 
 ```ini
 grpc.client.server.enabled=true
@@ -227,19 +227,19 @@ ProductVersion: 5.0.202.10025
 
 The RSI Launcher calls LIVE, PTU and the others "Game Environment", and shows a version such as `5.0.0-ptu.13284307`. It gets this version from a web service of RSI: only its last part, the build number, is in the files of the game. `FileVersion` is not the version of the launcher. Other lines give a different environment value (`[Trace] Environment:   PTU`, but `PUB` on LIVE) and the shard (`New Shard Id: ptu_use1b_13248297_010`).
 
-Each installation also has the file `build_manifest.id` (for example `StarCitizen/PTU/build_manifest.id`) with the fields `Branch`, `Version` and `RequestedP4ChangeNum`. `Version` has the value of `FileVersion`. Test of 2026-11-21: LIVE had `4.10.201.48085`, and PTU had `5.0.202.10025` with the build `13248297`. Both installations can use the same port, and the test could not read the path of the game process.
+Each installation also has the file `build_manifest.id` (for example `StarCitizen/PTU/build_manifest.id`). It is JSON: the object `Data` has the fields `Branch`, `Version` and `RequestedP4ChangeNum` (the build number as a text), and others. `Version` has the value of `FileVersion`. Test of 2026-11-21: LIVE had `4.10.201.48085`, and PTU had `5.0.202.10025` with the build `13248297`. Both installations can use the same port, and the test could not read the path of the game process.
 
 Decision 17 of the [architecture](./README.md#decisions) tells how each connector finds the game environment and the build number.
 
 ## Requirements for the gRPC connector
 
 - It runs in the desktop companion (see [Browser access](#browser-access)). It is written in Rust and supports Windows and Linux (see [Decisions](./README.md#decisions)).
-- It connects to `127.0.0.1` on the port of `grpc.client.server.port` in `USER.cfg` (see [Enable the server](#enable-the-server)). Until the check of `USER.cfg` (step 4 of the [migration](./migration.md#order-of-the-steps)), it uses the port 2942 of its instructions. It does not read the port from `Game.log` (see principle 14 in [Principles](./README.md#principles)).
-- It contains the message definitions of LIVE 4.10.3, because the server has no reflection. The definitions are hand-written `prost` structs in Rust, without `.proto` files and without generated code: the build machines have no `protoc`. The interface gives no game build, thus the connector cannot select definitions for each build. It uses only the fields of its definitions and ignores unknown fields. When a call fails or a message does not match the definitions, it stops and shows a note in the desktop companion.
+- It connects to `127.0.0.1` on the port of `USER.cfg` of the environment folder of the running game (decision 39 in [Decisions](./README.md#decisions)), else on the port 2942. The desktop companion has no setting for the port. The connector does not read the port from `Game.log` (see principle 14 in [Principles](./README.md#principles)).
+- It contains the message definitions of LIVE 4.10.3, because the server has no reflection. The definitions are hand-written `prost` structs in Rust, without `.proto` files and without generated code: the build machines have no `protoc`. The interface gives no game build, thus the connector cannot select definitions for each build. It uses only the fields of its definitions and ignores unknown fields. When a message does not match the definitions, it stops and shows a note in the desktop companion.
 - It reduces the frames of the game (approximately 16 each second in LIVE 4.10.3, approximately 19 in the PTU 5.0) to the rate of the channel.
 - It removes each field that no permitted capability needs before the data leaves the machine (for example the wallet balance).
 - It triggers only the game actions of the catalog. It maps the status of the game to the result of the Remote Control Program: `OK` is `applied`, each other status is `failed` with the status as the reason.
-- It connects again when the game client restarts.
+- It tries to connect in a cycle: after 1, 2 and 4 seconds, then every 5 minutes. A start of the connector and the end of a connection (for example when the game client quits) start a new cycle. The owner can start a try at once, and this try starts a new cycle.
 
 ## Open questions
 
