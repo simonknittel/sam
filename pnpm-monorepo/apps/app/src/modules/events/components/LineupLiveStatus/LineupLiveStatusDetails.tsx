@@ -1,6 +1,9 @@
 "use client";
 
-import { RelativeDate } from "@/modules/common/components/RelativeDate";
+import {
+  RelativeDate,
+  RelativeDateVariant,
+} from "@/modules/common/components/RelativeDate";
 import {
   CurrentStateStatus,
   type CurrentStateView,
@@ -158,10 +161,6 @@ interface StatesFooterProps {
   readonly now: Date;
 }
 
-/** The offset of the clock is an estimate: an arrival after `now` gives the age 0 */
-const getAgeStart = (receivedAt: Date, now: Date) =>
-  receivedAt < now ? receivedAt : now;
-
 /** The game environment once, and the age of the oldest state */
 const StatesFooter = ({ views, now }: StatesFooterProps) => {
   const environments = [
@@ -179,7 +178,11 @@ const StatesFooter = ({ views, now }: StatesFooterProps) => {
 
       <p>
         {oldest.status === CurrentStateStatus.Stale && "Veraltet · "}
-        <RelativeDate date={getAgeStart(oldest.receivedAt, now)} now={now} />
+        <RelativeDate
+          date={oldest.receivedAt}
+          now={now}
+          variant={RelativeDateVariant.Age}
+        />
       </p>
     </footer>
   );
