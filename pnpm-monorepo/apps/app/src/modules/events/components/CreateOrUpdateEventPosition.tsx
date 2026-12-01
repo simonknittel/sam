@@ -432,18 +432,13 @@ const PositionFormatting = ({
       </div>
 
       <div>
-        <label htmlFor={showLiveStatusInputId} className="block text-sm">
+        <label htmlFor={showLiveStatusInputId} className="mb-1 block text-sm">
           Live-Status anzeigen
         </label>
-        <p className="mt-1 text-xs text-white/40">
-          Zeigt in der Aufstellung des Events den Live-Status des Citizens
-          dieses Postens. Gilt nicht für untergeordnete Posten.
-        </p>
         <YesNoCheckbox
           id={showLiveStatusInputId}
           name="showLiveStatus"
           defaultChecked={defaultShowLiveStatus}
-          className="mt-2"
         />
       </div>
     </div>
