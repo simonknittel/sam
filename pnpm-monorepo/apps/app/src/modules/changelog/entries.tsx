@@ -49,8 +49,8 @@ import image20261119EventApplications from "@/modules/changelog/assets/2026-11-1
 import image20261122TaskDetail from "@/modules/changelog/assets/2026-11-22-task-detail.png";
 import image20261124Connector from "@/modules/changelog/assets/2026-11-24-connector.png";
 import image20261124Grants from "@/modules/changelog/assets/2026-11-24-grants.png";
-import image20261201Grants from "@/modules/changelog/assets/2026-12-01-grants.png";
 import image20261124LogAnalyzer from "@/modules/changelog/assets/2026-11-24-log-analyzer.png";
+import image20261201Grants from "@/modules/changelog/assets/2026-12-01-grants.png";
 import {
   ChangelogImage,
   ChangelogImageWidth,
@@ -81,9 +81,9 @@ export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
           </li>
           <li>
             <strong>Verlaufsfreigaben</strong> gelten für alle älteren Daten,
-            auch für die von vor der Freigabe, bis du sie widerrufst. Sie
-            zeigen nur Daten, die hochgeladen wurden, während eine Runtime lief.
-            Ältere Game Logs kannst du nachträglich hochladen, Vitalwerte,
+            auch für die von vor der Freigabe, bis du sie widerrufst. Sie zeigen
+            nur Daten, die hochgeladen wurden, während eine Runtime lief. Ältere
+            Game Logs kannst du nachträglich hochladen, Vitalwerte,
             Schiffsstatus und Kontostand nicht.
           </li>
         </ul>
