@@ -106,7 +106,9 @@ export enum AuditEventType {
   EVENT_POSITION_CREATED = "EVENT_POSITION_CREATED",
   EVENT_POSITION_CREATED_V2 = "EVENT_POSITION_CREATED_V2",
   EVENT_POSITION_UPDATED = "EVENT_POSITION_UPDATED",
+  /** @deprecated Superseded by EVENT_POSITION_UPDATED_V3 (adds the option "Live-Status anzeigen") */
   EVENT_POSITION_UPDATED_V2 = "EVENT_POSITION_UPDATED_V2",
+  EVENT_POSITION_UPDATED_V3 = "EVENT_POSITION_UPDATED_V3",
   EVENT_POSITION_DELETED = "EVENT_POSITION_DELETED",
   EVENT_MANAGERS_ASSIGNED = "EVENT_MANAGERS_ASSIGNED",
   EVENT_MANAGER_REMOVED = "EVENT_MANAGER_REMOVED",
@@ -124,7 +126,9 @@ export enum AuditEventType {
   /** @deprecated Superseded by EVENT_TEMPLATE_POSITION_CREATED_V2 (adds the required roles) */
   EVENT_TEMPLATE_POSITION_CREATED = "EVENT_TEMPLATE_POSITION_CREATED",
   EVENT_TEMPLATE_POSITION_CREATED_V2 = "EVENT_TEMPLATE_POSITION_CREATED_V2",
+  /** @deprecated Superseded by EVENT_TEMPLATE_POSITION_UPDATED_V2 (adds the option "Live-Status anzeigen") */
   EVENT_TEMPLATE_POSITION_UPDATED = "EVENT_TEMPLATE_POSITION_UPDATED",
+  EVENT_TEMPLATE_POSITION_UPDATED_V2 = "EVENT_TEMPLATE_POSITION_UPDATED_V2",
   EVENT_TEMPLATE_POSITION_NAME_UPDATED = "EVENT_TEMPLATE_POSITION_NAME_UPDATED",
   EVENT_TEMPLATE_POSITION_DELETED = "EVENT_TEMPLATE_POSITION_DELETED",
   EVENT_TEMPLATE_LINEUP_ORDER_CHANGED = "EVENT_TEMPLATE_LINEUP_ORDER_CHANGED",
@@ -921,6 +925,21 @@ export interface AuditEventDataByType {
     newTextColor: string | null;
   };
 
+  [AuditEventType.EVENT_POSITION_UPDATED_V3]: {
+    eventId: string;
+    positionId: string;
+    previousName: string;
+    newName: string;
+    previousFontSize: string | null;
+    newFontSize: string | null;
+    previousBackgroundColor: string | null;
+    newBackgroundColor: string | null;
+    previousTextColor: string | null;
+    newTextColor: string | null;
+    previousShowLiveStatus: boolean;
+    newShowLiveStatus: boolean;
+  };
+
   [AuditEventType.EVENT_POSITION_DELETED]: {
     eventId: string;
     positionId: string;
@@ -1035,6 +1054,21 @@ export interface AuditEventDataByType {
     newBackgroundColor: string | null;
     previousTextColor: string | null;
     newTextColor: string | null;
+  };
+
+  [AuditEventType.EVENT_TEMPLATE_POSITION_UPDATED_V2]: {
+    templateId: string;
+    positionId: string;
+    previousName: string;
+    newName: string;
+    previousFontSize: string | null;
+    newFontSize: string | null;
+    previousBackgroundColor: string | null;
+    newBackgroundColor: string | null;
+    previousTextColor: string | null;
+    newTextColor: string | null;
+    previousShowLiveStatus: boolean;
+    newShowLiveStatus: boolean;
   };
 
   [AuditEventType.EVENT_TEMPLATE_POSITION_NAME_UPDATED]: {

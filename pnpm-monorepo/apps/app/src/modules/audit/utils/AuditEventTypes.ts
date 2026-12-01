@@ -1168,6 +1168,27 @@ export const AuditEventDefinitions: {
       `Event position updated (event: ${data.eventId}, position: ${data.positionId})`,
   },
 
+  [AuditEventType.EVENT_POSITION_UPDATED_V3]: {
+    type: AuditEventType.EVENT_POSITION_UPDATED_V3,
+    app: SystemLogApp.Events,
+    data: {
+      eventId: "string",
+      positionId: "string",
+      previousName: "string",
+      newName: "string",
+      previousFontSize: "string",
+      newFontSize: "string",
+      previousBackgroundColor: "string",
+      newBackgroundColor: "string",
+      previousTextColor: "string",
+      newTextColor: "string",
+      previousShowLiveStatus: true,
+      newShowLiveStatus: false,
+    },
+    message: (data) =>
+      `Event position updated (event: ${data.eventId}, position: ${data.positionId})`,
+  },
+
   [AuditEventType.EVENT_POSITION_DELETED]: {
     type: AuditEventType.EVENT_POSITION_DELETED,
     app: SystemLogApp.Events,
@@ -1380,6 +1401,27 @@ export const AuditEventDefinitions: {
       newBackgroundColor: "string",
       previousTextColor: "string",
       newTextColor: "string",
+    },
+    message: (data) =>
+      `Event template position updated (template: ${data.templateId}, position: ${data.positionId})`,
+  },
+
+  [AuditEventType.EVENT_TEMPLATE_POSITION_UPDATED_V2]: {
+    type: AuditEventType.EVENT_TEMPLATE_POSITION_UPDATED_V2,
+    app: SystemLogApp.Events,
+    data: {
+      templateId: "string",
+      positionId: "string",
+      previousName: "string",
+      newName: "string",
+      previousFontSize: "string",
+      newFontSize: "string",
+      previousBackgroundColor: "string",
+      newBackgroundColor: "string",
+      previousTextColor: "string",
+      newTextColor: "string",
+      previousShowLiveStatus: true,
+      newShowLiveStatus: false,
     },
     message: (data) =>
       `Event template position updated (template: ${data.templateId}, position: ${data.positionId})`,
