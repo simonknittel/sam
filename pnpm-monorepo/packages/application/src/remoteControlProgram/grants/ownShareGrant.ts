@@ -12,12 +12,13 @@ import {
 import { GRANT_WITH_GRANTEE_WHERE } from "../access/shareGrantSource.js";
 
 /**
- * The active grants of one owner. The sharing popover shows all of them in
- * one list without pages, and each delivery of new entries of the owner
- * loads the valid grants of the owner (`loadReadAccessToOwner()`), thus the
- * limit keeps the list and this query small. An owner usually shares with
- * some citizens, some roles and everyone. 50 is far above this, and stops a
- * defect or a script from making an unlimited number of active grants.
+ * The active grants of one owner, of both kinds together. The sharing
+ * popover shows all of them without pages, and each delivery of new entries
+ * of the owner loads the valid grants of the owner
+ * (`loadReadAccessToOwner()`), thus the limit keeps the lists and this query
+ * small. An owner usually shares with some citizens, some roles and
+ * everyone. 50 is far above this, and stops a defect or a script from making
+ * an unlimited number of active grants.
  */
 export const MAXIMUM_ACTIVE_SHARE_GRANTS_PER_OWNER = 50;
 
@@ -45,8 +46,9 @@ export interface OwnShareGrant {
   readonly id: string;
   readonly grantee: ShareGrantGrantee;
   readonly capabilityIds: CapabilityId[];
-  readonly operations: GrantOperation[];
-  /** Can be in the past (decision 8) and in the future */
+  /** The kind of the grant (decision 30) */
+  readonly operation: GrantOperation;
+  /** A live grant can start in the past, inside the live window (decision 8), and in the future. A history grant starts at its creation. */
   readonly startsAt: Date;
   /** Null: no end. The caller shows the remaining time until this time. */
   readonly endsAt: Date | null;
@@ -121,7 +123,10 @@ export const toOwnShareGrant = (row: OwnShareGrantRow): OwnShareGrant => ({
     Object.values(CapabilityId),
     row.capabilityIds,
   ),
-  operations: keepKnownValues(Object.values(GrantOperation), row.operations),
+  // A grant has exactly one operation (see the CHECK constraint of `ShareGrant`)
+  operation: row.operations.includes(GrantOperation.ReadHistory)
+    ? GrantOperation.ReadHistory
+    : GrantOperation.Read,
   startsAt: row.startsAt,
   endsAt: row.endsAt,
   createdAt: row.createdAt,

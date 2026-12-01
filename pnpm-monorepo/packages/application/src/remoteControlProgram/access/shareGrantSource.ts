@@ -31,8 +31,8 @@ export const GRANT_WITH_GRANTEE_WHERE = {
 } as const satisfies Prisma.ShareGrantWhereInput;
 
 /**
- * The grants of owners that are not deleted, which give `read` on at least
- * one of the capabilities and are valid at the time. The filter only makes
+ * The live grants and the history grants of owners that are not deleted,
+ * which give at least one of the capabilities and are valid at the time. The filter only makes
  * the query small: `getEffectiveReadAccess()` of the domain applies the full
  * rule again.
  */
@@ -42,7 +42,7 @@ export const createReadableGrantWhere = (
 ): Prisma.ShareGrantWhereInput => ({
   owner: ACTIVE_CITIZEN_WHERE,
   capabilityIds: { hasSome: [...capabilityIds] },
-  operations: { has: GrantOperation.Read },
+  operations: { hasSome: [GrantOperation.Read, GrantOperation.ReadHistory] },
   revokedAt: null,
   startsAt: { lte: now },
   OR: [{ endsAt: null }, { endsAt: { gt: now } }],

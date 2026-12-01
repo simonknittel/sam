@@ -3,6 +3,7 @@ import {
   CapabilityId,
   CONNECTOR_CATALOG,
   ConnectorId,
+  LIVE_WINDOW_HOURS,
   PLAYER_VITALS_CAPABILITY,
   SHIP_STATUS_CAPABILITY,
   StateReadAccess,
@@ -18,6 +19,7 @@ import { truncateAllTables } from "../../../test/database.js";
 import {
   createCitizenActor,
   createClearedCitizen,
+  createHistoryGrantRow,
   createShareGrantRow,
   EVERYONE_GRANTEE,
   getTimeBeforeNow,
@@ -274,6 +276,31 @@ test("gives a viewer the values of a valid grant, and tells not_shared without a
       value: null,
     },
   ]);
+
+  // A history grant gives the current value only when it is older than the live window (decision 30)
+  await createHistoryGrantRow(otherOwner.id, EVERYONE_GRANTEE, undefined, [
+    CapabilityId.PlayerVitals,
+  ]);
+  const readVitalsOfOtherOwner = async () =>
+    summarize(await read(viewer, [otherOwner.id], [CapabilityId.PlayerVitals]));
+  const grantedVitals = (value: unknown) => [
+    {
+      ownerId: otherOwner.id,
+      capabilityId: CapabilityId.PlayerVitals,
+      access: StateReadAccess.Granted,
+      value,
+    },
+  ];
+  expect(await readVitalsOfOtherOwner()).toEqual(grantedVitals(null));
+  await prisma.remoteControlProgramCurrentState.updateMany({
+    where: { ownerId: otherOwner.id },
+    data: {
+      observedAt: getTimeBeforeNow((LIVE_WINDOW_HOURS + 1) * HOUR_MILLISECONDS),
+    },
+  });
+  expect(await readVitalsOfOtherOwner()).toEqual(
+    grantedVitals(playerVitals(90).value),
+  );
 });
 
 test("gives no data without the permission and when the switch is off", async () => {

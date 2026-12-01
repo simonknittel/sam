@@ -7,14 +7,10 @@ import {
 import * as z from "zod";
 import type { Actor } from "../../actor.js";
 import type { ApplicationContext } from "../../context.js";
-import { ConflictError, ForbiddenError } from "../../errors.js";
+import { ConflictError } from "../../errors.js";
 import { idSchema } from "../../pagination.js";
 import { withSpan } from "../../withSpan.js";
-import { RemoteControlProgramErrorMessage } from "../access/remoteControlProgramErrors.js";
-import {
-  hasConsumerPermission,
-  requireRemoteControlProgramUse,
-} from "../access/remoteControlProgramPermissions.js";
+import { requireRemoteControlProgramUse } from "../access/remoteControlProgramPermissions.js";
 import { ShareGrantErrorMessage } from "./shareGrantErrors.js";
 import {
   MAXIMUM_WATCH_LEASES_PER_VIEWER,
@@ -67,9 +63,11 @@ const coversOwners = (
  * delivery can use a lookup of the viewers from before the new lease for 2
  * seconds. The next state of the owner replaces such a state.
  *
- * @throws ForbiddenError without a citizen, `remoteControlProgram;use` or the
- * permission of the consumer of the capability, or for an admin who assumes
- * the user (`RemoteControlProgramErrorMessage`)
+ * The consumer checks its own permission before the renewal, thus a removed
+ * permission of the consumer stops the delivery when the lease expires.
+ *
+ * @throws ForbiddenError without a citizen or `remoteControlProgram;use`, or
+ * for an admin who assumes the user (`RemoteControlProgramErrorMessage`)
  * @throws ConflictError for a new lease when the viewer has
  * `MAXIMUM_WATCH_LEASES_PER_VIEWER` other valid leases for the capability
  * (`ShareGrantErrorMessage.TooManyWatchLeases`)
@@ -81,10 +79,6 @@ export const renewWatchLease = (
 ): Promise<WatchLease> =>
   withSpan(context, "renewWatchLease", async () => {
     const citizen = requireRemoteControlProgramUse(actor);
-    if (!hasConsumerPermission(actor, input.capability_id))
-      throw new ForbiddenError(
-        RemoteControlProgramErrorMessage.ConsumerPermissionMissing,
-      );
 
     const now = context.now();
     const ownerCitizenIds = [...new Set(input.owner_citizen_ids)];

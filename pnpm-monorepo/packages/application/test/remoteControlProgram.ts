@@ -111,12 +111,16 @@ export const EVERYONE_GRANTEE: ShareGrantRowGrantee = {
   granteeKind: GranteeKind.everyone,
 };
 
-/** A grant of `read` on the capabilities (by default `log_entries`), without the use case */
+/**
+ * A live grant on the capabilities (by default `log_entries`), without the
+ * use case. A history grant has the operation `read_history` and no end.
+ */
 export const createShareGrantRow = (
   ownerId: string,
   grantee: ShareGrantRowGrantee,
   validity: ShareGrantRowValidity = { startsAt: ONE_HOUR_AGO },
   capabilityIds: readonly CapabilityId[] = [CapabilityId.LogEntries],
+  operation: GrantOperation = GrantOperation.Read,
 ) => {
   const granteeRoleIds =
     grantee.granteeKind === GranteeKind.role ? grantee.granteeRoleIds : [];
@@ -131,11 +135,26 @@ export const createShareGrantRow = (
           : null,
       granteeRoles: { create: granteeRoleIds.map((roleId) => ({ roleId })) },
       capabilityIds: [...capabilityIds],
-      operations: [GrantOperation.Read],
+      operations: [operation],
       ...validity,
     },
   });
 };
+
+/** A history grant on the capabilities (by default `log_entries`), without the use case */
+export const createHistoryGrantRow = (
+  ownerId: string,
+  grantee: ShareGrantRowGrantee,
+  validity: Omit<ShareGrantRowValidity, "endsAt"> = { startsAt: ONE_HOUR_AGO },
+  capabilityIds: readonly CapabilityId[] = [CapabilityId.LogEntries],
+) =>
+  createShareGrantRow(
+    ownerId,
+    grantee,
+    validity,
+    capabilityIds,
+    GrantOperation.ReadHistory,
+  );
 
 /** A line of the pattern `JoinPu` at the time, with the IP marker */
 export const createJoinPuLine = (time: Date, address = IP_ADDRESS_MARKER) =>

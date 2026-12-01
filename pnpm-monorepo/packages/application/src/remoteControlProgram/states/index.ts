@@ -17,6 +17,14 @@ export {
   type ReadCurrentStatesInput,
 } from "./readCurrentStates.js";
 export {
+  MAXIMUM_STATE_HISTORY_ROWS_PER_READ,
+  readStateHistory,
+  readStateHistoryInputSchema,
+  type ReadStateHistoryInput,
+  type ReadStateHistoryOutput,
+  type StateHistoryRows,
+} from "./readStateHistory.js";
+export {
   StateUploadMemory,
   type StateUploadWrite,
 } from "./stateUploadMemory.js";

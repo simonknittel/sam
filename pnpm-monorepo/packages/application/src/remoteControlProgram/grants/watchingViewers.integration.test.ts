@@ -1,6 +1,7 @@
 import { prisma } from "@sam-monorepo/database";
 import {
   CapabilityId,
+  getLiveWindowStart,
   GranteeKind,
   STATE_CAPABILITY_IDS,
 } from "@sam-monorepo/domain";
@@ -14,6 +15,7 @@ import { CLEARED_ADMIN_USER } from "../../../test/citizensWithPermissions.js";
 import { truncateAllTables } from "../../../test/database.js";
 import {
   createClearedCitizen,
+  createHistoryGrantRow,
   createShareGrantRow,
   EVERYONE_GRANTEE,
   IN_ONE_HOUR,
@@ -21,8 +23,7 @@ import {
   toCitizenGrantee,
   VIEWER_PERMISSIONS,
 } from "../../../test/remoteControlProgram.js";
-import { ConflictError, ForbiddenError } from "../../errors.js";
-import { RemoteControlProgramErrorMessage } from "../access/remoteControlProgramErrors.js";
+import { ConflictError } from "../../errors.js";
 import { endWatchLease } from "./endWatchLease.js";
 import { findWatchingViewers } from "./findWatchingViewers.js";
 import { renewWatchLease } from "./renewWatchLease.js";
@@ -34,6 +35,8 @@ import {
 } from "./watchLease.js";
 
 const LEASE_EXPIRY = new Date(TEST_NOW.getTime() + WATCH_LEASE_MILLISECONDS);
+
+const LIVE_WINDOW_START = getLiveWindowStart(TEST_NOW);
 
 beforeEach(async () => {
   await truncateAllTables();
@@ -76,7 +79,7 @@ const findViewerRanges = async (
   Object.fromEntries(
     (await findViewersOfCapability(context, ownerCitizenId)).map((viewer) => [
       viewer.viewerCitizenId,
-      viewer.visibleTimeRange,
+      viewer.visibleTimeRanges,
     ]),
   );
 
@@ -161,19 +164,6 @@ test("renews and ends the lease of one consumer, tells when the relay can have s
   await expect(prisma.remoteControlProgramWatchLease.count()).resolves.toBe(
     MAXIMUM_WATCH_LEASES_PER_VIEWER,
   );
-
-  const withoutConsumerPermission = createTestActor({
-    userId: citizen.userId!,
-    citizen,
-    permissionStrings: ["login;manage", "remoteControlProgram;use"],
-  });
-  await expect(
-    renewWatchLease(context, withoutConsumerPermission, watchAll),
-  ).rejects.toThrow(
-    new ForbiddenError(
-      RemoteControlProgramErrorMessage.ConsumerPermissionMissing,
-    ),
-  );
 });
 
 test("combines the leases of the consumers of one viewer", async () => {
@@ -232,6 +222,7 @@ test("gives the viewers with a valid lease and a valid grant, with their time ra
     VIEWER_PERMISSIONS,
     [role.id],
   );
+  const historyGrantViewer = await createClearedCitizen("historyGrantViewer");
   const [withoutLease, expiredLease, otherOwnerLease] = await Promise.all([
     createClearedCitizen("withoutLease"),
     createClearedCitizen("expiredLease"),
@@ -245,11 +236,16 @@ test("gives the viewers with a valid lease and a valid grant, with their time ra
     { granteeKind: GranteeKind.role, granteeRoleIds: [role.id] },
     { startsAt: ONE_HOUR_AGO, endsAt: IN_ONE_HOUR },
   );
+  await createHistoryGrantRow(
+    owner.id,
+    toCitizenGrantee(historyGrantViewer.id),
+  );
   for (const viewer of [withoutLease, expiredLease, otherOwnerLease])
     await createShareGrantRow(owner.id, toCitizenGrantee(viewer!.id));
 
   await createLease(owner.id);
   await createLease(citizenGrantViewer.id);
+  await createLease(historyGrantViewer.id);
   await createLease(roleGrantViewer.id, { ownerIds: [owner.id] });
   await createLease(expiredLease!.id, { expiresAt: TEST_NOW });
   await createLease(otherOwnerLease!.id, { ownerIds: [citizenGrantViewer.id] });
@@ -257,9 +253,11 @@ test("gives the viewers with a valid lease and a valid grant, with their time ra
 
   await expect(findViewerRanges(context, owner.id)).resolves.toEqual({
     // The owner watches the own entries from the other runtimes
-    [owner.id]: { start: null, end: null },
-    [citizenGrantViewer.id]: { start: ONE_HOUR_AGO, end: null },
-    [roleGrantViewer.id]: { start: ONE_HOUR_AGO, end: IN_ONE_HOUR },
+    [owner.id]: [{ start: null, end: null }],
+    [citizenGrantViewer.id]: [{ start: ONE_HOUR_AGO, end: null }],
+    [roleGrantViewer.id]: [{ start: ONE_HOUR_AGO, end: IN_ONE_HOUR }],
+    // A history grant gives no live entries
+    [historyGrantViewer.id]: [{ start: null, end: LIVE_WINDOW_START }],
   });
 });
 
@@ -283,7 +281,7 @@ test("keeps the admin mode of the last renewal in the lease", async () => {
   await renewWatchLease(context, adminActor, input);
   await createShareGrantRow(owner.id, EVERYONE_GRANTEE);
   await expect(findViewerRanges(context, owner.id)).resolves.toEqual({
-    [admin.id]: { start: ONE_HOUR_AGO, end: null },
+    [admin.id]: [{ start: ONE_HOUR_AGO, end: null }],
   });
 
   // A consumer in a different browser, without admin mode: the other lease still has it
@@ -298,7 +296,7 @@ test("keeps the admin mode of the last renewal in the lease", async () => {
     consumer_id: crypto.randomUUID(),
   });
   await expect(findViewerRanges(context, owner.id)).resolves.toEqual({
-    [admin.id]: { start: ONE_HOUR_AGO, end: null },
+    [admin.id]: [{ start: ONE_HOUR_AGO, end: null }],
   });
 
   // Without admin mode, the delivery needs the permissions of the roles

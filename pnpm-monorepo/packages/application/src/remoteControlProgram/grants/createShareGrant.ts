@@ -8,6 +8,7 @@ import {
   GrantOperation,
   GrantValidityPreset,
   GrantValidityProblem,
+  LIVE_WINDOW_HOURS,
   lockCitizen,
   MAXIMUM_GRANTEE_ROLES,
   type GrantValidity,
@@ -41,7 +42,25 @@ export enum ShareGrantValidityKind {
   Custom = "custom",
 }
 
-export const createShareGrantInputSchema = z.object({
+const validitySchema = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal(ShareGrantValidityKind.Preset),
+    preset: z.enum(GrantValidityPreset),
+  }),
+  z.object({
+    kind: z.literal(ShareGrantValidityKind.Custom),
+    starts_at: dateTimeInputSchema.describe(
+      `The start. It can be in the past, but at most ${LIVE_WINDOW_HOURS} hours: then the grant also shares the older live data. ${DATE_TIME_INPUT_DESCRIPTION}`,
+    ),
+    ends_at: dateTimeInputSchema
+      .nullable()
+      .describe(
+        `The grant is valid until before this time. Null: no end. ${DATE_TIME_INPUT_DESCRIPTION}`,
+      ),
+  }),
+]);
+
+const grantShape = {
   grantee: z
     .discriminatedUnion("kind", [
       z.object({ kind: z.literal(GranteeKind.citizen), citizen_id: idSchema }),
@@ -58,29 +77,28 @@ export const createShareGrantInputSchema = z.object({
     .array(z.enum(CapabilityId))
     .min(1)
     .max(Object.keys(CAPABILITY_CATALOG).length),
-  operations: z
-    .array(z.enum(GrantOperation))
-    .min(1)
-    .max(Object.values(GrantOperation).length)
-    .default([GrantOperation.Read]),
-  validity: z.discriminatedUnion("kind", [
-    z.object({
-      kind: z.literal(ShareGrantValidityKind.Preset),
-      preset: z.enum(GrantValidityPreset),
-    }),
-    z.object({
-      kind: z.literal(ShareGrantValidityKind.Custom),
-      starts_at: dateTimeInputSchema.describe(
-        `The start. It can be in the past: then the grant also shares the older data. ${DATE_TIME_INPUT_DESCRIPTION}`,
+};
+
+/** The operation tells the kind of the grant (decision 30) */
+export const createShareGrantInputSchema = z.discriminatedUnion("operation", [
+  z.object({
+    ...grantShape,
+    operation: z
+      .literal(GrantOperation.Read)
+      .describe(
+        `A live grant: the data of its validity period inside the last ${LIVE_WINDOW_HOURS} hours`,
       ),
-      ends_at: dateTimeInputSchema
-        .nullable()
-        .describe(
-          `The grant is valid until before this time. Null: no end. ${DATE_TIME_INPUT_DESCRIPTION}`,
-        ),
-    }),
-  ]),
-});
+    validity: validitySchema,
+  }),
+  z.object({
+    ...grantShape,
+    operation: z
+      .literal(GrantOperation.ReadHistory)
+      .describe(
+        `A history grant: all data that is older than ${LIVE_WINDOW_HOURS} hours, until the owner revokes the grant`,
+      ),
+  }),
+]);
 
 export type CreateShareGrantInput = z.output<
   typeof createShareGrantInputSchema
@@ -95,10 +113,12 @@ const VALIDITY_PROBLEM_MESSAGES: Readonly<
     ShareGrantErrorMessage.ValidityEndNotAfterStart,
   [GrantValidityProblem.EndNotInFuture]:
     ShareGrantErrorMessage.ValidityEndNotInFuture,
+  [GrantValidityProblem.StartBeforeLiveWindow]:
+    ShareGrantErrorMessage.ValidityStartBeforeLiveWindow,
 };
 
-const toGrantValidity = (
-  validity: CreateShareGrantInput["validity"],
+const toLiveGrantValidity = (
+  validity: z.output<typeof validitySchema>,
   now: Date,
 ): GrantValidity => {
   switch (validity.kind) {
@@ -168,11 +188,29 @@ const toGrantee = async (
   }
 };
 
+/** A history grant is valid from its creation until the owner revokes it */
+const toGrantValidity = (
+  input: CreateShareGrantInput,
+  now: Date,
+): GrantValidity => {
+  switch (input.operation) {
+    case GrantOperation.Read:
+      return toLiveGrantValidity(input.validity, now);
+
+    case GrantOperation.ReadHistory:
+      return { startsAt: now, endsAt: null };
+
+    default:
+      throw new Error(`Unknown grant operation: ${input satisfies never}`);
+  }
+};
+
 /**
  * The owner (the actor) shares capabilities with a grantee (see "Remote
- * access layer" of `docs/remote-control-program/README.md`). A preset starts
- * now. A custom validity can start in the past (decision 8). Writes
- * `REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V2`.
+ * access layer" of `docs/remote-control-program/README.md`): a live grant or
+ * a history grant (decision 30). A preset starts now. A custom validity of a
+ * live grant can start in the past, inside the live window (decision 8).
+ * Writes `REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V2`.
  *
  * @throws ForbiddenError without `remoteControlProgram;use` or a citizen, or
  * for an admin who assumes the user (`RemoteControlProgramErrorMessage`)
@@ -192,7 +230,7 @@ export const createShareGrant = (
     const citizen = requireRemoteControlProgramUse(actor);
     const now = context.now();
 
-    const validity = toGrantValidity(input.validity, now);
+    const validity = toGrantValidity(input, now);
     const { granteeCitizenId, granteeRoleIds } = await toGrantee(
       context,
       actor,
@@ -200,7 +238,7 @@ export const createShareGrant = (
       input.grantee,
     );
     const capabilityIds = [...new Set(input.capability_ids)];
-    const operations = [...new Set(input.operations)];
+    const operations = [input.operation];
 
     const grant = await context.prisma.$transaction(async (transaction) => {
       // Two parallel creations of one owner wait for each other, thus they cannot both pass the limit

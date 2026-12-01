@@ -20,6 +20,11 @@ export enum ShareGrantErrorMessage {
   /** A `ValidationError`: a grant that ended gives no access */
   ValidityEndNotInFuture = "The end of the validity is not in the future",
   /**
+   * A `ValidationError`: a live grant starts at the earliest at the start of
+   * the live window. The history grants give the older data.
+   */
+  ValidityStartBeforeLiveWindow = "The start of the validity is before the live window",
+  /**
    * A `ConflictError`: the owner has `MAXIMUM_ACTIVE_SHARE_GRANTS_PER_OWNER`
    * active grants
    */

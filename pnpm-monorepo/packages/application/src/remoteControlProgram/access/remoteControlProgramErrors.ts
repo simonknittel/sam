@@ -15,11 +15,6 @@ export enum RemoteControlProgramErrorMessage {
   AssumedUser = "An admin who assumes a user cannot use the Remote Control Program",
   /** A `ForbiddenError` */
   PermissionMissing = "The permission remoteControlProgram;use is missing",
-  /**
-   * A `ForbiddenError`: the consumer of the capability has its own
-   * permission, for example `logAnalyzer;read` for the Log Analyzer
-   */
-  ConsumerPermissionMissing = "The permission of the consumer is missing",
   /** A `ForbiddenError`: the Unleash flag `DisableRemoteControlProgram` is on */
   ProgramTurnedOff = "The Remote Control Program is turned off",
   /**

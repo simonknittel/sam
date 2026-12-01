@@ -13,7 +13,6 @@ import { createUserActor, USER_ACTOR_SELECT } from "../../auth/userActor.js";
 import type { ApplicationContext } from "../../context.js";
 import { withSpan } from "../../withSpan.js";
 import {
-  hasConsumerPermission,
   hasRemoteControlProgramUse,
   requireRemoteControlProgramCitizen,
 } from "./remoteControlProgramPermissions.js";
@@ -36,12 +35,10 @@ import {
 const toViewer = (
   citizenId: string,
   actor: Actor,
-  capabilityId: CapabilityId,
 ): RemoteControlProgramViewer => ({
   citizenId,
   roleIds: actor.roleIds,
   hasRemoteControlProgramUse: hasRemoteControlProgramUse(actor),
-  hasConsumerPermission: hasConsumerPermission(actor, capabilityId),
 });
 
 export interface ViewerReadAccessInput {
@@ -81,7 +78,7 @@ export const loadReadAccessOfViewer = (
 ): Promise<ViewerReadAccess> =>
   withSpan(context, "loadReadAccessOfViewer", async () => {
     const citizen = requireRemoteControlProgramCitizen(actor);
-    const viewer = toViewer(citizen.id, actor, capabilityId);
+    const viewer = toViewer(citizen.id, actor);
     const now = context.now();
 
     const [isProgramTurnedOff, grantRows] = await Promise.all([
@@ -276,7 +273,7 @@ export const loadReadAccessToOwner = (
               citizenId,
               getEffectiveReadAccess({
                 isProgramTurnedOff,
-                viewer: toViewer(citizenId, actor, capabilityId),
+                viewer: toViewer(citizenId, actor),
                 ownerCitizenId,
                 capabilityId,
                 grants,

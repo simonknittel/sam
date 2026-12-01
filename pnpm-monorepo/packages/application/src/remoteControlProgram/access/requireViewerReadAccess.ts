@@ -5,11 +5,6 @@ import {
 import { ForbiddenError } from "../../errors.js";
 import { RemoteControlProgramErrorMessage } from "./remoteControlProgramErrors.js";
 
-export type GrantedReadAccess = Extract<
-  EffectiveReadAccess,
-  { readonly isGranted: true }
->;
-
 const REFUSAL_MESSAGES: Readonly<
   Record<ReadAccessRefusal, RemoteControlProgramErrorMessage>
 > = {
@@ -17,22 +12,22 @@ const REFUSAL_MESSAGES: Readonly<
     RemoteControlProgramErrorMessage.ProgramTurnedOff,
   [ReadAccessRefusal.RemoteControlProgramPermissionMissing]:
     RemoteControlProgramErrorMessage.PermissionMissing,
-  [ReadAccessRefusal.ConsumerPermissionMissing]:
-    RemoteControlProgramErrorMessage.ConsumerPermissionMissing,
   [ReadAccessRefusal.NoValidGrant]:
     RemoteControlProgramErrorMessage.NoValidGrant,
 };
 
 /**
- * Gives the granted access, for a read that needs it
+ * Refuses a read that the viewer cannot do at all. A refusal other than
+ * `no_valid_grant` comes from the switch or from the permission of the
+ * viewer, thus it applies to all owners. A missing grant of an owner only
+ * hides the data of this owner.
  *
  * @throws ForbiddenError with the message of the refusal
  */
-export const requireGrantedReadAccess = (
-  access: EffectiveReadAccess,
-): GrantedReadAccess => {
-  if (!access.isGranted)
-    throw new ForbiddenError(REFUSAL_MESSAGES[access.refusal]);
-
-  return access;
+export const requireViewerReadAccess = (
+  accessByOwnerCitizenId: ReadonlyMap<string, EffectiveReadAccess>,
+) => {
+  for (const access of accessByOwnerCitizenId.values())
+    if (!access.isGranted && access.refusal !== ReadAccessRefusal.NoValidGrant)
+      throw new ForbiddenError(REFUSAL_MESSAGES[access.refusal]);
 };

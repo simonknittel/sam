@@ -1,8 +1,5 @@
 import { prisma } from "@sam-monorepo/database";
-import {
-  LOG_ANALYZER_HISTORY_MINIMUM_AGE_HOURS,
-  LogAnalyzerEntryType,
-} from "@sam-monorepo/domain";
+import { LIVE_WINDOW_HOURS, LogAnalyzerEntryType } from "@sam-monorepo/domain";
 import { beforeEach, expect, test } from "vitest";
 import {
   createTestActor,
@@ -13,11 +10,13 @@ import { truncateAllTables } from "../../../test/database.js";
 import {
   createCitizenActor,
   createClearedCitizen,
+  createHistoryGrantRow,
   createJoinPuLine,
   createLogEntryRow,
   createLogEntryRowData,
   createShareGrantRow,
   DAY_MILLISECONDS,
+  EVERYONE_GRANTEE,
   getTimeAfterNow,
   getTimeBeforeNow,
   HOUR_MILLISECONDS,
@@ -87,24 +86,31 @@ const summarize = (entries: readonly FeedLogEntry[]) =>
         (first.owner ?? "").localeCompare(second.owner ?? ""),
     );
 
-test("gives the own entries, the live entries of the valid grants and the history of all owners", async () => {
+test("gives the own entries, the live window of the valid live grants and the older entries of the valid history grants", async () => {
   const viewer = await createViewer();
   const viewerId = viewer.citizen!.id;
-  const [
-    grantOwner,
-    endedGrantOwner,
-    revokedGrantOwner,
-    ownerWithoutGrant,
-    deletedOwner,
-  ] = await Promise.all(
+  const owners = await Promise.all(
     [
       "grantOwner",
+      "oldGrantOwner",
       "endedGrantOwner",
       "revokedGrantOwner",
+      "historyOwner",
+      "revokedHistoryOwner",
       "ownerWithoutGrant",
       "deletedOwner",
     ].map((handle) => createClearedCitizen(handle)),
   );
+  const [
+    grantOwner,
+    oldGrantOwner,
+    endedGrantOwner,
+    revokedGrantOwner,
+    historyOwner,
+    revokedHistoryOwner,
+    ownerWithoutGrant,
+    deletedOwner,
+  ] = owners;
   await prisma.citizen.update({
     where: { id: deletedOwner!.id },
     data: { deletedAt: TEST_NOW, userId: null },
@@ -112,28 +118,35 @@ test("gives the own entries, the live entries of the valid grants and the histor
   await createCitizenGrant(grantOwner!.id, viewerId, {
     startsAt: getTimeBeforeNow(90 * MINUTE_MILLISECONDS),
   });
-  await createCitizenGrant(endedGrantOwner!.id, viewerId, {
+  // A start before the live window shares only the live window
+  await createCitizenGrant(oldGrantOwner!.id, viewerId, {
     startsAt: getTimeBeforeNow(3 * DAY_MILLISECONDS),
+  });
+  await createCitizenGrant(endedGrantOwner!.id, viewerId, {
+    startsAt: getTimeBeforeNow(3 * HOUR_MILLISECONDS),
     endsAt: getTimeBeforeNow(MINUTE_MILLISECONDS),
   });
   await createCitizenGrant(revokedGrantOwner!.id, viewerId, {
+    startsAt: getTimeBeforeNow(3 * HOUR_MILLISECONDS),
+    revokedAt: getTimeBeforeNow(MINUTE_MILLISECONDS),
+  });
+  // A history grant also shares the entries from before the grant
+  await createHistoryGrantRow(historyOwner!.id, EVERYONE_GRANTEE, {
+    startsAt: getTimeBeforeNow(MINUTE_MILLISECONDS),
+  });
+  await createHistoryGrantRow(revokedHistoryOwner!.id, EVERYONE_GRANTEE, {
     startsAt: getTimeBeforeNow(3 * DAY_MILLISECONDS),
     revokedAt: getTimeBeforeNow(MINUTE_MILLISECONDS),
   });
+  await createHistoryGrantRow(deletedOwner!.id, EVERYONE_GRANTEE);
 
-  /** One hour older than the minimum age of the history */
+  /** One hour before the live window */
   const historyEventAt = getTimeBeforeNow(
-    (LOG_ANALYZER_HISTORY_MINIMUM_AGE_HOURS + 1) * HOUR_MILLISECONDS,
+    (LIVE_WINDOW_HOURS + 1) * HOUR_MILLISECONDS,
   );
   await createLogEntryRow(viewerId, getTimeBeforeNow(10 * DAY_MILLISECONDS));
   await createLogEntryRow(viewerId, getTimeBeforeNow(HOUR_MILLISECONDS));
-  for (const owner of [
-    grantOwner,
-    endedGrantOwner,
-    revokedGrantOwner,
-    ownerWithoutGrant,
-    deletedOwner,
-  ]) {
+  for (const owner of owners) {
     await createLogEntryRow(owner!.id, getTimeBeforeNow(HOUR_MILLISECONDS));
     await createLogEntryRow(
       owner!.id,
@@ -145,19 +158,15 @@ test("gives the own entries, the live entries of the valid grants and the histor
 
   const snapshot = await readSnapshot(context, viewer);
 
-  const history = [
-    "endedGrantOwner",
-    "grantOwner",
-    "ownerWithoutGrant",
-    "revokedGrantOwner",
-  ].map((owner) => ({
-    owner,
-    eventAt: historyEventAt,
-  }));
   expect(summarize(snapshot.entries)).toEqual([
     { owner: "grantOwner", eventAt: getTimeBeforeNow(HOUR_MILLISECONDS) },
+    { owner: "oldGrantOwner", eventAt: getTimeBeforeNow(HOUR_MILLISECONDS) },
     { owner: "viewer", eventAt: getTimeBeforeNow(HOUR_MILLISECONDS) },
-    ...history,
+    {
+      owner: "oldGrantOwner",
+      eventAt: getTimeBeforeNow(100 * MINUTE_MILLISECONDS),
+    },
+    { owner: "historyOwner", eventAt: historyEventAt },
     { owner: "viewer", eventAt: getTimeBeforeNow(10 * DAY_MILLISECONDS) },
   ]);
   expect(snapshot).toMatchObject({ hasMore: false, nextPageCursor: null });
@@ -180,27 +189,34 @@ test("gives the own entries, the live entries of the valid grants and the histor
     start: getTimeBeforeNow(2 * DAY_MILLISECONDS),
     end: getTimeBeforeNow(HOUR_MILLISECONDS),
   });
-  expect(summarize(window.entries)).toEqual(history);
+  expect(summarize(window.entries)).toEqual([
+    {
+      owner: "oldGrantOwner",
+      eventAt: getTimeBeforeNow(100 * MINUTE_MILLISECONDS),
+    },
+    { owner: "historyOwner", eventAt: historyEventAt },
+  ]);
 });
 
-test("gives no data to a viewer without one of the two permissions, and to an admin who assumes the viewer", async () => {
+test("gives no data to a viewer without remoteControlProgram;use, and to an admin who assumes the viewer", async () => {
   const viewer = await createViewer();
+  await createLogEntryRow(
+    viewer.citizen!.id,
+    getTimeBeforeNow(HOUR_MILLISECONDS),
+  );
   const { context } = createTestApplicationContext();
 
-  await expect(
-    readSnapshot(
-      context,
-      createTestActor({
-        userId: viewer.userId,
-        citizen: viewer.citizen,
-        permissionStrings: ["remoteControlProgram;use"],
-      }),
-    ),
-  ).rejects.toThrow(
-    new ForbiddenError(
-      RemoteControlProgramErrorMessage.ConsumerPermissionMissing,
-    ),
+  // The consumer checks its own permission, for example `logAnalyzer;read`
+  const withoutConsumerPermission = await readSnapshot(
+    context,
+    createTestActor({
+      userId: viewer.userId,
+      citizen: viewer.citizen,
+      permissionStrings: ["remoteControlProgram;use"],
+    }),
   );
+  expect(withoutConsumerPermission.entries).toHaveLength(1);
+
   await expect(
     readSnapshot(
       context,

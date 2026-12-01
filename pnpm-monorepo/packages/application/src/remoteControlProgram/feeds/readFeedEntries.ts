@@ -1,17 +1,15 @@
 import type { Prisma } from "@sam-monorepo/database/client";
-import {
-  ACTIVE_CITIZEN_WHERE,
-  CapabilityId,
-  getLogAnalyzerHistoryEnd,
-  type EffectiveReadAccess,
-  type VisibleTimeRange,
-} from "@sam-monorepo/domain";
+import { CapabilityId, type EffectiveReadAccess } from "@sam-monorepo/domain";
 import * as z from "zod";
 import type { Actor } from "../../actor.js";
 import type { ApplicationContext } from "../../context.js";
 import { withSpan } from "../../withSpan.js";
 import { loadReadAccessOfViewer } from "../access/loadReadAccess.js";
-import { requireGrantedReadAccess } from "../access/requireGrantedReadAccess.js";
+import { requireViewerReadAccess } from "../access/requireViewerReadAccess.js";
+import {
+  createVisibleTimeFilters,
+  type TimeWindow,
+} from "../access/visibleTimeFilters.js";
 import {
   compareFeedEntryPositions,
   encodeFeedEntryPosition,
@@ -112,67 +110,18 @@ type FeedLogEntryWithOwnerRow = Prisma.LogAnalyzerEntryGetPayload<{
   select: typeof FEED_LOG_ENTRY_WITH_OWNER_SELECT;
 }>;
 
-interface TimeWindow {
-  readonly start?: Date | undefined;
-  readonly end?: Date | undefined;
-}
-
-/** Null is no limit */
-const getLaterStart = (first: Date | null, second: Date | null) => {
-  if (first === null) return second;
-  if (second === null) return first;
-  return first > second ? first : second;
-};
-
-/** Null is no limit */
-const getEarlierEnd = (first: Date | null, second: Date | null) => {
-  if (first === null) return second;
-  if (second === null) return first;
-  return first < second ? first : second;
-};
-
-/** Null when the range has no time in the window */
-const createEventAtFilter = (
-  range: VisibleTimeRange,
-  window: TimeWindow,
-): Prisma.DateTimeFilter | null => {
-  const start = getLaterStart(range.start, window.start ?? null);
-  const end = getEarlierEnd(range.end, window.end ?? null);
-  if (start !== null && end !== null && start >= end) return null;
-
-  return { gte: start ?? undefined, lt: end ?? undefined };
-};
-
-/**
- * One filter for each owner with access (decision 8), and one filter for the
- * history of all owners (decision 31)
- */
+/** The filters of the owners and the times that the viewer can read (decision 30) */
 const createVisibleEntryFilters = (
   accessByOwnerCitizenId: ReadonlyMap<string, EffectiveReadAccess>,
   window: TimeWindow,
   now: Date,
-): Prisma.LogAnalyzerEntryWhereInput[] => {
-  const ownerFilters = Array.from(accessByOwnerCitizenId).flatMap(
-    ([createdById, access]) => {
-      if (!access.isGranted) return [];
-
-      const eventAt = createEventAtFilter(access.visibleTimeRange, window);
-      return eventAt ? [{ createdById, eventAt }] : [];
-    },
+): Prisma.LogAnalyzerEntryWhereInput[] =>
+  createVisibleTimeFilters(accessByOwnerCitizenId, window, now).map(
+    ({ ownerCitizenIds, time }) => ({
+      createdById: { in: ownerCitizenIds },
+      eventAt: time,
+    }),
   );
-
-  const historyEventAt = createEventAtFilter(
-    { start: null, end: getLogAnalyzerHistoryEnd(now) },
-    window,
-  );
-
-  return historyEventAt
-    ? [
-        ...ownerFilters,
-        { createdBy: ACTIVE_CITIZEN_WHERE, eventAt: historyEventAt },
-      ]
-    : ownerFilters;
-};
 
 /** The rows of the owners always have an owner: the filters name the owners */
 const toFeedLogEntries = (rows: readonly FeedLogEntryWithOwnerRow[]) =>
@@ -314,18 +263,18 @@ const readChanges = async (
 };
 
 /**
- * Reads the entries of `log_entries` for the Log Analyzer: the own entries,
- * the live entries of each owner with a valid grant for the viewer (decision
- * 8), and the history of all owners (decision 31). The access is loaded again
- * for each read (principle 5).
+ * Reads the entries of `log_entries` that the viewer can read: the own
+ * entries, and the entries of the owners whose live grants or history grants
+ * give access to the viewer (decision 30). The access is loaded again for
+ * each read (principle 5). The consumer checks its own permission.
  *
  * A read of the changes can give an entry again (see
  * `CURSOR_SETTLE_MILLISECONDS`). It gives neither the older entries of a new
- * grant nor the entries that became history since the cursor: the control UI
- * reads a snapshot of their time window.
+ * grant nor the entries that became visible through the age of the entry
+ * since the cursor: the consumer reads a snapshot of their time window.
  *
- * @throws ForbiddenError without a citizen, without `remoteControlProgram;use`
- * or `logAnalyzer;read`, for an admin who assumes the user, or when the
+ * @throws ForbiddenError without a citizen, without
+ * `remoteControlProgram;use`, for an admin who assumes the user, or when the
  * switch turned off the Remote Control Program (the message of
  * `RemoteControlProgramErrorMessage`)
  */
@@ -335,19 +284,12 @@ export const readFeedEntries = (
   input: ReadFeedEntriesInput,
 ): Promise<ReadFeedEntriesOutput> =>
   withSpan(context, "readFeedEntries", async () => {
-    const { viewer, accessByOwnerCitizenId } = await loadReadAccessOfViewer(
+    const { accessByOwnerCitizenId } = await loadReadAccessOfViewer(
       context,
       actor,
       { capabilityId: CapabilityId.LogEntries },
     );
-    /**
-     * Without a list of owners, the loader also gives the access of the
-     * viewer to the own entries. It needs no grant, thus its refusal is a
-     * switch or a permission, which applies to all owners.
-     */
-    const ownAccess = accessByOwnerCitizenId.get(viewer.citizenId);
-    if (!ownAccess) throw new Error("The access to the own data is missing");
-    requireGrantedReadAccess(ownAccess);
+    requireViewerReadAccess(accessByOwnerCitizenId);
 
     const now = context.now();
     const visibleEntryFilters = createVisibleEntryFilters(

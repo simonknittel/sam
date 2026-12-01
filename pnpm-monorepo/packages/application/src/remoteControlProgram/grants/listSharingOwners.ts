@@ -2,7 +2,7 @@ import {
   ACTIVE_CITIZEN_WHERE,
   CapabilityId,
   MAXIMUM_WATCHED_OWNERS,
-  type VisibleTimeRange,
+  type ReadAccessGrants,
 } from "@sam-monorepo/domain";
 import * as z from "zod";
 import type { Actor } from "../../actor.js";
@@ -10,7 +10,7 @@ import type { CitizenReference } from "../../citizenReference.js";
 import type { ApplicationContext } from "../../context.js";
 import { withSpan } from "../../withSpan.js";
 import { loadReadAccessOfViewer } from "../access/loadReadAccess.js";
-import { requireGrantedReadAccess } from "../access/requireGrantedReadAccess.js";
+import { requireViewerReadAccess } from "../access/requireViewerReadAccess.js";
 
 /**
  * The owners with a grant to "everyone" share with each viewer, thus the list
@@ -27,10 +27,12 @@ export type ListSharingOwnersInput = z.output<
   typeof listSharingOwnersInputSchema
 >;
 
-export interface SharingOwner {
+/**
+ * An owner and the grants that give the viewer access (decision 30).
+ * `getVisibleTimeRanges()` of the domain gives the data of a time.
+ */
+export interface SharingOwner extends ReadAccessGrants {
   readonly citizen: CitizenReference;
-  /** The viewer reads only the entries of this range (decision 8) */
-  readonly visibleTimeRange: VisibleTimeRange;
 }
 
 export interface SharingOwners {
@@ -41,14 +43,15 @@ export interface SharingOwners {
 }
 
 /**
- * The other owners whose entries of the capability the actor (the viewer)
- * can read now, through a valid grant: for example the citizens whose log
- * entries the Log Analyzer can show. The viewer is not in the list.
+ * The other owners whose data of the capability the actor (the viewer) can
+ * read now, through a valid live grant or history grant, with the grants of
+ * each owner: for example the citizens whose log entries the Log Analyzer
+ * can show. The viewer is not in the list.
  *
  * @throws ForbiddenError when the actor has no citizen or is an admin who
  * assumes the user, or when the viewer cannot read the capability at all: a
- * switch is off, or `remoteControlProgram;use` or the permission of the
- * consumer is missing (`RemoteControlProgramErrorMessage`)
+ * switch is off, or `remoteControlProgram;use` is missing
+ * (`RemoteControlProgramErrorMessage`)
  */
 export const listSharingOwners = (
   context: ApplicationContext,
@@ -61,25 +64,29 @@ export const listSharingOwners = (
       actor,
       { capabilityId: input.capability_id },
     );
+    requireViewerReadAccess(accessByOwnerCitizenId);
 
-    const ownAccess = accessByOwnerCitizenId.get(viewer.citizenId);
-    if (!ownAccess) throw new Error("The access to the own data is missing");
-    // The own access fails only for a switch or a permission, which apply to all owners
-    requireGrantedReadAccess(ownAccess);
-
-    const visibleTimeRangeByOwnerCitizenId = new Map(
+    const grantsByOwnerCitizenId = new Map(
       Array.from(accessByOwnerCitizenId).flatMap(([ownerCitizenId, access]) =>
         ownerCitizenId !== viewer.citizenId && access.isGranted
-          ? [[ownerCitizenId, access.visibleTimeRange] as const]
+          ? [
+              [
+                ownerCitizenId,
+                {
+                  liveTimeRange: access.liveTimeRange,
+                  hasHistory: access.hasHistory,
+                },
+              ] as const,
+            ]
           : [],
       ),
     );
-    if (visibleTimeRangeByOwnerCitizenId.size === 0)
+    if (grantsByOwnerCitizenId.size === 0)
       return { owners: [], hasMoreOwners: false };
 
     const citizens = await context.prisma.citizen.findMany({
       where: {
-        id: { in: [...visibleTimeRangeByOwnerCitizenId.keys()] },
+        id: { in: [...grantsByOwnerCitizenId.keys()] },
         ...ACTIVE_CITIZEN_WHERE,
       },
       orderBy: [{ handle: { sort: "asc", nulls: "last" } }, { id: "asc" }],
@@ -91,11 +98,9 @@ export const listSharingOwners = (
       owners: citizens
         .slice(0, MAXIMUM_LISTED_SHARING_OWNERS)
         .flatMap(({ id, handle }) => {
-          const visibleTimeRange = visibleTimeRangeByOwnerCitizenId.get(id);
+          const grants = grantsByOwnerCitizenId.get(id);
 
-          return visibleTimeRange
-            ? [{ citizen: { id, handle }, visibleTimeRange }]
-            : [];
+          return grants ? [{ citizen: { id, handle }, ...grants }] : [];
         }),
       hasMoreOwners: citizens.length > MAXIMUM_LISTED_SHARING_OWNERS,
     };

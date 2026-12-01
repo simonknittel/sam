@@ -1,4 +1,8 @@
-import type { CapabilityId, VisibleTimeRange } from "@sam-monorepo/domain";
+import {
+  getVisibleTimeRanges,
+  type CapabilityId,
+  type VisibleTimeRange,
+} from "@sam-monorepo/domain";
 import type { ApplicationContext } from "../../context.js";
 import { withSpan } from "../../withSpan.js";
 import {
@@ -15,10 +19,11 @@ export interface FindWatchingViewersInput {
 export interface WatchingViewer {
   readonly viewerCitizenId: string;
   /**
-   * Send the viewer only the entries whose time is in this range
-   * (`isInVisibleTimeRange()` of the domain)
+   * Send the viewer only the data whose time of the observation is in these
+   * ranges (`isInVisibleTimeRanges()` of the domain). They are the ranges at
+   * the time of the lookup.
    */
-  readonly visibleTimeRange: VisibleTimeRange;
+  readonly visibleTimeRanges: readonly VisibleTimeRange[];
 }
 
 /** One list for each capability of the input. Each viewer is in a list once. */
@@ -31,8 +36,10 @@ export type WatchingViewers = ReadonlyMap<
  * The viewers that get the new entries of some capabilities of one owner,
  * for each capability: at least one valid watch lease of a consumer of the
  * viewer for the capability that watches all owners or this owner, and the
- * effective access now (`loadReadAccessToOwner()`: the Unleash flag, both
- * permissions or admin mode, the clearance, and the owner or a valid grant).
+ * effective access now (`loadReadAccessToOwner()`: the Unleash flag,
+ * `remoteControlProgram;use` or admin mode, the clearance, and the owner or a
+ * valid grant). The consumer checks its own permission at each renewal of
+ * its lease.
  * The owner is a viewer too, when the owner watches: the own entries from a
  * different runtime come through the relay.
  *
@@ -53,6 +60,7 @@ export const findWatchingViewers = (
 ): Promise<WatchingViewers> =>
   withSpan(context, "findWatchingViewers", async (span) => {
     const uniqueCapabilityIds = Array.from(new Set(capabilityIds));
+    const now = context.now();
     span.setAttribute(
       "remote_control_program.capability_ids",
       uniqueCapabilityIds,
@@ -62,7 +70,7 @@ export const findWatchingViewers = (
       {
         where: {
           capabilityId: { in: uniqueCapabilityIds },
-          expiresAt: { gt: context.now() },
+          expiresAt: { gt: now },
           OR: [
             { ownerIds: { isEmpty: true } },
             { ownerIds: { has: ownerCitizenId } },
@@ -109,7 +117,12 @@ export const findWatchingViewers = (
         Array.from(accessByCapabilityId.get(capabilityId) ?? []).flatMap(
           ([viewerCitizenId, access]) =>
             access.isGranted
-              ? [{ viewerCitizenId, visibleTimeRange: access.visibleTimeRange }]
+              ? [
+                  {
+                    viewerCitizenId,
+                    visibleTimeRanges: getVisibleTimeRanges(access, now),
+                  },
+                ]
               : [],
         ),
       ]),

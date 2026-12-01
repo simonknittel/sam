@@ -1,12 +1,11 @@
 import {
-  isInVisibleTimeRange,
+  getVisibleTimeRanges,
+  isInVisibleTimeRanges,
   MAXIMUM_WATCHED_OWNERS,
-  ReadAccessRefusal,
   STATE_CAPABILITY_IDS,
   StateReadAccess,
   type CurrentState,
   type CurrentStatesSnapshot,
-  type EffectiveReadAccess,
   type OwnerStateSnapshot,
   type StateCapabilityId,
 } from "@sam-monorepo/domain";
@@ -16,7 +15,7 @@ import type { ApplicationContext } from "../../context.js";
 import { idSchema } from "../../pagination.js";
 import { withSpan } from "../../withSpan.js";
 import { loadReadAccessOfViewer } from "../access/loadReadAccess.js";
-import { requireGrantedReadAccess } from "../access/requireGrantedReadAccess.js";
+import { requireViewerReadAccess } from "../access/requireViewerReadAccess.js";
 import {
   findNewestCurrentStates,
   hasOlderCapabilityVersion,
@@ -43,27 +42,13 @@ const getStateKey = (ownerCitizenId: string, capabilityId: StateCapabilityId) =>
   JSON.stringify([ownerCitizenId, capabilityId]);
 
 /**
- * A refusal other than `no_valid_grant` comes from the switch or from a
- * permission of the viewer, thus it applies to all owners
- *
- * @throws ForbiddenError with the message of the refusal
- */
-const requireViewerAccess = (
-  accessByOwnerCitizenId: ReadonlyMap<string, EffectiveReadAccess>,
-) => {
-  for (const access of accessByOwnerCitizenId.values())
-    if (!access.isGranted && access.refusal !== ReadAccessRefusal.NoValidGrant)
-      requireGrantedReadAccess(access);
-};
-
-/**
  * Reads the snapshot of the current states of some owners for a consumer,
  * for example the lineup status: one entry for each owner and capability, in
  * the order of the input, and the time of SAM at the read. The access is
- * loaded again for each read (principle 5): the viewer is the owner, or has a
- * valid grant of the owner for the capability. A grant gives only a value whose time of the
- * observation is in the validity of the grant (decision 8). Without access,
- * the entry has no state and does not tell whether a value exists.
+ * loaded again for each read (principle 5): the viewer is the owner, or a
+ * valid grant of the owner gives the time of the observation of the value
+ * (decision 30). Without access, the entry has no state and does not tell
+ * whether a value exists.
  *
  * Of the values of the runtimes and the connectors of an owner, the newest
  * observation applies (see "Capabilities" of
@@ -89,6 +74,7 @@ export const readCurrentStates = (
   input: ReadCurrentStatesInput,
 ): Promise<CurrentStatesSnapshot> =>
   withSpan(context, "readCurrentStates", async (span) => {
+    const now = context.now();
     const ownerCitizenIds = [...new Set(input.owner_citizen_ids)];
     const capabilityIds = [...new Set(input.capability_ids)];
     span.setAttributes({
@@ -104,7 +90,7 @@ export const readCurrentStates = (
             actor,
             { capabilityId, ownerCitizenIds },
           );
-          requireViewerAccess(accessByOwnerCitizenId);
+          requireViewerReadAccess(accessByOwnerCitizenId);
           return [capabilityId, accessByOwnerCitizenId] as const;
         }),
       ),
@@ -125,7 +111,7 @@ export const readCurrentStates = (
         ? await findNewestCurrentStates(context.prisma, grantedFilters)
         : [];
 
-    // The valid grants contain the current time, thus an older value is not visible when the newest value is not visible
+    // Only the newest value counts: when the grants hide it, the entry has no state
     const newestStates = new Map<string, CurrentState>();
     for (const row of rows) {
       if (hasOlderCapabilityVersion(row)) continue;
@@ -151,8 +137,8 @@ export const readCurrentStates = (
         ?.get(state.owner_id);
       if (
         !access?.isGranted ||
-        !isInVisibleTimeRange(
-          access.visibleTimeRange,
+        !isInVisibleTimeRanges(
+          getVisibleTimeRanges(access, now),
           new Date(state.observed_at),
         )
       )
@@ -181,5 +167,5 @@ export const readCurrentStates = (
       }),
     );
 
-    return { serverTime: context.now(), states };
+    return { serverTime: now, states };
   });

@@ -26,8 +26,6 @@ export {
 } from "./listOwnShareGrants.js";
 export {
   listSharingOwners,
-  listSharingOwnersInputSchema,
-  type ListSharingOwnersInput,
   type SharingOwner,
   type SharingOwners,
 } from "./listSharingOwners.js";

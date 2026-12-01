@@ -126,19 +126,23 @@ test("gives one viewer the own entries and the entries of the owners with a vali
   expect(Object.fromEntries(access.accessByOwnerCitizenId)).toEqual({
     [citizens.viewer.id]: {
       isGranted: true,
-      visibleTimeRange: { start: null, end: null },
+      liveTimeRange: { start: null, end: null },
+      hasHistory: true,
     },
     [citizens.citizenGrantOwner.id]: {
       isGranted: true,
-      visibleTimeRange: { start: ONE_HOUR_AGO, end: null },
+      liveTimeRange: { start: ONE_HOUR_AGO, end: null },
+      hasHistory: false,
     },
     [citizens.roleGrantOwner.id]: {
       isGranted: true,
-      visibleTimeRange: { start: ONE_HOUR_AGO, end: IN_ONE_HOUR },
+      liveTimeRange: { start: ONE_HOUR_AGO, end: IN_ONE_HOUR },
+      hasHistory: false,
     },
     [citizens.everyoneGrantOwner.id]: {
       isGranted: true,
-      visibleTimeRange: { start: ONE_HOUR_AGO, end: null },
+      liveTimeRange: { start: ONE_HOUR_AGO, end: null },
+      hasHistory: false,
     },
   });
 
@@ -179,7 +183,8 @@ test("gives the access of many viewers to one owner, with the current roles", as
   expect(Object.fromEntries(access)).toEqual({
     [citizens.viewer.id]: {
       isGranted: true,
-      visibleTimeRange: { start: ONE_HOUR_AGO, end: IN_ONE_HOUR },
+      liveTimeRange: { start: ONE_HOUR_AGO, end: IN_ONE_HOUR },
+      hasHistory: false,
     },
     [otherViewer.id]: {
       isGranted: false,
@@ -303,7 +308,8 @@ test("lets admin mode replace the permissions of an admin, but never a grant", a
   const { context } = createTestApplicationContext();
   const granted = {
     isGranted: true,
-    visibleTimeRange: { start: ONE_HOUR_AGO, end: null },
+    liveTimeRange: { start: ONE_HOUR_AGO, end: null },
+    hasHistory: false,
   };
   const noGrant = { isGranted: false, refusal: ReadAccessRefusal.NoValidGrant };
   const noPermission = {

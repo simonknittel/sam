@@ -5,6 +5,7 @@ import {
   GranteeKind,
   GrantOperation,
   GrantValidityPreset,
+  LIVE_WINDOW_HOURS,
 } from "@sam-monorepo/domain";
 import { beforeEach, expect, test } from "vitest";
 import {
@@ -15,8 +16,11 @@ import {
 import { truncateAllTables } from "../../../test/database.js";
 import {
   createCitizenActor,
+  createHistoryGrantRow,
   createShareGrantRow,
   EVERYONE_GRANTEE,
+  getTimeBeforeNow,
+  HOUR_MILLISECONDS,
   IN_ONE_HOUR,
   ONE_HOUR_AGO,
   toCitizenGrantee,
@@ -48,7 +52,7 @@ beforeEach(async () => {
   await truncateAllTables();
 });
 
-test("creates a grant to a citizen, to roles and to everyone, and writes the audit events", async () => {
+test("creates live grants to a citizen, to roles and to everyone, a history grant, and writes the audit events", async () => {
   const owner = await createCitizenActor("owner", OWNER_PERMISSIONS);
   const grantee = await createCitizenActor("grantee");
   const [pilotRole, medicRole] = await Promise.all(
@@ -60,7 +64,7 @@ test("creates a grant to a citizen, to roles and to everyone, and writes the aud
   const citizenGrant = await createShareGrant(context, owner, {
     grantee: { kind: GranteeKind.citizen, citizen_id: grantee.citizen!.id },
     capability_ids: capabilityIds,
-    operations: [GrantOperation.Read],
+    operation: GrantOperation.Read,
     validity: {
       kind: ShareGrantValidityKind.Preset,
       preset: GrantValidityPreset.OneHour,
@@ -72,7 +76,7 @@ test("creates a grant to a citizen, to roles and to everyone, and writes the aud
       role_ids: [pilotRole!.id, medicRole!.id, pilotRole!.id],
     },
     capability_ids: capabilityIds,
-    operations: [GrantOperation.Read],
+    operation: GrantOperation.Read,
     validity: {
       kind: ShareGrantValidityKind.Preset,
       preset: GrantValidityPreset.NoEnd,
@@ -82,7 +86,7 @@ test("creates a grant to a citizen, to roles and to everyone, and writes the aud
   const everyoneGrant = await createShareGrant(context, owner, {
     grantee: { kind: GranteeKind.everyone },
     capability_ids: capabilityIds,
-    operations: [GrantOperation.Read],
+    operation: GrantOperation.Read,
     validity: {
       kind: ShareGrantValidityKind.Custom,
       starts_at: TWO_HOURS_AGO,
@@ -90,9 +94,16 @@ test("creates a grant to a citizen, to roles and to everyone, and writes the aud
     },
   });
 
+  // A history grant is valid from its creation until the owner revokes it
+  const historyGrant = await createShareGrant(context, owner, {
+    grantee: { kind: GranteeKind.citizen, citizen_id: grantee.citizen!.id },
+    capability_ids: capabilityIds,
+    operation: GrantOperation.ReadHistory,
+  });
+
   const shared = {
     capabilityIds,
-    operations: [GrantOperation.Read],
+    operation: GrantOperation.Read,
     createdAt: expect.any(Date),
   };
   expect(citizenGrant).toEqual({
@@ -125,6 +136,17 @@ test("creates a grant to a citizen, to roles and to everyone, and writes the aud
     startsAt: TWO_HOURS_AGO,
     endsAt: IN_ONE_HOUR,
   });
+  expect(historyGrant).toEqual({
+    ...shared,
+    operation: GrantOperation.ReadHistory,
+    id: expect.any(String),
+    grantee: {
+      kind: GranteeKind.citizen,
+      citizen: { id: grantee.citizen!.id, handle: "grantee" },
+    },
+    startsAt: TEST_NOW,
+    endsAt: null,
+  });
 
   const createdEvent = (
     grantId: string,
@@ -135,6 +157,7 @@ test("creates a grant to a citizen, to roles and to everyone, and writes the aud
     },
     startsAt: Date,
     endsAt: Date | null,
+    operation = GrantOperation.Read,
   ) => ({
     type: AuditEventType.REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V2,
     data: {
@@ -142,7 +165,7 @@ test("creates a grant to a citizen, to roles and to everyone, and writes the aud
       ownerCitizenId: owner.citizen!.id,
       ...grantee,
       capabilityIds,
-      operations: [GrantOperation.Read],
+      operations: [operation],
       startsAt,
       endsAt,
     },
@@ -179,10 +202,21 @@ test("creates a grant to a citizen, to roles and to everyone, and writes the aud
       TWO_HOURS_AGO,
       IN_ONE_HOUR,
     ),
+    createdEvent(
+      historyGrant.id,
+      {
+        granteeKind: GranteeKind.citizen,
+        granteeCitizenId: grantee.citizen!.id,
+        granteeRoleIds: [],
+      },
+      TEST_NOW,
+      null,
+      GrantOperation.ReadHistory,
+    ),
   ]);
 });
 
-test("refuses a grant to the owner, a grant to a role that the owner cannot see, a grant without the permission, an ended validity and more active grants than the limit", async () => {
+test("refuses a grant to the owner, a grant to a role that the owner cannot see, a grant without the permission, an ended validity, a start before the live window and more active grants than the limit", async () => {
   const owner = await createCitizenActor("owner");
   const role = await prisma.role.create({ data: { name: "Pilots" } });
   const withoutPermission = await createCitizenActor("withoutPermission", [
@@ -193,7 +227,7 @@ test("refuses a grant to the owner, a grant to a role that the owner cannot see,
   const input: CreateShareGrantInput = {
     grantee: { kind: GranteeKind.everyone },
     capability_ids: [CapabilityId.LogEntries],
-    operations: [GrantOperation.Read],
+    operation: GrantOperation.Read,
     validity: {
       kind: ShareGrantValidityKind.Preset,
       preset: GrantValidityPreset.TwoHours,
@@ -231,6 +265,20 @@ test("refuses a grant to the owner, a grant to a role that the owner cannot see,
     }),
   ).rejects.toThrow(
     new ValidationError(ShareGrantErrorMessage.ValidityEndNotInFuture),
+  );
+  await expect(
+    createShareGrant(context, owner, {
+      ...input,
+      validity: {
+        kind: ShareGrantValidityKind.Custom,
+        starts_at: getTimeBeforeNow(
+          (LIVE_WINDOW_HOURS + 1) * HOUR_MILLISECONDS,
+        ),
+        ends_at: null,
+      },
+    }),
+  ).rejects.toThrow(
+    new ValidationError(ShareGrantErrorMessage.ValidityStartBeforeLiveWindow),
   );
   await expect(prisma.shareGrant.count()).resolves.toBe(0);
 
@@ -386,16 +434,20 @@ test("keeps a grant until its last role is deleted", async () => {
   });
 });
 
-test("lists the other owners that share with the viewer now, with their time ranges", async () => {
+test("lists the other owners that share with the viewer now, with their grants", async () => {
   const role = await prisma.role.create({ data: { name: "Pilots" } });
   const viewer = await createCitizenActor("viewer", VIEWER_PERMISSIONS, [
     role.id,
   ]);
-  const [citizenOwner, roleOwner, everyoneOwner, revokedOwner] =
+  const [citizenOwner, roleOwner, everyoneOwner, historyOwner, revokedOwner] =
     await Promise.all(
-      ["citizenOwner", "roleOwner", "everyoneOwner", "revokedOwner"].map(
-        (handle) => createCitizenActor(handle),
-      ),
+      [
+        "citizenOwner",
+        "roleOwner",
+        "everyoneOwner",
+        "historyOwner",
+        "revokedOwner",
+      ].map((handle) => createCitizenActor(handle)),
     );
   await createShareGrantRow(
     citizenOwner!.citizen!.id,
@@ -408,6 +460,11 @@ test("lists the other owners that share with the viewer now, with their time ran
     { startsAt: ONE_HOUR_AGO, endsAt: IN_ONE_HOUR },
   );
   await createShareGrantRow(everyoneOwner!.citizen!.id, EVERYONE_GRANTEE);
+  await createHistoryGrantRow(everyoneOwner!.citizen!.id, EVERYONE_GRANTEE);
+  await createHistoryGrantRow(
+    historyOwner!.citizen!.id,
+    toCitizenGrantee(viewer.citizen!.id),
+  );
   await createShareGrantRow(
     revokedOwner!.citizen!.id,
     toCitizenGrantee(viewer.citizen!.id),
@@ -415,36 +472,41 @@ test("lists the other owners that share with the viewer now, with their time ran
   );
   const { context } = createTestApplicationContext();
   const input = { capability_id: CapabilityId.LogEntries };
-
   await expect(listSharingOwners(context, viewer, input)).resolves.toEqual({
     owners: [
       {
         citizen: { id: citizenOwner!.citizen!.id, handle: "citizenOwner" },
-        visibleTimeRange: { start: TWO_HOURS_AGO, end: null },
+        liveTimeRange: { start: TWO_HOURS_AGO, end: null },
+        hasHistory: false,
       },
       {
         citizen: { id: everyoneOwner!.citizen!.id, handle: "everyoneOwner" },
-        visibleTimeRange: { start: ONE_HOUR_AGO, end: null },
+        liveTimeRange: { start: ONE_HOUR_AGO, end: null },
+        hasHistory: true,
+      },
+      {
+        citizen: { id: historyOwner!.citizen!.id, handle: "historyOwner" },
+        liveTimeRange: null,
+        hasHistory: true,
       },
       {
         citizen: { id: roleOwner!.citizen!.id, handle: "roleOwner" },
-        visibleTimeRange: { start: ONE_HOUR_AGO, end: IN_ONE_HOUR },
+        liveTimeRange: { start: ONE_HOUR_AGO, end: IN_ONE_HOUR },
+        hasHistory: false,
       },
     ],
     hasMoreOwners: false,
   });
 
-  const withoutConsumerPermission = createTestActor({
+  const withoutRemoteControlProgramUse = createTestActor({
     userId: viewer.userId,
     citizen: viewer.citizen,
-    permissionStrings: ["login;manage", "remoteControlProgram;use"],
+    permissionStrings: ["login;manage", "logAnalyzer;read"],
     roleIds: [role.id],
   });
   await expect(
-    listSharingOwners(context, withoutConsumerPermission, input),
+    listSharingOwners(context, withoutRemoteControlProgramUse, input),
   ).rejects.toThrow(
-    new ForbiddenError(
-      RemoteControlProgramErrorMessage.ConsumerPermissionMissing,
-    ),
+    new ForbiddenError(RemoteControlProgramErrorMessage.PermissionMissing),
   );
 });
