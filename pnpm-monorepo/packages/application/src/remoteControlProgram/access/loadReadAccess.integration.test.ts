@@ -223,7 +223,7 @@ test("gives the access of many viewers to one owner, with the current roles", as
   );
 });
 
-test("gives no access to a viewer who does not pass the clearance page or misses a permission of the capability", async () => {
+test("gives no access to a viewer who does not pass the clearance page or misses remoteControlProgram;use", async () => {
   const owner = await createClearedCitizen("owner");
   await createShareGrantRow(owner.id, EVERYONE_GRANTEE);
   const cleared = await createClearedCitizen("cleared");
@@ -287,7 +287,8 @@ test("gives no access to a viewer who does not pass the clearance page or misses
     Array.from(access).flatMap(([citizenId, { isGranted }]) =>
       isGranted ? [citizenId] : [],
     ),
-  ).toEqual([cleared.id]);
+    // The consumer checks its own permission, for example `logAnalyzer;read`
+  ).toEqual([cleared.id, withoutConsumerPermission!.id]);
 });
 
 test("lets admin mode replace the permissions of an admin, but never a grant", async () => {
