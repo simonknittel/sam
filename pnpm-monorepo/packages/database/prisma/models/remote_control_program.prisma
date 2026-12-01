@@ -5,11 +5,13 @@
 
 /// Who a grant gives access to. The domain gives this enum to the code as
 /// `GranteeKind` (`packages/domain/src/remoteControlProgram/grantAccess.ts`).
-/// "Event participants" comes in step 4 with a new value.
 enum ShareGrantGranteeKind {
   citizen
   role
   everyone
+  /// The active participants, the managers and the organizer of one event,
+  /// at the time of each access (decision 16)
+  event_participants
 }
 
 /// The kind of a runtime, also `runtime_kind` of the protocol. The domain
@@ -34,8 +36,9 @@ enum RemoteControlProgramRuntimeKind {
 /// `revokedAt`.
 ///
 /// `granteeKind` tells who the grantee is. A hand-written CHECK constraint
-/// (see the migration share_grant_grantee_roles) makes sure that a grant to a
-/// citizen has `granteeCitizenId`, and that no other grant has it. A second
+/// (see the migration share_grant_grantee_event) makes sure that a grant to a
+/// citizen has `granteeCitizenId`, a grant to the participants of an event
+/// has `granteeEventId`, and that no other grant has them. A second
 /// CHECK constraint (see the migration remote_control_program) makes sure
 /// that the end is after the start. Two more CHECK constraints (see the
 /// migration share_grant_kinds) make sure that a grant has exactly one
@@ -56,6 +59,12 @@ model ShareGrant {
   /// each access. A grant without a role gives no access: the roles were
   /// deleted.
   granteeRoles     ShareGrantGranteeRole[]
+  /// Only for the grantee kind "event_participants". The hard deletion of
+  /// the event (a Discord event that was cancelled on Discord) deletes the
+  /// grant, for the same reason as at `granteeCitizenId`. A soft-deleted
+  /// event gives no access.
+  granteeEventId   String?
+  granteeEvent     Event?                  @relation("shareGrantsOfEventParticipants", fields: [granteeEventId], references: [id], onDelete: Cascade)
   /// Values of `CapabilityId` of the domain, for example "log_entries". Text,
   /// not an enum of the database, thus a new capability needs no migration.
   /// An unknown value gives no access.
@@ -86,6 +95,8 @@ model ShareGrant {
   /// The grants that give a viewer access (see also `ShareGrantGranteeRole`)
   @@index([granteeCitizenId, revokedAt, endsAt])
   @@index([granteeKind, revokedAt, endsAt])
+  /// The grants that give the members of an event access
+  @@index([granteeEventId])
 }
 
 /// A role of a grant of the grantee kind "role"

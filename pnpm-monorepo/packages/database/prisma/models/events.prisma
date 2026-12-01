@@ -97,6 +97,8 @@ model Event {
   applications         EventApplication[]
   managers             Citizen[]          @relation("eventManagers")
   activities           EventActivity[]
+  /// The grants of the Remote Control Program to the members of this event
+  shareGrants          ShareGrant[]       @relation("shareGrantsOfEventParticipants")
 
   /// Set when the briefing root page's read scope first left MANAGERS.
   /// Guards the one-time "briefing published" notification.
@@ -400,6 +402,10 @@ model EventPosition {
   fontSize          String?
   backgroundColor   String?
   textColor         String?
+  /// While false, the lineup shows no Live-Status of the citizen of this
+  /// position (#2272). It applies only to this position, not to the child
+  /// positions.
+  showLiveStatus    Boolean                        @default(true)
 
   wikiReadScopePages WikiPage[] @relation("wikiReadScopePages")
   wikiEditScopePages WikiPage[] @relation("wikiEditScopePages")
