@@ -250,6 +250,7 @@ Decision 17 of the [architecture](./README.md#decisions) tells how each connecto
 - It removes each field that no permitted capability needs before the data leaves the machine (for example the wallet balance).
 - It triggers only the game actions of the catalog. It maps the status of the game to the result of the Remote Control Program: `OK` is `applied`, each other status is `failed` with the status as the reason.
 - It tries to connect 1 second after its start, and then in a cycle: after 1 minute, after 2 more minutes, then every 3 minutes. The end of a connection (for example when the game client quits) starts the cycle again.
+- When the frames stay byte-identical for 10 seconds (the main menu, see [Main menu and stop of the game](#main-menu-and-stop-of-the-game)), it gives no values until the first frame that differs. The connection stays open, and the values become stale (decision of the owner on 2026-12-01).
 
 ## Open questions
 
