@@ -1,4 +1,4 @@
-import { LOG_ANALYZER_HISTORY_MINIMUM_AGE_HOURS } from "@sam-monorepo/domain";
+import { LIVE_WINDOW_HOURS } from "@sam-monorepo/domain";
 
 /**
  * The texts of the Remote Control Program for the facts that the sharing
@@ -34,4 +34,20 @@ export const ACCESS_DENIED_TEXT =
 export const SESSION_EXPIRED_TEXT =
   "Deine Anmeldung bei SAM ist abgelaufen. Melde dich neu an.";
 
-export const LOG_ENTRIES_HISTORY_TEXT = `Einträge, die älter als ${LOG_ANALYZER_HISTORY_MINIMUM_AGE_HOURS} Stunden sind, können von allen gesehen werden, die in den entsprechenden Apps die Berechtigung dazu haben.`;
+/**
+ * The two kinds of grants (see "Remote access layer" of
+ * `docs/remote-control-program/README.md`). Admin mode does not replace a
+ * grant.
+ */
+export const GRANT_KINDS_TEXT = `Deine Daten der letzten ${LIVE_WINDOW_HOURS} Stunden sieht nur, wem du eine Live-Freigabe gibst. Ältere Daten sieht nur, wem du eine Verlaufsfreigabe gibst. Ohne Freigabe siehst nur du deine Daten.`;
+
+/** The history is private by default */
+export const PRIVATE_HISTORY_TEXT = `Ohne Verlaufsfreigabe sieht niemand außer dir deine Daten, die älter als ${LIVE_WINDOW_HOURS} Stunden sind.`;
+
+/**
+ * A history grant shows only the stored data. Only the game logs have an
+ * upload of older entries: the gRPC interface gives no older data. The text
+ * starts with "Sie", thus it follows a sentence about a history grant.
+ */
+export const HISTORY_UPLOADED_DATA_TEXT =
+  "Sie zeigt aber nur Daten, die hochgeladen wurden, während eine Runtime lief. Ältere Game Logs kannst du unter „Ältere Game Logs hochladen“ nachträglich hochladen, Vitalwerte, Schiffsstatus und Kontostand nicht.";

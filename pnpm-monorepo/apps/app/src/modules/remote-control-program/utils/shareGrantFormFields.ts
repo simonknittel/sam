@@ -6,11 +6,13 @@ import type { GrantValidityPreset } from "@sam-monorepo/domain";
  * case.
  */
 export enum ShareGrantFormField {
+  /** A `GrantOperation`: the kind of the grant */
+  Operation = "operation",
   GranteeKind = "grantee_kind",
   CitizenId = "citizen_id",
   RoleIds = "role_ids",
   CapabilityIds = "capability_ids",
-  /** A `ShareGrantValidityChoice` */
+  /** A `ShareGrantValidityChoice`. Only for a live grant. */
   Validity = "validity",
   /** A wall time in the time zone of the organization */
   StartsAt = "starts_at",

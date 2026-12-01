@@ -3,7 +3,9 @@
 import type { ReactNode } from "react";
 import { FaCheck } from "react-icons/fa6";
 import {
-  LOG_ENTRIES_HISTORY_TEXT,
+  GRANT_KINDS_TEXT,
+  HISTORY_UPLOADED_DATA_TEXT,
+  PRIVATE_HISTORY_TEXT,
   SELECT_LOG_FOLDER_TEXT,
 } from "../../utils/remoteControlProgramTexts";
 import { SharingPopoverSection } from "./SharingPopoverSection";
@@ -121,7 +123,7 @@ export const StartSection = ({ onOpenLocation }: Props) => {
           <li>Wähle aus, welche Daten hochgeladen werden sollen.</li>
           <li>
             Lege unter {renderTabLink({ tab: SharingPopoverTab.Grants })} fest,
-            wer deine Daten live sehen darf.
+            wer deine Daten sehen darf.
           </li>
         </ol>
       </div>
@@ -144,18 +146,20 @@ export const StartSection = ({ onOpenLocation }: Props) => {
 
         <SharingPopoverTopic title="Freigaben">
           <p>
-            Eine Freigabe legt fest, wer deine Daten live sehen darf: ein
-            bestimmter Citizen, alle mit bestimmten Rollen oder alle, die das
-            Remote Control Program nutzen. Unter{" "}
+            Eine Freigabe legt fest, wer deine Daten sehen darf: ein bestimmter
+            Citizen, alle mit bestimmten Rollen oder alle, die das Remote
+            Control Program nutzen. Unter{" "}
             {renderTabLink({ tab: SharingPopoverTab.Grants })} kannst du sie
-            erstellen, zeitlich begrenzen und jederzeit widerrufen.
+            erstellen und jederzeit widerrufen. {GRANT_KINDS_TEXT} Eine
+            Live-Freigabe kannst du auch zeitlich begrenzen.
           </p>
         </SharingPopoverTopic>
 
         <SharingPopoverTopic title="Ältere Daten">
           <p>
-            {LOG_ENTRIES_HISTORY_TEXT} Dafür brauchen sie keine Freigabe von
-            dir.
+            {PRIVATE_HISTORY_TEXT} Eine Verlaufsfreigabe gilt, bis du sie
+            widerrufst, auch für die Daten von vor der Freigabe.{" "}
+            {HISTORY_UPLOADED_DATA_TEXT}
           </p>
         </SharingPopoverTopic>
       </SharingPopoverTopicList>

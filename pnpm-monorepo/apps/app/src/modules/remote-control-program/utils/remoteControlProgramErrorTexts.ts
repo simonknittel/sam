@@ -6,6 +6,7 @@ import {
   RemoteControlProgramErrorMessage,
   ShareGrantErrorMessage,
 } from "@sam-monorepo/application";
+import { LIVE_WINDOW_HOURS } from "@sam-monorepo/domain";
 
 /**
  * The texts of the actions and the procedures of the sharing popover for
@@ -42,6 +43,7 @@ export const SHARE_GRANT_ERROR_TEXTS: ApplicationErrorTexts = {
     "Das Ende muss nach dem Start liegen.",
   [ShareGrantErrorMessage.ValidityEndNotInFuture]:
     "Das Ende muss in der Zukunft liegen.",
+  [ShareGrantErrorMessage.ValidityStartBeforeLiveWindow]: `Der Start darf höchstens ${LIVE_WINDOW_HOURS} Stunden in der Vergangenheit liegen. Ältere Daten gibst du mit einer Verlaufsfreigabe frei.`,
   [ShareGrantErrorMessage.TooManyActiveGrants]: `Du hast schon ${MAXIMUM_ACTIVE_SHARE_GRANTS_PER_OWNER} aktive Freigaben. Widerrufe zuerst eine Freigabe.`,
   [ShareGrantErrorMessage.GrantNotFound]: "Diese Freigabe gibt es nicht mehr.",
 };

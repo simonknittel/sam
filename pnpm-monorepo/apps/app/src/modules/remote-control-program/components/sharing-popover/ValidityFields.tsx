@@ -3,10 +3,13 @@
 import { DateTimeInput } from "@/modules/common/components/form/DateTimeInput";
 import { RadioGroup } from "@/modules/common/components/form/RadioGroup";
 import {
+  getLiveWindowStart,
   GrantValidityPreset,
   instantToWallTime,
+  LIVE_WINDOW_HOURS,
   ORGANIZATION_TIMEZONE,
 } from "@sam-monorepo/domain";
+import { useNow } from "next-intl";
 import { useState } from "react";
 import {
   CustomValidityChoice,
@@ -46,8 +49,27 @@ const VALIDITY_ITEMS: ValidityItem[] = [
 
 const VALIDITY_LABEL = "Wie lange?";
 
-/** The validity of a new grant: a preset, or a custom start and end */
+const MINUTE_MILLISECONDS = 60_000;
+
+/**
+ * The earliest custom start, as a wall time. The input has no seconds, thus
+ * the time rounds up to the next minute: then the earliest start is inside
+ * the live window (see `findGrantValidityProblem()`).
+ */
+const getEarliestStart = (now: Date) => {
+  const liveWindowStart = getLiveWindowStart(now).getTime();
+
+  return instantToWallTime(
+    new Date(
+      Math.ceil(liveWindowStart / MINUTE_MILLISECONDS) * MINUTE_MILLISECONDS,
+    ),
+    ORGANIZATION_TIMEZONE,
+  );
+};
+
+/** The validity of a new live grant: a preset, or a custom start and end */
 export const ValidityFields = () => {
+  const now = useNow({ updateInterval: MINUTE_MILLISECONDS });
   // The shortest preset is the default
   const [choice, setChoice] = useState<ShareGrantValidityChoice>(
     GrantValidityPreset.OneHour,
@@ -88,6 +110,8 @@ export const ValidityFields = () => {
                 name={ShareGrantFormField.StartsAt}
                 value={startsAt}
                 onChange={(event) => setStartsAt(event.target.value)}
+                min={getEarliestStart(now)}
+                hint={`Höchstens ${LIVE_WINDOW_HOURS} Stunden in der Vergangenheit.`}
                 required
               />
             </div>
@@ -106,8 +130,8 @@ export const ValidityFields = () => {
 
           <p className="text-xs text-white/40">
             Zeitzone: {ORGANIZATION_TIMEZONE}. Liegt der Start in der
-            Vergangenheit, gilt die Freigabe auch für Einträge, die seitdem
-            hochgeladen wurden.
+            Vergangenheit, gilt die Freigabe auch für deine Daten seit dem
+            Start.
           </p>
         </>
       )}

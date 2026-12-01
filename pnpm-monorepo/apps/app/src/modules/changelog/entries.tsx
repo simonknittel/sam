@@ -49,6 +49,7 @@ import image20261119EventApplications from "@/modules/changelog/assets/2026-11-1
 import image20261122TaskDetail from "@/modules/changelog/assets/2026-11-22-task-detail.png";
 import image20261124Connector from "@/modules/changelog/assets/2026-11-24-connector.png";
 import image20261124Grants from "@/modules/changelog/assets/2026-11-24-grants.png";
+import image20261201Grants from "@/modules/changelog/assets/2026-12-01-grants.png";
 import image20261124LogAnalyzer from "@/modules/changelog/assets/2026-11-24-log-analyzer.png";
 import {
   ChangelogImage,
@@ -57,10 +58,57 @@ import {
 import type { ChangelogEntry } from "@/modules/changelog/types";
 import { Link } from "@/modules/common/components/Link";
 import { SharingPopoverLink } from "@/modules/remote-control-program/components/sharing-popover/SharingPopoverLink";
+import { SharingPopoverTab } from "@/modules/remote-control-program/components/sharing-popover/SharingPopoverTab";
 import { AiFillAppstore } from "react-icons/ai";
 import { FaCopy } from "react-icons/fa";
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
+  {
+    key: "2026-12-01-live-freigaben-und-verlaufsfreigaben",
+    date: "2026-12-01",
+    title: "Live-Freigaben und Verlaufsfreigaben",
+    tags: ["Änderung", "Remote Control Program", "Log Analyzer"],
+    isTracked: true,
+    requiresAuth: { resource: "remoteControlProgram", action: "use" },
+    body: () => (
+      <>
+        <p>Im Remote Control Program gibt es jetzt zwei Arten von Freigaben:</p>
+
+        <ul className="flex list-disc flex-col gap-1 pl-5">
+          <li>
+            <strong>Live-Freigaben</strong> gelten für deine Daten der letzten 8
+            Stunden, auf Wunsch nur für eine bestimmte Zeit.
+          </li>
+          <li>
+            <strong>Verlaufsfreigaben</strong> gelten für alle älteren Daten,
+            auch für die von vor der Freigabe, bis du sie widerrufst. Sie
+            zeigen nur Daten, die hochgeladen wurden, während eine Runtime lief.
+            Ältere Game Logs kannst du nachträglich hochladen, Vitalwerte,
+            Schiffsstatus und Kontostand nicht.
+          </li>
+        </ul>
+
+        <Link href={image20261201Grants.src}>
+          <ChangelogImage src={image20261201Grants} alt="" isAboveTheFold />
+        </Link>
+
+        <p>
+          Ohne Verlaufsfreigabe sieht niemand außer dir deine Daten, die älter
+          als 8 Stunden sind. Bisher konnten alle mit der Berechtigung für den
+          Log Analyzer deine älteren Einträge sehen.
+        </p>
+
+        <p>
+          Alle bisherigen Freigaben wurden widerrufen. Erstelle unter{" "}
+          <SharingPopoverLink location={{ tab: SharingPopoverTab.Grants }}>
+            Freigaben
+          </SharingPopoverLink>{" "}
+          neue, wenn andere deine Daten weiterhin sehen sollen.
+        </p>
+      </>
+    ),
+  },
+
   {
     key: "2026-11-26-inbox-automatisch-oeffnen-abschaltbar",
     date: "2026-11-26",

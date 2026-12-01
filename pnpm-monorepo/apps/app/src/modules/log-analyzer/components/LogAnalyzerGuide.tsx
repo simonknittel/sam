@@ -5,15 +5,11 @@ import {
 } from "@/modules/common/components/Guide/GuideFeatureList";
 import { GuideHighlight } from "@/modules/common/components/Guide/GuideHighlight";
 import { GuideIntro } from "@/modules/common/components/Guide/GuideIntro";
-import {
-  GuideNote,
-  GuideNoteVariant,
-} from "@/modules/common/components/Guide/GuideNote";
-import { GuideNoteList } from "@/modules/common/components/Guide/GuideNoteList";
 import { GuideScreenshotFit } from "@/modules/common/components/Guide/GuideScreenshot";
 import { GuideSection } from "@/modules/common/components/Guide/GuideSection";
 import { UiLabel } from "@/modules/common/components/Guide/UiLabel";
-import { LOG_ENTRIES_HISTORY_TEXT } from "@/modules/remote-control-program/utils/remoteControlProgramTexts";
+import { PRIVATE_HISTORY_TEXT } from "@/modules/remote-control-program/utils/remoteControlProgramTexts";
+import { LIVE_WINDOW_HOURS } from "@sam-monorepo/domain";
 import {
   FaBolt,
   FaCalendarDays,
@@ -173,10 +169,10 @@ export const LogAnalyzerGuide = ({ className }: Props) => {
 
       <GuideSection
         heading="Was geteilt wird"
-        lead="Im Remote Control Program legst du fest, was hochgeladen wird und wer es live sehen darf."
+        lead="Im Remote Control Program legst du fest, was hochgeladen wird und wer es sehen darf."
       >
-        <GuideNoteList>
-          <GuideNote>
+        <div className="ml-4 flex flex-col gap-3 text-white/80">
+          <p>
             In der Spalte <UiLabel>Upload</UiLabel> zeigt{" "}
             <FaCloud
               role="img"
@@ -190,32 +186,42 @@ export const LogAnalyzerGuide = ({ className }: Props) => {
               className="inline-block align-[-0.125em]"
             />{" "}
             Einträge, die es nur auf deinem Computer gibt.
-          </GuideNote>
+          </p>
 
-          <GuideNote>
+          <p>
             Mit jedem Eintrag gehen auch das Environment und die Build-Nummer
             des Spiels aus seiner Log-Datei an SAM, zum Beispiel LIVE 13220821.
             Die Tabelle zeigt sie in der Spalte <UiLabel>Environment</UiLabel>.
             Bei älteren Einträgen ist die Spalte leer.
-          </GuideNote>
+          </p>
 
-          <GuideNote>
-            Wer deine Einträge live sehen darf, legst du unter{" "}
+          <p>
+            Wer deine Einträge sehen darf, legst du unter{" "}
             <UiLabel>Freigaben</UiLabel> fest: einzelne Citizens, Rollen oder
-            alle, auf Wunsch nur für eine bestimmte Zeit. Freigaben kannst du
-            jederzeit widerrufen.
-          </GuideNote>
+            alle. <UiLabel>Live-Freigaben</UiLabel> gelten für deine Einträge
+            der letzten {LIVE_WINDOW_HOURS} Stunden, auf Wunsch nur für eine
+            bestimmte Zeit. <UiLabel>Verlaufsfreigaben</UiLabel> gelten für alle
+            älteren Einträge, auch für die von vor der Freigabe. Freigaben
+            kannst du jederzeit widerrufen.
+          </p>
 
-          <GuideNote>
-            {LOG_ENTRIES_HISTORY_TEXT} Das gilt auch für Einträge, die du schon
-            vor dem Remote Control Program geteilt hast.
-          </GuideNote>
+          <p>
+            Eine Verlaufsfreigabe zeigt nur Einträge, die hochgeladen wurden,
+            während eine Runtime lief. Ältere Einträge kannst du unter{" "}
+            <UiLabel>Ältere Game Logs hochladen</UiLabel> nachträglich
+            hochladen.
+          </p>
 
-          <GuideNote variant={GuideNoteVariant.Warning}>
+          <p>
+            {PRIVATE_HISTORY_TEXT} Das gilt auch für Einträge, die du schon vor
+            dem Remote Control Program geteilt hast.
+          </p>
+
+          <p>
             Hochgeladene Einträge können nicht gelöscht werden. Wenn du einen
             Typ abwählst oder die Runtime stoppst, kommt aber nichts Neues dazu.
-          </GuideNote>
-        </GuideNoteList>
+          </p>
+        </div>
       </GuideSection>
     </Guide>
   );

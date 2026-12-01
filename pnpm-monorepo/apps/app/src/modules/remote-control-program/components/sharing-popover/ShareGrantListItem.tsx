@@ -14,7 +14,11 @@ import type {
   OwnShareGrant,
   ShareGrantGrantee,
 } from "@sam-monorepo/application";
-import { DELETED_CITIZEN_LABEL, GranteeKind } from "@sam-monorepo/domain";
+import {
+  DELETED_CITIZEN_LABEL,
+  GranteeKind,
+  GrantOperation,
+} from "@sam-monorepo/domain";
 import { FaBan, FaGlobe, FaUsers } from "react-icons/fa";
 import { revokeShareGrant } from "../../actions/revokeShareGrant";
 import { formatCapabilityLabels } from "./catalogTexts";
@@ -38,7 +42,7 @@ export const ShareGrantListItem = ({ grant, now }: Props) => {
         </p>
 
         <p className="text-xs text-neutral-500">
-          <ValidityText grant={grant} now={now} />
+          <TimeText grant={grant} now={now} />
         </p>
       </div>
 
@@ -92,12 +96,28 @@ const GranteeLabel = ({ grantee }: GranteeLabelProps) => {
   }
 };
 
-interface ValidityTextProps {
+interface TimeTextProps {
   readonly grant: OwnShareGrant;
   readonly now: Date;
 }
 
-const ValidityText = ({ grant, now }: ValidityTextProps) => {
+/** A history grant has no end, thus it has no remaining time */
+const TimeText = ({ grant, now }: TimeTextProps) => {
+  const { operation } = grant;
+
+  switch (operation) {
+    case GrantOperation.Read:
+      return <ValidityText grant={grant} now={now} />;
+
+    case GrantOperation.ReadHistory:
+      return `Erstellt am ${formatDate(grant.createdAt)} · ohne Ende`;
+
+    default:
+      throw new Error(`Unknown grant operation: ${operation satisfies never}`);
+  }
+};
+
+const ValidityText = ({ grant, now }: TimeTextProps) => {
   if (grant.startsAt > now)
     return grant.endsAt
       ? `Startet am ${formatDate(grant.startsAt)} · endet am ${formatDate(grant.endsAt)}`

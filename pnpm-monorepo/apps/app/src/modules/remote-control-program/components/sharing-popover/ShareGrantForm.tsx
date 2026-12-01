@@ -9,11 +9,17 @@ import {
   Button2Variant,
 } from "@/modules/common/components/Button2";
 import Note from "@/modules/common/components/Note";
-import { GranteeKind } from "@sam-monorepo/domain";
+import {
+  GranteeKind,
+  GrantOperation,
+  LIVE_WINDOW_HOURS,
+} from "@sam-monorepo/domain";
 import { useState, type FormEvent } from "react";
 import { FaShareNodes } from "react-icons/fa6";
 import { createShareGrant } from "../../actions/createShareGrant";
+import { HISTORY_UPLOADED_DATA_TEXT } from "../../utils/remoteControlProgramTexts";
 import { ShareGrantFormField } from "../../utils/shareGrantFormFields";
+import { SHARE_GRANT_KIND_TEXTS } from "../../utils/shareGrantKinds";
 import { CapabilityFields } from "./CapabilityFields";
 import { GranteeFields } from "./GranteeFields";
 import { useSharingPopoverAction } from "./useSharingPopoverQuery";
@@ -57,6 +63,8 @@ const findFormProblem = (formData: FormData): FormProblem | null => {
 
 interface Props {
   readonly id: string;
+  /** The kind of the new grant */
+  readonly operation: GrantOperation;
   readonly canChooseCitizen: boolean;
   readonly canChooseRole: boolean;
   /** After a new grant, and after "Abbrechen" */
@@ -64,11 +72,13 @@ interface Props {
 }
 
 /**
- * The form for a new grant. The fields keep their values after an error: the
- * form does not use `<form action>`, which React resets after the action.
+ * The form for a new grant of one kind. The fields keep their values after an
+ * error: the form does not use `<form action>`, which React resets after the
+ * action.
  */
 export const ShareGrantForm = ({
   id,
+  operation,
   canChooseCitizen,
   canChooseRole,
   onClose,
@@ -84,6 +94,7 @@ export const ShareGrantForm = ({
   const capabilitiesError = getProblemMessage(
     ShareGrantFormField.CapabilityIds,
   );
+  const texts = SHARE_GRANT_KIND_TEXTS[operation];
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     const newProblem = findFormProblem(new FormData(event.currentTarget));
@@ -101,10 +112,17 @@ export const ShareGrantForm = ({
     <form
       id={id}
       onSubmit={handleSubmit}
-      aria-label="Neue Freigabe"
+      aria-label={texts.newGrantLabel}
       className="flex flex-col gap-4 rounded-secondary border border-white/10 p-3"
     >
+      <input
+        type="hidden"
+        name={ShareGrantFormField.Operation}
+        value={operation}
+      />
+
       <GranteeFields
+        label={texts.granteeQuestion}
         canChooseCitizen={canChooseCitizen}
         canChooseRole={canChooseRole}
         citizenError={getProblemMessage(ShareGrantFormField.CitizenId)}
@@ -114,7 +132,7 @@ export const ShareGrantForm = ({
 
       <CapabilityFields />
 
-      <ValidityFields />
+      <KindFields operation={operation} />
 
       {capabilitiesError && (
         <div role="alert">
@@ -141,4 +159,28 @@ export const ShareGrantForm = ({
       </div>
     </form>
   );
+};
+
+interface KindFieldsProps {
+  readonly operation: GrantOperation;
+}
+
+/** A history grant has no validity: it is valid until the owner revokes it */
+const KindFields = ({ operation }: KindFieldsProps) => {
+  switch (operation) {
+    case GrantOperation.Read:
+      return <ValidityFields />;
+
+    case GrantOperation.ReadHistory:
+      return (
+        <p className="text-xs text-white/40">
+          Die Verlaufsfreigabe gilt für deine Daten, die älter als{" "}
+          {LIVE_WINDOW_HOURS} Stunden sind, auch für die von vor der Freigabe,
+          bis du sie widerrufst. {HISTORY_UPLOADED_DATA_TEXT}
+        </p>
+      );
+
+    default:
+      throw new Error(`Unknown grant operation: ${operation satisfies never}`);
+  }
 };

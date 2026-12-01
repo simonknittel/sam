@@ -37,9 +37,9 @@ const GRANTEE_KIND_ITEMS: GranteeKindItem[] = [
   },
 ];
 
-const GRANTEE_KIND_LABEL = "Mit wem möchtest du deine Live-Daten teilen?";
-
 interface Props {
+  /** The question above the grantee kinds */
+  readonly label: string;
   /** The citizen picker reads all citizens, which needs `citizen;read` */
   readonly canChooseCitizen: boolean;
   /** The owner can see at least one role */
@@ -53,6 +53,7 @@ interface Props {
 
 /** The grantee kind and the grantee of a new grant */
 export const GranteeFields = ({
+  label,
   canChooseCitizen,
   canChooseRole,
   citizenError,
@@ -72,11 +73,11 @@ export const GranteeFields = ({
   return (
     <div className="flex flex-col gap-3">
       <div>
-        <p className="mb-1">{GRANTEE_KIND_LABEL}</p>
+        <p className="mb-1">{label}</p>
 
         <RadioGroup
           name={ShareGrantFormField.GranteeKind}
-          label={GRANTEE_KIND_LABEL}
+          label={label}
           items={items}
           value={granteeKind}
           onChange={(value) => setGranteeKind(value as GranteeKind)}

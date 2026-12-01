@@ -88,6 +88,23 @@ const formatShareGrantGrantee = ({
   }
 };
 
+/** The kind of a grant (see "Remote access layer" of `docs/remote-control-program/README.md`) */
+const formatShareGrantOperation = (operation: GrantOperation) => {
+  switch (operation) {
+    case GrantOperation.Read:
+      return "live grant";
+
+    case GrantOperation.ReadHistory:
+      return "history grant";
+
+    default:
+      throw new Error(`Unknown grant operation: ${operation satisfies never}`);
+  }
+};
+
+const formatShareGrantOperations = (operations: readonly GrantOperation[]) =>
+  operations.map(formatShareGrantOperation).join(", ");
+
 const toReadMessage = (subject: string, data: { arguments: object }) =>
   `${subject}: ${JSON.stringify(data.arguments)}`;
 
@@ -3231,7 +3248,7 @@ export const AuditEventDefinitions: {
       endsAt: null,
     },
     message: (data) =>
-      `Citizen ${data.ownerCitizenId} shared ${data.capabilityIds.join(", ")} (${data.operations.join(", ")}) with ${formatShareGrantGrantee({ ...data, granteeRoleIds: [data.granteeRoleId] })} (grant ${data.grantId})`,
+      `Citizen ${data.ownerCitizenId} shared ${data.capabilityIds.join(", ")} (${formatShareGrantOperations(data.operations)}) with ${formatShareGrantGrantee({ ...data, granteeRoleIds: [data.granteeRoleId] })} (grant ${data.grantId})`,
   },
 
   [AuditEventType.REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V2]: {
@@ -3249,7 +3266,7 @@ export const AuditEventDefinitions: {
       endsAt: null,
     },
     message: (data) =>
-      `Citizen ${data.ownerCitizenId} shared ${data.capabilityIds.join(", ")} (${data.operations.join(", ")}) with ${formatShareGrantGrantee(data)} (grant ${data.grantId})`,
+      `Citizen ${data.ownerCitizenId} shared ${data.capabilityIds.join(", ")} (${formatShareGrantOperations(data.operations)}) with ${formatShareGrantGrantee(data)} (grant ${data.grantId})`,
   },
 
   [AuditEventType.REMOTE_CONTROL_PROGRAM_SHARE_GRANT_REVOKED]: {
