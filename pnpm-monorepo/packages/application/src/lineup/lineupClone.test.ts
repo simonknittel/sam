@@ -44,6 +44,7 @@ interface SourcePosition {
   fontSize: null;
   backgroundColor: null;
   textColor: null;
+  showLiveStatus: boolean;
   requiredVariants: never[];
   requiredRoles: never[];
   requiredRoleMatch: EventPositionRoleMatch;
@@ -61,6 +62,7 @@ const position = (
   fontSize: null,
   backgroundColor: null,
   textColor: null,
+  showLiveStatus: true,
   requiredVariants: [],
   requiredRoles: [],
   requiredRoleMatch: EventPositionRoleMatch.ANY,

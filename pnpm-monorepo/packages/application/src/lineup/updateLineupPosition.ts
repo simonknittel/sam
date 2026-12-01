@@ -41,7 +41,7 @@ export const updateLineupPosition = (
 
         await context.audit.create([
           {
-            type: AuditEventType.EVENT_TEMPLATE_POSITION_UPDATED,
+            type: AuditEventType.EVENT_TEMPLATE_POSITION_UPDATED_V2,
             data: { templateId: container.id, ...updatedPosition },
             createdById: actor.userId,
           },

@@ -54,6 +54,7 @@ const TEMPLATE_POSITION_SELECT = {
   fontSize: true,
   backgroundColor: true,
   textColor: true,
+  showLiveStatus: true,
   requiredVariants: REQUIRED_VARIANTS_SELECT,
   requiredRoles: REQUIRED_ROLES_SELECT,
 } as const satisfies Prisma.EventPositionSelect;

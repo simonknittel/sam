@@ -44,6 +44,7 @@ export const LINEUP_POSITION_SELECT = {
   fontSize: true,
   backgroundColor: true,
   textColor: true,
+  showLiveStatus: true,
 } as const satisfies Prisma.EventPositionSelect;
 
 export const findLineupPosition = async (
@@ -215,6 +216,7 @@ export const insertLineupPosition = async (
       fontSize: toStoredFontSize(fields.font_size),
       backgroundColor: fields.background_color,
       textColor: fields.text_color,
+      showLiveStatus: fields.show_live_status,
       /**
        * The number of positions in the container is at least as large as
        * the order of each sibling
@@ -253,6 +255,8 @@ export interface UpdatedLineupPosition {
   readonly newBackgroundColor: string | null;
   readonly previousTextColor: string | null;
   readonly newTextColor: string | null;
+  readonly previousShowLiveStatus: boolean;
+  readonly newShowLiveStatus: boolean;
 }
 
 const changedValue = <Value>(change: Value | undefined, current: Value) =>
@@ -263,7 +267,12 @@ export const writeLineupPositionChange = async (
   actor: Actor,
   position: Pick<
     EventPosition,
-    "id" | "name" | "fontSize" | "backgroundColor" | "textColor"
+    | "id"
+    | "name"
+    | "fontSize"
+    | "backgroundColor"
+    | "textColor"
+    | "showLiveStatus"
   >,
   change: PositionChange,
 ): Promise<UpdatedLineupPosition> => {
@@ -273,6 +282,7 @@ export const writeLineupPositionChange = async (
     fontSize: toStoredFontSize(change.font_size),
     backgroundColor: change.background_color,
     textColor: change.text_color,
+    showLiveStatus: change.show_live_status,
     requiredRoleMatch: change.required_role_match,
   };
 
@@ -334,6 +344,11 @@ export const writeLineupPositionChange = async (
       changedValue(change.background_color, position.backgroundColor) || null,
     previousTextColor: position.textColor || null,
     newTextColor: changedValue(change.text_color, position.textColor) || null,
+    previousShowLiveStatus: position.showLiveStatus,
+    newShowLiveStatus: changedValue(
+      change.show_live_status,
+      position.showLiveStatus,
+    ),
   };
 };
 

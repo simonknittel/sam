@@ -89,6 +89,12 @@ const positionFormatSchemas = {
     .describe("A color as #rrggbb, or null for the default color."),
 };
 
+const showLiveStatusSchema = z
+  .boolean()
+  .describe(
+    "Shows the Live-Status of the assigned citizen in the lineup. Only this position, not its children.",
+  );
+
 export const newPositionFieldsSchema = z.object({
   parent_position_id: idSchema
     .optional()
@@ -103,6 +109,7 @@ export const newPositionFieldsSchema = z.object({
     EventPositionRoleMatch.ANY,
   ),
   ...positionFormatSchemas,
+  show_live_status: showLiveStatusSchema.default(true),
 });
 
 export type NewPositionFields = z.infer<typeof newPositionFieldsSchema>;
@@ -122,6 +129,7 @@ export const positionChangeSchema = z.object({
     ),
   required_role_match: requiredRoleMatchSchema.optional(),
   ...positionFormatSchemas,
+  show_live_status: showLiveStatusSchema.optional(),
 });
 
 export type PositionChange = z.infer<typeof positionChangeSchema>;

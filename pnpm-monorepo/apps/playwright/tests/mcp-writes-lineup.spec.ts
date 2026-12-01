@@ -157,7 +157,7 @@ test.describe("the lineup write tools of the MCP server", () => {
 
     await expectAuditEvents(prisma, [
       "EVENT_POSITION_CREATED_V2",
-      "EVENT_POSITION_UPDATED_V2",
+      "EVENT_POSITION_UPDATED_V3",
       "EVENT_LINEUP_ORDER_CHANGED",
     ]);
     // The test creates five positions, thus the check above does not wait

@@ -722,7 +722,7 @@ test("a position requires all of its roles or one of them", async ({
 
   await expectAuditEvents(prisma, [
     "EVENT_POSITION_CREATED_V2",
-    "EVENT_POSITION_UPDATED_V2",
+    "EVENT_POSITION_UPDATED_V3",
   ]);
 });
 

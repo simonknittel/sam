@@ -14,6 +14,7 @@ export const CLONABLE_POSITION_SELECT = {
   fontSize: true,
   backgroundColor: true,
   textColor: true,
+  showLiveStatus: true,
   requiredVariants: {
     select: { variantId: true, order: true },
     orderBy: { order: "asc" },
@@ -39,6 +40,7 @@ interface ClonablePosition {
   readonly fontSize: EventPosition["fontSize"];
   readonly backgroundColor: EventPosition["backgroundColor"];
   readonly textColor: EventPosition["textColor"];
+  readonly showLiveStatus: EventPosition["showLiveStatus"];
   readonly requiredVariants: readonly {
     readonly variantId: string;
     readonly order: number;
@@ -81,6 +83,7 @@ export const clonePositions = async (
         fontSize: position.fontSize,
         backgroundColor: position.backgroundColor,
         textColor: position.textColor,
+        showLiveStatus: position.showLiveStatus,
         requiredRoleMatch: position.requiredRoleMatch,
         order: target.startOrder + index,
         ...(position.requiredVariants.length > 0
