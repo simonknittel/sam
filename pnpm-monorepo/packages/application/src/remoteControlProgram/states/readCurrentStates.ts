@@ -45,9 +45,9 @@ const getStateKey = (ownerCitizenId: string, capabilityId: StateCapabilityId) =>
  * Reads the snapshot of the current states of some owners for a consumer,
  * for example the lineup status: one entry for each owner and capability, in
  * the order of the input, and the time of SAM at the read. The access is
- * loaded again for each read (principle 5): the viewer is the owner, or a
- * valid grant of the owner gives the time of the observation of the value
- * (decision 30). Without access, the entry has no state and does not tell
+ * loaded again for each read (principle 5), with one query for the grants of
+ * all capabilities: the viewer is the owner, or a valid grant of the owner
+ * gives the time of the observation of the value (decision 30). Without access, the entry has no state and does not tell
  * whether a value exists.
  *
  * Of the values of the runtimes and the connectors of an owner, the newest
@@ -82,19 +82,13 @@ export const readCurrentStates = (
       "remote_control_program.capability_count": capabilityIds.length,
     });
 
-    const accessByCapability = new Map(
-      await Promise.all(
-        capabilityIds.map(async (capabilityId) => {
-          const { accessByOwnerCitizenId } = await loadReadAccessOfViewer(
-            context,
-            actor,
-            { capabilityId, ownerCitizenIds },
-          );
-          requireViewerReadAccess(accessByOwnerCitizenId);
-          return [capabilityId, accessByOwnerCitizenId] as const;
-        }),
-      ),
-    );
+    const { accessByCapabilityId: accessByCapability } =
+      await loadReadAccessOfViewer(context, actor, {
+        capabilityIds,
+        ownerCitizenIds,
+      });
+    for (const accessByOwnerCitizenId of accessByCapability.values())
+      requireViewerReadAccess(accessByOwnerCitizenId);
 
     const grantedFilters = capabilityIds.flatMap((capabilityId) => {
       const grantedOwnerIds = ownerCitizenIds.filter(

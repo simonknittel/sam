@@ -13,7 +13,7 @@ import type { Actor } from "../../actor.js";
 import type { ApplicationContext } from "../../context.js";
 import { idSchema } from "../../pagination.js";
 import { withSpan } from "../../withSpan.js";
-import { loadReadAccessOfViewer } from "../access/loadReadAccess.js";
+import { loadReadAccessOfViewerToCapability } from "../access/loadReadAccess.js";
 import { requireViewerReadAccess } from "../access/requireViewerReadAccess.js";
 import { createVisibleTimeFilters } from "../access/visibleTimeFilters.js";
 import {
@@ -109,7 +109,7 @@ export const readStateHistory = (
   input: ReadStateHistoryInput,
 ): Promise<ReadStateHistoryOutput> =>
   withSpan(context, "readStateHistory", async (span) => {
-    const { accessByOwnerCitizenId } = await loadReadAccessOfViewer(
+    const { accessByOwnerCitizenId } = await loadReadAccessOfViewerToCapability(
       context,
       actor,
       {

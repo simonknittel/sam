@@ -4,7 +4,7 @@ import * as z from "zod";
 import type { Actor } from "../../actor.js";
 import type { ApplicationContext } from "../../context.js";
 import { withSpan } from "../../withSpan.js";
-import { loadReadAccessOfViewer } from "../access/loadReadAccess.js";
+import { loadReadAccessOfViewerToCapability } from "../access/loadReadAccess.js";
 import { requireViewerReadAccess } from "../access/requireViewerReadAccess.js";
 import {
   createVisibleTimeFilters,
@@ -284,7 +284,7 @@ export const readFeedEntries = (
   input: ReadFeedEntriesInput,
 ): Promise<ReadFeedEntriesOutput> =>
   withSpan(context, "readFeedEntries", async () => {
-    const { accessByOwnerCitizenId } = await loadReadAccessOfViewer(
+    const { accessByOwnerCitizenId } = await loadReadAccessOfViewerToCapability(
       context,
       actor,
       { capabilityId: CapabilityId.LogEntries },

@@ -9,7 +9,7 @@ import type { Actor } from "../../actor.js";
 import type { CitizenReference } from "../../citizenReference.js";
 import type { ApplicationContext } from "../../context.js";
 import { withSpan } from "../../withSpan.js";
-import { loadReadAccessOfViewer } from "../access/loadReadAccess.js";
+import { loadReadAccessOfViewerToCapability } from "../access/loadReadAccess.js";
 import { requireViewerReadAccess } from "../access/requireViewerReadAccess.js";
 
 /**
@@ -59,11 +59,10 @@ export const listSharingOwners = (
   input: ListSharingOwnersInput,
 ): Promise<SharingOwners> =>
   withSpan(context, "listSharingOwners", async () => {
-    const { viewer, accessByOwnerCitizenId } = await loadReadAccessOfViewer(
-      context,
-      actor,
-      { capabilityId: input.capability_id },
-    );
+    const { viewer, accessByOwnerCitizenId } =
+      await loadReadAccessOfViewerToCapability(context, actor, {
+        capabilityId: input.capability_id,
+      });
     requireViewerReadAccess(accessByOwnerCitizenId);
 
     const grantsByOwnerCitizenId = new Map(

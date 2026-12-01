@@ -27,7 +27,7 @@ import {
   VIEWER_PERMISSIONS,
 } from "../../../test/remoteControlProgram.js";
 import {
-  loadReadAccessOfViewer,
+  loadReadAccessOfViewerToCapability,
   loadReadAccessToOwner,
   type WatchingCitizen,
 } from "./loadReadAccess.js";
@@ -121,7 +121,7 @@ test("gives one viewer the own entries and the entries of the owners with a vali
   });
   const { context } = createTestApplicationContext();
 
-  const access = await loadReadAccessOfViewer(context, viewer, {
+  const access = await loadReadAccessOfViewerToCapability(context, viewer, {
     capabilityId: CapabilityId.LogEntries,
   });
 
@@ -148,7 +148,7 @@ test("gives one viewer the own entries and the entries of the owners with a vali
     },
   });
 
-  const requested = await loadReadAccessOfViewer(context, viewer, {
+  const requested = await loadReadAccessOfViewerToCapability(context, viewer, {
     capabilityId: CapabilityId.LogEntries,
     ownerCitizenIds: [
       citizens.revokedGrantOwner.id,
@@ -334,10 +334,14 @@ test("lets admin mode replace the permissions of an admin, but never a grant", a
       }),
     );
 
-  const accessOfAdmin = await loadReadAccessOfViewer(context, adminActor, {
-    capabilityId: CapabilityId.LogEntries,
-    ownerCitizenIds: [owner.id, everyoneGrantOwner.id],
-  });
+  const accessOfAdmin = await loadReadAccessOfViewerToCapability(
+    context,
+    adminActor,
+    {
+      capabilityId: CapabilityId.LogEntries,
+      ownerCitizenIds: [owner.id, everyoneGrantOwner.id],
+    },
+  );
   expect(Object.fromEntries(accessOfAdmin.accessByOwnerCitizenId)).toEqual({
     [owner.id]: noGrant,
     [everyoneGrantOwner.id]: granted,
@@ -441,22 +445,23 @@ test("gives the members of an event the live data of a grant to the event partic
   const loadAccess = async () => {
     const accessOfViewers = await Promise.all(
       viewers.map(async (viewer) => {
-        const { accessByOwnerCitizenId } = await loadReadAccessOfViewer(
-          context,
-          createTestActor({
-            userId: viewer.userId!,
-            citizen: viewer,
-            permissionStrings: VIEWER_PERMISSIONS,
-            discordUserId:
-              viewer.id === discordParticipant.id
-                ? "discord-participant"
-                : null,
-          }),
-          {
-            capabilityId: CapabilityId.LogEntries,
-            ownerCitizenIds: [owner.id],
-          },
-        );
+        const { accessByOwnerCitizenId } =
+          await loadReadAccessOfViewerToCapability(
+            context,
+            createTestActor({
+              userId: viewer.userId!,
+              citizen: viewer,
+              permissionStrings: VIEWER_PERMISSIONS,
+              discordUserId:
+                viewer.id === discordParticipant.id
+                  ? "discord-participant"
+                  : null,
+            }),
+            {
+              capabilityId: CapabilityId.LogEntries,
+              ownerCitizenIds: [owner.id],
+            },
+          );
 
         return [viewer.id, accessByOwnerCitizenId.get(owner.id)] as const;
       }),

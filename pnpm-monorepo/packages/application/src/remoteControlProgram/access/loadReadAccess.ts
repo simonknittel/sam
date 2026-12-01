@@ -52,10 +52,11 @@ const toViewer = (
 });
 
 export interface ViewerReadAccessInput {
-  readonly capabilityId: CapabilityId;
+  readonly capabilityIds: readonly CapabilityId[];
   /**
    * The owners that the viewer wants to read. Without the list: the viewer
-   * and all owners with a valid grant for the viewer.
+   * and all owners with a valid grant for the viewer for one of the
+   * capabilities.
    */
   readonly ownerCitizenIds?: readonly string[];
 }
@@ -64,20 +65,23 @@ export interface ViewerReadAccess {
   readonly isProgramTurnedOff: boolean;
   readonly viewer: RemoteControlProgramViewer;
   /**
-   * The access of the viewer to each owner: with `ownerCitizenIds`, one value
-   * for each of them. Without it, the viewer and the owners with a valid
-   * grant. A refused access tells the reason.
+   * The access of the viewer to each owner, for each capability: with
+   * `ownerCitizenIds`, one value for each of them. Without it, the viewer and
+   * the owners with a valid grant. A refused access tells the reason.
    */
-  readonly accessByOwnerCitizenId: ReadonlyMap<string, EffectiveReadAccess>;
+  readonly accessByCapabilityId: ReadonlyMap<
+    CapabilityId,
+    ReadonlyMap<string, EffectiveReadAccess>
+  >;
 }
 
 /**
- * The access of one viewer (the actor) to the entries of one capability of
- * many owners, for the reads of the feeds. Admin mode replaces the
+ * The access of one viewer (the actor) to the data of some capabilities of
+ * many owners, for the reads of the consumers. Admin mode replaces the
  * permissions, but not a grant (see `remoteControlProgramPermissions.ts`). The
  * rows of deleted owners give no grant. One query for the grants of all
- * grantee kinds: a relation filter matches the grants to the members of an
- * event.
+ * capabilities and all grantee kinds: a relation filter matches the grants
+ * to the members of an event.
  *
  * @throws ForbiddenError for the errors of
  * `requireRemoteControlProgramCitizen()`: no citizen, or an admin who assumes
@@ -86,7 +90,7 @@ export interface ViewerReadAccess {
 export const loadReadAccessOfViewer = (
   context: ApplicationContext,
   actor: Actor,
-  { capabilityId, ownerCitizenIds }: ViewerReadAccessInput,
+  { capabilityIds, ownerCitizenIds }: ViewerReadAccessInput,
 ): Promise<ViewerReadAccess> =>
   withSpan(context, "loadReadAccessOfViewer", async () => {
     const citizen = requireRemoteControlProgramCitizen(actor);
@@ -97,7 +101,7 @@ export const loadReadAccessOfViewer = (
       context.prisma.shareGrant.findMany({
         where: {
           AND: [
-            createReadableGrantWhere([capabilityId], now),
+            createReadableGrantWhere(capabilityIds, now),
             ownerCitizenIds ? { ownerId: { in: [...ownerCitizenIds] } } : {},
             {
               OR: [
@@ -141,21 +145,53 @@ export const loadReadAccessOfViewer = (
     return {
       isProgramTurnedOff,
       viewer,
-      accessByOwnerCitizenId: new Map(
-        Array.from(owners, (ownerCitizenId) => [
-          ownerCitizenId,
-          getEffectiveReadAccess({
-            isProgramTurnedOff,
-            viewer,
-            ownerCitizenId,
-            capabilityId,
-            grants: grantsByOwnerCitizenId.get(ownerCitizenId) ?? [],
-            now,
-          }),
+      accessByCapabilityId: new Map(
+        capabilityIds.map((capabilityId) => [
+          capabilityId,
+          new Map(
+            Array.from(owners, (ownerCitizenId) => [
+              ownerCitizenId,
+              getEffectiveReadAccess({
+                isProgramTurnedOff,
+                viewer,
+                ownerCitizenId,
+                capabilityId,
+                grants: grantsByOwnerCitizenId.get(ownerCitizenId) ?? [],
+                now,
+              }),
+            ]),
+          ),
         ]),
       ),
     };
   });
+
+/**
+ * `loadReadAccessOfViewer()` for one capability, for example for the reads
+ * of a feed: the access of the viewer to each owner
+ */
+export const loadReadAccessOfViewerToCapability = async (
+  context: ApplicationContext,
+  actor: Actor,
+  {
+    capabilityId,
+    ownerCitizenIds,
+  }: {
+    readonly capabilityId: CapabilityId;
+    readonly ownerCitizenIds?: readonly string[];
+  },
+) => {
+  const { viewer, accessByCapabilityId } = await loadReadAccessOfViewer(
+    context,
+    actor,
+    { capabilityIds: [capabilityId], ownerCitizenIds },
+  );
+  const accessByOwnerCitizenId = accessByCapabilityId.get(capabilityId);
+  if (!accessByOwnerCitizenId)
+    throw new Error("The access to the capability is missing");
+
+  return { viewer, accessByOwnerCitizenId };
+};
 
 export interface WatchingCitizen {
   readonly citizenId: string;
