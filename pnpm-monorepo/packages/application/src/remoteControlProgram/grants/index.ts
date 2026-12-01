@@ -25,6 +25,10 @@ export {
   type OwnShareGrants,
 } from "./listOwnShareGrants.js";
 export {
+  listShareableEvents,
+  type ShareableEvents,
+} from "./listShareableEvents.js";
+export {
   listSharingOwners,
   type SharingOwner,
   type SharingOwners,
@@ -32,6 +36,7 @@ export {
 export {
   MAXIMUM_ACTIVE_SHARE_GRANTS_PER_OWNER,
   type OwnShareGrant,
+  type ShareGrantEvent,
   type ShareGrantGrantee,
   type ShareGrantRole,
 } from "./ownShareGrant.js";

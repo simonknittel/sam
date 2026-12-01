@@ -1,4 +1,5 @@
 import { prisma } from "@sam-monorepo/database";
+import { EventSource } from "@sam-monorepo/database/browser";
 import {
   CapabilityId,
   GranteeKind,
@@ -17,6 +18,7 @@ import {
 import { truncateAllTables } from "../../../test/database.js";
 import {
   createClearedCitizen,
+  createHistoryGrantRow,
   createShareGrantRow,
   EVERYONE_GRANTEE,
   IN_ONE_HOUR,
@@ -351,4 +353,147 @@ test("lets admin mode replace the permissions of an admin, but never a grant", a
   await expect(
     loadAccessOfViewers(everyoneGrantOwner.id, false),
   ).resolves.toEqual({ [admin.id]: noPermission, [member.id]: noPermission });
+});
+
+/**
+ * The members of an event: an organizer, a manager, an active participant
+ * and a participation from Discord without a citizen. A citizen who
+ * cancelled, a citizen with `event;manage` and an outsider are no members.
+ */
+const createEventWithMembers = async () => {
+  const [organizer, manager, participant, discordParticipant] =
+    await Promise.all(
+      ["organizer", "manager", "participant", "discordParticipant"].map(
+        (handle) => createClearedCitizen(handle),
+      ),
+    );
+  const [cancelledParticipant, eventManager, outsider] = await Promise.all([
+    createClearedCitizen("cancelledParticipant"),
+    createClearedCitizen("eventManager", [
+      ...VIEWER_PERMISSIONS,
+      "event;manage",
+    ]),
+    createClearedCitizen("outsider"),
+  ]);
+  // The relay reads the Discord id from the account of the user
+  await prisma.account.create({
+    data: {
+      userId: discordParticipant!.userId!,
+      type: "oauth",
+      provider: "discord",
+      providerAccountId: "discord-participant",
+    },
+  });
+  const event = await prisma.event.create({
+    data: {
+      source: EventSource.APP,
+      name: "Operation",
+      startTime: TEST_NOW,
+      createdById: organizer!.id,
+      managers: { connect: { id: manager!.id } },
+      participants: {
+        create: [
+          { source: EventSource.APP, citizenId: participant!.id },
+          {
+            source: EventSource.APP,
+            citizenId: cancelledParticipant.id,
+            cancelledAt: ONE_HOUR_AGO,
+          },
+          {
+            source: EventSource.DISCORD,
+            discordUserId: "discord-participant",
+          },
+        ],
+      },
+    },
+  });
+
+  return {
+    event,
+    members: [organizer!, manager!, participant!, discordParticipant!],
+    participant: participant!,
+    discordParticipant: discordParticipant!,
+    noMembers: [cancelledParticipant, eventManager, outsider],
+  };
+};
+
+test("gives the members of an event the live data of a grant to the event participants, at the time of each access, through both paths", async () => {
+  const owner = await createClearedCitizen("owner");
+  const { event, members, participant, discordParticipant, noMembers } =
+    await createEventWithMembers();
+  const eventGrantee = {
+    granteeKind: GranteeKind.event_participants,
+    granteeEventId: event.id,
+  } as const;
+  await createShareGrantRow(owner.id, eventGrantee);
+  // The members of an event get only live grants
+  await createHistoryGrantRow(owner.id, eventGrantee);
+  const { context } = createTestApplicationContext();
+  const viewers = [...members, ...noMembers];
+  const granted = {
+    isGranted: true,
+    liveTimeRange: { start: ONE_HOUR_AGO, end: null },
+    hasHistory: false,
+  };
+  const noGrant = { isGranted: false, refusal: ReadAccessRefusal.NoValidGrant };
+
+  /** The access through the read of the app and through the relay */
+  const loadAccess = async () => {
+    const accessOfViewers = await Promise.all(
+      viewers.map(async (viewer) => {
+        const { accessByOwnerCitizenId } = await loadReadAccessOfViewer(
+          context,
+          createTestActor({
+            userId: viewer.userId!,
+            citizen: viewer,
+            permissionStrings: VIEWER_PERMISSIONS,
+            discordUserId:
+              viewer.id === discordParticipant.id
+                ? "discord-participant"
+                : null,
+          }),
+          {
+            capabilityId: CapabilityId.LogEntries,
+            ownerCitizenIds: [owner.id],
+          },
+        );
+
+        return [viewer.id, accessByOwnerCitizenId.get(owner.id)] as const;
+      }),
+    );
+    const accessToOwner = await loadAccessToOwner(context, {
+      ownerCitizenId: owner.id,
+      capabilityId: CapabilityId.LogEntries,
+      viewers: viewers.map(({ id }) => ({ citizenId: id, adminMode: false })),
+    });
+    expect(Object.fromEntries(accessToOwner)).toEqual(
+      Object.fromEntries(accessOfViewers),
+    );
+
+    return Object.fromEntries(accessOfViewers);
+  };
+
+  await expect(loadAccess()).resolves.toEqual({
+    ...Object.fromEntries(members.map(({ id }) => [id, granted])),
+    ...Object.fromEntries(noMembers.map(({ id }) => [id, noGrant])),
+  });
+
+  // The membership counts at the time of each access
+  await prisma.eventParticipant.updateMany({
+    where: { eventId: event.id, citizenId: participant.id },
+    data: { cancelledAt: TEST_NOW },
+  });
+  await expect(loadAccess()).resolves.toMatchObject({
+    [participant.id]: noGrant,
+    [discordParticipant.id]: granted,
+  });
+
+  // A deleted event gives no access
+  await prisma.event.update({
+    where: { id: event.id },
+    data: { deletedAt: TEST_NOW },
+  });
+  await expect(loadAccess()).resolves.toEqual(
+    Object.fromEntries(viewers.map(({ id }) => [id, noGrant])),
+  );
 });

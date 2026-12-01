@@ -109,6 +109,8 @@ interface TestActorOptions {
   readonly adminMode?: boolean;
   /** An admin with this user id assumes the actor */
   readonly assumedByAdminId?: string | null;
+  /** The Discord id of the user */
+  readonly discordUserId?: string | null;
 }
 
 export const createTestActor = ({
@@ -119,6 +121,7 @@ export const createTestActor = ({
   admin = false,
   adminMode = false,
   assumedByAdminId = null,
+  discordUserId = null,
 }: TestActorOptions): Actor =>
   createActor({
     userId,
@@ -126,7 +129,7 @@ export const createTestActor = ({
     emailConfirmedAt: TEST_NOW,
     citizen,
     roleIds: new Set(roleIds),
-    discordUserId: null,
+    discordUserId,
     discordTwoFactorEnabled: true,
     permissionSets: permissionStrings.map(
       transformPermissionStringToPermissionSet,

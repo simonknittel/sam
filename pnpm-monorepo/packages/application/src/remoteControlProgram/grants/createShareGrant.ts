@@ -3,14 +3,17 @@ import {
   CAPABILITY_CATALOG,
   CapabilityId,
   findGrantValidityProblem,
+  getEventEndTime,
   getGrantValidityOfPreset,
   GranteeKind,
   GrantOperation,
   GrantValidityPreset,
   GrantValidityProblem,
+  isHistoryGranteeKind,
   LIVE_WINDOW_HOURS,
   lockCitizen,
   MAXIMUM_GRANTEE_ROLES,
+  type GrantEventTimes,
   type GrantValidity,
 } from "@sam-monorepo/domain";
 import * as z from "zod";
@@ -26,6 +29,7 @@ import { requireVisibleRoles } from "../../roles/roleVisibility.js";
 import { requireActiveCitizens } from "../../spynet/requireActiveCitizens.js";
 import { withSpan } from "../../withSpan.js";
 import { requireRemoteControlProgramUse } from "../access/remoteControlProgramPermissions.js";
+import { createShareableEventWhere } from "./listShareableEvents.js";
 import {
   createActiveOwnShareGrantWhere,
   MAXIMUM_ACTIVE_SHARE_GRANTS_PER_OWNER,
@@ -45,7 +49,11 @@ export enum ShareGrantValidityKind {
 const validitySchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal(ShareGrantValidityKind.Preset),
-    preset: z.enum(GrantValidityPreset),
+    preset: z
+      .enum(GrantValidityPreset)
+      .describe(
+        `${GrantValidityPreset.EventEnd}: until the end of the event of the grantee kind event_participants, at the time of the creation`,
+      ),
   }),
   z.object({
     kind: z.literal(ShareGrantValidityKind.Custom),
@@ -69,9 +77,13 @@ const grantShape = {
         role_ids: z.array(idSchema).min(1).max(MAXIMUM_GRANTEE_ROLES),
       }),
       z.object({ kind: z.literal(GranteeKind.everyone) }),
+      z.object({
+        kind: z.literal(GranteeKind.event_participants),
+        event_id: idSchema,
+      }),
     ])
     .describe(
-      "citizen: one citizen. role: all citizens with at least one of the roles at the time of each access. everyone: all citizens who can use the Remote Control Program.",
+      "citizen: one citizen. role: all citizens with at least one of the roles at the time of each access. everyone: all citizens who can use the Remote Control Program. event_participants: the active participants, the managers and the organizer of one event of the owner that did not end, at the time of each access. Only for a live grant.",
     ),
   capability_ids: z
     .array(z.enum(CapabilityId))
@@ -120,10 +132,16 @@ const VALIDITY_PROBLEM_MESSAGES: Readonly<
 const toLiveGrantValidity = (
   validity: z.output<typeof validitySchema>,
   now: Date,
+  granteeEvent: GrantEventTimes | null,
 ): GrantValidity => {
   switch (validity.kind) {
     case ShareGrantValidityKind.Preset:
-      return getGrantValidityOfPreset(validity.preset, now);
+      if (validity.preset === GrantValidityPreset.EventEnd && !granteeEvent)
+        throw new ValidationError(
+          ShareGrantErrorMessage.ValidityPresetNeedsEvent,
+        );
+
+      return getGrantValidityOfPreset(validity.preset, now, granteeEvent);
 
     case ShareGrantValidityKind.Custom: {
       const customValidity = {
@@ -142,18 +160,54 @@ const toLiveGrantValidity = (
   }
 };
 
+interface GranteeEvent extends GrantEventTimes {
+  readonly id: string;
+}
+
 interface Grantee {
   /** Null for the other grantee kinds (see the CHECK constraint) */
   readonly granteeCitizenId: string | null;
   /** Empty for the other grantee kinds */
   readonly granteeRoleIds: string[];
+  /** Null for the other grantee kinds (see the CHECK constraint) */
+  readonly granteeEvent: GranteeEvent | null;
 }
+
+const NO_GRANTEE: Grantee = {
+  granteeCitizenId: null,
+  granteeRoleIds: [],
+  granteeEvent: null,
+};
+
+/** The same events as `listShareableEvents()` */
+const requireShareableEvent = async (
+  context: ApplicationContext,
+  actor: Actor,
+  ownerCitizenId: string,
+  eventId: string,
+  now: Date,
+): Promise<GranteeEvent> => {
+  const shareableEventWhere = createShareableEventWhere(actor, ownerCitizenId);
+  const event =
+    shareableEventWhere &&
+    (await context.prisma.event.findFirst({
+      where: { AND: [{ id: eventId }, shareableEventWhere] },
+      select: { id: true, startTime: true, endTime: true },
+    }));
+  if (!event)
+    throw new ValidationError(ShareGrantErrorMessage.GranteeEventNotFound);
+  if (getEventEndTime(event) <= now)
+    throw new ValidationError(ShareGrantErrorMessage.GranteeEventEnded);
+
+  return event;
+};
 
 const toGrantee = async (
   context: ApplicationContext,
   actor: Actor,
   ownerCitizenId: string,
   grantee: CreateShareGrantInput["grantee"],
+  now: Date,
 ): Promise<Grantee> => {
   switch (grantee.kind) {
     case GranteeKind.citizen:
@@ -165,7 +219,7 @@ const toGrantee = async (
         [grantee.citizen_id],
         ShareGrantErrorMessage.GranteeCitizenNotFound,
       );
-      return { granteeCitizenId: grantee.citizen_id, granteeRoleIds: [] };
+      return { ...NO_GRANTEE, granteeCitizenId: grantee.citizen_id };
 
     case GranteeKind.role:
       // The same choices as the role pickers of the other forms
@@ -175,13 +229,22 @@ const toGrantee = async (
         grantee.role_ids,
         ShareGrantErrorMessage.GranteeRoleNotFound,
       );
-      return {
-        granteeCitizenId: null,
-        granteeRoleIds: [...new Set(grantee.role_ids)],
-      };
+      return { ...NO_GRANTEE, granteeRoleIds: [...new Set(grantee.role_ids)] };
 
     case GranteeKind.everyone:
-      return { granteeCitizenId: null, granteeRoleIds: [] };
+      return NO_GRANTEE;
+
+    case GranteeKind.event_participants:
+      return {
+        ...NO_GRANTEE,
+        granteeEvent: await requireShareableEvent(
+          context,
+          actor,
+          ownerCitizenId,
+          grantee.event_id,
+          now,
+        ),
+      };
 
     default:
       throw new Error(`Unknown grantee kind: ${grantee satisfies never}`);
@@ -192,10 +255,11 @@ const toGrantee = async (
 const toGrantValidity = (
   input: CreateShareGrantInput,
   now: Date,
+  granteeEvent: GrantEventTimes | null,
 ): GrantValidity => {
   switch (input.operation) {
     case GrantOperation.Read:
-      return toLiveGrantValidity(input.validity, now);
+      return toLiveGrantValidity(input.validity, now, granteeEvent);
 
     case GrantOperation.ReadHistory:
       return { startsAt: now, endsAt: null };
@@ -209,14 +273,19 @@ const toGrantValidity = (
  * The owner (the actor) shares capabilities with a grantee (see "Remote
  * access layer" of `docs/remote-control-program/README.md`): a live grant or
  * a history grant (decision 30). A preset starts now. A custom validity of a
- * live grant can start in the past, inside the live window (decision 8).
- * Writes `REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V2`.
+ * live grant can start in the past, inside the live window (decision 8). The
+ * event of the grantee kind "event_participants" is an event of
+ * `createShareableEventWhere()` that did not end, and the end of the preset
+ * until the end of the event is a copy of the end of the event. Writes
+ * `REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V3`.
  *
  * @throws ForbiddenError without `remoteControlProgram;use` or a citizen, or
  * for an admin who assumes the user (`RemoteControlProgramErrorMessage`)
  * @throws ValidationError with a `ShareGrantErrorMessage`: the grantee is
  * the owner, the citizen does not exist or is deleted, a role does not
- * exist or the owner cannot see it, or the custom validity is not valid
+ * exist or the owner cannot see it, the event is not an event of the owner
+ * or ended, a history grant to the members of an event, the preset until the
+ * end of the event without an event, or the custom validity is not valid
  * @throws ConflictError when the owner has
  * `MAXIMUM_ACTIVE_SHARE_GRANTS_PER_OWNER` active grants
  * (`ShareGrantErrorMessage.TooManyActiveGrants`)
@@ -229,14 +298,23 @@ export const createShareGrant = (
   withSpan(context, "createShareGrant", async () => {
     const citizen = requireRemoteControlProgramUse(actor);
     const now = context.now();
+    if (
+      input.operation === GrantOperation.ReadHistory &&
+      !isHistoryGranteeKind(input.grantee.kind)
+    )
+      throw new ValidationError(
+        ShareGrantErrorMessage.GranteeKindNeedsLiveGrant,
+      );
 
-    const validity = toGrantValidity(input, now);
-    const { granteeCitizenId, granteeRoleIds } = await toGrantee(
+    const { granteeCitizenId, granteeRoleIds, granteeEvent } = await toGrantee(
       context,
       actor,
       citizen.id,
       input.grantee,
+      now,
     );
+    const granteeEventId = granteeEvent?.id ?? null;
+    const validity = toGrantValidity(input, now, granteeEvent);
     const capabilityIds = [...new Set(input.capability_ids)];
     const operations = [input.operation];
 
@@ -258,6 +336,7 @@ export const createShareGrant = (
           granteeRoles: {
             create: granteeRoleIds.map((roleId) => ({ roleId })),
           },
+          granteeEventId,
           capabilityIds,
           operations,
           startsAt: validity.startsAt,
@@ -269,13 +348,14 @@ export const createShareGrant = (
 
     await context.audit.create([
       {
-        type: AuditEventType.REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V2,
+        type: AuditEventType.REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V3,
         data: {
           grantId: grant.id,
           ownerCitizenId: citizen.id,
           granteeKind: input.grantee.kind,
           granteeCitizenId,
           granteeRoleIds,
+          granteeEventId,
           capabilityIds,
           operations,
           startsAt: validity.startsAt,

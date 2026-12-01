@@ -37,3 +37,33 @@ export const buildParticipantCitizenWhere = (
     ],
   } satisfies Prisma.CitizenWhereInput;
 };
+
+export interface ParticipationCitizen {
+  readonly citizenId: string;
+  /** The Discord id of the user of the citizen. Null without Discord. */
+  readonly discordUserId: string | null;
+}
+
+/**
+ * The active participations of the citizens: the reverse of
+ * `buildParticipantCitizenWhere()`. A participation from Discord without a
+ * citizen matches the Discord id. The caller gives only citizens that are not
+ * deleted.
+ */
+export const buildActiveParticipationWhere = (
+  citizens: readonly ParticipationCitizen[],
+) =>
+  ({
+    cancelledAt: null,
+    OR: [
+      { citizenId: { in: citizens.map(({ citizenId }) => citizenId) } },
+      {
+        citizenId: null,
+        discordUserId: {
+          in: citizens.flatMap(({ discordUserId }) =>
+            discordUserId ? [discordUserId] : [],
+          ),
+        },
+      },
+    ],
+  }) satisfies Prisma.EventParticipantWhereInput;

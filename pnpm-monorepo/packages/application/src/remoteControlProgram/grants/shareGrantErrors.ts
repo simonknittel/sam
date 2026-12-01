@@ -13,6 +13,18 @@ export enum ShareGrantErrorMessage {
    * (`otherRole;read` with the id of the role)
    */
   GranteeRoleNotFound = "A role of the grant does not exist",
+  /**
+   * A `ValidationError`: the event does not exist, is deleted, or the owner
+   * cannot see it, or the owner is not an active participant, a manager or
+   * the organizer of the event
+   */
+  GranteeEventNotFound = "The event of the grant does not exist",
+  /** A `ValidationError`: the end of the event is not in the future */
+  GranteeEventEnded = "The event of the grant ended",
+  /** A `ValidationError`: see `isHistoryGranteeKind()` of the domain */
+  GranteeKindNeedsLiveGrant = "The grantee kind is only for a live grant",
+  /** A `ValidationError`: a different grantee kind than the event participants */
+  ValidityPresetNeedsEvent = "The preset of the validity needs the grantee kind of the event participants",
   /** A `ValidationError` */
   ValidityTimeNotValid = "A time of the validity is not valid",
   /** A `ValidationError` */

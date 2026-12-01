@@ -27,6 +27,12 @@ export interface ShareGrantRole {
   readonly name: string;
 }
 
+export interface ShareGrantEvent {
+  readonly id: string;
+  readonly name: string;
+  readonly startTime: Date;
+}
+
 /** Who a grant gives access to, for the display */
 export type ShareGrantGrantee =
   | {
@@ -39,7 +45,12 @@ export type ShareGrantGrantee =
       /** By name, at least one */
       readonly roles: ShareGrantRole[];
     }
-  | { readonly kind: typeof GranteeKind.everyone };
+  | { readonly kind: typeof GranteeKind.everyone }
+  | {
+      readonly kind: typeof GranteeKind.event_participants;
+      /** Not deleted, else the grant is not active */
+      readonly event: ShareGrantEvent;
+    };
 
 /** A grant of the owner, for the section "Shared with others" */
 export interface OwnShareGrant {
@@ -63,6 +74,7 @@ export const OWN_SHARE_GRANT_SELECT = {
     select: { role: { select: { id: true, name: true } } },
     orderBy: [{ role: { name: "asc" } }, { roleId: "asc" }],
   },
+  granteeEvent: { select: { id: true, name: true, startTime: true } },
   capabilityIds: true,
   operations: true,
   startsAt: true,
@@ -77,7 +89,8 @@ type OwnShareGrantRow = Prisma.ShareGrantGetPayload<{
 /**
  * The grants of the owner that are not revoked and did not end. This
  * includes the grants that start in the future. A grant whose roles were all
- * deleted gives no access, thus it is not active.
+ * deleted, or whose event was deleted, gives no access, thus it is not
+ * active.
  */
 export const createActiveOwnShareGrantWhere = (
   ownerCitizenId: string,
@@ -101,6 +114,13 @@ const toShareGrantGrantee = (row: OwnShareGrantRow): ShareGrantGrantee => {
 
     case GranteeKind.everyone:
       return { kind };
+
+    case GranteeKind.event_participants:
+      // The CHECK constraint and the cascade of the deletion keep the event
+      if (!row.granteeEvent)
+        throw new Error(`The event of the grant ${row.id} is missing`);
+
+      return { kind, event: row.granteeEvent };
 
     default:
       throw new Error(`Unknown grantee kind: ${kind satisfies never}`);

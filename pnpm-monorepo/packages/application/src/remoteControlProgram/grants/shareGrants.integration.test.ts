@@ -1,4 +1,6 @@
 import { prisma } from "@sam-monorepo/database";
+import { EventSource, EventVisibility } from "@sam-monorepo/database/browser";
+import type { Prisma } from "@sam-monorepo/database/client";
 import {
   AuditEventType,
   CapabilityId,
@@ -18,7 +20,9 @@ import {
   createCitizenActor,
   createHistoryGrantRow,
   createShareGrantRow,
+  DAY_MILLISECONDS,
   EVERYONE_GRANTEE,
+  getTimeAfterNow,
   getTimeBeforeNow,
   HOUR_MILLISECONDS,
   IN_ONE_HOUR,
@@ -40,6 +44,7 @@ import {
   type CreateShareGrantInput,
 } from "./createShareGrant.js";
 import { listOwnShareGrants } from "./listOwnShareGrants.js";
+import { listShareableEvents } from "./listShareableEvents.js";
 import { listSharingOwners } from "./listSharingOwners.js";
 import { MAXIMUM_ACTIVE_SHARE_GRANTS_PER_OWNER } from "./ownShareGrant.js";
 import { revokeShareGrant } from "./revokeShareGrant.js";
@@ -159,11 +164,12 @@ test("creates live grants to a citizen, to roles and to everyone, a history gran
     endsAt: Date | null,
     operation = GrantOperation.Read,
   ) => ({
-    type: AuditEventType.REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V2,
+    type: AuditEventType.REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V3,
     data: {
       grantId,
       ownerCitizenId: owner.citizen!.id,
       ...grantee,
+      granteeEventId: null,
       capabilityIds,
       operations: [operation],
       startsAt,
@@ -509,4 +515,212 @@ test("lists the other owners that share with the viewer now, with their grants",
   ).rejects.toThrow(
     new ForbiddenError(RemoteControlProgramErrorMessage.PermissionMissing),
   );
+});
+
+test("creates a live grant to the members of an own event until its end, and lists the events of the owner", async () => {
+  const owner = await createCitizenActor("owner", [
+    ...VIEWER_PERMISSIONS,
+    "event;read",
+  ]);
+  const otherCitizen = await createCitizenActor("otherCitizen");
+  const ownerId = owner.citizen!.id;
+  const createEvent = (
+    name: string,
+    startTime: Date,
+    endTime: Date | null,
+    data: Partial<Prisma.EventUncheckedCreateInput> = {},
+  ) =>
+    prisma.event.create({
+      data: {
+        source: EventSource.APP,
+        name,
+        startTime,
+        endTime,
+        createdById: otherCitizen.citizen!.id,
+        ...data,
+      },
+    });
+  const participation = (cancelledAt: Date | null = null) => ({
+    participants: {
+      create: { source: EventSource.APP, citizenId: ownerId, cancelledAt },
+    },
+  });
+  const tomorrow = getTimeAfterNow(DAY_MILLISECONDS);
+  const organizedEvent = await createEvent(
+    "Organized",
+    tomorrow,
+    getTimeAfterNow(DAY_MILLISECONDS + 2 * HOUR_MILLISECONDS),
+    { createdById: ownerId },
+  );
+  // Without an end, the event ends 4 hours after its start
+  const runningEvent = await createEvent(
+    "Running",
+    TWO_HOURS_AGO,
+    null,
+    participation(),
+  );
+  const managedEvent = await createEvent(
+    "Managed",
+    getTimeAfterNow(2 * DAY_MILLISECONDS),
+    null,
+    { managers: { connect: { id: ownerId } } },
+  );
+  const endedEvent = await createEvent(
+    "Ended",
+    getTimeBeforeNow(5 * HOUR_MILLISECONDS),
+    null,
+    participation(),
+  );
+  const deletedEvent = await createEvent("Deleted", tomorrow, null, {
+    createdById: ownerId,
+    deletedAt: TEST_NOW,
+  });
+  const otherEvent = await createEvent("Other", tomorrow, null);
+  const cancelledEvent = await createEvent(
+    "Cancelled",
+    tomorrow,
+    null,
+    participation(ONE_HOUR_AGO),
+  );
+  // The owner takes part, but has none of the roles that can see the event
+  const restrictedEvent = await createEvent("Restricted", tomorrow, null, {
+    ...participation(),
+    visibility: EventVisibility.RESTRICTED,
+  });
+  const { context, auditEvents } = createTestApplicationContext();
+  const toEventInput = (
+    eventId: string,
+    preset = GrantValidityPreset.EventEnd,
+  ): CreateShareGrantInput => ({
+    grantee: { kind: GranteeKind.event_participants, event_id: eventId },
+    capability_ids: [CapabilityId.ShipStatus],
+    operation: GrantOperation.Read,
+    validity: { kind: ShareGrantValidityKind.Preset, preset },
+  });
+
+  await expect(listShareableEvents(context, owner)).resolves.toEqual({
+    events: [runningEvent, organizedEvent, managedEvent].map(
+      ({ id, name, startTime }) => ({ id, name, startTime }),
+    ),
+  });
+
+  const grant = await createShareGrant(
+    context,
+    owner,
+    toEventInput(organizedEvent.id),
+  );
+  expect(grant).toMatchObject({
+    grantee: {
+      kind: GranteeKind.event_participants,
+      event: { id: organizedEvent.id, name: "Organized", startTime: tomorrow },
+    },
+    operation: GrantOperation.Read,
+    startsAt: TEST_NOW,
+    endsAt: organizedEvent.endTime,
+  });
+  await expect(
+    createShareGrant(context, owner, toEventInput(runningEvent.id)),
+  ).resolves.toMatchObject({
+    startsAt: TEST_NOW,
+    endsAt: getTimeAfterNow(2 * HOUR_MILLISECONDS),
+  });
+  await expect(
+    createShareGrant(
+      context,
+      owner,
+      toEventInput(managedEvent.id, GrantValidityPreset.OneHour),
+    ),
+  ).resolves.toMatchObject({ startsAt: TEST_NOW, endsAt: IN_ONE_HOUR });
+  expect(auditEvents[0]).toEqual({
+    type: AuditEventType.REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V3,
+    data: {
+      grantId: grant.id,
+      ownerCitizenId: ownerId,
+      granteeKind: GranteeKind.event_participants,
+      granteeCitizenId: null,
+      granteeRoleIds: [],
+      granteeEventId: organizedEvent.id,
+      capabilityIds: [CapabilityId.ShipStatus],
+      operations: [GrantOperation.Read],
+      startsAt: TEST_NOW,
+      endsAt: organizedEvent.endTime,
+    },
+    createdById: owner.userId,
+  });
+
+  for (const event of [
+    deletedEvent,
+    otherEvent,
+    cancelledEvent,
+    restrictedEvent,
+  ])
+    await expect(
+      createShareGrant(context, owner, toEventInput(event.id)),
+    ).rejects.toThrow(
+      new ValidationError(ShareGrantErrorMessage.GranteeEventNotFound),
+    );
+  await expect(
+    createShareGrant(context, owner, toEventInput(endedEvent.id)),
+  ).rejects.toThrow(
+    new ValidationError(ShareGrantErrorMessage.GranteeEventEnded),
+  );
+  // The members of an event change, and a history grant has no end
+  await expect(
+    createShareGrant(context, owner, {
+      grantee: {
+        kind: GranteeKind.event_participants,
+        event_id: organizedEvent.id,
+      },
+      capability_ids: [CapabilityId.ShipStatus],
+      operation: GrantOperation.ReadHistory,
+    }),
+  ).rejects.toThrow(
+    new ValidationError(ShareGrantErrorMessage.GranteeKindNeedsLiveGrant),
+  );
+  await expect(
+    createShareGrant(context, owner, {
+      ...toEventInput(organizedEvent.id),
+      grantee: { kind: GranteeKind.everyone },
+    }),
+  ).rejects.toThrow(
+    new ValidationError(ShareGrantErrorMessage.ValidityPresetNeedsEvent),
+  );
+  // Without `event;read`, the owner can select no event
+  const ownerWithoutEventRead = createTestActor({
+    userId: owner.userId,
+    citizen: owner.citizen,
+    permissionStrings: VIEWER_PERMISSIONS,
+  });
+  await expect(
+    listShareableEvents(context, ownerWithoutEventRead),
+  ).resolves.toEqual({ events: [] });
+  await expect(
+    createShareGrant(
+      context,
+      ownerWithoutEventRead,
+      toEventInput(managedEvent.id),
+    ),
+  ).rejects.toThrow(
+    new ValidationError(ShareGrantErrorMessage.GranteeEventNotFound),
+  );
+  expect(auditEvents).toHaveLength(3);
+
+  // A deleted event gives no access, thus its grant is not active
+  await prisma.event.update({
+    where: { id: organizedEvent.id },
+    data: { deletedAt: TEST_NOW },
+  });
+  const { grants } = await listOwnShareGrants(context, owner);
+  expect(grants.map(({ grantee }) => grantee)).toEqual(
+    [managedEvent, runningEvent].map(({ id, name, startTime }) => ({
+      kind: GranteeKind.event_participants,
+      event: { id, name, startTime },
+    })),
+  );
+
+  // The hard deletion of an event deletes its grants
+  await prisma.event.delete({ where: { id: managedEvent.id } });
+  await expect(
+    prisma.shareGrant.count({ where: { granteeEventId: managedEvent.id } }),
+  ).resolves.toBe(0);
 });

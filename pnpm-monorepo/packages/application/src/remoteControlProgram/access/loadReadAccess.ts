@@ -13,6 +13,12 @@ import { createUserActor, USER_ACTOR_SELECT } from "../../auth/userActor.js";
 import type { ApplicationContext } from "../../context.js";
 import { withSpan } from "../../withSpan.js";
 import {
+  createEventOfMemberWhere,
+  getGranteeEventIds,
+  loadEventIdsOfMembers,
+  toEventMember,
+} from "./eventMembers.js";
+import {
   hasRemoteControlProgramUse,
   requireRemoteControlProgramCitizen,
 } from "./remoteControlProgramPermissions.js";
@@ -32,12 +38,16 @@ import {
  * of the validity is `context.now()`, the time of the relay.
  */
 
+const NO_EVENT_IDS: ReadonlySet<string> = new Set();
+
 const toViewer = (
   citizenId: string,
   actor: Actor,
+  eventIds: ReadonlySet<string>,
 ): RemoteControlProgramViewer => ({
   citizenId,
   roleIds: actor.roleIds,
+  eventIds,
   hasRemoteControlProgramUse: hasRemoteControlProgramUse(actor),
 });
 
@@ -65,7 +75,9 @@ export interface ViewerReadAccess {
  * The access of one viewer (the actor) to the entries of one capability of
  * many owners, for the reads of the feeds. Admin mode replaces the
  * permissions, but not a grant (see `remoteControlProgramPermissions.ts`). The
- * rows of deleted owners give no grant.
+ * rows of deleted owners give no grant. One query for the grants of all
+ * grantee kinds: a relation filter matches the grants to the members of an
+ * event.
  *
  * @throws ForbiddenError for the errors of
  * `requireRemoteControlProgramCitizen()`: no citizen, or an admin who assumes
@@ -78,7 +90,6 @@ export const loadReadAccessOfViewer = (
 ): Promise<ViewerReadAccess> =>
   withSpan(context, "loadReadAccessOfViewer", async () => {
     const citizen = requireRemoteControlProgramCitizen(actor);
-    const viewer = toViewer(citizen.id, actor);
     const now = context.now();
 
     const [isProgramTurnedOff, grantRows] = await Promise.all([
@@ -92,15 +103,23 @@ export const loadReadAccessOfViewer = (
               OR: [
                 {
                   granteeKind: GranteeKind.citizen,
-                  granteeCitizenId: viewer.citizenId,
+                  granteeCitizenId: citizen.id,
                 },
                 {
                   granteeKind: GranteeKind.role,
                   granteeRoles: {
-                    some: { roleId: { in: [...viewer.roleIds] } },
+                    some: { roleId: { in: [...actor.roleIds] } },
                   },
                 },
                 { granteeKind: GranteeKind.everyone },
+                {
+                  granteeKind: GranteeKind.event_participants,
+                  granteeEvent: {
+                    is: createEventOfMemberWhere(
+                      toEventMember(citizen.id, actor),
+                    ),
+                  },
+                },
               ],
             },
           ],
@@ -109,6 +128,8 @@ export const loadReadAccessOfViewer = (
       }),
     ]);
 
+    // The query gives only the grants of the events of the viewer
+    const viewer = toViewer(citizen.id, actor, getGranteeEventIds(grantRows));
     const grantsByOwnerCitizenId = Map.groupBy(
       grantRows,
       (grant) => grant.ownerId,
@@ -215,7 +236,10 @@ const loadViewerActors = async (
  * clearance page: a banned or deleted viewer, or a viewer without
  * `login;manage`, gets `remote_control_program_permission_missing`. No
  * permission check of a caller: the relay service calls it for each lookup
- * of the viewers. The queries are the same for one capability and for many.
+ * of the viewers. The queries are the same for one capability and for many:
+ * the grants, the viewers and their roles in parallel, then the memberships
+ * of the viewers in the events of the grants to the members of an event.
+ * Only an owner with such a grant needs this query.
  */
 export const loadReadAccessToOwner = (
   context: ApplicationContext,
@@ -252,6 +276,14 @@ export const loadReadAccessToOwner = (
       }),
       loadViewerActors(context, Array.from(viewerCitizenIds)),
     ]);
+    const eventIdsByViewerId = await loadEventIdsOfMembers(
+      context,
+      getGranteeEventIds(grants),
+      Array.from(viewerCitizenIds).flatMap((citizenId) => {
+        const actor = getActor(citizenId, false);
+        return actor ? [toEventMember(citizenId, actor)] : [];
+      }),
+    );
 
     return new Map(
       Array.from(viewersByCapabilityId, ([capabilityId, viewers]) => [
@@ -273,7 +305,11 @@ export const loadReadAccessToOwner = (
               citizenId,
               getEffectiveReadAccess({
                 isProgramTurnedOff,
-                viewer: toViewer(citizenId, actor),
+                viewer: toViewer(
+                  citizenId,
+                  actor,
+                  eventIdsByViewerId.get(citizenId) ?? NO_EVENT_IDS,
+                ),
                 ownerCitizenId,
                 capabilityId,
                 grants,

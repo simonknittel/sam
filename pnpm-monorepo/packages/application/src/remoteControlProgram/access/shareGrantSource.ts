@@ -13,6 +13,7 @@ export const SHARE_GRANT_SOURCE_SELECT = {
   ownerId: true,
   granteeKind: true,
   granteeCitizenId: true,
+  granteeEventId: true,
   granteeRoles: { select: { roleId: true } },
   capabilityIds: true,
   operations: true,
@@ -23,11 +24,18 @@ export const SHARE_GRANT_SOURCE_SELECT = {
   Prisma.ShareGrantSelect;
 
 /**
- * Leaves out the grants whose roles were all deleted. They give no access,
- * and the owner does not see them.
+ * Leaves out the grants whose roles were all deleted, and the grants whose
+ * event was deleted (`deletedAt`). They give no access, and the owner does
+ * not see them.
  */
 export const GRANT_WITH_GRANTEE_WHERE = {
-  NOT: { granteeKind: GranteeKind.role, granteeRoles: { none: {} } },
+  NOT: [
+    { granteeKind: GranteeKind.role, granteeRoles: { none: {} } },
+    {
+      granteeKind: GranteeKind.event_participants,
+      granteeEvent: { is: { deletedAt: { not: null } } },
+    },
+  ],
 } as const satisfies Prisma.ShareGrantWhereInput;
 
 /**

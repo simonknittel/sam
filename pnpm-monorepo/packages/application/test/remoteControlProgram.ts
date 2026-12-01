@@ -92,7 +92,11 @@ type ShareGrantRowGrantee =
       readonly granteeKind: typeof GranteeKind.role;
       readonly granteeRoleIds: readonly string[];
     }
-  | { readonly granteeKind: typeof GranteeKind.everyone };
+  | { readonly granteeKind: typeof GranteeKind.everyone }
+  | {
+      readonly granteeKind: typeof GranteeKind.event_participants;
+      readonly granteeEventId: string;
+    };
 
 interface ShareGrantRowValidity {
   readonly startsAt: Date;
@@ -134,6 +138,10 @@ export const createShareGrantRow = (
           ? grantee.granteeCitizenId
           : null,
       granteeRoles: { create: granteeRoleIds.map((roleId) => ({ roleId })) },
+      granteeEventId:
+        grantee.granteeKind === GranteeKind.event_participants
+          ? grantee.granteeEventId
+          : null,
       capabilityIds: [...capabilityIds],
       operations: [operation],
       ...validity,

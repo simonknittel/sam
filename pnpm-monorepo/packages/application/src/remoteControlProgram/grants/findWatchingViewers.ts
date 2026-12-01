@@ -50,9 +50,9 @@ export type WatchingViewers = ReadonlyMap<
  *
  * The relay service calls it for the accepted uploads of an owner, without
  * a session. The use case keeps no cache (principle 5): one query for the
- * leases of all capabilities, then the queries of the access in parallel.
- * The state delivery of the relay service reuses a result for a short time
- * (see `stateDelivery.ts` of the relay service).
+ * leases of all capabilities, then the queries of the access (see
+ * `loadReadAccessToOwner()`). The state delivery of the relay service reuses
+ * a result for a short time (see `stateDelivery.ts` of the relay service).
  */
 export const findWatchingViewers = (
   context: ApplicationContext,
