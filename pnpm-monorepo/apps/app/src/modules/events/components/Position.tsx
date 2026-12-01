@@ -16,6 +16,7 @@ import clsx from "clsx";
 import { updateEventPositionName } from "../actions/updateEventPositionName";
 import { checkRequirements } from "../utils/checkRequirements";
 import { EventContainerKind } from "../utils/eventContainer";
+import { getLiveStatusCitizen } from "../utils/lineupLiveStatusCitizens";
 import { CopyEventPositionButton } from "./CopyEventPositionButton";
 import { CreateOrUpdateEventPosition } from "./CreateOrUpdateEventPosition";
 import { DeleteEventPosition } from "./DeleteEventPosition";
@@ -81,7 +82,9 @@ export const Position = ({
    * apply and nobody to assign, so both columns stay out of its lineup.
    */
   const supportsStaffing = container.kind === EventContainerKind.Event;
-  const showLiveStatus = useIsLineupLiveStatusShown() && supportsStaffing;
+  const isLiveStatusColumnShown =
+    useIsLineupLiveStatusShown() && supportsStaffing;
+  const liveStatusCitizen = getLiveStatusCitizen(position);
 
   const { openItems, open, close } = useLineupVisibility();
   const isOpen = openItems.includes(position.id);
@@ -147,9 +150,9 @@ export const Position = ({
 
         <div
           className={clsx("flex flex-1 flex-col gap-2 @3xl:grid", {
-            "@3xl:grid-cols-[1fr_96px_256px_256px]": showLiveStatus,
+            "@3xl:grid-cols-[1fr_96px_256px_256px]": isLiveStatusColumnShown,
             "@3xl:grid-cols-[1fr_256px_256px]":
-              supportsStaffing && !showLiveStatus,
+              supportsStaffing && !isLiveStatusColumnShown,
             "@3xl:grid-cols-[1fr_256px]": !supportsStaffing,
           })}
         >
@@ -194,7 +197,7 @@ export const Position = ({
             )}
           </div>
 
-          {showLiveStatus && (
+          {isLiveStatusColumnShown && (
             <div className="flex flex-col justify-center py-1">
               <h3
                 className={clsx("font-mono text-xs text-white/40 uppercase", {
@@ -204,8 +207,8 @@ export const Position = ({
                 Live-Status
               </h3>
 
-              {position.citizen && !position.citizen.deletedAt ? (
-                <LineupLiveStatusCell citizen={position.citizen} />
+              {liveStatusCitizen ? (
+                <LineupLiveStatusCell citizen={liveStatusCitizen} />
               ) : (
                 <p className="text-neutral-500">-</p>
               )}

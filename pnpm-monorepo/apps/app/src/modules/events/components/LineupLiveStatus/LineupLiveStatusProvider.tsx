@@ -8,12 +8,9 @@ import {
   useCurrentStates,
   type CurrentStates,
 } from "@/modules/remote-control-program/consumer/useCurrentStates";
-import {
-  CapabilityId,
-  MAXIMUM_WATCHED_OWNERS,
-  type StateCapabilityId,
-} from "@sam-monorepo/domain";
+import { CapabilityId, type StateCapabilityId } from "@sam-monorepo/domain";
 import { createContext, useContext, useMemo, type ReactNode } from "react";
+import { getWatchedCitizenIds } from "../../utils/lineupLiveStatusCitizens";
 import type { PositionType } from "../Position";
 
 /** The lineup shows no wallet balance. The procedures accept only these. */
@@ -40,26 +37,6 @@ const createLineupProcedures = (
 const IsLineupLiveStatusShownContext = createContext(false);
 
 const LineupLiveStatusContext = createContext<CurrentStates | null>(null);
-
-/**
- * The citizens of the positions in the order of the lineup, without the
- * deleted citizens. A lineup seldom has more than `MAXIMUM_WATCHED_OWNERS`
- * citizens: the positions of the other citizens show no live status.
- */
-const getOwnerCitizenIds = (positions: readonly PositionType[]) => {
-  const ownerCitizenIds = new Set<string>();
-
-  const addPositions = (children: readonly PositionType[]) => {
-    for (const position of children) {
-      if (position.citizen && !position.citizen.deletedAt)
-        ownerCitizenIds.add(position.citizen.id);
-      if (position.childPositions) addPositions(position.childPositions);
-    }
-  };
-  addPositions(positions);
-
-  return [...ownerCitizenIds].slice(0, MAXIMUM_WATCHED_OWNERS);
-};
 
 interface Props {
   /** See `isLineupLiveStatusVisible()` */
@@ -97,7 +74,7 @@ const ShownLineupLiveStatusProvider = ({
   children,
 }: ShownLineupLiveStatusProviderProps) => {
   const ownerCitizenIds = useMemo(
-    () => getOwnerCitizenIds(positions),
+    () => getWatchedCitizenIds(positions),
     [positions],
   );
   const currentStates = useCurrentStates(

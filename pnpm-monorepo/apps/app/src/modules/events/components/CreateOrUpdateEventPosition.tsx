@@ -6,6 +6,7 @@ import Button from "@/modules/common/components/Button";
 import { Button2 } from "@/modules/common/components/Button2";
 import { Textarea } from "@/modules/common/components/form/Textarea";
 import { TextInput } from "@/modules/common/components/form/TextInput";
+import { YesNoCheckbox } from "@/modules/common/components/form/YesNoCheckbox";
 import { ItemPickerMode } from "@/modules/common/components/ItemPicker/ItemPickerMode";
 import Modal from "@/modules/common/components/Modal";
 import { Tooltip } from "@/modules/common/components/Tooltip";
@@ -55,6 +56,7 @@ interface UpdateProps {
     | "fontSize"
     | "backgroundColor"
     | "textColor"
+    | "showLiveStatus"
   >;
 }
 
@@ -231,6 +233,9 @@ export const CreateOrUpdateEventPosition = (props: Props) => {
             defaultTextColor={
               "position" in props ? props.position.textColor : undefined
             }
+            defaultShowLiveStatus={
+              "position" in props ? props.position.showLiveStatus : true
+            }
             className="mt-4"
           />
 
@@ -338,6 +343,7 @@ interface PositionFormattingProps {
   readonly defaultFontSize?: string | null;
   readonly defaultBackgroundColor?: string | null;
   readonly defaultTextColor?: string | null;
+  readonly defaultShowLiveStatus: boolean;
 }
 
 const PositionFormatting = ({
@@ -345,7 +351,9 @@ const PositionFormatting = ({
   defaultFontSize,
   defaultBackgroundColor,
   defaultTextColor,
+  defaultShowLiveStatus,
 }: PositionFormattingProps) => {
+  const showLiveStatusInputId = useId();
   const [backgroundColor, setBackgroundColor] = useState<
     string | null | undefined
   >(defaultBackgroundColor);
@@ -421,6 +429,22 @@ const PositionFormatting = ({
             <input type="hidden" name="textColor" value={textColor} />
           )}
         </div>
+      </div>
+
+      <div>
+        <label htmlFor={showLiveStatusInputId} className="block text-sm">
+          Live-Status anzeigen
+        </label>
+        <p className="mt-1 text-xs text-white/40">
+          Zeigt in der Aufstellung des Events den Live-Status des Citizens
+          dieses Postens. Gilt nicht für untergeordnete Posten.
+        </p>
+        <YesNoCheckbox
+          id={showLiveStatusInputId}
+          name="showLiveStatus"
+          defaultChecked={defaultShowLiveStatus}
+          className="mt-2"
+        />
       </div>
     </div>
   );

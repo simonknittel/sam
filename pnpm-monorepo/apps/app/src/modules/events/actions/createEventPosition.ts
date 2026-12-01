@@ -35,6 +35,7 @@ export const createEventPosition = createUseCaseAction({
       ? formData.get("backgroundColor")
       : null,
     text_color: formData.has("textColor") ? formData.get("textColor") : null,
+    show_live_status: formData.has("showLiveStatus"),
   }),
   texts: EVENT_ERROR_TEXTS,
   success: (t) => t("Common.successfullySaved"),
