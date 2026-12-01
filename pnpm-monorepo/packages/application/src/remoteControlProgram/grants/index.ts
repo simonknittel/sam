@@ -43,7 +43,9 @@ export {
 export {
   renewWatchLease,
   renewWatchLeaseInputSchema,
+  renewWatchLeases,
   type RenewWatchLeaseInput,
+  type RenewWatchLeasesInput,
 } from "./renewWatchLease.js";
 export {
   revokeShareGrant,
@@ -57,4 +59,5 @@ export {
   WATCH_LEASE_MILLISECONDS,
   WATCH_LEASE_RENEWAL_INTERVAL_MILLISECONDS,
   type WatchLease,
+  type WatchLeases,
 } from "./watchLease.js";

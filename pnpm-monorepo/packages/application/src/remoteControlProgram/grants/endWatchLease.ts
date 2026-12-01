@@ -4,7 +4,7 @@ import { requireCitizen, type Actor } from "../../actor.js";
 import type { ApplicationContext } from "../../context.js";
 
 export const endWatchLeaseInputSchema = z.object({
-  /** The `consumer_id` of `renewWatchLease()` */
+  /** The id of the consumer of `renewWatchLease()` and `renewWatchLeases()` */
   consumer_id: runtimeIdSchema,
   capability_id: z.enum(CapabilityId),
 });

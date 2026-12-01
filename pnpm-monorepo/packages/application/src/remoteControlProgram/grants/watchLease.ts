@@ -42,9 +42,15 @@ export interface WatchLease {
   readonly renewalIntervalMilliseconds: number;
   /**
    * True when the lease of this consumer was valid until the renewal and
-   * covered all owners of the renewal. False when the relay can have skipped
-   * new entries for this consumer: the first lease, an expired lease, or more
-   * owners than before. Then the consumer reads the changes since its cursor.
+   * covered all owners of the renewal (for many capabilities: the lease of
+   * each capability). False when the relay can have skipped new entries for
+   * this consumer: the first lease, an expired lease, or more owners than
+   * before. Then the consumer reads the changes since its cursor.
    */
   readonly isContinuous: boolean;
+}
+
+/** The leases of one consumer of a viewer, one for each capability */
+export interface WatchLeases extends Omit<WatchLease, "capabilityId"> {
+  readonly capabilityIds: CapabilityId[];
 }

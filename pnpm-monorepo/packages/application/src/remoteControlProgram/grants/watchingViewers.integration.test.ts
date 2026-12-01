@@ -26,7 +26,7 @@ import {
 import { ConflictError } from "../../errors.js";
 import { endWatchLease } from "./endWatchLease.js";
 import { findWatchingViewers } from "./findWatchingViewers.js";
-import { renewWatchLease } from "./renewWatchLease.js";
+import { renewWatchLease, renewWatchLeases } from "./renewWatchLease.js";
 import { ShareGrantErrorMessage } from "./shareGrantErrors.js";
 import {
   MAXIMUM_WATCH_LEASES_PER_VIEWER,
@@ -137,7 +137,7 @@ test("renews and ends the lease of one consumer, tells when the relay can have s
   ).resolves.toEqual({ isEnded: true });
   await expect(prisma.remoteControlProgramWatchLease.count()).resolves.toBe(0);
 
-  // The expired leases do not count, and a renewal deletes them
+  // The expired leases do not count
   const otherConsumerIds = Array.from(
     { length: MAXIMUM_WATCH_LEASES_PER_VIEWER },
     () => crypto.randomUUID(),
@@ -154,7 +154,7 @@ test("renews and ends the lease of one consumer, tells when the relay can have s
   await expect(renewWatchLease(context, viewer, watchAll)).rejects.toThrow(
     new ConflictError(ShareGrantErrorMessage.TooManyWatchLeases),
   );
-  // A consumer with a lease can always renew it
+  // A consumer with a lease can always renew it. Only the renewal of a new or a wider lease deletes the expired leases.
   await expect(
     renewWatchLease(context, viewer, {
       ...watchAll,
@@ -162,8 +162,113 @@ test("renews and ends the lease of one consumer, tells when the relay can have s
     }),
   ).resolves.toMatchObject({ isContinuous: true });
   await expect(prisma.remoteControlProgramWatchLease.count()).resolves.toBe(
+    MAXIMUM_WATCH_LEASES_PER_VIEWER + 1,
+  );
+  await prisma.remoteControlProgramWatchLease.deleteMany({
+    where: { consumerId: otherConsumerIds[1]! },
+  });
+  await expect(
+    renewWatchLease(context, viewer, watchAll),
+  ).resolves.toMatchObject({ isContinuous: false });
+  await expect(prisma.remoteControlProgramWatchLease.count()).resolves.toBe(
     MAXIMUM_WATCH_LEASES_PER_VIEWER,
   );
+});
+
+test("renews the leases of all capabilities of a consumer with one update, and needs the transaction only for a new or a wider lease", async () => {
+  const statePermissions = ["login;manage", "remoteControlProgram;use"];
+  const citizen = await createClearedCitizen("viewer", statePermissions);
+  const viewer = createTestActor({
+    userId: citizen.userId!,
+    citizen,
+    permissionStrings: statePermissions,
+  });
+  const consumerId = crypto.randomUUID();
+  const input = {
+    consumerId,
+    capabilityIds: [CapabilityId.PlayerVitals, CapabilityId.ShipStatus],
+    ownerCitizenIds: ["owner1", "owner2"],
+  };
+  const findLeases = () =>
+    prisma.remoteControlProgramWatchLease.findMany({
+      where: { viewerId: citizen.id, consumerId },
+      select: { capabilityId: true, ownerIds: true, expiresAt: true },
+      orderBy: { capabilityId: "asc" },
+    });
+
+  await expect(
+    renewWatchLeases(createTestApplicationContext().context, viewer, input),
+  ).resolves.toEqual({
+    consumerId,
+    capabilityIds: [CapabilityId.PlayerVitals, CapabilityId.ShipStatus],
+    ownerCitizenIds: ["owner1", "owner2"],
+    expiresAt: LEASE_EXPIRY,
+    renewalIntervalMilliseconds: WATCH_LEASE_RENEWAL_INTERVAL_MILLISECONDS,
+    isContinuous: false,
+  });
+
+  // The expired lease of a closed consumer stays until a renewal needs the transaction
+  const expiredLease = await prisma.remoteControlProgramWatchLease.create({
+    data: {
+      viewerId: citizen.id,
+      capabilityId: CapabilityId.PlayerVitals,
+      consumerId: crypto.randomUUID(),
+      expiresAt: TEST_NOW,
+    },
+  });
+  const oneMinuteLater = new Date(
+    TEST_NOW.getTime() + WATCH_LEASE_RENEWAL_INTERVAL_MILLISECONDS,
+  );
+  const laterContext = createTestApplicationContext({
+    now: oneMinuteLater,
+  }).context;
+  const laterExpiry = new Date(
+    oneMinuteLater.getTime() + WATCH_LEASE_MILLISECONDS,
+  );
+
+  // Fewer owners: the update renews both leases
+  await expect(
+    renewWatchLeases(laterContext, viewer, {
+      ...input,
+      ownerCitizenIds: ["owner1"],
+    }),
+  ).resolves.toMatchObject({ isContinuous: true, expiresAt: laterExpiry });
+  await expect(findLeases()).resolves.toEqual(
+    input.capabilityIds.map((capabilityId) => ({
+      capabilityId,
+      ownerIds: ["owner1"],
+      expiresAt: laterExpiry,
+    })),
+  );
+  await expect(
+    prisma.remoteControlProgramWatchLease.count({
+      where: { id: expiredLease.id },
+    }),
+  ).resolves.toBe(1);
+
+  // More owners and a new capability: the transaction
+  await expect(
+    renewWatchLeases(laterContext, viewer, {
+      ...input,
+      capabilityIds: [...input.capabilityIds, CapabilityId.WalletBalance],
+    }),
+  ).resolves.toMatchObject({ isContinuous: false, expiresAt: laterExpiry });
+  await expect(findLeases()).resolves.toEqual(
+    [
+      CapabilityId.PlayerVitals,
+      CapabilityId.ShipStatus,
+      CapabilityId.WalletBalance,
+    ].map((capabilityId) => ({
+      capabilityId,
+      ownerIds: ["owner1", "owner2"],
+      expiresAt: laterExpiry,
+    })),
+  );
+  await expect(
+    prisma.remoteControlProgramWatchLease.count({
+      where: { id: expiredLease.id },
+    }),
+  ).resolves.toBe(0);
 });
 
 test("combines the leases of the consumers of one viewer", async () => {

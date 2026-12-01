@@ -1,3 +1,4 @@
+import type { Prisma } from "@sam-monorepo/database/client";
 import {
   CapabilityId,
   lockCitizen,
@@ -17,6 +18,7 @@ import {
   WATCH_LEASE_MILLISECONDS,
   WATCH_LEASE_RENEWAL_INTERVAL_MILLISECONDS,
   type WatchLease,
+  type WatchLeases,
 } from "./watchLease.js";
 
 export const renewWatchLeaseInputSchema = z.object({
@@ -37,28 +39,45 @@ export const renewWatchLeaseInputSchema = z.object({
 
 export type RenewWatchLeaseInput = z.output<typeof renewWatchLeaseInputSchema>;
 
-/** An empty list covers all owners */
-const coversOwners = (
-  previousOwnerCitizenIds: readonly string[],
-  ownerCitizenIds: readonly string[],
-) =>
-  previousOwnerCitizenIds.length === 0 ||
-  (ownerCitizenIds.length > 0 &&
-    ownerCitizenIds.every((ownerCitizenId) =>
-      previousOwnerCitizenIds.includes(ownerCitizenId),
-    ));
+export interface RenewWatchLeasesInput {
+  readonly consumerId: string;
+  readonly capabilityIds: readonly CapabilityId[];
+  /** Empty: all owners that the viewer can read */
+  readonly ownerCitizenIds: readonly string[];
+}
 
 /**
- * Registers or renews the watch lease of one consumer of the actor (the
- * viewer) for one capability: the relay sends new entries of the owners to
- * the private channel of the viewer until `WatchLease.expiresAt`. Each
- * consumer has its own lease, thus the end of one consumer does not stop the
- * delivery to the others. The lease gives no access: the relay checks the
- * access at each delivery (`findWatchingViewers()`). The lease also records
- * whether admin mode was on at the last renewal. Each renewal deletes the
- * expired leases of the viewer for the capability.
+ * The leases whose owners cover the owners of the renewal. An empty list
+ * covers all owners.
+ */
+const createCoveringLeaseWhere = (
+  ownerCitizenIds: readonly string[],
+): Prisma.RemoteControlProgramWatchLeaseWhereInput =>
+  ownerCitizenIds.length === 0
+    ? { ownerIds: { isEmpty: true } }
+    : {
+        OR: [
+          { ownerIds: { isEmpty: true } },
+          { ownerIds: { hasEvery: [...ownerCitizenIds] } },
+        ],
+      };
+
+/**
+ * Registers or renews the watch leases of one consumer of the actor (the
+ * viewer), one lease for each capability: the relay sends new entries of the
+ * owners to the private channel of the viewer until `WatchLeases.expiresAt`.
+ * Each consumer has its own leases, thus the end of one consumer does not
+ * stop the delivery to the others. A lease gives no access: the relay checks
+ * the access at each delivery (`findWatchingViewers()`). A lease also records
+ * whether admin mode was on at the last renewal.
  *
- * Register the lease before the first read of the snapshot, thus no feed
+ * The usual renewal is one update: the consumer has a valid lease for each
+ * capability, and its owners cover the owners of the renewal. Only a new, an
+ * expired or a wider lease needs the transaction with the lock of the
+ * viewer, which checks the limit of the leases and deletes the expired
+ * leases of the viewer for the capabilities.
+ *
+ * Register the leases before the first read of the snapshot, thus no feed
  * entry falls between the snapshot and the first delivery. The state
  * delivery can use a lookup of the viewers from before the new lease for 2
  * seconds. The next state of the owner replaces such a state.
@@ -69,19 +88,20 @@ const coversOwners = (
  * @throws ForbiddenError without a citizen or `remoteControlProgram;use`, or
  * for an admin who assumes the user (`RemoteControlProgramErrorMessage`)
  * @throws ConflictError for a new lease when the viewer has
- * `MAXIMUM_WATCH_LEASES_PER_VIEWER` other valid leases for the capability
+ * `MAXIMUM_WATCH_LEASES_PER_VIEWER` other valid leases for its capability
  * (`ShareGrantErrorMessage.TooManyWatchLeases`)
  */
-export const renewWatchLease = (
+export const renewWatchLeases = (
   context: ApplicationContext,
   actor: Actor,
-  input: RenewWatchLeaseInput,
-): Promise<WatchLease> =>
-  withSpan(context, "renewWatchLease", async () => {
+  input: RenewWatchLeasesInput,
+): Promise<WatchLeases> =>
+  withSpan(context, "renewWatchLeases", async (span) => {
     const citizen = requireRemoteControlProgramUse(actor);
 
     const now = context.now();
-    const ownerCitizenIds = [...new Set(input.owner_citizen_ids)];
+    const capabilityIds = [...new Set(input.capabilityIds)];
+    const ownerCitizenIds = [...new Set(input.ownerCitizenIds)];
     const expiresAt = new Date(now.getTime() + WATCH_LEASE_MILLISECONDS);
     const renewedFields = {
       ownerIds: ownerCitizenIds,
@@ -90,11 +110,32 @@ export const renewWatchLease = (
     };
     const viewerLeasesWhere = {
       viewerId: citizen.id,
-      capabilityId: input.capability_id,
+      capabilityId: { in: capabilityIds },
+    };
+    const consumerLeasesWhere = {
+      ...viewerLeasesWhere,
+      consumerId: input.consumerId,
     };
 
-    const previousLease = await context.prisma.$transaction(
-      async (transaction) => {
+    const { count: continuousLeaseCount } =
+      await context.prisma.remoteControlProgramWatchLease.updateMany({
+        where: {
+          AND: [
+            consumerLeasesWhere,
+            { expiresAt: { gt: now } },
+            createCoveringLeaseWhere(ownerCitizenIds),
+          ],
+        },
+        data: renewedFields,
+      });
+    const isContinuous = continuousLeaseCount === capabilityIds.length;
+    span.setAttribute(
+      "remote_control_program.is_continuous_watch_lease",
+      isContinuous,
+    );
+
+    if (!isContinuous)
+      await context.prisma.$transaction(async (transaction) => {
         // Two parallel new leases of one viewer wait for each other, thus they cannot both pass the limit
         await lockCitizen(transaction, citizen.id);
 
@@ -102,51 +143,76 @@ export const renewWatchLease = (
           where: { ...viewerLeasesWhere, expiresAt: { lte: now } },
         });
 
-        const where = {
-          viewerId_capabilityId_consumerId: {
-            ...viewerLeasesWhere,
-            consumerId: input.consumer_id,
-          },
-        };
-        const lease =
-          await transaction.remoteControlProgramWatchLease.findUnique({
-            where,
-            select: { ownerIds: true },
-          });
+        const leasesByCapabilityId = Map.groupBy(
+          await transaction.remoteControlProgramWatchLease.findMany({
+            where: viewerLeasesWhere,
+            select: { capabilityId: true, consumerId: true },
+          }),
+          (lease) => lease.capabilityId,
+        );
+        const newCapabilityIds = capabilityIds.filter(
+          (capabilityId) =>
+            !leasesByCapabilityId
+              .get(capabilityId)
+              ?.some(({ consumerId }) => consumerId === input.consumerId),
+        );
+        if (
+          newCapabilityIds.some(
+            (capabilityId) =>
+              (leasesByCapabilityId.get(capabilityId)?.length ?? 0) >=
+              MAXIMUM_WATCH_LEASES_PER_VIEWER,
+          )
+        )
+          throw new ConflictError(ShareGrantErrorMessage.TooManyWatchLeases);
 
-        if (!lease) {
-          const otherLeaseCount =
-            await transaction.remoteControlProgramWatchLease.count({
-              where: viewerLeasesWhere,
-            });
-          if (otherLeaseCount >= MAXIMUM_WATCH_LEASES_PER_VIEWER)
-            throw new ConflictError(ShareGrantErrorMessage.TooManyWatchLeases);
-        }
-
-        await transaction.remoteControlProgramWatchLease.upsert({
-          where,
-          create: {
-            ...viewerLeasesWhere,
-            consumerId: input.consumer_id,
-            ...renewedFields,
-          },
-          update: renewedFields,
-          select: { id: true },
+        await transaction.remoteControlProgramWatchLease.updateMany({
+          where: consumerLeasesWhere,
+          data: renewedFields,
         });
-
-        return lease;
-      },
-    );
+        if (newCapabilityIds.length > 0)
+          await transaction.remoteControlProgramWatchLease.createMany({
+            data: newCapabilityIds.map((capabilityId) => ({
+              viewerId: citizen.id,
+              capabilityId,
+              consumerId: input.consumerId,
+              ...renewedFields,
+            })),
+          });
+      });
 
     return {
-      consumerId: input.consumer_id,
-      capabilityId: input.capability_id,
+      consumerId: input.consumerId,
+      capabilityIds,
       ownerCitizenIds,
       expiresAt,
       renewalIntervalMilliseconds: WATCH_LEASE_RENEWAL_INTERVAL_MILLISECONDS,
-      // The deletion of the expired leases leaves only a lease that was valid until now
-      isContinuous:
-        previousLease !== null &&
-        coversOwners(previousLease.ownerIds, ownerCitizenIds),
+      isContinuous,
     };
   });
+
+/**
+ * The watch lease of one consumer for one capability, for example for the
+ * Log Analyzer (see `renewWatchLeases()`)
+ *
+ * @throws The errors of `renewWatchLeases()`
+ */
+export const renewWatchLease = async (
+  context: ApplicationContext,
+  actor: Actor,
+  input: RenewWatchLeaseInput,
+): Promise<WatchLease> => {
+  const leases = await renewWatchLeases(context, actor, {
+    consumerId: input.consumer_id,
+    capabilityIds: [input.capability_id],
+    ownerCitizenIds: input.owner_citizen_ids,
+  });
+
+  return {
+    consumerId: leases.consumerId,
+    capabilityId: input.capability_id,
+    ownerCitizenIds: leases.ownerCitizenIds,
+    expiresAt: leases.expiresAt,
+    renewalIntervalMilliseconds: leases.renewalIntervalMilliseconds,
+    isContinuous: leases.isContinuous,
+  };
+};
