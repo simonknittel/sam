@@ -326,7 +326,7 @@ test("the popover of the live status shows the vitals and the ship values", asyn
   await expect(popover).toContainText("ModeSCM");
   // One footer with the game environment and the age of the oldest state
   await expect(popover.locator("footer")).toContainText(
-    /^LIVE(jetzt|vor \d+ Sekunden?)$/,
+    /^LIVEvor \d+ Sekunde\(n\)$/,
   );
 
   // Without a vehicle, the group "Schiff" of the popover tells why

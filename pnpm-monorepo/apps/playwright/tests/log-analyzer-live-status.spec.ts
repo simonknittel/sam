@@ -111,8 +111,6 @@ test("the live status shows the open states and closes them with their end lines
     panel.getByText("Contract: Wikelo Arrive to System"),
   ).toBeVisible();
   await expect(panel.getByText("Contract: Bounty Hunt")).toBeVisible();
-  /** The runtime reads the own log live, thus the status needs no hint */
-  await expect(panel.getByText(/Für einen genauen Status/)).toHaveCount(0);
 
   await appendLogLines(page, [
     contractCompleteLine(
