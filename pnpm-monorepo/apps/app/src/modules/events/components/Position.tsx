@@ -197,7 +197,11 @@ export const Position = ({
             )}
           </div>
 
-          {isLiveStatusColumnShown && (
+          {/* The option "Live-Status anzeigen" off hides the column of this
+              position. The empty cell keeps the grid of the row. */}
+          {isLiveStatusColumnShown && !position.showLiveStatus && <div />}
+
+          {isLiveStatusColumnShown && position.showLiveStatus && (
             <div className="flex flex-col justify-center py-1">
               <h3
                 className={clsx("font-mono text-xs text-white/40 uppercase", {
