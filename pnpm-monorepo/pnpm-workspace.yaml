@@ -16,6 +16,8 @@ syncInjectedDepsAfterScripts:
 
 overrides:
   bn.js@<4.12.3: ">=4.12.3"
+  # GHSA-ghv9-86vm-4v8m. Exact, because a range resolves to the major 8.
+  cross-spawn@>=7.0.0 <7.1.0: 7.1.2
   fast-xml-parser@>=5.0.0 <5.3.8: ">=5.12.0"
   jws@=4.0.0: ">=4.0.1"
   "@auth/core": 0.41.3
@@ -74,5 +76,7 @@ audit:
 minimumReleaseAgeExclude:
   [
     # Renovate security update: fast-xml-parser@5.12.0
-    fast-xml-parser@5.12.0
+    fast-xml-parser@5.12.0,
+    # Security update GHSA-ghv9-86vm-4v8m (critical): no fixed version is 7 days old
+    cross-spawn@7.1.2,
   ]
