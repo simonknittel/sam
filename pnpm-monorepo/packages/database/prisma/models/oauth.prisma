@@ -44,40 +44,43 @@ model OAuthAuthorizationCode {
 /// client. The access tokens contain the ID of the grant. When the grant is
 /// revoked, all its tokens become invalid.
 model OAuthGrant {
-  id                   String                   @id @default(cuid(2))
-  userId               String
-  user                 User                     @relation("oauthGrants", fields: [userId], references: [id], onDelete: Cascade)
-  clientId             String
+  id                           String                        @id @default(cuid(2))
+  userId                       String
+  user                         User                          @relation("oauthGrants", fields: [userId], references: [id], onDelete: Cascade)
+  clientId                     String
   /// The name of the client at the time of the consent. The client gives
   /// this name itself, thus the name is not trusted.
-  clientName           String
+  clientName                   String
   /// The name that the user gave the client. NULL: the list shows
   /// `clientName`.
-  customName           String?
+  customName                   String?
   /// The host of the redirect URI at the time of the consent.
-  redirectHost         String
+  redirectHost                 String
   /// The user agent of the browser that gave the consent. It helps the user
   /// to identify two grants of the same client. NULL when it is unknown.
-  userAgent            String?
-  scope                String
-  resource             String
-  createdAt            DateTime                 @default(now()) @db.Timestamptz(3)
-  updatedAt            DateTime                 @updatedAt @db.Timestamptz(3)
+  userAgent                    String?
+  scope                        String
+  resource                     String
+  createdAt                    DateTime                      @default(now()) @db.Timestamptz(3)
+  updatedAt                    DateTime                      @updatedAt @db.Timestamptz(3)
   /// The app updates this value at most one time in each hour.
-  lastUsedAt           DateTime?                @db.Timestamptz(3)
-  revokedAt            DateTime?                @db.Timestamptz(3)
+  lastUsedAt                   DateTime?                     @db.Timestamptz(3)
+  revokedAt                    DateTime?                     @db.Timestamptz(3)
   /// NULL when the app revoked the grant automatically, for example after
   /// the reuse of a refresh token.
-  revokedById          String?
-  revokedBy            User?                    @relation("revokedOAuthGrants", fields: [revokedById], references: [id], onDelete: SetNull)
+  revokedById                  String?
+  revokedBy                    User?                         @relation("revokedOAuthGrants", fields: [revokedById], references: [id], onDelete: SetNull)
   /// Admin mode applies to the requests of this client only when this value
   /// is set and the user is an admin.
-  adminModeEnabledAt   DateTime?                @db.Timestamptz(3)
-  adminModeEnabledById String?
-  adminModeEnabledBy   User?                    @relation("adminModeEnabledOAuthGrants", fields: [adminModeEnabledById], references: [id], onDelete: SetNull)
-  authorizationCodes   OAuthAuthorizationCode[]
-  refreshTokens        OAuthRefreshToken[]
-  toolSettings         McpToolSetting[]
+  adminModeEnabledAt           DateTime?                     @db.Timestamptz(3)
+  adminModeEnabledById         String?
+  adminModeEnabledBy           User?                         @relation("adminModeEnabledOAuthGrants", fields: [adminModeEnabledById], references: [id], onDelete: SetNull)
+  authorizationCodes           OAuthAuthorizationCode[]
+  refreshTokens                OAuthRefreshToken[]
+  toolSettings                 McpToolSetting[]
+  /// The runtimes of the Remote Control Program that connected with a token
+  /// of this grant (the desktop companion)
+  remoteControlProgramRuntimes RemoteControlProgramRuntime[]
 
   /// The user ID comes first, thus the same index also serves the list of
   /// the grants of a user.

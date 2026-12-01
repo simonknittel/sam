@@ -151,6 +151,13 @@ model RemoteControlProgramRuntime {
   /// sets it to the time of the close. The runtime is online only until this
   /// time.
   leaseExpiresAt  DateTime                        @db.Timestamptz(3)
+  /// The OAuth grant of the connection token of the current or last
+  /// connection: the sign-in of a desktop companion. The sharing popover
+  /// shows with it which sign-in is online. NULL for a browser runtime, and
+  /// after the deletion of the grant. A desktop companion without it belongs
+  /// to no sign-in until its next connection.
+  oauthGrantId    String?
+  oauthGrant      OAuthGrant?                     @relation(fields: [oauthGrantId], references: [id], onDelete: SetNull)
   createdAt       DateTime                        @default(now()) @db.Timestamptz(3)
   updatedAt       DateTime                        @updatedAt @db.Timestamptz(3)
 
@@ -158,6 +165,7 @@ model RemoteControlProgramRuntime {
   /// an owner (the sharing popover, the control UIs, the limit of the
   /// runtimes for each owner)
   @@unique([ownerId, runtimeId])
+  @@index([oauthGrantId])
 }
 
 /// A viewer watches the new entries of a capability, for example while the
