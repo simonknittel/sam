@@ -512,6 +512,7 @@ export class RelayConnection {
         runtime_kind: hello.content.runtime_kind,
         runtime_version: hello.content.runtime_version,
         protocol_version: hello.protocol_version,
+        oauth_grant_id: runtime.oauthGrantId,
       });
     } catch (error) {
       this.#closeAfterHandshakeError(error, runtime.runtimeId);
@@ -793,7 +794,9 @@ export class RelayConnection {
 
   /**
    * Checks the new token like the `hello`: also the ban, the citizen and the
-   * permission. A token that is not valid does not close the connection: the
+   * permission. The new token must have the user, the citizen and the OAuth
+   * grant of the connection, because the presence keeps the grant of the
+   * `hello`. A token that is not valid does not close the connection: the
    * runtime tries again until the end of the grace time of its last valid
    * token (see `check()`).
    */
@@ -808,7 +811,8 @@ export class RelayConnection {
       });
       if (
         renewed.userId !== runtime.userId ||
-        renewed.citizenId !== runtime.citizenId
+        renewed.citizenId !== runtime.citizenId ||
+        renewed.oauthGrantId !== runtime.oauthGrantId
       ) {
         this.#refuseTokenRenewal(message);
         return;

@@ -39,7 +39,7 @@ import {
   createOwner,
   findCurrentStateRows,
   findLogEntryRows,
-  findRuntimeLease,
+  findRuntimePresence,
   findUploadCountEvents,
   truncateAllTables,
 } from "../test/database.js";
@@ -225,9 +225,12 @@ test("a runtime with a valid token connects, announces and uploads", async () =>
     DownMessageType.Welcome,
     DownMessageType.Acknowledgement,
   ]);
-  await expect(findRuntimeLease(owner.citizenId, RUNTIME_ID)).resolves.toEqual({
+  await expect(
+    findRuntimePresence(owner.citizenId, RUNTIME_ID),
+  ).resolves.toEqual({
     leaseExpiresAt: expect.any(Date),
     announcement: LOG_FILE_ANNOUNCEMENT,
+    oauthGrantId: null,
   });
 
   await expect(upload(client)).resolves.toEqual({
@@ -265,7 +268,7 @@ test("a runtime with a valid token connects, announces and uploads", async () =>
   // The close ends the lease and writes the counts of the connection
   await client.close();
   await vi.waitFor(async () => {
-    const lease = await findRuntimeLease(owner.citizenId, RUNTIME_ID);
+    const lease = await findRuntimePresence(owner.citizenId, RUNTIME_ID);
     expect(lease?.leaseExpiresAt.getTime()).toBeLessThanOrEqual(Date.now());
   });
   await expect(findUploadCountEvents()).resolves.toEqual([
@@ -371,7 +374,7 @@ test("renews the token over the open connection, and closes the connection at th
   await expectClose(client, RelayCloseReason.TokenNotValid);
 });
 
-test("a desktop companion connects with a token of its OAuth grant, and its sign-out closes the connection at the next renewal", async () => {
+test("a desktop companion connects with a token of its OAuth grant, its presence keeps the grant, and its sign-out closes the connection at the next renewal", async () => {
   const {
     openClient,
     signInDesktopCompanion,
@@ -389,6 +392,9 @@ test("a desktop companion connects with a token of its OAuth grant, and its sign
     runtimeKind: RuntimeKind.desktop_companion,
   });
   await client.waitForMessage(DownMessageType.Welcome);
+  await expect(
+    findRuntimePresence(owner.citizenId, RUNTIME_ID),
+  ).resolves.toMatchObject({ oauthGrantId: grantId });
   await announce(client);
   await expect(upload(client)).resolves.toMatchObject({
     result: AcknowledgementResult.Accepted,
@@ -531,7 +537,7 @@ test("limits the hellos of an owner, and a refused hello keeps the presence of t
   await expect(sendHeartbeat(open.client)).resolves.toMatchObject({
     result: AcknowledgementResult.Accepted,
   });
-  const lease = await findRuntimeLease(owner.citizenId, RUNTIME_ID);
+  const lease = await findRuntimePresence(owner.citizenId, RUNTIME_ID);
   expect(lease?.leaseExpiresAt.getTime()).toBeGreaterThan(Date.now());
   expect(lease?.announcement).toEqual(LOG_FILE_ANNOUNCEMENT);
 });
@@ -649,7 +655,7 @@ test("a second connection of the same runtime replaces the older connection", as
     result: AcknowledgementResult.Accepted,
   });
   // The close of the older connection does not end the lease of the newer connection
-  const lease = await findRuntimeLease(owner.citizenId, RUNTIME_ID);
+  const lease = await findRuntimePresence(owner.citizenId, RUNTIME_ID);
   expect(lease?.leaseExpiresAt.getTime()).toBeGreaterThan(Date.now());
 
   const health = await fetch(getHttpUrl("/health"), {

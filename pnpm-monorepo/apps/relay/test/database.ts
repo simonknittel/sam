@@ -84,10 +84,13 @@ export const findLogEntryRows = (ownerCitizenId: string) =>
     },
   });
 
-export const findRuntimeLease = (ownerCitizenId: string, runtimeId: string) =>
+export const findRuntimePresence = (
+  ownerCitizenId: string,
+  runtimeId: string,
+) =>
   prisma.remoteControlProgramRuntime.findUnique({
     where: { ownerId_runtimeId: { ownerId: ownerCitizenId, runtimeId } },
-    select: { leaseExpiresAt: true, announcement: true },
+    select: { leaseExpiresAt: true, announcement: true, oauthGrantId: true },
   });
 
 export const findCurrentStateRows = (ownerCitizenId: string) =>

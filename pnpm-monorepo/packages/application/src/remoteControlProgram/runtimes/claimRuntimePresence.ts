@@ -10,6 +10,7 @@ import {
 import * as z from "zod";
 import type { Actor } from "../../actor.js";
 import type { ApplicationContext } from "../../context.js";
+import { idSchema } from "../../pagination.js";
 import { withSpan } from "../../withSpan.js";
 import { requireRemoteControlProgramUse } from "../access/remoteControlProgramPermissions.js";
 import {
@@ -19,13 +20,18 @@ import {
 } from "./ownRuntime.js";
 import { requireRuntimeBelowLimit } from "./runtimeLimit.js";
 
-/** The fields of the `hello` of the connection */
+/** The fields of the `hello` and of the token of the connection */
 export const claimRuntimePresenceInputSchema = z.object({
   runtime_id: runtimeIdSchema,
   runtime_kind: z.enum(RuntimeKind),
   runtime_version: runtimeVersionSchema,
   /** The protocol version of the envelope of the `hello` */
   protocol_version: protocolVersionSchema,
+  /**
+   * The OAuth grant of the token of the desktop companion
+   * (`RuntimeConnection.oauthGrantId`). Null for a browser runtime.
+   */
+  oauth_grant_id: idSchema.nullable(),
 });
 
 export type ClaimRuntimePresenceInput = z.output<
@@ -34,8 +40,9 @@ export type ClaimRuntimePresenceInput = z.output<
 
 /**
  * Makes a runtime of the actor present when its connection opens: it writes
- * the versions of the `hello`, removes the announcement of the previous
- * connection, and starts the lease of the presence. The relay service calls
+ * the versions of the `hello` and the OAuth grant of the token, removes the
+ * announcement of the previous connection, and starts the lease of the
+ * presence. The relay service calls
  * it after `checkRuntimeHello()`, when it replaces the open connection of the
  * same runtime with the new connection. `connectedAt` of the result
  * identifies the lease of the connection (see `endRuntimeLease()`).
@@ -58,6 +65,7 @@ export const claimRuntimePresence = (
       kind: input.runtime_kind,
       runtimeVersion: input.runtime_version,
       protocolVersion: input.protocol_version,
+      oauthGrantId: input.oauth_grant_id,
       announcement: Prisma.DbNull,
       connectedAt: now,
       leaseExpiresAt: new Date(

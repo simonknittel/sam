@@ -34,6 +34,7 @@ const createHello = (runtimeId: string, runtimeVersion = "1.0.0") => ({
   runtime_kind: RuntimeKind.browser,
   runtime_version: runtimeVersion,
   protocol_version: 1,
+  oauth_grant_id: null,
 });
 
 /** The handshake of the relay service: the check of the `hello`, then the claim at the open */

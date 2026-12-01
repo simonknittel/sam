@@ -44,6 +44,11 @@ export interface RuntimeConnection {
   readonly runtimeId: string;
   readonly runtimeKind: RuntimeKind;
   /**
+   * The OAuth grant of the token: the sign-in of the desktop companion. Null
+   * for a browser runtime.
+   */
+  readonly oauthGrantId: string | null;
+  /**
    * The relay service closes the connection at this time plus
    * `RELAY_LIMITS.tokenRenewalGraceMilliseconds` without a renewal
    */
@@ -179,6 +184,7 @@ export const authenticateRuntimeConnection = (
       citizenId: citizen.id,
       runtimeId: token.runtimeId,
       runtimeKind: input.runtime_kind,
+      oauthGrantId: token.oauthGrantId,
       tokenExpiresAt: token.expiresAt,
     };
   });
