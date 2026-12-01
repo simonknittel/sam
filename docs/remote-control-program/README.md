@@ -508,10 +508,11 @@ The Log Analyzer is the control UI of the feed `log_entries`. It needs `logAnaly
 The lineup status shows the current status of the citizens in the lineup of a SAM event (`/app/events/[id]/lineup`).
 
 - The column "Live-Status" is left of "Erforderliches Schiff", only in the lineup of an event. It shows when the Unleash flag permits the Remote Control Program and the viewer can use it (`remoteControlProgram;use` or admin mode). The lineup status has no permission of its own.
-- Each position with a citizen (`EventPosition.citizenId`) shows the status of this citizen:
+- Each position with a citizen (`EventPosition.citizenId`) and the option "Live-Status anzeigen" shows the status of this citizen:
   - a person icon from `player_vitals`. At a health of 0 (dead), it is a red skull. Later also "downed", when the interface supplies it.
   - a ship icon from `ship_status`, only while the citizen sits in a powered vehicle. It has no color in a seat without the countermeasures (for example a turret), because the gRPC interface gives no hull health (see [Field map of LIVE 4.10.3](./grpc-interface.md#field-map-of-live-4103)).
   - a popover in two columns ("Person" and "Schiff"). "Person" shows the values of `player_vitals` except the crew role. "Schiff" shows the values of `ship_status` except `vehicle.name`: the class name, the flight values, the countermeasures (only in a seat with their counts) and the systems. A footer shows the game environment and the age of the oldest shown state. Without a vehicle, the column "Schiff" says "Keine Live-Daten, oder in keinem Sitz".
+- The option "Live-Status anzeigen" (`EventPosition.showLiveStatus`) is on by default. It applies only to its position: the child positions do not inherit it. When it is off, the cell shows "-" for all viewers, and the client does not watch the citizen, unless a different position with the option on has the same citizen. Templates, copy and paste, duplicate and the copy of a lineup keep the option of each position.
 - The colors are green, yellow, orange and red, from the best to the worst. Each value has its own limits for its color in the popover and for its effect on an icon. The worst effect gives the color of the icon. The health counts against the full health of 100, not against its maximum, because an injury reduces the maximum.
 
   | Value | Color in the popover | Effect on the icon |
