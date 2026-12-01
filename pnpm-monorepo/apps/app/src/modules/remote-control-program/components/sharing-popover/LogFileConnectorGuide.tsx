@@ -54,7 +54,7 @@ export const LogFileConnectorGuide = () => {
         <SharingPopoverTopic title="Upload">
           <p>
             Deine Log-Dateien selbst werden nie hochgeladen, sondern nur
-            Einträge der Typen, die du unter <UiLabel>Typen auswählen</UiLabel>{" "}
+            Einträge der Typen, die du unter <UiLabel>Typen hochladen</UiLabel>{" "}
             auswählst. Am Anfang ist keiner ausgewählt. IP-Adressen werden vor
             dem Hochladen entfernt.
           </p>

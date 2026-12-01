@@ -33,7 +33,7 @@ interface Props {
 export const LogEntryTypeSettings = ({ logEntryTypes, onChange }: Props) => {
   return (
     <SharingPopoverCollapsible
-      heading="Typen auswählen"
+      heading="Typen hochladen"
       summary={`${formatLogEntryTypeCount(logEntryTypes)} ausgewählt`}
     >
       <p className="text-sm text-neutral-400">

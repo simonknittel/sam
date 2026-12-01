@@ -139,7 +139,7 @@ export const logFolderRow = (section: Locator) =>
 
 /** The toggle of the list of the types in the sub-tab of the log file connector */
 export const logEntryTypesToggle = (section: Locator) =>
-  section.getByRole("button", { name: /^Typen auswählen/ });
+  section.getByRole("button", { name: /^Typen hochladen/ });
 
 /**
  * Selects the sub-tab of the log file connector in the section of this
