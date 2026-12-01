@@ -1,5 +1,9 @@
 import { prisma } from "@sam-monorepo/database";
-import { AuditEventType, RuntimeKind } from "@sam-monorepo/domain";
+import {
+  AuditEventType,
+  RELAY_PROTOCOL_VERSION,
+  RuntimeKind,
+} from "@sam-monorepo/domain";
 import { createLocalJWKSet } from "jose";
 import { createHash, randomBytes } from "node:crypto";
 import { beforeEach, expect, test } from "vitest";
@@ -26,6 +30,8 @@ import {
 } from "../../oauth/validateAuthorizationRequest.js";
 import { RemoteControlProgramErrorMessage } from "../access/remoteControlProgramErrors.js";
 import { authenticateRuntimeConnection } from "../runtimes/authenticateRuntimeConnection.js";
+import { claimRuntimePresence } from "../runtimes/claimRuntimePresence.js";
+import { endRuntimeLease } from "../runtimes/endRuntimeLease.js";
 import {
   authenticateDesktopCompanion,
   issueDesktopCompanionConnectionToken,
@@ -35,6 +41,8 @@ import { listOwnDesktopCompanionSignIns } from "./listOwnDesktopCompanionSignIns
 import { revokeOwnDesktopCompanionSignIn } from "./revokeOwnDesktopCompanionSignIn.js";
 
 const RUNTIME_ID = "0b6f1d3e-2a4c-4e8f-9a1b-3c5d7e9f1a2b";
+
+const BROWSER_RUNTIME_ID = "7c1e5a90-3b2d-4f6e-8a7b-9c0d1e2f3a4b";
 
 /** The program listens on a random port of the loopback interface */
 const REDIRECT_URI = "http://127.0.0.1:53682/callback";
@@ -186,6 +194,78 @@ test("a connection token works only for the runtime kind of its source", async (
   await expect(
     authenticate(sessionToken, RuntimeKind.desktop_companion),
   ).rejects.toThrow(refusal);
+});
+
+/** The handshake of the relay service up to the claim of the presence */
+const connectRuntime = async (
+  token: string,
+  runtimeId: string,
+  runtimeKind: RuntimeKind,
+) => {
+  const relayContext = createRelayContext();
+  const connection = await authenticateRuntimeConnection(relayContext, {
+    token,
+    runtime_id: runtimeId,
+    runtime_kind: runtimeKind,
+  });
+
+  return claimRuntimePresence(relayContext, connection.actor, {
+    runtime_id: runtimeId,
+    runtime_kind: runtimeKind,
+    runtime_version: "0.1.0",
+    protocol_version: RELAY_PROTOCOL_VERSION,
+    oauth_grant_id: connection.oauthGrantId,
+  });
+};
+
+test("a sign-in is online while a desktop companion with a token of its grant is online", async () => {
+  const owner = await createOwner();
+  const { context } = createAppContext();
+  const authenticate = async (actor: Actor) => {
+    const { tokens } = await signInDesktopCompanion(actor);
+    return authenticateDesktopCompanion(context, tokens.access_token);
+  };
+  const principal = await authenticate(owner);
+  const otherPrincipal = await authenticate(owner);
+  const { token: desktopCompanionToken } =
+    await issueDesktopCompanionConnectionToken(context, principal, {
+      runtime_id: RUNTIME_ID,
+    });
+  const { token: browserToken } = await issueRuntimeConnectionToken(
+    context,
+    owner,
+    { runtime_id: BROWSER_RUNTIME_ID },
+  );
+  const listOnlineRuntimesBySignIn = async () => {
+    const { signIns } = await listOwnDesktopCompanionSignIns(context, owner);
+    return new Map(signIns.map((signIn) => [signIn.id, signIn.onlineRuntimes]));
+  };
+
+  const presence = await connectRuntime(
+    desktopCompanionToken,
+    RUNTIME_ID,
+    RuntimeKind.desktop_companion,
+  );
+  // A browser runtime has no grant, thus it belongs to no sign-in
+  await connectRuntime(browserToken, BROWSER_RUNTIME_ID, RuntimeKind.browser);
+
+  await expect(listOnlineRuntimesBySignIn()).resolves.toEqual(
+    new Map([
+      [principal.grant.id, [presence]],
+      [otherPrincipal.grant.id, []],
+    ]),
+  );
+
+  await endRuntimeLease(createRelayContext(), owner, {
+    runtime_id: RUNTIME_ID,
+    connected_at: presence.connectedAt,
+  });
+  await expect(listOnlineRuntimesBySignIn()).resolves.toEqual(
+    new Map([
+      [principal.grant.id, []],
+      [otherPrincipal.grant.id, []],
+    ]),
+  );
 });
 
 test("the sign-out revokes only an own grant of the desktop companion, and a second sign-out changes nothing", async () => {
