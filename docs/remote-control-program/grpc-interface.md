@@ -239,7 +239,7 @@ Decision 17 of the [architecture](./README.md#decisions) tells how each connecto
 - It reduces the frames of the game (approximately 16 each second in LIVE 4.10.3, approximately 19 in the PTU 5.0) to the rate of the channel.
 - It removes each field that no permitted capability needs before the data leaves the machine (for example the wallet balance).
 - It triggers only the game actions of the catalog. It maps the status of the game to the result of the Remote Control Program: `OK` is `applied`, each other status is `failed` with the status as the reason.
-- It tries to connect in a cycle: after 1, 2 and 4 seconds, then every 5 minutes. A start of the connector and the end of a connection (for example when the game client quits) start a new cycle. The owner can start a try at once, and this try starts a new cycle.
+- It tries to connect 1 second after its start, and then in a cycle: after 1 minute, after 2 more minutes, then every 3 minutes. The end of a connection (for example when the game client quits) starts the cycle again.
 
 ## Open questions
 
