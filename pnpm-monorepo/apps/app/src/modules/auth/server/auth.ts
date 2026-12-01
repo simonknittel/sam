@@ -69,11 +69,12 @@ declare module "next-auth" {
      * Kept deliberately minimal: the session is serialized into the payload
      * of every page, so it carries only what its consumers read — the
      * citizen id, the handle (embed tokens, the greeting of the dashboard,
-     * the Log Analyzer) and the raw role assignments (the level progress and
-     * the assigned roles of the career flows).
+     * the Log Analyzer), the raw role assignments (the level progress and
+     * the assigned roles of the career flows) and the effective roles (the
+     * actor of the use cases, see `toActor()`).
      * Permission and role decisions use `givenPermissionSets` and
-     * `getEffectiveRoles()`, never these assignments: they ignore
-     * inheritance and the level gate.
+     * `roleIds`, never these assignments: they ignore inheritance and the
+     * level gate.
      */
     entity:
       | (Pick<Citizen, "id" | "handle"> & {
@@ -86,6 +87,12 @@ declare module "next-auth" {
            */
           hasBirthdayToday: boolean;
           roleAssignments: EffectiveRoles["roleAssignments"];
+          /**
+           * `EffectiveRoles.roleIds` as a list, because the session is JSON.
+           * Thus a request loads the roles once: a route handler and a
+           * server action have no cache of the request.
+           */
+          roleIds: string[];
         })
       | null;
     /**
@@ -457,6 +464,7 @@ export const authOptions: NextAuthOptions = {
             new Date(),
           ),
           roleAssignments: effectiveRoles.roleAssignments,
+          roleIds: [...effectiveRoles.roleIds],
         };
       }
 
