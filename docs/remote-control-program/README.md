@@ -21,7 +21,8 @@ Documents in this folder:
 - Independent parts. A new connector, a new capability or a new control UI does not change the other parts.
 - One Unleash flag turns off the full Remote Control Program (see [Switches](#switches)).
 - The user decides at two levels: what leaves the machine, and who in SAM can read it or request actions.
-- Access can have a time limit.
+- The owner decides separately who reads the live data and who reads the older data (decision 30). By default, only the owner reads the older data (decision 31).
+- The access to the live data can have a time limit.
 - SAM keeps the uploaded data permanently, so that control UIs can show the history and statistics (see [History](#history)).
 - AI agents can read state and request actions through the [MCP server](../mcp-server.md).
 
@@ -29,7 +30,7 @@ Documents in this folder:
 
 - No control of the computer outside the game. The Remote Control Program applies only named game actions from a catalog. It never applies free-form keyboard input, mouse input or text from SAM.
 - No queue of actions for a machine that is offline.
-- No live access for admins without a grant of the owner (decision 4).
+- No access for admins to the data of a different owner without a grant of the owner (decision 4).
 - No other games.
 
 ## Terms
@@ -44,9 +45,13 @@ Documents in this folder:
 | Channel | The transport of a capability between a runtime and the relay, or between the relay and a consumer. It has a direction and a timing (realtime or periodic). |
 | Relay | The part of SAM that receives the data of the runtimes, stores it, applies the remote access layer, gives the data to the consumers and sends the action requests to the runtimes. |
 | Local access layer | The rules in a runtime: which capabilities leave the machine, and which actions the runtime applies. |
-| Remote access layer | The grants in SAM: who, other than the owner, can read the live data of a capability or request an action. |
-| Live data | The current state, the realtime delivery, and the stored rows of the period of a grant while the grant is valid. |
-| Grant | One decision of the owner in the remote access layer: a grantee, capabilities, operations and a validity period. |
+| Remote access layer | The grants in SAM: who, other than the owner, can read the data of a capability or request an action. |
+| Live window | The last 8 hours before the current time of the relay. It is the same for all capabilities (decision 31). |
+| Live data | The data whose time of the observation is inside the live window. |
+| Older data | The stored data whose time of the observation is before the live window. |
+| Grant | One decision of the owner in the remote access layer: a grantee, capabilities and an operation. The operation gives the kind of the grant (see [Remote access layer](#remote-access-layer)). |
+| Live grant | A grant with the operation `read` and a validity period. It gives the live data of its validity period (decision 8). |
+| History grant | A grant with the operation `read_history` and no end. It gives all older data, also the data from before the grant (decision 31). |
 | Consumer | A part of SAM that reads capabilities or requests actions: a control UI or an MCP tool. |
 | Control UI | A user interface (UI) in SAM that shows capabilities or requests actions. Examples: the Log Analyzer, the lineup status. |
 | Sharing popover | The one location in the UI of SAM where the owner controls the Remote Control Program. |
@@ -102,11 +107,11 @@ The diagram shows the logical flow. The [Channels](#channels) section tells whic
 Each part of the Remote Control Program obeys these rules.
 
 1. **Capabilities decouple the parts.** A connector knows only the capabilities that it supplies. A consumer knows only the capabilities that it uses. A connector and a consumer never know each other.
-2. **All is off by default.** A capability leaves the machine only after the owner turns it on in the local access layer. A different citizen reads it live only with a grant. For the stored data, see principle 5.
+2. **All is off by default.** A capability leaves the machine only after the owner turns it on in the local access layer. A different citizen reads its live data only with a live grant, and its older data only with a history grant (decision 30).
 3. **The local access layer is the upper limit.** SAM cannot change the rules of a local access layer. A grant cannot give access to data that does not leave the machine, or to an action that the runtime refuses.
-4. **The access is the intersection of all layers.** See [Effective access](#effective-access).
-5. **The remote access layer applies to the live data, at each delivery and at each read.** A subscription does not keep an access. When a grant expires or the owner revokes it, the live data stops within seconds. The grants do not apply to the stored data: each consumer checks its own permission for the history (decision 30).
-6. **The use cases enforce the remote access layer.** The relay is a set of use cases in `application`, like the permission checks (see [Architecture](../architecture.md#the-layers)). Thus a new consumer cannot forget a check. Only the relay sends messages to the realtime service. A runtime never publishes to it directly.
+4. **The access is the intersection of all layers.** See [Effective access](#effective-access). A consumer can limit the access more with its own permission (decision 24).
+5. **The remote access layer applies at each delivery and at each read.** A subscription does not keep an access. Each delivery and each read applies the grants again, with the current live window. When a live grant expires or the owner revokes it, the live data stops within seconds. When the owner revokes a history grant, the next read gives no older data.
+6. **The use cases enforce the remote access layer.** The relay is a set of use cases in `application`, like the permission checks (see [Architecture](../architecture.md#the-layers)). Only these use cases touch the tables of the Remote Control Program (decision 45). Thus a new consumer cannot forget a check. Only the relay sends messages to the realtime service. A runtime never publishes to it directly.
 7. **Actions are named and typed.** An action is an entry in the catalog with a schema for its parameters. A connector never applies free-form input from SAM. A game action that the catalog does not contain cannot be requested.
 8. **Actions expire.** Each action request has an expiry time. A runtime does not apply an expired request (result `expired`). When no runtime of the owner can apply a request, the relay answers immediately (result `unavailable`).
 9. **Each action request goes into the action log.** The relay stores each action request with its result in the database and writes audit events (see [Action log](#action-log)).
@@ -243,12 +248,13 @@ The relay keeps all uploaded data permanently: the history of each state and all
 - Each accepted value of a state is one new row. The relay never changes or deletes a row.
 - The history interval of the catalog limits the rows of a value that changes all the time (for example the heart rate). The compression of TimescaleDB keeps repeated values small.
 - The relay keeps the current state separately: one entry for each owner, capability, connector and runtime, which each upload of the runtime replaces. The entry of a runtime that the owner does not use any more stays. The history interval limits only the history, not the current state. Only the gRPC connector supplies states, thus the priority of the connectors (see [Capabilities](#capabilities)) does not apply yet: a consumer reads only the entry with the newest observation of each owner and capability. A second connector of a state needs the priority of the connectors in the read. A current state of an older capability version gives no value at a read: the relay accepts only the current version, thus such a state is from before the release of the current version.
-- Continuous aggregates of TimescaleDB can supply the statistics. A statistic uses only the data that the consumer can read.
-- The history tables are normal models in the Prisma schema, with the time in the primary key. The SQL migrations add only what Prisma does not know: `create_hypertable`, the compression and the continuous aggregates. A table outside of the Prisma schema is not safe, because `prisma db push` and `prisma migrate dev` compare the database with the schema and can drop the table. The shadow database of Prisma also needs the extension.
+- A consumer calculates its statistics from the raw rows that the viewer can read (decision 44).
+- A read use case gives the history of one state: a time range, an optional list of owners, and pages in the order of the time of the observation. Without the list, it gives the history of the viewer and of all owners whose data the viewer can read. No consumer uses it yet: it is ready for a later consumer (for example an app for the wallet balance).
+- The history tables are normal models in the Prisma schema, with the time in the primary key. The SQL migrations add only what Prisma does not know: `create_hypertable` and the compression. A table outside of the Prisma schema is not safe, because `prisma db push` and `prisma migrate dev` compare the database with the schema and can drop the table. The shadow database of Prisma also needs the extension.
 - Each row records the runtime, the connector with its version and the capability version (principle 13). Thus a statistic can tell which contract supplied a value.
 - Each row has the game environment and the build number of the build that supplied it, when the connector knows them (decision 17).
-- Each consumer that shows the history of other citizens names the permission for it, and checks this permission at each read. It also decides the minimum age of the rows: without it, the newest rows are live data without a grant. A consumer without such a permission shows no history of other citizens. Admin mode replaces the permission (decision 4).
-- The local access layer decides which data the relay stores. The owner cannot withdraw or delete stored data (decision 12). The sharing popover tells the owner this before the first upload.
+- The grants apply to the stored data like to the other data (see [Effective access](#effective-access)). By default, only the owner reads the older data (decision 31).
+- The local access layer decides which data the relay stores. The owner cannot withdraw or delete stored data (decision 12), but decides with the history grants who reads the older data. The sharing popover tells the owner this before the first upload.
 
 ## Channels
 
@@ -268,8 +274,8 @@ A channel is the transport of a capability. The catalog gives the timing. The ru
 
 ### Delivery to the consumers
 
-- A control UI tells the relay (through the app) which owners and capabilities it watches, with a lease that it renews. The relay sends messages only to the viewers that watch. Thus a grant with the grantee kind "Everyone" or "Role" does not send a message to each citizen with access. The lease also tells the admin mode of the viewer at its last renewal. The relay checks the admin role together with the access. Admin mode counts while one lease of the viewer has it, because all control UIs of a viewer share one channel. Thus its end in one browser applies when the last lease with admin mode expires.
-- The relay checks the access of the viewers when it accepts new data (principle 5). For a feed, it checks each batch. For the states, one check covers all states of an owner, and the relay uses it again for 2 seconds (the interval of the messages to a viewer). Data waits a maximum of 10 seconds for its message. Thus a revoked grant or an ended lease stops the states a maximum of 12 seconds later, and the feed entries a maximum of 10 seconds later.
+- A control UI tells the relay (through the app) which owners and capabilities it watches, with a lease that it renews. It renews the lease through a use case of its consumer, which checks the permission of the consumer first (decision 24). Thus a removed permission of the consumer stops the delivery when the lease expires. The relay sends messages only to the viewers that watch. Thus a grant with the grantee kind "Everyone" or "Role" does not send a message to each citizen with access. The lease also tells the admin mode of the viewer at its last renewal. The relay checks the admin role together with the access. Admin mode counts while one lease of the viewer has it, because all control UIs of a viewer share one channel. Thus its end in one browser applies when the last lease with admin mode expires.
+- The relay checks the access of the viewers when it accepts new data (principle 5). It sends to each viewer only the data that the viewer can read (see [Effective access](#effective-access)). For a feed, it checks each batch. For the states, one check covers all states of an owner, and the relay uses it again for 2 seconds (the interval of the messages to a viewer). Data waits a maximum of 10 seconds for its message. Thus a revoked grant or an ended lease stops the states a maximum of 12 seconds later, and the feed entries a maximum of 10 seconds later.
 - A feed cannot use a check again: a control UI renews its lease before it reads the snapshot, and an older check without the lease would lose the entries between them. A new state replaces the older state, thus a state that a new lease does not get in the first 2 seconds comes again within the maximum upload interval of its capability, and the snapshot of the consumer also has it.
 - When a control UI opens, it reads a snapshot of the current values with a cursor. Then it gets the changes through Soketi. After a reconnect of Soketi, it reads the changes since its cursor.
 - A batch for a viewer stays below the size limit of a Soketi message. A larger batch goes into more messages.
@@ -277,12 +283,13 @@ A channel is the transport of a capability. The catalog gives the timing. The ru
 
 ## Relay
 
-- The relay is a set of use cases in `application`: publish state, append feed entries, read the current state, the history and the feeds, announce a runtime, request an action, report an action result, manage grants, manage access requests.
+- The relay is a set of use cases in `application`: publish state, append feed entries, read the current state, the history and the feeds, describe the access of a viewer, announce a runtime, request an action, report an action result, manage grants, manage access requests.
 - The relay service is a separate host, outside of the Next.js app and Vercel (see decision 14). It keeps the WebSocket connections of the runtimes and calls the use cases. It builds its own application context, like each host (see [Architecture](../architecture.md#the-layers)).
-- The app and the MCP server call the read use cases and the grant use cases directly. They send an action request to the relay service through an internal HTTP endpoint. The endpoint answers immediately with the id of the request. The result arrives through Soketi in the private channel of the requester, and it is in the action log. The endpoint accepts only requests with a secret or a signed token of the app, like the collab server.
+- The app and the MCP server call the grant use cases directly. They call the read use cases through the use cases of the consumers (decision 24). They send an action request to the relay service through an internal HTTP endpoint. The endpoint answers immediately with the id of the request. The result arrives through Soketi in the private channel of the requester, and it is in the action log. The endpoint accepts only requests with a secret or a signed token of the app, like the collab server.
 - Each use case validates its input with the schema of the catalog.
 - The relay service runs as one instance. It keeps the times of the current states in its memory: the time of the last history row, and the time of the observation of each runtime with an open connection. Thus an upload does not read the current states before its write. After a restart and after a new connection, the first upload of each runtime and capability reads them again.
-- Each use case applies the Unleash flag of the Remote Control Program and the remote access layer.
+- Each use case applies the Unleash flag of the Remote Control Program and the remote access layer (see [Effective access](#effective-access)).
+- The read use cases give the raw data in pages (decision 44).
 - The relay stores the history and the feed entries (see [History](#history)).
 - The relay sends an action request to one runtime of the owner that is online and supplies the action. When more than one runtime supplies it, the priority of the connectors decides. The relay sends the request only through the connection of this runtime.
 - The relay applies limits (see [Limits](#limits)).
@@ -359,7 +366,7 @@ The runtimes and the relay service use one protocol over the WebSocket connectio
 - The relay moves the time of the observation of a state that is older than the stale time of its capability to the oldest time within the stale time. The desktop companion sends each value within seconds, and it drops a value that is older than the stale time, also after a refusal or a lost connection. Thus such a time comes from a wrong clock of the machine. A machine with a late clock still uploads its states, and the history gets no old time. A time between the stale time and the arrival does not move, thus a resend of the same or an older value is still outdated (see [Protocol](#protocol)). Only with a wrong clock, a resend gets a newer moved time, and the relay accepts it again. The consumers show the age from the time of the arrival.
 - A log entry has the time of its raw line when the pattern has one. An entry whose pattern has no time of its own (`takesTimeOfPrecedingLine`) takes the time of the last line with a timestamp before it in the same log file. Without such a line, the connector makes no entry.
 - The gRPC frames contain no time. Thus the gRPC connector uses the time when it receives a frame.
-- The grant windows, the stale time and the history use the time of the relay.
+- The live window, the validity periods of the grants, the stale time and the history interval use the time of the relay.
 - The consumer client of the states gets the time of the app with each snapshot. It adds the difference to the clock of the browser, and compares the time of the arrival with the result. Thus a wrong clock of the browser does not change the ages and the stale state.
 - An action request has a relative time to live (for example 10 seconds), not an absolute expiry time. Thus a wrong clock on the machine does not change the expiry.
 
@@ -383,18 +390,23 @@ A runtime that breaks a limit gets an error. Repeated errors close the connectio
 
 ### Effective access
 
-A consumer can read the live data of a capability of an owner only when all these conditions are true:
+A viewer can read the data of a capability of an owner only when all these conditions are true:
 
 1. The Unleash flag of the organization permits the Remote Control Program.
-2. The consumer has the permission to use the Remote Control Program (`remoteControlProgram;use`), and the permission of the control UI, if it has one (for example `logAnalyzer;read` for the Log Analyzer, see decision 24). Admin mode replaces both permissions (decision 4).
-3. The consumer is the owner, or a valid grant of the owner gives the operation `read` on the capability to the consumer.
+2. The viewer has the permission to use the Remote Control Program (`remoteControlProgram;use`). Admin mode replaces this permission (decision 4).
+3. The viewer is the owner, or a grant of the owner gives the data to the viewer (decision 30):
+   - live data: a valid live grant on the capability whose validity period contains the time of the observation (decision 8).
+   - older data: a history grant on the capability that the owner did not revoke (decision 31).
 4. The local access layer of a runtime of the owner lets the capability leave the machine. Without this condition, there is no data.
 
-A consumer can read the history of a capability only when the conditions 1 and 2 are true, and the viewer is the owner or has the permission of the consumer for the history (see [History](#history)).
+- The rule applies to all data: the feed entries, the current states and the history of the states. A current state from before the live window is older data.
+- The result for one capability of one owner is the grants of the viewer: the validity period of the valid live grants together, and whether a valid history grant exists. These values do not change with the time of the read. At the time of a read, they give a maximum of two time ranges of the time of the observation: the range of the older data before the live window, and the range of the live grants inside the live window (`getVisibleTimeRanges()` in [grantAccess.ts](../../pnpm-monorepo/packages/domain/src/remoteControlProgram/grantAccess.ts)). The owner reads all own data.
+- The use cases of the Remote Control Program check these conditions. Each read filters the rows in its query. The permission of a consumer is not a condition here: the consumer checks it in its own use cases (decision 24).
+- The read use case `listSharingOwners` describes the access: for one capability, it gives each other owner whose data the viewer can read, with the grants of the viewer. A consumer uses it to show the owners, to tell why data is missing, and to compare the access between two reads. It does not replace the check of the reads (decision 45).
 
-A consumer can request an action of an owner only when the conditions 1 and 2 are true, and:
+A viewer can request an action of an owner only when the conditions 1 and 2 are true, and:
 
-3. The consumer is the owner, or a valid grant of the owner gives the operation `request` on the action to the consumer.
+3. The viewer is the owner, or a valid grant of the owner gives the operation `request` on the action to the viewer.
 4. A runtime of the owner is online and supplies the action, and its local access layer accepts the request.
 
 ### Local access layer
@@ -412,15 +424,20 @@ A consumer can request an action of an owner only when the conditions 1 and 2 ar
 
 ### Remote access layer
 
-A grant has these fields:
+The two kinds of grants for the data (decision 30):
 
-| Field | Meaning |
-| - | - |
-| Grantee | See the grantee kinds below. |
-| Capabilities | One or more capabilities. |
-| Operations | `read` for a state or a feed, `request` for an action. |
-| Validity | A start time and an optional end time (decision 8). The sharing popover gives presets: 1 hour, 2 hours, until the end of an event, no end. |
-| Revocation | The owner can revoke a grant at all times. It ends the live access, but not the access to the history through a consumer. |
+| Field | Live grant | History grant |
+| - | - | - |
+| Grantee | See the grantee kinds below. | Citizen, Role or Everyone (see the grantee kinds below). |
+| Capabilities | One or more states or feeds. | One or more states or feeds. |
+| Operation | `read` | `read_history` |
+| Data | The live data of its validity period (decision 8). | All older data of its capabilities, also the data from before the grant (decision 31). |
+| Validity | A start time and an optional end time (decision 8). The start can be a maximum of 8 hours before the creation. The sharing popover gives presets: 1 hour, 2 hours, until the end of an event, no end. | None. It is valid from its creation until the owner revokes it. |
+| Revocation | The owner can revoke it at all times (principle 5). | The owner can revoke it at all times (principle 5). |
+
+- A grant has exactly one operation, and a grant with `read_history` has no end. The database refuses a different grant. A grant with an unknown operation gives no access.
+- A history grant gives only the stored data: the data that a runtime uploaded while it ran, and the older entries of `log_entries` that the owner uploaded on request (decision 27). The gRPC interface gives no older data, thus the states have no later upload.
+- A grant for an action has the operation `request` and the fields of a live grant.
 
 The grantee kinds:
 
@@ -429,7 +446,7 @@ The grantee kinds:
 | Citizen | One citizen. |
 | Role | All citizens with at least one of the selected roles, at the time of each access. A grant whose roles were all deleted gives no access. |
 | Everyone | All citizens who can use the Remote Control Program. |
-| Event participants | The participants and the managers of one SAM event, at the time of each access (see decision 16). The validity can follow the time of the event. |
+| Event participants | The participants and the managers of one SAM event, at the time of each access (see decision 16). Only for a live grant. The validity can follow the time of the event. |
 
 - The owner needs no grant for the own data and the own actions. The local access layer still applies to the own actions.
 - The AI agents (MCP clients) of a citizen act as this citizen (decision 9, see [MCP Server](../mcp-server.md)).
@@ -441,7 +458,7 @@ The grantee kinds:
 - An item in the top bar (`apps/app/src/modules/shell/components/TopBar/`) and, on a mobile device, in the flyout of the action bar, where it opens a bottom sheet. In both places, it is left of the support button. It follows the notifications popover.
 - It has a tab for each of these sections. Without a log folder, the popover opens with the start. Else it opens with the sub-tab of the browser. When a control UI opens the popover, it shows the tab that the control UI names, for example the sub-tab of the game logs in the sub-tab of the browser for the log folder.
   1. **Start:** what the Remote Control Program is, and what the runtimes, the connectors, the consumer apps (the available and the planned ones), the grants and the stored data are, from the view of the owner. A matrix shows which runtime supports which connector. Links open the other tabs.
-  2. **Grants:** the grants with their remaining time, a form for a new grant, and the open access requests.
+  2. **Grants:** a short text about the two kinds of grants, then two lists, each with a form for a new grant of its kind: the live grants with their remaining time, and the history grants. The form of the history grants has no validity. Below the lists, the open access requests.
   3. **Runtimes:** one sub-tab for each runtime. The popover shows no other browser of the owner.
      - **Browser:** the settings of the browser runtime in this browser (its state, the start and the stop, the autostart), and, below the heading "Connectors", one sub-tab for each connector with its rules of the local access layer (for the game logs: a part with the instructions, the log folder, a part with the types, and a part for the upload of the older entries of a date range). The sub-tab shows the content of its connector directly, thus a problem (for example the browser needs the permission for the log folder again, or the runtime has an error) is visible without a click. A note when the browser runtime needs a click (for example to give the file access again).
      - **Desktop Companion:** the connected desktop companions of the owner (from the presence: the time of the connection, the version and the active connectors; a connector is active when at least one of its capabilities leaves the machine), the sign-ins of the desktop companion of the owner, each with a sign-out, a link that opens the program when the owner has a sign-in (decision 37), and from step 5 of the [migration](./migration.md#order-of-the-steps) the download of the Windows program (the Linux program is not named in the UI, decision 3). SAM has no settings of the desktop companion: the owner changes them in the desktop companion (decision 23).
@@ -466,9 +483,10 @@ The grantee kinds:
 
 - A control UI uses a consumer client of the app. The consumer client combines two sources: the browser runtime in the same browser, and the relay. A control UI does not know where a value comes from. Exception: the Log Analyzer shows for each entry whether SAM has it or only this browser.
 - The own data of the browser runtime in the same browser needs no upload. Thus the Log Analyzer shows the own log without sharing. The data of the desktop companion reaches the browser only through the relay.
-- A control UI can show the current state. It can show the history and statistics of other citizens only with its own permission for them (see [History](#history)).
+- Each consumer has its own use cases in `application`. They check the permission of the consumer, if it has one, and call the use cases of the Remote Control Program (decision 24).
+- A control UI shows only the data that the use cases give to the viewer (see [Effective access](#effective-access)).
 - A control UI shows the age of each value, and marks a value as stale after the stale time.
-- A control UI tells why the own data is missing: no runtime is online, no connector supplies the capability, or the local access layer blocks it. A viewer cannot read the announcements of other owners. Thus a control UI does not tell why the data of a different owner is missing.
+- A control UI tells why the own data is missing: no runtime is online, no connector supplies the capability, or the local access layer blocks it. A viewer cannot read the announcements of other owners. Thus a control UI can tell only which grants of a different owner give data to the viewer (`listSharingOwners`), not why data inside them is missing.
 
 ### Log Analyzer
 
@@ -480,7 +498,8 @@ The Log Analyzer is the control UI of the feed `log_entries`. It needs `logAnaly
 - The relay use case "append feed entries" checks each line against its pattern again. The patterns are `LOG_ANALYZER_ENTRY_PATTERNS` (`packages/domain/src/logAnalyzer/`). The connector and the relay share them, and the rules in [AGENTS.md](../../AGENTS.md) apply to them.
 - The hash for duplicates must not depend on the version of a pattern: it uses the oldest type of a pattern chain (`supersedes`) and the raw line. Thus two runtimes with different pattern versions do not store the same line twice.
 - The model `LogAnalyzerEntry` stores the feed.
-- Entries that are older than 8 hours are history: the Log Analyzer shows them to each citizen who can open it, without a grant (decision 31). It shows the newer entries of other citizens only with a valid grant. The Live-Status shows only the own entries and the entries of the valid grants.
+- The Log Analyzer shows the entries that the viewer can read (see [Effective access](#effective-access)). The Live-Status uses only the own entries and the entries of the live window.
+- An open Log Analyzer keeps the entries that it shows when they leave the live window, also without a history grant, until its next snapshot (for example after a reload or a change of the grants). The snapshot shows only the entries that the viewer can read. A periodic read gives the older entries that become visible when they leave the live window.
 - The Log Analyzer derives the Live-Status from `log_entries` (principle 15).
 - The overlay (Document Picture-in-Picture) is a view of the Log Analyzer.
 
@@ -506,14 +525,14 @@ The lineup status shows the current status of the citizens in the lineup of a SA
 
 - The values arrive in realtime through the private channel of the viewer (see [Channels](#channels)). Each value shows its age. A stale value gives grey icons and values without colors.
 - A position shows only the data that the viewer can read. Without a grant, and with a grant but without a value, the position shows a grey person icon with "Keine Live-Daten", and no ship icon. Thus the viewer cannot tell "not shared" from "no data". Later the viewer can send an access request.
-- A citizen with an own position sees a suggestion to share the own status. A click opens the sharing popover with a prepared grant: the grantee kind "Event participants" of this event, the capabilities of the lineup status, and the validity from the start to the end of the event. The citizen confirms or changes the grant.
+- A citizen with an own position sees a suggestion to share the own status. A click opens the sharing popover with a prepared live grant: the grantee kind "Event participants" of this event, the capabilities of the lineup status, and the validity from the start to the end of the event. The citizen confirms or changes the grant.
 - The lineup status only reads. It requests no actions.
 
 ### AI agents
 
 The MCP server is stateless and has no subscriptions (see [MCP Server](../mcp-server.md)). The MCP extensions Tasks and Events can improve this later (see [Ideas](#ideas)). Without these extensions:
 
-- Read tools give the current state and the feed entries with a grant, and the history with the permission of the tool for it (see [History](#history)). Each value has its age.
+- Read tools give only the data that the viewer can read (see [Effective access](#effective-access)). Each value has its age.
 - An action tool sends a request and waits a short time for the result. When the result is not there yet, the tool gives the id of the request, and a read tool gives the result later.
 - The action log and the audit events record that an AI agent sent the request (decision 9).
 - Data from the game can contain text of other players (for example names in the log). This text goes into the model of the client. Thus a different person can try to inject instructions into an agent. This is one more reason why actions with high risk ask each time.
@@ -524,8 +543,8 @@ The MCP server is stateless and has no subscriptions (see [MCP Server](../mcp-se
 | - | - | - | - |
 | Organization | Admins | The Remote Control Program | One Unleash flag (`DisableRemoteControlProgram`) for the full Remote Control Program. The connectors and the capabilities have no flags of their own. The relay refuses and closes the connections of the runtimes, the consumers read no data, and the desktop companion gets no OAuth tokens (see [Resources](../mcp-server.md#resources)). |
 | Organization | Admins | Who can use the Remote Control Program | The permission `remoteControlProgram;use` (decision 24) |
-| Owner in SAM | Owner | Who can read the live data of a capability, who can request an action | Grants |
-| Consumer | Admins | Who can read the history in this consumer | Permission of the consumer |
+| Owner in SAM | Owner | Who can read the live data of a capability, who can read its older data, who can request an action | Live grants, history grants, grants for actions |
+| Consumer | Admins | Who can use a consumer, for example the Log Analyzer | The permission of the consumer, if it has one. The consumer checks it (decision 24). |
 | Owner on the machine | Owner | What leaves the machine, which actions the runtime applies | Local access layer |
 | Code | Developers | Which connectors a runtime contains | Each connector is a separate module |
 
@@ -535,9 +554,10 @@ The paths of the pnpm monorepo are relative to `pnpm-monorepo/`. The MCP tools c
 
 | Location | Content |
 | - | - |
-| `packages/domain/src/remoteControlProgram/` | The catalog of the capabilities, the values of the states (`stateValues.ts`), the protocol of the relay service, the pure rules of the grants, the rule of the header of the log files, the rule for the IP addresses and the hash of the feed entries. The patterns of the Log Analyzer stay in `packages/domain/src/logAnalyzer/`. |
+| `packages/domain/src/remoteControlProgram/` | The catalog of the capabilities, the values of the states (`stateValues.ts`), the protocol of the relay service, the pure rules of the grants with the live window, the rule of the header of the log files, the rule for the IP addresses and the hash of the feed entries. The patterns of the Log Analyzer stay in `packages/domain/src/logAnalyzer/`. |
 | `remote-control-program-definitions/` next to `pnpm-monorepo/` | The export of the shared definitions for Rust (decision 5): the JSON Schema of the protocol and the catalog, the patterns of the log file, the rule of the header of the log files, the IP rule, the values of the login of the desktop companion, and the German labels of the log entry types for the UI of the desktop companion. A script of SAM makes it, and a test makes sure that it is current (decision 32). |
-| `packages/application/src/remoteControlProgram/` | The use cases of the relay. |
+| `packages/application/src/remoteControlProgram/` | The use cases of the relay. Only this module touches the tables of the Remote Control Program (decision 45). |
+| `packages/application/src/logAnalyzer/` and `packages/application/src/lineup/` | The use cases of the consumers (see [Control UIs](#control-uis)): of the Log Analyzer, and of the lineup status next to the other use cases of the lineups. |
 | `packages/remote-control-program-runtime` | The core of the browser runtime: the TypeScript connectors (only the log file connector, thus no shared base types of the connectors yet), the local access layer, the channel client, and their orchestration (`BrowserRuntime`) with the store of the own entries. No `next` and no `react`. |
 | `apps/app/src/modules/remote-control-program/` | The parts of the browser runtime that need the browser or the app: the election of the tab with the Web Locks API, the BroadcastChannel between the tabs, the handle of the log folder and the token source. Also the consumer clients and the sharing popover. |
 | `apps/app/src/modules/events/components/LineupLiveStatus/` | The lineup status: the column "Live-Status" of the lineup of an event. |
@@ -561,7 +581,6 @@ These ideas have no use case or no reliable source yet. They are not part of the
 - **Input connector:** simulated keyboard and mouse input in the desktop companion, for game actions that the gRPC interface does not supply.
 - **Screen connector:** screen capture with optical character recognition (OCR), for values that no other interface supplies.
 - **Grantee kind "In-game party":** the current members of the in-game party of the owner. The gRPC interface supplies no party state (see [TelemetryStream](./grpc-interface.md#telemetrystream)), and the party lines of `Game.log` are not reliable enough. A reliable source of the party state makes this idea possible.
-- **A separate permission for the history of the Log Analyzer**, for example `logAnalyzerHistorical;read` (decision 31).
 - **The location in the lineup status:** a separate feed for the location lines of the log file. Then the owner can share the location without the other log entries (decision 26).
 - **Required variants in the lineup status:** the lineup status shows if a citizen sits in one of the required variants of the position (`EventPosition.requiredVariants`), and the name of the vehicle of SAM instead of the class name of the game. This needs a new field for the class name of the game on the manufacturers, the series and the variants of the fleet catalog. Until then, the lineup status shows the class name and the seat name as the gRPC interface gives them (for example `AEGS_Tiburon`).
 - **Players in the same vehicle:** a control UI, for example the lineup, shows which citizens sit in the same vehicle. `vehicle.name` of `ship_status` contains the entity id of the vehicle, for example `AEGS_Tiburon_942389233209`. A test with two players in one vehicle must first show that both get the same entity id.
@@ -574,7 +593,7 @@ These ideas have no use case or no reliable source yet. They are not part of the
 
 - CIG can change or remove the gRPC interface with each build (see [The gRPC interface of the game client](./grpc-interface.md)). LIVE 4.10.3 has the telemetry, but no triggerable actions. The actions work only in the PTU until version 5.0 comes to LIVE.
 - When the gRPC server of the game client is on, each local program can trigger each listed game action, also `v_self_destruct` (see [TriggerGameAction](./grpc-interface.md#triggergameaction)). The Remote Control Program cannot prevent this. It must not make it larger: it accepts only actions from the catalog.
-- The history keeps personal data permanently, for example the location, the vitals and the wallet balance. The owner cannot delete it (decision 12). After the upload, the owner has no control of it: the grants apply only to the live data (decision 30). Thus the sharing popover must tell the owner before the upload, and a permission for the history must be narrow. A request for deletion under data protection law (for example Article 17 of the GDPR) is then a manual task.
+- The history keeps personal data permanently, for example the location, the vitals and the wallet balance. The owner cannot delete it (decision 12). Thus the sharing popover must tell the owner before the upload. The owner decides with the history grants who reads it, and a history grant gives all older data of its capabilities at once, also the data from before the grant (decision 31). A request for deletion under data protection law (for example Article 17 of the GDPR) is a manual task.
 - The history can become large. The history interval of the catalog permits one row every 30 seconds for each state: for the three states, a maximum of 8,640 rows each day for one owner whose game runs all day. The compression of TimescaleDB keeps repeated values small (see [History](#history)).
 - The relay service is one more service to operate. While it is not available, no runtime can upload data, and no action can reach a runtime. The runtimes must connect again automatically.
 - The connector ideas (simulated input, screen reading) can conflict with the terms of service of CIG and with the anti-cheat software. Do a check before a plan for one of them.
@@ -584,19 +603,19 @@ These ideas have no use case or no reliable source yet. They are not part of the
 1. **Name.** The working title is "Remote Control Program". The code can use it, for example `remoteControlProgram` and `remote_control_program`.
 2. **Rust for the desktop companion.** It uses little memory and processor time while the game runs. It has a mature native gRPC client. It builds one executable file for each operating system, without a separate runtime. Result: the log file connector and the catalog need one definition for TypeScript and Rust (principle 11, decision 5).
 3. **Windows and Linux for the desktop companion.** The Linux program is experimental, because nobody in the project can test it. The continuous integration builds and tests it, and its release has a note that the project does not test it. The UI of SAM names and offers only the Windows program: a citizen who asks for the Linux program gets the link of the download from the owner. Result: the releases, the updates and the tray icon must work on both operating systems.
-4. **Admin mode does not bypass the grants.** The data is personal, and admin mode is a concept of SAM, not of the owner (the same reason as in [Embedded App Authentication](../embedded-app-authentication.md#permissions)). Admin mode replaces only the permissions of SAM (decision 24), like in the rest of SAM. Thus an admin in admin mode can use the Remote Control Program, can read the history (decision 31), and has the access of a grant to "Everyone". A grant to a role or a citizen needs the role or the citizen. An admin who assumes a user gets no access.
+4. **Admin mode does not bypass the grants.** The data is personal, and admin mode is a concept of SAM, not of the owner (the same reason as in [Embedded App Authentication](../embedded-app-authentication.md#permissions)). Admin mode replaces only the permissions of SAM (decision 24): `remoteControlProgram;use` and the permissions of the consumers, like in the rest of SAM. It never replaces a live grant or a history grant. Thus an admin in admin mode can use the Remote Control Program, and has the access of a grant to "Everyone". A grant to a role or a citizen needs the role or the citizen. Without a grant, an admin reads only the own data. An admin who assumes a user gets no access.
 5. **Shared definitions for Rust:**
    - Zod stays the source of the catalog and of the protocol. The build exports JSON Schema (`z.toJSONSchema()` of Zod 4) and the values (for example the versions, the close codes and the limits). The Rust types are hand-written, and the shared protocol examples test them. The Rust program reads the values from the export at build time.
    - The build exports the source and the flags of each pattern of the log file. The values of the patterns do not change (see [AGENTS.md](../../AGENTS.md)).
    - Rust uses a regular expression engine with lookahead (for example `fancy-regex`), because 21 of the 50 patterns use `(?!…)`. The standard `regex` crate does not support lookahead.
    - The two engines differ in details. Examples: in Rust, `\d` and `\w` also match Unicode characters, and in JavaScript only ASCII characters. `.` matches `\r` in Rust, but not in JavaScript, and `Game.log` has mixed line ends. The shared test data finds such differences (see [Shared test data](../../remote-control-program-fixtures/README.md)).
 6. **The log file connector of the desktop companion only uploads.** The desktop companion shows no data of the game: the control UIs in SAM show it (see [Desktop companion](#desktop-companion)). Result: the Rust implementation contains all patterns of the log file (decision 5).
-7. **TimescaleDB for the history of the states.** The history is time-stamped rows that the relay only appends, and the queries select time ranges and calculate aggregates. TimescaleDB gives compression and continuous aggregates for this. Results: the rows are never changed, the history tables are Prisma models that SQL migrations make hypertables (see [History](#history)), and each environment needs the extension: the local Docker Compose stack, the Playwright stack, develop and production (see decision 13). The existing tables of SAM stay normal tables. In 2026-11, the largest table (`AuditEvent`) had approximately 40,000 rows and 25 MB. At this size, TimescaleDB gives no advantage.
-8. **Validity period of a grant.** While a grant is valid, it gives access to the data from its validity period. The owner can set a start time in the past. For the history, see decision 30.
-9. **AI agents.** An AI agent acts as the citizen who connected it. A grant to a citizen also applies to the AI agents of this citizen, for `read` and for `request`. No layer has a separate setting for AI agents.
+7. **TimescaleDB for the history of the states.** The history is time-stamped rows that the relay only appends, and the queries select time ranges. TimescaleDB gives tables that it splits by time (hypertables) and compression for this. Results: the rows are never changed, the history tables are Prisma models that SQL migrations make hypertables (see [History](#history)), and each environment needs the extension: the local Docker Compose stack, the Playwright stack, develop and production (see decision 13). The existing tables of SAM stay normal tables. In 2026-11, the largest table (`AuditEvent`) had approximately 40,000 rows and 25 MB. At this size, TimescaleDB gives no advantage.
+8. **Validity period of a live grant.** While a live grant is valid, it gives access to the live data of its validity period. The owner can set a start time in the past, a maximum of 8 hours before the creation, because the older data belongs to the history grants (decision 30). The use case refuses an earlier start. A history grant has no validity period (decision 31).
+9. **AI agents.** An AI agent acts as the citizen who connected it. A grant to a citizen also applies to the AI agents of this citizen, for `read`, `read_history` and `request`. No layer has a separate setting for AI agents.
 10. **No finer grants for feeds.** A grant always covers a full capability. The filter of a feed exists only in the local access layer. When a finer split becomes necessary, the catalog splits the feed into more capabilities.
 11. **Identity in the game.** The connector reports the in-game handle. The consumers show a note when it is different from the handle of the owner in SAM. The Remote Control Program does not block the data.
-12. **No deletion and no withdrawal of the history.** The owner cannot delete or withdraw the own history and the own feed entries.
+12. **No deletion and no withdrawal of the history.** The owner cannot delete or withdraw the own history and the own feed entries. The owner decides with the history grants who reads the older data (decision 31).
 13. **PostgreSQL with TimescaleDB.** The databases of SAM run on a PostgreSQL server with the extension TimescaleDB (see [Test and Production](../setup-test-and-production.md#1-set-up-a-postgresql-database)). Thus SAM has one database and one Prisma data source. Results:
     - The image contains the community edition of TimescaleDB, because the Apache 2 edition has no compression and no continuous aggregates. The image and its settings are in [compose.yml](../../compose.yml).
     - A dump and a restore of a database with hypertables need more steps (see [Mirror the database](../mirror-database.md)).
@@ -627,15 +646,15 @@ These ideas have no use case or no reliable source yet. They are not part of the
     "Ask each time" uses a small window of the program, not a notification of the operating system: an answer in a notification of Windows needs a registered handler for the click, which an installation normally makes. Add an installer only when a need appears.
 21. **Consumers derive, connectors upload raw values** (principle 15). Derived values are specific to a consumer. Thus the connectors stay small, and the Rust connector needs no second implementation of a derivation. A derivation that more than one consumer needs goes into `domain` as a shared helper.
 22. **No IP addresses leave the machine.** The log file connector replaces each IP address in a raw line with a fixed marker before the upload. The marker keeps the server check of the patterns valid, because no pattern captures an IP address in a named group. The rule for the marker is a part of the shared definitions (decision 5), thus TypeScript and Rust give the same line and the same hash. The relay refuses a line that still contains an IP address.
-23. **SAM does not control the runtimes.** No "Stop all" and no emergency stop: SAM does not start, stop or configure a runtime, and stores no stop. The owner does this where the runtime runs. From SAM, the owner can revoke a grant, which ends the live access at once, and can end the session of a different device in the account: its runtime then gets no new token. The switches of the organization (see [Switches](#switches)) are not a control of a single runtime: they turn off the full Remote Control Program for everyone. The action requests (step 6 of the [migration](./migration.md)) are not a control of the runtime: its local access layer decides on each request.
-24. **Permissions.** One permission for the use of the Remote Control Program: `remoteControlProgram;use`. An owner needs it to connect a runtime, and a consumer needs it to read or to request. Each consumer can have its own permission for what it shows (for example `logAnalyzer;read` for the Log Analyzer). The Log Analyzer needs both permissions, also for the own log on the machine.
+23. **SAM does not control the runtimes.** No "Stop all" and no emergency stop: SAM does not start, stop or configure a runtime, and stores no stop. The owner does this where the runtime runs. From SAM, the owner can revoke a grant, which ends its access at once, and can end the session of a different device in the account: its runtime then gets no new token. The switches of the organization (see [Switches](#switches)) are not a control of a single runtime: they turn off the full Remote Control Program for everyone. The action requests (step 6 of the [migration](./migration.md)) are not a control of the runtime: its local access layer decides on each request.
+24. **Permissions.** One permission for the use of the Remote Control Program: `remoteControlProgram;use`. An owner needs it to connect a runtime, and a viewer needs it to read or to request. The use cases of the Remote Control Program check it. Each consumer can have its own permission for what it shows (for example `logAnalyzer;read` for the Log Analyzer). The consumer checks its permission in its own use cases in `application`, also at each renewal of a watch lease, and then calls the use cases of the Remote Control Program. The Remote Control Program does not check the permissions of the consumers, and does not know which consumers use a capability. Reason: a new consumer does not change the Remote Control Program (principle 1). The Log Analyzer needs both permissions, also for the own log on the machine. The lineup status has no permission of its own.
 25. **No code signing certificate for Windows.** The releases have no certificate for the code signing of Windows, thus Windows shows a warning at the first start. SAM tells the users how to start the program, and what the risks are.
 26. **No location in the lineup status for now.** The gRPC interface supplies no location, and a location from `log_entries` would need a grant for all uploaded log entries (decision 10). See [Ideas](#ideas).
 27. **Only live feed entries leave the machine automatically.** A runtime uploads a feed entry automatically only when it reads the entry live: while it runs, the rule is on and the runtime is not stopped. Older entries leave only on an explicit request of the owner with a confirmation. Shared entries cannot be deleted (decision 12), thus the owner decides on each older entry. The details are in [Local access layer](#local-access-layer).
 28. **Telemetry of the relay service.** OpenTelemetry metrics and traces. The logs go to the output of the container. The alerts are set up in Grafana, outside of this repository.
 29. **Environments of the relay service.** Production and the local stack (Docker Compose and the Playwright stack). The relay service must run fully with the rest of the local stack. The preview deployments have no relay service.
-30. **The grants apply only to the live data.** The end of a grant, its grantee and its revocation limit only the live data and the actions. The consumers control the access to the stored data with their own permissions and their own minimum age. Reason: historical statistics do not work when the stored data disappears with the end of a grant.
-31. **The history of the Log Analyzer.** The minimum age is 8 hours, from the time of the observation. The permission is `logAnalyzer;read` for now. A separate permission can come later (see [Ideas](#ideas)).
+30. **Two kinds of grants, by the age of the data.** The time of the observation of a value or an entry decides which grants apply to it. Live grants decide on the live data (decision 8), and history grants decide on the older data (decision 31). One kind never gives the data of the other kind. The owner always reads all own data. Each read and each delivery applies the rule with the current live window. Thus data that leaves the live window disappears for a viewer with only a live grant, and appears for a viewer with only a history grant. Both kinds are a `ShareGrant`: the operation `read` makes a live grant, and `read_history` a history grant. Thus both kinds use one model for the grantees, the revocation and the audit events. Reason: the owner decides who reads the own data, also after the upload (decision of the owner on 2026-12-01).
+31. **The live window and the history grants.** The live window is 8 hours, from the time of the relay (see [Time](#time)). It is one value for all capabilities, and the owner cannot change it. Without a history grant, only the owner reads the older data. A history grant has no validity period: it is valid from its creation until the owner revokes it. It gives all older data of its capabilities, also the data from before the grant. Each read checks the history grants again. Thus a revocation hides the older data at once, and a new history grant shows it at once (decision of the owner on 2026-12-01).
 32. **A separate repository for the desktop companion.** One repository for each ecosystem: Rust has its own tools, its own continuous integration and its own releases. The repository `sam-desktop-companion` is private until step 5 of the [migration](./migration.md#order-of-the-steps), and then public. SAM stays the source of the shared definitions and of the shared test data (principle 11):
     - A script of SAM exports the shared definitions into `remote-control-program-definitions/`. A test makes sure that the export is current.
     - A scheduled workflow of the repository of the desktop companion copies the export and the shared test data from the latest release tag of SAM. When they changed, it opens a pull request.
@@ -658,8 +677,10 @@ These ideas have no use case or no reliable source yet. They are not part of the
 39. **The gRPC connector of LIVE 4.10.3 marks its values as LIVE.** The desktop companion does not detect the running game yet (decision 17). Thus the gRPC connector gives the game environment `LIVE` and no build number to each value. The owner turns off its capabilities before playing the PTU. A later backfill can take the environment and the build number from the own log entries of the same time. Until the detection, only the owner uses the gRPC connector (step 4 of the [migration](./migration.md#order-of-the-steps)).
 40. **A state contains only the fields whose meaning the recordings show.** The other fields of the gRPC interface stay on the machine, and a later version of a capability can add them (principle 10). Reason: the owner turns on a capability in the local access layer (principle 2), and must know what it uploads. Nobody can approve a field whose meaning is unknown, and nobody can decide if it is sensitive. The names keep the entity ids of the game, as the interface gives them (principle 15, decision of the owner on 2026-11-30). For example, a later consumer can show the players in the same vehicle. Version 1 of `player_vitals` and `ship_status` removed the entity ids from the seat name and the class name. Version 2 keeps them, and the relay accepts only version 2. Version 2 of `ship_status` also adds the name of the vehicle (`vehicle.name`) with the entity id of the vehicle, which identifies the vehicle (see the [field map](./grpc-interface.md#field-map-of-live-4103)).
 41. **The relay service accepts more than one protocol version.** A new version does not need a new minimum version when the relay service can still serve the older one. Thus an open tab of an older release continues to upload its log entries, while the desktop companion uploads the states with version 3.
-42. **One typed history table for each state.** Each history table has one column for each field of the state and is a hypertable with compression (see [History](#history)). Reason: plain SQL for the statistics, and a better compression than JSON. A new field of a new version is a new column.
+42. **One typed history table for each state.** Each history table has one column for each field of the state and is a hypertable with compression (see [History](#history)). Reason: plain SQL for the reads of the history, and a better compression than JSON. A new field of a new version is a new column.
 43. **A new version of a capability keeps the switch of the local access layer.** The owner turns on a capability, not a version. A switch that turns off at each new version is bad for the user experience (decision of the owner on 2026-11-30). Thus a new version that adds a field uploads the field without a new question. The owner accepted that a new field goes up without a new question. The notes of each release of the desktop companion name the new fields of the capabilities.
+44. **The Remote Control Program gives raw data.** The read use cases give the stored rows as they are, with their context. They do not aggregate, derive or change the data. A read gives a fixed maximum of rows for each page, and a cursor for the next page. The consumer aggregates and derives (principle 15). Thus the grants apply to each row (decision of the owner on 2026-12-01).
+45. **Only the module of the Remote Control Program touches its tables.** Only the use cases in `packages/application/src/remoteControlProgram/` read and write the tables of the Remote Control Program, for example the grants, the feed entries (`LogAnalyzerEntry`), the states and their history. An automated boundary test in `application` refuses a Prisma call on these models in a different module. The description of the access (`listSharingOwners`) does not give access: each read filters the rows in its query. Reason: no consumer reads the data around the grants (principle 6, decision of the owner on 2026-12-01).
 
 ## Open questions
 

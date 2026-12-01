@@ -31,3 +31,7 @@ In this document, "decision 13 of the architecture" refers to the [decisions of 
    - In SAM: the download in the sub-tab of the desktop companion, the matrix of the start tab, the guides and an entry in the changelog.
 6. **Actions:** the down channel, the action lifecycle, "ask each time", the action log, and the first action through the gRPC interface.
 7. **AI agents:** the MCP read tools first, the action tool later.
+
+## Changes of the existing data
+
+- **The grants start from zero.** The release of the live grants and the history grants (decisions 30 and 31 of the architecture) revokes all grants that are not revoked yet. No grant changes to a live grant or a history grant. A SQL migration sets the time of the revocation, without a revoking citizen and without audit events, because no person revoked the grants. After the release, only the owner reads the own data until the owner makes new grants. The changelog of SAM tells the users.
