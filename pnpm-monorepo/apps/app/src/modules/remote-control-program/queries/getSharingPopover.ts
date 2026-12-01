@@ -3,24 +3,17 @@ import "server-only";
 import {
   canSeeAnyRole,
   listOwnDesktopCompanionSignIns,
-  listOwnRuntimes,
   listOwnShareGrants,
   MAXIMUM_ACTIVE_SHARE_GRANTS_PER_OWNER,
+  requireRemoteControlProgramUse,
   type Actor,
   type ApplicationContext,
   type DesktopCompanionSignIn,
-  type OwnRuntime,
   type OwnShareGrant,
 } from "@sam-monorepo/application";
-import { RuntimeKind } from "@sam-monorepo/domain";
 
 /** The data of the server for the sections of the sharing popover */
 export interface SharingPopover {
-  /**
-   * The connected desktop companions of the owner, the most recent
-   * connections first. The popover shows no other browser of the owner.
-   */
-  readonly desktopCompanions: OwnRuntime[];
   /** The active grants, also the grants that start in the future. The newest first. */
   readonly grants: OwnShareGrant[];
   /** `createShareGrant()` refuses a new grant at this count of active grants */
@@ -34,7 +27,7 @@ export interface SharingPopover {
    * events, which needs `event;read` (see `listShareableEvents()`)
    */
   readonly canChooseEvent: boolean;
-  /** The newest first */
+  /** The newest first, each with its online state */
   readonly desktopCompanionSignIns: DesktopCompanionSignIn[];
 }
 
@@ -48,16 +41,15 @@ export const getSharingPopover = async (
   context: ApplicationContext,
   actor: Actor,
 ): Promise<SharingPopover> => {
-  const [{ runtimes }, { grants }, { signIns }] = await Promise.all([
-    listOwnRuntimes(context, actor),
+  // The two lists need only a citizen
+  requireRemoteControlProgramUse(actor);
+
+  const [{ grants }, { signIns }] = await Promise.all([
     listOwnShareGrants(context, actor),
     listOwnDesktopCompanionSignIns(context, actor),
   ]);
 
   return {
-    desktopCompanions: runtimes.filter(
-      (runtime) => runtime.kind === RuntimeKind.desktop_companion,
-    ),
     grants,
     desktopCompanionSignIns: signIns,
     maximumActiveGrantCount: MAXIMUM_ACTIVE_SHARE_GRANTS_PER_OWNER,

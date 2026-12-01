@@ -132,7 +132,6 @@ export const SharingPopoverContent = ({ locationOfControlUi }: Props) => {
           onRuntimeTabChange={setRuntimeTab}
           tabListRef={runtimeTabListRef}
           serverState={serverState}
-          desktopCompanions={data?.desktopCompanions}
           desktopCompanionSignIns={data?.desktopCompanionSignIns}
         />
       </TabPanel>

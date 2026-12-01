@@ -1,14 +1,10 @@
 "use client";
 
 import { Button2, Button2Variant } from "@/modules/common/components/Button2";
-import type {
-  DesktopCompanionSignIn,
-  OwnRuntime,
-} from "@sam-monorepo/application";
+import type { DesktopCompanionSignIn } from "@sam-monorepo/application";
 import { DESKTOP_COMPANION_OPEN_URL } from "@sam-monorepo/domain";
 import type { ReactNode } from "react";
 import { FaUpRightFromSquare } from "react-icons/fa6";
-import { ConnectedDesktopCompanionListItem } from "./ConnectedDesktopCompanionListItem";
 import { DesktopCompanionSignInListItem } from "./DesktopCompanionSignInListItem";
 import {
   SharingPopoverSection,
@@ -22,28 +18,18 @@ import {
 interface Props {
   /** The state of the read of the data of the server */
   readonly serverState: ReactNode;
-  /**
-   * The connected desktop companions of the owner. Undefined while the data
-   * of the server loads. The most recent connections first.
-   */
-  readonly runtimes: readonly OwnRuntime[] | undefined;
   /** Undefined while the data of the server loads. The newest first. */
   readonly signIns: readonly DesktopCompanionSignIn[] | undefined;
 }
 
 /**
  * The desktop companion comes later (step 5 of the migration). SAM has no
- * settings of it (decision 23), only the connected programs and the
- * sign-ins, for example of a test build. Each list shows only when it is not
- * empty. A browser cannot tell whether the program is on this computer, thus
- * the link that opens it (decision 37) shows only when the owner has a
- * sign-in.
+ * settings of it (decision 23), only the sign-ins with their online state,
+ * for example of a test build. The list shows only when it is not empty. A
+ * browser cannot tell whether the program is on this computer, thus the
+ * link that opens it (decision 37) shows only when the owner has a sign-in.
  */
-export const DesktopCompanionSection = ({
-  serverState,
-  runtimes,
-  signIns,
-}: Props) => {
+export const DesktopCompanionSection = ({ serverState, signIns }: Props) => {
   return (
     <SharingPopoverSection
       heading={
@@ -63,19 +49,6 @@ export const DesktopCompanionSection = ({
       {signIns && signIns.length > 0 && <OpenDesktopCompanionLink />}
 
       {serverState}
-
-      {runtimes && runtimes.length > 0 && (
-        <SharingPopoverSubsection heading="Verbunden">
-          <ul className="flex flex-col divide-y divide-white/10">
-            {runtimes.map((runtime) => (
-              <ConnectedDesktopCompanionListItem
-                key={runtime.runtimeId}
-                runtime={runtime}
-              />
-            ))}
-          </ul>
-        </SharingPopoverSubsection>
-      )}
 
       {signIns && signIns.length > 0 && (
         <SharingPopoverSubsection heading="Anmeldungen">

@@ -10,8 +10,10 @@ import { ConfirmActionButton } from "@/modules/common/components/ConfirmActionBu
 import { formatDate } from "@/modules/common/utils/formatDate";
 import { formatUserAgent } from "@/modules/common/utils/formatUserAgent";
 import type { DesktopCompanionSignIn } from "@sam-monorepo/application";
+import clsx from "clsx";
 import { FaRightFromBracket } from "react-icons/fa6";
 import { revokeDesktopCompanionSignIn } from "../../actions/revokeDesktopCompanionSignIn";
+import { hasOutdatedActiveConnector } from "../../utils/outdatedConnectors";
 import { useSharingPopoverAction } from "./useSharingPopoverQuery";
 
 interface Props {
@@ -19,14 +21,19 @@ interface Props {
 }
 
 /**
- * One sign-in of the desktop companion. The browser of the consent tells the
- * device, for example "Chrome 141 · Windows 10".
+ * One sign-in of the desktop companion, with its online state. The browser
+ * of the consent tells the device, for example "Chrome 141 · Windows 10".
  */
 export const DesktopCompanionSignInListItem = ({ signIn }: Props) => {
   const device =
     formatUserAgent(signIn.userAgent) ??
     signIn.userAgent ??
     "Unbekanntes Gerät";
+  const isOnline = signIn.onlineRuntimes.length > 0;
+  const isOutdated = signIn.onlineRuntimes.some(
+    ({ announcement }) =>
+      announcement !== null && hasOutdatedActiveConnector(announcement),
+  );
 
   return (
     <li className="flex items-start gap-3 py-2">
@@ -35,12 +42,24 @@ export const DesktopCompanionSignInListItem = ({ signIn }: Props) => {
           {device}
         </span>
 
-        <p className="text-xs text-neutral-500">
-          Angemeldet am {formatDate(signIn.createdAt)} ·{" "}
-          {signIn.lastUsedAt
-            ? `zuletzt verwendet am ${formatDate(signIn.lastUsedAt)}`
-            : "noch nicht verwendet"}
+        <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-neutral-500">
+          <span
+            aria-hidden
+            className={clsx("size-2 flex-none rounded-full", {
+              "bg-green-500": isOnline,
+              "bg-neutral-600": !isOnline,
+            })}
+          />
+          {isOnline ? "Online" : "Offline"} · Angemeldet am{" "}
+          {formatDate(signIn.createdAt)}
         </p>
+
+        {isOutdated && (
+          <p className="text-xs text-amber-400">
+            Bitte aktualisiere den Desktop Companion. Sonst kommen nicht alle
+            Daten im SAM an.
+          </p>
+        )}
       </div>
 
       <SignOutButton signIn={signIn} device={device} />
@@ -62,7 +81,7 @@ const SignOutButton = ({ signIn, device }: SignOutButtonProps) => {
       action={revoke}
       hiddenFields={[{ name: "grant_id", value: signIn.id }]}
       title="Desktop Companion abmelden?"
-      description={`Der Desktop Companion auf „${device}“ trennt seine Verbindung innerhalb von etwa zwei Minuten. Danach musst du dich im SAM Desktop Companion neu anmelden.`}
+      description={`Der Desktop Companion auf „${device}“ geht in etwa zwei Minuten offline. Danach musst du dich im SAM Desktop Companion neu anmelden.`}
       confirmLabel="Abmelden"
       trigger={(isPending) => (
         <Button2
