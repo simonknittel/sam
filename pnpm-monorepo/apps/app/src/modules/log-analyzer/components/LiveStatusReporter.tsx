@@ -64,14 +64,9 @@ const Presence = ({ reporter, now }: PresenceProps) => {
 interface Props {
   readonly reporter: Reporter;
   readonly now: Date;
-  readonly isOwnLogReadLive: boolean;
 }
 
-export const LiveStatusReporter = ({
-  reporter,
-  now,
-  isOwnLogReadLive,
-}: Props) => {
+export const LiveStatusReporter = ({ reporter, now }: Props) => {
   const isOffline = reporter.presence === LiveStatusPresence.Offline;
   const shardName = reporter.shard
     ? (formatShard(reporter.shard) ?? reporter.shard)
@@ -92,13 +87,6 @@ export const LiveStatusReporter = ({
         </span>
         <Presence reporter={reporter} now={now} />
       </div>
-
-      {reporter.isOwn && !isOwnLogReadLive && !isOffline && (
-        <p className="mt-1 text-xs text-white/40">
-          Starte die Runtime im Remote Control Program, um einen genauen Status
-          zu sehen.
-        </p>
-      )}
 
       {(shardName || reporter.states.length > 0) && (
         <ul className="mt-2 flex flex-col gap-1">

@@ -58,12 +58,7 @@ export const LiveStatusReporterList = ({
   return (
     <ul className={clsx("flex flex-col gap-2", className)}>
       {reporters.map((reporter) => (
-        <LiveStatusReporter
-          key={reporter.key}
-          reporter={reporter}
-          now={now}
-          isOwnLogReadLive={isOwnLogReadLive}
-        />
+        <LiveStatusReporter key={reporter.key} reporter={reporter} now={now} />
       ))}
     </ul>
   );
