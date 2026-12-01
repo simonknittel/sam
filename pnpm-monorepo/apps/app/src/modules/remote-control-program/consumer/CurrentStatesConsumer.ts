@@ -1,21 +1,28 @@
 import type { api } from "@/trpc/react";
-import type { WatchLease } from "@sam-monorepo/application";
+import type {
+  WatchCurrentStatesOutput,
+  WatchLeaseRenewalResult,
+} from "@sam-monorepo/application";
 import {
+  ACCESS_CHANGED_EVENT_NAME,
+  STATE_DELIVERY_EVENT_NAME,
   stateDeliveryEventPayloadSchema,
-  type CurrentStatesSnapshot,
+  WatchLeaseRenewal,
   type StateCapabilityId,
 } from "@sam-monorepo/domain";
 import {
+  ConsumerProblem,
   getMostSevereProblem,
   isAccessProblem,
   toConsumerProblem,
-  type ConsumerProblem,
 } from "./consumerProblem";
 import {
   applyCurrentStateSnapshot,
   applyDeliveredCurrentStates,
   EMPTY_CURRENT_STATE_STORE,
+  getNextAccessEnd,
   getServerClockOffsetMilliseconds,
+  removeEndedAccess,
   retainCurrentStatesInScope,
   type CurrentStateScope,
   type CurrentStateStore,
@@ -29,55 +36,53 @@ interface RequestOptions {
 }
 
 /**
- * The procedures of a control UI that renew its watch leases and read its
- * snapshots. Each control UI has its own procedures, which check its own
- * permission (decision 24 of `docs/remote-control-program/README.md`).
+ * The procedure of a control UI that renews its watch leases when the
+ * renewal is due and reads its snapshot (see `watchCurrentStates()` of the
+ * application package). Each control UI has its own procedure, which checks
+ * its own permission (decision 24 of `docs/remote-control-program/README.md`).
  */
 export interface CurrentStatesProcedures {
-  readonly renewWatchLease: (
+  readonly watchCurrentStates: (
     input: {
       consumer_id: string;
-      capability_id: StateCapabilityId;
-      owner_citizen_ids: string[];
-    },
-    options: RequestOptions,
-  ) => Promise<{ readonly lease: WatchLease | null }>;
-  readonly readSnapshot: (
-    input: {
       owner_citizen_ids: string[];
       capability_ids: StateCapabilityId[];
+      renew_lease: boolean;
     },
     options: RequestOptions,
-  ) => Promise<CurrentStatesSnapshot>;
+  ) => Promise<WatchCurrentStatesOutput>;
 }
 
 /**
- * The renewal interval before the first answer of the app. The answer of
- * `renewWatchLease()` gives the interval of the application package.
+ * The renewal interval before the first renewal. The answer of a renewal
+ * gives the interval of the application package. While the realtime
+ * delivery works, the consumer sends its request at this interval: the
+ * relay sends nothing after the end of a grant, the request removes the
+ * values of a viewer who lost the access in a different way (for example a
+ * removed role) within this time, and the request at the end of an access
+ * and after `ACCESS_CHANGED_EVENT_NAME` covers the rest (principle 5).
  */
 const DEFAULT_RENEWAL_INTERVAL_MILLISECONDS = 60_000;
 
 /**
- * The interval of the snapshots while the realtime delivery works. The relay
- * sends nothing after the end of a grant, thus the snapshot removes the
- * values of the owner within this time (principle 5).
+ * The interval of the requests without the realtime delivery, for example
+ * without a relay service, without a connection to the realtime service,
+ * with too many consumers, or after a failed request. It is far below the
+ * stale time, thus a value of a runtime that sends does not become stale.
  */
-const SNAPSHOT_INTERVAL_MILLISECONDS = 15_000;
-
-/**
- * The interval of the snapshots without the realtime delivery, for example
- * without a relay service or without a connection to the realtime service.
- * It is far below the stale time, thus a value of a runtime that sends does
- * not become stale.
- */
-const SNAPSHOT_INTERVAL_WITHOUT_REALTIME_MILLISECONDS = 5_000;
+const REQUEST_INTERVAL_WITHOUT_REALTIME_MILLISECONDS = 5_000;
 
 /** The renewal and the snapshot need some small queries */
 const REQUEST_TIMEOUT_MILLISECONDS = 10_000;
 
+/** A longer delay of `setTimeout()` runs the callback at once */
+const MAXIMUM_TIMEOUT_MILLISECONDS = 2 ** 31 - 1;
+
 enum ProblemSource {
+  /** The last renewal of the leases */
   Lease = "lease",
-  Snapshot = "snapshot",
+  /** The last request */
+  Request = "request",
 }
 
 export interface CurrentStatesConsumerState {
@@ -85,8 +90,8 @@ export interface CurrentStatesConsumerState {
   readonly store: CurrentStateStore;
   readonly problem: ConsumerProblem | null;
   /**
-   * The time of SAM minus the clock of the browser, from the last snapshot.
-   * 0 before the first snapshot.
+   * The time of SAM minus the clock of the browser, from the last answer.
+   * 0 before the first answer.
    */
   readonly serverClockOffsetMilliseconds: number;
 }
@@ -97,26 +102,29 @@ interface Session {
   readonly consumerId: string;
   /** Aborts the requests of the session when the consumer unmounts */
   readonly abortController: AbortController;
-  renewalTimeout: number | undefined;
-  renewalIntervalMilliseconds: number;
-  isRenewalRunning: boolean;
-  isRenewalRequested: boolean;
+  requestTimeout: number | undefined;
+  /** The time of `requestTimeout` (`Date.now()`) */
+  requestDueAt: number | null;
+  /** Removes the values at the next end of the access */
+  accessEndTimeout: number | undefined;
+  isRequestRunning: boolean;
+  /** A request waits for the running request, or for a visible tab */
+  isRequestPending: boolean;
+  /** Aborts the running request when a change of the scope replaces it */
+  requestAbortController: AbortController | null;
   /**
-   * The first renewal of the session ended. The snapshots start after it,
-   * thus no value falls between the snapshot and the first delivery.
+   * `Date.now()` at the start of the request of the last renewal. Null: the
+   * next request renews the leases.
    */
-  hasRenewed: boolean;
-  /** The next renewal requests a snapshot, for example after a change of the scope */
-  isSnapshotAfterRenewalRequested: boolean;
-  /** The capabilities whose lease can exist on the server */
+  renewedAt: number | null;
+  renewalIntervalMilliseconds: number;
+  /**
+   * The capabilities of the leases that a renewal made. A lease of a request
+   * without an answer can also exist: it expires without an end.
+   */
   readonly leaseCapabilityIds: Set<StateCapabilityId>;
   /** The relay sends the new values to the channel of this consumer */
   isLeaseValid: boolean;
-  snapshotTimeout: number | undefined;
-  isSnapshotRunning: boolean;
-  isSnapshotRequested: boolean;
-  /** Aborts the current snapshot when a change of the scope replaces it */
-  snapshotAbortController: AbortController | null;
 }
 
 const isSameList = <Item>(first: readonly Item[], second: readonly Item[]) =>
@@ -130,20 +138,25 @@ const isSameScope = (first: CurrentStateScope, second: CurrentStateScope) =>
 const isEmptyScope = (scope: CurrentStateScope) =>
   scope.ownerCitizenIds.length <= 0 || scope.capabilityIds.length <= 0;
 
+/** A hidden tab sends no requests */
+const isPageVisible = () => document.visibilityState !== "hidden";
+
 /**
  * The consumer client of the states for a control UI, for example the
  * lineup status (see "Delivery to the consumers" of
- * `docs/remote-control-program/README.md`): one watch lease for each
- * capability, the snapshots of the app, and the realtime events of the own
- * channel. `useSyncExternalStore()` reads its state.
+ * `docs/remote-control-program/README.md`): one request that renews the
+ * watch leases when the renewal is due and reads the snapshot, and the
+ * realtime events of the own channel. `useSyncExternalStore()` reads its
+ * state. The browser runtime supplies no states, thus all values come from
+ * the relay.
  *
- * The order: first the watch leases, then the snapshot, thus no value falls
- * between the snapshot and the first delivery. The consumer reads a new
- * snapshot after each subscription of the channel (also after a reconnect of
- * the realtime service), after a lease that was not continuous, after a
- * change of the scope, and at an interval (see
- * `SNAPSHOT_INTERVAL_MILLISECONDS`). The browser runtime supplies no states,
- * thus all values come from the relay.
+ * The consumer sends the request at the renewal interval while the realtime
+ * delivery works, else every 5 seconds. It sends it at once after each
+ * subscription of the channel (also after a reconnect of the realtime
+ * service), after a change of the scope, after `ACCESS_CHANGED_EVENT_NAME`,
+ * and at the end of an access, when it also removes the values of the
+ * access (principle 5). A hidden tab sends no requests: it sends one when it
+ * is visible again.
  */
 export class CurrentStatesConsumer {
   readonly #client: TrpcClient;
@@ -186,17 +199,23 @@ export class CurrentStatesConsumer {
 
   /** For `watchRealtimeChannel()` on the channel of the own citizen */
   readonly realtimeHandlers: RealtimeChannelHandlers = {
-    onEvent: (data) => {
-      this.#handleRealtimeEvent(data);
+    events: {
+      [STATE_DELIVERY_EVENT_NAME]: (data) => {
+        this.#handleStateDelivery(data);
+      },
+      [ACCESS_CHANGED_EVENT_NAME]: () => {
+        if (this.#session) this.#requestNow(this.#session);
+      },
     },
     onSubscribed: () => {
       this.#isRealtimeSubscribed = true;
-      // The events between the loss and the subscription are lost. Before the first renewal, the renewal requests the snapshot.
-      if (this.#session?.hasRenewed) this.#requestSnapshot(this.#session);
+      // The events between the loss and the subscription are lost
+      if (this.#session) this.#requestNow(this.#session);
     },
     onUnsubscribed: () => {
       this.#isRealtimeSubscribed = false;
-      if (this.#session) this.#planSnapshot(this.#session);
+      if (this.#session && !this.#session.isRequestRunning)
+        this.#planRequest(this.#session);
     },
   };
 
@@ -207,18 +226,16 @@ export class CurrentStatesConsumer {
     const session: Session = {
       consumerId: crypto.randomUUID(),
       abortController: new AbortController(),
-      renewalTimeout: undefined,
+      requestTimeout: undefined,
+      requestDueAt: null,
+      accessEndTimeout: undefined,
+      isRequestRunning: false,
+      isRequestPending: false,
+      requestAbortController: null,
+      renewedAt: null,
       renewalIntervalMilliseconds: DEFAULT_RENEWAL_INTERVAL_MILLISECONDS,
-      isRenewalRunning: false,
-      isRenewalRequested: false,
-      hasRenewed: false,
-      isSnapshotAfterRenewalRequested: true,
       leaseCapabilityIds: new Set(),
       isLeaseValid: false,
-      snapshotTimeout: undefined,
-      isSnapshotRunning: false,
-      isSnapshotRequested: false,
-      snapshotAbortController: null,
     };
     this.#session = session;
     this.#problems.clear();
@@ -226,8 +243,9 @@ export class CurrentStatesConsumer {
 
     window.addEventListener("pagehide", this.#handlePageHide);
     window.addEventListener("pageshow", this.#handlePageShow);
+    document.addEventListener("visibilitychange", this.#handleVisibilityChange);
 
-    void this.#renew(session);
+    this.#requestNow(session);
   }
 
   /** Ends the session and its watch leases */
@@ -237,10 +255,13 @@ export class CurrentStatesConsumer {
 
     this.#session = null;
     session.abortController.abort();
-    window.clearTimeout(session.renewalTimeout);
-    window.clearTimeout(session.snapshotTimeout);
+    this.#clearTimers(session);
     window.removeEventListener("pagehide", this.#handlePageHide);
     window.removeEventListener("pageshow", this.#handlePageShow);
+    document.removeEventListener(
+      "visibilitychange",
+      this.#handleVisibilityChange,
+    );
 
     this.#endLeases(session);
   }
@@ -257,10 +278,15 @@ export class CurrentStatesConsumer {
     const session = this.#session;
     if (!session) return;
 
-    session.snapshotAbortController?.abort();
-    // The leases contain the owners. The renewal requests the snapshot after them.
-    session.isSnapshotAfterRenewalRequested = true;
-    void this.#renew(session);
+    // A lease of a capability outside of the scope ends
+    for (const capabilityId of session.leaseCapabilityIds)
+      if (!scope.capabilityIds.includes(capabilityId))
+        this.#endLease(session, capabilityId);
+
+    // The leases contain the owners
+    session.renewedAt = null;
+    session.requestAbortController?.abort();
+    this.#requestNow(session);
   }
 
   #setState(partialState: Partial<CurrentStatesConsumerState>) {
@@ -285,99 +311,192 @@ export class CurrentStatesConsumer {
     return this.#session === session;
   }
 
-  /**
-   * The app refused the leases, thus it refuses the snapshots too. The next
-   * renewal tries again, and requests a snapshot after a new lease.
-   */
+  /** The app refused the last request: the consumer tries again at the renewal interval */
   #isAccessRefused() {
-    return isAccessProblem(this.#problems.get(ProblemSource.Lease));
+    return isAccessProblem(this.#problems.get(ProblemSource.Request));
   }
 
-  #createSignal(session: Session) {
+  #clearTimers(session: Session) {
+    window.clearTimeout(session.requestTimeout);
+    session.requestDueAt = null;
+    window.clearTimeout(session.accessEndTimeout);
+  }
+
+  #requestNow(session: Session) {
+    session.isRequestPending = true;
+    void this.#runRequests(session);
+  }
+
+  /** Sends the requested requests one after the other, then plans the next one */
+  async #runRequests(session: Session) {
+    if (session.isRequestRunning) return;
+    session.isRequestRunning = true;
+    window.clearTimeout(session.requestTimeout);
+    session.requestDueAt = null;
+
+    while (
+      this.#isCurrent(session) &&
+      session.isRequestPending &&
+      isPageVisible()
+    ) {
+      session.isRequestPending = false;
+      await this.#watch(session);
+    }
+
+    session.isRequestRunning = false;
+    if (!this.#isCurrent(session)) return;
+
+    this.#planRequest(session);
+    this.#planAccessEnd(session);
+  }
+
+  /** Plans the next request after the interval of the current state */
+  #planRequest(session: Session) {
+    window.clearTimeout(session.requestTimeout);
+    session.requestDueAt = null;
+    if (!isPageVisible() || isEmptyScope(this.#state.scope)) return;
+
+    const intervalMilliseconds =
+      this.#isAccessRefused() ||
+      (this.#isRealtimeSubscribed && session.isLeaseValid)
+        ? session.renewalIntervalMilliseconds
+        : REQUEST_INTERVAL_WITHOUT_REALTIME_MILLISECONDS;
+    this.#setRequestTimeout(session, intervalMilliseconds);
+  }
+
+  /** Plans a request within the time, unless an earlier request is due */
+  #planRequestWithin(session: Session, milliseconds: number) {
+    // The tab sends a request at once when it is visible again
+    if (!isPageVisible()) return;
+    if (session.isRequestRunning) {
+      session.isRequestPending = true;
+      return;
+    }
+    if (
+      session.requestDueAt !== null &&
+      session.requestDueAt <= Date.now() + milliseconds
+    )
+      return;
+
+    window.clearTimeout(session.requestTimeout);
+    this.#setRequestTimeout(session, milliseconds);
+  }
+
+  #setRequestTimeout(session: Session, milliseconds: number) {
+    session.requestDueAt = Date.now() + milliseconds;
+    session.requestTimeout = window.setTimeout(() => {
+      session.requestDueAt = null;
+      this.#requestNow(session);
+    }, milliseconds);
+  }
+
+  #createSignal(session: Session, requestAbortController: AbortController) {
     return AbortSignal.any([
       session.abortController.signal,
+      requestAbortController.signal,
       AbortSignal.timeout(REQUEST_TIMEOUT_MILLISECONDS),
     ]);
   }
 
-  /** Renews the watch leases, requests a snapshot when necessary, then plans the next renewal */
-  async #renew(session: Session) {
-    if (session.isRenewalRunning) {
-      session.isRenewalRequested = true;
-      return;
-    }
-
-    session.isRenewalRunning = true;
-    window.clearTimeout(session.renewalTimeout);
-
+  /** One request: the renewal of the leases when it is due, and the snapshot */
+  async #watch(session: Session) {
     const { scope } = this.#state;
-    // An empty list of owners covers all owners that the viewer can read
+    // An empty list of owners would watch all owners that the viewer can read
     if (isEmptyScope(scope)) {
       this.#endLeases(session);
       this.#setProblem(ProblemSource.Lease, null);
-      window.clearTimeout(session.snapshotTimeout);
-    } else {
-      await this.#renewLeases(session, scope);
-      if (!this.#isCurrent(session)) return;
+      this.#setProblem(ProblemSource.Request, null);
+      return;
     }
 
-    session.isRenewalRunning = false;
-    session.hasRenewed = true;
+    const requestedAt = Date.now();
+    const isRenewalDue =
+      session.renewedAt === null ||
+      requestedAt - session.renewedAt >= session.renewalIntervalMilliseconds;
 
-    session.renewalTimeout = window.setTimeout(() => {
-      void this.#renew(session);
-    }, session.renewalIntervalMilliseconds);
+    const requestAbortController = new AbortController();
+    session.requestAbortController = requestAbortController;
 
-    if (session.isRenewalRequested) {
-      session.isRenewalRequested = false;
-      void this.#renew(session);
+    try {
+      const { renewal, serverTime, states } =
+        await this.#procedures.watchCurrentStates(
+          {
+            consumer_id: session.consumerId,
+            owner_citizen_ids: [...scope.ownerCitizenIds],
+            capability_ids: [...scope.capabilityIds],
+            renew_lease: isRenewalDue,
+          },
+          { signal: this.#createSignal(session, requestAbortController) },
+        );
+      const answeredAt = Date.now();
+      if (!this.#isCurrent(session)) return;
+      // A change of the scope replaced the request and requested a new one
+      if (requestAbortController.signal.aborted) return;
+
+      this.#applyRenewal(session, renewal, scope, requestedAt);
+      this.#setState({
+        store: applyCurrentStateSnapshot(
+          this.#state.store,
+          states,
+          scope,
+          answeredAt - serverTime.getTime(),
+        ),
+        serverClockOffsetMilliseconds: getServerClockOffsetMilliseconds(
+          serverTime,
+          requestedAt,
+          answeredAt,
+        ),
+      });
+      this.#setProblem(ProblemSource.Request, null);
+    } catch (error) {
+      if (!this.#isCurrent(session)) return;
+      if (requestAbortController.signal.aborted) return;
+
+      // The short interval tries again soon. The next request renews the leases: a valid lease brings back the renewal interval.
+      session.isLeaseValid = false;
+      session.renewedAt = null;
+      this.#setProblem(ProblemSource.Request, toConsumerProblem(error));
     }
   }
 
-  async #renewLeases(session: Session, scope: CurrentStateScope) {
-    // A lease of a capability outside of the scope ends
-    for (const capabilityId of session.leaseCapabilityIds)
-      if (!scope.capabilityIds.includes(capabilityId))
-        this.#endLease(session, capabilityId);
-
-    let isSnapshotNecessary = session.isSnapshotAfterRenewalRequested;
-    session.isSnapshotAfterRenewalRequested = false;
-    try {
-      const results = await Promise.all(
-        scope.capabilityIds.map((capabilityId) => {
+  #applyRenewal(
+    session: Session,
+    renewal: WatchLeaseRenewalResult,
+    scope: CurrentStateScope,
+    requestedAt: number,
+  ) {
+    const { status } = renewal;
+    switch (status) {
+      case WatchLeaseRenewal.Renewed:
+        for (const capabilityId of scope.capabilityIds)
           session.leaseCapabilityIds.add(capabilityId);
+        session.renewedAt = requestedAt;
+        session.renewalIntervalMilliseconds =
+          renewal.lease.renewalIntervalMilliseconds;
+        session.isLeaseValid = true;
+        this.#setProblem(ProblemSource.Lease, null);
+        break;
 
-          return this.#procedures.renewWatchLease(
-            {
-              consumer_id: session.consumerId,
-              capability_id: capabilityId,
-              owner_citizen_ids: [...scope.ownerCitizenIds],
-            },
-            { signal: this.#createSignal(session) },
-          );
-        }),
-      );
-      if (!this.#isCurrent(session)) return;
+      case WatchLeaseRenewal.NotRequested:
+        break;
 
-      // Null: the app has no relay service, thus only the snapshots give new values
-      session.isLeaseValid = results.every(({ lease }) => lease !== null);
-      for (const { lease } of results) {
-        if (lease === null) continue;
+      case WatchLeaseRenewal.WithoutRelay:
+        session.renewedAt = requestedAt;
+        session.isLeaseValid = false;
+        this.#setProblem(ProblemSource.Lease, null);
+        break;
 
-        session.renewalIntervalMilliseconds = lease.renewalIntervalMilliseconds;
-        if (!lease.isContinuous) isSnapshotNecessary = true;
-      }
-      this.#setProblem(ProblemSource.Lease, null);
-    } catch (error) {
-      if (!this.#isCurrent(session)) return;
+      case WatchLeaseRenewal.TooManyLeases:
+        session.renewedAt = requestedAt;
+        session.isLeaseValid = false;
+        this.#setProblem(ProblemSource.Lease, ConsumerProblem.TooManyConsumers);
+        break;
 
-      session.isLeaseValid = false;
-      this.#setProblem(ProblemSource.Lease, toConsumerProblem(error));
-      isSnapshotNecessary = true;
+      default:
+        throw new Error(
+          `Unknown watch lease renewal: ${status satisfies never}`,
+        );
     }
-
-    if (isSnapshotNecessary) this.#requestSnapshot(session);
-    else this.#planSnapshot(session);
   }
 
   #endLease(session: Session, capabilityId: StateCapabilityId) {
@@ -394,9 +513,57 @@ export class CurrentStatesConsumer {
 
   #endLeases(session: Session) {
     session.isLeaseValid = false;
+    session.renewedAt = null;
     for (const capabilityId of session.leaseCapabilityIds)
       this.#endLease(session, capabilityId);
   }
+
+  /** Plans the removal of the values at the next end of the access */
+  #planAccessEnd(session: Session) {
+    window.clearTimeout(session.accessEndTimeout);
+    if (!isPageVisible()) return;
+
+    const accessEnd = getNextAccessEnd(this.#state.store);
+    if (accessEnd === null) return;
+
+    session.accessEndTimeout = window.setTimeout(
+      () => {
+        this.#removeEndedAccess(session);
+      },
+      Math.min(
+        Math.max(0, accessEnd - Date.now()),
+        MAXIMUM_TIMEOUT_MILLISECONDS,
+      ),
+    );
+  }
+
+  /** Removes the values whose access ended, then reads again */
+  #removeEndedAccess(session: Session) {
+    if (!this.#isCurrent(session)) return;
+
+    const store = removeEndedAccess(this.#state.store, Date.now());
+    if (store === this.#state.store) {
+      this.#planAccessEnd(session);
+      return;
+    }
+
+    this.#setState({ store });
+    this.#requestNow(session);
+  }
+
+  #handleVisibilityChange = () => {
+    const session = this.#session;
+    if (!session) return;
+
+    if (!isPageVisible()) {
+      this.#clearTimers(session);
+      return;
+    }
+
+    const store = removeEndedAccess(this.#state.store, Date.now());
+    if (store !== this.#state.store) this.#setState({ store });
+    this.#requestNow(session);
+  };
 
   /** The page goes into the back-forward cache, or it closes */
   #handlePageHide = () => {
@@ -409,100 +576,31 @@ export class CurrentStatesConsumer {
     const session = this.#session;
     if (!session || !event.persisted) return;
 
-    void this.#renew(session);
+    this.#requestNow(session);
   };
 
-  #handleRealtimeEvent(data: unknown) {
-    if (!this.#session) return;
+  #handleStateDelivery(data: unknown) {
+    const session = this.#session;
+    if (!session || this.#isAccessRefused()) return;
 
     const result = stateDeliveryEventPayloadSchema.safeParse(data);
     if (!result.success) return;
 
-    const store = applyDeliveredCurrentStates(
+    const { store, isSnapshotNecessary } = applyDeliveredCurrentStates(
       this.#state.store,
       result.data.states,
       this.#state.scope,
     );
     if (store !== this.#state.store) this.#setState({ store });
-  }
-
-  #planSnapshot(session: Session) {
-    window.clearTimeout(session.snapshotTimeout);
-    if (isEmptyScope(this.#state.scope) || this.#isAccessRefused()) return;
-
-    const intervalMilliseconds =
-      this.#isRealtimeSubscribed && session.isLeaseValid
-        ? SNAPSHOT_INTERVAL_MILLISECONDS
-        : SNAPSHOT_INTERVAL_WITHOUT_REALTIME_MILLISECONDS;
-    session.snapshotTimeout = window.setTimeout(() => {
-      this.#requestSnapshot(session);
-    }, intervalMilliseconds);
-  }
-
-  #requestSnapshot(session: Session) {
-    session.isSnapshotRequested = true;
-    void this.#readSnapshots(session);
-  }
-
-  /** Reads the requested snapshots one after the other, then plans the next one */
-  async #readSnapshots(session: Session) {
-    if (session.isSnapshotRunning) return;
-    session.isSnapshotRunning = true;
-    window.clearTimeout(session.snapshotTimeout);
-
-    while (this.#isCurrent(session) && session.isSnapshotRequested) {
-      session.isSnapshotRequested = false;
-      await this.#readSnapshot(session);
-    }
-
-    session.isSnapshotRunning = false;
-    if (this.#isCurrent(session)) this.#planSnapshot(session);
-  }
-
-  async #readSnapshot(session: Session) {
-    const { scope } = this.#state;
-    if (isEmptyScope(scope) || this.#isAccessRefused()) return;
-
-    const snapshotAbortController = new AbortController();
-    session.snapshotAbortController = snapshotAbortController;
-
-    try {
-      const requestedAt = Date.now();
-      const snapshot = await this.#procedures.readSnapshot(
-        {
-          owner_citizen_ids: [...scope.ownerCitizenIds],
-          capability_ids: [...scope.capabilityIds],
-        },
-        {
-          signal: AbortSignal.any([
-            snapshotAbortController.signal,
-            this.#createSignal(session),
-          ]),
-        },
+    /**
+     * A new grant, or a value that the relay checked before the end of the
+     * access. Not at once: when the relay and the app do not agree for a
+     * longer time, the values of each delivery do not cause a request.
+     */
+    if (isSnapshotNecessary)
+      this.#planRequestWithin(
+        session,
+        REQUEST_INTERVAL_WITHOUT_REALTIME_MILLISECONDS,
       );
-      const answeredAt = Date.now();
-      if (!this.#isCurrent(session)) return;
-      if (snapshotAbortController.signal.aborted) return;
-
-      this.#setState({
-        store: applyCurrentStateSnapshot(
-          this.#state.store,
-          snapshot.states,
-          scope,
-        ),
-        serverClockOffsetMilliseconds: getServerClockOffsetMilliseconds(
-          snapshot.serverTime,
-          requestedAt,
-          answeredAt,
-        ),
-      });
-      this.#setProblem(ProblemSource.Snapshot, null);
-    } catch (error) {
-      if (!this.#isCurrent(session)) return;
-      // A change of the scope replaced the snapshot and requested a new one
-      if (snapshotAbortController.signal.aborted) return;
-
-      this.#setProblem(ProblemSource.Snapshot, toConsumerProblem(error));
-    }
   }
 }

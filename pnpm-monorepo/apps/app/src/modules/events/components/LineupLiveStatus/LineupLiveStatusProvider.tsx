@@ -19,14 +19,12 @@ const LINEUP_CAPABILITY_IDS: readonly StateCapabilityId[] = [
   CapabilityId.ShipStatus,
 ];
 
-/** The procedures of the lineup status (`lineupLiveStatus` of the app router) */
+/** The procedure of the lineup status (`lineupLiveStatus` of the app router) */
 const createLineupProcedures = (
   client: TrpcClient,
 ): CurrentStatesProcedures => ({
-  renewWatchLease: (input, options) =>
-    client.lineupLiveStatus.renewWatchLease.mutate(input, options),
-  readSnapshot: (input, options) =>
-    client.lineupLiveStatus.readSnapshot.query(input, options),
+  watchCurrentStates: (input, options) =>
+    client.lineupLiveStatus.watchCurrentStates.mutate(input, options),
 });
 
 /**

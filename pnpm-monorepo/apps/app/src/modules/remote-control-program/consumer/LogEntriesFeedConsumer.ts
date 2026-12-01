@@ -3,6 +3,7 @@ import type { RouterOutputs } from "@/trpc/react";
 import type { SharingOwner, SharingOwners } from "@sam-monorepo/application";
 import {
   CapabilityId,
+  FEED_DELIVERY_EVENT_NAME,
   feedDeliveryEventPayloadSchema,
   getLiveWindowStart,
   type FeedDeliveryEventPayload,
@@ -294,8 +295,10 @@ export class LogEntriesFeedConsumer {
 
   /** For `watchRealtimeChannel()` on the channel of the own citizen */
   readonly realtimeHandlers: RealtimeChannelHandlers = {
-    onEvent: (data) => {
-      this.#handleRealtimeEvent(data);
+    events: {
+      [FEED_DELIVERY_EVENT_NAME]: (data) => {
+        this.#handleRealtimeEvent(data);
+      },
     },
     onSubscribed: () => {
       this.#isRealtimeSubscribed = true;

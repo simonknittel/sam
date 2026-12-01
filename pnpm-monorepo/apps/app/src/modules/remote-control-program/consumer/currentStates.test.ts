@@ -12,8 +12,11 @@ import {
   CurrentStateStatus,
   EMPTY_CURRENT_STATE_STORE,
   getCurrentStateView,
+  getNextAccessEnd,
   getServerClockOffsetMilliseconds,
+  removeEndedAccess,
   type CurrentStateScope,
+  type CurrentStateStore,
 } from "./currentStates";
 
 const OWNER_ID = "owner";
@@ -44,6 +47,13 @@ const createShipStatus = (
 const millisecondsAfter = (date: Date, milliseconds: number) =>
   new Date(date.getTime() + milliseconds);
 
+/** The store after a delivery */
+const deliver = (
+  store: CurrentStateStore,
+  states: CurrentState[],
+  scope = SCOPE,
+) => applyDeliveredCurrentStates(store, states, scope).store;
+
 const viewOf = (
   store: Parameters<typeof getCurrentStateView>[0],
   now: Date,
@@ -55,11 +65,9 @@ const viewOf = (
   });
 
 describe("the stale state", () => {
-  const store = applyDeliveredCurrentStates(
-    EMPTY_CURRENT_STATE_STORE,
-    [createShipStatus(RECEIVED_AT)],
-    SCOPE,
-  );
+  const store = deliver(EMPTY_CURRENT_STATE_STORE, [
+    createShipStatus(RECEIVED_AT),
+  ]);
 
   test.each([
     { age: 0, expected: CurrentStateStatus.Current },
@@ -129,9 +137,11 @@ describe("the status without a value", () => {
           capabilityId: CapabilityId.ShipStatus,
           access: StateReadAccess.Granted,
           state: null,
+          accessEndsAt: null,
         },
       ],
       SCOPE,
+      0,
     );
 
     expect(viewOf(store, RECEIVED_AT).status).toBe(CurrentStateStatus.NoValue);
@@ -143,11 +153,7 @@ describe("the merge of the snapshots and the deliveries", () => {
   const newerState = createShipStatus(millisecondsAfter(RECEIVED_AT, 2_000));
 
   test("a delivery during the snapshot stays when it is newer", () => {
-    const delivered = applyDeliveredCurrentStates(
-      EMPTY_CURRENT_STATE_STORE,
-      [newerState],
-      SCOPE,
-    );
+    const delivered = deliver(EMPTY_CURRENT_STATE_STORE, [newerState]);
     const store = applyCurrentStateSnapshot(
       delivered,
       [
@@ -156,20 +162,18 @@ describe("the merge of the snapshots and the deliveries", () => {
           capabilityId: CapabilityId.ShipStatus,
           access: StateReadAccess.Granted,
           state: olderState,
+          accessEndsAt: null,
         },
       ],
       SCOPE,
+      0,
     );
 
     expect(viewOf(store, RECEIVED_AT).state).toBe(newerState);
   });
 
-  test("a snapshot without access removes the value", () => {
-    const delivered = applyDeliveredCurrentStates(
-      EMPTY_CURRENT_STATE_STORE,
-      [newerState],
-      SCOPE,
-    );
+  test("a snapshot without access removes the value, and a later delivery stays out", () => {
+    const delivered = deliver(EMPTY_CURRENT_STATE_STORE, [newerState]);
     const store = applyCurrentStateSnapshot(
       delivered,
       [
@@ -178,29 +182,33 @@ describe("the merge of the snapshots and the deliveries", () => {
           capabilityId: CapabilityId.ShipStatus,
           access: StateReadAccess.NotShared,
           state: null,
+          accessEndsAt: null,
         },
       ],
       SCOPE,
+      0,
     );
 
     expect(viewOf(store, RECEIVED_AT)).toEqual({
       status: CurrentStateStatus.NotShared,
       state: null,
     });
+
+    // A late delivery stays out until a snapshot gives the access again
+    expect(applyDeliveredCurrentStates(store, [newerState], SCOPE)).toEqual({
+      store,
+      isSnapshotNecessary: true,
+    });
   });
 
   test("an older delivery changes nothing", () => {
-    const store = applyDeliveredCurrentStates(
-      EMPTY_CURRENT_STATE_STORE,
-      [newerState],
-      SCOPE,
-    );
+    const store = deliver(EMPTY_CURRENT_STATE_STORE, [newerState]);
 
-    expect(applyDeliveredCurrentStates(store, [olderState], SCOPE)).toBe(store);
+    expect(deliver(store, [olderState])).toBe(store);
   });
 
   test("a delivery outside of the scope changes nothing", () => {
-    const store = applyDeliveredCurrentStates(
+    const store = deliver(
       EMPTY_CURRENT_STATE_STORE,
       [
         createShipStatus(RECEIVED_AT, "unknown-owner"),
@@ -211,4 +219,46 @@ describe("the merge of the snapshots and the deliveries", () => {
 
     expect(store).toBe(EMPTY_CURRENT_STATE_STORE);
   });
+});
+
+test("the end of the access moves to the clock of the browser, and removes the value", () => {
+  const accessEndsAt = millisecondsAfter(RECEIVED_AT, 60_000);
+  // The clock of the browser at the answer is 5 seconds after the time of SAM in the answer
+  const accessEndOffsetMilliseconds = 5_000;
+  const snapshotStore = applyCurrentStateSnapshot(
+    EMPTY_CURRENT_STATE_STORE,
+    [
+      {
+        ownerId: OWNER_ID,
+        capabilityId: CapabilityId.ShipStatus,
+        access: StateReadAccess.Granted,
+        state: createShipStatus(RECEIVED_AT),
+        accessEndsAt,
+      },
+      {
+        ownerId: OTHER_OWNER_ID,
+        capabilityId: CapabilityId.ShipStatus,
+        access: StateReadAccess.Granted,
+        state: null,
+        accessEndsAt: null,
+      },
+    ],
+    SCOPE,
+    accessEndOffsetMilliseconds,
+  );
+  // A delivery keeps the end
+  const store = deliver(snapshotStore, [
+    createShipStatus(millisecondsAfter(RECEIVED_AT, 1_000)),
+  ]);
+  const localAccessEnd = accessEndsAt.getTime() + accessEndOffsetMilliseconds;
+
+  expect(getNextAccessEnd(store)).toBe(localAccessEnd);
+  expect(removeEndedAccess(store, localAccessEnd - 1)).toBe(store);
+
+  const storeAfterEnd = removeEndedAccess(store, localAccessEnd);
+  expect(viewOf(storeAfterEnd, RECEIVED_AT)).toEqual({
+    status: CurrentStateStatus.NotShared,
+    state: null,
+  });
+  expect(getNextAccessEnd(storeAfterEnd)).toBeNull();
 });

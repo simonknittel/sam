@@ -2,10 +2,7 @@ import { useAuthentication } from "@/modules/auth/hooks/useAuthentication";
 import { useChannelsContext } from "@/modules/pusher/components/ChannelsContext";
 import { api } from "@/trpc/react";
 import type { SharingOwner } from "@sam-monorepo/application";
-import {
-  FEED_DELIVERY_EVENT_NAME,
-  getRemoteControlProgramChannelName,
-} from "@sam-monorepo/domain";
+import { getRemoteControlProgramChannelName } from "@sam-monorepo/domain";
 import type { EntryWindow } from "@sam-monorepo/remote-control-program-runtime";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import {
@@ -145,7 +142,6 @@ export const useLogEntriesFeed = ({
     return watchRealtimeChannel(
       realtimeClient,
       getRemoteControlProgramChannelName(ownCitizenId),
-      FEED_DELIVERY_EVENT_NAME,
       consumer.realtimeHandlers,
     );
   }, [consumer, realtimeClient, ownCitizenId]);

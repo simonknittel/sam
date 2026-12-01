@@ -3,7 +3,6 @@ import { useChannelsContext } from "@/modules/pusher/components/ChannelsContext"
 import { api } from "@/trpc/react";
 import {
   getRemoteControlProgramChannelName,
-  STATE_DELIVERY_EVENT_NAME,
   type StateCapabilityId,
 } from "@sam-monorepo/domain";
 import { useNow } from "next-intl";
@@ -52,7 +51,7 @@ export interface CurrentStates {
  * Use it in one component of a control UI, and give its value to the other
  * components: each use registers its own watch leases. Give the lists in a
  * stable order: the hook compares them by their items. A maximum of
- * `MAXIMUM_WATCHED_OWNERS` owners. `createProcedures` gives the procedures
+ * `MAXIMUM_WATCHED_OWNERS` owners. `createProcedures` gives the procedure
  * of the control UI; the hook calls it once.
  */
 export const useCurrentStates = (
@@ -101,7 +100,6 @@ export const useCurrentStates = (
     return watchRealtimeChannel(
       realtimeClient,
       getRemoteControlProgramChannelName(ownCitizenId),
-      STATE_DELIVERY_EVENT_NAME,
       consumer.realtimeHandlers,
     );
   }, [consumer, realtimeClient, ownCitizenId]);

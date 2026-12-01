@@ -8,8 +8,7 @@ import { getAllEvents } from "./routers/events/getAllEvents";
 import { getOwnInvitationState } from "./routers/events/getOwnInvitationState";
 import { getPublishableDiscordChannels } from "./routers/events/getPublishableDiscordChannels";
 import { getUsableEventTemplates } from "./routers/events/getUsableEventTemplates";
-import { readSnapshot as readLineupLiveStatusSnapshot } from "./routers/lineupLiveStatus/readSnapshot";
-import { renewWatchLease as renewLineupWatchLease } from "./routers/lineupLiveStatus/renewWatchLease";
+import { watchCurrentStates as watchLineupCurrentStates } from "./routers/lineupLiveStatus/watchCurrentStates";
 import { listSharingOwners as listLogAnalyzerSharingOwners } from "./routers/logAnalyzer/listSharingOwners";
 import { readEntries as readLogAnalyzerEntries } from "./routers/logAnalyzer/readEntries";
 import { renewWatchLease as renewLogAnalyzerWatchLease } from "./routers/logAnalyzer/renewWatchLease";
@@ -57,8 +56,7 @@ export const appRouter = createTRPCRouter({
     getUsableEventTemplates,
   }),
   lineupLiveStatus: createTRPCRouter({
-    readSnapshot: readLineupLiveStatusSnapshot,
-    renewWatchLease: renewLineupWatchLease,
+    watchCurrentStates: watchLineupCurrentStates,
   }),
   logAnalyzer: createTRPCRouter({
     listSharingOwners: listLogAnalyzerSharingOwners,

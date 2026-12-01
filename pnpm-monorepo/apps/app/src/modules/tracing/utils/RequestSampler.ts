@@ -15,14 +15,14 @@ const TRPC_PATH_PREFIX = "/api/trpc/";
 
 /**
  * The procedures that the consumers of the Remote Control Program call in
- * the background: the snapshot of the lineup status every 15 seconds for
- * each viewer, and the renewal of the watch leases (also of the Log
- * Analyzer). They are the most frequent requests. Their errors go to the logs
- * (`toTrpcError()`), thus 1 of 10 traces is sufficient.
+ * the background: the request of the lineup status (each minute for each
+ * viewer, and every 5 seconds without the realtime delivery), and the
+ * renewal of the watch lease of the Log Analyzer. They are the most frequent
+ * requests. Their errors go to the logs (`toTrpcError()`), thus 1 of 10
+ * traces is sufficient.
  */
 const POLLING_PROCEDURES: ReadonlySet<string> = new Set([
-  "lineupLiveStatus.readSnapshot",
-  "lineupLiveStatus.renewWatchLease",
+  "lineupLiveStatus.watchCurrentStates",
   "logAnalyzer.renewWatchLease",
 ]);
 
@@ -44,7 +44,7 @@ const getPathname = (target: string) => {
  * True for a request of the tRPC client with only the polling procedures.
  * The client (`httpBatchStreamLink` in `src/trpc/react.tsx`) puts the names
  * of the batched procedures into the path, separated by commas, for example
- * `/api/trpc/lineupLiveStatus.readSnapshot,lineupLiveStatus.renewWatchLease`.
+ * `/api/trpc/lineupLiveStatus.watchCurrentStates,logAnalyzer.renewWatchLease`.
  * A query is a GET with the input in the query string, a mutation is a POST.
  * The client batches the queries and the mutations separately.
  */

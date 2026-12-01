@@ -12,7 +12,8 @@ interface ConnectionStateChange {
 }
 
 export interface RealtimeChannelHandlers {
-  readonly onEvent: (data: unknown) => void;
+  /** The handler of each event, by the name of the event */
+  readonly events: Readonly<Record<string, (data: unknown) => void>>;
   /**
    * The subscription is ready: the first time, and after each reconnect.
    * The events between the loss and this call are lost.
@@ -30,16 +31,16 @@ export interface RealtimeChannelHandlers {
 const channelUserCounts = new WeakMap<Pusher, Map<string, number>>();
 
 /**
- * Subscribes to one event of a channel of the Pusher connection of the app
+ * Subscribes to some events of a channel of the Pusher connection of the app
  * (`ChannelsProvider`), and tells when the subscription is ready or lost.
  * Returns the function that ends the subscription.
  */
 export const watchRealtimeChannel = (
   client: Pusher,
   channelName: string,
-  eventName: string,
   handlers: RealtimeChannelHandlers,
 ) => {
+  const events = Object.entries(handlers.events);
   const userCounts = channelUserCounts.get(client) ?? new Map<string, number>();
   channelUserCounts.set(client, userCounts);
   userCounts.set(channelName, (userCounts.get(channelName) ?? 0) + 1);
@@ -50,7 +51,8 @@ export const watchRealtimeChannel = (
   };
 
   const channel = client.subscribe(channelName);
-  channel.bind(eventName, handlers.onEvent);
+  for (const [eventName, handleEvent] of events)
+    channel.bind(eventName, handleEvent);
   channel.bind(SUBSCRIPTION_SUCCEEDED_EVENT, handlers.onSubscribed);
   channel.bind(SUBSCRIPTION_ERROR_EVENT, handlers.onUnsubscribed);
   client.connection.bind(STATE_CHANGE_EVENT, handleStateChange);
@@ -59,7 +61,8 @@ export const watchRealtimeChannel = (
   if (channel.subscribed) handlers.onSubscribed();
 
   return () => {
-    channel.unbind(eventName, handlers.onEvent);
+    for (const [eventName, handleEvent] of events)
+      channel.unbind(eventName, handleEvent);
     channel.unbind(SUBSCRIPTION_SUCCEEDED_EVENT, handlers.onSubscribed);
     channel.unbind(SUBSCRIPTION_ERROR_EVENT, handlers.onUnsubscribed);
     client.connection.unbind(STATE_CHANGE_EVENT, handleStateChange);

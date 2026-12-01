@@ -11,7 +11,7 @@ const TRACE_IDS = Array.from({ length: 2_000 }, (_value, index) =>
 );
 
 const POLLING_PATH =
-  "/api/trpc/lineupLiveStatus.renewWatchLease,logAnalyzer.renewWatchLease";
+  "/api/trpc/lineupLiveStatus.watchCurrentStates,logAnalyzer.renewWatchLease";
 
 const countSampledRequests = (attributes: Attributes) => {
   const sampler = new RequestSampler();
@@ -28,13 +28,12 @@ const countSampledRequests = (attributes: Attributes) => {
 };
 
 describe("RequestSampler", () => {
-  it("records 1 of 10 requests with only the polling procedures of the lineup status", () => {
+  it("records 1 of 10 requests with only the polling procedures of the consumers", () => {
     for (const attributes of [
       { [ATTR_URL_PATH]: POLLING_PATH },
-      // The tracer of Next.js gives the target with the query string of a batched query
+      // The tracer of Next.js gives the target with the query string of a batched request
       {
-        "http.target":
-          "/api/trpc/lineupLiveStatus.readSnapshot?batch=1&input=%7B%7D",
+        "http.target": "/api/trpc/lineupLiveStatus.watchCurrentStates?batch=1",
       },
       { [ATTR_URL_PATH]: POLLING_PATH.replaceAll(",", "%2C") },
     ]) {
@@ -49,7 +48,7 @@ describe("RequestSampler", () => {
       // A batch with a different procedure
       {
         [ATTR_URL_PATH]:
-          "/api/trpc/lineupLiveStatus.readSnapshot,remoteControlProgram.listOwnRuntimes",
+          "/api/trpc/lineupLiveStatus.watchCurrentStates,remoteControlProgram.listOwnRuntimes",
       },
       { [ATTR_URL_PATH]: "/api/trpc/logAnalyzer.readEntries" },
       { "http.target": "/events/123" },

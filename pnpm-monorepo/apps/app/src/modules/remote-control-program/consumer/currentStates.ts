@@ -14,6 +14,11 @@ export interface OwnerCapabilityState {
    * value
    */
   readonly state: CurrentState | null;
+  /**
+   * The end of the live access on the clock of the browser (`Date.now()`).
+   * Null without an end, and without access.
+   */
+  readonly accessEndsAt: number | null;
 }
 
 /** The states of the owners, by `getCurrentStateKey()` */
@@ -59,15 +64,28 @@ const getNewerState = (
   return getArrivalTime(second) >= getArrivalTime(first) ? second : first;
 };
 
+const NOT_SHARED: OwnerCapabilityState = {
+  access: StateReadAccess.NotShared,
+  state: null,
+  accessEndsAt: null,
+};
+
 /**
  * Applies a snapshot of the app. A delivery of the relay can arrive while
  * the snapshot is read, thus a newer delivered value stays. Without access,
  * the value of the owner leaves at once (principle 5).
+ *
+ * @param accessEndOffsetMilliseconds The clock of the browser at the answer
+ * minus the time of SAM in the answer. It moves the ends of the access to
+ * the clock of the browser. The answer comes after the read, thus the
+ * consumer removes a value a little after the end of the access, never
+ * before it, and a wrong clock of the browser does not keep a value longer.
  */
 export const applyCurrentStateSnapshot = (
   store: CurrentStateStore,
   snapshots: readonly OwnerStateSnapshot[],
   scope: CurrentStateScope,
+  accessEndOffsetMilliseconds: number,
 ): CurrentStateStore => {
   const nextStore = new Map<string, OwnerCapabilityState>();
 
@@ -78,7 +96,7 @@ export const applyCurrentStateSnapshot = (
 
     switch (snapshot.access) {
       case StateReadAccess.NotShared:
-        nextStore.set(key, { access: StateReadAccess.NotShared, state: null });
+        nextStore.set(key, NOT_SHARED);
         break;
 
       case StateReadAccess.Granted: {
@@ -89,6 +107,10 @@ export const applyCurrentStateSnapshot = (
         nextStore.set(key, {
           access: StateReadAccess.Granted,
           state: getNewerState(previousState, snapshot.state),
+          accessEndsAt:
+            snapshot.accessEndsAt === null
+              ? null
+              : snapshot.accessEndsAt.getTime() + accessEndOffsetMilliseconds,
         });
         break;
       }
@@ -119,36 +141,86 @@ export const retainCurrentStatesInScope = (
   return new Map([...store].filter(([key]) => scopeKeys.has(key)));
 };
 
+export interface DeliveredCurrentStatesResult {
+  readonly store: CurrentStateStore;
+  /**
+   * A value of an owner and a capability without access in the store
+   * arrived: the consumer reads a new snapshot
+   */
+  readonly isSnapshotNecessary: boolean;
+}
+
 /**
  * Applies the states of a delivery of the relay. The relay checks the access
- * at each delivery, thus a delivered value has access.
+ * at each delivery. A value of an owner and a capability without access in
+ * the store stays out: it can come from a new grant, but also from a
+ * delivery that the relay checked before the end of the access (principle
+ * 5). Only a new snapshot tells.
  */
 export const applyDeliveredCurrentStates = (
   store: CurrentStateStore,
   states: readonly CurrentState[],
   scope: CurrentStateScope,
-): CurrentStateStore => {
+): DeliveredCurrentStatesResult => {
   let nextStore: Map<string, OwnerCapabilityState> | null = null;
+  let isSnapshotNecessary = false;
 
   for (const state of states) {
     if (!isInScope(scope, state.owner_id, state.capability_id)) continue;
 
     const key = getCurrentStateKey(state.owner_id, state.capability_id);
     const previous = (nextStore ?? store).get(key);
-    const previousState =
-      previous?.access === StateReadAccess.Granted ? previous.state : null;
-    const newerState = getNewerState(previousState, state);
-    if (
-      previous?.access === StateReadAccess.Granted &&
-      newerState === previous.state
-    )
+    if (previous?.access === StateReadAccess.NotShared) {
+      isSnapshotNecessary = true;
       continue;
+    }
+
+    const newerState = getNewerState(previous?.state ?? null, state);
+    if (previous?.state === newerState) continue;
 
     nextStore ??= new Map(store);
-    nextStore.set(key, { access: StateReadAccess.Granted, state: newerState });
+    nextStore.set(key, {
+      access: StateReadAccess.Granted,
+      state: newerState,
+      accessEndsAt: previous?.accessEndsAt ?? null,
+    });
   }
 
-  return nextStore ?? store;
+  return { store: nextStore ?? store, isSnapshotNecessary };
+};
+
+/** The earliest end of the access in the store, or null */
+export const getNextAccessEnd = (store: CurrentStateStore) => {
+  let nextAccessEnd: number | null = null;
+  for (const { accessEndsAt } of store.values())
+    if (
+      accessEndsAt !== null &&
+      (nextAccessEnd === null || accessEndsAt < nextAccessEnd)
+    )
+      nextAccessEnd = accessEndsAt;
+
+  return nextAccessEnd;
+};
+
+/**
+ * Removes the values whose access ended at the time `now` (`Date.now()`):
+ * they have no access until the next snapshot (principle 5). Gives the same
+ * store when no access ended.
+ */
+export const removeEndedAccess = (
+  store: CurrentStateStore,
+  now: number,
+): CurrentStateStore => {
+  const isEnded = ({ accessEndsAt }: OwnerCapabilityState) =>
+    accessEndsAt !== null && accessEndsAt <= now;
+  if (!Array.from(store.values()).some(isEnded)) return store;
+
+  return new Map(
+    Array.from(store, ([key, entry]) => [
+      key,
+      isEnded(entry) ? NOT_SHARED : entry,
+    ]),
+  );
 };
 
 /**
