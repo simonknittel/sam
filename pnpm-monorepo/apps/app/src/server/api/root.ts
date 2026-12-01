@@ -8,6 +8,11 @@ import { getAllEvents } from "./routers/events/getAllEvents";
 import { getOwnInvitationState } from "./routers/events/getOwnInvitationState";
 import { getPublishableDiscordChannels } from "./routers/events/getPublishableDiscordChannels";
 import { getUsableEventTemplates } from "./routers/events/getUsableEventTemplates";
+import { readSnapshot as readLineupLiveStatusSnapshot } from "./routers/lineupLiveStatus/readSnapshot";
+import { renewWatchLease as renewLineupWatchLease } from "./routers/lineupLiveStatus/renewWatchLease";
+import { listSharingOwners as listLogAnalyzerSharingOwners } from "./routers/logAnalyzer/listSharingOwners";
+import { readEntries as readLogAnalyzerEntries } from "./routers/logAnalyzer/readEntries";
+import { renewWatchLease as renewLogAnalyzerWatchLease } from "./routers/logAnalyzer/renewWatchLease";
 import { getManufacturerById } from "./routers/manufacturer/getById";
 import { getSeriesByManufacturerId } from "./routers/manufacturer/getSeriesByManufacturerId";
 import { list as listOnSiteNotifications } from "./routers/onSiteNotifications/list";
@@ -15,11 +20,6 @@ import { unreadCount as countUnreadOnSiteNotifications } from "./routers/onSiteN
 import { endWatchLease } from "./routers/remoteControlProgram/endWatchLease";
 import { getSharingPopover } from "./routers/remoteControlProgram/getSharingPopover";
 import { listOwnRuntimes } from "./routers/remoteControlProgram/listOwnRuntimes";
-import { listSharingOwners } from "./routers/remoteControlProgram/listSharingOwners";
-import { readCurrentStates } from "./routers/remoteControlProgram/readCurrentStates";
-import { readCurrentStatesSnapshot } from "./routers/remoteControlProgram/readCurrentStatesSnapshot";
-import { readFeedEntries } from "./routers/remoteControlProgram/readFeedEntries";
-import { renewWatchLease } from "./routers/remoteControlProgram/renewWatchLease";
 import { getAssignableRoles } from "./routers/roles/getAssignableRoles";
 import { getRolesForSalaries } from "./routers/silc/getRolesForSalaries";
 import { search as searchSpynet } from "./routers/spynet/search";
@@ -55,6 +55,15 @@ export const appRouter = createTRPCRouter({
     getPublishableDiscordChannels,
     getUsableEventTemplates,
   }),
+  lineupLiveStatus: createTRPCRouter({
+    readSnapshot: readLineupLiveStatusSnapshot,
+    renewWatchLease: renewLineupWatchLease,
+  }),
+  logAnalyzer: createTRPCRouter({
+    listSharingOwners: listLogAnalyzerSharingOwners,
+    readEntries: readLogAnalyzerEntries,
+    renewWatchLease: renewLogAnalyzerWatchLease,
+  }),
   manufacturer: createTRPCRouter({
     getById: getManufacturerById,
     getSeriesByManufacturerId,
@@ -67,11 +76,6 @@ export const appRouter = createTRPCRouter({
     endWatchLease,
     getSharingPopover,
     listOwnRuntimes,
-    listSharingOwners,
-    readCurrentStates,
-    readCurrentStatesSnapshot,
-    readFeedEntries,
-    renewWatchLease,
   }),
   roles: createTRPCRouter({
     getAssignableRoles,

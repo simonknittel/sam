@@ -14,7 +14,11 @@ import {
   getCurrentStateView,
   type CurrentStateView,
 } from "./currentStates";
-import { CurrentStatesConsumer } from "./CurrentStatesConsumer";
+import {
+  CurrentStatesConsumer,
+  type CurrentStatesProcedures,
+  type TrpcClient,
+} from "./CurrentStatesConsumer";
 import { watchRealtimeChannel } from "./realtimeChannel";
 
 /**
@@ -48,11 +52,13 @@ export interface CurrentStates {
  * Use it in one component of a control UI, and give its value to the other
  * components: each use registers its own watch leases. Give the lists in a
  * stable order: the hook compares them by their items. A maximum of
- * `MAXIMUM_WATCHED_OWNERS` owners.
+ * `MAXIMUM_WATCHED_OWNERS` owners. `createProcedures` gives the procedures
+ * of the control UI; the hook calls it once.
  */
 export const useCurrentStates = (
   ownerCitizenIds: readonly string[],
   capabilityIds: readonly StateCapabilityId[],
+  createProcedures: (client: TrpcClient) => CurrentStatesProcedures,
 ): CurrentStates => {
   const authentication = useAuthentication();
   const ownCitizenId = authentication
@@ -65,7 +71,7 @@ export const useCurrentStates = (
 
   const [consumer] = useState(
     () =>
-      new CurrentStatesConsumer(utils.client, {
+      new CurrentStatesConsumer(utils.client, createProcedures(utils.client), {
         ownerCitizenIds,
         capabilityIds,
       }),

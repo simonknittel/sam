@@ -1,6 +1,8 @@
 import {
+  getVisibleTimeRanges,
   isInVisibleTimeRange,
-  type VisibleTimeRange,
+  isInVisibleTimeRanges,
+  type ReadAccessGrants,
 } from "@sam-monorepo/domain";
 import type {
   EntryWindow,
@@ -184,11 +186,9 @@ export const retainRelayEntries = (
   };
 };
 
-/** An owner of `listSharingOwners()` */
-interface SharingOwnerRange {
+/** An owner of `listSharingOwners()` and its grants (decision 30) */
+interface SharingOwnerGrants extends ReadAccessGrants {
   readonly citizen: { readonly id: string };
-  /** The viewer reads only the entries of this range (decision 8) */
-  readonly visibleTimeRange: VisibleTimeRange;
 }
 
 interface RelayEntryFilterInput {
@@ -198,7 +198,7 @@ interface RelayEntryFilterInput {
    * The other owners who share with the viewer now. Null when the list is
    * not known: then the filter keeps the entries of all owners.
    */
-  readonly sharingOwners: readonly SharingOwnerRange[] | null;
+  readonly sharingOwners: readonly SharingOwnerGrants[] | null;
   /**
    * The other owners outside of `sharingOwners` whose access a read of the
    * app confirmed, when the list of the owners is not complete
@@ -206,30 +206,30 @@ interface RelayEntryFilterInput {
    * entries: the read gave only the entries that the viewer can read.
    */
   readonly confirmedOwnerCitizenIds?: ReadonlySet<string>;
-  /** The entries before this time need no grant (decision 31) */
-  readonly historyEnd: Date;
+  /** The time of the live window */
+  readonly now: Date;
 }
 
 /**
  * The entries of the relay that the consumer can keep. When a grant ends or
- * the owner revokes it, the live entries of the owner leave the memory
- * (principle 5), and the history stays (decision 31).
+ * the owner revokes it, the entries of the owner leave the memory with the
+ * next list of the owners (principle 5).
  */
 export const createRelayEntryFilter = ({
   scope,
   ownCitizenId,
   sharingOwners,
   confirmedOwnerCitizenIds,
-  historyEnd,
+  now,
 }: RelayEntryFilterInput) => {
   const isInScope = createScopeFilter(scope);
-  const visibleTimeRangeByOwnerCitizenId =
+  const visibleTimeRangesByOwnerCitizenId =
     sharingOwners === null
       ? null
       : new Map(
-          sharingOwners.map(({ citizen, visibleTimeRange }) => [
+          sharingOwners.map(({ citizen, ...grants }) => [
             citizen.id,
-            visibleTimeRange,
+            getVisibleTimeRanges(grants, now),
           ]),
         );
 
@@ -237,17 +237,16 @@ export const createRelayEntryFilter = ({
     if (!isInScope(entry)) return false;
     if (
       entry.owner.id === ownCitizenId ||
-      entry.eventAt < historyEnd ||
-      visibleTimeRangeByOwnerCitizenId === null
+      visibleTimeRangesByOwnerCitizenId === null
     )
       return true;
 
-    const visibleTimeRange = visibleTimeRangeByOwnerCitizenId.get(
+    const visibleTimeRanges = visibleTimeRangesByOwnerCitizenId.get(
       entry.owner.id,
     );
-    if (visibleTimeRange === undefined)
+    if (visibleTimeRanges === undefined)
       return confirmedOwnerCitizenIds?.has(entry.owner.id) ?? false;
 
-    return isInVisibleTimeRange(visibleTimeRange, entry.eventAt);
+    return isInVisibleTimeRanges(visibleTimeRanges, entry.eventAt);
   };
 };

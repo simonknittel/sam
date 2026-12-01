@@ -1,6 +1,8 @@
 import type { api } from "@/trpc/react";
+import type { WatchLease } from "@sam-monorepo/application";
 import {
   stateDeliveryEventPayloadSchema,
+  type CurrentStatesSnapshot,
   type StateCapabilityId,
 } from "@sam-monorepo/domain";
 import {
@@ -20,7 +22,34 @@ import {
 } from "./currentStates";
 import type { RealtimeChannelHandlers } from "./realtimeChannel";
 
-type TrpcClient = ReturnType<typeof api.useUtils>["client"];
+export type TrpcClient = ReturnType<typeof api.useUtils>["client"];
+
+interface RequestOptions {
+  readonly signal: AbortSignal;
+}
+
+/**
+ * The procedures of a control UI that renew its watch leases and read its
+ * snapshots. Each control UI has its own procedures, which check its own
+ * permission (decision 24 of `docs/remote-control-program/README.md`).
+ */
+export interface CurrentStatesProcedures {
+  readonly renewWatchLease: (
+    input: {
+      consumer_id: string;
+      capability_id: StateCapabilityId;
+      owner_citizen_ids: string[];
+    },
+    options: RequestOptions,
+  ) => Promise<{ readonly lease: WatchLease | null }>;
+  readonly readSnapshot: (
+    input: {
+      owner_citizen_ids: string[];
+      capability_ids: StateCapabilityId[];
+    },
+    options: RequestOptions,
+  ) => Promise<CurrentStatesSnapshot>;
+}
 
 /**
  * The renewal interval before the first answer of the app. The answer of
@@ -118,6 +147,7 @@ const isEmptyScope = (scope: CurrentStateScope) =>
  */
 export class CurrentStatesConsumer {
   readonly #client: TrpcClient;
+  readonly #procedures: CurrentStatesProcedures;
   readonly #initialState: CurrentStatesConsumerState;
   #state: CurrentStatesConsumerState;
   readonly #listeners = new Set<() => void>();
@@ -126,8 +156,13 @@ export class CurrentStatesConsumer {
   /** The subscription of the channel of the viewer is ready */
   #isRealtimeSubscribed = false;
 
-  constructor(client: TrpcClient, scope: CurrentStateScope) {
+  constructor(
+    client: TrpcClient,
+    procedures: CurrentStatesProcedures,
+    scope: CurrentStateScope,
+  ) {
     this.#client = client;
+    this.#procedures = procedures;
     this.#initialState = {
       scope,
       store: EMPTY_CURRENT_STATE_STORE,
@@ -312,7 +347,7 @@ export class CurrentStatesConsumer {
         scope.capabilityIds.map((capabilityId) => {
           session.leaseCapabilityIds.add(capabilityId);
 
-          return this.#client.remoteControlProgram.renewWatchLease.mutate(
+          return this.#procedures.renewWatchLease(
             {
               consumer_id: session.consumerId,
               capability_id: capabilityId,
@@ -433,19 +468,18 @@ export class CurrentStatesConsumer {
 
     try {
       const requestedAt = Date.now();
-      const snapshot =
-        await this.#client.remoteControlProgram.readCurrentStatesSnapshot.query(
-          {
-            owner_citizen_ids: [...scope.ownerCitizenIds],
-            capability_ids: [...scope.capabilityIds],
-          },
-          {
-            signal: AbortSignal.any([
-              snapshotAbortController.signal,
-              this.#createSignal(session),
-            ]),
-          },
-        );
+      const snapshot = await this.#procedures.readSnapshot(
+        {
+          owner_citizen_ids: [...scope.ownerCitizenIds],
+          capability_ids: [...scope.capabilityIds],
+        },
+        {
+          signal: AbortSignal.any([
+            snapshotAbortController.signal,
+            this.#createSignal(session),
+          ]),
+        },
+      );
       const answeredAt = Date.now();
       if (!this.#isCurrent(session)) return;
       if (snapshotAbortController.signal.aborted) return;

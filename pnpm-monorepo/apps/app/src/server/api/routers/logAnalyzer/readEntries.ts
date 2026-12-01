@@ -2,7 +2,7 @@ import { getApplicationContext, toActor } from "@/modules/application";
 import {
   FeedEntryReadMode,
   readFeedEntriesInputSchema,
-  readFeedEntries as readFeedEntriesUseCase,
+  readLogAnalyzerEntries,
   type ReadFeedEntriesInput,
 } from "@sam-monorepo/application";
 import * as z from "zod";
@@ -29,18 +29,18 @@ const toUseCaseInput = (
     : { ...input, mode: FeedEntryReadMode.Snapshot };
 
 /**
- * The entries of `log_entries` for the consumer client (see
- * `readFeedEntries()` of the application package): one page of the snapshot
- * of the time window, newest first, or the entries that arrived after the
- * cursor, oldest first. A procedure and not a server action: the consumer
- * reads in the background, and the id of a server action changes with each
- * deploy.
+ * The entries of `log_entries` for the consumer client of the Log Analyzer
+ * (see `readLogAnalyzerEntries()` of the application package): one page of
+ * the snapshot of the time window, newest first, or the entries that arrived
+ * after the cursor, oldest first. A procedure and not a server action: the
+ * consumer reads in the background, and the id of a server action changes
+ * with each deploy.
  */
-export const readFeedEntries = protectedProcedure
+export const readEntries = protectedProcedure
   .input(inputSchema)
   .query(async ({ ctx, input }) => {
     try {
-      return await readFeedEntriesUseCase(
+      return await readLogAnalyzerEntries(
         getApplicationContext(),
         await toActor(ctx.session),
         toUseCaseInput(input),

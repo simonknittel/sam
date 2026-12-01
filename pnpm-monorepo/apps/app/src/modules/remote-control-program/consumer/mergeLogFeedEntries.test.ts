@@ -1,4 +1,4 @@
-import { LogAnalyzerEntryType } from "@sam-monorepo/domain";
+import { LIVE_WINDOW_HOURS, LogAnalyzerEntryType } from "@sam-monorepo/domain";
 import { SAMPLE_LINES } from "@sam-monorepo/remote-control-program-runtime";
 import { describe, expect, test } from "vitest";
 import {
@@ -145,19 +145,26 @@ describe("mergeLogFeedEntries", () => {
 });
 
 describe("createRelayEntryFilter", () => {
-  test("keeps the own entries, the history, and the entries of a valid grant and of a confirmed owner", () => {
+  test("keeps the own entries, the entries of the grants and of a confirmed owner", () => {
     const isRetained = createRelayEntryFilter({
       scope: ALL_ENTRIES,
       ownCitizenId: OWN_CITIZEN.id,
       sharingOwners: [
         {
           citizen: { id: OTHER_CITIZEN.id },
-          visibleTimeRange: { start: atSecond(15), end: null },
+          liveTimeRange: { start: atSecond(15), end: null },
+          hasHistory: false,
+        },
+        {
+          citizen: { id: "history" },
+          liveTimeRange: null,
+          hasHistory: true,
         },
       ],
       // An owner outside of a list that is not complete
       confirmedOwnerCitizenIds: new Set(["confirmed"]),
-      historyEnd: atSecond(5),
+      // The live window starts at the second 5
+      now: new Date(atSecond(5).getTime() + LIVE_WINDOW_HOURS * 60 * 60_000),
     });
 
     expect(
@@ -171,6 +178,8 @@ describe("createRelayEntryFilter", () => {
           second: 20,
         }),
         relayEntry("f", { owner: { id: "revoked", handle: null }, second: 4 }),
+        relayEntry("g", { owner: { id: "history", handle: null }, second: 4 }),
+        relayEntry("h", { owner: { id: "history", handle: null }, second: 20 }),
       ]
         .filter(isRetained)
         .map((entry) => entry.key),
@@ -178,7 +187,7 @@ describe("createRelayEntryFilter", () => {
       `own:${hash("a")}`,
       `other:${hash("c")}`,
       `confirmed:${hash("e")}`,
-      `revoked:${hash("f")}`,
+      `history:${hash("g")}`,
     ]);
   });
 });

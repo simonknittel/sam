@@ -1,10 +1,10 @@
 import type { AppRouter } from "@/server/api/root";
-import type { api, RouterOutputs } from "@/trpc/react";
+import type { RouterOutputs } from "@/trpc/react";
 import type { SharingOwner, SharingOwners } from "@sam-monorepo/application";
 import {
   CapabilityId,
   feedDeliveryEventPayloadSchema,
-  getLogAnalyzerHistoryEnd,
+  getLiveWindowStart,
   type FeedDeliveryEventPayload,
 } from "@sam-monorepo/domain";
 import type { inferRouterInputs } from "@trpc/server";
@@ -14,6 +14,7 @@ import {
   isAccessProblem,
   toConsumerProblem,
 } from "./consumerProblem";
+import type { TrpcClient } from "./CurrentStatesConsumer";
 import { toRelayLogFeedEntry, type RelayLogEntry } from "./logFeedEntry";
 import {
   addRelayEntries,
@@ -26,13 +27,11 @@ import {
 } from "./mergeLogFeedEntries";
 import type { RealtimeChannelHandlers } from "./realtimeChannel";
 
-type TrpcClient = ReturnType<typeof api.useUtils>["client"];
-
 /** One page of a snapshot (without `cursor`), or of the changes since `cursor` */
 type FeedEntriesInput =
-  inferRouterInputs<AppRouter>["remoteControlProgram"]["readFeedEntries"];
+  inferRouterInputs<AppRouter>["logAnalyzer"]["readEntries"];
 
-type FeedEntriesPage = RouterOutputs["remoteControlProgram"]["readFeedEntries"];
+type FeedEntriesPage = RouterOutputs["logAnalyzer"]["readEntries"];
 
 /**
  * The upper limit of the pages of one read: 10,000 entries in pages of 500
@@ -59,8 +58,9 @@ const DEFAULT_RENEWAL_INTERVAL_MILLISECONDS = 60_000;
 const SHARING_OWNERS_READ_INTERVAL_MILLISECONDS = 15_000;
 
 /**
- * An open view gets no event when an entry becomes history (decision 31),
- * thus it reads the entries that crossed the limit at this interval
+ * An open view gets no event when an entry leaves the live window and a
+ * history grant shows it (decision 30), thus it reads the entries that
+ * crossed the limit at this interval
  */
 const HISTORY_READ_INTERVAL_MILLISECONDS = 5 * 60_000;
 
@@ -190,14 +190,15 @@ const isSameOwners = (
     first.length === second.length &&
     first.every((ownerCitizenId, index) => ownerCitizenId === second[index]));
 
-/** A change of an owner or of a visible time range needs a new snapshot */
+/** A change of an owner or of its grants needs a new snapshot */
 const createSharingOwnersSignature = (owners: readonly SharingOwner[]) =>
   owners
-    .map(({ citizen, visibleTimeRange }) =>
+    .map(({ citizen, liveTimeRange, hasHistory }) =>
       [
         citizen.id,
-        visibleTimeRange.start?.toISOString(),
-        visibleTimeRange.end?.toISOString(),
+        liveTimeRange?.start?.toISOString(),
+        liveTimeRange?.end?.toISOString(),
+        hasHistory,
       ].join("|"),
     )
     .toSorted()
@@ -433,15 +434,13 @@ export class LogEntriesFeedConsumer {
     window.clearTimeout(session.renewalTimeout);
 
     try {
-      const { lease } =
-        await this.#client.remoteControlProgram.renewWatchLease.mutate(
-          {
-            consumer_id: session.consumerId,
-            capability_id: CapabilityId.LogEntries,
-            owner_citizen_ids: [...(this.#state.scope.ownerCitizenIds ?? [])],
-          },
-          { signal: this.#createSignal(session, RENEWAL_TIMEOUT_MILLISECONDS) },
-        );
+      const { lease } = await this.#client.logAnalyzer.renewWatchLease.mutate(
+        {
+          consumer_id: session.consumerId,
+          owner_citizen_ids: [...(this.#state.scope.ownerCitizenIds ?? [])],
+        },
+        { signal: this.#createSignal(session, RENEWAL_TIMEOUT_MILLISECONDS) },
+      );
       if (!this.#isCurrent(session)) return;
 
       if (lease === null) {
@@ -515,10 +514,9 @@ export class LogEntriesFeedConsumer {
 
     try {
       const sharingOwners =
-        await this.#client.remoteControlProgram.listSharingOwners.query(
-          { capability_id: CapabilityId.LogEntries },
-          { signal: this.#createSignal(session, RENEWAL_TIMEOUT_MILLISECONDS) },
-        );
+        await this.#client.logAnalyzer.listSharingOwners.query(undefined, {
+          signal: this.#createSignal(session, RENEWAL_TIMEOUT_MILLISECONDS),
+        });
       if (!this.#isCurrent(session)) return;
 
       this.#setProblem(ProblemSource.SharingOwners, null);
@@ -598,7 +596,7 @@ export class LogEntriesFeedConsumer {
       confirmedOwnerCitizenIds: hasMoreSharingOwners
         ? session.snapshotOwnerCitizenIds
         : undefined,
-      historyEnd: getLogAnalyzerHistoryEnd(new Date()),
+      now: new Date(),
     });
 
     this.#setState({ relayEntries: retainRelayEntries(relayEntries, filter) });
@@ -610,7 +608,7 @@ export class LogEntriesFeedConsumer {
       ownCitizenId: session.ownCitizenId,
       // A new grant can deliver entries before the next list of the owners
       sharingOwners: null,
-      historyEnd: getLogAnalyzerHistoryEnd(new Date()),
+      now: new Date(),
     });
     const feedEntries = entries.flatMap((entry) => {
       const feedEntry = toRelayLogFeedEntry(entry);
@@ -775,10 +773,9 @@ export class LogEntriesFeedConsumer {
     ) {
       let page: FeedEntriesPage;
       try {
-        page = await this.#client.remoteControlProgram.readFeedEntries.query(
-          input,
-          { signal },
-        );
+        page = await this.#client.logAnalyzer.readEntries.query(input, {
+          signal,
+        });
       } catch (error) {
         return this.#getReadOutcomeAfterError(
           session,
@@ -812,7 +809,7 @@ export class LogEntriesFeedConsumer {
       },
     });
 
-    const historyEnd = getLogAnalyzerHistoryEnd(new Date());
+    const historyEnd = getLiveWindowStart(new Date());
     const progress: SnapshotProgress = {
       oldestEventAt: null,
       ownerCitizenIds: new Set(),
@@ -825,8 +822,7 @@ export class LogEntriesFeedConsumer {
           progress.oldestEventAt =
             page.entries.at(-1)?.eventAt ?? progress.oldestEventAt;
           for (const entry of page.entries)
-            if (entry.eventAt >= historyEnd)
-              progress.ownerCitizenIds.add(entry.owner.id);
+            progress.ownerCitizenIds.add(entry.owner.id);
         },
       },
     );
@@ -889,7 +885,7 @@ export class LogEntriesFeedConsumer {
   /** Reads the entries that became history since the last read */
   async #readHistory(session: Session): Promise<ReadOutcome> {
     const { entryWindow } = this.#state.scope;
-    const historyEnd = getLogAnalyzerHistoryEnd(new Date());
+    const historyEnd = getLiveWindowStart(new Date());
     const start = Math.max(
       (session.historyReadUntil ?? historyEnd).getTime() -
         HISTORY_READ_OVERLAP_MILLISECONDS,

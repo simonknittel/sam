@@ -14,7 +14,7 @@ interface Props {
 }
 
 export const LiveStatus = ({ className }: Props) => {
-  const { entries, feed, isLivePaused } = useLogAnalyzerContext();
+  const { entries, isLivePaused } = useLogAnalyzerContext();
   const headingId = useId();
 
   /**
@@ -22,7 +22,7 @@ export const LiveStatus = ({ className }: Props) => {
    * only when the entries change.
    */
   const trackedReporters = trackLiveStatus(
-    entries.filter(createLiveEntryFilter(feed.sharingOwners)),
+    entries.filter(createLiveEntryFilter()),
   );
 
   return (
