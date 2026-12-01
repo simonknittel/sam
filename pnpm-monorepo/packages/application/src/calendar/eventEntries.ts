@@ -1,11 +1,11 @@
 import type { Prisma } from "@sam-monorepo/database/client";
 import {
   CalendarEntryType,
-  FALLBACK_EVENT_DURATION_MILLISECONDS,
   getLocalDate,
   ORGANIZATION_TIMEZONE,
 } from "@sam-monorepo/domain";
 import { findEventCardRows } from "../events/listEvents.js";
+import { getNotEndedEventsWhere } from "../events/openEvents.js";
 import type {
   CalendarEntryCollector,
   EventCalendarEntry,
@@ -17,19 +17,8 @@ export const eventEntryCollector: CalendarEntryCollector<EventCalendarEntry> = {
     const startsInRangeWhere: Prisma.EventWhereInput = {
       startTime: { gte: from, lt: until },
     };
-    const now = context.now();
-    /** The same end as `getEventEndTime`, also for an event without an end */
     const runningWhere: Prisma.EventWhereInput = {
-      startTime: { lt: from },
-      OR: [
-        { endTime: { gt: now } },
-        {
-          endTime: null,
-          startTime: {
-            gt: new Date(now.getTime() - FALLBACK_EVENT_DURATION_MILLISECONDS),
-          },
-        },
-      ],
+      AND: [{ startTime: { lt: from } }, getNotEndedEventsWhere(context.now())],
     };
 
     const { events, cancelledParticipationEventIds, newEventIds } =

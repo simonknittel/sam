@@ -1,4 +1,5 @@
 import type { Prisma } from "@sam-monorepo/database/client";
+import { FALLBACK_EVENT_DURATION_MILLISECONDS } from "@sam-monorepo/domain";
 import type { ApplicationContext } from "../context.js";
 import type { UnreadWhere } from "../readMarkers/unreadWhere.js";
 
@@ -8,6 +9,19 @@ import type { UnreadWhere } from "../readMarkers/unreadWhere.js";
  */
 export const getOpenEventsWhere = (now: Date): Prisma.EventWhereInput => ({
   OR: [{ startTime: { gte: now } }, { endTime: { gte: now } }],
+});
+
+/** The events whose end (`getEventEndTime()`) is after the time */
+export const getNotEndedEventsWhere = (now: Date): Prisma.EventWhereInput => ({
+  OR: [
+    { endTime: { gt: now } },
+    {
+      endTime: null,
+      startTime: {
+        gt: new Date(now.getTime() - FALLBACK_EVENT_DURATION_MILLISECONDS),
+      },
+    },
+  ],
 });
 
 /**
