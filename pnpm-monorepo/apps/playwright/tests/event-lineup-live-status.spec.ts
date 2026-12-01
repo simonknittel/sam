@@ -447,7 +447,7 @@ test("a wrong clock of the browser does not make the values stale", async ({
   });
   await hoverUntilVisible(pilotStatus, popover);
   await expect(popover.locator("footer")).toContainText(
-    /^LIVE(jetzt|vor \d+ Sekunden?)$/,
+    /^LIVEvor \d+ Sekunde\(n\)$/,
   );
 });
 
