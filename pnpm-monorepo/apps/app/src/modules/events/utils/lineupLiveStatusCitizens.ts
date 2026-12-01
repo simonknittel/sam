@@ -1,6 +1,5 @@
 import { MAXIMUM_WATCHED_OWNERS } from "@sam-monorepo/domain";
 
-
 interface LiveStatusCitizen {
   readonly id: string;
   readonly deletedAt: Date | null;
