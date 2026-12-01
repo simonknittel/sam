@@ -49,7 +49,8 @@ const sdk = new NodeSDK({
     new HttpInstrumentation(),
     new UndiciInstrumentation(),
     new AwsInstrumentation(),
-    new PrismaInstrumentation(),
+    // The serialization of each result is approximately a fifth of the spans of the app, and it is not slow
+    new PrismaInstrumentation({ ignoreSpanTypes: ["prisma:client:serialize"] }),
   ],
   // Only the root span of a request carries the path. The wrapper hands the
   // decision of the root to all children, thus a ping creates no span at all,
