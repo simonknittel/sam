@@ -142,12 +142,14 @@ test("gives the owner the newest own value of all runtimes, and no value for a c
         game_environment: "LIVE",
         game_build: null,
       },
+      accessEndsAt: null,
     },
     {
       ownerId,
       capabilityId: CapabilityId.ShipStatus,
       access: StateReadAccess.Granted,
       state: null,
+      accessEndsAt: null,
     },
   ]);
 });
@@ -191,6 +193,7 @@ test("skips a stored value of an older version of the capability without a warni
         capabilityId,
         access: StateReadAccess.Granted,
         state: null,
+        accessEndsAt: null,
       }),
     ),
   );

@@ -7,14 +7,12 @@ import * as z from "zod";
 import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
 import {
-  readCurrentStates,
-  readCurrentStatesInputSchema,
-  renewWatchLease,
-  renewWatchLeaseInputSchema,
+  watchCurrentStates,
+  watchCurrentStatesInputSchema,
 } from "../remoteControlProgram/index.js";
 
 /**
- * The use cases of the lineup status, a consumer of the states of the Remote
+ * The use case of the lineup status, a consumer of the states of the Remote
  * Control Program (see "Lineup status" of
  * `docs/remote-control-program/README.md`). The lineup status has no
  * permission of its own: the use cases of the Remote Control Program apply
@@ -33,37 +31,25 @@ const lineupCapabilityIdSchema = z
     LINEUP_LIVE_STATUS_CAPABILITY_IDS.includes(capabilityId),
   );
 
-export const readLineupLiveStatusInputSchema =
-  readCurrentStatesInputSchema.extend({
+export const watchLineupLiveStatusInputSchema =
+  watchCurrentStatesInputSchema.extend({
     capability_ids: z
       .array(lineupCapabilityIdSchema)
       .min(1)
       .max(LINEUP_LIVE_STATUS_CAPABILITY_IDS.length),
   });
 
-export type ReadLineupLiveStatusInput = z.output<
-  typeof readLineupLiveStatusInputSchema
+export type WatchLineupLiveStatusInput = z.output<
+  typeof watchLineupLiveStatusInputSchema
 >;
 
-/** The snapshot of the current states (see `readCurrentStates()`) */
-export const readLineupLiveStatus = (
+/**
+ * The one request of the consumer client of the lineup status: the renewal
+ * of its watch leases when it is due, and the snapshot of the current states
+ * (see `watchCurrentStates()`)
+ */
+export const watchLineupLiveStatus = (
   context: ApplicationContext,
   actor: Actor,
-  input: ReadLineupLiveStatusInput,
-) => readCurrentStates(context, actor, input);
-
-export const renewLineupWatchLeaseInputSchema =
-  renewWatchLeaseInputSchema.extend({
-    capability_id: lineupCapabilityIdSchema,
-  });
-
-export type RenewLineupWatchLeaseInput = z.output<
-  typeof renewLineupWatchLeaseInputSchema
->;
-
-/** The watch lease of one state (see `renewWatchLease()`) */
-export const renewLineupWatchLease = (
-  context: ApplicationContext,
-  actor: Actor,
-  input: RenewLineupWatchLeaseInput,
-) => renewWatchLease(context, actor, input);
+  input: WatchLineupLiveStatusInput,
+) => watchCurrentStates(context, actor, input);

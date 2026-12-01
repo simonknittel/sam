@@ -12,11 +12,6 @@ export {
   type StateValuesRefusal,
 } from "./publishStateValues.js";
 export {
-  readCurrentStates,
-  readCurrentStatesInputSchema,
-  type ReadCurrentStatesInput,
-} from "./readCurrentStates.js";
-export {
   MAXIMUM_STATE_HISTORY_ROWS_PER_READ,
   readStateHistory,
   readStateHistoryInputSchema,
@@ -28,3 +23,10 @@ export {
   StateUploadMemory,
   type StateUploadWrite,
 } from "./stateUploadMemory.js";
+export {
+  watchCurrentStates,
+  watchCurrentStatesInputSchema,
+  type WatchCurrentStatesInput,
+  type WatchCurrentStatesOutput,
+  type WatchLeaseRenewalResult,
+} from "./watchCurrentStates.js";

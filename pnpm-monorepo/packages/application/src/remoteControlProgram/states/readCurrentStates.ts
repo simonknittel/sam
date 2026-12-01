@@ -47,8 +47,9 @@ const getStateKey = (ownerCitizenId: string, capabilityId: StateCapabilityId) =>
  * the order of the input, and the time of SAM at the read. The access is
  * loaded again for each read (principle 5), with one query for the grants of
  * all capabilities: the viewer is the owner, or a valid grant of the owner
- * gives the time of the observation of the value (decision 30). Without access, the entry has no state and does not tell
- * whether a value exists.
+ * gives the time of the observation of the value (decision 30). An entry
+ * with access gives the end of the live access. Without access, the entry
+ * has no state and does not tell whether a value exists.
  *
  * Of the values of the runtimes and the connectors of an owner, the newest
  * observation applies (see "Capabilities" of
@@ -59,8 +60,9 @@ const getStateKey = (ownerCitizenId: string, capabilityId: StateCapabilityId) =>
  * current version, thus such a state is from before the release of the
  * current version.
  *
- * Register the watch leases before the read, thus no change falls between
- * the snapshot and the first delivery.
+ * The consumers call it through `watchCurrentStates()`, which renews the
+ * watch leases before the read, thus no change falls between the snapshot
+ * and the first delivery.
  *
  * @throws ForbiddenError without a citizen, without
  * `remoteControlProgram;use`, for an admin who assumes the user, or when the
@@ -143,20 +145,25 @@ export const readCurrentStates = (
 
     const states = ownerCitizenIds.flatMap((ownerCitizenId) =>
       capabilityIds.map((capabilityId): OwnerStateSnapshot => {
-        const isGranted =
-          accessByCapability.get(capabilityId)?.get(ownerCitizenId)
-            ?.isGranted === true;
+        const access = accessByCapability
+          .get(capabilityId)
+          ?.get(ownerCitizenId);
+        if (!access?.isGranted)
+          return {
+            ownerId: ownerCitizenId,
+            capabilityId,
+            access: StateReadAccess.NotShared,
+            state: null,
+            accessEndsAt: null,
+          };
 
         return {
           ownerId: ownerCitizenId,
           capabilityId,
-          access: isGranted
-            ? StateReadAccess.Granted
-            : StateReadAccess.NotShared,
-          state: isGranted
-            ? (newestStates.get(getStateKey(ownerCitizenId, capabilityId)) ??
-              null)
-            : null,
+          access: StateReadAccess.Granted,
+          state:
+            newestStates.get(getStateKey(ownerCitizenId, capabilityId)) ?? null,
+          accessEndsAt: access.liveTimeRange?.end ?? null,
         };
       }),
     );

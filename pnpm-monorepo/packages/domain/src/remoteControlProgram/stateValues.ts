@@ -316,14 +316,41 @@ export interface OwnerStateSnapshot {
   readonly capabilityId: StateCapabilityId;
   readonly access: StateReadAccess;
   readonly state: CurrentState | null;
+  /**
+   * The end of the live access on the clock of SAM: the latest end of the
+   * valid live grants that give the access (`ReadAccessGrants.liveTimeRange`).
+   * The consumer removes the value at this time and reads again (principle
+   * 5). Null without an end (the owner, or a live grant without an end),
+   * without a live grant (only a history grant), and without access.
+   */
+  readonly accessEndsAt: Date | null;
 }
 
 /** The snapshot of the current states of some owners for a consumer */
 export interface CurrentStatesSnapshot {
   /**
-   * The time of SAM at the read. The consumer compares `received_at` with its
-   * clock, thus it corrects its clock with the offset to this time.
+   * The time of SAM at the read. The consumer compares `received_at` and
+   * `OwnerStateSnapshot.accessEndsAt` with its clock, thus it corrects its
+   * clock with the offset to this time.
    */
   readonly serverTime: Date;
   readonly states: OwnerStateSnapshot[];
+}
+
+/** What the request of a consumer of the states did with its watch leases */
+export enum WatchLeaseRenewal {
+  Renewed = "renewed",
+  /** The consumer asked for no renewal: the renewal was not due */
+  NotRequested = "not_requested",
+  /**
+   * The host has no relay service: no value arrives through the relay, thus
+   * only the snapshots give new values
+   */
+  WithoutRelay = "without_relay",
+  /**
+   * The viewer has the maximum number of open consumers of a capability. The
+   * relay sends no new values to this consumer: it reads them with the
+   * snapshots.
+   */
+  TooManyLeases = "too_many_leases",
 }
