@@ -12,10 +12,11 @@ In this document, "decision 13 of the architecture" refers to the [decisions of 
 3. **Desktop companion with the log file connector:** the desktop companion as a program for the owner only (decision 32 of the architecture), version 2 of the protocol, and the game environment and the build number of each log entry. Done on 2026-11-28 (`release-1485`).
 4. **gRPC connector, states and lineup status:**
    - Done for LIVE 4.10.3 and only for the owner on 2026-11-29 (`release-1486`): the gRPC connector of the desktop companion with the states `player_vitals`, `ship_status` and `wallet_balance`, their history, and the lineup status (see [The gRPC connector](./README.md#the-grpc-connector), [Lineup status](./README.md#lineup-status) and [The gRPC interface of the game client](./grpc-interface.md)).
+   - Done: the grantee kind "Event participants" for the live grants, with the preset "until the end of the event" (see [Remote access layer](./README.md#remote-access-layer)).
    - Open:
      - The PTU 5.0 with its own message definitions, and the versioning of the states between game environments and builds.
      - More states from the gRPC interface when tests show the meaning of their fields, for example the death states from `events` and the weapons (see the [field map](./grpc-interface.md#field-map-of-live-4103)).
-     - The grantee kind "Event participants" with the preset "until the end of the event", and the access requests with their notification. The lineup status is the first control UI that knows whose data it wants, thus the access requests come with it: until then, only the owner makes grants.
+     - The access requests with their notification. The lineup status is the first control UI that knows whose data it wants, thus the access requests come with it: until then, only the owner makes grants.
      - The suggestion in the lineup to share the own status, from step 5.
      - A new field for the class name of the game on the manufacturers, the series and the variants of the fleet catalog, for the name of the vehicle in the lineup status and the required variants (see [Ideas](./README.md#ideas)).
    - Still no distribution of the program: only the owner of SAM uses it, with builds from the private repository (decision 32 of the architecture).
