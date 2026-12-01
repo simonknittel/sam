@@ -24,6 +24,7 @@ import {
   openOlderEntriesUpload,
   relayConnectionState,
   revokeShareGrantInPopover,
+  ShareGrantKind,
   startBrowserRuntime,
   turnOnLogEntryTypes,
   uploadedLines,
@@ -307,7 +308,7 @@ test("admin mode replaces the permissions of an admin, but not a grant", async (
   await expect(rowOf(page, "Ohne Freigabe")).toHaveCount(0);
 });
 
-test("older entries go up only on a confirmed request, and each viewer sees them without a grant", async ({
+test("older entries go up only on a confirmed request, and only a history grant shares them", async ({
   page,
   prisma,
   signIn,
@@ -317,7 +318,7 @@ test("older entries go up only on a confirmed request, and each viewer sees them
 
   const owner = await createCitizen(prisma, {
     handle: "rcp-archivar",
-    permissionStrings: LOG_ANALYZER_PERMISSIONS,
+    permissionStrings: OWNER_PERMISSIONS,
   });
   const viewer = await createCitizen(prisma, {
     handle: "rcp-leser",
@@ -369,10 +370,22 @@ test("older entries go up only on a confirmed request, and each viewer sees them
   await expect(uploadButton).toHaveCount(0);
   await expectUploadedLines(prisma, owner, [oldLine]);
 
-  /** The entry is history (decision 31) */
+  /** The entry is older than the live window: only a history grant shares it (decision 30) */
   const viewerPage = await openSignedInBrowser(viewer.user);
-  await viewerPage.goto(LOG_ANALYZER_PAGE_PATH);
-  await applyDateRange(viewerPage, daysAgo(42), daysAgo(38));
+  const showOlderEntries = async () => {
+    await viewerPage.goto(LOG_ANALYZER_PAGE_PATH);
+    await applyDateRange(viewerPage, daysAgo(42), daysAgo(38));
+    await waitForFeed(viewerPage);
+  };
+  await showOlderEntries();
+  await expect(rowOf(viewerPage, "Alter Bauplan")).toHaveCount(0);
+
+  await createShareGrantInPopover(page, "rcp-leser", ShareGrantKind.History);
+  await showOlderEntries();
   await expect(rowOf(viewerPage, "Alter Bauplan")).toBeVisible();
   await expect(tableRows(viewerPage)).toHaveCount(2);
+
+  await revokeShareGrantInPopover(page, "rcp-leser");
+  await showOlderEntries();
+  await expect(rowOf(viewerPage, "Alter Bauplan")).toHaveCount(0);
 });

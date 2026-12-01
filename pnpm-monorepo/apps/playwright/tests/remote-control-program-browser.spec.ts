@@ -27,6 +27,7 @@ import {
   relayConnectionState,
   REMOTE_CONTROL_PROGRAM_PERMISSION,
   runtimeState,
+  ShareGrantKind,
   sharingPopover,
   sharingPopoverSection,
   SharingPopoverSection,
@@ -285,10 +286,10 @@ test("the sharing popover and the upload of older entries work with the keyboard
   await sharingPopoverTab(page, SharingPopoverSection.Start).focus();
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Enter");
-  await tabTo(page, grants.getByRole("button", { name: "Neue Freigabe" }));
+  await tabTo(page, grants.getByRole("button", { name: ShareGrantKind.Live }));
   await page.keyboard.press("Enter");
   await expect(
-    grants.getByRole("form", { name: "Neue Freigabe" }),
+    grants.getByRole("form", { name: ShareGrantKind.Live }),
   ).toBeVisible();
 
   await page.keyboard.press("Escape");
@@ -355,9 +356,9 @@ test("a hover opens the sharing popover, and after an input in its form a pointe
     page,
     SharingPopoverSection.Grants,
   );
-  const form = grants.getByRole("form", { name: "Neue Freigabe" });
+  const form = grants.getByRole("form", { name: ShareGrantKind.Live });
   await clickUntilVisible(
-    grants.getByRole("button", { name: "Neue Freigabe" }),
+    grants.getByRole("button", { name: ShareGrantKind.Live }),
     form,
   );
   const citizen = form.getByRole("combobox", { name: "Citizen", exact: true });
@@ -454,9 +455,9 @@ test.describe("mobile", () => {
       page,
       SharingPopoverSection.Grants,
     );
-    const form = grants.getByRole("form", { name: "Neue Freigabe" });
+    const form = grants.getByRole("form", { name: ShareGrantKind.Live });
     await clickUntilVisible(
-      grants.getByRole("button", { name: "Neue Freigabe" }),
+      grants.getByRole("button", { name: ShareGrantKind.Live }),
       form,
     );
 

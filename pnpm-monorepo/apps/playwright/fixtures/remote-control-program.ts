@@ -260,20 +260,29 @@ const shareGrantItem = (page: Page, granteeHandle: string) =>
       has: page.getByRole("link", { name: granteeHandle, exact: true }),
     });
 
+/** The kinds of grants: the name of the button and of the form of each */
+export enum ShareGrantKind {
+  /** The data of the last 8 hours */
+  Live = "Neue Live-Freigabe",
+  /** The older data */
+  History = "Neue Verlaufsfreigabe",
+}
+
 /**
- * Opens the form for a new grant in the open popover and selects the
- * citizen. The citizen picker needs `citizen;read`.
+ * Opens the form for a new grant of the kind in the open popover and
+ * selects the citizen. The citizen picker needs `citizen;read`.
  */
-export const openShareGrantForm = async (page: Page, granteeHandle: string) => {
+export const openShareGrantForm = async (
+  page: Page,
+  granteeHandle: string,
+  kind = ShareGrantKind.Live,
+) => {
   const section = await showSharingPopoverSection(
     page,
     SharingPopoverSection.Grants,
   );
-  const form = section.getByRole("form", { name: "Neue Freigabe" });
-  await clickUntilVisible(
-    section.getByRole("button", { name: "Neue Freigabe" }),
-    form,
-  );
+  const form = section.getByRole("form", { name: kind });
+  await clickUntilVisible(section.getByRole("button", { name: kind }), form);
 
   await pickFromSearch(
     page,
@@ -296,15 +305,16 @@ export const submitShareGrantForm = async (
 };
 
 /**
- * A grant of the game logs for the citizen with the default validity of the
- * form (1 hour from now). The form does not preselect the game logs, because
- * their sensitivity is high.
+ * A grant of the game logs for the citizen: a live grant with the default
+ * validity of the form (1 hour from now), or a history grant. The form does
+ * not preselect the game logs, because their sensitivity is high.
  */
 export const createShareGrantInPopover = async (
   page: Page,
   granteeHandle: string,
+  kind = ShareGrantKind.Live,
 ) => {
-  const form = await openShareGrantForm(page, granteeHandle);
+  const form = await openShareGrantForm(page, granteeHandle, kind);
   const gameLogs = form.getByRole("checkbox", { name: "Game Logs" });
   await expect(gameLogs).not.toBeChecked();
   await form.getByText("Game Logs", { exact: true }).click();

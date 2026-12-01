@@ -1028,16 +1028,22 @@ interface CreateShareGrantOptions {
   readonly ownerId: string;
   /** Citizen id of the grantee */
   readonly granteeCitizenId: string;
-  /** A grant shows only the entries from its start (decision 8 of the concept) */
+  /**
+   * A live grant shows only the entries from its start inside the live
+   * window (decision 8 of the concept)
+   */
   readonly startsAt: Date;
-  /** Null: no end */
+  /** Null: no end. Always null for a history grant. */
   readonly endsAt?: Date | null;
   readonly capabilityIds?: readonly CapabilityId[];
+  /** `read` for a live grant, `read_history` for a history grant */
+  readonly operation?: GrantOperation;
 }
 
 /**
  * A grant of the Remote Control Program, as the sharing popover makes it: a
- * citizen reads the data of the owner, by default the log entries
+ * citizen reads the data of the owner, by default a live grant of the log
+ * entries
  */
 export const createShareGrant = (
   prisma: PrismaClient,
@@ -1047,6 +1053,7 @@ export const createShareGrant = (
     startsAt,
     endsAt = null,
     capabilityIds = [CapabilityId.LogEntries],
+    operation = GrantOperation.Read,
   }: CreateShareGrantOptions,
 ) =>
   prisma.shareGrant.create({
@@ -1055,7 +1062,7 @@ export const createShareGrant = (
       granteeKind: GranteeKind.citizen,
       granteeCitizenId,
       capabilityIds: [...capabilityIds],
-      operations: [GrantOperation.Read],
+      operations: [operation],
       startsAt,
       endsAt,
     },

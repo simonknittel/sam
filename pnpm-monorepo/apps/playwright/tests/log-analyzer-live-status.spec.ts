@@ -1,7 +1,8 @@
 import type { Page } from "@playwright/test";
 import type { PrismaClient } from "@sam-monorepo/database/client";
 import {
-  LOG_ANALYZER_HISTORY_MINIMUM_AGE_HOURS,
+  GrantOperation,
+  LIVE_WINDOW_HOURS,
   LogAnalyzerEntryType,
 } from "@sam-monorepo/domain";
 import {
@@ -59,17 +60,20 @@ const gameQuitLine = (at: Date) =>
 const liveStatus = (page: Page) =>
   page.getByRole("region", { name: "Live-Status" });
 
-/** The owner shares the log entries of the last week with the viewer */
-const shareWith = (
+/** The owner shares all log entries with the viewer: a live grant and a history grant */
+const shareWith = async (
   prisma: PrismaClient,
   owner: TestCitizen,
   viewer: TestCitizen,
-) =>
-  createShareGrant(prisma, {
-    ownerId: owner.entity.id,
-    granteeCitizenId: viewer.entity.id,
-    startsAt: daysAgo(7),
-  });
+) => {
+  for (const operation of [GrantOperation.Read, GrantOperation.ReadHistory])
+    await createShareGrant(prisma, {
+      ownerId: owner.entity.id,
+      granteeCitizenId: viewer.entity.id,
+      startsAt: daysAgo(7),
+      operation,
+    });
+};
 
 test("the live status shows the open states and closes them with their end lines", async ({
   page,
@@ -265,7 +269,7 @@ test("the live status of another citizen ignores the type filters, and follows t
   ).toBeVisible();
 });
 
-test("the live status of a citizen leaves out the history from before the grant, but the table shows it", async ({
+test("the live status of a citizen leaves out the entries of a history grant, but the table shows them", async ({
   page,
   prisma,
   signIn,
@@ -275,23 +279,33 @@ test("the live status of a citizen leaves out the history from before the grant,
     permissionStrings: LOG_ANALYZER_PERMISSIONS,
   });
   const owner = await createCitizen(prisma, { handle: "log-live-fremder" });
+  const ownerWithoutGrant = await createCitizen(prisma, {
+    handle: "log-live-privat",
+  });
   await createShareGrant(prisma, {
     ownerId: owner.entity.id,
     granteeCitizenId: viewer.entity.id,
     startsAt: hoursAgo(1),
   });
+  await createShareGrant(prisma, {
+    ownerId: owner.entity.id,
+    granteeCitizenId: viewer.entity.id,
+    startsAt: new Date(),
+    operation: GrantOperation.ReadHistory,
+  });
 
   /**
-   * History, thus visible without a grant. It is outside the grant: the live
-   * status does not continue its session with the later entry.
+   * Before the live window: only the history grant shows it, and the live
+   * status does not continue its session with the later entry
    */
-  const historyAt = hoursAgo(LOG_ANALYZER_HISTORY_MINIMUM_AGE_HOURS + 0.5);
-  await createLogAnalyzerEntry(prisma, {
-    type: LogAnalyzerEntryType.JoinPu,
-    rawLine: joinPuLine(historyAt),
-    eventAt: historyAt,
-    createdById: owner.entity.id,
-  });
+  const historyAt = hoursAgo(LIVE_WINDOW_HOURS + 0.5);
+  for (const createdBy of [owner, ownerWithoutGrant])
+    await createLogAnalyzerEntry(prisma, {
+      type: LogAnalyzerEntryType.JoinPu,
+      rawLine: joinPuLine(historyAt),
+      eventAt: historyAt,
+      createdById: createdBy.entity.id,
+    });
   const grantedAt = minutesAgo(30);
   await createLogAnalyzerEntry(prisma, {
     type: LogAnalyzerEntryType.BlueprintReceivedNotification,
@@ -308,6 +322,8 @@ test("the live status of a citizen leaves out the history from before the grant,
       name: "log-live-fremder",
     }),
   ).toBeVisible();
+  // Without a history grant, the older entries are private
+  await expect(rowOf(page, "Shard-Beitritt")).toHaveCount(1);
   await expect(rowOf(page, "Blueprint erhalten")).toBeVisible();
 
   const panel = liveStatus(page);
