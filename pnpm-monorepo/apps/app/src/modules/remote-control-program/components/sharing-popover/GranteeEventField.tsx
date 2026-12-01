@@ -52,8 +52,7 @@ export const GranteeEventField = ({ error, onChange }: Props) => {
       <div>
         <p className="mb-1">{LABEL}</p>
         <p className="text-sm text-neutral-500">
-          Du hast kein laufendes oder kommendes Event, an dem du teilnimmst, das
-          du managst oder das du organisierst.
+          Du hast kein laufendes oder kommendes Event.
         </p>
         <FieldError message={error} />
       </div>
@@ -76,11 +75,6 @@ export const GranteeEventField = ({ error, onChange }: Props) => {
           </option>
         ))}
       </Select>
-      <p className="mt-1 text-xs text-white/40">
-        Teilnehmer, Manager und Organisator des Events sehen deine Live-Daten,
-        solange sie dazugehören. Wer seine Teilnahme absagt, sieht sie nicht
-        mehr.
-      </p>
       <FieldError message={error} />
     </div>
   );

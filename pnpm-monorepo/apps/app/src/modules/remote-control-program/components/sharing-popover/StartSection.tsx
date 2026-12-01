@@ -147,12 +147,11 @@ export const StartSection = ({ onOpenLocation }: Props) => {
         <SharingPopoverTopic title="Freigaben">
           <p>
             Eine Freigabe legt fest, wer deine Daten sehen darf: ein bestimmter
-            Citizen, alle mit bestimmten Rollen, die Teilnehmer eines deiner
-            Events oder alle, die das Remote Control Program nutzen. Unter{" "}
+            Citizen, alle mit bestimmten Rollen, die Teilnehmer eines Events
+            oder alle, die das Remote Control Program nutzen. Unter{" "}
             {renderTabLink({ tab: SharingPopoverTab.Grants })} kannst du sie
             erstellen und jederzeit widerrufen. {GRANT_KINDS_TEXT} Eine
-            Live-Freigabe kannst du auch zeitlich begrenzen, zum Beispiel bis
-            zum Ende eines Events. Event-Teilnehmer bekommen nur Live-Freigaben.
+            Live-Freigabe kannst du auch zeitlich begrenzen.
           </p>
         </SharingPopoverTopic>
 

@@ -42,7 +42,7 @@ const GRANTEE_KIND_ITEMS: GranteeKindItem[] = [
     value: GranteeKind.event_participants,
     label: "Event-Teilnehmer",
     icon: <MdEvent aria-hidden />,
-    hint: "Die Teilnehmer, die Manager und der Organisator eines deiner Events.",
+    hint: "Alle, die bei einem deiner Events dabei sind.",
   },
   {
     value: GranteeKind.everyone,

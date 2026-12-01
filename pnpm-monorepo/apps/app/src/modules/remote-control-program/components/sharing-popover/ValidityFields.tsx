@@ -40,7 +40,7 @@ const SHORT_ITEMS: ValidityItem[] = [
 const EVENT_END_ITEM: ValidityItem = {
   value: GrantValidityPreset.EventEnd,
   label: "Bis zum Ende des Events",
-  hint: "Ab jetzt bis zum Ende des Events. Eine spätere Änderung der Zeit des Events ändert die Freigabe nicht.",
+  hint: "Ab jetzt bis zum Ende des Events.",
 };
 
 const OTHER_ITEMS: ValidityItem[] = [

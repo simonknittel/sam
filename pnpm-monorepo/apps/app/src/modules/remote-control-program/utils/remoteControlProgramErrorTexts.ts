@@ -38,7 +38,7 @@ export const SHARE_GRANT_ERROR_TEXTS: ApplicationErrorTexts = {
   [ShareGrantErrorMessage.GranteeRoleNotFound]:
     "Eine der Rollen gibt es nicht, oder du kannst sie nicht sehen.",
   [ShareGrantErrorMessage.GranteeEventNotFound]:
-    "Dieses Event gibt es nicht mehr, oder du bist dort weder Teilnehmer noch Manager noch Organisator.",
+    "Dieses Event gibt es nicht mehr, oder du bist nicht mehr dabei.",
   [ShareGrantErrorMessage.GranteeEventEnded]: "Dieses Event ist schon vorbei.",
   [ShareGrantErrorMessage.GranteeKindNeedsLiveGrant]:
     "Event-Teilnehmer bekommen nur Live-Freigaben.",
