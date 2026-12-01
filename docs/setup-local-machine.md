@@ -75,7 +75,7 @@ node scripts/check-telemetry-export.mjs
 
 The script prints the spans of each trace and the log records. It fails when a span has a parent span that the collector did not receive (a problem of the export). `docker compose restart otel-collector` empties the files.
 
-The app records only 1 of 10 requests that contain only the polling procedures of the consumers (the snapshot of the lineup status and the renewal of the watch leases) (`RequestSampler.ts` in `apps/app/src/modules/tracing/utils/`). The relay service records only 1 of 10 traces of the state uploads and of the state messages to the viewers (`apps/relay/src/traceSampler.ts`). All other requests and traces are complete.
+The app records only 1 of 10 requests that contain only the polling procedures of the consumers (the request of the lineup status and the renewal of the watch lease of the Log Analyzer) (`RequestSampler.ts` in `apps/app/src/modules/tracing/utils/`). The relay service records only 1 of 10 traces of the state uploads and of the state messages to the viewers (`apps/relay/src/traceSampler.ts`). All other requests and traces are complete.
 
 The relay service sends metrics and spans only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set, and [compose.yml](../compose.yml) does not set it. To send them to the `otel-collector` container (which writes the metrics to `/output/metrics.jsonl`), put this file next to [compose.yml](../compose.yml) as `compose.override.yaml` (it is gitignored), and run `docker compose up -d otel-collector sam-relay`:
 
