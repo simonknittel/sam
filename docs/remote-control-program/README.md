@@ -293,7 +293,7 @@ A channel is the transport of a capability. The catalog gives the timing. The ru
 - The relay stores the history and the feed entries (see [History](#history)).
 - The relay sends an action request to one runtime of the owner that is online and supplies the action. When more than one runtime supplies it, the priority of the connectors decides. The relay sends the request only through the connection of this runtime.
 - The relay applies limits (see [Limits](#limits)).
-- The relay writes audit events for the grants, the access requests, the action requests and the action results. It writes no audit event for each upload. For the uploads, it writes counts for each runtime connection or for each hour, not for each batch. Thus the realtime uploads do not make `AuditEvent` large (see decision 7). New audit event types obey the rules in [AGENTS.md](../../AGENTS.md).
+- The relay writes audit events for the grants, the access requests, the action requests and the action results. It writes no audit event for each upload. For the uploads of the feed entries, it writes counts for each runtime connection, not for each batch. For the uploads of the states, it writes no audit events: the metrics of the relay service count them. Thus the realtime uploads do not make `AuditEvent` large (see decision 7). New audit event types obey the rules in [AGENTS.md](../../AGENTS.md).
 
 ### Action lifecycle
 

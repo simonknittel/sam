@@ -20,7 +20,6 @@ In this document, "decision 13 of the architecture" refers to the [decisions of 
      - The grantee kind "Event participants" with the preset "until the end of the event", and the access requests with their notification. The lineup status is the first control UI that knows whose data it wants, thus the access requests come with it: until then, only the owner makes grants.
      - The suggestion in the lineup to share the own status, from step 5.
      - A new field for the class name of the game on the manufacturers, the series and the variants of the fleet catalog, for the name of the vehicle in the lineup status and the required variants (see [Ideas](./README.md#ideas)).
-     - The hourly counts of the state uploads as audit events. Until then, only the metrics of the relay service count them.
    - Still no distribution of the program: only the owner of SAM uses it, with builds from the private repository (decision 32 of the architecture).
 5. **Public distribution of the desktop companion:**
    - The releases of the desktop companion: the versions, the GitHub releases, the signature of the updates with a key that only the release process holds, and the update function of the program with the consent of the owner (see [Desktop companion](./README.md#desktop-companion)).
