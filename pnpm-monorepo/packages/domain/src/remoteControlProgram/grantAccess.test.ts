@@ -3,9 +3,11 @@ import { CapabilityId } from "./catalog.js";
 import {
   findGrantValidityProblem,
   getEffectiveReadAccess,
+  getGrantValidityOfPreset,
   getVisibleTimeRanges,
   GranteeKind,
   GrantOperation,
+  GrantValidityPreset,
   GrantValidityProblem,
   isInVisibleTimeRanges,
   ReadAccessRefusal,
@@ -28,6 +30,7 @@ const createGrant = (
   ownerId: "owner",
   granteeKind: GranteeKind.citizen,
   granteeCitizenId: "viewer",
+  granteeEventId: null,
   granteeRoles: [],
   capabilityIds: [CapabilityId.LogEntries],
   operations: [GrantOperation.Read],
@@ -55,6 +58,7 @@ const createInput = (
   viewer: {
     citizenId: "viewer",
     roleIds: new Set(["pilot"]),
+    eventIds: new Set(["operation"]),
     hasRemoteControlProgramUse: true,
   },
   ownerCitizenId: "owner",
@@ -115,6 +119,14 @@ describe("getEffectiveReadAccess", () => {
         granteeCitizenId: null,
       }),
     ],
+    [
+      "a grant to the members of an event of the viewer",
+      createGrant({
+        granteeKind: GranteeKind.event_participants,
+        granteeCitizenId: null,
+        granteeEventId: "operation",
+      }),
+    ],
   ])("%s shows the entries of its validity period", (_, grant) => {
     expect(getEffectiveReadAccess(createInput({ grants: [grant] }))).toEqual({
       isGranted: true,
@@ -142,6 +154,26 @@ describe("getEffectiveReadAccess", () => {
     [
       "a grant whose roles were deleted",
       [createGrant({ granteeKind: GranteeKind.role, granteeCitizenId: null })],
+    ],
+    [
+      "a grant to the members of a different event",
+      [
+        createGrant({
+          granteeKind: GranteeKind.event_participants,
+          granteeCitizenId: null,
+          granteeEventId: "training",
+        }),
+      ],
+    ],
+    [
+      "a history grant to the members of an event of the viewer",
+      [
+        createHistoryGrant({
+          granteeKind: GranteeKind.event_participants,
+          granteeCitizenId: null,
+          granteeEventId: "operation",
+        }),
+      ],
     ],
     ["a grant of a different owner", [createGrant({ ownerId: "other" })]],
     ["a revoked grant", [createGrant({ revokedAt: ONE_HOUR_AGO })]],
@@ -258,6 +290,33 @@ describe("isInVisibleTimeRanges", () => {
 });
 
 describe("grant validity", () => {
+  test.each([
+    [GrantValidityPreset.OneHour, IN_ONE_HOUR],
+    [GrantValidityPreset.TwoHours, IN_TWO_HOURS],
+    [GrantValidityPreset.NoEnd, null],
+  ])("the preset %s starts now", (preset, endsAt) => {
+    expect(getGrantValidityOfPreset(preset, NOW, null)).toEqual({
+      startsAt: NOW,
+      endsAt,
+    });
+  });
+
+  test("the preset until the end of the event copies the end of the event", () => {
+    expect(
+      getGrantValidityOfPreset(GrantValidityPreset.EventEnd, NOW, {
+        startTime: IN_ONE_HOUR,
+        endTime: IN_TWO_HOURS,
+      }),
+    ).toEqual({ startsAt: NOW, endsAt: IN_TWO_HOURS });
+    // Without an end, the event takes the default duration of 4 hours
+    expect(
+      getGrantValidityOfPreset(GrantValidityPreset.EventEnd, NOW, {
+        startTime: ONE_HOUR_AGO,
+        endTime: null,
+      }),
+    ).toEqual({ startsAt: NOW, endsAt: new Date("2026-11-23T23:00:00.000Z") });
+  });
+
   test.each([
     [{ startsAt: EIGHT_HOURS_AGO, endsAt: IN_ONE_HOUR }, null],
     [{ startsAt: EIGHT_HOURS_AGO, endsAt: null }, null],

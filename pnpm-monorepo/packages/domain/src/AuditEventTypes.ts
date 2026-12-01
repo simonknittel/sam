@@ -302,7 +302,9 @@ export enum AuditEventType {
   REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED = "REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED",
   REMOTE_CONTROL_PROGRAM_SHARE_GRANT_REVOKED = "REMOTE_CONTROL_PROGRAM_SHARE_GRANT_REVOKED",
   REMOTE_CONTROL_PROGRAM_FEED_ENTRIES_UPLOADED = "REMOTE_CONTROL_PROGRAM_FEED_ENTRIES_UPLOADED",
+  /** @deprecated Superseded by REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V3 (adds the event of the grantee kind "event_participants") */
   REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V2 = "REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V2",
+  REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V3 = "REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V3",
   INBOX_AUTO_OPEN_SETTING_UPDATED = "INBOX_AUTO_OPEN_SETTING_UPDATED",
   // The read accesses, see `READ_AUDIT_EVENT_TYPES`
   /** @deprecated Superseded by USER_READ (the tool get_user replaced get_current_user) */
@@ -2145,6 +2147,9 @@ export interface AuditEventDataByType {
    * of the relay. `granteeCitizenId` is set only for the grantee kind
    * "citizen", and `granteeRoleIds` has values only for the grantee kind
    * "role".
+   *
+   * Deprecated: `REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V3` also holds
+   * the event of the grantee kind "event_participants".
    */
   [AuditEventType.REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V2]: {
     grantId: string;
@@ -2152,6 +2157,28 @@ export interface AuditEventDataByType {
     granteeKind: GranteeKind;
     granteeCitizenId: string | null;
     granteeRoleIds: string[];
+    capabilityIds: CapabilityId[];
+    operations: GrantOperation[];
+    startsAt: Date;
+    /** Null: no end */
+    endsAt: Date | null;
+  };
+
+  /**
+   * The owner made a grant. The actor is the owner. The times are the times
+   * of the relay. `granteeCitizenId` is set only for the grantee kind
+   * "citizen", `granteeRoleIds` has values only for the grantee kind "role",
+   * and `granteeEventId` is set only for the grantee kind
+   * "event_participants". The end of the preset "until the end of the event"
+   * is the end of the event at the creation.
+   */
+  [AuditEventType.REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V3]: {
+    grantId: string;
+    ownerCitizenId: string;
+    granteeKind: GranteeKind;
+    granteeCitizenId: string | null;
+    granteeRoleIds: string[];
+    granteeEventId: string | null;
     capabilityIds: CapabilityId[];
     operations: GrantOperation[];
     startsAt: Date;

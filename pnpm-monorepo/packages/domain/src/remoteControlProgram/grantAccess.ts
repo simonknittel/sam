@@ -1,8 +1,10 @@
 import {
   ShareGrantGranteeKind as GranteeKind,
+  type Event,
   type ShareGrant,
   type ShareGrantGranteeRole,
 } from "@sam-monorepo/database/browser";
+import { getEventEndTime } from "../events/eventEndTime.js";
 import type { CapabilityId } from "./catalog.js";
 
 /**
@@ -15,8 +17,10 @@ import type { CapabilityId } from "./catalog.js";
 /**
  * Who a grant gives access to: the values of the Prisma enum of the grants.
  * `citizen`: one citizen. `role`: all citizens with at least one of the
- * roles, at the time of each access. `everyone`: all citizens who can use the Remote Control
- * Program. "Event participants" comes in step 4.
+ * roles, at the time of each access. `everyone`: all citizens who can use the
+ * Remote Control Program. `event_participants`: the active participants, the
+ * managers and the organizer of one event, at the time of each access, only
+ * for a live grant (see `isHistoryGranteeKind()`).
  */
 export { GranteeKind };
 
@@ -69,6 +73,7 @@ export type ShareGrantSource = Readonly<
     | "ownerId"
     | "granteeKind"
     | "granteeCitizenId"
+    | "granteeEventId"
     | "capabilityIds"
     | "operations"
     | "startsAt"
@@ -83,6 +88,12 @@ export interface RemoteControlProgramViewer {
   readonly citizenId: string;
   /** The effective roles of the viewer, with the inherited roles */
   readonly roleIds: ReadonlySet<string>;
+  /**
+   * The events where the viewer is an active participant, a manager or the
+   * organizer, at the time of the access. A deleted event is not in the set.
+   * The loaders give only the events of the grants that they check.
+   */
+  readonly eventIds: ReadonlySet<string>;
   /** `remoteControlProgram;use` */
   readonly hasRemoteControlProgramUse: boolean;
 }
@@ -154,10 +165,38 @@ const isGrantee = (
     case GranteeKind.everyone:
       return true;
 
+    case GranteeKind.event_participants:
+      return (
+        grant.granteeEventId !== null &&
+        viewer.eventIds.has(grant.granteeEventId)
+      );
+
     default:
       throw new Error(
         `Unknown grantee kind: ${grant.granteeKind satisfies never}`,
       );
+  }
+};
+
+/**
+ * The grantee kinds of a history grant. A history grant has no end, and the
+ * members of an event change: a history grant to the members of an event
+ * would give all older data to each later member. Thus the members of an
+ * event get only live grants. The database does not refuse such a grant,
+ * thus the rule ignores it.
+ */
+export const isHistoryGranteeKind = (granteeKind: GranteeKind) => {
+  switch (granteeKind) {
+    case GranteeKind.citizen:
+    case GranteeKind.role:
+    case GranteeKind.everyone:
+      return true;
+
+    case GranteeKind.event_participants:
+      return false;
+
+    default:
+      throw new Error(`Unknown grantee kind: ${granteeKind satisfies never}`);
   }
 };
 
@@ -235,8 +274,10 @@ export const getEffectiveReadAccess = ({
       grant.operations.includes(GrantOperation.Read),
     ),
   );
-  const hasHistory = validGrants.some((grant) =>
-    grant.operations.includes(GrantOperation.ReadHistory),
+  const hasHistory = validGrants.some(
+    (grant) =>
+      grant.operations.includes(GrantOperation.ReadHistory) &&
+      isHistoryGranteeKind(grant.granteeKind),
   );
   if (liveTimeRange === null && !hasHistory)
     return { isGranted: false, refusal: ReadAccessRefusal.NoValidGrant };
@@ -281,10 +322,12 @@ export const isInVisibleTimeRanges = (
   time: Date,
 ) => ranges.some((range) => isInVisibleTimeRange(range, time));
 
-/** The presets of the sharing popover. "Until the end of an event" comes in step 4. */
+/** The presets of the sharing popover */
 export enum GrantValidityPreset {
   OneHour = "one_hour",
   TwoHours = "two_hours",
+  /** Only for the grantee kind `event_participants` */
+  EventEnd = "event_end",
   NoEnd = "no_end",
 }
 
@@ -296,10 +339,20 @@ export interface GrantValidity {
 
 const ONE_HOUR_MILLISECONDS = 60 * 60 * 1000;
 
-/** A preset starts now */
+/** The times of the event of a grant to the members of an event */
+export type GrantEventTimes = Pick<Event, "startTime" | "endTime">;
+
+/**
+ * A preset starts now. The end of `EventEnd` is a copy of the end of the
+ * event at this time (`getEventEndTime()`): a later change of the event does
+ * not change the grant.
+ *
+ * @param event The event of a grant to the members of an event, else null
+ */
 export const getGrantValidityOfPreset = (
   preset: GrantValidityPreset,
   now: Date,
+  event: GrantEventTimes | null,
 ): GrantValidity => {
   switch (preset) {
     case GrantValidityPreset.OneHour:
@@ -313,6 +366,12 @@ export const getGrantValidityOfPreset = (
         startsAt: now,
         endsAt: new Date(now.getTime() + 2 * ONE_HOUR_MILLISECONDS),
       };
+
+    case GrantValidityPreset.EventEnd:
+      if (!event)
+        throw new Error("The preset until the end of the event needs an event");
+
+      return { startsAt: now, endsAt: getEventEndTime(event) };
 
     case GrantValidityPreset.NoEnd:
       return { startsAt: now, endsAt: null };
