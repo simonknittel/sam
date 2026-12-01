@@ -198,8 +198,11 @@ export const Position = ({
           </div>
 
           {/* The option "Live-Status anzeigen" off hides the column of this
-              position. The empty cell keeps the grid of the row. */}
-          {isLiveStatusColumnShown && !position.showLiveStatus && <div />}
+              position. The empty cell keeps the grid of the wide row, and the narrow row
+              shows nothing. */}
+          {isLiveStatusColumnShown && !position.showLiveStatus && (
+            <div className="hidden @3xl:block" />
+          )}
 
           {isLiveStatusColumnShown && position.showLiveStatus && (
             <div className="flex flex-col justify-center py-1">

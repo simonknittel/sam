@@ -57,7 +57,7 @@ export const DesktopCompanionSignInListItem = ({ signIn }: Props) => {
         {isOutdated && (
           <p className="text-xs text-amber-400">
             Bitte aktualisiere den Desktop Companion. Sonst kommen nicht alle
-            Daten im SAM an.
+            Daten in SAM an.
           </p>
         )}
       </div>
