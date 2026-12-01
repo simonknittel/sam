@@ -36,6 +36,14 @@ export {
   type GetEventLineupInput,
 } from "./getEventLineup.js";
 export { LineupErrorMessage } from "./lineupErrors.js";
+export {
+  readLineupLiveStatus,
+  readLineupLiveStatusInputSchema,
+  renewLineupWatchLease,
+  renewLineupWatchLeaseInputSchema,
+  type ReadLineupLiveStatusInput,
+  type RenewLineupWatchLeaseInput,
+} from "./lineupLiveStatus.js";
 export type { LineupOrderNode } from "./lineupOrder.js";
 export {
   findEventPositionTree,
