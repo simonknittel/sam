@@ -83,7 +83,7 @@ export const createCitizenActor = async (
   });
 };
 
-type ShareGrantRowGrantee =
+export type ShareGrantRowGrantee =
   | {
       readonly granteeKind: typeof GranteeKind.citizen;
       readonly granteeCitizenId: string;

@@ -149,9 +149,17 @@ export interface ReadAccessInput {
 
 const UNLIMITED_TIME_RANGE: VisibleTimeRange = { start: null, end: null };
 
-const isGrantee = (
+/**
+ * True when the grant names the viewer as a grantee. It does not check the
+ * owner, the capabilities, the operations, the validity and the permissions
+ * (see `getEffectiveReadAccess()`).
+ */
+export const isGrantee = (
   grant: ShareGrantSource,
-  viewer: RemoteControlProgramViewer,
+  viewer: Pick<
+    RemoteControlProgramViewer,
+    "citizenId" | "roleIds" | "eventIds"
+  >,
 ) => {
   switch (grant.granteeKind) {
     case GranteeKind.citizen:

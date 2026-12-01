@@ -2,10 +2,12 @@ import {
   ACTIVE_CITIZEN_WHERE,
   getEffectiveReadAccess,
   GranteeKind,
+  isGrantee,
   ReadAccessRefusal,
   type CapabilityId,
   type EffectiveReadAccess,
   type RemoteControlProgramViewer,
+  type ShareGrantSource,
 } from "@sam-monorepo/domain";
 import type { Actor } from "../../actor.js";
 import { loadEffectivePermissionsOfCitizens } from "../../auth/effectivePermissionsOfCitizens.js";
@@ -355,5 +357,43 @@ export const loadReadAccessToOwner = (
           }),
         ),
       ]),
+    );
+  });
+
+/**
+ * The citizens of the input that the grant names as grantees now
+ * (`isGrantee()` of the domain), with their current roles and their current
+ * memberships of the event of the grant. Like the delivery of the relay
+ * service, a citizen who is deleted, banned or has no user is no grantee. It
+ * does not check the validity of the grant and the permissions of the
+ * citizens.
+ */
+export const findGranteesOfGrant = (
+  context: ApplicationContext,
+  grant: ShareGrantSource,
+  citizenIds: readonly string[],
+): Promise<string[]> =>
+  withSpan(context, "findGranteesOfGrant", async () => {
+    if (citizenIds.length === 0) return [];
+
+    const getActor = await loadViewerActors(context, citizenIds);
+    const candidates = citizenIds.flatMap((citizenId) => {
+      const actor = getActor(citizenId, false);
+      return actor ? [{ citizenId, actor }] : [];
+    });
+    const eventIdsByCitizenId = await loadEventIdsOfMembers(
+      context,
+      getGranteeEventIds([grant]),
+      candidates.map(({ citizenId, actor }) => toEventMember(citizenId, actor)),
+    );
+
+    return candidates.flatMap(({ citizenId, actor }) =>
+      isGrantee(grant, {
+        citizenId,
+        roleIds: actor.roleIds,
+        eventIds: eventIdsByCitizenId.get(citizenId) ?? NO_EVENT_IDS,
+      })
+        ? [citizenId]
+        : [],
     );
   });

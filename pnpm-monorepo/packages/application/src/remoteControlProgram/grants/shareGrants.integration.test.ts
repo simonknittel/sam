@@ -2,14 +2,16 @@ import { prisma } from "@sam-monorepo/database";
 import { EventSource, EventVisibility } from "@sam-monorepo/database/browser";
 import type { Prisma } from "@sam-monorepo/database/client";
 import {
+  ACCESS_CHANGED_EVENT_NAME,
   AuditEventType,
   CapabilityId,
+  CitizenRealtimeChannel,
   GranteeKind,
   GrantOperation,
   GrantValidityPreset,
   LIVE_WINDOW_HOURS,
 } from "@sam-monorepo/domain";
-import { beforeEach, expect, test } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import {
   createTestActor,
   createTestApplicationContext,
@@ -18,6 +20,7 @@ import {
 import { truncateAllTables } from "../../../test/database.js";
 import {
   createCitizenActor,
+  createClearedCitizen,
   createHistoryGrantRow,
   createShareGrantRow,
   DAY_MILLISECONDS,
@@ -30,6 +33,7 @@ import {
   toCitizenGrantee,
   TWO_HOURS_AGO,
   VIEWER_PERMISSIONS,
+  type ShareGrantRowGrantee,
 } from "../../../test/remoteControlProgram.js";
 import {
   ConflictError,
@@ -313,11 +317,77 @@ test("refuses a grant to the owner, a grant to a role that the owner cannot see,
   expect(auditEvents).toHaveLength(1);
 });
 
-test("revokes a grant only for its owner, and a second revocation changes nothing", async () => {
+const createWatchLease = (
+  viewerId: string,
+  ownerIds: string[],
+  {
+    capabilityId = CapabilityId.PlayerVitals,
+    expiresAt = IN_ONE_HOUR,
+  }: { capabilityId?: CapabilityId; expiresAt?: Date } = {},
+) =>
+  prisma.remoteControlProgramWatchLease.create({
+    data: {
+      viewerId,
+      capabilityId,
+      consumerId: crypto.randomUUID(),
+      ownerIds,
+      expiresAt,
+    },
+  });
+
+const sortByCitizenId = <Item extends { readonly citizenId: string }>(
+  items: readonly Item[],
+) =>
+  items.toSorted((first, second) =>
+    first.citizenId.localeCompare(second.citizenId),
+  );
+
+/** One event without data for each citizen, sorted by the citizen */
+const toAccessChangedEvents = (citizenIds: readonly string[]) =>
+  sortByCitizenId(
+    citizenIds.map((citizenId) => ({
+      channel: CitizenRealtimeChannel.RemoteControlProgram,
+      citizenId,
+      name: ACCESS_CHANGED_EVENT_NAME,
+      data: {},
+    })),
+  );
+
+test("revokes a grant only for its owner, tells the watching grantees, and a second revocation changes nothing", async () => {
+  const pilotRole = await prisma.role.create({ data: { name: "Pilots" } });
   const owner = await createCitizenActor("owner");
   const otherCitizen = await createCitizenActor("otherCitizen");
-  const grant = await createShareGrantRow(owner.citizen!.id, EVERYONE_GRANTEE);
-  const { context, auditEvents } = createTestApplicationContext();
+  const [ownerWatcher, allOwnersWatcher, otherWatcher] = await Promise.all(
+    ["ownerWatcher", "allOwnersWatcher", "otherWatcher"].map((handle) =>
+      createClearedCitizen(handle, VIEWER_PERMISSIONS, [pilotRole.id]),
+    ),
+  );
+  const notGranteeWatcher = await createClearedCitizen("notGranteeWatcher");
+  const grant = await createShareGrantRow(
+    owner.citizen!.id,
+    { granteeKind: GranteeKind.role, granteeRoleIds: [pilotRole.id] },
+    { startsAt: ONE_HOUR_AGO },
+    [CapabilityId.PlayerVitals, CapabilityId.LogEntries],
+  );
+  await createWatchLease(ownerWatcher!.id, [owner.citizen!.id]);
+  await createWatchLease(ownerWatcher!.id, []);
+  await createWatchLease(allOwnersWatcher!.id, []);
+  // The role of the grant does not name this viewer
+  await createWatchLease(notGranteeWatcher.id, [owner.citizen!.id]);
+  // A lease of a different owner, an expired lease, a lease of a capability without the grant, the lease of a feed consumer, and the own lease of the owner
+  await createWatchLease(otherWatcher!.id, [otherCitizen.citizen!.id]);
+  await createWatchLease(otherWatcher!.id, [owner.citizen!.id], {
+    expiresAt: TEST_NOW,
+  });
+  await createWatchLease(otherWatcher!.id, [owner.citizen!.id], {
+    capabilityId: CapabilityId.ShipStatus,
+  });
+  await createWatchLease(otherWatcher!.id, [owner.citizen!.id], {
+    capabilityId: CapabilityId.LogEntries,
+  });
+  await createWatchLease(owner.citizen!.id, []);
+  const { context, auditEvents, publishedRealtimeEvents } =
+    createTestApplicationContext();
 
   await expect(
     revokeShareGrant(context, otherCitizen, { grant_id: grant.id }),
@@ -347,6 +417,79 @@ test("revokes a grant only for its owner, and a second revocation changes nothin
       createdById: owner.userId,
     },
   ]);
+  expect(sortByCitizenId(publishedRealtimeEvents)).toEqual(
+    toAccessChangedEvents([ownerWatcher!.id, allOwnersWatcher!.id]),
+  );
+});
+
+test("tells only the citizen of a grant to a citizen, and only the members of the event of a grant to the event participants", async () => {
+  const owner = await createCitizenActor("owner");
+  const [grantee, member, outsider] = await Promise.all(
+    ["grantee", "member", "outsider"].map((handle) =>
+      createClearedCitizen(handle),
+    ),
+  );
+  const event = await prisma.event.create({
+    data: {
+      source: EventSource.APP,
+      name: "Operation",
+      startTime: TEST_NOW,
+      createdById: owner.citizen!.id,
+      participants: {
+        create: { source: EventSource.APP, citizenId: member!.id },
+      },
+    },
+  });
+  const createStateGrant = (grantee: ShareGrantRowGrantee) =>
+    createShareGrantRow(owner.citizen!.id, grantee, undefined, [
+      CapabilityId.PlayerVitals,
+    ]);
+  const citizenGrant = await createStateGrant(toCitizenGrantee(grantee!.id));
+  const eventGrant = await createStateGrant({
+    granteeKind: GranteeKind.event_participants,
+    granteeEventId: event.id,
+  });
+  for (const viewer of [grantee!, member!, outsider!])
+    await createWatchLease(viewer.id, [owner.citizen!.id]);
+  const { context, publishedRealtimeEvents } = createTestApplicationContext();
+
+  await revokeShareGrant(context, owner, { grant_id: citizenGrant.id });
+  expect(publishedRealtimeEvents).toEqual(toAccessChangedEvents([grantee!.id]));
+
+  publishedRealtimeEvents.length = 0;
+  await revokeShareGrant(context, owner, { grant_id: eventGrant.id });
+  expect(publishedRealtimeEvents).toEqual(toAccessChangedEvents([member!.id]));
+});
+
+test("revokes a grant when the event to the watching grantees fails", async () => {
+  const owner = await createCitizenActor("owner");
+  const viewer = await createClearedCitizen("viewer");
+  const grant = await createShareGrantRow(
+    owner.citizen!.id,
+    EVERYONE_GRANTEE,
+    undefined,
+    [CapabilityId.PlayerVitals],
+  );
+  await createWatchLease(viewer.id, [owner.citizen!.id]);
+  const logError = vi.fn();
+  const { context, auditEvents } = createTestApplicationContext({
+    realtime: {
+      terminateUserConnections: async () => undefined,
+      publishToCitizens: async () => {
+        throw new Error("The realtime server is not available");
+      },
+    },
+    log: { info: () => undefined, warn: () => undefined, error: logError },
+  });
+
+  await expect(
+    revokeShareGrant(context, owner, { grant_id: grant.id }),
+  ).resolves.toEqual({ id: grant.id, revokedAt: TEST_NOW, isChanged: true });
+  expect(auditEvents).toHaveLength(1);
+  expect(logError).toHaveBeenCalledWith(
+    "Failed to signal the revocation of a grant",
+    { error: new Error("The realtime server is not available") },
+  );
 });
 
 test("lists the own grants that are not revoked and did not end, also without the permission", async () => {
