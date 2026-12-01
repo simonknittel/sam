@@ -414,3 +414,37 @@ test("sends no request while the tab is hidden, and reads at once when it is vis
 
   consumer.stop();
 });
+
+test("a snapshot keeps only a value that the relay delivered during its request", async () => {
+  const consumer = await startConsumer();
+  // The access stays, but the snapshot has no value, for example after the revocation of a live grant next to a history grant
+  let answerRequest = () => undefined;
+  watchCurrentStates.mockImplementation(
+    (input) =>
+      new Promise((resolve) => {
+        const answer = answerWithAccess(input);
+        answerRequest = () => {
+          resolve({
+            ...answer,
+            states: answer.states.map((state) => ({ ...state, state: null })),
+          });
+        };
+      }),
+  );
+
+  consumer.realtimeHandlers.events[ACCESS_CHANGED_EVENT_NAME]({});
+  await vi.advanceTimersByTimeAsync(1_000);
+  consumer.realtimeHandlers.events[STATE_DELIVERY_EVENT_NAME]({
+    states: [createPlayerVitals()],
+  });
+  answerRequest();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(getStatus(consumer)).toBe(CurrentStateStatus.Current);
+
+  consumer.realtimeHandlers.events[ACCESS_CHANGED_EVENT_NAME]({});
+  answerRequest();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(getStatus(consumer)).toBe(CurrentStateStatus.NoValue);
+
+  consumer.stop();
+});

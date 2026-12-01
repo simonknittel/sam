@@ -113,6 +113,12 @@ interface Session {
   /** Aborts the running request when a change of the scope replaces it */
   requestAbortController: AbortController | null;
   /**
+   * The keys of the store that a delivery changed since the start of the
+   * last request. Its snapshot keeps these changes (see
+   * `applyCurrentStateSnapshot()`).
+   */
+  readonly changedKeys: Set<string>;
+  /**
    * `Date.now()` at the start of the request of the last renewal. Null: the
    * next request renews the leases.
    */
@@ -232,6 +238,7 @@ export class CurrentStatesConsumer {
       isRequestRunning: false,
       isRequestPending: false,
       requestAbortController: null,
+      changedKeys: new Set(),
       renewedAt: null,
       renewalIntervalMilliseconds: DEFAULT_RENEWAL_INTERVAL_MILLISECONDS,
       leaseCapabilityIds: new Set(),
@@ -292,6 +299,15 @@ export class CurrentStatesConsumer {
   #setState(partialState: Partial<CurrentStatesConsumerState>) {
     this.#state = { ...this.#state, ...partialState };
     for (const listener of this.#listeners) listener();
+  }
+
+  /** A change of the store between the snapshots, for example a delivery */
+  #changeStore(session: Session, store: CurrentStateStore) {
+    if (store === this.#state.store) return;
+
+    for (const [key, entry] of store)
+      if (entry !== this.#state.store.get(key)) session.changedKeys.add(key);
+    this.#setState({ store });
   }
 
   #setProblem(source: ProblemSource, problem: ConsumerProblem | null) {
@@ -416,6 +432,7 @@ export class CurrentStatesConsumer {
 
     const requestAbortController = new AbortController();
     session.requestAbortController = requestAbortController;
+    session.changedKeys.clear();
 
     try {
       const { renewal, serverTime, states } =
@@ -435,12 +452,10 @@ export class CurrentStatesConsumer {
 
       this.#applyRenewal(session, renewal, scope, requestedAt);
       this.#setState({
-        store: applyCurrentStateSnapshot(
-          this.#state.store,
-          states,
-          scope,
-          answeredAt - serverTime.getTime(),
-        ),
+        store: applyCurrentStateSnapshot(this.#state.store, states, scope, {
+          changedKeys: session.changedKeys,
+          accessEndOffsetMilliseconds: answeredAt - serverTime.getTime(),
+        }),
         serverClockOffsetMilliseconds: getServerClockOffsetMilliseconds(
           serverTime,
           requestedAt,
@@ -591,7 +606,7 @@ export class CurrentStatesConsumer {
       result.data.states,
       this.#state.scope,
     );
-    if (store !== this.#state.store) this.#setState({ store });
+    this.#changeStore(session, store);
     /**
      * A new grant, or a value that the relay checked before the end of the
      * access. Not at once: when the relay and the app do not agree for a

@@ -11,12 +11,14 @@ import {
   applyDeliveredCurrentStates,
   CurrentStateStatus,
   EMPTY_CURRENT_STATE_STORE,
+  getCurrentStateKey,
   getCurrentStateView,
   getNextAccessEnd,
   getServerClockOffsetMilliseconds,
   removeEndedAccess,
   type CurrentStateScope,
   type CurrentStateStore,
+  type SnapshotRequest,
 } from "./currentStates";
 
 const OWNER_ID = "owner";
@@ -53,6 +55,14 @@ const deliver = (
   states: CurrentState[],
   scope = SCOPE,
 ) => applyDeliveredCurrentStates(store, states, scope).store;
+
+const KEY = getCurrentStateKey(OWNER_ID, CapabilityId.ShipStatus);
+
+/** A request without a change during the request and without a clock offset */
+const REQUEST: SnapshotRequest = {
+  changedKeys: new Set(),
+  accessEndOffsetMilliseconds: 0,
+};
 
 const viewOf = (
   store: Parameters<typeof getCurrentStateView>[0],
@@ -141,7 +151,7 @@ describe("the status without a value", () => {
         },
       ],
       SCOPE,
-      0,
+      REQUEST,
     );
 
     expect(viewOf(store, RECEIVED_AT).status).toBe(CurrentStateStatus.NoValue);
@@ -152,24 +162,44 @@ describe("the merge of the snapshots and the deliveries", () => {
   const olderState = createShipStatus(RECEIVED_AT);
   const newerState = createShipStatus(millisecondsAfter(RECEIVED_AT, 2_000));
 
-  test("a delivery during the snapshot stays when it is newer", () => {
-    const delivered = deliver(EMPTY_CURRENT_STATE_STORE, [newerState]);
-    const store = applyCurrentStateSnapshot(
-      delivered,
+  const applyGranted = (
+    store: CurrentStateStore,
+    state: CurrentState | null,
+    request: SnapshotRequest,
+  ) =>
+    applyCurrentStateSnapshot(
+      store,
       [
         {
           ownerId: OWNER_ID,
           capabilityId: CapabilityId.ShipStatus,
           access: StateReadAccess.Granted,
-          state: olderState,
+          state,
           accessEndsAt: null,
         },
       ],
       SCOPE,
-      0,
+      request,
     );
 
-    expect(viewOf(store, RECEIVED_AT).state).toBe(newerState);
+  test("a snapshot with access and without a value removes the old value", () => {
+    // For example a revoked live grant next to a history grant, or a value outside of the live window
+    const delivered = deliver(EMPTY_CURRENT_STATE_STORE, [newerState]);
+    const store = applyGranted(delivered, null, REQUEST);
+
+    expect(viewOf(store, RECEIVED_AT).status).toBe(CurrentStateStatus.NoValue);
+  });
+
+  test("a value delivered during the request stays when it is newer", () => {
+    const delivered = deliver(EMPTY_CURRENT_STATE_STORE, [newerState]);
+    const request = { ...REQUEST, changedKeys: new Set([KEY]) };
+
+    expect(
+      viewOf(applyGranted(delivered, null, request), RECEIVED_AT).state,
+    ).toBe(newerState);
+    expect(
+      viewOf(applyGranted(delivered, olderState, request), RECEIVED_AT).state,
+    ).toBe(newerState);
   });
 
   test("a snapshot without access removes the value, and a later delivery stays out", () => {
@@ -186,7 +216,7 @@ describe("the merge of the snapshots and the deliveries", () => {
         },
       ],
       SCOPE,
-      0,
+      REQUEST,
     );
 
     expect(viewOf(store, RECEIVED_AT)).toEqual({
@@ -244,7 +274,7 @@ test("the end of the access moves to the clock of the browser, and removes the v
       },
     ],
     SCOPE,
-    accessEndOffsetMilliseconds,
+    { ...REQUEST, accessEndOffsetMilliseconds },
   );
   // A delivery keeps the end
   const store = deliver(snapshotStore, [

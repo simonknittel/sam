@@ -70,22 +70,35 @@ const NOT_SHARED: OwnerCapabilityState = {
   accessEndsAt: null,
 };
 
+export interface SnapshotRequest {
+  /**
+   * The keys of the store that a delivery of the relay changed after the
+   * start of the request
+   */
+  readonly changedKeys: ReadonlySet<string>;
+  /**
+   * The clock of the browser at the answer minus the time of SAM in the
+   * answer. It moves the ends of the access to the clock of the browser. The
+   * answer comes after the read, thus the consumer removes a value a little
+   * after the end of the access, never before it, and a wrong clock of the
+   * browser does not keep a value longer.
+   */
+  readonly accessEndOffsetMilliseconds: number;
+}
+
 /**
- * Applies a snapshot of the app. A delivery of the relay can arrive while
- * the snapshot is read, thus a newer delivered value stays. Without access,
- * the value of the owner leaves at once (principle 5).
- *
- * @param accessEndOffsetMilliseconds The clock of the browser at the answer
- * minus the time of SAM in the answer. It moves the ends of the access to
- * the clock of the browser. The answer comes after the read, thus the
- * consumer removes a value a little after the end of the access, never
- * before it, and a wrong clock of the browser does not keep a value longer.
+ * Applies a snapshot of the app. The snapshot replaces each value, thus a
+ * value leaves also when the access stays, but no longer covers the value
+ * (principle 5). Examples: a revoked live grant next to a history grant, a
+ * remaining grant with a later start, or a value outside of the live window.
+ * Only a value that the relay delivered during the request stays, when it is
+ * newer. Without access, the value of the owner leaves at once.
  */
 export const applyCurrentStateSnapshot = (
   store: CurrentStateStore,
   snapshots: readonly OwnerStateSnapshot[],
   scope: CurrentStateScope,
-  accessEndOffsetMilliseconds: number,
+  { changedKeys, accessEndOffsetMilliseconds }: SnapshotRequest,
 ): CurrentStateStore => {
   const nextStore = new Map<string, OwnerCapabilityState>();
 
@@ -100,13 +113,11 @@ export const applyCurrentStateSnapshot = (
         break;
 
       case StateReadAccess.Granted: {
-        const previous = store.get(key);
-        const previousState =
-          previous?.access === StateReadAccess.Granted ? previous.state : null;
+        const delivered = changedKeys.has(key) ? store.get(key) : undefined;
 
         nextStore.set(key, {
           access: StateReadAccess.Granted,
-          state: getNewerState(previousState, snapshot.state),
+          state: getNewerState(delivered?.state ?? null, snapshot.state),
           accessEndsAt:
             snapshot.accessEndsAt === null
               ? null
