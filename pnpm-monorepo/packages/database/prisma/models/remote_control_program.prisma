@@ -27,14 +27,19 @@ enum RemoteControlProgramRuntimeKind {
 /// applies it at each delivery and at each read (principle 5), thus a
 /// revocation or the end stops the data within seconds.
 ///
-/// A grant gives access only to the data of its validity period (decision
-/// 8). The rows are never deleted: a revocation sets `revokedAt`.
+/// The operation tells the kind of the grant (decision 30): a live grant
+/// gives the data of its validity period inside the live window (decision
+/// 8), and a history grant gives all data before the live window until the
+/// owner revokes it. The rows are never deleted: a revocation sets
+/// `revokedAt`.
 ///
 /// `granteeKind` tells who the grantee is. A hand-written CHECK constraint
 /// (see the migration share_grant_grantee_roles) makes sure that a grant to a
 /// citizen has `granteeCitizenId`, and that no other grant has it. A second
 /// CHECK constraint (see the migration remote_control_program) makes sure
-/// that the end is after the start.
+/// that the end is after the start. Two more CHECK constraints (see the
+/// migration share_grant_kinds) make sure that a grant has exactly one
+/// operation, and that a history grant has no end.
 model ShareGrant {
   id               String                  @id @default(cuid(2))
   /// The deletion of the owner deletes the grants
@@ -55,17 +60,21 @@ model ShareGrant {
   /// not an enum of the database, thus a new capability needs no migration.
   /// An unknown value gives no access.
   capabilityIds    String[]
-  /// Values of `GrantOperation` of the domain: "read" in step 2, "request"
-  /// for actions in step 6. Text for the same reason as `capabilityIds`. An
-  /// unknown value gives no access.
+  /// One value of `GrantOperation` of the domain: "read" for a live grant,
+  /// "read_history" for a history grant, "request" for actions in step 6.
+  /// Text for the same reason as `capabilityIds`. An unknown value gives no
+  /// access.
   operations       String[]
-  /// The time of the relay. Can be in the past (decision 8).
+  /// The time of the relay. A live grant can start in the past, inside the
+  /// live window (decision 8). A history grant starts at its creation.
   startsAt         DateTime                @db.Timestamptz(3)
-  /// The grant is valid until before this time. NULL: no end.
+  /// The grant is valid until before this time. NULL: no end. Always NULL
+  /// for a history grant.
   endsAt           DateTime?               @db.Timestamptz(3)
   revokedAt        DateTime?               @db.Timestamptz(3)
-  /// The citizen who revoked the grant: the owner in step 2. NULL when the
-  /// grant is not revoked, or when the citizen who revoked it was deleted.
+  /// The citizen who revoked the grant: the owner. NULL when the grant is
+  /// not revoked, when the citizen who revoked it was deleted, or when the
+  /// migration share_grant_kinds revoked it.
   revokedById      String?
   revokedBy        Citizen?                @relation("revokedShareGrants", fields: [revokedById], references: [id], onDelete: SetNull)
   createdAt        DateTime                @default(now()) @db.Timestamptz(3)
