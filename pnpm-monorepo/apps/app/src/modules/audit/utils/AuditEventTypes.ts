@@ -66,12 +66,15 @@ interface ShareGrantGrantee {
   readonly granteeKind: GranteeKind;
   readonly granteeCitizenId: string | null;
   readonly granteeRoleIds: readonly (string | null)[];
+  /** Only since `REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V3` */
+  readonly granteeEventId?: string | null;
 }
 
 const formatShareGrantGrantee = ({
   granteeKind,
   granteeCitizenId,
   granteeRoleIds,
+  granteeEventId,
 }: ShareGrantGrantee) => {
   switch (granteeKind) {
     case GranteeKind.citizen:
@@ -82,6 +85,9 @@ const formatShareGrantGrantee = ({
 
     case GranteeKind.everyone:
       return "everyone";
+
+    case GranteeKind.event_participants:
+      return `participants of event ${granteeEventId}`;
 
     default:
       throw new Error(`Unknown grantee kind: ${granteeKind satisfies never}`);
@@ -3306,6 +3312,25 @@ export const AuditEventDefinitions: {
       operations: [GrantOperation.Read],
       startsAt: new Date(),
       endsAt: null,
+    },
+    message: (data) =>
+      `Citizen ${data.ownerCitizenId} shared ${data.capabilityIds.join(", ")} (${formatShareGrantOperations(data.operations)}) with ${formatShareGrantGrantee(data)} (grant ${data.grantId})`,
+  },
+
+  [AuditEventType.REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V3]: {
+    type: AuditEventType.REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V3,
+    app: SystemLogApp.RemoteControlProgram,
+    data: {
+      grantId: "string",
+      ownerCitizenId: "string",
+      granteeKind: GranteeKind.event_participants,
+      granteeCitizenId: null,
+      granteeRoleIds: [],
+      granteeEventId: "string",
+      capabilityIds: [CapabilityId.ShipStatus],
+      operations: [GrantOperation.Read],
+      startsAt: new Date(),
+      endsAt: new Date(),
     },
     message: (data) =>
       `Citizen ${data.ownerCitizenId} shared ${data.capabilityIds.join(", ")} (${formatShareGrantOperations(data.operations)}) with ${formatShareGrantGrantee(data)} (grant ${data.grantId})`,
