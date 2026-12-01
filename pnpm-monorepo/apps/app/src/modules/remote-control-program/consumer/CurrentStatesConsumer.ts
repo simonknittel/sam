@@ -41,17 +41,15 @@ interface RequestOptions {
  * application package). Each control UI has its own procedure, which checks
  * its own permission (decision 24 of `docs/remote-control-program/README.md`).
  */
-export interface CurrentStatesProcedures {
-  readonly watchCurrentStates: (
-    input: {
-      consumer_id: string;
-      owner_citizen_ids: string[];
-      capability_ids: StateCapabilityId[];
-      renew_lease: boolean;
-    },
-    options: RequestOptions,
-  ) => Promise<WatchCurrentStatesOutput>;
-}
+export type WatchCurrentStatesProcedure = (
+  input: {
+    consumer_id: string;
+    owner_citizen_ids: string[];
+    capability_ids: StateCapabilityId[];
+    renew_lease: boolean;
+  },
+  options: RequestOptions,
+) => Promise<WatchCurrentStatesOutput>;
 
 /**
  * The renewal interval before the first renewal. The answer of a renewal
@@ -166,7 +164,7 @@ const isPageVisible = () => document.visibilityState !== "hidden";
  */
 export class CurrentStatesConsumer {
   readonly #client: TrpcClient;
-  readonly #procedures: CurrentStatesProcedures;
+  readonly #watchCurrentStates: WatchCurrentStatesProcedure;
   readonly #initialState: CurrentStatesConsumerState;
   #state: CurrentStatesConsumerState;
   readonly #listeners = new Set<() => void>();
@@ -177,11 +175,11 @@ export class CurrentStatesConsumer {
 
   constructor(
     client: TrpcClient,
-    procedures: CurrentStatesProcedures,
+    watchCurrentStates: WatchCurrentStatesProcedure,
     scope: CurrentStateScope,
   ) {
     this.#client = client;
-    this.#procedures = procedures;
+    this.#watchCurrentStates = watchCurrentStates;
     this.#initialState = {
       scope,
       store: EMPTY_CURRENT_STATE_STORE,
@@ -439,16 +437,15 @@ export class CurrentStatesConsumer {
     session.changedKeys.clear();
 
     try {
-      const { renewal, serverTime, states } =
-        await this.#procedures.watchCurrentStates(
-          {
-            consumer_id: session.consumerId,
-            owner_citizen_ids: [...scope.ownerCitizenIds],
-            capability_ids: [...scope.capabilityIds],
-            renew_lease: isRenewalDue,
-          },
-          { signal: this.#createSignal(session, requestAbortController) },
-        );
+      const { renewal, serverTime, states } = await this.#watchCurrentStates(
+        {
+          consumer_id: session.consumerId,
+          owner_citizen_ids: [...scope.ownerCitizenIds],
+          capability_ids: [...scope.capabilityIds],
+          renew_lease: isRenewalDue,
+        },
+        { signal: this.#createSignal(session, requestAbortController) },
+      );
       const answeredAt = Date.now();
       if (!this.#isCurrent(session)) return;
       // A change of the scope replaced the request and requested a new one

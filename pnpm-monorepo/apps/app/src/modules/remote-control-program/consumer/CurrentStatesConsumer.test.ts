@@ -20,8 +20,8 @@ import {
 } from "./currentStates";
 import {
   CurrentStatesConsumer,
-  type CurrentStatesProcedures,
   type TrpcClient,
+  type WatchCurrentStatesProcedure,
 } from "./CurrentStatesConsumer";
 
 const OWNER_ID = "owner";
@@ -67,7 +67,7 @@ const createPlayerVitals = (): CurrentState => ({
   received_at: getServerTime().toISOString(),
 });
 
-type WatchInput = Parameters<CurrentStatesProcedures["watchCurrentStates"]>[0];
+type WatchInput = Parameters<WatchCurrentStatesProcedure>[0];
 
 interface RequestOptions {
   readonly signal?: AbortSignal;
@@ -87,7 +87,7 @@ const client = {
 } as unknown as TrpcClient;
 
 const createConsumer = () =>
-  new CurrentStatesConsumer(client, { watchCurrentStates }, SCOPE);
+  new CurrentStatesConsumer(client, watchCurrentStates, SCOPE);
 
 /** An answer with the access to the owner until `accessEndsAt` (the clock of SAM) */
 const answerWithAccess = (

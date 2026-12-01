@@ -1,8 +1,8 @@
 "use client";
 
 import type {
-  CurrentStatesProcedures,
   TrpcClient,
+  WatchCurrentStatesProcedure,
 } from "@/modules/remote-control-program/consumer/CurrentStatesConsumer";
 import {
   useCurrentStates,
@@ -13,19 +13,17 @@ import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { getWatchedCitizenIds } from "../../utils/lineupLiveStatusCitizens";
 import type { PositionType } from "../Position";
 
-/** The lineup shows no wallet balance. The procedures accept only these. */
+/** The lineup shows no wallet balance. The procedure accepts only these. */
 const LINEUP_CAPABILITY_IDS: readonly StateCapabilityId[] = [
   CapabilityId.PlayerVitals,
   CapabilityId.ShipStatus,
 ];
 
 /** The procedure of the lineup status (`lineupLiveStatus` of the app router) */
-const createLineupProcedures = (
-  client: TrpcClient,
-): CurrentStatesProcedures => ({
-  watchCurrentStates: (input, options) =>
-    client.lineupLiveStatus.watchCurrentStates.mutate(input, options),
-});
+const createLineupProcedure =
+  (client: TrpcClient): WatchCurrentStatesProcedure =>
+  (input, options) =>
+    client.lineupLiveStatus.watchCurrentStates.mutate(input, options);
 
 /**
  * True in the lineup of an event when the viewer can use the Remote Control
@@ -78,7 +76,7 @@ const ShownLineupLiveStatusProvider = ({
   const currentStates = useCurrentStates(
     ownerCitizenIds,
     LINEUP_CAPABILITY_IDS,
-    createLineupProcedures,
+    createLineupProcedure,
   );
 
   return (
