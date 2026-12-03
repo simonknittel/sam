@@ -23,7 +23,7 @@ overrides:
   "@auth/core": 0.41.3
   "@types/react": 19.3.0
   "@types/react-dom": 19.3.0
-  tar: 7.5.23
+  tar: 8.0.2
   zod-validation-error: 5.0.0
   # eslint-config-next depends on `typescript-eslint: ^8.56.0`, which resolves
   # to a second copy of the package next to the exact version that apps/app
@@ -79,4 +79,6 @@ minimumReleaseAgeExclude:
     fast-xml-parser@5.12.0,
     # Security update GHSA-ghv9-86vm-4v8m (critical): no fixed version is 7 days old
     cross-spawn@7.1.2,
+    # Renovate security update: tar@8.0.2
+    tar@8.0.2
   ]
