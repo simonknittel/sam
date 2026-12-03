@@ -642,6 +642,13 @@ export const PERMISSION_CATALOG = [
     description:
       "Benachrichtigungen mit eigenem Titel und Text an Citizens oder Rollen senden und die gesendeten Benachrichtigungen einsehen.",
   },
+  {
+    section: "Sonstiges",
+    title: "Patches verwalten",
+    permissionString: "gamePatch;manage",
+    description:
+      "Die LIVE-Patches von Star Citizen mit einem KI-Client wie Claude über den MCP-Server eintragen, ändern und löschen. Das Statistik-Dashboard und das aUEC Wallet zeigen diese Patches an.",
+  },
 ] as const satisfies readonly CatalogPermission[];
 
 export type CatalogPermissionString =

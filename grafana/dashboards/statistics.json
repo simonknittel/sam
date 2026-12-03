@@ -30,7 +30,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT day::timestamp AT TIME ZONE 'Europe/Berlin' AS time, text\nFROM (VALUES\n  (DATE '2025-12-18', 'LIVE: Alpha 4.5: Dawn of Engineering'),\n  (DATE '2026-01-28', 'LIVE: Alpha 4.6: Lifeline for Levski'),\n  (DATE '2026-03-25', 'LIVE: Alpha 4.7: Welcome to the Rock'),\n  (DATE '2026-04-08', 'LIVE: Alpha 4.7.1'),\n  (DATE '2026-04-22', 'LIVE: Alpha 4.7.2'),\n  (DATE '2026-05-14', 'LIVE: Alpha 4.8: Tactical Strike'),\n  (DATE '2026-06-03', 'LIVE: Alpha 4.8.1'),\n  (DATE '2026-06-17', 'LIVE: Alpha 4.8.2'),\n  (DATE '2026-07-01', 'LIVE: Alpha 4.8.3: The Return of Xenothreat'),\n  (DATE '2026-07-16', 'LIVE: Alpha 4.9: Frontier Tensions'),\n  (DATE '2026-08-26', 'LIVE: Alpha 4.10: Siege of Orison'),\n  (DATE '2026-09-16', 'LIVE: Alpha 4.10.1'),\n  (DATE '2026-10-09', 'LIVE: Alpha 4.10.2: RSI Discovery Month'),\n  (DATE '2026-11-12', 'LIVE: Alpha 4.10.3: Vanduul Incursion')\n) AS releases (day, text)\nWHERE $__timeFilter(day::timestamp AT TIME ZONE 'Europe/Berlin')\nORDER BY 1",
+          "rawSql": "SELECT\n  released_at AS time,\n  'LIVE: Alpha ' || version || coalesce(': ' || name, '') || CASE WHEN is_wipe THEN ' (Wipe)' ELSE '' END AS text\nFROM statistics.game_patches\nWHERE $__timeFilter(released_at)\nORDER BY 1",
           "refId": "Anno"
         }
       },

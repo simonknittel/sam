@@ -8,6 +8,7 @@ import { TOOL_GROUP_ORDER, TOOL_GROUP_TITLES, ToolGroup } from "./toolGroup.js";
 import { changelogTools } from "./tools/changelog/index.js";
 import { eventsTools } from "./tools/events/index.js";
 import { fleetTools } from "./tools/fleet/index.js";
+import { gamePatchesTools } from "./tools/gamePatches/index.js";
 import { lineupTools } from "./tools/lineup/index.js";
 import { manualNotificationTools } from "./tools/manualNotifications/index.js";
 import { notificationTools } from "./tools/notifications/index.js";
@@ -40,6 +41,7 @@ export const TOOL_CATALOG: readonly CatalogTool[] = [
   ...changelogTools,
   ...systemLogTools,
   ...statisticsTools,
+  ...gamePatchesTools,
 ].sort(compareTools);
 
 export const toToolCatalogEntry = (tool: CatalogTool): ToolCatalogEntry => ({

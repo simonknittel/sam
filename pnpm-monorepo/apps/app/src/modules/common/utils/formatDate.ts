@@ -39,6 +39,9 @@ const OPTIONS_BY_STYLE = {
   },
 } satisfies Record<string, Intl.DateTimeFormatOptions>;
 
+/** For example "24.11.2026" for the day "2026-11-24" */
+export const formatDay = (day: string) => day.split("-").toReversed().join(".");
+
 /**
  * Formats a moment as a German date in the time zone of the organization,
  * thus the server and the browser show the same value.

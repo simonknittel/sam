@@ -46,6 +46,7 @@ const TOOLS_WITHOUT_PERMISSION = [
   "list_wiki_pages",
   "search_wiki",
   "list_changelog_entries",
+  "list_game_patches",
 ];
 
 test.describe("the read tools of the MCP server", () => {

@@ -73,7 +73,8 @@ export interface PermissionSet {
     | "wiki"
     | "mcp"
     | "remoteControlProgram"
-    | "manualNotification";
+    | "manualNotification"
+    | "gamePatch";
   operation:
     | "create"
     | "read"

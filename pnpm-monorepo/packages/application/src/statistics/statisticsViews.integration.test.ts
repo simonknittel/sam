@@ -25,10 +25,10 @@ import {
 } from "./statisticCatalog.js";
 
 /**
- * The views of the schema `statistics` (migration `statistics_views`) and
- * the reader role of `prisma/statistics-reader-role.sql`. The views give the
- * days until yesterday, thus the rows of the tests are on fixed days in the
- * past. Only the checks of the last day use the date of the test run. The
+ * The views of the schema `statistics` (migrations `statistics_views` and
+ * `game_patches`) and the reader role of
+ * `prisma/statistics-reader-role.sql`. The views of the days give the days
+ * until yesterday, thus the rows of the tests are on fixed days in the past. Only the checks of the last day use the date of the test run. The
  * first and the last day come from the catalog of the MCP tools, thus the
  * tests also prove that the SQL and the TypeScript agree.
  */
@@ -180,6 +180,12 @@ test("gives the columns of the contract", async () => {
       "ship_count integer",
     ],
     daily_user_totals: ["day date", "user_total integer"],
+    game_patches: [
+      "released_at timestamp with time zone",
+      "version text",
+      "name text",
+      "is_wipe boolean",
+    ],
     roles: ["role_id text", "role_name text"],
     ship_variants: ["variant_id text", "variant_name text"],
   });
@@ -625,7 +631,7 @@ describe("the reader role", () => {
       SELECT table_name AS "name" FROM information_schema.views
       WHERE table_schema = 'statistics'
     `;
-    expect(views).toHaveLength(12);
+    expect(views).toHaveLength(13);
 
     for (const { name } of views) {
       expect(

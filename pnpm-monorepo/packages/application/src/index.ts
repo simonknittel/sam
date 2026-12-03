@@ -9,6 +9,7 @@ export {
 } from "./actor.js";
 export * from "./apps/index.js";
 export * from "./audit/index.js";
+export * from "./auecWallet/index.js";
 export * from "./auth/index.js";
 export * from "./calendar/index.js";
 export * from "./career/index.js";
@@ -59,6 +60,7 @@ export * from "./events/index.js";
 export * from "./eventTemplates/index.js";
 export * from "./fleet/index.js";
 export { FREQUENT_AUTOMATIONS_INTERVAL_MINUTES } from "./frequentAutomations.js";
+export * from "./gamePatches/index.js";
 export * from "./greetings/index.js";
 export * from "./iam/index.js";
 export * from "./leaderboards/index.js";

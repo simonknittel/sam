@@ -1,15 +1,14 @@
 "use client";
 
 import { Button2, Button2Variant } from "@/modules/common/components/Button2";
+import type { DateRange } from "@/modules/common/components/form/DateRangeInputs";
 import Modal from "@/modules/common/components/Modal";
+import { formatDay } from "@/modules/common/utils/formatDate";
 import { useBrowserRuntime } from "@/modules/remote-control-program/runtime/useBrowserRuntime";
 import { useState } from "react";
 import { FaCalendarDays } from "react-icons/fa6";
-import type { DateRange } from "../utils/entryWindow";
 import { DateRangeForm } from "./DateRangeForm";
 import { useLogAnalyzerContext } from "./LogAnalyzerContext";
-
-const formatDay = (day: string) => day.split("-").toReversed().join(".");
 
 const formatDateRange = ({ from, to }: DateRange) => {
   if (from && to) return `${formatDay(from)} – ${formatDay(to)}`;

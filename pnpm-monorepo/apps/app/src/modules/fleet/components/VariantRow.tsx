@@ -1,10 +1,11 @@
 import { Actions } from "@/modules/common/components/Actions";
 import { TRow } from "@/modules/common/components/Table";
+import { formatAuec } from "@/modules/common/utils/formatAuec";
 import type { SeriesVariantRow } from "@sam-monorepo/application";
 import { VariantStatus } from "@sam-monorepo/database/client";
 import { FaRegCheckCircle } from "react-icons/fa";
 import { FaRegCircleXmark } from "react-icons/fa6";
-import { formatAuec, formatUsdPrice } from "../utils/formatPrice";
+import { formatUsdPrice } from "../utils/formatPrice";
 import { DeleteVariantButton } from "./DeleteVariantButton";
 import { UpdateVariantButton } from "./UpdateVariantButton";
 import { VariantTagBadge } from "./VariantTagBadge";

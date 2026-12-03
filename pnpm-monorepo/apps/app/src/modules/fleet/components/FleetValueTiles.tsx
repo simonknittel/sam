@@ -1,12 +1,13 @@
 import { ScrambleIn } from "@/modules/common/components/ScrambleIn";
 import { StatisticTile } from "@/modules/common/components/StatisticTile";
+import { formatAuec } from "@/modules/common/utils/formatAuec";
 import { ShipAcquisitionSource } from "@sam-monorepo/database/browser";
 import {
   ACQUISITION_SOURCE_LABEL,
   UNKNOWN_ACQUISITION_SOURCE_LABEL,
 } from "../utils/acquisitionSourceLabel";
 import type { FleetValue, SourceValue } from "../utils/fleetListMapping";
-import { formatAuec, formatUsdCents } from "../utils/formatPrice";
+import { formatUsdCents } from "../utils/formatPrice";
 
 interface ValueTileProps {
   readonly acquisitionSourceLabel: string;

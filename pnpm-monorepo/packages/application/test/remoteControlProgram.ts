@@ -13,6 +13,7 @@ import {
   LOG_ENTRIES_CAPABILITY,
   LogAnalyzerEntryType,
   STATE_CAPABILITY_IDS,
+  WALLET_BALANCE_CAPABILITY,
   type AnnounceContent,
   type PlayerVitalsValue,
   type ShipStatusValue,
@@ -299,3 +300,49 @@ export const TURRET_SHIP_STATUS_VALUE: ShipStatusValue = {
 export const WALLET_BALANCE_VALUE: WalletBalanceValue = {
   balance: 3_000_000_000,
 };
+
+/** The runtime of the history rows of the tests. It needs no row. */
+const HISTORY_RUNTIME_ID = "3f2b1c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
+
+/** The columns of a history row of a state, without the value columns */
+export const createStateHistoryRowContext = (
+  ownerId: string,
+  observedAt: Date,
+  gameEnvironment: string | null = "LIVE",
+) => ({
+  ownerId,
+  runtimeId: HISTORY_RUNTIME_ID,
+  connectorId: ConnectorId.Grpc,
+  connectorVersion: CONNECTOR_CATALOG[ConnectorId.Grpc].version,
+  gameEnvironment,
+  gameBuild: null,
+  observedAt,
+  receivedAt: observedAt,
+});
+
+interface WalletBalanceHistoryRowOptions {
+  readonly balance?: number;
+  readonly gameEnvironment?: string | null;
+}
+
+/** The data of a history row of `wallet_balance`, also for `createMany()` */
+export const createWalletBalanceHistoryRowData = (
+  ownerId: string,
+  observedAt: Date,
+  {
+    balance = WALLET_BALANCE_VALUE.balance,
+    gameEnvironment = "LIVE",
+  }: WalletBalanceHistoryRowOptions = {},
+) => ({
+  ...createStateHistoryRowContext(ownerId, observedAt, gameEnvironment),
+  capabilityVersion: WALLET_BALANCE_CAPABILITY.version,
+  balance: BigInt(balance),
+});
+
+/** A history row of `wallet_balance`, without the use case */
+export const createWalletBalanceHistoryRow = (
+  ...parameters: Parameters<typeof createWalletBalanceHistoryRowData>
+) =>
+  prisma.remoteControlProgramWalletBalanceHistory.create({
+    data: createWalletBalanceHistoryRowData(...parameters),
+  });

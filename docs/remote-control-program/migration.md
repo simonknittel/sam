@@ -13,6 +13,7 @@ In this document, "decision 13 of the architecture" refers to the [decisions of 
 4. **gRPC connector, states and lineup status:**
    - Done for LIVE 4.10.3 and only for the owner on 2026-11-29 (`release-1486`): the gRPC connector of the desktop companion with the states `player_vitals`, `ship_status` and `wallet_balance`, their history, and the lineup status (see [The gRPC connector](./README.md#the-grpc-connector), [Lineup status](./README.md#lineup-status) and [The gRPC interface of the game client](./grpc-interface.md)).
    - Done: the grantee kind "Event participants" for the live grants, with the preset "until the end of the event" (see [Remote access layer](./README.md#remote-access-layer)).
+   - Done: the aUEC Wallet, the first control UI of the history of a state. It shows the history of `wallet_balance` and the log entries that concern aUEC (see [aUEC Wallet](./README.md#auec-wallet)).
    - Open:
      - The PTU 5.0 with its own message definitions, and the versioning of the states between game environments and builds.
      - More states from the gRPC interface when tests show the meaning of their fields, for example the death states from `events` and the weapons (see the [field map](./grpc-interface.md#field-map-of-live-4103)).

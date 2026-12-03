@@ -5,7 +5,7 @@
 
 The Remote Control Program connects the Star Citizen game client on the machine of a user with SAM. It moves the state of the game client (for example the health, the location or the log entries) to SAM. It moves actions from SAM to the game client (for example "open the doors of my ship"). The user decides what leaves the machine, who in SAM can read it, and which actions the game client applies.
 
-The control UIs are the [Log Analyzer](#log-analyzer) and the [lineup status](#lineup-status).
+The control UIs are the [Log Analyzer](#log-analyzer), the [lineup status](#lineup-status) and the [aUEC Wallet](#auec-wallet).
 
 Documents in this folder:
 
@@ -80,6 +80,7 @@ flowchart LR
     subgraph consumers [Consumers]
       logAnalyzer["Log Analyzer (control UI)"]
       lineupStatus["Lineup status (control UI)"]
+      auecWallet["aUEC Wallet (control UI)"]
       mcpTools["MCP tools (AI agents)"]
     end
   end
@@ -249,7 +250,11 @@ The relay keeps all uploaded data permanently: the history of each state and all
 - The history interval of the catalog limits the rows of a value that changes all the time (for example the heart rate). The compression of TimescaleDB keeps repeated values small.
 - The relay keeps the current state separately: one entry for each owner, capability, connector and runtime, which each upload of the runtime replaces. The entry of a runtime that the owner does not use any more stays. The history interval limits only the history, not the current state. Only the gRPC connector supplies states, thus the priority of the connectors (see [Capabilities](#capabilities)) does not apply yet: a consumer reads only the entry with the newest observation of each owner and capability. A second connector of a state needs the priority of the connectors in the read. A current state of an older capability version gives no value at a read: the relay accepts only the current version, thus such a state is from before the release of the current version.
 - A consumer calculates its statistics from the raw rows that the viewer can read (decision 44).
-- A read use case gives the history of one state: a time range, an optional list of owners, and pages in the order of the time of the observation. Without the list, it gives the history of the viewer and of all owners whose data the viewer can read. No consumer uses it yet: it is ready for a later consumer (for example an app for the wallet balance).
+- A read use case gives the history of one state: a time range, an optional list of owners, and pages in the order of the time of the observation. Without the list, it gives the history of the viewer and of all owners whose data the viewer can read. The [aUEC Wallet](#auec-wallet) uses it.
+- The read of the history has two more optional inputs. Both select rows and do not change them (decision 44):
+  - The game environment: a value gives the rows of this game environment, and null gives the rows without a game environment.
+  - "Changes only": the read gives only the rows whose value is different from the previous row of the same owner and game environment, and the first row of each owner and game environment in the time range. The columns of the context (for example the build number) are not a part of the value. Only the rows that the viewer can read count, thus a hidden row never changes the result. The size of the pages does not change the result. A session of 4 hours gives approximately 20 to 50 rows of `wallet_balance` instead of approximately 480.
+- The read use case `listStateHistoryGameEnvironments` gives the game environments of the history of one state of one owner, in the rows that the viewer can read (decision 46).
 - The history tables are normal models in the Prisma schema, with the time in the primary key. The SQL migrations add only what Prisma does not know: `create_hypertable` and the compression. A table outside of the Prisma schema is not safe, because `prisma db push` and `prisma migrate dev` compare the database with the schema and can drop the table. The shadow database of Prisma also needs the extension.
 - Each row records the runtime, the connector with its version and the capability version (principle 13). Thus a statistic can tell which contract supplied a value.
 - Each row has the game environment and the build number of the build that supplied it, when the connector knows them (decision 17).
@@ -298,6 +303,7 @@ A channel is the transport of a capability. The catalog gives the timing. The ru
 - The relay service runs as one instance. It keeps the times of the current states in its memory: the time of the last history row, and the time of the observation of each runtime with an open connection. Thus an upload does not read the current states before its write. After a restart and after a new connection, the first upload of each runtime and capability reads them again.
 - Each use case applies the Unleash flag of the Remote Control Program and the remote access layer (see [Effective access](#effective-access)).
 - The read use cases give the raw data in pages (decision 44).
+- The read of the feed entries has optional filters: a list of owners (like the read of the history), the log entry types and the game environment (a value, or null for the entries without a game environment). The filters apply to the snapshot and to the changes. The inputs of the read of the history are in [History](#history).
 - The relay stores the history and the feed entries (see [History](#history)).
 - The relay sends an action request to one runtime of the owner that is online and supplies the action. When more than one runtime supplies it, the priority of the connectors decides. The relay sends the request only through the connection of this runtime.
 - The relay applies limits (see [Limits](#limits)).
@@ -540,6 +546,43 @@ The lineup status shows the current status of the citizens in the lineup of a SA
 - A citizen with an own position sees a suggestion to share the own status. A click opens the sharing popover with a prepared live grant: the grantee kind "Event participants" of this event, the capabilities of the lineup status, and the preset "until the end of the event". The citizen confirms or changes the grant.
 - The lineup status only reads. It requests no actions.
 
+### aUEC Wallet
+
+The aUEC Wallet (`/app/auec-wallet`) shows the history of the state `wallet_balance` of one owner, and the entries of `log_entries` that concern aUEC. It shows when the Unleash flag permits the Remote Control Program and the viewer can use it (`remoteControlProgram;use` or admin mode). The aUEC Wallet has no permission of its own. The grants decide whose data the viewer sees.
+
+- The gRPC connector of the desktop companion supplies the balance. The [log file connector](#the-log-file-connector) supplies the log entries.
+- The viewer selects a citizen, a game environment and a time range. The URL keeps the selection: `citizen` (without it: the viewer, and the page then adds the id of the viewer, so that a copy of the URL shows the same wallet), `environment` (`unknown` for the rows without a game environment), `range` (a preset), `from` and `to` (the days of a custom range), `zoom_start` and `zoom_end` (a zoom), and `patches` (see below).
+  - The citizens are the viewer and the owners that `listSharingOwners` gives for `wallet_balance`.
+  - The game environments come from `listStateHistoryGameEnvironments` (decision 46). The rows without a game environment show as "Unbekannt". The default is LIVE. Without LIVE rows, the default is the first game environment. Without rows, the switch does not show, and the log list uses LIVE.
+  - The time ranges are presets in the time zone Europe/Berlin, a custom range, and a zoom: a drag in the graph.
+- The use cases of the consumer read the data:
+  - The balance: the read of the history with "changes only" and the game environment (see [History](#history)), page by page. The read stops after a fixed number of pages for the range, and again for the comparison range. Then the aUEC Wallet tells which range is not complete.
+  - The log entries: the read of the feed entries with the owner, the game environment and the aUEC types (`AUEC_LOG_ENTRY_TYPES`), newest first. The list shows only uploaded entries. The entries that are only in this browser do not show.
+  - The patches: the releases of the LIVE patches (see below).
+- The aUEC Wallet derives all values from the raw rows (principle 15, decision 44):
+  - The graph is a step line of the balance. A long series keeps the first, the last, the lowest and the highest point of each time interval, thus each peak stays.
+  - The revenue is the sum of the increases. The expenses are the sum of the decreases. The profit is the revenue minus the expenses. Each change counts, also a wipe.
+  - Only the changes inside the range count. The first row of a range is its starting value.
+  - Each value shows its change against a comparison range. "24 Stunden", a custom range and a zoom compare with the range of the same length directly before. "7 Tage", "30 Tage" and "90 Tage" compare with the same number of calendar days directly before, and "1 Jahr" with the 12 calendar months before. Thus across a change of the daylight saving time, the comparison range does not move by one hour. The rules of the other presets are in [walletRanges.ts](../../pnpm-monorepo/packages/domain/src/auecWallet/walletRanges.ts).
+- The patches are not data of the Remote Control Program. The model `GamePatch` holds the releases of the LIVE patches: the version, an optional name, the time of the release and a mark for a wipe. Its use cases are in `packages/application/src/gamePatches/`. Only the MCP tools of the group "Game patches" change it, with `gamePatch;manage`. Its list needs no permission. The graph shows each patch as a line, only for LIVE. A wipe has its own color. The tooltip of a value shows the patch of its time, with the name of the patch. "Patches anzeigen" hides the patches. The browser stores this choice. While the patches are hidden, the URL has `patches=off`, also when only the stored choice hides them. A URL without `patches` uses the stored choice. The preset "Aktueller Patch" starts at the latest release. It shows only for LIVE, and the aUEC Wallet reads nothing for it until the patches are loaded.
+- The aUEC Wallet has no realtime. It reads when it opens, when the selection changes, when the tab becomes visible again, and when the viewer presses the refresh button. It has no watch lease and no channel of Soketi.
+- The access of a viewer to the data of a different owner:
+  - A live grant alone gives only the live data (the last 8 hours). The selector marks such an owner with "nur die letzten 8 Stunden".
+  - A history grant alone gives all data except the live data. The selector marks such an owner with "ohne die letzten 8 Stunden".
+  - The log list needs a grant of the owner on `log_entries`. The aUEC Wallet does not need `logAnalyzer;read`.
+- The aUEC Wallet shows a note for each of these states:
+  - The Remote Control Program is off: "Das Remote Control Program ist derzeit abgeschaltet." The aUEC Wallet reads nothing.
+  - The URL selects a citizen who does not share the balance with the viewer: "Den Kontostand dieses Citizens kannst du nicht sehen." The selector shows "Anderer Citizen".
+  - The viewer has no own data of `wallet_balance`: "Es gibt noch keinen Kontostand." A link opens the sub-tab of the desktop companion in the sharing popover. The note replaces the graph and the tiles. The log list shows below it.
+  - A different owner has no data that the viewer can read: "Von X gibt es keinen Kontostand." The note replaces the graph and the tiles. The log list shows below it.
+  - The range has no data: "Für diesen Zeitraum gibt es keinen Kontostand."
+  - The range has too many changes: the graph and the sums show only the older part of the range.
+  - The comparison range has too many changes: the percentages are not exact.
+  - A different owner gives no grant on `log_entries`: "Die Game Logs sind nicht für dich freigegeben."
+  - The viewer has no own log entries in the range: "In diesem Zeitraum gibt es keine Einträge." A link opens the types of the game logs in the sharing popover, because each type is off by default (principle 2).
+  - A read failed. A button reads again.
+- The aUEC Wallet only reads. It requests no actions.
+
 ### AI agents
 
 The MCP server is stateless and has no subscriptions (see [MCP Server](../mcp-server.md)). The MCP extensions Tasks and Events can improve this later (see [Ideas](#ideas)). Without these extensions:
@@ -569,10 +612,12 @@ The paths of the pnpm monorepo are relative to `pnpm-monorepo/`. The MCP tools c
 | `packages/domain/src/remoteControlProgram/` | The catalog of the capabilities, the values of the states (`stateValues.ts`), the protocol of the relay service, the pure rules of the grants with the live window, the rule of the header of the log files, the rule for the IP addresses and the hash of the feed entries. The patterns of the Log Analyzer stay in `packages/domain/src/logAnalyzer/`. |
 | `remote-control-program-definitions/` next to `pnpm-monorepo/` | The export of the shared definitions for Rust (decision 5): the JSON Schema of the protocol and the catalog, the patterns of the log file, the rule of the header of the log files, the IP rule, the values of the login of the desktop companion, and the German labels of the log entry types for the UI of the desktop companion. A script of SAM makes it, and a test makes sure that it is current (decision 32). |
 | `packages/application/src/remoteControlProgram/` | The use cases of the relay. Only this module touches the tables of the Remote Control Program (decision 45). |
-| `packages/application/src/logAnalyzer/` and `packages/application/src/lineup/` | The use cases of the consumers (see [Control UIs](#control-uis)): of the Log Analyzer, and of the lineup status next to the other use cases of the lineups. |
+| `packages/application/src/logAnalyzer/`, `packages/application/src/lineup/` and `packages/application/src/auecWallet/` | The use cases of the consumers (see [Control UIs](#control-uis)): of the Log Analyzer, of the lineup status next to the other use cases of the lineups, and of the aUEC Wallet. |
+| `packages/domain/src/auecWallet/` | The pure rules of the aUEC Wallet: the sums, the presets with their comparison ranges, the reduction of the series and the aUEC types of the log entries. |
 | `packages/remote-control-program-runtime` | The core of the browser runtime: the TypeScript connectors (only the log file connector, thus no shared base types of the connectors yet), the local access layer, the channel client, and their orchestration (`BrowserRuntime`) with the store of the own entries. No `next` and no `react`. |
 | `apps/app/src/modules/remote-control-program/` | The parts of the browser runtime that need the browser or the app: the election of the tab with the Web Locks API, the BroadcastChannel between the tabs, the handle of the log folder and the token source. Also the consumer clients and the sharing popover. |
 | `apps/app/src/modules/events/components/LineupLiveStatus/` | The lineup status: the column "Live-Status" of the lineup of an event. |
+| `apps/app/src/modules/auec-wallet/` and `apps/app/src/server/api/routers/auecWallet/` | The aUEC Wallet: the page, and its tRPC router `auecWallet`. |
 | `packages/mcp/src/tools/remoteControlProgram/` | The MCP tools. |
 | `apps/relay` | The relay service: a Node.js container, like `apps/collab`. |
 | The repository `sam-desktop-companion` | The desktop companion (decision 32). |
@@ -619,7 +664,7 @@ These ideas have no use case or no reliable source yet. They are not part of the
 5. **Shared definitions for Rust:**
    - Zod stays the source of the catalog and of the protocol. The build exports JSON Schema (`z.toJSONSchema()` of Zod 4) and the values (for example the versions, the close codes and the limits). The Rust types are hand-written, and the shared protocol examples test them. The Rust program reads the values from the export at build time.
    - The build exports the source and the flags of each pattern of the log file. The values of the patterns do not change (see [AGENTS.md](../../AGENTS.md)).
-   - Rust uses a regular expression engine with lookahead (for example `fancy-regex`), because 21 of the 50 patterns use `(?!…)`. The standard `regex` crate does not support lookahead.
+   - Rust uses a regular expression engine with lookahead (for example `fancy-regex`), because 24 of the 57 patterns use `(?!…)`. The standard `regex` crate does not support lookahead.
    - The two engines differ in details. Examples: in Rust, `\d` and `\w` also match Unicode characters, and in JavaScript only ASCII characters. `.` matches `\r` in Rust, but not in JavaScript, and `Game.log` has mixed line ends. The shared test data finds such differences (see [Shared test data](../../remote-control-program-fixtures/README.md)).
 6. **The log file connector of the desktop companion only uploads.** The desktop companion shows no data of the game: the control UIs in SAM show it (see [Desktop companion](#desktop-companion)). Result: the Rust implementation contains all patterns of the log file (decision 5).
 7. **TimescaleDB for the history of the states.** The history is time-stamped rows that the relay only appends, and the queries select time ranges. TimescaleDB gives tables that it splits by time (hypertables) and compression for this. Results: the rows are never changed, the history tables are Prisma models that SQL migrations make hypertables (see [History](#history)), and each environment needs the extension: the local Docker Compose stack, the Playwright stack, develop and production (see decision 13). The existing tables of SAM stay normal tables. In 2026-11, the largest table (`AuditEvent`) had approximately 40,000 rows and 25 MB. At this size, TimescaleDB gives no advantage.
@@ -694,8 +739,9 @@ These ideas have no use case or no reliable source yet. They are not part of the
 41. **The relay service accepts more than one protocol version.** A new version does not need a new minimum version when the relay service can still serve the older one. Thus an open tab of an older release continues to upload its log entries, while the desktop companion uploads the states with version 3.
 42. **One typed history table for each state.** Each history table has one column for each field of the state and is a hypertable with compression (see [History](#history)). Reason: plain SQL for the reads of the history, and a better compression than JSON. A new field of a new version is a new column.
 43. **A new version of a capability keeps the switch of the local access layer.** The owner turns on a capability, not a version. A switch that turns off at each new version is bad for the user experience (decision of the owner on 2026-11-30). Thus a new version that adds a field uploads the field without a new question. The owner accepted that a new field goes up without a new question. The notes of each release of the desktop companion name the new fields of the capabilities.
-44. **The Remote Control Program gives raw data.** The read use cases give the stored rows as they are, with their context. They do not aggregate, derive or change the data. A read gives a fixed maximum of rows for each page, and a cursor for the next page. The consumer aggregates and derives (principle 15). Thus the grants apply to each row (decision of the owner on 2026-12-01).
+44. **The Remote Control Program gives raw data.** The read use cases give the stored rows as they are, with their context. They do not aggregate, derive or change the data. A read gives a fixed maximum of rows for each page, and a cursor for the next page. The consumer aggregates and derives (principle 15). Thus the grants apply to each row (decision of the owner on 2026-12-01). A filter of a read (for example the owners, the types, the game environment or "changes only", see [History](#history)) only selects rows. It does not aggregate or change a row.
 45. **Only the module of the Remote Control Program touches its tables.** Only the use cases in `packages/application/src/remoteControlProgram/` read and write the tables of the Remote Control Program, for example the grants, the feed entries (`LogAnalyzerEntry`), the states and their history. An automated boundary test in `application` refuses a Prisma call on these models in a different module. The description of the access (`listSharingOwners`) does not give access: each read filters the rows in its query. Reason: no consumer reads the data around the grants (principle 6, decision of the owner on 2026-12-01).
+46. **A read describes the game environments of the history.** The read use case `listStateHistoryGameEnvironments` gives the distinct game environments of the history of one state capability of one owner. It applies the same access checks and visible time ranges as the read of the history, and gives only the game environments of the rows that the viewer can read. Null is the rows without a game environment. It gives no values. Like `listSharingOwners`, it describes the data and does not give access: each read filters the rows in its query (decision 45). A consumer uses it for the options of a selection of the game environment. Reason: without it, a consumer must read the full history to find the game environments (decision of the owner on 2026-12-01).
 
 ## Open questions
 

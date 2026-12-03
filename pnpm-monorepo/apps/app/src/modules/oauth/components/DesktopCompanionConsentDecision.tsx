@@ -1,8 +1,7 @@
 import { Button2Variant } from "@/modules/common/components/Button2";
 import {
+  DESKTOP_COMPANION_LOCATION,
   getSharingPopoverLocationLabel,
-  SharingPopoverRuntimeTab,
-  SharingPopoverTab,
 } from "@/modules/remote-control-program/components/sharing-popover/SharingPopoverTab";
 import { FaCheck, FaTimes } from "react-icons/fa";
 import { approveAuthorization } from "../actions/approveAuthorization";
@@ -29,11 +28,7 @@ export const DesktopCompanionConsentDecision = ({ parameters }: Props) => (
 
       <p className="text-neutral-500">
         Die Anmeldung kannst du jederzeit im Remote Control Program unter{" "}
-        {getSharingPopoverLocationLabel({
-          tab: SharingPopoverTab.Runtimes,
-          runtimeTab: SharingPopoverRuntimeTab.DesktopCompanion,
-        })}{" "}
-        beenden.
+        {getSharingPopoverLocationLabel(DESKTOP_COMPANION_LOCATION)} beenden.
       </p>
     </div>
 

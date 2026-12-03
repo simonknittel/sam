@@ -1,4 +1,9 @@
 import { getRoleNameSuggestions } from "./routers/ai/getRoleNameSuggestions";
+import { listGameEnvironments as listAuecWalletGameEnvironments } from "./routers/auecWallet/listGameEnvironments";
+import { listOwners as listAuecWalletOwners } from "./routers/auecWallet/listOwners";
+import { listPatches as listAuecWalletPatches } from "./routers/auecWallet/listPatches";
+import { readBalance as readAuecWalletBalance } from "./routers/auecWallet/readBalance";
+import { readLogEntries as readAuecWalletLogEntries } from "./routers/auecWallet/readLogEntries";
 import { getHistory } from "./routers/citizenLog/getHistory";
 import { getAllCitizens } from "./routers/citizens/getAllCitizens";
 import { getCitizenById } from "./routers/citizens/getCitizenById";
@@ -39,6 +44,13 @@ import { createCallerFactory, createTRPCRouter } from "./trpc";
 export const appRouter = createTRPCRouter({
   ai: createTRPCRouter({
     getRoleNameSuggestions,
+  }),
+  auecWallet: createTRPCRouter({
+    listGameEnvironments: listAuecWalletGameEnvironments,
+    listOwners: listAuecWalletOwners,
+    listPatches: listAuecWalletPatches,
+    readBalance: readAuecWalletBalance,
+    readLogEntries: readAuecWalletLogEntries,
   }),
   citizens: createTRPCRouter({
     getAllCitizens,

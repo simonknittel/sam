@@ -51,6 +51,7 @@ import image20261124Connector from "@/modules/changelog/assets/2026-11-24-connec
 import image20261124Grants from "@/modules/changelog/assets/2026-11-24-grants.png";
 import image20261124LogAnalyzer from "@/modules/changelog/assets/2026-11-24-log-analyzer.png";
 import image20261201Grants from "@/modules/changelog/assets/2026-12-01-grants.png";
+import image20261203AuecWallet from "@/modules/changelog/assets/2026-12-03-auec-wallet.png";
 import {
   ChangelogImage,
   ChangelogImageWidth,
@@ -58,11 +59,89 @@ import {
 import type { ChangelogEntry } from "@/modules/changelog/types";
 import { Link } from "@/modules/common/components/Link";
 import { SharingPopoverLink } from "@/modules/remote-control-program/components/sharing-popover/SharingPopoverLink";
-import { SharingPopoverTab } from "@/modules/remote-control-program/components/sharing-popover/SharingPopoverTab";
+import {
+  BROWSER_RUNTIME_LOCATION,
+  SharingPopoverTab,
+} from "@/modules/remote-control-program/components/sharing-popover/SharingPopoverTab";
 import { AiFillAppstore } from "react-icons/ai";
 import { FaCopy } from "react-icons/fa";
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
+  {
+    key: "2026-12-03-auec-wallet",
+    date: "2026-12-03",
+    title: "aUEC Wallet",
+    tags: ["Neu", "Remote Control Program", "Log Analyzer"],
+    isTracked: true,
+    requiresAuth: { resource: "remoteControlProgram", action: "use" },
+    body: () => (
+      <>
+        <p>
+          Das neue{" "}
+          <Link
+            href="/app/auec-wallet"
+            className="text-interaction-500 hover:underline focus-visible:underline active:text-interaction-300"
+          >
+            aUEC Wallet
+          </Link>{" "}
+          zeigt dir, wie sich dein Kontostand in Star Citizen entwickelt.
+        </p>
+
+        <ul className="flex list-disc flex-col gap-1 pl-5">
+          <li>
+            Ein Diagramm zeigt den Verlauf deines Kontostands. Du kannst einen
+            Zeitraum auswählen oder im Diagramm einen Bereich markieren, um
+            hineinzuzoomen.
+          </li>
+          <li>
+            Für den gewählten Zeitraum siehst du deine Einnahmen, Ausgaben und
+            deinen Gewinn, jeweils im Vergleich zum Zeitraum davor.
+          </li>
+          <li>Du kannst zwischen LIVE und PTU umschalten.</li>
+          <li>Im Diagramm erkennst du, wann ein neuer Patch erschienen ist.</li>
+          <li>
+            Unter dem Diagramm findest du alle Einträge aus deinen Game Logs,
+            bei denen es um aUEC geht, zum Beispiel Einkäufe, Belohnungen und
+            Strafen.
+          </li>
+        </ul>
+
+        <Link href={image20261203AuecWallet.src}>
+          <ChangelogImage src={image20261203AuecWallet} alt="" isAboveTheFold />
+        </Link>
+
+        <p>
+          Deinen Kontostand überträgt der Desktop Companion, während du spielst.
+          Den Desktop Companion gibt es allerdings noch nicht für alle.
+        </p>
+
+        <p>
+          Andere sehen dein aUEC Wallet nur, wenn du ihnen deinen
+          &bdquo;Kontostand&ldquo; freigibst. Für Daten, die älter als 8 Stunden
+          sind, brauchen sie zusätzlich eine Verlaufsfreigabe. Die Einträge aus
+          deinen Game Logs sehen sie nur, wenn du auch die &bdquo;Game
+          Logs&ldquo; freigibst. Deine Freigaben verwaltest du unter{" "}
+          <SharingPopoverLink location={{ tab: SharingPopoverTab.Grants }}>
+            Freigaben
+          </SharingPopoverLink>
+          .
+        </p>
+
+        <p>
+          Außerdem erkennt SAM jetzt weitere Einträge in den Game Logs, zum
+          Beispiel Antworten von Shops, Betankungen, Raffinerieaufträge und
+          Schiff-Claims. Du findest sie in der Kategorie &bdquo;Handel&ldquo;,
+          auch im Log Analyzer. Damit sie hochgeladen werden und in deinem aUEC
+          Wallet erscheinen, schalte sie unter{" "}
+          <SharingPopoverLink location={BROWSER_RUNTIME_LOCATION}>
+            Runtimes › Browser
+          </SharingPopoverLink>{" "}
+          ein.
+        </p>
+      </>
+    ),
+  },
+
   {
     key: "2026-12-01-live-freigaben-und-verlaufsfreigaben",
     date: "2026-12-01",

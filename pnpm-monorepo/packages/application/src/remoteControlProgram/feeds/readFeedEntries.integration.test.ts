@@ -1,5 +1,9 @@
 import { prisma } from "@sam-monorepo/database";
-import { LIVE_WINDOW_HOURS, LogAnalyzerEntryType } from "@sam-monorepo/domain";
+import {
+  createLogEntryHash,
+  LIVE_WINDOW_HOURS,
+  LogAnalyzerEntryType,
+} from "@sam-monorepo/domain";
 import { beforeEach, expect, test } from "vitest";
 import {
   createTestActor,
@@ -51,7 +55,7 @@ const createCitizenGrant = (
 const readSnapshot = (
   context: ApplicationContext,
   viewer: Actor,
-  input: { start?: Date; end?: Date; page_cursor?: string } = {},
+  input: Record<string, unknown> = {},
 ) =>
   readFeedEntries(
     context,
@@ -66,6 +70,7 @@ const readChanges = (
   context: ApplicationContext,
   viewer: Actor,
   cursor: string,
+  input: Record<string, unknown> = {},
 ) =>
   readFeedEntries(
     context,
@@ -73,6 +78,7 @@ const readChanges = (
     readFeedEntriesInputSchema.parse({
       mode: FeedEntryReadMode.Changes,
       cursor,
+      ...input,
     }),
   );
 
@@ -344,4 +350,123 @@ test("tells when a read has more entries than its maximum", async () => {
     entries: [expect.any(Object)],
     hasMore: false,
   });
+});
+
+test("filters the entries by the owners, the types and the game environment in both modes", async () => {
+  const viewer = await createViewer();
+  const viewerId = viewer.citizen!.id;
+  const [liveOwner, historyOwner, revokedOwner] = await Promise.all(
+    ["liveOwner", "historyOwner", "revokedOwner"].map((handle) =>
+      createClearedCitizen(handle),
+    ),
+  );
+  await createCitizenGrant(liveOwner!.id, viewerId, {
+    startsAt: getTimeBeforeNow(3 * HOUR_MILLISECONDS),
+  });
+  await createHistoryGrantRow(historyOwner!.id, toCitizenGrantee(viewerId));
+  await createCitizenGrant(revokedOwner!.id, viewerId, {
+    startsAt: getTimeBeforeNow(3 * HOUR_MILLISECONDS),
+    revokedAt: getTimeBeforeNow(MINUTE_MILLISECONDS),
+  });
+
+  const createEntry = async (
+    ownerId: string,
+    eventAt: Date,
+    type: LogAnalyzerEntryType,
+    gameEnvironment: string | null,
+  ) => {
+    const data = await createLogEntryRowData(ownerId, eventAt);
+    await prisma.logAnalyzerEntry.create({
+      data: {
+        ...data,
+        type,
+        hash: await createLogEntryHash(type, data.rawLine),
+        gameEnvironment,
+      },
+    });
+  };
+  /** One hour before the live window */
+  const historyEventAt = getTimeBeforeNow(
+    (LIVE_WINDOW_HOURS + 1) * HOUR_MILLISECONDS,
+  );
+  for (const owner of [liveOwner, historyOwner, revokedOwner]) {
+    await createEntry(
+      owner!.id,
+      historyEventAt,
+      LogAnalyzerEntryType.JoinPu,
+      "LIVE",
+    );
+    await createEntry(
+      owner!.id,
+      getTimeBeforeNow(HOUR_MILLISECONDS),
+      LogAnalyzerEntryType.JoinPu,
+      "LIVE",
+    );
+    await createEntry(
+      owner!.id,
+      getTimeBeforeNow(50 * MINUTE_MILLISECONDS),
+      LogAnalyzerEntryType.OwnDeath,
+      "LIVE",
+    );
+    await createEntry(
+      owner!.id,
+      getTimeBeforeNow(40 * MINUTE_MILLISECONDS),
+      LogAnalyzerEntryType.JoinPu,
+      null,
+    );
+  }
+  await createEntry(
+    viewerId,
+    getTimeBeforeNow(30 * MINUTE_MILLISECONDS),
+    LogAnalyzerEntryType.JoinPu,
+    "PTU",
+  );
+  const { context } = createTestApplicationContext({
+    now: getTimeAfterNow(HOUR_MILLISECONDS),
+  });
+  const read = async (input: Record<string, unknown>) =>
+    summarize((await readSnapshot(context, viewer, input)).entries);
+
+  const liveJoinPuOfOwners = await read({
+    owner_citizen_ids: [liveOwner!.id, historyOwner!.id, revokedOwner!.id],
+    types: [LogAnalyzerEntryType.JoinPu],
+    game_environment: "LIVE",
+  });
+  // The live grant gives only the live entries, and the history grant only the older entries
+  expect(liveJoinPuOfOwners).toEqual([
+    { owner: "liveOwner", eventAt: getTimeBeforeNow(HOUR_MILLISECONDS) },
+    { owner: "historyOwner", eventAt: historyEventAt },
+  ]);
+  await expect(read({ game_environment: null })).resolves.toEqual([
+    {
+      owner: "liveOwner",
+      eventAt: getTimeBeforeNow(40 * MINUTE_MILLISECONDS),
+    },
+  ]);
+  await expect(
+    read({ types: [LogAnalyzerEntryType.OwnDeath] }),
+  ).resolves.toEqual([
+    {
+      owner: "liveOwner",
+      eventAt: getTimeBeforeNow(50 * MINUTE_MILLISECONDS),
+    },
+  ]);
+  await expect(read({ owner_citizen_ids: [viewerId] })).resolves.toEqual([
+    { owner: "viewer", eventAt: getTimeBeforeNow(30 * MINUTE_MILLISECONDS) },
+  ]);
+  await expect(
+    read({ owner_citizen_ids: [revokedOwner!.id] }),
+  ).resolves.toEqual([]);
+
+  const changes = await readChanges(
+    context,
+    viewer,
+    `${getTimeBeforeNow(MINUTE_MILLISECONDS).toISOString()}|`,
+    {
+      owner_citizen_ids: [liveOwner!.id, historyOwner!.id],
+      types: [LogAnalyzerEntryType.JoinPu],
+      game_environment: "LIVE",
+    },
+  );
+  expect(summarize(changes.entries)).toEqual(liveJoinPuOfOwners);
 });

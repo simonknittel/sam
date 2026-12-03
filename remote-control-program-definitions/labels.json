@@ -257,6 +257,11 @@
       "title": "Handel",
       "types": [
         {
+          "type": "refuelRequestNotification",
+          "oldest_type": "refuelRequestNotification",
+          "title": "Betankung"
+        },
+        {
           "type": "commodityPurchase",
           "oldest_type": "commodityPurchase",
           "title": "Commodity-Einkauf"
@@ -267,14 +272,44 @@
           "title": "Einkauf"
         },
         {
+          "type": "insuranceExpediteFailed",
+          "oldest_type": "insuranceExpediteFailed",
+          "title": "Express-Bearbeitung fehlgeschlagen"
+        },
+        {
           "type": "shopRental",
           "oldest_type": "shopRental",
           "title": "Miete"
         },
         {
+          "type": "refineryWorkOrderCompletedNotification",
+          "oldest_type": "refineryWorkOrderCompletedNotification",
+          "title": "Raffinerieauftrag abgeschlossen"
+        },
+        {
+          "type": "refineryRequest",
+          "oldest_type": "refineryRequest",
+          "title": "Raffinerieauftrag erteilt"
+        },
+        {
           "type": "shipClaimFailed",
           "oldest_type": "shipClaimFailed",
           "title": "Schiff-Claim fehlgeschlagen"
+        },
+        {
+          "type": "insuranceClaimRequest",
+          "oldest_type": "insuranceClaimRequest",
+          "title": "Schiff-Claim gestellt"
+        },
+        {
+          "type": "shopFlowResponse",
+          "oldest_type": "shopFlowResponse",
+          "title": "Shop-Antwort"
+        },
+        {
+          "type": "transactionCompleteNotification",
+          "oldest_type": "transactionCompleteNotification",
+          "title": "Transaktion abgeschlossen"
         }
       ]
     }

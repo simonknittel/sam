@@ -111,6 +111,15 @@ const formatShareGrantOperation = (operation: GrantOperation) => {
 const formatShareGrantOperations = (operations: readonly GrantOperation[]) =>
   operations.map(formatShareGrantOperation).join(", ");
 
+interface GamePatchFields {
+  readonly version: string;
+  readonly name: string | null;
+  readonly isWipe: boolean;
+}
+
+const formatGamePatch = ({ version, name, isWipe }: GamePatchFields) =>
+  `${version}${name ? ` "${name}"` : ""}${isWipe ? " (wipe)" : ""}`;
+
 const toReadMessage = (subject: string, data: { arguments: object }) =>
   `${subject}: ${JSON.stringify(data.arguments)}`;
 
@@ -3587,5 +3596,58 @@ export const AuditEventDefinitions: {
     app: SystemLogApp.Statistics,
     data: { arguments: {} },
     message: (data) => toReadMessage("Statistic read", data),
+  },
+
+  [AuditEventType.GAME_PATCH_CREATED]: {
+    type: AuditEventType.GAME_PATCH_CREATED,
+    app: SystemLogApp.Other,
+    data: {
+      gamePatchId: "string",
+      version: "4.10.3",
+      name: "Vanduul Incursion",
+      releasedAt: new Date(),
+      isWipe: false,
+    },
+    message: (data) =>
+      `Game patch created: ${formatGamePatch(data)} (${data.gamePatchId})`,
+  },
+
+  [AuditEventType.GAME_PATCH_UPDATED]: {
+    type: AuditEventType.GAME_PATCH_UPDATED,
+    app: SystemLogApp.Other,
+    data: {
+      gamePatchId: "string",
+      previousVersion: "4.10.3",
+      newVersion: "4.10.3",
+      previousName: null,
+      newName: "Vanduul Incursion",
+      previousReleasedAt: new Date(),
+      newReleasedAt: new Date(),
+      previousIsWipe: false,
+      newIsWipe: false,
+    },
+    message: (data) =>
+      `Game patch updated: ${data.previousVersion} → ${data.newVersion} (${data.gamePatchId})`,
+  },
+
+  [AuditEventType.GAME_PATCH_DELETED]: {
+    type: AuditEventType.GAME_PATCH_DELETED,
+    app: SystemLogApp.Other,
+    data: {
+      gamePatchId: "string",
+      version: "4.10.3",
+      name: "Vanduul Incursion",
+      releasedAt: new Date(),
+      isWipe: false,
+    },
+    message: (data) =>
+      `Game patch deleted: ${formatGamePatch(data)} (${data.gamePatchId})`,
+  },
+
+  [AuditEventType.GAME_PATCHES_LISTED]: {
+    type: AuditEventType.GAME_PATCHES_LISTED,
+    app: SystemLogApp.Other,
+    data: { arguments: {} },
+    message: (data) => toReadMessage("Game patches listed", data),
   },
 };

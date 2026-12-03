@@ -1,10 +1,12 @@
 "use client";
 
 import { Button2, Button2Variant } from "@/modules/common/components/Button2";
-import { DateInput } from "@/modules/common/components/form/DateInput";
+import {
+  DateRangeInputs,
+  type DateRange,
+} from "@/modules/common/components/form/DateRangeInputs";
 import { getLocalDateKey, ORGANIZATION_TIMEZONE } from "@sam-monorepo/domain";
 import { getDateRangePresets } from "../utils/dateRangePresets";
-import type { DateRange } from "../utils/entryWindow";
 
 interface Props {
   readonly value: DateRange;
@@ -52,34 +54,7 @@ export const DateRangeFields = ({
         ))}
       </div>
 
-      <div className="flex flex-wrap gap-4">
-        <div className="min-w-44 flex-1">
-          <DateInput
-            label="Von"
-            labelClassName="text-sm text-white/60"
-            className="mt-1"
-            value={value.from ?? ""}
-            max={value.to ?? today}
-            onChange={(event) =>
-              onChange({ ...value, from: event.target.value || null })
-            }
-          />
-        </div>
-
-        <div className="min-w-44 flex-1">
-          <DateInput
-            label="Bis"
-            labelClassName="text-sm text-white/60"
-            className="mt-1"
-            value={value.to ?? ""}
-            min={value.from ?? undefined}
-            max={today}
-            onChange={(event) =>
-              onChange({ ...value, to: event.target.value || null })
-            }
-          />
-        </div>
-      </div>
+      <DateRangeInputs value={value} onChange={onChange} max={today} />
     </div>
   );
 };

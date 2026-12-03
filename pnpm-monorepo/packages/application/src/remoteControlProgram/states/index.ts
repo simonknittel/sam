@@ -3,6 +3,12 @@
  * and the snapshot of the consumers
  */
 export {
+  listStateHistoryGameEnvironments,
+  listStateHistoryGameEnvironmentsInputSchema,
+  type ListStateHistoryGameEnvironmentsInput,
+  type StateHistoryGameEnvironments,
+} from "./listStateHistoryGameEnvironments.js";
+export {
   IgnoredStateValueReason,
   publishStateValues,
   publishStateValuesInputSchema,

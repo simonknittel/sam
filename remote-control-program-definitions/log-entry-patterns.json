@@ -449,6 +449,69 @@
       "source": "^<(?<isoDate>[\\d\\-T:.Z]+)>[^<]*<Vehicle Destroyed> Vehicle '(?<vehicle>[^']+)' \\[\\d+\\] class '(?<vehicleClass>[^']+)'(?:(?!destroyed: reason \\[).)*destroyed: reason \\[(?<reason>[^\\]]+)\\] level \\[(?<fromLevel>\\d+)\\] -> \\[(?<toLevel>\\d+)\\](?:(?!killer ').)*killer '(?<killer>[^']+)'.*$",
       "flags": "gm",
       "takes_time_of_preceding_line": false
+    },
+    {
+      "type": "shopFlowResponse",
+      "oldest_type": "shopFlowResponse",
+      "supersedes": null,
+      "marker": "::RmShopFlowResponse>",
+      "source": "^<(?<isoDate>[\\d\\-T:.Z]+)>[^<]*<CEntityComponentShop(?:UI|ping)Provider::RmShopFlowResponse>(?:(?!shopName\\[|result\\[).)*(?:shopName\\[(?<shop>[^\\]\\r\\n]+)\\](?:(?!result\\[).)*)?result\\[(?<result>[^\\]\\r\\n]+)\\](?: type\\[(?<flowType>[^\\]\\r\\n]+)\\])?.*$",
+      "flags": "gm",
+      "takes_time_of_preceding_line": false
+    },
+    {
+      "type": "transactionCompleteNotification",
+      "oldest_type": "transactionCompleteNotification",
+      "supersedes": null,
+      "marker": "<SHUDEvent_OnNotification>",
+      "source": "^<(?<isoDate>[\\d\\-T:.Z]+)>[^<]*<SHUDEvent_OnNotification> Added notification \"Transaction Complete: [^\"\\r\\n]*\".*$",
+      "flags": "gm",
+      "takes_time_of_preceding_line": false
+    },
+    {
+      "type": "refuelRequestNotification",
+      "oldest_type": "refuelRequestNotification",
+      "supersedes": null,
+      "marker": "<SHUDEvent_OnNotification>",
+      "source": "^<(?<isoDate>[\\d\\-T:.Z]+)>[^<]*<SHUDEvent_OnNotification> Added notification \"Refuel Request (?<state>\\w+): [^\"\\r\\n]*\".*$",
+      "flags": "gm",
+      "takes_time_of_preceding_line": false
+    },
+    {
+      "type": "refineryRequest",
+      "oldest_type": "refineryRequest",
+      "supersedes": null,
+      "marker": "<CEntityComponentMiningShopUIProvider::OnRefineryRequest>",
+      "source": "^<(?<isoDate>[\\d\\-T:.Z]+)>[^<]*<CEntityComponentMiningShopUIProvider::OnRefineryRequest>(?:(?!shopName\\[).)*shopName\\[(?<shop>[^\\]\\r\\n]+)\\](?:(?!request\\[).)*request\\[(?<request>[^\\]\\r\\n]*)\\](?: currencyType\\[(?<currency>[^\\]\\r\\n]+)\\])?.*$",
+      "flags": "gm",
+      "takes_time_of_preceding_line": false
+    },
+    {
+      "type": "refineryWorkOrderCompletedNotification",
+      "oldest_type": "refineryWorkOrderCompletedNotification",
+      "supersedes": null,
+      "marker": "<SHUDEvent_OnNotification>",
+      "source": "^<(?<isoDate>[\\d\\-T:.Z]+)>[^<]*<SHUDEvent_OnNotification> Added notification \"A Refinery Work Order has been Completed at (?<location>[^\"\\r\\n]+): \".*$",
+      "flags": "gm",
+      "takes_time_of_preceding_line": false
+    },
+    {
+      "type": "insuranceClaimRequest",
+      "oldest_type": "insuranceClaimRequest",
+      "supersedes": null,
+      "marker": "New Insurance Claim Request",
+      "source": "^<(?<isoDate>[\\d\\-T:.Z]+)>[^<]*<CWallet::ProcessClaimToNextStep> New Insurance Claim Request - entitlementURN: (?<entitlementUrn>[^, \\r\\n]+), requestId : (?<requestId>\\d+).*$",
+      "flags": "gm",
+      "takes_time_of_preceding_line": false
+    },
+    {
+      "type": "insuranceExpediteFailed",
+      "oldest_type": "insuranceExpediteFailed",
+      "supersedes": null,
+      "marker": "[EXPEDIT FAILED]",
+      "source": "^<(?<isoDate>[\\d\\-T:.Z]+)>[^<]*<CEntityComponentShipInsuranceProvider::HandleComponentEvent::<lambda_\\d+>::operator \\(\\)> \\[EXPEDIT FAILED\\] (?<kiosk>[^\\[\\r\\n]+?) \\[\\d+\\] - PayExpeditedProcessingFee failed: (?<reason>\\w+)(?:(?!ATC Location: ).)*ATC Location: (?<location>[^\\[\\r\\n]+?) \\[\\d+\\].*$",
+      "flags": "gm",
+      "takes_time_of_preceding_line": false
     }
   ]
 }

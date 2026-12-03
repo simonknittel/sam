@@ -190,6 +190,32 @@ describe("PATTERNS", () => {
     });
   });
 
+  test("reads the result of a shop answer with and without a shop", () => {
+    expect(groupsOf(LogAnalyzerEntryType.ShopFlowResponse)).toMatchObject({
+      shop: "SCShop_CargoOfficePyroStation",
+      result: "Success",
+      flowType: "Buying",
+    });
+
+    const groups = matchLogAnalyzerEntryLine(
+      LogAnalyzerEntryType.ShopFlowResponse,
+      "<2026-11-16T16:49:07.509Z> [Notice] <CEntityComponentShoppingProvider::RmShopFlowResponse> Shop Flow Response - playerId[200123456789] result[TimedOut] [Team_CoreGameplayFeatures][Shops][UI]",
+    )?.groups;
+
+    expect(groups?.result).toBe("TimedOut");
+    expect(groups?.shop).toBeUndefined();
+  });
+
+  test("reads the reason and the location of a failed expedite", () => {
+    expect(
+      groupsOf(LogAnalyzerEntryType.InsuranceExpediteFailed),
+    ).toMatchObject({
+      kiosk: "ShipSelectorKiosk_ShipsOnly_RestStop-007",
+      reason: "InvalidClaimStateChange",
+      location: "RR_HUR_LEO",
+    });
+  });
+
   test("reads the handle from the second line of a party notification", () => {
     expect(
       groupsOf(LogAnalyzerEntryType.PartyInviteReceivedNotification).handle,

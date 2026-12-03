@@ -29,9 +29,12 @@ import {
 } from "@sam-monorepo/database/client";
 import {
   CapabilityId,
+  CONNECTOR_CATALOG,
+  ConnectorId,
   GranteeKind,
   GrantOperation,
   prepareLogEntryLine,
+  WALLET_BALANCE_CAPABILITY,
   type LogAnalyzerEntryType,
 } from "@sam-monorepo/domain";
 import { randomBytes, randomUUID } from "node:crypto";
@@ -1066,6 +1069,38 @@ export const createShareGrant = (
       startsAt,
       endsAt,
     },
+  });
+
+interface WalletBalanceRow {
+  readonly observedAt: Date;
+  /** In aUEC */
+  readonly balance: number;
+  /** Null: unknown, like a value of a connector without it */
+  readonly gameEnvironment: string | null;
+}
+
+/**
+ * The history of `wallet_balance`, as the relay stores the uploads of the
+ * desktop companion, which the tests do not run
+ */
+export const createWalletBalanceRows = (
+  prisma: PrismaClient,
+  ownerId: string,
+  rows: readonly WalletBalanceRow[],
+) =>
+  prisma.remoteControlProgramWalletBalanceHistory.createMany({
+    data: rows.map(({ observedAt, balance, gameEnvironment }) => ({
+      ownerId,
+      runtimeId: randomUUID(),
+      connectorId: ConnectorId.Grpc,
+      connectorVersion: CONNECTOR_CATALOG[ConnectorId.Grpc].version,
+      capabilityVersion: WALLET_BALANCE_CAPABILITY.version,
+      gameEnvironment,
+      gameBuild: null,
+      observedAt,
+      receivedAt: observedAt,
+      balance: BigInt(balance),
+    })),
   });
 
 export {

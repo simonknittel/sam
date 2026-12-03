@@ -5,6 +5,7 @@ import type {
 } from "@sam-monorepo/database/client";
 import {
   CapabilityId,
+  gameEnvironmentSchema,
   MAXIMUM_WATCHED_OWNERS,
   STATE_CAPABILITY_IDS,
 } from "@sam-monorepo/domain";
@@ -15,11 +16,19 @@ import { idSchema } from "../../pagination.js";
 import { withSpan } from "../../withSpan.js";
 import { loadReadAccessOfViewerToCapability } from "../access/loadReadAccess.js";
 import { requireViewerReadAccess } from "../access/requireViewerReadAccess.js";
-import { createVisibleTimeFilters } from "../access/visibleTimeFilters.js";
+import {
+  createVisibleTimeFilters,
+  type VisibleTimeFilter,
+} from "../access/visibleTimeFilters.js";
 import {
   encodeFeedEntryPosition,
   feedEntryPositionSchema,
+  type FeedEntryPosition,
 } from "../feeds/feedEntryPosition.js";
+import {
+  findChangedHistoryRowPositions,
+  type HistoryRowPosition,
+} from "./stateHistoryQueries.js";
 
 /**
  * The upper limit of one page. A history row has approximately 20 columns,
@@ -43,6 +52,19 @@ export const readStateHistoryInputSchema = z.object({
     .min(1)
     .max(MAXIMUM_WATCHED_OWNERS)
     .optional(),
+  /**
+   * A value gives only the rows of this game environment, null only the rows
+   * without a game environment. Without it: all rows.
+   */
+  game_environment: gameEnvironmentSchema.nullable().optional(),
+  /**
+   * True gives only the rows whose value differs from the previous row of the
+   * same owner and game environment, and the first row of each owner and game
+   * environment in the time window. Only the rows that the viewer can read
+   * count. The columns of the context (for example the build number) are not
+   * a part of the value.
+   */
+  changes_only: z.boolean().optional(),
   /** The `nextPageCursor` of the previous page. Absent for the first page. */
   page_cursor: feedEntryPositionSchema.optional(),
 });
@@ -71,11 +93,6 @@ export type ReadStateHistoryOutput = StateHistoryRows & {
   readonly nextPageCursor: string | null;
 };
 
-interface HistoryRowPosition {
-  readonly id: string;
-  readonly observedAt: Date;
-}
-
 const toPage = <Row extends HistoryRowPosition>(rows: Row[]) => {
   const pageRows = rows.slice(0, MAXIMUM_STATE_HISTORY_ROWS_PER_READ);
   const lastRow = pageRows.at(-1);
@@ -89,6 +106,58 @@ const toPage = <Row extends HistoryRowPosition>(rows: Row[]) => {
   };
 };
 
+/** The visible rows of the input after the cursor */
+const createVisibleRowsWhere = (
+  filters: readonly VisibleTimeFilter[],
+  gameEnvironment: string | null | undefined,
+  pageCursor: FeedEntryPosition | undefined,
+) => ({
+  AND: [
+    {
+      OR: filters.map(({ ownerCitizenIds, time }) => ({
+        ownerId: { in: ownerCitizenIds },
+        observedAt: time,
+      })),
+    },
+    { gameEnvironment },
+    pageCursor
+      ? {
+          OR: [
+            { observedAt: { gt: pageCursor.time } },
+            { observedAt: pageCursor.time, id: { gt: pageCursor.id } },
+          ],
+        }
+      : {},
+  ],
+});
+
+/**
+ * The changed rows of the page (see `findChangedHistoryRowPositions()`).
+ * Null without a changed row.
+ */
+const createChangedRowsWhere = async (
+  context: ApplicationContext,
+  input: ReadStateHistoryInput,
+  filters: readonly VisibleTimeFilter[],
+) => {
+  const positions = await findChangedHistoryRowPositions(context.prisma, {
+    capabilityId: input.capability_id,
+    filters,
+    gameEnvironment: input.game_environment,
+    pageCursor: input.page_cursor,
+    limit: MAXIMUM_STATE_HISTORY_ROWS_PER_READ + 1,
+  });
+  const firstPosition = positions.at(0);
+  const lastPosition = positions.at(-1);
+  if (!firstPosition || !lastPosition) return null;
+
+  // The time limits the read to the chunks of the hypertable of the page
+  return {
+    id: { in: positions.map(({ id }) => id) },
+    observedAt: { gte: firstPosition.observedAt, lte: lastPosition.observedAt },
+  };
+};
+
 /**
  * Reads the raw history of one state capability: the rows of the owners
  * whose data the viewer can read, in the order of the time of the
@@ -96,7 +165,8 @@ const toPage = <Row extends HistoryRowPosition>(rows: Row[]) => {
  * live grant gives the rows of the live window, and a history grant gives
  * the older rows (decision 30). The access is loaded again for each page
  * (principle 5). The read does not aggregate or change the rows: the
- * consumer does this, and checks its own permission.
+ * consumer does this, and checks its own permission. The filters of the
+ * game environment and of the changes only select rows (decision 44).
  *
  * @throws ForbiddenError without a citizen, without
  * `remoteControlProgram;use`, for an admin who assumes the user, or when the
@@ -125,33 +195,28 @@ export const readStateHistory = (
       context.now(),
     );
     span.setAttribute("remote_control_program.filter_count", filters.length);
-    if (filters.length === 0)
-      return {
-        capabilityId: input.capability_id,
-        rows: [],
-        nextPageCursor: null,
-      };
+    span.setAttribute(
+      "remote_control_program.changes_only",
+      input.changes_only ?? false,
+    );
+    const emptyPage: ReadStateHistoryOutput = {
+      capabilityId: input.capability_id,
+      rows: [],
+      nextPageCursor: null,
+    };
+    if (filters.length === 0) return emptyPage;
 
-    const pageCursor = input.page_cursor;
+    const where = input.changes_only
+      ? await createChangedRowsWhere(context, input, filters)
+      : createVisibleRowsWhere(
+          filters,
+          input.game_environment,
+          input.page_cursor,
+        );
+    if (!where) return emptyPage;
+
     const query = {
-      where: {
-        AND: [
-          {
-            OR: filters.map(({ ownerCitizenIds, time }) => ({
-              ownerId: { in: ownerCitizenIds },
-              observedAt: time,
-            })),
-          },
-          pageCursor
-            ? {
-                OR: [
-                  { observedAt: { gt: pageCursor.time } },
-                  { observedAt: pageCursor.time, id: { gt: pageCursor.id } },
-                ],
-              }
-            : {},
-        ],
-      },
+      where,
       // The id breaks the tie of two rows of the same moment
       orderBy: [{ observedAt: "asc" as const }, { id: "asc" as const }],
       take: MAXIMUM_STATE_HISTORY_ROWS_PER_READ + 1,

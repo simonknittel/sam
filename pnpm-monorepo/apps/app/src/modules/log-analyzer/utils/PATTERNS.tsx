@@ -1,3 +1,7 @@
+import {
+  formatAuec,
+  formatAuecNumber,
+} from "@/modules/common/utils/formatAuec";
 import type { LogEntryUploadState } from "@/modules/remote-control-program/consumer/logEntryUploadState";
 import type { Citizen } from "@sam-monorepo/database/browser";
 import {
@@ -16,6 +20,8 @@ import {
   FaBomb,
   FaBoxesStacked,
   FaCartShopping,
+  FaCashRegister,
+  FaClipboardCheck,
   FaCoins,
   FaCompassDrafting,
   FaCrown,
@@ -27,13 +33,18 @@ import {
   FaFileCircleQuestion,
   FaFileCircleXmark,
   FaFileInvoiceDollar,
+  FaFileShield,
   FaFileSignature,
+  FaForwardFast,
+  FaGasPump,
   FaGavel,
   FaGift,
   FaHandcuffs,
   FaHandshake,
   FaHouseLock,
+  FaIndustry,
   FaKey,
+  FaMoneyBillTransfer,
   FaPeace,
   FaPeopleGroup,
   FaPersonHarassing,
@@ -186,10 +197,6 @@ const BODY_PARTS = [
   "rightLeg",
 ];
 
-const priceFormat = new Intl.NumberFormat("de-DE", {
-  maximumFractionDigits: 0,
-});
-
 const scuFormat = new Intl.NumberFormat("de-DE", {
   maximumFractionDigits: 2,
 });
@@ -201,9 +208,22 @@ const toShopName = (shop: string) => shop.replace(/^SCShop_/, "");
 
 const formatShopPrice = (groups: Record<string, string>) => [
   muted("für"),
-  `${priceFormat.format(Number(groups.price))} aUEC`,
+  formatAuec(Number(groups.price)),
   muted(`(${toShopName(groups.shop)})`),
 ];
+
+/** An unknown result shows as the game writes it */
+const SHOP_FLOW_RESULT_LABELS: Record<string, string> = {
+  Success: "Erfolgreich",
+  /** Not a failure: the purchase can still be complete */
+  TimedOut: "Keine Bestätigung",
+};
+
+/** An unknown state shows as the game writes it */
+const REFUEL_REQUEST_STATE_LABELS: Record<string, string> = {
+  Accepted: "Anfrage angenommen",
+  Complete: "Abgeschlossen",
+};
 
 enum RestrictedAreaEvent {
   Impoundment = "impoundment",
@@ -623,7 +643,7 @@ export const PATTERNS: Record<LogAnalyzerEntryType, Pattern> = {
     category: EntryCategory.Crime,
     renderMessage: (groups) => (
       <TruncatedText>
-        {`${priceFormat.format(Number(groups.amount))} UEC`}
+        {`${formatAuecNumber(Number(groups.amount))} UEC`}
       </TruncatedText>
     ),
   },
@@ -664,9 +684,7 @@ export const PATTERNS: Record<LogAnalyzerEntryType, Pattern> = {
     icon: FaCoins,
     category: EntryCategory.Contracts,
     renderMessage: (groups) => (
-      <TruncatedText>
-        {`${priceFormat.format(Number(groups.amount))} aUEC`}
-      </TruncatedText>
+      <TruncatedText>{formatAuec(Number(groups.amount))}</TruncatedText>
     ),
   },
 
@@ -784,6 +802,76 @@ export const PATTERNS: Record<LogAnalyzerEntryType, Pattern> = {
           toEntityClass(groups.vehicleClass),
           muted(`(${formatVehicleDestructionCause(groups)})`),
         ]}
+      </TruncatedText>
+    ),
+  },
+
+  shopFlowResponse: {
+    title: "Shop-Antwort",
+    icon: FaCashRegister,
+    category: EntryCategory.Commerce,
+    renderMessage: (groups) => {
+      const result = SHOP_FLOW_RESULT_LABELS[groups.result] ?? groups.result;
+      /** The answer of the ship and rental shop names no shop */
+      if (!groups.shop) return <TruncatedText>{result}</TruncatedText>;
+
+      return (
+        <TruncatedText>
+          {[result, muted(`(${toShopName(groups.shop)})`)]}
+        </TruncatedText>
+      );
+    },
+  },
+
+  transactionCompleteNotification: {
+    title: "Transaktion abgeschlossen",
+    icon: FaMoneyBillTransfer,
+    category: EntryCategory.Commerce,
+  },
+
+  refuelRequestNotification: {
+    title: "Betankung",
+    icon: FaGasPump,
+    category: EntryCategory.Commerce,
+    renderMessage: (groups) => (
+      <TruncatedText>
+        {REFUEL_REQUEST_STATE_LABELS[groups.state] ?? groups.state}
+      </TruncatedText>
+    ),
+  },
+
+  refineryRequest: {
+    title: "Raffinerieauftrag erteilt",
+    icon: FaIndustry,
+    category: EntryCategory.Commerce,
+    renderMessage: (groups) => (
+      <TruncatedText>{toShopName(groups.shop)}</TruncatedText>
+    ),
+  },
+
+  refineryWorkOrderCompletedNotification: {
+    title: "Raffinerieauftrag abgeschlossen",
+    icon: FaClipboardCheck,
+    category: EntryCategory.Commerce,
+    renderMessage: (groups) => <TruncatedText>{groups.location}</TruncatedText>,
+  },
+
+  insuranceClaimRequest: {
+    title: "Schiff-Claim gestellt",
+    icon: FaFileShield,
+    category: EntryCategory.Commerce,
+    renderMessage: (groups) => (
+      <TruncatedText>{`Anfrage ${groups.requestId}`}</TruncatedText>
+    ),
+  },
+
+  insuranceExpediteFailed: {
+    title: "Express-Bearbeitung fehlgeschlagen",
+    icon: FaForwardFast,
+    category: EntryCategory.Commerce,
+    renderMessage: (groups) => (
+      <TruncatedText>
+        {[groups.reason, muted(`(${groups.location})`)]}
       </TruncatedText>
     ),
   },

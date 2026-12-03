@@ -43,3 +43,24 @@ model BlueprintUnlock {
   blueprint   Blueprint @relation(fields: [blueprintId], references: [id], onDelete: Cascade)
   createdAt   DateTime  @default(now()) @db.Timestamptz(3)
 }
+
+/// A release of a patch on the LIVE servers of Star Citizen. The statistics
+/// dashboard reads it through the view `statistics.game_patches`. Only the
+/// MCP tools change it.
+model GamePatch {
+  id         String   @id @default(cuid(2))
+  /// Example: 4.10.3
+  version    String   @unique
+  /// Example: Vanduul Incursion. NULL for a patch without a name.
+  name       String?
+  releasedAt DateTime @db.Timestamptz(3)
+  /// The patch reset the progress of the players, for example the aUEC
+  isWipe     Boolean  @default(false)
+
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  createdById String?
+  createdBy   Citizen? @relation("createdGamePatches", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+  updatedById String?
+  updatedBy   Citizen? @relation("updatedGamePatches", fields: [updatedById], references: [id], onDelete: SetNull)
+}

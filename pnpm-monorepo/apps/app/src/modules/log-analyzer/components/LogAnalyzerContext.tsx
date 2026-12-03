@@ -1,6 +1,7 @@
 "use client";
 
 import { useAuthentication } from "@/modules/auth/hooks/useAuthentication";
+import type { DateRange } from "@/modules/common/components/form/DateRangeInputs";
 import { useStoredValue } from "@/modules/common/utils/useStoredValue";
 import {
   useLogEntriesFeed,
@@ -17,11 +18,7 @@ import { useLocalStorage } from "@uidotdev/usehooks";
 import { useNow } from "next-intl";
 import type { Dispatch, ReactNode, SetStateAction } from "react";
 import { createContext, useContext, useState } from "react";
-import {
-  getEntryWindow,
-  NO_DATE_RANGE,
-  type DateRange,
-} from "../utils/entryWindow";
+import { getEntryWindow, NO_DATE_RANGE } from "../utils/entryWindow";
 import {
   createEntryTypeRecord,
   shareValueAcrossVersions,

@@ -1,12 +1,12 @@
 "use client";
 
 import { Button2, Button2Variant } from "@/modules/common/components/Button2";
+import type { DateRange } from "@/modules/common/components/form/DateRangeInputs";
 import Note from "@/modules/common/components/Note";
 import { DateRangeFields } from "@/modules/log-analyzer/components/DateRangeFields";
 import {
   hasDateRange,
   NO_DATE_RANGE,
-  type DateRange,
 } from "@/modules/log-analyzer/utils/entryWindow";
 import { getLocalDateKey, ORGANIZATION_TIMEZONE } from "@sam-monorepo/domain";
 import { useRef, useState, type SubmitEvent } from "react";

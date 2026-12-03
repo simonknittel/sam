@@ -1,15 +1,19 @@
 import type { Prisma } from "@sam-monorepo/database/client";
-import { CapabilityId, type EffectiveReadAccess } from "@sam-monorepo/domain";
+import {
+  CapabilityId,
+  gameEnvironmentSchema,
+  LogAnalyzerEntryType,
+  MAXIMUM_WATCHED_OWNERS,
+  type EffectiveReadAccess,
+} from "@sam-monorepo/domain";
 import * as z from "zod";
 import type { Actor } from "../../actor.js";
 import type { ApplicationContext } from "../../context.js";
+import { idSchema } from "../../pagination.js";
 import { withSpan } from "../../withSpan.js";
 import { loadReadAccessOfViewerToCapability } from "../access/loadReadAccess.js";
 import { requireViewerReadAccess } from "../access/requireViewerReadAccess.js";
-import {
-  createVisibleTimeFilters,
-  type TimeWindow,
-} from "../access/visibleTimeFilters.js";
+import { createVisibleTimeFilters } from "../access/visibleTimeFilters.js";
 import {
   compareFeedEntryPositions,
   encodeFeedEntryPosition,
@@ -67,16 +71,42 @@ const timeWindowShape = {
   end: z.date().optional(),
 };
 
+/** The filters of the entries. They only select entries (decision 44). */
+const entryFilterShape = {
+  /**
+   * Without the list: the viewer and all owners whose grants give access to
+   * the viewer
+   */
+  owner_citizen_ids: z
+    .array(idSchema)
+    .min(1)
+    .max(MAXIMUM_WATCHED_OWNERS)
+    .optional(),
+  /** Without the list: all types. The limit permits each type once. */
+  types: z
+    .array(z.enum(LogAnalyzerEntryType))
+    .min(1)
+    .max(Object.values(LogAnalyzerEntryType).length)
+    .optional(),
+  /**
+   * A value gives only the entries of this game environment, null only the
+   * entries without a game environment. Without it: all entries.
+   */
+  game_environment: gameEnvironmentSchema.nullable().optional(),
+};
+
 export const readFeedEntriesInputSchema = z.discriminatedUnion("mode", [
   z.object({
     mode: z.literal(FeedEntryReadMode.Snapshot),
     ...timeWindowShape,
+    ...entryFilterShape,
     /** The `nextPageCursor` of the previous page. Absent for the first page. */
     page_cursor: feedEntryPositionSchema.optional(),
   }),
   z.object({
     mode: z.literal(FeedEntryReadMode.Changes),
     ...timeWindowShape,
+    ...entryFilterShape,
     /** The `cursor` of the previous read */
     cursor: feedEntryPositionSchema,
   }),
@@ -110,16 +140,21 @@ type FeedLogEntryWithOwnerRow = Prisma.LogAnalyzerEntryGetPayload<{
   select: typeof FEED_LOG_ENTRY_WITH_OWNER_SELECT;
 }>;
 
-/** The filters of the owners and the times that the viewer can read (decision 30) */
+/**
+ * The filters of the owners and the times that the viewer can read (decision
+ * 30), with the filters of the input
+ */
 const createVisibleEntryFilters = (
   accessByOwnerCitizenId: ReadonlyMap<string, EffectiveReadAccess>,
-  window: TimeWindow,
+  input: ReadFeedEntriesInput,
   now: Date,
 ): Prisma.LogAnalyzerEntryWhereInput[] =>
-  createVisibleTimeFilters(accessByOwnerCitizenId, window, now).map(
+  createVisibleTimeFilters(accessByOwnerCitizenId, input, now).map(
     ({ ownerCitizenIds, time }) => ({
       createdById: { in: ownerCitizenIds },
       eventAt: time,
+      type: input.types ? { in: input.types } : undefined,
+      gameEnvironment: input.game_environment,
     }),
   );
 
@@ -266,7 +301,9 @@ const readChanges = async (
  * Reads the entries of `log_entries` that the viewer can read: the own
  * entries, and the entries of the owners whose live grants or history grants
  * give access to the viewer (decision 30). The access is loaded again for
- * each read (principle 5). The consumer checks its own permission.
+ * each read (principle 5). The consumer checks its own permission. The
+ * filters of the owners, the types and the game environment apply in both
+ * modes.
  *
  * A read of the changes can give an entry again (see
  * `CURSOR_SETTLE_MILLISECONDS`). It gives neither the older entries of a new
@@ -287,7 +324,10 @@ export const readFeedEntries = (
     const { accessByOwnerCitizenId } = await loadReadAccessOfViewerToCapability(
       context,
       actor,
-      { capabilityId: CapabilityId.LogEntries },
+      {
+        capabilityId: CapabilityId.LogEntries,
+        ownerCitizenIds: input.owner_citizen_ids,
+      },
     );
     requireViewerReadAccess(accessByOwnerCitizenId);
 

@@ -4,6 +4,25 @@ export {
   type AuditEventDataByType,
   type AuditEventInput,
 } from "./AuditEventTypes.js";
+export { AUEC_LOG_ENTRY_TYPES } from "./auecWallet/auecLogEntryTypes.js";
+export {
+  reduceWalletBalancePoints,
+  type WalletBalancePoint,
+} from "./auecWallet/walletBalancePoints.js";
+export {
+  AuecWalletRangePreset,
+  DEFAULT_AUEC_WALLET_RANGE_PRESET,
+  getAuecWalletCurrentPatchRange,
+  getAuecWalletCustomRange,
+  getAuecWalletPresetRange,
+  type AuecWalletRange,
+  type AuecWalletTimeRange,
+} from "./auecWallet/walletRanges.js";
+export {
+  computeRelativeChange,
+  computeWalletSums,
+  type WalletSums,
+} from "./auecWallet/walletSums.js";
 export { buildBriefingRootPageSeed } from "./buildBriefingRootPageSeed.js";
 export {
   getBirthdayOccurrencesInRange,
@@ -126,6 +145,7 @@ export {
   type PositionSubtree,
 } from "./events/positionTree.js";
 export { ExternalService } from "./fleet/externalService.js";
+export * from "./gamePatches/index.js";
 export { HIGH_VOLUME_AUDIT_EVENT_TYPES } from "./highVolumeAuditEventTypes.js";
 export { MAX_HUMAN_RESOURCES_ROLES } from "./iam/humanResourcesRoles.js";
 export { isAllowedWebPushEndpointUrl } from "./isAllowedWebPushEndpointUrl.js";

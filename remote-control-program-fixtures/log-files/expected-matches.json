@@ -521,6 +521,126 @@
       ]
     },
     {
+      "path": "LIVE/logbackups/Game Build(13220821) 24 Nov 26 (18 05 12).log",
+      "session_start_from_file_name": "2026-11-24T18:05:12",
+      "game_environment": "LIVE",
+      "game_build": "13220821",
+      "matches": [
+        {
+          "line_number": 4,
+          "type": "shopPurchase",
+          "iso_date": "2026-11-24T17:12:40.118Z",
+          "raw_line": "<2026-11-24T17:12:40.118Z> [Notice] <CEntityComponentShopUIProvider::SendShopBuyRequest> Sending SShopBuyRequest - playerId[200123456789] shopId[783648035105] shopName[SCShop_CargoOfficePyroStation] kioskId[783648035110] client_price[2970.000000] itemClassGUID[90adb28a-049e-4357-8000-a4bb75bb7f6f] itemName[behr_smg_ballistic_01_mag] quantity[10]  [Team_CoreGameplayFeatures][Shops][UI]",
+          "raw_line_with_marker": "<2026-11-24T17:12:40.118Z> [Notice] <CEntityComponentShopUIProvider::SendShopBuyRequest> Sending SShopBuyRequest - playerId[200123456789] shopId[783648035105] shopName[SCShop_CargoOfficePyroStation] kioskId[783648035110] client_price[2970.000000] itemClassGUID[90adb28a-049e-4357-8000-a4bb75bb7f6f] itemName[behr_smg_ballistic_01_mag] quantity[10]  [Team_CoreGameplayFeatures][Shops][UI]",
+          "hash": "f6e3449c878cef35ead1feab79850fd6434fbf38c8024061fc4295ea17f64e84"
+        },
+        {
+          "line_number": 5,
+          "type": "shopFlowResponse",
+          "iso_date": "2026-11-24T17:12:40.734Z",
+          "raw_line": "<2026-11-24T17:12:40.734Z> [Notice] <CEntityComponentShopUIProvider::RmShopFlowResponse> Received ShopFlowResponse - playerId[200123456789] shopId[783648035105] shopName[SCShop_CargoOfficePyroStation] kioskId[783648035110] kioskState[BuyRequestProcessing] result[Success] type[Buying] [Team_CoreGameplayFeatures][Shops][UI]",
+          "raw_line_with_marker": "<2026-11-24T17:12:40.734Z> [Notice] <CEntityComponentShopUIProvider::RmShopFlowResponse> Received ShopFlowResponse - playerId[200123456789] shopId[783648035105] shopName[SCShop_CargoOfficePyroStation] kioskId[783648035110] kioskState[BuyRequestProcessing] result[Success] type[Buying] [Team_CoreGameplayFeatures][Shops][UI]",
+          "hash": "1485f02dde36d0d1a2e2d5b419453996fec5e6627ee2c3f13211951816ded068"
+        },
+        {
+          "line_number": 6,
+          "type": "shopRental",
+          "iso_date": "2026-11-24T17:20:03.502Z",
+          "raw_line": "<2026-11-24T17:20:03.502Z> [Notice] <CEntityComponentShoppingProvider::SendRentalRequest> Sending SShopRentalRequest - playerId[200123456789] shopId[783648035105] shopName[SCShop_FW_Rentals] kioskId[783648035110] client_price[0.000000] itemClassGUID[40a1f83b-3623-49e6-8168-ab8223998aa2] itemName[RSI_Perseus] offering[0] currencyType[UEC] [Team_CoreGameplayFeatures][Shops][UI]",
+          "raw_line_with_marker": "<2026-11-24T17:20:03.502Z> [Notice] <CEntityComponentShoppingProvider::SendRentalRequest> Sending SShopRentalRequest - playerId[200123456789] shopId[783648035105] shopName[SCShop_FW_Rentals] kioskId[783648035110] client_price[0.000000] itemClassGUID[40a1f83b-3623-49e6-8168-ab8223998aa2] itemName[RSI_Perseus] offering[0] currencyType[UEC] [Team_CoreGameplayFeatures][Shops][UI]",
+          "hash": "753c644d57540bbfb7becfa0bab526ff3c3ac905e874893c0bca699b6b8220fb"
+        },
+        {
+          "line_number": 7,
+          "type": "shopFlowResponse",
+          "iso_date": "2026-11-24T17:20:39.184Z",
+          "raw_line": "<2026-11-24T17:20:39.184Z> [Notice] <CEntityComponentShoppingProvider::RmShopFlowResponse> Shop Flow Response - playerId[200123456789] result[TimedOut] [Team_CoreGameplayFeatures][Shops][UI]",
+          "raw_line_with_marker": "<2026-11-24T17:20:39.184Z> [Notice] <CEntityComponentShoppingProvider::RmShopFlowResponse> Shop Flow Response - playerId[200123456789] result[TimedOut] [Team_CoreGameplayFeatures][Shops][UI]",
+          "hash": "69ef351f44cfcb75d49dc7a36ec49de22c8a079a5fc4f03c758621a5b599dfad"
+        },
+        {
+          "line_number": 8,
+          "type": "transactionCompleteNotification",
+          "iso_date": "2026-11-24T17:20:40.002Z",
+          "raw_line": "<2026-11-24T17:20:40.002Z> [Notice] <SHUDEvent_OnNotification> Added notification \"Transaction Complete: \" [83] to queue. New queue size: 1, MissionId: [00000000-0000-0000-0000-000000000000], ObjectiveId: [] [Team_CoreGameplayFeatures][Missions][Comms]",
+          "raw_line_with_marker": "<2026-11-24T17:20:40.002Z> [Notice] <SHUDEvent_OnNotification> Added notification \"Transaction Complete: \" [83] to queue. New queue size: 1, MissionId: [00000000-0000-0000-0000-000000000000], ObjectiveId: [] [Team_CoreGameplayFeatures][Missions][Comms]",
+          "hash": "9751457330ffd0160882b05efb6439e22a4b455495f97fc43d4161cf5195189a"
+        },
+        {
+          "line_number": 11,
+          "type": "refuelRequestNotification",
+          "iso_date": "2026-11-24T17:32:15.903Z",
+          "raw_line": "<2026-11-24T17:32:15.903Z> [Notice] <SHUDEvent_OnNotification> Added notification \"Refuel Request Accepted: <= UNINITIALIZED =>\" [60] to queue. New queue size: 1, MissionId: [00000000-0000-0000-0000-000000000000], ObjectiveId: [] [Team_CoreGameplayFeatures][Missions][Comms]",
+          "raw_line_with_marker": "<2026-11-24T17:32:15.903Z> [Notice] <SHUDEvent_OnNotification> Added notification \"Refuel Request Accepted: <= UNINITIALIZED =>\" [60] to queue. New queue size: 1, MissionId: [00000000-0000-0000-0000-000000000000], ObjectiveId: [] [Team_CoreGameplayFeatures][Missions][Comms]",
+          "hash": "5b75c7f02249ee109d6935f5acc3bb48d51209e1964c69fc5b3138e4c15355c0"
+        },
+        {
+          "line_number": 12,
+          "type": "refuelRequestNotification",
+          "iso_date": "2026-11-24T17:34:48.276Z",
+          "raw_line": "<2026-11-24T17:34:48.276Z> [Notice] <SHUDEvent_OnNotification> Added notification \"Refuel Request Complete: <= UNINITIALIZED =>\" [61] to queue. New queue size: 1, MissionId: [00000000-0000-0000-0000-000000000000], ObjectiveId: [] [Team_CoreGameplayFeatures][Missions][Comms]",
+          "raw_line_with_marker": "<2026-11-24T17:34:48.276Z> [Notice] <SHUDEvent_OnNotification> Added notification \"Refuel Request Complete: <= UNINITIALIZED =>\" [61] to queue. New queue size: 1, MissionId: [00000000-0000-0000-0000-000000000000], ObjectiveId: [] [Team_CoreGameplayFeatures][Missions][Comms]",
+          "hash": "93085b0d4fa315ad79a14286d02a8f94a3084a4404a1d2bf83bec63d359aeec8"
+        },
+        {
+          "line_number": 13,
+          "type": "contractCompleteNotificationV2",
+          "iso_date": "2026-11-24T17:41:20.655Z",
+          "raw_line": "<2026-11-24T17:41:20.655Z> [Notice] <SHUDEvent_OnNotification> Added notification \"Contract Complete: REFUEL REQUEST: Aegis Avenger Stalker <EM4>[100/200 Rep] [BP]</EM4>: \" [62] to queue. New queue size: 1, MissionId: [c54aa278-06e1-4c83-86d2-9e795f7691f3], ObjectiveId: [] [Team_CoreGameplayFeatures][Missions][Comms]",
+          "raw_line_with_marker": "<2026-11-24T17:41:20.655Z> [Notice] <SHUDEvent_OnNotification> Added notification \"Contract Complete: REFUEL REQUEST: Aegis Avenger Stalker <EM4>[100/200 Rep] [BP]</EM4>: \" [62] to queue. New queue size: 1, MissionId: [c54aa278-06e1-4c83-86d2-9e795f7691f3], ObjectiveId: [] [Team_CoreGameplayFeatures][Missions][Comms]",
+          "hash": "35d2cd9ec6970b31659f5b6f2f0f606ee30e795c5443cf565484176a2199d1f9"
+        },
+        {
+          "line_number": 14,
+          "type": "refineryRequest",
+          "iso_date": "2026-11-24T17:52:09.381Z",
+          "raw_line": "<2026-11-24T17:52:09.381Z> [Notice] <CEntityComponentMiningShopUIProvider::OnRefineryRequest> Sending SShopRefineryRequest - playerId[200123456789] shopId[783648035105] shopName[SCShop_Levski_Refinery_OreSales] kioskId[783648035110] request[] currencyType[UEC] [Team_CoreGameplayFeatures][Shops][UI]",
+          "raw_line_with_marker": "<2026-11-24T17:52:09.381Z> [Notice] <CEntityComponentMiningShopUIProvider::OnRefineryRequest> Sending SShopRefineryRequest - playerId[200123456789] shopId[783648035105] shopName[SCShop_Levski_Refinery_OreSales] kioskId[783648035110] request[] currencyType[UEC] [Team_CoreGameplayFeatures][Shops][UI]",
+          "hash": "938fbfe61218be7c59a1ec6cf17268dd2f67d319597e041a5c4127027210e0a7"
+        },
+        {
+          "line_number": 15,
+          "type": "refineryWorkOrderCompletedNotification",
+          "iso_date": "2026-11-24T19:34:41.828Z",
+          "raw_line": "<2026-11-24T19:34:41.828Z> [Notice] <SHUDEvent_OnNotification> Added notification \"A Refinery Work Order has been Completed at Levski: \" [1] to queue. New queue size: 2, MissionId: [00000000-0000-0000-0000-000000000000], ObjectiveId: [] [Team_CoreGameplayFeatures][Missions][Comms]",
+          "raw_line_with_marker": "<2026-11-24T19:34:41.828Z> [Notice] <SHUDEvent_OnNotification> Added notification \"A Refinery Work Order has been Completed at Levski: \" [1] to queue. New queue size: 2, MissionId: [00000000-0000-0000-0000-000000000000], ObjectiveId: [] [Team_CoreGameplayFeatures][Missions][Comms]",
+          "hash": "1c84a482b001c04d7e8e03ef47cf9d33f3fa521182e72641ee143cc276da6db2"
+        },
+        {
+          "line_number": 17,
+          "type": "insuranceClaimRequest",
+          "iso_date": "2026-11-24T19:40:05.517Z",
+          "raw_line": "<2026-11-24T19:40:05.517Z> [Notice] <CWallet::ProcessClaimToNextStep> New Insurance Claim Request - entitlementURN: urn:sc:entitygraph:ltp:geid:1234567890123, requestId : 1 [Team_GameServices][Transaction]",
+          "raw_line_with_marker": "<2026-11-24T19:40:05.517Z> [Notice] <CWallet::ProcessClaimToNextStep> New Insurance Claim Request - entitlementURN: urn:sc:entitygraph:ltp:geid:1234567890123, requestId : 1 [Team_GameServices][Transaction]",
+          "hash": "093e9288adaa846cceabf27bfbb85b0560f8830a0f1775b400ff94dea2879bf8"
+        },
+        {
+          "line_number": 19,
+          "type": "insuranceClaimRequest",
+          "iso_date": "2026-11-24T19:42:31.090Z",
+          "raw_line": "<2026-11-24T19:42:31.090Z> [Notice] <CWallet::ProcessClaimToNextStep> New Insurance Claim Request - entitlementURN: urn:sc:global:entitlement:uuid:0b8e2f4a-6c1d-4e3f-9a7b-2d5c8e1f3a6b, requestId : 2 [Team_GameServices][Transaction]",
+          "raw_line_with_marker": "<2026-11-24T19:42:31.090Z> [Notice] <CWallet::ProcessClaimToNextStep> New Insurance Claim Request - entitlementURN: urn:sc:global:entitlement:uuid:0b8e2f4a-6c1d-4e3f-9a7b-2d5c8e1f3a6b, requestId : 2 [Team_GameServices][Transaction]",
+          "hash": "b0311144f86e06c006c71fc7e8da9ae2ee20ee548fc07fca9fb22f6e5493cd1f"
+        },
+        {
+          "line_number": 21,
+          "type": "insuranceExpediteFailed",
+          "iso_date": "2026-11-24T19:43:10.256Z",
+          "raw_line": "<2026-11-24T19:43:10.256Z> [Error] <CEntityComponentShipInsuranceProvider::HandleComponentEvent::<lambda_1>::operator ()> [EXPEDIT FAILED] ShipSelectorKiosk_LevskiShips-003 [863464999767] - PayExpeditedProcessingFee failed: ExistingActiveClaim - ATC: ATC_DataManager_Port-001 [862565830359], ATC Location: Nyx_Levski [3723364946] [Team_MissionFeatures][ASOP]",
+          "raw_line_with_marker": "<2026-11-24T19:43:10.256Z> [Error] <CEntityComponentShipInsuranceProvider::HandleComponentEvent::<lambda_1>::operator ()> [EXPEDIT FAILED] ShipSelectorKiosk_LevskiShips-003 [863464999767] - PayExpeditedProcessingFee failed: ExistingActiveClaim - ATC: ATC_DataManager_Port-001 [862565830359], ATC Location: Nyx_Levski [3723364946] [Team_MissionFeatures][ASOP]",
+          "hash": "27f4c964cd8bee6708d1716c549056eeb9f47d787db7ab2787c08f131cb58173"
+        },
+        {
+          "line_number": 23,
+          "type": "gameQuit",
+          "iso_date": "2026-11-24T19:51:20.031Z",
+          "raw_line": "<2026-11-24T19:51:20.031Z> [Notice] <SystemQuit> CSystem::Quit invoked with - cause=30016, reason=Quit via console command, exitCode=0, thread id=2188, main thread id=2188 [Team_Unknown][System]",
+          "raw_line_with_marker": "<2026-11-24T19:51:20.031Z> [Notice] <SystemQuit> CSystem::Quit invoked with - cause=30016, reason=Quit via console command, exitCode=0, thread id=2188, main thread id=2188 [Team_Unknown][System]",
+          "hash": "a0f4f590e53770a6475b794d090b3e0dd7abf9d757d4535a0c74994aa8eeceb5"
+        }
+      ]
+    },
+    {
       "path": "PTU/Game.log",
       "session_start_from_file_name": null,
       "game_environment": "PTU",

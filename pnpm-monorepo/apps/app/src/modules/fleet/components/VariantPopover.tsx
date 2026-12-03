@@ -6,6 +6,7 @@ import { AsciiSpinner } from "@/modules/common/components/AsciiSpinner";
 import { Button2, Button2Variant } from "@/modules/common/components/Button2";
 import { Link } from "@/modules/common/components/Link";
 import { PopoverBaseUI } from "@/modules/common/components/PopoverBaseUI";
+import { formatAuec } from "@/modules/common/utils/formatAuec";
 import { api } from "@/trpc/react";
 import {
   VariantStatus,
@@ -18,7 +19,7 @@ import { BsExclamationOctagonFill } from "react-icons/bs";
 import { FaBookOpen, FaCog, FaRegCheckCircle } from "react-icons/fa";
 import { FaRegCircleXmark } from "react-icons/fa6";
 import { ACQUISITION_SOURCE_LABEL } from "../utils/acquisitionSourceLabel";
-import { formatAuec, formatUsdPrice } from "../utils/formatPrice";
+import { formatUsdPrice } from "../utils/formatPrice";
 import {
   ManufacturerLogo,
   type ManufacturerLogoManufacturer,

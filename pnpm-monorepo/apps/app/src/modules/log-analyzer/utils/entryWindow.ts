@@ -1,15 +1,7 @@
+import type { DateRange } from "@/modules/common/components/form/DateRangeInputs";
 import { getDateRangeFilter } from "@/modules/common/utils/getDateRangeFilter";
 import { getLogAnalyzerWindowStart } from "@sam-monorepo/domain";
 import type { EntryWindow } from "@sam-monorepo/remote-control-program-runtime";
-
-/**
- * Days as `YYYY-MM-DD`. A missing bound means no limit. Without any bound the
- * Log Analyzer shows the rolling window of the `daysToLoad` setting.
- */
-export interface DateRange {
-  readonly from: string | null;
-  readonly to: string | null;
-}
 
 export const NO_DATE_RANGE: DateRange = { from: null, to: null };
 
@@ -22,6 +14,10 @@ export const toEntryWindow = ({ from, to }: DateRange): EntryWindow => {
   return { start: gte ?? null, end: lt ?? null };
 };
 
+/**
+ * A missing bound means no limit. Without any bound the Log Analyzer shows
+ * the rolling window of the `daysToLoad` setting.
+ */
 export const getEntryWindow = (
   dateRange: DateRange,
   daysToLoad: number,

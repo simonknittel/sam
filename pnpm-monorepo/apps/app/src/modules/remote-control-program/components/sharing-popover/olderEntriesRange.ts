@@ -1,7 +1,5 @@
-import {
-  toEntryWindow,
-  type DateRange,
-} from "@/modules/log-analyzer/utils/entryWindow";
+import type { DateRange } from "@/modules/common/components/form/DateRangeInputs";
+import { toEntryWindow } from "@/modules/log-analyzer/utils/entryWindow";
 import type { OlderEntriesTimeRange } from "@sam-monorepo/remote-control-program-runtime";
 
 /**

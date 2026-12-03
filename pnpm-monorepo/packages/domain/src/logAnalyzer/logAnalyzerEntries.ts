@@ -5,10 +5,12 @@
  */
 
 /**
- * A new log pattern needs a value here and an entry in
- * `LOG_ANALYZER_ENTRY_PATTERNS` below, and its title, icon and category in
- * `PATTERNS` of the app. Nothing else: the database keeps the value of this
- * enum verbatim, thus a new type needs no migration.
+ * A new log pattern needs a value here, an entry in
+ * `LOG_ANALYZER_ENTRY_PATTERNS` below, its title, icon and category in
+ * `PATTERNS` of the app, a sample line in `SAMPLE_LINES` of the runtime
+ * package, and a new export of the shared definitions (see
+ * `remote-control-program-definitions/README.md`). The database keeps the
+ * value of this enum verbatim, thus a new type needs no migration.
  *
  * Do not change or delete an existing value or its pattern. A changed pattern
  * is a new value with a version, for example `JoinPuV2` (see `AGENTS.md`).
@@ -64,6 +66,13 @@ export enum LogAnalyzerEntryType {
   PartyDisbandedNotification = "partyDisbandedNotification",
   FriendAddedNotification = "friendAddedNotification",
   VehicleDestroyed = "vehicleDestroyed",
+  ShopFlowResponse = "shopFlowResponse",
+  TransactionCompleteNotification = "transactionCompleteNotification",
+  RefuelRequestNotification = "refuelRequestNotification",
+  RefineryRequest = "refineryRequest",
+  RefineryWorkOrderCompletedNotification = "refineryWorkOrderCompletedNotification",
+  InsuranceClaimRequest = "insuranceClaimRequest",
+  InsuranceExpediteFailed = "insuranceExpediteFailed",
 }
 
 interface LogAnalyzerEntryPattern {
@@ -545,6 +554,67 @@ export const LOG_ANALYZER_ENTRY_PATTERNS: Record<
     // <2026-11-17T15:21:23.898Z> [Notice] <Vehicle Destroyed> Vehicle 'ANVL_Asgard_932957595142' [932957595142] class 'ANVL_Asgard' (owner player [...], driver [0]) destroyed: reason [Collision] level [0] -> [2] flags [4066] killer 'SomeHandle' [...] authority [0] [Team_CGP4][Vehicle]
     regex:
       /^<(?<isoDate>[\d\-T:.Z]+)>[^<]*<Vehicle Destroyed> Vehicle '(?<vehicle>[^']+)' \[\d+\] class '(?<vehicleClass>[^']+)'(?:(?!destroyed: reason \[).)*destroyed: reason \[(?<reason>[^\]]+)\] level \[(?<fromLevel>\d+)\] -> \[(?<toLevel>\d+)\](?:(?!killer ').)*killer '(?<killer>[^']+)'.*$/gm,
+  },
+
+  [LogAnalyzerEntryType.ShopFlowResponse]: {
+    marker: "::RmShopFlowResponse>",
+    /**
+     * The answer of the server to a request of `shopPurchase` or `shopRental`.
+     * Only the answer of the item shop names the shop. `TimedOut` tells only
+     * that the answer was late: the purchase can still be complete.
+     */
+    // <2026-11-29T17:10:06.638Z> [Notice] <CEntityComponentShopUIProvider::RmShopFlowResponse> Received ShopFlowResponse - playerId[...] shopId[926660289360] shopName[SCShop_CargoOfficePyroStation] kioskId[926660289363] kioskState[BuyRequestProcessing] result[Success] type[Buying] [Team_CoreGameplayFeatures][Shops][UI]
+    // <2026-11-16T16:49:07.509Z> [Notice] <CEntityComponentShoppingProvider::RmShopFlowResponse> Shop Flow Response - playerId[...] result[TimedOut] [Team_CoreGameplayFeatures][Shops][UI]
+    regex:
+      /^<(?<isoDate>[\d\-T:.Z]+)>[^<]*<CEntityComponentShop(?:UI|ping)Provider::RmShopFlowResponse>(?:(?!shopName\[|result\[).)*(?:shopName\[(?<shop>[^\]\r\n]+)\](?:(?!result\[).)*)?result\[(?<result>[^\]\r\n]+)\](?: type\[(?<flowType>[^\]\r\n]+)\])?.*$/gm,
+  },
+
+  [LogAnalyzerEntryType.TransactionCompleteNotification]: {
+    marker: NOTIFICATION_MARKER,
+    // <2026-05-17T16:22:32.769Z> [Notice] <SHUDEvent_OnNotification> Added notification "Transaction Complete: " [83] to queue. New queue size: 1, MissionId: [00000000-0000-0000-0000-000000000000], ObjectiveId: [] [Team_CoreGameplayFeatures][Missions][Comms]
+    regex:
+      /^<(?<isoDate>[\d\-T:.Z]+)>[^<]*<SHUDEvent_OnNotification> Added notification "Transaction Complete: [^"\r\n]*".*$/gm,
+  },
+
+  [LogAnalyzerEntryType.RefuelRequestNotification]: {
+    marker: NOTIFICATION_MARKER,
+    /** The game writes a placeholder as the text of the notification */
+    // <2026-05-21T17:49:33.979Z> [Notice] <SHUDEvent_OnNotification> Added notification "Refuel Request Accepted: <= UNINITIALIZED =>" [60] to queue. New queue size: 1, MissionId: [00000000-0000-0000-0000-000000000000], ObjectiveId: [] [Team_CoreGameplayFeatures][Missions][Comms]
+    // <2026-05-18T08:28:49.701Z> [Notice] <SHUDEvent_OnNotification> Added notification "Refuel Request Complete: <= UNINITIALIZED =>" [133] to queue. New queue size: 87, MissionId: [00000000-0000-0000-0000-000000000000], ObjectiveId: [] [Team_CoreGameplayFeatures][Missions][Comms]
+    regex:
+      /^<(?<isoDate>[\d\-T:.Z]+)>[^<]*<SHUDEvent_OnNotification> Added notification "Refuel Request (?<state>\w+): [^"\r\n]*".*$/gm,
+  },
+
+  [LogAnalyzerEntryType.RefineryRequest]: {
+    marker: "<CEntityComponentMiningShopUIProvider::OnRefineryRequest>",
+    // <2026-11-14T14:37:13.970Z> [Notice] <CEntityComponentMiningShopUIProvider::OnRefineryRequest> Sending SShopRefineryRequest - playerId[...] shopId[926897445568] shopName[SCShop_Levski_Refinery_OreSales] kioskId[926897445567] request[] currencyType[UEC] [Team_CoreGameplayFeatures][Shops][UI]
+    regex:
+      /^<(?<isoDate>[\d\-T:.Z]+)>[^<]*<CEntityComponentMiningShopUIProvider::OnRefineryRequest>(?:(?!shopName\[).)*shopName\[(?<shop>[^\]\r\n]+)\](?:(?!request\[).)*request\[(?<request>[^\]\r\n]*)\](?: currencyType\[(?<currency>[^\]\r\n]+)\])?.*$/gm,
+  },
+
+  [LogAnalyzerEntryType.RefineryWorkOrderCompletedNotification]: {
+    marker: NOTIFICATION_MARKER,
+    // <2026-11-15T11:51:10.750Z> [Notice] <SHUDEvent_OnNotification> Added notification "A Refinery Work Order has been Completed at Levski: " [1] to queue. New queue size: 2, MissionId: [00000000-0000-0000-0000-000000000000], ObjectiveId: [] [Team_CoreGameplayFeatures][Missions][Comms]
+    regex:
+      /^<(?<isoDate>[\d\-T:.Z]+)>[^<]*<SHUDEvent_OnNotification> Added notification "A Refinery Work Order has been Completed at (?<location>[^"\r\n]+): ".*$/gm,
+  },
+
+  [LogAnalyzerEntryType.InsuranceClaimRequest]: {
+    /**
+     * Not the tag: the game writes many more lines with the same tag, about
+     * claims that already exist
+     */
+    marker: "New Insurance Claim Request",
+    // <2026-02-06T21:26:20.931Z> [Notice] <CWallet::ProcessClaimToNextStep> New Insurance Claim Request - entitlementURN: urn:sc:entitygraph:ltp:geid:1234567890123, requestId : 2 [Team_GameServices][Transaction]
+    regex:
+      /^<(?<isoDate>[\d\-T:.Z]+)>[^<]*<CWallet::ProcessClaimToNextStep> New Insurance Claim Request - entitlementURN: (?<entitlementUrn>[^, \r\n]+), requestId : (?<requestId>\d+).*$/gm,
+  },
+
+  [LogAnalyzerEntryType.InsuranceExpediteFailed]: {
+    marker: "[EXPEDIT FAILED]",
+    // <2026-02-28T09:23:45.459Z> [Error] <CEntityComponentShipInsuranceProvider::HandleComponentEvent::<lambda_1>::operator ()> [EXPEDIT FAILED] ShipSelectorKiosk_ShipsOnly_RestStop-007 [9475920085087] - PayExpeditedProcessingFee failed: InvalidClaimStateChange - ATC: ATC_DataManager-001 [9475916900940], ATC Location: RR_HUR_LEO [308639451] [Team_MissionFeatures][ASOP]
+    regex:
+      /^<(?<isoDate>[\d\-T:.Z]+)>[^<]*<CEntityComponentShipInsuranceProvider::HandleComponentEvent::<lambda_\d+>::operator \(\)> \[EXPEDIT FAILED\] (?<kiosk>[^\[\r\n]+?) \[\d+\] - PayExpeditedProcessingFee failed: (?<reason>\w+)(?:(?!ATC Location: ).)*ATC Location: (?<location>[^\[\r\n]+?) \[\d+\].*$/gm,
   },
 };
 

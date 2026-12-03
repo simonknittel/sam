@@ -11,6 +11,7 @@ export {
   type FeedEntriesRefusal,
   type FeedEntryUploadCounts,
 } from "./appendFeedEntries.js";
+export { feedEntryPositionSchema } from "./feedEntryPosition.js";
 export type { FeedLogEntry } from "./feedLogEntry.js";
 export {
   findOwnFeedEntryKeys,

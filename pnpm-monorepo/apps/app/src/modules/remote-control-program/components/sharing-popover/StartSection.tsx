@@ -87,6 +87,11 @@ const CONSUMERS: readonly ConsumerPart[] = [
     isAvailable: true,
   },
   {
+    name: "aUEC Wallet",
+    description: "zeigt den Verlauf des Kontostands",
+    isAvailable: true,
+  },
+  {
     name: "Event-Aufstellung",
     description: "zeigt den Live-Status der Teilnehmer",
     isAvailable: false,

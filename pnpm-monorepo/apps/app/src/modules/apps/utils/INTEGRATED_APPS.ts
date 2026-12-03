@@ -1,5 +1,6 @@
 import accountScreenshot from "@/modules/account/assets/screenshot.png";
 import { getOptionalRequestActor } from "@/modules/application";
+import auecWalletScreenshot from "@/modules/auec-wallet/assets/screenshot.png";
 import avatarCreatorScreenshot from "@/modules/avatar-creator/assets/screenshot.png";
 import calendarScreenshot from "@/modules/calendar/assets/screenshot.png";
 import careerScreenshot from "@/modules/career/assets/screenshot.png";
@@ -35,6 +36,20 @@ export const INTEGRATED_APPS: IntegratedApp[] = [
     imageSrc: accountScreenshot,
     description: "Einstellungen zu deinem Account",
     tags: ["System"],
+  },
+  {
+    name: "aUEC Wallet",
+    slug: "auec-wallet",
+    href: "/app/auec-wallet",
+    imageSrc: auecWalletScreenshot,
+    description:
+      "Verlauf deines Kontostands in Star Citizen mit Einnahmen, Ausgaben und Gewinn",
+    tags: ["economics"],
+    /** A consumer app of the Remote Control Program without its own permission */
+    hasAccess: async () => {
+      const actor = await getOptionalRequestActor();
+      return actor !== null && canUseRemoteControlProgram(actor);
+    },
   },
   {
     name: "Avatar Creator",

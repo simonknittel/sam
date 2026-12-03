@@ -28,3 +28,16 @@ pnpm exec tsx src/wiki/demo-content.ts --out wiki-demo-content.json
 ```
 
 Nodes that point to real records (page links, citizen mentions, images, the file attachment, the Google document, tag ids) default to documented placeholders. Replace the placeholders through CLI flags or after the import. Put the host of the generic iframe on the iframe allowlist of the wiki before the import; without this, the wiki rejects the import.
+
+## Seed of the aUEC Wallet
+
+The script fills a local dev database with the data of the aUEC Wallet, for example for the screenshots of its guide: five citizens with `remoteControlProgram;use`, the history of their wallet balance (LIVE over 130 days with a wipe, and some PTU sessions), their aUEC log entries, a live grant and a history grant to `Wallet_Pilot`, and five LIVE patches with the versions 9.x, which no real patch has. `Wallet_Pilot` (with data) and `New_Pilot` (with log entries, without a balance) are admins, thus the dev login lists them.
+
+A run replaces the data of the previous run, with times relative to now. Use the port of the stack of your checkout (see `.agents/skills/run-app/SKILL.md`). The script refuses a `DATABASE_URL` with a host other than `localhost`, `127.0.0.1` or `::1`.
+
+```sh
+pnpm run build:scripts
+cd apps/scripts
+
+DATABASE_URL="postgresql://postgres:admin@localhost:5433/db" pnpm exec tsx src/dev/seed-auec-wallet.ts
+```

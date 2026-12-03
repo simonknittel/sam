@@ -306,6 +306,9 @@ export enum AuditEventType {
   REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V2 = "REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V2",
   REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V3 = "REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V3",
   INBOX_AUTO_OPEN_SETTING_UPDATED = "INBOX_AUTO_OPEN_SETTING_UPDATED",
+  GAME_PATCH_CREATED = "GAME_PATCH_CREATED",
+  GAME_PATCH_UPDATED = "GAME_PATCH_UPDATED",
+  GAME_PATCH_DELETED = "GAME_PATCH_DELETED",
   // The read accesses, see `READ_AUDIT_EVENT_TYPES`
   /** @deprecated Superseded by USER_READ (the tool get_user replaced get_current_user) */
   CURRENT_USER_READ = "CURRENT_USER_READ",
@@ -340,6 +343,7 @@ export enum AuditEventType {
   AUDIT_EVENTS_LISTED = "AUDIT_EVENTS_LISTED",
   STATISTICS_LISTED = "STATISTICS_LISTED",
   STATISTIC_READ = "STATISTIC_READ",
+  GAME_PATCHES_LISTED = "GAME_PATCHES_LISTED",
 }
 
 /** A type alias for the same reason as `WikiPageAuditScope` */
@@ -2218,6 +2222,35 @@ export interface AuditEventDataByType {
     periodEndedAt: Date;
   };
 
+  [AuditEventType.GAME_PATCH_CREATED]: {
+    gamePatchId: string;
+    version: string;
+    name: string | null;
+    releasedAt: Date;
+    isWipe: boolean;
+  };
+
+  /** Only a real change writes it */
+  [AuditEventType.GAME_PATCH_UPDATED]: {
+    gamePatchId: string;
+    previousVersion: string;
+    newVersion: string;
+    previousName: string | null;
+    newName: string | null;
+    previousReleasedAt: Date;
+    newReleasedAt: Date;
+    previousIsWipe: boolean;
+    newIsWipe: boolean;
+  };
+
+  [AuditEventType.GAME_PATCH_DELETED]: {
+    gamePatchId: string;
+    version: string;
+    name: string | null;
+    releasedAt: Date;
+    isWipe: boolean;
+  };
+
   [AuditEventType.CURRENT_USER_READ]: ReadAuditEventData;
   [AuditEventType.USER_READ]: ReadAuditEventData;
   [AuditEventType.USERS_LISTED]: ReadAuditEventData;
@@ -2250,6 +2283,7 @@ export interface AuditEventDataByType {
   [AuditEventType.AUDIT_EVENTS_LISTED]: ReadAuditEventData;
   [AuditEventType.STATISTICS_LISTED]: ReadAuditEventData;
   [AuditEventType.STATISTIC_READ]: ReadAuditEventData;
+  [AuditEventType.GAME_PATCHES_LISTED]: ReadAuditEventData;
 }
 
 /**

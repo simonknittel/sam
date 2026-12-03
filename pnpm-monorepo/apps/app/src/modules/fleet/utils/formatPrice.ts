@@ -18,6 +18,3 @@ export const formatUsdPrice = (cents: number) =>
   cents % 100 === 0
     ? formatUsdCents(cents)
     : `$${DOLLAR_AND_CENTS_FORMAT.format(cents / 100)}`;
-
-export const formatAuec = (auec: number) =>
-  `${WHOLE_NUMBER_FORMAT.format(auec)} aUEC`;

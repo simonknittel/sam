@@ -1,9 +1,10 @@
 import { Table, TBody, THead, TRow } from "@/modules/common/components/Table";
+import { formatAuec } from "@/modules/common/utils/formatAuec";
 import { VariantStatus } from "@sam-monorepo/database/client";
 import { FaRegCheckCircle } from "react-icons/fa";
 import { FaRegCircleXmark } from "react-icons/fa6";
 import type { ShipVariant } from "../queries/shipQuery";
-import { formatAuec, formatUsdPrice } from "../utils/formatPrice";
+import { formatUsdPrice } from "../utils/formatPrice";
 import { VariantTagBadge } from "./VariantTagBadge";
 import { VariantWithLogo } from "./VariantWithLogo";
 

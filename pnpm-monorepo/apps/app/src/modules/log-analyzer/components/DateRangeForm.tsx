@@ -1,12 +1,9 @@
 "use client";
 
 import { Button2, Button2Variant } from "@/modules/common/components/Button2";
+import type { DateRange } from "@/modules/common/components/form/DateRangeInputs";
 import { useState, type SubmitEvent } from "react";
-import {
-  hasDateRange,
-  NO_DATE_RANGE,
-  type DateRange,
-} from "../utils/entryWindow";
+import { hasDateRange, NO_DATE_RANGE } from "../utils/entryWindow";
 import { DateRangeFields } from "./DateRangeFields";
 import { useLogAnalyzerContext } from "./LogAnalyzerContext";
 

@@ -1,5 +1,6 @@
 import type { SkillDefinition } from "../../skillDefinition.js";
 import { ToolGroup } from "../../toolGroup.js";
+import { formatToolNames } from "../formatToolNames.js";
 import { eventsReference } from "./eventsReference.js";
 import { fleetReference } from "./fleetReference.js";
 import { silcAndSincomeReference } from "./silcAndSincomeReference.js";
@@ -26,6 +27,7 @@ SAM (Sinister Administration Module) is the internal tooling, ERP and CRM of our
 - **SILC**: the internal currency of the organization. Members earn it, for example with tasks, and SINcome turns it into aUEC, the money of Star Citizen.
 - **Notifications**: SAM notifies members in the app and with web push, for example about new events, tasks or roles. The notification center of the app (the bell) has an inbox and an archive; \`list_my_notifications\` and \`update_notification\` read and change them. Each user can switch off web push per kind and the automatic opening of the inbox on \`/app/account/notifications\`.
 - **System log**: the changes and each call of a read tool of this server write an entry to the system log (audit log).
+- **Game patches**: the releases of the patches of Star Citizen on the LIVE servers, with the version, an optional name, the release time and a wipe mark. The statistics dashboard and the aUEC Wallet show them. The web app has no page to change them. Tools: ${formatToolNames(ToolGroup.GamePatches)}; the writes need \`gamePatch;manage\`.
 
 ## Apps
 
@@ -50,7 +52,8 @@ The paths are on the host of this MCP server. \`/app/apps\` lists all apps of th
 | Changelog | \`/app/changelog\` | The changes of SAM | ${ToolGroup.Changelog} |
 | System Log | \`/app/system-log\` | The audit log of all actions. It may show personal or sensitive data. | ${ToolGroup.SystemLog} |
 | Statistiken | \`/app/statistics\` | Daily statistics of the organization and of the use of SAM, for example the fleet, the roles and the logins | ${ToolGroup.Statistics} |
-| Log Analyzer | \`/app/tools/log-analyzer\` | Finds events in the Game.log of Star Citizen. The browser runtime of the Remote Control Program reads the log, and the sharing popover in the top bar shares the entries live with other citizens, roles or everyone (grants). Each user of the Log Analyzer sees the uploaded entries that are older than 2 hours. Needs \`logAnalyzer;read\` and \`remoteControlProgram;use\`. | – |
+| Log Analyzer | \`/app/tools/log-analyzer\` | Finds events in the Game.log of Star Citizen. A runtime of the Remote Control Program reads the log, and the owner shares the entries in the sharing popover of the top bar (grants). The owner sees all own entries. Other users see the entries of an owner only with a grant of the owner: a live grant gives the last 8 hours, a history grant the older entries. Needs \`logAnalyzer;read\` and \`remoteControlProgram;use\`. | – |
+| aUEC Wallet | \`/app/auec-wallet\` | The history of the aUEC balance of a citizen in Star Citizen: a graph with time ranges and zoom, the revenue, the expenses and the profit against the previous range, each game environment (for example LIVE or PTU) separately, the LIVE patches as marks, and the log entries about aUEC. The desktop companion of the Remote Control Program supplies the balance. The owner sees all own data. Other users need grants of the owner, like in the Log Analyzer: on "Kontostand" for the balance, and on "Game Logs" for the log entries. Needs \`remoteControlProgram;use\`. | – |
 | Account | \`/app/account\` | Profile (time zone, birthday), notification settings, seasonal themes and sessions | – |
 | KI-Agenten | \`/app/ai-agents\` | Connect AI clients via MCP, and download the Claude plugin and the skills of this server | – |
 | Uploads | \`/app/uploads\` | The own file uploads, and all uploads with \`upload;manage\` | – |

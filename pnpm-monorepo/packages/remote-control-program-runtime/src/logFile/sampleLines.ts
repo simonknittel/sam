@@ -102,6 +102,20 @@ export const SAMPLE_LINES: Record<LogAnalyzerEntryType, string> = {
     '<2026-02-06T17:57:09.982Z> [Notice] <SHUDEvent_OnNotification> Added notification "Friend Added\r\n<2026-02-06T17:57:09.982Z> Testfriend: " [59] to queue. New queue size: 1, MissionId: [00000000-0000-0000-0000-000000000000], ObjectiveId: [] [Team_CoreGameplayFeatures][Missions][Comms]',
   [LogAnalyzerEntryType.VehicleDestroyed]:
     "<2026-11-17T15:21:23.898Z> [Notice] <Vehicle Destroyed> Vehicle 'ANVL_Asgard_932957595142' [932957595142] class 'ANVL_Asgard' (owner player [200123456789], driver [0]) destroyed: reason [Collision] level [0] -> [2] flags [4066] killer 'Testpilot' [200123456789] authority [0] [Team_CGP4][Vehicle]",
+  [LogAnalyzerEntryType.ShopFlowResponse]:
+    "<2026-11-29T17:10:06.638Z> [Notice] <CEntityComponentShopUIProvider::RmShopFlowResponse> Received ShopFlowResponse - playerId[200123456789] shopId[783648035105] shopName[SCShop_CargoOfficePyroStation] kioskId[783648035110] kioskState[BuyRequestProcessing] result[Success] type[Buying] [Team_CoreGameplayFeatures][Shops][UI]",
+  [LogAnalyzerEntryType.TransactionCompleteNotification]:
+    '<2026-05-17T16:22:32.769Z> [Notice] <SHUDEvent_OnNotification> Added notification "Transaction Complete: " [83] to queue. New queue size: 1, MissionId: [00000000-0000-0000-0000-000000000000], ObjectiveId: [] [Team_CoreGameplayFeatures][Missions][Comms]',
+  [LogAnalyzerEntryType.RefuelRequestNotification]:
+    '<2026-05-21T17:49:33.979Z> [Notice] <SHUDEvent_OnNotification> Added notification "Refuel Request Accepted: <= UNINITIALIZED =>" [60] to queue. New queue size: 1, MissionId: [00000000-0000-0000-0000-000000000000], ObjectiveId: [] [Team_CoreGameplayFeatures][Missions][Comms]',
+  [LogAnalyzerEntryType.RefineryRequest]:
+    "<2026-11-14T14:37:13.970Z> [Notice] <CEntityComponentMiningShopUIProvider::OnRefineryRequest> Sending SShopRefineryRequest - playerId[200123456789] shopId[783648035105] shopName[SCShop_Levski_Refinery_OreSales] kioskId[783648035110] request[] currencyType[UEC] [Team_CoreGameplayFeatures][Shops][UI]",
+  [LogAnalyzerEntryType.RefineryWorkOrderCompletedNotification]:
+    '<2026-11-15T11:51:10.750Z> [Notice] <SHUDEvent_OnNotification> Added notification "A Refinery Work Order has been Completed at Levski: " [1] to queue. New queue size: 2, MissionId: [00000000-0000-0000-0000-000000000000], ObjectiveId: [] [Team_CoreGameplayFeatures][Missions][Comms]',
+  [LogAnalyzerEntryType.InsuranceClaimRequest]:
+    "<2026-02-06T21:26:20.931Z> [Notice] <CWallet::ProcessClaimToNextStep> New Insurance Claim Request - entitlementURN: urn:sc:entitygraph:ltp:geid:1234567890123, requestId : 2 [Team_GameServices][Transaction]",
+  [LogAnalyzerEntryType.InsuranceExpediteFailed]:
+    "<2026-02-28T09:23:45.459Z> [Error] <CEntityComponentShipInsuranceProvider::HandleComponentEvent::<lambda_1>::operator ()> [EXPEDIT FAILED] ShipSelectorKiosk_ShipsOnly_RestStop-007 [9475920085087] - PayExpeditedProcessingFee failed: InvalidClaimStateChange - ATC: ATC_DataManager-001 [9475916900940], ATC Location: RR_HUR_LEO [308639451] [Team_MissionFeatures][ASOP]",
 };
 
 /** The end of a log file of a session which crashed, as the game writes it. */

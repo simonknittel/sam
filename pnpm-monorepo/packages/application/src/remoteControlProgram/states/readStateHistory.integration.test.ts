@@ -1,9 +1,9 @@
 import { prisma } from "@sam-monorepo/database";
 import {
   CapabilityId,
-  CONNECTOR_CATALOG,
-  ConnectorId,
   LIVE_WINDOW_HOURS,
+  PLAYER_VITALS_CAPABILITY,
+  SHIP_STATUS_CAPABILITY,
   WALLET_BALANCE_CAPABILITY,
 } from "@sam-monorepo/domain";
 import { beforeEach, expect, test } from "vitest";
@@ -17,11 +17,17 @@ import {
   createClearedCitizen,
   createHistoryGrantRow,
   createShareGrantRow,
+  createStateHistoryRowContext,
+  createWalletBalanceHistoryRow,
+  createWalletBalanceHistoryRowData,
   DAY_MILLISECONDS,
   getTimeBeforeNow,
   HOUR_MILLISECONDS,
   MINUTE_MILLISECONDS,
+  PLAYER_VITALS_VALUE,
+  SHIP_STATUS_VALUE,
   toCitizenGrantee,
+  TURRET_SHIP_STATUS_VALUE,
   TWO_HOURS_AGO,
 } from "../../../test/remoteControlProgram.js";
 import { ForbiddenError } from "../../errors.js";
@@ -32,8 +38,6 @@ import {
   readStateHistoryInputSchema,
 } from "./readStateHistory.js";
 import { createStateHistoryRow } from "./stateHistory.js";
-
-const RUNTIME_ID = "3f2b1c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
 
 /** The permissions of a viewer of a later consumer of the history, and of an owner */
 const STATE_PERMISSIONS = ["login;manage", "remoteControlProgram;use"];
@@ -47,32 +51,6 @@ const LIVE_OBSERVED_AT = getTimeBeforeNow(HOUR_MILLISECONDS);
 beforeEach(async () => {
   await truncateAllTables();
 });
-
-const createRowContext = (ownerId: string, observedAt: Date) => ({
-  ownerId,
-  runtimeId: RUNTIME_ID,
-  connectorId: ConnectorId.Grpc,
-  connectorVersion: CONNECTOR_CATALOG[ConnectorId.Grpc].version,
-  gameEnvironment: "LIVE",
-  gameBuild: null,
-  observedAt,
-  receivedAt: observedAt,
-});
-
-const createWalletBalanceRow = (
-  ownerId: string,
-  observedAt: Date,
-  balance = 3_000_000_000,
-) =>
-  createStateHistoryRow(
-    prisma,
-    {
-      capability_id: CapabilityId.WalletBalance,
-      capability_version: WALLET_BALANCE_CAPABILITY.version,
-      value: { balance },
-    },
-    createRowContext(ownerId, observedAt),
-  );
 
 const readWalletBalanceHistory = (
   actor: Awaited<ReturnType<typeof createCitizenActor>>,
@@ -107,13 +85,13 @@ test("gives the raw rows of the own history, the live window of the live grants 
     undefined,
     [CapabilityId.WalletBalance],
   );
-  await createWalletBalanceRow(
+  await createWalletBalanceHistoryRow(
     viewerId,
     getTimeBeforeNow(3 * DAY_MILLISECONDS),
   );
   for (const owner of [liveOwner, historyOwner, ownerWithoutGrant]) {
-    await createWalletBalanceRow(owner!.id, HISTORY_OBSERVED_AT);
-    await createWalletBalanceRow(owner!.id, LIVE_OBSERVED_AT);
+    await createWalletBalanceHistoryRow(owner!.id, HISTORY_OBSERVED_AT);
+    await createWalletBalanceHistoryRow(owner!.id, LIVE_OBSERVED_AT);
   }
 
   const history = await readWalletBalanceHistory(viewer);
@@ -125,7 +103,7 @@ test("gives the raw rows of the own history, the live window of the live grants 
       [historyOwner!.id, HISTORY_OBSERVED_AT],
       [liveOwner!.id, LIVE_OBSERVED_AT],
     ].map(([ownerId, observedAt]) => ({
-      ...createRowContext(ownerId as string, observedAt as Date),
+      ...createStateHistoryRowContext(ownerId as string, observedAt as Date),
       id: expect.any(String),
       capabilityVersion: WALLET_BALANCE_CAPABILITY.version,
       balance: 3_000_000_000n,
@@ -163,14 +141,12 @@ test("gives the rows page by page", async () => {
   await prisma.remoteControlProgramWalletBalanceHistory.createMany({
     data: Array.from(
       { length: MAXIMUM_STATE_HISTORY_ROWS_PER_READ + 1 },
-      (_, index) => ({
-        ...createRowContext(
+      (_, index) =>
+        createWalletBalanceHistoryRowData(
           viewer.citizen!.id,
           new Date(firstObservedAt.getTime() + index * MINUTE_MILLISECONDS),
+          { balance: index },
         ),
-        capabilityVersion: WALLET_BALANCE_CAPABILITY.version,
-        balance: BigInt(index),
-      }),
     ),
   });
 
@@ -185,4 +161,208 @@ test("gives the rows page by page", async () => {
     rows: [{ balance: BigInt(MAXIMUM_STATE_HISTORY_ROWS_PER_READ) }],
     nextPageCursor: null,
   });
+});
+
+test("gives only the changes of each owner and game environment, and compares only with the visible rows", async () => {
+  const owner = await createCitizenActor("owner", STATE_PERMISSIONS);
+  const ownerId = owner.citizen!.id;
+  const historyViewer = await createCitizenActor(
+    "historyViewer",
+    STATE_PERMISSIONS,
+  );
+  const liveViewer = await createCitizenActor("liveViewer", STATE_PERMISSIONS);
+  const historyGrant = await createHistoryGrantRow(
+    ownerId,
+    toCitizenGrantee(historyViewer.citizen!.id),
+    undefined,
+    [CapabilityId.WalletBalance],
+  );
+  for (const viewer of [historyViewer, liveViewer])
+    await createShareGrantRow(
+      ownerId,
+      toCitizenGrantee(viewer.citizen!.id),
+      { startsAt: TWO_HOURS_AGO },
+      [CapabilityId.WalletBalance],
+    );
+
+  // The rows before the live window are older data. The row of 5 hours ago is in the live window, but before the live grants.
+  const rowNames = new Map<string, string>();
+  for (const [name, hoursAgo, balance, gameEnvironment] of [
+    ["live100", 12, 100, "LIVE"],
+    ["live100Again", 11, 100, "LIVE"],
+    ["ptu100", 10, 100, "PTU"],
+    ["unknown100", 9.75, 100, null],
+    ["live200", 9.5, 200, "LIVE"],
+    ["hiddenLive300", 5, 300, "LIVE"],
+    ["live200AfterHidden", 1, 200, "LIVE"],
+    ["live200Again", 0.5, 200, "LIVE"],
+    ["ptu100Again", 0.25, 100, "PTU"],
+  ] as const) {
+    const { id } = await createWalletBalanceHistoryRow(
+      ownerId,
+      getTimeBeforeNow(hoursAgo * HOUR_MILLISECONDS),
+      { balance, gameEnvironment },
+    );
+    rowNames.set(id, name);
+  }
+  const readRowNames = async (
+    viewer: typeof owner,
+    input: Record<string, unknown>,
+  ) =>
+    (await readWalletBalanceHistory(viewer, input)).rows.map((row) =>
+      rowNames.get(row.id),
+    );
+
+  await expect(readRowNames(owner, { changes_only: true })).resolves.toEqual([
+    "live100",
+    "ptu100",
+    "unknown100",
+    "live200",
+    "hiddenLive300",
+    "live200AfterHidden",
+  ]);
+  await expect(
+    readRowNames(owner, { game_environment: "PTU" }),
+  ).resolves.toEqual(["ptu100", "ptu100Again"]);
+  await expect(
+    readRowNames(owner, { game_environment: null }),
+  ).resolves.toEqual(["unknown100"]);
+
+  // The hidden row does not count, thus the next row is no change
+  await expect(
+    readRowNames(historyViewer, { changes_only: true }),
+  ).resolves.toEqual(["live100", "ptu100", "unknown100", "live200"]);
+  await expect(
+    readRowNames(historyViewer, {
+      changes_only: true,
+      game_environment: "LIVE",
+    }),
+  ).resolves.toEqual(["live100", "live200"]);
+  await expect(
+    readRowNames(historyViewer, { changes_only: true, game_environment: null }),
+  ).resolves.toEqual(["unknown100"]);
+  // The first row of the time window is always a change
+  await expect(
+    readRowNames(historyViewer, {
+      changes_only: true,
+      start: getTimeBeforeNow(11.5 * HOUR_MILLISECONDS),
+    }),
+  ).resolves.toEqual(["live100Again", "ptu100", "unknown100", "live200"]);
+
+  await expect(
+    readRowNames(liveViewer, { game_environment: "LIVE" }),
+  ).resolves.toEqual(["live200AfterHidden", "live200Again"]);
+  await expect(
+    readRowNames(liveViewer, { changes_only: true }),
+  ).resolves.toEqual(["live200AfterHidden", "ptu100Again"]);
+
+  await prisma.shareGrant.update({
+    where: { id: historyGrant.id },
+    data: { revokedAt: getTimeBeforeNow(MINUTE_MILLISECONDS) },
+  });
+  await expect(
+    readRowNames(historyViewer, { changes_only: true }),
+  ).resolves.toEqual(["live200AfterHidden", "ptu100Again"]);
+});
+
+test("gives the same changes for each size of the pages", async () => {
+  const owner = await createCitizenActor("owner", STATE_PERMISSIONS);
+  const firstObservedAt = getTimeBeforeNow(DAY_MILLISECONDS);
+  // Each balance has two rows, thus the first page ends before a row without a change
+  await prisma.remoteControlProgramWalletBalanceHistory.createMany({
+    data: Array.from(
+      { length: 2 * MAXIMUM_STATE_HISTORY_ROWS_PER_READ + 1 },
+      (_, index) =>
+        createWalletBalanceHistoryRowData(
+          owner.citizen!.id,
+          new Date(firstObservedAt.getTime() + index * MINUTE_MILLISECONDS),
+          { balance: Math.floor(index / 2) },
+        ),
+    ),
+  });
+
+  const firstPage = await readWalletBalanceHistory(owner, {
+    changes_only: true,
+  });
+  expect(firstPage.rows).toHaveLength(MAXIMUM_STATE_HISTORY_ROWS_PER_READ);
+  expect(firstPage.nextPageCursor).not.toBeNull();
+  const secondPage = await readWalletBalanceHistory(owner, {
+    changes_only: true,
+    page_cursor: firstPage.nextPageCursor,
+  });
+  expect(secondPage.nextPageCursor).toBeNull();
+
+  expect([...firstPage.rows, ...secondPage.rows]).toMatchObject(
+    Array.from(
+      { length: MAXIMUM_STATE_HISTORY_ROWS_PER_READ + 1 },
+      (_, index) => ({ balance: BigInt(index) }),
+    ),
+  );
+});
+
+test("compares all value columns of each state capability", async () => {
+  const owner = await createCitizenActor("owner", STATE_PERMISSIONS);
+  const ownerId = owner.citizen!.id;
+  const readChangedRows = (capabilityId: CapabilityId) =>
+    readStateHistory(
+      createTestApplicationContext().context,
+      owner,
+      readStateHistoryInputSchema.parse({
+        capability_id: capabilityId,
+        changes_only: true,
+      }),
+    );
+
+  // A first row without a vehicle has no value in the vehicle columns, like the missing previous row
+  const shipStatusValues = [
+    { vehicle: null },
+    { vehicle: null },
+    SHIP_STATUS_VALUE,
+    SHIP_STATUS_VALUE,
+    TURRET_SHIP_STATUS_VALUE,
+  ];
+  const playerVitalsValues = [
+    PLAYER_VITALS_VALUE,
+    PLAYER_VITALS_VALUE,
+    { ...PLAYER_VITALS_VALUE, heart_rate: 73 },
+  ];
+  for (const [index, value] of shipStatusValues.entries())
+    await createStateHistoryRow(
+      prisma,
+      {
+        capability_id: CapabilityId.ShipStatus,
+        capability_version: SHIP_STATUS_CAPABILITY.version,
+        value,
+      },
+      createStateHistoryRowContext(
+        ownerId,
+        getTimeBeforeNow((10 - index) * MINUTE_MILLISECONDS),
+      ),
+    );
+  for (const [index, value] of playerVitalsValues.entries())
+    await createStateHistoryRow(
+      prisma,
+      {
+        capability_id: CapabilityId.PlayerVitals,
+        capability_version: PLAYER_VITALS_CAPABILITY.version,
+        value,
+      },
+      createStateHistoryRowContext(
+        ownerId,
+        getTimeBeforeNow((10 - index) * MINUTE_MILLISECONDS),
+      ),
+    );
+
+  await expect(readChangedRows(CapabilityId.ShipStatus)).resolves.toMatchObject(
+    {
+      rows: [
+        { vehicleClassName: null, vehicleSpeed: null },
+        { vehicleClassName: "AEGS_Tiburon", vehicleSpeed: 975 },
+        { vehicleClassName: "AEGS_Tiburon", vehicleSpeed: 0 },
+      ],
+    },
+  );
+  await expect(
+    readChangedRows(CapabilityId.PlayerVitals),
+  ).resolves.toMatchObject({ rows: [{ heartRate: 72 }, { heartRate: 73 }] });
 });

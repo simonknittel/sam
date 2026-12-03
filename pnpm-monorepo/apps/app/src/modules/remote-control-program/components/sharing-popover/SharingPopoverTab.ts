@@ -55,3 +55,9 @@ export const BROWSER_RUNTIME_LOCATION: SharingPopoverRuntimeLocation = {
   tab: SharingPopoverTab.Runtimes,
   runtimeTab: SharingPopoverRuntimeTab.Browser,
 };
+
+/** The sub-tab of the desktop companion */
+export const DESKTOP_COMPANION_LOCATION: SharingPopoverRuntimeLocation = {
+  tab: SharingPopoverTab.Runtimes,
+  runtimeTab: SharingPopoverRuntimeTab.DesktopCompanion,
+};

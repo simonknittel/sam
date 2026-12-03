@@ -1,4 +1,3 @@
-import type { Prisma } from "@sam-monorepo/database/client";
 import {
   getVisibleTimeRanges,
   type EffectiveReadAccess,
@@ -11,10 +10,19 @@ export interface TimeWindow {
   readonly end?: Date | undefined;
 }
 
+/**
+ * The times of a filter, also a Prisma `DateTimeFilter`. The start belongs to
+ * the range, the end does not. Without a side: no limit.
+ */
+export interface VisibleTime {
+  readonly gte: Date | undefined;
+  readonly lt: Date | undefined;
+}
+
 /** The owners whose data of this time the viewer can read */
 export interface VisibleTimeFilter {
   readonly ownerCitizenIds: string[];
-  readonly time: Prisma.DateTimeFilter;
+  readonly time: VisibleTime;
 }
 
 /** Null is no limit */
@@ -35,7 +43,7 @@ const getEarlierEnd = (first: Date | null, second: Date | null) => {
 const createTimeFilter = (
   range: VisibleTimeRange,
   window: TimeWindow,
-): Prisma.DateTimeFilter | null => {
+): VisibleTime | null => {
   const start = getLaterStart(range.start, window.start ?? null);
   const end = getEarlierEnd(range.end, window.end ?? null);
   if (start !== null && end !== null && start >= end) return null;

@@ -32,6 +32,7 @@ import {
   FaFileArrowUp,
   FaScaleBalanced,
   FaTableList,
+  FaWallet,
 } from "react-icons/fa6";
 import { IoDocuments } from "react-icons/io5";
 import { MdEvent, MdTaskAlt, MdWorkspaces } from "react-icons/md";
@@ -135,6 +136,7 @@ export const List = () => {
     profitDistributionCycleRead,
     iamRead,
     careerRead,
+    auecWallet: canUseRemoteControlProgram,
     /** The Log Analyzer also needs the Remote Control Program (its decision 24) */
     logAnalyzerRead: logAnalyzerRead && canUseRemoteControlProgram,
     silcRead,
@@ -173,6 +175,15 @@ export const List = () => {
       icon: <AiFillAppstore />,
       type: MenuItemType.Link,
       href: "/app/apps",
+    },
+    {
+      id: "auec-wallet",
+      label: "aUEC Wallet",
+      keywords: ["Kontostand", "Geld", "Einnahmen", "Ausgaben"],
+      icon: <FaWallet />,
+      type: MenuItemType.Link,
+      href: "/app/auec-wallet",
+      authKey: "auecWallet",
     },
     {
       id: "avatar-creator",
