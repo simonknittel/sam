@@ -703,17 +703,16 @@ test("refuses a content that the protocol does not accept and a connector that t
       input: { ...input, content: { ...input.content, frames: [] } },
       errorCode: AcknowledgementErrorCode.MessageNotValid,
     },
-    {
-      // A newer version of the connector than the catalog knows
-      input: {
-        ...input,
-        content: {
-          ...input.content,
-          connector_version: GRPC_CONNECTOR.version + 1,
+    // A version of the connector that the catalog does not have
+    ...[GRPC_CONNECTOR.version - 1, GRPC_CONNECTOR.version + 1].map(
+      (connectorVersion) => ({
+        input: {
+          ...input,
+          content: { ...input.content, connector_version: connectorVersion },
         },
-      },
-      errorCode: AcknowledgementErrorCode.MessageNotValid,
-    },
+        errorCode: AcknowledgementErrorCode.MessageNotValid,
+      }),
+    ),
     {
       // No `announce` before the upload
       input: { ...input, announcement: null },

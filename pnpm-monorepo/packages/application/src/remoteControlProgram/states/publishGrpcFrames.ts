@@ -46,9 +46,9 @@ export type PublishGrpcFramesInput = z.output<
 
 /**
  * The error codes of the `ack` of a refused message. `message_not_valid`:
- * the content does not match the schema of the protocol, or the relay does
- * not know the version of the connector. `capability_not_announced`: the
- * announcement does not contain the gRPC connector with the version.
+ * the content does not match the schema of the protocol, or the version of
+ * the connector is not the version of the catalog. `capability_not_announced`:
+ * the announcement does not contain the gRPC connector with the version.
  */
 export type GrpcFramesRefusal =
   | AcknowledgementErrorCode.MessageNotValid
@@ -114,7 +114,7 @@ const findContentProblem = (
   content: GrpcFramesContent,
   announcement: PublishGrpcFramesInput["announcement"],
 ): GrpcFramesRefusal | null => {
-  if (content.connector_version > GRPC_CONNECTOR.version)
+  if (content.connector_version !== GRPC_CONNECTOR.version)
     return AcknowledgementErrorCode.MessageNotValid;
 
   return announcement !== null &&
