@@ -665,7 +665,7 @@
       }
     },
     {
-      "description": "state_values with the three states of the gRPC connector, seated in a powered ship in space",
+      "description": "state_values of a desktop companion of protocol version 3: the schema reads no field of the content, and the relay stores no value of it",
       "direction": "up",
       "valid": true,
       "message": {
@@ -756,331 +756,225 @@
       }
     },
     {
-      "description": "state_values of the capability version 1 of player_vitals: the relay accepts only version 2",
-      "direction": "up",
-      "valid": false,
-      "message": {
-        "type": "state_values",
-        "id": "9b1f3a52-6c1d-4e8a-9f2b-3d4c5e6f7a88",
-        "protocol_version": 3,
-        "content": {
-          "connector_id": "grpc",
-          "connector_version": 1,
-          "values": [
-            {
-              "capability_id": "player_vitals",
-              "capability_version": 1,
-              "observed_at": "2026-11-29T09:52:10.250Z",
-              "game_environment": "LIVE",
-              "game_build": null,
-              "value": {
-                "health": {
-                  "current": 99.85,
-                  "maximum": 100
-                },
-                "oxygen": {
-                  "current": 1,
-                  "maximum": 1
-                },
-                "hunger": {
-                  "current": 100,
-                  "maximum": 100
-                },
-                "thirst": {
-                  "current": 73.69,
-                  "maximum": 100
-                },
-                "body_temperature": 36.5,
-                "heart_rate": 60.18,
-                "gravity": 1,
-                "pressure": 1,
-                "locomotion": 3,
-                "crew_role": 1,
-                "seat_name": "AEGS_Tiburon_SeatDashboard_Pilot",
-                "outside_temperature": 21,
-                "has_breathable_air": true
-              }
-            }
-          ]
-        }
-      }
-    },
-    {
-      "description": "state_values on foot without a vehicle: the seat is null, and ship_status has no vehicle",
+      "description": "grpc_frames with two frames and the game context",
       "direction": "up",
       "valid": true,
       "message": {
-        "type": "state_values",
-        "id": "9b1f3a52-6c1d-4e8a-9f2b-3d4c5e6f7a82",
-        "protocol_version": 3,
+        "type": "grpc_frames",
+        "id": "4d2e8f61-3b7a-4c9d-8e1f-5a6b7c8d9e01",
+        "protocol_version": 4,
         "content": {
           "connector_id": "grpc",
-          "connector_version": 2,
-          "values": [
+          "connector_version": 3,
+          "game_environment": "LIVE",
+          "game_build": "13220821",
+          "game_version": "4.10.201.48085",
+          "frames": [
             {
-              "capability_id": "player_vitals",
-              "capability_version": 2,
               "observed_at": "2026-11-29T09:52:10.250Z",
-              "game_environment": "LIVE",
-              "game_build": null,
-              "value": {
-                "health": {
-                  "current": 99.85,
-                  "maximum": 100
-                },
-                "oxygen": {
-                  "current": 1,
-                  "maximum": 1
-                },
-                "hunger": {
-                  "current": 100,
-                  "maximum": 100
-                },
-                "thirst": {
-                  "current": 73.69,
-                  "maximum": 100
-                },
-                "body_temperature": 36.5,
-                "heart_rate": 60.18,
-                "gravity": 1,
-                "pressure": 1,
-                "locomotion": 1,
-                "crew_role": 0,
-                "seat_name": null,
-                "outside_temperature": 21,
-                "has_breathable_air": true
-              }
+              "bytes": "Gt0BEtoBChlBRUdTX1RpYnVyb25fOTQyMzg5MjMzMjA5EgxBRUdTX1RpYnVyb24gASgBOhQIARABGAEgASgCMAI4AUABSAFQAUKEAQoGCAEQAxgDEkcKBAgBEAESBAgBEAEaBAgBEAEiACoAMAE6AEICCAFKAggBUgQIARABWgQIARABYAFoAXABeAGCAQQIARABiAEBkgEECAEQARoxDQepezUVeQFwPyIFFUXxikAqBR0AAIA/Nf//f389FjMHQUUCqXs1TVGZmT9VEzvFOUoOCAEQARgBIAE4AUABSAEiPwoGGAEwAUABIikKI0hSU1RfTGFzZXJCZWFtX1RpYnVyb25fOTQyMzg5MjMzMzgwEAEgASoECAEQMioECAIQGDKQAQpLCgoNAOXHQhUAAMhCEgoNAACAPxUAAIA/GgoNAADIQhUAAMhCIgoNmmKTQhUAAMhCKgoNAAASQhUAAMhCPe2ubEJFMguAP00kAIA/EjgIAxABGi1BRUdTX1RpYnVyb25fU2VhdERhc2hib2FyZF9QaWxvdF85NDIzODkyMzMyNzgg2qyvAhoHDRgAqEEYAQ=="
             },
             {
-              "capability_id": "ship_status",
-              "capability_version": 2,
-              "observed_at": "2026-11-29T09:52:10.250Z",
-              "game_environment": "LIVE",
-              "game_build": null,
-              "value": {
-                "vehicle": null
-              }
+              "observed_at": "2026-11-29T09:52:10.312Z",
+              "bytes": "GtcBEtQBChlBRUdTX1RpYnVyb25fOTQyMzg5MjMzMjA5EgxBRUdTX1RpYnVyb24gAToUCAEQBBgBIAIoAjABOAFAAUgBUAFChAEKBBABGAMSRwoECAEQARIECAEQARoECAEQASIAKgAwAToAQgIIAUoCCAFSBAgBEAFaBAgBEAFgAWgBcAF4AYIBBAgBEAGIAQGSAQQIARABGjMNIadzRBVN8ms/IgoNvxf5PxX4Xt9AKgcdtocQPiABNf//f389//9/f02gUgQ7VQGc50JKCggBEAEYASABOAEiPwoGGAEwAUABIikKI0hSU1RfTGFzZXJCZWFtX1RpYnVyb25fOTQyMzg5MjMzMzgwEAEgASoECAEQJioECAIQEjKQAQpLCgoNAOXHQhUAAMhCEgoNAACAPxUAAIA/GgoNAADIQhUAAMhCIgoNmmKTQhUAAMhCKgoNAAASQhUAAMhCPWi4bUJFMguAP00kAIA/EjgIAxABGi1BRUdTX1RpYnVyb25fU2VhdERhc2hib2FyZF9QaWxvdF85NDIzODkyMzMyNzgg2qyvAhoHDRgAqEEYAQ=="
             }
           ]
         }
       }
     },
     {
-      "description": "state_values with the same capability two times",
+      "description": "grpc_frames without a game environment, a game build and a game version: the relay stores the newest frame and derives no states",
       "direction": "up",
-      "valid": false,
+      "valid": true,
       "message": {
-        "type": "state_values",
-        "id": "9b1f3a52-6c1d-4e8a-9f2b-3d4c5e6f7a83",
-        "protocol_version": 3,
+        "type": "grpc_frames",
+        "id": "4d2e8f61-3b7a-4c9d-8e1f-5a6b7c8d9e02",
+        "protocol_version": 4,
         "content": {
           "connector_id": "grpc",
-          "connector_version": 2,
-          "values": [
+          "connector_version": 3,
+          "game_environment": null,
+          "game_build": null,
+          "game_version": null,
+          "frames": [
             {
-              "capability_id": "player_vitals",
-              "capability_version": 2,
               "observed_at": "2026-11-29T09:52:10.250Z",
-              "game_environment": "LIVE",
-              "game_build": null,
-              "value": {
-                "health": {
-                  "current": 99.85,
-                  "maximum": 100
-                },
-                "oxygen": {
-                  "current": 1,
-                  "maximum": 1
-                },
-                "hunger": {
-                  "current": 100,
-                  "maximum": 100
-                },
-                "thirst": {
-                  "current": 73.69,
-                  "maximum": 100
-                },
-                "body_temperature": 36.5,
-                "heart_rate": 60.18,
-                "gravity": 1,
-                "pressure": 1,
-                "locomotion": 3,
-                "crew_role": 1,
-                "seat_name": "AEGS_Tiburon_SeatDashboard_Pilot_942389233278",
-                "outside_temperature": 21,
-                "has_breathable_air": true
-              }
+              "bytes": "Gt0BEtoBChlBRUdTX1RpYnVyb25fOTQyMzg5MjMzMjA5EgxBRUdTX1RpYnVyb24gASgBOhQIARABGAEgASgCMAI4AUABSAFQAUKEAQoGCAEQAxgDEkcKBAgBEAESBAgBEAEaBAgBEAEiACoAMAE6AEICCAFKAggBUgQIARABWgQIARABYAFoAXABeAGCAQQIARABiAEBkgEECAEQARoxDQepezUVeQFwPyIFFUXxikAqBR0AAIA/Nf//f389FjMHQUUCqXs1TVGZmT9VEzvFOUoOCAEQARgBIAE4AUABSAEiPwoGGAEwAUABIikKI0hSU1RfTGFzZXJCZWFtX1RpYnVyb25fOTQyMzg5MjMzMzgwEAEgASoECAEQMioECAIQGDKQAQpLCgoNAOXHQhUAAMhCEgoNAACAPxUAAIA/GgoNAADIQhUAAMhCIgoNmmKTQhUAAMhCKgoNAAASQhUAAMhCPe2ubEJFMguAP00kAIA/EjgIAxABGi1BRUdTX1RpYnVyb25fU2VhdERhc2hib2FyZF9QaWxvdF85NDIzODkyMzMyNzgg2qyvAhoHDRgAqEEYAQ=="
             },
             {
-              "capability_id": "player_vitals",
-              "capability_version": 2,
-              "observed_at": "2026-11-29T09:52:10.250Z",
-              "game_environment": "LIVE",
-              "game_build": null,
-              "value": {
-                "health": {
-                  "current": 99.85,
-                  "maximum": 100
-                },
-                "oxygen": {
-                  "current": 1,
-                  "maximum": 1
-                },
-                "hunger": {
-                  "current": 100,
-                  "maximum": 100
-                },
-                "thirst": {
-                  "current": 73.69,
-                  "maximum": 100
-                },
-                "body_temperature": 36.5,
-                "heart_rate": 60.18,
-                "gravity": 1,
-                "pressure": 1,
-                "locomotion": 3,
-                "crew_role": 1,
-                "seat_name": "AEGS_Tiburon_SeatDashboard_Pilot_942389233278",
-                "outside_temperature": 21,
-                "has_breathable_air": true
-              }
+              "observed_at": "2026-11-29T09:52:10.312Z",
+              "bytes": "GtcBEtQBChlBRUdTX1RpYnVyb25fOTQyMzg5MjMzMjA5EgxBRUdTX1RpYnVyb24gAToUCAEQBBgBIAIoAjABOAFAAUgBUAFChAEKBBABGAMSRwoECAEQARIECAEQARoECAEQASIAKgAwAToAQgIIAUoCCAFSBAgBEAFaBAgBEAFgAWgBcAF4AYIBBAgBEAGIAQGSAQQIARABGjMNIadzRBVN8ms/IgoNvxf5PxX4Xt9AKgcdtocQPiABNf//f389//9/f02gUgQ7VQGc50JKCggBEAEYASABOAEiPwoGGAEwAUABIikKI0hSU1RfTGFzZXJCZWFtX1RpYnVyb25fOTQyMzg5MjMzMzgwEAEgASoECAEQJioECAIQEjKQAQpLCgoNAOXHQhUAAMhCEgoNAACAPxUAAIA/GgoNAADIQhUAAMhCIgoNmmKTQhUAAMhCKgoNAAASQhUAAMhCPWi4bUJFMguAP00kAIA/EjgIAxABGi1BRUdTX1RpYnVyb25fU2VhdERhc2hib2FyZF9QaWxvdF85NDIzODkyMzMyNzgg2qyvAhoHDRgAqEEYAQ=="
             }
           ]
         }
       }
     },
     {
-      "description": "state_values without values",
+      "description": "grpc_frames with an empty frame: a protobuf message without fields",
       "direction": "up",
-      "valid": false,
+      "valid": true,
       "message": {
-        "type": "state_values",
-        "id": "9b1f3a52-6c1d-4e8a-9f2b-3d4c5e6f7a84",
-        "protocol_version": 3,
+        "type": "grpc_frames",
+        "id": "4d2e8f61-3b7a-4c9d-8e1f-5a6b7c8d9e03",
+        "protocol_version": 4,
         "content": {
           "connector_id": "grpc",
-          "connector_version": 2,
-          "values": []
-        }
-      }
-    },
-    {
-      "description": "state_values with a health far above the range of the schema",
-      "direction": "up",
-      "valid": false,
-      "message": {
-        "type": "state_values",
-        "id": "9b1f3a52-6c1d-4e8a-9f2b-3d4c5e6f7a85",
-        "protocol_version": 3,
-        "content": {
-          "connector_id": "grpc",
-          "connector_version": 2,
-          "values": [
+          "connector_version": 3,
+          "game_environment": "LIVE",
+          "game_build": "13220821",
+          "game_version": "4.10.201.48085",
+          "frames": [
             {
-              "capability_id": "player_vitals",
-              "capability_version": 2,
               "observed_at": "2026-11-29T09:52:10.250Z",
-              "game_environment": "LIVE",
-              "game_build": null,
-              "value": {
-                "health": {
-                  "current": 1000000000.0,
-                  "maximum": 100
-                },
-                "oxygen": {
-                  "current": 1,
-                  "maximum": 1
-                },
-                "hunger": {
-                  "current": 100,
-                  "maximum": 100
-                },
-                "thirst": {
-                  "current": 73.69,
-                  "maximum": 100
-                },
-                "body_temperature": 36.5,
-                "heart_rate": 60.18,
-                "gravity": 1,
-                "pressure": 1,
-                "locomotion": 3,
-                "crew_role": 1,
-                "seat_name": "AEGS_Tiburon_SeatDashboard_Pilot_942389233278",
-                "outside_temperature": 21,
-                "has_breathable_air": true
-              }
+              "bytes": ""
             }
           ]
         }
       }
     },
     {
-      "description": "state_values with a negative wallet balance",
+      "description": "grpc_frames without frames",
       "direction": "up",
       "valid": false,
       "message": {
-        "type": "state_values",
-        "id": "9b1f3a52-6c1d-4e8a-9f2b-3d4c5e6f7a86",
-        "protocol_version": 3,
+        "type": "grpc_frames",
+        "id": "4d2e8f61-3b7a-4c9d-8e1f-5a6b7c8d9e04",
+        "protocol_version": 4,
         "content": {
           "connector_id": "grpc",
-          "connector_version": 2,
-          "values": [
+          "connector_version": 3,
+          "game_environment": "LIVE",
+          "game_build": "13220821",
+          "game_version": "4.10.201.48085",
+          "frames": []
+        }
+      }
+    },
+    {
+      "description": "grpc_frames without the field game_version: the field is necessary, also when its value is null",
+      "direction": "up",
+      "valid": false,
+      "message": {
+        "type": "grpc_frames",
+        "id": "4d2e8f61-3b7a-4c9d-8e1f-5a6b7c8d9e05",
+        "protocol_version": 4,
+        "content": {
+          "connector_id": "grpc",
+          "connector_version": 3,
+          "game_environment": "LIVE",
+          "game_build": "13220821",
+          "frames": [
             {
-              "capability_id": "wallet_balance",
-              "capability_version": 1,
               "observed_at": "2026-11-29T09:52:10.250Z",
-              "game_environment": "LIVE",
-              "game_build": null,
-              "value": {
-                "balance": -1
-              }
+              "bytes": "Gt0BEtoBChlBRUdTX1RpYnVyb25fOTQyMzg5MjMzMjA5EgxBRUdTX1RpYnVyb24gASgBOhQIARABGAEgASgCMAI4AUABSAFQAUKEAQoGCAEQAxgDEkcKBAgBEAESBAgBEAEaBAgBEAEiACoAMAE6AEICCAFKAggBUgQIARABWgQIARABYAFoAXABeAGCAQQIARABiAEBkgEECAEQARoxDQepezUVeQFwPyIFFUXxikAqBR0AAIA/Nf//f389FjMHQUUCqXs1TVGZmT9VEzvFOUoOCAEQARgBIAE4AUABSAEiPwoGGAEwAUABIikKI0hSU1RfTGFzZXJCZWFtX1RpYnVyb25fOTQyMzg5MjMzMzgwEAEgASoECAEQMioECAIQGDKQAQpLCgoNAOXHQhUAAMhCEgoNAACAPxUAAIA/GgoNAADIQhUAAMhCIgoNmmKTQhUAAMhCKgoNAAASQhUAAMhCPe2ubEJFMguAP00kAIA/EjgIAxABGi1BRUdTX1RpYnVyb25fU2VhdERhc2hib2FyZF9QaWxvdF85NDIzODkyMzMyNzgg2qyvAhoHDRgAqEEYAQ=="
+            },
+            {
+              "observed_at": "2026-11-29T09:52:10.312Z",
+              "bytes": "GtcBEtQBChlBRUdTX1RpYnVyb25fOTQyMzg5MjMzMjA5EgxBRUdTX1RpYnVyb24gAToUCAEQBBgBIAIoAjABOAFAAUgBUAFChAEKBBABGAMSRwoECAEQARIECAEQARoECAEQASIAKgAwAToAQgIIAUoCCAFSBAgBEAFaBAgBEAFgAWgBcAF4AYIBBAgBEAGIAQGSAQQIARABGjMNIadzRBVN8ms/IgoNvxf5PxX4Xt9AKgcdtocQPiABNf//f389//9/f02gUgQ7VQGc50JKCggBEAEYASABOAEiPwoGGAEwAUABIikKI0hSU1RfTGFzZXJCZWFtX1RpYnVyb25fOTQyMzg5MjMzMzgwEAEgASoECAEQJioECAIQEjKQAQpLCgoNAOXHQhUAAMhCEgoNAACAPxUAAIA/GgoNAADIQhUAAMhCIgoNmmKTQhUAAMhCKgoNAAASQhUAAMhCPWi4bUJFMguAP00kAIA/EjgIAxABGi1BRUdTX1RpYnVyb25fU2VhdERhc2hib2FyZF9QaWxvdF85NDIzODkyMzMyNzgg2qyvAhoHDRgAqEEYAQ=="
             }
           ]
         }
       }
     },
     {
-      "description": "state_values without the field altitude_above_ground: the field is necessary, also when its value is null in space",
+      "description": "grpc_frames with a game version of one part",
       "direction": "up",
       "valid": false,
       "message": {
-        "type": "state_values",
-        "id": "9b1f3a52-6c1d-4e8a-9f2b-3d4c5e6f7a87",
-        "protocol_version": 3,
+        "type": "grpc_frames",
+        "id": "4d2e8f61-3b7a-4c9d-8e1f-5a6b7c8d9e06",
+        "protocol_version": 4,
         "content": {
           "connector_id": "grpc",
-          "connector_version": 2,
-          "values": [
+          "connector_version": 3,
+          "game_environment": "LIVE",
+          "game_build": "13220821",
+          "game_version": "4",
+          "frames": [
             {
-              "capability_id": "ship_status",
-              "capability_version": 2,
               "observed_at": "2026-11-29T09:52:10.250Z",
-              "game_environment": "LIVE",
-              "game_build": null,
-              "value": {
-                "vehicle": {
-                  "name": "AEGS_Tiburon_942389233209",
-                  "class_name": "AEGS_Tiburon",
-                  "speed": 271.9,
-                  "hydrogen_fuel": 0.9292,
-                  "boost_capacity": 0.7422,
-                  "g_load": 2.09,
-                  "countermeasures": {
-                    "decoys": 50,
-                    "noise": 24
-                  },
-                  "power": {
-                    "main": true,
-                    "thrusters": true,
-                    "weapons": true,
-                    "shields": false
-                  },
-                  "has_lights_on": false,
-                  "is_decoupled": false,
-                  "master_mode_lamp": 1
-                }
-              }
+              "bytes": "Gt0BEtoBChlBRUdTX1RpYnVyb25fOTQyMzg5MjMzMjA5EgxBRUdTX1RpYnVyb24gASgBOhQIARABGAEgASgCMAI4AUABSAFQAUKEAQoGCAEQAxgDEkcKBAgBEAESBAgBEAEaBAgBEAEiACoAMAE6AEICCAFKAggBUgQIARABWgQIARABYAFoAXABeAGCAQQIARABiAEBkgEECAEQARoxDQepezUVeQFwPyIFFUXxikAqBR0AAIA/Nf//f389FjMHQUUCqXs1TVGZmT9VEzvFOUoOCAEQARgBIAE4AUABSAEiPwoGGAEwAUABIikKI0hSU1RfTGFzZXJCZWFtX1RpYnVyb25fOTQyMzg5MjMzMzgwEAEgASoECAEQMioECAIQGDKQAQpLCgoNAOXHQhUAAMhCEgoNAACAPxUAAIA/GgoNAADIQhUAAMhCIgoNmmKTQhUAAMhCKgoNAAASQhUAAMhCPe2ubEJFMguAP00kAIA/EjgIAxABGi1BRUdTX1RpYnVyb25fU2VhdERhc2hib2FyZF9QaWxvdF85NDIzODkyMzMyNzgg2qyvAhoHDRgAqEEYAQ=="
+            },
+            {
+              "observed_at": "2026-11-29T09:52:10.312Z",
+              "bytes": "GtcBEtQBChlBRUdTX1RpYnVyb25fOTQyMzg5MjMzMjA5EgxBRUdTX1RpYnVyb24gAToUCAEQBBgBIAIoAjABOAFAAUgBUAFChAEKBBABGAMSRwoECAEQARIECAEQARoECAEQASIAKgAwAToAQgIIAUoCCAFSBAgBEAFaBAgBEAFgAWgBcAF4AYIBBAgBEAGIAQGSAQQIARABGjMNIadzRBVN8ms/IgoNvxf5PxX4Xt9AKgcdtocQPiABNf//f389//9/f02gUgQ7VQGc50JKCggBEAEYASABOAEiPwoGGAEwAUABIikKI0hSU1RfTGFzZXJCZWFtX1RpYnVyb25fOTQyMzg5MjMzMzgwEAEgASoECAEQJioECAIQEjKQAQpLCgoNAOXHQhUAAMhCEgoNAACAPxUAAIA/GgoNAADIQhUAAMhCIgoNmmKTQhUAAMhCKgoNAAASQhUAAMhCPWi4bUJFMguAP00kAIA/EjgIAxABGi1BRUdTX1RpYnVyb25fU2VhdERhc2hib2FyZF9QaWxvdF85NDIzODkyMzMyNzgg2qyvAhoHDRgAqEEYAQ=="
+            }
+          ]
+        }
+      }
+    },
+    {
+      "description": "grpc_frames with the version of the launcher as the game version: the game version has only digits and dots",
+      "direction": "up",
+      "valid": false,
+      "message": {
+        "type": "grpc_frames",
+        "id": "4d2e8f61-3b7a-4c9d-8e1f-5a6b7c8d9e07",
+        "protocol_version": 4,
+        "content": {
+          "connector_id": "grpc",
+          "connector_version": 3,
+          "game_environment": "LIVE",
+          "game_build": "13220821",
+          "game_version": "4.10.3-live.13220821",
+          "frames": [
+            {
+              "observed_at": "2026-11-29T09:52:10.250Z",
+              "bytes": "Gt0BEtoBChlBRUdTX1RpYnVyb25fOTQyMzg5MjMzMjA5EgxBRUdTX1RpYnVyb24gASgBOhQIARABGAEgASgCMAI4AUABSAFQAUKEAQoGCAEQAxgDEkcKBAgBEAESBAgBEAEaBAgBEAEiACoAMAE6AEICCAFKAggBUgQIARABWgQIARABYAFoAXABeAGCAQQIARABiAEBkgEECAEQARoxDQepezUVeQFwPyIFFUXxikAqBR0AAIA/Nf//f389FjMHQUUCqXs1TVGZmT9VEzvFOUoOCAEQARgBIAE4AUABSAEiPwoGGAEwAUABIikKI0hSU1RfTGFzZXJCZWFtX1RpYnVyb25fOTQyMzg5MjMzMzgwEAEgASoECAEQMioECAIQGDKQAQpLCgoNAOXHQhUAAMhCEgoNAACAPxUAAIA/GgoNAADIQhUAAMhCIgoNmmKTQhUAAMhCKgoNAAASQhUAAMhCPe2ubEJFMguAP00kAIA/EjgIAxABGi1BRUdTX1RpYnVyb25fU2VhdERhc2hib2FyZF9QaWxvdF85NDIzODkyMzMyNzgg2qyvAhoHDRgAqEEYAQ=="
+            },
+            {
+              "observed_at": "2026-11-29T09:52:10.312Z",
+              "bytes": "GtcBEtQBChlBRUdTX1RpYnVyb25fOTQyMzg5MjMzMjA5EgxBRUdTX1RpYnVyb24gAToUCAEQBBgBIAIoAjABOAFAAUgBUAFChAEKBBABGAMSRwoECAEQARIECAEQARoECAEQASIAKgAwAToAQgIIAUoCCAFSBAgBEAFaBAgBEAFgAWgBcAF4AYIBBAgBEAGIAQGSAQQIARABGjMNIadzRBVN8ms/IgoNvxf5PxX4Xt9AKgcdtocQPiABNf//f389//9/f02gUgQ7VQGc50JKCggBEAEYASABOAEiPwoGGAEwAUABIikKI0hSU1RfTGFzZXJCZWFtX1RpYnVyb25fOTQyMzg5MjMzMzgwEAEgASoECAEQJioECAIQEjKQAQpLCgoNAOXHQhUAAMhCEgoNAACAPxUAAIA/GgoNAADIQhUAAMhCIgoNmmKTQhUAAMhCKgoNAAASQhUAAMhCPWi4bUJFMguAP00kAIA/EjgIAxABGi1BRUdTX1RpYnVyb25fU2VhdERhc2hib2FyZF9QaWxvdF85NDIzODkyMzMyNzgg2qyvAhoHDRgAqEEYAQ=="
+            }
+          ]
+        }
+      }
+    },
+    {
+      "description": "grpc_frames with a frame that is not Base64",
+      "direction": "up",
+      "valid": false,
+      "message": {
+        "type": "grpc_frames",
+        "id": "4d2e8f61-3b7a-4c9d-8e1f-5a6b7c8d9e08",
+        "protocol_version": 4,
+        "content": {
+          "connector_id": "grpc",
+          "connector_version": 3,
+          "game_environment": "LIVE",
+          "game_build": "13220821",
+          "game_version": "4.10.201.48085",
+          "frames": [
+            {
+              "observed_at": "2026-11-29T09:52:10.250Z",
+              "bytes": "not base64!"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "description": "grpc_frames of the log file connector",
+      "direction": "up",
+      "valid": false,
+      "message": {
+        "type": "grpc_frames",
+        "id": "4d2e8f61-3b7a-4c9d-8e1f-5a6b7c8d9e09",
+        "protocol_version": 4,
+        "content": {
+          "connector_id": "log_file",
+          "connector_version": 3,
+          "game_environment": "LIVE",
+          "game_build": "13220821",
+          "game_version": "4.10.201.48085",
+          "frames": [
+            {
+              "observed_at": "2026-11-29T09:52:10.250Z",
+              "bytes": "Gt0BEtoBChlBRUdTX1RpYnVyb25fOTQyMzg5MjMzMjA5EgxBRUdTX1RpYnVyb24gASgBOhQIARABGAEgASgCMAI4AUABSAFQAUKEAQoGCAEQAxgDEkcKBAgBEAESBAgBEAEaBAgBEAEiACoAMAE6AEICCAFKAggBUgQIARABWgQIARABYAFoAXABeAGCAQQIARABiAEBkgEECAEQARoxDQepezUVeQFwPyIFFUXxikAqBR0AAIA/Nf//f389FjMHQUUCqXs1TVGZmT9VEzvFOUoOCAEQARgBIAE4AUABSAEiPwoGGAEwAUABIikKI0hSU1RfTGFzZXJCZWFtX1RpYnVyb25fOTQyMzg5MjMzMzgwEAEgASoECAEQMioECAIQGDKQAQpLCgoNAOXHQhUAAMhCEgoNAACAPxUAAIA/GgoNAADIQhUAAMhCIgoNmmKTQhUAAMhCKgoNAAASQhUAAMhCPe2ubEJFMguAP00kAIA/EjgIAxABGi1BRUdTX1RpYnVyb25fU2VhdERhc2hib2FyZF9QaWxvdF85NDIzODkyMzMyNzgg2qyvAhoHDRgAqEEYAQ=="
+            },
+            {
+              "observed_at": "2026-11-29T09:52:10.312Z",
+              "bytes": "GtcBEtQBChlBRUdTX1RpYnVyb25fOTQyMzg5MjMzMjA5EgxBRUdTX1RpYnVyb24gAToUCAEQBBgBIAIoAjABOAFAAUgBUAFChAEKBBABGAMSRwoECAEQARIECAEQARoECAEQASIAKgAwAToAQgIIAUoCCAFSBAgBEAFaBAgBEAFgAWgBcAF4AYIBBAgBEAGIAQGSAQQIARABGjMNIadzRBVN8ms/IgoNvxf5PxX4Xt9AKgcdtocQPiABNf//f389//9/f02gUgQ7VQGc50JKCggBEAEYASABOAEiPwoGGAEwAUABIikKI0hSU1RfTGFzZXJCZWFtX1RpYnVyb25fOTQyMzg5MjMzMzgwEAEgASoECAEQJioECAIQEjKQAQpLCgoNAOXHQhUAAMhCEgoNAACAPxUAAIA/GgoNAADIQhUAAMhCIgoNmmKTQhUAAMhCKgoNAAASQhUAAMhCPWi4bUJFMguAP00kAIA/EjgIAxABGi1BRUdTX1RpYnVyb25fU2VhdERhc2hib2FyZF9QaWxvdF85NDIzODkyMzMyNzgg2qyvAhoHDRgAqEEYAQ=="
             }
           ]
         }

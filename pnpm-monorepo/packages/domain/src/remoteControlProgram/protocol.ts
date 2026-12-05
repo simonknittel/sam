@@ -6,12 +6,16 @@ import {
 import {
   CapabilityId,
   ConnectorId,
+  GRPC_CONNECTOR,
   LOG_ENTRIES_CAPABILITY,
   RELAY_LIMITS,
   RuntimeKind,
 } from "./catalog.js";
-import { gameBuildSchema, gameEnvironmentSchema } from "./logFileHeader.js";
-import { stateValuesContentSchema } from "./stateValues.js";
+import {
+  gameBuildSchema,
+  gameEnvironmentSchema,
+  gameVersionSchema,
+} from "./logFileHeader.js";
 
 /**
  * The protocol between a runtime and the relay service over one WebSocket
@@ -38,24 +42,24 @@ import { stateValuesContentSchema } from "./stateValues.js";
  * required field, a new enum value in a message to the runtime) needs a new
  * protocol version. A relay that accepts an older version next to a newer one
  * must not read or send the message types of the newer version on a
- * connection of the older version.
+ * connection of the older version (see `isUpMessageTypeOfProtocolVersion`).
  */
 
 /**
  * Version 2 adds `feed_entry_keys_request` and `feed_entry_keys` (decision
- * 34). Version 3 adds `state_values`.
+ * 34). Version 3 adds `state_values`. Version 4 adds `grpc_frames` and
+ * removes `state_values`: the relay derives the values of the states from
+ * the frames.
  */
-export const RELAY_PROTOCOL_VERSION = 3;
+export const RELAY_PROTOCOL_VERSION = 4;
 
 /**
  * The relay refuses a `hello` of an older version with `update_necessary`.
- * The relay accepts version 2 next to version 3, thus an open tab of an older
- * release of the app continues to upload its log entries.
+ * The relay accepts the versions 2 and 3 next to version 4, thus an open tab
+ * or a desktop companion of an older release continues to upload its log
+ * entries.
  */
 export const MINIMUM_RELAY_PROTOCOL_VERSION = 2;
-
-/** The relay refuses `state_values` on a connection of an older version */
-export const STATE_VALUES_PROTOCOL_VERSION = 3;
 
 /** The messages from the runtime to the relay */
 export enum UpMessageType {
@@ -65,9 +69,45 @@ export enum UpMessageType {
   TokenRenewal = "token_renewal",
   FeedEntries = "feed_entries",
   FeedEntryKeysRequest = "feed_entry_keys_request",
-  /** Since protocol version 3 (`STATE_VALUES_PROTOCOL_VERSION`) */
+  /**
+   * Deprecated: only protocol version 3 has it. The schema reads no field of
+   * its content: the relay derives the values of the states from
+   * `grpc_frames`.
+   */
   StateValues = "state_values",
+  GrpcFrames = "grpc_frames",
 }
+
+interface ProtocolVersionRange {
+  readonly first: number;
+  /** Null: up to the current version */
+  readonly last: number | null;
+}
+
+/** The protocol versions that have each type of the messages to the relay */
+const UP_MESSAGE_TYPE_PROTOCOL_VERSIONS = {
+  [UpMessageType.Hello]: { first: 1, last: null },
+  [UpMessageType.Announce]: { first: 1, last: null },
+  [UpMessageType.Heartbeat]: { first: 1, last: null },
+  [UpMessageType.TokenRenewal]: { first: 1, last: null },
+  [UpMessageType.FeedEntries]: { first: 1, last: null },
+  [UpMessageType.FeedEntryKeysRequest]: { first: 2, last: null },
+  [UpMessageType.StateValues]: { first: 3, last: 3 },
+  [UpMessageType.GrpcFrames]: { first: 4, last: null },
+} as const satisfies Record<UpMessageType, ProtocolVersionRange>;
+
+/**
+ * The relay refuses a message of a type that the protocol version of the
+ * connection does not have, with `message_not_valid`
+ */
+export const isUpMessageTypeOfProtocolVersion = (
+  type: UpMessageType,
+  protocolVersion: number,
+) => {
+  const { first, last }: ProtocolVersionRange =
+    UP_MESSAGE_TYPE_PROTOCOL_VERSIONS[type];
+  return protocolVersion >= first && (last === null || protocolVersion <= last);
+};
 
 /** The messages from the relay to the runtime */
 export enum DownMessageType {
@@ -203,9 +243,9 @@ export enum AcknowledgementErrorCode {
   CapabilityNotAnnounced = "capability_not_announced",
   /**
    * The runtime sent above the rate of the message type, for example of the
-   * capability of a batch (see `minimumUploadIntervalMilliseconds`) or of
-   * `feed_entry_keys_request` (see `RELAY_LIMITS`). Send again after the
-   * interval.
+   * capability of a batch or of the frame batches (see
+   * `minimumUploadIntervalMilliseconds`), or of `feed_entry_keys_request`
+   * (see `RELAY_LIMITS`). Send again after the interval.
    */
   RateLimitExceeded = "rate_limit_exceeded",
   /**
@@ -406,10 +446,7 @@ export type FeedEntriesContent = z.infer<typeof feedEntriesContentSchema>;
 /** The capability and the connector of a batch, with their versions */
 export type FeedEntriesSource = Omit<FeedEntriesContent, "entries">;
 
-/**
- * The connector and the capability of an upload with their versions: the
- * source of a feed batch (`FeedEntriesSource`) or of a state value
- */
+/** The connector and the capability of a feed batch with their versions */
 export interface CapabilitySource {
   readonly connector_id: ConnectorId;
   readonly connector_version: number;
@@ -436,6 +473,76 @@ export const isCapabilitySourceAnnounced = (
           capability.version === source.capability_version,
       ),
   );
+
+/**
+ * The connector with the version is in the announcement. The relay refuses a
+ * frame batch of a connector that the runtime did not announce.
+ */
+export const isConnectorAnnounced = (
+  announcement: AnnounceContent,
+  connectorId: ConnectorId,
+  connectorVersion: number,
+) =>
+  announcement.connectors.some(
+    (connector) =>
+      connector.id === connectorId && connector.version === connectorVersion,
+  );
+
+/**
+ * The Base64 text of the longest frame. `GRPC_CONNECTOR.maximumFrameBytes`
+ * is a multiple of 3, thus this limit gives exactly the limit of the bytes.
+ */
+const MAXIMUM_GRPC_FRAME_BASE64_LENGTH =
+  (GRPC_CONNECTOR.maximumFrameBytes / 3) * 4;
+
+/**
+ * The frames of `TelemetryStream` of the gRPC interface that the gRPC
+ * connector received in approximately one second, and the game context of
+ * the frames. The relay selects the mapping of the frames with the game
+ * version (see `grpcFrameMappings.ts`). Without a mapping (for example
+ * without a game version), a batch gives no values of the states: the relay
+ * only stores the newest frame (see
+ * `GRPC_CONNECTOR.rawFrameIntervalMilliseconds`).
+ */
+export const grpcFramesContentSchema = z.object({
+  connector_id: z.literal(ConnectorId.Grpc),
+  connector_version: versionSchema,
+  /**
+   * The name of the folder of the game environment, for example `LIVE`. Null
+   * when the connector does not know it.
+   */
+  game_environment: gameEnvironmentSchema.nullable(),
+  /**
+   * The build number of the game, for example `13220821`. Null when the
+   * connector does not know it.
+   */
+  game_build: gameBuildSchema.nullable(),
+  /**
+   * `Version` of `build_manifest.id`, for example `4.10.201.48085`. Null when
+   * the connector does not know it.
+   */
+  game_version: gameVersionSchema.nullable(),
+  /** In the order of their arrival */
+  frames: z
+    .array(
+      z.object({
+        /**
+         * The time of the arrival at the connector. The frames contain no
+         * time.
+         */
+        observed_at: z.iso.datetime(),
+        /**
+         * The protobuf message in Base64, without the 5 bytes of the gRPC
+         * framing. An empty text is a message without fields.
+         */
+        bytes: z.base64().max(MAXIMUM_GRPC_FRAME_BASE64_LENGTH),
+      }),
+    )
+    .min(1)
+    .max(GRPC_CONNECTOR.maximumFramesPerBatch),
+});
+
+export type GrpcFramesContent = z.infer<typeof grpcFramesContentSchema>;
 
 /**
  * The keys of the own entries of a feed capability whose time of the
@@ -475,7 +582,8 @@ export const upMessageSchema = z.discriminatedUnion("type", [
     UpMessageType.FeedEntryKeysRequest,
     feedEntryKeysRequestContentSchema,
   ),
-  createMessageSchema(UpMessageType.StateValues, stateValuesContentSchema),
+  createMessageSchema(UpMessageType.StateValues, z.object({})),
+  createMessageSchema(UpMessageType.GrpcFrames, grpcFramesContentSchema),
 ]);
 
 export const downMessageSchema = z.discriminatedUnion("type", [

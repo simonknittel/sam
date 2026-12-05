@@ -74,6 +74,29 @@ export const gameBuildSchema = z
   .max(MAXIMUM_GAME_BUILD_LENGTH)
   .regex(GAME_BUILD_PATTERN);
 
+/**
+ * The versions of LIVE 4.10.3 and of the PTU 5.0 have 14 characters. The
+ * limit leaves space for longer parts.
+ */
+export const MAXIMUM_GAME_VERSION_LENGTH = 32;
+
+/** At least two parts, for example `4.10` */
+export const GAME_VERSION_PATTERN = /^[0-9]+(?:\.[0-9]+)+$/;
+
+/**
+ * The version of the game, for example `4.10.201.48085` on LIVE 4.10.3 and
+ * `5.0.202.10025` on the PTU 5.0. The header of a log file does not contain
+ * it: the desktop companion reads `Version` of `build_manifest.id` in the
+ * folder of the game environment. The relay selects the mapping of the gRPC
+ * frames with it (see `grpcFrameMappings.ts`). The rule is here, next to the
+ * rules of the game environment and of the build number, thus the export of
+ * the header rule contains it.
+ */
+export const gameVersionSchema = z
+  .string()
+  .max(MAXIMUM_GAME_VERSION_LENGTH)
+  .regex(GAME_VERSION_PATTERN);
+
 /** The values of the header. Null: the header has no valid value. */
 export interface LogFileHeader {
   readonly gameEnvironment: string | null;
