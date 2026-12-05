@@ -1,7 +1,7 @@
 import {
   AuditEventType,
-  CAPABILITY_CATALOG,
-  CapabilityId,
+  CATALOG_CAPABILITY_IDS,
+  catalogCapabilityIdSchema,
   findGrantValidityProblem,
   getEventEndTime,
   getGrantValidityOfPreset,
@@ -85,10 +85,11 @@ const grantShape = {
     .describe(
       "citizen: one citizen. role: all citizens with at least one of the roles at the time of each access. everyone: all citizens who can use the Remote Control Program. event_participants: the active participants, the managers and the organizer of one event of the owner that did not end, at the time of each access. Only for a live grant.",
     ),
+  /** The deprecated capabilities are not in the catalog any more */
   capability_ids: z
-    .array(z.enum(CapabilityId))
+    .array(catalogCapabilityIdSchema)
     .min(1)
-    .max(Object.keys(CAPABILITY_CATALOG).length),
+    .max(CATALOG_CAPABILITY_IDS.length),
 };
 
 /** The operation tells the kind of the grant (decision 30) */

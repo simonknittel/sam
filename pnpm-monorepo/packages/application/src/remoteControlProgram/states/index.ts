@@ -1,6 +1,6 @@
 /**
- * The states of the Remote Control Program: the upload of the relay service
- * and the snapshot of the consumers
+ * The states of the Remote Control Program: the frame batches of the relay
+ * service and the snapshot of the consumers
  */
 export {
   listStateHistoryGameEnvironments,
@@ -9,14 +9,23 @@ export {
   type StateHistoryGameEnvironments,
 } from "./listStateHistoryGameEnvironments.js";
 export {
+  publishGrpcFrames,
+  publishGrpcFramesInputSchema,
+  type GrpcFrameBatchResult,
+  type GrpcFramesRefusal,
+  type PublishGrpcFramesInput,
+  type PublishGrpcFramesOutput,
+} from "./publishGrpcFrames.js";
+export {
   IgnoredStateValueReason,
-  publishStateValues,
-  publishStateValuesInputSchema,
   type IgnoredStateValue,
-  type PublishStateValuesInput,
-  type PublishStateValuesOutput,
-  type StateValuesRefusal,
+  type PublishedStateValues,
 } from "./publishStateValues.js";
+export {
+  publishWaitingStateValues,
+  publishWaitingStateValuesInputSchema,
+  type PublishWaitingStateValuesInput,
+} from "./publishWaitingStateValues.js";
 export {
   MAXIMUM_STATE_HISTORY_ROWS_PER_READ,
   readStateHistory,

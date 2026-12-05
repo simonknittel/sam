@@ -20,6 +20,7 @@ const NON_VALUE_COLUMNS = {
   runtimeId: true,
   connectorId: true,
   connectorVersion: true,
+  mappingVersion: true,
   gameEnvironment: true,
   gameBuild: true,
   observedAt: true,
@@ -49,13 +50,9 @@ const toHistoryTable = (
 });
 
 const HISTORY_TABLES: Readonly<Record<StateCapabilityId, HistoryTable>> = {
-  [CapabilityId.PlayerVitals]: toHistoryTable(
-    Prisma.ModelName.RemoteControlProgramPlayerVitalsHistory,
-    Prisma.RemoteControlProgramPlayerVitalsHistoryScalarFieldEnum,
-  ),
-  [CapabilityId.ShipStatus]: toHistoryTable(
-    Prisma.ModelName.RemoteControlProgramShipStatusHistory,
-    Prisma.RemoteControlProgramShipStatusHistoryScalarFieldEnum,
+  [CapabilityId.PlayerStatus]: toHistoryTable(
+    Prisma.ModelName.RemoteControlProgramPlayerStatusHistory,
+    Prisma.RemoteControlProgramPlayerStatusHistoryScalarFieldEnum,
   ),
   [CapabilityId.WalletBalance]: toHistoryTable(
     Prisma.ModelName.RemoteControlProgramWalletBalanceHistory,
@@ -124,7 +121,8 @@ export interface ChangedHistoryRowsInput {
  * of the history. The window function sees only the visible rows, thus a
  * row that the viewer cannot read never counts. The cursor applies after
  * the window function, thus a page boundary does not change the result. A
- * first row without a value (for example `ship_status` without a vehicle)
+ * first row without a value (for example `player_status` without vitals and
+ * without a vehicle)
  * has the same columns as the missing previous row, thus the id tells the
  * first row.
  */

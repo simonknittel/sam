@@ -1,6 +1,5 @@
 import type {
-  RemoteControlProgramPlayerVitalsHistory,
-  RemoteControlProgramShipStatusHistory,
+  RemoteControlProgramPlayerStatusHistory,
   RemoteControlProgramWalletBalanceHistory,
 } from "@sam-monorepo/database/client";
 import {
@@ -76,12 +75,8 @@ export type ReadStateHistoryInput = z.output<
 /** The rows as the relay stored them, with their context (principle 13) */
 export type StateHistoryRows =
   | {
-      readonly capabilityId: typeof CapabilityId.PlayerVitals;
-      readonly rows: RemoteControlProgramPlayerVitalsHistory[];
-    }
-  | {
-      readonly capabilityId: typeof CapabilityId.ShipStatus;
-      readonly rows: RemoteControlProgramShipStatusHistory[];
+      readonly capabilityId: typeof CapabilityId.PlayerStatus;
+      readonly rows: RemoteControlProgramPlayerStatusHistory[];
     }
   | {
       readonly capabilityId: typeof CapabilityId.WalletBalance;
@@ -223,21 +218,11 @@ export const readStateHistory = (
     };
 
     switch (input.capability_id) {
-      case CapabilityId.PlayerVitals:
+      case CapabilityId.PlayerStatus:
         return {
           capabilityId: input.capability_id,
           ...toPage(
-            await context.prisma.remoteControlProgramPlayerVitalsHistory.findMany(
-              query,
-            ),
-          ),
-        };
-
-      case CapabilityId.ShipStatus:
-        return {
-          capabilityId: input.capability_id,
-          ...toPage(
-            await context.prisma.remoteControlProgramShipStatusHistory.findMany(
+            await context.prisma.remoteControlProgramPlayerStatusHistory.findMany(
               query,
             ),
           ),

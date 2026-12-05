@@ -305,9 +305,10 @@ export interface ApplicationContext {
    */
   readonly connectionTokenVerificationKey: JWTVerifyGetKey | null;
   /**
-   * The memory of the times of the current states for `publishStateValues()`.
-   * Only the relay service has it: it writes the current states in one
-   * process. Null: each upload reads the times from the database.
+   * The memory of the uploads of the states for `publishGrpcFrames()` and
+   * `publishWaitingStateValues()`. Only the relay service has it: it writes
+   * the current states and the raw frames in one process. Null: each upload
+   * reads the times from the database, and no value waits.
    */
   readonly stateUploadMemory: StateUploadMemory | null;
   /** Permits client ids with plain HTTP on a loopback host (tests only) */
