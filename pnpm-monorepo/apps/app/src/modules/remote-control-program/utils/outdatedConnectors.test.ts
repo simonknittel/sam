@@ -46,9 +46,9 @@ const createOlderAnnouncement = (isOn: boolean): AnnounceContent => ({
   },
 });
 
-test("the gRPC connector supplies the capabilities of the catalog", () => {
+test("one rule of the gRPC connector shares all of its capabilities of the catalog", () => {
   expect(getSharedCapabilityIds(createAnnouncement(true))).toEqual(
-    new Set([CapabilityId.PlayerStatus]),
+    new Set(CONNECTOR_CATALOG[ConnectorId.Grpc].capabilityIds),
   );
   expect(getSharedCapabilityIds(createAnnouncement(false))).toEqual(new Set());
 });
