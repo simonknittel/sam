@@ -290,7 +290,6 @@ const mapVehicle = (
       main: power.main === FLAG_ON,
       thrusters: power.thrusters === FLAG_ON,
       weapons: power.weapons === FLAG_ON,
-      // Both fields are off with the shields off
       shields: power.shields === FLAG_ON && power.shieldsSecond === FLAG_ON,
     },
     has_lights_on: details.lights === FLAG_ON,

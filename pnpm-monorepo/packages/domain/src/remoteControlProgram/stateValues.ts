@@ -18,7 +18,9 @@ import { gameBuildSchema, gameEnvironmentSchema } from "./logFileHeader.js";
  * number or flag.
  *
  * The ranges refuse implausible values. They are far above the values of the
- * recordings. A derived value outside of the ranges gives no value.
+ * recordings. A field outside of the ranges empties only its part of the
+ * value (see `grpcFrameMappingV1.ts`), or gives no value when the value has
+ * no parts.
  */
 
 const MAXIMUM_STAT_VALUE = 100_000;

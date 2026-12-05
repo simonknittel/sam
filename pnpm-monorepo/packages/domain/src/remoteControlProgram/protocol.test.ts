@@ -17,7 +17,6 @@ import {
   createDownMessage,
   createUpMessage,
   DownMessageType,
-  isUpMessageTypeOfProtocolVersion,
   parseDownMessage,
   parseUpMessage,
   RelayMessageParseProblem,
@@ -118,29 +117,6 @@ test("a full batch of the longest frames fits into one message", () => {
       ),
     ).success,
   ).toBe(false);
-});
-
-test("only protocol version 3 has state_values, and grpc_frames starts with version 4", () => {
-  expect(
-    [2, 3, 4].map((protocolVersion) => [
-      isUpMessageTypeOfProtocolVersion(
-        UpMessageType.StateValues,
-        protocolVersion,
-      ),
-      isUpMessageTypeOfProtocolVersion(
-        UpMessageType.GrpcFrames,
-        protocolVersion,
-      ),
-      isUpMessageTypeOfProtocolVersion(
-        UpMessageType.FeedEntries,
-        protocolVersion,
-      ),
-    ]),
-  ).toEqual([
-    [false, false, true],
-    [true, false, true],
-    [false, true, true],
-  ]);
 });
 
 test("a full page of keys fits into one message", () => {

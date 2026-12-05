@@ -15,45 +15,27 @@ export type {
 } from "./grpcFrameMapping.js";
 
 /**
- * The mappings of the frames of the gRPC interface to the values of the
- * states. The desktop companion uploads the frames without a change
- * (`grpc_frames` of the protocol), and the relay derives the values with the
- * mapping of the game version of the frames. The game has no reflection, and
- * the fields can change with each build. Thus each mapping comes from our
- * own recordings of a build (see the field map in
- * `docs/remote-control-program/grpc-interface.md`), and never from community
- * definitions of the interface.
+ * The registry of the mappings of the gRPC frames to the values of the
+ * states, and the selection by the game version (see "Field mappings of the
+ * gRPC frames" of `docs/remote-control-program/README.md`)
  */
 
 export interface GrpcFrameMappingEntry {
-  /**
-   * The lowest game version of the entry, for example `4.10`. Usually only
-   * the first two or three parts: the fourth part of a game version does not
-   * increase from one version to the next (for example `4.10.201.48085` and
-   * `5.0.202.10025`).
-   */
+  /** The lowest game version of the entry, for example `4.10` */
   readonly startVersion: string;
-  /**
-   * Null: no mapping. The builds from the start version give no values of
-   * the states, until an entry with a higher start version.
-   */
+  /** Null: the entry "none", which gives no values of the states */
   readonly mapping: GrpcFrameMapping | null;
 }
 
-/**
- * In the order of the start versions. A build uses the entry with the highest
- * start version that is not higher than the game version of the build. Thus
- * a later build (also of a different game environment) uses the newest
- * mapping until a new entry starts.
- */
+/** In the order of the start versions */
 export const GRPC_FRAME_MAPPING_REGISTRY: readonly GrpcFrameMappingEntry[] = [
   { startVersion: "4.10", mapping: GRPC_FRAME_MAPPING_V1 },
 ];
 
 /**
- * Compares two valid game versions part by part as numbers: `4.9` is lower
- * than `4.10`. An absent part is 0: `4.10` is equal to `4.10.0`. Negative:
- * the first version is lower. Positive: the first version is higher.
+ * Compares two valid game versions part by part as numbers. An absent part is
+ * 0. Negative: the first version is lower. Positive: the first version is
+ * higher.
  */
 export const compareGameVersions = (
   firstVersion: string,
@@ -73,11 +55,7 @@ export const compareGameVersions = (
   return 0;
 };
 
-/**
- * The mapping of the frames of a build. Null when the relay derives no
- * values: without a valid game version, below the start version of the first
- * entry, or in an entry without a mapping.
- */
+/** The mapping of the game version. Null when the relay derives no values. */
 export const findGrpcFrameMapping = (
   gameVersion: string | null,
   registry = GRPC_FRAME_MAPPING_REGISTRY,
@@ -109,11 +87,8 @@ export type GrpcFrameMappingResult =
     };
 
 /**
- * Derives the values of the states of one frame. A mapping removes a part
- * with a refused field from a value (for example the vitals of
- * `player_status` in mapping version 1). A value that the schema of its
- * capability still refuses gives no value of the capability, for example a
- * wallet balance above `Number.MAX_SAFE_INTEGER`.
+ * Derives the values of the states of one frame. A value that the schema of
+ * its capability refuses gives no value of the capability.
  */
 export const mapGrpcFrame = (
   mapping: GrpcFrameMapping,

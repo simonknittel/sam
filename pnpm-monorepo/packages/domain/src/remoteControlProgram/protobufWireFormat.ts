@@ -167,29 +167,13 @@ export const createDefaultProtobufMessage = <
     ]),
   ) as DecodedProtobufMessage<Definition>;
 
-type FieldsByNumber = ReadonlyMap<
-  number,
-  readonly [name: string, field: ProtobufFieldDefinition]
->;
-
-const fieldsByNumberCache = new WeakMap<
-  ProtobufMessageDefinition,
-  FieldsByNumber
->();
-
-const getFieldsByNumber = (definition: ProtobufMessageDefinition) => {
-  let fieldsByNumber = fieldsByNumberCache.get(definition);
-  if (fieldsByNumber === undefined) {
-    fieldsByNumber = new Map(
-      Object.entries(definition).map(([name, field]) => [
-        field.fieldNumber,
-        [name, field] as const,
-      ]),
-    );
-    fieldsByNumberCache.set(definition, fieldsByNumber);
-  }
-  return fieldsByNumber;
-};
+const findField = (
+  definition: ProtobufMessageDefinition,
+  fieldNumber: number,
+) =>
+  Object.entries(definition).find(
+    ([, field]) => field.fieldNumber === fieldNumber,
+  );
 
 /**
  * Merges the fields of the bytes into the message. The path is the path of
@@ -201,12 +185,11 @@ const mergeMessage = (
   message: Record<string, unknown>,
   path: string,
 ) => {
-  const fieldsByNumber = getFieldsByNumber(definition);
   const reader = new BinaryReader(bytes);
 
   while (reader.pos < reader.len) {
     const [fieldNumber, wireType] = reader.tag();
-    const entry = fieldsByNumber.get(fieldNumber);
+    const entry = findField(definition, fieldNumber);
     if (entry === undefined) {
       reader.skip(wireType, fieldNumber);
       continue;
