@@ -895,7 +895,7 @@ export class ChannelClient {
     this.#send(connection, message);
   }
 
-  #getRateLimiter(capabilityId: CapabilityId) {
+  #getRateLimiter(capabilityId: FeedEntriesSource["capability_id"]) {
     let rateLimiter = this.#rateLimiters.get(capabilityId);
     if (rateLimiter === undefined) {
       rateLimiter = new RateLimiter(

@@ -5,6 +5,7 @@ export const CAPABILITY_LABELS: Readonly<Record<CapabilityId, string>> = {
   [CapabilityId.LogEntries]: "Game Logs",
   [CapabilityId.PlayerVitals]: "Vitalwerte",
   [CapabilityId.ShipStatus]: "Schiffsstatus",
+  [CapabilityId.PlayerStatus]: "Spieler- und Schiffsstatus",
   [CapabilityId.WalletBalance]: "Kontostand",
 };
 
