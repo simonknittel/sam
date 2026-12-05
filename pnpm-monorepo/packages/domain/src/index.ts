@@ -324,6 +324,7 @@ export * from "./remoteControlProgram/catalog.js";
 export * from "./remoteControlProgram/desktopCompanionLogin.js";
 export * from "./remoteControlProgram/feedDeliveryEvent.js";
 export * from "./remoteControlProgram/grantAccess.js";
+export * from "./remoteControlProgram/grpcFrameMappings.js";
 export * from "./remoteControlProgram/ipAddressMarker.js";
 export * from "./remoteControlProgram/logEntryHash.js";
 export * from "./remoteControlProgram/logFileHeader.js";

@@ -1,10 +1,10 @@
 # Shared test data of the Remote Control Program
 
-The implementations of the log file connector (TypeScript and Rust), the gRPC connector (Rust), the protocol and the relay use this data. The repository of the desktop companion gets a copy (decision 32 of the concept). They must give the same results (principle 11 and decision 22 of the [concept](../docs/remote-control-program/README.md)). The format is neutral: plain log files and JSON with snake_case keys.
+The implementations of the log file connector (TypeScript and Rust), the gRPC connector (Rust), the mappings of the gRPC frames (TypeScript), the protocol and the relay use this data. The repository of the desktop companion gets a copy (decision 32 of the concept). They must give the same results (principle 11 and decision 22 of the [concept](../docs/remote-control-program/README.md)). The format is neutral: plain log files and JSON with snake_case keys.
 
 The expected values are immutable data, like the patterns of the Log Analyzer. Do not change an expected value to make a test pass. A different result needs a new version of the rule (see `pnpm-monorepo/packages/domain/src/remoteControlProgram/ipAddressMarker.ts`). You can add files and cases. Check a new expected value with a second implementation or by hand.
 
-Exception: a new version of the gRPC connector or of a capability replaces the expected values of the gRPC frame cases (`grpc-frames/`) and of the protocol message cases (`protocol-messages/`), because the relay accepts only the current version. `connector_version` and `capability_versions` of `grpc-frames/cases.json` name the versions of the expected values.
+Exception: a new version of the gRPC connector or of a capability replaces the expected values of the protocol message cases (`protocol-messages/`), because the relay accepts only the current version. A new version of a capability also replaces the expected values of the gRPC frame cases (`grpc-frames/`): it needs a new version of the mapping of the frames. `mapping_version` and `capability_versions` of `grpc-frames/cases.json` name the versions of the expected values.
 
 Tests that use this data:
 
@@ -15,7 +15,8 @@ Tests that use this data:
 
 `cases.json` contains frames of `TelemetryStream` of the gRPC interface of the game client, recorded on LIVE 4.10.3 (build 13220821) on 2026-11-29 (see [The gRPC interface of the game client](../docs/remote-control-program/grpc-interface.md)):
 
-- `connector_version`: the version of the gRPC connector that maps the frames to the expected values.
+- `game_version`: the game version of the recordings (`Version` of `build_manifest.id`).
+- `mapping_version`: the version of the mapping of the frames that gives the expected values (see `grpcFrameMappings.ts` in `pnpm-monorepo/packages/domain/src/remoteControlProgram/`). The relay selects it with the game version.
 - `capability_versions`: the version of each capability of the expected values.
 - `cases`
 
@@ -23,9 +24,9 @@ Each case has:
 
 - `description`: the situation in the game.
 - `frame`: one protobuf message of the stream in Base64, without the 5 bytes of the gRPC framing.
-- `expected`: the values of `player_vitals`, `ship_status` and `wallet_balance` that the gRPC connector maps from the frame. A number is the exact value of the 32-bit float of the frame as a 64-bit float. A name is the text of the frame without a change, also with the entity id of the game (for example `AEGS_Tiburon_SeatDashboard_Pilot_942389233278`).
+- `expected`: the values of `player_status` and `wallet_balance` that the mapping derives from the frame, in this order. A number is the exact value of the 32-bit float of the frame as a 64-bit float. A name is the text of the frame without a change, also with the entity id of the game (for example `AEGS_Tiburon_SeatDashboard_Pilot_942389233278`).
 
-The TypeScript side has no gRPC connector. Its test only checks that the versions are the current versions of the catalog, and that the expected values agree with the schemas of the states.
+The test of SAM selects the mapping with `game_version`, derives the values of each frame, and compares them with the expected values. It also checks that the capability versions are the current versions of the catalog.
 
 ## `ip-address-marker/`
 

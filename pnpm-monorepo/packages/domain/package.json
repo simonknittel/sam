@@ -16,6 +16,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@bufbuild/protobuf": "2.17.0",
     "@sam-monorepo/database": "workspace:*",
     "slug": "12.0.1",
     "zod": "4.6.7"
