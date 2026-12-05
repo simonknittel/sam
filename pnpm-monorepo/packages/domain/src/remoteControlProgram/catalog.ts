@@ -154,24 +154,9 @@ export interface StateCapabilityDefinition {
   readonly version: number;
   readonly kind: CapabilityKind.State;
   readonly timing: CapabilityTiming;
-  /**
-   * The relay accepts a maximum of one derived value of a runtime in this
-   * interval, and only after a change
-   */
-  readonly minimumValueIntervalMilliseconds: number;
-  /**
-   * The relay accepts the derived value of a runtime again after this
-   * interval also without a change. Thus a consumer can tell a value without
-   * a change from a stale value.
-   */
-  readonly maximumValueIntervalMilliseconds: number;
   /** The minimum time between two rows of the history of one owner */
   readonly historyIntervalMilliseconds: number;
-  /**
-   * A consumer shows a value as stale after this age. It is longer than
-   * `maximumValueIntervalMilliseconds`, thus one late value does not make a
-   * value stale.
-   */
+  /** A consumer shows a value as stale after this age */
   readonly staleAfterMilliseconds: number;
   readonly sensitivity: CapabilitySensitivity;
 }
@@ -207,16 +192,12 @@ export const LOG_ENTRIES_CAPABILITY = {
 };
 
 /**
- * The rates of the states of the gRPC connector. The game sends approximately
- * 16 frames each second, and the heart rate and the speed change almost each
- * second, thus the relay accepts a new value approximately every 2 seconds.
- * With one history row each 30 seconds, a session of 4 hours gives
- * approximately 480 rows for each capability and player.
+ * The timing of the states of the gRPC connector. With one history row each
+ * 30 seconds, a session of 4 hours gives approximately 480 rows for each
+ * capability and player.
  */
 const GRPC_STATE_TIMING = {
   timing: CapabilityTiming.Realtime,
-  minimumValueIntervalMilliseconds: 2_000,
-  maximumValueIntervalMilliseconds: 15_000,
   historyIntervalMilliseconds: 30_000,
   staleAfterMilliseconds: 30_000,
 } as const;
@@ -258,11 +239,6 @@ export const STATE_CAPABILITY_IDS = [
 
 export type StateCapabilityId = (typeof STATE_CAPABILITY_IDS)[number];
 
-export const isStateCapabilityId = (
-  capabilityId: CapabilityId,
-): capabilityId is StateCapabilityId =>
-  (STATE_CAPABILITY_IDS as readonly CapabilityId[]).includes(capabilityId);
-
 export interface ConnectorDefinition {
   readonly id: ConnectorId;
   /**
@@ -292,7 +268,8 @@ export const GRPC_CONNECTOR = {
   /**
    * A runtime sends a maximum of one batch of frames in this interval. The
    * relay refuses the batches above this rate (see
-   * `RELAY_LIMITS.uploadBurstBatches`).
+   * `RELAY_LIMITS.uploadBurstBatches`). The rate also limits the raw frames:
+   * the relay stores the newest frame of each accepted batch.
    */
   minimumUploadIntervalMilliseconds: 1_000,
   /**
@@ -309,16 +286,10 @@ export const GRPC_CONNECTOR = {
    * Base64 text gives exactly this limit of the bytes.
    */
   maximumFrameBytes: 6_144,
-  /**
-   * The relay stores a maximum of one raw frame of a runtime in this
-   * interval: the newest frame of a batch
-   */
-  rawFrameIntervalMilliseconds: 1_000,
 } as const satisfies ConnectorDefinition & {
   readonly minimumUploadIntervalMilliseconds: number;
   readonly maximumFramesPerBatch: number;
   readonly maximumFrameBytes: number;
-  readonly rawFrameIntervalMilliseconds: number;
 };
 
 /**

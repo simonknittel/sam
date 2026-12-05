@@ -501,8 +501,7 @@ const MAXIMUM_GRPC_FRAME_BASE64_LENGTH =
  * the frames. The relay selects the mapping of the frames with the game
  * version (see `grpcFrameMappings.ts`). Without a mapping (for example
  * without a game version), a batch gives no values of the states: the relay
- * only stores the newest frame (see
- * `GRPC_CONNECTOR.rawFrameIntervalMilliseconds`).
+ * only stores the newest frame.
  */
 export const grpcFramesContentSchema = z.object({
   connector_id: z.literal(ConnectorId.Grpc),

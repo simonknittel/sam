@@ -15,8 +15,6 @@
       "version": 1,
       "kind": "state",
       "timing": "realtime",
-      "minimum_value_interval_milliseconds": 2000,
-      "maximum_value_interval_milliseconds": 15000,
       "history_interval_milliseconds": 30000,
       "stale_after_milliseconds": 30000,
       "sensitivity": "normal"
@@ -26,16 +24,10 @@
       "version": 1,
       "kind": "state",
       "timing": "realtime",
-      "minimum_value_interval_milliseconds": 2000,
-      "maximum_value_interval_milliseconds": 15000,
       "history_interval_milliseconds": 30000,
       "stale_after_milliseconds": 30000,
       "sensitivity": "high"
     }
-  ],
-  "deprecated_capability_ids": [
-    "player_vitals",
-    "ship_status"
   ],
   "connectors": [
     {
@@ -54,8 +46,7 @@
       ],
       "minimum_upload_interval_milliseconds": 1000,
       "maximum_frames_per_batch": 50,
-      "maximum_frame_bytes": 6144,
-      "raw_frame_interval_milliseconds": 1000
+      "maximum_frame_bytes": 6144
     }
   ],
   "runtime_kinds": [
