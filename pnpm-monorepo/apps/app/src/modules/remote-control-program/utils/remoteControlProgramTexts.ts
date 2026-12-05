@@ -50,4 +50,4 @@ export const PRIVATE_HISTORY_TEXT = `Ohne Verlaufsfreigabe sieht niemand außer 
  * starts with "Sie", thus it follows a sentence about a history grant.
  */
 export const HISTORY_UPLOADED_DATA_TEXT =
-  "Sie zeigt aber nur Daten, die hochgeladen wurden, während eine Runtime lief. Ältere Game Logs kannst du unter „Ältere Game Logs hochladen“ nachträglich hochladen, Vitalwerte, Schiffsstatus und Kontostand nicht.";
+  "Sie zeigt aber nur Daten, die hochgeladen wurden, während eine Runtime lief. Ältere Game Logs kannst du unter „Ältere Game Logs hochladen“ nachträglich hochladen, den Spieler- und Schiffsstatus und den Kontostand nicht.";

@@ -139,7 +139,10 @@ export const StartSection = ({ onOpenLocation }: Props) => {
             Eine Runtime liest auf deinem Rechner Daten aus Star Citizen und
             lädt sie zu SAM hoch. Connectors sind ihre Datenquellen. Was davon
             hochgeladen wird, entscheidest du selbst. Alles andere bleibt auf
-            deinem Rechner.
+            deinem Rechner. Beim gRPC-Connector gibt es dabei nur alles oder
+            nichts: Ist er an, lädt der Desktop Companion alles hoch, was das
+            Spiel über die Schnittstelle sendet, zum Beispiel Gesundheit, Schiff
+            und Kontostand. SAM speichert diese Daten dauerhaft.
           </p>
           <SupportMatrix onOpenLocation={onOpenLocation} />
         </SharingPopoverTopic>
