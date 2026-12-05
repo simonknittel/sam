@@ -373,8 +373,7 @@ test("the owner shares the vitals and the ship status in the sharing popover, an
   // The form preselects only the capabilities with a normal sensitivity
   for (const [name, isChecked] of [
     ["Game Logs", false],
-    ["Vitalwerte", true],
-    ["Schiffsstatus", true],
+    ["Spieler- und Schiffsstatus", true],
     ["Kontostand", false],
   ] as const)
     await expect(form.getByRole("checkbox", { name })).toBeChecked({
@@ -383,7 +382,7 @@ test("the owner shares the vitals and the ship status in the sharing popover, an
   await submitShareGrantForm(page, form, viewerHandle);
   await expect(
     sharingPopoverSection(page, SharingPopoverSection.Grants),
-  ).toContainText("Vitalwerte, Schiffsstatus");
+  ).toContainText("Spieler- und Schiffsstatus");
   expect(
     await prisma.shareGrant.findFirstOrThrow({
       where: { ownerId: pilot.entity.id },

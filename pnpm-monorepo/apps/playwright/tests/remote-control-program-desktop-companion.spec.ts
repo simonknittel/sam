@@ -80,8 +80,14 @@ const toAnnouncedConnector = (connectorId: ConnectorId) => {
 
 const LOG_FILE_CONNECTOR = toAnnouncedConnector(ConnectorId.LogFile);
 
-/** Only the desktop companion has the gRPC connector */
-const GRPC_CONNECTOR = toAnnouncedConnector(ConnectorId.Grpc);
+/**
+ * Only the desktop companion has the gRPC connector. It announces no
+ * capabilities: SAM takes them from the catalog.
+ */
+const GRPC_CONNECTOR = {
+  ...toAnnouncedConnector(ConnectorId.Grpc),
+  capabilities: [],
+};
 
 interface RuntimePresenceOptions {
   /** The sign-in of a desktop companion (its OAuth grant) */
@@ -91,8 +97,9 @@ interface RuntimePresenceOptions {
 
 /**
  * The presence of a runtime whose local access layer lets `log_entries`
- * leave the machine, and for a desktop companion also `player_vitals` and
- * `ship_status`. The relay service writes this row for a connected runtime.
+ * leave the machine, and for a desktop companion also the gRPC frames (one
+ * switch: a rule for each capability of the gRPC connector). The relay
+ * service writes this row for a connected runtime.
  */
 const createRuntimePresence = (
   prisma: PrismaClient,
@@ -109,8 +116,8 @@ const createRuntimePresence = (
       kind,
       oauthGrantId,
       runtimeVersion: "0.1.0",
-      // Version 3 adds the upload of states
-      protocolVersion: isDesktopCompanion ? 3 : 2,
+      // Version 4 adds the gRPC frames
+      protocolVersion: isDesktopCompanion ? 4 : 2,
       connectedAt: new Date(),
       leaseExpiresAt: new Date(Date.now() + 10 * 60 * 1000),
       announcement: {
@@ -121,23 +128,13 @@ const createRuntimePresence = (
           capability_rules: [
             { capability_id: "log_entries", is_on: true, is_filtered: true },
             ...(isDesktopCompanion
-              ? [
-                  {
-                    capability_id: "player_vitals",
+              ? CONNECTOR_CATALOG[ConnectorId.Grpc].capabilityIds.map(
+                  (capabilityId) => ({
+                    capability_id: capabilityId,
                     is_on: true,
                     is_filtered: false,
-                  },
-                  {
-                    capability_id: "ship_status",
-                    is_on: true,
-                    is_filtered: false,
-                  },
-                  {
-                    capability_id: "wallet_balance",
-                    is_on: false,
-                    is_filtered: false,
-                  },
-                ]
+                  }),
+                )
               : []),
           ],
         },
@@ -446,10 +443,6 @@ test.describe("the sub-tab of the desktop companion", () => {
         grpcConnector: {
           ...GRPC_CONNECTOR,
           version: 1,
-          capabilities: GRPC_CONNECTOR.capabilities.map((capability) => ({
-            ...capability,
-            version: 1,
-          })),
         },
       },
     );
