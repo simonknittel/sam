@@ -289,7 +289,7 @@ describe("the mapping of the gRPC frames", () => {
         capability_version: grpcFrameCapabilityVersions[capabilityId],
         value,
       })),
-      refusedValues: [],
+      refusedFields: [],
     });
   });
 });

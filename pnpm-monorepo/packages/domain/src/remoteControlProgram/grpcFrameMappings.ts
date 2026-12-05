@@ -1,7 +1,18 @@
-import type { StateCapabilityId } from "./catalog.js";
+import {
+  checkStatePart,
+  type DerivedStateValues,
+  type GrpcFrameMapping,
+  type RefusedStateField,
+} from "./grpcFrameMapping.js";
 import { GRPC_FRAME_MAPPING_V1 } from "./grpcFrameMappingV1.js";
 import { gameVersionSchema } from "./logFileHeader.js";
 import { type StateValue, stateValueSchema } from "./stateValues.js";
+
+export type {
+  DerivedStateValues,
+  GrpcFrameMapping,
+  RefusedStateField,
+} from "./grpcFrameMapping.js";
 
 /**
  * The mappings of the frames of the gRPC interface to the values of the
@@ -13,21 +24,6 @@ import { type StateValue, stateValueSchema } from "./stateValues.js";
  * `docs/remote-control-program/grpc-interface.md`), and never from community
  * definitions of the interface.
  */
-
-export interface GrpcFrameMapping {
-  /**
-   * Each derived value records it. A released version does not change: a
-   * change of the fields or of the rules is a new version.
-   */
-  readonly version: number;
-  /**
-   * The values of the states of one frame, a maximum of one for each
-   * capability, before the check of their schemas. Throws an error when the
-   * frame does not decode. The message of the error contains no value of the
-   * frame.
-   */
-  readonly deriveStateValues: (frame: Uint8Array) => readonly StateValue[];
-}
 
 export interface GrpcFrameMappingEntry {
   /**
@@ -95,22 +91,16 @@ export const findGrpcFrameMapping = (
   return entry?.mapping ?? null;
 };
 
-/** A derived value that the schema of its capability refuses */
-export interface RefusedStateValue {
-  readonly capabilityId: StateCapabilityId;
-  /**
-   * The path of the first field that the schema refuses, for example
-   * `value.vitals.heart_rate`. It contains no value.
-   */
-  readonly field: string;
-}
-
 export type GrpcFrameMappingResult =
   | {
       readonly success: true;
       /** The values in the ranges of their schemas */
       readonly values: StateValue[];
-      readonly refusedValues: RefusedStateValue[];
+      /**
+       * The fields that the schemas refused. The part or the value of each
+       * field is not in `values`.
+       */
+      readonly refusedFields: RefusedStateField[];
     }
   | {
       readonly success: false;
@@ -119,18 +109,19 @@ export type GrpcFrameMappingResult =
     };
 
 /**
- * Derives the values of the states of one frame. A derived value that the
- * schema of its capability refuses gives no value of the capability. For
- * example, a heart rate far above the range gives no `player_status`, also
- * with a valid vehicle.
+ * Derives the values of the states of one frame. A mapping removes a part
+ * with a refused field from a value (for example the vitals of
+ * `player_status` in mapping version 1). A value that the schema of its
+ * capability still refuses gives no value of the capability, for example a
+ * wallet balance above `Number.MAX_SAFE_INTEGER`.
  */
 export const mapGrpcFrame = (
   mapping: GrpcFrameMapping,
   frame: Uint8Array,
 ): GrpcFrameMappingResult => {
-  let derivedValues: readonly StateValue[];
+  let derived: DerivedStateValues;
   try {
-    derivedValues = mapping.deriveStateValues(frame);
+    derived = mapping.deriveStateValues(frame);
   } catch (error) {
     return {
       success: false,
@@ -138,16 +129,16 @@ export const mapGrpcFrame = (
     };
   }
 
-  const values: StateValue[] = [];
-  const refusedValues: RefusedStateValue[] = [];
-  for (const derivedValue of derivedValues) {
-    const result = stateValueSchema.safeParse(derivedValue);
-    if (result.success) values.push(result.data);
-    else
-      refusedValues.push({
-        capabilityId: derivedValue.capability_id,
-        field: result.error.issues[0]?.path.map(String).join(".") ?? "",
-      });
-  }
-  return { success: true, values, refusedValues };
+  const refusedFields = [...derived.refusedFields];
+  const values = derived.values.flatMap((derivedValue) => {
+    const value = checkStatePart(
+      stateValueSchema,
+      derivedValue,
+      derivedValue.capability_id,
+      [],
+      refusedFields,
+    );
+    return value === null ? [] : [value];
+  });
+  return { success: true, values, refusedFields };
 };

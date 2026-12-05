@@ -1,5 +1,10 @@
 import { CapabilityId } from "./catalog.js";
-import type { GrpcFrameMapping } from "./grpcFrameMappings.js";
+import {
+  checkStatePart,
+  type DerivedStateValues,
+  type GrpcFrameMapping,
+  type RefusedStateField,
+} from "./grpcFrameMapping.js";
 import {
   boolField,
   createDefaultProtobufMessage,
@@ -12,11 +17,13 @@ import {
   stringField,
   type DecodedProtobufMessage,
 } from "./protobufWireFormat.js";
-import type {
-  PlayerVitals,
-  StatValue,
-  StateValue,
-  VehicleStatus,
+import {
+  playerVitalsSchema,
+  vehicleStatusSchema,
+  type PlayerVitals,
+  type StatValue,
+  type StateValue,
+  type VehicleStatus,
 } from "./stateValues.js";
 
 /**
@@ -299,14 +306,18 @@ const mapVehicle = (
  * - Without the part of the player: no value.
  * - Without the vitals, or with a maximum health of 0: `vitals` is null.
  * - Without the state of the player: no `wallet_balance`.
+ *
+ * A field of `vitals` or of `vehicle` outside of its schema makes only its
+ * part null. The other part stays.
  */
-const deriveStateValues = (frame: Uint8Array) => {
+const deriveStateValues = (frame: Uint8Array): DerivedStateValues => {
   const { vehicle, weapons, player } = decodeProtobufMessage(
     TELEMETRY_FRAME,
     frame,
   );
-  if (player === null) return [];
+  if (player === null) return { values: [], refusedFields: [] };
 
+  const refusedFields: RefusedStateField[] = [];
   const vitals =
     player.vitals !== null && (player.vitals.health?.maximum ?? 0) > 0
       ? player.vitals
@@ -317,9 +328,26 @@ const deriveStateValues = (frame: Uint8Array) => {
       capability_id: CapabilityId.PlayerStatus,
       capability_version: 1,
       value: {
-        vitals: vitals === null ? null : mapPlayerVitals(player, vitals),
+        vitals:
+          vitals === null
+            ? null
+            : checkStatePart(
+                playerVitalsSchema,
+                mapPlayerVitals(player, vitals),
+                CapabilityId.PlayerStatus,
+                ["value", "vitals"],
+                refusedFields,
+              ),
         vehicle:
-          vehicle === null ? null : mapVehicle(vehicle, weapons, crewRole),
+          vehicle === null
+            ? null
+            : checkStatePart(
+                vehicleStatusSchema,
+                mapVehicle(vehicle, weapons, crewRole),
+                CapabilityId.PlayerStatus,
+                ["value", "vehicle"],
+                refusedFields,
+              ),
       },
     },
   ];
@@ -331,7 +359,7 @@ const deriveStateValues = (frame: Uint8Array) => {
       value: { balance: Number(player.state.walletBalance) },
     });
 
-  return values;
+  return { values, refusedFields };
 };
 
 export const GRPC_FRAME_MAPPING_V1: GrpcFrameMapping = {
