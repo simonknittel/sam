@@ -8,6 +8,7 @@ import {
 import {
   CAPABILITY_CATALOG,
   CONNECTOR_CATALOG,
+  DEPRECATED_CAPABILITY_IDS,
   DESKTOP_COMPANION_OPEN_URL,
   DESKTOP_COMPANION_URL_SCHEME,
   RELAY_LIMITS,
@@ -31,10 +32,12 @@ import {
 import {
   GAME_BUILD_PATTERN,
   GAME_ENVIRONMENT_PATTERN,
+  GAME_VERSION_PATTERN,
   LOG_FILE_HEADER_LINE_COUNT,
   LOG_FILE_HEADER_PATTERNS,
   MAXIMUM_GAME_BUILD_LENGTH,
   MAXIMUM_GAME_ENVIRONMENT_LENGTH,
+  MAXIMUM_GAME_VERSION_LENGTH,
 } from "./logFileHeader.js";
 import {
   downMessageSchema,
@@ -103,6 +106,7 @@ describe("the export of the shared definitions", () => {
     await expect(
       toJson({
         capabilities: Object.values(CAPABILITY_CATALOG).map(toSnakeCaseKeys),
+        deprecated_capability_ids: DEPRECATED_CAPABILITY_IDS,
         connectors: Object.values(CONNECTOR_CATALOG).map(toSnakeCaseKeys),
         runtime_kinds: Object.values(RuntimeKind),
         relay_limits: toSnakeCaseKeys(RELAY_LIMITS),
@@ -153,6 +157,14 @@ describe("the export of the shared definitions", () => {
             maximum_value_length: MAXIMUM_GAME_BUILD_LENGTH,
           },
         ],
+        /**
+         * Not a field of the header: the check of `Version` of
+         * `build_manifest.id`
+         */
+        game_version: {
+          value_source: GAME_VERSION_PATTERN.source,
+          maximum_value_length: MAXIMUM_GAME_VERSION_LENGTH,
+        },
       }),
     ).toMatchFileSnapshot(`${DEFINITIONS}log-file-header.json`);
   });
