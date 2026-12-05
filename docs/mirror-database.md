@@ -61,7 +61,8 @@ the main checkout) use the same procedure:
 Results:
 
 - The history tables of the mirror have no rows (for example the history of
-  the states of the Remote Control Program). No UI shows the history.
+  the states and the raw frames of the Remote Control Program). No UI shows
+  the history.
 - The user of the restore owns the columnstore policies.
 - For each hypertable, the restore shows the warning
   `column "id" should be used for segmenting or ordering`. The migrations
