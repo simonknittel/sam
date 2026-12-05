@@ -412,7 +412,8 @@ model RemoteControlProgramRawFrame {
   bytes            Bytes
 
   @@id([id, observedAt])
-  /// The frames of one runtime in a time range, for example the last frame
-  /// of a runtime
-  @@index([ownerId, runtimeId, observedAt])
+  /// The frames of one runtime in a time range. A resend of a frame batch
+  /// has the same time of the observation, thus the relay skips the
+  /// duplicate frame.
+  @@unique([ownerId, runtimeId, observedAt])
 }
