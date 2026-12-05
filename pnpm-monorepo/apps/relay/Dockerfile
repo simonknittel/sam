@@ -3,7 +3,7 @@
 # The base images are Docker Hardened Images (see the requirements in
 # docs/setup-local-machine.md). The runtime image has no shell and no package
 # manager and runs as the user node.
-FROM dhi.io/node:24.22.3-alpine3.23-dev@sha256:aae243bddd13a7449c9a458b31936fb86c2fbb377c155ec01890562ebc2e333a AS build
+FROM dhi.io/node:24.23.0-alpine3.23-dev@sha256:4d06af03ea68e49f038eba7c66c85dc767bb65836ccf4b09e756e0c1185e28f5 AS build
 RUN corepack enable
 WORKDIR /monorepo
 
@@ -30,7 +30,7 @@ RUN pnpm --filter "@sam-monorepo/relay..." run build
 # See apps/collab/Dockerfile for the reason of --ignore-scripts
 RUN pnpm --filter "@sam-monorepo/relay" deploy --prod --ignore-scripts /deploy
 
-FROM dhi.io/node:24.22.3-alpine3.23@sha256:056085462c7ee6d47db4e10ab26a9ff63c6cb4c1b88473096ec9c3660345cb54
+FROM dhi.io/node:24.23.0-alpine3.23@sha256:c69cfc68ad97f68d46946f2280d012a886aaf1e3c17f8f1b3a06b5485d117708
 ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=build /deploy ./
