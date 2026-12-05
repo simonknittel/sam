@@ -314,6 +314,15 @@ export const protocolVersionSchema = z.int32().min(1);
 const messageIdSchema = z.uuid();
 const versionSchema = z.int32().min(1);
 
+/**
+ * The format of a time accepts any number of digits after the seconds. A
+ * time with nanoseconds has 30 characters. The limit bounds the text.
+ */
+const MAXIMUM_TIME_LENGTH = 64;
+
+/** A time in UTC, for example `2026-11-29T09:52:10.250Z` */
+const timeSchema = z.iso.datetime().max(MAXIMUM_TIME_LENGTH);
+
 /** The unique key of a feed entry: for `log_entries`, its hash (`createLogEntryHash`) */
 const feedEntryKeySchema = z.string().regex(LOG_ANALYZER_ENTRY_HASH_PATTERN);
 
@@ -404,7 +413,7 @@ const logEntrySchema = z.object({
    * The time of the observation. The relay uses the time of the raw line
    * when the pattern has one (see `takesTimeOfPrecedingLine`).
    */
-  event_at: z.iso.datetime(),
+  event_at: timeSchema,
   /** The number of the line in its log file. The first line has the number 1. */
   line_number: z.int32().min(1),
   /**
@@ -529,7 +538,7 @@ export const grpcFramesContentSchema = z.object({
          * The time of the arrival at the connector. The frames contain no
          * time.
          */
-        observed_at: z.iso.datetime(),
+        observed_at: timeSchema,
         /**
          * The protobuf message in Base64, without the 5 bytes of the gRPC
          * framing. An empty text is a message without fields.
@@ -552,9 +561,9 @@ export type GrpcFramesContent = z.infer<typeof grpcFramesContentSchema>;
 const feedEntryKeysRequestContentSchema = z.object({
   capability_id: z.literal(CapabilityId.LogEntries),
   /** The start of the time window */
-  start: z.iso.datetime(),
+  start: timeSchema,
   /** The end of the time window. Exclusive. */
-  end: z.iso.datetime(),
+  end: timeSchema,
   /** The `next_page_cursor` of the previous page. Absent for the first page. */
   page_cursor: feedEntryKeySchema.optional(),
 });
