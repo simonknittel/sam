@@ -9,11 +9,11 @@
     "./emails/EmailConfirmation": "./emails/EmailConfirmation.tsx"
   },
   "dependencies": {
-    "react-email": "6.11.13"
+    "react-email": "6.11.17"
   },
   "devDependencies": {
-    "@react-email/ui": "6.11.13",
-    "@types/react": "19.3.0",
+    "@react-email/ui": "6.11.17",
+    "@types/react": "19.3.3",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   }
