@@ -9,7 +9,6 @@ import {
   findOwnFeedEntryKeys,
   ForbiddenError,
   publishGrpcFrames,
-  publishWaitingStateValues,
   recordFeedEntryUploadCounts,
   RemoteControlProgramErrorMessage,
   renewRuntimeLease,
@@ -20,7 +19,6 @@ import {
   type Logger,
   type OwnFeedEntryKeys,
   type OwnRuntime,
-  type PublishedStateValues,
   type PublishGrpcFramesOutput,
   type RuntimeConnection,
 } from "@sam-monorepo/application";
@@ -68,10 +66,7 @@ import {
   ONE_HOUR_MILLISECONDS,
   ONE_MINUTE_MILLISECONDS,
 } from "./time.js";
-import {
-  STATE_UPLOAD_SPAN_NAME,
-  WAITING_STATE_VALUES_SPAN_NAME,
-} from "./traceSampler.js";
+import { STATE_UPLOAD_SPAN_NAME } from "./traceSampler.js";
 import { UploadCounts } from "./uploadCounts.js";
 
 /** The times of the relay service. The tests make them shorter. */
@@ -158,11 +153,8 @@ const CONTROL_MESSAGE_RATES = {
 } as const satisfies Record<string, Rate>;
 
 /**
- * The rate of `state_values` (protocol version 3, deprecated). The relay
- * service accepted a maximum of one value of each of the 2 state
- * capabilities of protocol version 3 each second, with a burst of
- * `RELAY_LIMITS.uploadBurstBatches` for each capability. This rate is the
- * sum of these rates.
+ * The rate of `state_values` (protocol version 3, deprecated). It is above
+ * the sending rate of a desktop companion of an older release.
  */
 const DEPRECATED_STATE_VALUES_RATE: Rate = {
   intervalMilliseconds: 500,
@@ -251,10 +243,9 @@ const toText = (data: RawData) => {
  *   never delays the `ack` of a `heartbeat`, which the runtime needs within
  *   `RELAY_LIMITS.heartbeatIntervalMilliseconds`.
  * - The data lane: `announce`, `feed_entries`, `feed_entry_keys_request`
- *   and `grpc_frames`, the waiting values of the states at the end of their
- *   interval, and the hourly upload counts. Thus the relay service checks
- *   each upload against the announcement that the runtime sent before the
- *   upload, stores the uploads in the sequence in which the runtime sent
+ *   and `grpc_frames`, and the hourly upload counts. Thus the relay service
+ *   checks each upload against the announcement that the runtime sent before
+ *   the upload, stores the uploads in the sequence in which the runtime sent
  *   them, and reads the keys after the batches before the request.
  *
  * The rate limits apply at the arrival of a message: a message above its
@@ -282,8 +273,6 @@ export class RelayConnection {
   readonly #finished = Promise.withResolvers<void>();
   /** The end of the time for the `welcome` */
   readonly #handshakeTimer: ReturnType<typeof setTimeout>;
-  /** The end of the interval of the next waiting value of the states */
-  #waitingStateValuesTimer: ReturnType<typeof setTimeout> | undefined;
   #phase = ConnectionPhase.AwaitingHello;
   /** The running handshake. It does not reject. */
   #handshake: Promise<void> = Promise.resolve();
@@ -971,7 +960,7 @@ export class RelayConnection {
 
   /** The use case checks the announcement, the catalog and the schema */
   async #publishGrpcFrames(message: UpMessageOfType<UpMessageType.GrpcFrames>) {
-    const { context, metrics } = this.#hub;
+    const { context, metrics, stateDelivery } = this.#hub;
     const runtime = this.#requireRuntime();
 
     const startedAt = performance.now();
@@ -1025,105 +1014,26 @@ export class RelayConnection {
         field,
         mapping_version: mappingVersion,
       });
-    if (frames.isRawFrameStored)
-      metrics.rawFrames.add(1, { mapping_version: mappingVersion });
-
-    this.#acknowledge(message);
-    this.#handlePublishedStates(runtime, output);
-  }
-
-  /**
-   * Stores the waiting values of the runtime whose interval ended (see
-   * `publishWaitingStateValues()`). After an error, the next upload of the
-   * runtime plans the waiting values again.
-   */
-  async #publishWaitingStateValues() {
-    const runtime = this.#requireRuntime();
-
-    let published: PublishedStateValues;
-    try {
-      published = await publishWaitingStateValues(
-        this.#hub.context,
-        runtime.actor,
-        { runtime_id: runtime.runtimeId },
-      );
-    } catch (error) {
-      const reason = getCloseReasonOfError(error);
-      if (reason !== null) {
-        this.close(reason);
-        return;
-      }
-
-      this.#hub.context.log.error(
-        "Failed to store the waiting state values of a runtime",
-        { ...this.#getLogIds(), error },
-      );
-      trace.getActiveSpan()?.setStatus({ code: SpanStatusCode.ERROR });
-      return;
-    }
-
-    this.#handlePublishedStates(runtime, published);
-  }
-
-  /** Counts and delivers the new current states, and plans the waiting values */
-  #handlePublishedStates(
-    runtime: RuntimeConnection,
-    published: PublishedStateValues,
-  ) {
-    const { metrics, stateDelivery } = this.#hub;
-    for (const state of published.states)
+    for (const state of output.states)
       metrics.uploadedStateValues.add(1, {
         capability_id: state.capability_id,
         result: StateValueResult.Stored,
       });
-    for (const { capabilityId, reason } of published.ignoredValues)
+    for (const { capabilityId, reason } of output.ignoredValues)
       metrics.uploadedStateValues.add(1, {
         capability_id: capabilityId,
         result: getResultOfIgnoredValue(reason),
       });
-    for (const capabilityId of published.historyCapabilityIds)
+    for (const capabilityId of output.historyCapabilityIds)
       metrics.stateHistoryRows.add(1, { capability_id: capabilityId });
 
+    this.#acknowledge(message);
     // Also after a close in the meantime: the states are stored
-    if (published.states.length > 0)
+    if (output.states.length > 0)
       stateDelivery.deliver({
         ownerCitizenId: runtime.citizenId,
-        states: published.states,
+        states: output.states,
       });
-    this.#scheduleWaitingStateValues(published.nextWaitingValueDueAt);
-  }
-
-  /**
-   * The desktop companion sends no frames while the frames do not change.
-   * Thus the relay service stores a waiting value at the end of its
-   * interval, without a new upload. One timer for each connection: the due
-   * time of each upload replaces it.
-   */
-  #scheduleWaitingStateValues(dueAt: Date | null) {
-    clearTimeout(this.#waitingStateValuesTimer);
-    this.#waitingStateValuesTimer = undefined;
-    if (dueAt === null || this.#isClosed()) return;
-
-    this.#waitingStateValuesTimer = setTimeout(
-      () => {
-        this.#waitingStateValuesTimer = undefined;
-        // In the data lane, after the uploads before the due time. A full lane has uploads that plan the waiting values again.
-        this.#dataLane.enqueue(() =>
-          withSpan(
-            this.#hub.context,
-            WAITING_STATE_VALUES_SPAN_NAME,
-            async (span) => {
-              span.setAttribute(
-                RUNTIME_ID_SPAN_ATTRIBUTE,
-                this.#requireRuntime().runtimeId,
-              );
-              await this.#publishWaitingStateValues();
-            },
-          ),
-        );
-      },
-      Math.max(dueAt.getTime() - Date.now(), 0),
-    );
   }
 
   /**
@@ -1332,7 +1242,6 @@ export class RelayConnection {
     const wasOpen = this.#phase === ConnectionPhase.Open;
     this.#phase = ConnectionPhase.Closed;
     clearTimeout(this.#handshakeTimer);
-    clearTimeout(this.#waitingStateValuesTimer);
     this.#hub.removeConnection(this);
 
     this.#cleanUp(wasOpen)
@@ -1349,15 +1258,15 @@ export class RelayConnection {
   }
 
   /**
-   * Forgets the last uploads and the waiting values of the runtime, writes
-   * the upload counts and ends the lease, after the running messages
+   * Forgets the upload times of the runtime, writes the upload counts and ends
+   * the lease, after the running messages
    */
   async #cleanUp(wasOpen: boolean) {
     await this.#handshake;
     await Promise.all([this.#controlLane.stop(), this.#dataLane.stop()]);
 
     const runtime = this.#runtime;
-    // A new connection of the runtime reads the last uploads again
+    // A new connection of the runtime reads the times again
     if (runtime !== null)
       this.#hub.context.stateUploadMemory?.forgetRuntime(
         runtime.citizenId,

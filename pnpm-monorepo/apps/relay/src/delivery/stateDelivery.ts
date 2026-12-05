@@ -55,10 +55,7 @@ interface ViewerLookup {
 
 export interface StateDeliveryInput {
   readonly ownerCitizenId: string;
-  /**
-   * The new current states of the owner (`states` of `publishGrpcFrames()`
-   * and `publishWaitingStateValues()`)
-   */
+  /** The new current states of the owner (`states` of `publishGrpcFrames()`) */
   readonly states: readonly CurrentState[];
 }
 
@@ -128,10 +125,9 @@ const putNewestState = (queue: ViewerQueue, waitingState: WaitingState) => {
  * the Remote Control Program of the viewer, each below the size limit and
  * `MAXIMUM_STATE_DELIVERY_EVENT_STATES`.
  *
- * The state is in memory. A dropped state does not come back: the runtime
- * sends each state again after `maximumUploadIntervalMilliseconds`, and the
- * consumer client reads the snapshot again after a reconnect of the
- * realtime service.
+ * The state is in memory. A dropped state does not come back: the next value
+ * of the owner replaces it, and the consumer client reads the snapshot again
+ * after a reconnect of the realtime service.
  */
 export const createStateDelivery = ({
   context,

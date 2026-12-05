@@ -108,15 +108,6 @@ export const findRawFrameRows = (ownerCitizenId: string) =>
     select: { runtimeId: true, gameVersion: true, bytes: true },
   });
 
-export const countStateHistoryRows = async (ownerCitizenId: string) => ({
-  playerStatus: await prisma.remoteControlProgramPlayerStatusHistory.count({
-    where: { ownerId: ownerCitizenId },
-  }),
-  walletBalance: await prisma.remoteControlProgramWalletBalanceHistory.count({
-    where: { ownerId: ownerCitizenId },
-  }),
-});
-
 /** A watch lease of the viewer for the states of the owners, for one hour */
 export const createWatchLease = (
   viewerCitizenId: string,

@@ -32,14 +32,6 @@ export enum StateValueResult {
   Stored = "stored",
   /** Not newer than the current state of the runtime, thus ignored */
   Outdated = "outdated",
-  /**
-   * A changed value within the minimum interval. It waits for the end of the
-   * interval: then the counter counts it again, as stored, when no newer
-   * value replaced it.
-   */
-  Waiting = "waiting",
-  /** The same value as the current state, before the keep-alive */
-  Unchanged = "unchanged",
 }
 
 export const getResultOfIgnoredValue = (
@@ -48,12 +40,6 @@ export const getResultOfIgnoredValue = (
   switch (reason) {
     case IgnoredStateValueReason.Outdated:
       return StateValueResult.Outdated;
-
-    case IgnoredStateValueReason.Waiting:
-      return StateValueResult.Waiting;
-
-    case IgnoredStateValueReason.Unchanged:
-      return StateValueResult.Unchanged;
 
     default:
       throw new Error(
@@ -159,7 +145,7 @@ export const createRelayMetrics = () => {
     uploadedStateValues: meter.createCounter("sam.relay.upload.state_values", {
       unit: "{value}",
       description:
-        "The values that the relay service derived from the grpc_frames messages, and the waiting values at the end of their interval, with the attributes capability_id and result",
+        "The values that the relay service derived from the grpc_frames messages, with the attributes capability_id and result",
     }),
     stateHistoryRows: meter.createCounter(
       "sam.relay.upload.state_history_rows",
@@ -193,11 +179,6 @@ export const createRelayMetrics = () => {
           "The fields of the decoded frames that the schemas of the states refused, with the attributes capability_id, field and mapping_version",
       },
     ),
-    rawFrames: meter.createCounter("sam.relay.upload.raw_frames", {
-      unit: "{frame}",
-      description:
-        "The raw frames that the relay service stored, with the attribute mapping_version",
-    }),
   };
 };
 
