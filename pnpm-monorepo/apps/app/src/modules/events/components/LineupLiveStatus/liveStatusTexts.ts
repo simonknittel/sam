@@ -33,6 +33,7 @@ import {
 import {
   LiveStatusSeverity,
   type ShipSeverity,
+  type StatusWithoutValue,
 } from "../../utils/lineupLiveStatus";
 
 /**
@@ -125,19 +126,13 @@ export const LIVE_STATUS_FIELD_LABELS: Readonly<
   [LiveStatusField.MasterMode]: { label: "Mode", icon: FaSliders },
 };
 
-/** The statuses without a value, which the popover shows instead of the values */
-export type StatusWithoutValue =
-  | CurrentStateStatus.Loading
-  | CurrentStateStatus.Unavailable
-  | CurrentStateStatus.NotShared
-  | CurrentStateStatus.NoValue;
-
 /** The text of the lineup when the viewer has no grant and when the owner has no value */
 const NO_DATA_TEXT = "Keine Live-Daten";
 
 /**
- * The lineup status does not tell a missing grant from a missing value
- * (decision of the owner): both show the same text.
+ * The popover shows them in place of the values. The lineup status does not
+ * tell a missing grant from a missing value (decision of the owner): both
+ * show the same text.
  */
 export const STATUS_WITHOUT_VALUE_TEXTS: Readonly<
   Record<StatusWithoutValue, string>

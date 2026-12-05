@@ -1,7 +1,12 @@
+import {
+  CurrentStateStatus,
+  type CurrentStateView,
+} from "@/modules/remote-control-program/consumer/currentStates";
 import type {
-  PlayerVitalsValue,
-  ShipStatusValue,
+  CapabilityId,
+  PlayerVitals,
   StatValue,
+  VehicleStatus,
 } from "@sam-monorepo/domain";
 
 /**
@@ -162,9 +167,7 @@ export interface VitalSeverities {
   readonly breathableAir: LiveStatusSeverity;
 }
 
-export const getVitalSeverities = (
-  vitals: PlayerVitalsValue,
-): VitalSeverities => ({
+export const getVitalSeverities = (vitals: PlayerVitals): VitalSeverities => ({
   health: getHealthSeverity(vitals.health),
   oxygen: getLimitSeverity(isBelowRatio(vitals.oxygen, IMPAIRED_OXYGEN_RATIO)),
   hunger: getSupplySeverity(vitals.hunger),
@@ -181,16 +184,14 @@ export const getVitalSeverities = (
  * A health of 0. The game interface gives no "downed" yet, thus it includes
  * it. The person icon is then a skull.
  */
-export const isDead = (vitals: PlayerVitalsValue) => vitals.health.current <= 0;
+export const isDead = (vitals: PlayerVitals) => vitals.health.current <= 0;
 
 /**
  * The person icon has the worst severity of the effects of the values. The
  * hunger and the thirst have their own limits for the icon, and the pulse
  * and the breathable air have no effect. Only a health of 0 gives High.
  */
-export const getPersonSeverity = (
-  vitals: PlayerVitalsValue,
-): LiveStatusSeverity => {
+export const getPersonSeverity = (vitals: PlayerVitals): LiveStatusSeverity => {
   const { health, oxygen, bodyTemperature } = getVitalSeverities(vitals);
 
   return getWorstSeverity([
@@ -202,10 +203,7 @@ export const getPersonSeverity = (
   ]);
 };
 
-/** The powered vehicle of a `ship_status` */
-export type ShipVehicle = NonNullable<ShipStatusValue["vehicle"]>;
-
-export type Countermeasures = NonNullable<ShipVehicle["countermeasures"]>;
+export type Countermeasures = NonNullable<VehicleStatus["countermeasures"]>;
 
 const getCountermeasureSeverity = (count: number) => {
   if (count <= 0) return LiveStatusSeverity.High;
@@ -234,9 +232,61 @@ export type ShipSeverity = LiveStatusSeverity.None | LiveStatusSeverity.Low;
  * The severity of the ship icon. Null without countermeasures (a seat that
  * does not control them, for example a turret): then the icon is neutral.
  */
-export const getShipSeverity = (vehicle: ShipVehicle): ShipSeverity | null => {
+export const getShipSeverity = (
+  vehicle: VehicleStatus,
+): ShipSeverity | null => {
   if (vehicle.countermeasures === null) return null;
 
   const { decoys, noise } = vehicle.countermeasures;
   return getLimitSeverity(decoys <= 0 || noise <= 0);
+};
+
+/** The statuses of a state without a value */
+export type StatusWithoutValue = Extract<
+  CurrentStateView<CapabilityId.PlayerStatus>,
+  { readonly state: null }
+>["status"];
+
+/**
+ * A part of `player_status` with the status of the state: the vitals for
+ * the person, or the vehicle for the ship
+ */
+export type PlayerStatusPartView<Part> =
+  | { readonly status: StatusWithoutValue; readonly value: null }
+  | {
+      readonly status: CurrentStateStatus.Stale | CurrentStateStatus.Current;
+      readonly value: Part;
+    };
+
+export interface PlayerStatusParts {
+  readonly vitals: PlayerStatusPartView<PlayerVitals>;
+  readonly vehicle: PlayerStatusPartView<VehicleStatus>;
+}
+
+const getPartView = <Part>(
+  status: CurrentStateStatus.Stale | CurrentStateStatus.Current,
+  value: Part | null,
+): PlayerStatusPartView<Part> =>
+  value === null
+    ? { status: CurrentStateStatus.NoValue, value: null }
+    : { status, value };
+
+/**
+ * The person and the ship of the lineup status come from one `player_status`.
+ * An empty part shows like a state without a value: the game gives no vitals,
+ * or the player sits in no powered vehicle.
+ */
+export const getPlayerStatusParts = (
+  view: CurrentStateView<CapabilityId.PlayerStatus>,
+): PlayerStatusParts => {
+  if (view.state === null) {
+    const partView = { status: view.status, value: null };
+    return { vitals: partView, vehicle: partView };
+  }
+
+  const { vitals, vehicle } = view.state.value;
+  return {
+    vitals: getPartView(view.status, vitals),
+    vehicle: getPartView(view.status, vehicle),
+  };
 };
