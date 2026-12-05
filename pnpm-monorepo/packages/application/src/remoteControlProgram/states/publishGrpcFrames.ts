@@ -1,3 +1,4 @@
+import type { Prisma } from "@sam-monorepo/database/client";
 import {
   AcknowledgementErrorCode,
   AcknowledgementResult,
@@ -69,8 +70,6 @@ export interface GrpcFrameBatchResult {
    * each frame. A refused field removes its part or its value.
    */
   readonly refusedFields: RefusedStateField[];
-  /** False when the last raw frame of the runtime is too new */
-  readonly isRawFrameStored: boolean;
 }
 
 export type PublishGrpcFramesOutput =
@@ -83,13 +82,7 @@ export type PublishGrpcFramesOutput =
       readonly errorCode: GrpcFramesRefusal;
     };
 
-/**
- * The shortest stale time of the states. The relay moves the time of the
- * observation of a frame into it, like the time of a state (see "Time" of
- * `docs/remote-control-program/README.md`). Thus the values of a frame and
- * its raw frame have the same time, and the read of the last raw frame of a
- * runtime needs only the newest times.
- */
+/** The shortest stale time of the states (see `getObservedAt()`) */
 const MAXIMUM_FRAME_AGE_MILLISECONDS = Math.min(
   ...STATE_CAPABILITY_IDS.map(
     (capabilityId) => CAPABILITY_CATALOG[capabilityId].staleAfterMilliseconds,
@@ -97,11 +90,13 @@ const MAXIMUM_FRAME_AGE_MILLISECONDS = Math.min(
 );
 
 /**
- * The desktop companion sends each frame within seconds of its arrival. A
- * time in the future or older than `MAXIMUM_FRAME_AGE_MILLISECONDS` thus
- * comes from a wrong clock of the machine. The time goes into the range from
- * this age to the arrival. A time in the range does not move, thus a resend
- * of the same frames gives outdated values.
+ * The time of the observation of a frame, for its values and its raw frame
+ * (see "Time" of `docs/remote-control-program/README.md`). The desktop
+ * companion sends each frame within seconds of its arrival. A time in the
+ * future or older than `MAXIMUM_FRAME_AGE_MILLISECONDS` thus comes from a
+ * wrong clock of the machine. The time goes into the range from this age to
+ * the arrival. A time in the range does not move, thus a resend of the same
+ * frames gives outdated values and the same raw frame.
  */
 const getObservedAt = (reportedObservedAt: Date, now: Date) =>
   new Date(
@@ -149,7 +144,6 @@ interface DecodedFrame {
 const deriveNewestValues = (
   mapping: GrpcFrameMapping,
   frames: readonly DecodedFrame[],
-  content: GrpcFramesContent,
 ) => {
   const newestValues = new Map<StateCapabilityId, DerivedStateValue>();
   const notDecodedReasons: string[] = [];
@@ -166,10 +160,6 @@ const deriveNewestValues = (
     for (const stateValue of result.values)
       newestValues.set(stateValue.capability_id, {
         stateValue,
-        connectorVersion: content.connector_version,
-        mappingVersion: mapping.version,
-        gameEnvironment: content.game_environment,
-        gameBuild: content.game_build,
         observedAt: frame.observedAt,
       });
   }
@@ -181,43 +171,13 @@ const deriveNewestValues = (
   };
 };
 
-/**
- * The time of the arrival of the last raw frame of the runtime. Reads it
- * from the database when the memory does not have it.
- */
-const loadRawFrameReceivedAt = async (
+/** A batch without a mapping gives no values of the states */
+const storeRawFramesOnly = async (
   context: ApplicationContext,
-  memory: StateUploadMemory,
-  {
-    ownerId,
-    runtimeId,
-  }: { readonly ownerId: string; readonly runtimeId: string },
-  now: Date,
-) => {
-  const knownReceivedAt = memory.getRawFrameReceivedAt(ownerId, runtimeId);
-  if (knownReceivedAt !== undefined) return knownReceivedAt;
-
-  // A raw frame within the interval has its observation within the frame age before its arrival. The time limits the read to the newest chunk of the hypertable.
-  const row = await context.prisma.remoteControlProgramRawFrame.findFirst({
-    where: {
-      ownerId,
-      runtimeId,
-      observedAt: {
-        gte: new Date(
-          now.getTime() -
-            GRPC_CONNECTOR.rawFrameIntervalMilliseconds -
-            MAXIMUM_FRAME_AGE_MILLISECONDS,
-        ),
-      },
-    },
-    orderBy: { receivedAt: "desc" },
-    select: { receivedAt: true },
-  });
-  const loadedReceivedAt = row?.receivedAt ?? null;
-  // A different upload that loaded or wrote the time in the meantime has a newer time
-  if (memory.getRawFrameReceivedAt(ownerId, runtimeId) === undefined)
-    memory.setRawFrameReceivedAt(ownerId, runtimeId, loadedReceivedAt);
-  return memory.getRawFrameReceivedAt(ownerId, runtimeId) ?? loadedReceivedAt;
+  rawFrameWrites: readonly Prisma.PrismaPromise<unknown>[],
+): Promise<PublishedStateValues> => {
+  await context.prisma.$transaction([...rawFrameWrites]);
+  return { states: [], historyCapabilityIds: [], ignoredValues: [] };
 };
 
 const toUniqueRefusedFields = (refusedFields: readonly RefusedStateField[]) =>
@@ -242,24 +202,18 @@ const toUniqueRefusedFields = (refusedFields: readonly RefusedStateField[]) =>
  * The use case selects the mapping of the game version of the batch
  * (`findGrpcFrameMapping()`), derives the values of the states of each frame
  * and gives the newest value of each capability to the pipeline of the
- * states (`publishStateValues()`, with its timing of the values). A frame
- * that does not decode gives no values, and a field that the schema of its
- * capability refuses removes its part or its value. A batch without a game
- * version, or without a mapping of its game version, gives no values. The
- * log gets the reasons and the refused fields of a batch, without the frames
- * and without values.
+ * states (`publishStateValues()`). A frame that does not decode gives no
+ * values, and a field that the schema of its capability refuses removes its
+ * part or its value. A batch without a game version, or without a mapping of
+ * its game version, gives no values. The log gets the reasons and the
+ * refused fields of a batch, without the frames and without values.
  *
- * The use case also stores the newest frame of the batch as a raw frame,
- * when `GRPC_CONNECTOR.rawFrameIntervalMilliseconds` passed since the
- * arrival of the last raw frame of the runtime: also when the batch gives no
- * values. The raw frame commits together with the values. The time of the
- * last raw frame comes from `context.stateUploadMemory`, or from the
- * database.
+ * The use case also stores the newest frame of the batch as a raw frame, also
+ * when the batch gives no values. The raw frame commits together with the
+ * values. A raw frame with the time of the observation of a stored raw frame
+ * of the runtime (a resend) is not stored again.
  *
- * The time of the arrival is `context.now()`, the time of the relay. A time
- * of the observation after it becomes the time of the arrival, and a time
- * older than the shortest stale time of the states becomes the oldest time
- * within the stale time.
+ * The time of the arrival is `context.now()`, the time of the relay.
  *
  * @throws ForbiddenError without `remoteControlProgram;use` or a citizen
  * (the relay service closes with `access_denied`), or when the switch of the
@@ -298,7 +252,7 @@ export const publishGrpcFrames = (
     }));
     const mapping = findGrpcFrameMapping(content.game_version);
     const { values, notDecodedReasons, refusedFields } = mapping
-      ? deriveNewestValues(mapping, frames, content)
+      ? deriveNewestValues(mapping, frames)
       : { values: [], notDecodedReasons: [], refusedFields: [] };
     span.setAttributes({
       "remote_control_program.mapping_version": mapping?.version ?? "none",
@@ -330,57 +284,43 @@ export const publishGrpcFrames = (
         },
       );
 
-    const memory = context.stateUploadMemory ?? new StateUploadMemory();
-    const lastRawFrameReceivedAt = await loadRawFrameReceivedAt(
-      context,
-      memory,
-      owner,
-      now,
-    );
-    const isRawFrameDue =
-      lastRawFrameReceivedAt === null ||
-      now.getTime() - lastRawFrameReceivedAt.getTime() >=
-        GRPC_CONNECTOR.rawFrameIntervalMilliseconds;
     const newestFrame = frames.at(-1);
-    const rawFrameWrites =
-      isRawFrameDue && newestFrame
-        ? [
-            context.prisma.remoteControlProgramRawFrame.create({
-              data: {
-                ...owner,
-                connectorVersion: content.connector_version,
-                gameEnvironment: content.game_environment,
-                gameBuild: content.game_build,
-                gameVersion: content.game_version,
-                observedAt: newestFrame.observedAt,
-                receivedAt: now,
-                bytes: newestFrame.bytes,
-              },
-              select: { id: true },
-            }),
-          ]
-        : [];
-
-    let published: PublishedStateValues;
-    try {
-      published = await publishStateValues(context, {
-        ...owner,
-        connectorId: ConnectorId.Grpc,
-        values,
-        memory,
-        additionalWrites: rawFrameWrites,
-      });
-    } catch (error) {
-      // The transaction can have committed before the error
-      if (rawFrameWrites.length > 0)
-        memory.forgetRawFrame(owner.ownerId, owner.runtimeId);
-      throw error;
-    }
-    if (rawFrameWrites.length > 0)
-      memory.setRawFrameReceivedAt(owner.ownerId, owner.runtimeId, now);
+    const rawFrameWrites = newestFrame
+      ? [
+          context.prisma.remoteControlProgramRawFrame.createMany({
+            data: {
+              ...owner,
+              connectorVersion: content.connector_version,
+              gameEnvironment: content.game_environment,
+              gameBuild: content.game_build,
+              gameVersion: content.game_version,
+              observedAt: newestFrame.observedAt,
+              receivedAt: now,
+              bytes: newestFrame.bytes,
+            },
+            skipDuplicates: true,
+          }),
+        ]
+      : [];
+    const published =
+      mapping === null
+        ? await storeRawFramesOnly(context, rawFrameWrites)
+        : await publishStateValues(context, {
+            ...owner,
+            connectorId: ConnectorId.Grpc,
+            valueContext: {
+              connectorVersion: content.connector_version,
+              mappingVersion: mapping.version,
+              gameEnvironment: content.game_environment,
+              gameBuild: content.game_build,
+            },
+            values,
+            now,
+            memory: context.stateUploadMemory ?? new StateUploadMemory(),
+            additionalWrites: rawFrameWrites,
+          });
 
     span.setAttributes({
-      "remote_control_program.raw_frame_stored": rawFrameWrites.length > 0,
       "remote_control_program.history_row_count":
         published.historyCapabilityIds.length,
       "remote_control_program.ignored_value_reasons":
@@ -395,7 +335,6 @@ export const publishGrpcFrames = (
         frameCount: frames.length,
         notDecodedFrameCount: notDecodedReasons.length,
         refusedFields,
-        isRawFrameStored: rawFrameWrites.length > 0,
       },
     };
   });

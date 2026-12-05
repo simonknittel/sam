@@ -6,29 +6,30 @@ import {
   type StateCapabilityId,
   type StateValue,
 } from "@sam-monorepo/domain";
-import { isDeepStrictEqual } from "node:util";
 import type { ApplicationContext } from "../../context.js";
-import { createStateHistoryRow } from "./stateHistory.js";
 import {
-  loadLastStateUploads,
-  type LastStateUpload,
-  type StateUploadKey,
+  createStateHistoryRow,
+  type StateHistoryContext,
+} from "./stateHistory.js";
+import {
+  loadStateUploadTimes,
   type StateUploadMemory,
   type StateUploadWrite,
 } from "./stateUploadMemory.js";
 
-/** A value that the relay derived from an upload, with its context (principle 13) */
+/** The context of all values of one upload (principle 13) */
+export type StateValueContext = Pick<
+  StateHistoryContext,
+  "connectorVersion" | "mappingVersion" | "gameEnvironment" | "gameBuild"
+>;
+
+/** A value that the relay derived from an upload */
 export interface DerivedStateValue {
   readonly stateValue: StateValue;
-  readonly connectorVersion: number;
-  /** The version of the mapping of the gRPC frames that derived the value */
-  readonly mappingVersion: number;
-  readonly gameEnvironment: string | null;
-  readonly gameBuild: string | null;
   /**
-   * The time of the observation, in the range from the stale time of the
-   * capability to the arrival (see "Time" of
-   * `docs/remote-control-program/README.md`)
+   * The time of the observation, in the range from the shortest stale time
+   * of all states to the arrival (see `getObservedAt()` of
+   * `publishGrpcFrames.ts`)
    */
   readonly observedAt: Date;
 }
@@ -40,16 +41,6 @@ export enum IgnoredStateValueReason {
    * for example a resend after a lost `ack`
    */
   Outdated = "outdated",
-  /**
-   * A changed value before the end of `minimumValueIntervalMilliseconds`. It
-   * waits for the end of the interval, when no newer value replaces it.
-   */
-  Waiting = "waiting",
-  /**
-   * The same value as the current state, before the end of
-   * `maximumValueIntervalMilliseconds`
-   */
-  Unchanged = "unchanged",
 }
 
 export interface IgnoredStateValue {
@@ -62,21 +53,19 @@ export interface PublishedStateValues {
   readonly states: CurrentState[];
   /** The capabilities whose value also went into the history */
   readonly historyCapabilityIds: StateCapabilityId[];
-  /** The values that did not go into the current state */
+  /** The values that changed nothing */
   readonly ignoredValues: IgnoredStateValue[];
-  /**
-   * The time when the next waiting value of the runtime is due (see
-   * `publishWaitingStateValues()`). Null without a waiting value.
-   */
-  readonly nextWaitingValueDueAt: Date | null;
 }
 
 export interface PublishStateValuesInput {
   readonly ownerId: string;
   readonly runtimeId: string;
   readonly connectorId: ConnectorId;
+  readonly valueContext: StateValueContext;
   /** A maximum of one value for each capability */
   readonly values: readonly DerivedStateValue[];
+  /** The time of the arrival of the upload */
+  readonly now: Date;
   readonly memory: StateUploadMemory;
   /**
    * More writes of the same upload, for example the raw frame. They commit
@@ -85,88 +74,26 @@ export interface PublishStateValuesInput {
   readonly additionalWrites?: readonly Prisma.PrismaPromise<unknown>[];
 }
 
-type ValueDecision =
-  | { readonly isAccepted: true; readonly isHistoryDue: boolean }
-  | {
-      readonly isAccepted: false;
-      readonly reason: IgnoredStateValueReason;
-      /** For `IgnoredStateValueReason.Waiting` */
-      readonly dueAt: Date | null;
-    };
-
-/**
- * The timing of the values of one runtime and capability (see
- * `StateCapabilityDefinition`): a changed value at most once in the minimum
- * interval, an unchanged value again after the maximum interval
- */
-const decide = (
-  { stateValue, observedAt }: DerivedStateValue,
-  { current, historyRecordedAt }: LastStateUpload,
-  now: Date,
-): ValueDecision => {
-  const capability = CAPABILITY_CATALOG[stateValue.capability_id];
-  const isHistoryDue =
-    historyRecordedAt === null ||
-    now.getTime() - historyRecordedAt.getTime() >=
-      capability.historyIntervalMilliseconds;
-  if (current === null) return { isAccepted: true, isHistoryDue };
-
-  if (current.observedAt.getTime() >= observedAt.getTime())
-    return {
-      isAccepted: false,
-      reason: IgnoredStateValueReason.Outdated,
-      dueAt: null,
-    };
-
-  const isChanged = !isDeepStrictEqual(
-    { capabilityVersion: current.capabilityVersion, value: current.value },
-    {
-      capabilityVersion: stateValue.capability_version,
-      value: stateValue.value,
-    },
-  );
-  const interval = isChanged
-    ? capability.minimumValueIntervalMilliseconds
-    : capability.maximumValueIntervalMilliseconds;
-  const dueAt = new Date(current.receivedAt.getTime() + interval);
-  if (now.getTime() >= dueAt.getTime())
-    return { isAccepted: true, isHistoryDue };
-
-  return isChanged
-    ? { isAccepted: false, reason: IgnoredStateValueReason.Waiting, dueAt }
-    : {
-        isAccepted: false,
-        reason: IgnoredStateValueReason.Unchanged,
-        dueAt: null,
-      };
-};
-
 /**
  * The pipeline of the states: stores the values that the relay derived from
- * the uploads of one runtime of the owner (`publishGrpcFrames()` and
- * `publishWaitingStateValues()`). The caller checks the permission, the
- * Unleash flag and the upload.
+ * an upload of one runtime of the owner (`publishGrpcFrames()`). The caller
+ * checks the permission, the Unleash flag and the upload.
  *
- * Each accepted value replaces the current state of the owner, the
- * capability, the connector and the runtime. A value also goes into the
- * history when `historyIntervalMilliseconds` of the capability passed since
- * the last history row of the owner, the capability and the connector (of
- * all runtimes). The relay never changes or deletes a history row.
+ * Each value replaces the current state of the owner, the capability, the
+ * connector and the runtime. A value also goes into the history when
+ * `historyIntervalMilliseconds` of the capability passed since the last
+ * history row of the owner, the capability and the connector (of all
+ * runtimes). The relay never changes or deletes a history row.
  *
- * The timing of the values applies to each runtime and capability: a changed
- * value goes into the current state when `minimumValueIntervalMilliseconds`
- * passed since the last accepted value, else it waits in the memory until
- * then (`IgnoredStateValueReason.Waiting`). A newer value replaces a waiting
- * value. An unchanged value goes into the current state again after
- * `maximumValueIntervalMilliseconds`: the keep-alive, thus a consumer can
- * tell a value without a change from a stale value. A value whose observation
- * is not newer than the current state of the runtime changes nothing (for
- * example a resend after a lost `ack`).
+ * A value changes nothing (`IgnoredStateValueReason`) when its observation
+ * is not newer than the observation of the current state of the runtime (for
+ * example a resend after a lost `ack`). Thus a resend does not change the
+ * time of the arrival of an old value.
  *
- * The last uploads come from the memory. For the uploads that the memory does
- * not have (for example after a restart), the pipeline reads them from the
- * database. The time of the arrival is `context.now()`, the time of the
- * relay. The intervals use it. The logs get no values.
+ * The times of the current states come from the memory. For the times that
+ * the memory does not have (for example after a restart), the pipeline reads
+ * them from the database. The history interval uses the time of the arrival.
+ * The logs get no values.
  */
 export const publishStateValues = async (
   context: ApplicationContext,
@@ -174,19 +101,20 @@ export const publishStateValues = async (
     ownerId,
     runtimeId,
     connectorId,
+    valueContext,
     values,
+    now,
     memory,
     additionalWrites = [],
   }: PublishStateValuesInput,
 ): Promise<PublishedStateValues> => {
-  const now = context.now();
-  const toKey = (capabilityId: StateCapabilityId): StateUploadKey => ({
+  const toKey = (capabilityId: StateCapabilityId) => ({
     ownerId,
     connectorId,
     capabilityId,
     runtimeId,
   });
-  const uploadsByCapabilityId = await loadLastStateUploads(context, memory, {
+  const timesByCapabilityId = await loadStateUploadTimes(context, memory, {
     ownerId,
     connectorId,
     runtimeId,
@@ -200,39 +128,31 @@ export const publishStateValues = async (
     readonly capabilityId: StateCapabilityId;
     readonly write: StateUploadWrite;
   }[] = [];
-  const writes = values.flatMap((derivedValue) => {
-    const { stateValue, observedAt } = derivedValue;
+  const writes = values.flatMap(({ stateValue, observedAt }) => {
     const { capability_id: capabilityId } = stateValue;
-    const key = toKey(capabilityId);
-    const decision = decide(
-      derivedValue,
-      uploadsByCapabilityId.get(capabilityId) ?? {
-        historyRecordedAt: null,
-        current: null,
-      },
-      now,
-    );
-    if (!decision.isAccepted) {
-      ignoredValues.push({ capabilityId, reason: decision.reason });
-      if (decision.dueAt !== null)
-        memory.setWaitingValue(key, {
-          value: derivedValue,
-          dueAt: decision.dueAt,
-        });
-      // An outdated value does not replace a waiting value
-      else if (decision.reason === IgnoredStateValueReason.Unchanged)
-        memory.deleteWaitingValue(key);
+    const times = timesByCapabilityId.get(capabilityId);
+    const ownObservedAt = times?.observedAt ?? null;
+    if (
+      ownObservedAt !== null &&
+      ownObservedAt.getTime() >= observedAt.getTime()
+    ) {
+      ignoredValues.push({
+        capabilityId,
+        reason: IgnoredStateValueReason.Outdated,
+      });
       return [];
     }
 
-    const { isHistoryDue } = decision;
+    const lastHistoryRecordedAt = times?.historyRecordedAt ?? null;
+    const isHistoryDue =
+      lastHistoryRecordedAt === null ||
+      now.getTime() - lastHistoryRecordedAt.getTime() >=
+        CAPABILITY_CATALOG[capabilityId].historyIntervalMilliseconds;
+
     const rowContext = {
-      connectorVersion: derivedValue.connectorVersion,
+      ...valueContext,
       capabilityVersion: stateValue.capability_version,
-      mappingVersion: derivedValue.mappingVersion,
       value: stateValue.value,
-      gameEnvironment: derivedValue.gameEnvironment,
-      gameBuild: derivedValue.gameBuild,
       observedAt,
       receivedAt: now,
     };
@@ -264,8 +184,8 @@ export const publishStateValues = async (
     states.push({
       ...stateValue,
       observed_at: observedAt.toISOString(),
-      game_environment: derivedValue.gameEnvironment,
-      game_build: derivedValue.gameBuild,
+      game_environment: valueContext.gameEnvironment,
+      game_build: valueContext.gameBuild,
       owner_id: ownerId,
       connector_id: connectorId,
       received_at: now.toISOString(),
@@ -273,12 +193,7 @@ export const publishStateValues = async (
     memoryWrites.push({
       capabilityId,
       write: {
-        current: {
-          observedAt,
-          receivedAt: now,
-          capabilityVersion: stateValue.capability_version,
-          value: stateValue.value,
-        },
+        observedAt,
         historyRecordedAt: isHistoryDue ? now : null,
       },
     });
@@ -288,13 +203,10 @@ export const publishStateValues = async (
     return [
       currentStateWrite,
       createStateHistoryRow(context.prisma, stateValue, {
+        ...valueContext,
         ownerId,
         runtimeId,
         connectorId,
-        connectorVersion: derivedValue.connectorVersion,
-        mappingVersion: derivedValue.mappingVersion,
-        gameEnvironment: derivedValue.gameEnvironment,
-        gameBuild: derivedValue.gameBuild,
         observedAt,
         receivedAt: now,
       }),
@@ -311,17 +223,9 @@ export const publishStateValues = async (
         memory.forget(toKey(capabilityId));
       throw error;
     }
-    for (const { capabilityId, write } of memoryWrites) {
-      const key = toKey(capabilityId);
-      memory.recordWrite(key, write);
-      memory.deleteWaitingValue(key);
-    }
+    for (const { capabilityId, write } of memoryWrites)
+      memory.recordWrite(toKey(capabilityId), write);
   }
 
-  return {
-    states,
-    historyCapabilityIds,
-    ignoredValues,
-    nextWaitingValueDueAt: memory.getNextWaitingValueDueAt(ownerId, runtimeId),
-  };
+  return { states, historyCapabilityIds, ignoredValues };
 };

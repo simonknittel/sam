@@ -383,6 +383,16 @@ export const createGrpcFramesContent = (
   })),
 });
 
+/** The history rows of the states of the owner */
+export const countStateHistoryRows = async (ownerId: string) => ({
+  playerStatus: await prisma.remoteControlProgramPlayerStatusHistory.count({
+    where: { ownerId },
+  }),
+  walletBalance: await prisma.remoteControlProgramWalletBalanceHistory.count({
+    where: { ownerId },
+  }),
+});
+
 /** The runtime of the history rows of the tests. It needs no row. */
 const HISTORY_RUNTIME_ID = "3f2b1c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
 

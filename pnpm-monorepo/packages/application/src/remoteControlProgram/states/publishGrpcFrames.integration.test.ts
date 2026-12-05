@@ -16,6 +16,7 @@ import {
 } from "../../../test/applicationContext.js";
 import { truncateAllTables } from "../../../test/database.js";
 import {
+  countStateHistoryRows,
   createCitizenActor,
   createGrpcFramesContent,
   getTimeAfterNow,
@@ -37,7 +38,6 @@ import {
   type PublishGrpcFramesInput,
 } from "./publishGrpcFrames.js";
 import { IgnoredStateValueReason } from "./publishStateValues.js";
-import { publishWaitingStateValues } from "./publishWaitingStateValues.js";
 import { StateUploadMemory } from "./stateUploadMemory.js";
 
 const RUNTIME_ID = "3f2b1c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
@@ -87,11 +87,6 @@ const findRawFrames = () =>
     orderBy: [{ receivedAt: "asc" }],
     omit: { id: true },
   });
-
-const countHistoryRows = async () => ({
-  playerStatus: await prisma.remoteControlProgramPlayerStatusHistory.count(),
-  walletBalance: await prisma.remoteControlProgramWalletBalanceHistory.count(),
-});
 
 /** The context of the tests at a time after `TEST_NOW` */
 const createContextAt = (
@@ -268,13 +263,11 @@ test("a batch of the shared test data gives the current states, the first histor
       CapabilityId.WalletBalance,
     ],
     ignoredValues: [],
-    nextWaitingValueDueAt: null,
     frames: {
       mappingVersion: MAPPING_VERSION,
       frameCount: 2,
       notDecodedFrameCount: 0,
       refusedFields: [],
-      isRawFrameStored: true,
     },
   });
 });
@@ -302,7 +295,7 @@ test("selects the mapping by the game version: a later build inherits it, and a 
       { value: PILOT_FRAME.expected.player_status },
       { value: PILOT_FRAME.expected.wallet_balance },
     ],
-    frames: { mappingVersion: MAPPING_VERSION, isRawFrameStored: true },
+    frames: { mappingVersion: MAPPING_VERSION },
   });
 
   // Without a game version, and below the start version of the first mapping
@@ -315,13 +308,11 @@ test("selects the mapping by the game version: a later build inherits it, and a 
       states: [],
       historyCapabilityIds: [],
       ignoredValues: [],
-      nextWaitingValueDueAt: null,
       frames: {
         mappingVersion: null,
         frameCount: 1,
         notDecodedFrameCount: 0,
         refusedFields: [],
-        isRawFrameStored: true,
       },
     });
 
@@ -341,7 +332,7 @@ test("selects the mapping by the game version: a later build inherits it, and a 
   ]);
 });
 
-test("a frame that does not decode gives no values, and a refused field removes only its part; the raw frame stays and the log gets no values", async () => {
+test("a frame that does not decode gives no values, and a refused field gives empty history columns; the raw frames stay and the log gets no values", async () => {
   const owner = await createOwner();
   const ownerId = owner.citizen!.id;
   const warnings: { message: string; args?: LogArguments }[] = [];
@@ -367,50 +358,22 @@ test("a frame that does not decode gives no values, and a refused field removes 
       frameCount: 1,
       notDecodedFrameCount: 1,
       refusedFields: [],
-      isRawFrameStored: true,
     },
   });
   expect(await findCurrentStates()).toEqual([]);
-  expect(await findRawFrames()).toMatchObject([
-    {
-      bytes: Uint8Array.from(Buffer.from(NOT_DECODABLE_FRAME_BYTES, "base64")),
-    },
-  ]);
 
   const heartRate = PILOT_FRAME.expected.player_status.vitals!.heart_rate;
   const outOfRangeFrame = withHeartRateOutOfRange(PILOT_FRAME.frame, heartRate);
-  await expect(
-    publishGrpcFrames(
-      createContextAt(1_000, { log }),
-      owner,
-      createFrameInput(outOfRangeFrame, getTimeAfterNow(1_000)),
-    ),
-  ).resolves.toMatchObject({
-    result: AcknowledgementResult.Accepted,
-    states: [
-      {
-        capability_id: CapabilityId.PlayerStatus,
-        value: {
-          vitals: null,
-          vehicle: PILOT_FRAME.expected.player_status.vehicle,
-        },
-      },
-      { capability_id: CapabilityId.WalletBalance },
-    ],
-    frames: {
-      notDecodedFrameCount: 0,
-      refusedFields: [
-        {
-          capabilityId: CapabilityId.PlayerStatus,
-          field: "value.vitals.heart_rate",
-        },
-      ],
-    },
-  });
-  expect(await countHistoryRows()).toEqual({
-    playerStatus: 1,
-    walletBalance: 1,
-  });
+  await publishGrpcFrames(
+    createContextAt(1_000, { log }),
+    owner,
+    createFrameInput(outOfRangeFrame, getTimeAfterNow(1_000)),
+  );
+  expect(await findRawFrames()).toMatchObject(
+    [NOT_DECODABLE_FRAME_BYTES, outOfRangeFrame].map((frame) => ({
+      bytes: Uint8Array.from(Buffer.from(frame, "base64")),
+    })),
+  );
   expect(
     await prisma.remoteControlProgramPlayerStatusHistory.findMany({
       select: { vitalsHeartRate: true, vehicleClassName: true },
@@ -465,7 +428,7 @@ test("moves the time of a frame into the stale time, for its values and its raw 
   );
   // The clock of the machine is early
   await publishGrpcFrames(
-    createContextAt(GRPC_CONNECTOR.rawFrameIntervalMilliseconds),
+    createContextAt(1_000),
     owner,
     createFrameInput(GRENADE_FRAME.frame, getTimeAfterNow(60_000), {
       runtimeId: OTHER_RUNTIME_ID,
@@ -484,7 +447,7 @@ test("moves the time of a frame into the stale time, for its values and its raw 
     },
     {
       runtimeId: OTHER_RUNTIME_ID,
-      observedAt: getTimeAfterNow(GRPC_CONNECTOR.rawFrameIntervalMilliseconds),
+      observedAt: getTimeAfterNow(1_000),
     },
     {
       runtimeId: RUNTIME_ID,
@@ -492,144 +455,81 @@ test("moves the time of a frame into the stale time, for its values and its raw 
     },
     {
       runtimeId: OTHER_RUNTIME_ID,
-      observedAt: getTimeAfterNow(GRPC_CONNECTOR.rawFrameIntervalMilliseconds),
+      observedAt: getTimeAfterNow(1_000),
     },
   ]);
   expect((await findRawFrames()).map(({ observedAt }) => observedAt)).toEqual([
     getTimeBeforeNow(staleAfterMilliseconds),
-    getTimeAfterNow(GRPC_CONNECTOR.rawFrameIntervalMilliseconds),
+    getTimeAfterNow(1_000),
   ]);
 });
 
-test("accepts a changed value at most once in the minimum interval, and an unchanged value again after the maximum interval", async () => {
+test("each newer value replaces the current state, and a resend of a batch gives outdated values and no second raw frame", async () => {
   const owner = await createOwner();
   const memory = new StateUploadMemory();
-  const contextAt = (millisecondsAfterNow: number) =>
-    createContextAt(millisecondsAfterNow, { stateUploadMemory: memory });
-  const publishAt = (millisecondsAfterNow: number, frame: string) =>
+  const publishAt = (
+    millisecondsAfterNow: number,
+    frame: string,
+    observedMillisecondsAfterNow = millisecondsAfterNow,
+  ) =>
     publishGrpcFrames(
-      contextAt(millisecondsAfterNow),
+      createContextAt(millisecondsAfterNow, { stateUploadMemory: memory }),
       owner,
-      createFrameInput(frame, getTimeAfterNow(millisecondsAfterNow)),
+      createFrameInput(frame, getTimeAfterNow(observedMillisecondsAfterNow)),
     );
-  const ignoredBoth = (reason: IgnoredStateValueReason) => [
-    { capabilityId: CapabilityId.PlayerStatus, reason },
-    { capabilityId: CapabilityId.WalletBalance, reason },
-  ];
-  const { minimumValueIntervalMilliseconds, maximumValueIntervalMilliseconds } =
-    PLAYER_STATUS_CAPABILITY;
 
-  await expect(publishAt(0, ON_FOOT_FRAME.frame)).resolves.toMatchObject({
-    states: [
-      { value: ON_FOOT_FRAME.expected.player_status },
-      { value: ON_FOOT_FRAME.expected.wallet_balance },
-    ],
-  });
-
-  // A change within the minimum interval waits until its end
-  await expect(publishAt(1_000, GRENADE_FRAME.frame)).resolves.toMatchObject({
-    states: [],
-    ignoredValues: ignoredBoth(IgnoredStateValueReason.Waiting),
-    nextWaitingValueDueAt: getTimeAfterNow(minimumValueIntervalMilliseconds),
-  });
-  // The relay service calls it at the end of the interval, also without a new frame
-  await expect(
-    publishWaitingStateValues(
-      contextAt(minimumValueIntervalMilliseconds),
-      owner,
-      { runtime_id: RUNTIME_ID },
-    ),
-  ).resolves.toEqual({
-    states: [
-      expect.objectContaining({
-        value: GRENADE_FRAME.expected.player_status,
-        observed_at: getTimeAfterNow(1_000).toISOString(),
-        received_at: getTimeAfterNow(
-          minimumValueIntervalMilliseconds,
-        ).toISOString(),
-      }),
-      expect.objectContaining({ value: GRENADE_FRAME.expected.wallet_balance }),
-    ],
-    historyCapabilityIds: [],
-    ignoredValues: [],
-    nextWaitingValueDueAt: null,
-  });
-
-  // An unchanged value within the maximum interval changes nothing
-  await expect(publishAt(3_000, GRENADE_FRAME.frame)).resolves.toMatchObject({
-    states: [],
-    ignoredValues: ignoredBoth(IgnoredStateValueReason.Unchanged),
-    nextWaitingValueDueAt: null,
-  });
-
-  // A newer value replaces a waiting value: the change went back
-  await expect(publishAt(3_500, ON_FOOT_FRAME.frame)).resolves.toMatchObject({
-    ignoredValues: ignoredBoth(IgnoredStateValueReason.Waiting),
-  });
-  await expect(publishAt(3_800, GRENADE_FRAME.frame)).resolves.toMatchObject({
-    ignoredValues: ignoredBoth(IgnoredStateValueReason.Unchanged),
-    nextWaitingValueDueAt: null,
-  });
-  await expect(
-    publishWaitingStateValues(contextAt(4_000), owner, {
-      runtime_id: RUNTIME_ID,
-    }),
-  ).resolves.toMatchObject({ states: [] });
-
-  // The keep-alive of an unchanged value
-  const keepAliveAt =
-    minimumValueIntervalMilliseconds + maximumValueIntervalMilliseconds;
-  await expect(
-    publishAt(keepAliveAt, GRENADE_FRAME.frame),
-  ).resolves.toMatchObject({
-    states: [
-      { value: GRENADE_FRAME.expected.player_status },
-      { value: GRENADE_FRAME.expected.wallet_balance },
-    ],
-    ignoredValues: [],
-  });
+  await publishAt(0, ON_FOOT_FRAME.frame);
+  // A changed value, then the same value with a newer observation
+  for (const millisecondsAfterNow of [500, 1_000])
+    await expect(
+      publishAt(millisecondsAfterNow, GRENADE_FRAME.frame),
+    ).resolves.toMatchObject({
+      states: [
+        { value: GRENADE_FRAME.expected.player_status },
+        { value: GRENADE_FRAME.expected.wallet_balance },
+      ],
+      ignoredValues: [],
+    });
 
   // A resend after a lost `ack` has the same observation
   await expect(
-    publishGrpcFrames(
-      contextAt(keepAliveAt + 500),
-      owner,
-      createFrameInput(GRENADE_FRAME.frame, getTimeAfterNow(keepAliveAt)),
-    ),
+    publishAt(1_500, GRENADE_FRAME.frame, 1_000),
   ).resolves.toMatchObject({
     states: [],
-    ignoredValues: ignoredBoth(IgnoredStateValueReason.Outdated),
+    ignoredValues: [
+      {
+        capabilityId: CapabilityId.PlayerStatus,
+        reason: IgnoredStateValueReason.Outdated,
+      },
+      {
+        capabilityId: CapabilityId.WalletBalance,
+        reason: IgnoredStateValueReason.Outdated,
+      },
+    ],
   });
 
   expect(await findCurrentStates()).toMatchObject([
     {
       value: GRENADE_FRAME.expected.player_status,
-      observedAt: getTimeAfterNow(keepAliveAt),
-      receivedAt: getTimeAfterNow(keepAliveAt),
+      observedAt: getTimeAfterNow(1_000),
+      receivedAt: getTimeAfterNow(1_000),
       historyRecordedAt: TEST_NOW,
     },
     { value: GRENADE_FRAME.expected.wallet_balance },
   ]);
-  expect(await countHistoryRows()).toEqual({
-    playerStatus: 1,
-    walletBalance: 1,
-  });
+  expect((await findRawFrames()).map(({ receivedAt }) => receivedAt)).toEqual(
+    [0, 500, 1_000].map(getTimeAfterNow),
+  );
 });
 
-/** The database of the tests, which counts the reads of the last uploads */
+/** The database of the tests, which counts the reads of the current states */
 const createReadCountingDatabase = () => {
-  const counter = { currentStateReadCount: 0, rawFrameReadCount: 0 };
+  const counter = { currentStateReadCount: 0 };
   const countingPrisma = prisma.$extends({
     query: {
       remoteControlProgramCurrentState: {
         findMany: ({ args, query }) => {
           counter.currentStateReadCount += 1;
-          return query(args);
-        },
-      },
-      remoteControlProgramRawFrame: {
-        findFirst: ({ args, query }) => {
-          counter.rawFrameReadCount += 1;
           return query(args);
         },
       },
@@ -643,8 +543,8 @@ test.each([
   {
     memoryKind: "without a memory",
     createMemory: () => null,
-    // Each batch reads the last uploads and the last raw frame
-    expectedReadCount: 7,
+    // Each batch reads the times of the current states
+    expectedReadCount: 6,
   },
   {
     memoryKind: "with the memory of the relay service",
@@ -653,7 +553,7 @@ test.each([
     expectedReadCount: 4,
   },
 ])(
-  "writes a history row of an owner only after the history interval, and a raw frame of a runtime only after the raw frame interval, $memoryKind",
+  "writes a history row of an owner only after the history interval, $memoryKind",
   async ({ createMemory, expectedReadCount }) => {
     const owner = await createOwner();
     const { counter, countingPrisma } = createReadCountingDatabase();
@@ -687,16 +587,10 @@ test.each([
         CapabilityId.PlayerStatus,
         CapabilityId.WalletBalance,
       ],
-      frames: { isRawFrameStored: true },
-    });
-    // Within the raw frame interval
-    await expect(publishAt(0.5, GRENADE_FRAME.frame)).resolves.toMatchObject({
-      frames: { isRawFrameStored: false },
     });
     await expect(publishAt(10, GRENADE_FRAME.frame)).resolves.toMatchObject({
       states: [{}, {}],
       historyCapabilityIds: [],
-      frames: { isRawFrameStored: true },
     });
 
     // The interval of the history passed: 30 seconds
@@ -718,7 +612,7 @@ test.each([
       historyCapabilityIds: [],
     });
 
-    // A late frame of the first runtime with an older observation gives no values, also after the close of its connection
+    // A late frame of the first runtime with an older observation gives no values, also after the close of its connection. Its raw frame is stored.
     const lateOutput = {
       states: [],
       ignoredValues: [
@@ -731,7 +625,6 @@ test.each([
           reason: IgnoredStateValueReason.Outdated,
         },
       ],
-      frames: { isRawFrameStored: true },
     };
     await expect(
       publishAt(50, GRENADE_FRAME.frame, { observedSecondsAfterNow: 25 }),
@@ -740,10 +633,7 @@ test.each([
     await expect(
       publishAt(55, GRENADE_FRAME.frame, { observedSecondsAfterNow: 26 }),
     ).resolves.toMatchObject(lateOutput);
-    expect(counter).toEqual({
-      currentStateReadCount: expectedReadCount,
-      rawFrameReadCount: expectedReadCount,
-    });
+    expect(counter).toEqual({ currentStateReadCount: expectedReadCount });
 
     expect(await findCurrentStates()).toMatchObject([
       {
@@ -863,7 +753,7 @@ test("refuses a content that the protocol does not accept and a connector that t
 
   expect(await findCurrentStates()).toEqual([]);
   expect(await findRawFrames()).toEqual([]);
-  expect(await countHistoryRows()).toEqual({
+  expect(await countStateHistoryRows(owner.citizen!.id)).toEqual({
     playerStatus: 0,
     walletBalance: 0,
   });
@@ -877,14 +767,9 @@ test("refuses the upload when the switch turned off the program, and without the
     context: ApplicationContext,
     message: RemoteControlProgramErrorMessage,
   ) =>
-    Promise.all([
-      expect(publishGrpcFrames(context, actor, input)).rejects.toThrow(
-        new ForbiddenError(message),
-      ),
-      expect(
-        publishWaitingStateValues(context, actor, { runtime_id: RUNTIME_ID }),
-      ).rejects.toThrow(new ForbiddenError(message)),
-    ]);
+    expect(publishGrpcFrames(context, actor, input)).rejects.toThrow(
+      new ForbiddenError(message),
+    );
 
   await expectRefusal(
     owner,
