@@ -1,6 +1,9 @@
 import { CapabilityId, ConnectorId } from "@sam-monorepo/domain";
 
-/** The German names of the capabilities of the catalog */
+/**
+ * The German names of the capabilities, also of the deprecated capabilities:
+ * old audit events and revoked grants still name them
+ */
 export const CAPABILITY_LABELS: Readonly<Record<CapabilityId, string>> = {
   [CapabilityId.LogEntries]: "Game Logs",
   [CapabilityId.PlayerVitals]: "Vitalwerte",

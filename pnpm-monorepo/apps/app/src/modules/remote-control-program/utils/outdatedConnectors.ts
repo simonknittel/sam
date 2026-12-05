@@ -1,17 +1,25 @@
 import {
   CAPABILITY_CATALOG,
   CONNECTOR_CATALOG,
+  isCatalogCapabilityId,
   type AnnounceContent,
 } from "@sam-monorepo/domain";
-import { getSharedCapabilityIds } from "./sharedCapabilities";
+import {
+  getSharedCapabilityIds,
+  getSuppliedCapabilityIds,
+  type AnnouncedConnector,
+} from "./sharedCapabilities";
 
-type AnnouncedConnector = AnnounceContent["connectors"][number];
-
-/** The relay service refuses the uploads of an older version */
+/**
+ * The relay service refuses the uploads of an older version. A deprecated
+ * capability has no version in the catalog: only a connector of an older
+ * version announces it.
+ */
 const isOutdated = (connector: AnnouncedConnector) =>
   connector.version < CONNECTOR_CATALOG[connector.id].version ||
   connector.capabilities.some(
     (capability) =>
+      isCatalogCapabilityId(capability.id) &&
       capability.version < CAPABILITY_CATALOG[capability.id].version,
   );
 
@@ -26,8 +34,8 @@ export const hasOutdatedActiveConnector = (announcement: AnnounceContent) => {
   return announcement.connectors.some(
     (connector) =>
       isOutdated(connector) &&
-      connector.capabilities.some((capability) =>
-        sharedCapabilityIds.has(capability.id),
+      [...getSuppliedCapabilityIds(connector)].some((capabilityId) =>
+        sharedCapabilityIds.has(capabilityId),
       ),
   );
 };

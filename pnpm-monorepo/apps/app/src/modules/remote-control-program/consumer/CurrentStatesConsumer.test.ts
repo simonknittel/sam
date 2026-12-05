@@ -4,7 +4,7 @@ import {
   CapabilityId,
   ConnectorId,
   GameLocomotion,
-  PLAYER_VITALS_CAPABILITY,
+  PLAYER_STATUS_CAPABILITY,
   STATE_DELIVERY_EVENT_NAME,
   StateReadAccess,
   WatchLeaseRenewal,
@@ -28,7 +28,7 @@ const OWNER_ID = "owner";
 
 const SCOPE: CurrentStateScope = {
   ownerCitizenIds: [OWNER_ID],
-  capabilityIds: [CapabilityId.PlayerVitals],
+  capabilityIds: [CapabilityId.PlayerStatus],
 };
 
 const RENEWAL_INTERVAL_MILLISECONDS = 60_000;
@@ -41,23 +41,26 @@ const SERVER_CLOCK_OFFSET_MILLISECONDS = -3_000;
 const getServerTime = () =>
   new Date(Date.now() + SERVER_CLOCK_OFFSET_MILLISECONDS);
 
-const createPlayerVitals = (): CurrentState => ({
-  capability_id: CapabilityId.PlayerVitals,
-  capability_version: PLAYER_VITALS_CAPABILITY.version,
+const createPlayerStatus = (): CurrentState => ({
+  capability_id: CapabilityId.PlayerStatus,
+  capability_version: PLAYER_STATUS_CAPABILITY.version,
   value: {
-    health: { current: 100, maximum: 100 },
-    oxygen: { current: 1, maximum: 1 },
-    hunger: { current: 100, maximum: 100 },
-    thirst: { current: 100, maximum: 100 },
-    body_temperature: 36.5,
-    heart_rate: 72,
-    gravity: 1,
-    pressure: 1,
-    locomotion: GameLocomotion.Seated,
-    crew_role: 1,
-    seat_name: "AEGS_Tiburon_SeatDashboard_Pilot",
-    outside_temperature: 21,
-    has_breathable_air: true,
+    vitals: {
+      health: { current: 100, maximum: 100 },
+      oxygen: { current: 1, maximum: 1 },
+      hunger: { current: 100, maximum: 100 },
+      thirst: { current: 100, maximum: 100 },
+      body_temperature: 36.5,
+      heart_rate: 72,
+      gravity: 1,
+      pressure: 1,
+      locomotion: GameLocomotion.Seated,
+      crew_role: 1,
+      seat_name: "AEGS_Tiburon_SeatDashboard_Pilot",
+      outside_temperature: 21,
+      has_breathable_air: true,
+    },
+    vehicle: null,
   },
   observed_at: getServerTime().toISOString(),
   game_environment: "LIVE",
@@ -111,9 +114,9 @@ const answerWithAccess = (
   states: [
     {
       ownerId: OWNER_ID,
-      capabilityId: CapabilityId.PlayerVitals,
+      capabilityId: CapabilityId.PlayerStatus,
       access: StateReadAccess.Granted,
-      state: createPlayerVitals(),
+      state: createPlayerStatus(),
       accessEndsAt,
     },
   ],
@@ -125,7 +128,7 @@ const answerWithoutAccess = (): WatchCurrentStatesOutput => ({
   states: [
     {
       ownerId: OWNER_ID,
-      capabilityId: CapabilityId.PlayerVitals,
+      capabilityId: CapabilityId.PlayerStatus,
       access: StateReadAccess.NotShared,
       state: null,
       accessEndsAt: null,
@@ -182,7 +185,7 @@ const getStatus = (consumer: CurrentStatesConsumer) =>
   getCurrentStateView(
     consumer.getSnapshot().store,
     OWNER_ID,
-    CapabilityId.PlayerVitals,
+    CapabilityId.PlayerStatus,
     { now: new Date(), hasProblem: false },
   ).status;
 
@@ -217,7 +220,7 @@ test("sends one request each minute while the realtime delivery works, else ever
   consumer.stop();
   await vi.advanceTimersByTimeAsync(RENEWAL_INTERVAL_MILLISECONDS);
   expect(watchCurrentStates).toHaveBeenCalledTimes(4);
-  expect(getEndedCapabilityIds()).toEqual([CapabilityId.PlayerVitals]);
+  expect(getEndedCapabilityIds()).toEqual([CapabilityId.PlayerStatus]);
 });
 
 test.each([
@@ -290,15 +293,15 @@ test("ends only the leases of a renewal that made them", async () => {
   await vi.advanceTimersByTimeAsync(0);
   consumer.setScope({
     ownerCitizenIds: [OWNER_ID],
-    capabilityIds: [CapabilityId.ShipStatus],
+    capabilityIds: [CapabilityId.WalletBalance],
   });
   await vi.advanceTimersByTimeAsync(0);
-  expect(getEndedCapabilityIds()).toEqual([CapabilityId.PlayerVitals]);
+  expect(getEndedCapabilityIds()).toEqual([CapabilityId.PlayerStatus]);
 
   consumer.stop();
   expect(getEndedCapabilityIds()).toEqual([
-    CapabilityId.PlayerVitals,
-    CapabilityId.ShipStatus,
+    CapabilityId.PlayerStatus,
+    CapabilityId.WalletBalance,
   ]);
 });
 
@@ -319,7 +322,7 @@ test("aborts the running request on a change of the scope, and renews the leases
   await vi.advanceTimersByTimeAsync(0);
   consumer.setScope({
     ownerCitizenIds: [OWNER_ID, "other owner"],
-    capabilityIds: [CapabilityId.PlayerVitals],
+    capabilityIds: [CapabilityId.PlayerStatus],
   });
   await vi.advanceTimersByTimeAsync(0);
 
@@ -418,7 +421,7 @@ test("reads at once after the event of a changed access, and keeps a late delive
 
   // The relay checked this value before the revocation. A new snapshot tells, not at once.
   consumer.realtimeHandlers.events[STATE_DELIVERY_EVENT_NAME]({
-    states: [createPlayerVitals()],
+    states: [createPlayerStatus()],
   });
   await vi.advanceTimersByTimeAsync(0);
   expect(getStatus(consumer)).toBe(CurrentStateStatus.NotShared);
@@ -469,7 +472,7 @@ test("a snapshot keeps only a value that the relay delivered during its request"
   consumer.realtimeHandlers.events[ACCESS_CHANGED_EVENT_NAME]({});
   await vi.advanceTimersByTimeAsync(1_000);
   consumer.realtimeHandlers.events[STATE_DELIVERY_EVENT_NAME]({
-    states: [createPlayerVitals()],
+    states: [createPlayerStatus()],
   });
   answerRequest();
   await vi.advanceTimersByTimeAsync(0);

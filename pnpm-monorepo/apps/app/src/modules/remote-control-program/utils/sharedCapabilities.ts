@@ -1,4 +1,18 @@
-import type { AnnounceContent } from "@sam-monorepo/domain";
+import { CONNECTOR_CATALOG, type AnnounceContent } from "@sam-monorepo/domain";
+
+export type AnnouncedConnector = AnnounceContent["connectors"][number];
+
+/**
+ * The capabilities of the connector in the catalog and in the announcement.
+ * The gRPC connector announces no capabilities: the relay derives them from
+ * its frames. A connector of an older release can announce deprecated
+ * capabilities.
+ */
+export const getSuppliedCapabilityIds = (connector: AnnouncedConnector) =>
+  new Set([
+    ...CONNECTOR_CATALOG[connector.id].capabilityIds,
+    ...connector.capabilities.map((capability) => capability.id),
+  ]);
 
 /**
  * The capabilities that leave the machine of a runtime: a connector of the
@@ -7,9 +21,9 @@ import type { AnnounceContent } from "@sam-monorepo/domain";
  */
 export const getSharedCapabilityIds = (announcement: AnnounceContent) => {
   const suppliedCapabilityIds = new Set(
-    announcement.connectors.flatMap((connector) =>
-      connector.capabilities.map((capability) => capability.id),
-    ),
+    announcement.connectors.flatMap((connector) => [
+      ...getSuppliedCapabilityIds(connector),
+    ]),
   );
 
   return new Set(

@@ -1,7 +1,7 @@
 import {
   CapabilityId,
   ConnectorId,
-  SHIP_STATUS_CAPABILITY,
+  PLAYER_STATUS_CAPABILITY,
   StateReadAccess,
   type CurrentState,
 } from "@sam-monorepo/domain";
@@ -28,16 +28,16 @@ const RECEIVED_AT = new Date("2026-11-29T18:00:00.000Z");
 
 const SCOPE: CurrentStateScope = {
   ownerCitizenIds: [OWNER_ID, OTHER_OWNER_ID],
-  capabilityIds: [CapabilityId.PlayerVitals, CapabilityId.ShipStatus],
+  capabilityIds: [CapabilityId.PlayerStatus, CapabilityId.WalletBalance],
 };
 
-const createShipStatus = (
+const createPlayerStatus = (
   receivedAt: Date,
   ownerId = OWNER_ID,
 ): CurrentState => ({
-  capability_id: CapabilityId.ShipStatus,
-  capability_version: SHIP_STATUS_CAPABILITY.version,
-  value: { vehicle: null },
+  capability_id: CapabilityId.PlayerStatus,
+  capability_version: PLAYER_STATUS_CAPABILITY.version,
+  value: { vitals: null, vehicle: null },
   observed_at: receivedAt.toISOString(),
   game_environment: "LIVE",
   game_build: null,
@@ -56,7 +56,7 @@ const deliver = (
   scope = SCOPE,
 ) => applyDeliveredCurrentStates(store, states, scope).store;
 
-const KEY = getCurrentStateKey(OWNER_ID, CapabilityId.ShipStatus);
+const KEY = getCurrentStateKey(OWNER_ID, CapabilityId.PlayerStatus);
 
 /** A request without a change during the request and without a clock offset */
 const REQUEST: SnapshotRequest = {
@@ -69,7 +69,7 @@ const viewOf = (
   now: Date,
   hasProblem = false,
 ) =>
-  getCurrentStateView(store, OWNER_ID, CapabilityId.ShipStatus, {
+  getCurrentStateView(store, OWNER_ID, CapabilityId.PlayerStatus, {
     now,
     hasProblem,
   });
@@ -85,7 +85,7 @@ const applyGranted = (
     [
       {
         ownerId: OWNER_ID,
-        capabilityId: CapabilityId.ShipStatus,
+        capabilityId: CapabilityId.PlayerStatus,
         access: StateReadAccess.Granted,
         state,
         accessEndsAt: null,
@@ -97,17 +97,17 @@ const applyGranted = (
 
 describe("the stale state", () => {
   const store = deliver(EMPTY_CURRENT_STATE_STORE, [
-    createShipStatus(RECEIVED_AT),
+    createPlayerStatus(RECEIVED_AT),
   ]);
 
   test.each([
     { age: 0, expected: CurrentStateStatus.Current },
     {
-      age: SHIP_STATUS_CAPABILITY.staleAfterMilliseconds,
+      age: PLAYER_STATUS_CAPABILITY.staleAfterMilliseconds,
       expected: CurrentStateStatus.Current,
     },
     {
-      age: SHIP_STATUS_CAPABILITY.staleAfterMilliseconds + 1,
+      age: PLAYER_STATUS_CAPABILITY.staleAfterMilliseconds + 1,
       expected: CurrentStateStatus.Stale,
     },
   ])("an age of $age ms", ({ age, expected }) => {
@@ -167,8 +167,8 @@ describe("the status without a value", () => {
 });
 
 describe("the merge of the snapshots and the deliveries", () => {
-  const olderState = createShipStatus(RECEIVED_AT);
-  const newerState = createShipStatus(millisecondsAfter(RECEIVED_AT, 2_000));
+  const olderState = createPlayerStatus(RECEIVED_AT);
+  const newerState = createPlayerStatus(millisecondsAfter(RECEIVED_AT, 2_000));
 
   test("a snapshot with access and without a value removes the old value", () => {
     // For example a revoked live grant next to a history grant, or a value outside of the live window
@@ -197,7 +197,7 @@ describe("the merge of the snapshots and the deliveries", () => {
       [
         {
           ownerId: OWNER_ID,
-          capabilityId: CapabilityId.ShipStatus,
+          capabilityId: CapabilityId.PlayerStatus,
           access: StateReadAccess.NotShared,
           state: null,
           accessEndsAt: null,
@@ -229,10 +229,10 @@ describe("the merge of the snapshots and the deliveries", () => {
     const store = deliver(
       EMPTY_CURRENT_STATE_STORE,
       [
-        createShipStatus(RECEIVED_AT, "unknown-owner"),
-        createShipStatus(RECEIVED_AT),
+        createPlayerStatus(RECEIVED_AT, "unknown-owner"),
+        createPlayerStatus(RECEIVED_AT),
       ],
-      { ...SCOPE, capabilityIds: [CapabilityId.PlayerVitals] },
+      { ...SCOPE, capabilityIds: [CapabilityId.WalletBalance] },
     );
 
     expect(store).toBe(EMPTY_CURRENT_STATE_STORE);
@@ -248,14 +248,14 @@ test("the end of the access moves to the clock of the browser, and removes the v
     [
       {
         ownerId: OWNER_ID,
-        capabilityId: CapabilityId.ShipStatus,
+        capabilityId: CapabilityId.PlayerStatus,
         access: StateReadAccess.Granted,
-        state: createShipStatus(RECEIVED_AT),
+        state: createPlayerStatus(RECEIVED_AT),
         accessEndsAt,
       },
       {
         ownerId: OTHER_OWNER_ID,
-        capabilityId: CapabilityId.ShipStatus,
+        capabilityId: CapabilityId.PlayerStatus,
         access: StateReadAccess.Granted,
         state: null,
         accessEndsAt: null,
@@ -266,7 +266,7 @@ test("the end of the access moves to the clock of the browser, and removes the v
   );
   // A delivery keeps the end
   const store = deliver(snapshotStore, [
-    createShipStatus(millisecondsAfter(RECEIVED_AT, 1_000)),
+    createPlayerStatus(millisecondsAfter(RECEIVED_AT, 1_000)),
   ]);
   const localAccessEnd = accessEndsAt.getTime() + accessEndOffsetMilliseconds;
 
@@ -283,7 +283,7 @@ test("the end of the access moves to the clock of the browser, and removes the v
   // The answer of a request from before the end does not give back the access
   expect(
     viewOf(
-      applyGranted(storeAfterEnd, createShipStatus(RECEIVED_AT), {
+      applyGranted(storeAfterEnd, createPlayerStatus(RECEIVED_AT), {
         ...REQUEST,
         changedKeys: new Set([KEY]),
       }),
