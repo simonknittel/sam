@@ -6,6 +6,7 @@ import {
   createRelaySampler,
   STATE_PUBLICATION_SPAN_NAME,
   STATE_UPLOAD_SPAN_NAME,
+  WAITING_STATE_VALUES_SPAN_NAME,
 } from "./traceSampler.js";
 
 /** Evenly distributed trace ids, the same in each run */
@@ -28,9 +29,10 @@ const countSampledTraces = (spanName: string) => {
   ).length;
 };
 
-test("records 1 of 10 traces of the state uploads and the state publications, and all other traces", () => {
+test("records 1 of 10 traces of the state uploads, the waiting values and the state publications, and all other traces", () => {
   for (const spanName of [
     STATE_UPLOAD_SPAN_NAME,
+    WAITING_STATE_VALUES_SPAN_NAME,
     STATE_PUBLICATION_SPAN_NAME,
   ]) {
     const sampledCount = countSampledTraces(spanName);

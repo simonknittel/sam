@@ -11,13 +11,13 @@ import {
   ConnectorId,
   GameLocomotion,
   MAXIMUM_STATE_DELIVERY_EVENT_STATES,
-  PLAYER_VITALS_CAPABILITY,
-  SHIP_STATUS_CAPABILITY,
+  PLAYER_STATUS_CAPABILITY,
   STATE_CAPABILITY_IDS,
   STATE_DELIVERY_EVENT_NAME,
   stateDeliveryEventPayloadSchema,
+  WALLET_BALANCE_CAPABILITY,
   type CurrentState,
-  type PlayerVitalsValue,
+  type PlayerVitals,
 } from "@sam-monorepo/domain";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import {
@@ -31,7 +31,7 @@ const START = new Date("2026-11-29T18:00:00.000Z");
 const UNLIMITED = { start: null, end: null };
 const MAXIMUM_EVENT_PAYLOAD_BYTES = 100 * 1_024;
 
-const PLAYER_VITALS_VALUE: PlayerVitalsValue = {
+const PLAYER_VITALS: PlayerVitals = {
   health: { current: 100, maximum: 100 },
   oxygen: { current: 1, maximum: 1 },
   hunger: { current: 100, maximum: 100 },
@@ -47,14 +47,17 @@ const PLAYER_VITALS_VALUE: PlayerVitalsValue = {
   has_breathable_air: true,
 };
 
-const createPlayerVitals = (
+const createPlayerStatus = (
   ownerId: string,
   heartRate: number,
   observedAt = START,
 ): CurrentState => ({
-  capability_id: CapabilityId.PlayerVitals,
-  capability_version: PLAYER_VITALS_CAPABILITY.version,
-  value: { ...PLAYER_VITALS_VALUE, heart_rate: heartRate },
+  capability_id: CapabilityId.PlayerStatus,
+  capability_version: PLAYER_STATUS_CAPABILITY.version,
+  value: {
+    vitals: { ...PLAYER_VITALS, heart_rate: heartRate },
+    vehicle: null,
+  },
   owner_id: ownerId,
   connector_id: ConnectorId.Grpc,
   observed_at: observedAt.toISOString(),
@@ -63,10 +66,10 @@ const createPlayerVitals = (
   game_build: null,
 });
 
-const createShipStatus = (ownerId: string): CurrentState => ({
-  capability_id: CapabilityId.ShipStatus,
-  capability_version: SHIP_STATUS_CAPABILITY.version,
-  value: { vehicle: null },
+const createWalletBalance = (ownerId: string): CurrentState => ({
+  capability_id: CapabilityId.WalletBalance,
+  capability_version: WALLET_BALANCE_CAPABILITY.version,
+  value: { balance: 4_970_074 },
   owner_id: ownerId,
   connector_id: ConnectorId.Grpc,
   observed_at: START.toISOString(),
@@ -81,10 +84,10 @@ const setUp = ({
   const publications: CitizenRealtimeEvent[][] = [];
   let failingPublications = 0;
   let viewersByCapability: Partial<Record<CapabilityId, WatchingViewer[]>> = {
-    [CapabilityId.PlayerVitals]: [
+    [CapabilityId.PlayerStatus]: [
       { viewerCitizenId: VIEWER_ID, visibleTimeRanges: [UNLIMITED] },
     ],
-    [CapabilityId.ShipStatus]: [
+    [CapabilityId.WalletBalance]: [
       { viewerCitizenId: VIEWER_ID, visibleTimeRanges: [UNLIMITED] },
     ],
   };
@@ -154,8 +157,8 @@ const summarize = (states: readonly CurrentState[]) =>
     ownerId: state.owner_id,
     capabilityId: state.capability_id,
     heartRate:
-      state.capability_id === CapabilityId.PlayerVitals
-        ? state.value.heart_rate
+      state.capability_id === CapabilityId.PlayerStatus
+        ? (state.value.vitals?.heart_rate ?? null)
         : null,
   }));
 
@@ -174,7 +177,7 @@ afterEach(() => {
 test("sends a maximum of one publication in 2 seconds with the newest state of each owner and capability", async () => {
   const { deliver, publications } = setUp();
 
-  deliver([createPlayerVitals("owner", 70), createShipStatus("owner")]);
+  deliver([createPlayerStatus("owner", 70), createWalletBalance("owner")]);
   await advance(0);
   expect(
     publications.map(parsePublication).map((events) => events.map(summarize)),
@@ -183,12 +186,12 @@ test("sends a maximum of one publication in 2 seconds with the newest state of e
       [
         {
           ownerId: "owner",
-          capabilityId: CapabilityId.PlayerVitals,
+          capabilityId: CapabilityId.PlayerStatus,
           heartRate: 70,
         },
         {
           ownerId: "owner",
-          capabilityId: CapabilityId.ShipStatus,
+          capabilityId: CapabilityId.WalletBalance,
           heartRate: null,
         },
       ],
@@ -196,12 +199,12 @@ test("sends a maximum of one publication in 2 seconds with the newest state of e
   ]);
 
   await advance(500);
-  deliver([createPlayerVitals("owner", 80, new Date(START.getTime() + 500))]);
-  deliver([createPlayerVitals("other-owner", 60)]);
+  deliver([createPlayerStatus("owner", 80, new Date(START.getTime() + 500))]);
+  deliver([createPlayerStatus("other-owner", 60)]);
   await advance(500);
-  deliver([createPlayerVitals("owner", 90, new Date(START.getTime() + 1_000))]);
+  deliver([createPlayerStatus("owner", 90, new Date(START.getTime() + 1_000))]);
   // A late state with an older observation does not replace the newer state
-  deliver([createPlayerVitals("owner", 85, new Date(START.getTime() + 600))]);
+  deliver([createPlayerStatus("owner", 85, new Date(START.getTime() + 600))]);
   await advance(900);
   expect(publications).toHaveLength(1);
 
@@ -211,12 +214,12 @@ test("sends a maximum of one publication in 2 seconds with the newest state of e
     [
       {
         ownerId: "owner",
-        capabilityId: CapabilityId.PlayerVitals,
+        capabilityId: CapabilityId.PlayerStatus,
         heartRate: 90,
       },
       {
         ownerId: "other-owner",
-        capabilityId: CapabilityId.PlayerVitals,
+        capabilityId: CapabilityId.PlayerStatus,
         heartRate: 60,
       },
     ],
@@ -229,13 +232,13 @@ test("checks the access of all states of an upload in one lookup, and splits the
     maximumEventPayloadBytes: 1_024 * 1_024,
   });
 
-  // A grant only for `player_vitals`
+  // A grant only for `player_status`
   setViewers({
-    [CapabilityId.PlayerVitals]: [
+    [CapabilityId.PlayerStatus]: [
       { viewerCitizenId: VIEWER_ID, visibleTimeRanges: [UNLIMITED] },
     ],
   });
-  deliver([createPlayerVitals("owner", 70), createShipStatus("owner")]);
+  deliver([createPlayerStatus("owner", 70), createWalletBalance("owner")]);
   await advance(0);
   // One lookup for all states of the upload
   expect(findWatchingViewers).toHaveBeenCalledTimes(1);
@@ -247,7 +250,7 @@ test("checks the access of all states of an upload in one lookup, and splits the
     [
       {
         ownerId: "owner",
-        capabilityId: CapabilityId.PlayerVitals,
+        capabilityId: CapabilityId.PlayerStatus,
         heartRate: 70,
       },
     ],
@@ -258,7 +261,7 @@ test("checks the access of all states of an upload in one lookup, and splits the
     { length: MAXIMUM_STATE_DELIVERY_EVENT_STATES + 1 },
     (_value, index) => `owner${index}`,
   );
-  deliver(owners.map((ownerId) => createPlayerVitals(ownerId, 70)));
+  deliver(owners.map((ownerId) => createPlayerStatus(ownerId, 70)));
   await advance(2_000);
   const events = parsePublication(publications[1] ?? []);
   expect(events.map((states) => states.length)).toEqual([
@@ -277,7 +280,7 @@ test("reuses the viewers of an owner in the reuse time, thus an ended grant stop
   } = setUp();
   const at = (milliseconds: number) => new Date(START.getTime() + milliseconds);
 
-  deliver([createPlayerVitals("owner", 70)]);
+  deliver([createPlayerStatus("owner", 70)]);
   await advance(0);
   expect(publications).toHaveLength(1);
 
@@ -288,7 +291,7 @@ test("reuses the viewers of an owner in the reuse time, thus an ended grant stop
   // An upload in the reuse time uses the old lookup
   await advance(VIEWER_REUSE_MILLISECONDS - 100);
   deliver([
-    createPlayerVitals("owner", 80, at(VIEWER_REUSE_MILLISECONDS - 100)),
+    createPlayerStatus("owner", 80, at(VIEWER_REUSE_MILLISECONDS - 100)),
   ]);
   await advance(0);
   expect(findWatchingViewers).toHaveBeenCalledTimes(1);
@@ -296,7 +299,7 @@ test("reuses the viewers of an owner in the reuse time, thus an ended grant stop
   // The first upload after the reuse time looks up the viewers again
   await advance(200);
   deliver([
-    createPlayerVitals("owner", 90, at(VIEWER_REUSE_MILLISECONDS + 100)),
+    createPlayerStatus("owner", 90, at(VIEWER_REUSE_MILLISECONDS + 100)),
   ]);
   await advance(0);
   expect(findWatchingViewers).toHaveBeenCalledTimes(2);
