@@ -2,8 +2,7 @@ import { prisma } from "@sam-monorepo/database";
 import {
   CapabilityId,
   LIVE_WINDOW_HOURS,
-  PLAYER_VITALS_CAPABILITY,
-  SHIP_STATUS_CAPABILITY,
+  PLAYER_STATUS_CAPABILITY,
   WALLET_BALANCE_CAPABILITY,
 } from "@sam-monorepo/domain";
 import { beforeEach, expect, test } from "vitest";
@@ -21,13 +20,13 @@ import {
   createWalletBalanceHistoryRow,
   createWalletBalanceHistoryRowData,
   DAY_MILLISECONDS,
+  FLYING_VEHICLE,
   getTimeBeforeNow,
   HOUR_MILLISECONDS,
   MINUTE_MILLISECONDS,
-  PLAYER_VITALS_VALUE,
-  SHIP_STATUS_VALUE,
+  PLAYER_VITALS,
   toCitizenGrantee,
-  TURRET_SHIP_STATUS_VALUE,
+  TURRET_VEHICLE,
   TWO_HOURS_AGO,
 } from "../../../test/remoteControlProgram.js";
 import { ForbiddenError } from "../../errors.js";
@@ -313,25 +312,21 @@ test("compares all value columns of each state capability", async () => {
       }),
     );
 
-  // A first row without a vehicle has no value in the vehicle columns, like the missing previous row
-  const shipStatusValues = [
-    { vehicle: null },
-    { vehicle: null },
-    SHIP_STATUS_VALUE,
-    SHIP_STATUS_VALUE,
-    TURRET_SHIP_STATUS_VALUE,
+  // A first row without vitals and without a vehicle has no value in the value columns, like the missing previous row
+  const playerStatusValues = [
+    { vitals: null, vehicle: null },
+    { vitals: null, vehicle: null },
+    { vitals: PLAYER_VITALS, vehicle: FLYING_VEHICLE },
+    { vitals: PLAYER_VITALS, vehicle: FLYING_VEHICLE },
+    { vitals: PLAYER_VITALS, vehicle: TURRET_VEHICLE },
+    { vitals: { ...PLAYER_VITALS, heart_rate: 73 }, vehicle: TURRET_VEHICLE },
   ];
-  const playerVitalsValues = [
-    PLAYER_VITALS_VALUE,
-    PLAYER_VITALS_VALUE,
-    { ...PLAYER_VITALS_VALUE, heart_rate: 73 },
-  ];
-  for (const [index, value] of shipStatusValues.entries())
+  for (const [index, value] of playerStatusValues.entries())
     await createStateHistoryRow(
       prisma,
       {
-        capability_id: CapabilityId.ShipStatus,
-        capability_version: SHIP_STATUS_CAPABILITY.version,
+        capability_id: CapabilityId.PlayerStatus,
+        capability_version: PLAYER_STATUS_CAPABILITY.version,
         value,
       },
       createStateHistoryRowContext(
@@ -339,30 +334,34 @@ test("compares all value columns of each state capability", async () => {
         getTimeBeforeNow((10 - index) * MINUTE_MILLISECONDS),
       ),
     );
-  for (const [index, value] of playerVitalsValues.entries())
-    await createStateHistoryRow(
-      prisma,
-      {
-        capability_id: CapabilityId.PlayerVitals,
-        capability_version: PLAYER_VITALS_CAPABILITY.version,
-        value,
-      },
-      createStateHistoryRowContext(
-        ownerId,
-        getTimeBeforeNow((10 - index) * MINUTE_MILLISECONDS),
-      ),
+  for (const [index, balance] of [1_000, 1_000, 2_000].entries())
+    await createWalletBalanceHistoryRow(
+      ownerId,
+      getTimeBeforeNow((10 - index) * MINUTE_MILLISECONDS),
+      { balance },
     );
 
-  await expect(readChangedRows(CapabilityId.ShipStatus)).resolves.toMatchObject(
-    {
-      rows: [
-        { vehicleClassName: null, vehicleSpeed: null },
-        { vehicleClassName: "AEGS_Tiburon", vehicleSpeed: 975 },
-        { vehicleClassName: "AEGS_Tiburon", vehicleSpeed: 0 },
-      ],
-    },
-  );
   await expect(
-    readChangedRows(CapabilityId.PlayerVitals),
-  ).resolves.toMatchObject({ rows: [{ heartRate: 72 }, { heartRate: 73 }] });
+    readChangedRows(CapabilityId.PlayerStatus),
+  ).resolves.toMatchObject({
+    rows: [
+      { vitalsHeartRate: null, vehicleClassName: null, vehicleSpeed: null },
+      {
+        vitalsHeartRate: 72,
+        vehicleClassName: "AEGS_Tiburon",
+        vehicleSpeed: 975,
+      },
+      {
+        vitalsHeartRate: 72,
+        vehicleClassName: "AEGS_Tiburon",
+        vehicleSpeed: 0,
+      },
+      { vitalsHeartRate: 73, vehicleSpeed: 0 },
+    ],
+  });
+  await expect(
+    readChangedRows(CapabilityId.WalletBalance),
+  ).resolves.toMatchObject({
+    rows: [{ balance: 1_000n }, { balance: 2_000n }],
+  });
 });
