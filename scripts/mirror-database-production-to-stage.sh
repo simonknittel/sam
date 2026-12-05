@@ -12,9 +12,9 @@ export SOURCE_CONNECTION_STRING="$1"
 export TARGET_CONNECTION_STRING="$2"
 SCRIPT_DIRECTORY=$(cd "$(dirname "$0")" && pwd)
 
-# The mirror drops the hypertables of the target. Thus it stops when the
-# source and the target are the same database: the same connection string,
-# or the same database on the same server (see below).
+# The mirror drops the objects of the target. Thus it stops when the source
+# and the target are the same database: the same connection string, or the
+# same database on the same server (see below).
 if [ "$SOURCE_CONNECTION_STRING" = "$TARGET_CONNECTION_STRING" ]; then
 	echo "The source and the target are the same database" >&2
 	exit 1
@@ -27,10 +27,10 @@ fi
 # commands of the target use it only when the target connection string has
 # `sslmode=verify-full`. The production connection string always has it.
 # The dump leaves out the extension timescaledb and the chunks of the
-# hypertables. drop-hypertables.sql drops the hypertables of the stage
-# database before the restore, and the statements of
-# print-hypertable-statements.sql make the hypertables again. See
-# docs/mirror-database.md.
+# hypertables. drop-database-objects.sql drops the objects of the stage
+# database before the restore. The schema public and the extensions stay.
+# The statements of print-hypertable-statements.sql make the hypertables
+# again. See docs/mirror-database.md.
 docker container run -it --rm --env SOURCE_CONNECTION_STRING --env TARGET_CONNECTION_STRING \
 	--volume "$SCRIPT_DIRECTORY:/scripts:ro" \
 	"timescale/timescaledb:2.32.1-pg18@sha256:70e6526ad8e31e3f4833f2c5863b50b92d7a6bee4d432ad1f660e2c6dd956d94" bash -c '
@@ -45,8 +45,8 @@ docker container run -it --rm --env SOURCE_CONNECTION_STRING --env TARGET_CONNEC
 	fi
 	PGSSLROOTCERT=system psql --dbname="$SOURCE_CONNECTION_STRING" --no-psqlrc --quiet --tuples-only --no-align --set ON_ERROR_STOP=1 --file=/scripts/print-hypertable-statements.sql --output=hypertable-statements.sql
 	PGSSLROOTCERT=system pg_dump --dbname="$SOURCE_CONNECTION_STRING" --no-owner --no-privileges --no-acl --no-tablespaces --exclude-extension=timescaledb --exclude-schema=_timescaledb_internal --format=custom --file dump
-	psql --dbname="$TARGET_CONNECTION_STRING" --no-psqlrc --quiet --single-transaction --set ON_ERROR_STOP=1 --file=/scripts/drop-hypertables.sql
-	pg_restore --dbname="$TARGET_CONNECTION_STRING" --no-owner --clean --if-exists dump
+	psql --dbname="$TARGET_CONNECTION_STRING" --no-psqlrc --quiet --single-transaction --set ON_ERROR_STOP=1 --file=/scripts/drop-database-objects.sql
+	pg_restore --dbname="$TARGET_CONNECTION_STRING" --no-owner dump
 	psql --dbname="$TARGET_CONNECTION_STRING" --no-psqlrc --quiet --single-transaction --set ON_ERROR_STOP=1 --file=hypertable-statements.sql --output=/dev/null'
 
 echo "✅ Successfully mirrored database (production to stage)"
