@@ -1,5 +1,7 @@
 import {
   CAPABILITY_CATALOG,
+  ConnectorId,
+  GRPC_CONNECTOR,
   RateLimiter,
   RELAY_LIMITS,
   type CapabilityId,
@@ -51,8 +53,14 @@ const ENTRY_BUDGET_RATE: Rate = {
 export interface UploadKey {
   readonly ownerCitizenId: string;
   readonly runtimeId: string;
-  readonly capabilityId: CapabilityId;
+  /** The capability of a feed batch, or the gRPC connector for a frame batch */
+  readonly source: CapabilityId.LogEntries | ConnectorId.Grpc;
 }
+
+const getMinimumUploadIntervalMilliseconds = (source: UploadKey["source"]) =>
+  source === ConnectorId.Grpc
+    ? GRPC_CONNECTOR.minimumUploadIntervalMilliseconds
+    : CAPABILITY_CATALOG[source].minimumUploadIntervalMilliseconds;
 
 const getOrCreate = (
   limiters: Map<string, RateLimiter>,
@@ -86,30 +94,21 @@ export class OwnerRateLimits {
   }
 
   /**
-   * The uploads of one message of a runtime, one key for each capability of
-   * the message (one for a feed batch, one for each state value). Each
-   * capability of each runtime has the minimum interval of the capability,
-   * and a burst of `RELAY_LIMITS.uploadBurstBatches`. False when one
-   * capability is above the rate. A refused message counts for no
-   * capability.
+   * The upload of one message of a runtime. Each source of each runtime has
+   * its minimum interval, and a burst of `RELAY_LIMITS.uploadBurstBatches`.
+   * False when the source is above the rate. A refused message does not
+   * count.
    */
-  tryTakeUploads(keys: readonly UploadKey[], now: number) {
-    const limiters = keys.map(({ ownerCitizenId, runtimeId, capabilityId }) =>
-      getOrCreate(
-        this.#uploads,
-        JSON.stringify([ownerCitizenId, runtimeId, capabilityId]),
-        () =>
-          new RateLimiter(
-            CAPABILITY_CATALOG[capabilityId].minimumUploadIntervalMilliseconds,
-            RELAY_LIMITS.uploadBurstBatches,
-          ),
-      ),
-    );
-    if (limiters.some((limiter) => now < limiter.getNextAllowedAt()))
-      return false;
-
-    for (const limiter of limiters) limiter.record(now);
-    return true;
+  tryTakeUpload({ ownerCitizenId, runtimeId, source }: UploadKey, now: number) {
+    return getOrCreate(
+      this.#uploads,
+      JSON.stringify([ownerCitizenId, runtimeId, source]),
+      () =>
+        new RateLimiter(
+          getMinimumUploadIntervalMilliseconds(source),
+          RELAY_LIMITS.uploadBurstBatches,
+        ),
+    ).tryTake(now);
   }
 
   /**

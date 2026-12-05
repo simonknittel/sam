@@ -55,13 +55,16 @@ interface ViewerLookup {
 
 export interface StateDeliveryInput {
   readonly ownerCitizenId: string;
-  /** The new current states of the owner (`states` of `publishStateValues`) */
+  /**
+   * The new current states of the owner (`states` of `publishGrpcFrames()`
+   * and `publishWaitingStateValues()`)
+   */
   readonly states: readonly CurrentState[];
 }
 
 export interface StateDelivery {
   /**
-   * After `publishStateValues` accepted new values of an owner. Does not
+   * After the relay service accepted new values of an owner. Does not
    * throw and does not wait. Does nothing after the start of `close()`.
    */
   readonly deliver: (input: StateDeliveryInput) => void;
