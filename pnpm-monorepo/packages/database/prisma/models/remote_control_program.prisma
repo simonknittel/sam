@@ -253,14 +253,99 @@ model RemoteControlProgramCurrentState {
 }
 
 // The history of the states (see "History" of the concept). Each model is a
-// hypertable of TimescaleDB with a compression policy (see the migration
-// remote_control_program_states). TimescaleDB requires the time column in
-// each unique index, thus the primary key contains `observedAt`. The rows are
-// immutable: the relay only inserts. No foreign keys: the rows stay when the
-// owner or the runtime goes, and an insert does not check other tables.
+// hypertable of TimescaleDB with a compression policy (see the migrations
+// remote_control_program_states and
+// remote_control_program_player_status_history). TimescaleDB requires the
+// time column in each unique index, thus the primary key contains
+// `observedAt`. The rows are immutable: the relay only inserts. No foreign
+// keys: the rows stay when the owner or the runtime goes, and an insert does
+// not check other tables.
 //
 // The columns of the context (principle 13) are the same in each model. Each
 // value column is one field of the value of the capability version.
+
+/// The history of `player_status`, one row each
+/// `historyIntervalMilliseconds` at most for each owner and connector. A row
+/// without vitals has NULL in all vitals columns, and a row without a vehicle
+/// has NULL in all vehicle columns. Two hand-written CHECK constraints (see
+/// the migration remote_control_program_player_status_history) make sure
+/// that:
+///
+/// - a row has all vitals columns except `vitalsSeatName`, or no vitals
+///   column
+/// - a row has all vehicle columns except `vehicleAltitudeAboveGround` and
+///   the countermeasures, or no vehicle column
+/// - the two columns of the countermeasures are both NULL or both set
+model RemoteControlProgramPlayerStatusHistory {
+  id                          String   @default(cuid(2))
+  /// The citizen id of the owner
+  ownerId                     String
+  runtimeId                   String   @db.Uuid
+  /// A value of `ConnectorId` of the domain, for example "grpc"
+  connectorId                 String
+  connectorVersion            Int
+  capabilityVersion           Int
+  /// The version of the mapping that derived the value from the frames of
+  /// the gRPC connector
+  mappingVersion              Int
+  /// For example "LIVE". NULL when the connector does not know it.
+  gameEnvironment             String?
+  /// For example "13220821". NULL when the connector does not know it.
+  gameBuild                   String?
+  /// The time of the observation, the partition column of the hypertable
+  observedAt                  DateTime @db.Timestamptz(3)
+  /// The time of the arrival at the relay
+  receivedAt                  DateTime @db.Timestamptz(3)
+  vitalsHealthCurrent         Float?
+  vitalsHealthMaximum         Float?
+  vitalsOxygenCurrent         Float?
+  vitalsOxygenMaximum         Float?
+  vitalsHungerCurrent         Float?
+  vitalsHungerMaximum         Float?
+  vitalsThirstCurrent         Float?
+  vitalsThirstMaximum         Float?
+  vitalsBodyTemperature       Float?
+  vitalsHeartRate             Float?
+  vitalsGravity               Float?
+  vitalsPressure              Float?
+  /// A raw value of the game (see `GameLocomotion` of the domain)
+  vitalsLocomotion            Int?
+  /// A raw value of the game
+  vitalsCrewRole              Int?
+  /// Also NULL with vitals when the player has no seat
+  vitalsSeatName              String?
+  vitalsOutsideTemperature    Float?
+  vitalsHasBreathableAir      Boolean?
+  /// The vehicle entity with its entity id of the game, which identifies the
+  /// vehicle
+  vehicleName                 String?
+  /// NULL: the player sits in no powered vehicle
+  vehicleClassName            String?
+  vehicleSpeed                Float?
+  vehicleHydrogenFuel         Float?
+  vehicleBoostCapacity        Float?
+  vehicleGLoad                Float?
+  /// Also NULL with a vehicle in space
+  vehicleAltitudeAboveGround  Float?
+  /// The decoys that are left. Also NULL when the seat of the player does
+  /// not control the countermeasures.
+  vehicleCountermeasureDecoys Int?
+  /// The noise countermeasures that are left. NULL like
+  /// `vehicleCountermeasureDecoys`.
+  vehicleCountermeasureNoise  Int?
+  vehiclePowerMain            Boolean?
+  vehiclePowerThrusters       Boolean?
+  vehiclePowerWeapons         Boolean?
+  vehiclePowerShields         Boolean?
+  vehicleHasLightsOn          Boolean?
+  vehicleIsDecoupled          Boolean?
+  /// A raw value of the game (see `GameMasterModeLamp` of the domain)
+  vehicleMasterModeLamp       Int?
+
+  @@id([id, observedAt])
+  /// The history of one owner in a time range
+  @@index([ownerId, observedAt])
+}
 
 /// The history of `player_vitals`, one row each `historyIntervalMilliseconds`
 /// at most for each owner and connector
@@ -389,4 +474,41 @@ model RemoteControlProgramWalletBalanceHistory {
   @@id([id, observedAt])
   /// The history of one owner in a time range
   @@index([ownerId, observedAt])
+}
+
+/// A raw frame of the gRPC connector: one message of the gRPC interface of
+/// the game, as the desktop companion received it. The relay derives the
+/// states from the frames, and keeps at most one frame each second for each
+/// runtime. A hypertable of TimescaleDB with a compression policy (see the
+/// migration remote_control_program_raw_frames), with the same rules as the
+/// history of the states: the time in the primary key, immutable rows and no
+/// foreign keys.
+model RemoteControlProgramRawFrame {
+  id               String   @default(cuid(2))
+  /// The citizen id of the owner
+  ownerId          String
+  runtimeId        String   @db.Uuid
+  /// The version of the gRPC connector
+  connectorVersion Int
+  /// For example "LIVE". NULL when the connector does not know it.
+  gameEnvironment  String?
+  /// For example "13220821". NULL when the connector does not know it.
+  gameBuild        String?
+  /// `Version` of `build_manifest.id` of the environment folder, for
+  /// example "4.10.201.48085". The relay selects the mapping with it. NULL
+  /// when the connector does not know it: the relay then derives no states.
+  gameVersion      String?
+  /// The time when the connector received the frame, the partition column
+  /// of the hypertable
+  observedAt       DateTime @db.Timestamptz(3)
+  /// The time of the arrival at the relay
+  receivedAt       DateTime @db.Timestamptz(3)
+  /// The message in the wire format of protobuf, as the gRPC interface gives
+  /// it
+  bytes            Bytes
+
+  @@id([id, observedAt])
+  /// The frames of one runtime in a time range, for example the last frame
+  /// of a runtime
+  @@index([ownerId, runtimeId, observedAt])
 }
