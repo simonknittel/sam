@@ -41,12 +41,18 @@ the main checkout) use the same procedure:
    (`--exclude-schema=_timescaledb_internal`). Thus the dump contains the
    hypertables as tables without rows.
 3. Only the stage script:
-   [drop-hypertables.sql](../scripts/drop-hypertables.sql) drops the
-   hypertables of the stage database, in one transaction.
-   `pg_restore --clean` cannot drop them. Before the drop, the script stops
-   when the source and the target are the same database: the same
-   connection string, or the same database name, server address and port.
-   The local script and the seed restore into an empty database.
+   [drop-database-objects.sql](../scripts/drop-database-objects.sql) drops
+   the objects of the stage database, in one transaction: the schemas other
+   than `public`, and the tables (also the hypertables), views, sequences,
+   types and functions of the schema `public`. Thus an object that only the
+   stage database has (for example a table of an older migration) does not
+   stop the restore. The schema `public` and the extensions stay (see
+   below). When the user of the stage database cannot drop an object, the
+   mirror stops before the restore, and the stage database does not change.
+   Before the drop, the script stops when the source and the target are the
+   same database: the same connection string, or the same database name,
+   server address and port. The local script and the seed restore into an
+   empty database.
 4. The restore makes the tables.
 5. Only the local script: the anonymization (see
    [Sensitive data](#sensitive-data)).
@@ -67,8 +73,8 @@ The scripts do not use the restore procedure of TimescaleDB
 
 - The procedure needs a superuser. The restore into the stage database runs
   as the owner of that database, which is not a superuser. Only a superuser
-  can drop or create the extension, change the setting
-  `timescaledb.restoring` and write the catalog of TimescaleDB.
+  can change the setting `timescaledb.restoring` and write the catalog of
+  TimescaleDB.
 - The procedure needs the same version of TimescaleDB in the source and the
   target database.
 
@@ -76,6 +82,10 @@ The target database has the extension already. The local database gets it
 from the image of the `psql` service in [compose.yml](../compose.yml), and
 the stage database from the setup of its server (see
 [Test and Production](./setup-test-and-production.md#1-set-up-a-postgresql-database)).
+The drop before the stage restore keeps the schema `public` with the
+extensions. A new extension `timescaledb` would not have the changes of
+[statistics-reader-role.sql](../pnpm-monorepo/packages/database/prisma/statistics-reader-role.sql)
+to the rights on its functions.
 
 `--exclude-extension` needs `pg_dump` 17 or later. The scripts run `pg_dump`
 in a container of the image of the `psql` service in
