@@ -538,6 +538,7 @@ The lineup status shows the current status of the citizens in the lineup of a SA
   | Hunger and thirst (100 is full) | Red below 10, orange below 25, yellow below 40, else green | Person icon: orange below 10, yellow below 25 |
   | Body temperature | Yellow outside 35 to 39 °C, else green | Person icon: the same |
   | Pulse | Red from 170, yellow from 90, else green | None |
+  | Breathable air | Red when there is none, else green | None |
   | Decoys and noise (each) | Red at 0, yellow at 1 or 2, else green | Ship icon: yellow when the decoys or the noise are at 0, else green |
 
 - The values arrive in realtime through the private channel of the viewer (see [Channels](#channels)). Each value shows its age. A stale value gives grey icons and values without colors.

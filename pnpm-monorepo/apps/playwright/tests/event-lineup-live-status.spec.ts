@@ -306,6 +306,7 @@ test("the popover of the live status shows the vitals and the ship values", asyn
     ["Durst", "15 / 100 (kritisch)", "text-orange-500"],
     ["Hunger", "100 / 100 (in Ordnung)", "text-green-500"],
     ["Puls", "153 bpm (auffällig)", "text-yellow-500"],
+    ["Atembare Luft", "Ja (in Ordnung)", "text-green-500"],
     ["Decoys", "0 (sehr kritisch)", "text-red-500"],
     ["Noise", "24 (in Ordnung)", "text-green-500"],
   ] as const) {
@@ -337,6 +338,9 @@ test("the popover of the live status shows the vitals and the ship values", asyn
   await expect(liveStatusValue(engineerPopover, "Gesundheit")).toHaveText(
     "0 / 100 (sehr kritisch)",
   );
+  const breathableAir = liveStatusValue(engineerPopover, "Atembare Luft");
+  await expect(breathableAir).toHaveText("Nein (sehr kritisch)");
+  await expect(breathableAir).toHaveClass(/text-red-500/);
   await expect(engineerPopover).toContainText("FortbewegungEVA");
   await expect(engineerPopover).toContainText(
     "SchiffKeine Live-Daten, oder in keinem Sitz",

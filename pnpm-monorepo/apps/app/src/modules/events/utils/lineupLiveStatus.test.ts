@@ -39,6 +39,7 @@ const HEALTHY_SEVERITIES: VitalSeverities = {
   thirst: LiveStatusSeverity.None,
   bodyTemperature: LiveStatusSeverity.None,
   heartRate: LiveStatusSeverity.None,
+  breathableAir: LiveStatusSeverity.None,
 };
 
 interface VitalsCase {
@@ -219,6 +220,13 @@ describe("the severities of the vitals", () => {
       name: "pulse 169.5 (shown as 170)",
       change: { heart_rate: 169.5 },
       severities: { heartRate: LiveStatusSeverity.High },
+      person: LiveStatusSeverity.None,
+    },
+    // The breathable air has no effect on the person icon
+    {
+      name: "no breathable air",
+      change: { has_breathable_air: false },
+      severities: { breathableAir: LiveStatusSeverity.High },
       person: LiveStatusSeverity.None,
     },
     ...SUPPLY_CASES,

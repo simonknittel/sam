@@ -308,7 +308,10 @@ const PersonValues = ({ vitals, isStale }: PersonValuesProps) => {
       <ValueRow field={LiveStatusField.OutsideTemperature}>
         {formatNumber(format, vitals.outside_temperature, 1)} °C
       </ValueRow>
-      <ValueRow field={LiveStatusField.BreathableAir}>
+      <ValueRow
+        field={LiveStatusField.BreathableAir}
+        severity={severities?.breathableAir}
+      >
         {vitals.has_breathable_air ? "Ja" : "Nein"}
       </ValueRow>
     </ValueList>

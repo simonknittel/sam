@@ -147,6 +147,10 @@ const getSupplyPersonSeverity = (supply: StatValue) => {
   return LiveStatusSeverity.None;
 };
 
+/** Red without breathable air, for example outside or in the EVA */
+const getBreathableAirSeverity = (hasBreathableAir: boolean) =>
+  hasBreathableAir ? LiveStatusSeverity.None : LiveStatusSeverity.High;
+
 /** The severities of the values of the vitals with limits, for the popover */
 export interface VitalSeverities {
   readonly health: LiveStatusSeverity;
@@ -155,6 +159,7 @@ export interface VitalSeverities {
   readonly thirst: LiveStatusSeverity;
   readonly bodyTemperature: LiveStatusSeverity;
   readonly heartRate: LiveStatusSeverity;
+  readonly breathableAir: LiveStatusSeverity;
 }
 
 export const getVitalSeverities = (
@@ -169,6 +174,7 @@ export const getVitalSeverities = (
       vitals.body_temperature > MAXIMUM_NORMAL_BODY_TEMPERATURE,
   ),
   heartRate: getHeartRateSeverity(vitals.heart_rate),
+  breathableAir: getBreathableAirSeverity(vitals.has_breathable_air),
 });
 
 /**
@@ -180,7 +186,7 @@ export const isDead = (vitals: PlayerVitalsValue) => vitals.health.current <= 0;
 /**
  * The person icon has the worst severity of the effects of the values. The
  * hunger and the thirst have their own limits for the icon, and the pulse
- * has no effect. Only a health of 0 gives High.
+ * and the breathable air have no effect. Only a health of 0 gives High.
  */
 export const getPersonSeverity = (
   vitals: PlayerVitalsValue,
