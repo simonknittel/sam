@@ -1,4 +1,5 @@
 import {
+  ACTIVE_LOG_ANALYZER_ENTRY_TYPES,
   type AnnounceContent,
   CapabilityId,
   getOldestLogAnalyzerEntryVersion,
@@ -60,11 +61,12 @@ export interface LocalAccessLayerOptions {
 
 /**
  * One rule for all versions of a type, see
- * `LocalAccessRules.turnedOnAtByType`
+ * `LocalAccessRules.turnedOnAtByType`. No rule for a retired type: the
+ * storage does not read it (see `readLocalAccessRules`).
  */
 const RULE_TYPES = Array.from(
   new Set(
-    Object.values(LogAnalyzerEntryType).map(getOldestLogAnalyzerEntryVersion),
+    ACTIVE_LOG_ANALYZER_ENTRY_TYPES.map(getOldestLogAnalyzerEntryVersion),
   ),
 );
 

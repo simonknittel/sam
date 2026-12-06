@@ -1,5 +1,7 @@
 import {
+  ACTIVE_LOG_ANALYZER_ENTRY_TYPES,
   getNewerLogAnalyzerEntryVersions,
+  isRetiredLogAnalyzerEntryType,
   LOG_ANALYZER_ENTRY_PATTERNS,
   LogAnalyzerEntryType,
   MAXIMUM_LOG_ANALYZER_RAW_LINE_LENGTH,
@@ -67,7 +69,7 @@ const matchWholeText = (text: string) => {
   const matches: MatchKeyFields[] = [];
   const header = readLogFileHeader(text);
 
-  for (const type of Object.values(LogAnalyzerEntryType)) {
+  for (const type of ACTIVE_LOG_ANALYZER_ENTRY_TYPES) {
     const { regex, takesTimeOfPrecedingLine } =
       LOG_ANALYZER_ENTRY_PATTERNS[type];
 
@@ -141,11 +143,21 @@ describe("createLogFileReader", () => {
       }
 
       expect(foundMatchKeys.size).toBeGreaterThanOrEqual(
-        Object.values(LogAnalyzerEntryType).length,
+        ACTIVE_LOG_ANALYZER_ENTRY_TYPES.length,
       );
     },
     WHOLE_FILE_WALK_TIMEOUT_MS,
   );
+
+  test("gives no entry of a retired type", async () => {
+    const readLogFiles = createLogFileReader();
+
+    const { matches } = await readLogFiles([createLogFile(LOG_CONTENT, 1)]);
+
+    expect(
+      matches.filter(({ type }) => isRetiredLogAnalyzerEntryType(type)),
+    ).toEqual([]);
+  });
 
   test("reads only the lines which were added since the last read", async () => {
     const readLogFiles = createLogFileReader();

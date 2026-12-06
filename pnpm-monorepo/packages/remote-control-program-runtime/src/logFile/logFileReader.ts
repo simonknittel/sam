@@ -1,4 +1,5 @@
 import {
+  ACTIVE_LOG_ANALYZER_ENTRY_TYPES,
   createLogEntryHash,
   EMPTY_LOG_FILE_HEADER,
   getNewerLogAnalyzerEntryVersions,
@@ -110,8 +111,9 @@ const LINE_REGEXES = Object.fromEntries(
   ]),
 ) as Record<LogAnalyzerEntryType, RegExp>;
 
+/** A retired type gives no entry (see `RETIRED_LOG_ANALYZER_ENTRY_TYPES`) */
 const PATTERNS_BY_MARKER = Map.groupBy(
-  Object.values(LogAnalyzerEntryType).map((type) => {
+  ACTIVE_LOG_ANALYZER_ENTRY_TYPES.map((type) => {
     const { marker, takesTimeOfPrecedingLine } =
       LOG_ANALYZER_ENTRY_PATTERNS[type];
 
