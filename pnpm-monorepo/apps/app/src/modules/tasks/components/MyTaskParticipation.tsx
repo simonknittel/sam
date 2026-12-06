@@ -14,8 +14,11 @@ const getParticipationText = (
 ) => {
   switch (status) {
     case TaskStatus.Open:
-      return isAssigned
-        ? "Du hast diesen Task angenommen."
+      if (isAssigned) return "Du hast diesen Task angenommen.";
+
+      // A repeatable public task frees the place of a completionist
+      return isCompletionist
+        ? "Du hast diesen Task bereits erfüllt."
         : "Du hast diesen Task noch nicht angenommen.";
 
     case TaskStatus.Completed:
@@ -45,7 +48,7 @@ interface Props {
     | "requiredRoles"
     | "rewardType"
     | "canSelfComplete"
-    | "completionists"
+    | "completions"
     | "hasCurrentUserRequiredRole"
   >;
   readonly status: TaskStatus;
@@ -63,8 +66,10 @@ export const MyTaskParticipation = ({
   const isAssigned = task.assignments.some(
     (assignment) => assignment.citizenId === currentCitizenId,
   );
-  const isCompletionist = task.completionists.some(
-    (completionist) => completionist.id === currentCitizenId,
+  const isCompletionist = task.completions.some((completion) =>
+    completion.completionists.some(
+      (completionist) => completionist.citizen.id === currentCitizenId,
+    ),
   );
   const isAllowedToComplete =
     isAllowedToManageTask || (task.canSelfComplete && isAssigned);
@@ -103,6 +108,7 @@ export const MyTaskParticipation = ({
                 rewardType: task.rewardType,
                 assignments: task.assignments,
               }}
+              completionCount={task.completions.length}
               className="flex-none"
             />
           )}

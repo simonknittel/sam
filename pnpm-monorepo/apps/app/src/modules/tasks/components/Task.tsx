@@ -52,17 +52,17 @@ export const Task = ({ className, task, isNew: isNewOnServer }: Props) => {
       />,
     );
   }
-  if (task.repeatable && task.repeatable > 1) {
+  if (task.repeatable > 1) {
     badges.push(
       <Badge
         key="repeatable"
-        label="Wiederholbar"
-        value={`${task.repeatable}x`}
+        label="Erfüllungen"
+        value={`${task._count.completions} / ${task.repeatable}`}
         icon={<TbRepeatOnce />}
       />,
     );
   }
-  if (task.completionists && task.completionists.length > 0) {
+  if (task.completedAt) {
     badges.push(
       <Badge
         key="status"
@@ -92,12 +92,7 @@ export const Task = ({ className, task, isNew: isNewOnServer }: Props) => {
         className="text-sm text-blue-500"
       />,
     );
-  } else if (
-    task.expiresAt &&
-    task.expiresAt < now &&
-    task.completionists &&
-    task.completionists.length <= 0
-  ) {
+  } else if (task.expiresAt && task.expiresAt < now) {
     badges.push(
       <Badge
         key="status"

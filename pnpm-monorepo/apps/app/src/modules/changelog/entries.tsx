@@ -52,6 +52,7 @@ import image20261124Grants from "@/modules/changelog/assets/2026-11-24-grants.pn
 import image20261124LogAnalyzer from "@/modules/changelog/assets/2026-11-24-log-analyzer.png";
 import image20261201Grants from "@/modules/changelog/assets/2026-12-01-grants.png";
 import image20261203AuecWallet from "@/modules/changelog/assets/2026-12-03-auec-wallet.png";
+import image20261206TaskCompletions from "@/modules/changelog/assets/2026-12-06-task-completions.png";
 import {
   ChangelogImage,
   ChangelogImageWidth,
@@ -67,6 +68,47 @@ import { AiFillAppstore } from "react-icons/ai";
 import { FaCopy } from "react-icons/fa";
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
+  {
+    key: "2026-12-06-task-completions",
+    date: "2026-12-06",
+    title: "Wiederholbare Tasks",
+    tags: ["Änderung", "Tasks"],
+    isTracked: true,
+    requiresAuth: { resource: "task", action: "read" },
+    body: () => (
+      <>
+        <p>
+          Ein wiederholbarer Task wird nach dem Erfüllen nicht mehr kopiert. Er
+          bleibt offen, bis er so oft erfüllt wurde wie vorgesehen.
+        </p>
+
+        <ul className="flex list-disc flex-col gap-1 pl-5">
+          <li>
+            Auf der Detailseite siehst du unter &bdquo;Erfüllungen&ldquo; jede
+            Erfüllung mit Datum, wer sie bestätigt hat und wer die Belohnung
+            bekommen hat.
+          </li>
+          <li>
+            Bei einem öffentlichen Task wird dein Platz nach einer Erfüllung
+            wieder frei, und du kannst den Task erneut annehmen.
+          </li>
+          <li>
+            Wer einen Task verwaltet, kann eine versehentlich bestätigte
+            Erfüllung zurücknehmen. Die SILC dafür werden dann wieder abgezogen.
+          </li>
+        </ul>
+
+        <Link href={image20261206TaskCompletions.src}>
+          <ChangelogImage
+            src={image20261206TaskCompletions}
+            alt=""
+            isAboveTheFold
+          />
+        </Link>
+      </>
+    ),
+  },
+
   {
     key: "2026-12-03-auec-wallet",
     date: "2026-12-03",

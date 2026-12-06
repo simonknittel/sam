@@ -6,6 +6,7 @@ import { getTaskById } from "@/modules/tasks/queries/getTaskById";
 import {
   isAllowedToDeleteTask,
   isAllowedToManageTask,
+  isAllowedToUndoTaskCompletion,
 } from "@/modules/tasks/utils/isAllowedToTask";
 import { isTaskUpdatable } from "@/modules/tasks/utils/isTaskUpdatable";
 import { getTaskStatus } from "@sam-monorepo/application";
@@ -38,6 +39,9 @@ export default async function Page({ params }: PageProps<"/app/tasks/[id]">) {
         currentCitizenId={authentication.session.entity?.id ?? null}
         isAllowedToManageTask={await isAllowedToManageTask(task)}
         isAllowedToDeleteTask={await isAllowedToDeleteTask()}
+        isAllowedToUndoTaskCompletion={await isAllowedToUndoTaskCompletion(
+          task,
+        )}
         isTaskUpdatable={isTaskUpdatable(task)}
       />
 

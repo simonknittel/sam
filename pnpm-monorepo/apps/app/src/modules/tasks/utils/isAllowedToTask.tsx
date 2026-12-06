@@ -2,6 +2,7 @@ import { getRequestActor } from "@/modules/application";
 import { requireAuthenticationPage } from "@/modules/auth/server";
 import {
   isAllowedToManageTask as isActorAllowedToManageTask,
+  isAllowedToUndoTaskCompletion as isActorAllowedToUndoTaskCompletion,
   type VisibleTask,
 } from "@sam-monorepo/application";
 
@@ -16,3 +17,7 @@ export const isAllowedToDeleteTask = async () => {
 
   return false;
 };
+
+export const isAllowedToUndoTaskCompletion = async (
+  task: Pick<VisibleTask, "createdById" | "rewardType">,
+) => isActorAllowedToUndoTaskCompletion(await getRequestActor(), task);

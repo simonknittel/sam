@@ -5,8 +5,7 @@ import clsx from "clsx";
 
 interface Props {
   readonly className?: string;
-  /** The assignments and the completionists select the same fields */
-  readonly citizen: VisibleTask["completionists"][number];
+  readonly citizen: VisibleTask["assignments"][number]["citizen"];
 }
 
 export const TaskCitizenListItem = ({ className, citizen }: Props) => {

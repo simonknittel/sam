@@ -55,8 +55,8 @@ export const TasksGuide = ({ className }: Props) => {
             </GuideHighlight>
 
             <GuideHighlight icon={FaRepeat} title="Wiederholbar">
-              Ein wiederholbarer Task kommt nach dem Erfüllen wieder, bis alle
-              Wiederholungen erledigt sind.
+              Ein wiederholbarer Task bleibt offen, bis er so oft erfüllt wurde
+              wie vorgesehen. Alle Erfüllungen siehst du in seinen Details.
             </GuideHighlight>
           </>
         }
@@ -87,7 +87,9 @@ export const TasksGuide = ({ className }: Props) => {
 
           <GuideStep number={4} icon={FaCoins} title="Belohnung erhalten">
             Der Ersteller bestätigt, wer den Task erfüllt hat. Bei einer
-            SILC-Belohnung bekommt jeder davon die SILC.
+            SILC-Belohnung bekommt jeder davon die SILC. Einen wiederholbaren
+            öffentlichen Task kannst du danach erneut annehmen. War die
+            Bestätigung ein Versehen, kann der Ersteller sie zurücknehmen.
           </GuideStep>
         </GuideStepList>
       </GuideSection>
@@ -144,12 +146,13 @@ export const TasksGuide = ({ className }: Props) => {
               title: "Details eines Tasks",
               screenshot: detailScreenshot,
               screenshotAlt:
-                "Die Seite eines Tasks mit Status, Belohnung, Teilnehmern, Zielgruppe, Briefing und dem Button zum Annehmen",
+                "Die Seite eines Tasks mit Status, Belohnung, Teilnehmern, Zielgruppe, Erfüllungen, Briefing und dem Button zum Annehmen",
               content: (
                 <>
-                  Status, Belohnung, freie Plätze und Ablaufdatum auf einen
-                  Blick, darunter die Teilnehmer, die Zielgruppe und das
-                  Briefing. Unter „Meine Teilnahme“ nimmst du den Task an.
+                  Status, Belohnung, freie Plätze, Ablaufdatum und Erfüllungen
+                  auf einen Blick, darunter die Teilnehmer, die Zielgruppe, die
+                  bisherigen Erfüllungen und das Briefing. Unter „Meine
+                  Teilnahme“ nimmst du den Task an.
                 </>
               ),
             },

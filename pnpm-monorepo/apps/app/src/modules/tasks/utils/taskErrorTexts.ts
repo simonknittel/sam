@@ -20,4 +20,9 @@ export const TASK_ERROR_TEXTS: ApplicationErrorTexts = {
   [TaskErrorMessage.InactiveCompletionist]: INACTIVE_RECEIVER_ERROR,
   [TaskErrorMessage.NoAssignee]: "Bitte wähle mindestens einen Citizen aus.",
   [TaskErrorMessage.UnknownAssignee]: INACTIVE_RECEIVER_ERROR,
+  [TaskErrorMessage.CompletionCountChanged]:
+    "In der Zwischenzeit wurde bereits eine Erfüllung bestätigt. Lade die Seite neu und prüfe, ob deine noch fehlt.",
+  [TaskErrorMessage.RepeatableBelowCompletionCount]:
+    "Der Task wurde schon öfter erfüllt. Gib mindestens die Anzahl der bisherigen Erfüllungen an.",
+  [TaskErrorMessage.CompletionNotFound]: "Diese Erfüllung gibt es nicht mehr.",
 };
