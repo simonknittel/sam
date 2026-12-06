@@ -29,7 +29,11 @@ export const getVisibleTasksWhere = (actor: Actor): Prisma.TaskWhereInput => {
   return {
     OR: [
       { createdById: citizenId },
-      { completionists: { some: { id: citizenId } } },
+      {
+        completions: {
+          some: { deletedAt: null, completionists: { some: { citizenId } } },
+        },
+      },
       { assignments: { some: { citizenId } } },
       /**
        * A task with required roles that is hidden for other roles is

@@ -30,7 +30,7 @@ export const taskFieldSchemas = {
     .int32()
     .min(1)
     .describe(
-      "How often the task can be completed. Each completion creates the next repetition with the rest of the count.",
+      "How often the task can be completed in total. The task stays open until it has this number of completions.",
     ),
   reward_silc_value: z
     .int32()

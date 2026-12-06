@@ -22,6 +22,7 @@ import { taskIdSchema } from "./getTask.js";
 import { findTaskOutput, type GetTaskOutput } from "./taskDetails.js";
 import { TaskErrorMessage } from "./taskErrors.js";
 import { requireOpenTask } from "./taskGuards.js";
+import { COMPLETION_COUNT_SELECT, lockTask } from "./taskLock.js";
 import { isAllowedToManageTask } from "./taskRules.js";
 import { getOpenTasksWhere } from "./taskWhere.js";
 
@@ -33,34 +34,34 @@ export const completeTaskInputSchema = z.object({
     .describe(
       "The ids of the citizens who completed the task and get the reward, for example the assignees from get_task.",
     ),
+  expected_completion_count: z
+    .int32()
+    .min(0)
+    .optional()
+    .describe(
+      "The completion_count from get_task. With it, the completion fails when a different completion was recorded in between, for example by a second click.",
+    ),
 });
 
 export type CompleteTaskInput = z.infer<typeof completeTaskInputSchema>;
 
-const CLAIMED_TASK_SELECT = {
+const TASK_TO_COMPLETE_SELECT = {
   id: true,
   title: true,
-  description: true,
   visibility: true,
-  assignmentLimit: true,
-  canSelfComplete: true,
-  hiddenForOtherRoles: true,
   repeatable: true,
   rewardType: true,
   rewardSilcValue: true,
-  rewardTypeTextValue: true,
-  createdById: true,
-  expiresAt: true,
-  assignments: { select: { citizenId: true } },
-  requiredRoles: { select: { id: true } },
+  ...COMPLETION_COUNT_SELECT,
 } as const satisfies Prisma.TaskSelect;
 
 type TaskToComplete = Prisma.TaskGetPayload<{
-  select: typeof CLAIMED_TASK_SELECT;
+  select: typeof TASK_TO_COMPLETE_SELECT;
 }>;
 
 const getRewardTransactions = (
   task: TaskToComplete,
+  taskCompletionId: string,
   completionistIds: readonly string[],
   createdById: string,
 ): NewSilcTransaction[] => {
@@ -76,97 +77,39 @@ const getRewardTransactions = (
     description: `Task erfüllt: ${task.title}`,
     createdById,
     taskId: task.id,
+    taskCompletionId,
   }));
 };
 
+interface CompletionState {
+  readonly completedAt: Date;
+  readonly isLastCompletion: boolean;
+}
+
 /**
- * The repetition keeps the creator of the task: the creator manages it. The
- * completer is only the author of the copied assignments.
+ * The last completion closes the task. While the task stays open, the
+ * completionists of a public task lose their assignment: this frees their
+ * places, and they accept the task again for one more completion. The creator
+ * selects the assignees of a group or personalized task, thus they stay.
  */
-const createRepetition = async (
+const updateTaskAfterCompletion = async (
   transaction: Prisma.TransactionClient,
   task: TaskToComplete,
   completionistIds: readonly string[],
-  completerId: string,
+  { completedAt, isLastCompletion }: CompletionState,
 ) => {
-  const columns = {
-    visibility: task.visibility,
-    assignmentLimit: task.assignmentLimit,
-    title: task.title,
-    description: task.description,
-    createdById: task.createdById,
-    expiresAt: task.expiresAt,
-    rewardType: task.rewardType,
-    rewardTypeTextValue: task.rewardTypeTextValue,
-    rewardSilcValue: task.rewardSilcValue,
-    repeatable: task.repeatable - 1,
-  } satisfies Prisma.TaskUncheckedCreateInput;
-
-  switch (task.visibility) {
-    case TaskVisibility.PUBLIC:
-      await transaction.task.create({
-        data: {
-          ...columns,
-          assignments: {
-            createMany: {
-              data: task.assignments
-                .filter(
-                  (assignment) =>
-                    !completionistIds.includes(assignment.citizenId),
-                )
-                .map((assignment) => ({
-                  citizenId: assignment.citizenId,
-                  createdById: completerId,
-                })),
-            },
-          },
-          requiredRoles: {
-            connect: task.requiredRoles.map((role) => ({ id: role.id })),
-          },
-          hiddenForOtherRoles: task.hiddenForOtherRoles,
-        },
-      });
-      break;
-
-    case TaskVisibility.GROUP:
-      await transaction.task.create({
-        data: {
-          ...columns,
-          assignments: {
-            createMany: {
-              data: task.assignments.map((assignment) => ({
-                citizenId: assignment.citizenId,
-                createdById: completerId,
-              })),
-            },
-          },
-          canSelfComplete: task.canSelfComplete,
-        },
-      });
-      break;
-
-    case TaskVisibility.PERSONALIZED:
-      for (const assignment of task.assignments) {
-        await transaction.task.create({
-          data: {
-            ...columns,
-            assignments: {
-              create: {
-                citizenId: assignment.citizenId,
-                createdById: completerId,
-              },
-            },
-            canSelfComplete: task.canSelfComplete,
-          },
-        });
-      }
-      break;
-
-    default:
-      throw new Error(
-        `Unknown task visibility: ${task.visibility satisfies never}`,
-      );
+  if (isLastCompletion) {
+    await transaction.task.update({
+      where: { id: task.id },
+      data: { completedAt },
+    });
+    return;
   }
+
+  if (task.visibility === TaskVisibility.PUBLIC)
+    await transaction.taskAssignment.deleteMany({
+      where: { taskId: task.id, citizenId: { in: [...completionistIds] } },
+    });
 };
 
 export const completeTask = (
@@ -212,77 +155,106 @@ export const completeTask = (
       throw new ConflictError(TaskErrorMessage.InactiveCompletionist);
 
     const completedAt = context.now();
-    const silcTransactionIds = await context.prisma.$transaction(
+    const completion = await context.prisma.$transaction(
       async (transaction) => {
         /**
          * The reward writes the ledger, thus the ledger lock comes first,
          * before the lock of the task row (see `lockSilcLedger()`)
          */
         await lockSilcLedger(transaction);
+        await lockTask(transaction, task.id);
 
         /**
-         * Only one completion can claim the task. A parallel completion
-         * waits for the locks and then finds no open task.
+         * Read the task again after the lock: a write that ran before the
+         * lock can have closed the task or changed the reward
          */
-        const { count } = await transaction.task.updateMany({
+        const lockedTask = await transaction.task.findFirst({
           where: { AND: [{ id: task.id }, getOpenTasksWhere(completedAt)] },
-          data: { completedAt, completedById: citizen.id },
+          select: TASK_TO_COMPLETE_SELECT,
         });
-        if (count === 0) return null;
+        if (!lockedTask) throw new ConflictError(TaskErrorMessage.NotOpen);
 
-        /**
-         * Read the task again after the claim: an edit that ran before the
-         * claim can have changed the reward or the assignments
-         */
-        const claimedTask = await transaction.task.update({
-          where: { id: task.id },
-          data: {
-            completionists: {
-              connect: completionistIds.map((id) => ({ id })),
+        const previousCount = lockedTask._count.completions;
+        if (
+          input.expected_completion_count !== undefined &&
+          input.expected_completion_count !== previousCount
+        )
+          throw new ConflictError(TaskErrorMessage.CompletionCountChanged);
+        if (previousCount >= lockedTask.repeatable)
+          throw new ConflictError(TaskErrorMessage.NotOpen);
+
+        const { id: taskCompletionId } =
+          await transaction.taskCompletion.create({
+            data: {
+              taskId: task.id,
+              createdAt: completedAt,
+              createdById: citizen.id,
+              completionists: {
+                createMany: {
+                  data: completionistIds.map((citizenId) => ({ citizenId })),
+                },
+              },
             },
-          },
-          select: CLAIMED_TASK_SELECT,
-        });
+            select: { id: true },
+          });
 
-        if (claimedTask.repeatable > 1)
-          await createRepetition(
-            transaction,
-            claimedTask,
-            completionistIds,
-            citizen.id,
-          );
+        const completionCount = previousCount + 1;
+        await updateTaskAfterCompletion(
+          transaction,
+          lockedTask,
+          completionistIds,
+          {
+            completedAt,
+            isLastCompletion: completionCount >= lockedTask.repeatable,
+          },
+        );
 
         const rewardTransactions = getRewardTransactions(
-          claimedTask,
+          lockedTask,
+          taskCompletionId,
           completionistIds,
           citizen.id,
         );
-        if (rewardTransactions.length === 0) return [];
+        const silcTransactionIds =
+          rewardTransactions.length > 0
+            ? await createSilcTransactionsInTransaction(
+                transaction,
+                rewardTransactions,
+              )
+            : [];
 
-        return createSilcTransactionsInTransaction(
-          transaction,
-          rewardTransactions,
-        );
+        return {
+          id: taskCompletionId,
+          completionCount,
+          repeatable: lockedTask.repeatable,
+          rewardType: lockedTask.rewardType,
+          silcTransactionIds,
+        };
       },
     );
-    if (!silcTransactionIds) throw new ConflictError(TaskErrorMessage.NotOpen);
 
     await context.audit.create([
       {
-        type: AuditEventType.TASK_COMPLETED,
+        type: AuditEventType.TASK_COMPLETED_V2,
         data: {
           taskId: task.id,
+          taskCompletionId: completion.id,
           completionistIds,
-          rewardType: task.rewardType,
+          rewardType: completion.rewardType,
+          completionCount: completion.completionCount,
+          repeatable: completion.repeatable,
         },
         createdById: actor.userId,
       },
     ]);
 
     await Promise.all([
-      announceSilcTransactions(context, silcTransactionIds),
+      announceSilcTransactions(context, completion.silcTransactionIds),
       triggerNotificationsAfterSave(context, [
-        { type: "TaskCompleted", payload: { taskId: task.id } },
+        {
+          type: "TaskCompleted",
+          payload: { taskId: task.id, taskCompletionId: completion.id },
+        },
       ]),
     ]);
 

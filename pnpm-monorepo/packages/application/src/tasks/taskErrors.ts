@@ -14,4 +14,7 @@ export enum TaskErrorMessage {
   TextRewardOnly = "The task has a text reward: give reward_text instead",
   SilcRewardOnly = "The task has a SILC reward: give reward_silc_value instead",
   NoChange = "Give at least one field to change",
+  CompletionCountChanged = "The number of the completions changed in between, for example by a second completion: read the task again",
+  RepeatableBelowCompletionCount = "repeatable must be at least the number of the completions of the task",
+  CompletionNotFound = "The completion does not exist, is already deleted, or the user cannot see its task",
 }

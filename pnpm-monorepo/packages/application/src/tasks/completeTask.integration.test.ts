@@ -5,13 +5,19 @@ import {
   createTestApplicationContext,
 } from "../../test/applicationContext.js";
 import { truncateAllTables } from "../../test/database.js";
-import { ForbiddenError } from "../errors.js";
+import { ConflictError, ForbiddenError, ValidationError } from "../errors.js";
 import { completeTask } from "./completeTask.js";
+import { deleteTaskCompletion } from "./deleteTaskCompletion.js";
 import { updateTask, updateTaskInputSchema } from "./updateTask.js";
 
 beforeEach(async () => {
   await truncateAllTables();
 });
+
+const NEW_SILC_CREATOR_PERMISSIONS = [
+  "task;read",
+  "task;create;taskRewardType=NEW_SILC",
+];
 
 const createNewSilcTask = async () => {
   const creator = await prisma.citizen.create({
@@ -34,72 +40,256 @@ const createNewSilcTask = async () => {
       },
     },
   });
-
-  return { creator, assignee, task };
-};
-
-test("a repetition keeps the creator of the task, thus its completer cannot manage it", async () => {
-  const { creator, assignee, task } = await createNewSilcTask();
-  const { context } = createTestApplicationContext();
-  const actor = createTestActor({
+  const creatorActor = createTestActor({
+    userId: "creator",
+    citizen: creator,
+    permissionStrings: NEW_SILC_CREATOR_PERMISSIONS,
+  });
+  const assigneeActor = createTestActor({
     userId: "assignee",
     citizen: assignee,
     permissionStrings: ["task;read"],
   });
 
-  await completeTask(context, actor, {
-    task_id: task.id,
-    completionist_ids: [assignee.id],
+  return { creator, assignee, task, creatorActor, assigneeActor };
+};
+
+const findTaskState = (taskId: string) =>
+  prisma.task.findUniqueOrThrow({
+    where: { id: taskId },
+    select: {
+      completedAt: true,
+      assignments: { select: { citizenId: true } },
+      completions: {
+        where: { deletedAt: null },
+        select: { id: true, silcTransactions: { select: { value: true } } },
+      },
+    },
   });
 
-  const repetition = await prisma.task.findFirstOrThrow({
-    where: { title: task.title, completedAt: null },
-    select: { id: true, createdById: true, repeatable: true },
+test("a group task stays open until its last completion, keeps its assignees and links the rewards to each completion", async () => {
+  const { assignee, task, assigneeActor } = await createNewSilcTask();
+  const { context } = createTestApplicationContext();
+  const input = { task_id: task.id, completionist_ids: [assignee.id] };
+
+  const first = await completeTask(context, assigneeActor, {
+    ...input,
+    expected_completion_count: 0,
   });
-  expect(repetition).toEqual({
-    id: expect.any(String),
-    createdById: creator.id,
-    repeatable: 2,
+  expect(first).toMatchObject({ status: "open", completion_count: 1 });
+  expect(await findTaskState(task.id)).toEqual({
+    completedAt: null,
+    assignments: [{ citizenId: assignee.id }],
+    completions: [
+      { id: expect.any(String), silcTransactions: [{ value: 100 }] },
+    ],
   });
+
+  await completeTask(context, assigneeActor, input);
+  const last = await completeTask(context, assigneeActor, input);
+  expect(last).toMatchObject({ status: "completed", completion_count: 3 });
+  expect(last.completions[0]!.completionists).toEqual([
+    { id: assignee.id, handle: "arbeiter" },
+  ]);
+
+  await expect(completeTask(context, assigneeActor, input)).rejects.toThrow(
+    ConflictError,
+  );
+  expect(
+    await prisma.citizen.findUniqueOrThrow({
+      where: { id: assignee.id },
+      select: { silcBalance: true },
+    }),
+  ).toEqual({ silcBalance: 300 });
+});
+
+test("a public task frees the places of its completionists while it stays open", async () => {
+  const creator = await prisma.citizen.create({
+    data: { handle: "auftraggeber" },
+  });
+  const [first, second] = await Promise.all(
+    ["erster", "zweiter"].map((handle) =>
+      prisma.citizen.create({ data: { handle } }),
+    ),
+  );
+  const task = await prisma.task.create({
+    data: {
+      title: "Erz abbauen",
+      visibility: TaskVisibility.PUBLIC,
+      rewardType: TaskRewardType.TEXT,
+      rewardTypeTextValue: "Ruhm",
+      repeatable: 2,
+      createdById: creator.id,
+      assignments: {
+        createMany: {
+          data: [first!, second!].map(({ id }) => ({
+            citizenId: id,
+            createdById: id,
+          })),
+        },
+      },
+    },
+  });
+  const { context } = createTestApplicationContext();
+  const actor = createTestActor({
+    userId: "creator",
+    citizen: creator,
+    permissionStrings: ["task;read"],
+  });
+
+  await completeTask(context, actor, {
+    task_id: task.id,
+    completionist_ids: [first!.id],
+  });
+  expect((await findTaskState(task.id)).assignments).toEqual([
+    { citizenId: second!.id },
+  ]);
+
+  // The last completion closes the task and keeps its assignees
+  await completeTask(context, actor, {
+    task_id: task.id,
+    completionist_ids: [second!.id],
+  });
+  expect(await findTaskState(task.id)).toMatchObject({
+    completedAt: expect.any(Date),
+    assignments: [{ citizenId: second!.id }],
+  });
+});
+
+test("a second click and parallel completions cannot add more completions than expected", async () => {
+  const { assignee, task, assigneeActor } = await createNewSilcTask();
+  const { context } = createTestApplicationContext();
+  const input = {
+    task_id: task.id,
+    completionist_ids: [assignee.id],
+    expected_completion_count: 0,
+  };
+
+  await completeTask(context, assigneeActor, input);
+  await expect(completeTask(context, assigneeActor, input)).rejects.toThrow(
+    ConflictError,
+  );
+
+  await prisma.task.update({
+    where: { id: task.id },
+    data: { repeatable: 2 },
+  });
+  const results = await Promise.allSettled(
+    [1, 2].map(() =>
+      completeTask(context, assigneeActor, {
+        task_id: task.id,
+        completionist_ids: [assignee.id],
+      }),
+    ),
+  );
+  expect(results.map(({ status }) => status).sort()).toEqual([
+    "fulfilled",
+    "rejected",
+  ]);
+  expect((await findTaskState(task.id)).completions).toHaveLength(2);
+  expect(await prisma.silcTransaction.count()).toBe(2);
+});
+
+test("the total can go down to the number of completions, which closes the task", async () => {
+  const { assignee, task, creatorActor } = await createNewSilcTask();
+  const { context } = createTestApplicationContext();
+  for (const expectedCount of [0, 1])
+    await completeTask(context, creatorActor, {
+      task_id: task.id,
+      completionist_ids: [assignee.id],
+      expected_completion_count: expectedCount,
+    });
+
   await expect(
     updateTask(
       context,
-      actor,
-      updateTaskInputSchema.parse({
-        task_id: repetition.id,
-        repeatable: 1_000,
-      }),
+      creatorActor,
+      updateTaskInputSchema.parse({ task_id: task.id, repeatable: 1 }),
     ),
-  ).rejects.toThrow(ForbiddenError);
-  expect(
-    await prisma.task.findUniqueOrThrow({
-      where: { id: repetition.id },
-      select: { repeatable: true },
-    }),
-  ).toEqual({ repeatable: 2 });
+  ).rejects.toThrow(ValidationError);
+
+  const output = await updateTask(
+    context,
+    creatorActor,
+    updateTaskInputSchema.parse({ task_id: task.id, repeatable: 2 }),
+  );
+  expect(output).toMatchObject({
+    status: "completed",
+    repeatable: 2,
+    completion_count: 2,
+  });
 });
 
-test("only a creator of new SILC can change the repetitions of a task with new SILC", async () => {
-  const { task } = await createNewSilcTask();
+test("the undo of a completion deletes its rewards and opens the completed task again", async () => {
+  const { assignee, task, creatorActor, assigneeActor } =
+    await createNewSilcTask();
+  await prisma.task.update({
+    where: { id: task.id },
+    data: { repeatable: 1 },
+  });
+  const { context } = createTestApplicationContext();
+  const completed = await completeTask(context, assigneeActor, {
+    task_id: task.id,
+    completionist_ids: [assignee.id],
+  });
+  const input = { task_completion_id: completed.completions[0]!.id };
+
+  // An assignee who can complete the task cannot undo the completion
+  await expect(
+    deleteTaskCompletion(context, assigneeActor, input),
+  ).rejects.toThrow(ForbiddenError);
+
+  const output = await deleteTaskCompletion(context, creatorActor, input);
+  expect(output).toMatchObject({
+    status: "open",
+    completion_count: 0,
+    completions: [],
+  });
+  expect(
+    await prisma.silcTransaction.findMany({
+      select: { deletedAt: true, taskCompletionId: true },
+    }),
+  ).toEqual([
+    {
+      deletedAt: expect.any(Date),
+      taskCompletionId: input.task_completion_id,
+    },
+  ]);
+  expect(
+    await prisma.citizen.findUniqueOrThrow({
+      where: { id: assignee.id },
+      select: { silcBalance: true },
+    }),
+  ).toEqual({ silcBalance: 0 });
+});
+
+test("only a creator of new SILC can change the total or undo a completion of a task with new SILC", async () => {
+  const { assignee, task, assigneeActor } = await createNewSilcTask();
   const { context } = createTestApplicationContext();
   const manager = await prisma.citizen.create({
     data: { handle: "verwalter" },
+  });
+  const managerActor = createTestActor({
+    userId: "manager",
+    citizen: manager,
+    permissionStrings: ["task;read", "task;manage"],
   });
   const input = updateTaskInputSchema.parse({
     task_id: task.id,
     repeatable: 1_000,
   });
 
+  await expect(updateTask(context, managerActor, input)).rejects.toThrow(
+    ForbiddenError,
+  );
+  const completed = await completeTask(context, assigneeActor, {
+    task_id: task.id,
+    completionist_ids: [assignee.id],
+  });
   await expect(
-    updateTask(
-      context,
-      createTestActor({
-        userId: "manager",
-        citizen: manager,
-        permissionStrings: ["task;read", "task;manage"],
-      }),
-      input,
-    ),
+    deleteTaskCompletion(context, managerActor, {
+      task_completion_id: completed.completions[0]!.id,
+    }),
   ).rejects.toThrow(ForbiddenError);
   expect(
     await prisma.task.findUniqueOrThrow({
@@ -108,7 +298,7 @@ test("only a creator of new SILC can change the repetitions of a task with new S
     }),
   ).toEqual({ repeatable: 3 });
 
-  await updateTask(
+  const output = await updateTask(
     context,
     createTestActor({
       userId: "manager",
@@ -121,28 +311,18 @@ test("only a creator of new SILC can change the repetitions of a task with new S
     }),
     input,
   );
-  expect(
-    await prisma.task.findUniqueOrThrow({
-      where: { id: task.id },
-      select: { repeatable: true },
-    }),
-  ).toEqual({ repeatable: 1_000 });
+  expect(output).toMatchObject({ repeatable: 1_000, completion_count: 1 });
 });
 
 test("an assignee cannot credit a citizen who is not an assignee, nor complete a task without self-completion, and the ledger stays empty", async () => {
-  const { assignee, task } = await createNewSilcTask();
+  const { assignee, task, assigneeActor } = await createNewSilcTask();
   const stranger = await prisma.citizen.create({
     data: { handle: "fremder" },
   });
   const { context } = createTestApplicationContext();
-  const actor = createTestActor({
-    userId: "assignee",
-    citizen: assignee,
-    permissionStrings: ["task;read"],
-  });
 
   await expect(
-    completeTask(context, actor, {
+    completeTask(context, assigneeActor, {
       task_id: task.id,
       completionist_ids: [assignee.id, stranger.id],
     }),
@@ -153,17 +333,15 @@ test("an assignee cannot credit a citizen who is not an assignee, nor complete a
     data: { canSelfComplete: false },
   });
   await expect(
-    completeTask(context, actor, {
+    completeTask(context, assigneeActor, {
       task_id: task.id,
       completionist_ids: [assignee.id],
     }),
   ).rejects.toThrow(ForbiddenError);
 
   expect(await prisma.silcTransaction.count()).toBe(0);
-  expect(
-    await prisma.task.findUniqueOrThrow({
-      where: { id: task.id },
-      select: { completedAt: true },
-    }),
-  ).toEqual({ completedAt: null });
+  expect(await findTaskState(task.id)).toMatchObject({
+    completedAt: null,
+    completions: [],
+  });
 });

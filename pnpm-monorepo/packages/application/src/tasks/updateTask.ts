@@ -5,7 +5,7 @@ import * as z from "zod";
 import { requireCitizen, requirePermission, type Actor } from "../actor.js";
 import type { ApplicationContext, Notification } from "../context.js";
 import { DATE_TIME_INPUT_DESCRIPTION } from "../dateTime.js";
-import { ValidationError } from "../errors.js";
+import { ConflictError, ValidationError } from "../errors.js";
 import { triggerNotificationsAfterSave } from "../notifications.js";
 import { requireVisibleRoles } from "../roles/roleVisibility.js";
 import { requireActiveCitizens } from "../spynet/requireActiveCitizens.js";
@@ -19,6 +19,8 @@ import {
 import { TaskErrorMessage } from "./taskErrors.js";
 import { requireManageableTask } from "./taskGuards.js";
 import { taskFieldSchemas } from "./taskInput.js";
+import { COMPLETION_COUNT_SELECT, lockTask } from "./taskLock.js";
+import { getOpenTasksWhere } from "./taskWhere.js";
 
 export const updateTaskInputSchema = z.object({
   task_id: taskIdSchema,
@@ -33,7 +35,7 @@ export const updateTaskInputSchema = z.object({
   repeatable: taskFieldSchemas.repeatable
     .optional()
     .describe(
-      "How often the task can be completed. Each completion creates the next repetition with the rest of the count. For a task with a new_silc reward, a change needs the permission to create new SILC.",
+      "How often the task can be completed in total. It must be at least the completion_count of the task, and the value of completion_count completes the task. For a task with a new_silc reward, a change needs the permission to create new SILC.",
     ),
   reward_silc_value: taskFieldSchemas.reward_silc_value
     .optional()
@@ -249,6 +251,31 @@ const getTaskChanges = (
 };
 
 /**
+ * A total that is equal to the number of the completions closes the task: the
+ * task then has all its completions. A lower total is not possible. The
+ * number is read after the lock of the task, thus a parallel completion
+ * cannot change it.
+ */
+const getNewTotalData = async (
+  transaction: Prisma.TransactionClient,
+  taskId: string,
+  repeatable: number,
+  now: Date,
+): Promise<Prisma.TaskUpdateInput> => {
+  const lockedTask = await transaction.task.findFirst({
+    where: { AND: [{ id: taskId }, getOpenTasksWhere(now)] },
+    select: COMPLETION_COUNT_SELECT,
+  });
+  if (!lockedTask) throw new ConflictError(TaskErrorMessage.NotOpen);
+
+  const completionCount = lockedTask._count.completions;
+  if (repeatable < completionCount)
+    throw new ValidationError(TaskErrorMessage.RepeatableBelowCompletionCount);
+
+  return repeatable === completionCount ? { completedAt: now } : {};
+};
+
+/**
  * The checks of the fields that the forms of the task page check with their
  * choices: the forms of the assignees, the assignment limit and the required
  * roles exist only for a public task, the pickers offer the citizens that
@@ -318,12 +345,27 @@ export const updateTask = (
     if (changes.length <= 0)
       throw new ValidationError(TaskErrorMessage.NoChange);
 
-    await context.prisma.task.update({
-      where: { id: task.id },
-      data: changes.reduce<Prisma.TaskUpdateInput>(
-        (data, change) => ({ ...data, ...change.data }),
-        {},
-      ),
+    const data = changes.reduce<Prisma.TaskUpdateInput>(
+      (merged, change) => ({ ...merged, ...change.data }),
+      {},
+    );
+    await context.prisma.$transaction(async (transaction) => {
+      await lockTask(transaction, task.id);
+
+      const totalData =
+        input.repeatable === undefined
+          ? {}
+          : await getNewTotalData(
+              transaction,
+              task.id,
+              input.repeatable,
+              context.now(),
+            );
+
+      await transaction.task.update({
+        where: { id: task.id },
+        data: { ...data, ...totalData },
+      });
     });
 
     await context.audit.create(changes.map((change) => change.auditEvent));

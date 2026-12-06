@@ -2,12 +2,13 @@ import {
   findTaskCompletedRecipients,
   type ApplicationContext,
 } from "@sam-monorepo/application";
-import { type Task } from "@sam-monorepo/database";
+import { type Task, type TaskCompletion } from "@sam-monorepo/database";
 import { getTaskCompletedText } from "@sam-monorepo/domain";
 import { publishNotifications } from "../publish";
 
 interface Payload {
   taskId: Task["id"];
+  taskCompletionId?: TaskCompletion["id"];
 }
 
 export const TaskCompletedHandler = async (
@@ -16,6 +17,7 @@ export const TaskCompletedHandler = async (
 ) => {
   const result = await findTaskCompletedRecipients(context, {
     taskId: payload.taskId,
+    taskCompletionId: payload.taskCompletionId,
   });
   if (!result) return;
 
@@ -23,6 +25,8 @@ export const TaskCompletedHandler = async (
     taskId: result.task.id,
     taskTitle: result.task.title,
     citizenHandle: result.citizenHandle,
+    completionCount: result.completionCount,
+    repeatable: result.repeatable,
   };
   const text = getTaskCompletedText(notificationPayload);
 
