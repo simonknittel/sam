@@ -4,11 +4,20 @@ import { findTaskReceivers } from "./taskRecipients.js";
 
 export interface FindTaskCompletedRecipientsInput {
   readonly taskId: string;
+  /**
+   * Without it, the latest completion: the events of the release before the
+   * completions do not have it
+   */
+  readonly taskCompletionId?: string;
 }
 
 export interface TaskCompletedRecipients {
   readonly task: { readonly id: string; readonly title: string };
+  /** The citizen who confirmed the completion */
   readonly citizenHandle: string | null;
+  /** The number of the completions until this completion */
+  readonly completionCount: number;
+  readonly repeatable: number;
   readonly recipients: Recipient[];
 }
 
@@ -16,33 +25,45 @@ export const findTaskCompletedRecipients = async (
   context: ApplicationContext,
   input: FindTaskCompletedRecipientsInput,
 ): Promise<TaskCompletedRecipients | null> => {
-  const task = await context.prisma.task.findUnique({
+  const completion = await context.prisma.taskCompletion.findFirst({
     where: {
-      id: input.taskId,
+      id: input.taskCompletionId,
+      taskId: input.taskId,
       deletedAt: null,
+      task: { deletedAt: null },
     },
     select: {
-      id: true,
-      title: true,
+      createdAt: true,
       createdById: true,
-      completedAt: true,
-      completedById: true,
-      completedBy: {
-        select: {
-          handle: true,
-        },
+      createdBy: { select: { handle: true } },
+      task: {
+        select: { id: true, title: true, createdById: true, repeatable: true },
       },
     },
+    orderBy: { createdAt: "desc" },
   });
-  if (!task?.completedAt) return null;
+  if (!completion) return null;
+
+  const [completionCount, recipients] = await Promise.all([
+    context.prisma.taskCompletion.count({
+      where: {
+        taskId: input.taskId,
+        deletedAt: null,
+        createdAt: { lte: completion.createdAt },
+      },
+    }),
+    findTaskReceivers(
+      context,
+      [completion.task.createdById],
+      completion.createdById,
+    ),
+  ]);
 
   return {
-    task: { id: task.id, title: task.title },
-    citizenHandle: task.completedBy?.handle ?? null,
-    recipients: await findTaskReceivers(
-      context,
-      [task.createdById],
-      task.completedById,
-    ),
+    task: { id: completion.task.id, title: completion.task.title },
+    citizenHandle: completion.createdBy?.handle ?? null,
+    completionCount,
+    repeatable: completion.task.repeatable,
+    recipients,
   };
 };

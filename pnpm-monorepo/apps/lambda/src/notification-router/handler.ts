@@ -467,6 +467,8 @@ export const bodySchema = z.discriminatedUnion("type", [
     type: z.literal("TaskCompleted"),
     payload: z.object({
       taskId: z.cuid(),
+      // Optional for the events of the release before the completions
+      taskCompletionId: z.cuid().optional(),
     }),
     requestId: z.cuid2(),
   }),

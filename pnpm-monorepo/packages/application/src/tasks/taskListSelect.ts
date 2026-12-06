@@ -1,5 +1,6 @@
 import type { Prisma } from "@sam-monorepo/database/client";
 import { CITIZEN_REFERENCE_SELECT } from "../citizenReference.js";
+import { COMPLETION_COUNT_SELECT } from "./taskLock.js";
 
 /**
  * The list queries of the app serialize their rows into the client component
@@ -22,11 +23,7 @@ export const TASK_LIST_SELECT = {
       citizen: { select: CITIZEN_REFERENCE_SELECT },
     },
   },
-  completionists: {
-    select: {
-      id: true,
-    },
-  },
+  ...COMPLETION_COUNT_SELECT,
 } as const satisfies Prisma.TaskSelect;
 
 export type TaskListRow = Prisma.TaskGetPayload<{
@@ -62,7 +59,7 @@ export const toTaskListRow = ({
   cancelledAt,
   deletedAt,
   assignments,
-  completionists,
+  _count,
 }: TaskListItemRow): TaskListRow => ({
   id,
   title,
@@ -73,8 +70,26 @@ export const toTaskListRow = ({
   cancelledAt,
   deletedAt,
   assignments,
-  completionists,
+  _count,
 });
+
+/** `createdBy` is the citizen who confirmed the completion */
+export const TASK_COMPLETION_SELECT = {
+  id: true,
+  createdAt: true,
+  createdBy: { select: CITIZEN_REFERENCE_SELECT },
+  completionists: {
+    select: {
+      id: true,
+      citizenId: true,
+      citizen: { select: CITIZEN_REFERENCE_SELECT },
+    },
+  },
+} as const satisfies Prisma.TaskCompletionSelect;
+
+export type TaskCompletionRow = Prisma.TaskCompletionGetPayload<{
+  select: typeof TASK_COMPLETION_SELECT;
+}>;
 
 export const TASK_DETAILS_SELECT = {
   id: true,
@@ -102,7 +117,11 @@ export const TASK_DETAILS_SELECT = {
     },
   },
   requiredRoles: { select: { id: true } },
-  completionists: { select: CITIZEN_REFERENCE_SELECT },
+  completions: {
+    where: { deletedAt: null },
+    select: TASK_COMPLETION_SELECT,
+    orderBy: { createdAt: "desc" },
+  },
   createdBy: { select: CITIZEN_REFERENCE_SELECT },
 } as const satisfies Prisma.TaskSelect;
 

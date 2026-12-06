@@ -17,10 +17,19 @@ const createCompletedTask = (createdById: string, completedById: string) =>
       visibility: TaskVisibility.GROUP,
       rewardType: TaskRewardType.TEXT,
       rewardTypeTextValue: "Ruhm und Ehre",
+      repeatable: 3,
       createdById,
-      completedAt: TEST_NOW,
-      completedById,
+      completions: {
+        create: [
+          {
+            createdAt: new Date(TEST_NOW.getTime() - 60_000),
+            createdById: completedById,
+          },
+          { createdAt: TEST_NOW, createdById: completedById },
+        ],
+      },
     },
+    include: { completions: { orderBy: { createdAt: "asc" } } },
   });
 
 beforeEach(async () => {
@@ -28,7 +37,7 @@ beforeEach(async () => {
 });
 
 describe("findTaskCompletedRecipients", () => {
-  test("notifies the creator of the task about the citizen who completed it", async () => {
+  test("notifies the creator of the task about the citizen who confirmed the completion, with the progress", async () => {
     const creator = await createCitizenWithPermissions(
       "creator",
       RECEIVER_PERMISSION_STRINGS,
@@ -41,10 +50,15 @@ describe("findTaskCompletedRecipients", () => {
     const { context } = createTestApplicationContext();
 
     expect(
-      await findTaskCompletedRecipients(context, { taskId: task.id }),
+      await findTaskCompletedRecipients(context, {
+        taskId: task.id,
+        taskCompletionId: task.completions[0]!.id,
+      }),
     ).toEqual({
       task: { id: task.id, title: task.title },
       citizenHandle: "worker",
+      completionCount: 1,
+      repeatable: 3,
       recipients: [{ citizenId: creator.id }],
     });
   });

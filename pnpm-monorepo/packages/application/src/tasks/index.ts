@@ -27,6 +27,11 @@ export {
   type DeleteTaskOutput,
 } from "./deleteTask.js";
 export {
+  deleteTaskCompletion,
+  deleteTaskCompletionInputSchema,
+  type DeleteTaskCompletionInput,
+} from "./deleteTaskCompletion.js";
+export {
   dropTask,
   dropTaskInputSchema,
   type DropTaskInput,
@@ -56,6 +61,7 @@ export {
 } from "./sendTaskDeadlineReminders.js";
 export {
   type GetTaskOutput,
+  type TaskCompletionOutput,
   type TaskRoleReference,
   type VisibleTask,
 } from "./taskDetails.js";

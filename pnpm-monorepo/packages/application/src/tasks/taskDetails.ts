@@ -1,6 +1,7 @@
 import { ReadMarkerSubject } from "@sam-monorepo/domain";
 import type { Actor } from "../actor.js";
 import {
+  toCitizenReference,
   toCitizenReferences,
   type CitizenReference,
 } from "../citizenReference.js";
@@ -8,7 +9,11 @@ import type { ApplicationContext } from "../context.js";
 import { buildUnreadWhere } from "../readMarkers/unreadWhere.js";
 import { isRoleVisible } from "../roles/roleVisibility.js";
 import { findNewTaskIds } from "./findNewTaskIds.js";
-import { TASK_DETAILS_SELECT, type TaskDetailsRow } from "./taskListSelect.js";
+import {
+  TASK_DETAILS_SELECT,
+  type TaskCompletionRow,
+  type TaskDetailsRow,
+} from "./taskListSelect.js";
 import { toTaskListItem, type TaskListItem } from "./taskOutput.js";
 import {
   hasRequiredRole,
@@ -21,9 +26,20 @@ export interface TaskRoleReference {
   readonly name: string;
 }
 
-export interface GetTaskOutput extends TaskListItem {
-  /** Without the deleted citizens */
+export interface TaskCompletionOutput {
+  readonly id: string;
+  readonly completed_at: string;
+  /** The citizen who confirmed the completion. Null when unknown or deleted. */
+  readonly confirmed_by: CitizenReference | null;
+  /** The citizens who got the reward, without the deleted citizens */
   readonly completionists: CitizenReference[];
+}
+
+export interface GetTaskOutput extends TaskListItem {
+  /** The completions that are not deleted, the newest first */
+  readonly completions: TaskCompletionOutput[];
+  /** The number of `completions` */
+  readonly completion_count: number;
   /** Only the roles that the user can see */
   readonly required_roles: TaskRoleReference[];
   /** Whether the user has one of the required roles, or no role is required */
@@ -32,11 +48,26 @@ export interface GetTaskOutput extends TaskListItem {
   readonly can_manage: boolean;
   /** Whether the task is still open, thus it can change */
   readonly is_updatable: boolean;
+  /**
+   * The total of the completions that the task can get. The task stays open
+   * until it has this number of completions.
+   */
   readonly repeatable: number;
   /** See `getVisibleTasksWhere()` */
   readonly hidden_for_other_roles: boolean;
   readonly assignment_limit: number | null;
 }
+
+const toTaskCompletionOutput = (
+  completion: TaskCompletionRow,
+): TaskCompletionOutput => ({
+  id: completion.id,
+  completed_at: completion.createdAt.toISOString(),
+  confirmed_by: toCitizenReference(completion.createdBy),
+  completionists: toCitizenReferences(
+    completion.completionists.map((completionist) => completionist.citizen),
+  ),
+});
 
 export type VisibleTask = TaskDetailsRow & {
   /**
@@ -104,7 +135,8 @@ export const toTaskOutputs = async (
 
     return {
       ...toTaskListItem(task, { actor, now, isNew: newTaskIds.has(task.id) }),
-      completionists: toCitizenReferences(task.completionists),
+      completions: task.completions.map(toTaskCompletionOutput),
+      completion_count: task.completions.length,
       required_roles: readableRoles.filter((role) =>
         requiredRoleIds.has(role.id),
       ),
