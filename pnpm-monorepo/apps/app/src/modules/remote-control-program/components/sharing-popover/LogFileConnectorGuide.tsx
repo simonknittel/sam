@@ -45,17 +45,11 @@ export const LogFileConnectorGuide = () => {
 
         <SharingPopoverTopic title="Upload">
           <p>
-            Deine Log-Dateien selbst werden nie hochgeladen, sondern nur
-            Einträge der Typen, die du unter <UiLabel>Typen hochladen</UiLabel>{" "}
-            auswählst. Am Anfang ist keiner ausgewählt.
+            Es werden nur Einträge der Typen hochgeladen, die du unter{" "}
+            <UiLabel>Typen hochladen</UiLabel> auswählst.
           </p>
           <p>
-            Automatisch hochgeladen werden nur neue Einträge ab dem Start der
-            Runtime, solange sie läuft. Ohne Verbindung zu SAM warten sie, bis
-            die Verbindung wieder besteht. Schließt du den Tab mit der laufenden
-            Runtime, startet ein anderer offener Tab mit SAM sie neu. Was du
-            ohne laufende Runtime erlebst, bleibt auf deinem Computer. Ältere
-            Einträge kannst du unter{" "}
+            Ältere Einträge kannst du unter{" "}
             <UiLabel>Ältere Game Logs hochladen</UiLabel> nachträglich
             hochladen.
           </p>
