@@ -20,6 +20,9 @@ model SilcTransaction {
   /// the same collection again.
   taskId                    String?
   task                      Task?                    @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  /// The completion that paid the reward of a task
+  taskCompletionId          String?
+  taskCompletion            TaskCompletion?          @relation(fields: [taskCompletionId], references: [id], onDelete: SetNull)
   profitDistributionCycleId String?
   profitDistributionCycle   ProfitDistributionCycle? @relation(fields: [profitDistributionCycleId], references: [id], onDelete: SetNull)
   salaryRoleId              String?
@@ -37,6 +40,7 @@ model SilcTransaction {
   @@unique([receiverId, profitDistributionCycleId], map: "SilcTransaction_profitDistributionCycle_key", where: { deletedAt: null, profitDistributionCycleId: { not: null } })
   @@index([receiverId, createdAt])
   @@index([createdAt])
+  @@index([taskCompletionId])
 }
 
 model SilcSetting {

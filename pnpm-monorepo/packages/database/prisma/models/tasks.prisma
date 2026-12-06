@@ -15,6 +15,10 @@ enum TaskVisibility {
 }
 
 /// `repeatable` and `assignmentLimit` are at least 1 (CHECK `Task_counts_check`)
+///
+/// `repeatable` is the total of the completions that the task can get. The
+/// task stays open until it has this number of completions that are not
+/// deleted.
 model Task {
   id                  String            @id @default(cuid())
   title               String
@@ -37,10 +41,17 @@ model Task {
   deletedBy           Citizen?          @relation("deletedBy", fields: [deletedById], references: [id], onDelete: SetNull)
   visibility          TaskVisibility
   assignmentLimit     Int?
+  /// The time at which the task closed: its last completion, or the change of
+  /// `repeatable` to the number of its completions
   completedAt         DateTime?         @db.Timestamptz(3)
+  /// Deprecated: replaced by `completions`. Not read or written. The
+  /// contract migration of the task completions removes it.
   completedById       String?
+  /// Deprecated: see `completedById`
   completedBy         Citizen?          @relation("completedBy", fields: [completedById], references: [id], onDelete: SetNull)
+  /// Deprecated: replaced by `completions`. See `completedById`.
   completionists      Citizen[]         @relation("completionists")
+  completions         TaskCompletion[]
   repeatable          Int               @default(1)
   requiredRoles       Role[]            @relation("requiredRoles")
   hiddenForOtherRoles Boolean           @default(false)
@@ -61,5 +72,36 @@ model TaskAssignment {
   createdBy   Citizen? @relation("createdBy", fields: [createdById], references: [id], onDelete: SetNull)
 
   @@unique([taskId, citizenId])
+  @@index([citizenId])
+}
+
+/// One completion of a task. `createdAt` is the time of the completion, and
+/// `createdBy` is the citizen who confirmed it. An undo sets `deletedAt`: the
+/// completion then does not count, and its SILC rewards are deleted.
+model TaskCompletion {
+  id               String              @id @default(cuid())
+  taskId           String
+  task             Task                @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  createdAt        DateTime            @default(now()) @db.Timestamptz(3)
+  createdById      String?
+  createdBy        Citizen?            @relation("createdBy", fields: [createdById], references: [id], onDelete: SetNull)
+  deletedAt        DateTime?           @db.Timestamptz(3)
+  deletedById      String?
+  deletedBy        Citizen?            @relation("deletedBy", fields: [deletedById], references: [id], onDelete: SetNull)
+  completionists   TaskCompletionist[]
+  silcTransactions SilcTransaction[]
+
+  @@index([taskId])
+}
+
+/// A citizen who gets the reward of a completion
+model TaskCompletionist {
+  id               String         @id @default(cuid())
+  taskCompletionId String
+  taskCompletion   TaskCompletion @relation(fields: [taskCompletionId], references: [id], onDelete: Cascade)
+  citizenId        String
+  citizen          Citizen        @relation("citizen", fields: [citizenId], references: [id], onDelete: Cascade)
+
+  @@unique([taskCompletionId, citizenId])
   @@index([citizenId])
 }
