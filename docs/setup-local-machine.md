@@ -53,7 +53,7 @@ The `up.sh` script of the [run-app skill](../.agents/skills/run-app/SKILL.md) do
 
 To test the desktop companion with the local stack:
 
-- Start the program with `SAM_BASE_URL` set to the address of the local app, for example `http://localhost:3000`. The README of the repository `sam-desktop-companion` tells how to build and start it.
+- Start the program with `SAM_BASE_URL` set to the address of the local app, for example `http://localhost:3000`. `CONTRIBUTING.md` of the repository `sam-desktop-companion` tells how to build and start it.
 - On Windows, the program reaches the local stack in WSL2 only with the mirrored network mode of WSL2.
 - The desktop companion never has admin mode (decision 35 of the [concept](./remote-control-program/README.md#decisions)). Thus the user of the development login needs `remoteControlProgram;use` through a role, also when the user is an admin.
 
