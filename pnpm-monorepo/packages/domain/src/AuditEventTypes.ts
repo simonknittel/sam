@@ -87,7 +87,10 @@ export enum AuditEventType {
   PROFIT_DISTRIBUTION_MY_ACCEPTED_TOGGLED = "PROFIT_DISTRIBUTION_MY_ACCEPTED_TOGGLED",
   PROFIT_DISTRIBUTION_MY_CEDED_TOGGLED = "PROFIT_DISTRIBUTION_MY_CEDED_TOGGLED",
   TASK_CREATED = "TASK_CREATED",
+  /** @deprecated Superseded by TASK_COMPLETED_V2 (adds the completion and the progress of the task) */
   TASK_COMPLETED = "TASK_COMPLETED",
+  TASK_COMPLETED_V2 = "TASK_COMPLETED_V2",
+  TASK_COMPLETION_DELETED = "TASK_COMPLETION_DELETED",
   TASK_DELETED = "TASK_DELETED",
   TASK_CANCELLED = "TASK_CANCELLED",
   TASK_ASSIGNMENTS_UPDATED = "TASK_ASSIGNMENTS_UPDATED",
@@ -821,6 +824,23 @@ export interface AuditEventDataByType {
     taskId: string;
     completionistIds: string[];
     rewardType: string;
+  };
+
+  [AuditEventType.TASK_COMPLETED_V2]: {
+    taskId: string;
+    taskCompletionId: string;
+    completionistIds: string[];
+    rewardType: string;
+    /** The number of the completions of the task, with this completion */
+    completionCount: number;
+    repeatable: number;
+  };
+
+  [AuditEventType.TASK_COMPLETION_DELETED]: {
+    taskId: string;
+    taskCompletionId: string;
+    completionistIds: string[];
+    deletedSilcTransactionIds: string[];
   };
 
   [AuditEventType.TASK_DELETED]: {

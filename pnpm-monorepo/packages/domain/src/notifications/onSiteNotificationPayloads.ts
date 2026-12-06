@@ -262,10 +262,16 @@ export const taskAcceptedPayloadSchema = z.object({
   citizenHandle: z.nullable(z.string()),
 });
 
+/**
+ * The progress fields are optional: the rows of the time before the
+ * completions do not have them
+ */
 export const taskCompletedPayloadSchema = z.object({
   taskId: z.string(),
   taskTitle: z.string(),
   citizenHandle: z.nullable(z.string()),
+  completionCount: z.optional(z.number()),
+  repeatable: z.optional(z.number()),
 });
 
 export const wikiPageReportedPayloadSchema = z.object({

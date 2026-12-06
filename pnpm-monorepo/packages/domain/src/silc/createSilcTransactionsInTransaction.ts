@@ -8,6 +8,7 @@ export interface NewSilcTransaction {
   readonly description?: SilcTransaction["description"];
   readonly createdById?: SilcTransaction["createdById"];
   readonly taskId?: SilcTransaction["taskId"];
+  readonly taskCompletionId?: SilcTransaction["taskCompletionId"];
   readonly profitDistributionCycleId?: SilcTransaction["profitDistributionCycleId"];
 }
 
