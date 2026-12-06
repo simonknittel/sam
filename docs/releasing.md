@@ -60,3 +60,17 @@ By default, the Prisma client names all columns of a model in its queries. Thus 
 
 - **A migration that adds a column or a table:** apply it before the release that deploys the change. The release that is in production continues to operate if the new column is nullable or has a default value.
 - **A migration that removes or renames a column or a table:** the release that is in production fails on that model from the moment of the migration. Start the Release workflow immediately after the migration.
+
+## Node.js major update
+
+Renovate puts a major update of Node.js into one pull request ("Node.js"): `pnpm-monorepo/.nvmrc`, the launch configuration of VS Code, `engines` of the app, the runtime of the Lambda functions, the base images of the collab server and the relay service, and `@types/node`. The build script of the Lambda functions reads its esbuild target from `.nvmrc`. Renovate offers the update after the start of the long-term support (LTS) of the new major version. The pull request opens only after an approval on the Dependency Dashboard.
+
+1. On the Dependency Dashboard, approve the "Node.js" update when AWS Lambda has the runtime (see [Lambda runtimes](https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtimes.html)) and Vercel supports the version (see [Node.js versions on Vercel](https://vercel.com/docs/functions/runtimes/node-js/node-js-versions)). Renovate branches get no preview deployment, thus the release is the first build on Vercel with the new version.
+2. Make sure that the pull request also updates the base images of the collab server and the relay service. Renovate offers only tags with the same Alpine version. If the new major version has a different Alpine version, update the images manually. Build both images locally: the build workflows run only on `main`.
+3. Make sure that the [terraform plan workflow](../.github/workflows/terraform-plan.yml) of the pull request shows only the changes of the runtime, because the apply in step 5 applies everything on `main`. If the workflow does not accept the new runtime, update the AWS provider in the same pull request.
+4. Merge the pull request.
+5. Start the [terraform apply workflow](../.github/workflows/terraform-apply.yml) with the environment `test` (also production, see [Release workflow](#release-workflow)). Do this before the release: the current code also operates on the new runtime, but code for the new esbuild target can fail on the old runtime.
+6. Set the Node.js version in the settings of the Vercel project to the new major version (see [Set up Vercel](./setup-test-and-production.md#7-set-up-vercel)).
+7. Start the Release workflow (see [Releases and rollbacks](#releases-and-rollbacks)).
+8. Deploy the new images of the [collab server](#collab-server) and of the [relay service](#relay-service).
+9. On each development machine, run `nvm install` in `pnpm-monorepo`.

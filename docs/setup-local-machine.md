@@ -3,6 +3,7 @@
 ## Requirements
 
 - [nvm](https://github.com/nvm-sh/nvm)
+- [pnpm](https://pnpm.io/installation#using-a-standalone-script), installed with the standalone script
 - [Docker](https://www.docker.com/), logged in to the registry of the [Docker Hardened Images](https://docs.docker.com/dhi/) with a Docker Hub account (`docker login dhi.io`). The wiki collaboration server and the relay service use its base images.
 
 ## Setup
@@ -14,18 +15,17 @@
 5. Start the Docker services: `docker compose up`
 6. In a second terminal, go to the `pnpm-monorepo` directory: `cd pnpm-monorepo`
 7. Install Node.js: `nvm install`
-8. Enable pnpm: `corepack enable && corepack install`
-9. Install the dependencies: `pnpm install`
-10. Apply the migrations: `pnpm --filter @sam-monorepo/database run migrate:dev`
-11. Start the app: `pnpm run dev:app`
-12. Open <http://localhost:3000>
-13. Log in with Discord. The Discord application must have `http://localhost:3000/api/auth/callback/discord` in its OAuth2 redirects. For the admin functions, set the `role` of your user to `admin` in the database.
+8. Install the dependencies: `pnpm install`
+9. Apply the migrations: `pnpm --filter @sam-monorepo/database run migrate:dev`
+10. Start the app: `pnpm run dev:app`
+11. Open <http://localhost:3000>
+12. Log in with Discord. The Discord application must have `http://localhost:3000/api/auth/callback/discord` in its OAuth2 redirects. For the admin functions, set the `role` of your user to `admin` in the database.
 
 ### Database
 
 The `psql` container runs PostgreSQL 18 with TimescaleDB (see the [requirements of a server](./setup-test-and-production.md#1-set-up-a-postgresql-database)). Its data is in an anonymous volume: `docker compose down` and `docker compose rm` delete the data, and the stack of a new git worktree starts with an empty database.
 
-After a change of the image in [compose.yml](../compose.yml), make the container again, update the extension, and apply the migrations (step 10). The `up.sh` script of the [run-app skill](../.agents/skills/run-app/SKILL.md) does the first two commands itself.
+After a change of the image in [compose.yml](../compose.yml), make the container again, update the extension, and apply the migrations (step 9). The `up.sh` script of the [run-app skill](../.agents/skills/run-app/SKILL.md) does the first two commands itself.
 
 ```sh
 docker compose up --detach psql
@@ -34,7 +34,7 @@ docker compose exec psql psql -X -U postgres -d db -c "ALTER EXTENSION timescale
 
 ### Development login
 
-In development, the "Dev login" control at the top of the login page signs in as an admin without Discord. It lists only admins with a Discord account, so log in with Discord once on a new database (step 13). To test as a different user, use "Assume user" in the admin toolbar.
+In development, the "Dev login" control at the top of the login page signs in as an admin without Discord. It lists only admins with a Discord account, so log in with Discord once on a new database (step 12). To test as a different user, use "Assume user" in the admin toolbar.
 
 ### Wiki realtime collaboration
 

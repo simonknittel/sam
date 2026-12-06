@@ -24,7 +24,7 @@ const generateBase64EncodedPrivateKeyPem = () => {
   const { privateKey } = generateKeyPairSync("ec", {
     namedCurve: "prime256v1",
   });
-  const pem = privateKey.export({ format: "pem", type: "pkcs8" }) as string;
+  const pem = privateKey.export({ format: "pem", type: "pkcs8" });
 
   return Buffer.from(pem).toString("base64");
 };

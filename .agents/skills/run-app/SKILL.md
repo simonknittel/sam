@@ -278,11 +278,11 @@ rebuildable, but tell the user.
 
 ## Troubleshooting
 
-- **`pnpm: command not found`** — pnpm is not on the PATH of the Bash tool
-  here (fish + fnm). Run it as `corepack pnpm …`; the script does the same.
+- **`pnpm: command not found`** — pnpm is not installed (see the
+  requirements in `docs/setup-local-machine.md`).
 - **`lsof` crashes on this machine** — use `ss -ltn` to examine ports.
 - **Hundreds of incorrect type errors** — the postinstall steps (Prisma
-  client generation, `next typegen`) never ran; `corepack pnpm install` in
+  client generation, `next typegen`) never ran; `pnpm install` in
   `pnpm-monorepo` repairs this.
 - **Type errors after a merge** (`Property 'X' does not exist`,
   `does not satisfy AppRoutes`, `has no exported member`) — generated code
@@ -294,7 +294,7 @@ rebuildable, but tell the user.
   uses copies of the workspace packages (`injectWorkspacePackages`). An
   install links the files that exist at that time, thus a NEW file in a
   `dist` directory does not get to the app. Run
-  `SKIP_VALIDATION=1 corepack pnpm install --frozen-lockfile --offline` in
+  `SKIP_VALIDATION=1 pnpm install --frozen-lockfile --offline` in
   `pnpm-monorepo` again.
 - **`Cannot read properties of undefined (reading 'findMany')` after a schema
   change** — the dev server keeps the old Prisma client, also after the

@@ -28,7 +28,7 @@ esbuild src/*.ts \
 	--out-extension:.js=.mjs \
 	--format=esm \
 	--platform=node \
-	--target=node24 \
+	--target=node$REQUIRED_NODE_VERSION \
 	--sourcemap \
 	--minify \
 	--metafile=$OUTPUT_DIRECTORY/meta.json \

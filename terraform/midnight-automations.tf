@@ -14,7 +14,7 @@ module "midnight_automations" {
   schedule_expression = "cron(0 0 * * ? *)"
   scheduler_state     = "ENABLED"
   event_bus           = data.aws_cloudwatch_event_bus.default
-  runtime             = "nodejs24.x"
+  runtime             = "nodejs26.x"
   memory_size         = 512
   parameters = [
     "/database/connection_string",

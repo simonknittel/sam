@@ -9,7 +9,9 @@ on:
       - pnpm-monorepo/packages/database/**
       - pnpm-monorepo/packages/domain/**
       - pnpm-monorepo/packages/wiki-editor/**
+      - pnpm-monorepo/package.json
       - pnpm-monorepo/pnpm-lock.yaml
+      - pnpm-monorepo/pnpm-workspace.yaml
       - pnpm-monorepo/tsconfig.base.json
       - .github/workflows/build-collab-server.yml
   workflow_dispatch:
