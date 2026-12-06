@@ -32,8 +32,8 @@ In this document, "decision 13 of the architecture" refers to the [decisions of 
 
 These parts of the architecture are not a part of a step. Each has its own issue:
 
-- The field mapping of the PTU 5.0, when its gRPC server is on again ([#TODO-ptu-5-0-mapping](https://github.com/simonknittel/sam/issues/TODO-ptu-5-0-mapping)).
-- More states from the gRPC interface when tests show the meaning of their fields: the death and "downed" from `events`, and the weapons ([#TODO-more-states](https://github.com/simonknittel/sam/issues/TODO-more-states)).
-- The access requests with their notification ([#TODO-access-requests](https://github.com/simonknittel/sam/issues/TODO-access-requests)).
-- The suggestion in the lineup to share the own status ([#TODO-lineup-share-suggestion](https://github.com/simonknittel/sam/issues/TODO-lineup-share-suggestion)).
-- A field for the class name of the game on the manufacturers, the series and the variants of the fleet catalog, for the name of the vehicle in the lineup status and the required variants (see [Ideas](./README.md#ideas), [#TODO-fleet-class-name](https://github.com/simonknittel/sam/issues/TODO-fleet-class-name)).
+- The field mapping of the PTU 5.0, when its gRPC server is on again ([#2286](https://github.com/simonknittel/sam/issues/2286)).
+- More states from the gRPC interface when tests show the meaning of their fields: the death and "downed" from `events`, and the weapons ([#2287](https://github.com/simonknittel/sam/issues/2287)).
+- The access requests with their notification ([#2288](https://github.com/simonknittel/sam/issues/2288)).
+- The suggestion in the lineup to share the own status ([#2289](https://github.com/simonknittel/sam/issues/2289)).
+- A field for the class name of the game on the manufacturers, the series and the variants of the fleet catalog, for the name of the vehicle in the lineup status and the required variants (see [Ideas](./README.md#ideas), [#2290](https://github.com/simonknittel/sam/issues/2290)).

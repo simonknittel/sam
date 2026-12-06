@@ -260,10 +260,10 @@ Each answer can change with the next build of the PTU.
 
 Tests can answer these questions:
 
-- Which events occur in `events`, and when does LIVE 4.10.3 send the values 3 and 4? An EVA gave no event (2026-11-29). Not tested yet: downed, dead and the respawn (see [#TODO-more-states](https://github.com/simonknittel/sam/issues/TODO-more-states)).
+- Which events occur in `events`, and when does LIVE 4.10.3 send the values 3 and 4? An EVA gave no event (2026-11-29). Not tested yet: downed, dead and the respawn (see [#2287](https://github.com/simonknittel/sam/issues/2287)).
 - Does the stream also repeat the last frame in other states outside of the universe, for example on a loading screen, after a death or at a disconnect from the game server (see [Main menu and stop of the game](#main-menu-and-stop-of-the-game))?
 - What is the meaning of the enums and the flags of the vehicle and of the weapons (see the [field map](#field-map-of-live-4103))? For example: is `4.4[n].3` "ready to fire"?
-- How do the frames of the PTU 5.0 differ from LIVE 4.10.3 (see [#TODO-ptu-5-0-mapping](https://github.com/simonknittel/sam/issues/TODO-ptu-5-0-mapping))?
+- How do the frames of the PTU 5.0 differ from LIVE 4.10.3 (see [#2286](https://github.com/simonknittel/sam/issues/2286))?
 - Does the list of actions of the PTU change with the situation (on foot, in a seat, in a ship)?
 - When does the game answer `RATE_LIMITED` or `FILTERED`?
 - Does the opt-in variable for actions exist, and can it turn the actions off?
