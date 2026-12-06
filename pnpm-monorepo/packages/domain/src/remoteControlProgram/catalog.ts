@@ -84,7 +84,7 @@ export const CATALOG_CAPABILITY_IDS = Object.values(CapabilityId).filter(
 /** For example for the capabilities of a new grant */
 export const catalogCapabilityIdSchema = z.enum(CATALOG_CAPABILITY_IDS);
 
-/** The kind "action" (step 6) comes later */
+/** The actions (issue #2292) add the kind "action" */
 export enum CapabilityKind {
   /** Entries that the relay appends. Each entry has a time and a unique key. */
   Feed = "feed",

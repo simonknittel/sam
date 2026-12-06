@@ -246,7 +246,7 @@ export const createRelayServer = ({
   /**
    * A browser always sends its `Origin`, thus a page of a different site
    * cannot use the session of the app through a connection token of the
-   * page. The desktop companion (step 3) sends no `Origin`.
+   * page. The desktop companion sends no `Origin`.
    */
   httpServer.on(
     "upgrade",
