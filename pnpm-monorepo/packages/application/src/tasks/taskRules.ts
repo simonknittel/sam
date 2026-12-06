@@ -1,4 +1,8 @@
-import type { Role, Task } from "@sam-monorepo/database/client";
+import {
+  TaskRewardType,
+  type Role,
+  type Task,
+} from "@sam-monorepo/database/client";
 import type { Actor } from "../actor.js";
 
 export enum TaskStatus {
@@ -13,6 +17,26 @@ export const isAllowedToManageTask = (
   task: Pick<Task, "createdById">,
 ) =>
   task.createdById === actor.citizen?.id || actor.authorize("task", "manage");
+
+/**
+ * Each completion of a task with new SILC creates new SILC. Thus a change of
+ * the reward or of the total, and the undo of a completion, need the
+ * permission to create new SILC.
+ */
+export const isAllowedToChangeTaskSilc = (
+  actor: Actor,
+  task: Pick<Task, "rewardType">,
+) =>
+  task.rewardType !== TaskRewardType.NEW_SILC ||
+  actor.authorize("task", "create", [
+    { key: "taskRewardType", value: TaskRewardType.NEW_SILC },
+  ]);
+
+export const isAllowedToUndoTaskCompletion = (
+  actor: Actor,
+  task: Pick<Task, "createdById" | "rewardType">,
+) =>
+  isAllowedToManageTask(actor, task) && isAllowedToChangeTaskSilc(actor, task);
 
 export const hasRequiredRole = (
   requiredRoles: readonly Pick<Role, "id">[],

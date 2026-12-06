@@ -22,7 +22,8 @@ import { taskIdSchema } from "./getTask.js";
 import { findTaskOutput, type GetTaskOutput } from "./taskDetails.js";
 import { TaskErrorMessage } from "./taskErrors.js";
 import { requireOpenTask } from "./taskGuards.js";
-import { COMPLETION_COUNT_SELECT, lockTask } from "./taskLock.js";
+import { COMPLETION_COUNT_SELECT } from "./taskListSelect.js";
+import { lockTask } from "./taskLock.js";
 import { isAllowedToManageTask } from "./taskRules.js";
 import { getOpenTasksWhere } from "./taskWhere.js";
 
@@ -81,37 +82,6 @@ const getRewardTransactions = (
   }));
 };
 
-interface CompletionState {
-  readonly completedAt: Date;
-  readonly isLastCompletion: boolean;
-}
-
-/**
- * The last completion closes the task. While the task stays open, the
- * completionists of a public task lose their assignment: this frees their
- * places, and they accept the task again for one more completion. The creator
- * selects the assignees of a group or personalized task, thus they stay.
- */
-const updateTaskAfterCompletion = async (
-  transaction: Prisma.TransactionClient,
-  task: TaskToComplete,
-  completionistIds: readonly string[],
-  { completedAt, isLastCompletion }: CompletionState,
-) => {
-  if (isLastCompletion) {
-    await transaction.task.update({
-      where: { id: task.id },
-      data: { completedAt },
-    });
-    return;
-  }
-
-  if (task.visibility === TaskVisibility.PUBLIC)
-    await transaction.taskAssignment.deleteMany({
-      where: { taskId: task.id, citizenId: { in: [...completionistIds] } },
-    });
-};
-
 export const completeTask = (
   context: ApplicationContext,
   actor: Actor,
@@ -154,7 +124,6 @@ export const completeTask = (
     if (!(await areActiveReceivers(context.prisma, completionistIds)))
       throw new ConflictError(TaskErrorMessage.InactiveCompletionist);
 
-    const completedAt = context.now();
     const completion = await context.prisma.$transaction(
       async (transaction) => {
         /**
@@ -163,6 +132,8 @@ export const completeTask = (
          */
         await lockSilcLedger(transaction);
         await lockTask(transaction, task.id);
+        // After the locks, thus the order of the times is the order of the completions
+        const completedAt = context.now();
 
         /**
          * Read the task again after the lock: a write that ran before the
@@ -198,16 +169,23 @@ export const completeTask = (
             select: { id: true },
           });
 
+        /**
+         * The last completion closes the task. While the task stays open, the
+         * completionists of a public task lose their assignment: this frees
+         * their places, and they accept the task again for one more
+         * completion. The creator selects the assignees of a group or
+         * personalized task, thus they stay.
+         */
         const completionCount = previousCount + 1;
-        await updateTaskAfterCompletion(
-          transaction,
-          lockedTask,
-          completionistIds,
-          {
-            completedAt,
-            isLastCompletion: completionCount >= lockedTask.repeatable,
-          },
-        );
+        if (completionCount >= lockedTask.repeatable)
+          await transaction.task.update({
+            where: { id: task.id },
+            data: { completedAt },
+          });
+        else if (lockedTask.visibility === TaskVisibility.PUBLIC)
+          await transaction.taskAssignment.deleteMany({
+            where: { taskId: task.id, citizenId: { in: completionistIds } },
+          });
 
         const rewardTransactions = getRewardTransactions(
           lockedTask,

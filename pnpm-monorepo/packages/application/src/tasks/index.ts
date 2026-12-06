@@ -82,7 +82,9 @@ export {
 export {
   TaskStatus,
   getTaskStatus,
+  isAllowedToChangeTaskSilc,
   isAllowedToManageTask,
+  isAllowedToUndoTaskCompletion,
   isTaskUpdatable,
 } from "./taskRules.js";
 export {
