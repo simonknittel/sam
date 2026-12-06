@@ -74,7 +74,8 @@ const CONNECTORS: readonly ConnectorPart[] = [
   },
   {
     name: "gRPC",
-    description: "Liest Live-Daten wie Health direkt aus dem laufenden Spiel",
+    description:
+      "Liest Live-Daten wie Gesundheit direkt aus dem laufenden Spiel",
     support: {
       [SharingPopoverRuntimeTab.Browser]: ConnectorSupport.NotPossible,
       [SharingPopoverRuntimeTab.DesktopCompanion]: ConnectorSupport.Beta,
