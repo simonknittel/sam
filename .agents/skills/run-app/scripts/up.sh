@@ -25,6 +25,17 @@ while [ $# -gt 0 ]; do
   esac
 done
 
+# ---------------------------------------------------------- Node.js version
+
+# The dev server runs on the first `node` of the PATH. For development, only
+# the major version must agree with .nvmrc.
+REQUIRED_NODE_MAJOR="$(cut -d. -f1 "$CHECKOUT/pnpm-monorepo/.nvmrc")"
+INSTALLED_NODE_MAJOR="$(node -v | sed 's/^v//' | cut -d. -f1)"
+if [ "$INSTALLED_NODE_MAJOR" != "$REQUIRED_NODE_MAJOR" ]; then
+  echo "Node.js $REQUIRED_NODE_MAJOR is necessary (pnpm-monorepo/.nvmrc), but the PATH has Node.js $INSTALLED_NODE_MAJOR. Run \`nvm install\` in pnpm-monorepo, and \`nvm alias default <version of .nvmrc>\` for new shells." >&2
+  exit 1
+fi
+
 # ---------------------------------------------------------------- port slot
 
 if [ "$CHECKOUT" = "$MAIN_CHECKOUT" ]; then
@@ -154,7 +165,7 @@ printf '%s\nSAM_APP_ORIGIN=http://localhost:%s\n' "$APP_ENV_LINES" "$APP_PORT" \
 # keep the app and tsc from failing with hundreds of bogus errors.
 if [ ! -d "$CHECKOUT/pnpm-monorepo/node_modules" ]; then
   echo "==> installing dependencies (fresh checkout, ~45s)"
-  ( cd "$CHECKOUT/pnpm-monorepo" && corepack pnpm install )
+  ( cd "$CHECKOUT/pnpm-monorepo" && pnpm install )
 fi
 
 # ------------------------------------------------------------------- docker
@@ -258,7 +269,7 @@ fi
 # regularly behind the branch — so migrate on every run, in every checkout.
 echo "==> applying pending migrations"
 MIGRATE_LOG="$(mktemp /tmp/sam-migrate-XXXXXX.log)"
-if ( cd "$CHECKOUT/pnpm-monorepo/packages/database" && corepack pnpm exec prisma migrate deploy ) >"$MIGRATE_LOG" 2>&1; then
+if ( cd "$CHECKOUT/pnpm-monorepo/packages/database" && pnpm exec prisma migrate deploy ) >"$MIGRATE_LOG" 2>&1; then
   tail -1 "$MIGRATE_LOG"
 else
   echo "prisma migrate deploy failed; log: $MIGRATE_LOG" >&2
@@ -314,7 +325,7 @@ else
   # this script, which then blocks on it and never returns — the whole point of
   # the script is that the caller gets its shell back.
   ( cd "$CHECKOUT/pnpm-monorepo/apps/app" \
-    && PORT="$APP_PORT" setsid --fork corepack pnpm run dev >"$LOG" 2>&1 </dev/null )
+    && PORT="$APP_PORT" setsid --fork pnpm run dev >"$LOG" 2>&1 </dev/null )
   for _ in $(seq 1 180); do
     grep -qE "Ready in|EADDRINUSE|Error:" "$LOG" 2>/dev/null && break
     sleep 1
