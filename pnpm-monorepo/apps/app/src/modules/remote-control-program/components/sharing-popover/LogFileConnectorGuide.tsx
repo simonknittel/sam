@@ -43,20 +43,11 @@ export const LogFileConnectorGuide = () => {
           </p>
         </SharingPopoverTopic>
 
-        <SharingPopoverTopic title="Auswertung">
-          <p>
-            Die Runtime liest auch ältere Logs, damit du sie im Log Analyzer
-            siehst. Hochgeladen werden sie dabei nicht. Danach liest sie jede
-            neue Zeile, solange ein Tab mit SAM geöffnet ist.
-          </p>
-        </SharingPopoverTopic>
-
         <SharingPopoverTopic title="Upload">
           <p>
             Deine Log-Dateien selbst werden nie hochgeladen, sondern nur
             Einträge der Typen, die du unter <UiLabel>Typen hochladen</UiLabel>{" "}
-            auswählst. Am Anfang ist keiner ausgewählt. IP-Adressen werden vor
-            dem Hochladen entfernt.
+            auswählst. Am Anfang ist keiner ausgewählt.
           </p>
           <p>
             Automatisch hochgeladen werden nur neue Einträge ab dem Start der
