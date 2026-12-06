@@ -61,8 +61,8 @@ export const LogFileConnectorGuide = ({
             Ältere Einträge kannst du unter{" "}
             <PartLink onShow={onShowOlderEntries}>
               Ältere Game Logs hochladen
-            </PartLink> nachträglich
-            hochladen.
+            </PartLink>{" "}
+            nachträglich hochladen.
           </p>
         </SharingPopoverTopic>
       </SharingPopoverTopicList>
