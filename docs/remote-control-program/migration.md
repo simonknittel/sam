@@ -25,13 +25,13 @@ In this document, "decision 13 of the architecture" refers to the [decisions of 
    - A smaller program file: a separate Cargo profile only for the published builds, with its options measured on Windows. The continuous integration keeps the fast default profile.
    - Windows: the portable `.exe` without a code signing certificate (decision 25 of the architecture), and a guide for the warning of Windows at the first start. Linux: the AppImage as an experimental release, which the UI of SAM does not show or name (decision 3 of the architecture).
    - In SAM: the download in the sub-tab of the desktop companion, the matrix of the start tab, the guides and an entry in the changelog.
-6. **Actions:** the down channel, the action lifecycle, "ask each time", the action log, and the first action through the gRPC interface.
-7. **AI agents:** the MCP read tools first, the action tool later.
 
 ## Items outside of the steps
 
 These parts of the architecture are not a part of a step. Each has its own issue:
 
+- The actions: the down channel, the action lifecycle, "ask each time", the action log, and the first action through the gRPC interface ([#2292](https://github.com/simonknittel/sam/issues/2292)).
+- The AI agents: the MCP read tools first, the action tool later ([#2293](https://github.com/simonknittel/sam/issues/2293)).
 - The field mapping of the PTU 5.0, when its gRPC server is on again ([#2286](https://github.com/simonknittel/sam/issues/2286)).
 - More states from the gRPC interface when tests show the meaning of their fields: the death and "downed" from `events`, and the weapons ([#2287](https://github.com/simonknittel/sam/issues/2287)).
 - The access requests with their notification ([#2288](https://github.com/simonknittel/sam/issues/2288)).

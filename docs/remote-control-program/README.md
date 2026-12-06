@@ -643,7 +643,7 @@ The MCP server is stateless and has no subscriptions (see [MCP Server](../mcp-se
 
 ## Location in the repository
 
-The paths of the pnpm monorepo are relative to `pnpm-monorepo/`. The MCP tools come in step 7 of the [migration](./migration.md#order-of-the-steps). Update this table and [Architecture](../architecture.md) when a location changes.
+The paths of the pnpm monorepo are relative to `pnpm-monorepo/`. The MCP tools come with [#2293](https://github.com/simonknittel/sam/issues/2293). Update this table and [Architecture](../architecture.md) when a location changes.
 
 | Location | Content |
 | - | - |
