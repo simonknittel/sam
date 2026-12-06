@@ -23,6 +23,7 @@ interface Props {
     | "assignments"
     | "expiresAt"
     | "repeatable"
+    | "completions"
     | "rewardType"
     | "rewardSilcValue"
     | "rewardTypeTextValue"
@@ -87,19 +88,21 @@ export const TaskStatistics = ({
       <StatisticTile
         label={
           <span className="inline-flex items-center gap-1">
-            Wiederholungen
+            Erfüllungen
             <Tooltip triggerChildren={<FaInfoCircle />}>
-              Wie häufig kann dieser Task abgeschlossen werden?
+              Wie oft kann dieser Task insgesamt erfüllt werden?
             </Tooltip>
           </span>
         }
       >
         {/* The pen has the size of the pens of the inline editors */}
         <span className="inline-flex items-center gap-2">
-          {task.repeatable}×
+          {task.completions.length}
+          <span className="text-neutral-500"> / {task.repeatable}</span>
           {isEditable && (
             <UpdateTaskRepeatable
               task={{ id: task.id, repeatable: task.repeatable }}
+              completionCount={task.completions.length}
               className="text-sm"
             />
           )}

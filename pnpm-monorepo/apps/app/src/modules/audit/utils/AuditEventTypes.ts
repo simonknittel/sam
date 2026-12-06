@@ -983,6 +983,34 @@ export const AuditEventDefinitions: {
     message: (data) => `Task completed (${data.taskId})`,
   },
 
+  [AuditEventType.TASK_COMPLETED_V2]: {
+    type: AuditEventType.TASK_COMPLETED_V2,
+    app: SystemLogApp.Tasks,
+    data: {
+      taskId: "string",
+      taskCompletionId: "string",
+      completionistIds: ["string"],
+      rewardType: "TEXT",
+      completionCount: 1,
+      repeatable: 1,
+    },
+    message: (data) =>
+      `Task completed ${data.completionCount}/${data.repeatable} (${data.taskId})`,
+  },
+
+  [AuditEventType.TASK_COMPLETION_DELETED]: {
+    type: AuditEventType.TASK_COMPLETION_DELETED,
+    app: SystemLogApp.Tasks,
+    data: {
+      taskId: "string",
+      taskCompletionId: "string",
+      completionistIds: ["string"],
+      deletedSilcTransactionIds: ["string"],
+    },
+    message: (data) =>
+      `Task completion undone (task: ${data.taskId}, completion: ${data.taskCompletionId})`,
+  },
+
   [AuditEventType.TASK_DELETED]: {
     type: AuditEventType.TASK_DELETED,
     app: SystemLogApp.Tasks,

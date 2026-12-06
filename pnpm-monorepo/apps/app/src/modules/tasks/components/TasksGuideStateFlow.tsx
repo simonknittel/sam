@@ -34,7 +34,7 @@ export const TasksGuideStateFlow = () => {
       <ul>
         <State
           title="Offen"
-          description="Citizens können den Task annehmen und erledigen. Nur ein offener Task kann sich noch ändern."
+          description="Citizens können den Task annehmen und erledigen. Ein wiederholbarer Task bleibt offen, bis er so oft erfüllt wurde wie vorgesehen. Nur ein offener Task lässt sich noch bearbeiten."
           tone={StateTone.Open}
         />
       </ul>
@@ -47,12 +47,12 @@ export const TasksGuideStateFlow = () => {
       <ul className="flex flex-col gap-2">
         <State
           title="Erfüllt"
-          description="Der Ersteller hat bestätigt, wer den Task erfüllt hat."
+          description="Der Ersteller hat bestätigt, wer den Task erfüllt hat. Nimmt er eine Erfüllung zurück, ist der Task wieder offen."
           tone={StateTone.Success}
         />
         <State
           title="Abgebrochen"
-          description="Der Ersteller hat den Task beendet, ohne Belohnung."
+          description="Der Ersteller hat den Task beendet. Wer ihn vorher schon erfüllt hat, behält seine Belohnung."
           tone={StateTone.Ended}
         />
         <State

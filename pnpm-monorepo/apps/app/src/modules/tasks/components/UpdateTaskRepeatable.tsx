@@ -13,9 +13,14 @@ import { updateTaskRepeatable } from "../actions/updateTaskRepeatable";
 interface Props {
   readonly className?: string;
   readonly task: Pick<VisibleTask, "id" | "repeatable">;
+  readonly completionCount: number;
 }
 
-export const UpdateTaskRepeatable = ({ className, task }: Props) => {
+export const UpdateTaskRepeatable = ({
+  className,
+  task,
+  completionCount,
+}: Props) => {
   const [isOpen, setIsOpen] = useState(false);
   const { formAction, getDefaultValueWithFallback } = useAction(
     updateTaskRepeatable,
@@ -39,7 +44,7 @@ export const UpdateTaskRepeatable = ({ className, task }: Props) => {
         type="button"
         title="Bearbeiten"
         className={clsx(
-          "text-brand-red-500 hover:text-brand-red-300",
+          "text-brand-red-500 hover:text-brand-red-300 focus-visible:text-brand-red-300 active:scale-95",
           className,
         )}
       >
@@ -57,13 +62,18 @@ export const UpdateTaskRepeatable = ({ className, task }: Props) => {
 
           <NumberInput
             name="repeatable"
-            label="Wie häufig kann dieser Task abgeschlossen werden?"
+            label="Wie oft kann dieser Task insgesamt erfüllt werden?"
+            hint={
+              completionCount > 0
+                ? `Bisher wurde er ${completionCount}× erfüllt. Trägst du diese Zahl ein, ist der Task damit erfüllt.`
+                : undefined
+            }
             defaultValue={getDefaultValueWithFallback(
               "repeatable",
-              task.repeatable || 1,
+              task.repeatable,
             )}
             required
-            min={1}
+            min={Math.max(completionCount, 1)}
           />
 
           <SubmitButton icon={<FaSave />} className="mt-4 ml-auto">

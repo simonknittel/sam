@@ -350,7 +350,7 @@ export const CreateTaskForm = ({ className, onSuccess }: Props) => {
 
         <NumberInput
           name="repeatable"
-          label="Wie häufig kann dieser Task abgeschlossen werden?"
+          label="Wie oft kann dieser Task insgesamt erfüllt werden?"
           defaultValue={getDefaultValueWithFallback("repeatable", 1)}
           required
           min={1}

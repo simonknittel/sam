@@ -7,7 +7,6 @@ import Modal from "@/modules/common/components/Modal";
 import { SubmitButton } from "@/modules/common/components/SubmitButton";
 import type { VisibleTask } from "@sam-monorepo/application";
 import { TaskRewardType } from "@sam-monorepo/database/browser";
-import clsx from "clsx";
 import { useState } from "react";
 import { FaCheck, FaSave } from "react-icons/fa";
 import { completeTask } from "../actions/completeTask";
@@ -15,9 +14,10 @@ import { completeTask } from "../actions/completeTask";
 interface Props {
   readonly className?: string;
   readonly task: Pick<VisibleTask, "id" | "rewardType" | "assignments">;
+  readonly completionCount: number;
 }
 
-export const CompleteTask = ({ className, task }: Props) => {
+export const CompleteTask = ({ className, task, completionCount }: Props) => {
   const [isOpen, setIsOpen] = useState(false);
   const { formAction } = useAction(completeTask, {
     onSuccess: () => setIsOpen(false),
@@ -36,20 +36,25 @@ export const CompleteTask = ({ className, task }: Props) => {
       <Button2
         variant={Button2Variant.Secondary}
         onClick={handleClick}
-        title="Task abschließen"
-        className={clsx(className)}
+        className={className}
       >
-        Abschließen <FaCheck />
+        Erfüllung bestätigen <FaCheck />
       </Button2>
 
       <Modal
         isOpen={isOpen}
         onRequestClose={handleRequestClose}
         className="w-120"
-        heading={<h2>Task abschließen</h2>}
+        heading={<h2>Erfüllung bestätigen</h2>}
       >
         <form action={formAction}>
           <input type="hidden" name="id" value={task.id} />
+          {/* A second submit of the same form then fails */}
+          <input
+            type="hidden"
+            name="expectedCompletionCount"
+            value={completionCount}
+          />
 
           <CitizenInput
             name="completionistId"
@@ -67,8 +72,7 @@ export const CompleteTask = ({ className, task }: Props) => {
           )}
           {task.rewardType === TaskRewardType.NEW_SILC && (
             <p className="mt-4">
-              SILC-Belohnungen werden automatisiert denen zugeschrieben, die den
-              Task angenommen haben.
+              Die ausgewählten Citizens bekommen ihre SILC automatisch.
             </p>
           )}
 

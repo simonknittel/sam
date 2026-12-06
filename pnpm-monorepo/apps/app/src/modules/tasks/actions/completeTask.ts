@@ -14,7 +14,8 @@ export const completeTask = createUseCaseAction({
   parseFormData: (formData) => ({
     task_id: formData.get("id"),
     completionist_ids: formData.getAll("completionistId[]"),
+    expected_completion_count: Number(formData.get("expectedCompletionCount")),
   }),
   texts: TASK_ERROR_TEXTS,
-  success: () => "Erfolgreich abgeschlossen.",
+  success: () => "Erfüllung bestätigt",
 });

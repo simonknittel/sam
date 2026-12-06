@@ -8,6 +8,7 @@ import { DeleteTask } from "./DeleteTask";
 import { MyTaskParticipation } from "./MyTaskParticipation";
 import { TaskAudience } from "./TaskAudience";
 import { TaskBriefing } from "./TaskBriefing";
+import { TaskCompletions } from "./TaskCompletions";
 import { TaskHeader } from "./TaskHeader";
 import { TaskParticipants } from "./TaskParticipants";
 import { TaskStatistics } from "./TaskStatistics";
@@ -19,6 +20,7 @@ interface Props {
   readonly currentCitizenId: string | null;
   readonly isAllowedToManageTask: boolean;
   readonly isAllowedToDeleteTask: boolean;
+  readonly isAllowedToUndoTaskCompletion: boolean;
   readonly isTaskUpdatable: boolean;
 }
 
@@ -30,6 +32,7 @@ export const TaskDetail = ({
   currentCitizenId,
   isAllowedToManageTask,
   isAllowedToDeleteTask,
+  isAllowedToUndoTaskCompletion,
   isTaskUpdatable,
 }: Props) => {
   const isEditable = isTaskUpdatable && isAllowedToManageTask;
@@ -59,6 +62,11 @@ export const TaskDetail = ({
 
         <TaskAudience task={task} isEditable={isEditable} />
       </div>
+
+      <TaskCompletions
+        task={task}
+        isUndoAllowed={isAllowedToUndoTaskCompletion}
+      />
 
       <TaskBriefing
         task={{ id: task.id, description: task.description }}

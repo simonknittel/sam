@@ -8,7 +8,7 @@ interface Props {
   readonly className?: string;
   readonly task: Pick<
     VisibleTask,
-    "id" | "visibility" | "assignmentLimit" | "assignments" | "completionists"
+    "id" | "visibility" | "assignmentLimit" | "assignments"
   >;
   readonly isTaskUpdatable: boolean;
   readonly isEditable: boolean;
@@ -67,23 +67,6 @@ export const TaskParticipants = ({
             ? "Noch 1 Platz frei"
             : `Noch ${freePlaces} Plätze frei`}
         </p>
-      )}
-
-      {task.completionists.length > 0 && (
-        <>
-          <h3 className="mt-4 mb-1 font-mono text-xs text-neutral-500 uppercase">
-            Erfüllt durch
-          </h3>
-
-          <ul className="flex flex-col gap-1">
-            {task.completionists.map((completionist) => (
-              <TaskCitizenListItem
-                key={completionist.id}
-                citizen={completionist}
-              />
-            ))}
-          </ul>
-        </>
       )}
     </Tile>
   );
