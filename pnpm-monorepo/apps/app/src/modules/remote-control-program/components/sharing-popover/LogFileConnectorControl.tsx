@@ -7,6 +7,7 @@ import {
   Button2Variant,
 } from "@/modules/common/components/Button2";
 import Note from "@/modules/common/components/Note";
+import { useRef } from "react";
 import toast from "react-hot-toast";
 import { FaFolderOpen, FaKey } from "react-icons/fa6";
 import {
@@ -18,6 +19,7 @@ import { BROWSER_RUNTIME_ERROR_TEXTS } from "./browserRuntimeTexts";
 import { LogEntryTypeSettings } from "./LogEntryTypeSettings";
 import { LogFileConnectorGuide } from "./LogFileConnectorGuide";
 import { OlderEntriesUpload } from "./OlderEntriesUpload";
+import type { SharingPopoverCollapsibleHandle } from "./SharingPopoverCollapsible";
 import { useRuntimeCommand } from "./useRuntimeCommand";
 
 const READING_TEXT = "Logs werden gelesen …";
@@ -55,6 +57,9 @@ interface Props {
 export const LogFileConnectorControl = ({ runtime }: Props) => {
   const { state, commands } = runtime;
   const folderText = getFolderText(state);
+  const typesRef = useRef<SharingPopoverCollapsibleHandle>(null);
+  const olderEntriesRef = useRef<SharingPopoverCollapsibleHandle>(null);
+  const hasOlderEntries = state.folder.state === LogFolderState.Granted;
 
   return (
     <div className="flex flex-col gap-3">
@@ -78,7 +83,12 @@ export const LogFileConnectorControl = ({ runtime }: Props) => {
         neue Einträge der ausgewählten Typen hoch.
       </p>
 
-      <LogFileConnectorGuide />
+      <LogFileConnectorGuide
+        onShowTypes={() => typesRef.current?.reveal()}
+        onShowOlderEntries={
+          hasOlderEntries ? () => olderEntriesRef.current?.reveal() : null
+        }
+      />
 
       {state.folder.state === LogFolderState.PermissionNeeded && (
         <Note
@@ -109,13 +119,14 @@ export const LogFileConnectorControl = ({ runtime }: Props) => {
       )}
 
       <LogEntryTypeSettings
+        ref={typesRef}
         logEntryTypes={state.localAccess.logEntryTypes}
         onChange={commands.setLogEntryTypes}
       />
 
       {/* Only the log files of this browser have entries to upload */}
-      {state.folder.state === LogFolderState.Granted && (
-        <OlderEntriesUpload runtime={runtime} />
+      {hasOlderEntries && (
+        <OlderEntriesUpload ref={olderEntriesRef} runtime={runtime} />
       )}
     </div>
   );

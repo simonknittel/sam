@@ -8,8 +8,17 @@ import {
   SharingPopoverTopicList,
 } from "./SharingPopoverTopic";
 
+interface Props {
+  readonly onShowTypes: () => void;
+  /** Null while the part is not in the page */
+  readonly onShowOlderEntries: (() => void) | null;
+}
+
 /** How the owner uses the log file connector */
-export const LogFileConnectorGuide = () => {
+export const LogFileConnectorGuide = ({
+  onShowTypes,
+  onShowOlderEntries,
+}: Props) => {
   return (
     <SharingPopoverCollapsible heading="Anleitung" summary={null}>
       <SharingPopoverTopicList>
@@ -46,15 +55,37 @@ export const LogFileConnectorGuide = () => {
         <SharingPopoverTopic title="Upload">
           <p>
             Es werden nur Einträge der Typen hochgeladen, die du unter{" "}
-            <UiLabel>Typen hochladen</UiLabel> auswählst.
+            <PartLink onShow={onShowTypes}>Typen hochladen</PartLink> auswählst.
           </p>
           <p>
             Ältere Einträge kannst du unter{" "}
-            <UiLabel>Ältere Game Logs hochladen</UiLabel> nachträglich
+            <PartLink onShow={onShowOlderEntries}>
+              Ältere Game Logs hochladen
+            </PartLink> nachträglich
             hochladen.
           </p>
         </SharingPopoverTopic>
       </SharingPopoverTopicList>
     </SharingPopoverCollapsible>
+  );
+};
+
+interface PartLinkProps {
+  readonly onShow: (() => void) | null;
+  readonly children: string;
+}
+
+/** Opens a part of the tab. Without the part, only its name shows. */
+const PartLink = ({ onShow, children }: PartLinkProps) => {
+  if (!onShow) return <UiLabel>{children}</UiLabel>;
+
+  return (
+    <button
+      type="button"
+      onClick={onShow}
+      className="cursor-pointer text-interaction-500 hover:underline focus-visible:underline active:text-interaction-300"
+    >
+      {children}
+    </button>
   );
 };

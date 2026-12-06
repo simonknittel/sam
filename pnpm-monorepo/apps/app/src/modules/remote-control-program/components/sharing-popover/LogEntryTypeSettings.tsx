@@ -8,12 +8,15 @@ import {
   PATTERNS,
 } from "@/modules/log-analyzer/utils/PATTERNS";
 import type { LogAnalyzerEntryType } from "@sam-monorepo/domain";
-import { useId, type ReactNode } from "react";
+import { useId, type ReactNode, type Ref } from "react";
 import {
   formatLogEntryTypeCount,
   type LogEntryTypeRules,
 } from "./logEntryTypeRules";
-import { SharingPopoverCollapsible } from "./SharingPopoverCollapsible";
+import {
+  SharingPopoverCollapsible,
+  type SharingPopoverCollapsibleHandle,
+} from "./SharingPopoverCollapsible";
 
 type ChangeLogEntryTypes = (
   types: readonly LogAnalyzerEntryType[],
@@ -21,6 +24,7 @@ type ChangeLogEntryTypes = (
 ) => void;
 
 interface Props {
+  readonly ref?: Ref<SharingPopoverCollapsibleHandle>;
   readonly logEntryTypes: LogEntryTypeRules;
   readonly onChange: ChangeLogEntryTypes;
 }
@@ -30,9 +34,14 @@ interface Props {
  * categories of the Log Analyzer. A list shows only the newest version of a
  * type: one rule applies to all versions of a type.
  */
-export const LogEntryTypeSettings = ({ logEntryTypes, onChange }: Props) => {
+export const LogEntryTypeSettings = ({
+  ref,
+  logEntryTypes,
+  onChange,
+}: Props) => {
   return (
     <SharingPopoverCollapsible
+      ref={ref}
       heading="Typen hochladen"
       summary={`${formatLogEntryTypeCount(logEntryTypes)} ausgewählt`}
     >
