@@ -26,6 +26,32 @@ const editButtons = (scope: Locator | Page) => inlineEditorTrigger(scope);
 
 const CLOSED_TASK_TEXT = "Der Task ist bereits abgeschlossen.";
 
+const completeButton = (page: Page) =>
+  page.getByRole("button", { name: "Erfüllung bestätigen" });
+
+const completionsHeading = (page: Page, progress: string) =>
+  page.getByRole("heading", { name: `Erfüllungen · ${progress}` });
+
+/** A completion like the one of `completeTask`, without the reward */
+const completeInDatabase = (
+  prisma: PrismaClient | Prisma.TransactionClient,
+  taskId: string,
+  citizenId: string,
+  { closesTask }: { readonly closesTask: boolean },
+) =>
+  prisma.task.update({
+    where: { id: taskId },
+    data: {
+      ...(closesTask && { completedAt: new Date() }),
+      completions: {
+        create: {
+          createdById: citizenId,
+          completionists: { create: { citizenId } },
+        },
+      },
+    },
+  });
+
 const createNewSilcTask = (
   prisma: PrismaClient,
   creator: TestCitizen,
@@ -231,9 +257,7 @@ test("a citizen without management permission cannot edit a task", async ({
   await expect(page.getByRole("button", { name: "Aufgeben" })).toBeVisible();
   await expect(editButtons(page)).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Bearbeiten" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Abschließen" })).toHaveCount(
-    0,
-  );
+  await expect(completeButton(page)).toHaveCount(0);
 });
 
 /** A PNG of one pixel, thus the tests do not load the Discord CDN */
@@ -327,16 +351,14 @@ test("completing a task with a new SILC reward pays the completionists", async (
   await signIn(manager.user);
   await page.goto(`/app/tasks/${task.id}`);
 
-  const completeModal = modal(page, "Task abschließen");
-  await clickUntilVisible(
-    page.getByRole("button", { name: "Abschließen" }),
-    completeModal,
-  );
+  const completeModal = modal(page, "Erfüllung bestätigen");
+  await clickUntilVisible(completeButton(page), completeModal);
   await expect(completeModal.getByText("silc-arbeiter")).toBeVisible();
   await completeModal.getByRole("button", { name: "Speichern" }).click();
 
-  await expect(page.getByText("Erfolgreich abgeschlossen.")).toBeVisible();
+  await expect(page.getByText("Erfüllung bestätigt")).toBeVisible();
   await expect(page.getByText("Erfüllt", { exact: true })).toBeVisible();
+  await expect(completionsHeading(page, "1 / 1")).toBeVisible();
 
   const completedTask = await prisma.task.findUnique({
     where: { id: task.id },
@@ -361,14 +383,74 @@ test("completing a task with a new SILC reward pays the completionists", async (
     description: "Task erfüllt: Station verteidigen",
   });
 
-  await expect
-    .poll(() =>
-      prisma.auditEvent.findFirst({ where: { type: "TASK_COMPLETED" } }),
-    )
-    .not.toBeNull();
+  await expectAuditEvents(prisma, ["TASK_COMPLETED_V2"]);
 });
 
-test("a completion that waits for a parallel completion pays no reward", async ({
+test("a repeatable task stays open after a completion, lists it, and its creator can undo it", async ({
+  page,
+  prisma,
+  signIn,
+}) => {
+  const manager = await createCitizen(prisma, {
+    handle: "task-verwalter",
+    permissionStrings: ["task;read", "citizen;read"],
+  });
+  const worker = await createCitizen(prisma, { handle: "erz-arbeiter" });
+  const task = await prisma.task.create({
+    data: {
+      title: "Erz abbauen",
+      visibility: TaskVisibility.PUBLIC,
+      rewardType: TaskRewardType.TEXT,
+      rewardTypeTextValue: "Ruhm",
+      repeatable: 2,
+      createdById: manager.entity.id,
+      assignments: {
+        create: {
+          citizenId: worker.entity.id,
+          createdById: worker.entity.id,
+        },
+      },
+    },
+  });
+
+  await signIn(manager.user);
+  await page.goto(`/app/tasks/${task.id}`);
+  const completeModal = modal(page, "Erfüllung bestätigen");
+  await clickUntilVisible(completeButton(page), completeModal);
+  await expect(completeModal.getByText("erz-arbeiter")).toBeVisible();
+  await completeModal.getByRole("button", { name: "Speichern" }).click();
+
+  // The task stays open, and the place of the worker is free again
+  const completions = sectionByHeading(page, "Erfüllungen · 1 / 2");
+  await expect(completions.getByText("erz-arbeiter")).toBeVisible();
+  await expect(completions.getByText("bestätigt von")).toBeVisible();
+  await expect(
+    page.getByText("Noch niemand hat diesen Task angenommen."),
+  ).toBeVisible();
+  await expect(completeButton(page)).toBeVisible();
+  expect(await prisma.task.count()).toBe(1);
+
+  const undoDialog = page.getByRole("alertdialog");
+  await clickUntilVisible(
+    completions.getByRole("button", { name: "Erfüllung zurücknehmen" }),
+    undoDialog,
+  );
+  await undoDialog.getByRole("button", { name: "Zurücknehmen" }).click();
+
+  await expect(page.getByText("Erfüllung zurückgenommen")).toBeVisible();
+  await expect(completionsHeading(page, "1 / 2")).toHaveCount(0);
+  expect(
+    await prisma.taskCompletion.findFirstOrThrow({
+      select: { deletedAt: true },
+    }),
+  ).toEqual({ deletedAt: expect.any(Date) });
+  await expectAuditEvents(prisma, [
+    "TASK_COMPLETED_V2",
+    "TASK_COMPLETION_DELETED",
+  ]);
+});
+
+test("a completion that waits for a parallel completion records nothing twice", async ({
   page,
   prisma,
   signIn,
@@ -390,31 +472,24 @@ test("a completion that waits for a parallel completion pays no reward", async (
 
   await signIn(manager.user);
   await page.goto(`/app/tasks/${task.id}`);
-  const completeModal = modal(page, "Task abschließen");
-  await clickUntilVisible(
-    page.getByRole("button", { name: "Abschließen" }),
-    completeModal,
-  );
+  const completeModal = modal(page, "Erfüllung bestätigen");
+  await clickUntilVisible(completeButton(page), completeModal);
   await expect(completeModal.getByText("silc-arbeiter")).toBeVisible();
 
   /**
-   * A parallel completion claims the task with the same guarded update as
-   * the action and keeps its transaction open until the test commits it. The
-   * order is then certain: the completion of the modal passes the checks of
-   * the app, waits for the lock of the task row and sees the parallel
-   * completion only after it.
+   * A parallel completion locks the task row like the action and keeps its
+   * transaction open until the test commits it. The order is then certain:
+   * the completion of the modal passes the checks of the app, waits for the
+   * lock of the task row and sees the parallel completion only after it.
+   * The task stays open, thus only the count of the modal tells the two
+   * completions apart.
    */
   const parallelCompletion = await startParallelChange(
     prisma,
     async (transaction) => {
-      const { count } = await transaction.task.updateMany({
-        where: { id: task.id, completedAt: null },
-        data: { completedAt: new Date(), completedById: manager.entity.id },
-      });
-      if (count !== 1) throw new Error("The parallel completion found no task");
-      await transaction.task.update({
-        where: { id: task.id },
-        data: { completionists: { connect: { id: worker.entity.id } } },
+      await transaction.$queryRaw`SELECT 1 FROM "Task" WHERE "id" = ${task.id} FOR UPDATE`;
+      await completeInDatabase(transaction, task.id, worker.entity.id, {
+        closesTask: false,
       });
     },
   );
@@ -425,25 +500,18 @@ test("a completion that waits for a parallel completion pays no reward", async (
     await parallelCompletion.commit();
   }
 
-  await expect(page.getByText("Erfüllt durch")).toBeVisible();
-  await expect(completeModal).not.toBeVisible();
-  await expect(page.getByText(CLOSED_TASK_TEXT)).toBeVisible();
+  await expect(
+    page.getByText(
+      "In der Zwischenzeit wurde bereits eine Erfüllung bestätigt.",
+    ),
+  ).toBeVisible();
 
   expect(
     await prisma.silcTransaction.count({ where: { taskId: task.id } }),
   ).toBe(0);
-  const workerEntity = await prisma.citizen.findUniqueOrThrow({
-    where: { id: worker.entity.id },
-  });
-  expect(workerEntity.silcBalance).toBe(0);
+  expect(await prisma.taskCompletion.count()).toBe(1);
   expect(
-    await prisma.task.findMany({
-      where: { title: "Konvoi sichern" },
-      select: { repeatable: true, completedAt: true },
-    }),
-  ).toEqual([{ repeatable: 2, completedAt: expect.any(Date) }]);
-  expect(
-    await prisma.auditEvent.count({ where: { type: "TASK_COMPLETED" } }),
+    await prisma.auditEvent.count({ where: { type: "TASK_COMPLETED_V2" } }),
   ).toBe(0);
 });
 
@@ -466,24 +534,16 @@ test("a completion of a task that a different user completed shows the completed
 
   await signIn(manager.user);
   await page.goto(`/app/tasks/${task.id}`);
-  const completeModal = modal(page, "Task abschließen");
-  await clickUntilVisible(
-    page.getByRole("button", { name: "Abschließen" }),
-    completeModal,
-  );
+  const completeModal = modal(page, "Erfüllung bestätigen");
+  await clickUntilVisible(completeButton(page), completeModal);
   await expect(completeModal.getByText("silc-arbeiter")).toBeVisible();
 
-  await prisma.task.update({
-    where: { id: task.id },
-    data: {
-      completedAt: new Date(),
-      completedById: worker.entity.id,
-      completionists: { connect: { id: worker.entity.id } },
-    },
+  await completeInDatabase(prisma, task.id, worker.entity.id, {
+    closesTask: true,
   });
   await completeModal.getByRole("button", { name: "Speichern" }).click();
 
-  await expect(page.getByText("Erfüllt durch")).toBeVisible();
+  await expect(completionsHeading(page, "1 / 1")).toBeVisible();
   await expect(completeModal).not.toBeVisible();
   await expect(page.getByText(CLOSED_TASK_TEXT)).toBeVisible();
   expect(
@@ -516,17 +576,12 @@ test("an edit of a task that a different user completed shows the message and th
     assignmentsModal,
   );
 
-  await prisma.task.update({
-    where: { id: task.id },
-    data: {
-      completedAt: new Date(),
-      completedById: worker.entity.id,
-      completionists: { connect: { id: worker.entity.id } },
-    },
+  await completeInDatabase(prisma, task.id, worker.entity.id, {
+    closesTask: true,
   });
   await assignmentsModal.getByRole("button", { name: "Speichern" }).click();
 
-  await expect(page.getByText("Erfüllt durch")).toBeVisible();
+  await expect(completionsHeading(page, "1 / 1")).toBeVisible();
   await expect(assignmentsModal).not.toBeVisible();
   await expect(page.getByText(CLOSED_TASK_TEXT)).toBeVisible();
 });
