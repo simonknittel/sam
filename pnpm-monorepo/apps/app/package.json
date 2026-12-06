@@ -1,6 +1,9 @@
 {
   "name": "@sam-monorepo/app",
   "private": true,
+  "engines": {
+    "node": "26.x"
+  },
   "scripts": {
     "build": "pnpm --filter=@sam-monorepo/app^... build && next build",
     "dev": "next dev",
@@ -109,7 +112,7 @@
     "@types/canvas-confetti": "1.9.0",
     "@types/lodash": "4.17.27",
     "@types/mdast": "4.0.4",
-    "@types/node": "24.19.2",
+    "@types/node": "26.6.11",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "@types/wicg-file-system-access": "2023.10.7",

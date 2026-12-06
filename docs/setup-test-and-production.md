@@ -97,6 +97,7 @@ Create a database for each environment. The server must have:
    - Project: only this project
 7. Store the team ID and the project ID as the `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID` variables of the `Production` GitHub environment.
 8. Generate a **separate** `EMBED_JWT_PRIVATE_KEY` for the Production environment and for the Preview environment (see [Embedded App Authentication](./embedded-app-authentication.md) and the generation command in [Set up the local machine](./setup-local-machine.md#embedded-app-authentication)). With one shared key, a token from a preview deployment can verify as a production token. If the variable is not set, the feature is disabled for that environment.
+9. Set the Node.js version (Settings > Build and Deployment) to the major version of `engines.node` in `pnpm-monorepo/apps/app/package.json`. Vercel uses `engines.node`. When the settings show a different version, the build log shows a warning.
 
 ## 8. Remaining manual steps
 
