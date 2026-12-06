@@ -286,9 +286,9 @@ const createLogLines = (
     case ChangeKind.Sale:
       return [
         createLogLine(
-          LogAnalyzerEntryType.ShopFlowResponse,
+          LogAnalyzerEntryType.TransactionCompleteNotification,
           at,
-          `[Notice] <CEntityComponentShopUIProvider::RmShopFlowResponse> Received ShopFlowResponse - playerId[200123456789] shopId[783648035105] shopName[${pick(random, COMMODITY_SHOPS)}] kioskId[783648035110] kioskState[SellRequestProcessing] result[Success] type[Selling] [Team_CoreGameplayFeatures][Shops][UI]`,
+          `[Notice] <SHUDEvent_OnNotification> Added notification "Transaction Complete: " [83] ${NOTIFICATION_SUFFIX}`,
         ),
       ];
 
