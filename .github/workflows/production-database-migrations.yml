@@ -25,6 +25,13 @@ jobs:
           cache: "pnpm"
           cache-dependency-path: "pnpm-monorepo/pnpm-lock.yaml"
 
+      # Prisma prints the host of the database. The logs of this public
+      # repository are public, and GitHub masks only the whole secret.
+      - name: Mask the database host
+        run: node -e 'console.log(`::add-mask::${new URL(process.env.DATABASE_URL).hostname}`)'
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+
       - name: pnpm audit guard
         run: pnpm audit
         working-directory: pnpm-monorepo
