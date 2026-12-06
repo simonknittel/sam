@@ -4,6 +4,7 @@ import {
   gameEnvironmentSchema,
   LogAnalyzerEntryType,
   MAXIMUM_WATCHED_OWNERS,
+  RETIRED_LOG_ANALYZER_ENTRY_TYPES,
   type EffectiveReadAccess,
 } from "@sam-monorepo/domain";
 import * as z from "zod";
@@ -153,7 +154,11 @@ const createVisibleEntryFilters = (
     ({ ownerCitizenIds, time }) => ({
       createdById: { in: ownerCitizenIds },
       eventAt: time,
-      type: input.types ? { in: input.types } : undefined,
+      // Stored entries of a retired type stay in the table, but do not show
+      type: {
+        in: input.types,
+        notIn: [...RETIRED_LOG_ANALYZER_ENTRY_TYPES],
+      },
       gameEnvironment: input.game_environment,
     }),
   );
