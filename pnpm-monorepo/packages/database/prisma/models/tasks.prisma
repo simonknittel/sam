@@ -44,13 +44,6 @@ model Task {
   /// The time at which the task closed: its last completion, or the change of
   /// `repeatable` to the number of its completions
   completedAt         DateTime?         @db.Timestamptz(3)
-  /// Deprecated: replaced by `completions`. Not read or written. The
-  /// contract migration of the task completions removes it.
-  completedById       String?
-  /// Deprecated: see `completedById`
-  completedBy         Citizen?          @relation("completedBy", fields: [completedById], references: [id], onDelete: SetNull)
-  /// Deprecated: replaced by `completions`. See `completedById`.
-  completionists      Citizen[]         @relation("completionists")
   completions         TaskCompletion[]
   repeatable          Int               @default(1)
   requiredRoles       Role[]            @relation("requiredRoles")

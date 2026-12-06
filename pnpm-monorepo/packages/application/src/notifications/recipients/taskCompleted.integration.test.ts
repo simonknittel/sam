@@ -10,7 +10,7 @@ import { findTaskCompletedRecipients } from "./taskCompleted.js";
 
 const RECEIVER_PERMISSION_STRINGS = ["login;manage", "task;read"];
 
-const createCompletedTask = (createdById: string, completedById: string) =>
+const createCompletedTask = (createdById: string, confirmedById: string) =>
   prisma.task.create({
     data: {
       title: "Frachter eskortieren",
@@ -23,9 +23,9 @@ const createCompletedTask = (createdById: string, completedById: string) =>
         create: [
           {
             createdAt: new Date(TEST_NOW.getTime() - 60_000),
-            createdById: completedById,
+            createdById: confirmedById,
           },
-          { createdAt: TEST_NOW, createdById: completedById },
+          { createdAt: TEST_NOW, createdById: confirmedById },
         ],
       },
     },
