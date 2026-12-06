@@ -4,6 +4,7 @@ import {
   createLogAnalyzerEntryHash,
   LOG_ANALYZER_ENTRY_HASH_PATTERN,
   LogAnalyzerEntryType,
+  RETIRED_LOG_ANALYZER_ENTRY_TYPES,
   toLogAnalyzerEntryType,
 } from "./logAnalyzerEntries.js";
 
@@ -14,6 +15,13 @@ describe("toLogAnalyzerEntryType", () => {
   test("gives nothing for a type which no longer has a pattern", () => {
     expect(toLogAnalyzerEntryType("aTypeWhichWasRemoved")).toBeUndefined();
   });
+
+  test.each(RETIRED_LOG_ANALYZER_ENTRY_TYPES)(
+    "gives nothing for the retired type %s",
+    (type) => {
+      expect(toLogAnalyzerEntryType(type)).toBeUndefined();
+    },
+  );
 });
 
 describe("collectLogAnalyzerEntryVersions", () => {

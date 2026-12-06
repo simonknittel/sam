@@ -13,7 +13,9 @@
  * value of this enum verbatim, thus a new type needs no migration.
  *
  * Do not change or delete an existing value or its pattern. A changed pattern
- * is a new value with a version, for example `JoinPuV2` (see `AGENTS.md`).
+ * is a new value with a version, for example `JoinPuV2` (see `AGENTS.md`). A
+ * type that is no longer necessary goes into
+ * `RETIRED_LOG_ANALYZER_ENTRY_TYPES`.
  */
 export enum LogAnalyzerEntryType {
   JoinPu = "joinPu",
@@ -66,14 +68,46 @@ export enum LogAnalyzerEntryType {
   PartyDisbandedNotification = "partyDisbandedNotification",
   FriendAddedNotification = "friendAddedNotification",
   VehicleDestroyed = "vehicleDestroyed",
+  /** Deprecated: retired, see `RETIRED_LOG_ANALYZER_ENTRY_TYPES` */
   ShopFlowResponse = "shopFlowResponse",
   TransactionCompleteNotification = "transactionCompleteNotification",
   RefuelRequestNotification = "refuelRequestNotification",
   RefineryRequest = "refineryRequest",
+  /** Deprecated: retired, see `RETIRED_LOG_ANALYZER_ENTRY_TYPES` */
   RefineryWorkOrderCompletedNotification = "refineryWorkOrderCompletedNotification",
   InsuranceClaimRequest = "insuranceClaimRequest",
   InsuranceExpediteFailed = "insuranceExpediteFailed",
 }
+
+/**
+ * The types that are no longer necessary. Their values and patterns stay,
+ * because the database and older releases of the log file connectors use
+ * them. A retired type:
+ *
+ * - gives no new entry: the log file connectors skip its pattern, and the
+ *   export of the shared definitions leaves it out,
+ * - is in no list of the types, for example in the settings of the Log
+ *   Analyzer and of the sharing popover,
+ * - does not show: `toLogAnalyzerEntryType()` gives nothing for it, thus its
+ *   stored and shared entries stay in the database without showing.
+ *
+ * The relay still accepts an upload of a retired type, because a runtime of
+ * an older release sends it. Retire all versions of a type together.
+ */
+export const RETIRED_LOG_ANALYZER_ENTRY_TYPES = [
+  LogAnalyzerEntryType.ShopFlowResponse,
+  LogAnalyzerEntryType.RefineryWorkOrderCompletedNotification,
+] as const satisfies readonly LogAnalyzerEntryType[];
+
+export const isRetiredLogAnalyzerEntryType = (type: LogAnalyzerEntryType) =>
+  (
+    RETIRED_LOG_ANALYZER_ENTRY_TYPES as readonly LogAnalyzerEntryType[]
+  ).includes(type);
+
+/** The types without the retired types, in the order of the enum */
+export const ACTIVE_LOG_ANALYZER_ENTRY_TYPES = Object.values(
+  LogAnalyzerEntryType,
+).filter((type) => !isRetiredLogAnalyzerEntryType(type));
 
 interface LogAnalyzerEntryPattern {
   /**
@@ -556,6 +590,7 @@ export const LOG_ANALYZER_ENTRY_PATTERNS: Record<
       /^<(?<isoDate>[\d\-T:.Z]+)>[^<]*<Vehicle Destroyed> Vehicle '(?<vehicle>[^']+)' \[\d+\] class '(?<vehicleClass>[^']+)'(?:(?!destroyed: reason \[).)*destroyed: reason \[(?<reason>[^\]]+)\] level \[(?<fromLevel>\d+)\] -> \[(?<toLevel>\d+)\](?:(?!killer ').)*killer '(?<killer>[^']+)'.*$/gm,
   },
 
+  /** Deprecated: retired, see `RETIRED_LOG_ANALYZER_ENTRY_TYPES` */
   [LogAnalyzerEntryType.ShopFlowResponse]: {
     marker: "::RmShopFlowResponse>",
     /**
@@ -592,6 +627,7 @@ export const LOG_ANALYZER_ENTRY_PATTERNS: Record<
       /^<(?<isoDate>[\d\-T:.Z]+)>[^<]*<CEntityComponentMiningShopUIProvider::OnRefineryRequest>(?:(?!shopName\[).)*shopName\[(?<shop>[^\]\r\n]+)\](?:(?!request\[).)*request\[(?<request>[^\]\r\n]*)\](?: currencyType\[(?<currency>[^\]\r\n]+)\])?.*$/gm,
   },
 
+  /** Deprecated: retired, see `RETIRED_LOG_ANALYZER_ENTRY_TYPES` */
   [LogAnalyzerEntryType.RefineryWorkOrderCompletedNotification]: {
     marker: NOTIFICATION_MARKER,
     // <2026-11-15T11:51:10.750Z> [Notice] <SHUDEvent_OnNotification> Added notification "A Refinery Work Order has been Completed at Levski: " [1] to queue. New queue size: 2, MissionId: [00000000-0000-0000-0000-000000000000], ObjectiveId: [] [Team_CoreGameplayFeatures][Missions][Comms]
@@ -688,12 +724,13 @@ export const getOldestLogAnalyzerEntryVersion = (type: LogAnalyzerEntryType) =>
   VERSIONS.oldestVersionByType[type];
 
 const ENTRY_TYPES_BY_VALUE = new Map<string, LogAnalyzerEntryType>(
-  Object.values(LogAnalyzerEntryType).map((type) => [type, type]),
+  ACTIVE_LOG_ANALYZER_ENTRY_TYPES.map((type) => [type, type]),
 );
 
 /**
- * Undefined for a value which no longer belongs to a pattern, thus a removed
- * pattern leaves its shared entries in place without breaking the table.
+ * Undefined for a value which no longer belongs to a pattern and for a
+ * retired type (see `RETIRED_LOG_ANALYZER_ENTRY_TYPES`). Thus their shared
+ * entries stay in place without breaking the table, and do not show.
  */
 export const toLogAnalyzerEntryType = (value: string) =>
   ENTRY_TYPES_BY_VALUE.get(value);
