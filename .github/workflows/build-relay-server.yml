@@ -11,7 +11,9 @@ on:
       - pnpm-monorepo/packages/domain/**
       - pnpm-monorepo/packages/infrastructure/**
       - pnpm-monorepo/packages/wiki-editor/**
+      - pnpm-monorepo/package.json
       - pnpm-monorepo/pnpm-lock.yaml
+      - pnpm-monorepo/pnpm-workspace.yaml
       - pnpm-monorepo/tsconfig.base.json
       - .github/workflows/build-relay-server.yml
   workflow_dispatch:

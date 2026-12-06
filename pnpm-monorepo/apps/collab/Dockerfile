@@ -3,11 +3,16 @@
 # The base images are Docker Hardened Images (see the requirements in
 # docs/setup-local-machine.md). The runtime image has no shell and no package
 # manager and runs as the user node.
-FROM dhi.io/node:24.22.3-alpine3.23-dev@sha256:abe5e2eb4166f422dea213c4181c1ab069f63bb5d4b4bb0878abba2039fefec6 AS build
-RUN corepack enable
+FROM dhi.io/node:26.13.1-alpine3.23-dev@sha256:414d515a93958ecc003d5765e753e4ba70845f0c575f1004b2e8bd1d3fab2cef AS build
 WORKDIR /monorepo
 
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+# Node.js does not contain Corepack. Thus npm installs the pnpm version of the
+# packageManager field.
+COPY package.json ./
+RUN PNPM_VERSION="$(node --print "require('./package.json').packageManager.split('@')[1]")" \
+  && npm install --global "pnpm@$PNPM_VERSION"
+
+COPY pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/collab/package.json apps/collab/
 COPY packages/database/package.json packages/database/
 COPY packages/domain/package.json packages/domain/
@@ -27,7 +32,7 @@ RUN pnpm --filter "@sam-monorepo/collab..." run build
 # scripts, which are not in allowBuilds.
 RUN pnpm --filter "@sam-monorepo/collab" deploy --prod --ignore-scripts /deploy
 
-FROM dhi.io/node:24.22.3-alpine3.23@sha256:056085462c7ee6d47db4e10ab26a9ff63c6cb4c1b88473096ec9c3660345cb54
+FROM dhi.io/node:26.13.1-alpine3.23@sha256:9810cc00c2c7662a61c491d374065121f991222cedd2b8f7c5bb39cd658f429c
 ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=build /deploy ./
