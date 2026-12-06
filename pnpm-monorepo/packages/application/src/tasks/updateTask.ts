@@ -2,10 +2,10 @@ import { TaskRewardType, TaskVisibility } from "@sam-monorepo/database/browser";
 import type { Prisma } from "@sam-monorepo/database/client";
 import { AuditEventType, type AuditEventInput } from "@sam-monorepo/domain";
 import * as z from "zod";
-import { requireCitizen, requirePermission, type Actor } from "../actor.js";
+import { requireCitizen, type Actor } from "../actor.js";
 import type { ApplicationContext, Notification } from "../context.js";
 import { DATE_TIME_INPUT_DESCRIPTION } from "../dateTime.js";
-import { ConflictError, ValidationError } from "../errors.js";
+import { ConflictError, ForbiddenError, ValidationError } from "../errors.js";
 import { triggerNotificationsAfterSave } from "../notifications.js";
 import { requireVisibleRoles } from "../roles/roleVisibility.js";
 import { requireActiveCitizens } from "../spynet/requireActiveCitizens.js";
@@ -19,7 +19,9 @@ import {
 import { TaskErrorMessage } from "./taskErrors.js";
 import { requireManageableTask } from "./taskGuards.js";
 import { taskFieldSchemas } from "./taskInput.js";
-import { COMPLETION_COUNT_SELECT, lockTask } from "./taskLock.js";
+import { COMPLETION_COUNT_SELECT } from "./taskListSelect.js";
+import { lockTask } from "./taskLock.js";
+import { isAllowedToChangeTaskSilc } from "./taskRules.js";
 import { getOpenTasksWhere } from "./taskWhere.js";
 
 export const updateTaskInputSchema = z.object({
@@ -280,7 +282,7 @@ const getNewTotalData = async (
  * choices: the forms of the assignees, the assignment limit and the required
  * roles exist only for a public task, the pickers offer the citizens that
  * are not deleted and the roles that the actor can see, and only a creator
- * of new SILC changes the reward or the repetitions of a task with new SILC
+ * of new SILC changes the reward or the total of a task with new SILC
  */
 const requireAllowedChanges = async (
   context: ApplicationContext,
@@ -296,17 +298,13 @@ const requireAllowedChanges = async (
   if (changesPublicFields && task.visibility !== TaskVisibility.PUBLIC)
     throw new ValidationError(TaskErrorMessage.OnlyForPublicTask);
 
-  /**
-   * Each repetition pays the reward again, thus the count of the repetitions
-   * also decides how much new SILC the task can create
-   */
   if (
     (input.reward_silc_value !== undefined || input.repeatable !== undefined) &&
-    task.rewardType === TaskRewardType.NEW_SILC
+    !isAllowedToChangeTaskSilc(actor, task)
   )
-    requirePermission(actor, "task", "create", [
-      { key: "taskRewardType", value: TaskRewardType.NEW_SILC },
-    ]);
+    throw new ForbiddenError(
+      "Only a creator of new SILC can change the reward or the total of a task with new SILC",
+    );
 
   // Only the new entries: an entry that the task has already can stay
   if (input.assignee_ids) {

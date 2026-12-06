@@ -1,11 +1,10 @@
-import { TaskRewardType } from "@sam-monorepo/database/browser";
 import {
   AuditEventType,
   lockSilcLedger,
   updateSilcBalances,
 } from "@sam-monorepo/domain";
 import * as z from "zod";
-import { requireCitizen, requirePermission, type Actor } from "../actor.js";
+import { requireCitizen, type Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
 import { ForbiddenError, NotFoundError } from "../errors.js";
 import { idSchema } from "../pagination.js";
@@ -13,8 +12,8 @@ import { withSpan } from "../withSpan.js";
 import { findVisibleTask } from "./getTask.js";
 import { findTaskOutput, type GetTaskOutput } from "./taskDetails.js";
 import { TaskErrorMessage } from "./taskErrors.js";
-import { COMPLETION_COUNT_SELECT, lockTask } from "./taskLock.js";
-import { isAllowedToManageTask } from "./taskRules.js";
+import { lockTask } from "./taskLock.js";
+import { isAllowedToUndoTaskCompletion } from "./taskRules.js";
 
 export const deleteTaskCompletionInputSchema = z.object({
   task_completion_id: idSchema.describe(
@@ -42,76 +41,70 @@ export const deleteTaskCompletion = (
 
     const completion = await context.prisma.taskCompletion.findFirst({
       where: { id: input.task_completion_id, deletedAt: null },
-      select: { taskId: true },
+      select: {
+        taskId: true,
+        completionists: { select: { citizenId: true } },
+      },
     });
     if (!completion)
       throw new NotFoundError(TaskErrorMessage.CompletionNotFound);
 
     const task = await findVisibleTask(context, actor, completion.taskId);
-    if (!isAllowedToManageTask(actor, task))
+    if (!isAllowedToUndoTaskCompletion(actor, task))
       throw new ForbiddenError(
-        "Only the creator of the task and task;manage can undo a completion",
+        "Only the creator of the task and task;manage can undo a completion, and of a task with new SILC only a creator of new SILC",
       );
-    // The undo changes the new SILC of the task, like a change of the reward
-    if (task.rewardType === TaskRewardType.NEW_SILC)
-      requirePermission(actor, "task", "create", [
-        { key: "taskRewardType", value: TaskRewardType.NEW_SILC },
-      ]);
 
     const now = context.now();
-    const deleted = await context.prisma.$transaction(async (transaction) => {
-      // The ledger lock comes first, see `lockSilcLedger()`
-      await lockSilcLedger(transaction);
-      await lockTask(transaction, task.id);
+    const deletedSilcTransactionIds = await context.prisma.$transaction(
+      async (transaction) => {
+        // The ledger lock comes first, see `lockSilcLedger()`
+        await lockSilcLedger(transaction);
+        await lockTask(transaction, task.id);
 
-      // A parallel undo of the same completion finds nothing here
-      const { count } = await transaction.taskCompletion.updateMany({
-        where: { id: input.task_completion_id, deletedAt: null },
-        data: { deletedAt: now, deletedById: citizen.id },
-      });
-      if (count === 0)
-        throw new NotFoundError(TaskErrorMessage.CompletionNotFound);
+        // A parallel deletion of the task ran before the lock
+        const lockedTask = await transaction.task.findFirst({
+          where: { id: task.id, deletedAt: null },
+          select: { id: true },
+        });
+        if (!lockedTask) throw new NotFoundError(TaskErrorMessage.NotFound);
 
-      const completionists = await transaction.taskCompletionist.findMany({
-        where: { taskCompletionId: input.task_completion_id },
-        select: { citizenId: true },
-      });
-
-      const deletedSilcTransactions =
-        await transaction.silcTransaction.updateManyAndReturn({
-          where: {
-            taskCompletionId: input.task_completion_id,
-            deletedAt: null,
-          },
+        // A parallel undo of the same completion finds nothing here
+        const { count } = await transaction.taskCompletion.updateMany({
+          where: { id: input.task_completion_id, deletedAt: null },
           data: { deletedAt: now, deletedById: citizen.id },
-          select: { id: true, receiverId: true },
         });
-      if (deletedSilcTransactions.length > 0)
-        await updateSilcBalances(
-          transaction,
-          deletedSilcTransactions.map(({ receiverId }) => receiverId),
-        );
+        if (count === 0)
+          throw new NotFoundError(TaskErrorMessage.CompletionNotFound);
 
-      const { completedAt, repeatable, _count } =
-        await transaction.task.findUniqueOrThrow({
-          where: { id: task.id },
-          select: {
-            completedAt: true,
-            repeatable: true,
-            ...COMPLETION_COUNT_SELECT,
-          },
-        });
-      if (completedAt && _count.completions < repeatable)
-        await transaction.task.update({
-          where: { id: task.id },
+        const deletedSilcTransactions =
+          await transaction.silcTransaction.updateManyAndReturn({
+            where: {
+              taskCompletionId: input.task_completion_id,
+              deletedAt: null,
+            },
+            data: { deletedAt: now, deletedById: citizen.id },
+            select: { id: true, receiverId: true },
+          });
+        if (deletedSilcTransactions.length > 0)
+          await updateSilcBalances(
+            transaction,
+            deletedSilcTransactions.map(({ receiverId }) => receiverId),
+          );
+
+        /**
+         * A task has never more completions than its total (see `completeTask()`
+         * and `updateTask()`), thus after the undo a completed task has fewer
+         * completions than its total
+         */
+        await transaction.task.updateMany({
+          where: { id: task.id, completedAt: { not: null } },
           data: { completedAt: null },
         });
 
-      return {
-        completionistIds: completionists.map(({ citizenId }) => citizenId),
-        silcTransactionIds: deletedSilcTransactions.map(({ id }) => id),
-      };
-    });
+        return deletedSilcTransactions.map(({ id }) => id);
+      },
+    );
 
     await context.audit.create([
       {
@@ -119,8 +112,10 @@ export const deleteTaskCompletion = (
         data: {
           taskId: task.id,
           taskCompletionId: input.task_completion_id,
-          completionistIds: deleted.completionistIds,
-          deletedSilcTransactionIds: deleted.silcTransactionIds,
+          completionistIds: completion.completionists.map(
+            ({ citizenId }) => citizenId,
+          ),
+          deletedSilcTransactionIds,
         },
         createdById: actor.userId,
       },

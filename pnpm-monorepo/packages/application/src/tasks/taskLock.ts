@@ -13,8 +13,3 @@ export const lockTask = async (
 ) => {
   await transaction.$queryRaw`SELECT 1 FROM "Task" WHERE "id" = ${taskId} FOR UPDATE`;
 };
-
-/** The completions that are not deleted count */
-export const COMPLETION_COUNT_SELECT = {
-  _count: { select: { completions: { where: { deletedAt: null } } } },
-} as const satisfies Prisma.TaskSelect;

@@ -1,6 +1,10 @@
 import type { Prisma } from "@sam-monorepo/database/client";
 import { CITIZEN_REFERENCE_SELECT } from "../citizenReference.js";
-import { COMPLETION_COUNT_SELECT } from "./taskLock.js";
+
+/** The completions that are not deleted count */
+export const COMPLETION_COUNT_SELECT = {
+  _count: { select: { completions: { where: { deletedAt: null } } } },
+} as const satisfies Prisma.TaskSelect;
 
 /**
  * The list queries of the app serialize their rows into the client component
@@ -73,18 +77,11 @@ export const toTaskListRow = ({
   _count,
 });
 
-/** `createdBy` is the citizen who confirmed the completion */
 export const TASK_COMPLETION_SELECT = {
   id: true,
   createdAt: true,
   createdBy: { select: CITIZEN_REFERENCE_SELECT },
-  completionists: {
-    select: {
-      id: true,
-      citizenId: true,
-      citizen: { select: CITIZEN_REFERENCE_SELECT },
-    },
-  },
+  completionists: { select: { citizen: { select: CITIZEN_REFERENCE_SELECT } } },
 } as const satisfies Prisma.TaskCompletionSelect;
 
 export type TaskCompletionRow = Prisma.TaskCompletionGetPayload<{
