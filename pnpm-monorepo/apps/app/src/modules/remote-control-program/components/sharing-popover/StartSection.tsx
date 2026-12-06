@@ -1,5 +1,6 @@
 "use client";
 
+import { Link } from "@/modules/common/components/Link";
 import type { ReactNode } from "react";
 import { FaCheck } from "react-icons/fa6";
 import {
@@ -29,6 +30,7 @@ interface Part {
 }
 
 interface ConsumerPart extends Part {
+  readonly href: string;
   readonly isAvailable: boolean;
 }
 
@@ -84,16 +86,19 @@ const CONSUMERS: readonly ConsumerPart[] = [
   {
     name: "Log Analyzer",
     description: "zeigt die Game Logs",
+    href: "/app/tools/log-analyzer",
     isAvailable: true,
   },
   {
     name: "aUEC Wallet",
     description: "zeigt den Verlauf des Kontostands",
+    href: "/app/auec-wallet",
     isAvailable: true,
   },
   {
     name: "Event-Aufstellung",
     description: "zeigt den Live-Status der Teilnehmer",
+    href: "/app/events",
     isAvailable: false,
   },
 ];
@@ -296,8 +301,13 @@ const ConsumerList = ({ consumers }: ConsumerListProps) => {
     <ul className="flex list-disc flex-col gap-1 pl-5">
       {consumers.map((consumer) => (
         <li key={consumer.name}>
-          <span className="text-neutral-200">{consumer.name}</span>:{" "}
-          {consumer.description} {!consumer.isAvailable && <PlannedBadge />}
+          <Link
+            href={consumer.href}
+            className="text-interaction-500 hover:underline focus-visible:underline active:text-interaction-300"
+          >
+            {consumer.name}
+          </Link>
+          : {consumer.description} {!consumer.isAvailable && <PlannedBadge />}
         </li>
       ))}
     </ul>
