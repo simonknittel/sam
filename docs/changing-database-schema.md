@@ -8,7 +8,7 @@
 5. Commit
 6. Apply the migration to the other developer databases: `pnpm run migrate:dev`
 7. Apply the migration to the production database at the correct time (see [Database migrations](./releasing.md#database-migrations): usually before the push to `main`). Use a checkout that contains the migration, and make sure that the output names it: `No pending migrations to apply` can mean that the checkout does not contain the migration. Use one of these options:
-   - ~~Run the "Production database migrations" GitHub workflow~~ (currently disabled)
+   - Run the "Production database migrations" GitHub workflow on a branch that contains the migration: `gh workflow run production-database-migrations.yml --ref <branch>`. The branch must be on GitHub. The log of the step "Run database migrations" names the applied migrations.
    - fish: `bwu && bw sync && DATABASE_URL=(bw get password "SAM (Prod) | PostgreSQL") pnpm exec prisma migrate deploy; bw lock`
    - bash: `bwu && bw sync && DATABASE_URL=$(bw get password "SAM (Prod) | PostgreSQL") pnpm exec prisma migrate deploy; bw lock`
 

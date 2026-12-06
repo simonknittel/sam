@@ -54,7 +54,7 @@ Start the Release workflow manually. The `git_ref` input selects the commit that
 
 ## Database migrations
 
-Database migrations are not part of the Release workflow. The [Production database migrations workflow](../.github/workflows/production-database-migrations.yml) is currently disabled, because GitHub runners cannot connect to the production database. Apply migrations manually (see [Change the database schema](./changing-database-schema.md)).
+Database migrations are not part of the Release workflow. Apply them with the [Production database migrations workflow](../.github/workflows/production-database-migrations.yml) or manually (see [Change the database schema](./changing-database-schema.md)).
 
 By default, the Prisma client names all columns of a model in its queries. Thus a release that knows a column that the database does not have fails on the reads and the writes of that model. Example: with a missing column of `User`, the session callback fails on each request. A missing column of `AuditEvent` gives no error to the user: the audit writer only logs a failed write, thus the audit events are lost.
 
