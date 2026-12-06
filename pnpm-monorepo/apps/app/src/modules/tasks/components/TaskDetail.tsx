@@ -63,14 +63,14 @@ export const TaskDetail = ({
         <TaskAudience task={task} isEditable={isEditable} />
       </div>
 
-      <TaskCompletions
-        task={task}
-        isUndoAllowed={isAllowedToUndoTaskCompletion}
-      />
-
       <TaskBriefing
         task={{ id: task.id, description: task.description }}
         isEditable={isEditable}
+      />
+
+      <TaskCompletions
+        task={task}
+        isUndoAllowed={isAllowedToUndoTaskCompletion}
       />
 
       {isManagementShown && (

@@ -146,12 +146,12 @@ export const TasksGuide = ({ className }: Props) => {
               title: "Details eines Tasks",
               screenshot: detailScreenshot,
               screenshotAlt:
-                "Die Seite eines Tasks mit Status, Belohnung, Teilnehmern, Zielgruppe, Erfüllungen, Briefing und dem Button zum Annehmen",
+                "Die Seite eines Tasks mit Status, Belohnung, Teilnehmern, Zielgruppe, Briefing, Erfüllungen und dem Button zum Annehmen",
               content: (
                 <>
                   Status, Belohnung, freie Plätze, Ablaufdatum und Erfüllungen
-                  auf einen Blick, darunter die Teilnehmer, die Zielgruppe, die
-                  bisherigen Erfüllungen und das Briefing. Unter „Meine
+                  auf einen Blick, darunter die Teilnehmer, die Zielgruppe, das
+                  Briefing und die bisherigen Erfüllungen. Unter „Meine
                   Teilnahme“ nimmst du den Task an.
                 </>
               ),
