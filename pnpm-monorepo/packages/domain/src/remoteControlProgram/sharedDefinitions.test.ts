@@ -1,9 +1,9 @@
 import { describe, expect, test } from "vitest";
 import * as z from "zod";
 import {
+  ACTIVE_LOG_ANALYZER_ENTRY_TYPES,
   getOldestLogAnalyzerEntryVersion,
   LOG_ANALYZER_ENTRY_PATTERNS,
-  LogAnalyzerEntryType,
 } from "../logAnalyzer/logAnalyzerEntries.js";
 import {
   CAPABILITY_CATALOG,
@@ -117,7 +117,7 @@ describe("the export of the shared definitions", () => {
   test("of the patterns of the log file", async () => {
     await expect(
       toJson({
-        patterns: Object.values(LogAnalyzerEntryType).map((type) => {
+        patterns: ACTIVE_LOG_ANALYZER_ENTRY_TYPES.map((type) => {
           const pattern = LOG_ANALYZER_ENTRY_PATTERNS[type];
 
           return {

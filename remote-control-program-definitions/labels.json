@@ -282,11 +282,6 @@
           "title": "Miete"
         },
         {
-          "type": "refineryWorkOrderCompletedNotification",
-          "oldest_type": "refineryWorkOrderCompletedNotification",
-          "title": "Raffinerieauftrag abgeschlossen"
-        },
-        {
           "type": "refineryRequest",
           "oldest_type": "refineryRequest",
           "title": "Raffinerieauftrag erteilt"
@@ -300,11 +295,6 @@
           "type": "insuranceClaimRequest",
           "oldest_type": "insuranceClaimRequest",
           "title": "Schiff-Claim gestellt"
-        },
-        {
-          "type": "shopFlowResponse",
-          "oldest_type": "shopFlowResponse",
-          "title": "Shop-Antwort"
         },
         {
           "type": "transactionCompleteNotification",

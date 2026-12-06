@@ -18,6 +18,8 @@ The repository of the desktop companion copies this folder and the [shared test 
 | `login.json` | The values of the login of the desktop companion (decision 35) and the path of the route of the connection tokens. The paths are relative to the SAM address. The program adds the port of its listener to `redirect_uri` (RFC 8252 section 7.3). | `desktopCompanionLogin.ts` |
 | `labels.json` | The German labels of the sharing popover: the categories and the types of the log entries in the order of the lists, and the labels of the capabilities and the connectors. They are presentation, not immutable data. | `PATTERNS.tsx` of the Log Analyzer and `catalogTexts.ts` of the sharing popover in the app |
 
+`log-entry-patterns.json` and `labels.json` leave out the retired types (`RETIRED_LOG_ANALYZER_ENTRY_TYPES` in `logAnalyzerEntries.ts`), thus a program does not match or offer them, but `up-message.schema.json` keeps their values for the uploads of older releases.
+
 The JavaScript expressions use the semantics of JavaScript: for example, `\d` and `\w` match only ASCII characters, and `.` does not match a line terminator (`\n`, `\r`, U+2028 and U+2029). A different engine must give the same matches for the shared test data (see `log-files/` of the shared test data).
 
 The header rule gives each entry of a log file the values of the header of the same file:
