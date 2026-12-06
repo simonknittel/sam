@@ -273,14 +273,14 @@ test.describe("the task write tools of the MCP server", () => {
     ).toBe(1);
   });
 
-  test("complete_task completes a task and names the completionists", async ({
+  test("complete_task records completions until the total, and delete_task_completion undoes one", async ({
     prisma,
     authorizeMcpClient,
     connectMcpClient,
   }) => {
     const creator = await createMcpCitizen(prisma, {
       handle: "mcp-auftraggeber",
-      permissionStrings: ["task;read"],
+      permissionStrings: ["task;read", "task;create;taskRewardType=NEW_SILC"],
     });
     const worker = await createCitizen(prisma, { handle: "mcp-arbeiter" });
     const task = await prisma.task.create({
@@ -289,6 +289,7 @@ test.describe("the task write tools of the MCP server", () => {
         visibility: TaskVisibility.PUBLIC,
         rewardType: TaskRewardType.NEW_SILC,
         rewardSilcValue: 50,
+        repeatable: 2,
         createdById: creator.entity.id,
         assignments: {
           create: {
@@ -301,19 +302,41 @@ test.describe("the task write tools of the MCP server", () => {
     const client = await connectMcpClient(
       (await authorizeMcpClient(creator.user)).accessToken,
     );
+    const completion = {
+      task_id: task.id,
+      completionist_ids: [worker.entity.id],
+      expected_completion_count: 0,
+    };
+
+    const completed = await callForContent(client, "complete_task", completion);
+    expect(completed).toMatchObject({
+      status: "open",
+      completion_count: 1,
+      completions: [
+        {
+          confirmed_by: { id: creator.entity.id, handle: "mcp-auftraggeber" },
+          completionists: [{ id: worker.entity.id, handle: "mcp-arbeiter" }],
+        },
+      ],
+      assignees: [],
+      is_updatable: true,
+    });
+    // A second call with the same count, for example a retry
+    expect(await callForError(client, "complete_task", completion)).toMatch(
+      CONFLICT_RESULT,
+    );
 
     expect(
-      await callForContent(client, "complete_task", {
-        task_id: task.id,
-        completionist_ids: [worker.entity.id],
+      await callForContent(client, "delete_task_completion", {
+        task_completion_id: (completed as { completions: { id: string }[] })
+          .completions[0]!.id,
       }),
-    ).toMatchObject({
-      status: "completed",
-      completionists: [{ id: worker.entity.id, handle: "mcp-arbeiter" }],
-      is_updatable: false,
-    });
+    ).toMatchObject({ status: "open", completion_count: 0, completions: [] });
 
-    await expectAuditEvents(prisma, ["TASK_COMPLETED"]);
+    await expectAuditEvents(prisma, [
+      "TASK_COMPLETED_V2",
+      "TASK_COMPLETION_DELETED",
+    ]);
   });
 
   test("cancel_task cancels an open task, and only its creator or a task manager can change it", async ({
