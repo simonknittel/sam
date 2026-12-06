@@ -8,8 +8,9 @@
 # Requirements:
 # - The Vercel project's Production Branch must be set to `production-gate`, a
 #   frozen branch whose ruleset blocks all pushes. See docs/releasing.md
-# - The `Production` environment must provide the VERCEL_TOKEN, VERCEL_ORG_ID
-#   and VERCEL_PROJECT_ID secrets
+# - The `Production` environment must provide the VERCEL_ORG_ID and
+#   VERCEL_PROJECT_ID variables, and a Vercel CLI OIDC policy must allow the
+#   deployment. See docs/setup-test-and-production.md
 
 name: Release
 
@@ -103,6 +104,7 @@ jobs:
     environment: Production
 
     permissions:
+      id-token: write # Required for vercel/authenticate-cli-action
       contents: read
 
     timeout-minutes: 20
@@ -119,11 +121,16 @@ jobs:
       - name: Install Vercel CLI
         run: npm install --global vercel@62.0.0
 
+      # Exchanges the OIDC token of the job for a short-lived Vercel token, and
+      # sets VERCEL_TOKEN and VERCEL_ORG_ID for the next steps
+      - name: Authenticate Vercel CLI
+        uses: vercel/authenticate-cli-action@1d60c0e74a487523ecfe0345df7d8045e187d70a # v1.0.0
+        with:
+          team: ${{ vars.VERCEL_ORG_ID }}
+
       - name: Deploy to Vercel
         env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
           RELEASE_NUMBER: ${{ needs.create_release.outputs.number }}
           COMMIT_SHA: ${{ needs.create_release.outputs.sha }}
         run: |

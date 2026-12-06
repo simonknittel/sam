@@ -22,12 +22,12 @@ Create a database for each environment. The server must have:
 
 1. Create the variables and secrets of the repository and the environments with their variables and secrets
 
-   | Environment             | Variables                                                                                                            | Secrets                                                                                                                                                    |
-   | ----------------------- | -------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-   | (repository)            | `DOCKERHUB_USERNAME`                                                                                                 | `DOCKERHUB_TOKEN`, `RENOVATE_TOKEN`                                                                                                                        |
-   | `terraform-test`        | `IAM_ROLE_ARN`, `TFVARS`                                                                                             |                                                                                                                                                            |
-   | `lambda-functions-test` | `IAM_ROLE_ARN`                                                                                                       |                                                                                                                                                            |
-   | `Production`            | `SOKETI_APP_ID`, `SOKETI_APP_KEY`, `SOKETI_HOST`                                                                     | `DATABASE_URL`, `SOKETI_APP_SECRET`, `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` (for the Vercel values see [7. Set up Vercel](#7-set-up-vercel)) |
+   | Environment             | Variables                                                                                                                         | Secrets                             |
+   | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+   | (repository)            | `DOCKERHUB_USERNAME`                                                                                                              | `DOCKERHUB_TOKEN`, `RENOVATE_TOKEN` |
+   | `terraform-test`        | `IAM_ROLE_ARN`, `TFVARS`                                                                                                          |                                     |
+   | `lambda-functions-test` | `IAM_ROLE_ARN`                                                                                                                    |                                     |
+   | `Production`            | `SOKETI_APP_ID`, `SOKETI_APP_KEY`, `SOKETI_HOST`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` (see [7. Set up Vercel](#7-set-up-vercel)) | `DATABASE_URL`, `SOKETI_APP_SECRET` |
 
 2. Enable "Allow GitHub Actions to create and approve pull requests" in Settings/Actions/General/Workflow permissions
 
@@ -90,8 +90,13 @@ Create a database for each environment. The server must have:
 3. The file `pnpm-monorepo/apps/app/vercel.json` configures the `Ignored Build Step` in code. It runs `.vercel/ignore-step.sh` from the repository root. Remove each `Ignored Build Step` override from the dashboard.
 4. Create the frozen `production-gate` branch. Create a ruleset that blocks all pushes to this branch, with no bypass actors. Vercel requires that the Production Branch exists in the repository, but this branch must never move: an accidental push to it would start a git-driven production deployment.
 5. Set `Production Branch` (Settings > Environments > Production) to `production-gate`. Then only the [Release workflow](./releasing.md) creates production deployments.
-6. Create an access token (Account Settings > Tokens). Store the token and the IDs from the project settings as the `VERCEL_TOKEN`, `VERCEL_ORG_ID` (team ID) and `VERCEL_PROJECT_ID` secrets of the `Production` GitHub environment.
-7. Generate a **separate** `EMBED_JWT_PRIVATE_KEY` for the Production environment and for the Preview environment (see [Embedded App Authentication](./embedded-app-authentication.md) and the generation command in [Set up the local machine](./setup-local-machine.md#embedded-app-authentication)). With one shared key, a token from a preview deployment can verify as a production token. If the variable is not set, the feature is disabled for that environment.
+6. Create a Vercel CLI policy for the Release workflow (Team Settings > Build and Deployment > OIDC Policies > Vercel CLI Policies).
+   - Provider: GitHub Actions (issuer `https://token.actions.githubusercontent.com`)
+   - Claims: `aud=https://github.com/simonknittel`, `repository=simonknittel/sam`, `ref=refs/heads/main`. The `ref` claim makes sure that only workflow runs on `main` get a token.
+   - Command: `deploy`
+   - Project: only this project
+7. Store the team ID and the project ID as the `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID` variables of the `Production` GitHub environment.
+8. Generate a **separate** `EMBED_JWT_PRIVATE_KEY` for the Production environment and for the Preview environment (see [Embedded App Authentication](./embedded-app-authentication.md) and the generation command in [Set up the local machine](./setup-local-machine.md#embedded-app-authentication)). With one shared key, a token from a preview deployment can verify as a production token. If the variable is not set, the feature is disabled for that environment.
 
 ## 8. Remaining manual steps
 
