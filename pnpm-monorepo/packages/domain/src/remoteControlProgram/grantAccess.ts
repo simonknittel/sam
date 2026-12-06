@@ -38,8 +38,8 @@ export const MAXIMUM_WATCHED_OWNERS = 100;
 
 /**
  * The operation of a grant tells its kind. A grant has exactly one operation
- * (a CHECK constraint of the database). The operation "request" for actions
- * comes in step 6.
+ * (a CHECK constraint of the database). The actions (issue #2292) add the
+ * operation "request".
  */
 export enum GrantOperation {
   /** A live grant: the data of its validity period inside the live window */

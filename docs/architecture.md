@@ -71,7 +71,7 @@ The other modules of the relay service hold only host code: the WebSocket server
 
 | Location | Content |
 | - | - |
-| The repository `sam-desktop-companion` | The desktop companion: a Rust program and a runtime of the [Remote Control Program](./remote-control-program/README.md#desktop-companion) (decision 32). It connects to the relay service and gets its tokens from the OAuth server of the app. It is private until step 5 of the [migration](./remote-control-program/migration.md#order-of-the-steps). |
+| The repository `sam-desktop-companion` | The desktop companion: a Rust program and a runtime of the [Remote Control Program](./remote-control-program/README.md#desktop-companion) (decision 32). It connects to the relay service and gets its tokens from the OAuth server of the app. It is private until [#2295](https://github.com/simonknittel/sam/issues/2295) makes it public. |
 | `remote-control-program-definitions/` | The export of the shared definitions for the desktop companion (see its [README](../remote-control-program-definitions/README.md)). |
 | `remote-control-program-fixtures/` | The shared test data of the TypeScript and the Rust implementations (see its [README](../remote-control-program-fixtures/README.md)). |
 

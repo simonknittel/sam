@@ -261,7 +261,7 @@ export const createFeedEntryDelivery = ({
         citizenId: viewerCitizenId,
         name: FEED_DELIVERY_EVENT_NAME,
         data: {
-          // In step 2, `log_entries` is the only feed, and `FeedLogEntry` is its entry
+          // `log_entries` is the only feed, and `FeedLogEntry` is its entry
           capability_id: CapabilityId.LogEntries,
           entries: batch.map(({ delivered }) => delivered),
           dropped_entry_count: index === 0 ? droppedEntryCount : 0,

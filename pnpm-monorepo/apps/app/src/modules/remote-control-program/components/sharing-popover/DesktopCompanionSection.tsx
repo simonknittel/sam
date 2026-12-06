@@ -23,11 +23,11 @@ interface Props {
 }
 
 /**
- * The desktop companion comes later (step 5 of the migration). SAM has no
+ * Issue #2295 adds the download of the desktop companion. SAM has no
  * settings of it (decision 23), only the sign-ins with their online state,
  * for example of a test build. The list shows only when it is not empty. A
- * browser cannot tell whether the program is on this computer, thus the
- * link that opens it (decision 37) shows only when the owner has a sign-in.
+ * browser cannot tell whether the program is on this computer, thus the link
+ * that opens it (decision 37) shows only when the owner has a sign-in.
  */
 export const DesktopCompanionSection = ({ serverState, signIns }: Props) => {
   return (

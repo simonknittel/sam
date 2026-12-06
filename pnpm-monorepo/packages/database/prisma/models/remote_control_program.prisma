@@ -70,7 +70,8 @@ model ShareGrant {
   /// An unknown value gives no access.
   capabilityIds    String[]
   /// One value of `GrantOperation` of the domain: "read" for a live grant,
-  /// "read_history" for a history grant, "request" for actions in step 6.
+  /// "read_history" for a history grant, "request" for the actions (issue
+  /// #2292).
   /// Text for the same reason as `capabilityIds`. An unknown value gives no
   /// access.
   operations       String[]
