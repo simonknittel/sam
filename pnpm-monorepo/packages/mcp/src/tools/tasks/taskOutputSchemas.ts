@@ -32,7 +32,21 @@ export const taskListItemOutputShape = {
 
 export const taskOutputSchema = z.strictObject({
   ...taskListItemOutputShape,
-  completionists: z.array(citizenReferenceSchema),
+  completions: z
+    .array(
+      z.strictObject({
+        id: z.string(),
+        completed_at: dateTimeOutputSchema,
+        confirmed_by: citizenReferenceSchema
+          .nullable()
+          .describe("The citizen who confirmed the completion."),
+        completionists: z
+          .array(citizenReferenceSchema)
+          .describe("The citizens who got the reward."),
+      }),
+    )
+    .describe("The completions, the newest first."),
+  completion_count: z.number().int(),
   required_roles: z.array(
     z.strictObject({
       id: z.string(),
@@ -42,7 +56,12 @@ export const taskOutputSchema = z.strictObject({
   has_required_role: z.boolean(),
   can_manage: z.boolean(),
   is_updatable: z.boolean(),
-  repeatable: z.number().int(),
+  repeatable: z
+    .number()
+    .int()
+    .describe(
+      "How often the task can be completed in total. The task stays open until completion_count reaches it.",
+    ),
   hidden_for_other_roles: z.boolean(),
   assignment_limit: z.number().int().nullable(),
 });

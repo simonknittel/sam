@@ -12,7 +12,7 @@ export const getTaskTool = defineTool({
   group: ToolGroup.Tasks,
   title: "Get a task",
   description:
-    "Gives one task with its details: the fields of list_tasks, the completionists, the required roles that the user can see, whether the user has a required role, whether the user can manage the task, whether the task is still open for changes, the repetitions and the assignment limit.",
+    "Gives one task with its details: the fields of list_tasks, the completions with their completionists, the required roles that the user can see, whether the user has a required role, whether the user can manage the task, whether the task is still open for changes, the total of the completions (repeatable) and the assignment limit.",
   annotations: READ_ONLY_TOOL_ANNOTATIONS,
   readAuditEventType: AuditEventType.TASK_READ,
   inputSchema: getTaskInputSchema,
