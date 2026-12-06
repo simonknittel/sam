@@ -19,7 +19,7 @@ The two deployments do not depend on each other. If the Lambda job fails, the ap
 
 The workflow deploys the Lambda functions to the **test** AWS environment. A production AWS account does not exist yet, thus the test environment intentionally also operates as production (see [setup-test-and-production.md](./setup-test-and-production.md)).
 
-The workflow starts automatically each Tuesday at 8am UTC. You can also start it manually through `Actions > Release > Run workflow`.
+Start the workflow manually through `Actions > Release > Run workflow` (see [Releases and rollbacks](#releases-and-rollbacks)).
 
 ### Release numbers
 
@@ -45,7 +45,7 @@ To deploy a new version:
 
 The browser runtime is a part of the app. When a release of the app needs a new version of the relay service (for example a new message of the protocol), deploy the relay service first.
 
-## Ad-hoc releases and rollbacks
+## Releases and rollbacks
 
 Start the Release workflow manually. The `git_ref` input selects the commit that the workflow deploys:
 
@@ -58,5 +58,5 @@ Database migrations are not part of the Release workflow. The [Production databa
 
 By default, the Prisma client names all columns of a model in its queries. Thus a release that knows a column that the database does not have fails on the reads and the writes of that model. Example: with a missing column of `User`, the session callback fails on each request. A missing column of `AuditEvent` gives no error to the user: the audit writer only logs a failed write, thus the audit events are lost.
 
-- **A migration that adds a column or a table:** apply it before the push to `main`. The weekly release deploys the latest commit of `main`, also when nobody starts it. The release that is in production continues to operate if the new column is nullable or has a default value.
+- **A migration that adds a column or a table:** apply it before the release that deploys the change. The release that is in production continues to operate if the new column is nullable or has a default value.
 - **A migration that removes or renames a column or a table:** the release that is in production fails on that model from the moment of the migration. Start the Release workflow immediately after the migration.

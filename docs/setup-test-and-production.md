@@ -34,7 +34,7 @@ Create a database for each environment. The server must have:
 ## 5. Set up AWS
 
 > [!NOTE]
-> A production AWS account does not exist yet. Only `sam-test` is set up, and it intentionally also operates as production: the weekly [Release workflow](./releasing.md) deploys the Lambda functions to the test environment.
+> A production AWS account does not exist yet. Only `sam-test` is set up, and it intentionally also operates as production: the [Release workflow](./releasing.md) deploys the Lambda functions to the test environment.
 
 1. Create the AWS accounts
    1. `sam-test`

@@ -1,9 +1,8 @@
 # Deploys the app (Vercel) and the Lambda functions (AWS) to production.
 #
 # This workflow is the manual gate for production deployments: pushes to main
-# never deploy to production on their own. It runs automatically every Tuesday
-# morning and can be triggered manually for ad-hoc releases and rollbacks
-# (pass an older git ref to roll back).
+# never deploy to production on their own. Start it manually for each release
+# and each rollback (pass an older git ref to roll back).
 #
 # Requirements:
 # - The Vercel project's Production Branch must be set to `production-gate`, a
@@ -15,8 +14,6 @@
 name: Release
 
 on:
-  schedule:
-    - cron: "0 8 * * 2" # 8am UTC on Tuesday
   workflow_dispatch:
     inputs:
       git_ref:
