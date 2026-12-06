@@ -8,15 +8,17 @@ The repository of the desktop companion copies this folder and the [shared test 
 
 | File | Content | Source |
 | - | - | - |
-| `up-message.schema.json` | The JSON Schema of the messages from a runtime to the relay service | `upMessageSchema` of `protocol.ts` in `packages/domain/src/remoteControlProgram/` |
+| `up-message.schema.json` | The JSON Schema of the messages from a runtime to the relay service. See below for `grpc_frames`. | `upMessageSchema` of `protocol.ts` in `packages/domain/src/remoteControlProgram/` |
 | `down-message.schema.json` | The JSON Schema of the messages from the relay service to a runtime | `downMessageSchema` of `protocol.ts` |
 | `protocol.json` | The protocol versions that the relay service accepts, the close codes of the reasons, and which reasons make a runtime connect again | `protocol.ts` |
-| `catalog.json` | The capabilities, the connectors with their versions, the runtime kinds, the limits of the relay service, and the URL scheme of the desktop companion | `catalog.ts` |
+| `catalog.json` | The capabilities, the connectors with their versions, the limits of the frame batches of the gRPC connector, the runtime kinds, the limits of the relay service, and the URL scheme of the desktop companion | `catalog.ts` |
 | `log-entry-patterns.json` | The patterns of the log file: the type, the oldest type of the pattern chain, the marker, the source and the flags of the JavaScript expression, and `takes_time_of_preceding_line` | `logAnalyzerEntries.ts` in `packages/domain/src/logAnalyzer/` |
-| `log-file-header.json` | The rule of the header of a log file (decision 17): the number of the header lines (`line_count`), and for each field of an entry (`game_environment`, `game_build`) the source and the flags of the JavaScript expression of its header line, and the check of its value (`value_source`, `maximum_value_length`). See below for how to apply the rule. | `logFileHeader.ts` |
+| `log-file-header.json` | The rule of the header of a log file (decision 17): the number of the header lines (`line_count`), and for each field of an entry (`game_environment`, `game_build`) the source and the flags of the JavaScript expression of its header line, and the check of its value (`value_source`, `maximum_value_length`). See below for how to apply the rule. Also the check of the game version (`game_version`: `value_source`, `maximum_value_length`), which the gRPC connector applies to `Version` of `build_manifest.id`. | `logFileHeader.ts` |
 | `ip-address-rule.json` | The IP rule (decision 22): the marker, the expressions (`name`, `source`) in the order of their application, the passes of each expression, and the replacement in the syntax of the `regex` crate of Rust. The [shared test data](../remote-control-program-fixtures/README.md#ip-address-marker) tells how to apply the rule. | `ipAddressMarker.ts` |
 | `login.json` | The values of the login of the desktop companion (decision 35) and the path of the route of the connection tokens. The paths are relative to the SAM address. The program adds the port of its listener to `redirect_uri` (RFC 8252 section 7.3). | `desktopCompanionLogin.ts` |
 | `labels.json` | The German labels of the sharing popover: the categories and the types of the log entries in the order of the lists, and the labels of the capabilities and the connectors. They are presentation, not immutable data. | `PATTERNS.tsx` of the Log Analyzer and `catalogTexts.ts` of the sharing popover in the app |
+
+`log-entry-patterns.json` and `labels.json` leave out the retired types (`RETIRED_LOG_ANALYZER_ENTRY_TYPES` in `logAnalyzerEntries.ts`), thus a program does not match or offer them, but `up-message.schema.json` keeps their values for the uploads of older releases.
 
 The JavaScript expressions use the semantics of JavaScript: for example, `\d` and `\w` match only ASCII characters, and `.` does not match a line terminator (`\n`, `\r`, U+2028 and U+2029). A different engine must give the same matches for the shared test data (see `log-files/` of the shared test data).
 
@@ -27,5 +29,13 @@ The header rule gives each entry of a log file the values of the header of the s
 3. A field without such a line is null.
 
 A read in parts gives the same values when it keeps the values of the lines that it read before, and continues with the next header line. The [shared test data](../remote-control-program-fixtures/README.md#log-file-header) contains examples.
+
+From protocol version 4 (see `protocol.json`), the gRPC connector sends the frames of `TelemetryStream` with `grpc_frames` (see [The gRPC connector](../docs/remote-control-program/README.md#the-grpc-connector)). Only protocol version 3 has `state_values`. The limits of `grpc_frames` are the keys of the gRPC connector in `catalog.json`:
+
+- `minimum_upload_interval_milliseconds`: the minimum time between two batches.
+- `maximum_frames_per_batch`: the maximum of frames in one batch.
+- `maximum_frame_bytes`: the maximum of bytes of one frame, before Base64.
+
+`connector_version` is the version of the gRPC connector in `catalog.json`: the relay refuses a batch with a different version. Each frame has the time when the connector received it (`observed_at`), and the message in Base64 without the 5 bytes of the gRPC framing (`bytes`). The frames are in the order of their arrival. The game environment, the build number and the game version of a batch are null when the connector does not know them or when they do not pass their check. A batch without a game version is valid.
 
 All keys are in snake_case. The values of the enums are the values of the TypeScript enums.

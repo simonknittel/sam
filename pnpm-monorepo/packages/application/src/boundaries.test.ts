@@ -71,7 +71,8 @@ test("the package lists only the allowed packages of the monorepo", async () => 
 
 /**
  * The Prisma schema files of the tables of the Remote Control Program: the
- * grants, the runtimes, the watch leases, the states and the feeds
+ * grants, the runtimes, the watch leases, the states, the raw frames and the
+ * feeds. The test finds each model of these files.
  */
 const REMOTE_CONTROL_PROGRAM_SCHEMA_FILES = [
   "remote_control_program.prisma",

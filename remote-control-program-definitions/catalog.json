@@ -11,23 +11,10 @@
       "maximum_raw_line_length": 1000
     },
     {
-      "id": "player_vitals",
-      "version": 2,
+      "id": "player_status",
+      "version": 1,
       "kind": "state",
       "timing": "realtime",
-      "minimum_upload_interval_milliseconds": 2000,
-      "maximum_upload_interval_milliseconds": 15000,
-      "history_interval_milliseconds": 30000,
-      "stale_after_milliseconds": 30000,
-      "sensitivity": "normal"
-    },
-    {
-      "id": "ship_status",
-      "version": 2,
-      "kind": "state",
-      "timing": "realtime",
-      "minimum_upload_interval_milliseconds": 2000,
-      "maximum_upload_interval_milliseconds": 15000,
       "history_interval_milliseconds": 30000,
       "stale_after_milliseconds": 30000,
       "sensitivity": "normal"
@@ -37,8 +24,6 @@
       "version": 1,
       "kind": "state",
       "timing": "realtime",
-      "minimum_upload_interval_milliseconds": 2000,
-      "maximum_upload_interval_milliseconds": 15000,
       "history_interval_milliseconds": 30000,
       "stale_after_milliseconds": 30000,
       "sensitivity": "high"
@@ -54,12 +39,14 @@
     },
     {
       "id": "grpc",
-      "version": 2,
+      "version": 3,
       "capability_ids": [
-        "player_vitals",
-        "ship_status",
+        "player_status",
         "wallet_balance"
-      ]
+      ],
+      "minimum_upload_interval_milliseconds": 1000,
+      "maximum_frames_per_batch": 50,
+      "maximum_frame_bytes": 6144
     }
   ],
   "runtime_kinds": [

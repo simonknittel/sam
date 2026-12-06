@@ -8,7 +8,7 @@ import {
   endRuntimeLease,
   findOwnFeedEntryKeys,
   ForbiddenError,
-  publishStateValues,
+  publishGrpcFrames,
   recordFeedEntryUploadCounts,
   RemoteControlProgramErrorMessage,
   renewRuntimeLease,
@@ -19,22 +19,23 @@ import {
   type Logger,
   type OwnFeedEntryKeys,
   type OwnRuntime,
-  type PublishStateValuesOutput,
+  type PublishGrpcFramesOutput,
   type RuntimeConnection,
 } from "@sam-monorepo/application";
 import {
   AcknowledgementErrorCode,
   AcknowledgementResult,
+  ConnectorId,
   createDownMessage,
   DownMessageType,
   getRefusalReasonOfProtocolVersion,
   isCapabilitySourceAnnounced,
+  isUpMessageTypeOfProtocolVersion,
   parseUpMessage,
   RELAY_CLOSE_CODES,
   RELAY_LIMITS,
   RelayCloseReason,
   RuntimeKind,
-  STATE_VALUES_PROTOCOL_VERSION,
   UpMessageType,
   type AnnounceContent,
   type DownMessage,
@@ -47,7 +48,9 @@ import { MessageLane } from "./messageLane.js";
 import {
   FeedEntryResult,
   getResultOfIgnoredValue,
+  GrpcFrameResult,
   StateValueResult,
+  toMappingVersionAttribute,
   UnexplainedCloseReason,
   UploadResult,
   type RelayMetrics,
@@ -150,6 +153,15 @@ const CONTROL_MESSAGE_RATES = {
 } as const satisfies Record<string, Rate>;
 
 /**
+ * The rate of `state_values` (protocol version 3, deprecated). It is above
+ * the sending rate of a desktop companion of an older release.
+ */
+const DEPRECATED_STATE_VALUES_RATE: Rate = {
+  intervalMilliseconds: 500,
+  burstSize: 2 * RELAY_LIMITS.uploadBurstBatches,
+};
+
+/**
  * A `heartbeat` renews the lease in the database only when the last renewal
  * is older. A correct runtime sends one `heartbeat` each 15 seconds, thus
  * each of its heartbeats renews the lease, and the lease
@@ -231,7 +243,7 @@ const toText = (data: RawData) => {
  *   never delays the `ack` of a `heartbeat`, which the runtime needs within
  *   `RELAY_LIMITS.heartbeatIntervalMilliseconds`.
  * - The data lane: `announce`, `feed_entries`, `feed_entry_keys_request`
- *   and `state_values`, and the hourly upload counts. Thus the relay service
+ *   and `grpc_frames`, and the hourly upload counts. Thus the relay service
  *   checks each upload against the announcement that the runtime sent before
  *   the upload, stores the uploads in the sequence in which the runtime sent
  *   them, and reads the keys after the batches before the request.
@@ -251,6 +263,9 @@ export class RelayConnection {
     CONTROL_MESSAGE_RATES.tokenRenewal,
   );
   readonly #announceRate = createRateLimiter(CONTROL_MESSAGE_RATES.announce);
+  readonly #deprecatedStateValuesRate = createRateLimiter(
+    DEPRECATED_STATE_VALUES_RATE,
+  );
   readonly #feedEntryKeyRequestRate = createRateLimiter({
     intervalMilliseconds: RELAY_LIMITS.feedEntryKeyRequestIntervalMilliseconds,
     burstSize: RELAY_LIMITS.feedEntryKeyRequestBurstSize,
@@ -586,6 +601,14 @@ export class RelayConnection {
     const { message } = result;
     metrics.messages.add(1, { message_type: message.type });
     const now = Date.now();
+    if (
+      this.#protocolVersion !== null &&
+      !isUpMessageTypeOfProtocolVersion(message.type, this.#protocolVersion)
+    ) {
+      this.#refuseMessage(message, AcknowledgementErrorCode.MessageNotValid);
+      this.#recordError();
+      return;
+    }
 
     switch (message.type) {
       case UpMessageType.Hello:
@@ -654,8 +677,20 @@ export class RelayConnection {
           );
         break;
 
+      // The desktop companion of an older release (protocol version 3). The relay service derives the states from `grpc_frames`, thus the values change nothing.
       case UpMessageType.StateValues:
-        if (this.#isStateUploadPermitted(message, now))
+        if (
+          this.#isFromDesktopCompanion(message) &&
+          this.#isWithinRate(
+            this.#deprecatedStateValuesRate.tryTake(now),
+            message,
+          )
+        )
+          this.#acknowledge(message);
+        break;
+
+      case UpMessageType.GrpcFrames:
+        if (this.#isGrpcFrameUploadPermitted(message, now))
           this.#enqueue(this.#dataLane, message, () =>
             withSpan(
               this.#hub.context,
@@ -665,7 +700,7 @@ export class RelayConnection {
                   RUNTIME_ID_SPAN_ATTRIBUTE,
                   this.#requireRuntime().runtimeId,
                 );
-                await this.#publishStateValues(message);
+                await this.#publishGrpcFrames(message);
               },
             ),
           );
@@ -715,14 +750,12 @@ export class RelayConnection {
     const runtime = this.#requireRuntime();
     const batch = message.content;
 
-    const isWithinRate = rateLimits.tryTakeUploads(
-      [
-        {
-          ownerCitizenId: runtime.citizenId,
-          runtimeId: runtime.runtimeId,
-          capabilityId: batch.capability_id,
-        },
-      ],
+    const isWithinRate = rateLimits.tryTakeUpload(
+      {
+        ownerCitizenId: runtime.citizenId,
+        runtimeId: runtime.runtimeId,
+        source: batch.capability_id,
+      },
       now,
     );
     if (!this.#isWithinRate(isWithinRate, message)) return false;
@@ -737,36 +770,39 @@ export class RelayConnection {
     return false;
   }
 
-  /**
-   * `state_values` comes with protocol version 3, and only the desktop
-   * companion has a connector of states (the gRPC connector). Then the rate
-   * of each capability of the message applies.
-   */
-  #isStateUploadPermitted(
-    message: UpMessageOfType<UpMessageType.StateValues>,
+  /** Only the desktop companion has the gRPC connector */
+  #isFromDesktopCompanion(
+    message: UpMessageOfType<
+      UpMessageType.StateValues | UpMessageType.GrpcFrames
+    >,
+  ) {
+    if (this.#requireRuntime().runtimeKind === RuntimeKind.desktop_companion)
+      return true;
+
+    this.#refuseMessage(message, AcknowledgementErrorCode.MessageNotValid);
+    this.#recordError();
+    return false;
+  }
+
+  /** The rate of the frame batches of the runtime */
+  #isGrpcFrameUploadPermitted(
+    message: UpMessageOfType<UpMessageType.GrpcFrames>,
     now: number,
   ) {
     const runtime = this.#requireRuntime();
-    if (
-      this.#protocolVersion === null ||
-      this.#protocolVersion < STATE_VALUES_PROTOCOL_VERSION ||
-      runtime.runtimeKind !== RuntimeKind.desktop_companion
-    ) {
-      this.#refuseMessage(message, AcknowledgementErrorCode.MessageNotValid);
-      this.#recordError();
-      return false;
-    }
-
-    return this.#isWithinRate(
-      this.#hub.rateLimits.tryTakeUploads(
-        message.content.values.map((value) => ({
-          ownerCitizenId: runtime.citizenId,
-          runtimeId: runtime.runtimeId,
-          capabilityId: value.capability_id,
-        })),
-        now,
-      ),
-      message,
+    return (
+      this.#isFromDesktopCompanion(message) &&
+      this.#isWithinRate(
+        this.#hub.rateLimits.tryTakeUpload(
+          {
+            ownerCitizenId: runtime.citizenId,
+            runtimeId: runtime.runtimeId,
+            source: ConnectorId.Grpc,
+          },
+          now,
+        ),
+        message,
+      )
     );
   }
 
@@ -923,12 +959,9 @@ export class RelayConnection {
   }
 
   /** The use case checks the announcement, the catalog and the schema */
-  async #publishStateValues(
-    message: UpMessageOfType<UpMessageType.StateValues>,
-  ) {
+  async #publishGrpcFrames(message: UpMessageOfType<UpMessageType.GrpcFrames>) {
     const { context, metrics, stateDelivery } = this.#hub;
     const runtime = this.#requireRuntime();
-    const { values } = message.content;
 
     const startedAt = performance.now();
     const recordDuration = (result: UploadResult) =>
@@ -936,20 +969,10 @@ export class RelayConnection {
         (performance.now() - startedAt) / MILLISECONDS_PER_SECOND,
         { result },
       );
-    const countValues = (
-      capabilityIds: readonly string[],
-      result: StateValueResult,
-    ) => {
-      for (const capabilityId of capabilityIds)
-        metrics.uploadedStateValues.add(1, {
-          capability_id: capabilityId,
-          result,
-        });
-    };
 
-    let output: PublishStateValuesOutput;
+    let output: PublishGrpcFramesOutput;
     try {
-      output = await publishStateValues(context, runtime.actor, {
+      output = await publishGrpcFrames(context, runtime.actor, {
         runtime_id: runtime.runtimeId,
         announcement: this.#announcement,
         content: message.content,
@@ -962,10 +985,6 @@ export class RelayConnection {
 
     if (output.result === AcknowledgementResult.Refused) {
       recordDuration(UploadResult.Refused);
-      countValues(
-        values.map((value) => value.capability_id),
-        StateValueResult.Refused,
-      );
       this.#refuseMessage(message, output.errorCode);
       if (output.errorCode === AcknowledgementErrorCode.MessageNotValid)
         this.#recordError();
@@ -973,21 +992,48 @@ export class RelayConnection {
     }
 
     recordDuration(UploadResult.Accepted);
-    countValues(
-      output.states.map((state) => state.capability_id),
-      StateValueResult.Stored,
-    );
+    const { frames } = output;
+    const mappingVersion = toMappingVersionAttribute(frames.mappingVersion);
+    const isMapped = frames.mappingVersion !== null;
+    for (const [result, count] of [
+      [
+        GrpcFrameResult.Decoded,
+        isMapped ? frames.frameCount - frames.notDecodedFrameCount : 0,
+      ],
+      [GrpcFrameResult.NotDecoded, frames.notDecodedFrameCount],
+      [GrpcFrameResult.WithoutMapping, isMapped ? 0 : frames.frameCount],
+    ] as const)
+      if (count > 0)
+        metrics.uploadedGrpcFrames.add(count, {
+          mapping_version: mappingVersion,
+          result,
+        });
+    for (const { capabilityId, field } of frames.refusedFields)
+      metrics.refusedStateFields.add(1, {
+        capability_id: capabilityId,
+        field,
+        mapping_version: mappingVersion,
+      });
+    for (const state of output.states)
+      metrics.uploadedStateValues.add(1, {
+        capability_id: state.capability_id,
+        result: StateValueResult.Stored,
+      });
     for (const { capabilityId, reason } of output.ignoredValues)
-      countValues([capabilityId], getResultOfIgnoredValue(reason));
+      metrics.uploadedStateValues.add(1, {
+        capability_id: capabilityId,
+        result: getResultOfIgnoredValue(reason),
+      });
     for (const capabilityId of output.historyCapabilityIds)
       metrics.stateHistoryRows.add(1, { capability_id: capabilityId });
 
     this.#acknowledge(message);
     // Also after a close in the meantime: the states are stored
-    stateDelivery.deliver({
-      ownerCitizenId: runtime.citizenId,
-      states: output.states,
-    });
+    if (output.states.length > 0)
+      stateDelivery.deliver({
+        ownerCitizenId: runtime.citizenId,
+        states: output.states,
+      });
   }
 
   /**

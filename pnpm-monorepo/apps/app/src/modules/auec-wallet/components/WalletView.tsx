@@ -12,7 +12,7 @@ import {
   type AuecWalletRangePreset,
 } from "@sam-monorepo/domain";
 import { useQueryStates } from "nuqs";
-import { useEffect, useEffectEvent, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   findListedOwner,
   getOwnerAccess,
@@ -74,8 +74,8 @@ interface Props {
 
 /**
  * The toolbar, the balance and the log list of the selected citizen. It
- * reads when it opens, when the selection changes, when the tab becomes
- * visible again and on the button. It has no realtime updates.
+ * reads when it opens, when the selection changes and on the button. It has
+ * no realtime updates.
  */
 export const WalletView = ({ owners, patches }: Props) => {
   const [searchParams, setSearchParams] = useQueryStates(walletSearchParams);
@@ -155,18 +155,6 @@ export const WalletView = ({ owners, patches }: Props) => {
       void utils.auecWallet.readLogEntries.invalidate();
     }
   };
-
-  const refreshWhenVisible = useEffectEvent(() => {
-    if (document.visibilityState === "visible") refresh();
-  });
-
-  useEffect(() => {
-    const handleVisibilityChange = () => refreshWhenVisible();
-    document.addEventListener("visibilitychange", handleVisibilityChange);
-
-    return () =>
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
-  }, []);
 
   const renderBalance = (ownerName: string, access: OwnerAccess) => {
     if (gameEnvironmentsQuery.isPending)

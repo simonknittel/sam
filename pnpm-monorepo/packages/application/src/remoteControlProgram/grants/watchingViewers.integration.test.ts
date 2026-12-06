@@ -186,7 +186,7 @@ test("renews the leases of all capabilities of a consumer with one update, and n
   const consumerId = crypto.randomUUID();
   const input = {
     consumerId,
-    capabilityIds: [CapabilityId.PlayerVitals, CapabilityId.ShipStatus],
+    capabilityIds: [CapabilityId.PlayerStatus],
     ownerCitizenIds: ["owner1", "owner2"],
   };
   const findLeases = () =>
@@ -200,7 +200,7 @@ test("renews the leases of all capabilities of a consumer with one update, and n
     renewWatchLeases(createTestApplicationContext().context, viewer, input),
   ).resolves.toEqual({
     consumerId,
-    capabilityIds: [CapabilityId.PlayerVitals, CapabilityId.ShipStatus],
+    capabilityIds: [CapabilityId.PlayerStatus],
     ownerCitizenIds: ["owner1", "owner2"],
     expiresAt: LEASE_EXPIRY,
     renewalIntervalMilliseconds: WATCH_LEASE_RENEWAL_INTERVAL_MILLISECONDS,
@@ -211,7 +211,7 @@ test("renews the leases of all capabilities of a consumer with one update, and n
   const expiredLease = await prisma.remoteControlProgramWatchLease.create({
     data: {
       viewerId: citizen.id,
-      capabilityId: CapabilityId.PlayerVitals,
+      capabilityId: CapabilityId.PlayerStatus,
       consumerId: crypto.randomUUID(),
       expiresAt: TEST_NOW,
     },
@@ -226,7 +226,7 @@ test("renews the leases of all capabilities of a consumer with one update, and n
     oneMinuteLater.getTime() + WATCH_LEASE_MILLISECONDS,
   );
 
-  // Fewer owners: the update renews both leases
+  // Fewer owners: the update renews the lease
   await expect(
     renewWatchLeases(laterContext, viewer, {
       ...input,
@@ -254,15 +254,13 @@ test("renews the leases of all capabilities of a consumer with one update, and n
     }),
   ).resolves.toMatchObject({ isContinuous: false, expiresAt: laterExpiry });
   await expect(findLeases()).resolves.toEqual(
-    [
-      CapabilityId.PlayerVitals,
-      CapabilityId.ShipStatus,
-      CapabilityId.WalletBalance,
-    ].map((capabilityId) => ({
-      capabilityId,
-      ownerIds: ["owner1", "owner2"],
-      expiresAt: laterExpiry,
-    })),
+    [CapabilityId.PlayerStatus, CapabilityId.WalletBalance].map(
+      (capabilityId) => ({
+        capabilityId,
+        ownerIds: ["owner1", "owner2"],
+        expiresAt: laterExpiry,
+      }),
+    ),
   );
   await expect(
     prisma.remoteControlProgramWatchLease.count({
@@ -414,7 +412,7 @@ test("gives the viewers of a state with one lease for each capability, without a
   const statePermissions = ["login;manage", "remoteControlProgram;use"];
   const viewer = await createClearedCitizen("viewer", statePermissions);
   await createShareGrantRow(owner.id, EVERYONE_GRANTEE, undefined, [
-    CapabilityId.PlayerVitals,
+    CapabilityId.PlayerStatus,
   ]);
   const { context } = createTestApplicationContext();
   const viewerActor = createTestActor({
@@ -425,8 +423,8 @@ test("gives the viewers of a state with one lease for each capability, without a
   const consumerId = crypto.randomUUID();
 
   for (const capabilityId of [
-    CapabilityId.PlayerVitals,
-    CapabilityId.ShipStatus,
+    CapabilityId.PlayerStatus,
+    CapabilityId.WalletBalance,
   ])
     await renewWatchLease(context, viewerActor, {
       consumer_id: consumerId,
@@ -449,20 +447,18 @@ test("gives the viewers of a state with one lease for each capability, without a
       ),
     );
 
-  // The grant gives only `player_vitals`
+  // The grant gives only `player_status`
   expect(await findViewerIdsOfStates()).toEqual({
-    [CapabilityId.PlayerVitals]: [viewer.id],
-    [CapabilityId.ShipStatus]: [],
+    [CapabilityId.PlayerStatus]: [viewer.id],
     [CapabilityId.WalletBalance]: [],
   });
 
   await endWatchLease(context, viewerActor, {
     consumer_id: consumerId,
-    capability_id: CapabilityId.PlayerVitals,
+    capability_id: CapabilityId.PlayerStatus,
   });
   expect(await findViewerIdsOfStates()).toEqual({
-    [CapabilityId.PlayerVitals]: [],
-    [CapabilityId.ShipStatus]: [],
+    [CapabilityId.PlayerStatus]: [],
     [CapabilityId.WalletBalance]: [],
   });
 });

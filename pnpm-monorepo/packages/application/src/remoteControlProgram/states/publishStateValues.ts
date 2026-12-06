@@ -1,55 +1,40 @@
+import type { Prisma } from "@sam-monorepo/database/client";
 import {
-  AcknowledgementErrorCode,
-  AcknowledgementResult,
-  announceContentSchema,
   CAPABILITY_CATALOG,
-  CONNECTOR_CATALOG,
-  isCapabilitySourceAnnounced,
-  runtimeIdSchema,
-  stateValuesContentSchema,
+  type ConnectorId,
   type CurrentState,
   type StateCapabilityId,
-  type StateValuesContent,
+  type StateValue,
 } from "@sam-monorepo/domain";
-import * as z from "zod";
-import type { Actor } from "../../actor.js";
 import type { ApplicationContext } from "../../context.js";
-import { ForbiddenError } from "../../errors.js";
-import { withSpan } from "../../withSpan.js";
-import { RemoteControlProgramErrorMessage } from "../access/remoteControlProgramErrors.js";
-import { requireRemoteControlProgramUse } from "../access/remoteControlProgramPermissions.js";
-import { createStateHistoryRow } from "./stateHistory.js";
+import {
+  createStateHistoryRow,
+  type StateHistoryContext,
+} from "./stateHistory.js";
 import {
   loadStateUploadTimes,
-  StateUploadMemory,
+  type StateUploadMemory,
   type StateUploadWrite,
 } from "./stateUploadMemory.js";
 
-export const publishStateValuesInputSchema = z.object({
-  /** The runtime of the connection (`RuntimeConnection.runtimeId`) */
-  runtime_id: runtimeIdSchema,
-  /** The last announcement of the connection. Null before the first `announce`. */
-  announcement: announceContentSchema.nullable(),
-  /** The content of one `state_values` message */
-  content: stateValuesContentSchema,
-});
-
-export type PublishStateValuesInput = z.output<
-  typeof publishStateValuesInputSchema
+/** The context of all values of one upload (principle 13) */
+export type StateValueContext = Pick<
+  StateHistoryContext,
+  "connectorVersion" | "mappingVersion" | "gameEnvironment" | "gameBuild"
 >;
 
-/**
- * The error codes of the `ack` of a refused message. `message_not_valid`:
- * the content does not match the schema of the catalog, the connector does
- * not supply a capability, or the relay does not know the version of the
- * connector. `capability_not_announced`: the announcement does not contain
- * the connector or a capability with their versions.
- */
-export type StateValuesRefusal =
-  | AcknowledgementErrorCode.MessageNotValid
-  | AcknowledgementErrorCode.CapabilityNotAnnounced;
+/** A value that the relay derived from an upload */
+export interface DerivedStateValue {
+  readonly stateValue: StateValue;
+  /**
+   * The time of the observation, in the range from the shortest stale time
+   * of all states to the arrival (see `getObservedAt()` of
+   * `publishGrpcFrames.ts`)
+   */
+  readonly observedAt: Date;
+}
 
-/** Why the relay ignored a value of an accepted message */
+/** Why the relay did not accept a value into the current state */
 export enum IgnoredStateValueReason {
   /**
    * The current state of the runtime has the same or a newer observation,
@@ -63,84 +48,36 @@ export interface IgnoredStateValue {
   readonly reason: IgnoredStateValueReason;
 }
 
-export type PublishStateValuesOutput =
-  | {
-      readonly result: AcknowledgementResult.Accepted;
-      /** The new current states, for the delivery to the viewers */
-      readonly states: CurrentState[];
-      /** The capabilities whose value also went into the history */
-      readonly historyCapabilityIds: StateCapabilityId[];
-      /** The values that changed nothing */
-      readonly ignoredValues: IgnoredStateValue[];
-    }
-  | {
-      readonly result: AcknowledgementResult.Refused;
-      readonly errorCode: StateValuesRefusal;
-    };
+export interface PublishedStateValues {
+  /** The new current states, for the delivery to the viewers */
+  readonly states: CurrentState[];
+  /** The capabilities whose value also went into the history */
+  readonly historyCapabilityIds: StateCapabilityId[];
+  /** The values that changed nothing */
+  readonly ignoredValues: IgnoredStateValue[];
+}
 
-/** Null when the catalog and the announcement accept all values */
-const findContentProblem = (
-  content: StateValuesContent,
-  announcement: PublishStateValuesInput["announcement"],
-): StateValuesRefusal | null => {
-  const connector = CONNECTOR_CATALOG[content.connector_id];
-  if (
-    content.connector_version > connector.version ||
-    content.values.some(
-      (value) => !connector.capabilityIds.includes(value.capability_id),
-    )
-  )
-    return AcknowledgementErrorCode.MessageNotValid;
-
-  const isAnnounced = content.values.every(
-    (value) =>
-      announcement !== null &&
-      isCapabilitySourceAnnounced(announcement, {
-        connector_id: content.connector_id,
-        connector_version: content.connector_version,
-        capability_id: value.capability_id,
-        capability_version: value.capability_version,
-      }),
-  );
-  return isAnnounced ? null : AcknowledgementErrorCode.CapabilityNotAnnounced;
-};
+export interface PublishStateValuesInput {
+  readonly ownerId: string;
+  readonly runtimeId: string;
+  readonly connectorId: ConnectorId;
+  readonly valueContext: StateValueContext;
+  /** A maximum of one value for each capability */
+  readonly values: readonly DerivedStateValue[];
+  /** The time of the arrival of the upload */
+  readonly now: Date;
+  readonly memory: StateUploadMemory;
+  /**
+   * More writes of the same upload, for example the raw frame. They commit
+   * together with the values.
+   */
+  readonly additionalWrites?: readonly Prisma.PrismaPromise<unknown>[];
+}
 
 /**
- * The desktop companion sends each value within seconds of its observation.
- * A time in the future or older than the stale time thus comes from a wrong
- * clock of the machine. The time goes into the range from the stale time to
- * the arrival: a machine with a late clock still uploads its states, and the
- * history gets no old time. A time in the range does not move, thus a resend
- * of the same or an older value is still outdated. Only with a wrong clock, a
- * resend gets a newer moved time, and the relay accepts it again.
- */
-const getObservedAt = (
-  reportedObservedAt: Date,
-  now: Date,
-  staleAfterMilliseconds: number,
-) =>
-  new Date(
-    Math.min(
-      now.getTime(),
-      Math.max(
-        reportedObservedAt.getTime(),
-        now.getTime() - staleAfterMilliseconds,
-      ),
-    ),
-  );
-
-const refuse = (errorCode: StateValuesRefusal): PublishStateValuesOutput => ({
-  result: AcknowledgementResult.Refused,
-  errorCode,
-});
-
-/**
- * Stores the values of one `state_values` message of a runtime of the actor
- * (the owner): the relay service calls it with the actor of the
- * `RuntimeConnection`. It checks the permission, the schema of the catalog,
- * the connector, the announcement and the Unleash flag. The relay service
- * applies the rate limit of each capability and the runtime kind before the
- * call.
+ * The pipeline of the states: stores the values that the relay derived from
+ * an upload of one runtime of the owner (`publishGrpcFrames()`). The caller
+ * checks the permission, the Unleash flag and the upload.
  *
  * Each value replaces the current state of the owner, the capability, the
  * connector and the runtime. A value also goes into the history when
@@ -151,201 +88,144 @@ const refuse = (errorCode: StateValuesRefusal): PublishStateValuesOutput => ({
  * A value changes nothing (`IgnoredStateValueReason`) when its observation
  * is not newer than the observation of the current state of the runtime (for
  * example a resend after a lost `ack`). Thus a resend does not change the
- * time of the arrival of an old value. The keep-alive of an unchanged value
- * has a new observation. The message is still accepted: one `ack` cannot
- * refuse one value of a message.
+ * time of the arrival of an old value.
  *
- * The times of the current states come from `context.stateUploadMemory`.
- * Without the memory, and for the times that the memory does not have (for
- * example after a restart), the use case reads them from the database.
- *
- * The time of the arrival is `context.now()`, the time of the relay. It also
- * applies to the history interval and to the stale time. A time of the
- * observation after it becomes the time of the arrival, and a time older than
- * the stale time of the capability becomes the oldest time within the stale
- * time (see "Time" of `docs/remote-control-program/README.md`).
- *
- * The relay service parses the message with the schema of the protocol
- * before the call. The use case validates the content again, thus each
- * caller applies the rule of the catalog. The logs get no values.
- *
- * @throws ForbiddenError without `remoteControlProgram;use` or a citizen
- * (the relay service closes with `access_denied`), or when the switch of the
- * full Remote Control Program is off
- * (`RemoteControlProgramErrorMessage.ProgramTurnedOff`, the relay service
- * closes with `program_turned_off`)
- * @returns the `ack` of the message: accepted with the new current states,
- * or refused with the error code
+ * The times of the current states come from the memory. For the times that
+ * the memory does not have (for example after a restart), the pipeline reads
+ * them from the database. The history interval uses the time of the arrival.
+ * The logs get no values.
  */
-export const publishStateValues = (
+export const publishStateValues = async (
   context: ApplicationContext,
-  actor: Actor,
-  input: PublishStateValuesInput,
-): Promise<PublishStateValuesOutput> =>
-  withSpan(context, "publishStateValues", async (span) => {
-    const citizen = requireRemoteControlProgramUse(actor);
+  {
+    ownerId,
+    runtimeId,
+    connectorId,
+    valueContext,
+    values,
+    now,
+    memory,
+    additionalWrites = [],
+  }: PublishStateValuesInput,
+): Promise<PublishedStateValues> => {
+  const toKey = (capabilityId: StateCapabilityId) => ({
+    ownerId,
+    connectorId,
+    capabilityId,
+    runtimeId,
+  });
+  const timesByCapabilityId = await loadStateUploadTimes(context, memory, {
+    ownerId,
+    connectorId,
+    runtimeId,
+    capabilityIds: values.map((value) => value.stateValue.capability_id),
+  });
 
-    const parsedContent = stateValuesContentSchema.safeParse(input.content);
-    if (!parsedContent.success)
-      return refuse(AcknowledgementErrorCode.MessageNotValid);
-    const content = parsedContent.data;
-    span.setAttribute(
-      "remote_control_program.capability_ids",
-      content.values.map((value) => value.capability_id),
-    );
-
-    const contentProblem = findContentProblem(content, input.announcement);
-    if (contentProblem) return refuse(contentProblem);
-
-    if (await context.isRemoteControlProgramTurnedOff())
-      throw new ForbiddenError(
-        RemoteControlProgramErrorMessage.ProgramTurnedOff,
-      );
-
-    const now = context.now();
-    const ignoredValues: IgnoredStateValue[] = [];
-
-    const observedValues = content.values.map((stateValue) => ({
-      stateValue,
-      observedAt: getObservedAt(
-        new Date(stateValue.observed_at),
-        now,
-        CAPABILITY_CATALOG[stateValue.capability_id].staleAfterMilliseconds,
-      ),
-    }));
-
-    const memory = context.stateUploadMemory ?? new StateUploadMemory();
-    const toKey = (capabilityId: StateCapabilityId) => ({
-      ownerId: citizen.id,
-      connectorId: content.connector_id,
-      capabilityId,
-      runtimeId: input.runtime_id,
-    });
-    const timesByCapabilityId = await loadStateUploadTimes(context, memory, {
-      ownerId: citizen.id,
-      connectorId: content.connector_id,
-      runtimeId: input.runtime_id,
-      capabilityIds: observedValues.map(
-        ({ stateValue }) => stateValue.capability_id,
-      ),
-    });
-
-    const states: CurrentState[] = [];
-    const historyCapabilityIds: StateCapabilityId[] = [];
-    const memoryWrites: {
-      readonly capabilityId: StateCapabilityId;
-      readonly write: StateUploadWrite;
-    }[] = [];
-    const writes = observedValues.flatMap(({ stateValue, observedAt }) => {
-      const { capability_id: capabilityId } = stateValue;
-      const times = timesByCapabilityId.get(capabilityId);
-      const ownObservedAt = times?.observedAt ?? null;
-      if (
-        ownObservedAt !== null &&
-        ownObservedAt.getTime() >= observedAt.getTime()
-      ) {
-        ignoredValues.push({
-          capabilityId,
-          reason: IgnoredStateValueReason.Outdated,
-        });
-        return [];
-      }
-
-      const lastHistoryRecordedAt = times?.historyRecordedAt ?? null;
-      const isHistoryDue =
-        lastHistoryRecordedAt === null ||
-        now.getTime() - lastHistoryRecordedAt.getTime() >=
-          CAPABILITY_CATALOG[capabilityId].historyIntervalMilliseconds;
-
-      const rowContext = {
-        connectorVersion: content.connector_version,
-        capabilityVersion: stateValue.capability_version,
-        value: stateValue.value,
-        gameEnvironment: stateValue.game_environment,
-        gameBuild: stateValue.game_build,
-        observedAt,
-        receivedAt: now,
-      };
-      const currentStateWrite =
-        context.prisma.remoteControlProgramCurrentState.upsert({
-          where: {
-            ownerId_capabilityId_connectorId_runtimeId: {
-              ownerId: citizen.id,
-              capabilityId,
-              connectorId: content.connector_id,
-              runtimeId: input.runtime_id,
-            },
-          },
-          create: {
-            ownerId: citizen.id,
-            capabilityId,
-            connectorId: content.connector_id,
-            runtimeId: input.runtime_id,
-            ...rowContext,
-            historyRecordedAt: isHistoryDue ? now : null,
-          },
-          update: {
-            ...rowContext,
-            ...(isHistoryDue && { historyRecordedAt: now }),
-          },
-          select: { id: true },
-        });
-
-      states.push({
-        ...stateValue,
-        observed_at: observedAt.toISOString(),
-        owner_id: citizen.id,
-        connector_id: content.connector_id,
-        received_at: now.toISOString(),
-      });
-      memoryWrites.push({
+  const states: CurrentState[] = [];
+  const historyCapabilityIds: StateCapabilityId[] = [];
+  const ignoredValues: IgnoredStateValue[] = [];
+  const memoryWrites: {
+    readonly capabilityId: StateCapabilityId;
+    readonly write: StateUploadWrite;
+  }[] = [];
+  const writes = values.flatMap(({ stateValue, observedAt }) => {
+    const { capability_id: capabilityId } = stateValue;
+    const times = timesByCapabilityId.get(capabilityId);
+    const ownObservedAt = times?.observedAt ?? null;
+    if (
+      ownObservedAt !== null &&
+      ownObservedAt.getTime() >= observedAt.getTime()
+    ) {
+      ignoredValues.push({
         capabilityId,
-        write: {
-          observedAt,
+        reason: IgnoredStateValueReason.Outdated,
+      });
+      return [];
+    }
+
+    const lastHistoryRecordedAt = times?.historyRecordedAt ?? null;
+    const isHistoryDue =
+      lastHistoryRecordedAt === null ||
+      now.getTime() - lastHistoryRecordedAt.getTime() >=
+        CAPABILITY_CATALOG[capabilityId].historyIntervalMilliseconds;
+
+    const rowContext = {
+      ...valueContext,
+      capabilityVersion: stateValue.capability_version,
+      value: stateValue.value,
+      observedAt,
+      receivedAt: now,
+    };
+    const currentStateWrite =
+      context.prisma.remoteControlProgramCurrentState.upsert({
+        where: {
+          ownerId_capabilityId_connectorId_runtimeId: {
+            ownerId,
+            capabilityId,
+            connectorId,
+            runtimeId,
+          },
+        },
+        create: {
+          ownerId,
+          capabilityId,
+          connectorId,
+          runtimeId,
+          ...rowContext,
           historyRecordedAt: isHistoryDue ? now : null,
         },
+        update: {
+          ...rowContext,
+          ...(isHistoryDue && { historyRecordedAt: now }),
+        },
+        select: { id: true },
       });
-      if (!isHistoryDue) return [currentStateWrite];
 
-      historyCapabilityIds.push(capabilityId);
-      return [
-        currentStateWrite,
-        createStateHistoryRow(context.prisma, stateValue, {
-          ownerId: citizen.id,
-          runtimeId: input.runtime_id,
-          connectorId: content.connector_id,
-          connectorVersion: content.connector_version,
-          gameEnvironment: stateValue.game_environment,
-          gameBuild: stateValue.game_build,
-          observedAt,
-          receivedAt: now,
-        }),
-      ];
+    states.push({
+      ...stateValue,
+      observed_at: observedAt.toISOString(),
+      game_environment: valueContext.gameEnvironment,
+      game_build: valueContext.gameBuild,
+      owner_id: ownerId,
+      connector_id: connectorId,
+      received_at: now.toISOString(),
     });
-
-    if (writes.length > 0) {
-      // The current state and its history row commit together. Thus after a failed write, the resend of the runtime finds the same history interval.
-      try {
-        await context.prisma.$transaction(writes);
-      } catch (error) {
-        for (const { capabilityId } of memoryWrites)
-          memory.forget(toKey(capabilityId));
-        throw error;
-      }
-      for (const { capabilityId, write } of memoryWrites)
-        memory.recordWrite(toKey(capabilityId), write);
-    }
-    span.setAttributes({
-      "remote_control_program.history_row_count": historyCapabilityIds.length,
-      "remote_control_program.ignored_value_reasons": ignoredValues.map(
-        (ignoredValue) => ignoredValue.reason,
-      ),
+    memoryWrites.push({
+      capabilityId,
+      write: {
+        observedAt,
+        historyRecordedAt: isHistoryDue ? now : null,
+      },
     });
+    if (!isHistoryDue) return [currentStateWrite];
 
-    return {
-      result: AcknowledgementResult.Accepted,
-      states,
-      historyCapabilityIds,
-      ignoredValues,
-    };
+    historyCapabilityIds.push(capabilityId);
+    return [
+      currentStateWrite,
+      createStateHistoryRow(context.prisma, stateValue, {
+        ...valueContext,
+        ownerId,
+        runtimeId,
+        connectorId,
+        observedAt,
+        receivedAt: now,
+      }),
+    ];
   });
+
+  const allWrites = [...writes, ...additionalWrites];
+  if (allWrites.length > 0) {
+    // The current state and its history row commit together. Thus after a failed write, the resend of the runtime finds the same history interval.
+    try {
+      await context.prisma.$transaction(allWrites);
+    } catch (error) {
+      for (const { capabilityId } of memoryWrites)
+        memory.forget(toKey(capabilityId));
+      throw error;
+    }
+    for (const { capabilityId, write } of memoryWrites)
+      memory.recordWrite(toKey(capabilityId), write);
+  }
+
+  return { states, historyCapabilityIds, ignoredValues };
+};

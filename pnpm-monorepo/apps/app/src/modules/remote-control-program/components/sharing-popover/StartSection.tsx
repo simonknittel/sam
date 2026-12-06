@@ -1,7 +1,8 @@
 "use client";
 
+import { Link } from "@/modules/common/components/Link";
 import type { ReactNode } from "react";
-import { FaCheck } from "react-icons/fa6";
+import { FaCheck, FaXmark } from "react-icons/fa6";
 import {
   GRANT_KINDS_TEXT,
   HISTORY_UPLOADED_DATA_TEXT,
@@ -29,7 +30,8 @@ interface Part {
 }
 
 interface ConsumerPart extends Part {
-  readonly isAvailable: boolean;
+  readonly href: string;
+  readonly isBeta: boolean;
 }
 
 interface RuntimePart {
@@ -40,7 +42,7 @@ interface RuntimePart {
 
 enum ConnectorSupport {
   Available = "available",
-  Planned = "planned",
+  Beta = "beta",
   NotPossible = "not_possible",
 }
 
@@ -67,15 +69,16 @@ const CONNECTORS: readonly ConnectorPart[] = [
     description: "Liest die Log-Dateien von Star Citizen",
     support: {
       [SharingPopoverRuntimeTab.Browser]: ConnectorSupport.Available,
-      [SharingPopoverRuntimeTab.DesktopCompanion]: ConnectorSupport.Planned,
+      [SharingPopoverRuntimeTab.DesktopCompanion]: ConnectorSupport.Beta,
     },
   },
   {
     name: "gRPC",
-    description: "Liest Live-Daten wie Health direkt aus dem laufenden Spiel",
+    description:
+      "Liest Live-Daten wie Gesundheit direkt aus dem laufenden Spiel",
     support: {
       [SharingPopoverRuntimeTab.Browser]: ConnectorSupport.NotPossible,
-      [SharingPopoverRuntimeTab.DesktopCompanion]: ConnectorSupport.Planned,
+      [SharingPopoverRuntimeTab.DesktopCompanion]: ConnectorSupport.Beta,
     },
   },
 ];
@@ -84,17 +87,20 @@ const CONSUMERS: readonly ConsumerPart[] = [
   {
     name: "Log Analyzer",
     description: "zeigt die Game Logs",
-    isAvailable: true,
+    href: "/app/tools/log-analyzer",
+    isBeta: false,
   },
   {
     name: "aUEC Wallet",
     description: "zeigt den Verlauf des Kontostands",
-    isAvailable: true,
+    href: "/app/auec-wallet",
+    isBeta: false,
   },
   {
     name: "Event-Aufstellung",
     description: "zeigt den Live-Status der Teilnehmer",
-    isAvailable: false,
+    href: "/app/events",
+    isBeta: true,
   },
 ];
 
@@ -262,27 +268,32 @@ const SupportLabel = ({ support }: SupportLabelProps) => {
   switch (support) {
     case ConnectorSupport.Available:
       return (
-        <>
+        <span className="flex items-center gap-1 text-xs text-neutral-300">
           <FaCheck aria-hidden className="text-green-500" />
-          <span className="sr-only">Verfügbar</span>
-        </>
+          Unterstützt
+        </span>
       );
 
-    case ConnectorSupport.Planned:
-      return <PlannedBadge />;
+    case ConnectorSupport.Beta:
+      return <BetaBadge />;
 
     case ConnectorSupport.NotPossible:
-      return <span className="text-xs text-neutral-500">Nicht möglich</span>;
+      return (
+        <span className="flex items-center gap-1 text-xs text-neutral-500">
+          <FaXmark aria-hidden className="text-red-500" />
+          Nicht möglich
+        </span>
+      );
 
     default:
       throw new Error(`Unknown support: ${support satisfies never}`);
   }
 };
 
-const PlannedBadge = () => {
+const BetaBadge = () => {
   return (
     <span className="rounded-secondary bg-white/10 px-1.5 text-xs text-neutral-300">
-      geplant
+      Aktuell in Beta
     </span>
   );
 };
@@ -296,8 +307,13 @@ const ConsumerList = ({ consumers }: ConsumerListProps) => {
     <ul className="flex list-disc flex-col gap-1 pl-5">
       {consumers.map((consumer) => (
         <li key={consumer.name}>
-          <span className="text-neutral-200">{consumer.name}</span>:{" "}
-          {consumer.description} {!consumer.isAvailable && <PlannedBadge />}
+          <Link
+            href={consumer.href}
+            className="text-interaction-500 hover:underline focus-visible:underline active:text-interaction-300"
+          >
+            {consumer.name}
+          </Link>
+          : {consumer.description} {consumer.isBeta && <BetaBadge />}
         </li>
       ))}
     </ul>

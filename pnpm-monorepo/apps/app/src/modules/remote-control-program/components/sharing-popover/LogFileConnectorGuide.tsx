@@ -8,8 +8,17 @@ import {
   SharingPopoverTopicList,
 } from "./SharingPopoverTopic";
 
+interface Props {
+  readonly onShowTypes: () => void;
+  /** Null while the part is not in the page */
+  readonly onShowOlderEntries: (() => void) | null;
+}
+
 /** How the owner uses the log file connector */
-export const LogFileConnectorGuide = () => {
+export const LogFileConnectorGuide = ({
+  onShowTypes,
+  onShowOlderEntries,
+}: Props) => {
   return (
     <SharingPopoverCollapsible heading="Anleitung" summary={null}>
       <SharingPopoverTopicList>
@@ -43,33 +52,40 @@ export const LogFileConnectorGuide = () => {
           </p>
         </SharingPopoverTopic>
 
-        <SharingPopoverTopic title="Auswertung">
-          <p>
-            Die Runtime liest auch ältere Logs, damit du sie im Log Analyzer
-            siehst. Hochgeladen werden sie dabei nicht. Danach liest sie jede
-            neue Zeile, solange ein Tab mit SAM geöffnet ist.
-          </p>
-        </SharingPopoverTopic>
-
         <SharingPopoverTopic title="Upload">
           <p>
-            Deine Log-Dateien selbst werden nie hochgeladen, sondern nur
-            Einträge der Typen, die du unter <UiLabel>Typen hochladen</UiLabel>{" "}
-            auswählst. Am Anfang ist keiner ausgewählt. IP-Adressen werden vor
-            dem Hochladen entfernt.
+            Es werden nur Einträge der Typen hochgeladen, die du unter{" "}
+            <PartLink onShow={onShowTypes}>Typen hochladen</PartLink> auswählst.
           </p>
           <p>
-            Automatisch hochgeladen werden nur neue Einträge ab dem Start der
-            Runtime, solange sie läuft. Ohne Verbindung zu SAM warten sie, bis
-            die Verbindung wieder besteht. Schließt du den Tab mit der laufenden
-            Runtime, startet ein anderer offener Tab mit SAM sie neu. Was du
-            ohne laufende Runtime erlebst, bleibt auf deinem Computer. Ältere
-            Einträge kannst du unter{" "}
-            <UiLabel>Ältere Game Logs hochladen</UiLabel> nachträglich
-            hochladen.
+            Ältere Einträge kannst du unter{" "}
+            <PartLink onShow={onShowOlderEntries}>
+              Ältere Game Logs hochladen
+            </PartLink>{" "}
+            nachträglich hochladen.
           </p>
         </SharingPopoverTopic>
       </SharingPopoverTopicList>
     </SharingPopoverCollapsible>
+  );
+};
+
+interface PartLinkProps {
+  readonly onShow: (() => void) | null;
+  readonly children: string;
+}
+
+/** Opens a part of the tab. Without the part, only its name shows. */
+const PartLink = ({ onShow, children }: PartLinkProps) => {
+  if (!onShow) return <UiLabel>{children}</UiLabel>;
+
+  return (
+    <button
+      type="button"
+      onClick={onShow}
+      className="cursor-pointer text-interaction-500 hover:underline focus-visible:underline active:text-interaction-300"
+    >
+      {children}
+    </button>
   );
 };

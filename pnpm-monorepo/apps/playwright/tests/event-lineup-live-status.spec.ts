@@ -3,12 +3,12 @@ import {
   CapabilityId,
   CONNECTOR_CATALOG,
   ConnectorId,
+  findGrpcFrameMapping,
   GameLocomotion,
   GameMasterModeLamp,
-  PLAYER_VITALS_CAPABILITY,
-  SHIP_STATUS_CAPABILITY,
-  type PlayerVitalsValue,
-  type ShipStatusValue,
+  PLAYER_STATUS_CAPABILITY,
+  type PlayerVitals,
+  type VehicleStatus,
 } from "@sam-monorepo/domain";
 import { randomUUID } from "node:crypto";
 import {
@@ -33,8 +33,9 @@ import { expect, test } from "../fixtures/test";
 /**
  * The column "Live-Status" of the lineup of an event (see "Lineup status" of
  * docs/remote-control-program/README.md). The current states come from the
- * database: the relay service writes them for an upload of the desktop
- * companion, which the tests do not run.
+ * database: the relay service writes them for a `grpc_frames` upload of the
+ * desktop companion, which the tests do not run. The frames of the shared
+ * test data do not have the values of these tests.
  */
 
 type PrismaClient = Parameters<typeof createCitizen>[0];
@@ -42,7 +43,7 @@ type PrismaClient = Parameters<typeof createCitizen>[0];
 const ONE_HOUR_MS = 60 * 60 * 1000;
 
 /** A grenade took the health below 30 % of the maximum */
-const WOUNDED_VITALS: PlayerVitalsValue = {
+const WOUNDED_VITALS: PlayerVitals = {
   health: { current: 20, maximum: 100 },
   oxygen: { current: 1, maximum: 1 },
   hunger: { current: 100, maximum: 100 },
@@ -59,25 +60,23 @@ const WOUNDED_VITALS: PlayerVitalsValue = {
 };
 
 /** The pilot has used up the decoys */
-const FLYING_SHIP: ShipStatusValue = {
-  vehicle: {
-    name: "AEGS_Tiburon_942389233209",
-    class_name: "AEGS_Tiburon",
-    speed: 212,
-    hydrogen_fuel: 0.94,
-    boost_capacity: 0.5,
-    g_load: 1.2,
-    altitude_above_ground: null,
-    countermeasures: { decoys: 0, noise: 24 },
-    power: { main: true, thrusters: true, weapons: true, shields: false },
-    has_lights_on: true,
-    is_decoupled: false,
-    master_mode_lamp: GameMasterModeLamp.Scm,
-  },
+const FLYING_SHIP: VehicleStatus = {
+  name: "AEGS_Tiburon_942389233209",
+  class_name: "AEGS_Tiburon",
+  speed: 212,
+  hydrogen_fuel: 0.94,
+  boost_capacity: 0.5,
+  g_load: 1.2,
+  altitude_above_ground: null,
+  countermeasures: { decoys: 0, noise: 24 },
+  power: { main: true, thrusters: true, weapons: true, shields: false },
+  has_lights_on: true,
+  is_decoupled: false,
+  master_mode_lamp: GameMasterModeLamp.Scm,
 };
 
 /** Dead during an EVA: the player sits in no vehicle */
-const DEAD_ON_EVA_VITALS: PlayerVitalsValue = {
+const DEAD_ON_EVA_VITALS: PlayerVitals = {
   ...WOUNDED_VITALS,
   health: { current: 0, maximum: 100 },
   thirst: { current: 100, maximum: 100 },
@@ -89,48 +88,38 @@ const DEAD_ON_EVA_VITALS: PlayerVitalsValue = {
   has_breathable_air: false,
 };
 
-const NO_VEHICLE: ShipStatusValue = { vehicle: null };
+const NO_VEHICLE = null;
 
-/** The current states as the relay service writes them for an upload of the gRPC connector */
+/** The game version of the frames, with a mapping */
+const GAME_VERSION = "4.10.201.48085";
+
+/** The current state as the relay service writes it for a `grpc_frames` upload */
 const createCurrentStates = (
   prisma: PrismaClient,
   owner: TestCitizen,
-  vitals = WOUNDED_VITALS,
-  ship = FLYING_SHIP,
+  vitals: PlayerVitals | null = WOUNDED_VITALS,
+  vehicle: VehicleStatus | null = FLYING_SHIP,
 ) => {
   const now = new Date();
-  const context = {
-    ownerId: owner.entity.id,
-    connectorId: ConnectorId.Grpc,
-    runtimeId: randomUUID(),
-    connectorVersion: CONNECTOR_CATALOG[ConnectorId.Grpc].version,
-    gameEnvironment: "LIVE",
-    observedAt: now,
-    receivedAt: now,
-  };
 
-  return prisma.remoteControlProgramCurrentState.createMany({
-    data: [
-      {
-        ...context,
-        capabilityId: CapabilityId.PlayerVitals,
-        capabilityVersion: PLAYER_VITALS_CAPABILITY.version,
-        value: vitals,
-      },
-      {
-        ...context,
-        capabilityId: CapabilityId.ShipStatus,
-        capabilityVersion: SHIP_STATUS_CAPABILITY.version,
-        value: ship,
-      },
-    ],
+  return prisma.remoteControlProgramCurrentState.create({
+    data: {
+      ownerId: owner.entity.id,
+      connectorId: ConnectorId.Grpc,
+      runtimeId: randomUUID(),
+      connectorVersion: CONNECTOR_CATALOG[ConnectorId.Grpc].version,
+      mappingVersion: findGrpcFrameMapping(GAME_VERSION)!.version,
+      gameEnvironment: "LIVE",
+      observedAt: now,
+      receivedAt: now,
+      capabilityId: CapabilityId.PlayerStatus,
+      capabilityVersion: PLAYER_STATUS_CAPABILITY.version,
+      value: { vitals, vehicle },
+    },
   });
 };
 
-const STATE_CAPABILITY_IDS = [
-  CapabilityId.PlayerVitals,
-  CapabilityId.ShipStatus,
-] as const;
+const STATE_CAPABILITY_IDS = [CapabilityId.PlayerStatus] as const;
 
 /**
  * The trigger of the popover of the live status in the row of the position.
@@ -384,8 +373,7 @@ test("the owner shares the vitals and the ship status in the sharing popover, an
   // The form preselects only the capabilities with a normal sensitivity
   for (const [name, isChecked] of [
     ["Game Logs", false],
-    ["Vitalwerte", true],
-    ["Schiffsstatus", true],
+    ["Spieler- und Schiffsstatus", true],
     ["Kontostand", false],
   ] as const)
     await expect(form.getByRole("checkbox", { name })).toBeChecked({
@@ -394,7 +382,7 @@ test("the owner shares the vitals and the ship status in the sharing popover, an
   await submitShareGrantForm(page, form, viewerHandle);
   await expect(
     sharingPopoverSection(page, SharingPopoverSection.Grants),
-  ).toContainText("Vitalwerte, Schiffsstatus");
+  ).toContainText("Spieler- und Schiffsstatus");
   expect(
     await prisma.shareGrant.findFirstOrThrow({
       where: { ownerId: pilot.entity.id },

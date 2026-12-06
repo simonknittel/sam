@@ -1,7 +1,20 @@
-import { useId, useState, type ReactNode } from "react";
+import {
+  useId,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type ReactNode,
+  type Ref,
+} from "react";
 import { FaChevronDown, FaChevronUp } from "react-icons/fa";
 
+/** A link to the part opens it and scrolls it into view */
+export interface SharingPopoverCollapsibleHandle {
+  readonly reveal: () => void;
+}
+
 interface Props {
+  readonly ref?: Ref<SharingPopoverCollapsibleHandle>;
   readonly heading: string;
   /** Next to the heading, for example what the closed part hides */
   readonly summary: string | null;
@@ -10,18 +23,31 @@ interface Props {
 
 /**
  * A part of a section of the sharing popover that the owner can open and
- * close. It is closed by default, and nothing opens it by itself.
+ * close. It is closed by default, and only the owner opens it: by a click on
+ * it, or by a link to it.
  */
 export const SharingPopoverCollapsible = ({
+  ref,
   heading,
   summary,
   children,
 }: Props) => {
   const contentId = useId();
   const [isExpanded, setIsExpanded] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  useImperativeHandle(ref, () => ({
+    reveal: () => {
+      setIsExpanded(true);
+      // After the content is in the page
+      requestAnimationFrame(() =>
+        rootRef.current?.scrollIntoView({ block: "nearest" }),
+      );
+    },
+  }));
 
   return (
-    <div className="rounded-secondary border border-white/10">
+    <div ref={rootRef} className="rounded-secondary border border-white/10">
       <button
         type="button"
         aria-expanded={isExpanded}

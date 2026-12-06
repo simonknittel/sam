@@ -1,3 +1,4 @@
+import * as z from "zod";
 import {
   MAXIMUM_LOG_ANALYZER_RAW_LINE_LENGTH,
   MAXIMUM_LOG_ANALYZER_UPLOAD_ENTRIES,
@@ -35,12 +36,53 @@ export enum RemoteControlProgramUnleashFlag {
   DisableRemoteControlProgram = "DisableRemoteControlProgram",
 }
 
+/**
+ * All capability ids, also the deprecated ids (see
+ * `DEPRECATED_CAPABILITY_IDS`). The ids are immutable data, like the audit
+ * event types: old audit events and old grants contain them. Never remove an
+ * id.
+ */
 export enum CapabilityId {
   LogEntries = "log_entries",
+  /** Deprecated: `player_status` replaces it */
   PlayerVitals = "player_vitals",
+  /** Deprecated: `player_status` replaces it */
   ShipStatus = "ship_status",
+  PlayerStatus = "player_status",
   WalletBalance = "wallet_balance",
 }
+
+/**
+ * The capabilities that are not in the catalog any more. Their ids and their
+ * labels stay, thus old audit events and revoked grants still show. The relay
+ * accepts no upload of them, and the forms of the grants do not offer them.
+ * An announcement can still name them: a runtime of an older release
+ * announces them next to its log entries.
+ */
+export const DEPRECATED_CAPABILITY_IDS = [
+  CapabilityId.PlayerVitals,
+  CapabilityId.ShipStatus,
+] as const satisfies readonly CapabilityId[];
+
+export type DeprecatedCapabilityId = (typeof DEPRECATED_CAPABILITY_IDS)[number];
+
+/** The capabilities of the catalog: all ids without the deprecated ids */
+export type CatalogCapabilityId = Exclude<CapabilityId, DeprecatedCapabilityId>;
+
+export const isCatalogCapabilityId = (
+  capabilityId: CapabilityId,
+): capabilityId is CatalogCapabilityId =>
+  !(DEPRECATED_CAPABILITY_IDS as readonly CapabilityId[]).includes(
+    capabilityId,
+  );
+
+/** In the order of `CapabilityId` */
+export const CATALOG_CAPABILITY_IDS = Object.values(CapabilityId).filter(
+  isCatalogCapabilityId,
+);
+
+/** For example for the capabilities of a new grant */
+export const catalogCapabilityIdSchema = z.enum(CATALOG_CAPABILITY_IDS);
 
 /** The kind "action" (step 6) comes later */
 export enum CapabilityKind {
@@ -70,7 +112,7 @@ export enum CapabilitySensitivity {
 
 export enum ConnectorId {
   LogFile = "log_file",
-  /** The gRPC interface of the game client. Only the desktop companion has it. */
+  /** See `GRPC_CONNECTOR` */
   Grpc = "grpc",
 }
 
@@ -86,7 +128,7 @@ export enum ConnectorId {
 export { RemoteControlProgramRuntimeKind as RuntimeKind } from "@sam-monorepo/database/browser";
 
 export interface FeedCapabilityDefinition {
-  readonly id: CapabilityId;
+  readonly id: CatalogCapabilityId;
   /** The current version. A released version does not change. */
   readonly version: number;
   readonly kind: CapabilityKind.Feed;
@@ -101,31 +143,20 @@ export interface FeedCapabilityDefinition {
   readonly maximumEntriesPerBatch: number;
 }
 
+/**
+ * The relay derives the values of the states from the uploads of the
+ * runtimes (see `grpcFrameMappings.ts`). No runtime uploads the value of a
+ * state.
+ */
 export interface StateCapabilityDefinition {
-  readonly id: CapabilityId;
+  readonly id: CatalogCapabilityId;
   /** The current version. A released version does not change. */
   readonly version: number;
   readonly kind: CapabilityKind.State;
   readonly timing: CapabilityTiming;
-  /**
-   * A runtime sends a maximum of one value of the capability in this
-   * interval, and only after a change. The relay refuses the values above
-   * this rate (see `RELAY_LIMITS.uploadBurstBatches`).
-   */
-  readonly minimumUploadIntervalMilliseconds: number;
-  /**
-   * A runtime sends the value again after this interval also without a
-   * change. Thus a consumer can tell a value without a change from a stale
-   * value.
-   */
-  readonly maximumUploadIntervalMilliseconds: number;
   /** The minimum time between two rows of the history of one owner */
   readonly historyIntervalMilliseconds: number;
-  /**
-   * A consumer shows a value as stale after this age. It is longer than
-   * `maximumUploadIntervalMilliseconds`, thus one late upload does not make
-   * a value stale.
-   */
+  /** A consumer shows a value as stale after this age */
   readonly staleAfterMilliseconds: number;
   readonly sensitivity: CapabilitySensitivity;
 }
@@ -161,42 +192,23 @@ export const LOG_ENTRIES_CAPABILITY = {
 };
 
 /**
- * The rates of the states of the gRPC connector. The game sends approximately
- * 16 frames each second, and the heart rate and the speed change almost each
- * second, thus a value goes up approximately every 2 seconds. With one
- * history row each 30 seconds, a session of 4 hours gives approximately 480
- * rows for each capability and player.
+ * The timing of the states of the gRPC connector. With one history row each
+ * 30 seconds, a session of 4 hours gives approximately 480 rows for each
+ * capability and player.
  */
 const GRPC_STATE_TIMING = {
   timing: CapabilityTiming.Realtime,
-  minimumUploadIntervalMilliseconds: 2_000,
-  maximumUploadIntervalMilliseconds: 15_000,
   historyIntervalMilliseconds: 30_000,
   staleAfterMilliseconds: 30_000,
 } as const;
 
-/** The vitals, the seat and the surroundings of the player (see `stateValues.ts`) */
-export const PLAYER_VITALS_CAPABILITY = {
-  id: CapabilityId.PlayerVitals,
-  /**
-   * Version 2 gives the seat name as the gRPC interface gives it, with the
-   * entity id of the game (decision 40). The relay accepts only version 2.
-   */
-  version: 2,
-  kind: CapabilityKind.State,
-  ...GRPC_STATE_TIMING,
-  sensitivity: CapabilitySensitivity.Normal,
-} as const satisfies StateCapabilityDefinition;
-
-/** The powered vehicle in which the player sits (see `stateValues.ts`) */
-export const SHIP_STATUS_CAPABILITY = {
-  id: CapabilityId.ShipStatus,
-  /**
-   * Version 2 adds the name of the vehicle with its entity id, and gives the
-   * class name as the gRPC interface gives it: the connector does not remove
-   * an entity id of the game (decision 40). The relay accepts only version 2.
-   */
-  version: 2,
+/**
+ * The vitals, the seat and the surroundings of the player, and the powered
+ * vehicle in which the player sits (see `stateValues.ts`)
+ */
+export const PLAYER_STATUS_CAPABILITY = {
+  id: CapabilityId.PlayerStatus,
+  version: 1,
   kind: CapabilityKind.State,
   ...GRPC_STATE_TIMING,
   sensitivity: CapabilitySensitivity.Normal,
@@ -213,36 +225,72 @@ export const WALLET_BALANCE_CAPABILITY = {
 
 export const CAPABILITY_CATALOG = {
   [CapabilityId.LogEntries]: LOG_ENTRIES_CAPABILITY,
-  [CapabilityId.PlayerVitals]: PLAYER_VITALS_CAPABILITY,
-  [CapabilityId.ShipStatus]: SHIP_STATUS_CAPABILITY,
+  [CapabilityId.PlayerStatus]: PLAYER_STATUS_CAPABILITY,
   [CapabilityId.WalletBalance]: WALLET_BALANCE_CAPABILITY,
-} as const satisfies Readonly<Record<CapabilityId, CapabilityDefinition>>;
+} as const satisfies Readonly<
+  Record<CatalogCapabilityId, CapabilityDefinition>
+>;
 
 /** The capabilities of the kind "state", in the order of the catalog */
 export const STATE_CAPABILITY_IDS = [
-  CapabilityId.PlayerVitals,
-  CapabilityId.ShipStatus,
+  CapabilityId.PlayerStatus,
   CapabilityId.WalletBalance,
-] as const satisfies readonly CapabilityId[];
+] as const satisfies readonly CatalogCapabilityId[];
 
 export type StateCapabilityId = (typeof STATE_CAPABILITY_IDS)[number];
-
-export const isStateCapabilityId = (
-  capabilityId: CapabilityId,
-): capabilityId is StateCapabilityId =>
-  (STATE_CAPABILITY_IDS as readonly CapabilityId[]).includes(capabilityId);
 
 export interface ConnectorDefinition {
   readonly id: ConnectorId;
   /**
    * The current version of the connector. Each stored value records it
-   * (principle 13). Increase it when the connector changes the values that
-   * it supplies. All implementations of a connector (TypeScript and Rust)
-   * with the same version give the same values for the shared test data.
+   * (principle 13). Increase it when the connector changes the data that it
+   * uploads. All implementations of a connector (TypeScript and Rust) with
+   * the same version upload the same data for the shared test data.
    */
   readonly version: number;
-  readonly capabilityIds: readonly CapabilityId[];
+  readonly capabilityIds: readonly CatalogCapabilityId[];
 }
+
+/**
+ * The gRPC interface of the game client. Only the desktop companion has it.
+ * The connector uploads the frames of `TelemetryStream` without a change
+ * (`grpc_frames` of the protocol). The relay derives the values of the
+ * capabilities from the frames (see `grpcFrameMappings.ts`).
+ */
+export const GRPC_CONNECTOR = {
+  id: ConnectorId.Grpc,
+  /**
+   * Version 3 uploads the frames without a change, and leaves out each frame
+   * that is byte-identical to the frame before it
+   */
+  version: 3,
+  capabilityIds: [CapabilityId.PlayerStatus, CapabilityId.WalletBalance],
+  /**
+   * A runtime sends a maximum of one batch of frames in this interval. The
+   * relay refuses the batches above this rate (see
+   * `RELAY_LIMITS.uploadBurstBatches`). The rate also limits the raw frames:
+   * the relay stores the newest frame of each accepted batch.
+   */
+  minimumUploadIntervalMilliseconds: 1_000,
+  /**
+   * The game sends approximately 16 frames each second on LIVE 4.10.3, and
+   * approximately 19 on the PTU 5.0. The limit leaves space for a batch that
+   * is late. A full batch of the longest frames is below
+   * `RELAY_LIMITS.maximumMessageBytes`.
+   */
+  maximumFramesPerBatch: 50,
+  /**
+   * The bytes of one frame, without the 5 bytes of the gRPC framing. The
+   * longest frame of LIVE 4.10.3 has 442 bytes. The limit leaves space for
+   * more fields in later builds. It is a multiple of 3, thus the limit of the
+   * Base64 text gives exactly this limit of the bytes.
+   */
+  maximumFrameBytes: 6_144,
+} as const satisfies ConnectorDefinition & {
+  readonly minimumUploadIntervalMilliseconds: number;
+  readonly maximumFramesPerBatch: number;
+  readonly maximumFrameBytes: number;
+};
 
 /**
  * The URL scheme of the desktop companion (decision 37). The program
@@ -266,19 +314,7 @@ export const CONNECTOR_CATALOG: Readonly<
     version: 2,
     capabilityIds: [CapabilityId.LogEntries],
   },
-  [ConnectorId.Grpc]: {
-    id: ConnectorId.Grpc,
-    /**
-     * Version 2 keeps the entity ids of the game in the names and supplies
-     * `vehicle.name` (decision 40)
-     */
-    version: 2,
-    capabilityIds: [
-      CapabilityId.PlayerVitals,
-      CapabilityId.ShipStatus,
-      CapabilityId.WalletBalance,
-    ],
-  },
+  [ConnectorId.Grpc]: GRPC_CONNECTOR,
 };
 
 /** Two limits of `RELAY_LIMITS` have this value */
@@ -335,9 +371,9 @@ export const RELAY_LIMITS = {
    */
   presenceLeaseMilliseconds: 90_000,
   /**
-   * The batches of one capability that a runtime can send faster than the
-   * minimum interval of the capability. The network can make two batches
-   * arrive closer together than the runtime sent them.
+   * The batches of one capability, or of the frames of the gRPC connector,
+   * that a runtime can send faster than their minimum interval. The network
+   * can make two batches arrive closer together than the runtime sent them.
    */
   uploadBurstBatches: 5,
   /**

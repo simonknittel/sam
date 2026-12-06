@@ -5,12 +5,8 @@ import {
   getOldestLogAnalyzerEntryVersion,
   toLogAnalyzerEntryType,
 } from "../logAnalyzer/logAnalyzerEntries.js";
-import {
-  CAPABILITY_CATALOG,
-  CONNECTOR_CATALOG,
-  ConnectorId,
-  type StateCapabilityId,
-} from "./catalog.js";
+import { CAPABILITY_CATALOG, GRPC_CONNECTOR } from "./catalog.js";
+import { findGrpcFrameMapping, mapGrpcFrame } from "./grpcFrameMappings.js";
 import {
   containsIpAddress,
   IP_ADDRESS_MARKER,
@@ -23,11 +19,6 @@ import {
 import { createLogEntryHash } from "./logEntryHash.js";
 import { readLogFileHeader } from "./logFileHeader.js";
 import { downMessageSchema, upMessageSchema } from "./protocol.js";
-import {
-  playerVitalsValueSchema,
-  shipStatusValueSchema,
-  walletBalanceValueSchema,
-} from "./stateValues.js";
 
 /**
  * The shared test data of the TypeScript and the Rust implementations, in the
@@ -123,31 +114,26 @@ interface ProtocolMessageCase {
   readonly message: unknown;
 }
 
-/**
- * One frame of `TelemetryStream` with the values of the states that the gRPC
- * connector maps from it. The TypeScript side has no gRPC connector: it only
- * checks that the expected values agree with the schemas of the states.
- */
+/** One frame of `TelemetryStream` with the values of the states of the frame */
 interface GrpcFrameCase {
   readonly description: string;
   /** The protobuf message in Base64 */
   readonly frame: string;
-  readonly expected: {
-    readonly player_vitals: unknown;
-    readonly ship_status: unknown;
-    readonly wallet_balance: unknown;
-  };
+  readonly expected: Readonly<Record<string, unknown>>;
 }
 
 const {
-  connector_version: grpcFrameConnectorVersion,
+  game_version: grpcFrameGameVersion,
+  mapping_version: grpcFrameMappingVersion,
   capability_versions: grpcFrameCapabilityVersions,
   cases: grpcFrameCases,
 } = await readJson<{
-  /** The version of the gRPC connector that maps the expected values */
-  readonly connector_version: number;
+  /** The game version of the recordings */
+  readonly game_version: string;
+  /** The version of the mapping of the expected values */
+  readonly mapping_version: number;
   /** The capability versions of the expected values */
-  readonly capability_versions: Readonly<Record<StateCapabilityId, number>>;
+  readonly capability_versions: Readonly<Record<string, number>>;
   readonly cases: GrpcFrameCase[];
 }>("grpc-frames/cases.json");
 
@@ -275,32 +261,35 @@ describe("the protocol messages", () => {
   );
 });
 
-describe("the expected values of the gRPC frames", () => {
-  test("have the current versions of the catalog", () => {
-    expect(grpcFrameConnectorVersion).toBe(
-      CONNECTOR_CATALOG[ConnectorId.Grpc].version,
-    );
+describe("the mapping of the gRPC frames", () => {
+  const mapping = findGrpcFrameMapping(grpcFrameGameVersion);
+
+  test("of the game version of the recordings has the version of the expected values", () => {
+    expect(mapping?.version).toBe(grpcFrameMappingVersion);
+  });
+
+  test("gives the current capability versions of the catalog", () => {
     expect(grpcFrameCapabilityVersions).toEqual(
       Object.fromEntries(
-        CONNECTOR_CATALOG[ConnectorId.Grpc].capabilityIds.map(
-          (capabilityId) => [
-            capabilityId,
-            CAPABILITY_CATALOG[capabilityId].version,
-          ],
-        ),
+        GRPC_CONNECTOR.capabilityIds.map((capabilityId) => [
+          capabilityId,
+          CAPABILITY_CATALOG[capabilityId].version,
+        ]),
       ),
     );
   });
 
-  test.each(grpcFrameCases)("$description", ({ expected }) => {
-    expect(playerVitalsValueSchema.parse(expected.player_vitals)).toEqual(
-      expected.player_vitals,
-    );
-    expect(shipStatusValueSchema.parse(expected.ship_status)).toEqual(
-      expected.ship_status,
-    );
-    expect(walletBalanceValueSchema.parse(expected.wallet_balance)).toEqual(
-      expected.wallet_balance,
-    );
+  test.each(grpcFrameCases)("$description", ({ frame, expected }) => {
+    if (!mapping) throw new Error("No mapping of the game version");
+
+    expect(mapGrpcFrame(mapping, Buffer.from(frame, "base64"))).toEqual({
+      success: true,
+      values: Object.entries(expected).map(([capabilityId, value]) => ({
+        capability_id: capabilityId,
+        capability_version: grpcFrameCapabilityVersions[capabilityId],
+        value,
+      })),
+      refusedFields: [],
+    });
   });
 });

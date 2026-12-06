@@ -71,7 +71,7 @@ Not tested (community sources):
 - The server listens only on `127.0.0.1`. `Game.log` says `Secured: False`: no TLS.
 - There is no authentication. Each local program can connect.
 - The server accepts only HTTP/2 with prior knowledge (cleartext HTTP/2). A request with HTTP/1.1 gets HTTP/2 frames back.
-- The server has no server reflection (`grpc.reflection.v1` and `grpc.reflection.v1alpha` give `UNIMPLEMENTED`) and no health service (`grpc.health.v1.Health` gives `UNIMPLEMENTED`). Thus a client must contain the message definitions.
+- The server has no server reflection (`grpc.reflection.v1` and `grpc.reflection.v1alpha` give `UNIMPLEMENTED`) and no health service (`grpc.health.v1.Health` gives `UNIMPLEMENTED`). Thus a client that decodes the messages must contain the message definitions. In the Remote Control Program, only the relay decodes them (see [Requirements for the gRPC connector](#requirements-for-the-grpc-connector)).
 - The responses have no initial metadata and no trailing metadata.
 - From WSL2 with mirrored networking, `127.0.0.1:2942` reaches the server on Windows.
 
@@ -91,6 +91,8 @@ The message definitions come from community extractions of the game files. The t
 
 - [zoomphoto/Star-Citizen-Telemetry](https://github.com/zoomphoto/Star-Citizen-Telemetry): the stream and the action calls. The script `extract_sc_protos.py` extracts the definitions from the game files.
 - [zolij/sc-telemetry-gateway](https://github.com/zolij/sc-telemetry-gateway): only the stream, extracted from PTU `5.0.202.205`.
+
+These definitions are only a part of the research. No mapping of the relay uses them: the source of a mapping is the field map of our own recordings (decision 49 of the [architecture](./README.md#decisions)).
 
 ```proto
 service GameTelemetryService {
@@ -131,7 +133,7 @@ Test of 2026-12-01 (LIVE 4.10.3): a recording of 9 minutes with a quantum jump i
 
 #### Field map of LIVE 4.10.3
 
-The decode of the recordings of 2026-11-29 without definitions: the paths are field numbers, and the names are our names. The recordings are an Aegis Tiburon in a hangar of Checkmate: power, lights, landing gear, take-off, flight with boost, NAV mode and SCM, a quantum jump, the landing, the power off, the leave of the seat, the helmet, on foot, collisions with the shields off, a repair, a restock and a refuel, a grenade, a heal and a drink. The [shared test data](../../remote-control-program-fixtures/README.md#grpc-frames) contains frames of these situations. A later recording of the same day (approximately 60 minutes) adds the player on foot, the pilot seat of an Anvil Hornet F7C-M Mk2, an EVA, and approximately 30 minutes of mining in the seat of a MISC Prospector in space. The shared test data contains no frames of it. A recording of 2026-12-01 (9 minutes) adds a quantum jump of approximately 5 minutes in the pilot seat of an Origin 325a, the main menu and the stop of the game (see [Main menu and stop of the game](#main-menu-and-stop-of-the-game)).
+The decode of the recordings of 2026-11-29 without definitions: the paths are field numbers, and the names are our names. This field map is the source of mapping version 1 of the relay (see [Field mappings of the gRPC frames](./README.md#field-mappings-of-the-grpc-frames)). The recordings are an Aegis Tiburon in a hangar of Checkmate: power, lights, landing gear, take-off, flight with boost, NAV mode and SCM, a quantum jump, the landing, the power off, the leave of the seat, the helmet, on foot, collisions with the shields off, a repair, a restock and a refuel, a grenade, a heal and a drink. The [shared test data](../../remote-control-program-fixtures/README.md#grpc-frames) contains frames of these situations. A later recording of the same day (approximately 60 minutes) adds the player on foot, the pilot seat of an Anvil Hornet F7C-M Mk2, an EVA, and approximately 30 minutes of mining in the seat of a MISC Prospector in space. The shared test data contains no frames of it. A recording of 2026-12-01 (9 minutes) adds a quantum jump of approximately 5 minutes in the pilot seat of an Origin 325a, the main menu and the stop of the game (see [Main menu and stop of the game](#main-menu-and-stop-of-the-game)).
 
 | Path | Type | Meaning |
 | - | - | - |
@@ -145,12 +147,12 @@ The decode of the recordings of 2026-11-29 without definitions: the paths are fi
 | `6.1.9` | float | Pressure (1.0; 0.44 outside; 0 in the EVA) |
 | `6.2.1` | enum | Locomotion: 1 on foot, 2 EVA, 3 seated |
 | `6.2.2` | enum | Crew role: 1 in the pilot seat, 3 in the remote turret seat |
-| `6.2.3` | text | Seat name with an entity id, for example `AEGS_Tiburon_SeatDashboard_Pilot_942389233278`. Version 2 of `player_vitals` gives it without a change (`seat_name`). |
+| `6.2.3` | text | Seat name with an entity id, for example `AEGS_Tiburon_SeatDashboard_Pilot_942389233278`. `player_status` gives it without a change (`vitals.seat_name`). |
 | `6.2.4` | integer | Wallet balance in aUEC (falls after a repair, a restock and a refuel) |
 | `6.3.1` | float | Outside temperature in °C (21; 9.1 outside; -273.15 in the EVA in space) |
 | `6.3.3` | flag | Breathable air (absent outside and in the EVA) |
-| `3.2.1` | text | Vehicle name with the entity id of the vehicle, for example `AEGS_Tiburon_942389233209`. Each frame of the recordings with the vehicle part has it. Version 2 of `ship_status` uploads it as `vehicle.name`. |
-| `3.2.2` | text | Class name, for example `AEGS_Tiburon`. The recordings show no entity id in it. Version 2 of `ship_status` gives it without a change (`class_name`). |
+| `3.2.1` | text | Vehicle name with the entity id of the vehicle, for example `AEGS_Tiburon_942389233209`. Each frame of the recordings with the vehicle part has it. `player_status` gives it as `vehicle.name`. |
+| `3.2.2` | text | Class name, for example `AEGS_Tiburon`. The recordings show no entity id in it. `player_status` gives it without a change (`vehicle.class_name`). |
 | `3.2.8.3.1` | float | Speed in m/s (0 to 975). It does not show the speed of the quantum travel (see `3.2.8.2.7.2`). |
 | `3.2.8.3.2` | float | Hydrogen fuel, a ratio (0.94 → 0.90 in 15 minutes) |
 | `3.2.8.3.4.1` | float | G-load (1 at rest, 355 at a collision). `3.2.8.3.4.2` (0.7 to 26.7) is not clear. It changed at the end of each quantum jump. |
@@ -239,18 +241,18 @@ The RSI Launcher calls LIVE, PTU and the others "Game Environment", and shows a 
 
 Each installation also has the file `build_manifest.id` (for example `StarCitizen/PTU/build_manifest.id`). It is JSON: the object `Data` has the fields `Branch`, `Version` and `RequestedP4ChangeNum` (the build number as a text), and others. `Version` has the value of `FileVersion`. Test of 2026-11-21: LIVE had `4.10.201.48085`, and PTU had `5.0.202.10025` with the build `13248297`. Both installations can use the same port, and the test could not read the path of the game process.
 
-Decision 17 of the [architecture](./README.md#decisions) tells how each connector finds the game environment and the build number.
+Decision 17 of the [architecture](./README.md#decisions) tells how each connector finds the game environment and the build number, and how the gRPC connector finds the game version (`Version`).
 
 ## Requirements for the gRPC connector
 
 - It runs in the desktop companion (see [Browser access](#browser-access)). It is written in Rust and supports Windows and Linux (see [Decisions](./README.md#decisions)).
 - It connects to `127.0.0.1` on the port of `USER.cfg` of the environment folder of the running game (decision 39 in [Decisions](./README.md#decisions)), else on the port 2942. The desktop companion has no setting for the port. The connector does not read the port from `Game.log` (see principle 14 in [Principles](./README.md#principles)).
-- It contains the message definitions of LIVE 4.10.3, because the server has no reflection. The definitions are hand-written `prost` structs in Rust, without `.proto` files and without generated code: the build machines have no `protoc`. The interface gives no game build, thus the connector cannot select definitions for each build. It uses only the fields of its definitions and ignores unknown fields. When a message does not match the definitions, it stops and shows a note in the desktop companion.
-- It reduces the frames of the game (approximately 16 each second in LIVE 4.10.3, approximately 19 in the PTU 5.0) to the rate of the channel.
-- It removes each field that no permitted capability needs before the data leaves the machine (for example the wallet balance).
+- It is a pass-through (decision 47 in [Decisions](./README.md#decisions)). It contains no message definitions and no mapping, and it does not decode the messages. It reads each message of `TelemetryStream` with the framing of gRPC (5 bytes before each message), with a limit of the size of a message, and uploads the message without a change and without the 5 bytes. The relay decodes the messages with the mapping of the game version (see [Field mappings of the gRPC frames](./README.md#field-mappings-of-the-grpc-frames)).
+- It removes no field, also not a field with high sensitivity (for example the wallet balance) or a field whose meaning is unknown. It uploads only while the owner turned on its switch in the local access layer (see [Local access layer](./README.md#local-access-layer)).
+- It reduces the frames of the game (approximately 16 each second in LIVE 4.10.3, approximately 19 in the PTU 5.0) only by the frames that are byte-identical to the frame before them, and uploads the other frames in batches (see [The gRPC connector](./README.md#the-grpc-connector)). A batch obeys the limits of the gRPC connector in `catalog.json` of the [shared definitions](../../remote-control-program-definitions/README.md).
 - It triggers only the game actions of the catalog. It maps the status of the game to the result of the Remote Control Program: `OK` is `applied`, each other status is `failed` with the status as the reason.
 - It tries to connect 1 second after its start, and then in a cycle: after 1 minute, after 2 more minutes, then every 3 minutes. The end of a connection (for example when the game client quits) starts the cycle again.
-- When the frames stay byte-identical for 10 seconds (the main menu, see [Main menu and stop of the game](#main-menu-and-stop-of-the-game)), it gives no values until the first frame that differs. The connection stays open, and the values become stale (decision of the owner on 2026-12-01).
+- In the main menu, the stream repeats the last frame (see [Main menu and stop of the game](#main-menu-and-stop-of-the-game)). The connector leaves out these frames, thus it uploads nothing until the first frame that differs. The connection stays open, and the values of the states become stale.
 
 ## Open questions
 
@@ -258,10 +260,10 @@ Each answer can change with the next build of the PTU.
 
 Tests can answer these questions:
 
-- Which events occur in `events`, and when does LIVE 4.10.3 send the values 3 and 4? An EVA gave no event (2026-11-29). Not tested yet: downed, dead and the respawn.
+- Which events occur in `events`, and when does LIVE 4.10.3 send the values 3 and 4? An EVA gave no event (2026-11-29). Not tested yet: downed, dead and the respawn (see [#2287](https://github.com/simonknittel/sam/issues/2287)).
 - Does the stream also repeat the last frame in other states outside of the universe, for example on a loading screen, after a death or at a disconnect from the game server (see [Main menu and stop of the game](#main-menu-and-stop-of-the-game))?
 - What is the meaning of the enums and the flags of the vehicle and of the weapons (see the [field map](#field-map-of-live-4103))? For example: is `4.4[n].3` "ready to fire"?
-- How do the frames of the PTU 5.0 differ from LIVE 4.10.3?
+- How do the frames of the PTU 5.0 differ from LIVE 4.10.3 (see [#2286](https://github.com/simonknittel/sam/issues/2286))?
 - Does the list of actions of the PTU change with the situation (on foot, in a seat, in a ship)?
 - When does the game answer `RATE_LIMITED` or `FILTERED`?
 - Does the opt-in variable for actions exist, and can it turn the actions off?

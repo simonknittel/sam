@@ -3,11 +3,11 @@
  * some events after a pause. It is the generic cell rate algorithm (GCRA),
  * which is equal to a token bucket, but keeps only one time.
  *
- * The relay service limits the batches of each capability of a runtime with
- * it (see `minimumUploadIntervalMilliseconds` of the catalog and
- * `RELAY_LIMITS.uploadBurstBatches`), and the channel client of a runtime
- * spaces its batches with the same rule and one batch less of burst. The
- * times are milliseconds of one clock, for example `Date.now()`.
+ * The relay service limits the batches of each capability and the frame
+ * batches of a runtime with it (see `minimumUploadIntervalMilliseconds` of
+ * the catalog and `RELAY_LIMITS.uploadBurstBatches`), and the channel client
+ * of a runtime spaces its batches with the same rule and one batch less of
+ * burst. The times are milliseconds of one clock, for example `Date.now()`.
  */
 export class RateLimiter {
   readonly #intervalMilliseconds: number;

@@ -15,5 +15,9 @@
       "value_source": "^[0-9]+$",
       "maximum_value_length": 12
     }
-  ]
+  ],
+  "game_version": {
+    "value_source": "^[0-9]+(?:\\.[0-9]+)+$",
+    "maximum_value_length": 32
+  }
 }

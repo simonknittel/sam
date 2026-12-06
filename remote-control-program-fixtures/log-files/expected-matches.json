@@ -535,28 +535,12 @@
           "hash": "f6e3449c878cef35ead1feab79850fd6434fbf38c8024061fc4295ea17f64e84"
         },
         {
-          "line_number": 5,
-          "type": "shopFlowResponse",
-          "iso_date": "2026-11-24T17:12:40.734Z",
-          "raw_line": "<2026-11-24T17:12:40.734Z> [Notice] <CEntityComponentShopUIProvider::RmShopFlowResponse> Received ShopFlowResponse - playerId[200123456789] shopId[783648035105] shopName[SCShop_CargoOfficePyroStation] kioskId[783648035110] kioskState[BuyRequestProcessing] result[Success] type[Buying] [Team_CoreGameplayFeatures][Shops][UI]",
-          "raw_line_with_marker": "<2026-11-24T17:12:40.734Z> [Notice] <CEntityComponentShopUIProvider::RmShopFlowResponse> Received ShopFlowResponse - playerId[200123456789] shopId[783648035105] shopName[SCShop_CargoOfficePyroStation] kioskId[783648035110] kioskState[BuyRequestProcessing] result[Success] type[Buying] [Team_CoreGameplayFeatures][Shops][UI]",
-          "hash": "1485f02dde36d0d1a2e2d5b419453996fec5e6627ee2c3f13211951816ded068"
-        },
-        {
           "line_number": 6,
           "type": "shopRental",
           "iso_date": "2026-11-24T17:20:03.502Z",
           "raw_line": "<2026-11-24T17:20:03.502Z> [Notice] <CEntityComponentShoppingProvider::SendRentalRequest> Sending SShopRentalRequest - playerId[200123456789] shopId[783648035105] shopName[SCShop_FW_Rentals] kioskId[783648035110] client_price[0.000000] itemClassGUID[40a1f83b-3623-49e6-8168-ab8223998aa2] itemName[RSI_Perseus] offering[0] currencyType[UEC] [Team_CoreGameplayFeatures][Shops][UI]",
           "raw_line_with_marker": "<2026-11-24T17:20:03.502Z> [Notice] <CEntityComponentShoppingProvider::SendRentalRequest> Sending SShopRentalRequest - playerId[200123456789] shopId[783648035105] shopName[SCShop_FW_Rentals] kioskId[783648035110] client_price[0.000000] itemClassGUID[40a1f83b-3623-49e6-8168-ab8223998aa2] itemName[RSI_Perseus] offering[0] currencyType[UEC] [Team_CoreGameplayFeatures][Shops][UI]",
           "hash": "753c644d57540bbfb7becfa0bab526ff3c3ac905e874893c0bca699b6b8220fb"
-        },
-        {
-          "line_number": 7,
-          "type": "shopFlowResponse",
-          "iso_date": "2026-11-24T17:20:39.184Z",
-          "raw_line": "<2026-11-24T17:20:39.184Z> [Notice] <CEntityComponentShoppingProvider::RmShopFlowResponse> Shop Flow Response - playerId[200123456789] result[TimedOut] [Team_CoreGameplayFeatures][Shops][UI]",
-          "raw_line_with_marker": "<2026-11-24T17:20:39.184Z> [Notice] <CEntityComponentShoppingProvider::RmShopFlowResponse> Shop Flow Response - playerId[200123456789] result[TimedOut] [Team_CoreGameplayFeatures][Shops][UI]",
-          "hash": "69ef351f44cfcb75d49dc7a36ec49de22c8a079a5fc4f03c758621a5b599dfad"
         },
         {
           "line_number": 8,
@@ -597,14 +581,6 @@
           "raw_line": "<2026-11-24T17:52:09.381Z> [Notice] <CEntityComponentMiningShopUIProvider::OnRefineryRequest> Sending SShopRefineryRequest - playerId[200123456789] shopId[783648035105] shopName[SCShop_Levski_Refinery_OreSales] kioskId[783648035110] request[] currencyType[UEC] [Team_CoreGameplayFeatures][Shops][UI]",
           "raw_line_with_marker": "<2026-11-24T17:52:09.381Z> [Notice] <CEntityComponentMiningShopUIProvider::OnRefineryRequest> Sending SShopRefineryRequest - playerId[200123456789] shopId[783648035105] shopName[SCShop_Levski_Refinery_OreSales] kioskId[783648035110] request[] currencyType[UEC] [Team_CoreGameplayFeatures][Shops][UI]",
           "hash": "938fbfe61218be7c59a1ec6cf17268dd2f67d319597e041a5c4127027210e0a7"
-        },
-        {
-          "line_number": 15,
-          "type": "refineryWorkOrderCompletedNotification",
-          "iso_date": "2026-11-24T19:34:41.828Z",
-          "raw_line": "<2026-11-24T19:34:41.828Z> [Notice] <SHUDEvent_OnNotification> Added notification \"A Refinery Work Order has been Completed at Levski: \" [1] to queue. New queue size: 2, MissionId: [00000000-0000-0000-0000-000000000000], ObjectiveId: [] [Team_CoreGameplayFeatures][Missions][Comms]",
-          "raw_line_with_marker": "<2026-11-24T19:34:41.828Z> [Notice] <SHUDEvent_OnNotification> Added notification \"A Refinery Work Order has been Completed at Levski: \" [1] to queue. New queue size: 2, MissionId: [00000000-0000-0000-0000-000000000000], ObjectiveId: [] [Team_CoreGameplayFeatures][Missions][Comms]",
-          "hash": "1c84a482b001c04d7e8e03ef47cf9d33f3fa521182e72641ee143cc276da6db2"
         },
         {
           "line_number": 17,

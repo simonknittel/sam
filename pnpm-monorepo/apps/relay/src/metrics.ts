@@ -30,10 +30,8 @@ export enum FeedEntryResult {
 export enum StateValueResult {
   /** Replaced the current state */
   Stored = "stored",
-  /** Older than the current state of the runtime, thus ignored */
+  /** Not newer than the current state of the runtime, thus ignored */
   Outdated = "outdated",
-  /** In a message that the relay service refused */
-  Refused = "refused",
 }
 
 export const getResultOfIgnoredValue = (
@@ -50,6 +48,23 @@ export const getResultOfIgnoredValue = (
   }
 };
 
+/** The value of the attribute `result` of `sam.relay.upload.grpc_frames` */
+export enum GrpcFrameResult {
+  /** The mapping decoded the frame */
+  Decoded = "decoded",
+  /** The frame did not decode with the mapping of its game version */
+  NotDecoded = "not_decoded",
+  /** No mapping applies to the batch, for example without a game version */
+  WithoutMapping = "without_mapping",
+}
+
+/**
+ * The value of the attribute `mapping_version` of the metrics of the frames.
+ * Never the game version: the number of the game versions has no limit.
+ */
+export const toMappingVersionAttribute = (mappingVersion: number | null) =>
+  mappingVersion === null ? "none" : String(mappingVersion);
+
 /**
  * The value of the attribute `result` of `sam.relay.upload.duration` and
  * `sam.relay.upload.state_duration`
@@ -61,8 +76,8 @@ export enum UploadResult {
 }
 
 /**
- * The upload of one batch or of one `state_values` message is one
- * transaction. 10 seconds and more show an overload of the database.
+ * The upload of one batch is one transaction. 10 seconds and more show an
+ * overload of the database.
  */
 const UPLOAD_DURATION_BUCKET_BOUNDARIES_SECONDS = [
   0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10,
@@ -130,7 +145,7 @@ export const createRelayMetrics = () => {
     uploadedStateValues: meter.createCounter("sam.relay.upload.state_values", {
       unit: "{value}",
       description:
-        "The values of the state_values messages, with the attributes capability_id and result",
+        "The values that the relay service derived from the grpc_frames messages, with the attributes capability_id and result",
     }),
     stateHistoryRows: meter.createCounter(
       "sam.relay.upload.state_history_rows",
@@ -145,10 +160,23 @@ export const createRelayMetrics = () => {
       {
         unit: "s",
         description:
-          "The time of publishStateValues for one state_values message, with the attribute result",
+          "The time of publishGrpcFrames for one grpc_frames message, with the attribute result",
         advice: {
           explicitBucketBoundaries: UPLOAD_DURATION_BUCKET_BOUNDARIES_SECONDS,
         },
+      },
+    ),
+    uploadedGrpcFrames: meter.createCounter("sam.relay.upload.grpc_frames", {
+      unit: "{frame}",
+      description:
+        "The frames of the accepted grpc_frames messages, with the attributes mapping_version and result",
+    }),
+    refusedStateFields: meter.createCounter(
+      "sam.relay.upload.refused_state_fields",
+      {
+        unit: "{field}",
+        description:
+          "The fields of the decoded frames that the schemas of the states refused, with the attributes capability_id, field and mapping_version",
       },
     ),
   };

@@ -21,8 +21,7 @@ import {
  */
 
 const LINEUP_LIVE_STATUS_CAPABILITY_IDS: readonly StateCapabilityId[] = [
-  CapabilityId.PlayerVitals,
-  CapabilityId.ShipStatus,
+  CapabilityId.PlayerStatus,
 ];
 
 const lineupCapabilityIdSchema = z

@@ -1,9 +1,9 @@
 import { describe, expect, test } from "vitest";
 import * as z from "zod";
 import {
+  ACTIVE_LOG_ANALYZER_ENTRY_TYPES,
   getOldestLogAnalyzerEntryVersion,
   LOG_ANALYZER_ENTRY_PATTERNS,
-  LogAnalyzerEntryType,
 } from "../logAnalyzer/logAnalyzerEntries.js";
 import {
   CAPABILITY_CATALOG,
@@ -31,10 +31,12 @@ import {
 import {
   GAME_BUILD_PATTERN,
   GAME_ENVIRONMENT_PATTERN,
+  GAME_VERSION_PATTERN,
   LOG_FILE_HEADER_LINE_COUNT,
   LOG_FILE_HEADER_PATTERNS,
   MAXIMUM_GAME_BUILD_LENGTH,
   MAXIMUM_GAME_ENVIRONMENT_LENGTH,
+  MAXIMUM_GAME_VERSION_LENGTH,
 } from "./logFileHeader.js";
 import {
   downMessageSchema,
@@ -115,7 +117,7 @@ describe("the export of the shared definitions", () => {
   test("of the patterns of the log file", async () => {
     await expect(
       toJson({
-        patterns: Object.values(LogAnalyzerEntryType).map((type) => {
+        patterns: ACTIVE_LOG_ANALYZER_ENTRY_TYPES.map((type) => {
           const pattern = LOG_ANALYZER_ENTRY_PATTERNS[type];
 
           return {
@@ -153,6 +155,14 @@ describe("the export of the shared definitions", () => {
             maximum_value_length: MAXIMUM_GAME_BUILD_LENGTH,
           },
         ],
+        /**
+         * Not a field of the header: the check of `Version` of
+         * `build_manifest.id`
+         */
+        game_version: {
+          value_source: GAME_VERSION_PATTERN.source,
+          maximum_value_length: MAXIMUM_GAME_VERSION_LENGTH,
+        },
       }),
     ).toMatchFileSnapshot(`${DEFINITIONS}log-file-header.json`);
   });

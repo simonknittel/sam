@@ -161,7 +161,7 @@ export const readLocalAccessRules = (
 
   const turnedOnAtByType = new Map<LogAnalyzerEntryType, number>();
   for (const rule of storedValue.log_entry_types) {
-    // A type that this version of the app does not know stays off
+    // A type that this version of the app does not know stays off, also a retired type
     const type = toLogAnalyzerEntryType(rule.type);
     if (type === undefined) continue;
 

@@ -39,9 +39,9 @@ import {
 /** The permissions of a viewer of the lineup status and of an owner */
 const STATE_PERMISSIONS = ["login;manage", "remoteControlProgram;use"];
 
-const LINEUP_CAPABILITY_IDS = [
-  CapabilityId.PlayerVitals,
-  CapabilityId.ShipStatus,
+const WATCHED_CAPABILITY_IDS = [
+  CapabilityId.PlayerStatus,
+  CapabilityId.WalletBalance,
 ];
 
 beforeEach(async () => {
@@ -52,7 +52,7 @@ const createInput = (ownerCitizenIds: string[], renewLease = true) =>
   watchCurrentStatesInputSchema.parse({
     consumer_id: crypto.randomUUID(),
     owner_citizen_ids: ownerCitizenIds,
-    capability_ids: LINEUP_CAPABILITY_IDS,
+    capability_ids: WATCHED_CAPABILITY_IDS,
     renew_lease: renewLease,
   });
 
@@ -72,33 +72,33 @@ test("renews the leases of all capabilities before the snapshot, and gives the e
     firstOwner!.id,
     EVERYONE_GRANTEE,
     { startsAt: ONE_HOUR_AGO, endsAt: IN_ONE_HOUR },
-    [CapabilityId.PlayerVitals],
+    [CapabilityId.PlayerStatus],
   );
   await createShareGrantRow(
     firstOwner!.id,
     toCitizenGrantee(viewer.citizen!.id),
     { startsAt: ONE_HOUR_AGO },
-    [CapabilityId.ShipStatus],
+    [CapabilityId.WalletBalance],
   );
   // The latest end of the live grants that give the access
   await createShareGrantRow(
     secondOwner!.id,
     EVERYONE_GRANTEE,
     { startsAt: ONE_HOUR_AGO, endsAt: IN_ONE_HOUR },
-    LINEUP_CAPABILITY_IDS,
+    WATCHED_CAPABILITY_IDS,
   );
   await createShareGrantRow(
     secondOwner!.id,
     { granteeKind: GranteeKind.role, granteeRoleIds: [role.id] },
     { startsAt: ONE_HOUR_AGO, endsAt: inTwoHours },
-    LINEUP_CAPABILITY_IDS,
+    WATCHED_CAPABILITY_IDS,
   );
   // A history grant gives no live access, thus it has no end of the live access
   await createHistoryGrantRow(
     historyOwner!.id,
     EVERYONE_GRANTEE,
     undefined,
-    LINEUP_CAPABILITY_IDS,
+    WATCHED_CAPABILITY_IDS,
   );
   const { context } = createTestApplicationContext({
     relay: createTestRelayService().relay,
@@ -117,7 +117,7 @@ test("renews the leases of all capabilities before the snapshot, and gives the e
     status: WatchLeaseRenewal.Renewed,
     lease: {
       consumerId: input.consumer_id,
-      capabilityIds: LINEUP_CAPABILITY_IDS,
+      capabilityIds: WATCHED_CAPABILITY_IDS,
       ownerCitizenIds,
       expiresAt: new Date(TEST_NOW.getTime() + WATCH_LEASE_MILLISECONDS),
       renewalIntervalMilliseconds: WATCH_LEASE_RENEWAL_INTERVAL_MILLISECONDS,
@@ -135,24 +135,24 @@ test("renews the leases of all capabilities before the snapshot, and gives the e
   ).toEqual([
     {
       ownerId: firstOwner!.id,
-      capabilityId: CapabilityId.PlayerVitals,
+      capabilityId: CapabilityId.PlayerStatus,
       access: StateReadAccess.Granted,
       accessEndsAt: IN_ONE_HOUR,
     },
     {
       ownerId: firstOwner!.id,
-      capabilityId: CapabilityId.ShipStatus,
+      capabilityId: CapabilityId.WalletBalance,
       access: StateReadAccess.Granted,
       accessEndsAt: null,
     },
-    ...LINEUP_CAPABILITY_IDS.map((capabilityId) => ({
+    ...WATCHED_CAPABILITY_IDS.map((capabilityId) => ({
       ownerId: secondOwner!.id,
       capabilityId,
       access: StateReadAccess.Granted,
       accessEndsAt: inTwoHours,
     })),
     ...[historyOwner!.id, notSharingOwner!.id].flatMap((ownerId) =>
-      LINEUP_CAPABILITY_IDS.map((capabilityId) => ({
+      WATCHED_CAPABILITY_IDS.map((capabilityId) => ({
         ownerId,
         capabilityId,
         access:
@@ -170,7 +170,7 @@ test("renews the leases of all capabilities before the snapshot, and gives the e
     capabilityIds: STATE_CAPABILITY_IDS,
   });
   expect(
-    LINEUP_CAPABILITY_IDS.map((capabilityId) =>
+    WATCHED_CAPABILITY_IDS.map((capabilityId) =>
       viewers.get(capabilityId)?.map(({ viewerCitizenId }) => viewerCitizenId),
     ),
   ).toEqual([[viewer.citizen!.id], [viewer.citizen!.id]]);
@@ -190,21 +190,21 @@ test("reads the snapshot without a renewal, without a relay service and with too
   const viewer = await createCitizenActor("viewer", STATE_PERMISSIONS);
   const owner = await createClearedCitizen("owner", STATE_PERMISSIONS);
   await createShareGrantRow(owner.id, EVERYONE_GRANTEE, undefined, [
-    CapabilityId.PlayerVitals,
+    CapabilityId.PlayerStatus,
   ]);
   const expectedSnapshot = {
     serverTime: TEST_NOW,
     states: [
       {
         ownerId: owner.id,
-        capabilityId: CapabilityId.PlayerVitals,
+        capabilityId: CapabilityId.PlayerStatus,
         access: StateReadAccess.Granted,
         state: null,
         accessEndsAt: null,
       },
       {
         ownerId: owner.id,
-        capabilityId: CapabilityId.ShipStatus,
+        capabilityId: CapabilityId.WalletBalance,
         access: StateReadAccess.NotShared,
         state: null,
         accessEndsAt: null,
@@ -238,7 +238,7 @@ test("reads the snapshot without a renewal, without a relay service and with too
   await prisma.remoteControlProgramWatchLease.createMany({
     data: Array.from({ length: MAXIMUM_WATCH_LEASES_PER_VIEWER }, () => ({
       viewerId: viewer.citizen!.id,
-      capabilityId: CapabilityId.ShipStatus,
+      capabilityId: CapabilityId.WalletBalance,
       consumerId: crypto.randomUUID(),
       expiresAt: IN_ONE_HOUR,
     })),

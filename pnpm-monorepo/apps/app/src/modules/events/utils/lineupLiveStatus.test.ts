@@ -1,13 +1,19 @@
+import { CurrentStateStatus } from "@/modules/remote-control-program/consumer/currentStates";
 import {
+  CapabilityId,
+  ConnectorId,
   GameLocomotion,
   GameMasterModeLamp,
-  type PlayerVitalsValue,
-  type ShipStatusValue,
+  PLAYER_STATUS_CAPABILITY,
+  type PlayerStatusValue,
+  type PlayerVitals,
+  type VehicleStatus,
 } from "@sam-monorepo/domain";
 import { describe, expect, test } from "vitest";
 import {
   getCountermeasureSeverities,
   getPersonSeverity,
+  getPlayerStatusParts,
   getShipSeverity,
   getVitalSeverities,
   isDead,
@@ -16,7 +22,7 @@ import {
 } from "./lineupLiveStatus";
 
 /** The values of the owner on foot in a hangar (recordings of 2026-11-29) */
-const HEALTHY_VITALS: PlayerVitalsValue = {
+const HEALTHY_VITALS: PlayerVitals = {
   health: { current: 99.85, maximum: 100 },
   oxygen: { current: 1, maximum: 1 },
   hunger: { current: 100, maximum: 100 },
@@ -44,7 +50,7 @@ const HEALTHY_SEVERITIES: VitalSeverities = {
 
 interface VitalsCase {
   readonly name: string;
-  readonly change: Partial<PlayerVitalsValue>;
+  readonly change: Partial<PlayerVitals>;
   /** The severities of the popover that are not None */
   readonly severities: Partial<VitalSeverities>;
   /** The severity of the person icon */
@@ -333,7 +339,7 @@ describe("the person icon", () => {
 });
 
 /** The pilot seat of an Aegis Tiburon in flight (recordings of 2026-11-29) */
-const FLYING_VEHICLE: NonNullable<ShipStatusValue["vehicle"]> = {
+const FLYING_VEHICLE: VehicleStatus = {
   name: "AEGS_Tiburon_942389233209",
   class_name: "AEGS_Tiburon",
   speed: 212,
@@ -385,5 +391,66 @@ describe("the severities of the countermeasures", () => {
     expect(
       getShipSeverity({ ...FLYING_VEHICLE, countermeasures: null }),
     ).toBeNull();
+  });
+});
+
+describe("the person and the ship of one player_status", () => {
+  const RECEIVED_AT = new Date("2026-11-29T18:00:00.000Z");
+
+  const createView = (
+    status: CurrentStateStatus.Stale | CurrentStateStatus.Current,
+    value: PlayerStatusValue,
+  ) =>
+    ({
+      status,
+      state: {
+        capability_id: CapabilityId.PlayerStatus,
+        capability_version: PLAYER_STATUS_CAPABILITY.version,
+        value,
+        observed_at: RECEIVED_AT.toISOString(),
+        game_environment: "LIVE",
+        game_build: null,
+        owner_id: "owner",
+        connector_id: ConnectorId.Grpc,
+        received_at: RECEIVED_AT.toISOString(),
+      },
+      receivedAt: RECEIVED_AT,
+    }) as const;
+
+  // An empty part shows like a state without a value
+  test("an empty part has no value", () => {
+    expect(
+      getPlayerStatusParts(
+        createView(CurrentStateStatus.Current, {
+          vitals: HEALTHY_VITALS,
+          vehicle: null,
+        }),
+      ),
+    ).toEqual({
+      vitals: { status: CurrentStateStatus.Current, value: HEALTHY_VITALS },
+      vehicle: { status: CurrentStateStatus.NoValue, value: null },
+    });
+    expect(
+      getPlayerStatusParts(
+        createView(CurrentStateStatus.Stale, {
+          vitals: null,
+          vehicle: FLYING_VEHICLE,
+        }),
+      ),
+    ).toEqual({
+      vitals: { status: CurrentStateStatus.NoValue, value: null },
+      vehicle: { status: CurrentStateStatus.Stale, value: FLYING_VEHICLE },
+    });
+  });
+
+  test("a state without a value gives its status to both parts", () => {
+    const part = { status: CurrentStateStatus.NotShared, value: null };
+
+    expect(
+      getPlayerStatusParts({
+        status: CurrentStateStatus.NotShared,
+        state: null,
+      }),
+    ).toEqual({ vitals: part, vehicle: part });
   });
 });

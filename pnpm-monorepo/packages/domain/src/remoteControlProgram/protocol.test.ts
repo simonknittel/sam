@@ -4,12 +4,14 @@ import {
   CapabilityId,
   CONNECTOR_CATALOG,
   ConnectorId,
+  GRPC_CONNECTOR,
   LOG_ENTRIES_CAPABILITY,
   RELAY_LIMITS,
 } from "./catalog.js";
 import {
   MAXIMUM_GAME_BUILD_LENGTH,
   MAXIMUM_GAME_ENVIRONMENT_LENGTH,
+  MAXIMUM_GAME_VERSION_LENGTH,
 } from "./logFileHeader.js";
 import {
   createDownMessage,
@@ -21,9 +23,10 @@ import {
   UpMessageType,
 } from "./protocol.js";
 
-/** The longest values of the header */
+/** The longest values of the game context */
 const GAME_ENVIRONMENT = "A".repeat(MAXIMUM_GAME_ENVIRONMENT_LENGTH);
 const GAME_BUILD = "1".repeat(MAXIMUM_GAME_BUILD_LENGTH);
+const GAME_VERSION = `1.${"1".repeat(MAXIMUM_GAME_VERSION_LENGTH - 2)}`;
 
 const createLogEntriesBatch = (entryCount: number, rawLine: string) =>
   createUpMessage(UpMessageType.FeedEntries, {
@@ -80,6 +83,40 @@ test("a full batch of the longest log lines and header values fits into one mess
   expect(new TextEncoder().encode(text).byteLength).toBeLessThanOrEqual(
     RELAY_LIMITS.maximumMessageBytes,
   );
+});
+
+const createGrpcFramesBatch = (frameCount: number, frameBytes: number) =>
+  createUpMessage(UpMessageType.GrpcFrames, {
+    connector_id: ConnectorId.Grpc,
+    connector_version: GRPC_CONNECTOR.version,
+    game_environment: GAME_ENVIRONMENT,
+    game_build: GAME_BUILD,
+    game_version: GAME_VERSION,
+    frames: Array.from({ length: frameCount }, () => ({
+      observed_at: "2026-11-29T09:52:10.250Z",
+      bytes: Buffer.alloc(frameBytes, 0xff).toString("base64"),
+    })),
+  });
+
+test("a full batch of the longest frames fits into one message", () => {
+  const text = JSON.stringify(
+    createGrpcFramesBatch(
+      GRPC_CONNECTOR.maximumFramesPerBatch,
+      GRPC_CONNECTOR.maximumFrameBytes,
+    ),
+  );
+
+  expect(parseUpMessage(text).success).toBe(true);
+  expect(new TextEncoder().encode(text).byteLength).toBeLessThanOrEqual(
+    RELAY_LIMITS.maximumMessageBytes,
+  );
+  expect(
+    parseUpMessage(
+      JSON.stringify(
+        createGrpcFramesBatch(1, GRPC_CONNECTOR.maximumFrameBytes + 1),
+      ),
+    ).success,
+  ).toBe(false);
 });
 
 test("a full page of keys fits into one message", () => {

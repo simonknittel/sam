@@ -12,6 +12,8 @@ export interface StateHistoryContext {
   readonly runtimeId: string;
   readonly connectorId: ConnectorId;
   readonly connectorVersion: number;
+  /** The version of the mapping of the gRPC frames that derived the value */
+  readonly mappingVersion: number;
   readonly gameEnvironment: string | null;
   readonly gameBuild: string | null;
   readonly observedAt: Date;
@@ -37,38 +39,28 @@ export const createStateHistoryRow = (
   const select = { id: true } as const;
 
   switch (stateValue.capability_id) {
-    case CapabilityId.PlayerVitals: {
-      const { value } = stateValue;
-      return prisma.remoteControlProgramPlayerVitalsHistory.create({
+    case CapabilityId.PlayerStatus: {
+      const { vitals, vehicle } = stateValue.value;
+      return prisma.remoteControlProgramPlayerStatusHistory.create({
         data: {
           ...data,
-          healthCurrent: value.health.current,
-          healthMaximum: value.health.maximum,
-          oxygenCurrent: value.oxygen.current,
-          oxygenMaximum: value.oxygen.maximum,
-          hungerCurrent: value.hunger.current,
-          hungerMaximum: value.hunger.maximum,
-          thirstCurrent: value.thirst.current,
-          thirstMaximum: value.thirst.maximum,
-          bodyTemperature: value.body_temperature,
-          heartRate: value.heart_rate,
-          gravity: value.gravity,
-          pressure: value.pressure,
-          locomotion: value.locomotion,
-          crewRole: value.crew_role,
-          seatName: value.seat_name,
-          outsideTemperature: value.outside_temperature,
-          hasBreathableAir: value.has_breathable_air,
-        },
-        select,
-      });
-    }
-
-    case CapabilityId.ShipStatus: {
-      const { vehicle } = stateValue.value;
-      return prisma.remoteControlProgramShipStatusHistory.create({
-        data: {
-          ...data,
+          vitalsHealthCurrent: vitals?.health.current ?? null,
+          vitalsHealthMaximum: vitals?.health.maximum ?? null,
+          vitalsOxygenCurrent: vitals?.oxygen.current ?? null,
+          vitalsOxygenMaximum: vitals?.oxygen.maximum ?? null,
+          vitalsHungerCurrent: vitals?.hunger.current ?? null,
+          vitalsHungerMaximum: vitals?.hunger.maximum ?? null,
+          vitalsThirstCurrent: vitals?.thirst.current ?? null,
+          vitalsThirstMaximum: vitals?.thirst.maximum ?? null,
+          vitalsBodyTemperature: vitals?.body_temperature ?? null,
+          vitalsHeartRate: vitals?.heart_rate ?? null,
+          vitalsGravity: vitals?.gravity ?? null,
+          vitalsPressure: vitals?.pressure ?? null,
+          vitalsLocomotion: vitals?.locomotion ?? null,
+          vitalsCrewRole: vitals?.crew_role ?? null,
+          vitalsSeatName: vitals?.seat_name ?? null,
+          vitalsOutsideTemperature: vitals?.outside_temperature ?? null,
+          vitalsHasBreathableAir: vitals?.has_breathable_air ?? null,
           vehicleName: vehicle?.name ?? null,
           vehicleClassName: vehicle?.class_name ?? null,
           vehicleSpeed: vehicle?.speed ?? null,

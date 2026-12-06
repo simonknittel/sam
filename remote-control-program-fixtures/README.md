@@ -1,10 +1,10 @@
 # Shared test data of the Remote Control Program
 
-The implementations of the log file connector (TypeScript and Rust), the gRPC connector (Rust), the protocol and the relay use this data. The repository of the desktop companion gets a copy (decision 32 of the concept). They must give the same results (principle 11 and decision 22 of the [concept](../docs/remote-control-program/README.md)). The format is neutral: plain log files and JSON with snake_case keys.
+The implementations of the log file connector (TypeScript and Rust), the gRPC connector (Rust), the mappings of the gRPC frames (TypeScript), the protocol and the relay use this data. The repository of the desktop companion gets a copy (decision 32 of the concept). They must give the same results (principle 11 and decision 22 of the [concept](../docs/remote-control-program/README.md)). The format is neutral: plain log files and JSON with snake_case keys.
 
 The expected values are immutable data, like the patterns of the Log Analyzer. Do not change an expected value to make a test pass. A different result needs a new version of the rule (see `pnpm-monorepo/packages/domain/src/remoteControlProgram/ipAddressMarker.ts`). You can add files and cases. Check a new expected value with a second implementation or by hand.
 
-Exception: a new version of the gRPC connector or of a capability replaces the expected values of the gRPC frame cases (`grpc-frames/`) and of the protocol message cases (`protocol-messages/`), because the relay accepts only the current version. `connector_version` and `capability_versions` of `grpc-frames/cases.json` name the versions of the expected values.
+Exception: a new version of the gRPC connector or of a capability replaces the expected values of the protocol message cases (`protocol-messages/`), because the relay accepts only the current version. A new version of a capability also replaces the expected values of the gRPC frame cases (`grpc-frames/`): it needs a new version of the mapping of the frames. `mapping_version` and `capability_versions` of `grpc-frames/cases.json` name the versions of the expected values. A retired type of the Log Analyzer removes its matches from `log-files/expected-matches.json`, because the log file connectors skip its pattern.
 
 Tests that use this data:
 
@@ -15,7 +15,8 @@ Tests that use this data:
 
 `cases.json` contains frames of `TelemetryStream` of the gRPC interface of the game client, recorded on LIVE 4.10.3 (build 13220821) on 2026-11-29 (see [The gRPC interface of the game client](../docs/remote-control-program/grpc-interface.md)):
 
-- `connector_version`: the version of the gRPC connector that maps the frames to the expected values.
+- `game_version`: the game version of the recordings (`Version` of `build_manifest.id`).
+- `mapping_version`: the version of the mapping of the frames that gives the expected values (see `grpcFrameMappings.ts` in `pnpm-monorepo/packages/domain/src/remoteControlProgram/`). The relay selects it with the game version.
 - `capability_versions`: the version of each capability of the expected values.
 - `cases`
 
@@ -23,9 +24,9 @@ Each case has:
 
 - `description`: the situation in the game.
 - `frame`: one protobuf message of the stream in Base64, without the 5 bytes of the gRPC framing.
-- `expected`: the values of `player_vitals`, `ship_status` and `wallet_balance` that the gRPC connector maps from the frame. A number is the exact value of the 32-bit float of the frame as a 64-bit float. A name is the text of the frame without a change, also with the entity id of the game (for example `AEGS_Tiburon_SeatDashboard_Pilot_942389233278`).
+- `expected`: the values of `player_status` and `wallet_balance` that the mapping derives from the frame, in this order. A number is the exact value of the 32-bit float of the frame as a 64-bit float. A name is the text of the frame without a change, also with the entity id of the game (for example `AEGS_Tiburon_SeatDashboard_Pilot_942389233278`).
 
-The TypeScript side has no gRPC connector. Its test only checks that the versions are the current versions of the catalog, and that the expected values agree with the schemas of the states.
+The test of SAM selects the mapping with `game_version`, derives the values of each frame, and compares them with the expected values. It also checks that the capability versions are the current versions of the catalog.
 
 ## `ip-address-marker/`
 
@@ -73,7 +74,7 @@ Log files of the game in the folders of the game. The handles are invented. The 
 | `LIVE/logbackups/Game Build(10498765) 21 Nov 26 (17 58 43).log` | A session that crashed. CRLF line ends. At the end, the crash report without timestamps. |
 | `LIVE/logbackups/Game Build(10512345) 22 Nov 26 (20 14 05).log` | A session that ended. LF line ends. IPv6 addresses, also after a key (`ipv6:`, `peer_addr:`). |
 | `LIVE/logbackups/Game Build(10523456) 23 Nov 26 (19 02 11).log` | The encoding and the character classes. LF line ends. Bytes that are not valid UTF-8: each invalid byte or incomplete sequence becomes one replacement character (U+FFFD), like the `TextDecoder` of a browser. A valid character outside of ASCII. Two lines that give no match, because `\w` and `\d` of JavaScript match only ASCII characters: a shard name with `ü`, and a timestamp with an Arabic-Indic digit. A Rust engine with Unicode classes would match them. |
-| `LIVE/logbackups/Game Build(13220821) 24 Nov 26 (18 05 12).log` | The lines about aUEC: the answers of the shops (with and without a shop name), the notifications of a transaction, of the refuelling and of a refinery, the request to a refinery, and the requests and failures of the insurance claims. Lines that give no match: lines with the same tags or texts, and the completions of the insurance claims (`Claim Complete`), which have no pattern. A short header: the build number in line 1 (`BackupNameAttachment`) and the executable in line 3. CRLF line ends. |
+| `LIVE/logbackups/Game Build(13220821) 24 Nov 26 (18 05 12).log` | The lines about aUEC: the notifications of a transaction and of the refuelling, the request to a refinery, and the requests and failures of the insurance claims. Lines that give no match: lines with the same tags or texts, the completions of the insurance claims (`Claim Complete`), which have no pattern, and the lines of retired types (see the [export of the shared definitions](../remote-control-program-definitions/README.md)): the answers of the shops (with and without a shop name) and the notification of a refinery. A short header: the build number in line 1 (`BackupNameAttachment`) and the executable in line 3. CRLF line ends. |
 | `PTU/Game.log` | A session of the environment PTU with the full header: the build number in line 1 (`BackupNameAttachment`) and the executable in line 5. CRLF line ends. |
 
 `expected-matches.json` contains `files`. Each file has:

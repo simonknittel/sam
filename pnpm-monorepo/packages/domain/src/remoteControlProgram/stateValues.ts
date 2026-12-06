@@ -2,9 +2,7 @@ import * as z from "zod";
 import {
   CapabilityId,
   ConnectorId,
-  PLAYER_VITALS_CAPABILITY,
-  SHIP_STATUS_CAPABILITY,
-  STATE_CAPABILITY_IDS,
+  PLAYER_STATUS_CAPABILITY,
   type StateCapabilityId,
   WALLET_BALANCE_CAPABILITY,
 } from "./catalog.js";
@@ -12,14 +10,17 @@ import { gameBuildSchema, gameEnvironmentSchema } from "./logFileHeader.js";
 
 /**
  * The values of the states (see "Capabilities" of
- * `docs/remote-control-program/README.md`). The gRPC connector maps the
- * fields of the gRPC interface to these values (see the field map in
+ * `docs/remote-control-program/README.md`). The relay derives them from the
+ * frames of the gRPC interface with the mapping of the game version (see
+ * `grpcFrameMappings.ts` and the field map in
  * `docs/remote-control-program/grpc-interface.md`). The interface omits a
- * field with its default value, thus the connector gives 0 or false for an
- * absent number or flag.
+ * field with its default value, thus a mapping gives 0 or false for an absent
+ * number or flag.
  *
  * The ranges refuse implausible values. They are far above the values of the
- * recordings.
+ * recordings. A field outside of the ranges empties only its part of the
+ * value (see `grpcFrameMappingV1.ts`), or gives no value when the value has
+ * no parts.
  */
 
 const MAXIMUM_STAT_VALUE = 100_000;
@@ -66,7 +67,8 @@ export enum GameMasterModeLamp {
 /** The number of countermeasures that are left. The recordings show 50 decoys and 24 noise. */
 const countermeasureCountSchema = z.int32().min(0).max(10_000);
 
-export const playerVitalsValueSchema = z.object({
+/** The vitals, the seat and the surroundings of the player */
+export const playerVitalsSchema = z.object({
   health: statSchema,
   /** The oxygen of the suit, a ratio of the maximum 1 */
   oxygen: statSchema,
@@ -97,62 +99,67 @@ export const playerVitalsValueSchema = z.object({
   has_breathable_air: z.boolean(),
 });
 
-export type PlayerVitalsValue = z.infer<typeof playerVitalsValueSchema>;
+export type PlayerVitals = z.infer<typeof playerVitalsSchema>;
 
-export const shipStatusValueSchema = z.object({
+/** The powered vehicle in which the player sits */
+export const vehicleStatusSchema = z.object({
   /**
-   * The powered vehicle in which the player sits. Null when the player sits
-   * in no vehicle, or the vehicle has no power.
+   * The vehicle entity with its entity id of the game, as the gRPC
+   * interface gives it, for example `AEGS_Tiburon_942389233209`. It
+   * identifies the vehicle. In the recordings, each frame with a vehicle
+   * has it.
    */
-  vehicle: z
+  name: gameTextSchema,
+  /**
+   * As the gRPC interface gives it, for example `AEGS_Tiburon`. The
+   * recordings show no entity id of the game in it.
+   */
+  class_name: gameTextSchema,
+  /** In m/s */
+  speed: z.number().min(0).max(1_000_000_000),
+  hydrogen_fuel: ratioSchema,
+  boost_capacity: ratioSchema,
+  /** In g */
+  g_load: z.number().min(0).max(100_000),
+  /** In m. Null in space, where the game gives no ground. */
+  altitude_above_ground: z.number().min(0).max(1_000_000_000).nullable(),
+  /**
+   * The countermeasures that are left. Null when the seat of the player
+   * does not control them: the gRPC interface gives no count in such a
+   * seat (for example a turret), which is the same as 0.
+   */
+  countermeasures: z
     .object({
-      /**
-       * The vehicle entity with its entity id of the game, as the gRPC
-       * interface gives it, for example `AEGS_Tiburon_942389233209`. It
-       * identifies the vehicle. In the recordings, each frame with a vehicle
-       * has it.
-       */
-      name: gameTextSchema,
-      /**
-       * As the gRPC interface gives it, for example `AEGS_Tiburon`. The
-       * recordings show no entity id of the game in it.
-       */
-      class_name: gameTextSchema,
-      /** In m/s */
-      speed: z.number().min(0).max(1_000_000_000),
-      hydrogen_fuel: ratioSchema,
-      boost_capacity: ratioSchema,
-      /** In g */
-      g_load: z.number().min(0).max(100_000),
-      /** In m. Null in space, where the game gives no ground. */
-      altitude_above_ground: z.number().min(0).max(1_000_000_000).nullable(),
-      /**
-       * The countermeasures that are left. Null when the seat of the player
-       * does not control them: the gRPC interface gives no count in such a
-       * seat (for example a turret), which is the same as 0.
-       */
-      countermeasures: z
-        .object({
-          decoys: countermeasureCountSchema,
-          noise: countermeasureCountSchema,
-        })
-        .nullable(),
-      /** The power of the vehicle and of its systems */
-      power: z.object({
-        main: z.boolean(),
-        thrusters: z.boolean(),
-        weapons: z.boolean(),
-        shields: z.boolean(),
-      }),
-      has_lights_on: z.boolean(),
-      is_decoupled: z.boolean(),
-      /** A raw value (see `GameMasterModeLamp`) */
-      master_mode_lamp: gameEnumSchema,
+      decoys: countermeasureCountSchema,
+      noise: countermeasureCountSchema,
     })
     .nullable(),
+  /** The power of the vehicle and of its systems */
+  power: z.object({
+    main: z.boolean(),
+    thrusters: z.boolean(),
+    weapons: z.boolean(),
+    shields: z.boolean(),
+  }),
+  has_lights_on: z.boolean(),
+  is_decoupled: z.boolean(),
+  /** A raw value (see `GameMasterModeLamp`) */
+  master_mode_lamp: gameEnumSchema,
 });
 
-export type ShipStatusValue = z.infer<typeof shipStatusValueSchema>;
+export type VehicleStatus = z.infer<typeof vehicleStatusSchema>;
+
+export const playerStatusValueSchema = z.object({
+  /**
+   * Null when the game gives no vitals: the frame has no vitals, or a
+   * maximum health of 0
+   */
+  vitals: playerVitalsSchema.nullable(),
+  /** Null when the player sits in no vehicle, or the vehicle has no power */
+  vehicle: vehicleStatusSchema.nullable(),
+});
+
+export type PlayerStatusValue = z.infer<typeof playerStatusValueSchema>;
 
 export const walletBalanceValueSchema = z.object({
   /** In aUEC */
@@ -180,13 +187,9 @@ const createStateValueSchema = <
  * a capability is a new option in an inner discriminated union on
  * `capability_version`.
  */
-const PLAYER_VITALS_VALUE = createStateValueSchema(
-  PLAYER_VITALS_CAPABILITY,
-  playerVitalsValueSchema,
-);
-const SHIP_STATUS_VALUE = createStateValueSchema(
-  SHIP_STATUS_CAPABILITY,
-  shipStatusValueSchema,
+const PLAYER_STATUS_VALUE = createStateValueSchema(
+  PLAYER_STATUS_CAPABILITY,
+  playerStatusValueSchema,
 );
 const WALLET_BALANCE_VALUE = createStateValueSchema(
   WALLET_BALANCE_CAPABILITY,
@@ -194,65 +197,26 @@ const WALLET_BALANCE_VALUE = createStateValueSchema(
 );
 
 export const stateValueSchema = z.discriminatedUnion("capability_id", [
-  PLAYER_VITALS_VALUE,
-  SHIP_STATUS_VALUE,
+  PLAYER_STATUS_VALUE,
   WALLET_BALANCE_VALUE,
 ]);
 
 export type StateValue = z.infer<typeof stateValueSchema>;
 
-const versionSchema = z.int32().min(1);
-
-/** The context of a value that the runtime knows (principle 13) */
-const OBSERVATION_CONTEXT = {
-  /**
-   * The time when the connector received the frame of the value. The gRPC
-   * frames contain no time.
-   */
-  observed_at: z.iso.datetime(),
-  /**
-   * For example `LIVE`. The gRPC connector does not detect the game yet, and
-   * gives `LIVE` for each value.
-   */
-  game_environment: gameEnvironmentSchema.nullable(),
-  /** For example `13220821`. Null when the connector does not know it. */
-  game_build: gameBuildSchema.nullable(),
-};
-
-const observedStateValueSchema = z.discriminatedUnion("capability_id", [
-  PLAYER_VITALS_VALUE.extend(OBSERVATION_CONTEXT),
-  SHIP_STATUS_VALUE.extend(OBSERVATION_CONTEXT),
-  WALLET_BALANCE_VALUE.extend(OBSERVATION_CONTEXT),
-]);
-
-export type ObservedStateValue = z.infer<typeof observedStateValueSchema>;
-
-const hasUniqueCapabilities = (values: readonly StateValue[]) =>
-  new Set(values.map((value) => value.capability_id)).size === values.length;
-
-/**
- * The content of `state_values` (protocol version 3): the changed values of
- * one connector, a maximum of one value for each capability
- */
-export const stateValuesContentSchema = z.object({
-  connector_id: z.enum(ConnectorId),
-  connector_version: versionSchema,
-  values: z
-    .array(observedStateValueSchema)
-    .min(1)
-    .max(STATE_CAPABILITY_IDS.length)
-    .refine(hasUniqueCapabilities, {
-      message: "Each capability can occur only once",
-    }),
-});
-
-export type StateValuesContent = z.infer<typeof stateValuesContentSchema>;
-
 /** A `cuid()` or `cuid(2)` id has a maximum of 32 characters */
 const MAXIMUM_ID_LENGTH = 64;
 
+/** The context of a current value (principle 13) */
 const CURRENT_STATE_CONTEXT = {
-  ...OBSERVATION_CONTEXT,
+  /**
+   * The time when the runtime received the frame of the value. The gRPC
+   * frames contain no time.
+   */
+  observed_at: z.iso.datetime(),
+  /** For example `LIVE`. Null when the runtime does not know it. */
+  game_environment: gameEnvironmentSchema.nullable(),
+  /** For example `13220821`. Null when the runtime does not know it. */
+  game_build: gameBuildSchema.nullable(),
   owner_id: z.string().min(1).max(MAXIMUM_ID_LENGTH),
   connector_id: z.enum(ConnectorId),
   /** The time of the arrival at the relay */
@@ -264,8 +228,7 @@ const CURRENT_STATE_CONTEXT = {
  * the snapshot of the app and in `STATE_DELIVERY_EVENT_NAME`
  */
 export const currentStateSchema = z.discriminatedUnion("capability_id", [
-  PLAYER_VITALS_VALUE.extend(CURRENT_STATE_CONTEXT),
-  SHIP_STATUS_VALUE.extend(CURRENT_STATE_CONTEXT),
+  PLAYER_STATUS_VALUE.extend(CURRENT_STATE_CONTEXT),
   WALLET_BALANCE_VALUE.extend(CURRENT_STATE_CONTEXT),
 ]);
 
@@ -280,10 +243,10 @@ export type CurrentState = z.infer<typeof currentStateSchema>;
 export const STATE_DELIVERY_EVENT_NAME = "remote_control_program_states";
 
 /**
- * A lineup with 100 positions and 3 states for each citizen. One state is a
- * few hundred bytes of JSON, thus the size limit of the realtime server for
- * one event usually gives fewer states. The relay service splits by this
- * number and by the size.
+ * Above the states of a lineup with 100 positions (2 states for each
+ * citizen). One state is a few hundred bytes of JSON, thus the size limit of
+ * the realtime server for one event usually gives fewer states. The relay
+ * service splits by this number and by the size.
  */
 export const MAXIMUM_STATE_DELIVERY_EVENT_STATES = 300;
 

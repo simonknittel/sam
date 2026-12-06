@@ -82,8 +82,8 @@ model ShareGrant {
   endsAt           DateTime?               @db.Timestamptz(3)
   revokedAt        DateTime?               @db.Timestamptz(3)
   /// The citizen who revoked the grant: the owner. NULL when the grant is
-  /// not revoked, when the citizen who revoked it was deleted, or when the
-  /// migration share_grant_kinds revoked it.
+  /// not revoked, when the citizen who revoked it was deleted, or when a
+  /// migration (share_grant_kinds or share_grant_player_status) revoked it.
   revokedById      String?
   revokedBy        Citizen?                @relation("revokedShareGrants", fields: [revokedById], references: [id], onDelete: SetNull)
   createdAt        DateTime                @default(now()) @db.Timestamptz(3)
@@ -214,7 +214,7 @@ model RemoteControlProgramCurrentState {
   ownerId           String
   owner             Citizen   @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   /// A value of `CapabilityId` of the domain with the kind "state", for
-  /// example "player_vitals". Text for the same reason as
+  /// example "player_status". Text for the same reason as
   /// `ShareGrant.capabilityIds`.
   capabilityId      String
   /// A value of `ConnectorId` of the domain, for example "grpc". Text for the
@@ -225,6 +225,9 @@ model RemoteControlProgramCurrentState {
   runtimeId         String    @db.Uuid
   connectorVersion  Int
   capabilityVersion Int
+  /// The version of the mapping that derived the value from the frames of
+  /// the gRPC connector. NULL when the runtime derived the value.
+  mappingVersion    Int?
   /// The value of the capability version (the schema of `stateValues.ts` of
   /// the domain, with its snake_case JSON keys). Validate it with the schema
   /// of the catalog when you read it.
@@ -253,70 +256,30 @@ model RemoteControlProgramCurrentState {
 }
 
 // The history of the states (see "History" of the concept). Each model is a
-// hypertable of TimescaleDB with a compression policy (see the migration
-// remote_control_program_states). TimescaleDB requires the time column in
-// each unique index, thus the primary key contains `observedAt`. The rows are
-// immutable: the relay only inserts. No foreign keys: the rows stay when the
-// owner or the runtime goes, and an insert does not check other tables.
+// hypertable of TimescaleDB with a compression policy (see the migrations
+// remote_control_program_states and
+// remote_control_program_player_status_history). TimescaleDB requires the
+// time column in each unique index, thus the primary key contains
+// `observedAt`. The rows are immutable: the relay only inserts. No foreign
+// keys: the rows stay when the owner or the runtime goes, and an insert does
+// not check other tables.
 //
 // The columns of the context (principle 13) are the same in each model. Each
 // value column is one field of the value of the capability version.
 
-/// The history of `player_vitals`, one row each `historyIntervalMilliseconds`
-/// at most for each owner and connector
-model RemoteControlProgramPlayerVitalsHistory {
-  id                 String   @default(cuid(2))
-  /// The citizen id of the owner
-  ownerId            String
-  runtimeId          String   @db.Uuid
-  /// A value of `ConnectorId` of the domain, for example "grpc"
-  connectorId        String
-  connectorVersion   Int
-  capabilityVersion  Int
-  /// For example "LIVE". NULL when the connector does not know it.
-  gameEnvironment    String?
-  /// For example "13220821". NULL when the connector does not know it.
-  gameBuild          String?
-  /// The time of the observation, the partition column of the hypertable
-  observedAt         DateTime @db.Timestamptz(3)
-  /// The time of the arrival at the relay
-  receivedAt         DateTime @db.Timestamptz(3)
-  healthCurrent      Float
-  healthMaximum      Float
-  oxygenCurrent      Float
-  oxygenMaximum      Float
-  hungerCurrent      Float
-  hungerMaximum      Float
-  thirstCurrent      Float
-  thirstMaximum      Float
-  bodyTemperature    Float
-  heartRate          Float
-  gravity            Float
-  pressure           Float
-  /// A raw value of the game (see `GameLocomotion` of the domain)
-  locomotion         Int
-  /// A raw value of the game
-  crewRole           Int
-  /// NULL without a seat
-  seatName           String?
-  outsideTemperature Float
-  hasBreathableAir   Boolean
-
-  @@id([id, observedAt])
-  /// The history of one owner in a time range
-  @@index([ownerId, observedAt])
-}
-
-/// The history of `ship_status`. A row without a vehicle has NULL in all
-/// vehicle columns. A hand-written CHECK constraint (see the migration
-/// ship_status_history_vehicle_name_check) makes sure that a row with
-/// `vehicleClassName` has all vehicle columns except
-/// `vehicleAltitudeAboveGround` and the countermeasures, that the two
-/// columns of the countermeasures are both NULL or both set, and that a row
-/// without `vehicleClassName` has no vehicle column. `vehicleName` is
-/// necessary with a vehicle only in the rows of version 2 and later: version
-/// 1 has no name.
-model RemoteControlProgramShipStatusHistory {
+/// The history of `player_status`, one row each
+/// `historyIntervalMilliseconds` at most for each owner and connector. A row
+/// without vitals has NULL in all vitals columns, and a row without a vehicle
+/// has NULL in all vehicle columns. Two hand-written CHECK constraints (see
+/// the migration remote_control_program_player_status_history) make sure
+/// that:
+///
+/// - a row has all vitals columns except `vitalsSeatName`, or no vitals
+///   column
+/// - a row has all vehicle columns except `vehicleAltitudeAboveGround` and
+///   the countermeasures, or no vehicle column
+/// - the two columns of the countermeasures are both NULL or both set
+model RemoteControlProgramPlayerStatusHistory {
   id                          String   @default(cuid(2))
   /// The citizen id of the owner
   ownerId                     String
@@ -325,6 +288,9 @@ model RemoteControlProgramShipStatusHistory {
   connectorId                 String
   connectorVersion            Int
   capabilityVersion           Int
+  /// The version of the mapping that derived the value from the frames of
+  /// the gRPC connector
+  mappingVersion              Int
   /// For example "LIVE". NULL when the connector does not know it.
   gameEnvironment             String?
   /// For example "13220821". NULL when the connector does not know it.
@@ -333,8 +299,28 @@ model RemoteControlProgramShipStatusHistory {
   observedAt                  DateTime @db.Timestamptz(3)
   /// The time of the arrival at the relay
   receivedAt                  DateTime @db.Timestamptz(3)
+  vitalsHealthCurrent         Float?
+  vitalsHealthMaximum         Float?
+  vitalsOxygenCurrent         Float?
+  vitalsOxygenMaximum         Float?
+  vitalsHungerCurrent         Float?
+  vitalsHungerMaximum         Float?
+  vitalsThirstCurrent         Float?
+  vitalsThirstMaximum         Float?
+  vitalsBodyTemperature       Float?
+  vitalsHeartRate             Float?
+  vitalsGravity               Float?
+  vitalsPressure              Float?
+  /// A raw value of the game (see `GameLocomotion` of the domain)
+  vitalsLocomotion            Int?
+  /// A raw value of the game
+  vitalsCrewRole              Int?
+  /// Also NULL with vitals when the player has no seat
+  vitalsSeatName              String?
+  vitalsOutsideTemperature    Float?
+  vitalsHasBreathableAir      Boolean?
   /// The vehicle entity with its entity id of the game, which identifies the
-  /// vehicle. NULL without a vehicle, and in the rows of version 1.
+  /// vehicle
   vehicleName                 String?
   /// NULL: the player sits in no powered vehicle
   vehicleClassName            String?
@@ -374,6 +360,9 @@ model RemoteControlProgramWalletBalanceHistory {
   connectorId       String
   connectorVersion  Int
   capabilityVersion Int
+  /// The version of the mapping that derived the value from the frames of
+  /// the gRPC connector. NULL when the runtime derived the value.
+  mappingVersion    Int?
   /// For example "LIVE". NULL when the connector does not know it.
   gameEnvironment   String?
   /// For example "13220821". NULL when the connector does not know it.
@@ -389,4 +378,42 @@ model RemoteControlProgramWalletBalanceHistory {
   @@id([id, observedAt])
   /// The history of one owner in a time range
   @@index([ownerId, observedAt])
+}
+
+/// A raw frame of the gRPC connector: one message of the gRPC interface of
+/// the game, as the desktop companion received it. The relay derives the
+/// states from the frames, and keeps at most one frame each second for each
+/// runtime. A hypertable of TimescaleDB with a compression policy (see the
+/// migration remote_control_program_raw_frames), with the same rules as the
+/// history of the states: the time in the primary key, immutable rows and no
+/// foreign keys.
+model RemoteControlProgramRawFrame {
+  id               String   @default(cuid(2))
+  /// The citizen id of the owner
+  ownerId          String
+  runtimeId        String   @db.Uuid
+  /// The version of the gRPC connector
+  connectorVersion Int
+  /// For example "LIVE". NULL when the connector does not know it.
+  gameEnvironment  String?
+  /// For example "13220821". NULL when the connector does not know it.
+  gameBuild        String?
+  /// `Version` of `build_manifest.id` of the environment folder, for
+  /// example "4.10.201.48085". The relay selects the mapping with it. NULL
+  /// when the connector does not know it: the relay then derives no states.
+  gameVersion      String?
+  /// The time when the connector received the frame, the partition column
+  /// of the hypertable
+  observedAt       DateTime @db.Timestamptz(3)
+  /// The time of the arrival at the relay
+  receivedAt       DateTime @db.Timestamptz(3)
+  /// The message in the wire format of protobuf, as the gRPC interface gives
+  /// it
+  bytes            Bytes
+
+  @@id([id, observedAt])
+  /// The frames of one runtime in a time range. A resend of a frame batch
+  /// has the same time of the observation, thus the relay skips the
+  /// duplicate frame.
+  @@unique([ownerId, runtimeId, observedAt])
 }

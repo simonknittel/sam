@@ -1,6 +1,5 @@
 import { prisma } from "@sam-monorepo/database";
 import {
-  CAPABILITY_CATALOG,
   CapabilityId,
   CONNECTOR_CATALOG,
   ConnectorId,
@@ -12,13 +11,15 @@ import {
   IP_ADDRESS_MARKER,
   LOG_ENTRIES_CAPABILITY,
   LogAnalyzerEntryType,
-  STATE_CAPABILITY_IDS,
   WALLET_BALANCE_CAPABILITY,
   type AnnounceContent,
-  type PlayerVitalsValue,
-  type ShipStatusValue,
+  type GrpcFramesContent,
+  type PlayerStatusValue,
+  type PlayerVitals,
+  type VehicleStatus,
   type WalletBalanceValue,
 } from "@sam-monorepo/domain";
+import { readFileSync } from "node:fs";
 import { createTestActor, TEST_NOW } from "./applicationContext.js";
 import {
   CLEARED_USER,
@@ -222,29 +223,33 @@ export const LOG_FILE_ANNOUNCEMENT: AnnounceContent = {
   },
 };
 
-/** The `announce` of a desktop companion with the gRPC connector and all states */
+/**
+ * The `announce` of a desktop companion with the gRPC connector and its
+ * switch on. The connector uploads the frames, thus it announces no
+ * capabilities: the catalog gives them. The local access layer has one rule
+ * for each capability of the connector, each with the value of the switch.
+ */
 export const GRPC_ANNOUNCEMENT: AnnounceContent = {
   connectors: [
     {
       id: ConnectorId.Grpc,
       version: CONNECTOR_CATALOG[ConnectorId.Grpc].version,
-      capabilities: STATE_CAPABILITY_IDS.map((capabilityId) => ({
-        id: capabilityId,
-        version: CAPABILITY_CATALOG[capabilityId].version,
-      })),
+      capabilities: [],
     },
   ],
   local_access_layer: {
-    capability_rules: STATE_CAPABILITY_IDS.map((capabilityId) => ({
-      capability_id: capabilityId,
-      is_on: true,
-      is_filtered: false,
-    })),
+    capability_rules: CONNECTOR_CATALOG[ConnectorId.Grpc].capabilityIds.map(
+      (capabilityId) => ({
+        capability_id: capabilityId,
+        is_on: true,
+        is_filtered: false,
+      }),
+    ),
   },
 };
 
 /** The values of the recordings of LIVE 4.10.3: the pilot seat of a powered ship */
-export const PLAYER_VITALS_VALUE: PlayerVitalsValue = {
+export const PLAYER_VITALS: PlayerVitals = {
   health: { current: 99.85, maximum: 100 },
   oxygen: { current: 1, maximum: 1 },
   hunger: { current: 100, maximum: 100 },
@@ -261,45 +266,132 @@ export const PLAYER_VITALS_VALUE: PlayerVitalsValue = {
 };
 
 /** The pilot seat in space with the shields off: no altitude above the ground */
-export const SHIP_STATUS_VALUE: ShipStatusValue = {
-  vehicle: {
-    name: "AEGS_Tiburon_942389233209",
-    class_name: "AEGS_Tiburon",
-    speed: 975,
-    hydrogen_fuel: 0.94,
-    boost_capacity: 0.5,
-    g_load: 1.2,
-    altitude_above_ground: null,
-    countermeasures: { decoys: 38, noise: 18 },
-    power: { main: true, thrusters: true, weapons: true, shields: false },
-    has_lights_on: false,
-    is_decoupled: true,
-    master_mode_lamp: GameMasterModeLamp.Nav,
-  },
+export const FLYING_VEHICLE: VehicleStatus = {
+  name: "AEGS_Tiburon_942389233209",
+  class_name: "AEGS_Tiburon",
+  speed: 975,
+  hydrogen_fuel: 0.94,
+  boost_capacity: 0.5,
+  g_load: 1.2,
+  altitude_above_ground: null,
+  countermeasures: { decoys: 38, noise: 18 },
+  power: { main: true, thrusters: true, weapons: true, shields: false },
+  has_lights_on: false,
+  is_decoupled: true,
+  master_mode_lamp: GameMasterModeLamp.Nav,
 };
 
 /** A turret seat in the hangar: the seat does not control the countermeasures */
-export const TURRET_SHIP_STATUS_VALUE: ShipStatusValue = {
-  vehicle: {
-    name: "AEGS_Tiburon_942389233209",
-    class_name: "AEGS_Tiburon",
-    speed: 0,
-    hydrogen_fuel: 0,
-    boost_capacity: 1,
-    g_load: 0,
-    altitude_above_ground: 8.45,
-    countermeasures: null,
-    power: { main: true, thrusters: false, weapons: true, shields: true },
-    has_lights_on: true,
-    is_decoupled: false,
-    master_mode_lamp: GameMasterModeLamp.Scm,
-  },
+export const TURRET_VEHICLE: VehicleStatus = {
+  name: "AEGS_Tiburon_942389233209",
+  class_name: "AEGS_Tiburon",
+  speed: 0,
+  hydrogen_fuel: 0,
+  boost_capacity: 1,
+  g_load: 0,
+  altitude_above_ground: 8.45,
+  countermeasures: null,
+  power: { main: true, thrusters: false, weapons: true, shields: true },
+  has_lights_on: true,
+  is_decoupled: false,
+  master_mode_lamp: GameMasterModeLamp.Scm,
+};
+
+/** The pilot of a ship in space */
+export const PLAYER_STATUS_VALUE: PlayerStatusValue = {
+  vitals: PLAYER_VITALS,
+  vehicle: FLYING_VEHICLE,
 };
 
 /** Above the limit of a 32-bit integer */
 export const WALLET_BALANCE_VALUE: WalletBalanceValue = {
   balance: 3_000_000_000,
 };
+
+/**
+ * The shared test data of the gRPC frames
+ * (`remote-control-program-fixtures/grpc-frames/cases.json`): frames of
+ * LIVE 4.10.3 with the values that the mapping derives from them
+ */
+export const GRPC_FRAME_FIXTURES = JSON.parse(
+  readFileSync(
+    new URL(
+      "../../../../remote-control-program-fixtures/grpc-frames/cases.json",
+      import.meta.url,
+    ),
+    { encoding: "utf8" },
+  ),
+) as {
+  readonly game_version: string;
+  readonly mapping_version: number;
+  readonly cases: readonly {
+    readonly description: string;
+    /** In Base64 */
+    readonly frame: string;
+    readonly expected: {
+      readonly player_status: PlayerStatusValue;
+      readonly wallet_balance: WalletBalanceValue;
+    };
+  }[];
+};
+
+/** The case of the shared test data with the description */
+export const findGrpcFrameFixture = (description: string) => {
+  const fixture = GRPC_FRAME_FIXTURES.cases.find(
+    (frameCase) => frameCase.description === description,
+  );
+  if (!fixture) throw new Error(`No gRPC frame case: ${description}`);
+
+  return fixture;
+};
+
+/** The frames of the recordings that the tests use */
+export const ON_FOOT_FRAME = findGrpcFrameFixture(
+  "On foot in the hangar, without a vehicle",
+);
+export const PILOT_FRAME = findGrpcFrameFixture(
+  "Seated as the pilot of a powered Aegis Tiburon, landed in the hangar",
+);
+export const GRENADE_FRAME = findGrpcFrameFixture(
+  "After a grenade: the lowest health",
+);
+
+/** Bytes that do not decode as a protobuf message: a field number 0 */
+export const NOT_DECODABLE_FRAME_BYTES = Buffer.from([0x00, 0x01]).toString(
+  "base64",
+);
+
+interface GrpcFrame {
+  /** In Base64 */
+  readonly bytes: string;
+  readonly observedAt: Date;
+}
+
+/** A frame batch of the gRPC connector of LIVE 4.10.3 */
+export const createGrpcFramesContent = (
+  frames: readonly GrpcFrame[],
+  gameVersion: string | null = GRPC_FRAME_FIXTURES.game_version,
+): GrpcFramesContent => ({
+  connector_id: ConnectorId.Grpc,
+  connector_version: CONNECTOR_CATALOG[ConnectorId.Grpc].version,
+  game_environment: "LIVE",
+  game_build: "13220821",
+  game_version: gameVersion,
+  frames: frames.map(({ bytes, observedAt }) => ({
+    observed_at: observedAt.toISOString(),
+    bytes,
+  })),
+});
+
+/** The history rows of the states of the owner */
+export const countStateHistoryRows = async (ownerId: string) => ({
+  playerStatus: await prisma.remoteControlProgramPlayerStatusHistory.count({
+    where: { ownerId },
+  }),
+  walletBalance: await prisma.remoteControlProgramWalletBalanceHistory.count({
+    where: { ownerId },
+  }),
+});
 
 /** The runtime of the history rows of the tests. It needs no row. */
 const HISTORY_RUNTIME_ID = "3f2b1c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
@@ -314,6 +406,7 @@ export const createStateHistoryRowContext = (
   runtimeId: HISTORY_RUNTIME_ID,
   connectorId: ConnectorId.Grpc,
   connectorVersion: CONNECTOR_CATALOG[ConnectorId.Grpc].version,
+  mappingVersion: GRPC_FRAME_FIXTURES.mapping_version,
   gameEnvironment,
   gameBuild: null,
   observedAt,

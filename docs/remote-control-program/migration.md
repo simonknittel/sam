@@ -10,16 +10,13 @@ In this document, "decision 13 of the architecture" refers to the [decisions of 
 1. **Database:** PostgreSQL with TimescaleDB (decision 13 of the architecture). Done on 2026-11-21 ([#2252](https://github.com/simonknittel/sam/pull/2252)).
 2. **Foundation and Log Analyzer:** the relay service, the browser runtime with the log file connector, and the Log Analyzer as a control UI. Done on 2026-11-26.
 3. **Desktop companion with the log file connector:** the desktop companion as a program for the owner only (decision 32 of the architecture), version 2 of the protocol, and the game environment and the build number of each log entry. Done on 2026-11-28 (`release-1485`).
-4. **gRPC connector, states and lineup status:**
-   - Done for LIVE 4.10.3 and only for the owner on 2026-11-29 (`release-1486`): the gRPC connector of the desktop companion with the states `player_vitals`, `ship_status` and `wallet_balance`, their history, and the lineup status (see [The gRPC connector](./README.md#the-grpc-connector), [Lineup status](./README.md#lineup-status) and [The gRPC interface of the game client](./grpc-interface.md)).
-   - Done: the grantee kind "Event participants" for the live grants, with the preset "until the end of the event" (see [Remote access layer](./README.md#remote-access-layer)).
-   - Done: the aUEC Wallet, the first control UI of the history of a state. It shows the history of `wallet_balance` and the log entries that concern aUEC (see [aUEC Wallet](./README.md#auec-wallet)).
-   - Open:
-     - The PTU 5.0 with its own message definitions, and the versioning of the states between game environments and builds.
-     - More states from the gRPC interface when tests show the meaning of their fields, for example the death states from `events` and the weapons (see the [field map](./grpc-interface.md#field-map-of-live-4103)).
-     - The access requests with their notification. The lineup status is the first control UI that knows whose data it wants, thus the access requests come with it: until then, only the owner makes grants.
-     - The suggestion in the lineup to share the own status, from step 5.
-     - A new field for the class name of the game on the manufacturers, the series and the variants of the fleet catalog, for the name of the vehicle in the lineup status and the required variants (see [Ideas](./README.md#ideas)).
+4. **gRPC connector, states and lineup status:** Done.
+   - The gRPC connector of the desktop companion as a pass-through: it uploads the frames of the gRPC interface without a change, with the game environment, the build number and the game version (see [The gRPC connector](./README.md#the-grpc-connector) and [The gRPC interface of the game client](./grpc-interface.md)).
+   - The versioned field mappings of SAM by game version, with mapping version 1 for LIVE 4.10.3 (see [Field mappings of the gRPC frames](./README.md#field-mappings-of-the-grpc-frames)).
+   - The states `player_status` and `wallet_balance`, their history and the raw frames (see [History](./README.md#history)).
+   - The lineup status (see [Lineup status](./README.md#lineup-status)).
+   - The grantee kind "Event participants" for the live grants, with the preset "until the end of the event" (see [Remote access layer](./README.md#remote-access-layer)).
+   - The aUEC Wallet, the first control UI of the history of a state. It shows the history of `wallet_balance` and the log entries that concern aUEC (see [aUEC Wallet](./README.md#auec-wallet)).
    - Still no distribution of the program: only the owner of SAM uses it, with builds from the private repository (decision 32 of the architecture).
 5. **Public distribution of the desktop companion:**
    - The releases of the desktop companion: the versions, the GitHub releases, the signature of the updates with a key that only the release process holds, and the update function of the program with the consent of the owner (see [Desktop companion](./README.md#desktop-companion)).
@@ -28,9 +25,15 @@ In this document, "decision 13 of the architecture" refers to the [decisions of 
    - A smaller program file: a separate Cargo profile only for the published builds, with its options measured on Windows. The continuous integration keeps the fast default profile.
    - Windows: the portable `.exe` without a code signing certificate (decision 25 of the architecture), and a guide for the warning of Windows at the first start. Linux: the AppImage as an experimental release, which the UI of SAM does not show or name (decision 3 of the architecture).
    - In SAM: the download in the sub-tab of the desktop companion, the matrix of the start tab, the guides and an entry in the changelog.
-6. **Actions:** the down channel, the action lifecycle, "ask each time", the action log, and the first action through the gRPC interface.
-7. **AI agents:** the MCP read tools first, the action tool later.
 
-## Changes of the existing data
+## Items outside of the steps
 
-- **The grants start from zero.** The release of the live grants and the history grants (decisions 30 and 31 of the architecture) revokes all grants that are not revoked yet. No grant changes to a live grant or a history grant. A SQL migration sets the time of the revocation, without a revoking citizen and without audit events, because no person revoked the grants. After the release, only the owner reads the own data until the owner makes new grants. The changelog of SAM tells the users.
+These parts of the architecture are not a part of a step. Each has its own issue:
+
+- The actions: the down channel, the action lifecycle, "ask each time", the action log, and the first action through the gRPC interface ([#2292](https://github.com/simonknittel/sam/issues/2292)).
+- The AI agents: the MCP read tools first, the action tool later ([#2293](https://github.com/simonknittel/sam/issues/2293)).
+- The field mapping of the PTU 5.0, when its gRPC server is on again ([#2286](https://github.com/simonknittel/sam/issues/2286)).
+- More states from the gRPC interface when tests show the meaning of their fields: the death and "downed" from `events`, and the weapons ([#2287](https://github.com/simonknittel/sam/issues/2287)).
+- The access requests with their notification ([#2288](https://github.com/simonknittel/sam/issues/2288)).
+- The suggestion in the lineup to share the own status ([#2289](https://github.com/simonknittel/sam/issues/2289)).
+- A field for the class name of the game on the manufacturers, the series and the variants of the fleet catalog, for the name of the vehicle in the lineup status and the required variants (see [Ideas](./README.md#ideas), [#2290](https://github.com/simonknittel/sam/issues/2290)).

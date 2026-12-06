@@ -1,17 +1,20 @@
 "use client";
 
 import { PopoverBaseUI } from "@/modules/common/components/PopoverBaseUI";
+import { CurrentStateStatus } from "@/modules/remote-control-program/consumer/currentStates";
 import {
-  CurrentStateStatus,
-  type CurrentStateView,
-} from "@/modules/remote-control-program/consumer/currentStates";
-import { CapabilityId } from "@sam-monorepo/domain";
+  CapabilityId,
+  type PlayerVitals,
+  type VehicleStatus,
+} from "@sam-monorepo/domain";
 import clsx from "clsx";
 import { FaSkull, FaUser } from "react-icons/fa6";
 import {
   getPersonSeverity,
+  getPlayerStatusParts,
   getShipSeverity,
   isDead,
+  type PlayerStatusPartView,
 } from "../../utils/lineupLiveStatus";
 import { LineupLiveStatusDetails } from "./LineupLiveStatusDetails";
 import { useLineupLiveStatus } from "./LineupLiveStatusProvider";
@@ -36,14 +39,11 @@ const NEUTRAL_ICON_CLASS_NAME = "text-neutral-300";
  * countermeasures give its color, and a stale vehicle is grey. Null: no
  * icon.
  */
-const getShipIcon = (ship: CurrentStateView<CapabilityId.ShipStatus>) => {
-  switch (ship.status) {
+const getShipIcon = (vehicle: PlayerStatusPartView<VehicleStatus>) => {
+  switch (vehicle.status) {
     case CurrentStateStatus.Current: {
-      const { vehicle } = ship.state.value;
-      if (vehicle === null) return null;
-
-      const severity = getShipSeverity(vehicle);
-      const shipText = `im Schiff: ${vehicle.class_name}`;
+      const severity = getShipSeverity(vehicle.value);
+      const shipText = `im Schiff: ${vehicle.value.class_name}`;
       return severity === null
         ? { className: NEUTRAL_ICON_CLASS_NAME, text: shipText }
         : {
@@ -53,9 +53,7 @@ const getShipIcon = (ship: CurrentStateView<CapabilityId.ShipStatus>) => {
     }
 
     case CurrentStateStatus.Stale:
-      return ship.state.value.vehicle === null
-        ? null
-        : { className: GREY_ICON_CLASS_NAME, text: STALE_SHIP_TEXT };
+      return { className: GREY_ICON_CLASS_NAME, text: STALE_SHIP_TEXT };
 
     case CurrentStateStatus.Loading:
     case CurrentStateStatus.Unavailable:
@@ -64,17 +62,17 @@ const getShipIcon = (ship: CurrentStateView<CapabilityId.ShipStatus>) => {
       return null;
 
     default:
-      throw new Error(`Unknown state status: ${ship satisfies never}`);
+      throw new Error(`Unknown state status: ${vehicle satisfies never}`);
   }
 };
 
-const getPersonIcon = (vitals: CurrentStateView<CapabilityId.PlayerVitals>) => {
+const getPersonIcon = (vitals: PlayerStatusPartView<PlayerVitals>) => {
   switch (vitals.status) {
     case CurrentStateStatus.Current: {
-      const severity = getPersonSeverity(vitals.state.value);
+      const severity = getPersonSeverity(vitals.value);
 
       return {
-        icon: isDead(vitals.state.value) ? FaSkull : FaUser,
+        icon: isDead(vitals.value) ? FaSkull : FaUser,
         className: LIVE_STATUS_SEVERITY_CLASS_NAMES[severity],
         text: PERSON_SEVERITY_TEXTS[severity],
       };
@@ -115,11 +113,11 @@ interface Props {
  */
 export const LineupLiveStatusCell = ({ citizen }: Props) => {
   const { getState, now } = useLineupLiveStatus();
-  const vitals = getState(citizen.id, CapabilityId.PlayerVitals);
-  const ship = getState(citizen.id, CapabilityId.ShipStatus);
+  const playerStatus = getState(citizen.id, CapabilityId.PlayerStatus);
+  const parts = getPlayerStatusParts(playerStatus);
 
-  const personIcon = getPersonIcon(vitals);
-  const shipIcon = getShipIcon(ship);
+  const personIcon = getPersonIcon(parts.vitals);
+  const shipIcon = getShipIcon(parts.vehicle);
   const PersonIcon = personIcon.icon;
 
   return (
@@ -151,7 +149,11 @@ export const LineupLiveStatusCell = ({ citizen }: Props) => {
         </>
       }
     >
-      <LineupLiveStatusDetails vitals={vitals} ship={ship} now={now} />
+      <LineupLiveStatusDetails
+        playerStatus={playerStatus}
+        parts={parts}
+        now={now}
+      />
     </PopoverBaseUI>
   );
 };

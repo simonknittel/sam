@@ -4,9 +4,9 @@ import {
   CONNECTOR_CATALOG,
   ConnectorId,
   LIVE_WINDOW_HOURS,
-  PLAYER_VITALS_CAPABILITY,
-  SHIP_STATUS_CAPABILITY,
+  PLAYER_STATUS_CAPABILITY,
   StateReadAccess,
+  WALLET_BALANCE_CAPABILITY,
   type StateValue,
 } from "@sam-monorepo/domain";
 import { beforeEach, expect, test, vi } from "vitest";
@@ -24,9 +24,9 @@ import {
   EVERYONE_GRANTEE,
   getTimeBeforeNow,
   HOUR_MILLISECONDS,
-  PLAYER_VITALS_VALUE,
-  SHIP_STATUS_VALUE,
+  PLAYER_STATUS_VALUE,
   toCitizenGrantee,
+  WALLET_BALANCE_VALUE,
 } from "../../../test/remoteControlProgram.js";
 import type { Actor } from "../../actor.js";
 import { ForbiddenError } from "../../errors.js";
@@ -69,24 +69,27 @@ const createCurrentStateRow = (
     },
   });
 
-const playerVitals = (heartRate: number): StateValue => ({
-  capability_id: CapabilityId.PlayerVitals,
-  capability_version: PLAYER_VITALS_CAPABILITY.version,
-  value: { ...PLAYER_VITALS_VALUE, heart_rate: heartRate },
+const playerStatus = (heartRate: number): StateValue => ({
+  capability_id: CapabilityId.PlayerStatus,
+  capability_version: PLAYER_STATUS_CAPABILITY.version,
+  value: {
+    ...PLAYER_STATUS_VALUE,
+    vitals: { ...PLAYER_STATUS_VALUE.vitals!, heart_rate: heartRate },
+  },
 });
 
-const SHIP_STATUS: StateValue = {
-  capability_id: CapabilityId.ShipStatus,
-  capability_version: SHIP_STATUS_CAPABILITY.version,
-  value: SHIP_STATUS_VALUE,
+const WALLET_BALANCE: StateValue = {
+  capability_id: CapabilityId.WalletBalance,
+  capability_version: WALLET_BALANCE_CAPABILITY.version,
+  value: WALLET_BALANCE_VALUE,
 };
 
 const read = (
   viewer: Actor,
   ownerCitizenIds: string[],
   capabilityIds: CapabilityId[] = [
-    CapabilityId.PlayerVitals,
-    CapabilityId.ShipStatus,
+    CapabilityId.PlayerStatus,
+    CapabilityId.WalletBalance,
   ],
   context = createTestApplicationContext().context,
 ) =>
@@ -99,7 +102,7 @@ const read = (
     }),
   );
 
-/** The capability, the access and the heart rate or the class name of each entry */
+/** The capability, the access and the value of each entry */
 const summarize = ({ states }: Awaited<ReturnType<typeof read>>) =>
   states.map(({ ownerId, capabilityId, access, state }) => ({
     ownerId,
@@ -113,12 +116,12 @@ test("gives the owner the newest own value of all runtimes, and no value for a c
   const ownerId = owner.citizen!.id;
   await createCurrentStateRow(
     ownerId,
-    playerVitals(70),
+    playerStatus(70),
     getTimeBeforeNow(2_000),
   );
   await createCurrentStateRow(
     ownerId,
-    playerVitals(80),
+    playerStatus(80),
     getTimeBeforeNow(1_000),
     OTHER_RUNTIME_ID,
   );
@@ -129,12 +132,12 @@ test("gives the owner the newest own value of all runtimes, and no value for a c
   expect(snapshot.states).toEqual([
     {
       ownerId,
-      capabilityId: CapabilityId.PlayerVitals,
+      capabilityId: CapabilityId.PlayerStatus,
       access: StateReadAccess.Granted,
       state: {
-        capability_id: CapabilityId.PlayerVitals,
-        capability_version: PLAYER_VITALS_CAPABILITY.version,
-        value: { ...PLAYER_VITALS_VALUE, heart_rate: 80 },
+        capability_id: CapabilityId.PlayerStatus,
+        capability_version: PLAYER_STATUS_CAPABILITY.version,
+        value: playerStatus(80).value,
         owner_id: ownerId,
         connector_id: ConnectorId.Grpc,
         observed_at: getTimeBeforeNow(1_000).toISOString(),
@@ -146,7 +149,7 @@ test("gives the owner the newest own value of all runtimes, and no value for a c
     },
     {
       ownerId,
-      capabilityId: CapabilityId.ShipStatus,
+      capabilityId: CapabilityId.WalletBalance,
       access: StateReadAccess.Granted,
       state: null,
       accessEndsAt: null,
@@ -154,31 +157,27 @@ test("gives the owner the newest own value of all runtimes, and no value for a c
   ]);
 });
 
-test("skips a stored value of an older version of the capability without a warning, and warns about a newer version", async () => {
+test("warns about a stored value of a newer version of the capability, and gives no value", async () => {
   const owner = await createCitizenActor("owner", STATE_PERMISSIONS);
   const ownerId = owner.citizen!.id;
-  // Each value also matches the current schema: only the version differs.
-  // Version 1 is from before the release of the current versions. A version
-  // above the catalog is not expected, for example after the rollback of a
-  // release.
-  const newerVersion = PLAYER_VITALS_CAPABILITY.version + 1;
-  for (const [capabilityId, capabilityVersion, value] of [
-    [CapabilityId.PlayerVitals, newerVersion, PLAYER_VITALS_VALUE],
-    [CapabilityId.ShipStatus, 1, { vehicle: null }],
-  ] as const)
-    await prisma.remoteControlProgramCurrentState.create({
-      data: {
-        ownerId,
-        capabilityId,
-        connectorId: ConnectorId.Grpc,
-        runtimeId: RUNTIME_ID,
-        connectorVersion: 1,
-        capabilityVersion,
-        value,
-        observedAt: TEST_NOW,
-        receivedAt: TEST_NOW,
-      },
-    });
+  // The value also matches the current schema: only the version differs. A
+  // version above the catalog is not expected, for example after the
+  // rollback of a release. No capability of the catalog has an older version
+  // yet.
+  const newerVersion = PLAYER_STATUS_CAPABILITY.version + 1;
+  await prisma.remoteControlProgramCurrentState.create({
+    data: {
+      ownerId,
+      capabilityId: CapabilityId.PlayerStatus,
+      connectorId: ConnectorId.Grpc,
+      runtimeId: RUNTIME_ID,
+      connectorVersion: CONNECTOR_CATALOG[ConnectorId.Grpc].version,
+      capabilityVersion: newerVersion,
+      value: PLAYER_STATUS_VALUE,
+      observedAt: TEST_NOW,
+      receivedAt: TEST_NOW,
+    },
+  });
   const warn = vi.fn();
   const { context } = createTestApplicationContext({
     log: { info: vi.fn(), warn, error: vi.fn() },
@@ -187,7 +186,7 @@ test("skips a stored value of an older version of the capability without a warni
   const snapshot = await read(owner, [ownerId], undefined, context);
 
   expect(snapshot.states).toEqual(
-    [CapabilityId.PlayerVitals, CapabilityId.ShipStatus].map(
+    [CapabilityId.PlayerStatus, CapabilityId.WalletBalance].map(
       (capabilityId) => ({
         ownerId,
         capabilityId,
@@ -202,7 +201,7 @@ test("skips a stored value of an older version of the capability without a warni
       "A stored current state does not match the catalog",
       {
         ownerCitizenId: ownerId,
-        capabilityId: CapabilityId.PlayerVitals,
+        capabilityId: CapabilityId.PlayerStatus,
         capabilityVersion: newerVersion,
         issuePaths: ["capability_version"],
       },
@@ -214,49 +213,49 @@ test("gives a viewer the values of a valid grant, and tells not_shared without a
   const sharingOwner = await createClearedCitizen("sharing", STATE_PERMISSIONS);
   const otherOwner = await createClearedCitizen("other", STATE_PERMISSIONS);
   const viewer = await createCitizenActor("viewer", STATE_PERMISSIONS);
-  // A grant to everyone for `player_vitals` only, since one hour ago
+  // A grant to everyone for `player_status` only, since one hour ago
   await createShareGrantRow(
     sharingOwner.id,
     EVERYONE_GRANTEE,
     { startsAt: getTimeBeforeNow(HOUR_MILLISECONDS) },
-    [CapabilityId.PlayerVitals],
+    [CapabilityId.PlayerStatus],
   );
-  // A grant for `ship_status` to a different citizen
+  // A grant for `wallet_balance` to a different citizen
   await createShareGrantRow(
     otherOwner.id,
     toCitizenGrantee(sharingOwner.id),
     { startsAt: getTimeBeforeNow(HOUR_MILLISECONDS) },
-    [CapabilityId.ShipStatus],
+    [CapabilityId.WalletBalance],
   );
-  await createCurrentStateRow(sharingOwner.id, playerVitals(70), TEST_NOW);
-  await createCurrentStateRow(sharingOwner.id, SHIP_STATUS, TEST_NOW);
-  await createCurrentStateRow(otherOwner.id, playerVitals(90), TEST_NOW);
-  await createCurrentStateRow(otherOwner.id, SHIP_STATUS, TEST_NOW);
+  await createCurrentStateRow(sharingOwner.id, playerStatus(70), TEST_NOW);
+  await createCurrentStateRow(sharingOwner.id, WALLET_BALANCE, TEST_NOW);
+  await createCurrentStateRow(otherOwner.id, playerStatus(90), TEST_NOW);
+  await createCurrentStateRow(otherOwner.id, WALLET_BALANCE, TEST_NOW);
 
   expect(
     summarize(await read(viewer, [sharingOwner.id, otherOwner.id])),
   ).toEqual([
     {
       ownerId: sharingOwner.id,
-      capabilityId: CapabilityId.PlayerVitals,
+      capabilityId: CapabilityId.PlayerStatus,
       access: StateReadAccess.Granted,
-      value: playerVitals(70).value,
+      value: playerStatus(70).value,
     },
     {
       ownerId: sharingOwner.id,
-      capabilityId: CapabilityId.ShipStatus,
+      capabilityId: CapabilityId.WalletBalance,
       access: StateReadAccess.NotShared,
       value: null,
     },
     {
       ownerId: otherOwner.id,
-      capabilityId: CapabilityId.PlayerVitals,
+      capabilityId: CapabilityId.PlayerStatus,
       access: StateReadAccess.NotShared,
       value: null,
     },
     {
       ownerId: otherOwner.id,
-      capabilityId: CapabilityId.ShipStatus,
+      capabilityId: CapabilityId.WalletBalance,
       access: StateReadAccess.NotShared,
       value: null,
     },
@@ -269,12 +268,12 @@ test("gives a viewer the values of a valid grant, and tells not_shared without a
   });
   expect(
     summarize(
-      await read(viewer, [sharingOwner.id], [CapabilityId.PlayerVitals]),
+      await read(viewer, [sharingOwner.id], [CapabilityId.PlayerStatus]),
     ),
   ).toEqual([
     {
       ownerId: sharingOwner.id,
-      capabilityId: CapabilityId.PlayerVitals,
+      capabilityId: CapabilityId.PlayerStatus,
       access: StateReadAccess.Granted,
       value: null,
     },
@@ -282,34 +281,34 @@ test("gives a viewer the values of a valid grant, and tells not_shared without a
 
   // A history grant gives the current value only when it is older than the live window (decision 30)
   await createHistoryGrantRow(otherOwner.id, EVERYONE_GRANTEE, undefined, [
-    CapabilityId.PlayerVitals,
+    CapabilityId.PlayerStatus,
   ]);
-  const readVitalsOfOtherOwner = async () =>
-    summarize(await read(viewer, [otherOwner.id], [CapabilityId.PlayerVitals]));
-  const grantedVitals = (value: unknown) => [
+  const readStatusOfOtherOwner = async () =>
+    summarize(await read(viewer, [otherOwner.id], [CapabilityId.PlayerStatus]));
+  const grantedStatus = (value: unknown) => [
     {
       ownerId: otherOwner.id,
-      capabilityId: CapabilityId.PlayerVitals,
+      capabilityId: CapabilityId.PlayerStatus,
       access: StateReadAccess.Granted,
       value,
     },
   ];
-  expect(await readVitalsOfOtherOwner()).toEqual(grantedVitals(null));
+  expect(await readStatusOfOtherOwner()).toEqual(grantedStatus(null));
   await prisma.remoteControlProgramCurrentState.updateMany({
     where: { ownerId: otherOwner.id },
     data: {
       observedAt: getTimeBeforeNow((LIVE_WINDOW_HOURS + 1) * HOUR_MILLISECONDS),
     },
   });
-  expect(await readVitalsOfOtherOwner()).toEqual(
-    grantedVitals(playerVitals(90).value),
+  expect(await readStatusOfOtherOwner()).toEqual(
+    grantedStatus(playerStatus(90).value),
   );
 });
 
 test("gives no data without the permission and when the switch is off", async () => {
   const owner = await createClearedCitizen("owner", STATE_PERMISSIONS);
   await createShareGrantRow(owner.id, EVERYONE_GRANTEE, undefined, [
-    CapabilityId.PlayerVitals,
+    CapabilityId.PlayerStatus,
   ]);
   const viewer = await createCitizenActor("viewer", STATE_PERMISSIONS);
 
@@ -329,7 +328,7 @@ test("gives no data without the permission and when the switch is off", async ()
     read(
       viewer,
       [owner.id],
-      [CapabilityId.PlayerVitals],
+      [CapabilityId.PlayerStatus],
       createTestApplicationContext({
         isRemoteControlProgramTurnedOff: async () => true,
       }).context,

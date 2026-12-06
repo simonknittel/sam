@@ -109,6 +109,7 @@
                             "log_entries",
                             "player_vitals",
                             "ship_status",
+                            "player_status",
                             "wallet_balance"
                           ]
                         },
@@ -147,6 +148,7 @@
                           "log_entries",
                           "player_vitals",
                           "ship_status",
+                          "player_status",
                           "wallet_balance"
                         ]
                       },
@@ -368,6 +370,7 @@
                       },
                       "event_at": {
                         "type": "string",
+                        "maxLength": 64,
                         "format": "date-time",
                         "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                       },
@@ -456,11 +459,13 @@
             },
             "start": {
               "type": "string",
+              "maxLength": 64,
               "format": "date-time",
               "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
             },
             "end": {
               "type": "string",
+              "maxLength": 64,
               "format": "date-time",
               "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
             },
@@ -502,470 +507,105 @@
         },
         "content": {
           "type": "object",
+          "properties": {}
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "protocol_version",
+        "content"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "grpc_frames"
+        },
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "protocol_version": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "content": {
+          "type": "object",
           "properties": {
             "connector_id": {
               "type": "string",
-              "enum": [
-                "log_file",
-                "grpc"
-              ]
+              "const": "grpc"
             },
             "connector_version": {
               "type": "integer",
               "minimum": 1,
               "maximum": 2147483647
             },
-            "values": {
+            "game_environment": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 32,
+                  "pattern": "^[A-Z][A-Z0-9._-]*$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "game_build": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 12,
+                  "pattern": "^[0-9]+$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "game_version": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 32,
+                  "pattern": "^[0-9]+(?:\\.[0-9]+)+$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "frames": {
               "minItems": 1,
-              "maxItems": 3,
+              "maxItems": 50,
               "type": "array",
               "items": {
-                "oneOf": [
-                  {
-                    "type": "object",
-                    "properties": {
-                      "capability_id": {
-                        "type": "string",
-                        "const": "player_vitals"
-                      },
-                      "capability_version": {
-                        "type": "number",
-                        "const": 2
-                      },
-                      "value": {
-                        "type": "object",
-                        "properties": {
-                          "health": {
-                            "type": "object",
-                            "properties": {
-                              "current": {
-                                "type": "number",
-                                "minimum": 0,
-                                "maximum": 100000
-                              },
-                              "maximum": {
-                                "type": "number",
-                                "minimum": 0,
-                                "maximum": 100000
-                              }
-                            },
-                            "required": [
-                              "current",
-                              "maximum"
-                            ]
-                          },
-                          "oxygen": {
-                            "type": "object",
-                            "properties": {
-                              "current": {
-                                "type": "number",
-                                "minimum": 0,
-                                "maximum": 100000
-                              },
-                              "maximum": {
-                                "type": "number",
-                                "minimum": 0,
-                                "maximum": 100000
-                              }
-                            },
-                            "required": [
-                              "current",
-                              "maximum"
-                            ]
-                          },
-                          "hunger": {
-                            "type": "object",
-                            "properties": {
-                              "current": {
-                                "type": "number",
-                                "minimum": 0,
-                                "maximum": 100000
-                              },
-                              "maximum": {
-                                "type": "number",
-                                "minimum": 0,
-                                "maximum": 100000
-                              }
-                            },
-                            "required": [
-                              "current",
-                              "maximum"
-                            ]
-                          },
-                          "thirst": {
-                            "type": "object",
-                            "properties": {
-                              "current": {
-                                "type": "number",
-                                "minimum": 0,
-                                "maximum": 100000
-                              },
-                              "maximum": {
-                                "type": "number",
-                                "minimum": 0,
-                                "maximum": 100000
-                              }
-                            },
-                            "required": [
-                              "current",
-                              "maximum"
-                            ]
-                          },
-                          "body_temperature": {
-                            "type": "number",
-                            "minimum": -1000,
-                            "maximum": 1000
-                          },
-                          "heart_rate": {
-                            "type": "number",
-                            "minimum": 0,
-                            "maximum": 1000
-                          },
-                          "gravity": {
-                            "type": "number",
-                            "minimum": 0,
-                            "maximum": 1000
-                          },
-                          "pressure": {
-                            "type": "number",
-                            "minimum": 0,
-                            "maximum": 1000
-                          },
-                          "locomotion": {
-                            "type": "integer",
-                            "minimum": 0,
-                            "maximum": 1000
-                          },
-                          "crew_role": {
-                            "type": "integer",
-                            "minimum": 0,
-                            "maximum": 1000
-                          },
-                          "seat_name": {
-                            "anyOf": [
-                              {
-                                "type": "string",
-                                "minLength": 1,
-                                "maxLength": 128
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "outside_temperature": {
-                            "type": "number",
-                            "minimum": -1000,
-                            "maximum": 100000
-                          },
-                          "has_breathable_air": {
-                            "type": "boolean"
-                          }
-                        },
-                        "required": [
-                          "health",
-                          "oxygen",
-                          "hunger",
-                          "thirst",
-                          "body_temperature",
-                          "heart_rate",
-                          "gravity",
-                          "pressure",
-                          "locomotion",
-                          "crew_role",
-                          "seat_name",
-                          "outside_temperature",
-                          "has_breathable_air"
-                        ]
-                      },
-                      "observed_at": {
-                        "type": "string",
-                        "format": "date-time",
-                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-                      },
-                      "game_environment": {
-                        "anyOf": [
-                          {
-                            "type": "string",
-                            "maxLength": 32,
-                            "pattern": "^[A-Z][A-Z0-9._-]*$"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
-                      },
-                      "game_build": {
-                        "anyOf": [
-                          {
-                            "type": "string",
-                            "maxLength": 12,
-                            "pattern": "^[0-9]+$"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
-                      }
-                    },
-                    "required": [
-                      "capability_id",
-                      "capability_version",
-                      "value",
-                      "observed_at",
-                      "game_environment",
-                      "game_build"
-                    ]
+                "type": "object",
+                "properties": {
+                  "observed_at": {
+                    "type": "string",
+                    "maxLength": 64,
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                   },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "capability_id": {
-                        "type": "string",
-                        "const": "ship_status"
-                      },
-                      "capability_version": {
-                        "type": "number",
-                        "const": 2
-                      },
-                      "value": {
-                        "type": "object",
-                        "properties": {
-                          "vehicle": {
-                            "anyOf": [
-                              {
-                                "type": "object",
-                                "properties": {
-                                  "name": {
-                                    "type": "string",
-                                    "minLength": 1,
-                                    "maxLength": 128
-                                  },
-                                  "class_name": {
-                                    "type": "string",
-                                    "minLength": 1,
-                                    "maxLength": 128
-                                  },
-                                  "speed": {
-                                    "type": "number",
-                                    "minimum": 0,
-                                    "maximum": 1000000000
-                                  },
-                                  "hydrogen_fuel": {
-                                    "type": "number",
-                                    "minimum": 0,
-                                    "maximum": 1
-                                  },
-                                  "boost_capacity": {
-                                    "type": "number",
-                                    "minimum": 0,
-                                    "maximum": 1
-                                  },
-                                  "g_load": {
-                                    "type": "number",
-                                    "minimum": 0,
-                                    "maximum": 100000
-                                  },
-                                  "altitude_above_ground": {
-                                    "anyOf": [
-                                      {
-                                        "type": "number",
-                                        "minimum": 0,
-                                        "maximum": 1000000000
-                                      },
-                                      {
-                                        "type": "null"
-                                      }
-                                    ]
-                                  },
-                                  "countermeasures": {
-                                    "anyOf": [
-                                      {
-                                        "type": "object",
-                                        "properties": {
-                                          "decoys": {
-                                            "type": "integer",
-                                            "minimum": 0,
-                                            "maximum": 10000
-                                          },
-                                          "noise": {
-                                            "type": "integer",
-                                            "minimum": 0,
-                                            "maximum": 10000
-                                          }
-                                        },
-                                        "required": [
-                                          "decoys",
-                                          "noise"
-                                        ]
-                                      },
-                                      {
-                                        "type": "null"
-                                      }
-                                    ]
-                                  },
-                                  "power": {
-                                    "type": "object",
-                                    "properties": {
-                                      "main": {
-                                        "type": "boolean"
-                                      },
-                                      "thrusters": {
-                                        "type": "boolean"
-                                      },
-                                      "weapons": {
-                                        "type": "boolean"
-                                      },
-                                      "shields": {
-                                        "type": "boolean"
-                                      }
-                                    },
-                                    "required": [
-                                      "main",
-                                      "thrusters",
-                                      "weapons",
-                                      "shields"
-                                    ]
-                                  },
-                                  "has_lights_on": {
-                                    "type": "boolean"
-                                  },
-                                  "is_decoupled": {
-                                    "type": "boolean"
-                                  },
-                                  "master_mode_lamp": {
-                                    "type": "integer",
-                                    "minimum": 0,
-                                    "maximum": 1000
-                                  }
-                                },
-                                "required": [
-                                  "name",
-                                  "class_name",
-                                  "speed",
-                                  "hydrogen_fuel",
-                                  "boost_capacity",
-                                  "g_load",
-                                  "altitude_above_ground",
-                                  "countermeasures",
-                                  "power",
-                                  "has_lights_on",
-                                  "is_decoupled",
-                                  "master_mode_lamp"
-                                ]
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          }
-                        },
-                        "required": [
-                          "vehicle"
-                        ]
-                      },
-                      "observed_at": {
-                        "type": "string",
-                        "format": "date-time",
-                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-                      },
-                      "game_environment": {
-                        "anyOf": [
-                          {
-                            "type": "string",
-                            "maxLength": 32,
-                            "pattern": "^[A-Z][A-Z0-9._-]*$"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
-                      },
-                      "game_build": {
-                        "anyOf": [
-                          {
-                            "type": "string",
-                            "maxLength": 12,
-                            "pattern": "^[0-9]+$"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
-                      }
-                    },
-                    "required": [
-                      "capability_id",
-                      "capability_version",
-                      "value",
-                      "observed_at",
-                      "game_environment",
-                      "game_build"
-                    ]
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "capability_id": {
-                        "type": "string",
-                        "const": "wallet_balance"
-                      },
-                      "capability_version": {
-                        "type": "number",
-                        "const": 1
-                      },
-                      "value": {
-                        "type": "object",
-                        "properties": {
-                          "balance": {
-                            "type": "integer",
-                            "minimum": 0,
-                            "maximum": 9007199254740991
-                          }
-                        },
-                        "required": [
-                          "balance"
-                        ]
-                      },
-                      "observed_at": {
-                        "type": "string",
-                        "format": "date-time",
-                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-                      },
-                      "game_environment": {
-                        "anyOf": [
-                          {
-                            "type": "string",
-                            "maxLength": 32,
-                            "pattern": "^[A-Z][A-Z0-9._-]*$"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
-                      },
-                      "game_build": {
-                        "anyOf": [
-                          {
-                            "type": "string",
-                            "maxLength": 12,
-                            "pattern": "^[0-9]+$"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
-                      }
-                    },
-                    "required": [
-                      "capability_id",
-                      "capability_version",
-                      "value",
-                      "observed_at",
-                      "game_environment",
-                      "game_build"
-                    ]
+                  "bytes": {
+                    "type": "string",
+                    "maxLength": 8192,
+                    "format": "base64",
+                    "contentEncoding": "base64",
+                    "pattern": "^$|^(?:[0-9a-zA-Z+/]{4})*(?:(?:[0-9a-zA-Z+/]{2}==)|(?:[0-9a-zA-Z+/]{3}=))?$"
                   }
+                },
+                "required": [
+                  "observed_at",
+                  "bytes"
                 ]
               }
             }
@@ -973,7 +613,10 @@
           "required": [
             "connector_id",
             "connector_version",
-            "values"
+            "game_environment",
+            "game_build",
+            "game_version",
+            "frames"
           ]
         }
       },

@@ -1,5 +1,5 @@
 import { prisma } from "@sam-monorepo/database";
-import { AuditEventType } from "@sam-monorepo/domain";
+import { AuditEventType, type CapabilityId } from "@sam-monorepo/domain";
 import { createLogEntryRowData } from "../../../packages/application/test/remoteControlProgram.js";
 
 /**
@@ -98,6 +98,30 @@ export const findCurrentStateRows = (ownerCitizenId: string) =>
     where: { ownerId: ownerCitizenId },
     orderBy: { capabilityId: "asc" },
     select: { capabilityId: true, runtimeId: true, value: true },
+  });
+
+/** The raw frames of the owner, the oldest first */
+export const findRawFrameRows = (ownerCitizenId: string) =>
+  prisma.remoteControlProgramRawFrame.findMany({
+    where: { ownerId: ownerCitizenId },
+    orderBy: { receivedAt: "asc" },
+    select: { runtimeId: true, gameVersion: true, bytes: true },
+  });
+
+/** A watch lease of the viewer for the states of the owners, for one hour */
+export const createWatchLease = (
+  viewerCitizenId: string,
+  capabilityId: CapabilityId,
+  ownerCitizenIds: readonly string[],
+) =>
+  prisma.remoteControlProgramWatchLease.create({
+    data: {
+      viewerId: viewerCitizenId,
+      capabilityId,
+      consumerId: crypto.randomUUID(),
+      ownerIds: [...ownerCitizenIds],
+      expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+    },
   });
 
 export const findUploadCountEvents = () =>

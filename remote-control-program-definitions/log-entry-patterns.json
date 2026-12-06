@@ -451,15 +451,6 @@
       "takes_time_of_preceding_line": false
     },
     {
-      "type": "shopFlowResponse",
-      "oldest_type": "shopFlowResponse",
-      "supersedes": null,
-      "marker": "::RmShopFlowResponse>",
-      "source": "^<(?<isoDate>[\\d\\-T:.Z]+)>[^<]*<CEntityComponentShop(?:UI|ping)Provider::RmShopFlowResponse>(?:(?!shopName\\[|result\\[).)*(?:shopName\\[(?<shop>[^\\]\\r\\n]+)\\](?:(?!result\\[).)*)?result\\[(?<result>[^\\]\\r\\n]+)\\](?: type\\[(?<flowType>[^\\]\\r\\n]+)\\])?.*$",
-      "flags": "gm",
-      "takes_time_of_preceding_line": false
-    },
-    {
       "type": "transactionCompleteNotification",
       "oldest_type": "transactionCompleteNotification",
       "supersedes": null,
@@ -483,15 +474,6 @@
       "supersedes": null,
       "marker": "<CEntityComponentMiningShopUIProvider::OnRefineryRequest>",
       "source": "^<(?<isoDate>[\\d\\-T:.Z]+)>[^<]*<CEntityComponentMiningShopUIProvider::OnRefineryRequest>(?:(?!shopName\\[).)*shopName\\[(?<shop>[^\\]\\r\\n]+)\\](?:(?!request\\[).)*request\\[(?<request>[^\\]\\r\\n]*)\\](?: currencyType\\[(?<currency>[^\\]\\r\\n]+)\\])?.*$",
-      "flags": "gm",
-      "takes_time_of_preceding_line": false
-    },
-    {
-      "type": "refineryWorkOrderCompletedNotification",
-      "oldest_type": "refineryWorkOrderCompletedNotification",
-      "supersedes": null,
-      "marker": "<SHUDEvent_OnNotification>",
-      "source": "^<(?<isoDate>[\\d\\-T:.Z]+)>[^<]*<SHUDEvent_OnNotification> Added notification \"A Refinery Work Order has been Completed at (?<location>[^\"\\r\\n]+): \".*$",
       "flags": "gm",
       "takes_time_of_preceding_line": false
     },

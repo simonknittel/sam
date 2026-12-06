@@ -10,9 +10,9 @@ import {
 } from "@/modules/remote-control-program/consumer/currentStates";
 import type {
   CapabilityId,
-  PlayerVitalsValue,
-  StateCapabilityId,
+  PlayerVitals,
   StatValue,
+  VehicleStatus,
 } from "@sam-monorepo/domain";
 import clsx from "clsx";
 import { useFormatter } from "next-intl";
@@ -23,7 +23,8 @@ import {
   HEART_RATE_DECIMALS,
   STAT_DECIMALS,
   type LiveStatusSeverity,
-  type ShipVehicle,
+  type PlayerStatusParts,
+  type StatusWithoutValue,
 } from "../../utils/lineupLiveStatus";
 import { LIVE_STATUS_SEVERITY_CLASS_NAMES } from "./liveStatusSeverityClassNames";
 import {
@@ -58,38 +59,31 @@ const formatStatRatio = (format: Formatter, { current, maximum }: StatValue) =>
   maximum > 0 ? formatRatio(format, current / maximum) : NO_VALUE_TEXT;
 
 interface Props {
-  readonly vitals: CurrentStateView<CapabilityId.PlayerVitals>;
-  readonly ship: CurrentStateView<CapabilityId.ShipStatus>;
+  readonly playerStatus: CurrentStateView<CapabilityId.PlayerStatus>;
+  /** See `getPlayerStatusParts()` */
+  readonly parts: PlayerStatusParts;
   readonly now: Date;
 }
-
-/** A state with a value, for the footer */
-type ViewWithValue = Extract<
-  CurrentStateView<StateCapabilityId>,
-  { readonly receivedAt: Date }
->;
 
 /**
  * The values of the popover of the lineup status in the groups "Person" and
  * "Schiff". Without a value, a group shows the reason. The values with
- * limits have the color of their severity. The footer shows the game
- * environment and the age of the oldest state of the groups with values.
+ * limits have the color of their severity. While a group has values, the
+ * footer shows the game environment and the age of the state.
  */
-export const LineupLiveStatusDetails = ({ vitals, ship, now }: Props) => {
-  const vehicle = ship.state?.value.vehicle ?? null;
-  const viewsWithValues: ViewWithValue[] = [
-    ...(vitals.state === null ? [] : [vitals]),
-    ...(ship.state === null || vehicle === null ? [] : [ship]),
-  ];
-
+export const LineupLiveStatusDetails = ({
+  playerStatus,
+  parts: { vitals, vehicle },
+  now,
+}: Props) => {
   return (
     // The groups show next to each other when the popover has the space, for example not on a phone
     <div className="@container w-[34rem] max-w-[calc(100vw-4rem)]">
       <div className="grid gap-4 @lg:grid-cols-2 @lg:gap-6">
-        <StateGroup heading="Person" view={vitals}>
-          {vitals.state ? (
+        <StateGroup heading="Person" status={vitals.status}>
+          {vitals.value ? (
             <PersonValues
-              vitals={vitals.state.value}
+              vitals={vitals.value}
               isStale={vitals.status === CurrentStateStatus.Stale}
             />
           ) : (
@@ -97,56 +91,54 @@ export const LineupLiveStatusDetails = ({ vitals, ship, now }: Props) => {
           )}
         </StateGroup>
 
-        <StateGroup heading="Schiff" view={ship}>
-          {vehicle ? (
+        <StateGroup heading="Schiff" status={vehicle.status}>
+          {vehicle.value ? (
             <ShipValues
-              vehicle={vehicle}
-              isStale={ship.status === CurrentStateStatus.Stale}
+              vehicle={vehicle.value}
+              isStale={vehicle.status === CurrentStateStatus.Stale}
             />
           ) : (
-            <ReasonText>{getShipReason(ship)}</ReasonText>
+            <ReasonText>{getShipReason(vehicle.status)}</ReasonText>
           )}
         </StateGroup>
       </div>
 
-      {viewsWithValues.length > 0 && (
-        <StatesFooter views={viewsWithValues} now={now} />
+      {playerStatus.state && (vitals.value || vehicle.value) && (
+        <StateFooter view={playerStatus} now={now} />
       )}
     </div>
   );
 };
 
 /** Why the group "Schiff" has no values */
-const getShipReason = (ship: CurrentStateView<CapabilityId.ShipStatus>) => {
-  switch (ship.status) {
+const getShipReason = (status: StatusWithoutValue) => {
+  switch (status) {
     case CurrentStateStatus.Loading:
     case CurrentStateStatus.Unavailable:
-      return STATUS_WITHOUT_VALUE_TEXTS[ship.status];
+      return STATUS_WITHOUT_VALUE_TEXTS[status];
 
     // The lineup does not tell a missing grant from a missing value or a missing vehicle
     case CurrentStateStatus.NotShared:
     case CurrentStateStatus.NoValue:
-    case CurrentStateStatus.Stale:
-    case CurrentStateStatus.Current:
       return NO_VEHICLE_TEXT;
 
     default:
-      throw new Error(`Unknown state status: ${ship satisfies never}`);
+      throw new Error(`Unknown state status: ${status satisfies never}`);
   }
 };
 
 interface StateGroupProps {
   readonly heading: string;
-  readonly view: CurrentStateView<StateCapabilityId>;
+  readonly status: CurrentStateStatus;
   readonly children: ReactNode;
 }
 
-const StateGroup = ({ heading, view, children }: StateGroupProps) => {
+const StateGroup = ({ heading, status, children }: StateGroupProps) => {
   return (
     <section
       className={clsx("flex flex-col gap-1", {
         // The values of a stale state are grey, like the icons
-        "text-neutral-500": view.status === CurrentStateStatus.Stale,
+        "text-neutral-500": status === CurrentStateStatus.Stale,
       })}
     >
       <h4 className="font-mono text-xs text-white/40 uppercase">{heading}</h4>
@@ -155,31 +147,24 @@ const StateGroup = ({ heading, view, children }: StateGroupProps) => {
   );
 };
 
-interface StatesFooterProps {
-  /** At least one state */
-  readonly views: readonly ViewWithValue[];
+interface StateFooterProps {
+  readonly view: Extract<
+    CurrentStateView<CapabilityId.PlayerStatus>,
+    { readonly receivedAt: Date }
+  >;
   readonly now: Date;
 }
 
-/** The game environment once, and the age of the oldest state */
-const StatesFooter = ({ views, now }: StatesFooterProps) => {
-  const environments = [
-    ...new Set(
-      views.map(({ state }) => state.game_environment ?? "Unbekannte Umgebung"),
-    ),
-  ];
-  const oldest = views.reduce((older, view) =>
-    view.receivedAt < older.receivedAt ? view : older,
-  );
-
+/** The game environment and the age of the state */
+const StateFooter = ({ view, now }: StateFooterProps) => {
   return (
     <footer className="mt-4 flex flex-wrap justify-between gap-x-3 border-t border-white/10 pt-2 text-xs text-neutral-500">
-      <p>{environments.join(" · ")}</p>
+      <p>{view.state.game_environment ?? "Unbekannte Umgebung"}</p>
 
       <p>
-        {oldest.status === CurrentStateStatus.Stale && "Veraltet · "}
+        {view.status === CurrentStateStatus.Stale && "Veraltet · "}
         <RelativeDate
-          date={oldest.receivedAt}
+          date={view.receivedAt}
           now={now}
           variant={RelativeDateVariant.Age}
         />
@@ -253,7 +238,7 @@ const GameName = ({ name }: GameNameProps) => (
 );
 
 interface PersonValuesProps {
-  readonly vitals: PlayerVitalsValue;
+  readonly vitals: PlayerVitals;
   /** A stale value has no color, like the person icon */
   readonly isStale: boolean;
 }
@@ -319,7 +304,7 @@ const PersonValues = ({ vitals, isStale }: PersonValuesProps) => {
 };
 
 interface ShipValuesProps {
-  readonly vehicle: ShipVehicle;
+  readonly vehicle: VehicleStatus;
   /** A stale value has no color, like the ship icon */
   readonly isStale: boolean;
 }

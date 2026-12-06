@@ -10,6 +10,7 @@ import {
   GrantOperation,
   GrantValidityPreset,
   LIVE_WINDOW_HOURS,
+  type CatalogCapabilityId,
 } from "@sam-monorepo/domain";
 import { beforeEach, expect, test, vi } from "vitest";
 import {
@@ -44,6 +45,7 @@ import {
 import { RemoteControlProgramErrorMessage } from "../access/remoteControlProgramErrors.js";
 import {
   createShareGrant,
+  createShareGrantInputSchema,
   ShareGrantValidityKind,
   type CreateShareGrantInput,
 } from "./createShareGrant.js";
@@ -68,7 +70,7 @@ test("creates live grants to a citizen, to roles and to everyone, a history gran
     ["Pilots", "Medics"].map((name) => prisma.role.create({ data: { name } })),
   );
   const { context, auditEvents } = createTestApplicationContext();
-  const capabilityIds = [CapabilityId.LogEntries];
+  const capabilityIds: CatalogCapabilityId[] = [CapabilityId.LogEntries];
 
   const citizenGrant = await createShareGrant(context, owner, {
     grantee: { kind: GranteeKind.citizen, citizen_id: grantee.citizen!.id },
@@ -109,6 +111,14 @@ test("creates live grants to a citizen, to roles and to everyone, a history gran
     capability_ids: capabilityIds,
     operation: GrantOperation.ReadHistory,
   });
+  // The deprecated capabilities are not in the catalog any more
+  expect(
+    createShareGrantInputSchema.safeParse({
+      grantee: { kind: GranteeKind.citizen, citizen_id: grantee.citizen!.id },
+      capability_ids: [CapabilityId.PlayerVitals],
+      operation: GrantOperation.ReadHistory,
+    }).success,
+  ).toBe(false);
 
   const shared = {
     capabilityIds,
@@ -321,7 +331,7 @@ const createWatchLease = (
   viewerId: string,
   ownerIds: string[],
   {
-    capabilityId = CapabilityId.PlayerVitals,
+    capabilityId = CapabilityId.PlayerStatus,
     expiresAt = IN_ONE_HOUR,
   }: { capabilityId?: CapabilityId; expiresAt?: Date } = {},
 ) =>
@@ -367,7 +377,7 @@ test("revokes a grant only for its owner, tells the watching grantees, and a sec
     owner.citizen!.id,
     { granteeKind: GranteeKind.role, granteeRoleIds: [pilotRole.id] },
     { startsAt: ONE_HOUR_AGO },
-    [CapabilityId.PlayerVitals, CapabilityId.LogEntries],
+    [CapabilityId.PlayerStatus, CapabilityId.LogEntries],
   );
   await createWatchLease(ownerWatcher!.id, [owner.citizen!.id]);
   await createWatchLease(ownerWatcher!.id, []);
@@ -380,7 +390,7 @@ test("revokes a grant only for its owner, tells the watching grantees, and a sec
     expiresAt: TEST_NOW,
   });
   await createWatchLease(otherWatcher!.id, [owner.citizen!.id], {
-    capabilityId: CapabilityId.ShipStatus,
+    capabilityId: CapabilityId.WalletBalance,
   });
   await createWatchLease(otherWatcher!.id, [owner.citizen!.id], {
     capabilityId: CapabilityId.LogEntries,
@@ -442,7 +452,7 @@ test("tells only the citizen of a grant to a citizen, and only the members of th
   });
   const createStateGrant = (grantee: ShareGrantRowGrantee) =>
     createShareGrantRow(owner.citizen!.id, grantee, undefined, [
-      CapabilityId.PlayerVitals,
+      CapabilityId.PlayerStatus,
     ]);
   const citizenGrant = await createStateGrant(toCitizenGrantee(grantee!.id));
   const eventGrant = await createStateGrant({
@@ -468,7 +478,7 @@ test("revokes a grant when the event to the watching grantees fails", async () =
     owner.citizen!.id,
     EVERYONE_GRANTEE,
     undefined,
-    [CapabilityId.PlayerVitals],
+    [CapabilityId.PlayerStatus],
   );
   await createWatchLease(viewer.id, [owner.citizen!.id]);
   const logError = vi.fn();
@@ -736,7 +746,7 @@ test("creates a live grant to the members of an own event until its end, and lis
     preset = GrantValidityPreset.EventEnd,
   ): CreateShareGrantInput => ({
     grantee: { kind: GranteeKind.event_participants, event_id: eventId },
-    capability_ids: [CapabilityId.ShipStatus],
+    capability_ids: [CapabilityId.PlayerStatus],
     operation: GrantOperation.Read,
     validity: { kind: ShareGrantValidityKind.Preset, preset },
   });
@@ -783,7 +793,7 @@ test("creates a live grant to the members of an own event until its end, and lis
       granteeCitizenId: null,
       granteeRoleIds: [],
       granteeEventId: organizedEvent.id,
-      capabilityIds: [CapabilityId.ShipStatus],
+      capabilityIds: [CapabilityId.PlayerStatus],
       operations: [GrantOperation.Read],
       startsAt: TEST_NOW,
       endsAt: organizedEvent.endTime,
@@ -814,7 +824,7 @@ test("creates a live grant to the members of an own event until its end, and lis
         kind: GranteeKind.event_participants,
         event_id: organizedEvent.id,
       },
-      capability_ids: [CapabilityId.ShipStatus],
+      capability_ids: [CapabilityId.PlayerStatus],
       operation: GrantOperation.ReadHistory,
     }),
   ).rejects.toThrow(

@@ -3,6 +3,7 @@ import {
   createLogEntryHash,
   LIVE_WINDOW_HOURS,
   LogAnalyzerEntryType,
+  RETIRED_LOG_ANALYZER_ENTRY_TYPES,
 } from "@sam-monorepo/domain";
 import { beforeEach, expect, test } from "vitest";
 import {
@@ -469,4 +470,48 @@ test("filters the entries by the owners, the types and the game environment in b
     },
   );
   expect(summarize(changes.entries)).toEqual(liveJoinPuOfOwners);
+});
+
+test("gives no stored entries of a retired type", async () => {
+  const viewer = await createViewer();
+  const viewerId = viewer.citizen!.id;
+  const createEntry = async (type: LogAnalyzerEntryType, eventAt: Date) => {
+    const data = await createLogEntryRowData(viewerId, eventAt);
+    await prisma.logAnalyzerEntry.create({
+      data: {
+        ...data,
+        type,
+        hash: await createLogEntryHash(type, data.rawLine),
+      },
+    });
+  };
+  for (const [index, type] of RETIRED_LOG_ANALYZER_ENTRY_TYPES.entries()) {
+    await createEntry(
+      type,
+      getTimeBeforeNow((index + 2) * MINUTE_MILLISECONDS),
+    );
+  }
+  await createEntry(
+    LogAnalyzerEntryType.JoinPu,
+    getTimeBeforeNow(MINUTE_MILLISECONDS),
+  );
+  const { context } = createTestApplicationContext();
+
+  const snapshot = await readSnapshot(context, viewer);
+  expect(snapshot.entries.map((entry) => entry.type)).toEqual([
+    LogAnalyzerEntryType.JoinPu,
+  ]);
+  await expect(
+    readSnapshot(context, viewer, {
+      types: [...RETIRED_LOG_ANALYZER_ENTRY_TYPES],
+    }),
+  ).resolves.toMatchObject({ entries: [] });
+  const changes = await readChanges(
+    context,
+    viewer,
+    `${getTimeBeforeNow(HOUR_MILLISECONDS).toISOString()}|`,
+  );
+  expect(changes.entries.map((entry) => entry.type)).toEqual([
+    LogAnalyzerEntryType.JoinPu,
+  ]);
 });

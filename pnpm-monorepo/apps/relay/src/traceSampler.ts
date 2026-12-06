@@ -7,8 +7,8 @@ import {
   type SamplingResult,
 } from "@opentelemetry/sdk-trace";
 
-/** The root span of one `state_values` message of a runtime */
-export const STATE_UPLOAD_SPAN_NAME = "handleRuntimeStateValues";
+/** The root span of one `grpc_frames` message of a runtime */
+export const STATE_UPLOAD_SPAN_NAME = "handleRuntimeGrpcFrames";
 
 /** The root span of one publication of the states to one viewer */
 export const STATE_PUBLICATION_SPAN_NAME = "flushStateDelivery";

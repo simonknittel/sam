@@ -282,11 +282,6 @@
           "title": "Miete"
         },
         {
-          "type": "refineryWorkOrderCompletedNotification",
-          "oldest_type": "refineryWorkOrderCompletedNotification",
-          "title": "Raffinerieauftrag abgeschlossen"
-        },
-        {
           "type": "refineryRequest",
           "oldest_type": "refineryRequest",
           "title": "Raffinerieauftrag erteilt"
@@ -302,11 +297,6 @@
           "title": "Schiff-Claim gestellt"
         },
         {
-          "type": "shopFlowResponse",
-          "oldest_type": "shopFlowResponse",
-          "title": "Shop-Antwort"
-        },
-        {
           "type": "transactionCompleteNotification",
           "oldest_type": "transactionCompleteNotification",
           "title": "Transaktion abgeschlossen"
@@ -318,6 +308,7 @@
     "log_entries": "Game Logs",
     "player_vitals": "Vitalwerte",
     "ship_status": "Schiffsstatus",
+    "player_status": "Spieler- und Schiffsstatus",
     "wallet_balance": "Kontostand"
   },
   "connectors": {
