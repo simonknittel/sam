@@ -62,6 +62,19 @@ export const getUnleashFlag = cache(
 );
 
 /**
+ * Evaluates the flag with a known user, for example the actor of a use case.
+ * A tRPC procedure or a route handler already has the session: thus the flag
+ * does not read the session again (React `cache` does not apply there).
+ */
+export const getUnleashFlagForUser = cache(
+  withTrace(
+    "getUnleashFlagForUser",
+    async (name: UNLEASH_FLAG, userId: string) =>
+      evaluateUnleashFlag(name, () => Promise.resolve(userId)),
+  ),
+);
+
+/**
  * Evaluates the flag of the Remote Control Program without the user: the flag
  * is a switch of the organization, and the relay service has no user, thus
  * the app and the relay service give the same answer

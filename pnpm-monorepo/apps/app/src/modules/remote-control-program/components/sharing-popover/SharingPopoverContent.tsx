@@ -133,6 +133,7 @@ export const SharingPopoverContent = ({ locationOfControlUi }: Props) => {
           tabListRef={runtimeTabListRef}
           serverState={serverState}
           desktopCompanionSignIns={data?.desktopCompanionSignIns}
+          canDownloadDesktopCompanion={data?.canDownloadDesktopCompanion}
         />
       </TabPanel>
     </TabsProvider>

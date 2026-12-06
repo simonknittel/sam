@@ -9,6 +9,7 @@ import {
   PRIVATE_HISTORY_TEXT,
   SELECT_LOG_FOLDER_TEXT,
 } from "../../utils/remoteControlProgramTexts";
+import { BetaBadge } from "./BetaBadge";
 import { SharingPopoverSection } from "./SharingPopoverSection";
 import {
   BROWSER_RUNTIME_LOCATION,
@@ -288,14 +289,6 @@ const SupportLabel = ({ support }: SupportLabelProps) => {
     default:
       throw new Error(`Unknown support: ${support satisfies never}`);
   }
-};
-
-const BetaBadge = () => {
-  return (
-    <span className="rounded-secondary bg-white/10 px-1.5 text-xs text-neutral-300">
-      Aktuell in Beta
-    </span>
-  );
 };
 
 interface ConsumerListProps {
