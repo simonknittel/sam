@@ -32,6 +32,12 @@ import {
   showSharingPopoverSection,
 } from "../fixtures/remote-control-program";
 import { expect, test } from "../fixtures/test";
+import {
+  expectFlagPropagation,
+  FLAG_PROPAGATION_TIMEOUT,
+  setUnleashFlag,
+  UNLEASH_FLAG,
+} from "../fixtures/unleash";
 
 /**
  * The desktop companion in SAM: its OAuth login up to a connection token,
@@ -151,6 +157,13 @@ const findSignInId = async (prisma: PrismaClient, userId: string) =>
       select: { id: true },
     })
   ).id;
+
+/** The newest release always has a program file of this name */
+const DOWNLOAD_URL =
+  "https://github.com/simonknittel/sam-desktop-companion/releases/latest/download/sam-desktop-companion.exe";
+
+/** The text of the sub-tab without the flag of the soft launch */
+const PLANNED_TEXT = /Geplant ist die Entwicklung/;
 
 /** The list of the sign-ins in the sub-tab of the desktop companion */
 const signInItems = (section: Locator) =>
@@ -335,9 +348,7 @@ test.describe("the sub-tab of the desktop companion", () => {
       page,
       SharingPopoverSection.DesktopCompanion,
     );
-    await expect(
-      section.getByText(/Geplant ist die Entwicklung/),
-    ).toBeVisible();
+    await expect(section.getByText(PLANNED_TEXT)).toBeVisible();
     await expect(
       sharingPopoverTab(page, SharingPopoverSection.DesktopCompanion),
     ).toBeFocused();
@@ -378,6 +389,52 @@ test.describe("the sub-tab of the desktop companion", () => {
       RUNTIME_ID,
     );
     expect(connection.status).toBe(401);
+  });
+
+  test("offers the download with the beta label only with the flag of the soft launch", async ({
+    page,
+    prisma,
+    signIn,
+  }) => {
+    // The popover reads its data each 5 seconds, thus it gets the new flag
+    // without a reload
+    test.setTimeout(FLAG_PROPAGATION_TIMEOUT * 3);
+
+    const owner = await createCitizen(prisma, {
+      handle: "companion-download",
+      permissionStrings: OWNER_PERMISSIONS,
+    });
+    await signIn(owner.user);
+    const userScope = { userId: owner.user.id };
+    const downloadLink = (section: Locator) =>
+      section.getByRole("link", { name: "Für Windows herunterladen" });
+
+    await setUnleashFlag(
+      UNLEASH_FLAG.EnableDesktopCompanionDownload,
+      false,
+      userScope,
+    );
+    await page.goto("/app/dashboard");
+    const section = await showDesktopCompanionSection(page);
+    await expectFlagPropagation(section.getByText(PLANNED_TEXT)).toBeVisible();
+    await expect(downloadLink(section)).toHaveCount(0);
+    await expect(section.getByText("Aktuell in Beta")).toHaveCount(0);
+
+    await setUnleashFlag(
+      UNLEASH_FLAG.EnableDesktopCompanionDownload,
+      true,
+      userScope,
+    );
+    await expectFlagPropagation(downloadLink(section)).toHaveAttribute(
+      "href",
+      DOWNLOAD_URL,
+    );
+    await expect(section.getByText(PLANNED_TEXT)).toHaveCount(0);
+    await expect(
+      section.getByText("Aktuell in Beta", { exact: true }),
+    ).toBeVisible();
+    // Decision 3: SAM offers only the Windows program
+    await expect(section).not.toContainText("Linux");
   });
 
   test("shows the sign-in of a connected desktop companion as online and no other browser, and the Log Analyzer then asks for no log folder", async ({

@@ -4,7 +4,8 @@ import { Button2, Button2Variant } from "@/modules/common/components/Button2";
 import type { DesktopCompanionSignIn } from "@sam-monorepo/application";
 import { DESKTOP_COMPANION_OPEN_URL } from "@sam-monorepo/domain";
 import type { ReactNode } from "react";
-import { FaUpRightFromSquare } from "react-icons/fa6";
+import { FaDownload, FaUpRightFromSquare } from "react-icons/fa6";
+import { BetaBadge } from "./BetaBadge";
 import { DesktopCompanionSignInListItem } from "./DesktopCompanionSignInListItem";
 import {
   SharingPopoverSection,
@@ -15,21 +16,42 @@ import {
   SharingPopoverRuntimeTab,
 } from "./SharingPopoverTab";
 
+/**
+ * The newest release always has a program file of this name (see the
+ * releases of the repository `sam-desktop-companion`), thus SAM needs no
+ * change for a new release
+ */
+const DOWNLOAD_URL =
+  "https://github.com/simonknittel/sam-desktop-companion/releases/latest/download/sam-desktop-companion.exe";
+
 interface Props {
   /** The state of the read of the data of the server */
   readonly serverState: ReactNode;
   /** Undefined while the data of the server loads. The newest first. */
   readonly signIns: readonly DesktopCompanionSignIn[] | undefined;
+  /** Undefined while the data of the server loads (see `getSharingPopover()`) */
+  readonly canDownload: boolean | undefined;
 }
 
 /**
- * Issue #2295 adds the download of the desktop companion. SAM has no
- * settings of it (decision 23), only the sign-ins with their online state,
- * for example of a test build. The list shows only when it is not empty. A
- * browser cannot tell whether the program is on this computer, thus the link
- * that opens it (decision 37) shows only when the owner has a sign-in.
+ * During the soft launch, only the users of the Unleash flag
+ * `EnableDesktopCompanionDownload` get the download of the Windows program
+ * (decision 59). The Linux program is not
+ * named (decision 3). The other users see the old text. Before the flag is
+ * known, the sub-tab shows neither text, thus the old text never flashes
+ * before the download.
+ *
+ * SAM has no settings of the desktop companion (decision 23), only the
+ * sign-ins with their online state. The list shows only when it is not
+ * empty. A browser cannot tell whether the program is on this computer, thus
+ * the link that opens it (decision 37) shows only when the owner has a
+ * sign-in.
  */
-export const DesktopCompanionSection = ({ serverState, signIns }: Props) => {
+export const DesktopCompanionSection = ({
+  serverState,
+  signIns,
+  canDownload,
+}: Props) => {
   return (
     <SharingPopoverSection
       heading={
@@ -38,13 +60,17 @@ export const DesktopCompanionSection = ({ serverState, signIns }: Props) => {
         ]
       }
     >
-      <p className="text-sm text-neutral-400">
-        Geplant ist die Entwicklung einer Desktop-App, die direkt auf deinem
-        Rechner läuft anstatt im Browser. Dies ist technisch notwendig, um die
-        neue Schnittstelle vom Star-Citizen-Game-Client mit dem SAM verbinden zu
-        können. Zudem wird hierüber nun ermöglicht, die Game Logs für jene
-        auszuwerten, die die Funktion im SAM bisher nicht nutzen konnten.
-      </p>
+      {canDownload && <Download />}
+
+      {canDownload === false && (
+        <p className="text-sm text-neutral-400">
+          Geplant ist die Entwicklung einer Desktop-App, die direkt auf deinem
+          Rechner läuft anstatt im Browser. Dies ist technisch notwendig, um die
+          neue Schnittstelle vom Star-Citizen-Game-Client mit dem SAM verbinden
+          zu können. Zudem wird hierüber nun ermöglicht, die Game Logs für jene
+          auszuwerten, die die Funktion im SAM bisher nicht nutzen konnten.
+        </p>
+      )}
 
       {signIns && signIns.length > 0 && <OpenDesktopCompanionLink />}
 
@@ -62,6 +88,25 @@ export const DesktopCompanionSection = ({ serverState, signIns }: Props) => {
     </SharingPopoverSection>
   );
 };
+
+const Download = () => (
+  <>
+    <p className="text-sm text-neutral-400">
+      Der Desktop Companion läuft direkt auf deinem Rechner statt im Browser. Er
+      liest nicht nur deine Game Logs, sondern auch Live-Daten aus dem laufenden
+      Spiel.
+    </p>
+
+    <div className="flex flex-wrap items-center gap-2">
+      <Button2 as="a" href={DOWNLOAD_URL}>
+        <FaDownload aria-hidden />
+        Für Windows herunterladen
+      </Button2>
+
+      <BetaBadge />
+    </div>
+  </>
+);
 
 /** The program starts, or the copy that runs opens its window */
 const OpenDesktopCompanionLink = () => (

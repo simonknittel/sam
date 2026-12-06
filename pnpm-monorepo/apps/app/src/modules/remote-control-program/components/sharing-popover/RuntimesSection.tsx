@@ -30,6 +30,7 @@ interface Props {
   readonly serverState: ReactNode;
   readonly desktopCompanionSignIns:
     readonly DesktopCompanionSignIn[] | undefined;
+  readonly canDownloadDesktopCompanion: boolean | undefined;
 }
 
 /**
@@ -42,6 +43,7 @@ export const RuntimesSection = ({
   tabListRef,
   serverState,
   desktopCompanionSignIns,
+  canDownloadDesktopCompanion,
 }: Props) => {
   return (
     <SharingPopoverSection
@@ -69,6 +71,7 @@ export const RuntimesSection = ({
           <DesktopCompanionSection
             serverState={serverState}
             signIns={desktopCompanionSignIns}
+            canDownload={canDownloadDesktopCompanion}
           />
         </TabPanel>
       </TabsProvider>

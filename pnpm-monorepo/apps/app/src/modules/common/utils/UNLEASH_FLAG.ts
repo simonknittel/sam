@@ -10,4 +10,10 @@ export enum UNLEASH_FLAG {
   CrashLogAnalyzer = "CrashLogAnalyzer",
   /** Stops the MCP endpoint, the OAuth endpoints and the consent page. */
   DisableMcpServer = "DisableMcpServer",
+  /**
+   * The soft launch of the desktop companion: shows its download in the
+   * sharing popover only to the targeted users (decision 59 of
+   * docs/remote-control-program/README.md)
+   */
+  EnableDesktopCompanionDownload = "EnableDesktopCompanionDownload",
 }

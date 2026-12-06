@@ -11,6 +11,7 @@ export enum UNLEASH_FLAG {
   CrashLogAnalyzer = "CrashLogAnalyzer",
   DisableMcpServer = "DisableMcpServer",
   DisableRemoteControlProgram = "DisableRemoteControlProgram",
+  EnableDesktopCompanionDownload = "EnableDesktopCompanionDownload",
 }
 
 /**
