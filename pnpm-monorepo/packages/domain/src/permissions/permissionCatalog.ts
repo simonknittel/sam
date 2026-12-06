@@ -556,7 +556,7 @@ export const PERMISSION_CATALOG = [
     title: "Erstellen - Mit neuen SILC",
     permissionString: `task;create;taskVisibility=${TaskVisibility.PERSONALIZED};taskRewardType=${TaskRewardType.NEW_SILC}`,
     description:
-      "Citizen mit dieser Berechtigung können einen personalisierten oder Gruppen-Task erstellen, welcher neue SILC als Belohnung hat.",
+      "Citizen mit dieser Berechtigung können einen personalisierten oder Gruppen-Task erstellen, welcher neue SILC als Belohnung hat. Bei solchen Tasks brauchen sie diese Berechtigung auch, um die Belohnung oder die Anzahl der Erfüllungen zu ändern oder eine Erfüllung zurückzunehmen.",
   },
   {
     section: "Tasks",

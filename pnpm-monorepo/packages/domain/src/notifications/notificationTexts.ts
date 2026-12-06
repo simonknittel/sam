@@ -409,10 +409,26 @@ export const getTaskAcceptedText = ({
 export const getTaskCompletedText = ({
   taskTitle,
   citizenHandle,
-}: OnSiteNotificationPayload<"task_completed">): NotificationText => ({
-  title: "Task abgeschlossen",
-  body: `${citizenHandle ?? UNKNOWN_CITIZEN} hat "${taskTitle}" abgeschlossen`,
-});
+  completionCount,
+  repeatable,
+}: OnSiteNotificationPayload<"task_completed">): NotificationText => {
+  const citizen = citizenHandle ?? UNKNOWN_CITIZEN;
+
+  if (
+    completionCount === undefined ||
+    repeatable === undefined ||
+    repeatable <= 1
+  )
+    return {
+      title: "Task abgeschlossen",
+      body: `${citizen} hat "${taskTitle}" abgeschlossen`,
+    };
+
+  return {
+    title: `Task erfüllt (${completionCount} von ${repeatable})`,
+    body: `${citizen} hat eine Erfüllung von "${taskTitle}" bestätigt`,
+  };
+};
 
 export const getTaskDeletedText = ({
   taskTitle,
