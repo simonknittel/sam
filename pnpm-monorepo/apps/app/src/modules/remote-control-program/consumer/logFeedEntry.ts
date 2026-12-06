@@ -84,8 +84,9 @@ export const createLogFeedEntryKey = (ownerCitizenId: string, hash: string) =>
 
 /**
  * Null for a type that this release does not know (a newer release of the
- * relay service, or a removed pattern), and for a raw line that no version
- * of its type matches. The second case happens only after a pattern was
+ * relay service, or a removed pattern), for a retired type (see
+ * `RETIRED_LOG_ANALYZER_ENTRY_TYPES`), and for a raw line that no version of
+ * its type matches. The second case happens only after a pattern was
  * changed on an explicit request (see `AGENTS.md`).
  */
 export const toRelayLogFeedEntry = (

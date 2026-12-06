@@ -5,6 +5,7 @@ import {
 import type { LogEntryUploadState } from "@/modules/remote-control-program/consumer/logEntryUploadState";
 import type { Citizen } from "@sam-monorepo/database/browser";
 import {
+  ACTIVE_LOG_ANALYZER_ENTRY_TYPES,
   getNewerLogAnalyzerEntryVersions,
   getOldestLogAnalyzerEntryVersion,
   LogAnalyzerEntryType,
@@ -211,13 +212,6 @@ const formatShopPrice = (groups: Record<string, string>) => [
   formatAuec(Number(groups.price)),
   muted(`(${toShopName(groups.shop)})`),
 ];
-
-/** An unknown result shows as the game writes it */
-const SHOP_FLOW_RESULT_LABELS: Record<string, string> = {
-  Success: "Erfolgreich",
-  /** Not a failure: the purchase can still be complete */
-  TimedOut: "Keine Bestätigung",
-};
 
 /** An unknown state shows as the game writes it */
 const REFUEL_REQUEST_STATE_LABELS: Record<string, string> = {
@@ -806,21 +800,14 @@ export const PATTERNS: Record<LogAnalyzerEntryType, Pattern> = {
     ),
   },
 
+  /**
+   * Retired (see `RETIRED_LOG_ANALYZER_ENTRY_TYPES`): no list offers it, and
+   * its entries do not show
+   */
   shopFlowResponse: {
     title: "Shop-Antwort",
     icon: FaCashRegister,
     category: EntryCategory.Commerce,
-    renderMessage: (groups) => {
-      const result = SHOP_FLOW_RESULT_LABELS[groups.result] ?? groups.result;
-      /** The answer of the ship and rental shop names no shop */
-      if (!groups.shop) return <TruncatedText>{result}</TruncatedText>;
-
-      return (
-        <TruncatedText>
-          {[result, muted(`(${toShopName(groups.shop)})`)]}
-        </TruncatedText>
-      );
-    },
   },
 
   transactionCompleteNotification: {
@@ -849,11 +836,14 @@ export const PATTERNS: Record<LogAnalyzerEntryType, Pattern> = {
     ),
   },
 
+  /**
+   * Retired (see `RETIRED_LOG_ANALYZER_ENTRY_TYPES`): no list offers it, and
+   * its entries do not show
+   */
   refineryWorkOrderCompletedNotification: {
     title: "Raffinerieauftrag abgeschlossen",
     icon: FaClipboardCheck,
     category: EntryCategory.Commerce,
-    renderMessage: (groups) => <TruncatedText>{groups.location}</TruncatedText>,
   },
 
   insuranceClaimRequest: {
@@ -880,13 +870,13 @@ export const PATTERNS: Record<LogAnalyzerEntryType, Pattern> = {
 /**
  * The order in which every list of the entry types shows them. A list shows
  * only the newest version of a type, because the settings of a version apply
- * to all versions (see `shareValueAcrossVersions`).
+ * to all versions (see `shareValueAcrossVersions`). It shows no retired type.
  */
-export const SORTED_ENTRY_TYPES = Object.values(LogAnalyzerEntryType)
-  .filter((type) => getNewerLogAnalyzerEntryVersions(type).length === 0)
-  .toSorted((first, second) =>
-    PATTERNS[first].title.localeCompare(PATTERNS[second].title),
-  );
+export const SORTED_ENTRY_TYPES = ACTIVE_LOG_ANALYZER_ENTRY_TYPES.filter(
+  (type) => getNewerLogAnalyzerEntryVersions(type).length === 0,
+).toSorted((first, second) =>
+  PATTERNS[first].title.localeCompare(PATTERNS[second].title),
+);
 
 export const ENTRY_TYPES_BY_CATEGORY = Object.fromEntries(
   Object.values(EntryCategory).map((category) => [
