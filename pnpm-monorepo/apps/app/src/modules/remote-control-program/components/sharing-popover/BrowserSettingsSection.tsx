@@ -9,7 +9,7 @@ import { LogFolderState } from "../../runtime/types";
 import { useBrowserRuntime } from "../../runtime/useBrowserRuntime";
 import { BROWSER_NOT_SUPPORTED_TEXT } from "../../utils/remoteControlProgramTexts";
 import { BrowserRuntimeControl } from "./BrowserRuntimeControl";
-import { CONNECTOR_LABELS } from "./catalogTexts";
+import { LOG_FILE_CONNECTOR_LABEL } from "./catalogTexts";
 import { LogFileConnectorControl } from "./LogFileConnectorControl";
 import {
   SharingPopoverSection,
@@ -46,9 +46,7 @@ export const BrowserSettingsSection = () => {
           <SharingPopoverSubsection heading="Connectors">
             <TabsProvider initialActiveTab={ConnectorId.LogFile}>
               <SharingPopoverTabList>
-                <Tab id={ConnectorId.LogFile}>
-                  {CONNECTOR_LABELS[ConnectorId.LogFile]}
-                </Tab>
+                <Tab id={ConnectorId.LogFile}>{LOG_FILE_CONNECTOR_LABEL}</Tab>
               </SharingPopoverTabList>
 
               <TabPanel id={ConnectorId.LogFile}>

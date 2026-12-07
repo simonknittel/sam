@@ -1,4 +1,4 @@
-import { CapabilityId, ConnectorId } from "@sam-monorepo/domain";
+import { CapabilityId } from "@sam-monorepo/domain";
 
 /**
  * The German names of the capabilities, also of the deprecated capabilities:
@@ -12,11 +12,8 @@ export const CAPABILITY_LABELS: Readonly<Record<CapabilityId, string>> = {
   [CapabilityId.WalletBalance]: "Kontostand",
 };
 
-/** The German names of the connectors of the catalog */
-export const CONNECTOR_LABELS: Readonly<Record<ConnectorId, string>> = {
-  [ConnectorId.LogFile]: "Game Logs",
-  [ConnectorId.Grpc]: "Telemetry (gRPC)",
-};
+/** The German name of the log file connector */
+export const LOG_FILE_CONNECTOR_LABEL = "Game Logs";
 
 export const formatCapabilityLabels = (
   capabilityIds: readonly CapabilityId[],
