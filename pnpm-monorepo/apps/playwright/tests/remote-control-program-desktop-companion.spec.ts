@@ -103,9 +103,9 @@ interface RuntimePresenceOptions {
 
 /**
  * The presence of a runtime whose local access layer lets `log_entries`
- * leave the machine, and for a desktop companion also the gRPC frames (one
- * switch: a rule for each capability of the gRPC connector). The relay
- * service writes this row for a connected runtime.
+ * leave the machine, and for a desktop companion also the gRPC frames (the
+ * rule of the gRPC connector). The relay service writes this row for a
+ * connected runtime.
  */
 const createRuntimePresence = (
   prisma: PrismaClient,
@@ -122,8 +122,7 @@ const createRuntimePresence = (
       kind,
       oauthGrantId,
       runtimeVersion: "0.1.0",
-      // Version 4 adds the gRPC frames
-      protocolVersion: isDesktopCompanion ? 4 : 2,
+      protocolVersion: 5,
       connectedAt: new Date(),
       leaseExpiresAt: new Date(Date.now() + 10 * 60 * 1000),
       announcement: {
@@ -133,16 +132,10 @@ const createRuntimePresence = (
         local_access_layer: {
           capability_rules: [
             { capability_id: "log_entries", is_on: true, is_filtered: true },
-            ...(isDesktopCompanion
-              ? CONNECTOR_CATALOG[ConnectorId.Grpc].capabilityIds.map(
-                  (capabilityId) => ({
-                    capability_id: capabilityId,
-                    is_on: true,
-                    is_filtered: false,
-                  }),
-                )
-              : []),
           ],
+          connector_rules: isDesktopCompanion
+            ? [{ connector_id: ConnectorId.Grpc, is_on: true }]
+            : [],
         },
       },
     },
