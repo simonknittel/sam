@@ -122,7 +122,6 @@ const createRuntimePresence = (
       kind,
       oauthGrantId,
       runtimeVersion: "0.1.0",
-      protocolVersion: 5,
       connectedAt: new Date(),
       leaseExpiresAt: new Date(Date.now() + 10 * 60 * 1000),
       announcement: {
