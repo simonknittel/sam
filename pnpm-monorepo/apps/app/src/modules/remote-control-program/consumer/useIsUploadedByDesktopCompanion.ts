@@ -2,7 +2,7 @@
 
 import { api } from "@/trpc/react";
 import type { OwnRuntime } from "@sam-monorepo/application";
-import { RuntimeKind, type CapabilityId } from "@sam-monorepo/domain";
+import { RuntimeKind, type CatalogCapabilityId } from "@sam-monorepo/domain";
 import { useIsRemoteControlProgramAvailable } from "../runtime/useBrowserRuntime";
 import { getSharedCapabilityIds } from "../utils/sharedCapabilities";
 
@@ -12,7 +12,7 @@ const READ_INTERVAL_MILLISECONDS = 30_000;
 /** `listOwnRuntimes()` gives only the runtimes that are online */
 const isUploadedByDesktopCompanion = (
   runtime: OwnRuntime,
-  capabilityId: CapabilityId,
+  capabilityId: CatalogCapabilityId,
 ) =>
   runtime.kind === RuntimeKind.desktop_companion &&
   runtime.announcement !== null &&
@@ -26,7 +26,7 @@ const isUploadedByDesktopCompanion = (
  * @param isEnabled Only while the answer changes the control UI
  */
 export const useIsUploadedByDesktopCompanion = (
-  capabilityId: CapabilityId,
+  capabilityId: CatalogCapabilityId,
   isEnabled: boolean,
 ) => {
   const { data } = api.remoteControlProgram.listOwnRuntimes.useQuery(

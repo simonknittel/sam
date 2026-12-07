@@ -1,5 +1,4 @@
 import {
-  CapabilityId,
   CONNECTOR_CATALOG,
   ConnectorId,
   type AnnounceContent,
@@ -10,43 +9,25 @@ import { getSharedCapabilityIds } from "./sharedCapabilities";
 
 const GRPC_VERSION = CONNECTOR_CATALOG[ConnectorId.Grpc].version;
 
-/** The gRPC connector of the current version announces no capabilities */
-const createAnnouncement = (isOn: boolean): AnnounceContent => ({
-  connectors: [
-    { id: ConnectorId.Grpc, version: GRPC_VERSION, capabilities: [] },
-  ],
+/**
+ * The gRPC connector announces no capabilities. Its switch is a rule of the
+ * connector.
+ */
+const createAnnouncement = (
+  isOn: boolean,
+  version = GRPC_VERSION,
+): AnnounceContent => ({
+  connectors: [{ id: ConnectorId.Grpc, version, capabilities: [] }],
   local_access_layer: {
-    capability_rules: [
-      {
-        capability_id: CapabilityId.PlayerStatus,
-        is_on: isOn,
-        is_filtered: false,
-      },
-    ],
+    capability_rules: [],
+    connector_rules: [{ connector_id: ConnectorId.Grpc, is_on: isOn }],
   },
 });
 
-/** An older release announces its capabilities, also the deprecated ones */
-const createOlderAnnouncement = (isOn: boolean): AnnounceContent => ({
-  connectors: [
-    {
-      id: ConnectorId.Grpc,
-      version: GRPC_VERSION - 1,
-      capabilities: [{ id: CapabilityId.PlayerVitals, version: 2 }],
-    },
-  ],
-  local_access_layer: {
-    capability_rules: [
-      {
-        capability_id: CapabilityId.PlayerVitals,
-        is_on: isOn,
-        is_filtered: false,
-      },
-    ],
-  },
-});
+const createOlderAnnouncement = (isOn: boolean) =>
+  createAnnouncement(isOn, GRPC_VERSION - 1);
 
-test("one rule of the gRPC connector shares all of its capabilities of the catalog", () => {
+test("the rule of the gRPC connector shares all of its capabilities of the catalog", () => {
   expect(getSharedCapabilityIds(createAnnouncement(true))).toEqual(
     new Set(CONNECTOR_CATALOG[ConnectorId.Grpc].capabilityIds),
   );

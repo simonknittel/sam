@@ -44,6 +44,7 @@ const ANNOUNCEMENT: AnnounceContent = {
         is_filtered: false,
       },
     ],
+    connector_rules: [],
   },
 };
 

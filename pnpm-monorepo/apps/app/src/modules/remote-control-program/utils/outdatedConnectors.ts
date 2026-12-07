@@ -1,7 +1,6 @@
 import {
   CAPABILITY_CATALOG,
   CONNECTOR_CATALOG,
-  isCatalogCapabilityId,
   type AnnounceContent,
 } from "@sam-monorepo/domain";
 import {
@@ -10,16 +9,11 @@ import {
   type AnnouncedConnector,
 } from "./sharedCapabilities";
 
-/**
- * The relay service refuses the uploads of an older version. A deprecated
- * capability has no version in the catalog: only a connector of an older
- * version announces it.
- */
+/** The relay service refuses the uploads of an older version */
 const isOutdated = (connector: AnnouncedConnector) =>
   connector.version < CONNECTOR_CATALOG[connector.id].version ||
   connector.capabilities.some(
     (capability) =>
-      isCatalogCapabilityId(capability.id) &&
       capability.version < CAPABILITY_CATALOG[capability.id].version,
   );
 

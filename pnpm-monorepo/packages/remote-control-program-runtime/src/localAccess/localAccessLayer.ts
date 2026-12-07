@@ -196,6 +196,8 @@ export const createLocalAccessLayer = ({
             is_filtered: onCount > 0 && onCount < RULE_TYPES.length,
           },
         ],
+        // The log file connector announces its capability
+        connector_rules: [],
       };
     },
 
