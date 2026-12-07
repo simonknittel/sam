@@ -40,6 +40,7 @@ const readJson = async <Value>(path: string) =>
     await readFile(join(FIXTURES, path), { encoding: "utf8" }),
   ) as Value;
 
+/** `ip-address-rule.json` of the export of the shared definitions */
 interface IpRule {
   readonly marker: string;
   readonly patterns: readonly {
@@ -48,7 +49,6 @@ interface IpRule {
   }[];
   readonly passes_per_pattern: number;
   readonly replacement: {
-    readonly javascript: string;
     readonly rust: string;
   };
 }
@@ -88,7 +88,9 @@ interface LogFileHeaderRule {
   }[];
 }
 
-const ipRule = await readJson<IpRule>("ip-address-marker/rule.json");
+const ipRule = await readJson<IpRule>(
+  "../remote-control-program-definitions/ip-address-rule.json",
+);
 const { cases: ipCases } = await readJson<{
   readonly cases: readonly IpCase[];
 }>("ip-address-marker/cases.json");
@@ -142,26 +144,30 @@ const { cases: protocolMessageCases } = await readJson<{
 }>("protocol-messages/cases.json");
 
 /**
- * Applies `rule.json` like a different engine, as its `README.md` tells. Thus
- * the shared test data alone gives the expected results.
+ * The replacement of the IP rule in the syntax of JavaScript. The export has
+ * only the replacement for Rust.
  */
-const applyIpRuleOfSharedTestData = (line: string) => {
+const IP_RULE_REPLACEMENT_FOR_JAVASCRIPT = "$1IP_REDACTED$2";
+
+/**
+ * Applies `ip-address-rule.json` of the export like a different engine, as
+ * the `README.md` of the shared test data tells. Thus the export alone gives
+ * the expected results.
+ */
+const applyIpRuleOfExport = (line: string) => {
   let result = line;
   for (const { source } of ipRule.patterns) {
     const regex = new RegExp(source, "g");
     for (let pass = 0; pass < ipRule.passes_per_pattern; pass += 1) {
-      result = result.replace(regex, ipRule.replacement.javascript);
+      result = result.replace(regex, IP_RULE_REPLACEMENT_FOR_JAVASCRIPT);
     }
   }
   return result;
 };
 
 describe("the IP rule", () => {
-  /**
-   * The rule is immutable data, see `ipAddressMarker.ts`. The export of the
-   * shared definitions comes from the same values.
-   */
-  test("is the rule of the shared test data", () => {
+  /** The rule is immutable data, see `ipAddressMarker.ts` */
+  test("is the rule of the export of the shared definitions", () => {
     expect({
       marker: IP_ADDRESS_MARKER,
       patterns: IP_ADDRESS_PATTERNS,
@@ -172,7 +178,7 @@ describe("the IP rule", () => {
       marker: ipRule.marker,
       patterns: ipRule.patterns,
       passes: ipRule.passes_per_pattern,
-      replacement: ipRule.replacement.javascript,
+      replacement: IP_RULE_REPLACEMENT_FOR_JAVASCRIPT,
       replacementForRust: ipRule.replacement.rust,
     });
   });
@@ -186,7 +192,7 @@ describe("the IP rule", () => {
       output_contains_ip_address,
     }) => {
       expect(replaceIpAddresses(input)).toBe(output);
-      expect(applyIpRuleOfSharedTestData(input)).toBe(output);
+      expect(applyIpRuleOfExport(input)).toBe(output);
       expect(containsIpAddress(input)).toBe(input_contains_ip_address);
       expect(containsIpAddress(output)).toBe(output_contains_ip_address);
     },

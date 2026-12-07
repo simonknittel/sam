@@ -7,7 +7,7 @@
       "message": {
         "type": "hello",
         "id": "3f2b8c1e-9d4a-4f6b-8a2c-1e5d7f9b0a3c",
-        "protocol_version": 2,
+        "protocol_version": 5,
         "content": {
           "token": "header.payload.signature",
           "runtime_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
@@ -23,7 +23,7 @@
       "message": {
         "type": "hello",
         "id": "3f2b8c1e-9d4a-4f6b-8a2c-1e5d7f9b0a3c",
-        "protocol_version": 2,
+        "protocol_version": 5,
         "content": {
           "token": "header.payload.signature",
           "runtime_id": "7C9E6679-7425-40DE-944B-E07FC1F90AE7",
@@ -39,7 +39,7 @@
       "message": {
         "type": "hello",
         "id": "3f2b8c1e-9d4a-4f6b-8a2c-1e5d7f9b0a3c",
-        "protocol_version": 2,
+        "protocol_version": 5,
         "content": {
           "token": "header.payload.signature",
           "runtime_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
@@ -55,7 +55,7 @@
       "message": {
         "type": "hello",
         "id": "3f2b8c1e-9d4a-4f6b-8a2c-1e5d7f9b0a3c",
-        "protocol_version": 2,
+        "protocol_version": 5,
         "content": {
           "token": "header.payload.signature",
           "runtime_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
@@ -71,7 +71,7 @@
       "message": {
         "type": "announce",
         "id": "0b8f2e47-6a1d-4c3e-9f5a-2d7b8c9e1f04",
-        "protocol_version": 2,
+        "protocol_version": 5,
         "content": {
           "connectors": [
             {
@@ -92,7 +92,8 @@
                 "is_on": true,
                 "is_filtered": true
               }
-            ]
+            ],
+            "connector_rules": []
           }
         }
       }
@@ -104,11 +105,95 @@
       "message": {
         "type": "announce",
         "id": "0b8f2e47-6a1d-4c3e-9f5a-2d7b8c9e1f04",
-        "protocol_version": 2,
+        "protocol_version": 5,
+        "content": {
+          "connectors": [],
+          "local_access_layer": {
+            "capability_rules": [],
+            "connector_rules": []
+          }
+        }
+      }
+    },
+    {
+      "description": "announce of a desktop companion with the log file connector and the gRPC connector: the gRPC connector announces no capabilities, and its switch is a rule of the connector",
+      "direction": "up",
+      "valid": true,
+      "message": {
+        "type": "announce",
+        "id": "5d2c8e1a-4b7f-4a3d-8e6c-9f0b1a2d3e4f",
+        "protocol_version": 5,
+        "content": {
+          "connectors": [
+            {
+              "id": "log_file",
+              "version": 2,
+              "capabilities": [
+                {
+                  "id": "log_entries",
+                  "version": 2
+                }
+              ]
+            },
+            {
+              "id": "grpc",
+              "version": 3,
+              "capabilities": []
+            }
+          ],
+          "local_access_layer": {
+            "capability_rules": [
+              {
+                "capability_id": "log_entries",
+                "is_on": true,
+                "is_filtered": false
+              }
+            ],
+            "connector_rules": [
+              {
+                "connector_id": "grpc",
+                "is_on": true
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "description": "announce without connector_rules: the field is necessary, also when no connector has a rule",
+      "direction": "up",
+      "valid": false,
+      "message": {
+        "type": "announce",
+        "id": "5d2c8e1a-4b7f-4a3d-8e6c-9f0b1a2d3e4f",
+        "protocol_version": 5,
         "content": {
           "connectors": [],
           "local_access_layer": {
             "capability_rules": []
+          }
+        }
+      }
+    },
+    {
+      "description": "announce with a rule of a capability that is not in the catalog any more",
+      "direction": "up",
+      "valid": false,
+      "message": {
+        "type": "announce",
+        "id": "5d2c8e1a-4b7f-4a3d-8e6c-9f0b1a2d3e4f",
+        "protocol_version": 5,
+        "content": {
+          "connectors": [],
+          "local_access_layer": {
+            "capability_rules": [
+              {
+                "capability_id": "player_vitals",
+                "is_on": true,
+                "is_filtered": false
+              }
+            ],
+            "connector_rules": []
           }
         }
       }
@@ -120,7 +205,7 @@
       "message": {
         "type": "heartbeat",
         "id": "5e1a9c3b-2f7d-4b8e-a6c4-9d0f3e2b1a75",
-        "protocol_version": 2,
+        "protocol_version": 5,
         "content": {}
       }
     },
@@ -131,7 +216,7 @@
       "message": {
         "type": "token_renewal",
         "id": "5e1a9c3b-2f7d-4b8e-a6c4-9d0f3e2b1a75",
-        "protocol_version": 2,
+        "protocol_version": 5,
         "content": {
           "token": "header.payload.signature"
         }
@@ -144,7 +229,7 @@
       "message": {
         "type": "feed_entries",
         "id": "9a4d7e2c-1b6f-4e3a-8c5d-7f2e9b0a6c13",
-        "protocol_version": 2,
+        "protocol_version": 5,
         "content": {
           "capability_id": "log_entries",
           "capability_version": 2,
@@ -170,7 +255,7 @@
       "message": {
         "type": "feed_entries",
         "id": "9a4d7e2c-1b6f-4e3a-8c5d-7f2e9b0a6c13",
-        "protocol_version": 2,
+        "protocol_version": 5,
         "content": {
           "capability_id": "log_entries",
           "capability_version": 2,
@@ -187,7 +272,7 @@
       "message": {
         "type": "feed_entries",
         "id": "9a4d7e2c-1b6f-4e3a-8c5d-7f2e9b0a6c13",
-        "protocol_version": 2,
+        "protocol_version": 5,
         "content": {
           "capability_id": "log_entries",
           "capability_version": 99,
@@ -213,7 +298,7 @@
       "message": {
         "type": "feed_entries",
         "id": "9a4d7e2c-1b6f-4e3a-8c5d-7f2e9b0a6c13",
-        "protocol_version": 2,
+        "protocol_version": 5,
         "content": {
           "capability_id": "log_entries",
           "capability_version": 2,
@@ -239,7 +324,7 @@
       "message": {
         "type": "feed_entries",
         "id": "9a4d7e2c-1b6f-4e3a-8c5d-7f2e9b0a6c13",
-        "protocol_version": 2,
+        "protocol_version": 5,
         "content": {
           "capability_id": "log_entries",
           "capability_version": 1,
@@ -263,7 +348,7 @@
       "message": {
         "type": "feed_entries",
         "id": "9a4d7e2c-1b6f-4e3a-8c5d-7f2e9b0a6c13",
-        "protocol_version": 2,
+        "protocol_version": 5,
         "content": {
           "capability_id": "log_entries",
           "capability_version": 2,
@@ -289,7 +374,7 @@
       "message": {
         "type": "feed_entries",
         "id": "9a4d7e2c-1b6f-4e3a-8c5d-7f2e9b0a6c13",
-        "protocol_version": 2,
+        "protocol_version": 5,
         "content": {
           "capability_id": "log_entries",
           "capability_version": 2,
@@ -314,7 +399,7 @@
       "message": {
         "type": "feed_entries",
         "id": "9a4d7e2c-1b6f-4e3a-8c5d-7f2e9b0a6c13",
-        "protocol_version": 2,
+        "protocol_version": 5,
         "content": {
           "capability_id": "log_entries",
           "capability_version": 2,
@@ -340,7 +425,7 @@
       "message": {
         "type": "feed_entries",
         "id": "9a4d7e2c-1b6f-4e3a-8c5d-7f2e9b0a6c13",
-        "protocol_version": 2,
+        "protocol_version": 5,
         "content": {
           "capability_id": "log_entries",
           "capability_version": 2,
@@ -366,7 +451,7 @@
       "message": {
         "type": "feed_entries",
         "id": "9a4d7e2c-1b6f-4e3a-8c5d-7f2e9b0a6c13",
-        "protocol_version": 2,
+        "protocol_version": 5,
         "content": {
           "capability_id": "log_entries",
           "capability_version": 2,
@@ -392,7 +477,7 @@
       "message": {
         "type": "feed_entries",
         "id": "9a4d7e2c-1b6f-4e3a-8c5d-7f2e9b0a6c13",
-        "protocol_version": 2,
+        "protocol_version": 5,
         "content": {
           "capability_id": "log_entries",
           "capability_version": 2,
@@ -418,7 +503,7 @@
       "message": {
         "type": "ping",
         "id": "5e1a9c3b-2f7d-4b8e-a6c4-9d0f3e2b1a75",
-        "protocol_version": 2,
+        "protocol_version": 5,
         "content": {}
       }
     },
@@ -429,7 +514,7 @@
       "message": {
         "type": "welcome",
         "id": "c2d4e6f8-1a3b-4c5d-9e7f-0a1b2c3d4e5f",
-        "protocol_version": 2,
+        "protocol_version": 5,
         "content": {}
       }
     },
@@ -440,7 +525,7 @@
       "message": {
         "type": "refusal",
         "id": "c2d4e6f8-1a3b-4c5d-9e7f-0a1b2c3d4e5f",
-        "protocol_version": 2,
+        "protocol_version": 5,
         "content": {
           "reason": "update_necessary"
         }
@@ -453,7 +538,7 @@
       "message": {
         "type": "ack",
         "id": "c2d4e6f8-1a3b-4c5d-9e7f-0a1b2c3d4e5f",
-        "protocol_version": 2,
+        "protocol_version": 5,
         "content": {
           "message_id": "9a4d7e2c-1b6f-4e3a-8c5d-7f2e9b0a6c13",
           "result": "accepted",
@@ -468,7 +553,7 @@
       "message": {
         "type": "ack",
         "id": "c2d4e6f8-1a3b-4c5d-9e7f-0a1b2c3d4e5f",
-        "protocol_version": 2,
+        "protocol_version": 5,
         "content": {
           "message_id": "5e1a9c3b-2f7d-4b8e-a6c4-9d0f3e2b1a75",
           "result": "accepted"
@@ -482,7 +567,7 @@
       "message": {
         "type": "ack",
         "id": "c2d4e6f8-1a3b-4c5d-9e7f-0a1b2c3d4e5f",
-        "protocol_version": 2,
+        "protocol_version": 5,
         "content": {
           "message_id": "5e1a9c3b-2f7d-4b8e-a6c4-9d0f3e2b1a75",
           "result": "accepted",
@@ -497,7 +582,7 @@
       "message": {
         "type": "ack",
         "id": "c2d4e6f8-1a3b-4c5d-9e7f-0a1b2c3d4e5f",
-        "protocol_version": 2,
+        "protocol_version": 5,
         "content": {
           "message_id": "9a4d7e2c-1b6f-4e3a-8c5d-7f2e9b0a6c13",
           "result": "refused",
@@ -512,7 +597,7 @@
       "message": {
         "type": "ack",
         "id": "c2d4e6f8-1a3b-4c5d-9e7f-0a1b2c3d4e5f",
-        "protocol_version": 2,
+        "protocol_version": 5,
         "content": {
           "message_id": "9a4d7e2c-1b6f-4e3a-8c5d-7f2e9b0a6c13",
           "result": "refused"
@@ -526,7 +611,7 @@
       "message": {
         "type": "close",
         "id": "c2d4e6f8-1a3b-4c5d-9e7f-0a1b2c3d4e5f",
-        "protocol_version": 2,
+        "protocol_version": 5,
         "content": {
           "reason": "relay_service_restart"
         }
@@ -539,7 +624,7 @@
       "message": {
         "type": "close",
         "id": "c2d4e6f8-1a3b-4c5d-9e7f-0a1b2c3d4e5f",
-        "protocol_version": 2,
+        "protocol_version": 5,
         "content": {
           "reason": "maintenance"
         }
@@ -563,7 +648,7 @@
       "message": {
         "type": "feed_entry_keys_request",
         "id": "6d3b9f1e-4c2a-4e8b-9a7d-3f5e1c2b8a90",
-        "protocol_version": 2,
+        "protocol_version": 5,
         "content": {
           "capability_id": "log_entries",
           "start": "2026-11-23T00:00:00.000Z",
@@ -578,7 +663,7 @@
       "message": {
         "type": "feed_entry_keys_request",
         "id": "6d3b9f1e-4c2a-4e8b-9a7d-3f5e1c2b8a90",
-        "protocol_version": 2,
+        "protocol_version": 5,
         "content": {
           "capability_id": "log_entries",
           "start": "2026-11-23T00:00:00.000Z",
@@ -594,7 +679,7 @@
       "message": {
         "type": "feed_entry_keys_request",
         "id": "6d3b9f1e-4c2a-4e8b-9a7d-3f5e1c2b8a90",
-        "protocol_version": 2,
+        "protocol_version": 5,
         "content": {
           "capability_id": "log_entries",
           "start": "2026-11-23T00:00:00.000Z"
@@ -608,7 +693,7 @@
       "message": {
         "type": "feed_entry_keys_request",
         "id": "6d3b9f1e-4c2a-4e8b-9a7d-3f5e1c2b8a90",
-        "protocol_version": 2,
+        "protocol_version": 5,
         "content": {
           "capability_id": "log_entries",
           "start": "2026-11-23T00:00:00.000Z",
@@ -624,7 +709,7 @@
       "message": {
         "type": "feed_entry_keys",
         "id": "c2d4e6f8-1a3b-4c5d-9e7f-0a1b2c3d4e5f",
-        "protocol_version": 2,
+        "protocol_version": 5,
         "content": {
           "message_id": "6d3b9f1e-4c2a-4e8b-9a7d-3f5e1c2b8a90",
           "keys": [
@@ -642,7 +727,7 @@
       "message": {
         "type": "feed_entry_keys",
         "id": "c2d4e6f8-1a3b-4c5d-9e7f-0a1b2c3d4e5f",
-        "protocol_version": 2,
+        "protocol_version": 5,
         "content": {
           "message_id": "6d3b9f1e-4c2a-4e8b-9a7d-3f5e1c2b8a90",
           "keys": [],
@@ -657,101 +742,10 @@
       "message": {
         "type": "feed_entry_keys",
         "id": "c2d4e6f8-1a3b-4c5d-9e7f-0a1b2c3d4e5f",
-        "protocol_version": 2,
+        "protocol_version": 5,
         "content": {
           "message_id": "6d3b9f1e-4c2a-4e8b-9a7d-3f5e1c2b8a90",
           "keys": []
-        }
-      }
-    },
-    {
-      "description": "state_values of a desktop companion of protocol version 3: the schema reads no field of the content, and the relay stores no value of it",
-      "direction": "up",
-      "valid": true,
-      "message": {
-        "type": "state_values",
-        "id": "9b1f3a52-6c1d-4e8a-9f2b-3d4c5e6f7a81",
-        "protocol_version": 3,
-        "content": {
-          "connector_id": "grpc",
-          "connector_version": 2,
-          "values": [
-            {
-              "capability_id": "player_vitals",
-              "capability_version": 2,
-              "observed_at": "2026-11-29T09:52:10.250Z",
-              "game_environment": "LIVE",
-              "game_build": null,
-              "value": {
-                "health": {
-                  "current": 99.85,
-                  "maximum": 100
-                },
-                "oxygen": {
-                  "current": 1,
-                  "maximum": 1
-                },
-                "hunger": {
-                  "current": 100,
-                  "maximum": 100
-                },
-                "thirst": {
-                  "current": 73.69,
-                  "maximum": 100
-                },
-                "body_temperature": 36.5,
-                "heart_rate": 60.18,
-                "gravity": 1,
-                "pressure": 1,
-                "locomotion": 3,
-                "crew_role": 1,
-                "seat_name": "AEGS_Tiburon_SeatDashboard_Pilot_942389233278",
-                "outside_temperature": 21,
-                "has_breathable_air": true
-              }
-            },
-            {
-              "capability_id": "ship_status",
-              "capability_version": 2,
-              "observed_at": "2026-11-29T09:52:10.250Z",
-              "game_environment": "LIVE",
-              "game_build": null,
-              "value": {
-                "vehicle": {
-                  "name": "AEGS_Tiburon_942389233209",
-                  "class_name": "AEGS_Tiburon",
-                  "speed": 271.9,
-                  "hydrogen_fuel": 0.9292,
-                  "boost_capacity": 0.7422,
-                  "g_load": 2.09,
-                  "altitude_above_ground": null,
-                  "countermeasures": {
-                    "decoys": 50,
-                    "noise": 24
-                  },
-                  "power": {
-                    "main": true,
-                    "thrusters": true,
-                    "weapons": true,
-                    "shields": false
-                  },
-                  "has_lights_on": false,
-                  "is_decoupled": false,
-                  "master_mode_lamp": 1
-                }
-              }
-            },
-            {
-              "capability_id": "wallet_balance",
-              "capability_version": 1,
-              "observed_at": "2026-11-29T09:52:10.250Z",
-              "game_environment": "LIVE",
-              "game_build": null,
-              "value": {
-                "balance": 4970074
-              }
-            }
-          ]
         }
       }
     },
@@ -762,7 +756,7 @@
       "message": {
         "type": "grpc_frames",
         "id": "4d2e8f61-3b7a-4c9d-8e1f-5a6b7c8d9e01",
-        "protocol_version": 4,
+        "protocol_version": 5,
         "content": {
           "connector_id": "grpc",
           "connector_version": 3,
@@ -789,7 +783,7 @@
       "message": {
         "type": "grpc_frames",
         "id": "4d2e8f61-3b7a-4c9d-8e1f-5a6b7c8d9e02",
-        "protocol_version": 4,
+        "protocol_version": 5,
         "content": {
           "connector_id": "grpc",
           "connector_version": 3,
@@ -816,7 +810,7 @@
       "message": {
         "type": "grpc_frames",
         "id": "4d2e8f61-3b7a-4c9d-8e1f-5a6b7c8d9e03",
-        "protocol_version": 4,
+        "protocol_version": 5,
         "content": {
           "connector_id": "grpc",
           "connector_version": 3,
@@ -839,7 +833,7 @@
       "message": {
         "type": "grpc_frames",
         "id": "4d2e8f61-3b7a-4c9d-8e1f-5a6b7c8d9e04",
-        "protocol_version": 4,
+        "protocol_version": 5,
         "content": {
           "connector_id": "grpc",
           "connector_version": 3,
@@ -857,7 +851,7 @@
       "message": {
         "type": "grpc_frames",
         "id": "4d2e8f61-3b7a-4c9d-8e1f-5a6b7c8d9e05",
-        "protocol_version": 4,
+        "protocol_version": 5,
         "content": {
           "connector_id": "grpc",
           "connector_version": 3,
@@ -883,7 +877,7 @@
       "message": {
         "type": "grpc_frames",
         "id": "4d2e8f61-3b7a-4c9d-8e1f-5a6b7c8d9e06",
-        "protocol_version": 4,
+        "protocol_version": 5,
         "content": {
           "connector_id": "grpc",
           "connector_version": 3,
@@ -910,7 +904,7 @@
       "message": {
         "type": "grpc_frames",
         "id": "4d2e8f61-3b7a-4c9d-8e1f-5a6b7c8d9e07",
-        "protocol_version": 4,
+        "protocol_version": 5,
         "content": {
           "connector_id": "grpc",
           "connector_version": 3,
@@ -937,7 +931,7 @@
       "message": {
         "type": "grpc_frames",
         "id": "4d2e8f61-3b7a-4c9d-8e1f-5a6b7c8d9e08",
-        "protocol_version": 4,
+        "protocol_version": 5,
         "content": {
           "connector_id": "grpc",
           "connector_version": 3,
@@ -960,7 +954,7 @@
       "message": {
         "type": "grpc_frames",
         "id": "4d2e8f61-3b7a-4c9d-8e1f-5a6b7c8d9e09",
-        "protocol_version": 4,
+        "protocol_version": 5,
         "content": {
           "connector_id": "log_file",
           "connector_version": 3,

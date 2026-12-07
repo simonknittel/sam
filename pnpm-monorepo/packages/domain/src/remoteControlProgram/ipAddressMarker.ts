@@ -10,9 +10,9 @@
  * not change the marker, the expressions, their order, the replacement or the
  * number of passes. A different rule is a new version with new names, and the
  * old version stays. The export of the shared definitions contains the rule
- * for the desktop companion. The shared test data in
- * `remote-control-program-fixtures/ip-address-marker/` contains the same
- * values, and its cases show the decisions below.
+ * for the desktop companion. The cases of the shared test data in
+ * `remote-control-program-fixtures/ip-address-marker/` show the decisions
+ * below.
  *
  * One definition for three engines: JavaScript, PostgreSQL (`regexp_replace`
  * of the migration `log_analyzer_entry_ip_marker`) and Rust (the `regex`
