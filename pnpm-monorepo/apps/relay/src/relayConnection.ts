@@ -153,15 +153,6 @@ const CONTROL_MESSAGE_RATES = {
 } as const satisfies Record<string, Rate>;
 
 /**
- * The rate of `state_values` (protocol version 3, deprecated). It is above
- * the sending rate of a desktop companion of an older release.
- */
-const DEPRECATED_STATE_VALUES_RATE: Rate = {
-  intervalMilliseconds: 500,
-  burstSize: 2 * RELAY_LIMITS.uploadBurstBatches,
-};
-
-/**
  * A `heartbeat` renews the lease in the database only when the last renewal
  * is older. A correct runtime sends one `heartbeat` each 15 seconds, thus
  * each of its heartbeats renews the lease, and the lease
@@ -263,9 +254,6 @@ export class RelayConnection {
     CONTROL_MESSAGE_RATES.tokenRenewal,
   );
   readonly #announceRate = createRateLimiter(CONTROL_MESSAGE_RATES.announce);
-  readonly #deprecatedStateValuesRate = createRateLimiter(
-    DEPRECATED_STATE_VALUES_RATE,
-  );
   readonly #feedEntryKeyRequestRate = createRateLimiter({
     intervalMilliseconds: RELAY_LIMITS.feedEntryKeyRequestIntervalMilliseconds,
     burstSize: RELAY_LIMITS.feedEntryKeyRequestBurstSize,
@@ -677,18 +665,6 @@ export class RelayConnection {
           );
         break;
 
-      // The desktop companion of an older release (protocol version 3). The relay service derives the states from `grpc_frames`, thus the values change nothing.
-      case UpMessageType.StateValues:
-        if (
-          this.#isFromDesktopCompanion(message) &&
-          this.#isWithinRate(
-            this.#deprecatedStateValuesRate.tryTake(now),
-            message,
-          )
-        )
-          this.#acknowledge(message);
-        break;
-
       case UpMessageType.GrpcFrames:
         if (this.#isGrpcFrameUploadPermitted(message, now))
           this.#enqueue(this.#dataLane, message, () =>
@@ -771,11 +747,7 @@ export class RelayConnection {
   }
 
   /** Only the desktop companion has the gRPC connector */
-  #isFromDesktopCompanion(
-    message: UpMessageOfType<
-      UpMessageType.StateValues | UpMessageType.GrpcFrames
-    >,
-  ) {
+  #isFromDesktopCompanion(message: UpMessageOfType<UpMessageType.GrpcFrames>) {
     if (this.#requireRuntime().runtimeKind === RuntimeKind.desktop_companion)
       return true;
 

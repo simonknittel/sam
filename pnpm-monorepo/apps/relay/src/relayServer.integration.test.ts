@@ -13,6 +13,7 @@ import {
   DownMessageType,
   LOG_ENTRIES_CAPABILITY,
   LogAnalyzerEntryType,
+  MINIMUM_RELAY_PROTOCOL_VERSION,
   RELAY_CLOSE_CODES,
   RELAY_LIMITS,
   RELAY_PROTOCOL_VERSION,
@@ -21,10 +22,8 @@ import {
   STATE_CAPABILITY_IDS,
   stateDeliveryEventPayloadSchema,
   UpMessageType,
-  type AnnounceContent,
   type FeedEntriesContent,
   type FeedEntryKeysRequestContent,
-  type UpMessage,
 } from "@sam-monorepo/domain";
 import { SignJWT } from "jose";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -39,7 +38,6 @@ import {
   GRPC_FRAME_FIXTURES,
   LOG_FILE_ANNOUNCEMENT,
   PILOT_FRAME,
-  PLAYER_VITALS,
 } from "../../../packages/application/test/remoteControlProgram.js";
 import {
   createLogEntryRows,
@@ -148,67 +146,14 @@ const createGrpcFramesMessage = (
     createGrpcFramesContent([{ bytes: frame, observedAt }]),
   );
 
-/** The `announce` of a desktop companion of protocol version 3 */
-const DEPRECATED_GRPC_ANNOUNCEMENT: AnnounceContent = {
-  connectors: [
-    ...LOG_FILE_ANNOUNCEMENT.connectors,
-    {
-      id: ConnectorId.Grpc,
-      version: 2,
-      capabilities: [
-        { id: CapabilityId.PlayerVitals, version: 2 },
-        { id: CapabilityId.ShipStatus, version: 2 },
-      ],
-    },
-  ],
-  local_access_layer: {
-    capability_rules: [
-      ...LOG_FILE_ANNOUNCEMENT.local_access_layer.capability_rules,
-      ...[CapabilityId.PlayerVitals, CapabilityId.ShipStatus].map(
-        (capabilityId) => ({
-          capability_id: capabilityId,
-          is_on: true,
-          is_filtered: false,
-        }),
-      ),
-    ],
-  },
-};
-
-/** A `state_values` message with the content of protocol version 3 */
-const createDeprecatedStateValuesMessage = (protocolVersion: number) => {
-  const content = {
-    connector_id: ConnectorId.Grpc,
-    connector_version: 2,
-    values: [
-      {
-        capability_id: CapabilityId.PlayerVitals,
-        capability_version: 2,
-        value: PLAYER_VITALS,
-        observed_at: new Date().toISOString(),
-        game_environment: "LIVE",
-        game_build: null,
-      },
-    ],
-  };
-  // The type of protocol version 4 has no field of the content
-  return {
-    ...createUpMessage(UpMessageType.StateValues, {}),
-    protocol_version: protocolVersion,
-    content,
-  } as unknown as UpMessage;
-};
-
 /** Opens a connection of a desktop companion, and waits for the `welcome` */
 const connectDesktopCompanion = async (
   { openClient, signInDesktopCompanion }: TestRelay,
   owner: Awaited<ReturnType<typeof createOwner>>,
-  protocolVersion?: number,
 ) => {
   const { issueToken } = await signInDesktopCompanion(owner);
   const client = await openClient();
   client.sendHello(await issueToken(RUNTIME_ID), RUNTIME_ID, {
-    protocolVersion,
     runtimeKind: RuntimeKind.desktop_companion,
   });
   await client.waitForMessage(DownMessageType.Welcome);
@@ -766,13 +711,13 @@ test("a runtime gets the keys of its own entries in the time window in pages", a
   expect(client.getMessages(DownMessageType.Acknowledgement)).toEqual([]);
 });
 
-test("refuses a hello of protocol version 1 with update_necessary", async () => {
+test("refuses a hello of a protocol version below the minimum with update_necessary", async () => {
   const { openClient, issueToken } = await start();
   const owner = await createOwner();
 
   const client = await openClient();
   client.sendHello(await issueToken(owner, RUNTIME_ID), RUNTIME_ID, {
-    protocolVersion: 1,
+    protocolVersion: MINIMUM_RELAY_PROTOCOL_VERSION - 1,
   });
   await expectRefusal(client, RelayCloseReason.UpdateNecessary);
 });
@@ -954,77 +899,4 @@ test("a desktop companion uploads frames: the relay stores the states, the histo
   await vi.waitFor(() => {
     expect(memory.get(uploadKey)).toBeUndefined();
   });
-});
-
-test("a desktop companion of protocol version 3 uploads its log entries, and the relay accepts its state values without a change", async () => {
-  const testRelay = await start();
-  const { stateDeliveries, logRecords } = testRelay;
-  const owner = await createOwner();
-  const protocolVersion = 3;
-  const client = await connectDesktopCompanion(
-    testRelay,
-    owner,
-    protocolVersion,
-  );
-  await announce(client, DEPRECATED_GRPC_ANNOUNCEMENT);
-  await expect(upload(client)).resolves.toMatchObject({
-    result: AcknowledgementResult.Accepted,
-    new_entry_count: 2,
-  });
-
-  await expect(
-    client.request(createDeprecatedStateValuesMessage(protocolVersion)),
-  ).resolves.toEqual({
-    message_id: expect.any(String),
-    result: AcknowledgementResult.Accepted,
-  });
-  // The frames come with protocol version 4
-  await expect(
-    client.request({
-      ...createGrpcFramesMessage(),
-      protocol_version: protocolVersion,
-    }),
-  ).resolves.toMatchObject({
-    result: AcknowledgementResult.Refused,
-    error_code: AcknowledgementErrorCode.MessageNotValid,
-  });
-
-  await expect(findCurrentStateRows(owner.citizenId)).resolves.toEqual([]);
-  await expect(findRawFrameRows(owner.citizenId)).resolves.toEqual([]);
-  expect(stateDeliveries).toEqual([]);
-  expect(logRecords.filter((record) => record.level !== "info")).toEqual([]);
-});
-
-test("a runtime of protocol version 2 connects and uploads its log entries, and the relay refuses its state values and its frames", async () => {
-  const testRelay = await start();
-  const { stateDeliveries } = testRelay;
-  const owner = await createOwner();
-  const protocolVersion = 2;
-  const client = await connectDesktopCompanion(
-    testRelay,
-    owner,
-    protocolVersion,
-  );
-  await announce(client, {
-    ...GRPC_ANNOUNCEMENT,
-    connectors: [
-      ...LOG_FILE_ANNOUNCEMENT.connectors,
-      ...GRPC_ANNOUNCEMENT.connectors,
-    ],
-  });
-  await expect(upload(client)).resolves.toMatchObject({
-    result: AcknowledgementResult.Accepted,
-    new_entry_count: 2,
-  });
-
-  for (const message of [
-    createDeprecatedStateValuesMessage(protocolVersion),
-    { ...createGrpcFramesMessage(), protocol_version: protocolVersion },
-  ])
-    await expect(client.request(message)).resolves.toMatchObject({
-      result: AcknowledgementResult.Refused,
-      error_code: AcknowledgementErrorCode.MessageNotValid,
-    });
-  await expect(findCurrentStateRows(owner.citizenId)).resolves.toEqual([]);
-  expect(stateDeliveries).toEqual([]);
 });

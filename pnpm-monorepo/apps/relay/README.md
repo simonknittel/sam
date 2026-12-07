@@ -20,7 +20,7 @@ The relay service of the [Remote Control Program](../../../docs/remote-control-p
 
 ## Protocol versions
 
-The relay service accepts the protocol versions from `MINIMUM_RELAY_PROTOCOL_VERSION` to `RELAY_PROTOCOL_VERSION` of [protocol.ts](../../packages/domain/src/remoteControlProgram/protocol.ts), and refuses a `hello` of an older version with `update_necessary`. Version 2 adds the request for the keys of the own entries (decision 34 of the [concept](../../../docs/remote-control-program/README.md#decisions)). Version 3 adds `state_values`. Version 4 adds `grpc_frames` and removes `state_values`: the relay service answers `state_values` of a connection of version 3 with `ack` and `accepted` and stores nothing, and refuses each message type that the protocol version of the connection does not have with `message_not_valid` (counts as an error).
+The relay service accepts the protocol versions from `MINIMUM_RELAY_PROTOCOL_VERSION` to `RELAY_PROTOCOL_VERSION` of [protocol.ts](../../packages/domain/src/remoteControlProgram/protocol.ts). It refuses a `hello` of an older version with `update_necessary`, and of a newer version with `protocol_version_too_new`. It refuses each message type that the protocol version of the connection does not have with `message_not_valid` (counts as an error, see `isUpMessageTypeOfProtocolVersion`).
 
 The answers to `feed_entry_keys_request`:
 
