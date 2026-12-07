@@ -9,16 +9,6 @@ import {
   ConnectionTokenRefusedError,
   type ConnectionTokenGrant,
 } from "@sam-monorepo/remote-control-program-runtime";
-import { decodeJwt } from "jose";
-import * as z from "zod";
-
-/**
- * The claim of the token that the runtime reads (see
- * `signRuntimeConnectionToken()` of the application package)
- */
-const connectionTokenClaimsSchema = z.object({
-  citizen_id: connectionTokenAnswerSchema.shape.citizen_id,
-});
 
 /**
  * The token source of the channel client: a token for one connection of the
@@ -64,8 +54,7 @@ export const requestConnectionToken = async (
 
   // A login with a different account in a different tab changes the session
   // of all tabs. The runtime of this page must not upload as that citizen.
-  const claims = connectionTokenClaimsSchema.parse(decodeJwt(body.token));
-  if (claims.citizen_id !== citizenId)
+  if (body.citizen_id !== citizenId)
     throw new ConnectionTokenRefusedError(ChannelEndReason.CitizenChanged);
 
   return {
