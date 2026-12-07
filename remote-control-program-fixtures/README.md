@@ -9,7 +9,6 @@ Exception: a new version of the gRPC connector or of a capability replaces the e
 Tests that use this data:
 
 - `pnpm-monorepo/packages/domain/src/remoteControlProgram/fixtures.test.ts`
-- `pnpm-monorepo/packages/domain/src/remoteControlProgram/connectionTokenAnswer.test.ts`
 - `pnpm-monorepo/packages/remote-control-program-runtime/src/logFile/logFileReader.fixtures.test.ts`
 
 ## `grpc-frames/`

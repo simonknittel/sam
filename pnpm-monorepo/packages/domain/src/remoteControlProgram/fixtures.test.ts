@@ -6,6 +6,7 @@ import {
   toLogAnalyzerEntryType,
 } from "../logAnalyzer/logAnalyzerEntries.js";
 import { CAPABILITY_CATALOG, GRPC_CONNECTOR } from "./catalog.js";
+import { connectionTokenAnswerSchema } from "./connectionTokenAnswer.js";
 import { findGrpcFrameMapping, mapGrpcFrame } from "./grpcFrameMappings.js";
 import { containsIpAddress, replaceIpAddresses } from "./ipAddressMarker.js";
 import { createLogEntryHash } from "./logEntryHash.js";
@@ -128,6 +129,13 @@ const { cases: protocolMessageCases } = await readJson<{
   readonly cases: readonly ProtocolMessageCase[];
 }>("protocol-messages/cases.json");
 
+const { cases: connectionTokenAnswerCases } = await readJson<{
+  readonly cases: readonly {
+    readonly description: string;
+    readonly answer: unknown;
+  }[];
+}>("connection-token-answers/cases.json");
+
 /**
  * The replacement of the IP rule in the syntax of JavaScript. The export has
  * only the replacement for Rust.
@@ -233,6 +241,13 @@ describe("the protocol messages", () => {
       expect(schema.safeParse(message).success).toBe(valid);
     },
   );
+});
+
+describe("the answers of the connection token route", () => {
+  // The schema removes an unknown field, thus the comparison also finds a field of a case that the schema does not have
+  test.each(connectionTokenAnswerCases)("$description", ({ answer }) => {
+    expect(connectionTokenAnswerSchema.parse(answer)).toEqual(answer);
+  });
 });
 
 describe("the mapping of the gRPC frames", () => {
