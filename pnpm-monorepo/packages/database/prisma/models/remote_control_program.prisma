@@ -121,47 +121,43 @@ model ShareGrantGranteeRole {
 /// connection closes, thus the next connection of the same runtime updates
 /// it.
 model RemoteControlProgramRuntime {
-  id              String                          @id @default(cuid(2))
+  id             String                          @id @default(cuid(2))
   /// The id that the runtime makes one time and keeps (`runtimeIdSchema` of
   /// the protocol, a UUID). It is unique only together with the owner: two
   /// citizens can use the same browser, and a runtime of a different owner
   /// cannot take over the row.
-  runtimeId       String                          @db.Uuid
+  runtimeId      String                          @db.Uuid
   /// The deletion of the owner deletes the runtimes
-  ownerId         String
-  owner           Citizen                         @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  kind            RemoteControlProgramRuntimeKind
+  ownerId        String
+  owner          Citizen                         @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  kind           RemoteControlProgramRuntimeKind
   /// The version of the program of the runtime from the `hello`, for example
   /// "1.2.3" or the short hash of a commit
-  runtimeVersion  String
-  /// Not written and not read. The relay service of the previous release
-  /// still writes it, thus a later migration drops the column after the
-  /// deployment of the current relay service.
-  protocolVersion Int?
+  runtimeVersion String
   /// The content of the last `announce` of the current connection
   /// (`announceContentSchema` of the protocol, with its snake_case JSON
   /// keys): the connectors with their capabilities and versions, and the
   /// summary of the local access layer. Validate it with the schema when you
   /// read it. NULL from the open of the connection until its first
   /// `announce`.
-  announcement    Json?
+  announcement   Json?
   /// The time when the current or last connection opened
   /// (`claimRuntimePresence()`)
-  connectedAt     DateTime                        @db.Timestamptz(3)
+  connectedAt    DateTime                        @db.Timestamptz(3)
   /// The lease of the presence. Each heartbeat sets it to the time of the
   /// relay plus `RELAY_LIMITS.presenceLeaseMilliseconds`. A controlled close
   /// sets it to the time of the close. The runtime is online only until this
   /// time.
-  leaseExpiresAt  DateTime                        @db.Timestamptz(3)
+  leaseExpiresAt DateTime                        @db.Timestamptz(3)
   /// The OAuth grant of the connection token of the current or last
   /// connection: the sign-in of a desktop companion. The sharing popover
   /// shows with it which sign-in is online. NULL for a browser runtime, and
   /// after the deletion of the grant. A desktop companion without it belongs
   /// to no sign-in until its next connection.
-  oauthGrantId    String?
-  oauthGrant      OAuthGrant?                     @relation(fields: [oauthGrantId], references: [id], onDelete: SetNull)
-  createdAt       DateTime                        @default(now()) @db.Timestamptz(3)
-  updatedAt       DateTime                        @updatedAt @db.Timestamptz(3)
+  oauthGrantId   String?
+  oauthGrant     OAuthGrant?                     @relation(fields: [oauthGrantId], references: [id], onDelete: SetNull)
+  createdAt      DateTime                        @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime                        @updatedAt @db.Timestamptz(3)
 
   /// The owner comes first, thus the same index also serves the runtimes of
   /// an owner (the sharing popover, the control UIs, the limit of the
