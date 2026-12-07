@@ -303,16 +303,5 @@
         }
       ]
     }
-  ],
-  "capabilities": {
-    "log_entries": "Game Logs",
-    "player_vitals": "Vitalwerte",
-    "ship_status": "Schiffsstatus",
-    "player_status": "Spieler- und Schiffsstatus",
-    "wallet_balance": "Kontostand"
-  },
-  "connectors": {
-    "log_file": "Game Logs",
-    "grpc": "Telemetry (gRPC)"
-  }
+  ]
 }

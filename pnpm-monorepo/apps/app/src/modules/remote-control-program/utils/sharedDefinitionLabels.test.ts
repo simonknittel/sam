@@ -6,14 +6,11 @@ import {
 } from "@/modules/log-analyzer/utils/PATTERNS";
 import { getOldestLogAnalyzerEntryVersion } from "@sam-monorepo/domain";
 import { expect, test } from "vitest";
-import {
-  CAPABILITY_LABELS,
-  CONNECTOR_LABELS,
-} from "../components/sharing-popover/catalogTexts";
 
 /**
- * The German labels of the sharing popover for the UI of the desktop
- * companion: a part of the export of the shared definitions (see
+ * The German labels of the categories and the types of the log entries of the
+ * sharing popover, for the UI of the desktop companion: a part of the export
+ * of the shared definitions (see
  * `sharedDefinitions.test.ts` of `domain`). The labels are presentation, not
  * immutable data: they can change. The order of the types is the order of the
  * lists of the sharing popover. The local access layer keeps the rule of a
@@ -34,8 +31,6 @@ test("the export of the labels", async () => {
             title: PATTERNS[type].title,
           })),
         })),
-        capabilities: CAPABILITY_LABELS,
-        connectors: CONNECTOR_LABELS,
       },
       null,
       2,

@@ -54,10 +54,9 @@ export enum CapabilityId {
 
 /**
  * The capabilities that are not in the catalog any more. Their ids and their
- * labels stay, thus old audit events and revoked grants still show. The relay
- * accepts no upload of them, and the forms of the grants do not offer them.
- * An announcement can still name them: a runtime of an older release
- * announces them next to its log entries.
+ * labels stay, thus old audit events and revoked grants still show. The
+ * protocol does not accept them, and the forms of the grants do not offer
+ * them.
  */
 export const DEPRECATED_CAPABILITY_IDS = [
   CapabilityId.PlayerVitals,
@@ -95,12 +94,6 @@ export enum CapabilityKind {
   State = "state",
 }
 
-/** The timing "periodic" comes when a capability needs it */
-export enum CapabilityTiming {
-  /** The relay gives the new values to the consumers within seconds */
-  Realtime = "realtime",
-}
-
 export enum CapabilitySensitivity {
   Normal = "normal",
   /**
@@ -132,7 +125,6 @@ export interface FeedCapabilityDefinition {
   /** The current version. A released version does not change. */
   readonly version: number;
   readonly kind: CapabilityKind.Feed;
-  readonly timing: CapabilityTiming;
   /**
    * A runtime sends a maximum of one batch of the capability in this
    * interval. The relay refuses the batches above this rate (see
@@ -153,7 +145,6 @@ export interface StateCapabilityDefinition {
   /** The current version. A released version does not change. */
   readonly version: number;
   readonly kind: CapabilityKind.State;
-  readonly timing: CapabilityTiming;
   /** The minimum time between two rows of the history of one owner */
   readonly historyIntervalMilliseconds: number;
   /** A consumer shows a value as stale after this age */
@@ -173,7 +164,6 @@ export const LOG_ENTRIES_CAPABILITY = {
    */
   version: 2,
   kind: CapabilityKind.Feed,
-  timing: CapabilityTiming.Realtime,
   /**
    * One batch each second gives a live log without a perceptible delay. A
    * request for older entries with 5,000 entries (50 batches) takes
@@ -197,7 +187,6 @@ export const LOG_ENTRIES_CAPABILITY = {
  * capability and player.
  */
 const GRPC_STATE_TIMING = {
-  timing: CapabilityTiming.Realtime,
   historyIntervalMilliseconds: 30_000,
   staleAfterMilliseconds: 30_000,
 } as const;

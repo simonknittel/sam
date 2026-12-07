@@ -4,7 +4,6 @@
       "id": "log_entries",
       "version": 2,
       "kind": "feed",
-      "timing": "realtime",
       "minimum_upload_interval_milliseconds": 1000,
       "sensitivity": "high",
       "maximum_entries_per_batch": 100,
@@ -14,7 +13,6 @@
       "id": "player_status",
       "version": 1,
       "kind": "state",
-      "timing": "realtime",
       "history_interval_milliseconds": 30000,
       "stale_after_milliseconds": 30000,
       "sensitivity": "normal"
@@ -23,7 +21,6 @@
       "id": "wallet_balance",
       "version": 1,
       "kind": "state",
-      "timing": "realtime",
       "history_interval_milliseconds": 30000,
       "stale_after_milliseconds": 30000,
       "sensitivity": "high"

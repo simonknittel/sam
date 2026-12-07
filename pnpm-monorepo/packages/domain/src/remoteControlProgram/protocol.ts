@@ -5,6 +5,7 @@ import {
 } from "../logAnalyzer/logAnalyzerEntries.js";
 import {
   CapabilityId,
+  catalogCapabilityIdSchema,
   ConnectorId,
   GRPC_CONNECTOR,
   LOG_ENTRIES_CAPABILITY,
@@ -46,20 +47,20 @@ import {
  */
 
 /**
- * Version 2 adds `feed_entry_keys_request` and `feed_entry_keys` (decision
- * 34). Version 3 adds `state_values`. Version 4 adds `grpc_frames` and
- * removes `state_values`: the relay derives the values of the states from
- * the frames.
+ * The version of this code. The browser runtime always sends it. Version 5
+ * announces the switch of a connector in `connector_rules`, and accepts only
+ * the capabilities of the catalog in `announce`.
  */
-export const RELAY_PROTOCOL_VERSION = 4;
+export const RELAY_PROTOCOL_VERSION = 5;
 
 /**
- * The relay refuses a `hello` of an older version with `update_necessary`.
- * The relay accepts the versions 2 and 3 next to version 4, thus an open tab
- * or a desktop companion of an older release continues to upload its log
- * entries.
+ * The version of the oldest supported release of the desktop companion. A
+ * new protocol version does not change it, thus a published program can
+ * still connect. It goes up only on purpose: the relay then refuses a
+ * `hello` of an older version with `update_necessary`, and the program
+ * offers its update.
  */
-export const MINIMUM_RELAY_PROTOCOL_VERSION = 2;
+export const MINIMUM_RELAY_PROTOCOL_VERSION = 5;
 
 /** The messages from the runtime to the relay */
 export enum UpMessageType {
@@ -69,12 +70,6 @@ export enum UpMessageType {
   TokenRenewal = "token_renewal",
   FeedEntries = "feed_entries",
   FeedEntryKeysRequest = "feed_entry_keys_request",
-  /**
-   * Deprecated: only protocol version 3 has it. The schema reads no field of
-   * its content: the relay derives the values of the states from
-   * `grpc_frames`.
-   */
-  StateValues = "state_values",
   GrpcFrames = "grpc_frames",
 }
 
@@ -92,7 +87,6 @@ const UP_MESSAGE_TYPE_PROTOCOL_VERSIONS = {
   [UpMessageType.TokenRenewal]: { first: 1, last: null },
   [UpMessageType.FeedEntries]: { first: 1, last: null },
   [UpMessageType.FeedEntryKeysRequest]: { first: 2, last: null },
-  [UpMessageType.StateValues]: { first: 3, last: 3 },
   [UpMessageType.GrpcFrames]: { first: 4, last: null },
 } as const satisfies Record<UpMessageType, ProtocolVersionRange>;
 
@@ -372,18 +366,25 @@ export const announceContentSchema = z.object({
       z.object({
         id: z.enum(ConnectorId),
         version: versionSchema,
+        /**
+         * Empty for a connector whose capabilities the relay derives from its
+         * uploads (the gRPC connector): the catalog gives them
+         */
         capabilities: z
-          .array(z.object({ id: z.enum(CapabilityId), version: versionSchema }))
+          .array(
+            z.object({ id: catalogCapabilityIdSchema, version: versionSchema }),
+          )
           .max(MAXIMUM_ANNOUNCED_CAPABILITIES),
       }),
     )
     .max(MAXIMUM_ANNOUNCED_CONNECTORS),
   /** A summary of the local access layer, for the sharing popover and the control UIs */
   local_access_layer: z.object({
+    /** The switches of the capabilities that a connector announces */
     capability_rules: z
       .array(
         z.object({
-          capability_id: z.enum(CapabilityId),
+          capability_id: catalogCapabilityIdSchema,
           /** The capability leaves the machine */
           is_on: z.boolean(),
           /** Only a part leaves the machine, for example some log entry types */
@@ -391,6 +392,19 @@ export const announceContentSchema = z.object({
         }),
       )
       .max(MAXIMUM_ANNOUNCED_CAPABILITIES),
+    /**
+     * The switches of the connectors that announce no capabilities: one
+     * switch for all capabilities of the connector in the catalog
+     */
+    connector_rules: z
+      .array(
+        z.object({
+          connector_id: z.enum(ConnectorId),
+          /** The data of the connector leaves the machine */
+          is_on: z.boolean(),
+        }),
+      )
+      .max(MAXIMUM_ANNOUNCED_CONNECTORS),
   }),
 });
 
@@ -594,7 +608,6 @@ export const upMessageSchema = z.discriminatedUnion("type", [
     UpMessageType.FeedEntryKeysRequest,
     feedEntryKeysRequestContentSchema,
   ),
-  createMessageSchema(UpMessageType.StateValues, z.object({})),
   createMessageSchema(UpMessageType.GrpcFrames, grpcFramesContentSchema),
 ]);
 
