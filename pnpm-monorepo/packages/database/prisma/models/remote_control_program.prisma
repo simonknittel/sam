@@ -134,9 +134,10 @@ model RemoteControlProgramRuntime {
   /// The version of the program of the runtime from the `hello`, for example
   /// "1.2.3" or the short hash of a commit
   runtimeVersion  String
-  /// The protocol version of the current connection. The reader of
-  /// `announcement` uses the schema of this version.
-  protocolVersion Int
+  /// Not written and not read. The relay service of the previous release
+  /// still writes it, thus a later migration drops the column after the
+  /// deployment of the current relay service.
+  protocolVersion Int?
   /// The content of the last `announce` of the current connection
   /// (`announceContentSchema` of the protocol, with its snake_case JSON
   /// keys): the connectors with their capabilities and versions, and the

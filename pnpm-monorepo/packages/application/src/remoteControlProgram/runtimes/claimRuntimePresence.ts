@@ -1,7 +1,6 @@
 import { Prisma } from "@sam-monorepo/database/client";
 import {
   lockCitizen,
-  protocolVersionSchema,
   RELAY_LIMITS,
   runtimeIdSchema,
   RuntimeKind,
@@ -25,8 +24,6 @@ export const claimRuntimePresenceInputSchema = z.object({
   runtime_id: runtimeIdSchema,
   runtime_kind: z.enum(RuntimeKind),
   runtime_version: runtimeVersionSchema,
-  /** The protocol version of the envelope of the `hello` */
-  protocol_version: protocolVersionSchema,
   /**
    * The OAuth grant of the token of the desktop companion
    * (`RuntimeConnection.oauthGrantId`). Null for a browser runtime.
@@ -40,11 +37,11 @@ export type ClaimRuntimePresenceInput = z.output<
 
 /**
  * Makes a runtime of the actor present when its connection opens: it writes
- * the versions of the `hello` and the OAuth grant of the token, removes the
- * announcement of the previous connection, and starts the lease of the
- * presence. The relay service calls
- * it after `checkRuntimeHello()`, when it replaces the open connection of the
- * same runtime with the new connection. `connectedAt` of the result
+ * the kind and the version of the runtime from the `hello` and the OAuth grant
+ * of the token, removes the announcement of the previous connection, and
+ * starts the lease of the presence. The relay service calls it after
+ * `checkRuntimeHello()`, when it replaces the open connection of the same
+ * runtime with the new connection. `connectedAt` of the result
  * identifies the lease of the connection (see `endRuntimeLease()`).
  *
  * @throws ForbiddenError without `remoteControlProgram;use` or a citizen
@@ -64,7 +61,6 @@ export const claimRuntimePresence = (
     const fields = {
       kind: input.runtime_kind,
       runtimeVersion: input.runtime_version,
-      protocolVersion: input.protocol_version,
       oauthGrantId: input.oauth_grant_id,
       announcement: Prisma.DbNull,
       connectedAt: now,

@@ -1,9 +1,5 @@
 import { prisma } from "@sam-monorepo/database";
-import {
-  AuditEventType,
-  RELAY_PROTOCOL_VERSION,
-  RuntimeKind,
-} from "@sam-monorepo/domain";
+import { AuditEventType, RuntimeKind } from "@sam-monorepo/domain";
 import { createLocalJWKSet } from "jose";
 import { createHash, randomBytes } from "node:crypto";
 import { beforeEach, expect, test } from "vitest";
@@ -213,7 +209,6 @@ const connectRuntime = async (
     runtime_id: runtimeId,
     runtime_kind: runtimeKind,
     runtime_version: "0.1.0",
-    protocol_version: RELAY_PROTOCOL_VERSION,
     oauth_grant_id: connection.oauthGrantId,
   });
 };

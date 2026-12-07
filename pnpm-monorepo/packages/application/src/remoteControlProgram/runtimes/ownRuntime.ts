@@ -13,7 +13,6 @@ export interface OwnRuntime {
   readonly runtimeId: string;
   readonly kind: RuntimeKind;
   readonly runtimeVersion: string;
-  readonly protocolVersion: number;
   /** The lease of the presence is valid now */
   readonly isOnline: boolean;
   /** The open of the current or last connection (`claimRuntimePresence()`) */
@@ -30,7 +29,6 @@ export const OWN_RUNTIME_SELECT = {
   runtimeId: true,
   kind: true,
   runtimeVersion: true,
-  protocolVersion: true,
   announcement: true,
   connectedAt: true,
   leaseExpiresAt: true,
@@ -41,9 +39,9 @@ type OwnRuntimeRow = Prisma.RemoteControlProgramRuntimeGetPayload<{
 }>;
 
 /**
- * All protocol versions have the same announcement. A later version that
- * changes the announcement selects the schema with `protocolVersion`. A
- * stored value that the schema refuses gives null.
+ * A stored value that the schema refuses gives null, for example the
+ * announcement of an older protocol version of a runtime that is offline. The
+ * next connection of the runtime stores a new announcement.
  */
 const parseAnnouncement = (
   announcement: Prisma.JsonValue | null,
@@ -58,7 +56,6 @@ export const toOwnRuntime = (row: OwnRuntimeRow, now: Date): OwnRuntime => ({
   runtimeId: row.runtimeId,
   kind: row.kind,
   runtimeVersion: row.runtimeVersion,
-  protocolVersion: row.protocolVersion,
   isOnline: row.leaseExpiresAt > now,
   connectedAt: row.connectedAt,
   leaseExpiresAt: row.leaseExpiresAt,

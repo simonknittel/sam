@@ -514,7 +514,6 @@ export class RelayConnection {
         runtime_id: runtime.runtimeId,
         runtime_kind: hello.content.runtime_kind,
         runtime_version: hello.content.runtime_version,
-        protocol_version: hello.protocol_version,
         oauth_grant_id: runtime.oauthGrantId,
       });
     } catch (error) {

@@ -33,7 +33,6 @@ const createHello = (runtimeId: string, runtimeVersion = "1.0.0") => ({
   runtime_id: runtimeId,
   runtime_kind: RuntimeKind.browser,
   runtime_version: runtimeVersion,
-  protocol_version: 1,
   oauth_grant_id: null,
 });
 
@@ -59,7 +58,6 @@ test("claims the presence of a runtime at the open, stores its announcement, and
     runtimeId: RUNTIME_ID,
     kind: RuntimeKind.browser,
     runtimeVersion: "1.0.0",
-    protocolVersion: 1,
     isOnline: true,
     connectedAt: TEST_NOW,
     leaseExpiresAt: addMilliseconds(
