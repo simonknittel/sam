@@ -746,35 +746,31 @@ export class RelayConnection {
     return false;
   }
 
-  /** Only the desktop companion has the gRPC connector */
-  #isFromDesktopCompanion(message: UpMessageOfType<UpMessageType.GrpcFrames>) {
-    if (this.#requireRuntime().runtimeKind === RuntimeKind.desktop_companion)
-      return true;
-
-    this.#refuseMessage(message, AcknowledgementErrorCode.MessageNotValid);
-    this.#recordError();
-    return false;
-  }
-
-  /** The rate of the frame batches of the runtime */
+  /**
+   * Only the desktop companion has the gRPC connector, and the frame batches
+   * of a runtime have a rate
+   */
   #isGrpcFrameUploadPermitted(
     message: UpMessageOfType<UpMessageType.GrpcFrames>,
     now: number,
   ) {
     const runtime = this.#requireRuntime();
-    return (
-      this.#isFromDesktopCompanion(message) &&
-      this.#isWithinRate(
-        this.#hub.rateLimits.tryTakeUpload(
-          {
-            ownerCitizenId: runtime.citizenId,
-            runtimeId: runtime.runtimeId,
-            source: ConnectorId.Grpc,
-          },
-          now,
-        ),
-        message,
-      )
+    if (runtime.runtimeKind !== RuntimeKind.desktop_companion) {
+      this.#refuseMessage(message, AcknowledgementErrorCode.MessageNotValid);
+      this.#recordError();
+      return false;
+    }
+
+    return this.#isWithinRate(
+      this.#hub.rateLimits.tryTakeUpload(
+        {
+          ownerCitizenId: runtime.citizenId,
+          runtimeId: runtime.runtimeId,
+          source: ConnectorId.Grpc,
+        },
+        now,
+      ),
+      message,
     );
   }
 
