@@ -20,7 +20,7 @@ The relay service of the [Remote Control Program](../../../docs/remote-control-p
 
 ## Protocol versions
 
-The relay service accepts the protocol versions from `MINIMUM_RELAY_PROTOCOL_VERSION` to `RELAY_PROTOCOL_VERSION` of [protocol.ts](../../packages/domain/src/remoteControlProgram/protocol.ts). It refuses a `hello` of an older version with `update_necessary`, and of a newer version with `protocol_version_too_new`. It refuses each message type that the protocol version of the connection does not have with `message_not_valid` (counts as an error, see `isUpMessageTypeOfProtocolVersion`).
+For the accepted range of the versions, see [Protocol](../../../docs/remote-control-program/README.md#protocol). The relay service refuses each message type that the protocol version of the connection does not have with `message_not_valid`, which counts as an error (see `isUpMessageTypeOfProtocolVersion` of [protocol.ts](../../packages/domain/src/remoteControlProgram/protocol.ts)).
 
 The answers to `feed_entry_keys_request`:
 
