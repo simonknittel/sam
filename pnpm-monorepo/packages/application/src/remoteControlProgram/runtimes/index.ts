@@ -31,7 +31,6 @@ export {
   issueRuntimeConnectionToken,
   issueRuntimeConnectionTokenInputSchema,
   type IssueRuntimeConnectionTokenInput,
-  type IssueRuntimeConnectionTokenOutput,
 } from "./issueRuntimeConnectionToken.js";
 export { KeySetUnavailableError, isKeySetFetchError } from "./keySetErrors.js";
 export { listOwnRuntimes, type OwnRuntimes } from "./listOwnRuntimes.js";

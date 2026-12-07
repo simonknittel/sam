@@ -96,14 +96,11 @@ test("issues a token that authenticates a connection of the runtime at the relay
     { runtime_id: RUNTIME_ID },
   );
 
+  // The answer of the route, see `connectionTokenAnswerSchema`
   expect(issued).toEqual({
     token: expect.any(String),
-    expiresAt: new Date(
-      TEST_NOW.getTime() + RELAY_LIMITS.connectionTokenLifetimeMilliseconds,
-    ),
-    relayUrl: "wss://relay.example.com/",
-    citizenId: owner.citizen.id,
-    handle: "owner",
+    relay_url: "wss://relay.example.com/",
+    citizen_id: owner.citizen.id,
   });
 
   const connection = await authenticateRuntimeConnection(createRelayContext(), {
@@ -116,7 +113,9 @@ test("issues a token that authenticates a connection of the runtime at the relay
     userId: owner.citizen.userId,
     citizenId: owner.citizen.id,
     runtimeId: RUNTIME_ID,
-    tokenExpiresAt: issued.expiresAt,
+    tokenExpiresAt: new Date(
+      TEST_NOW.getTime() + RELAY_LIMITS.connectionTokenLifetimeMilliseconds,
+    ),
   });
   expect(connection.actor).toMatchObject({
     userId: owner.citizen.userId,

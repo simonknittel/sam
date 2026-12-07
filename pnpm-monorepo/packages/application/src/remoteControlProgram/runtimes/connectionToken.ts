@@ -58,11 +58,6 @@ export interface RuntimeConnectionTokenClaims {
   readonly oauthGrantId: string | null;
 }
 
-export interface SignedRuntimeConnectionToken {
-  readonly token: string;
-  readonly expiresAt: Date;
-}
-
 /**
  * Never log the token.
  *
@@ -78,7 +73,7 @@ export const signRuntimeConnectionToken = async (
     adminMode,
     oauthGrantId,
   }: RuntimeConnectionTokenClaims,
-): Promise<SignedRuntimeConnectionToken> => {
+): Promise<string> => {
   const signingKey = await requireSigningKey(
     context,
     createKeyNotConfiguredError,
@@ -91,7 +86,7 @@ export const signRuntimeConnectionToken = async (
     issuedAtSeconds +
     RELAY_LIMITS.connectionTokenLifetimeMilliseconds / MILLISECONDS_PER_SECOND;
 
-  const token = await new SignJWT({
+  return new SignJWT({
     citizen_id: citizenId,
     runtime_id: runtimeId,
     admin_mode: adminMode,
@@ -104,11 +99,6 @@ export const signRuntimeConnectionToken = async (
     .setIssuedAt(issuedAtSeconds)
     .setExpirationTime(expiresAtSeconds)
     .sign(signingKey.privateKey);
-
-  return {
-    token,
-    expiresAt: new Date(expiresAtSeconds * MILLISECONDS_PER_SECOND),
-  };
 };
 
 /** The claims that the app sets. `jwtVerify()` checks the other claims. */

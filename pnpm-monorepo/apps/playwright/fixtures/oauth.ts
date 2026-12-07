@@ -1,5 +1,6 @@
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
 import type { User } from "@sam-monorepo/database/client";
+import type { ConnectionTokenAnswer } from "@sam-monorepo/domain";
 import { createHash, randomBytes } from "node:crypto";
 import type { CimdServer } from "./cimd-server";
 import { waitForAppShellHydration } from "./interactions";
@@ -347,13 +348,7 @@ export interface ConnectionTokenResult {
   readonly status: number;
   readonly wwwAuthenticate: string | null;
   /** Only for a 200. It holds the token: assert its other fields. */
-  readonly body: {
-    readonly token: string;
-    readonly expires_at: string;
-    readonly relay_url: string | null;
-    readonly citizen_id: string;
-    readonly handle: string | null;
-  } | null;
+  readonly body: ConnectionTokenAnswer | null;
 }
 
 /**

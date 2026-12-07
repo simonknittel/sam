@@ -13,11 +13,11 @@ import {
   issueRuntimeConnectionToken,
   issueRuntimeConnectionTokenInputSchema,
   SigningKeyUnavailableError,
-  type IssueRuntimeConnectionTokenOutput,
 } from "@sam-monorepo/application";
 import {
   REMOTE_CONTROL_PROGRAM_PROTECTED_RESOURCE_METADATA_PATH,
   RUNTIME_CONNECTION_TOKEN_PATH,
+  type ConnectionTokenAnswer,
 } from "@sam-monorepo/domain";
 import { NextResponse } from "next/server";
 
@@ -30,23 +30,8 @@ const readBody = async (request: Request) => {
   return issueRuntimeConnectionTokenInputSchema.parse(body);
 };
 
-const tokenResponse = ({
-  token,
-  expiresAt,
-  relayUrl,
-  citizenId,
-  handle,
-}: IssueRuntimeConnectionTokenOutput) =>
-  NextResponse.json(
-    {
-      token,
-      expires_at: expiresAt.toISOString(),
-      relay_url: relayUrl,
-      citizen_id: citizenId,
-      handle,
-    },
-    { headers: { "cache-control": "no-store" } },
-  );
+const tokenResponse = (answer: ConnectionTokenAnswer) =>
+  NextResponse.json(answer, { headers: { "cache-control": "no-store" } });
 
 /** RFC 6750 section 3 with the metadata URL of RFC 9728 section 5.1 */
 const bearerChallengeResponse = (

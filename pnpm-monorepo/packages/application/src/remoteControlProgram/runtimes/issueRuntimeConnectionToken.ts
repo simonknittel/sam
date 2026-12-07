@@ -1,4 +1,7 @@
-import { runtimeIdSchema } from "@sam-monorepo/domain";
+import {
+  runtimeIdSchema,
+  type ConnectionTokenAnswer,
+} from "@sam-monorepo/domain";
 import * as z from "zod";
 import type { Actor } from "../../actor.js";
 import type { ApplicationContext } from "../../context.js";
@@ -24,29 +27,12 @@ export type IssueRuntimeConnectionTokenInput = z.output<
   typeof issueRuntimeConnectionTokenInputSchema
 >;
 
-export interface IssueRuntimeConnectionTokenOutput {
-  /** For the `hello` or the `token_renewal`. Never log it. */
-  readonly token: string;
-  readonly expiresAt: Date;
-  /**
-   * The WebSocket URL of the relay service. Null when the host has no relay
-   * service: then the browser runtime works only on the machine.
-   */
-  readonly relayUrl: string | null;
-  /**
-   * The citizen, the owner of the runtime. The desktop companion keeps its
-   * local access layer for each citizen, and shows the handle.
-   */
-  readonly citizenId: string;
-  readonly handle: string | null;
-}
-
 const issueToken = async (
   context: ApplicationContext,
   actor: Actor,
   input: IssueRuntimeConnectionTokenInput,
   oauthGrantId: string | null,
-): Promise<IssueRuntimeConnectionTokenOutput> => {
+): Promise<ConnectionTokenAnswer> => {
   const citizen = requireRemoteControlProgramUse(actor);
 
   const user = await context.prisma.user.findUnique({
@@ -58,20 +44,16 @@ const issueToken = async (
   if (user.bannedAt)
     throw new ForbiddenError(RemoteControlProgramErrorMessage.UserBanned);
 
-  const { token, expiresAt } = await signRuntimeConnectionToken(context, {
-    userId: actor.userId,
-    citizenId: citizen.id,
-    runtimeId: input.runtime_id,
-    adminMode: actor.adminMode,
-    oauthGrantId,
-  });
-
   return {
-    token,
-    expiresAt,
-    relayUrl: context.relay?.webSocketUrl.href ?? null,
-    citizenId: citizen.id,
-    handle: citizen.handle,
+    token: await signRuntimeConnectionToken(context, {
+      userId: actor.userId,
+      citizenId: citizen.id,
+      runtimeId: input.runtime_id,
+      adminMode: actor.adminMode,
+      oauthGrantId,
+    }),
+    relay_url: context.relay?.webSocketUrl.href ?? null,
+    citizen_id: citizen.id,
   };
 };
 
@@ -79,8 +61,9 @@ const issueToken = async (
  * A short-lived token for one connection of a runtime of the actor to the
  * relay service. The runtime asks for a token for each connection and for
  * each renewal (see `RELAY_LIMITS.tokenRenewalIntervalMilliseconds`). The
- * caller does the gate of the app (`actor.requireClearance()`). The relay
- * service accepts the token only for a browser runtime (see
+ * output is the answer of the route (`connectionTokenAnswerSchema` of the
+ * domain). The caller does the gate of the app (`actor.requireClearance()`).
+ * The relay service accepts the token only for a browser runtime (see
  * `authenticateRuntimeConnection()`).
  *
  * @throws ForbiddenError without a citizen, without `remoteControlProgram;use`,
@@ -93,7 +76,7 @@ export const issueRuntimeConnectionToken = (
   context: ApplicationContext,
   actor: Actor,
   input: IssueRuntimeConnectionTokenInput,
-): Promise<IssueRuntimeConnectionTokenOutput> =>
+): Promise<ConnectionTokenAnswer> =>
   withSpan(context, "issueRuntimeConnectionToken", () =>
     issueToken(context, actor, input, null),
   );
@@ -139,7 +122,7 @@ export const issueDesktopCompanionConnectionToken = (
   context: ApplicationContext,
   { actor, grant }: Principal,
   input: IssueRuntimeConnectionTokenInput,
-): Promise<IssueRuntimeConnectionTokenOutput> =>
+): Promise<ConnectionTokenAnswer> =>
   withSpan(context, "issueDesktopCompanionConnectionToken", () =>
     issueToken(context, actor, input, grant.id),
   );

@@ -1,5 +1,5 @@
 import {
-  connectionTokenSchema,
+  connectionTokenAnswerSchema,
   RelayCloseReason,
   RUNTIME_CONNECTION_TOKEN_PATH,
 } from "@sam-monorepo/domain";
@@ -12,26 +12,12 @@ import {
 import { decodeJwt } from "jose";
 import * as z from "zod";
 
-/** Longer than a `wss://` URL of a host */
-const MAXIMUM_RELAY_URL_LENGTH = 2_048;
-
-/** Far above the length of a citizen id */
-const MAXIMUM_CITIZEN_ID_LENGTH = 100;
-
-const connectionTokenResponseSchema = z.object({
-  token: connectionTokenSchema,
-  relay_url: z
-    .url({ protocol: /^wss?$/ })
-    .max(MAXIMUM_RELAY_URL_LENGTH)
-    .nullable(),
-});
-
 /**
  * The claim of the token that the runtime reads (see
  * `signRuntimeConnectionToken()` of the application package)
  */
 const connectionTokenClaimsSchema = z.object({
-  citizen_id: z.string().max(MAXIMUM_CITIZEN_ID_LENGTH),
+  citizen_id: connectionTokenAnswerSchema.shape.citizen_id,
 });
 
 /**
@@ -74,7 +60,7 @@ export const requestConnectionToken = async (
   if (!response.ok)
     throw new Error(`The token route answered with ${response.status}`);
 
-  const body = connectionTokenResponseSchema.parse(await response.json());
+  const body = connectionTokenAnswerSchema.parse(await response.json());
 
   // A login with a different account in a different tab changes the session
   // of all tabs. The runtime of this page must not upload as that citizen.
