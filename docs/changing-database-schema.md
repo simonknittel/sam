@@ -21,6 +21,10 @@ Step 4 resets the local database. To keep the data, use one of these options:
 
 Do not change a migration that a database already applied. `prisma migrate deploy` does not examine the checksums: it succeeds, and the database does not get the change. `prisma migrate dev` asks to reset the local database.
 
+## Statements of a migration
+
+Prisma 7 runs each statement of a `migration.sql` in its own transaction, on one connection. Thus a failed statement does not undo the statements before it, and `SET LOCAL` has no effect. To change a setting for the next statements, use `SET` and `RESET` (example: `20261207090008_remote_control_program_mapping_version_not_null`). Write a migration so that it can run again after a failure, or tell how to repair it.
+
 ## Database rules outside of the Prisma models
 
 CHECK constraints, triggers and expression indexes are only in the migrations. `prisma db push` does not create them, and a write that breaks a CHECK fails only at runtime. Name a new CHECK in a comment at its model. To find them: `grep -rE "CHECK \(|CREATE TRIGGER|USING GIN" prisma/migrations`.
