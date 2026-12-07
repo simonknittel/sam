@@ -228,8 +228,8 @@ model RemoteControlProgramCurrentState {
   connectorVersion  Int
   capabilityVersion Int
   /// The version of the mapping that derived the value from the frames of
-  /// the gRPC connector. NULL when the runtime derived the value.
-  mappingVersion    Int?
+  /// the gRPC connector
+  mappingVersion    Int
   /// The value of the capability version (the schema of `stateValues.ts` of
   /// the domain, with its snake_case JSON keys). Validate it with the schema
   /// of the catalog when you read it.
@@ -363,8 +363,8 @@ model RemoteControlProgramWalletBalanceHistory {
   connectorVersion  Int
   capabilityVersion Int
   /// The version of the mapping that derived the value from the frames of
-  /// the gRPC connector. NULL when the runtime derived the value.
-  mappingVersion    Int?
+  /// the gRPC connector
+  mappingVersion    Int
   /// For example "LIVE". NULL when the connector does not know it.
   gameEnvironment   String?
   /// For example "13220821". NULL when the connector does not know it.

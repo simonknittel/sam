@@ -31,6 +31,7 @@ import {
   CapabilityId,
   CONNECTOR_CATALOG,
   ConnectorId,
+  findGrpcFrameMapping,
   GranteeKind,
   GrantOperation,
   prepareLogEntryLine,
@@ -1071,6 +1072,9 @@ export const createShareGrant = (
     },
   });
 
+/** The version of the mapping of the gRPC frames of the game version 4.10 */
+const GRPC_FRAME_MAPPING_VERSION = findGrpcFrameMapping("4.10")!.version;
+
 interface WalletBalanceRow {
   readonly observedAt: Date;
   /** In aUEC */
@@ -1095,6 +1099,7 @@ export const createWalletBalanceRows = (
       connectorId: ConnectorId.Grpc,
       connectorVersion: CONNECTOR_CATALOG[ConnectorId.Grpc].version,
       capabilityVersion: WALLET_BALANCE_CAPABILITY.version,
+      mappingVersion: GRPC_FRAME_MAPPING_VERSION,
       gameEnvironment,
       gameBuild: null,
       observedAt,

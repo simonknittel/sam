@@ -10,6 +10,7 @@ import {
   CapabilityId,
   CONNECTOR_CATALOG,
   ConnectorId,
+  findGrpcFrameMapping,
   GranteeKind,
   GrantOperation,
   LogAnalyzerEntryType,
@@ -492,6 +493,9 @@ const createSessions = (
   ];
 };
 
+/** The version of the mapping of the gRPC frames of the game version 4.10 */
+const GRPC_FRAME_MAPPING_VERSION = findGrpcFrameMapping("4.10")!.version;
+
 const seedWallet = async (
   ownerId: string,
   simulation: ReturnType<typeof simulateSessions>,
@@ -503,6 +507,7 @@ const seedWallet = async (
       connectorId: ConnectorId.Grpc,
       connectorVersion: CONNECTOR_CATALOG[ConnectorId.Grpc].version,
       capabilityVersion: WALLET_BALANCE_CAPABILITY.version,
+      mappingVersion: GRPC_FRAME_MAPPING_VERSION,
       gameEnvironment: row.gameEnvironment,
       gameBuild: row.gameBuild,
       observedAt: row.observedAt,
