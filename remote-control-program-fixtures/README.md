@@ -9,6 +9,7 @@ Exception: a new version of the gRPC connector or of a capability replaces the e
 Tests that use this data:
 
 - `pnpm-monorepo/packages/domain/src/remoteControlProgram/fixtures.test.ts`
+- `pnpm-monorepo/packages/domain/src/remoteControlProgram/connectionTokenAnswer.test.ts`
 - `pnpm-monorepo/packages/remote-control-program-runtime/src/logFile/logFileReader.fixtures.test.ts`
 
 ## `grpc-frames/`
@@ -59,6 +60,16 @@ A program reads the IP rule from `ip-address-rule.json` of the [export of the sh
 - `direction`: `up` (from the runtime to the relay service) or `down` (from the relay service to the runtime).
 - `valid`: the result of the schema of the protocol. An unknown field gives no error: the schemas remove it. An unknown message type or an unknown value of an enum is not valid.
 - `message`: the full message with its envelope.
+
+## `connection-token-answers/`
+
+`cases.json` contains `cases`: answers with the status 200 of the route of the connection tokens (`POST /api/remote-control-program/connection-token`, see [Connection and tokens](https://github.com/simonknittel/sam/blob/main/docs/remote-control-program/README.md#connection-and-tokens)). Each case has `description` and `answer`. Each answer has these fields and no other field:
+
+- `token`: the connection token for the `hello` and the `token_renewal`. The runtime sends it without a change. The tokens of the cases have no valid signature.
+- `relay_url`: the WebSocket URL of the relay service (`ws` or `wss`, at most 2,048 characters), or null when the app has no relay service.
+- `citizen_id`: the citizen of the user, the owner of the runtime (1 to 100 characters).
+
+A reader ignores an unknown field. The test of SAM makes sure that the schema of the answer of the route accepts each case and knows each field of it.
 
 ## `log-entry-hash/`
 

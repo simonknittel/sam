@@ -1,0 +1,28 @@
+{
+  "cases": [
+    {
+      "description": "The app has a relay service",
+      "answer": {
+        "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6ImV4YW1wbGUta2V5In0.eyJjaXRpemVuX2lkIjoiY200cTh6MXhrMDAwMGFiMTJjZDM0ZWY1NiIsInJ1bnRpbWVfaWQiOiIwYjZhM2Y5ZS00YzJkLTRlOGItOWYxYS0yZDNjNGI1YTZlN2YiLCJhZG1pbl9tb2RlIjpmYWxzZX0.bm90IGEgc2lnbmF0dXJl",
+        "relay_url": "wss://relay.example.com/",
+        "citizen_id": "cm4q8z1xk0000ab12cd34ef56"
+      }
+    },
+    {
+      "description": "The app has a local relay service without TLS on its own port",
+      "answer": {
+        "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6ImV4YW1wbGUta2V5In0.eyJjaXRpemVuX2lkIjoiY200cTh6MXhrMDAwMGFiMTJjZDM0ZWY1NiIsInJ1bnRpbWVfaWQiOiIwYjZhM2Y5ZS00YzJkLTRlOGItOWYxYS0yZDNjNGI1YTZlN2YiLCJhZG1pbl9tb2RlIjpmYWxzZX0.bm90IGEgc2lnbmF0dXJl",
+        "relay_url": "ws://localhost:5220/",
+        "citizen_id": "cm4q8z1xk0000ab12cd34ef56"
+      }
+    },
+    {
+      "description": "The app has no relay service",
+      "answer": {
+        "token": "eyJhbGciOiJFUzI1NiIsImtpZCI6ImV4YW1wbGUta2V5In0.eyJjaXRpemVuX2lkIjoiY203cjJ0NXdiMDAwMWdoNzhpajkwa2wxMiIsInJ1bnRpbWVfaWQiOiI1ZTRkM2MyYi0xYTBmLTRlOWQtOGM3Yi02YTVmNGUzZDJjMWIiLCJhZG1pbl9tb2RlIjpmYWxzZX0.bm90IGEgc2lnbmF0dXJl",
+        "relay_url": null,
+        "citizen_id": "cm7r2t5wb0001gh78ij90kl12"
+      }
+    }
+  ]
+}
