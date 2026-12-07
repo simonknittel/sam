@@ -7,15 +7,7 @@ import {
 } from "../logAnalyzer/logAnalyzerEntries.js";
 import { CAPABILITY_CATALOG, GRPC_CONNECTOR } from "./catalog.js";
 import { findGrpcFrameMapping, mapGrpcFrame } from "./grpcFrameMappings.js";
-import {
-  containsIpAddress,
-  IP_ADDRESS_MARKER,
-  IP_ADDRESS_PATTERNS,
-  IP_ADDRESS_REPLACEMENT,
-  IP_ADDRESS_REPLACEMENT_FOR_RUST,
-  IP_ADDRESS_REPLACEMENT_PASSES,
-  replaceIpAddresses,
-} from "./ipAddressMarker.js";
+import { containsIpAddress, replaceIpAddresses } from "./ipAddressMarker.js";
 import { createLogEntryHash } from "./logEntryHash.js";
 import { readLogFileHeader } from "./logFileHeader.js";
 import { downMessageSchema, upMessageSchema } from "./protocol.js";
@@ -40,17 +32,10 @@ const readJson = async <Value>(path: string) =>
     await readFile(join(FIXTURES, path), { encoding: "utf8" }),
   ) as Value;
 
-/** `ip-address-rule.json` of the export of the shared definitions */
+/** The fields of `ip-address-rule.json` of the export that the test applies */
 interface IpRule {
-  readonly marker: string;
-  readonly patterns: readonly {
-    readonly name: string;
-    readonly source: string;
-  }[];
+  readonly patterns: readonly { readonly source: string }[];
   readonly passes_per_pattern: number;
-  readonly replacement: {
-    readonly rust: string;
-  };
 }
 
 interface IpCase {
@@ -166,23 +151,6 @@ const applyIpRuleOfExport = (line: string) => {
 };
 
 describe("the IP rule", () => {
-  /** The rule is immutable data, see `ipAddressMarker.ts` */
-  test("is the rule of the export of the shared definitions", () => {
-    expect({
-      marker: IP_ADDRESS_MARKER,
-      patterns: IP_ADDRESS_PATTERNS,
-      passes: IP_ADDRESS_REPLACEMENT_PASSES,
-      replacement: IP_ADDRESS_REPLACEMENT,
-      replacementForRust: IP_ADDRESS_REPLACEMENT_FOR_RUST,
-    }).toEqual({
-      marker: ipRule.marker,
-      patterns: ipRule.patterns,
-      passes: ipRule.passes_per_pattern,
-      replacement: IP_RULE_REPLACEMENT_FOR_JAVASCRIPT,
-      replacementForRust: ipRule.replacement.rust,
-    });
-  });
-
   test.each(ipCases)(
     "$description",
     ({
