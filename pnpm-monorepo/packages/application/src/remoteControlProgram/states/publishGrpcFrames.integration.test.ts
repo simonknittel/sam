@@ -723,7 +723,7 @@ test("refuses a content that the protocol does not accept and a connector that t
       errorCode: AcknowledgementErrorCode.CapabilityNotAnnounced,
     },
     {
-      // A desktop companion of an older release announces version 2
+      // The runtime announced a different version of the connector
       input: {
         ...input,
         announcement: {
@@ -731,11 +731,8 @@ test("refuses a content that the protocol does not accept and a connector that t
           connectors: [
             {
               id: ConnectorId.Grpc,
-              version: 2,
-              capabilities: [
-                { id: CapabilityId.PlayerVitals, version: 2 },
-                { id: CapabilityId.ShipStatus, version: 2 },
-              ],
+              version: GRPC_CONNECTOR.version - 1,
+              capabilities: [],
             },
           ],
         },

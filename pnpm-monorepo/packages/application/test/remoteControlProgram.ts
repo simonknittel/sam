@@ -220,14 +220,15 @@ export const LOG_FILE_ANNOUNCEMENT: AnnounceContent = {
         is_filtered: true,
       },
     ],
+    connector_rules: [],
   },
 };
 
 /**
  * The `announce` of a desktop companion with the gRPC connector and its
  * switch on. The connector uploads the frames, thus it announces no
- * capabilities: the catalog gives them. The local access layer has one rule
- * for each capability of the connector, each with the value of the switch.
+ * capabilities: the catalog gives them. Its switch is a rule of the
+ * connector.
  */
 export const GRPC_ANNOUNCEMENT: AnnounceContent = {
   connectors: [
@@ -238,13 +239,8 @@ export const GRPC_ANNOUNCEMENT: AnnounceContent = {
     },
   ],
   local_access_layer: {
-    capability_rules: CONNECTOR_CATALOG[ConnectorId.Grpc].capabilityIds.map(
-      (capabilityId) => ({
-        capability_id: capabilityId,
-        is_on: true,
-        is_filtered: false,
-      }),
-    ),
+    capability_rules: [],
+    connector_rules: [{ connector_id: ConnectorId.Grpc, is_on: true }],
   },
 };
 
