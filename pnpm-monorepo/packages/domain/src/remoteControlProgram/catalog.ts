@@ -68,7 +68,7 @@ export type DeprecatedCapabilityId = (typeof DEPRECATED_CAPABILITY_IDS)[number];
 /** The capabilities of the catalog: all ids without the deprecated ids */
 export type CatalogCapabilityId = Exclude<CapabilityId, DeprecatedCapabilityId>;
 
-export const isCatalogCapabilityId = (
+const isCatalogCapabilityId = (
   capabilityId: CapabilityId,
 ): capabilityId is CatalogCapabilityId =>
   !(DEPRECATED_CAPABILITY_IDS as readonly CapabilityId[]).includes(
