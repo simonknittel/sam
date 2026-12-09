@@ -33,7 +33,10 @@ export const getActiveSeasonalTheme = cache(
       });
       if (!resolution) return null;
 
-      return { ...resolution, theme: SEASONAL_THEMES[resolution.event] };
+      const theme = SEASONAL_THEMES[resolution.event];
+      if (!theme.isEnabled && !overrideDate) return null;
+
+      return { ...resolution, theme };
     },
   ),
 );

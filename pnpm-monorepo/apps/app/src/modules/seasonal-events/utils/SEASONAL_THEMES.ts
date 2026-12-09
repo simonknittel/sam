@@ -29,6 +29,7 @@ import type { SeasonalTheme } from "./types";
 export const SEASONAL_THEMES: Record<SeasonalEventKey, SeasonalTheme> = {
   [SeasonalEventKey.Halloween]: {
     title: "Halloween",
+    isEnabled: true,
     font: HALLOWEEN_FONT,
     wordings: HALLOWEEN_WORDINGS,
     bannerSurfaceClassName: "background-halloween",
@@ -40,6 +41,7 @@ export const SEASONAL_THEMES: Record<SeasonalEventKey, SeasonalTheme> = {
   },
   [SeasonalEventKey.Christmas]: {
     title: "Weihnachten",
+    isEnabled: false,
     font: CHRISTMAS_FONT,
     wordings: CHRISTMAS_WORDINGS,
     bannerSurfaceClassName: "background-christmas",
@@ -51,6 +53,7 @@ export const SEASONAL_THEMES: Record<SeasonalEventKey, SeasonalTheme> = {
   },
   [SeasonalEventKey.NewYear]: {
     title: "Neujahr",
+    isEnabled: true,
     font: NEW_YEAR_FONT,
     wordings: NEW_YEAR_WORDINGS,
     bannerSurfaceClassName: "background-new-year",

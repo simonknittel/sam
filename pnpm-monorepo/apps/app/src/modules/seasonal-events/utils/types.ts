@@ -30,6 +30,11 @@ export type SeasonalWordingFactory =
 export interface SeasonalTheme {
   /** German, for example "Halloween" */
   readonly title: string;
+  /**
+   * False: no viewer sees the theme or its greeting banner. The date override
+   * of the admin toolbar still shows them, thus an admin can examine the theme.
+   */
+  readonly isEnabled: boolean;
   readonly font: SeasonalFont;
   readonly wordings: readonly SeasonalWordingFactory[];
   readonly bannerSurfaceClassName: string;
