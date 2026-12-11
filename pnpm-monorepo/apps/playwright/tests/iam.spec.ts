@@ -485,14 +485,15 @@ test("an inherited role hands its permissions down to the inheriting one", async
 
   await switchUser(admin.user);
   await page.goto(`/app/roles/${member.role.id}/inheritance`);
+  const inherits = sectionByHeading(page, "Erbt von");
   const popover = await openRolePicker(
-    page.getByRole("button", { name: "Rolle auswählen" }),
+    inherits.getByRole("button", { name: "Rolle auswählen" }),
   );
   await expect(rolePickerOption(popover, member.role.name)).toHaveCount(0);
   await rolePickerOption(popover, taskRole.name).click();
   await closeRolePicker(popover);
-  await expect(rolePickerChips(page)).toHaveText([taskRole.name]);
-  await page.getByRole("button", { name: "Speichern" }).click();
+  await expect(rolePickerChips(inherits)).toHaveText([taskRole.name]);
+  await inherits.getByRole("button", { name: "Speichern" }).click();
   await expect(page.getByText(SAVED_TEXT)).toBeVisible();
 
   const inheriting = await prisma.role.findUniqueOrThrow({
@@ -506,6 +507,51 @@ test("an inherited role hands its permissions down to the inheriting one", async
   await expect(page.getByText("Keine Tasks gefunden")).toBeVisible();
 
   await expectAuditEvents(prisma, ["ROLE_INHERITANCE_UPDATED"]);
+});
+
+test("the inheritance tab shows and changes the roles that inherit the role", async ({
+  page,
+  prisma,
+  signIn,
+}) => {
+  const admin = await createCitizen(prisma, {
+    handle: "iam-admin",
+    permissionStrings: ["role;manage", "otherRole;read;roleId=*"],
+  });
+  const taskRole = await createRole(prisma, { name: "Aufgabenleser" });
+  const pilot = await createRole(prisma, { name: "Pilot" });
+  const gunner = await createRole(prisma, { name: "Schütze" });
+  await prisma.role.update({
+    where: { id: pilot.id },
+    data: { inherits: { connect: { id: taskRole.id } } },
+  });
+
+  await signIn(admin.user);
+  await page.goto(`/app/roles/${taskRole.id}/inheritance`);
+  await waitForAppShellHydration(page);
+  const inheritedBy = sectionByHeading(page, "Vererbt an");
+  await expect(rolePickerChips(inheritedBy)).toHaveText([pilot.name]);
+  await expect(rolePickerChips(sectionByHeading(page, "Erbt von"))).toHaveCount(
+    0,
+  );
+
+  const popover = await openRolePicker(
+    inheritedBy.getByRole("button", { name: "Rolle auswählen" }),
+  );
+  await expect(rolePickerOption(popover, taskRole.name)).toHaveCount(0);
+  await rolePickerOption(popover, gunner.name).click();
+  await closeRolePicker(popover);
+  await rolePickerChips(inheritedBy).filter({ hasText: pilot.name }).click();
+  await expect(rolePickerChips(inheritedBy)).toHaveText([gunner.name]);
+  await inheritedBy.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByText(SAVED_TEXT)).toBeVisible();
+
+  const inherited = await prisma.role.findUniqueOrThrow({
+    where: { id: taskRole.id },
+    select: { inheritedBy: { select: { id: true } } },
+  });
+  expect(inherited.inheritedBy.map(({ id }) => id)).toEqual([gunner.id]);
+  await expectAuditEvents(prisma, ["ROLE_INHERITING_ROLES_UPDATED"]);
 });
 
 test("the permission matrix grants and revokes a permission with a single checkbox", async ({
@@ -630,7 +676,9 @@ test("the inheritance matrix wires two roles together with a single checkbox", a
   await expect.poll(inheritedRoleIds).toEqual([taskRole.id]);
 
   await page.goto(`/app/roles/${member.role.id}/inheritance`);
-  await expect(rolePickerChips(page)).toHaveText([taskRole.name]);
+  await expect(rolePickerChips(sectionByHeading(page, "Erbt von"))).toHaveText([
+    taskRole.name,
+  ]);
 
   await page.goto("/app/iam/inheritance-matrix");
   await waitForAppShellHydration(page);
@@ -857,16 +905,17 @@ test("a tag on the inheritance tab shows also the roles that the manager cannot 
   await signIn(manager.user);
   await page.goto(`/app/roles/${role.id}/inheritance`);
   await waitForAppShellHydration(page);
+  const inherits = sectionByHeading(page, "Erbt von");
   const popover = await openRolePicker(
-    page.getByRole("button", { name: "Rolle auswählen" }),
+    inherits.getByRole("button", { name: "Rolle auswählen" }),
   );
   await rolePickerTag(popover, "Flugstaffel").click();
   await expect(popover.getByRole("option")).toHaveText(["Pilot", "Schütze"]);
-  await expect(rolePickerChips(page)).toHaveCount(0);
+  await expect(rolePickerChips(inherits)).toHaveCount(0);
   await rolePickerOption(popover, "Schütze").click();
   await closeRolePicker(popover);
-  await expect(rolePickerChips(page)).toHaveText(["Schütze"]);
-  await page.getByRole("button", { name: "Speichern" }).click();
+  await expect(rolePickerChips(inherits)).toHaveText(["Schütze"]);
+  await inherits.getByRole("button", { name: "Speichern" }).click();
   await expect(page.getByText(SAVED_TEXT)).toBeVisible();
 
   const inheriting = await prisma.role.findUniqueOrThrow({
