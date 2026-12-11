@@ -16,6 +16,7 @@ const MANAGED_ROLE_SELECT = {
   thumbnailId: true,
   permissionStrings: { select: { permissionString: true } },
   inherits: { select: { id: true } },
+  inheritedBy: { select: { id: true } },
   tags: { select: { tagId: true } },
 } as const satisfies Prisma.RoleSelect;
 

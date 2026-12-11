@@ -729,6 +729,15 @@ export const AuditEventDefinitions: {
       `Inheritance of role ${data.inheritedRoleId} ${data.enabled ? "enabled" : "disabled"} for role ${data.roleId}`,
   },
 
+  [AuditEventType.ROLE_INHERITING_ROLES_UPDATED]: {
+    type: AuditEventType.ROLE_INHERITING_ROLES_UPDATED,
+    app: SystemLogApp.Iam,
+    data: {
+      roleId: "string",
+    },
+    message: (data) => `Inheriting roles updated for role ${data.roleId}`,
+  },
+
   [AuditEventType.ROLE_ASSIGNMENTS_UPDATED]: {
     type: AuditEventType.ROLE_ASSIGNMENTS_UPDATED,
     app: SystemLogApp.Iam,

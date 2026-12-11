@@ -134,6 +134,12 @@ export {
   type SetRolePermissionOutput,
 } from "./setRolePermission.js";
 export {
+  updateInheritingRoles,
+  updateInheritingRolesInputSchema,
+  type UpdateInheritingRolesInput,
+  type UpdateInheritingRolesOutput,
+} from "./updateInheritingRoles.js";
+export {
   updateRole,
   updateRoleInputSchema,
   type UpdateRoleInput,
