@@ -3,31 +3,51 @@
 import { useAction } from "@/modules/actions/utils/useAction";
 import { ItemPickerMode } from "@/modules/common/components/ItemPicker/ItemPickerMode";
 import { SubmitButton } from "@/modules/common/components/SubmitButton";
-import type { ManagedRole } from "@sam-monorepo/application";
-import clsx from "clsx";
+import type { BadgeRole } from "@/modules/roles/queries/getRoles";
 import { FaSave } from "react-icons/fa";
+import { updateInheritingRoles } from "../actions/updateInheritingRoles";
 import { updateRoleInheritance } from "../actions/updateRoleInheritance";
+import { InheritanceDirection } from "./InheritanceDirection";
 import type { RolePickerRole } from "./RolePicker/RolePanel";
 import { RolePicker } from "./RolePicker/RolePicker";
 
+const getAction = (direction: InheritanceDirection) => {
+  switch (direction) {
+    case InheritanceDirection.Inherits:
+      return updateRoleInheritance;
+
+    case InheritanceDirection.InheritedBy:
+      return updateInheritingRoles;
+
+    default:
+      throw new Error(`Unknown direction: ${direction satisfies never}`);
+  }
+};
+
 interface Props {
-  readonly className?: string;
-  readonly currentRole: Pick<ManagedRole, "id" | "inherits">;
+  readonly roleId: BadgeRole["id"];
+  readonly direction: InheritanceDirection;
+  readonly defaultValue: readonly BadgeRole["id"][];
   readonly roles: readonly RolePickerRole[];
 }
 
-export const InheritanceForm = ({ className, currentRole, roles }: Props) => {
-  const { formAction } = useAction(updateRoleInheritance);
+export const InheritanceForm = ({
+  roleId,
+  direction,
+  defaultValue,
+  roles,
+}: Props) => {
+  const { formAction } = useAction(getAction(direction));
 
   return (
-    <form action={formAction} className={clsx(className)}>
-      <input type="hidden" name="id" value={currentRole.id} />
+    <form action={formAction}>
+      <input type="hidden" name="id" value={roleId} />
 
       <RolePicker
         mode={ItemPickerMode.Multiple}
         name="roles"
         roles={roles}
-        defaultValue={currentRole.inherits.map((role) => role.id)}
+        defaultValue={defaultValue}
       />
 
       <SubmitButton icon={<FaSave />} className="mt-4">

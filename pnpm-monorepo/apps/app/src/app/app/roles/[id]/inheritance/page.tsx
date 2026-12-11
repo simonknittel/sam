@@ -1,7 +1,8 @@
 import { requireAuthenticationPage } from "@/modules/auth/server";
+import { Note } from "@/modules/common/components/Note";
 import { Tile } from "@/modules/common/components/Tile";
+import { InheritanceDirection } from "@/modules/roles/components/InheritanceDirection";
 import { InheritanceForm } from "@/modules/roles/components/InheritanceForm";
-import { SingleRoleBadge } from "@/modules/roles/components/SingleRoleBadge";
 import { getRoleById } from "@/modules/roles/queries/getRoleById";
 import { getRoles } from "@/modules/roles/queries/getRoles";
 import type { Metadata } from "next";
@@ -24,21 +25,50 @@ export default async function Page({
   if (!role) notFound();
 
   const roles = await getRoles();
-  const _roles = roles
-    .filter((r) => r.id !== role.id)
-    .toSorted((a, b) => a.name.localeCompare(b.name));
+  const otherRoles = roles
+    .filter((otherRole) => otherRole.id !== role.id)
+    .toSorted((first, second) => first.name.localeCompare(second.name));
+
+  const roleName = <span className="text-white">{role.name}</span>;
 
   return (
-    <Tile heading="Vererbungen">
-      <p className="max-w-prose">
-        Die Rolle{" "}
-        <SingleRoleBadge roleId={roleId} className="inline-flex align-sub" />{" "}
-        erhält alle Berechtigungen von den folgenden ausgewählten Rollen. Im
-        Karrieresystem gelten die folgenden Rollen ebenfalls als freigeschaltet.
-        Verschachtelte Vererbungen werden nicht berücksichtigt.
-      </p>
+    <>
+      <div className="grid gap-2 lg:grid-cols-2">
+        <Tile
+          heading="Erbt von"
+          subheading={<>{roleName} erhält alle Berechtigungen dieser Rollen.</>}
+        >
+          <InheritanceForm
+            roleId={role.id}
+            direction={InheritanceDirection.Inherits}
+            defaultValue={role.inherits.map(
+              (inheritedRole) => inheritedRole.id,
+            )}
+            roles={otherRoles}
+          />
+        </Tile>
 
-      <InheritanceForm currentRole={role} roles={_roles} className="mt-4" />
-    </Tile>
+        <Tile
+          heading="Vererbt an"
+          subheading={
+            <>Diese Rollen erhalten alle Berechtigungen von {roleName}.</>
+          }
+        >
+          <InheritanceForm
+            roleId={role.id}
+            direction={InheritanceDirection.InheritedBy}
+            defaultValue={role.inheritedBy.map(
+              (inheritingRole) => inheritingRole.id,
+            )}
+            roles={otherRoles}
+          />
+        </Tile>
+      </div>
+
+      <Note
+        message="Verschachtelte Vererbungen werden nicht berücksichtigt. Im Karrieresystem gelten geerbte Rollen ebenfalls als freigeschaltet."
+        className="mt-2"
+      />
+    </>
   );
 }
