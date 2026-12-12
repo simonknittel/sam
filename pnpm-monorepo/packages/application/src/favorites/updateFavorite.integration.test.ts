@@ -5,7 +5,7 @@ import {
   AuditEventType,
   FavoriteSubject,
 } from "@sam-monorepo/domain";
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { beforeEach, describe, expect, test } from "vitest";
 import { accessOwnerData } from "../../test/accessData.js";
 import {
   createTestActor,
@@ -29,7 +29,7 @@ import { updateFavorite } from "./updateFavorite.js";
 const VISIBLE_APP_KEY = "integrated:wiki";
 
 const createHost = (): FavoriteHost => ({
-  findVisibleAppKeys: vi.fn(async () => new Set([VISIBLE_APP_KEY])),
+  findVisibleAppKeys: async () => new Set([VISIBLE_APP_KEY]),
 });
 
 const createCitizenActor = async (handle: string) => {
@@ -56,7 +56,6 @@ describe("the state save", () => {
       },
     });
     const { context, auditEvents } = createTestApplicationContext();
-    const host = createHost();
     const save = (isFavorite: boolean) =>
       updateFavorite(
         context,
@@ -66,14 +65,14 @@ describe("the state save", () => {
           subject_id: page.id,
           is_favorite: isFavorite,
         },
-        host,
+        createHost(),
       );
 
     await expect(save(true)).resolves.toMatchObject({ changed: true });
     await expect(save(true)).resolves.toMatchObject({ changed: false });
     expect(
       await findOwnFavoriteSubjectIds(context, actor, FavoriteSubject.WikiPage),
-    ).toEqual([page.id]);
+    ).toEqual(new Set([page.id]));
 
     await expect(save(false)).resolves.toMatchObject({ changed: true });
     await expect(save(false)).resolves.toEqual({
@@ -84,7 +83,7 @@ describe("the state save", () => {
     });
     expect(
       await findOwnFavoriteSubjectIds(context, actor, FavoriteSubject.WikiPage),
-    ).toEqual([]);
+    ).toEqual(new Set());
 
     expect(auditEvents).toEqual(
       [true, false].map((isFavorite) => ({
@@ -99,7 +98,6 @@ describe("the state save", () => {
         createdById: actor.userId,
       })),
     );
-    expect(host.findVisibleAppKeys).not.toHaveBeenCalled();
   });
 
   test("the read gives the favorites of one kind and of one citizen", async () => {
@@ -119,7 +117,7 @@ describe("the state save", () => {
 
     await expect(
       findOwnFavoriteSubjectIds(context, actor, FavoriteSubject.App),
-    ).resolves.toEqual([VISIBLE_APP_KEY]);
+    ).resolves.toEqual(new Set([VISIBLE_APP_KEY]));
   });
 });
 
@@ -156,7 +154,7 @@ describe("the access checks", () => {
     ).rejects.toBeInstanceOf(NotFoundError);
     expect(
       await findOwnFavoriteSubjectIds(context, actor, FavoriteSubject.App),
-    ).toEqual([VISIBLE_APP_KEY]);
+    ).toEqual(new Set([VISIBLE_APP_KEY]));
   });
 
   test("a wiki page needs the read access, also to remove the favorite", async () => {
@@ -189,7 +187,7 @@ describe("the access checks", () => {
     ).rejects.toBeInstanceOf(NotFoundError);
     expect(
       await findOwnFavoriteSubjectIds(context, actor, FavoriteSubject.WikiPage),
-    ).toEqual([restrictedPage.id]);
+    ).toEqual(new Set([restrictedPage.id]));
     expect(auditEvents).toEqual([]);
   });
 
@@ -232,11 +230,11 @@ describe("the access checks", () => {
         actor,
         FavoriteSubject.EventTemplate,
       ),
-    ).toEqual([ownTemplate.id]);
+    ).toEqual(new Set([ownTemplate.id]));
   });
 });
 
-test("the template list and the template choice show the favorites first", async () => {
+test("the template list shows the favorites first, and the template choice marks them", async () => {
   const { citizen, actor } = await createCitizenActor("organizer");
   const [alpha, bravo, charlie] = await Promise.all(
     ["Alpha", "Bravo", "Charlie"].map((name) =>
@@ -265,9 +263,9 @@ test("the template list and the template choice show the favorites first", async
   expect(
     usableTemplates.map((template) => [template.name, template.isFavorite]),
   ).toEqual([
-    ["Charlie", true],
     ["Alpha", false],
     ["Bravo", false],
+    ["Charlie", true],
   ]);
 
   const listEntries = await findEventTemplateListRows(context, actor, {

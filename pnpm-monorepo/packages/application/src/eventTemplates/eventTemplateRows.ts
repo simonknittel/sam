@@ -114,31 +114,6 @@ export const findEventTemplateDetails = async (
 };
 
 /**
- * The favorites of the actor come first. The sort is stable, thus each group
- * keeps the order of the query.
- */
-const sortFavoritesFirst = async <Row>(
-  context: ApplicationContext,
-  actor: Actor,
-  rows: readonly Row[],
-  getTemplateId: (row: Row) => string,
-): Promise<{ readonly row: Row; readonly isFavorite: boolean }[]> => {
-  const favoriteIds = new Set(
-    await findOwnFavoriteSubjectIds(
-      context,
-      actor,
-      FavoriteSubject.EventTemplate,
-    ),
-  );
-
-  return rows
-    .map((row) => ({ row, isFavorite: favoriteIds.has(getTemplateId(row)) }))
-    .toSorted(
-      (first, second) => Number(second.isFavorite) - Number(first.isFavorite),
-    );
-};
-
-/**
  * The list searches the description but never shows it, so it stays out of the
  * rows that reach the browser. The grants also stay out: the list only shows
  * whether a template has grants.
@@ -188,55 +163,57 @@ export const findEventTemplateListRows = async (
   const viewer = toEventTemplateViewer(actor);
   const { query } = filters;
 
-  const templates = await context.prisma.eventTemplate.findMany({
-    where: {
-      AND: [
-        buildVisibleEventTemplatesWhere(viewer),
-        buildEventTemplateStatusWhere(filters.status),
-        buildEventTemplateSharingWhere(filters.sharing),
-        viewer.hasOverridePermission && filters.ownerId
-          ? buildOwnedAccessItemWhere(filters.ownerId)
-          : {},
-        query
-          ? {
-              OR: [
-                { name: { contains: query, mode: "insensitive" } },
-                { description: { contains: query, mode: "insensitive" } },
-              ],
-            }
-          : {},
-      ],
-    },
-    select: LIST_SELECT,
-    orderBy: [{ updatedAt: "desc" }, { name: "asc" }],
-  });
-
-  const entries = templates.flatMap((template) => {
-    const permissions = resolveEventTemplateAccess(template, viewer);
-    if (!permissions.canView) return [];
-
-    const { accessGrants, ...fields } = template;
-
-    return [
-      {
-        template: {
-          ...fields,
-          owner: getAccessOwner(accessGrants),
-          isShared: toAccessGrants(accessGrants).length > 0,
-        },
-        permissions,
+  const [templates, favoriteIds] = await Promise.all([
+    context.prisma.eventTemplate.findMany({
+      where: {
+        AND: [
+          buildVisibleEventTemplatesWhere(viewer),
+          buildEventTemplateStatusWhere(filters.status),
+          buildEventTemplateSharingWhere(filters.sharing),
+          viewer.hasOverridePermission && filters.ownerId
+            ? buildOwnedAccessItemWhere(filters.ownerId)
+            : {},
+          query
+            ? {
+                OR: [
+                  { name: { contains: query, mode: "insensitive" } },
+                  { description: { contains: query, mode: "insensitive" } },
+                ],
+              }
+            : {},
+        ],
       },
-    ];
-  });
+      select: LIST_SELECT,
+      orderBy: [{ updatedAt: "desc" }, { name: "asc" }],
+    }),
+    findOwnFavoriteSubjectIds(context, actor, FavoriteSubject.EventTemplate),
+  ]);
 
-  const sortedEntries = await sortFavoritesFirst(
-    context,
-    actor,
-    entries,
-    (entry) => entry.template.id,
+  return (
+    templates
+      .flatMap((template) => {
+        const permissions = resolveEventTemplateAccess(template, viewer);
+        if (!permissions.canView) return [];
+
+        const { accessGrants, ...fields } = template;
+
+        return [
+          {
+            template: {
+              ...fields,
+              owner: getAccessOwner(accessGrants),
+              isShared: toAccessGrants(accessGrants).length > 0,
+            },
+            permissions,
+            isFavorite: favoriteIds.has(template.id),
+          },
+        ];
+      })
+      // Stable, thus the favorites and the others keep the order of the query
+      .toSorted(
+        (first, second) => Number(second.isFavorite) - Number(first.isFavorite),
+      )
   );
-
-  return sortedEntries.map(({ row, isFavorite }) => ({ ...row, isFavorite }));
 };
 
 export type EventTemplateOwner = CitizenReferenceRow;
@@ -290,7 +267,7 @@ export interface UsableEventTemplateRow {
 
 /**
  * Deliberately not filtered by `canEdit`: using a template is what a read share
- * is for. The favorites of the actor come first.
+ * is for
  */
 export const findUsableEventTemplates = async (
   context: ApplicationContext,
@@ -298,39 +275,35 @@ export const findUsableEventTemplates = async (
 ): Promise<UsableEventTemplateRow[]> => {
   const viewer = toEventTemplateViewer(actor);
 
-  const templates = await context.prisma.eventTemplate.findMany({
-    where: {
-      AND: [buildVisibleEventTemplatesWhere(viewer), { deletedAt: null }],
-    },
-    select: PICKER_SELECT,
-    orderBy: [{ name: "asc" }],
-  });
+  const [templates, favoriteIds] = await Promise.all([
+    context.prisma.eventTemplate.findMany({
+      where: {
+        AND: [buildVisibleEventTemplatesWhere(viewer), { deletedAt: null }],
+      },
+      select: PICKER_SELECT,
+      orderBy: [{ name: "asc" }],
+    }),
+    findOwnFavoriteSubjectIds(context, actor, FavoriteSubject.EventTemplate),
+  ]);
 
-  const readableTemplates = await sortFavoritesFirst(
-    context,
-    actor,
-    templates.filter(
-      (template) => resolveEventTemplateAccess(template, viewer).canView,
-    ),
-    (template) => template.id,
-  );
-
-  return readableTemplates.map(({ row: template, isFavorite }) => ({
-    id: template.id,
-    name: template.name,
-    description: template.description,
-    visibility: template.visibility,
-    visibilityRoleIds: template.visibilityRoles.map(
-      (visibilityRole) => visibilityRole.roleId,
-    ),
-    participationEnabled: template.participationEnabled,
-    applicationRequired: template.applicationRequired,
-    coverImageId: template.coverImageId,
-    discordPublishTarget: template.discordPublishTarget,
-    discordPublishChannelId: template.discordPublishChannelId,
-    discordPublishLocation: template.discordPublishLocation,
-    isFavorite,
-  }));
+  return templates
+    .filter((template) => resolveEventTemplateAccess(template, viewer).canView)
+    .map((template) => ({
+      id: template.id,
+      name: template.name,
+      description: template.description,
+      visibility: template.visibility,
+      visibilityRoleIds: template.visibilityRoles.map(
+        (visibilityRole) => visibilityRole.roleId,
+      ),
+      participationEnabled: template.participationEnabled,
+      applicationRequired: template.applicationRequired,
+      coverImageId: template.coverImageId,
+      discordPublishTarget: template.discordPublishTarget,
+      discordPublishChannelId: template.discordPublishChannelId,
+      discordPublishLocation: template.discordPublishLocation,
+      isFavorite: favoriteIds.has(template.id),
+    }));
 };
 
 /** A visible template covers a shared editor without `event;create` */

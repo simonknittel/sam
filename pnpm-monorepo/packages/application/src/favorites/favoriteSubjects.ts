@@ -76,7 +76,6 @@ export const FAVORITE_SUBJECT_RULES: Record<
       .max(MAXIMUM_APP_KEY_LENGTH)
       .regex(APP_KEY_PATTERN)
       .describe("The namespaced key of the app, for example integrated:tasks."),
-    // A redacted app has no key, thus it is never in the set
     requireVisibleSubject: async (_context, _actor, appKey, host) => {
       if (!(await host.findVisibleAppKeys()).has(appKey))
         throw new NotFoundError(AppErrorMessage.AppNotFound);

@@ -1,4 +1,8 @@
-import { AuditEventType, FavoriteSubject } from "@sam-monorepo/domain";
+import {
+  AuditEventType,
+  FavoriteSubject,
+  MAXIMUM_APP_KEY_LENGTH,
+} from "@sam-monorepo/domain";
 import * as z from "zod";
 import { requireCitizen, type Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
@@ -8,13 +12,11 @@ import {
   type FavoriteHost,
 } from "./favoriteSubjects.js";
 
-/** The longest id of a subject: the key of an app (`MAXIMUM_APP_KEY_LENGTH`) */
-const MAXIMUM_SUBJECT_ID_LENGTH = 128;
-
 export const updateFavoriteInputSchema = z
   .object({
     subject: z.enum(FavoriteSubject),
-    subject_id: z.string().min(1).max(MAXIMUM_SUBJECT_ID_LENGTH),
+    // The key of an app is the longest id of a subject
+    subject_id: z.string().min(1).max(MAXIMUM_APP_KEY_LENGTH),
     is_favorite: z
       .boolean()
       .describe("The new state: true saves the favorite, false removes it."),
