@@ -10,10 +10,6 @@ export interface BalanceChartPatch {
 export const getPatchLineLabel = ({ version, isWipe }: BalanceChartPatch) =>
   isWipe ? `${version} (Wipe)` : version;
 
-/** The patch in the tooltip, with its name */
-export const getPatchTitle = ({ version, name }: BalanceChartPatch) =>
-  name ? `Patch ${version} – ${name}` : `Patch ${version}`;
-
 /** The latest patch that was released at or before the time (milliseconds) */
 export const findPatchAt = (
   patches: readonly BalanceChartPatch[],

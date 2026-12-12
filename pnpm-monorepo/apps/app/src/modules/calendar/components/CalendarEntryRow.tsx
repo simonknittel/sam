@@ -3,6 +3,7 @@ import "server-only";
 import { CitizenLink } from "@/modules/common/components/CitizenLink";
 import { Link } from "@/modules/common/components/Link";
 import { SmallBadge } from "@/modules/common/components/SmallBadge";
+import { getPatchTitle } from "@/modules/common/utils/getPatchTitle";
 import { SEASONAL_THEMES } from "@/modules/seasonal-events/utils/SEASONAL_THEMES";
 import {
   ProfitDistributionPhaseEnd,
@@ -98,9 +99,7 @@ const getRowContent = (entry: RowEntry): RowContent => {
 
     case CalendarEntryType.GamePatch:
       return {
-        title: entry.name
-          ? `Patch ${entry.version}: ${entry.name}`
-          : `Patch ${entry.version}`,
+        title: getPatchTitle(entry),
         details: null,
         badge: entry.isWipe ? "Wipe" : null,
       };

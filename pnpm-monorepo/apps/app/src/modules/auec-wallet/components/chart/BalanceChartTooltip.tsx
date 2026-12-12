@@ -1,11 +1,8 @@
 import { formatAuec } from "@/modules/common/utils/formatAuec";
 import { formatDate } from "@/modules/common/utils/formatDate";
+import { getPatchTitle } from "@/modules/common/utils/getPatchTitle";
 import type { TooltipContentProps } from "recharts";
-import {
-  findPatchAt,
-  getPatchTitle,
-  type BalanceChartPatch,
-} from "./balanceChartPatches";
+import { findPatchAt, type BalanceChartPatch } from "./balanceChartPatches";
 import type { BalanceChartPoint } from "./balanceChartPoints";
 
 type Props = Pick<TooltipContentProps, "active" | "payload"> & {

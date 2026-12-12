@@ -136,7 +136,7 @@ test.describe("the aUEC Wallet", () => {
       position: { x: surfaceBox.width - 12, y: surfaceBox.height / 2 },
     });
     await expect(
-      balanceRegion(page).getByText("Patch 4.12 – Test Patch"),
+      balanceRegion(page).getByText("Patch 4.12: Test Patch"),
     ).toBeVisible();
 
     await toggleLabel(page, patchesCheckbox(page)).click();
