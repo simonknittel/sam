@@ -107,10 +107,11 @@ model Event {
 
   /// Set when the briefing root page's read scope first left MANAGERS.
   /// Guards the one-time "briefing published" notification.
-  briefingPublishedAt DateTime?    @db.Timestamptz(3)
+  briefingPublishedAt DateTime?      @db.Timestamptz(3)
   wikiPages           WikiPage[]
   wikiTags            WikiTag[]
   readMarkers         ReadMarker[]
+  sentReminders       SentReminder[]
 
   @@index([startTime])
   @@index([endTime])

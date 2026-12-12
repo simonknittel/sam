@@ -27,6 +27,7 @@ model ProfitDistributionCycle {
   createdAt           DateTime                             @default(now()) @db.Timestamptz(3)
   createdById         String?
   createdBy           Citizen?                             @relation("createdBy", fields: [createdById], references: [id], onDelete: SetNull)
+  sentReminders       SentReminder[]
 }
 
 model ProfitDistributionCycleParticipant {

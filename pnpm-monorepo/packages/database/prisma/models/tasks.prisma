@@ -55,6 +55,7 @@ model Task {
   canSelfComplete     Boolean           @default(false)
   readMarkers         ReadMarker[]
   silcTransactions    SilcTransaction[]
+  sentReminders       SentReminder[]
 }
 
 model TaskAssignment {

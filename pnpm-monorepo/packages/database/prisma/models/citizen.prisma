@@ -168,6 +168,8 @@ model Citizen {
   /// inbox. NULL: the inbox opens by itself (the default).
   inboxAutoOpenDisabledAt DateTime? @db.Timestamptz(3)
 
+  sentReminders SentReminder[]
+
   /// A person whose citizen was deleted can be added again, thus the IDs are
   /// unique only among the citizens that are not deleted
   @@unique([discordId], map: "Citizen_discordId_key", where: { deletedAt: null })

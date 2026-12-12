@@ -44,3 +44,34 @@ model WebPushSubscription {
 
   @@index([citizenId])
 }
+
+/// A sent reminder of the reminder registry (`REMINDERS` of the application
+/// package). The job writes the row before the trigger, thus the unique
+/// indexes let two runs send a reminder only once. A failed trigger deletes
+/// its rows again, and the next run tries again. Exactly one source column
+/// (CHECK `SentReminder_source_check`).
+model SentReminder {
+  id                        String                   @id @default(cuid(2))
+  /// `ReminderKey` of the application package
+  reminderKey               String
+  /// The date of the source that the reminder is for (for example the
+  /// deadline of a task). A new date gives a new reminder.
+  occurrenceKey             String
+  taskId                    String?
+  task                      Task?                    @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  penaltyEntryId            String?
+  penaltyEntry              PenaltyEntry?            @relation(fields: [penaltyEntryId], references: [id], onDelete: Cascade)
+  eventId                   String?
+  event                     Event?                   @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  profitDistributionCycleId String?
+  profitDistributionCycle   ProfitDistributionCycle? @relation(fields: [profitDistributionCycleId], references: [id], onDelete: Cascade)
+  citizenId                 String?
+  citizen                   Citizen?                 @relation(fields: [citizenId], references: [id], onDelete: Cascade)
+  sentAt                    DateTime                 @default(now()) @db.Timestamptz(3)
+
+  @@unique([taskId, reminderKey, occurrenceKey])
+  @@unique([penaltyEntryId, reminderKey, occurrenceKey])
+  @@unique([eventId, reminderKey, occurrenceKey])
+  @@unique([profitDistributionCycleId, reminderKey, occurrenceKey])
+  @@unique([citizenId, reminderKey, occurrenceKey])
+}
