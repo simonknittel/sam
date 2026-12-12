@@ -119,10 +119,10 @@ export const toWikiPageAccessTarget = (
           ownerId,
         );
     },
-    writeOwner: async (ownerId) => {
+    writeOwner: async (transaction, ownerId) => {
       await rethrowRecordNotFound(
         () =>
-          context.prisma.wikiPage.update({
+          transaction.wikiPage.update({
             where: { id: page.id },
             data: { ownerId, updatedById },
             select: { id: true },

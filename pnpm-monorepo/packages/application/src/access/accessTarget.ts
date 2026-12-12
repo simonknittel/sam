@@ -1,3 +1,4 @@
+import type { Prisma } from "@sam-monorepo/database/client";
 import type {
   AccessGrant,
   AccessItemKindConfiguration,
@@ -34,5 +35,12 @@ export interface AccessTarget {
   readonly writeGrants: (grants: readonly AccessGrant[]) => Promise<void>;
   /** For example: the owner of a wiki page must read the parent page */
   readonly validateOwner: (ownerId: string) => Promise<void>;
-  readonly writeOwner: (ownerId: string) => Promise<void>;
+  /**
+   * Writes the owner and the old storage on the transaction of the transfer,
+   * after the transfer removed the Manage grant of the new owner
+   */
+  readonly writeOwner: (
+    transaction: Prisma.TransactionClient,
+    ownerId: string,
+  ) => Promise<void>;
 }

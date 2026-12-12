@@ -52,10 +52,10 @@ export const loadTaskAccessTarget = async (
           actor.citizen?.id ?? null,
         ),
       ),
-    writeOwner: async (ownerId) => {
+    writeOwner: async (transaction, ownerId) => {
       await rethrowRecordNotFound(
         () =>
-          context.prisma.task.update({
+          transaction.task.update({
             where: { id: task.id, deletedAt: null },
             data: { ownerId },
             select: { id: true },

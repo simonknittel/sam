@@ -1,7 +1,16 @@
 import {
+  AccessGrantGranteeKind,
+  AccessGrantLevel,
+} from "@sam-monorepo/database/client";
+import {
   ACTIVE_CITIZEN_WHERE,
+  AccessGranteeKind,
   AccessItemKind,
+  AccessLevel,
   AuditEventType,
+  toAuditAccessGrants,
+  type AccessGrant,
+  type AuditEventInput,
 } from "@sam-monorepo/domain";
 import * as z from "zod";
 import type { Actor } from "../actor.js";
@@ -10,6 +19,7 @@ import { ForbiddenError, ValidationError } from "../errors.js";
 import { idSchema } from "../pagination.js";
 import { withSpan } from "../withSpan.js";
 import { AccessErrorMessage } from "./accessErrors.js";
+import { buildAccessGrantItemWhere } from "./accessGrantRows.js";
 import { loadAccessTarget } from "./accessTargets.js";
 
 /** The briefing pages have no owner: the managers of the event manage them */
@@ -36,11 +46,20 @@ export interface TransferAccessOwnerOutput {
   readonly owner_id: string;
 }
 
+const isManageGrantOfCitizen = (
+  { grantee, level }: AccessGrant,
+  citizenId: string,
+) =>
+  grantee.kind === AccessGranteeKind.Citizen &&
+  grantee.citizenId === citizenId &&
+  level === AccessLevel.Manage;
+
 /**
  * Only the owner and the holders of the override permission of the kind
  * transfer the owner (`event;manage` for events and templates, `wiki;manage`
  * for wiki pages, `task;manage` for tasks). The managers cannot. The new
- * owner must be a citizen that is not deleted. The grants stay.
+ * owner must be a citizen that is not deleted. The grants stay, except the
+ * Manage grant of the new owner: the owner manages already.
  */
 export const transferAccessOwner = (
   context: ApplicationContext,
@@ -70,9 +89,26 @@ export const transferAccessOwner = (
     if (!newOwner) throw new ValidationError(AccessErrorMessage.OwnerNotFound);
 
     await target.validateOwner(newOwner.id);
-    await target.writeOwner(newOwner.id);
+    const removedGrantCount = await context.prisma.$transaction(
+      async (transaction) => {
+        const { count } = await transaction.accessGrant.deleteMany({
+          where: {
+            ...buildAccessGrantItemWhere({
+              kind: input.item_kind,
+              id: input.item_id,
+            }),
+            granteeKind: AccessGrantGranteeKind.citizen,
+            granteeCitizenId: newOwner.id,
+            level: AccessGrantLevel.manage,
+          },
+        });
+        await target.writeOwner(transaction, newOwner.id);
 
-    await context.audit.create([
+        return count;
+      },
+    );
+
+    const auditEvents: AuditEventInput[] = [
       {
         type: AuditEventType.ACCESS_OWNER_TRANSFERRED,
         data: {
@@ -84,7 +120,24 @@ export const transferAccessOwner = (
         },
         createdById: actor.userId,
       },
-    ]);
+    ];
+    if (removedGrantCount > 0)
+      auditEvents.push({
+        type: AuditEventType.ACCESS_GRANTS_REPLACED,
+        data: {
+          itemKind: input.item_kind,
+          itemId: input.item_id,
+          previousGrants: toAuditAccessGrants(target.grants),
+          grants: toAuditAccessGrants(
+            target.grants.filter(
+              (grant) => !isManageGrantOfCitizen(grant, newOwner.id),
+            ),
+          ),
+          ...target.auditScope,
+        },
+        createdById: actor.userId,
+      });
+    await context.audit.create(auditEvents);
 
     return output;
   });

@@ -70,18 +70,17 @@ export const loadEventTemplateAccessTarget = async (
           }),
         EventTemplateErrorMessage.NotFound,
       ),
-    writeOwner: (ownerId) =>
-      rethrowRecordNotFound(
+    writeOwner: async (transaction, ownerId) => {
+      await rethrowRecordNotFound(
         () =>
-          context.prisma.$transaction(async (transaction) => {
-            await transaction.eventTemplate.update({
-              where: { id: template.id, deletedAt: null },
-              data: { ownerId, updatedById },
-              select: { id: true },
-            });
-            await writeLegacyOwner(transaction, item, ownerId);
+          transaction.eventTemplate.update({
+            where: { id: template.id, deletedAt: null },
+            data: { ownerId, updatedById },
+            select: { id: true },
           }),
         EventTemplateErrorMessage.NotFound,
-      ),
+      );
+      await writeLegacyOwner(transaction, item, ownerId);
+    },
   };
 };

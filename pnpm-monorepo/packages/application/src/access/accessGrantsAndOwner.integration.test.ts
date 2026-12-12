@@ -666,6 +666,88 @@ describe("transferAccessOwner", () => {
     ]);
   });
 
+  test("a transfer removes the Manage grant of the new owner, also in the old storage, and keeps the other grants", async () => {
+    const [owner, manager, newOwner] = await Promise.all([
+      createCitizen("owner"),
+      createCitizen("manager"),
+      createCitizen("new-owner"),
+    ]);
+    const event = await createFutureEvent({
+      ownerId: owner.id,
+      createdById: owner.id,
+    });
+    const task = await prisma.task.create({
+      data: {
+        title: "Frachter eskortieren",
+        visibility: TaskVisibility.PUBLIC,
+        rewardType: TaskRewardType.TEXT,
+        rewardTypeTextValue: "Ruhm",
+        ownerId: owner.id,
+      },
+      select: { id: true },
+    });
+    const eventItem = { kind: AccessItemKind.Event, id: event.id } as const;
+    const taskItem = { kind: AccessItemKind.Task, id: task.id } as const;
+    const managerGrant = {
+      grantee: { kind: AccessGranteeKind.Citizen, citizenId: manager.id },
+      level: AccessLevel.Manage,
+    } as const;
+    const newOwnerGrant = {
+      grantee: { kind: AccessGranteeKind.Citizen, citizenId: newOwner.id },
+      level: AccessLevel.Manage,
+    } as const;
+    const everyoneGrant = {
+      grantee: { kind: AccessGranteeKind.Everyone },
+      level: AccessLevel.View,
+    } as const;
+    await createGrants(eventItem, [managerGrant, newOwnerGrant, everyoneGrant]);
+    await createGrants(taskItem, [managerGrant, newOwnerGrant]);
+    const { context, auditEvents } = createTestApplicationContext();
+    const actor = actorOf(owner, ["event;read", "task;read"]);
+
+    await transferAccessOwner(context, actor, {
+      item_kind: AccessItemKind.Event,
+      item_id: event.id,
+      new_owner_id: newOwner.id,
+    });
+    await transferAccessOwner(context, actor, {
+      item_kind: AccessItemKind.Task,
+      item_id: task.id,
+      new_owner_id: newOwner.id,
+    });
+
+    expect(await findGrants(eventItem)).toEqual(
+      expect.arrayContaining([managerGrant, everyoneGrant]),
+    );
+    expect(await findGrants(eventItem)).toHaveLength(2);
+    expect(await findGrants(taskItem)).toEqual([managerGrant]);
+    const stored = await prisma.event.findUniqueOrThrow({
+      where: { id: event.id },
+      select: { ownerId: true, managers: { select: { id: true } } },
+    });
+    expect(stored.ownerId).toBe(newOwner.id);
+    expect(stored.managers.map(({ id }) => id).toSorted()).toEqual(
+      [manager.id, newOwner.id].toSorted(),
+    );
+    expect(
+      auditEvents
+        .filter(({ type }) => type === AuditEventType.ACCESS_GRANTS_REPLACED)
+        .map(({ data }) => data),
+    ).toEqual([
+      expect.objectContaining({
+        itemKind: AccessItemKind.Event,
+        itemId: event.id,
+        grants: expect.not.arrayContaining([
+          expect.objectContaining({ citizenId: newOwner.id }),
+        ]),
+      }),
+      expect.objectContaining({
+        itemKind: AccessItemKind.Task,
+        itemId: task.id,
+      }),
+    ]);
+  });
+
   test("a template transfer also writes the old owner column, and the new owner must not be deleted", async () => {
     const [owner, newOwner, deletedCitizen] = await Promise.all([
       createCitizen("owner"),

@@ -174,18 +174,17 @@ export const loadEventAccessTarget = async (
       );
     },
     /** The condition on `deletedAt` rolls back the whole transaction */
-    writeOwner: (ownerId) =>
-      rethrowRecordNotFound(
+    writeOwner: async (transaction, ownerId) => {
+      await rethrowRecordNotFound(
         () =>
-          context.prisma.$transaction(async (transaction) => {
-            await transaction.event.update({
-              where: { id: event.id, deletedAt: null },
-              data: { ownerId },
-              select: { id: true },
-            });
-            await writeLegacyOwner(transaction, item, ownerId);
+          transaction.event.update({
+            where: { id: event.id, deletedAt: null },
+            data: { ownerId },
+            select: { id: true },
           }),
         EventErrorMessage.NotFound,
-      ),
+      );
+      await writeLegacyOwner(transaction, item, ownerId);
+    },
   };
 };
