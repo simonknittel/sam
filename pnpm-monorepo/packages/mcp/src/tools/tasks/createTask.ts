@@ -9,7 +9,7 @@ export const createTaskTool = defineTool({
   group: ToolGroup.Tasks,
   title: "Create a task",
   description:
-    "Creates a task with a title, a reward and a visibility. A public task can require roles (role ids from list_roles); a group or a personalized task goes to the citizens of assignee_ids (citizen ids from a Spynet tool), and a personalized task becomes one task for each of them. The other members are notified like in the SAM web app. Gives the new task in the format of get_task (for a personalized task the first one) and the ids of all new tasks.",
+    "Creates a task with a title, a reward and a visibility. A public task can require roles (role ids from list_roles); a group or a personalized task goes to the citizens of assignee_ids (citizen ids from a Spynet tool), and a personalized task becomes one task for each of them. The user becomes the owner of the task; manager_role_ids and manager_citizen_ids add managers. The other members are notified like in the SAM web app. Gives the new task in the format of get_task (for a personalized task the first one) and the ids of all new tasks.",
   annotations: {
     readOnlyHint: false,
     destructiveHint: false,

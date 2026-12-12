@@ -11,7 +11,7 @@ export const cancelTaskTool = defineTool({
   group: ToolGroup.Tasks,
   title: "Cancel a task",
   description:
-    "Cancels an open task (task_id from list_tasks or get_task): nobody can accept or complete it after this. Only the creator of the task and a task manager can cancel it. The assignees are notified. Gives the cancelled task in the format of get_task.",
+    "Cancels an open task (task_id from list_tasks or get_task): nobody can accept or complete it after this. Only the owner and the managers of the task (see get_task) and task;manage can cancel it. The assignees are notified. Gives the cancelled task in the format of get_task.",
   annotations: {
     readOnlyHint: false,
     destructiveHint: true,

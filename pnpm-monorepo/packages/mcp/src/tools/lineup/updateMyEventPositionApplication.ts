@@ -21,7 +21,7 @@ export const updateMyEventPositionApplicationTool = defineTool({
   group: ToolGroup.Lineup,
   title: "Apply for a position of an event or withdraw the application",
   description:
-    "Applies the own citizen for a position (position id from get_event_lineup), or withdraws the own application. The lineup must be enabled, and the event must not have ended. apply needs a sign-up of the user for the event (update_my_event_participation); a manager of the positions confirms the application with the assignment. A new application notifies the organizers of the event, a repeated application changes nothing. withdraw without an application gives a conflict. Gives the position.",
+    "Applies the own citizen for a position (position id from get_event_lineup), or withdraws the own application. The lineup must be enabled, and the event must not have ended. apply needs a sign-up of the user for the event (update_my_event_participation); a manager of the positions confirms the application with the assignment. A new application notifies the managers of the event, a repeated application changes nothing. withdraw without an application gives a conflict. Gives the position.",
   annotations: {
     readOnlyHint: false,
     destructiveHint: true,

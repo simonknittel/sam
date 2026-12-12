@@ -13,7 +13,7 @@ export const listTasksTool = defineTool({
   group: ToolGroup.Tasks,
   title: "List tasks",
   description:
-    "Gives the tasks that the user can see: the open tasks (default), the open tasks that are new for the user, or the closed tasks (completed, cancelled, expired). Filters: the tasks that the user accepted, the tasks that the user created. Give a task id to get_task for the details.",
+    "Gives the tasks that the user can see: the open tasks (default), the open tasks that are new for the user, or the closed tasks (completed, cancelled, expired). Filters: the tasks that the user accepted, created or manages (as the owner or a manager). Give a task id to get_task for the details.",
   annotations: READ_ONLY_TOOL_ANNOTATIONS,
   readAuditEventType: AuditEventType.TASKS_LISTED,
   inputSchema: listTasksInputSchema,

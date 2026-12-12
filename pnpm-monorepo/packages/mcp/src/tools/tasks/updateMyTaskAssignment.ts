@@ -21,7 +21,7 @@ export const updateMyTaskAssignmentTool = defineTool({
   group: ToolGroup.Tasks,
   title: "Accept or drop a task",
   description:
-    "Assigns the user to an open public task (task_id from list_tasks or get_task), or removes the assignment of the user from it. accept needs a free place of the task and one of its required roles and notifies the creator of the task; a repeated accept changes nothing. drop needs an assignment of the user. Gives the task in the format of get_task, or null when the user cannot see the task after drop (a task that is hidden for other roles, when the user lost the required role).",
+    "Assigns the user to an open public task (task_id from list_tasks or get_task), or removes the assignment of the user from it. accept needs a free place of the task and one of its required roles and notifies the owner and the managers of the task; a repeated accept changes nothing. drop needs an assignment of the user. Gives the task in the format of get_task, or null when the user cannot see the task after drop (a task that is hidden for other roles, when the user lost the required role).",
   annotations: {
     readOnlyHint: false,
     destructiveHint: true,
