@@ -24,7 +24,7 @@ export interface EventWikiViewer {
   readonly isParticipant: boolean;
   /** Organizer, event manager or `event;manage` — the fixed manage tier */
   readonly isEventManager: boolean;
-  /** See `collectPositionScopeIdsForCitizen` */
+  /** See `collectPositionScopeIdsForCitizen()` */
   readonly positionScopeIds: ReadonlySet<string>;
 }
 
@@ -58,42 +58,6 @@ export interface EventWikiResolverOptions {
   /** See `isEventWikiScopeAvailable()` */
   readonly participationEnabled: boolean;
 }
-
-interface FlatPositionAssignment {
-  readonly id: string;
-  readonly parentPositionId: string | null;
-  readonly citizenId: string | null;
-}
-
-/**
- * The positions the citizen is assigned to plus all of their ancestors. A scope
- * referencing position P covers assignments anywhere in P's subtree, which is
- * equivalent to P being an ancestor-or-self of an assigned position. The
- * visited set keeps a corrupted lineup from looping forever.
- */
-export const collectPositionScopeIdsForCitizen = (
-  positions: readonly FlatPositionAssignment[],
-  citizenId: string | null,
-): Set<string> => {
-  const scopeIds = new Set<string>();
-  if (!citizenId) return scopeIds;
-
-  const parentIdsById = new Map(
-    positions.map((position) => [position.id, position.parentPositionId]),
-  );
-
-  for (const position of positions) {
-    if (position.citizenId !== citizenId) continue;
-
-    let currentId: string | null = position.id;
-    while (currentId && !scopeIds.has(currentId)) {
-      scopeIds.add(currentId);
-      currentId = parentIdsById.get(currentId) ?? null;
-    }
-  }
-
-  return scopeIds;
-};
 
 type ScopeTier =
   "read" | "edit" | "imageUploadability" | "attachmentUploadability";

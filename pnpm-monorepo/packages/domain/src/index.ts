@@ -163,6 +163,18 @@ export {
   EVENT_PARTICIPATION_TEXT_MAX_LENGTH,
 } from "./events/eventLimits.js";
 export {
+  EventMembershipRuleKind,
+  EventMembershipSet,
+  collectPositionScopeIdsForCitizen,
+  getEventGroupMemberships,
+  getEventMembershipRules,
+  isInEventMembershipSet,
+  type EventMembershipOptions,
+  type EventMembershipRule,
+  type EventMembershipSource,
+  type EventMembershipViewer,
+} from "./events/eventMembership.js";
+export {
   CAN_LOGIN_CITIZEN_WHERE,
   NOTIFIABLE_CITIZEN_WHERE,
   buildEventRecipientWhere,
@@ -318,7 +330,6 @@ export {
   type ResolvedEventTemplatePermissions,
 } from "./permissions/resolveEventTemplatePermissions.js";
 export {
-  collectPositionScopeIdsForCitizen,
   createEventWikiPagePermissionResolver,
   resolveEventWikiPagePermissions,
   type EventWikiPagePermissionSource,

@@ -4,7 +4,6 @@ import {
 } from "@sam-monorepo/database/browser";
 import { describe, expect, test } from "vitest";
 import {
-  collectPositionScopeIdsForCitizen,
   resolveEventWikiPagePermissions,
   type EventWikiPagePermissionSource,
   type EventWikiViewer,
@@ -396,40 +395,5 @@ describe("resolve event wiki page permissions", () => {
     const result = resolve(pages, viewer());
 
     expect(result.get("orphan")).toMatchObject({ canRead: true });
-  });
-});
-
-describe("collect position scope ids for a citizen", () => {
-  test("collects assigned positions and all of their ancestors", () => {
-    const positions = [
-      { id: "fleet", parentPositionId: null, citizenId: null },
-      { id: "wing", parentPositionId: "fleet", citizenId: null },
-      { id: "squad", parentPositionId: "wing", citizenId: "viewer" },
-      { id: "other", parentPositionId: "fleet", citizenId: "someone-else" },
-    ] as const;
-
-    const scopeIds = collectPositionScopeIdsForCitizen(positions, "viewer");
-
-    expect(scopeIds).toEqual(new Set(["squad", "wing", "fleet"]));
-  });
-
-  test("returns nothing without a citizen or assignment", () => {
-    const positions = [
-      { id: "fleet", parentPositionId: null, citizenId: "someone-else" },
-    ] as const;
-
-    expect(collectPositionScopeIdsForCitizen(positions, null).size).toBe(0);
-    expect(collectPositionScopeIdsForCitizen(positions, "viewer").size).toBe(0);
-  });
-
-  test("survives a corrupted parent cycle", () => {
-    const positions = [
-      { id: "a", parentPositionId: "b", citizenId: "viewer" },
-      { id: "b", parentPositionId: "a", citizenId: null },
-    ] as const;
-
-    const scopeIds = collectPositionScopeIdsForCitizen(positions, "viewer");
-
-    expect(scopeIds).toEqual(new Set(["a", "b"]));
   });
 });
