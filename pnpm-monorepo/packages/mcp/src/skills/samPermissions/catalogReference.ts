@@ -15,9 +15,7 @@ const ROLE_PAGE_PLACES: ReadonlyMap<string, string> = new Map(
     tab.groups.flatMap((group) =>
       group.permissions.map((permission) => [
         permission.permissionString,
-        [tab.title, group.title, permission.shortLabel ?? permission.title]
-          .filter(Boolean)
-          .join(" → "),
+        [tab.title, group.title, permission.label].filter(Boolean).join(" → "),
       ]),
     ),
   ),
@@ -35,7 +33,7 @@ const formatSection = (
   permissions: readonly CatalogPermission[],
 ) => `## ${section}\n\n${permissions.map(formatPermission).join("\n")}\n`;
 
-const sections = Map.groupBy<string, CatalogPermission>(
+const sections = Map.groupBy(
   PERMISSION_CATALOG,
   (permission) => permission.section,
 );

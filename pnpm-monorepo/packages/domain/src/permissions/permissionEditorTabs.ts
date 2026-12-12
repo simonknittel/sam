@@ -10,10 +10,15 @@ import {
   type PermissionTabDefinition,
 } from "./permissionTabs.js";
 
+export interface PermissionEditorPermission extends CatalogPermission {
+  /** German. The short label, else the title. */
+  readonly label: string;
+}
+
 export interface PermissionEditorGroup extends PermissionGroupDefinition {
   readonly group: PermissionGroup;
   /** In the order of the editor */
-  readonly permissions: readonly CatalogPermission[];
+  readonly permissions: readonly PermissionEditorPermission[];
 }
 
 export interface PermissionEditorTab extends PermissionTabDefinition {
@@ -21,38 +26,23 @@ export interface PermissionEditorTab extends PermissionTabDefinition {
   readonly groups: readonly PermissionEditorGroup[];
 }
 
-const groupInOrder = (
-  permissions: readonly CatalogPermission[],
-): PermissionEditorGroup[] => {
-  const groups: { group: PermissionGroup; permissions: CatalogPermission[] }[] =
-    [];
-
-  for (const permission of permissions.toSorted(
-    (first, second) => first.order - second.order,
-  )) {
-    const lastGroup = groups.at(-1);
-
-    if (lastGroup?.group === permission.group) {
-      lastGroup.permissions.push(permission);
-    } else {
-      groups.push({ group: permission.group, permissions: [permission] });
-    }
-  }
-
-  return groups.map(({ group, permissions }) => ({
+const PERMISSION_EDITOR_GROUPS: readonly PermissionEditorGroup[] = Array.from(
+  Map.groupBy(PERMISSION_CATALOG, (permission) => permission.group),
+  ([group, permissions]) => ({
     ...PERMISSION_GROUPS[group],
     group,
-    permissions,
-  }));
-};
+    permissions: permissions.map((permission) => ({
+      ...permission,
+      label: permission.shortLabel ?? permission.title,
+    })),
+  }),
+);
 
 /** The tabs of the permission editor with their groups and checkboxes */
 export const PERMISSION_EDITOR_TABS: readonly PermissionEditorTab[] =
   PERMISSION_TABS.map((tabDefinition) => ({
     ...tabDefinition,
-    groups: groupInOrder(
-      PERMISSION_CATALOG.filter(
-        (permission) => permission.tab === tabDefinition.tab,
-      ),
+    groups: PERMISSION_EDITOR_GROUPS.filter(
+      (group) => group.tab === tabDefinition.tab,
     ),
   }));

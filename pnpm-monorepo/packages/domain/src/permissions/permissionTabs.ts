@@ -80,6 +80,8 @@ export enum PermissionGroup {
 }
 
 export interface PermissionGroupDefinition {
+  /** The tab of all permissions of the group */
+  readonly tab: PermissionTab;
   /** German. A group without a title shows its permissions without a frame. */
   readonly title?: string;
   readonly layout: PermissionGroupLayout;
@@ -88,63 +90,103 @@ export interface PermissionGroupDefinition {
 export const PERMISSION_GROUPS: Readonly<
   Record<PermissionGroup, PermissionGroupDefinition>
 > = {
-  [PermissionGroup.NoteSettings]: { layout: PermissionGroupLayout.List },
+  [PermissionGroup.NoteSettings]: {
+    tab: PermissionTab.Citizen,
+    layout: PermissionGroupLayout.List,
+  },
   [PermissionGroup.Citizen]: {
+    tab: PermissionTab.Citizen,
     title: "Citizen",
     layout: PermissionGroupLayout.Grid,
   },
   [PermissionGroup.Handle]: {
+    tab: PermissionTab.Citizen,
     title: "Handles",
     layout: PermissionGroupLayout.Grid,
   },
   [PermissionGroup.CommunityMoniker]: {
+    tab: PermissionTab.Citizen,
     title: "Community Monikers",
     layout: PermissionGroupLayout.Grid,
   },
   [PermissionGroup.CitizenId]: {
+    tab: PermissionTab.Citizen,
     title: "Citizen IDs",
     layout: PermissionGroupLayout.Grid,
   },
   [PermissionGroup.DiscordId]: {
+    tab: PermissionTab.Citizen,
     title: "Discord IDs",
     layout: PermissionGroupLayout.Grid,
   },
   [PermissionGroup.TeamspeakId]: {
+    tab: PermissionTab.Citizen,
     title: "TeamSpeak IDs",
     layout: PermissionGroupLayout.Grid,
   },
   [PermissionGroup.LastSeen]: {
+    tab: PermissionTab.Citizen,
     title: "Zuletzt gesehen",
     layout: PermissionGroupLayout.Grid,
   },
-  [PermissionGroup.Documents]: { layout: PermissionGroupLayout.List },
-  [PermissionGroup.Events]: { layout: PermissionGroupLayout.List },
-  [PermissionGroup.Fleet]: { layout: PermissionGroupLayout.List },
+  [PermissionGroup.Documents]: {
+    tab: PermissionTab.Documents,
+    layout: PermissionGroupLayout.List,
+  },
+  [PermissionGroup.Events]: {
+    tab: PermissionTab.Events,
+    layout: PermissionGroupLayout.List,
+  },
+  [PermissionGroup.Fleet]: {
+    tab: PermissionTab.Fleet,
+    layout: PermissionGroupLayout.List,
+  },
   [PermissionGroup.Organization]: {
+    tab: PermissionTab.Organizations,
     title: "Organisationen",
     layout: PermissionGroupLayout.Grid,
   },
   [PermissionGroup.OrganizationMembership]: {
+    tab: PermissionTab.Organizations,
     title: "Mitglieder",
     layout: PermissionGroupLayout.Grid,
   },
   [PermissionGroup.RemoteControlProgram]: {
+    tab: PermissionTab.RemoteControlProgram,
     layout: PermissionGroupLayout.List,
   },
-  [PermissionGroup.Silc]: { layout: PermissionGroupLayout.List },
-  [PermissionGroup.PenaltyPoints]: { layout: PermissionGroupLayout.List },
+  [PermissionGroup.Silc]: {
+    tab: PermissionTab.Silc,
+    layout: PermissionGroupLayout.List,
+  },
+  [PermissionGroup.PenaltyPoints]: {
+    tab: PermissionTab.PenaltyPoints,
+    layout: PermissionGroupLayout.List,
+  },
   [PermissionGroup.TaskRead]: {
+    tab: PermissionTab.Tasks,
     title: "Lesen",
     layout: PermissionGroupLayout.List,
   },
   [PermissionGroup.TaskCreate]: {
+    tab: PermissionTab.Tasks,
     title: "Erstellen",
     layout: PermissionGroupLayout.List,
   },
-  [PermissionGroup.TaskManage]: { layout: PermissionGroupLayout.List },
-  [PermissionGroup.Wiki]: { layout: PermissionGroupLayout.List },
-  [PermissionGroup.Other]: { layout: PermissionGroupLayout.List },
+  [PermissionGroup.TaskManage]: {
+    tab: PermissionTab.Tasks,
+    layout: PermissionGroupLayout.List,
+  },
+  [PermissionGroup.Wiki]: {
+    tab: PermissionTab.Wiki,
+    layout: PermissionGroupLayout.List,
+  },
+  [PermissionGroup.Other]: {
+    tab: PermissionTab.Other,
+    layout: PermissionGroupLayout.List,
+  },
   [PermissionGroup.Spynet]: {
+    tab: PermissionTab.Other,
     title: "Spynet",
     layout: PermissionGroupLayout.Grid,
   },

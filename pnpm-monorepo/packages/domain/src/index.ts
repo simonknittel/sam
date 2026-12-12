@@ -330,11 +330,11 @@ export {
   isCatalogPermissionString,
   isPermissionRule,
   type CatalogPermission,
-  type CatalogPermissionString,
 } from "./permissions/permissionCatalog.js";
 export {
   PERMISSION_EDITOR_TABS,
   type PermissionEditorGroup,
+  type PermissionEditorPermission,
   type PermissionEditorTab,
 } from "./permissions/permissionEditorTabs.js";
 export type { PermissionSet } from "./permissions/PermissionSet.js";

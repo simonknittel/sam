@@ -1,7 +1,6 @@
 import {
   PERMISSION_CATALOG,
   permissionStringRequiresTwoFactorAuthentication,
-  type CatalogPermission,
 } from "@sam-monorepo/domain";
 import * as z from "zod";
 import type { Actor } from "../actor.js";
@@ -34,7 +33,7 @@ export const getPermissionCatalog = async (
   _actor: Actor,
 ): Promise<GetPermissionCatalogOutput> => {
   return {
-    permissions: PERMISSION_CATALOG.map((permission: CatalogPermission) => ({
+    permissions: PERMISSION_CATALOG.map((permission) => ({
       permission_string: permission.permissionString,
       section: permission.section,
       title: permission.title,
