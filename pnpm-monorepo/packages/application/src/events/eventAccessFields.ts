@@ -2,6 +2,7 @@ import { EventVisibility, type Prisma } from "@sam-monorepo/database/client";
 import {
   AccessGranteeKind,
   AccessLevel,
+  getAccessManagers,
   mergeAccessGrants,
   type AccessGrant,
 } from "@sam-monorepo/domain";
@@ -75,6 +76,11 @@ export const getManagerCitizenIdsOfGrants = (
 /** The citizens of the Manage grants, without the owner */
 export const getEventManagerCitizenIds = (event: EventGrantsInput): string[] =>
   getManagerCitizenIdsOfGrants(toAccessGrants(event.accessGrants));
+
+/** The roles of the Manage grants: the members of these roles manage the event */
+export const getEventManagerRoleIds = (event: EventGrantsInput): string[] => [
+  ...getAccessManagers(toAccessGrants(event.accessGrants)).roleIds,
+];
 
 type EventManagerCitizensInput = {
   readonly accessGrants: readonly (AccessGrantRow & {

@@ -1,5 +1,6 @@
 "use client";
 
+import { toastWarning } from "@/modules/actions/utils/toastWarning";
 import { useAction } from "@/modules/actions/utils/useAction";
 import { AsciiSpinner } from "@/modules/common/components/AsciiSpinner";
 import { Button2 } from "@/modules/common/components/Button2";
@@ -9,11 +10,12 @@ import { SubmitButton } from "@/modules/common/components/SubmitButton";
 import { Tile, TileVariant } from "@/modules/common/components/Tile";
 import { deleteEvent } from "@/modules/events/actions/deleteEvent";
 import { updateEvent } from "@/modules/events/actions/updateEvent";
+import { updateEventVisibility } from "@/modules/events/actions/updateEventVisibility";
 import { EventDescriptionTextarea } from "@/modules/events/components/EventDescriptionField";
 import { EventDescriptionHint } from "@/modules/events/components/EventDescriptionHint";
 import { EventDescriptionPreview } from "@/modules/events/components/EventDescriptionPreview";
 import { useEventDescription } from "@/modules/events/hooks/useEventDescription";
-import { type EventVisibility } from "@sam-monorepo/database/browser";
+import { EventVisibility } from "@sam-monorepo/database/browser";
 import { EVENT_NAME_MAX_LENGTH } from "@sam-monorepo/domain";
 import clsx from "clsx";
 import { useRouter } from "next/navigation";
@@ -34,6 +36,7 @@ interface Props {
     readonly endTime: string;
     readonly visibility: EventVisibility;
     readonly visibilityRoleIds: string[];
+    readonly isPublishedOnDiscord: boolean;
   };
   /**
    * Rendered by the page: it needs the count of the active sign-ups and the
@@ -179,9 +182,23 @@ interface VisibilityTileProps {
   readonly event: Props["event"];
 }
 
-/** Its own form: `updateEvent()` changes only the fields that it gets */
+/**
+ * A restriction does not narrow a published event on Discord, thus the tile
+ * says it out loud
+ */
 const VisibilityTile = ({ event }: VisibilityTileProps) => {
-  const { formAction } = useAction(updateEvent);
+  const { formAction } = useAction(updateEventVisibility, {
+    onSuccess: (formData) => {
+      if (
+        event.isPublishedOnDiscord &&
+        event.visibility === EventVisibility.PUBLIC &&
+        formData.get("visibility") === EventVisibility.RESTRICTED
+      )
+        toastWarning(
+          "Das Event bleibt auf Discord für alle Mitglieder des Servers sichtbar. Entferne es dort, wenn das nicht gewollt ist.",
+        );
+    },
+  });
   const [visibility, setVisibility] = useState<string>(event.visibility);
 
   return (

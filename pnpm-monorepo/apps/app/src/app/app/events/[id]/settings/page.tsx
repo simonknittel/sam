@@ -117,6 +117,7 @@ export default async function Page({
             ),
             visibility: getEventVisibility(event),
             visibilityRoleIds: getEventVisibilityRoleIds(event),
+            isPublishedOnDiscord: event.discordPublishedId !== null,
           }}
           /**
            * The page requires `isEventManager()`, thus with the rule

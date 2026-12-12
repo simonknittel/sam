@@ -1,24 +1,30 @@
 import { requireAuthenticationPage } from "@/modules/auth/server";
+import { Button2Variant } from "@/modules/common/components/Button2";
 import { CitizenLink } from "@/modules/common/components/CitizenLink";
 import { SidebarLayout } from "@/modules/common/components/layouts/SidebarLayout";
+import { AddManagersButton } from "@/modules/common/components/Managers/AddManagersButton";
+import { ManagerList } from "@/modules/common/components/Managers/ManagerList";
 import { Tile } from "@/modules/common/components/Tile";
+import { TransferOwnership } from "@/modules/common/components/TransferOwnership";
 import { CreateOrUpdateSilcTransaction } from "@/modules/silc/components/CreateOrUpdateSilcTransaction";
 import {
   getEventManagerCitizens,
+  getEventManagerRoleIds,
   type EventDetails,
 } from "@sam-monorepo/application";
 import { EventSource } from "@sam-monorepo/database/client";
-import { DELETED_CITIZEN_LABEL } from "@sam-monorepo/domain";
 import clsx from "clsx";
 import { forbidden } from "next/navigation";
 import type { SearchParams } from "nuqs/server";
+import { addEventManagers } from "../actions/addEventManagers";
+import { removeEventManager } from "../actions/removeEventManager";
+import { transferEventOwnership } from "../actions/transferEventOwnership";
 import { getEventApplications } from "../queries/getEventApplications";
 import { getEventInvitations } from "../queries/getEventInvitations";
+import { getEventAccess } from "../utils/getEventAccess";
 import { getParticipants } from "../utils/getParticipants";
 import { isEventManager } from "../utils/isEventManager";
 import { isEventUpdatable } from "../utils/isEventUpdatable";
-import { CreateManagers } from "./CreateManagers";
-import { DeleteManager } from "./DeleteManager";
 import { EventApplicationsTableTile } from "./EventApplicationsTableTile";
 import { EventInvitationsTableFilters } from "./EventInvitationsTableFilters";
 import { EventInvitationsTableTile } from "./EventInvitationsTableTile";
@@ -52,10 +58,8 @@ export const ParticipantsTab = async ({
   const canManageParticipants =
     isAppEvent && canManageEvent && isEventUpdatable(event);
 
-  // The owner is the organizer: the tile of the organizer shows it
-  const managers = getEventManagerCitizens(event).filter(
-    (manager) => manager.id !== event.ownerId,
-  );
+  const access = await getEventAccess(event);
+  const isUpdatable = isEventUpdatable(event);
 
   const [resolvedParticipants, invitations, applications] = await Promise.all([
     getParticipants(event),
@@ -71,52 +75,43 @@ export const ParticipantsTab = async ({
         `SidebarLayout`).
       */}
       <div className="grid gap-x-4 gap-y-2 md:grid-cols-[16rem_minmax(0,1fr)]">
-        <Tile heading="Organisator">
+        <Tile
+          heading="Organisator"
+          cta={
+            access.canTransferOwner && isUpdatable ? (
+              <TransferOwnership
+                action={transferEventOwnership}
+                itemId={event.id}
+                currentOwnerId={event.ownerId}
+                buttonLabel="Übertragen"
+                buttonVariant={Button2Variant.Secondary}
+                heading="Organisator übertragen"
+                description="Der ausgewählte Citizen wird Organisator dieses Events. Die Manager bleiben unverändert. Wenn du selbst kein Manager bist und die Berechtigung „Events verwalten“ fehlt, kannst du das Event danach nicht mehr verwalten."
+              />
+            ) : null
+          }
+        >
           {event.owner ? <CitizenLink citizen={event.owner} /> : "-"}
         </Tile>
 
         <Tile
           heading="Manager"
-          cta={canManageEvent ? <CreateManagers eventId={event.id} /> : null}
+          cta={
+            access.canChangeAccess && isUpdatable ? (
+              <AddManagersButton action={addEventManagers} itemId={event.id} />
+            ) : null
+          }
         >
-          {managers.length > 0 ? (
-            <div className="flex flex-wrap gap-x-3 gap-y-1">
-              {managers
-                .toSorted((a, b) =>
-                  (a.handle || a.id).localeCompare(b.handle || b.id),
-                )
-                .map((manager) => {
-                  if (canManageEvent) {
-                    return (
-                      <div
-                        key={manager.id}
-                        className="flex rounded-secondary bg-neutral-700/50"
-                      >
-                        {manager.deletedAt ? (
-                          <span className="px-2 py-1 text-neutral-500">
-                            {DELETED_CITIZEN_LABEL}
-                          </span>
-                        ) : (
-                          <CitizenLink
-                            citizen={manager}
-                            className="inline-block px-2 py-1"
-                          />
-                        )}
-
-                        <DeleteManager
-                          eventId={event.id}
-                          managerId={manager.id}
-                        />
-                      </div>
-                    );
-                  }
-
-                  return <CitizenLink key={manager.id} citizen={manager} />;
-                })}
-            </div>
-          ) : (
-            <span className="text-neutral-500">-</span>
-          )}
+          <ManagerList
+            itemId={event.id}
+            roleIds={getEventManagerRoleIds(event)}
+            citizens={getEventManagerCitizens(event)}
+            removeAction={
+              access.canChangeAccess && isUpdatable
+                ? removeEventManager
+                : undefined
+            }
+          />
         </Tile>
       </div>
 

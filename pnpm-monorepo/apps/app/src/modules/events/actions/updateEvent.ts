@@ -44,15 +44,11 @@ export const updateEvent = createAuthenticatedAction(
 
     /**
      * A Discord problem never undoes the save — it only comes back as a
-     * warning next to the success message. Narrowing a published event's
-     * visibility does not narrow it on Discord, thus that is said out loud.
+     * warning next to the success message. The visibility has its own action
+     * (`updateEventVisibility`).
      */
     const discordSync = result.discord?.sync;
-    const warning =
-      (discordSync ? getDiscordSyncWarning(discordSync) : null) ??
-      (result.discord?.staysVisibleOnDiscord
-        ? "Das Event bleibt auf Discord für alle Mitglieder des Servers sichtbar. Entferne es dort, wenn das nicht gewollt ist."
-        : null);
+    const warning = discordSync ? getDiscordSyncWarning(discordSync) : null;
 
     return {
       success: t("Common.successfullySaved"),

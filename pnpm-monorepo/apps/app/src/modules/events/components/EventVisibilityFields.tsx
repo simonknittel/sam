@@ -38,7 +38,7 @@ export const EventVisibilityFields = ({
             value: EventVisibility.RESTRICTED,
             label: "Eingeschränkt",
             icon: <FaLock />,
-            hint: "Nur ausgewählte Rollen sowie die Organisatoren können das Event sehen.",
+            hint: "Nur ausgewählte Rollen, der Organisator und die Manager können das Event sehen.",
           },
         ]}
         value={visibility}

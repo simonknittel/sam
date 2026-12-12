@@ -53,12 +53,14 @@ export {
   EVENT_ACCESS_SELECT,
   getEventManagerCitizenIds,
   getEventManagerCitizens,
+  getEventManagerRoleIds,
   getEventVisibility,
   getEventVisibilityRoleIds,
   getManagerCitizenIdsOfGrants,
   isPublicEventGrants,
   replaceEventViewGrants,
 } from "./eventAccessFields.js";
+export { resolveEventAccess } from "./eventAccessTarget.js";
 export {
   findEventActivityActors,
   findEventActivityRows,

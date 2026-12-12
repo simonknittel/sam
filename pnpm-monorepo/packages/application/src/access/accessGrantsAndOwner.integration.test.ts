@@ -1,5 +1,6 @@
 import { prisma } from "@sam-monorepo/database";
 import {
+  EventActivityType,
   EventSource,
   EventTemplateAccessType,
   EventVisibility,
@@ -15,7 +16,10 @@ import {
   AccessGranteeKind,
   AccessItemKind,
   AccessLevel,
+  addAccessManagers,
   AuditEventType,
+  getAccessManagers,
+  removeAccessManagers,
 } from "@sam-monorepo/domain";
 import { beforeEach, describe, expect, test } from "vitest";
 import {
@@ -35,7 +39,10 @@ import {
   toAccessGrants,
   type AccessGrantItem,
 } from "./accessGrantRows.js";
-import { replaceAccessGrants } from "./replaceAccessGrants.js";
+import {
+  changeAccessGrants,
+  replaceAccessGrants,
+} from "./replaceAccessGrants.js";
 import { transferAccessOwner } from "./transferAccessOwner.js";
 
 const HOUR_IN_MILLISECONDS = 60 * 60 * 1000;
@@ -453,6 +460,146 @@ describe("replaceAccessGrants", () => {
         ],
       }),
     ).rejects.toThrow(AccessErrorMessage.UnknownPosition);
+  });
+});
+
+describe("changeAccessGrants", () => {
+  test("a member of a role with a Manage grant changes the role grants of a template and keeps the other grants", async () => {
+    const [owner, manager, sharedCitizen] = await Promise.all([
+      createCitizen("owner"),
+      createCitizen("manager"),
+      createCitizen("shared"),
+    ]);
+    const [managerRole, viewRole] = await Promise.all([
+      prisma.role.create({ data: { name: "Leitung" } }),
+      prisma.role.create({ data: { name: "Logistik" } }),
+    ]);
+    const template = await prisma.eventTemplate.create({
+      data: { name: "Vorlage", ownerId: owner.id },
+      select: { id: true },
+    });
+    const item = { kind: AccessItemKind.EventTemplate, id: template.id };
+    const citizenGrant = {
+      grantee: {
+        kind: AccessGranteeKind.Citizen,
+        citizenId: sharedCitizen.id,
+      },
+      level: AccessLevel.Edit,
+    } as const;
+    const managerRoleGrant = {
+      grantee: { kind: AccessGranteeKind.Role, roleId: managerRole.id },
+      level: AccessLevel.Manage,
+    } as const;
+    await createGrants(item, [citizenGrant, managerRoleGrant]);
+    const { context, auditEvents } = createTestApplicationContext();
+    const viewRoleGrant = {
+      grantee: { kind: AccessGranteeKind.Role, roleId: viewRole.id },
+      level: AccessLevel.View,
+    } as const;
+
+    await changeAccessGrants(
+      context,
+      actorOf(
+        manager,
+        ["event;read", "eventTemplateShare;manage", "otherRole;read;roleId=*"],
+        [managerRole.id],
+      ),
+      item,
+      ({ grants }) => [...grants, viewRoleGrant],
+    );
+
+    expect(await findGrants(item)).toEqual(
+      expect.arrayContaining([citizenGrant, managerRoleGrant, viewRoleGrant]),
+    );
+    expect(await findGrants(item)).toHaveLength(3);
+    expect(auditEvents).toMatchObject([
+      { type: AuditEventType.ACCESS_GRANTS_REPLACED },
+    ]);
+
+    /** Without the share permission, the Manage grant does not change access */
+    await expect(
+      changeAccessGrants(
+        context,
+        actorOf(manager, ["event;read"], [managerRole.id]),
+        item,
+        () => [],
+      ),
+    ).rejects.toThrow(ForbiddenError);
+  });
+
+  test("a member of a role with a Manage grant changes the managers of an event: each citizen gets an activity entry, each new one a notification", async () => {
+    const [owner, roleManager, newManager] = await Promise.all([
+      createCitizen("owner"),
+      createCitizen("role-manager"),
+      createCitizen("new-manager"),
+    ]);
+    const [managerRole, otherRole] = await Promise.all([
+      prisma.role.create({ data: { name: "Leitung" } }),
+      prisma.role.create({ data: { name: "Logistik" } }),
+    ]);
+    const event = await createFutureEvent({ ownerId: owner.id });
+    const item = { kind: AccessItemKind.Event, id: event.id } as const;
+    await createGrants(item, [
+      {
+        grantee: { kind: AccessGranteeKind.Role, roleId: managerRole.id },
+        level: AccessLevel.Manage,
+      },
+    ]);
+    const actor = actorOf(
+      roleManager,
+      ["event;read", "otherRole;read;roleId=*"],
+      [managerRole.id],
+    );
+    const { context, notifications } = createTestApplicationContext();
+
+    await changeAccessGrants(context, actor, item, ({ grants }) =>
+      addAccessManagers(grants, {
+        citizenIds: [newManager.id, roleManager.id],
+        roleIds: [otherRole.id],
+      }),
+    );
+    await changeAccessGrants(context, actor, item, ({ grants }) =>
+      removeAccessManagers(grants, {
+        citizenIds: [newManager.id],
+        roleIds: [],
+      }),
+    );
+
+    expect(getAccessManagers(await findGrants(item))).toEqual({
+      citizenIds: [roleManager.id],
+      roleIds: expect.arrayContaining([managerRole.id, otherRole.id]),
+    });
+    expect(
+      await prisma.eventActivity.findMany({
+        where: { eventId: event.id },
+        select: { type: true, citizenId: true, payload: true },
+        orderBy: { createdAt: "asc" },
+      }),
+    ).toEqual(
+      expect.arrayContaining([
+        {
+          type: EventActivityType.MANAGER_ADDED,
+          citizenId: roleManager.id,
+          payload: { citizenId: newManager.id },
+        },
+        {
+          type: EventActivityType.MANAGER_ADDED,
+          citizenId: roleManager.id,
+          payload: { citizenId: roleManager.id },
+        },
+        {
+          type: EventActivityType.MANAGER_REMOVED,
+          citizenId: roleManager.id,
+          payload: { citizenId: newManager.id },
+        },
+      ]),
+    );
+    expect(notifications).toEqual([
+      {
+        type: "EventManagerAdded",
+        payload: { eventId: event.id, citizenId: newManager.id },
+      },
+    ]);
   });
 });
 
