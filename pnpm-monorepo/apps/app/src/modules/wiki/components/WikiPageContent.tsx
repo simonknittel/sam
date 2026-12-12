@@ -1,4 +1,5 @@
 import { requireAuthenticationPage } from "@/modules/auth/server";
+import { canChooseCitizens } from "@/modules/citizen/utils/canChooseCitizens";
 import { Button2, Button2Variant } from "@/modules/common/components/Button2";
 import { CitizenAvatarSize } from "@/modules/common/components/CitizenAvatarSize";
 import { CitizenLink } from "@/modules/common/components/CitizenLink";
@@ -207,10 +208,7 @@ export const WikiPageContent = async ({
         },
       )
     : [];
-  /** The citizen pickers load the citizens with `citizen;read` */
-  const canPickCitizens = Boolean(
-    permissions.canAdmin && (await authentication.authorize("citizen", "read")),
-  );
+  const canPickCitizens = permissions.canAdmin && (await canChooseCitizens());
   const parentReadRoleIds =
     permissions.canAdmin && page.parentId
       ? [
