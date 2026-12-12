@@ -1,4 +1,5 @@
 import { prisma } from "@sam-monorepo/database";
+import { NotificationKind } from "@sam-monorepo/domain";
 import { beforeEach, expect, test } from "vitest";
 import {
   createTestActor,
@@ -34,7 +35,7 @@ test("notifies the citizen about the new entry, but not the actor about points f
 
   expect(notifications).toEqual([
     {
-      type: "PenaltyEntryCreated",
+      type: NotificationKind.PenaltyEntryCreated,
       payload: { penaltyEntryId: memberEntry.id },
     },
   ]);

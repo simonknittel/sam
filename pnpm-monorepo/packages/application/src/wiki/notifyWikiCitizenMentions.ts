@@ -1,4 +1,4 @@
-import { AuditEventType } from "@sam-monorepo/domain";
+import { AuditEventType, NotificationKind } from "@sam-monorepo/domain";
 import type { ApplicationContext } from "../context.js";
 import { triggerNotificationsAfterSave } from "../notifications.js";
 import { withSpan } from "../withSpan.js";
@@ -101,7 +101,7 @@ export const notifyWikiCitizenMentions = (
       notificationsSent = await triggerNotificationsAfterSave(
         context,
         notifiable.map((mention) => ({
-          type: "WikiCitizenMentioned",
+          type: NotificationKind.WikiCitizenMentioned,
           payload: { mentionId: mention.id },
         })),
       );

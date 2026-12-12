@@ -1,5 +1,6 @@
 import { prisma } from "@sam-monorepo/database";
 import { EventSource } from "@sam-monorepo/database/client";
+import { NotificationKind } from "@sam-monorepo/domain";
 import { beforeEach, expect, test } from "vitest";
 import { eventAccessData } from "../../test/accessData.js";
 import {
@@ -81,15 +82,15 @@ test("an assignment notifies the new and the previous citizen, but not the actor
   });
   expect(notifications).toEqual([
     {
-      type: "EventPositionAssigned",
+      type: NotificationKind.EventPositionAssigned,
       payload: { positionId: position.id, citizenId: first!.id },
     },
     {
-      type: "EventPositionAssigned",
+      type: NotificationKind.EventPositionAssigned,
       payload: { positionId: position.id, citizenId: second!.id },
     },
     {
-      type: "EventPositionUnassigned",
+      type: NotificationKind.EventPositionUnassigned,
       payload: {
         eventId: event.id,
         citizenId: first!.id,
@@ -98,7 +99,7 @@ test("an assignment notifies the new and the previous citizen, but not the actor
       },
     },
     {
-      type: "EventPositionUnassigned",
+      type: NotificationKind.EventPositionUnassigned,
       payload: {
         eventId: event.id,
         citizenId: second!.id,
@@ -144,7 +145,7 @@ test("a deletion notifies the citizens of the position and of its children, but 
         { citizenId: second!.id, positionName: "Pilot" },
         { citizenId: first!.id, positionName: "Co-Pilot" },
       ].map((payload) => ({
-        type: "EventPositionUnassigned",
+        type: NotificationKind.EventPositionUnassigned,
         payload: { eventId: event.id, positionId: null, ...payload },
       })),
     ),

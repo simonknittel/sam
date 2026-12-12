@@ -1,4 +1,4 @@
-import { AuditEventType } from "@sam-monorepo/domain";
+import { AuditEventType, NotificationKind } from "@sam-monorepo/domain";
 import * as z from "zod";
 import { requireCitizen, type Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
@@ -47,7 +47,7 @@ export const cancelTask = (
     ]);
 
     await triggerNotificationsAfterSave(context, [
-      { type: "TaskCancelled", payload: { taskId: task.id } },
+      { type: NotificationKind.TaskCancelled, payload: { taskId: task.id } },
     ]);
 
     return findTaskOutput(context, actor, task.id);

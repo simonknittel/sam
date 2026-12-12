@@ -6,6 +6,7 @@ import {
   AccessLevel,
   AuditEventType,
   getAccessManagers,
+  NotificationKind,
   type AccessGrant,
 } from "@sam-monorepo/domain";
 import { beforeEach, expect, test } from "vitest";
@@ -102,7 +103,7 @@ test("add skips the owner and the existing managers and notifies only the new ci
   expect(output.manager_role_ids).toEqual([role.id]);
   expect(notifications).toEqual([
     {
-      type: "EventManagerAdded",
+      type: NotificationKind.EventManagerAdded,
       payload: { eventId: event.id, citizenId: newManager.id },
     },
   ]);

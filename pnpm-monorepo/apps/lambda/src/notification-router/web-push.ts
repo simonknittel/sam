@@ -2,18 +2,23 @@ import {
   findWebPushDeliveries,
   pruneWebPushSubscriptions,
   type ApplicationContext,
+  type OnSiteNotificationDraft,
   type RejectedWebPushSubscription,
 } from "@sam-monorepo/application";
-import { WebPushPruneReason } from "@sam-monorepo/domain";
+import {
+  getNotificationContent,
+  getWebPushDeliveryOptions,
+  WebPushPruneReason,
+  WebPushUrgency,
+} from "@sam-monorepo/domain";
 import { setTimeout } from "node:timers/promises";
 import {
   sendNotification,
   setVapidDetails,
   WebPushError,
-  type RequestOptions,
+  type Urgency,
 } from "web-push";
 import { log } from "../common/logger";
-import { type Notification } from "./notification";
 import { env } from "./setup";
 import { toLoggableWebPushError } from "./toLoggableWebPushError";
 
@@ -29,6 +34,19 @@ const RATE_LIMIT_DEFAULT_DELAY_MS = 1_000;
  * the router busy until the time limit of the Lambda function.
  */
 export const WEB_PUSH_TIMEOUT_MILLISECONDS = 10_000;
+
+const MILLISECONDS_PER_SECOND = 1000;
+
+const URGENCIES = {
+  [WebPushUrgency.High]: "high",
+} as const satisfies Record<WebPushUrgency, Urgency>;
+
+/** A push service drops the push after its TTL (in seconds) */
+const getTimeToLive = (now: Date, expiresAt: Date): number =>
+  Math.max(
+    0,
+    Math.floor((expiresAt.getTime() - now.getTime()) / MILLISECONDS_PER_SECOND),
+  );
 
 /**
  * web-push gives the headers of the Node.js response, and Node.js writes all
@@ -53,13 +71,12 @@ const getRetryAfterDelayMs = (error: WebPushError) => {
 
 export const publishWebPushNotifications = async (
   context: ApplicationContext,
-  notifications: Notification[],
-  options?: RequestOptions,
+  drafts: readonly OnSiteNotificationDraft[],
 ) => {
-  const deliveries = await findWebPushDeliveries(context, notifications);
+  const deliveries = await findWebPushDeliveries(context, drafts);
 
   log.info("Sending Web Push notifications (before filter)", {
-    count: notifications.length,
+    count: drafts.length,
   });
   if (deliveries.length <= 0) return;
 
@@ -69,11 +86,13 @@ export const publishWebPushNotifications = async (
 
   const subscriptionsToRemove: RejectedWebPushSubscription[] = [];
   for (const { draft, subscription } of deliveries) {
+    const content = getNotificationContent(draft);
+    const options = getWebPushDeliveryOptions(draft, context.now());
     // The keys of `public/service-worker.js` of the app
     const payload = JSON.stringify({
-      title: `${draft.title} | SAM`,
-      body: draft.body,
-      url: draft.url,
+      title: `${content.title} | SAM`,
+      body: content.body,
+      url: content.url ?? undefined,
     });
 
     for (let attempt = 0; attempt <= RATE_LIMIT_MAX_RETRIES; attempt += 1) {
@@ -82,8 +101,8 @@ export const publishWebPushNotifications = async (
           { endpoint: subscription.endpoint, keys: subscription.keys },
           payload,
           {
-            TTL: options?.TTL ?? 60 * 60 * 24,
-            urgency: options?.urgency,
+            TTL: getTimeToLive(context.now(), options.expiresAt),
+            urgency: options.urgency ? URGENCIES[options.urgency] : undefined,
             timeout: WEB_PUSH_TIMEOUT_MILLISECONDS,
           },
         );

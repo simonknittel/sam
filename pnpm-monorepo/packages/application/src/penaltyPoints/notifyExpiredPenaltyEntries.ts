@@ -1,3 +1,4 @@
+import { NotificationKind } from "@sam-monorepo/domain";
 import type { ApplicationContext } from "../context.js";
 import {
   FREQUENT_AUTOMATIONS_INTERVAL_MILLISECONDS,
@@ -35,7 +36,7 @@ export const notifyExpiredPenaltyEntries = (
     const notificationsSent = await triggerNotificationsAfterSave(
       context,
       penaltyEntries.map((penaltyEntry) => ({
-        type: "PenaltyEntryExpired",
+        type: NotificationKind.PenaltyEntryExpired,
         payload: { penaltyEntryId: penaltyEntry.id },
       })),
     );

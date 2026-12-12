@@ -1,5 +1,5 @@
 import { EventSource } from "@sam-monorepo/database/browser";
-import { AuditEventType } from "@sam-monorepo/domain";
+import { AuditEventType, NotificationKind } from "@sam-monorepo/domain";
 import type { ApplicationContext, DiscordScheduledEvent } from "../context.js";
 import { triggerNotificationsAfterSave } from "../notifications.js";
 import { selectCancelledDiscordEvents } from "./discordEventReconciliation.js";
@@ -64,7 +64,7 @@ export const deleteCancelledDiscordEvents = async (
   const notificationsSent = await triggerNotificationsAfterSave(
     context,
     cancelledEventIds.map((eventId) => ({
-      type: "EventDeleted",
+      type: NotificationKind.EventDeleted,
       payload: { eventId, actorCitizenId: null },
     })),
   );

@@ -1,4 +1,5 @@
 import { prisma } from "@sam-monorepo/database";
+import { NotificationKind } from "@sam-monorepo/domain";
 import { beforeEach, expect, test } from "vitest";
 import {
   createTestApplicationContext,
@@ -50,7 +51,7 @@ test("requests one notification for each entry that expired since the last run",
   expect(notifications).toEqual(
     expect.arrayContaining(
       [atWindowStart, beforeNow].map((penaltyEntry) => ({
-        type: "PenaltyEntryExpired",
+        type: NotificationKind.PenaltyEntryExpired,
         payload: { penaltyEntryId: penaltyEntry.id },
       })),
     ),

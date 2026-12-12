@@ -1,5 +1,5 @@
 import { prisma } from "@sam-monorepo/database";
-import { AuditEventType } from "@sam-monorepo/domain";
+import { AuditEventType, NotificationKind } from "@sam-monorepo/domain";
 import { beforeEach, describe, expect, test } from "vitest";
 import { createTestApplicationContext } from "../../test/applicationContext.js";
 import { truncateAllTables } from "../../test/database.js";
@@ -76,7 +76,7 @@ describe("disburseRoleSalaries", () => {
     ]);
     expect(notifications).toEqual([
       {
-        type: "SilcTransactionsCreated",
+        type: NotificationKind.SilcTransactionCreated,
         payload: { transactionIds: [transactions[0]?.id] },
       },
     ]);

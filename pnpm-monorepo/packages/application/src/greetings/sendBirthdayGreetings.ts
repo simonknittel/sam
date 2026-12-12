@@ -1,4 +1,8 @@
-import { ACTIVE_CITIZEN_WHERE, AuditEventType } from "@sam-monorepo/domain";
+import {
+  ACTIVE_CITIZEN_WHERE,
+  AuditEventType,
+  NotificationKind,
+} from "@sam-monorepo/domain";
 import type { ApplicationContext } from "../context.js";
 import { withSpan } from "../withSpan.js";
 import { shouldGreetOnBirthday } from "./birthdayGreetingRule.js";
@@ -34,7 +38,7 @@ export const sendBirthdayGreetings = (
       shouldGreet: shouldGreetOnBirthday,
       markerField: GreetingMarkerField.Birthday,
       toNotification: (citizen) => ({
-        type: "BirthdayGreeting",
+        type: NotificationKind.Birthday,
         payload: { citizenId: citizen.id },
       }),
       auditType: AuditEventType.BIRTHDAY_GREETINGS_SENT,

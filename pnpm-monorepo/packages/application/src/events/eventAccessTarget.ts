@@ -3,6 +3,7 @@ import {
   AccessItemKind,
   EVENT_ACCESS,
   getAccessManagers,
+  NotificationKind,
   resolveAccess,
   type AccessCapabilities,
   type AccessGrant,
@@ -138,7 +139,7 @@ export const toEventAccessTarget = (
       return added.citizenIds
         .filter((citizenId) => citizenId !== updatedById)
         .map((citizenId) => ({
-          type: "EventManagerAdded",
+          type: NotificationKind.EventManagerAdded,
           payload: { eventId: event.id, citizenId },
         }));
     },

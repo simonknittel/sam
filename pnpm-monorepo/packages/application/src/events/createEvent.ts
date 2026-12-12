@@ -9,6 +9,7 @@ import {
   getBriefingAudience,
   isManagersOnlyAudience,
   mapEventVisibilityToGrants,
+  NotificationKind,
   toEventContainer,
   toTemplateContainer,
 } from "@sam-monorepo/domain";
@@ -328,7 +329,7 @@ export const createEvent = (
 
     await triggerNotificationsAfterSave(context, [
       {
-        type: "EventCreated",
+        type: NotificationKind.EventCreated,
         payload: { eventId: createdEvent.id, actorCitizenId: citizenId },
       },
     ]);

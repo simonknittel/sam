@@ -4,6 +4,7 @@ import {
   AccessGranteeKind,
   AccessItemKind,
   AccessLevel,
+  NotificationKind,
 } from "@sam-monorepo/domain";
 import { beforeEach, expect, test } from "vitest";
 import { createAccessGrants, eventAccessData } from "../../test/accessData.js";
@@ -55,11 +56,13 @@ test("a new start sends rescheduled, the other changes send updated", async () =
 
   expect(
     await update({ start_time: hoursFromNow(2), end_time: hoursFromNow(4) }),
-  ).toEqual(["EventRescheduled"]);
-  expect(await update({ end_time: hoursFromNow(5) })).toEqual(["EventUpdated"]);
+  ).toEqual([NotificationKind.EventRescheduled]);
+  expect(await update({ end_time: hoursFromNow(5) })).toEqual([
+    NotificationKind.EventUpdated,
+  ]);
   expect(await update({ start_time: hoursFromNow(1), name: "Neu" })).toEqual([
-    "EventRescheduled",
-    "EventUpdated",
+    NotificationKind.EventRescheduled,
+    NotificationKind.EventUpdated,
   ]);
 });
 

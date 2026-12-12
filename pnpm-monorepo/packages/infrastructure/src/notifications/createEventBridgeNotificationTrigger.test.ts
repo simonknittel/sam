@@ -1,3 +1,4 @@
+import { NotificationKind } from "@sam-monorepo/domain";
 import { expect, test, vi } from "vitest";
 import type { EmitEvents } from "../eventbridge/createEventBridgeEmitter.js";
 import { createEventBridgeNotificationTrigger } from "./createEventBridgeNotificationTrigger.js";
@@ -19,7 +20,12 @@ test("a deferred send logs a failure instead of giving it to the caller", async 
   });
 
   await expect(
-    notifications.trigger([{ type: "TaskDeleted", payload: { taskId: "1" } }]),
+    notifications.trigger([
+      {
+        type: NotificationKind.TaskDeleted,
+        payload: { taskId: "clhaw95yi0000jr08ybuvy137" },
+      },
+    ]),
   ).resolves.toBeUndefined();
   expect(emitEvents).not.toHaveBeenCalled();
 
@@ -28,6 +34,6 @@ test("a deferred send logs a failure instead of giving it to the caller", async 
   expect(emitEvents).toHaveBeenCalledOnce();
   expect(log.error).toHaveBeenCalledExactlyOnceWith(
     "Failed to trigger notifications after the response",
-    { types: ["TaskDeleted"], error: failure },
+    { types: [NotificationKind.TaskDeleted], error: failure },
   );
 });

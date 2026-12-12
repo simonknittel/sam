@@ -13,8 +13,8 @@ export interface NewSilcTransaction {
 }
 
 /**
- * After the commit, send the notification `SilcTransactionsCreated` with the
- * returned ids.
+ * After the commit, send the notification
+ * `NotificationKind.SilcTransactionCreated` with the returned ids.
  *
  * A caller that does more in the same transaction takes the ledger lock first
  * itself, before its other statements.

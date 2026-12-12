@@ -1,4 +1,4 @@
-import { AuditEventType } from "@sam-monorepo/domain";
+import { AuditEventType, NotificationKind } from "@sam-monorepo/domain";
 import * as z from "zod";
 import type { Actor } from "../actor.js";
 import type { ApplicationContext, Notification } from "../context.js";
@@ -73,7 +73,7 @@ export const deleteEventPosition = (
     )
       .filter(({ citizenId }) => citizenId !== actor.citizen?.id)
       .map(({ citizenId, positionName }): Notification => ({
-        type: "EventPositionUnassigned",
+        type: NotificationKind.EventPositionUnassigned,
         payload: {
           eventId: event.id,
           citizenId,

@@ -2,6 +2,7 @@ import {
   ACTIVE_CITIZEN_WHERE,
   AuditEventType,
   getLocalDate,
+  NotificationKind,
   ORGANIZATION_TIMEZONE,
 } from "@sam-monorepo/domain";
 import type { ApplicationContext } from "../context.js";
@@ -33,7 +34,7 @@ export const sendNewYearGreetings = (
       shouldGreet: shouldGreetForNewYear,
       markerField: GreetingMarkerField.NewYear,
       toNotification: (citizen, now) => ({
-        type: "NewYearGreeting",
+        type: NotificationKind.NewYear,
         payload: {
           citizenId: citizen.id,
           // Saves the router from resolving the time zone a second time

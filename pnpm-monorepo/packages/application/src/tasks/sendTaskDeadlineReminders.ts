@@ -1,3 +1,4 @@
+import { NotificationKind } from "@sam-monorepo/domain";
 import type { ApplicationContext } from "../context.js";
 import { getRunWindow } from "../frequentAutomations.js";
 import { triggerNotificationsAfterSave } from "../notifications.js";
@@ -40,7 +41,7 @@ export const sendTaskDeadlineReminders = (
     const notificationsSent = await triggerNotificationsAfterSave(
       context,
       tasks.map((task) => ({
-        type: "TaskDeadlineReminder",
+        type: NotificationKind.TaskDeadlineReminder,
         payload: { taskId: task.id },
       })),
     );

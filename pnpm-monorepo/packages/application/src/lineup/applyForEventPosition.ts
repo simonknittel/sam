@@ -1,4 +1,4 @@
-import { AuditEventType } from "@sam-monorepo/domain";
+import { AuditEventType, NotificationKind } from "@sam-monorepo/domain";
 import * as z from "zod";
 import { requireCitizen, type Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
@@ -111,7 +111,7 @@ export const applyForEventPosition = (
     if (application)
       await triggerNotificationsAfterSave(context, [
         {
-          type: "EventPositionApplicationCreated",
+          type: NotificationKind.EventPositionApplicationCreated,
           payload: { applicationId: application.id },
         },
       ]);

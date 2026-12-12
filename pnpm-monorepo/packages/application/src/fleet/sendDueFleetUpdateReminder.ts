@@ -82,6 +82,9 @@ export const sendDueFleetUpdateReminder = (
     if (!recipient) return;
 
     await triggerNotificationsAfterSave(context, [
-      { type: "FleetUpdateReminder", payload: { citizenId: input.citizenId } },
+      {
+        type: NotificationKind.FleetUpdateReminder,
+        payload: { citizenId: input.citizenId },
+      },
     ]);
   });

@@ -1,4 +1,4 @@
-import { AuditEventType } from "@sam-monorepo/domain";
+import { AuditEventType, NotificationKind } from "@sam-monorepo/domain";
 import * as z from "zod";
 import { requireCitizen, requirePermission, type Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
@@ -55,7 +55,7 @@ export const deleteTask = (
     ]);
 
     await triggerNotificationsAfterSave(context, [
-      { type: "TaskDeleted", payload: { taskId: task.id } },
+      { type: NotificationKind.TaskDeleted, payload: { taskId: task.id } },
     ]);
 
     return { task_id: task.id };

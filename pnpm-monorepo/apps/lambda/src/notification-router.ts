@@ -4,10 +4,8 @@ import type { SQSBatchItemFailure, SQSHandler } from "aws-lambda";
 import { createApplicationContext } from "./common/createApplicationContext";
 import { isRequestProcessed, setRequestProcessed } from "./common/dynamodb";
 import { log } from "./common/logger";
-import {
-  bodySchema,
-  notificationRouterHandler,
-} from "./notification-router/handler";
+import { routeNotification } from "./notification-router/handler";
+import { parseRouterRequest } from "./notification-router/routerRequest";
 
 const context = createApplicationContext({
   source: "notification-router",
@@ -24,13 +22,16 @@ export const handler: SQSHandler = async (event) => {
   });
   for (const record of event.Records) {
     try {
-      const body = bodySchema.parse(JSON.parse(record.body));
+      const { requestId, trigger } = parseRouterRequest(
+        JSON.parse(record.body),
+      );
 
-      if (await isRequestProcessed(body.requestId)) continue;
+      if (await isRequestProcessed(requestId)) continue;
 
-      await notificationRouterHandler(context, body);
+      log.info("Routing notification", { type: trigger.type, requestId });
+      await routeNotification(context, trigger);
 
-      await setRequestProcessed(body.requestId);
+      await setRequestProcessed(requestId);
     } catch (error) {
       log.error("An error occurred while processing an SQS message", {
         error,

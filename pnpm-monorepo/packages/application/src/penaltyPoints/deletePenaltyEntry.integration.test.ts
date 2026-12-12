@@ -1,4 +1,5 @@
 import { prisma } from "@sam-monorepo/database";
+import { NotificationKind } from "@sam-monorepo/domain";
 import { beforeEach, expect, test } from "vitest";
 import {
   createTestActor,
@@ -55,7 +56,7 @@ test("notifies the citizen only about the deletion of an entry that still counte
 
   expect(notifications).toEqual(
     [neverExpires, expiresNow].map((penaltyEntry) => ({
-      type: "PenaltyEntryDeleted",
+      type: NotificationKind.PenaltyEntryDeleted,
       payload: { penaltyEntryId: penaltyEntry.id },
     })),
   );

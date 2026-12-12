@@ -1,4 +1,5 @@
 import { prisma } from "@sam-monorepo/database";
+import { NotificationKind } from "@sam-monorepo/domain";
 import { beforeEach, expect, test } from "vitest";
 import { createTestApplicationContext } from "../../test/applicationContext.js";
 import { createCitizenWithPermissions } from "../../test/citizensWithPermissions.js";
@@ -60,7 +61,10 @@ test("requests the reminder when the ships did not change for 4 months", async (
   await createShip(citizen.id, FIVE_MONTHS_AGO);
 
   expect(await sendReminder(citizen.id)).toEqual([
-    { type: "FleetUpdateReminder", payload: { citizenId: citizen.id } },
+    {
+      type: NotificationKind.FleetUpdateReminder,
+      payload: { citizenId: citizen.id },
+    },
   ]);
 });
 

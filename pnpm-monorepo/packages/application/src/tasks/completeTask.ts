@@ -4,6 +4,7 @@ import {
   AuditEventType,
   createSilcTransactionsInTransaction,
   lockSilcLedger,
+  NotificationKind,
   TASK_MAX_CITIZENS,
   type NewSilcTransaction,
 } from "@sam-monorepo/domain";
@@ -230,7 +231,7 @@ export const completeTask = (
       announceSilcTransactions(context, completion.silcTransactionIds),
       triggerNotificationsAfterSave(context, [
         {
-          type: "TaskCompleted",
+          type: NotificationKind.TaskCompleted,
           payload: { taskId: task.id, taskCompletionId: completion.id },
         },
       ]),

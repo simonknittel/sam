@@ -3,6 +3,7 @@ import type { Citizen, Event, Prisma } from "@sam-monorepo/database/client";
 import {
   AuditEventType,
   EventApplicationAnswer,
+  NotificationKind,
   type AuditEventInput,
 } from "@sam-monorepo/domain";
 import type { ApplicationContext, Notification } from "../context.js";
@@ -225,7 +226,7 @@ export const buildApplicationAnsweredNotifications = (
   applications
     .filter((application) => application.citizenId !== actorCitizenId)
     .map((application) => ({
-      type: "EventApplicationAnswered",
+      type: NotificationKind.EventApplicationAnswered,
       payload: {
         eventId,
         citizenId: application.citizenId,

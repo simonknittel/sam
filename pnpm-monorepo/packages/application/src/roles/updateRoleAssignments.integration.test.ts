@@ -1,5 +1,5 @@
 import { prisma } from "@sam-monorepo/database";
-import { AuditEventType } from "@sam-monorepo/domain";
+import { AuditEventType, NotificationKind } from "@sam-monorepo/domain";
 import { beforeEach, expect, test } from "vitest";
 import {
   createTestActor,
@@ -37,7 +37,7 @@ test("notifies the citizen about each added role, but not the actor about a role
 
   expect(notifications).toEqual([
     {
-      type: "RoleAdded",
+      type: NotificationKind.RoleAdded,
       payload: { citizenId: member.id, roleId: role.id },
     },
   ]);

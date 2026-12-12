@@ -4,6 +4,7 @@ import {
   MANUAL_NOTIFICATION_MAX_RECEIVER_CITIZENS,
   MANUAL_NOTIFICATION_MAX_RECEIVER_ROLES,
   MANUAL_NOTIFICATION_TITLE_MAX_LENGTH,
+  NotificationKind,
 } from "@sam-monorepo/domain";
 import * as z from "zod";
 import { requireCitizen, requirePermission, type Actor } from "../actor.js";
@@ -117,7 +118,7 @@ export const createManualNotification = (
 
     await triggerNotificationsAfterSave(context, [
       {
-        type: "ManualNotificationCreated",
+        type: NotificationKind.ManualNotification,
         payload: { manualNotificationId: notification.id },
       },
     ]);

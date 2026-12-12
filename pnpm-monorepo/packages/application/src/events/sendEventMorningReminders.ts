@@ -1,6 +1,7 @@
 import {
   addDaysToLocalDate,
   getLocalDate,
+  NotificationKind,
   ORGANIZATION_TIMEZONE,
 } from "@sam-monorepo/domain";
 import type { ApplicationContext } from "../context.js";
@@ -55,7 +56,7 @@ export const sendEventMorningReminders = (
     const notificationsSent = await triggerNotificationsAfterSave(
       context,
       events.map((event) => ({
-        type: "EventMorningReminder",
+        type: NotificationKind.EventMorningReminder,
         payload: { eventId: event.id },
       })),
     );

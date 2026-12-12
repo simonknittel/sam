@@ -1,5 +1,6 @@
 import { prisma } from "@sam-monorepo/database";
 import { EventSource } from "@sam-monorepo/database/client";
+import { NotificationKind } from "@sam-monorepo/domain";
 import { beforeEach, expect, test } from "vitest";
 import { createTestApplicationContext } from "../../test/applicationContext.js";
 import { truncateAllTables } from "../../test/database.js";
@@ -84,7 +85,7 @@ test("the run at 07:30 requests one reminder for each event of the participants 
   expect(notifications).toEqual(
     expect.arrayContaining(
       [atWindowStart, inTheEvening, atWindowEnd].map((event) => ({
-        type: "EventMorningReminder",
+        type: NotificationKind.EventMorningReminder,
         payload: { eventId: event.id },
       })),
     ),

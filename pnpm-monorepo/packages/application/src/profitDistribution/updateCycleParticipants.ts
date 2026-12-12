@@ -1,6 +1,7 @@
 import {
   AuditEventType,
   CyclePhase,
+  NotificationKind,
   getCurrentPhase,
 } from "@sam-monorepo/domain";
 import * as z from "zod";
@@ -160,7 +161,7 @@ export const updateCycleParticipants = (
 
     await triggerNotificationsAfterSave(context, [
       {
-        type: "ProfitDistributionPayoutDisbursed",
+        type: NotificationKind.SincomePayoutDisbursed,
         payload: { cycleId: cycle.id, changes: changesOfPayload },
       },
     ]);

@@ -5,7 +5,11 @@ import {
   EventSource,
   WikiPageNamespace,
 } from "@sam-monorepo/database/client";
-import { AuditEventType, BriefingAudienceKind } from "@sam-monorepo/domain";
+import {
+  AuditEventType,
+  BriefingAudienceKind,
+  NotificationKind,
+} from "@sam-monorepo/domain";
 import { beforeEach, expect, test } from "vitest";
 import {
   briefingPageAccessData,
@@ -164,11 +168,11 @@ test("the owner of an app event reads a briefing for managers, a participant a b
   expect(notifications).toEqual(
     expect.arrayContaining([
       {
-        type: "WikiCitizenMentioned",
+        type: NotificationKind.WikiCitizenMentioned,
         payload: { mentionId: ownerMention.id },
       },
       {
-        type: "WikiCitizenMentioned",
+        type: NotificationKind.WikiCitizenMentioned,
         payload: { mentionId: participantMention.id },
       },
     ]),
@@ -294,7 +298,7 @@ test("a mention on a briefing of a deleted event or of an event that the citizen
   });
   expect(notifications).toEqual([
     {
-      type: "WikiCitizenMentioned",
+      type: NotificationKind.WikiCitizenMentioned,
       payload: { mentionId: eventManageMention.id },
     },
   ]);

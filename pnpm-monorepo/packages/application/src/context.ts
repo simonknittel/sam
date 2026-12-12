@@ -7,6 +7,7 @@ import {
   type GuildScheduledEventChange,
   type GuildScheduledEventContent,
   type GuildScheduledEventTarget,
+  type NotificationTrigger,
 } from "@sam-monorepo/domain";
 import type { JWK, JWTVerifyGetKey } from "jose";
 import type { KeyObject } from "node:crypto";
@@ -24,16 +25,13 @@ export * from "./ports/images.js";
 export * from "./ports/storage.js";
 
 /**
- * The compiler does not check the type and the payload: they must agree with
- * `bodySchema` of the notification router. Else the event goes to the
- * dead-letter queue, and nobody gets the notification. An id in the payload
- * needs `z.cuid()` or `z.cuid2()` there, like `@default(cuid())` or
+ * A trigger of the notification router: the type is the kind of the
+ * notification, and the payload agrees with the trigger schema of its
+ * definition (`NOTIFICATION_DEFINITIONS` of the domain package). An id in the
+ * payload needs `z.cuid()` or `z.cuid2()` there, like `@default(cuid())` or
  * `@default(cuid(2))` of its model.
  */
-export interface Notification {
-  readonly type: string;
-  readonly payload: unknown;
-}
+export type Notification = NotificationTrigger;
 
 export type LogArguments = Record<string, unknown>;
 

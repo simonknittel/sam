@@ -1,4 +1,4 @@
-import { AuditEventType } from "@sam-monorepo/domain";
+import { AuditEventType, NotificationKind } from "@sam-monorepo/domain";
 import * as z from "zod";
 import { requireCitizen, requirePermission, type Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
@@ -86,7 +86,10 @@ export const createPenaltyEntry = (
 
     if (entry.citizen.id !== author.id)
       await triggerNotificationsAfterSave(context, [
-        { type: "PenaltyEntryCreated", payload: { penaltyEntryId: entry.id } },
+        {
+          type: NotificationKind.PenaltyEntryCreated,
+          payload: { penaltyEntryId: entry.id },
+        },
       ]);
 
     return toPenaltyEntryOutput(entry);

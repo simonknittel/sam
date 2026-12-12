@@ -1,6 +1,9 @@
 import { prisma } from "@sam-monorepo/database";
 import { EventSource } from "@sam-monorepo/database/client";
-import { EventParticipationChange } from "@sam-monorepo/domain";
+import {
+  EventParticipationChange,
+  NotificationKind,
+} from "@sam-monorepo/domain";
 import { beforeEach, expect, test } from "vitest";
 import { eventAccessData } from "../../test/accessData.js";
 import {
@@ -82,7 +85,7 @@ test("a new sign-up notifies the organizers from 24 hours before the start, a co
   expect(earlyOutput.is_participating).toBe(true);
   expect(notifications).toEqual([
     {
-      type: "EventParticipationChanged",
+      type: NotificationKind.EventParticipationChanged,
       payload: {
         eventId: lateEvent.id,
         citizenId: citizen.id,
@@ -118,7 +121,7 @@ test("an own cancellation notifies about the vacated positions at each time, abo
 
   expect(notifications).toEqual([
     {
-      type: "EventPositionVacated",
+      type: NotificationKind.EventPositionVacated,
       payload: {
         eventId: earlyEvent.id,
         citizenId: gunner!.citizen.id,
@@ -126,7 +129,7 @@ test("an own cancellation notifies about the vacated positions at each time, abo
       },
     },
     {
-      type: "EventPositionVacated",
+      type: NotificationKind.EventPositionVacated,
       payload: {
         eventId: lateEvent.id,
         citizenId: gunner!.citizen.id,
@@ -134,7 +137,7 @@ test("an own cancellation notifies about the vacated positions at each time, abo
       },
     },
     {
-      type: "EventParticipationChanged",
+      type: NotificationKind.EventParticipationChanged,
       payload: {
         eventId: lateEvent.id,
         citizenId: scout!.citizen.id,
@@ -161,7 +164,7 @@ test("a new application notifies the organizers, a repeated one does not", async
   expect(output.id).toBe(position.id);
   expect(notifications).toEqual([
     {
-      type: "EventPositionApplicationCreated",
+      type: NotificationKind.EventPositionApplicationCreated,
       payload: { applicationId: application.id },
     },
   ]);

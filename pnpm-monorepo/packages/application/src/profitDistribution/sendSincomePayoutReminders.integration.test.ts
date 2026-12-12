@@ -1,4 +1,5 @@
 import { prisma } from "@sam-monorepo/database";
+import { NotificationKind } from "@sam-monorepo/domain";
 import { beforeEach, expect, test } from "vitest";
 import { createTestApplicationContext } from "../../test/applicationContext.js";
 import { truncateAllTables } from "../../test/database.js";
@@ -51,7 +52,7 @@ test("the run at 07:30 requests one reminder for each cycle in the payout phase 
   });
   expect(notifications).toEqual([
     {
-      type: "ProfitDistributionPayoutReminder",
+      type: NotificationKind.SincomePayoutReminder,
       payload: { cycleId: endsToday.id },
     },
   ]);

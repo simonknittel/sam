@@ -2,6 +2,7 @@ import {
   AuditEventType,
   CYCLE_PHASE_WHERE,
   CyclePhase,
+  NotificationKind,
 } from "@sam-monorepo/domain";
 import * as z from "zod";
 import { requireCitizen, requirePermission, type Actor } from "../actor.js";
@@ -64,7 +65,7 @@ export const startPayout = (
 
     await triggerNotificationsAfterSave(context, [
       {
-        type: "ProfitDistributionPayoutStarted",
+        type: NotificationKind.SincomePayoutStarted,
         payload: { cycleId: input.cycle_id },
       },
     ]);

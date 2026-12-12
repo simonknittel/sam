@@ -6,6 +6,7 @@ import {
 import {
   AuditEventType,
   EventApplicationAnswer,
+  NotificationKind,
   type AuditEventInput,
 } from "@sam-monorepo/domain";
 import * as z from "zod";
@@ -556,13 +557,13 @@ export const updateEvent = (
     ];
     if (changesLineupEnabled && input.lineup_enabled)
       notifications.push({
-        type: "EventLineupEnabled",
+        type: NotificationKind.EventLineupEnabled,
         payload: { eventId: event.id, actorCitizenId: citizenId },
       });
     for (const cancelledCitizenId of clearedParticipation.cancelledCitizenIds)
       if (cancelledCitizenId !== citizenId)
         notifications.push({
-          type: "EventParticipationRemoved",
+          type: NotificationKind.EventParticipationRemoved,
           payload: {
             eventId: event.id,
             citizenId: cancelledCitizenId,

@@ -1,5 +1,6 @@
 import {
   AuditEventType,
+  NotificationKind,
   WIKI_REPORT_TEXT_MAXIMUM_LENGTH,
   decodeUploadFileName,
 } from "@sam-monorepo/domain";
@@ -101,7 +102,10 @@ export const createWikiPageReport = (
     ]);
 
     await triggerNotificationsAfterSave(context, [
-      { type: "WikiPageReported", payload: { reportId: report.id } },
+      {
+        type: NotificationKind.WikiPageReported,
+        payload: { reportId: report.id },
+      },
     ]);
 
     return { report_id: report.id };

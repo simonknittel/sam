@@ -1,4 +1,8 @@
-import { ACTIVE_CITIZEN_WHERE, AuditEventType } from "@sam-monorepo/domain";
+import {
+  ACTIVE_CITIZEN_WHERE,
+  AuditEventType,
+  NotificationKind,
+} from "@sam-monorepo/domain";
 import * as z from "zod";
 import type { Actor } from "../actor.js";
 import type { ApplicationContext, Notification } from "../context.js";
@@ -95,13 +99,13 @@ const buildAssignmentNotifications = (
 
   if (assignedCitizenId !== null && assignedCitizenId !== ownCitizenId)
     notifications.push({
-      type: "EventPositionAssigned",
+      type: NotificationKind.EventPositionAssigned,
       payload: { positionId: position.id, citizenId: assignedCitizenId },
     });
 
   if (position.citizenId !== null && position.citizenId !== ownCitizenId)
     notifications.push({
-      type: "EventPositionUnassigned",
+      type: NotificationKind.EventPositionUnassigned,
       payload: {
         eventId,
         citizenId: position.citizenId,

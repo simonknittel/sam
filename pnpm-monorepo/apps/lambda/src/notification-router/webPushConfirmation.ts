@@ -3,23 +3,20 @@ import {
   pruneWebPushSubscriptions,
   type ApplicationContext,
 } from "@sam-monorepo/application";
-import { type WebPushSubscription } from "@sam-monorepo/database";
-import { WebPushPruneReason } from "@sam-monorepo/domain";
-import { sendNotification, setVapidDetails, WebPushError } from "web-push";
-import { log } from "../../common/logger";
-import { env } from "../setup";
-import { toLoggableWebPushError } from "../toLoggableWebPushError";
-import { WEB_PUSH_TIMEOUT_MILLISECONDS } from "../web-push";
+import {
+  WebPushPruneReason,
+  type webPushConfirmationTriggerSchema,
+} from "@sam-monorepo/domain";
+import { sendNotification, WebPushError } from "web-push";
+import type * as z from "zod";
+import { log } from "../common/logger";
+import { toLoggableWebPushError } from "./toLoggableWebPushError";
+// Sets the VAPID details of web-push
+import { WEB_PUSH_TIMEOUT_MILLISECONDS } from "./web-push";
 
-setVapidDetails(env.BASE_URL, env.PUBLIC_VAPID_KEY, env.PRIVATE_VAPID_KEY);
-
-interface Payload {
-  subscriptionId: WebPushSubscription["id"];
-}
-
-export const WebPushSubscribedHandler = async (
+export const sendWebPushConfirmation = async (
   context: ApplicationContext,
-  payload: Payload,
+  payload: z.output<typeof webPushConfirmationTriggerSchema>,
 ) => {
   const subscription = await findWebPushSubscription(context, {
     subscriptionId: payload.subscriptionId,

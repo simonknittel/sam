@@ -4,6 +4,7 @@ import {
   getBriefingAudience,
   isBriefingAudienceAvailable,
   isManagersOnlyAudience,
+  NotificationKind,
 } from "@sam-monorepo/domain";
 import * as z from "zod";
 import { requireCitizen, type Actor } from "../actor.js";
@@ -79,7 +80,7 @@ export const announceEventBriefingUpdate = (
 
     await triggerNotificationsAfterSave(context, [
       {
-        type: "EventBriefingUpdated",
+        type: NotificationKind.EventBriefingUpdated,
         payload: { eventId: scope.event.id, actorCitizenId: citizen.id },
       },
     ]);

@@ -1,4 +1,4 @@
-import { ACTIVE_CITIZEN_WHERE } from "@sam-monorepo/domain";
+import { ACTIVE_CITIZEN_WHERE, NotificationKind } from "@sam-monorepo/domain";
 import type { ApplicationContext } from "../context.js";
 import { triggerNotificationsAfterSave } from "../notifications.js";
 
@@ -24,8 +24,8 @@ export const announceSilcTransactions = async (
 
   return triggerNotificationsAfterSave(context, [
     {
-      type: "SilcTransactionsCreated",
-      payload: { transactionIds },
+      type: NotificationKind.SilcTransactionCreated,
+      payload: { transactionIds: [...transactionIds] },
     },
   ]);
 };

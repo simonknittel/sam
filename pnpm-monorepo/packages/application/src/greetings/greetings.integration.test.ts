@@ -1,5 +1,5 @@
 import { prisma } from "@sam-monorepo/database";
-import { AuditEventType } from "@sam-monorepo/domain";
+import { AuditEventType, NotificationKind } from "@sam-monorepo/domain";
 import { beforeEach, expect, test } from "vitest";
 import { createTestApplicationContext } from "../../test/applicationContext.js";
 import {
@@ -55,7 +55,7 @@ test("greets a citizen once on the birthday in their own time zone", async () =>
     notificationsSent: true,
   });
   expect(notifications).toEqual([
-    { type: "BirthdayGreeting", payload: { citizenId: celebrant.id } },
+    { type: NotificationKind.Birthday, payload: { citizenId: celebrant.id } },
   ]);
   expect(auditEvents).toEqual([
     {
@@ -111,7 +111,7 @@ test("greets a cleared citizen without a time zone at the start of January 1 in 
   });
   expect(notifications).toEqual([
     {
-      type: "NewYearGreeting",
+      type: NotificationKind.NewYear,
       payload: { citizenId: citizen.id, year: 2027 },
     },
   ]);

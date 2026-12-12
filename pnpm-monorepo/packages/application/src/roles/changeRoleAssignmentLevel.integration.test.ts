@@ -1,5 +1,5 @@
 import { prisma } from "@sam-monorepo/database";
-import { AuditEventType } from "@sam-monorepo/domain";
+import { AuditEventType, NotificationKind } from "@sam-monorepo/domain";
 import { beforeEach, expect, test } from "vitest";
 import {
   TEST_NOW,
@@ -130,7 +130,7 @@ test("notifies the citizen only when the level rose and the citizen is not the a
 
   expect(notifications).toEqual([
     {
-      type: "RoleLevelIncreased",
+      type: NotificationKind.RoleLevelIncreased,
       payload: { citizenId: input.citizen_id, roleId: input.role_id },
     },
   ]);

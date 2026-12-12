@@ -3,6 +3,7 @@ import {
   AuditEventType,
   isAllowedWebPushEndpointUrl,
   USER_AGENT_MAXIMUM_LENGTH,
+  WEB_PUSH_CONFIRMATION_TRIGGER,
 } from "@sam-monorepo/domain";
 import * as z from "zod";
 import { requireCitizen, type Actor } from "../actor.js";
@@ -140,7 +141,7 @@ export const subscribeWebPush = (
      */
     await triggerNotificationsAfterSave(context, [
       {
-        type: "WebPushSubscribed",
+        type: WEB_PUSH_CONFIRMATION_TRIGGER,
         payload: {
           subscriptionId,
         },

@@ -5,6 +5,7 @@ import {
   AuditEventType,
   buildBriefingRootPageSeed,
   mapEventVisibilityToGrants,
+  NotificationKind,
 } from "@sam-monorepo/domain";
 import { replaceAccessGrantsInTransaction } from "../access/accessGrantWrites.js";
 import { lockAccessItem } from "../access/accessItemLock.js";
@@ -174,7 +175,7 @@ const importDiscordEvent = async (
 
   const notificationsSent = await triggerNotificationsAfterSave(context, [
     {
-      type: "EventCreated",
+      type: NotificationKind.EventCreated,
       payload: { eventId: event.id, actorCitizenId: null },
     },
   ]);

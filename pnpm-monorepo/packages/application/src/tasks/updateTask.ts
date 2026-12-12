@@ -1,6 +1,10 @@
 import { TaskRewardType, TaskVisibility } from "@sam-monorepo/database/browser";
 import type { Prisma } from "@sam-monorepo/database/client";
-import { AuditEventType, type AuditEventInput } from "@sam-monorepo/domain";
+import {
+  AuditEventType,
+  NotificationKind,
+  type AuditEventInput,
+} from "@sam-monorepo/domain";
 import * as z from "zod";
 import { requireCitizen, type Actor } from "../actor.js";
 import type { ApplicationContext, Notification } from "../context.js";
@@ -246,7 +250,10 @@ const getTaskChanges = (
         data: { taskId },
         createdById: actor.userId,
       },
-      notification: { type: "TaskAssignmentUpdated", payload: { taskId } },
+      notification: {
+        type: NotificationKind.TaskAssignmentUpdated,
+        payload: { taskId },
+      },
     });
 
   return changes;

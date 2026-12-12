@@ -3,13 +3,14 @@ import {
   AccessItemKind,
   BriefingAudienceKind,
   BriefingTier,
-  MANAGERS_AUDIENCE,
   getBriefingAudience,
   getEffectiveBriefingAudience,
   isBriefingAudienceAvailable,
   isBriefingAudienceWithin,
   isEventWikiRootPage,
   isManagersOnlyAudience,
+  MANAGERS_AUDIENCE,
+  NotificationKind,
   toBriefingPageAccessFields,
   type BriefingAudience,
 } from "@sam-monorepo/domain";
@@ -19,8 +20,8 @@ import type { ApplicationContext } from "../context.js";
 import {
   ConflictError,
   NotFoundError,
-  ValidationError,
   rethrowRecordNotFound,
+  ValidationError,
 } from "../errors.js";
 import { triggerNotificationsAfterSave } from "../notifications.js";
 import type {
@@ -236,7 +237,7 @@ export const writeBriefingPageAccess = async (
   if (event && publishedBriefing)
     await triggerNotificationsAfterSave(context, [
       {
-        type: "EventBriefingPublished",
+        type: NotificationKind.EventBriefingPublished,
         payload: { eventId: event.id, actorCitizenId: updatedById },
       },
     ]);

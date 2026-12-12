@@ -2,6 +2,7 @@ import type { Event } from "@sam-monorepo/database/client";
 import {
   EventInvitationAnswer,
   EventParticipationChange,
+  NotificationKind,
 } from "@sam-monorepo/domain";
 import type { Notification } from "../context.js";
 import { buildInvitationAnsweredNotification } from "./eventInvitations.js";
@@ -26,7 +27,7 @@ export const buildSignUpNotifications = (
 ): Notification[] =>
   isInNoticePeriod(event, now)
     ? citizenIds.map((citizenId) => ({
-        type: "EventParticipationChanged",
+        type: NotificationKind.EventParticipationChanged,
         payload: {
           eventId: event.id,
           citizenId,
@@ -73,11 +74,11 @@ export const buildCancellationNotifications = (
       if (vacatedPositionNames.length > 0)
         return [
           {
-            type: "EventPositionVacated",
+            type: NotificationKind.EventPositionVacated,
             payload: {
               eventId: event.id,
               citizenId,
-              positionNames: vacatedPositionNames,
+              positionNames: [...vacatedPositionNames],
             },
           },
         ];
@@ -86,7 +87,7 @@ export const buildCancellationNotifications = (
 
       return [
         {
-          type: "EventParticipationChanged",
+          type: NotificationKind.EventParticipationChanged,
           payload: {
             eventId: event.id,
             citizenId,

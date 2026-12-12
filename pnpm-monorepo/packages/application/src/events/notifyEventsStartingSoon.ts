@@ -1,3 +1,4 @@
+import { NotificationKind } from "@sam-monorepo/domain";
 import type { ApplicationContext } from "../context.js";
 import { FREQUENT_AUTOMATIONS_INTERVAL_MILLISECONDS } from "../frequentAutomations.js";
 import { triggerNotificationsAfterSave } from "../notifications.js";
@@ -32,7 +33,7 @@ export const notifyEventsStartingSoon = (
     const notificationsSent = await triggerNotificationsAfterSave(
       context,
       events.map((event) => ({
-        type: "EventStarting",
+        type: NotificationKind.EventStarting,
         payload: { eventId: event.id },
       })),
     );

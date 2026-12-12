@@ -1,8 +1,8 @@
 import { RoleAssignmentChangeType } from "@sam-monorepo/database/browser";
-import { AuditEventType } from "@sam-monorepo/domain";
+import { AuditEventType, NotificationKind } from "@sam-monorepo/domain";
 import * as z from "zod";
 import { requireCitizen, type Actor } from "../actor.js";
-import type { ApplicationContext } from "../context.js";
+import type { ApplicationContext, Notification } from "../context.js";
 import { ConflictError, NotFoundError } from "../errors.js";
 import { triggerNotificationsAfterSave } from "../notifications.js";
 import { idSchema } from "../pagination.js";
@@ -132,13 +132,13 @@ export const updateRoleAssignments = (
       ]);
     }
 
-    const notifications =
+    const notifications: Notification[] =
       input.citizen_id === actorCitizen.id
         ? []
         : changes
             .filter((change) => change.enabled)
             .map((change) => ({
-              type: "RoleAdded",
+              type: NotificationKind.RoleAdded,
               payload: { citizenId: input.citizen_id, roleId: change.role_id },
             }));
 

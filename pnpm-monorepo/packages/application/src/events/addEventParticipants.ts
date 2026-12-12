@@ -2,6 +2,7 @@ import { EventActivityType, EventSource } from "@sam-monorepo/database/browser";
 import {
   AuditEventType,
   EVENT_MAX_CITIZENS_PER_REQUEST,
+  NotificationKind,
 } from "@sam-monorepo/domain";
 import * as z from "zod";
 import { requirePermission, type Actor } from "../actor.js";
@@ -173,7 +174,7 @@ export const addEventParticipants = (
       addedCitizenIds
         .filter((citizenId) => citizenId !== managerId)
         .map((citizenId) => ({
-          type: "EventParticipationAdded",
+          type: NotificationKind.EventParticipationAdded,
           payload: {
             eventId: event.id,
             citizenId,

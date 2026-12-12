@@ -4,6 +4,7 @@ import {
   AccessItemKind,
   addAccessManagers,
   AuditEventType,
+  NotificationKind,
   TASK_ACCESS,
   toAuditAccessGrants,
   type AccessGrant,
@@ -288,7 +289,7 @@ export const createTask = (
     await context.audit.create(auditEvents);
 
     await triggerNotificationsAfterSave(context, [
-      { type: "TaskCreated", payload: { taskIds } },
+      { type: NotificationKind.TaskCreated, payload: { taskIds } },
     ]);
 
     const [firstTaskId] = taskIds;

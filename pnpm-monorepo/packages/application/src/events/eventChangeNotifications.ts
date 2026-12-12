@@ -1,3 +1,4 @@
+import { NotificationKind } from "@sam-monorepo/domain";
 import type { Notification } from "../context.js";
 
 export interface EventContentChanges {
@@ -18,9 +19,19 @@ export const buildEventChangeNotifications = (
   changes: EventContentChanges,
 ): Notification[] => [
   ...(changes.startTime
-    ? [{ type: "EventRescheduled", payload: { eventId, actorCitizenId } }]
+    ? [
+        {
+          type: NotificationKind.EventRescheduled,
+          payload: { eventId, actorCitizenId },
+        } as const,
+      ]
     : []),
   ...(changes.details || (changes.endTime && !changes.startTime)
-    ? [{ type: "EventUpdated", payload: { eventId, actorCitizenId } }]
+    ? [
+        {
+          type: NotificationKind.EventUpdated,
+          payload: { eventId, actorCitizenId },
+        } as const,
+      ]
     : []),
 ];

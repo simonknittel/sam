@@ -3,6 +3,7 @@ import type { Citizen, Event, Prisma } from "@sam-monorepo/database/client";
 import {
   AuditEventType,
   EventInvitationAnswer,
+  NotificationKind,
   type AuditEventInput,
 } from "@sam-monorepo/domain";
 import type { Notification } from "../context.js";
@@ -85,7 +86,7 @@ export const buildInvitationAnsweredNotification = (
   answer: EventInvitationAnswer,
   comment: string | null,
 ): Notification => ({
-  type: "EventInvitationAnswered",
+  type: NotificationKind.EventInvitationAnswered,
   payload: {
     eventId,
     citizenId,

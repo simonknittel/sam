@@ -16,6 +16,7 @@ import {
   linkCitizenOfSignedInUser,
   sendDueFleetUpdateReminder,
   sendEmailConfirmation,
+  triggerNotificationsAfterSave,
 } from "@sam-monorepo/application";
 import { prisma } from "@sam-monorepo/database";
 import {
@@ -29,6 +30,7 @@ import {
   comparePermissionSets,
   getLocalDateKey,
   isMissingTwoFactorAuthentication,
+  NotificationKind,
   ORGANIZATION_TIMEZONE,
   USER_AGENT_MAXIMUM_LENGTH,
   type PermissionSet,
@@ -209,9 +211,12 @@ const welcomeCitizen = async (
     });
     if (count !== 1) return;
 
-    await getApplicationContext().notifications.trigger([
-      { type: "WelcomeGreeting", payload: { citizenId } },
-    ]);
+    const isTriggered = await triggerNotificationsAfterSave(
+      getApplicationContext(),
+      [{ type: NotificationKind.Welcome, payload: { citizenId } }],
+    );
+    if (!isTriggered) return;
+
     await getApplicationContext().audit.create([
       {
         type: AuditEventType.CITIZEN_WELCOMED,

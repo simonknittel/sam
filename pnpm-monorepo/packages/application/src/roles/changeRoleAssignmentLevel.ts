@@ -1,9 +1,13 @@
 import { RoleAssignmentLevelChangeType } from "@sam-monorepo/database/browser";
 import type { Prisma } from "@sam-monorepo/database/client";
-import { AuditEventType, type PermissionSet } from "@sam-monorepo/domain";
+import {
+  AuditEventType,
+  NotificationKind,
+  type PermissionSet,
+} from "@sam-monorepo/domain";
 import * as z from "zod";
 import { requireCitizen, requirePermission, type Actor } from "../actor.js";
-import type { ApplicationContext } from "../context.js";
+import type { ApplicationContext, Notification } from "../context.js";
 import {
   ConflictError,
   NotFoundError,
@@ -109,11 +113,11 @@ const changeRoleAssignmentLevel = (
     const levelRose =
       (updatedRoleAssignment.currentLevel ?? 0) >
       (roleAssignment.currentLevel ?? 0);
-    const notifications =
+    const notifications: Notification[] =
       levelRose && input.citizen_id !== actorCitizen.id
         ? [
             {
-              type: "RoleLevelIncreased",
+              type: NotificationKind.RoleLevelIncreased,
               payload: { citizenId: input.citizen_id, roleId: input.role_id },
             },
           ]

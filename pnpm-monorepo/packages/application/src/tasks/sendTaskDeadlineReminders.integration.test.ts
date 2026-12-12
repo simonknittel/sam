@@ -4,6 +4,7 @@ import {
   TaskVisibility,
   type Prisma,
 } from "@sam-monorepo/database";
+import { NotificationKind } from "@sam-monorepo/domain";
 import { beforeEach, expect, test } from "vitest";
 import {
   createTestApplicationContext,
@@ -69,7 +70,7 @@ test("requests one reminder for each open task with assignees that expires in th
   expect(notifications).toEqual(
     expect.arrayContaining(
       [atWindowStart, beforeWindowEnd].map((task) => ({
-        type: "TaskDeadlineReminder",
+        type: NotificationKind.TaskDeadlineReminder,
         payload: { taskId: task.id },
       })),
     ),

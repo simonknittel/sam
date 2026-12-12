@@ -7,6 +7,7 @@ import {
 import {
   EventApplicationAnswer,
   EventApplicationStatus,
+  NotificationKind,
 } from "@sam-monorepo/domain";
 import { beforeEach, expect, test } from "vitest";
 import { eventAccessData } from "../../test/accessData.js";
@@ -101,7 +102,7 @@ test("an applicant cannot sign up, and the approval signs the applicant up with 
 
   expect(notifications).toEqual([
     {
-      type: "EventApplicationCreated",
+      type: NotificationKind.EventApplicationCreated,
       payload: { applicationId: expect.any(String) },
     },
   ]);
@@ -136,7 +137,7 @@ test("an applicant cannot sign up, and the approval signs the applicant up with 
   ]);
   expect(answerNotifications).toEqual([
     {
-      type: "EventApplicationAnswered",
+      type: NotificationKind.EventApplicationAnswered,
       payload: {
         eventId: event.id,
         citizenId: applicant!.id,
@@ -206,7 +207,7 @@ test("a declined applicant cannot apply again, but an applicant who withdrew can
   );
   expect(notifications).toEqual([
     {
-      type: "EventApplicationAnswered",
+      type: NotificationKind.EventApplicationAnswered,
       payload: {
         eventId: event.id,
         citizenId: declinedApplicant!.id,
@@ -273,7 +274,7 @@ test("the switch of the applications to false approves the open applications", a
   ]);
   expect(notifications).toEqual([
     {
-      type: "EventApplicationAnswered",
+      type: NotificationKind.EventApplicationAnswered,
       payload: {
         eventId: event.id,
         citizenId: applicant!.id,

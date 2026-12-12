@@ -4,7 +4,11 @@ import {
   PrismaErrorCode,
   type Prisma,
 } from "@sam-monorepo/database/client";
-import { AuditEventType, EventApplicationStatus } from "@sam-monorepo/domain";
+import {
+  AuditEventType,
+  EventApplicationStatus,
+  NotificationKind,
+} from "@sam-monorepo/domain";
 import * as z from "zod";
 import { requireCitizen, requirePermission, type Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
@@ -159,7 +163,7 @@ export const applyForEvent = (
 
     await triggerNotificationsAfterSave(context, [
       {
-        type: "EventApplicationCreated",
+        type: NotificationKind.EventApplicationCreated,
         payload: { applicationId: application.id },
       },
     ]);

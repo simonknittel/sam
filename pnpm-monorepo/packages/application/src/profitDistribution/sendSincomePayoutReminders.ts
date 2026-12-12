@@ -3,6 +3,7 @@ import {
   CYCLE_PHASE_WHERE,
   CyclePhase,
   getLocalDate,
+  NotificationKind,
   ORGANIZATION_TIMEZONE,
   toDateColumnValue,
 } from "@sam-monorepo/domain";
@@ -53,7 +54,7 @@ export const sendSincomePayoutReminders = (
     const notificationsSent = await triggerNotificationsAfterSave(
       context,
       cycles.map((cycle) => ({
-        type: "ProfitDistributionPayoutReminder",
+        type: NotificationKind.SincomePayoutReminder,
         payload: { cycleId: cycle.id },
       })),
     );

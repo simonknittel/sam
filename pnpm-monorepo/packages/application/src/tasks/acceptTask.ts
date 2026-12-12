@@ -1,5 +1,5 @@
 import { isPrismaError, PrismaErrorCode } from "@sam-monorepo/database/client";
-import { AuditEventType } from "@sam-monorepo/domain";
+import { AuditEventType, NotificationKind } from "@sam-monorepo/domain";
 import * as z from "zod";
 import { requireCitizen, type Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
@@ -67,7 +67,7 @@ export const acceptTask = (
 
     await triggerNotificationsAfterSave(context, [
       {
-        type: "TaskAccepted",
+        type: NotificationKind.TaskAccepted,
         payload: { taskId: task.id, citizenId: citizen.id },
       },
     ]);

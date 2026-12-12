@@ -1,6 +1,10 @@
 import { prisma } from "@sam-monorepo/database";
 import { EventSource, WikiPageNamespace } from "@sam-monorepo/database/client";
-import { AuditEventType, BriefingAudienceKind } from "@sam-monorepo/domain";
+import {
+  AuditEventType,
+  BriefingAudienceKind,
+  NotificationKind,
+} from "@sam-monorepo/domain";
 import { beforeEach, expect, test } from "vitest";
 import {
   briefingPageAccessData,
@@ -93,7 +97,7 @@ test("a published briefing notifies its readers without the manager who announce
 
   expect(notifications).toEqual([
     {
-      type: "EventBriefingUpdated",
+      type: NotificationKind.EventBriefingUpdated,
       payload: { eventId: event.id, actorCitizenId: actor.citizen!.id },
     },
   ]);

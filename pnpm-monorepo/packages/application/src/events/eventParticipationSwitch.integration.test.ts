@@ -1,6 +1,6 @@
 import { prisma } from "@sam-monorepo/database";
 import { EventActivityType, EventSource } from "@sam-monorepo/database/client";
-import { AuditEventType } from "@sam-monorepo/domain";
+import { AuditEventType, NotificationKind } from "@sam-monorepo/domain";
 import { beforeEach, expect, test } from "vitest";
 import { eventAccessData } from "../../test/accessData.js";
 import {
@@ -168,7 +168,7 @@ test("the switch to false cancels the sign-ups, clears the lineup and notifies e
   expect(notifications).toEqual(
     expect.arrayContaining(
       [assignee!.id, applicant!.id].map((citizenId) => ({
-        type: "EventParticipationRemoved",
+        type: NotificationKind.EventParticipationRemoved,
         payload: {
           eventId: event.id,
           citizenId,

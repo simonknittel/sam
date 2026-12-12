@@ -7,6 +7,7 @@ import {
   AuditEventType,
   EventParticipationChange,
   getAccessManagers,
+  NotificationKind,
 } from "@sam-monorepo/domain";
 import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, test } from "vitest";
@@ -133,7 +134,7 @@ describe("syncDiscordEvents", () => {
     ]);
     expect(notifications).toEqual([
       {
-        type: "EventCreated",
+        type: NotificationKind.EventCreated,
         payload: { eventId: event.id, actorCitizenId: null },
       },
     ]);
@@ -373,11 +374,11 @@ describe("syncDiscordEvents", () => {
 
     expect(notifications).toEqual([
       {
-        type: "EventRescheduled",
+        type: NotificationKind.EventRescheduled,
         payload: { eventId: event.id, actorCitizenId: null },
       },
       {
-        type: "EventUpdated",
+        type: NotificationKind.EventUpdated,
         payload: { eventId: event.id, actorCitizenId: null },
       },
     ]);
@@ -410,7 +411,7 @@ describe("syncDiscordEvents", () => {
 
     expect(importNotifications).toEqual([
       {
-        type: "EventCreated",
+        type: NotificationKind.EventCreated,
         payload: { eventId: event.id, actorCitizenId: null },
       },
     ]);
@@ -419,7 +420,7 @@ describe("syncDiscordEvents", () => {
     expect(notifications).toEqual(
       expect.arrayContaining([
         {
-          type: "EventPositionVacated",
+          type: NotificationKind.EventPositionVacated,
           payload: {
             eventId: event.id,
             citizenId: gunner!.id,
@@ -427,7 +428,7 @@ describe("syncDiscordEvents", () => {
           },
         },
         {
-          type: "EventParticipationChanged",
+          type: NotificationKind.EventParticipationChanged,
           payload: {
             eventId: event.id,
             citizenId: scout!.id,
@@ -435,7 +436,7 @@ describe("syncDiscordEvents", () => {
           },
         },
         {
-          type: "EventParticipationChanged",
+          type: NotificationKind.EventParticipationChanged,
           payload: {
             eventId: event.id,
             citizenId: newcomer!.id,
