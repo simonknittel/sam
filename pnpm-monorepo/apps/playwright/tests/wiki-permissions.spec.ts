@@ -376,6 +376,69 @@ test("the briefing badge names the event scope of the page", async ({
   );
 });
 
+test("the briefing dialog shows who has access and saves a new read scope", async ({
+  page,
+  prisma,
+  signIn,
+}) => {
+  const organizer = await createCitizen(prisma, {
+    handle: "einsatzleiter",
+    permissionStrings: ["event;read"],
+  });
+  const event = await createAppEvent(prisma, {
+    name: "Operation Zugriff",
+    createdById: organizer.entity.id,
+    ...futureEvent(),
+  });
+  const rootPage = event.wikiPages[0]!;
+  await prisma.wikiPage.update({
+    where: { id: rootPage.id },
+    data: { eventReadScope: WikiPageEventScope.ALL },
+  });
+  const childPage = await createEventBriefingPage(prisma, {
+    eventId: event.id,
+    parentId: rootPage.id,
+    title: "Ablauf",
+  });
+
+  await signIn(organizer.user);
+  await page.goto(
+    `/app/events/${event.id}/briefing/${childPage.id}/${childPage.slug}`,
+  );
+  const permissionsDialog = modal(page, "Berechtigungen");
+  await clickUntilVisible(permissionsButton(page), permissionsDialog);
+
+  await permissionsDialog
+    .getByRole("button", { name: "Wer hat Zugriff?" })
+    .click();
+  const accessTable = permissionsDialog.getByRole("table");
+  await expect(
+    accessTable.getByRole("row", { name: /Alle mit Event-Zugriff/ }),
+  ).toContainText(`geerbt von "${rootPage.title}"`);
+  await expect(
+    accessTable.getByRole("row", { name: /Event-Manager/ }),
+  ).toBeVisible();
+
+  await toggleLabel(sectionByHeading(page, "Lesen"), /^Teilnehmer$/).click();
+  await permissionsDialog.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByText(SAVED_TEXT)).toBeVisible();
+
+  await expect
+    .poll(
+      async () =>
+        (
+          await prisma.wikiPage.findUniqueOrThrow({
+            where: { id: childPage.id },
+            select: { eventReadScope: true },
+          })
+        ).eventReadScope,
+    )
+    .toBe(WikiPageEventScope.PARTICIPANTS);
+  await expect(audienceBadge(page)).toContainText(
+    "Sichtbar für: Eventteilnehmer",
+  );
+});
+
 test("a briefing page for the participants stays hidden from a citizen until the citizen takes part", async ({
   page,
   prisma,
