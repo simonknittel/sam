@@ -285,8 +285,9 @@ export const eventMorningReminderNotification = defineNotification({
 });
 
 /**
- * The reminder goes out at most one run interval of the frequent automations
- * before the start, thus it is obsolete when the event begins
+ * The reminder goes out about one run interval of the frequent automations
+ * before the start (see `eventStartingReminder` of the application package),
+ * thus it is obsolete when the event begins
  */
 export const eventStartingNotification = defineNotification({
   appId: AppId.Events,
