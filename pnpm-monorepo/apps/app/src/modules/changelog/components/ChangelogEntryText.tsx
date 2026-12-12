@@ -1,7 +1,9 @@
 import { MarkdownLink } from "@/modules/common/components/MarkdownLink";
-import { MarkdownRenderer } from "@/modules/common/components/MarkdownRenderer";
 import { SharingPopoverLink } from "@/modules/remote-control-program/components/sharing-popover/SharingPopoverLink";
-import { defaultUrlTransform, type Components } from "react-markdown";
+import ReactMarkdown, {
+  defaultUrlTransform,
+  type Components,
+} from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { ChangelogEntry } from "../types";
 import { findSharingPopoverLocation } from "../utils/sharingPopoverUrl";
@@ -78,14 +80,14 @@ export const ChangelogEntryText = ({
   hasFirstImageOfPage = false,
 }: Props) => {
   return (
-    <MarkdownRenderer
-      className="flex flex-col gap-2"
-      remarkPlugins={REMARK_PLUGINS}
-      components={createComponents(entry, hasFirstImageOfPage)}
-      urlTransform={transformUrl}
-      hasTypography={false}
-    >
-      {entry.markdown}
-    </MarkdownRenderer>
+    <div className="flex flex-col gap-2">
+      <ReactMarkdown
+        remarkPlugins={REMARK_PLUGINS}
+        components={createComponents(entry, hasFirstImageOfPage)}
+        urlTransform={transformUrl}
+      >
+        {entry.markdown}
+      </ReactMarkdown>
+    </div>
   );
 };

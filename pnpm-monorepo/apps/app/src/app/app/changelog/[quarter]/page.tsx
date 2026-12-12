@@ -27,16 +27,13 @@ export default async function Page({
     (entry) => entry.images.length > 0,
   )?.key;
 
-  const grouped = Map.groupBy(quarterEntries, (entry) => entry.date);
-  const dates = [...grouped.keys()].toSorted(
-    (a, b) => new Date(b).getTime() - new Date(a).getTime(),
-  );
+  const entriesByDate = Map.groupBy(quarterEntries, (entry) => entry.date);
 
   return (
     <div className="flex flex-col gap-4">
       <Navigation activeQuarterSlug={quarter} />
 
-      {dates.map((date) => {
+      {[...entriesByDate].map(([date, entries]) => {
         const parsedDate = new Date(`${date}T00:00:00.000Z`);
 
         return (
@@ -48,7 +45,7 @@ export default async function Page({
               day: "numeric",
             })}
           >
-            {grouped.get(date)!.map((entry) => (
+            {entries.map((entry) => (
               <DayItem
                 key={entry.key}
                 entry={entry}
