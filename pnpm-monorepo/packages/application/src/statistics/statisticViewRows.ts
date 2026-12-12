@@ -1,7 +1,14 @@
 import { Prisma } from "@sam-monorepo/database/client";
 import * as z from "zod";
 import type { ApplicationContext } from "../context.js";
-import { getStatisticDefinition, StatisticKey } from "./statisticCatalog.js";
+import {
+  getStatisticDefinition,
+  StatisticSourceKind,
+  type AcquisitionSourcesSource,
+  type ItemSeriesSource,
+  type StatisticKey,
+  type StatisticView,
+} from "./statisticCatalog.js";
 
 export interface StatisticValueRow {
   /** `YYYY-MM-DD` */
@@ -75,6 +82,12 @@ const ACQUISITION_SOURCE_SERIES_NAMES: Readonly<
   [AcquisitionSourceSeries.Unknown]: "Nicht angegeben",
 };
 
+/** A name of a statistic definition, never a value of the input */
+const quoteName = (name: string) => Prisma.raw(`"${name}"`);
+
+const viewName = (view: StatisticView) =>
+  Prisma.sql`statistics.${quoteName(view)}`;
+
 const dayFilter = ({ from, to }: StatisticRowQuery) =>
   Prisma.sql`"day" BETWEEN ${from}::date AND ${to}::date`;
 
@@ -101,19 +114,19 @@ const readSingleSeries = async (
   }));
 };
 
-/**
- * @param columns The columns `store`, `inGame` and `unknown` of
- * `statistics.daily_fleet_values` in one currency
- */
 const readAcquisitionSourceSeries = async (
   context: Pick<ApplicationContext, "prisma">,
   query: StatisticRowQuery,
-  columns: Prisma.Sql,
+  source: AcquisitionSourcesSource,
 ): Promise<StatisticValueRow[]> => {
   const rows = acquisitionSourceRowsSchema.parse(
     await context.prisma.$queryRaw<unknown[]>`
-      SELECT "day"::text AS "day", ${columns}
-      FROM statistics.daily_fleet_values
+      SELECT
+        "day"::text AS "day",
+        ${quoteName(source.storeColumn)} AS "store",
+        ${quoteName(source.inGameColumn)} AS "inGame",
+        ${quoteName(source.unknownColumn)} AS "unknown"
+      FROM ${viewName(source.view)}
       WHERE ${dayFilter(query)}
     `,
   );
@@ -135,153 +148,74 @@ const readAcquisitionSourceSeries = async (
   );
 };
 
-const readShipVariantSeries = async (
+/** All items: the caller removes the roles that the actor cannot see */
+const readItemSeries = async (
   context: Pick<ApplicationContext, "prisma">,
   query: StatisticRowQuery,
+  source: ItemSeriesSource,
 ): Promise<StatisticValueRow[]> => {
+  const view = viewName(source.view);
+  const idColumn = quoteName(source.idColumn);
+  const valueColumn = quoteName(source.valueColumn);
   const seriesFilter = query.ids
-    ? Prisma.sql`variant_id = ANY(${query.ids}::text[])`
-    : Prisma.sql`variant_id IN (
-        SELECT variant_id FROM statistics.daily_ship_counts
-        WHERE ${dayFilter(query)} AND ship_count > 0
+    ? Prisma.sql`${idColumn} = ANY(${query.ids}::text[])`
+    : Prisma.sql`${idColumn} IN (
+        SELECT ${idColumn} FROM ${view}
+        WHERE ${dayFilter(query)} AND ${valueColumn} > 0
       )`;
 
   return multipleSeriesRowsSchema.parse(
     await context.prisma.$queryRaw<unknown[]>`
       SELECT
         "day"::text AS "day",
-        variant_id AS "seriesId",
-        variant_name AS "seriesName",
-        ship_count AS "value"
-      FROM statistics.daily_ship_counts
-      WHERE ${dayFilter(query)} AND ${seriesFilter}
-    `,
-  );
-};
-
-/** All roles: the caller removes the roles that the actor cannot see */
-const readRoleSeries = async (
-  context: Pick<ApplicationContext, "prisma">,
-  query: StatisticRowQuery,
-): Promise<StatisticValueRow[]> => {
-  const seriesFilter = query.ids
-    ? Prisma.sql`role_id = ANY(${query.ids}::text[])`
-    : Prisma.sql`role_id IN (
-        SELECT role_id FROM statistics.daily_role_citizen_counts
-        WHERE ${dayFilter(query)} AND citizen_count > 0
-      )`;
-
-  return multipleSeriesRowsSchema.parse(
-    await context.prisma.$queryRaw<unknown[]>`
-      SELECT
-        "day"::text AS "day",
-        role_id AS "seriesId",
-        role_name AS "seriesName",
-        citizen_count AS "value"
-      FROM statistics.daily_role_citizen_counts
+        ${idColumn} AS "seriesId",
+        ${quoteName(source.nameColumn)} AS "seriesName",
+        ${valueColumn} AS "value"
+      FROM ${view}
       WHERE ${dayFilter(query)} AND ${seriesFilter}
     `,
   );
 };
 
 /**
- * In no order. The view names, the column names and the filters are fixed SQL;
- * the days and the ids are bound parameters.
+ * In no order. The view names, the column names and the filters are fixed SQL
+ * of the statistic definitions; the days and the ids are bound parameters.
  */
 export const readStatisticRows = (
   context: Pick<ApplicationContext, "prisma">,
   query: StatisticRowQuery,
 ): Promise<StatisticValueRow[]> => {
-  switch (query.key) {
-    case StatisticKey.FleetTotal:
+  const { source } = getStatisticDefinition(query.key);
+
+  switch (source.kind) {
+    case StatisticSourceKind.DayValue:
       return readSingleSeries(
         context,
         query,
         Prisma.sql`
-          SELECT "day", sum(ship_count) AS "value"
-          FROM statistics.daily_ship_counts
+          SELECT "day", ${quoteName(source.valueColumn)} AS "value"
+          FROM ${viewName(source.view)}
+        `,
+      );
+
+    case StatisticSourceKind.SumOfItems:
+      return readSingleSeries(
+        context,
+        query,
+        Prisma.sql`
+          SELECT "day", sum(${quoteName(source.valueColumn)}) AS "value"
+          FROM ${viewName(source.view)}
           GROUP BY "day"
         `,
       );
 
-    case StatisticKey.ShipsPerVariant:
-      return readShipVariantSeries(context, query);
+    case StatisticSourceKind.ItemSeries:
+      return readItemSeries(context, query, source);
 
-    case StatisticKey.FleetValueUsd:
-      return readAcquisitionSourceSeries(
-        context,
-        query,
-        Prisma.sql`
-          store_value_usd_cents AS "store",
-          in_game_value_usd_cents AS "inGame",
-          unknown_value_usd_cents AS "unknown"
-        `,
-      );
-
-    case StatisticKey.FleetValueAuec:
-      return readAcquisitionSourceSeries(
-        context,
-        query,
-        Prisma.sql`
-          store_value_auec AS "store",
-          in_game_value_auec AS "inGame",
-          unknown_value_auec AS "unknown"
-        `,
-      );
-
-    case StatisticKey.Logins:
-      return readSingleSeries(
-        context,
-        query,
-        Prisma.sql`SELECT "day", login_count AS "value" FROM statistics.daily_login_counts`,
-      );
-
-    case StatisticKey.Citizens:
-      return readSingleSeries(
-        context,
-        query,
-        Prisma.sql`SELECT "day", citizen_total AS "value" FROM statistics.daily_citizen_totals`,
-      );
-
-    case StatisticKey.Organizations:
-      return readSingleSeries(
-        context,
-        query,
-        Prisma.sql`SELECT "day", organization_total AS "value" FROM statistics.daily_organization_totals`,
-      );
-
-    case StatisticKey.RegisteredUsers:
-      return readSingleSeries(
-        context,
-        query,
-        Prisma.sql`SELECT "day", user_total AS "value" FROM statistics.daily_user_totals`,
-      );
-
-    case StatisticKey.CitizensPerRole:
-      return readRoleSeries(context, query);
-
-    case StatisticKey.Events:
-      return readSingleSeries(
-        context,
-        query,
-        Prisma.sql`SELECT "day", event_count AS "value" FROM statistics.daily_event_counts`,
-      );
-
-    case StatisticKey.NewSilc:
-      return readSingleSeries(
-        context,
-        query,
-        Prisma.sql`SELECT "day", new_silc AS "value" FROM statistics.daily_new_silc`,
-      );
-
-    case StatisticKey.McpUsage:
-      return readSingleSeries(
-        context,
-        query,
-        Prisma.sql`SELECT "day", audit_event_count AS "value" FROM statistics.daily_mcp_usage_counts`,
-      );
+    case StatisticSourceKind.AcquisitionSources:
+      return readAcquisitionSourceSeries(context, query, source);
 
     default:
-      throw new Error(`Unknown statistic: ${query.key satisfies never}`);
+      throw new Error(`Unknown statistic source: ${source satisfies never}`);
   }
 };
