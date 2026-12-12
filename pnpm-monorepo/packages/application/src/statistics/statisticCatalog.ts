@@ -1,11 +1,6 @@
-import {
-  addDaysToLocalDate,
-  getLocalDate,
-  ORGANIZATION_TIMEZONE,
-  toLocalDateKey,
-  type LocalDate,
-} from "@sam-monorepo/domain";
+import { toLocalDateKey, type LocalDate } from "@sam-monorepo/domain";
 import type { ApplicationContext } from "../context.js";
+import { getCountedDay } from "./dailyCounts.js";
 
 /**
  * The statistics of the dashboard of the app Statistiken. The views of the
@@ -25,8 +20,7 @@ export const FIRST_STATISTICS_DAY = toLocalDateKey(FIRST_STATISTICS_DATE);
 /** The views give only complete days */
 export const getLastStatisticsDate = (
   context: Pick<ApplicationContext, "now">,
-): LocalDate =>
-  addDaysToLocalDate(getLocalDate(context.now(), ORGANIZATION_TIMEZONE), -1);
+): LocalDate => getCountedDay(context.now()).date;
 
 /** The order of the members is the order of the charts of the dashboard */
 export enum StatisticKey {

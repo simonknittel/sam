@@ -6,6 +6,7 @@ import {
   ORGANIZATION_TIMEZONE,
   toDateColumnValue,
   toLocalDateKey,
+  type LocalDate,
 } from "@sam-monorepo/domain";
 import type { ApplicationContext } from "../context.js";
 
@@ -15,6 +16,7 @@ import type { ApplicationContext } from "../context.js";
  * change it.
  */
 export interface CountedDay {
+  readonly date: LocalDate;
   /** The value of the column `day` of the statistics tables */
   readonly day: Date;
   /** `YYYY-MM-DD` */
@@ -27,12 +29,13 @@ export interface CountedDay {
 
 export const getCountedDay = (now: Date): CountedDay => {
   const today = getLocalDate(now, ORGANIZATION_TIMEZONE);
-  const countedDate = addDaysToLocalDate(today, -1);
+  const date = addDaysToLocalDate(today, -1);
 
   return {
-    day: toDateColumnValue(countedDate),
-    key: toLocalDateKey(countedDate),
-    start: getStartOfLocalDay(countedDate, ORGANIZATION_TIMEZONE),
+    date,
+    day: toDateColumnValue(date),
+    key: toLocalDateKey(date),
+    start: getStartOfLocalDay(date, ORGANIZATION_TIMEZONE),
     end: getStartOfLocalDay(today, ORGANIZATION_TIMEZONE),
   };
 };
