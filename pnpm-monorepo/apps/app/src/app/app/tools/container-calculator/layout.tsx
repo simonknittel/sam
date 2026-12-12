@@ -15,7 +15,7 @@ export default function Layout({
   return (
     <DefaultLayout
       title="Container Calculator"
-      slug="tools/container-calculator"
+      href="/app/tools/container-calculator"
     >
       <MaxWidthContent>{children}</MaxWidthContent>
     </DefaultLayout>

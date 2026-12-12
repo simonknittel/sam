@@ -2,12 +2,14 @@ import { AdminToolbar } from "@/modules/admin-toolbar/components/AdminToolbar";
 import { getRequestActor } from "@/modules/application";
 import { AppsContextProvider } from "@/modules/apps/components/AppsContext";
 import { addCountsByAppSlug } from "@/modules/apps/utils/addCountsByAppSlug";
+import { getAppDotBadgeCounts } from "@/modules/apps/utils/queries/getAppDotBadgeCounts";
 import { getAppFavoriteKeys } from "@/modules/apps/utils/queries/getAppFavoriteKeys";
 import { getAppLinks } from "@/modules/apps/utils/queries/getAppLinks";
+import { getCommandMenuEntries } from "@/modules/apps/utils/queries/getCommandMenuEntries";
+import { getCreateEntries } from "@/modules/apps/utils/queries/getCreateEntries";
 import { SessionProviderContainer } from "@/modules/auth/components/SessionProviderContainer";
 import { requireAuthenticationPage } from "@/modules/auth/server";
 import { isAdminModeActive } from "@/modules/auth/utils/isAdminModeActive";
-import { hasAnyReadableFlow } from "@/modules/career/queries/getMyReadableFlows";
 import { BirthdayCitizensProvider } from "@/modules/citizen/components/BirthdayCitizensProvider";
 import { CitizenAvatarsProvider } from "@/modules/citizen/components/CitizenAvatarsProvider";
 import { getCitizenAvatarUrls } from "@/modules/citizen/queries/getCitizenAvatarUrls";
@@ -22,7 +24,6 @@ import { OnboardingProvider } from "@/modules/onboarding/components/OnboardingPr
 import { OnboardingTour } from "@/modules/onboarding/components/OnboardingTour";
 import { getOnboardingState } from "@/modules/onboarding/utils/queries/getOnboardingState";
 import { ChannelsProvider } from "@/modules/pusher/components/ChannelsContext";
-import { getNewItemCountsByAppSlug } from "@/modules/read-markers/queries/getNewItemCountsByAppSlug";
 import { BrowserRuntimeProvider } from "@/modules/remote-control-program/runtime/BrowserRuntimeProvider";
 import { RolesContextProvider } from "@/modules/roles/components/RolesContext";
 import {
@@ -53,12 +54,13 @@ export default async function AppLayout({ children }: LayoutProps<"/app">) {
     openWikiReportCount,
     unreadOnSiteNotificationCount,
     inboxAutoOpenEnabled,
-    canReadCareer,
+    commandMenuEntries,
+    createEntries,
     onboardingState,
     birthdayCitizenIds,
     citizenAvatarUrls,
     seasonalTheme,
-    newItemCountsByAppSlug,
+    appDotBadgeCounts,
     actor,
   ] = await Promise.all([
     requireAuthenticationPage(),
@@ -69,12 +71,13 @@ export default async function AppLayout({ children }: LayoutProps<"/app">) {
     getOpenWikiReportCount(),
     getUnreadOnSiteNotificationCount(),
     isMyInboxAutoOpenEnabled(),
-    hasAnyReadableFlow(),
+    getCommandMenuEntries(),
+    getCreateEntries(),
     getOnboardingState(),
     getCitizenIdsWithBirthdayToday(),
     getCitizenAvatarUrls(),
     getActiveSeasonalTheme(),
-    getNewItemCountsByAppSlug(),
+    getAppDotBadgeCounts(),
     getRequestActor(),
   ]);
 
@@ -110,7 +113,7 @@ export default async function AppLayout({ children }: LayoutProps<"/app">) {
                           apps={apps}
                           appDotBadgeCounts={addCountsByAppSlug(
                             { wiki: openWikiReportCount },
-                            newItemCountsByAppSlug,
+                            appDotBadgeCounts,
                           )}
                           favoriteAppKeys={[...favoriteAppKeys]}
                         >
@@ -119,8 +122,11 @@ export default async function AppLayout({ children }: LayoutProps<"/app">) {
                             isInboxAutoOpenEnabled={inboxAutoOpenEnabled}
                           >
                             <OnboardingProvider initialState={onboardingState}>
-                              <CreateContextProvider>
-                                <CmdKProvider canReadCareer={canReadCareer}>
+                              <CreateContextProvider
+                                forms={createEntries.forms}
+                                links={createEntries.links}
+                              >
+                                <CmdKProvider appEntries={commandMenuEntries}>
                                   <TopBar />
                                   <MobileActionBarLoader />
                                 </CmdKProvider>

@@ -1,13 +1,13 @@
 import { getExternalAppBySlug } from "@/modules/apps/utils/queries/getExternalAppBySlug";
-import type { ExternalApp } from "@/modules/apps/utils/types";
+import type { ExternalAppDefinition } from "@/modules/apps/utils/types";
 import { requireAuthenticationPage } from "@/modules/auth/server";
 import { IframeLayout } from "@/modules/common/components/layouts/IframeLayout";
 import { generateMetadataWithTryCatch } from "@/modules/common/utils/generateMetadataWithTryCatch";
 import { resolveEmbedUrl } from "@/modules/embed-authentication/utils/resolveEmbedUrl";
 import { notFound } from "next/navigation";
 
-const findAppPage = (app: ExternalApp, pageSlug: string[]) => {
-  if (!app.pages || app.pages.length <= 0) return null;
+const findAppPage = (app: ExternalAppDefinition, pageSlug: string[]) => {
+  if (app.pages.length <= 0) return null;
 
   const currentPageSlug = pageSlug.join("/");
   const page = app.pages

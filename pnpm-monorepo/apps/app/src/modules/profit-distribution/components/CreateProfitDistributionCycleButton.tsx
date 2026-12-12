@@ -1,7 +1,8 @@
 "use client";
 
+import { CreateFormId } from "@/modules/apps/utils/types";
 import { Button2 } from "@/modules/common/components/Button2";
-import { useCreateContext } from "@/modules/common/components/CreateContext";
+import { useOpenCreateForm } from "@/modules/common/components/CreateContext";
 import clsx from "clsx";
 import { FaPlus } from "react-icons/fa";
 
@@ -10,11 +11,14 @@ interface Props {
 }
 
 export const CreateProfitDistributionCycleButton = ({ className }: Props) => {
-  const { openCreateModal } = useCreateContext();
+  const openCreateForm = useOpenCreateForm(
+    CreateFormId.ProfitDistributionCycle,
+  );
+  if (!openCreateForm) return null;
 
   return (
     <Button2
-      onClick={() => openCreateModal("profitDistributionCycle")}
+      onClick={openCreateForm}
       className={clsx(className)}
       title="Neuer SINcome-Zeitraum"
     >

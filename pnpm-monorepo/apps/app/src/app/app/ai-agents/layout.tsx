@@ -1,23 +1,15 @@
-import { DefaultLayout } from "@/modules/common/components/layouts/DefaultLayout";
+import { AppLayout } from "@/modules/apps/components/AppLayout";
+import { getAppMetadata } from "@/modules/apps/utils/getAppMetadata";
 import { MaxWidthContent } from "@/modules/common/components/layouts/MaxWidthContent";
-import { getNavigationItems } from "@/modules/mcp-settings/utils/getNavigationItems";
+import { AppId } from "@sam-monorepo/domain";
 import type { Metadata } from "next";
 
-export const metadata: Metadata = {
-  title: {
-    template: "%s - KI-Agenten",
-    default: "KI-Agenten",
-  },
-};
+export const metadata: Metadata = getAppMetadata(AppId.AiAgents);
 
-export default async function Layout({
-  children,
-}: LayoutProps<"/app/ai-agents">) {
-  const pages = await getNavigationItems();
-
+export default function Layout({ children }: LayoutProps<"/app/ai-agents">) {
   return (
-    <DefaultLayout title="KI-Agenten" pages={pages} slug="ai-agents">
+    <AppLayout appId={AppId.AiAgents}>
       <MaxWidthContent>{children}</MaxWidthContent>
-    </DefaultLayout>
+    </AppLayout>
   );
 }

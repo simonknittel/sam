@@ -1,7 +1,8 @@
 "use client";
 
+import { CreateFormId } from "@/modules/apps/utils/types";
 import { Button2, Button2Variant } from "@/modules/common/components/Button2";
-import { useCreateContext } from "@/modules/common/components/CreateContext";
+import { useOpenCreateForm } from "@/modules/common/components/CreateContext";
 import { OnboardingTargetId } from "@/modules/onboarding/utils/targets";
 import { FaPlus } from "react-icons/fa";
 
@@ -10,11 +11,12 @@ interface Props {
 }
 
 export const CreateShipButton = ({ className }: Props) => {
-  const { openCreateModal } = useCreateContext();
+  const openCreateForm = useOpenCreateForm(CreateFormId.Ship);
+  if (!openCreateForm) return null;
 
   return (
     <Button2
-      onClick={() => openCreateModal("ship")}
+      onClick={openCreateForm}
       variant={Button2Variant.Secondary}
       className={className}
       title="Hinzufügen"

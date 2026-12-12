@@ -1,9 +1,12 @@
 import { getAppKey } from "./getAppKey";
-import type { App } from "./types";
+import type { AppLink } from "./types";
+
+const byName = (first: AppLink, second: AppLink) =>
+  first.name.localeCompare(second.name);
 
 /** `featured` and `other` stay complete, so a favorited app shows up twice */
 export const groupByFeatured = (
-  apps: App[] | null,
+  apps: readonly AppLink[] | null,
   favoriteAppKeys: ReadonlySet<string> = new Set(),
 ) => {
   const favorites = apps
@@ -11,13 +14,9 @@ export const groupByFeatured = (
       const appKey = getAppKey(app);
       return appKey ? favoriteAppKeys.has(appKey) : false;
     })
-    .toSorted((a, b) => a.name.localeCompare(b.name));
-  const featured = apps
-    ?.filter((app) => "tags" in app && app.tags?.includes("featured"))
-    .toSorted((a, b) => a.name.localeCompare(b.name));
-  const other = apps
-    ?.filter((app) => !("tags" in app && app.tags?.includes("featured")))
-    .toSorted((a, b) => a.name.localeCompare(b.name));
+    .toSorted(byName);
+  const featured = apps?.filter((app) => app.featured).toSorted(byName);
+  const other = apps?.filter((app) => !app.featured).toSorted(byName);
 
   return {
     favorites,

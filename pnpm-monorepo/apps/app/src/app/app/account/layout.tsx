@@ -1,23 +1,15 @@
-import { getNavigationItems } from "@/modules/account/utils/getNavigationItems";
-import { DefaultLayout } from "@/modules/common/components/layouts/DefaultLayout";
+import { AppLayout } from "@/modules/apps/components/AppLayout";
+import { getAppMetadata } from "@/modules/apps/utils/getAppMetadata";
 import { MaxWidthContent } from "@/modules/common/components/layouts/MaxWidthContent";
+import { AppId } from "@sam-monorepo/domain";
 import type { Metadata } from "next";
 
-export const metadata: Metadata = {
-  title: {
-    template: "%s - Account",
-    default: "Account",
-  },
-};
+export const metadata: Metadata = getAppMetadata(AppId.Account);
 
-export default async function Layout({
-  children,
-}: LayoutProps<"/app/account">) {
-  const pages = await getNavigationItems();
-
+export default function Layout({ children }: LayoutProps<"/app/account">) {
   return (
-    <DefaultLayout title="Account" pages={pages} slug="account">
+    <AppLayout appId={AppId.Account}>
       <MaxWidthContent>{children}</MaxWidthContent>
-    </DefaultLayout>
+    </AppLayout>
   );
 }

@@ -1,20 +1,10 @@
-import { getNavigationItems } from "@/modules/career/utils/getNavigationItems";
-import { DefaultLayout } from "@/modules/common/components/layouts/DefaultLayout";
+import { AppLayout } from "@/modules/apps/components/AppLayout";
+import { getAppMetadata } from "@/modules/apps/utils/getAppMetadata";
+import { AppId } from "@sam-monorepo/domain";
 import type { Metadata } from "next";
 
-export const metadata: Metadata = {
-  title: {
-    template: "%s - Karriere",
-    default: "Karriere",
-  },
-};
+export const metadata: Metadata = getAppMetadata(AppId.Career);
 
-export default async function Layout({ children }: LayoutProps<"/app/career">) {
-  const pages = await getNavigationItems();
-
-  return (
-    <DefaultLayout title="Karriere" pages={pages} slug="career">
-      {children}
-    </DefaultLayout>
-  );
+export default function Layout({ children }: LayoutProps<"/app/career">) {
+  return <AppLayout appId={AppId.Career}>{children}</AppLayout>;
 }

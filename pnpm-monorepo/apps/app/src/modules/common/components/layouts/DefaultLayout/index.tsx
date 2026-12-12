@@ -9,10 +9,11 @@ interface Props {
   readonly pages?: ComponentProps<typeof Navigation>["pages"] | null;
   readonly cta?: ReactNode;
   readonly children: ReactNode;
-  readonly slug: string;
+  /** The link of the title */
+  readonly href: string;
 }
 
-export const DefaultLayout = ({ title, pages, cta, children, slug }: Props) => {
+export const DefaultLayout = ({ title, pages, cta, children, href }: Props) => {
   return (
     <>
       {/*
@@ -21,7 +22,7 @@ export const DefaultLayout = ({ title, pages, cta, children, slug }: Props) => {
        * header shows a strip of the background above a full-height frame.
        */}
       <div className="fixed top-0 right-0 left-0 z-20 flex min-h-12 items-center justify-between gap-2 border-b border-neutral-800 bg-black p-2 lg:top-14 lg:min-h-14 lg:justify-start">
-        <Link href={`/app/${slug}`} className="flex self-center">
+        <Link href={href} className="flex self-center">
           <Hero
             text={title}
             withGlitch

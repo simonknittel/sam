@@ -1,0 +1,19 @@
+import {
+  getApplicationContext,
+  getOptionalRequestActor,
+} from "@/modules/application";
+import { withTrace } from "@/modules/tracing/utils/withTrace";
+import { cache } from "react";
+import { resolveAppDotBadgeCounts } from "../resolveApps";
+
+export const getAppDotBadgeCounts = cache(
+  withTrace(
+    "getAppDotBadgeCounts",
+    async (): Promise<Record<string, number>> => {
+      const actor = await getOptionalRequestActor();
+      if (!actor) return {};
+
+      return resolveAppDotBadgeCounts(getApplicationContext(), actor);
+    },
+  ),
+);

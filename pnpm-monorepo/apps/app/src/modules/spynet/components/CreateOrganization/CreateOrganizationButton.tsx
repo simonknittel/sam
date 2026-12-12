@@ -1,16 +1,18 @@
 "use client";
 
+import { CreateFormId } from "@/modules/apps/utils/types";
 import { Button2, Button2Variant } from "@/modules/common/components/Button2";
-import { useCreateContext } from "@/modules/common/components/CreateContext";
+import { useOpenCreateForm } from "@/modules/common/components/CreateContext";
 import { FaPlus } from "react-icons/fa";
 
 export const CreateOrganizationButton = () => {
-  const { openCreateModal } = useCreateContext();
+  const openCreateForm = useOpenCreateForm(CreateFormId.Organization);
+  if (!openCreateForm) return null;
 
   return (
     <Button2
       variant={Button2Variant.Secondary}
-      onClick={() => openCreateModal("organization")}
+      onClick={openCreateForm}
       title="Neue Organisation erstellen"
     >
       <FaPlus /> Organisation

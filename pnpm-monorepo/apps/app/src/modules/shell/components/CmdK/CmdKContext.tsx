@@ -1,5 +1,6 @@
 "use client";
 
+import type { CommandMenuAppEntry } from "@/modules/apps/utils/types";
 import type { Dispatch, ReactNode, SetStateAction } from "react";
 import { createContext, useContext, useState } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
@@ -11,21 +12,18 @@ interface CmdKContext {
   readonly setSearch: Dispatch<SetStateAction<string>>;
   readonly pages: string[];
   readonly setPages: Dispatch<SetStateAction<string[]>>;
-  readonly canReadCareer?: Props["canReadCareer"];
+  readonly appEntries: readonly CommandMenuAppEntry[];
 }
 
 const CmdKContext = createContext<CmdKContext | undefined>(undefined);
 
 interface Props {
   readonly children: ReactNode;
-  /**
-   * Resolved on the server because per-flow access lives in a table, not in the
-   * session's permission sets.
-   */
-  readonly canReadCareer?: boolean;
+  /** The entries of the apps that the viewer may open, from the manifest */
+  readonly appEntries: readonly CommandMenuAppEntry[];
 }
 
-export const CmdKProvider = ({ children, canReadCareer }: Props) => {
+export const CmdKProvider = ({ children, appEntries }: Props) => {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [pages, setPages] = useState<string[]>([]);
@@ -55,7 +53,7 @@ export const CmdKProvider = ({ children, canReadCareer }: Props) => {
     setSearch,
     pages,
     setPages,
-    canReadCareer,
+    appEntries,
   };
 
   return <CmdKContext value={value}>{children}</CmdKContext>;

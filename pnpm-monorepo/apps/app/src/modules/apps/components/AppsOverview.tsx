@@ -1,8 +1,9 @@
 "use client";
 
 import { parseAsArrayOf, parseAsString, useQueryState } from "nuqs";
+import { AppFilterKey, matchesAppFilter } from "../utils/appFilters";
 import { groupByFeatured } from "../utils/groupByFeatured";
-import type { App, RedactedApp } from "../utils/types";
+import { AppKind, type AppLink } from "../utils/types";
 import { AppTile } from "./AppTile";
 import { AppTileGrid } from "./AppTileGrid";
 import { Filters } from "./Filters";
@@ -15,25 +16,20 @@ import { RedactedAppTile } from "./RedactedAppTile";
 const ABOVE_THE_FOLD_TILE_COUNT = 6;
 
 interface Props {
-  readonly allApps: App[] | null;
+  readonly allApps: readonly AppLink[];
 }
 
 export const AppsOverview = ({ allApps }: Props) => {
   const [selectedTags, setSelectedTags] = useQueryState(
     "tag",
-    parseAsArrayOf(parseAsString).withDefault(["all"]),
+    parseAsArrayOf(parseAsString).withDefault([AppFilterKey.All]),
   );
 
   const { featured, other } = groupByFeatured(allApps);
 
-  const filteredApps = allApps?.filter((app) => {
-    if (selectedTags.includes("all")) return true;
-
-    if ("tags" in app && app.tags)
-      return app.tags.some((tag) => selectedTags.includes(tag));
-
-    return false;
-  });
+  const filteredApps = allApps.filter((app) =>
+    matchesAppFilter(app, selectedTags),
+  );
 
   return (
     <>
@@ -44,7 +40,7 @@ export const AppsOverview = ({ allApps }: Props) => {
         className="mb-4"
       />
 
-      {selectedTags.includes("all") ? (
+      {selectedTags.includes(AppFilterKey.All) ? (
         <>
           <AppTileGrid>
             {featured?.map((app, index) => (
@@ -71,7 +67,7 @@ export const AppsOverview = ({ allApps }: Props) => {
       ) : (
         <AppTileGrid>
           {filteredApps
-            ?.sort((a, b) => a.name.localeCompare(b.name))
+            .toSorted((first, second) => first.name.localeCompare(second.name))
             .map((app, index) => (
               <OverviewTile
                 key={app.name}
@@ -86,18 +82,12 @@ export const AppsOverview = ({ allApps }: Props) => {
 };
 
 interface OverviewTileProps {
-  readonly app: App;
+  readonly app: AppLink;
   readonly isAboveTheFold: boolean;
 }
 
 const OverviewTile = ({ app, isAboveTheFold }: OverviewTileProps) => {
-  if ("redacted" in app && app.redacted)
-    return <RedactedAppTile name={app.name} />;
+  if (app.kind === AppKind.Redacted) return <RedactedAppTile name={app.name} />;
 
-  return (
-    <AppTile
-      app={app as Exclude<App, RedactedApp>}
-      isAboveTheFold={isAboveTheFold}
-    />
-  );
+  return <AppTile app={app} isAboveTheFold={isAboveTheFold} />;
 };

@@ -2,7 +2,11 @@
 
 import { useAppsContext } from "@/modules/apps/components/AppsContext";
 import { groupByFeatured } from "@/modules/apps/utils/groupByFeatured";
-import type { App, RedactedApp } from "@/modules/apps/utils/types";
+import {
+  AppKind,
+  type AppLink,
+  type OpenableAppLink,
+} from "@/modules/apps/utils/types";
 import { useAuthentication } from "@/modules/auth/hooks/useAuthentication";
 import { Link } from "@/modules/common/components/Link";
 import { UnreadDot } from "@/modules/common/components/UnreadDot";
@@ -18,8 +22,6 @@ import { BarItemContent, barItemClassName } from "./BarItemContent";
 import { Create } from "./Create";
 import { MobileActionBarFlyout } from "./MobileActionBarFlyout";
 import { Notifications } from "./Notifications";
-
-type LinkedApp = Exclude<App, RedactedApp>;
 
 interface Props {
   readonly supportHref: string | null;
@@ -44,7 +46,7 @@ export const MobileActionBarClient = ({ supportHref }: Props) => {
   const showEvents = authentication.authorize("event", "read");
   const showTasks = authentication.authorize("task", "read");
 
-  const renderAppLinks = (sectionApps: App[]) =>
+  const renderAppLinks = (sectionApps: AppLink[]) =>
     sectionApps.filter(isLinkedApp).map((app) => (
       <li key={app.name}>
         <AppLink
@@ -123,33 +125,28 @@ const BarLink = ({ href, icon, label }: BarLinkProps) => {
   );
 };
 
-const isLinkedApp = (app: App): app is LinkedApp =>
-  !("redacted" in app) || !app.redacted;
-
-const getAppHref = (app: LinkedApp) =>
-  "href" in app ? app.href : `/app/external/${app.slug}`;
+const isLinkedApp = (app: AppLink): app is OpenableAppLink =>
+  app.kind !== AppKind.Redacted;
 
 /**
  * The current app has the longest address that is a prefix of the pathname,
  * thus a subpage also marks its app.
  */
-const findCurrentApp = (apps: readonly LinkedApp[], pathname: string) =>
+const findCurrentApp = (apps: readonly OpenableAppLink[], pathname: string) =>
   apps
-    .filter((app) => pathname.startsWith(getAppHref(app)))
-    .toSorted(
-      (first, second) => getAppHref(second).length - getAppHref(first).length,
-    )
+    .filter((app) => pathname.startsWith(app.href))
+    .toSorted((first, second) => second.href.length - first.href.length)
     .at(0);
 
 interface AppLinkProps {
-  readonly app: LinkedApp;
+  readonly app: OpenableAppLink;
   readonly isCurrent: boolean;
   readonly pathname: string;
   readonly hasUnreadDot: boolean;
 }
 
 const AppLink = ({ app, isCurrent, pathname, hasUnreadDot }: AppLinkProps) => {
-  const href = getAppHref(app);
+  const { href } = app;
   /**
    * "page" only on the start page of the app. On a different page of the
    * app, the link marks the current section of the navigation.

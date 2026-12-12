@@ -89,10 +89,10 @@ test("a manager creates a flow, renames it, deletes it and restores it", async (
 
   await clickUntilVisible(
     page.getByRole("button", { name: "Anlegen" }),
-    modal(page, "Karrierebaum anlegen"),
+    modal(page, "Neuer Karrierebaum"),
   );
 
-  const createDialog = modal(page, "Karrierebaum anlegen");
+  const createDialog = modal(page, "Neuer Karrierebaum");
   await createDialog.getByLabel("Name").fill("Flotten-Übersicht");
   await expect(createDialog.getByLabel("Slug")).toHaveValue(
     "flotten-uebersicht",
@@ -258,9 +258,9 @@ test("a taken, reserved or malformed slug is rejected with a readable error", as
   await page.goto("/app/career/settings");
   await clickUntilVisible(
     page.getByRole("button", { name: "Anlegen" }),
-    modal(page, "Karrierebaum anlegen"),
+    modal(page, "Neuer Karrierebaum"),
   );
-  const dialog = modal(page, "Karrierebaum anlegen");
+  const dialog = modal(page, "Neuer Karrierebaum");
 
   await dialog.getByLabel("Name").fill("Zweite Academy");
   await dialog.getByLabel("Slug").fill("academy");

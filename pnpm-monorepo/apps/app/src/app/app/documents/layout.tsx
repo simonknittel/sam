@@ -1,22 +1,10 @@
-import { DefaultLayout } from "@/modules/common/components/layouts/DefaultLayout";
-import { getNavigationItems } from "@/modules/documents/utils/getNavigationItems";
+import { AppLayout } from "@/modules/apps/components/AppLayout";
+import { getAppMetadata } from "@/modules/apps/utils/getAppMetadata";
+import { AppId } from "@sam-monorepo/domain";
 import type { Metadata } from "next";
 
-export const metadata: Metadata = {
-  title: {
-    template: "%s - Dokumente",
-    default: "Dokumente",
-  },
-};
+export const metadata: Metadata = getAppMetadata(AppId.Documents);
 
-export default async function Layout({
-  children,
-}: LayoutProps<"/app/documents">) {
-  const pages = await getNavigationItems();
-
-  return (
-    <DefaultLayout title="Dokumente" slug="documents" pages={pages}>
-      {children}
-    </DefaultLayout>
-  );
+export default function Layout({ children }: LayoutProps<"/app/documents">) {
+  return <AppLayout appId={AppId.Documents}>{children}</AppLayout>;
 }

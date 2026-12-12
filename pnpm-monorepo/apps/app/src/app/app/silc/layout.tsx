@@ -1,21 +1,15 @@
-import { DefaultLayout } from "@/modules/common/components/layouts/DefaultLayout";
+import { AppLayout } from "@/modules/apps/components/AppLayout";
+import { getAppMetadata } from "@/modules/apps/utils/getAppMetadata";
 import { MaxWidthContent } from "@/modules/common/components/layouts/MaxWidthContent";
-import { getNavigationItems } from "@/modules/silc/utils/getNavigationItems";
+import { AppId } from "@sam-monorepo/domain";
 import type { Metadata } from "next";
 
-export const metadata: Metadata = {
-  title: {
-    template: "%s - SILC",
-    default: "SILC",
-  },
-};
+export const metadata: Metadata = getAppMetadata(AppId.Silc);
 
-export default async function Layout({ children }: LayoutProps<"/app/silc">) {
-  const pages = await getNavigationItems();
-
+export default function Layout({ children }: LayoutProps<"/app/silc">) {
   return (
-    <DefaultLayout title="SILC" pages={pages} slug="silc">
+    <AppLayout appId={AppId.Silc}>
       <MaxWidthContent>{children}</MaxWidthContent>
-    </DefaultLayout>
+    </AppLayout>
   );
 }

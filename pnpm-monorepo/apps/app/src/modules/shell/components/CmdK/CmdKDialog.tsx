@@ -1,3 +1,4 @@
+import { CommandMenuPage } from "@/modules/apps/utils/types";
 import clsx from "clsx";
 import { Command } from "cmdk";
 import { type MouseEventHandler } from "react";
@@ -31,7 +32,7 @@ export const CmdKDialog = () => {
           setPages((pages) => pages.slice(0, -1));
         }
       }}
-      shouldFilter={page !== "spynet-search"}
+      shouldFilter={page !== CommandMenuPage.SpynetSearch}
       label="Navigation"
     >
       <div className="relative">

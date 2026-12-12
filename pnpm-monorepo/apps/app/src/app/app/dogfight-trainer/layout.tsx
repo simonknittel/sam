@@ -1,34 +1,12 @@
-import { DefaultLayout } from "@/modules/common/components/layouts/DefaultLayout";
-import type { Page } from "@/modules/common/components/layouts/DefaultLayout/Navigation";
+import { AppLayout } from "@/modules/apps/components/AppLayout";
+import { getAppMetadata } from "@/modules/apps/utils/getAppMetadata";
+import { AppId } from "@sam-monorepo/domain";
 import type { Metadata } from "next";
-import { FaExternalLinkAlt } from "react-icons/fa";
 
-export const metadata: Metadata = {
-  title: {
-    template: "%s - Dogfight Trainer",
-    default: "Dogfight Trainer",
-  },
-};
+export const metadata: Metadata = getAppMetadata(AppId.DogfightTrainer);
 
 export default function Layout({
   children,
 }: LayoutProps<"/app/dogfight-trainer">) {
-  const pages: Page[] = [
-    {
-      icon: <FaExternalLinkAlt />,
-      title: "In einem neuen Tab öffnen",
-      url: "/dogfight-trainer",
-      external: true,
-    },
-  ];
-
-  return (
-    <DefaultLayout
-      title="Dogfight Trainer"
-      pages={pages}
-      slug="dogfight-trainer"
-    >
-      {children}
-    </DefaultLayout>
-  );
+  return <AppLayout appId={AppId.DogfightTrainer}>{children}</AppLayout>;
 }

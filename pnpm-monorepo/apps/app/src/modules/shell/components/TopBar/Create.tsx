@@ -110,7 +110,7 @@ const PopoverChildren = ({ items, onSelect }: PopoverChildrenProps) => {
               <button
                 key={item.label}
                 onClick={() => {
-                  openCreateModal(item.modalId);
+                  openCreateModal(item.formId);
                   closePopover();
                   onSelect?.();
                 }}

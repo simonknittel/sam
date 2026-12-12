@@ -1,18 +1,15 @@
-import { DefaultLayout } from "@/modules/common/components/layouts/DefaultLayout";
+import { AppLayout } from "@/modules/apps/components/AppLayout";
+import { getAppMetadata } from "@/modules/apps/utils/getAppMetadata";
 import { MaxWidthContent } from "@/modules/common/components/layouts/MaxWidthContent";
+import { AppId } from "@sam-monorepo/domain";
 import type { Metadata } from "next";
 
-export const metadata: Metadata = {
-  title: {
-    template: "%s - aUEC Wallet",
-    default: "aUEC Wallet",
-  },
-};
+export const metadata: Metadata = getAppMetadata(AppId.AuecWallet);
 
 export default function Layout({ children }: LayoutProps<"/app/auec-wallet">) {
   return (
-    <DefaultLayout title="aUEC Wallet" slug="auec-wallet">
+    <AppLayout appId={AppId.AuecWallet}>
       <MaxWidthContent>{children}</MaxWidthContent>
-    </DefaultLayout>
+    </AppLayout>
   );
 }

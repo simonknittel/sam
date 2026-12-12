@@ -84,8 +84,9 @@ interface ReadMarkerSubjectRule {
  *    have `createdAt`, `createdById` and the relation `readMarkers`, thus
  *    `UnreadWhere` fits it.
  * 4. Add a rule here. When a notification announces a new item, name it in
- *    the rule. Add the app slug of its dot badge to `READ_MARKER_APP_SLUGS` in
- *    the app; subjects of one app share its dot badge, and the counts add up.
+ *    the rule. Add a badge source of the subject type to its app in
+ *    `INTEGRATED_APPS` of the app; subjects of one app share its dot badge,
+ *    and the counts add up.
  * 5. In the lists: get the new items of each page with `getNewIds()` of the
  *    app, and show them with `useMarkAsRead()`, `<UnreadEdge>` and
  *    `<NewMarkerButton>`.

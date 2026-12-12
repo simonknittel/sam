@@ -5,7 +5,7 @@ import { AppTile } from "@/modules/apps/components/AppTile";
 import { AppTileGrid } from "@/modules/apps/components/AppTileGrid";
 import { RedactedAppTile } from "@/modules/apps/components/RedactedAppTile";
 import { groupByFeatured } from "@/modules/apps/utils/groupByFeatured";
-import type { App, RedactedApp } from "@/modules/apps/utils/types";
+import { AppKind, type AppLink } from "@/modules/apps/utils/types";
 import { Link } from "@/modules/common/components/Link";
 import {
   PopoverBaseUI,
@@ -110,7 +110,7 @@ const PopoverChildren = () => {
 interface AppsSectionProps {
   readonly className?: string;
   readonly title: string;
-  readonly apps: App[];
+  readonly apps: AppLink[];
   readonly appDotBadgeCounts: Record<string, number>;
   readonly onNavigate: () => void;
 }
@@ -130,17 +130,15 @@ const AppsSection = ({
 
       <AppTileGrid variant="compact" className="mt-2">
         {apps.map((app) =>
-          "redacted" in app && app.redacted ? (
+          app.kind === AppKind.Redacted ? (
             <RedactedAppTile key={app.name} name={app.name} variant="compact" />
           ) : (
             <AppTile
               key={app.name}
-              app={app as Exclude<App, RedactedApp>}
+              app={app}
               variant="compact"
               onClick={onNavigate}
-              dotBadgeCount={
-                ("slug" in app && appDotBadgeCounts[app.slug]) || undefined
-              }
+              dotBadgeCount={appDotBadgeCounts[app.slug]}
             />
           ),
         )}

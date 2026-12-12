@@ -1,7 +1,9 @@
 "use client";
 
 import { runAction } from "@/modules/actions/utils/runAction";
+import { CreateFormId } from "@/modules/apps/utils/types";
 import { Button2 } from "@/modules/common/components/Button2";
+import { useOpenCreateForm } from "@/modules/common/components/CreateContext";
 import {
   TableTile,
   type TableColumn,
@@ -26,7 +28,10 @@ import type { ManageableFlowRow } from "@sam-monorepo/application";
 import { startTransition, useOptimistic, useState } from "react";
 import { FaPlus } from "react-icons/fa";
 import { reorderFlows } from "../actions/reorderFlows";
-import { CreateFlowModal, type DuplicationSource } from "./CreateFlowModal";
+import {
+  DuplicateFlowModal,
+  type DuplicationSource,
+} from "./DuplicateFlowModal";
 import { FlowRow } from "./FlowRow";
 
 const HANDLE_COLUMN: TableColumn = {
@@ -68,7 +73,7 @@ export const FlowsTableClient = ({
    */
   const [optimisticFlows, setOptimisticFlows] = useOptimistic(flows);
 
-  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const openCreateForm = useOpenCreateForm(CreateFormId.Flow);
   const [duplicationSource, setDuplicationSource] =
     useState<DuplicationSource | null>(null);
 
@@ -131,10 +136,12 @@ export const FlowsTableClient = ({
         <TableTile
           heading="Karrierebäume"
           cta={
-            <Button2 type="button" onClick={() => setIsCreateModalOpen(true)}>
-              <FaPlus />
-              Anlegen
-            </Button2>
+            openCreateForm && (
+              <Button2 type="button" onClick={openCreateForm}>
+                <FaPlus />
+                Anlegen
+              </Button2>
+            )
           }
           columns={columns}
           isEmpty={optimisticFlows.length === 0}
@@ -149,12 +156,8 @@ export const FlowsTableClient = ({
         </TableTile>
       </DndContext>
 
-      {isCreateModalOpen && (
-        <CreateFlowModal onRequestClose={() => setIsCreateModalOpen(false)} />
-      )}
-
       {duplicationSource && (
-        <CreateFlowModal
+        <DuplicateFlowModal
           source={duplicationSource}
           onRequestClose={() => setDuplicationSource(null)}
         />

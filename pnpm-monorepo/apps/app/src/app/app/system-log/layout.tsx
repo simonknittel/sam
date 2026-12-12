@@ -1,18 +1,15 @@
-import { DefaultLayout } from "@/modules/common/components/layouts/DefaultLayout";
+import { AppLayout } from "@/modules/apps/components/AppLayout";
+import { getAppMetadata } from "@/modules/apps/utils/getAppMetadata";
 import { MaxWidthContent } from "@/modules/common/components/layouts/MaxWidthContent";
+import { AppId } from "@sam-monorepo/domain";
 import type { Metadata } from "next";
 
-export const metadata: Metadata = {
-  title: {
-    template: "%s - System Log",
-    default: "System Log",
-  },
-};
+export const metadata: Metadata = getAppMetadata(AppId.SystemLog);
 
 export default function Layout({ children }: LayoutProps<"/app/system-log">) {
   return (
-    <DefaultLayout title="System Log" slug="system-log">
+    <AppLayout appId={AppId.SystemLog}>
       <MaxWidthContent>{children}</MaxWidthContent>
-    </DefaultLayout>
+    </AppLayout>
   );
 }

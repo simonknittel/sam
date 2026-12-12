@@ -4,11 +4,12 @@ import { Button2, Button2Variant } from "@/modules/common/components/Button2";
 import { Link } from "@/modules/common/components/Link";
 import clsx from "clsx";
 import type { MouseEvent } from "react";
-import type { App } from "../utils/types";
+import { getAppFilters } from "../utils/appFilters";
+import type { AppLink } from "../utils/types";
 
 interface Props {
   readonly className?: string;
-  readonly appLinks?: App[] | null;
+  readonly appLinks: readonly AppLink[];
   readonly selectedTags?: string[];
   readonly setSelectedTags?: (tags: string[]) => void;
 }
@@ -19,32 +20,15 @@ export const Filters = ({
   selectedTags,
   setSelectedTags,
 }: Props) => {
-  const tags = new Set<string>();
-  for (const appLink of appLinks || []) {
-    if ("tags" in appLink && appLink.tags?.length) {
-      for (const tag of appLink.tags) {
-        tags.add(tag);
-      }
-    }
-  }
-
-  /** "Alle" is not a tag but the reset, so it stays ahead of the sorted tags */
-  const filters: { key: string; label: string }[] = [
-    { key: "all", label: "Alle" },
-    ...Array.from(tags)
-      .toSorted((first, second) => first.localeCompare(second))
-      .map((tag) => ({ key: tag, label: tag })),
-  ];
-
-  const handleClick = (event: MouseEvent, tag: string) => {
+  const handleClick = (event: MouseEvent, filterKey: string) => {
     if (!setSelectedTags) return;
     event.preventDefault();
-    setSelectedTags([tag]);
+    setSelectedTags([filterKey]);
   };
 
   return (
     <div className={clsx("flex flex-wrap justify-center gap-2", className)}>
-      {filters.map(({ key, label }) => (
+      {getAppFilters(appLinks).map(({ key, label }) => (
         <Button2
           as={Link}
           href={`/app/apps?tag=${key}`}
@@ -57,7 +41,7 @@ export const Filters = ({
           replace
           onClick={(event) => handleClick(event, key)}
         >
-          {label.charAt(0).toUpperCase() + label.slice(1)}
+          {label}
         </Button2>
       ))}
     </div>

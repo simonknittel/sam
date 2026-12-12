@@ -15,36 +15,39 @@ export default async function Layout({
   const app = await getExternalAppBySlug(appSlug);
   if (!app) notFound();
 
-  const pages: Page[] =
-    app.pages
-      ?.filter((page) => "slug" in page || "externalUrl" in page)
-      .map((page) => {
-        if ("slug" in page && page.slug) {
-          return {
-            ...page,
-            url: `/app/external/${app.slug}/${page.slug}`,
-          };
-        }
+  const pages: Page[] = app.pages
+    .filter((page) => "slug" in page || "externalUrl" in page)
+    .map((page) => {
+      if ("slug" in page && page.slug) {
+        return {
+          ...page,
+          url: `/app/external/${app.slug}/${page.slug}`,
+        };
+      }
 
-        if ("externalUrl" in page && page.externalUrl) {
-          return {
-            ...page,
-            url: page.externalUrl,
-            external: true,
-          };
-        }
+      if ("externalUrl" in page && page.externalUrl) {
+        return {
+          ...page,
+          url: page.externalUrl,
+          external: true,
+        };
+      }
 
-        throw new Error("Page must have either a slug or an externalUrl");
-      }) || [];
+      throw new Error("Page must have either a slug or an externalUrl");
+    });
 
-  pages?.push({
+  pages.push({
     title: "Über diese App",
     url: `/app/external/${app.slug}/about`,
     icon: <FaInfoCircle />,
   });
 
   return (
-    <DefaultLayout title={app.name} pages={pages} slug={`external/${app.slug}`}>
+    <DefaultLayout
+      title={app.name}
+      pages={pages}
+      href={`/app/external/${app.slug}`}
+    >
       {children}
     </DefaultLayout>
   );

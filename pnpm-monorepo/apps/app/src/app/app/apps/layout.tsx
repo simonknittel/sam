@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 
 export default function Layout({ children }: LayoutProps<"/app/apps">) {
   return (
-    <DefaultLayout title="Apps" slug="apps">
+    <DefaultLayout title="Apps" href="/app/apps">
       <MaxWidthContent>{children}</MaxWidthContent>
     </DefaultLayout>
   );

@@ -5,7 +5,7 @@ import { requireAuthenticationPage } from "@/modules/auth/server";
 export default async function Page() {
   await requireAuthenticationPage("/app/apps");
 
-  const appApps = await getAppLinks();
+  const appLinks = await getAppLinks();
 
-  return <AppsOverview allApps={appApps} />;
+  return <AppsOverview allApps={appLinks ?? []} />;
 }

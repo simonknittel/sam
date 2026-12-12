@@ -1,16 +1,18 @@
 "use client";
 
+import { CreateFormId } from "@/modules/apps/utils/types";
 import { Button2, Button2Variant } from "@/modules/common/components/Button2";
-import { useCreateContext } from "@/modules/common/components/CreateContext";
+import { useOpenCreateForm } from "@/modules/common/components/CreateContext";
 import { FaPlus } from "react-icons/fa";
 
 export const CreateCitizenButton = () => {
-  const { openCreateModal } = useCreateContext();
+  const openCreateForm = useOpenCreateForm(CreateFormId.Citizen);
+  if (!openCreateForm) return null;
 
   return (
     <Button2
       variant={Button2Variant.Secondary}
-      onClick={() => openCreateModal("citizen")}
+      onClick={openCreateForm}
       title="Neuen Citizen erstellen"
     >
       <FaPlus /> Citizen

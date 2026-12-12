@@ -1,21 +1,15 @@
-import { DefaultLayout } from "@/modules/common/components/layouts/DefaultLayout";
+import { AppLayout } from "@/modules/apps/components/AppLayout";
+import { getAppMetadata } from "@/modules/apps/utils/getAppMetadata";
 import { MaxWidthContent } from "@/modules/common/components/layouts/MaxWidthContent";
-import { getNavigationItems } from "@/modules/fleet/utils/getNavigationItems";
+import { AppId } from "@sam-monorepo/domain";
 import type { Metadata } from "next";
 
-export const metadata: Metadata = {
-  title: {
-    template: "%s - Flotte",
-    default: "Flotte",
-  },
-};
+export const metadata: Metadata = getAppMetadata(AppId.Fleet);
 
-export default async function Layout({ children }: LayoutProps<"/app/fleet">) {
-  const pages = await getNavigationItems();
-
+export default function Layout({ children }: LayoutProps<"/app/fleet">) {
   return (
-    <DefaultLayout title="Flotte" pages={pages} slug="fleet">
+    <AppLayout appId={AppId.Fleet}>
       <MaxWidthContent>{children}</MaxWidthContent>
-    </DefaultLayout>
+    </AppLayout>
   );
 }

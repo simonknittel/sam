@@ -1,6 +1,6 @@
+import siloAnfrageScreenshot from "@/assets/silo-anfrage-screenshot.png";
 import accountScreenshot from "@/modules/account/assets/screenshot.png";
 import { getApplicationContext } from "@/modules/application";
-import siloAnfrageScreenshot from "@/assets/silo-anfrage-screenshot.png";
 import auecWalletScreenshot from "@/modules/auec-wallet/assets/screenshot.png";
 import avatarCreatorScreenshot from "@/modules/avatar-creator/assets/screenshot.png";
 import calendarScreenshot from "@/modules/calendar/assets/screenshot.png";
@@ -134,7 +134,11 @@ export const INTEGRATED_APPS: readonly IntegratedAppDefinition[] = [
     access: {},
     commandMenu: { keywords: [], subEntries: null },
     navigation: [
-      { title: "Profil", url: "/app/account/profile", access: { check: hasCitizen } },
+      {
+        title: "Profil",
+        url: "/app/account/profile",
+        access: { check: hasCitizen },
+      },
       /** The seasonal themes are switched off for each citizen */
       {
         title: "Darstellung",
@@ -372,7 +376,9 @@ export const INTEGRATED_APPS: readonly IntegratedAppDefinition[] = [
       {
         title: "Einstellungen",
         url: "/app/fleet/settings/manufacturer",
-        access: { permissionStrings: ["manufacturersSeriesAndVariants;manage"] },
+        access: {
+          permissionStrings: ["manufacturersSeriesAndVariants;manage"],
+        },
       },
     ],
     createForms: [
@@ -526,7 +532,10 @@ export const INTEGRATED_APPS: readonly IntegratedAppDefinition[] = [
       check: async (actor) =>
         actor.authorize("career", "manage") || (await hasAnyReadableFlow()),
     },
-    commandMenu: { keywords: ["Karriere", "Career", "Laufbahn"], subEntries: null },
+    commandMenu: {
+      keywords: ["Karriere", "Career", "Laufbahn"],
+      subEntries: null,
+    },
     navigation: [
       {
         load: async () =>
@@ -840,7 +849,10 @@ export const INTEGRATED_APPS: readonly IntegratedAppDefinition[] = [
     tags: [],
     featured: true,
     access: { permissionStrings: ["task;read"] },
-    commandMenu: { keywords: ["Tasks", "Aufgaben", "Quests"], subEntries: null },
+    commandMenu: {
+      keywords: ["Tasks", "Aufgaben", "Quests"],
+      subEntries: null,
+    },
     navigation: [{ title: "Alle Tasks", url: "/app/tasks" }],
     createForms: [
       {

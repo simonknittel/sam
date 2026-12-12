@@ -1,38 +1,19 @@
-import { requireAuthenticationPage } from "@/modules/auth/server";
-import { DefaultLayout } from "@/modules/common/components/layouts/DefaultLayout";
+import { AppLayout } from "@/modules/apps/components/AppLayout";
+import { getAppMetadata } from "@/modules/apps/utils/getAppMetadata";
 import { MaxWidthContent } from "@/modules/common/components/layouts/MaxWidthContent";
 import { CreateProfitDistributionCycleButton } from "@/modules/profit-distribution/components/CreateProfitDistributionCycleButton";
-import { getNavigationItems } from "@/modules/profit-distribution/utils/getNavigationItems";
+import { AppId } from "@sam-monorepo/domain";
 import type { Metadata } from "next";
 
-export const metadata: Metadata = {
-  title: {
-    template: "%s - SINcome",
-    default: "SINcome",
-  },
-};
+export const metadata: Metadata = getAppMetadata(AppId.ProfitDistribution);
 
-export default async function Layout({
-  children,
-}: LayoutProps<"/app/sincome">) {
-  const [pages, authentication] = await Promise.all([
-    getNavigationItems(),
-    requireAuthenticationPage(),
-  ]);
-
-  const showCta = await authentication.authorize(
-    "profitDistributionCycle",
-    "create",
-  );
-
+export default function Layout({ children }: LayoutProps<"/app/sincome">) {
   return (
-    <DefaultLayout
-      title="SINcome"
-      pages={pages}
-      cta={showCta ? <CreateProfitDistributionCycleButton /> : undefined}
-      slug="sincome"
+    <AppLayout
+      appId={AppId.ProfitDistribution}
+      cta={<CreateProfitDistributionCycleButton />}
     >
       <MaxWidthContent>{children}</MaxWidthContent>
-    </DefaultLayout>
+    </AppLayout>
   );
 }

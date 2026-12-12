@@ -1,7 +1,8 @@
 "use client";
 
+import { CreateFormId } from "@/modules/apps/utils/types";
 import { Button2, Button2Variant } from "@/modules/common/components/Button2";
-import { useCreateContext } from "@/modules/common/components/CreateContext";
+import { useOpenCreateForm } from "@/modules/common/components/CreateContext";
 import { FaCalendarPlus } from "react-icons/fa";
 
 interface Props {
@@ -10,8 +11,8 @@ interface Props {
 }
 
 export const UseEventTemplateButton = ({ templateId, withLabel }: Props) => {
-  const { openCreateModal } = useCreateContext();
-  const open = () => openCreateModal("event", { templateId });
+  const open = useOpenCreateForm(CreateFormId.Event, { templateId });
+  if (!open) return null;
 
   return withLabel ? (
     <Button2 type="button" onClick={open}>

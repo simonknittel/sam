@@ -1,26 +1,14 @@
-import { DefaultLayout } from "@/modules/common/components/layouts/DefaultLayout";
-import { getNavigationItems } from "@/modules/cornerstone-image-browser/utils/getNavigationItems";
+import { AppLayout } from "@/modules/apps/components/AppLayout";
+import { getAppMetadata } from "@/modules/apps/utils/getAppMetadata";
+import { AppId } from "@sam-monorepo/domain";
 import type { Metadata } from "next";
 
-export const metadata: Metadata = {
-  title: {
-    template: "%s - Cornerstone Image Browser",
-    default: "Cornerstone Image Browser",
-  },
-};
+export const metadata: Metadata = getAppMetadata(AppId.CornerstoneImageBrowser);
 
-export default async function Layout({
+export default function Layout({
   children,
 }: LayoutProps<"/app/tools/cornerstone-image-browser">) {
-  const pages = await getNavigationItems();
-
   return (
-    <DefaultLayout
-      title="Cornerstone Image Browser"
-      pages={pages}
-      slug="tools/cornerstone-image-browser"
-    >
-      {children}
-    </DefaultLayout>
+    <AppLayout appId={AppId.CornerstoneImageBrowser}>{children}</AppLayout>
   );
 }

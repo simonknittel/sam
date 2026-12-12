@@ -1,23 +1,17 @@
-import { DefaultLayout } from "@/modules/common/components/layouts/DefaultLayout";
+import { AppLayout } from "@/modules/apps/components/AppLayout";
+import { getAppMetadata } from "@/modules/apps/utils/getAppMetadata";
 import { MaxWidthContent } from "@/modules/common/components/layouts/MaxWidthContent";
-import { getNavigationItems } from "@/modules/penalty-points/utils/getNavigationItems";
+import { AppId } from "@sam-monorepo/domain";
 import type { Metadata } from "next";
 
-export const metadata: Metadata = {
-  title: {
-    template: "%s - Strafpunkte",
-    default: "Strafpunkte",
-  },
-};
+export const metadata: Metadata = getAppMetadata(AppId.PenaltyPoints);
 
-export default async function Layout({
+export default function Layout({
   children,
 }: LayoutProps<"/app/penalty-points">) {
-  const pages = await getNavigationItems();
-
   return (
-    <DefaultLayout title="Strafpunkte" pages={pages} slug="penalty-points">
+    <AppLayout appId={AppId.PenaltyPoints}>
       <MaxWidthContent>{children}</MaxWidthContent>
-    </DefaultLayout>
+    </AppLayout>
   );
 }

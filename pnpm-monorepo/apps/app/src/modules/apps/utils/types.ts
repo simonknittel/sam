@@ -61,7 +61,8 @@ export interface CommandMenuSubEntryDefinition {
   readonly label: string;
   readonly keywords?: readonly string[];
   readonly access?: AppAccessRule;
-  readonly target: { readonly href: string } | { readonly page: CommandMenuPage };
+  readonly target:
+    { readonly href: string } | { readonly page: CommandMenuPage };
 }
 
 export interface AppCommandMenuDefinition {
@@ -107,6 +108,8 @@ export interface CreateFormPayload {
 }
 
 export interface CreateFormProps extends CreateFormPayload {
+  readonly className?: string;
+  /** A form that redirects after the success does not need it */
   readonly onSuccess?: () => void;
 }
 
@@ -253,7 +256,8 @@ export interface CommandMenuAppEntry {
 export interface CommandMenuSubEntry {
   readonly label: string;
   readonly keywords: readonly string[];
-  readonly target: { readonly href: string } | { readonly page: CommandMenuPage };
+  readonly target:
+    { readonly href: string } | { readonly page: CommandMenuPage };
 }
 
 /** A form of the menu "Neu" that the viewer may use */

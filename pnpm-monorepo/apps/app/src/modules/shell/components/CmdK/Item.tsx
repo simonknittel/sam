@@ -11,7 +11,7 @@ interface ItemBaseProps {
   readonly icon?: ReactElement;
   readonly hideIconPlaceholder?: boolean;
   readonly label: string;
-  readonly keywords?: string[];
+  readonly keywords?: readonly string[];
   readonly section?: string;
 }
 
@@ -42,7 +42,7 @@ export const LinkItem = ({
 
   return (
     <Command.Item
-      keywords={keywords}
+      keywords={keywords && [...keywords]}
       onSelect={() => {
         router.push(href);
         setOpen(false);
@@ -81,7 +81,7 @@ export const PageItem = ({
 
   return (
     <Command.Item
-      keywords={keywords}
+      keywords={keywords && [...keywords]}
       onSelect={() => {
         setPages();
         setSearch("");
@@ -116,7 +116,7 @@ export const CommandItem = ({
     : null;
 
   return (
-    <Command.Item keywords={keywords} onSelect={onSelect}>
+    <Command.Item keywords={keywords && [...keywords]} onSelect={onSelect}>
       {_icon || (!hideIconPlaceholder ? <div className="size-4" /> : null)}
 
       {label}

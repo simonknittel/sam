@@ -5,13 +5,13 @@ import clsx from "clsx";
 import Image from "next/image";
 import { FaExternalLinkAlt, FaInfoCircle } from "react-icons/fa";
 import { getAppKey } from "../utils/getAppKey";
-import type { App, RedactedApp } from "../utils/types";
+import { APP_TAG_LABELS, type OpenableAppLink } from "../utils/types";
 import { AppFavoriteButton } from "./AppFavoriteButton";
 import { APP_TILE_IMAGE_SIZES } from "./AppTileGrid";
 
 interface Props {
   readonly className?: string;
-  readonly app: Exclude<App, RedactedApp>;
+  readonly app: OpenableAppLink;
   readonly variant?: "default" | "compact";
   readonly onClick?: () => void;
   readonly dotBadgeCount?: number;
@@ -32,17 +32,12 @@ export const AppTile = ({
   dotBadgeCount = 0,
   isAboveTheFold = false,
 }: Props) => {
-  const href =
-    "href" in app
-      ? app.href
-      : "defaultPage" in app && "externalUrl" in app.defaultPage
-        ? app.defaultPage.externalUrl
-        : `/app/external/${app.slug}`;
-
-  const isExternal = "defaultPage" in app && "externalUrl" in app.defaultPage;
-  const aboutHref =
-    "defaultPage" in app ? `/app/external/${app.slug}/about` : undefined;
+  const { href, aboutHref, opensExternally } = app;
   const appKey = getAppKey(app);
+  const badgeLabels = [
+    ...(app.featured ? ["Featured"] : []),
+    ...app.tags.map((tag) => APP_TAG_LABELS[tag]),
+  ];
 
   const containerClassName =
     "relative group/app-tile bg-secondary rounded-primary outline outline-transparent outline-offset-4 transition-colors hover:outline-interaction-700 focus-within:outline-interaction-700 active:outline-interaction-500";
@@ -72,7 +67,7 @@ export const AppTile = ({
         </div>
 
         <div className="relative flex flex-none items-center gap-1.5 text-sm">
-          {isExternal && (
+          {opensExternally && (
             <FaExternalLinkAlt className="flex-none text-xs text-neutral-500" />
           )}
 
@@ -149,7 +144,7 @@ export const AppTile = ({
               </Link>
             )}
 
-            {isExternal && (
+            {opensExternally && (
               <FaExternalLinkAlt className="flex-none text-neutral-500" />
             )}
 
@@ -157,17 +152,17 @@ export const AppTile = ({
           </div>
         </div>
 
-        {"description" in app && app.description && (
+        {app.description && (
           <p className="flex-1 text-xs text-neutral-400">{app.description}</p>
         )}
 
-        {app.tags?.length && (
+        {badgeLabels.length > 0 && (
           <div className="flex flex-wrap gap-0.5">
-            {app.tags.map((tag) => (
+            {badgeLabels.map((badgeLabel) => (
               <Badge
-                key={tag}
+                key={badgeLabel}
                 label="Tag"
-                value={tag ? tag.charAt(0).toUpperCase() + tag.slice(1) : tag}
+                value={badgeLabel}
                 className="text-xs"
               />
             ))}

@@ -1,16 +1,15 @@
-import { requireAuthenticationPage } from "@/modules/auth/server";
+import { getRequestActor } from "@/modules/application";
 import { withTrace } from "@/modules/tracing/utils/withTrace";
 import { cache } from "react";
-import { externalApps } from "../externalApps";
+import { findExternalApp, isAllowedByRule } from "../resolveApps";
 
+/** Null also for an app that the actor may not open */
 export const getExternalAppBySlug = cache(
   withTrace("getExternalApp", async (slug: string) => {
-    await requireAuthenticationPage();
+    const actor = await getRequestActor();
 
-    // TODO: Implement fetching apps from database
-
-    const app = externalApps.find((app) => app.slug === slug);
-    if (!app) return null;
+    const app = findExternalApp(slug);
+    if (!app || !(await isAllowedByRule(app.access, actor))) return null;
 
     return app;
   }),

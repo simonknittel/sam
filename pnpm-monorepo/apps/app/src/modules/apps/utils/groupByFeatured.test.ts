@@ -1,44 +1,45 @@
-import { createElement } from "react";
 import { describe, expect, test } from "vitest";
 import { groupByFeatured } from "./groupByFeatured";
-import type { App, ExternalApp, IntegratedApp, RedactedApp } from "./types";
+import { AppKind, AppTag, type AppLink } from "./types";
 
-const integratedApp = (
+const app = (
+  kind: AppKind.Integrated | AppKind.External,
   slug: string,
   name: string,
-  tags?: string[],
-): IntegratedApp => ({
+  featured = false,
+): AppLink => ({
+  kind,
   name,
-  description: "",
   slug,
   href: `/app/${slug}`,
-  tags,
-});
-
-const externalApp = (
-  slug: string,
-  name: string,
-  tags?: string[],
-): ExternalApp => ({
-  id: slug,
-  name,
   description: "",
-  slug,
-  tags,
-  defaultPage: { iframeUrl: "https://example.com" },
-  team: [],
-  icon: createElement("span"),
+  imageSrc: null,
+  tags: [],
+  featured,
+  opensExternally: false,
+  aboutHref: null,
 });
 
-const redactedApp = (name: string): RedactedApp => ({ name, redacted: true });
+const integratedApp = (slug: string, name: string, featured?: boolean) =>
+  app(AppKind.Integrated, slug, name, featured);
 
-const names = (apps: App[] | undefined) => apps?.map((app) => app.name);
+const externalApp = (slug: string, name: string, featured?: boolean) =>
+  app(AppKind.External, slug, name, featured);
+
+const redactedApp = (name: string): AppLink => ({
+  kind: AppKind.Redacted,
+  name,
+  tags: [AppTag.System],
+  featured: false,
+});
+
+const names = (apps: AppLink[] | undefined) => apps?.map((app) => app.name);
 
 describe("groupByFeatured", () => {
-  const apps: App[] = [
-    integratedApp("wiki", "Wiki", ["featured"]),
-    integratedApp("account", "Account", ["System"]),
-    externalApp("silo-request", "SILO-Anfrage", ["featured"]),
+  const apps: AppLink[] = [
+    integratedApp("wiki", "Wiki", true),
+    integratedApp("account", "Account"),
+    externalApp("silo-request", "SILO-Anfrage", true),
     redactedApp("Redacted"),
   ];
 
@@ -52,7 +53,7 @@ describe("groupByFeatured", () => {
   });
 
   test("only favorites the app of the matching namespace when slugs collide", () => {
-    const collidingApps: App[] = [
+    const collidingApps: AppLink[] = [
       integratedApp("tasks", "Tasks"),
       externalApp("tasks", "External Tasks"),
     ];

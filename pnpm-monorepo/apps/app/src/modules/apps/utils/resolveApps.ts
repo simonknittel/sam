@@ -1,14 +1,18 @@
 import type { Page } from "@/modules/common/components/layouts/DefaultLayout/Navigation";
 import {
+  countNewItemsBySubject,
   satisfiesAnyPermissionString,
   type Actor,
+  type ApplicationContext,
 } from "@sam-monorepo/application";
 import { APP_NAMES, type AppId } from "@sam-monorepo/domain";
 import { EXTERNAL_APPS, INTEGRATED_APPS } from "./INTEGRATED_APPS";
 import {
   AppKind,
+  BadgeSourceType,
   type AppAccessRule,
   type AppLink,
+  type BadgeSource,
   type CommandMenuAppEntry,
   type CommandMenuSubEntry,
   type CreateFormEntry,
@@ -215,24 +219,50 @@ export const resolveCreateEntries = async (
       INTEGRATED_APPS.flatMap((app) => app.createForms),
       actor,
     )
-  ).map(
-    (definition): CreateFormEntry => ({
-      id: definition.id,
-      label: definition.label,
-      heading: definition.heading,
-      width: definition.width,
-      form: definition.form,
-    }),
-  );
+  ).map((definition): CreateFormEntry => ({
+    id: definition.id,
+    label: definition.label,
+    heading: definition.heading,
+    width: definition.width,
+    form: definition.form,
+  }));
 
   const links = (await filterAllowed(EXTERNAL_APPS, actor)).flatMap((app) =>
-    app.createLinks.map(
-      (link): CreateLinkEntry => ({
-        label: link.title,
-        href: `/app/external/${app.slug}/${link.slug}`,
-      }),
-    ),
+    app.createLinks.map((link): CreateLinkEntry => ({
+      label: link.title,
+      href: `/app/external/${app.slug}/${link.slug}`,
+    })),
   );
 
   return { forms, links };
+};
+
+/**
+ * The sum of the badge sources of each app, by the slug of the app. An app
+ * without a count above 0 is not in the result.
+ */
+export const resolveAppDotBadgeCounts = async (
+  context: ApplicationContext,
+  actor: Actor,
+): Promise<Record<string, number>> => {
+  const newItemCounts = await countNewItemsBySubject(context, actor);
+
+  const countBadgeSource = (source: BadgeSource) => {
+    switch (source.type) {
+      case BadgeSourceType.ReadMarker:
+        return newItemCounts[source.subject];
+
+      default:
+        throw new Error(
+          `Unknown badge source type: ${source.type satisfies never}`,
+        );
+    }
+  };
+
+  const countsByApp = INTEGRATED_APPS.map((app) => {
+    const counts = app.badgeSources.map(countBadgeSource);
+    return [app.id, counts.reduce((sum, count) => sum + count, 0)] as const;
+  });
+
+  return Object.fromEntries(countsByApp.filter(([, count]) => count > 0));
 };

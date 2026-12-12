@@ -1,19 +1,15 @@
+import { AppLayout } from "@/modules/apps/components/AppLayout";
+import { getAppMetadata } from "@/modules/apps/utils/getAppMetadata";
 import { requireAuthenticationPage } from "@/modules/auth/server";
-import { DefaultLayout } from "@/modules/common/components/layouts/DefaultLayout";
 import { MaxWidthContent } from "@/modules/common/components/layouts/MaxWidthContent";
 import { CreateWikiPageButton } from "@/modules/wiki/components/CreateWikiPageButton";
 import { CreateWikiPageProvider } from "@/modules/wiki/components/CreateWikiPageProvider";
-import { getOpenWikiReportCount } from "@/modules/wiki/queries/getOpenWikiReportCount";
 import { getWikiContext } from "@/modules/wiki/queries/getWikiContext";
 import { getManageableWikiPageTargets } from "@/modules/wiki/utils/getWikiPageTargets";
+import { AppId } from "@sam-monorepo/domain";
 import type { Metadata } from "next";
 
-export const metadata: Metadata = {
-  title: {
-    template: "%s - Wiki",
-    default: "Wiki",
-  },
-};
+export const metadata: Metadata = getAppMetadata(AppId.Wiki);
 
 export default async function Layout({ children }: LayoutProps<"/app/wiki">) {
   const [context, authentication] = await Promise.all([
@@ -21,10 +17,7 @@ export default async function Layout({ children }: LayoutProps<"/app/wiki">) {
     requireAuthenticationPage(),
   ]);
 
-  const [allowTopLevel, hasWikiManage] = await Promise.all([
-    authentication.authorize("wiki", "create"),
-    authentication.authorize("wiki", "manage"),
-  ]);
+  const allowTopLevel = await authentication.authorize("wiki", "create");
   /**
    * The modal loads the targets itself when it opens (WikiPageTargetsLoader)
    */
@@ -32,35 +25,15 @@ export default async function Layout({ children }: LayoutProps<"/app/wiki">) {
     ? getManageableWikiPageTargets(context).length > 0
     : false;
   const canCreate = allowTopLevel || hasTargets;
-  const openWikiReportCount = hasWikiManage
-    ? await getOpenWikiReportCount()
-    : 0;
 
   return (
     <CreateWikiPageProvider allowTopLevel={allowTopLevel}>
-      <DefaultLayout
-        title="Wiki"
-        slug="wiki"
-        pages={[
-          { title: "Startseite", url: "/app/wiki" },
-          { title: "Papierkorb", url: "/app/wiki/trash" },
-          ...(hasWikiManage
-            ? [
-                {
-                  title:
-                    openWikiReportCount > 0
-                      ? `Meldungen (${openWikiReportCount})`
-                      : "Meldungen",
-                  url: "/app/wiki/reports",
-                },
-                { title: "Einstellungen", url: "/app/wiki/settings" },
-              ]
-            : []),
-        ]}
+      <AppLayout
+        appId={AppId.Wiki}
         cta={<CreateWikiPageButton canCreate={canCreate} />}
       >
         <MaxWidthContent>{children}</MaxWidthContent>
-      </DefaultLayout>
+      </AppLayout>
     </CreateWikiPageProvider>
   );
 }

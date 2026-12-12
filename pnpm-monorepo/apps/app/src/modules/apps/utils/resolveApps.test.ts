@@ -1,4 +1,5 @@
 import { cornerstoneImageBrowserItemTypes } from "@/modules/cornerstone-image-browser/utils/config";
+import type * as ApplicationModule from "@sam-monorepo/application";
 import { createActor, type Actor } from "@sam-monorepo/application";
 import { UserRole } from "@sam-monorepo/database/browser";
 import {
@@ -25,7 +26,7 @@ vi.mock("@/modules/event-templates/queries/hasEventTemplatesAccess", () => ({
 }));
 
 vi.mock("@sam-monorepo/application", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@sam-monorepo/application")>()),
+  ...(await importOriginal<typeof ApplicationModule>()),
   countOpenWikiReports: vi.fn(),
 }));
 
@@ -124,9 +125,13 @@ describe("the manifest gives the entries of the shell from before it", () => {
       "Uploads",
       "Wiki",
     ]);
-    expect(entries.find((entry) => entry.label === "IAM")?.subEntries).toEqual(
-      ["Benutzer", "Berechtigungsmatrix", "Vererbungsmatrix", "Rollen", "Tags"],
-    );
+    expect(entries.find((entry) => entry.label === "IAM")?.subEntries).toEqual([
+      "Benutzer",
+      "Berechtigungsmatrix",
+      "Vererbungsmatrix",
+      "Rollen",
+      "Tags",
+    ]);
     expect(
       entries.find((entry) => entry.label === "Spynet")?.subEntries,
     ).toEqual(["Mein Profil", "Profil suchen"]);

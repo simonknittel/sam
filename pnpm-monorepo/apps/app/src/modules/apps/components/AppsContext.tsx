@@ -2,10 +2,10 @@
 
 import type { ReactNode } from "react";
 import { createContext, useContext, useState } from "react";
-import type { App } from "../utils/types";
+import type { AppLink } from "../utils/types";
 
 interface AppsContext {
-  readonly apps: App[] | null;
+  readonly apps: readonly AppLink[] | null;
   readonly appDotBadgeCounts: Record<string, number>;
   readonly favoriteAppKeys: ReadonlySet<string>;
   readonly setAppFavorite: (appKey: string, isFavorite: boolean) => void;
@@ -14,7 +14,7 @@ interface AppsContext {
 const AppsContext = createContext<AppsContext | undefined>(undefined);
 
 interface Props {
-  readonly apps: App[] | null;
+  readonly apps: readonly AppLink[] | null;
   readonly children: ReactNode;
   readonly appDotBadgeCounts?: Record<string, number>;
   readonly favoriteAppKeys?: string[];

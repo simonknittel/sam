@@ -1,168 +1,25 @@
 "use client";
 
+import {
+  CreateFormWidth,
+  type CreateFormEntry,
+  type CreateFormId,
+  type CreateFormPayload,
+  type CreateLinkEntry,
+} from "@/modules/apps/utils/types";
 import { AsciiSpinner } from "@/modules/common/components/AsciiSpinner";
 import Modal from "@/modules/common/components/Modal";
-import dynamic from "next/dynamic";
+import clsx from "clsx";
 import type { ReactNode } from "react";
 import { createContext, Suspense, useContext, useState } from "react";
 
-const CreateCitizenForm = dynamic(() =>
-  import("@/modules/citizen/components/CreateCitizen/CreateCitizenForm").then(
-    (mod) => mod.CreateCitizenForm,
-  ),
-);
-
-const CreateOrganizationForm = dynamic(() =>
-  import("@/modules/spynet/components/CreateOrganization/CreateOrganizationForm").then(
-    (mod) => mod.CreateOrganizationForm,
-  ),
-);
-
-const CreateRoleForm = dynamic(() =>
-  import("@/modules/roles/components/CreateRole/CreateRoleForm").then(
-    (mod) => mod.CreateRoleForm,
-  ),
-);
-
-const CreatePenaltyEntryForm = dynamic(() =>
-  import("@/modules/penalty-points/components/CreatePenaltyEntry/CreatePenaltyEntryForm").then(
-    (mod) => mod.CreatePenaltyEntryForm,
-  ),
-);
-
-const CreateTaskForm = dynamic(() =>
-  import("@/modules/tasks/components/CreateTask/CreateTaskForm").then(
-    (mod) => mod.CreateTaskForm,
-  ),
-);
-
-const CreateEventForm = dynamic(() =>
-  import("@/modules/events/components/CreateEvent/CreateEventForm").then(
-    (mod) => mod.CreateEventForm,
-  ),
-);
-
-const CreateProfitDistributionCycleForm = dynamic(() =>
-  import("@/modules/profit-distribution/components/CreateProfitDistributionCycleForm").then(
-    (mod) => mod.CreateProfitDistributionCycleForm,
-  ),
-);
-
-const CreateSilcTransactionForm = dynamic(() =>
-  import("@/modules/silc/components/CreateSilcTransactionForm").then(
-    (mod) => mod.CreateSilcTransactionForm,
-  ),
-);
-
-const CreateWikiPageGlobalForm = dynamic(() =>
-  import("@/modules/wiki/components/CreateWikiPageGlobalForm").then(
-    (mod) => mod.CreateWikiPageGlobalForm,
-  ),
-);
-
-const CreateFlowForm = dynamic(() =>
-  import("@/modules/career/components/CreateFlowForm").then(
-    (mod) => mod.CreateFlowForm,
-  ),
-);
-
-const CreateEventTemplateForm = dynamic(() =>
-  import("@/modules/event-templates/components/CreateEventTemplateForm").then(
-    (mod) => mod.CreateEventTemplateForm,
-  ),
-);
-
-const CreateManualNotificationForm = dynamic(() =>
-  import("@/modules/manual-notifications/components/CreateManualNotification/CreateManualNotificationForm").then(
-    (mod) => mod.CreateManualNotificationForm,
-  ),
-);
-
-const CreateShipForm = dynamic(() =>
-  import("@/modules/fleet/components/CreateShipForm").then(
-    (mod) => mod.CreateShipForm,
-  ),
-);
-
-export const createForms = {
-  citizen: {
-    formComponent: CreateCitizenForm,
-    modalHeading: "Neuer Citizen",
-    modalWidth: "w-120",
-  },
-  profitDistributionCycle: {
-    formComponent: CreateProfitDistributionCycleForm,
-    modalHeading: "Neuer SINcome-Zeitraum",
-    modalWidth: "w-120",
-  },
-  organization: {
-    formComponent: CreateOrganizationForm,
-    modalHeading: "Neue Organisation",
-    modalWidth: "w-120",
-  },
-  role: {
-    formComponent: CreateRoleForm,
-    modalHeading: "Neue Rolle",
-    modalWidth: "w-120",
-  },
-  penaltyEntry: {
-    formComponent: CreatePenaltyEntryForm,
-    modalHeading: "Neue Strafpunkte",
-    modalWidth: "w-120",
-  },
-  task: {
-    formComponent: CreateTaskForm,
-    modalHeading: "Neuer Task",
-    modalWidth: "w-3xl",
-  },
-  event: {
-    formComponent: CreateEventForm,
-    modalHeading: "Neues Event",
-    modalWidth: "w-120",
-  },
-  silcTransaction: {
-    formComponent: CreateSilcTransactionForm,
-    modalHeading: "Neue SILC-Transaktion",
-    modalWidth: "w-120",
-  },
-  wikiPage: {
-    formComponent: CreateWikiPageGlobalForm,
-    modalHeading: "Neue Seite",
-    modalWidth: "w-120",
-  },
-  flow: {
-    formComponent: CreateFlowForm,
-    modalHeading: "Neuer Karrierebaum",
-    modalWidth: "w-120",
-  },
-  eventTemplate: {
-    formComponent: CreateEventTemplateForm,
-    modalHeading: "Neue Event-Vorlage",
-    modalWidth: "w-120",
-  },
-  manualNotification: {
-    formComponent: CreateManualNotificationForm,
-    modalHeading: "Neue Benachrichtigung",
-    modalWidth: "w-3xl",
-  },
-  ship: {
-    formComponent: CreateShipForm,
-    modalHeading: "Schiff hinzufügen",
-    modalWidth: "w-120",
-  },
-};
-
-/**
- * Every form ignores what it does not declare, so the payload stays a plain
- * optional prop bag.
- */
-export interface CreateFormPayload {
-  readonly templateId?: string;
-}
-
 interface CreateContext {
+  /** The forms that the viewer may use, see `createForms` of the manifest */
+  readonly forms: readonly CreateFormEntry[];
+  /** The create pages of the external apps */
+  readonly links: readonly CreateLinkEntry[];
   readonly openCreateModal: (
-    modalId: keyof typeof createForms,
+    formId: CreateFormId,
     payload?: CreateFormPayload,
   ) => void;
 }
@@ -171,20 +28,28 @@ const CreateContext = createContext<CreateContext | undefined>(undefined);
 
 interface Props {
   readonly children: ReactNode;
+  readonly forms: readonly CreateFormEntry[];
+  readonly links: readonly CreateLinkEntry[];
 }
 
-export const CreateContextProvider = ({ children }: Props) => {
+export const CreateContextProvider = ({ children, forms, links }: Props) => {
   const [currentlyOpenForm, setCurrentlyOpenForm] = useState<{
-    readonly modalId: keyof typeof createForms;
+    readonly form: CreateFormEntry;
     readonly payload?: CreateFormPayload;
   } | null>(null);
 
+  /** A form that the viewer may not use is not in the list and stays closed */
   const openCreateModal = (
-    modalId: keyof typeof createForms,
+    formId: CreateFormId,
     payload?: CreateFormPayload,
-  ) => setCurrentlyOpenForm({ modalId, payload });
+  ) => {
+    const form = forms.find((candidate) => candidate.id === formId);
+    if (form) setCurrentlyOpenForm({ form, payload });
+  };
 
   const value = {
+    forms,
+    links,
     openCreateModal,
   };
 
@@ -192,9 +57,9 @@ export const CreateContextProvider = ({ children }: Props) => {
     <CreateContext value={value}>
       {children}
 
-      {currentlyOpenForm && createForms[currentlyOpenForm.modalId] && (
+      {currentlyOpenForm && (
         <ModalWithFormComponent
-          form={createForms[currentlyOpenForm.modalId]}
+          form={currentlyOpenForm.form}
           payload={currentlyOpenForm.payload}
           onRequestClose={() => setCurrentlyOpenForm(null)}
         />
@@ -204,7 +69,7 @@ export const CreateContextProvider = ({ children }: Props) => {
 };
 
 interface ModalWithFormComponentProps {
-  readonly form: (typeof createForms)[keyof typeof createForms];
+  readonly form: CreateFormEntry;
   readonly payload?: CreateFormPayload;
   readonly onRequestClose: () => void;
 }
@@ -218,8 +83,11 @@ const ModalWithFormComponent = ({
     <Modal
       isOpen={true}
       onRequestClose={onRequestClose}
-      className={form.modalWidth}
-      heading={<h2>{form.modalHeading}</h2>}
+      className={clsx({
+        "w-120": form.width === CreateFormWidth.Narrow,
+        "w-3xl": form.width === CreateFormWidth.Wide,
+      })}
+      heading={<h2>{form.heading}</h2>}
     >
       <Suspense
         fallback={
@@ -228,7 +96,7 @@ const ModalWithFormComponent = ({
           </div>
         }
       >
-        <form.formComponent {...payload} onSuccess={onRequestClose} />
+        <form.form {...payload} onSuccess={onRequestClose} />
       </Suspense>
     </Modal>
   );
@@ -239,3 +107,18 @@ export function useCreateContext() {
   if (!context) throw new Error("[CreateContext] Provider is missing!");
   return context;
 }
+
+/**
+ * Opens the form, or null when the viewer may not use it: a create button
+ * hides itself then
+ */
+export const useOpenCreateForm = (
+  formId: CreateFormId,
+  payload?: CreateFormPayload,
+) => {
+  const { forms, openCreateModal } = useCreateContext();
+
+  return forms.some((form) => form.id === formId)
+    ? () => openCreateModal(formId, payload)
+    : null;
+};

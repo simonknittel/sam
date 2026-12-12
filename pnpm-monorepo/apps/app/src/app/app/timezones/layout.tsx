@@ -1,18 +1,15 @@
-import { DefaultLayout } from "@/modules/common/components/layouts/DefaultLayout";
+import { AppLayout } from "@/modules/apps/components/AppLayout";
+import { getAppMetadata } from "@/modules/apps/utils/getAppMetadata";
 import { MaxWidthContent } from "@/modules/common/components/layouts/MaxWidthContent";
+import { AppId } from "@sam-monorepo/domain";
 import type { Metadata } from "next";
 
-export const metadata: Metadata = {
-  title: {
-    template: "%s - Timezones",
-    default: "Timezones",
-  },
-};
+export const metadata: Metadata = getAppMetadata(AppId.Timezones);
 
 export default function Layout({ children }: LayoutProps<"/app/timezones">) {
   return (
-    <DefaultLayout title="Timezones" slug="timezones">
+    <AppLayout appId={AppId.Timezones}>
       <MaxWidthContent>{children}</MaxWidthContent>
-    </DefaultLayout>
+    </AppLayout>
   );
 }

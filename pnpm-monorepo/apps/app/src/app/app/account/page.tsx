@@ -1,12 +1,6 @@
-import { getNavigationItems } from "@/modules/account/utils/getNavigationItems";
-import { requireAuthenticationPage } from "@/modules/auth/server";
-import { notFound, redirect } from "next/navigation";
+import { redirectToFirstAppTab } from "@/modules/apps/utils/redirectToFirstAppTab";
+import { AppId } from "@sam-monorepo/domain";
 
 export default async function Page() {
-  await requireAuthenticationPage("/app/account");
-
-  const pages = await getNavigationItems();
-  if (!pages?.[0]) notFound();
-
-  redirect(pages[0].url);
+  await redirectToFirstAppTab(AppId.Account, "/app/account");
 }
