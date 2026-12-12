@@ -33,7 +33,7 @@ const PERMISSION_EDITOR_GROUPS: readonly PermissionEditorGroup[] = Array.from(
     group,
     permissions: permissions.map((permission) => ({
       ...permission,
-      label: permission.shortLabel ?? permission.title,
+      label: permission.editorLabel ?? permission.title,
     })),
   }),
 );

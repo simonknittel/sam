@@ -9,9 +9,10 @@ export interface CatalogPermission {
   readonly title: string;
   /**
    * German. The permission editor shows it in place of the title, inside the
-   * group or the tab (for example "Eintragen" in the tab "Strafpunkte").
+   * group or the tab (for example "Eintragen" in the tab "Strafpunkte"). It
+   * can be longer than the title.
    */
-  readonly shortLabel?: string;
+  readonly editorLabel?: string;
   /** German. The role page shows it next to the checkbox. */
   readonly description?: string;
   /** The role page shows the description in a warning colour */
@@ -47,147 +48,147 @@ export const PERMISSION_CATALOG: readonly CatalogPermission[] = [
   {
     section: "Citizen",
     title: "Citizen erstellen",
-    shortLabel: "Erstellen",
+    editorLabel: "Erstellen",
     permissionString: "citizen;create",
     group: PermissionGroup.Citizen,
   },
   {
     section: "Citizen",
     title: "Citizen lesen",
-    shortLabel: "Lesen",
+    editorLabel: "Lesen",
     permissionString: "citizen;read",
     group: PermissionGroup.Citizen,
   },
   {
     section: "Citizen",
     title: "Citizen löschen",
-    shortLabel: "Löschen",
+    editorLabel: "Löschen",
     permissionString: "citizen;delete",
     group: PermissionGroup.Citizen,
   },
   {
     section: "Citizen",
     title: "Handle erstellen",
-    shortLabel: "Erstellen",
+    editorLabel: "Erstellen",
     permissionString: "handle;create",
     group: PermissionGroup.Handle,
   },
   {
     section: "Citizen",
     title: "Handle löschen",
-    shortLabel: "Löschen",
+    editorLabel: "Löschen",
     permissionString: "handle;delete",
     group: PermissionGroup.Handle,
   },
   {
     section: "Citizen",
     title: "Handle bestätigen",
-    shortLabel: "Bestätigen",
+    editorLabel: "Bestätigen",
     permissionString: "handle;confirm",
     group: PermissionGroup.Handle,
   },
   {
     section: "Citizen",
     title: "Community Moniker erstellen",
-    shortLabel: "Erstellen",
+    editorLabel: "Erstellen",
     permissionString: "community-moniker;create",
     group: PermissionGroup.CommunityMoniker,
   },
   {
     section: "Citizen",
     title: "Community Moniker löschen",
-    shortLabel: "Löschen",
+    editorLabel: "Löschen",
     permissionString: "community-moniker;delete",
     group: PermissionGroup.CommunityMoniker,
   },
   {
     section: "Citizen",
     title: "Community Moniker bestätigen",
-    shortLabel: "Bestätigen",
+    editorLabel: "Bestätigen",
     permissionString: "community-moniker;confirm",
     group: PermissionGroup.CommunityMoniker,
   },
   {
     section: "Citizen",
     title: "Citizen ID erstellen",
-    shortLabel: "Erstellen",
+    editorLabel: "Erstellen",
     permissionString: "citizen-id;create",
     group: PermissionGroup.CitizenId,
   },
   {
     section: "Citizen",
     title: "Citizen ID löschen",
-    shortLabel: "Löschen",
+    editorLabel: "Löschen",
     permissionString: "citizen-id;delete",
     group: PermissionGroup.CitizenId,
   },
   {
     section: "Citizen",
     title: "Citizen ID bestätigen",
-    shortLabel: "Bestätigen",
+    editorLabel: "Bestätigen",
     permissionString: "citizen-id;confirm",
     group: PermissionGroup.CitizenId,
   },
   {
     section: "Citizen",
     title: "Discord ID erstellen",
-    shortLabel: "Erstellen",
+    editorLabel: "Erstellen",
     permissionString: "discord-id;create",
     group: PermissionGroup.DiscordId,
   },
   {
     section: "Citizen",
     title: "Discord ID lesen",
-    shortLabel: "Einsehen",
+    editorLabel: "Einsehen",
     permissionString: "discord-id;read",
     group: PermissionGroup.DiscordId,
   },
   {
     section: "Citizen",
     title: "Discord ID löschen",
-    shortLabel: "Löschen",
+    editorLabel: "Löschen",
     permissionString: "discord-id;delete",
     group: PermissionGroup.DiscordId,
   },
   {
     section: "Citizen",
     title: "Discord ID bestätigen",
-    shortLabel: "Bestätigen",
+    editorLabel: "Bestätigen",
     permissionString: "discord-id;confirm",
     group: PermissionGroup.DiscordId,
   },
   {
     section: "Citizen",
     title: "TeamSpeak ID erstellen",
-    shortLabel: "Erstellen",
+    editorLabel: "Erstellen",
     permissionString: "teamspeak-id;create",
     group: PermissionGroup.TeamspeakId,
   },
   {
     section: "Citizen",
     title: "TeamSpeak ID lesen",
-    shortLabel: "Einsehen",
+    editorLabel: "Einsehen",
     permissionString: "teamspeak-id;read",
     group: PermissionGroup.TeamspeakId,
   },
   {
     section: "Citizen",
     title: "TeamSpeak ID löschen",
-    shortLabel: "Löschen",
+    editorLabel: "Löschen",
     permissionString: "teamspeak-id;delete",
     group: PermissionGroup.TeamspeakId,
   },
   {
     section: "Citizen",
     title: "TeamSpeak ID bestätigen",
-    shortLabel: "Bestätigen",
+    editorLabel: "Bestätigen",
     permissionString: "teamspeak-id;confirm",
     group: PermissionGroup.TeamspeakId,
   },
   {
     section: "Citizen",
     title: "Zuletzt gesehen lesen",
-    shortLabel: "Lesen",
+    editorLabel: "Lesen",
     permissionString: "lastSeen;read",
     group: PermissionGroup.LastSeen,
   },
@@ -201,7 +202,7 @@ export const PERMISSION_CATALOG: readonly CatalogPermission[] = [
   {
     section: "Documents",
     title: "Alliance Manifest",
-    shortLabel: "Alliance",
+    editorLabel: "Alliance",
     permissionString: "documentAlliance;read",
     group: PermissionGroup.Documents,
   },
@@ -250,7 +251,7 @@ export const PERMISSION_CATALOG: readonly CatalogPermission[] = [
   {
     section: "Documents",
     title: "Hands on Deck",
-    shortLabel: "Hands On Deck",
+    editorLabel: "Hands On Deck",
     permissionString: "documentHandsOnDeck;read",
     group: PermissionGroup.Documents,
   },
@@ -263,14 +264,14 @@ export const PERMISSION_CATALOG: readonly CatalogPermission[] = [
   {
     section: "Documents",
     title: "Boots on the Ground",
-    shortLabel: "Boots On The Ground",
+    editorLabel: "Boots On The Ground",
     permissionString: "documentBootsOnTheGround;read",
     group: PermissionGroup.Documents,
   },
   {
     section: "Documents",
     title: "Captain on the Bridge",
-    shortLabel: "Captain On The Bridge",
+    editorLabel: "Captain On The Bridge",
     permissionString: "documentCaptainOnTheBridge;read",
     group: PermissionGroup.Documents,
   },
@@ -289,7 +290,7 @@ export const PERMISSION_CATALOG: readonly CatalogPermission[] = [
   {
     section: "Documents",
     title: "Interdict & Disable",
-    shortLabel: "Interdict and Disable",
+    editorLabel: "Interdict and Disable",
     permissionString: "documentInterdictAndDisable;read",
     group: PermissionGroup.Documents,
   },
@@ -302,7 +303,7 @@ export const PERMISSION_CATALOG: readonly CatalogPermission[] = [
   {
     section: "Documents",
     title: "Tech & Tactic",
-    shortLabel: "Tech and Tactic",
+    editorLabel: "Tech and Tactic",
     permissionString: "documentTechAndTactic;read",
     group: PermissionGroup.Documents,
   },
@@ -315,7 +316,7 @@ export const PERMISSION_CATALOG: readonly CatalogPermission[] = [
   {
     section: "Documents",
     title: "Lead the Pack",
-    shortLabel: "Lead The Pack",
+    editorLabel: "Lead The Pack",
     permissionString: "documentLeadThePack;read",
     group: PermissionGroup.Documents,
   },
@@ -346,7 +347,7 @@ export const PERMISSION_CATALOG: readonly CatalogPermission[] = [
   {
     section: "Documents",
     title: "Trade & Transport",
-    shortLabel: "Trade And Transport",
+    editorLabel: "Trade And Transport",
     permissionString: "documentTradeAndTransport;read",
     group: PermissionGroup.Documents,
   },
@@ -359,7 +360,7 @@ export const PERMISSION_CATALOG: readonly CatalogPermission[] = [
   {
     section: "Documents",
     title: "Black Marketeer",
-    shortLabel: "Marketeer",
+    editorLabel: "Marketeer",
     permissionString: "documentMarketeer;read",
     group: PermissionGroup.Documents,
   },
@@ -442,28 +443,28 @@ export const PERMISSION_CATALOG: readonly CatalogPermission[] = [
   {
     section: "Organisationen",
     title: "Organisation lesen",
-    shortLabel: "Lesen",
+    editorLabel: "Lesen",
     permissionString: "organization;read",
     group: PermissionGroup.Organization,
   },
   {
     section: "Organisationen",
     title: "Organisation erstellen",
-    shortLabel: "Erstellen",
+    editorLabel: "Erstellen",
     permissionString: "organization;create",
     group: PermissionGroup.Organization,
   },
   {
     section: "Organisationen",
     title: "Organisation löschen",
-    shortLabel: "Löschen",
+    editorLabel: "Löschen",
     permissionString: "organization;delete",
     group: PermissionGroup.Organization,
   },
   {
     section: "Organisationen",
     title: "Organisationsmitglieder lesen",
-    shortLabel: "Lesen",
+    editorLabel: "Lesen",
     permissionString: "organizationMembership;read",
     description:
       'Nutzer mit dieser Berechtigung können Organisationsmitglieder sehen, die ihre Sichtbarkeit auf "Visible" gesetzt haben.',
@@ -472,7 +473,7 @@ export const PERMISSION_CATALOG: readonly CatalogPermission[] = [
   {
     section: "Organisationen",
     title: "Redacted Organisationsmitglieder lesen",
-    shortLabel: "Lesen (Redacted)",
+    editorLabel: "Lesen (Redacted)",
     permissionString: "organizationMembership;read;alsoVisibilityRedacted=true",
     description:
       'Nutzer mit dieser Berechtigung können Organisationsmitglieder sehen, die ihre Sichtbarkeit auf "Redacted" gesetzt haben.',
@@ -481,7 +482,7 @@ export const PERMISSION_CATALOG: readonly CatalogPermission[] = [
   {
     section: "Organisationen",
     title: "Organisationsmitglieder erstellen",
-    shortLabel: "Erstellen",
+    editorLabel: "Erstellen",
     permissionString: "organizationMembership;create",
     description:
       "Nutzer mit dieser Berechtigung können Citizen einer Organisation hinzufügen. Diese Mitgliedschaften gelten erst mal als unbestätigt.",
@@ -490,7 +491,7 @@ export const PERMISSION_CATALOG: readonly CatalogPermission[] = [
   {
     section: "Organisationen",
     title: "Organisationsmitglieder löschen",
-    shortLabel: "Löschen",
+    editorLabel: "Löschen",
     permissionString: "organizationMembership;delete",
     description:
       "Nutzer mit dieser Berechtigung können Citizen aus einer Organisation entfernen.",
@@ -499,7 +500,7 @@ export const PERMISSION_CATALOG: readonly CatalogPermission[] = [
   {
     section: "Organisationen",
     title: "Organisationsmitglieder bestätigen",
-    shortLabel: "Bestätigen",
+    editorLabel: "Bestätigen",
     permissionString: "organizationMembership;confirm",
     description:
       "Nutzer mit dieser Berechtigung können die Mitgliedschaft eines Citizen in einer Organisation bestätigen.",
@@ -526,7 +527,7 @@ export const PERMISSION_CATALOG: readonly CatalogPermission[] = [
   {
     section: "SILC",
     title: "Eigenen Kontostand lesen",
-    shortLabel: "Eigenen Kontostand einsehen",
+    editorLabel: "Eigenen Kontostand einsehen",
     permissionString: "silcBalanceOfCurrentCitizen;read",
     description:
       "Citizen mit dieser Berechtigung können ihren eigenen SILC-Kontostand einsehen.",
@@ -535,7 +536,7 @@ export const PERMISSION_CATALOG: readonly CatalogPermission[] = [
   {
     section: "SILC",
     title: "Alle Kontostände lesen",
-    shortLabel: "Alle Kontostände einsehen",
+    editorLabel: "Alle Kontostände einsehen",
     permissionString: "silcBalanceOfOtherCitizen;read",
     description:
       "Citizen mit dieser Berechtigung können die SILC-Kontostände aller Citizen einsehen.",
@@ -544,7 +545,7 @@ export const PERMISSION_CATALOG: readonly CatalogPermission[] = [
   {
     section: "SILC",
     title: "SINcome lesen",
-    shortLabel: "SINcome einsehen",
+    editorLabel: "SINcome einsehen",
     permissionString: "profitDistributionCycle;read",
     description: "Citizen mit dieser Berechtigung können die SINcome einsehen.",
     group: PermissionGroup.Silc,
@@ -560,7 +561,7 @@ export const PERMISSION_CATALOG: readonly CatalogPermission[] = [
   {
     section: "SILC",
     title: "Eigene Transaktionen lesen",
-    shortLabel: "Eigene Transaktionen einsehen",
+    editorLabel: "Eigene Transaktionen einsehen",
     permissionString: "silcTransactionOfCurrentCitizen;read",
     description:
       "Citizen mit dieser Berechtigung können die SILC-Transaktionen zum eigenen Konto einsehen.",
@@ -569,7 +570,7 @@ export const PERMISSION_CATALOG: readonly CatalogPermission[] = [
   {
     section: "SILC",
     title: "Alle Transaktionen lesen",
-    shortLabel: "Alle Transaktionen einsehen",
+    editorLabel: "Alle Transaktionen einsehen",
     permissionString: "silcTransactionOfOtherCitizen;read",
     description:
       "Citizen mit dieser Berechtigung können die SILC-Transaktionen aller Citizen einsehen.",
@@ -594,7 +595,7 @@ export const PERMISSION_CATALOG: readonly CatalogPermission[] = [
   {
     section: "SILC",
     title: "Einstellungen verwalten",
-    shortLabel: "Einstellungen bearbeiten",
+    editorLabel: "Einstellungen bearbeiten",
     permissionString: "silcSetting;manage",
     description:
       "Citizen mit dieser Berechtigung können SILC-Einstellungen bearbeiten.",
@@ -604,7 +605,7 @@ export const PERMISSION_CATALOG: readonly CatalogPermission[] = [
   {
     section: "Strafpunkte",
     title: "Alle Strafpunkte lesen",
-    shortLabel: "Lesen",
+    editorLabel: "Lesen",
     permissionString: "penaltyEntry;read",
     description:
       "Citizen mit dieser Berechtigung können Strafpunkte von anderen Citizen lesen.",
@@ -613,7 +614,7 @@ export const PERMISSION_CATALOG: readonly CatalogPermission[] = [
   {
     section: "Strafpunkte",
     title: "Strafpunkte eintragen",
-    shortLabel: "Eintragen",
+    editorLabel: "Eintragen",
     permissionString: "penaltyEntry;create",
     description:
       "Citizen mit dieser Berechtigung können Strafpunkte bei anderen Citizen eintragen.",
@@ -622,7 +623,7 @@ export const PERMISSION_CATALOG: readonly CatalogPermission[] = [
   {
     section: "Strafpunkte",
     title: "Strafpunkte löschen",
-    shortLabel: "Löschen",
+    editorLabel: "Löschen",
     permissionString: "penaltyEntry;delete",
     description:
       "Citizen mit dieser Berechtigung können Strafpunkte bei anderen Citizen löschen. Dies sollte nur in Ausnahmefällen verwendet werden. Wenn Strafpunkte selbstständig ablaufen sollen, sollte stattdessen für den Eintrag ein Verfallsdatum angegeben werden.",
@@ -640,7 +641,7 @@ export const PERMISSION_CATALOG: readonly CatalogPermission[] = [
   {
     section: "Tasks",
     title: "Lesen - Öffentliche, personalisierte oder Gruppe",
-    shortLabel: "Öffentlich, personalisiert oder Gruppe",
+    editorLabel: "Öffentlich, personalisiert oder Gruppe",
     permissionString: "task;read",
     description:
       "Citizen mit dieser Berechtigung können öffentliche Tasks lesen sowie personalisierte und Gruppen-Tasks, die ihnen zugewiesen sind.",
@@ -649,7 +650,7 @@ export const PERMISSION_CATALOG: readonly CatalogPermission[] = [
   {
     section: "Tasks",
     title: "Lesen - Gelöschte",
-    shortLabel: "Gelöscht",
+    editorLabel: "Gelöscht",
     permissionString: "task;read;taskDeleted=1",
     description:
       "Citizen mit dieser Berechtigung können gelöschte Tasks lesen.",
@@ -658,7 +659,7 @@ export const PERMISSION_CATALOG: readonly CatalogPermission[] = [
   {
     section: "Tasks",
     title: "Erstellen - Öffentlich",
-    shortLabel: "Öffentlich",
+    editorLabel: "Öffentlich",
     permissionString: "task;create",
     description:
       "Citizen mit dieser Berechtigung können einen öffentlichen Task erstellen, welcher von allen eingesehen und angenommen werden kann.",
@@ -667,7 +668,7 @@ export const PERMISSION_CATALOG: readonly CatalogPermission[] = [
   {
     section: "Tasks",
     title: "Erstellen - Personalisiert oder Gruppe",
-    shortLabel: "Personalisiert oder Gruppe",
+    editorLabel: "Personalisiert oder Gruppe",
     permissionString: `task;create;taskVisibility=${TaskVisibility.PERSONALIZED}`,
     description:
       "Citizen mit dieser Berechtigung können einen personalisierten oder Gruppen-Task erstellen.",
@@ -676,7 +677,7 @@ export const PERMISSION_CATALOG: readonly CatalogPermission[] = [
   {
     section: "Tasks",
     title: "Erstellen - Mit neuen SILC",
-    shortLabel: "Mit neuen SILC",
+    editorLabel: "Mit neuen SILC",
     permissionString: `task;create;taskVisibility=${TaskVisibility.PERSONALIZED};taskRewardType=${TaskRewardType.NEW_SILC}`,
     description:
       "Citizen mit dieser Berechtigung können einen personalisierten oder Gruppen-Task erstellen, welcher neue SILC als Belohnung hat. Bei solchen Tasks brauchen sie diese Berechtigung auch, um die Belohnung oder die Anzahl der Erfüllungen zu ändern oder eine Erfüllung zurückzunehmen.",
@@ -685,7 +686,7 @@ export const PERMISSION_CATALOG: readonly CatalogPermission[] = [
   {
     section: "Tasks",
     title: "Verwalten",
-    shortLabel: "Tasks verwalten",
+    editorLabel: "Tasks verwalten",
     permissionString: "task;manage",
     description:
       "Citizen mit dieser Berechtigung können alle Arten von Tasks einsehen, erstellen und bearbeiten.",
@@ -802,7 +803,7 @@ export const PERMISSION_CATALOG: readonly CatalogPermission[] = [
   {
     section: "Spynet",
     title: "Aktivität-Seite öffnen",
-    shortLabel: "Aktivität",
+    editorLabel: "Aktivität",
     permissionString: "spynetActivity;read",
     description: "Ermöglicht das Aufrufen der Aktivität-Seite im Spynet.",
     group: PermissionGroup.Spynet,
@@ -810,7 +811,7 @@ export const PERMISSION_CATALOG: readonly CatalogPermission[] = [
   {
     section: "Spynet",
     title: "Citizen-Seite öffnen",
-    shortLabel: "Citizen",
+    editorLabel: "Citizen",
     permissionString: "spynetCitizen;read",
     description: "Ermöglicht das Aufrufen der Citizen-Seite im Spynet.",
     group: PermissionGroup.Spynet,
@@ -818,7 +819,7 @@ export const PERMISSION_CATALOG: readonly CatalogPermission[] = [
   {
     section: "Spynet",
     title: "Notizen-Seite öffnen",
-    shortLabel: "Notizen",
+    editorLabel: "Notizen",
     permissionString: "spynetNotes;read",
     description: "Ermöglicht das Aufrufen der Notizen-Seite im Spynet.",
     group: PermissionGroup.Spynet,
@@ -826,7 +827,7 @@ export const PERMISSION_CATALOG: readonly CatalogPermission[] = [
   {
     section: "Spynet",
     title: "Sonstige-Seite öffnen",
-    shortLabel: "Sonstige",
+    editorLabel: "Sonstige",
     permissionString: "spynetOther;read",
     description: "Ermöglicht das Aufrufen der Sonstige-Seite im Spynet.",
     group: PermissionGroup.Spynet,
