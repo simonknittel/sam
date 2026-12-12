@@ -1,5 +1,6 @@
 import { ImageUpload } from "@/modules/common/components/ImageUpload";
 import { Tile } from "@/modules/common/components/Tile";
+import { UploadTargetType } from "@/modules/common/utils/uploadTarget";
 import type { ManagedRoleTag } from "@sam-monorepo/application";
 import clsx from "clsx";
 
@@ -11,9 +12,11 @@ export const RoleTagIconTile = ({ tag }: Props) => {
   return (
     <Tile heading="Icon">
       <ImageUpload
-        resourceType="roleTag"
-        resourceId={tag.id}
-        resourceAttribute="iconId"
+        target={{
+          resourceType: UploadTargetType.RoleTag,
+          resourceId: tag.id,
+          resourceAttribute: "iconId",
+        }}
         imageId={tag.icon?.id}
         imageMimeType={tag.icon?.mimeType}
         width={128}

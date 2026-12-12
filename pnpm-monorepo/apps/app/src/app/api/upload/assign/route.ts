@@ -8,6 +8,10 @@ import { requireAuthenticationApi } from "@/modules/auth/server";
 import apiErrorHandler from "@/modules/common/utils/apiErrorHandler";
 import { probeUploadImageDimensions } from "@/modules/common/utils/probeUploadImageDimensions";
 import {
+  UploadTargetType,
+  WikiPageUploadAttribute,
+} from "@/modules/common/utils/uploadTarget";
+import {
   getDiscordCoverImageWarning,
   getDiscordSyncWarning,
 } from "@/modules/events/utils/discordPublishing";
@@ -34,23 +38,7 @@ import { UploadCategory } from "@sam-monorepo/domain";
 import { NextResponse } from "next/server";
 import * as z from "zod";
 
-enum UploadTargetType {
-  Manufacturer = "manufacturer",
-  Event = "event",
-  Role = "role",
-  RoleTag = "roleTag",
-  WikiPage = "wikiPage",
-}
-
-enum WikiPageUploadAttribute {
-  Uploads = "uploads",
-  Icon = "iconId",
-}
-
-/**
- * The wire contract of the clients (`ImageUpload`, `uploadWikiPageFile`,
- * `WikiPageIconButton`)
- */
+/** The wire contract of `uploadFile`, see `UploadTarget` */
 const bodySchema = z.discriminatedUnion("resourceType", [
   z.object({
     resourceType: z.literal(UploadTargetType.Manufacturer),

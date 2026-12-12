@@ -7,6 +7,7 @@ import { TextInput } from "@/modules/common/components/form/TextInput";
 import { ImageUpload } from "@/modules/common/components/ImageUpload";
 import { SubmitButton } from "@/modules/common/components/SubmitButton";
 import { Tile } from "@/modules/common/components/Tile";
+import { UploadTargetType } from "@/modules/common/utils/uploadTarget";
 import type { ManagedRole } from "@sam-monorepo/application";
 import {
   ROLE_DESCRIPTION_MAXIMUM_LENGTH,
@@ -120,9 +121,11 @@ export const OverviewTab = ({ className, role }: Props) => {
             <label className="block font-bold">Icon</label>
 
             <ImageUpload
-              resourceType="role"
-              resourceId={role.id}
-              resourceAttribute="iconId"
+              target={{
+                resourceType: UploadTargetType.Role,
+                resourceId: role.id,
+                resourceAttribute: "iconId",
+              }}
               imageId={role.icon?.id}
               imageMimeType={role.icon?.mimeType}
               width={128}
@@ -145,9 +148,11 @@ export const OverviewTab = ({ className, role }: Props) => {
             <label className="block font-bold">Thumbnail</label>
 
             <ImageUpload
-              resourceType="role"
-              resourceId={role.id}
-              resourceAttribute="thumbnailId"
+              target={{
+                resourceType: UploadTargetType.Role,
+                resourceId: role.id,
+                resourceAttribute: "thumbnailId",
+              }}
               imageId={role.thumbnailId}
               width={228}
               height={128}

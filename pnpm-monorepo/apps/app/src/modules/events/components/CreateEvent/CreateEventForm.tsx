@@ -8,12 +8,14 @@ import { FormSection } from "@/modules/common/components/form/FormSection";
 import { Select } from "@/modules/common/components/form/Select";
 import { TextInput } from "@/modules/common/components/form/TextInput";
 import { YesNoCheckbox } from "@/modules/common/components/form/YesNoCheckbox";
+import { ImageUpload } from "@/modules/common/components/ImageUpload";
 import { SubmitButton } from "@/modules/common/components/SubmitButton";
 import { createEvent } from "@/modules/events/actions/createEvent";
 import { EventDescriptionTextarea } from "@/modules/events/components/EventDescriptionField";
 import { EventDescriptionHint } from "@/modules/events/components/EventDescriptionHint";
 import { EventDescriptionPreview } from "@/modules/events/components/EventDescriptionPreview";
 import { useEventDescription } from "@/modules/events/hooks/useEventDescription";
+import { EVENT_COVER_IMAGE_FIELD } from "@/modules/events/utils/eventCoverImageField";
 import { api } from "@/trpc/react";
 import type { UsableEventTemplateRow } from "@sam-monorepo/application";
 import {
@@ -25,7 +27,6 @@ import clsx from "clsx";
 import { useId, useState } from "react";
 import { FaSave } from "react-icons/fa";
 import { DiscordPublishTargetFields } from "../DiscordPublishTargetFields";
-import { EventCoverImageField } from "../EventCoverImageField";
 import { EventDateTimeField } from "../EventDateTimeField";
 import { EventSwitchField } from "../EventSwitchField";
 import { EventVisibilityFields } from "../EventVisibilityFields";
@@ -175,7 +176,11 @@ export const CreateEventForm = ({
         {selectedTemplate?.coverImageId ? (
           <TemplateCoverField uploadId={selectedTemplate.coverImageId} />
         ) : (
-          <EventCoverImageField name="coverImageId" className="mt-4" />
+          <ImageUpload
+            {...EVENT_COVER_IMAGE_FIELD}
+            name="coverImageId"
+            className="mt-4"
+          />
         )}
       </div>
 
@@ -324,13 +329,20 @@ const TemplateCoverField = ({ uploadId }: TemplateCoverFieldProps) => {
   const [keepTemplateCover, setKeepTemplateCover] = useState(true);
 
   if (!keepTemplateCover)
-    return <EventCoverImageField name="coverImageId" className="mt-4" />;
+    return (
+      <ImageUpload
+        {...EVENT_COVER_IMAGE_FIELD}
+        name="coverImageId"
+        className="mt-4"
+      />
+    );
 
   return (
     <div className="mt-4">
       <input type="hidden" name="keepTemplateCover" value="1" />
 
-      <EventCoverImageField
+      <ImageUpload
+        {...EVENT_COVER_IMAGE_FIELD}
         name="templateCoverPreview"
         defaultUploadId={uploadId}
         className="pointer-events-none opacity-90"

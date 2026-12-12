@@ -3,10 +3,11 @@
 import { ActionErrorNote } from "@/modules/actions/components/ActionErrorNote";
 import { useAction } from "@/modules/actions/utils/useAction";
 import { TextInput } from "@/modules/common/components/form/TextInput";
+import { ImageUpload } from "@/modules/common/components/ImageUpload";
 import { SubmitButton } from "@/modules/common/components/SubmitButton";
 import { EventTemplateDescriptionHint } from "@/modules/event-templates/components/EventTemplateDescriptionHint";
-import { EventCoverImageField } from "@/modules/events/components/EventCoverImageField";
 import { EventDescriptionField } from "@/modules/events/components/EventDescriptionField";
+import { EVENT_COVER_IMAGE_FIELD } from "@/modules/events/utils/eventCoverImageField";
 import clsx from "clsx";
 import { FaSave } from "react-icons/fa";
 import { createEventTemplate } from "../actions/createEventTemplate";
@@ -44,7 +45,11 @@ export const CreateEventTemplateForm = ({ className, onSuccess }: Props) => {
         className="mt-4"
       />
 
-      <EventCoverImageField name="coverImageId" className="mt-4" />
+      <ImageUpload
+        {...EVENT_COVER_IMAGE_FIELD}
+        name="coverImageId"
+        className="mt-4"
+      />
 
       <SubmitButton icon={<FaSave />} className="mt-4 ml-auto">
         Speichern

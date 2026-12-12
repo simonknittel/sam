@@ -5,16 +5,17 @@ import { AsciiSpinner } from "@/modules/common/components/AsciiSpinner";
 import { Button2 } from "@/modules/common/components/Button2";
 import { TextInput } from "@/modules/common/components/form/TextInput";
 import { YesNoCheckbox } from "@/modules/common/components/form/YesNoCheckbox";
+import { ImageUpload } from "@/modules/common/components/ImageUpload";
 import type { TableOfContentsItem } from "@/modules/common/components/layouts/SidebarLayout/TableOfContents";
 import { Tile } from "@/modules/common/components/Tile";
 import { EventTemplateDescriptionHint } from "@/modules/event-templates/components/EventTemplateDescriptionHint";
 import { DiscordPublishTargetFields } from "@/modules/events/components/DiscordPublishTargetFields";
-import { EventCoverImageField } from "@/modules/events/components/EventCoverImageField";
 import { EventDescriptionTextarea } from "@/modules/events/components/EventDescriptionField";
 import { EventDescriptionPreview } from "@/modules/events/components/EventDescriptionPreview";
 import { EventSwitchField } from "@/modules/events/components/EventSwitchField";
 import { EventVisibilityFields } from "@/modules/events/components/EventVisibilityFields";
 import { useEventDescription } from "@/modules/events/hooks/useEventDescription";
+import { EVENT_COVER_IMAGE_FIELD } from "@/modules/events/utils/eventCoverImageField";
 import { SETTINGS_SECTIONS } from "@/modules/events/utils/settingsSections";
 import type {
   EventDiscordPublishTarget,
@@ -125,7 +126,8 @@ const MasterDataTile = ({
         className="mt-4"
       />
 
-      <EventCoverImageField
+      <ImageUpload
+        {...EVENT_COVER_IMAGE_FIELD}
         name="coverImageId"
         defaultUploadId={template.coverImageId}
         emptyValue=""

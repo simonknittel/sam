@@ -1,0 +1,52 @@
+import type { UploadCategory } from "@sam-monorepo/domain";
+
+/** The resources of `PATCH /api/upload/assign` */
+export enum UploadTargetType {
+  Manufacturer = "manufacturer",
+  Event = "event",
+  Role = "role",
+  RoleTag = "roleTag",
+  WikiPage = "wikiPage",
+}
+
+export enum WikiPageUploadAttribute {
+  Uploads = "uploads",
+  Icon = "iconId",
+}
+
+/**
+ * An image attribute of a resource, for example the icon of a role. The
+ * upload replaces the image.
+ */
+export type ImageUploadTarget = { readonly resourceId: string } & (
+  | {
+      readonly resourceType: UploadTargetType.Manufacturer;
+      readonly resourceAttribute: "imageId";
+    }
+  | {
+      readonly resourceType: UploadTargetType.Event;
+      readonly resourceAttribute: "coverImageId";
+    }
+  | {
+      readonly resourceType: UploadTargetType.Role;
+      readonly resourceAttribute: "iconId" | "thumbnailId";
+    }
+  | {
+      readonly resourceType: UploadTargetType.RoleTag;
+      readonly resourceAttribute: "iconId";
+    }
+  | {
+      readonly resourceType: UploadTargetType.WikiPage;
+      readonly resourceAttribute: WikiPageUploadAttribute.Icon;
+    }
+);
+
+/** Links an image or an attachment to the wiki page that embeds it */
+export interface WikiPageUploadsTarget {
+  readonly resourceType: UploadTargetType.WikiPage;
+  readonly resourceId: string;
+  readonly resourceAttribute: WikiPageUploadAttribute.Uploads;
+  readonly kind: UploadCategory;
+}
+
+export type UploadTarget = ImageUploadTarget | WikiPageUploadsTarget;

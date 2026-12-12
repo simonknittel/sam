@@ -13,7 +13,7 @@ import {
 import { NextResponse } from "next/server";
 import * as z from "zod";
 
-/** The wire contract of the clients (`useUpload`, `uploadWikiPageFile`) */
+/** The wire contract of `uploadFile` */
 const postBodySchema = z.object({
   category: z.string().optional(),
   fileName: z.string(),

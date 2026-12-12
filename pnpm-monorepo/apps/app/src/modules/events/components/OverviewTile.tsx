@@ -5,6 +5,7 @@ import { DiscordMarkdown } from "@/modules/common/components/DiscordMarkdown";
 import { ImageUpload } from "@/modules/common/components/ImageUpload";
 import { formatDate } from "@/modules/common/utils/formatDate";
 import { getPublicUploadUrl } from "@/modules/common/utils/getPublicUploadUrl";
+import { UploadTargetType } from "@/modules/common/utils/uploadTarget";
 import { getAccessOwner, type EventDetails } from "@sam-monorepo/application";
 import { EventSource } from "@sam-monorepo/database/client";
 import { getGuildScheduledEventPath } from "@sam-monorepo/domain";
@@ -34,9 +35,11 @@ export const OverviewTile = ({ className, event, showCoverUpload }: Props) => {
     >
       {showCoverUpload && (
         <ImageUpload
-          resourceType="event"
-          resourceId={event.id}
-          resourceAttribute="coverImageId"
+          target={{
+            resourceType: UploadTargetType.Event,
+            resourceId: event.id,
+            resourceAttribute: "coverImageId",
+          }}
           imageId={event.coverImage?.id}
           imageMimeType={event.coverImage?.mimeType}
           width={800}
