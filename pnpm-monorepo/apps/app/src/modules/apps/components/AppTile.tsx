@@ -1,13 +1,41 @@
+"use client";
+
 import { Badge } from "@/modules/common/components/Badge";
 import { Link } from "@/modules/common/components/Link";
 import { UnreadDot } from "@/modules/common/components/UnreadDot";
+import {
+  FavoriteButton,
+  FavoriteButtonSize,
+} from "@/modules/favorites/components/FavoriteButton";
+import { FavoriteSubject } from "@sam-monorepo/domain";
 import clsx from "clsx";
 import Image from "next/image";
 import { FaExternalLinkAlt, FaInfoCircle } from "react-icons/fa";
 import { getAppKey } from "../utils/getAppKey";
 import { APP_TAG_LABELS, type OpenableAppLink } from "../utils/types";
-import { AppFavoriteButton } from "./AppFavoriteButton";
 import { APP_TILE_IMAGE_SIZES } from "./AppTileGrid";
+import { useAppsContext } from "./AppsContext";
+
+interface AppFavoriteButtonProps {
+  readonly appKey: string;
+  readonly appName: string;
+}
+
+/** The apps menu and the tiles share the favorites of `AppsContext` */
+const AppFavoriteButton = ({ appKey, appName }: AppFavoriteButtonProps) => {
+  const { favoriteAppKeys, setAppFavorite } = useAppsContext();
+
+  return (
+    <FavoriteButton
+      subject={FavoriteSubject.App}
+      subjectId={appKey}
+      subjectName={appName}
+      isFavorite={favoriteAppKeys.has(appKey)}
+      size={FavoriteButtonSize.Small}
+      onChange={(isFavorite) => setAppFavorite(appKey, isFavorite)}
+    />
+  );
+};
 
 interface Props {
   readonly className?: string;
@@ -88,7 +116,7 @@ export const AppTile = ({
               </Link>
             )}
 
-            {appKey && <AppFavoriteButton appKey={appKey} />}
+            {appKey && <AppFavoriteButton appKey={appKey} appName={app.name} />}
           </div>
         </div>
       </li>
@@ -148,7 +176,7 @@ export const AppTile = ({
               <FaExternalLinkAlt className="flex-none text-neutral-500" />
             )}
 
-            {appKey && <AppFavoriteButton appKey={appKey} />}
+            {appKey && <AppFavoriteButton appKey={appKey} appName={app.name} />}
           </div>
         </div>
 

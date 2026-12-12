@@ -46,7 +46,9 @@ test("a citizen stars an app in the Apps popover, the favorites section keeps it
   // The star is revealed by hovering the tile the link belongs to
   const tile = appTile(page);
   await tile.hover();
-  await tile.getByRole("button", { name: "Als Favorit speichern" }).click();
+  await tile
+    .getByRole("button", { name: "Dashboard als Favorit speichern" })
+    .click();
 
   await expect(favoritesHeading(page)).toBeVisible();
   await expect(appLinks(page)).toHaveCount(2);
@@ -55,8 +57,8 @@ test("a citizen stars an app in the Apps popover, the favorites section keeps it
   // would abort it
   await expect
     .poll(() =>
-      prisma.citizenAppFavorite.count({
-        where: { citizenId: citizen.entity.id },
+      prisma.favorite.count({
+        where: { citizenId: citizen.entity.id, appKey: { not: null } },
       }),
     )
     .toBe(1);
@@ -68,7 +70,7 @@ test("a citizen stars an app in the Apps popover, the favorites section keeps it
   await expect(appLinks(page)).toHaveCount(2);
 
   await appsPopover(page)
-    .getByRole("button", { name: "Favorit entfernen" })
+    .getByRole("button", { name: "Dashboard aus den Favoriten entfernen" })
     .first()
     .click();
 
@@ -76,8 +78,8 @@ test("a citizen stars an app in the Apps popover, the favorites section keeps it
   await expect(appLinks(page)).toHaveCount(1);
   await expect
     .poll(() =>
-      prisma.citizenAppFavorite.count({
-        where: { citizenId: citizen.entity.id },
+      prisma.favorite.count({
+        where: { citizenId: citizen.entity.id, appKey: { not: null } },
       }),
     )
     .toBe(0);

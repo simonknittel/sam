@@ -259,14 +259,14 @@ test("a favorited page shows up in the sidebar's favorites", async ({
   await expect(page.getByText("Du hast bisher keine Favoriten.")).toBeVisible();
 
   await clickUntilVisible(
-    page.getByRole("button", { name: "Als Favorit speichern" }),
-    page.getByRole("button", { name: "Favorit entfernen" }),
+    page.getByRole("button", { name: "Als Favorit speichern", exact: true }),
+    page.getByRole("button", { name: "Favorit entfernen", exact: true }),
   );
 
   await expect
     .poll(() =>
-      prisma.wikiPageFavorite.count({
-        where: { pageId: wikiPage.id, citizenId: citizen.entity.id },
+      prisma.favorite.count({
+        where: { wikiPageId: wikiPage.id, citizenId: citizen.entity.id },
       }),
     )
     .toBe(1);
@@ -277,12 +277,16 @@ test("a favorited page shows up in the sidebar's favorites", async ({
   );
   await expect(page.getByRole("link", { name: "Merkzettel" })).toHaveCount(2);
 
-  await page.getByRole("button", { name: "Favorit entfernen" }).click();
+  /** The star of the row in the favourites panel */
+  await page
+    .getByRole("button", { name: "Merkzettel aus den Favoriten entfernen" })
+    .click();
   await expect(page.getByText("Du hast bisher keine Favoriten.")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Als Favorit speichern", exact: true }),
+  ).toBeVisible();
   await expect
-    .poll(() =>
-      prisma.wikiPageFavorite.count({ where: { pageId: wikiPage.id } }),
-    )
+    .poll(() => prisma.favorite.count({ where: { wikiPageId: wikiPage.id } }))
     .toBe(0);
 });
 
@@ -300,32 +304,32 @@ test("a page that a different tab saved as a favorite stays a favorite", async (
   await signIn(citizen.user);
   await page.goto(`/app/wiki/${wikiPage.id}/${wikiPage.slug}`);
   await expect(page.getByText("Du hast bisher keine Favoriten.")).toBeVisible();
-  /** Before hydration, the form would submit with a full page load */
+  /** Before hydration, the button does nothing */
   await waitForAppShellHydration(page);
 
-  await prisma.wikiPageFavorite.create({
-    data: { citizenId: citizen.entity.id, pageId: wikiPage.id },
+  await prisma.favorite.create({
+    data: { citizenId: citizen.entity.id, wikiPageId: wikiPage.id },
   });
 
   /**
    * The button sets the state that it shows, not the opposite of the stored
    * state.
    */
-  await page.getByRole("button", { name: "Als Favorit speichern" }).click();
-  await expect(page.getByText("Als Favorit gespeichert.")).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Favorit entfernen" }),
-  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Als Favorit speichern", exact: true })
+    .click();
+  /** The refresh after the save shows the page in the favourites panel */
   await expect(page.getByText("Du hast bisher keine Favoriten.")).toHaveCount(
     0,
   );
+  await expect(
+    page.getByRole("button", { name: "Favorit entfernen", exact: true }),
+  ).toBeVisible();
 
   expect(
-    await prisma.wikiPageFavorite.count({ where: { pageId: wikiPage.id } }),
+    await prisma.favorite.count({ where: { wikiPageId: wikiPage.id } }),
   ).toBe(1);
   expect(
-    await prisma.auditEvent.count({
-      where: { type: "WIKI_PAGE_FAVORITE_ADDED" },
-    }),
+    await prisma.auditEvent.count({ where: { type: "FAVORITE_UPDATED" } }),
   ).toBe(0);
 });

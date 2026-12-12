@@ -1,9 +1,10 @@
+import { getFavoriteSubjectIds } from "@/modules/favorites/queries/getFavoriteSubjectIds";
 import type { WikiPageTierPermissions } from "@sam-monorepo/application";
+import { FavoriteSubject } from "@sam-monorepo/domain";
 import { buildVisibleWikiTree } from "@sam-monorepo/wiki-editor/helpers";
 import { cookies } from "next/headers";
 import type { ReactNode } from "react";
 import type { WikiSharedContextPage } from "../queries/getWikiContext";
-import { getWikiFavoritePageIds } from "../queries/getWikiFavorites";
 import { filterWikiPagesBySidebarMode } from "../utils/filterWikiPagesBySidebarMode";
 import { getWikiExpandedPagesCookieName } from "../utils/wikiExpandedPagesCookie";
 import {
@@ -28,7 +29,7 @@ export const WikiSidebarPanels = async ({
   hrefMode,
   footer,
 }: Props) => {
-  const favoriteIds = await getWikiFavoritePageIds();
+  const favoriteIds = await getFavoriteSubjectIds(FavoriteSubject.WikiPage);
   const favorites = pages
     .filter(
       (page) => favoriteIds.has(page.id) && permissions.get(page.id)?.canRead,

@@ -10,7 +10,7 @@ import {
   getWikiContext,
   type WikiContextPage,
 } from "@/modules/wiki/queries/getWikiContext";
-import { getWikiRecentVisitPageIds } from "@/modules/wiki/queries/getWikiFavorites";
+import { getWikiRecentVisitPageIds } from "@/modules/wiki/queries/getWikiRecentVisitPageIds";
 import { resolveWikiFeaturedPages } from "@/modules/wiki/utils/wikiFeaturedPages";
 import {
   getAccessibleWikiPage,

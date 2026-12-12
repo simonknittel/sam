@@ -2,7 +2,6 @@ import { AdminToolbar } from "@/modules/admin-toolbar/components/AdminToolbar";
 import { getRequestActor } from "@/modules/application";
 import { AppsContextProvider } from "@/modules/apps/components/AppsContext";
 import { getAppDotBadgeCounts } from "@/modules/apps/utils/queries/getAppDotBadgeCounts";
-import { getAppFavoriteKeys } from "@/modules/apps/utils/queries/getAppFavoriteKeys";
 import { getAppLinks } from "@/modules/apps/utils/queries/getAppLinks";
 import { getCommandMenuEntries } from "@/modules/apps/utils/queries/getCommandMenuEntries";
 import { getCreateEntries } from "@/modules/apps/utils/queries/getCreateEntries";
@@ -15,6 +14,7 @@ import { getCitizenAvatarUrls } from "@/modules/citizen/queries/getCitizenAvatar
 import { getCitizenIdsWithBirthdayToday } from "@/modules/citizen/queries/getCitizenIdsWithBirthdayToday";
 import { CreateContextProvider } from "@/modules/common/components/CreateContext";
 import { NewReleaseToast } from "@/modules/common/components/NewReleaseToast";
+import { getFavoriteSubjectIds } from "@/modules/favorites/queries/getFavoriteSubjectIds";
 import { OnSiteNotificationsProvider } from "@/modules/notifications/components/OnSiteNotificationsProvider";
 import { getUnreadOnSiteNotificationCount } from "@/modules/notifications/utils/queries/getUnreadOnSiteNotificationCount";
 import { isMyInboxAutoOpenEnabled } from "@/modules/notifications/utils/queries/isMyInboxAutoOpenEnabled";
@@ -38,6 +38,7 @@ import { SkipToContentLink } from "@/modules/shell/components/SkipToContentLink"
 import { TopBar } from "@/modules/shell/components/TopBar";
 import { TRPCReactProvider } from "@/trpc/react";
 import { canUseRemoteControlProgram } from "@sam-monorepo/application";
+import { FavoriteSubject } from "@sam-monorepo/domain";
 import { NextIntlClientProvider } from "next-intl";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
 import { Suspense } from "react";
@@ -62,7 +63,7 @@ export default async function AppLayout({ children }: LayoutProps<"/app">) {
   ] = await Promise.all([
     requireAuthenticationPage(),
     getAppLinks(),
-    getAppFavoriteKeys(),
+    getFavoriteSubjectIds(FavoriteSubject.App),
     getVisibleRoles(),
     getVisibleRoleTags(),
     getUnreadOnSiteNotificationCount(),

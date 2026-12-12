@@ -5,12 +5,15 @@ import { CitizenAvatarSize } from "@/modules/common/components/CitizenAvatarSize
 import { CitizenLink } from "@/modules/common/components/CitizenLink";
 import { Link } from "@/modules/common/components/Link";
 import { formatDate } from "@/modules/common/utils/formatDate";
+import { FavoriteButton } from "@/modules/favorites/components/FavoriteButton";
+import { getFavoriteSubjectIds } from "@/modules/favorites/queries/getFavoriteSubjectIds";
 import {
   AccessGranteeKind,
   AccessLevel,
   collectVisibleWikiSubtree,
   collectWikiPageDescendants,
   createWikiPageAccessResolver,
+  FavoriteSubject,
   findWikiPageReaderRoleIds,
   includesAccessLevel,
   WikiScopeKind,
@@ -23,7 +26,6 @@ import type {
   WikiContextPage,
   WikiSharedContextPage,
 } from "../queries/getWikiContext";
-import { getWikiFavoritePageIds } from "../queries/getWikiFavorites";
 import { getWikiPageGrantCitizens } from "../queries/getWikiPageGrantCitizens";
 import { getWikiPageOwner } from "../queries/getWikiPageOwner";
 import type { WikiPageStaticContent } from "../queries/getWikiPageStaticContent";
@@ -53,7 +55,6 @@ import { WikiPageBreadcrumbs } from "./WikiPageBreadcrumbs";
 import { WikiPageDetailsPopover } from "./WikiPageDetailsPopover";
 import { WikiPageEditorSection } from "./WikiPageEditorSection";
 import { WikiPageExportImportModal } from "./WikiPageExportImportModal";
-import { WikiPageFavoriteButton } from "./WikiPageFavoriteButton";
 import { WikiPageHeading } from "./WikiPageHeading";
 import { WikiPagePermissionsButton } from "./WikiPagePermissionsButton";
 import { WikiPagePermissionsProvider } from "./WikiPagePermissionsProvider";
@@ -113,7 +114,7 @@ export const WikiPageContent = async ({
   ] = await Promise.all([
     getWikiPageOwner(context, page.id),
     staticContent ?? getWikiPageStaticContent(context, page.id),
-    getWikiFavoritePageIds(),
+    getFavoriteSubjectIds(FavoriteSubject.WikiPage),
     getWikiPageTags(context, page.id),
     getWikiPermissionRoles(),
     permissions.canAdmin ? getWikiPageGrantCitizens(context, page.id) : [],
@@ -277,8 +278,9 @@ export const WikiPageContent = async ({
             </Button2>
           )}
 
-          <WikiPageFavoriteButton
-            pageId={page.id}
+          <FavoriteButton
+            subject={FavoriteSubject.WikiPage}
+            subjectId={page.id}
             isFavorite={favoritePageIds.has(page.id)}
           />
 

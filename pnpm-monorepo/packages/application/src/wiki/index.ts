@@ -156,12 +156,6 @@ export {
   type UpdateEventWikiPagePermissionsOutput,
 } from "./updateEventWikiPagePermissions.js";
 export {
-  updateWikiPageFavorite,
-  updateWikiPageFavoriteInputSchema,
-  type UpdateWikiPageFavoriteInput,
-  type UpdateWikiPageFavoriteOutput,
-} from "./updateWikiPageFavorite.js";
-export {
   updateWikiPagePermissions,
   updateWikiPagePermissionsInputSchema,
   type UpdateWikiPagePermissionsInput,
@@ -218,10 +212,6 @@ export {
   WikiRolesCannotReadParentError,
 } from "./wikiErrors.js";
 export {
-  findOwnRecentWikiPageIds,
-  findOwnWikiFavoritePageIds,
-} from "./wikiFavorites.js";
-export {
   findWikiLinkablePages,
   findWikiPageContent,
   type WikiImageDimensions,
@@ -255,6 +245,7 @@ export {
   findWikiPermissionRoles,
   type WikiPermissionRoleWithName,
 } from "./wikiPermissionRoles.js";
+export { findOwnRecentWikiPageIds } from "./wikiRecentVisits.js";
 export { findWikiRoleCitizens } from "./wikiRoleCitizens.js";
 export {
   buildBriefingWikiContext,

@@ -1,10 +1,13 @@
 import { Button2, Button2Variant } from "@/modules/common/components/Button2";
 import { Link } from "@/modules/common/components/Link";
 import { formatDate } from "@/modules/common/utils/formatDate";
+import { FavoriteButton } from "@/modules/favorites/components/FavoriteButton";
+import { getFavoriteSubjectIds } from "@/modules/favorites/queries/getFavoriteSubjectIds";
 import { collectVisibleWikiPageAncestors } from "@sam-monorepo/application";
 import {
   BriefingAudienceKind,
   BriefingTier,
+  FavoriteSubject,
   collectVisibleWikiSubtree,
   collectWikiPageDescendants,
   getBriefingAudience,
@@ -18,7 +21,6 @@ import {
   type EventWikiContext,
   type EventWikiContextPage,
 } from "../queries/getEventWikiContext";
-import { getWikiFavoritePageIds } from "../queries/getWikiFavorites";
 import { getWikiPageStaticContent } from "../queries/getWikiPageStaticContent";
 import { getWikiPageTags } from "../queries/getWikiPageTags";
 import { getEventWikiPositionOptions } from "../utils/getEventWikiPositionOptions";
@@ -37,7 +39,6 @@ import { WikiEditModeToggle } from "./WikiEditModeToggle";
 import { WikiPageBreadcrumbs } from "./WikiPageBreadcrumbs";
 import { WikiPageEditorSection } from "./WikiPageEditorSection";
 import { WikiPageExportImportModal } from "./WikiPageExportImportModal";
-import { WikiPageFavoriteButton } from "./WikiPageFavoriteButton";
 import { WikiPageHeading } from "./WikiPageHeading";
 import { WikiPagePermissionsButton } from "./WikiPagePermissionsButton";
 import { WikiPageReadAudienceBadge } from "./WikiPageReadAudienceBadge";
@@ -58,7 +59,7 @@ export const EventWikiPageContent = async ({
 }: Props) => {
   const [staticContent, favoritePageIds, pageTags] = await Promise.all([
     getWikiPageStaticContent(context, page.id),
-    getWikiFavoritePageIds(),
+    getFavoriteSubjectIds(FavoriteSubject.WikiPage),
     getWikiPageTags(context, page.id),
   ]);
 
@@ -145,8 +146,9 @@ export const EventWikiPageContent = async ({
         <div className="flex flex-wrap gap-1">
           {permissions.canEdit && collabUrl && <WikiEditModeToggle />}
 
-          <WikiPageFavoriteButton
-            pageId={page.id}
+          <FavoriteButton
+            subject={FavoriteSubject.WikiPage}
+            subjectId={page.id}
             isFavorite={favoritePageIds.has(page.id)}
           />
 
