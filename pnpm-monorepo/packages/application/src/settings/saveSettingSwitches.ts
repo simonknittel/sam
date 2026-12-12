@@ -1,13 +1,14 @@
+import { resolveSettingKey } from "@sam-monorepo/domain";
 import * as z from "zod";
 import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
 import { withSpan } from "../withSpan.js";
 import { resolveSettingOwner, SettingAccess } from "./resolveSettingOwner.js";
 import {
+  genericSettingKeySchema,
   MAXIMUM_SETTING_KEYS,
   oauthGrantIdSchema,
   resolveKnownSettingKey,
-  settingKeySchema,
 } from "./settingInput.js";
 import { writeSettings } from "./writeSettings.js";
 
@@ -19,10 +20,10 @@ export const saveSettingSwitchesInputSchema = z.object({
   switches: z
     .array(
       z.object({
-        key: settingKeySchema.refine(
+        key: genericSettingKeySchema.refine(
           (key) =>
-            resolveKnownSettingKey(key).definition.schema.safeParse(true)
-              .success,
+            resolveSettingKey(key)?.definition.schema.safeParse(true)
+              .success === true,
           { message: "The setting is not a switch" },
         ),
         enabled: z.boolean(),

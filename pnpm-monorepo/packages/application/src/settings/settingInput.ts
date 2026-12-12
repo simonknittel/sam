@@ -22,6 +22,23 @@ export const settingKeySchema = z
     "The key of the setting, for example notifications.web_push.event_created",
   );
 
+/**
+ * The registry cannot check that the member of a family without a closed list
+ * exists (the MCP tools). Thus only its host saves such a key, after its own
+ * check, and a user cannot fill a grant with the rows of unknown tools.
+ */
+const isKeyOfOpenFamily = (key: string) => {
+  const resolved = resolveSettingKey(key);
+
+  return resolved?.family != null && resolved.definition.members.all === null;
+};
+
+/** For the generic saves: refuses a key of a family without a closed list */
+export const genericSettingKeySchema = settingKeySchema.refine(
+  (key) => !isKeyOfOpenFamily(key),
+  { message: "Only the host of the setting saves it" },
+);
+
 export const oauthGrantIdSchema = idSchema
   .nullish()
   .transform((value) => value ?? null)

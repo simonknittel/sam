@@ -9,8 +9,8 @@ import {
 import { truncateAllTables } from "../../test/database.js";
 import { NotFoundError } from "../errors.js";
 import {
+  saveHostCheckedSettingInputSchema,
   saveSetting,
-  saveSettingInputSchema,
 } from "../settings/saveSetting.js";
 import { renameOwnGrant } from "./renameOwnGrant.js";
 
@@ -57,7 +57,7 @@ test("a grant of a different user and a revoked grant do not exist for the user"
       saveSetting(
         context,
         createOwnerActor(),
-        saveSettingInputSchema.parse({
+        saveHostCheckedSettingInputSchema.parse({
           key: getSettingFamilyKey(SettingFamily.McpTool, "delete_ship"),
           value: false,
           oauth_grant_id: grant.id,

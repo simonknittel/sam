@@ -15,7 +15,11 @@ import {
 import { truncateAllTables } from "../../test/database.js";
 import { ForbiddenError, NotFoundError, ValidationError } from "../errors.js";
 import { findSettings, findSettingsInputSchema } from "./findSettings.js";
-import { saveSetting, saveSettingInputSchema } from "./saveSetting.js";
+import {
+  saveHostCheckedSettingInputSchema,
+  saveSetting,
+  saveSettingInputSchema,
+} from "./saveSetting.js";
 import {
   saveSettingSwitches,
   saveSettingSwitchesInputSchema,
@@ -203,7 +207,7 @@ test("the switches of a citizen keep a row only for a switched-off option", asyn
   ).rejects.toBeInstanceOf(ForbiddenError);
 });
 
-test("a setting of a connected AI client needs the owner of the grant", async () => {
+test("a setting of a connected AI client needs the owner of the grant and a host that checks the tool", async () => {
   const { context, auditEvents } = createTestApplicationContext();
   const owner = await prisma.user.create({ data: {} });
   const otherUser = await prisma.user.create({ data: {} });
@@ -222,12 +226,27 @@ test("a setting of a connected AI client needs the owner of the grant", async ()
     saveSetting(
       context,
       createTestActor({ userId, permissionStrings: ["mcp;use"] }),
-      saveSettingInputSchema.parse({
+      saveHostCheckedSettingInputSchema.parse({
         key: toolKey,
         value: false,
         oauth_grant_id: oauthGrantId,
       }),
     );
+
+  // Only the host knows the catalog of the tools
+  expect(
+    saveSettingInputSchema.safeParse({
+      key: toolKey,
+      value: false,
+      oauth_grant_id: grant.id,
+    }).success,
+  ).toBe(false);
+  expect(
+    saveSettingSwitchesInputSchema.safeParse({
+      switches: [{ key: toolKey, enabled: false }],
+      oauth_grant_id: grant.id,
+    }).success,
+  ).toBe(false);
 
   await expect(switchOff(otherUser.id, grant.id)).rejects.toBeInstanceOf(
     NotFoundError,
@@ -239,7 +258,7 @@ test("a setting of a connected AI client needs the owner of the grant", async ()
     saveSetting(
       context,
       createTestActor({ userId: owner.id }),
-      saveSettingInputSchema.parse({
+      saveHostCheckedSettingInputSchema.parse({
         key: toolKey,
         value: false,
         oauth_grant_id: grant.id,
