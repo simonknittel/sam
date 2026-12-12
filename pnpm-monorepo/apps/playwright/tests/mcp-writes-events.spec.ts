@@ -103,8 +103,9 @@ test.describe("the event write tools of the MCP server", () => {
         source: "app",
         lineup_enabled: false,
         created_by: { id: organizer.entity.id, handle: "mcp-organisatorin" },
-        /** The owner comes first, like the organizer on the event page */
-        managers: [{ id: organizer.entity.id, handle: "mcp-organisatorin" }],
+        owner: { id: organizer.entity.id, handle: "mcp-organisatorin" },
+        managers: [],
+        manager_role_ids: [],
         participants: [],
         can_manage: true,
         is_updatable: true,
@@ -567,9 +568,10 @@ test.describe("the event write tools of the MCP server", () => {
     authorizeMcpClient,
     connectMcpClient,
   }) => {
+    const wingRole = await createRole(prisma, { name: "Staffelführung" });
     const organizer = await createMcpCitizen(prisma, {
       handle: "mcp-flottenchef",
-      permissionStrings: ["event;read"],
+      permissionStrings: ["event;read", `otherRole;read;roleId=${wingRole.id}`],
     });
     const wingman = await createCitizen(prisma, {
       handle: "mcp-fluegelmann",
@@ -634,33 +636,87 @@ test.describe("the event write tools of the MCP server", () => {
       }),
     ).toMatch(CONFLICT_RESULT);
 
+    // The owner manages the event already
     expect(
       await callForContent(client, "update_event_managers", {
         event_id: event.id,
         action: "add",
-        citizen_ids: [deputy.entity.id],
+        citizen_ids: [deputy.entity.id, organizer.entity.id],
+        role_ids: [wingRole.id],
       }),
     ).toMatchObject({
-      managers: [
-        { id: organizer.entity.id, handle: "mcp-flottenchef" },
-        { id: deputy.entity.id, handle: "mcp-stellvertreterin" },
-      ],
+      owner: { id: organizer.entity.id, handle: "mcp-flottenchef" },
+      managers: [{ id: deputy.entity.id, handle: "mcp-stellvertreterin" }],
+      manager_role_ids: [wingRole.id],
     });
+    expect(
+      await callForError(client, "update_event_managers", {
+        event_id: event.id,
+        action: "remove",
+        citizen_ids: [organizer.entity.id],
+      }),
+    ).toMatch(CONFLICT_RESULT);
     expect(
       await callForContent(client, "update_event_managers", {
         event_id: event.id,
         action: "remove",
         citizen_ids: [deputy.entity.id],
+        role_ids: [wingRole.id],
       }),
     ).toMatchObject({
-      managers: [{ id: organizer.entity.id, handle: "mcp-flottenchef" }],
+      owner: { id: organizer.entity.id, handle: "mcp-flottenchef" },
+      managers: [],
+      manager_role_ids: [],
     });
+    // A repeated removal changes nothing
+    expect(
+      await callForError(client, "update_event_managers", {
+        event_id: event.id,
+        action: "remove",
+        role_ids: [wingRole.id],
+      }),
+    ).toMatch(CONFLICT_RESULT);
+
+    expect(
+      (
+        await prisma.eventActivity.findMany({
+          where: {
+            eventId: event.id,
+            type: {
+              in: [
+                EventActivityType.MANAGER_ADDED,
+                EventActivityType.MANAGER_REMOVED,
+              ],
+            },
+          },
+          select: { type: true, payload: true },
+        })
+      ).map(({ type, payload }) => ({ type, payload })),
+    ).toEqual(
+      expect.arrayContaining([
+        {
+          type: EventActivityType.MANAGER_ADDED,
+          payload: { citizenId: deputy.entity.id },
+        },
+        {
+          type: EventActivityType.MANAGER_ADDED,
+          payload: { roleId: wingRole.id },
+        },
+        {
+          type: EventActivityType.MANAGER_REMOVED,
+          payload: { citizenId: deputy.entity.id },
+        },
+        {
+          type: EventActivityType.MANAGER_REMOVED,
+          payload: { roleId: wingRole.id },
+        },
+      ]),
+    );
 
     await expectAuditEvents(prisma, [
       "EVENT_PARTICIPANT_ADDED_BY_MANAGER",
       "EVENT_PARTICIPANT_REMOVED_BY_MANAGER",
-      "EVENT_MANAGERS_ASSIGNED",
-      "EVENT_MANAGER_REMOVED",
+      "ACCESS_GRANTS_REPLACED",
     ]);
   });
 
@@ -789,16 +845,21 @@ test.describe("the event write tools of the MCP server", () => {
     expect(
       await prisma.event.findUniqueOrThrow({
         where: { id: event.id },
-        include: { managers: true },
+        include: { accessGrants: true },
       }),
     ).toMatchObject({
       name: "Geschlossene Runde",
       deletedAt: null,
-      managers: [],
+      accessGrants: [expect.objectContaining({ granteeKind: "everyone" })],
     });
     expect(
       await prisma.auditEvent.count({
-        where: { type: { startsWith: "EVENT_" } },
+        where: {
+          OR: [
+            { type: { startsWith: "EVENT_" } },
+            { type: { startsWith: "ACCESS_" } },
+          ],
+        },
       }),
     ).toBe(0);
   });

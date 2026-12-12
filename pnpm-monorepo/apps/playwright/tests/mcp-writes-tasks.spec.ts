@@ -1,6 +1,10 @@
 import { TaskRewardType, TaskVisibility } from "@sam-monorepo/database/client";
 import { expectAuditEvents } from "../fixtures/audit";
-import { createCitizen, createMcpCitizen } from "../fixtures/factories";
+import {
+  createCitizen,
+  createMcpCitizen,
+  createRole,
+} from "../fixtures/factories";
 import {
   callForContent,
   callForError,
@@ -11,19 +15,22 @@ import {
 import { expect, test } from "../fixtures/test";
 
 test.describe("the task write tools of the MCP server", () => {
-  test("create_task creates a public task with a new SILC reward like the form, with the audit event", async ({
+  test("create_task creates a public task with a new SILC reward and managers like the form, with the audit events", async ({
     prisma,
     authorizeMcpClient,
     connectMcpClient,
   }) => {
+    const dispatchers = await createRole(prisma, { name: "Disposition" });
     const creator = await createMcpCitizen(prisma, {
       handle: "mcp-auftraggeber",
       permissionStrings: [
         "task;read",
         "task;create",
         "task;create;taskRewardType=NEW_SILC",
+        `otherRole;read;roleId=${dispatchers.id}`,
       ],
     });
+    const deputy = await createCitizen(prisma, { handle: "mcp-vertretung" });
     const client = await connectMcpClient(
       (await authorizeMcpClient(creator.user)).accessToken,
     );
@@ -39,6 +46,9 @@ test.describe("the task write tools of the MCP server", () => {
        */
       expires_at: "2099-07-15T20:00",
       assignment_limit: 2,
+      // The owner manages the task already
+      manager_citizen_ids: [deputy.entity.id, creator.entity.id],
+      manager_role_ids: [dispatchers.id],
     });
     const task = await prisma.task.findFirstOrThrow();
     expect(result).toMatchObject({
@@ -50,6 +60,9 @@ test.describe("the task write tools of the MCP server", () => {
         reward: { type: "new_silc", value: 50 },
         expires_at: "2099-07-15T18:00:00.000Z",
         created_by: { id: creator.entity.id, handle: "mcp-auftraggeber" },
+        owner: { id: creator.entity.id, handle: "mcp-auftraggeber" },
+        managers: [{ id: deputy.entity.id, handle: "mcp-vertretung" }],
+        manager_role_ids: [dispatchers.id],
         assignees: [],
         can_manage: true,
         repeatable: 1,
@@ -66,7 +79,7 @@ test.describe("the task write tools of the MCP server", () => {
       createdById: creator.entity.id,
     });
 
-    await expectAuditEvents(prisma, ["TASK_CREATED"]);
+    await expectAuditEvents(prisma, ["TASK_CREATED", "ACCESS_GRANTS_REPLACED"]);
     expect(
       await prisma.auditEvent.findFirstOrThrow({
         where: { type: "TASK_CREATED" },

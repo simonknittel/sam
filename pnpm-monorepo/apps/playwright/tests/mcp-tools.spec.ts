@@ -455,6 +455,9 @@ test.describe("the read tools of the MCP server", () => {
     ).toMatchObject({
       name: "Konvoi nach Pyro",
       created_by: { id: organizer.entity.id, handle: "mcp-organisator" },
+      owner: { id: organizer.entity.id, handle: "mcp-organisator" },
+      managers: [],
+      manager_role_ids: [],
       lineup_enabled: true,
       can_manage: false,
     });
@@ -520,6 +523,9 @@ test.describe("the read tools of the MCP server", () => {
       status: "open",
       reward: { type: "new_silc", value: 50 },
       created_by: { id: creator.entity.id, handle: "mcp-auftraggeber" },
+      owner: { id: creator.entity.id, handle: "mcp-auftraggeber" },
+      managers: [],
+      manager_role_ids: [],
     });
 
     expect(
