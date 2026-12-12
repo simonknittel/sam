@@ -4,25 +4,25 @@ import { Link } from "@/modules/common/components/Link";
 import { RelativeDate } from "@/modules/common/components/RelativeDate";
 import { UnreadEdge } from "@/modules/common/components/UnreadEdge";
 import { EventInvitationNotificationActions } from "@/modules/events/components/EventInvitationNotificationActions";
-import { OnSiteNotificationTab } from "@sam-monorepo/domain";
+import {
+  NotificationGreeting,
+  OnSiteNotificationTab,
+} from "@sam-monorepo/domain";
 import clsx from "clsx";
 import type { ComponentType } from "react";
 import { FaArchive, FaEnvelope, FaEnvelopeOpen, FaUndo } from "react-icons/fa";
 import { useNotificationSwipe } from "../hooks/useNotificationSwipe";
-import {
-  NotificationDecoration,
-  renderOnSiteNotification,
-} from "../utils/renderOnSiteNotification";
+import { renderOnSiteNotification } from "../utils/renderOnSiteNotification";
 import type { OnSiteNotificationRow } from "../utils/types";
 import { BirthdayDecoration } from "./BirthdayDecoration";
 import { NewYearDecoration } from "./NewYearDecoration";
 import { NotificationSwipeActions } from "./NotificationSwipeActions";
 import { WelcomeDecoration } from "./WelcomeDecoration";
 
-const decorationComponents: Record<NotificationDecoration, ComponentType> = {
-  [NotificationDecoration.Birthday]: BirthdayDecoration,
-  [NotificationDecoration.NewYear]: NewYearDecoration,
-  [NotificationDecoration.Welcome]: WelcomeDecoration,
+const decorationComponents: Record<NotificationGreeting, ComponentType> = {
+  [NotificationGreeting.Birthday]: BirthdayDecoration,
+  [NotificationGreeting.NewYear]: NewYearDecoration,
+  [NotificationGreeting.Welcome]: WelcomeDecoration,
 };
 
 interface Props {

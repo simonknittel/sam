@@ -8,14 +8,33 @@ import type { SettingOutput } from "@sam-monorepo/application";
 import {
   APP_NAMES,
   getSettingFamilyKey,
+  NOTIFICATION_DEFINITIONS,
+  NOTIFICATION_KINDS_WITH_SETTING,
   SettingFamily,
+  type AppId,
+  type NotificationDefinition,
+  type NotificationKind,
+  type NotificationSetting,
 } from "@sam-monorepo/domain";
 import clsx from "clsx";
 import { FaDesktop, FaInfoCircle, FaMobile } from "react-icons/fa";
-import {
-  NOTIFICATIONS_APPS,
-  type NotificationType,
-} from "../utils/NotificationTypes";
+
+interface NotificationSettingItem {
+  readonly kind: NotificationKind;
+  readonly setting: NotificationSetting;
+}
+
+/** One section for each app, in the sequence of the kinds */
+const SETTING_ITEMS_BY_APP: ReadonlyMap<AppId, NotificationSettingItem[]> =
+  Map.groupBy(
+    NOTIFICATION_KINDS_WITH_SETTING.flatMap((kind) => {
+      const { appId, setting }: NotificationDefinition =
+        NOTIFICATION_DEFINITIONS[kind];
+
+      return appId && setting ? [{ appId, kind, setting }] : [];
+    }),
+    ({ appId }) => appId,
+  );
 
 interface Props {
   readonly className?: string;
@@ -54,11 +73,11 @@ export const NotificationSettings = ({ className, settings }: Props) => {
         </div>
       </div>
 
-      {NOTIFICATIONS_APPS.map((app) => (
+      {[...SETTING_ITEMS_BY_APP].map(([appId, items]) => (
         <AppSettings
-          key={app.appId}
-          title={APP_NAMES[app.appId]}
-          notificationTypes={app.notificationTypes}
+          key={appId}
+          title={APP_NAMES[appId]}
+          items={items}
           settings={settings}
         />
       ))}
@@ -68,15 +87,11 @@ export const NotificationSettings = ({ className, settings }: Props) => {
 
 interface AppSettingsProp {
   readonly title: string;
-  readonly notificationTypes: NotificationType[];
+  readonly items: readonly NotificationSettingItem[];
   readonly settings: readonly SettingOutput[];
 }
 
-const AppSettings = ({
-  title,
-  notificationTypes,
-  settings,
-}: AppSettingsProp) => {
+const AppSettings = ({ title, items, settings }: AppSettingsProp) => {
   return (
     <article className="rounded-primary bg-secondary p-4">
       <h2 className="border-b border-white/5 pb-2 font-mono text-xl font-bold uppercase">
@@ -84,10 +99,10 @@ const AppSettings = ({
       </h2>
 
       <div className="mt-4 flex flex-col gap-2">
-        {notificationTypes.map((notification) => (
+        {items.map((item) => (
           <SingleNotificationSettings
-            key={notification.id}
-            notificationType={notification}
+            key={item.kind}
+            item={item}
             settings={settings}
           />
         ))}
@@ -97,17 +112,17 @@ const AppSettings = ({
 };
 
 interface SingleNotificationSettingsProps {
-  readonly notificationType: NotificationType;
+  readonly item: NotificationSettingItem;
   readonly settings: readonly SettingOutput[];
 }
 
 const SingleNotificationSettings = ({
-  notificationType,
+  item: { kind, setting },
   settings,
 }: SingleNotificationSettingsProps) => {
   const webPushSettingKey = getSettingFamilyKey(
     SettingFamily.WebPushNotification,
-    notificationType.id,
+    kind,
   );
   const isWebEnabled =
     settings.find((setting) => setting.key === webPushSettingKey)?.value !==
@@ -116,18 +131,18 @@ const SingleNotificationSettings = ({
   return (
     <div className="flex gap-2">
       <div className="flex-1">
-        <h3>{notificationType.title}</h3>
+        <h3>{setting.title}</h3>
 
         <p className="max-w-prose text-sm text-neutral-500">
-          {notificationType.description || <>&nbsp;</>}
+          {setting.description || <>&nbsp;</>}
         </p>
       </div>
 
       <div className="flex w-16 flex-none items-center justify-center">
         <YesNoCheckbox
-          key={`ONSITE_${notificationType.id}`}
-          name={`ONSITE_${notificationType.id}`}
-          aria-label={`On-site: ${notificationType.title}`}
+          key={`ONSITE_${kind}`}
+          name={`ONSITE_${kind}`}
+          aria-label={`On-site: ${setting.title}`}
           defaultChecked
           hideLabel
           disabled
@@ -138,7 +153,7 @@ const SingleNotificationSettings = ({
         <SettingSwitch
           key={webPushSettingKey}
           settingKey={webPushSettingKey}
-          aria-label={`Browser: ${notificationType.title}`}
+          aria-label={`Browser: ${setting.title}`}
           defaultChecked={isWebEnabled}
           hideLabel
         />

@@ -4,6 +4,7 @@ import {
   getNotificationContent,
   getWebPushDeliveryOptions,
   NOTIFICATION_DEFINITIONS,
+  NOTIFICATION_KINDS_WITH_SETTING,
   parseOnSiteNotificationPayload,
   type NotificationContent,
 } from "./notificationDefinitions.js";
@@ -556,6 +557,14 @@ test("each kind has one definition and one case", () => {
   expect(new Set(NOTIFICATION_KINDS).size).toBe(NOTIFICATION_KINDS.length);
   expect(Object.keys(NOTIFICATION_DEFINITIONS)).toEqual(NOTIFICATION_KINDS);
   expect(CASES.map(({ kind }) => kind)).toEqual(NOTIFICATION_KINDS);
+});
+
+test("the settings page lists each setting under an app", () => {
+  expect(
+    NOTIFICATION_KINDS_WITH_SETTING.filter(
+      (kind) => NOTIFICATION_DEFINITIONS[kind].appId === null,
+    ),
+  ).toEqual([]);
 });
 
 describe.each(CASES)("$kind", ({ kind, trigger, payload, content }) => {
