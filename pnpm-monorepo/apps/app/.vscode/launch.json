@@ -16,7 +16,7 @@
       "cwd": "${workspaceFolder}",
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "dev"],
-      "runtimeVersion": "26.13.1",
+      "runtimeVersion": "26.14.0",
       "skipFiles": ["<node_internals>/**"],
       "console": "integratedTerminal"
     }
