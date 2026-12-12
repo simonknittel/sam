@@ -85,8 +85,10 @@ export const ParticipantsTab = async ({
                 action={transferEventOwnership}
                 itemId={event.id}
                 currentOwnerId={event.ownerId}
-                buttonLabel="Übertragen"
+                buttonLabel="Organisator übertragen"
                 buttonVariant={Button2Variant.Secondary}
+                /* The heading and a label are wider than the column */
+                showsButtonLabel={false}
                 heading="Organisator übertragen"
                 description="Der ausgewählte Citizen wird Organisator dieses Events. Die Manager bleiben unverändert. Wenn du selbst kein Manager bist und die Berechtigung „Events verwalten“ fehlt, kannst du das Event danach nicht mehr verwalten."
               />

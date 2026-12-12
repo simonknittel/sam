@@ -17,6 +17,8 @@ interface Props {
   readonly currentOwnerId: string | null;
   readonly buttonLabel: string;
   readonly buttonVariant?: Button2Variant;
+  /** Without the label, the button shows only its icon and names it in a tooltip */
+  readonly showsButtonLabel?: boolean;
   readonly heading: string;
   /** What the new owner may do and what the current owner keeps */
   readonly description: ReactNode;
@@ -34,6 +36,7 @@ export const TransferOwnership = ({
   currentOwnerId,
   buttonLabel,
   buttonVariant = Button2Variant.Primary,
+  showsButtonLabel = true,
   heading,
   description,
 }: Props) => {
@@ -46,9 +49,10 @@ export const TransferOwnership = ({
         variant={buttonVariant}
         className={className}
         onClick={() => setIsOpen(true)}
+        tooltip={showsButtonLabel ? undefined : buttonLabel}
       >
         <FaExchangeAlt />
-        {buttonLabel}
+        {showsButtonLabel && buttonLabel}
       </Button2>
 
       {isOpen && (
