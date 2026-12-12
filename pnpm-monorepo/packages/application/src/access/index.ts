@@ -7,11 +7,14 @@ export {
 export {
   ACCESS_GRANT_SELECT,
   toAccessGrants,
+  type AccessGrantItem,
   type AccessGrantRow,
 } from "./accessGrantRows.js";
 export {
+  changeAccessGrants,
   replaceAccessGrants,
   replaceAccessGrantsInputSchema,
+  type CurrentAccess,
   type ReplaceAccessGrantsInput,
   type ReplaceAccessGrantsOutput,
 } from "./replaceAccessGrants.js";

@@ -6,6 +6,7 @@ import {
   isSameAccessGrants,
   toAuditAccessGrants,
   type AccessGrant,
+  type AccessItemKind,
 } from "@sam-monorepo/domain";
 import type * as z from "zod";
 import type { Actor } from "../actor.js";
@@ -23,6 +24,7 @@ import {
   toAccessGrantOutput,
   type AccessGrantOutput,
 } from "./accessGrantInput.js";
+import type { AccessGrantItem } from "./accessGrantRows.js";
 import type { AccessTarget } from "./accessTarget.js";
 import { loadAccessTarget } from "./accessTargets.js";
 
@@ -33,7 +35,7 @@ export type ReplaceAccessGrantsInput = z.infer<
 >;
 
 export interface ReplaceAccessGrantsOutput {
-  readonly item_kind: ReplaceAccessGrantsInput["item_kind"];
+  readonly item_kind: AccessItemKind;
   readonly item_id: string;
   readonly grants: AccessGrantOutput[];
 }
@@ -94,6 +96,53 @@ const requireValidGrantees = async (
 };
 
 /**
+ * The checks and the write of the new grants of a loaded item, and the entry
+ * in the system log
+ */
+const writeTargetGrants = async (
+  context: ApplicationContext,
+  actor: Actor,
+  item: AccessGrantItem,
+  target: AccessTarget,
+  grants: readonly AccessGrant[],
+): Promise<ReplaceAccessGrantsOutput> => {
+  if (!target.canChangeAccess)
+    throw new ForbiddenError("The user cannot change the access of the item");
+
+  const problem = findAccessGrantsProblem(target.configuration, grants);
+  if (problem !== null)
+    throw new ValidationError(getAccessGrantsProblemMessage(problem));
+
+  await requireValidGrantees(context, actor, target, grants);
+  await target.validateGrants(grants);
+
+  const output: ReplaceAccessGrantsOutput = {
+    item_kind: item.kind,
+    item_id: item.id,
+    grants: grants.map(toAccessGrantOutput),
+  };
+  if (isSameAccessGrants(target.grants, grants)) return output;
+
+  await target.writeGrants(grants);
+
+  await context.audit.create([
+    {
+      type: AuditEventType.ACCESS_GRANTS_REPLACED,
+      data: {
+        itemKind: item.kind,
+        itemId: item.id,
+        previousGrants: toAuditAccessGrants(target.grants),
+        grants: toAuditAccessGrants(grants),
+        ...target.auditScope,
+      },
+      createdById: actor.userId,
+    },
+  ]);
+
+  return output;
+};
+
+/**
  * Replaces all grants of an event template, a wiki page, a briefing page, an
  * event or a task. The actor needs `canChangeAccess` (Manage, plus the share
  * permission where the kind has one, or the override permission). The kind
@@ -108,43 +157,44 @@ export const replaceAccessGrants = (
   input: ReplaceAccessGrantsInput,
 ): Promise<ReplaceAccessGrantsOutput> =>
   withSpan(context, "replaceAccessGrants", async () => {
-    const target = await loadAccessTarget(context, actor, {
-      kind: input.item_kind,
-      id: input.item_id,
-    });
-    if (!target.canChangeAccess)
-      throw new ForbiddenError("The user cannot change the access of the item");
+    const item = { kind: input.item_kind, id: input.item_id };
+    const target = await loadAccessTarget(context, actor, item);
 
-    const grants = input.grants.map(toAccessGrantOfInput);
-    const problem = findAccessGrantsProblem(target.configuration, grants);
-    if (problem !== null)
-      throw new ValidationError(getAccessGrantsProblemMessage(problem));
+    return writeTargetGrants(
+      context,
+      actor,
+      item,
+      target,
+      input.grants.map(toAccessGrantOfInput),
+    );
+  });
 
-    await requireValidGrantees(context, actor, target, grants);
-    await target.validateGrants(grants);
+export interface CurrentAccess {
+  readonly grants: readonly AccessGrant[];
+  /** Null: no owner */
+  readonly ownerId: string | null;
+}
 
-    const output: ReplaceAccessGrantsOutput = {
-      item_kind: input.item_kind,
-      item_id: input.item_id,
-      grants: grants.map(toAccessGrantOutput),
-    };
-    if (isSameAccessGrants(target.grants, grants)) return output;
+/**
+ * `replaceAccessGrants()` for a field that shows a part of the grants, for
+ * example the managers of an event: `change` gets the current grants and
+ * gives all grants of the item after the change. Thus a parallel change of
+ * the other grants (for example the visibility of the event) stays.
+ */
+export const changeAccessGrants = (
+  context: ApplicationContext,
+  actor: Actor,
+  item: AccessGrantItem,
+  change: (current: CurrentAccess) => readonly AccessGrant[],
+): Promise<ReplaceAccessGrantsOutput> =>
+  withSpan(context, "changeAccessGrants", async () => {
+    const target = await loadAccessTarget(context, actor, item);
 
-    await target.writeGrants(grants);
-
-    await context.audit.create([
-      {
-        type: AuditEventType.ACCESS_GRANTS_REPLACED,
-        data: {
-          itemKind: input.item_kind,
-          itemId: input.item_id,
-          previousGrants: toAuditAccessGrants(target.grants),
-          grants: toAuditAccessGrants(grants),
-          ...target.auditScope,
-        },
-        createdById: actor.userId,
-      },
-    ]);
-
-    return output;
+    return writeTargetGrants(
+      context,
+      actor,
+      item,
+      target,
+      change({ grants: target.grants, ownerId: target.ownerId }),
+    );
   });

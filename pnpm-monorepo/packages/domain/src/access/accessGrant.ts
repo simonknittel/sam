@@ -71,3 +71,27 @@ export const toAuditAccessGrants = (
       grantee.kind === AccessGranteeKind.Position ? grantee.positionId : null,
     level,
   }));
+
+/** One grant of the level for each role */
+export const toRoleAccessGrants = (
+  roleIds: readonly string[],
+  level: AccessLevel,
+): AccessGrant[] =>
+  mergeAccessGrants(
+    roleIds.map((roleId) => ({
+      grantee: { kind: AccessGranteeKind.Role, roleId },
+      level,
+    })),
+  );
+
+/** One grant of the level for each citizen */
+export const toCitizenAccessGrants = (
+  citizenIds: readonly string[],
+  level: AccessLevel,
+): AccessGrant[] =>
+  mergeAccessGrants(
+    citizenIds.map((citizenId) => ({
+      grantee: { kind: AccessGranteeKind.Citizen, citizenId },
+      level,
+    })),
+  );

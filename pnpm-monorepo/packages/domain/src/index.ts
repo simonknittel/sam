@@ -2,6 +2,8 @@ export {
   isSameAccessGrants,
   mergeAccessGrants,
   toAuditAccessGrants,
+  toCitizenAccessGrants,
+  toRoleAccessGrants,
   type AccessGrant,
 } from "./access/accessGrant.js";
 export {
@@ -34,6 +36,12 @@ export {
   getHighestAccessLevel,
   includesAccessLevel,
 } from "./access/accessLevel.js";
+export {
+  addAccessManagers,
+  getAccessManagers,
+  removeAccessManagers,
+  type AccessManagers,
+} from "./access/accessManagers.js";
 export {
   BriefingAudienceKind,
   BriefingTier,
