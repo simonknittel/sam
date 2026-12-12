@@ -1,3 +1,4 @@
+export * from "./apps/appId.js";
 export * from "./apps/appKeys.js";
 export {
   AuditEventType,
