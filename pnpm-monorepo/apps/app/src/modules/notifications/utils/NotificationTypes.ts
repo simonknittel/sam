@@ -125,35 +125,35 @@ export const NOTIFICATIONS_APPS: NotificationApp[] = [
         id: NotificationSettingType.EventParticipationChanged,
         title: "An- und Abmeldungen",
         description:
-          "Nur als Manager oder Ersteller eines Events. Ab 24 Stunden vor dem Beginn.",
+          "Nur als Organisator oder Manager eines Events. Ab 24 Stunden vor dem Beginn.",
         category: "Events",
       },
       {
         id: NotificationSettingType.EventPositionVacated,
         title: "Posten frei geworden",
         description:
-          "Nur als Manager oder Ersteller eines Events. Wenn sich ein eingeteilter Teilnehmer abmeldet.",
+          "Nur als Organisator oder Manager eines Events. Wenn sich ein eingeteilter Teilnehmer abmeldet.",
         category: "Events",
       },
       {
         id: NotificationSettingType.EventPositionApplicationCreated,
         title: "Neue Bewerbung",
         description:
-          "Nur als Manager oder Ersteller eines Events. Wenn sich jemand für einen Posten bewirbt.",
+          "Nur als Organisator oder Manager eines Events. Wenn sich jemand für einen Posten bewirbt.",
         category: "Events",
       },
       {
         id: NotificationSettingType.EventInvitationAnswered,
         title: "Antwort auf Einladung",
         description:
-          "Nur als Manager oder Ersteller eines Events. Wenn jemand eine Einladung annimmt oder ablehnt.",
+          "Nur als Organisator oder Manager eines Events. Wenn jemand eine Einladung annimmt oder ablehnt.",
         category: "Events",
       },
       {
         id: NotificationSettingType.EventApplicationCreated,
         title: "Neue Teilnahmeanfrage",
         description:
-          "Nur als Manager oder Ersteller eines Events. Wenn jemand die Teilnahme anfragt.",
+          "Nur als Organisator oder Manager eines Events. Wenn jemand die Teilnahme anfragt.",
         category: "Events",
       },
     ],
