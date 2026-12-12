@@ -11,7 +11,15 @@ import {
 import clsx from "clsx";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useState, type ChangeEvent, type ReactNode } from "react";
+import {
+  useCallback,
+  useId,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type MouseEvent,
+  type ReactNode,
+} from "react";
 import toast from "react-hot-toast";
 import { FaTrash } from "react-icons/fa";
 import {
@@ -24,6 +32,8 @@ import {
 import type { ImageUploadTarget } from "../utils/uploadTarget";
 
 const IMAGE_ACCEPT = IMAGE_MIME_TYPES.join(",");
+
+const UPLOADING_TEXT = "Wird hochgeladen …";
 
 /** Gives null after an error toast, or without one when it was cancelled */
 const uploadImage = async (
@@ -67,12 +77,30 @@ const removeImage = async (target: ImageUploadTarget) => {
 const getSelectedFile = (changeEvent: ChangeEvent<HTMLInputElement>) =>
   changeEvent.target.files?.[0] ?? null;
 
+interface UploadStatusProps {
+  readonly isPending: boolean;
+}
+
+/** Always in the page, else a screen reader does not announce its first text */
+const UploadStatus = ({ isPending }: UploadStatusProps) => (
+  <span role="status" className="sr-only">
+    {isPending ? UPLOADING_TEXT : null}
+  </span>
+);
+
 interface AttachedImageUploadProps {
   readonly className?: string;
   readonly imageClassName?: string;
   readonly pendingClassName?: string;
   readonly width: number;
   readonly height: number;
+  /** Names the file input */
+  readonly label: string;
+  /**
+   * Shows the label above the image. Without it, the label is only the
+   * accessible name, for a field that a heading names already.
+   */
+  readonly isLabelVisible?: boolean;
   /** The upload replaces the image of the target at once */
   readonly target: ImageUploadTarget;
   readonly imageId?: string | null;
@@ -87,13 +115,18 @@ interface AttachedImageUploadProps {
   readonly onRemoved?: () => void;
 }
 
-/** The image is the file input: a click on it selects a new image */
-const AttachedImageUpload = ({
+/**
+ * An image field that replaces the image of its target at once. The image is
+ * the file input: a click on it selects a new image.
+ */
+export const AttachedImageUpload = ({
   className,
   imageClassName,
   pendingClassName,
   width,
   height,
+  label,
+  isLabelVisible = false,
   target,
   imageId,
   imageMimeType,
@@ -102,8 +135,14 @@ const AttachedImageUpload = ({
   onRemoved,
 }: AttachedImageUploadProps) => {
   const router = useRouter();
+  const inputId = useId();
   const [isPending, setIsPending] = useState(false);
   const [isRemoving, setIsRemoving] = useState(false);
+
+  const handleClick = (clickEvent: MouseEvent<HTMLInputElement>) => {
+    // Not `disabled`: the input keeps the focus of the keyboard
+    if (isPending) clickEvent.preventDefault();
+  };
 
   const handleChange = async (changeEvent: ChangeEvent<HTMLInputElement>) => {
     const file = getSelectedFile(changeEvent);
@@ -133,7 +172,19 @@ const AttachedImageUpload = ({
 
   return (
     <>
-      <div className={clsx(className, "relative")}>
+      {isLabelVisible && (
+        <label htmlFor={inputId} className="block font-bold">
+          {label}
+        </label>
+      )}
+
+      {/* The outline is inside, thus no `overflow` of a parent cuts it off */}
+      <div
+        className={clsx(
+          className,
+          "relative -outline-offset-2 outline-interaction-700 focus-within:outline-2",
+        )}
+      >
         {imageId && !isPending && (
           <Image
             src={getPublicUploadUrl(imageId)}
@@ -161,13 +212,18 @@ const AttachedImageUpload = ({
         )}
 
         <input
+          id={inputId}
           type="file"
+          aria-label={isLabelVisible ? undefined : label}
+          onClick={handleClick}
           onChange={handleChange}
           accept={IMAGE_ACCEPT}
-          disabled={isPending}
-          className="absolute inset-0 cursor-pointer opacity-0 file:cursor-pointer"
+          aria-disabled={isPending}
+          className="absolute inset-0 cursor-pointer opacity-0 file:cursor-pointer aria-disabled:cursor-progress"
         />
       </div>
+
+      <UploadStatus isPending={isPending} />
 
       {children}
 
@@ -185,6 +241,31 @@ const AttachedImageUpload = ({
       )}
     </>
   );
+};
+
+/**
+ * Keeps the focus of the keyboard in the field when the control of the field
+ * changes, for example when the cancel button replaces the file input
+ */
+const useFocusInField = () => {
+  const fieldRef = useRef<HTMLDivElement>(null);
+  const focusesNextControlRef = useRef(false);
+
+  /** Call it directly before the change of the control */
+  const keepFocus = () => {
+    focusesNextControlRef.current =
+      fieldRef.current?.contains(document.activeElement) ?? false;
+  };
+
+  /** The ref of each control: it takes the focus when it appears */
+  const focusOnMount = useCallback((element: HTMLElement | null) => {
+    if (!element || !focusesNextControlRef.current) return;
+
+    focusesNextControlRef.current = false;
+    element.focus();
+  }, []);
+
+  return { fieldRef, keepFocus, focusOnMount };
 };
 
 interface ImageFormFieldProps {
@@ -205,7 +286,8 @@ interface ImageFormFieldProps {
   readonly emptyValue?: string;
 }
 
-const ImageFormField = ({
+/** An image field that holds the id of the upload. The form saves it. */
+export const ImageFormField = ({
   className,
   width,
   height,
@@ -216,6 +298,9 @@ const ImageFormField = ({
   defaultUploadId,
   emptyValue,
 }: ImageFormFieldProps) => {
+  const inputId = useId();
+  const hintId = useId();
+  const { fieldRef, keepFocus, focusOnMount } = useFocusInField();
   const [uploadId, setUploadId] = useState(defaultUploadId ?? null);
   const [pendingUpload, setPendingUpload] = useState<AbortController | null>(
     null,
@@ -226,21 +311,35 @@ const ImageFormField = ({
     if (!file) return;
 
     const controller = new AbortController();
+    keepFocus();
     setPendingUpload(controller);
     const uploaded = await uploadImage(file, { signal: controller.signal });
-    setPendingUpload((current) => (current === controller ? null : current));
-    if (uploaded && !controller.signal.aborted) setUploadId(uploaded.uploadId);
+    if (controller.signal.aborted) return;
+
+    keepFocus();
+    setPendingUpload(null);
+    if (uploaded) setUploadId(uploaded.uploadId);
   };
 
   const cancelUpload = () => {
     pendingUpload?.abort();
+    keepFocus();
     setPendingUpload(null);
   };
 
+  const removeUpload = () => {
+    keepFocus();
+    setUploadId(null);
+  };
+
   return (
-    <div className={clsx(className)}>
-      <p>{label}</p>
-      <p className="mt-1 text-xs text-white/40">{hint}</p>
+    <div ref={fieldRef} className={clsx(className)}>
+      <label htmlFor={inputId} className="block">
+        {label}
+      </label>
+      <p id={hintId} className="mt-1 text-xs text-white/40">
+        {hint}
+      </p>
 
       {/*
         Carries "no image" while none is selected — including mid-upload, so
@@ -250,6 +349,8 @@ const ImageFormField = ({
       {!uploadId && emptyValue !== undefined && (
         <input type="hidden" name={name} value={emptyValue} />
       )}
+
+      <UploadStatus isPending={pendingUpload !== null} />
 
       {uploadId ? (
         <div className="mt-2 flex flex-col gap-2">
@@ -265,9 +366,10 @@ const ImageFormField = ({
           />
 
           <Button2
+            ref={focusOnMount}
             type="button"
             variant={Button2Variant.Secondary}
-            onClick={() => setUploadId(null)}
+            onClick={removeUpload}
             className="self-start"
           >
             <FaTrash />
@@ -279,6 +381,7 @@ const ImageFormField = ({
           <AsciiSpinner className="text-brand-red-500" />
 
           <button
+            ref={focusOnMount}
             type="button"
             onClick={cancelUpload}
             className="cursor-pointer text-xs text-neutral-500 hover:text-neutral-300 focus-visible:text-neutral-300 active:text-neutral-200"
@@ -288,7 +391,10 @@ const ImageFormField = ({
         </div>
       ) : (
         <input
+          ref={focusOnMount}
+          id={inputId}
           type="file"
+          aria-describedby={hintId}
           onChange={handleChange}
           accept={IMAGE_ACCEPT}
           className="mt-2 block w-full cursor-pointer rounded-secondary border border-neutral-800 bg-neutral-900 p-2 text-sm file:mr-2 file:cursor-pointer"
@@ -297,17 +403,3 @@ const ImageFormField = ({
     </div>
   );
 };
-
-type Props = AttachedImageUploadProps | ImageFormFieldProps;
-
-/**
- * One image field with two modes: with a `target`, an upload replaces the
- * image of the target at once. With a `name`, the field holds the id of the
- * upload, and the form saves it.
- */
-export const ImageUpload = (props: Props) =>
-  "target" in props ? (
-    <AttachedImageUpload {...props} />
-  ) : (
-    <ImageFormField {...props} />
-  );

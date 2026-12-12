@@ -2,10 +2,13 @@ import { env } from "@/env";
 import { CitizenLink } from "@/modules/common/components/CitizenLink";
 import { DiscordButton } from "@/modules/common/components/DiscordButton";
 import { DiscordMarkdown } from "@/modules/common/components/DiscordMarkdown";
-import { ImageUpload } from "@/modules/common/components/ImageUpload";
+import { AttachedImageUpload } from "@/modules/common/components/ImageUpload";
 import { formatDate } from "@/modules/common/utils/formatDate";
 import { getPublicUploadUrl } from "@/modules/common/utils/getPublicUploadUrl";
-import { UploadTargetType } from "@/modules/common/utils/uploadTarget";
+import {
+  EventUploadAttribute,
+  UploadTargetType,
+} from "@/modules/common/utils/uploadTarget";
 import { getAccessOwner, type EventDetails } from "@sam-monorepo/application";
 import { EventSource } from "@sam-monorepo/database/client";
 import { getGuildScheduledEventPath } from "@sam-monorepo/domain";
@@ -34,11 +37,12 @@ export const OverviewTile = ({ className, event, showCoverUpload }: Props) => {
       }}
     >
       {showCoverUpload && (
-        <ImageUpload
+        <AttachedImageUpload
+          label="Titelbild"
           target={{
             resourceType: UploadTargetType.Event,
             resourceId: event.id,
-            resourceAttribute: "coverImageId",
+            resourceAttribute: EventUploadAttribute.CoverImage,
           }}
           imageId={event.coverImage?.id}
           imageMimeType={event.coverImage?.mimeType}

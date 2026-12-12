@@ -8,7 +8,7 @@ import { FormSection } from "@/modules/common/components/form/FormSection";
 import { Select } from "@/modules/common/components/form/Select";
 import { TextInput } from "@/modules/common/components/form/TextInput";
 import { YesNoCheckbox } from "@/modules/common/components/form/YesNoCheckbox";
-import { ImageUpload } from "@/modules/common/components/ImageUpload";
+import { ImageFormField } from "@/modules/common/components/ImageUpload";
 import { SubmitButton } from "@/modules/common/components/SubmitButton";
 import { createEvent } from "@/modules/events/actions/createEvent";
 import { EventDescriptionTextarea } from "@/modules/events/components/EventDescriptionField";
@@ -176,7 +176,7 @@ export const CreateEventForm = ({
         {selectedTemplate?.coverImageId ? (
           <TemplateCoverField uploadId={selectedTemplate.coverImageId} />
         ) : (
-          <ImageUpload
+          <ImageFormField
             {...EVENT_COVER_IMAGE_FIELD}
             name="coverImageId"
             className="mt-4"
@@ -330,7 +330,7 @@ const TemplateCoverField = ({ uploadId }: TemplateCoverFieldProps) => {
 
   if (!keepTemplateCover)
     return (
-      <ImageUpload
+      <ImageFormField
         {...EVENT_COVER_IMAGE_FIELD}
         name="coverImageId"
         className="mt-4"
@@ -341,12 +341,14 @@ const TemplateCoverField = ({ uploadId }: TemplateCoverFieldProps) => {
     <div className="mt-4">
       <input type="hidden" name="keepTemplateCover" value="1" />
 
-      <ImageUpload
-        {...EVENT_COVER_IMAGE_FIELD}
-        name="templateCoverPreview"
-        defaultUploadId={uploadId}
-        className="pointer-events-none opacity-90"
-      />
+      {/* A preview: only the button below changes the cover */}
+      <div inert className="opacity-90">
+        <ImageFormField
+          {...EVENT_COVER_IMAGE_FIELD}
+          name="templateCoverPreview"
+          defaultUploadId={uploadId}
+        />
+      </div>
 
       <button
         type="button"

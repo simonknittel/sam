@@ -4,7 +4,7 @@ import { useAction } from "@/modules/actions/utils/useAction";
 import { NumberInput } from "@/modules/common/components/form/NumberInput";
 import { Textarea } from "@/modules/common/components/form/Textarea";
 import { TextInput } from "@/modules/common/components/form/TextInput";
-import { ImageUpload } from "@/modules/common/components/ImageUpload";
+import { AttachedImageUpload } from "@/modules/common/components/ImageUpload";
 import { SubmitButton } from "@/modules/common/components/SubmitButton";
 import { Tile } from "@/modules/common/components/Tile";
 import { UploadTargetType } from "@/modules/common/utils/uploadTarget";
@@ -16,6 +16,7 @@ import {
   ROLE_LEVEL_MAXIMUM,
   ROLE_LEVEL_MINIMUM,
   ROLE_NAME_MAXIMUM_LENGTH,
+  RoleImageAttribute,
 } from "@sam-monorepo/domain";
 import clsx from "clsx";
 import { FaSave } from "react-icons/fa";
@@ -118,13 +119,13 @@ export const OverviewTab = ({ className, role }: Props) => {
       <Tile heading="Bilder">
         <div className="flex flex-col gap-4 md:flex-row">
           <div>
-            <label className="block font-bold">Icon</label>
-
-            <ImageUpload
+            <AttachedImageUpload
+              label="Icon"
+              isLabelVisible
               target={{
                 resourceType: UploadTargetType.Role,
                 resourceId: role.id,
-                resourceAttribute: "iconId",
+                resourceAttribute: RoleImageAttribute.Icon,
               }}
               imageId={role.icon?.id}
               imageMimeType={role.icon?.mimeType}
@@ -145,13 +146,13 @@ export const OverviewTab = ({ className, role }: Props) => {
           </div>
 
           <div>
-            <label className="block font-bold">Thumbnail</label>
-
-            <ImageUpload
+            <AttachedImageUpload
+              label="Thumbnail"
+              isLabelVisible
               target={{
                 resourceType: UploadTargetType.Role,
                 resourceId: role.id,
-                resourceAttribute: "thumbnailId",
+                resourceAttribute: RoleImageAttribute.Thumbnail,
               }}
               imageId={role.thumbnailId}
               width={228}

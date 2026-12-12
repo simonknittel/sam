@@ -5,7 +5,7 @@ import { AsciiSpinner } from "@/modules/common/components/AsciiSpinner";
 import { Button2 } from "@/modules/common/components/Button2";
 import { TextInput } from "@/modules/common/components/form/TextInput";
 import { YesNoCheckbox } from "@/modules/common/components/form/YesNoCheckbox";
-import { ImageUpload } from "@/modules/common/components/ImageUpload";
+import { ImageFormField } from "@/modules/common/components/ImageUpload";
 import type { TableOfContentsItem } from "@/modules/common/components/layouts/SidebarLayout/TableOfContents";
 import { Tile } from "@/modules/common/components/Tile";
 import { EventTemplateDescriptionHint } from "@/modules/event-templates/components/EventTemplateDescriptionHint";
@@ -126,7 +126,7 @@ const MasterDataTile = ({
         className="mt-4"
       />
 
-      <ImageUpload
+      <ImageFormField
         {...EVENT_COVER_IMAGE_FIELD}
         name="coverImageId"
         defaultUploadId={template.coverImageId}

@@ -1,8 +1,11 @@
 import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
-import { ImageUpload } from "@/modules/common/components/ImageUpload";
+import { AttachedImageUpload } from "@/modules/common/components/ImageUpload";
 import { SuspenseWithErrorBoundaryTile } from "@/modules/common/components/SuspenseWithErrorBoundaryTile";
 import { generateMetadataWithTryCatch } from "@/modules/common/utils/generateMetadataWithTryCatch";
-import { UploadTargetType } from "@/modules/common/utils/uploadTarget";
+import {
+  ManufacturerUploadAttribute,
+  UploadTargetType,
+} from "@/modules/common/utils/uploadTarget";
 import { EditableManufacturerName } from "@/modules/fleet/components/EditableManufacturerName";
 import { SeriesTile } from "@/modules/fleet/components/SeriesTile";
 import { getManufacturerById } from "@/modules/fleet/queries/getManufacturerById";
@@ -45,11 +48,12 @@ export default async function Page(
   return (
     <div className="flex flex-col items-start gap-8 xl:flex-row">
       <section className="w-full overflow-hidden rounded-primary xl:w-100">
-        <ImageUpload
+        <AttachedImageUpload
+          label="Logo"
           target={{
             resourceType: UploadTargetType.Manufacturer,
             resourceId: manufacturer.id,
-            resourceAttribute: "imageId",
+            resourceAttribute: ManufacturerUploadAttribute.Image,
           }}
           imageId={manufacturer.image?.id}
           imageMimeType={manufacturer.image?.mimeType}

@@ -3,7 +3,7 @@
 import { ActionErrorNote } from "@/modules/actions/components/ActionErrorNote";
 import { useAction } from "@/modules/actions/utils/useAction";
 import { TextInput } from "@/modules/common/components/form/TextInput";
-import { ImageUpload } from "@/modules/common/components/ImageUpload";
+import { ImageFormField } from "@/modules/common/components/ImageUpload";
 import { SubmitButton } from "@/modules/common/components/SubmitButton";
 import { EventTemplateDescriptionHint } from "@/modules/event-templates/components/EventTemplateDescriptionHint";
 import { EventDescriptionField } from "@/modules/events/components/EventDescriptionField";
@@ -45,7 +45,7 @@ export const CreateEventTemplateForm = ({ className, onSuccess }: Props) => {
         className="mt-4"
       />
 
-      <ImageUpload
+      <ImageFormField
         {...EVENT_COVER_IMAGE_FIELD}
         name="coverImageId"
         className="mt-4"

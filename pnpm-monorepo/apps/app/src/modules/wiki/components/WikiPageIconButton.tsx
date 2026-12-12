@@ -1,7 +1,7 @@
 "use client";
 
 import { Button2, Button2Variant } from "@/modules/common/components/Button2";
-import { ImageUpload } from "@/modules/common/components/ImageUpload";
+import { AttachedImageUpload } from "@/modules/common/components/ImageUpload";
 import Modal from "@/modules/common/components/Modal";
 import {
   UploadTargetType,
@@ -47,7 +47,8 @@ export const WikiPageIconButton = ({ pageId, iconId, canAdmin }: Props) => {
         className="w-96"
         heading={<h2>Icon bearbeiten</h2>}
       >
-        <ImageUpload
+        <AttachedImageUpload
+          label="Icon"
           target={{
             resourceType: UploadTargetType.WikiPage,
             resourceId: pageId,
@@ -71,7 +72,7 @@ export const WikiPageIconButton = ({ pageId, iconId, canAdmin }: Props) => {
           <p className="mt-1 text-sm text-neutral-500">
             nur 1:1, wird in Listen auf 16&thinsp;px verkleinert
           </p>
-        </ImageUpload>
+        </AttachedImageUpload>
       </Modal>
     </>
   );
