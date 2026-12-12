@@ -21,10 +21,11 @@ export interface PermissionEditorTab extends PermissionTabDefinition {
   readonly groups: readonly PermissionEditorGroup[];
 }
 
-const groupInOrder = (permissions: readonly CatalogPermission[]) => {
-  const groups: (PermissionEditorGroup & {
-    readonly permissions: CatalogPermission[];
-  })[] = [];
+const groupInOrder = (
+  permissions: readonly CatalogPermission[],
+): PermissionEditorGroup[] => {
+  const groups: { group: PermissionGroup; permissions: CatalogPermission[] }[] =
+    [];
 
   for (const permission of permissions.toSorted(
     (first, second) => first.order - second.order,
@@ -34,15 +35,15 @@ const groupInOrder = (permissions: readonly CatalogPermission[]) => {
     if (lastGroup?.group === permission.group) {
       lastGroup.permissions.push(permission);
     } else {
-      groups.push({
-        ...PERMISSION_GROUPS[permission.group],
-        group: permission.group,
-        permissions: [permission],
-      });
+      groups.push({ group: permission.group, permissions: [permission] });
     }
   }
 
-  return groups;
+  return groups.map(({ group, permissions }) => ({
+    ...PERMISSION_GROUPS[group],
+    group,
+    permissions,
+  }));
 };
 
 /** The tabs of the permission editor with their groups and checkboxes */
