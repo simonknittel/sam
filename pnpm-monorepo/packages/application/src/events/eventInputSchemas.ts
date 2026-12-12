@@ -30,7 +30,7 @@ export const eventDescriptionSchema = z
 export const eventVisibilitySchema = z
   .enum(EventVisibilityType)
   .describe(
-    "public: every user who can read events sees it. restricted: only the holders of visibility_role_ids, the creator, the managers and the event managers of the organization see it.",
+    "public: every user who can read events sees it. restricted: only the holders of visibility_role_ids, the owner, the managers of the event and event;manage see it.",
   );
 
 export const visibilityRoleIdsSchema = z

@@ -26,7 +26,7 @@ export const eventParticipationInputSchema = z.object({
   comment: participationTextSchema
     .optional()
     .describe(
-      "A note for the organizers, for example the ship. An empty text removes the comment. Without it, an existing sign-up keeps its comment.",
+      "A note for the managers, for example the ship. An empty text removes the comment. Without it, an existing sign-up keeps its comment.",
     ),
 });
 

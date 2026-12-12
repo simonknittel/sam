@@ -25,7 +25,7 @@ export const answerEventInvitationInputSchema = z.object({
   comment: participationTextSchema
     .optional()
     .describe(
-      "A note for the organizers: on accept the comment of the sign-up, for example the ship, on decline the reason.",
+      "A note for the managers: on accept the comment of the sign-up, for example the ship, on decline the reason.",
     ),
 });
 
