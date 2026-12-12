@@ -333,8 +333,17 @@ export {
   type CatalogPermission,
   type CatalogPermissionString,
 } from "./permissions/permissionCatalog.js";
+export {
+  PERMISSION_EDITOR_TABS,
+  type PermissionEditorGroup,
+  type PermissionEditorTab,
+} from "./permissions/permissionEditorTabs.js";
 export type { PermissionSet } from "./permissions/PermissionSet.js";
 export { PERMISSION_STRING_PATTERN } from "./permissions/permissionStringPattern.js";
+export {
+  PermissionGroupLayout,
+  PermissionTab,
+} from "./permissions/permissionTabs.js";
 export {
   hasReachedMaxLevel,
   resolveEffectiveRoles,
