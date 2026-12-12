@@ -1,4 +1,8 @@
-import { AuditEventType, NotificationKind } from "@sam-monorepo/domain";
+import {
+  AuditEventType,
+  isExpired,
+  NotificationKind,
+} from "@sam-monorepo/domain";
 import * as z from "zod";
 import { requireCitizen, requirePermission, type Actor } from "../actor.js";
 import type { ApplicationContext, Notification } from "../context.js";
@@ -52,12 +56,10 @@ export const deletePenaltyEntry = (
       },
     ]);
 
-    // An expired entry does not count any more (see
-    // `buildActivePenaltyEntryWhere()`), thus its deletion changes nothing
-    // for the citizen
+    // An expired entry does not count any more, thus its deletion changes
+    // nothing for the citizen
     const notifications: Notification[] =
-      (entry.expiresAt === null || entry.expiresAt >= now) &&
-      entry.citizen.id !== actorCitizen.id
+      !isExpired(entry.expiresAt, now) && entry.citizen.id !== actorCitizen.id
         ? [
             {
               type: NotificationKind.PenaltyEntryDeleted,

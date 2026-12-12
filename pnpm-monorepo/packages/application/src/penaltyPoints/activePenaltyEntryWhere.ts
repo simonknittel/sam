@@ -1,12 +1,10 @@
 import type { Prisma } from "@sam-monorepo/database/client";
+import { getNotExpiredWhere } from "@sam-monorepo/domain";
 
-/**
- * An entry still counts at the time of its expiry. The list of the active
- * entries and the sum of the penalty points use this rule.
- */
+/** The list of the active entries and the sum of the penalty points */
 export const buildActivePenaltyEntryWhere = (
   now: Date,
 ): Prisma.PenaltyEntryWhereInput => ({
   deletedAt: null,
-  OR: [{ expiresAt: { gte: now } }, { expiresAt: null }],
+  ...getNotExpiredWhere(now),
 });

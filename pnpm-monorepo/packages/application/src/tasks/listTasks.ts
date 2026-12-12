@@ -3,6 +3,7 @@ import {
   buildCursorConditions,
   CursorDirection,
   cursorOrderBy,
+  getExpiredWhere,
   paginateMergedSources,
   ReadMarkerSubject,
   type MergedCursorSourceInput,
@@ -143,7 +144,7 @@ const CLOSED_TASK_SOURCES: readonly (TaskSource & {
     where: (now) => ({
       completedAt: null,
       cancelledAt: null,
-      expiresAt: { lt: now },
+      ...getExpiredWhere(now),
     }),
   },
 ];

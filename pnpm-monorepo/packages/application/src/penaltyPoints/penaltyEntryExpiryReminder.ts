@@ -1,4 +1,4 @@
-import { NotificationKind } from "@sam-monorepo/domain";
+import { getExpiredWhere, NotificationKind } from "@sam-monorepo/domain";
 import { REMINDER_CATCH_UP_MILLISECONDS } from "../reminders/reminderTiming.js";
 import {
   isSent,
@@ -7,19 +7,20 @@ import {
   type ScheduledReminder,
 } from "../reminders/reminders.js";
 
-/**
- * An entry still counts at the time of its expiry (see
- * `buildActivePenaltyEntryWhere()`), thus it is due only after this time
- */
+/** Due after the expiry (`isExpired()`) for the catch-up time */
 export const penaltyEntryExpiryReminder: ScheduledReminder = {
   key: ReminderKey.PenaltyEntryExpiry,
   findDue: async (context, now) => {
     const penaltyEntries = await context.prisma.penaltyEntry.findMany({
       where: {
-        expiresAt: {
-          gt: new Date(now.getTime() - REMINDER_CATCH_UP_MILLISECONDS),
-          lt: now,
-        },
+        AND: [
+          getExpiredWhere(now),
+          {
+            expiresAt: {
+              gt: new Date(now.getTime() - REMINDER_CATCH_UP_MILLISECONDS),
+            },
+          },
+        ],
         deletedAt: null,
       },
       select: {

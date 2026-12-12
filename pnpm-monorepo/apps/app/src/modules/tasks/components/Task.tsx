@@ -9,7 +9,11 @@ import { formatDate } from "@/modules/common/utils/formatDate";
 import { NewMarkerButton } from "@/modules/read-markers/components/NewMarkerButton";
 import { useMarkAsRead } from "@/modules/read-markers/hooks/useMarkAsRead";
 import type { TaskListRow } from "@sam-monorepo/application";
-import { getCitizenDisplayName, ReadMarkerSubject } from "@sam-monorepo/domain";
+import {
+  getCitizenDisplayName,
+  isExpired,
+  ReadMarkerSubject,
+} from "@sam-monorepo/domain";
 import clsx from "clsx";
 import { useNow } from "next-intl";
 import type { ReactNode } from "react";
@@ -92,7 +96,7 @@ export const Task = ({ className, task, isNew: isNewOnServer }: Props) => {
         className="text-sm text-blue-500"
       />,
     );
-  } else if (task.expiresAt && task.expiresAt < now) {
+  } else if (isExpired(task.expiresAt, now)) {
     badges.push(
       <Badge
         key="status"

@@ -1,4 +1,5 @@
 import type { Prisma } from "@sam-monorepo/database/client";
+import { getExpiredWhere } from "@sam-monorepo/domain";
 import * as z from "zod";
 import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
@@ -51,7 +52,7 @@ const buildStatusWhere = (
       return buildActivePenaltyEntryWhere(now);
 
     case PenaltyEntryStatus.Inactive:
-      return { deletedAt: null, expiresAt: { lt: now } };
+      return { deletedAt: null, ...getExpiredWhere(now) };
 
     case PenaltyEntryStatus.NotDeleted:
       return { deletedAt: null };

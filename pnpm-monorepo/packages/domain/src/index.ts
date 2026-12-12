@@ -243,6 +243,7 @@ export {
   getSubtreeSize,
   type PositionSubtree,
 } from "./events/positionTree.js";
+export { getExpiredWhere, getNotExpiredWhere, isExpired } from "./expiry.js";
 export { ExternalService } from "./fleet/externalService.js";
 export * from "./gamePatches/index.js";
 export { HIGH_VOLUME_AUDIT_EVENT_TYPES } from "./highVolumeAuditEventTypes.js";

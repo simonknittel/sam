@@ -5,6 +5,7 @@ import {
   type Task,
 } from "@sam-monorepo/database/client";
 import {
+  isExpired,
   resolveAccess,
   TASK_ACCESS,
   type AccessCapabilities,
@@ -94,7 +95,7 @@ export const isTaskUpdatable = (
 ) => {
   if (task.completedAt) return false;
   if (task.deletedAt || task.cancelledAt) return false;
-  if (task.expiresAt && task.expiresAt < now) return false;
+  if (isExpired(task.expiresAt, now)) return false;
 
   return true;
 };
@@ -109,7 +110,7 @@ export const getTaskStatus = (
 ): TaskStatus => {
   if (task.completedAt) return TaskStatus.Completed;
   if (task.cancelledAt) return TaskStatus.Cancelled;
-  if (task.expiresAt && task.expiresAt < now) return TaskStatus.Expired;
+  if (isExpired(task.expiresAt, now)) return TaskStatus.Expired;
 
   return TaskStatus.Open;
 };
