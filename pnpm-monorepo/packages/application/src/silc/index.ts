@@ -42,12 +42,6 @@ export {
   type UpdateRoleSalariesOutput,
 } from "./updateRoleSalaries.js";
 export {
-  updateSilcSetting,
-  updateSilcSettingInputSchema,
-  type UpdateSilcSettingInput,
-  type UpdateSilcSettingOutput,
-} from "./updateSilcSetting.js";
-export {
   updateSilcTransaction,
   updateSilcTransactionInputSchema,
   type UpdateSilcTransactionInput,

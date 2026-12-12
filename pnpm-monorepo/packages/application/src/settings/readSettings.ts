@@ -1,9 +1,11 @@
 import type { Prisma } from "@sam-monorepo/database/client";
 import {
+  getSettingFamilyKey,
   parseSettingValue,
   resolveSettingKey,
   type SettingFamily,
   type SettingFamilyMemberTypes,
+  type SettingFamilyValueOf,
   type SettingKey,
   type SettingValue,
   type SettingValueOf,
@@ -56,6 +58,20 @@ export const readSettingValue = async <Key extends SettingKey>(
 
   // `parseSettingValue()` parses the value with the schema of the key
   return values.get(key) as SettingValueOf<Key>;
+};
+
+/** See `readSettingValues()`. Without an owner, an admin setting. */
+export const readSettingFamilyValue = async <Family extends SettingFamily>(
+  context: SettingDatabase,
+  family: Family,
+  member: SettingFamilyMemberTypes[Family],
+  owner: SettingOwner = ADMIN_SETTING_OWNER,
+): Promise<SettingFamilyValueOf<Family>> => {
+  const key = getSettingFamilyKey(family, member);
+  const values = await readSettingValues(context, owner, [key]);
+
+  // `parseSettingValue()` parses the value with the schema of the family
+  return values.get(key) as SettingFamilyValueOf<Family>;
 };
 
 /**

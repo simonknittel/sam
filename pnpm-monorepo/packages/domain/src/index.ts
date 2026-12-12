@@ -366,6 +366,7 @@ export {
   SettingFamily,
   SettingKey,
   getSettingFamilyKey,
+  getSettingTileInput,
   getSettingTilesOfApp,
   isSameSettingValue,
   parseSettingValue,
@@ -511,7 +512,6 @@ export {
   WIKI_HOSTNAME_PATTERN,
   WIKI_PAGE_LINK_TEXTS,
   WikiPageLinkKey,
-  getWikiPageLinkSettingKey,
 } from "./wiki/wikiSettings.js";
 export {
   createWikiPageSnapshotUploadLinks,

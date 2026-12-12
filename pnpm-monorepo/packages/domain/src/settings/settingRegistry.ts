@@ -443,3 +443,16 @@ export const getSettingTilesOfApp = (appId: AppId): SettingTileOfApp[] => [
     ];
   }),
 ];
+
+/**
+ * The input of a field of a generic tile. The client components look it up
+ * by the key: an input can hold a `RegExp`, which a server component cannot
+ * give to a client component.
+ */
+export const getSettingTileInput = (key: string): SettingInput | null => {
+  const resolved = resolveSettingKey(key);
+  if (!resolved?.definition.tile) return null;
+  if (resolved.family === null) return resolved.definition.tile.input;
+
+  return resolved.definition.tile.input.forMember(resolved.member);
+};

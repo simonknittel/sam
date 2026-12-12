@@ -1,7 +1,7 @@
-import { IamSettingKey } from "@sam-monorepo/database/browser";
+import { SettingKey } from "@sam-monorepo/domain";
 import type { ApplicationContext } from "../context.js";
+import { readSettingValue } from "../settings/readSettings.js";
 import { withSpan } from "../withSpan.js";
-import { parseHumanResourcesRoleIds } from "./humanResourcesRoles.js";
 
 /**
  * The ids of deleted roles stay in the setting and are dropped here. No
@@ -11,10 +11,10 @@ export const getHumanResourcesRoleIds = (
   context: ApplicationContext,
 ): Promise<string[]> =>
   withSpan(context, "getHumanResourcesRoleIds", async () => {
-    const setting = await context.prisma.iamSetting.findUnique({
-      where: { key: IamSettingKey.HUMAN_RESOURCES_ROLE_IDS },
-    });
-    const roleIds = parseHumanResourcesRoleIds(setting?.value);
+    const roleIds = await readSettingValue(
+      context,
+      SettingKey.HumanResourcesRoleIds,
+    );
     if (roleIds.length === 0) return [];
 
     const existingRoles = await context.prisma.role.findMany({

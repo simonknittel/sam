@@ -1,33 +1,15 @@
-import { WikiPageNamespace } from "@sam-monorepo/database/client";
 import {
-  AuditEventType,
-  MAXIMUM_WIKI_FEATURED_PAGES,
+  getSettingFamilyKey,
+  SettingFamily,
+  SettingKey,
   WikiPageLinkKey,
-  getWikiPageLinkSettingKey,
 } from "@sam-monorepo/domain";
-import * as z from "zod";
-import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
-import { NotFoundError } from "../errors.js";
-import { idSchema } from "../pagination.js";
-import { WikiErrorMessage } from "./wikiErrors.js";
 import {
-  WIKI_SETTING_IFRAME_ALLOWLIST,
-  parseWikiIframeAllowlist,
-} from "./wikiIframeAllowlist.js";
-
-/** `WikiSetting.key` of the pages on the landing page of the wiki */
-export const WIKI_SETTING_FEATURED_PAGES = "featuredPages";
-
-/** `WikiSetting.key` of the page that the dashboard of the app shows */
-export const WIKI_SETTING_DASHBOARD_PAGE = "dashboardPage";
-
-const featuredPagesSchema = z.array(idSchema).max(MAXIMUM_WIKI_FEATURED_PAGES);
-
-const parsePageIdSetting = (value: unknown): string | null => {
-  const parsed = idSchema.safeParse(value);
-  return parsed.success ? parsed.data : null;
-};
+  readSettingFamilyValue,
+  readSettingValues,
+} from "../settings/readSettings.js";
+import { ADMIN_SETTING_OWNER } from "../settings/settingOwner.js";
 
 export interface WikiSettings {
   readonly iframeAllowlist: string[];
@@ -46,44 +28,31 @@ export interface WikiSettings {
   readonly pageLinkPageIds: Record<WikiPageLinkKey, string | null>;
 }
 
+const getPageLinkSettingKey = (key: WikiPageLinkKey) =>
+  getSettingFamilyKey(SettingFamily.WikiPageLink, key);
+
 /** No permission check: the values are raw */
 export const findWikiSettings = async (
   context: Pick<ApplicationContext, "prisma">,
 ): Promise<WikiSettings> => {
   const pageLinkKeys = Object.values(WikiPageLinkKey);
-  const settings = await context.prisma.wikiSetting.findMany({
-    where: {
-      key: {
-        in: [
-          WIKI_SETTING_IFRAME_ALLOWLIST,
-          WIKI_SETTING_FEATURED_PAGES,
-          WIKI_SETTING_DASHBOARD_PAGE,
-          ...pageLinkKeys.map(getWikiPageLinkSettingKey),
-        ],
-      },
-    },
-    select: { key: true, value: true },
-  });
-  const valuesByKey = new Map(
-    settings.map((setting) => [setting.key, setting.value]),
-  );
+  const values = await readSettingValues(context, ADMIN_SETTING_OWNER, [
+    SettingKey.WikiIframeAllowlist,
+    SettingKey.WikiFeaturedPageIds,
+    SettingKey.WikiDashboardPageId,
+    ...pageLinkKeys.map(getPageLinkSettingKey),
+  ]);
 
-  const featuredPageIds = featuredPagesSchema.safeParse(
-    valuesByKey.get(WIKI_SETTING_FEATURED_PAGES),
-  );
-
+  // `readSettingValues()` parses each value with the schema of its key
   return {
-    iframeAllowlist: parseWikiIframeAllowlist(
-      valuesByKey.get(WIKI_SETTING_IFRAME_ALLOWLIST),
-    ),
-    featuredPageIds: featuredPageIds.success ? featuredPageIds.data : [],
-    dashboardPageId: parsePageIdSetting(
-      valuesByKey.get(WIKI_SETTING_DASHBOARD_PAGE),
-    ),
+    iframeAllowlist: values.get(SettingKey.WikiIframeAllowlist) as string[],
+    featuredPageIds: values.get(SettingKey.WikiFeaturedPageIds) as string[],
+    dashboardPageId: values.get(SettingKey.WikiDashboardPageId) as
+      string | null,
     pageLinkPageIds: Object.fromEntries(
       pageLinkKeys.map((key) => [
         key,
-        parsePageIdSetting(valuesByKey.get(getWikiPageLinkSettingKey(key))),
+        values.get(getPageLinkSettingKey(key)) as string | null,
       ]),
     ) as Record<WikiPageLinkKey, string | null>,
   };
@@ -103,11 +72,11 @@ export const findWikiPageLinkTarget = async (
   context: Pick<ApplicationContext, "prisma">,
   { key }: { readonly key: WikiPageLinkKey },
 ): Promise<WikiPageLinkTarget | null> => {
-  const setting = await context.prisma.wikiSetting.findUnique({
-    where: { key: getWikiPageLinkSettingKey(key) },
-    select: { value: true },
-  });
-  const pageId = parsePageIdSetting(setting?.value);
+  const pageId = await readSettingFamilyValue(
+    context,
+    SettingFamily.WikiPageLink,
+    key,
+  );
   if (!pageId) return null;
 
   const page = await context.prisma.wikiPage.findUnique({
@@ -117,57 +86,4 @@ export const findWikiPageLinkTarget = async (
   if (!page || page.deletedAt) return null;
 
   return { pageId: page.id, title: page.title, slug: page.slug };
-};
-
-/**
- * The settings are global curation by `wiki;manage`, thus the page permissions
- * do not apply
- */
-export const requireLiveWikiPages = async (
-  context: Pick<ApplicationContext, "prisma">,
-  pageIds: readonly string[],
-): Promise<void> => {
-  if (pageIds.length === 0) return;
-
-  const livePageCount = await context.prisma.wikiPage.count({
-    where: {
-      id: { in: [...pageIds] },
-      namespace: WikiPageNamespace.WIKI,
-      deletedAt: null,
-    },
-  });
-  if (livePageCount !== new Set(pageIds).size)
-    throw new NotFoundError(WikiErrorMessage.PageNotFound);
-};
-
-/**
- * Null deletes the setting: the audit event then has an empty string as its
- * value
- */
-export const writeWikiSetting = async (
-  context: ApplicationContext,
-  actor: Actor,
-  {
-    key,
-    value,
-  }: { readonly key: string; readonly value: string | string[] | null },
-): Promise<void> => {
-  if (value === null) {
-    await context.prisma.wikiSetting.deleteMany({ where: { key } });
-  } else {
-    const updatedById = actor.citizen?.id ?? null;
-    await context.prisma.wikiSetting.upsert({
-      where: { key },
-      update: { value, updatedById },
-      create: { key, value, updatedById },
-    });
-  }
-
-  await context.audit.create([
-    {
-      type: AuditEventType.WIKI_SETTINGS_UPDATED,
-      data: { setting: key, value: value ?? "" },
-      createdById: actor.userId,
-    },
-  ]);
 };

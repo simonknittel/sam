@@ -6,9 +6,6 @@ export enum WikiPageLinkKey {
   Support = "support",
 }
 
-export const getWikiPageLinkSettingKey = (key: WikiPageLinkKey) =>
-  `pageLink:${key}`;
-
 /** The texts of the page picker of each page link in the wiki settings */
 export const WIKI_PAGE_LINK_TEXTS: Readonly<
   Record<

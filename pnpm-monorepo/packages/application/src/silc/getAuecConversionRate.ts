@@ -1,20 +1,8 @@
-import { SilcSettingKey } from "@sam-monorepo/database/browser";
+import { SettingKey } from "@sam-monorepo/domain";
 import type { ApplicationContext } from "../context.js";
-import {
-  auecConversionRateSchema,
-  DEFAULT_AUEC_CONVERSION_RATE,
-} from "./auecConversionRate.js";
+import { readSettingValue } from "../settings/readSettings.js";
 
 /** No permission check, see the README */
-export const getAuecConversionRate = async (
+export const getAuecConversionRate = (
   context: Pick<ApplicationContext, "prisma">,
-): Promise<number> => {
-  const setting = await context.prisma.silcSetting.findUnique({
-    where: { key: SilcSettingKey.AUEC_CONVERSION_RATE },
-    select: { value: true },
-  });
-
-  return setting
-    ? auecConversionRateSchema.parse(setting.value)
-    : DEFAULT_AUEC_CONVERSION_RATE;
-};
+): Promise<number> => readSettingValue(context, SettingKey.AuecConversionRate);

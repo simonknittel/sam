@@ -152,35 +152,11 @@ export {
   type UpdateEventWikiPagePermissionsOutput,
 } from "./updateEventWikiPagePermissions.js";
 export {
-  updateWikiDashboardPage,
-  updateWikiDashboardPageInputSchema,
-  type UpdateWikiDashboardPageInput,
-  type UpdateWikiDashboardPageOutput,
-} from "./updateWikiDashboardPage.js";
-export {
-  updateWikiFeaturedPages,
-  updateWikiFeaturedPagesInputSchema,
-  type UpdateWikiFeaturedPagesInput,
-  type UpdateWikiFeaturedPagesOutput,
-} from "./updateWikiFeaturedPages.js";
-export {
-  updateWikiIframeAllowlist,
-  updateWikiIframeAllowlistInputSchema,
-  type UpdateWikiIframeAllowlistInput,
-  type UpdateWikiIframeAllowlistOutput,
-} from "./updateWikiIframeAllowlist.js";
-export {
   updateWikiPageFavorite,
   updateWikiPageFavoriteInputSchema,
   type UpdateWikiPageFavoriteInput,
   type UpdateWikiPageFavoriteOutput,
 } from "./updateWikiPageFavorite.js";
-export {
-  updateWikiPageLink,
-  updateWikiPageLinkInputSchema,
-  type UpdateWikiPageLinkInput,
-  type UpdateWikiPageLinkOutput,
-} from "./updateWikiPageLink.js";
 export {
   updateWikiPagePermissions,
   updateWikiPagePermissionsInputSchema,
