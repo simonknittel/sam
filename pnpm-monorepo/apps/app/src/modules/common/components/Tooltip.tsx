@@ -54,7 +54,7 @@ export const Tooltip = ({
           asChild
             ? className
             : clsx(
-                "cursor-help font-mono text-brand-red-500 uppercase hover:underline focus-visible:underline",
+                "cursor-help font-mono text-brand-red-500 uppercase outline-offset-2 outline-interaction-700 hover:underline focus-visible:underline focus-visible:outline-2",
                 className,
               )
         }
