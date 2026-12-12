@@ -193,6 +193,7 @@ export enum AuditEventType {
   WIKI_PAGE_DELETED = "WIKI_PAGE_DELETED",
   WIKI_PAGE_RESTORED = "WIKI_PAGE_RESTORED",
   WIKI_PAGE_DESTROYED = "WIKI_PAGE_DESTROYED",
+  /** @deprecated Superseded by SETTING_UPDATED (the wiki settings moved to the Setting table) */
   WIKI_SETTINGS_UPDATED = "WIKI_SETTINGS_UPDATED",
   WIKI_PAGE_REPORTED = "WIKI_PAGE_REPORTED",
   WIKI_PAGE_REPORT_RESOLVED = "WIKI_PAGE_REPORT_RESOLVED",
@@ -218,13 +219,16 @@ export enum AuditEventType {
   CAREER_FLOW_DELETED = "CAREER_FLOW_DELETED",
   CAREER_FLOW_RESTORED = "CAREER_FLOW_RESTORED",
   CAREER_FLOW_ROLE_ACCESS_UPDATED = "CAREER_FLOW_ROLE_ACCESS_UPDATED",
+  /** @deprecated Superseded by SETTING_UPDATED (the Human Resources roles moved to the Setting table) */
   IAM_SETTING_UPDATED = "IAM_SETTING_UPDATED",
+  /** @deprecated Superseded by SETTING_UPDATED (the aUEC conversion rate moved to the Setting table) */
   SILC_SETTING_UPDATED = "SILC_SETTING_UPDATED",
   /** @deprecated Superseded by SILC_ALL_EXPIRED_V2 (adds the negative balances that were booked to 0) */
   SILC_ALL_EXPIRED = "SILC_ALL_EXPIRED",
   SILC_ALL_EXPIRED_V2 = "SILC_ALL_EXPIRED_V2",
   SILC_BALANCES_REFRESHED = "SILC_BALANCES_REFRESHED",
   ROLE_SALARIES_DISBURSED = "ROLE_SALARIES_DISBURSED",
+  /** @deprecated Superseded by SETTING_UPDATED (the notification switches moved to the Setting table) */
   NOTIFICATION_SETTINGS_UPDATED = "NOTIFICATION_SETTINGS_UPDATED",
   ON_SITE_NOTIFICATIONS_CREATED = "ON_SITE_NOTIFICATIONS_CREATED",
   ON_SITE_NOTIFICATIONS_READ = "ON_SITE_NOTIFICATIONS_READ",
@@ -281,7 +285,9 @@ export enum AuditEventType {
   ONBOARDING_TASK_COMPLETED = "ONBOARDING_TASK_COMPLETED",
   /** @deprecated Superseded by REMOTE_CONTROL_PROGRAM_FEED_ENTRIES_UPLOADED (the Remote Control Program counts the uploads for each runtime connection). The old Log Analyzer upload wrote this type. */
   LOG_ANALYZER_ENTRIES_UPLOADED = "LOG_ANALYZER_ENTRIES_UPLOADED",
+  /** @deprecated Superseded by SETTING_UPDATED (the seasonal theme switches moved to the Setting table) */
   SEASONAL_THEME_SETTINGS_UPDATED = "SEASONAL_THEME_SETTINGS_UPDATED",
+  /** @deprecated Superseded by SETTING_UPDATED (the calendar type switches moved to the Setting table) */
   CALENDAR_ENTRY_TYPE_SETTINGS_UPDATED = "CALENDAR_ENTRY_TYPE_SETTINGS_UPDATED",
   ASSUME_USER_STARTED = "ASSUME_USER_STARTED",
   ASSUME_USER_ENDED = "ASSUME_USER_ENDED",
@@ -297,6 +303,7 @@ export enum AuditEventType {
   MANUAL_NOTIFICATION_CREATED = "MANUAL_NOTIFICATION_CREATED",
   OAUTH_GRANT_CREATED_V2 = "OAUTH_GRANT_CREATED_V2",
   OAUTH_GRANT_RENAMED = "OAUTH_GRANT_RENAMED",
+  /** @deprecated Superseded by SETTING_UPDATED (the tool switches of a grant moved to the Setting table) */
   MCP_TOOL_SETTING_UPDATED_V2 = "MCP_TOOL_SETTING_UPDATED_V2",
   READ_MARKERS_CREATED = "READ_MARKERS_CREATED",
   ROLE_TAG_CREATED = "ROLE_TAG_CREATED",
@@ -310,6 +317,7 @@ export enum AuditEventType {
   /** @deprecated Superseded by REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V3 (adds the event of the grantee kind "event_participants") */
   REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V2 = "REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V2",
   REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V3 = "REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V3",
+  /** @deprecated Superseded by SETTING_UPDATED (the inbox switch moved to the Setting table) */
   INBOX_AUTO_OPEN_SETTING_UPDATED = "INBOX_AUTO_OPEN_SETTING_UPDATED",
   GAME_PATCH_CREATED = "GAME_PATCH_CREATED",
   GAME_PATCH_UPDATED = "GAME_PATCH_UPDATED",
@@ -1475,7 +1483,7 @@ export interface AuditEventDataByType {
   };
 
   [AuditEventType.WIKI_SETTINGS_UPDATED]: {
-    /** WikiSetting key, e.g. "iframeAllowlist" or "pageLink:support" */
+    /** Key of the former WikiSetting table, e.g. "iframeAllowlist" or "pageLink:support" */
     setting: string;
     value: string | string[] | null;
   };
