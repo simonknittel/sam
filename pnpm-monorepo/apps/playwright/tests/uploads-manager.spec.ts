@@ -325,8 +325,7 @@ test("a manager uploads a role icon, which shows with its dimensions, and delete
 
   await page.goto(`/app/roles/${role.id}`);
   await waitForAppShellHydration(page);
-  /** The icon input comes before the thumbnail input in the "Bilder" section */
-  await page.locator('input[type="file"]').first().setInputFiles(imagePath);
+  await page.getByLabel("Icon", { exact: true }).setInputFiles(imagePath);
   await expect(page.getByText("Erfolgreich hochgeladen")).toBeVisible();
 
   await expect

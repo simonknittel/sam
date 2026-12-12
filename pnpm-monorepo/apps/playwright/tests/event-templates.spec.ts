@@ -603,12 +603,14 @@ test("an event created from a template gets its lineup, briefing and prefill", a
   );
 
   const createDialog = modal(page, "Neues Event");
-  await expect(createDialog.getByLabel("Titel")).toHaveValue("Patrouille");
+  await expect(createDialog.getByLabel("Titel", { exact: true })).toHaveValue(
+    "Patrouille",
+  );
   await expect(createDialog.getByLabel("Kurzbeschreibung")).toHaveValue(
     "Standardablauf",
   );
   await fillUntilValue(
-    createDialog.getByLabel("Titel"),
+    createDialog.getByLabel("Titel", { exact: true }),
     "Patrouille am Freitag",
   );
   await fillUntilValue(createDialog.getByLabel("Start"), "2999-01-01T18:00");
@@ -980,6 +982,79 @@ test("the owner adds a visibility role to a restricted template, and the saved r
       return visibilityRoles.map(({ roleId }) => roleId).toSorted();
     })
     .toEqual([savedRole.id, addedRole.id].toSorted());
+});
+
+test("starred templates come first in the list and form their own group in the template choice", async ({
+  page,
+  prisma,
+  signIn,
+}) => {
+  const owner = await createOwner(prisma);
+  const createTemplate = async (name: string, hoursAgo: number) => {
+    const { template } = await createEventTemplate(prisma, {
+      name,
+      ownedById: owner.entity.id,
+    });
+    await prisma.eventTemplate.update({
+      where: { id: template.id },
+      data: { updatedAt: new Date(Date.now() - hoursAgo * ONE_HOUR_MS) },
+    });
+    return template;
+  };
+  /** Without favorites, the list shows the last change first */
+  const alpha = await createTemplate("Alpha", 3);
+  await createTemplate("Bravo", 2);
+  const charlie = await createTemplate("Charlie", 1);
+  const favoriteTemplateIds = async () =>
+    (
+      await prisma.favorite.findMany({
+        where: { citizenId: owner.entity.id },
+        select: { eventTemplateId: true },
+      })
+    )
+      .map((favorite) => favorite.eventTemplateId)
+      .toSorted();
+  const templateLinks = page
+    .getByRole("table")
+    .getByRole("link", { name: /^(Alpha|Bravo|Charlie)$/ });
+
+  await signIn(owner.user);
+  await page.goto("/app/events/templates");
+  await expect(templateLinks).toHaveText(["Charlie", "Bravo", "Alpha"]);
+
+  await clickUntilVisible(
+    page.getByRole("button", { name: "Alpha als Favorit speichern" }),
+    page.getByRole("button", { name: "Alpha aus den Favoriten entfernen" }),
+  );
+  await expect.poll(favoriteTemplateIds).toEqual([alpha.id]);
+
+  await page.goto(`/app/events/templates/${charlie.id}`);
+  await clickUntilVisible(
+    page.getByRole("button", { name: "Als Favorit speichern", exact: true }),
+    page.getByRole("button", { name: "Favorit entfernen", exact: true }),
+  );
+  await expect
+    .poll(favoriteTemplateIds)
+    .toEqual([alpha.id, charlie.id].toSorted());
+
+  await page.goto("/app/events/templates");
+  await expect(templateLinks).toHaveText(["Charlie", "Alpha", "Bravo"]);
+
+  await page.goto("/app/events");
+  await clickUntilVisible(
+    page.getByRole("button", { name: "Event erstellen" }),
+    modal(page, "Neues Event"),
+  );
+  const templatePicker = modal(page, "Neues Event").getByLabel(
+    "Vorlage (optional)",
+  );
+  /** The role engine of Playwright finds no group in a select */
+  await expect(
+    templatePicker.locator('optgroup[label="Favoriten"] > option'),
+  ).toHaveText(["Alpha", "Charlie"]);
+  await expect(
+    templatePicker.locator('optgroup[label="Weitere Vorlagen"] > option'),
+  ).toHaveText(["Bravo"]);
 });
 
 test("the picker of templates offers only the usable templates, and a template prefills the roles and the participation of the new event", async ({

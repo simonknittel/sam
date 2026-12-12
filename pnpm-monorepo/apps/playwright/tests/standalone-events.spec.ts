@@ -61,7 +61,10 @@ test("an authorized user creates a public event with a formatted description via
    * The dialog mounts its lazily loaded template picker while these are
    * filled, and a fill landing in that re-render is dropped.
    */
-  await fillUntilValue(page.getByLabel("Titel"), "Operation Nachtwache");
+  await fillUntilValue(
+    page.getByLabel("Titel", { exact: true }),
+    "Operation Nachtwache",
+  );
   await fillUntilValue(page.getByLabel("Beschreibung"), description);
   await expect(
     page.getByText(new RegExp(`^${description.length} / [\\d.]+$`)),

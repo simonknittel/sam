@@ -159,7 +159,7 @@ test("the browser validates the form in a modal before the confirmation dialog o
   await openFormSection(page, "Sichtbarkeit");
   await toggleLabel(page, /^Eingeschränkt$/).click();
 
-  const title = page.getByLabel("Titel");
+  const title = page.getByLabel("Titel", { exact: true });
   const trigger = page.getByRole("button", { name: "Speichern" });
   const dialog = page.getByRole("alertdialog");
   await trigger.click();

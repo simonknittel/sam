@@ -460,7 +460,10 @@ test("a template's publish preference prefills the create form and publishes the
     MOCK_VOICE_CHANNEL.id,
   );
 
-  await fillUntilValue(page.getByLabel("Titel"), "Patrouille Alpha");
+  await fillUntilValue(
+    page.getByLabel("Titel", { exact: true }),
+    "Patrouille Alpha",
+  );
   await fillUntilValue(page.getByLabel("Start"), "2999-05-05T20:00");
   await fillUntilValue(page.getByLabel("Ende"), "2999-05-05T22:00");
   await page.getByRole("button", { name: "Speichern" }).click();
@@ -592,7 +595,10 @@ test("creating a restricted event with publishing needs the same confirmation", 
     page.getByRole("heading", { name: "Neues Event" }),
   );
 
-  await fillUntilValue(page.getByLabel("Titel"), "Operation Doppelt Geheim");
+  await fillUntilValue(
+    page.getByLabel("Titel", { exact: true }),
+    "Operation Doppelt Geheim",
+  );
   await fillUntilValue(page.getByLabel("Start"), "2999-06-01T20:00");
   await fillUntilValue(page.getByLabel("Ende"), "2999-06-01T22:00");
 

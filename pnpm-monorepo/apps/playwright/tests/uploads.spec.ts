@@ -1,6 +1,13 @@
 import { WikiPageUploadKind } from "@sam-monorepo/database/client";
 import path from "node:path";
 import { createCitizen, createUserWithoutCitizen } from "../fixtures/factories";
+import {
+  clickUntilVisible,
+  fillUntilValue,
+  modal,
+  openFormSection,
+  toggleLabel,
+} from "../fixtures/interactions";
 import { expect, test } from "../fixtures/test";
 import {
   enterEditMode,
@@ -147,6 +154,71 @@ test("an SVG uploaded to a wiki page becomes an image or an attachment, as the p
       wikiPageLinks: [{ kind: WikiPageUploadKind.IMAGE }],
     },
   ]);
+});
+
+test("the cover field of a new event cancels a running upload, removes a cover and saves the new one", async ({
+  page,
+  prisma,
+  signIn,
+}) => {
+  const creator = await createCitizen(prisma, {
+    handle: "titelbild-ersteller",
+    permissionStrings: ["event;read", "event;create"],
+  });
+  await signIn(creator.user);
+  await page.goto("/app/events");
+  await clickUntilVisible(
+    page.getByRole("button", { name: "Event erstellen" }),
+    modal(page, "Neues Event"),
+  );
+
+  const createDialog = modal(page, "Neues Event");
+  await fillUntilValue(
+    createDialog.getByLabel("Titel", { exact: true }),
+    "Operation Titelbild",
+  );
+  await fillUntilValue(createDialog.getByLabel("Start"), "2999-03-05T20:00");
+  await fillUntilValue(createDialog.getByLabel("Ende"), "2999-03-05T22:00");
+
+  const coverInput = createDialog.getByLabel("Titelbild", { exact: true });
+  const cancelButton = createDialog.getByRole("button", {
+    name: "Abbrechen",
+    exact: true,
+  });
+  const removeButton = createDialog.getByRole("button", {
+    name: "Titelbild entfernen",
+  });
+
+  /** The registration of the upload waits until the test cancels it */
+  await page.route("**/api/upload", () => {});
+  await coverInput.focus();
+  await coverInput.setInputFiles(imagePath);
+  /** The focus of the keyboard moves to the control that replaces the input */
+  await expect(cancelButton).toBeFocused();
+  await cancelButton.click();
+  await expect(coverInput).toBeFocused();
+  await page.unroute("**/api/upload");
+
+  await coverInput.setInputFiles(imagePath);
+  await removeButton.click();
+  await coverInput.setInputFiles(imagePath);
+  await expect(removeButton).toBeVisible();
+
+  // A new event goes to Discord by default; this one stays in the app
+  await openFormSection(createDialog, "Discord");
+  await toggleLabel(page, /^Auf Discord veröffentlichen$/).click();
+  await createDialog.getByRole("button", { name: "Speichern" }).click();
+  await expect(page).toHaveURL(/\/app\/events\/[a-z0-9]+$/);
+
+  const uploads = await prisma.upload.findMany({
+    select: { id: true },
+    orderBy: { createdAt: "asc" },
+  });
+  expect(uploads).toHaveLength(2);
+  const event = await prisma.event.findFirstOrThrow({
+    where: { name: "Operation Titelbild" },
+  });
+  expect(event.coverImageId).toBe(uploads[1]!.id);
 });
 
 test("a user without a citizen cannot upload, also in admin mode", async ({

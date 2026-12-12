@@ -271,13 +271,13 @@ test("a favorited page shows up in the sidebar's favorites", async ({
     )
     .toBe(1);
 
-  /** Once in the tree, once in the favourites panel */
+  /** Once in the tree, once in the favorites panel */
   await expect(page.getByText("Du hast bisher keine Favoriten.")).toHaveCount(
     0,
   );
   await expect(page.getByRole("link", { name: "Merkzettel" })).toHaveCount(2);
 
-  /** The star of the row in the favourites panel */
+  /** The star of the row in the favorites panel */
   await page
     .getByRole("button", { name: "Merkzettel aus den Favoriten entfernen" })
     .click();
@@ -318,7 +318,7 @@ test("a page that a different tab saved as a favorite stays a favorite", async (
   await page
     .getByRole("button", { name: "Als Favorit speichern", exact: true })
     .click();
-  /** The refresh after the save shows the page in the favourites panel */
+  /** The refresh after the save shows the page in the favorites panel */
   await expect(page.getByText("Du hast bisher keine Favoriten.")).toHaveCount(
     0,
   );
