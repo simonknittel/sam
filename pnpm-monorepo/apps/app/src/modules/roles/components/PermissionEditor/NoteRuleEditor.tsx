@@ -4,9 +4,23 @@ import {
   type ClassificationLevel,
   type NoteType,
 } from "@sam-monorepo/database/client";
+import { NOTE_RULE_OPERATIONS } from "@sam-monorepo/domain";
 import { useState } from "react";
 import { FaPlus, FaTrash } from "react-icons/fa";
 import { usePermissionsContext } from "../PermissionsContext";
+import { PermissionFrame } from "./PermissionFrame";
+
+const OPERATION_LABELS: Readonly<
+  Record<(typeof NOTE_RULE_OPERATIONS)[number], string>
+> = {
+  manage: "Alle",
+  create: "Erstellen",
+  read: "Lesen",
+  readRedacted: "Lesen (Redacted)",
+  update: "Bearbeiten",
+  delete: "Löschen",
+  confirm: "Bestätigen",
+};
 
 interface Props {
   readonly noteTypes: NoteType[];
@@ -31,38 +45,34 @@ export const NoteRuleEditor = ({ noteTypes, classificationLevels }: Props) => {
   };
 
   return (
-    <div>
-      <h4 className="font-bold">Notizen</h4>
-
-      <div className="mt-2 rounded-secondary border border-neutral-700 p-4">
-        <div className="grid grid-cols-5 gap-2 font-bold">
-          <span>Notizart</span>
-          <span>Geheimhaltungsstufe</span>
-          <span>Nicht Bestätigte</span>
-          <span>Aktion</span>
-        </div>
-
-        {rules.length > 0 ? (
-          rules.map((rule) => (
-            <Rule
-              key={rule}
-              ruleString={rule}
-              noteTypes={noteTypes}
-              classificationLevels={classificationLevels}
-              handleDelete={() => handleDelete(rule)}
-            />
-          ))
-        ) : (
-          <p className="mt-2 text-neutral-500 italic">
-            Bisher gibt es keine Regeln.
-          </p>
-        )}
-
-        <Button variant="tertiary" onClick={handleCreate}>
-          <FaPlus /> Regel erstellen
-        </Button>
+    <PermissionFrame title="Notizen">
+      <div className="grid grid-cols-5 gap-2 font-bold">
+        <span>Notizart</span>
+        <span>Geheimhaltungsstufe</span>
+        <span>Nicht Bestätigte</span>
+        <span>Aktion</span>
       </div>
-    </div>
+
+      {rules.length > 0 ? (
+        rules.map((rule) => (
+          <Rule
+            key={rule}
+            ruleString={rule}
+            noteTypes={noteTypes}
+            classificationLevels={classificationLevels}
+            handleDelete={() => handleDelete(rule)}
+          />
+        ))
+      ) : (
+        <p className="mt-2 text-neutral-500 italic">
+          Bisher gibt es keine Regeln.
+        </p>
+      )}
+
+      <Button variant="tertiary" onClick={handleCreate}>
+        <FaPlus /> Regel erstellen
+      </Button>
+    </PermissionFrame>
   );
 };
 
@@ -159,13 +169,12 @@ const Rule = ({
         onChange={(event) => setOperation(event.target.value)}
       >
         <option disabled hidden value=""></option>
-        <option value="manage">Alle</option>
-        <option value="create">Erstellen</option>
-        <option value="read">Lesen</option>
-        <option value="readRedacted">Lesen (Redacted)</option>
-        <option value="update">Bearbeiten</option>
-        <option value="delete">Löschen</option>
-        <option value="confirm">Bestätigen</option>
+
+        {NOTE_RULE_OPERATIONS.map((operation) => (
+          <option key={operation} value={operation}>
+            {OPERATION_LABELS[operation]}
+          </option>
+        ))}
       </select>
 
       <div className="flex items-center justify-end">

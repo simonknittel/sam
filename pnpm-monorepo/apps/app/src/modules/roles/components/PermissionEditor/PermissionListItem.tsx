@@ -1,5 +1,3 @@
-"use client";
-
 import YesNoCheckbox from "@/modules/common/components/form/YesNoCheckbox";
 import type { PermissionEditorPermission } from "@sam-monorepo/domain";
 import clsx from "clsx";

@@ -1,5 +1,3 @@
-"use client";
-
 import Note from "@/modules/common/components/Note";
 import type { PermissionEditorTab } from "@sam-monorepo/domain";
 import type { ReactNode } from "react";
@@ -14,7 +12,7 @@ interface Props {
 export const PermissionTabContent = ({ tab, children }: Props) => {
   return (
     <div className="flex flex-col gap-4">
-      {tab.hint && <Note type="info" message={tab.hint} />}
+      {tab.hint && <Note message={tab.hint} />}
 
       {tab.groups.map((group) => (
         <PermissionGroupSection key={group.group} group={group} />

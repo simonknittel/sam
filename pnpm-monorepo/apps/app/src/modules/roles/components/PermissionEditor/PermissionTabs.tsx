@@ -1,5 +1,3 @@
-"use client";
-
 import Tab from "@/modules/common/components/tabs/Tab";
 import TabList from "@/modules/common/components/tabs/TabList";
 import TabPanel from "@/modules/common/components/tabs/TabPanel";

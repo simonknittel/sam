@@ -5,14 +5,25 @@ import type {
   RolePickerRole,
 } from "@/modules/roles/components/RolePicker/RolePanel";
 import { RolePicker } from "@/modules/roles/components/RolePicker/RolePicker";
+import { ROLE_RULE_OPERATIONS } from "@sam-monorepo/domain";
 import { useState } from "react";
 import { FaPlus, FaTrash } from "react-icons/fa";
 import { usePermissionsContext } from "../PermissionsContext";
+import { PermissionFrame } from "./PermissionFrame";
 
 /** The rule target `*` stands for all roles */
 const ALL_ROLES_ENTRIES: readonly RolePickerExtraEntry[] = [
   { id: "*", name: "Alle" },
 ];
+
+const OPERATION_LABELS: Readonly<
+  Record<(typeof ROLE_RULE_OPERATIONS)[number], string>
+> = {
+  manage: "Alle",
+  read: "Sehen",
+  assign: "Vergeben",
+  dismiss: "Nehmen",
+};
 
 interface Props {
   readonly roles: readonly RolePickerRole[];
@@ -36,35 +47,31 @@ export const RoleRuleEditor = ({ roles }: Props) => {
   };
 
   return (
-    <div>
-      <h4 className="font-bold">Diese Rolle kann folgende Rollen ...</h4>
-
-      <div className="mt-2 rounded-secondary border border-neutral-700 p-4">
-        <div className="grid grid-cols-3 gap-2 font-bold">
-          <span>Rolle</span>
-          <span>Aktion</span>
-        </div>
-
-        {rules.length > 0 ? (
-          rules.map((rule) => (
-            <Rule
-              key={rule}
-              ruleString={rule}
-              roles={roles}
-              handleDelete={() => handleDelete(rule)}
-            />
-          ))
-        ) : (
-          <p className="mt-2 text-neutral-500 italic">
-            Bisher gibt es keine Regeln.
-          </p>
-        )}
-
-        <Button variant="tertiary" onClick={handleCreate} type="button">
-          <FaPlus /> Regel erstellen
-        </Button>
+    <PermissionFrame title="Diese Rolle kann folgende Rollen ...">
+      <div className="grid grid-cols-3 gap-2 font-bold">
+        <span>Rolle</span>
+        <span>Aktion</span>
       </div>
-    </div>
+
+      {rules.length > 0 ? (
+        rules.map((rule) => (
+          <Rule
+            key={rule}
+            ruleString={rule}
+            roles={roles}
+            handleDelete={() => handleDelete(rule)}
+          />
+        ))
+      ) : (
+        <p className="mt-2 text-neutral-500 italic">
+          Bisher gibt es keine Regeln.
+        </p>
+      )}
+
+      <Button variant="tertiary" onClick={handleCreate} type="button">
+        <FaPlus /> Regel erstellen
+      </Button>
+    </PermissionFrame>
   );
 };
 
@@ -113,10 +120,12 @@ const Rule = ({ ruleString, roles, handleDelete }: RuleProps) => {
         onChange={(event) => setOperation(event.target.value)}
       >
         <option disabled hidden value=""></option>
-        <option value="manage">Alle</option>
-        <option value="read">Sehen</option>
-        <option value="assign">Vergeben</option>
-        <option value="dismiss">Nehmen</option>
+
+        {ROLE_RULE_OPERATIONS.map((operation) => (
+          <option key={operation} value={operation}>
+            {OPERATION_LABELS[operation]}
+          </option>
+        ))}
       </select>
 
       <div className="flex items-center justify-end">

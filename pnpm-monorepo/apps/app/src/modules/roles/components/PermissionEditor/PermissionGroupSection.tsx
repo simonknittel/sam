@@ -1,9 +1,8 @@
-"use client";
-
 import {
   PermissionGroupLayout,
   type PermissionEditorGroup,
 } from "@sam-monorepo/domain";
+import { PermissionFrame } from "./PermissionFrame";
 import { PermissionGridItem } from "./PermissionGridItem";
 import { PermissionListItem } from "./PermissionListItem";
 
@@ -15,13 +14,9 @@ export const PermissionGroupSection = ({ group }: Props) => {
   if (!group.title) return <PermissionGroupItems group={group} />;
 
   return (
-    <section>
-      <h4 className="font-bold">{group.title}</h4>
-
-      <div className="mt-2 rounded-secondary border border-neutral-700 p-4">
-        <PermissionGroupItems group={group} />
-      </div>
-    </section>
+    <PermissionFrame title={group.title}>
+      <PermissionGroupItems group={group} />
+    </PermissionFrame>
   );
 };
 

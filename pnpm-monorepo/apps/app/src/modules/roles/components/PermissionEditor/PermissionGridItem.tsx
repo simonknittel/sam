@@ -1,5 +1,3 @@
-"use client";
-
 import YesNoCheckbox from "@/modules/common/components/form/YesNoCheckbox";
 import { Tooltip } from "@/modules/common/components/Tooltip";
 import type { PermissionEditorPermission } from "@sam-monorepo/domain";

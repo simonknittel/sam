@@ -1,5 +1,3 @@
-"use client";
-
 import { type PermissionString } from "@sam-monorepo/database/browser";
 import type { ReactNode } from "react";
 import { createContext, useContext } from "react";

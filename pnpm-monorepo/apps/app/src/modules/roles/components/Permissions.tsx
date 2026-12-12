@@ -1,5 +1,3 @@
-"use client";
-
 import { useAction } from "@/modules/actions/utils/useAction";
 import { SubmitButton } from "@/modules/common/components/SubmitButton";
 import type { ManagedRole } from "@sam-monorepo/application";
