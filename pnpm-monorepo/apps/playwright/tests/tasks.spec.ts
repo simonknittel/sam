@@ -1084,6 +1084,40 @@ test("a citizen sees exactly the tasks they may see, in each list and on the tas
   await expect(page.getByText(FORBIDDEN_TEXT)).not.toBeVisible();
 });
 
+test("the filter of the managed tasks lists the own and the managed tasks, also through an old link of the created tasks", async ({
+  page,
+  prisma,
+  signIn,
+}) => {
+  const viewer = await createCitizen(prisma, {
+    handle: "task-verwalterin",
+    permissionStrings: ["task;read"],
+  });
+  const creator = await createCitizen(prisma, {
+    handle: "task-ersteller",
+    permissionStrings: ["task;read"],
+  });
+  await createTextTask(prisma, viewer, "Eigene Wartung");
+  await createTextTask(prisma, creator, "Verwaltete Bergung", {
+    accessGrants: {
+      create: managerGrantRows({ citizenIds: [viewer.entity.id] }),
+    },
+  });
+  await createTextTask(prisma, creator, "Fremde Lieferung");
+
+  await signIn(viewer.user);
+  await page.goto("/app/tasks?created_by=me");
+
+  await expect(page).toHaveURL(/\/app\/tasks\?managed_by=me$/);
+  for (const title of ["Eigene Wartung", "Verwaltete Bergung"])
+    await expect(
+      page.getByRole("link", { name: new RegExp(title) }),
+    ).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: /Fremde Lieferung/ }),
+  ).toHaveCount(0);
+});
+
 test("a required role counts through an inherited role, and a role with levels only at its maximum level", async ({
   page,
   prisma,
