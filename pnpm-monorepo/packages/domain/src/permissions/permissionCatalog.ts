@@ -647,7 +647,7 @@ export const PERMISSION_CATALOG = [
     title: "Patches verwalten",
     permissionString: "gamePatch;manage",
     description:
-      "Die LIVE-Patches von Star Citizen mit einem KI-Client wie Claude über den MCP-Server eintragen, ändern und löschen. Das Statistik-Dashboard und das aUEC Wallet zeigen diese Patches an.",
+      "Die LIVE-Patches von Star Citizen mit einem KI-Client wie Claude über den MCP-Server eintragen, ändern und löschen. Das Statistik-Dashboard, das aUEC Wallet und der Kalender zeigen diese Patches an.",
   },
 ] as const satisfies readonly CatalogPermission[];
 

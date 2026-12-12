@@ -16,7 +16,7 @@ export const listGamePatchesTool = defineTool({
   group: ToolGroup.GamePatches,
   title: "List the game patches",
   description:
-    "Gives the releases of the patches of Star Citizen on the LIVE servers that SAM knows, the oldest release first: the version, the name, the release time and whether the patch was a wipe. The statistics dashboard shows them.",
+    "Gives the releases of the patches of Star Citizen on the LIVE servers that SAM knows, the oldest release first: the version, the name, the release time and whether the patch was a wipe. The statistics dashboard, the aUEC Wallet and the calendar show them.",
   annotations: READ_ONLY_TOOL_ANNOTATIONS,
   readAuditEventType: AuditEventType.GAME_PATCHES_LISTED,
   inputSchema: listGamePatchesInputSchema,

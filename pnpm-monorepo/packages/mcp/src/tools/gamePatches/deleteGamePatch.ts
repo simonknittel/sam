@@ -14,7 +14,7 @@ export const deleteGamePatchTool = defineTool({
   group: ToolGroup.GamePatches,
   title: "Delete a game patch",
   description:
-    "Deletes a patch permanently (game_patch_id from list_game_patches). The statistics dashboard then does not show it. The patch cannot be restored. Only with the permission to manage the game patches. Gives the deleted patch in the format of list_game_patches.",
+    "Deletes a patch permanently (game_patch_id from list_game_patches). The statistics dashboard, the aUEC Wallet and the calendar then do not show it. The patch cannot be restored. Only with the permission to manage the game patches. Gives the deleted patch in the format of list_game_patches.",
   annotations: {
     readOnlyHint: false,
     destructiveHint: true,
