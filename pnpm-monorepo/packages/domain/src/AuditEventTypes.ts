@@ -2,6 +2,7 @@ import type { EventPositionRoleMatch } from "@sam-monorepo/database/browser";
 import type { AccessGranteeKind } from "./access/accessGrantee.js";
 import type { AccessItemKind } from "./access/accessItemKind.js";
 import type { AccessLevel } from "./access/accessLevel.js";
+import type { FavoriteSubject } from "./favorites/FavoriteSubject.js";
 import type { WebPushPruneReason } from "./notifications/webPushPruneReason.js";
 import type { ReadAuditEventType } from "./readAuditEventTypes.js";
 import type { ReadMarkerSubject } from "./readMarkers/ReadMarkerSubject.js";
@@ -341,6 +342,7 @@ export enum AuditEventType {
   GAME_PATCH_UPDATED = "GAME_PATCH_UPDATED",
   GAME_PATCH_DELETED = "GAME_PATCH_DELETED",
   SETTING_UPDATED = "SETTING_UPDATED",
+  FAVORITE_UPDATED = "FAVORITE_UPDATED",
   // The read accesses, see `READ_AUDIT_EVENT_TYPES`
   /** @deprecated Superseded by USER_READ (the tool get_user replaced get_current_user) */
   CURRENT_USER_READ = "CURRENT_USER_READ",
@@ -2391,6 +2393,17 @@ export interface AuditEventDataByType {
     oauthClientId: string | null;
     oldValue: SettingValue;
     newValue: SettingValue;
+  };
+
+  /**
+   * Only a real change writes it. A wiki page of an event also gives the id
+   * of the event, see `WikiPageAuditScope`.
+   */
+  [AuditEventType.FAVORITE_UPDATED]: WikiPageAuditScope & {
+    citizenId: string;
+    subject: FavoriteSubject;
+    subjectId: string;
+    isFavorite: boolean;
   };
 
   [AuditEventType.CURRENT_USER_READ]: ReadAuditEventData;

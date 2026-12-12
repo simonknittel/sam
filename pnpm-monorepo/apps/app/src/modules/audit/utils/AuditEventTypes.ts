@@ -12,6 +12,7 @@ import {
   AppId,
   AuditEventType,
   CapabilityId,
+  FavoriteSubject,
   GranteeKind,
   GrantOperation,
   isAppId,
@@ -3811,6 +3812,21 @@ export const AuditEventDefinitions: {
     },
     message: (data) =>
       `Setting ${data.key}${formatSettingOwner(data)} changed from ${JSON.stringify(data.oldValue)} to ${JSON.stringify(data.newValue)}`,
+  },
+
+  [AuditEventType.FAVORITE_UPDATED]: {
+    type: AuditEventType.FAVORITE_UPDATED,
+    app: SystemLogArea.Other,
+    data: {
+      citizenId: "string",
+      subject: FavoriteSubject.WikiPage,
+      subjectId: "string",
+      isFavorite: true,
+    },
+    message: (data) =>
+      data.isFavorite
+        ? `Saved ${data.subject} as a favorite (${data.subjectId})`
+        : `Removed ${data.subject} from the favorites (${data.subjectId})`,
   },
 
   [AuditEventType.GAME_PATCHES_LISTED]: {

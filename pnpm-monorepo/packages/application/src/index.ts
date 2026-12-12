@@ -59,6 +59,7 @@ export {
 } from "./errors.js";
 export * from "./events/index.js";
 export * from "./eventTemplates/index.js";
+export * from "./favorites/index.js";
 export * from "./fleet/index.js";
 export * from "./gamePatches/index.js";
 export * from "./greetings/index.js";
