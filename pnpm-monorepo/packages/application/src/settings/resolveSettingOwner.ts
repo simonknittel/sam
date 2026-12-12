@@ -33,11 +33,15 @@ const requireOwnGrant = async (
 
   const grant = await context.prisma.oAuthGrant.findFirst({
     where: { id: oauthGrantId, ...getOwnMcpGrantWhere(context, actor) },
-    select: { id: true },
+    select: { id: true, clientId: true },
   });
   if (!grant) throw new NotFoundError(SettingErrorMessage.GrantNotFound);
 
-  return { scope: SettingScope.OAuthGrant, oauthGrantId: grant.id };
+  return {
+    scope: SettingScope.OAuthGrant,
+    oauthGrantId: grant.id,
+    oauthClientId: grant.clientId,
+  };
 };
 
 /**

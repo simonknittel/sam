@@ -3,7 +3,12 @@ import { SettingScope } from "@sam-monorepo/domain";
 export type SettingOwner =
   | { readonly scope: SettingScope.Admin }
   | { readonly scope: SettingScope.Citizen; readonly citizenId: string }
-  | { readonly scope: SettingScope.OAuthGrant; readonly oauthGrantId: string };
+  | {
+      readonly scope: SettingScope.OAuthGrant;
+      readonly oauthGrantId: string;
+      /** The client of the grant, for the audit events */
+      readonly oauthClientId: string;
+    };
 
 export const ADMIN_SETTING_OWNER: SettingOwner = { scope: SettingScope.Admin };
 

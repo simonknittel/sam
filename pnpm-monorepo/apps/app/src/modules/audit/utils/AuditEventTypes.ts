@@ -108,9 +108,11 @@ const formatShareGrantOperations = (operations: readonly GrantOperation[]) =>
 const formatSettingOwner = ({
   citizenId,
   oauthGrantId,
+  oauthClientId,
 }: AuditEventDataByType[AuditEventType.SETTING_UPDATED]) => {
   if (citizenId) return ` of citizen ${citizenId}`;
-  if (oauthGrantId) return ` of OAuth grant ${oauthGrantId}`;
+  if (oauthGrantId)
+    return ` of OAuth grant ${oauthGrantId} (client ${oauthClientId})`;
 
   return "";
 };
@@ -3693,6 +3695,7 @@ export const AuditEventDefinitions: {
       scope: SettingScope.Citizen,
       citizenId: "string",
       oauthGrantId: null,
+      oauthClientId: null,
       oldValue: true,
       newValue: false,
     },

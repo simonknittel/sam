@@ -2289,13 +2289,16 @@ export interface AuditEventDataByType {
   /**
    * One change of a setting of the registry (`SETTINGS`, `SETTING_FAMILIES`).
    * The values are the values that applied: the default of the key without a
-   * row. The owner columns are null for an admin setting.
+   * row. The owner columns are null for an admin setting. `oauthClientId` is
+   * the client of the grant, thus the event keeps it after the grant is
+   * purged.
    */
   [AuditEventType.SETTING_UPDATED]: {
     key: string;
     scope: SettingScope;
     citizenId: string | null;
     oauthGrantId: string | null;
+    oauthClientId: string | null;
     oldValue: SettingValue;
     newValue: SettingValue;
   };

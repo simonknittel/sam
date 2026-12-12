@@ -2,6 +2,7 @@ import { createId } from "@paralleldrive/cuid2";
 import {
   AuditEventType,
   isSameSettingValue,
+  SettingScope,
   type SettingValue,
 } from "@sam-monorepo/domain";
 import type { Actor } from "../actor.js";
@@ -91,6 +92,10 @@ export const writeSettings = async (
           key: change.key,
           scope: owner.scope,
           ...ownerColumns,
+          oauthClientId:
+            owner.scope === SettingScope.OAuthGrant
+              ? owner.oauthClientId
+              : null,
           oldValue: change.oldValue,
           newValue: change.newValue,
         },
