@@ -34,7 +34,7 @@ export const resolveChangelogMarkdown = (
 
   unwrapSharingPopoverLinks(tree);
 
-  visit(tree, ["link", "image"], (node) => {
+  visit(tree, (node) => {
     if (node.type !== "link" && node.type !== "image") return;
 
     const image = images.find((reference) => reference.path === node.url);
