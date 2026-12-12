@@ -55,12 +55,6 @@ export {
   type RestoreEventTemplateOutput,
 } from "./restoreEventTemplate.js";
 export {
-  transferEventTemplateOwnership,
-  transferEventTemplateOwnershipInputSchema,
-  type TransferEventTemplateOwnershipInput,
-  type TransferEventTemplateOwnershipOutput,
-} from "./transferEventTemplateOwnership.js";
-export {
   updateEventTemplate,
   updateEventTemplateInputSchema,
   type UpdateEventTemplateInput,

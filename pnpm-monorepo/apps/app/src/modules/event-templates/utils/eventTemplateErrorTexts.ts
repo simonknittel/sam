@@ -1,4 +1,7 @@
-import type { ApplicationErrorTexts } from "@/modules/application";
+import {
+  ACCESS_ERROR_TEXTS,
+  type ApplicationErrorTexts,
+} from "@/modules/application";
 import {
   EventTemplateErrorMessage,
   UploadErrorMessage,
@@ -10,9 +13,9 @@ import {
  * the event texts.
  */
 export const EVENT_TEMPLATE_ERROR_TEXTS: ApplicationErrorTexts = {
+  ...ACCESS_ERROR_TEXTS,
   [EventTemplateErrorMessage.NotFound]: "Vorlage nicht gefunden",
   [EventTemplateErrorMessage.Deleted]: "Die Vorlage ist gelöscht.",
-  [EventTemplateErrorMessage.OwnerNotFound]: "Citizen nicht gefunden",
   [EventTemplateErrorMessage.ChannelMissing]: "Wähle einen Discord-Kanal aus.",
   // A copy of a template or of an event copies its cover image
   [UploadErrorMessage.StorageNotConfigured]:

@@ -1,3 +1,4 @@
+export * from "./access/index.js";
 export {
   createActor,
   requireCitizen,
