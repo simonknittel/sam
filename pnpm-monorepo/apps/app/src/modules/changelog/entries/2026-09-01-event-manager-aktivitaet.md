@@ -2,7 +2,7 @@
 key: 2026-09-01-event-manager-aktivitaet
 date: 2026-09-01
 title: Managerwechsel in der Aktivität
-kind: Änderung
+kind: change
 apps:
   - events
 tracked: false

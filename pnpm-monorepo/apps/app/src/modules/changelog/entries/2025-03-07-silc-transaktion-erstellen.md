@@ -2,7 +2,7 @@
 key: 2025-03-07-silc-transaktion-erstellen
 date: 2025-03-07
 title: SILC-Transaktion erstellen
-kind: Änderung
+kind: change
 apps: []
 tracked: false
 ---

@@ -2,7 +2,7 @@
 key: 2025-02-22-teilnehmer-ohne-posten
 date: 2025-02-22
 title: Teilnehmer ohne Posten
-kind: Neu
+kind: new
 apps: []
 tracked: false
 ---

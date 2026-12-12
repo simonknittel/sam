@@ -2,7 +2,7 @@
 key: 2026-11-17-schiffe-herkunft-und-notiz
 date: 2026-11-17
 title: Herkunft und Notiz für Schiffe
-kind: Neu
+kind: new
 apps:
   - fleet
 tracked: true

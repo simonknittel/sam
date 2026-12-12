@@ -2,7 +2,7 @@
 key: 2026-11-26-inbox-automatisch-oeffnen-abschaltbar
 date: 2026-11-26
 title: Automatisches Öffnen der Inbox abschaltbar
-kind: Neu
+kind: new
 apps:
   - account
 tracked: true

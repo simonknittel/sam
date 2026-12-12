@@ -2,7 +2,7 @@
 key: 2025-11-01-benachrichtigung-bei-veröffentlichung-der-aufstellung
 date: 2025-11-01
 title: Benachrichtigung bei Veröffentlichung der Aufstellung
-kind: Neu
+kind: new
 apps: []
 tracked: false
 ---

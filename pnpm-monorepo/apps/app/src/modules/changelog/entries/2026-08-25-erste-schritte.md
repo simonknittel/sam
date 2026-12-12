@@ -2,7 +2,7 @@
 key: 2026-08-25-erste-schritte
 date: 2026-08-25
 title: "Erste Schritte: Lerne das SAM mit kurzen Touren kennen"
-kind: Neu
+kind: new
 apps: []
 tracked: true
 ---

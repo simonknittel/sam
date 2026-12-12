@@ -2,7 +2,7 @@
 key: 2026-05-12-meine-schiffe-neues-layout
 date: 2026-05-12
 title: Meine Schiffe - Neues Layout
-kind: Änderung
+kind: change
 apps:
   - fleet
 tracked: false

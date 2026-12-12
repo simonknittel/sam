@@ -2,7 +2,7 @@
 key: 2025-10-13-änderungsverlauf-für-rolle
 date: 2025-10-13
 title: Änderungsverlauf für Rollen
-kind: Neu
+kind: new
 apps: []
 tracked: false
 ---

@@ -2,7 +2,7 @@
 key: 2025-02-24-discord-synchronisierung
 date: 2025-02-24
 title: Discord-Synchronisierung
-kind: Änderung
+kind: change
 apps: []
 tracked: false
 ---

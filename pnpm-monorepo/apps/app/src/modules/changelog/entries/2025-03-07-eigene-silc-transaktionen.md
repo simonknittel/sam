@@ -2,7 +2,7 @@
 key: 2025-03-07-eigene-silc-transaktionen
 date: 2025-03-07
 title: Eigene SILC-Transaktionen
-kind: Neu
+kind: new
 apps: []
 tracked: false
 ---

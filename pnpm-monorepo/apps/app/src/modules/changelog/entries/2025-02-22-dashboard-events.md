@@ -2,7 +2,7 @@
 key: 2025-02-22-dashboard-events
 date: 2025-02-22
 title: Dashboard-Events
-kind: Neu
+kind: new
 apps: []
 tracked: false
 ---

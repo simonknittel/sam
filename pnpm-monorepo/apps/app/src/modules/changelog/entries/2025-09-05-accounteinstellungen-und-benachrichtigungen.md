@@ -2,7 +2,7 @@
 key: 2025-09-05-accounteinstellungen-und-benachrichtigungen
 date: 2025-09-05
 title: Accounteinstellungen und Benachrichtigungen
-kind: Neu
+kind: new
 apps: []
 tracked: false
 ---

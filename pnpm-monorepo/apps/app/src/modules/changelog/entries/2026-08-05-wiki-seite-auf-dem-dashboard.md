@@ -2,7 +2,7 @@
 key: 2026-08-05-wiki-seite-auf-dem-dashboard
 date: 2026-08-05
 title: Wiki-Seite auf dem Dashboard
-kind: Neu
+kind: new
 apps:
   - dashboard
   - wiki

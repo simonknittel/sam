@@ -2,7 +2,7 @@
 key: 2026-05-21-neue-timezones-app
 date: 2026-05-21
 title: Neue Timezones App
-kind: Neu
+kind: new
 apps:
   - timezones
 tracked: false

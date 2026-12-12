@@ -2,7 +2,7 @@
 key: 2025-12-02-statistiken
 date: 2025-12-02
 title: Statistiken
-kind: Neu
+kind: new
 apps:
   - statistics
 tracked: false

@@ -2,7 +2,7 @@
 key: 2026-08-16-app-events
 date: 2026-08-16
 title: Events direkt im SAM erstellen
-kind: Neu
+kind: new
 apps:
   - events
 tracked: true

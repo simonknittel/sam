@@ -2,7 +2,7 @@
 key: 2025-03-07-eigene-strafpunkte
 date: 2025-03-07
 title: Eigene Strafpunkte
-kind: Neu
+kind: new
 apps: []
 tracked: false
 ---

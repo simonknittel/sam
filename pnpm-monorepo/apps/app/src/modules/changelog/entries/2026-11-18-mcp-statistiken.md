@@ -2,7 +2,7 @@
 key: 2026-11-18-mcp-statistiken
 date: 2026-11-18
 title: Statistiken über MCP
-kind: Neu
+kind: new
 apps:
   - ai-agents
 tracked: false

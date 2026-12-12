@@ -2,7 +2,7 @@
 key: 2025-03-29-suche-nach-handle-anstatt-internal-id
 date: 2025-03-29
 title: Suche nach Handle anstatt Internal ID
-kind: Änderung
+kind: change
 apps: []
 tracked: false
 ---

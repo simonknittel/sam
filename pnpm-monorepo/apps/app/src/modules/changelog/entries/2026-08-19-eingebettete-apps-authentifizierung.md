@@ -2,7 +2,7 @@
 key: 2026-08-19-eingebettete-apps-authentifizierung
 date: 2026-08-19
 title: Authentifizierung für Iframes von externen Apps
-kind: Neu
+kind: new
 apps: []
 tracked: false
 ---

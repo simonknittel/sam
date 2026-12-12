@@ -2,7 +2,7 @@
 key: 2025-11-11-rolle-änderungen-in-der-aktivität
 date: 2025-11-11
 title: Rollen-Änderungen in der Aktivität
-kind: Neu
+kind: new
 apps:
   - spynet
 tracked: false

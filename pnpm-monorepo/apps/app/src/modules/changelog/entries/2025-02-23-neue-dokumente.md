@@ -2,7 +2,7 @@
 key: 2025-02-23-neue-dokumente
 date: 2025-02-23
 title: Neue Dokumente
-kind: Neu
+kind: new
 apps: []
 tracked: false
 ---

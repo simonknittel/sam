@@ -2,7 +2,7 @@
 key: 2025-03-16-organisationen-von-citizen
 date: 2025-03-16
 title: Organisationen von Citizen
-kind: Neu
+kind: new
 apps: []
 tracked: false
 ---

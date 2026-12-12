@@ -2,7 +2,7 @@
 key: 2025-03-29-bug-korrekte-einordnung-je-nach-voraussetzung
 date: 2025-03-29
 title: "Bug: Korrekte Einordnung je nach Voraussetzung"
-kind: Fehlerbehebung
+kind: fix
 apps: []
 tracked: false
 ---

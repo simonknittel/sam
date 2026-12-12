@@ -2,7 +2,7 @@
 key: 2025-02-25-abgesagte-events
 date: 2025-02-25
 title: Abgesagte Events
-kind: Neu
+kind: new
 apps: []
 tracked: false
 ---

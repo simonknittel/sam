@@ -2,7 +2,7 @@
 key: 2026-05-25-hervorhebung-neuer-changelog-einträge
 date: 2026-05-25
 title: Hervorhebung neuer Changelog-Einträge
-kind: Neu
+kind: new
 apps:
   - changelog
 tracked: true

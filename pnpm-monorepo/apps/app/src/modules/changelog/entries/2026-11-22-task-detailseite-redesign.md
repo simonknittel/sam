@@ -2,7 +2,7 @@
 key: 2026-11-22-task-detailseite-redesign
 date: 2026-11-22
 title: Task-Detailseite Redesign
-kind: Änderung
+kind: change
 apps:
   - tasks
 tracked: false

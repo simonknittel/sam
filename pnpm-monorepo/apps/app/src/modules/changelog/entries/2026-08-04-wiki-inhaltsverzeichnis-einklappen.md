@@ -2,7 +2,7 @@
 key: 2026-08-04-wiki-inhaltsverzeichnis-einklappen
 date: 2026-08-04
 title: Inhaltsverzeichnis einklappen
-kind: Neu
+kind: new
 apps:
   - wiki
 tracked: false

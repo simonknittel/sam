@@ -2,7 +2,7 @@
 key: 2026-08-20-app-favoriten
 date: 2026-08-20
 title: App-Favoriten
-kind: Neu
+kind: new
 apps: []
 tracked: true
 ---

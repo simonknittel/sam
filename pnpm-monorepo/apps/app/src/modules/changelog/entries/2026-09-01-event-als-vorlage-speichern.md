@@ -2,7 +2,7 @@
 key: 2026-09-01-event-als-vorlage-speichern
 date: 2026-09-01
 title: Event als Vorlage speichern
-kind: Neu
+kind: new
 apps:
   - events
 tracked: true

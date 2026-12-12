@@ -2,7 +2,7 @@
 key: 2026-08-02-wiki-schiffe
 date: 2026-08-02
 title: Schiffe verlinken
-kind: Neu
+kind: new
 apps:
   - wiki
 tracked: false

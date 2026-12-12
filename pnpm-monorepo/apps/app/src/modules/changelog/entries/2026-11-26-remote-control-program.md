@@ -2,7 +2,7 @@
 key: 2026-11-26-remote-control-program
 date: 2026-11-26
 title: Remote Control Program
-kind: Neu
+kind: new
 apps:
   - log-analyzer
 tracked: true

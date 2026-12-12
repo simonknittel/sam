@@ -2,7 +2,7 @@
 key: 2025-03-05-eventaufstellung-button
 date: 2025-03-05
 title: Eventaufstellung
-kind: Neu
+kind: new
 apps: []
 tracked: false
 ---

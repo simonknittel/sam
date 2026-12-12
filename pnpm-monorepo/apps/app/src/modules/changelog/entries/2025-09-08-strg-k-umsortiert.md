@@ -2,7 +2,7 @@
 key: 2025-09-08-strg-k-umsortiert
 date: 2025-09-08
 title: Strg + K umsortiert
-kind: Änderung
+kind: change
 apps: []
 tracked: false
 ---

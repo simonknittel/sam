@@ -2,7 +2,7 @@
 key: 2026-11-01-inbox-oeffnet-sich-selbst
 date: 2026-11-01
 title: Die Inbox öffnet sich selbst
-kind: Änderung
+kind: change
 apps: []
 tracked: false
 ---

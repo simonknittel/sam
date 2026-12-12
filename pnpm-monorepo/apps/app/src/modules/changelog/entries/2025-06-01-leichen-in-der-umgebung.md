@@ -2,7 +2,7 @@
 key: 2025-06-01-leichen-in-der-umgebung
 date: 2025-06-01
 title: Leichen in der Umgebung
-kind: Neu
+kind: new
 apps:
   - log-analyzer
 tracked: false

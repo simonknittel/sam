@@ -2,7 +2,7 @@
 key: 2026-03-01-tooltip-für-citizen
 date: 2026-03-01
 title: Tooltip für Citizen
-kind: Neu
+kind: new
 apps:
   - spynet
 tracked: false

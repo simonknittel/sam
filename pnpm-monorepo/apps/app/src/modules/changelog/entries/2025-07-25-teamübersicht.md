@@ -2,7 +2,7 @@
 key: 2025-07-25-teamübersicht
 date: 2025-07-25
 title: Teamübersicht
-kind: Neu
+kind: new
 apps:
   - career
 tracked: false

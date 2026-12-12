@@ -2,7 +2,7 @@
 key: 2026-08-21-karrierebaeume-verwalten
 date: 2026-08-21
 title: Karrierebäume verwalten
-kind: Änderung
+kind: change
 apps:
   - career
 tracked: false

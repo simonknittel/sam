@@ -2,7 +2,7 @@
 key: 2025-02-28-fix-eventaufstellung-dropdown
 date: 2025-02-28
 title: "Fix: Eventaufstellung"
-kind: Fehlerbehebung
+kind: fix
 apps: []
 tracked: false
 ---

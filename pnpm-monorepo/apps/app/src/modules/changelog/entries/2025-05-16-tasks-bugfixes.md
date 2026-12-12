@@ -2,7 +2,7 @@
 key: 2025-05-16-tasks-bugfixes
 date: 2025-05-16
 title: Tasks
-kind: Fehlerbehebung
+kind: fix
 apps: []
 tracked: false
 ---

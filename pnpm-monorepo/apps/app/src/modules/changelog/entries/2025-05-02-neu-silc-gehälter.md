@@ -2,7 +2,7 @@
 key: 2025-05-02-neu-silc-gehälter
 date: 2025-05-02
 title: "Neu: SILC-Gehälter"
-kind: Neu
+kind: new
 apps: []
 tracked: false
 ---

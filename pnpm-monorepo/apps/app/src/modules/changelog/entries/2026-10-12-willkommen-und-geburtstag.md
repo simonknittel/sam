@@ -2,7 +2,7 @@
 key: 2026-10-12-willkommen-und-geburtstag
 date: 2026-10-12
 title: Willkommensgruß und Geburtstagsbanner
-kind: Neu
+kind: new
 apps:
   - dashboard
 tracked: false

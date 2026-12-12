@@ -2,7 +2,7 @@
 key: 2026-08-15-browser-benachrichtigungen-standardmaessig-aktiv
 date: 2026-08-15
 title: Browser-Benachrichtigungen standardmäßig aktiv
-kind: Änderung
+kind: change
 apps: []
 tracked: true
 ---

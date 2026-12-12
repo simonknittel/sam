@@ -2,7 +2,7 @@
 key: 2026-05-06-automatische-rolle-zuweisung
 date: 2026-05-06
 title: Automatische Rollen-Zuweisung
-kind: Neu
+kind: new
 apps:
   - iam
 tracked: false

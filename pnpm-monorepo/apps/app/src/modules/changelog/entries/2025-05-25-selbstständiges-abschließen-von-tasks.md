@@ -2,7 +2,7 @@
 key: 2025-05-25-selbstständiges-abschließen-von-tasks
 date: 2025-05-25
 title: Selbstständiges Abschließen von Tasks
-kind: Neu
+kind: new
 apps:
   - tasks
 tracked: false

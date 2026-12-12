@@ -2,7 +2,7 @@
 key: 2026-10-13-human-resources-einstellung
 date: 2026-10-13
 title: Human-Resources-Rollen festlegen
-kind: Neu
+kind: new
 apps:
   - iam
 tracked: false

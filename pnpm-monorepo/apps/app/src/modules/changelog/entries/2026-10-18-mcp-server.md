@@ -2,7 +2,7 @@
 key: 2026-10-18-mcp-server
 date: 2026-10-18
 title: MCP-Server für KI-Clients
-kind: Neu
+kind: new
 apps:
   - ai-agents
 tracked: true

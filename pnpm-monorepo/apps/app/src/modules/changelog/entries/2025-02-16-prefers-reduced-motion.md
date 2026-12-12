@@ -2,7 +2,7 @@
 key: 2025-02-16-prefers-reduced-motion
 date: 2025-02-16
 title: prefers-reduced-motion
-kind: Änderung
+kind: change
 apps: []
 tracked: false
 ---

@@ -2,7 +2,7 @@
 key: 2026-08-17-sitzungen
 date: 2026-08-17
 title: Angemeldete Geräte einsehen und abmelden
-kind: Neu
+kind: new
 apps: []
 tracked: false
 ---

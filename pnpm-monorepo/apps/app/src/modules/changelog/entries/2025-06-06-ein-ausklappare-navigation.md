@@ -2,7 +2,7 @@
 key: 2025-06-06-ein-ausklappare-navigation
 date: 2025-06-06
 title: Ein-/ausklappare Navigation
-kind: Neu
+kind: new
 apps: []
 tracked: false
 ---

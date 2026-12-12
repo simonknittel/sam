@@ -2,7 +2,7 @@
 key: 2026-05-05-pagination-für-silc-transaktionen
 date: 2026-05-05
 title: Pagination für SILC-Transaktionen
-kind: Neu
+kind: new
 apps:
   - silc
 tracked: false

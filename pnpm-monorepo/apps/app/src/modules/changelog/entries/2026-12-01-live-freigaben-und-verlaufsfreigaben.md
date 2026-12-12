@@ -2,7 +2,7 @@
 key: 2026-12-01-live-freigaben-und-verlaufsfreigaben
 date: 2026-12-01
 title: Live-Freigaben und Verlaufsfreigaben
-kind: Änderung
+kind: change
 apps:
   - log-analyzer
 tracked: true

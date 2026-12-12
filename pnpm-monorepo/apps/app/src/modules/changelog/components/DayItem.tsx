@@ -1,6 +1,7 @@
 import { requireAuthenticationPage } from "@/modules/auth/server";
 import { APP_NAMES } from "@sam-monorepo/domain";
 import type { ChangelogEntry } from "../types";
+import { CHANGELOG_ENTRY_KIND_LABELS } from "../utils/changelogEntryKindLabels";
 import { ChangelogEntryText } from "./ChangelogEntryText";
 import { DayItemContainer } from "./DayItemContainer";
 import { RedactedDayItemContent } from "./RedactedDayItemContent";
@@ -44,7 +45,10 @@ export const DayItem = async ({
       isTracked={entry.isTracked}
       isUnseenOnServer={isUnseen}
       title={entry.title}
-      labels={[entry.kind, ...entry.apps.map((appId) => APP_NAMES[appId])]}
+      labels={[
+        CHANGELOG_ENTRY_KIND_LABELS[entry.kind],
+        ...entry.apps.map((appId) => APP_NAMES[appId]),
+      ]}
     >
       <ChangelogEntryText
         entry={entry}

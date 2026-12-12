@@ -2,7 +2,7 @@
 key: 2025-02-24-fix-hersteller-logos
 date: 2025-02-24
 title: "Fix: Hersteller-Logos"
-kind: Fehlerbehebung
+kind: fix
 apps: []
 tracked: false
 ---

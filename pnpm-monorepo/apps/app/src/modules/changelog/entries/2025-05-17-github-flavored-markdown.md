@@ -2,7 +2,7 @@
 key: 2025-05-17-github-flavored-markdown
 date: 2025-05-17
 title: GitHub Flavored Markdown
-kind: Neu
+kind: new
 apps:
   - tasks
 tracked: false

@@ -2,7 +2,7 @@
 key: 2025-03-15-laufende-events
 date: 2025-03-15
 title: Laufende Events
-kind: Neu
+kind: new
 apps: []
 tracked: false
 ---

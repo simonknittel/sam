@@ -2,7 +2,7 @@
 key: 2025-05-30-verlinkung-von-handles
 date: 2025-05-30
 title: Verlinkung von Handles
-kind: Neu
+kind: new
 apps:
   - log-analyzer
 tracked: false

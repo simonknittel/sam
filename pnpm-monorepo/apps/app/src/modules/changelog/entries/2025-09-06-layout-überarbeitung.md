@@ -2,7 +2,7 @@
 key: 2025-09-06-layout-überarbeitung
 date: 2025-09-06
 title: Layout-Überarbeitung
-kind: Änderung
+kind: change
 apps: []
 tracked: false
 ---

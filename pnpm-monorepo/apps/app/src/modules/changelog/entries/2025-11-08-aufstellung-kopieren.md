@@ -2,7 +2,7 @@
 key: 2025-11-08-aufstellung-kopieren
 date: 2025-11-08
 title: Aufstellung kopieren
-kind: Neu
+kind: new
 apps:
   - events
 tracked: false

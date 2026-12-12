@@ -2,7 +2,7 @@
 key: 2026-05-14-rolle-beschreibungsfeld
 date: 2026-05-14
 title: Rollen - Beschreibungsfeld
-kind: Neu
+kind: new
 apps:
   - iam
 tracked: false

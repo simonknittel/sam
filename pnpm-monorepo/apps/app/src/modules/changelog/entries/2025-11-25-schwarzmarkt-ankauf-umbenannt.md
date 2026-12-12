@@ -2,7 +2,7 @@
 key: 2025-11-25-schwarzmarkt-ankauf-umbenannt
 date: 2025-11-25
 title: Schwarzmarkt-Ankauf umbenannt
-kind: Änderung
+kind: change
 apps: []
 tracked: false
 ---

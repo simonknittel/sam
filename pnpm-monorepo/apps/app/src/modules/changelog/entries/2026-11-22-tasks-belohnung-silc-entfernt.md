@@ -2,7 +2,7 @@
 key: 2026-11-22-tasks-belohnung-silc-entfernt
 date: 2026-11-22
 title: Task-Belohnung „SILC“ entfernt
-kind: Änderung
+kind: change
 apps:
   - tasks
 tracked: false

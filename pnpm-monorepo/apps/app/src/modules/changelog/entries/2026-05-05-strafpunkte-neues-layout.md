@@ -2,7 +2,7 @@
 key: 2026-05-05-strafpunkte-neues-layout
 date: 2026-05-05
 title: Strafpunkte - Neues Layout
-kind: Änderung
+kind: change
 apps:
   - penalty-points
 tracked: false

@@ -2,7 +2,7 @@
 key: 2026-08-09-benachrichtigungszentrale
 date: 2026-08-09
 title: Benachrichtigungszentrale
-kind: Neu
+kind: new
 apps: []
 tracked: true
 ---

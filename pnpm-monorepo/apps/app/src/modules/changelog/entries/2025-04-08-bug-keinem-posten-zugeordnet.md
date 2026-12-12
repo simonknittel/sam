@@ -2,7 +2,7 @@
 key: 2025-04-08-bug-keinem-posten-zugeordnet
 date: 2025-04-08
 title: "Bug: Keinem Posten zugeordnet"
-kind: Fehlerbehebung
+kind: fix
 apps: []
 tracked: false
 ---

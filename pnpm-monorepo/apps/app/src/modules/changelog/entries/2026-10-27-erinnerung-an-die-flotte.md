@@ -2,7 +2,7 @@
 key: 2026-10-27-erinnerung-an-die-flotte
 date: 2026-10-27
 title: Erinnerung an die Flotte
-kind: Neu
+kind: new
 apps:
   - fleet
 tracked: false

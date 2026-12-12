@@ -2,7 +2,7 @@
 key: 2026-11-14-log-analyzer-live-status
 date: 2026-11-14
 title: Live-Status im Log Analyzer
-kind: Neu
+kind: new
 apps:
   - log-analyzer
 tracked: true

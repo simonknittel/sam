@@ -2,7 +2,7 @@
 key: 2025-03-05-silc-übersicht
 date: 2025-03-05
 title: SILC
-kind: Neu
+kind: new
 apps: []
 tracked: false
 ---

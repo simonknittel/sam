@@ -2,7 +2,7 @@
 key: 2026-05-25-contract-angenommen
 date: 2026-05-25
 title: Contract angenommen
-kind: Neu
+kind: new
 apps:
   - log-analyzer
 tracked: true

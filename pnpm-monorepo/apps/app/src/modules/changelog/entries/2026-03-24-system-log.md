@@ -2,7 +2,7 @@
 key: 2026-03-24-system-log
 date: 2026-03-24
 title: System Log
-kind: Neu
+kind: new
 apps:
   - system-log
 tracked: false

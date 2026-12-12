@@ -2,7 +2,7 @@
 key: 2025-04-23-tasks-sichtbarkeit-auf-rolle-einschränken
 date: 2025-04-23
 title: Tasks
-kind: Neu
+kind: new
 apps: []
 tracked: false
 ---

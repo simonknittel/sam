@@ -2,7 +2,7 @@
 key: 2025-03-05-visuelle-optimierungen
 date: 2025-03-05
 title: Visuelle Optimierungen
-kind: Änderung
+kind: change
 apps: []
 tracked: false
 ---

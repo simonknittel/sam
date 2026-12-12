@@ -2,7 +2,7 @@
 key: 2025-09-05-spynet-unterseiten-verschoben
 date: 2025-09-05
 title: Spynet-Unterseiten verschoben
-kind: Änderung
+kind: change
 apps: []
 tracked: false
 ---

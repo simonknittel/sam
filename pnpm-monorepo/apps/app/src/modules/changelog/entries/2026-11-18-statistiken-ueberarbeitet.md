@@ -2,7 +2,7 @@
 key: 2026-11-18-statistiken-ueberarbeitet
 date: 2026-11-18
 title: Statistiken überarbeitet
-kind: Änderung
+kind: change
 apps:
   - statistics
 tracked: false

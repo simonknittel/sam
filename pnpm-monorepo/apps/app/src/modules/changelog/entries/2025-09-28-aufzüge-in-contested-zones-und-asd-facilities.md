@@ -2,7 +2,7 @@
 key: 2025-09-28-aufzüge-in-contested-zones-und-asd-facilities
 date: 2025-09-28
 title: Aufzüge in Contested Zones und ASD Facilities
-kind: Neu
+kind: new
 apps:
   - log-analyzer
 tracked: false

@@ -2,7 +2,7 @@
 key: 2026-12-13-manager-fuer-event-vorlagen
 date: 2026-12-13
 title: Manager für Event-Vorlagen
-kind: Neu
+kind: new
 apps:
   - events
 tracked: true

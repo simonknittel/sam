@@ -2,7 +2,7 @@
 key: 2026-08-24-formatierung-in-eventbeschreibungen
 date: 2026-08-24
 title: Formatierung in Eventbeschreibungen
-kind: Änderung
+kind: change
 apps:
   - events
 tracked: false

@@ -2,7 +2,7 @@
 key: 2025-02-25-changelog
 date: 2025-02-25
 title: Changelog
-kind: Neu
+kind: new
 apps: []
 tracked: false
 ---

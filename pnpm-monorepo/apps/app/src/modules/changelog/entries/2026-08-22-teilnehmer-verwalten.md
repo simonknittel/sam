@@ -2,7 +2,7 @@
 key: 2026-08-22-teilnehmer-verwalten
 date: 2026-08-22
 title: Teilnehmer manuell verwalten
-kind: Neu
+kind: new
 apps:
   - events
 tracked: true

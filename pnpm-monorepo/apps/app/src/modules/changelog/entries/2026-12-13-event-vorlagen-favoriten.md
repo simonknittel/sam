@@ -2,7 +2,7 @@
 key: 2026-12-13-event-vorlagen-favoriten
 date: 2026-12-13
 title: Event-Vorlagen als Favoriten
-kind: Neu
+kind: new
 apps:
   - events
 tracked: true

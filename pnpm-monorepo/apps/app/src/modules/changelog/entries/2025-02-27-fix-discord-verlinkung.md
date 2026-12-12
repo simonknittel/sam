@@ -2,7 +2,7 @@
 key: 2025-02-27-fix-discord-verlinkung
 date: 2025-02-27
 title: "Fix: Discord-Verlinkung"
-kind: Fehlerbehebung
+kind: fix
 apps: []
 tracked: false
 ---

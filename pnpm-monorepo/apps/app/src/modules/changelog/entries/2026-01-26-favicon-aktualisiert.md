@@ -2,7 +2,7 @@
 key: 2026-01-26-favicon-aktualisiert
 date: 2026-01-26
 title: Favicon aktualisiert
-kind: Änderung
+kind: change
 apps: []
 tracked: false
 ---

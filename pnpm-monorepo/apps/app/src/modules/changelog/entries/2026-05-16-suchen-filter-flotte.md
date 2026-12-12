@@ -2,7 +2,7 @@
 key: 2026-05-16-suchen-filter-flotte
 date: 2026-05-16
 title: Suchen-Filter
-kind: Neu
+kind: new
 apps:
   - fleet
 tracked: false

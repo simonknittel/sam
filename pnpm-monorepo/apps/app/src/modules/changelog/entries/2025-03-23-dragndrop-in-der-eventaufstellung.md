@@ -2,7 +2,7 @@
 key: 2025-03-23-dragndrop-in-der-eventaufstellung
 date: 2025-03-23
 title: Drag'n'Drop in der Eventaufstellung
-kind: Neu
+kind: new
 apps: []
 tracked: false
 ---

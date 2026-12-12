@@ -2,7 +2,7 @@
 key: 2026-05-11-benutzer-neues-layout
 date: 2026-05-11
 title: Benutzer - Neues Layout
-kind: Änderung
+kind: change
 apps:
   - iam
 tracked: false

@@ -2,7 +2,7 @@
 key: 2026-08-02-wiki-upload-berechtigungen
 date: 2026-08-02
 title: Upload-Berechtigungen
-kind: Änderung
+kind: change
 apps:
   - wiki
 tracked: false

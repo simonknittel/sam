@@ -2,7 +2,7 @@
 key: 2026-05-06-formatierung-von-posten-in-der-aufstellung
 date: 2026-05-06
 title: Formatierung von Posten in der Aufstellung
-kind: Neu
+kind: new
 apps:
   - events
 tracked: false

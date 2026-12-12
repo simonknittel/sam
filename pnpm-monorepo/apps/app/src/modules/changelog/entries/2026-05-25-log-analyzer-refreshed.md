@@ -2,7 +2,7 @@
 key: 2026-05-25-log-analyzer-refreshed
 date: 2026-05-25
 title: Log Analyzer refreshed
-kind: Änderung
+kind: change
 apps:
   - log-analyzer
 tracked: true

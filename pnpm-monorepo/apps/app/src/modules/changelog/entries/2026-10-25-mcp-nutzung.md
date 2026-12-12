@@ -2,7 +2,7 @@
 key: 2026-10-25-mcp-nutzung
 date: 2026-10-25
 title: Nutzung des MCP-Servers
-kind: Neu
+kind: new
 apps:
   - statistics
 tracked: false

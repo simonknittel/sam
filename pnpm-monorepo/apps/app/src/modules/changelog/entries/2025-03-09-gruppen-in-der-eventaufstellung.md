@@ -2,7 +2,7 @@
 key: 2025-03-09-gruppen-in-der-eventaufstellung
 date: 2025-03-09
 title: Gruppen in der Eventaufstellung
-kind: Neu
+kind: new
 apps: []
 tracked: false
 ---

@@ -12,7 +12,7 @@ const VALID_HEADER = [
   "key: 2026-12-06-wiederholbare-tasks",
   "date: 2026-12-06",
   "title: Wiederholbare Tasks",
-  "kind: Änderung",
+  "kind: change",
   "apps:",
   "  - tasks",
   "tracked: true",
@@ -78,7 +78,7 @@ describe("readChangelogEntryFiles", () => {
     await writeEntry(
       "2026-12-06-wiederholbare-tasks.md",
       createEntryFile(
-        VALID_HEADER.replace("kind: Änderung", "kind: Neuigkeit"),
+        VALID_HEADER.replace("kind: change", "kind: Neuigkeit"),
         VALID_BODY,
       ),
     );

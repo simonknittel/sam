@@ -2,7 +2,7 @@
 key: 2026-11-11-event-einladungen
 date: 2026-11-11
 title: Einladungen zu Events
-kind: Neu
+kind: new
 apps:
   - events
 tracked: false

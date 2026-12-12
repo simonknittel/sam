@@ -2,7 +2,7 @@
 key: 2026-12-06-task-completions
 date: 2026-12-06
 title: Wiederholbare Tasks
-kind: Änderung
+kind: change
 apps:
   - tasks
 tracked: true

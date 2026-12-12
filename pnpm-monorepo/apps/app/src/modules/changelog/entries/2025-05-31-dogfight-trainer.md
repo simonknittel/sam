@@ -2,7 +2,7 @@
 key: 2025-05-31-dogfight-trainer
 date: 2025-05-31
 title: Dogfight Trainer
-kind: Neu
+kind: new
 apps:
   - dogfight-trainer
 tracked: false

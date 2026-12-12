@@ -2,7 +2,7 @@
 key: 2026-05-25-contract-fehlgeschlagen
 date: 2026-05-25
 title: Contract fehlgeschlagen
-kind: Neu
+kind: new
 apps:
   - log-analyzer
 tracked: true

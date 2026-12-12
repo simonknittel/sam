@@ -2,7 +2,7 @@
 key: 2025-02-27-eventaufstellung-dropdown
 date: 2025-02-27
 title: Eventaufstellung
-kind: Änderung
+kind: change
 apps: []
 tracked: false
 ---

@@ -2,7 +2,7 @@
 key: 2026-09-01-log-analyzer-teilen
 date: 2026-09-01
 title: Einträge mit anderen teilen
-kind: Neu
+kind: new
 apps:
   - log-analyzer
 tracked: true

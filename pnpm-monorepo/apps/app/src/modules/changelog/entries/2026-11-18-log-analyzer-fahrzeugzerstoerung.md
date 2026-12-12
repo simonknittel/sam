@@ -2,7 +2,7 @@
 key: 2026-11-18-log-analyzer-fahrzeugzerstoerung
 date: 2026-11-18
 title: Fahrzeugzerstörungen im Log Analyzer
-kind: Neu
+kind: new
 apps:
   - log-analyzer
 tracked: false

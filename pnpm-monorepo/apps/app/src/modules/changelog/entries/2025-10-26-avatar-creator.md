@@ -2,7 +2,7 @@
 key: 2025-10-26-avatar-creator
 date: 2025-10-26
 title: Avatar Creator
-kind: Neu
+kind: new
 apps: []
 tracked: false
 ---

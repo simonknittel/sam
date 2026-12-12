@@ -2,7 +2,7 @@
 key: 2026-08-08-event-briefing
 date: 2026-08-08
 title: Briefing
-kind: Neu
+kind: new
 apps:
   - events
   - wiki

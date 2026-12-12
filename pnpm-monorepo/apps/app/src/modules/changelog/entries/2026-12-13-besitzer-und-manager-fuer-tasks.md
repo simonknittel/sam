@@ -2,7 +2,7 @@
 key: 2026-12-13-besitzer-und-manager-fuer-tasks
 date: 2026-12-13
 title: Besitzer und Manager für Tasks
-kind: Neu
+kind: new
 apps:
   - tasks
 tracked: true

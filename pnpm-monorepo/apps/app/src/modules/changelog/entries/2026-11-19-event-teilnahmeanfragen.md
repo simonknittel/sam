@@ -2,7 +2,7 @@
 key: 2026-11-19-event-teilnahmeanfragen
 date: 2026-11-19
 title: Teilnahmeanfragen für Events
-kind: Neu
+kind: new
 apps:
   - events
 tracked: true

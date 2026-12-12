@@ -2,7 +2,7 @@
 key: 2025-02-22-noreferrer
 date: 2025-02-22
 title: noreferrer
-kind: Änderung
+kind: change
 apps: []
 tracked: false
 ---

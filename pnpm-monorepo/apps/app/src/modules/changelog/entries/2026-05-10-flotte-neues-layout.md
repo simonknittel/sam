@@ -2,7 +2,7 @@
 key: 2026-05-10-flotte-neues-layout
 date: 2026-05-10
 title: Flotte - Neues Layout
-kind: Änderung
+kind: change
 apps:
   - fleet
 tracked: false

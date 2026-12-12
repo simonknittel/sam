@@ -2,7 +2,7 @@
 key: 2025-05-29-eventorganisator-in-der-teilnehmerliste
 date: 2025-05-29
 title: Eventorganisator in der Teilnehmerliste
-kind: Änderung
+kind: change
 apps:
   - events
 tracked: false

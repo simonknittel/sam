@@ -2,7 +2,7 @@
 key: 2026-08-02-wiki-dateianhaenge
 date: 2026-08-02
 title: Dateianhänge melden
-kind: Neu
+kind: new
 apps:
   - wiki
 tracked: true

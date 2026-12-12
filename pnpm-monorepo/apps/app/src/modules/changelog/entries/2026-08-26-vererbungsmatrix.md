@@ -2,7 +2,7 @@
 key: 2026-08-26-vererbungsmatrix
 date: 2026-08-26
 title: Vererbungsmatrix
-kind: Neu
+kind: new
 apps:
   - iam
 tracked: true

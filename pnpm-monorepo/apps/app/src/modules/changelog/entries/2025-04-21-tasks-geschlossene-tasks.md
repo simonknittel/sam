@@ -2,7 +2,7 @@
 key: 2025-04-21-tasks-geschlossene-tasks
 date: 2025-04-21
 title: Tasks
-kind: Neu
+kind: new
 apps: []
 tracked: false
 ---

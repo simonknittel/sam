@@ -2,7 +2,7 @@
 key: 2025-05-15-tasks-zuweisung-benachrichtigung
 date: 2025-05-15
 title: Tasks
-kind: Neu
+kind: new
 apps: []
 tracked: false
 ---

@@ -2,7 +2,7 @@
 key: 2026-05-06-system-protokoll-für-automatische-rolle-änderungen
 date: 2026-05-06
 title: System-Protokoll für automatische Rollen-Änderungen
-kind: Neu
+kind: new
 apps:
   - system-log
 tracked: false

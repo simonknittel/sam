@@ -2,7 +2,7 @@
 key: 2026-06-07-autostart-log-analyzer
 date: 2026-06-07
 title: Autostart vom Log Analyzer
-kind: Neu
+kind: new
 apps:
   - log-analyzer
 tracked: true

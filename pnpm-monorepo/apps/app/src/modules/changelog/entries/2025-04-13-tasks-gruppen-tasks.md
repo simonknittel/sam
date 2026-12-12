@@ -2,7 +2,7 @@
 key: 2025-04-13-tasks-gruppen-tasks
 date: 2025-04-13
 title: Tasks
-kind: Neu
+kind: new
 apps: []
 tracked: false
 ---

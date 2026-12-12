@@ -2,7 +2,7 @@
 key: 2025-05-13-tasks-markdown
 date: 2025-05-13
 title: Tasks
-kind: Neu
+kind: new
 apps: []
 tracked: false
 ---

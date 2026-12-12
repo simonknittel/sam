@@ -2,7 +2,7 @@
 key: 2026-08-15-wiki-umflossene-bilder
 date: 2026-08-15
 title: Vom Text umflossene Bilder
-kind: Neu
+kind: new
 apps:
   - wiki
 tracked: true

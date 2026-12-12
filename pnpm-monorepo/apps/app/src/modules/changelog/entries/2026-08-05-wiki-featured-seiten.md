@@ -2,7 +2,7 @@
 key: 2026-08-05-wiki-featured-seiten
 date: 2026-08-05
 title: Featured Seiten
-kind: Neu
+kind: new
 apps:
   - wiki
 tracked: false

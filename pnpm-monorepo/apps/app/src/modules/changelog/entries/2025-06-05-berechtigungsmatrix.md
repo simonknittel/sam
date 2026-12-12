@@ -2,7 +2,7 @@
 key: 2025-06-05-berechtigungsmatrix
 date: 2025-06-05
 title: Berechtigungsmatrix
-kind: Neu
+kind: new
 apps:
   - iam
 tracked: false

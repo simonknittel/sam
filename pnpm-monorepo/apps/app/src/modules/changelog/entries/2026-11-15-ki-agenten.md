@@ -2,7 +2,7 @@
 key: 2026-11-15-ki-agenten
 date: 2026-11-15
 title: "KI-Agenten: Plugin für Claude und Skills"
-kind: Neu
+kind: new
 apps:
   - ai-agents
 tracked: false

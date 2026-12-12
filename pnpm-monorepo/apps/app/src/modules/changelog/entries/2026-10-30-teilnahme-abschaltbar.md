@@ -2,7 +2,7 @@
 key: 2026-10-30-teilnahme-abschaltbar
 date: 2026-10-30
 title: Teilnahme an Events abschaltbar
-kind: Neu
+kind: new
 apps:
   - events
 tracked: true

@@ -2,7 +2,7 @@
 key: 2025-03-15-zusätzliche-eventmanager
 date: 2025-03-15
 title: Zusätzliche Eventmanager
-kind: Neu
+kind: new
 apps: []
 tracked: false
 ---

@@ -2,7 +2,7 @@
 key: 2026-05-10-levelbare-rolle
 date: 2026-05-10
 title: Levelbare Rollen
-kind: Neu
+kind: new
 apps:
   - iam
   - career

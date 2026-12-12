@@ -2,7 +2,7 @@
 key: 2025-12-02-schusswaffen-und-messer
 date: 2025-12-02
 title: Schusswaffen und Messer
-kind: Neu
+kind: new
 apps:
   - cornerstone-image-browser
 tracked: false

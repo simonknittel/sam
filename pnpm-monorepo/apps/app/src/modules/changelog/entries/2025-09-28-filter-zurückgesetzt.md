@@ -2,7 +2,7 @@
 key: 2025-09-28-filter-zurückgesetzt
 date: 2025-09-28
 title: Filter zurückgesetzt
-kind: Änderung
+kind: change
 apps:
   - log-analyzer
 tracked: false

@@ -2,7 +2,7 @@
 key: 2025-02-24-bilder-lazy
 date: 2025-02-24
 title: Bilder
-kind: Änderung
+kind: change
 apps: []
 tracked: false
 ---

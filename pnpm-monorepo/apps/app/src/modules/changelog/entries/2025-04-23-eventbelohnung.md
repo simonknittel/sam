@@ -2,7 +2,7 @@
 key: 2025-04-23-eventbelohnung
 date: 2025-04-23
 title: Eventbelohnung
-kind: Neu
+kind: new
 apps: []
 tracked: false
 ---

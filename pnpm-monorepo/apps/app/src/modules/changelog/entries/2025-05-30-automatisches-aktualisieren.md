@@ -2,7 +2,7 @@
 key: 2025-05-30-automatisches-aktualisieren
 date: 2025-05-30
 title: Automatisches aktualisieren
-kind: Neu
+kind: new
 apps:
   - log-analyzer
 tracked: false

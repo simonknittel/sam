@@ -2,7 +2,7 @@
 key: 2026-10-11-task-benachrichtigungen
 date: 2026-10-11
 title: Benachrichtigungen bei neuen und gelöschten Tasks
-kind: Neu
+kind: new
 apps:
   - tasks
 tracked: false

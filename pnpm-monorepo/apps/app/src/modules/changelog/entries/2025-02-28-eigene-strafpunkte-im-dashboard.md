@@ -2,7 +2,7 @@
 key: 2025-02-28-eigene-strafpunkte-im-dashboard
 date: 2025-02-28
 title: Eigene Strafpunkte im Dashboard
-kind: Neu
+kind: new
 apps: []
 tracked: false
 ---

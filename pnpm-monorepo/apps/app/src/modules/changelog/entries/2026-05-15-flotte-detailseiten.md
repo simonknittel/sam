@@ -2,7 +2,7 @@
 key: 2026-05-15-flotte-detailseiten
 date: 2026-05-15
 title: Flotte - Detailseiten
-kind: Neu
+kind: new
 apps:
   - fleet
 tracked: false

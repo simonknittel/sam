@@ -2,7 +2,7 @@
 key: 2026-08-22-events-auf-discord-veroeffentlichen
 date: 2026-08-22
 title: Events auf Discord veröffentlichen
-kind: Neu
+kind: new
 apps:
   - events
 tracked: true

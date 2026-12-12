@@ -2,7 +2,7 @@
 key: 2026-10-27-rollenauswahl-und-tags
 date: 2026-10-27
 title: Einheitliche Rollenauswahl und Rollen-Tags
-kind: Neu
+kind: new
 apps:
   - iam
 tracked: false

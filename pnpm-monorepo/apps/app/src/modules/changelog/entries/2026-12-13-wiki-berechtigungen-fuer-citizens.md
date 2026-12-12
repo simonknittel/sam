@@ -2,7 +2,7 @@
 key: 2026-12-13-wiki-berechtigungen-fuer-citizens
 date: 2026-12-13
 title: Wiki-Berechtigungen für einzelne Citizens
-kind: Neu
+kind: new
 apps:
   - wiki
 tracked: true

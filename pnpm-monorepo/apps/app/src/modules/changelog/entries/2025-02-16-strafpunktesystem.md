@@ -2,7 +2,7 @@
 key: 2025-02-16-strafpunktesystem
 date: 2025-02-16
 title: Strafpunktesystem
-kind: Neu
+kind: new
 apps: []
 tracked: false
 ---

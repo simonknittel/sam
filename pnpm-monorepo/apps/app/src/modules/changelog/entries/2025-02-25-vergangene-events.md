@@ -2,7 +2,7 @@
 key: 2025-02-25-vergangene-events
 date: 2025-02-25
 title: Vergangene Events
-kind: Neu
+kind: new
 apps: []
 tracked: false
 ---

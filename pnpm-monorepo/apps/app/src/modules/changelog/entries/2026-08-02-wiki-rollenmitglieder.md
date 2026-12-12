@@ -2,7 +2,7 @@
 key: 2026-08-02-wiki-rollenmitglieder
 date: 2026-08-02
 title: Rollenmitglieder
-kind: Neu
+kind: new
 apps:
   - wiki
 tracked: false

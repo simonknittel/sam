@@ -2,7 +2,7 @@
 key: 2026-11-05-log-analyzer-zeitraum
 date: 2026-11-05
 title: Zeitraum im Log Analyzer
-kind: Neu
+kind: new
 apps:
   - log-analyzer
 tracked: true

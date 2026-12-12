@@ -562,7 +562,7 @@ test.describe("the read tools of the MCP server", () => {
     const entry = list.entries.find((candidate) => candidate.key === key);
     expect(entry).toMatchObject({
       title: "MCP-Server für KI-Clients",
-      kind: "Neu",
+      kind: "new",
       apps: ["ai-agents"],
     });
     expect(entry?.markdown).toContain("/app/ai-agents");

@@ -2,7 +2,7 @@
 key: 2026-11-15-browser-benachrichtigungen-verwalten
 date: 2026-11-15
 title: Browser-Benachrichtigungen verwalten
-kind: Neu
+kind: new
 apps:
   - account
 tracked: false

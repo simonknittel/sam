@@ -2,7 +2,7 @@
 key: 2025-05-16-cornerstone-image-browser
 date: 2025-05-16
 title: Cornerstone Image Browser
-kind: Neu
+kind: new
 apps:
   - cornerstone-image-browser
 tracked: false

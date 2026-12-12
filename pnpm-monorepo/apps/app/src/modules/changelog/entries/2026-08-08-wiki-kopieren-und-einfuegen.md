@@ -2,7 +2,7 @@
 key: 2026-08-08-wiki-kopieren-und-einfuegen
 date: 2026-08-08
 title: Seiten kopieren und einfügen
-kind: Neu
+kind: new
 apps:
   - wiki
   - events

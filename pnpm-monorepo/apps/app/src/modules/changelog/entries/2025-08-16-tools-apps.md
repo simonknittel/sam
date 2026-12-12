@@ -2,7 +2,7 @@
 key: 2025-08-16-tools-apps
 date: 2025-08-16
 title: Tools -> Apps
-kind: Änderung
+kind: change
 apps: []
 tracked: false
 ---

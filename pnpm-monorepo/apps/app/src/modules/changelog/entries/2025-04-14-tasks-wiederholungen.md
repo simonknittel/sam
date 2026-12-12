@@ -2,7 +2,7 @@
 key: 2025-04-14-tasks-wiederholungen
 date: 2025-04-14
 title: Tasks
-kind: Neu
+kind: new
 apps: []
 tracked: false
 ---

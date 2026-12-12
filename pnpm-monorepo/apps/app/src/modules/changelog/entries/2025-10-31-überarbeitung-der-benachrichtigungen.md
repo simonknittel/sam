@@ -2,7 +2,7 @@
 key: 2025-10-31-überarbeitung-der-benachrichtigungen
 date: 2025-10-31
 title: Überarbeitung der Benachrichtigungen
-kind: Änderung
+kind: change
 apps: []
 tracked: false
 ---

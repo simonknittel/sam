@@ -2,7 +2,7 @@
 key: 2025-03-15-super-hornets
 date: 2025-03-15
 title: Super Hornets
-kind: Änderung
+kind: change
 apps: []
 tracked: false
 ---

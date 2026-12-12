@@ -2,7 +2,7 @@
 key: 2025-03-22-alternativen-zu-erforderlichen-schiffen
 date: 2025-03-22
 title: Alternativen zu erforderlichen Schiffen
-kind: Neu
+kind: new
 apps: []
 tracked: false
 ---

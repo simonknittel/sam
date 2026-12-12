@@ -2,7 +2,7 @@
 key: 2026-05-26-neueste-tasks-auf-dem-dashboard
 date: 2026-05-26
 title: Neueste Tasks auf dem Dashboard
-kind: Neu
+kind: new
 apps:
   - tasks
 tracked: false

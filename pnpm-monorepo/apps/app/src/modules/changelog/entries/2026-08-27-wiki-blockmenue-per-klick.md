@@ -2,7 +2,7 @@
 key: 2026-08-27-wiki-blockmenue-per-klick
 date: 2026-08-27
 title: Menüs öffnen per Klick
-kind: Änderung
+kind: change
 apps:
   - wiki
 tracked: false

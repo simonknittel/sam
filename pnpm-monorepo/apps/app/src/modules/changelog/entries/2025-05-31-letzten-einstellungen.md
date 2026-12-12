@@ -2,7 +2,7 @@
 key: 2025-05-31-letzten-einstellungen
 date: 2025-05-31
 title: Letzten Einstellungen
-kind: Neu
+kind: new
 apps:
   - log-analyzer
 tracked: false

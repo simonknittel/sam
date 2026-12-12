@@ -2,7 +2,7 @@
 key: 2026-01-18-transaktion-erstellen-über-topbar
 date: 2026-01-18
 title: Transaktion erstellen über TopBar
-kind: Neu
+kind: new
 apps:
   - silc
 tracked: false

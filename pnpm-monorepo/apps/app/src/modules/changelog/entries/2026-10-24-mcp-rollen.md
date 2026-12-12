@@ -2,7 +2,7 @@
 key: 2026-10-24-mcp-rollen
 date: 2026-10-24
 title: Rollen bearbeiten
-kind: Neu
+kind: new
 apps:
   - ai-agents
 tracked: false

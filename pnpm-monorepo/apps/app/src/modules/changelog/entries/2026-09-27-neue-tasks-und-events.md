@@ -2,7 +2,7 @@
 key: 2026-09-27-neue-tasks-und-events
 date: 2026-09-27
 title: Neu-Markierung
-kind: Neu
+kind: new
 apps:
   - tasks
   - events

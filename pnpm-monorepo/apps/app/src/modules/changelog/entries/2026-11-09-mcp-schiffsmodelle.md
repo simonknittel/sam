@@ -2,7 +2,7 @@
 key: 2026-11-09-mcp-schiffsmodelle
 date: 2026-11-09
 title: Schiffsmodelle über MCP
-kind: Neu
+kind: new
 apps:
   - ai-agents
 tracked: false

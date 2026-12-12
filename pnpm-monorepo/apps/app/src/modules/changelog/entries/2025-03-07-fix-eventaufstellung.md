@@ -2,7 +2,7 @@
 key: 2025-03-07-fix-eventaufstellung
 date: 2025-03-07
 title: "Fix: Eventaufstellung"
-kind: Fehlerbehebung
+kind: fix
 apps: []
 tracked: false
 ---

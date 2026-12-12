@@ -2,7 +2,7 @@
 key: 2026-08-09-wiki-erwaehnungen
 date: 2026-08-09
 title: Benachrichtigung bei Erwähnung
-kind: Neu
+kind: new
 apps:
   - wiki
   - events

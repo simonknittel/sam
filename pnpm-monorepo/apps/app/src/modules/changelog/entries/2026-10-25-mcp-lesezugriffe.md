@@ -2,7 +2,7 @@
 key: 2026-10-25-mcp-lesezugriffe
 date: 2026-10-25
 title: Lesezugriffe im System Log
-kind: Neu
+kind: new
 apps:
   - ai-agents
   - system-log

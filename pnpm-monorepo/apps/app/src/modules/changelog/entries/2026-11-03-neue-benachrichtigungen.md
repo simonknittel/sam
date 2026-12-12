@@ -2,7 +2,7 @@
 key: 2026-11-03-neue-benachrichtigungen
 date: 2026-11-03
 title: Mehr Benachrichtigungen
-kind: Neu
+kind: new
 apps:
   - account
 tracked: false

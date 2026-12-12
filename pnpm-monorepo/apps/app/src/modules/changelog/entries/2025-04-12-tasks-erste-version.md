@@ -2,7 +2,7 @@
 key: 2025-04-12-tasks-erste-version
 date: 2025-04-12
 title: Tasks
-kind: Neu
+kind: new
 apps: []
 tracked: false
 ---

@@ -2,7 +2,7 @@
 key: 2026-08-25-profil-zeitzone-und-geburtstag
 date: 2026-08-25
 title: Zeitzone, Geburtstag und ein größeres Citizen-Profil
-kind: Neu
+kind: new
 apps:
   - spynet
 tracked: true

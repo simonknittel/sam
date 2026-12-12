@@ -2,7 +2,7 @@
 key: 2025-10-12-verfallsdatum-für-rolle
 date: 2025-10-12
 title: Verfallsdatum für Rollen
-kind: Neu
+kind: new
 apps: []
 tracked: false
 ---

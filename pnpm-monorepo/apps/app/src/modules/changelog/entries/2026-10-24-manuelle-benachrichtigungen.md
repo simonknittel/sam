@@ -2,7 +2,7 @@
 key: 2026-10-24-manuelle-benachrichtigungen
 date: 2026-10-24
 title: Manuelle Benachrichtigungen
-kind: Neu
+kind: new
 apps:
   - manual-notifications
 tracked: false

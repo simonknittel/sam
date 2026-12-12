@@ -2,7 +2,7 @@
 key: 2026-11-01-event-erinnerung-am-morgen
 date: 2026-11-01
 title: Event-Erinnerung am Morgen
-kind: Neu
+kind: new
 apps:
   - events
 tracked: false

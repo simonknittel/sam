@@ -2,7 +2,7 @@
 key: 2025-05-31-kill-feed-overlay
 date: 2025-05-31
 title: Kill Feed Overlay
-kind: Neu
+kind: new
 apps:
   - log-analyzer
 tracked: false

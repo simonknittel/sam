@@ -2,7 +2,7 @@
 key: 2026-05-12-org-flotte-alle-varianten-anzeigen
 date: 2026-05-12
 title: Org-Flotte - Alle Varianten anzeigen
-kind: Änderung
+kind: change
 apps:
   - fleet
 tracked: false

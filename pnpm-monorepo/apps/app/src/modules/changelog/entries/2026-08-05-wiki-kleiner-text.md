@@ -2,7 +2,7 @@
 key: 2026-08-05-wiki-kleiner-text
 date: 2026-08-05
 title: Kleiner Text
-kind: Neu
+kind: new
 apps:
   - wiki
 tracked: false

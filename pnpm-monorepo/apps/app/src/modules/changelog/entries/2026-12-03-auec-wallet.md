@@ -2,7 +2,7 @@
 key: 2026-12-03-auec-wallet
 date: 2026-12-03
 title: aUEC Wallet
-kind: Neu
+kind: new
 apps:
   - auec-wallet
   - log-analyzer

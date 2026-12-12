@@ -2,7 +2,7 @@
 key: 2026-10-25-zwei-faktor-authentifizierung
 date: 2026-10-25
 title: Zwei-Faktor-Authentifizierung
-kind: Änderung
+kind: change
 apps: []
 tracked: true
 ---

@@ -29,7 +29,9 @@ export const listChangelogEntriesTool = defineTool({
         key: z.string(),
         date: z.iso.date(),
         title: z.string(),
-        kind: z.enum(ChangelogEntryKind),
+        kind: z
+          .enum(ChangelogEntryKind)
+          .describe("new: a new function, change: a change, fix: a bug fix."),
         apps: z
           .array(z.enum(AppId))
           .describe("The apps that the entry is about."),

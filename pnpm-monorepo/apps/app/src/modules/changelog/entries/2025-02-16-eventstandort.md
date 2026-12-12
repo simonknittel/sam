@@ -2,7 +2,7 @@
 key: 2025-02-16-eventstandort
 date: 2025-02-16
 title: Eventstandort
-kind: Neu
+kind: new
 apps: []
 tracked: false
 ---

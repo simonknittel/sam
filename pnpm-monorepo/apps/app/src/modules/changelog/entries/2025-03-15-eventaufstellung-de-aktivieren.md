@@ -2,7 +2,7 @@
 key: 2025-03-15-eventaufstellung-de-aktivieren
 date: 2025-03-15
 title: Eventaufstellung de-/aktivieren
-kind: Neu
+kind: new
 apps: []
 tracked: false
 ---

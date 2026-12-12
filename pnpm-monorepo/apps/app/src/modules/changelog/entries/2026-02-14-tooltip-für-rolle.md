@@ -2,7 +2,7 @@
 key: 2026-02-14-tooltip-für-rolle
 date: 2026-02-14
 title: Tooltip für Rollen
-kind: Neu
+kind: new
 apps:
   - spynet
 tracked: false

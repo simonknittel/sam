@@ -2,7 +2,7 @@
 key: 2026-05-25-verbindung-getrennt
 date: 2026-05-25
 title: Verbindung getrennt
-kind: Neu
+kind: new
 apps:
   - log-analyzer
 tracked: true

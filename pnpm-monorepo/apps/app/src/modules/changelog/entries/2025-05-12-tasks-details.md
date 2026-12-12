@@ -2,7 +2,7 @@
 key: 2025-05-12-tasks-details
 date: 2025-05-12
 title: Tasks
-kind: Änderung
+kind: change
 apps: []
 tracked: false
 ---

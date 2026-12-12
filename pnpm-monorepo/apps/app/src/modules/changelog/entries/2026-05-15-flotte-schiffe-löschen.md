@@ -2,7 +2,7 @@
 key: 2026-05-15-flotte-schiffe-löschen
 date: 2026-05-15
 title: Flotte - Schiffe löschen
-kind: Neu
+kind: new
 apps:
   - fleet
 tracked: false

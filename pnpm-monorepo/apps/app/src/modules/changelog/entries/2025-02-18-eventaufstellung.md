@@ -2,7 +2,7 @@
 key: 2025-02-18-eventaufstellung
 date: 2025-02-18
 title: Eventaufstellung
-kind: Neu
+kind: new
 apps: []
 tracked: false
 ---

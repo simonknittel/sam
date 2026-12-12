@@ -2,7 +2,7 @@
 key: 2026-07-31-posten-kopieren-und-einfuegen
 date: 2026-07-31
 title: Posten kopieren und einfügen
-kind: Neu
+kind: new
 apps:
   - events
 tracked: true

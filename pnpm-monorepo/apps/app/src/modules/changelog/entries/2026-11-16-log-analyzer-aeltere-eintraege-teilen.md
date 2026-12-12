@@ -2,7 +2,7 @@
 key: 2026-11-16-log-analyzer-aeltere-eintraege-teilen
 date: 2026-11-16
 title: Ältere Einträge im Log Analyzer teilen
-kind: Neu
+kind: new
 apps:
   - log-analyzer
 tracked: false

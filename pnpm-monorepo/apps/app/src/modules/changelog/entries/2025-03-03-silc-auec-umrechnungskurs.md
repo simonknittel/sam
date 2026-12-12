@@ -2,7 +2,7 @@
 key: 2025-03-03-silc-auec-umrechnungskurs
 date: 2025-03-03
 title: "SILC: aUEC Umrechnungskurs"
-kind: Neu
+kind: new
 apps: []
 tracked: false
 ---

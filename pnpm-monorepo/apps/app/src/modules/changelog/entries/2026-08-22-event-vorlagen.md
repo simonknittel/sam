@@ -2,7 +2,7 @@
 key: 2026-08-22-event-vorlagen
 date: 2026-08-22
 title: Event-Vorlagen
-kind: Neu
+kind: new
 apps:
   - events
 tracked: true

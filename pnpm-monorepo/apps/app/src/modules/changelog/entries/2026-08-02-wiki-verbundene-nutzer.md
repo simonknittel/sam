@@ -2,7 +2,7 @@
 key: 2026-08-02-wiki-verbundene-nutzer
 date: 2026-08-02
 title: Verbundene Nutzer
-kind: Änderung
+kind: change
 apps:
   - wiki
 tracked: false

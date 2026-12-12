@@ -2,7 +2,7 @@
 key: 2026-11-15-log-analyzer-schnellansicht
 date: 2026-11-15
 title: Schnellansicht im Log Analyzer
-kind: Neu
+kind: new
 apps:
   - log-analyzer
 tracked: false

@@ -2,7 +2,7 @@
 key: 2026-05-15-flotte-änderungen
 date: 2026-05-15
 title: Flotte - Änderungen
-kind: Neu
+kind: new
 apps:
   - fleet
 tracked: false

@@ -2,7 +2,7 @@
 key: 2026-10-25-mcp-skills
 date: 2026-10-25
 title: Skills over MCP
-kind: Neu
+kind: new
 apps:
   - ai-agents
 tracked: false

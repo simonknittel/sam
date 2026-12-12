@@ -2,7 +2,7 @@
 key: 2025-09-05-flotten-app-mit-sidebar
 date: 2025-09-05
 title: Flotten-App mit Sidebar
-kind: Änderung
+kind: change
 apps: []
 tracked: false
 ---

@@ -2,7 +2,7 @@
 key: 2025-06-14-neues-design
 date: 2025-06-14
 title: Neues Design
-kind: Änderung
+kind: change
 apps: []
 tracked: false
 ---

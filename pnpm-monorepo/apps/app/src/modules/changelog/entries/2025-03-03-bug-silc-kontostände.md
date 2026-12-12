@@ -2,7 +2,7 @@
 key: 2025-03-03-bug-silc-kontostände
 date: 2025-03-03
 title: "Bug: SILC-Kontostände"
-kind: Fehlerbehebung
+kind: fix
 apps: []
 tracked: false
 ---

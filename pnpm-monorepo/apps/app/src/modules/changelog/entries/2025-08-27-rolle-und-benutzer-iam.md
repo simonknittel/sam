@@ -2,7 +2,7 @@
 key: 2025-08-27-rolle-und-benutzer-iam
 date: 2025-08-27
 title: Rollen und Benutzer -> IAM
-kind: Änderung
+kind: change
 apps: []
 tracked: false
 requires_permission:

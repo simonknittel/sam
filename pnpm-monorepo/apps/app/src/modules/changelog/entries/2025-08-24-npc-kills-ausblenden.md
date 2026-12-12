@@ -2,7 +2,7 @@
 key: 2025-08-24-npc-kills-ausblenden
 date: 2025-08-24
 title: NPC-Kills ausblenden
-kind: Neu
+kind: new
 apps:
   - log-analyzer
 tracked: false

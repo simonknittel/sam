@@ -2,7 +2,7 @@
 key: 2026-11-03-erforderliche-rollen-fuer-posten
 date: 2026-11-03
 title: Erforderliche Rollen für Posten
-kind: Neu
+kind: new
 apps:
   - events
 tracked: true

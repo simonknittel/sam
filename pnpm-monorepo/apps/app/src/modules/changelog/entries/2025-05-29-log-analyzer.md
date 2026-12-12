@@ -2,7 +2,7 @@
 key: 2025-05-29-log-analyzer
 date: 2025-05-29
 title: Log Analyzer
-kind: Neu
+kind: new
 apps:
   - log-analyzer
 tracked: false
