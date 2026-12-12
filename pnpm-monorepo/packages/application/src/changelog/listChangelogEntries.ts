@@ -61,7 +61,8 @@ export const listChangelogEntries = async (
   if (!context.changelog)
     throw new ConflictError(ChangelogErrorMessage.NotAvailable);
 
-  const entries = (await context.changelog.list())
+  const entries = context.changelog
+    .list()
     .filter(
       (entry) =>
         isChangelogEntryReadable(actor, entry) &&

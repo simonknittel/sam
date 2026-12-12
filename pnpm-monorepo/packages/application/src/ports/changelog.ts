@@ -34,7 +34,7 @@ export interface TrackedChangelogEntry {
  * Next.js app bundles, thus only the app has them.
  */
 export interface ChangelogSource {
-  readonly list: () => Promise<ChangelogEntrySource[]>;
+  readonly list: () => readonly ChangelogEntrySource[];
   /** Without the Markdown: the shell of the app reads it on each page */
   readonly listTrackedEntries: () => readonly TrackedChangelogEntry[];
 }

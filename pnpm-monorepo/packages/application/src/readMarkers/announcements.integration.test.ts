@@ -272,7 +272,7 @@ describe("item read → notification read", () => {
 
 describe("changelog entries", () => {
   const changelog: ChangelogSource = {
-    list: async () => [],
+    list: () => [],
     listTrackedEntries: () => [
       // Before the confirmation day of the test actor (`TEST_NOW`)
       { key: "2026-06-14-alt", date: "2026-06-14" },

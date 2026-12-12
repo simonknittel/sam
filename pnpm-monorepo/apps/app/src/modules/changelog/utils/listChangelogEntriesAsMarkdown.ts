@@ -26,7 +26,7 @@ const resolveEntries = () => {
 };
 
 /** The entries change only with a deployment, thus they resolve once */
-let entries: ChangelogEntrySource[] | undefined;
+let entries: readonly ChangelogEntrySource[] | undefined;
 
 export const listChangelogEntriesAsMarkdown = () =>
-  Promise.resolve((entries ??= resolveEntries()));
+  (entries ??= resolveEntries());
