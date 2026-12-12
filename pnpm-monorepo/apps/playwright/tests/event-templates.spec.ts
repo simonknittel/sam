@@ -192,7 +192,10 @@ test("saving a template that a different user deleted shows the error and the de
 
   await expect(page.getByText("Die Vorlage ist gelöscht.")).toBeVisible();
   await expect(page.getByText("Diese Vorlage wurde gelöscht.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Speichern" })).toHaveCount(0);
+  // Exact: the star of the template ("Als Favorit speichern") stays
+  await expect(
+    page.getByRole("button", { name: "Speichern", exact: true }),
+  ).toHaveCount(0);
 
   const unchangedTemplate = await prisma.eventTemplate.findUniqueOrThrow({
     where: { id: template.id },
@@ -335,7 +338,7 @@ test("a share at Manage lets the members of a role change and delete the templat
   await page
     .getByRole("combobox", { name: "Zugriff" })
     .selectOption({ label: "Verwalten" });
-  await page.getByRole("button", { name: "Speichern" }).click();
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
   await expect(page.getByText(SAVED_TEXT)).toBeVisible();
   await expect
     .poll(() =>
@@ -547,7 +550,7 @@ test("a share with a role that the viewer cannot see stays listed, and a save of
   ]);
   await expect(page.getByRole("combobox", { name: "Zugriff" })).toHaveCount(2);
 
-  await page.getByRole("button", { name: "Speichern" }).click();
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
   await expect(page.getByText(SAVED_TEXT)).toBeVisible();
 
   /** A save deletes and creates all rows, thus the hidden share must be in its request */
