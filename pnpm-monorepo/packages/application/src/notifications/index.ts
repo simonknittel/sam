@@ -57,12 +57,12 @@ export {
   type MarkOnSiteNotificationUnreadOutput,
 } from "./markOnSiteNotificationUnread.js";
 export { NotificationErrorMessage } from "./notificationErrors.js";
+export { findNotificationDrafts } from "./notificationRecipients.js";
 export {
   countOwnUnreadOnSiteNotifications,
   listOwnWebPushSubscriptions,
   type OwnWebPushSubscription,
 } from "./ownNotificationReads.js";
-export * from "./recipients/index.js";
 export {
   subscribeWebPush,
   subscribeWebPushInputSchema,
