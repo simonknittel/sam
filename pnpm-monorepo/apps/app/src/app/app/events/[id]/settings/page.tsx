@@ -15,11 +15,15 @@ import { EventParticipationSettingsTile } from "@/modules/events/components/Even
 import { EventSettings } from "@/modules/events/components/EventSettings";
 import { getEventById } from "@/modules/events/queries/getEventById";
 import { getEventUrl } from "@/modules/events/utils/eventConstraints";
-import { isAllowedToManageEvent } from "@/modules/events/utils/isAllowedToManageEvent";
 import { isAllowedToManagePositions } from "@/modules/events/utils/isAllowedToManagePositions";
+import { isEventManager } from "@/modules/events/utils/isEventManager";
 import { isEventUpdatable } from "@/modules/events/utils/isEventUpdatable";
 import { SETTINGS_SECTIONS } from "@/modules/events/utils/settingsSections";
-import type { EventDetails } from "@sam-monorepo/application";
+import {
+  getEventVisibility,
+  getEventVisibilityRoleIds,
+  type EventDetails,
+} from "@sam-monorepo/application";
 import { EventSource } from "@sam-monorepo/database/client";
 import {
   AppId,
@@ -53,7 +57,7 @@ export default async function Page({
   const event = await getEventById(eventId);
   if (!event) notFound();
   if (event.source !== EventSource.APP) notFound();
-  if (!(await isAllowedToManageEvent(event))) forbidden();
+  if (!(await isEventManager(event))) forbidden();
 
   /** Also for events that are over: to save a good event as a template */
   const actionsTile = (await authentication.authorize("event", "create")) ? (
@@ -111,13 +115,11 @@ export default async function Page({
               event.endTime ?? event.startTime,
               ORGANIZATION_TIMEZONE,
             ),
-            visibility: event.visibility,
-            visibilityRoleIds: event.visibilityRoles.map(
-              (visibilityRole) => visibilityRole.roleId,
-            ),
+            visibility: getEventVisibility(event),
+            visibilityRoleIds: getEventVisibilityRoleIds(event),
           }}
           /**
-           * The page requires `isAllowedToManageEvent()`, thus with the rule
+           * The page requires `isEventManager()`, thus with the rule
            * of the positions this is the rule of the switch in `updateEvent()`
            */
           participationTile={
@@ -160,7 +162,7 @@ const DiscordPublishing = async ({ event }: DiscordPublishingProps) => {
       event={{
         id: event.id,
         name: event.name,
-        visibility: event.visibility,
+        visibility: getEventVisibility(event),
         discordPublishedId: event.discordPublishedId,
         discordPublishedAt: event.discordPublishedAt,
         discordPublishedChannelId: event.discordPublishedChannelId,

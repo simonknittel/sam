@@ -16,7 +16,12 @@ import {
   type UnreadWhere,
 } from "../readMarkers/unreadWhere.js";
 import { withSpan } from "../withSpan.js";
+import { getEventVisibility } from "./eventAccessFields.js";
 import { OPEN_INVITATION_WHERE } from "./eventInvitationStatus.js";
+import {
+  buildVisibleEventsWhere,
+  EVENT_MEMBERSHIP_SELECT,
+} from "./eventMembership.js";
 import {
   toEventSourceType,
   toEventVisibilityType,
@@ -24,7 +29,6 @@ import {
   type EventVisibilityType,
 } from "./eventOutput.js";
 import { EVENT_PAGE_RELATIONS_SELECT } from "./eventSelects.js";
-import { buildVisibleEventsWhere, toEventViewer } from "./eventVisibility.js";
 import { findNewEventIds, getOpenEventsWhere } from "./openEvents.js";
 
 export enum EventListStatus {
@@ -102,7 +106,6 @@ const eventListSelect = (
     startTime: true,
     endTime: true,
     location: true,
-    visibility: true,
     source: true,
     discordId: true,
     discordGuildId: true,
@@ -130,9 +133,7 @@ const eventListSelect = (
         withdrawnAt: true,
       },
     },
-    discordCreatorId: true,
-    createdById: true,
-    managers: EVENT_PAGE_RELATIONS_SELECT.managers,
+    ...EVENT_MEMBERSHIP_SELECT,
     coverImage: EVENT_PAGE_RELATIONS_SELECT.coverImage,
     participants: {
       where: viewerParticipationWhere,
@@ -339,7 +340,7 @@ export const findEventListPage = (
               input.participating === EventParticipationFilter.Me
                 ? { participants: { some: viewerParticipationWhere } }
                 : {},
-              buildVisibleEventsWhere(toEventViewer(actor)),
+              buildVisibleEventsWhere(actor),
             ],
           },
           select: eventListSelect(
@@ -376,7 +377,7 @@ export const findEventCardRows = (
 
     const events = await context.prisma.event.findMany({
       where: {
-        AND: [eventWhere, buildVisibleEventsWhere(toEventViewer(actor))],
+        AND: [eventWhere, buildVisibleEventsWhere(actor)],
       },
       select: eventListSelect(
         buildViewerParticipationWhere(actor),
@@ -403,7 +404,7 @@ export const listEvents = async (
       end_time: event.endTime?.toISOString() ?? null,
       location: event.location,
       source: toEventSourceType(event.source),
-      visibility: toEventVisibilityType(event.visibility),
+      visibility: toEventVisibilityType(getEventVisibility(event)),
       participant_count: event._count.participants,
       participation_enabled: event.participationEnabled,
       application_required: event.applicationRequired,

@@ -17,10 +17,8 @@ import { EventErrorMessage } from "./eventErrors.js";
 import { participationTextSchema } from "./eventInputSchemas.js";
 import { OPEN_INVITATION_WHERE } from "./eventInvitationStatus.js";
 import { buildInvitationAuditEvents } from "./eventInvitations.js";
-import {
-  mustApplyForEvent,
-  type EventManageInput,
-} from "./eventManageRules.js";
+import { mustApplyForEvent } from "./eventManageRules.js";
+import type { EventMembershipRow } from "./eventMembership.js";
 import { lockParticipationEnabledEvent } from "./participatableAppEvent.js";
 
 export const eventParticipationInputSchema = z.object({
@@ -81,7 +79,7 @@ export const findActiveParticipation = (
 export const insertOwnParticipation = async (
   context: ApplicationContext,
   actor: Actor,
-  event: EventManageInput,
+  event: EventMembershipRow,
   participation: OwnParticipation,
   { requireOpenInvitation = false }: InsertOwnParticipationOptions = {},
 ): Promise<OwnSignUp> => {

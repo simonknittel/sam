@@ -13,13 +13,18 @@ import {
 import type { ApplicationContext } from "../context.js";
 import { idSchema } from "../pagination.js";
 import { withSpan } from "../withSpan.js";
+import {
+  getEventManagerCitizens,
+  getEventVisibility,
+  getEventVisibilityRoleIds,
+} from "./eventAccessFields.js";
 import { loadEventApplicationRows } from "./eventApplicationRows.js";
 import { loadEventInvitationRows } from "./eventInvitationRows.js";
 import {
-  isAllowedToManageEvent,
   isAllowedToManagePositions,
   isEventUpdatable,
 } from "./eventManageRules.js";
+import { isEventManager } from "./eventMembership.js";
 import {
   toEventSourceType,
   toEventVisibilityType,
@@ -82,6 +87,7 @@ export interface GetEventOutput {
   /** Always false for a Discord event */
   readonly application_required: boolean;
   readonly created_by: CitizenReference | null;
+  /** The owner and the citizens of the Manage grants */
   readonly managers: CitizenReference[];
   /**
    * Like the participants page, a Discord sign-up shows only after a citizen
@@ -132,6 +138,15 @@ const getParticipantEntries = async (
     });
 };
 
+/** The owner first, like the organizer of the pages */
+const getEventOwnerAndManagers = (event: EventDetails) => {
+  const managers = getEventManagerCitizens(event).filter(
+    (manager) => manager.id !== event.ownerId,
+  );
+
+  return event.owner ? [event.owner, ...managers] : managers;
+};
+
 /**
  * It checks nothing: the caller checked that the actor can see the event, or
  * that the actor just changed it
@@ -150,7 +165,7 @@ const toEventOutput = async (
     loadEventApplicationRows(context.prisma, event.id),
   ]);
 
-  const canManage = isAllowedToManageEvent(actor, event);
+  const canManage = isEventManager(actor, event);
 
   return {
     id: event.id,
@@ -159,16 +174,14 @@ const toEventOutput = async (
     start_time: event.startTime.toISOString(),
     end_time: event.endTime?.toISOString() ?? null,
     location: event.location,
-    visibility: toEventVisibilityType(event.visibility),
-    visibility_role_ids: canManage
-      ? event.visibilityRoles.map((visibilityRole) => visibilityRole.roleId)
-      : [],
+    visibility: toEventVisibilityType(getEventVisibility(event)),
+    visibility_role_ids: canManage ? getEventVisibilityRoleIds(event) : [],
     source: toEventSourceType(event.source),
     lineup_enabled: event.lineupEnabled,
     participation_enabled: event.participationEnabled,
     application_required: event.applicationRequired,
     created_by: toCitizenReference(event.createdBy),
-    managers: toCitizenReferences(event.managers),
+    managers: toCitizenReferences(getEventOwnerAndManagers(event)),
     participants,
     invitations: invitations.map((invitation) => ({
       citizen: toCitizenReference(invitation.citizen),

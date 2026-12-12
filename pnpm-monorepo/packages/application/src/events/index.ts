@@ -50,6 +50,16 @@ export {
   type DeleteEventOutput,
 } from "./deleteEvent.js";
 export {
+  EVENT_ACCESS_SELECT,
+  getEventManagerCitizenIds,
+  getEventManagerCitizens,
+  getEventVisibility,
+  getEventVisibilityRoleIds,
+  getManagerCitizenIdsOfGrants,
+  isPublicEventGrants,
+  replaceEventViewGrants,
+} from "./eventAccessFields.js";
+export {
   findEventActivityActors,
   findEventActivityRows,
   type EventActivityCitizen,
@@ -84,14 +94,36 @@ export {
   type OwnEventInvitationState,
 } from "./eventInvitationRows.js";
 export {
-  isAllowedToManageEvent,
   isAllowedToManagePositions,
   isEventUpdatable,
   isLineupVisible,
   mustApplyForEvent,
   type EventApplicationRequirementInput,
-  type EventManageInput,
 } from "./eventManageRules.js";
+export {
+  EVENT_MEMBERSHIP_SELECT,
+  NO_EVENT_PARTICIPATION,
+  WITHOUT_EVENT_MANAGE_PERMISSION,
+  WITH_EVENT_MANAGE_PERMISSION,
+  buildEventMemberCandidatesWhere,
+  buildEventMembershipWhere,
+  buildManagedEventsWhere,
+  buildOwnActiveParticipationWhere,
+  buildVisibleEventsWhere,
+  isEventManager,
+  isEventOwner,
+  isEventViewer,
+  isInEventSet,
+  loadEventParticipation,
+  toEventGroupMemberships,
+  toEventMemberIdentity,
+  toEventMemberIdentityOfCitizen,
+  toEventMembershipSource,
+  toEventMembershipViewer,
+  type EventMemberIdentity,
+  type EventMembershipRow,
+  type EventParticipationFacts,
+} from "./eventMembership.js";
 export {
   EventSourceType,
   EventVisibilityType,
@@ -110,13 +142,6 @@ export {
   EVENT_PAGE_RELATIONS_SELECT,
   type EventDetails,
 } from "./eventSelects.js";
-export {
-  buildVisibleEventsWhere,
-  resolveEventVisibility,
-  toEventViewer,
-  type EventViewer,
-  type EventVisibilityInput,
-} from "./eventVisibility.js";
 export { findVisibleEvent } from "./findVisibleEvent.js";
 export {
   getEvent,

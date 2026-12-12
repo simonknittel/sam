@@ -14,10 +14,10 @@ import {
 } from "./eventDiscordPublication.js";
 import { EventErrorMessage } from "./eventErrors.js";
 import {
+  EVENT_MANAGE_GUARD_SELECT,
   requireManageableEvent,
-  VISIBLE_EVENT_MANAGE_GUARD_SELECT,
 } from "./eventManageGuard.js";
-import { isAllowedToManageEvent } from "./eventManageRules.js";
+import { isEventManager } from "./eventMembership.js";
 
 export const deleteEventInputSchema = z.object({
   event_id: idSchema,
@@ -70,14 +70,14 @@ export const deleteEvent = (
         deletedAt: null,
       },
       select: {
-        ...VISIBLE_EVENT_MANAGE_GUARD_SELECT,
+        ...EVENT_MANAGE_GUARD_SELECT,
         source: true,
         name: true,
         discordPublishedId: true,
       },
     });
     if (!event) throw new NotFoundError(EventErrorMessage.NotFound);
-    requireManageableEvent(context, actor, event, isAllowedToManageEvent);
+    requireManageableEvent(context, actor, event, isEventManager);
     if (event.source !== EventSource.APP)
       throw new ConflictError(EventErrorMessage.DiscordEvent);
     if (event.discordPublishedId !== null && !removesDiscordPublication)

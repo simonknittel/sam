@@ -26,10 +26,10 @@ import { withSpan } from "../withSpan.js";
 import { readDiscordCoverImage } from "./discordCoverImage.js";
 import { EventErrorMessage } from "./eventErrors.js";
 import {
+  EVENT_MANAGE_GUARD_SELECT,
   requireManageableEvent,
-  VISIBLE_EVENT_MANAGE_GUARD_SELECT,
 } from "./eventManageGuard.js";
-import { isAllowedToManageEvent } from "./eventManageRules.js";
+import { isEventManager } from "./eventMembership.js";
 import { getEventPageUrl } from "./eventUrl.js";
 
 export enum DiscordSyncOutcome {
@@ -413,12 +413,12 @@ const requirePublishableEvent = async (
       deletedAt: null,
     },
     select: {
-      ...VISIBLE_EVENT_MANAGE_GUARD_SELECT,
+      ...EVENT_MANAGE_GUARD_SELECT,
       discordPublishedId: true,
     },
   });
   if (!event) throw new NotFoundError(EventErrorMessage.NotFound);
-  requireManageableEvent(context, actor, event, isAllowedToManageEvent);
+  requireManageableEvent(context, actor, event, isEventManager);
 
   return event;
 };

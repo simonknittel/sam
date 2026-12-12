@@ -4,36 +4,25 @@ import type { ApplicationContext } from "../context.js";
 import { ConflictError, ForbiddenError, NotFoundError } from "../errors.js";
 import { EventErrorMessage } from "./eventErrors.js";
 import { isEventUpdatable } from "./eventManageRules.js";
-import { canActorSeeEvent } from "./eventVisibility.js";
+import {
+  EVENT_MEMBERSHIP_SELECT,
+  isEventViewer,
+  type EventMembershipRow,
+} from "./eventMembership.js";
 
 /**
- * For the freeze window (`isEventUpdatable`) and the manage tier
- * (`isAllowedToManageEvent` / `isAllowedToManagePositions`), without full
- * Citizen rows of the managers
+ * For the freeze window (`isEventUpdatable`), the visibility and the manage
+ * tier (`isEventManager` / `isAllowedToManagePositions`)
  */
 export const EVENT_MANAGE_GUARD_SELECT = {
   id: true,
   startTime: true,
   endTime: true,
-  discordCreatorId: true,
-  createdById: true,
-  managers: { select: { id: true } },
-} as const satisfies Prisma.EventSelect;
-
-/**
- * A write checks the visibility too, thus a rule without the visibility (for
- * example `othersEventPosition;manage`) cannot reveal or change a restricted
- * event
- */
-export const VISIBLE_EVENT_MANAGE_GUARD_SELECT = {
-  ...EVENT_MANAGE_GUARD_SELECT,
-  visibility: true,
-  deletedAt: true,
-  visibilityRoles: { select: { roleId: true } },
+  ...EVENT_MEMBERSHIP_SELECT,
 } as const satisfies Prisma.EventSelect;
 
 type ManageGuardEvent = Prisma.EventGetPayload<{
-  select: typeof VISIBLE_EVENT_MANAGE_GUARD_SELECT;
+  select: typeof EVENT_MANAGE_GUARD_SELECT;
 }>;
 
 export interface ManageableEventOptions {
@@ -44,15 +33,20 @@ export interface ManageableEventOptions {
   readonly ignoreFreeze?: boolean;
 }
 
+/**
+ * A write checks the visibility too, thus a rule without the visibility (for
+ * example `othersEventPosition;manage`) cannot reveal or change a restricted
+ * event
+ */
 export const requireManageableEvent = (
   context: ApplicationContext,
   actor: Actor,
   event: ManageGuardEvent,
-  isAllowed: (actor: Actor, event: ManageGuardEvent) => boolean,
+  isAllowed: (actor: Actor, event: EventMembershipRow) => boolean,
   { ignoreFreeze = false }: ManageableEventOptions = {},
 ) => {
-  // `canActorSeeEvent()` leaves `event;read` to its callers
-  if (!actor.authorize("event", "read") || !canActorSeeEvent(actor, event))
+  // `isEventViewer()` leaves `event;read` to its callers
+  if (!actor.authorize("event", "read") || !isEventViewer(actor, event))
     throw new NotFoundError(EventErrorMessage.NotFound);
 
   if (!ignoreFreeze && !isEventUpdatable(event, context.now()))

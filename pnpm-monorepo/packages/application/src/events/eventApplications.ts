@@ -13,7 +13,7 @@ import {
   withdrawOpenInvitations,
   type InvitationOfCitizen,
 } from "./eventInvitations.js";
-import type { EventVisibilityInput } from "./eventVisibility.js";
+import type { EventMembershipRow } from "./eventMembership.js";
 
 export interface ApplicationOfCitizen {
   readonly id: string;
@@ -155,7 +155,7 @@ export interface ClosedApplications extends AdmittedApplicants {
 export const closeOpenApplications = async (
   transaction: Prisma.TransactionClient,
   prisma: ApplicationContext["prisma"],
-  event: EventVisibilityInput & { readonly id: Event["id"] },
+  event: EventMembershipRow & { readonly id: Event["id"] },
   {
     actorId,
     closedAt,

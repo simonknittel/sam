@@ -5,7 +5,7 @@ import { generateMetadataWithTryCatch } from "@/modules/common/utils/generateMet
 import { OverviewTab } from "@/modules/events/components/OverviewTab";
 import { getEventById } from "@/modules/events/queries/getEventById";
 import { DISCORD_PUBLISH_FAILED_PARAM } from "@/modules/events/utils/eventConstraints";
-import { isAllowedToManageEvent } from "@/modules/events/utils/isAllowedToManageEvent";
+import { isEventManager } from "@/modules/events/utils/isEventManager";
 import { AppId } from "@sam-monorepo/domain";
 import { notFound } from "next/navigation";
 
@@ -35,8 +35,7 @@ export default async function Page({
    */
   const hasPublishFailedFlag =
     (await searchParams)[DISCORD_PUBLISH_FAILED_PARAM] === "1";
-  const publishFailed =
-    hasPublishFailedFlag && (await isAllowedToManageEvent(event));
+  const publishFailed = hasPublishFailedFlag && (await isEventManager(event));
 
   return (
     <SuspenseWithErrorBoundaryTile>

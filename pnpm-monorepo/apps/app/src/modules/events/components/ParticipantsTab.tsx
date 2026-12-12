@@ -3,7 +3,10 @@ import { CitizenLink } from "@/modules/common/components/CitizenLink";
 import { SidebarLayout } from "@/modules/common/components/layouts/SidebarLayout";
 import { Tile } from "@/modules/common/components/Tile";
 import { CreateOrUpdateSilcTransaction } from "@/modules/silc/components/CreateOrUpdateSilcTransaction";
-import type { EventDetails } from "@sam-monorepo/application";
+import {
+  getEventManagerCitizens,
+  type EventDetails,
+} from "@sam-monorepo/application";
 import { EventSource } from "@sam-monorepo/database/client";
 import { DELETED_CITIZEN_LABEL } from "@sam-monorepo/domain";
 import clsx from "clsx";
@@ -12,7 +15,7 @@ import type { SearchParams } from "nuqs/server";
 import { getEventApplications } from "../queries/getEventApplications";
 import { getEventInvitations } from "../queries/getEventInvitations";
 import { getParticipants } from "../utils/getParticipants";
-import { isAllowedToManageEvent as _isAllowedToManageEvent } from "../utils/isAllowedToManageEvent";
+import { isEventManager } from "../utils/isEventManager";
 import { isEventUpdatable } from "../utils/isEventUpdatable";
 import { CreateManagers } from "./CreateManagers";
 import { DeleteManager } from "./DeleteManager";
@@ -35,7 +38,7 @@ export const ParticipantsTab = async ({
 }: Props) => {
   const authentication = await requireAuthenticationPage();
   if (!authentication.session.entity) forbidden();
-  const isAllowedToManageEvent = await _isAllowedToManageEvent(event);
+  const canManageEvent = await isEventManager(event);
   const showCreateSilcTransactionButton = await authentication.authorize(
     "silcTransactionOfOtherCitizen",
     "create",
@@ -47,7 +50,12 @@ export const ParticipantsTab = async ({
    * time gate as every other manager-driven mutation applies.
    */
   const canManageParticipants =
-    isAppEvent && isAllowedToManageEvent && isEventUpdatable(event);
+    isAppEvent && canManageEvent && isEventUpdatable(event);
+
+  // The owner is the organizer: the tile of the organizer shows it
+  const managers = getEventManagerCitizens(event).filter(
+    (manager) => manager.id !== event.ownerId,
+  );
 
   const [resolvedParticipants, invitations, applications] = await Promise.all([
     getParticipants(event),
@@ -58,30 +66,27 @@ export const ParticipantsTab = async ({
   return (
     <div className={clsx("flex flex-col gap-2", className)}>
       {/*
-        The organizer is one citizen, the managers can be many. The columns
-        are those of the sidebar and the table below (see `SidebarLayout`).
+        The organizer is the owner of the event, the managers can be many. The
+        columns are those of the sidebar and the table below (see
+        `SidebarLayout`).
       */}
       <div className="grid gap-x-4 gap-y-2 md:grid-cols-[16rem_minmax(0,1fr)]">
         <Tile heading="Organisator">
-          {event.createdBy ? <CitizenLink citizen={event.createdBy} /> : "-"}
+          {event.owner ? <CitizenLink citizen={event.owner} /> : "-"}
         </Tile>
 
         <Tile
           heading="Manager"
-          cta={
-            isAllowedToManageEvent ? (
-              <CreateManagers eventId={event.id} />
-            ) : null
-          }
+          cta={canManageEvent ? <CreateManagers eventId={event.id} /> : null}
         >
-          {event.managers.length > 0 ? (
+          {managers.length > 0 ? (
             <div className="flex flex-wrap gap-x-3 gap-y-1">
-              {event.managers
+              {managers
                 .toSorted((a, b) =>
                   (a.handle || a.id).localeCompare(b.handle || b.id),
                 )
                 .map((manager) => {
-                  if (isAllowedToManageEvent) {
+                  if (canManageEvent) {
                     return (
                       <div
                         key={manager.id}

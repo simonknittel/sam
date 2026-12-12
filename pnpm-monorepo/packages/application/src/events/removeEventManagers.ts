@@ -1,21 +1,29 @@
 import { EventActivityType } from "@sam-monorepo/database/browser";
 import {
+  AccessGranteeKind,
+  AccessItemKind,
+  AccessLevel,
   AuditEventType,
   EVENT_MAX_CITIZENS_PER_REQUEST,
 } from "@sam-monorepo/domain";
 import * as z from "zod";
+import { replaceAccessGrantsInTransaction } from "../access/accessGrantWrites.js";
 import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
 import { ConflictError, NotFoundError, ValidationError } from "../errors.js";
 import { idSchema } from "../pagination.js";
 import { withSpan } from "../withSpan.js";
+import {
+  getManagerCitizenIdsOfGrants,
+  loadLockedEventAccess,
+} from "./eventAccessFields.js";
 import { createEventActivity } from "./eventActivity.js";
 import { EventErrorMessage } from "./eventErrors.js";
 import {
+  EVENT_MANAGE_GUARD_SELECT,
   requireManageableEvent,
-  VISIBLE_EVENT_MANAGE_GUARD_SELECT,
 } from "./eventManageGuard.js";
-import { isAllowedToManageEvent } from "./eventManageRules.js";
+import { isEventManager } from "./eventMembership.js";
 import { loadEventOutput, type GetEventOutput } from "./getEvent.js";
 
 export const removeEventManagersInputSchema = z.object({
@@ -23,14 +31,19 @@ export const removeEventManagersInputSchema = z.object({
   citizen_ids: z
     .array(idSchema)
     .max(EVENT_MAX_CITIZENS_PER_REQUEST)
-    .describe("Managers of the event."),
+    .describe(
+      "Managers of the event. The owner is not removable: transfer the ownership instead.",
+    ),
 });
 
 export type RemoveEventManagersInput = z.infer<
   typeof removeEventManagersInputSchema
 >;
 
-/** The creator of the event stays its organizer */
+/**
+ * It removes the Manage grants of the citizens. The owner stays: the transfer
+ * of the owner changes it.
+ */
 export const removeEventManagers = (
   context: ApplicationContext,
   actor: Actor,
@@ -42,47 +55,57 @@ export const removeEventManagers = (
         id: input.event_id,
         deletedAt: null,
       },
-      select: VISIBLE_EVENT_MANAGE_GUARD_SELECT,
+      select: EVENT_MANAGE_GUARD_SELECT,
     });
     if (!event) throw new NotFoundError(EventErrorMessage.NotFound);
-    requireManageableEvent(context, actor, event, isAllowedToManageEvent);
+    requireManageableEvent(context, actor, event, isEventManager);
 
     const actingManagerId = actor.citizen?.id ?? null;
 
     const managerIdsToRemove = Array.from(new Set(input.citizen_ids));
     if (managerIdsToRemove.length <= 0)
       throw new ValidationError(EventErrorMessage.NoCitizenSelected);
-
-    /**
-     * `disconnect` is idempotent, so without this check a repeated removal
-     * would get an activity entry for a change that never happened. A
-     * different tab or manager removed the citizen before.
-     */
-    const existingManagerIds = new Set(
-      event.managers.map((manager) => manager.id),
-    );
-    if (
-      managerIdsToRemove.some((managerId) => !existingManagerIds.has(managerId))
-    )
-      throw new ConflictError(EventErrorMessage.CitizenNotManager);
+    const removedIds = new Set(managerIdsToRemove);
 
     /**
      * One transaction, so the activity entries cannot get lost while the
-     * removal goes through.
+     * removal goes through. The lock keeps a parallel change of the grants
+     * from getting lost.
      */
     await context.prisma.$transaction(async (transaction) => {
-      await transaction.event.update({
-        where: {
-          id: event.id,
-        },
-        data: {
-          managers: {
-            disconnect: managerIdsToRemove.map((managerId) => ({
-              id: managerId,
-            })),
-          },
-        },
-      });
+      const { ownerId, grants } = await loadLockedEventAccess(
+        transaction,
+        event.id,
+      );
+      if (ownerId !== null && removedIds.has(ownerId))
+        throw new ConflictError(EventErrorMessage.OwnerNotRemovable);
+
+      /**
+       * Without this check a repeated removal would get an activity entry
+       * for a change that never happened. A different tab or manager
+       * removed the citizen before.
+       */
+      const existingManagerIds = new Set(getManagerCitizenIdsOfGrants(grants));
+      if (
+        managerIdsToRemove.some(
+          (managerId) => !existingManagerIds.has(managerId),
+        )
+      )
+        throw new ConflictError(EventErrorMessage.CitizenNotManager);
+
+      await replaceAccessGrantsInTransaction(
+        transaction,
+        { kind: AccessItemKind.Event, id: event.id },
+        grants.filter(
+          ({ grantee, level }) =>
+            !(
+              grantee.kind === AccessGranteeKind.Citizen &&
+              level === AccessLevel.Manage &&
+              removedIds.has(grantee.citizenId)
+            ),
+        ),
+        actingManagerId,
+      );
 
       for (const managerId of managerIdsToRemove)
         await createEventActivity(transaction, {

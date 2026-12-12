@@ -3,9 +3,9 @@ import { requirePermission, type Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
 import { NotFoundError } from "../errors.js";
 import { EventErrorMessage } from "./eventErrors.js";
-import { VISIBLE_EVENT_MANAGE_GUARD_SELECT } from "./eventManageGuard.js";
+import { EVENT_MANAGE_GUARD_SELECT } from "./eventManageGuard.js";
+import { isEventViewer } from "./eventMembership.js";
 import { EVENT_DETAILS_SELECT, type EventDetails } from "./eventSelects.js";
-import { canActorSeeEvent } from "./eventVisibility.js";
 
 /**
  * An event that the actor cannot see is indistinguishable from a missing one
@@ -22,14 +22,14 @@ export const findVisibleEvent = async (
     select: EVENT_DETAILS_SELECT,
   });
 
-  if (!event || !canActorSeeEvent(actor, event))
+  if (!event || !isEventViewer(actor, event))
     throw new NotFoundError(EventErrorMessage.NotFound);
 
   return event;
 };
 
 type VisibleEventGuardFields = Prisma.EventGetPayload<{
-  select: typeof VISIBLE_EVENT_MANAGE_GUARD_SELECT;
+  select: typeof EVENT_MANAGE_GUARD_SELECT;
 }>;
 
 /** The select of the caller cannot change the fields of the rules */
@@ -64,10 +64,10 @@ export const requireVisibleEvent = async <
    */
   const event = (await context.prisma.event.findUnique({
     where: { id: eventId },
-    select: { ...select, ...VISIBLE_EVENT_MANAGE_GUARD_SELECT },
+    select: { ...select, ...EVENT_MANAGE_GUARD_SELECT },
   })) as VisibleEvent<Select> | null;
 
-  if (!event || !canActorSeeEvent(actor, event))
+  if (!event || !isEventViewer(actor, event))
     throw new NotFoundError(EventErrorMessage.NotFound);
 
   return event;

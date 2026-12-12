@@ -13,10 +13,8 @@ import {
   type DiscordSyncResult,
 } from "../events/eventDiscordPublication.js";
 import { EVENT_MANAGE_GUARD_SELECT } from "../events/eventManageGuard.js";
-import {
-  isAllowedToManageEvent,
-  isEventUpdatable,
-} from "../events/eventManageRules.js";
+import { isEventUpdatable } from "../events/eventManageRules.js";
+import { isEventManager } from "../events/eventMembership.js";
 import { idSchema } from "../pagination.js";
 import { withSpan } from "../withSpan.js";
 import {
@@ -67,7 +65,7 @@ export const assignEventCoverImage = (
 
     if (
       !isEventUpdatable(event, context.now()) ||
-      !isAllowedToManageEvent(actor, event)
+      !isEventManager(actor, event)
     )
       throw new ForbiddenError(UploadErrorMessage.TargetNotEditable);
     if (upload) requireOwnImageUpload(upload, citizen);

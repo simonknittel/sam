@@ -4,11 +4,15 @@ import {
   EventVisibility,
 } from "@sam-monorepo/database/browser";
 import {
+  AccessItemKind,
   AuditEventType,
   EventApplicationAnswer,
+  mapEventVisibilityToGrants,
   type AuditEventInput,
 } from "@sam-monorepo/domain";
 import * as z from "zod";
+import { toAccessGrants } from "../access/accessGrantRows.js";
+import { replaceAccessGrantsInTransaction } from "../access/accessGrantWrites.js";
 import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
 import {
@@ -29,6 +33,12 @@ import {
   NO_CLEARED_EVENT_PARTICIPATION,
   PARTICIPATION_DISABLED_REASON,
 } from "./clearEventParticipation.js";
+import {
+  getEventVisibility,
+  getEventVisibilityRoleIds,
+  replaceEventViewGrants,
+  toAccessGrantRows,
+} from "./eventAccessFields.js";
 import { createEventActivity } from "./eventActivity.js";
 import {
   buildApplicationAnsweredNotifications,
@@ -52,14 +62,13 @@ import {
   visibilityRoleIdsSchema,
 } from "./eventInputSchemas.js";
 import { buildInvitationAuditEvents } from "./eventInvitations.js";
-import { VISIBLE_EVENT_MANAGE_GUARD_SELECT } from "./eventManageGuard.js";
+import { EVENT_MANAGE_GUARD_SELECT } from "./eventManageGuard.js";
 import {
-  isAllowedToManageEvent,
   isAllowedToManagePositions,
   isEventUpdatable,
 } from "./eventManageRules.js";
+import { isEventManager, isEventViewer } from "./eventMembership.js";
 import { toEventVisibility } from "./eventOutput.js";
-import { canActorSeeEvent } from "./eventVisibility.js";
 import { resolveVisibilityRoleIds } from "./eventVisibilityRoles.js";
 import { loadEventOutput, type GetEventOutput } from "./getEvent.js";
 
@@ -193,7 +202,7 @@ export const updateEvent = (
         deletedAt: null,
       },
       select: {
-        ...VISIBLE_EVENT_MANAGE_GUARD_SELECT,
+        ...EVENT_MANAGE_GUARD_SELECT,
         source: true,
         name: true,
         description: true,
@@ -203,11 +212,11 @@ export const updateEvent = (
         discordPublishedId: true,
       },
     });
-    // `canActorSeeEvent()` leaves `event;read` to its callers
+    // `isEventViewer()` leaves `event;read` to its callers
     if (
       !event ||
       !actor.authorize("event", "read") ||
-      !canActorSeeEvent(actor, event)
+      !isEventViewer(actor, event)
     )
       throw new NotFoundError(EventErrorMessage.NotFound);
     if (
@@ -217,10 +226,7 @@ export const updateEvent = (
       throw new ConflictError(EventErrorMessage.DiscordEvent);
     if (!isEventUpdatable(event, context.now()))
       throw new ConflictError(EventErrorMessage.EventEnded);
-    if (
-      (changesDetails || changesApplication) &&
-      !isAllowedToManageEvent(actor, event)
-    )
+    if ((changesDetails || changesApplication) && !isEventManager(actor, event))
       throw new ForbiddenError("The user cannot manage the event");
     if (changesLineup && !isAllowedToManagePositions(actor, event))
       throw new ForbiddenError("The user cannot manage the lineup");
@@ -231,8 +237,7 @@ export const updateEvent = (
     if (
       changesParticipation &&
       !(
-        isAllowedToManageEvent(actor, event) &&
-        isAllowedToManagePositions(actor, event)
+        isEventManager(actor, event) && isAllowedToManagePositions(actor, event)
       )
     )
       throw new ForbiddenError("The user cannot manage the participation");
@@ -244,12 +249,11 @@ export const updateEvent = (
       throw new ValidationError(EventErrorMessage.EndBeforeStart);
     requireDescriptionFitsDiscord(context, input.description);
 
+    const previousVisibility = getEventVisibility(event);
     const visibility = input.visibility
       ? toEventVisibility(input.visibility)
-      : event.visibility;
-    const previousRoleIds = event.visibilityRoles.map(
-      (visibilityRole) => visibilityRole.roleId,
-    );
+      : previousVisibility;
+    const previousRoleIds = getEventVisibilityRoleIds(event);
     const visibilityRoleIds = changesDetails
       ? await resolveVisibilityRoleIds(
           context,
@@ -275,7 +279,7 @@ export const updateEvent = (
       changes.push(EventChange.Description);
     if (changesStartTime || changesEndTime) changes.push(EventChange.Schedule);
     if (
-      visibility !== event.visibility ||
+      visibility !== previousVisibility ||
       toSortedKey(previousRoleIds) !== toSortedKey(visibilityRoleIds)
     )
       changes.push(EventChange.Visibility);
@@ -318,9 +322,16 @@ export const updateEvent = (
         ...(syncsDiscordPublication ? { discord: NO_DISCORD_CHANGE } : {}),
       };
 
+    const changesVisibility = changes.includes(EventChange.Visibility);
     const restrictsVisibility =
-      changes.includes(EventChange.Visibility) &&
-      visibility === EventVisibility.RESTRICTED;
+      changesVisibility && visibility === EventVisibility.RESTRICTED;
+    /** The visibility replaces the View grants, the managers stay */
+    const grants = changesVisibility
+      ? replaceEventViewGrants(
+          toAccessGrants(event.accessGrants),
+          mapEventVisibilityToGrants(visibility, visibilityRoleIds),
+        )
+      : toAccessGrants(event.accessGrants);
     if (
       (changesContent || restrictsVisibility) &&
       event.discordPublishedId !== null &&
@@ -341,11 +352,6 @@ export const updateEvent = (
                   description,
                   startTime,
                   endTime,
-                  visibility,
-                  visibilityRoles: {
-                    deleteMany: {},
-                    create: visibilityRoleIds.map((roleId) => ({ roleId })),
-                  },
                 }
               : {}),
             ...(changesLineupEnabled
@@ -355,6 +361,14 @@ export const updateEvent = (
             ...(changesApplicationRequired ? { applicationRequired } : {}),
           },
         });
+
+        if (changesVisibility)
+          await replaceAccessGrantsInTransaction(
+            transaction,
+            { kind: AccessItemKind.Event, id: event.id },
+            grants,
+            citizenId,
+          );
 
         if (changes.includes(EventChange.Name))
           await createEventActivity(transaction, {
@@ -433,13 +447,9 @@ export const updateEvent = (
                 context.prisma,
                 {
                   id: event.id,
-                  visibility,
-                  createdById: event.createdById,
+                  ownerId: event.ownerId,
                   deletedAt: event.deletedAt,
-                  managers: event.managers,
-                  visibilityRoles: visibilityRoleIds.map((roleId) => ({
-                    roleId,
-                  })),
+                  accessGrants: toAccessGrantRows(grants),
                 },
                 { actorId: citizenId, closedAt: context.now() },
               )

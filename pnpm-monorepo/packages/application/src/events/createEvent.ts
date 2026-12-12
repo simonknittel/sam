@@ -1,17 +1,19 @@
-import {
-  EventActivityType,
-  EventSource,
-  WikiPageEventScope,
-} from "@sam-monorepo/database/browser";
+import { EventActivityType, EventSource } from "@sam-monorepo/database/browser";
 import type { AuditEventInput } from "@sam-monorepo/domain";
 import {
+  AccessItemKind,
   AuditEventType,
+  BriefingAudienceKind,
+  BriefingTier,
   buildBriefingRootPageSeed,
   eventContainerColumns,
+  getBriefingAudience,
+  mapEventVisibilityToGrants,
   toEventContainer,
   toTemplateContainer,
 } from "@sam-monorepo/domain";
 import * as z from "zod";
+import { replaceAccessGrantsInTransaction } from "../access/accessGrantWrites.js";
 import { requireCitizen, requirePermission, type Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
 import {
@@ -96,6 +98,17 @@ export interface CreateEventOutput {
   readonly discord?: DiscordSyncResult;
 }
 
+const isReadableForMoreThanManagers = (
+  page: Parameters<typeof getBriefingAudience>[0],
+) => {
+  const { kind } = getBriefingAudience(page, BriefingTier.View);
+
+  return (
+    kind !== BriefingAudienceKind.Managers &&
+    kind !== BriefingAudienceKind.Inherit
+  );
+};
+
 /**
  * A template without a root page has no briefing to copy.
  *
@@ -145,8 +158,7 @@ const loadTemplateCopySource = async (
      */
     isBriefingPublished:
       content.rootPage !== null &&
-      content.rootPage.eventReadScope !== WikiPageEventScope.MANAGERS &&
-      content.rootPage.eventReadScope !== WikiPageEventScope.INHERIT,
+      isReadableForMoreThanManagers(content.rootPage),
   };
 };
 
@@ -229,10 +241,8 @@ export const createEvent = (
             description: input.description || null,
             startTime,
             endTime,
-            visibility,
-            visibilityRoles: {
-              create: visibilityRoleIds.map((roleId) => ({ roleId })),
-            },
+            /** The creator owns the event */
+            ownerId: citizenId,
             /**
              * The form of the app prefills the value of the template, thus
              * the template only decides when the input has no value
@@ -265,6 +275,14 @@ export const createEvent = (
             name: true,
           },
         });
+
+        /** It also writes the visibility and its roles of the old storage */
+        await replaceAccessGrantsInTransaction(
+          transaction,
+          { kind: AccessItemKind.Event, id: event.id },
+          mapEventVisibilityToGrants(visibility, visibilityRoleIds),
+          citizenId,
+        );
 
         if (templateSource)
           await copyContainerContent(

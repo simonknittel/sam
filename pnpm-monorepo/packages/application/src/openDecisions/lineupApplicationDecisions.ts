@@ -3,15 +3,14 @@ import { ACTIVE_CITIZEN_WHERE } from "@sam-monorepo/domain";
 import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
 import {
-  getOrganizedEventsWhere,
   isAllowedToManagePositions,
   isEventUpdatable,
 } from "../events/eventManageRules.js";
 import {
+  buildManagedEventsWhere,
   buildVisibleEventsWhere,
-  canActorSeeEvent,
-  toEventViewer,
-} from "../events/eventVisibility.js";
+  isEventViewer,
+} from "../events/eventMembership.js";
 import { getNotEndedEventsWhere } from "../events/openEvents.js";
 import {
   hasLineupPermissions,
@@ -45,11 +44,11 @@ const count = async (
   const events = await context.prisma.event.findMany({
     where: {
       AND: [
-        buildVisibleEventsWhere(toEventViewer(actor)),
-        getNotEndedEventsWhere(now),
+        /** Like `isAllowedToManagePositions()` */
         actor.authorize("othersEventPosition", "manage")
-          ? {}
-          : getOrganizedEventsWhere(actor),
+          ? buildVisibleEventsWhere(actor)
+          : buildManagedEventsWhere(actor),
+        getNotEndedEventsWhere(now),
         {
           participationEnabled: true,
           positions: { some: OPEN_POSITION_WHERE },
@@ -65,7 +64,7 @@ const count = async (
   return events
     .filter(
       (event) =>
-        canActorSeeEvent(actor, event) &&
+        isEventViewer(actor, event) &&
         isEventUpdatable(event, now) &&
         isAllowedToManagePositions(actor, event),
     )

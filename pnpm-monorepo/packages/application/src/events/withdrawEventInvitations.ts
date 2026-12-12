@@ -14,7 +14,7 @@ import {
   withdrawOpenInvitations,
 } from "./eventInvitations.js";
 import { requireManageableEvent } from "./eventManageGuard.js";
-import { isAllowedToManageEvent } from "./eventManageRules.js";
+import { isEventManager } from "./eventMembership.js";
 import { loadEventOutput, type GetEventOutput } from "./getEvent.js";
 import { requireParticipatableAppEvent } from "./participatableAppEvent.js";
 
@@ -52,7 +52,7 @@ export const withdrawEventInvitations = (
       actor,
       input.event_id,
     );
-    requireManageableEvent(context, actor, event, isAllowedToManageEvent);
+    requireManageableEvent(context, actor, event, isEventManager);
 
     const citizenIds = Array.from(new Set(input.citizen_ids));
     if (citizenIds.length <= 0)

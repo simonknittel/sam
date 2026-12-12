@@ -8,8 +8,8 @@ import {
 } from "../citizenReference.js";
 import type { ApplicationContext } from "../context.js";
 import { SHIP_VARIANT_SELECT } from "../fleet/shipVariant.js";
+import { buildVisibleEventsWhere } from "./eventMembership.js";
 import { EVENT_PAGE_RELATIONS_SELECT } from "./eventSelects.js";
-import { buildVisibleEventsWhere, toEventViewer } from "./eventVisibility.js";
 import { requireVisibleEvent } from "./findVisibleEvent.js";
 import { buildParticipantCitizenWhere } from "./participantCitizenWhere.js";
 
@@ -26,7 +26,7 @@ export const findEventOptions = (
   requirePermission(actor, "event", "read");
 
   return context.prisma.event.findMany({
-    where: buildVisibleEventsWhere(toEventViewer(actor)),
+    where: buildVisibleEventsWhere(actor),
     orderBy: { name: "asc" },
     select: { id: true, name: true, startTime: true },
   });

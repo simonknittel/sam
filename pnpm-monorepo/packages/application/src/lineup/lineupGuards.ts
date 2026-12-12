@@ -5,8 +5,8 @@ import type { ApplicationContext } from "../context.js";
 import { ConflictError, ForbiddenError, NotFoundError } from "../errors.js";
 import { EventErrorMessage } from "../events/eventErrors.js";
 import {
+  EVENT_MANAGE_GUARD_SELECT,
   requireManageableEvent,
-  VISIBLE_EVENT_MANAGE_GUARD_SELECT,
   type ManageableEventOptions,
 } from "../events/eventManageGuard.js";
 import {
@@ -14,13 +14,13 @@ import {
   isEventUpdatable,
   isLineupVisible,
 } from "../events/eventManageRules.js";
-import { canActorSeeEvent } from "../events/eventVisibility.js";
+import { isEventViewer } from "../events/eventMembership.js";
 import { requireParticipationEnabled } from "../events/participatableAppEvent.js";
 import { LineupErrorMessage } from "./lineupErrors.js";
 import { LINEUP_POSITION_SELECT } from "./lineupWrites.js";
 
 export const LINEUP_EVENT_SELECT = {
-  ...VISIBLE_EVENT_MANAGE_GUARD_SELECT,
+  ...EVENT_MANAGE_GUARD_SELECT,
   name: true,
   lineupEnabled: true,
   participationEnabled: true,
@@ -85,7 +85,7 @@ export const requireReadableEventLineup = async (
     where: { id: eventId, deletedAt: null },
     select: LINEUP_EVENT_SELECT,
   });
-  if (!event || !canActorSeeEvent(actor, event))
+  if (!event || !isEventViewer(actor, event))
     throw new NotFoundError(EventErrorMessage.NotFound);
 
   if (!isLineupVisible(actor, event))
@@ -112,7 +112,7 @@ const findVisibleEventPosition = async (
       event: { select: LINEUP_EVENT_SELECT },
     },
   });
-  if (!position?.event || !canActorSeeEvent(actor, position.event))
+  if (!position?.event || !isEventViewer(actor, position.event))
     throw new NotFoundError(LineupErrorMessage.PositionNotFound);
 
   return { ...position, event: position.event };

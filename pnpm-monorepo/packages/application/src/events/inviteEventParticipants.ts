@@ -14,7 +14,7 @@ import { createEventActivity } from "./eventActivity.js";
 import { participationTextSchema } from "./eventInputSchemas.js";
 import { buildInvitationAuditEvents } from "./eventInvitations.js";
 import { requireManageableEvent } from "./eventManageGuard.js";
-import { isAllowedToManageEvent } from "./eventManageRules.js";
+import { isEventManager } from "./eventMembership.js";
 import { loadEventOutput, type GetEventOutput } from "./getEvent.js";
 import {
   lockParticipationEnabledEvent,
@@ -56,7 +56,7 @@ export const inviteEventParticipants = (
       actor,
       input.event_id,
     );
-    requireManageableEvent(context, actor, event, isAllowedToManageEvent);
+    requireManageableEvent(context, actor, event, isEventManager);
 
     const managerId = actor.citizen?.id ?? null;
 

@@ -1,6 +1,6 @@
 import type { Citizen } from "@sam-monorepo/database/client";
 import {
-  buildEventRecipientWhere,
+  EventMembershipSet,
   NOTIFIABLE_CITIZEN_WHERE,
   resolveEffectiveRoles,
 } from "@sam-monorepo/domain";
@@ -10,14 +10,15 @@ import { ValidationError } from "../errors.js";
 import { EventErrorMessage } from "./eventErrors.js";
 import { OPEN_INVITATION_WHERE } from "./eventInvitationStatus.js";
 import { requireManageableEvent } from "./eventManageGuard.js";
-import { isAllowedToManageEvent } from "./eventManageRules.js";
 import {
-  resolveEventVisibility,
-  type EventVisibilityInput,
-} from "./eventVisibility.js";
+  buildEventMemberCandidatesWhere,
+  isEventManager,
+  isInEventSet,
+  type EventMembershipRow,
+} from "./eventMembership.js";
 import { requireParticipatableAppEvent } from "./participatableAppEvent.js";
 
-type AddableParticipantsEvent = EventVisibilityInput & {
+type AddableParticipantsEvent = EventMembershipRow & {
   readonly id: string;
 };
 
@@ -37,7 +38,7 @@ const REQUIRED_PERMISSION_STRINGS = [
  * The two shared where-fragments only narrow the scan: they cannot express the
  * role-level gate (comparing `RoleAssignment.currentLevel` against
  * `Role.maxLevel` across the relation), so they match a superset. The decision
- * is made in memory by `resolveEventVisibility()`, the same predicate the event
+ * is made in memory by `isInEventSet()`, the same predicate the event
  * page itself uses. Anything looser would let a manager enroll someone the
  * event 404s for, who then cannot even cancel.
  */
@@ -50,7 +51,7 @@ export const findAddableParticipantIds = async (
     prisma.citizen.findMany({
       where: {
         AND: [
-          buildEventRecipientWhere(event),
+          buildEventMemberCandidatesWhere(EventMembershipSet.Viewers, event),
           NOTIFIABLE_CITIZEN_WHERE,
           {
             NOT: {
@@ -112,8 +113,9 @@ export const findAddableParticipantIds = async (
       if (!holds("login;manage", roleIds)) return false;
       if (!holds("event;read", roleIds)) return false;
 
-      return resolveEventVisibility(event, {
+      return isInEventSet(EventMembershipSet.Viewers, event, {
         citizenId: candidate.id,
+        discordUserId: null,
         roleIds,
         hasEventManage: holds("event;manage", roleIds),
       });
@@ -191,7 +193,7 @@ export const findAddableEventParticipants = async (
   requirePermission(actor, "event", "read");
 
   const event = await requireParticipatableAppEvent(context, actor, eventId);
-  requireManageableEvent(context, actor, event, isAllowedToManageEvent);
+  requireManageableEvent(context, actor, event, isEventManager);
 
   const [citizenIds, openInvitations] = await Promise.all([
     findAddableParticipantIds(context.prisma, event),

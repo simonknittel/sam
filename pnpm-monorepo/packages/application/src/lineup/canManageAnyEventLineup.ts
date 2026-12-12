@@ -1,6 +1,6 @@
 import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
-import { getOrganizedEventsWhere } from "../events/eventManageRules.js";
+import { buildManagedEventsWhere } from "../events/eventMembership.js";
 import { withSpan } from "../withSpan.js";
 import { hasLineupPermissions } from "./lineupGuards.js";
 
@@ -20,10 +20,7 @@ export const canManageAnyEventLineup = (
 
     const event = await context.prisma.event.findFirst({
       where: {
-        AND: [
-          { deletedAt: null, participationEnabled: true },
-          getOrganizedEventsWhere(actor),
-        ],
+        AND: [buildManagedEventsWhere(actor), { participationEnabled: true }],
       },
       select: { id: true },
     });

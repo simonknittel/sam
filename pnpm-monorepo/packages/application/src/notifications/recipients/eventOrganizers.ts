@@ -1,49 +1,36 @@
-import type { Prisma } from "@sam-monorepo/database/client";
-import type { PermissionSet } from "@sam-monorepo/domain";
+import { EventMembershipSet, type PermissionSet } from "@sam-monorepo/domain";
 import type { ApplicationContext } from "../../context.js";
 import {
-  EVENT_RECIPIENT_SELECT,
-  findEventRecipients,
+  buildEventMemberCandidatesWhere,
+  EVENT_MEMBERSHIP_SELECT,
+  type EventMembershipRow,
+} from "../../events/eventMembership.js";
+import {
+  findEventMemberRecipients,
   type EventNotificationRecipients,
   type EventRecipientOptions,
 } from "./eventRecipients.js";
 import type { Recipient } from "./recipient.js";
 
-export const EVENT_ORGANIZER_SELECT = {
-  ...EVENT_RECIPIENT_SELECT,
-  discordCreatorId: true,
-} as const satisfies Prisma.EventSelect;
-
-type EventOrganizerInput = Prisma.EventGetPayload<{
-  select: typeof EVENT_ORGANIZER_SELECT;
-}>;
+export const EVENT_ORGANIZER_SELECT = EVENT_MEMBERSHIP_SELECT;
 
 /**
- * Like in `isEventOrganizer()`. The holders of `event;manage` and
- * `othersEventPosition;manage` are not organizers: they are too many.
+ * The managers of the event (see `isEventManager()`): the owner, the holders
+ * of a Manage grant and the holders of `event;manage`. The holders of
+ * `othersEventPosition;manage` are not managers: they are too many.
  */
 export const findEventOrganizers = (
   context: ApplicationContext,
-  event: EventOrganizerInput,
+  event: EventMembershipRow,
   options: EventRecipientOptions,
-): Promise<Recipient[]> => {
-  const organizerIds = event.managers.map((manager) => manager.id);
-  if (event.createdById !== null) organizerIds.push(event.createdById);
-
-  return findEventRecipients(
+): Promise<Recipient[]> =>
+  findEventMemberRecipients(
     context,
     event,
-    {
-      OR: [
-        { id: { in: organizerIds } },
-        ...(event.discordCreatorId === null
-          ? []
-          : [{ discordId: event.discordCreatorId }]),
-      ],
-    },
+    EventMembershipSet.Managers,
+    buildEventMemberCandidatesWhere(EventMembershipSet.Managers, event),
     options,
   );
-};
 
 export interface FindEventOrganizerRecipientsInput {
   readonly eventId: string;

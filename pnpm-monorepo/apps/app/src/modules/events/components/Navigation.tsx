@@ -8,7 +8,7 @@ import { getBriefingPath } from "@sam-monorepo/domain";
 import clsx from "clsx";
 import { FaBook, FaCog, FaHistory, FaHome, FaUsers } from "react-icons/fa";
 import { MdWorkspaces } from "react-icons/md";
-import { isAllowedToManageEvent } from "../utils/isAllowedToManageEvent";
+import { isEventManager } from "../utils/isEventManager";
 import { isLineupVisible } from "../utils/isLineupVisible";
 
 interface Props {
@@ -24,7 +24,7 @@ export const Navigation = async ({ className, event }: Props) => {
       authentication.authorize("orgFleet", "read"),
       getEventWikiContext(toEventContainer(event.id)),
       event.source === EventSource.APP
-        ? isAllowedToManageEvent(event)
+        ? isEventManager(event)
         : Promise.resolve(false),
     ]);
 

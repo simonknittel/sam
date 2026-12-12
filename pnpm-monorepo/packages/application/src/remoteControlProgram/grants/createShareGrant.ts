@@ -83,7 +83,7 @@ const grantShape = {
       }),
     ])
     .describe(
-      "citizen: one citizen. role: all citizens with at least one of the roles at the time of each access. everyone: all citizens who can use the Remote Control Program. event_participants: the active participants, the managers and the organizer of one event of the owner that did not end, at the time of each access. Only for a live grant.",
+      "citizen: one citizen. role: all citizens with at least one of the roles at the time of each access. everyone: all citizens who can use the Remote Control Program. event_participants: the active participants and the managers (the owner of the event and the holders of a Manage grant) of one event of the owner that did not end, at the time of each access. Only for a live grant.",
     ),
   /** The deprecated capabilities are not in the catalog any more */
   capability_ids: z

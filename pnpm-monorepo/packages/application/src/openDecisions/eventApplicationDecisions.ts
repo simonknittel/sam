@@ -2,17 +2,13 @@ import { EventSource } from "@sam-monorepo/database/browser";
 import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
 import { OPEN_APPLICATION_WHERE } from "../events/eventApplicationStatus.js";
-import { VISIBLE_EVENT_MANAGE_GUARD_SELECT } from "../events/eventManageGuard.js";
+import { EVENT_MANAGE_GUARD_SELECT } from "../events/eventManageGuard.js";
+import { isEventUpdatable } from "../events/eventManageRules.js";
 import {
-  getOrganizedEventsWhere,
-  isAllowedToManageEvent,
-  isEventUpdatable,
-} from "../events/eventManageRules.js";
-import {
-  buildVisibleEventsWhere,
-  canActorSeeEvent,
-  toEventViewer,
-} from "../events/eventVisibility.js";
+  buildManagedEventsWhere,
+  isEventManager,
+  isEventViewer,
+} from "../events/eventMembership.js";
 import { getNotEndedEventsWhere } from "../events/openEvents.js";
 import type { OpenDecisionSource } from "./openDecision.js";
 
@@ -34,11 +30,8 @@ const count = async (
   const events = await context.prisma.event.findMany({
     where: {
       AND: [
-        buildVisibleEventsWhere(toEventViewer(actor)),
+        buildManagedEventsWhere(actor),
         getNotEndedEventsWhere(now),
-        actor.authorize("event", "manage")
-          ? {}
-          : getOrganizedEventsWhere(actor),
         {
           source: EventSource.APP,
           participationEnabled: true,
@@ -47,7 +40,7 @@ const count = async (
       ],
     },
     select: {
-      ...VISIBLE_EVENT_MANAGE_GUARD_SELECT,
+      ...EVENT_MANAGE_GUARD_SELECT,
       _count: { select: { applications: { where: OPEN_APPLICATION_WHERE } } },
     },
   });
@@ -55,9 +48,9 @@ const count = async (
   return events
     .filter(
       (event) =>
-        canActorSeeEvent(actor, event) &&
+        isEventViewer(actor, event) &&
         isEventUpdatable(event, now) &&
-        isAllowedToManageEvent(actor, event),
+        isEventManager(actor, event),
     )
     .reduce((sum, event) => sum + event._count.applications, 0);
 };

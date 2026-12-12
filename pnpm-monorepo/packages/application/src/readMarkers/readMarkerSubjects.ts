@@ -11,10 +11,7 @@ import {
   findTrackedChangelogEntryKeys,
 } from "../changelog/changelogReadMarkers.js";
 import type { ApplicationContext } from "../context.js";
-import {
-  buildVisibleEventsWhere,
-  toEventViewer,
-} from "../events/eventVisibility.js";
+import { buildVisibleEventsWhere } from "../events/eventMembership.js";
 import { findNewEventIds, getOpenEventsWhere } from "../events/openEvents.js";
 import { findNewTaskIds } from "../tasks/findNewTaskIds.js";
 import { getOpenTasksWhere, getVisibleTasksWhere } from "../tasks/taskWhere.js";
@@ -146,7 +143,7 @@ export const READ_MARKER_SUBJECT_RULES: Record<
         where: {
           AND: [
             { id: { in: [...subjectIds] } },
-            buildVisibleEventsWhere(toEventViewer(actor)),
+            buildVisibleEventsWhere(actor),
           ],
         },
         select: { id: true },
@@ -172,7 +169,7 @@ export const READ_MARKER_SUBJECT_RULES: Record<
       return context.prisma.event.count({
         where: {
           AND: [
-            buildVisibleEventsWhere(toEventViewer(actor)),
+            buildVisibleEventsWhere(actor),
             getOpenEventsWhere(context.now()),
             unreadWhere,
           ],

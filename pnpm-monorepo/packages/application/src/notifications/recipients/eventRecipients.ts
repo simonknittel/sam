@@ -1,15 +1,14 @@
 import type { Prisma } from "@sam-monorepo/database/client";
-import {
-  comparePermissionSets,
-  type PermissionSet,
-} from "@sam-monorepo/domain";
+import { EventMembershipSet, type PermissionSet } from "@sam-monorepo/domain";
 import { LOGIN_MANAGE_PERMISSION_SET } from "../../auth/clearedCitizens.js";
 import { findCitizensWithPermissions } from "../../auth/effectivePermissionsOfCitizens.js";
 import type { ApplicationContext } from "../../context.js";
 import {
-  resolveEventVisibility,
-  type EventVisibilityInput,
-} from "../../events/eventVisibility.js";
+  EVENT_MEMBERSHIP_SELECT,
+  isInEventSet,
+  toEventMemberIdentityOfCitizen,
+  type EventMembershipRow,
+} from "../../events/eventMembership.js";
 import type { Recipient } from "./recipient.js";
 
 export interface EventNotificationRecipients {
@@ -17,23 +16,12 @@ export interface EventNotificationRecipients {
   readonly recipients: Recipient[];
 }
 
-export const EVENT_RECIPIENT_SELECT = {
-  visibility: true,
-  createdById: true,
-  deletedAt: true,
-  managers: { select: { id: true } },
-  visibilityRoles: { select: { roleId: true } },
-} as const satisfies Prisma.EventSelect;
+export const EVENT_RECIPIENT_SELECT = EVENT_MEMBERSHIP_SELECT;
 
 const EVENT_RECIPIENT_PERMISSION_SETS = [
   LOGIN_MANAGE_PERMISSION_SET,
   { resource: "event", operation: "read" },
 ] as const satisfies readonly PermissionSet[];
-
-const EVENT_MANAGE_PERMISSION_SET = {
-  resource: "event",
-  operation: "manage",
-} as const satisfies PermissionSet;
 
 export interface EventRecipientOptions {
   /** The citizen who caused the notification gets none */
@@ -46,10 +34,15 @@ export interface EventRecipientOptions {
   readonly additionalPermissionSets?: readonly PermissionSet[];
 }
 
-/** The same rule as the event page of the app */
-export const findEventRecipients = async (
+/**
+ * The citizens of `where` in the set of the event. A viewer needs the
+ * permissions of the event page, thus each set needs them: the holders of a
+ * Manage grant without `event;read` cannot open the event.
+ */
+export const findEventMemberRecipients = async (
   context: ApplicationContext,
-  event: EventVisibilityInput,
+  event: EventMembershipRow,
+  set: EventMembershipSet.Managers | EventMembershipSet.Viewers,
   where: Prisma.CitizenWhereInput,
   {
     excludedCitizenId = null,
@@ -65,15 +58,27 @@ export const findEventRecipients = async (
   );
 
   return Array.from(citizens)
-    .filter(([citizenId, { roleIds, permissionSets }]) =>
-      resolveEventVisibility(event, {
-        citizenId,
-        roleIds,
-        hasEventManage: comparePermissionSets(
-          EVENT_MANAGE_PERMISSION_SET,
-          permissionSets,
-        ),
-      }),
+    .filter(([citizenId, permissions]) =>
+      isInEventSet(
+        set,
+        event,
+        toEventMemberIdentityOfCitizen(citizenId, permissions),
+      ),
     )
     .map(([citizenId]) => ({ citizenId }));
 };
+
+/** The same rule as the event page of the app */
+export const findEventRecipients = (
+  context: ApplicationContext,
+  event: EventMembershipRow,
+  where: Prisma.CitizenWhereInput,
+  options: EventRecipientOptions = {},
+): Promise<Recipient[]> =>
+  findEventMemberRecipients(
+    context,
+    event,
+    EventMembershipSet.Viewers,
+    where,
+    options,
+  );

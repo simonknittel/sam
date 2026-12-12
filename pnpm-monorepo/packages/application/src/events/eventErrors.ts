@@ -19,6 +19,8 @@ export enum EventErrorMessage {
   CitizenNotSignedUp = "The citizen is not signed up",
   /** A `ConflictError` */
   CitizenNotManager = "The citizen is not a manager of the event",
+  /** A `ConflictError`: transfer the ownership instead */
+  OwnerNotRemovable = "The owner of the event cannot be removed as a manager",
   /** A `ConflictError` */
   NoOpenInvitation = "The user has no open invitation to the event",
   /** A `ConflictError` */

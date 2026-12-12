@@ -8,7 +8,7 @@ import { EventSource } from "@sam-monorepo/database/client";
 import clsx from "clsx";
 import { getEventFleet } from "../utils/getEventFleet";
 import { getParticipants } from "../utils/getParticipants";
-import { isAllowedToManageEvent } from "../utils/isAllowedToManageEvent";
+import { isEventManager } from "../utils/isEventManager";
 import { isEventUpdatable } from "../utils/isEventUpdatable";
 import { OverviewTile } from "./OverviewTile";
 import { PersonalBriefing } from "./PersonalBriefing";
@@ -26,7 +26,7 @@ export const OverviewTab = async ({ className, event }: Props) => {
   const showCoverUpload =
     event.source === EventSource.APP &&
     isEventUpdatable(event) &&
-    (await isAllowedToManageEvent(event));
+    (await isEventManager(event));
 
   return (
     <div

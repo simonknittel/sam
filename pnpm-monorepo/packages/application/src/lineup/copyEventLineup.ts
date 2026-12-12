@@ -4,7 +4,7 @@ import { requireCitizen, requirePermission, type Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
 import { ForbiddenError, ValidationError } from "../errors.js";
 import { isLineupVisible } from "../events/eventManageRules.js";
-import { canActorSeeEvent } from "../events/eventVisibility.js";
+import { isEventViewer } from "../events/eventMembership.js";
 import { idSchema } from "../pagination.js";
 import { withSpan } from "../withSpan.js";
 import { clonePositions, findClonablePositions } from "./lineupClone.js";
@@ -44,7 +44,7 @@ export const copyEventLineup = (
       where: { id: input.source_event_id, deletedAt: null },
       select: LINEUP_EVENT_SELECT,
     });
-    if (!sourceEvent || !canActorSeeEvent(actor, sourceEvent))
+    if (!sourceEvent || !isEventViewer(actor, sourceEvent))
       throw new ValidationError(LineupErrorMessage.SourceEventNotFound);
 
     requirePermission(actor, "event", "read");

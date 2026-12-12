@@ -4,8 +4,8 @@ import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
 import { ConflictError, NotFoundError } from "../errors.js";
 import { EventErrorMessage } from "./eventErrors.js";
-import { VISIBLE_EVENT_MANAGE_GUARD_SELECT } from "./eventManageGuard.js";
-import { canActorSeeEvent } from "./eventVisibility.js";
+import { EVENT_MANAGE_GUARD_SELECT } from "./eventManageGuard.js";
+import { isEventViewer } from "./eventMembership.js";
 
 /**
  * Null also when the event is soft-deleted or not visible to the actor:
@@ -23,12 +23,12 @@ export const findParticipatableAppEvent = async (
       deletedAt: null,
     },
     select: {
-      ...VISIBLE_EVENT_MANAGE_GUARD_SELECT,
+      ...EVENT_MANAGE_GUARD_SELECT,
       participationEnabled: true,
       applicationRequired: true,
     },
   });
-  if (!event || !canActorSeeEvent(actor, event)) return null;
+  if (!event || !isEventViewer(actor, event)) return null;
 
   return event;
 };

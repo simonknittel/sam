@@ -23,7 +23,7 @@ import { EventErrorMessage } from "./eventErrors.js";
 import { participationTextSchema } from "./eventInputSchemas.js";
 import { buildInvitationAuditEvents } from "./eventInvitations.js";
 import { requireManageableEvent } from "./eventManageGuard.js";
-import { isAllowedToManageEvent } from "./eventManageRules.js";
+import { isEventManager } from "./eventMembership.js";
 import { loadEventOutput, type GetEventOutput } from "./getEvent.js";
 import {
   lockParticipationEnabledEvent,
@@ -77,7 +77,7 @@ const requireAnswerableApplications = async (
     actor,
     input.event_id,
   );
-  requireManageableEvent(context, actor, event, isAllowedToManageEvent);
+  requireManageableEvent(context, actor, event, isEventManager);
 
   const citizenIds = Array.from(new Set(input.citizen_ids));
   if (citizenIds.length <= 0)

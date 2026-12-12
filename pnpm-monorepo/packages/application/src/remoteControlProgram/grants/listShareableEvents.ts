@@ -1,10 +1,7 @@
 import type { Prisma } from "@sam-monorepo/database/client";
 import type { Actor } from "../../actor.js";
 import type { ApplicationContext } from "../../context.js";
-import {
-  buildVisibleEventsWhere,
-  toEventViewer,
-} from "../../events/eventVisibility.js";
+import { buildVisibleEventsWhere } from "../../events/eventMembership.js";
 import { getNotEndedEventsWhere } from "../../events/openEvents.js";
 import { withSpan } from "../../withSpan.js";
 import {
@@ -23,8 +20,8 @@ const MAXIMUM_SHAREABLE_EVENTS = 50;
 /**
  * The events that the owner can select for the grantee kind
  * "event_participants": the events where the owner is an active participant,
- * a manager or the organizer, and which the owner can see (`event;read` and
- * the visibility of the event). The permission `event;manage` does not make
+ * the owner of the event or the holder of a Manage grant, and which the owner
+ * can see (`event;read` and the View grants of the event). The permission `event;manage` does not make
  * the owner a member. Null without `event;read`.
  */
 export const createShareableEventWhere = (
@@ -36,7 +33,7 @@ export const createShareableEventWhere = (
   return {
     AND: [
       createEventOfMemberWhere(toEventMember(ownerCitizenId, actor)),
-      buildVisibleEventsWhere(toEventViewer(actor)),
+      buildVisibleEventsWhere(actor),
     ],
   };
 };

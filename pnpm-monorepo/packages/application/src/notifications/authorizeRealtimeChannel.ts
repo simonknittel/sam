@@ -8,7 +8,10 @@ import * as z from "zod";
 import { requirePermission, type Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
 import { ForbiddenError, ValidationError } from "../errors.js";
-import { canActorSeeEvent } from "../events/eventVisibility.js";
+import {
+  EVENT_MEMBERSHIP_SELECT,
+  isEventViewer,
+} from "../events/eventMembership.js";
 import { idSchema } from "../pagination.js";
 import { canUseRemoteControlProgram } from "../remoteControlProgram/access/remoteControlProgramPermissions.js";
 import { NotificationErrorMessage } from "./notificationErrors.js";
@@ -37,15 +40,9 @@ const requireVisibleEvent = async (
 
   const event = await context.prisma.event.findUnique({
     where: { id: eventId },
-    select: {
-      visibility: true,
-      createdById: true,
-      deletedAt: true,
-      visibilityRoles: { select: { roleId: true } },
-      managers: { select: { id: true } },
-    },
+    select: EVENT_MEMBERSHIP_SELECT,
   });
-  if (!event || !canActorSeeEvent(actor, event))
+  if (!event || !isEventViewer(actor, event))
     throw new ForbiddenError(NotificationErrorMessage.RealtimeChannelForbidden);
 };
 

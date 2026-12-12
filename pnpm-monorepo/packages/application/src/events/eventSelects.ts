@@ -1,5 +1,6 @@
 import type { Prisma } from "@sam-monorepo/database/client";
 import { CITIZEN_REFERENCE_SELECT } from "../citizenReference.js";
+import { EVENT_ACCESS_SELECT } from "./eventAccessFields.js";
 
 /*
  * Event pages serialize these shapes into the browser, so a full Citizen or
@@ -26,12 +27,13 @@ export const EVENT_PAGE_RELATIONS_SELECT = {
     where: { cancelledAt: null },
     select: EVENT_PARTICIPANT_SELECT,
   },
-  managers: { select: CITIZEN_REFERENCE_SELECT },
   coverImage: { select: EVENT_COVER_IMAGE_SELECT },
 } as const satisfies Prisma.EventSelect;
 
 /**
- * The position tree is deliberately not part of it: only the lineup renders it
+ * The position tree is deliberately not part of it: only the lineup renders
+ * it. `createdById` and `discordCreatorId` are records without rights: the
+ * owner and the grants decide (see `eventMembership.ts`).
  */
 export const EVENT_DETAILS_SELECT = {
   id: true,
@@ -41,13 +43,11 @@ export const EVENT_DETAILS_SELECT = {
   startTime: true,
   endTime: true,
   location: true,
-  visibility: true,
   lineupEnabled: true,
   participationEnabled: true,
   applicationRequired: true,
   createdAt: true,
   createdById: true,
-  deletedAt: true,
   discordId: true,
   discordCreatorId: true,
   discordGuildId: true,
@@ -57,7 +57,7 @@ export const EVENT_DETAILS_SELECT = {
   discordPublishedChannelId: true,
   discordPublishedLocation: true,
   ...EVENT_PAGE_RELATIONS_SELECT,
-  visibilityRoles: { select: { roleId: true } },
+  ...EVENT_ACCESS_SELECT,
   createdBy: { select: CITIZEN_REFERENCE_SELECT },
 } as const satisfies Prisma.EventSelect;
 

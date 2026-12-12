@@ -1,9 +1,12 @@
-import { EventSource } from "@sam-monorepo/database/browser";
+import { EventSource, EventVisibility } from "@sam-monorepo/database/browser";
 import {
+  AccessItemKind,
   ACTIVE_CITIZEN_WHERE,
   AuditEventType,
   buildBriefingRootPageSeed,
+  mapEventVisibilityToGrants,
 } from "@sam-monorepo/domain";
+import { replaceAccessGrantsInTransaction } from "../access/accessGrantWrites.js";
 import {
   DiscordOutcome,
   type ApplicationContext,
@@ -23,7 +26,10 @@ export interface SyncDiscordEventsOutput {
   readonly deletedEventCount: number;
   readonly createdEventCount: number;
   readonly updatedEventCount: number;
-  /** The existing events that got the citizen of their Discord creator */
+  /**
+   * The existing events that got the citizen of their Discord creator (as
+   * their owner, when they had none)
+   */
   readonly linkedCreatorCount: number;
   /** The existing events that got their missing briefing root page */
   readonly seededBriefingCount: number;
@@ -91,6 +97,11 @@ const shuffle = <Item>(items: readonly Item[]): Item[] => {
   return shuffled;
 };
 
+/**
+ * The citizen of the Discord creator owns the event. The Discord creator
+ * gives no rights by itself: without the citizen, the event has no owner. An
+ * event from Discord is public: everyone with `event;read` sees it.
+ */
 const importDiscordEvent = async (
   context: ApplicationContext,
   scheduledEvent: DiscordScheduledEvent,
@@ -100,26 +111,38 @@ const importDiscordEvent = async (
     scheduledEvent.creatorId,
   );
 
-  const event = await context.prisma.event.create({
-    data: {
-      source: EventSource.DISCORD,
-      discordId: scheduledEvent.id,
-      discordCreatorId: scheduledEvent.creatorId,
-      createdById,
-      name: scheduledEvent.name,
-      startTime: scheduledEvent.startTime,
-      endTime: scheduledEvent.endTime,
-      description: scheduledEvent.description,
-      location: scheduledEvent.location,
-      discordImage: scheduledEvent.image,
-      discordGuildId: scheduledEvent.guildId,
-      wikiPages: {
-        create: buildBriefingRootPageSeed(createdById),
+  const event = await context.prisma.$transaction(async (transaction) => {
+    const createdEvent = await transaction.event.create({
+      data: {
+        source: EventSource.DISCORD,
+        discordId: scheduledEvent.id,
+        discordCreatorId: scheduledEvent.creatorId,
+        createdById,
+        ownerId: createdById,
+        name: scheduledEvent.name,
+        startTime: scheduledEvent.startTime,
+        endTime: scheduledEvent.endTime,
+        description: scheduledEvent.description,
+        location: scheduledEvent.location,
+        discordImage: scheduledEvent.image,
+        discordGuildId: scheduledEvent.guildId,
+        wikiPages: {
+          create: buildBriefingRootPageSeed(createdById),
+        },
       },
-    },
-    select: {
-      id: true,
-    },
+      select: {
+        id: true,
+      },
+    });
+
+    await replaceAccessGrantsInTransaction(
+      transaction,
+      { kind: AccessItemKind.Event, id: createdEvent.id },
+      mapEventVisibilityToGrants(EventVisibility.PUBLIC, []),
+      null,
+    );
+
+    return createdEvent;
   });
 
   await context.audit.create([
@@ -167,6 +190,7 @@ const reconcileDiscordEvent = async (
       discordImage: true,
       discordCreatorId: true,
       createdById: true,
+      ownerId: true,
       wikiPages: {
         where: {
           parentId: null,
@@ -233,7 +257,8 @@ const reconcileDiscordEvent = async (
 
   /**
    * The citizen of the Discord creator can come after the import of the
-   * event. Thus each run looks for it again.
+   * event. Thus each run looks for it again. It becomes the owner only of an
+   * event without one: a transferred owner stays.
    */
   let linkedCreator = false;
   if (existingEvent.createdById === null) {
@@ -249,6 +274,7 @@ const reconcileDiscordEvent = async (
         },
         data: {
           createdById,
+          ...(existingEvent.ownerId === null ? { ownerId: createdById } : {}),
         },
         select: {
           id: true,
