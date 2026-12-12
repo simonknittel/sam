@@ -79,8 +79,10 @@ const closedMembers = <Member extends string>(
     all.find((member) => toKeySegment(member) === segment) ?? null,
 });
 
-/** The same rule as `mcpToolNameSchema` of the application package */
-const MCP_TOOL_NAME_PATTERN = /^[a-z][a-z0-9_]{0,63}$/;
+export const MAXIMUM_MCP_TOOL_NAME_LENGTH = 64;
+
+/** The name of a tool of the MCP server */
+export const MCP_TOOL_NAME_PATTERN = /^[a-z][a-z0-9_]*$/;
 
 /**
  * The catalog of the tools is in the MCP package, thus the host checks that a
@@ -90,7 +92,10 @@ const MCP_TOOL_MEMBERS: SettingFamilyMembers<string> = {
   all: null,
   toKeySegment: (member) => member,
   fromKeySegment: (segment) =>
-    MCP_TOOL_NAME_PATTERN.test(segment) ? segment : null,
+    segment.length <= MAXIMUM_MCP_TOOL_NAME_LENGTH &&
+    MCP_TOOL_NAME_PATTERN.test(segment)
+      ? segment
+      : null,
 };
 
 const recordIdSchema = z.string().regex(RECORD_ID_PATTERN);

@@ -1,5 +1,7 @@
 import {
   AuditEventType,
+  getSettingFamilyKey,
+  SettingFamily,
   USER_AGENT_MAXIMUM_LENGTH,
 } from "@sam-monorepo/domain";
 import type { Actor } from "../actor.js";
@@ -100,11 +102,15 @@ export const createGrantWithAuthorizationCode = (
             input.userAgent?.slice(0, USER_AGENT_MAXIMUM_LENGTH) ?? null,
           scope,
           resource,
-          toolSettings: {
+          // The audit event of the grant holds these switches
+          settings: {
             createMany: {
               data: disabledToolNames.map((toolName) => ({
-                toolName,
-                disabledAt: now,
+                key: getSettingFamilyKey(SettingFamily.McpTool, toolName),
+                value: false,
+                createdAt: now,
+                updatedAt: now,
+                updatedById: actor.citizen?.id ?? null,
               })),
             },
           },

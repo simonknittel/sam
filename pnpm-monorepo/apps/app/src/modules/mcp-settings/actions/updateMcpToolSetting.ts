@@ -1,23 +1,23 @@
 "use server";
 
 import { createUseCaseAction } from "@/modules/application";
-import {
-  setOwnGrantToolEnabled,
-  setOwnGrantToolEnabledInputSchema,
-} from "@sam-monorepo/application";
+import { parseSettingFormData } from "@/modules/settings/utils/settingFormData";
+import { saveSetting, saveSettingInputSchema } from "@sam-monorepo/application";
+import { resolveSettingKey, SettingFamily } from "@sam-monorepo/domain";
 import { isCatalogToolName } from "@sam-monorepo/mcp";
-import * as z from "zod";
 
+/** Only a tool of the catalog: the registry of the settings does not know it */
 export const updateMcpToolSetting = createUseCaseAction({
   name: "updateMcpToolSetting",
-  schema: setOwnGrantToolEnabledInputSchema.refine((input) =>
-    isCatalogToolName(input.tool_name),
-  ),
-  useCase: setOwnGrantToolEnabled,
-  parseFormData: (formData) => ({
-    grant_id: formData.get("grantId"),
-    tool_name: formData.get("toolName"),
-    enabled: z.stringbool().parse(formData.get("enabled")),
+  schema: saveSettingInputSchema.refine((input) => {
+    const resolved = resolveSettingKey(input.key);
+
+    return (
+      resolved?.family === SettingFamily.McpTool &&
+      isCatalogToolName(resolved.member)
+    );
   }),
+  useCase: saveSetting,
+  parseFormData: parseSettingFormData,
   success: (t) => t("Common.successfullySaved"),
 });

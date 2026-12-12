@@ -1,4 +1,5 @@
 import { prisma } from "@sam-monorepo/database";
+import { getSettingFamilyKey, SettingFamily } from "@sam-monorepo/domain";
 import { beforeEach, expect, test } from "vitest";
 import {
   createTestActor,
@@ -7,8 +8,11 @@ import {
 } from "../../test/applicationContext.js";
 import { truncateAllTables } from "../../test/database.js";
 import { NotFoundError } from "../errors.js";
+import {
+  saveSetting,
+  saveSettingInputSchema,
+} from "../settings/saveSetting.js";
 import { renameOwnGrant } from "./renameOwnGrant.js";
-import { setOwnGrantToolEnabled } from "./setOwnGrantToolEnabled.js";
 
 let ownerId: string;
 let otherUserId: string;
@@ -50,17 +54,21 @@ test("a grant of a different user and a revoked grant do not exist for the user"
       }),
     ).rejects.toBeInstanceOf(NotFoundError);
     await expect(
-      setOwnGrantToolEnabled(context, createOwnerActor(), {
-        grant_id: grant.id,
-        tool_name: "delete_ship",
-        enabled: false,
-      }),
+      saveSetting(
+        context,
+        createOwnerActor(),
+        saveSettingInputSchema.parse({
+          key: getSettingFamilyKey(SettingFamily.McpTool, "delete_ship"),
+          value: false,
+          oauth_grant_id: grant.id,
+        }),
+      ),
     ).rejects.toBeInstanceOf(NotFoundError);
   }
 
   expect(
     await prisma.oAuthGrant.count({ where: { customName: { not: null } } }),
   ).toBe(0);
-  expect(await prisma.mcpToolSetting.count()).toBe(0);
+  expect(await prisma.setting.count()).toBe(0);
   expect(auditEvents).toEqual([]);
 });

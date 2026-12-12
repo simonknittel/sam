@@ -10,7 +10,3 @@ export {
   setOwnGrantAdminMode,
   setOwnGrantAdminModeInputSchema,
 } from "./setOwnGrantAdminMode.js";
-export {
-  setOwnGrantToolEnabled,
-  setOwnGrantToolEnabledInputSchema,
-} from "./setOwnGrantToolEnabled.js";

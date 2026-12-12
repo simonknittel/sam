@@ -1,5 +1,10 @@
+import { SettingFamily } from "@sam-monorepo/domain";
 import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
+import {
+  getSwitchedOffSettingsWhere,
+  toSwitchedOffMembers,
+} from "../settings/readSettings.js";
 import { getOwnMcpGrantWhere } from "./ownMcpGrant.js";
 
 /**
@@ -55,9 +60,10 @@ export const listOwnGrants = async (
       createdAt: true,
       lastUsedAt: true,
       adminModeEnabledAt: true,
-      toolSettings: {
-        select: { toolName: true },
-        orderBy: { toolName: "asc" },
+      settings: {
+        where: getSwitchedOffSettingsWhere(SettingFamily.McpTool),
+        select: { key: true },
+        orderBy: { key: "asc" },
       },
     },
   });
@@ -73,6 +79,9 @@ export const listOwnGrants = async (
     createdAt: grant.createdAt,
     lastUsedAt: grant.lastUsedAt,
     adminModeEnabledAt: grant.adminModeEnabledAt,
-    disabledToolNames: grant.toolSettings.map((setting) => setting.toolName),
+    disabledToolNames: toSwitchedOffMembers(
+      SettingFamily.McpTool,
+      grant.settings,
+    ),
   }));
 };

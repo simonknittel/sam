@@ -358,7 +358,9 @@ export {
   isSeasonalGreetingDay,
 } from "./seasonal/seasonalCalendar.js";
 export {
+  MAXIMUM_MCP_TOOL_NAME_LENGTH,
   MAXIMUM_SETTING_KEY_LENGTH,
+  MCP_TOOL_NAME_PATTERN,
   SETTINGS,
   SETTING_FAMILIES,
   SettingFamily,

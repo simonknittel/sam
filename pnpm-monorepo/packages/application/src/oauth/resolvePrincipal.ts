@@ -1,6 +1,11 @@
 import { UserRole } from "@sam-monorepo/database/browser";
+import { SettingFamily } from "@sam-monorepo/domain";
 import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
+import {
+  getSwitchedOffSettingsWhere,
+  toSwitchedOffMembers,
+} from "../settings/readSettings.js";
 import { withSpan } from "../withSpan.js";
 import type { VerifiedAccessToken } from "./accessToken.js";
 import { InvalidTokenError } from "./errors.js";
@@ -54,7 +59,10 @@ export const resolvePrincipal = (
         createdAt: true,
         lastUsedAt: true,
         revokedAt: true,
-        toolSettings: { select: { toolName: true } },
+        settings: {
+          where: getSwitchedOffSettingsWhere(SettingFamily.McpTool),
+          select: { key: true },
+        },
       },
     });
 
@@ -104,8 +112,9 @@ export const resolvePrincipal = (
         clientName: grant.clientName,
         createdAt: grant.createdAt,
         adminModeEnabledAt: hasStaleAdminMode ? null : grant.adminModeEnabledAt,
-        disabledToolNames: grant.toolSettings.map(
-          (setting) => setting.toolName,
+        disabledToolNames: toSwitchedOffMembers(
+          SettingFamily.McpTool,
+          grant.settings,
         ),
       },
     };
