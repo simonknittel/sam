@@ -43,20 +43,6 @@ model SilcTransaction {
   @@index([taskCompletionId])
 }
 
-model SilcSetting {
-  key         SilcSettingKey @id
-  /// The conversion rate is a positive whole number (CHECK
-  /// `SilcSetting_value_check`)
-  value       String
-  updatedAt   DateTime?      @updatedAt @db.Timestamptz(3)
-  updatedBy   Citizen?       @relation("updatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
-  updatedById String?
-}
-
-enum SilcSettingKey {
-  AUEC_CONVERSION_RATE
-}
-
 model SilcRoleSalary {
   id         String @id @default(cuid(2))
   roleId     String

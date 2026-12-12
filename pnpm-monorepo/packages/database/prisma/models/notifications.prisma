@@ -1,20 +1,3 @@
-enum NotificationChannel {
-  WEB_PUSH
-}
-
-/// Opt-out model: a row disables the notification type for the citizen on the
-/// channel. Thus a new notification type is enabled for everyone.
-model NotificationSetting {
-  id               String              @id @default(cuid(2))
-  citizenId        String
-  citizen          Citizen             @relation(fields: [citizenId], references: [id], onDelete: Cascade)
-  notificationType String
-  channel          NotificationChannel
-  disabledAt       DateTime            @default(now()) @db.Timestamptz(3)
-
-  @@unique([citizenId, notificationType, channel])
-}
-
 model OnSiteNotification {
   id               String    @id @default(cuid(2))
   citizenId        String

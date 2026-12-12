@@ -390,11 +390,3 @@ model WikiPageCitizenMention {
   @@index([createdById])
   @@index([createdAt], map: "WikiPageCitizenMention_pending_idx", where: { notifiedAt: null, suppressedAt: null })
 }
-
-model WikiSetting {
-  key         String   @id
-  value       Json
-  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
-  updatedById String?
-  updatedBy   Citizen? @relation("updatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
-}

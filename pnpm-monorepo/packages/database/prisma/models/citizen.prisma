@@ -26,8 +26,6 @@ model Citizen {
   createdSilcTransactions                      SilcTransaction[]                    @relation("createdBy")
   updatedSilcTransactions                      SilcTransaction[]                    @relation("updatedBy")
   deletedSilcTransactions                      SilcTransaction[]                    @relation("deletedBy")
-  updatedSilcSettings                          SilcSetting[]                        @relation("updatedBy")
-  updatedIamSettings                           IamSetting[]                         @relation("updatedBy")
   eventManagers                                Event[]                              @relation("eventManagers")
   createdEvents                                Event[]                              @relation("createdEvents")
   deletedEvents                                Event[]                              @relation("deletedEvents")
@@ -62,7 +60,6 @@ model Citizen {
   collectionEndedProfitDistributionCycles      ProfitDistributionCycle[]            @relation("collectionEndedBy")
   payoutStartedProfitDistributionCycles        ProfitDistributionCycle[]            @relation("payoutStartedBy")
   payoutEndedProfitDistributionCycles          ProfitDistributionCycle[]            @relation("payoutEndedBy")
-  notificationSettings                         NotificationSetting[]
   onSiteNotifications                          OnSiteNotification[]
   webPushSubscriptions                         WebPushSubscription[]
   roleAssignments                              RoleAssignment[]                     @relation("citizen")
@@ -92,7 +89,6 @@ model Citizen {
   resolvedWikiPageReports                      WikiPageReport[]                     @relation("resolvedBy")
   createdWikiTags                              WikiTag[]                            @relation("createdBy")
   createdWikiPageTags                          WikiPageTag[]                        @relation("createdBy")
-  updatedWikiSettings                          WikiSetting[]                        @relation("updatedBy")
   wikiPageMentions                             WikiPageCitizenMention[]             @relation("citizen")
   createdWikiPageCitizenMentions               WikiPageCitizenMention[]             @relation("createdBy")
   appFavorites                                 CitizenAppFavorite[]
@@ -103,8 +99,6 @@ model Citizen {
   updatedFlows                                 Flow[]                               @relation("updatedFlows")
   deletedFlows                                 Flow[]                               @relation("deletedFlows")
   createdLogAnalyzerEntries                    LogAnalyzerEntry[]                   @relation("createdLogAnalyzerEntries")
-  seasonalThemeSettings                        SeasonalThemeSetting[]
-  calendarEntryTypeSettings                    CalendarEntryTypeSetting[]
   settings                                     Setting[]                            @relation("settings")
   updatedSettings                              Setting[]                            @relation("updatedBy")
   readMarkers                                  ReadMarker[]
@@ -148,26 +142,23 @@ model Citizen {
 
   /// IANA time zone name, for example "Europe/Berlin". NULL if the citizen did
   /// not set it.
-  timezone                String?
+  timezone               String?
   /// Day of the birthday, 1 to 31. The year is not stored, thus the app
   /// cannot show an age. Set together with `birthdayMonth`, or both are NULL
   /// (CHECK constraints, see the migration database_rules_and_indexes).
-  birthdayDay             Int?
+  birthdayDay            Int?
   /// Month of the birthday, 1 to 12. See `birthdayDay`.
-  birthdayMonth           Int?
+  birthdayMonth          Int?
   /// Time of the last birthday greeting. The greeting job uses it to send
   /// only one greeting for each year.
-  birthdayGreetingSentAt  DateTime? @db.Timestamptz(3)
+  birthdayGreetingSentAt DateTime? @db.Timestamptz(3)
   /// See `birthdayGreetingSentAt`
-  newYearGreetingSentAt   DateTime? @db.Timestamptz(3)
+  newYearGreetingSentAt  DateTime? @db.Timestamptz(3)
   /// Time of the first request with the permission to open the app. The
   /// dashboard shows the welcome banner on that local day, and the welcome
   /// notification goes out at that time. NULL for a citizen who never opened
   /// the app.
-  welcomedAt              DateTime? @db.Timestamptz(3)
-  /// Time at which the citizen switched off the automatic opening of the
-  /// inbox. NULL: the inbox opens by itself (the default).
-  inboxAutoOpenDisabledAt DateTime? @db.Timestamptz(3)
+  welcomedAt             DateTime? @db.Timestamptz(3)
 
   sentReminders SentReminder[]
 
@@ -271,17 +262,4 @@ model RoleAssignmentLevelChange {
   /// See `RoleAssignmentChange`
   @@index([citizenId, createdAt, id])
   @@index([createdAt, id])
-}
-
-/// Opt-out model: a row switches the seasonal event off for the citizen, see
-/// NotificationSetting. The event key is a string, thus a new event needs no
-/// migration.
-model SeasonalThemeSetting {
-  id         String   @id @default(cuid(2))
-  citizenId  String
-  citizen    Citizen  @relation(fields: [citizenId], references: [id], onDelete: Cascade)
-  eventKey   String
-  disabledAt DateTime @default(now()) @db.Timestamptz(3)
-
-  @@unique([citizenId, eventKey])
 }
