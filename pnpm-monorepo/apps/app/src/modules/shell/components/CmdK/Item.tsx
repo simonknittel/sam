@@ -1,11 +1,6 @@
 import { Command } from "cmdk";
 import { useRouter } from "next/navigation";
-import {
-  cloneElement,
-  type Dispatch,
-  type ReactElement,
-  type SetStateAction,
-} from "react";
+import type { Dispatch, ReactElement, SetStateAction } from "react";
 
 interface ItemBaseProps {
   readonly icon?: ReactElement;
@@ -14,6 +9,25 @@ interface ItemBaseProps {
   readonly keywords?: readonly string[];
   readonly section?: string;
 }
+
+interface ItemIconProps {
+  readonly icon?: ReactElement;
+  readonly hideIconPlaceholder: boolean;
+}
+
+/**
+ * A wrapper and not `cloneElement()`: the icons of the apps come from the
+ * server, and the client can get such an element as a lazy reference, which
+ * `cloneElement()` cannot copy.
+ */
+const ItemIcon = ({ icon, hideIconPlaceholder }: ItemIconProps) => {
+  if (icon)
+    return <span className="flex-none text-sm text-neutral-500">{icon}</span>;
+
+  if (hideIconPlaceholder) return null;
+
+  return <div className="size-4" />;
+};
 
 interface LinkItemProps extends ItemBaseProps {
   readonly href: string;
@@ -33,13 +47,6 @@ export const LinkItem = ({
 }: LinkItemProps) => {
   const router = useRouter();
 
-  const _icon = icon
-    ? cloneElement(icon, {
-        // @ts-expect-error cloneElement can't know the icon accepts className
-        className: "text-neutral-500 text-sm",
-      })
-    : null;
-
   return (
     <Command.Item
       keywords={keywords && [...keywords]}
@@ -49,7 +56,7 @@ export const LinkItem = ({
         setSearch("");
       }}
     >
-      {_icon || (!hideIconPlaceholder ? <div className="size-4" /> : null)}
+      <ItemIcon icon={icon} hideIconPlaceholder={hideIconPlaceholder} />
 
       {label}
 
@@ -72,13 +79,6 @@ export const PageItem = ({
   setPages,
   setSearch,
 }: PageItemProps) => {
-  const _icon = icon
-    ? cloneElement(icon, {
-        // @ts-expect-error cloneElement can't know the icon accepts className
-        className: "text-neutral-500 text-sm",
-      })
-    : null;
-
   return (
     <Command.Item
       keywords={keywords && [...keywords]}
@@ -87,7 +87,7 @@ export const PageItem = ({
         setSearch("");
       }}
     >
-      {_icon || (!hideIconPlaceholder ? <div className="size-4" /> : null)}
+      <ItemIcon icon={icon} hideIconPlaceholder={hideIconPlaceholder} />
 
       {label}
 
@@ -108,16 +108,9 @@ export const CommandItem = ({
   section,
   onSelect,
 }: CommandItemProps) => {
-  const _icon = icon
-    ? cloneElement(icon, {
-        // @ts-expect-error cloneElement can't know the icon accepts className
-        className: "text-neutral-500 text-sm",
-      })
-    : null;
-
   return (
     <Command.Item keywords={keywords && [...keywords]} onSelect={onSelect}>
-      {_icon || (!hideIconPlaceholder ? <div className="size-4" /> : null)}
+      <ItemIcon icon={icon} hideIconPlaceholder={hideIconPlaceholder} />
 
       {label}
 
