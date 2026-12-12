@@ -41,8 +41,8 @@ export interface OnboardingStep {
   readonly key: OnboardingStepKey;
   readonly title: string;
   /**
-   * Wrapped in a function (like the changelog entry bodies) so the nodes are
-   * only created when the step renders.
+   * Wrapped in a function so the nodes are only created when the step
+   * renders.
    */
   readonly content: () => ReactNode;
   /** Route the tour navigates to before it shows this step */
