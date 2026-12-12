@@ -7,12 +7,13 @@ import { Select } from "@/modules/common/components/form/Select";
 import { ItemPickerMode } from "@/modules/common/components/ItemPicker/ItemPickerMode";
 import { RolePicker } from "@/modules/roles/components/RolePicker/RolePicker";
 import { SingleRoleBadge } from "@/modules/roles/components/SingleRoleBadge";
-import { EventTemplateAccessType } from "@sam-monorepo/database/browser";
+import type { EventTemplateRoleShare } from "@sam-monorepo/application";
+import { AccessLevel } from "@sam-monorepo/domain";
 import { useId, useState, useTransition, type FormEventHandler } from "react";
 import { FaSave, FaTrash } from "react-icons/fa";
 import { updateEventTemplateRoleAccess } from "../actions/updateEventTemplateRoleAccess";
 
-/** "Kein Zugriff" is the absence of a row, so it needs a value of its own */
+/** "Kein Zugriff" is the absence of a grant, so it needs a value of its own */
 enum AccessChoice {
   None = "none",
   Read = "read",
@@ -30,23 +31,18 @@ interface Entry {
   readonly choice: AccessChoice;
 }
 
-type StoredAccess = readonly {
-  readonly roleId: string;
-  readonly type: EventTemplateAccessType;
-}[];
+type StoredShares = readonly EventTemplateRoleShare[];
 
-const toEntries = (roleAccess: StoredAccess): Entry[] =>
-  roleAccess.map((access) => ({
-    roleId: access.roleId,
+const toEntries = (roleShares: StoredShares): Entry[] =>
+  roleShares.map((share) => ({
+    roleId: share.roleId,
     choice:
-      access.type === EventTemplateAccessType.EDIT
-        ? AccessChoice.Edit
-        : AccessChoice.Read,
+      share.level === AccessLevel.Edit ? AccessChoice.Edit : AccessChoice.Read,
   }));
 
-const signatureOf = (roleAccess: StoredAccess) =>
-  roleAccess
-    .map((access) => `${access.roleId}:${access.type}`)
+const signatureOf = (roleShares: StoredShares) =>
+  roleShares
+    .map((share) => `${share.roleId}:${share.level}`)
     .toSorted()
     .join(",");
 
@@ -57,33 +53,33 @@ interface SelectableRole {
 
 interface Props {
   readonly templateId: string;
-  readonly roleAccess: StoredAccess;
+  readonly roleShares: StoredShares;
   /** Roles the current user may see (`otherRole;read;roleId=…`) */
   readonly selectableRoles: readonly SelectableRole[];
 }
 
 export const EventTemplateRoleAccessEditor = ({
   templateId,
-  roleAccess,
+  roleShares,
   selectableRoles,
 }: Props) => {
   /**
-   * Seeded from the stored rows rather than from the visible roles, so a
+   * Seeded from the stored shares rather than from the visible roles, so a
    * share with a role the current user cannot see stays listed instead of
    * being dropped on the next save.
    */
-  const [entries, setEntries] = useState<Entry[]>(() => toEntries(roleAccess));
+  const [entries, setEntries] = useState<Entry[]>(() => toEntries(roleShares));
 
   /**
-   * A save rewrites every row, so the server comes back with the same shares
+   * A save rewrites every grant, so the server comes back with the same shares
    * in a different order. Adopt its answer, but only when the shares really
    * changed — otherwise a re-render would discard edits in progress.
    */
-  const serverSignature = signatureOf(roleAccess);
+  const serverSignature = signatureOf(roleShares);
   const [renderedSignature, setRenderedSignature] = useState(serverSignature);
   if (renderedSignature !== serverSignature) {
     setRenderedSignature(serverSignature);
-    setEntries(toEntries(roleAccess));
+    setEntries(toEntries(roleShares));
   }
 
   const [isPending, startTransition] = useTransition();
@@ -125,8 +121,8 @@ export const EventTemplateRoleAccessEditor = ({
 
   /**
    * The picker gives the full selection. A new role gets the lowest tier, a
-   * deselected role loses its row. A row of a role that this user cannot see
-   * stays, because the picker keeps it selected.
+   * deselected role loses its share. A share of a role that this user cannot
+   * see stays, because the picker keeps it selected.
    */
   const handleRolesChange = (roleIds: readonly string[]) =>
     setEntries((previous) => [

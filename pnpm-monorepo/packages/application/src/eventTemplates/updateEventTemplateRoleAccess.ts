@@ -1,9 +1,17 @@
-import { EventTemplateAccessType } from "@sam-monorepo/database/browser";
 import {
+  AccessGranteeKind,
+  AccessItemKind,
+  AccessLevel,
   AuditEventType,
   EVENT_MAX_VISIBILITY_ROLES,
+  EVENT_TEMPLATE_ACCESS,
+  findAccessGrantsProblem,
+  mergeAccessGrants,
+  type AccessGrant,
 } from "@sam-monorepo/domain";
 import * as z from "zod";
+import { getAccessGrantsProblemMessage } from "../access/accessErrors.js";
+import { replaceAccessGrantsInTransaction } from "../access/accessGrantWrites.js";
 import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
 import { rethrowRecordNotFound, ValidationError } from "../errors.js";
@@ -32,21 +40,34 @@ export interface UpdateEventTemplateRoleAccessOutput {
   readonly edit_role_ids: string[];
 }
 
+/**
+ * The form shows the View and Edit grants of the roles. The other grants
+ * (citizens, everyone and the Manage grants of the roles) stay.
+ */
+const isShownInRoleForm = ({ grantee, level }: AccessGrant) =>
+  grantee.kind === AccessGranteeKind.Role && level !== AccessLevel.Manage;
+
+const toRoleGrants = (
+  roleIds: readonly string[],
+  level: AccessLevel,
+): AccessGrant[] =>
+  roleIds.map((roleId) => ({
+    grantee: { kind: AccessGranteeKind.Role, roleId },
+    level,
+  }));
+
 export const updateEventTemplateRoleAccess = (
   context: ApplicationContext,
   actor: Actor,
   input: UpdateEventTemplateRoleAccessInput,
 ): Promise<UpdateEventTemplateRoleAccessOutput> =>
   withSpan(context, "updateEventTemplateRoleAccess", async () => {
-    const { template } = await requireShareableEventTemplate(
-      context,
-      actor,
-      input.template_id,
-    );
+    const { template, grants: previousGrants } =
+      await requireShareableEventTemplate(context, actor, input.template_id);
 
     /**
-     * EDIT implies READ, so a role listed in both tiers gets exactly one row
-     * with the higher one.
+     * Edit includes View, so a role listed in both tiers gets exactly one
+     * grant with the higher level
      */
     const editRoleIds = [...new Set(input.edit_role_ids)];
     const editRoleIdSet = new Set(editRoleIds);
@@ -63,38 +84,38 @@ export const updateEventTemplateRoleAccess = (
     if (existingRoleCount !== roleIds.length)
       throw new ValidationError(EventTemplateErrorMessage.UnknownRole);
 
+    /** A kept Manage grant of a role wins over a new grant of the role */
+    const grants = mergeAccessGrants([
+      ...previousGrants.filter((grant) => !isShownInRoleForm(grant)),
+      ...toRoleGrants(readRoleIds, AccessLevel.View),
+      ...toRoleGrants(editRoleIds, AccessLevel.Edit),
+    ]);
+    /** For example more role grants than the kind allows */
+    const problem = findAccessGrantsProblem(EVENT_TEMPLATE_ACCESS, grants);
+    if (problem !== null)
+      throw new ValidationError(getAccessGrantsProblemMessage(problem));
+
     /**
      * The error of the condition on `deletedAt` (see `updateEventTemplate()`)
-     * rolls back the whole batch
+     * rolls back the whole transaction
      */
+    const citizenId = actor.citizen?.id ?? null;
     await rethrowRecordNotFound(
       () =>
-        context.prisma.$transaction([
-          context.prisma.eventTemplateRoleAccess.deleteMany({
-            where: { templateId: template.id },
-          }),
-
-          context.prisma.eventTemplateRoleAccess.createMany({
-            data: [
-              ...readRoleIds.map((roleId) => ({
-                templateId: template.id,
-                roleId,
-                type: EventTemplateAccessType.READ,
-              })),
-              ...editRoleIds.map((roleId) => ({
-                templateId: template.id,
-                roleId,
-                type: EventTemplateAccessType.EDIT,
-              })),
-            ],
-          }),
-
-          context.prisma.eventTemplate.update({
+        context.prisma.$transaction(async (transaction) => {
+          await transaction.eventTemplate.update({
             where: { id: template.id, deletedAt: null },
-            data: { updatedById: actor.citizen?.id ?? null },
+            data: { updatedById: citizenId },
             select: { id: true },
-          }),
-        ]),
+          });
+
+          await replaceAccessGrantsInTransaction(
+            transaction,
+            { kind: AccessItemKind.EventTemplate, id: template.id },
+            grants,
+            citizenId,
+          );
+        }),
       EventTemplateErrorMessage.NotFound,
     );
 

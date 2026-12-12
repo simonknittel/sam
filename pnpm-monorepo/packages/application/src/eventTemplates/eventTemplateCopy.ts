@@ -89,6 +89,8 @@ export const createEventTemplateCopy = async (
           discordPublishLocation: fields.discordPublishLocation,
           createdById: citizenId,
           updatedById: citizenId,
+          ownerId: citizenId,
+          /** The old owner column, for the previous release until the contract migration */
           ownedById: citizenId,
           ...(copiesBriefing
             ? {}

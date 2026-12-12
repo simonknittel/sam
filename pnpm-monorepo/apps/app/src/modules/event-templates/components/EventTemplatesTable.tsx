@@ -41,7 +41,7 @@ export const EventTemplatesTable = async ({ searchParams }: Props) => {
   return (
     <EventTemplatesTableClient
       entries={entries}
-      showOwner={viewer.hasEventManage}
+      showOwner={viewer.hasOverridePermission}
       canCreate={canCreate}
       emptyMessage={
         query

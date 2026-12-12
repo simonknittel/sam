@@ -60,7 +60,7 @@ const EventTemplateDetails = async ({ templateId }: DetailsProps) => {
 
   const { template, permissions } = context;
   const isDeleted = template.deletedAt !== null;
-  const isShared = template.roleAccess.length > 0;
+  const isShared = template.accessGrants.length > 0;
   const isEditable = !isDeleted && permissions.canEdit;
   /** Both actions end in a create the viewer may not be allowed */
   const showsActions = !isDeleted && canCreate;
@@ -132,7 +132,7 @@ const EventTemplateDetails = async ({ templateId }: DetailsProps) => {
       >
         <dl className="flex flex-col gap-3 text-sm">
           <MetadataRow label="Besitzer">
-            <CitizenLink citizen={template.ownedBy} />
+            <CitizenLink citizen={template.owner} />
           </MetadataRow>
 
           <MetadataRow label="Freigabe">

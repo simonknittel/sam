@@ -6,7 +6,7 @@ export enum EventTemplateStatus {
   All = "all",
 }
 
-/** Whether a template is shared with roles at all, not with which ones */
+/** Whether a template has grants at all, not which ones */
 export enum EventTemplateSharing {
   Personal = "personal",
   Shared = "shared",
@@ -36,10 +36,10 @@ export const buildEventTemplateSharingWhere = (
 ): Prisma.EventTemplateWhereInput => {
   switch (sharing) {
     case EventTemplateSharing.Personal:
-      return { roleAccess: { none: {} } };
+      return { accessGrants: { none: {} } };
 
     case EventTemplateSharing.Shared:
-      return { roleAccess: { some: {} } };
+      return { accessGrants: { some: {} } };
 
     case EventTemplateSharing.All:
       return {};

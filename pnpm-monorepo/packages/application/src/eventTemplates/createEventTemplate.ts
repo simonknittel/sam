@@ -54,6 +54,8 @@ export const createEventTemplate = (
         coverImageId: coverImageId ?? null,
         createdById: citizenId,
         updatedById: citizenId,
+        ownerId: citizenId,
+        /** The old owner column, for the previous release until the contract migration */
         ownedById: citizenId,
         wikiPages: {
           create: buildBriefingRootPageSeed(citizenId),

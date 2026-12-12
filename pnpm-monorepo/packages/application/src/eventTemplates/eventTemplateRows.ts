@@ -4,9 +4,11 @@ import type {
   Prisma,
 } from "@sam-monorepo/database/client";
 import {
+  AccessGranteeKind,
+  AccessLevel,
   ACTIVE_CITIZEN_WHERE,
-  resolveEventTemplatePermissions,
-  type ResolvedEventTemplatePermissions,
+  type AccessCapabilities,
+  type AccessGrant,
 } from "@sam-monorepo/domain";
 import type { Actor } from "../actor.js";
 import {
@@ -17,7 +19,9 @@ import type { ApplicationContext } from "../context.js";
 import { TEMPLATE_POSITION_TREE_SELECT } from "../lineup/positionTreeSelect.js";
 import {
   buildVisibleEventTemplatesWhere,
+  EVENT_TEMPLATE_ACCESS_SELECT,
   requireReadableEventTemplate,
+  resolveEventTemplateAccess,
   toEventTemplateViewer,
 } from "./eventTemplateAccess.js";
 import {
@@ -33,7 +37,6 @@ import {
  */
 
 const DETAIL_SELECT = {
-  id: true,
   name: true,
   description: true,
   visibility: true,
@@ -44,15 +47,13 @@ const DETAIL_SELECT = {
   discordPublishLocation: true,
   coverImageId: true,
   visibilityRoles: { select: { roleId: true } },
-  roleAccess: { select: { roleId: true, type: true } },
   createdAt: true,
   createdBy: { select: CITIZEN_REFERENCE_SELECT },
   updatedAt: true,
   updatedBy: { select: CITIZEN_REFERENCE_SELECT },
-  ownedById: true,
-  ownedBy: { select: CITIZEN_REFERENCE_SELECT },
-  deletedAt: true,
+  owner: { select: CITIZEN_REFERENCE_SELECT },
   deletedBy: { select: CITIZEN_REFERENCE_SELECT },
+  ...EVENT_TEMPLATE_ACCESS_SELECT,
 } as const satisfies Prisma.EventTemplateSelect;
 
 export type EventTemplateDetails = Prisma.EventTemplateGetPayload<{
@@ -61,8 +62,33 @@ export type EventTemplateDetails = Prisma.EventTemplateGetPayload<{
 
 export interface EventTemplateDetailsEntry {
   readonly template: EventTemplateDetails;
-  readonly permissions: ResolvedEventTemplatePermissions;
+  readonly permissions: AccessCapabilities;
+  readonly grants: AccessGrant[];
 }
+
+/**
+ * A role share of the sharing editor: a View grant reads and uses, an Edit
+ * grant also edits
+ */
+export interface EventTemplateRoleShare {
+  readonly roleId: string;
+  readonly level: AccessLevel.View | AccessLevel.Edit;
+}
+
+/**
+ * The role grants that the sharing editor shows. The editor has no place for
+ * a Manage grant of a role, thus `updateEventTemplateRoleAccess()` keeps such
+ * grants.
+ */
+export const getEventTemplateRoleShares = (
+  grants: readonly AccessGrant[],
+): EventTemplateRoleShare[] =>
+  grants.flatMap(({ grantee, level }) =>
+    grantee.kind === AccessGranteeKind.Role &&
+    (level === AccessLevel.View || level === AccessLevel.Edit)
+      ? [{ roleId: grantee.roleId, level }]
+      : [],
+  );
 
 export const findEventTemplateDetails = (
   context: ApplicationContext,
@@ -76,29 +102,31 @@ export const findEventTemplateDetails = (
 
 /**
  * The list searches the description but never shows it, so it stays out of the
- * rows that reach the browser
+ * rows that reach the browser. The grants also stay out: the list only shows
+ * whether a template has grants.
  */
 const LIST_SELECT = {
-  id: true,
   name: true,
   visibility: true,
   coverImageId: true,
   createdAt: true,
   updatedAt: true,
-  deletedAt: true,
-  ownedById: true,
-  ownedBy: { select: CITIZEN_REFERENCE_SELECT },
+  owner: { select: CITIZEN_REFERENCE_SELECT },
   updatedBy: { select: CITIZEN_REFERENCE_SELECT },
-  roleAccess: { select: { roleId: true, type: true } },
+  ...EVENT_TEMPLATE_ACCESS_SELECT,
 } as const satisfies Prisma.EventTemplateSelect;
 
-export type EventTemplateListRow = Prisma.EventTemplateGetPayload<{
-  select: typeof LIST_SELECT;
-}>;
+export type EventTemplateListRow = Omit<
+  Prisma.EventTemplateGetPayload<{ select: typeof LIST_SELECT }>,
+  "accessGrants"
+> & {
+  /** The template has grants */
+  readonly isShared: boolean;
+};
 
 export interface EventTemplateListEntry {
   readonly template: EventTemplateListRow;
-  readonly permissions: ResolvedEventTemplatePermissions;
+  readonly permissions: AccessCapabilities;
 }
 
 export interface EventTemplateListFilters {
@@ -126,8 +154,8 @@ export const findEventTemplateListRows = async (
         buildVisibleEventTemplatesWhere(viewer),
         buildEventTemplateStatusWhere(filters.status),
         buildEventTemplateSharingWhere(filters.sharing),
-        viewer.hasEventManage && filters.ownerId
-          ? { ownedById: filters.ownerId }
+        viewer.hasOverridePermission && filters.ownerId
+          ? { ownerId: filters.ownerId }
           : {},
         query
           ? {
@@ -143,14 +171,18 @@ export const findEventTemplateListRows = async (
     orderBy: [{ updatedAt: "desc" }, { name: "asc" }],
   });
 
-  const permissions = resolveEventTemplatePermissions(templates, viewer);
-
   return templates.flatMap((template) => {
-    const templatePermissions = permissions.get(template.id);
+    const permissions = resolveEventTemplateAccess(template, viewer);
+    if (!permissions.canView) return [];
 
-    return templatePermissions
-      ? [{ template, permissions: templatePermissions }]
-      : [];
+    const { accessGrants, ...fields } = template;
+
+    return [
+      {
+        template: { ...fields, isShared: accessGrants.length > 0 },
+        permissions,
+      },
+    ];
   });
 };
 
@@ -160,17 +192,16 @@ export const findEventTemplateOwners = async (
   context: ApplicationContext,
   actor: Actor,
 ): Promise<EventTemplateOwner[]> => {
-  if (!toEventTemplateViewer(actor).hasEventManage) return [];
+  if (!toEventTemplateViewer(actor).hasOverridePermission) return [];
 
   return context.prisma.citizen.findMany({
-    where: { ...ACTIVE_CITIZEN_WHERE, legacyOwnedEventTemplates: { some: {} } },
+    where: { ...ACTIVE_CITIZEN_WHERE, ownedEventTemplates: { some: {} } },
     select: CITIZEN_REFERENCE_SELECT,
     orderBy: { handle: "asc" },
   });
 };
 
 const PICKER_SELECT = {
-  id: true,
   name: true,
   description: true,
   visibility: true,
@@ -180,10 +211,8 @@ const PICKER_SELECT = {
   discordPublishChannelId: true,
   discordPublishLocation: true,
   coverImageId: true,
-  ownedById: true,
-  deletedAt: true,
-  roleAccess: { select: { roleId: true, type: true } },
   visibilityRoles: { select: { roleId: true } },
+  ...EVENT_TEMPLATE_ACCESS_SELECT,
 } as const satisfies Prisma.EventTemplateSelect;
 
 export interface UsableEventTemplateRow {
@@ -218,10 +247,8 @@ export const findUsableEventTemplates = async (
     orderBy: [{ name: "asc" }],
   });
 
-  const permissions = resolveEventTemplatePermissions(templates, viewer);
-
   return templates
-    .filter((template) => permissions.get(template.id)?.canRead === true)
+    .filter((template) => resolveEventTemplateAccess(template, viewer).canView)
     .map((template) => ({
       id: template.id,
       name: template.name,
@@ -239,13 +266,13 @@ export const findUsableEventTemplates = async (
     }));
 };
 
-/** A visible template covers a role-shared editor without `event;create` */
+/** A visible template covers a shared editor without `event;create` */
 export const canAccessEventTemplates = async (
   context: ApplicationContext,
   actor: Actor,
 ): Promise<boolean> => {
   const viewer = toEventTemplateViewer(actor);
-  if (viewer.hasEventManage) return true;
+  if (viewer.hasOverridePermission) return true;
   if (actor.authorize("event", "create")) return true;
 
   const visibleTemplate = await context.prisma.eventTemplate.findFirst({

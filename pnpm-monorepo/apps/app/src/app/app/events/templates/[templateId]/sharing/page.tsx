@@ -5,6 +5,7 @@ import { EventTemplateRoleAccessEditor } from "@/modules/event-templates/compone
 import { TransferEventTemplateOwnership } from "@/modules/event-templates/components/TransferEventTemplateOwnership";
 import { getEventTemplateById } from "@/modules/event-templates/queries/getEventTemplateById";
 import { getVisibleRoles } from "@/modules/roles/utils/getRoles";
+import { getEventTemplateRoleShares } from "@sam-monorepo/application";
 import { AppId } from "@sam-monorepo/domain";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -44,7 +45,7 @@ const EventTemplateSharing = async ({ templateId }: Props) => {
    * 404 and not 403: the absence of the tab and its inaccessibility must look
    * the same
    */
-  if (!context.permissions.canManageShares) notFound();
+  if (!context.permissions.canChangeAccess) notFound();
 
   const { template } = context;
   const isDeleted = template.deletedAt !== null;
@@ -70,7 +71,7 @@ const EventTemplateSharing = async ({ templateId }: Props) => {
 
             <EventTemplateRoleAccessEditor
               templateId={template.id}
-              roleAccess={template.roleAccess}
+              roleShares={getEventTemplateRoleShares(context.grants)}
               selectableRoles={visibleRoles.map((role) => ({
                 id: role.id,
                 name: role.name,
@@ -80,11 +81,11 @@ const EventTemplateSharing = async ({ templateId }: Props) => {
         )}
       </Tile>
 
-      {!isDeleted && (
+      {!isDeleted && context.permissions.canTransferOwner && (
         <Tile heading="Besitz">
           <TransferEventTemplateOwnership
             templateId={template.id}
-            currentOwnerId={template.ownedById}
+            currentOwnerId={template.ownerId}
           />
         </Tile>
       )}

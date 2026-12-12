@@ -1,64 +1,91 @@
 import type { Prisma } from "@sam-monorepo/database/client";
 import {
-  resolveEventTemplatePermissions,
-  type EventTemplateViewer,
-  type ResolvedEventTemplatePermissions,
+  AccessLevel,
+  EVENT_TEMPLATE_ACCESS,
+  resolveAccess,
+  type AccessCapabilities,
+  type AccessGrant,
+  type AccessViewer,
 } from "@sam-monorepo/domain";
+import {
+  ACCESS_GRANT_SELECT,
+  toAccessGrants,
+  type AccessGrantRow,
+} from "../access/accessGrantRows.js";
+import { buildViewerAccessGrantWhere } from "../access/accessGrantWhere.js";
+import { toAccessViewer } from "../access/accessViewer.js";
 import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
 import { ConflictError, ForbiddenError, NotFoundError } from "../errors.js";
 import { EventTemplateErrorMessage } from "./eventTemplateErrors.js";
 
 /**
- * The admin mode is part of `authorize()` and therefore flows into
- * `hasEventManage`, which grants every capability on every template in the
- * resolver
+ * The override permission is `event;manage`, the share permission
+ * `eventTemplateShare;manage`. The admin mode is part of `authorize()`, thus it
+ * gives the override permission.
  */
-export const toEventTemplateViewer = (actor: Actor): EventTemplateViewer => ({
-  citizenId: actor.citizen?.id ?? null,
-  roleIds: actor.roleIds,
-  hasEventManage: actor.authorize("event", "manage"),
-  hasTemplateShareManage: actor.authorize("eventTemplateShare", "manage"),
-});
+export const toEventTemplateViewer = (actor: Actor): AccessViewer =>
+  toAccessViewer(actor, EVENT_TEMPLATE_ACCESS);
 
 /**
- * Matches exactly the templates that `resolveEventTemplatePermissions()` lets
- * the viewer see, also their own soft-deleted ones, which they can restore.
- * Combine it with an `AND` rather than spreading it, so a caller's own `OR`
- * cannot overwrite it.
+ * The database filter of the check `resolveAccess()` with
+ * `EVENT_TEMPLATE_ACCESS`: the templates where the viewer has View. The owner
+ * also sees the own deleted templates, which the owner can restore. Combine
+ * it with an `AND` rather than spreading it, so a caller's own `OR` cannot
+ * overwrite it.
  */
 export const buildVisibleEventTemplatesWhere = (
-  viewer: EventTemplateViewer,
+  viewer: AccessViewer,
 ): Prisma.EventTemplateWhereInput => {
-  if (viewer.hasEventManage) return {};
+  if (viewer.hasOverridePermission) return {};
 
-  const alternatives: Prisma.EventTemplateWhereInput[] = [];
-
-  if (viewer.citizenId) alternatives.push({ ownedById: viewer.citizenId });
-
-  if (viewer.roleIds.size > 0)
-    alternatives.push({
-      deletedAt: null,
-      roleAccess: { some: { roleId: { in: [...viewer.roleIds] } } },
-    });
-
-  /** Prisma reads an empty OR as "matches nothing", which is what we want */
-  return { OR: alternatives };
+  return {
+    OR: [
+      ...(viewer.citizenId ? [{ ownerId: viewer.citizenId }] : []),
+      {
+        deletedAt: null,
+        accessGrants: {
+          some: buildViewerAccessGrantWhere(
+            EVENT_TEMPLATE_ACCESS,
+            viewer,
+            AccessLevel.View,
+          ),
+        },
+      },
+    ],
+  };
 };
 
-const EVENT_TEMPLATE_ACCESS_SELECT = {
+export const EVENT_TEMPLATE_ACCESS_SELECT = {
   id: true,
-  ownedById: true,
+  ownerId: true,
   deletedAt: true,
-  roleAccess: { select: { roleId: true, type: true } },
+  accessGrants: { select: ACCESS_GRANT_SELECT },
 } as const satisfies Prisma.EventTemplateSelect;
 
 type EventTemplateAccessFields = Prisma.EventTemplateGetPayload<{
   select: typeof EVENT_TEMPLATE_ACCESS_SELECT;
 }>;
 
+/** The capabilities of the viewer on one template */
+export const resolveEventTemplateAccess = (
+  template: Pick<EventTemplateAccessFields, "ownerId" | "deletedAt"> & {
+    readonly accessGrants: readonly AccessGrantRow[];
+  },
+  viewer: AccessViewer,
+): AccessCapabilities =>
+  resolveAccess({
+    configuration: EVENT_TEMPLATE_ACCESS,
+    item: {
+      ownerId: template.ownerId,
+      deletedAt: template.deletedAt,
+      grants: toAccessGrants(template.accessGrants),
+    },
+    viewer,
+  });
+
 /**
- * The select of the caller cannot change the fields of the permission resolver
+ * The select of the caller cannot change the fields of the access check
  */
 export type EventTemplateWithAccess<Select extends Prisma.EventTemplateSelect> =
   Omit<
@@ -71,11 +98,13 @@ export interface EventTemplateAccess<
   Select extends Prisma.EventTemplateSelect,
 > {
   readonly template: EventTemplateWithAccess<Select>;
-  readonly permissions: ResolvedEventTemplatePermissions;
+  readonly permissions: AccessCapabilities;
+  /** The grants of the template */
+  readonly grants: AccessGrant[];
 }
 
 /**
- * Null also when the actor may not read the template: deliberately
+ * Null also when the actor may not see the template: deliberately
  * indistinguishable. A soft-deleted template is in the result for the actors
  * who can restore it.
  */
@@ -92,7 +121,7 @@ export const findEventTemplateAccess = async <
   /**
    * Prisma cannot resolve the payload of a generic select, thus the type of
    * the row comes from `EventTemplateWithAccess`. The access fields come
-   * last, thus they always have the shape of the resolver.
+   * last, thus they always have the shape of the check.
    */
   const template = (await context.prisma.eventTemplate.findFirst({
     where: {
@@ -102,22 +131,30 @@ export const findEventTemplateAccess = async <
   })) as EventTemplateWithAccess<Select> | null;
   if (!template) return null;
 
-  const permissions = resolveEventTemplatePermissions([template], viewer).get(
-    template.id,
-  );
-  if (!permissions?.canRead) return null;
+  const grants = toAccessGrants(template.accessGrants);
+  const permissions = resolveAccess({
+    configuration: EVENT_TEMPLATE_ACCESS,
+    item: { ownerId: template.ownerId, deletedAt: template.deletedAt, grants },
+    viewer,
+  });
+  if (!permissions.canView) return null;
 
-  return { template, permissions };
+  return { template, permissions, grants };
 };
 
 interface EventTemplateGuardOptions<Select extends Prisma.EventTemplateSelect> {
   readonly select?: Select;
 }
 
+type EventTemplateCapability = keyof Pick<
+  AccessCapabilities,
+  "canView" | "canEdit" | "canManage" | "canChangeAccess"
+>;
+
 interface EventTemplateRequirement {
   /** Without it, a deleted template gives a ConflictError */
   readonly allowDeleted: boolean;
-  readonly permission: keyof ResolvedEventTemplatePermissions;
+  readonly capability: EventTemplateCapability;
   readonly forbiddenMessage: string;
 }
 
@@ -128,7 +165,7 @@ const requireEventTemplateAccess = async <
   actor: Actor,
   templateId: string,
   select: Select | undefined,
-  { allowDeleted, permission, forbiddenMessage }: EventTemplateRequirement,
+  { allowDeleted, capability, forbiddenMessage }: EventTemplateRequirement,
 ): Promise<EventTemplateAccess<Select>> => {
   const access = await findEventTemplateAccess(
     context,
@@ -142,7 +179,7 @@ const requireEventTemplateAccess = async <
   if (!allowDeleted && access.template.deletedAt !== null)
     throw new ConflictError(EventTemplateErrorMessage.Deleted);
 
-  if (!access.permissions[permission])
+  if (!access.permissions[capability])
     throw new ForbiddenError(forbiddenMessage);
 
   return access;
@@ -169,7 +206,7 @@ export const requireReadableEventTemplate = async <
     select,
     {
       allowDeleted: true,
-      permission: "canRead",
+      capability: "canView",
       forbiddenMessage: "The user cannot read the event template",
     },
   );
@@ -192,7 +229,7 @@ export const requireEditableEventTemplate = <
 ): Promise<EventTemplateAccess<Select>> =>
   requireEventTemplateAccess(context, actor, templateId, select, {
     allowDeleted: false,
-    permission: "canEdit",
+    capability: "canEdit",
     forbiddenMessage: "The user cannot edit the event template",
   });
 
@@ -207,10 +244,14 @@ export const requireManageableEventTemplate = <
 ): Promise<EventTemplateAccess<Select>> =>
   requireEventTemplateAccess(context, actor, templateId, select, {
     allowDeleted: true,
-    permission: "canManage",
+    capability: "canManage",
     forbiddenMessage: "The user cannot manage the event template",
   });
 
+/**
+ * The change of the access: Manage plus `eventTemplateShare;manage`, or
+ * `event;manage`
+ */
 export const requireShareableEventTemplate = <
   const Select extends Prisma.EventTemplateSelect = Record<never, never>,
 >(
@@ -221,6 +262,6 @@ export const requireShareableEventTemplate = <
 ): Promise<EventTemplateAccess<Select>> =>
   requireEventTemplateAccess(context, actor, templateId, select, {
     allowDeleted: false,
-    permission: "canManageShares",
+    capability: "canChangeAccess",
     forbiddenMessage: "The user cannot change the shares of the event template",
   });

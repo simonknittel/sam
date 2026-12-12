@@ -12,13 +12,17 @@ import * as z from "zod";
 import { requireCitizen, requirePermission, type Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
 import { NotFoundError } from "../errors.js";
+import {
+  getEventVisibility,
+  getEventVisibilityRoleIds,
+} from "../events/eventAccessFields.js";
 import { EventErrorMessage } from "../events/eventErrors.js";
 import { eventNameSchema } from "../events/eventInputSchemas.js";
 import {
+  EVENT_MANAGE_GUARD_SELECT,
   requireManageableEvent,
-  VISIBLE_EVENT_MANAGE_GUARD_SELECT,
 } from "../events/eventManageGuard.js";
-import { isAllowedToManageEvent } from "../events/eventManageRules.js";
+import { isEventManager } from "../events/eventMembership.js";
 import { getEventPageUrl } from "../events/eventUrl.js";
 import { idSchema } from "../pagination.js";
 import { COPYABLE_UPLOAD_SELECT } from "../uploads/uploadCopy.js";
@@ -116,7 +120,7 @@ export const createEventTemplateFromEvent = (
         deletedAt: null,
       },
       select: {
-        ...VISIBLE_EVENT_MANAGE_GUARD_SELECT,
+        ...EVENT_MANAGE_GUARD_SELECT,
         name: true,
         description: true,
         coverImage: { select: COPYABLE_UPLOAD_SELECT },
@@ -127,15 +131,9 @@ export const createEventTemplateFromEvent = (
       },
     });
     if (!sourceEvent) throw new NotFoundError(EventErrorMessage.NotFound);
-    requireManageableEvent(
-      context,
-      actor,
-      sourceEvent,
-      isAllowedToManageEvent,
-      {
-        ignoreFreeze: true,
-      },
-    );
+    requireManageableEvent(context, actor, sourceEvent, isEventManager, {
+      ignoreFreeze: true,
+    });
 
     const { template, positionCount, pageCount } =
       await createEventTemplateCopy(
@@ -149,10 +147,9 @@ export const createEventTemplateFromEvent = (
         {
           name: input.name,
           description: sourceEvent.description,
-          visibility: sourceEvent.visibility,
-          visibilityRoleIds: sourceEvent.visibilityRoles.map(
-            (visibilityRole) => visibilityRole.roleId,
-          ),
+          /** The prefill of the visibility comes from the View grants */
+          visibility: getEventVisibility(sourceEvent),
+          visibilityRoleIds: getEventVisibilityRoleIds(sourceEvent),
           participationEnabled: sourceEvent.participationEnabled,
           applicationRequired: sourceEvent.applicationRequired,
           ...toDiscordPublishPrefill(context, sourceEvent),

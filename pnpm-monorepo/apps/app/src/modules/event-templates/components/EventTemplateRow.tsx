@@ -20,7 +20,6 @@ interface Props {
 
 export const EventTemplateRow = ({ entry, showOwner, canCreate }: Props) => {
   const { template, permissions } = entry;
-  const isShared = template.roleAccess.length > 0;
 
   return (
     <TRow className="py-2">
@@ -43,12 +42,12 @@ export const EventTemplateRow = ({ entry, showOwner, canCreate }: Props) => {
 
       {showOwner && (
         <td className="min-w-0 text-sm">
-          <CitizenLink citizen={template.ownedBy} className="truncate" />
+          <CitizenLink citizen={template.owner} className="truncate" />
         </td>
       )}
 
       <td className="min-w-0 text-sm">
-        <SmallBadge value={isShared ? "Geteilt" : "Persönlich"} />
+        <SmallBadge value={template.isShared ? "Geteilt" : "Persönlich"} />
       </td>
 
       <td className="min-w-0 text-sm">
