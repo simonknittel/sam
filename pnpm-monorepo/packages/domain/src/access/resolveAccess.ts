@@ -161,8 +161,8 @@ export interface AccessCapabilitiesInput {
  * The capabilities of a level. The owner and the holders of the override
  * permission have Manage. Only they can transfer the owner, and the managers
  * cannot. Where the kind has a share permission, the owner and the managers
- * also need it to change the access and to transfer the owner; the override
- * holders do not.
+ * also need it to change the access; the override holders do not. The
+ * transfer of the owner does not need it.
  */
 export const toAccessCapabilities = ({
   configuration,
@@ -183,7 +183,7 @@ export const toAccessCapabilities = ({
     canEdit: includesAccessLevel(level, AccessLevel.Edit),
     canManage,
     canChangeAccess: hasOverride || (canManage && hasSharePermission),
-    canTransferOwner: hasOverride || (isOwner && hasSharePermission),
+    canTransferOwner: hasOverride || isOwner,
   };
 };
 

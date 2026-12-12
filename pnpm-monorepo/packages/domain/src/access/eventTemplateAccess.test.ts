@@ -199,7 +199,7 @@ describe("resolve event template access", () => {
     });
   });
 
-  test("the transfer of the owner needs the share permission like the sharing", () => {
+  test("the owner and `event;manage` transfer the owner without the share permission", () => {
     const transfer = (currentViewer: AccessViewer) =>
       resolveAccess({
         configuration: EVENT_TEMPLATE_ACCESS,
@@ -207,10 +207,50 @@ describe("resolve event template access", () => {
         viewer: currentViewer,
       }).canTransferOwner;
 
-    expect(transfer(viewer({ citizenId: OWNER_ID }))).toBe(false);
-    expect(
-      transfer(viewer({ citizenId: OWNER_ID, hasSharePermission: true })),
-    ).toBe(true);
+    expect(transfer(viewer({ citizenId: OWNER_ID }))).toBe(true);
     expect(transfer(viewer({ hasOverridePermission: true }))).toBe(true);
+    expect(transfer(viewer({ hasSharePermission: true }))).toBe(false);
+  });
+
+  test("a Manage grant edits and manages, changes the access only with the share permission and never transfers", () => {
+    const managedTemplate = template({
+      grants: [roleGrant("officer", AccessLevel.Manage)],
+    });
+    const asManager = (hasSharePermission: boolean) =>
+      resolveAccess({
+        configuration: EVENT_TEMPLATE_ACCESS,
+        item: managedTemplate,
+        viewer: viewer({ roleIds: new Set(["officer"]), hasSharePermission }),
+      });
+
+    expect(asManager(false)).toMatchObject({
+      canView: true,
+      canEdit: true,
+      canManage: true,
+      canChangeAccess: false,
+      canTransferOwner: false,
+    });
+    expect(asManager(true)).toMatchObject({
+      canManage: true,
+      canChangeAccess: true,
+      canTransferOwner: false,
+    });
+  });
+
+  test("a deleted template gives nothing to a Manage grant", () => {
+    expect(
+      resolve(
+        template({
+          deletedAt: new Date(),
+          grants: [roleGrant("officer", AccessLevel.Manage)],
+        }),
+        viewer({ roleIds: new Set(["officer"]), hasSharePermission: true }),
+      ),
+    ).toEqual({
+      canView: false,
+      canEdit: false,
+      canManage: false,
+      canChangeAccess: false,
+    });
   });
 });

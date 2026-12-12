@@ -42,9 +42,8 @@ export interface AccessItemKindConfiguration {
    */
   readonly overridePermission: AccessPermission;
   /**
-   * The owner and the managers also need this permission to change the access
-   * and to transfer the owner (the transfer stays with the owner). Null: no
-   * permission is necessary.
+   * The owner and the managers also need this permission to change the
+   * access. Null: Manage is enough.
    */
   readonly sharePermission: AccessPermission | null;
   /** The engine ignores a grant of another level */
@@ -53,30 +52,36 @@ export interface AccessItemKindConfiguration {
   readonly allowedGranteeKinds: readonly AccessGranteeKind[];
   /** The most role grants of one item */
   readonly maximumRoleGrants: number;
+  /** The most citizen grants of one item */
+  readonly maximumCitizenGrants: number;
   readonly deletedItemAccess: DeletedItemAccess;
 }
 
 /** The limit of the role grants of each item kind */
 export const DEFAULT_MAXIMUM_ROLE_GRANTS = 50;
 
+/** The limit of the citizen grants of each item kind */
+export const DEFAULT_MAXIMUM_CITIZEN_GRANTS = 100;
+
 /**
- * The owner and `event;manage` holders manage a template. The grants share
- * it for viewing and using, or for editing. The sharing needs
- * `eventTemplateShare;manage`. A deleted template is only for its owner and
- * the `event;manage` holders, thus a grant cannot keep it alive in other
- * lists or in the create-event picker.
+ * The grants share a template for viewing and using, for editing, or for
+ * managing. The change of the access also needs `eventTemplateShare;manage`.
+ * A deleted template is only for its owner and the `event;manage` holders,
+ * thus a grant cannot keep it alive in other lists or in the create-event
+ * picker.
  */
 export const EVENT_TEMPLATE_ACCESS: AccessItemKindConfiguration = {
   kind: AccessItemKind.EventTemplate,
   overridePermission: { resource: "event", operation: "manage" },
   sharePermission: { resource: "eventTemplateShare", operation: "manage" },
-  allowedLevels: [AccessLevel.View, AccessLevel.Edit],
+  allowedLevels: [AccessLevel.View, AccessLevel.Edit, AccessLevel.Manage],
   allowedGranteeKinds: [
     AccessGranteeKind.Citizen,
     AccessGranteeKind.Role,
     AccessGranteeKind.Everyone,
   ],
   maximumRoleGrants: DEFAULT_MAXIMUM_ROLE_GRANTS,
+  maximumCitizenGrants: DEFAULT_MAXIMUM_CITIZEN_GRANTS,
   deletedItemAccess: DeletedItemAccess.OwnerAndOverride,
 };
 
@@ -95,6 +100,7 @@ export const WIKI_PAGE_ACCESS: AccessItemKindConfiguration = {
     AccessGranteeKind.Everyone,
   ],
   maximumRoleGrants: DEFAULT_MAXIMUM_ROLE_GRANTS,
+  maximumCitizenGrants: DEFAULT_MAXIMUM_CITIZEN_GRANTS,
   deletedItemAccess: DeletedItemAccess.Unchanged,
 };
 
@@ -118,6 +124,7 @@ export const BRIEFING_PAGE_ACCESS: AccessItemKindConfiguration = {
     AccessGranteeKind.Position,
   ],
   maximumRoleGrants: DEFAULT_MAXIMUM_ROLE_GRANTS,
+  maximumCitizenGrants: DEFAULT_MAXIMUM_CITIZEN_GRANTS,
   deletedItemAccess: DeletedItemAccess.Unchanged,
 };
 
@@ -140,6 +147,7 @@ export const EVENT_ACCESS: AccessItemKindConfiguration = {
     AccessGranteeKind.Everyone,
   ],
   maximumRoleGrants: DEFAULT_MAXIMUM_ROLE_GRANTS,
+  maximumCitizenGrants: DEFAULT_MAXIMUM_CITIZEN_GRANTS,
   deletedItemAccess: DeletedItemAccess.Nobody,
 };
 
@@ -157,6 +165,7 @@ export const TASK_ACCESS: AccessItemKindConfiguration = {
   allowedLevels: [AccessLevel.Manage],
   allowedGranteeKinds: [AccessGranteeKind.Citizen, AccessGranteeKind.Role],
   maximumRoleGrants: DEFAULT_MAXIMUM_ROLE_GRANTS,
+  maximumCitizenGrants: DEFAULT_MAXIMUM_CITIZEN_GRANTS,
   deletedItemAccess: DeletedItemAccess.Nobody,
 };
 

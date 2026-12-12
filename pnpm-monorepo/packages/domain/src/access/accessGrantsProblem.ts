@@ -10,6 +10,7 @@ export enum AccessGrantsProblem {
   /** Each grantee has one grant: a higher level includes the lower ones */
   DuplicateGrantee = "duplicate_grantee",
   TooManyRoleGrants = "too_many_role_grants",
+  TooManyCitizenGrants = "too_many_citizen_grants",
 }
 
 /**
@@ -23,6 +24,7 @@ export const findAccessGrantsProblem = (
 ): AccessGrantsProblem | null => {
   const granteeKeys = new Set<string>();
   let roleGrantCount = 0;
+  let citizenGrantCount = 0;
 
   for (const { grantee, level } of grants) {
     if (!configuration.allowedLevels.includes(level))
@@ -40,10 +42,13 @@ export const findAccessGrantsProblem = (
     granteeKeys.add(granteeKey);
 
     if (grantee.kind === AccessGranteeKind.Role) roleGrantCount++;
+    if (grantee.kind === AccessGranteeKind.Citizen) citizenGrantCount++;
   }
 
   if (roleGrantCount > configuration.maximumRoleGrants)
     return AccessGrantsProblem.TooManyRoleGrants;
+  if (citizenGrantCount > configuration.maximumCitizenGrants)
+    return AccessGrantsProblem.TooManyCitizenGrants;
 
   return null;
 };

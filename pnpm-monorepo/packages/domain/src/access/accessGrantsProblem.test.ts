@@ -7,7 +7,7 @@ import {
 } from "./accessGrantsProblem.js";
 import {
   BRIEFING_PAGE_ACCESS,
-  EVENT_TEMPLATE_ACCESS,
+  EVENT_ACCESS,
   TASK_ACCESS,
   WIKI_PAGE_ACCESS,
 } from "./accessItemKind.js";
@@ -37,8 +37,8 @@ describe("find access grants problem", () => {
 
   test("refuses a level or a grantee kind that the kind does not allow", () => {
     expect(
-      findAccessGrantsProblem(EVENT_TEMPLATE_ACCESS, [
-        roleGrant("member", AccessLevel.Manage),
+      findAccessGrantsProblem(EVENT_ACCESS, [
+        roleGrant("member", AccessLevel.Edit),
       ]),
     ).toBe(AccessGrantsProblem.LevelNotAllowed);
     expect(
@@ -89,6 +89,21 @@ describe("find access grants problem", () => {
     );
     expect(findAccessGrantsProblem(WIKI_PAGE_ACCESS, grants)).toBe(
       AccessGrantsProblem.TooManyRoleGrants,
+    );
+  });
+
+  test("refuses more citizen grants than the limit of the kind", () => {
+    const grants = Array.from({ length: 101 }, (_, index): AccessGrant => ({
+      grantee: {
+        kind: AccessGranteeKind.Citizen,
+        citizenId: `citizen-${index}`,
+      },
+      level: AccessLevel.Manage,
+    }));
+
+    expect(findAccessGrantsProblem(TASK_ACCESS, grants.slice(1))).toBe(null);
+    expect(findAccessGrantsProblem(TASK_ACCESS, grants)).toBe(
+      AccessGrantsProblem.TooManyCitizenGrants,
     );
   });
 });

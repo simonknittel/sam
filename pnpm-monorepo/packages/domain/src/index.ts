@@ -12,6 +12,7 @@ export {
 export {
   AccessItemKind,
   BRIEFING_PAGE_ACCESS,
+  DEFAULT_MAXIMUM_CITIZEN_GRANTS,
   DEFAULT_MAXIMUM_ROLE_GRANTS,
   DeletedItemAccess,
   EVENT_ACCESS,
