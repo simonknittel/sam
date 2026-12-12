@@ -103,7 +103,7 @@ test("an admin setting needs its permission, keeps one row and removes it for th
   );
 });
 
-test("an admin setting refuses an id of a row that does not exist", async () => {
+test("an admin setting refuses an id of a row that does not exist, and a read drops the id of a deleted row", async () => {
   const { context, auditEvents } = createTestApplicationContext();
   const actor = await createCitizenActor(["role;manage"]);
   const role = await prisma.role.create({ data: { name: "Human Resources" } });
@@ -137,6 +137,17 @@ test("an admin setting refuses an id of a row that does not exist", async () => 
       }),
     ),
   ).toEqual([{ key: SettingKey.HumanResourcesRoleIds, value: [role.id] }]);
+
+  await prisma.role.delete({ where: { id: role.id } });
+  expect(
+    await findSettings(
+      context,
+      actor,
+      findSettingsInputSchema.parse({
+        keys: [SettingKey.HumanResourcesRoleIds],
+      }),
+    ),
+  ).toEqual([{ key: SettingKey.HumanResourcesRoleIds, value: [] }]);
 });
 
 test("the switches of a citizen keep a row only for a switched-off option", async () => {

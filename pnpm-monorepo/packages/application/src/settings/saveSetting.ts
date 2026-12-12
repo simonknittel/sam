@@ -77,7 +77,7 @@ export const saveSetting = (
       SettingAccess.Write,
     );
     await requireSettingReferences(
-      context,
+      context.prisma,
       resolvedKey.definition,
       input.value,
     );

@@ -15,6 +15,7 @@ import {
   resolveKnownSettingKey,
   settingKeySchema,
 } from "./settingInput.js";
+import { dropMissingSettingReferences } from "./settingReferences.js";
 
 export const findSettingsInputSchema = z.object({
   /** Keys of one scope */
@@ -30,8 +31,9 @@ export interface SettingOutput {
 }
 
 /**
- * The values of the settings of one owner, or their defaults. See
- * `resolveSettingOwner()` for the checks.
+ * The values of the settings of one owner, or their defaults, without the ids
+ * of rows that do not exist any more. See `resolveSettingOwner()` for the
+ * checks.
  */
 export const findSettings = (
   context: ApplicationContext,
@@ -52,10 +54,16 @@ export const findSettings = (
       ? await readSettingValues(context.prisma, owner, input.keys)
       : new Map<string, SettingValue>();
 
-    return resolvedKeys.map(({ key, definition }) => ({
-      key,
-      value: values.get(key) ?? definition.defaultValue,
-    }));
+    return Promise.all(
+      resolvedKeys.map(async ({ key, definition }) => ({
+        key,
+        value: await dropMissingSettingReferences(
+          context.prisma,
+          definition,
+          values.get(key) ?? definition.defaultValue,
+        ),
+      })),
+    );
   });
 
 export interface FindSettingInput<Key extends SettingKey> {

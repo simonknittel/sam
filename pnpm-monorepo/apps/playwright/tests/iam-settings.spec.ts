@@ -1,6 +1,11 @@
 import { SettingKey } from "@sam-monorepo/domain";
 import { expectAuditEvents } from "../fixtures/audit";
-import { assignRole, createCitizen, createRole } from "../fixtures/factories";
+import {
+  assignRole,
+  createCitizen,
+  createRole,
+  setHumanResourcesRoles,
+} from "../fixtures/factories";
 import {
   clickUntilVisible,
   pickRoles,
@@ -109,6 +114,36 @@ test("the Human Resources roles are selected on the IAM settings page and their 
     "hr-leitung",
     "hr-voll",
   ]);
+});
+
+test("a deleted role leaves the Human Resources roles, and the tile still saves", async ({
+  page,
+  prisma,
+  signIn,
+}) => {
+  const admin = await createCitizen(prisma, {
+    handle: "iam-admin",
+    permissionStrings: ["role;manage", "otherRole;read;roleId=*"],
+  });
+  const keptRole = await createRole(prisma, { name: "Human Resources" });
+  const deletedRole = await createRole(prisma, {
+    name: "Alte Personalabteilung",
+  });
+  await setHumanResourcesRoles(prisma, [keptRole.id, deletedRole.id]);
+  await prisma.role.delete({ where: { id: deletedRole.id } });
+
+  await signIn(admin.user);
+  await page.goto("/app/iam/settings");
+  await waitForAppShellHydration(page);
+
+  const settingTile = sectionByHeading(page, "Human Resources");
+  await expect(rolePickerChips(settingTile)).toHaveText(["Human Resources"]);
+  await settingTile.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByText(SAVED_TEXT)).toBeVisible();
+
+  await expect
+    .poll(() => findAdminSettingValue(prisma, SettingKey.HumanResourcesRoleIds))
+    .toEqual([keptRole.id]);
 });
 
 test("without Human Resources roles the clearance page shows plain text", async ({

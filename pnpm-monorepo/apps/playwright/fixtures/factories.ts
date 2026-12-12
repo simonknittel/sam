@@ -461,6 +461,11 @@ export const setWikiFeaturedPages = (
 export const setWikiDashboardPage = (prisma: PrismaClient, pageId: string) =>
   setAdminSetting(prisma, SettingKey.WikiDashboardPageId, pageId);
 
+export const setHumanResourcesRoles = (
+  prisma: PrismaClient,
+  roleIds: readonly string[],
+) => setAdminSetting(prisma, SettingKey.HumanResourcesRoleIds, [...roleIds]);
+
 interface CreateSilcTransactionOptions {
   readonly receiverId: string;
   readonly value: number;
