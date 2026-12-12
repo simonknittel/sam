@@ -12,6 +12,7 @@ export enum CalendarEntryType {
   ProfitDistribution = "profit_distribution",
   PenaltyExpiry = "penalty_expiry",
   Seasonal = "seasonal",
+  GamePatch = "game_patch",
 }
 
 /**

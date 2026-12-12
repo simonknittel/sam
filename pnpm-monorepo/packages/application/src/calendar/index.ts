@@ -3,6 +3,7 @@ export {
   type BirthdayCalendarEntry,
   type CalendarEntry,
   type EventCalendarEntry,
+  type GamePatchCalendarEntry,
   type PenaltyExpiryCalendarEntry,
   type ProfitDistributionCalendarEntry,
   type SeasonalCalendarEntry,

@@ -2,6 +2,7 @@ import { CalendarEntryType } from "@sam-monorepo/domain";
 import { birthdayEntryCollector } from "./birthdayEntries.js";
 import type { CalendarEntry, CalendarEntryCollector } from "./calendarEntry.js";
 import { eventEntryCollector } from "./eventEntries.js";
+import { gamePatchEntryCollector } from "./gamePatchEntries.js";
 import { penaltyExpiryEntryCollector } from "./penaltyExpiryEntries.js";
 import { profitDistributionEntryCollector } from "./profitDistributionEntries.js";
 import { seasonalEntryCollector } from "./seasonalEntries.js";
@@ -23,4 +24,5 @@ export const CALENDAR_ENTRY_COLLECTORS: Record<
   [CalendarEntryType.ProfitDistribution]: profitDistributionEntryCollector,
   [CalendarEntryType.PenaltyExpiry]: penaltyExpiryEntryCollector,
   [CalendarEntryType.Seasonal]: seasonalEntryCollector,
+  [CalendarEntryType.GamePatch]: gamePatchEntryCollector,
 };

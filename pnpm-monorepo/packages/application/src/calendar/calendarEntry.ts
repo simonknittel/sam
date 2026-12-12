@@ -73,6 +73,14 @@ export interface SeasonalCalendarEntry extends CalendarEntryBase {
   readonly event: SeasonalEventKey;
 }
 
+export interface GamePatchCalendarEntry extends CalendarEntryBase {
+  readonly type: CalendarEntryType.GamePatch;
+  /** Example: 4.10.3 */
+  readonly version: string;
+  readonly name: string | null;
+  readonly isWipe: boolean;
+}
+
 export type CalendarEntry =
   | EventCalendarEntry
   | BirthdayCalendarEntry
@@ -80,7 +88,8 @@ export type CalendarEntry =
   | SilcSalaryCalendarEntry
   | ProfitDistributionCalendarEntry
   | PenaltyExpiryCalendarEntry
-  | SeasonalCalendarEntry;
+  | SeasonalCalendarEntry
+  | GamePatchCalendarEntry;
 
 export interface CalendarQuery {
   readonly range: LocalDateRange;

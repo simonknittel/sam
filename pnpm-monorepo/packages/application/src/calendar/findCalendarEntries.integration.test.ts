@@ -261,7 +261,7 @@ describe("findCalendarEntries", () => {
     ]);
   });
 
-  test("an actor without permissions and without a citizen sees only the seasonal entries", async () => {
+  test("an actor without permissions and without a citizen sees only the seasonal entries and the game patches", async () => {
     const actor = createTestActor({ userId: "guest-user" });
     await createCitizenWithPermissions("birthday", [LOGIN_PERMISSION], [], {
       birthdayDay: 24,
@@ -275,6 +275,26 @@ describe("findCalendarEntries", () => {
         ...eventAccessData({ ownerId: null }),
       },
     });
+    const [firstPatch, wipePatch] = await prisma.gamePatch.createManyAndReturn({
+      data: [
+        // 00:30 on the first day of the range in Europe/Berlin
+        {
+          version: "4.5.0",
+          releasedAt: new Date("2026-12-19T23:30:00.000Z"),
+        },
+        {
+          version: "4.6.0",
+          name: "Neujahr",
+          releasedAt: new Date("2026-12-31T16:00:00.000Z"),
+          isWipe: true,
+        },
+        // 00:30 on the day after the range in Europe/Berlin
+        {
+          version: "4.7.0",
+          releasedAt: new Date("2027-01-05T23:30:00.000Z"),
+        },
+      ],
+    });
     const { context } = createTestApplicationContext({ now: NOW });
 
     const entries = await findCalendarEntries(context, actor, {
@@ -285,11 +305,23 @@ describe("findCalendarEntries", () => {
     });
 
     expect(toKeys(entries)).toEqual([
+      `game_patch:${firstPatch!.id}`,
       "seasonal:christmas:2026-12-24",
       "seasonal:christmas:2026-12-25",
       "seasonal:christmas:2026-12-26",
+      `game_patch:${wipePatch!.id}`,
       "seasonal:new-year:2027-01-01",
     ]);
+    expect(
+      entries.find((entry) => entry.key === `game_patch:${wipePatch!.id}`),
+    ).toMatchObject({
+      date: { year: 2026, month: 12, day: 31 },
+      time: new Date("2026-12-31T16:00:00.000Z"),
+      href: null,
+      version: "4.6.0",
+      name: "Neujahr",
+      isWipe: true,
+    });
   });
 
   test("the upcoming list holds what did not finish and the past list holds the rest", async () => {
