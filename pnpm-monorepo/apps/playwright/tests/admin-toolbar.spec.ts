@@ -1,4 +1,9 @@
 import type { Page } from "@playwright/test";
+import {
+  getSettingFamilyKey,
+  SeasonalEventKey,
+  SettingFamily,
+} from "@sam-monorepo/domain";
 import { createCitizen, createUserWithoutCitizen } from "../fixtures/factories";
 import {
   clickUntilVisible,
@@ -209,8 +214,15 @@ test("the seasonal theme tool works while the admin assumes a user who switched 
     admin: true,
   });
   const target = await createCitizen(prisma, { handle: "themenmuffel" });
-  await prisma.seasonalThemeSetting.create({
-    data: { citizenId: target.entity.id, eventKey: "halloween" },
+  await prisma.setting.create({
+    data: {
+      citizenId: target.entity.id,
+      key: getSettingFamilyKey(
+        SettingFamily.SeasonalTheme,
+        SeasonalEventKey.Halloween,
+      ),
+      value: false,
+    },
   });
 
   await signIn(admin.user);

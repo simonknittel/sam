@@ -3,10 +3,15 @@ import {
   getLocalDate,
   isSeasonalGreetingDay,
   ORGANIZATION_TIMEZONE,
-  SeasonalEventKey,
+  SettingFamily,
   type LocalDate,
+  type SeasonalEventKey,
 } from "@sam-monorepo/domain";
 import type { ApplicationContext } from "../context.js";
+import {
+  getSwitchedOffSettingsWhere,
+  toSwitchedOffMembers,
+} from "../settings/readSettings.js";
 
 export interface FindSeasonalThemeInput {
   /** Null for a viewer without a citizen, for example the login page */
@@ -24,7 +29,7 @@ export interface SeasonalThemeResult {
 
 interface ViewerCitizen {
   readonly timezone: string | null;
-  readonly switchedOffEventKeys: readonly string[];
+  readonly switchedOffEventKeys: readonly SeasonalEventKey[];
 }
 
 const VIEWER_WITHOUT_CITIZEN: ViewerCitizen = {
@@ -45,11 +50,9 @@ const readViewerCitizen = async (
       where: { id: citizenId },
       select: {
         timezone: true,
-        seasonalThemeSettings: {
-          // The event key is a free string in the database, thus the
-          // query keeps the rows of the known events only.
-          where: { eventKey: { in: Object.values(SeasonalEventKey) } },
-          select: { eventKey: true },
+        settings: {
+          where: getSwitchedOffSettingsWhere(SettingFamily.SeasonalTheme),
+          select: { key: true },
         },
       },
     });
@@ -57,8 +60,9 @@ const readViewerCitizen = async (
 
     return {
       timezone: citizen.timezone,
-      switchedOffEventKeys: citizen.seasonalThemeSettings.map(
-        (setting) => setting.eventKey,
+      switchedOffEventKeys: toSwitchedOffMembers(
+        SettingFamily.SeasonalTheme,
+        citizen.settings,
       ),
     };
   } catch (error) {

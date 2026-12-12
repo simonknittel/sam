@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import type { PrismaClient } from "@sam-monorepo/database/client";
+import { SettingFamily } from "@sam-monorepo/domain";
 import { expectAuditEvents } from "../fixtures/audit";
 import { createCitizen, createUserWithoutCitizen } from "../fixtures/factories";
 import {
@@ -16,6 +17,7 @@ import {
   isServerActionRequest,
   recordServerActions,
 } from "../fixtures/server-actions";
+import { findSwitchedOffMembers } from "../fixtures/settings";
 import { expect, test } from "../fixtures/test";
 
 const HALLOWEEN_DATE = "2026-10-15";
@@ -40,20 +42,22 @@ const SEASONAL_EVENT_SWITCHES = [
   },
 ] as const;
 
+/** The checkbox has the setting key as its name: a dash becomes an underscore */
 const eventCheckbox = (page: Page, eventKey: string) =>
-  page.locator(`input[name="${eventKey}"]`);
+  page.locator(
+    `input[name="${SettingFamily.SeasonalTheme}.${eventKey.replaceAll("-", "_")}"]`,
+  );
 
 const toggleEvent = (page: Page, eventKey: string) =>
   toggleLabel(page, eventCheckbox(page, eventKey)).click();
 
+/** The event keys have no underscore, thus the segments map back to them */
 const switchedOffEvents = (prisma: PrismaClient, citizenId: string) =>
-  prisma.seasonalThemeSetting
-    .findMany({
-      where: { citizenId },
-      select: { eventKey: true },
-      orderBy: { eventKey: "asc" },
-    })
-    .then((settings) => settings.map((setting) => setting.eventKey));
+  findSwitchedOffMembers(prisma, SettingFamily.SeasonalTheme, {
+    citizenId,
+  }).then((segments) =>
+    segments.map((segment) => segment.replaceAll("_", "-")),
+  );
 
 test("the appearance page offers a switch for every seasonal event, switching the active event off strips its theme, and switching it on restores it", async ({
   page,
@@ -119,12 +123,11 @@ test("the appearance page offers a switch for every seasonal event, switching th
   await expect(eventCheckbox(page, "halloween")).toBeChecked();
   await expect(eventCheckbox(page, "new-year")).toBeChecked();
 
-  const settings = await prisma.seasonalThemeSetting.findMany({
-    where: { citizenId: citizen.entity.id },
-  });
-  expect(settings.map((setting) => setting.eventKey)).toEqual(["christmas"]);
+  expect(await switchedOffEvents(prisma, citizen.entity.id)).toEqual([
+    "christmas",
+  ]);
 
-  await expectAuditEvents(prisma, ["SEASONAL_THEME_SETTINGS_UPDATED"]);
+  await expectAuditEvents(prisma, ["SETTING_UPDATED"]);
 });
 
 test("a switch toggled while the save of another switch runs is saved too", async ({

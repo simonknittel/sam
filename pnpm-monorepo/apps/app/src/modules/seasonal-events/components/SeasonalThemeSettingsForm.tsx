@@ -2,18 +2,19 @@
 
 import { ActionErrorNote } from "@/modules/actions/components/ActionErrorNote";
 import { useAction } from "@/modules/actions/utils/useAction";
-import { YesNoCheckbox } from "@/modules/common/components/form/YesNoCheckbox";
+import { saveSettingSwitches } from "@/modules/settings/actions/saveSettingSwitches";
+import { SettingSwitch } from "@/modules/settings/components/SettingSwitch";
 import type { SeasonalEventKey } from "@sam-monorepo/domain";
 import clsx from "clsx";
 import { debounce } from "lodash";
 import { startTransition, useEffect, useId, type FormEvent } from "react";
-import { updateMySeasonalThemeSettings } from "../actions/updateMySeasonalThemeSettings";
 
 /** Milliseconds. The same duration as in the notification settings. */
 const SAVE_DEBOUNCE_DURATION = 1000;
 
 export interface SeasonalThemeSettingRow {
   readonly eventKey: SeasonalEventKey;
+  readonly settingKey: string;
   readonly title: string;
   readonly dateRangeLabel: string;
   readonly enabled: boolean;
@@ -25,7 +26,7 @@ interface Props {
 }
 
 export const SeasonalThemeSettingsForm = ({ className, rows }: Props) => {
-  const { state, formAction } = useAction(updateMySeasonalThemeSettings, {
+  const { state, formAction } = useAction(saveSettingSwitches, {
     errorToast: false,
   });
 
@@ -77,7 +78,7 @@ const SeasonalThemeSettingField = ({ row }: SeasonalThemeSettingFieldProps) => {
         <p className="text-sm text-neutral-500">{row.dateRangeLabel}</p>
       </div>
 
-      <YesNoCheckbox
+      <SettingSwitch
         /**
          * The key carries the stored state: a render with new data from the
          * server mounts the switch again, thus the stored state wins over the
@@ -85,8 +86,7 @@ const SeasonalThemeSettingField = ({ row }: SeasonalThemeSettingFieldProps) => {
          */
         key={`${row.eventKey}:${String(row.enabled)}`}
         id={inputId}
-        name={row.eventKey}
-        value="true"
+        settingKey={row.settingKey}
         defaultChecked={row.enabled}
         hideLabel
         className="flex-none"
