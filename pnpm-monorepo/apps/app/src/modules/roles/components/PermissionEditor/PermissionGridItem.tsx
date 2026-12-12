@@ -3,6 +3,7 @@
 import YesNoCheckbox from "@/modules/common/components/form/YesNoCheckbox";
 import { Tooltip } from "@/modules/common/components/Tooltip";
 import type { PermissionEditorPermission } from "@sam-monorepo/domain";
+import clsx from "clsx";
 import { FaInfoCircle } from "react-icons/fa";
 import { usePermissionsContext } from "../PermissionsContext";
 
@@ -20,7 +21,13 @@ export const PermissionGridItem = ({ permission }: Props) => {
 
         {permission.description && (
           <Tooltip triggerChildren={<FaInfoCircle />}>
-            {permission.description}
+            <span
+              className={clsx({
+                "text-yellow-300": permission.isDescriptionWarning,
+              })}
+            >
+              {permission.description}
+            </span>
           </Tooltip>
         )}
       </div>

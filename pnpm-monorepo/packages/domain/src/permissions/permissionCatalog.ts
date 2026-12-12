@@ -14,6 +14,8 @@ export interface CatalogPermission {
   readonly shortLabel?: string;
   /** German. The role page shows it next to the checkbox. */
   readonly description?: string;
+  /** The role page shows the description in a warning colour */
+  readonly isDescriptionWarning?: boolean;
   /** The group also gives the tab of the permission editor */
   readonly group: PermissionGroup;
 }
@@ -136,7 +138,7 @@ export const PERMISSION_CATALOG: readonly CatalogPermission[] = [
   {
     section: "Citizen",
     title: "Discord ID lesen",
-    shortLabel: "Lesen",
+    shortLabel: "Einsehen",
     permissionString: "discord-id;read",
     group: PermissionGroup.DiscordId,
   },
@@ -164,7 +166,7 @@ export const PERMISSION_CATALOG: readonly CatalogPermission[] = [
   {
     section: "Citizen",
     title: "TeamSpeak ID lesen",
-    shortLabel: "Lesen",
+    shortLabel: "Einsehen",
     permissionString: "teamspeak-id;read",
     group: PermissionGroup.TeamspeakId,
   },
@@ -199,6 +201,7 @@ export const PERMISSION_CATALOG: readonly CatalogPermission[] = [
   {
     section: "Documents",
     title: "Alliance Manifest",
+    shortLabel: "Alliance",
     permissionString: "documentAlliance;read",
     group: PermissionGroup.Documents,
   },
@@ -247,6 +250,7 @@ export const PERMISSION_CATALOG: readonly CatalogPermission[] = [
   {
     section: "Documents",
     title: "Hands on Deck",
+    shortLabel: "Hands On Deck",
     permissionString: "documentHandsOnDeck;read",
     group: PermissionGroup.Documents,
   },
@@ -259,12 +263,14 @@ export const PERMISSION_CATALOG: readonly CatalogPermission[] = [
   {
     section: "Documents",
     title: "Boots on the Ground",
+    shortLabel: "Boots On The Ground",
     permissionString: "documentBootsOnTheGround;read",
     group: PermissionGroup.Documents,
   },
   {
     section: "Documents",
     title: "Captain on the Bridge",
+    shortLabel: "Captain On The Bridge",
     permissionString: "documentCaptainOnTheBridge;read",
     group: PermissionGroup.Documents,
   },
@@ -283,6 +289,7 @@ export const PERMISSION_CATALOG: readonly CatalogPermission[] = [
   {
     section: "Documents",
     title: "Interdict & Disable",
+    shortLabel: "Interdict and Disable",
     permissionString: "documentInterdictAndDisable;read",
     group: PermissionGroup.Documents,
   },
@@ -295,6 +302,7 @@ export const PERMISSION_CATALOG: readonly CatalogPermission[] = [
   {
     section: "Documents",
     title: "Tech & Tactic",
+    shortLabel: "Tech and Tactic",
     permissionString: "documentTechAndTactic;read",
     group: PermissionGroup.Documents,
   },
@@ -307,6 +315,7 @@ export const PERMISSION_CATALOG: readonly CatalogPermission[] = [
   {
     section: "Documents",
     title: "Lead the Pack",
+    shortLabel: "Lead The Pack",
     permissionString: "documentLeadThePack;read",
     group: PermissionGroup.Documents,
   },
@@ -337,6 +346,7 @@ export const PERMISSION_CATALOG: readonly CatalogPermission[] = [
   {
     section: "Documents",
     title: "Trade & Transport",
+    shortLabel: "Trade And Transport",
     permissionString: "documentTradeAndTransport;read",
     group: PermissionGroup.Documents,
   },
@@ -349,6 +359,7 @@ export const PERMISSION_CATALOG: readonly CatalogPermission[] = [
   {
     section: "Documents",
     title: "Black Marketeer",
+    shortLabel: "Marketeer",
     permissionString: "documentMarketeer;read",
     group: PermissionGroup.Documents,
   },
@@ -515,6 +526,7 @@ export const PERMISSION_CATALOG: readonly CatalogPermission[] = [
   {
     section: "SILC",
     title: "Eigenen Kontostand lesen",
+    shortLabel: "Eigenen Kontostand einsehen",
     permissionString: "silcBalanceOfCurrentCitizen;read",
     description:
       "Citizen mit dieser Berechtigung können ihren eigenen SILC-Kontostand einsehen.",
@@ -523,6 +535,7 @@ export const PERMISSION_CATALOG: readonly CatalogPermission[] = [
   {
     section: "SILC",
     title: "Alle Kontostände lesen",
+    shortLabel: "Alle Kontostände einsehen",
     permissionString: "silcBalanceOfOtherCitizen;read",
     description:
       "Citizen mit dieser Berechtigung können die SILC-Kontostände aller Citizen einsehen.",
@@ -531,6 +544,7 @@ export const PERMISSION_CATALOG: readonly CatalogPermission[] = [
   {
     section: "SILC",
     title: "SINcome lesen",
+    shortLabel: "SINcome einsehen",
     permissionString: "profitDistributionCycle;read",
     description: "Citizen mit dieser Berechtigung können die SINcome einsehen.",
     group: PermissionGroup.Silc,
@@ -546,6 +560,7 @@ export const PERMISSION_CATALOG: readonly CatalogPermission[] = [
   {
     section: "SILC",
     title: "Eigene Transaktionen lesen",
+    shortLabel: "Eigene Transaktionen einsehen",
     permissionString: "silcTransactionOfCurrentCitizen;read",
     description:
       "Citizen mit dieser Berechtigung können die SILC-Transaktionen zum eigenen Konto einsehen.",
@@ -554,6 +569,7 @@ export const PERMISSION_CATALOG: readonly CatalogPermission[] = [
   {
     section: "SILC",
     title: "Alle Transaktionen lesen",
+    shortLabel: "Alle Transaktionen einsehen",
     permissionString: "silcTransactionOfOtherCitizen;read",
     description:
       "Citizen mit dieser Berechtigung können die SILC-Transaktionen aller Citizen einsehen.",
@@ -578,6 +594,7 @@ export const PERMISSION_CATALOG: readonly CatalogPermission[] = [
   {
     section: "SILC",
     title: "Einstellungen verwalten",
+    shortLabel: "Einstellungen bearbeiten",
     permissionString: "silcSetting;manage",
     description:
       "Citizen mit dieser Berechtigung können SILC-Einstellungen bearbeiten.",
@@ -587,7 +604,7 @@ export const PERMISSION_CATALOG: readonly CatalogPermission[] = [
   {
     section: "Strafpunkte",
     title: "Alle Strafpunkte lesen",
-    shortLabel: "Alle lesen",
+    shortLabel: "Lesen",
     permissionString: "penaltyEntry;read",
     description:
       "Citizen mit dieser Berechtigung können Strafpunkte von anderen Citizen lesen.",
@@ -614,7 +631,6 @@ export const PERMISSION_CATALOG: readonly CatalogPermission[] = [
   {
     section: "Strafpunkte",
     title: "Eigene Strafpunkte lesen",
-    shortLabel: "Eigene lesen",
     permissionString: "ownPenaltyEntry;read",
     description:
       "Citizen mit dieser Berechtigung können ihre eigenen Strafpunkte lesen.",
@@ -669,6 +685,7 @@ export const PERMISSION_CATALOG: readonly CatalogPermission[] = [
   {
     section: "Tasks",
     title: "Verwalten",
+    shortLabel: "Tasks verwalten",
     permissionString: "task;manage",
     description:
       "Citizen mit dieser Berechtigung können alle Arten von Tasks einsehen, erstellen und bearbeiten.",
@@ -737,6 +754,7 @@ export const PERMISSION_CATALOG: readonly CatalogPermission[] = [
     permissionString: "systemLog;read",
     description:
       "⚠️ Benutzer mit dieser Berechtigung können vertrauliche Informationen und personenbezogene Daten (PII) einsehen. Diese Berechtigung sollte nur einem sehr begrenzten Personenkreis gewährt werden.",
+    isDescriptionWarning: true,
     group: PermissionGroup.Other,
   },
   {

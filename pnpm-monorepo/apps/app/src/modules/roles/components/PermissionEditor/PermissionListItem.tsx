@@ -2,6 +2,7 @@
 
 import YesNoCheckbox from "@/modules/common/components/form/YesNoCheckbox";
 import type { PermissionEditorPermission } from "@sam-monorepo/domain";
+import clsx from "clsx";
 import { usePermissionsContext } from "../PermissionsContext";
 
 interface Props {
@@ -17,7 +18,14 @@ export const PermissionListItem = ({ permission }: Props) => {
         <p className="font-bold">{permission.label}</p>
 
         {permission.description && (
-          <p className="text-sm text-neutral-400">{permission.description}</p>
+          <p
+            className={clsx("text-sm", {
+              "text-neutral-400": !permission.isDescriptionWarning,
+              "text-yellow-500": permission.isDescriptionWarning,
+            })}
+          >
+            {permission.description}
+          </p>
         )}
       </div>
 

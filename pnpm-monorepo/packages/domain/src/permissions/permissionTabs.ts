@@ -165,12 +165,12 @@ export const PERMISSION_GROUPS: Readonly<
   },
   [PermissionGroup.TaskRead]: {
     tab: PermissionTab.Tasks,
-    title: "Lesen",
+    title: "Task lesen",
     layout: PermissionGroupLayout.List,
   },
   [PermissionGroup.TaskCreate]: {
     tab: PermissionTab.Tasks,
-    title: "Erstellen",
+    title: "Task erstellen",
     layout: PermissionGroupLayout.List,
   },
   [PermissionGroup.TaskManage]: {
