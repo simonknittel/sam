@@ -1,4 +1,10 @@
-import { prisma, TaskRewardType, TaskVisibility } from "@sam-monorepo/database";
+import {
+  AccessGrantGranteeKind,
+  AccessGrantLevel,
+  prisma,
+  TaskRewardType,
+  TaskVisibility,
+} from "@sam-monorepo/database";
 import { beforeEach, describe, expect, test } from "vitest";
 import {
   createTestApplicationContext,
@@ -61,6 +67,41 @@ describe("findTaskCompletedRecipients", () => {
       repeatable: 3,
       recipients: [{ citizenId: owner.id }],
     });
+  });
+
+  test("notifies the owner and the managers of the task, but not the holders of task;manage", async () => {
+    const managerRole = await prisma.role.create({ data: { name: "Leitung" } });
+    const [owner, roleManager, worker] = await Promise.all(
+      ["owner", "role-manager", "worker"].map((handle) =>
+        createCitizenWithPermissions(
+          handle,
+          RECEIVER_PERMISSION_STRINGS,
+          handle === "role-manager" ? [managerRole.id] : [],
+        ),
+      ),
+    );
+    await createCitizenWithPermissions("task-manager", [
+      ...RECEIVER_PERMISSION_STRINGS,
+      "task;manage",
+    ]);
+    const task = await createCompletedTask(owner!.id, worker!.id);
+    await prisma.accessGrant.create({
+      data: {
+        taskId: task.id,
+        granteeKind: AccessGrantGranteeKind.role,
+        granteeRoleId: managerRole.id,
+        level: AccessGrantLevel.manage,
+      },
+    });
+    const { context } = createTestApplicationContext();
+
+    const result = await findTaskCompletedRecipients(context, {
+      taskId: task.id,
+    });
+
+    expect(
+      result?.recipients.map((recipient) => recipient.citizenId).toSorted(),
+    ).toEqual([owner!.id, roleManager!.id].toSorted());
   });
 
   test("notifies nobody when the owner completed the own task", async () => {

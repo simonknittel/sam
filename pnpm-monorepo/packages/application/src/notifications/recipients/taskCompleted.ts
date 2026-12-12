@@ -1,6 +1,9 @@
 import type { ApplicationContext } from "../../context.js";
 import type { Recipient } from "./recipient.js";
-import { findTaskReceivers } from "./taskRecipients.js";
+import {
+  findTaskManagerReceivers,
+  TASK_MANAGER_RECEIVER_SELECT,
+} from "./taskRecipients.js";
 
 export interface FindTaskCompletedRecipientsInput {
   readonly taskId: string;
@@ -37,7 +40,12 @@ export const findTaskCompletedRecipients = async (
       createdById: true,
       createdBy: { select: { handle: true } },
       task: {
-        select: { id: true, title: true, ownerId: true, repeatable: true },
+        select: {
+          id: true,
+          title: true,
+          repeatable: true,
+          ...TASK_MANAGER_RECEIVER_SELECT,
+        },
       },
     },
     orderBy: { createdAt: "desc" },
@@ -52,11 +60,7 @@ export const findTaskCompletedRecipients = async (
         createdAt: { lte: completion.createdAt },
       },
     }),
-    findTaskReceivers(
-      context,
-      [completion.task.ownerId],
-      completion.createdById,
-    ),
+    findTaskManagerReceivers(context, completion.task, completion.createdById),
   ]);
 
   return {

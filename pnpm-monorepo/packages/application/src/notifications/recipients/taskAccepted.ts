@@ -1,6 +1,9 @@
 import type { ApplicationContext } from "../../context.js";
 import type { Recipient } from "./recipient.js";
-import { findTaskReceivers } from "./taskRecipients.js";
+import {
+  findTaskManagerReceivers,
+  TASK_MANAGER_RECEIVER_SELECT,
+} from "./taskRecipients.js";
 
 export interface FindTaskAcceptedRecipientsInput {
   readonly taskId: string;
@@ -34,8 +37,7 @@ export const findTaskAcceptedRecipients = async (
         select: {
           id: true,
           title: true,
-          ownerId: true,
-          deletedAt: true,
+          ...TASK_MANAGER_RECEIVER_SELECT,
         },
       },
     },
@@ -45,9 +47,9 @@ export const findTaskAcceptedRecipients = async (
   return {
     task: { id: assignment.task.id, title: assignment.task.title },
     citizenHandle: assignment.citizen.handle,
-    recipients: await findTaskReceivers(
+    recipients: await findTaskManagerReceivers(
       context,
-      [assignment.task.ownerId],
+      assignment.task,
       input.citizenId,
     ),
   };

@@ -1,4 +1,10 @@
-import { prisma, TaskRewardType, TaskVisibility } from "@sam-monorepo/database";
+import {
+  AccessGrantGranteeKind,
+  AccessGrantLevel,
+  prisma,
+  TaskRewardType,
+  TaskVisibility,
+} from "@sam-monorepo/database";
 import { beforeEach, describe, expect, test } from "vitest";
 import { createTestApplicationContext } from "../../../test/applicationContext.js";
 import { createCitizenWithPermissions } from "../../../test/citizensWithPermissions.js";
@@ -48,6 +54,58 @@ describe("findTaskAcceptedRecipients", () => {
       citizenHandle: "worker",
       recipients: [{ citizenId: owner.id }],
     });
+  });
+
+  test("notifies the owner and the managers, but not the holders of task;manage and not the citizen who accepted it", async () => {
+    const managerRole = await prisma.role.create({ data: { name: "Leitung" } });
+    const [owner, citizenManager, roleManager, managingWorker] =
+      await Promise.all(
+        ["owner", "citizen-manager", "role-manager", "managing-worker"].map(
+          (handle) =>
+            createCitizenWithPermissions(
+              handle,
+              RECEIVER_PERMISSION_STRINGS,
+              handle === "role-manager" ? [managerRole.id] : [],
+            ),
+        ),
+      );
+    await createCitizenWithPermissions("task-manager", [
+      ...RECEIVER_PERMISSION_STRINGS,
+      "task;manage",
+    ]);
+    const task = await createPublicTask(owner!.id, [managingWorker!.id]);
+    await prisma.accessGrant.createMany({
+      data: [
+        {
+          taskId: task.id,
+          granteeKind: AccessGrantGranteeKind.citizen,
+          granteeCitizenId: citizenManager!.id,
+          level: AccessGrantLevel.manage,
+        },
+        {
+          taskId: task.id,
+          granteeKind: AccessGrantGranteeKind.citizen,
+          granteeCitizenId: managingWorker!.id,
+          level: AccessGrantLevel.manage,
+        },
+        {
+          taskId: task.id,
+          granteeKind: AccessGrantGranteeKind.role,
+          granteeRoleId: managerRole.id,
+          level: AccessGrantLevel.manage,
+        },
+      ],
+    });
+    const { context } = createTestApplicationContext();
+
+    const result = await findTaskAcceptedRecipients(context, {
+      taskId: task.id,
+      citizenId: managingWorker!.id,
+    });
+
+    expect(
+      result?.recipients.map((recipient) => recipient.citizenId).toSorted(),
+    ).toEqual([owner!.id, citizenManager!.id, roleManager!.id].toSorted());
   });
 
   test("notifies nobody when the owner accepted the own task", async () => {
