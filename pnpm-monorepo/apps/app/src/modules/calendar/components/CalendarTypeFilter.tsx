@@ -2,11 +2,11 @@
 
 import { ActionErrorNote } from "@/modules/actions/components/ActionErrorNote";
 import { useAction } from "@/modules/actions/utils/useAction";
-import { YesNoCheckbox } from "@/modules/common/components/form/YesNoCheckbox";
+import { saveSettingSwitches } from "@/modules/settings/actions/saveSettingSwitches";
+import { SettingSwitch } from "@/modules/settings/components/SettingSwitch";
 import type { CalendarEntryTypeSetting } from "@sam-monorepo/application";
 import clsx from "clsx";
 import { startTransition, useId, type FormEvent } from "react";
-import { updateMyCalendarEntryTypeSettings } from "../actions/updateMyCalendarEntryTypeSettings";
 import { CALENDAR_ENTRY_TYPE_LABELS } from "../utils/calendarEntryTypeLabels";
 import { CalendarEntryTypeIcon } from "./CalendarEntryTypeIcon";
 
@@ -22,7 +22,7 @@ interface Props {
  * to the dashboard tile and to the other devices.
  */
 export const CalendarTypeFilter = ({ className, settings, canSave }: Props) => {
-  const { state, formAction } = useAction(updateMyCalendarEntryTypeSettings, {
+  const { state, formAction } = useAction(saveSettingSwitches, {
     errorToast: false,
   });
 
@@ -88,12 +88,11 @@ const CalendarTypeField = ({ setting, disabled }: CalendarTypeFieldProps) => {
         {CALENDAR_ENTRY_TYPE_LABELS[setting.type]}
       </label>
 
-      <YesNoCheckbox
+      <SettingSwitch
         /** See `SeasonalThemeSettingsForm` */
         key={`${setting.type}:${String(setting.enabled)}`}
         id={inputId}
-        name={setting.type}
-        value="true"
+        settingKey={setting.key}
         defaultChecked={setting.enabled}
         disabled={disabled}
         hideLabel

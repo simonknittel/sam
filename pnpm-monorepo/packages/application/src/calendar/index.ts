@@ -18,9 +18,3 @@ export {
   findOwnCalendarEntryTypeSettings,
   type CalendarEntryTypeSetting,
 } from "./findOwnCalendarEntryTypeSettings.js";
-export {
-  updateCalendarEntryTypeSettings,
-  updateCalendarEntryTypeSettingsInputSchema,
-  type UpdateCalendarEntryTypeSettingsInput,
-  type UpdateCalendarEntryTypeSettingsOutput,
-} from "./updateCalendarEntryTypeSettings.js";

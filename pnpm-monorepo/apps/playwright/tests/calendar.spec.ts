@@ -5,6 +5,7 @@ import {
   TaskRewardType,
   TaskVisibility,
 } from "@sam-monorepo/database/client";
+import { SettingFamily } from "@sam-monorepo/domain";
 import { expectAuditEvents } from "../fixtures/audit";
 import {
   createAppEvent,
@@ -21,6 +22,7 @@ import {
   toggleLabel,
   waitForAppShellHydration,
 } from "../fixtures/interactions";
+import { findSwitchedOffMembers } from "../fixtures/settings";
 import { expect, test } from "../fixtures/test";
 
 const CALENDAR_PAGE = "/app/calendar";
@@ -31,7 +33,7 @@ const birthdayRow = (scope: Page | Locator, handle: string) =>
   scope.getByRole("article").filter({ hasText: `Geburtstag von ${handle}` });
 
 const typeCheckbox = (page: Page, type: string) =>
-  page.locator(`input[name="${type}"]`);
+  page.locator(`input[name="${SettingFamily.CalendarEntryType}.${type}"]`);
 
 const monthDayFromToday = (days: number) => {
   const parts = new Intl.DateTimeFormat("en-US", {
@@ -254,10 +256,11 @@ test("a citizen switches a type off, and it stays off in the list and the tile u
   ).toBeVisible();
   await expect(filteredBirthdayRow).toHaveCount(0);
 
-  const settings = await prisma.calendarEntryTypeSetting.findMany({
-    where: { citizenId: viewer.entity.id },
-  });
-  expect(settings.map((setting) => setting.entryType)).toEqual(["birthday"]);
+  expect(
+    await findSwitchedOffMembers(prisma, SettingFamily.CalendarEntryType, {
+      citizenId: viewer.entity.id,
+    }),
+  ).toEqual(["birthday"]);
 
   await page.goto(CALENDAR_PAGE);
   await expect(typeCheckbox(page, "birthday")).not.toBeChecked();
@@ -266,11 +269,11 @@ test("a citizen switches a type off, and it stays off in the list and the tile u
   await expect(page.getByText(SAVED_TEXT)).toBeVisible();
   await expect(filteredBirthdayRow).toBeVisible();
   expect(
-    await prisma.calendarEntryTypeSetting.count({
+    await prisma.setting.count({
       where: { citizenId: viewer.entity.id },
     }),
   ).toBe(0);
-  await expectAuditEvents(prisma, ["CALENDAR_ENTRY_TYPE_SETTINGS_UPDATED"]);
+  await expectAuditEvents(prisma, ["SETTING_UPDATED"]);
 });
 
 test("the list shows each day of a page of 14 days, and the past starts today", async ({

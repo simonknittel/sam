@@ -1,8 +1,8 @@
 /**
- * The kinds of the entries of the calendar. The app stores the value as the
- * entry type of an opt-out row (`CalendarEntryTypeSetting`), thus a value
- * must never change. A changed value would turn every stored opt-out into
- * the opt-out of an unknown type.
+ * The kinds of the entries of the calendar. The value is the last segment of
+ * the key of the switch of a type (`SettingFamily.CalendarEntryType`), thus a
+ * value must never change. A changed value would turn every stored opt-out
+ * into the opt-out of an unknown type.
  */
 export enum CalendarEntryType {
   Event = "event",
