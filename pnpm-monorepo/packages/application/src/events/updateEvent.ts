@@ -7,6 +7,7 @@ import {
   AccessItemKind,
   AuditEventType,
   EventApplicationAnswer,
+  getAccessManagers,
   mapEventVisibilityToGrants,
   type AuditEventInput,
 } from "@sam-monorepo/domain";
@@ -254,15 +255,22 @@ export const updateEvent = (
       ? toEventVisibility(input.visibility)
       : previousVisibility;
     const previousRoleIds = getEventVisibilityRoleIds(event);
-    const visibilityRoleIds = changesDetails
-      ? await resolveVisibilityRoleIds(
-          context,
-          actor,
-          visibility,
-          input.visibility_role_ids ?? previousRoleIds,
-          previousRoleIds,
-        )
-      : previousRoleIds;
+    /**
+     * Only a change of the visibility checks it: a restricted event can have
+     * a manager role as the only role that sees it
+     */
+    const visibilityRoleIds =
+      input.visibility !== undefined || input.visibility_role_ids !== undefined
+        ? await resolveVisibilityRoleIds(
+            context,
+            actor,
+            visibility,
+            input.visibility_role_ids ?? previousRoleIds,
+            previousRoleIds,
+            getAccessManagers(toAccessGrants(event.accessGrants)).roleIds
+              .length > 0,
+          )
+        : previousRoleIds;
 
     const name = input.name ?? event.name;
     const description =
