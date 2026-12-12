@@ -104,6 +104,8 @@ model Citizen {
   createdLogAnalyzerEntries                    LogAnalyzerEntry[]                   @relation("createdLogAnalyzerEntries")
   seasonalThemeSettings                        SeasonalThemeSetting[]
   calendarEntryTypeSettings                    CalendarEntryTypeSetting[]
+  settings                                     Setting[]                            @relation("settings")
+  updatedSettings                              Setting[]                            @relation("updatedBy")
   readMarkers                                  ReadMarker[]
   createdManualNotifications                   ManualNotification[]                 @relation("createdManualNotifications")
   receivedManualNotifications                  ManualNotificationCitizen[]          @relation("receivedManualNotifications")

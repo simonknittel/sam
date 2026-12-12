@@ -1,4 +1,4 @@
-import { CursorDirection } from "@sam-monorepo/domain";
+import { CursorDirection, RECORD_ID_PATTERN } from "@sam-monorepo/domain";
 import * as z from "zod";
 import { ValidationError } from "./errors.js";
 
@@ -25,15 +25,10 @@ export const cursorSchema = z
   .max(MAXIMUM_CURSOR_LENGTH)
   .describe("The next_cursor of the previous result.");
 
-/**
- * The id of a row: `cuid()` (25 characters) or `cuid(2)` (at most 32
- * characters). Both have only lowercase letters and digits, thus one pattern
- * accepts both. Rows that a migration made with `gen_random_uuid()` have a
- * UUID, which this pattern refuses (see `flowIdSchema`).
- */
+/** See `RECORD_ID_PATTERN` and `flowIdSchema` */
 export const idSchema = z
   .string()
-  .regex(/^[a-z0-9]{1,32}$/)
+  .regex(RECORD_ID_PATTERN)
   .describe("An id from an earlier result.");
 
 export enum UnknownCursorBehavior {

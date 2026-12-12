@@ -78,6 +78,7 @@ model OAuthGrant {
   authorizationCodes           OAuthAuthorizationCode[]
   refreshTokens                OAuthRefreshToken[]
   toolSettings                 McpToolSetting[]
+  settings                     Setting[]
   /// The runtimes of the Remote Control Program that connected with a token
   /// of this grant (the desktop companion)
   remoteControlProgramRuntimes RemoteControlProgramRuntime[]

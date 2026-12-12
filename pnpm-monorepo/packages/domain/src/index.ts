@@ -320,6 +320,7 @@ export {
   type ReadAuditEventType,
 } from "./readAuditEventTypes.js";
 export { ReadMarkerSubject } from "./readMarkers/ReadMarkerSubject.js";
+export { RECORD_ID_PATTERN } from "./recordId.js";
 export * from "./remoteControlProgram/accessChangedEvent.js";
 export * from "./remoteControlProgram/catalog.js";
 export * from "./remoteControlProgram/connectionTokenAnswer.js";
@@ -356,6 +357,35 @@ export {
   getNextSeasonalThemeStart,
   isSeasonalGreetingDay,
 } from "./seasonal/seasonalCalendar.js";
+export {
+  MAXIMUM_SETTING_KEY_LENGTH,
+  SETTINGS,
+  SETTING_FAMILIES,
+  SettingFamily,
+  SettingKey,
+  getSettingFamilyKey,
+  getSettingTilesOfApp,
+  isSameSettingValue,
+  parseSettingValue,
+  resolveSettingKey,
+  type ResolvedSettingKey,
+  type SettingFamilyMemberTypes,
+  type SettingFamilyValueOf,
+  type SettingTileField,
+  type SettingTileOfApp,
+  type SettingValueOf,
+} from "./settings/settingRegistry.js";
+export {
+  SettingInputType,
+  SettingReference,
+  SettingScope,
+  type SettingDefinition,
+  type SettingFamilyDefinition,
+  type SettingFamilyMembers,
+  type SettingInput,
+  type SettingPermission,
+  type SettingValue,
+} from "./settings/settingTypes.js";
 export { bookBalancesToZero } from "./silc/bookBalancesToZero.js";
 export {
   createSilcTransactionsInTransaction,
@@ -475,7 +505,9 @@ export {
 } from "./wiki/wikiSearch.js";
 export {
   MAXIMUM_WIKI_FEATURED_PAGES,
+  MAXIMUM_WIKI_IFRAME_ALLOWLIST_ENTRIES,
   WIKI_HOSTNAME_PATTERN,
+  WIKI_PAGE_LINK_TEXTS,
   WikiPageLinkKey,
   getWikiPageLinkSettingKey,
 } from "./wiki/wikiSettings.js";

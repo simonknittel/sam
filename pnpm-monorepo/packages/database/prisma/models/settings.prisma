@@ -1,0 +1,29 @@
+/// One setting of the registry in the domain package (`SETTINGS` and
+/// `SETTING_FAMILIES`). The owner columns give the scope: none for an admin
+/// setting, `citizenId` for a personal setting and `oauthGrantId` for a
+/// setting of a connected AI client. At most one owner column (CHECK
+/// `Setting_owner_check`). No row means the default of the key, thus the
+/// personal on/off switches have a row only when they are switched off.
+///
+/// One row for each key and owner: the migration makes the unique index with
+/// `NULLS NOT DISTINCT`, thus an admin setting exists only once. Prisma cannot
+/// express it, and the Prisma client accepts no null in the compound unique
+/// input, thus the writes use `ON CONFLICT`.
+model Setting {
+  id           String      @id @default(cuid(2))
+  key          String
+  /// Parse it with the schema of its key (`parseSettingValue()`)
+  value        Json
+  citizenId    String?
+  citizen      Citizen?    @relation("settings", fields: [citizenId], references: [id], onDelete: Cascade)
+  oauthGrantId String?
+  oauthGrant   OAuthGrant? @relation(fields: [oauthGrantId], references: [id], onDelete: Cascade)
+  createdAt    DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime    @updatedAt @db.Timestamptz(3)
+  updatedById  String?
+  updatedBy    Citizen?    @relation("updatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@unique([key, citizenId, oauthGrantId])
+  @@index([citizenId])
+  @@index([oauthGrantId])
+}
