@@ -23,7 +23,8 @@ interface Props {
    */
   readonly isRedacted?: boolean;
   readonly title: string;
-  readonly tags?: string[];
+  /** The kind and the apps of the entry */
+  readonly labels?: readonly string[];
   readonly children: ReactNode;
 }
 
@@ -33,7 +34,7 @@ export const DayItemContainer = ({
   isUnseenOnServer,
   isRedacted = false,
   title,
-  tags,
+  labels,
   children,
 }: Props) => {
   const { retainedHighlightKeys, observeEntry, dismissHighlight } =
@@ -86,10 +87,10 @@ export const DayItemContainer = ({
         )}
       </div>
 
-      {tags && tags.length > 0 && (
+      {labels && labels.length > 0 && (
         <div className="mt-1 flex flex-wrap gap-1">
-          {tags.map((tag) => (
-            <SmallBadge key={tag} value={tag} />
+          {labels.map((label) => (
+            <SmallBadge key={label} value={label} />
           ))}
         </div>
       )}

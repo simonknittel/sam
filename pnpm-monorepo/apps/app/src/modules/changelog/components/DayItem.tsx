@@ -1,28 +1,34 @@
 import { requireAuthenticationPage } from "@/modules/auth/server";
+import { APP_NAMES } from "@sam-monorepo/domain";
 import type { ChangelogEntry } from "../types";
+import { ChangelogEntryText } from "./ChangelogEntryText";
 import { DayItemContainer } from "./DayItemContainer";
 import { RedactedDayItemContent } from "./RedactedDayItemContent";
 
 interface Props {
   readonly entry: ChangelogEntry;
   readonly isUnseen?: boolean;
+  /** See `ChangelogEntryText` */
+  readonly hasFirstImageOfPage?: boolean;
 }
 
-export const DayItem = async ({ entry, isUnseen = false }: Props) => {
-  const isTracked = entry.isTracked === true;
-
-  if (entry.requiresAuth) {
+export const DayItem = async ({
+  entry,
+  isUnseen = false,
+  hasFirstImageOfPage = false,
+}: Props) => {
+  if (entry.requiresPermission) {
     const authentication = await requireAuthenticationPage();
     const authorized = await authentication.authorize(
-      entry.requiresAuth.resource,
-      entry.requiresAuth.action,
+      entry.requiresPermission.resource,
+      entry.requiresPermission.action,
     );
 
     if (!authorized)
       return (
         <DayItemContainer
           entryKey={entry.key}
-          isTracked={isTracked}
+          isTracked={entry.isTracked}
           isUnseenOnServer={isUnseen}
           isRedacted
           title="Lorem ipsum"
@@ -35,12 +41,15 @@ export const DayItem = async ({ entry, isUnseen = false }: Props) => {
   return (
     <DayItemContainer
       entryKey={entry.key}
-      isTracked={isTracked}
+      isTracked={entry.isTracked}
       isUnseenOnServer={isUnseen}
       title={entry.title}
-      tags={entry.tags}
+      labels={[entry.kind, ...entry.apps.map((appId) => APP_NAMES[appId])]}
     >
-      {entry.body()}
+      <ChangelogEntryText
+        entry={entry}
+        hasFirstImageOfPage={hasFirstImageOfPage}
+      />
     </DayItemContainer>
   );
 };

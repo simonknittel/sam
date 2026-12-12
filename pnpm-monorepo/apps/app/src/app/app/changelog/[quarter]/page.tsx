@@ -22,6 +22,11 @@ export default async function Page({
     quarterEntries.map((entry) => entry.key),
   );
 
+  /** The entries are in the order of the page, the newest first */
+  const keyOfFirstImage = quarterEntries.find(
+    (entry) => entry.images.length > 0,
+  )?.key;
+
   const grouped = Map.groupBy(quarterEntries, (entry) => entry.date);
   const dates = [...grouped.keys()].toSorted(
     (a, b) => new Date(b).getTime() - new Date(a).getTime(),
@@ -48,6 +53,7 @@ export default async function Page({
                 key={entry.key}
                 entry={entry}
                 isUnseen={unseenKeys.has(entry.key)}
+                hasFirstImageOfPage={entry.key === keyOfFirstImage}
               />
             ))}
           </Day>
