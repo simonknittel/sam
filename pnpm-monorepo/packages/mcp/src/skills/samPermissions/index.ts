@@ -74,7 +74,7 @@ A role tag (Tag) groups roles, for example "Führung". A tag has a name, an opti
 
 ## Catalog
 
-[references/catalog.md](references/catalog.md) lists all permissions of the role page with their German titles and descriptions. Read it when the user asks what a permission does or which permission an action needs. When you show a permission to the user, give its German title, because the role page shows this title.
+[references/catalog.md](references/catalog.md) lists all permissions of the role page with their German titles, their descriptions and their places on the role page. Read it when the user asks what a permission does or which permission an action needs. When you show a permission to the user, give its German title, because the permission matrix shows this title. When the user must find the checkbox on the role page, also give its place (tab, group and label).
 
 ## Tools
 
