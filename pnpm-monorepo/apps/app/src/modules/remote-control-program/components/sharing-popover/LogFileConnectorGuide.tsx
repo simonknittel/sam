@@ -1,8 +1,8 @@
 "use client";
 
+import { Collapsible } from "@/modules/common/components/Collapsible";
 import { UiLabel } from "@/modules/common/components/Guide/UiLabel";
 import { SUPPORTED_BROWSERS_TEXT } from "../../utils/remoteControlProgramTexts";
-import { SharingPopoverCollapsible } from "./SharingPopoverCollapsible";
 import {
   SharingPopoverTopic,
   SharingPopoverTopicList,
@@ -20,7 +20,7 @@ export const LogFileConnectorGuide = ({
   onShowOlderEntries,
 }: Props) => {
   return (
-    <SharingPopoverCollapsible heading="Anleitung" summary={null}>
+    <Collapsible heading="Anleitung">
       <SharingPopoverTopicList>
         <SharingPopoverTopic title="Browser">
           <p>{SUPPORTED_BROWSERS_TEXT}</p>
@@ -66,7 +66,7 @@ export const LogFileConnectorGuide = ({
           </p>
         </SharingPopoverTopic>
       </SharingPopoverTopicList>
-    </SharingPopoverCollapsible>
+    </Collapsible>
   );
 };
 

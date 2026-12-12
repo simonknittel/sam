@@ -1,5 +1,9 @@
 "use client";
 
+import {
+  Collapsible,
+  type CollapsibleHandle,
+} from "@/modules/common/components/Collapsible";
 import { YesNoCheckbox } from "@/modules/common/components/form/YesNoCheckbox";
 import {
   ENTRY_CATEGORY_TITLES,
@@ -13,10 +17,6 @@ import {
   formatLogEntryTypeCount,
   type LogEntryTypeRules,
 } from "./logEntryTypeRules";
-import {
-  SharingPopoverCollapsible,
-  type SharingPopoverCollapsibleHandle,
-} from "./SharingPopoverCollapsible";
 
 type ChangeLogEntryTypes = (
   types: readonly LogAnalyzerEntryType[],
@@ -24,7 +24,7 @@ type ChangeLogEntryTypes = (
 ) => void;
 
 interface Props {
-  readonly ref?: Ref<SharingPopoverCollapsibleHandle>;
+  readonly ref?: Ref<CollapsibleHandle>;
   readonly logEntryTypes: LogEntryTypeRules;
   readonly onChange: ChangeLogEntryTypes;
 }
@@ -40,7 +40,7 @@ export const LogEntryTypeSettings = ({
   onChange,
 }: Props) => {
   return (
-    <SharingPopoverCollapsible
+    <Collapsible
       ref={ref}
       heading="Typen hochladen"
       summary={`${formatLogEntryTypeCount(logEntryTypes)} ausgewählt`}
@@ -59,7 +59,7 @@ export const LogEntryTypeSettings = ({
           />
         ))}
       </div>
-    </SharingPopoverCollapsible>
+    </Collapsible>
   );
 };
 

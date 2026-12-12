@@ -1,5 +1,9 @@
 "use client";
 
+import {
+  Collapsible,
+  type CollapsibleHandle,
+} from "@/modules/common/components/Collapsible";
 import Note from "@/modules/common/components/Note";
 import {
   BrowserRuntimeErrorCode,
@@ -9,17 +13,13 @@ import type { Ref } from "react";
 import type { BrowserRuntimeHandle } from "../../runtime/types";
 import { BROWSER_RUNTIME_ERROR_TEXTS } from "./browserRuntimeTexts";
 import { OlderEntriesUploadForm } from "./OlderEntriesUploadForm";
-import {
-  SharingPopoverCollapsible,
-  type SharingPopoverCollapsibleHandle,
-} from "./SharingPopoverCollapsible";
 
 interface Props {
   readonly runtime: BrowserRuntimeHandle;
 }
 
 interface OlderEntriesUploadProps extends Props {
-  readonly ref?: Ref<SharingPopoverCollapsibleHandle>;
+  readonly ref?: Ref<CollapsibleHandle>;
 }
 
 /**
@@ -31,13 +31,9 @@ export const OlderEntriesUpload = ({
   runtime,
 }: OlderEntriesUploadProps) => {
   return (
-    <SharingPopoverCollapsible
-      ref={ref}
-      heading="Ältere Game Logs hochladen"
-      summary={null}
-    >
+    <Collapsible ref={ref} heading="Ältere Game Logs hochladen">
       <UploadContent runtime={runtime} />
-    </SharingPopoverCollapsible>
+    </Collapsible>
   );
 };
 

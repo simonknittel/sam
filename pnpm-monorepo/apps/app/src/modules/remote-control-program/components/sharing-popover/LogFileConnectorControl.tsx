@@ -6,6 +6,7 @@ import {
   Button2ColorSchema,
   Button2Variant,
 } from "@/modules/common/components/Button2";
+import type { CollapsibleHandle } from "@/modules/common/components/Collapsible";
 import Note from "@/modules/common/components/Note";
 import { useRef } from "react";
 import toast from "react-hot-toast";
@@ -19,7 +20,6 @@ import { BROWSER_RUNTIME_ERROR_TEXTS } from "./browserRuntimeTexts";
 import { LogEntryTypeSettings } from "./LogEntryTypeSettings";
 import { LogFileConnectorGuide } from "./LogFileConnectorGuide";
 import { OlderEntriesUpload } from "./OlderEntriesUpload";
-import type { SharingPopoverCollapsibleHandle } from "./SharingPopoverCollapsible";
 import { useRuntimeCommand } from "./useRuntimeCommand";
 
 const READING_TEXT = "Logs werden gelesen …";
@@ -57,8 +57,8 @@ interface Props {
 export const LogFileConnectorControl = ({ runtime }: Props) => {
   const { state, commands } = runtime;
   const folderText = getFolderText(state);
-  const typesRef = useRef<SharingPopoverCollapsibleHandle>(null);
-  const olderEntriesRef = useRef<SharingPopoverCollapsibleHandle>(null);
+  const typesRef = useRef<CollapsibleHandle>(null);
+  const olderEntriesRef = useRef<CollapsibleHandle>(null);
   const hasOlderEntries = state.folder.state === LogFolderState.Granted;
 
   return (
