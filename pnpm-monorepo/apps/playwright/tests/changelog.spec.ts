@@ -4,8 +4,8 @@ import { waitForAppShellHydration } from "../fixtures/interactions";
 import { expect, test } from "../fixtures/test";
 
 /**
- * The entries come from the source (`entries.tsx`), so the cases below compare
- * counts instead of naming single entries.
+ * The entries come from the source (`changelog/entries/`), so the cases below
+ * compare counts instead of naming single entries.
  */
 const newEntryIndicators = (page: Page) => page.locator("[data-new-badge]");
 

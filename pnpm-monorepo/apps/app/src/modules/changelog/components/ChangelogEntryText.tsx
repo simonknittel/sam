@@ -76,8 +76,8 @@ interface Props {
 }
 
 /**
- * The text of a changelog entry. An image link opens the image in full size,
- * a link with the scheme of the sharing popover opens the popover.
+ * The text of a changelog entry. A link to a file in `assets/` opens the file,
+ * a link to a tab of the sharing popover opens the popover.
  */
 export const ChangelogEntryText = ({
   entry,

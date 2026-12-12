@@ -3,7 +3,14 @@
  * `generated/changelogEntries.ts`: the entries with static imports of their
  * images. Next.js thus knows the size of each image and bundles the entries.
  * The scripts of the app run this file before `dev`, `build`, `lint`,
- * `typecheck` and `test`. Git ignores the generated file.
+ * `typecheck` and `test`. Git ignores the generated file. A running
+ * `next dev` shows a changed entry after `pnpm run generate:changelog`.
+ *
+ * The text of an entry is GitHub Flavored Markdown without HTML and without
+ * reference links. An image is a file in `assets/`. A link goes to a file in
+ * `assets/`, a path of the app (`/app/…`), an external address (`https://…`)
+ * or a tab of the sharing popover (`sharing-popover:grants`,
+ * `sharing-popover:runtimes/browser`).
  *
  * Node.js runs this file without a build step. Thus it imports only packages
  * and uses only the TypeScript syntax that Node.js can remove (no enums).
