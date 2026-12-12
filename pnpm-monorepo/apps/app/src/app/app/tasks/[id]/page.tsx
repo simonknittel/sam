@@ -37,7 +37,7 @@ export default async function Page({ params }: PageProps<"/app/tasks/[id]">) {
         status={getTaskStatus(task, new Date())}
         currentCitizenId={authentication.session.entity?.id ?? null}
         isAllowedToManageTask={await isAllowedToManageTask(task)}
-        isAllowedToDeleteTask={await isAllowedToDeleteTask()}
+        isAllowedToDeleteTask={await isAllowedToDeleteTask(task)}
         isAllowedToUndoTaskCompletion={await isAllowedToUndoTaskCompletion(
           task,
         )}

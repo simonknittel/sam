@@ -14,8 +14,8 @@ export const TASK_RECEIVER_PERMISSION_SETS = [
 ] as const satisfies readonly PermissionSet[];
 
 /**
- * A null in the list is a deleted citizen, for example the deleted creator of a
- * task
+ * A null in the list is a deleted citizen or a missing owner, for example the
+ * deleted owner of a task
  */
 export const findTaskReceivers = async (
   context: ApplicationContext,

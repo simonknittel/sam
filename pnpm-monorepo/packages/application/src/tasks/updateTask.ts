@@ -57,7 +57,7 @@ export const updateTaskInputSchema = z.object({
   hidden_for_other_roles: taskFieldSchemas.hidden_for_other_roles
     .optional()
     .describe(
-      "Only for a public task: whether the task is hidden from the citizens without a required role. Its creator, its assignees, its completionists and task;manage still see it.",
+      "Only for a public task: whether the task is hidden from the citizens without a required role. Its owner, its managers, its assignees, its completionists and task;manage still see it.",
     ),
   assignment_limit: taskFieldSchemas.assignment_limit
     .optional()

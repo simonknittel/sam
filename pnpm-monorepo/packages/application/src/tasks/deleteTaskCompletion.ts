@@ -52,7 +52,7 @@ export const deleteTaskCompletion = (
     const task = await findVisibleTask(context, actor, completion.taskId);
     if (!isAllowedToUndoTaskCompletion(actor, task))
       throw new ForbiddenError(
-        "Only the creator of the task and task;manage can undo a completion, and of a task with new SILC only a creator of new SILC",
+        "Only the owner and the managers of the task and task;manage can undo a completion, and of a task with new SILC only a creator of new SILC",
       );
 
     const now = context.now();

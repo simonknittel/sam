@@ -51,7 +51,7 @@ export const taskFieldSchemas = {
   hidden_for_other_roles: z
     .boolean()
     .describe(
-      "Whether the public task is hidden from the citizens without a required role. Its creator, its assignees, its completionists and task;manage still see it.",
+      "Whether the public task is hidden from the citizens without a required role. Its owner, its managers, its assignees, its completionists and task;manage still see it.",
     ),
   assignment_limit: z
     .int32()

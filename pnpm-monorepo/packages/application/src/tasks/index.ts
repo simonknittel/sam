@@ -86,6 +86,7 @@ export {
   isAllowedToManageTask,
   isAllowedToUndoTaskCompletion,
   isTaskUpdatable,
+  type TaskAccessRow,
 } from "./taskRules.js";
 export {
   updateTask,

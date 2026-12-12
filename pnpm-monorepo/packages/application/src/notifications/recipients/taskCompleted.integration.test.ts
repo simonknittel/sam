@@ -10,7 +10,7 @@ import { findTaskCompletedRecipients } from "./taskCompleted.js";
 
 const RECEIVER_PERMISSION_STRINGS = ["login;manage", "task;read"];
 
-const createCompletedTask = (createdById: string, confirmedById: string) =>
+const createCompletedTask = (ownerId: string, confirmedById: string) =>
   prisma.task.create({
     data: {
       title: "Frachter eskortieren",
@@ -18,7 +18,7 @@ const createCompletedTask = (createdById: string, confirmedById: string) =>
       rewardType: TaskRewardType.TEXT,
       rewardTypeTextValue: "Ruhm und Ehre",
       repeatable: 3,
-      createdById,
+      ownerId,
       completions: {
         create: [
           {
@@ -37,16 +37,16 @@ beforeEach(async () => {
 });
 
 describe("findTaskCompletedRecipients", () => {
-  test("notifies the creator of the task about the citizen who confirmed the completion, with the progress", async () => {
-    const creator = await createCitizenWithPermissions(
-      "creator",
+  test("notifies the owner of the task about the citizen who confirmed the completion, with the progress", async () => {
+    const owner = await createCitizenWithPermissions(
+      "owner",
       RECEIVER_PERMISSION_STRINGS,
     );
     const worker = await createCitizenWithPermissions(
       "worker",
       RECEIVER_PERMISSION_STRINGS,
     );
-    const task = await createCompletedTask(creator.id, worker.id);
+    const task = await createCompletedTask(owner.id, worker.id);
     const { context } = createTestApplicationContext();
 
     expect(
@@ -59,16 +59,16 @@ describe("findTaskCompletedRecipients", () => {
       citizenHandle: "worker",
       completionCount: 1,
       repeatable: 3,
-      recipients: [{ citizenId: creator.id }],
+      recipients: [{ citizenId: owner.id }],
     });
   });
 
-  test("notifies nobody when the creator completed the own task", async () => {
-    const creator = await createCitizenWithPermissions(
-      "creator",
+  test("notifies nobody when the owner completed the own task", async () => {
+    const owner = await createCitizenWithPermissions(
+      "owner",
       RECEIVER_PERMISSION_STRINGS,
     );
-    const task = await createCompletedTask(creator.id, creator.id);
+    const task = await createCompletedTask(owner.id, owner.id);
     const { context } = createTestApplicationContext();
 
     expect(

@@ -1,5 +1,6 @@
 import type { Prisma } from "@sam-monorepo/database/client";
 import { CITIZEN_REFERENCE_SELECT } from "../citizenReference.js";
+import { TASK_ACCESS_SELECT } from "./taskRules.js";
 
 /** The completions that are not deleted count */
 export const COMPLETION_COUNT_SELECT = {
@@ -101,11 +102,10 @@ export const TASK_DETAILS_SELECT = {
   rewardSilcValue: true,
   rewardTypeTextValue: true,
   createdAt: true,
-  createdById: true,
   expiresAt: true,
   completedAt: true,
   cancelledAt: true,
-  deletedAt: true,
+  ...TASK_ACCESS_SELECT,
   assignments: {
     select: {
       id: true,

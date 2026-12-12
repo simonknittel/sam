@@ -34,7 +34,7 @@ export const findTaskAcceptedRecipients = async (
         select: {
           id: true,
           title: true,
-          createdById: true,
+          ownerId: true,
           deletedAt: true,
         },
       },
@@ -47,7 +47,7 @@ export const findTaskAcceptedRecipients = async (
     citizenHandle: assignment.citizen.handle,
     recipients: await findTaskReceivers(
       context,
-      [assignment.task.createdById],
+      [assignment.task.ownerId],
       input.citizenId,
     ),
   };

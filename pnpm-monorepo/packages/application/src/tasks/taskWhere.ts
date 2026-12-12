@@ -1,5 +1,12 @@
 import { TaskVisibility } from "@sam-monorepo/database/browser";
 import type { Prisma } from "@sam-monorepo/database/client";
+import {
+  AccessLevel,
+  TASK_ACCESS,
+  type AccessViewer,
+} from "@sam-monorepo/domain";
+import { buildViewerAccessGrantWhere } from "../access/accessGrantWhere.js";
+import { toAccessViewer } from "../access/accessViewer.js";
 import { requireCitizen, type Actor } from "../actor.js";
 
 export const getOpenTasksWhere = (now: Date): Prisma.TaskWhereInput => ({
@@ -8,6 +15,39 @@ export const getOpenTasksWhere = (now: Date): Prisma.TaskWhereInput => ({
   completedAt: null,
   OR: [{ expiresAt: { gte: now } }, { expiresAt: null }],
 });
+
+/**
+ * The owner and the Manage grants of `resolveTaskAccess()`, without the
+ * override permission and without the deletion
+ */
+const buildTaskManagerConditions = (
+  viewer: Pick<AccessViewer, "citizenId" | "roleIds">,
+): Prisma.TaskWhereInput[] => [
+  ...(viewer.citizenId === null ? [] : [{ ownerId: viewer.citizenId }]),
+  {
+    accessGrants: {
+      some: buildViewerAccessGrantWhere(
+        TASK_ACCESS,
+        viewer,
+        AccessLevel.Manage,
+      ),
+    },
+  },
+];
+
+/**
+ * The tasks that the actor manages: the database filter of
+ * `isAllowedToManageTask()`, from the same definition. A deleted task has no
+ * managers, also not for `task;manage`.
+ */
+export const buildManagedTasksWhere = (
+  actor: Pick<Actor, "citizen" | "roleIds" | "authorize">,
+): Prisma.TaskWhereInput => {
+  const viewer = toAccessViewer(actor, TASK_ACCESS);
+  if (viewer.hasOverridePermission) return { deletedAt: null };
+
+  return { deletedAt: null, OR: buildTaskManagerConditions(viewer) };
+};
 
 /**
  * The tasks the actor may see, as a Prisma where fragment. The filter is
@@ -23,12 +63,14 @@ export const getOpenTasksWhere = (now: Date): Prisma.TaskWhereInput => ({
  */
 export const getVisibleTasksWhere = (actor: Actor): Prisma.TaskWhereInput => {
   const citizenId = requireCitizen(actor).id;
+  const viewer = toAccessViewer(actor, TASK_ACCESS);
 
-  if (actor.authorize("task", "manage")) return {};
+  if (viewer.hasOverridePermission) return {};
 
   return {
     OR: [
-      { createdById: citizenId },
+      /** The owner and the managers see the task they manage */
+      ...buildTaskManagerConditions(viewer),
       {
         completions: {
           some: { deletedAt: null, completionists: { some: { citizenId } } },

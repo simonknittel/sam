@@ -37,7 +37,7 @@ export const findTaskCompletedRecipients = async (
       createdById: true,
       createdBy: { select: { handle: true } },
       task: {
-        select: { id: true, title: true, createdById: true, repeatable: true },
+        select: { id: true, title: true, ownerId: true, repeatable: true },
       },
     },
     orderBy: { createdAt: "desc" },
@@ -54,7 +54,7 @@ export const findTaskCompletedRecipients = async (
     }),
     findTaskReceivers(
       context,
-      [completion.task.createdById],
+      [completion.task.ownerId],
       completion.createdById,
     ),
   ]);

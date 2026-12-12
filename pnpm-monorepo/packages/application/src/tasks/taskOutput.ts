@@ -16,9 +16,9 @@ export enum TaskRewardKind {
 export enum TaskVisibilityKind {
   /** The citizens who pass `hasRequiredRole()` can accept the task */
   Public = "public",
-  /** One task for one assignee, whom the creator selects */
+  /** One task for one assignee, whom the managers select */
   Personalized = "personalized",
-  /** One task for all assignees, whom the creator selects */
+  /** One task for all assignees, whom the managers select */
   Group = "group",
 }
 

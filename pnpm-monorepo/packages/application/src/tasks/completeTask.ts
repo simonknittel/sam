@@ -100,7 +100,7 @@ export const completeTask = (
       !(task.canSelfComplete && assigneeIds.has(citizen.id))
     )
       throw new ForbiddenError(
-        "Only the creator of the task, task;manage and the assignees of a task that they can complete themselves can complete it",
+        "Only the owner and the managers of the task, task;manage and the assignees of a task that they can complete themselves can complete it",
       );
 
     // Deduplicated since each completionist may receive the reward only once
@@ -173,7 +173,7 @@ export const completeTask = (
          * The last completion closes the task. While the task stays open, the
          * completionists of a public task lose their assignment: this frees
          * their places, and they accept the task again for one more
-         * completion. The creator selects the assignees of a group or
+         * completion. The managers select the assignees of a group or
          * personalized task, thus they stay.
          */
         const completionCount = previousCount + 1;

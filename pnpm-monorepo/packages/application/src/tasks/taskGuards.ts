@@ -27,13 +27,13 @@ export const requireManageableTask = async (
   const task = await requireOpenTask(context, actor, taskId);
   if (!isAllowedToManageTask(actor, task))
     throw new ForbiddenError(
-      "Only the creator of the task and task;manage can change it",
+      "Only the owner and the managers of the task and task;manage can change it",
     );
 
   return task;
 };
 
-/** The creator assigns the citizens of a group or personalized task */
+/** The managers assign the citizens of a group or personalized task */
 export const requireSelfAssignableTask = async (
   context: ApplicationContext,
   actor: Actor,

@@ -101,6 +101,8 @@ const createTaskRows = async (
     title: input.title,
     description: input.description,
     createdById,
+    /** The creator starts as the owner; the owner is transferable */
+    ownerId: createdById,
     expiresAt: input.expires_at,
     ...getRewardColumns(input.reward),
     repeatable: input.repeatable,

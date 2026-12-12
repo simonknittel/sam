@@ -1,8 +1,19 @@
 import {
   TaskRewardType,
+  type Prisma,
   type Role,
   type Task,
 } from "@sam-monorepo/database/client";
+import {
+  resolveAccess,
+  TASK_ACCESS,
+  type AccessCapabilities,
+} from "@sam-monorepo/domain";
+import {
+  ACCESS_GRANT_SELECT,
+  toAccessGrants,
+} from "../access/accessGrantRows.js";
+import { toAccessViewer } from "../access/accessViewer.js";
 import type { Actor } from "../actor.js";
 
 export enum TaskStatus {
@@ -12,11 +23,43 @@ export enum TaskStatus {
   Expired = "expired",
 }
 
-export const isAllowedToManageTask = (
-  actor: Actor,
-  task: Pick<Task, "createdById">,
-) =>
-  task.createdById === actor.citizen?.id || actor.authorize("task", "manage");
+/** The owner, the Manage grants and the deletion of a task */
+export const TASK_ACCESS_SELECT = {
+  ownerId: true,
+  deletedAt: true,
+  accessGrants: { select: ACCESS_GRANT_SELECT },
+} as const satisfies Prisma.TaskSelect;
+
+export type TaskAccessRow = Prisma.TaskGetPayload<{
+  select: typeof TASK_ACCESS_SELECT;
+}>;
+
+/**
+ * The owner and the managers manage the task; only the owner and `task;manage`
+ * transfer the owner. `createdById` gives no rights. A deleted task gives
+ * nobody access. The task audience (who sees and accepts a task) is a
+ * separate rule (see `getVisibleTasksWhere()`).
+ */
+export const resolveTaskAccess = (
+  actor: Pick<Actor, "citizen" | "roleIds" | "authorize">,
+  task: TaskAccessRow,
+): AccessCapabilities =>
+  resolveAccess({
+    configuration: TASK_ACCESS,
+    item: {
+      ownerId: task.ownerId,
+      deletedAt: task.deletedAt,
+      grants: toAccessGrants(task.accessGrants),
+    },
+    viewer: toAccessViewer(actor, TASK_ACCESS),
+  });
+
+/**
+ * Edit, cancel, delete, assign, complete for others and undo completions. The
+ * SILC reward needs `isAllowedToChangeTaskSilc()` too.
+ */
+export const isAllowedToManageTask = (actor: Actor, task: TaskAccessRow) =>
+  resolveTaskAccess(actor, task).canManage;
 
 /**
  * Each completion of a task with new SILC creates new SILC. Thus a change of
@@ -34,7 +77,7 @@ export const isAllowedToChangeTaskSilc = (
 
 export const isAllowedToUndoTaskCompletion = (
   actor: Actor,
-  task: Pick<Task, "createdById" | "rewardType">,
+  task: TaskAccessRow & Pick<Task, "rewardType">,
 ) =>
   isAllowedToManageTask(actor, task) && isAllowedToChangeTaskSilc(actor, task);
 

@@ -32,7 +32,7 @@ export const deleteTask = (
     const task = await findVisibleTask(context, actor, input.task_id);
     if (!isAllowedToManageTask(actor, task))
       throw new ForbiddenError(
-        "Only the creator of the task and task;manage can delete it",
+        "Only the owner and the managers of the task and task;manage can delete it",
       );
 
     /**

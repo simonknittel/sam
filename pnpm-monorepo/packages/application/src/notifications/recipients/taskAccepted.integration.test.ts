@@ -7,17 +7,14 @@ import { findTaskAcceptedRecipients } from "./taskAccepted.js";
 
 const RECEIVER_PERMISSION_STRINGS = ["login;manage", "task;read"];
 
-const createPublicTask = (
-  createdById: string,
-  assigneeIds: readonly string[],
-) =>
+const createPublicTask = (ownerId: string, assigneeIds: readonly string[]) =>
   prisma.task.create({
     data: {
       title: "Frachter eskortieren",
       visibility: TaskVisibility.PUBLIC,
       rewardType: TaskRewardType.TEXT,
       rewardTypeTextValue: "Ruhm und Ehre",
-      createdById,
+      ownerId,
       assignments: {
         create: assigneeIds.map((citizenId) => ({ citizenId })),
       },
@@ -29,16 +26,16 @@ beforeEach(async () => {
 });
 
 describe("findTaskAcceptedRecipients", () => {
-  test("notifies the creator of the task about the citizen who accepted it", async () => {
-    const creator = await createCitizenWithPermissions(
-      "creator",
+  test("notifies the owner of the task about the citizen who accepted it", async () => {
+    const owner = await createCitizenWithPermissions(
+      "owner",
       RECEIVER_PERMISSION_STRINGS,
     );
     const worker = await createCitizenWithPermissions(
       "worker",
       RECEIVER_PERMISSION_STRINGS,
     );
-    const task = await createPublicTask(creator.id, [worker.id]);
+    const task = await createPublicTask(owner.id, [worker.id]);
     const { context } = createTestApplicationContext();
 
     expect(
@@ -49,36 +46,36 @@ describe("findTaskAcceptedRecipients", () => {
     ).toEqual({
       task: { id: task.id, title: task.title },
       citizenHandle: "worker",
-      recipients: [{ citizenId: creator.id }],
+      recipients: [{ citizenId: owner.id }],
     });
   });
 
-  test("notifies nobody when the creator accepted the own task", async () => {
-    const creator = await createCitizenWithPermissions(
-      "creator",
+  test("notifies nobody when the owner accepted the own task", async () => {
+    const owner = await createCitizenWithPermissions(
+      "owner",
       RECEIVER_PERMISSION_STRINGS,
     );
-    const task = await createPublicTask(creator.id, [creator.id]);
+    const task = await createPublicTask(owner.id, [owner.id]);
     const { context } = createTestApplicationContext();
 
     expect(
       await findTaskAcceptedRecipients(context, {
         taskId: task.id,
-        citizenId: creator.id,
+        citizenId: owner.id,
       }),
     ).toMatchObject({ recipients: [] });
   });
 
   test("notifies nobody when the citizen dropped the task before the delivery", async () => {
-    const creator = await createCitizenWithPermissions(
-      "creator",
+    const owner = await createCitizenWithPermissions(
+      "owner",
       RECEIVER_PERMISSION_STRINGS,
     );
     const worker = await createCitizenWithPermissions(
       "worker",
       RECEIVER_PERMISSION_STRINGS,
     );
-    const task = await createPublicTask(creator.id, []);
+    const task = await createPublicTask(owner.id, []);
     const { context } = createTestApplicationContext();
 
     expect(
