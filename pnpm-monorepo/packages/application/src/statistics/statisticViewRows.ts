@@ -2,11 +2,10 @@ import { Prisma } from "@sam-monorepo/database/client";
 import * as z from "zod";
 import type { ApplicationContext } from "../context.js";
 import {
-  getStatisticDefinition,
   StatisticSourceKind,
   type AcquisitionSourcesSource,
   type ItemSeriesSource,
-  type StatisticKey,
+  type StatisticDefinition,
   type StatisticView,
 } from "./statisticCatalog.js";
 
@@ -19,7 +18,7 @@ export interface StatisticValueRow {
 }
 
 interface StatisticRowQuery {
-  readonly key: StatisticKey;
+  readonly statistic: StatisticDefinition;
   /** The first day, `YYYY-MM-DD` */
   readonly from: string;
   /** The last day, `YYYY-MM-DD` */
@@ -91,20 +90,20 @@ const viewName = (view: StatisticView) =>
 const dayFilter = ({ from, to }: StatisticRowQuery) =>
   Prisma.sql`"day" BETWEEN ${from}::date AND ${to}::date`;
 
-/** @param source A query with the columns `day` and `value` */
+/** @param valuesQuery A query with the columns `day` and `value` */
 const readSingleSeries = async (
   context: Pick<ApplicationContext, "prisma">,
   query: StatisticRowQuery,
-  source: Prisma.Sql,
+  valuesQuery: Prisma.Sql,
 ): Promise<StatisticValueRow[]> => {
   const rows = singleSeriesRowsSchema.parse(
     await context.prisma.$queryRaw<unknown[]>`
       SELECT "day"::text AS "day", "value"
-      FROM (${source}) AS "source"
+      FROM (${valuesQuery}) AS "values_query"
       WHERE ${dayFilter(query)}
     `,
   );
-  const { key, title } = getStatisticDefinition(query.key);
+  const { key, title } = query.statistic;
 
   return rows.map((row) => ({
     day: row.day,
@@ -177,15 +176,12 @@ const readItemSeries = async (
   );
 };
 
-/**
- * In no order. The view names, the column names and the filters are fixed SQL
- * of the statistic definitions; the days and the ids are bound parameters.
- */
+/** In no order */
 export const readStatisticRows = (
   context: Pick<ApplicationContext, "prisma">,
   query: StatisticRowQuery,
 ): Promise<StatisticValueRow[]> => {
-  const { source } = getStatisticDefinition(query.key);
+  const { source } = query.statistic;
 
   switch (source.kind) {
     case StatisticSourceKind.DayValue:

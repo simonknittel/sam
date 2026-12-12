@@ -221,7 +221,7 @@ export const getStatistic = (
     const { from, to, days } = resolveRange(context, input);
 
     const rows = await readStatisticRows(context, {
-      key: input.key,
+      statistic,
       from,
       to,
       ids: input.ids,
