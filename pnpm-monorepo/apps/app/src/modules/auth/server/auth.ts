@@ -1,5 +1,8 @@
 import { env } from "@/env";
-import { getApplicationContext } from "@/modules/application/getApplicationContext";
+import {
+  getAfterResponseApplicationContext,
+  getApplicationContext,
+} from "@/modules/application/getApplicationContext";
 import { AuditEventType } from "@/modules/audit/utils/AuditEventTypes";
 import {
   DEVELOPMENT_SESSION_TOKEN_COOKIE,
@@ -266,7 +269,9 @@ const recordFirstVisitOfTheDay = async (
 
     if (!citizenId) return;
 
-    await sendDueFleetUpdateReminder(getApplicationContext(), { citizenId });
+    await sendDueFleetUpdateReminder(getAfterResponseApplicationContext(), {
+      citizenId,
+    });
   } catch (error) {
     log.warn("Failed to update user's lastSeenAt", {
       userId: user.id,

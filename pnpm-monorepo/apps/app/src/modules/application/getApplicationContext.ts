@@ -152,9 +152,26 @@ const createApplicationContext = (): ApplicationContext => ({
  */
 let context: ApplicationContext | undefined;
 let mcpContext: ApplicationContext | undefined;
+let afterResponseContext: ApplicationContext | undefined;
 
 export const getApplicationContext = () =>
   (context ??= createApplicationContext());
+
+/**
+ * Only for work that already runs after the response (`after()`): the
+ * notification trigger waits for the send and throws a failure, thus the use
+ * case knows about it. `sendDueFleetUpdateReminder()` then deletes its sent
+ * reminder, and the next visit tries again.
+ */
+export const getAfterResponseApplicationContext = () =>
+  (afterResponseContext ??= {
+    ...getApplicationContext(),
+    notifications: createEventBridgeNotificationTrigger({
+      emitEvents,
+      source: "App",
+      log,
+    }),
+  });
 
 /**
  * Only for the MCP endpoint. The OAuth endpoints and the consent page use

@@ -24,8 +24,11 @@ const createShip = (ownerId: string, changedAt: Date) =>
     data: { ownerId, variantId, createdAt: changedAt, updatedAt: changedAt },
   });
 
-const sendReminder = async (citizenId: string) => {
-  const { context, notifications } = createTestApplicationContext();
+const sendReminder = async (
+  citizenId: string,
+  options?: Parameters<typeof createTestApplicationContext>[0],
+) => {
+  const { context, notifications } = createTestApplicationContext(options);
 
   await sendDueFleetUpdateReminder(context, { citizenId });
 
@@ -85,6 +88,23 @@ test("requests one reminder for each time without a change", async () => {
   await createShip(changedCitizen.id, FIVE_MONTHS_AGO);
 
   expect(await sendReminder(changedCitizen.id)).toHaveLength(1);
+});
+
+test("the next visit sends a reminder whose trigger failed", async () => {
+  const citizen = await createShipOwner("owner", SIX_MONTHS_AGO);
+  await createShip(citizen.id, FIVE_MONTHS_AGO);
+
+  await sendReminder(citizen.id, {
+    notifications: {
+      trigger: async () => {
+        throw new Error("EventBridge is not available");
+      },
+    },
+  });
+  expect(await prisma.sentReminder.count()).toBe(0);
+
+  expect(await sendReminder(citizen.id)).toHaveLength(1);
+  expect(await prisma.sentReminder.count()).toBe(1);
 });
 
 test("the time of a citizen without ships starts with the first login", async () => {

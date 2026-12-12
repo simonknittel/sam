@@ -47,7 +47,9 @@ const findLastFleetChange = async (
  * The citizen gets one reminder for each last change (the occurrence of the
  * sent reminder): the next reminder comes only after a new change and the
  * same time again. The app calls it on the first visit of the day of the
- * citizen, thus it has no catch-up time.
+ * citizen, thus it has no catch-up time. A failed trigger deletes the sent
+ * reminder, thus the next visit tries again. For this, the trigger of the
+ * context must throw the failure: the app does not defer the send here.
  */
 export const sendDueFleetUpdateReminder = (
   context: ApplicationContext,
