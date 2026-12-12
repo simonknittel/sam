@@ -78,32 +78,6 @@ const findPageGrants = async (prisma: PrismaClient, pageId: string) =>
     )
     .toSorted();
 
-/**
- * `createAppEvent()` writes only the old columns of an event. The owner gives
- * the organizer the event and its briefing, the "everyone" View grant shows
- * the event to every citizen with `event;read`.
- */
-const giveEventToOrganizer = async (
-  prisma: PrismaClient,
-  eventId: string,
-  organizerId: string,
-) => {
-  await prisma.event.update({
-    where: { id: eventId },
-    data: { ownerId: organizerId },
-  });
-  await prisma.accessGrant.createMany({
-    data: [
-      {
-        eventId,
-        granteeKind: AccessGrantGranteeKind.everyone,
-        level: AccessGrantLevel.view,
-      },
-    ],
-    skipDuplicates: true,
-  });
-};
-
 test("a RESTRICTED page is readable for its role members and invisible to the rest", async ({
   page,
   prisma,
@@ -379,7 +353,6 @@ test("the briefing badge names the event scope of the page", async ({
     createdById: manager.entity.id,
     ...futureEvent(),
   });
-  await giveEventToOrganizer(prisma, event.id, manager.entity.id);
   const rootPage = event.wikiPages[0]!;
   const position = await prisma.eventPosition.create({
     data: { eventId: event.id, name: "Marine" },
@@ -447,7 +420,6 @@ test("the briefing dialog shows who has access and saves a new read scope", asyn
     createdById: organizer.entity.id,
     ...futureEvent(),
   });
-  await giveEventToOrganizer(prisma, event.id, organizer.entity.id);
   const rootPage = event.wikiPages[0]!;
   await updateBriefingPageAudiences(prisma, rootPage.id, {
     view: BriefingAudienceKind.All,
@@ -509,7 +481,6 @@ test("a briefing page for the participants stays hidden from a citizen until the
     createdById: organizer.entity.id,
     ...futureEvent(),
   });
-  await giveEventToOrganizer(prisma, event.id, organizer.entity.id);
   const rootPage = event.wikiPages[0]!;
   await updateBriefingPageAudiences(prisma, rootPage.id, {
     view: BriefingAudienceKind.All,
@@ -561,7 +532,6 @@ test("a finished event leaves its managers the badge without the dialog", async 
     startTime: new Date(Date.now() - ONE_DAY_MS),
     endTime: new Date(Date.now() - ONE_DAY_MS + 2 * ONE_HOUR_MS),
   });
-  await giveEventToOrganizer(prisma, event.id, manager.entity.id);
 
   await signIn(manager.user);
   await page.goto(`/app/events/${event.id}/briefing`);

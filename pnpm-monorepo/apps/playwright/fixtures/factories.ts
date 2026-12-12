@@ -21,7 +21,6 @@ import {
   OrganizationMembershipVisibility,
   UserRole,
   WikiPageEditability,
-  WikiPageEventScope,
   WikiPageNamespace,
   WikiPageSidebarMode,
   WikiPageUploadKind,
@@ -41,7 +40,6 @@ import {
   mapEventManagersToGrants,
   mapEventTemplateRoleAccessToGrants,
   mapEventVisibilityToGrants,
-  mapEventWikiScopesToFields,
   mergeAccessGrants,
   prepareLogEntryLine,
   SettingKey,
@@ -585,38 +583,6 @@ const managerGrants = ({
 export const managerGrantRows = (options: ManagerGrantsOptions) =>
   toAccessGrantRows(managerGrants(options));
 
-interface BriefingPageAccessOptions {
-  readonly readScope?: WikiPageEventScope;
-  readonly readScopePositionId?: string | null;
-  readonly editScope?: WikiPageEventScope;
-}
-
-/**
- * The settings and the grants of a briefing page from the audiences of the
- * briefing dialog, with the old scope columns of the transition
- */
-export const briefingPageAccessData = ({
-  readScope = WikiPageEventScope.INHERIT,
-  readScopePositionId = null,
-  editScope = WikiPageEventScope.INHERIT,
-}: BriefingPageAccessOptions) => {
-  const { visibility, editability, grants } = mapEventWikiScopesToFields({
-    eventReadScope: readScope,
-    eventReadScopePositionId: readScopePositionId,
-    eventEditScope: editScope,
-    eventEditScopePositionId: null,
-  });
-
-  return {
-    eventReadScope: readScope,
-    eventReadScopePositionId: readScopePositionId,
-    eventEditScope: editScope,
-    visibility,
-    editability,
-    accessGrants: { create: toAccessGrantRows(grants) },
-  };
-};
-
 /**
  * discordImage stays unset on purpose: it would make the page fetch from the
  * Discord CDN.
@@ -1159,8 +1125,6 @@ export const createEventTemplate = async (
           title,
           slug: title.toLowerCase().replaceAll(/[^a-z0-9]+/g, "-"),
           sortOrder: index,
-          eventReadScope: WikiPageEventScope.INHERIT,
-          eventEditScope: WikiPageEventScope.INHERIT,
           createdById: ownedById,
         },
       }),
@@ -1299,7 +1263,6 @@ export {
   EventVisibility,
   FlowRoleAccessType,
   WikiPageEditability,
-  WikiPageEventScope,
   WikiPageSidebarMode,
   WikiPageVisibility,
 };

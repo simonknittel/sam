@@ -4,21 +4,21 @@ import {
   AccessGrantLevel,
   EventDiscordPublishTarget,
   EventVisibility,
-  WikiPageEventScope,
-  WikiPageNamespace,
 } from "@sam-monorepo/database/client";
 import { expectAuditEvents } from "../fixtures/audit";
 import {
   assignRole,
-  briefingPageAccessData,
+  BriefingAudienceKind,
   createAppEvent,
   createCitizen,
+  createEventBriefingPage,
   createEventTemplate,
   createRole,
   EventTemplateAccessType,
   futureEvent,
   ONE_DAY_MS,
   ONE_HOUR_MS,
+  updateBriefingPageAudiences,
 } from "../fixtures/factories";
 import {
   clickUntilVisible,
@@ -52,6 +52,15 @@ const OWNER_PERMISSIONS = [
 
 const createOwner = (prisma: PrismaClient, handle = "owner") =>
   createCitizen(prisma, { handle, permissionStrings: OWNER_PERMISSIONS });
+
+/** The positions of the grants of a briefing page */
+const findPositionGranteeIds = async (prisma: PrismaClient, pageId: string) =>
+  (
+    await prisma.accessGrant.findMany({
+      where: { wikiPageId: pageId, granteePositionId: { not: null } },
+      select: { granteePositionId: true },
+    })
+  ).map(({ granteePositionId }) => granteePositionId);
 
 test("an owner creates a template, edits it, deletes it and restores it", async ({
   page,
@@ -574,12 +583,9 @@ test("an event created from a template gets its lineup, briefing and prefill", a
   const approachPage = await prisma.wikiPage.findFirstOrThrow({
     where: { templateId: template.id, title: "Anflug" },
   });
-  await prisma.wikiPage.update({
-    where: { id: approachPage.id },
-    data: briefingPageAccessData({
-      readScope: WikiPageEventScope.POSITION,
-      readScopePositionId: positions[0]!.id,
-    }),
+  await updateBriefingPageAudiences(prisma, approachPage.id, {
+    view: BriefingAudienceKind.Position,
+    positionId: positions[0]!.id,
   });
 
   await signIn(owner.user);
@@ -620,7 +626,9 @@ test("an event created from a template gets its lineup, briefing and prefill", a
   const copiedPage = event.wikiPages.find(
     (wikiPage) => wikiPage.title === "Anflug",
   )!;
-  expect(copiedPage.eventReadScopePositionId).toBe(event.positions[0]!.id);
+  expect(await findPositionGranteeIds(prisma, copiedPage.id)).toEqual([
+    event.positions[0]!.id,
+  ]);
 
   expect(await prisma.eventTemplate.count()).toBe(1);
   await expectAuditEvents(prisma, [
@@ -752,20 +760,12 @@ test("a manager saves a past event as a template", async ({
   const rootPage = await prisma.wikiPage.findFirstOrThrow({
     where: { eventId: event.id },
   });
-  await prisma.wikiPage.create({
-    data: {
-      namespace: WikiPageNamespace.EVENT,
-      eventId: event.id,
-      parentId: rootPage.id,
-      title: "Anflug",
-      slug: "anflug",
-      sortOrder: 0,
-      createdById: owner.entity.id,
-      ...briefingPageAccessData({
-        readScope: WikiPageEventScope.POSITION,
-        readScopePositionId: position.id,
-      }),
-    },
+  await createEventBriefingPage(prisma, {
+    eventId: event.id,
+    parentId: rootPage.id,
+    title: "Anflug",
+    view: BriefingAudienceKind.Position,
+    positionId: position.id,
   });
 
   await signIn(owner.user);
@@ -818,7 +818,9 @@ test("a manager saves a past event as a template", async ({
   const copiedPage = template.wikiPages.find(
     (wikiPage) => wikiPage.title === "Anflug",
   )!;
-  expect(copiedPage.eventReadScopePositionId).toBe(copiedPosition.id);
+  expect(await findPositionGranteeIds(prisma, copiedPage.id)).toEqual([
+    copiedPosition.id,
+  ]);
 
   expect(
     await prisma.eventPosition.count({ where: { eventId: event.id } }),
