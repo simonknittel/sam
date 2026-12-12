@@ -105,6 +105,7 @@ export default function Modal({
               </Dialog.Close>
             </div>
 
+            {/* `ModalFooter` compensates this padding */}
             <div className="p-4">
               <WithoutPopoverBaseUI>{children}</WithoutPopoverBaseUI>
             </div>
@@ -114,3 +115,18 @@ export default function Modal({
     </Dialog.Root>
   );
 }
+
+interface ModalFooterProps {
+  readonly children: ReactNode;
+}
+
+/**
+ * Stays at the bottom of the visible part of a long modal, for example for the
+ * submit button of a form. Put it at the end of the content of the modal: the
+ * negative margins compensate the padding of the content.
+ */
+export const ModalFooter = ({ children }: ModalFooterProps) => (
+  <div className="sticky bottom-0 z-10 -mx-4 mt-8 -mb-4 flex justify-end gap-2 border-t border-white/5 bg-neutral-800 px-4 py-3">
+    {children}
+  </div>
+);
