@@ -34,11 +34,7 @@ interface Props {
   readonly onChange?: (isFavorite: boolean) => void;
 }
 
-/**
- * Shows the new state at once and goes back to `isFavorite` after a failure.
- * Sends the shown state as the new state, thus two tabs cannot toggle it
- * back.
- */
+/** Shows the new state at once and goes back to `isFavorite` after a failure */
 export const FavoriteButton = ({
   className,
   subject,
@@ -83,6 +79,7 @@ export const FavoriteButton = ({
       asChild
       side="top"
       contentClassName="z-20"
+      describesTrigger={accessibleName !== label}
       triggerChildren={
         <button
           type="button"
@@ -104,7 +101,8 @@ export const FavoriteButton = ({
         >
           {shownIsFavorite ? <FaStar /> : <FaRegStar />}
 
-          {/* Names the button, the tooltip is only its description */}
+          {/* Names the button. The tooltip describes it only when the name
+          says more than the tooltip. */}
           <span className="sr-only">{accessibleName}</span>
         </button>
       }

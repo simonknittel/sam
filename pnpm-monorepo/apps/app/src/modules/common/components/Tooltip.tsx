@@ -26,6 +26,11 @@ interface Props extends Omit<
   readonly side?: ComponentProps<typeof RadixUiTooltip.Content>["side"];
   readonly sideOffset?: number;
   readonly open?: boolean;
+  /**
+   * False for a trigger whose accessible name says the same as the tooltip:
+   * then a screen reader does not read the words twice
+   */
+  readonly describesTrigger?: boolean;
 }
 
 export const Tooltip = ({
@@ -37,6 +42,7 @@ export const Tooltip = ({
   side,
   sideOffset = 5,
   open,
+  describesTrigger = true,
   ...triggerProps
 }: Props) => {
   return (
@@ -63,6 +69,13 @@ export const Tooltip = ({
         )}
         side={side}
         sideOffset={sideOffset}
+        // The trigger refers to the content by its id with
+        // `aria-describedby`. Without the id, the reference finds nothing.
+        {...(!describesTrigger && {
+          id: undefined,
+          role: undefined,
+          "aria-hidden": true,
+        })}
       >
         {children}
         <RadixUiTooltip.Arrow className="fill-neutral-600" />
