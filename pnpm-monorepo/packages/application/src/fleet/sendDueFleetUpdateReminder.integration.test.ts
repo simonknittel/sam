@@ -4,13 +4,13 @@ import { beforeEach, expect, test } from "vitest";
 import { createTestApplicationContext } from "../../test/applicationContext.js";
 import { createCitizenWithPermissions } from "../../test/citizensWithPermissions.js";
 import { truncateAllTables } from "../../test/database.js";
+import { ReminderKey } from "../reminders/reminders.js";
 import { sendDueFleetUpdateReminder } from "./sendDueFleetUpdateReminder.js";
 
 /** Relative to `TEST_NOW` (2026-06-15), the reminder comes after 4 months */
 const SIX_MONTHS_AGO = new Date("2025-12-15T10:00:00.000Z");
 const FIVE_MONTHS_AGO = new Date("2026-01-15T10:00:00.000Z");
 const THREE_MONTHS_AGO = new Date("2026-03-15T10:00:00.000Z");
-const ONE_MONTH_AGO = new Date("2026-05-15T10:00:00.000Z");
 
 let variantId: string;
 
@@ -22,16 +22,6 @@ const createShipOwner = (handle: string, welcomedAt: Date) =>
 const createShip = (ownerId: string, changedAt: Date) =>
   prisma.ship.create({
     data: { ownerId, variantId, createdAt: changedAt, updatedAt: changedAt },
-  });
-
-const createFleetUpdateReminder = (citizenId: string, createdAt: Date) =>
-  prisma.onSiteNotification.create({
-    data: {
-      citizenId,
-      notificationType: "fleet_update_reminder",
-      payload: {},
-      createdAt,
-    },
   });
 
 const sendReminder = async (citizenId: string) => {
@@ -77,15 +67,21 @@ test("requests no reminder when a ship changed in the last 4 months", async () =
 });
 
 test("requests one reminder for each time without a change", async () => {
-  const remindedCitizen = await createShipOwner("reminded", SIX_MONTHS_AGO);
-  await createShip(remindedCitizen.id, FIVE_MONTHS_AGO);
-  await createFleetUpdateReminder(remindedCitizen.id, ONE_MONTH_AGO);
+  const citizen = await createShipOwner("owner", SIX_MONTHS_AGO);
+  await createShip(citizen.id, FIVE_MONTHS_AGO);
 
-  expect(await sendReminder(remindedCitizen.id)).toEqual([]);
+  expect(await sendReminder(citizen.id)).toHaveLength(1);
+  expect(await sendReminder(citizen.id)).toEqual([]);
 
   // The citizen changed a ship after the last reminder
   const changedCitizen = await createShipOwner("changed", SIX_MONTHS_AGO);
-  await createFleetUpdateReminder(changedCitizen.id, SIX_MONTHS_AGO);
+  await prisma.sentReminder.create({
+    data: {
+      citizenId: changedCitizen.id,
+      reminderKey: ReminderKey.FleetUpdate,
+      occurrenceKey: SIX_MONTHS_AGO.toISOString(),
+    },
+  });
   await createShip(changedCitizen.id, FIVE_MONTHS_AGO);
 
   expect(await sendReminder(changedCitizen.id)).toHaveLength(1);

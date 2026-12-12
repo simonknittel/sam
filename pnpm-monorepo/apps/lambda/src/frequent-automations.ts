@@ -1,14 +1,11 @@
 import { env } from "./frequent-automations/setup"; // must be first
 
 import {
-  notifyEventsStartingSoon,
-  notifyExpiredPenaltyEntries,
   notifyWikiCitizenMentions,
+  SCHEDULED_REMINDERS,
   sendBirthdayGreetings,
-  sendEventMorningReminders,
+  sendDueReminders,
   sendNewYearGreetings,
-  sendSincomePayoutReminders,
-  sendTaskDeadlineReminders,
 } from "@sam-monorepo/application";
 import type { ScheduledHandler } from "aws-lambda";
 import { createApplicationContext } from "./common/createApplicationContext";
@@ -25,12 +22,15 @@ const createJob = createJobFactory(context);
 
 export const handler: ScheduledHandler = async () =>
   runJobsInIsolation({
-    eventStartingSoon: createJob(notifyEventsStartingSoon),
-    eventMorningReminders: createJob(sendEventMorningReminders),
+    // The keys of the reminders name their jobs, for example
+    // "reminder:event_starting"
+    ...Object.fromEntries(
+      SCHEDULED_REMINDERS.map((reminder) => [
+        `reminder:${reminder.key}`,
+        createJob((jobContext) => sendDueReminders(jobContext, reminder)),
+      ]),
+    ),
     wikiCitizenMentioned: createJob(notifyWikiCitizenMentions),
     birthdayGreetings: createJob(sendBirthdayGreetings),
     newYearGreetings: createJob(sendNewYearGreetings),
-    sincomePayoutReminders: createJob(sendSincomePayoutReminders),
-    penaltyEntryExpired: createJob(notifyExpiredPenaltyEntries),
-    taskDeadlineReminders: createJob(sendTaskDeadlineReminders),
   });

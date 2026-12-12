@@ -3,10 +3,8 @@ import { NotificationKind } from "@sam-monorepo/domain";
 import { beforeEach, expect, test } from "vitest";
 import { createTestApplicationContext } from "../../test/applicationContext.js";
 import { truncateAllTables } from "../../test/database.js";
-import { sendSincomePayoutReminders } from "./sendSincomePayoutReminders.js";
-
-/** 2026-11-10 07:30 in Europe/Berlin (UTC+1) */
-const REMINDER_TIME = new Date("2026-11-10T07:30:00+01:00");
+import { sendDueReminders } from "../reminders/reminderRegistry.js";
+import { sincomePayoutReminder } from "./sincomePayoutReminder.js";
 
 const LAST_WEEK = new Date("2026-11-03T12:00:00Z");
 
@@ -29,6 +27,16 @@ const createCycleInPayout = (
     },
   });
 
+const sendAt = async (now: string) => {
+  const { context, notifications } = createTestApplicationContext({
+    now: new Date(now),
+  });
+
+  await sendDueReminders(context, sincomePayoutReminder);
+
+  return notifications;
+};
+
 beforeEach(async () => {
   await truncateAllTables();
 });
@@ -41,16 +49,8 @@ test("the run at 07:30 requests one reminder for each cycle in the payout phase 
   await createCycleInPayout("2026-11-11");
   // A manager ended the payout before its planned end
   await createCycleInPayout("2026-11-10", LAST_WEEK);
-  const { context, notifications } = createTestApplicationContext({
-    now: REMINDER_TIME,
-  });
 
-  await expect(sendSincomePayoutReminders(context)).resolves.toEqual({
-    isReminderRun: true,
-    cycleCount: 1,
-    notificationsSent: true,
-  });
-  expect(notifications).toEqual([
+  expect(await sendAt("2026-11-10T07:30:00+01:00")).toEqual([
     {
       type: NotificationKind.SincomePayoutReminder,
       payload: { cycleId: endsToday.id },
@@ -58,23 +58,13 @@ test("the run at 07:30 requests one reminder for each cycle in the payout phase 
   ]);
 });
 
-test("the other runs of the last day request no reminder", async () => {
+test("the runs before 07:30 and after the catch-up time request no reminder", async () => {
   await createCycleInPayout("2026-11-10");
 
   for (const now of [
     "2026-11-10T00:00:00+01:00",
     "2026-11-10T07:15:00+01:00",
-    "2026-11-10T07:45:00+01:00",
-  ]) {
-    const { context, notifications } = createTestApplicationContext({
-      now: new Date(now),
-    });
-
-    await expect(sendSincomePayoutReminders(context)).resolves.toEqual({
-      isReminderRun: false,
-      cycleCount: 0,
-      notificationsSent: true,
-    });
-    expect(notifications).toEqual([]);
-  }
+    "2026-11-10T08:30:00+01:00",
+  ])
+    expect(await sendAt(now)).toEqual([]);
 });

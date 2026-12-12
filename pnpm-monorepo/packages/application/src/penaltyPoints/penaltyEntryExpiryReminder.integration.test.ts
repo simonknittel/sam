@@ -6,11 +6,11 @@ import {
   TEST_NOW,
 } from "../../test/applicationContext.js";
 import { truncateAllTables } from "../../test/database.js";
-import { notifyExpiredPenaltyEntries } from "./notifyExpiredPenaltyEntries.js";
+import { sendDueReminders } from "../reminders/reminderRegistry.js";
+import { penaltyEntryExpiryReminder } from "./penaltyEntryExpiryReminder.js";
 
-const ONE_MINUTE_IN_MILLISECONDS = 60 * 1000;
-/** The start of the window of the run at `TEST_NOW`: the time of the last run */
-const WINDOW_START = TEST_NOW.getTime() - 15 * ONE_MINUTE_IN_MILLISECONDS;
+/** One catch-up time (1 hour) before `TEST_NOW` */
+const TOO_LATE_EXPIRY = TEST_NOW.getTime() - 60 * 60 * 1000;
 
 const createPenaltyEntry = async (
   expiresAt: number | null,
@@ -33,24 +33,27 @@ beforeEach(async () => {
   await truncateAllTables();
 });
 
-test("requests one notification for each entry that expired since the last run", async () => {
-  const atWindowStart = await createPenaltyEntry(WINDOW_START);
+test("an entry is due after its expiry for the catch-up time", async () => {
+  const beforeTooLate = await createPenaltyEntry(TOO_LATE_EXPIRY + 1);
   const beforeNow = await createPenaltyEntry(TEST_NOW.getTime() - 1);
-  await createPenaltyEntry(WINDOW_START - 1);
+  await createPenaltyEntry(TOO_LATE_EXPIRY);
   // The entry still counts now
   await createPenaltyEntry(TEST_NOW.getTime());
   await createPenaltyEntry(null);
-  await createPenaltyEntry(WINDOW_START, TEST_NOW);
+  await createPenaltyEntry(TEST_NOW.getTime() - 1, TEST_NOW);
   const { context, notifications } = createTestApplicationContext();
 
-  await expect(notifyExpiredPenaltyEntries(context)).resolves.toEqual({
-    penaltyEntryCount: 2,
-    notificationsSent: true,
+  await expect(
+    sendDueReminders(context, penaltyEntryExpiryReminder),
+  ).resolves.toEqual({
+    dueReminderCount: 2,
+    sentReminderCount: 2,
+    failedReminderCount: 0,
   });
   expect(notifications).toHaveLength(2);
   expect(notifications).toEqual(
     expect.arrayContaining(
-      [atWindowStart, beforeNow].map((penaltyEntry) => ({
+      [beforeTooLate, beforeNow].map((penaltyEntry) => ({
         type: NotificationKind.PenaltyEntryExpired,
         payload: { penaltyEntryId: penaltyEntry.id },
       })),

@@ -3,8 +3,8 @@ import {
   NotificationKind,
 } from "@sam-monorepo/domain";
 import type { ApplicationContext } from "../context.js";
-import { triggerNotificationsAfterSave } from "../notifications.js";
 import { findFleetUpdateReminderRecipient } from "../notifications/recipients/fleetUpdateReminder.js";
+import { ReminderKey, sendReminders } from "../reminders/reminders.js";
 import { withSpan } from "../withSpan.js";
 
 export interface SendDueFleetUpdateReminderInput {
@@ -44,9 +44,10 @@ const findLastFleetChange = async (
 };
 
 /**
- * The citizen gets one reminder for each such time: the next reminder comes
- * only after a new change and the same time again. The app calls it on the
- * first visit of the day of the citizen.
+ * The citizen gets one reminder for each last change (the occurrence of the
+ * sent reminder): the next reminder comes only after a new change and the
+ * same time again. The app calls it on the first visit of the day of the
+ * citizen, thus it has no catch-up time.
  */
 export const sendDueFleetUpdateReminder = (
   context: ApplicationContext,
@@ -62,29 +63,35 @@ export const sendDueFleetUpdateReminder = (
     );
     if (lastFleetChange > unchangedSince) return;
 
-    const reminderAfterLastChange =
-      await context.prisma.onSiteNotification.findFirst({
-        where: {
+    const occurrenceKey = lastFleetChange.toISOString();
+    const sentReminder = await context.prisma.sentReminder.findUnique({
+      where: {
+        citizenId_reminderKey_occurrenceKey: {
           citizenId: input.citizenId,
-          notificationType: NotificationKind.FleetUpdateReminder,
-          createdAt: { gte: lastFleetChange },
+          reminderKey: ReminderKey.FleetUpdate,
+          occurrenceKey,
         },
-        select: { id: true },
-      });
-    if (reminderAfterLastChange) return;
+      },
+      select: { id: true },
+    });
+    if (sentReminder) return;
 
-    // The router does this check too. Here it prevents a request on each day
-    // for a citizen who cannot get the reminder: such a citizen never gets an
-    // on-site notification that stops the requests.
+    // The router does this check too. Here a citizen who cannot get the
+    // reminder gets no sent reminder, thus the citizen gets the reminder after
+    // a change of the permissions.
     const recipient = await findFleetUpdateReminderRecipient(context, {
       citizenId: input.citizenId,
     });
     if (!recipient) return;
 
-    await triggerNotificationsAfterSave(context, [
+    await sendReminders(context, ReminderKey.FleetUpdate, [
       {
-        type: NotificationKind.FleetUpdateReminder,
-        payload: { citizenId: input.citizenId },
+        source: { citizenId: input.citizenId },
+        occurrenceKey,
+        notification: {
+          type: NotificationKind.FleetUpdateReminder,
+          payload: { citizenId: input.citizenId },
+        },
       },
     ]);
   });

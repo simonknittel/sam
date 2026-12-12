@@ -4,7 +4,8 @@ import { NotificationKind } from "@sam-monorepo/domain";
 import { beforeEach, expect, test } from "vitest";
 import { createTestApplicationContext } from "../../test/applicationContext.js";
 import { truncateAllTables } from "../../test/database.js";
-import { sendEventMorningReminders } from "./sendEventMorningReminders.js";
+import { sendDueReminders } from "../reminders/reminderRegistry.js";
+import { eventMorningReminder } from "./eventMorningReminder.js";
 
 /** 2026-11-02 07:30 in Europe/Berlin (UTC+1) */
 const REMINDER_TIME = new Date("2026-11-02T07:30:00+01:00");
@@ -45,12 +46,22 @@ const createEvent = async (
   });
 };
 
+const sendAt = async (now: string) => {
+  const { context, notifications } = createTestApplicationContext({
+    now: new Date(now),
+  });
+
+  const output = await sendDueReminders(context, eventMorningReminder);
+
+  return { output, notifications };
+};
+
 beforeEach(async () => {
   await truncateAllTables();
 });
 
 test("the run at 07:30 requests one reminder for each event of the participants from 07:30 until 07:29 of the next day", async () => {
-  const atWindowStart = await createEvent(
+  const atReminderTime = await createEvent(
     "2026-11-02T07:30:00+01:00",
     Participation.Active,
   );
@@ -58,7 +69,7 @@ test("the run at 07:30 requests one reminder for each event of the participants 
     "2026-11-02T20:00:00+01:00",
     Participation.Active,
   );
-  const atWindowEnd = await createEvent(
+  const beforeNextReminderTime = await createEvent(
     "2026-11-03T07:29:00+01:00",
     Participation.Active,
   );
@@ -72,19 +83,17 @@ test("the run at 07:30 requests one reminder for each event of the participants 
   await createEvent("2026-11-02T20:00:00+01:00", Participation.Cancelled);
   await createEvent("2026-11-02T20:00:00+01:00", Participation.None);
 
-  const { context, notifications } = createTestApplicationContext({
-    now: REMINDER_TIME,
-  });
+  const { output, notifications } = await sendAt("2026-11-02T07:30:00+01:00");
 
-  await expect(sendEventMorningReminders(context)).resolves.toEqual({
-    isReminderRun: true,
-    eventCount: 3,
-    notificationsSent: true,
+  expect(output).toEqual({
+    dueReminderCount: 3,
+    sentReminderCount: 3,
+    failedReminderCount: 0,
   });
   expect(notifications).toHaveLength(3);
   expect(notifications).toEqual(
     expect.arrayContaining(
-      [atWindowStart, inTheEvening, atWindowEnd].map((event) => ({
+      [atReminderTime, inTheEvening, beforeNextReminderTime].map((event) => ({
         type: NotificationKind.EventMorningReminder,
         payload: { eventId: event.id },
       })),
@@ -92,22 +101,21 @@ test("the run at 07:30 requests one reminder for each event of the participants 
   );
 });
 
-test("the other runs of the day request no reminder", async () => {
-  await createEvent("2026-11-02T20:00:00+01:00", Participation.Active);
+test("a run of the catch-up time reminds of the events that did not start yet, and the other runs of the day of none", async () => {
+  await createEvent("2026-11-02T07:40:00+01:00", Participation.Active);
+  const inTheEvening = await createEvent(
+    "2026-11-02T20:00:00+01:00",
+    Participation.Active,
+  );
 
-  for (const now of [
-    "2026-11-02T07:15:00+01:00",
-    "2026-11-02T07:45:00+01:00",
-  ]) {
-    const { context, notifications } = createTestApplicationContext({
-      now: new Date(now),
-    });
+  expect((await sendAt("2026-11-02T07:15:00+01:00")).notifications).toEqual([]);
+  expect((await sendAt("2026-11-02T07:45:00+01:00")).notifications).toEqual([
+    {
+      type: NotificationKind.EventMorningReminder,
+      payload: { eventId: inTheEvening.id },
+    },
+  ]);
 
-    await expect(sendEventMorningReminders(context)).resolves.toEqual({
-      isReminderRun: false,
-      eventCount: 0,
-      notificationsSent: true,
-    });
-    expect(notifications).toEqual([]);
-  }
+  await createEvent("2026-11-02T21:00:00+01:00", Participation.Active);
+  expect((await sendAt("2026-11-02T08:30:00+01:00")).notifications).toEqual([]);
 });

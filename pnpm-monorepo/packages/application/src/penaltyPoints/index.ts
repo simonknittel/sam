@@ -12,10 +12,6 @@ export {
   listPenaltyEntriesInputSchema,
   type ListPenaltyEntriesOutput,
 } from "./listPenaltyEntries.js";
-export {
-  notifyExpiredPenaltyEntries,
-  type NotifyExpiredPenaltyEntriesOutput,
-} from "./notifyExpiredPenaltyEntries.js";
 export { PenaltyEntryErrorMessage } from "./penaltyEntryErrors.js";
 export type {
   PenaltyEntryCitizenOutput,

@@ -12,7 +12,7 @@ export enum CyclePhase {
 
 /**
  * The planned ends (`collectionEndsAt`, `payoutEndsAt`) are only for display,
- * for the payout reminder (`sendSincomePayoutReminders()`) and for the midnight
+ * for the payout reminder (`sincomePayoutReminder`) and for the midnight
  * jobs, which set the actual ends when they are due.
  */
 export const getCurrentPhase = (

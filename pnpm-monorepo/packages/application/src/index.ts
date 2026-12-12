@@ -84,6 +84,11 @@ export {
 export * from "./penaltyPoints/index.js";
 export * from "./profitDistribution/index.js";
 export * from "./readMarkers/index.js";
+export {
+  SCHEDULED_REMINDERS,
+  sendDueReminders,
+} from "./reminders/reminderRegistry.js";
+export type { SendRemindersOutput } from "./reminders/reminders.js";
 export * from "./remoteControlProgram/index.js";
 export * from "./roles/index.js";
 export * from "./seasonal/index.js";
