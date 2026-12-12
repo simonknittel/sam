@@ -1,4 +1,4 @@
-import { CHANGELOG_ENTRIES } from "@/modules/changelog/generated/changelogEntries";
+import { CHANGELOG_ENTRIES } from "@/modules/changelog/changelogEntries";
 import type { TrackedChangelogEntry } from "@sam-monorepo/application";
 
 /** The entries change only with a deployment, thus the list is built once */

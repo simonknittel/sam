@@ -140,6 +140,13 @@ const nextConfig: NextConfig = {
     },
   ],
 
+  turbopack: {
+    rules: {
+      // The changelog reads its entries with `import.meta.glob`
+      "*.md": { condition: { query: "?raw" }, type: "raw" },
+    },
+  },
+
   experimental: {
     authInterrupts: true,
     // See `reactCompiler` above.

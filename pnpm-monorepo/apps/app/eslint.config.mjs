@@ -52,7 +52,6 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
-    "src/modules/changelog/generated/",
     "scripts/",
     "eslint.config.mjs",
     "postcss.config.cjs",

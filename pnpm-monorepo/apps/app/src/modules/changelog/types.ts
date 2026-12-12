@@ -16,7 +16,7 @@ export interface ChangelogImageReference {
   readonly image: StaticImageData;
 }
 
-/** A file in `entries/`, see `scripts/generateChangelogIndex.mts` */
+/** A file in `entries/`, see `utils/parseChangelogEntries.ts` */
 export interface ChangelogEntry {
   /**
    * The file name without the extension. The read markers store the key of a
@@ -33,9 +33,6 @@ export interface ChangelogEntry {
   readonly requiresPermission?: PermissionRequirement;
   /** The text of the file after the header block */
   readonly markdown: string;
-  /**
-   * The files of the text in `assets/`, in the order of the text. The images
-   * come before the files that only a link opens.
-   */
+  /** The files in `assets/` that the images and links of the text show */
   readonly images: readonly ChangelogImageReference[];
 }

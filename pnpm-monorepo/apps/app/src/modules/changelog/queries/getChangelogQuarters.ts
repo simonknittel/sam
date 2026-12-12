@@ -4,7 +4,7 @@ import {
   type ChangelogQuarter,
 } from "@sam-monorepo/application";
 import { cache } from "react";
-import { CHANGELOG_ENTRIES } from "../generated/changelogEntries";
+import { CHANGELOG_ENTRIES } from "../changelogEntries";
 
 export const getChangelogQuarters = cache(
   withTrace("getChangelogQuarters", () => {

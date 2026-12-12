@@ -1,7 +1,7 @@
 import { withTrace } from "@/modules/tracing/utils/withTrace";
 import { getQuarterOfDate } from "@sam-monorepo/application";
 import { cache } from "react";
-import { CHANGELOG_ENTRIES } from "../generated/changelogEntries";
+import { CHANGELOG_ENTRIES } from "../changelogEntries";
 
 export const getChangelogEntriesByQuarter = cache(
   withTrace("getChangelogEntriesByQuarter", (quarterSlug: string) => {

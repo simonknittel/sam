@@ -2,7 +2,7 @@ import "server-only";
 
 import { env } from "@/env";
 import type { ChangelogEntrySource } from "@sam-monorepo/application";
-import { CHANGELOG_ENTRIES } from "../generated/changelogEntries";
+import { CHANGELOG_ENTRIES } from "../changelogEntries";
 import { resolveChangelogMarkdown } from "./resolveChangelogMarkdown";
 
 const resolveEntries = () => {
