@@ -1,6 +1,8 @@
 import type { Locator, Page } from "@playwright/test";
 import type { PrismaClient } from "@sam-monorepo/database/client";
 import {
+  AccessGrantGranteeKind,
+  AccessGrantLevel,
   EventSource,
   TaskRewardType,
   TaskVisibility,
@@ -340,6 +342,13 @@ test("a user without event;read sees the seasonal entries but no events", async 
       source: EventSource.APP,
       name: "Weihnachtsfeier",
       startTime: new Date(`${christmasEve}T18:00:00.000Z`),
+      /** Public, thus only the missing `event;read` hides it */
+      accessGrants: {
+        create: {
+          granteeKind: AccessGrantGranteeKind.everyone,
+          level: AccessGrantLevel.view,
+        },
+      },
     },
   });
 

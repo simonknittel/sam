@@ -103,7 +103,8 @@ test.describe("the event write tools of the MCP server", () => {
         source: "app",
         lineup_enabled: false,
         created_by: { id: organizer.entity.id, handle: "mcp-organisatorin" },
-        managers: [],
+        /** The owner comes first, like the organizer on the event page */
+        managers: [{ id: organizer.entity.id, handle: "mcp-organisatorin" }],
         participants: [],
         can_manage: true,
         is_updatable: true,
@@ -640,7 +641,10 @@ test.describe("the event write tools of the MCP server", () => {
         citizen_ids: [deputy.entity.id],
       }),
     ).toMatchObject({
-      managers: [{ id: deputy.entity.id, handle: "mcp-stellvertreterin" }],
+      managers: [
+        { id: organizer.entity.id, handle: "mcp-flottenchef" },
+        { id: deputy.entity.id, handle: "mcp-stellvertreterin" },
+      ],
     });
     expect(
       await callForContent(client, "update_event_managers", {
@@ -648,7 +652,9 @@ test.describe("the event write tools of the MCP server", () => {
         action: "remove",
         citizen_ids: [deputy.entity.id],
       }),
-    ).toMatchObject({ managers: [] });
+    ).toMatchObject({
+      managers: [{ id: organizer.entity.id, handle: "mcp-flottenchef" }],
+    });
 
     await expectAuditEvents(prisma, [
       "EVENT_PARTICIPANT_ADDED_BY_MANAGER",

@@ -9,6 +9,8 @@ import type {
   WikiPage,
 } from "@sam-monorepo/database/client";
 import {
+  AccessGrantGranteeKind,
+  AccessGrantLevel,
   EventSource,
   EventTemplateAccessType,
   EventVisibility,
@@ -23,20 +25,28 @@ import {
   WikiPageEventScope,
   WikiPageNamespace,
   WikiPageSidebarMode,
-  WikiPageUploadability,
   WikiPageUploadKind,
   WikiPageVisibility,
 } from "@sam-monorepo/database/client";
 import {
+  AccessGranteeKind,
+  AccessLevel,
+  buildBriefingRootPageSeed,
   CapabilityId,
   CONNECTOR_CATALOG,
   ConnectorId,
   findGrpcFrameMapping,
   GranteeKind,
   GrantOperation,
+  mapEventManagersToGrants,
+  mapEventTemplateRoleAccessToGrants,
+  mapEventVisibilityToGrants,
+  mapEventWikiScopesToFields,
+  mergeAccessGrants,
   prepareLogEntryLine,
   SettingKey,
   WALLET_BALANCE_CAPABILITY,
+  type AccessGrant,
   type LogAnalyzerEntryType,
 } from "@sam-monorepo/domain";
 import { randomBytes, randomUUID } from "node:crypto";
@@ -505,11 +515,99 @@ interface CreateEventOptions {
   readonly location?: string;
 }
 
+const ACCESS_GRANT_GRANTEE_KINDS: Record<
+  AccessGranteeKind,
+  AccessGrantGranteeKind
+> = {
+  [AccessGranteeKind.Citizen]: AccessGrantGranteeKind.citizen,
+  [AccessGranteeKind.Role]: AccessGrantGranteeKind.role,
+  [AccessGranteeKind.Everyone]: AccessGrantGranteeKind.everyone,
+  [AccessGranteeKind.EventViewers]: AccessGrantGranteeKind.event_viewers,
+  [AccessGranteeKind.EventParticipants]:
+    AccessGrantGranteeKind.event_participants,
+  [AccessGranteeKind.EventManagers]: AccessGrantGranteeKind.event_managers,
+  [AccessGranteeKind.Position]: AccessGrantGranteeKind.position,
+};
+
+const ACCESS_GRANT_LEVELS: Record<AccessLevel, AccessGrantLevel> = {
+  [AccessLevel.View]: AccessGrantLevel.view,
+  [AccessLevel.Edit]: AccessGrantLevel.edit,
+  [AccessLevel.Manage]: AccessGrantLevel.manage,
+};
+
+/**
+ * The rows of the grants for a nested `accessGrants: { create }`, as the
+ * application writes them (see `toAccessGrantGranteeColumns()`)
+ */
+export const toAccessGrantRows = (grants: readonly AccessGrant[]) =>
+  grants.map(({ grantee, level }) => ({
+    granteeKind: ACCESS_GRANT_GRANTEE_KINDS[grantee.kind],
+    granteeCitizenId:
+      grantee.kind === AccessGranteeKind.Citizen ? grantee.citizenId : null,
+    granteeRoleId:
+      grantee.kind === AccessGranteeKind.Role ? grantee.roleId : null,
+    granteePositionId:
+      grantee.kind === AccessGranteeKind.Position ? grantee.positionId : null,
+    level: ACCESS_GRANT_LEVELS[level],
+  }));
+
+interface ManagerGrantsOptions {
+  readonly citizenIds?: readonly string[];
+  readonly roleIds?: readonly string[];
+}
+
+/** The Manage grants of an item: its managers next to the owner */
+const managerGrants = ({
+  citizenIds = [],
+  roleIds = [],
+}: ManagerGrantsOptions): AccessGrant[] => [
+  ...mapEventManagersToGrants(citizenIds),
+  ...roleIds.map((roleId): AccessGrant => ({
+    grantee: { kind: AccessGranteeKind.Role, roleId },
+    level: AccessLevel.Manage,
+  })),
+];
+
+export const managerGrantRows = (options: ManagerGrantsOptions) =>
+  toAccessGrantRows(managerGrants(options));
+
+interface BriefingPageAccessOptions {
+  readonly readScope?: WikiPageEventScope;
+  readonly readScopePositionId?: string | null;
+  readonly editScope?: WikiPageEventScope;
+}
+
+/**
+ * The settings and the grants of a briefing page from the audiences of the
+ * briefing dialog, with the old scope columns of the transition
+ */
+export const briefingPageAccessData = ({
+  readScope = WikiPageEventScope.INHERIT,
+  readScopePositionId = null,
+  editScope = WikiPageEventScope.INHERIT,
+}: BriefingPageAccessOptions) => {
+  const { visibility, editability, grants } = mapEventWikiScopesToFields({
+    eventReadScope: readScope,
+    eventReadScopePositionId: readScopePositionId,
+    eventEditScope: editScope,
+    eventEditScopePositionId: null,
+  });
+
+  return {
+    eventReadScope: readScope,
+    eventReadScopePositionId: readScopePositionId,
+    eventEditScope: editScope,
+    visibility,
+    editability,
+    accessGrants: { create: toAccessGrantRows(grants) },
+  };
+};
+
 /**
  * discordImage stays unset on purpose: it would make the page fetch from the
  * Discord CDN.
  */
-export const createEvent = (
+export const createEvent = async (
   prisma: PrismaClient,
   {
     name,
@@ -518,8 +616,14 @@ export const createEvent = (
     lineupEnabled,
     location,
   }: CreateEventOptions,
-) =>
-  prisma.event.create({
+) => {
+  /** The Discord sync makes the citizen of the Discord creator the owner */
+  const creator = await prisma.citizen.findFirst({
+    where: { discordId: discordCreatorId },
+    select: { id: true },
+  });
+
+  return prisma.event.create({
     data: {
       source: EventSource.DISCORD,
       discordId: randomUUID(),
@@ -529,12 +633,20 @@ export const createEvent = (
       lineupEnabled,
       location,
       discordGuildId: "playwright-guild",
+      createdById: creator?.id ?? null,
+      ownerId: creator?.id ?? null,
+      accessGrants: {
+        create: toAccessGrantRows(
+          mapEventVisibilityToGrants(EventVisibility.PUBLIC, []),
+        ),
+      },
     },
   });
+};
 
 interface CreateAppEventOptions {
   readonly name: string;
-  /** Managing rights key off this. */
+  /** The creator is the owner, who manages the event */
   readonly createdById: string;
   readonly startTime: Date;
   readonly endTime: Date;
@@ -542,11 +654,14 @@ interface CreateAppEventOptions {
   readonly lineupEnabled?: boolean;
   readonly visibility?: EventVisibility;
   readonly visibilityRoleIds?: readonly Role["id"][];
+  readonly managerCitizenIds?: readonly Citizen["id"][];
+  readonly managerRoleIds?: readonly Role["id"][];
 }
 
 /**
- * An app-created event as the createEvent action writes it, including the
- * manager-scoped briefing root page it seeds.
+ * An app-created event as the createEvent action writes it: the owner, the
+ * grants of the visibility and the managers, and the manager-only briefing
+ * root page. The old columns stay for the previous release.
  */
 export const createAppEvent = (
   prisma: PrismaClient,
@@ -559,6 +674,8 @@ export const createAppEvent = (
     lineupEnabled,
     visibility = EventVisibility.PUBLIC,
     visibilityRoleIds = [],
+    managerCitizenIds = [],
+    managerRoleIds = [],
   }: CreateAppEventOptions,
 ) =>
   prisma.event.create({
@@ -571,21 +688,25 @@ export const createAppEvent = (
       lineupEnabled,
       visibility,
       createdById,
+      ownerId: createdById,
       visibilityRoles: {
         create: visibilityRoleIds.map((roleId) => ({ roleId })),
       },
-      wikiPages: {
-        create: {
-          namespace: WikiPageNamespace.EVENT,
-          title: "BRIEFING",
-          slug: "briefing",
-          eventReadScope: WikiPageEventScope.MANAGERS,
-          eventEditScope: WikiPageEventScope.MANAGERS,
-          imageUploadability: WikiPageUploadability.RESTRICTED,
-          attachmentUploadability: WikiPageUploadability.RESTRICTED,
-          ownerId: createdById,
-        },
+      managers: {
+        connect: managerCitizenIds.map((citizenId) => ({ id: citizenId })),
       },
+      accessGrants: {
+        create: toAccessGrantRows(
+          mergeAccessGrants([
+            ...mapEventVisibilityToGrants(visibility, visibilityRoleIds),
+            ...managerGrants({
+              citizenIds: managerCitizenIds,
+              roleIds: managerRoleIds,
+            }),
+          ]),
+        ),
+      },
+      wikiPages: { create: buildBriefingRootPageSeed(createdById) },
     },
     include: { wikiPages: true },
   });
@@ -622,9 +743,7 @@ export const createEventBriefingPage = (
         .toLowerCase()
         .replaceAll(/[^a-z0-9]+/g, "-")
         .replaceAll(/^-|-$/g, ""),
-      eventReadScope: readScope,
-      eventReadScopePositionId: readScopePositionId,
-      eventEditScope: editScope,
+      ...briefingPageAccessData({ readScope, readScopePositionId, editScope }),
     },
   });
 
@@ -898,6 +1017,8 @@ interface CreateEventTemplateOptions {
     readonly roleId: Role["id"];
     readonly type: EventTemplateAccessType;
   }[];
+  /** The roles that manage the template (a Manage grant, not in `roleAccess`) */
+  readonly managerRoleIds?: readonly Role["id"][];
   readonly deletedAt?: Date;
   readonly positionNames?: readonly string[];
   readonly briefingPageTitles?: readonly string[];
@@ -919,6 +1040,7 @@ export const createEventTemplate = async (
     visibility = EventVisibility.PUBLIC,
     visibilityRoleIds = [],
     roleAccess = [],
+    managerRoleIds = [],
     deletedAt,
     positionNames = [],
     briefingPageTitles = [],
@@ -939,24 +1061,22 @@ export const createEventTemplate = async (
       createdById: ownedById,
       updatedById: ownedById,
       ownedById,
+      ownerId: ownedById,
       visibilityRoles: {
         create: visibilityRoleIds.map((roleId) => ({ roleId })),
       },
       roleAccess: {
         create: roleAccess.map(({ roleId, type }) => ({ roleId, type })),
       },
-      wikiPages: {
-        create: {
-          namespace: WikiPageNamespace.EVENT,
-          title: "BRIEFING",
-          slug: "briefing",
-          eventReadScope: WikiPageEventScope.MANAGERS,
-          eventEditScope: WikiPageEventScope.MANAGERS,
-          imageUploadability: WikiPageUploadability.RESTRICTED,
-          attachmentUploadability: WikiPageUploadability.RESTRICTED,
-          ownerId: ownedById,
-        },
+      accessGrants: {
+        create: toAccessGrantRows(
+          mergeAccessGrants([
+            ...mapEventTemplateRoleAccessToGrants(roleAccess),
+            ...managerGrants({ roleIds: managerRoleIds }),
+          ]),
+        ),
       },
+      wikiPages: { create: buildBriefingRootPageSeed(ownedById) },
     },
     include: { wikiPages: true },
   });

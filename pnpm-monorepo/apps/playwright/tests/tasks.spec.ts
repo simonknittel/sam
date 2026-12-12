@@ -66,6 +66,7 @@ const createNewSilcTask = (
       rewardType: TaskRewardType.NEW_SILC,
       rewardSilcValue: 50,
       createdById: creator.entity.id,
+      ownerId: creator.entity.id,
       assignments: {
         create: {
           citizenId: worker.entity.id,
@@ -404,6 +405,7 @@ test("a repeatable task stays open after a completion, lists it, and its creator
       rewardTypeTextValue: "Ruhm",
       repeatable: 2,
       createdById: manager.entity.id,
+      ownerId: manager.entity.id,
       assignments: {
         create: {
           citizenId: worker.entity.id,
@@ -664,6 +666,7 @@ test("a citizen takes a task on, gives it up, and a manager cancels and deletes 
       rewardType: TaskRewardType.NEW_SILC,
       rewardSilcValue: 100,
       createdById: manager.entity.id,
+      ownerId: manager.entity.id,
     },
   });
 
@@ -755,6 +758,7 @@ const createTextTask = (
       rewardType: TaskRewardType.TEXT,
       rewardTypeTextValue: "Ruhm und Ehre",
       createdById: creator.entity.id,
+      ownerId: creator.entity.id,
       ...data,
     },
   });

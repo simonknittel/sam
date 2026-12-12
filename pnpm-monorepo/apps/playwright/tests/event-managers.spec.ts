@@ -154,11 +154,8 @@ test("removing a manager writes a feed entry, and the actor filter of the activi
   const event = await createAppEvent(prisma, {
     name: "Operation Managerabbau",
     createdById: organizer.entity.id,
+    managerCitizenIds: [manager.entity.id],
     ...futureEvent(),
-  });
-  await prisma.event.update({
-    where: { id: event.id },
-    data: { managers: { connect: { id: manager.entity.id } } },
   });
   await prisma.eventActivity.create({
     data: {

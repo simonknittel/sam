@@ -9,6 +9,7 @@ import {
 import { expectAuditEvents } from "../fixtures/audit";
 import {
   assignRole,
+  briefingPageAccessData,
   createAppEvent,
   createCitizen,
   createEventTemplate,
@@ -508,12 +509,15 @@ test("an event created from a template gets its lineup, briefing and prefill", a
     briefingPageTitles: ["Anflug"],
   });
 
-  await prisma.wikiPage.updateMany({
+  const approachPage = await prisma.wikiPage.findFirstOrThrow({
     where: { templateId: template.id, title: "Anflug" },
-    data: {
-      eventReadScope: "POSITION",
-      eventReadScopePositionId: positions[0]!.id,
-    },
+  });
+  await prisma.wikiPage.update({
+    where: { id: approachPage.id },
+    data: briefingPageAccessData({
+      readScope: WikiPageEventScope.POSITION,
+      readScopePositionId: positions[0]!.id,
+    }),
   });
 
   await signIn(owner.user);
@@ -694,10 +698,11 @@ test("a manager saves a past event as a template", async ({
       title: "Anflug",
       slug: "anflug",
       sortOrder: 0,
-      eventReadScope: WikiPageEventScope.POSITION,
-      eventReadScopePositionId: position.id,
-      eventEditScope: WikiPageEventScope.INHERIT,
       createdById: owner.entity.id,
+      ...briefingPageAccessData({
+        readScope: WikiPageEventScope.POSITION,
+        readScopePositionId: position.id,
+      }),
     },
   });
 
@@ -838,12 +843,6 @@ test("a co-manager without event;create cannot save the event as a template", as
   signIn,
 }) => {
   const owner = await createOwner(prisma);
-  const event = await createAppEvent(prisma, {
-    name: "Operation Blaupause",
-    createdById: owner.entity.id,
-    ...futureEvent(),
-  });
-
   /**
    * Managing the event is not enough — creating events is the second half.
    * A co-manager holds the manage tier through the event itself, so unlike
@@ -853,9 +852,11 @@ test("a co-manager without event;create cannot save the event as a template", as
     handle: "verwalter",
     permissionStrings: ["event;read"],
   });
-  await prisma.event.update({
-    where: { id: event.id },
-    data: { managers: { connect: { id: coManager.entity.id } } },
+  const event = await createAppEvent(prisma, {
+    name: "Operation Blaupause",
+    createdById: owner.entity.id,
+    managerCitizenIds: [coManager.entity.id],
+    ...futureEvent(),
   });
   await signIn(coManager.user);
   await page.goto(`/app/events/${event.id}/settings`);

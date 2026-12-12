@@ -177,6 +177,7 @@ test.describe("the task write tools of the MCP server", () => {
         rewardType: TaskRewardType.TEXT,
         rewardTypeTextValue: "Ruhm",
         createdById: creator.entity.id,
+        ownerId: creator.entity.id,
       },
     });
 
@@ -209,6 +210,7 @@ test.describe("the task write tools of the MCP server", () => {
         rewardType: TaskRewardType.TEXT,
         rewardTypeTextValue: "Ruhm",
         createdById: creator.entity.id,
+        ownerId: creator.entity.id,
       },
     });
     expect(
@@ -291,6 +293,7 @@ test.describe("the task write tools of the MCP server", () => {
         rewardSilcValue: 50,
         repeatable: 2,
         createdById: creator.entity.id,
+        ownerId: creator.entity.id,
         assignments: {
           create: {
             citizenId: worker.entity.id,
@@ -359,6 +362,7 @@ test.describe("the task write tools of the MCP server", () => {
         rewardType: TaskRewardType.TEXT,
         rewardTypeTextValue: "Ruhm",
         createdById: creator.entity.id,
+        ownerId: creator.entity.id,
       },
     });
 

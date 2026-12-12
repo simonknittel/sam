@@ -270,6 +270,7 @@ test("reading the notification about a new task marks the task as read", async (
       rewardType: TaskRewardType.TEXT,
       rewardTypeTextValue: "Ruhm und Ehre",
       createdById: creator.entity.id,
+      ownerId: creator.entity.id,
       // Later than the email confirmation of the viewer, thus the task is new
       createdAt: new Date(),
     },

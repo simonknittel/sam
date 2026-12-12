@@ -40,6 +40,7 @@ const createTask = (
       rewardType: TaskRewardType.TEXT,
       rewardTypeTextValue: "Ruhm und Ehre",
       createdById: creator.entity.id,
+      ownerId: creator.entity.id,
       /**
        * Set by the test instead of the database, thus it is later than the
        * email confirmation of the citizens created before
