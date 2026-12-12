@@ -327,7 +327,6 @@ export {
   NOTE_RULE_OPERATIONS,
   PERMISSION_CATALOG,
   ROLE_RULE_OPERATIONS,
-  getPermissionDescription,
   isCatalogPermissionString,
   isPermissionRule,
   type CatalogPermission,

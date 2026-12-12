@@ -1,12 +1,11 @@
 "use client";
 
 import { type PermissionString } from "@sam-monorepo/database/browser";
-import type { CatalogPermissionString } from "@sam-monorepo/domain";
 import type { ReactNode } from "react";
 import { createContext, useContext } from "react";
 
 interface PermissionsContextInterface {
-  register: (permissionString: CatalogPermissionString) => {
+  register: (permissionString: string) => {
     name: string;
     defaultChecked: boolean;
   };
@@ -32,7 +31,7 @@ export const PermissionsProvider = ({ children, role }: Props) => {
     (permissionString) => permissionString.permissionString,
   );
 
-  const register = (permissionString: CatalogPermissionString) => {
+  const register = (permissionString: string) => {
     return {
       name: permissionString,
       defaultChecked: permissionStrings.includes(permissionString),

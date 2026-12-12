@@ -1036,21 +1036,13 @@ export const PERMISSION_CATALOG = [
 export type CatalogPermissionString =
   (typeof PERMISSION_CATALOG)[number]["permissionString"];
 
-const CATALOG_PERMISSIONS_BY_STRING: ReadonlyMap<string, CatalogPermission> =
-  new Map(
-    PERMISSION_CATALOG.map((permission) => [
-      permission.permissionString,
-      permission,
-    ]),
-  );
+const CATALOG_PERMISSION_STRINGS: ReadonlySet<string> = new Set(
+  PERMISSION_CATALOG.map((permission) => permission.permissionString),
+);
 
 export const isCatalogPermissionString = (
   value: string,
-): value is CatalogPermissionString => CATALOG_PERMISSIONS_BY_STRING.has(value);
-
-export const getPermissionDescription = (
-  permissionString: CatalogPermissionString,
-) => CATALOG_PERMISSIONS_BY_STRING.get(permissionString)?.description;
+): value is CatalogPermissionString => CATALOG_PERMISSION_STRINGS.has(value);
 
 export const ROLE_RULE_OPERATIONS = [
   "manage",

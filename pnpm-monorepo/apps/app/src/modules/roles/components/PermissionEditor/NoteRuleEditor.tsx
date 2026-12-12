@@ -4,22 +4,16 @@ import {
   type ClassificationLevel,
   type NoteType,
 } from "@sam-monorepo/database/client";
-import clsx from "clsx";
 import { useState } from "react";
 import { FaPlus, FaTrash } from "react-icons/fa";
-import { usePermissionsContext } from "../../PermissionsContext";
+import { usePermissionsContext } from "../PermissionsContext";
 
 interface Props {
-  readonly className?: string;
   readonly noteTypes: NoteType[];
   readonly classificationLevels: ClassificationLevel[];
 }
 
-export const NoteSection = ({
-  className,
-  noteTypes,
-  classificationLevels,
-}: Props) => {
+export const NoteRuleEditor = ({ noteTypes, classificationLevels }: Props) => {
   const { permissionStrings } = usePermissionsContext();
 
   const [rules, setRules] = useState<string[]>(
@@ -37,7 +31,7 @@ export const NoteSection = ({
   };
 
   return (
-    <div className={clsx(className)}>
+    <div>
       <h4 className="font-bold">Notizen</h4>
 
       <div className="mt-2 rounded-secondary border border-neutral-700 p-4">

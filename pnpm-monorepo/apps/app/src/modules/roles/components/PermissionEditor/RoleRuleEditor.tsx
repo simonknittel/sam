@@ -5,10 +5,9 @@ import type {
   RolePickerRole,
 } from "@/modules/roles/components/RolePicker/RolePanel";
 import { RolePicker } from "@/modules/roles/components/RolePicker/RolePicker";
-import clsx from "clsx";
 import { useState } from "react";
 import { FaPlus, FaTrash } from "react-icons/fa";
-import { usePermissionsContext } from "../../PermissionsContext";
+import { usePermissionsContext } from "../PermissionsContext";
 
 /** The rule target `*` stands for all roles */
 const ALL_ROLES_ENTRIES: readonly RolePickerExtraEntry[] = [
@@ -16,11 +15,10 @@ const ALL_ROLES_ENTRIES: readonly RolePickerExtraEntry[] = [
 ];
 
 interface Props {
-  readonly className?: string;
   readonly roles: readonly RolePickerRole[];
 }
 
-export const RoleSection = ({ className, roles }: Props) => {
+export const RoleRuleEditor = ({ roles }: Props) => {
   const { permissionStrings } = usePermissionsContext();
 
   const [rules, setRules] = useState<string[]>(
@@ -38,7 +36,7 @@ export const RoleSection = ({ className, roles }: Props) => {
   };
 
   return (
-    <div className={clsx(className)}>
+    <div>
       <h4 className="font-bold">Diese Rolle kann folgende Rollen ...</h4>
 
       <div className="mt-2 rounded-secondary border border-neutral-700 p-4">

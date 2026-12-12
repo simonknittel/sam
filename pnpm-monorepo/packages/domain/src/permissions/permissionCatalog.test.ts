@@ -12,7 +12,7 @@ import {
 
 interface PermissionEditorFixture {
   readonly tabs: readonly {
-    readonly tab: string;
+    readonly tab: PermissionTab;
     readonly title: string;
     /** The labels are a record only: the tests do not compare them */
     readonly checkboxes: readonly {
