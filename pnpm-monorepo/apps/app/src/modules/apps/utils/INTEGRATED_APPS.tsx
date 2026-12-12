@@ -353,8 +353,7 @@ export const INTEGRATED_APPS: readonly IntegratedAppDefinition[] = [
       {
         type: BadgeSourceType.OpenDecision,
         kind: OpenDecisionKind.LineupPositionApplication,
-        describe: (count) =>
-          formatCount(count, "Posten mit Interessenten", "Posten mit Interessenten"),
+        describe: (count) => `${count} Posten mit Interessenten`,
         href: (eventId) => `/app/events/${eventId}/lineup`,
       },
     ],

@@ -20,9 +20,9 @@ import {
   type CommandMenuSubEntry,
   type CreateFormEntry,
   type CreateLinkEntry,
-  type OpenDecisionEntry,
   type ExternalAppDefinition,
   type IntegratedAppDefinition,
+  type OpenDecisionEntry,
 } from "./types";
 
 /**
@@ -260,9 +260,7 @@ export const resolveAppDotBadgeCounts = async (
         return countOpenDecisions(context, actor, source.kind);
 
       default:
-        throw new Error(
-          `Unknown badge source type: ${source satisfies never}`,
-        );
+        throw new Error(`Unknown badge source type: ${source satisfies never}`);
     }
   };
 
@@ -303,7 +301,9 @@ export const resolveOpenDecisionEntries = async (
 
   return entriesBySource
     .flat()
-    .toSorted((first, second) => first.oldestAt.getTime() - second.oldestAt.getTime())
+    .toSorted(
+      (first, second) => first.oldestAt.getTime() - second.oldestAt.getTime(),
+    )
     .slice(0, OPEN_DECISION_GROUP_LIMIT)
     .map(({ entry }) => entry);
 };

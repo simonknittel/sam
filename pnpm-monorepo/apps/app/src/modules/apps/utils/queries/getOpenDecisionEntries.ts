@@ -5,6 +5,9 @@ import { resolveOpenDecisionEntries } from "../resolveApps";
 
 export const getOpenDecisionEntries = cache(
   withTrace("getOpenDecisionEntries", async () =>
-    resolveOpenDecisionEntries(getApplicationContext(), await getRequestActor()),
+    resolveOpenDecisionEntries(
+      getApplicationContext(),
+      await getRequestActor(),
+    ),
   ),
 );
