@@ -1,560 +1,126 @@
 {
-  "tabs": [
-    {
-      "tab": "citizen",
-      "title": "Citizen",
-      "checkboxes": [
-        {
-          "permission_string": "noteType;manage",
-          "label": "Notizarten verwalten"
-        },
-        {
-          "permission_string": "classificationLevel;manage",
-          "label": "Geheimhaltungsstufen verwalten"
-        },
-        {
-          "permission_string": "citizen;create",
-          "group": "Citizen",
-          "label": "Erstellen"
-        },
-        {
-          "permission_string": "citizen;read",
-          "group": "Citizen",
-          "label": "Lesen"
-        },
-        {
-          "permission_string": "citizen;delete",
-          "group": "Citizen",
-          "label": "Löschen"
-        },
-        {
-          "permission_string": "handle;create",
-          "group": "Handles",
-          "label": "Erstellen"
-        },
-        {
-          "permission_string": "handle;delete",
-          "group": "Handles",
-          "label": "Löschen"
-        },
-        {
-          "permission_string": "handle;confirm",
-          "group": "Handles",
-          "label": "Bestätigen"
-        },
-        {
-          "permission_string": "community-moniker;create",
-          "group": "Community Monikers",
-          "label": "Erstellen"
-        },
-        {
-          "permission_string": "community-moniker;delete",
-          "group": "Community Monikers",
-          "label": "Löschen"
-        },
-        {
-          "permission_string": "community-moniker;confirm",
-          "group": "Community Monikers",
-          "label": "Bestätigen"
-        },
-        {
-          "permission_string": "citizen-id;create",
-          "group": "Citizen IDs",
-          "label": "Erstellen"
-        },
-        {
-          "permission_string": "citizen-id;delete",
-          "group": "Citizen IDs",
-          "label": "Löschen"
-        },
-        {
-          "permission_string": "citizen-id;confirm",
-          "group": "Citizen IDs",
-          "label": "Bestätigen"
-        },
-        {
-          "permission_string": "discord-id;create",
-          "group": "Discord IDs",
-          "label": "Erstellen"
-        },
-        {
-          "permission_string": "discord-id;read",
-          "group": "Discord IDs",
-          "label": "Einsehen"
-        },
-        {
-          "permission_string": "discord-id;delete",
-          "group": "Discord IDs",
-          "label": "Löschen"
-        },
-        {
-          "permission_string": "discord-id;confirm",
-          "group": "Discord IDs",
-          "label": "Bestätigen"
-        },
-        {
-          "permission_string": "teamspeak-id;create",
-          "group": "TeamSpeak IDs",
-          "label": "Erstellen"
-        },
-        {
-          "permission_string": "teamspeak-id;read",
-          "group": "TeamSpeak IDs",
-          "label": "Einsehen"
-        },
-        {
-          "permission_string": "teamspeak-id;delete",
-          "group": "TeamSpeak IDs",
-          "label": "Löschen"
-        },
-        {
-          "permission_string": "teamspeak-id;confirm",
-          "group": "TeamSpeak IDs",
-          "label": "Bestätigen"
-        },
-        {
-          "permission_string": "lastSeen;read",
-          "group": "Zuletzt gesehen",
-          "label": "Lesen"
-        }
-      ],
-      "rules": [
-        {
-          "resource": "note",
-          "operations": [
-            "manage",
-            "create",
-            "read",
-            "readRedacted",
-            "update",
-            "delete",
-            "confirm"
-          ]
-        }
-      ]
-    },
-    {
-      "tab": "documents",
-      "title": "Dokumente",
-      "checkboxes": [
-        {
-          "permission_string": "documentOnboarding;read",
-          "label": "Onboarding"
-        },
-        {
-          "permission_string": "documentAlliance;read",
-          "label": "Alliance"
-        },
-        {
-          "permission_string": "documentA1;read",
-          "label": "A1"
-        },
-        {
-          "permission_string": "documentA2;read",
-          "label": "A2"
-        },
-        {
-          "permission_string": "documentA3;read",
-          "label": "A3"
-        },
-        {
-          "permission_string": "documentMember;read",
-          "label": "Member"
-        },
-        {
-          "permission_string": "documentRecon;read",
-          "label": "Recon"
-        },
-        {
-          "permission_string": "documentDogfight;read",
-          "label": "Dogfight"
-        },
-        {
-          "permission_string": "documentAdvancedDogfight;read",
-          "label": "Advanced Dogfight"
-        },
-        {
-          "permission_string": "documentHandsOnDeck;read",
-          "label": "Hands On Deck"
-        },
-        {
-          "permission_string": "documentEngineering;read",
-          "label": "Engineering"
-        },
-        {
-          "permission_string": "documentBootsOnTheGround;read",
-          "label": "Boots On The Ground"
-        },
-        {
-          "permission_string": "documentCaptainOnTheBridge;read",
-          "label": "Captain On The Bridge"
-        },
-        {
-          "permission_string": "documentMissiles;read",
-          "label": "Missiles"
-        },
-        {
-          "permission_string": "documentBombardment;read",
-          "label": "Bombardment"
-        },
-        {
-          "permission_string": "documentInterdictAndDisable;read",
-          "label": "Interdict and Disable"
-        },
-        {
-          "permission_string": "documentLeadership;read",
-          "label": "Leadership"
-        },
-        {
-          "permission_string": "documentTechAndTactic;read",
-          "label": "Tech and Tactic"
-        },
-        {
-          "permission_string": "documentFrontline;read",
-          "label": "Frontline"
-        },
-        {
-          "permission_string": "documentLeadThePack;read",
-          "label": "Lead The Pack"
-        },
-        {
-          "permission_string": "documentSupervisor;read",
-          "label": "Supervisor"
-        },
-        {
-          "permission_string": "documentManager;read",
-          "label": "Manager"
-        },
-        {
-          "permission_string": "documentSalvage;read",
-          "label": "Salvage"
-        },
-        {
-          "permission_string": "documentMining;read",
-          "label": "Mining"
-        },
-        {
-          "permission_string": "documentTradeAndTransport;read",
-          "label": "Trade And Transport"
-        },
-        {
-          "permission_string": "documentScavenger;read",
-          "label": "Scavenger"
-        },
-        {
-          "permission_string": "documentMarketeer;read",
-          "label": "Marketeer"
-        },
-        {
-          "permission_string": "documentPolaris;read",
-          "label": "Polaris"
-        }
-      ]
-    },
-    {
-      "tab": "events",
-      "title": "Events",
-      "checkboxes": [
-        {
-          "permission_string": "event;read",
-          "label": "Events lesen"
-        },
-        {
-          "permission_string": "event;create",
-          "label": "Events erstellen"
-        },
-        {
-          "permission_string": "event;manage",
-          "label": "Events verwalten"
-        },
-        {
-          "permission_string": "eventTemplateShare;manage",
-          "label": "Event-Vorlagen teilen"
-        },
-        {
-          "permission_string": "eventFleet;read",
-          "label": "Event-Flotte lesen"
-        },
-        {
-          "permission_string": "othersEventPosition;manage",
-          "label": "Aufstellung - Posten verwalten"
-        }
-      ]
-    },
-    {
-      "tab": "fleet",
-      "title": "Flotte",
-      "checkboxes": [
-        {
-          "permission_string": "orgFleet;read",
-          "label": "Gesamte Flotte einsehen"
-        },
-        {
-          "permission_string": "otherShips;read",
-          "label": "Schiffe anderer Citizen einsehen"
-        },
-        {
-          "permission_string": "ship;manage",
-          "label": "Eigene Schiffe verwalten"
-        },
-        {
-          "permission_string": "manufacturersSeriesAndVariants;manage",
-          "label": "Schiffsmodelle verwalten"
-        }
-      ]
-    },
-    {
-      "tab": "organizations",
-      "title": "Organisationen",
-      "checkboxes": [
-        {
-          "permission_string": "organization;read",
-          "group": "Organisationen",
-          "label": "Lesen"
-        },
-        {
-          "permission_string": "organization;create",
-          "group": "Organisationen",
-          "label": "Erstellen"
-        },
-        {
-          "permission_string": "organization;delete",
-          "group": "Organisationen",
-          "label": "Löschen"
-        },
-        {
-          "permission_string": "organizationMembership;read",
-          "group": "Mitglieder",
-          "label": "Lesen"
-        },
-        {
-          "permission_string": "organizationMembership;read;alsoVisibilityRedacted=true",
-          "group": "Mitglieder",
-          "label": "Lesen (Redacted)"
-        },
-        {
-          "permission_string": "organizationMembership;create",
-          "group": "Mitglieder",
-          "label": "Erstellen"
-        },
-        {
-          "permission_string": "organizationMembership;delete",
-          "group": "Mitglieder",
-          "label": "Löschen"
-        },
-        {
-          "permission_string": "organizationMembership;confirm",
-          "group": "Mitglieder",
-          "label": "Bestätigen"
-        }
-      ]
-    },
-    {
-      "tab": "remote_control_program",
-      "title": "Remote Control Program",
-      "checkboxes": [
-        {
-          "permission_string": "remoteControlProgram;use",
-          "label": "Remote Control Program nutzen"
-        },
-        {
-          "permission_string": "logAnalyzer;read",
-          "label": "Log Analyzer"
-        }
-      ]
-    },
-    {
-      "tab": "silc",
-      "title": "SILC",
-      "checkboxes": [
-        {
-          "permission_string": "silcBalanceOfCurrentCitizen;read",
-          "label": "Eigenen Kontostand einsehen"
-        },
-        {
-          "permission_string": "silcBalanceOfOtherCitizen;read",
-          "label": "Alle Kontostände einsehen"
-        },
-        {
-          "permission_string": "profitDistributionCycle;read",
-          "label": "SINcome einsehen"
-        },
-        {
-          "permission_string": "profitDistributionCycle;manage",
-          "label": "SINcome verwalten"
-        },
-        {
-          "permission_string": "silcTransactionOfCurrentCitizen;read",
-          "label": "Eigene Transaktionen einsehen"
-        },
-        {
-          "permission_string": "silcTransactionOfOtherCitizen;read",
-          "label": "Alle Transaktionen einsehen"
-        },
-        {
-          "permission_string": "silcTransactionOfOtherCitizen;create",
-          "label": "Transaktionen erstellen"
-        },
-        {
-          "permission_string": "silcTransactionOfOtherCitizen;manage",
-          "label": "Transaktionen bearbeiten und löschen"
-        },
-        {
-          "permission_string": "silcSetting;manage",
-          "label": "Einstellungen bearbeiten"
-        }
-      ]
-    },
-    {
-      "tab": "penalty_points",
-      "title": "Strafpunkte",
-      "checkboxes": [
-        {
-          "permission_string": "penaltyEntry;read",
-          "label": "Lesen"
-        },
-        {
-          "permission_string": "penaltyEntry;create",
-          "label": "Eintragen"
-        },
-        {
-          "permission_string": "penaltyEntry;delete",
-          "label": "Löschen"
-        },
-        {
-          "permission_string": "ownPenaltyEntry;read",
-          "label": "Eigene Strafpunkte lesen"
-        }
-      ]
-    },
-    {
-      "tab": "tasks",
-      "title": "Tasks",
-      "checkboxes": [
-        {
-          "permission_string": "task;read",
-          "group": "Task lesen",
-          "label": "Öffentlich, personalisiert oder Gruppe"
-        },
-        {
-          "permission_string": "task;read;taskDeleted=1",
-          "group": "Task lesen",
-          "label": "Gelöscht"
-        },
-        {
-          "permission_string": "task;create",
-          "group": "Task erstellen",
-          "label": "Öffentlich"
-        },
-        {
-          "permission_string": "task;create;taskVisibility=PERSONALIZED",
-          "group": "Task erstellen",
-          "label": "Personalisiert oder Gruppe"
-        },
-        {
-          "permission_string": "task;create;taskVisibility=PERSONALIZED;taskRewardType=NEW_SILC",
-          "group": "Task erstellen",
-          "label": "Mit neuen SILC"
-        },
-        {
-          "permission_string": "task;manage",
-          "label": "Tasks verwalten"
-        }
-      ]
-    },
-    {
-      "tab": "wiki",
-      "title": "Wiki",
-      "checkboxes": [
-        {
-          "permission_string": "wiki;create",
-          "label": "Seiten auf oberster Ebene erstellen"
-        },
-        {
-          "permission_string": "wiki;manage",
-          "label": "Verwalten"
-        }
-      ]
-    },
-    {
-      "tab": "other",
-      "title": "Sonstiges",
-      "checkboxes": [
-        {
-          "permission_string": "login;manage",
-          "label": "Anmelden"
-        },
-        {
-          "permission_string": "login;negate",
-          "label": "Gesperrt"
-        },
-        {
-          "permission_string": "user;read",
-          "label": "Benutzer lesen"
-        },
-        {
-          "permission_string": "user;manage",
-          "label": "Datenschutzerklärung bestätigen"
-        },
-        {
-          "permission_string": "role;manage",
-          "label": "Rollen inkl. Berechtigungen verwalten"
-        },
-        {
-          "permission_string": "mcp;use",
-          "label": "MCP-Server nutzen"
-        },
-        {
-          "permission_string": "systemLog;read",
-          "label": "System Log lesen"
-        },
-        {
-          "permission_string": "globalStatistics;read",
-          "label": "Globale Statistiken lesen"
-        },
-        {
-          "permission_string": "upload;manage",
-          "label": "Uploads verwalten"
-        },
-        {
-          "permission_string": "manualNotification;manage",
-          "label": "Benachrichtigungen"
-        },
-        {
-          "permission_string": "gamePatch;manage",
-          "label": "Patches verwalten"
-        },
-        {
-          "permission_string": "career;manage",
-          "label": "Karrierebäume verwalten"
-        },
-        {
-          "permission_string": "spynetActivity;read",
-          "group": "Spynet",
-          "label": "Aktivität"
-        },
-        {
-          "permission_string": "spynetCitizen;read",
-          "group": "Spynet",
-          "label": "Citizen"
-        },
-        {
-          "permission_string": "spynetNotes;read",
-          "group": "Spynet",
-          "label": "Notizen"
-        },
-        {
-          "permission_string": "spynetOther;read",
-          "group": "Spynet",
-          "label": "Sonstige"
-        }
-      ],
-      "rules": [
-        {
-          "resource": "otherRole",
-          "operations": ["manage", "read", "assign", "dismiss"]
-        }
-      ]
-    }
+  "citizen": [
+    "noteType;manage",
+    "classificationLevel;manage",
+    "citizen;create",
+    "citizen;read",
+    "citizen;delete",
+    "handle;create",
+    "handle;delete",
+    "handle;confirm",
+    "community-moniker;create",
+    "community-moniker;delete",
+    "community-moniker;confirm",
+    "citizen-id;create",
+    "citizen-id;delete",
+    "citizen-id;confirm",
+    "discord-id;create",
+    "discord-id;read",
+    "discord-id;delete",
+    "discord-id;confirm",
+    "teamspeak-id;create",
+    "teamspeak-id;read",
+    "teamspeak-id;delete",
+    "teamspeak-id;confirm",
+    "lastSeen;read"
+  ],
+  "documents": [
+    "documentOnboarding;read",
+    "documentAlliance;read",
+    "documentA1;read",
+    "documentA2;read",
+    "documentA3;read",
+    "documentMember;read",
+    "documentRecon;read",
+    "documentDogfight;read",
+    "documentAdvancedDogfight;read",
+    "documentHandsOnDeck;read",
+    "documentEngineering;read",
+    "documentBootsOnTheGround;read",
+    "documentCaptainOnTheBridge;read",
+    "documentMissiles;read",
+    "documentBombardment;read",
+    "documentInterdictAndDisable;read",
+    "documentLeadership;read",
+    "documentTechAndTactic;read",
+    "documentFrontline;read",
+    "documentLeadThePack;read",
+    "documentSupervisor;read",
+    "documentManager;read",
+    "documentSalvage;read",
+    "documentMining;read",
+    "documentTradeAndTransport;read",
+    "documentScavenger;read",
+    "documentMarketeer;read",
+    "documentPolaris;read"
+  ],
+  "events": [
+    "event;read",
+    "event;create",
+    "event;manage",
+    "eventTemplateShare;manage",
+    "eventFleet;read",
+    "othersEventPosition;manage"
+  ],
+  "fleet": [
+    "orgFleet;read",
+    "otherShips;read",
+    "ship;manage",
+    "manufacturersSeriesAndVariants;manage"
+  ],
+  "organizations": [
+    "organization;read",
+    "organization;create",
+    "organization;delete",
+    "organizationMembership;read",
+    "organizationMembership;read;alsoVisibilityRedacted=true",
+    "organizationMembership;create",
+    "organizationMembership;delete",
+    "organizationMembership;confirm"
+  ],
+  "remote_control_program": ["remoteControlProgram;use", "logAnalyzer;read"],
+  "silc": [
+    "silcBalanceOfCurrentCitizen;read",
+    "silcBalanceOfOtherCitizen;read",
+    "profitDistributionCycle;read",
+    "profitDistributionCycle;manage",
+    "silcTransactionOfCurrentCitizen;read",
+    "silcTransactionOfOtherCitizen;read",
+    "silcTransactionOfOtherCitizen;create",
+    "silcTransactionOfOtherCitizen;manage",
+    "silcSetting;manage"
+  ],
+  "penalty_points": [
+    "penaltyEntry;read",
+    "penaltyEntry;create",
+    "penaltyEntry;delete",
+    "ownPenaltyEntry;read"
+  ],
+  "tasks": [
+    "task;read",
+    "task;read;taskDeleted=1",
+    "task;create",
+    "task;create;taskVisibility=PERSONALIZED",
+    "task;create;taskVisibility=PERSONALIZED;taskRewardType=NEW_SILC",
+    "task;manage"
+  ],
+  "wiki": ["wiki;create", "wiki;manage"],
+  "other": [
+    "login;manage",
+    "login;negate",
+    "user;read",
+    "user;manage",
+    "role;manage",
+    "mcp;use",
+    "systemLog;read",
+    "globalStatistics;read",
+    "upload;manage",
+    "manualNotification;manage",
+    "gamePatch;manage",
+    "career;manage",
+    "spynetActivity;read",
+    "spynetCitizen;read",
+    "spynetNotes;read",
+    "spynetOther;read"
   ]
 }

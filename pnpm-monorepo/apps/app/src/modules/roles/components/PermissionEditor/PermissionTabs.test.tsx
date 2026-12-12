@@ -1,41 +1,11 @@
 import { TooltipProvider } from "@/modules/common/components/Tooltip";
 import type { BadgeRole } from "@/modules/roles/queries/getRoles";
-import {
-  PERMISSION_EDITOR_TABS,
-  type PermissionTab,
-} from "@sam-monorepo/domain";
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { PERMISSION_EDITOR_TABS, PermissionTab } from "@sam-monorepo/domain";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
 import { PermissionsProvider } from "../PermissionsContext";
 import { RolesContextProvider } from "../RolesContext";
 import { PermissionTabs } from "./PermissionTabs";
-
-interface PermissionEditorFixture {
-  readonly tabs: readonly {
-    readonly tab: PermissionTab;
-    readonly title: string;
-    readonly checkboxes: readonly { readonly permission_string: string }[];
-    readonly rules?: readonly {
-      readonly resource: string;
-      readonly operations: readonly string[];
-    }[];
-  }[];
-}
-
-/** See `permissionCatalog.test.ts` of the domain package */
-const readPermissionEditorFixture = async () =>
-  JSON.parse(
-    await readFile(
-      join(
-        import.meta.dirname,
-        ...Array<string>(7).fill(".."),
-        "packages/domain/src/permissions/permissionEditorTabs.fixture.json",
-      ),
-      { encoding: "utf8" },
-    ),
-  ) as PermissionEditorFixture;
 
 const role = {
   id: "target-role",
@@ -47,30 +17,39 @@ const role = {
   thumbnail: null,
 } satisfies BadgeRole;
 
-/** One stored rule of each kind, so that the rule editors render an input */
-const RULE_STRINGS: Readonly<Record<string, string>> = {
-  note: "note;read;noteTypeId=note-type;classificationLevelId=*;alsoUnconfirmed=true",
-  otherRole: `otherRole;assign;roleId=${role.id}`,
+/** One stored rule of each kind, so that each rule editor renders an input */
+const RULE_STRINGS: Readonly<Partial<Record<PermissionTab, string>>> = {
+  [PermissionTab.Citizen]:
+    "note;read;noteTypeId=note-type;classificationLevelId=*;alsoUnconfirmed=true",
+  [PermissionTab.Other]: `otherRole;assign;roleId=${role.id}`,
 };
 
-const decodeHtml = (html: string) =>
-  html
-    .replace(/<[^>]*>/g, "")
-    .replaceAll("&amp;", "&")
-    .trim();
+interface SubmittedInput {
+  readonly type?: string;
+  readonly name: string;
+  readonly isChecked: boolean;
+}
 
-const getAttributeValues = (html: string, pattern: RegExp) =>
-  Array.from(html.matchAll(pattern), (match) => decodeHtml(match[1] ?? ""));
+/** The inputs with a name: the form submits only these */
+const getSubmittedInputs = (html: string): SubmittedInput[] =>
+  Array.from(html.matchAll(/<input[^>]*>/g), ([input]) => ({
+    type: /type="([^"]*)"/.exec(input)?.[1],
+    name: /name="([^"]*)"/.exec(input)?.[1] ?? "",
+    isChecked: input.includes(' checked=""'),
+  })).filter(({ name }) => name);
 
-const renderPermissionTabs = () =>
+const getNames = (inputs: readonly SubmittedInput[]) =>
+  inputs.map(({ name }) => name);
+
+const renderPermissionTabs = (permissionStrings: readonly string[]) =>
   renderToStaticMarkup(
     <TooltipProvider>
       <RolesContextProvider roles={[role]} tags={[]}>
         <PermissionsProvider
           role={{
-            permissionStrings: Object.values(RULE_STRINGS).map(
-              (permissionString) => ({ permissionString }),
-            ),
+            permissionStrings: permissionStrings.map((permissionString) => ({
+              permissionString,
+            })),
           }}
         >
           <PermissionTabs
@@ -85,13 +64,12 @@ const renderPermissionTabs = () =>
     </TooltipProvider>,
   );
 
-test("each tab offers the strings of the catalog and of the fixture, and its rules", async () => {
-  const fixture = await readPermissionEditorFixture();
-  const markup = renderPermissionTabs();
+test("each tab offers the strings of the catalog and its rules", () => {
+  const markup = renderPermissionTabs(Object.values(RULE_STRINGS));
 
-  const tabTitles = getAttributeValues(
-    markup,
-    /<button[^>]*role="tab"[^>]*>(.*?)<\/button>/g,
+  const tabTitles = Array.from(
+    markup.matchAll(/<button[^>]*role="tab"[^>]*>(.*?)<\/button>/g),
+    ([, content]) => content?.replace(/<[^>]*>/g, "").trim(),
   );
   /** The panels do not nest, thus each part holds one panel */
   const panels = markup.split(/(?=<div[^>]*role="tabpanel")/).slice(1);
@@ -101,49 +79,32 @@ test("each tab offers the strings of the catalog and of the fixture, and its rul
 
   for (const [index, tab] of PERMISSION_EDITOR_TABS.entries()) {
     const panel = panels[index] ?? "";
-    const fixtureTab = fixture.tabs.find(
-      (candidate) => candidate.tab === tab.tab,
-    );
+    const ruleString = RULE_STRINGS[tab.tab];
+    const inputs = getSubmittedInputs(panel);
 
-    const checkboxNames = getAttributeValues(
-      panel,
-      /<input[^>]*type="checkbox"[^>]*name="([^"]*)"/g,
-    );
-    const hiddenNames = getAttributeValues(
-      panel,
-      /<input[^>]*type="hidden"[^>]*name="([^"]*)"/g,
-    );
-
-    expect(checkboxNames, tab.tab).toEqual(
+    expect(
+      getNames(inputs.filter(({ type }) => type === "checkbox")),
+      tab.tab,
+    ).toEqual(
       tab.groups.flatMap(({ permissions }) =>
         permissions.map(({ permissionString }) => permissionString),
       ),
     );
-    expect(checkboxNames, tab.tab).toEqual(
-      expect.arrayContaining(
-        fixtureTab?.checkboxes.map(
-          ({ permission_string }) => permission_string,
-        ) ?? [],
-      ),
-    );
-
-    const rules = fixtureTab?.rules ?? [];
-    expect(hiddenNames, tab.tab).toEqual(
-      rules.map(({ resource }) => RULE_STRINGS[resource]),
-    );
-
-    for (const rule of rules) {
-      const operationSelect = panel
-        .split("<select")
-        .find((part) => part.includes('<option value="manage">'));
-
-      expect(
-        getAttributeValues(
-          operationSelect ?? "",
-          /<option[^>]*value="([^"]+)"/g,
-        ),
-        `${tab.tab}: ${rule.resource}`,
-      ).toEqual(rule.operations);
-    }
+    expect(
+      getNames(inputs.filter(({ type }) => type === "hidden")),
+      tab.tab,
+    ).toEqual(ruleString ? [ruleString] : []);
   }
+});
+
+test("the stored strings of the catalog are checked", () => {
+  const storedStrings = [
+    "organizationMembership;read;alsoVisibilityRedacted=true",
+    "task;create;taskVisibility=PERSONALIZED;taskRewardType=NEW_SILC",
+  ];
+  const markup = renderPermissionTabs(storedStrings);
+
+  expect(
+    getNames(getSubmittedInputs(markup).filter(({ isChecked }) => isChecked)),
+  ).toEqual(storedStrings);
 });
