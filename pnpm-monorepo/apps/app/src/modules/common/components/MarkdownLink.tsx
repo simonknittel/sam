@@ -1,12 +1,13 @@
 import type { ComponentProps } from "react";
 import type { ExtraProps } from "react-markdown";
+import { isInternalHref } from "../utils/isInternalHref";
 import { Link } from "./Link";
 
 type Props = ComponentProps<"a"> & ExtraProps;
 
 /**
  * A link of a Markdown text: the router opens a page of the app, a new tab
- * opens an external address
+ * opens an address of a different origin
  */
 export const MarkdownLink = (props: Props) => {
   // `node` is the syntax tree of the element, not an attribute
@@ -19,18 +20,16 @@ export const MarkdownLink = (props: Props) => {
    */
   if (!href) return <>{children}</>;
 
-  const isExternal = /^https?:\/\//.test(href);
-
-  if (isExternal)
+  if (isInternalHref(href))
     return (
-      <a href={href} target="_blank" rel="noreferrer" {...attributes}>
+      <Link href={href} {...attributes}>
         {children}
-      </a>
+      </Link>
     );
 
   return (
-    <Link href={href} {...attributes}>
+    <a href={href} target="_blank" rel="noreferrer" {...attributes}>
       {children}
-    </Link>
+    </a>
   );
 };
