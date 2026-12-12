@@ -1,5 +1,5 @@
 import type { AppId } from "@sam-monorepo/domain";
-import { notFound, redirect } from "next/navigation";
+import { forbidden, redirect } from "next/navigation";
 import { authorizeAppPage } from "./authorizeAppPage";
 import { getAppNavigationTabs } from "./queries/getAppNavigationTabs";
 
@@ -11,7 +11,7 @@ export const redirectToFirstAppTab = async (
   await authorizeAppPage(appId, requestPath);
 
   const [firstTab] = await getAppNavigationTabs(appId);
-  if (!firstTab) notFound();
+  if (!firstTab) forbidden();
 
   redirect(firstTab.url);
 };

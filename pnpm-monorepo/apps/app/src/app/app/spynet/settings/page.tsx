@@ -5,7 +5,7 @@ import ClassificationLevelsTile from "@/modules/spynet/components/classification
 import NoteTypesTile from "@/modules/spynet/components/note-type/NoteTypesTile";
 import { AppId } from "@sam-monorepo/domain";
 import { type Metadata } from "next";
-import { redirect } from "next/navigation";
+import { forbidden } from "next/navigation";
 
 export const metadata: Metadata = {
   title: "Einstellungen",
@@ -23,11 +23,12 @@ export default async function Page() {
 
   if (!showNoteTypes && !showClassificationLevels) {
     log.info("Forbidden request to page", {
+      requestPath: "/app/spynet/settings",
       userId: authentication.session.user.id,
       reason: "Insufficient permissions",
     });
 
-    redirect("/");
+    forbidden();
   }
 
   return (
