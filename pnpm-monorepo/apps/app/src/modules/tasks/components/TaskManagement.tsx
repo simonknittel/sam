@@ -51,7 +51,7 @@ export const TaskManagement = ({
             buttonLabel="Übertragen"
             buttonVariant={Button2Variant.Secondary}
             heading="Besitz übertragen"
-            description="Der ausgewählte Citizen wird Besitzer dieses Tasks. Die Manager bleiben unverändert. Wenn du selbst kein Manager bist und die Berechtigung „Tasks verwalten“ fehlt, kannst du den Task danach nicht mehr verwalten."
+            description="Der ausgewählte Citizen wird Besitzer dieses Tasks. Die anderen Manager bleiben unverändert. Wenn du selbst kein Manager bist und die Berechtigung „Tasks verwalten“ fehlt, kannst du den Task danach nicht mehr verwalten."
           />
         ) : null
       }
