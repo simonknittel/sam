@@ -2,6 +2,7 @@ import {
   PermissionGroupLayout,
   type PermissionEditorGroup,
 } from "@sam-monorepo/domain";
+import { useId } from "react";
 import { PermissionFrame } from "./PermissionFrame";
 import { PermissionGridItem } from "./PermissionGridItem";
 import { PermissionListItem } from "./PermissionListItem";
@@ -11,16 +12,26 @@ interface Props {
 }
 
 export const PermissionGroupSection = ({ group }: Props) => {
+  const headingId = useId();
+
   if (!group.title) return <PermissionGroupItems group={group} />;
 
   return (
-    <PermissionFrame title={group.title}>
-      <PermissionGroupItems group={group} />
+    <PermissionFrame title={group.title} headingId={headingId}>
+      <PermissionGroupItems group={group} headingId={headingId} />
     </PermissionFrame>
   );
 };
 
-const PermissionGroupItems = ({ group }: Props) => {
+interface PermissionGroupItemsProps {
+  readonly group: PermissionEditorGroup;
+  readonly headingId?: string;
+}
+
+const PermissionGroupItems = ({
+  group,
+  headingId,
+}: PermissionGroupItemsProps) => {
   switch (group.layout) {
     case PermissionGroupLayout.List:
       return (
@@ -29,6 +40,7 @@ const PermissionGroupItems = ({ group }: Props) => {
             <PermissionListItem
               key={permission.permissionString}
               permission={permission}
+              groupHeadingId={headingId}
             />
           ))}
         </div>
@@ -41,6 +53,7 @@ const PermissionGroupItems = ({ group }: Props) => {
             <PermissionGridItem
               key={permission.permissionString}
               permission={permission}
+              groupHeadingId={headingId}
             />
           ))}
         </div>
