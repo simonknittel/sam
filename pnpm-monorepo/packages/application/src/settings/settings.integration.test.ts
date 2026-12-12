@@ -90,6 +90,7 @@ test("an admin setting needs its permission, keeps one row and removes it for th
         scope: SettingScope.Admin,
         citizenId: null,
         oauthGrantId: null,
+        oauthClientId: null,
         oldValue,
         newValue,
       },
@@ -203,7 +204,7 @@ test("the switches of a citizen keep a row only for a switched-off option", asyn
 });
 
 test("a setting of a connected AI client needs the owner of the grant", async () => {
-  const { context } = createTestApplicationContext();
+  const { context, auditEvents } = createTestApplicationContext();
   const owner = await prisma.user.create({ data: {} });
   const otherUser = await prisma.user.create({ data: {} });
   const grant = await prisma.oAuthGrant.create({
@@ -252,6 +253,12 @@ test("a setting of a connected AI client needs the owner of the grant", async ()
       select: { key: true, value: true, oauthGrantId: true },
     }),
   ).toEqual([{ key: toolKey, value: false, oauthGrantId: grant.id }]);
+  expect(auditEvents.map((event) => event.data)).toEqual([
+    expect.objectContaining({
+      oauthGrantId: grant.id,
+      oauthClientId: grant.clientId,
+    }),
+  ]);
 });
 
 test("a read or a save refuses keys of different scopes", async () => {
