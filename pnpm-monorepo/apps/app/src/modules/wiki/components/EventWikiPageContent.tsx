@@ -11,7 +11,6 @@ import {
   getEffectiveBriefingAudience,
   isBriefingAudienceAvailable,
   isEventWikiRootPage,
-  mapBriefingAudienceToEventWikiScope,
   type ResolvedBriefingPageAccess,
 } from "@sam-monorepo/domain";
 import { FaHistory } from "react-icons/fa";
@@ -108,18 +107,9 @@ export const EventWikiPageContent = async ({
       : context.pagesById.get(sourceId)?.title;
   const collabUrl = getWikiCollabUrl();
 
-  /** The dialog works with the scopes of the old columns */
-  const ownReadScope = mapBriefingAudienceToEventWikiScope(
-    getBriefingAudience(page, BriefingTier.View),
-  );
-  const ownEditScope = mapBriefingAudienceToEventWikiScope(
-    getBriefingAudience(page, BriefingTier.Edit),
-  );
-  const parentScopeOf = (tier: BriefingTier) =>
+  const parentAudienceOf = (tier: BriefingTier) =>
     page.parentId
-      ? mapBriefingAudienceToEventWikiScope(
-          getEffectiveBriefingAudience(context, page.parentId, tier),
-        )
+      ? getEffectiveBriefingAudience(context, page.parentId, tier)
       : null;
 
   const article = (
@@ -242,9 +232,8 @@ export const EventWikiPageContent = async ({
           pageId={page.id}
           isRootPage={isRootPage}
           participationEnabled={participationEnabled}
-          readScope={ownReadScope.scope}
-          readScopePositionId={ownReadScope.positionId}
-          editScope={ownEditScope.scope}
+          viewAudience={getBriefingAudience(page, BriefingTier.View)}
+          editAudience={getBriefingAudience(page, BriefingTier.Edit)}
           imageUploadability={page.imageUploadability}
           attachmentUploadability={page.attachmentUploadability}
           positionOptions={getEventWikiPositionOptions(context.positions)}
@@ -262,8 +251,8 @@ export const EventWikiPageContent = async ({
               permissions.attachmentUploadabilitySourceId,
             ),
           }}
-          parentReadScope={parentScopeOf(BriefingTier.View)}
-          parentEditScope={parentScopeOf(BriefingTier.Edit)}
+          parentViewAudience={parentAudienceOf(BriefingTier.View)}
+          parentEditAudience={parentAudienceOf(BriefingTier.Edit)}
           accessGroups={resolveEventWikiPageAccess(context.allPages, page.id, {
             participationEnabled,
             positions: context.positions,

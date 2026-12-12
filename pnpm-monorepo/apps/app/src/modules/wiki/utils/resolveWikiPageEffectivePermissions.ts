@@ -4,9 +4,11 @@ import {
   AccessLevel,
   createWikiPageAccessResolver,
   createWikiPageAccessRoleResolvers,
+  type AccessGrantee,
   type ResolvedWikiPageAccess,
   type WikiPageAccessRole,
   type WikiPageAccessSource,
+  type WikiPageAccessViewer,
 } from "@sam-monorepo/domain";
 import type { WikiRoleReadAudience } from "./wikiReadAudienceLabel";
 
@@ -20,6 +22,7 @@ export enum WikiPageAccessReason {
   /** The audiences of the scopes of an event briefing page */
   EventAudience = "eventAudience",
   SelectedRole = "selectedRole",
+  SelectedCitizen = "selectedCitizen",
   Owner = "owner",
   Manager = "manager",
   WikiManager = "wikiManager",
@@ -47,12 +50,20 @@ export interface WikiPageAccessGroup {
   readonly entries: readonly WikiPageAccessEntry[];
 }
 
+/** A citizen of a citizen grant, with its roles (see `findWikiPageGrantCitizens()`) */
+export interface WikiPageGrantCitizen {
+  readonly citizen: WikiPageAccessCitizen;
+  readonly viewer: WikiPageAccessViewer;
+}
+
 interface Options {
   /** The owner after inheritance */
   readonly owner: WikiPageAccessCitizen | null;
   /** Title of the page supplying the owner, if it is inherited */
   readonly ownerInheritedFrom?: string;
   readonly titleOf: (pageId: string) => string | undefined;
+  /** The citizens of the citizen grants of the page and of its ancestors */
+  readonly grantCitizens?: readonly WikiPageGrantCitizen[];
 }
 
 /**
@@ -108,21 +119,32 @@ export const resolveWikiPageReadAudience = (
   };
 };
 
-/** Whether the page gives the role a Manage grant itself */
+type ManageGranteeTest = (grantee: AccessGrantee) => boolean;
+
+/** Whether the page gives the grantee a Manage grant itself */
 const hasOwnManageGrant = (
   page: WikiPageAccessSource,
-  role: WikiPageAccessRole,
+  isGrantee: ManageGranteeTest,
 ) =>
   page.grants.some(
-    ({ grantee, level }) =>
-      level === AccessLevel.Manage &&
-      grantee.kind === AccessGranteeKind.Role &&
-      role.effectiveRoleIds.includes(grantee.roleId),
+    ({ grantee, level }) => level === AccessLevel.Manage && isGrantee(grantee),
   );
+
+const isRoleGrantee =
+  (role: WikiPageAccessRole): ManageGranteeTest =>
+  (grantee) =>
+    grantee.kind === AccessGranteeKind.Role &&
+    role.effectiveRoleIds.includes(grantee.roleId);
+
+const isCitizenGrantee =
+  (citizenId: string): ManageGranteeTest =>
+  (grantee) =>
+    grantee.kind === AccessGranteeKind.Citizen &&
+    grantee.citizenId === citizenId;
 
 const findInheritedAdminSource = (
   page: WikiPageAccessSource,
-  role: WikiPageAccessRole,
+  isGrantee: ManageGranteeTest,
   pagesById: ReadonlyMap<string, WikiPageAccessSource>,
 ) => {
   const visited = new Set([page.id]);
@@ -131,12 +153,27 @@ const findInheritedAdminSource = (
   while (current && !visited.has(current.id)) {
     visited.add(current.id);
 
-    if (hasOwnManageGrant(current, role)) return current;
+    if (hasOwnManageGrant(current, isGrantee)) return current;
 
     current = current.parentId ? pagesById.get(current.parentId) : undefined;
   }
 
   return undefined;
+};
+
+/** `von "Flotte"` for a Manage grant of an ancestor */
+const managerNote = (
+  page: WikiPageAccessSource,
+  isGrantee: ManageGranteeTest,
+  pagesById: ReadonlyMap<string, WikiPageAccessSource>,
+  titleOf: Options["titleOf"],
+) => {
+  const source = hasOwnManageGrant(page, isGrantee)
+    ? undefined
+    : findInheritedAdminSource(page, isGrantee, pagesById);
+  const sourceTitle = source ? titleOf(source.id) : undefined;
+
+  return sourceTitle ? `von "${sourceTitle}"` : undefined;
 };
 
 const tiersOf = ({
@@ -158,11 +195,29 @@ const inheritedNote = (
   return sourceTitle ? `geerbt von "${sourceTitle}"` : undefined;
 };
 
+/** The page whose setting gives the highest tier below Manage */
+const selectedNote = (
+  permissions: ResolvedWikiPageAccess,
+  pageId: string,
+  titleOf: Options["titleOf"],
+) =>
+  permissions.canEdit
+    ? inheritedNote(permissions.editabilitySourceId, pageId, titleOf)
+    : inheritedNote(permissions.visibilitySourceId, pageId, titleOf);
+
+/** Whether the entry gets a tier that not everybody with wiki access has */
+const addsOverAnyone = (
+  permissions: ResolvedWikiPageAccess,
+  anyone: ResolvedWikiPageAccess | undefined,
+) =>
+  (permissions.canEdit && !anyone?.canEdit) ||
+  (permissions.canRead && !anyone?.canRead);
+
 /**
  * Builds the "who can actually do this here?" overview of the permissions
  * dialog, as roles instead of citizens: role memberships are deliberately
- * not expanded, the owner is the only individual and appears as its own
- * entry.
+ * not expanded. The owner and the citizens of citizen grants appear as their
+ * own entries; such a citizen gets the tiers of its grants and its roles.
  *
  * Each entry appears once, with all of its tiers, in the group of the reason
  * for its highest tier. Groups without entries are left out. When everybody
@@ -173,7 +228,7 @@ export const resolveWikiPageEffectivePermissions = (
   pages: readonly WikiPageAccessSource[],
   roles: readonly WikiPageAccessRole[],
   pageId: string,
-  { owner, ownerInheritedFrom, titleOf }: Options,
+  { owner, ownerInheritedFrom, titleOf, grantCitizens = [] }: Options,
 ): WikiPageAccessGroup[] => {
   const pagesById = new Map(pages.map((page) => [page.id, page]));
   const page = pagesById.get(pageId);
@@ -226,28 +281,61 @@ export const resolveWikiPageEffectivePermissions = (
     }
 
     if (permissions.canAdmin) {
-      const source = hasOwnManageGrant(page, role)
-        ? undefined
-        : findInheritedAdminSource(page, role, pagesById);
-      const sourceTitle = source ? titleOf(source.id) : undefined;
-
       addEntry(WikiPageAccessReason.Manager, {
         roleId: role.id,
-        note: sourceTitle ? `von "${sourceTitle}"` : undefined,
+        note: managerNote(page, isRoleGrantee(role), pagesById, titleOf),
         ...tiersOf(permissions),
       });
       continue;
     }
 
-    const addsEdit = permissions.canEdit && !anyone?.canEdit;
-    const addsRead = permissions.canRead && !anyone?.canRead;
-    if (!addsEdit && !addsRead) continue;
+    if (!addsOverAnyone(permissions, anyone)) continue;
 
     addEntry(WikiPageAccessReason.SelectedRole, {
       roleId: role.id,
-      note: permissions.canEdit
-        ? inheritedNote(permissions.editabilitySourceId, pageId, titleOf)
-        : inheritedNote(permissions.visibilitySourceId, pageId, titleOf),
+      note: selectedNote(permissions, pageId, titleOf),
+      ...tiersOf(permissions),
+    });
+  }
+
+  /** The owner already has all tiers; a deleted citizen cannot sign in */
+  for (const { citizen, viewer } of grantCitizens) {
+    if (citizen.id === owner?.id || citizen.deletedAt) continue;
+
+    const permissions = createWikiPageAccessResolver(
+      pages,
+      viewer,
+      pagesById,
+    ).get(pageId);
+    if (!permissions) continue;
+
+    if (permissions.canAdmin && viewer.hasOverridePermission) {
+      addEntry(WikiPageAccessReason.WikiManager, {
+        citizen,
+        ...tiersOf(permissions),
+      });
+      continue;
+    }
+
+    if (permissions.canAdmin) {
+      addEntry(WikiPageAccessReason.Manager, {
+        citizen,
+        note: managerNote(
+          page,
+          isCitizenGrantee(citizen.id),
+          pagesById,
+          titleOf,
+        ),
+        ...tiersOf(permissions),
+      });
+      continue;
+    }
+
+    if (!addsOverAnyone(permissions, anyone)) continue;
+
+    addEntry(WikiPageAccessReason.SelectedCitizen, {
+      citizen,
+      note: selectedNote(permissions, pageId, titleOf),
       ...tiersOf(permissions),
     });
   }

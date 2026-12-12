@@ -3,14 +3,12 @@
 import { useAction } from "@/modules/actions/utils/useAction";
 import Note from "@/modules/common/components/Note";
 import { RadioGroup } from "@/modules/common/components/form/RadioGroup";
+import { WikiPageUploadability } from "@sam-monorepo/database/browser";
 import {
-  WikiPageEventScope,
-  WikiPageUploadability,
-} from "@sam-monorepo/database/browser";
-import {
-  isEventWikiScopeAvailable,
-  isEventWikiScopeSubset,
-  type EventWikiScopeSelection,
+  BriefingAudienceKind,
+  isBriefingAudienceAvailable,
+  isBriefingAudienceWithin,
+  type BriefingAudience,
 } from "@sam-monorepo/domain";
 import { useState, type ReactNode } from "react";
 import {
@@ -42,12 +40,12 @@ interface Props {
   readonly isRootPage: boolean;
   /**
    * False while the participation of the event is turned off: then the
-   * scopes of the participants and of the lineup are not offered
+   * audiences of the participants and of the lineup are not offered
    */
   readonly participationEnabled: boolean;
-  readonly readScope: WikiPageEventScope;
-  readonly readScopePositionId: string | null;
-  readonly editScope: WikiPageEventScope;
+  /** The own audiences of the page (see `getBriefingAudience()`) */
+  readonly viewAudience: BriefingAudience;
+  readonly editAudience: BriefingAudience;
   readonly imageUploadability: WikiPageUploadability;
   readonly attachmentUploadability: WikiPageUploadability;
   readonly positionOptions: WikiPageTargetOption[];
@@ -59,62 +57,63 @@ interface Props {
     readonly imageUploadability?: string;
     readonly attachmentUploadability?: string;
   };
-  /** The parent's effective scopes — what INHERIT resolves to here */
-  readonly parentReadScope: EventWikiScopeSelection | null;
-  readonly parentEditScope: EventWikiScopeSelection | null;
+  /** The effective audiences of the parent: what INHERIT means here */
+  readonly parentViewAudience: BriefingAudience | null;
+  readonly parentEditAudience: BriefingAudience | null;
   readonly accessGroups: readonly WikiPageAccessGroup[];
 }
 
 const MANAGERS_ONLY_LABEL = "Nur die Manager des Events.";
 
-const MANAGERS_ONLY: EventWikiScopeSelection = {
-  scope: WikiPageEventScope.MANAGERS,
+const MANAGERS_ONLY: BriefingAudience = {
+  kind: BriefingAudienceKind.Managers,
   positionId: null,
 };
 
 /**
- * Rendered only where the viewer may change the scopes: a frozen event has no
- * dialog, so the visibility badge stays plain text there. The manage tier is
- * not configurable — the organizer, the event managers and `event;manage`
- * always manage every page. The edit scope only offers subsets of the read
- * scope (and resets to the managers when narrowing the read scope invalidates
- * it), mirroring the server-side validation.
+ * Rendered only where the viewer may change the audiences: a frozen event has
+ * no dialog, so the visibility badge stays plain text there. The manage tier
+ * is not configurable — the organizer, the event managers and `event;manage`
+ * always manage every page. Editing only offers the audiences inside the
+ * viewing audience (and resets to the managers when a narrower viewing
+ * audience leaves it outside), like the validation of the server.
  */
 export const EventWikiPagePermissionsProvider = ({
   children,
   pageId,
   isRootPage,
   participationEnabled,
-  readScope: initialReadScope,
-  readScopePositionId: initialReadPositionId,
-  editScope: initialEditScope,
+  viewAudience: initialViewAudience,
+  editAudience: initialEditAudience,
   imageUploadability: initialImageUploadability,
   attachmentUploadability: initialAttachmentUploadability,
   positionOptions,
   positions,
   inheritedFrom,
-  parentReadScope,
-  parentEditScope,
+  parentViewAudience,
+  parentEditAudience,
   accessGroups,
 }: Props) => {
   const [isOpen, setIsOpen] = useState(false);
   const openPermissions = () => setIsOpen(true);
   /**
-   * A stored scope that the dialog does not offer shows as its effective
-   * meaning: MANAGERS
+   * A stored audience that the dialog does not offer shows as its effective
+   * meaning: the managers. The root page has nothing to inherit from: its
+   * INHERIT also means the managers.
    */
-  const isScopeOffered = (scope: WikiPageEventScope) =>
-    isEventWikiScopeAvailable(scope, participationEnabled);
-  const initialScope = (scope: WikiPageEventScope) =>
-    isScopeOffered(scope) ? scope : WikiPageEventScope.MANAGERS;
-  const [readScope, setReadScope] = useState<WikiPageEventScope>(
-    initialScope(initialReadScope),
+  const isAudienceOffered = (kind: BriefingAudienceKind) =>
+    isBriefingAudienceAvailable(kind, participationEnabled) &&
+    !(isRootPage && kind === BriefingAudienceKind.Inherit);
+  const initialAudience = (audience: BriefingAudience) =>
+    isAudienceOffered(audience.kind) ? audience : MANAGERS_ONLY;
+  const [viewKind, setViewKind] = useState(
+    initialAudience(initialViewAudience).kind,
   );
-  const [readPositionId, setReadPositionId] = useState(
-    isScopeOffered(initialReadScope) ? (initialReadPositionId ?? "") : "",
+  const [viewPositionId, setViewPositionId] = useState(
+    initialAudience(initialViewAudience).positionId ?? "",
   );
-  const [editScope, setEditScope] = useState<WikiPageEventScope>(
-    initialScope(initialEditScope),
+  const [editKind, setEditKind] = useState(
+    initialAudience(initialEditAudience).kind,
   );
   /**
    * A stored INHERIT on a root page (the schema default) cannot be offered —
@@ -137,48 +136,46 @@ export const EventWikiPagePermissionsProvider = ({
     onSuccess: () => setIsOpen(false),
   });
 
-  const effectiveRead = (
-    scope: WikiPageEventScope,
+  const effectiveView = (
+    kind: BriefingAudienceKind,
     positionId: string,
-  ): EventWikiScopeSelection =>
-    scope === WikiPageEventScope.INHERIT
-      ? (parentReadScope ?? MANAGERS_ONLY)
-      : { scope, positionId: positionId || null };
+  ): BriefingAudience =>
+    kind === BriefingAudienceKind.Inherit
+      ? (parentViewAudience ?? MANAGERS_ONLY)
+      : { kind, positionId: positionId || null };
 
-  const currentEffectiveRead = effectiveRead(readScope, readPositionId);
+  const currentEffectiveView = effectiveView(viewKind, viewPositionId);
 
   /**
-   * An explicit edit scope POSITION always means the read scope's group, so
-   * it is valid exactly while reading is limited to a group. INHERIT
-   * resolves to the parent's effective edit scope, which the subset rule
-   * checks like any other value.
+   * An own editing audience "position" always means the position of the
+   * viewing audience, so it is valid exactly while viewing is limited to a
+   * position. INHERIT resolves to the effective editing audience of the
+   * parent, which the rule checks like any other value.
    */
   const isEditChoiceAllowed = (
-    scope: WikiPageEventScope,
-    read: EventWikiScopeSelection,
+    kind: BriefingAudienceKind,
+    view: BriefingAudience,
   ) => {
-    if (scope === WikiPageEventScope.POSITION)
-      return read.scope === WikiPageEventScope.POSITION;
-    return isEventWikiScopeSubset(
-      scope === WikiPageEventScope.INHERIT
-        ? (parentEditScope ?? MANAGERS_ONLY)
-        : { scope, positionId: null },
-      read,
+    if (kind === BriefingAudienceKind.Position)
+      return view.kind === BriefingAudienceKind.Position;
+    return isBriefingAudienceWithin(
+      kind === BriefingAudienceKind.Inherit
+        ? (parentEditAudience ?? MANAGERS_ONLY)
+        : { kind, positionId: null },
+      view,
       positions,
     );
   };
 
-  const handleReadChange = (
-    nextScope: WikiPageEventScope,
+  const handleViewChange = (
+    nextKind: BriefingAudienceKind,
     nextPositionId: string,
   ) => {
-    setReadScope(nextScope);
-    setReadPositionId(nextPositionId);
+    setViewKind(nextKind);
+    setViewPositionId(nextPositionId);
 
-    if (
-      !isEditChoiceAllowed(editScope, effectiveRead(nextScope, nextPositionId))
-    )
-      setEditScope(WikiPageEventScope.MANAGERS);
+    if (!isEditChoiceAllowed(editKind, effectiveView(nextKind, nextPositionId)))
+      setEditKind(BriefingAudienceKind.Managers);
   };
 
   return (
@@ -201,23 +198,22 @@ export const EventWikiPagePermissionsProvider = ({
           </p>
         </WikiPagePermissionsSection>
 
-        <ScopeSection
+        <AudienceSection
           legend="Lesen"
-          name="readScope"
-          scope={readScope}
-          onScopeChange={(next) => handleReadChange(next, readPositionId)}
-          allowInherit={!isRootPage}
+          name="viewAudience"
+          audience={viewKind}
+          onAudienceChange={(next) => handleViewChange(next, viewPositionId)}
           inheritedFrom={inheritedFrom.read}
           positionHint={
             positionOptions.length > 0
               ? "Alle, die einer Position innerhalb der gewählten Aufstellungs-Gruppe zugewiesen sind."
               : "Das Event hat noch keine passende Aufstellungs-Gruppe."
           }
-          isOptionAllowed={isScopeOffered}
+          isOptionAllowed={isAudienceOffered}
           positionSelect={{
-            name: "readScopePositionId",
-            value: readPositionId,
-            onChange: (next) => handleReadChange(readScope, next),
+            name: "viewPositionId",
+            value: viewPositionId,
+            onChange: (next) => handleViewChange(viewKind, next),
             options: positionOptions,
           }}
         >
@@ -230,22 +226,21 @@ export const EventWikiPagePermissionsProvider = ({
           {!participationEnabled && (
             <Note
               type="info"
-              message="Die Teilnahme an diesem Event ist abgeschaltet. Deshalb stehen „Aufstellung“ und „Teilnehmer“ nicht zur Auswahl, und Seiten mit diesen Scopes können nur die Manager lesen."
+              message="Die Teilnahme an diesem Event ist abgeschaltet. Deshalb stehen „Aufstellung“ und „Teilnehmer“ nicht zur Auswahl, und Seiten, die nur für sie freigegeben sind, können nur die Manager lesen."
             />
           )}
-        </ScopeSection>
+        </AudienceSection>
 
-        <ScopeSection
+        <AudienceSection
           legend="Bearbeiten"
-          name="editScope"
-          scope={editScope}
-          onScopeChange={setEditScope}
-          allowInherit={!isRootPage}
+          name="editAudience"
+          audience={editKind}
+          onAudienceChange={setEditKind}
           inheritedFrom={inheritedFrom.edit}
           positionHint="Alle aus der für Lesen gewählten Aufstellungs-Gruppe."
-          isOptionAllowed={(scope) =>
-            isScopeOffered(scope) &&
-            isEditChoiceAllowed(scope, currentEffectiveRead)
+          isOptionAllowed={(kind) =>
+            isAudienceOffered(kind) &&
+            isEditChoiceAllowed(kind, currentEffectiveView)
           }
         />
 
@@ -284,22 +279,21 @@ const inheritedHint = (sourceTitle: string | undefined) =>
     ? `Wie die übergeordnete Seite, aktuell geerbt von "${sourceTitle}".`
     : "Wie die übergeordnete Seite.";
 
-interface ScopeSectionProps {
+interface AudienceSectionProps {
   readonly legend: string;
   readonly name: string;
   /** Shown above the options */
   readonly children?: ReactNode;
-  readonly scope: WikiPageEventScope;
-  readonly onScopeChange: (scope: WikiPageEventScope) => void;
-  readonly allowInherit: boolean;
+  readonly audience: BriefingAudienceKind;
+  readonly onAudienceChange: (audience: BriefingAudienceKind) => void;
   readonly inheritedFrom?: string;
   readonly positionHint: string;
   /**
-   * Drops the scope options that the participation switch or, in the edit
-   * section, the subset rule forbids
+   * Drops the options that the root page, the participation switch or, in
+   * the edit section, the rule "editing inside viewing" forbids
    */
-  readonly isOptionAllowed: (scope: WikiPageEventScope) => boolean;
-  /** Only the read scope picks a group; edit follows the read's */
+  readonly isOptionAllowed: (audience: BriefingAudienceKind) => boolean;
+  /** Only viewing picks a position; editing follows the one of viewing */
   readonly positionSelect?: {
     readonly name: string;
     readonly value: string;
@@ -308,49 +302,44 @@ interface ScopeSectionProps {
   };
 }
 
-const ScopeSection = ({
+const AudienceSection = ({
   legend,
   name,
   children,
-  scope,
-  onScopeChange,
-  allowInherit,
+  audience,
+  onAudienceChange,
   inheritedFrom,
   positionHint,
   isOptionAllowed,
   positionSelect,
-}: ScopeSectionProps) => {
+}: AudienceSectionProps) => {
   const items = [
-    ...(allowInherit
-      ? [
-          {
-            value: WikiPageEventScope.INHERIT,
-            label: "Geerbt",
-            icon: <FaSitemap />,
-            hint: inheritedHint(inheritedFrom),
-          },
-        ]
-      : []),
     {
-      value: WikiPageEventScope.MANAGERS,
+      value: BriefingAudienceKind.Inherit,
+      label: "Geerbt",
+      icon: <FaSitemap />,
+      hint: inheritedHint(inheritedFrom),
+    },
+    {
+      value: BriefingAudienceKind.Managers,
       label: "Manager",
       icon: <FaUserShield />,
       hint: "Nur der Organisator und die Manager des Events.",
     },
     {
-      value: WikiPageEventScope.POSITION,
+      value: BriefingAudienceKind.Position,
       label: "Aufstellung",
       icon: <MdWorkspaces />,
       hint: positionHint,
     },
     {
-      value: WikiPageEventScope.PARTICIPANTS,
+      value: BriefingAudienceKind.Participants,
       label: "Teilnehmer",
       icon: <FaUsers />,
       hint: "Alle, die dem Event zugesagt haben.",
     },
     {
-      value: WikiPageEventScope.ALL,
+      value: BriefingAudienceKind.All,
       label: "Alle",
       icon: <FaGlobe />,
       hint: "Alle mit Zugriff auf Events.",
@@ -365,13 +354,13 @@ const ScopeSection = ({
         label={legend}
         name={name}
         equalWidth
-        value={scope}
+        value={audience}
         /** RadioGroup is string-typed; the items only carry enum values */
-        onChange={(next) => onScopeChange(next as WikiPageEventScope)}
+        onChange={(next) => onAudienceChange(next as BriefingAudienceKind)}
         items={items}
       />
 
-      {positionSelect && scope === WikiPageEventScope.POSITION && (
+      {positionSelect && audience === BriefingAudienceKind.Position && (
         <WikiPageSelect
           name={positionSelect.name}
           value={positionSelect.value}

@@ -61,6 +61,9 @@ export const updateWikiPagePermissions = createAuthenticatedAction(
       read_role_ids: formData.getAll("readRole[]"),
       edit_role_ids: formData.getAll("editRole[]"),
       admin_role_ids: formData.getAll("adminRole[]"),
+      read_citizen_ids: formData.getAll("readCitizen[]"),
+      edit_citizen_ids: formData.getAll("editCitizen[]"),
+      admin_citizen_ids: formData.getAll("adminCitizen[]"),
       cascade_visibility: formData.get("cascadeVisibility") !== null,
       cascade_editability: formData.get("cascadeEditability") !== null,
       cascade_admin_roles: formData.get("cascadeAdminRoles") !== null,
@@ -69,7 +72,8 @@ export const updateWikiPagePermissions = createAuthenticatedAction(
       cascade_attachment_uploadability:
         formData.get("cascadeAttachmentUploadability") !== null,
       cascade_owner: formData.get("cascadeOwner") !== null,
-      owner_mode: formData.get("ownerMode"),
+      /** The dialog has no owner fields for the other managers */
+      owner_mode: formData.get("ownerMode") ?? undefined,
       new_owner_id: formData.get("newOwnerId") || undefined,
     }),
   },

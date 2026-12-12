@@ -13,10 +13,10 @@ export const updateEventWikiPagePermissions = createUseCaseAction({
   useCase: updateEventWikiPagePermissionsUseCase,
   parseFormData: (formData) => ({
     page_id: formData.get("id"),
-    read_scope: formData.get("readScope"),
+    view_audience: formData.get("viewAudience"),
     /** The select sends an empty value when no position is selected */
-    read_scope_position_id: formData.get("readScopePositionId") || null,
-    edit_scope: formData.get("editScope"),
+    view_position_id: formData.get("viewPositionId") || null,
+    edit_audience: formData.get("editAudience"),
     image_uploadability: formData.get("imageUploadability"),
     attachment_uploadability: formData.get("attachmentUploadability"),
   }),

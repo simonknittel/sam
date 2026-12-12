@@ -9,6 +9,7 @@ import {
   AccessLevel,
   collectVisibleWikiSubtree,
   collectWikiPageDescendants,
+  createWikiPageAccessResolver,
   findWikiPageReaderRoleIds,
   includesAccessLevel,
   WikiScopeKind,
@@ -22,6 +23,7 @@ import type {
   WikiSharedContextPage,
 } from "../queries/getWikiContext";
 import { getWikiFavoritePageIds } from "../queries/getWikiFavorites";
+import { getWikiPageGrantCitizens } from "../queries/getWikiPageGrantCitizens";
 import { getWikiPageOwner } from "../queries/getWikiPageOwner";
 import type { WikiPageStaticContent } from "../queries/getWikiPageStaticContent";
 import { getWikiPageStaticContent } from "../queries/getWikiPageStaticContent";
@@ -106,12 +108,14 @@ export const WikiPageContent = async ({
      * of every page view.
      */
     permissionRoles,
+    grantCitizens,
   ] = await Promise.all([
     getWikiPageOwner(context, page.id),
     staticContent ?? getWikiPageStaticContent(context, page.id),
     getWikiFavoritePageIds(),
     getWikiPageTags(context, page.id),
     getWikiPermissionRoles(),
+    permissions.canAdmin ? getWikiPageGrantCitizens(context, page.id) : [],
   ]);
 
   const descendantIds = collectWikiPageDescendants(context.pages, page.id);
@@ -149,6 +153,32 @@ export const WikiPageContent = async ({
       ? roleIdsOf(level).filter((roleId) => parentReadRoleIds.includes(roleId))
       : roleIdsOf(level);
 
+  /**
+   * Like the roles: a deleted citizen and a citizen who cannot read the
+   * parent grant nothing here, thus the dialog does not offer them as
+   * selected
+   */
+  const grantingCitizenIds = new Set(
+    grantCitizens
+      .filter(
+        ({ citizen, viewer }) =>
+          !citizen.deletedAt &&
+          (!page.parentId ||
+            createWikiPageAccessResolver(context.allPages, viewer).get(
+              page.parentId,
+            )?.canRead),
+      )
+      .map(({ citizen }) => citizen.id),
+  );
+  const citizenIdsOf = (level: AccessLevel) =>
+    page.grants.flatMap(({ grantee, level: grantLevel }) =>
+      grantee.kind === AccessGranteeKind.Citizen &&
+      includesAccessLevel(grantLevel, level) &&
+      grantingCitizenIds.has(grantee.citizenId)
+        ? [grantee.citizenId]
+        : [],
+    );
+
   const readAudience = resolveWikiPageReadAudience(
     context.allPages,
     permissionRoles,
@@ -173,9 +203,14 @@ export const WikiPageContent = async ({
           owner: ownerCitizen,
           ownerInheritedFrom: sourceTitle(permissions.ownerSourceId),
           titleOf: (pageId) => context.pagesById.get(pageId)?.title,
+          grantCitizens,
         },
       )
     : [];
+  /** The citizen pickers load the citizens with `citizen;read` */
+  const canPickCitizens = Boolean(
+    permissions.canAdmin && (await authentication.authorize("citizen", "read")),
+  );
   const parentReadRoleIds =
     permissions.canAdmin && page.parentId
       ? [
@@ -339,9 +374,14 @@ export const WikiPageContent = async ({
             attachmentUploadability: page.attachmentUploadability,
           }}
           effectiveOwner={ownerCitizen}
+          canTransferOwner={permissions.canTransferOwner && canPickCitizens}
+          canPickCitizens={canPickCitizens}
           readRoleIds={grantingRoleIdsOf(AccessLevel.View)}
           editRoleIds={grantingRoleIdsOf(AccessLevel.Edit)}
           adminRoleIds={grantingRoleIdsOf(AccessLevel.Manage)}
+          readCitizenIds={citizenIdsOf(AccessLevel.View)}
+          editCitizenIds={citizenIdsOf(AccessLevel.Edit)}
+          adminCitizenIds={citizenIdsOf(AccessLevel.Manage)}
           inheritedFrom={{
             visibility: sourceTitle(permissions.visibilitySourceId),
             editability: sourceTitle(permissions.editabilitySourceId),

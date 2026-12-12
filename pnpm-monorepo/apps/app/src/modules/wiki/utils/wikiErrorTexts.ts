@@ -1,4 +1,7 @@
-import type { ApplicationErrorTexts } from "@/modules/application";
+import {
+  ACCESS_ERROR_TEXTS,
+  type ApplicationErrorTexts,
+} from "@/modules/application";
 import { WikiErrorMessage } from "@sam-monorepo/application";
 
 const COLLAB_UNREACHABLE_TEXT =
@@ -9,6 +12,7 @@ const COLLAB_UNREACHABLE_TEXT =
  * names of the roles (see `WikiRolesCannotReadParentError`)
  */
 export const WIKI_ERROR_TEXTS = {
+  ...ACCESS_ERROR_TEXTS,
   [WikiErrorMessage.SourcePageNotFound]:
     "Die kopierte Seite existiert nicht mehr oder ist für dich nicht sichtbar.",
   [WikiErrorMessage.BriefingFrozen]: "Das Event ist bereits vorbei.",
@@ -41,6 +45,8 @@ export const WIKI_ERROR_TEXTS = {
     "Nur Seiten der obersten Ebene können für alle sichtbar sein.",
   [WikiErrorMessage.BriefingGrantsNotAudiences]:
     "Diese Kombination aus Lesen und Bearbeiten ist für eine Briefing-Seite nicht möglich.",
+  [WikiErrorMessage.OwnerTransferForbidden]:
+    "Nur der Besitzer und die Wiki-Manager können den Besitzer ändern.",
   [WikiErrorMessage.TooManyOpenReports]:
     "Du hast bereits zu viele offene Meldungen. Bitte warte, bis diese bearbeitet wurden.",
   [WikiErrorMessage.ReportAlreadyResolved]:

@@ -61,6 +61,8 @@ const groupHeading = (reason: WikiPageAccessReason) => {
       return null;
     case WikiPageAccessReason.SelectedRole:
       return "Ausgewählte Rollen";
+    case WikiPageAccessReason.SelectedCitizen:
+      return "Ausgewählte Citizens";
     case WikiPageAccessReason.Owner:
       return "Besitzer";
     case WikiPageAccessReason.Manager:

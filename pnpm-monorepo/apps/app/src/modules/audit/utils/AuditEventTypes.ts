@@ -2106,6 +2106,64 @@ export const AuditEventDefinitions: {
       `Event template briefing page scopes updated (${data.pageId}, template ${data.templateId})`,
   },
 
+  [AuditEventType.WIKI_PAGE_PERMISSIONS_UPDATED_V2]: {
+    type: AuditEventType.WIKI_PAGE_PERMISSIONS_UPDATED_V2,
+    app: AppId.Wiki,
+    data: {
+      pageId: "string",
+      visibility: "RESTRICTED",
+      editability: "RESTRICTED",
+      imageUploadability: "INHERIT",
+      attachmentUploadability: "EDITORS",
+      grants: [
+        {
+          granteeKind: AccessGranteeKind.Citizen,
+          citizenId: "string",
+          roleId: null,
+          positionId: null,
+          level: AccessLevel.Edit,
+        },
+      ],
+      cascaded: false,
+    },
+    message: (data) =>
+      `Wiki page permissions updated (${data.pageId}): ${data.grants.map(formatAccessGrant).join(", ") || "no grants"}`,
+  },
+
+  [AuditEventType.WIKI_PAGE_EVENT_SCOPES_UPDATED_V2]: {
+    type: AuditEventType.WIKI_PAGE_EVENT_SCOPES_UPDATED_V2,
+    app: AppId.Wiki,
+    data: {
+      pageId: "string",
+      eventId: "string",
+      viewAudience: "participants",
+      viewPositionId: null,
+      editAudience: "managers",
+      editPositionId: null,
+      imageUploadability: "INHERIT",
+      attachmentUploadability: "INHERIT",
+    },
+    message: (data) =>
+      `Event briefing page audiences updated (${data.pageId}, event ${data.eventId}): view ${data.viewAudience}, edit ${data.editAudience}`,
+  },
+
+  [AuditEventType.WIKI_PAGE_TEMPLATE_SCOPES_UPDATED_V2]: {
+    type: AuditEventType.WIKI_PAGE_TEMPLATE_SCOPES_UPDATED_V2,
+    app: AppId.Wiki,
+    data: {
+      pageId: "string",
+      templateId: "string",
+      viewAudience: "participants",
+      viewPositionId: null,
+      editAudience: "managers",
+      editPositionId: null,
+      imageUploadability: "INHERIT",
+      attachmentUploadability: "INHERIT",
+    },
+    message: (data) =>
+      `Event template briefing page audiences updated (${data.pageId}, template ${data.templateId}): view ${data.viewAudience}, edit ${data.editAudience}`,
+  },
+
   [AuditEventType.WIKI_PAGE_ROLE_ACCESS_PRUNED]: {
     type: AuditEventType.WIKI_PAGE_ROLE_ACCESS_PRUNED,
     app: AppId.Wiki,

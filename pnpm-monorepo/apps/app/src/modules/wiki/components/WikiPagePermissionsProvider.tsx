@@ -13,6 +13,7 @@ import {
   WikiPageUploadability,
   WikiPageVisibility,
 } from "@sam-monorepo/database/browser";
+import { WikiPageOwnerMode } from "@sam-monorepo/domain";
 import { useState, type ReactNode } from "react";
 import {
   FaGlobe,
@@ -28,6 +29,7 @@ import type {
   WikiPageAccessCitizen,
   WikiPageAccessGroup,
 } from "../utils/resolveWikiPageEffectivePermissions";
+import { WikiPageCitizenGrantsField } from "./WikiPageCitizenGrantsField";
 import {
   WikiPagePermissionsDialog,
   WikiPagePermissionsSection,
@@ -47,9 +49,16 @@ interface Props {
   };
   /** The owner after inheritance */
   readonly effectiveOwner: WikiPageAccessCitizen | null;
+  /** Only the effective owner and `wiki;manage` change the owner */
+  readonly canTransferOwner: boolean;
+  /** See `WikiPageCitizenGrantsField` */
+  readonly canPickCitizens: boolean;
   readonly readRoleIds: string[];
   readonly editRoleIds: string[];
   readonly adminRoleIds: string[];
+  readonly readCitizenIds: string[];
+  readonly editCitizenIds: string[];
+  readonly adminCitizenIds: string[];
   /** Titles of the pages supplying inherited settings, for display */
   readonly inheritedFrom: {
     readonly visibility?: string;
@@ -65,14 +74,22 @@ interface Props {
 
 const CASCADE_LABEL = "Auch auf Unterseiten anwenden";
 const NOBODY_LABEL = "Niemand außer den Wiki-Managern.";
+const RESTRICTED_HINT =
+  "Nur der Besitzer, die Manager sowie ausgewählte Rollen und Citizens.";
+const RESTRICTED_CHILD_HINT = `${RESTRICTED_HINT} Rollen und Citizens brauchen dafür auch Lesezugriff auf die übergeordnete Seite.`;
 
 export const WikiPagePermissionsProvider = ({
   children,
   page,
   effectiveOwner,
+  canTransferOwner,
+  canPickCitizens,
   readRoleIds,
   editRoleIds,
   adminRoleIds,
+  readCitizenIds,
+  editCitizenIds,
+  adminCitizenIds,
   inheritedFrom,
   parentReadRoleIds,
   accessGroups,
@@ -89,8 +106,8 @@ export const WikiPagePermissionsProvider = ({
   );
   const [attachmentUploadability, setAttachmentUploadability] =
     useState<string>(page.attachmentUploadability);
-  const [ownerMode, setOwnerMode] = useState<string>(
-    page.ownerId ? "explicit" : "inherit",
+  const [ownerMode, setOwnerMode] = useState<WikiPageOwnerMode>(
+    page.ownerId ? WikiPageOwnerMode.Explicit : WikiPageOwnerMode.Inherit,
   );
 
   const { formAction } = useAction(updateWikiPagePermissions, {
@@ -129,44 +146,55 @@ export const WikiPagePermissionsProvider = ({
             hat immer alle Berechtigungen auf die Seite.
           </p>
 
-          {isRoot ? (
-            <input type="hidden" name="ownerMode" value="explicit" />
-          ) : (
-            <RadioGroup
-              label="Besitzer"
-              name="ownerMode"
-              equalWidth
-              value={ownerMode}
-              onChange={setOwnerMode}
-              items={[
-                {
-                  value: "inherit",
-                  label: "Geerbt",
-                  icon: <FaSitemap />,
-                  hint: "Der Besitzer der übergeordneten Seite besitzt auch diese Seite.",
-                },
-                {
-                  value: "explicit",
-                  label: "Citizen",
-                  icon: <FaUser />,
-                  hint: "Ein bestimmter Citizen besitzt diese Seite.",
-                },
-              ]}
-            />
-          )}
+          {canTransferOwner && (
+            <>
+              {isRoot ? (
+                <input
+                  type="hidden"
+                  name="ownerMode"
+                  value={WikiPageOwnerMode.Explicit}
+                />
+              ) : (
+                <RadioGroup
+                  label="Besitzer"
+                  name="ownerMode"
+                  equalWidth
+                  value={ownerMode}
+                  /** RadioGroup is string-typed; the items carry enum values */
+                  onChange={(next) => setOwnerMode(next as WikiPageOwnerMode)}
+                  items={[
+                    {
+                      value: WikiPageOwnerMode.Inherit,
+                      label: "Geerbt",
+                      icon: <FaSitemap />,
+                      hint: "Der Besitzer der übergeordneten Seite besitzt auch diese Seite.",
+                    },
+                    {
+                      value: WikiPageOwnerMode.Explicit,
+                      label: "Citizen",
+                      icon: <FaUser />,
+                      hint: "Ein bestimmter Citizen besitzt diese Seite.",
+                    },
+                  ]}
+                />
+              )}
 
-          {(isRoot || ownerMode === "explicit") && (
-            <CitizenInput
-              name="newOwnerId"
-              defaultValue={page.ownerId ?? undefined}
-            />
-          )}
+              {(isRoot || ownerMode === WikiPageOwnerMode.Explicit) && (
+                <CitizenInput
+                  name="newOwnerId"
+                  defaultValue={page.ownerId ?? undefined}
+                />
+              )}
 
-          {hasDescendants && (
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-sm text-neutral-400">{CASCADE_LABEL}</span>
-              <YesNoCheckbox name="cascadeOwner" value="1" />
-            </div>
+              {hasDescendants && (
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm text-neutral-400">
+                    {CASCADE_LABEL}
+                  </span>
+                  <YesNoCheckbox name="cascadeOwner" value="1" />
+                </div>
+              )}
+            </>
           )}
         </WikiPagePermissionsSection>
 
@@ -179,8 +207,15 @@ export const WikiPagePermissionsProvider = ({
           <RolePicker
             mode={ItemPickerMode.Multiple}
             name="adminRole[]"
+            label="Rollen"
             defaultValue={adminRoleIds}
             offeredRoleIds={isRoot ? undefined : parentReadRoleIds}
+          />
+
+          <WikiPageCitizenGrantsField
+            name="adminCitizen"
+            defaultValue={adminCitizenIds}
+            canPick={canPickCitizens}
           />
 
           {hasDescendants && (
@@ -227,20 +262,27 @@ export const WikiPagePermissionsProvider = ({
                 value: WikiPageVisibility.RESTRICTED,
                 label: "Eingeschränkt",
                 icon: <FaLock />,
-                hint: isRoot
-                  ? "Nur der Besitzer, die Manager und ausgewählte Rollen."
-                  : `Nur der Besitzer, die Manager und ausgewählte Rollen. Zur Auswahl stehen nur Rollen, die auch die übergeordnete Seite lesen dürfen.`,
+                hint: isRoot ? RESTRICTED_HINT : RESTRICTED_CHILD_HINT,
               },
             ]}
           />
 
           {visibility === WikiPageVisibility.RESTRICTED && (
-            <RolePicker
-              mode={ItemPickerMode.Multiple}
-              name="readRole[]"
-              defaultValue={readRoleIds}
-              offeredRoleIds={isRoot ? undefined : parentReadRoleIds}
-            />
+            <>
+              <RolePicker
+                mode={ItemPickerMode.Multiple}
+                name="readRole[]"
+                label="Rollen"
+                defaultValue={readRoleIds}
+                offeredRoleIds={isRoot ? undefined : parentReadRoleIds}
+              />
+
+              <WikiPageCitizenGrantsField
+                name="readCitizen"
+                defaultValue={readCitizenIds}
+                canPick={canPickCitizens}
+              />
+            </>
           )}
 
           {hasDescendants && (
@@ -279,20 +321,27 @@ export const WikiPagePermissionsProvider = ({
                 value: WikiPageEditability.RESTRICTED,
                 label: "Eingeschränkt",
                 icon: <FaLock />,
-                hint: isRoot
-                  ? "Nur der Besitzer, die Manager und ausgewählte Rollen."
-                  : `Nur der Besitzer, die Manager und ausgewählte Rollen. Zur Auswahl stehen nur Rollen, die auch die übergeordnete Seite lesen dürfen.`,
+                hint: isRoot ? RESTRICTED_HINT : RESTRICTED_CHILD_HINT,
               },
             ]}
           />
 
           {editability === WikiPageEditability.RESTRICTED && (
-            <RolePicker
-              mode={ItemPickerMode.Multiple}
-              name="editRole[]"
-              defaultValue={editRoleIds}
-              offeredRoleIds={isRoot ? undefined : parentReadRoleIds}
-            />
+            <>
+              <RolePicker
+                mode={ItemPickerMode.Multiple}
+                name="editRole[]"
+                label="Rollen"
+                defaultValue={editRoleIds}
+                offeredRoleIds={isRoot ? undefined : parentReadRoleIds}
+              />
+
+              <WikiPageCitizenGrantsField
+                name="editCitizen"
+                defaultValue={editCitizenIds}
+                canPick={canPickCitizens}
+              />
+            </>
           )}
 
           {hasDescendants && (

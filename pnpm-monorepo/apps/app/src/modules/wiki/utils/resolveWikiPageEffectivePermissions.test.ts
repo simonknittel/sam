@@ -44,6 +44,20 @@ const roleGrant = (roleId: string, level: AccessLevel): AccessGrant => ({
   level,
 });
 
+const citizenGrant = (citizenId: string, level: AccessLevel): AccessGrant => ({
+  grantee: { kind: AccessGranteeKind.Citizen, citizenId },
+  level,
+});
+
+const grantCitizen = (id: string, roleIds: readonly string[] = []) => ({
+  citizen: { id, handle: id, deletedAt: null },
+  viewer: {
+    citizenId: id,
+    roleIds: new Set(roleIds),
+    hasOverridePermission: false,
+  },
+});
+
 const titles: Record<string, string> = {
   root: "Flotte",
   child: "Einsatzplanung",
@@ -126,7 +140,7 @@ describe("resolve wiki page effective permissions", () => {
     ]);
   });
 
-  test("the owner is the only individual and holds every tier", () => {
+  test("the owner holds every tier", () => {
     const pages = [
       page({ id: "root", ownerId: "owner" }),
       page({ id: "child", parentId: "root" }),
@@ -250,6 +264,57 @@ describe("resolve wiki page effective permissions", () => {
             roleId: "reader",
             note: 'geerbt von "Flotte"',
             ...tiers(true, false, false),
+          },
+        ],
+      },
+    ]);
+  });
+
+  test("a citizen of a grant gets the tiers of its grants and its roles, also from the parent", () => {
+    const pages = [
+      page({
+        id: "root",
+        grants: [
+          roleGrant("reader", AccessLevel.View),
+          citizenGrant("manager", AccessLevel.Manage),
+        ],
+      }),
+      page({
+        id: "child",
+        parentId: "root",
+        grants: [
+          citizenGrant("editor", AccessLevel.Edit),
+          citizenGrant("outsider", AccessLevel.Edit),
+        ],
+      }),
+    ];
+
+    const result = resolve(pages, [role("reader")], "child", {
+      grantCitizens: [
+        grantCitizen("editor", ["reader"]),
+        grantCitizen("outsider"),
+        grantCitizen("manager"),
+      ],
+    });
+
+    expect(result).toEqual([
+      {
+        reason: WikiPageAccessReason.SelectedCitizen,
+        entries: [
+          {
+            citizen: grantCitizen("editor").citizen,
+            note: undefined,
+            ...tiers(true, true, false),
+          },
+        ],
+      },
+      {
+        reason: WikiPageAccessReason.Manager,
+        entries: [
+          {
+            citizen: grantCitizen("manager").citizen,
+            note: 'von "Flotte"',
+            ...tiers(true, true, true),
           },
         ],
       },
