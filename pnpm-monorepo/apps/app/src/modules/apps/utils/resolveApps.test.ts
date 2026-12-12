@@ -1,17 +1,26 @@
 import { cornerstoneImageBrowserItemTypes } from "@/modules/cornerstone-image-browser/utils/config";
 import type * as ApplicationModule from "@sam-monorepo/application";
-import { createActor, type Actor } from "@sam-monorepo/application";
+import {
+  createActor,
+  OpenDecisionKind,
+  type Actor,
+  type ApplicationContext,
+  type OpenDecisionGroup,
+} from "@sam-monorepo/application";
 import { UserRole } from "@sam-monorepo/database/browser";
 import {
   AppId,
+  ReadMarkerSubject,
   transformPermissionStringToPermissionSet,
 } from "@sam-monorepo/domain";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import {
   findIntegratedApp,
+  resolveAppDotBadgeCounts,
   resolveCommandMenuEntries,
   resolveCreateEntries,
   resolveNavigationTabs,
+  resolveOpenDecisionEntries,
 } from "./resolveApps";
 
 vi.mock("@/modules/application", () => ({ getApplicationContext: vi.fn() }));
@@ -28,13 +37,21 @@ vi.mock("@/modules/event-templates/queries/hasEventTemplatesAccess", () => ({
 vi.mock("@sam-monorepo/application", async (importOriginal) => ({
   ...(await importOriginal<typeof ApplicationModule>()),
   countOpenWikiReports: vi.fn(),
+  countNewItemsBySubject: vi.fn(),
+  countOpenDecisions: vi.fn(),
+  listOpenDecisions: vi.fn(),
 }));
 
 const { getMyReadableFlows, hasAnyReadableFlow } =
   await import("@/modules/career/queries/getMyReadableFlows");
 const { hasEventTemplatesAccess } =
   await import("@/modules/event-templates/queries/hasEventTemplatesAccess");
-const { countOpenWikiReports } = await import("@sam-monorepo/application");
+const {
+  countOpenWikiReports,
+  countNewItemsBySubject,
+  countOpenDecisions,
+  listOpenDecisions,
+} = await import("@sam-monorepo/application");
 
 const createTestActor = (
   permissionStrings: readonly string[],
@@ -326,5 +343,97 @@ describe("the manifest gives the entries of the shell from before it", () => {
       "Wiki-Seite",
     ]);
     expect(viewerEntries.links).toEqual(adminEntries.links);
+  });
+});
+
+describe("the badge sources", () => {
+  const context = {} as ApplicationContext;
+
+  const group = (
+    kind: OpenDecisionKind,
+    subjectName: string,
+    count: number,
+    oldestAt: string,
+  ): OpenDecisionGroup => ({
+    kind,
+    subjectId: subjectName.toLowerCase(),
+    subjectName,
+    count,
+    oldestAt: new Date(oldestAt),
+  });
+
+  test("the new items and the open decisions add up to the dot of an app", async () => {
+    vi.mocked(countNewItemsBySubject).mockResolvedValue({
+      [ReadMarkerSubject.Task]: 0,
+      [ReadMarkerSubject.Event]: 2,
+      [ReadMarkerSubject.ChangelogEntry]: 0,
+    });
+    const openDecisionCounts: Record<OpenDecisionKind, number> = {
+      [OpenDecisionKind.EventApplication]: 3,
+      [OpenDecisionKind.LineupPositionApplication]: 1,
+      [OpenDecisionKind.SpynetIdentityReport]: 0,
+      [OpenDecisionKind.SpynetOrganizationMembership]: 0,
+      [OpenDecisionKind.WikiReport]: 4,
+      [OpenDecisionKind.ProfitDistributionPayout]: 0,
+    };
+    vi.mocked(countOpenDecisions).mockImplementation((_context, _actor, kind) =>
+      Promise.resolve(openDecisionCounts[kind]),
+    );
+
+    expect(await resolveAppDotBadgeCounts(context, viewer)).toEqual({
+      [AppId.Events]: 6,
+      [AppId.Wiki]: 4,
+    });
+  });
+
+  test("the dashboard lists the open decisions of all apps, the oldest first", async () => {
+    const openDecisionGroups: Partial<
+      Record<OpenDecisionKind, OpenDecisionGroup[]>
+    > = {
+      [OpenDecisionKind.EventApplication]: [
+        group(
+          OpenDecisionKind.EventApplication,
+          "Mining",
+          1,
+          "2026-12-10T18:00:00Z",
+        ),
+        group(
+          OpenDecisionKind.EventApplication,
+          "Patrouille",
+          2,
+          "2026-12-08T18:00:00Z",
+        ),
+      ],
+      [OpenDecisionKind.WikiReport]: [
+        group(OpenDecisionKind.WikiReport, "Regeln", 3, "2026-12-09T18:00:00Z"),
+      ],
+    };
+    vi.mocked(listOpenDecisions).mockImplementation((_context, _actor, kind) =>
+      Promise.resolve(openDecisionGroups[kind] ?? []),
+    );
+
+    expect(await resolveOpenDecisionEntries(context, viewer)).toEqual([
+      {
+        key: "event_application:patrouille",
+        appName: "Events",
+        subjectName: "Patrouille",
+        description: "2 offene Teilnahmeanfragen",
+        href: "/app/events/patrouille/participants",
+      },
+      {
+        key: "wiki_report:regeln",
+        appName: "Wiki",
+        subjectName: "Regeln",
+        description: "3 offene Meldungen",
+        href: "/app/wiki/reports",
+      },
+      {
+        key: "event_application:mining",
+        appName: "Events",
+        subjectName: "Mining",
+        description: "1 offene Teilnahmeanfrage",
+        href: "/app/events/mining/participants",
+      },
+    ]);
   });
 });

@@ -1,7 +1,6 @@
 import { AdminToolbar } from "@/modules/admin-toolbar/components/AdminToolbar";
 import { getRequestActor } from "@/modules/application";
 import { AppsContextProvider } from "@/modules/apps/components/AppsContext";
-import { addCountsByAppSlug } from "@/modules/apps/utils/addCountsByAppSlug";
 import { getAppDotBadgeCounts } from "@/modules/apps/utils/queries/getAppDotBadgeCounts";
 import { getAppFavoriteKeys } from "@/modules/apps/utils/queries/getAppFavoriteKeys";
 import { getAppLinks } from "@/modules/apps/utils/queries/getAppLinks";
@@ -37,7 +36,6 @@ import { CmdKProvider } from "@/modules/shell/components/CmdK/CmdKContext";
 import { MobileActionBarLoader } from "@/modules/shell/components/Sidebar/MobileActionBarLoader";
 import { SkipToContentLink } from "@/modules/shell/components/SkipToContentLink";
 import { TopBar } from "@/modules/shell/components/TopBar";
-import { getOpenWikiReportCount } from "@/modules/wiki/queries/getOpenWikiReportCount";
 import { TRPCReactProvider } from "@/trpc/react";
 import { canUseRemoteControlProgram } from "@sam-monorepo/application";
 import { NextIntlClientProvider } from "next-intl";
@@ -51,7 +49,6 @@ export default async function AppLayout({ children }: LayoutProps<"/app">) {
     favoriteAppKeys,
     visibleRoles,
     visibleRoleTags,
-    openWikiReportCount,
     unreadOnSiteNotificationCount,
     inboxAutoOpenEnabled,
     commandMenuEntries,
@@ -68,7 +65,6 @@ export default async function AppLayout({ children }: LayoutProps<"/app">) {
     getAppFavoriteKeys(),
     getVisibleRoles(),
     getVisibleRoleTags(),
-    getOpenWikiReportCount(),
     getUnreadOnSiteNotificationCount(),
     isMyInboxAutoOpenEnabled(),
     getCommandMenuEntries(),
@@ -111,10 +107,7 @@ export default async function AppLayout({ children }: LayoutProps<"/app">) {
 
                         <AppsContextProvider
                           apps={apps}
-                          appDotBadgeCounts={addCountsByAppSlug(
-                            { wiki: openWikiReportCount },
-                            appDotBadgeCounts,
-                          )}
+                          appDotBadgeCounts={appDotBadgeCounts}
                           favoriteAppKeys={[...favoriteAppKeys]}
                         >
                           <OnSiteNotificationsProvider

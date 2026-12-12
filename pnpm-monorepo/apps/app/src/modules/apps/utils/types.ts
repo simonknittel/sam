@@ -1,6 +1,6 @@
 import type { Page } from "@/modules/common/components/layouts/DefaultLayout/Navigation";
 import type { EmbedAuthentication } from "@/modules/embed-authentication/utils/types";
-import type { Actor } from "@sam-monorepo/application";
+import type { Actor, OpenDecisionKind } from "@sam-monorepo/application";
 import type { AppId, ReadMarkerSubject } from "@sam-monorepo/domain";
 import type { StaticImageData } from "next/image";
 import type { ComponentType, ReactElement, ReactNode } from "react";
@@ -129,6 +129,7 @@ export interface CreateFormDefinition {
 
 export enum BadgeSourceType {
   ReadMarker = "read_marker",
+  OpenDecision = "open_decision",
 }
 
 interface ReadMarkerBadgeSource {
@@ -137,7 +138,17 @@ interface ReadMarkerBadgeSource {
   readonly subject: ReadMarkerSubject;
 }
 
-export type BadgeSource = ReadMarkerBadgeSource;
+/** The open decisions add to the dot of the app and show on the dashboard */
+interface OpenDecisionBadgeSource {
+  readonly type: BadgeSourceType.OpenDecision;
+  readonly kind: OpenDecisionKind;
+  /** The text below the name of the subject, for example "2 offene Meldungen" */
+  readonly describe: (count: number) => string;
+  /** The page with the control of the decision */
+  readonly href: (subjectId: string) => string;
+}
+
+export type BadgeSource = ReadMarkerBadgeSource | OpenDecisionBadgeSource;
 
 interface AppDefinitionBase {
   readonly description: string;
@@ -272,5 +283,14 @@ export interface CreateFormEntry {
 /** A page of an external app in the menu "Neu" */
 export interface CreateLinkEntry {
   readonly label: string;
+  readonly href: string;
+}
+
+/** A subject with open decisions of the viewer, for the dashboard */
+export interface OpenDecisionEntry {
+  readonly key: string;
+  readonly appName: string;
+  readonly subjectName: string;
+  readonly description: string;
   readonly href: string;
 }

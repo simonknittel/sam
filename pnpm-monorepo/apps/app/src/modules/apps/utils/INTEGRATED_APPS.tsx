@@ -31,6 +31,7 @@ import wikiScreenshot from "@/modules/wiki/assets/screenshot.png";
 import {
   canUseRemoteControlProgram,
   countOpenWikiReports,
+  OpenDecisionKind,
   type Actor,
 } from "@sam-monorepo/application";
 import { AppId, ReadMarkerSubject } from "@sam-monorepo/domain";
@@ -90,6 +91,10 @@ import {
 } from "./types";
 
 const hasCitizen = (actor: Actor) => actor.citizen !== null;
+
+/** For example "1 offene Meldung" or "3 offene Meldungen" */
+const formatCount = (count: number, singular: string, plural: string) =>
+  `${count} ${count === 1 ? singular : plural}`;
 
 /**
  * The aUEC Wallet and the Log Analyzer are consumer apps of the Remote
@@ -334,6 +339,24 @@ export const INTEGRATED_APPS: readonly IntegratedAppDefinition[] = [
     ],
     badgeSources: [
       { type: BadgeSourceType.ReadMarker, subject: ReadMarkerSubject.Event },
+      {
+        type: BadgeSourceType.OpenDecision,
+        kind: OpenDecisionKind.EventApplication,
+        describe: (count) =>
+          formatCount(
+            count,
+            "offene Teilnahmeanfrage",
+            "offene Teilnahmeanfragen",
+          ),
+        href: (eventId) => `/app/events/${eventId}/participants`,
+      },
+      {
+        type: BadgeSourceType.OpenDecision,
+        kind: OpenDecisionKind.LineupPositionApplication,
+        describe: (count) =>
+          formatCount(count, "Posten mit Interessenten", "Posten mit Interessenten"),
+        href: (eventId) => `/app/events/${eventId}/lineup`,
+      },
     ],
   },
   {
@@ -414,7 +437,15 @@ export const INTEGRATED_APPS: readonly IntegratedAppDefinition[] = [
         form: CreateProfitDistributionCycleForm,
       },
     ],
-    badgeSources: [],
+    badgeSources: [
+      {
+        type: BadgeSourceType.OpenDecision,
+        kind: OpenDecisionKind.ProfitDistributionPayout,
+        describe: (count) =>
+          formatCount(count, "offene Auszahlung", "offene Auszahlungen"),
+        href: (cycleId) => `/app/sincome/${cycleId}/management`,
+      },
+    ],
   },
   {
     id: AppId.Iam,
@@ -801,7 +832,26 @@ export const INTEGRATED_APPS: readonly IntegratedAppDefinition[] = [
         form: CreateOrganizationForm,
       },
     ],
-    badgeSources: [],
+    badgeSources: [
+      {
+        type: BadgeSourceType.OpenDecision,
+        kind: OpenDecisionKind.SpynetIdentityReport,
+        describe: (count) =>
+          formatCount(count, "unbestätigter Eintrag", "unbestätigte Einträge"),
+        href: (citizenId) => `/app/spynet/citizen/${citizenId}`,
+      },
+      {
+        type: BadgeSourceType.OpenDecision,
+        kind: OpenDecisionKind.SpynetOrganizationMembership,
+        describe: (count) =>
+          formatCount(
+            count,
+            "unbestätigte Mitgliedschaft",
+            "unbestätigte Mitgliedschaften",
+          ),
+        href: (organizationId) => `/app/spynet/organization/${organizationId}`,
+      },
+    ],
   },
   {
     id: AppId.PenaltyPoints,
@@ -944,7 +994,15 @@ export const INTEGRATED_APPS: readonly IntegratedAppDefinition[] = [
         form: CreateWikiPageGlobalForm,
       },
     ],
-    badgeSources: [],
+    badgeSources: [
+      {
+        type: BadgeSourceType.OpenDecision,
+        kind: OpenDecisionKind.WikiReport,
+        describe: (count) =>
+          formatCount(count, "offene Meldung", "offene Meldungen"),
+        href: () => "/app/wiki/reports",
+      },
+    ],
   },
 ];
 

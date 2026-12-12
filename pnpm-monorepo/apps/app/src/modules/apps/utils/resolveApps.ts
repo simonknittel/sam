@@ -1,6 +1,9 @@
 import type { Page } from "@/modules/common/components/layouts/DefaultLayout/Navigation";
 import {
   countNewItemsBySubject,
+  countOpenDecisions,
+  listOpenDecisions,
+  OPEN_DECISION_GROUP_LIMIT,
   satisfiesAnyPermissionString,
   type Actor,
   type ApplicationContext,
@@ -17,6 +20,7 @@ import {
   type CommandMenuSubEntry,
   type CreateFormEntry,
   type CreateLinkEntry,
+  type OpenDecisionEntry,
   type ExternalAppDefinition,
   type IntegratedAppDefinition,
 } from "./types";
@@ -247,22 +251,59 @@ export const resolveAppDotBadgeCounts = async (
 ): Promise<Record<string, number>> => {
   const newItemCounts = await countNewItemsBySubject(context, actor);
 
-  const countBadgeSource = (source: BadgeSource) => {
+  const countBadgeSource = async (source: BadgeSource) => {
     switch (source.type) {
       case BadgeSourceType.ReadMarker:
         return newItemCounts[source.subject];
 
+      case BadgeSourceType.OpenDecision:
+        return countOpenDecisions(context, actor, source.kind);
+
       default:
         throw new Error(
-          `Unknown badge source type: ${source.type satisfies never}`,
+          `Unknown badge source type: ${source satisfies never}`,
         );
     }
   };
 
-  const countsByApp = INTEGRATED_APPS.map((app) => {
-    const counts = app.badgeSources.map(countBadgeSource);
-    return [app.id, counts.reduce((sum, count) => sum + count, 0)] as const;
-  });
+  const countsByApp = await Promise.all(
+    INTEGRATED_APPS.map(async (app) => {
+      const counts = await Promise.all(app.badgeSources.map(countBadgeSource));
+      return [app.id, counts.reduce((sum, count) => sum + count, 0)] as const;
+    }),
+  );
 
   return Object.fromEntries(countsByApp.filter(([, count]) => count > 0));
+};
+
+/** The subjects with open decisions of the viewer, the oldest first */
+export const resolveOpenDecisionEntries = async (
+  context: ApplicationContext,
+  actor: Actor,
+): Promise<OpenDecisionEntry[]> => {
+  const entriesBySource = await Promise.all(
+    INTEGRATED_APPS.flatMap((app) =>
+      app.badgeSources.map(async (source) => {
+        if (source.type !== BadgeSourceType.OpenDecision) return [];
+
+        const groups = await listOpenDecisions(context, actor, source.kind);
+        return groups.map((group) => ({
+          oldestAt: group.oldestAt,
+          entry: {
+            key: `${group.kind}:${group.subjectId}`,
+            appName: APP_NAMES[app.id],
+            subjectName: group.subjectName,
+            description: source.describe(group.count),
+            href: source.href(group.subjectId),
+          } satisfies OpenDecisionEntry,
+        }));
+      }),
+    ),
+  );
+
+  return entriesBySource
+    .flat()
+    .toSorted((first, second) => first.oldestAt.getTime() - second.oldestAt.getTime())
+    .slice(0, OPEN_DECISION_GROUP_LIMIT)
+    .map(({ entry }) => entry);
 };
