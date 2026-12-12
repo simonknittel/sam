@@ -28,6 +28,20 @@ export {
   getHighestAccessLevel,
   includesAccessLevel,
 } from "./access/accessLevel.js";
+export {
+  NO_ACCESS,
+  NO_EVENT_GROUP_MEMBERSHIPS,
+  getGrantedAccessLevel,
+  isAccessGrantee,
+  resolveAccess,
+  toAccessCapabilities,
+  type AccessCapabilities,
+  type AccessCapabilitiesInput,
+  type AccessItem,
+  type AccessViewer,
+  type EventGroupMemberships,
+  type ResolveAccessInput,
+} from "./access/resolveAccess.js";
 export * from "./apps/appId.js";
 export * from "./apps/appKeys.js";
 export {
