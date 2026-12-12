@@ -99,13 +99,44 @@ export const WikiPagePermissionsProvider = ({
   const openPermissions = () => setIsOpen(true);
   const isRoot = page.parentId === null;
 
-  const [visibility, setVisibility] = useState<string>(page.visibility);
-  const [editability, setEditability] = useState<string>(page.editability);
-  const [imageUploadability, setImageUploadability] = useState<string>(
-    page.imageUploadability,
+  /**
+   * A top-level page has nothing to inherit from: a stored INHERIT (the
+   * default of the schema) acts like RESTRICTED there, thus the dialog shows
+   * RESTRICTED
+   */
+  const initialSetting = <Setting extends string>(
+    value: Setting,
+    inherit: Setting,
+    restricted: Setting,
+  ): string => (isRoot && value === inherit ? restricted : value);
+  const [visibility, setVisibility] = useState(
+    initialSetting(
+      page.visibility,
+      WikiPageVisibility.INHERIT,
+      WikiPageVisibility.RESTRICTED,
+    ),
   );
-  const [attachmentUploadability, setAttachmentUploadability] =
-    useState<string>(page.attachmentUploadability);
+  const [editability, setEditability] = useState(
+    initialSetting(
+      page.editability,
+      WikiPageEditability.INHERIT,
+      WikiPageEditability.RESTRICTED,
+    ),
+  );
+  const [imageUploadability, setImageUploadability] = useState(
+    initialSetting(
+      page.imageUploadability,
+      WikiPageUploadability.INHERIT,
+      WikiPageUploadability.RESTRICTED,
+    ),
+  );
+  const [attachmentUploadability, setAttachmentUploadability] = useState(
+    initialSetting(
+      page.attachmentUploadability,
+      WikiPageUploadability.INHERIT,
+      WikiPageUploadability.RESTRICTED,
+    ),
+  );
   const [ownerMode, setOwnerMode] = useState<WikiPageOwnerMode>(
     page.ownerId ? WikiPageOwnerMode.Explicit : WikiPageOwnerMode.Inherit,
   );
