@@ -27,7 +27,7 @@ Prisma 7 runs each statement of a `migration.sql` in its own transaction, on one
 
 ## Database rules outside of the Prisma models
 
-CHECK constraints, triggers and expression indexes are only in the migrations. `prisma db push` does not create them, and a write that breaks a CHECK fails only at runtime. Name a new CHECK in a comment at its model. To find them: `grep -rE "CHECK \(|CREATE TRIGGER|USING GIN" prisma/migrations`.
+CHECK constraints, triggers, expression indexes and unique indexes with `NULLS NOT DISTINCT` are only in the migrations. `prisma db push` does not create them, and a write that breaks a CHECK fails only at runtime. Name a new CHECK in a comment at its model. To find them: `grep -rE "CHECK \(|CREATE TRIGGER|USING GIN|NULLS NOT DISTINCT" prisma/migrations`.
 
 ## Views of the schema `statistics`
 
