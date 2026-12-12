@@ -268,7 +268,7 @@ const ownerTile = (page: Page) => sectionByHeading(page, "Besitzer");
 const transferButton = (page: Page) =>
   ownerTile(page).getByRole("button", { name: "Übertragen" });
 
-test("a citizen manager changes a task but cannot transfer it, and only the owner hands it over", async ({
+test("a citizen manager changes a task but cannot transfer it, and only the owner hands it over, which ends the Manage grant of the new owner", async ({
   page,
   prisma,
   signIn,
@@ -329,9 +329,19 @@ test("a citizen manager changes a task but cannot transfer it, and only the owne
   /** Without a Manage grant or `task;manage`, the previous owner only reads */
   await expect(transferButton(page)).toHaveCount(0);
   await expect(editButtons(page)).toHaveCount(0);
+  /** The new owner manages already, thus the transfer removed the grant */
+  await expect(
+    sectionByHeading(page, "Manager").getByRole("link", {
+      name: "task-managerin",
+    }),
+  ).toHaveCount(0);
+  expect(await prisma.accessGrant.count({ where: { taskId: task.id } })).toBe(
+    0,
+  );
   await expectAuditEvents(prisma, [
     "TASK_TITLE_UPDATED",
     "ACCESS_OWNER_TRANSFERRED",
+    "ACCESS_GRANTS_REPLACED",
   ]);
 });
 
