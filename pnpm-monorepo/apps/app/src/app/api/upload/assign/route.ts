@@ -8,6 +8,9 @@ import { requireAuthenticationApi } from "@/modules/auth/server";
 import apiErrorHandler from "@/modules/common/utils/apiErrorHandler";
 import { probeUploadImageDimensions } from "@/modules/common/utils/probeUploadImageDimensions";
 import {
+  EventUploadAttribute,
+  ManufacturerUploadAttribute,
+  RoleTagUploadAttribute,
   UploadTargetType,
   WikiPageUploadAttribute,
 } from "@/modules/common/utils/uploadTarget";
@@ -30,11 +33,10 @@ import {
   linkWikiPageUpload,
   linkWikiPageUploadInputSchema,
   NotFoundError,
-  RoleImageAttribute,
   type Actor,
   type ApplicationContext,
 } from "@sam-monorepo/application";
-import { UploadCategory } from "@sam-monorepo/domain";
+import { RoleImageAttribute, UploadCategory } from "@sam-monorepo/domain";
 import { NextResponse } from "next/server";
 import * as z from "zod";
 
@@ -43,27 +45,27 @@ const bodySchema = z.discriminatedUnion("resourceType", [
   z.object({
     resourceType: z.literal(UploadTargetType.Manufacturer),
     resourceId: idSchema,
-    resourceAttribute: z.literal("imageId"),
-    imageId: idSchema,
+    resourceAttribute: z.enum(ManufacturerUploadAttribute),
+    uploadId: idSchema,
   }),
-  /** `imageId: null` removes the cover image */
+  /** `uploadId: null` removes the cover image */
   z.object({
     resourceType: z.literal(UploadTargetType.Event),
-    resourceAttribute: z.literal("coverImageId"),
+    resourceAttribute: z.enum(EventUploadAttribute),
     resourceId: idSchema,
-    imageId: idSchema.nullable(),
+    uploadId: idSchema.nullable(),
   }),
   z.object({
     resourceType: z.literal(UploadTargetType.Role),
     resourceAttribute: z.enum(RoleImageAttribute),
     resourceId: idSchema,
-    imageId: idSchema,
+    uploadId: idSchema,
   }),
   z.object({
     resourceType: z.literal(UploadTargetType.RoleTag),
-    resourceAttribute: z.literal("iconId"),
+    resourceAttribute: z.enum(RoleTagUploadAttribute),
     resourceId: idSchema,
-    imageId: idSchema,
+    uploadId: idSchema,
   }),
   z.discriminatedUnion("resourceAttribute", [
     /** Links an upload to the wiki page that embeds it */
@@ -74,12 +76,12 @@ const bodySchema = z.discriminatedUnion("resourceType", [
       uploadId: idSchema,
       kind: z.enum(UploadCategory),
     }),
-    /** `imageId: null` removes the icon */
+    /** `uploadId: null` removes the icon */
     z.object({
       resourceType: z.literal(UploadTargetType.WikiPage),
       resourceAttribute: z.literal(WikiPageUploadAttribute.Icon),
       resourceId: idSchema,
-      imageId: idSchema.nullable(),
+      uploadId: idSchema.nullable(),
     }),
   ]),
 ]);
@@ -105,7 +107,7 @@ const assignWikiPageUpload = async (
         actor,
         assignWikiPageIconInputSchema.parse({
           page_id: body.resourceId,
-          upload_id: body.imageId,
+          upload_id: body.uploadId,
         }),
       );
       return { probeUploadId: result.probe_upload_id, warning: null };
@@ -144,7 +146,7 @@ const assignUpload = async (
         actor,
         assignEventCoverImageInputSchema.parse({
           event_id: body.resourceId,
-          upload_id: body.imageId,
+          upload_id: body.uploadId,
         }),
       );
       return {
@@ -161,7 +163,7 @@ const assignUpload = async (
         actor,
         assignManufacturerImageInputSchema.parse({
           manufacturer_id: body.resourceId,
-          upload_id: body.imageId,
+          upload_id: body.uploadId,
         }),
       );
       return { probeUploadId: result.probe_upload_id, warning: null };
@@ -174,7 +176,7 @@ const assignUpload = async (
         assignRoleImageInputSchema.parse({
           role_id: body.resourceId,
           attribute: body.resourceAttribute,
-          upload_id: body.imageId,
+          upload_id: body.uploadId,
         }),
       );
       return { probeUploadId: result.probe_upload_id, warning: null };
@@ -186,7 +188,7 @@ const assignUpload = async (
         actor,
         assignRoleTagImageInputSchema.parse({
           tag_id: body.resourceId,
-          upload_id: body.imageId,
+          upload_id: body.uploadId,
         }),
       );
       return { probeUploadId: result.probe_upload_id, warning: null };

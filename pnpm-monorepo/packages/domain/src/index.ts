@@ -482,6 +482,7 @@ export {
   wallTimeToInstant,
   type LocalDate,
 } from "./timeZone.js";
+export { RoleImageAttribute } from "./uploads/roleImageAttribute.js";
 export * from "./uploads/uploadConstraints.js";
 export { decodeUploadFileName } from "./uploads/uploadFileName.js";
 export * from "./uploads/uploadUsage.js";

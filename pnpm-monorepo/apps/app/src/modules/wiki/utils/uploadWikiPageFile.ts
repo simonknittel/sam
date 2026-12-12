@@ -92,6 +92,8 @@ const getUploadFailureMessage = (
       return "Der Upload ist fehlgeschlagen. Bitte erneut versuchen.";
     case UploadFailure.Attach:
       return "Der Upload konnte der Seite nicht zugeordnet werden.";
+    default:
+      throw new Error(`Unknown upload failure: ${failure satisfies never}`);
   }
 };
 
@@ -113,7 +115,6 @@ export const uploadWikiPageFile = async (
     const uploaded = await uploadFile(file, {
       maximumSizeBytes,
       mimeType: resolveWikiFileMimeType(file),
-      category: kind,
       target: {
         resourceType: UploadTargetType.WikiPage,
         resourceId: pageId,

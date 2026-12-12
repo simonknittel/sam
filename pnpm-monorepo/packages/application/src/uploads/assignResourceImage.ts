@@ -1,5 +1,5 @@
 import type { Prisma } from "@sam-monorepo/database/client";
-import { AuditEventType } from "@sam-monorepo/domain";
+import { AuditEventType, RoleImageAttribute } from "@sam-monorepo/domain";
 import * as z from "zod";
 import { requireCitizen, requirePermission, type Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
@@ -10,15 +10,6 @@ import {
   requireOwnImageUpload,
 } from "./assignableUpload.js";
 import { UploadErrorMessage } from "./uploadErrors.js";
-
-/**
- * The image columns of a role. The values are the names of the columns,
- * which the audit event records.
- */
-export enum RoleImageAttribute {
-  Icon = "iconId",
-  Thumbnail = "thumbnailId",
-}
 
 export const assignManufacturerImageInputSchema = z.object({
   manufacturer_id: idSchema,

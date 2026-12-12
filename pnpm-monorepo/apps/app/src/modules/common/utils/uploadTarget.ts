@@ -1,4 +1,4 @@
-import type { UploadCategory } from "@sam-monorepo/domain";
+import type { RoleImageAttribute, UploadCategory } from "@sam-monorepo/domain";
 
 /** The resources of `PATCH /api/upload/assign` */
 export enum UploadTargetType {
@@ -7,6 +7,18 @@ export enum UploadTargetType {
   Role = "role",
   RoleTag = "roleTag",
   WikiPage = "wikiPage",
+}
+
+export enum ManufacturerUploadAttribute {
+  Image = "imageId",
+}
+
+export enum EventUploadAttribute {
+  CoverImage = "coverImageId",
+}
+
+export enum RoleTagUploadAttribute {
+  Icon = "iconId",
 }
 
 export enum WikiPageUploadAttribute {
@@ -21,19 +33,19 @@ export enum WikiPageUploadAttribute {
 export type ImageUploadTarget = { readonly resourceId: string } & (
   | {
       readonly resourceType: UploadTargetType.Manufacturer;
-      readonly resourceAttribute: "imageId";
+      readonly resourceAttribute: ManufacturerUploadAttribute;
     }
   | {
       readonly resourceType: UploadTargetType.Event;
-      readonly resourceAttribute: "coverImageId";
+      readonly resourceAttribute: EventUploadAttribute;
     }
   | {
       readonly resourceType: UploadTargetType.Role;
-      readonly resourceAttribute: "iconId" | "thumbnailId";
+      readonly resourceAttribute: RoleImageAttribute;
     }
   | {
       readonly resourceType: UploadTargetType.RoleTag;
-      readonly resourceAttribute: "iconId";
+      readonly resourceAttribute: RoleTagUploadAttribute;
     }
   | {
       readonly resourceType: UploadTargetType.WikiPage;

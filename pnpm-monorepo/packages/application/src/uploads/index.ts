@@ -5,7 +5,6 @@ export {
   type AssignEventCoverImageOutput,
 } from "./assignEventCoverImage.js";
 export {
-  RoleImageAttribute,
   assignManufacturerImage,
   assignManufacturerImageInputSchema,
   assignRoleImage,
