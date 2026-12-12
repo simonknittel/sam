@@ -47,12 +47,12 @@ export const TasksGuideStateFlow = () => {
       <ul className="flex flex-col gap-2">
         <State
           title="Erfüllt"
-          description="Der Ersteller hat bestätigt, wer den Task erfüllt hat. Nimmt er eine Erfüllung zurück, ist der Task wieder offen."
+          description="Der Besitzer oder ein Manager hat bestätigt, wer den Task erfüllt hat. Wird eine Erfüllung zurückgenommen, ist der Task wieder offen."
           tone={StateTone.Success}
         />
         <State
           title="Abgebrochen"
-          description="Der Ersteller hat den Task beendet. Wer ihn vorher schon erfüllt hat, behält seine Belohnung."
+          description="Der Besitzer oder ein Manager hat den Task beendet. Wer ihn vorher schon erfüllt hat, behält seine Belohnung."
           tone={StateTone.Ended}
         />
         <State
