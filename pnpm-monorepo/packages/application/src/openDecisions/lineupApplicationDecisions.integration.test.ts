@@ -1,6 +1,7 @@
 import { prisma } from "@sam-monorepo/database";
 import { EventSource } from "@sam-monorepo/database/client";
 import { beforeEach, expect, test } from "vitest";
+import { eventAccessData } from "../../test/accessData.js";
 import {
   createTestActor,
   createTestApplicationContext,
@@ -35,7 +36,7 @@ test("an organizer sees the empty positions with applications until the assignme
       name: "Einsatz",
       startTime: new Date(TEST_NOW.getTime() + HOUR_IN_MILLISECONDS),
       endTime: new Date(TEST_NOW.getTime() + 3 * HOUR_IN_MILLISECONDS),
-      createdById: organizer!.id,
+      ...eventAccessData({ ownerId: organizer!.id }),
     },
   });
   const [emptyPosition, filledPosition] = await Promise.all([

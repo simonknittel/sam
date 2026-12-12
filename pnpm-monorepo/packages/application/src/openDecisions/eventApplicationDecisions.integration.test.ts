@@ -1,6 +1,11 @@
 import { prisma } from "@sam-monorepo/database";
-import { EventSource } from "@sam-monorepo/database/client";
+import {
+  AccessGrantGranteeKind,
+  AccessGrantLevel,
+  EventSource,
+} from "@sam-monorepo/database/client";
 import { beforeEach, expect, test } from "vitest";
+import { eventAccessData } from "../../test/accessData.js";
 import {
   createTestActor,
   createTestApplicationContext,
@@ -25,7 +30,7 @@ const createAppEvent = (
       name,
       startTime: new Date(endTime.getTime() - 2 * HOUR_IN_MILLISECONDS),
       endTime,
-      createdById: organizerId,
+      ...eventAccessData({ ownerId: organizerId }),
       applicationRequired: true,
     },
   });
@@ -67,6 +72,24 @@ test("an organizer sees the open applications of the own events until a decision
   const kind = OpenDecisionKind.EventApplication;
 
   expect(await countOpenDecisions(context, organizerActor, kind)).toBe(2);
+
+  // A member of a role with a Manage grant decides like the owner
+  const managerRole = await prisma.role.create({ data: { name: "Leitung" } });
+  await prisma.accessGrant.create({
+    data: {
+      eventId: otherEvent.id,
+      granteeKind: AccessGrantGranteeKind.role,
+      granteeRoleId: managerRole.id,
+      level: AccessGrantLevel.manage,
+    },
+  });
+  const roleManagerActor = createTestActor({
+    userId: "role-manager-user",
+    citizen: { id: applicant!.id, handle: applicant!.handle },
+    permissionStrings: ["event;read"],
+    roleIds: [managerRole.id],
+  });
+  expect(await countOpenDecisions(context, roleManagerActor, kind)).toBe(1);
 
   // `event;manage` decides the applications of all events
   const managerActor = createTestActor({

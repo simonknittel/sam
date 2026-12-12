@@ -313,8 +313,17 @@ export const INTEGRATED_APPS: IntegratedApps = {
     tags: [],
     featured: true,
     access: { permissionStrings: ["event;read"] },
-    /** A role-shared editor of a template uses the templates without `event;read` */
-    pageRules: [{ path: EVENT_TEMPLATES_PATH, access: EVENT_TEMPLATES_ACCESS }],
+    /**
+     * A role-shared editor of a template uses the templates without
+     * `event;read`. The pages of one template check only the template (see
+     * `findEventTemplateDetails()`): the owner of a deleted template restores
+     * it also without `event;create` and without another visible template.
+     * The first page rule that contains the page wins.
+     */
+    pageRules: [
+      { path: `${EVENT_TEMPLATES_PATH}/[templateId]`, access: {} },
+      { path: EVENT_TEMPLATES_PATH, access: EVENT_TEMPLATES_ACCESS },
+    ],
     commandMenu: { keywords: ["Events", "Veranstaltungen"], subEntries: null },
     navigation: [
       { title: "Alle Events", url: "/app/events" },

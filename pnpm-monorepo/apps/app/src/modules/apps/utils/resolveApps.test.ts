@@ -283,6 +283,33 @@ describe("no lockout", () => {
       ),
     ).toBe(false);
   });
+
+  test("the pages of one event template check only the template, not the rule of the templates", async () => {
+    // For example the owner of only deleted templates without `event;create`
+    mockDataAccess(false);
+    const events = INTEGRATED_APPS[AppId.Events];
+    const ownerOfDeletedTemplate = createTestActor([]);
+
+    for (const requestPath of [
+      "/app/events/templates/[templateId]",
+      "/app/events/templates/[templateId]/sharing",
+      "/app/events/templates/[templateId]/briefing/[pageId]/[[...slug]]",
+    ])
+      expect(
+        await isAllowedByRule(
+          getPageAccessRule(events, requestPath),
+          ownerOfDeletedTemplate,
+        ),
+        requestPath,
+      ).toBe(true);
+
+    expect(
+      await isAllowedByRule(
+        getPageAccessRule(events, "/app/events/templates"),
+        ownerOfDeletedTemplate,
+      ),
+    ).toBe(false);
+  });
 });
 
 describe("the badge sources", () => {
