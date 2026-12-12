@@ -96,6 +96,7 @@ model Citizen {
   wikiPageMentions                             WikiPageCitizenMention[]             @relation("citizen")
   createdWikiPageCitizenMentions               WikiPageCitizenMention[]             @relation("createdBy")
   appFavorites                                 CitizenAppFavorite[]
+  favorites                                    Favorite[]
   onboardingTaskProgresses                     OnboardingTaskProgress[]
   onboardingStepProgresses                     OnboardingStepProgress[]
   createdFlows                                 Flow[]                               @relation("createdFlows")

@@ -1,0 +1,39 @@
+/// Records that a citizen saved a subject as a favorite, e.g. an app, a wiki
+/// page or an event template. Removing a favorite deletes the row; the system
+/// log records both directions.
+///
+/// Each subject kind has its own nullable column. A subject that is a
+/// database row has a foreign key, thus the database deletes the favorites
+/// together with their subject. An app is code in the app, thus its column
+/// holds the key of the app without a foreign key. The hand-written CHECK
+/// constraint `Favorite_subject_check` (see the migration `favorites`) makes
+/// sure that exactly one of these columns is set.
+///
+/// To add a subject kind in the database: add a nullable column (with its
+/// relation named `favorites` on the subject model, when the subject is a
+/// database row) and a partial unique index of the column together with
+/// `citizenId`, and extend the CHECK constraint in a new migration. The steps
+/// in the code are documented at `FAVORITE_SUBJECT_RULES` in
+/// `packages/application/src/favorites/favoriteSubjects.ts`.
+model Favorite {
+  id        String   @id @default(cuid(2))
+  citizenId String
+  citizen   Citizen  @relation(fields: [citizenId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  /// Namespaced key of the app, e.g. `integrated:dashboard` (see
+  /// `AppKeyNamespace`). Keys that no longer resolve to an app are ignored
+  /// when reading but kept, in case the app returns.
+  appKey          String?
+  wikiPageId      String?
+  wikiPage        WikiPage?      @relation(fields: [wikiPageId], references: [id], onDelete: Cascade)
+  eventTemplateId String?
+  eventTemplate   EventTemplate? @relation(fields: [eventTemplateId], references: [id], onDelete: Cascade)
+
+  /// The subject column comes first, thus the same index also serves the
+  /// cascade delete of the subject.
+  @@unique([appKey, citizenId], map: "Favorite_appKey_citizenId_key", where: { appKey: { not: null } })
+  @@unique([wikiPageId, citizenId], map: "Favorite_wikiPageId_citizenId_key", where: { wikiPageId: { not: null } })
+  @@unique([eventTemplateId, citizenId], map: "Favorite_eventTemplateId_citizenId_key", where: { eventTemplateId: { not: null } })
+  @@index([citizenId])
+}

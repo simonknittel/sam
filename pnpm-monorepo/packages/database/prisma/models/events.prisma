@@ -323,6 +323,7 @@ model EventTemplate {
   positions EventPosition[]
   wikiPages WikiPage[]
   wikiTags  WikiTag[]
+  favorites Favorite[]
 
   createdAt   DateTime  @default(now()) @db.Timestamptz(3)
   createdById String?
