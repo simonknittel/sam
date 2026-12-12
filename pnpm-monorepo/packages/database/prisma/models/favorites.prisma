@@ -11,7 +11,7 @@
 ///
 /// To add a subject kind in the database: add a nullable column (with its
 /// relation named `favorites` on the subject model, when the subject is a
-/// database row) and a partial unique index of the column together with
+/// database row) and a unique constraint of the column together with
 /// `citizenId`, and extend the CHECK constraint in a new migration. The steps
 /// in the code are documented at `FAVORITE_SUBJECT_RULES` in
 /// `packages/application/src/favorites/favoriteSubjects.ts`.
@@ -22,8 +22,7 @@ model Favorite {
   createdAt DateTime @default(now()) @db.Timestamptz(3)
 
   /// Namespaced key of the app, e.g. `integrated:dashboard` (see
-  /// `AppKeyNamespace`). Keys that no longer resolve to an app are ignored
-  /// when reading but kept, in case the app returns.
+  /// `AppKeyNamespace`)
   appKey          String?
   wikiPageId      String?
   wikiPage        WikiPage?      @relation(fields: [wikiPageId], references: [id], onDelete: Cascade)
@@ -31,9 +30,10 @@ model Favorite {
   eventTemplate   EventTemplate? @relation(fields: [eventTemplateId], references: [id], onDelete: Cascade)
 
   /// The subject column comes first, thus the same index also serves the
-  /// cascade delete of the subject.
-  @@unique([appKey, citizenId], map: "Favorite_appKey_citizenId_key", where: { appKey: { not: null } })
-  @@unique([wikiPageId, citizenId], map: "Favorite_wikiPageId_citizenId_key", where: { wikiPageId: { not: null } })
-  @@unique([eventTemplateId, citizenId], map: "Favorite_eventTemplateId_citizenId_key", where: { eventTemplateId: { not: null } })
+  /// cascade delete of the subject. NULLs are distinct, thus each constraint
+  /// applies only to the favorites of its subject kind.
+  @@unique([appKey, citizenId])
+  @@unique([wikiPageId, citizenId])
+  @@unique([eventTemplateId, citizenId])
   @@index([citizenId])
 }
