@@ -4,6 +4,7 @@ import { withSpan } from "../withSpan.js";
 import { EVENT_APPLICATION_DECISIONS } from "./eventApplicationDecisions.js";
 import { IDENTITY_REPORT_DECISIONS } from "./identityReportDecisions.js";
 import { LINEUP_APPLICATION_DECISIONS } from "./lineupApplicationDecisions.js";
+import { NOTE_DECISIONS } from "./noteDecisions.js";
 import {
   NO_OPEN_DECISIONS,
   OpenDecisionKind,
@@ -24,6 +25,7 @@ const OPEN_DECISION_SOURCES: Readonly<
   [OpenDecisionKind.EventApplication]: EVENT_APPLICATION_DECISIONS,
   [OpenDecisionKind.LineupPositionApplication]: LINEUP_APPLICATION_DECISIONS,
   [OpenDecisionKind.SpynetIdentityReport]: IDENTITY_REPORT_DECISIONS,
+  [OpenDecisionKind.SpynetNote]: NOTE_DECISIONS,
   [OpenDecisionKind.SpynetOrganizationMembership]:
     ORGANIZATION_MEMBERSHIP_DECISIONS,
   [OpenDecisionKind.WikiReport]: WIKI_REPORT_DECISIONS,
