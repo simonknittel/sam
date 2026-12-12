@@ -5,6 +5,7 @@ import { TransferOwnership } from "@/modules/common/components/TransferOwnership
 import { transferEventTemplateOwnership } from "@/modules/event-templates/actions/transferEventTemplateOwnership";
 import { EventTemplateRoleAccessEditor } from "@/modules/event-templates/components/EventTemplateRoleAccessEditor";
 import { getEventTemplateById } from "@/modules/event-templates/queries/getEventTemplateById";
+import { getEventTemplateSharingTiles } from "@/modules/event-templates/utils/getEventTemplateSharingTiles";
 import { getVisibleRoles } from "@/modules/roles/utils/getRoles";
 import { getEventTemplateRoleShares } from "@sam-monorepo/application";
 import { AppId } from "@sam-monorepo/domain";
@@ -42,19 +43,20 @@ const EventTemplateSharing = async ({ templateId }: Props) => {
   ]);
   if (!context) notFound();
 
-  const { template, permissions } = context;
+  const { template } = context;
   const isDeleted = template.deletedAt !== null;
-  const showsTransfer = !isDeleted && permissions.canTransferOwner;
+  const { showsRoles, showsTransfer } =
+    await getEventTemplateSharingTiles(context);
 
   /**
    * 404 and not 403: the absence of the tab and its inaccessibility must look
    * the same
    */
-  if (!permissions.canChangeAccess && !showsTransfer) notFound();
+  if (!showsRoles && !showsTransfer) notFound();
 
   return (
     <div className="flex flex-col gap-4">
-      {permissions.canChangeAccess && (
+      {showsRoles && (
         <Tile heading="Rollen">
           {isDeleted ? (
             <p className="text-neutral-500">

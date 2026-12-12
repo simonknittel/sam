@@ -2,6 +2,7 @@
 
 import type { ActionResponse } from "@/modules/actions/utils/createAction";
 import { runAction } from "@/modules/actions/utils/runAction";
+import { useAuthentication } from "@/modules/auth/hooks/useAuthentication";
 import { CitizenInput } from "@/modules/citizen/components/CitizenInput";
 import { RolePicker } from "@/modules/roles/components/RolePicker/RolePicker";
 import { useState } from "react";
@@ -21,6 +22,10 @@ interface Props {
 /** The managers of an event or a task: roles and citizens */
 export const AddManagersButton = ({ className, action, itemId }: Props) => {
   const [isOpen, setIsOpen] = useState(false);
+  const authentication = useAuthentication();
+  /** The citizen picker reads all citizens, which needs `citizen;read` */
+  const canChooseCitizens =
+    authentication !== false && authentication.authorize("citizen", "read");
 
   const formAction = async (formData: FormData) => {
     if (await runAction(action, formData)) setIsOpen(false);
@@ -54,7 +59,9 @@ export const AddManagersButton = ({ className, action, itemId }: Props) => {
             helpText="Alle Mitglieder dieser Rollen werden Manager, auch spätere."
           />
 
-          <CitizenInput name="managerCitizenId" multiple className="mt-4" />
+          {canChooseCitizens && (
+            <CitizenInput name="managerCitizenId" multiple className="mt-4" />
+          )}
 
           <div className="mt-4 flex flex-col gap-2">
             <SubmitButton icon={<FaSave />}>Speichern</SubmitButton>

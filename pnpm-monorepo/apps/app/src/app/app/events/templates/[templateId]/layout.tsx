@@ -1,6 +1,7 @@
 import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { EventTemplateNavigation } from "@/modules/event-templates/components/EventTemplateNavigation";
 import { getEventTemplateById } from "@/modules/event-templates/queries/getEventTemplateById";
+import { getEventTemplateSharingTiles } from "@/modules/event-templates/utils/getEventTemplateSharingTiles";
 import { AppId } from "@sam-monorepo/domain";
 import { notFound } from "next/navigation";
 
@@ -14,6 +15,8 @@ export default async function Layout({
   /** Invisible and nonexistent templates are indistinguishable */
   const context = await getEventTemplateById(templateId);
   if (!context) notFound();
+  const { showsRoles, showsTransfer } =
+    await getEventTemplateSharingTiles(context);
 
   return (
     <>
@@ -24,11 +27,7 @@ export default async function Layout({
 
       <EventTemplateNavigation
         templateId={templateId}
-        showsSharing={
-          context.permissions.canChangeAccess ||
-          (context.permissions.canTransferOwner &&
-            context.template.deletedAt === null)
-        }
+        showsSharing={showsRoles || showsTransfer}
         className="my-4"
       />
 

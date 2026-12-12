@@ -1,4 +1,5 @@
 import { requireAuthenticationPage } from "@/modules/auth/server";
+import { canChooseCitizens } from "@/modules/citizen/utils/canChooseCitizens";
 import { Button2Variant } from "@/modules/common/components/Button2";
 import { CitizenLink } from "@/modules/common/components/CitizenLink";
 import { SidebarLayout } from "@/modules/common/components/layouts/SidebarLayout";
@@ -59,6 +60,8 @@ export const ParticipantsTab = async ({
 
   const access = await getEventAccess(event);
   const isUpdatable = isEventUpdatable(event);
+  const canTransferOwner =
+    access.canTransferOwner && isUpdatable && (await canChooseCitizens());
 
   const [resolvedParticipants, invitations, applications] = await Promise.all([
     getParticipants(event),
@@ -77,7 +80,7 @@ export const ParticipantsTab = async ({
         <Tile
           heading="Organisator"
           cta={
-            access.canTransferOwner && isUpdatable ? (
+            canTransferOwner ? (
               <TransferOwnership
                 action={transferEventOwnership}
                 itemId={event.id}
