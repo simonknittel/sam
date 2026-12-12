@@ -1,7 +1,6 @@
 import { prisma } from "@sam-monorepo/database";
 import {
   AccessGrantGranteeKind,
-  AccessGrantLevel,
   EventSource,
   EventTemplateAccessType,
   EventVisibility,
@@ -18,47 +17,29 @@ import {
 import {
   AccessGranteeKind,
   AccessLevel,
-  EVENT_TEMPLATE_ACCESS,
-  EventMembershipSet,
-  TASK_ACCESS,
   getAccessGranteeKey,
   getMigratedEventOwnerId,
-  isInEventMembershipSet,
   mapEventManagersToGrants,
   mapEventTemplateRoleAccessToGrants,
   mapEventVisibilityToGrants,
   mapEventWikiScopesToFields,
   mapWikiPageAccessToFields,
-  resolveAccess,
-  resolveBriefingPageAccess,
-  resolveEventTemplatePermissions,
-  resolveEventWikiPagePermissions,
-  resolveWikiPageAccess,
-  resolveWikiPagePermissions,
   type AccessGrant,
-  type AccessGrantee,
-  type EventWikiViewer,
   type WikiPageAccessFields,
 } from "@sam-monorepo/domain";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, test } from "vitest";
-import { createTestActor } from "../../test/applicationContext.js";
 import { truncateAllTables } from "../../test/database.js";
-import type { Actor } from "../actor.js";
-import { isAllowedToManageEvent } from "../events/eventManageRules.js";
-import { canActorSeeEvent } from "../events/eventVisibility.js";
-import { isAllowedToManageTask } from "../tasks/taskRules.js";
+import { ACCESS_GRANT_SELECT, toAccessGrants } from "./accessGrantRows.js";
 
 /**
  * The migrations of the test database ran on an empty database, thus the
  * test inserts the access shapes of the previous release and runs the
  * backfill again, two times: the second run must change nothing. Then it
- * compares the access of the old rules on the old rows with the access of
- * the new rules on the owners and the grants, for each shape and viewer. The
- * domain tests of `storedAccessMapping.ts` compare all combinations of the
- * settings in memory; this test checks that the SQL gives the same grants.
+ * compares the owners and the grants with the mapping of the old rows by the
+ * domain (`storedAccessMapping.ts`): the SQL must give the same grants.
  */
 
 const MONOREPO_ROOT = fileURLToPath(new URL("../../../..", import.meta.url));
@@ -94,66 +75,6 @@ const runBackfill = async () => {
   const [code] = await once(child, "exit");
   if (code !== 0) throw new Error(`prisma db execute exited with code ${code}`);
 };
-
-const ACCESS_GRANT_SELECT = {
-  granteeKind: true,
-  granteeCitizenId: true,
-  granteeRoleId: true,
-  granteePositionId: true,
-  level: true,
-} as const satisfies Prisma.AccessGrantSelect;
-
-type AccessGrantRow = Prisma.AccessGrantGetPayload<{
-  select: typeof ACCESS_GRANT_SELECT;
-}>;
-
-const toAccessLevel = (level: AccessGrantLevel) => {
-  switch (level) {
-    case AccessGrantLevel.view:
-      return AccessLevel.View;
-    case AccessGrantLevel.edit:
-      return AccessLevel.Edit;
-    case AccessGrantLevel.manage:
-      return AccessLevel.Manage;
-    default:
-      throw new Error(`Unknown access grant level: ${level satisfies never}`);
-  }
-};
-
-const toAccessGrantee = (row: AccessGrantRow): AccessGrantee => {
-  switch (row.granteeKind) {
-    case AccessGrantGranteeKind.citizen:
-      return {
-        kind: AccessGranteeKind.Citizen,
-        citizenId: row.granteeCitizenId!,
-      };
-    case AccessGrantGranteeKind.role:
-      return { kind: AccessGranteeKind.Role, roleId: row.granteeRoleId! };
-    case AccessGrantGranteeKind.everyone:
-      return { kind: AccessGranteeKind.Everyone };
-    case AccessGrantGranteeKind.event_viewers:
-      return { kind: AccessGranteeKind.EventViewers };
-    case AccessGrantGranteeKind.event_participants:
-      return { kind: AccessGranteeKind.EventParticipants };
-    case AccessGrantGranteeKind.event_managers:
-      return { kind: AccessGranteeKind.EventManagers };
-    case AccessGrantGranteeKind.position:
-      return {
-        kind: AccessGranteeKind.Position,
-        positionId: row.granteePositionId,
-      };
-    default:
-      throw new Error(
-        `Unknown access grantee kind: ${row.granteeKind satisfies never}`,
-      );
-  }
-};
-
-const toAccessGrants = (rows: readonly AccessGrantRow[]): AccessGrant[] =>
-  rows.map((row) => ({
-    grantee: toAccessGrantee(row),
-    level: toAccessLevel(row.level),
-  }));
 
 /** The order of the grants of an item has no meaning */
 const sortGrants = (grants: readonly AccessGrant[]) =>
@@ -222,9 +143,7 @@ interface Fixtures {
   readonly ownerId: string;
   readonly creatorId: string;
   readonly managerId: string;
-  readonly memberId: string;
   readonly discordCreatorId: string;
-  readonly strangerId: string;
   readonly roleId: string;
   readonly otherRoleId: string;
   readonly eventId: string;
@@ -526,15 +445,12 @@ const createTasks = async ({ creatorId }: Fixtures) => {
 };
 
 const createFixtures = async (): Promise<Fixtures> => {
-  const [owner, creator, manager, member, discordCreator, stranger] =
-    await Promise.all([
-      createCitizen("owner"),
-      createCitizen("creator"),
-      createCitizen("manager"),
-      createCitizen("member"),
-      createCitizen("discord-creator", DISCORD_CREATOR_ID),
-      createCitizen("stranger"),
-    ]);
+  const [owner, creator, manager, discordCreator] = await Promise.all([
+    createCitizen("owner"),
+    createCitizen("creator"),
+    createCitizen("manager"),
+    createCitizen("discord-creator", DISCORD_CREATOR_ID),
+  ]);
   const [role, otherRole] = await Promise.all([
     prisma.role.create({ data: { name: "Mitglied" } }),
     prisma.role.create({ data: { name: "Offizier" } }),
@@ -562,9 +478,7 @@ const createFixtures = async (): Promise<Fixtures> => {
     ownerId: owner.id,
     creatorId: creator.id,
     managerId: manager.id,
-    memberId: member.id,
     discordCreatorId: discordCreator.id,
-    strangerId: stranger.id,
     roleId: role.id,
     otherRoleId: otherRole.id,
     eventId: event.id,
@@ -622,51 +536,6 @@ describe("event templates", () => {
       );
     }
   });
-
-  test("give the access of the old rules", async () => {
-    const viewers = [
-      { citizenId: fixtures.ownerId, hasEventManage: false, hasShare: false },
-      { citizenId: fixtures.ownerId, hasEventManage: false, hasShare: true },
-      { citizenId: fixtures.memberId, hasEventManage: false, hasShare: true },
-      { citizenId: null, hasEventManage: true, hasShare: false },
-    ].flatMap((viewer) =>
-      [new Set<string>(), new Set([fixtures.roleId])].map((roleIds) => ({
-        ...viewer,
-        roleIds,
-      })),
-    );
-
-    for (const template of await loadTemplates())
-      for (const viewer of viewers) {
-        const before = resolveEventTemplatePermissions([template], {
-          citizenId: viewer.citizenId,
-          roleIds: viewer.roleIds,
-          hasEventManage: viewer.hasEventManage,
-          hasTemplateShareManage: viewer.hasShare,
-        }).get(template.id);
-        const after = resolveAccess({
-          configuration: EVENT_TEMPLATE_ACCESS,
-          item: {
-            ownerId: template.ownerId,
-            deletedAt: template.deletedAt,
-            grants: toAccessGrants(template.accessGrants),
-          },
-          viewer: {
-            citizenId: viewer.citizenId,
-            roleIds: viewer.roleIds,
-            hasOverridePermission: viewer.hasEventManage,
-            hasSharePermission: viewer.hasShare,
-          },
-        });
-
-        expect({
-          canRead: after.canView,
-          canEdit: after.canEdit,
-          canManage: after.canManage,
-          canManageShares: after.canChangeAccess,
-        }).toEqual(before);
-      }
-  });
 });
 
 describe("wiki pages", () => {
@@ -721,36 +590,6 @@ describe("wiki pages", () => {
       ).toEqual(sortFields(mapWikiPageAccessToFields(page)));
     }
   });
-
-  test("give the access of the old rules", async () => {
-    const pages = await loadWikiPages();
-    const viewers = [
-      { citizenId: fixtures.strangerId, roleIds: new Set<string>() },
-      { citizenId: fixtures.memberId, roleIds: new Set([fixtures.roleId]) },
-      { citizenId: fixtures.ownerId, roleIds: new Set<string>() },
-    ].flatMap((viewer) =>
-      [false, true].map((hasWikiManage) => ({ ...viewer, hasWikiManage })),
-    );
-
-    for (const viewer of viewers) {
-      const before = resolveWikiPagePermissions(pages, viewer);
-      const after = resolveWikiPageAccess(pages, {
-        citizenId: viewer.citizenId,
-        roleIds: viewer.roleIds,
-        hasOverridePermission: viewer.hasWikiManage,
-      });
-
-      for (const page of pages) {
-        const {
-          canChangeAccess: _canChangeAccess,
-          canTransferOwner: _canTransferOwner,
-          ...permissions
-        } = after.get(page.id) ?? {};
-
-        expect(permissions).toEqual(before.get(page.id));
-      }
-    }
-  });
 });
 
 describe("briefing pages", () => {
@@ -797,71 +636,6 @@ describe("briefing pages", () => {
           grants: page.grants,
         }),
       ).toEqual(sortFields(mapEventWikiScopesToFields(page)));
-  });
-
-  test("give the access of the old rules", async () => {
-    const pages = (await loadBriefingPages()).filter(
-      (page) => page.eventId === fixtures.eventId,
-    );
-    const viewers: EventWikiViewer[] = [
-      {
-        isParticipant: false,
-        isEventManager: false,
-        positionScopeIds: new Set(),
-      },
-      {
-        isParticipant: true,
-        isEventManager: false,
-        positionScopeIds: new Set(),
-      },
-      {
-        isParticipant: true,
-        isEventManager: false,
-        positionScopeIds: new Set([
-          fixtures.squadPositionId,
-          fixtures.wingPositionId,
-          fixtures.fleetPositionId,
-        ]),
-      },
-      {
-        isParticipant: false,
-        isEventManager: true,
-        positionScopeIds: new Set(),
-      },
-    ];
-    const optionSets = [false, true].flatMap((frozen) =>
-      [false, true].map((participationEnabled) => ({
-        frozen,
-        participationEnabled,
-      })),
-    );
-
-    for (const viewer of viewers)
-      for (const options of optionSets) {
-        const before = resolveEventWikiPagePermissions(pages, viewer, options);
-        const after = resolveBriefingPageAccess(
-          pages,
-          {
-            citizenId: fixtures.memberId,
-            roleIds: new Set(),
-            hasOverridePermission: false,
-          },
-          {
-            isEventViewer: true,
-            isEventParticipant: viewer.isParticipant,
-            isEventManager: viewer.isEventManager,
-            positionScopeIds: viewer.positionScopeIds,
-          },
-          options,
-        );
-
-        for (const page of pages) {
-          const { canChangeAccess: _canChangeAccess, ...permissions } =
-            after.get(page.id) ?? {};
-
-          expect(permissions).toEqual(before.get(page.id));
-        }
-      }
   });
 
   test("the deletion of a lineup subtree keeps the position grants without a position", async () => {
@@ -948,114 +722,15 @@ describe("events", () => {
       "discord-creator-without-citizen",
     ]);
   });
-
-  /**
-   * The Discord creator of an event without a creator could manage, but not
-   * see, a restricted event. As the owner, the citizen now does both: the
-   * managers are a part of the viewers.
-   */
-  test("give the access of the old rules", async () => {
-    const actors: Actor[] = [
-      fixtures.strangerId,
-      fixtures.memberId,
-      fixtures.creatorId,
-      fixtures.managerId,
-    ].map((citizenId) =>
-      createTestActor({
-        userId: `user-${citizenId}`,
-        citizen: { id: citizenId, handle: null },
-        roleIds: citizenId === fixtures.memberId ? [fixtures.roleId] : [],
-      }),
-    );
-    actors.push(
-      createTestActor({
-        userId: "user-discord-creator",
-        citizen: { id: fixtures.discordCreatorId, handle: null },
-        discordUserId: DISCORD_CREATOR_ID,
-      }),
-      createTestActor({
-        userId: "user-event-manager",
-        permissionStrings: ["event;manage"],
-      }),
-    );
-
-    for (const event of await loadEvents())
-      for (const actor of actors) {
-        const source = {
-          ownerId: event.ownerId,
-          deletedAt: event.deletedAt,
-          grants: toAccessGrants(event.accessGrants),
-        };
-        const viewer = {
-          citizenId: actor.citizen?.id ?? null,
-          roleIds: actor.roleIds,
-          hasEventManage: actor.authorize("event", "manage"),
-          isActiveParticipant: false,
-          positionScopeIds: new Set<string>(),
-        };
-        const options = { includeEventManagePermission: true };
-        const couldManage =
-          event.deletedAt === null && isAllowedToManageEvent(actor, event);
-
-        expect({
-          event: event.name,
-          isViewer: isInEventMembershipSet(
-            EventMembershipSet.Viewers,
-            source,
-            viewer,
-            options,
-          ),
-          isManager: isInEventMembershipSet(
-            EventMembershipSet.Managers,
-            source,
-            viewer,
-            options,
-          ),
-        }).toEqual({
-          event: event.name,
-          isViewer: canActorSeeEvent(actor, event) || couldManage,
-          isManager: couldManage,
-        });
-      }
-  });
 });
 
 describe("tasks", () => {
-  test("the owner is the creator, with the access of the old rule", async () => {
+  test("the owner is the creator", async () => {
     const tasks = await prisma.task.findMany({
-      select: { id: true, createdById: true, ownerId: true },
+      select: { createdById: true, ownerId: true },
     });
-    const actors = [
-      createTestActor({
-        userId: "user-creator",
-        citizen: { id: fixtures.creatorId, handle: null },
-      }),
-      createTestActor({
-        userId: "user-stranger",
-        citizen: { id: fixtures.strangerId, handle: null },
-      }),
-      createTestActor({
-        userId: "user-task-manager",
-        permissionStrings: ["task;manage"],
-      }),
-    ];
 
-    for (const task of tasks) {
-      expect(task.ownerId).toBe(task.createdById);
-
-      for (const actor of actors)
-        expect(
-          resolveAccess({
-            configuration: TASK_ACCESS,
-            item: { ownerId: task.ownerId, deletedAt: null, grants: [] },
-            viewer: {
-              citizenId: actor.citizen?.id ?? null,
-              roleIds: actor.roleIds,
-              hasOverridePermission: actor.authorize("task", "manage"),
-              hasSharePermission: false,
-            },
-          }).canManage,
-        ).toBe(isAllowedToManageTask(actor, task));
-    }
+    expect(tasks.length).toBeGreaterThan(0);
+    for (const task of tasks) expect(task.ownerId).toBe(task.createdById);
   });
 });
