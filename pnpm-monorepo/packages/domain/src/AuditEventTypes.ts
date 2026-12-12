@@ -193,9 +193,15 @@ export enum AuditEventType {
   WIKI_PAGE_MOVED = "WIKI_PAGE_MOVED",
   WIKI_PAGE_DUPLICATED = "WIKI_PAGE_DUPLICATED",
   WIKI_PAGE_COPIED = "WIKI_PAGE_COPIED",
+  /** @deprecated Superseded by WIKI_PAGE_PERMISSIONS_UPDATED_V2 (the grants with the citizens) */
   WIKI_PAGE_PERMISSIONS_UPDATED = "WIKI_PAGE_PERMISSIONS_UPDATED",
+  WIKI_PAGE_PERMISSIONS_UPDATED_V2 = "WIKI_PAGE_PERMISSIONS_UPDATED_V2",
+  /** @deprecated Superseded by WIKI_PAGE_EVENT_SCOPES_UPDATED_V2 (the audiences of the dialog) */
   WIKI_PAGE_EVENT_SCOPES_UPDATED = "WIKI_PAGE_EVENT_SCOPES_UPDATED",
+  WIKI_PAGE_EVENT_SCOPES_UPDATED_V2 = "WIKI_PAGE_EVENT_SCOPES_UPDATED_V2",
+  /** @deprecated Superseded by WIKI_PAGE_TEMPLATE_SCOPES_UPDATED_V2 (the audiences of the dialog) */
   WIKI_PAGE_TEMPLATE_SCOPES_UPDATED = "WIKI_PAGE_TEMPLATE_SCOPES_UPDATED",
+  WIKI_PAGE_TEMPLATE_SCOPES_UPDATED_V2 = "WIKI_PAGE_TEMPLATE_SCOPES_UPDATED_V2",
   WIKI_PAGE_ROLE_ACCESS_PRUNED = "WIKI_PAGE_ROLE_ACCESS_PRUNED",
   WIKI_PAGE_PERMISSIONS_RESET_BY_MOVE = "WIKI_PAGE_PERMISSIONS_RESET_BY_MOVE",
   WIKI_PAGE_OWNERSHIP_TRANSFERRED = "WIKI_PAGE_OWNERSHIP_TRANSFERRED",
@@ -1465,6 +1471,52 @@ export interface AuditEventDataByType {
     readScopePositionId: string | null;
     editScope: string;
     editScopePositionId: string | null;
+    imageUploadability: string;
+    attachmentUploadability: string;
+  };
+
+  /**
+   * A page of the global wiki and, with `cascaded`, each descendant of an
+   * "apply to all child pages" cascade. Until the contract migration of the
+   * access, the visibility PUBLIC is the "everyone" View grant of a top-level
+   * page.
+   */
+  [AuditEventType.WIKI_PAGE_PERMISSIONS_UPDATED_V2]: {
+    pageId: string;
+    /** `unchanged` for a setting that a cascade does not change */
+    visibility: string;
+    editability: string;
+    imageUploadability: string;
+    attachmentUploadability: string;
+    /** All grants of the page after the update */
+    grants: AuditAccessGrant[];
+    cascaded: boolean;
+  };
+
+  /**
+   * The audiences of the briefing dialog (`BriefingAudienceKind`). The
+   * position of an editing audience "position" is the position of the
+   * effective viewing audience.
+   */
+  [AuditEventType.WIKI_PAGE_EVENT_SCOPES_UPDATED_V2]: {
+    pageId: string;
+    eventId: string;
+    viewAudience: string;
+    viewPositionId: string | null;
+    editAudience: string;
+    editPositionId: string | null;
+    imageUploadability: string;
+    attachmentUploadability: string;
+  };
+
+  /** See WIKI_PAGE_EVENT_SCOPES_UPDATED_V2 */
+  [AuditEventType.WIKI_PAGE_TEMPLATE_SCOPES_UPDATED_V2]: {
+    pageId: string;
+    templateId: string;
+    viewAudience: string;
+    viewPositionId: string | null;
+    editAudience: string;
+    editPositionId: string | null;
     imageUploadability: string;
     attachmentUploadability: string;
   };

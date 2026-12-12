@@ -6,7 +6,6 @@ import {
   WikiPageEventScope,
   WikiPageVisibility,
 } from "@sam-monorepo/database/browser";
-import type { EventWikiScopeSelection } from "../wiki/eventWikiScopes.js";
 import { mergeAccessGrants, type AccessGrant } from "./accessGrant.js";
 import { AccessGranteeKind } from "./accessGrantee.js";
 import { AccessLevel } from "./accessLevel.js";
@@ -125,9 +124,15 @@ export const mapEventWikiScopeToBriefingAudience = (
   }
 };
 
+/** A scope of the old columns of a briefing page */
+interface EventWikiScopeSelection {
+  readonly scope: WikiPageEventScope;
+  readonly positionId: string | null;
+}
+
 /**
  * The inverse of `mapEventWikiScopeToBriefingAudience()`: the old scope
- * columns of the transition and the scopes of the briefing dialog
+ * columns of the transition
  */
 export const mapBriefingAudienceToEventWikiScope = (
   audience: BriefingAudience,

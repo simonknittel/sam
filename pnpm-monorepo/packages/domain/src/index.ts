@@ -546,11 +546,6 @@ export {
   USER_AGENT_MAXIMUM_LENGTH,
 } from "./users/userLimits.js";
 export {
-  isEventWikiScopeAvailable,
-  isEventWikiScopeSubset,
-  type EventWikiScopeSelection,
-} from "./wiki/eventWikiScopes.js";
-export {
   MAXIMUM_WIKI_PAGE_TAGS,
   WIKI_PAGE_CONTENT_JSON_MAXIMUM_LENGTH,
   WIKI_PAGE_TITLE_MAXIMUM_LENGTH,
@@ -558,6 +553,7 @@ export {
   WIKI_TAG_NAME_MAXIMUM_LENGTH,
 } from "./wiki/wikiLimits.js";
 export { WikiPageDropPosition, WikiPasteMode } from "./wiki/wikiPageMoves.js";
+export { WikiPageOwnerMode } from "./wiki/wikiPageOwnerMode.js";
 export {
   collectVisibleWikiSubtree,
   collectWikiPageAncestors,
