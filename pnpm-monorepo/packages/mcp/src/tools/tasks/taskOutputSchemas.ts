@@ -32,6 +32,15 @@ export const taskListItemOutputShape = {
 
 export const taskOutputSchema = z.strictObject({
   ...taskListItemOutputShape,
+  owner: citizenReferenceSchema
+    .nullable()
+    .describe("Manages the task. Null when the task has no owner."),
+  managers: z
+    .array(citizenReferenceSchema)
+    .describe("The citizens who manage the task, without the owner."),
+  manager_role_ids: z
+    .array(z.string())
+    .describe("The roles whose members manage the task."),
   completions: z
     .array(
       z.strictObject({

@@ -33,8 +33,20 @@ export const eventOutputSchema = z.strictObject({
     .describe(
       "True when a citizen cannot sign up without an invitation, but applies, and a manager approves or declines the application. A user with can_manage (see get_event) signs up directly.",
     ),
-  created_by: citizenReferenceSchema.nullable(),
-  managers: z.array(citizenReferenceSchema),
+  created_by: citizenReferenceSchema
+    .nullable()
+    .describe("The creator. Gives no rights."),
+  owner: citizenReferenceSchema
+    .nullable()
+    .describe(
+      "The organizer: manages the event. Null when the event has no owner.",
+    ),
+  managers: z
+    .array(citizenReferenceSchema)
+    .describe("The citizens who manage the event, without the owner."),
+  manager_role_ids: z
+    .array(z.string())
+    .describe("The roles whose members manage the event."),
   participants: z.array(
     z.strictObject({
       citizen: citizenReferenceSchema.nullable(),

@@ -3,6 +3,7 @@ import type {
   EventInvitationStatus,
 } from "@sam-monorepo/domain";
 import * as z from "zod";
+import { toAccessManagerRows } from "../access/accessManagerRows.js";
 import { requireCitizen, requirePermission, type Actor } from "../actor.js";
 import {
   CITIZEN_REFERENCE_SELECT,
@@ -14,7 +15,6 @@ import type { ApplicationContext } from "../context.js";
 import { idSchema } from "../pagination.js";
 import { withSpan } from "../withSpan.js";
 import {
-  getEventManagerCitizens,
   getEventVisibility,
   getEventVisibilityRoleIds,
 } from "./eventAccessFields.js";
@@ -87,8 +87,12 @@ export interface GetEventOutput {
   /** Always false for a Discord event */
   readonly application_required: boolean;
   readonly created_by: CitizenReference | null;
-  /** The owner and the citizens of the Manage grants */
+  /** The organizer. Null without an owner, or when the owner is deleted. */
+  readonly owner: CitizenReference | null;
+  /** The citizens of the Manage grants, without the owner */
   readonly managers: CitizenReference[];
+  /** The roles of the Manage grants: their members manage the event */
+  readonly manager_role_ids: string[];
   /**
    * Like the participants page, a Discord sign-up shows only after a citizen
    * has its Discord id
@@ -138,15 +142,6 @@ const getParticipantEntries = async (
     });
 };
 
-/** The owner first, like the organizer of the pages */
-const getEventOwnerAndManagers = (event: EventDetails) => {
-  const managers = getEventManagerCitizens(event).filter(
-    (manager) => manager.id !== event.ownerId,
-  );
-
-  return event.owner ? [event.owner, ...managers] : managers;
-};
-
 /**
  * It checks nothing: the caller checked that the actor can see the event, or
  * that the actor just changed it
@@ -166,6 +161,7 @@ const toEventOutput = async (
   ]);
 
   const canManage = isEventManager(actor, event);
+  const managers = toAccessManagerRows(event.accessGrants);
 
   return {
     id: event.id,
@@ -181,7 +177,11 @@ const toEventOutput = async (
     participation_enabled: event.participationEnabled,
     application_required: event.applicationRequired,
     created_by: toCitizenReference(event.createdBy),
-    managers: toCitizenReferences(getEventOwnerAndManagers(event)),
+    owner: toCitizenReference(event.owner),
+    managers: toCitizenReferences(
+      managers.citizens.filter(({ id }) => id !== event.ownerId),
+    ),
+    manager_role_ids: managers.roleIds,
     participants,
     invitations: invitations.map((invitation) => ({
       citizen: toCitizenReference(invitation.citizen),

@@ -1,4 +1,5 @@
 import { ReadMarkerSubject } from "@sam-monorepo/domain";
+import { toAccessManagerRows } from "../access/accessManagerRows.js";
 import type { Actor } from "../actor.js";
 import {
   toCitizenReference,
@@ -36,6 +37,12 @@ export interface TaskCompletionOutput {
 }
 
 export interface GetTaskOutput extends TaskListItem {
+  /** Null without an owner, or when the owner is deleted */
+  readonly owner: CitizenReference | null;
+  /** The citizens of the Manage grants, without the owner */
+  readonly managers: CitizenReference[];
+  /** The roles of the Manage grants: their members manage the task */
+  readonly manager_role_ids: string[];
   /** The completions that are not deleted, the newest first */
   readonly completions: TaskCompletionOutput[];
   /** The number of `completions` */
@@ -132,9 +139,15 @@ export const toTaskOutputs = async (
 
   return tasks.map((task) => {
     const requiredRoleIds = new Set(task.requiredRoles.map(({ id }) => id));
+    const managers = toAccessManagerRows(task.accessGrants);
 
     return {
       ...toTaskListItem(task, { actor, now, isNew: newTaskIds.has(task.id) }),
+      owner: toCitizenReference(task.owner),
+      managers: toCitizenReferences(
+        managers.citizens.filter(({ id }) => id !== task.ownerId),
+      ),
+      manager_role_ids: managers.roleIds,
       completions: task.completions.map(toTaskCompletionOutput),
       completion_count: task.completions.length,
       required_roles: readableRoles.filter((role) =>
