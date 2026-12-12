@@ -192,13 +192,14 @@ The table `Setting` holds the settings of all scopes. The registry ([`settingReg
 
 1. Select the key: lowercase snake_case segments with dots, the app first (`silc.auec_conversion_rate`). A family has one key for each member (`notifications.web_push.<type>`). The member is the last segment, with an underscore instead of a dash. The rows and the audit events store the key, thus a key must never change.
 2. Add the key to `SettingKey` and its entry to `SETTINGS`, or the family to `SettingFamily` and its entry to `SETTING_FAMILIES`: the scope, the app (`AppId`), the Zod schema, the default, the permission, and `references` for ids that must name existing rows. An array schema needs a `max`. The save validates each value with the schema. A read gives the default for a stored value that the schema refuses, thus a changed schema must accept the stored values.
-3. Read and write the setting through the use cases of `application/src/settings`: `findSetting` and `findSettings` read, `saveSetting` saves one value, `saveSettingSwitches` saves a form of switches. A use case of a feature reads with `readSettingValue()` or `readSettingFamilyValue()`. A query that filters in SQL uses `getSwitchedOffSettingsWhere()` in the relation `settings` of the owner.
+3. Read and write the setting through the use cases of `application/src/settings`: `findSetting` and `findSettings` read, `saveSetting` saves one value, `saveSettingSwitches` saves a form of switches. A read drops the ids of rows that do not exist any more. A use case of a feature reads with `readSettingValue()` or `readSettingFamilyValue()`. A query that filters in SQL uses `selectSwitchedOffSettings()` in the relation `settings` of the owner.
+4. A family without a closed list of members (`members.all` is null, for example the MCP tools) needs a check of its host that a member exists. The generic saves refuse its keys. The host saves with `saveHostCheckedSettingInputSchema` after its check (see `updateMcpToolSetting`).
 
 The scope gives the owner and the check of a save:
 
 | Scope | Owner | Save | Page |
 | - | - | - | - |
-| `SettingScope.Citizen` (personal setting) | The citizen | Only the own rows. The permission of the entry is null. | A switch has the default `true` and only a switched-off switch has a row. The page uses `SettingSwitch` in a form with the action `saveSettingSwitches` of `modules/settings`. |
+| `SettingScope.Citizen` (personal setting) | The citizen | Only the own rows. The permission of the entry is null. | A switch has the default `true` and only a switched-off switch has a row. The page uses `SettingSwitch` in a `SettingSwitchesForm` of `modules/settings`, and reads the switches of a family with `getMySettingSwitches()`. |
 | `SettingScope.Admin` (admin setting) | None: one value for the organization | The permission of the entry. A read needs no permission. | With a `tile` (title, description, input of a `SettingInputType`), `AdminSettingTiles` shows it on the settings page of the app. A setting with an input of no input type has no tile: its special tile saves through `SettingSaveForm`. |
 | `SettingScope.OAuthGrant` (setting of a connected AI client) | The grant | The permission of the entry, and only the owner of the grant. The input gives `oauth_grant_id`. | The tool switches of the app KI-Agenten |
 
