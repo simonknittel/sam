@@ -1,16 +1,10 @@
 "use client";
 
-import { ActionErrorNote } from "@/modules/actions/components/ActionErrorNote";
-import { useAction } from "@/modules/actions/utils/useAction";
-import { saveSettingSwitches } from "@/modules/settings/actions/saveSettingSwitches";
 import { SettingSwitch } from "@/modules/settings/components/SettingSwitch";
+import { SettingSwitchesForm } from "@/modules/settings/components/SettingSwitchesForm";
 import type { SeasonalEventKey } from "@sam-monorepo/domain";
 import clsx from "clsx";
-import { debounce } from "lodash";
-import { startTransition, useEffect, useId, type FormEvent } from "react";
-
-/** Milliseconds. The same duration as in the notification settings. */
-const SAVE_DEBOUNCE_DURATION = 1000;
+import { useId } from "react";
 
 export interface SeasonalThemeSettingRow {
   readonly eventKey: SeasonalEventKey;
@@ -25,41 +19,13 @@ interface Props {
   readonly rows: readonly SeasonalThemeSettingRow[];
 }
 
-export const SeasonalThemeSettingsForm = ({ className, rows }: Props) => {
-  const { state, formAction } = useAction(saveSettingSwitches, {
-    errorToast: false,
-  });
-
-  const submit = debounce((form: HTMLFormElement) => {
-    const formData = new FormData(form);
-
-    startTransition(() => formAction(formData));
-  }, SAVE_DEBOUNCE_DURATION);
-
-  /**
-   * A change that waits for the debounce is saved when the form unmounts (for
-   * example on a navigation), and not lost.
-   */
-  useEffect(() => {
-    return () => {
-      submit.flush();
-    };
-  }, [submit]);
-
-  const handleChange = (event: FormEvent<HTMLFormElement>) => {
-    submit(event.currentTarget);
-  };
-
-  return (
-    <form onChange={handleChange} className={clsx("flex flex-col", className)}>
-      {rows.map((row) => (
-        <SeasonalThemeSettingField key={row.eventKey} row={row} />
-      ))}
-
-      <ActionErrorNote className="mt-4" state={state} />
-    </form>
-  );
-};
+export const SeasonalThemeSettingsForm = ({ className, rows }: Props) => (
+  <SettingSwitchesForm className={clsx("flex flex-col", className)}>
+    {rows.map((row) => (
+      <SeasonalThemeSettingField key={row.eventKey} row={row} />
+    ))}
+  </SettingSwitchesForm>
+);
 
 interface SeasonalThemeSettingFieldProps {
   readonly row: SeasonalThemeSettingRow;

@@ -1,6 +1,7 @@
 import { Tile } from "@/modules/common/components/Tile";
+import { getAdminSetting } from "@/modules/settings/queries/getAdminSettings";
+import { SettingKey } from "@sam-monorepo/domain";
 import clsx from "clsx";
-import { getAuecConversionRate } from "../queries/getAuecConversionRate";
 import { getRoleSalaries } from "../queries/getRoleSalaries";
 import { RoleSalariesClient } from "./RoleSalariesClient";
 
@@ -11,7 +12,7 @@ interface Props {
 export const RoleSalaries = async ({ className }: Props) => {
   const [salaries, auecConversionRate] = await Promise.all([
     getRoleSalaries(),
-    getAuecConversionRate(),
+    getAdminSetting(SettingKey.AuecConversionRate),
   ]);
 
   return (

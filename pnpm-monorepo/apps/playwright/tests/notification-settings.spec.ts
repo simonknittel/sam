@@ -1,6 +1,10 @@
 import type { Page } from "@playwright/test";
 import type { PrismaClient } from "@sam-monorepo/database/client";
-import { SettingFamily } from "@sam-monorepo/domain";
+import {
+  getSettingFamilyKey,
+  NotificationSettingType,
+  SettingFamily,
+} from "@sam-monorepo/domain";
 import { createCitizen } from "../fixtures/factories";
 import {
   clickUntilVisible,
@@ -18,13 +22,18 @@ import { findSwitchedOffMembers } from "../fixtures/settings";
 import { expect, test } from "../fixtures/test";
 
 /** Located by the form field name (the setting key), so the cases stay written in ids. */
-const browserCheckbox = (page: Page, notificationType: string) =>
+const browserCheckbox = (
+  page: Page,
+  notificationType: NotificationSettingType,
+) =>
   page.locator(
-    `input[name="${SettingFamily.WebPushNotification}.${notificationType}"]`,
+    `input[name="${getSettingFamilyKey(SettingFamily.WebPushNotification, notificationType)}"]`,
   );
 
-const browserCheckboxLabel = (page: Page, notificationType: string) =>
-  toggleLabel(page, browserCheckbox(page, notificationType));
+const browserCheckboxLabel = (
+  page: Page,
+  notificationType: NotificationSettingType,
+) => toggleLabel(page, browserCheckbox(page, notificationType));
 
 const NOTIFICATIONS_PAGE = "/app/account/notifications";
 
@@ -49,13 +58,19 @@ test("browser notifications are enabled by default", async ({
   await page.goto(NOTIFICATIONS_PAGE);
   await waitForAppShellHydration(page);
 
-  await expect(browserCheckbox(page, "event_created")).toBeChecked();
-  await expect(browserCheckbox(page, "wiki_page_reported")).toBeChecked();
+  await expect(
+    browserCheckbox(page, NotificationSettingType.EventCreated),
+  ).toBeChecked();
+  await expect(
+    browserCheckbox(page, NotificationSettingType.WikiPageReported),
+  ).toBeChecked();
 
   await expect(
     page.getByRole("heading", { name: "Spynet", exact: true }),
   ).toBeVisible();
-  await expect(browserCheckbox(page, "birthday")).toBeChecked();
+  await expect(
+    browserCheckbox(page, NotificationSettingType.Birthday),
+  ).toBeChecked();
   await expect(
     page.getByRole("checkbox", { name: "Browser: Geburtstag" }),
   ).toBeChecked();
@@ -87,9 +102,16 @@ test("a citizen switches a browser notification off and on again, and the settin
   await page.goto(NOTIFICATIONS_PAGE);
   await waitForAppShellHydration(page);
 
-  await expect(browserCheckbox(page, "event_created")).toBeChecked();
-  await browserCheckboxLabel(page, "event_created").click();
-  await expect(browserCheckbox(page, "event_created")).not.toBeChecked();
+  await expect(
+    browserCheckbox(page, NotificationSettingType.EventCreated),
+  ).toBeChecked();
+  await browserCheckboxLabel(
+    page,
+    NotificationSettingType.EventCreated,
+  ).click();
+  await expect(
+    browserCheckbox(page, NotificationSettingType.EventCreated),
+  ).not.toBeChecked();
   await expect(page.getByText(SAVED_TEXT)).toBeVisible();
 
   await expect
@@ -104,8 +126,13 @@ test("a citizen switches a browser notification off and on again, and the settin
     )
     .not.toBeNull();
 
-  await browserCheckboxLabel(page, "event_created").click();
-  await expect(browserCheckbox(page, "event_created")).toBeChecked();
+  await browserCheckboxLabel(
+    page,
+    NotificationSettingType.EventCreated,
+  ).click();
+  await expect(
+    browserCheckbox(page, NotificationSettingType.EventCreated),
+  ).toBeChecked();
 
   await expect
     .poll(() =>
@@ -133,14 +160,20 @@ test("a checkbox toggled while the save of another checkbox runs is saved too", 
   const firstSave = page.waitForRequest((request) =>
     isServerActionRequest(request, NOTIFICATIONS_PAGE),
   );
-  await browserCheckboxLabel(page, "event_created").click();
+  await browserCheckboxLabel(
+    page,
+    NotificationSettingType.EventCreated,
+  ).click();
   await firstSave;
 
   /**
    * The answer of the first save renders the form again. That render must
    * keep the save of the second checkbox, which waits for the debounce.
    */
-  await browserCheckboxLabel(page, "wiki_page_reported").click();
+  await browserCheckboxLabel(
+    page,
+    NotificationSettingType.WikiPageReported,
+  ).click();
   releaseSaves();
 
   await expect
@@ -163,9 +196,9 @@ test("checkboxes toggled within the debounce share one save", async ({
 
   const saves = recordServerActions(page, NOTIFICATIONS_PAGE);
   for (const notificationType of [
-    "birthday",
-    "event_created",
-    "wiki_page_reported",
+    NotificationSettingType.Birthday,
+    NotificationSettingType.EventCreated,
+    NotificationSettingType.WikiPageReported,
   ])
     await browserCheckboxLabel(page, notificationType).click();
 
@@ -189,7 +222,10 @@ test("a checkbox toggled right before a navigation is still saved", async ({
   await waitForAppShellHydration(page);
 
   /** The navigation removes the form before the debounce ends */
-  await browserCheckboxLabel(page, "event_created").click();
+  await browserCheckboxLabel(
+    page,
+    NotificationSettingType.EventCreated,
+  ).click();
   await page.getByRole("link", { name: "Sitzungen" }).click();
   await expect(page).toHaveURL("/app/account/sessions");
 

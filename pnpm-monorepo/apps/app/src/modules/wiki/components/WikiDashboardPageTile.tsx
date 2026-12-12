@@ -1,14 +1,15 @@
 import { Link } from "@/modules/common/components/Link";
+import { getAdminSetting } from "@/modules/settings/queries/getAdminSettings";
 import {
   getAccessibleWikiPage,
   WikiPageAccessTier,
 } from "@sam-monorepo/application";
+import { SettingKey } from "@sam-monorepo/domain";
 import { isWikiPageContentEmpty } from "@sam-monorepo/wiki-editor";
 import clsx from "clsx";
 import { FaChevronDown } from "react-icons/fa";
 import { getWikiContext } from "../queries/getWikiContext";
 import { getWikiPageStaticContent } from "../queries/getWikiPageStaticContent";
-import { getWikiDashboardPageId } from "../queries/getWikiSettings";
 import "./wikiDashboardPageTile.css";
 import { WikiPageStaticContent } from "./WikiPageStaticContent";
 
@@ -29,7 +30,7 @@ const MAX_CONTENT_HEIGHT = "max-h-120 sm:max-h-160";
  * setting leaks.
  */
 export const WikiDashboardPageTile = async () => {
-  const pageId = await getWikiDashboardPageId();
+  const pageId = await getAdminSetting(SettingKey.WikiDashboardPageId);
   // Short-circuits before the expensive permission resolution below
   if (!pageId) return null;
 

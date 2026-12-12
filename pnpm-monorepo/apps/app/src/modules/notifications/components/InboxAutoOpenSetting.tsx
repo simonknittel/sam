@@ -1,12 +1,10 @@
 "use client";
 
-import { YesNoCheckbox } from "@/modules/common/components/form/YesNoCheckbox";
 import { Tile } from "@/modules/common/components/Tile";
-import { saveSetting } from "@/modules/settings/actions/saveSetting";
-import { SettingInputName } from "@/modules/settings/utils/settingFormData";
+import { SettingSwitch } from "@/modules/settings/components/SettingSwitch";
+import { SettingSwitchesForm } from "@/modules/settings/components/SettingSwitchesForm";
 import { SettingKey } from "@sam-monorepo/domain";
 import { useId } from "react";
-import { NotificationSettingsForm } from "./NotificationSettingsForm";
 
 interface Props {
   readonly className?: string;
@@ -18,37 +16,29 @@ export const InboxAutoOpenSetting = ({ className, isEnabled }: Props) => {
 
   return (
     <Tile heading="Inbox" className={className}>
-      <NotificationSettingsForm
-        action={saveSetting}
-        className="flex items-center gap-4"
-      >
-        <input
-          type="hidden"
-          name={SettingInputName.Key}
-          value={SettingKey.InboxAutoOpen}
-        />
+      <SettingSwitchesForm>
+        <div className="flex items-center gap-4">
+          <div className="flex-1">
+            <label htmlFor={inputId} className="cursor-pointer">
+              Automatisch öffnen
+            </label>
 
-        <div className="flex-1">
-          <label htmlFor={inputId} className="cursor-pointer">
-            Automatisch öffnen
-          </label>
+            <p className="max-w-prose text-sm text-neutral-500">
+              Auf dem Desktop öffnet sich die Inbox von selbst, wenn beim Laden
+              der Seite ungelesene Benachrichtigungen da sind oder eine neue
+              eintrifft.
+            </p>
+          </div>
 
-          <p className="max-w-prose text-sm text-neutral-500">
-            Auf dem Desktop öffnet sich die Inbox von selbst, wenn beim Laden
-            der Seite ungelesene Benachrichtigungen da sind oder eine neue
-            eintrifft.
-          </p>
+          <SettingSwitch
+            id={inputId}
+            settingKey={SettingKey.InboxAutoOpen}
+            defaultChecked={isEnabled}
+            hideLabel
+            className="flex-none"
+          />
         </div>
-
-        <YesNoCheckbox
-          id={inputId}
-          name={SettingInputName.Value}
-          value="true"
-          defaultChecked={isEnabled}
-          hideLabel
-          className="flex-none"
-        />
-      </NotificationSettingsForm>
+      </SettingSwitchesForm>
     </Tile>
   );
 };

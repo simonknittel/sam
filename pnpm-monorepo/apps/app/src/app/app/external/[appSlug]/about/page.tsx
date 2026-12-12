@@ -4,7 +4,7 @@ import { MaxWidthContent } from "@/modules/common/components/layouts/MaxWidthCon
 import { Link } from "@/modules/common/components/Link";
 import { RichText } from "@/modules/common/components/RichText";
 import { generateMetadataWithTryCatch } from "@/modules/common/utils/generateMetadataWithTryCatch";
-import { getWikiPageLinkTarget } from "@/modules/wiki/queries/getWikiSettings";
+import { getWikiPageLinkTarget } from "@/modules/wiki/queries/getWikiPageLinkTarget";
 import { WikiPageLinkKey } from "@sam-monorepo/domain";
 import { notFound } from "next/navigation";
 

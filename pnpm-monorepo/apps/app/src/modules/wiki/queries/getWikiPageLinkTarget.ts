@@ -3,27 +3,9 @@ import {
   getOptionalRequestActor,
 } from "@/modules/application";
 import { withTrace } from "@/modules/tracing/utils/withTrace";
-import {
-  findWikiPageLinkTarget,
-  findWikiSettings,
-} from "@sam-monorepo/application";
+import { findWikiPageLinkTarget } from "@sam-monorepo/application";
 import type { WikiPageLinkKey } from "@sam-monorepo/domain";
 import { cache } from "react";
-
-export const getWikiSettings = cache(
-  withTrace("getWikiSettings", () => findWikiSettings(getApplicationContext())),
-);
-
-/** Can hold deleted pages: see `resolveWikiFeaturedPages()` */
-export const getWikiFeaturedPageIds = async () =>
-  (await getWikiSettings()).featuredPageIds;
-
-/**
- * The raw value without a permission check: the dashboard tile checks the read
- * permission of the viewer.
- */
-export const getWikiDashboardPageId = async () =>
-  (await getWikiSettings()).dashboardPageId;
 
 interface WikiPageLinkTarget {
   readonly pageId: string;
@@ -32,10 +14,8 @@ interface WikiPageLinkTarget {
 }
 
 /**
- * The page of a page link, or null when the link is not set or the page is
- * in the trash. Also null without a session or without clearance: the shell
- * calls it. The page checks the permissions when the user
- * opens it.
+ * The page of a page link, see `findWikiPageLinkTarget()`. Also null without
+ * a session or without clearance: the shell calls it.
  */
 export const getWikiPageLinkTarget = cache(
   withTrace(

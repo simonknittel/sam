@@ -4,7 +4,7 @@ import { Button2, Button2Variant } from "@/modules/common/components/Button2";
 import Note from "@/modules/common/components/Note";
 import { TextInput } from "@/modules/common/components/form/TextInput";
 import type { SettingInput, SettingInputType } from "@sam-monorepo/domain";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import toast from "react-hot-toast";
 import { FaTrash } from "react-icons/fa";
 import { SettingInputName } from "../../utils/settingFormData";
@@ -14,22 +14,16 @@ interface Props {
   readonly settingKey: string;
   readonly input: Extract<SettingInput, { type: SettingInputType.TextList }>;
   readonly value: readonly string[];
-  readonly extra?: ReactNode;
 }
 
 /** A sorted list of lowercase entries without duplicates */
-export const TextListSettingField = ({
-  settingKey,
-  input,
-  value,
-  extra,
-}: Props) => {
+export const TextListSettingField = ({ settingKey, input, value }: Props) => {
   const [entries, setEntries] = useState<string[]>([...value]);
   const [newEntry, setNewEntry] = useState("");
 
   const addEntry = () => {
     const entry = newEntry.trim().toLowerCase();
-    if (!input.entryPattern.test(entry)) {
+    if (!new RegExp(input.entryPattern).test(entry)) {
       toast.error(input.invalidEntryText);
       return;
     }
@@ -98,8 +92,6 @@ export const TextListSettingField = ({
         ))}
 
         <Note type="info" className="mt-4" message={input.note} />
-
-        {extra}
       </SettingSaveForm>
     </div>
   );

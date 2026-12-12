@@ -2,8 +2,8 @@
 
 import { useAuthentication } from "@/modules/auth/hooks/useAuthentication";
 import YesNoCheckbox from "@/modules/common/components/form/YesNoCheckbox";
-import { saveSettingSwitches } from "@/modules/settings/actions/saveSettingSwitches";
 import { SettingSwitch } from "@/modules/settings/components/SettingSwitch";
+import { SettingSwitchesForm } from "@/modules/settings/components/SettingSwitchesForm";
 import type { SettingOutput } from "@sam-monorepo/application";
 import {
   APP_NAMES,
@@ -16,7 +16,6 @@ import {
   NOTIFICATIONS_APPS,
   type NotificationType,
 } from "../utils/NotificationTypes";
-import { NotificationSettingsForm } from "./NotificationSettingsForm";
 
 interface Props {
   readonly className?: string;
@@ -29,10 +28,7 @@ export const NotificationSettings = ({ className, settings }: Props) => {
     throw new Error("Unauthorized");
 
   return (
-    <NotificationSettingsForm
-      className={clsx("flex flex-col gap-0.5", className)}
-      action={saveSettingSwitches}
-    >
+    <SettingSwitchesForm className={clsx("flex flex-col gap-0.5", className)}>
       <p className="max-w-prose px-4 text-sm text-neutral-500">
         Browser-Benachrichtigungen werden nur an Geräte zugestellt, auf denen du
         sie genehmigt hast.
@@ -66,7 +62,7 @@ export const NotificationSettings = ({ className, settings }: Props) => {
           settings={settings}
         />
       ))}
-    </NotificationSettingsForm>
+    </SettingSwitchesForm>
   );
 };
 

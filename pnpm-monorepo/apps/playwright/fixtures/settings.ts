@@ -1,10 +1,11 @@
 import type { PrismaClient } from "@sam-monorepo/database/client";
-import type { SettingFamily, SettingKey } from "@sam-monorepo/domain";
+import {
+  resolveSettingKey,
+  type SettingFamily,
+  type SettingKey,
+} from "@sam-monorepo/domain";
 
-/**
- * The members of a family that a citizen or a grant switched off, sorted by
- * their key. A switched-off member has a row with the value false.
- */
+/** The members of a family that a citizen or a grant switched off, sorted by their key */
 export const findSwitchedOffMembers = (
   prisma: PrismaClient,
   family: SettingFamily,
@@ -20,7 +21,7 @@ export const findSwitchedOffMembers = (
       select: { key: true },
       orderBy: { key: "asc" },
     })
-    .then((rows) => rows.map((row) => row.key.slice(family.length + 1)));
+    .then((rows) => rows.map((row) => resolveSettingKey(row.key)?.member));
 
 /** The stored value of an admin setting, or null without a row */
 export const findAdminSettingValue = (prisma: PrismaClient, key: SettingKey) =>

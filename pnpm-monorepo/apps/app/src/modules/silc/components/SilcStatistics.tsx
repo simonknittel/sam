@@ -1,7 +1,8 @@
 import { ScrambleIn } from "@/modules/common/components/ScrambleIn";
 import { StatisticTile } from "@/modules/common/components/StatisticTile";
+import { getAdminSetting } from "@/modules/settings/queries/getAdminSettings";
+import { SettingKey } from "@sam-monorepo/domain";
 import clsx from "clsx";
-import { getAuecConversionRate } from "../queries/getAuecConversionRate";
 import { getSilcBalanceOfAllCitizens } from "../queries/getSilcBalanceOfAllCitizens";
 
 interface Props {
@@ -11,7 +12,7 @@ interface Props {
 export const SilcStatistics = async ({ className }: Props) => {
   const [silcBalances, auecConversionRate] = await Promise.all([
     getSilcBalanceOfAllCitizens(),
-    getAuecConversionRate(),
+    getAdminSetting(SettingKey.AuecConversionRate),
   ]);
 
   const totalSilc = silcBalances.reduce(

@@ -2,12 +2,12 @@ import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { SuspenseWithErrorBoundaryTile } from "@/modules/common/components/SuspenseWithErrorBoundaryTile";
 import { Tile } from "@/modules/common/components/Tile";
 import { AdminSettingTiles } from "@/modules/settings/components/AdminSettingTiles";
+import { getAdminSetting } from "@/modules/settings/queries/getAdminSettings";
 import { WikiFeaturedPagesSettings } from "@/modules/wiki/components/WikiFeaturedPagesSettings";
 import { getWikiContext } from "@/modules/wiki/queries/getWikiContext";
-import { getWikiFeaturedPageIds } from "@/modules/wiki/queries/getWikiSettings";
 import { getManageableWikiPageTargets } from "@/modules/wiki/utils/getWikiPageTargets";
 import { resolveWikiFeaturedPages } from "@/modules/wiki/utils/wikiFeaturedPages";
-import { AppId } from "@sam-monorepo/domain";
+import { AppId, SettingKey } from "@sam-monorepo/domain";
 import { forbidden } from "next/navigation";
 
 export const metadata = {
@@ -35,7 +35,7 @@ export default async function Page() {
 const FeaturedPagesTile = async () => {
   const [context, featuredPageIds] = await Promise.all([
     getWikiContext(),
-    getWikiFeaturedPageIds(),
+    getAdminSetting(SettingKey.WikiFeaturedPageIds),
   ]);
   if (!context) forbidden();
 

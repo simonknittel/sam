@@ -1,5 +1,5 @@
 import { Link } from "@/modules/common/components/Link";
-import { getWikiPageLinkTarget } from "@/modules/wiki/queries/getWikiSettings";
+import { getWikiPageLinkTarget } from "@/modules/wiki/queries/getWikiPageLinkTarget";
 import { WikiPageLinkKey } from "@sam-monorepo/domain";
 import { FaQuestionCircle } from "react-icons/fa";
 

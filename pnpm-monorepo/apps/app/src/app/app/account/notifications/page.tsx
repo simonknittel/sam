@@ -4,10 +4,10 @@ import { NotificationSettings } from "@/modules/notifications/components/Notific
 import { WebPushBrowserProvider } from "@/modules/notifications/components/WebPushBrowserProvider";
 import { WebPushSubscriberClient } from "@/modules/notifications/components/WebPushSubscriberClient";
 import { WebPushSubscriptionsTable } from "@/modules/notifications/components/WebPushSubscriptionsTable";
-import { getMyNotificationSettings } from "@/modules/notifications/utils/queries/getMyNotificationSettings";
 import { getMyWebPushSubscriptions } from "@/modules/notifications/utils/queries/getMyWebPushSubscriptions";
 import { isMyInboxAutoOpenEnabled } from "@/modules/notifications/utils/queries/isMyInboxAutoOpenEnabled";
-import { AppId } from "@sam-monorepo/domain";
+import { getMySettingSwitches } from "@/modules/settings/queries/getMySettingSwitches";
+import { AppId, SettingFamily } from "@sam-monorepo/domain";
 import { type Metadata } from "next";
 import { notFound } from "next/navigation";
 
@@ -24,7 +24,7 @@ export default async function Page() {
 
   const [myNotificationSettings, myWebPushSubscriptions, inboxAutoOpenEnabled] =
     await Promise.all([
-      getMyNotificationSettings(),
+      getMySettingSwitches(SettingFamily.WebPushNotification),
       getMyWebPushSubscriptions(),
       isMyInboxAutoOpenEnabled(),
     ]);

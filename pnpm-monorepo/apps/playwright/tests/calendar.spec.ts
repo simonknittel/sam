@@ -5,7 +5,11 @@ import {
   TaskRewardType,
   TaskVisibility,
 } from "@sam-monorepo/database/client";
-import { SettingFamily } from "@sam-monorepo/domain";
+import {
+  CalendarEntryType,
+  getSettingFamilyKey,
+  SettingFamily,
+} from "@sam-monorepo/domain";
 import { expectAuditEvents } from "../fixtures/audit";
 import {
   createAppEvent,
@@ -32,8 +36,10 @@ const calendarTile = (page: Page) => sectionByHeading(page, "Kalender");
 const birthdayRow = (scope: Page | Locator, handle: string) =>
   scope.getByRole("article").filter({ hasText: `Geburtstag von ${handle}` });
 
-const typeCheckbox = (page: Page, type: string) =>
-  page.locator(`input[name="${SettingFamily.CalendarEntryType}.${type}"]`);
+const typeCheckbox = (page: Page, type: CalendarEntryType) =>
+  page.locator(
+    `input[name="${getSettingFamilyKey(SettingFamily.CalendarEntryType, type)}"]`,
+  );
 
 const monthDayFromToday = (days: number) => {
   const parts = new Intl.DateTimeFormat("en-US", {
@@ -238,16 +244,21 @@ test("a citizen switches a type off, and it stays off in the list and the tile u
   await signIn(viewer.user);
   await page.goto(CALENDAR_PAGE);
   await expect(filteredBirthdayRow).toBeVisible();
-  await expect(typeCheckbox(page, "birthday")).toBeChecked();
+  await expect(typeCheckbox(page, CalendarEntryType.Birthday)).toBeChecked();
   await waitForAppShellHydration(page);
 
-  await toggleLabel(page, typeCheckbox(page, "birthday")).click();
+  await toggleLabel(
+    page,
+    typeCheckbox(page, CalendarEntryType.Birthday),
+  ).click();
   await expect(page.getByText(SAVED_TEXT)).toBeVisible();
   await expect(filteredBirthdayRow).toHaveCount(0);
 
   await page.reload();
-  await expect(typeCheckbox(page, "birthday")).not.toBeChecked();
-  await expect(typeCheckbox(page, "seasonal")).toBeChecked();
+  await expect(
+    typeCheckbox(page, CalendarEntryType.Birthday),
+  ).not.toBeChecked();
+  await expect(typeCheckbox(page, CalendarEntryType.Seasonal)).toBeChecked();
   await expect(filteredBirthdayRow).toHaveCount(0);
 
   await page.goto("/app/dashboard");
@@ -263,9 +274,14 @@ test("a citizen switches a type off, and it stays off in the list and the tile u
   ).toEqual(["birthday"]);
 
   await page.goto(CALENDAR_PAGE);
-  await expect(typeCheckbox(page, "birthday")).not.toBeChecked();
+  await expect(
+    typeCheckbox(page, CalendarEntryType.Birthday),
+  ).not.toBeChecked();
   await waitForAppShellHydration(page);
-  await toggleLabel(page, typeCheckbox(page, "birthday")).click();
+  await toggleLabel(
+    page,
+    typeCheckbox(page, CalendarEntryType.Birthday),
+  ).click();
   await expect(page.getByText(SAVED_TEXT)).toBeVisible();
   await expect(filteredBirthdayRow).toBeVisible();
   expect(
@@ -334,8 +350,8 @@ test("a user without event;read sees the seasonal entries but no events", async 
     page.getByRole("heading", { name: "Weihnachten", exact: true }).first(),
   ).toBeVisible();
   await expect(page.getByText("Weihnachtsfeier")).toHaveCount(0);
-  await expect(typeCheckbox(page, "seasonal")).toBeChecked();
-  await expect(typeCheckbox(page, "event")).toHaveCount(0);
+  await expect(typeCheckbox(page, CalendarEntryType.Seasonal)).toBeChecked();
+  await expect(typeCheckbox(page, CalendarEntryType.Event)).toHaveCount(0);
 
   await page.goto("/app/dashboard");
   await expect(

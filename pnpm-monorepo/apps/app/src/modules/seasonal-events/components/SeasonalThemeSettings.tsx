@@ -1,10 +1,10 @@
 import { Tile } from "@/modules/common/components/Tile";
+import { getMySettingSwitches } from "@/modules/settings/queries/getMySettingSwitches";
 import {
   getSettingFamilyKey,
   SeasonalEventKey,
   SettingFamily,
 } from "@sam-monorepo/domain";
-import { getMySeasonalThemeSettings } from "../queries/getMySeasonalThemeSettings";
 import { formatSeasonalThemeRangeLabel } from "../utils/formatSeasonalThemeRangeLabel";
 import { SEASONAL_THEMES } from "../utils/SEASONAL_THEMES";
 import type { SeasonalThemeSettingRow } from "./SeasonalThemeSettingsForm";
@@ -15,7 +15,7 @@ interface Props {
 }
 
 export const SeasonalThemeSettings = async ({ className }: Props) => {
-  const settings = await getMySeasonalThemeSettings();
+  const settings = await getMySettingSwitches(SettingFamily.SeasonalTheme);
   const valuesByKey = new Map(
     settings.map((setting) => [setting.key, setting.value]),
   );

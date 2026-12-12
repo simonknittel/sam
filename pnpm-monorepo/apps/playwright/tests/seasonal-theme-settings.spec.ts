@@ -1,6 +1,10 @@
 import type { Page } from "@playwright/test";
 import type { PrismaClient } from "@sam-monorepo/database/client";
-import { SettingFamily } from "@sam-monorepo/domain";
+import {
+  getSettingFamilyKey,
+  SeasonalEventKey,
+  SettingFamily,
+} from "@sam-monorepo/domain";
 import { expectAuditEvents } from "../fixtures/audit";
 import { createCitizen, createUserWithoutCitizen } from "../fixtures/factories";
 import {
@@ -22,7 +26,7 @@ import { expect, test } from "../fixtures/test";
 
 const HALLOWEEN_DATE = "2026-10-15";
 
-/** Milliseconds, `SAVE_DEBOUNCE_DURATION` of SeasonalThemeSettingsForm.tsx */
+/** Milliseconds, `SAVE_DEBOUNCE_DURATION` of SettingSwitchesForm.tsx */
 const SAVE_DEBOUNCE_DURATION = 1_000;
 
 const APPEARANCE_PAGE = "/app/account/appearance";
@@ -42,22 +46,17 @@ const SEASONAL_EVENT_SWITCHES = [
   },
 ] as const;
 
-/** The checkbox has the setting key as its name: a dash becomes an underscore */
-const eventCheckbox = (page: Page, eventKey: string) =>
+/** The checkbox has the setting key as its name */
+const eventCheckbox = (page: Page, eventKey: SeasonalEventKey) =>
   page.locator(
-    `input[name="${SettingFamily.SeasonalTheme}.${eventKey.replaceAll("-", "_")}"]`,
+    `input[name="${getSettingFamilyKey(SettingFamily.SeasonalTheme, eventKey)}"]`,
   );
 
-const toggleEvent = (page: Page, eventKey: string) =>
+const toggleEvent = (page: Page, eventKey: SeasonalEventKey) =>
   toggleLabel(page, eventCheckbox(page, eventKey)).click();
 
-/** The event keys have no underscore, thus the segments map back to them */
 const switchedOffEvents = (prisma: PrismaClient, citizenId: string) =>
-  findSwitchedOffMembers(prisma, SettingFamily.SeasonalTheme, {
-    citizenId,
-  }).then((segments) =>
-    segments.map((segment) => segment.replaceAll("_", "-")),
-  );
+  findSwitchedOffMembers(prisma, SettingFamily.SeasonalTheme, { citizenId });
 
 test("the appearance page offers a switch for every seasonal event, switching the active event off strips its theme, and switching it on restores it", async ({
   page,
@@ -89,9 +88,11 @@ test("the appearance page offers a switch for every seasonal event, switching th
   );
   await waitForAppShellHydration(page);
 
-  await toggleEvent(page, "christmas");
+  await toggleEvent(page, SeasonalEventKey.Christmas);
   await expect(page.getByText(SAVED_TEXT)).toBeVisible();
-  await expect(eventCheckbox(page, "christmas")).not.toBeChecked();
+  await expect(
+    eventCheckbox(page, SeasonalEventKey.Christmas),
+  ).not.toBeChecked();
   await expect(themeRoot(page)).toHaveAttribute(
     "data-seasonal-event",
     "halloween",
@@ -103,25 +104,29 @@ test("the appearance page offers a switch for every seasonal event, switching th
    * theme, thus the assertion stays in the same page life. A reload could
    * not tell a refreshed layout from a fresh request.
    */
-  await toggleEvent(page, "halloween");
+  await toggleEvent(page, SeasonalEventKey.Halloween);
   await expect(themeRoot(page)).toHaveCount(0);
-  await expect(eventCheckbox(page, "halloween")).not.toBeChecked();
+  await expect(
+    eventCheckbox(page, SeasonalEventKey.Halloween),
+  ).not.toBeChecked();
 
-  await toggleEvent(page, "halloween");
+  await toggleEvent(page, SeasonalEventKey.Halloween);
   await expect(themeRoot(page)).toHaveAttribute(
     "data-seasonal-event",
     "halloween",
   );
-  await expect(eventCheckbox(page, "halloween")).toBeChecked();
+  await expect(eventCheckbox(page, SeasonalEventKey.Halloween)).toBeChecked();
 
   await page.goto(APPEARANCE_PAGE);
   await expect(themeRoot(page)).toHaveAttribute(
     "data-seasonal-event",
     "halloween",
   );
-  await expect(eventCheckbox(page, "christmas")).not.toBeChecked();
-  await expect(eventCheckbox(page, "halloween")).toBeChecked();
-  await expect(eventCheckbox(page, "new-year")).toBeChecked();
+  await expect(
+    eventCheckbox(page, SeasonalEventKey.Christmas),
+  ).not.toBeChecked();
+  await expect(eventCheckbox(page, SeasonalEventKey.Halloween)).toBeChecked();
+  await expect(eventCheckbox(page, SeasonalEventKey.NewYear)).toBeChecked();
 
   expect(await switchedOffEvents(prisma, citizen.entity.id)).toEqual([
     "christmas",
@@ -147,14 +152,14 @@ test("a switch toggled while the save of another switch runs is saved too", asyn
   const firstSave = page.waitForRequest((request) =>
     isServerActionRequest(request, APPEARANCE_PAGE),
   );
-  await toggleEvent(page, "christmas");
+  await toggleEvent(page, SeasonalEventKey.Christmas);
   await firstSave;
 
   /**
    * The answer of the first save renders the form again. That render must
    * keep the save of the second switch, which waits for the debounce.
    */
-  await toggleEvent(page, "new-year");
+  await toggleEvent(page, SeasonalEventKey.NewYear);
   releaseSaves();
 
   await expect
@@ -179,7 +184,11 @@ test("switches toggled within the debounce share one save", async ({
   /** The paused clock keeps all toggles in one debounce, also under load */
   await page.clock.pauseAt(Date.now() + 1_000);
   const saves = recordServerActions(page, APPEARANCE_PAGE);
-  for (const eventKey of ["halloween", "christmas", "new-year"])
+  for (const eventKey of [
+    SeasonalEventKey.Halloween,
+    SeasonalEventKey.Christmas,
+    SeasonalEventKey.NewYear,
+  ])
     await toggleEvent(page, eventKey);
   await page.clock.runFor(SAVE_DEBOUNCE_DURATION);
 
@@ -206,7 +215,7 @@ test("a switch toggled right before a navigation is still saved", async ({
   page.on("pageerror", (error) => pageErrors.push(error));
 
   /** The navigation removes the form before the debounce ends */
-  await toggleEvent(page, "christmas");
+  await toggleEvent(page, SeasonalEventKey.Christmas);
   await page.getByRole("link", { name: "Sitzungen" }).click();
   await expect(page).toHaveURL("/app/account/sessions");
 

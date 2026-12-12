@@ -2,8 +2,8 @@
 
 import type { WikiPageTargetOption } from "@/modules/wiki/utils/getWikiPageTargets";
 import {
-  getSettingTileInput,
   SettingInputType,
+  type SettingInput,
   type SettingValue,
 } from "@sam-monorepo/domain";
 import type { ReactNode } from "react";
@@ -14,10 +14,12 @@ import { WikiPageSettingField } from "./fields/WikiPageSettingField";
 
 interface Props {
   readonly settingKey: string;
+  readonly input: SettingInput;
   /** Parsed with the schema of the key */
   readonly value: SettingValue;
   /** Only for a field of the type `SettingInputType.WikiPage` */
   readonly wikiPageOptions?: readonly WikiPageTargetOption[];
+  /** Only for a field of the type `SettingInputType.Number` */
   readonly extra?: ReactNode;
 }
 
@@ -26,13 +28,11 @@ const toList = (value: SettingValue) => (Array.isArray(value) ? value : []);
 /** The input of a field of a generic tile, see `AdminSettingTiles` */
 export const AdminSettingField = ({
   settingKey,
+  input,
   value,
   wikiPageOptions = [],
   extra,
 }: Props) => {
-  const input = getSettingTileInput(settingKey);
-  if (!input) throw new Error(`The setting ${settingKey} has no tile`);
-
   switch (input.type) {
     case SettingInputType.Number:
       return (
@@ -50,7 +50,6 @@ export const AdminSettingField = ({
           settingKey={settingKey}
           input={input}
           value={toList(value)}
-          extra={extra}
         />
       );
 
@@ -60,7 +59,6 @@ export const AdminSettingField = ({
           settingKey={settingKey}
           input={input}
           value={toList(value)}
-          extra={extra}
         />
       );
 
@@ -71,7 +69,6 @@ export const AdminSettingField = ({
           input={input}
           value={typeof value === "string" ? value : null}
           options={wikiPageOptions}
-          extra={extra}
         />
       );
 

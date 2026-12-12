@@ -1,5 +1,5 @@
 import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
-import { getWikiPageLinkTarget } from "@/modules/wiki/queries/getWikiSettings";
+import { getWikiPageLinkTarget } from "@/modules/wiki/queries/getWikiPageLinkTarget";
 import { isWikiPageLinkKey } from "@/modules/wiki/utils/wikiPageLinks";
 import { AppId } from "@sam-monorepo/domain";
 import { notFound, redirect } from "next/navigation";

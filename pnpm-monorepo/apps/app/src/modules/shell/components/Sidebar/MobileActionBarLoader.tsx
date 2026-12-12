@@ -1,4 +1,4 @@
-import { getWikiPageLinkTarget } from "@/modules/wiki/queries/getWikiSettings";
+import { getWikiPageLinkTarget } from "@/modules/wiki/queries/getWikiPageLinkTarget";
 import { WikiPageLinkKey } from "@sam-monorepo/domain";
 import { Suspense } from "react";
 import { MobileActionBarClient } from "./MobileActionBarClient";

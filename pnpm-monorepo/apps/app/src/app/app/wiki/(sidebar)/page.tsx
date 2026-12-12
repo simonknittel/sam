@@ -2,6 +2,7 @@ import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { Link } from "@/modules/common/components/Link";
 import { SuspenseWithErrorBoundaryTile } from "@/modules/common/components/SuspenseWithErrorBoundaryTile";
 import { formatDate } from "@/modules/common/utils/formatDate";
+import { getAdminSetting } from "@/modules/settings/queries/getAdminSettings";
 import { WikiFeaturedPages } from "@/modules/wiki/components/WikiFeaturedPages";
 import { WikiPageIcon } from "@/modules/wiki/components/WikiPageIcon";
 import { WikiSearch } from "@/modules/wiki/components/WikiSearch";
@@ -10,13 +11,12 @@ import {
   type WikiContextPage,
 } from "@/modules/wiki/queries/getWikiContext";
 import { getWikiRecentVisitPageIds } from "@/modules/wiki/queries/getWikiFavorites";
-import { getWikiFeaturedPageIds } from "@/modules/wiki/queries/getWikiSettings";
 import { resolveWikiFeaturedPages } from "@/modules/wiki/utils/wikiFeaturedPages";
 import {
   getAccessibleWikiPage,
   WikiPageAccessTier,
 } from "@sam-monorepo/application";
-import { AppId } from "@sam-monorepo/domain";
+import { AppId, SettingKey } from "@sam-monorepo/domain";
 import { forbidden } from "next/navigation";
 
 const RECENT_LIMIT = 20;
@@ -35,7 +35,7 @@ const Landing = async () => {
   const [context, recentVisitPageIds, featuredPageIds] = await Promise.all([
     getWikiContext(),
     getWikiRecentVisitPageIds(),
-    getWikiFeaturedPageIds(),
+    getAdminSetting(SettingKey.WikiFeaturedPageIds),
   ]);
   if (!context) forbidden();
 

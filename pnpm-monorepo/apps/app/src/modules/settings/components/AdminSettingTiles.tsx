@@ -13,8 +13,8 @@ import { AdminSettingField } from "./AdminSettingField";
 interface Props {
   readonly appId: AppId;
   /**
-   * Content below the input of a field, by the key of the setting. A client
-   * component in it reads the value before the save with
+   * Content below the input of a number field, by the key of the setting. A
+   * client component in it reads the value before the save with
    * `useSettingDraftValue()`.
    */
   readonly fieldExtras?: Readonly<Partial<Record<string, ReactNode>>>;
@@ -61,6 +61,7 @@ export const AdminSettingTiles = async ({ appId, fieldExtras }: Props) => {
           <AdminSettingField
             key={field.key}
             settingKey={field.key}
+            input={field.input}
             value={valuesByKey.get(field.key) ?? null}
             wikiPageOptions={
               field.input.type === SettingInputType.WikiPage
