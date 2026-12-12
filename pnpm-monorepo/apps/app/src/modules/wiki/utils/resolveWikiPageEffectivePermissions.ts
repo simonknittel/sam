@@ -1,13 +1,12 @@
+import type { Citizen } from "@sam-monorepo/database/browser";
 import {
-  WikiPageAccessType,
-  type Citizen,
-} from "@sam-monorepo/database/browser";
-import {
-  createWikiPagePermissionResolver,
-  createWikiPageRoleResolvers,
-  type WikiPagePermissionSource,
-  type WikiPageTierPermissions,
-  type WikiPermissionRole,
+  AccessGranteeKind,
+  AccessLevel,
+  createWikiPageAccessResolver,
+  createWikiPageAccessRoleResolvers,
+  type ResolvedWikiPageAccess,
+  type WikiPageAccessRole,
+  type WikiPageAccessSource,
 } from "@sam-monorepo/domain";
 import type { WikiRoleReadAudience } from "./wikiReadAudienceLabel";
 
@@ -63,13 +62,13 @@ interface Options {
  * disagree.
  */
 const resolveAnyonePermissions = (
-  pages: readonly WikiPagePermissionSource[],
+  pages: readonly WikiPageAccessSource[],
   pageId: string,
 ) =>
-  createWikiPagePermissionResolver(pages, {
+  createWikiPageAccessResolver(pages, {
     citizenId: null,
     roleIds: new Set(),
-    hasWikiManage: false,
+    hasOverridePermission: false,
   }).get(pageId);
 
 /**
@@ -88,8 +87,8 @@ const resolveAnyonePermissions = (
  * even when it has such explicit access.
  */
 export const resolveWikiPageReadAudience = (
-  pages: readonly WikiPagePermissionSource[],
-  roles: readonly WikiPermissionRole[],
+  pages: readonly WikiPageAccessSource[],
+  roles: readonly WikiPageAccessRole[],
   pageId: string,
 ): WikiRoleReadAudience => {
   if (resolveAnyonePermissions(pages, pageId)?.canRead)
@@ -97,22 +96,34 @@ export const resolveWikiPageReadAudience = (
 
   const rolesWithoutWikiManage = roles.map((role) => ({
     ...role,
-    hasWikiManage: false,
+    hasOverridePermission: false,
   }));
 
   return {
     isEverybody: false,
-    hasReadRoles: createWikiPageRoleResolvers(
+    hasReadRoles: createWikiPageAccessRoleResolvers(
       pages,
       rolesWithoutWikiManage,
     ).some(({ resolver }) => resolver.get(pageId)?.canRead),
   };
 };
 
+/** Whether the page gives the role a Manage grant itself */
+const hasOwnManageGrant = (
+  page: WikiPageAccessSource,
+  role: WikiPageAccessRole,
+) =>
+  page.grants.some(
+    ({ grantee, level }) =>
+      level === AccessLevel.Manage &&
+      grantee.kind === AccessGranteeKind.Role &&
+      role.effectiveRoleIds.includes(grantee.roleId),
+  );
+
 const findInheritedAdminSource = (
-  page: WikiPagePermissionSource,
-  role: WikiPermissionRole,
-  pagesById: ReadonlyMap<string, WikiPagePermissionSource>,
+  page: WikiPageAccessSource,
+  role: WikiPageAccessRole,
+  pagesById: ReadonlyMap<string, WikiPageAccessSource>,
 ) => {
   const visited = new Set([page.id]);
   let current = page.parentId ? pagesById.get(page.parentId) : undefined;
@@ -120,12 +131,7 @@ const findInheritedAdminSource = (
   while (current && !visited.has(current.id)) {
     visited.add(current.id);
 
-    const granted = current.roleAccess.some(
-      (access) =>
-        access.type === WikiPageAccessType.ADMIN &&
-        role.effectiveRoleIds.includes(access.roleId),
-    );
-    if (granted) return current;
+    if (hasOwnManageGrant(current, role)) return current;
 
     current = current.parentId ? pagesById.get(current.parentId) : undefined;
   }
@@ -133,7 +139,11 @@ const findInheritedAdminSource = (
   return undefined;
 };
 
-const tiersOf = ({ canRead, canEdit, canAdmin }: WikiPageTierPermissions) => ({
+const tiersOf = ({
+  canRead,
+  canEdit,
+  canAdmin,
+}: Pick<ResolvedWikiPageAccess, "canRead" | "canEdit" | "canAdmin">) => ({
   canRead,
   canEdit,
   canAdmin,
@@ -160,8 +170,8 @@ const inheritedNote = (
  * nothing beyond it are left out instead of repeating every role.
  */
 export const resolveWikiPageEffectivePermissions = (
-  pages: readonly WikiPagePermissionSource[],
-  roles: readonly WikiPermissionRole[],
+  pages: readonly WikiPageAccessSource[],
+  roles: readonly WikiPageAccessRole[],
   pageId: string,
   { owner, ownerInheritedFrom, titleOf }: Options,
 ): WikiPageAccessGroup[] => {
@@ -200,11 +210,14 @@ export const resolveWikiPageEffectivePermissions = (
     });
   }
 
-  for (const { role, resolver } of createWikiPageRoleResolvers(pages, roles)) {
+  for (const { role, resolver } of createWikiPageAccessRoleResolvers(
+    pages,
+    roles,
+  )) {
     const permissions = resolver.get(pageId);
     if (!permissions) continue;
 
-    if (permissions.canAdmin && role.hasWikiManage) {
+    if (permissions.canAdmin && role.hasOverridePermission) {
       addEntry(WikiPageAccessReason.WikiManager, {
         roleId: role.id,
         ...tiersOf(permissions),
@@ -213,12 +226,7 @@ export const resolveWikiPageEffectivePermissions = (
     }
 
     if (permissions.canAdmin) {
-      const ownGrant = page.roleAccess.some(
-        (access) =>
-          access.type === WikiPageAccessType.ADMIN &&
-          role.effectiveRoleIds.includes(access.roleId),
-      );
-      const source = ownGrant
+      const source = hasOwnManageGrant(page, role)
         ? undefined
         : findInheritedAdminSource(page, role, pagesById);
       const sourceTitle = source ? titleOf(source.id) : undefined;

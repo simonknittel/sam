@@ -35,6 +35,12 @@ export const WIKI_ERROR_TEXTS = {
     "Die Teilnahme an diesem Event ist abgeschaltet. Teilnehmer und Aufstellung stehen deshalb nicht zur Auswahl.",
   [WikiErrorMessage.OwnerCannotReadParent]:
     "Der ausgewählte Besitzer darf die übergeordnete Seite nicht lesen und hätte deshalb keinen Zugriff auf diese Seite.",
+  [WikiErrorMessage.CitizensCannotReadParent]:
+    "Mindestens eine ausgewählte Person darf die übergeordnete Seite nicht lesen und hätte deshalb keinen Zugriff auf diese Seite.",
+  [WikiErrorMessage.PublicOnlyOnTopLevelPage]:
+    "Nur Seiten der obersten Ebene können für alle sichtbar sein.",
+  [WikiErrorMessage.BriefingGrantsNotAudiences]:
+    "Diese Kombination aus Lesen und Bearbeiten ist für eine Briefing-Seite nicht möglich.",
   [WikiErrorMessage.TooManyOpenReports]:
     "Du hast bereits zu viele offene Meldungen. Bitte warte, bis diese bearbeitet wurden.",
   [WikiErrorMessage.ReportAlreadyResolved]:

@@ -4,13 +4,15 @@ import { CitizenAvatarSize } from "@/modules/common/components/CitizenAvatarSize
 import { CitizenLink } from "@/modules/common/components/CitizenLink";
 import { Link } from "@/modules/common/components/Link";
 import { formatDate } from "@/modules/common/utils/formatDate";
-import { WikiPageAccessType } from "@sam-monorepo/database/client";
 import {
+  AccessGranteeKind,
+  AccessLevel,
   collectVisibleWikiSubtree,
   collectWikiPageDescendants,
-  resolveWikiPageReadRoleIds,
+  findWikiPageReaderRoleIds,
+  includesAccessLevel,
   WikiScopeKind,
-  type ResolvedWikiPagePermissions,
+  type ResolvedWikiPageAccess,
 } from "@sam-monorepo/domain";
 import type { ReactNode } from "react";
 import { FaExternalLinkAlt, FaHistory } from "react-icons/fa";
@@ -60,7 +62,7 @@ interface Props {
   /** Always the global context — variant embeds keep the role model */
   readonly context: WikiContext;
   readonly page: WikiContextPage;
-  readonly permissions: ResolvedWikiPagePermissions;
+  readonly permissions: ResolvedWikiPageAccess;
   /**
    * The ancestors in the view scope (see `collectVisibleWikiPageAncestors()`):
    * the context above is always global, but an embed stops at its root page
@@ -124,20 +126,28 @@ export const WikiPageContent = async ({
   const sourceTitle = (sourceId: string) =>
     sourceId === page.id ? undefined : context.pagesById.get(sourceId)?.title;
 
-  const roleIdsOf = (type: WikiPageAccessType) =>
-    page.roleAccess
-      .filter((access) => access.type === type)
-      .map((access) => access.roleId);
+  /**
+   * The role grants at or above a level: a higher level includes the lower
+   * ones, thus a Manage role appears in all three lists of the dialog. The
+   * dialog writes the highest level of each role again.
+   */
+  const roleIdsOf = (level: AccessLevel) =>
+    page.grants.flatMap(({ grantee, level: grantLevel }) =>
+      grantee.kind === AccessGranteeKind.Role &&
+      includesAccessLevel(grantLevel, level)
+        ? [grantee.roleId]
+        : [],
+    );
 
   /**
    * Roles that cannot read the parent grant nothing here, so the dialog does
    * not offer them as selected — saving then drops them for good. Stored
    * entries like these are left over from before a parent was narrowed.
    */
-  const grantingRoleIdsOf = (type: WikiPageAccessType) =>
+  const grantingRoleIdsOf = (level: AccessLevel) =>
     page.parentId
-      ? roleIdsOf(type).filter((roleId) => parentReadRoleIds.includes(roleId))
-      : roleIdsOf(type);
+      ? roleIdsOf(level).filter((roleId) => parentReadRoleIds.includes(roleId))
+      : roleIdsOf(level);
 
   const readAudience = resolveWikiPageReadAudience(
     context.allPages,
@@ -169,7 +179,7 @@ export const WikiPageContent = async ({
   const parentReadRoleIds =
     permissions.canAdmin && page.parentId
       ? [
-          ...resolveWikiPageReadRoleIds(
+          ...findWikiPageReaderRoleIds(
             context.allPages,
             permissionRoles,
             page.parentId,
@@ -280,7 +290,7 @@ export const WikiPageContent = async ({
             </>
           )}
 
-          {context.viewer.hasWikiManage && (
+          {context.viewer.hasOverridePermission && (
             <WikiPageExportImportModal
               pageId={page.id}
               title={page.title}
@@ -329,9 +339,9 @@ export const WikiPageContent = async ({
             attachmentUploadability: page.attachmentUploadability,
           }}
           effectiveOwner={ownerCitizen}
-          readRoleIds={grantingRoleIdsOf(WikiPageAccessType.READ)}
-          editRoleIds={grantingRoleIdsOf(WikiPageAccessType.EDIT)}
-          adminRoleIds={grantingRoleIdsOf(WikiPageAccessType.ADMIN)}
+          readRoleIds={grantingRoleIdsOf(AccessLevel.View)}
+          editRoleIds={grantingRoleIdsOf(AccessLevel.Edit)}
+          adminRoleIds={grantingRoleIdsOf(AccessLevel.Manage)}
           inheritedFrom={{
             visibility: sourceTitle(permissions.visibilitySourceId),
             editability: sourceTitle(permissions.editabilitySourceId),

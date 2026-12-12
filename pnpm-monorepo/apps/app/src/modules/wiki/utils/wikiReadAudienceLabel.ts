@@ -1,5 +1,7 @@
-import { WikiPageEventScope } from "@sam-monorepo/database/browser";
-import type { EventWikiScopeSelection } from "@sam-monorepo/domain";
+import {
+  BriefingAudienceKind,
+  type BriefingAudience,
+} from "@sam-monorepo/domain";
 
 /**
  * Roles that read only because they hold `wiki;manage` do not count, see
@@ -28,32 +30,32 @@ export const getWikiRoleReadAudienceLabel = ({
 };
 
 /**
- * Takes the page's effective read scope, so `getEffectiveEventWikiScope()`
- * resolves the inheritance first
+ * Takes the page's effective viewing audience, so
+ * `getEffectiveBriefingAudience()` resolves the inheritance first
  */
 export const getEventWikiReadAudienceLabel = (
-  { scope, positionId }: EventWikiScopeSelection,
+  { kind, positionId }: BriefingAudience,
   positionNameOf: (positionId: string) => string | undefined,
 ): string => {
-  switch (scope) {
-    case WikiPageEventScope.ALL:
+  switch (kind) {
+    case BriefingAudienceKind.All:
       return EVERYBODY_LABEL;
 
-    case WikiPageEventScope.PARTICIPANTS:
+    case BriefingAudienceKind.Participants:
       return "Eventteilnehmer";
 
-    case WikiPageEventScope.POSITION: {
+    case BriefingAudienceKind.Position: {
       const name = positionId ? positionNameOf(positionId) : undefined;
       /** A deleted group leaves the label nameless instead of empty */
       return name ? `Aufstellung „${name}“` : "Aufstellung";
     }
 
-    case WikiPageEventScope.MANAGERS:
+    case BriefingAudienceKind.Managers:
     /** Nothing to inherit from — most restrictive, like in the resolver */
-    case WikiPageEventScope.INHERIT:
+    case BriefingAudienceKind.Inherit:
       return "Event-Manager";
 
     default:
-      throw new Error(`Unexpected scope: ${scope satisfies never}`);
+      throw new Error(`Unexpected audience: ${kind satisfies never}`);
   }
 };

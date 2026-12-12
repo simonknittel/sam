@@ -1,30 +1,29 @@
-import { WikiPageNamespace } from "@sam-monorepo/database/client";
 import {
   createBriefingWikiHrefBase,
   eventContainerColumns,
-  resolveEventWikiPagePermissions,
+  resolveBriefingPageAccess,
   toTemplateContainer,
   WikiScopeKind,
-  type EventWikiViewer,
 } from "@sam-monorepo/domain";
 import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
 import { findEventTemplateAccess } from "../eventTemplates/eventTemplateAccess.js";
 import { withSpan } from "../withSpan.js";
 import {
-  EVENT_WIKI_PAGE_SELECT,
   EVENT_WIKI_POSITION_SELECT,
+  findEventWikiContextPages,
   pickEventWikiRootPage,
   type EventWikiContext,
+  type EventWikiContextViewer,
 } from "./eventWikiContext.js";
 
 /**
- * The template is a blueprint: the event scopes of its pages are stored values
- * that have an effect only after a copy into an event. The access control list
- * of the template gives the access: a reader of the template reads all pages
- * of its briefing, an editor of the template edits and manages them. The
- * source ids of the scopes come from the real hierarchy, thus the scope editor
- * shows where a value comes from.
+ * The template is a blueprint: the audiences of its pages are stored values
+ * that have an effect only after a copy into an event. The access of the
+ * template gives the access: a reader of the template reads all pages of its
+ * briefing, an editor of the template edits and manages them. The source ids
+ * of the audiences come from the real hierarchy, thus the dialog shows where
+ * a value comes from.
  */
 export const buildTemplateWikiContext = (
   context: ApplicationContext,
@@ -46,26 +45,22 @@ export const buildTemplateWikiContext = (
         where: eventContainerColumns(container),
         select: EVENT_WIKI_POSITION_SELECT,
       }),
-      context.prisma.wikiPage.findMany({
-        where: {
-          namespace: WikiPageNamespace.EVENT,
-          ...eventContainerColumns(container),
-        },
-        select: EVENT_WIKI_PAGE_SELECT,
-      }),
+      findEventWikiContextPages(context, eventContainerColumns(container)),
     ]);
 
-    const viewer: EventWikiViewer = {
-      isParticipant: false,
+    /** A template has no participants. The editors manage the briefing. */
+    const viewer: EventWikiContextViewer = {
+      citizenId: actor.citizen?.id ?? null,
+      roleIds: actor.roleIds,
+      hasOverridePermission: false,
+      isEventViewer: true,
+      isEventParticipant: false,
       isEventManager: canEdit,
       positionScopeIds: new Set(),
     };
 
-    /**
-     * A template has no participants, and the permissions below replace
-     * the grants anyway
-     */
-    const resolved = resolveEventWikiPagePermissions(allPages, viewer, {
+    /** The permissions below replace the grants anyway */
+    const resolved = resolveBriefingPageAccess(allPages, viewer, viewer, {
       frozen: false,
       participationEnabled: true,
     });
@@ -79,6 +74,7 @@ export const buildTemplateWikiContext = (
           canAdmin: canEdit,
           canUploadImages: canEdit,
           canUploadAttachments: canEdit,
+          canChangeAccess: canEdit,
         },
       ]),
     );

@@ -207,6 +207,7 @@ export {
   buildWikiContext,
   type WikiContext,
   type WikiContextPage,
+  type WikiPageTierPermissions,
   type WikiSharedContext,
   type WikiSharedContextPage,
 } from "./wikiContext.js";

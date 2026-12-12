@@ -1,10 +1,15 @@
 import {
-  WikiPageAccessType,
   WikiPageEditability,
   WikiPageUploadability,
   WikiPageVisibility,
 } from "@sam-monorepo/database/client";
-import { AuditEventType, type AuditEventInput } from "@sam-monorepo/domain";
+import {
+  AccessItemKind,
+  AuditEventType,
+  type AccessGrant,
+  type AuditEventInput,
+} from "@sam-monorepo/domain";
+import { replaceAccessGrantsInTransaction } from "../access/accessGrantWrites.js";
 import type { ApplicationContext } from "../context.js";
 import { rethrowRecordNotFound } from "../errors.js";
 import type { UpdateWikiPagePermissionsInput } from "./updateWikiPagePermissions.js";
@@ -21,11 +26,11 @@ export interface WikiPagePermissionsWrite {
   /** The pages of the global wiki before the write, for the previous owners */
   readonly pagesById: ReadonlyMap<string, WikiContextPage>;
   readonly readRoleIds: string[];
-  readonly roleAccess: {
-    readonly pageId: string;
-    readonly roleId: string;
-    readonly type: WikiPageAccessType;
-  }[];
+  /**
+   * The grants after the write of each page whose grants change: the page,
+   * the descendants of a cascade and the pages of the prunes
+   */
+  readonly grantsByPageId: ReadonlyMap<string, readonly AccessGrant[]>;
   readonly newOwnerId: string | null;
   /** The descendants that are not in the trash */
   readonly descendantIds: string[];
@@ -33,25 +38,42 @@ export interface WikiPagePermissionsWrite {
   readonly prunes: WikiPageRolePrune[];
 }
 
-export const runWikiPagePermissionsBatch = async (
+/**
+ * One transaction: the settings first, then the grants, because the grants
+ * of a page also write the old role rows of the transition
+ */
+export const runWikiPagePermissionsWrite = async (
   { prisma }: Pick<ApplicationContext, "prisma">,
   {
     input,
     pageId,
-    roleAccess,
+    grantsByPageId,
     newOwnerId,
     descendantIds,
     ownerCascadeIds,
-    prunes,
   }: WikiPagePermissionsWrite,
   updatedById: string | null,
 ): Promise<void> => {
   const hasDescendants = descendantIds.length > 0;
+  const descendantSettings = {
+    ...(input.cascade_visibility
+      ? { visibility: WikiPageVisibility.INHERIT }
+      : {}),
+    ...(input.cascade_editability
+      ? { editability: WikiPageEditability.INHERIT }
+      : {}),
+    ...(input.cascade_image_uploadability
+      ? { imageUploadability: WikiPageUploadability.INHERIT }
+      : {}),
+    ...(input.cascade_attachment_uploadability
+      ? { attachmentUploadability: WikiPageUploadability.INHERIT }
+      : {}),
+  };
 
   await rethrowRecordNotFound(
     () =>
-      prisma.$transaction([
-        prisma.wikiPage.update({
+      prisma.$transaction(async (transaction) => {
+        await transaction.wikiPage.update({
           where: { id: pageId },
           data: {
             visibility: input.visibility,
@@ -61,88 +83,29 @@ export const runWikiPagePermissionsBatch = async (
             ownerId: newOwnerId,
             updatedById,
           },
-        }),
-        ...(ownerCascadeIds.length > 0
-          ? [
-              prisma.wikiPage.updateMany({
-                where: { id: { in: ownerCascadeIds } },
-                data: { ownerId: null },
-              }),
-            ]
-          : []),
-        prisma.wikiPageRoleAccess.deleteMany({ where: { pageId } }),
-        prisma.wikiPageRoleAccess.createMany({ data: roleAccess }),
-        ...(hasDescendants && input.cascade_visibility
-          ? [
-              prisma.wikiPage.updateMany({
-                where: { id: { in: descendantIds } },
-                data: { visibility: WikiPageVisibility.INHERIT },
-              }),
-              prisma.wikiPageRoleAccess.deleteMany({
-                where: {
-                  pageId: { in: descendantIds },
-                  type: WikiPageAccessType.READ,
-                },
-              }),
-            ]
-          : []),
-        ...(hasDescendants && input.cascade_editability
-          ? [
-              prisma.wikiPage.updateMany({
-                where: { id: { in: descendantIds } },
-                data: { editability: WikiPageEditability.INHERIT },
-              }),
-              prisma.wikiPageRoleAccess.deleteMany({
-                where: {
-                  pageId: { in: descendantIds },
-                  type: WikiPageAccessType.EDIT,
-                },
-              }),
-            ]
-          : []),
-        /** The manage tier has no column to reset, only the manager roles */
-        ...(hasDescendants && input.cascade_admin_roles
-          ? [
-              prisma.wikiPageRoleAccess.deleteMany({
-                where: {
-                  pageId: { in: descendantIds },
-                  type: WikiPageAccessType.ADMIN,
-                },
-              }),
-            ]
-          : []),
-        /** The upload tiers have no role lists to remove */
-        ...(hasDescendants && input.cascade_image_uploadability
-          ? [
-              prisma.wikiPage.updateMany({
-                where: { id: { in: descendantIds } },
-                data: { imageUploadability: WikiPageUploadability.INHERIT },
-              }),
-            ]
-          : []),
-        ...(hasDescendants && input.cascade_attachment_uploadability
-          ? [
-              prisma.wikiPage.updateMany({
-                where: { id: { in: descendantIds } },
-                data: {
-                  attachmentUploadability: WikiPageUploadability.INHERIT,
-                },
-              }),
-            ]
-          : []),
-        ...(prunes.length > 0
-          ? [
-              prisma.wikiPageRoleAccess.deleteMany({
-                where: {
-                  OR: prunes.map((prune) => ({
-                    pageId: prune.pageId,
-                    roleId: { in: prune.roleIds },
-                  })),
-                },
-              }),
-            ]
-          : []),
-      ]),
+          select: { id: true },
+        });
+
+        if (ownerCascadeIds.length > 0)
+          await transaction.wikiPage.updateMany({
+            where: { id: { in: ownerCascadeIds } },
+            data: { ownerId: null },
+          });
+
+        if (hasDescendants && Object.keys(descendantSettings).length > 0)
+          await transaction.wikiPage.updateMany({
+            where: { id: { in: descendantIds } },
+            data: descendantSettings,
+          });
+
+        for (const [grantPageId, grants] of grantsByPageId)
+          await replaceAccessGrantsInTransaction(
+            transaction,
+            { kind: AccessItemKind.WikiPage, id: grantPageId },
+            grants,
+            updatedById,
+          );
+      }),
     WikiErrorMessage.PageNotFound,
   );
 };

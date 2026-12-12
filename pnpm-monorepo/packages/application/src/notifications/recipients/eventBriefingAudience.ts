@@ -1,9 +1,15 @@
+import { WikiPageNamespace } from "@sam-monorepo/database/browser";
 import {
-  WikiPageEventScope,
-  WikiPageNamespace,
-} from "@sam-monorepo/database/browser";
-import type { WikiPage } from "@sam-monorepo/database/client";
-import { collectPositionScopeIdsForCitizen } from "@sam-monorepo/domain";
+  BriefingAudienceKind,
+  BriefingTier,
+  collectPositionScopeIdsForCitizen,
+  getBriefingAudience,
+  type BriefingAudience,
+} from "@sam-monorepo/domain";
+import {
+  ACCESS_GRANT_SELECT,
+  toAccessGrants,
+} from "../../access/accessGrantRows.js";
 import type { ApplicationContext } from "../../context.js";
 import { findEventCreatedRecipients } from "./eventCreated.js";
 import {
@@ -70,9 +76,15 @@ const findPositionScopeRecipients = async (
   };
 };
 
-/** The same root page as `canReadEventBriefing()` */
-const findBriefingRootPage = (context: ApplicationContext, eventId: string) =>
-  context.prisma.wikiPage.findFirst({
+/**
+ * The same root page as `canReadEventBriefing()`, with the readers of its
+ * settings and its grants
+ */
+const findBriefingRootPageAudience = async (
+  context: ApplicationContext,
+  eventId: string,
+): Promise<BriefingAudience | null> => {
+  const rootPage = await context.prisma.wikiPage.findFirst({
     where: {
       namespace: WikiPageNamespace.EVENT,
       eventId,
@@ -80,40 +92,46 @@ const findBriefingRootPage = (context: ApplicationContext, eventId: string) =>
       deletedAt: null,
     },
     orderBy: { createdAt: "asc" },
-    select: { eventReadScope: true, eventReadScopePositionId: true },
+    select: {
+      visibility: true,
+      editability: true,
+      accessGrants: { select: ACCESS_GRANT_SELECT },
+    },
   });
+  if (!rootPage) return null;
+
+  return getBriefingAudience(
+    { ...rootPage, grants: toAccessGrants(rootPage.accessGrants) },
+    BriefingTier.View,
+  );
+};
 
 const findAudience = async (
   context: ApplicationContext,
   input: FindEventBriefingAudienceRecipientsInput,
-  rootPage: Pick<WikiPage, "eventReadScope" | "eventReadScopePositionId">,
+  audience: BriefingAudience,
 ): Promise<EventNotificationRecipients | null> => {
-  switch (rootPage.eventReadScope) {
-    case WikiPageEventScope.PARTICIPANTS:
+  switch (audience.kind) {
+    case BriefingAudienceKind.Participants:
       return findEventParticipantRecipients(context, input);
 
-    case WikiPageEventScope.POSITION:
-      if (!rootPage.eventReadScopePositionId) return null;
+    case BriefingAudienceKind.Position:
+      // A deleted position gives the access only to the managers
+      if (!audience.positionId) return null;
 
-      return findPositionScopeRecipients(
-        context,
-        input,
-        rootPage.eventReadScopePositionId,
-      );
+      return findPositionScopeRecipients(context, input, audience.positionId);
 
-    case WikiPageEventScope.ALL:
+    case BriefingAudienceKind.All:
       return findEventCreatedRecipients(context, input);
 
-    // Only the managers can read the briefing. A root page cannot have the
-    // scope INHERIT: the resolver then gives the access only to the managers.
-    case WikiPageEventScope.MANAGERS:
-    case WikiPageEventScope.INHERIT:
+    // Only the managers can read the briefing. A root page has no parent to
+    // inherit from: the resolver then gives the access only to the managers.
+    case BriefingAudienceKind.Managers:
+    case BriefingAudienceKind.Inherit:
       return null;
 
     default:
-      throw new Error(
-        `Unknown read scope: ${rootPage.eventReadScope satisfies never}`,
-      );
+      throw new Error(`Unknown audience: ${audience.kind satisfies never}`);
   }
 };
 
@@ -125,31 +143,31 @@ export const findEventBriefingAudienceRecipients = async (
   context: ApplicationContext,
   input: FindEventBriefingAudienceRecipientsInput,
 ): Promise<EventNotificationRecipients | null> => {
-  const rootPage = await findBriefingRootPage(context, input.eventId);
-  if (!rootPage) return null;
+  const audience = await findBriefingRootPageAudience(context, input.eventId);
+  if (!audience) return null;
 
-  return findAudience(context, input, rootPage);
+  return findAudience(context, input, audience);
 };
 
 /**
- * The organizers can read the briefing at each scope (see
+ * The managers can read the briefing at each scope (see
  * `canReadEventBriefing()`)
  */
 export const findEventBriefingUpdatedRecipients = async (
   context: ApplicationContext,
   input: FindEventBriefingAudienceRecipientsInput,
 ): Promise<EventNotificationRecipients | null> => {
-  const [event, rootPage] = await Promise.all([
+  const [event, rootPageAudience] = await Promise.all([
     context.prisma.event.findUnique({
       where: { id: input.eventId },
       select: { id: true, name: true, ...EVENT_ORGANIZER_SELECT },
     }),
-    findBriefingRootPage(context, input.eventId),
+    findBriefingRootPageAudience(context, input.eventId),
   ]);
-  if (!event || !rootPage) return null;
+  if (!event || !rootPageAudience) return null;
 
   const [audience, organizers] = await Promise.all([
-    findAudience(context, input, rootPage),
+    findAudience(context, input, rootPageAudience),
     findEventOrganizers(context, event, {
       excludedCitizenId: input.excludedCitizenId,
     }),

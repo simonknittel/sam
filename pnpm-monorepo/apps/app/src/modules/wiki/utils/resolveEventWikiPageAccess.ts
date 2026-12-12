@@ -1,8 +1,9 @@
-import { WikiPageEventScope } from "@sam-monorepo/database/browser";
 import {
+  AccessGranteeKind,
+  BriefingAudienceKind,
   collectPositionScopeIdsForCitizen,
-  createEventWikiPagePermissionResolver,
-  type EventWikiPagePermissionSource,
+  createBriefingPageAccessResolver,
+  type BriefingPageAccessSource,
 } from "@sam-monorepo/domain";
 import type { EventWikiContextPosition } from "../queries/getEventWikiContext";
 import { getEventWikiPositionOptions } from "./getEventWikiPositionOptions";
@@ -14,7 +15,7 @@ import {
 import { getEventWikiReadAudienceLabel } from "./wikiReadAudienceLabel";
 
 interface Options {
-  /** See `isEventWikiScopeAvailable()` */
+  /** See `isBriefingAudienceAvailable()` */
   readonly participationEnabled: boolean;
   readonly positions: readonly EventWikiContextPosition[];
   readonly titleOf: (pageId: string) => string | undefined;
@@ -46,11 +47,11 @@ const combine = (first: Tiers, second: Tiers): Tiers => ({
 });
 
 /**
- * The positions that a read or edit scope of the page or of one of its
- * ancestors names. Only their branches can get more than the participants.
+ * The positions that a grant of the page or of one of its ancestors names.
+ * Only their branches can get more than the participants.
  */
 const collectNamedPositionIds = (
-  pagesById: ReadonlyMap<string, EventWikiPagePermissionSource>,
+  pagesById: ReadonlyMap<string, BriefingPageAccessSource>,
   pageId: string,
 ) => {
   const positionIds = new Set<string>();
@@ -59,16 +60,9 @@ const collectNamedPositionIds = (
 
   while (current && !visited.has(current.id)) {
     visited.add(current.id);
-    if (
-      current.eventReadScope === WikiPageEventScope.POSITION &&
-      current.eventReadScopePositionId
-    )
-      positionIds.add(current.eventReadScopePositionId);
-    if (
-      current.eventEditScope === WikiPageEventScope.POSITION &&
-      current.eventEditScopePositionId
-    )
-      positionIds.add(current.eventEditScopePositionId);
+    for (const { grantee } of current.grants)
+      if (grantee.kind === AccessGranteeKind.Position && grantee.positionId)
+        positionIds.add(grantee.positionId);
     current = current.parentId ? pagesById.get(current.parentId) : undefined;
   }
 
@@ -84,14 +78,20 @@ const collectNamedPositionIds = (
  * shows up only if it gets more than the audiences that contain it.
  */
 export const resolveEventWikiPageAccess = (
-  pages: readonly EventWikiPagePermissionSource[],
+  pages: readonly BriefingPageAccessSource[],
   pageId: string,
   { participationEnabled, positions, titleOf }: Options,
 ): WikiPageAccessGroup[] => {
   const resolve = (isParticipant: boolean, positionScopeIds: Set<string>) =>
-    createEventWikiPagePermissionResolver(
+    createBriefingPageAccessResolver(
       pages,
-      { isParticipant, isEventManager: false, positionScopeIds },
+      { citizenId: null, roleIds: new Set(), hasOverridePermission: false },
+      {
+        isEventViewer: true,
+        isEventParticipant: isParticipant,
+        isEventManager: false,
+        positionScopeIds,
+      },
       { frozen: false, participationEnabled },
     ).get(pageId);
 
@@ -163,7 +163,7 @@ export const resolveEventWikiPageAccess = (
   addEntry("Alle mit Event-Zugriff", everybody, NO_TIERS);
   addEntry(
     getEventWikiReadAudienceLabel(
-      { scope: WikiPageEventScope.PARTICIPANTS, positionId: null },
+      { kind: BriefingAudienceKind.Participants, positionId: null },
       positionNameOf,
     ),
     participant,
@@ -174,7 +174,7 @@ export const resolveEventWikiPageAccess = (
     if (!tiers) continue;
     addEntry(
       getEventWikiReadAudienceLabel(
-        { scope: WikiPageEventScope.POSITION, positionId },
+        { kind: BriefingAudienceKind.Position, positionId },
         positionNameOf,
       ),
       tiers,

@@ -2,15 +2,17 @@ import { Button2, Button2Variant } from "@/modules/common/components/Button2";
 import { Link } from "@/modules/common/components/Link";
 import { formatDate } from "@/modules/common/utils/formatDate";
 import { collectVisibleWikiPageAncestors } from "@sam-monorepo/application";
-import { WikiPageEventScope } from "@sam-monorepo/database/browser";
 import {
-  EventWikiScopeTier,
+  BriefingAudienceKind,
+  BriefingTier,
   collectVisibleWikiSubtree,
   collectWikiPageDescendants,
-  getEffectiveEventWikiScope,
+  getBriefingAudience,
+  getEffectiveBriefingAudience,
+  isBriefingAudienceAvailable,
   isEventWikiRootPage,
-  isEventWikiScopeAvailable,
-  type ResolvedEventWikiPagePermissions,
+  mapBriefingAudienceToEventWikiScope,
+  type ResolvedBriefingPageAccess,
 } from "@sam-monorepo/domain";
 import { FaHistory } from "react-icons/fa";
 import {
@@ -46,7 +48,7 @@ import { WikiPageTags } from "./WikiPageTags";
 interface Props {
   readonly context: EventWikiContext;
   readonly page: EventWikiContextPage;
-  readonly permissions: ResolvedEventWikiPagePermissions;
+  readonly permissions: ResolvedBriefingPageAccess;
 }
 
 /** The callers must check the viewer's read permission first */
@@ -77,15 +79,18 @@ export const EventWikiPageContent = async ({
 
   /** A template has no participation switch: its scopes are data */
   const participationEnabled = context.event?.participationEnabled ?? true;
-  const effectiveReadScope = getEffectiveEventWikiScope(
+  const effectiveReadAudience = getEffectiveBriefingAudience(
     context,
     page.id,
-    EventWikiScopeTier.Read,
+    BriefingTier.View,
   );
   const readAudienceLabel = getEventWikiReadAudienceLabel(
-    isEventWikiScopeAvailable(effectiveReadScope.scope, participationEnabled)
-      ? effectiveReadScope
-      : { scope: WikiPageEventScope.MANAGERS, positionId: null },
+    isBriefingAudienceAvailable(
+      effectiveReadAudience.kind,
+      participationEnabled,
+    )
+      ? effectiveReadAudience
+      : { kind: BriefingAudienceKind.Managers, positionId: null },
     (positionId) =>
       context.positions.find((position) => position.id === positionId)?.name,
   );
@@ -102,6 +107,20 @@ export const EventWikiPageContent = async ({
       ? undefined
       : context.pagesById.get(sourceId)?.title;
   const collabUrl = getWikiCollabUrl();
+
+  /** The dialog works with the scopes of the old columns */
+  const ownReadScope = mapBriefingAudienceToEventWikiScope(
+    getBriefingAudience(page, BriefingTier.View),
+  );
+  const ownEditScope = mapBriefingAudienceToEventWikiScope(
+    getBriefingAudience(page, BriefingTier.Edit),
+  );
+  const parentScopeOf = (tier: BriefingTier) =>
+    page.parentId
+      ? mapBriefingAudienceToEventWikiScope(
+          getEffectiveBriefingAudience(context, page.parentId, tier),
+        )
+      : null;
 
   const article = (
     <article className="rounded-primary bg-secondary p-4">
@@ -223,9 +242,9 @@ export const EventWikiPageContent = async ({
           pageId={page.id}
           isRootPage={isRootPage}
           participationEnabled={participationEnabled}
-          readScope={page.eventReadScope}
-          readScopePositionId={page.eventReadScopePositionId}
-          editScope={page.eventEditScope}
+          readScope={ownReadScope.scope}
+          readScopePositionId={ownReadScope.positionId}
+          editScope={ownEditScope.scope}
           imageUploadability={page.imageUploadability}
           attachmentUploadability={page.attachmentUploadability}
           positionOptions={getEventWikiPositionOptions(context.positions)}
@@ -243,24 +262,8 @@ export const EventWikiPageContent = async ({
               permissions.attachmentUploadabilitySourceId,
             ),
           }}
-          parentReadScope={
-            page.parentId
-              ? getEffectiveEventWikiScope(
-                  context,
-                  page.parentId,
-                  EventWikiScopeTier.Read,
-                )
-              : null
-          }
-          parentEditScope={
-            page.parentId
-              ? getEffectiveEventWikiScope(
-                  context,
-                  page.parentId,
-                  EventWikiScopeTier.Edit,
-                )
-              : null
-          }
+          parentReadScope={parentScopeOf(BriefingTier.View)}
+          parentEditScope={parentScopeOf(BriefingTier.Edit)}
           accessGroups={resolveEventWikiPageAccess(context.allPages, page.id, {
             participationEnabled,
             positions: context.positions,

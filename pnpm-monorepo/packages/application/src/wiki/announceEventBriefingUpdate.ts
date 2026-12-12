@@ -1,7 +1,9 @@
-import { WikiPageEventScope } from "@sam-monorepo/database/client";
 import {
   AuditEventType,
-  isEventWikiScopeAvailable,
+  BriefingAudienceKind,
+  BriefingTier,
+  getBriefingAudience,
+  isBriefingAudienceAvailable,
 } from "@sam-monorepo/domain";
 import * as z from "zod";
 import { requireCitizen, type Actor } from "../actor.js";
@@ -27,24 +29,25 @@ export type AnnounceEventBriefingUpdateInput = z.infer<
 
 /**
  * Whether more citizens than the managers can read the briefing of the event
- * now: a manager published it (see `updateEventWikiPagePermissions()`), and
- * the read scope of its root page is still wider than the managers. A scope
- * of the participation reads like the managers while the participation is
- * turned off.
+ * now: a manager published it (see `writeBriefingPageAccess()`), and the
+ * viewing audience of its root page is still wider than the managers. An
+ * audience of the participation reads like the managers while the
+ * participation is turned off.
  */
 export const isEventBriefingPublished = ({
   event,
   rootPage,
-}: Pick<EventWikiContext, "event" | "rootPage">) =>
-  event !== null &&
-  event.briefingPublishedAt !== null &&
-  rootPage !== null &&
-  rootPage.eventReadScope !== WikiPageEventScope.MANAGERS &&
-  rootPage.eventReadScope !== WikiPageEventScope.INHERIT &&
-  isEventWikiScopeAvailable(
-    rootPage.eventReadScope,
-    event.participationEnabled,
+}: Pick<EventWikiContext, "event" | "rootPage">) => {
+  if (event === null || event.briefingPublishedAt === null || !rootPage)
+    return false;
+
+  const audience = getBriefingAudience(rootPage, BriefingTier.View);
+  return (
+    audience.kind !== BriefingAudienceKind.Managers &&
+    audience.kind !== BriefingAudienceKind.Inherit &&
+    isBriefingAudienceAvailable(audience.kind, event.participationEnabled)
   );
+};
 
 /**
  * The pages save each edit at once, thus a manager decides when a change is

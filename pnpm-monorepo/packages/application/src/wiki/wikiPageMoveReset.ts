@@ -1,9 +1,5 @@
 import type { PrismaClientType } from "@sam-monorepo/database";
-import {
-  WikiPageEventScope,
-  WikiPageUploadability,
-  type Prisma,
-} from "@sam-monorepo/database/client";
+import { WikiPageEventScope, type Prisma } from "@sam-monorepo/database/client";
 import {
   collectWikiPageDescendants,
   WikiScopeKind,
@@ -18,7 +14,7 @@ import type { WikiPageScope } from "./wikiScope.js";
 
 type MoveResetClient = Pick<
   PrismaClientType,
-  "wikiPage" | "wikiPageRoleAccess"
+  "wikiPage" | "wikiPageRoleAccess" | "accessGrant"
 >;
 
 interface WikiPageMoveReset {
@@ -29,7 +25,7 @@ interface WikiPageMoveReset {
 
 /**
  * A moved page of the global wiki and its subtree take the permissions of
- * their new place: all tiers go back to INHERIT and the role lists go away.
+ * their new place: all tiers go back to INHERIT and the grants go away.
  * With the old settings, the page could become visible to the readers of
  * its new place, or roles that cannot read the new parent could lose their
  * access without a sign.
@@ -66,6 +62,13 @@ const buildGlobalWikiPageMoveReset = (
             }),
           ]
         : []),
+      prisma.accessGrant.deleteMany({
+        where: { wikiPageId: { in: subtreeIds } },
+      }),
+      /**
+       * The old storage of the transition, like the mirror of
+       * `replaceAccessGrantsInTransaction()` for pages without grants
+       */
       prisma.wikiPageRoleAccess.deleteMany({
         where: { pageId: { in: subtreeIds } },
       }),
@@ -74,8 +77,8 @@ const buildGlobalWikiPageMoveReset = (
 };
 
 /**
- * A moved page of a briefing and its subtree take the scopes and the upload
- * tiers of their new place. Here the reason is a result that the user can
+ * A moved page of a briefing and its subtree take the audiences and the
+ * upload tiers of their new place. Here the reason is a result that the user can
  * predict, not the security: the gate of the parent already limits the
  * access of a child. But the move dialogs tell that the page takes the
  * permissions of the new parent, in both scopes. A briefing has no top level
@@ -94,13 +97,20 @@ const buildBriefingPageMoveReset = (
       prisma.wikiPage.updateMany({
         where: { id: { in: subtreeIds } },
         data: {
+          ...INHERITED_WIKI_PAGE_PERMISSIONS,
+          /**
+           * The old storage of the transition, like the mirror of
+           * `replaceAccessGrantsInTransaction()` for pages that inherit
+           * without grants
+           */
           eventReadScope: WikiPageEventScope.INHERIT,
           eventReadScopePositionId: null,
           eventEditScope: WikiPageEventScope.INHERIT,
           eventEditScopePositionId: null,
-          imageUploadability: WikiPageUploadability.INHERIT,
-          attachmentUploadability: WikiPageUploadability.INHERIT,
         },
+      }),
+      prisma.accessGrant.deleteMany({
+        where: { wikiPageId: { in: subtreeIds } },
       }),
     ],
   };

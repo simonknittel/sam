@@ -1,42 +1,56 @@
 import {
   WikiPageNamespace,
   type Event,
+  type Prisma,
   type WikiPage,
 } from "@sam-monorepo/database/client";
 import {
-  collectPositionScopeIdsForCitizen,
   createBriefingWikiHrefBase,
-  resolveEventWikiPagePermissions,
+  resolveBriefingPageAccess,
   toEventContainer,
   WikiScopeKind,
+  type AccessGrant,
+  type BriefingPageAccessViewer,
   type EventContainer,
-  type EventWikiViewer,
-  type ResolvedEventWikiPagePermissions,
+  type EventGroupMemberships,
+  type ResolvedBriefingPageAccess,
 } from "@sam-monorepo/domain";
 import type { WikiPageHrefBase } from "@sam-monorepo/wiki-editor/helpers";
+import {
+  ACCESS_GRANT_SELECT,
+  toAccessGrants,
+} from "../access/accessGrantRows.js";
 import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
+import { isEventUpdatable } from "../events/eventManageRules.js";
 import {
-  isAllowedToManageEvent,
-  isEventUpdatable,
-} from "../events/eventManageRules.js";
-import { canActorSeeEvent } from "../events/eventVisibility.js";
+  EVENT_MEMBERSHIP_SELECT,
+  isEventViewer,
+  loadEventParticipation,
+  toEventGroupMemberships,
+  toEventMemberIdentity,
+} from "../events/eventMembership.js";
 import { withSpan } from "../withSpan.js";
 import type { WikiSharedContextPage } from "./wikiContext.js";
 
 /**
  * The shared page shape (so the tree, breadcrumb and sidebar utilities work
- * on both contexts) plus the event scope configuration. The role-based
- * columns are never loaded in the EVENT namespace.
+ * on both contexts) plus the access settings and the grants of the event
+ * groups. The pages of a briefing have no owner.
  */
 export type EventWikiContextPage = WikiSharedContextPage &
-  Pick<
-    WikiPage,
-    | "eventReadScope"
-    | "eventReadScopePositionId"
-    | "eventEditScope"
-    | "eventEditScopePositionId"
-  >;
+  Pick<WikiPage, "visibility" | "editability"> & {
+    readonly grants: AccessGrant[];
+  };
+
+/**
+ * The viewer of the briefing pages: who the viewer is for the override
+ * permission `event;manage`, and the event groups of the viewer. The
+ * managers include the holders of `event;manage`; in a template, the
+ * editors of the template.
+ */
+export type EventWikiContextViewer = BriefingPageAccessViewer &
+  EventGroupMemberships;
 
 export interface EventWikiContextPosition {
   readonly id: string;
@@ -60,14 +74,13 @@ export interface EventWikiContext {
     Event,
     | "id"
     | "name"
-    | "discordCreatorId"
     | "startTime"
     | "endTime"
     | "briefingPublishedAt"
     | "participationEnabled"
   > | null;
   positions: EventWikiContextPosition[];
-  viewer: EventWikiViewer;
+  viewer: EventWikiContextViewer;
   /** The event is over — every mutation is rejected, reading stays */
   frozen: boolean;
   /** All pages of the container, including soft-deleted ones */
@@ -80,10 +93,10 @@ export interface EventWikiContext {
    * gate — events without one have no wiki.
    */
   rootPage: EventWikiContextPage | null;
-  permissions: Map<string, ResolvedEventWikiPagePermissions>;
+  permissions: Map<string, ResolvedBriefingPageAccess>;
 }
 
-export const EVENT_WIKI_PAGE_SELECT = {
+const EVENT_WIKI_PAGE_ROW_SELECT = {
   id: true,
   parentId: true,
   title: true,
@@ -99,11 +112,26 @@ export const EVENT_WIKI_PAGE_SELECT = {
   deletedById: true,
   eventId: true,
   templateId: true,
-  eventReadScope: true,
-  eventReadScopePositionId: true,
-  eventEditScope: true,
-  eventEditScopePositionId: true,
+  visibility: true,
+  editability: true,
+  accessGrants: { select: ACCESS_GRANT_SELECT },
 } as const;
+
+/** The pages of one briefing container with their grants */
+export const findEventWikiContextPages = async (
+  context: Pick<ApplicationContext, "prisma">,
+  where: Prisma.WikiPageWhereInput,
+): Promise<EventWikiContextPage[]> => {
+  const pages = await context.prisma.wikiPage.findMany({
+    where: { ...where, namespace: WikiPageNamespace.EVENT },
+    select: EVENT_WIKI_PAGE_ROW_SELECT,
+  });
+
+  return pages.map(({ accessGrants, ...page }) => ({
+    ...page,
+    grants: toAccessGrants(accessGrants),
+  }));
+};
 
 export const EVENT_WIKI_POSITION_SELECT = {
   id: true,
@@ -156,36 +184,23 @@ export const buildEventWikiContext = (
   withSpan(context, "buildEventWikiContext", async () => {
     if (!actor.authorize("event", "read")) return null;
 
-    const citizenId = actor.citizen?.id ?? null;
-    const { discordUserId } = actor;
-
-    const [event, allPages] = await Promise.all([
+    const identity = toEventMemberIdentity(actor);
+    const [event, allPages, participation] = await Promise.all([
       context.prisma.event.findUnique({
         where: { id: eventId },
         select: {
+          ...EVENT_MEMBERSHIP_SELECT,
           id: true,
           name: true,
-          visibility: true,
-          deletedAt: true,
-          createdById: true,
-          discordCreatorId: true,
           startTime: true,
           endTime: true,
           briefingPublishedAt: true,
           participationEnabled: true,
-          managers: { select: { id: true } },
-          visibilityRoles: { select: { roleId: true } },
           positions: { select: EVENT_WIKI_POSITION_SELECT },
         },
       }),
-      context.prisma.wikiPage.findMany({
-        where: {
-          namespace: WikiPageNamespace.EVENT,
-          eventId,
-          templateId: null,
-        },
-        select: EVENT_WIKI_PAGE_SELECT,
-      }),
+      findEventWikiContextPages(context, { eventId, templateId: null }),
+      loadEventParticipation(context, eventId, identity),
     ]);
     if (!event) return null;
 
@@ -193,37 +208,23 @@ export const buildEventWikiContext = (
      * Restricted or soft-deleted events must not leak through their wiki: no
      * context means every caller behaves as if the event did not exist.
      */
-    if (!canActorSeeEvent(actor, event)) return null;
+    if (!isEventViewer(actor, event)) return null;
 
-    const participant =
-      discordUserId || citizenId
-        ? await context.prisma.eventParticipant.findFirst({
-            where: {
-              eventId,
-              cancelledAt: null,
-              OR: [
-                ...(discordUserId ? [{ discordUserId }] : []),
-                ...(citizenId ? [{ citizenId }] : []),
-              ],
-            },
-            select: { id: true },
-          })
-        : null;
-
-    const viewer: EventWikiViewer = {
-      isParticipant: participant !== null,
-      isEventManager: isAllowedToManageEvent(actor, event),
-      positionScopeIds: collectPositionScopeIdsForCitizen(
-        event.positions,
-        citizenId,
-      ),
+    const memberships = toEventGroupMemberships(event, identity, participation);
+    const viewer: EventWikiContextViewer = {
+      citizenId: identity.citizenId,
+      roleIds: identity.roleIds,
+      hasOverridePermission: identity.hasEventManage,
+      ...memberships,
     };
 
     const frozen = !isEventUpdatable(event, context.now());
-    const permissions = resolveEventWikiPagePermissions(allPages, viewer, {
-      frozen,
-      participationEnabled: event.participationEnabled,
-    });
+    const permissions = resolveBriefingPageAccess(
+      allPages,
+      viewer,
+      memberships,
+      { frozen, participationEnabled: event.participationEnabled },
+    );
     const pages = allPages.filter((page) => page.deletedAt === null);
     const rootPage = pickEventWikiRootPage(pages);
     const container = toEventContainer(event.id);
@@ -236,7 +237,6 @@ export const buildEventWikiContext = (
       event: {
         id: event.id,
         name: event.name,
-        discordCreatorId: event.discordCreatorId,
         startTime: event.startTime,
         endTime: event.endTime,
         briefingPublishedAt: event.briefingPublishedAt,

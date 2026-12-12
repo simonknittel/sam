@@ -1,12 +1,17 @@
+import { WikiPageNamespace, type Prisma } from "@sam-monorepo/database/client";
 import {
-  WikiPageEventScope,
-  WikiPageNamespace,
-  type Prisma,
-} from "@sam-monorepo/database/client";
-import {
+  AccessGranteeKind,
+  AccessItemKind,
   eventContainerColumns,
+  mergeAccessGrants,
+  type AccessGrant,
   type EventContainer,
 } from "@sam-monorepo/domain";
+import {
+  ACCESS_GRANT_SELECT,
+  toAccessGrants,
+} from "../access/accessGrantRows.js";
+import { replaceAccessGrantsInTransaction } from "../access/accessGrantWrites.js";
 import type { WikiSharedContextPage } from "./wikiContext.js";
 import type { WikiPagePermissionColumns } from "./wikiPageDefaults.js";
 import { findOrCreateWikiTags, toWikiPageTagsText } from "./wikiTags.js";
@@ -51,12 +56,12 @@ interface CopyWikiPagesParams {
   readonly initialIdBySourceId?: ReadonlyMap<string, string>;
   readonly createdByEntityId: string;
   /**
-   * Carries the source pages' briefing scopes and upload tiers over instead
-   * of resetting them to INHERIT, remapping POSITION references through this
-   * map. Used by the briefing copy (`copyBriefingTree`), where those scopes
-   * are the point of the blueprint; a reference that is not in the map
-   * degrades to managers-only, which is how a dangling POSITION scope
-   * behaves anyway.
+   * Carries the access settings, the grants and the upload tiers of the
+   * source pages over instead of resetting them to INHERIT, and remaps the
+   * position grants through this map. Used by the briefing copy
+   * (`copyBriefingTree`), where the audiences are the point of the
+   * blueprint; a position that is not in the map becomes a grant of a
+   * deleted position, which gives only the managers access.
    */
   readonly carryBriefingScopes?: {
     readonly positionIdBySourceId: ReadonlyMap<string, string>;
@@ -70,38 +75,30 @@ interface CopyWikiPagesResult {
 }
 
 /**
- * Remaps one page's POSITION scope references onto the copied lineup. A
- * scope that is not POSITION never carries a meaningful reference, and an
- * unmapped position falls back to NULL — the same fail-closed degradation a
- * deleted position causes (see WikiPage.eventReadScopePosition).
+ * Remaps the position grants of one page onto the copied lineup. An
+ * unmapped position becomes NULL: the same fail-closed state that a deleted
+ * position causes (see `AccessGrant.granteePosition`). Two grants that end
+ * on the same position merge to the higher level.
  */
-export const remapBriefingScopePositions = (
-  page: {
-    readonly eventReadScope: WikiPageEventScope;
-    readonly eventReadScopePositionId: string | null;
-    readonly eventEditScope: WikiPageEventScope;
-    readonly eventEditScopePositionId: string | null;
-  },
+export const remapBriefingPositionGrants = (
+  grants: readonly AccessGrant[],
   positionIdBySourceId: ReadonlyMap<string, string>,
-) => {
-  const remap = (scope: WikiPageEventScope, positionId: string | null) =>
-    scope === WikiPageEventScope.POSITION && positionId
-      ? (positionIdBySourceId.get(positionId) ?? null)
-      : null;
-
-  return {
-    eventReadScope: page.eventReadScope,
-    eventReadScopePositionId: remap(
-      page.eventReadScope,
-      page.eventReadScopePositionId,
+): AccessGrant[] =>
+  mergeAccessGrants(
+    grants.map((grant) =>
+      grant.grantee.kind === AccessGranteeKind.Position
+        ? {
+            ...grant,
+            grantee: {
+              kind: AccessGranteeKind.Position,
+              positionId: grant.grantee.positionId
+                ? (positionIdBySourceId.get(grant.grantee.positionId) ?? null)
+                : null,
+            },
+          }
+        : grant,
     ),
-    eventEditScope: page.eventEditScope,
-    eventEditScopePositionId: remap(
-      page.eventEditScope,
-      page.eventEditScopePositionId,
-    ),
-  };
-};
+  );
 
 /**
  * Creates the given pages inside the target container, on the caller's
@@ -132,10 +129,9 @@ export const copyWikiPagesIntoContainer = async (
         content: true,
         searchText: true,
         ydoc: true,
-        eventReadScope: true,
-        eventReadScopePositionId: true,
-        eventEditScope: true,
-        eventEditScopePositionId: true,
+        visibility: true,
+        editability: true,
+        accessGrants: { select: ACCESS_GRANT_SELECT },
         uploads: { select: { uploadId: true, kind: true } },
       },
     }),
@@ -218,10 +214,8 @@ export const copyWikiPagesIntoContainer = async (
         ...entry.permissions,
         ...(params.carryBriefingScopes && content
           ? {
-              ...remapBriefingScopePositions(
-                content,
-                params.carryBriefingScopes.positionIdBySourceId,
-              ),
+              visibility: content.visibility,
+              editability: content.editability,
               imageUploadability: entry.source.imageUploadability,
               attachmentUploadability: entry.source.attachmentUploadability,
             }
@@ -230,6 +224,21 @@ export const copyWikiPagesIntoContainer = async (
       },
       select: { id: true, slug: true },
     });
+
+    /**
+     * After the settings: the grants of a briefing page also write the old
+     * scope columns of the transition, from the settings of the page
+     */
+    if (params.carryBriefingScopes && content)
+      await replaceAccessGrantsInTransaction(
+        transaction,
+        { kind: AccessItemKind.BriefingPage, id: copy.id },
+        remapBriefingPositionGrants(
+          toAccessGrants(content.accessGrants),
+          params.carryBriefingScopes.positionIdBySourceId,
+        ),
+        params.createdByEntityId,
+      );
 
     newIdBySourceId.set(entry.source.id, copy.id);
     slugBySourceId.set(entry.source.id, copy.slug);

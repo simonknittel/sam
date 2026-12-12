@@ -2,14 +2,27 @@ import { WikiPageNamespace, type Prisma } from "@sam-monorepo/database/client";
 import {
   collectPositionScopeIdsForCitizen,
   comparePermissionSets,
-  createEventWikiPagePermissionResolver,
-  createWikiPagePermissionResolver,
+  createBriefingPageAccessResolver,
+  createWikiPageAccessResolver,
+  EventMembershipSet,
   getEventEndTime,
   type PermissionSet,
 } from "@sam-monorepo/domain";
+import {
+  ACCESS_GRANT_SELECT,
+  toAccessGrants,
+} from "../access/accessGrantRows.js";
 import { loadEffectivePermissionsOfCitizens } from "../auth/effectivePermissionsOfCitizens.js";
 import type { ApplicationContext } from "../context.js";
-import { resolveEventVisibility } from "../events/eventVisibility.js";
+import {
+  EVENT_MEMBERSHIP_SELECT,
+  isInEventSet,
+  toEventGroupMemberships,
+  toEventMemberIdentityOfCitizen,
+  type EventMemberIdentity,
+  type EventParticipationFacts,
+} from "../events/eventMembership.js";
+import { findWikiContextPages } from "./wikiContext.js";
 
 export const PENDING_WIKI_MENTION_SELECT = {
   id: true,
@@ -25,27 +38,12 @@ export type PendingWikiMention = Prisma.WikiPageCitizenMentionGetPayload<{
   select: typeof PENDING_WIKI_MENTION_SELECT;
 }>;
 
-const WIKI_PAGE_PERMISSION_SELECT = {
-  id: true,
-  parentId: true,
-  ownerId: true,
-  visibility: true,
-  editability: true,
-  imageUploadability: true,
-  attachmentUploadability: true,
-  roleAccess: { select: { roleId: true, type: true } },
-} satisfies Prisma.WikiPageSelect;
-
 const MENTION_EVENT_SELECT = {
+  ...EVENT_MEMBERSHIP_SELECT,
   id: true,
   startTime: true,
   endTime: true,
   participationEnabled: true,
-  createdById: true,
-  visibility: true,
-  deletedAt: true,
-  visibilityRoles: { select: { roleId: true } },
-  managers: { select: { id: true } },
   participants: {
     where: { cancelledAt: null },
     select: { citizenId: true },
@@ -57,12 +55,11 @@ const MENTION_EVENT_SELECT = {
     select: {
       id: true,
       parentId: true,
-      eventReadScope: true,
-      eventReadScopePositionId: true,
-      eventEditScope: true,
-      eventEditScopePositionId: true,
+      visibility: true,
+      editability: true,
       imageUploadability: true,
       attachmentUploadability: true,
+      accessGrants: { select: ACCESS_GRANT_SELECT },
     },
   },
 } satisfies Prisma.EventSelect;
@@ -72,26 +69,29 @@ type MentionEvent = Prisma.EventGetPayload<{
 }>;
 
 interface CitizenGrants {
-  readonly roleIds: ReadonlySet<string>;
   readonly hasLoginManage: boolean;
   readonly hasWikiManage: boolean;
   readonly hasEventRead: boolean;
-  readonly hasEventManage: boolean;
+  readonly identity: EventMemberIdentity;
 }
-
-const NO_GRANTS: CitizenGrants = {
-  roleIds: new Set(),
-  hasLoginManage: false,
-  hasWikiManage: false,
-  hasEventRead: false,
-  hasEventManage: false,
-};
 
 const hasPermission = (
   permissionSets: PermissionSet[],
   resource: PermissionSet["resource"],
   operation: PermissionSet["operation"],
 ) => comparePermissionSets({ resource, operation }, permissionSets);
+
+const getNoGrants = (citizenId: string): CitizenGrants => ({
+  hasLoginManage: false,
+  hasWikiManage: false,
+  hasEventRead: false,
+  identity: {
+    citizenId,
+    discordUserId: null,
+    roleIds: new Set(),
+    hasEventManage: false,
+  },
+});
 
 /**
  * The effective role ids and the app-level permissions of each citizen: the
@@ -110,17 +110,16 @@ const loadCitizenGrants = async (
   return new Map(
     citizenIds.map((citizenId): [string, CitizenGrants] => {
       const permissions = permissionsByCitizenId.get(citizenId);
-      if (!permissions) return [citizenId, NO_GRANTS];
+      if (!permissions) return [citizenId, getNoGrants(citizenId)];
 
-      const { roleIds, permissionSets } = permissions;
+      const { permissionSets } = permissions;
       return [
         citizenId,
         {
-          roleIds,
           hasLoginManage: hasPermission(permissionSets, "login", "manage"),
           hasWikiManage: hasPermission(permissionSets, "wiki", "manage"),
           hasEventRead: hasPermission(permissionSets, "event", "read"),
-          hasEventManage: hasPermission(permissionSets, "event", "manage"),
+          identity: toEventMemberIdentityOfCitizen(citizenId, permissions),
         },
       ];
     }),
@@ -130,14 +129,14 @@ const loadCitizenGrants = async (
 /**
  * Builds the check that a pending mention passes when the mentioned citizen
  * can log in and read the page now. A page of the WIKI namespace uses the
- * role-based resolver. A page of the EVENT namespace needs an event that the
- * citizen can see (`resolveEventVisibility()`, thus not deleted), like the
- * briefing of the app (`buildEventWikiContext()`). Then it uses the event
- * resolver, which keeps unpublished briefings silent.
+ * resolver of the global wiki. A page of the EVENT namespace needs an event
+ * that the citizen can see (the set "viewers", thus not deleted), like the
+ * briefing of the app (`buildEventWikiContext()`). Then it uses the resolver
+ * of the briefing pages, which keeps unpublished briefings silent.
  *
- * A second implementation of the gate of `buildEventWikiContext()`: it matches
- * the participants and the managers only by the citizen id, not by the Discord
- * id. Change the two together.
+ * A second implementation of the gate of `buildEventWikiContext()`: it
+ * matches the participants only by the citizen id, not by the Discord id.
+ * Change the two together.
  */
 export const createWikiMentionReadGate = async (
   context: ApplicationContext,
@@ -157,12 +156,7 @@ export const createWikiMentionReadGate = async (
 
   const [grantsByCitizenId, wikiPages, events] = await Promise.all([
     loadCitizenGrants(context, citizenIds),
-    hasWikiPageMention
-      ? context.prisma.wikiPage.findMany({
-          where: { namespace: WikiPageNamespace.WIKI },
-          select: WIKI_PAGE_PERMISSION_SELECT,
-        })
-      : [],
+    hasWikiPageMention ? findWikiContextPages(context) : [],
     eventIds.length > 0
       ? context.prisma.event.findMany({
           where: { id: { in: eventIds } },
@@ -175,51 +169,65 @@ export const createWikiMentionReadGate = async (
   const eventHasEnded = (event: MentionEvent) =>
     getEventEndTime(event) <= context.now();
 
+  const wikiPagesById = new Map(wikiPages.map((page) => [page.id, page]));
   const wikiResolvers = new Map<
     string,
-    ReturnType<typeof createWikiPagePermissionResolver>
+    ReturnType<typeof createWikiPageAccessResolver>
   >();
   const getWikiResolver = (citizenId: string, grants: CitizenGrants) => {
     const cachedResolver = wikiResolvers.get(citizenId);
     if (cachedResolver) return cachedResolver;
 
-    const resolver = createWikiPagePermissionResolver(wikiPages, {
-      citizenId,
-      roleIds: grants.roleIds,
-      hasWikiManage: grants.hasWikiManage,
-    });
+    const resolver = createWikiPageAccessResolver(
+      wikiPages,
+      {
+        citizenId,
+        roleIds: grants.identity.roleIds,
+        hasOverridePermission: grants.hasWikiManage,
+      },
+      wikiPagesById,
+    );
     wikiResolvers.set(citizenId, resolver);
     return resolver;
   };
 
+  const toParticipation = (
+    event: MentionEvent,
+    citizenId: string,
+  ): EventParticipationFacts => ({
+    isActiveParticipant: event.participants.some(
+      (participant) => participant.citizenId === citizenId,
+    ),
+    positionScopeIds: collectPositionScopeIdsForCitizen(
+      event.positions,
+      citizenId,
+    ),
+  });
+
   const eventResolvers = new Map<
     string,
-    ReturnType<typeof createEventWikiPagePermissionResolver>
+    ReturnType<typeof createBriefingPageAccessResolver>
   >();
   const getEventResolver = (
     event: MentionEvent,
-    citizenId: string,
     grants: CitizenGrants,
+    participation: EventParticipationFacts,
   ) => {
-    const key = `${event.id}:${citizenId}`;
+    const key = `${event.id}:${grants.identity.citizenId}`;
     const cachedResolver = eventResolvers.get(key);
     if (cachedResolver) return cachedResolver;
 
-    const resolver = createEventWikiPagePermissionResolver(
-      event.wikiPages,
+    const resolver = createBriefingPageAccessResolver(
+      event.wikiPages.map(({ accessGrants, ...page }) => ({
+        ...page,
+        grants: toAccessGrants(accessGrants),
+      })),
       {
-        isParticipant: event.participants.some(
-          (participant) => participant.citizenId === citizenId,
-        ),
-        isEventManager:
-          event.createdById === citizenId ||
-          event.managers.some((manager) => manager.id === citizenId) ||
-          grants.hasEventManage,
-        positionScopeIds: collectPositionScopeIdsForCitizen(
-          event.positions,
-          citizenId,
-        ),
+        citizenId: grants.identity.citizenId,
+        roleIds: grants.identity.roleIds,
+        hasOverridePermission: grants.identity.hasEventManage,
       },
+      toEventGroupMemberships(event, grants.identity, participation),
       {
         frozen: eventHasEnded(event),
         participationEnabled: event.participationEnabled,
@@ -230,7 +238,9 @@ export const createWikiMentionReadGate = async (
   };
 
   return (mention: PendingWikiMention) => {
-    const grants = grantsByCitizenId.get(mention.citizenId) ?? NO_GRANTS;
+    const grants =
+      grantsByCitizenId.get(mention.citizenId) ??
+      getNoGrants(mention.citizenId);
     if (!grants.hasLoginManage) return false;
 
     if (mention.page.namespace === WikiPageNamespace.WIKI) {
@@ -245,15 +255,17 @@ export const createWikiMentionReadGate = async (
       : undefined;
     if (!event || !grants.hasEventRead) return false;
 
-    const canSeeEvent = resolveEventVisibility(event, {
-      citizenId: mention.citizenId,
-      roleIds: grants.roleIds,
-      hasEventManage: grants.hasEventManage,
-    });
+    const participation = toParticipation(event, mention.citizenId);
+    const canSeeEvent = isInEventSet(
+      EventMembershipSet.Viewers,
+      event,
+      grants.identity,
+      { participation },
+    );
     if (!canSeeEvent) return false;
 
     return (
-      getEventResolver(event, mention.citizenId, grants).get(mention.pageId)
+      getEventResolver(event, grants, participation).get(mention.pageId)
         ?.canRead === true
     );
   };

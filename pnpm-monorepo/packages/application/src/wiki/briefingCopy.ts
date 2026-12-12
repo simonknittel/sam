@@ -1,4 +1,4 @@
-import { WikiPageNamespace, type Prisma } from "@sam-monorepo/database/client";
+import type { Prisma } from "@sam-monorepo/database/client";
 import type {
   EventContainer,
   EventContainerColumns,
@@ -6,7 +6,7 @@ import type {
 import { compareWikiPagesByOrder } from "@sam-monorepo/wiki-editor/helpers";
 import type { ApplicationContext } from "../context.js";
 import {
-  EVENT_WIKI_PAGE_SELECT,
+  findEventWikiContextPages,
   pickEventWikiRootPage,
   type EventWikiContextPage,
 } from "./eventWikiContext.js";
@@ -27,13 +27,9 @@ export const findBriefingCopySource = async (
   readonly pages: EventWikiContextPage[];
   readonly rootPage: EventWikiContextPage | null;
 }> => {
-  const pages = await context.prisma.wikiPage.findMany({
-    where: {
-      namespace: WikiPageNamespace.EVENT,
-      ...columns,
-      deletedAt: null,
-    },
-    select: EVENT_WIKI_PAGE_SELECT,
+  const pages = await findEventWikiContextPages(context, {
+    ...columns,
+    deletedAt: null,
   });
 
   return { pages, rootPage: pickEventWikiRootPage(pages) };
@@ -65,7 +61,7 @@ interface CopyBriefingTreeParams {
   readonly createdByEntityId: string;
   /**
    * Old→new position id map of the lineup that was cloned alongside, so
-   * position-scoped pages point at the copy's own positions.
+   * the position grants point at the copy's own positions.
    */
   readonly positionIdBySourceId: ReadonlyMap<string, string>;
 }
@@ -73,9 +69,9 @@ interface CopyBriefingTreeParams {
 /**
  * Copies a whole briefing — the blueprint of an event template into a new
  * event, an event's briefing into a new template, or one template's briefing
- * into its duplicate. Unlike the subtree copy this carries the pages' scopes
- * over: reproducing who will be able to read which page is the entire point
- * of a briefing blueprint.
+ * into its duplicate. Unlike the subtree copy this carries the access
+ * settings and the grants of the pages over: reproducing who will be able
+ * to read which page is the entire point of a briefing blueprint.
  *
  * Runs on the caller's transaction, so the copied briefing commits together
  * with whatever it belongs to.
@@ -93,8 +89,9 @@ export const copyBriefingTree = async (
     parentSourceId: page.parentId,
     sortOrder: page.sortOrder,
     /**
-     * The pages of a briefing have no role-based tiers and no owner: the
-     * managers of the container manage them (see WikiPage.ownerId)
+     * The pages of a briefing have no owner: the managers of the container
+     * manage them (see WikiPage.ownerId). The copy carries the settings and
+     * the grants of the source over these values.
      */
     permissions: { ...INHERITED_WIKI_PAGE_PERMISSIONS, ownerId: null },
   }));

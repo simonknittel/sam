@@ -3,8 +3,8 @@ import {
   collectWikiPageDescendants,
   createVariantWikiHrefBase,
   WikiScopeKind,
-  type ResolvedWikiPagePermissions,
-  type WikiPageViewer,
+  type ResolvedWikiPageAccess,
+  type WikiPageAccessViewer,
 } from "@sam-monorepo/domain";
 import type { WikiPageHrefBase } from "@sam-monorepo/wiki-editor/helpers";
 import type { Actor } from "../actor.js";
@@ -38,7 +38,7 @@ export interface VariantWikiContext {
   variant: Pick<Variant, "id" | "name">;
   /** The global wiki that the subtree comes from, for the content of a page */
   globalContext: WikiContext;
-  viewer: WikiPageViewer;
+  viewer: WikiPageAccessViewer;
   /**
    * The linked page: the locked root page of the embed. The actor can read
    * it.
@@ -52,7 +52,7 @@ export interface VariantWikiContext {
    */
   pages: WikiContextPage[];
   pagesById: Map<string, WikiContextPage>;
-  permissions: Map<string, ResolvedWikiPagePermissions>;
+  permissions: Map<string, ResolvedWikiPageAccess>;
 }
 
 /**

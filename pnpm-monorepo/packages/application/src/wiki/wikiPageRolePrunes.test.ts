@@ -1,52 +1,56 @@
 import {
-  WikiPageAccessType,
   WikiPageEditability,
   WikiPageUploadability,
   WikiPageVisibility,
 } from "@sam-monorepo/database/browser";
-import type {
-  WikiPagePermissionSource,
-  WikiPermissionRole,
+import {
+  AccessGranteeKind,
+  AccessLevel,
+  type AccessGrant,
+  type WikiPageAccessRole,
+  type WikiPageAccessSource,
 } from "@sam-monorepo/domain";
 import { describe, expect, test } from "vitest";
 import { collectWikiPageRolePrunes } from "./wikiPageRolePrunes.js";
 
 const page = (
-  overrides: Partial<WikiPagePermissionSource> & { id: string },
-): WikiPagePermissionSource => ({
+  overrides: Partial<WikiPageAccessSource> & { id: string },
+): WikiPageAccessSource => ({
   parentId: null,
   ownerId: "owner",
   visibility: WikiPageVisibility.RESTRICTED,
   editability: WikiPageEditability.RESTRICTED,
   imageUploadability: WikiPageUploadability.RESTRICTED,
   attachmentUploadability: WikiPageUploadability.RESTRICTED,
-  roleAccess: [],
+  grants: [],
   ...overrides,
 });
 
 const role = (
   id: string,
-  overrides: Partial<WikiPermissionRole> = {},
-): WikiPermissionRole => ({
+  overrides: Partial<WikiPageAccessRole> = {},
+): WikiPageAccessRole => ({
   id,
   effectiveRoleIds: [id],
-  hasWikiManage: false,
+  hasOverridePermission: false,
   ...overrides,
 });
 
-const read = (roleId: string) => ({
-  roleId,
-  type: WikiPageAccessType.READ,
+const roleGrant = (roleId: string, level: AccessLevel): AccessGrant => ({
+  grantee: { kind: AccessGranteeKind.Role, roleId },
+  level,
 });
+
+const read = (roleId: string) => roleGrant(roleId, AccessLevel.View);
 
 describe("collect wiki page role prunes", () => {
   test("drops read roles the parent locks out and keeps the rest", () => {
     const pages = [
-      page({ id: "root", roleAccess: [read("a")] }),
+      page({ id: "root", grants: [read("a")] }),
       page({
         id: "child",
         parentId: "root",
-        roleAccess: [read("a"), read("b")],
+        grants: [read("a"), read("b")],
       }),
     ];
 
@@ -59,11 +63,11 @@ describe("collect wiki page role prunes", () => {
     expect(prunes).toEqual([{ pageId: "child", roleIds: ["b"] }]);
   });
 
-  test("a single pass reaches dead entries further down the chain", () => {
+  test("a single pass reaches dead grants further down the chain", () => {
     const pages = [
-      page({ id: "root", roleAccess: [read("a")] }),
-      page({ id: "child", parentId: "root", roleAccess: [read("b")] }),
-      page({ id: "grandchild", parentId: "child", roleAccess: [read("b")] }),
+      page({ id: "root", grants: [read("a")] }),
+      page({ id: "child", parentId: "root", grants: [read("b")] }),
+      page({ id: "grandchild", parentId: "child", grants: [read("b")] }),
     ];
 
     const prunes = collectWikiPageRolePrunes(
@@ -80,8 +84,8 @@ describe("collect wiki page role prunes", () => {
 
   test("inherited roles count as access to the parent", () => {
     const pages = [
-      page({ id: "root", roleAccess: [read("a")] }),
-      page({ id: "child", parentId: "root", roleAccess: [read("b")] }),
+      page({ id: "root", grants: [read("a")] }),
+      page({ id: "child", parentId: "root", grants: [read("b")] }),
     ];
 
     const prunes = collectWikiPageRolePrunes(
@@ -97,15 +101,15 @@ describe("collect wiki page role prunes", () => {
     const pages = [
       page({
         id: "root",
-        roleAccess: [
-          { roleId: "editor", type: WikiPageAccessType.EDIT },
-          { roleId: "manager", type: WikiPageAccessType.ADMIN },
+        grants: [
+          roleGrant("editor", AccessLevel.Edit),
+          roleGrant("manager", AccessLevel.Manage),
         ],
       }),
       page({
         id: "child",
         parentId: "root",
-        roleAccess: [read("editor"), read("manager"), read("wiki-admin")],
+        grants: [read("editor"), read("manager"), read("wiki-admin")],
       }),
     ];
 
@@ -114,7 +118,7 @@ describe("collect wiki page role prunes", () => {
       [
         role("editor"),
         role("manager"),
-        role("wiki-admin", { hasWikiManage: true }),
+        role("wiki-admin", { hasOverridePermission: true }),
       ],
       ["child"],
     );
@@ -123,7 +127,7 @@ describe("collect wiki page role prunes", () => {
   });
 
   test("top-level pages are never pruned", () => {
-    const pages = [page({ id: "root", roleAccess: [read("a")] })];
+    const pages = [page({ id: "root", grants: [read("a")] })];
 
     const prunes = collectWikiPageRolePrunes(pages, [role("a")], ["root"]);
 
@@ -134,12 +138,12 @@ describe("collect wiki page role prunes", () => {
     // The role list is inactive while the page inherits, but it is not dead:
     // switching the page back to RESTRICTED must not silently lose it.
     const pages = [
-      page({ id: "root", roleAccess: [read("a")] }),
+      page({ id: "root", grants: [read("a")] }),
       page({
         id: "child",
         parentId: "root",
         visibility: WikiPageVisibility.INHERIT,
-        roleAccess: [read("a")],
+        grants: [read("a")],
       }),
     ];
 
@@ -148,15 +152,15 @@ describe("collect wiki page role prunes", () => {
     expect(prunes).toEqual([]);
   });
 
-  test("edit and manage entries are pruned by the same rule", () => {
+  test("edit and manage grants are pruned by the same rule", () => {
     const pages = [
-      page({ id: "root", roleAccess: [read("a")] }),
+      page({ id: "root", grants: [read("a")] }),
       page({
         id: "child",
         parentId: "root",
-        roleAccess: [
-          { roleId: "b", type: WikiPageAccessType.EDIT },
-          { roleId: "c", type: WikiPageAccessType.ADMIN },
+        grants: [
+          roleGrant("b", AccessLevel.Edit),
+          roleGrant("c", AccessLevel.Manage),
           read("a"),
         ],
       }),
@@ -175,7 +179,7 @@ describe("collect wiki page role prunes", () => {
     // The resolver treats a broken chain like a top-level page, so pruning
     // must not read it as "the parent grants nothing" and wipe the lists.
     const pages = [
-      page({ id: "orphan", parentId: "gone", roleAccess: [read("a")] }),
+      page({ id: "orphan", parentId: "gone", grants: [read("a")] }),
     ];
 
     const prunes = collectWikiPageRolePrunes(pages, [role("a")], ["orphan"]);

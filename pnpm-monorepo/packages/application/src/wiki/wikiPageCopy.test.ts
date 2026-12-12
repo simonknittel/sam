@@ -1,77 +1,64 @@
-import { WikiPageEventScope } from "@sam-monorepo/database/browser";
+import {
+  AccessGranteeKind,
+  AccessLevel,
+  type AccessGrant,
+} from "@sam-monorepo/domain";
 import { describe, expect, test } from "vitest";
-import { remapBriefingScopePositions } from "./wikiPageCopy.js";
+import { remapBriefingPositionGrants } from "./wikiPageCopy.js";
 
-const page = (
-  overrides: Partial<Parameters<typeof remapBriefingScopePositions>[0]> = {},
-) => ({
-  eventReadScope: WikiPageEventScope.INHERIT,
-  eventReadScopePositionId: null,
-  eventEditScope: WikiPageEventScope.INHERIT,
-  eventEditScopePositionId: null,
-  ...overrides,
+const positionGrant = (
+  positionId: string | null,
+  level: AccessLevel,
+): AccessGrant => ({
+  grantee: { kind: AccessGranteeKind.Position, positionId },
+  level,
 });
 
 const POSITION_MAP = new Map([["template-position", "event-position"]]);
 
-describe("remap briefing scope positions", () => {
-  test("points a position-scoped page at the cloned position", () => {
+describe("remap briefing position grants", () => {
+  test("points a position grant at the cloned position", () => {
     expect(
-      remapBriefingScopePositions(
-        page({
-          eventReadScope: WikiPageEventScope.POSITION,
-          eventReadScopePositionId: "template-position",
-          eventEditScope: WikiPageEventScope.POSITION,
-          eventEditScopePositionId: "template-position",
-        }),
+      remapBriefingPositionGrants(
+        [positionGrant("template-position", AccessLevel.Edit)],
         POSITION_MAP,
       ),
-    ).toEqual({
-      eventReadScope: WikiPageEventScope.POSITION,
-      eventReadScopePositionId: "event-position",
-      eventEditScope: WikiPageEventScope.POSITION,
-      eventEditScopePositionId: "event-position",
-    });
+    ).toEqual([positionGrant("event-position", AccessLevel.Edit)]);
   });
 
-  test("keeps the scopes of a page that references no position", () => {
+  test("keeps the grants of the other event groups", () => {
+    const grants: AccessGrant[] = [
+      {
+        grantee: { kind: AccessGranteeKind.EventParticipants },
+        level: AccessLevel.View,
+      },
+      {
+        grantee: { kind: AccessGranteeKind.EventViewers },
+        level: AccessLevel.View,
+      },
+    ];
+
+    expect(remapBriefingPositionGrants(grants, POSITION_MAP)).toEqual(grants);
+  });
+
+  test("turns an unmapped position into a deleted position", () => {
     expect(
-      remapBriefingScopePositions(
-        page({
-          eventReadScope: WikiPageEventScope.PARTICIPANTS,
-          eventEditScope: WikiPageEventScope.MANAGERS,
-        }),
+      remapBriefingPositionGrants(
+        [positionGrant("gone", AccessLevel.View)],
         POSITION_MAP,
       ),
-    ).toEqual({
-      eventReadScope: WikiPageEventScope.PARTICIPANTS,
-      eventReadScopePositionId: null,
-      eventEditScope: WikiPageEventScope.MANAGERS,
-      eventEditScopePositionId: null,
-    });
+    ).toEqual([positionGrant(null, AccessLevel.View)]);
   });
 
-  test("drops a stale reference the scope no longer uses", () => {
+  test("merges two grants that end on the same deleted position", () => {
     expect(
-      remapBriefingScopePositions(
-        page({
-          eventReadScope: WikiPageEventScope.ALL,
-          eventReadScopePositionId: "template-position",
-        }),
+      remapBriefingPositionGrants(
+        [
+          positionGrant("gone", AccessLevel.View),
+          positionGrant("also-gone", AccessLevel.Edit),
+        ],
         POSITION_MAP,
-      ).eventReadScopePositionId,
-    ).toBeNull();
-  });
-
-  test("degrades an unmapped position to managers-only, like a deleted one", () => {
-    expect(
-      remapBriefingScopePositions(
-        page({
-          eventReadScope: WikiPageEventScope.POSITION,
-          eventReadScopePositionId: "gone",
-        }),
-        POSITION_MAP,
-      ).eventReadScopePositionId,
-    ).toBeNull();
+      ),
+    ).toEqual([positionGrant(null, AccessLevel.Edit)]);
   });
 });

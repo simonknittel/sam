@@ -1,4 +1,4 @@
-import { WikiPageEventScope } from "@sam-monorepo/database/browser";
+import { BriefingAudienceKind } from "@sam-monorepo/domain";
 import { describe, expect, test } from "vitest";
 import { getEventWikiReadAudienceLabel } from "./wikiReadAudienceLabel";
 
@@ -6,10 +6,10 @@ const positionNameOf = (positionId: string) =>
   positionId === "marine" ? "Marine" : undefined;
 
 describe("event wiki read audience label", () => {
-  test("the scope ALL reads as everybody", () => {
+  test("the audience all reads as everybody", () => {
     expect(
       getEventWikiReadAudienceLabel(
-        { scope: WikiPageEventScope.ALL, positionId: null },
+        { kind: BriefingAudienceKind.All, positionId: null },
         positionNameOf,
       ),
     ).toBe("alle");
@@ -18,13 +18,13 @@ describe("event wiki read audience label", () => {
   test("a position that no longer exists leaves the group nameless", () => {
     expect(
       getEventWikiReadAudienceLabel(
-        { scope: WikiPageEventScope.POSITION, positionId: "deleted" },
+        { kind: BriefingAudienceKind.Position, positionId: "deleted" },
         positionNameOf,
       ),
     ).toBe("Aufstellung");
     expect(
       getEventWikiReadAudienceLabel(
-        { scope: WikiPageEventScope.POSITION, positionId: null },
+        { kind: BriefingAudienceKind.Position, positionId: null },
         positionNameOf,
       ),
     ).toBe("Aufstellung");
@@ -33,7 +33,7 @@ describe("event wiki read audience label", () => {
   test("a leftover INHERIT reads as managers only, like in the resolver", () => {
     expect(
       getEventWikiReadAudienceLabel(
-        { scope: WikiPageEventScope.INHERIT, positionId: null },
+        { kind: BriefingAudienceKind.Inherit, positionId: null },
         positionNameOf,
       ),
     ).toBe("Event-Manager");

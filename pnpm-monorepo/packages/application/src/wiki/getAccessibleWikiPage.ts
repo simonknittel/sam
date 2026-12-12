@@ -1,4 +1,3 @@
-import type { WikiPageTierPermissions } from "@sam-monorepo/domain";
 import type {
   EventWikiContext,
   EventWikiContextPage,
@@ -7,6 +6,7 @@ import type { VariantWikiContext } from "./variantWikiContext.js";
 import type {
   WikiContext,
   WikiContextPage,
+  WikiPageTierPermissions,
   WikiSharedContextPage,
 } from "./wikiContext.js";
 import type { WikiScope } from "./wikiScope.js";

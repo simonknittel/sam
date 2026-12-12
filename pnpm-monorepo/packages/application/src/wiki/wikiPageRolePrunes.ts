@@ -1,7 +1,8 @@
 import {
-  createWikiPageRoleResolvers,
-  type WikiPagePermissionSource,
-  type WikiPermissionRole,
+  AccessGranteeKind,
+  createWikiPageAccessRoleResolvers,
+  type WikiPageAccessRole,
+  type WikiPageAccessSource,
 } from "@sam-monorepo/domain";
 
 export interface WikiPageRolePrune {
@@ -10,12 +11,11 @@ export interface WikiPageRolePrune {
 }
 
 /**
- * Finds the role access entries that give nothing, because the role cannot
- * read the parent of the page. A page never gives more than the page above
- * it. Such entries would come back to life when the parent widens again,
- * thus the callers delete them and report what they removed. The read, edit
- * and manage entries have the same criterion, thus a pruned role loses all
- * of its entries on that page.
+ * Finds the role grants that give nothing, because the role cannot read the
+ * parent of the page. A page never gives more than the page above it. Such
+ * grants would come back to life when the parent widens again, thus the
+ * callers delete them and report what they removed. A role has one grant on
+ * a page, thus a pruned role loses its grant on that page.
  *
  * Give the page data as it is AFTER the change (for example a permission
  * update): the prunes come from it. One pass is sufficient also for deep
@@ -23,12 +23,12 @@ export interface WikiPageRolePrune {
  * same pass finds an entry below a pruned entry.
  */
 export const collectWikiPageRolePrunes = (
-  pages: readonly WikiPagePermissionSource[],
-  roles: readonly WikiPermissionRole[],
+  pages: readonly WikiPageAccessSource[],
+  roles: readonly WikiPageAccessRole[],
   pageIds: readonly string[],
 ): WikiPageRolePrune[] => {
   const pagesById = new Map(pages.map((page) => [page.id, page]));
-  const resolvers = createWikiPageRoleResolvers(pages, roles);
+  const resolvers = createWikiPageAccessRoleResolvers(pages, roles);
 
   const prunes: WikiPageRolePrune[] = [];
 
@@ -44,7 +44,9 @@ export const collectWikiPageRolePrunes = (
     if (!parent) continue;
 
     const roleIdsOnPage = new Set(
-      page.roleAccess.map((access) => access.roleId),
+      page.grants.flatMap(({ grantee }) =>
+        grantee.kind === AccessGranteeKind.Role ? [grantee.roleId] : [],
+      ),
     );
     if (roleIdsOnPage.size === 0) continue;
 

@@ -1,12 +1,14 @@
 import {
-  WikiPageAccessType,
   WikiPageEditability,
   WikiPageUploadability,
   WikiPageVisibility,
 } from "@sam-monorepo/database/browser";
-import type {
-  WikiPagePermissionSource,
-  WikiPermissionRole,
+import {
+  AccessGranteeKind,
+  AccessLevel,
+  type AccessGrant,
+  type WikiPageAccessRole,
+  type WikiPageAccessSource,
 } from "@sam-monorepo/domain";
 import { describe, expect, test } from "vitest";
 import {
@@ -15,26 +17,31 @@ import {
 } from "./resolveWikiPageEffectivePermissions";
 
 const page = (
-  overrides: Partial<WikiPagePermissionSource> & { id: string },
-): WikiPagePermissionSource => ({
+  overrides: Partial<WikiPageAccessSource> & { id: string },
+): WikiPageAccessSource => ({
   parentId: null,
   ownerId: null,
   visibility: WikiPageVisibility.RESTRICTED,
   editability: WikiPageEditability.RESTRICTED,
   imageUploadability: WikiPageUploadability.RESTRICTED,
   attachmentUploadability: WikiPageUploadability.RESTRICTED,
-  roleAccess: [],
+  grants: [],
   ...overrides,
 });
 
 const role = (
   id: string,
-  overrides: Partial<WikiPermissionRole> = {},
-): WikiPermissionRole => ({
+  overrides: Partial<WikiPageAccessRole> = {},
+): WikiPageAccessRole => ({
   id,
   effectiveRoleIds: [id],
-  hasWikiManage: false,
+  hasOverridePermission: false,
   ...overrides,
+});
+
+const roleGrant = (roleId: string, level: AccessLevel): AccessGrant => ({
+  grantee: { kind: AccessGranteeKind.Role, roleId },
+  level,
 });
 
 const titles: Record<string, string> = {
@@ -43,8 +50,8 @@ const titles: Record<string, string> = {
 };
 
 const resolve = (
-  pages: WikiPagePermissionSource[],
-  roles: WikiPermissionRole[],
+  pages: WikiPageAccessSource[],
+  roles: WikiPageAccessRole[],
   pageId: string,
   options: Partial<
     Parameters<typeof resolveWikiPageEffectivePermissions>[3]
@@ -70,10 +77,10 @@ describe("resolve wiki page effective permissions", () => {
       page({
         id: "root",
         ownerId: "owner",
-        roleAccess: [
-          { roleId: "reader", type: WikiPageAccessType.READ },
-          { roleId: "editor", type: WikiPageAccessType.EDIT },
-          { roleId: "manager", type: WikiPageAccessType.ADMIN },
+        grants: [
+          roleGrant("reader", AccessLevel.View),
+          roleGrant("editor", AccessLevel.Edit),
+          roleGrant("manager", AccessLevel.Manage),
         ],
       }),
     ];
@@ -84,7 +91,7 @@ describe("resolve wiki page effective permissions", () => {
         role("reader"),
         role("editor"),
         role("manager"),
-        role("wiki-admin", { hasWikiManage: true }),
+        role("wiki-admin", { hasOverridePermission: true }),
       ],
       "root",
       { owner },
@@ -144,15 +151,15 @@ describe("resolve wiki page effective permissions", () => {
     const pages = [
       page({
         id: "root",
-        roleAccess: [
-          { roleId: "manager", type: WikiPageAccessType.ADMIN },
-          { roleId: "own-manager", type: WikiPageAccessType.READ },
+        grants: [
+          roleGrant("manager", AccessLevel.Manage),
+          roleGrant("own-manager", AccessLevel.View),
         ],
       }),
       page({
         id: "child",
         parentId: "root",
-        roleAccess: [{ roleId: "own-manager", type: WikiPageAccessType.ADMIN }],
+        grants: [roleGrant("own-manager", AccessLevel.Manage)],
       }),
     ];
 
@@ -161,7 +168,7 @@ describe("resolve wiki page effective permissions", () => {
       [
         role("manager"),
         role("own-manager"),
-        role("wiki-admin", { hasWikiManage: true }),
+        role("wiki-admin", { hasOverridePermission: true }),
       ],
       "child",
     );
@@ -194,9 +201,9 @@ describe("resolve wiki page effective permissions", () => {
       page({
         id: "root",
         visibility: WikiPageVisibility.PUBLIC,
-        roleAccess: [
-          { roleId: "reader", type: WikiPageAccessType.READ },
-          { roleId: "editor", type: WikiPageAccessType.EDIT },
+        grants: [
+          roleGrant("reader", AccessLevel.View),
+          roleGrant("editor", AccessLevel.Edit),
         ],
       }),
     ];
@@ -223,7 +230,7 @@ describe("resolve wiki page effective permissions", () => {
     const pages = [
       page({
         id: "root",
-        roleAccess: [{ roleId: "reader", type: WikiPageAccessType.READ }],
+        grants: [roleGrant("reader", AccessLevel.View)],
       }),
       page({
         id: "child",
@@ -253,12 +260,12 @@ describe("resolve wiki page effective permissions", () => {
     const pages = [
       page({
         id: "root",
-        roleAccess: [{ roleId: "reader", type: WikiPageAccessType.READ }],
+        grants: [roleGrant("reader", AccessLevel.View)],
       }),
       page({
         id: "child",
         parentId: "root",
-        roleAccess: [{ roleId: "outsider", type: WikiPageAccessType.READ }],
+        grants: [roleGrant("outsider", AccessLevel.View)],
       }),
     ];
 
