@@ -49,7 +49,7 @@ export const countUniqueLogins = (
      * the most correct
      */
     const created = await context.prisma.dailyLoginCount.createMany({
-      data: [{ date: countedDay, count }],
+      data: [{ day: countedDay, count }],
       skipDuplicates: true,
     });
     if (created.count <= 0) return { date, count, saved: false };

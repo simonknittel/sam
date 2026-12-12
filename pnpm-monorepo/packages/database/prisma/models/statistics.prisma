@@ -45,11 +45,12 @@ model DailyFleetValue {
 
 model DailyLoginCount {
   id        String   @id @default(cuid())
-  date      DateTime @db.Date
+  /// See RoleCitizenCount.day
+  day       DateTime @db.Date
   count     Int
   createdAt DateTime @default(now()) @db.Timestamptz(3)
 
-  @@unique([date])
+  @@unique([day])
 }
 
 model DailyMcpUsageCount {

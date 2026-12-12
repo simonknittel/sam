@@ -32,10 +32,10 @@ test("stores the count under the day that it counts in Europe/Berlin", async () 
   const rows = await prisma.dailyLoginCount.findMany();
   expect(
     rows.map((row) => ({
-      date: row.date.toISOString().slice(0, 10),
+      day: row.day.toISOString().slice(0, 10),
       count: row.count,
     })),
-  ).toEqual([{ date: "2026-09-15", count: 2 }]);
+  ).toEqual([{ day: "2026-09-15", count: 2 }]);
 });
 
 test("a second run later in the night keeps the count of the first run", async () => {

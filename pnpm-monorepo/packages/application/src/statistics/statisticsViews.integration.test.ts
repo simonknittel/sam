@@ -420,9 +420,9 @@ test("gives the rows of the snapshot tables for the days of the statistics with 
   });
   await prisma.dailyLoginCount.createMany({
     data: [
-      { date: beforeFirstDay, count: 1 },
-      { date: day, count: 12 },
-      { date: todayColumnValue, count: 13 },
+      { day: beforeFirstDay, count: 1 },
+      { day, count: 12 },
+      { day: todayColumnValue, count: 13 },
     ],
   });
   await prisma.dailyMcpUsageCount.createMany({

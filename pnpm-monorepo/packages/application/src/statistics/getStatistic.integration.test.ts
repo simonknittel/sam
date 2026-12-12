@@ -104,8 +104,8 @@ const seedStatistics = async () => {
   });
   await prisma.dailyLoginCount.createMany({
     data: [
-      { date: new Date(FIRST_DAY), count: 12 },
-      { date: new Date(LAST_DAY), count: 13 },
+      { day: new Date(FIRST_DAY), count: 12 },
+      { day: new Date(LAST_DAY), count: 13 },
     ],
   });
   await prisma.dailyMcpUsageCount.create({
