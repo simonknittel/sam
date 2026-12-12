@@ -80,7 +80,6 @@ model Citizen {
   updatedWikiPages                             WikiPage[]                           @relation("updatedBy")
   deletedWikiPages                             WikiPage[]                           @relation("deletedBy")
   createdWikiPageSnapshots                     WikiPageSnapshot[]                   @relation("createdBy")
-  wikiPageFavorites                            WikiPageFavorite[]
   wikiPageVisits                               WikiPageVisit[]
   createdWikiPageReports                       WikiPageReport[]                     @relation("createdBy")
   resolvedWikiPageReports                      WikiPageReport[]                     @relation("resolvedBy")
@@ -88,7 +87,6 @@ model Citizen {
   createdWikiPageTags                          WikiPageTag[]                        @relation("createdBy")
   wikiPageMentions                             WikiPageCitizenMention[]             @relation("citizen")
   createdWikiPageCitizenMentions               WikiPageCitizenMention[]             @relation("createdBy")
-  appFavorites                                 CitizenAppFavorite[]
   favorites                                    Favorite[]
   onboardingTaskProgresses                     OnboardingTaskProgress[]
   onboardingStepProgresses                     OnboardingStepProgress[]

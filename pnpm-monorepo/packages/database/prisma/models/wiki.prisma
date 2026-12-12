@@ -120,7 +120,6 @@ model WikiPage {
   deletedBy   Citizen?  @relation("deletedBy", fields: [deletedById], references: [id], onDelete: SetNull)
 
   snapshots       WikiPageSnapshot[]
-  legacyFavorites WikiPageFavorite[]
   favorites       Favorite[]
   visits          WikiPageVisit[]
   reports         WikiPageReport[]
@@ -190,18 +189,6 @@ model WikiPageSnapshotUpload {
 
   @@unique([snapshotId, uploadId])
   @@index([uploadId])
-}
-
-/// Replaced by `Favorite`, like `CitizenAppFavorite`
-model WikiPageFavorite {
-  citizenId String
-  citizen   Citizen  @relation(fields: [citizenId], references: [id], onDelete: Cascade)
-  pageId    String
-  page      WikiPage @relation(fields: [pageId], references: [id], onDelete: Cascade)
-  createdAt DateTime @default(now()) @db.Timestamptz(3)
-
-  @@id([citizenId, pageId])
-  @@index([pageId])
 }
 
 model WikiPageVisit {
