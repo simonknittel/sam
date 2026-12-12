@@ -7,6 +7,7 @@ import type {
   GranteeKind,
   GrantOperation,
 } from "./remoteControlProgram/grantAccess.js";
+import type { SettingScope, SettingValue } from "./settings/settingTypes.js";
 
 /**
  * The system log is immutable: event type definitions are only ever added —
@@ -313,6 +314,7 @@ export enum AuditEventType {
   GAME_PATCH_CREATED = "GAME_PATCH_CREATED",
   GAME_PATCH_UPDATED = "GAME_PATCH_UPDATED",
   GAME_PATCH_DELETED = "GAME_PATCH_DELETED",
+  SETTING_UPDATED = "SETTING_UPDATED",
   // The read accesses, see `READ_AUDIT_EVENT_TYPES`
   /** @deprecated Superseded by USER_READ (the tool get_user replaced get_current_user) */
   CURRENT_USER_READ = "CURRENT_USER_READ",
@@ -2274,6 +2276,20 @@ export interface AuditEventDataByType {
     name: string | null;
     releasedAt: Date;
     isWipe: boolean;
+  };
+
+  /**
+   * One change of a setting of the registry (`SETTINGS`, `SETTING_FAMILIES`).
+   * The values are the values that applied: the default of the key without a
+   * row. The owner columns are null for an admin setting.
+   */
+  [AuditEventType.SETTING_UPDATED]: {
+    key: string;
+    scope: SettingScope;
+    citizenId: string | null;
+    oauthGrantId: string | null;
+    oldValue: SettingValue;
+    newValue: SettingValue;
   };
 
   [AuditEventType.CURRENT_USER_READ]: ReadAuditEventData;

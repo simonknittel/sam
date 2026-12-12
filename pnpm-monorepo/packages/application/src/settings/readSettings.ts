@@ -15,12 +15,17 @@ import {
   type SettingOwner,
 } from "./settingOwner.js";
 
+/** The client of the application context, or a transaction of it */
+interface SettingDatabase {
+  readonly prisma: Pick<ApplicationContext["prisma"], "setting">;
+}
+
 /**
  * The value of each key for the owner, or its default without a row. No
  * permission check: the caller checks it.
  */
 export const readSettingValues = async (
-  context: Pick<ApplicationContext, "prisma">,
+  context: SettingDatabase,
   owner: SettingOwner,
   keys: readonly string[],
 ): Promise<Map<string, SettingValue>> => {
@@ -43,7 +48,7 @@ export const readSettingValues = async (
 
 /** See `readSettingValues()`. Without an owner, an admin setting. */
 export const readSettingValue = async <Key extends SettingKey>(
-  context: Pick<ApplicationContext, "prisma">,
+  context: SettingDatabase,
   key: Key,
   owner: SettingOwner = ADMIN_SETTING_OWNER,
 ): Promise<SettingValueOf<Key>> => {

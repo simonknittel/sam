@@ -13,6 +13,7 @@ import {
   GrantOperation,
   isAppId,
   ReadMarkerSubject,
+  SettingScope,
   WebPushPruneReason,
   type AuditEventDataByType,
 } from "@sam-monorepo/domain";
@@ -26,6 +27,7 @@ export enum SystemLogArea {
   Notifications = "Benachrichtigungen",
   Other = "Sonstiges",
   RemoteControlProgram = "Remote Control Program",
+  Settings = "Einstellungen",
 }
 
 /** The group of a type in the filter of the system log */
@@ -102,6 +104,16 @@ const formatShareGrantOperation = (operation: GrantOperation) => {
 
 const formatShareGrantOperations = (operations: readonly GrantOperation[]) =>
   operations.map(formatShareGrantOperation).join(", ");
+
+const formatSettingOwner = ({
+  citizenId,
+  oauthGrantId,
+}: AuditEventDataByType[AuditEventType.SETTING_UPDATED]) => {
+  if (citizenId) return ` of citizen ${citizenId}`;
+  if (oauthGrantId) return ` of OAuth grant ${oauthGrantId}`;
+
+  return "";
+};
 
 interface GamePatchFields {
   readonly version: string;
@@ -3671,6 +3683,21 @@ export const AuditEventDefinitions: {
     },
     message: (data) =>
       `Game patch deleted: ${formatGamePatch(data)} (${data.gamePatchId})`,
+  },
+
+  [AuditEventType.SETTING_UPDATED]: {
+    type: AuditEventType.SETTING_UPDATED,
+    app: SystemLogArea.Settings,
+    data: {
+      key: "notifications.web_push.event_created",
+      scope: SettingScope.Citizen,
+      citizenId: "string",
+      oauthGrantId: null,
+      oldValue: true,
+      newValue: false,
+    },
+    message: (data) =>
+      `Setting ${data.key}${formatSettingOwner(data)} changed from ${JSON.stringify(data.oldValue)} to ${JSON.stringify(data.newValue)}`,
   },
 
   [AuditEventType.GAME_PATCHES_LISTED]: {

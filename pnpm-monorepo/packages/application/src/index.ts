@@ -87,6 +87,7 @@ export * from "./readMarkers/index.js";
 export * from "./remoteControlProgram/index.js";
 export * from "./roles/index.js";
 export * from "./seasonal/index.js";
+export * from "./settings/index.js";
 export * from "./silc/index.js";
 export * from "./spynet/index.js";
 export * from "./statistics/index.js";
