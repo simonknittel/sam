@@ -7,8 +7,8 @@ import {
 import { NOTE_RULE_OPERATIONS } from "@sam-monorepo/domain";
 import { useState } from "react";
 import { FaPlus, FaTrash } from "react-icons/fa";
-import { usePermissionsContext } from "../PermissionsContext";
 import { PermissionFrame } from "./PermissionFrame";
+import { useRules } from "./useRules";
 
 const OPERATION_LABELS: Readonly<
   Record<(typeof NOTE_RULE_OPERATIONS)[number], string>
@@ -28,21 +28,7 @@ interface Props {
 }
 
 export const NoteRuleEditor = ({ noteTypes, classificationLevels }: Props) => {
-  const { permissionStrings } = usePermissionsContext();
-
-  const [rules, setRules] = useState<string[]>(
-    permissionStrings.filter((permissionString) =>
-      permissionString.startsWith("note;"),
-    ),
-  );
-
-  const handleCreate = () => {
-    setRules((rules) => [...rules, `note`]);
-  };
-
-  const handleDelete = (ruleToRemove: string) => {
-    setRules((rules) => rules.filter((rule) => rule !== ruleToRemove));
-  };
+  const { rules, createRule, deleteRule } = useRules("note");
 
   return (
     <PermissionFrame title="Notizen">
@@ -56,11 +42,11 @@ export const NoteRuleEditor = ({ noteTypes, classificationLevels }: Props) => {
       {rules.length > 0 ? (
         rules.map((rule) => (
           <Rule
-            key={rule}
-            ruleString={rule}
+            key={rule.id}
+            ruleString={rule.ruleString}
             noteTypes={noteTypes}
             classificationLevels={classificationLevels}
-            handleDelete={() => handleDelete(rule)}
+            handleDelete={() => deleteRule(rule.id)}
           />
         ))
       ) : (
@@ -69,7 +55,7 @@ export const NoteRuleEditor = ({ noteTypes, classificationLevels }: Props) => {
         </p>
       )}
 
-      <Button variant="tertiary" onClick={handleCreate}>
+      <Button variant="tertiary" onClick={createRule} type="button">
         <FaPlus /> Regel erstellen
       </Button>
     </PermissionFrame>
@@ -178,7 +164,7 @@ const Rule = ({
       </select>
 
       <div className="flex items-center justify-end">
-        <Button variant="tertiary" onClick={() => handleDelete()}>
+        <Button variant="tertiary" onClick={handleDelete} type="button">
           <FaTrash /> Löschen
         </Button>
       </div>

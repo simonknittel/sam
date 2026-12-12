@@ -8,8 +8,8 @@ import { RolePicker } from "@/modules/roles/components/RolePicker/RolePicker";
 import { ROLE_RULE_OPERATIONS } from "@sam-monorepo/domain";
 import { useState } from "react";
 import { FaPlus, FaTrash } from "react-icons/fa";
-import { usePermissionsContext } from "../PermissionsContext";
 import { PermissionFrame } from "./PermissionFrame";
+import { useRules } from "./useRules";
 
 /** The rule target `*` stands for all roles */
 const ALL_ROLES_ENTRIES: readonly RolePickerExtraEntry[] = [
@@ -30,21 +30,7 @@ interface Props {
 }
 
 export const RoleRuleEditor = ({ roles }: Props) => {
-  const { permissionStrings } = usePermissionsContext();
-
-  const [rules, setRules] = useState<string[]>(
-    permissionStrings.filter((permissionString) =>
-      permissionString.startsWith("otherRole;"),
-    ),
-  );
-
-  const handleCreate = () => {
-    setRules((rules) => [...rules, `otherRole`]);
-  };
-
-  const handleDelete = (ruleToRemove: string) => {
-    setRules((rules) => rules.filter((rule) => rule !== ruleToRemove));
-  };
+  const { rules, createRule, deleteRule } = useRules("otherRole");
 
   return (
     <PermissionFrame title="Diese Rolle kann folgende Rollen ...">
@@ -56,10 +42,10 @@ export const RoleRuleEditor = ({ roles }: Props) => {
       {rules.length > 0 ? (
         rules.map((rule) => (
           <Rule
-            key={rule}
-            ruleString={rule}
+            key={rule.id}
+            ruleString={rule.ruleString}
             roles={roles}
-            handleDelete={() => handleDelete(rule)}
+            handleDelete={() => deleteRule(rule.id)}
           />
         ))
       ) : (
@@ -68,7 +54,7 @@ export const RoleRuleEditor = ({ roles }: Props) => {
         </p>
       )}
 
-      <Button variant="tertiary" onClick={handleCreate} type="button">
+      <Button variant="tertiary" onClick={createRule} type="button">
         <FaPlus /> Regel erstellen
       </Button>
     </PermissionFrame>
@@ -129,7 +115,7 @@ const Rule = ({ ruleString, roles, handleDelete }: RuleProps) => {
       </select>
 
       <div className="flex items-center justify-end">
-        <Button variant="tertiary" onClick={() => handleDelete()} type="button">
+        <Button variant="tertiary" onClick={handleDelete} type="button">
           <FaTrash /> Löschen
         </Button>
       </div>
