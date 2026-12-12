@@ -27,6 +27,14 @@ Each release gets a new number: the highest number of the `release-<number>` tag
 
 Do not delete the tag with the highest number: the next release then uses its number again.
 
+## Notification triggers
+
+The app and the Lambda functions send the notification triggers (`triggerNotificationsAfterSave()`), and the notification router parses them with the trigger schemas. The Release workflow deploys the app and the Lambda functions in parallel. For a change that the router of the release in production does not accept (a new trigger, a renamed trigger, a new required field):
+
+1. Make the router accept the old and the new form.
+2. Start the [Deploy Lambda functions workflow](../.github/workflows/deploy-lambda-functions.yml) before the Release workflow, so that the router accepts the new form before the app sends it.
+3. Remove the old form in a later release.
+
 ## Collab server
 
 The wiki collaboration server is not part of the Release workflow. The [Build collab server workflow](../../.github/workflows/build-collab-server.yml) builds and pushes the `ghcr.io/simonknittel/sam-collab` image on each push to `main` that changes the collab server or its workspace dependencies. You can also start this workflow manually. In production, an externally managed host pins an image and runs the server.

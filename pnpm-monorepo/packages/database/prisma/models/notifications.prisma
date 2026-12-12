@@ -45,7 +45,7 @@ model WebPushSubscription {
   @@index([citizenId])
 }
 
-/// A sent reminder of the reminder registry (`REMINDERS` of the application
+/// A sent reminder of the reminder registry (`ReminderKey` of the application
 /// package). The job writes the row before the trigger, thus the unique
 /// indexes let two runs send a reminder only once. A failed trigger deletes
 /// its rows again, and the next run tries again. Exactly one source column
