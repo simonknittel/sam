@@ -497,7 +497,7 @@ test.describe("the lineup write tools of the MCP server", () => {
       positions: [templatePosition],
     } = await createEventTemplate(prisma, {
       name: "Patrouillenvorlage",
-      ownedById: organizer.entity.id,
+      ownerId: organizer.entity.id,
       positionNames: ["Vorlagenposten"],
     });
 

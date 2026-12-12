@@ -105,11 +105,7 @@ export const WIKI_CONTEXT_PAGE_SELECT = {
   accessGrants: { select: ACCESS_GRANT_SELECT },
 } as const;
 
-/**
- * All pages of the global wiki with their grants, for the resolvers of the
- * wiki. Until the contract migration, a page can be PUBLIC without an
- * "everyone" grant: the resolver reads PUBLIC like such a grant.
- */
+/** All pages of the global wiki with their grants, for the resolvers of the wiki */
 export const findWikiContextPages = async (
   context: Pick<ApplicationContext, "prisma">,
 ): Promise<WikiContextPage[]> => {

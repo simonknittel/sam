@@ -1,5 +1,5 @@
 import type { PrismaClientType } from "@sam-monorepo/database";
-import { WikiPageEventScope, type Prisma } from "@sam-monorepo/database/client";
+import type { Prisma } from "@sam-monorepo/database/client";
 import {
   AccessItemKind,
   collectWikiPageDescendants,
@@ -12,15 +12,12 @@ import {
 import type { EventWikiContextPage } from "./eventWikiContext.js";
 import type { WikiContextPage } from "./wikiContext.js";
 import {
-  getTopLevelWikiPagePermissions,
   INHERITED_WIKI_PAGE_PERMISSIONS,
+  TOP_LEVEL_WIKI_PAGE_PERMISSIONS,
 } from "./wikiPageDefaults.js";
 import type { WikiPageScope } from "./wikiScope.js";
 
-type MoveResetClient = Pick<
-  PrismaClientType,
-  "wikiPage" | "wikiPageRoleAccess" | "accessGrant"
->;
+type MoveResetClient = Pick<PrismaClientType, "wikiPage" | "accessGrant">;
 
 interface WikiPageMoveReset {
   /** The moved page and its descendants, also the descendants in the trash */
@@ -58,7 +55,7 @@ const buildGlobalWikiPageMoveReset = (
         where: { id: page.id },
         data: newParentId
           ? INHERITED_WIKI_PAGE_PERMISSIONS
-          : getTopLevelWikiPagePermissions(page.ownerId ?? movedById),
+          : TOP_LEVEL_WIKI_PAGE_PERMISSIONS,
         select: { id: true },
       }),
       ...(descendantIds.length > 0
@@ -88,13 +85,6 @@ const buildGlobalWikiPageMoveReset = (
               select: { id: true },
             }),
           ]),
-      /**
-       * The old storage of the transition, like the mirror of
-       * `replaceAccessGrantsInTransaction()` for pages without grants
-       */
-      prisma.wikiPageRoleAccess.deleteMany({
-        where: { pageId: { in: subtreeIds } },
-      }),
     ],
   };
 };
@@ -119,18 +109,7 @@ const buildBriefingPageMoveReset = (
     statements: [
       prisma.wikiPage.updateMany({
         where: { id: { in: subtreeIds } },
-        data: {
-          ...INHERITED_WIKI_PAGE_PERMISSIONS,
-          /**
-           * The old storage of the transition, like the mirror of
-           * `replaceAccessGrantsInTransaction()` for pages that inherit
-           * without grants
-           */
-          eventReadScope: WikiPageEventScope.INHERIT,
-          eventReadScopePositionId: null,
-          eventEditScope: WikiPageEventScope.INHERIT,
-          eventEditScopePositionId: null,
-        },
+        data: INHERITED_WIKI_PAGE_PERMISSIONS,
       }),
       prisma.accessGrant.deleteMany({
         where: { wikiPageId: { in: subtreeIds } },
@@ -141,10 +120,8 @@ const buildBriefingPageMoveReset = (
 
 /**
  * The permission reset of a page that gets a new parent, the same on both
- * reparent paths (a move and a drop in the sidebar tree). Put the statements
- * before the update that sets the new parent: the database allows PUBLIC
- * only on a top-level page, and the reset removes PUBLIC from a page that
- * gets a parent.
+ * reparent paths (a move and a drop in the sidebar tree). The reset also
+ * removes the "everyone" View grant, which only a top-level page can have.
  *
  * @param pageId A page of the scope
  */

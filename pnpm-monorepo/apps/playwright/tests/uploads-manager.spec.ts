@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { WikiPageUploadKind } from "@sam-monorepo/database/client";
+import { WikiPageVisibilityChoice } from "@sam-monorepo/domain";
 import path from "node:path";
 import {
   createAppEvent,
@@ -9,7 +10,6 @@ import {
   createWikiPage,
   futureEvent,
   wikiDocument,
-  WikiPageVisibility,
   wikiParagraph,
 } from "../fixtures/factories";
 import {
@@ -177,7 +177,7 @@ test("a manager sees every upload with its author and can filter them", async ({
 
   const wikiPage = await createWikiPage(prisma, {
     title: "Fremdseite",
-    visibility: WikiPageVisibility.PUBLIC,
+    visibility: WikiPageVisibilityChoice.Public,
   });
   await createUpload(prisma, stranger.entity, {
     fileName: "Fremdes Dokument.pdf",

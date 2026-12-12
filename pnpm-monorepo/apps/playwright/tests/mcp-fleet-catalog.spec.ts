@@ -1,3 +1,4 @@
+import { WikiPageVisibilityChoice } from "@sam-monorepo/domain";
 import { expectAuditEvents } from "../fixtures/audit";
 import {
   AccessLevel,
@@ -7,7 +8,6 @@ import {
   createVariant,
   createWikiPage,
   roleGrant,
-  WikiPageVisibility,
 } from "../fixtures/factories";
 import {
   callForContent,
@@ -299,7 +299,7 @@ test.describe("the ship catalog tools of the MCP server", () => {
 
     const restrictedPage = await createWikiPage(prisma, {
       title: "Geheimes Handbuch",
-      visibility: WikiPageVisibility.RESTRICTED,
+      visibility: WikiPageVisibilityChoice.Restricted,
       grants: [
         roleGrant(
           (await createRole(prisma, { name: "vorstand" })).id,
@@ -309,7 +309,7 @@ test.describe("the ship catalog tools of the MCP server", () => {
     });
     const publicPage = await createWikiPage(prisma, {
       title: "Cutlass Handbuch",
-      visibility: WikiPageVisibility.PUBLIC,
+      visibility: WikiPageVisibilityChoice.Public,
     });
     expect(
       await callForError(managerClient, "update_ship_variant", {

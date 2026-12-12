@@ -2,6 +2,7 @@ import {
   AccessGrantLevel,
   WikiPageNamespace,
 } from "@sam-monorepo/database/client";
+import { WikiPageVisibilityChoice } from "@sam-monorepo/domain";
 import { expectAuditEvents } from "../fixtures/audit";
 import {
   createAppEvent,
@@ -202,7 +203,7 @@ test.describe("the wiki write tool of the MCP server", () => {
     // Each user reads it, but nobody except wiki;manage manages it
     const publicPage = await createWikiPage(prisma, {
       title: "Regeln",
-      visibility: WikiPageVisibility.PUBLIC,
+      visibility: WikiPageVisibilityChoice.Public,
     });
 
     const authorClient = await connectMcpClient(

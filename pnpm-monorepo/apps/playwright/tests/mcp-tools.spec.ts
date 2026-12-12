@@ -6,6 +6,7 @@ import {
   TaskRewardType,
   TaskVisibility,
 } from "@sam-monorepo/database/client";
+import { WikiPageVisibilityChoice } from "@sam-monorepo/domain";
 import {
   AccessLevel,
   addCitizenToOrganization,
@@ -22,7 +23,6 @@ import {
   roleGrant,
   wikiDocument,
   wikiHeading,
-  WikiPageVisibility,
   wikiParagraph,
 } from "../fixtures/factories";
 import {
@@ -361,7 +361,7 @@ test.describe("the read tools of the MCP server", () => {
     const secretRole = await createRole(prisma, { name: "mcp-geheim" });
     const page = await createWikiPage(prisma, {
       title: "Sprungpunkte",
-      visibility: WikiPageVisibility.PUBLIC,
+      visibility: WikiPageVisibilityChoice.Public,
       content: wikiDocument(
         wikiHeading(2, "Route nach Pyro"),
         wikiParagraph("Der Sprungpunkt liegt im Stanton-System."),
@@ -369,7 +369,7 @@ test.describe("the read tools of the MCP server", () => {
     });
     const secretPage = await createWikiPage(prisma, {
       title: "Geheimplan",
-      visibility: WikiPageVisibility.RESTRICTED,
+      visibility: WikiPageVisibilityChoice.Restricted,
       grants: [roleGrant(secretRole.id, AccessLevel.View)],
       content: wikiDocument(wikiParagraph("Ein geheimer Sprungpunkt.")),
     });

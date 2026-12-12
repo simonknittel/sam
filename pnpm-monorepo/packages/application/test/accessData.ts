@@ -28,7 +28,7 @@ interface EventAccessOptions {
   readonly ownerId: string | null;
   /**
    * An "everyone" View grant: everyone with `event;read` sees the event. The
-   * default is a public event, like the old default of `Event.visibility`.
+   * default is a public event.
    */
   readonly isPublic?: boolean;
   /** The roles that see a restricted event */
@@ -41,9 +41,8 @@ interface EventAccessOptions {
 
 /**
  * The owner grant and the grants of an event for the `data` of
- * `prisma.event.create()`, the owner also as the creator. The old columns
- * (`createdById`, `visibility`, `visibilityRoles`, `managers`) give no
- * access.
+ * `prisma.event.create()`, the owner also as the creator. The creator gives
+ * no access.
  */
 export const eventAccessData = ({
   ownerId,

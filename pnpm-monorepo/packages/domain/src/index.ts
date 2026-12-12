@@ -1,5 +1,6 @@
 export {
   getRoleAccessGrants,
+  isEveryoneGrant,
   isSameAccessGrants,
   mergeAccessGrants,
   toAuditAccessGrants,
@@ -58,6 +59,7 @@ export {
   type BriefingPageAccessViewer,
   type ResolvedBriefingPageAccess,
 } from "./access/briefingPageAccess.js";
+export { mapEventVisibilityToGrants } from "./access/eventVisibilityGrants.js";
 export {
   getGrantedAccessLevel,
   resolveAccess,
@@ -65,16 +67,6 @@ export {
   type AccessViewer,
   type EventGroupMemberships,
 } from "./access/resolveAccess.js";
-export {
-  getMigratedEventOwnerId,
-  mapBriefingAudienceToEventWikiScope,
-  mapEventManagersToGrants,
-  mapEventTemplateRoleAccessToGrants,
-  mapEventVisibilityToGrants,
-  mapEventWikiScopesToFields,
-  mapFlowRoleAccessToGrants,
-  mapWikiPageAccessToFields,
-} from "./access/storedAccessMapping.js";
 export {
   createWikiPageAccessResolver,
   createWikiPageAccessRoleResolvers,
@@ -534,6 +526,11 @@ export {
   isEventWikiRootPage,
   type VisibleWikiSubtreeEntry,
 } from "./wiki/wikiPageTree.js";
+export {
+  WikiPageVisibilityChoice,
+  getWikiPageVisibilityChoice,
+  toWikiPageAccessOfChoice,
+} from "./wiki/wikiPageVisibilityChoice.js";
 export {
   GLOBAL_WIKI_BASE_PATH,
   GLOBAL_WIKI_HREF_BASE,

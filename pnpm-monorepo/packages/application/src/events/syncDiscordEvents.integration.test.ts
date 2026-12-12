@@ -93,7 +93,7 @@ describe("syncDiscordEvents", () => {
       include: { wikiPages: true },
     });
     expect(event.createdById).toBe(creator.id);
-    expect(event.wikiPages.map((page) => page.ownerId)).toEqual([creator.id]);
+    expect(event.wikiPages).toHaveLength(1);
 
     const participants = await getParticipants(scheduledEvent);
     expect(

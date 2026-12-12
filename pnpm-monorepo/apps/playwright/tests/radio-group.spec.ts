@@ -1,12 +1,15 @@
-import { WikiPageSidebarMode } from "@sam-monorepo/database/client";
+import {
+  AccessGrantGranteeKind,
+  AccessGrantLevel,
+  WikiPageSidebarMode,
+} from "@sam-monorepo/database/client";
+import { WikiPageVisibilityChoice } from "@sam-monorepo/domain";
 import {
   createAppEvent,
   createCitizen,
   createRole,
   createWikiPage,
-  EventVisibility,
   futureEvent,
-  WikiPageVisibility,
 } from "../fixtures/factories";
 import {
   clickUntilVisible,
@@ -35,7 +38,7 @@ test("a manager hides a wiki page from the sidebar", async ({
   });
   const wikiPage = await createWikiPage(prisma, {
     title: "Radioseite",
-    visibility: WikiPageVisibility.PUBLIC,
+    visibility: WikiPageVisibilityChoice.Public,
   });
 
   await signIn(manager.user);
@@ -96,19 +99,19 @@ test("a radio group keeps its selection after the action of its form", async ({
    */
   await expect(saveButton).toBeEnabled();
   await expect(restricted).toBeChecked();
+  /** Restricted: no "everyone" grant, only the View grant of the role */
+  const findViewers = async () =>
+    (
+      await prisma.accessGrant.findMany({
+        where: { eventId: event.id, level: AccessGrantLevel.view },
+        select: { granteeKind: true, granteeRoleId: true },
+      })
+    ).map(({ granteeKind, granteeRoleId }) => ({ granteeKind, granteeRoleId }));
   await expect
-    .poll(async () => {
-      const { visibility, visibilityRoles } =
-        await prisma.event.findUniqueOrThrow({
-          where: { id: event.id },
-          include: { visibilityRoles: true },
-        });
-      return {
-        visibility,
-        roleIds: visibilityRoles.map(({ roleId }) => roleId),
-      };
-    })
-    .toEqual({ visibility: EventVisibility.RESTRICTED, roleIds: [role.id] });
+    .poll(findViewers)
+    .toEqual([
+      { granteeKind: AccessGrantGranteeKind.role, granteeRoleId: role.id },
+    ]);
 
   /** The save of a different tile refreshes the page */
   await page.getByLabel("Titel").fill("Operation Auswahl II");
@@ -119,13 +122,12 @@ test("a radio group keeps its selection after the action of its form", async ({
     .poll(() =>
       prisma.event.findUniqueOrThrow({
         where: { id: event.id },
-        include: { visibilityRoles: true },
+        select: { name: true },
       }),
     )
-    .toMatchObject({
-      name: "Operation Auswahl II",
-      visibility: EventVisibility.RESTRICTED,
-      visibilityRoles: [{ roleId: role.id }],
-    });
+    .toEqual({ name: "Operation Auswahl II" });
+  expect(await findViewers()).toEqual([
+    { granteeKind: AccessGrantGranteeKind.role, granteeRoleId: role.id },
+  ]);
   await expect(restricted).toBeChecked();
 });

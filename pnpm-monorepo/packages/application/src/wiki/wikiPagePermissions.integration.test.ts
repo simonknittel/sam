@@ -14,6 +14,7 @@ import {
   BriefingAudienceKind,
   toAuditAccessGrants,
   WikiPageOwnerMode,
+  WikiPageVisibilityChoice,
   type AccessGrant,
 } from "@sam-monorepo/domain";
 import { beforeEach, describe, expect, test } from "vitest";
@@ -117,7 +118,7 @@ const dialogInput = (
   overrides: Partial<UpdateWikiPagePermissionsInput> = {},
 ): UpdateWikiPagePermissionsInput => ({
   page_id: pageId,
-  visibility: WikiPageVisibility.RESTRICTED,
+  visibility: WikiPageVisibilityChoice.Restricted,
   editability: WikiPageEditability.RESTRICTED,
   image_uploadability: WikiPageUploadability.RESTRICTED,
   attachment_uploadability: WikiPageUploadability.RESTRICTED,
@@ -251,13 +252,6 @@ describe("updateWikiPagePermissions", () => {
 
     expect(await findGrants(page.id)).toEqual([readerGrant]);
     expect(await findOwnerId(page.id)).toBe(editor.id);
-    /** The old owner column of the transition */
-    expect(
-      await prisma.wikiPage.findUniqueOrThrow({
-        where: { id: page.id },
-        select: { ownerId: true },
-      }),
-    ).toEqual({ ownerId: editor.id });
     expect(auditEvents).toEqual([
       {
         type: AuditEventType.WIKI_PAGE_PERMISSIONS_UPDATED_V2,
@@ -355,7 +349,7 @@ describe("updateWikiPagePermissions", () => {
       context,
       actor,
       dialogInput(page.id, {
-        visibility: WikiPageVisibility.PUBLIC,
+        visibility: WikiPageVisibilityChoice.Public,
         owner_mode: WikiPageOwnerMode.Explicit,
         new_owner_id: owner.id,
       }),
@@ -365,12 +359,17 @@ describe("updateWikiPagePermissions", () => {
         where: { id: page.id },
         select: { visibility: true },
       }),
-    ).toEqual({ visibility: WikiPageVisibility.PUBLIC });
+    ).toEqual({ visibility: WikiPageVisibility.RESTRICTED });
     expect(await findOwnerId(page.id)).toBe(owner.id);
-    expect(await findGrants(page.id)).toEqual([]);
+    expect(await findGrants(page.id)).toEqual([
+      {
+        grantee: { kind: AccessGranteeKind.Everyone },
+        level: AccessLevel.View,
+      },
+    ]);
 
     const childInput = {
-      visibility: WikiPageVisibility.INHERIT,
+      visibility: WikiPageVisibilityChoice.Inherit,
       editability: WikiPageEditability.INHERIT,
       image_uploadability: WikiPageUploadability.INHERIT,
       attachment_uploadability: WikiPageUploadability.INHERIT,
@@ -381,7 +380,7 @@ describe("updateWikiPagePermissions", () => {
         actor,
         dialogInput(child.id, {
           ...childInput,
-          visibility: WikiPageVisibility.PUBLIC,
+          visibility: WikiPageVisibilityChoice.Public,
         }),
       ),
     ).rejects.toThrow(WikiErrorMessage.PublicOnlyOnTopLevelPage);
@@ -413,7 +412,7 @@ describe("updateWikiPagePermissions", () => {
       context,
       actorOf(owner),
       dialogInput(child.id, {
-        visibility: WikiPageVisibility.INHERIT,
+        visibility: WikiPageVisibilityChoice.Inherit,
         editability: WikiPageEditability.INHERIT,
         image_uploadability: WikiPageUploadability.INHERIT,
         attachment_uploadability: WikiPageUploadability.INHERIT,

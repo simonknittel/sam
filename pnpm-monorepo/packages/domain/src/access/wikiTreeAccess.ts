@@ -20,7 +20,7 @@ import {
 export interface WikiPageAccessFields {
   /**
    * INHERIT: the readers of the parent page. RESTRICTED: the grantees of the
-   * grants of this page. PUBLIC: everyone, like an "everyone" View grant.
+   * grants of this page.
    */
   readonly visibility: WikiPageVisibility;
   /**
@@ -252,13 +252,6 @@ export const createWikiTreeAccessResolver = <TPage extends WikiTreeAccessPage>(
   const hasReadGrant = (page: TPage): boolean =>
     resolveWikiPageTier(page, readGrantCache, readGrantPending, () => {
       switch (page.visibility) {
-        /**
-         * Only a top-level page can be PUBLIC. On a child page it means "no
-         * own restriction", like INHERIT, thus leftover data cannot widen
-         * the read access.
-         */
-        case WikiPageVisibility.PUBLIC:
-          return true;
         case WikiPageVisibility.RESTRICTED:
           return ownLevelOf(page) !== null;
         /** No own restriction; a top-level page has nothing to inherit */

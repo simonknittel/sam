@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { WikiPageVisibility } from "@sam-monorepo/database/client";
+import { WikiPageVisibilityChoice } from "@sam-monorepo/domain";
 import {
   createAppEvent,
   createCitizen,
@@ -269,7 +269,7 @@ test("a user without clearance gets no data of a layout or of a page title", asy
 
   const wikiPage = await createWikiPage(prisma, {
     title: "Sichtbare Wiki-Seite",
-    visibility: WikiPageVisibility.PUBLIC,
+    visibility: WikiPageVisibilityChoice.Public,
   });
   await createWikiPage(prisma, {
     title: "Unterseite im Seitenbaum",

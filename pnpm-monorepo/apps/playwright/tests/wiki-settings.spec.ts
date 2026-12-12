@@ -4,6 +4,7 @@ import {
   SettingFamily,
   SettingKey,
   WikiPageLinkKey,
+  WikiPageVisibilityChoice,
 } from "@sam-monorepo/domain";
 import { expectAuditEvents } from "../fixtures/audit";
 import {
@@ -12,7 +13,6 @@ import {
   setWikiFeaturedPages,
   wikiDocument,
   wikiEmbed,
-  WikiPageVisibility,
   wikiParagraph,
 } from "../fixtures/factories";
 import {
@@ -46,16 +46,16 @@ test("the settings curate the featured pages, the dashboard page and the support
   });
   const featured = await createWikiPage(prisma, {
     title: "Einsteigerguide",
-    visibility: WikiPageVisibility.PUBLIC,
+    visibility: WikiPageVisibilityChoice.Public,
   });
   const dashboard = await createWikiPage(prisma, {
     title: "Ankündigungen",
-    visibility: WikiPageVisibility.PUBLIC,
+    visibility: WikiPageVisibilityChoice.Public,
     content: wikiDocument(wikiParagraph("Wichtige Neuigkeiten.")),
   });
   const support = await createWikiPage(prisma, {
     title: "Hilfe",
-    visibility: WikiPageVisibility.PUBLIC,
+    visibility: WikiPageVisibilityChoice.Public,
   });
 
   await signIn(manager.user);
@@ -170,11 +170,11 @@ for (const { name, drag } of REORDER_GESTURES) {
     });
     const first = await createWikiPage(prisma, {
       title: "Einsteigerguide",
-      visibility: WikiPageVisibility.PUBLIC,
+      visibility: WikiPageVisibilityChoice.Public,
     });
     const second = await createWikiPage(prisma, {
       title: "Regelwerk",
-      visibility: WikiPageVisibility.PUBLIC,
+      visibility: WikiPageVisibilityChoice.Public,
     });
     await setWikiFeaturedPages(prisma, [first.id, second.id]);
 

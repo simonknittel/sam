@@ -214,8 +214,12 @@ describe("resolve wiki page effective permissions", () => {
     const pages = [
       page({
         id: "root",
-        visibility: WikiPageVisibility.PUBLIC,
+        visibility: WikiPageVisibility.RESTRICTED,
         grants: [
+          {
+            grantee: { kind: AccessGranteeKind.Everyone },
+            level: AccessLevel.View,
+          },
           roleGrant("reader", AccessLevel.View),
           roleGrant("editor", AccessLevel.Edit),
         ],

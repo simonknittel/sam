@@ -1,4 +1,5 @@
 import { WikiPageSnapshotKind } from "@sam-monorepo/database/client";
+import { WikiPageVisibilityChoice } from "@sam-monorepo/domain";
 import { expectAuditEvents } from "../fixtures/audit";
 import { startParallelChange } from "../fixtures/database";
 import {
@@ -9,7 +10,6 @@ import {
   createWikiPage,
   roleGrant,
   wikiDocument,
-  WikiPageVisibility,
   wikiParagraph,
 } from "../fixtures/factories";
 import {
@@ -32,7 +32,7 @@ test("a page travels to the trash, back out of it and finally out of existence",
   });
   const parent = await createWikiPage(prisma, {
     title: "Handbuch",
-    visibility: WikiPageVisibility.PUBLIC,
+    visibility: WikiPageVisibilityChoice.Public,
     content: wikiDocument(wikiParagraph("Grundlagen des Bergbaus.")),
   });
   const child = await createWikiPage(prisma, {
@@ -133,7 +133,7 @@ test("a reader sees no trashed page and no snapshots, and the owner sees the own
   const owner = await createCitizen(prisma, { handle: "besitzer" });
   const trashedPage = await createWikiPage(prisma, {
     title: "Geheimes Protokoll",
-    visibility: WikiPageVisibility.RESTRICTED,
+    visibility: WikiPageVisibilityChoice.Restricted,
     grants: [roleGrant(readerRole.id, AccessLevel.View)],
     ownerId: owner.entity.id,
   });
@@ -143,7 +143,7 @@ test("a reader sees no trashed page and no snapshots, and the owner sees the own
   });
   const readablePage = await createWikiPage(prisma, {
     title: "Handbuch",
-    visibility: WikiPageVisibility.PUBLIC,
+    visibility: WikiPageVisibilityChoice.Public,
   });
   await prisma.wikiPageSnapshot.create({
     data: {
@@ -183,7 +183,7 @@ test("a page that a different manager restored first leaves the trash", async ({
   });
   const wikiPage = await createWikiPage(prisma, {
     title: "Handbuch",
-    visibility: WikiPageVisibility.PUBLIC,
+    visibility: WikiPageVisibilityChoice.Public,
   });
   await prisma.wikiPage.update({
     where: { id: wikiPage.id },
@@ -217,7 +217,7 @@ test("a page that a different manager restores during the permanent delete stays
   });
   const wikiPage = await createWikiPage(prisma, {
     title: "Handbuch",
-    visibility: WikiPageVisibility.PUBLIC,
+    visibility: WikiPageVisibilityChoice.Public,
   });
   await prisma.wikiPage.update({
     where: { id: wikiPage.id },

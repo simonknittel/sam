@@ -12,9 +12,6 @@ model Flow {
   /// explicitly by the create, duplicate, restore and reorder actions.
   position Int        @default(0)
 
-  /// Replaced by `accessGrants`. The contract migration of the access grants
-  /// drops it, because the deployables of the previous release read it.
-  roleAccess   FlowRoleAccess[]
   /// The role grants of the levels View and Edit (see `FLOW_ACCESS` of the
   /// domain package)
   accessGrants AccessGrant[]
@@ -31,24 +28,6 @@ model Flow {
 
   @@unique([slug], map: "Flow_active_slug_key", where: { deletedAt: null })
   @@index([deletedAt])
-}
-
-/// UPDATE implies READ, so one role never needs a second row.
-enum FlowRoleAccessType {
-  READ
-  UPDATE
-}
-
-model FlowRoleAccess {
-  id     String             @id @default(cuid(2))
-  flowId String
-  flow   Flow               @relation(fields: [flowId], references: [id], onDelete: Cascade)
-  roleId String
-  role   Role               @relation(fields: [roleId], references: [id], onDelete: Cascade)
-  type   FlowRoleAccessType
-
-  @@unique([flowId, roleId])
-  @@index([roleId])
 }
 
 model FlowNode {

@@ -285,7 +285,7 @@ describe("resolve wiki page access", () => {
 
   test("a child page cannot widen read access", () => {
     // An "everyone" grant below a restricted page gives only the readers of
-    // the parent page, like PUBLIC on a child page before
+    // the parent page
     const pages = [
       page({
         id: "root",

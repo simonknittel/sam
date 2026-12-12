@@ -6,7 +6,6 @@ import {
   type AccessGrantItem,
 } from "./accessGrantRows.js";
 import { ACCESS_GRANTS_WITHOUT_OWNER_WHERE } from "./accessOwner.js";
-import { writeLegacyAccessGrants } from "./legacyAccessStorage.js";
 
 /**
  * Replaces all grants of the item except the owner grant: only the creation
@@ -17,8 +16,7 @@ import { writeLegacyAccessGrants } from "./legacyAccessStorage.js";
  * event: of the same level), and on most kinds a citizen grant of the owner,
  * fails with P2002: the callers merge the grants (`mergeAccessGrants()`) or
  * refuse them (`findAccessGrantsProblem()`, `removeOwnerGrants()`). Run it
- * on the transaction of the other writes of the item. Write the settings of
- * a page before: the old storage of a briefing page comes from both.
+ * on the transaction of the other writes of the item.
  */
 export const replaceAccessGrantsInTransaction = async (
   transaction: Prisma.TransactionClient,
@@ -38,6 +36,4 @@ export const replaceAccessGrantsInTransaction = async (
         toAccessGrantCreateData(item, grant, createdById),
       ),
     });
-
-  await writeLegacyAccessGrants(transaction, item, grants);
 };

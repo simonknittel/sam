@@ -1,10 +1,7 @@
 import type { Page } from "@playwright/test";
 import type { PrismaClient } from "@sam-monorepo/database/client";
-import {
-  createCitizen,
-  createWikiPage,
-  WikiPageVisibility,
-} from "../fixtures/factories";
+import { WikiPageVisibilityChoice } from "@sam-monorepo/domain";
+import { createCitizen, createWikiPage } from "../fixtures/factories";
 import { waitForAppShellHydration } from "../fixtures/interactions";
 import { dragNarration, expectDropped } from "../fixtures/sortable-list";
 import {
@@ -43,7 +40,7 @@ test("a manager reorders the pages of the sidebar tree with the mouse and moves 
   });
   const root = await createWikiPage(prisma, {
     title: "Baumwurzel",
-    visibility: WikiPageVisibility.PUBLIC,
+    visibility: WikiPageVisibilityChoice.Public,
   });
   const chapterA = await createWikiPage(prisma, {
     title: "Kapitel A",
@@ -110,7 +107,7 @@ test("the keyboard move of a page skips the places inside pages that the user do
   });
   const root = await createWikiPage(prisma, {
     title: "Baumwurzel",
-    visibility: WikiPageVisibility.PUBLIC,
+    visibility: WikiPageVisibilityChoice.Public,
   });
   await createWikiPage(prisma, {
     title: "Kapitel A",

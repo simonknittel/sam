@@ -101,9 +101,7 @@ model Role {
   /// Never the role itself (CHECK `_inheritance_no_self`)
   inherits                  Role[]                        @relation("inheritance")
   inheritedBy               Role[]                        @relation("inheritance")
-  eventVisibilities         EventVisibilityRole[]
   eventTemplateVisibilities EventTemplateVisibilityRole[]
-  eventTemplateAccess       EventTemplateRoleAccess[]
   tasksRequiredIn           Task[]                        @relation("requiredRoles")
   eventPositionsRequiredIn  EventPositionRequiredRole[]
   silcSalaries              SilcRoleSalary[]
@@ -117,8 +115,6 @@ model Role {
   assignments               RoleAssignment[]              @relation("role")
   assignmentChanges         RoleAssignmentChange[]        @relation("role")
   citizenCounts             RoleCitizenCount[]
-  wikiPageAccess            WikiPageRoleAccess[]
-  flowAccess                FlowRoleAccess[]
   manualNotifications       ManualNotificationRole[]
   tags                      RoleTagAssignment[]
   shareGrants               ShareGrantGranteeRole[]

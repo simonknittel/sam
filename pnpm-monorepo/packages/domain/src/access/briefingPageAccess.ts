@@ -367,8 +367,6 @@ export const getBriefingAudience = (
       switch (page.visibility) {
         case WikiPageVisibility.INHERIT:
           return { kind: BriefingAudienceKind.Inherit, positionId: null };
-        case WikiPageVisibility.PUBLIC:
-          return { kind: BriefingAudienceKind.All, positionId: null };
         case WikiPageVisibility.RESTRICTED:
           return getWidestAudience(page.grants);
         default:

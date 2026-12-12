@@ -268,7 +268,7 @@ export const createEvent = (
             ...(templateSource?.copiesBriefing
               ? {}
               : {
-                  wikiPages: { create: buildBriefingRootPageSeed(citizenId) },
+                  wikiPages: { create: buildBriefingRootPageSeed() },
                 }),
           },
           select: {
@@ -277,7 +277,6 @@ export const createEvent = (
           },
         });
 
-        /** It also writes the visibility and its roles of the old storage */
         await replaceAccessGrantsInTransaction(
           transaction,
           { kind: AccessItemKind.Event, id: event.id },

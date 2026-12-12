@@ -1,4 +1,5 @@
 import {
+  AccessGrantGranteeKind,
   AccessGrantLevel,
   EventDiscordPublishTarget,
 } from "@sam-monorepo/database/client";
@@ -264,10 +265,16 @@ test("editing a published event updates it on Discord, a restriction keeps it th
   ).toBeVisible();
   expect(
     await prisma.event.findUniqueOrThrow({ where: { id: event.id } }),
-  ).toMatchObject({
-    visibility: EventVisibility.RESTRICTED,
-    discordPublishedId: scheduledEventId,
-  });
+  ).toMatchObject({ discordPublishedId: scheduledEventId });
+  /** Restricted: the event has no "everyone" grant */
+  expect(
+    await prisma.accessGrant.count({
+      where: {
+        eventId: event.id,
+        granteeKind: AccessGrantGranteeKind.everyone,
+      },
+    }),
+  ).toBe(0);
   /** The visibility changes only the View grants: the manager stays */
   expect(
     await prisma.accessGrant.findFirst({
@@ -440,7 +447,7 @@ test("a template's publish preference prefills the create form and publishes the
   });
   await createEventTemplate(prisma, {
     name: "Standard-Patrouille",
-    ownedById: creator.entity.id,
+    ownerId: creator.entity.id,
     discordPublishTarget: "CHANNEL",
     discordPublishChannelId: MOCK_VOICE_CHANNEL.id,
   });
@@ -500,7 +507,7 @@ test("the owner switches the publishing of a restricted template on, picks a cha
   });
   const { template } = await createEventTemplate(prisma, {
     name: "Vertrauliche Patrouille",
-    ownedById: owner.entity.id,
+    ownerId: owner.entity.id,
     visibility: EventVisibility.RESTRICTED,
     visibilityRoleIds: [audienceRole.id],
   });

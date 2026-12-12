@@ -12,7 +12,6 @@ import {
   AccessGrantGranteeKind,
   AccessGrantLevel,
   EventSource,
-  EventTemplateAccessType,
   EventVisibility,
   FlowNodeMarkdownPosition,
   FlowNodeType,
@@ -36,13 +35,14 @@ import {
   findGrpcFrameMapping,
   GranteeKind,
   GrantOperation,
-  mapEventTemplateRoleAccessToGrants,
   mapEventVisibilityToGrants,
   mergeAccessGrants,
   prepareLogEntryLine,
   SettingKey,
   toBriefingPageAccessFields,
+  toWikiPageAccessOfChoice,
   WALLET_BALANCE_CAPABILITY,
+  WikiPageVisibilityChoice,
   type AccessGrant,
   type LogAnalyzerEntryType,
 } from "@sam-monorepo/domain";
@@ -366,11 +366,8 @@ export const citizenGrant = (
 interface CreateWikiPageOptions {
   readonly title: string;
   readonly parentId?: string;
-  /**
-   * PUBLIC is the "everyone" View grant of a top-level page (see
-   * `wikiPagePublicVisibility.ts` of the application)
-   */
-  readonly visibility?: WikiPageVisibility;
+  /** Public: the visibility RESTRICTED with an "everyone" View grant */
+  readonly visibility?: WikiPageVisibilityChoice;
   readonly editability?: WikiPageEditability;
   readonly sidebarMode?: WikiPageSidebarMode;
   readonly content?: TiptapNode;
@@ -385,7 +382,7 @@ export const createWikiPage = (
   {
     title,
     parentId,
-    visibility = WikiPageVisibility.INHERIT,
+    visibility = WikiPageVisibilityChoice.Inherit,
     editability = WikiPageEditability.INHERIT,
     sidebarMode = WikiPageSidebarMode.VISIBLE,
     content,
@@ -393,8 +390,10 @@ export const createWikiPage = (
     sortOrder = 0,
     grants = [],
   }: CreateWikiPageOptions,
-) =>
-  prisma.wikiPage.create({
+) => {
+  const access = toWikiPageAccessOfChoice(visibility, grants);
+
+  return prisma.wikiPage.create({
     data: {
       title,
       // Cosmetic only — pages are resolved by id
@@ -403,17 +402,18 @@ export const createWikiPage = (
         .replaceAll(/[^a-z0-9]+/g, "-")
         .replaceAll(/^-|-$/g, ""),
       parentId,
-      visibility,
+      visibility: access.visibility,
       editability,
       sidebarMode,
       content: content ? JSON.parse(JSON.stringify(content)) : undefined,
       searchText: content ? extractText(content) : "",
       sortOrder,
       accessGrants: {
-        create: toAccessGrantRows([...ownerGrants(ownerId), ...grants]),
+        create: toAccessGrantRows([...ownerGrants(ownerId), ...access.grants]),
       },
     },
   });
+};
 
 export const createWikiTag = async (
   prisma: PrismaClient,
@@ -652,7 +652,7 @@ interface CreateAppEventOptions {
 /**
  * An app-created event as the createEvent action writes it: the owner, the
  * grants of the visibility and the managers, and the manager-only briefing
- * root page. The old columns stay for the previous release.
+ * root page
  */
 export const createAppEvent = (
   prisma: PrismaClient,
@@ -677,14 +677,7 @@ export const createAppEvent = (
       startTime,
       endTime,
       lineupEnabled,
-      visibility,
       createdById,
-      visibilityRoles: {
-        create: visibilityRoleIds.map((roleId) => ({ roleId })),
-      },
-      managers: {
-        connect: managerCitizenIds.map((citizenId) => ({ id: citizenId })),
-      },
       accessGrants: {
         create: toAccessGrantRows([
           ...ownerGrants(createdById),
@@ -695,7 +688,7 @@ export const createAppEvent = (
           }),
         ]),
       },
-      wikiPages: { create: buildBriefingRootPageSeed(createdById) },
+      wikiPages: { create: buildBriefingRootPageSeed() },
     },
     include: { wikiPages: true },
   });
@@ -1036,16 +1029,15 @@ export const createFlow = async (
 
 interface CreateEventTemplateOptions {
   readonly name: string;
-  /** Citizen id of the owner — every permission but `event;manage` keys off this */
-  readonly ownedById: string;
+  /** The creator and the owner */
+  readonly ownerId: string;
   readonly description?: string;
+  /** The prefill of the events from the template */
   readonly visibility?: EventVisibility;
   readonly visibilityRoleIds?: readonly Role["id"][];
-  readonly roleAccess?: readonly {
-    readonly roleId: Role["id"];
-    readonly type: EventTemplateAccessType;
-  }[];
-  /** The roles that manage the template (a Manage grant, not in `roleAccess`) */
+  /** For example a View grant of a role ("Lesen und verwenden") */
+  readonly grants?: readonly AccessGrant[];
+  /** The roles that manage the template */
   readonly managerRoleIds?: readonly Role["id"][];
   readonly deletedAt?: Date;
   readonly positionNames?: readonly string[];
@@ -1063,11 +1055,11 @@ export const createEventTemplate = async (
   prisma: PrismaClient,
   {
     name,
-    ownedById,
+    ownerId,
     description,
     visibility = EventVisibility.PUBLIC,
     visibilityRoleIds = [],
-    roleAccess = [],
+    grants = [],
     managerRoleIds = [],
     deletedAt,
     positionNames = [],
@@ -1086,25 +1078,21 @@ export const createEventTemplate = async (
       discordPublishTarget,
       discordPublishChannelId,
       discordPublishLocation,
-      createdById: ownedById,
-      updatedById: ownedById,
-      ownedById,
+      createdById: ownerId,
+      updatedById: ownerId,
       visibilityRoles: {
         create: visibilityRoleIds.map((roleId) => ({ roleId })),
       },
-      roleAccess: {
-        create: roleAccess.map(({ roleId, type }) => ({ roleId, type })),
-      },
       accessGrants: {
         create: toAccessGrantRows([
-          ...ownerGrants(ownedById),
+          ...ownerGrants(ownerId),
           ...mergeAccessGrants([
-            ...mapEventTemplateRoleAccessToGrants(roleAccess),
+            ...grants,
             ...managerGrants({ roleIds: managerRoleIds }),
           ]),
         ]),
       },
-      wikiPages: { create: buildBriefingRootPageSeed(ownedById) },
+      wikiPages: { create: buildBriefingRootPageSeed() },
     },
     include: { wikiPages: true },
   });
@@ -1130,7 +1118,7 @@ export const createEventTemplate = async (
           title,
           slug: title.toLowerCase().replaceAll(/[^a-z0-9]+/g, "-"),
           sortOrder: index,
-          createdById: ownedById,
+          createdById: ownerId,
         },
       }),
     );
@@ -1264,7 +1252,6 @@ export {
   AccessLevel,
   BriefingAudienceKind,
   EventSource,
-  EventTemplateAccessType,
   EventVisibility,
   WikiPageEditability,
   WikiPageSidebarMode,

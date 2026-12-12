@@ -231,10 +231,6 @@ export const copyWikiPagesIntoContainer = async (
       select: { id: true, slug: true },
     });
 
-    /**
-     * After the settings: the grants of a briefing page also write the old
-     * scope columns of the transition, from the settings of the page
-     */
     if (params.carryBriefingScopes && content)
       await replaceAccessGrantsInTransaction(
         transaction,

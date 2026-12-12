@@ -1,3 +1,4 @@
+import { WikiPageVisibilityChoice } from "@sam-monorepo/domain";
 import { readFile } from "node:fs/promises";
 import { LockType, startParallelChange } from "../fixtures/database";
 import {
@@ -27,11 +28,11 @@ test("a page is renamed, which moves it to a new URL, and moved to a new parent"
   });
   const target = await createWikiPage(prisma, {
     title: "Zielbereich",
-    visibility: WikiPageVisibility.PUBLIC,
+    visibility: WikiPageVisibilityChoice.Public,
   });
   const wikiPage = await createWikiPage(prisma, {
     title: "Alter Titel",
-    visibility: WikiPageVisibility.PUBLIC,
+    visibility: WikiPageVisibilityChoice.Public,
     content: wikiDocument(wikiParagraph("Bleibt beim Umzug erhalten.")),
   });
 
@@ -96,11 +97,11 @@ test("two moves at the same time cannot put a page below itself", async ({
   });
   const first = await createWikiPage(prisma, {
     title: "Erste Seite",
-    visibility: WikiPageVisibility.PUBLIC,
+    visibility: WikiPageVisibilityChoice.Public,
   });
   const second = await createWikiPage(prisma, {
     title: "Zweite Seite",
-    visibility: WikiPageVisibility.PUBLIC,
+    visibility: WikiPageVisibilityChoice.Public,
   });
 
   await signIn(manager.user);
@@ -178,15 +179,15 @@ test("a move and a parallel move of a sibling both apply, without a deadlock", a
   });
   const target = await createWikiPage(prisma, {
     title: "Zielbereich",
-    visibility: WikiPageVisibility.PUBLIC,
+    visibility: WikiPageVisibilityChoice.Public,
   });
   const first = await createWikiPage(prisma, {
     title: "Erste Seite",
-    visibility: WikiPageVisibility.PUBLIC,
+    visibility: WikiPageVisibilityChoice.Public,
   });
   const second = await createWikiPage(prisma, {
     title: "Zweite Seite",
-    visibility: WikiPageVisibility.PUBLIC,
+    visibility: WikiPageVisibilityChoice.Public,
   });
 
   await signIn(manager.user);
@@ -251,7 +252,7 @@ test("a favorited page shows up in the sidebar's favorites", async ({
   const citizen = await createCitizen(prisma, { handle: "wiki-leser" });
   const wikiPage = await createWikiPage(prisma, {
     title: "Merkzettel",
-    visibility: WikiPageVisibility.PUBLIC,
+    visibility: WikiPageVisibilityChoice.Public,
   });
 
   await signIn(citizen.user);
@@ -298,7 +299,7 @@ test("a page that a different tab saved as a favorite stays a favorite", async (
   const citizen = await createCitizen(prisma, { handle: "wiki-leser" });
   const wikiPage = await createWikiPage(prisma, {
     title: "Merkzettel",
-    visibility: WikiPageVisibility.PUBLIC,
+    visibility: WikiPageVisibilityChoice.Public,
   });
 
   await signIn(citizen.user);
@@ -345,12 +346,12 @@ test("the content of a page is exported and imported into a different page", asy
   });
   const source = await createWikiPage(prisma, {
     title: "Vorlage",
-    visibility: WikiPageVisibility.PUBLIC,
+    visibility: WikiPageVisibilityChoice.Public,
     content: wikiDocument(wikiParagraph("Aus der Vorlage.")),
   });
   const target = await createWikiPage(prisma, {
     title: "Zielseite",
-    visibility: WikiPageVisibility.PUBLIC,
+    visibility: WikiPageVisibilityChoice.Public,
     content: wikiDocument(wikiParagraph("Alter Inhalt.")),
   });
 

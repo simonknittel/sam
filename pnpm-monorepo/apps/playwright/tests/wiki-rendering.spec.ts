@@ -1,9 +1,9 @@
+import { WikiPageVisibilityChoice } from "@sam-monorepo/domain";
 import {
   createCitizen,
   createWikiPage,
   wikiDocument,
   wikiHeading,
-  WikiPageVisibility,
   wikiParagraph,
 } from "../fixtures/factories";
 import { clickUntilUrl, NOT_FOUND_TEXT } from "../fixtures/interactions";
@@ -17,7 +17,7 @@ test("a page is reached through its canonical URL and through the sidebar tree",
   const citizen = await createCitizen(prisma, { handle: "reader" });
   const parent = await createWikiPage(prisma, {
     title: "Flotte",
-    visibility: WikiPageVisibility.PUBLIC,
+    visibility: WikiPageVisibilityChoice.Public,
     content: wikiDocument(
       wikiHeading(2, "Willkommen"),
       wikiParagraph("Alles über die Flotte."),
@@ -57,7 +57,7 @@ test("an unknown page id renders the 404 next to the sidebar", async ({
   const citizen = await createCitizen(prisma, { handle: "reader" });
   const existingPage = await createWikiPage(prisma, {
     title: "Flotte",
-    visibility: WikiPageVisibility.PUBLIC,
+    visibility: WikiPageVisibilityChoice.Public,
   });
   await signIn(citizen.user);
 

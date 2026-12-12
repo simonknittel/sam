@@ -30,31 +30,27 @@ export const INHERITED_WIKI_PAGE_PERMISSIONS = {
 } as const satisfies Omit<NewWikiPagePermissions, "ownerId">;
 
 /**
- * The permissions of a page at the top of the global wiki: there is nothing
- * to inherit from, thus only the owner (and `wiki;manage`) can see the page
- * at first
+ * The tiers of a page at the top of the global wiki: there is nothing to
+ * inherit from, thus only the owner (and `wiki;manage`) can see the page at
+ * first
  */
-export const getTopLevelWikiPagePermissions = (
-  ownerId: string | null,
-): NewWikiPagePermissions => ({
+export const TOP_LEVEL_WIKI_PAGE_PERMISSIONS = {
   visibility: WikiPageVisibility.RESTRICTED,
   editability: WikiPageEditability.RESTRICTED,
   imageUploadability: WikiPageUploadability.RESTRICTED,
   attachmentUploadability: WikiPageUploadability.RESTRICTED,
-  ownerId,
-});
+} as const satisfies Omit<NewWikiPagePermissions, "ownerId">;
 
-/**
- * The create data of a new page: the settings and the owner grant. The old
- * owner column gets the owner too, for the previous release until the
- * contract migration.
- */
+export const getTopLevelWikiPagePermissions = (
+  ownerId: string | null,
+): NewWikiPagePermissions => ({ ...TOP_LEVEL_WIKI_PAGE_PERMISSIONS, ownerId });
+
+/** The create data of a new page: the settings and the owner grant */
 export const toWikiPagePermissionsCreateData = (
   { ownerId, ...settings }: NewWikiPagePermissions,
   createdById: string | null,
 ) => ({
   ...settings,
-  ownerId,
   ...(ownerId === null
     ? {}
     : {

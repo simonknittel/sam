@@ -1,4 +1,5 @@
 import {
+  AccessGrantGranteeKind,
   AccessGrantLevel,
   EventActivityType,
   EventSource,
@@ -115,13 +116,18 @@ test.describe("the event write tools of the MCP server", () => {
     });
 
     const event = await prisma.event.findFirstOrThrow({
-      include: { wikiPages: true, activities: true },
+      include: { wikiPages: true, activities: true, accessGrants: true },
     });
     expect(event).toMatchObject({
       source: EventSource.APP,
-      visibility: EventVisibility.RESTRICTED,
       createdById: organizer.entity.id,
     });
+    /** Restricted: no "everyone" grant */
+    expect(
+      event.accessGrants.some(
+        ({ granteeKind }) => granteeKind === AccessGrantGranteeKind.everyone,
+      ),
+    ).toBe(false);
     expect(event.wikiPages).toHaveLength(1);
     expect(event.activities.map((activity) => activity.type)).toEqual([
       EventActivityType.CREATED,
@@ -778,10 +784,16 @@ test.describe("the event write tools of the MCP server", () => {
     expect(
       await prisma.event.findUniqueOrThrow({
         where: { id: publishedEvent.id },
+        include: {
+          accessGrants: {
+            where: { level: { not: AccessGrantLevel.owner } },
+            select: { granteeKind: true },
+          },
+        },
       }),
     ).toMatchObject({
       name: "Öffentliche Übung",
-      visibility: EventVisibility.PUBLIC,
+      accessGrants: [{ granteeKind: AccessGrantGranteeKind.everyone }],
       deletedAt: null,
     });
 

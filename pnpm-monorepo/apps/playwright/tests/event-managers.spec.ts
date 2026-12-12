@@ -110,13 +110,13 @@ test("adding managers writes one feed entry for each of them, and the type filte
       managerTile(page).getByRole("link", { name: handle }),
     ).toBeVisible();
 
-  const stored = await prisma.event.findUniqueOrThrow({
-    where: { id: event.id },
-    select: { managers: { select: { id: true } } },
+  const managerGrants = await prisma.accessGrant.findMany({
+    where: { eventId: event.id, level: AccessGrantLevel.manage },
+    select: { granteeCitizenId: true },
   });
-  expect(stored.managers.map((manager) => manager.id).toSorted()).toEqual(
-    [first.entity.id, second.entity.id].toSorted(),
-  );
+  expect(
+    managerGrants.map(({ granteeCitizenId }) => granteeCitizenId).toSorted(),
+  ).toEqual([first.entity.id, second.entity.id].toSorted());
 
   const activities = await prisma.eventActivity.findMany({
     where: { eventId: event.id, type: EventActivityType.MANAGER_ADDED },
@@ -197,11 +197,11 @@ test("removing a manager writes a feed entry, and the actor filter of the activi
   await expect(page.getByText(DELETED_TEXT)).toBeVisible();
   await expect(managerLink).toBeHidden();
 
-  const stored = await prisma.event.findUniqueOrThrow({
-    where: { id: event.id },
-    select: { managers: { select: { id: true } } },
-  });
-  expect(stored.managers).toHaveLength(0);
+  expect(
+    await prisma.accessGrant.count({
+      where: { eventId: event.id, level: AccessGrantLevel.manage },
+    }),
+  ).toBe(0);
 
   const activity = await prisma.eventActivity.findFirstOrThrow({
     where: { eventId: event.id, type: EventActivityType.MANAGER_REMOVED },

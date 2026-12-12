@@ -63,10 +63,8 @@ export const createEventTemplate = (
             citizenId,
           ),
         },
-        /** The old owner column, for the previous release until the contract migration */
-        ownedById: citizenId,
         wikiPages: {
-          create: buildBriefingRootPageSeed(citizenId),
+          create: buildBriefingRootPageSeed(),
         },
       },
       select: { id: true, name: true },

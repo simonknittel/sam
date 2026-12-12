@@ -1,8 +1,5 @@
-import {
-  createCitizen,
-  createWikiPage,
-  WikiPageVisibility,
-} from "../fixtures/factories";
+import { WikiPageVisibilityChoice } from "@sam-monorepo/domain";
+import { createCitizen, createWikiPage } from "../fixtures/factories";
 import {
   accessibilityTree,
   clickUntilVisible,
@@ -24,7 +21,7 @@ test("an error toast stays in the accessibility tree while a modal dialog is ope
   const reader = await createCitizen(prisma, { handle: "wiki-leser" });
   const wikiPage = await createWikiPage(prisma, {
     title: "Handbuch",
-    visibility: WikiPageVisibility.PUBLIC,
+    visibility: WikiPageVisibilityChoice.Public,
   });
   await prisma.wikiPageReport.createMany({
     data: Array.from({ length: MAX_OPEN_REPORTS_PER_USER }, (_, index) => ({

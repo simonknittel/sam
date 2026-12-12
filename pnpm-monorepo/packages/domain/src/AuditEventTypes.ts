@@ -1486,9 +1486,9 @@ export interface AuditEventDataByType {
 
   /**
    * A page of the global wiki and, with `cascaded`, each descendant of an
-   * "apply to all child pages" cascade. Until the contract migration of the
-   * access, the visibility PUBLIC is the "everyone" View grant of a top-level
-   * page.
+   * "apply to all child pages" cascade. In the entries from before the
+   * contract migration of the access grants, the visibility PUBLIC is the
+   * "everyone" View grant of a top-level page.
    */
   [AuditEventType.WIKI_PAGE_PERMISSIONS_UPDATED_V2]: {
     pageId: string;

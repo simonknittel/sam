@@ -162,9 +162,8 @@ const requireValidBriefingPageAccess = (
 
 /**
  * Checks and writes the audiences and the upload tiers of a briefing page:
- * the settings, then the grants (which also write the old scope columns of
- * the transition), in one transaction. The caller checks that the actor
- * manages the page and writes the system log.
+ * the settings and the grants in one transaction. The caller checks that the
+ * actor manages the page and writes the system log.
  *
  * The first viewing audience of the root page wider than the managers
  * publishes the briefing of an event: the tab appears for the new audience,

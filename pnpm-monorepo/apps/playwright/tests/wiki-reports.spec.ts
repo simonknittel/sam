@@ -1,10 +1,10 @@
+import { WikiPageVisibilityChoice } from "@sam-monorepo/domain";
 import { expectAuditEvents } from "../fixtures/audit";
 import {
   createCitizen,
   createUpload,
   createWikiPage,
   wikiDocument,
-  WikiPageVisibility,
   wikiParagraph,
 } from "../fixtures/factories";
 import {
@@ -28,7 +28,7 @@ test("a reader reports a page and its attachment, an admin resolves both", async
 
   const wikiPage = await createWikiPage(prisma, {
     title: "Fragwürdige Seite",
-    visibility: WikiPageVisibility.PUBLIC,
+    visibility: WikiPageVisibilityChoice.Public,
     content: wikiDocument(wikiParagraph("Steht so nicht mehr im Handbuch.")),
   });
   const attachment = await createUpload(prisma, reader.entity, {
@@ -162,7 +162,7 @@ test("a report that a different manager resolved first shows the resolution", as
   const reader = await createCitizen(prisma, { handle: "wiki-leser" });
   const wikiPage = await createWikiPage(prisma, {
     title: "Fragwürdige Seite",
-    visibility: WikiPageVisibility.PUBLIC,
+    visibility: WikiPageVisibilityChoice.Public,
   });
   const report = await prisma.wikiPageReport.create({
     data: {

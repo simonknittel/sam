@@ -6,10 +6,9 @@ enum EventSource {
   APP
 }
 
-/// PUBLIC events are visible to everyone with `event;read`. RESTRICTED
-/// events are only visible to holders of the selected roles
-/// (EventVisibilityRole), the event's creator, its managers and holders of
-/// `event;manage`.
+/// The visibility that an event template prefills: PUBLIC becomes an
+/// "everyone" View grant of the new event, RESTRICTED View grants of the
+/// selected roles (EventTemplateVisibilityRole).
 enum EventVisibility {
   PUBLIC
   RESTRICTED
@@ -81,9 +80,6 @@ model Event {
   deletedById String?
   deletedBy   Citizen?  @relation("deletedEvents", fields: [deletedById], references: [id], onDelete: SetNull)
 
-  visibility      EventVisibility       @default(PUBLIC)
-  visibilityRoles EventVisibilityRole[]
-
   participants         EventParticipant[]
   positions            EventPosition[]
   lineupEnabled        Boolean            @default(false)
@@ -100,7 +96,6 @@ model Event {
   applicationRequired  Boolean            @default(false)
   invitations          EventInvitation[]
   applications         EventApplication[]
-  managers             Citizen[]          @relation("eventManagers")
   activities           EventActivity[]
   /// The grants of the Remote Control Program to the members of this event
   shareGrants          ShareGrant[]       @relation("shareGrantsOfEventParticipants")
@@ -115,19 +110,6 @@ model Event {
 
   @@index([startTime])
   @@index([endTime])
-}
-
-/// Ignored for PUBLIC events.
-model EventVisibilityRole {
-  id        String   @id @default(cuid())
-  eventId   String
-  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  roleId    String
-  role      Role     @relation(fields: [roleId], references: [id], onDelete: Cascade)
-  createdAt DateTime @default(now()) @db.Timestamptz(3)
-
-  @@unique([eventId, roleId])
-  @@index([roleId])
 }
 
 /// One participation of one person in one event, from either source:
@@ -315,7 +297,6 @@ model EventTemplate {
   participationEnabled Boolean @default(true)
   applicationRequired  Boolean @default(false)
 
-  roleAccess   EventTemplateRoleAccess[]
   /// The Owner grant names the owner. Without it, only the holders of
   /// `event;manage` manage the template.
   accessGrants AccessGrant[]
@@ -331,16 +312,10 @@ model EventTemplate {
   updatedAt   DateTime  @updatedAt @db.Timestamptz(3)
   updatedById String?
   updatedBy   Citizen?  @relation("updatedEventTemplates", fields: [updatedById], references: [id], onDelete: SetNull)
-  /// Replaced by the Owner grant in `accessGrants`. The contract migration
-  /// of the access grants drops it, because the deployables of the previous
-  /// release read it.
-  ownedById   String?
-  ownedBy     Citizen?  @relation("legacyOwnedEventTemplates", fields: [ownedById], references: [id], onDelete: SetNull)
   deletedAt   DateTime? @db.Timestamptz(3)
   deletedById String?
   deletedBy   Citizen?  @relation("deletedEventTemplates", fields: [deletedById], references: [id], onDelete: SetNull)
 
-  @@index([ownedById])
   @@index([deletedAt])
 }
 
@@ -352,26 +327,6 @@ model EventTemplateVisibilityRole {
   roleId     String
   role       Role          @relation(fields: [roleId], references: [id], onDelete: Cascade)
   createdAt  DateTime      @default(now()) @db.Timestamptz(3)
-
-  @@unique([templateId, roleId])
-  @@index([roleId])
-}
-
-/// EDIT implies READ, so one role never needs a second row. READ is "read and
-/// use", EDIT adds content editing — sharing, ownership transfer and deletion
-/// stay with the owner.
-enum EventTemplateAccessType {
-  READ
-  EDIT
-}
-
-model EventTemplateRoleAccess {
-  id         String                  @id @default(cuid(2))
-  templateId String
-  template   EventTemplate           @relation(fields: [templateId], references: [id], onDelete: Cascade)
-  roleId     String
-  role       Role                    @relation(fields: [roleId], references: [id], onDelete: Cascade)
-  type       EventTemplateAccessType
 
   @@unique([templateId, roleId])
   @@index([roleId])
@@ -416,10 +371,8 @@ model EventPosition {
   /// positions.
   showLiveStatus    Boolean                        @default(true)
 
-  wikiReadScopePages WikiPage[]    @relation("wikiReadScopePages")
-  wikiEditScopePages WikiPage[]    @relation("wikiEditScopePages")
   /// The grants of the briefing pages to the citizens of this position
-  accessGrants       AccessGrant[]
+  accessGrants AccessGrant[]
 
   @@index([eventId])
   @@index([templateId])

@@ -43,7 +43,7 @@ const UNCHANGED_TIER = "unchanged";
 export interface WikiPagePermissionsWrite {
   readonly input: UpdateWikiPagePermissionsInput;
   readonly pageId: string;
-  /** The stored visibility of the page (see `toStoredWikiPageAccess()`) */
+  /** The visibility of the page (see `toWikiPageAccessOfChoice()`) */
   readonly visibility: WikiPageVisibility;
   /** The owner of the page at the load */
   readonly previousOwnerId: string | null;
@@ -209,7 +209,6 @@ export const runWikiPagePermissionsWrite = async (
             data: descendantSettings,
           });
 
-        /** The settings come first: the grants also write the old role rows */
         const grantsAfterByPageId = new Map<string, readonly AccessGrant[]>();
         for (const [grantPageId, grants] of await findGrantsByPageId(
           transaction,

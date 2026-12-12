@@ -223,14 +223,12 @@ describe("createEventTemplateFromEvent", () => {
       await prisma.eventTemplate.findUniqueOrThrow({
         where: { id },
         select: {
-          ownedById: true,
           visibility: true,
           visibilityRoles: { select: { roleId: true } },
           accessGrants: { select: { level: true, granteeCitizenId: true } },
         },
       }),
     ).toEqual({
-      ownedById: manager.id,
       visibility: EventVisibility.PUBLIC,
       visibilityRoles: [{ roleId: pilotRole.id }],
       accessGrants: [

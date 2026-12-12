@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import type { PrismaClient } from "@sam-monorepo/database/client";
+import { WikiPageVisibilityChoice } from "@sam-monorepo/domain";
 import {
   AccessLevel,
   createCitizen,
@@ -10,7 +11,6 @@ import {
   roleGrant,
   type TestCitizen,
   wikiDocument,
-  WikiPageVisibility,
   wikiParagraph,
 } from "../fixtures/factories";
 import {
@@ -29,7 +29,7 @@ const seedLinkedVariant = async (
 ) => {
   const rootPage = await createWikiPage(prisma, {
     title: "Polaris Handbuch",
-    visibility: WikiPageVisibility.PUBLIC,
+    visibility: WikiPageVisibilityChoice.Public,
     ownerId: owner?.entity.id,
     content: wikiDocument(wikiParagraph("Alles über die Polaris.")),
   });
@@ -40,7 +40,7 @@ const seedLinkedVariant = async (
   });
   const outsidePage = await createWikiPage(prisma, {
     title: "Torpedolager",
-    visibility: WikiPageVisibility.PUBLIC,
+    visibility: WikiPageVisibilityChoice.Public,
     content: wikiDocument(wikiParagraph("Torpedos im Lager zählen.")),
   });
 
@@ -167,7 +167,7 @@ test("an unreadable linked page hides the embed and 404s its routes", async ({
   });
   const rootPage = await createWikiPage(prisma, {
     title: "Geheimes Handbuch",
-    visibility: WikiPageVisibility.RESTRICTED,
+    visibility: WikiPageVisibilityChoice.Restricted,
     grants: [roleGrant(insiderRole.id, AccessLevel.View)],
   });
   const childPage = await createWikiPage(prisma, {
@@ -281,7 +281,7 @@ test("the update variant modal links a wiki page", async ({
   });
   const rootPage = await createWikiPage(prisma, {
     title: "Polaris Handbuch",
-    visibility: WikiPageVisibility.PUBLIC,
+    visibility: WikiPageVisibilityChoice.Public,
     content: wikiDocument(wikiParagraph("Alles über die Polaris.")),
   });
   const { manufacturer, series, variant } = await createVariant(prisma, {
@@ -339,7 +339,7 @@ test("the prompt on the variant page links an existing page", async ({
   });
   const rootPage = await createWikiPage(prisma, {
     title: "Polaris Handbuch",
-    visibility: WikiPageVisibility.PUBLIC,
+    visibility: WikiPageVisibilityChoice.Public,
     content: wikiDocument(wikiParagraph("Alles über die Polaris.")),
   });
   const { manufacturer, series, variant } = await createVariant(prisma, {

@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { WikiPageVisibilityChoice } from "@sam-monorepo/domain";
 import {
   AccessLevel,
   assignRole,
@@ -11,7 +12,6 @@ import {
   setWikiFeaturedPages,
   wikiDocument,
   WikiPageSidebarMode,
-  WikiPageVisibility,
   wikiParagraph,
 } from "../fixtures/factories";
 import {
@@ -48,12 +48,12 @@ test("search finds readable pages and never the others", async ({
 
   const openPage = await createWikiPage(prisma, {
     title: "Bergbau",
-    visibility: WikiPageVisibility.PUBLIC,
+    visibility: WikiPageVisibilityChoice.Public,
     content: wikiDocument(wikiParagraph("Quantanium sicher abbauen.")),
   });
   await createWikiPage(prisma, {
     title: "Vorstandsprotokoll",
-    visibility: WikiPageVisibility.RESTRICTED,
+    visibility: WikiPageVisibilityChoice.Restricted,
     grants: [roleGrant(readerRole.id, AccessLevel.View)],
     content: wikiDocument(wikiParagraph("Vertrauliche Beschlüsse.")),
   });
@@ -93,7 +93,7 @@ test("the breadcrumbs above the heading link to the ancestors of the page", asyn
   const citizen = await createCitizen(prisma, { handle: "reader" });
   const grandparent = await createWikiPage(prisma, {
     title: "Handbuch",
-    visibility: WikiPageVisibility.PUBLIC,
+    visibility: WikiPageVisibilityChoice.Public,
   });
   const parent = await createWikiPage(prisma, {
     title: "Schiffe",
@@ -135,12 +135,12 @@ test("the sidebar tree scrolls to the opened page, also to a page that a sidebar
   for (let chapter = 1; chapter <= 30; chapter++) {
     await createWikiPage(prisma, {
       title: `Kapitel ${String(chapter).padStart(2, "0")}`,
-      visibility: WikiPageVisibility.PUBLIC,
+      visibility: WikiPageVisibilityChoice.Public,
     });
   }
   const archive = await createWikiPage(prisma, {
     title: "Archiv",
-    visibility: WikiPageVisibility.PUBLIC,
+    visibility: WikiPageVisibilityChoice.Public,
     sidebarMode: WikiPageSidebarMode.CHILDREN_HIDDEN,
     sortOrder: 1,
   });
@@ -174,7 +174,7 @@ test("tags are shown on the page and list their pages", async ({
   const citizen = await createCitizen(prisma, { handle: "reader" });
   const wikiPage = await createWikiPage(prisma, {
     title: "Handelsrouten",
-    visibility: WikiPageVisibility.PUBLIC,
+    visibility: WikiPageVisibilityChoice.Public,
   });
   const tag = await createWikiTag(prisma, wikiPage, "Wirtschaft");
   await signIn(citizen.user);
@@ -199,7 +199,7 @@ test("the keyboard opens search results, and Escape closes them", async ({
   const citizen = await createCitizen(prisma, { handle: "reader" });
   const wikiPage = await createWikiPage(prisma, {
     title: "Handelsrouten",
-    visibility: WikiPageVisibility.PUBLIC,
+    visibility: WikiPageVisibilityChoice.Public,
   });
   const tag = await createWikiTag(prisma, wikiPage, "Wirtschaft");
   await signIn(citizen.user);
@@ -250,11 +250,11 @@ test("the search shows no results of an older query while the new results load",
   const citizen = await createCitizen(prisma, { handle: "reader" });
   await createWikiPage(prisma, {
     title: "Bergbau",
-    visibility: WikiPageVisibility.PUBLIC,
+    visibility: WikiPageVisibilityChoice.Public,
   });
   const tradePage = await createWikiPage(prisma, {
     title: "Handelsrouten",
-    visibility: WikiPageVisibility.PUBLIC,
+    visibility: WikiPageVisibilityChoice.Public,
   });
   await signIn(citizen.user);
 
@@ -311,12 +311,12 @@ test("a tag name in other letter case uses the existing tag", async ({
   });
   const taggedPage = await createWikiPage(prisma, {
     title: "Handelsrouten",
-    visibility: WikiPageVisibility.PUBLIC,
+    visibility: WikiPageVisibilityChoice.Public,
   });
   await createWikiTag(prisma, taggedPage, "Bergbau");
   const wikiPage = await createWikiPage(prisma, {
     title: "Frachtpreise",
-    visibility: WikiPageVisibility.PUBLIC,
+    visibility: WikiPageVisibilityChoice.Public,
   });
 
   await signIn(editor.user);
@@ -371,7 +371,7 @@ test("the tags of a page that a different user deleted are not saved", async ({
   });
   const wikiPage = await createWikiPage(prisma, {
     title: "Frachtpreise",
-    visibility: WikiPageVisibility.PUBLIC,
+    visibility: WikiPageVisibilityChoice.Public,
   });
 
   await signIn(editor.user);
@@ -423,11 +423,11 @@ test("featured pages show on the landing page, filtered by read access", async (
   const citizen = await createCitizen(prisma, { handle: "reader" });
   const openPage = await createWikiPage(prisma, {
     title: "Einsteigerguide",
-    visibility: WikiPageVisibility.PUBLIC,
+    visibility: WikiPageVisibilityChoice.Public,
   });
   const restrictedPage = await createWikiPage(prisma, {
     title: "Interna",
-    visibility: WikiPageVisibility.RESTRICTED,
+    visibility: WikiPageVisibilityChoice.Restricted,
     grants: [roleGrant(readerRole.id, AccessLevel.View)],
   });
   await setWikiFeaturedPages(prisma, [openPage.id, restrictedPage.id]);
@@ -466,11 +466,11 @@ test("recently visited counts opened pages, not prefetched ones", async ({
   const citizen = await createCitizen(prisma, { handle: "visitor" });
   const openedPage = await createWikiPage(prisma, {
     title: "Sprungpunkte",
-    visibility: WikiPageVisibility.PUBLIC,
+    visibility: WikiPageVisibilityChoice.Public,
   });
   const prefetchedPage = await createWikiPage(prisma, {
     title: "Scannerbetrieb",
-    visibility: WikiPageVisibility.PUBLIC,
+    visibility: WikiPageVisibilityChoice.Public,
   });
   await signIn(citizen.user);
 
@@ -540,7 +540,7 @@ test("the dashboard tile does not count as a visit", async ({
   const citizen = await createCitizen(prisma, { handle: "dashboarder" });
   const tilePage = await createWikiPage(prisma, {
     title: "Ankündigungen",
-    visibility: WikiPageVisibility.PUBLIC,
+    visibility: WikiPageVisibilityChoice.Public,
     content: wikiDocument(wikiParagraph("Wichtige Neuigkeiten.")),
   });
   await setWikiDashboardPage(prisma, tilePage.id);

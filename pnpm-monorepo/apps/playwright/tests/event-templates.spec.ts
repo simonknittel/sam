@@ -1,12 +1,14 @@
 import type { Page } from "@playwright/test";
 import type { PrismaClient } from "@sam-monorepo/database/client";
 import {
+  AccessGrantGranteeKind,
   AccessGrantLevel,
   EventDiscordPublishTarget,
   EventVisibility,
 } from "@sam-monorepo/database/client";
 import { expectAuditEvents } from "../fixtures/audit";
 import {
+  AccessLevel,
   assignRole,
   BriefingAudienceKind,
   createAppEvent,
@@ -14,10 +16,10 @@ import {
   createEventBriefingPage,
   createEventTemplate,
   createRole,
-  EventTemplateAccessType,
   futureEvent,
   ONE_DAY_MS,
   ONE_HOUR_MS,
+  roleGrant,
   updateBriefingPageAudiences,
 } from "../fixtures/factories";
 import {
@@ -53,6 +55,15 @@ const OWNER_PERMISSIONS = [
 const createOwner = (prisma: PrismaClient, handle = "owner") =>
   createCitizen(prisma, { handle, permissionStrings: OWNER_PERMISSIONS });
 
+/** The citizen of the owner grant of a template */
+const findTemplateOwnerId = async (prisma: PrismaClient, templateId: string) =>
+  (
+    await prisma.accessGrant.findFirst({
+      where: { eventTemplateId: templateId, level: AccessGrantLevel.owner },
+      select: { granteeCitizenId: true },
+    })
+  )?.granteeCitizenId ?? null;
+
 /** The positions of the grants of a briefing page */
 const findPositionGranteeIds = async (prisma: PrismaClient, pageId: string) =>
   (
@@ -86,7 +97,7 @@ test("an owner creates a template, edits it, deletes it and restores it", async 
 
   await expect(page.getByRole("heading", { name: "Stammdaten" })).toBeVisible();
   const template = await prisma.eventTemplate.findFirstOrThrow();
-  expect(template.ownedById).toBe(owner.entity.id);
+  expect(await findTemplateOwnerId(prisma, template.id)).toBe(owner.entity.id);
   await expect(page).toHaveURL(new RegExp(`/templates/${template.id}$`));
 
   const rootPage = await prisma.wikiPage.findFirstOrThrow({
@@ -170,7 +181,7 @@ test("saving a template that a different user deleted shows the error and the de
   });
   const { template } = await createEventTemplate(prisma, {
     name: "Patrouille",
-    ownedById: owner.entity.id,
+    ownerId: owner.entity.id,
   });
 
   await signIn(owner.user);
@@ -209,7 +220,7 @@ test("a template is invisible to everyone it is not shared with", async ({
   const owner = await createOwner(prisma);
   const { template } = await createEventTemplate(prisma, {
     name: "Geheime Vorlage",
-    ownedById: owner.entity.id,
+    ownerId: owner.entity.id,
   });
 
   const stranger = await createCitizen(prisma, {
@@ -267,10 +278,10 @@ test("a share lets a role use the template, and only an edit share change it", a
 
   const { template } = await createEventTemplate(prisma, {
     name: "Geteilte Vorlage",
-    ownedById: owner.entity.id,
-    roleAccess: [
-      { roleId: readRole.id, type: EventTemplateAccessType.READ },
-      { roleId: editRole.id, type: EventTemplateAccessType.EDIT },
+    ownerId: owner.entity.id,
+    grants: [
+      roleGrant(readRole.id, AccessLevel.View),
+      roleGrant(editRole.id, AccessLevel.Edit),
     ],
     positionNames: ["Pilot"],
   });
@@ -322,7 +333,7 @@ test("a share at Manage lets the members of a role change and delete the templat
   await assignRole(prisma, member.entity, managerRole);
   const { template } = await createEventTemplate(prisma, {
     name: "Gemeinsame Vorlage",
-    ownedById: owner.entity.id,
+    ownerId: owner.entity.id,
   });
 
   await signIn(owner.user);
@@ -385,8 +396,8 @@ test("transferring a template keeps its shares and drops the previous owner", as
 
   const { template } = await createEventTemplate(prisma, {
     name: "Übergabe",
-    ownedById: owner.entity.id,
-    roleAccess: [{ roleId: sharedRole.id, type: EventTemplateAccessType.READ }],
+    ownerId: owner.entity.id,
+    grants: [roleGrant(sharedRole.id, AccessLevel.View)],
   });
 
   await signIn(owner.user);
@@ -406,14 +417,15 @@ test("transferring a template keeps its shares and drops the previous owner", as
   await transferDialog.getByRole("button", { name: "Übertragen" }).click();
 
   await expect
-    .poll(() =>
-      prisma.eventTemplate.findUniqueOrThrow({ where: { id: template.id } }),
-    )
-    .toMatchObject({ ownedById: successor.entity.id });
+    .poll(() => findTemplateOwnerId(prisma, template.id))
+    .toBe(successor.entity.id);
 
   expect(
-    await prisma.eventTemplateRoleAccess.count({
-      where: { templateId: template.id },
+    await prisma.accessGrant.count({
+      where: {
+        eventTemplateId: template.id,
+        level: { not: AccessGrantLevel.owner },
+      },
     }),
   ).toBe(1);
 
@@ -431,9 +443,9 @@ test("duplicating copies the content but not the shares", async ({
 
   const { template } = await createEventTemplate(prisma, {
     name: "Original",
-    ownedById: owner.entity.id,
+    ownerId: owner.entity.id,
     description: "Beschreibung des Originals",
-    roleAccess: [{ roleId: sharedRole.id, type: EventTemplateAccessType.EDIT }],
+    grants: [roleGrant(sharedRole.id, AccessLevel.Edit)],
     positionNames: ["Pilot", "Schütze"],
     briefingPageTitles: ["Anflug"],
   });
@@ -455,12 +467,16 @@ test("duplicating copies the content but not the shares", async ({
 
   const copy = await prisma.eventTemplate.findFirstOrThrow({
     where: { name: "Original (Kopie)" },
-    include: { roleAccess: true, positions: true, wikiPages: true },
+    include: {
+      accessGrants: { where: { level: { not: AccessGrantLevel.owner } } },
+      positions: true,
+      wikiPages: true,
+    },
   });
   expect(copy.description).toBe("Beschreibung des Originals");
-  expect(copy.ownedById).toBe(owner.entity.id);
+  expect(await findTemplateOwnerId(prisma, copy.id)).toBe(owner.entity.id);
   /** Handing a copy out again is the duplicator's decision */
-  expect(copy.roleAccess).toHaveLength(0);
+  expect(copy.accessGrants).toHaveLength(0);
   expect(copy.positions.map((position) => position.name).toSorted()).toEqual([
     "Pilot",
     "Schütze",
@@ -470,8 +486,11 @@ test("duplicating copies the content but not the shares", async ({
     "BRIEFING",
   ]);
   expect(
-    await prisma.eventTemplateRoleAccess.count({
-      where: { templateId: template.id },
+    await prisma.accessGrant.count({
+      where: {
+        eventTemplateId: template.id,
+        level: { not: AccessGrantLevel.owner },
+      },
     }),
   ).toBe(1);
 });
@@ -484,7 +503,7 @@ test("`event;manage` manages a foreign personal template", async ({
   const owner = await createOwner(prisma);
   const { template } = await createEventTemplate(prisma, {
     name: "Fremde Vorlage",
-    ownedById: owner.entity.id,
+    ownerId: owner.entity.id,
   });
 
   const manager = await createCitizen(prisma, {
@@ -532,8 +551,8 @@ test("a share with a role that the viewer cannot see stays listed, and a save of
   });
   const { template } = await createEventTemplate(prisma, {
     name: "Vorlage mit verdeckter Freigabe",
-    ownedById: owner.entity.id,
-    roleAccess: [{ roleId: hiddenRole.id, type: EventTemplateAccessType.EDIT }],
+    ownerId: owner.entity.id,
+    grants: [roleGrant(hiddenRole.id, AccessLevel.Edit)],
   });
 
   await signIn(owner.user);
@@ -552,19 +571,24 @@ test("a share with a role that the viewer cannot see stays listed, and a save of
   /** A save deletes and creates all rows, thus the hidden share must be in its request */
   await expect
     .poll(async () => {
-      const { roleAccess } = await prisma.eventTemplate.findUniqueOrThrow({
-        where: { id: template.id },
-        include: { roleAccess: true },
+      const grants = await prisma.accessGrant.findMany({
+        where: {
+          eventTemplateId: template.id,
+          level: { not: AccessGrantLevel.owner },
+        },
+        select: { granteeRoleId: true, level: true },
       });
-      return roleAccess
-        .map(({ roleId, type }) => ({ roleId, type }))
-        .toSorted((first, second) => first.roleId.localeCompare(second.roleId));
+      return grants.toSorted((first, second) =>
+        (first.granteeRoleId ?? "").localeCompare(second.granteeRoleId ?? ""),
+      );
     })
     .toEqual(
       [
-        { roleId: hiddenRole.id, type: EventTemplateAccessType.EDIT },
-        { roleId: visibleRole.id, type: EventTemplateAccessType.READ },
-      ].toSorted((first, second) => first.roleId.localeCompare(second.roleId)),
+        { granteeRoleId: hiddenRole.id, level: AccessGrantLevel.edit },
+        { granteeRoleId: visibleRole.id, level: AccessGrantLevel.view },
+      ].toSorted((first, second) =>
+        first.granteeRoleId.localeCompare(second.granteeRoleId),
+      ),
     );
 });
 
@@ -576,7 +600,7 @@ test("an event created from a template gets its lineup, briefing and prefill", a
   const owner = await createOwner(prisma);
   const { template, positions } = await createEventTemplate(prisma, {
     name: "Patrouille",
-    ownedById: owner.entity.id,
+    ownerId: owner.entity.id,
     description: "Standardablauf",
     positionNames: ["Pilot"],
     briefingPageTitles: ["Anflug"],
@@ -649,7 +673,7 @@ test("an owner adds a position to the lineup of a template, and it belongs to no
   const owner = await createOwner(prisma);
   const { template } = await createEventTemplate(prisma, {
     name: "Aufstellungsvorlage",
-    ownedById: owner.entity.id,
+    ownerId: owner.entity.id,
   });
 
   await signIn(owner.user);
@@ -688,7 +712,7 @@ test("the root page of a template briefing cannot be deleted, and a dead briefin
   const owner = await createOwner(prisma);
   const { template } = await createEventTemplate(prisma, {
     name: "Briefingvorlage",
-    ownedById: owner.entity.id,
+    ownerId: owner.entity.id,
     briefingPageTitles: ["Anflug"],
   });
 
@@ -796,7 +820,7 @@ test("a manager saves a past event as a template", async ({
   await expect(page).toHaveURL(new RegExp(`/templates/${template.id}$`));
   expect(template.name).toBe("Patrouille");
   expect(template.description).toBe("Standardablauf");
-  expect(template.ownedById).toBe(owner.entity.id);
+  expect(await findTemplateOwnerId(prisma, template.id)).toBe(owner.entity.id);
   expect(template.discordPublishTarget).toBe(EventDiscordPublishTarget.CHANNEL);
   expect(template.discordPublishChannelId).toBe("channel-123");
   expect(template.discordPublishLocation).toBeNull();
@@ -946,7 +970,7 @@ test("the owner adds a visibility role to a restricted template, and the saved r
   const addedRole = await createRole(prisma, { name: "Schützenrolle" });
   const { template } = await createEventTemplate(prisma, {
     name: "Besatzungsvorlage",
-    ownedById: owner.entity.id,
+    ownerId: owner.entity.id,
     visibility: EventVisibility.RESTRICTED,
     visibilityRoleIds: [savedRole.id],
   });
@@ -989,7 +1013,7 @@ test("starred templates come first in the list and form their own group in the t
   const createTemplate = async (name: string, hoursAgo: number) => {
     const { template } = await createEventTemplate(prisma, {
       name,
-      ownedById: owner.entity.id,
+      ownerId: owner.entity.id,
     });
     await prisma.eventTemplate.update({
       where: { id: template.id },
@@ -1064,7 +1088,7 @@ test("the picker of templates offers only the usable templates, and a template p
   const addedRole = await createRole(prisma, { name: "Zusatzrolle" });
   const { template } = await createEventTemplate(prisma, {
     name: "Eingeschränkte Vorlage",
-    ownedById: owner.entity.id,
+    ownerId: owner.entity.id,
     visibility: EventVisibility.RESTRICTED,
     visibilityRoleIds: [templateRole.id],
   });
@@ -1074,12 +1098,12 @@ test("the picker of templates offers only the usable templates, and a template p
   });
   await createEventTemplate(prisma, {
     name: "Gelöschte Vorlage",
-    ownedById: owner.entity.id,
+    ownerId: owner.entity.id,
     deletedAt: new Date(),
   });
   await createEventTemplate(prisma, {
     name: "Fremde Vorlage",
-    ownedById: other.entity.id,
+    ownerId: other.entity.id,
   });
 
   await signIn(owner.user);
@@ -1136,12 +1160,27 @@ test("the picker of templates offers only the usable templates, and a template p
 
   const event = await prisma.event.findFirstOrThrow({
     where: { name: "Eingeschränkte Vorlage" },
-    include: { visibilityRoles: true },
+    include: {
+      accessGrants: { where: { level: { not: AccessGrantLevel.owner } } },
+    },
   });
-  expect(event.visibility).toBe(EventVisibility.RESTRICTED);
-  expect(event.visibilityRoles.map(({ roleId }) => roleId).toSorted()).toEqual(
-    [templateRole.id, addedRole.id].toSorted(),
+  /** Restricted: no "everyone" grant, only the View grants of the roles */
+  expect(
+    event.accessGrants.map(({ granteeKind, granteeRoleId, level }) => ({
+      granteeKind,
+      granteeRoleId,
+      level,
+    })),
+  ).toEqual(
+    expect.arrayContaining(
+      [templateRole.id, addedRole.id].map((roleId) => ({
+        granteeKind: AccessGrantGranteeKind.role,
+        granteeRoleId: roleId,
+        level: AccessGrantLevel.view,
+      })),
+    ),
   );
+  expect(event.accessGrants).toHaveLength(2);
   expect(event.participationEnabled).toBe(false);
   await expect(page.getByRole("link", { name: "Übersicht" })).toBeVisible();
   await expect(

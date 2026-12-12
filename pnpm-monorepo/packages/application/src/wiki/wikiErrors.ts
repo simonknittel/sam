@@ -26,10 +26,6 @@ export enum WikiErrorMessage {
   OwnerCannotReadParent = "The owner cannot read the parent page",
   RolesCannotReadParent = "Roles of the page cannot read the parent page",
   CitizensCannotReadParent = "Citizens of the page cannot read the parent page",
-  /**
-   * Until the contract migration, an "everyone" grant of a wiki page is the
-   * visibility PUBLIC, which only a top-level page can have
-   */
   PublicOnlyOnTopLevelPage = "Only a top-level page can be public",
   /** Only the effective owner and `wiki;manage` hold the transfer */
   OwnerTransferForbidden = "The user cannot transfer the owner of the page",

@@ -1,5 +1,9 @@
 import { prisma } from "@sam-monorepo/database";
-import { WikiPageVisibility } from "@sam-monorepo/database/client";
+import {
+  AccessGrantGranteeKind,
+  AccessGrantLevel,
+  WikiPageVisibility,
+} from "@sam-monorepo/database/client";
 import { beforeEach, describe, expect, test } from "vitest";
 import {
   createTestApplicationContext,
@@ -20,7 +24,13 @@ const createMention = async (authorId: string) => {
         create: {
           title: "Mentioning page",
           slug: "mentioning-page",
-          visibility: WikiPageVisibility.PUBLIC,
+          visibility: WikiPageVisibility.RESTRICTED,
+          accessGrants: {
+            create: {
+              granteeKind: AccessGrantGranteeKind.everyone,
+              level: AccessGrantLevel.view,
+            },
+          },
         },
       },
       citizen: { connect: { id: mentionedCitizen.id } },
@@ -61,7 +71,7 @@ describe("findWikiCitizenMentionedRecipient", () => {
     const mention = await createMention(author.id);
     await prisma.wikiPage.update({
       where: { id: mention.pageId },
-      data: { visibility: WikiPageVisibility.RESTRICTED },
+      data: { accessGrants: { deleteMany: {} } },
     });
     const { context } = createTestApplicationContext();
 

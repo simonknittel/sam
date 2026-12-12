@@ -98,11 +98,9 @@ export const createEventTemplateCopy = async (
               citizenId,
             ),
           },
-          /** The old owner column, for the previous release until the contract migration */
-          ownedById: citizenId,
           ...(copiesBriefing
             ? {}
-            : { wikiPages: { create: buildBriefingRootPageSeed(citizenId) } }),
+            : { wikiPages: { create: buildBriefingRootPageSeed() } }),
         },
         select: { id: true, name: true },
       });

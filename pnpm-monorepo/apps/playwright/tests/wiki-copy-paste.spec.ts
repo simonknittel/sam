@@ -4,6 +4,7 @@ import {
   WikiPageSnapshotKind,
   WikiPageUploadKind,
 } from "@sam-monorepo/database/client";
+import { WikiPageVisibilityChoice } from "@sam-monorepo/domain";
 import { expectAuditEvents } from "../fixtures/audit";
 import {
   AccessLevel,
@@ -82,7 +83,7 @@ test("copy'n'paste inserts a page with its readable children under another page"
   const secretRole = await createRole(prisma, { name: "geheim" });
   const source = await createWikiPage(prisma, {
     title: "Handbuch",
-    visibility: WikiPageVisibility.PUBLIC,
+    visibility: WikiPageVisibilityChoice.Public,
     content: wikiDocument(wikiParagraph("Grundlagen des Bergbaus.")),
   });
   const chapter = await createWikiPage(prisma, {
@@ -94,12 +95,12 @@ test("copy'n'paste inserts a page with its readable children under another page"
   await createWikiPage(prisma, {
     title: "Geheim",
     parentId: source.id,
-    visibility: WikiPageVisibility.RESTRICTED,
+    visibility: WikiPageVisibilityChoice.Restricted,
     grants: [roleGrant(secretRole.id, AccessLevel.View)],
   });
   const target = await createWikiPage(prisma, {
     title: "Zielbereich",
-    visibility: WikiPageVisibility.PUBLIC,
+    visibility: WikiPageVisibilityChoice.Public,
     ownerId: member.entity.id,
   });
   await signIn(member.user);
@@ -153,7 +154,7 @@ test("a new page can start as a copy of an existing page", async ({
   const member = await createCitizen(prisma, { handle: "vorlagen-nutzer" });
   const template = await createWikiPage(prisma, {
     title: "Vorlage",
-    visibility: WikiPageVisibility.PUBLIC,
+    visibility: WikiPageVisibilityChoice.Public,
     content: wikiDocument(wikiParagraph("Struktur der Vorlage.")),
   });
   await createWikiPage(prisma, {
@@ -163,7 +164,7 @@ test("a new page can start as a copy of an existing page", async ({
   });
   const target = await createWikiPage(prisma, {
     title: "Arbeitsbereich",
-    visibility: WikiPageVisibility.PUBLIC,
+    visibility: WikiPageVisibilityChoice.Public,
     ownerId: member.entity.id,
   });
   await signIn(member.user);
@@ -200,7 +201,7 @@ test("replace mode transplants the copy onto an existing page", async ({
   const member = await createCitizen(prisma, { handle: "ersetzer" });
   const source = await createWikiPage(prisma, {
     title: "Muster",
-    visibility: WikiPageVisibility.PUBLIC,
+    visibility: WikiPageVisibilityChoice.Public,
     content: wikiDocument(wikiParagraph("Muster-Inhalt.")),
   });
   await createWikiPage(prisma, {
@@ -210,7 +211,7 @@ test("replace mode transplants the copy onto an existing page", async ({
   });
   const target = await createWikiPage(prisma, {
     title: "Bestehend",
-    visibility: WikiPageVisibility.PUBLIC,
+    visibility: WikiPageVisibilityChoice.Public,
     ownerId: member.entity.id,
     content: wikiDocument(wikiParagraph("Alter Inhalt.")),
   });
@@ -311,7 +312,7 @@ test("a pasted copy keeps an image in use after the source removes it", async ({
   });
   const target = await createWikiPage(prisma, {
     title: "Bildablage",
-    visibility: WikiPageVisibility.PUBLIC,
+    visibility: WikiPageVisibilityChoice.Public,
     ownerId: editor.entity.id,
   });
   await signIn(editor.user);
@@ -375,7 +376,7 @@ test("an event created from a template links the uploads of its briefing copy", 
   });
   const { template, briefingPages } = await createEventTemplate(prisma, {
     name: "Bildbriefing",
-    ownedById: owner.entity.id,
+    ownerId: owner.entity.id,
     briefingPageTitles: ["Anflugkarte"],
   });
   const briefingPage = briefingPages[0]!;

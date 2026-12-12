@@ -3,14 +3,16 @@ import {
   ShipAcquisitionSource,
   VariantStatus,
 } from "@sam-monorepo/database/client";
-import { ExternalService } from "@sam-monorepo/domain";
+import {
+  ExternalService,
+  WikiPageVisibilityChoice,
+} from "@sam-monorepo/domain";
 import { expectAuditEvents } from "../fixtures/audit";
 import {
   addCitizenToOrganization,
   createCitizen,
   createVariant,
   createWikiPage,
-  WikiPageVisibility,
 } from "../fixtures/factories";
 import {
   BAD_REQUEST_TEXT,
@@ -493,7 +495,7 @@ test("the variant popover shows the details of the variant, its wiki page and on
   });
   const wikiPage = await createWikiPage(prisma, {
     title: "Cutlass Handbuch",
-    visibility: WikiPageVisibility.PUBLIC,
+    visibility: WikiPageVisibilityChoice.Public,
   });
   await prisma.variant.update({
     where: { id: variant.id },

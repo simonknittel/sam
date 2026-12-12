@@ -143,7 +143,7 @@ const importDiscordEvent = async (
         discordImage: scheduledEvent.image,
         discordGuildId: scheduledEvent.guildId,
         wikiPages: {
-          create: buildBriefingRootPageSeed(createdById),
+          create: buildBriefingRootPageSeed(),
         },
       },
       select: {
@@ -315,12 +315,7 @@ const reconcileDiscordEvent = async (
   if (seededBriefing) {
     await context.prisma.wikiPage.create({
       data: {
-        ...buildBriefingRootPageSeed(
-          await findCitizenIdByDiscordId(
-            context,
-            existingEvent.discordCreatorId,
-          ),
-        ),
+        ...buildBriefingRootPageSeed(),
         eventId: existingEvent.id,
       },
     });

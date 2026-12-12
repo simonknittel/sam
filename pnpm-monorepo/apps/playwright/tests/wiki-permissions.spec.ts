@@ -4,6 +4,7 @@ import {
   AccessGrantLevel,
   type PrismaClient,
 } from "@sam-monorepo/database/client";
+import { WikiPageVisibilityChoice } from "@sam-monorepo/domain";
 import {
   AccessLevel,
   assignRole,
@@ -91,13 +92,13 @@ test("a RESTRICTED page is readable for its role members and invisible to the re
   const outsider = await createCitizen(prisma, { handle: "outsider" });
   const restrictedPage = await createWikiPage(prisma, {
     title: "Geheimplan",
-    visibility: WikiPageVisibility.RESTRICTED,
+    visibility: WikiPageVisibilityChoice.Restricted,
     grants: [roleGrant(readerRole.id, AccessLevel.View)],
     content: wikiDocument(wikiParagraph("Streng vertraulicher Inhalt.")),
   });
   const publicPage = await createWikiPage(prisma, {
     title: "Öffentlich",
-    visibility: WikiPageVisibility.PUBLIC,
+    visibility: WikiPageVisibilityChoice.Public,
   });
 
   await signIn(member.user);
@@ -131,7 +132,7 @@ test("INHERIT is bounded by the parent's read access", async ({
 
   const parent = await createWikiPage(prisma, {
     title: "Abteilungsseite",
-    visibility: WikiPageVisibility.RESTRICTED,
+    visibility: WikiPageVisibilityChoice.Restricted,
     grants: [roleGrant(readerRole.id, AccessLevel.View)],
   });
   const child = await createWikiPage(prisma, {
@@ -192,7 +193,7 @@ test("the edit-mode toggle only shows for users with edit permission", async ({
 
   const wikiPage = await createWikiPage(prisma, {
     title: "Ankündigungen",
-    visibility: WikiPageVisibility.PUBLIC,
+    visibility: WikiPageVisibilityChoice.Public,
     editability: WikiPageEditability.RESTRICTED,
     grants: [roleGrant(editorRole.id, AccessLevel.Edit)],
   });
@@ -221,7 +222,7 @@ test("an outsider gets neither a collab token nor the export of a RESTRICTED pag
   const outsider = await createCitizen(prisma, { handle: "outsider" });
   const restrictedPage = await createWikiPage(prisma, {
     title: "Geheimplan",
-    visibility: WikiPageVisibility.RESTRICTED,
+    visibility: WikiPageVisibilityChoice.Restricted,
     editability: WikiPageEditability.RESTRICTED,
     grants: [roleGrant(readerRole.id, AccessLevel.View)],
     content: wikiDocument(wikiParagraph("Streng vertraulicher Inhalt.")),
@@ -262,22 +263,22 @@ test("the header badge names who may read the page", async ({
 
   const publicPage = await createWikiPage(prisma, {
     title: "Handbuch",
-    visibility: WikiPageVisibility.PUBLIC,
+    visibility: WikiPageVisibilityChoice.Public,
   });
   const roleRestrictedPage = await createWikiPage(prisma, {
     title: "Logistikplan",
-    visibility: WikiPageVisibility.RESTRICTED,
+    visibility: WikiPageVisibilityChoice.Restricted,
     grants: [roleGrant(readerRole.id, AccessLevel.View)],
   });
   const editablePage = await createWikiPage(prisma, {
     title: "Einsatzjournal",
-    visibility: WikiPageVisibility.RESTRICTED,
+    visibility: WikiPageVisibilityChoice.Restricted,
     editability: WikiPageEditability.RESTRICTED,
     grants: [roleGrant(editorRole.id, AccessLevel.Edit)],
   });
   const privatePage = await createWikiPage(prisma, {
     title: "Notizen",
-    visibility: WikiPageVisibility.RESTRICTED,
+    visibility: WikiPageVisibilityChoice.Restricted,
   });
 
   await signIn(manager.user);
@@ -319,7 +320,7 @@ test("only page managers open the permissions from the badge", async ({
 
   const wikiPage = await createWikiPage(prisma, {
     title: "Abteilungsseite",
-    visibility: WikiPageVisibility.RESTRICTED,
+    visibility: WikiPageVisibilityChoice.Restricted,
     grants: [roleGrant(readerRole.id, AccessLevel.View)],
   });
   const href = `/app/wiki/${wikiPage.id}/${wikiPage.slug}`;
@@ -563,7 +564,7 @@ test("the role picker of a child page offers the read roles of the parent, and a
   /** The parent narrows the offer: the engineers cannot read it */
   const parentPage = await createWikiPage(prisma, {
     title: "Flugdienst",
-    visibility: WikiPageVisibility.RESTRICTED,
+    visibility: WikiPageVisibilityChoice.Restricted,
     grants: [
       roleGrant(pilotRole.id, AccessLevel.View),
       roleGrant(navigatorRole.id, AccessLevel.View),
@@ -628,7 +629,7 @@ test("the owner gives a citizen without a role Edit on a restricted page, and th
   const editor = await createCitizen(prisma, { handle: "seitenredakteurin" });
   const wikiPage = await createWikiPage(prisma, {
     title: "Einsatzjournal",
-    visibility: WikiPageVisibility.RESTRICTED,
+    visibility: WikiPageVisibilityChoice.Restricted,
     editability: WikiPageEditability.RESTRICTED,
     ownerId: owner.entity.id,
   });
@@ -682,7 +683,7 @@ test("a page manager sees the owner but cannot transfer it", async ({
   });
   const wikiPage = await createWikiPage(prisma, {
     title: "Flottenhandbuch",
-    visibility: WikiPageVisibility.RESTRICTED,
+    visibility: WikiPageVisibilityChoice.Restricted,
     ownerId: owner.entity.id,
     grants: [citizenGrant(manager.entity.id, AccessLevel.Manage)],
   });

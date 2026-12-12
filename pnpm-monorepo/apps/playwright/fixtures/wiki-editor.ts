@@ -1,10 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import type { PrismaClient, WikiPage } from "@sam-monorepo/database/client";
-import {
-  createWikiPage,
-  WikiPageEditability,
-  WikiPageVisibility,
-} from "./factories";
+import { WikiPageVisibilityChoice } from "@sam-monorepo/domain";
+import { createWikiPage, WikiPageEditability } from "./factories";
 import { clickUntilVisible, COLLAB_PERSISTENCE_TIMEOUT } from "./interactions";
 
 /**
@@ -43,7 +40,7 @@ export const seedEditablePage = (
 ) =>
   createWikiPage(prisma, {
     ...options,
-    visibility: WikiPageVisibility.PUBLIC,
+    visibility: WikiPageVisibilityChoice.Public,
     editability: WikiPageEditability.ALL,
   });
 

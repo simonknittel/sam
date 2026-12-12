@@ -44,6 +44,9 @@ const toAccessGrantKeys = (grants: readonly AccessGrant[]) =>
     ),
   );
 
+export const isEveryoneGrant = ({ grantee }: AccessGrant) =>
+  grantee.kind === AccessGranteeKind.Everyone;
+
 /** The same grantees with the same levels, in any order */
 export const isSameAccessGrants = (
   first: readonly AccessGrant[],

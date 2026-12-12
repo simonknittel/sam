@@ -1,5 +1,9 @@
 import { prisma } from "@sam-monorepo/database";
-import { WikiPageVisibility } from "@sam-monorepo/database/client";
+import {
+  AccessGrantGranteeKind,
+  AccessGrantLevel,
+  WikiPageVisibility,
+} from "@sam-monorepo/database/client";
 import {
   AccessItemKind,
   AuditEventType,
@@ -52,7 +56,13 @@ describe("the state save", () => {
       data: {
         title: "Hangar",
         slug: "hangar",
-        visibility: WikiPageVisibility.PUBLIC,
+        visibility: WikiPageVisibility.RESTRICTED,
+        accessGrants: {
+          create: {
+            granteeKind: AccessGrantGranteeKind.everyone,
+            level: AccessGrantLevel.view,
+          },
+        },
       },
     });
     const { context, auditEvents } = createTestApplicationContext();

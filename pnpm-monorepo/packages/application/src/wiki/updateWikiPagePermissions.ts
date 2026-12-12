@@ -6,12 +6,15 @@ import {
 import {
   AccessLevel,
   collectWikiPageDescendants,
+  isEveryoneGrant,
   mergeAccessGrants,
   removeOwnerGrants,
   toCitizenAccessGrants,
   toRoleAccessGrants,
+  toWikiPageAccessOfChoice,
   WIKI_PAGE_ACCESS,
   WikiPageOwnerMode,
+  WikiPageVisibilityChoice,
   WikiScopeKind,
   type AccessGrant,
 } from "@sam-monorepo/domain";
@@ -42,11 +45,6 @@ import {
   runWikiPagePermissionsWrite,
   type WikiPagePermissionsWrite,
 } from "./wikiPagePermissionsWrite.js";
-import {
-  getWikiPageGrantsWithEveryone,
-  isEveryoneGrant,
-  toStoredWikiPageAccess,
-} from "./wikiPagePublicVisibility.js";
 import { collectWikiPageRolePrunes } from "./wikiPageRolePrunes.js";
 import { findWikiPermissionRoles } from "./wikiPermissionRoles.js";
 import { requireWikiPageOfScope } from "./wikiScope.js";
@@ -64,7 +62,7 @@ const citizenIdsSchema = z
  */
 export const updateWikiPagePermissionsInputSchema = z.object({
   page_id: idSchema,
-  visibility: z.enum(WikiPageVisibility),
+  visibility: z.enum(WikiPageVisibilityChoice),
   editability: z.enum(WikiPageEditability),
   image_uploadability: z.enum(WikiPageUploadability),
   attachment_uploadability: z.enum(WikiPageUploadability),
@@ -154,9 +152,9 @@ const findNewOwnerId = async (
 /**
  * The checks of the grants of `changeAccessGrants()`, plus the rules of the
  * page tree: only a top-level page can have an "everyone" grant, only at
- * View (the visibility PUBLIC, see `toStoredWikiPageAccess()`), and the
- * grantees must read the parent page. The grants of the descendants stay:
- * the resolver gives nothing to a grantee who cannot read the parent page.
+ * View (see `WikiPageVisibilityChoice`), and the grantees must read the
+ * parent page. The grants of the descendants stay: the resolver gives
+ * nothing to a grantee who cannot read the parent page.
  */
 const requireValidWikiPageGrants = async (
   context: ApplicationContext,
@@ -170,7 +168,7 @@ const requireValidWikiPageGrants = async (
     actor,
     WIKI_PAGE_ACCESS,
     grants,
-    getWikiPageGrantsWithEveryone(page),
+    page.grants,
   );
 
   if (page.parentId !== null && grants.some(isEveryoneGrant))
@@ -220,7 +218,7 @@ export const updateWikiPagePermissions = (
      */
     if (
       !page.parentId &&
-      (input.visibility === WikiPageVisibility.INHERIT ||
+      (input.visibility === WikiPageVisibilityChoice.Inherit ||
         input.editability === WikiPageEditability.INHERIT ||
         input.image_uploadability === WikiPageUploadability.INHERIT ||
         input.attachment_uploadability === WikiPageUploadability.INHERIT)
@@ -248,29 +246,26 @@ export const updateWikiPagePermissions = (
     }
 
     /**
-     * The parent comes from the scope, and the write takes no lock of the
-     * tree: a move of the page below a parent at the same time makes the
-     * PUBLIC write fail the CHECK constraint `WikiPage_public_top_level_check`
-     * (a known defect)
+     * The parent comes from the scope that the use case read before the
+     * write: a move of the page below a parent at the same time can keep the
+     * "everyone" grant on the moved page. It then gives only the readers of
+     * the parent page.
      */
-    const stored = toStoredWikiPageAccess(
+    const stored = toWikiPageAccessOfChoice(
       input.visibility,
-      getWikiPageGrantsWithEveryone({
-        visibility: input.visibility,
-        /**
-         * The own owner keeps no own citizen grant on the page, like after
-         * `transferAccessOwner()`. An inherited owner keeps the grants: the
-         * dialog of the page shows them.
-         */
-        grants: removeOwnerGrants(toWikiPageGrants(input), newOwnerId),
-      }),
+      /**
+       * The own owner keeps no own citizen grant on the page, like after
+       * `transferAccessOwner()`. An inherited owner keeps the grants: the
+       * dialog of the page shows them.
+       */
+      removeOwnerGrants(toWikiPageGrants(input), newOwnerId),
     );
     await requireValidWikiPageGrants(
       context,
       actor,
       scope,
       page,
-      getWikiPageGrantsWithEveryone(stored),
+      stored.grants,
     );
 
     /**
@@ -376,8 +371,7 @@ export const updateWikiPagePermissions = (
 /**
  * The lists of the dialog as grants: read View, edit Edit, admin Manage,
  * merged to the highest level of each grantee. An edit list counts only
- * while the editability is RESTRICTED: as a grant it would also give View
- * (like `mapWikiPageAccessToFields()`).
+ * while the editability is RESTRICTED: as a grant it would also give View.
  */
 const toWikiPageGrants = (
   input: UpdateWikiPagePermissionsInput,
@@ -397,7 +391,7 @@ const toWikiPageGrants = (
 
 interface WikiPagePermissionsUpdate {
   readonly input: UpdateWikiPagePermissionsInput;
-  /** The stored visibility (see `toStoredWikiPageAccess()`) */
+  /** See `toWikiPageAccessOfChoice()` */
   readonly visibility: WikiPageVisibility;
   readonly newOwnerId: string | null;
   readonly cascadedIds: ReadonlySet<string>;

@@ -10,9 +10,11 @@ import { RolePicker } from "@/modules/roles/components/RolePicker/RolePicker";
 import {
   WikiPageEditability,
   WikiPageUploadability,
-  WikiPageVisibility,
 } from "@sam-monorepo/database/browser";
-import { WikiPageOwnerMode } from "@sam-monorepo/domain";
+import {
+  WikiPageOwnerMode,
+  WikiPageVisibilityChoice,
+} from "@sam-monorepo/domain";
 import { useState, type ReactNode } from "react";
 import {
   FaGlobe,
@@ -40,7 +42,7 @@ interface FieldsProps {
     readonly id: string;
     readonly parentId: string | null;
     readonly ownerId: string | null;
-    readonly visibility: WikiPageVisibility;
+    readonly visibility: WikiPageVisibilityChoice;
     readonly editability: WikiPageEditability;
     readonly imageUploadability: WikiPageUploadability;
     readonly attachmentUploadability: WikiPageUploadability;
@@ -132,12 +134,12 @@ const WikiPagePermissionsFields = ({
     value: Setting,
     inherit: Setting,
     restricted: Setting,
-  ): string => (isRoot && value === inherit ? restricted : value);
+  ): Setting => (isRoot && value === inherit ? restricted : value);
   const [visibility, setVisibility] = useState(
     initialSetting(
       page.visibility,
-      WikiPageVisibility.INHERIT,
-      WikiPageVisibility.RESTRICTED,
+      WikiPageVisibilityChoice.Inherit,
+      WikiPageVisibilityChoice.Restricted,
     ),
   );
   const [editability, setEditability] = useState(
@@ -294,7 +296,7 @@ const WikiPagePermissionsFields = ({
             ...(isRoot
               ? [
                   {
-                    value: WikiPageVisibility.PUBLIC,
+                    value: WikiPageVisibilityChoice.Public,
                     label: "Öffentlich",
                     icon: <FaGlobe />,
                     hint: "Alle mit Wiki-Zugriff können die Seite lesen.",
@@ -302,14 +304,14 @@ const WikiPagePermissionsFields = ({
                 ]
               : [
                   {
-                    value: WikiPageVisibility.INHERIT,
+                    value: WikiPageVisibilityChoice.Inherit,
                     label: "Geerbt",
                     icon: <FaSitemap />,
                     hint: inheritedHint(inheritedFrom.visibility),
                   },
                 ]),
             {
-              value: WikiPageVisibility.RESTRICTED,
+              value: WikiPageVisibilityChoice.Restricted,
               label: "Eingeschränkt",
               icon: <FaLock />,
               hint: isRoot ? RESTRICTED_HINT : RESTRICTED_CHILD_HINT,
@@ -317,7 +319,7 @@ const WikiPagePermissionsFields = ({
           ]}
         />
 
-        {visibility === WikiPageVisibility.RESTRICTED && (
+        {visibility === WikiPageVisibilityChoice.Restricted && (
           <>
             <RolePicker
               mode={ItemPickerMode.Multiple}

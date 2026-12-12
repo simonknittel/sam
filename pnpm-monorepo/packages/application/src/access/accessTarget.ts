@@ -49,8 +49,8 @@ export interface AccessTarget {
   /** The rules of the kind beyond `requireValidAccessGrants()` */
   readonly validateGrants: (grants: readonly AccessGrant[]) => Promise<void>;
   /**
-   * Writes the grants, the old storage and the update columns of the item on
-   * the transaction that locked it
+   * Writes the grants and the update columns of the item on the transaction
+   * that locked it
    *
    * @returns The notifications to trigger after the commit
    */

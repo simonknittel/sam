@@ -1,9 +1,6 @@
+import { WikiPageVisibilityChoice } from "@sam-monorepo/domain";
 import { createHmac } from "node:crypto";
-import {
-  createCitizen,
-  createWikiPage,
-  WikiPageVisibility,
-} from "../fixtures/factories";
+import { createCitizen, createWikiPage } from "../fixtures/factories";
 import { COLLAB_PERSISTENCE_TIMEOUT } from "../fixtures/interactions";
 import { expect, test } from "../fixtures/test";
 import { collabJwtSecret } from "../setup/stack";
@@ -62,7 +59,7 @@ test("a programmatic /replace creates suppressed links only", async ({
   const mentioned = await createCitizen(prisma, { handle: "Zielperson" });
   const wikiPage = await createWikiPage(prisma, {
     title: "Transplantat",
-    visibility: WikiPageVisibility.PUBLIC,
+    visibility: WikiPageVisibilityChoice.Public,
   });
 
   /**
@@ -120,7 +117,7 @@ for (const { name, tokenOptions } of REJECTED_AUTHORIZATIONS) {
     const mentioned = await createCitizen(prisma, { handle: "Zielperson" });
     const wikiPage = await createWikiPage(prisma, {
       title: "Unantastbar",
-      visibility: WikiPageVisibility.PUBLIC,
+      visibility: WikiPageVisibilityChoice.Public,
     });
 
     const response = await fetch(`${collabHttpUrl}/replace`, {

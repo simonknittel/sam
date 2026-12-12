@@ -1,5 +1,4 @@
 import { prisma } from "@sam-monorepo/database";
-import { FlowRoleAccessType } from "@sam-monorepo/database/client";
 import {
   AccessGranteeKind,
   AccessItemKind,
@@ -81,23 +80,6 @@ test("the read tier gives View, the edit tier Edit, and a role in both tiers Edi
       createdById: manager.userId,
     },
   ]);
-
-  /** The previous release reads the old rows until the contract migration */
-  const legacyRows = await prisma.flowRoleAccess.findMany({
-    where: { flowId: flow.id },
-    select: { roleId: true, type: true },
-  });
-  expect(
-    legacyRows.toSorted((first, second) =>
-      first.roleId.localeCompare(second.roleId),
-    ),
-  ).toEqual(
-    [
-      { roleId: reader!.id, type: FlowRoleAccessType.READ },
-      { roleId: editor!.id, type: FlowRoleAccessType.UPDATE },
-      { roleId: both!.id, type: FlowRoleAccessType.UPDATE },
-    ].toSorted((first, second) => first.roleId.localeCompare(second.roleId)),
-  );
 
   const flowContext = await loadFlowContext(
     context,

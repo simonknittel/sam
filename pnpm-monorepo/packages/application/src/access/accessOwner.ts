@@ -15,7 +15,6 @@ import {
   getAccessGrantItemColumn,
   type AccessGrantItem,
 } from "./accessGrantRows.js";
-import { writeLegacyOwner } from "./legacyAccessStorage.js";
 
 /**
  * The owner of an item is its grant of the level Owner (see
@@ -111,9 +110,9 @@ export interface AccessOwnerChange {
 }
 
 /**
- * Moves the owner grant of an existing item, also the old storage of the
- * owner. Call it in the transaction that locked the item. The citizen grants
- * of the new owner go first (see `deleteOwnerGrants()`).
+ * Moves the owner grant of an existing item. Call it in the transaction that
+ * locked the item. The citizen grants of the new owner go first (see
+ * `deleteOwnerGrants()`).
  *
  * @throws ConflictError when the owner is no longer the previous owner
  */
@@ -145,5 +144,4 @@ export const writeAccessOwnerInTransaction = async (
       select: { id: true },
     });
   }
-  await writeLegacyOwner(transaction, item, ownerId);
 };

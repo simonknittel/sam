@@ -2,6 +2,7 @@ import { EventVisibility, type Prisma } from "@sam-monorepo/database/client";
 import {
   AccessGranteeKind,
   AccessLevel,
+  isEveryoneGrant,
   type AccessGrant,
 } from "@sam-monorepo/domain";
 import {
@@ -37,11 +38,8 @@ export const EVENT_ACCESS_SELECT = {
 type EventGrantsInput = { readonly accessGrants: readonly AccessGrantRow[] };
 
 /** An "everyone" grant makes the event public */
-const isPublicEventGrants = (grants: readonly AccessGrant[]) =>
-  grants.some(({ grantee }) => grantee.kind === AccessGranteeKind.Everyone);
-
 export const getEventVisibility = (event: EventGrantsInput): EventVisibility =>
-  isPublicEventGrants(toAccessGrants(event.accessGrants))
+  toAccessGrants(event.accessGrants).some(isEveryoneGrant)
     ? EventVisibility.PUBLIC
     : EventVisibility.RESTRICTED;
 

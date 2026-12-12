@@ -6,34 +6,15 @@ enum WikiPageNamespace {
   EVENT
 }
 
-/// Permission scopes for pages in the EVENT namespace, where the role-based
-/// tiers (visibility/editability/roleAccess) are unused. Read and edit are
-/// configured independently and edit never exceeds read; the uploadability
-/// tiers below apply to event pages too. Manage access is not configurable:
-/// the event's organizer, its managers and holders of `event;manage` always
-/// manage every page.
-/// MANAGERS grants only to that fixed manage set. PARTICIPANTS grants to the
-/// event's active participants. POSITION grants to citizens assigned to a
-/// position inside the referenced lineup subtree; a dangling reference
-/// degrades to MANAGERS (fail closed). ALL grants to everyone who can see the
-/// event. INHERIT takes the nearest ancestor's explicit scope and is not
-/// allowed on top-level pages.
-enum WikiPageEventScope {
-  INHERIT
-  MANAGERS
-  PARTICIPANTS
-  POSITION
-  ALL
-}
-
 /// A page never hands out more than the page above it (see
-/// `createWikiPagePermissionResolver()`). RESTRICTED therefore grants read to
-/// the intersection of its role list and the parent's readers, and INHERIT
-/// grants exactly the parent's readers. A "private" page is RESTRICTED with an
-/// empty role list.
+/// `createWikiPageAccessResolver()` of the domain). RESTRICTED therefore
+/// grants read to the intersection of its grantees and the parent's readers,
+/// and INHERIT grants exactly the parent's readers. A "private" page is
+/// RESTRICTED without View grants, a public top-level page RESTRICTED with an
+/// "everyone" View grant. On a briefing page, RESTRICTED grants read to the
+/// event groups of its grants (see `toBriefingPageAccessFields()`).
 enum WikiPageVisibility {
   INHERIT
-  PUBLIC
   RESTRICTED
 }
 
@@ -102,17 +83,14 @@ model WikiPage {
   /// the same as in `wikiSearchQuery.ts`.
   tagsText   String @default("")
 
-  /// PUBLIC only on a top-level page (CHECK constraint)
-  visibility   WikiPageVisibility   @default(INHERIT)
-  editability  WikiPageEditability  @default(INHERIT)
-  /// Manage access has no enum: it is purely additive along the hierarchy.
-  /// A page is managed by the ADMIN roles listed here plus everyone managing
-  /// any of its ancestors, so owners and managers of a page always keep all
-  /// three tiers on its whole subtree.
-  roleAccess   WikiPageRoleAccess[]
+  visibility   WikiPageVisibility  @default(INHERIT)
+  editability  WikiPageEditability @default(INHERIT)
   /// The grants of the page of the global wiki (citizens, roles, everyone,
-  /// and the Owner grant of its own owner) or of the briefing page (the
-  /// event groups, see `eventReadScope`)
+  /// and the Owner grant of its own owner) or of the briefing page (the event
+  /// groups). Manage has no setting: it is purely additive along the
+  /// hierarchy. A page is managed by its Manage grantees plus everyone
+  /// managing any of its ancestors, so owners and managers of a page always
+  /// keep all three tiers on its whole subtree.
   accessGrants AccessGrant[]
 
   imageUploadability      WikiPageUploadability @default(INHERIT)
@@ -130,34 +108,6 @@ model WikiPage {
   event      Event?         @relation(fields: [eventId], references: [id], onDelete: Cascade)
   templateId String?
   template   EventTemplate? @relation(fields: [templateId], references: [id], onDelete: Cascade)
-
-  /// Permission configuration for namespace EVENT (see WikiPageEventScope);
-  /// ignored in namespace WIKI. Inside a template these scopes are stored
-  /// metadata only — access to a template's briefing follows the template's
-  /// own ACL — and take effect once the tree is copied into an event. The
-  /// position references are only meaningful while the matching scope is
-  /// POSITION; SetNull on a deleted position intentionally degrades that
-  /// scope to managers-only. The edit scope is validated to stay a subset of
-  /// the read scope, and an edit scope POSITION always stores the read
-  /// scope's position.
-  /// Replaced by `visibility`, `editability` and the grants of the page (see
-  /// `toBriefingPageAccessFields()` of the domain). The migration
-  /// access_grants_backfill writes them from these columns, and the contract
-  /// migration of the access grants drops these columns.
-  eventReadScope           WikiPageEventScope @default(INHERIT)
-  eventReadScopePositionId String?
-  eventReadScopePosition   EventPosition?     @relation("wikiReadScopePages", fields: [eventReadScopePositionId], references: [id], onDelete: SetNull)
-  eventEditScope           WikiPageEventScope @default(INHERIT)
-  eventEditScopePositionId String?
-  eventEditScopePosition   EventPosition?     @relation("wikiEditScopePages", fields: [eventEditScopePositionId], references: [id], onDelete: SetNull)
-
-  /// Replaced by the Owner grant in `accessGrants`: a page without one
-  /// inherits the owner of its parent page (see `wikiTreeAccess.ts` of the
-  /// domain). The writers of the owner grant also write this column for the
-  /// previous release, and no reader uses it. The contract migration of the
-  /// access grants drops it.
-  ownerId     String?
-  legacyOwner Citizen? @relation("legacyOwnedWikiPages", fields: [ownerId], references: [id], onDelete: SetNull)
 
   createdAt   DateTime  @default(now()) @db.Timestamptz(3)
   createdById String?
@@ -183,24 +133,6 @@ model WikiPage {
   @@index([deletedAt])
   @@index([eventId])
   @@index([templateId])
-}
-
-enum WikiPageAccessType {
-  READ
-  EDIT
-  ADMIN
-}
-
-model WikiPageRoleAccess {
-  id     String             @id @default(cuid(2))
-  pageId String
-  page   WikiPage           @relation(fields: [pageId], references: [id], onDelete: Cascade)
-  roleId String
-  role   Role               @relation(fields: [roleId], references: [id], onDelete: Cascade)
-  type   WikiPageAccessType
-
-  @@unique([pageId, roleId, type])
-  @@index([roleId])
 }
 
 enum WikiPageSnapshotKind {
