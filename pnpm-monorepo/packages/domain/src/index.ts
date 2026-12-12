@@ -142,6 +142,7 @@ export {
   FLOW_NAME_MAXIMUM_LENGTH,
   MAXIMUM_FLOW_MARKDOWN_LENGTH,
 } from "./career/flowRules.js";
+export { ChangelogEntryKind } from "./changelog/changelogEntryKind.js";
 export { ACTIVE_CITIZEN_WHERE } from "./citizen/activeCitizen.js";
 export {
   BIRTHDAY_DAY_MAX,
