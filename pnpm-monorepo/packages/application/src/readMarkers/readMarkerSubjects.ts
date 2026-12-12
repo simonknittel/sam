@@ -1,8 +1,8 @@
 import type { ReadMarker } from "@sam-monorepo/database/client";
 import {
+  NotificationKind,
   ReadMarkerSubject,
   type OnSiteNotificationPayload,
-  type OnSiteNotificationType,
 } from "@sam-monorepo/domain";
 import type { Actor } from "../actor.js";
 import {
@@ -18,7 +18,7 @@ import { getOpenTasksWhere, getVisibleTasksWhere } from "../tasks/taskWhere.js";
 import { buildUnreadWhere } from "./unreadWhere.js";
 
 /** The keys of the payload of the notification type which hold a string */
-type StringPayloadKey<Type extends OnSiteNotificationType> = {
+type StringPayloadKey<Type extends NotificationKind> = {
   [
     Key in keyof OnSiteNotificationPayload<Type>
   ]: OnSiteNotificationPayload<Type>[Key] extends string ? Key : never;
@@ -26,13 +26,13 @@ type StringPayloadKey<Type extends OnSiteNotificationType> = {
   string;
 
 interface ReadMarkerAnnouncement {
-  readonly notificationType: OnSiteNotificationType;
+  readonly notificationType: NotificationKind;
   /** The key of the payload which holds the id of the item */
   readonly subjectIdKey: string;
 }
 
 /** The type checks that the payload of the notification type has the key */
-const announcedBy = <Type extends OnSiteNotificationType>(
+const announcedBy = <Type extends NotificationKind>(
   notificationType: Type,
   subjectIdKey: StringPayloadKey<Type>,
 ): ReadMarkerAnnouncement => ({ notificationType, subjectIdKey });
@@ -132,7 +132,7 @@ export const READ_MARKER_SUBJECT_RULES: Record<
         },
       });
     },
-    announcement: announcedBy("task_created", "taskId"),
+    announcement: announcedBy(NotificationKind.TaskCreated, "taskId"),
   },
 
   [ReadMarkerSubject.Event]: {
@@ -176,7 +176,7 @@ export const READ_MARKER_SUBJECT_RULES: Record<
         },
       });
     },
-    announcement: announcedBy("event_created", "eventId"),
+    announcement: announcedBy(NotificationKind.EventCreated, "eventId"),
   },
 
   [ReadMarkerSubject.ChangelogEntry]: {

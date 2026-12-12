@@ -1,6 +1,6 @@
 import {
   FLEET_UPDATE_REMINDER_UNCHANGED_MONTHS,
-  type OnSiteNotificationType,
+  NotificationKind,
 } from "@sam-monorepo/domain";
 import type { ApplicationContext } from "../context.js";
 import { triggerNotificationsAfterSave } from "../notifications.js";
@@ -66,8 +66,7 @@ export const sendDueFleetUpdateReminder = (
       await context.prisma.onSiteNotification.findFirst({
         where: {
           citizenId: input.citizenId,
-          notificationType:
-            "fleet_update_reminder" satisfies OnSiteNotificationType,
+          notificationType: NotificationKind.FleetUpdateReminder,
           createdAt: { gte: lastFleetChange },
         },
         select: { id: true },

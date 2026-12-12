@@ -1,7 +1,7 @@
 import { prisma } from "@sam-monorepo/database";
 import {
   AuditEventType,
-  NotificationSettingType,
+  NotificationKind,
   SettingFamily,
   SettingKey,
   SettingScope,
@@ -27,11 +27,11 @@ import {
 
 const EVENT_CREATED_KEY = getSettingFamilyKey(
   SettingFamily.WebPushNotification,
-  NotificationSettingType.EventCreated,
+  NotificationKind.EventCreated,
 );
 const TASK_CREATED_KEY = getSettingFamilyKey(
   SettingFamily.WebPushNotification,
-  NotificationSettingType.TaskCreated,
+  NotificationKind.TaskCreated,
 );
 
 beforeEach(async () => {

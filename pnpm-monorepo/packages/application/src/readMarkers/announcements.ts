@@ -6,7 +6,7 @@
 import type { Prisma } from "@sam-monorepo/database/client";
 import {
   AuditEventType,
-  ON_SITE_NOTIFICATION_PAYLOAD_VERSIONS,
+  NOTIFICATION_DEFINITIONS,
   parseOnSiteNotificationPayload,
   ReadMarkerSubject,
 } from "@sam-monorepo/domain";
@@ -82,9 +82,8 @@ export const markAnnouncementsAsRead = async (
         {
           notificationType: announcement.notificationType,
           payloadVersion:
-            ON_SITE_NOTIFICATION_PAYLOAD_VERSIONS[
-              announcement.notificationType
-            ],
+            NOTIFICATION_DEFINITIONS[announcement.notificationType].payload
+              .version,
           payload: {
             path: [announcement.subjectIdKey],
             equals: item.subjectId,

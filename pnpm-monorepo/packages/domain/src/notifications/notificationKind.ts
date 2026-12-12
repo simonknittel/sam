@@ -1,9 +1,11 @@
 /**
- * The database stores the values: the type of an on-site notification and the
- * last segment of the key of a web push switch
- * (`SettingFamily.WebPushNotification`). Thus a value must never change.
+ * The kinds of notifications, in the sequence of the notification settings
+ * page. The database stores the values: the type of an on-site notification and
+ * the last segment of the key of a web push switch
+ * (`SettingFamily.WebPushNotification`). The triggers use them as their names.
+ * Thus a value must never change.
  */
-export enum NotificationSettingType {
+export enum NotificationKind {
   EventCreated = "event_created",
   EventUpdated = "event_updated",
   EventRescheduled = "event_rescheduled",
@@ -28,6 +30,7 @@ export enum NotificationSettingType {
   FleetUpdateReminder = "fleet_update_reminder",
   RoleAdded = "role_added",
   RoleLevelIncreased = "role_level_increased",
+  ManualNotification = "manual_notification",
   SilcTransactionCreated = "silc_transaction_created",
   SincomePayoutStarted = "sincome_payout_started",
   SincomePayoutReminder = "sincome_payout_reminder",
@@ -46,8 +49,11 @@ export enum NotificationSettingType {
   TaskDeleted = "task_deleted",
   WikiPageReported = "wiki_page_reported",
   WikiCitizenMentioned = "wiki_citizen_mentioned",
-  ManualNotification = "manual_notification",
+  Welcome = "welcome",
 }
 
-export const NOTIFICATION_SETTING_TYPES: readonly NotificationSettingType[] =
-  Object.values(NotificationSettingType);
+export const NOTIFICATION_KINDS: readonly NotificationKind[] =
+  Object.values(NotificationKind);
+
+export const isNotificationKind = (value: string): value is NotificationKind =>
+  (NOTIFICATION_KINDS as readonly string[]).includes(value);

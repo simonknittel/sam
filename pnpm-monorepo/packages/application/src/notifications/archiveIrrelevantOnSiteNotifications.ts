@@ -1,32 +1,19 @@
 import {
   AuditEventType,
-  type OnSiteNotificationType,
+  NOTIFICATION_DEFINITIONS,
+  NOTIFICATION_KINDS,
+  type NotificationDefinition,
 } from "@sam-monorepo/domain";
 import type { ApplicationContext } from "../context.js";
 import { withSpan } from "../withSpan.js";
 
-/**
- * How long a notification of a given type stays relevant after it was
- * created. Types without an entry stay in the inbox until the citizen
- * archives them; only list a type here whose notification says nothing worth
- * acting on once its window has passed.
- *
- * `event_starting` goes out at most 15 minutes before the event starts (see
- * `notifyEventsStartingSoon()`), so it is obsolete the moment the
- * event begins. `event_morning_reminder` goes out at 07:30 for the events
- * that start before 07:30 of the next day (see
- * `sendEventMorningReminders()`), so it is obsolete after one day.
- * `task_deadline_reminder` goes out one day before the task expires, and
- * `sincome_payout_reminder` on the morning of the last day of the payout
- * phase (see `sendSincomePayoutReminders()`), thus they are obsolete after
- * one day.
- */
-const RELEVANCE_MINUTES_BY_TYPE = {
-  event_starting: 15,
-  event_morning_reminder: 24 * 60,
-  task_deadline_reminder: 24 * 60,
-  sincome_payout_reminder: 24 * 60,
-} as const satisfies Partial<Record<OnSiteNotificationType, number>>;
+/** The kinds with a relevance time (`relevanceMinutes` of the definition) */
+const RELEVANCE_MINUTES_BY_KIND = NOTIFICATION_KINDS.flatMap((kind) => {
+  const { relevanceMinutes }: NotificationDefinition =
+    NOTIFICATION_DEFINITIONS[kind];
+
+  return relevanceMinutes === undefined ? [] : [{ kind, relevanceMinutes }];
+});
 
 const MILLISECONDS_PER_MINUTE = 60 * 1000;
 
@@ -51,16 +38,14 @@ export const archiveIrrelevantOnSiteNotifications = (
       await context.prisma.onSiteNotification.updateMany({
         where: {
           archivedAt: null,
-          OR: Object.entries(RELEVANCE_MINUTES_BY_TYPE).map(
-            ([notificationType, relevanceMinutes]) => ({
-              notificationType,
-              createdAt: {
-                lt: new Date(
-                  now.getTime() - relevanceMinutes * MILLISECONDS_PER_MINUTE,
-                ),
-              },
-            }),
-          ),
+          OR: RELEVANCE_MINUTES_BY_KIND.map(({ kind, relevanceMinutes }) => ({
+            notificationType: kind,
+            createdAt: {
+              lt: new Date(
+                now.getTime() - relevanceMinutes * MILLISECONDS_PER_MINUTE,
+              ),
+            },
+          })),
         },
         data: {
           archivedAt: now,

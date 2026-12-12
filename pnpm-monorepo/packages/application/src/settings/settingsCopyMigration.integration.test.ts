@@ -1,7 +1,7 @@
 import { prisma } from "@sam-monorepo/database";
 import {
   CalendarEntryType,
-  NotificationSettingType,
+  NotificationKind,
   SeasonalEventKey,
   SettingFamily,
   SettingKey,
@@ -67,7 +67,7 @@ test("the copied rows give the values of the old storages", async () => {
   // Fixed test values: string literals also fit the enum columns
   const disabledAt = `'${TEST_NOW.toISOString()}'`;
   for (const statement of [
-    `INSERT INTO "NotificationSetting" ("id", "citizenId", "notificationType", "channel", "disabledAt") VALUES ('notification', '${citizen.id}', '${NotificationSettingType.EventCreated}', 'WEB_PUSH', ${disabledAt})`,
+    `INSERT INTO "NotificationSetting" ("id", "citizenId", "notificationType", "channel", "disabledAt") VALUES ('notification', '${citizen.id}', '${NotificationKind.EventCreated}', 'WEB_PUSH', ${disabledAt})`,
     `INSERT INTO "CalendarEntryTypeSetting" ("id", "citizenId", "entryType", "disabledAt") VALUES ('calendar', '${citizen.id}', '${CalendarEntryType.Birthday}', ${disabledAt})`,
     `INSERT INTO "SeasonalThemeSetting" ("id", "citizenId", "eventKey", "disabledAt") VALUES ('seasonal', '${citizen.id}', '${SeasonalEventKey.NewYear}', ${disabledAt})`,
     `INSERT INTO "McpToolSetting" ("id", "grantId", "toolName", "disabledAt") VALUES ('tool', '${grant.id}', 'delete_ship', ${disabledAt})`,
@@ -83,11 +83,11 @@ test("the copied rows give the values of the old storages", async () => {
   const citizenKeys = [
     getSettingFamilyKey(
       SettingFamily.WebPushNotification,
-      NotificationSettingType.EventCreated,
+      NotificationKind.EventCreated,
     ),
     getSettingFamilyKey(
       SettingFamily.WebPushNotification,
-      NotificationSettingType.EventUpdated,
+      NotificationKind.EventUpdated,
     ),
     getSettingFamilyKey(
       SettingFamily.CalendarEntryType,

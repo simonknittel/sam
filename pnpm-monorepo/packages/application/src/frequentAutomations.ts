@@ -1,18 +1,11 @@
 import {
+  FREQUENT_AUTOMATIONS_INTERVAL_MINUTES,
   getLocalDate,
   ORGANIZATION_TIMEZONE,
   toLocalDateKey,
   wallTimeToInstant,
   type LocalDate,
 } from "@sam-monorepo/domain";
-
-/**
- * The interval of the schedule of the `frequent-automations` Lambda function
- * (`schedule_expression` in `terraform/frequent-automations.tf`). The jobs of
- * the function calculate their windows with it, thus change the two values
- * together.
- */
-export const FREQUENT_AUTOMATIONS_INTERVAL_MINUTES = 15;
 
 const MILLISECONDS_PER_MINUTE = 60 * 1000;
 

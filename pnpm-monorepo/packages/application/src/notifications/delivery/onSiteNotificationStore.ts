@@ -1,7 +1,7 @@
 import type { Prisma } from "@sam-monorepo/database/client";
 import {
   AuditEventType,
-  ON_SITE_NOTIFICATION_PAYLOAD_VERSIONS,
+  NOTIFICATION_DEFINITIONS,
   type ParsedOnSiteNotificationPayload,
 } from "@sam-monorepo/domain";
 import { findClearedCitizens } from "../../auth/clearedCitizens.js";
@@ -52,7 +52,7 @@ export const storeOnSiteNotifications = async (
       notificationType: draft.notificationType,
       payload: draft.payload,
       payloadVersion:
-        ON_SITE_NOTIFICATION_PAYLOAD_VERSIONS[draft.notificationType],
+        NOTIFICATION_DEFINITIONS[draft.notificationType].payload.version,
     })),
     select: {
       id: true,

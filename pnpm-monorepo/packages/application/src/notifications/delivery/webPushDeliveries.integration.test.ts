@@ -1,7 +1,7 @@
 import { prisma } from "@sam-monorepo/database";
 import {
   AuditEventType,
-  NotificationSettingType,
+  NotificationKind,
   SettingFamily,
   WebPushPruneReason,
   getSettingFamilyKey,
@@ -46,7 +46,7 @@ describe("findWebPushDeliveries", () => {
           create: {
             key: getSettingFamilyKey(
               SettingFamily.WebPushNotification,
-              NotificationSettingType.TaskCreated,
+              NotificationKind.TaskCreated,
             ),
             value: false,
           },

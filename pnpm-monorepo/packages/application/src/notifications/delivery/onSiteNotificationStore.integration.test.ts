@@ -1,5 +1,5 @@
 import { prisma } from "@sam-monorepo/database";
-import { AuditEventType } from "@sam-monorepo/domain";
+import { AuditEventType, NotificationKind } from "@sam-monorepo/domain";
 import { beforeEach, describe, expect, test } from "vitest";
 import {
   createTestApplicationContext,
@@ -19,7 +19,7 @@ const LOGIN_PERMISSION_STRINGS = ["login;manage"];
 
 const createDraft = (receiverId: string): OnSiteNotificationDraft => ({
   receiverId,
-  notificationType: "task_assignment_updated",
+  notificationType: NotificationKind.TaskAssignmentUpdated,
   payload: { taskId: "task", taskTitle: "Test" },
 });
 

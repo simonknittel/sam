@@ -5,10 +5,8 @@ import {
   type CalendarEntryType,
 } from "../calendar/calendarEntryType.js";
 import { MAX_HUMAN_RESOURCES_ROLES } from "../iam/humanResourcesRoles.js";
-import {
-  NOTIFICATION_SETTING_TYPES,
-  type NotificationSettingType,
-} from "../notifications/notificationSettings.js";
+import { NOTIFICATION_KINDS_WITH_SETTING } from "../notifications/notificationDefinitions.js";
+import type { NotificationKind } from "../notifications/notificationKind.js";
 import { RECORD_ID_PATTERN } from "../recordId.js";
 import { SeasonalEventKey } from "../seasonal/seasonalCalendar.js";
 import {
@@ -58,7 +56,7 @@ export enum SettingFamily {
 
 /** The member type of each family */
 export interface SettingFamilyMemberTypes {
-  [SettingFamily.WebPushNotification]: NotificationSettingType;
+  [SettingFamily.WebPushNotification]: NotificationKind;
   [SettingFamily.CalendarEntryType]: CalendarEntryType;
   [SettingFamily.SeasonalTheme]: SeasonalEventKey;
   [SettingFamily.McpTool]: string;
@@ -250,11 +248,11 @@ export const SETTINGS = {
  * switched on for everyone
  */
 export const SETTING_FAMILIES = {
-  /** The member is the stored type of the notification */
+  /** The member is the kind of the notification (`NotificationKind`) */
   [SettingFamily.WebPushNotification]: defineSettingFamily({
     scope: SettingScope.Citizen,
     appId: AppId.Account,
-    members: closedMembers(NOTIFICATION_SETTING_TYPES),
+    members: closedMembers(NOTIFICATION_KINDS_WITH_SETTING),
     schema: z.boolean(),
     defaultValue: true,
     permission: null,
