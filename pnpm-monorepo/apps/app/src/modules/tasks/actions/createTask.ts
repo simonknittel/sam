@@ -41,6 +41,8 @@ const parseCreateTaskForm = (formData: FormData) => {
     hidden_for_other_roles: formData.has("hiddenForOtherRoles"),
     assignee_ids: formData.getAll("assignedToId[]"),
     can_self_complete: formData.has("canSelfComplete"),
+    manager_role_ids: formData.getAll("managerRoleId[]"),
+    manager_citizen_ids: formData.getAll("managerCitizenId[]"),
   };
 };
 

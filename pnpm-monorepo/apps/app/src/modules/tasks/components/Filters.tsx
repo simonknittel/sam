@@ -26,10 +26,10 @@ export const Filters = () => {
       />
 
       <RadioFilter
-        name="created_by"
-        label="Erstellt von"
+        name="managed_by"
+        label="Verwaltet von"
         items={[
-          { value: "others", label: "Alle", default: true },
+          { value: "all", label: "Alle", default: true },
           { value: "me", label: "Mir" },
         ]}
         resetCursorPagination

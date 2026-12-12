@@ -11,8 +11,10 @@ import { RadioGroup } from "@/modules/common/components/form/RadioGroup";
 import { Textarea } from "@/modules/common/components/form/Textarea";
 import { TextInput } from "@/modules/common/components/form/TextInput";
 import { YesNoCheckbox } from "@/modules/common/components/form/YesNoCheckbox";
+import { ItemPickerMode } from "@/modules/common/components/ItemPicker/ItemPickerMode";
 import { Link } from "@/modules/common/components/Link";
 import { SubmitButton } from "@/modules/common/components/SubmitButton";
+import { RolePicker } from "@/modules/roles/components/RolePicker/RolePicker";
 import { createTask } from "@/modules/tasks/actions/createTask";
 import { TaskRewardType, TaskVisibility } from "@sam-monorepo/database/browser";
 import {
@@ -41,6 +43,8 @@ interface Props {
 export const CreateTaskForm = ({ className, onSuccess }: Props) => {
   const authentication = useAuthentication();
   if (!authentication) throw new Error("Forbidden");
+  /** The citizen picker reads all citizens, which needs `citizen;read` */
+  const canChooseCitizens = authentication.authorize("citizen", "read");
   const showPersonalizedAndGroup = authentication.authorize("task", "create", [
     {
       key: "taskVisibility",
@@ -356,6 +360,25 @@ export const CreateTaskForm = ({ className, onSuccess }: Props) => {
           min={1}
           labelClassName="mt-4"
         />
+
+        <fieldset className="mt-4">
+          <legend className="mb-1">Manager</legend>
+          <p className="text-xs text-gray-400">
+            optional. Manager können den Task wie du bearbeiten, Erfüllungen
+            bestätigen und ihn abbrechen.
+          </p>
+
+          <RolePicker
+            mode={ItemPickerMode.Multiple}
+            name="managerRoleId[]"
+            label="Rollen"
+            className="mt-2"
+          />
+
+          {canChooseCitizens && (
+            <CitizenInput name="managerCitizenId" multiple className="mt-2" />
+          )}
+        </fieldset>
 
         <SubmitButton icon={<FaSave />} className="mt-4 ml-auto">
           Speichern

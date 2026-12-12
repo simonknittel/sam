@@ -15,7 +15,7 @@ const loadSearchParams = createCursorPaginationLoader({
     TaskListStatus.Open,
   ),
   accepted: parseAsStringLiteral(["all", "yes"]).withDefault("all"),
-  created_by: parseAsStringLiteral(["others", "me"]).withDefault("others"),
+  managed_by: parseAsStringLiteral(["all", "me"]).withDefault("all"),
 });
 
 interface Props {
@@ -24,13 +24,13 @@ interface Props {
 }
 
 export const TasksTile = async ({ className, searchParams }: Props) => {
-  const { status, accepted, created_by, cursor, direction } =
+  const { status, accepted, managed_by, cursor, direction } =
     await loadSearchParams(searchParams);
 
   const { tasks, newTaskIds, nextCursor, prevCursor } = await getTasks(
     status,
     accepted,
-    created_by,
+    managed_by,
     cursor,
     direction,
   );

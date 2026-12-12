@@ -1,4 +1,7 @@
-import type { ApplicationErrorTexts } from "@/modules/application";
+import {
+  ACCESS_ERROR_TEXTS,
+  type ApplicationErrorTexts,
+} from "@/modules/application";
 import { INACTIVE_RECEIVER_ERROR } from "@/modules/silc/utils/silcErrorTexts";
 import { TaskErrorMessage } from "@sam-monorepo/application";
 
@@ -6,6 +9,7 @@ const TASK_NOT_FOUND_ERROR = "Task nicht gefunden";
 
 /** The other validation errors need a request that bypassed the forms */
 export const TASK_ERROR_TEXTS: ApplicationErrorTexts = {
+  ...ACCESS_ERROR_TEXTS,
   [TaskErrorMessage.NotFound]: TASK_NOT_FOUND_ERROR,
   [TaskErrorMessage.NotOpen]: "Der Task ist bereits abgeschlossen.",
   [TaskErrorMessage.NotSelfAssignable]:

@@ -10,6 +10,7 @@ import { TaskAudience } from "./TaskAudience";
 import { TaskBriefing } from "./TaskBriefing";
 import { TaskCompletions } from "./TaskCompletions";
 import { TaskHeader } from "./TaskHeader";
+import { TaskManagement } from "./TaskManagement";
 import { TaskParticipants } from "./TaskParticipants";
 import { TaskStatistics } from "./TaskStatistics";
 
@@ -21,6 +22,8 @@ interface Props {
   readonly isAllowedToManageTask: boolean;
   readonly isAllowedToDeleteTask: boolean;
   readonly isAllowedToUndoTaskCompletion: boolean;
+  readonly isAllowedToChangeManagers: boolean;
+  readonly isAllowedToTransferOwner: boolean;
   readonly isTaskUpdatable: boolean;
 }
 
@@ -33,6 +36,8 @@ export const TaskDetail = ({
   isAllowedToManageTask,
   isAllowedToDeleteTask,
   isAllowedToUndoTaskCompletion,
+  isAllowedToChangeManagers,
+  isAllowedToTransferOwner,
   isTaskUpdatable,
 }: Props) => {
   const isEditable = isTaskUpdatable && isAllowedToManageTask;
@@ -62,6 +67,12 @@ export const TaskDetail = ({
 
         <TaskAudience task={task} isEditable={isEditable} />
       </div>
+
+      <TaskManagement
+        task={task}
+        canChangeManagers={isTaskUpdatable && isAllowedToChangeManagers}
+        canTransferOwner={isTaskUpdatable && isAllowedToTransferOwner}
+      />
 
       <TaskBriefing
         task={{ id: task.id, description: task.description }}

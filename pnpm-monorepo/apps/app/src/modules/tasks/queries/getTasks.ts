@@ -9,6 +9,7 @@ import {
   findTaskListPage,
   TaskAcceptedFilter,
   TaskCreatorFilter,
+  TaskManagerFilter,
   toTaskListRow,
   type TaskListRow,
   type TaskListStatus,
@@ -31,7 +32,7 @@ export const getTasks = cache(
     async (
       status: TaskListStatus,
       accepted: string,
-      createdBy: string,
+      managedBy: string,
       cursor: string | null,
       direction: CursorDirection,
     ): Promise<TasksPage> => {
@@ -45,8 +46,9 @@ export const getTasks = cache(
               accepted === "yes"
                 ? TaskAcceptedFilter.Yes
                 : TaskAcceptedFilter.All,
-            created_by:
-              createdBy === "me" ? TaskCreatorFilter.Me : TaskCreatorFilter.All,
+            created_by: TaskCreatorFilter.All,
+            managed_by:
+              managedBy === "me" ? TaskManagerFilter.Me : TaskManagerFilter.All,
             limit: CLOSED_TASKS_PAGE_SIZE,
             cursor: cursor ?? undefined,
           },
