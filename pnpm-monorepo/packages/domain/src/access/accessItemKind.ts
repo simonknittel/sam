@@ -1,0 +1,185 @@
+import type { PermissionSet } from "../permissions/PermissionSet.js";
+import { AccessGranteeKind } from "./accessGrantee.js";
+import { AccessLevel } from "./accessLevel.js";
+
+/** The values are the values of the database */
+export enum AccessItemKind {
+  EventTemplate = "event_template",
+  /** A page of the global wiki (namespace WIKI) */
+  WikiPage = "wiki_page",
+  /**
+   * A page of the briefing of an event or of an event template (namespace
+   * EVENT). It shares the storage of the wiki pages, but has its own rules:
+   * the override permission, the managers of the event in place of an owner
+   * and the event groups as grantees.
+   */
+  BriefingPage = "briefing_page",
+  Event = "event",
+  Task = "task",
+}
+
+export enum DeletedItemAccess {
+  /** The deletion does not change the access, for example for a trash */
+  Unchanged = "unchanged",
+  /**
+   * The grants give nothing. The owner and the holders of the override
+   * permission keep their access, for example for the restore.
+   */
+  OwnerAndOverride = "owner_and_override",
+  /** Nobody has access, also not the owner and the override holders */
+  Nobody = "nobody",
+}
+
+export type AccessPermission = Readonly<
+  Pick<PermissionSet, "resource" | "operation">
+>;
+
+export interface AccessItemKindConfiguration {
+  readonly kind: AccessItemKind;
+  /**
+   * Gives Manage on every item of the kind, the change of the access and the
+   * transfer of the owner
+   */
+  readonly overridePermission: AccessPermission;
+  /**
+   * The owner and the managers also need this permission to change the access
+   * and to transfer the owner (the transfer stays with the owner). Null: no
+   * permission is necessary.
+   */
+  readonly sharePermission: AccessPermission | null;
+  /** The engine ignores a grant of another level */
+  readonly allowedLevels: readonly AccessLevel[];
+  /** The engine ignores a grant of another grantee kind */
+  readonly allowedGranteeKinds: readonly AccessGranteeKind[];
+  /** The most role grants of one item */
+  readonly maximumRoleGrants: number;
+  readonly deletedItemAccess: DeletedItemAccess;
+}
+
+/** The limit of the role grants of each item kind */
+export const DEFAULT_MAXIMUM_ROLE_GRANTS = 50;
+
+/**
+ * The owner and `event;manage` holders manage a template. The grants share
+ * it for viewing and using, or for editing. The sharing needs
+ * `eventTemplateShare;manage`. A deleted template is only for its owner and
+ * the `event;manage` holders, thus a grant cannot keep it alive in other
+ * lists or in the create-event picker.
+ */
+export const EVENT_TEMPLATE_ACCESS: AccessItemKindConfiguration = {
+  kind: AccessItemKind.EventTemplate,
+  overridePermission: { resource: "event", operation: "manage" },
+  sharePermission: { resource: "eventTemplateShare", operation: "manage" },
+  allowedLevels: [AccessLevel.View, AccessLevel.Edit],
+  allowedGranteeKinds: [
+    AccessGranteeKind.Citizen,
+    AccessGranteeKind.Role,
+    AccessGranteeKind.Everyone,
+  ],
+  maximumRoleGrants: DEFAULT_MAXIMUM_ROLE_GRANTS,
+  deletedItemAccess: DeletedItemAccess.OwnerAndOverride,
+};
+
+/**
+ * The page tree adds its own rules (see `createWikiPageAccessResolver()`).
+ * The trash needs the permissions of deleted pages.
+ */
+export const WIKI_PAGE_ACCESS: AccessItemKindConfiguration = {
+  kind: AccessItemKind.WikiPage,
+  overridePermission: { resource: "wiki", operation: "manage" },
+  sharePermission: null,
+  allowedLevels: [AccessLevel.View, AccessLevel.Edit, AccessLevel.Manage],
+  allowedGranteeKinds: [
+    AccessGranteeKind.Citizen,
+    AccessGranteeKind.Role,
+    AccessGranteeKind.Everyone,
+  ],
+  maximumRoleGrants: DEFAULT_MAXIMUM_ROLE_GRANTS,
+  deletedItemAccess: DeletedItemAccess.Unchanged,
+};
+
+/**
+ * The managers of the event manage all pages of its briefing; the pages have
+ * no own owner and no own managers. A page names one audience for viewing
+ * and one for editing (see `createBriefingPageAccessResolver()`), thus only
+ * the event groups are grantees: the rule "the edit audience stays inside
+ * the view audience" compares these groups. "Everyone" is not a grantee,
+ * because the event viewers are everyone who reaches the briefing.
+ */
+export const BRIEFING_PAGE_ACCESS: AccessItemKindConfiguration = {
+  kind: AccessItemKind.BriefingPage,
+  overridePermission: { resource: "event", operation: "manage" },
+  sharePermission: null,
+  allowedLevels: [AccessLevel.View, AccessLevel.Edit],
+  allowedGranteeKinds: [
+    AccessGranteeKind.EventViewers,
+    AccessGranteeKind.EventParticipants,
+    AccessGranteeKind.EventManagers,
+    AccessGranteeKind.Position,
+  ],
+  maximumRoleGrants: DEFAULT_MAXIMUM_ROLE_GRANTS,
+  deletedItemAccess: DeletedItemAccess.Unchanged,
+};
+
+/**
+ * View grants decide who sees the event (an "everyone" grant makes it
+ * public), Manage grants name its managers. The event groups are not
+ * grantees of the event itself: the grants of the event define the viewers
+ * and the managers, and the event lists would need the lineup tree in their
+ * database filters. A deleted event is invisible to everyone, because there
+ * is no trash for events.
+ */
+export const EVENT_ACCESS: AccessItemKindConfiguration = {
+  kind: AccessItemKind.Event,
+  overridePermission: { resource: "event", operation: "manage" },
+  sharePermission: null,
+  allowedLevels: [AccessLevel.View, AccessLevel.Manage],
+  allowedGranteeKinds: [
+    AccessGranteeKind.Citizen,
+    AccessGranteeKind.Role,
+    AccessGranteeKind.Everyone,
+  ],
+  maximumRoleGrants: DEFAULT_MAXIMUM_ROLE_GRANTS,
+  deletedItemAccess: DeletedItemAccess.Nobody,
+};
+
+/**
+ * A task only has an owner and managers; the managers do everything that the
+ * owner does, except the transfer. The task audience (public, personal or
+ * group, the required roles) stays a rule of the tasks: it decides who else
+ * may see and accept a task. A change of the SILC reward still needs its own
+ * permission.
+ */
+export const TASK_ACCESS: AccessItemKindConfiguration = {
+  kind: AccessItemKind.Task,
+  overridePermission: { resource: "task", operation: "manage" },
+  sharePermission: null,
+  allowedLevels: [AccessLevel.Manage],
+  allowedGranteeKinds: [AccessGranteeKind.Citizen, AccessGranteeKind.Role],
+  maximumRoleGrants: DEFAULT_MAXIMUM_ROLE_GRANTS,
+  deletedItemAccess: DeletedItemAccess.Nobody,
+};
+
+export const getAccessItemKindConfiguration = (
+  kind: AccessItemKind,
+): AccessItemKindConfiguration => {
+  switch (kind) {
+    case AccessItemKind.EventTemplate:
+      return EVENT_TEMPLATE_ACCESS;
+
+    case AccessItemKind.WikiPage:
+      return WIKI_PAGE_ACCESS;
+
+    case AccessItemKind.BriefingPage:
+      return BRIEFING_PAGE_ACCESS;
+
+    case AccessItemKind.Event:
+      return EVENT_ACCESS;
+
+    case AccessItemKind.Task:
+      return TASK_ACCESS;
+
+    default:
+      throw new Error(`Unknown access item kind: ${kind satisfies never}`);
+  }
+};

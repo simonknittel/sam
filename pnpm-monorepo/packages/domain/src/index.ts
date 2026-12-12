@@ -1,3 +1,33 @@
+export { mergeAccessGrants, type AccessGrant } from "./access/accessGrant.js";
+export {
+  AccessGranteeKind,
+  getAccessGranteeKey,
+  isEventRelativeGranteeKind,
+  type AccessGrantee,
+} from "./access/accessGrantee.js";
+export {
+  AccessGrantsProblem,
+  findAccessGrantsProblem,
+} from "./access/accessGrantsProblem.js";
+export {
+  AccessItemKind,
+  BRIEFING_PAGE_ACCESS,
+  DEFAULT_MAXIMUM_ROLE_GRANTS,
+  DeletedItemAccess,
+  EVENT_ACCESS,
+  EVENT_TEMPLATE_ACCESS,
+  TASK_ACCESS,
+  WIKI_PAGE_ACCESS,
+  getAccessItemKindConfiguration,
+  type AccessItemKindConfiguration,
+  type AccessPermission,
+} from "./access/accessItemKind.js";
+export {
+  ACCESS_LEVELS,
+  AccessLevel,
+  getHighestAccessLevel,
+  includesAccessLevel,
+} from "./access/accessLevel.js";
 export * from "./apps/appId.js";
 export * from "./apps/appKeys.js";
 export {
