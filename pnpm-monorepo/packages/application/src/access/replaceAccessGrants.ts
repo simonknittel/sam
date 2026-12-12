@@ -97,18 +97,20 @@ export const requireValidGrantees = async (
 
 /**
  * The checks and the write of the new grants of a loaded item, and the entry
- * in the system log
+ * in the system log. `buildGrants` runs after the check of the access, thus
+ * its errors (for example a conflict) do not tell more than a refusal.
  */
 const writeTargetGrants = async (
   context: ApplicationContext,
   actor: Actor,
   item: AccessGrantItem,
   target: AccessTarget,
-  grants: readonly AccessGrant[],
+  buildGrants: () => readonly AccessGrant[],
 ): Promise<ReplaceAccessGrantsOutput> => {
   if (!target.canChangeAccess)
     throw new ForbiddenError("The user cannot change the access of the item");
 
+  const grants = buildGrants();
   const problem = findAccessGrantsProblem(target.configuration, grants);
   if (problem !== null)
     throw new ValidationError(getAccessGrantsProblemMessage(problem));
@@ -160,11 +162,7 @@ export const replaceAccessGrants = (
     const item = { kind: input.item_kind, id: input.item_id };
     const target = await loadAccessTarget(context, actor, item);
 
-    return writeTargetGrants(
-      context,
-      actor,
-      item,
-      target,
+    return writeTargetGrants(context, actor, item, target, () =>
       input.grants.map(toAccessGrantOfInput),
     );
   });
@@ -190,11 +188,7 @@ export const changeAccessGrants = (
   withSpan(context, "changeAccessGrants", async () => {
     const target = await loadAccessTarget(context, actor, item);
 
-    return writeTargetGrants(
-      context,
-      actor,
-      item,
-      target,
+    return writeTargetGrants(context, actor, item, target, () =>
       change({ grants: target.grants, ownerId: target.ownerId }),
     );
   });
