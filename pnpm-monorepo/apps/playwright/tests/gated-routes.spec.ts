@@ -35,10 +35,12 @@ const GATED_ROUTES = [
   "/app/career/settings",
   "/app/events",
   "/app/events/templates",
+  "/app/fleet",
   "/app/fleet/changes",
   "/app/fleet/my-ships",
   "/app/fleet/org",
   "/app/fleet/settings/manufacturer",
+  "/app/iam",
   "/app/iam/inheritance-matrix",
   "/app/iam/permission-matrix",
   "/app/iam/roles",
@@ -47,15 +49,18 @@ const GATED_ROUTES = [
   "/app/iam/users",
   "/app/manual-notifications",
   "/app/penalty-points",
+  "/app/silc",
   "/app/silc/dashboard",
   "/app/silc/settings",
   "/app/silc/transactions",
   "/app/sincome",
+  "/app/spynet",
   "/app/spynet/activity",
   "/app/spynet/birthdays",
   "/app/spynet/citizen",
   "/app/spynet/notes",
   "/app/spynet/other",
+  "/app/spynet/settings",
   "/app/statistics",
   "/app/system-log",
   "/app/tasks",
@@ -207,23 +212,22 @@ test("the Log Analyzer and the sharing popover need remoteControlProgram;use", a
   await expect(sharingPopoverTrigger(page)).toHaveCount(0);
 });
 
-/**
- * The spynet settings are the one gate that redirects instead of rendering
- * the forbidden boundary: it sends visitors to the landing page, which then
- * bounces a signed-in one on to their dashboard.
- */
-test("the spynet settings send an unauthorized citizen away", async ({
+/** The settings need a permission of their own, also for a reader of the Spynet */
+test("the spynet settings answer 403 to a reader of the Spynet", async ({
   page,
   prisma,
   signIn,
 }) => {
-  const citizen = await createCitizen(prisma, { handle: "ohne-spynet-rechte" });
+  const citizen = await createCitizen(prisma, {
+    handle: "spynet-leser",
+    permissionStrings: ["citizen;read"],
+  });
   await signIn(citizen.user);
 
   await page.goto("/app/spynet/settings");
 
-  await expect(page).toHaveURL("/app/dashboard");
-  await expect(page.getByText(FORBIDDEN_TEXT)).toHaveCount(0);
+  await expect(page.getByText(FORBIDDEN_TEXT)).toBeVisible();
+  await expect(page).toHaveURL("/app/spynet/settings");
 });
 
 /**
