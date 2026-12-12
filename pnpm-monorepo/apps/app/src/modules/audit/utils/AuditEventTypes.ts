@@ -17,7 +17,11 @@ import {
   type AuditEventDataByType,
 } from "@sam-monorepo/domain";
 
-/** The groups of the types that belong to no app, by their name */
+/**
+ * The groups of the types that belong to no app, by their name. The filter
+ * shows a group of the same name as an app (Benachrichtigungen) together
+ * with the app.
+ */
 export enum SystemLogArea {
   Notifications = "Benachrichtigungen",
   Other = "Sonstiges",
@@ -3205,7 +3209,7 @@ export const AuditEventDefinitions: {
 
   [AuditEventType.MANUAL_NOTIFICATION_CREATED]: {
     type: AuditEventType.MANUAL_NOTIFICATION_CREATED,
-    app: SystemLogArea.Notifications,
+    app: AppId.ManualNotifications,
     data: {
       manualNotificationId: "string",
       title: "string",
@@ -3583,7 +3587,7 @@ export const AuditEventDefinitions: {
 
   [AuditEventType.MANUAL_NOTIFICATIONS_LISTED]: {
     type: AuditEventType.MANUAL_NOTIFICATIONS_LISTED,
-    app: SystemLogArea.Notifications,
+    app: AppId.ManualNotifications,
     data: { arguments: {} },
     message: (data) => toReadMessage("Manual notifications listed", data),
   },
