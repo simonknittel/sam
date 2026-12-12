@@ -1,45 +1,64 @@
-import { WikiPageAccessType } from "@sam-monorepo/database/browser";
+import {
+  WikiPageAccessType,
+  type Citizen,
+} from "@sam-monorepo/database/browser";
 import {
   createWikiPagePermissionResolver,
   createWikiPageRoleResolvers,
   type WikiPagePermissionSource,
+  type WikiPageTierPermissions,
   type WikiPermissionRole,
 } from "@sam-monorepo/domain";
 import type { WikiRoleReadAudience } from "./wikiReadAudienceLabel";
 
-export interface WikiEffectivePermissionEntry {
-  /** Rendered as a role badge; without it `label` is rendered as plain text */
-  readonly roleId?: string;
-  readonly label?: string;
-  /** Why this entry has the permission, e.g. `über Bearbeiten` */
-  readonly note?: string;
+/**
+ * The groups of the access overview, in display order: the entries that
+ * this page and its ancestors define first, the managers of the whole wiki
+ * last.
+ */
+export enum WikiPageAccessReason {
+  Everybody = "everybody",
+  SelectedRole = "selectedRole",
+  Owner = "owner",
+  Manager = "manager",
+  WikiManager = "wikiManager",
 }
 
-export interface WikiEffectivePermissions {
-  readonly read: WikiEffectivePermissionEntry[];
-  readonly edit: WikiEffectivePermissionEntry[];
-  /**
-   * Managers that apply no matter what this page defines: its effective
-   * owner, the manager roles of its ancestors and the roles carrying
-   * `wiki;manage`.
-   */
-  readonly inheritedAdmin: WikiEffectivePermissionEntry[];
+export type WikiPageAccessCitizen = Pick<
+  Citizen,
+  "id" | "handle" | "deletedAt"
+>;
+
+/** Exactly one of `roleId`, `citizen` and `label` is set */
+export interface WikiPageAccessEntry {
+  readonly roleId?: string;
+  readonly citizen?: WikiPageAccessCitizen;
+  readonly label?: string;
+  /** Where this entry gets the permission from, e.g. `von "Flotte"` */
+  readonly note?: string;
+  readonly canRead: boolean;
+  readonly canEdit: boolean;
+  readonly canAdmin: boolean;
+}
+
+export interface WikiPageAccessGroup {
+  readonly reason: WikiPageAccessReason;
+  readonly entries: readonly WikiPageAccessEntry[];
 }
 
 interface Options {
-  /** Handle of the effective owner, without the `@` */
-  readonly ownerHandle: string | null;
+  /** The owner after inheritance */
+  readonly owner: WikiPageAccessCitizen | null;
   /** Title of the page supplying the owner, if it is inherited */
   readonly ownerInheritedFrom?: string;
   readonly titleOf: (pageId: string) => string | undefined;
 }
 
-const WIKI_MANAGE_NOTE = "Wiki-Management";
-
 /**
  * What a citizen without any role and without ownership gets. Both the
- * dialog's lists and the header badge collapse to "everybody with wiki
- * access" on it, so they read it from the same place and cannot disagree.
+ * dialog's access overview and the header badge collapse to "everybody with
+ * wiki access" on it, so they read it from the same place and cannot
+ * disagree.
  */
 const resolveAnyonePermissions = (
   pages: readonly WikiPagePermissionSource[],
@@ -112,51 +131,84 @@ const findInheritedAdminSource = (
   return undefined;
 };
 
+const tiersOf = ({ canRead, canEdit, canAdmin }: WikiPageTierPermissions) => ({
+  canRead,
+  canEdit,
+  canAdmin,
+});
+
+const inheritedNote = (
+  sourceId: string,
+  pageId: string,
+  titleOf: Options["titleOf"],
+) => {
+  const sourceTitle = sourceId === pageId ? undefined : titleOf(sourceId);
+  return sourceTitle ? `geerbt von "${sourceTitle}"` : undefined;
+};
+
 /**
- * Builds the "who can actually do this here?" lists shown in the permissions
+ * Builds the "who can actually do this here?" overview of the permissions
  * dialog, as roles instead of citizens: role memberships are deliberately
  * not expanded, the owner is the only individual and appears as its own
  * entry.
  *
- * Permissions granted by a higher tier are listed too — the read list would
- * otherwise understate who sees the page — and carry a note saying where
- * they come from. When everybody with wiki access has a tier, the list
- * collapses to a single entry saying so instead of repeating every role.
+ * Each entry appears once, with all of its tiers, in the group of the reason
+ * for its highest tier. Groups without entries are left out. When everybody
+ * with wiki access has a tier, a single entry says so, and roles that get
+ * nothing beyond it are left out instead of repeating every role.
  */
 export const resolveWikiPageEffectivePermissions = (
   pages: readonly WikiPagePermissionSource[],
   roles: readonly WikiPermissionRole[],
   pageId: string,
-  { ownerHandle, ownerInheritedFrom, titleOf }: Options,
-): WikiEffectivePermissions => {
+  { owner, ownerInheritedFrom, titleOf }: Options,
+): WikiPageAccessGroup[] => {
   const pagesById = new Map(pages.map((page) => [page.id, page]));
   const page = pagesById.get(pageId);
-  if (!page) return { read: [], edit: [], inheritedAdmin: [] };
+  if (!page) return [];
 
   const anyone = resolveAnyonePermissions(pages, pageId);
 
-  const ownerEntry: WikiEffectivePermissionEntry | undefined = ownerHandle
-    ? {
-        label: `Besitzer (@${ownerHandle})`,
-        note: ownerInheritedFrom ? `von "${ownerInheritedFrom}"` : undefined,
-      }
-    : undefined;
+  const entriesByReason = new Map<WikiPageAccessReason, WikiPageAccessEntry[]>(
+    Object.values(WikiPageAccessReason).map((reason) => [reason, []]),
+  );
+  const addEntry = (reason: WikiPageAccessReason, entry: WikiPageAccessEntry) =>
+    entriesByReason.get(reason)?.push(entry);
 
-  const read: WikiEffectivePermissionEntry[] = [];
-  const edit: WikiEffectivePermissionEntry[] = [];
-  const inheritedAdmin: WikiEffectivePermissionEntry[] = [];
+  if (anyone?.canRead) {
+    addEntry(WikiPageAccessReason.Everybody, {
+      label: "Alle mit Wiki-Zugriff",
+      canRead: true,
+      canEdit: anyone.canEdit,
+      canAdmin: false,
+    });
+  }
 
-  if (ownerEntry) {
-    read.push(ownerEntry);
-    edit.push(ownerEntry);
-    inheritedAdmin.push(ownerEntry);
+  if (owner) {
+    addEntry(WikiPageAccessReason.Owner, {
+      citizen: {
+        id: owner.id,
+        handle: owner.handle,
+        deletedAt: owner.deletedAt,
+      },
+      note: ownerInheritedFrom ? `von "${ownerInheritedFrom}"` : undefined,
+      canRead: true,
+      canEdit: true,
+      canAdmin: true,
+    });
   }
 
   for (const { role, resolver } of createWikiPageRoleResolvers(pages, roles)) {
     const permissions = resolver.get(pageId);
     if (!permissions) continue;
 
-    const manageNote = role.hasWikiManage ? WIKI_MANAGE_NOTE : undefined;
+    if (permissions.canAdmin && role.hasWikiManage) {
+      addEntry(WikiPageAccessReason.WikiManager, {
+        roleId: role.id,
+        ...tiersOf(permissions),
+      });
+      continue;
+    }
 
     if (permissions.canAdmin) {
       const ownGrant = page.roleAccess.some(
@@ -164,53 +216,33 @@ export const resolveWikiPageEffectivePermissions = (
           access.type === WikiPageAccessType.ADMIN &&
           role.effectiveRoleIds.includes(access.roleId),
       );
-      if (!ownGrant) {
-        const source = findInheritedAdminSource(page, role, pagesById);
-        const sourceTitle = source ? titleOf(source.id) : undefined;
-        inheritedAdmin.push({
-          roleId: role.id,
-          note:
-            manageNote ?? (sourceTitle ? `von "${sourceTitle}"` : undefined),
-        });
-      }
+      const source = ownGrant
+        ? undefined
+        : findInheritedAdminSource(page, role, pagesById);
+      const sourceTitle = source ? titleOf(source.id) : undefined;
+
+      addEntry(WikiPageAccessReason.Manager, {
+        roleId: role.id,
+        note: sourceTitle ? `von "${sourceTitle}"` : undefined,
+        ...tiersOf(permissions),
+      });
+      continue;
     }
 
-    if (!anyone?.canEdit && permissions.canEdit) {
-      const inheritedFrom =
-        permissions.editabilitySourceId === pageId
-          ? undefined
-          : titleOf(permissions.editabilitySourceId);
-      edit.push({
-        roleId: role.id,
-        note: permissions.canAdmin
-          ? (manageNote ?? "über Verwalten")
-          : inheritedFrom
-            ? `geerbt von "${inheritedFrom}"`
-            : undefined,
-      });
-    }
+    const addsEdit = permissions.canEdit && !anyone?.canEdit;
+    const addsRead = permissions.canRead && !anyone?.canRead;
+    if (!addsEdit && !addsRead) continue;
 
-    if (!anyone?.canRead && permissions.canRead) {
-      const inheritedFrom =
-        permissions.visibilitySourceId === pageId
-          ? undefined
-          : titleOf(permissions.visibilitySourceId);
-      read.push({
-        roleId: role.id,
-        note: permissions.canAdmin
-          ? (manageNote ?? "über Verwalten")
-          : permissions.canEdit
-            ? "über Bearbeiten"
-            : inheritedFrom
-              ? `geerbt von "${inheritedFrom}"`
-              : undefined,
-      });
-    }
+    addEntry(WikiPageAccessReason.SelectedRole, {
+      roleId: role.id,
+      note: permissions.canEdit
+        ? inheritedNote(permissions.editabilitySourceId, pageId, titleOf)
+        : inheritedNote(permissions.visibilitySourceId, pageId, titleOf),
+      ...tiersOf(permissions),
+    });
   }
 
-  return {
-    read: anyone?.canRead ? [{ label: "Alle mit Wiki-Zugriff" }] : read,
-    edit: anyone?.canEdit ? [{ label: "Alle mit Wiki-Zugriff" }] : edit,
-    inheritedAdmin,
-  };
+  return [...entriesByReason]
+    .filter(([, entries]) => entries.length > 0)
+    .map(([reason, entries]) => ({ reason, entries }));
 };

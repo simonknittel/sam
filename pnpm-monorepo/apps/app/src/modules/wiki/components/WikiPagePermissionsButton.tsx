@@ -13,7 +13,7 @@ export const WikiPagePermissionsButton = () => {
       type="button"
       onClick={openPermissions}
       variant={Button2Variant.IconOnly}
-      tooltip="Berechtigungen bearbeiten"
+      tooltip="Berechtigungen"
     >
       <FaLock />
     </Button2>

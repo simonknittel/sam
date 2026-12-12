@@ -44,7 +44,7 @@ const audienceBadgeButton = (page: Page) =>
   page.getByRole("button", { name: /^Sichtbar für: / });
 
 const permissionsButton = (page: Page) =>
-  page.getByRole("button", { name: "Berechtigungen bearbeiten" });
+  page.getByRole("button", { name: "Berechtigungen", exact: true });
 
 test("a RESTRICTED page is readable for its role members and invisible to the rest", async ({
   page,

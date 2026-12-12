@@ -211,7 +211,7 @@ test("the linked root is locked inside the embed, its children are not", async (
 
   await page.goto(`/app/fleet/variant/${variant.id}`);
   await expect(
-    pageActions.getByRole("button", { name: "Berechtigungen bearbeiten" }),
+    pageActions.getByRole("button", { name: "Berechtigungen", exact: true }),
   ).toBeVisible();
   await expect(
     pageActions.getByRole("button", { name: "Seite löschen" }),

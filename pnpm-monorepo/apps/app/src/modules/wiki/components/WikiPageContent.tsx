@@ -8,7 +8,6 @@ import { WikiPageAccessType } from "@sam-monorepo/database/client";
 import {
   collectVisibleWikiSubtree,
   collectWikiPageDescendants,
-  getCitizenDisplayName,
   resolveWikiPageReadRoleIds,
   WikiScopeKind,
   type ResolvedWikiPagePermissions,
@@ -146,20 +145,27 @@ export const WikiPageContent = async ({
     page.id,
   );
 
-  const effectivePermissions = permissions.canAdmin
+  /** Only the fields of the citizen link go to the client */
+  const ownerCitizen = effectiveOwner
+    ? {
+        id: effectiveOwner.id,
+        handle: effectiveOwner.handle,
+        deletedAt: effectiveOwner.deletedAt,
+      }
+    : null;
+
+  const accessGroups = permissions.canAdmin
     ? resolveWikiPageEffectivePermissions(
         context.allPages,
         permissionRoles,
         page.id,
         {
-          ownerHandle: effectiveOwner
-            ? getCitizenDisplayName(effectiveOwner)
-            : null,
+          owner: ownerCitizen,
           ownerInheritedFrom: sourceTitle(permissions.ownerSourceId),
           titleOf: (pageId) => context.pagesById.get(pageId)?.title,
         },
       )
-    : { read: [], edit: [], inheritedAdmin: [] };
+    : [];
   const parentReadRoleIds =
     permissions.canAdmin && page.parentId
       ? [
@@ -322,9 +328,7 @@ export const WikiPageContent = async ({
             imageUploadability: page.imageUploadability,
             attachmentUploadability: page.attachmentUploadability,
           }}
-          effectiveOwnerHandle={
-            effectiveOwner ? getCitizenDisplayName(effectiveOwner) : null
-          }
+          effectiveOwner={ownerCitizen}
           readRoleIds={grantingRoleIdsOf(WikiPageAccessType.READ)}
           editRoleIds={grantingRoleIdsOf(WikiPageAccessType.EDIT)}
           adminRoleIds={grantingRoleIdsOf(WikiPageAccessType.ADMIN)}
@@ -338,13 +342,8 @@ export const WikiPageContent = async ({
               permissions.attachmentUploadabilitySourceId,
             ),
           }}
-          parentTitle={
-            page.parentId
-              ? context.pagesById.get(page.parentId)?.title
-              : undefined
-          }
           parentReadRoleIds={parentReadRoleIds}
-          effectivePermissions={effectivePermissions}
+          accessGroups={accessGroups}
           hasDescendants={descendantIds.length > 0}
         >
           {article}

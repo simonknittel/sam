@@ -2,9 +2,14 @@
 
 import { useAction } from "@/modules/actions/utils/useAction";
 import { CitizenInput } from "@/modules/citizen/components/CitizenInput";
+import { CitizenAvatarSize } from "@/modules/common/components/CitizenAvatarSize";
+import { CitizenLink } from "@/modules/common/components/CitizenLink";
+import {
+  Collapsible,
+  CollapsibleVariant,
+} from "@/modules/common/components/Collapsible";
 import { ItemPickerMode } from "@/modules/common/components/ItemPicker/ItemPickerMode";
-import Modal from "@/modules/common/components/Modal";
-import Note from "@/modules/common/components/Note";
+import Modal, { ModalFooter } from "@/modules/common/components/Modal";
 import { SubmitButton } from "@/modules/common/components/SubmitButton";
 import { RadioGroup } from "@/modules/common/components/form/RadioGroup";
 import YesNoCheckbox from "@/modules/common/components/form/YesNoCheckbox";
@@ -26,8 +31,11 @@ import {
   FaUserShield,
 } from "react-icons/fa";
 import { updateWikiPagePermissions } from "../actions/updateWikiPagePermissions";
-import type { WikiEffectivePermissions } from "../utils/resolveWikiPageEffectivePermissions";
-import { WikiEffectivePermissionList } from "./WikiEffectivePermissionList";
+import type {
+  WikiPageAccessCitizen,
+  WikiPageAccessGroup,
+} from "../utils/resolveWikiPageEffectivePermissions";
+import { WikiPageAccessTable } from "./WikiPageAccessTable";
 import { WikiPagePermissionsOpenerProvider } from "./WikiPagePermissionsOpener";
 
 interface Props {
@@ -41,8 +49,8 @@ interface Props {
     readonly imageUploadability: WikiPageUploadability;
     readonly attachmentUploadability: WikiPageUploadability;
   };
-  /** Handle of the effective owner (after inheritance), for display */
-  readonly effectiveOwnerHandle: string | null;
+  /** The owner after inheritance */
+  readonly effectiveOwner: WikiPageAccessCitizen | null;
   readonly readRoleIds: string[];
   readonly editRoleIds: string[];
   readonly adminRoleIds: string[];
@@ -53,28 +61,25 @@ interface Props {
     readonly imageUploadability?: string;
     readonly attachmentUploadability?: string;
   };
-  readonly parentTitle?: string;
   /** Roles allowed to read the parent page — read access only narrows */
   readonly parentReadRoleIds: string[];
-  readonly effectivePermissions: WikiEffectivePermissions;
+  readonly accessGroups: readonly WikiPageAccessGroup[];
   readonly hasDescendants: boolean;
 }
 
-const CASCADE_LABEL = "Auch auf alle Unterseiten anwenden";
-const EFFECTIVE_HEADING = "Effektiv (gespeicherter Stand):";
+const CASCADE_LABEL = "Auch auf Unterseiten anwenden";
 const NOBODY_LABEL = "Niemand außer den Wiki-Managern.";
 
 export const WikiPagePermissionsProvider = ({
   children,
   page,
-  effectiveOwnerHandle,
+  effectiveOwner,
   readRoleIds,
   editRoleIds,
   adminRoleIds,
   inheritedFrom,
-  parentTitle,
   parentReadRoleIds,
-  effectivePermissions,
+  accessGroups,
   hasDescendants,
 }: Props) => {
   const [isOpen, setIsOpen] = useState(false);
@@ -114,18 +119,116 @@ export const WikiPagePermissionsProvider = ({
         <form action={formAction}>
           <input type="hidden" name="id" value={page.id} />
 
-          <Note
-            type="info"
-            message="Verwalten schließt Bearbeiten ein, Bearbeiten schließt Lesen ein. Eine Unterseite gibt nie mehr als die Seite darüber: Wer die übergeordnete Seite nicht lesen darf, bekommt hier gar keine Berechtigung."
-          />
+          <Collapsible
+            variant={CollapsibleVariant.Section}
+            heading="Wer hat Zugriff?"
+          >
+            <WikiPageAccessTable
+              groups={accessGroups}
+              emptyLabel={NOBODY_LABEL}
+            />
+          </Collapsible>
 
-          <section className="mt-8">
-            <h3 className="font-mono text-lg font-bold uppercase">Lesen</h3>
+          <Collapsible
+            className="mt-4"
+            variant={CollapsibleVariant.Section}
+            heading="Besitzer"
+            defaultExpanded
+          >
+            <p className="text-sm text-neutral-400">
+              Aktueller Besitzer:{" "}
+              {effectiveOwner ? (
+                <CitizenLink
+                  citizen={effectiveOwner}
+                  avatarSize={CitizenAvatarSize.None}
+                />
+              ) : (
+                "kein Besitzer (nur Wiki-Manager)"
+              )}
+              {!page.ownerId && effectiveOwner ? " (geerbt)" : ""}. Der Besitzer
+              hat immer alle Berechtigungen auf die Seite.
+            </p>
 
+            {isRoot ? (
+              <input type="hidden" name="ownerMode" value="explicit" />
+            ) : (
+              <RadioGroup
+                label="Besitzer"
+                name="ownerMode"
+                equalWidth
+                value={ownerMode}
+                onChange={setOwnerMode}
+                items={[
+                  {
+                    value: "inherit",
+                    label: "Geerbt",
+                    icon: <FaSitemap />,
+                    hint: "Der Besitzer der übergeordneten Seite besitzt auch diese Seite.",
+                  },
+                  {
+                    value: "explicit",
+                    label: "Citizen",
+                    icon: <FaUser />,
+                    hint: "Ein bestimmter Citizen besitzt diese Seite.",
+                  },
+                ]}
+              />
+            )}
+
+            {(isRoot || ownerMode === "explicit") && (
+              <CitizenInput
+                name="newOwnerId"
+                defaultValue={page.ownerId ?? undefined}
+              />
+            )}
+
+            {hasDescendants && (
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm text-neutral-400">
+                  {CASCADE_LABEL}
+                </span>
+                <YesNoCheckbox name="cascadeOwner" value="1" />
+              </div>
+            )}
+          </Collapsible>
+
+          <Collapsible
+            className="mt-4"
+            variant={CollapsibleVariant.Section}
+            heading="Manager"
+            defaultExpanded
+          >
+            <p className="text-sm text-neutral-400">
+              Manager können Berechtigungen ändern sowie Seiten umbenennen,
+              verschieben und löschen.
+            </p>
+
+            <RolePicker
+              mode={ItemPickerMode.Multiple}
+              name="adminRole[]"
+              defaultValue={adminRoleIds}
+              offeredRoleIds={isRoot ? undefined : parentReadRoleIds}
+            />
+
+            {hasDescendants && (
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm text-neutral-400">
+                  Zusätzliche Manager der Unterseiten entfernen
+                </span>
+                <YesNoCheckbox name="cascadeAdminRoles" value="1" />
+              </div>
+            )}
+          </Collapsible>
+
+          <Collapsible
+            className="mt-4"
+            variant={CollapsibleVariant.Section}
+            heading="Lesen"
+            defaultExpanded
+          >
             <RadioGroup
               label="Lesen"
               name="visibility"
-              className="mt-2"
               equalWidth
               value={visibility}
               onChange={setVisibility}
@@ -158,53 +261,39 @@ export const WikiPagePermissionsProvider = ({
                   icon: <FaLock />,
                   hint: isRoot
                     ? "Nur der Besitzer, die Manager und ausgewählte Rollen."
-                    : `Nur der Besitzer, die Manager und ausgewählte Rollen — zur Auswahl stehen nur Rollen, die auch ${parentTitle ? `"${parentTitle}"` : "die übergeordnete Seite"} lesen dürfen.`,
+                    : `Nur der Besitzer, die Manager und ausgewählte Rollen. Zur Auswahl stehen nur Rollen, die auch die übergeordnete Seite lesen dürfen.`,
                 },
               ]}
             />
 
             {visibility === WikiPageVisibility.RESTRICTED && (
-              <>
-                <RolePicker
-                  mode={ItemPickerMode.Multiple}
-                  className="mt-2"
-                  name="readRole[]"
-                  defaultValue={readRoleIds}
-                  offeredRoleIds={isRoot ? undefined : parentReadRoleIds}
-                />
-                <p className="mt-1 text-xs text-neutral-400">
-                  Ohne Rollen ist die Seite privat: Nur der Besitzer und die
-                  Manager können sie lesen.
-                </p>
-              </>
+              <RolePicker
+                mode={ItemPickerMode.Multiple}
+                name="readRole[]"
+                defaultValue={readRoleIds}
+                offeredRoleIds={isRoot ? undefined : parentReadRoleIds}
+              />
             )}
 
-            <WikiEffectivePermissionList
-              className="mt-3"
-              heading={EFFECTIVE_HEADING}
-              entries={effectivePermissions.read}
-              emptyLabel={NOBODY_LABEL}
-            />
-
             {hasDescendants && (
-              <div className="mt-3 flex items-center justify-between gap-2">
+              <div className="flex items-center justify-between gap-2">
                 <span className="text-sm text-neutral-400">
-                  {`${CASCADE_LABEL} (setzt deren Sichtbarkeit auf "Geerbt")`}
+                  {CASCADE_LABEL}
                 </span>
                 <YesNoCheckbox name="cascadeVisibility" value="1" />
               </div>
             )}
-          </section>
+          </Collapsible>
 
-          <section className="mt-8">
-            <h3 className="font-mono text-lg font-bold uppercase">
-              Bearbeiten
-            </h3>
-
+          <Collapsible
+            className="mt-4"
+            variant={CollapsibleVariant.Section}
+            heading="Bearbeiten"
+            defaultExpanded
+          >
             <RadioGroup
               label="Bearbeiten"
               name="editability"
-              className="mt-2"
               equalWidth
               value={editability}
               onChange={setEditability}
@@ -231,7 +320,7 @@ export const WikiPagePermissionsProvider = ({
                   icon: <FaLock />,
                   hint: isRoot
                     ? "Nur der Besitzer, die Manager und ausgewählte Rollen."
-                    : `Nur der Besitzer, die Manager und ausgewählte Rollen — zur Auswahl stehen nur Rollen, die auch ${parentTitle ? `"${parentTitle}"` : "die übergeordnete Seite"} lesen dürfen.`,
+                    : `Nur der Besitzer, die Manager und ausgewählte Rollen. Zur Auswahl stehen nur Rollen, die auch die übergeordnete Seite lesen dürfen.`,
                 },
               ]}
             />
@@ -239,42 +328,37 @@ export const WikiPagePermissionsProvider = ({
             {editability === WikiPageEditability.RESTRICTED && (
               <RolePicker
                 mode={ItemPickerMode.Multiple}
-                className="mt-2"
                 name="editRole[]"
                 defaultValue={editRoleIds}
                 offeredRoleIds={isRoot ? undefined : parentReadRoleIds}
               />
             )}
 
-            <WikiEffectivePermissionList
-              className="mt-3"
-              heading={EFFECTIVE_HEADING}
-              entries={effectivePermissions.edit}
-              emptyLabel={NOBODY_LABEL}
-            />
-
             {hasDescendants && (
-              <div className="mt-3 flex items-center justify-between gap-2">
+              <div className="flex items-center justify-between gap-2">
                 <span className="text-sm text-neutral-400">
                   {CASCADE_LABEL}
                 </span>
                 <YesNoCheckbox name="cascadeEditability" value="1" />
               </div>
             )}
-          </section>
+          </Collapsible>
 
-          <section className="mt-8">
-            <h3 className="font-mono text-lg font-bold uppercase">Hochladen</h3>
+          <Collapsible
+            className="mt-4"
+            variant={CollapsibleVariant.Section}
+            heading="Hochladen"
+            defaultExpanded
+          >
             <p className="text-sm text-neutral-400">
               Wer darf beim Bearbeiten Bilder bzw. Dateianhänge hochladen?
             </p>
 
-            <h4 className="mt-4 font-bold">Bilder</h4>
+            <h4 className="font-bold">Bilder</h4>
 
             <RadioGroup
               label="Bilder hochladen"
               name="imageUploadability"
-              className="mt-2"
               equalWidth
               value={imageUploadability}
               onChange={setImageUploadability}
@@ -305,7 +389,7 @@ export const WikiPagePermissionsProvider = ({
             />
 
             {hasDescendants && (
-              <div className="mt-2 flex items-center justify-between gap-2">
+              <div className="flex items-center justify-between gap-2">
                 <span className="text-sm text-neutral-400">
                   {CASCADE_LABEL}
                 </span>
@@ -313,12 +397,11 @@ export const WikiPagePermissionsProvider = ({
               </div>
             )}
 
-            <h4 className="mt-4 font-bold">Dateianhänge</h4>
+            <h4 className="mt-3 font-bold">Dateianhänge</h4>
 
             <RadioGroup
               label="Dateianhänge hochladen"
               name="attachmentUploadability"
-              className="mt-2"
               equalWidth
               value={attachmentUploadability}
               onChange={setAttachmentUploadability}
@@ -351,7 +434,7 @@ export const WikiPagePermissionsProvider = ({
             />
 
             {hasDescendants && (
-              <div className="mt-2 flex items-center justify-between gap-2">
+              <div className="flex items-center justify-between gap-2">
                 <span className="text-sm text-neutral-400">
                   {CASCADE_LABEL}
                 </span>
@@ -361,102 +444,11 @@ export const WikiPagePermissionsProvider = ({
                 />
               </div>
             )}
-          </section>
+          </Collapsible>
 
-          <section className="mt-8">
-            <h3 className="font-mono text-lg font-bold uppercase">Manager</h3>
-            <p className="text-sm text-neutral-400">
-              Manager können Berechtigungen ändern sowie Seiten umbenennen,
-              verschieben und löschen. Wer eine Seite verwaltet, verwaltet immer
-              auch alle ihre Unterseiten.
-            </p>
-
-            <WikiEffectivePermissionList
-              className="mt-3"
-              heading="Immer (von übergeordneten Seiten):"
-              entries={effectivePermissions.inheritedAdmin}
-              emptyLabel={NOBODY_LABEL}
-            />
-
-            <p className="mt-3 text-sm text-neutral-400">
-              Zusätzliche Manager dieser Seite und ihrer Unterseiten:
-            </p>
-
-            <RolePicker
-              mode={ItemPickerMode.Multiple}
-              className="mt-2"
-              name="adminRole[]"
-              defaultValue={adminRoleIds}
-              offeredRoleIds={isRoot ? undefined : parentReadRoleIds}
-            />
-
-            {hasDescendants && (
-              <div className="mt-3 flex items-center justify-between gap-2">
-                <span className="text-sm text-neutral-400">
-                  Zusätzliche Manager der Unterseiten entfernen
-                </span>
-                <YesNoCheckbox name="cascadeAdminRoles" value="1" />
-              </div>
-            )}
-          </section>
-
-          <section className="mt-8">
-            <h3 className="font-mono text-lg font-bold uppercase">Besitzer</h3>
-            <p className="text-sm text-neutral-400">
-              Aktueller Besitzer:{" "}
-              {effectiveOwnerHandle ?? "kein Besitzer (nur Wiki-Manager)"}
-              {!page.ownerId && effectiveOwnerHandle ? " (geerbt)" : ""}. Der
-              Besitzer hat immer alle Berechtigungen auf die Seite.
-            </p>
-
-            {isRoot ? (
-              <input type="hidden" name="ownerMode" value="explicit" />
-            ) : (
-              <RadioGroup
-                label="Besitzer"
-                name="ownerMode"
-                className="mt-2"
-                equalWidth
-                value={ownerMode}
-                onChange={setOwnerMode}
-                items={[
-                  {
-                    value: "inherit",
-                    label: "Geerbt",
-                    icon: <FaSitemap />,
-                    hint: "Der Besitzer der übergeordneten Seite besitzt auch diese Seite.",
-                  },
-                  {
-                    value: "explicit",
-                    label: "Citizen",
-                    icon: <FaUser />,
-                    hint: "Ein bestimmter Citizen besitzt diese Seite. Besitzer übergeordneter Seiten bleiben trotzdem Manager.",
-                  },
-                ]}
-              />
-            )}
-
-            {(isRoot || ownerMode === "explicit") && (
-              <CitizenInput
-                className="mt-2"
-                name="newOwnerId"
-                defaultValue={page.ownerId ?? undefined}
-              />
-            )}
-
-            {hasDescendants && (
-              <div className="mt-2 flex items-center justify-between gap-2">
-                <span className="text-sm text-neutral-400">
-                  {`${CASCADE_LABEL} (setzt deren Besitzer auf "Geerbt")`}
-                </span>
-                <YesNoCheckbox name="cascadeOwner" value="1" />
-              </div>
-            )}
-          </section>
-
-          <SubmitButton icon={<FaSave />} className="mt-8 ml-auto">
-            Speichern
-          </SubmitButton>
+          <ModalFooter>
+            <SubmitButton icon={<FaSave />}>Speichern</SubmitButton>
+          </ModalFooter>
         </form>
       </Modal>
     </WikiPagePermissionsOpenerProvider>
