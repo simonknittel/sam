@@ -45,8 +45,10 @@ ALTER TABLE "Setting" DROP CONSTRAINT IF EXISTS "Setting_updatedById_fkey";
 ALTER TABLE "Setting" ADD CONSTRAINT "Setting_updatedById_fkey" FOREIGN KEY ("updatedById") REFERENCES "Citizen"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- The ids have the pattern of the ids of the Prisma client (lowercase letters
--- and digits, at most 32 characters). A personal switch that is switched off
--- has the value false.
+-- and digits, at most 32 characters). The copy leaves out the old rows with
+-- the default of their key: a row holds only a value that is not the default
+-- (see `defaultValue` in the registry). An old switch row is always a
+-- switched-off switch.
 
 -- Web push notifications: the notification type is the last segment
 INSERT INTO "Setting" ("id", "key", "value", "citizenId", "createdAt", "updatedAt")
@@ -84,19 +86,21 @@ ON CONFLICT ("key", "citizenId", "oauthGrantId") DO NOTHING;
 INSERT INTO "Setting" ("id", "key", "value", "createdAt", "updatedAt", "updatedById")
 SELECT replace(gen_random_uuid()::text, '-', ''), 'iam.human_resources_role_ids', "value", "updatedAt", "updatedAt", "updatedById"
 FROM "IamSetting"
-WHERE "key"::text = 'HUMAN_RESOURCES_ROLE_IDS'
+WHERE "key"::text = 'HUMAN_RESOURCES_ROLE_IDS' AND "value" <> '[]'::jsonb
 ON CONFLICT ("key", "citizenId", "oauthGrantId") DO NOTHING;
 
 -- The conversion rate: the old CHECK "SilcSetting_value_check" allows only a
 -- positive whole number, the new value is a JSON number. A number above the
 -- safe integers of JavaScript (16 digits) stays out: its schema refuses it.
+-- The default is 1.
 INSERT INTO "Setting" ("id", "key", "value", "createdAt", "updatedAt", "updatedById")
 SELECT replace(gen_random_uuid()::text, '-', ''), 'silc.auec_conversion_rate', to_jsonb("value"::bigint), COALESCE("updatedAt", CURRENT_TIMESTAMP), COALESCE("updatedAt", CURRENT_TIMESTAMP), "updatedById"
 FROM "SilcSetting"
-WHERE "key"::text = 'AUEC_CONVERSION_RATE' AND "value" ~ '^[1-9][0-9]{0,14}$'
+WHERE "key"::text = 'AUEC_CONVERSION_RATE' AND "value" ~ '^[1-9][0-9]{0,14}$' AND "value" <> '1'
 ON CONFLICT ("key", "citizenId", "oauthGrantId") DO NOTHING;
 
--- The wiki settings. The page links had the key "pageLink:<link>".
+-- The wiki settings. The page links had the key "pageLink:<link>". The default
+-- of the lists is [], the default of the pages is null.
 INSERT INTO "Setting" ("id", "key", "value", "createdAt", "updatedAt", "updatedById")
 SELECT replace(gen_random_uuid()::text, '-', ''),
   CASE
@@ -107,5 +111,6 @@ SELECT replace(gen_random_uuid()::text, '-', ''),
   END,
   "value", "updatedAt", "updatedAt", "updatedById"
 FROM "WikiSetting"
-WHERE "key" IN ('featuredPages', 'dashboardPage', 'iframeAllowlist') OR "key" LIKE 'pageLink:%'
+WHERE ("key" IN ('featuredPages', 'dashboardPage', 'iframeAllowlist') OR "key" LIKE 'pageLink:%')
+  AND "value" NOT IN ('[]'::jsonb, 'null'::jsonb)
 ON CONFLICT ("key", "citizenId", "oauthGrantId") DO NOTHING;
