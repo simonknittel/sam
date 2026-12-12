@@ -1,14 +1,13 @@
 "use client";
 
-import { ActionErrorNote } from "@/modules/actions/components/ActionErrorNote";
-import { useAction } from "@/modules/actions/utils/useAction";
 import { Button2, Button2Variant } from "@/modules/common/components/Button2";
 import Note from "@/modules/common/components/Note";
-import { SubmitButton } from "@/modules/common/components/SubmitButton";
 import {
   SORTABLE_HANDLE_ATTRIBUTES,
   useSortableList,
 } from "@/modules/common/utils/useSortableList";
+import { SettingSaveForm } from "@/modules/settings/components/SettingSaveForm";
+import { SettingInputName } from "@/modules/settings/utils/settingFormData";
 import {
   DndContext,
   closestCenter,
@@ -26,12 +25,11 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { MAXIMUM_WIKI_FEATURED_PAGES } from "@sam-monorepo/domain";
+import { MAXIMUM_WIKI_FEATURED_PAGES, SettingKey } from "@sam-monorepo/domain";
 import clsx from "clsx";
 import { useId, useState } from "react";
-import { FaSave, FaTrash } from "react-icons/fa";
+import { FaTrash } from "react-icons/fa";
 import { MdDragIndicator } from "react-icons/md";
-import { updateWikiFeaturedPages } from "../actions/updateWikiFeaturedPages";
 import type { WikiPageTargetOption } from "../utils/getWikiPageTargets";
 import { WikiPageSelect } from "./WikiPageSelect";
 
@@ -49,10 +47,6 @@ export const WikiFeaturedPagesSettings = ({ initialPages, targets }: Props) => {
   const selectId = useId();
   const [pages, setPages] = useState<WikiFeaturedPage[]>([...initialPages]);
   const [selectedPageId, setSelectedPageId] = useState("");
-
-  const { state, formAction } = useAction(updateWikiFeaturedPages, {
-    errorToast: false,
-  });
 
   const availableTargets = targets.filter(
     (target) => !pages.some((page) => page.id === target.id),
@@ -156,22 +150,25 @@ export const WikiFeaturedPagesSettings = ({ initialPages, targets }: Props) => {
         </p>
       )}
 
-      <form action={formAction} className="mt-4">
+      {/* One input for each page, in the sequence of the landing page */}
+      <SettingSaveForm
+        settingKey={SettingKey.WikiFeaturedPageIds}
+        className="mt-4"
+      >
         {pages.map((page) => (
-          <input key={page.id} type="hidden" name="pageId" value={page.id} />
+          <input
+            key={page.id}
+            type="hidden"
+            name={SettingInputName.Value}
+            value={page.id}
+          />
         ))}
 
         <Note
           type="info"
           message="Featured Seiten erscheinen ganz oben auf der Wiki-Startseite — allerdings nur für die Personen, die sie auch lesen dürfen."
         />
-
-        <SubmitButton icon={<FaSave />} className="mt-4 ml-auto">
-          Speichern
-        </SubmitButton>
-
-        <ActionErrorNote className="mt-4" state={state} />
-      </form>
+      </SettingSaveForm>
     </div>
   );
 };

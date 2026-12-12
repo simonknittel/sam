@@ -1,11 +1,12 @@
 import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { SuspenseWithErrorBoundaryTile } from "@/modules/common/components/SuspenseWithErrorBoundaryTile";
 import { Tile } from "@/modules/common/components/Tile";
-import { AuecConversionRateSetting } from "@/modules/silc/components/AuecConversionRateSetting";
+import { AdminSettingTiles } from "@/modules/settings/components/AdminSettingTiles";
+import { AuecConversionTotal } from "@/modules/silc/components/AuecConversionTotal";
 import { ExpireAllSilc } from "@/modules/silc/components/ExpireAllSilc";
 import { RefreshSilcBalances } from "@/modules/silc/components/RefreshSilcBalances";
 import { RoleSalaries } from "@/modules/silc/components/RoleSalaries";
-import { AppId } from "@sam-monorepo/domain";
+import { AppId, SettingKey } from "@sam-monorepo/domain";
 import { type Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -28,8 +29,13 @@ export default async function Page() {
   return (
     <div className="flex flex-col gap-4">
       <SuspenseWithErrorBoundaryTile>
-        <AuecConversionRateSetting
-          showTotalSilc={silcBalanceOfOtherCitizenRead}
+        <AdminSettingTiles
+          appId={AppId.Silc}
+          fieldExtras={{
+            [SettingKey.AuecConversionRate]: silcBalanceOfOtherCitizenRead && (
+              <AuecConversionTotal />
+            ),
+          }}
         />
       </SuspenseWithErrorBoundaryTile>
 

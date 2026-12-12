@@ -1,6 +1,6 @@
 import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { SuspenseWithErrorBoundaryTile } from "@/modules/common/components/SuspenseWithErrorBoundaryTile";
-import { HumanResourcesRolesSetting } from "@/modules/iam/components/HumanResourcesRolesSetting";
+import { AdminSettingTiles } from "@/modules/settings/components/AdminSettingTiles";
 import { AppId } from "@sam-monorepo/domain";
 import { type Metadata } from "next";
 
@@ -14,7 +14,7 @@ export default async function Page() {
 
   return (
     <SuspenseWithErrorBoundaryTile>
-      <HumanResourcesRolesSetting />
+      <AdminSettingTiles appId={AppId.Iam} />
     </SuspenseWithErrorBoundaryTile>
   );
 }

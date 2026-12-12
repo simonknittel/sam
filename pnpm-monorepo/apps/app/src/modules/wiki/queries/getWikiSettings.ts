@@ -14,9 +14,6 @@ export const getWikiSettings = cache(
   withTrace("getWikiSettings", () => findWikiSettings(getApplicationContext())),
 );
 
-export const getWikiIframeAllowlist = async () =>
-  (await getWikiSettings()).iframeAllowlist;
-
 /** Can hold deleted pages: see `resolveWikiFeaturedPages()` */
 export const getWikiFeaturedPageIds = async () =>
   (await getWikiSettings()).featuredPageIds;
@@ -27,13 +24,6 @@ export const getWikiFeaturedPageIds = async () =>
  */
 export const getWikiDashboardPageId = async () =>
   (await getWikiSettings()).dashboardPageId;
-
-/**
- * The raw value without a permission check, for the settings: the consumers of
- * the link use `getWikiPageLinkTarget()`.
- */
-export const getWikiPageLinkPageId = async (key: WikiPageLinkKey) =>
-  (await getWikiSettings()).pageLinkPageIds[key];
 
 interface WikiPageLinkTarget {
   readonly pageId: string;

@@ -1,25 +1,9 @@
 import { WikiPageLinkKey } from "@sam-monorepo/domain";
 
 /**
- * The texts of the configurable page links (see `WikiPageLinkKey`). Each
- * entry gets a page picker in the wiki settings.
- *
  * This module must stay importable from client components (pure data, no
  * server-only imports).
  */
-interface WikiPageLink {
-  readonly label: string;
-  readonly description: string;
-}
-
-export const WIKI_PAGE_LINKS: Record<WikiPageLinkKey, WikiPageLink> = {
-  [WikiPageLinkKey.Support]: {
-    label: "Support-Seite",
-    description:
-      "Fragezeichen-Symbol in der Kopfleiste, Support-Button im mobilen Menü und Support-Links in Fehlermeldungen.",
-  },
-};
-
 const WIKI_PAGE_LINK_KEYS: ReadonlySet<string> = new Set(
   Object.values(WikiPageLinkKey),
 );
