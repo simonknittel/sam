@@ -27,8 +27,8 @@ interface Props extends Omit<
   readonly sideOffset?: number;
   readonly open?: boolean;
   /**
-   * False for a trigger whose accessible name says the same as the tooltip:
-   * then a screen reader does not read the words twice
+   * False for a trigger (with `asChild`) whose accessible name says the same
+   * as the tooltip: then a screen reader does not read the words twice
    */
   readonly describesTrigger?: boolean;
 }
@@ -59,7 +59,13 @@ export const Tooltip = ({
               )
         }
       >
-        {triggerChildren}
+        {describesTrigger ? (
+          triggerChildren
+        ) : (
+          // Radix describes this wrapper, not the focusable element in it.
+          // The focus and the pointer events of the element reach the wrapper.
+          <span className="inline-flex">{triggerChildren}</span>
+        )}
       </RadixUiTooltip.Trigger>
 
       <RadixUiTooltip.Content
@@ -69,13 +75,6 @@ export const Tooltip = ({
         )}
         side={side}
         sideOffset={sideOffset}
-        // The trigger refers to the content by its id with
-        // `aria-describedby`. Without the id, the reference finds nothing.
-        {...(!describesTrigger && {
-          id: undefined,
-          role: undefined,
-          "aria-hidden": true,
-        })}
       >
         {children}
         <RadixUiTooltip.Arrow className="fill-neutral-600" />
