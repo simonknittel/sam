@@ -22,23 +22,26 @@ export enum ToolGroup {
   GamePatches = "game_patches",
 }
 
-/** A group that is all of an app has the name of the app */
+/**
+ * In German, like the lists of the app. A group that is all of an app has the
+ * name of the app, the other groups use the words of the pages of the app.
+ */
 export const TOOL_GROUP_TITLES: Readonly<Record<ToolGroup, string>> = {
-  [ToolGroup.Users]: "Users",
-  [ToolGroup.Notifications]: "Notifications",
+  [ToolGroup.Users]: "Benutzer",
+  [ToolGroup.Notifications]: "Meine Benachrichtigungen",
   [ToolGroup.Spynet]: APP_NAMES[AppId.Spynet],
-  [ToolGroup.Roles]: "Roles",
+  [ToolGroup.Roles]: "Rollen",
   [ToolGroup.PenaltyPoints]: APP_NAMES[AppId.PenaltyPoints],
   [ToolGroup.Fleet]: APP_NAMES[AppId.Fleet],
   [ToolGroup.Wiki]: APP_NAMES[AppId.Wiki],
   [ToolGroup.Events]: APP_NAMES[AppId.Events],
-  [ToolGroup.Lineup]: "Lineup",
+  [ToolGroup.Lineup]: "Aufstellung",
   [ToolGroup.Tasks]: APP_NAMES[AppId.Tasks],
   [ToolGroup.ManualNotifications]: APP_NAMES[AppId.ManualNotifications],
   [ToolGroup.Changelog]: APP_NAMES[AppId.Changelog],
   [ToolGroup.SystemLog]: APP_NAMES[AppId.SystemLog],
   [ToolGroup.Statistics]: APP_NAMES[AppId.Statistics],
-  [ToolGroup.GamePatches]: "Game patches",
+  [ToolGroup.GamePatches]: "Patches",
 };
 
 export const TOOL_GROUP_ORDER: readonly ToolGroup[] = Object.values(ToolGroup);
