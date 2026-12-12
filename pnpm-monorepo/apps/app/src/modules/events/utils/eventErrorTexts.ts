@@ -35,10 +35,6 @@ export const EVENT_ERROR_TEXTS = {
   [EventErrorMessage.AlreadySignedUp]: "Du bist bereits angemeldet.",
   [EventErrorMessage.NotSignedUp]: "Du bist nicht angemeldet.",
   [EventErrorMessage.CitizenNotSignedUp]: "Der Citizen ist nicht angemeldet.",
-  [EventErrorMessage.CitizenNotManager]:
-    "Der Citizen ist kein Manager des Events.",
-  [EventErrorMessage.OwnerNotRemovable]:
-    "Der Besitzer des Events kann nicht entfernt werden.",
   [EventErrorMessage.NoOpenInvitation]:
     "Du hast keine offene Einladung zu diesem Event.",
   [EventErrorMessage.CitizenNotInvited]:

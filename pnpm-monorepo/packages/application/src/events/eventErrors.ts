@@ -18,7 +18,7 @@ export enum EventErrorMessage {
   /** A `ConflictError` */
   CitizenNotSignedUp = "The citizen is not signed up",
   /** A `ConflictError` */
-  CitizenNotManager = "The citizen is not a manager of the event",
+  NotManager = "At least one citizen or role is not a manager of the event",
   /** A `ConflictError`: transfer the ownership instead */
   OwnerNotRemovable = "The owner of the event cannot be removed as a manager",
   /** A `ConflictError` */
@@ -56,6 +56,8 @@ export enum EventErrorMessage {
   InvalidCoverImage = "The cover image is not an image upload of the user",
   /** A `ValidationError` */
   NoCitizenSelected = "Give at least one citizen",
+  /** A `ValidationError` */
+  NoManagerSelected = "Give at least one citizen or role",
   /** A `ValidationError` */
   CitizenCannotSeeEvent = "At least one citizen cannot see the event, cannot log in or gets no event notifications",
   /** A `ValidationError` */

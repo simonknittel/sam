@@ -1,9 +1,7 @@
 import {
-  addEventManagers,
-  addEventManagersInputSchema,
-  removeEventManagers,
+  updateEventManagers,
+  updateEventManagersInputSchema,
 } from "@sam-monorepo/application";
-import * as z from "zod";
 import { defineTool } from "../../toolDefinition.js";
 import { ToolGroup } from "../../toolGroup.js";
 import {
@@ -11,43 +9,27 @@ import {
   isEventWriteToolVisible,
 } from "./eventOutputSchema.js";
 
-export enum EventManagersAction {
-  Add = "add",
-  Remove = "remove",
-}
-
 export const updateEventManagersTool = defineTool({
   name: "update_event_managers",
   group: ToolGroup.Events,
   title: "Update the managers of an event",
   description:
-    "Adds managers to an event (event_id from list_events) that has not ended, or removes managers from it. Needs can_manage. add makes the citizens (citizen_ids from search_citizens_and_organizations) managers, skips the citizens who already manage the event and notifies each new manager. remove takes the manager role from the citizens (citizen_ids from the managers of get_event); when one of them is not a manager, nothing changes and the result is a conflict. The creator of the event stays its organizer. Gives the event like get_event.",
+    "Adds managers to an event (event_id from list_events) that has not ended, or removes managers from it. Needs can_manage. A manager is a citizen (citizen_ids from search_citizens_and_organizations) or a role (role_ids from list_roles): all members of the role manage the event. add skips the owner and the existing managers and notifies each new citizen manager; the members of a role get no notification. remove takes the citizens and the roles from managers and manager_role_ids of get_event; when one of them is not a manager, nothing changes and the result is a conflict. The owner stays; only the SAM web app transfers it. Gives the event like get_event.",
   annotations: {
     readOnlyHint: false,
     destructiveHint: true,
     idempotentHint: false,
     openWorldHint: false,
   },
-  inputSchema: addEventManagersInputSchema.extend({
-    action: z.enum(EventManagersAction),
-    citizen_ids: addEventManagersInputSchema.shape.citizen_ids.describe(
+  inputSchema: updateEventManagersInputSchema.extend({
+    citizen_ids: updateEventManagersInputSchema.shape.citizen_ids.describe(
       "The citizens who become managers or who lose the manager role. Managers can change the event, its participants, its managers and its lineup.",
+    ),
+    role_ids: updateEventManagersInputSchema.shape.role_ids.describe(
+      "The roles that become managers or that lose the manager role.",
     ),
   }),
   outputSchema: eventOutputSchema,
   isVisible: isEventWriteToolVisible,
-  handler: async (context, actor, { action, ...input }) => {
-    switch (action) {
-      case EventManagersAction.Add:
-        return addEventManagers(context, actor, input);
-
-      case EventManagersAction.Remove:
-        return removeEventManagers(context, actor, input);
-
-      default:
-        throw new Error(
-          `Unknown event managers action: ${action satisfies never}`,
-        );
-    }
-  },
+  handler: updateEventManagers,
 });

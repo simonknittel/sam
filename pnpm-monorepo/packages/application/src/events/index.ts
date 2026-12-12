@@ -3,11 +3,6 @@ export {
   type AddableEventParticipants,
 } from "./addableParticipants.js";
 export {
-  addEventManagers,
-  addEventManagersInputSchema,
-  type AddEventManagersInput,
-} from "./addEventManagers.js";
-export {
   addEventParticipants,
   addEventParticipantsInputSchema,
   type AddEventParticipantsInput,
@@ -51,11 +46,8 @@ export {
 } from "./deleteEvent.js";
 export {
   EVENT_ACCESS_SELECT,
-  getEventManagerCitizenIds,
-  getEventManagerCitizens,
   getEventVisibility,
   getEventVisibilityRoleIds,
-  getManagerCitizenIdsOfGrants,
   isPublicEventGrants,
   replaceEventViewGrants,
 } from "./eventAccessFields.js";
@@ -195,11 +187,6 @@ export {
   type EventParticipationInput,
 } from "./ownParticipation.js";
 export {
-  removeEventManagers,
-  removeEventManagersInputSchema,
-  type RemoveEventManagersInput,
-} from "./removeEventManagers.js";
-export {
   removeEventParticipants,
   removeEventParticipantsInputSchema,
   type RemoveEventParticipantsInput,
@@ -223,6 +210,12 @@ export {
   type UpdateEventOptions,
   type UpdateEventOutput,
 } from "./updateEvent.js";
+export {
+  EventManagersAction,
+  updateEventManagers,
+  updateEventManagersInputSchema,
+  type UpdateEventManagersInput,
+} from "./updateEventManagers.js";
 export { updateEventParticipationComment } from "./updateEventParticipationComment.js";
 export {
   withdrawEventInvitations,

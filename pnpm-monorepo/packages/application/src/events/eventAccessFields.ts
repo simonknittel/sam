@@ -12,14 +12,7 @@ import {
   toAccessGrants,
   type AccessGrantRow,
 } from "../access/accessGrantRows.js";
-import {
-  toAccessManagerRows,
-  type AccessGrantRowWithCitizen,
-} from "../access/accessManagerRows.js";
-import {
-  CITIZEN_REFERENCE_SELECT,
-  type CitizenReferenceRow,
-} from "../citizenReference.js";
+import { CITIZEN_REFERENCE_SELECT } from "../citizenReference.js";
 
 /**
  * The fields of the event forms and pages of today from the owner and the
@@ -66,25 +59,6 @@ export const getEventVisibilityRoleIds = (event: EventGrantsInput): string[] =>
       : [],
   );
 
-/** The citizens of the Manage grants, without the owner */
-export const getManagerCitizenIdsOfGrants = (
-  grants: readonly AccessGrant[],
-): string[] =>
-  grants.flatMap(({ grantee, level }) =>
-    grantee.kind === AccessGranteeKind.Citizen && level === AccessLevel.Manage
-      ? [grantee.citizenId]
-      : [],
-  );
-
-/** The citizens of the Manage grants, without the owner */
-export const getEventManagerCitizenIds = (event: EventGrantsInput): string[] =>
-  getManagerCitizenIdsOfGrants(toAccessGrants(event.accessGrants));
-
-/** The citizens of the Manage grants with their references, without the owner */
-export const getEventManagerCitizens = (event: {
-  readonly accessGrants: readonly AccessGrantRowWithCitizen[];
-}): CitizenReferenceRow[] => toAccessManagerRows(event.accessGrants).citizens;
-
 /**
  * The grants of the visibility of the form, with the Manage grants of the
  * event: a change of the visibility keeps the managers. A manager keeps the
@@ -110,27 +84,3 @@ export const toAccessGrantRows = (
     ...toAccessGrantGranteeColumns(grantee),
     level: toAccessGrantLevel(level),
   }));
-
-/**
- * Locks the row of the event until the end of the transaction, like its
- * update does: a parallel change of the grants waits. Thus the grants that it
- * reads stay current until the commit.
- *
- * @throws Error when the event does not exist
- */
-export const loadLockedEventAccess = async (
-  transaction: Prisma.TransactionClient,
-  eventId: string,
-) => {
-  await transaction.$queryRaw`SELECT 1 FROM "Event" WHERE "id" = ${eventId} FOR NO KEY UPDATE`;
-
-  const event = await transaction.event.findUniqueOrThrow({
-    where: { id: eventId },
-    select: { ownerId: true, accessGrants: { select: ACCESS_GRANT_SELECT } },
-  });
-
-  return {
-    ownerId: event.ownerId,
-    grants: toAccessGrants(event.accessGrants),
-  };
-};
