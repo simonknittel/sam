@@ -29,7 +29,7 @@ A selection of the features:
 - Social login with Discord
 - Dogfight Trainer: Asteroids-like mini game
 - Cornerstone Image Browser: Compare Star Citizen item skins with data from the Cornerstone database
-- More: file uploads, in-app changelog, penalty points, leaderboards, statistics, avatar creator, cargo container calculator and timezone tools
+- More: file uploads, in-app changelog, penalty points, statistics, avatar creator, cargo container calculator and timezone tools
 
 ## Core technologies
 

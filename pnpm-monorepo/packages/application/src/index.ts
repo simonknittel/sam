@@ -63,7 +63,6 @@ export { FREQUENT_AUTOMATIONS_INTERVAL_MINUTES } from "./frequentAutomations.js"
 export * from "./gamePatches/index.js";
 export * from "./greetings/index.js";
 export * from "./iam/index.js";
-export * from "./leaderboards/index.js";
 export * from "./lineup/index.js";
 export * from "./logAnalyzer/index.js";
 export * from "./manualNotifications/index.js";

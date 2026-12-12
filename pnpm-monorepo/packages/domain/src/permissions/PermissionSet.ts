@@ -55,7 +55,6 @@ export interface PermissionSet {
     | "spynetNotes"
     | "spynetOther"
     | "career"
-    | "leaderboards"
     | "penaltyEntry"
     | "ownPenaltyEntry"
     | "othersEventPosition"

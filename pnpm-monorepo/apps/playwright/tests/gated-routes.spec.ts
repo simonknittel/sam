@@ -45,7 +45,6 @@ const GATED_ROUTES = [
   "/app/iam/settings",
   "/app/iam/tags",
   "/app/iam/users",
-  "/app/leaderboards",
   "/app/manual-notifications",
   "/app/penalty-points",
   "/app/silc/dashboard",
