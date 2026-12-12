@@ -6,6 +6,7 @@ import {
   WikiPageEventScope,
   WikiPageVisibility,
 } from "@sam-monorepo/database/browser";
+import type { EventWikiScopeSelection } from "../wiki/eventWikiScopes.js";
 import { mergeAccessGrants, type AccessGrant } from "./accessGrant.js";
 import { AccessGranteeKind } from "./accessGrantee.js";
 import { AccessLevel } from "./accessLevel.js";
@@ -121,6 +122,34 @@ export const mapEventWikiScopeToBriefingAudience = (
       return { kind: BriefingAudienceKind.All, positionId: null };
     default:
       throw new Error(`Unknown event wiki scope: ${scope satisfies never}`);
+  }
+};
+
+/**
+ * The inverse of `mapEventWikiScopeToBriefingAudience()`: the old scope
+ * columns of the transition and the scopes of the briefing dialog
+ */
+export const mapBriefingAudienceToEventWikiScope = (
+  audience: BriefingAudience,
+): EventWikiScopeSelection => {
+  switch (audience.kind) {
+    case BriefingAudienceKind.Inherit:
+      return { scope: WikiPageEventScope.INHERIT, positionId: null };
+    case BriefingAudienceKind.Managers:
+      return { scope: WikiPageEventScope.MANAGERS, positionId: null };
+    case BriefingAudienceKind.Participants:
+      return { scope: WikiPageEventScope.PARTICIPANTS, positionId: null };
+    case BriefingAudienceKind.Position:
+      return {
+        scope: WikiPageEventScope.POSITION,
+        positionId: audience.positionId,
+      };
+    case BriefingAudienceKind.All:
+      return { scope: WikiPageEventScope.ALL, positionId: null };
+    default:
+      throw new Error(
+        `Unknown briefing audience: ${audience.kind satisfies never}`,
+      );
   }
 };
 

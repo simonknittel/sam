@@ -10,8 +10,8 @@ import {
 } from "./resolveAccess.js";
 
 /**
- * The tests of `resolveEventTemplatePermissions()` with the grants in place
- * of the role access rows, with the same expectations. `canView` was
+ * The tests of the former template resolver with the grants in place of
+ * the role access rows, with the same expectations. `canView` was
  * `canRead`, `canChangeAccess` was `canManageShares`. The override permission
  * is `event;manage`, the share permission `eventTemplateShare;manage`.
  */

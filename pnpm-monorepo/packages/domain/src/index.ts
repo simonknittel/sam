@@ -1,4 +1,9 @@
-export { mergeAccessGrants, type AccessGrant } from "./access/accessGrant.js";
+export {
+  isSameAccessGrants,
+  mergeAccessGrants,
+  toAuditAccessGrants,
+  type AccessGrant,
+} from "./access/accessGrant.js";
 export {
   AccessGranteeKind,
   getAccessGranteeKey,
@@ -61,6 +66,7 @@ export {
 } from "./access/resolveAccess.js";
 export {
   getMigratedEventOwnerId,
+  mapBriefingAudienceToEventWikiScope,
   mapEventManagersToGrants,
   mapEventTemplateRoleAccessToGrants,
   mapEventVisibilityToGrants,
@@ -86,6 +92,7 @@ export * from "./apps/appId.js";
 export * from "./apps/appKeys.js";
 export {
   AuditEventType,
+  type AuditAccessGrant,
   type AuditEventDataByType,
   type AuditEventInput,
 } from "./AuditEventTypes.js";
@@ -217,8 +224,6 @@ export {
 export {
   CAN_LOGIN_CITIZEN_WHERE,
   NOTIFIABLE_CITIZEN_WHERE,
-  buildEventRecipientWhere,
-  type EventRecipientInput,
 } from "./events/eventRecipients.js";
 export {
   LINEUP_MAX_DEPTH,
@@ -363,39 +368,12 @@ export {
   resolveEffectiveRoles,
 } from "./permissions/resolveEffectiveRoles.js";
 export {
-  createEventTemplatePermissionResolver,
-  resolveEventTemplatePermissions,
-  type EventTemplatePermissionSource,
-  type EventTemplateViewer,
-  type ResolvedEventTemplatePermissions,
-} from "./permissions/resolveEventTemplatePermissions.js";
-export {
-  createEventWikiPagePermissionResolver,
-  resolveEventWikiPagePermissions,
-  type EventWikiPagePermissionSource,
-  type EventWikiViewer,
-  type ResolvedEventWikiPagePermissions,
-} from "./permissions/resolveEventWikiPagePermissions.js";
-export {
   createFlowPermissionResolver,
   resolveFlowPermissions,
   type FlowPermissionSource,
   type FlowViewer,
   type ResolvedFlowPermissions,
 } from "./permissions/resolveFlowPermissions.js";
-export {
-  createWikiPagePermissionResolver,
-  resolveWikiPagePermissions,
-  type ResolvedWikiPagePermissions,
-  type WikiPagePermissionSource,
-  type WikiPageTierPermissions,
-  type WikiPageViewer,
-} from "./permissions/resolveWikiPagePermissions.js";
-export {
-  createWikiPageRoleResolvers,
-  resolveWikiPageReadRoleIds,
-  type WikiPermissionRole,
-} from "./permissions/resolveWikiPageRolePermissions.js";
 export { EFFECTIVE_ROLE_PERMISSIONS_SELECT } from "./permissions/roleAssignmentSelects.js";
 export { transformPermissionSetToPermissionString } from "./permissions/transformPermissionSetToPermissionString.js";
 export { transformPermissionStringToPermissionSet } from "./permissions/transformPermissionStringToPermissionSet.js";
@@ -560,8 +538,6 @@ export {
   USER_AGENT_MAXIMUM_LENGTH,
 } from "./users/userLimits.js";
 export {
-  EventWikiScopeTier,
-  getEffectiveEventWikiScope,
   isEventWikiScopeAvailable,
   isEventWikiScopeSubset,
   type EventWikiScopeSelection,

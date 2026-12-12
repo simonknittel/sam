@@ -15,7 +15,7 @@ import {
 } from "./wikiPageAccess.js";
 
 /**
- * The tests of `resolveWikiPagePermissions()` with the grants in place of the
+ * The tests of the former wiki resolver with the grants in place of the
  * role access rows, with the same expectations
  */
 

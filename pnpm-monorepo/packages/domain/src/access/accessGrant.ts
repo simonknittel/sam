@@ -1,4 +1,9 @@
-import { getAccessGranteeKey, type AccessGrantee } from "./accessGrantee.js";
+import type { AuditAccessGrant } from "../AuditEventTypes.js";
+import {
+  AccessGranteeKind,
+  getAccessGranteeKey,
+  type AccessGrantee,
+} from "./accessGrantee.js";
 import { getHighestAccessLevel, type AccessLevel } from "./accessLevel.js";
 
 export interface AccessGrant {
@@ -31,3 +36,38 @@ export const mergeAccessGrants = (
 
   return [...grantsByGranteeKey.values()];
 };
+
+const toAccessGrantKeys = (grants: readonly AccessGrant[]) =>
+  new Set(
+    grants.map(
+      ({ grantee, level }) => `${getAccessGranteeKey(grantee)}=${level}`,
+    ),
+  );
+
+/** The same grantees with the same levels, in any order */
+export const isSameAccessGrants = (
+  first: readonly AccessGrant[],
+  second: readonly AccessGrant[],
+) => {
+  const firstKeys = toAccessGrantKeys(first);
+  const secondKeys = toAccessGrantKeys(second);
+
+  return (
+    firstKeys.size === secondKeys.size &&
+    [...firstKeys].every((key) => secondKeys.has(key))
+  );
+};
+
+/** The grants as the system log stores them */
+export const toAuditAccessGrants = (
+  grants: readonly AccessGrant[],
+): AuditAccessGrant[] =>
+  grants.map(({ grantee, level }) => ({
+    granteeKind: grantee.kind,
+    citizenId:
+      grantee.kind === AccessGranteeKind.Citizen ? grantee.citizenId : null,
+    roleId: grantee.kind === AccessGranteeKind.Role ? grantee.roleId : null,
+    positionId:
+      grantee.kind === AccessGranteeKind.Position ? grantee.positionId : null,
+    level,
+  }));

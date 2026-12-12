@@ -1,4 +1,7 @@
 import type { EventPositionRoleMatch } from "@sam-monorepo/database/browser";
+import type { AccessGranteeKind } from "./access/accessGrantee.js";
+import type { AccessItemKind } from "./access/accessItemKind.js";
+import type { AccessLevel } from "./access/accessLevel.js";
 import type { WebPushPruneReason } from "./notifications/webPushPruneReason.js";
 import type { ReadAuditEventType } from "./readAuditEventTypes.js";
 import type { ReadMarkerSubject } from "./readMarkers/ReadMarkerSubject.js";
@@ -154,6 +157,10 @@ export enum AuditEventType {
   EVENT_TEMPLATE_RESTORED = "EVENT_TEMPLATE_RESTORED",
   EVENT_TEMPLATE_ROLE_ACCESS_UPDATED = "EVENT_TEMPLATE_ROLE_ACCESS_UPDATED",
   EVENT_TEMPLATE_OWNERSHIP_TRANSFERRED = "EVENT_TEMPLATE_OWNERSHIP_TRANSFERRED",
+  /** The grants of an event template, a wiki page, an event or a task */
+  ACCESS_GRANTS_REPLACED = "ACCESS_GRANTS_REPLACED",
+  /** The owner of an event template, a wiki page, an event or a task */
+  ACCESS_OWNER_TRANSFERRED = "ACCESS_OWNER_TRANSFERRED",
   EVENT_CREATED_FROM_TEMPLATE = "EVENT_CREATED_FROM_TEMPLATE",
   CITIZEN_CREATED = "CITIZEN_CREATED",
   CITIZEN_DELETED = "CITIZEN_DELETED",
@@ -388,6 +395,18 @@ type ReadAuditEventData = {
  */
 type WikiPageAuditScope = {
   eventId?: string;
+};
+
+/**
+ * A grant in the system log (see `toAuditAccessGrants()`). The id of the
+ * grantee kind is set, the others are null.
+ */
+export type AuditAccessGrant = {
+  granteeKind: AccessGranteeKind;
+  citizenId: string | null;
+  roleId: string | null;
+  positionId: string | null;
+  level: AccessLevel;
 };
 
 export interface AuditEventDataByType {
@@ -1213,6 +1232,20 @@ export interface AuditEventDataByType {
   [AuditEventType.EVENT_TEMPLATE_OWNERSHIP_TRANSFERRED]: {
     templateId: string;
     name: string;
+    previousOwnerId: string | null;
+    newOwnerId: string;
+  };
+
+  [AuditEventType.ACCESS_GRANTS_REPLACED]: WikiPageAuditScope & {
+    itemKind: AccessItemKind;
+    itemId: string;
+    previousGrants: AuditAccessGrant[];
+    grants: AuditAccessGrant[];
+  };
+
+  [AuditEventType.ACCESS_OWNER_TRANSFERRED]: WikiPageAuditScope & {
+    itemKind: AccessItemKind;
+    itemId: string;
     previousOwnerId: string | null;
     newOwnerId: string;
   };

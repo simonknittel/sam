@@ -5,6 +5,9 @@ export {
 import { formatUserAgent } from "@/modules/common/utils/formatUserAgent";
 import { EventPositionRoleMatch } from "@sam-monorepo/database/browser";
 import {
+  AccessGranteeKind,
+  AccessItemKind,
+  AccessLevel,
   APP_NAMES,
   AppId,
   AuditEventType,
@@ -15,6 +18,7 @@ import {
   ReadMarkerSubject,
   SettingScope,
   WebPushPruneReason,
+  type AuditAccessGrant,
   type AuditEventDataByType,
 } from "@sam-monorepo/domain";
 
@@ -125,6 +129,17 @@ interface GamePatchFields {
 
 const formatGamePatch = ({ version, name, isWipe }: GamePatchFields) =>
   `${version}${name ? ` "${name}"` : ""}${isWipe ? " (wipe)" : ""}`;
+
+const formatAccessGrant = ({
+  granteeKind,
+  citizenId,
+  roleId,
+  positionId,
+  level,
+}: AuditAccessGrant) => {
+  const granteeId = citizenId ?? roleId ?? positionId;
+  return `${granteeKind}${granteeId ? ` ${granteeId}` : ""}: ${level}`;
+};
 
 const toReadMessage = (subject: string, data: { arguments: object }) =>
   `${subject}: ${JSON.stringify(data.arguments)}`;
@@ -1671,6 +1686,40 @@ export const AuditEventDefinitions: {
     },
     message: (data) =>
       `Event template "${data.name}" (${data.templateId}) transferred from ${data.previousOwnerId ?? "nobody"} to ${data.newOwnerId}`,
+  },
+
+  [AuditEventType.ACCESS_GRANTS_REPLACED]: {
+    type: AuditEventType.ACCESS_GRANTS_REPLACED,
+    app: SystemLogArea.Other,
+    data: {
+      itemKind: AccessItemKind.Event,
+      itemId: "string",
+      previousGrants: [],
+      grants: [
+        {
+          granteeKind: AccessGranteeKind.Role,
+          citizenId: null,
+          roleId: "string",
+          positionId: null,
+          level: AccessLevel.View,
+        },
+      ],
+    },
+    message: (data) =>
+      `Access of ${data.itemKind} ${data.itemId} replaced: ${data.grants.map(formatAccessGrant).join(", ") || "no grants"} (before: ${data.previousGrants.map(formatAccessGrant).join(", ") || "no grants"})`,
+  },
+
+  [AuditEventType.ACCESS_OWNER_TRANSFERRED]: {
+    type: AuditEventType.ACCESS_OWNER_TRANSFERRED,
+    app: SystemLogArea.Other,
+    data: {
+      itemKind: AccessItemKind.Event,
+      itemId: "string",
+      previousOwnerId: "string",
+      newOwnerId: "string",
+    },
+    message: (data) =>
+      `Owner of ${data.itemKind} ${data.itemId} transferred from ${data.previousOwnerId ?? "nobody"} to ${data.newOwnerId}`,
   },
 
   [AuditEventType.EVENT_CREATED_FROM_TEMPLATE]: {

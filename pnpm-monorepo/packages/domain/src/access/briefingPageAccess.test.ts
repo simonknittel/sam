@@ -21,7 +21,7 @@ import {
 import type { EventGroupMemberships } from "./resolveAccess.js";
 
 /**
- * The tests of `resolveEventWikiPagePermissions()` and of the scope rules
+ * The tests of the former briefing resolver and of the scope rules
  * with the settings and grants in place of the scopes, with the same
  * expectations
  */
