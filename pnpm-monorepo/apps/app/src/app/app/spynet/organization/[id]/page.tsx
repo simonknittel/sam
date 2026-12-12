@@ -1,4 +1,4 @@
-import { requireAuthenticationPage } from "@/modules/auth/server";
+import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { MaxWidthContent } from "@/modules/common/components/layouts/MaxWidthContent";
 import { Link } from "@/modules/common/components/Link";
 import { SuspenseWithErrorBoundaryTile } from "@/modules/common/components/SuspenseWithErrorBoundaryTile";
@@ -7,6 +7,7 @@ import { ActivityTile } from "@/modules/organizations/components/ActivityTile";
 import { MembershipsTile } from "@/modules/organizations/components/MembershipsTile";
 import { OverviewTile } from "@/modules/organizations/components/OverviewTile";
 import { getOrganizationById } from "@/modules/organizations/queries/getOrganizationById";
+import { AppId } from "@sam-monorepo/domain";
 
 export const generateMetadata = generateMetadataWithTryCatch(
   async (props: PageProps<"/app/spynet/organization/[id]">) => {
@@ -21,7 +22,8 @@ export const generateMetadata = generateMetadataWithTryCatch(
 export default async function Page(
   props: PageProps<"/app/spynet/organization/[id]">,
 ) {
-  const authentication = await requireAuthenticationPage(
+  const authentication = await authorizeAppPage(
+    AppId.Spynet,
     "/app/spynet/organization/[id]",
   );
   await authentication.authorizePage("organization", "read");

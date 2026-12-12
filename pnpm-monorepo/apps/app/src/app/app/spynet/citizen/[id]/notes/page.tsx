@@ -1,8 +1,9 @@
-import { requireAuthenticationPage } from "@/modules/auth/server";
+import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { Notes } from "@/modules/citizen/components/notes/Notes";
 import { getCitizenById } from "@/modules/citizen/queries/getCitizenById";
 import { SuspenseWithErrorBoundaryTile } from "@/modules/common/components/SuspenseWithErrorBoundaryTile";
 import { generateMetadataWithTryCatch } from "@/modules/common/utils/generateMetadataWithTryCatch";
+import { AppId } from "@sam-monorepo/domain";
 import { notFound } from "next/navigation";
 
 export const generateMetadata = generateMetadataWithTryCatch(
@@ -19,7 +20,8 @@ export const generateMetadata = generateMetadataWithTryCatch(
 export default async function Page({
   params,
 }: PageProps<"/app/spynet/citizen/[id]/notes">) {
-  const authentication = await requireAuthenticationPage(
+  const authentication = await authorizeAppPage(
+    AppId.Spynet,
     "/app/spynet/citizen/[id]/notes",
   );
   await authentication.authorizePage("citizen", "read");

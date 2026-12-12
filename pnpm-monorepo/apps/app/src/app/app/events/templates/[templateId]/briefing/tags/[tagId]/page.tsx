@@ -1,10 +1,11 @@
-import { requireAuthenticationPage } from "@/modules/auth/server";
+import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { SuspenseWithErrorBoundaryTile } from "@/modules/common/components/SuspenseWithErrorBoundaryTile";
 import { toTemplateContainer } from "@/modules/events/utils/eventContainer";
 import {
   BriefingTagPage,
   getBriefingTagPageMetadata,
 } from "@/modules/wiki/components/BriefingTagPage";
+import { AppId } from "@sam-monorepo/domain";
 import type { Metadata } from "next";
 
 export const generateMetadata = async (
@@ -18,7 +19,8 @@ export const generateMetadata = async (
 export default async function Page(
   props: PageProps<"/app/events/templates/[templateId]/briefing/tags/[tagId]">,
 ) {
-  await requireAuthenticationPage(
+  await authorizeAppPage(
+    AppId.Events,
     "/app/events/templates/[templateId]/briefing/tags/[tagId]",
   );
 

@@ -1,8 +1,9 @@
-import { requireAuthenticationPage } from "@/modules/auth/server";
+import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { SuspenseWithErrorBoundaryTile } from "@/modules/common/components/SuspenseWithErrorBoundaryTile";
 import { WikiTagPageContent } from "@/modules/wiki/components/WikiTagPageContent";
 import { getWikiContext } from "@/modules/wiki/queries/getWikiContext";
 import { getWikiTagPages } from "@/modules/wiki/queries/getWikiTagPages";
+import { AppId } from "@sam-monorepo/domain";
 import type { Metadata } from "next";
 import { forbidden, notFound } from "next/navigation";
 
@@ -23,7 +24,7 @@ export const generateMetadata = async (
 };
 
 export default async function Page(props: PageProps<"/app/wiki/tags/[tagId]">) {
-  await requireAuthenticationPage("/app/wiki");
+  await authorizeAppPage(AppId.Wiki, "/app/wiki");
 
   return (
     <SuspenseWithErrorBoundaryTile>

@@ -1,4 +1,4 @@
-import { requireAuthenticationPage } from "@/modules/auth/server";
+import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { SuspenseWithErrorBoundaryTile } from "@/modules/common/components/SuspenseWithErrorBoundaryTile";
 import { EventTemplateLineupTab } from "@/modules/event-templates/components/EventTemplateLineupTab";
 import { getEventTemplateById } from "@/modules/event-templates/queries/getEventTemplateById";
@@ -8,6 +8,7 @@ import {
   EMPTY_VARIANT_CATALOG,
   getVariantCatalog,
 } from "@/modules/fleet/queries/getVariantCatalog";
+import { AppId } from "@sam-monorepo/domain";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
@@ -18,7 +19,10 @@ export const metadata: Metadata = {
 export default async function Page({
   params,
 }: PageProps<"/app/events/templates/[templateId]/lineup">) {
-  await requireAuthenticationPage("/app/events/templates/[templateId]/lineup");
+  await authorizeAppPage(
+    AppId.Events,
+    "/app/events/templates/[templateId]/lineup",
+  );
   const { templateId } = await params;
 
   return (

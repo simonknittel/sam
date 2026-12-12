@@ -1,4 +1,4 @@
-import { requireAuthenticationPage } from "@/modules/auth/server";
+import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { CitizenLink } from "@/modules/common/components/CitizenLink";
 import { Link } from "@/modules/common/components/Link";
 import { formatDate } from "@/modules/common/utils/formatDate";
@@ -6,6 +6,7 @@ import { ResolveWikiPageReportForm } from "@/modules/wiki/components/ResolveWiki
 import { WikiPageIcon } from "@/modules/wiki/components/WikiPageIcon";
 import { getWikiPageReportById } from "@/modules/wiki/queries/getWikiPageReports";
 import { getWikiPageRouteHref } from "@/modules/wiki/utils/wikiPageHref";
+import { AppId } from "@sam-monorepo/domain";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
@@ -16,7 +17,10 @@ export const metadata: Metadata = {
 export default async function Page(
   props: PageProps<"/app/wiki/reports/[reportId]">,
 ) {
-  const authentication = await requireAuthenticationPage("/app/wiki/reports");
+  const authentication = await authorizeAppPage(
+    AppId.Wiki,
+    "/app/wiki/reports",
+  );
   await authentication.authorizePage("wiki", "manage");
 
   const { reportId } = await props.params;

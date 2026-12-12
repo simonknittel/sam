@@ -1,4 +1,4 @@
-import { requireAuthenticationPage } from "@/modules/auth/server";
+import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import Note from "@/modules/common/components/Note";
 import { SuspenseWithErrorBoundaryTile } from "@/modules/common/components/SuspenseWithErrorBoundaryTile";
 import { generateMetadataWithTryCatch } from "@/modules/common/utils/generateMetadataWithTryCatch";
@@ -6,6 +6,7 @@ import { OverviewTab } from "@/modules/events/components/OverviewTab";
 import { getEventById } from "@/modules/events/queries/getEventById";
 import { DISCORD_PUBLISH_FAILED_PARAM } from "@/modules/events/utils/eventConstraints";
 import { isAllowedToManageEvent } from "@/modules/events/utils/isAllowedToManageEvent";
+import { AppId } from "@sam-monorepo/domain";
 import { notFound } from "next/navigation";
 
 export const generateMetadata = generateMetadataWithTryCatch(
@@ -23,8 +24,7 @@ export default async function Page({
   params,
   searchParams,
 }: PageProps<"/app/events/[id]">) {
-  const authentication = await requireAuthenticationPage("/app/events/[id]");
-  await authentication.authorizePage("event", "read");
+  await authorizeAppPage(AppId.Events, "/app/events/[id]");
 
   const event = await getEventById((await params).id);
   if (!event) notFound();

@@ -1,4 +1,4 @@
-import { requireAuthenticationPage } from "@/modules/auth/server";
+import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { generateMetadataWithTryCatch } from "@/modules/common/utils/generateMetadataWithTryCatch";
 import { LineupTab } from "@/modules/events/components/LineupTab";
 import { canCopyLineupPositions } from "@/modules/events/queries/canCopyLineupPositions";
@@ -15,6 +15,7 @@ import {
   EMPTY_VARIANT_CATALOG,
   getVariantCatalog,
 } from "@/modules/fleet/queries/getVariantCatalog";
+import { AppId } from "@sam-monorepo/domain";
 import { forbidden, notFound } from "next/navigation";
 
 export const generateMetadata = generateMetadataWithTryCatch(
@@ -31,9 +32,11 @@ export const generateMetadata = generateMetadataWithTryCatch(
 export default async function Page({
   params,
 }: PageProps<"/app/events/[id]/lineup">) {
-  const authentication = await requireAuthenticationPage("/app/events/[id]");
+  const authentication = await authorizeAppPage(
+    AppId.Events,
+    "/app/events/[id]",
+  );
   if (!authentication.session.entity) forbidden();
-  await authentication.authorizePage("event", "read");
 
   const eventId = (await params).id;
   const event = await getEventById(eventId);

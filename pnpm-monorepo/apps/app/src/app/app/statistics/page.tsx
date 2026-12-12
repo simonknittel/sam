@@ -1,6 +1,7 @@
-import { requireAuthenticationPage } from "@/modules/auth/server";
+import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { StatisticsDashboard } from "@/modules/statistics/components/StatisticsDashboard";
 import { resolveStatisticsDashboard } from "@/modules/statistics/utils/resolveStatisticsDashboard";
+import { AppId } from "@sam-monorepo/domain";
 import { type Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -8,8 +9,10 @@ export const metadata: Metadata = {
 };
 
 export default async function Page() {
-  const authentication = await requireAuthenticationPage("/app/statistics");
-  await authentication.authorizePage("globalStatistics", "read");
+  const authentication = await authorizeAppPage(
+    AppId.Statistics,
+    "/app/statistics",
+  );
 
   return (
     <StatisticsDashboard

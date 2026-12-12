@@ -1,16 +1,18 @@
-import { requireAuthenticationPage } from "@/modules/auth/server";
+import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { CitizenNavigation } from "@/modules/citizen/components/CitizenNavigation";
 import { getCitizenById } from "@/modules/citizen/queries/getCitizenById";
 import { MaxWidthContent } from "@/modules/common/components/layouts/MaxWidthContent";
 import { Link } from "@/modules/common/components/Link";
+import { AppId } from "@sam-monorepo/domain";
 import { notFound } from "next/navigation";
 
 export default async function Layout({
   children,
   params,
 }: LayoutProps<"/app/spynet/citizen/[id]">) {
-  const authentication = await requireAuthenticationPage(
-    "/app/spynet/citizen/[id]/layout",
+  const authentication = await authorizeAppPage(
+    AppId.Spynet,
+    "/app/spynet/citizen/[id]",
   );
   await authentication.authorizePage("citizen", "read");
 

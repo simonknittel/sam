@@ -1,4 +1,4 @@
-import { requireAuthenticationPage } from "@/modules/auth/server";
+import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { SidebarLayout } from "@/modules/common/components/layouts/SidebarLayout";
 import { SuspenseWithErrorBoundaryTile } from "@/modules/common/components/SuspenseWithErrorBoundaryTile";
 import { FleetFilters } from "@/modules/fleet/components/FleetFilters";
@@ -6,6 +6,7 @@ import { FleetGuide } from "@/modules/fleet/components/FleetGuide";
 import { OrgFleetTile } from "@/modules/fleet/components/OrgFleetTile";
 import { getManufacturers } from "@/modules/fleet/queries/getManufacturers";
 import { getOrgFleetVariantTags } from "@/modules/fleet/queries/getOrgFleetVariantTags";
+import { AppId } from "@sam-monorepo/domain";
 import { type Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -15,7 +16,7 @@ export const metadata: Metadata = {
 export default async function Page({
   searchParams,
 }: PageProps<"/app/fleet/org">) {
-  const authentication = await requireAuthenticationPage("/app/fleet/org");
+  const authentication = await authorizeAppPage(AppId.Fleet, "/app/fleet/org");
   await authentication.authorizePage("orgFleet", "read");
 
   const [variantTags, manufacturers] = await Promise.all([

@@ -1,7 +1,8 @@
-import { requireAuthenticationPage } from "@/modules/auth/server";
+import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { IframeLayout } from "@/modules/common/components/layouts/IframeLayout";
 import { generateMetadataWithTryCatch } from "@/modules/common/utils/generateMetadataWithTryCatch";
 import { getDocuments } from "@/modules/documents/utils/queries/getDocuments";
+import { AppId } from "@sam-monorepo/domain";
 import { notFound } from "next/navigation";
 
 export const generateMetadata = generateMetadataWithTryCatch(
@@ -25,7 +26,7 @@ export const generateMetadata = generateMetadataWithTryCatch(
 export default async function Page({
   params,
 }: PageProps<"/app/documents/[...slug]">) {
-  await requireAuthenticationPage("/app/documents/[...slug]");
+  await authorizeAppPage(AppId.Documents, "/app/documents/[...slug]");
 
   const { slug } = await params;
 

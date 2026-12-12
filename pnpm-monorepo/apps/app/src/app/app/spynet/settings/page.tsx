@@ -1,8 +1,9 @@
-import { requireAuthenticationPage } from "@/modules/auth/server";
+import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { MaxWidthContent } from "@/modules/common/components/layouts/MaxWidthContent";
 import { log } from "@/modules/logging";
 import ClassificationLevelsTile from "@/modules/spynet/components/classification-level/ClassificationLevelsTile";
 import NoteTypesTile from "@/modules/spynet/components/note-type/NoteTypesTile";
+import { AppId } from "@sam-monorepo/domain";
 import { type Metadata } from "next";
 import { redirect } from "next/navigation";
 
@@ -11,7 +12,8 @@ export const metadata: Metadata = {
 };
 
 export default async function Page() {
-  const authentication = await requireAuthenticationPage(
+  const authentication = await authorizeAppPage(
+    AppId.Spynet,
     "/app/spynet/settings",
   );
   const [showNoteTypes, showClassificationLevels] = await Promise.all([

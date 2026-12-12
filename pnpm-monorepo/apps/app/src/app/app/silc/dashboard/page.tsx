@@ -1,9 +1,10 @@
-import { requireAuthenticationPage } from "@/modules/auth/server";
+import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { SidebarLayout } from "@/modules/common/components/layouts/SidebarLayout";
 import { SuspenseWithErrorBoundaryTile } from "@/modules/common/components/SuspenseWithErrorBoundaryTile";
 import { SilcBalancesFilters } from "@/modules/silc/components/SilcBalancesFilters";
 import { SilcBalancesTable } from "@/modules/silc/components/SilcBalancesTable";
 import { SilcStatistics } from "@/modules/silc/components/SilcStatistics";
+import { AppId } from "@sam-monorepo/domain";
 import { type Metadata } from "next";
 import { FaSortAmountDown } from "react-icons/fa";
 
@@ -14,7 +15,10 @@ export const metadata: Metadata = {
 export default async function Page({
   searchParams,
 }: PageProps<"/app/silc/dashboard">) {
-  const authentication = await requireAuthenticationPage("/app/silc/dashboard");
+  const authentication = await authorizeAppPage(
+    AppId.Silc,
+    "/app/silc/dashboard",
+  );
   await authentication.authorizePage("silcBalanceOfOtherCitizen", "read");
 
   return (

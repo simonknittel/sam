@@ -1,9 +1,10 @@
+import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { SystemLogFilters } from "@/modules/audit/components/SystemLogFilters";
 import { SystemLogTable } from "@/modules/audit/components/SystemLogTable";
 import { getAuditEventCreators } from "@/modules/audit/queries/getAuditEventCreators";
-import { requireAuthenticationPage } from "@/modules/auth/server";
 import { SidebarLayout } from "@/modules/common/components/layouts/SidebarLayout";
 import { SuspenseWithErrorBoundaryTile } from "@/modules/common/components/SuspenseWithErrorBoundaryTile";
+import { AppId } from "@sam-monorepo/domain";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -13,8 +14,7 @@ export const metadata: Metadata = {
 export default async function Page({
   searchParams,
 }: PageProps<"/app/system-log">) {
-  const authentication = await requireAuthenticationPage("/app/system-log");
-  await authentication.authorizePage("systemLog", "read");
+  await authorizeAppPage(AppId.SystemLog, "/app/system-log");
 
   const creators = await getAuditEventCreators();
 

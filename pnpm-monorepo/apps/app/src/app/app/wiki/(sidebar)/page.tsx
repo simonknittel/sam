@@ -1,4 +1,4 @@
-import { requireAuthenticationPage } from "@/modules/auth/server";
+import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { Link } from "@/modules/common/components/Link";
 import { SuspenseWithErrorBoundaryTile } from "@/modules/common/components/SuspenseWithErrorBoundaryTile";
 import { formatDate } from "@/modules/common/utils/formatDate";
@@ -16,12 +16,13 @@ import {
   getAccessibleWikiPage,
   WikiPageAccessTier,
 } from "@sam-monorepo/application";
+import { AppId } from "@sam-monorepo/domain";
 import { forbidden } from "next/navigation";
 
 const RECENT_LIMIT = 20;
 
 export default async function Page() {
-  await requireAuthenticationPage("/app/wiki");
+  await authorizeAppPage(AppId.Wiki, "/app/wiki");
 
   return (
     <SuspenseWithErrorBoundaryTile>

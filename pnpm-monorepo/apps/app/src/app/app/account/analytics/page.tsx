@@ -1,6 +1,7 @@
-import { requireAuthenticationPage } from "@/modules/auth/server";
+import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { Tile } from "@/modules/common/components/Tile";
 import { AnalyticsCheckboxLoader } from "@/modules/settings/components/AnalyticsCheckboxLoader";
+import { AppId } from "@sam-monorepo/domain";
 import { type Metadata } from "next";
 import { forbidden } from "next/navigation";
 
@@ -9,7 +10,8 @@ export const metadata: Metadata = {
 };
 
 export default async function Page() {
-  const authentication = await requireAuthenticationPage(
+  const authentication = await authorizeAppPage(
+    AppId.Account,
     "/app/account/analytics",
   );
   if (!(await authentication.authorizePage("analytics", "manage"))) forbidden();

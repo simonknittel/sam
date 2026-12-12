@@ -1,11 +1,11 @@
-import { requireAuthenticationPage } from "@/modules/auth/server";
+import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { Link } from "@/modules/common/components/Link";
 import Note from "@/modules/common/components/Note";
 import { generateMetadataWithTryCatch } from "@/modules/common/utils/generateMetadataWithTryCatch";
 import { cornerstoneImageBrowserItemTypes } from "@/modules/cornerstone-image-browser/utils/config";
 import { log } from "@/modules/logging";
 import { wikiPageLinkHref } from "@/modules/wiki/utils/wikiPageLinks";
-import { WikiPageLinkKey } from "@sam-monorepo/domain";
+import { AppId, WikiPageLinkKey } from "@sam-monorepo/domain";
 import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import * as z from "zod";
@@ -71,7 +71,8 @@ const getItems = async (dataUrl: string) => {
 export default async function Page({
   params,
 }: PageProps<"/app/tools/cornerstone-image-browser/[itemTypePage]">) {
-  await requireAuthenticationPage(
+  await authorizeAppPage(
+    AppId.CornerstoneImageBrowser,
     "/app/tools/cornerstone-image-browser/[itemType]",
   );
 

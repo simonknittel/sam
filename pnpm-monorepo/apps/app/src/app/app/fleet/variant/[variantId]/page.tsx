@@ -1,9 +1,10 @@
-import { requireAuthenticationPage } from "@/modules/auth/server";
+import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { SuspenseWithErrorBoundaryTile } from "@/modules/common/components/SuspenseWithErrorBoundaryTile";
 import { VariantDetailFrame } from "@/modules/fleet/components/VariantDetailFrame";
 import { getVariantDetail } from "@/modules/fleet/queries/variantDetail";
 import { VariantWikiPageContent } from "@/modules/wiki/components/VariantWikiPageContent";
 import { getVariantWikiContext } from "@/modules/wiki/queries/getVariantWikiContext";
+import { AppId } from "@sam-monorepo/domain";
 
 import { type Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -23,7 +24,7 @@ export default async function Page({
   params,
   searchParams,
 }: PageProps<"/app/fleet/variant/[variantId]">) {
-  await requireAuthenticationPage("/app/fleet/variant/[variantId]");
+  await authorizeAppPage(AppId.Fleet, "/app/fleet/variant/[variantId]");
 
   const variantId = (await params).variantId;
   /** Without access to the variant pages, the read answers with a 403 */

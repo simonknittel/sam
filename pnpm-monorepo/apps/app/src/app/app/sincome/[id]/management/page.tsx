@@ -1,4 +1,4 @@
-import { requireAuthenticationPage } from "@/modules/auth/server";
+import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { Button2, Button2Variant } from "@/modules/common/components/Button2";
 import { Link } from "@/modules/common/components/Link";
 import { generateMetadataWithTryCatch } from "@/modules/common/utils/generateMetadataWithTryCatch";
@@ -7,7 +7,7 @@ import { PhaseManagementCompleted } from "@/modules/profit-distribution/componen
 import { PhaseManagementPayout } from "@/modules/profit-distribution/components/PhaseManagementPayout";
 import { PhaseManagementPayoutPreparation } from "@/modules/profit-distribution/components/PhaseManagementPayoutPreparation";
 import { getProfitDistributionCycleById } from "@/modules/profit-distribution/queries/getProfitDistributionCycleById";
-import { CyclePhase } from "@sam-monorepo/domain";
+import { AppId, CyclePhase } from "@sam-monorepo/domain";
 import { notFound } from "next/navigation";
 import { FaChevronLeft } from "react-icons/fa";
 
@@ -27,7 +27,8 @@ export const generateMetadata = generateMetadataWithTryCatch(
 export default async function Page({
   params,
 }: PageProps<"/app/sincome/[id]/management">) {
-  const authentication = await requireAuthenticationPage(
+  const authentication = await authorizeAppPage(
+    AppId.ProfitDistribution,
     "/app/sincome/[id]/management",
   );
   await authentication.authorizePage("profitDistributionCycle", "manage");

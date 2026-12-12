@@ -1,4 +1,4 @@
-import { requireAuthenticationPage } from "@/modules/auth/server";
+import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { SuspenseWithErrorBoundaryTile } from "@/modules/common/components/SuspenseWithErrorBoundaryTile";
 import { Tile } from "@/modules/common/components/Tile";
 import { WikiDashboardPageSetting } from "@/modules/wiki/components/WikiDashboardPageSetting";
@@ -14,7 +14,7 @@ import {
 } from "@/modules/wiki/queries/getWikiSettings";
 import { getManageableWikiPageTargets } from "@/modules/wiki/utils/getWikiPageTargets";
 import { resolveWikiFeaturedPages } from "@/modules/wiki/utils/wikiFeaturedPages";
-import { WikiPageLinkKey } from "@sam-monorepo/domain";
+import { AppId, WikiPageLinkKey } from "@sam-monorepo/domain";
 import { forbidden } from "next/navigation";
 
 export const metadata = {
@@ -22,7 +22,10 @@ export const metadata = {
 };
 
 export default async function Page() {
-  const authentication = await requireAuthenticationPage("/app/wiki/settings");
+  const authentication = await authorizeAppPage(
+    AppId.Wiki,
+    "/app/wiki/settings",
+  );
   await authentication.authorizePage("wiki", "manage");
 
   return (

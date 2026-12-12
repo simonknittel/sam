@@ -1,4 +1,4 @@
-import { requireAuthenticationPage } from "@/modules/auth/server";
+import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { MaxWidthContent } from "@/modules/common/components/layouts/MaxWidthContent";
 import { Link } from "@/modules/common/components/Link";
 import { generateMetadataWithTryCatch } from "@/modules/common/utils/generateMetadataWithTryCatch";
@@ -7,11 +7,13 @@ import { RoleTagIconTile } from "@/modules/roles/components/tags/RoleTagIconTile
 import { UpdateRoleTagForm } from "@/modules/roles/components/tags/UpdateRoleTagForm";
 import { getRoles } from "@/modules/roles/queries/getRoles";
 import { getManagedRoleTag } from "@/modules/roles/queries/getRoleTags";
+import { AppId } from "@sam-monorepo/domain";
 import { notFound } from "next/navigation";
 
 export const generateMetadata = generateMetadataWithTryCatch(
   async (props: PageProps<"/app/iam/tags/[tagId]">) => {
-    const authentication = await requireAuthenticationPage(
+    const authentication = await authorizeAppPage(
+      AppId.Iam,
       "/app/iam/tags/[tagId]",
     );
     await authentication.authorizePage("role", "manage");
@@ -26,7 +28,8 @@ export const generateMetadata = generateMetadataWithTryCatch(
 export default async function Page({
   params,
 }: PageProps<"/app/iam/tags/[tagId]">) {
-  const authentication = await requireAuthenticationPage(
+  const authentication = await authorizeAppPage(
+    AppId.Iam,
     "/app/iam/tags/[tagId]",
   );
   await authentication.authorizePage("role", "manage");

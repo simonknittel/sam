@@ -1,8 +1,9 @@
+import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { SessionsFilters } from "@/modules/auth/components/SessionsFilters";
 import { SessionsTable } from "@/modules/auth/components/SessionsTable";
-import { requireAuthenticationPage } from "@/modules/auth/server";
 import { SidebarLayout } from "@/modules/common/components/layouts/SidebarLayout";
 import { SuspenseWithErrorBoundaryTile } from "@/modules/common/components/SuspenseWithErrorBoundaryTile";
+import { AppId } from "@sam-monorepo/domain";
 import { type Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -12,7 +13,7 @@ export const metadata: Metadata = {
 export default async function Page({
   searchParams,
 }: PageProps<"/app/account/sessions">) {
-  await requireAuthenticationPage("/app/account/sessions");
+  await authorizeAppPage(AppId.Account, "/app/account/sessions");
 
   return (
     <SidebarLayout sidebar={<SessionsFilters />}>

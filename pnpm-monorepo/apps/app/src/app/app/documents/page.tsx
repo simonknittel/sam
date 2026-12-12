@@ -1,12 +1,13 @@
-import { requireAuthenticationPage } from "@/modules/auth/server";
+import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { MaxWidthContent } from "@/modules/common/components/layouts/MaxWidthContent";
 import { Link } from "@/modules/common/components/Link";
 import { Tile } from "@/modules/common/components/Tile";
 import { getDocuments } from "@/modules/documents/utils/queries/getDocuments";
+import { AppId } from "@sam-monorepo/domain";
 import Image from "next/image";
 
 export default async function Page() {
-  await requireAuthenticationPage("/app/documents");
+  await authorizeAppPage(AppId.Documents, "/app/documents");
 
   const categoriesWithAuthorizedDocuments = await getDocuments();
 

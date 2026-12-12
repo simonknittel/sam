@@ -1,8 +1,9 @@
-import { requireAuthenticationPage } from "@/modules/auth/server";
+import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { SuspenseWithErrorBoundaryTile } from "@/modules/common/components/SuspenseWithErrorBoundaryTile";
 import { generateMetadataWithTryCatch } from "@/modules/common/utils/generateMetadataWithTryCatch";
 import { ParticipantsTab } from "@/modules/events/components/ParticipantsTab";
 import { getEventById } from "@/modules/events/queries/getEventById";
+import { AppId } from "@sam-monorepo/domain";
 import { notFound } from "next/navigation";
 
 export const generateMetadata = generateMetadataWithTryCatch(
@@ -20,8 +21,7 @@ export default async function Page({
   params,
   searchParams,
 }: PageProps<"/app/events/[id]/participants">) {
-  const authentication = await requireAuthenticationPage("/app/events/[id]");
-  await authentication.authorizePage("event", "read");
+  await authorizeAppPage(AppId.Events, "/app/events/[id]");
 
   const eventId = (await params).id;
   const event = await getEventById(eventId);

@@ -1,4 +1,4 @@
-import { requireAuthenticationPage } from "@/modules/auth/server";
+import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { CalendarTile } from "@/modules/calendar/components/CalendarTile";
 import { CalendarTileSkeleton } from "@/modules/calendar/components/CalendarTileSkeleton";
 import { ProfileTile } from "@/modules/citizen/components/ProfileTile";
@@ -11,11 +11,15 @@ import { SpynetSearchTile } from "@/modules/spynet/components/SpynetSearchTile/S
 import { TasksDashboardTile } from "@/modules/tasks/components/DashboardTile";
 import { NewTasksDashboardTile } from "@/modules/tasks/components/NewTasksDashboardTile";
 import { WikiDashboardPageTile } from "@/modules/wiki/components/WikiDashboardPageTile";
+import { AppId } from "@sam-monorepo/domain";
 import { forbidden } from "next/navigation";
 import { Suspense } from "react";
 
 export default async function Page() {
-  const authentication = await requireAuthenticationPage("/app/dashboard");
+  const authentication = await authorizeAppPage(
+    AppId.Dashboard,
+    "/app/dashboard",
+  );
   if (!authentication.session.entity) forbidden();
 
   const [canCitizenRead, canOrgRead, canTaskRead] = await Promise.all([

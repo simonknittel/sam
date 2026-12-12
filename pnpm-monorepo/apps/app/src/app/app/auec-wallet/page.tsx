@@ -1,23 +1,18 @@
-import { getRequestActor } from "@/modules/application";
 import { isRemoteControlProgramTurnedOff } from "@/modules/application/isRemoteControlProgramTurnedOff";
+import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { AuecWalletGuide } from "@/modules/auec-wallet/components/AuecWalletGuide";
 import { BundleLoader } from "@/modules/auec-wallet/components/BundleLoader";
-import { requireAuthenticationPage } from "@/modules/auth/server";
 import Note from "@/modules/common/components/Note";
 import { SuspenseWithErrorBoundaryTile } from "@/modules/common/components/SuspenseWithErrorBoundaryTile";
-import { canUseRemoteControlProgram } from "@sam-monorepo/application";
-import { forbidden } from "next/navigation";
+import { AppId } from "@sam-monorepo/domain";
 
+/**
+ * The access rule of the app is the Remote Control Program (decision 24 of
+ * `docs/architecture/remote-control-program/README.md`). It also refuses an admin who
+ * assumes the user.
+ */
 export default async function Page() {
-  await requireAuthenticationPage("/app/auec-wallet");
-
-  /**
-   * The aUEC Wallet is a consumer app of the Remote Control Program without a
-   * permission of its own (decision 24 of
-   * `docs/architecture/remote-control-program/README.md`). The check also refuses an
-   * admin who assumes the user.
-   */
-  if (!canUseRemoteControlProgram(await getRequestActor())) forbidden();
+  await authorizeAppPage(AppId.AuecWallet, "/app/auec-wallet");
 
   return (
     <>

@@ -1,4 +1,4 @@
-import { requireAuthenticationPage } from "@/modules/auth/server";
+import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { SuspenseWithErrorBoundaryTile } from "@/modules/common/components/SuspenseWithErrorBoundaryTile";
 import { VariantDetailFrame } from "@/modules/fleet/components/VariantDetailFrame";
 import { getVariantDetail } from "@/modules/fleet/queries/variantDetail";
@@ -9,6 +9,7 @@ import {
   WikiPageAccessTier,
 } from "@sam-monorepo/application";
 import {
+  AppId,
   getVariantWikiBasePath,
   getVariantWikiRootPath,
 } from "@sam-monorepo/domain";
@@ -41,7 +42,8 @@ export const generateMetadata = async (
 export default async function Page(
   props: PageProps<"/app/fleet/variant/[variantId]/wiki/[pageId]/[[...slug]]">,
 ) {
-  await requireAuthenticationPage(
+  await authorizeAppPage(
+    AppId.Fleet,
     "/app/fleet/variant/[variantId]/wiki/[pageId]/[[...slug]]",
   );
 

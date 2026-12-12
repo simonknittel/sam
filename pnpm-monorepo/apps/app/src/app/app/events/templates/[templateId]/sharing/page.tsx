@@ -1,10 +1,11 @@
-import { requireAuthenticationPage } from "@/modules/auth/server";
+import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { SuspenseWithErrorBoundaryTile } from "@/modules/common/components/SuspenseWithErrorBoundaryTile";
 import { Tile } from "@/modules/common/components/Tile";
 import { EventTemplateRoleAccessEditor } from "@/modules/event-templates/components/EventTemplateRoleAccessEditor";
 import { TransferEventTemplateOwnership } from "@/modules/event-templates/components/TransferEventTemplateOwnership";
 import { getEventTemplateById } from "@/modules/event-templates/queries/getEventTemplateById";
 import { getVisibleRoles } from "@/modules/roles/utils/getRoles";
+import { AppId } from "@sam-monorepo/domain";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
@@ -15,7 +16,10 @@ export const metadata: Metadata = {
 export default async function Page({
   params,
 }: PageProps<"/app/events/templates/[templateId]/sharing">) {
-  await requireAuthenticationPage("/app/events/templates/[templateId]/sharing");
+  await authorizeAppPage(
+    AppId.Events,
+    "/app/events/templates/[templateId]/sharing",
+  );
   const { templateId } = await params;
 
   return (

@@ -1,8 +1,9 @@
-import { requireAuthenticationPage } from "@/modules/auth/server";
+import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { getCitizenById } from "@/modules/citizen/queries/getCitizenById";
 import { SuspenseWithErrorBoundaryTile } from "@/modules/common/components/SuspenseWithErrorBoundaryTile";
 import { generateMetadataWithTryCatch } from "@/modules/common/utils/generateMetadataWithTryCatch";
 import { SilcTransactions } from "@/modules/silc/components/SilcTransactions";
+import { AppId } from "@sam-monorepo/domain";
 import { forbidden, notFound } from "next/navigation";
 
 export const generateMetadata = generateMetadataWithTryCatch(
@@ -19,7 +20,8 @@ export const generateMetadata = generateMetadataWithTryCatch(
 export default async function Page({
   params,
 }: PageProps<"/app/spynet/citizen/[id]/silc">) {
-  const authentication = await requireAuthenticationPage(
+  const authentication = await authorizeAppPage(
+    AppId.Spynet,
     "/app/spynet/citizen/[id]/silc",
   );
   if (!authentication.session.entity) forbidden();

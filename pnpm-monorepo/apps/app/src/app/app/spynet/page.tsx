@@ -1,11 +1,12 @@
-import { requireAuthenticationPage } from "@/modules/auth/server";
+import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { CreateCitizenButton } from "@/modules/citizen/components/CreateCitizenButton";
 import { MaxWidthContent } from "@/modules/common/components/layouts/MaxWidthContent";
 import { CreateOrganizationButton } from "@/modules/spynet/components/CreateOrganization/CreateOrganizationButton";
 import { SpynetSearchTile } from "@/modules/spynet/components/SpynetSearchTile/SpynetSearchTile";
+import { AppId } from "@sam-monorepo/domain";
 
 export default async function Page() {
-  const authentication = await requireAuthenticationPage("/app/spynet");
+  const authentication = await authorizeAppPage(AppId.Spynet, "/app/spynet");
 
   const [citizenRead, organizationRead, citizenCreate, organisationCreate] =
     await Promise.all([

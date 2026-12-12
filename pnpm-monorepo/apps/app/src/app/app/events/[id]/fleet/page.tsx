@@ -1,8 +1,9 @@
-import { requireAuthenticationPage } from "@/modules/auth/server";
+import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { SuspenseWithErrorBoundaryTile } from "@/modules/common/components/SuspenseWithErrorBoundaryTile";
 import { generateMetadataWithTryCatch } from "@/modules/common/utils/generateMetadataWithTryCatch";
 import { FleetTab } from "@/modules/events/components/FleetTab";
 import { getEventById } from "@/modules/events/queries/getEventById";
+import { AppId } from "@sam-monorepo/domain";
 import { notFound } from "next/navigation";
 
 export const generateMetadata = generateMetadataWithTryCatch(
@@ -19,8 +20,10 @@ export const generateMetadata = generateMetadataWithTryCatch(
 export default async function Page({
   params,
 }: PageProps<"/app/events/[id]/fleet">) {
-  const authentication = await requireAuthenticationPage("/app/events/[id]");
-  await authentication.authorizePage("event", "read");
+  const authentication = await authorizeAppPage(
+    AppId.Events,
+    "/app/events/[id]",
+  );
   await authentication.authorizePage("orgFleet", "read");
 
   const eventId = (await params).id;

@@ -1,4 +1,4 @@
-import { requireAuthenticationPage } from "@/modules/auth/server";
+import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { SuspenseWithErrorBoundaryTile } from "@/modules/common/components/SuspenseWithErrorBoundaryTile";
 import { toTemplateContainer } from "@/modules/events/utils/eventContainer";
 import { WikiSnapshotsTable } from "@/modules/wiki/components/WikiSnapshotsTable";
@@ -11,6 +11,7 @@ import {
   getAccessibleWikiPage,
   WikiPageAccessTier,
 } from "@sam-monorepo/application";
+import { AppId } from "@sam-monorepo/domain";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
@@ -39,7 +40,8 @@ export const generateMetadata = async (
 export default async function Page(
   props: PageProps<"/app/events/templates/[templateId]/briefing/[pageId]/snapshots">,
 ) {
-  await requireAuthenticationPage(
+  await authorizeAppPage(
+    AppId.Events,
     "/app/events/templates/[templateId]/briefing/[pageId]/snapshots",
   );
 

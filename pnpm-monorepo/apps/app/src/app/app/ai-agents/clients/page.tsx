@@ -1,8 +1,9 @@
-import { requireAuthenticationPage } from "@/modules/auth/server";
+import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { isAdminModeActive } from "@/modules/auth/utils/isAdminModeActive";
 import { SuspenseWithErrorBoundaryTile } from "@/modules/common/components/SuspenseWithErrorBoundaryTile";
 import { ConnectedClientsTile } from "@/modules/mcp-settings/components/ConnectedClientsTile";
 import { McpServerDisabledNote } from "@/modules/mcp-settings/components/McpServerDisabledNote";
+import { AppId } from "@sam-monorepo/domain";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -10,10 +11,10 @@ export const metadata: Metadata = {
 };
 
 export default async function Page() {
-  const { session, authorizePage } = await requireAuthenticationPage(
+  const { session } = await authorizeAppPage(
+    AppId.AiAgents,
     "/app/ai-agents/clients",
   );
-  await authorizePage("mcp", "use");
 
   return (
     <div className="flex flex-col gap-4">

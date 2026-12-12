@@ -1,12 +1,12 @@
-import { requireAuthenticationPage } from "@/modules/auth/server";
+import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { SidebarLayout } from "@/modules/common/components/layouts/SidebarLayout";
 import { SuspenseWithErrorBoundaryTile } from "@/modules/common/components/SuspenseWithErrorBoundaryTile";
 import { EventFilters } from "@/modules/events/components/EventFilters";
 import { EventsTile } from "@/modules/events/components/EventsTile";
+import { AppId } from "@sam-monorepo/domain";
 
 export default async function Page({ searchParams }: PageProps<"/app/events">) {
-  const authentication = await requireAuthenticationPage("/app/events");
-  await authentication.authorizePage("event", "read");
+  await authorizeAppPage(AppId.Events, "/app/events");
 
   return (
     <SidebarLayout

@@ -1,4 +1,4 @@
-import { requireAuthenticationPage } from "@/modules/auth/server";
+import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { SuspenseWithErrorBoundaryTile } from "@/modules/common/components/SuspenseWithErrorBoundaryTile";
 import { VariantWikiBacklinks } from "@/modules/fleet/components/VariantWikiBacklinks";
 import { WikiPageContent } from "@/modules/wiki/components/WikiPageContent";
@@ -8,6 +8,7 @@ import {
   getAccessibleWikiPage,
   WikiPageAccessTier,
 } from "@sam-monorepo/application";
+import { AppId } from "@sam-monorepo/domain";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 
@@ -37,7 +38,7 @@ export const generateMetadata = async (
 export default async function Page(
   props: PageProps<"/app/wiki/[pageId]/[[...slug]]">,
 ) {
-  await requireAuthenticationPage("/app/wiki");
+  await authorizeAppPage(AppId.Wiki, "/app/wiki");
 
   const result = await getVisiblePage(props.params);
   if (!result) notFound();

@@ -1,4 +1,4 @@
-import { requireAuthenticationPage } from "@/modules/auth/server";
+import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { DeleteFlowButton } from "@/modules/career/components/DeleteFlowButton";
 import { FlowRoleAccessEditor } from "@/modules/career/components/FlowRoleAccessEditor";
 import { RenameFlowForm } from "@/modules/career/components/RenameFlowForm";
@@ -10,6 +10,7 @@ import { Tile, TileVariant } from "@/modules/common/components/Tile";
 import { formatDate } from "@/modules/common/utils/formatDate";
 import { generateMetadataWithTryCatch } from "@/modules/common/utils/generateMetadataWithTryCatch";
 import { getVisibleRoles } from "@/modules/roles/utils/getRoles";
+import { AppId } from "@sam-monorepo/domain";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 
@@ -28,7 +29,8 @@ export default async function Page({
 }: PageProps<"/app/career/settings/[flowId]">) {
   const { flowId } = await params;
 
-  const authentication = await requireAuthenticationPage(
+  const authentication = await authorizeAppPage(
+    AppId.Career,
     "/app/career/settings/[flowId]",
   );
   await authentication.authorizePage("career", "manage");

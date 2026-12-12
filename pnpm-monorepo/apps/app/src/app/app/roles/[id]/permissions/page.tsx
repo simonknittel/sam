@@ -1,9 +1,10 @@
-import { requireAuthenticationPage } from "@/modules/auth/server";
+import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { PermissionsTab } from "@/modules/roles/components/PermissionsTab";
 import { getRoleById } from "@/modules/roles/queries/getRoleById";
 import { getRoles } from "@/modules/roles/queries/getRoles";
 import { getAllClassificationLevels } from "@/modules/spynet/queries/getAllClassificationLevels";
 import { getAllNoteTypes } from "@/modules/spynet/queries/getAllNoteTypes";
+import { AppId } from "@sam-monorepo/domain";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
@@ -14,7 +15,8 @@ export const metadata: Metadata = {
 export default async function Page({
   params,
 }: PageProps<"/app/roles/[id]/permissions">) {
-  const authentication = await requireAuthenticationPage(
+  const authentication = await authorizeAppPage(
+    AppId.Iam,
     "/app/roles/[id]/permissions",
   );
   await authentication.authorizePage("role", "manage");

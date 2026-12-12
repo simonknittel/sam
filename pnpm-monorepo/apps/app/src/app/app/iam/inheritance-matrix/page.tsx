@@ -1,6 +1,7 @@
-import { requireAuthenticationPage } from "@/modules/auth/server";
+import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { SuspenseWithErrorBoundaryTile } from "@/modules/common/components/SuspenseWithErrorBoundaryTile";
 import { InheritanceMatrix } from "@/modules/roles/components/InheritanceMatrix";
+import { AppId } from "@sam-monorepo/domain";
 import { type Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -8,7 +9,8 @@ export const metadata: Metadata = {
 };
 
 export default async function Page() {
-  const authentication = await requireAuthenticationPage(
+  const authentication = await authorizeAppPage(
+    AppId.Iam,
     "/app/iam/inheritance-matrix",
   );
   await authentication.authorizePage("role", "manage");

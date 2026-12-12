@@ -1,5 +1,5 @@
 import { env } from "@/env";
-import { requireAuthenticationPage } from "@/modules/auth/server";
+import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { SidebarLayout } from "@/modules/common/components/layouts/SidebarLayout";
 import { TableOfContents } from "@/modules/common/components/layouts/SidebarLayout/TableOfContents";
 import Note from "@/modules/common/components/Note";
@@ -21,7 +21,11 @@ import { isEventUpdatable } from "@/modules/events/utils/isEventUpdatable";
 import { SETTINGS_SECTIONS } from "@/modules/events/utils/settingsSections";
 import type { EventDetails } from "@sam-monorepo/application";
 import { EventSource } from "@sam-monorepo/database/client";
-import { instantToWallTime, ORGANIZATION_TIMEZONE } from "@sam-monorepo/domain";
+import {
+  AppId,
+  instantToWallTime,
+  ORGANIZATION_TIMEZONE,
+} from "@sam-monorepo/domain";
 import { forbidden, notFound } from "next/navigation";
 import { Suspense } from "react";
 import { FaListUl } from "react-icons/fa";
@@ -40,10 +44,10 @@ export const generateMetadata = generateMetadataWithTryCatch(
 export default async function Page({
   params,
 }: PageProps<"/app/events/[id]/settings">) {
-  const authentication = await requireAuthenticationPage(
+  const authentication = await authorizeAppPage(
+    AppId.Events,
     "/app/events/[id]/settings",
   );
-  await authentication.authorizePage("event", "read");
 
   const eventId = (await params).id;
   const event = await getEventById(eventId);

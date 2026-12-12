@@ -706,10 +706,13 @@ export const INTEGRATED_APPS: readonly IntegratedAppDefinition[] = [
     description: "Übersicht und Verwaltung von Citizen und Organisations",
     tags: [AppTag.Security],
     featured: true,
+    /** Each permission opens at least one page or the create buttons */
     access: {
       permissionStrings: [
         "citizen;read",
         "organization;read",
+        "citizen;create",
+        "organization;create",
         "spynetActivity;read",
         "noteType;manage",
         "classificationLevel;manage",

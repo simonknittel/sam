@@ -1,16 +1,16 @@
-import { requireAuthenticationPage } from "@/modules/auth/server";
+import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { Day } from "@/modules/changelog/components/Day";
 import { DayItem } from "@/modules/changelog/components/DayItem";
 import { Navigation } from "@/modules/changelog/components/Navigation";
 import { getChangelogEntriesByQuarter } from "@/modules/changelog/queries/getChangelogEntriesByQuarter";
 import { getNewIds } from "@/modules/read-markers/queries/getNewIds";
-import { ReadMarkerSubject } from "@sam-monorepo/domain";
+import { AppId, ReadMarkerSubject } from "@sam-monorepo/domain";
 import { notFound } from "next/navigation";
 
 export default async function Page({
   params,
 }: PageProps<"/app/changelog/[quarter]">) {
-  await requireAuthenticationPage("/app/changelog/[quarter]");
+  await authorizeAppPage(AppId.Changelog, "/app/changelog/[quarter]");
 
   const { quarter } = await params;
 

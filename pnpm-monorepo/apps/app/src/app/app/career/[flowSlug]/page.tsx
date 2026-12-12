@@ -1,4 +1,4 @@
-import { requireAuthenticationPage } from "@/modules/auth/server";
+import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { Flow } from "@/modules/career/components/Flow";
 import type { AdditionalDataType } from "@/modules/career/nodes/RoleCitizens/client/additionalDataType";
 import { getFlowContext } from "@/modules/career/queries/getFlowContext";
@@ -12,6 +12,7 @@ import {
   getMyAssignedRolesWithInheritance,
   getVisibleRoles,
 } from "@/modules/roles/utils/getRoles";
+import { AppId } from "@sam-monorepo/domain";
 import { cookies } from "next/headers";
 import { forbidden, notFound } from "next/navigation";
 
@@ -34,7 +35,7 @@ export default async function Page({
   const { flowSlug } = await params;
   const requestPath = `/app/career/${flowSlug}`;
 
-  const authentication = await requireAuthenticationPage(requestPath);
+  const authentication = await authorizeAppPage(AppId.Career, requestPath);
 
   const context = await getFlowContext();
   const flowMetadata = context?.flowsBySlug.get(flowSlug);

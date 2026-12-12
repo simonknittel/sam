@@ -1,4 +1,4 @@
-import { requireAuthenticationPage } from "@/modules/auth/server";
+import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { InboxAutoOpenSetting } from "@/modules/notifications/components/InboxAutoOpenSetting";
 import { NotificationSettings } from "@/modules/notifications/components/NotificationSettings";
 import { WebPushBrowserProvider } from "@/modules/notifications/components/WebPushBrowserProvider";
@@ -7,6 +7,7 @@ import { WebPushSubscriptionsTable } from "@/modules/notifications/components/We
 import { getMyNotificationSettings } from "@/modules/notifications/utils/queries/getMyNotificationSettings";
 import { getMyWebPushSubscriptions } from "@/modules/notifications/utils/queries/getMyWebPushSubscriptions";
 import { isMyInboxAutoOpenEnabled } from "@/modules/notifications/utils/queries/isMyInboxAutoOpenEnabled";
+import { AppId } from "@sam-monorepo/domain";
 import { type Metadata } from "next";
 import { notFound } from "next/navigation";
 
@@ -15,7 +16,8 @@ export const metadata: Metadata = {
 };
 
 export default async function Page() {
-  const authentication = await requireAuthenticationPage(
+  const authentication = await authorizeAppPage(
+    AppId.Account,
     "/app/account/notifications",
   );
   if (!authentication.session.entity) notFound();

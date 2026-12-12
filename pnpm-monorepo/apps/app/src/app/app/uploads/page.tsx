@@ -1,9 +1,10 @@
-import { requireAuthenticationPage } from "@/modules/auth/server";
+import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { SuspenseWithErrorBoundaryTile } from "@/modules/common/components/SuspenseWithErrorBoundaryTile";
 import { SidebarLayout } from "@/modules/common/components/layouts/SidebarLayout";
 import { UploadsFilters } from "@/modules/uploads/components/UploadsFilters";
 import { UploadsTable } from "@/modules/uploads/components/UploadsTable";
 import { getUploadAuthors } from "@/modules/uploads/queries/getUploadAuthors";
+import { AppId } from "@sam-monorepo/domain";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -18,7 +19,7 @@ export const metadata: Metadata = {
 export default async function Page({
   searchParams,
 }: PageProps<"/app/uploads">) {
-  const authentication = await requireAuthenticationPage("/app/uploads");
+  const authentication = await authorizeAppPage(AppId.Uploads, "/app/uploads");
 
   const canManage = await authentication.authorize("upload", "manage");
   const authors = canManage ? await getUploadAuthors() : [];

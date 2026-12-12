@@ -1,10 +1,11 @@
-import { requireAuthenticationPage } from "@/modules/auth/server";
+import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { ImageUpload } from "@/modules/common/components/ImageUpload";
 import { SuspenseWithErrorBoundaryTile } from "@/modules/common/components/SuspenseWithErrorBoundaryTile";
 import { generateMetadataWithTryCatch } from "@/modules/common/utils/generateMetadataWithTryCatch";
 import { EditableManufacturerName } from "@/modules/fleet/components/EditableManufacturerName";
 import { SeriesTile } from "@/modules/fleet/components/SeriesTile";
 import { getManufacturerById } from "@/modules/fleet/queries/getManufacturerById";
+import { AppId } from "@sam-monorepo/domain";
 import clsx from "clsx";
 import { notFound } from "next/navigation";
 
@@ -26,7 +27,8 @@ export const generateMetadata = generateMetadataWithTryCatch(
 export default async function Page(
   props: PageProps<"/app/fleet/settings/manufacturer/[manufacturerId]">,
 ) {
-  const authentication = await requireAuthenticationPage(
+  const authentication = await authorizeAppPage(
+    AppId.Fleet,
     "/app/fleet/settings/manufacturer/[manufacturerId]",
   );
   await authentication.authorizePage(

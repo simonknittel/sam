@@ -1,6 +1,7 @@
-import { requireAuthenticationPage } from "@/modules/auth/server";
+import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { getMyReadableFlows } from "@/modules/career/queries/getMyReadableFlows";
 import { log } from "@/modules/logging";
+import { AppId } from "@sam-monorepo/domain";
 import { forbidden, redirect } from "next/navigation";
 
 /**
@@ -8,7 +9,7 @@ import { forbidden, redirect } from "next/navigation";
  * while no flow exists, because `career;manage` gives read on each flow.
  */
 export default async function Page() {
-  const authentication = await requireAuthenticationPage("/app/career");
+  const authentication = await authorizeAppPage(AppId.Career, "/app/career");
 
   const flows = await getMyReadableFlows();
   const firstReadableFlow = flows[0];

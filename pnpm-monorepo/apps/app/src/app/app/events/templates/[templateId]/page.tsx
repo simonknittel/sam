@@ -1,4 +1,4 @@
-import { requireAuthenticationPage } from "@/modules/auth/server";
+import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { CitizenLink } from "@/modules/common/components/CitizenLink";
 import { SidebarLayout } from "@/modules/common/components/layouts/SidebarLayout";
 import { TableOfContents } from "@/modules/common/components/layouts/SidebarLayout/TableOfContents";
@@ -15,6 +15,7 @@ import { RestoreEventTemplateButton } from "@/modules/event-templates/components
 import { UseEventTemplateButton } from "@/modules/event-templates/components/UseEventTemplateButton";
 import { getEventTemplateById } from "@/modules/event-templates/queries/getEventTemplateById";
 import { SETTINGS_SECTIONS } from "@/modules/events/utils/settingsSections";
+import { AppId } from "@sam-monorepo/domain";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { FaListUl } from "react-icons/fa";
@@ -32,7 +33,7 @@ export const generateMetadata = generateMetadataWithTryCatch(
 export default async function Page({
   params,
 }: PageProps<"/app/events/templates/[templateId]">) {
-  await requireAuthenticationPage("/app/events/templates/[templateId]");
+  await authorizeAppPage(AppId.Events, "/app/events/templates/[templateId]");
   const { templateId } = await params;
 
   return (
@@ -47,7 +48,10 @@ interface DetailsProps {
 }
 
 const EventTemplateDetails = async ({ templateId }: DetailsProps) => {
-  const authentication = await requireAuthenticationPage();
+  const authentication = await authorizeAppPage(
+    AppId.Events,
+    "/app/events/templates/[templateId]",
+  );
   const [context, canCreate] = await Promise.all([
     getEventTemplateById(templateId),
     authentication.authorize("event", "create"),

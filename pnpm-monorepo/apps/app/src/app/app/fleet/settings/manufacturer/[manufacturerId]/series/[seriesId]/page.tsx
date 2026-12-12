@@ -1,9 +1,10 @@
-import { requireAuthenticationPage } from "@/modules/auth/server";
+import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { SuspenseWithErrorBoundaryTile } from "@/modules/common/components/SuspenseWithErrorBoundaryTile";
 import { generateMetadataWithTryCatch } from "@/modules/common/utils/generateMetadataWithTryCatch";
 import { EditableSeriesName } from "@/modules/fleet/components/EditableSeriesName";
 import { VariantsTile } from "@/modules/fleet/components/VariantsTile";
 import { getSeriesAndManufacturerById } from "@/modules/fleet/queries/getSeriesAndManufacturerById";
+import { AppId } from "@sam-monorepo/domain";
 import { notFound } from "next/navigation";
 
 export const generateMetadata = generateMetadataWithTryCatch(
@@ -27,7 +28,8 @@ export const generateMetadata = generateMetadataWithTryCatch(
 export default async function Page(
   props: PageProps<"/app/fleet/settings/manufacturer/[manufacturerId]/series/[seriesId]">,
 ) {
-  const authentication = await requireAuthenticationPage(
+  const authentication = await authorizeAppPage(
+    AppId.Fleet,
     "/app/fleet/settings/manufacturer/[manufacturerId]/series/[seriesId]",
   );
   await authentication.authorizePage(

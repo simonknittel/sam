@@ -1,4 +1,4 @@
-import { requireAuthenticationPage } from "@/modules/auth/server";
+import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { SidebarLayout } from "@/modules/common/components/layouts/SidebarLayout";
 import { ScrollToTopOnNavigation } from "@/modules/common/components/ScrollToTopOnNavigation";
 import { toTemplateContainer } from "@/modules/events/utils/eventContainer";
@@ -10,6 +10,7 @@ import {
   hasReadableEventWikiRoot,
 } from "@/modules/wiki/queries/getEventWikiContext";
 import { createEventWikiHrefMode } from "@/modules/wiki/utils/wikiPageHref";
+import { AppId } from "@sam-monorepo/domain";
 import { notFound } from "next/navigation";
 import { FaSitemap } from "react-icons/fa";
 
@@ -17,7 +18,8 @@ export default async function Layout({
   children,
   params,
 }: LayoutProps<"/app/events/templates/[templateId]/briefing">) {
-  await requireAuthenticationPage(
+  await authorizeAppPage(
+    AppId.Events,
     "/app/events/templates/[templateId]/briefing",
   );
 

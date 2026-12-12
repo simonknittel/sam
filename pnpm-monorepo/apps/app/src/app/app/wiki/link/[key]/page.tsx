@@ -1,6 +1,7 @@
-import { requireAuthenticationPage } from "@/modules/auth/server";
+import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { getWikiPageLinkTarget } from "@/modules/wiki/queries/getWikiSettings";
 import { isWikiPageLinkKey } from "@/modules/wiki/utils/wikiPageLinks";
+import { AppId } from "@sam-monorepo/domain";
 import { notFound, redirect } from "next/navigation";
 
 /**
@@ -10,7 +11,7 @@ import { notFound, redirect } from "next/navigation";
 export default async function Page({
   params,
 }: PageProps<"/app/wiki/link/[key]">) {
-  await requireAuthenticationPage("/app/wiki/link/[key]");
+  await authorizeAppPage(AppId.Wiki, "/app/wiki/link/[key]");
 
   const { key } = await params;
   if (!isWikiPageLinkKey(key)) notFound();

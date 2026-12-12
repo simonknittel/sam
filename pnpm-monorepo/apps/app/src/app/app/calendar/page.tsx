@@ -1,10 +1,11 @@
-import { requireAuthenticationPage } from "@/modules/auth/server";
+import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { CalendarDayList } from "@/modules/calendar/components/CalendarDayList";
 import { CalendarFilters } from "@/modules/calendar/components/CalendarFilters";
 import { getMyCalendarEntryTypeSettings } from "@/modules/calendar/queries/getMyCalendarEntryTypeSettings";
 import { loadCalendarPage } from "@/modules/calendar/utils/calendarRange";
 import { SidebarLayout } from "@/modules/common/components/layouts/SidebarLayout";
 import { SuspenseWithErrorBoundaryTile } from "@/modules/common/components/SuspenseWithErrorBoundaryTile";
+import { AppId } from "@sam-monorepo/domain";
 
 /**
  * Deliberately no `authorizePage`: each entry type keeps the read rule of its
@@ -13,7 +14,10 @@ import { SuspenseWithErrorBoundaryTile } from "@/modules/common/components/Suspe
 export default async function Page({
   searchParams,
 }: PageProps<"/app/calendar">) {
-  const authentication = await requireAuthenticationPage("/app/calendar");
+  const authentication = await authorizeAppPage(
+    AppId.Calendar,
+    "/app/calendar",
+  );
 
   const [settings, page] = await Promise.all([
     getMyCalendarEntryTypeSettings(),

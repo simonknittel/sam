@@ -1,5 +1,6 @@
-import { requireAuthenticationPage } from "@/modules/auth/server";
+import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { SeasonalThemeSettings } from "@/modules/seasonal-events/components/SeasonalThemeSettings";
+import { AppId } from "@sam-monorepo/domain";
 import { type Metadata } from "next";
 import { notFound } from "next/navigation";
 
@@ -8,7 +9,8 @@ export const metadata: Metadata = {
 };
 
 export default async function Page() {
-  const authentication = await requireAuthenticationPage(
+  const authentication = await authorizeAppPage(
+    AppId.Account,
     "/app/account/appearance",
   );
   if (!authentication.session.entity) notFound();

@@ -1,9 +1,10 @@
-import { requireAuthenticationPage } from "@/modules/auth/server";
+import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { getCitizenById } from "@/modules/citizen/queries/getCitizenById";
 import { SuspenseWithErrorBoundaryTile } from "@/modules/common/components/SuspenseWithErrorBoundaryTile";
 import { generateMetadataWithTryCatch } from "@/modules/common/utils/generateMetadataWithTryCatch";
 import { EntriesOfCitizenTable } from "@/modules/penalty-points/components/EntriesOfCitizenTable";
 import { PenaltyPointsFilters } from "@/modules/penalty-points/components/PenaltyPointsFilters";
+import { AppId } from "@sam-monorepo/domain";
 import { forbidden, notFound } from "next/navigation";
 
 export const generateMetadata = generateMetadataWithTryCatch(
@@ -21,7 +22,8 @@ export default async function Page({
   params,
   searchParams,
 }: PageProps<"/app/spynet/citizen/[id]/penalty-points">) {
-  const authentication = await requireAuthenticationPage(
+  const authentication = await authorizeAppPage(
+    AppId.Spynet,
     "/app/spynet/citizen/[id]/penalty-points",
   );
   if (!authentication.session.entity) forbidden();

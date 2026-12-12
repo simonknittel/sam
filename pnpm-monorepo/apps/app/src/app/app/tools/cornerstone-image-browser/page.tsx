@@ -1,12 +1,16 @@
-import { requireAuthenticationPage } from "@/modules/auth/server";
+import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { MaxWidthContent } from "@/modules/common/components/layouts/MaxWidthContent";
 import { Link } from "@/modules/common/components/Link";
 import { RichText } from "@/modules/common/components/RichText";
 import { Tile } from "@/modules/common/components/Tile";
 import { cornerstoneImageBrowserItemTypes } from "@/modules/cornerstone-image-browser/utils/config";
+import { AppId } from "@sam-monorepo/domain";
 
 export default async function Page() {
-  await requireAuthenticationPage("/app/tools/cornerstone-image-browser");
+  await authorizeAppPage(
+    AppId.CornerstoneImageBrowser,
+    "/app/tools/cornerstone-image-browser",
+  );
 
   return (
     <MaxWidthContent maxWidth="prose">

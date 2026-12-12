@@ -1,8 +1,9 @@
-import { requireAuthenticationPage } from "@/modules/auth/server";
+import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { SuspenseWithErrorBoundaryTile } from "@/modules/common/components/SuspenseWithErrorBoundaryTile";
 import { toEventContainer } from "@/modules/events/utils/eventContainer";
 import { WikiTrashTable } from "@/modules/wiki/components/WikiTrashTable";
 import { getEventWikiContext } from "@/modules/wiki/queries/getEventWikiContext";
+import { AppId } from "@sam-monorepo/domain";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
@@ -17,7 +18,7 @@ export default async function Page({
   params,
   searchParams,
 }: PageProps<"/app/events/[id]/briefing/trash">) {
-  await requireAuthenticationPage("/app/events/[id]/briefing/trash");
+  await authorizeAppPage(AppId.Events, "/app/events/[id]/briefing/trash");
 
   const { id } = await params;
   const context = await getEventWikiContext(toEventContainer(id));

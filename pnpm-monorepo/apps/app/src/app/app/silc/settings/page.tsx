@@ -1,10 +1,11 @@
-import { requireAuthenticationPage } from "@/modules/auth/server";
+import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { SuspenseWithErrorBoundaryTile } from "@/modules/common/components/SuspenseWithErrorBoundaryTile";
 import { Tile } from "@/modules/common/components/Tile";
 import { AuecConversionRateSetting } from "@/modules/silc/components/AuecConversionRateSetting";
 import { ExpireAllSilc } from "@/modules/silc/components/ExpireAllSilc";
 import { RefreshSilcBalances } from "@/modules/silc/components/RefreshSilcBalances";
 import { RoleSalaries } from "@/modules/silc/components/RoleSalaries";
+import { AppId } from "@sam-monorepo/domain";
 import { type Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -12,7 +13,10 @@ export const metadata: Metadata = {
 };
 
 export default async function Page() {
-  const authentication = await requireAuthenticationPage("/app/silc/settings");
+  const authentication = await authorizeAppPage(
+    AppId.Silc,
+    "/app/silc/settings",
+  );
   await authentication.authorizePage("silcSetting", "manage");
 
   const [silcBalanceOfOtherCitizenRead, silcBalanceOfOtherCitizenManage] =
