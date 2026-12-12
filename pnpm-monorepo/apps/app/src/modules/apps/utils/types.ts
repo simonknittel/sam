@@ -1,78 +1,272 @@
+import type { Page } from "@/modules/common/components/layouts/DefaultLayout/Navigation";
 import type { EmbedAuthentication } from "@/modules/embed-authentication/utils/types";
+import type { Actor } from "@sam-monorepo/application";
+import type { AppId, ReadMarkerSubject } from "@sam-monorepo/domain";
 import type { StaticImageData } from "next/image";
-import type { ReactElement } from "react";
+import type { ComponentType, ReactElement, ReactNode } from "react";
 
-interface BaseApp {
-  name: string;
-  description: string;
-  imageSrc?: StaticImageData;
-  tags?: string[];
+export enum AppTag {
+  Economics = "economics",
+  Fun = "fun",
+  Security = "security",
+  System = "system",
 }
 
-export interface IntegratedApp extends BaseApp {
-  href: string;
-  slug: string;
+export const APP_TAG_LABELS: Readonly<Record<AppTag, string>> = {
+  [AppTag.Economics]: "Economics",
+  [AppTag.Fun]: "Fun",
+  [AppTag.Security]: "Security",
+  [AppTag.System]: "System",
+};
+
+/**
+ * Who may use an app, a tab or an entry. An empty rule lets everybody with
+ * the clearance of the app shell in.
+ */
+export interface AppAccessRule {
   /** One of these permission strings is sufficient */
-  permissionStrings?: string[];
+  readonly permissionStrings?: readonly string[];
   /**
-   * Access check for apps whose permission is not expressible as a permission
-   * string, e.g. the career app, whose per-flow access lives in a table.
-   * Evaluated in addition to `permissionStrings`, so an app declaring both
-   * needs both.
+   * For a rule that permission strings cannot express, for example the
+   * career flows, whose access is in a table. Evaluated in addition to
+   * `permissionStrings`, thus a rule with both needs both.
    */
-  hasAccess?: () => Promise<boolean>;
+  readonly check?: (actor: Actor) => boolean | Promise<boolean>;
+}
+
+export interface AppTabDefinition {
+  readonly title: string;
+  readonly url: string;
+  readonly access?: AppAccessRule;
+  /** Shown after the title when it is above 0, for example open reports */
+  readonly count?: (actor: Actor) => Promise<number>;
+  readonly icon?: ReactNode;
+  /** Opens outside the shell of the app */
+  readonly external?: boolean;
+}
+
+/** Tabs that come from data, for example one tab for each career flow */
+export interface LoadedAppTabs {
+  readonly load: (actor: Actor) => Promise<Page[]>;
+}
+
+export type AppNavigationEntry = AppTabDefinition | LoadedAppTabs;
+
+/** The pages of the menu (Ctrl+K) that are more than a list of links */
+export enum CommandMenuPage {
+  SpynetSearch = "spynet-search",
+}
+
+export interface CommandMenuSubEntryDefinition {
+  readonly label: string;
+  readonly keywords?: readonly string[];
+  readonly access?: AppAccessRule;
+  readonly target: { readonly href: string } | { readonly page: CommandMenuPage };
+}
+
+export interface AppCommandMenuDefinition {
+  readonly keywords: readonly string[];
+  /**
+   * With sub-entries, the entry of the app opens a page of the menu with
+   * them, instead of the app
+   */
+  readonly subEntries:
+    | readonly CommandMenuSubEntryDefinition[]
+    | ((actor: Actor) => readonly CommandMenuSubEntryDefinition[])
+    | null;
+}
+
+/** The value names the form for `openCreateModal()` */
+export enum CreateFormId {
+  Citizen = "citizen",
+  Event = "event",
+  EventTemplate = "eventTemplate",
+  Flow = "flow",
+  ManualNotification = "manualNotification",
+  Organization = "organization",
+  PenaltyEntry = "penaltyEntry",
+  ProfitDistributionCycle = "profitDistributionCycle",
+  Role = "role",
+  Ship = "ship",
+  SilcTransaction = "silcTransaction",
+  Task = "task",
+  WikiPage = "wikiPage",
+}
+
+export enum CreateFormWidth {
+  Narrow = "narrow",
+  Wide = "wide",
+}
+
+/**
+ * Each form ignores what it does not declare, thus the payload stays a plain
+ * optional prop bag
+ */
+export interface CreateFormPayload {
+  readonly templateId?: string;
+}
+
+export interface CreateFormProps extends CreateFormPayload {
+  readonly onSuccess?: () => void;
+}
+
+export interface CreateFormDefinition {
+  readonly id: CreateFormId;
+  /** The entry in the menu "Neu" and in Ctrl+K */
+  readonly label: string;
+  readonly heading: string;
+  readonly width: CreateFormWidth;
+  readonly access: AppAccessRule;
+  /**
+   * A lazily loaded client component of `createFormComponents.tsx`: only
+   * the export of a client module can go to the browser as a prop
+   */
+  readonly form: ComponentType<CreateFormProps>;
+}
+
+export enum BadgeSourceType {
+  ReadMarker = "read_marker",
+}
+
+interface ReadMarkerBadgeSource {
+  readonly type: BadgeSourceType.ReadMarker;
+  /** The new items of the subject type add to the dot of the app */
+  readonly subject: ReadMarkerSubject;
+}
+
+export type BadgeSource = ReadMarkerBadgeSource;
+
+interface AppDefinitionBase {
+  readonly description: string;
+  readonly imageSrc: StaticImageData | null;
+  /** In Ctrl+K */
+  readonly icon: ReactElement;
+  readonly tags: readonly AppTag[];
+  readonly featured: boolean;
+  readonly access: AppAccessRule;
+  readonly commandMenu: AppCommandMenuDefinition;
+}
+
+/** An entry of `INTEGRATED_APPS`: everything that the shell knows of an app */
+export interface IntegratedAppDefinition extends AppDefinitionBase {
+  /** Also the slug of the app, see `AppId` */
+  readonly id: AppId;
+  readonly href: string;
+  /** The tabs of the layout of the app, in this order */
+  readonly navigation: readonly AppNavigationEntry[];
+  readonly createForms: readonly CreateFormDefinition[];
+  readonly badgeSources: readonly BadgeSource[];
 }
 
 interface DefaultPageIframe {
-  iframeUrl: string;
+  readonly iframeUrl: string;
 }
 
 interface DefaultPageExternal {
-  externalUrl: string;
+  readonly externalUrl: string;
 }
 
 interface CreateLink {
-  title: string;
-  slug: string;
+  readonly title: string;
+  readonly slug: string;
 }
 
 interface TeamMember {
-  handle: string;
+  readonly handle: string;
 }
 
-export interface ExternalApp extends BaseApp {
-  id: string;
-  slug: string;
-  defaultPage: DefaultPageIframe | DefaultPageExternal;
-  pages?: (
-    | {
-        title: string;
-        slug: string;
-        iframeUrl: string;
-      }
-    | {
-        title: string;
-        externalUrl: string;
-      }
-    | {
-        title: string;
-        slug: string;
-      }
-  )[];
-  createLinks?: CreateLink[];
+export type ExternalAppPage =
+  | {
+      readonly title: string;
+      readonly slug: string;
+      readonly iframeUrl: string;
+    }
+  | {
+      readonly title: string;
+      readonly externalUrl: string;
+    }
+  | {
+      readonly title: string;
+      readonly slug: string;
+    };
 
-  team: TeamMember[];
-  iframeSandbox?: string;
-  icon: ReactElement;
+/** An entry of `EXTERNAL_APPS` */
+export interface ExternalAppDefinition extends AppDefinitionBase {
+  readonly id: string;
+  readonly name: string;
+  /** A separate namespace from the integrated apps, see `AppKeyNamespace` */
+  readonly slug: string;
+  readonly defaultPage: DefaultPageIframe | DefaultPageExternal;
+  readonly pages: readonly ExternalAppPage[];
+  readonly createLinks: readonly CreateLink[];
+  readonly team: readonly TeamMember[];
+  readonly iframeSandbox?: string;
   /**
    * Set only for apps that can verify our tokens and that we control. All
    * iframe URLs of the app receive one.
    */
-  embedAuthentication?: EmbedAuthentication;
+  readonly embedAuthentication?: EmbedAuthentication;
 }
 
-export type RedactedApp = Pick<BaseApp, "name" | "tags"> & {
-  redacted: boolean;
-};
+export enum AppKind {
+  Integrated = "integrated",
+  External = "external",
+  Redacted = "redacted",
+}
 
-export type App = IntegratedApp | ExternalApp | RedactedApp;
+interface AppLinkBase {
+  readonly name: string;
+  readonly tags: readonly AppTag[];
+  readonly featured: boolean;
+}
+
+/** An app that the viewer may open, as the tiles and the lists show it */
+export interface OpenableAppLink extends AppLinkBase {
+  readonly kind: AppKind.Integrated | AppKind.External;
+  readonly slug: string;
+  readonly href: string;
+  readonly description: string;
+  readonly imageSrc: StaticImageData | null;
+  /** An external app that opens outside the shell */
+  readonly opensExternally: boolean;
+  readonly aboutHref: string | null;
+}
+
+/** An app that the viewer may not open: only its name, for the rotation */
+export interface RedactedAppLink extends AppLinkBase {
+  readonly kind: AppKind.Redacted;
+}
+
+export type AppLink = OpenableAppLink | RedactedAppLink;
+
+/** An entry of Ctrl+K, resolved for the viewer on the server */
+export interface CommandMenuAppEntry {
+  readonly slug: string;
+  readonly label: string;
+  readonly keywords: readonly string[];
+  readonly icon: ReactElement;
+  readonly href: string;
+  /** Null for an entry that opens the app directly */
+  readonly subEntries: readonly CommandMenuSubEntry[] | null;
+}
+
+export interface CommandMenuSubEntry {
+  readonly label: string;
+  readonly keywords: readonly string[];
+  readonly target: { readonly href: string } | { readonly page: CommandMenuPage };
+}
+
+/** A form of the menu "Neu" that the viewer may use */
+export interface CreateFormEntry {
+  readonly id: CreateFormId;
+  readonly label: string;
+  readonly heading: string;
+  readonly width: CreateFormWidth;
+  readonly form: ComponentType<CreateFormProps>;
+}
+
+/** A page of an external app in the menu "Neu" */
+export interface CreateLinkEntry {
+  readonly label: string;
+  readonly href: string;
+}
