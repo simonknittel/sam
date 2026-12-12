@@ -313,6 +313,9 @@ describe("findCalendarEntries", () => {
       "seasonal:new-year:2027-01-01",
     ]);
     expect(
+      entries.find((entry) => entry.key === `game_patch:${firstPatch!.id}`),
+    ).toMatchObject({ date: { year: 2026, month: 12, day: 20 } });
+    expect(
       entries.find((entry) => entry.key === `game_patch:${wipePatch!.id}`),
     ).toMatchObject({
       date: { year: 2026, month: 12, day: 31 },
