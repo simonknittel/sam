@@ -1,5 +1,5 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "pnpm exec next build",
+  "buildCommand": "pnpm run generate:changelog && pnpm exec next build",
   "ignoreCommand": "bash ../../../.vercel/ignore-step.sh"
 }

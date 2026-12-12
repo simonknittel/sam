@@ -5,14 +5,15 @@
     "node": "26.x"
   },
   "scripts": {
-    "build": "pnpm --filter=@sam-monorepo/app^... build && next build",
-    "dev": "next dev",
-    "postinstall": "next typegen",
-    "lint": "eslint .",
+    "build": "pnpm --filter=@sam-monorepo/app^... build && pnpm run generate:changelog && next build",
+    "dev": "pnpm run generate:changelog && next dev",
+    "generate:changelog": "node src/modules/changelog/scripts/generateChangelogIndex.mts",
+    "postinstall": "pnpm run generate:changelog && next typegen",
+    "lint": "pnpm run generate:changelog && eslint .",
     "start": "next start",
-    "test": "vitest run",
-    "test:coverage": "vitest run --coverage",
-    "typecheck": "tsc --noEmit",
+    "test": "pnpm run generate:changelog && vitest run",
+    "test:coverage": "pnpm run generate:changelog && vitest run --coverage",
+    "typecheck": "pnpm run generate:changelog && tsc --noEmit",
     "format": "prettier --write ."
   },
   "dependencies": {
@@ -131,6 +132,7 @@
     "typescript-eslint": "8.72.2",
     "vercel": "62.0.0",
     "vite": "8.3.8",
-    "vitest": "5.1.0"
+    "vitest": "5.1.0",
+    "yaml": "2.9.1"
   }
 }
