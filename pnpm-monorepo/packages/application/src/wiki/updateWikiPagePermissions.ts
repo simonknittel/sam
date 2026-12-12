@@ -6,13 +6,23 @@ import {
 import {
   AccessGranteeKind,
   AccessLevel,
+  ACTIVE_CITIZEN_WHERE,
   collectWikiPageDescendants,
+  findAccessGrantsProblem,
   isSameAccessGrants,
   mergeAccessGrants,
+  WIKI_PAGE_ACCESS,
+  WikiPageOwnerMode,
   WikiScopeKind,
   type AccessGrant,
 } from "@sam-monorepo/domain";
 import * as z from "zod";
+import {
+  AccessErrorMessage,
+  getAccessGrantsProblemMessage,
+} from "../access/accessErrors.js";
+import type { AccessTarget } from "../access/accessTarget.js";
+import { requireValidGrantees } from "../access/replaceAccessGrants.js";
 import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
 import { ForbiddenError, NotFoundError, ValidationError } from "../errors.js";
@@ -21,41 +31,43 @@ import { withSpan } from "../withSpan.js";
 import { WikiPageAccessTier } from "./getAccessibleWikiPage.js";
 import type { WikiContext, WikiContextPage } from "./wikiContext.js";
 import { WikiErrorMessage } from "./wikiErrors.js";
-import {
-  requireWikiPageGranteesReadParent,
-  requireWikiPageOwnerReadsParent,
-} from "./wikiPageGranteeRules.js";
+import { toWikiPageAccessTarget } from "./wikiPageAccessTargets.js";
 import {
   buildWikiPagePermissionsAuditEvents,
   runWikiPagePermissionsWrite,
   type WikiPagePermissionsWrite,
 } from "./wikiPagePermissionsWrite.js";
+import {
+  getWikiPageGrantsWithEveryone,
+  toStoredWikiPageAccess,
+} from "./wikiPagePublicVisibility.js";
 import { collectWikiPageRolePrunes } from "./wikiPageRolePrunes.js";
 import { findWikiPermissionRoles } from "./wikiPermissionRoles.js";
 import { requireWikiPageOfScope } from "./wikiScope.js";
 
-export enum WikiPageOwnerMode {
-  /** The owner of the nearest ancestor with an owner */
-  Inherit = "inherit",
-  Explicit = "explicit",
-}
+const roleIdsSchema = z.array(idSchema).max(WIKI_PAGE_ACCESS.maximumRoleGrants);
 
-/** A limit for the request */
-const MAXIMUM_WIKI_PAGE_ACCESS_ROLES = 50;
-
-const accessRoleIdsSchema = z
+const citizenIdsSchema = z
   .array(idSchema)
-  .max(MAXIMUM_WIKI_PAGE_ACCESS_ROLES);
+  .max(WIKI_PAGE_ACCESS.maximumCitizenGrants);
 
+/**
+ * The tiers of the dialog: each list gives its roles and citizens the level
+ * of the tier. A role or a citizen in more than one list gets the highest
+ * level.
+ */
 export const updateWikiPagePermissionsInputSchema = z.object({
   page_id: idSchema,
   visibility: z.enum(WikiPageVisibility),
   editability: z.enum(WikiPageEditability),
   image_uploadability: z.enum(WikiPageUploadability),
   attachment_uploadability: z.enum(WikiPageUploadability),
-  read_role_ids: accessRoleIdsSchema,
-  edit_role_ids: accessRoleIdsSchema,
-  admin_role_ids: accessRoleIdsSchema,
+  read_role_ids: roleIdsSchema,
+  edit_role_ids: roleIdsSchema,
+  admin_role_ids: roleIdsSchema,
+  read_citizen_ids: citizenIdsSchema,
+  edit_citizen_ids: citizenIdsSchema,
+  admin_citizen_ids: citizenIdsSchema,
   /**
    * Each cascade resets the tier of all descendants to INHERIT and removes
    * their grants of that tier
@@ -68,7 +80,12 @@ export const updateWikiPagePermissionsInputSchema = z.object({
   cascade_attachment_uploadability: z.boolean(),
   /** Resets the owner of all descendants to the inherited owner */
   cascade_owner: z.boolean(),
-  owner_mode: z.enum(WikiPageOwnerMode),
+  /**
+   * Omit it to keep the owner. Only the effective owner and `wiki;manage`
+   * change the owner, thus the dialog of the other managers has no owner
+   * fields.
+   */
+  owner_mode: z.enum(WikiPageOwnerMode).optional(),
   /** Required for `WikiPageOwnerMode.Explicit` */
   new_owner_id: idSchema.optional(),
 });
@@ -86,6 +103,75 @@ export interface UpdateWikiPagePermissionsOutput {
   readonly pruned_page_count: number;
 }
 
+/**
+ * The owner after the update. A child page can inherit its owner; a
+ * top-level page needs an own owner, but only a change of the owner checks
+ * it: a page whose owner was deleted keeps its other settings changeable.
+ *
+ * @throws ValidationError for an owner that is not a citizen
+ */
+const findNewOwnerId = async (
+  context: ApplicationContext,
+  input: UpdateWikiPagePermissionsInput,
+  page: { readonly parentId: string | null },
+  previousOwnerId: string | null,
+): Promise<string | null> => {
+  switch (input.owner_mode) {
+    case undefined:
+      return previousOwnerId;
+
+    case WikiPageOwnerMode.Inherit:
+      if (!page.parentId)
+        throw new ValidationError("A top-level page needs an own owner");
+      return null;
+
+    case WikiPageOwnerMode.Explicit: {
+      if (!input.new_owner_id)
+        throw new ValidationError("An own owner needs a citizen");
+      if (input.new_owner_id === previousOwnerId) return previousOwnerId;
+
+      const owner = await context.prisma.citizen.findFirst({
+        where: { id: input.new_owner_id, ...ACTIVE_CITIZEN_WHERE },
+        select: { id: true },
+      });
+      if (!owner) throw new ValidationError(AccessErrorMessage.OwnerNotFound);
+      return owner.id;
+    }
+
+    default:
+      throw new Error(
+        `Unknown wiki page owner mode: ${input.owner_mode satisfies never}`,
+      );
+  }
+};
+
+/**
+ * The checks of the grants of `replaceAccessGrants()`: the limits and the
+ * grantees of the kind, the roles that the actor may see, the citizens that
+ * exist, and the rules of the page tree (see `toWikiPageAccessTarget()`)
+ */
+const requireValidWikiPageGrants = async (
+  context: ApplicationContext,
+  actor: Actor,
+  target: AccessTarget,
+  grants: readonly AccessGrant[],
+) => {
+  const problem = findAccessGrantsProblem(target.configuration, grants);
+  if (problem !== null)
+    throw new ValidationError(getAccessGrantsProblemMessage(problem));
+
+  await requireValidGrantees(context, actor, target, grants);
+  await target.validateGrants(grants);
+};
+
+/**
+ * The permission dialog of a page of the global wiki: the settings, the
+ * grants of the roles and citizens, the owner and the cascades in one
+ * transaction. The generic `replaceAccessGrants()` and
+ * `transferAccessOwner()` do not fit: the dialog also changes the settings,
+ * resets the descendants and prunes their dead role grants, and all of this
+ * must be one write. The grants pass the same checks.
+ */
 export const updateWikiPagePermissions = (
   context: ApplicationContext,
   actor: Actor,
@@ -101,12 +187,11 @@ export const updateWikiPagePermissions = (
     /** A page of a briefing has its own use case */
     if (scope.kind !== WikiScopeKind.Wiki)
       throw new NotFoundError(WikiErrorMessage.PageNotFound);
+    const target = toWikiPageAccessTarget(context, actor, scope, page.id);
 
     /**
      * A top-level page cannot inherit: there is nothing to inherit from. A
-     * child page cannot be public: the read access only narrows downwards,
-     * thus "public" below a restricted page is a promise that the resolver
-     * cannot keep.
+     * child page cannot be public (see `toWikiPageAccessTarget()`).
      */
     if (
       !page.parentId &&
@@ -117,70 +202,38 @@ export const updateWikiPagePermissions = (
     )
       throw new ValidationError("A top-level page cannot inherit a tier");
 
+    const previousOwnerId = target.ownerId;
+    const newOwnerId = await findNewOwnerId(
+      context,
+      input,
+      page,
+      previousOwnerId,
+    );
+    if (newOwnerId !== previousOwnerId) {
+      if (!target.canTransferOwner)
+        throw new ForbiddenError(WikiErrorMessage.OwnerTransferForbidden);
+      if (newOwnerId) await target.validateOwner(newOwnerId);
+    }
+
     /**
      * The parent comes from the scope, and the write takes no lock of the
      * tree: a move of the page below a parent at the same time makes the
      * PUBLIC write fail the CHECK constraint `WikiPage_public_top_level_check`
      * (a known defect)
      */
-    if (page.parentId && input.visibility === WikiPageVisibility.PUBLIC)
-      throw new ValidationError("A child page cannot be public");
-
-    /**
-     * The inherited owner comes from the ancestors (child pages only: a
-     * top-level page without an own owner has only the managers of
-     * `wiki;manage`). An own owner must be an existing citizen. A deleted
-     * citizen is accepted too (a known defect).
-     */
-    const newOwnerId =
-      input.owner_mode === WikiPageOwnerMode.Inherit
-        ? null
-        : (input.new_owner_id ?? null);
-    if (input.owner_mode === WikiPageOwnerMode.Explicit) {
-      if (!newOwnerId)
-        throw new ValidationError("An own owner needs a citizen");
-
-      const owner = await context.prisma.citizen.findUnique({
-        where: { id: newOwnerId },
-        select: { id: true },
-      });
-      if (!owner) throw new ValidationError("The owner does not exist");
-    }
-    if (!page.parentId && !newOwnerId)
-      throw new ValidationError("A top-level page needs an own owner");
-
-    const previousOwnerId = scope.pagesById.get(page.id)?.ownerId ?? null;
-    if (
-      newOwnerId !== previousOwnerId &&
-      !scope.permissions.get(page.id)?.canTransferOwner
-    )
-      throw new ForbiddenError(WikiErrorMessage.OwnerTransferForbidden);
-
-    const roles = await findWikiPermissionRoles(context);
-    const readRoleIds = [...new Set(input.read_role_ids)];
-    const grants = toWikiPageGrants(
-      input,
-      readRoleIds,
-      scope.pagesById.get(page.id)?.grants ?? [],
+    const stored = toStoredWikiPageAccess(
+      input.visibility,
+      getWikiPageGrantsWithEveryone({
+        visibility: input.visibility,
+        grants: toWikiPageGrants(input),
+      }),
     );
-
-    if (page.parentId) {
-      await requireWikiPageGranteesReadParent(
-        context,
-        scope.allPages,
-        page.parentId,
-        grants.filter(({ grantee }) => grantee.kind === AccessGranteeKind.Role),
-        roles,
-      );
-
-      if (newOwnerId)
-        await requireWikiPageOwnerReadsParent(
-          context,
-          scope.allPages,
-          page.parentId,
-          newOwnerId,
-        );
-    }
+    await requireValidWikiPageGrants(
+      context,
+      actor,
+      target,
+      getWikiPageGrantsWithEveryone(stored),
+    );
 
     /**
      * The manager of a page manages its full subtree, thus there is no
@@ -199,7 +252,8 @@ export const updateWikiPagePermissions = (
     const updatedPages = applyWikiPagePermissionsUpdate(scope, {
       input,
       pageId: page.id,
-      grants,
+      visibility: stored.visibility,
+      grants: stored.grants,
       newOwnerId,
       cascadedIds: new Set(descendantIds),
       ownerCascadeIds: new Set(ownerCascadeIds),
@@ -209,11 +263,13 @@ export const updateWikiPagePermissions = (
      * The descendants whose role grants give nothing after the update,
      * because this page or a cascade narrowed their access. The prunes come
      * from the pages as they are after the update. The descendants in the
-     * trash are included, thus a restore cannot bring dead grants back.
+     * trash are included, thus a restore cannot bring dead grants back. The
+     * citizen grants stay: the resolver gives nothing to a citizen who
+     * cannot read the parent page, and the dialog shows them.
      */
     const prunes = collectWikiPageRolePrunes(
       updatedPages,
-      roles,
+      await findWikiPermissionRoles(context),
       collectWikiPageDescendants(scope.allPages, page.id),
     );
     const prunedPages = applyWikiPageRolePrunes(updatedPages, prunes);
@@ -221,8 +277,9 @@ export const updateWikiPagePermissions = (
     const write: WikiPagePermissionsWrite = {
       input,
       pageId: page.id,
+      visibility: stored.visibility,
       pagesById: scope.pagesById,
-      readRoleIds,
+      pagesAfterById: new Map(prunedPages.map((entry) => [entry.id, entry])),
       grantsByPageId: collectChangedGrants(scope, prunedPages, page.id),
       newOwnerId,
       descendantIds,
@@ -242,40 +299,45 @@ export const updateWikiPagePermissions = (
   });
 
 /**
- * The role lists of the dialog as grants: read roles View, edit roles Edit,
- * admin roles Manage, merged to the highest level of each role. An edit role
- * counts only while the editability is RESTRICTED: as a grant it would also
- * give View (like `mapWikiPageAccessToFields()`). The citizen grants of the
- * page stay, because the dialog does not show them. An "everyone" grant goes:
- * the visibility PUBLIC of the dialog makes a page public.
+ * The lists of the dialog as grants: read View, edit Edit, admin Manage,
+ * merged to the highest level of each grantee. An edit list counts only
+ * while the editability is RESTRICTED: as a grant it would also give View
+ * (like `mapWikiPageAccessToFields()`).
  */
 const toWikiPageGrants = (
   input: UpdateWikiPagePermissionsInput,
-  readRoleIds: readonly string[],
-  previousGrants: readonly AccessGrant[],
 ): AccessGrant[] => {
-  const roleGrant = (roleId: string, level: AccessLevel): AccessGrant => ({
-    grantee: { kind: AccessGranteeKind.Role, roleId },
-    level,
-  });
+  const roleGrants = (roleIds: readonly string[], level: AccessLevel) =>
+    roleIds.map((roleId): AccessGrant => ({
+      grantee: { kind: AccessGranteeKind.Role, roleId },
+      level,
+    }));
+  const citizenGrants = (citizenIds: readonly string[], level: AccessLevel) =>
+    citizenIds.map((citizenId): AccessGrant => ({
+      grantee: { kind: AccessGranteeKind.Citizen, citizenId },
+      level,
+    }));
+  const isEditRestricted = input.editability === WikiPageEditability.RESTRICTED;
 
   return mergeAccessGrants([
-    ...previousGrants.filter(
-      ({ grantee }) => grantee.kind === AccessGranteeKind.Citizen,
-    ),
-    ...readRoleIds.map((roleId) => roleGrant(roleId, AccessLevel.View)),
-    ...(input.editability === WikiPageEditability.RESTRICTED
-      ? input.edit_role_ids.map((roleId) => roleGrant(roleId, AccessLevel.Edit))
+    ...roleGrants(input.read_role_ids, AccessLevel.View),
+    ...citizenGrants(input.read_citizen_ids, AccessLevel.View),
+    ...(isEditRestricted
+      ? [
+          ...roleGrants(input.edit_role_ids, AccessLevel.Edit),
+          ...citizenGrants(input.edit_citizen_ids, AccessLevel.Edit),
+        ]
       : []),
-    ...input.admin_role_ids.map((roleId) =>
-      roleGrant(roleId, AccessLevel.Manage),
-    ),
+    ...roleGrants(input.admin_role_ids, AccessLevel.Manage),
+    ...citizenGrants(input.admin_citizen_ids, AccessLevel.Manage),
   ]);
 };
 
 interface WikiPagePermissionsUpdate {
   readonly input: UpdateWikiPagePermissionsInput;
   readonly pageId: string;
+  /** The stored visibility (see `toStoredWikiPageAccess()`) */
+  readonly visibility: WikiPageVisibility;
   readonly grants: AccessGrant[];
   readonly newOwnerId: string | null;
   readonly cascadedIds: ReadonlySet<string>;
@@ -288,6 +350,7 @@ const applyWikiPagePermissionsUpdate = (
   {
     input,
     pageId,
+    visibility,
     grants,
     newOwnerId,
     cascadedIds,
@@ -305,7 +368,7 @@ const applyWikiPagePermissionsUpdate = (
     if (entry.id === pageId)
       return {
         ...entry,
-        visibility: input.visibility,
+        visibility,
         editability: input.editability,
         imageUploadability: input.image_uploadability,
         attachmentUploadability: input.attachment_uploadability,

@@ -1,6 +1,4 @@
-import { WikiPageVisibility } from "@sam-monorepo/database/client";
 import {
-  AccessGranteeKind,
   AccessItemKind,
   AccessLevel,
   BRIEFING_PAGE_ACCESS,
@@ -34,32 +32,26 @@ import {
   requireWikiPageGranteesReadParent,
   requireWikiPageOwnerReadsParent,
 } from "./wikiPageGranteeRules.js";
+import {
+  getWikiPageGrantsWithEveryone,
+  isEveryoneGrant,
+  toStoredWikiPageAccess,
+} from "./wikiPagePublicVisibility.js";
 import { findWikiPermissionRoles } from "./wikiPermissionRoles.js";
 import { requireWikiPageOfScope } from "./wikiScope.js";
 
-const EVERYONE_VIEW_GRANT: AccessGrant = {
-  grantee: { kind: AccessGranteeKind.Everyone },
-  level: AccessLevel.View,
-};
-
-const isEveryoneGrant = ({ grantee }: AccessGrant) =>
-  grantee.kind === AccessGranteeKind.Everyone;
-
 /**
- * A page of the global wiki. Until the contract migration, the visibility
- * PUBLIC is the "everyone" grant (see the decision log of the plan, phase
- * 2): the target shows a PUBLIC page with an "everyone" View grant, and an
- * "everyone" View grant of a top-level page saves as PUBLIC without a stored
- * grant. A child page cannot be public, and "everyone" cannot edit or
- * manage. The other settings stay: a View grant counts only while the
- * visibility is RESTRICTED, an Edit grant only while the editability is
- * RESTRICTED.
+ * A page of the global wiki. The visibility PUBLIC is the "everyone" grant
+ * of the page (see `toStoredWikiPageAccess()`). A child page cannot be
+ * public, and "everyone" cannot edit or manage. The other settings stay: a
+ * View grant counts only while the visibility is RESTRICTED, an Edit grant
+ * only while the editability is RESTRICTED.
  *
  * The grantees must read the parent page. The replacement does not prune
  * the grants of the descendants: the resolver gives nothing to a grantee who
  * cannot read the parent page.
  */
-const toWikiPageAccessTarget = (
+export const toWikiPageAccessTarget = (
   context: ApplicationContext,
   actor: Actor,
   scope: WikiContext,
@@ -71,16 +63,10 @@ const toWikiPageAccessTarget = (
     throw new NotFoundError(WikiErrorMessage.PageNotFound);
 
   const updatedById = actor.citizen?.id ?? null;
-  const isPublic = page.visibility === WikiPageVisibility.PUBLIC;
 
   return {
     configuration: WIKI_PAGE_ACCESS,
-    grants: isPublic
-      ? [
-          EVERYONE_VIEW_GRANT,
-          ...page.grants.filter((grant) => !isEveryoneGrant(grant)),
-        ]
-      : page.grants,
+    grants: getWikiPageGrantsWithEveryone(page),
     hasOwner: true,
     ownerId: page.ownerId,
     canChangeAccess: permissions.canChangeAccess,
@@ -105,28 +91,19 @@ const toWikiPageAccessTarget = (
         );
     },
     writeGrants: async (grants) => {
-      const becomesPublic = grants.some(isEveryoneGrant);
+      const stored = toStoredWikiPageAccess(page.visibility, grants);
       await rethrowRecordNotFound(
         () =>
           context.prisma.$transaction(async (transaction) => {
             await transaction.wikiPage.update({
               where: { id: page.id },
-              data: {
-                ...(becomesPublic !== isPublic
-                  ? {
-                      visibility: becomesPublic
-                        ? WikiPageVisibility.PUBLIC
-                        : WikiPageVisibility.RESTRICTED,
-                    }
-                  : {}),
-                updatedById,
-              },
+              data: { visibility: stored.visibility, updatedById },
               select: { id: true },
             });
             await replaceAccessGrantsInTransaction(
               transaction,
               { kind: AccessItemKind.WikiPage, id: page.id },
-              grants.filter((grant) => !isEveryoneGrant(grant)),
+              stored.grants,
               updatedById,
             );
           }),

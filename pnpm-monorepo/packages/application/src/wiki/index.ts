@@ -232,6 +232,10 @@ export {
   type WikiPageDetails,
 } from "./wikiPageDetails.js";
 export {
+  findWikiPageGrantCitizens,
+  type WikiPageGrantCitizen,
+} from "./wikiPageGrantCitizens.js";
+export {
   findWikiPageIndex,
   type FindWikiPageIndexInput,
   type WikiPageIndexEntry,

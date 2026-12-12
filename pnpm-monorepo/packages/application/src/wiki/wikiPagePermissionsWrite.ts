@@ -6,6 +6,7 @@ import {
 import {
   AccessItemKind,
   AuditEventType,
+  toAuditAccessGrants,
   type AccessGrant,
   type AuditEventInput,
 } from "@sam-monorepo/domain";
@@ -23,9 +24,12 @@ const UNCHANGED_TIER = "unchanged";
 export interface WikiPagePermissionsWrite {
   readonly input: UpdateWikiPagePermissionsInput;
   readonly pageId: string;
+  /** The stored visibility of the page (see `toStoredWikiPageAccess()`) */
+  readonly visibility: WikiPageVisibility;
   /** The pages of the global wiki before the write, for the previous owners */
   readonly pagesById: ReadonlyMap<string, WikiContextPage>;
-  readonly readRoleIds: string[];
+  /** The pages of the global wiki after the write, for the system log */
+  readonly pagesAfterById: ReadonlyMap<string, WikiContextPage>;
   /**
    * The grants after the write of each page whose grants change: the page,
    * the descendants of a cascade and the pages of the prunes
@@ -47,6 +51,7 @@ export const runWikiPagePermissionsWrite = async (
   {
     input,
     pageId,
+    visibility,
     grantsByPageId,
     newOwnerId,
     descendantIds,
@@ -76,7 +81,7 @@ export const runWikiPagePermissionsWrite = async (
         await transaction.wikiPage.update({
           where: { id: pageId },
           data: {
-            visibility: input.visibility,
+            visibility,
             editability: input.editability,
             imageUploadability: input.image_uploadability,
             attachmentUploadability: input.attachment_uploadability,
@@ -114,8 +119,9 @@ export const buildWikiPagePermissionsAuditEvents = (
   {
     input,
     pageId,
+    visibility,
     pagesById,
-    readRoleIds,
+    pagesAfterById,
     newOwnerId,
     descendantIds,
     ownerCascadeIds,
@@ -130,30 +136,26 @@ export const buildWikiPagePermissionsAuditEvents = (
     input.cascade_image_uploadability ||
     input.cascade_attachment_uploadability;
   const previousOwnerId = pagesById.get(pageId)?.ownerId ?? null;
+  const grantsAfter = (id: string) =>
+    toAuditAccessGrants(pagesAfterById.get(id)?.grants ?? []);
 
   return [
     {
-      type: AuditEventType.WIKI_PAGE_PERMISSIONS_UPDATED,
+      type: AuditEventType.WIKI_PAGE_PERMISSIONS_UPDATED_V2,
       data: {
         pageId,
-        visibility: input.visibility,
+        visibility,
         editability: input.editability,
         imageUploadability: input.image_uploadability,
         attachmentUploadability: input.attachment_uploadability,
-        readRoleIds,
-        /**
-         * The system log keeps these two lists as the form sent them, with
-         * duplicates
-         */
-        editRoleIds: input.edit_role_ids,
-        adminRoleIds: input.admin_role_ids,
+        grants: grantsAfter(pageId),
         cascaded: false,
       },
       createdById,
     },
     ...(hasCascade
       ? descendantIds.map((id): AuditEventInput => ({
-          type: AuditEventType.WIKI_PAGE_PERMISSIONS_UPDATED,
+          type: AuditEventType.WIKI_PAGE_PERMISSIONS_UPDATED_V2,
           data: {
             pageId: id,
             visibility: input.cascade_visibility
@@ -168,9 +170,7 @@ export const buildWikiPagePermissionsAuditEvents = (
             attachmentUploadability: input.cascade_attachment_uploadability
               ? WikiPageUploadability.INHERIT
               : UNCHANGED_TIER,
-            readRoleIds: [],
-            editRoleIds: [],
-            adminRoleIds: [],
+            grants: grantsAfter(id),
             cascaded: true,
           },
           createdById,

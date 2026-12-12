@@ -45,7 +45,7 @@ export interface ReplaceAccessGrantsOutput {
  * in the role pickers. A citizen must exist and not be deleted. A position
  * must be a position of the lineup of the item.
  */
-const requireValidGrantees = async (
+export const requireValidGrantees = async (
   context: ApplicationContext,
   actor: Actor,
   target: AccessTarget,
