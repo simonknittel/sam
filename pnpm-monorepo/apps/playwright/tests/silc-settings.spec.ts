@@ -1,3 +1,4 @@
+import { SettingKey } from "@sam-monorepo/domain";
 import { expectAuditEvents } from "../fixtures/audit";
 import {
   assignRole,
@@ -13,6 +14,7 @@ import {
   sectionByHeading,
   waitForAppShellHydration,
 } from "../fixtures/interactions";
+import { findAdminSettingValue } from "../fixtures/settings";
 import { expect, test } from "../fixtures/test";
 
 /**
@@ -48,12 +50,8 @@ test("the aUEC conversion rate and the role salaries are edited through the sett
   await expect(page.getByText(SAVED_TEXT)).toBeVisible();
 
   await expect
-    .poll(() =>
-      prisma.silcSetting.findUnique({
-        where: { key: "AUEC_CONVERSION_RATE" },
-      }),
-    )
-    .toMatchObject({ value: "2500" });
+    .poll(() => findAdminSettingValue(prisma, SettingKey.AuecConversionRate))
+    .toBe(2500);
 
   const salaryTile = sectionByHeading(page, "Gehälter");
   const addSalaryRow = salaryTile.getByRole("button", { name: "Neu" });
@@ -74,10 +72,7 @@ test("the aUEC conversion rate and the role salaries are edited through the sett
     .poll(() => prisma.silcRoleSalary.findFirst())
     .toMatchObject({ roleId: paidRole.id, value: 40, dayOfMonth: 15 });
 
-  await expectAuditEvents(prisma, [
-    "SILC_SETTING_UPDATED",
-    "SALARY_CONFIG_UPDATED",
-  ]);
+  await expectAuditEvents(prisma, ["SETTING_UPDATED", "SALARY_CONFIG_UPDATED"]);
 });
 
 test("a saved salary of a role that the viewer cannot see stays listed, and a save keeps it", async ({

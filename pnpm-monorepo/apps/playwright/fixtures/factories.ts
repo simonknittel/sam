@@ -35,6 +35,7 @@ import {
   GranteeKind,
   GrantOperation,
   prepareLogEntryLine,
+  SettingKey,
   WALLET_BALANCE_CAPABILITY,
   type LogAnalyzerEntryType,
 } from "@sam-monorepo/domain";
@@ -439,26 +440,26 @@ export const createOnSiteNotifications = (
   });
 };
 
-export const WIKI_SETTING_FEATURED_PAGES = "featuredPages";
+/** Prisma refuses null in the compound unique key, thus no upsert */
+const setAdminSetting = (
+  prisma: PrismaClient,
+  key: SettingKey,
+  value: string | string[],
+) =>
+  prisma.$transaction([
+    prisma.setting.deleteMany({
+      where: { key, citizenId: null, oauthGrantId: null },
+    }),
+    prisma.setting.create({ data: { key, value } }),
+  ]);
 
 export const setWikiFeaturedPages = (
   prisma: PrismaClient,
   pageIds: readonly string[],
-) =>
-  prisma.wikiSetting.upsert({
-    where: { key: WIKI_SETTING_FEATURED_PAGES },
-    create: { key: WIKI_SETTING_FEATURED_PAGES, value: [...pageIds] },
-    update: { value: [...pageIds] },
-  });
-
-const WIKI_SETTING_DASHBOARD_PAGE = "dashboardPage";
+) => setAdminSetting(prisma, SettingKey.WikiFeaturedPageIds, [...pageIds]);
 
 export const setWikiDashboardPage = (prisma: PrismaClient, pageId: string) =>
-  prisma.wikiSetting.upsert({
-    where: { key: WIKI_SETTING_DASHBOARD_PAGE },
-    create: { key: WIKI_SETTING_DASHBOARD_PAGE, value: pageId },
-    update: { value: pageId },
-  });
+  setAdminSetting(prisma, SettingKey.WikiDashboardPageId, pageId);
 
 interface CreateSilcTransactionOptions {
   readonly receiverId: string;

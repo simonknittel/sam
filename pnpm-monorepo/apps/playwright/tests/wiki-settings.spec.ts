@@ -1,9 +1,15 @@
 import type { Page } from "@playwright/test";
 import {
+  getSettingFamilyKey,
+  SettingFamily,
+  SettingKey,
+  WikiPageLinkKey,
+} from "@sam-monorepo/domain";
+import { expectAuditEvents } from "../fixtures/audit";
+import {
   createCitizen,
   createWikiPage,
   setWikiFeaturedPages,
-  WIKI_SETTING_FEATURED_PAGES,
   wikiDocument,
   wikiEmbed,
   WikiPageVisibility,
@@ -15,6 +21,7 @@ import {
   sectionByHeading,
   waitForAppShellHydration,
 } from "../fixtures/interactions";
+import { findAdminSettingValue } from "../fixtures/settings";
 import {
   dragNarration,
   sortByKeyboard,
@@ -22,6 +29,11 @@ import {
   sortByTouch,
 } from "../fixtures/sortable-list";
 import { expect, test } from "../fixtures/test";
+
+const SUPPORT_LINK_SETTING_KEY = getSettingFamilyKey(
+  SettingFamily.WikiPageLink,
+  WikiPageLinkKey.Support,
+);
 
 test("the settings curate the featured pages, the dashboard page and the support link", async ({
   page,
@@ -73,16 +85,19 @@ test("the settings curate the featured pages, the dashboard page and the support
    */
   await expect
     .poll(async () => {
-      const settings = await prisma.wikiSetting.findMany();
+      const settings = await prisma.setting.findMany({
+        where: { citizenId: null, oauthGrantId: null },
+      });
       return Object.fromEntries(
         settings.map((setting) => [setting.key, setting.value]),
       );
     })
     .toEqual({
-      featuredPages: [featured.id],
-      dashboardPage: dashboard.id,
-      "pageLink:support": support.id,
+      [SettingKey.WikiFeaturedPageIds]: [featured.id],
+      [SettingKey.WikiDashboardPageId]: dashboard.id,
+      [SUPPORT_LINK_SETTING_KEY]: support.id,
     });
+  await expectAuditEvents(prisma, ["SETTING_UPDATED"]);
 
   /**
    * The top bar is in the layout of the app. Before a navigation, it shows
@@ -107,7 +122,9 @@ test("the settings curate the featured pages, the dashboard page and the support
   await page.goto("/app/wiki/link/support");
   await expect(page).toHaveURL(`/app/wiki/${support.id}/${support.slug}`);
 
-  await prisma.wikiSetting.delete({ where: { key: "pageLink:support" } });
+  await prisma.setting.deleteMany({
+    where: { key: SUPPORT_LINK_SETTING_KEY },
+  });
   await page.goto("/app/wiki/link/support");
   await expect(page).toHaveURL("/app/wiki");
 });
@@ -184,12 +201,8 @@ for (const { name, drag } of REORDER_GESTURES) {
     await featuredTile.getByRole("button", { name: "Speichern" }).click();
     await expect(page.getByText(SAVED_TEXT)).toBeVisible();
     await expect
-      .poll(() =>
-        prisma.wikiSetting.findUnique({
-          where: { key: WIKI_SETTING_FEATURED_PAGES },
-        }),
-      )
-      .toMatchObject({ value: [second.id, first.id] });
+      .poll(() => findAdminSettingValue(prisma, SettingKey.WikiFeaturedPageIds))
+      .toEqual([second.id, first.id]);
 
     /**
      * Without a fixed id, the drag and drop context of the second server
@@ -242,10 +255,8 @@ test("the iframe allowlist decides which domains a page may embed", async ({
   await expect(page.getByText(SAVED_TEXT)).toBeVisible();
 
   await expect
-    .poll(() =>
-      prisma.wikiSetting.findUnique({ where: { key: "iframeAllowlist" } }),
-    )
-    .toMatchObject({ value: [ALLOWED_DOMAIN] });
+    .poll(() => findAdminSettingValue(prisma, SettingKey.WikiIframeAllowlist))
+    .toEqual([ALLOWED_DOMAIN]);
 
   const embedPage = await createWikiPage(prisma, {
     title: "Eingebettetes",
@@ -274,9 +285,8 @@ test("the iframe allowlist decides which domains a page may embed", async ({
   await allowlistTile.getByRole("button", { name: "Speichern" }).click();
   await expect(page.getByText(SAVED_TEXT)).toBeVisible();
 
+  /** The empty list is the default, thus the save removes the row */
   await expect
-    .poll(() =>
-      prisma.wikiSetting.findUnique({ where: { key: "iframeAllowlist" } }),
-    )
-    .toMatchObject({ value: [] });
+    .poll(() => findAdminSettingValue(prisma, SettingKey.WikiIframeAllowlist))
+    .toBeNull();
 });

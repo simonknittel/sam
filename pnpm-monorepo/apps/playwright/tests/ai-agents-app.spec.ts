@@ -161,10 +161,7 @@ test.describe("the app KI-Agenten", () => {
       { id: citizen.user.id },
     );
 
-    await expectAuditEvents(prisma, [
-      "OAUTH_GRANT_RENAMED",
-      "MCP_TOOL_SETTING_UPDATED_V2",
-    ]);
+    await expectAuditEvents(prisma, ["OAUTH_GRANT_RENAMED", "SETTING_UPDATED"]);
   });
 
   test("only an admin in admin mode can enable admin mode for a client, and it gives the client all permissions", async ({

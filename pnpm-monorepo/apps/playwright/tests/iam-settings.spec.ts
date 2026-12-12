@@ -1,4 +1,4 @@
-import { IamSettingKey } from "@sam-monorepo/database/client";
+import { SettingKey } from "@sam-monorepo/domain";
 import { expectAuditEvents } from "../fixtures/audit";
 import { assignRole, createCitizen, createRole } from "../fixtures/factories";
 import {
@@ -9,6 +9,7 @@ import {
   sectionByHeading,
   waitForAppShellHydration,
 } from "../fixtures/interactions";
+import { findAdminSettingValue } from "../fixtures/settings";
 import { expect, test } from "../fixtures/test";
 
 test("the Human Resources roles are selected on the IAM settings page and their holders show on the clearance page", async ({
@@ -78,14 +79,9 @@ test("the Human Resources roles are selected on the IAM settings page and their 
   await expect(page.getByText(SAVED_TEXT)).toBeVisible();
 
   await expect
-    .poll(() =>
-      prisma.iamSetting.findUnique({
-        where: { key: IamSettingKey.HUMAN_RESOURCES_ROLE_IDS },
-        select: { value: true },
-      }),
-    )
-    .toEqual({ value: [humanResourcesRole.id] });
-  await expectAuditEvents(prisma, ["IAM_SETTING_UPDATED"]);
+    .poll(() => findAdminSettingValue(prisma, SettingKey.HumanResourcesRoleIds))
+    .toEqual([humanResourcesRole.id]);
+  await expectAuditEvents(prisma, ["SETTING_UPDATED"]);
 
   await page.reload();
   await expect(selectedRoles).toHaveText(["Human Resources"]);

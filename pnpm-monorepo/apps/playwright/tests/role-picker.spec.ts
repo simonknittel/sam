@@ -1,10 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import type { PrismaClient, Role } from "@sam-monorepo/database/client";
-import {
-  IamSettingKey,
-  TaskRewardType,
-  TaskVisibility,
-} from "@sam-monorepo/database/client";
+import { TaskRewardType, TaskVisibility } from "@sam-monorepo/database/client";
+import { SettingKey } from "@sam-monorepo/domain";
 import {
   createCitizen,
   createRole,
@@ -26,6 +23,7 @@ import {
   sectionByHeading,
   waitForAppShellHydration,
 } from "../fixtures/interactions";
+import { findAdminSettingValue } from "../fixtures/settings";
 import { expect, test } from "../fixtures/test";
 
 /**
@@ -47,11 +45,11 @@ const openHumanResourcesSetting = async (page: Page) => {
 };
 
 const readHumanResourcesRoleIds = async (prisma: PrismaClient) => {
-  const setting = await prisma.iamSetting.findUnique({
-    where: { key: IamSettingKey.HUMAN_RESOURCES_ROLE_IDS },
-    select: { value: true },
-  });
-  return (setting?.value as string[] | undefined)?.toSorted();
+  const value = await findAdminSettingValue(
+    prisma,
+    SettingKey.HumanResourcesRoleIds,
+  );
+  return (value as string[] | null)?.toSorted();
 };
 
 const expectActiveOption = async (popover: Locator, roleName: string) => {
@@ -362,9 +360,9 @@ test("the role picker of the Human Resources roles disables the roles above the 
       }),
     );
   }
-  await prisma.iamSetting.create({
+  await prisma.setting.create({
     data: {
-      key: IamSettingKey.HUMAN_RESOURCES_ROLE_IDS,
+      key: SettingKey.HumanResourcesRoleIds,
       value: roles.slice(0, 19).map((role) => role.id),
     },
   });
