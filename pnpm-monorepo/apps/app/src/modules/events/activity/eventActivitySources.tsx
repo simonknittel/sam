@@ -8,6 +8,7 @@ import { CursorDirection } from "@/modules/common/CursorPagination/cursorPaginat
 import { CitizenAvatarSize } from "@/modules/common/components/CitizenAvatarSize";
 import { CitizenLink } from "@/modules/common/components/CitizenLink";
 import { formatDate } from "@/modules/common/utils/formatDate";
+import { SingleRoleBadge } from "@/modules/roles/components/SingleRoleBadge";
 import { withTrace } from "@/modules/tracing/utils/withTrace";
 import {
   findEventActivityRows,
@@ -187,6 +188,16 @@ const buildActivityEntry = (activity: EventActivityRow): ActivityEntry => {
     />
   );
 
+  /** A manager is a citizen or a role */
+  const affectedManagerTarget = activity.affectedRoleId ? (
+    <SingleRoleBadge
+      roleId={activity.affectedRoleId}
+      hiddenRoleTitle="Diese Rolle darfst du nicht sehen."
+    />
+  ) : (
+    affectedCitizenTarget
+  );
+
   switch (activity.type) {
     case EventActivityType.CREATED:
       return { ...base, message: "Event erstellt" };
@@ -275,14 +286,14 @@ const buildActivityEntry = (activity: EventActivityRow): ActivityEntry => {
       return {
         ...base,
         message: "Manager hinzugefügt",
-        target: affectedCitizenTarget,
+        target: affectedManagerTarget,
       };
 
     case EventActivityType.MANAGER_REMOVED:
       return {
         ...base,
         message: "Manager entfernt",
-        target: affectedCitizenTarget,
+        target: affectedManagerTarget,
       };
 
     case EventActivityType.LINEUP_TOGGLED: {

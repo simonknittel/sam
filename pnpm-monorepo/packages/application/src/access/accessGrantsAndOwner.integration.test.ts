@@ -527,7 +527,7 @@ describe("changeAccessGrants", () => {
     ).rejects.toThrow(ForbiddenError);
   });
 
-  test("a member of a role with a Manage grant changes the managers of an event: each citizen gets an activity entry, each new one a notification", async () => {
+  test("a member of a role with a Manage grant changes the managers of an event: each citizen and each role gets an activity entry, only each new citizen a notification", async () => {
     const [owner, roleManager, newManager] = await Promise.all([
       createCitizen("owner"),
       createCitizen("role-manager"),
@@ -561,21 +561,20 @@ describe("changeAccessGrants", () => {
     await changeAccessGrants(context, actor, item, ({ grants }) =>
       removeAccessManagers(grants, {
         citizenIds: [newManager.id],
-        roleIds: [],
+        roleIds: [otherRole.id],
       }),
     );
 
     expect(getAccessManagers(await findGrants(item))).toEqual({
       citizenIds: [roleManager.id],
-      roleIds: expect.arrayContaining([managerRole.id, otherRole.id]),
+      roleIds: [managerRole.id],
     });
-    expect(
-      await prisma.eventActivity.findMany({
-        where: { eventId: event.id },
-        select: { type: true, citizenId: true, payload: true },
-        orderBy: { createdAt: "asc" },
-      }),
-    ).toEqual(
+    const activities = await prisma.eventActivity.findMany({
+      where: { eventId: event.id },
+      select: { type: true, citizenId: true, payload: true },
+    });
+    expect(activities).toHaveLength(5);
+    expect(activities).toEqual(
       expect.arrayContaining([
         {
           type: EventActivityType.MANAGER_ADDED,
@@ -588,9 +587,19 @@ describe("changeAccessGrants", () => {
           payload: { citizenId: roleManager.id },
         },
         {
+          type: EventActivityType.MANAGER_ADDED,
+          citizenId: roleManager.id,
+          payload: { roleId: otherRole.id },
+        },
+        {
           type: EventActivityType.MANAGER_REMOVED,
           citizenId: roleManager.id,
           payload: { citizenId: newManager.id },
+        },
+        {
+          type: EventActivityType.MANAGER_REMOVED,
+          citizenId: roleManager.id,
+          payload: { roleId: otherRole.id },
         },
       ]),
     );

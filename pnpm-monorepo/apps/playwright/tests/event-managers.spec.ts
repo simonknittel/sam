@@ -226,7 +226,7 @@ test("removing a manager writes a feed entry, and the actor filter of the activi
   await expect(activityRows(page, "Manager entfernt")).toHaveCount(0);
 });
 
-test("a role as manager lets its members change the event, and only the organizer may transfer it", async ({
+test("a role as manager gets an activity entry, lets its members change the event, and only the organizer may transfer it", async ({
   page,
   prisma,
   signIn,
@@ -274,6 +274,13 @@ test("a role as manager lets its members change the event, and only the organize
       }),
     )
     .toEqual([{ level: AccessGrantLevel.manage }]);
+
+  await openActivityTab(page, event.id);
+  await expect(
+    activityRows(page, "Manager hinzugefügt").filter({
+      hasText: managerRole.name,
+    }),
+  ).toHaveCount(1);
 
   await switchUser(roleMember.user);
   await page.goto(`/app/events/${event.id}/settings`);

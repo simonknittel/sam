@@ -6,6 +6,7 @@ import {
   resolveAccess,
   type AccessCapabilities,
   type AccessGrant,
+  type AccessManagers,
 } from "@sam-monorepo/domain";
 import { toAccessGrants } from "../access/accessGrantRows.js";
 import { replaceAccessGrantsInTransaction } from "../access/accessGrantWrites.js";
@@ -20,7 +21,10 @@ import {
   rethrowRecordNotFound,
 } from "../errors.js";
 import { triggerNotificationsAfterSave } from "../notifications.js";
-import { createEventActivity } from "./eventActivity.js";
+import {
+  createEventActivity,
+  type ManagerActivityPayload,
+} from "./eventActivity.js";
 import { EventErrorMessage } from "./eventErrors.js";
 import { EVENT_MANAGE_GUARD_SELECT } from "./eventManageGuard.js";
 import { isEventUpdatable } from "./eventManageRules.js";
@@ -44,19 +48,37 @@ export const resolveEventAccess = (
     viewer: toAccessViewer(actor, EVENT_ACCESS),
   });
 
-/** The citizens of the Manage grants that a change adds and removes */
-const diffManagerCitizenIds = (
+const withoutIds = (ids: readonly string[], removedIds: readonly string[]) =>
+  ids.filter((id) => !removedIds.includes(id));
+
+/** The citizens and the roles of the Manage grants that a change adds and removes */
+const diffManagers = (
   previousGrants: readonly AccessGrant[],
   grants: readonly AccessGrant[],
 ) => {
-  const previousIds = new Set(getAccessManagers(previousGrants).citizenIds);
-  const ids = new Set(getAccessManagers(grants).citizenIds);
+  const previous = getAccessManagers(previousGrants);
+  const current = getAccessManagers(grants);
 
   return {
-    addedIds: [...ids].filter((id) => !previousIds.has(id)),
-    removedIds: [...previousIds].filter((id) => !ids.has(id)),
+    added: {
+      citizenIds: withoutIds(current.citizenIds, previous.citizenIds),
+      roleIds: withoutIds(current.roleIds, previous.roleIds),
+    },
+    removed: {
+      citizenIds: withoutIds(previous.citizenIds, current.citizenIds),
+      roleIds: withoutIds(previous.roleIds, current.roleIds),
+    },
   };
 };
+
+/** The payloads of the activity entries of the managers, one per grantee */
+const toManagerActivityPayloads = ({
+  citizenIds,
+  roleIds,
+}: AccessManagers): ManagerActivityPayload[] => [
+  ...citizenIds.map((citizenId) => ({ citizenId })),
+  ...roleIds.map((roleId) => ({ roleId })),
+];
 
 /**
  * After the event, nobody changes its access, like the other fields of the
@@ -106,15 +128,12 @@ export const loadEventAccessTarget = async (
     validateGrants: requireUpdatable,
     validateOwner: requireUpdatable,
     /**
-     * The activity of the event shows the citizens that become or stop being
-     * managers, and each new manager gets a notification. The roles of the
-     * Manage grants are only in the system log.
+     * The activity of the event shows the citizens and the roles that become
+     * or stop being managers. Only a new citizen manager gets a notification,
+     * not the members of a new manager role.
      */
     writeGrants: async (grants) => {
-      const { addedIds, removedIds } = diffManagerCitizenIds(
-        previousGrants,
-        grants,
-      );
+      const { added, removed } = diffManagers(previousGrants, grants);
 
       await rethrowRecordNotFound(
         () =>
@@ -126,19 +145,19 @@ export const loadEventAccessTarget = async (
               updatedById,
             );
 
-            for (const citizenId of addedIds)
+            for (const payload of toManagerActivityPayloads(added))
               await createEventActivity(transaction, {
                 eventId: event.id,
                 citizenId: updatedById,
                 type: EventActivityType.MANAGER_ADDED,
-                payload: { citizenId },
+                payload,
               });
-            for (const citizenId of removedIds)
+            for (const payload of toManagerActivityPayloads(removed))
               await createEventActivity(transaction, {
                 eventId: event.id,
                 citizenId: updatedById,
                 type: EventActivityType.MANAGER_REMOVED,
-                payload: { citizenId },
+                payload,
               });
           }),
         EventErrorMessage.NotFound,
@@ -146,7 +165,7 @@ export const loadEventAccessTarget = async (
 
       await triggerNotificationsAfterSave(
         context,
-        addedIds
+        added.citizenIds
           .filter((citizenId) => citizenId !== updatedById)
           .map((citizenId) => ({
             type: "EventManagerAdded",

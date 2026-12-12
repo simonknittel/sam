@@ -5,6 +5,10 @@ import type {
   Prisma,
 } from "@sam-monorepo/database/client";
 
+/** A manager is a citizen or a role (a Manage grant) */
+export type ManagerActivityPayload =
+  { readonly citizenId: string } | { readonly roleId: string };
+
 /**
  * The "event start" and "event end" entries have no stored type: the app
  * renders them from the startTime and the endTime of the event
@@ -42,12 +46,8 @@ export interface EventActivityPayloadByType {
     citizenId: string;
     reason: string | null;
   };
-  [EventActivityType.MANAGER_ADDED]: {
-    citizenId: string;
-  };
-  [EventActivityType.MANAGER_REMOVED]: {
-    citizenId: string;
-  };
+  [EventActivityType.MANAGER_ADDED]: ManagerActivityPayload;
+  [EventActivityType.MANAGER_REMOVED]: ManagerActivityPayload;
   [EventActivityType.LINEUP_TOGGLED]: {
     enabled: boolean;
   };

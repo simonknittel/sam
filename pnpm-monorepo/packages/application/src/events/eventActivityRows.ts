@@ -34,6 +34,8 @@ export interface EventActivityRow {
    * exist (anymore)
    */
   readonly affectedCitizen: EventActivityCitizen | null;
+  /** Null unless a role became or stopped being a manager */
+  readonly affectedRoleId: string | null;
 }
 
 const TYPES_WITH_AFFECTED_CITIZEN_IN_PAYLOAD: ReadonlySet<EventActivityType> =
@@ -59,6 +61,22 @@ const SELF_APPLIED_TYPES: ReadonlySet<EventActivityType> = new Set([
 ]);
 
 const affectedCitizenPayloadSchema = z.object({ citizenId: z.string() });
+
+const MANAGER_TYPES: ReadonlySet<EventActivityType> = new Set([
+  EventActivityType.MANAGER_ADDED,
+  EventActivityType.MANAGER_REMOVED,
+]);
+
+const affectedRolePayloadSchema = z.object({ roleId: z.string() });
+
+const getAffectedRoleId = (activity: {
+  readonly type: EventActivityType;
+  readonly payload: Prisma.JsonValue;
+}): string | null =>
+  MANAGER_TYPES.has(activity.type)
+    ? (affectedRolePayloadSchema.safeParse(activity.payload).data?.roleId ??
+      null)
+    : null;
 
 const getAffectedCitizenId = (activity: {
   readonly type: EventActivityType;
@@ -131,6 +149,7 @@ export const findEventActivityRows = async (
     payload: activity.payload,
     actor: activity.citizen,
     affectedCitizen: getAffectedCitizen(activity),
+    affectedRoleId: getAffectedRoleId(activity),
   }));
 };
 
