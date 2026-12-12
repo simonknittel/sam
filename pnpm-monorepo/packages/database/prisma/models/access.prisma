@@ -1,0 +1,98 @@
+/// The levels of a grant. The domain gives this enum to the code as
+/// `AccessLevel` (`packages/domain/src/access/accessLevel.ts`). A higher level
+/// includes the lower ones. The order of the values is the order of the
+/// ladder: the backfill of the migration access_grants_backfill takes the
+/// highest level with `MAX()`.
+enum AccessGrantLevel {
+  view
+  edit
+  /// Settings, access and delete
+  manage
+}
+
+/// Who a grant names. The domain gives this enum to the code as
+/// `AccessGranteeKind` (`packages/domain/src/access/accessGrantee.ts`). The
+/// event groups are relative to the item: on an event they mean this event,
+/// on a briefing page the event that contains the page.
+enum AccessGrantGranteeKind {
+  citizen
+  role
+  everyone
+  event_viewers
+  event_participants
+  event_managers
+  /// The citizens of a lineup position and of its sub-positions
+  position
+}
+
+/// A grant of the access system of event templates, wiki pages (the global
+/// wiki and the briefings), events and tasks: a grantee gets a level on one
+/// item. The rules are in `packages/domain/src/access/`. The owner of an item
+/// is a column of the item (`ownerId`), not a grant. The use cases replace
+/// the grants of an item, thus a grant has no update columns.
+///
+/// Each item kind has its own nullable column with a foreign key, like
+/// `ReadMarker`. The briefing pages share `wikiPageId` with the pages of the
+/// global wiki.
+///
+/// Hand-written rules in the migration access_grants:
+/// - CHECK `AccessGrant_item_check`: exactly one item column is set.
+/// - CHECK `AccessGrant_grantee_check`: only the grantee column of the grantee
+///   kind is set. A citizen grant has a citizen and a role grant has a role.
+///   A position grant can have no position: the deletion of the position sets
+///   NULL, and such a grant names nobody (fail closed).
+/// - CHECK `AccessGrant_event_grantee_check`: the event groups and the
+///   positions are grantees only on events and on wiki pages. That the wiki
+///   page is a briefing page (namespace EVENT) needs the page, thus the
+///   application checks it, and the engine ignores the grantee kinds that
+///   the item kind does not allow.
+/// - The unique indexes `AccessGrant_<item column>_grantee_key`: one grant
+///   for each grantee of an item. The key of the grantee is an expression:
+///   the id of the citizen, role or position, an empty text for the groups,
+///   and NULL for a position grant without a position. NULLs are distinct,
+///   thus the grants of a deleted lineup subtree do not collide. The item
+///   column comes first, thus the same indexes serve the lookups by item and
+///   the cascade delete of an item.
+///
+/// To add an item kind: add a nullable column with its relation named
+/// `accessGrants`, extend `AccessGrant_item_check` and add a unique index of
+/// the same form in a new migration.
+model AccessGrant {
+  id String @id @default(cuid(2))
+
+  eventTemplateId String?
+  eventTemplate   EventTemplate? @relation(fields: [eventTemplateId], references: [id], onDelete: Cascade)
+  wikiPageId      String?
+  wikiPage        WikiPage?      @relation(fields: [wikiPageId], references: [id], onDelete: Cascade)
+  eventId         String?
+  event           Event?         @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  taskId          String?
+  task            Task?          @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  granteeKind       AccessGrantGranteeKind
+  /// Only for the grantee kind "citizen"
+  granteeCitizenId  String?
+  granteeCitizen    Citizen?               @relation("receivedAccessGrants", fields: [granteeCitizenId], references: [id], onDelete: Cascade)
+  /// Only for the grantee kind "role"
+  granteeRoleId     String?
+  granteeRole       Role?                  @relation(fields: [granteeRoleId], references: [id], onDelete: Cascade)
+  /// Only for the grantee kind "position". The deletion of the position sets
+  /// NULL instead of a delete, thus the grant stays visible as a grant of a
+  /// deleted position and gives only the managers access.
+  granteePositionId String?
+  granteePosition   EventPosition?         @relation(fields: [granteePositionId], references: [id], onDelete: SetNull)
+
+  level AccessGrantLevel
+
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  /// NULL for the grants of the migration access_grants_backfill
+  createdById String?
+  createdBy   Citizen? @relation("createdAccessGrants", fields: [createdById], references: [id], onDelete: SetNull)
+
+  /// The grants that name a citizen or a role, for the lists of the visible
+  /// items
+  @@index([granteeCitizenId])
+  @@index([granteeRoleId])
+  /// The SET NULL of a deleted position
+  @@index([granteePositionId])
+}

@@ -26,6 +26,12 @@ model Task {
   createdAt           DateTime          @default(now()) @db.Timestamptz(3)
   createdById         String?
   createdBy           Citizen?          @relation("createdBy", fields: [createdById], references: [id], onDelete: SetNull)
+  /// Manage plus the transfer of the owner (see `TASK_ACCESS` of the domain).
+  /// NULL only after the deletion of the citizen.
+  ownerId             String?
+  owner               Citizen?          @relation("ownedTasks", fields: [ownerId], references: [id], onDelete: SetNull)
+  /// Manage grants name the managers of the task
+  accessGrants        AccessGrant[]
   /// A CHECK constraint makes sure that exactly the value column of the reward
   /// type is set (see the migration remove_task_reward_silc).
   rewardType          TaskRewardType
@@ -52,6 +58,8 @@ model Task {
   canSelfComplete     Boolean           @default(false)
   readMarkers         ReadMarker[]
   silcTransactions    SilcTransaction[]
+
+  @@index([ownerId])
 }
 
 model TaskAssignment {

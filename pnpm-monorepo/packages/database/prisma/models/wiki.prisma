@@ -103,13 +103,16 @@ model WikiPage {
   tagsText   String @default("")
 
   /// PUBLIC only on a top-level page (CHECK constraint)
-  visibility  WikiPageVisibility   @default(INHERIT)
-  editability WikiPageEditability  @default(INHERIT)
+  visibility   WikiPageVisibility   @default(INHERIT)
+  editability  WikiPageEditability  @default(INHERIT)
   /// Manage access has no enum: it is purely additive along the hierarchy.
   /// A page is managed by the ADMIN roles listed here plus everyone managing
   /// any of its ancestors, so owners and managers of a page always keep all
   /// three tiers on its whole subtree.
-  roleAccess  WikiPageRoleAccess[]
+  roleAccess   WikiPageRoleAccess[]
+  /// The grants of the page of the global wiki (citizens, roles, everyone) or
+  /// of the briefing page (the event groups, see `eventReadScope`)
+  accessGrants AccessGrant[]
 
   imageUploadability      WikiPageUploadability @default(INHERIT)
   attachmentUploadability WikiPageUploadability @default(INHERIT)
@@ -136,6 +139,10 @@ model WikiPage {
   /// scope to managers-only. The edit scope is validated to stay a subset of
   /// the read scope, and an edit scope POSITION always stores the read
   /// scope's position.
+  /// Replaced by `visibility`, `editability` and the grants of the page (see
+  /// `toBriefingPageAccessFields()` of the domain). The migration
+  /// access_grants_backfill writes them from these columns, and the contract
+  /// migration of the access grants drops these columns.
   eventReadScope           WikiPageEventScope @default(INHERIT)
   eventReadScopePositionId String?
   eventReadScopePosition   EventPosition?     @relation("wikiReadScopePages", fields: [eventReadScopePositionId], references: [id], onDelete: SetNull)

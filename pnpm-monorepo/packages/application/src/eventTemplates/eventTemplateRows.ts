@@ -163,7 +163,7 @@ export const findEventTemplateOwners = async (
   if (!toEventTemplateViewer(actor).hasEventManage) return [];
 
   return context.prisma.citizen.findMany({
-    where: { ...ACTIVE_CITIZEN_WHERE, ownedEventTemplates: { some: {} } },
+    where: { ...ACTIVE_CITIZEN_WHERE, legacyOwnedEventTemplates: { some: {} } },
     select: CITIZEN_REFERENCE_SELECT,
     orderBy: { handle: "asc" },
   });

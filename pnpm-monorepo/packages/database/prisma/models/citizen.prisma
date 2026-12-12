@@ -30,6 +30,7 @@ model Citizen {
   updatedIamSettings                           IamSetting[]                         @relation("updatedBy")
   eventManagers                                Event[]                              @relation("eventManagers")
   createdEvents                                Event[]                              @relation("createdEvents")
+  ownedEvents                                  Event[]                              @relation("ownedEvents")
   deletedEvents                                Event[]                              @relation("deletedEvents")
   discordPublishedEvents                       Event[]                              @relation("discordPublishedEvents")
   eventParticipations                          EventParticipant[]                   @relation("citizen")
@@ -45,8 +46,10 @@ model Citizen {
   createdEventTemplates                        EventTemplate[]                      @relation("createdEventTemplates")
   updatedEventTemplates                        EventTemplate[]                      @relation("updatedEventTemplates")
   ownedEventTemplates                          EventTemplate[]                      @relation("ownedEventTemplates")
+  legacyOwnedEventTemplates                    EventTemplate[]                      @relation("legacyOwnedEventTemplates")
   deletedEventTemplates                        EventTemplate[]                      @relation("deletedEventTemplates")
   createdTasks                                 Task[]                               @relation("createdBy")
+  ownedTasks                                   Task[]                               @relation("ownedTasks")
   cancelledTasks                               Task[]                               @relation("cancelledBy")
   deletedTasks                                 Task[]                               @relation("deletedBy")
   assignedTasks                                TaskAssignment[]                     @relation("citizen")
@@ -117,6 +120,8 @@ model Citizen {
   ownedShareGrants                             ShareGrant[]                         @relation("ownedShareGrants")
   receivedShareGrants                          ShareGrant[]                         @relation("receivedShareGrants")
   revokedShareGrants                           ShareGrant[]                         @relation("revokedShareGrants")
+  receivedAccessGrants                         AccessGrant[]                        @relation("receivedAccessGrants")
+  createdAccessGrants                          AccessGrant[]                        @relation("createdAccessGrants")
   remoteControlProgramRuntimes                 RemoteControlProgramRuntime[]
   remoteControlProgramWatchLeases              RemoteControlProgramWatchLease[]
   remoteControlProgramCurrentStates            RemoteControlProgramCurrentState[]

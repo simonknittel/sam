@@ -122,6 +122,7 @@ model Role {
   manualNotifications       ManualNotificationRole[]
   tags                      RoleTagAssignment[]
   shareGrants               ShareGrantGranteeRole[]
+  accessGrants              AccessGrant[]
 
   /// Markdown
   description            String?
