@@ -6,7 +6,7 @@ import {
 } from "@sam-monorepo/domain";
 import type { ApplicationContext } from "../../context.js";
 import {
-  getSwitchedOffSettingsWhere,
+  selectSwitchedOffSettings,
   toSwitchedOffMembers,
 } from "../../settings/readSettings.js";
 
@@ -38,10 +38,7 @@ export const findWebPushDeliveries = async <
     },
     select: {
       id: true,
-      settings: {
-        where: getSwitchedOffSettingsWhere(SettingFamily.WebPushNotification),
-        select: { key: true },
-      },
+      settings: selectSwitchedOffSettings(SettingFamily.WebPushNotification),
       // The Prisma client leaves out the keys of a subscription by default,
       // thus the delivery selects them explicitly
       webPushSubscriptions: {

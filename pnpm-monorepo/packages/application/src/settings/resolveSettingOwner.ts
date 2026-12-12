@@ -6,6 +6,11 @@ import { getOwnMcpGrantWhere } from "../mcpSettings/ownMcpGrant.js";
 import { SettingErrorMessage } from "./settingErrors.js";
 import { ADMIN_SETTING_OWNER, type SettingOwner } from "./settingOwner.js";
 
+export enum SettingAccess {
+  Read = "read",
+  Write = "write",
+}
+
 const requireOneScope = (
   resolvedKeys: readonly ResolvedSettingKey[],
 ): SettingScope | null => {
@@ -36,59 +41,44 @@ const requireOwnGrant = async (
 };
 
 /**
- * The owner of the settings that the actor reads. All keys must belong to one
- * scope. An admin setting needs no permission to read it, and an actor
- * without a citizen reads the defaults of the personal settings.
+ * The owner of the settings of the keys. All keys must belong to one scope. A
+ * citizen has only the own settings, and a setting of a connected AI client
+ * needs the owner of the grant. A write needs the permission of each key (an
+ * admin setting always has one); a read of an admin setting needs no
+ * permission, because the pages and the shell show the values to everyone.
  *
- * @returns null for an actor without a citizen and personal settings
+ * @returns null for a read of personal settings by an actor without a citizen:
+ * such an actor has no rows, thus the defaults apply
  */
-export const resolveReadableSettingOwner = async (
+export async function resolveSettingOwner(
   context: ApplicationContext,
   actor: Actor,
   resolvedKeys: readonly ResolvedSettingKey[],
   oauthGrantId: string | null,
-): Promise<SettingOwner | null> => {
-  const scope = requireOneScope(resolvedKeys);
-  if (scope !== SettingScope.OAuthGrant && oauthGrantId)
-    throw new ValidationError(SettingErrorMessage.GrantOfWrongScope);
-
-  switch (scope) {
-    case null:
-    case SettingScope.Admin:
-      return ADMIN_SETTING_OWNER;
-
-    case SettingScope.Citizen:
-      return actor.citizen
-        ? { scope: SettingScope.Citizen, citizenId: actor.citizen.id }
-        : null;
-
-    case SettingScope.OAuthGrant:
-      return requireOwnGrant(context, actor, oauthGrantId);
-
-    default:
-      throw new Error(`Unknown setting scope: ${scope satisfies never}`);
-  }
-};
-
-/**
- * The owner of the settings that the actor changes: a citizen changes only
- * the own settings, a setting of a connected AI client needs the owner of the
- * grant, and each key needs its permission (an admin setting always has one).
- * All keys must belong to one scope.
- */
-export const requireWritableSettingOwner = async (
+  access: SettingAccess.Write,
+): Promise<SettingOwner>;
+export async function resolveSettingOwner(
   context: ApplicationContext,
   actor: Actor,
   resolvedKeys: readonly ResolvedSettingKey[],
   oauthGrantId: string | null,
-): Promise<SettingOwner> => {
-  for (const { definition } of resolvedKeys)
-    if (definition.permission)
-      requirePermission(
-        actor,
-        definition.permission.resource,
-        definition.permission.operation,
-      );
+  access: SettingAccess.Read,
+): Promise<SettingOwner | null>;
+export async function resolveSettingOwner(
+  context: ApplicationContext,
+  actor: Actor,
+  resolvedKeys: readonly ResolvedSettingKey[],
+  oauthGrantId: string | null,
+  access: SettingAccess,
+): Promise<SettingOwner | null> {
+  if (access === SettingAccess.Write)
+    for (const { definition } of resolvedKeys)
+      if (definition.permission)
+        requirePermission(
+          actor,
+          definition.permission.resource,
+          definition.permission.operation,
+        );
 
   const scope = requireOneScope(resolvedKeys);
   if (scope !== SettingScope.OAuthGrant && oauthGrantId)
@@ -100,6 +90,8 @@ export const requireWritableSettingOwner = async (
       return ADMIN_SETTING_OWNER;
 
     case SettingScope.Citizen:
+      if (!actor.citizen && access === SettingAccess.Read) return null;
+
       return {
         scope: SettingScope.Citizen,
         citizenId: requireCitizen(actor).id,
@@ -111,4 +103,4 @@ export const requireWritableSettingOwner = async (
     default:
       throw new Error(`Unknown setting scope: ${scope satisfies never}`);
   }
-};
+}

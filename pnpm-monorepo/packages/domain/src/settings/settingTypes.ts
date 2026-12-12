@@ -52,8 +52,12 @@ export type SettingInput =
       /** The text of the empty list */
       readonly emptyText: string;
       readonly note: string;
-      /** The client checks a new entry with this pattern */
-      readonly entryPattern: RegExp;
+      /**
+       * The client checks a new entry with this pattern: the source of a
+       * regular expression, because a server component cannot give a
+       * `RegExp` to a client component
+       */
+      readonly entryPattern: string;
       readonly invalidEntryText: string;
     }
   | {
@@ -74,7 +78,7 @@ export interface SettingTile<Input> {
   readonly input: Input;
 }
 
-export interface SettingPermission {
+interface SettingPermission {
   readonly resource: PermissionSet["resource"];
   readonly operation: PermissionSet["operation"];
 }
@@ -87,7 +91,11 @@ interface SettingDefinitionBase<Value extends SettingValue> {
    * it. A row that the schema refuses gives the default.
    */
   readonly schema: z.ZodType<Value>;
-  /** The value without a row. The save removes a row with this value. */
+  /**
+   * The value without a row. A save of the default removes the row, thus a
+   * row exists only for a value that is not the default: an on/off switch
+   * (default `true`) has a row only when it is off, with the value `false`.
+   */
   readonly defaultValue: Value;
   /**
    * The permission to change the setting. Each admin setting has one. A
@@ -108,14 +116,14 @@ export interface SettingDefinition<
   readonly tile?: SettingTile<SettingInput>;
 }
 
-/**
- * The members of a key family. The last segment of the key of a member is the
- * member with underscores instead of dashes.
- */
+/** The members of a key family, see `getSettingFamilyKey()` */
 export interface SettingFamilyMembers<Member extends string> {
-  /** Null for a family without a closed list, for example the MCP tools */
+  /**
+   * Null for a family without a closed list, for example the MCP tools: the
+   * generic saves refuse its keys, because only the host can check that a
+   * member exists
+   */
   readonly all: readonly Member[] | null;
-  toKeySegment(member: Member): string;
   /** Null for a segment that names no member */
   fromKeySegment(segment: string): Member | null;
 }

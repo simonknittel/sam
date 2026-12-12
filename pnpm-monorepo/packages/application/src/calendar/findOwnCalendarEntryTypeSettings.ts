@@ -7,7 +7,7 @@ import {
 import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
 import {
-  getSwitchedOffSettingsWhere,
+  selectSwitchedOffSettings,
   toSwitchedOffMembers,
 } from "../settings/readSettings.js";
 import { CALENDAR_ENTRY_COLLECTORS } from "./calendarEntryCollectors.js";
@@ -21,7 +21,7 @@ export interface CalendarEntryTypeSetting {
 
 /**
  * The types that the actor can read with their switches. An actor without a
- * citizen has no rows and cannot create any, thus each type is switched on.
+ * citizen cannot save switches, thus each type is switched on.
  */
 export const findOwnCalendarEntryTypeSettings = async (
   context: ApplicationContext,
@@ -31,18 +31,19 @@ export const findOwnCalendarEntryTypeSettings = async (
     CALENDAR_ENTRY_COLLECTORS[type].canRead(actor),
   );
 
-  const citizenId = actor.citizen?.id;
-  const switchedOffRows = citizenId
-    ? await context.prisma.setting.findMany({
-        where: {
-          citizenId,
-          ...getSwitchedOffSettingsWhere(SettingFamily.CalendarEntryType),
+  const citizen = actor.citizen
+    ? await context.prisma.citizen.findUnique({
+        where: { id: actor.citizen.id },
+        select: {
+          settings: selectSwitchedOffSettings(SettingFamily.CalendarEntryType),
         },
-        select: { key: true },
       })
-    : [];
+    : null;
   const switchedOffTypes = new Set(
-    toSwitchedOffMembers(SettingFamily.CalendarEntryType, switchedOffRows),
+    toSwitchedOffMembers(
+      SettingFamily.CalendarEntryType,
+      citizen?.settings ?? [],
+    ),
   );
 
   return readableTypes.map((type) => ({

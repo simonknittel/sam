@@ -1,4 +1,8 @@
-import { EventContainerKind, WikiScopeKind } from "@sam-monorepo/domain";
+import {
+  EventContainerKind,
+  SettingKey,
+  WikiScopeKind,
+} from "@sam-monorepo/domain";
 import { collectWikiPageLinkIds } from "@sam-monorepo/wiki-editor";
 import {
   buildWikiPageHref,
@@ -10,6 +14,7 @@ import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
 import { NotFoundError } from "../errors.js";
 import { idSchema } from "../pagination.js";
+import { readSettingValue } from "../settings/readSettings.js";
 import { withSpan } from "../withSpan.js";
 import {
   getAccessibleWikiPage,
@@ -20,7 +25,6 @@ import {
   loadWikiMentionedCitizens,
 } from "./wikiContentReferences.js";
 import { WikiErrorMessage } from "./wikiErrors.js";
-import { loadWikiIframeAllowlist } from "./wikiIframeAllowlist.js";
 import { loadWikiLinkablePages } from "./wikiPageContent.js";
 import { canAddWikiChildren } from "./wikiPagePlacement.js";
 import { findWikiPageTags } from "./wikiPageTags.js";
@@ -94,7 +98,7 @@ export const getWikiPage = (
         select: { content: true },
       }),
       findWikiPageTags(context, scope, page.id),
-      loadWikiIframeAllowlist(context.prisma),
+      readSettingValue(context.prisma, SettingKey.WikiIframeAllowlist),
       loadWikiLinkablePages(context, actor, scope),
     ]);
     const content = record?.content ?? null;

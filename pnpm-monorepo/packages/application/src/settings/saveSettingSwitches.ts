@@ -2,7 +2,7 @@ import * as z from "zod";
 import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
 import { withSpan } from "../withSpan.js";
-import { requireWritableSettingOwner } from "./requireSettingOwner.js";
+import { resolveSettingOwner, SettingAccess } from "./resolveSettingOwner.js";
 import {
   MAXIMUM_SETTING_KEYS,
   oauthGrantIdSchema,
@@ -49,7 +49,7 @@ export interface SaveSettingSwitchesOutput {
 
 /**
  * Saves the on/off switches of one owner in one transaction. See
- * `requireWritableSettingOwner()` for the checks.
+ * `resolveSettingOwner()` for the checks.
  */
 export const saveSettingSwitches = (
   context: ApplicationContext,
@@ -57,13 +57,14 @@ export const saveSettingSwitches = (
   input: SaveSettingSwitchesInput,
 ): Promise<SaveSettingSwitchesOutput> =>
   withSpan(context, "saveSettingSwitches", async () => {
-    const owner = await requireWritableSettingOwner(
+    const owner = await resolveSettingOwner(
       context,
       actor,
       input.switches.map((settingSwitch) =>
         resolveKnownSettingKey(settingSwitch.key),
       ),
       input.oauth_grant_id,
+      SettingAccess.Write,
     );
 
     const changes = await writeSettings(

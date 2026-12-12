@@ -2,8 +2,8 @@
 /// `SETTING_FAMILIES`). The owner columns give the scope: none for an admin
 /// setting, `citizenId` for a personal setting and `oauthGrantId` for a
 /// setting of a connected AI client. At most one owner column (CHECK
-/// `Setting_owner_check`). No row means the default of the key, thus the
-/// personal on/off switches have a row only when they are switched off.
+/// `Setting_owner_check`). For the rows of the defaults, see `defaultValue`
+/// in the registry.
 ///
 /// One row for each key and owner: the migration makes the unique index with
 /// `NULLS NOT DISTINCT`, thus an admin setting exists only once. Prisma cannot

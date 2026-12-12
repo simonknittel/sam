@@ -8,7 +8,7 @@ import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
 import { withSpan } from "../withSpan.js";
 import { readSettingValues } from "./readSettings.js";
-import { resolveReadableSettingOwner } from "./requireSettingOwner.js";
+import { resolveSettingOwner, SettingAccess } from "./resolveSettingOwner.js";
 import {
   MAXIMUM_SETTING_KEYS,
   oauthGrantIdSchema,
@@ -30,10 +30,8 @@ export interface SettingOutput {
 }
 
 /**
- * The values of the settings of one owner, or their defaults. A citizen reads
- * the own settings, and the owner of a grant reads its settings. An admin
- * setting needs no permission to read it: the pages and the shell show the
- * values to everyone.
+ * The values of the settings of one owner, or their defaults. See
+ * `resolveSettingOwner()` for the checks.
  */
 export const findSettings = (
   context: ApplicationContext,
@@ -42,22 +40,21 @@ export const findSettings = (
 ): Promise<SettingOutput[]> =>
   withSpan(context, "findSettings", async () => {
     const resolvedKeys = input.keys.map(resolveKnownSettingKey);
-    const owner = await resolveReadableSettingOwner(
+    const owner = await resolveSettingOwner(
       context,
       actor,
       resolvedKeys,
       input.oauth_grant_id,
+      SettingAccess.Read,
     );
 
-    // An actor without a citizen has no rows, thus the defaults apply
     const values = owner
-      ? await readSettingValues(context, owner, input.keys)
+      ? await readSettingValues(context.prisma, owner, input.keys)
       : new Map<string, SettingValue>();
 
-    return input.keys.map((key) => ({
+    return resolvedKeys.map(({ key, definition }) => ({
       key,
-      value:
-        values.get(key) ?? resolveKnownSettingKey(key).definition.defaultValue,
+      value: values.get(key) ?? definition.defaultValue,
     }));
   });
 

@@ -6,12 +6,6 @@ import {
 import type { ApplicationContext } from "../context.js";
 import { readSettingValue } from "../settings/readSettings.js";
 
-/** The hostnames that generic iframes may embed. An invalid value allows none. */
-export const loadWikiIframeAllowlist = (
-  prisma: ApplicationContext["prisma"],
-): Promise<string[]> =>
-  readSettingValue({ prisma }, SettingKey.WikiIframeAllowlist);
-
 /**
  * Content that does not come from the editor (an import, a Markdown text)
  * bypasses the insertion-time validation, thus its writes check it with this
@@ -21,7 +15,10 @@ export const findDisallowedWikiIframeSources = async (
   prisma: ApplicationContext["prisma"],
   content: unknown,
 ): Promise<string[]> => {
-  const iframeAllowlist = await loadWikiIframeAllowlist(prisma);
+  const iframeAllowlist = await readSettingValue(
+    prisma,
+    SettingKey.WikiIframeAllowlist,
+  );
 
   return collectWikiIframeSrcs(content).filter(
     (source) => !isWikiIframeSrcAllowed(source, iframeAllowlist),

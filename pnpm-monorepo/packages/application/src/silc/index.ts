@@ -18,7 +18,6 @@ export {
   findRolesForSalaries,
   type RoleForSalaries,
 } from "./findRolesForSalaries.js";
-export { getAuecConversionRate } from "./getAuecConversionRate.js";
 export {
   refreshSilcBalances,
   type RefreshSilcBalancesOutput,

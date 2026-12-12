@@ -3,7 +3,7 @@ import { SettingFamily } from "@sam-monorepo/domain";
 import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
 import {
-  getSwitchedOffSettingsWhere,
+  selectSwitchedOffSettings,
   toSwitchedOffMembers,
 } from "../settings/readSettings.js";
 import { withSpan } from "../withSpan.js";
@@ -59,10 +59,7 @@ export const resolvePrincipal = (
         createdAt: true,
         lastUsedAt: true,
         revokedAt: true,
-        settings: {
-          where: getSwitchedOffSettingsWhere(SettingFamily.McpTool),
-          select: { key: true },
-        },
+        settings: selectSwitchedOffSettings(SettingFamily.McpTool),
       },
     });
 

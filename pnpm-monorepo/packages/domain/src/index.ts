@@ -361,12 +361,10 @@ export {
   MAXIMUM_MCP_TOOL_NAME_LENGTH,
   MAXIMUM_SETTING_KEY_LENGTH,
   MCP_TOOL_NAME_PATTERN,
-  SETTINGS,
-  SETTING_FAMILIES,
   SettingFamily,
   SettingKey,
   getSettingFamilyKey,
-  getSettingTileInput,
+  getSettingFamilyKeys,
   getSettingTilesOfApp,
   isSameSettingValue,
   parseSettingValue,
@@ -374,8 +372,6 @@ export {
   type ResolvedSettingKey,
   type SettingFamilyMemberTypes,
   type SettingFamilyValueOf,
-  type SettingTileField,
-  type SettingTileOfApp,
   type SettingValueOf,
 } from "./settings/settingRegistry.js";
 export {
@@ -384,9 +380,7 @@ export {
   SettingScope,
   type SettingDefinition,
   type SettingFamilyDefinition,
-  type SettingFamilyMembers,
   type SettingInput,
-  type SettingPermission,
   type SettingValue,
 } from "./settings/settingTypes.js";
 export { bookBalancesToZero } from "./silc/bookBalancesToZero.js";
@@ -508,9 +502,6 @@ export {
 } from "./wiki/wikiSearch.js";
 export {
   MAXIMUM_WIKI_FEATURED_PAGES,
-  MAXIMUM_WIKI_IFRAME_ALLOWLIST_ENTRIES,
-  WIKI_HOSTNAME_PATTERN,
-  WIKI_PAGE_LINK_TEXTS,
   WikiPageLinkKey,
 } from "./wiki/wikiSettings.js";
 export {

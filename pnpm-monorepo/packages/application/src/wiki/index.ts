@@ -59,6 +59,10 @@ export {
   type ExportWikiPageContentOutput,
 } from "./exportWikiPageContent.js";
 export {
+  findWikiPageLinkTarget,
+  type WikiPageLinkTarget,
+} from "./findWikiPageLinkTarget.js";
+export {
   WikiPageAccessTier,
   getAccessibleWikiPage,
 } from "./getAccessibleWikiPage.js";
@@ -261,12 +265,6 @@ export {
   type WikiSearchResults,
   type WikiSearchTagResult,
 } from "./wikiSearch.js";
-export {
-  findWikiPageLinkTarget,
-  findWikiSettings,
-  type WikiPageLinkTarget,
-  type WikiSettings,
-} from "./wikiSettings.js";
 export {
   findWikiTagPages,
   type WikiTagPage,

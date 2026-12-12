@@ -18,4 +18,3 @@ export {
   type SaveSettingSwitchesInput,
   type SaveSettingSwitchesOutput,
 } from "./saveSettingSwitches.js";
-export { SettingErrorMessage } from "./settingErrors.js";

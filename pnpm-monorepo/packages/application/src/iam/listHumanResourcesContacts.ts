@@ -1,13 +1,14 @@
 import {
   ACTIVE_CITIZEN_WHERE,
   EFFECTIVE_ROLE_PERMISSIONS_SELECT,
+  SettingKey,
   comparePermissionSets,
   getPermissionSetsByRoles,
   resolveEffectiveRoles,
 } from "@sam-monorepo/domain";
 import type { ApplicationContext } from "../context.js";
+import { readSettingValue } from "../settings/readSettings.js";
 import { withSpan } from "../withSpan.js";
-import { getHumanResourcesRoleIds } from "./getHumanResourcesRoleIds.js";
 
 /**
  * The where-fragment matches a superset, because Prisma cannot compare
@@ -20,7 +21,11 @@ export const listHumanResourcesContacts = (
   context: ApplicationContext,
 ): Promise<string[]> =>
   withSpan(context, "listHumanResourcesContacts", async () => {
-    const humanResourcesRoleIds = await getHumanResourcesRoleIds(context);
+    // The ids of deleted roles match no role
+    const humanResourcesRoleIds = await readSettingValue(
+      context.prisma,
+      SettingKey.HumanResourcesRoleIds,
+    );
     if (humanResourcesRoleIds.length === 0) return [];
 
     const candidates = await context.prisma.citizen.findMany({

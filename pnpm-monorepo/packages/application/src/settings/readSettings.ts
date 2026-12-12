@@ -17,23 +17,18 @@ import {
   type SettingOwner,
 } from "./settingOwner.js";
 
-/** The client of the application context, or a transaction of it */
-interface SettingDatabase {
-  readonly prisma: Pick<ApplicationContext["prisma"], "setting">;
-}
-
 /**
  * The value of each key for the owner, or its default without a row. No
  * permission check: the caller checks it.
  */
 export const readSettingValues = async (
-  context: SettingDatabase,
+  prisma: ApplicationContext["prisma"],
   owner: SettingOwner,
   keys: readonly string[],
 ): Promise<Map<string, SettingValue>> => {
   const rows =
     keys.length > 0
-      ? await context.prisma.setting.findMany({
+      ? await prisma.setting.findMany({
           where: { key: { in: [...keys] }, ...getSettingOwnerColumns(owner) },
           select: { key: true, value: true },
         })
@@ -50,11 +45,11 @@ export const readSettingValues = async (
 
 /** See `readSettingValues()`. Without an owner, an admin setting. */
 export const readSettingValue = async <Key extends SettingKey>(
-  context: SettingDatabase,
+  prisma: ApplicationContext["prisma"],
   key: Key,
   owner: SettingOwner = ADMIN_SETTING_OWNER,
 ): Promise<SettingValueOf<Key>> => {
-  const values = await readSettingValues(context, owner, [key]);
+  const values = await readSettingValues(prisma, owner, [key]);
 
   // `parseSettingValue()` parses the value with the schema of the key
   return values.get(key) as SettingValueOf<Key>;
@@ -62,31 +57,31 @@ export const readSettingValue = async <Key extends SettingKey>(
 
 /** See `readSettingValues()`. Without an owner, an admin setting. */
 export const readSettingFamilyValue = async <Family extends SettingFamily>(
-  context: SettingDatabase,
+  prisma: ApplicationContext["prisma"],
   family: Family,
   member: SettingFamilyMemberTypes[Family],
   owner: SettingOwner = ADMIN_SETTING_OWNER,
 ): Promise<SettingFamilyValueOf<Family>> => {
   const key = getSettingFamilyKey(family, member);
-  const values = await readSettingValues(context, owner, [key]);
+  const values = await readSettingValues(prisma, owner, [key]);
 
   // `parseSettingValue()` parses the value with the schema of the family
   return values.get(key) as SettingFamilyValueOf<Family>;
 };
 
 /**
- * The rows of the members of a family that are switched off. A switch has the
- * default `true`, thus only a switched-off member has a row, with `false`.
- * Combine it with the owner columns, or use it in the relation `settings` of
- * an owner.
+ * The rows of the switched-off members of a family (see `defaultValue` of the
+ * registry), for the relation `settings` of an owner. `toSwitchedOffMembers()`
+ * gives their members.
  */
-export const getSwitchedOffSettingsWhere = (family: SettingFamily) =>
+export const selectSwitchedOffSettings = (family: SettingFamily) =>
   ({
-    key: { startsWith: `${family}.` },
-    value: { equals: false },
-  }) satisfies Prisma.SettingWhereInput;
+    where: { key: { startsWith: `${family}.` }, value: { equals: false } },
+    select: { key: true },
+    orderBy: { key: "asc" },
+  }) satisfies Prisma.SettingFindManyArgs;
 
-/** The members of the rows of `getSwitchedOffSettingsWhere()` */
+/** The members of the rows of `selectSwitchedOffSettings()` */
 export const toSwitchedOffMembers = <Family extends SettingFamily>(
   family: Family,
   rows: readonly { readonly key: string }[],

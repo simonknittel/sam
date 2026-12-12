@@ -1,10 +1,11 @@
+import { SettingKey } from "@sam-monorepo/domain";
 import { isWikiIframeSrcAllowed } from "@sam-monorepo/wiki-editor";
 import * as z from "zod";
 import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
 import { ValidationError } from "../errors.js";
+import { readSettingValue } from "../settings/readSettings.js";
 import { WikiErrorMessage } from "./wikiErrors.js";
-import { loadWikiIframeAllowlist } from "./wikiIframeAllowlist.js";
 
 /** The URLs of real embeds are much shorter: the limit keeps the check small */
 const MAXIMUM_WIKI_IFRAME_SOURCE_LENGTH = 2_000;
@@ -30,7 +31,10 @@ export const validateWikiIframeSrc = async (
   _actor: Actor,
   input: ValidateWikiIframeSrcInput,
 ): Promise<ValidateWikiIframeSrcOutput> => {
-  const allowlist = await loadWikiIframeAllowlist(context.prisma);
+  const allowlist = await readSettingValue(
+    context.prisma,
+    SettingKey.WikiIframeAllowlist,
+  );
   if (!isWikiIframeSrcAllowed(input.src, allowlist))
     throw new ValidationError(WikiErrorMessage.IframeSourceNotAllowed);
 

@@ -3,7 +3,7 @@ import * as z from "zod";
 import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
 import { withSpan } from "../withSpan.js";
-import { requireWritableSettingOwner } from "./requireSettingOwner.js";
+import { resolveSettingOwner, SettingAccess } from "./resolveSettingOwner.js";
 import {
   oauthGrantIdSchema,
   resolveKnownSettingKey,
@@ -46,7 +46,7 @@ export interface SaveSettingOutput {
   readonly changed: boolean;
 }
 
-/** See `requireWritableSettingOwner()` for the checks */
+/** See `resolveSettingOwner()` for the checks */
 export const saveSetting = (
   context: ApplicationContext,
   actor: Actor,
@@ -54,11 +54,12 @@ export const saveSetting = (
 ): Promise<SaveSettingOutput> =>
   withSpan(context, "saveSetting", async () => {
     const resolvedKey = resolveKnownSettingKey(input.key);
-    const owner = await requireWritableSettingOwner(
+    const owner = await resolveSettingOwner(
       context,
       actor,
       [resolvedKey],
       input.oauth_grant_id,
+      SettingAccess.Write,
     );
     await requireSettingReferences(
       context,

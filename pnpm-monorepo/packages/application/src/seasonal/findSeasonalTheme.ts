@@ -9,7 +9,7 @@ import {
 } from "@sam-monorepo/domain";
 import type { ApplicationContext } from "../context.js";
 import {
-  getSwitchedOffSettingsWhere,
+  selectSwitchedOffSettings,
   toSwitchedOffMembers,
 } from "../settings/readSettings.js";
 
@@ -50,10 +50,7 @@ const readViewerCitizen = async (
       where: { id: citizenId },
       select: {
         timezone: true,
-        settings: {
-          where: getSwitchedOffSettingsWhere(SettingFamily.SeasonalTheme),
-          select: { key: true },
-        },
+        settings: selectSwitchedOffSettings(SettingFamily.SeasonalTheme),
       },
     });
     if (!citizen) return null;

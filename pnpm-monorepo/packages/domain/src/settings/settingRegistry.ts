@@ -68,13 +68,16 @@ export interface SettingFamilyMemberTypes {
 /** The longest key. The input schemas use it as their limit. */
 export const MAXIMUM_SETTING_KEY_LENGTH = 100;
 
+/** A key segment has an underscore instead of a dash, see `SettingKey` */
 const toKeySegment = (member: string) => member.replaceAll("-", "_");
+
+const toFamilyKey = (family: SettingFamily, member: string) =>
+  `${family}.${toKeySegment(member)}`;
 
 const closedMembers = <Member extends string>(
   all: readonly Member[],
 ): SettingFamilyMembers<Member> => ({
   all,
-  toKeySegment,
   fromKeySegment: (segment) =>
     all.find((member) => toKeySegment(member) === segment) ?? null,
 });
@@ -90,7 +93,6 @@ export const MCP_TOOL_NAME_PATTERN = /^[a-z][a-z0-9_]*$/;
  */
 const MCP_TOOL_MEMBERS: SettingFamilyMembers<string> = {
   all: null,
-  toKeySegment: (member) => member,
   fromKeySegment: (segment) =>
     segment.length <= MAXIMUM_MCP_TOOL_NAME_LENGTH &&
     MCP_TOOL_NAME_PATTERN.test(segment)
@@ -235,7 +237,7 @@ export const SETTINGS = {
         emptyText:
           "Keine Domains freigegeben. Eingebettete Websites (iframes) können nicht eingefügt werden.",
         note: "Eine Domain gilt auch für alle ihre Subdomains. Entfernte Domains werden auf bestehenden Seiten nicht mehr angezeigt.",
-        entryPattern: WIKI_HOSTNAME_PATTERN,
+        entryPattern: WIKI_HOSTNAME_PATTERN.source,
         invalidEntryText:
           'Bitte eine gültige Domain angeben, z. B. "example.com".',
       },
@@ -244,9 +246,8 @@ export const SETTINGS = {
 } as const satisfies Record<SettingKey, SettingDefinition>;
 
 /**
- * The personal on/off switches have the default `true`. Thus a row exists only
- * for a switched-off member, with the value `false`, and a new member is
- * switched on for everyone.
+ * The personal on/off switches have the default `true`, thus a new member is
+ * switched on for everyone
  */
 export const SETTING_FAMILIES = {
   /** The member is the stored type of the notification */
@@ -324,8 +325,14 @@ export type SettingFamilyValueOf<Family extends SettingFamily> = z.output<
 export const getSettingFamilyKey = <Family extends SettingFamily>(
   family: Family,
   member: SettingFamilyMemberTypes[Family],
-): string =>
-  `${family}.${(SETTING_FAMILIES[family].members as SettingFamilyMembers<string>).toKeySegment(member)}`;
+): string => toFamilyKey(family, member);
+
+/** The keys of all members of a family, none for a family without a closed list */
+export const getSettingFamilyKeys = (family: SettingFamily): string[] => {
+  const { members }: SettingFamilyDefinition = SETTING_FAMILIES[family];
+
+  return (members.all ?? []).map((member) => toFamilyKey(family, member));
+};
 
 /** A key of the registry with its definition */
 export type ResolvedSettingKey =
@@ -436,23 +443,10 @@ export const getSettingTilesOfApp = (appId: AppId): SettingTileOfApp[] => [
         title: tile.title,
         description: tile.description ?? null,
         fields: members.all.map((member) => ({
-          key: `${family}.${members.toKeySegment(member)}`,
+          key: toFamilyKey(family, member),
           input: tile.input.forMember(member),
         })),
       },
     ];
   }),
 ];
-
-/**
- * The input of a field of a generic tile. The client components look it up
- * by the key: an input can hold a `RegExp`, which a server component cannot
- * give to a client component.
- */
-export const getSettingTileInput = (key: string): SettingInput | null => {
-  const resolved = resolveSettingKey(key);
-  if (!resolved?.definition.tile) return null;
-  if (resolved.family === null) return resolved.definition.tile.input;
-
-  return resolved.definition.tile.input.forMember(resolved.member);
-};

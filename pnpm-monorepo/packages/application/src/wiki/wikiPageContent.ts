@@ -1,4 +1,4 @@
-import { WikiScopeKind } from "@sam-monorepo/domain";
+import { SettingKey, WikiScopeKind } from "@sam-monorepo/domain";
 import {
   collectWikiImageUploadIds,
   collectWikiPageIndexConfigs,
@@ -13,6 +13,7 @@ import {
 } from "@sam-monorepo/wiki-editor/helpers";
 import type { Actor } from "../actor.js";
 import { getPublicUploadUrl, type ApplicationContext } from "../context.js";
+import { readSettingValue } from "../settings/readSettings.js";
 import { withSpan } from "../withSpan.js";
 import { WikiPageAccessTier } from "./getAccessibleWikiPage.js";
 import type { WikiCitizen } from "./wikiCitizen.js";
@@ -21,7 +22,6 @@ import {
   loadWikiMentionedCitizens,
 } from "./wikiContentReferences.js";
 import { buildWikiContext } from "./wikiContext.js";
-import { loadWikiIframeAllowlist } from "./wikiIframeAllowlist.js";
 import {
   resolveWikiPageIndex,
   type WikiPageIndexEntry,
@@ -200,7 +200,7 @@ export const findWikiPageContent = (
         where: { id: pageId },
         select: { content: true },
       }),
-      loadWikiIframeAllowlist(context.prisma),
+      readSettingValue(context.prisma, SettingKey.WikiIframeAllowlist),
       loadWikiLinkablePages(context, actor, scope),
     ]);
     const content = page?.content;

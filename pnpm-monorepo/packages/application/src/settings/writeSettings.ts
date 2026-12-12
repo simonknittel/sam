@@ -23,12 +23,13 @@ export interface SettingChange {
 }
 
 /**
- * Writes the values for one owner and the audit event of each change. A value
- * that equals the default removes the row. The caller checks the owner, the
- * permissions and the references.
+ * Writes the values for one owner and the audit event of each change (see
+ * `defaultValue` of the registry for the rows). The caller checks the owner,
+ * the permissions and the references.
  *
  * The write itself tells whether it changed a row, thus two overlapping saves
- * of the same value write one audit event only.
+ * of the same value write one audit event only. The transaction keeps all
+ * writes or none.
  */
 export const writeSettings = async (
   context: ApplicationContext,
@@ -42,13 +43,13 @@ export const writeSettings = async (
   const updatedById = actor.citizen?.id ?? null;
   const now = context.now();
 
-  const changes = await context.prisma.$transaction(async (transaction) => {
-    const oldValues = await readSettingValues(
-      { prisma: transaction },
-      owner,
-      writes.map((write) => write.key),
-    );
+  const oldValues = await readSettingValues(
+    context.prisma,
+    owner,
+    writes.map((write) => write.key),
+  );
 
+  const changes = await context.prisma.$transaction(async (transaction) => {
     const changes: SettingChange[] = [];
     for (const write of writes) {
       const oldValue = oldValues.get(write.key) ?? null;
