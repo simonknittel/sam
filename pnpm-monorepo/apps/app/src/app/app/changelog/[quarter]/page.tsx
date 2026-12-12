@@ -3,6 +3,7 @@ import { Day } from "@/modules/changelog/components/Day";
 import { DayItem } from "@/modules/changelog/components/DayItem";
 import { Navigation } from "@/modules/changelog/components/Navigation";
 import { getChangelogEntriesByQuarter } from "@/modules/changelog/queries/getChangelogEntriesByQuarter";
+import { getRedactedChangelogEntryKeys } from "@/modules/changelog/queries/getRedactedChangelogEntryKeys";
 import { getNewIds } from "@/modules/read-markers/queries/getNewIds";
 import { AppId, ReadMarkerSubject } from "@sam-monorepo/domain";
 import { notFound } from "next/navigation";
@@ -17,14 +18,17 @@ export default async function Page({
   const quarterEntries = await getChangelogEntriesByQuarter(quarter);
   if (quarterEntries.length === 0) notFound();
 
-  const unseenKeys = await getNewIds(
-    ReadMarkerSubject.ChangelogEntry,
-    quarterEntries.map((entry) => entry.key),
-  );
+  const [unseenKeys, redactedKeys] = await Promise.all([
+    getNewIds(
+      ReadMarkerSubject.ChangelogEntry,
+      quarterEntries.map((entry) => entry.key),
+    ),
+    getRedactedChangelogEntryKeys(quarterEntries),
+  ]);
 
   /** The entries are in the order of the page, the newest first */
-  const keyOfFirstImage = quarterEntries.find(
-    (entry) => entry.images.length > 0,
+  const keyAboveTheFold = quarterEntries.find(
+    (entry) => entry.images.length > 0 && !redactedKeys.has(entry.key),
   )?.key;
 
   const entriesByDate = Map.groupBy(quarterEntries, (entry) => entry.date);
@@ -50,7 +54,8 @@ export default async function Page({
                 key={entry.key}
                 entry={entry}
                 isUnseen={unseenKeys.has(entry.key)}
-                hasFirstImageOfPage={entry.key === keyOfFirstImage}
+                isRedacted={redactedKeys.has(entry.key)}
+                isAboveTheFold={entry.key === keyAboveTheFold}
               />
             ))}
           </Day>

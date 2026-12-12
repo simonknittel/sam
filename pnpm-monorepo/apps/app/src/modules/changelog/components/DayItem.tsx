@@ -1,4 +1,3 @@
-import { requireAuthenticationPage } from "@/modules/auth/server";
 import { APP_NAMES } from "@sam-monorepo/domain";
 import type { ChangelogEntry } from "../types";
 import { CHANGELOG_ENTRY_KIND_LABELS } from "../utils/changelogEntryKindLabels";
@@ -8,36 +7,31 @@ import { RedactedDayItemContent } from "./RedactedDayItemContent";
 
 interface Props {
   readonly entry: ChangelogEntry;
-  readonly isUnseen?: boolean;
+  readonly isUnseen: boolean;
+  /** For a viewer without the permission of the entry */
+  readonly isRedacted: boolean;
   /** See `ChangelogEntryText` */
-  readonly hasFirstImageOfPage?: boolean;
+  readonly isAboveTheFold: boolean;
 }
 
-export const DayItem = async ({
+export const DayItem = ({
   entry,
-  isUnseen = false,
-  hasFirstImageOfPage = false,
+  isUnseen,
+  isRedacted,
+  isAboveTheFold,
 }: Props) => {
-  if (entry.requiresPermission) {
-    const authentication = await requireAuthenticationPage();
-    const authorized = await authentication.authorize(
-      entry.requiresPermission.resource,
-      entry.requiresPermission.action,
+  if (isRedacted)
+    return (
+      <DayItemContainer
+        entryKey={entry.key}
+        isTracked={entry.isTracked}
+        isUnseenOnServer={isUnseen}
+        isRedacted
+        title="Lorem ipsum"
+      >
+        <RedactedDayItemContent />
+      </DayItemContainer>
     );
-
-    if (!authorized)
-      return (
-        <DayItemContainer
-          entryKey={entry.key}
-          isTracked={entry.isTracked}
-          isUnseenOnServer={isUnseen}
-          isRedacted
-          title="Lorem ipsum"
-        >
-          <RedactedDayItemContent />
-        </DayItemContainer>
-      );
-  }
 
   return (
     <DayItemContainer
@@ -50,10 +44,7 @@ export const DayItem = async ({
         ...entry.apps.map((appId) => APP_NAMES[appId]),
       ]}
     >
-      <ChangelogEntryText
-        entry={entry}
-        hasFirstImageOfPage={hasFirstImageOfPage}
-      />
+      <ChangelogEntryText entry={entry} isAboveTheFold={isAboveTheFold} />
     </DayItemContainer>
   );
 };

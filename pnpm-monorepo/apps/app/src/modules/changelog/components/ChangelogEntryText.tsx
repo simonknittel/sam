@@ -20,7 +20,7 @@ const transformUrl = (url: string) =>
 
 const createComponents = (
   { images }: Pick<ChangelogEntry, "images">,
-  hasFirstImageOfPage: boolean,
+  isAboveTheFold: boolean,
 ): Components => {
   const findImage = (url: unknown) =>
     images.find((reference) => reference.path === url)?.image;
@@ -49,11 +49,7 @@ const createComponents = (
       if (!image) return null;
 
       return (
-        <ChangelogImage
-          src={image}
-          alt={alt}
-          isAboveTheFold={hasFirstImageOfPage && src === images[0]?.path}
-        />
+        <ChangelogImage src={image} alt={alt} isAboveTheFold={isAboveTheFold} />
       );
     },
     ol: ({ children }) => (
@@ -67,23 +63,20 @@ const createComponents = (
 
 interface Props {
   readonly entry: Pick<ChangelogEntry, "markdown" | "images">;
-  /** The first image of the entry loads at once: it is likely above the fold */
-  readonly hasFirstImageOfPage?: boolean;
+  /** The images of the entry load at once */
+  readonly isAboveTheFold: boolean;
 }
 
 /**
  * The text of a changelog entry. A link to a file in `assets/` opens the file,
  * a link to a tab of the sharing popover opens the popover.
  */
-export const ChangelogEntryText = ({
-  entry,
-  hasFirstImageOfPage = false,
-}: Props) => {
+export const ChangelogEntryText = ({ entry, isAboveTheFold }: Props) => {
   return (
     <div className="flex flex-col gap-2">
       <ReactMarkdown
         remarkPlugins={REMARK_PLUGINS}
-        components={createComponents(entry, hasFirstImageOfPage)}
+        components={createComponents(entry, isAboveTheFold)}
         urlTransform={transformUrl}
       >
         {entry.markdown}
