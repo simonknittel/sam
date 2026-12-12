@@ -27,7 +27,7 @@ SAM (Sinister Administration Module) is the internal tooling, ERP and CRM of our
 - **SILC**: the internal currency of the organization. Members earn it, for example with tasks, and SINcome turns it into aUEC, the money of Star Citizen.
 - **Notifications**: SAM notifies members in the app and with web push, for example about new events, tasks or roles. The notification center of the app (the bell) has an inbox and an archive; \`list_my_notifications\` and \`update_notification\` read and change them. Each user can switch off web push per kind and the automatic opening of the inbox on \`/app/account/notifications\`.
 - **System log**: the changes and each call of a read tool of this server write an entry to the system log (audit log).
-- **Game patches**: the releases of the patches of Star Citizen on the LIVE servers, with the version, an optional name, the release time and a wipe mark. The statistics dashboard and the aUEC Wallet show them. The web app has no page to change them. Tools: ${formatToolNames(ToolGroup.GamePatches)}; the writes need \`gamePatch;manage\`.
+- **Game patches**: the releases of the patches of Star Citizen on the LIVE servers, with the version, an optional name, the release time and a wipe mark. The statistics dashboard, the aUEC Wallet and the calendar show them. The web app has no page to change them. Tools: ${formatToolNames(ToolGroup.GamePatches)}; the writes need \`gamePatch;manage\`.
 
 ## Apps
 
@@ -36,7 +36,7 @@ The paths are on the host of this MCP server. \`/app/apps\` lists all apps of th
 | App | Path | Purpose | Tools |
 | --- | --- | --- | --- |
 | Dashboard | \`/app/dashboard\` | Start page with the calendar, the tasks, a wiki page and the Spynet search | – |
-| Kalender | \`/app/calendar\` | All dated entries that the user may see: events, birthdays, deadlines of own tasks, own SILC salaries, SINcome phase ends, expiry of own penalty points and seasonal events | – |
+| Kalender | \`/app/calendar\` | All dated entries that the user may see: events, birthdays, deadlines of own tasks, own SILC salaries, SINcome phase ends, expiry of own penalty points, seasonal events and game patches | – |
 | Spynet | \`/app/spynet\` | Intelligence database: citizens, organizations and notes. See [references/spynet.md](references/spynet.md). | ${ToolGroup.Spynet} |
 | IAM | \`/app/iam\` | Roles, role tags (groups of roles), permission matrix, inheritance matrix and users. See the skill \`sam-permissions\`. | ${ToolGroup.Roles}, ${ToolGroup.Users} |
 | Strafpunkte | \`/app/penalty-points\` | Penalty points for citizens. An entry can have an expiry date (Verfällt am); only active entries count. | ${ToolGroup.PenaltyPoints} |
