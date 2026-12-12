@@ -17,66 +17,48 @@ import {
   type CreateItem,
 } from "../../hooks/useCreateItems";
 import { useCmdKContext } from "./CmdKContext";
-import { CommandItem, LinkItem, PageItem } from "./Item";
+import { Item } from "./Item";
 import { SpynetSearchPage } from "./SpynetSearchPage";
 
-enum MenuItemType {
-  Link = "link",
-  Page = "page",
-  Command = "command",
+interface MenuItem {
+  readonly id: string;
+  readonly label: string;
+  readonly keywords?: readonly string[];
+  readonly icon: ReactElement;
+  readonly onSelect: () => void;
 }
-
-interface BaseMenuItem {
-  id: string;
-  label: string;
-  keywords?: readonly string[];
-  icon?: ReactElement;
-  type: MenuItemType;
-}
-
-interface LinkMenuItem extends BaseMenuItem {
-  type: MenuItemType.Link;
-  href: string;
-}
-
-interface PageMenuItem extends BaseMenuItem {
-  type: MenuItemType.Page;
-  page: string;
-}
-
-interface CommandMenuItem extends BaseMenuItem {
-  type: MenuItemType.Command;
-  onSelect: () => void | Promise<void>;
-}
-
-type MenuItem = LinkMenuItem | PageMenuItem | CommandMenuItem;
 
 /** The pages of the menu that list the sub-entries of an app */
 const APP_PAGE_PREFIX = "app:";
 const CREATE_PAGE = "create";
 
-const toMenuItem = (entry: CommandMenuAppEntry): MenuItem =>
-  entry.subEntries
-    ? {
-        id: entry.slug,
-        label: entry.label,
-        keywords: entry.keywords,
-        icon: entry.icon,
-        type: MenuItemType.Page,
-        page: `${APP_PAGE_PREFIX}${entry.slug}`,
-      }
-    : {
-        id: entry.slug,
-        label: entry.label,
-        keywords: entry.keywords,
-        icon: entry.icon,
-        type: MenuItemType.Link,
-        href: entry.href,
-      };
+/** A link closes the menu, a page of the menu opens in it */
+const useMenuActions = () => {
+  const { setOpen, setSearch, setPages } = useCmdKContext();
+  const router = useRouter();
+
+  const close = () => {
+    setOpen(false);
+    setSearch("");
+    setPages([]);
+  };
+
+  return {
+    close,
+    navigate: (href: string) => () => {
+      router.push(href);
+      close();
+    },
+    openPage: (page: string) => () => {
+      setPages((pages) => [...pages, page]);
+      setSearch("");
+    },
+  };
+};
 
 export const List = () => {
-  const { setOpen, search, setSearch, pages, setPages, appEntries } =
-    useCmdKContext();
+  const { search, pages, appEntries } = useCmdKContext();
+  const { close, navigate, openPage } = useMenuActions();
   const createItems = useCreateItems();
   const endBrowserRuntimeSession = useEndBrowserRuntimeSession();
 
@@ -86,18 +68,16 @@ export const List = () => {
       label: "Abmelden",
       keywords: ["Log out"],
       icon: <RiLogoutCircleRLine />,
-      type: MenuItemType.Command,
-      onSelect: async () => {
+      onSelect: () => {
         endBrowserRuntimeSession();
-        await signOut({ callbackUrl: "/" });
+        void signOut({ callbackUrl: "/" });
       },
     },
     {
       id: "apps",
       label: "Apps",
       icon: <AiFillAppstore />,
-      type: MenuItemType.Link,
-      href: "/app/apps",
+      onSelect: navigate("/app/apps"),
     },
     ...(createItems.length > 0
       ? [
@@ -106,12 +86,19 @@ export const List = () => {
             label: "Neu erstellen",
             keywords: ["Neu", "Erstellen", "Anlegen", "Create", "New"],
             icon: <FaPlus />,
-            type: MenuItemType.Page,
-            page: CREATE_PAGE,
-          } satisfies PageMenuItem,
+            onSelect: openPage(CREATE_PAGE),
+          },
         ]
       : []),
-    ...appEntries.map(toMenuItem),
+    ...appEntries.map((entry): MenuItem => ({
+      id: entry.slug,
+      label: entry.label,
+      keywords: entry.keywords,
+      icon: entry.icon,
+      onSelect: entry.subEntries
+        ? openPage(`${APP_PAGE_PREFIX}${entry.slug}`)
+        : navigate(entry.href),
+    })),
   ];
 
   const sortedItems = menuItems.toSorted((first, second) =>
@@ -123,63 +110,17 @@ export const List = () => {
     ? appEntries.find((entry) => `${APP_PAGE_PREFIX}${entry.slug}` === page)
     : undefined;
 
-  const renderMenuItem = (item: MenuItem) => {
-    switch (item.type) {
-      case MenuItemType.Link:
-        return (
-          <LinkItem
-            key={item.id}
-            label={item.label}
-            keywords={item.keywords}
-            icon={item.icon}
-            href={item.href}
-            setOpen={setOpen}
-            setSearch={setSearch}
-          />
-        );
-      case MenuItemType.Page:
-        return (
-          <PageItem
-            key={item.id}
-            label={item.label}
-            keywords={item.keywords}
-            icon={item.icon}
-            setPages={() => setPages((pages) => [...pages, item.page])}
-            setSearch={setSearch}
-          />
-        );
-      case MenuItemType.Command:
-        return (
-          <CommandItem
-            key={item.id}
-            label={item.label}
-            keywords={item.keywords}
-            icon={item.icon}
-            onSelect={item.onSelect}
-          />
-        );
-      default:
-        throw new Error(`Unknown item.type: ${item satisfies never}`);
-    }
-  };
-
   return (
     <Command.List>
-      {!page && <>{sortedItems.map(renderMenuItem)}</>}
+      {!page &&
+        sortedItems.map(({ id, ...item }) => <Item key={id} {...item} />)}
 
       {page === CREATE_PAGE && <CreatePage items={createItems} />}
 
       {appPageEntry && <AppPage entry={appPageEntry} />}
 
       {page === CommandMenuPage.SpynetSearch && (
-        <SpynetSearchPage
-          search={search}
-          onSelect={() => {
-            setOpen(false);
-            setSearch("");
-            setPages([]);
-          }}
-        />
+        <SpynetSearchPage search={search} onSelect={close} />
       )}
     </Command.List>
   );
@@ -190,23 +131,19 @@ interface CreatePageProps {
 }
 
 const CreatePage = ({ items }: CreatePageProps) => {
-  const { setOpen, setSearch, setPages } = useCmdKContext();
+  const { close, navigate } = useMenuActions();
   const { openCreateModal } = useCreateContext();
-  const router = useRouter();
 
-  const handleSelect = (item: CreateItem) => {
-    setOpen(false);
-    setSearch("");
-    setPages([]);
-
+  const getOnSelect = (item: CreateItem) => {
     switch (item.type) {
       case CreateItemType.Link:
-        router.push(item.href);
-        break;
+        return navigate(item.href);
 
       case CreateItemType.Modal:
-        openCreateModal(item.formId);
-        break;
+        return () => {
+          close();
+          openCreateModal(item.formId);
+        };
 
       default:
         throw new Error(`Unknown item.type: ${item satisfies never}`);
@@ -218,11 +155,11 @@ const CreatePage = ({ items }: CreatePageProps) => {
       heading={<div className="flex items-baseline gap-2">Neu erstellen</div>}
     >
       {items.map((item) => (
-        <CommandItem
+        <Item
           key={item.label}
           label={item.label}
           icon={<FaPlus />}
-          onSelect={() => handleSelect(item)}
+          onSelect={getOnSelect(item)}
         />
       ))}
     </Command.Group>
@@ -233,37 +170,32 @@ interface AppPageProps {
   readonly entry: CommandMenuAppEntry;
 }
 
+/** The sub-entries of an app, and the app itself */
 const AppPage = ({ entry }: AppPageProps) => {
-  const { setOpen, setSearch, setPages } = useCmdKContext();
+  const { navigate, openPage } = useMenuActions();
 
   return (
     <Command.Group
       heading={<div className="flex items-baseline gap-2">{entry.label}</div>}
     >
-      {entry.subEntries?.map((subEntry) => {
-        const { target } = subEntry;
+      <Item
+        label={`${entry.label} öffnen`}
+        keywords={entry.keywords}
+        icon={entry.icon}
+        onSelect={navigate(entry.href)}
+      />
 
-        return "href" in target ? (
-          <LinkItem
-            key={subEntry.label}
-            label={subEntry.label}
-            keywords={subEntry.keywords}
-            icon={entry.icon}
-            href={target.href}
-            setOpen={setOpen}
-            setSearch={setSearch}
-          />
-        ) : (
-          <PageItem
-            key={subEntry.label}
-            label={subEntry.label}
-            keywords={subEntry.keywords}
-            icon={entry.icon}
-            setPages={() => setPages((pages) => [...pages, target.page])}
-            setSearch={setSearch}
-          />
-        );
-      })}
+      {entry.subEntries?.map(({ label, keywords, target }) => (
+        <Item
+          key={label}
+          label={label}
+          keywords={keywords}
+          icon={entry.icon}
+          onSelect={
+            "href" in target ? navigate(target.href) : openPage(target.page)
+          }
+        />
+      ))}
     </Command.Group>
   );
 };

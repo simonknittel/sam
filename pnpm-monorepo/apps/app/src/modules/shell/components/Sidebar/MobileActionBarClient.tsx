@@ -11,17 +11,25 @@ import { useAuthentication } from "@/modules/auth/hooks/useAuthentication";
 import { Link } from "@/modules/common/components/Link";
 import { UnreadDot } from "@/modules/common/components/UnreadDot";
 import { useBrowserRuntime } from "@/modules/remote-control-program/runtime/useBrowserRuntime";
+import { AppId } from "@sam-monorepo/domain";
 import clsx from "clsx";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
-import { FaBookOpen, FaHome } from "react-icons/fa";
-import { MdEvent, MdTaskAlt } from "react-icons/md";
+import { useCmdKContext } from "../CmdK/CmdKContext";
 import { Footer } from "../Footer";
 import { Account } from "./Account";
 import { BarItemContent, barItemClassName } from "./BarItemContent";
 import { Create } from "./Create";
 import { MobileActionBarFlyout } from "./MobileActionBarFlyout";
 import { Notifications } from "./Notifications";
+
+/** The apps of the bar, in this order, if the viewer may open them */
+const BAR_APP_IDS: readonly AppId[] = [
+  AppId.Dashboard,
+  AppId.Events,
+  AppId.Tasks,
+  AppId.Wiki,
+];
 
 interface Props {
   readonly supportHref: string | null;
@@ -32,6 +40,8 @@ export const MobileActionBarClient = ({ supportHref }: Props) => {
   if (!authentication) throw new Error("Unauthorized");
 
   const { apps, appDotBadgeCounts } = useAppsContext();
+  /** The entries of Ctrl+K are the apps that the viewer may open */
+  const { appEntries } = useCmdKContext();
   const pathname = usePathname();
   /** The trigger of the sharing popover, which also shows it, is in the flyout */
   const isWaitingForFolderPermission =
@@ -43,8 +53,12 @@ export const MobileActionBarClient = ({ supportHref }: Props) => {
     (count) => count > 0,
   );
 
-  const showEvents = authentication.authorize("event", "read");
-  const showTasks = authentication.authorize("task", "read");
+  const appEntriesBySlug = new Map(
+    appEntries.map((entry) => [entry.slug, entry]),
+  );
+  const barEntries = BAR_APP_IDS.flatMap(
+    (appId) => appEntriesBySlug.get(appId) ?? [],
+  );
 
   const renderAppLinks = (sectionApps: AppLink[]) =>
     sectionApps.filter(isLinkedApp).map((app) => (
@@ -60,17 +74,14 @@ export const MobileActionBarClient = ({ supportHref }: Props) => {
 
   return (
     <ul className="flex h-full px-1">
-      <BarLink href="/app" icon={<FaHome />} label="Dashboard" />
-
-      {showEvents && (
-        <BarLink href="/app/events" icon={<MdEvent />} label="Events" />
-      )}
-
-      {showTasks && (
-        <BarLink href="/app/tasks" icon={<MdTaskAlt />} label="Tasks" />
-      )}
-
-      <BarLink href="/app/wiki" icon={<FaBookOpen />} label="Wiki" />
+      {barEntries.map((entry) => (
+        <BarLink
+          key={entry.slug}
+          href={entry.href}
+          icon={entry.icon}
+          label={entry.label}
+        />
+      ))}
 
       <li className="h-full min-w-fit flex-1 py-1">
         <Notifications />
