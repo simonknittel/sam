@@ -15,7 +15,11 @@ import { truncateAllTables } from "../../test/database.js";
 import type { Actor } from "../actor.js";
 import { createTask, createTaskInputSchema } from "./createTask.js";
 import { isAllowedToManageTask, TASK_ACCESS_SELECT } from "./taskRules.js";
-import { buildManagedTasksWhere, getVisibleTasksWhere } from "./taskWhere.js";
+import {
+  buildManagedTasksWhere,
+  buildOwnManagedTasksWhere,
+  getVisibleTasksWhere,
+} from "./taskWhere.js";
 
 /**
  * The manage check of one task and the filters of the lists come from the
@@ -200,6 +204,23 @@ describe("the manage check and the filters agree", () => {
       }),
     ).toEqual(expectedIds);
   });
+
+  /** The list filter of the own tasks ignores `task;manage` */
+  test.each([
+    ["owner", ["owned", "citizenGrant", "roleGrant", "deleted"]],
+    ["citizenManager", ["citizenGrant", "deleted"]],
+    ["roleManager", ["roleGrant"]],
+    ["override", []],
+  ] as const)(
+    "the own managed tasks of the %s",
+    async (actorKey, expectedTaskKeys) => {
+      expect(
+        await findTaskIds(buildOwnManagedTasksWhere(fixtures.actors[actorKey])),
+      ).toEqual(
+        sortIds(expectedTaskKeys.map((taskKey) => fixtures.taskIds[taskKey])),
+      );
+    },
+  );
 });
 
 test("the creator of a new task becomes its owner and manages it", async () => {
@@ -228,4 +249,57 @@ test("the creator of a new task becomes its owner and manages it", async () => {
       select: { ownerId: true, createdById: true },
     }),
   ).toEqual({ ownerId: creator.id, createdById: creator.id });
+});
+
+test("a new task gets its managers, without the creator", async () => {
+  const [creator, manager] = await Promise.all(
+    ["manager-creator", "co-manager"].map((handle) =>
+      prisma.citizen.create({ data: { handle } }),
+    ),
+  );
+  const role = await prisma.role.create({ data: { name: "Eskorte" } });
+  const actor = createTestActor({
+    userId: "manager-creator",
+    citizen: creator!,
+    permissionStrings: ["task;read", "task;create", "otherRole;read;roleId=*"],
+  });
+  const { context } = createTestApplicationContext();
+
+  const output = await createTask(
+    context,
+    actor,
+    createTaskInputSchema.parse({
+      title: "Hangar räumen",
+      visibility: "public",
+      reward: { type: "text", value: "Ruhm" },
+      manager_role_ids: [role.id],
+      manager_citizen_ids: [manager!.id, creator!.id],
+    }),
+  );
+
+  expect(
+    await prisma.accessGrant.findMany({
+      where: { taskId: output.task.id },
+      select: {
+        granteeKind: true,
+        granteeCitizenId: true,
+        granteeRoleId: true,
+        level: true,
+      },
+      orderBy: { granteeKind: "asc" },
+    }),
+  ).toEqual([
+    {
+      granteeKind: AccessGrantGranteeKind.citizen,
+      granteeCitizenId: manager!.id,
+      granteeRoleId: null,
+      level: AccessGrantLevel.manage,
+    },
+    {
+      granteeKind: AccessGrantGranteeKind.role,
+      granteeCitizenId: null,
+      granteeRoleId: role.id,
+      level: AccessGrantLevel.manage,
+    },
+  ]);
 });

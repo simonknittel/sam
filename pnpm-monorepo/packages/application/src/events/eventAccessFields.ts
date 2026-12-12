@@ -2,7 +2,6 @@ import { EventVisibility, type Prisma } from "@sam-monorepo/database/client";
 import {
   AccessGranteeKind,
   AccessLevel,
-  getAccessManagers,
   mergeAccessGrants,
   type AccessGrant,
 } from "@sam-monorepo/domain";
@@ -13,6 +12,10 @@ import {
   toAccessGrants,
   type AccessGrantRow,
 } from "../access/accessGrantRows.js";
+import {
+  toAccessManagerRows,
+  type AccessGrantRowWithCitizen,
+} from "../access/accessManagerRows.js";
 import {
   CITIZEN_REFERENCE_SELECT,
   type CitizenReferenceRow,
@@ -77,27 +80,10 @@ export const getManagerCitizenIdsOfGrants = (
 export const getEventManagerCitizenIds = (event: EventGrantsInput): string[] =>
   getManagerCitizenIdsOfGrants(toAccessGrants(event.accessGrants));
 
-/** The roles of the Manage grants: the members of these roles manage the event */
-export const getEventManagerRoleIds = (event: EventGrantsInput): string[] => [
-  ...getAccessManagers(toAccessGrants(event.accessGrants)).roleIds,
-];
-
-type EventManagerCitizensInput = {
-  readonly accessGrants: readonly (AccessGrantRow & {
-    readonly granteeCitizen: CitizenReferenceRow | null;
-  })[];
-};
-
 /** The citizens of the Manage grants with their references, without the owner */
-export const getEventManagerCitizens = (
-  event: EventManagerCitizensInput,
-): CitizenReferenceRow[] => {
-  const managerIds = new Set(getEventManagerCitizenIds(event));
-
-  return event.accessGrants.flatMap(({ granteeCitizen }) =>
-    granteeCitizen && managerIds.has(granteeCitizen.id) ? [granteeCitizen] : [],
-  );
-};
+export const getEventManagerCitizens = (event: {
+  readonly accessGrants: readonly AccessGrantRowWithCitizen[];
+}): CitizenReferenceRow[] => toAccessManagerRows(event.accessGrants).citizens;
 
 /**
  * The grants of the visibility of the form, with the Manage grants of the

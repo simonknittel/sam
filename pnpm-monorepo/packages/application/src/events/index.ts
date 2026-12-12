@@ -53,7 +53,6 @@ export {
   EVENT_ACCESS_SELECT,
   getEventManagerCitizenIds,
   getEventManagerCitizens,
-  getEventManagerRoleIds,
   getEventVisibility,
   getEventVisibilityRoleIds,
   getManagerCitizenIdsOfGrants,

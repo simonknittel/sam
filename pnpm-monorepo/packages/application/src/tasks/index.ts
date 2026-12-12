@@ -47,6 +47,7 @@ export {
   TaskAcceptedFilter,
   TaskCreatorFilter,
   TaskListStatus,
+  TaskManagerFilter,
   findTaskListPage,
   listTasks,
   listTasksInputSchema,
@@ -86,6 +87,7 @@ export {
   isAllowedToManageTask,
   isAllowedToUndoTaskCompletion,
   isTaskUpdatable,
+  resolveTaskAccess,
   type TaskAccessRow,
 } from "./taskRules.js";
 export {

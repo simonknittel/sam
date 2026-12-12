@@ -11,6 +11,11 @@ export {
   type AccessGrantRow,
 } from "./accessGrantRows.js";
 export {
+  toAccessManagerRows,
+  type AccessGrantRowWithCitizen,
+  type AccessManagerRows,
+} from "./accessManagerRows.js";
+export {
   changeAccessGrants,
   replaceAccessGrants,
   replaceAccessGrantsInputSchema,

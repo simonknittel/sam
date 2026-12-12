@@ -1,4 +1,5 @@
 import type { Prisma } from "@sam-monorepo/database/client";
+import { ACCESS_GRANT_SELECT } from "../access/accessGrantRows.js";
 import { CITIZEN_REFERENCE_SELECT } from "../citizenReference.js";
 import { TASK_ACCESS_SELECT } from "./taskRules.js";
 
@@ -106,6 +107,14 @@ export const TASK_DETAILS_SELECT = {
   completedAt: true,
   cancelledAt: true,
   ...TASK_ACCESS_SELECT,
+  /** The task page shows the owner and the citizens of the Manage grants */
+  owner: { select: CITIZEN_REFERENCE_SELECT },
+  accessGrants: {
+    select: {
+      ...ACCESS_GRANT_SELECT,
+      granteeCitizen: { select: CITIZEN_REFERENCE_SELECT },
+    },
+  },
   assignments: {
     select: {
       id: true,

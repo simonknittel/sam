@@ -8,8 +8,7 @@ import { Tile } from "@/modules/common/components/Tile";
 import { TransferOwnership } from "@/modules/common/components/TransferOwnership";
 import { CreateOrUpdateSilcTransaction } from "@/modules/silc/components/CreateOrUpdateSilcTransaction";
 import {
-  getEventManagerCitizens,
-  getEventManagerRoleIds,
+  toAccessManagerRows,
   type EventDetails,
 } from "@sam-monorepo/application";
 import { EventSource } from "@sam-monorepo/database/client";
@@ -104,8 +103,7 @@ export const ParticipantsTab = async ({
         >
           <ManagerList
             itemId={event.id}
-            roleIds={getEventManagerRoleIds(event)}
-            citizens={getEventManagerCitizens(event)}
+            {...toAccessManagerRows(event.accessGrants)}
             removeAction={
               access.canChangeAccess && isUpdatable
                 ? removeEventManager

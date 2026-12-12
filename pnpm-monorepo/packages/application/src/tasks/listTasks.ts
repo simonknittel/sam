@@ -23,7 +23,11 @@ import {
   type TaskListItemRow,
 } from "./taskListSelect.js";
 import { toTaskListItem, type TaskListItem } from "./taskOutput.js";
-import { getOpenTasksWhere, getVisibleTasksWhere } from "./taskWhere.js";
+import {
+  buildOwnManagedTasksWhere,
+  getOpenTasksWhere,
+  getVisibleTasksWhere,
+} from "./taskWhere.js";
 
 export enum TaskListStatus {
   Open = "open",
@@ -43,6 +47,11 @@ export enum TaskCreatorFilter {
   Me = "me",
 }
 
+export enum TaskManagerFilter {
+  All = "all",
+  Me = "me",
+}
+
 export const listTasksInputSchema = z.object({
   status: z
     .enum(TaskListStatus)
@@ -58,6 +67,12 @@ export const listTasksInputSchema = z.object({
     .enum(TaskCreatorFilter)
     .default(TaskCreatorFilter.All)
     .describe("me: only the tasks that the user created."),
+  managed_by: z
+    .enum(TaskManagerFilter)
+    .default(TaskManagerFilter.All)
+    .describe(
+      "me: only the tasks that the user manages: as the owner, or as a manager (directly or through a role).",
+    ),
   limit: pageLimitSchema,
   cursor: cursorSchema.optional(),
 });
@@ -206,17 +221,25 @@ const findOpenTaskPage = async (
   return { rows, nextCursor: null, prevCursor: null };
 };
 
+/** Each filter is its own condition of the `AND` */
 const getFilterWhere = (
-  input: Pick<ListTasksInput, "accepted" | "created_by">,
-  citizenId: string,
-): Prisma.TaskWhereInput => ({
-  ...(input.accepted === TaskAcceptedFilter.Yes && {
-    assignments: { some: { citizenId } },
-  }),
-  ...(input.created_by === TaskCreatorFilter.Me && {
-    createdById: citizenId,
-  }),
-});
+  input: Pick<ListTasksInput, "accepted" | "created_by" | "managed_by">,
+  actor: Actor,
+): Prisma.TaskWhereInput[] => {
+  const citizenId = requireCitizen(actor).id;
+
+  return [
+    ...(input.accepted === TaskAcceptedFilter.Yes
+      ? [{ assignments: { some: { citizenId } } }]
+      : []),
+    ...(input.created_by === TaskCreatorFilter.Me
+      ? [{ createdById: citizenId }]
+      : []),
+    ...(input.managed_by === TaskManagerFilter.Me
+      ? [buildOwnManagedTasksWhere(actor)]
+      : []),
+  ];
+};
 
 const EMPTY_PAGE: TaskListPage = {
   rows: [],
@@ -244,7 +267,7 @@ export const findTaskListPage = async (
   };
 
   const getBaseWhere = () => [
-    getFilterWhere(input, requireCitizen(actor).id),
+    ...getFilterWhere(input, actor),
     getVisibleTasksWhere(actor),
   ];
 

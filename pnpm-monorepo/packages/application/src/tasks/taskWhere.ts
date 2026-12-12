@@ -50,6 +50,17 @@ export const buildManagedTasksWhere = (
 };
 
 /**
+ * The tasks that the actor manages as the owner or through a Manage grant (of
+ * the citizen or of a role), without `task;manage`: the list filter of the
+ * own tasks
+ */
+export const buildOwnManagedTasksWhere = (
+  actor: Pick<Actor, "citizen" | "roleIds" | "authorize">,
+): Prisma.TaskWhereInput => ({
+  OR: buildTaskManagerConditions(toAccessViewer(actor, TASK_ACCESS)),
+});
+
+/**
  * The tasks the actor may see, as a Prisma where fragment. The filter is
  * part of each task query: a filter after the query would make a page or a
  * "latest 5" list shorter than its size.
