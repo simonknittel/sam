@@ -2,7 +2,11 @@ import {
   listChangelogEntries,
   listChangelogEntriesInputSchema,
 } from "@sam-monorepo/application";
-import { AuditEventType } from "@sam-monorepo/domain";
+import {
+  AppId,
+  AuditEventType,
+  ChangelogEntryKind,
+} from "@sam-monorepo/domain";
 import * as z from "zod";
 import {
   defineTool,
@@ -15,7 +19,7 @@ export const listChangelogEntriesTool = defineTool({
   group: ToolGroup.Changelog,
   title: "List the changelog entries",
   description:
-    "Gives the entries of the changelog of SAM (the release notes), the newest first: the key, the date, the title, the tags and the text as Markdown. Give a quarter (for example 2026-q4) for the entries of this quarter.",
+    "Gives the entries of the changelog of SAM (the release notes), the newest first: the key, the date, the title, the kind, the apps and the text as Markdown. Give a quarter (for example 2026-q4) for the entries of this quarter.",
   annotations: READ_ONLY_TOOL_ANNOTATIONS,
   readAuditEventType: AuditEventType.CHANGELOG_ENTRIES_LISTED,
   inputSchema: listChangelogEntriesInputSchema,
@@ -25,7 +29,10 @@ export const listChangelogEntriesTool = defineTool({
         key: z.string(),
         date: z.iso.date(),
         title: z.string(),
-        tags: z.array(z.string()),
+        kind: z.enum(ChangelogEntryKind),
+        apps: z
+          .array(z.enum(AppId))
+          .describe("The apps that the entry is about."),
         is_tracked: z
           .boolean()
           .describe(

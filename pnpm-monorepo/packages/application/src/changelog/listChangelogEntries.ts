@@ -1,3 +1,4 @@
+import type { AppId, ChangelogEntryKind } from "@sam-monorepo/domain";
 import * as z from "zod";
 import type { Actor } from "../actor.js";
 import type { ApplicationContext, ChangelogEntrySource } from "../context.js";
@@ -32,7 +33,8 @@ export interface ChangelogEntrySummary {
   /** `YYYY-MM-DD` */
   readonly date: string;
   readonly title: string;
-  readonly tags: string[];
+  readonly kind: ChangelogEntryKind;
+  readonly apps: AppId[];
   /** Whether the app shows the entry as unseen until the user saw it */
   readonly is_tracked: boolean;
   readonly markdown: string;
@@ -78,7 +80,8 @@ export const listChangelogEntries = async (
       key: entry.key,
       date: entry.date,
       title: entry.title,
-      tags: [...entry.tags],
+      kind: entry.kind,
+      apps: [...entry.apps],
       is_tracked: entry.isTracked,
       markdown: entry.markdown,
     })),

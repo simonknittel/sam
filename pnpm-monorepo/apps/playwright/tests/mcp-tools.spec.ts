@@ -551,10 +551,20 @@ test.describe("the read tools of the MCP server", () => {
       quarter: "2026-q4",
       limit: 100,
     })) as {
-      entries: { key: string; title: string; markdown: string }[];
+      entries: {
+        key: string;
+        title: string;
+        kind: string;
+        apps: string[];
+        markdown: string;
+      }[];
     };
     const entry = list.entries.find((candidate) => candidate.key === key);
-    expect(entry?.title).toBe("MCP-Server für KI-Clients");
+    expect(entry).toMatchObject({
+      title: "MCP-Server für KI-Clients",
+      kind: "Neu",
+      apps: ["ai-agents"],
+    });
     expect(entry?.markdown).toContain("/app/ai-agents");
   });
 });
