@@ -4,10 +4,7 @@ export {
   type BanUserInput,
   type BanUserOutput,
 } from "./banUser.js";
-export {
-  countUniqueLogins,
-  type CountUniqueLoginsOutput,
-} from "./countUniqueLogins.js";
+export { countUniqueLogins } from "./countUniqueLogins.js";
 export {
   USER_LIST_SEARCH_QUERY_MAXIMUM_LENGTH,
   UserBanStatus,

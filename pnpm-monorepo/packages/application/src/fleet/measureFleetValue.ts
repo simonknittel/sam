@@ -1,13 +1,10 @@
 import {
   ACTIVE_CITIZEN_WHERE,
   AuditEventType,
-  getLocalDate,
-  getStartOfLocalDay,
-  getYesterdayDateColumnValue,
   ORG_ID,
-  ORGANIZATION_TIMEZONE,
 } from "@sam-monorepo/domain";
 import type { ApplicationContext } from "../context.js";
+import { getCountedDay } from "../statistics/dailyCounts.js";
 import { withSpan } from "../withSpan.js";
 import { sumFleetValue } from "./shipAcquisitionSource.js";
 
@@ -36,9 +33,8 @@ export const measureFleetValue = (
   context: ApplicationContext,
 ): Promise<MeasureFleetValueOutput> =>
   withSpan(context, "measureFleetValue", async () => {
-    const now = context.now();
-    const measuredDay = getYesterdayDateColumnValue(now);
-    const date = measuredDay.toISOString().slice(0, 10);
+    const measuredDay = getCountedDay(context.now());
+    const date = measuredDay.key;
 
     const memberships =
       await context.prisma.activeOrganizationMembership.findMany({
@@ -90,7 +86,7 @@ export const measureFleetValue = (
     const created = await context.prisma.dailyFleetValue.createMany({
       data: [
         {
-          day: measuredDay,
+          day: measuredDay.day,
           storeValueUsdCents: BigInt(values.storeValueUsdCents),
           inGameValueUsdCents: BigInt(values.inGameValueUsdCents),
           unknownValueUsdCents: BigInt(values.unknownValueUsdCents),
@@ -104,16 +100,10 @@ export const measureFleetValue = (
     if (created.count <= 0)
       return { date, memberCount: memberships.length, ...values, saved: false };
 
-    const today = getLocalDate(now, ORGANIZATION_TIMEZONE);
-    const startOfMeasuredDay = getStartOfLocalDay(
-      { ...today, day: today.day - 1 },
-      ORGANIZATION_TIMEZONE,
-    );
-
     await context.audit.create([
       {
         type: AuditEventType.FLEET_VALUE_MEASURED,
-        data: { date: startOfMeasuredDay.toISOString(), ...values },
+        data: { date: measuredDay.start.toISOString(), ...values },
         createdById: null,
       },
     ]);

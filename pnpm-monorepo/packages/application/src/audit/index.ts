@@ -1,4 +1,4 @@
-export { countMcpUsage, type CountMcpUsageOutput } from "./countMcpUsage.js";
+export { countMcpUsage } from "./countMcpUsage.js";
 export {
   listAuditEventCreators,
   type AuditEventCreator,

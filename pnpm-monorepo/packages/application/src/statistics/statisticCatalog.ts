@@ -1,6 +1,7 @@
 import {
-  fromDateColumnValue,
-  getYesterdayDateColumnValue,
+  addDaysToLocalDate,
+  getLocalDate,
+  ORGANIZATION_TIMEZONE,
   toLocalDateKey,
   type LocalDate,
 } from "@sam-monorepo/domain";
@@ -24,7 +25,8 @@ export const FIRST_STATISTICS_DAY = toLocalDateKey(FIRST_STATISTICS_DATE);
 /** The views give only complete days */
 export const getLastStatisticsDate = (
   context: Pick<ApplicationContext, "now">,
-): LocalDate => fromDateColumnValue(getYesterdayDateColumnValue(context.now()));
+): LocalDate =>
+  addDaysToLocalDate(getLocalDate(context.now(), ORGANIZATION_TIMEZONE), -1);
 
 /** The order of the members is the order of the charts of the dashboard */
 export enum StatisticKey {

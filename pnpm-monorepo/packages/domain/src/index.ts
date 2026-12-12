@@ -135,7 +135,6 @@ export {
 export {
   addDaysToLocalDate,
   fromDateColumnValue,
-  getYesterdayDateColumnValue,
   toDateColumnValue,
 } from "./calendarDate.js";
 export {
