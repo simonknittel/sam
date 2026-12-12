@@ -4,7 +4,10 @@ import { useAuthentication } from "@/modules/auth/hooks/useAuthentication";
 import YesNoCheckbox from "@/modules/common/components/form/YesNoCheckbox";
 import type { OwnNotificationSetting } from "@sam-monorepo/application";
 import { NotificationChannel } from "@sam-monorepo/database/browser";
-import { getNotificationSettingInputName } from "@sam-monorepo/domain";
+import {
+  APP_NAMES,
+  getNotificationSettingInputName,
+} from "@sam-monorepo/domain";
 import clsx from "clsx";
 import { FaDesktop, FaInfoCircle, FaMobile } from "react-icons/fa";
 import { updateMyNotificationSettings } from "../actions/updateMyNotificationSettings";
@@ -56,8 +59,8 @@ export const NotificationSettings = ({ className, settings }: Props) => {
 
       {NOTIFICATIONS_APPS.map((app) => (
         <AppSettings
-          key={app.appTitle}
-          title={app.appTitle}
+          key={app.appId}
+          title={APP_NAMES[app.appId]}
           notificationTypes={app.notificationTypes}
           settings={settings}
         />

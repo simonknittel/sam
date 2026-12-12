@@ -5,7 +5,10 @@ import {
   AuditEventAccess,
   type AuditEventCreator,
 } from "@sam-monorepo/application";
-import { AuditEventDefinitions } from "../utils/AuditEventTypes";
+import {
+  AuditEventDefinitions,
+  getSystemLogGroupLabel,
+} from "../utils/AuditEventTypes";
 import {
   SYSTEM_LOG_ACCESS_PARAM,
   SYSTEM_LOG_FROM_PARAM,
@@ -23,7 +26,11 @@ interface Props {
 export const SystemLogFilters = ({ creators }: Props) => {
   // A selected type always shows, also a high-volume type or a read type
   const typeItems = Object.values(AuditEventDefinitions).map(
-    ({ type, app }) => ({ value: type, label: type, group: app }),
+    ({ type, app }) => ({
+      value: type,
+      label: type,
+      group: getSystemLogGroupLabel(app),
+    }),
   );
 
   const creatorItems = [

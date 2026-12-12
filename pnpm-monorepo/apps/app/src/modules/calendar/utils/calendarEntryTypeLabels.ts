@@ -1,7 +1,7 @@
-import { CalendarEntryType } from "@sam-monorepo/domain";
+import { APP_NAMES, AppId, CalendarEntryType } from "@sam-monorepo/domain";
 
 export const CALENDAR_ENTRY_TYPE_LABELS: Record<CalendarEntryType, string> = {
-  [CalendarEntryType.Event]: "Events",
+  [CalendarEntryType.Event]: APP_NAMES[AppId.Events],
   [CalendarEntryType.Birthday]: "Geburtstage",
   [CalendarEntryType.TaskDeadline]: "Task-Fristen",
   [CalendarEntryType.SilcSalary]: "SILC-Gehalt",

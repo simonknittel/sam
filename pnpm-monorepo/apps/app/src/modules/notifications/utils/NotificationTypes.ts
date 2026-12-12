@@ -1,4 +1,5 @@
 import {
+  AppId,
   FLEET_UPDATE_REMINDER_UNCHANGED_MONTHS,
   NotificationSettingType,
 } from "@sam-monorepo/domain";
@@ -11,13 +12,13 @@ export interface NotificationType {
 }
 
 interface NotificationApp {
-  readonly appTitle: string;
+  readonly appId: AppId;
   readonly notificationTypes: NotificationType[];
 }
 
 export const NOTIFICATIONS_APPS: NotificationApp[] = [
   {
-    appTitle: "Events",
+    appId: AppId.Events,
     notificationTypes: [
       {
         id: NotificationSettingType.EventCreated,
@@ -159,7 +160,7 @@ export const NOTIFICATIONS_APPS: NotificationApp[] = [
   },
 
   {
-    appTitle: "Flotte",
+    appId: AppId.Fleet,
     notificationTypes: [
       {
         id: NotificationSettingType.FleetUpdateReminder,
@@ -171,7 +172,7 @@ export const NOTIFICATIONS_APPS: NotificationApp[] = [
   },
 
   {
-    appTitle: "Karriere",
+    appId: AppId.Career,
     notificationTypes: [
       {
         id: NotificationSettingType.RoleAdded,
@@ -189,7 +190,7 @@ export const NOTIFICATIONS_APPS: NotificationApp[] = [
   },
 
   {
-    appTitle: "Benachrichtigungen",
+    appId: AppId.ManualNotifications,
     notificationTypes: [
       {
         id: NotificationSettingType.ManualNotification,
@@ -201,7 +202,7 @@ export const NOTIFICATIONS_APPS: NotificationApp[] = [
   },
 
   {
-    appTitle: "SILC",
+    appId: AppId.Silc,
     notificationTypes: [
       {
         id: NotificationSettingType.SilcTransactionCreated,
@@ -212,7 +213,7 @@ export const NOTIFICATIONS_APPS: NotificationApp[] = [
   },
 
   {
-    appTitle: "SINcome",
+    appId: AppId.ProfitDistribution,
     notificationTypes: [
       {
         id: NotificationSettingType.SincomePayoutStarted,
@@ -235,7 +236,7 @@ export const NOTIFICATIONS_APPS: NotificationApp[] = [
   },
 
   {
-    appTitle: "Spynet",
+    appId: AppId.Spynet,
     notificationTypes: [
       {
         id: NotificationSettingType.Birthday,
@@ -254,7 +255,7 @@ export const NOTIFICATIONS_APPS: NotificationApp[] = [
   },
 
   {
-    appTitle: "Strafpunkte",
+    appId: AppId.PenaltyPoints,
     notificationTypes: [
       {
         id: NotificationSettingType.PenaltyEntryCreated,
@@ -277,7 +278,7 @@ export const NOTIFICATIONS_APPS: NotificationApp[] = [
   },
 
   {
-    appTitle: "Tasks",
+    appId: AppId.Tasks,
     notificationTypes: [
       {
         id: NotificationSettingType.TaskCreated,
@@ -325,7 +326,7 @@ export const NOTIFICATIONS_APPS: NotificationApp[] = [
   },
 
   {
-    appTitle: "Wiki",
+    appId: AppId.Wiki,
     notificationTypes: [
       {
         id: NotificationSettingType.WikiPageReported,

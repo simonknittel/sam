@@ -1,4 +1,5 @@
 import {
+  APP_NAMES,
   BIRTHDAY_FALLBACK_WORDING,
   getEventApplicationAnsweredText,
   getEventApplicationCreatedText,
@@ -70,7 +71,7 @@ const appTitleByNotificationTypeId = new Map<string, string>(
   NOTIFICATIONS_APPS.flatMap((app) =>
     app.notificationTypes.map((notificationType) => [
       notificationType.id,
-      app.appTitle,
+      APP_NAMES[app.appId],
     ]),
   ),
 );
