@@ -1,16 +1,23 @@
 import type { Locator, Page } from "@playwright/test";
-import { EventActivityType } from "@sam-monorepo/database/client";
 import {
+  AccessGrantLevel,
+  EventActivityType,
+} from "@sam-monorepo/database/client";
+import {
+  assignRole,
   createAppEvent,
   createCitizen,
+  createRole,
   futureEvent,
 } from "../fixtures/factories";
 import {
   clickUntilUrl,
   clickUntilVisible,
   DELETED_TEXT,
+  fillUntilValue,
   modal,
   pickFromSearch,
+  pickRoles,
   SAVED_TEXT,
   sectionByHeading,
 } from "../fixtures/interactions";
@@ -19,6 +26,11 @@ import { expect, test } from "../fixtures/test";
 const MANAGER_PERMISSIONS = ["event;read", "citizen;read"];
 
 const managerTile = (page: Page) => sectionByHeading(page, "Manager");
+
+const organizerTransferButton = (page: Page) =>
+  sectionByHeading(page, "Organisator").getByRole("button", {
+    name: "Organisator übertragen",
+  });
 
 const activityRows = (page: Page, message: string) =>
   page.getByRole("row").filter({ hasText: message });
@@ -212,4 +224,76 @@ test("removing a manager writes a feed entry, and the actor filter of the activi
   );
   await expect(activityRows(page, "Angemeldet")).toHaveCount(1);
   await expect(activityRows(page, "Manager entfernt")).toHaveCount(0);
+});
+
+test("a role as manager lets its members change the event, and only the organizer may transfer it", async ({
+  page,
+  prisma,
+  signIn,
+  switchUser,
+}) => {
+  const managerRole = await createRole(prisma, { name: "Einsatzleitung" });
+  const organizer = await createCitizen(prisma, {
+    handle: "rollen-orga",
+    permissionStrings: [
+      ...MANAGER_PERMISSIONS,
+      `otherRole;read;roleId=${managerRole.id}`,
+    ],
+  });
+  const roleMember = await createCitizen(prisma, {
+    handle: "einsatzleiterin",
+    permissionStrings: MANAGER_PERMISSIONS,
+  });
+  await assignRole(prisma, roleMember.entity, managerRole);
+  const event = await createAppEvent(prisma, {
+    name: "Operation Staffelführung",
+    createdById: organizer.entity.id,
+    ...futureEvent(),
+  });
+
+  await signIn(organizer.user);
+  await page.goto(`/app/events/${event.id}/participants`);
+  await expect(organizerTransferButton(page)).toBeVisible();
+
+  const addModal = modal(page, "Manager hinzufügen");
+  await clickUntilVisible(
+    managerTile(page).getByTitle("Manager hinzufügen"),
+    addModal,
+  );
+  await pickRoles(addModal.getByRole("button", { name: "Rolle auswählen" }), [
+    managerRole.name,
+  ]);
+  await addModal.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByText(SAVED_TEXT)).toBeVisible();
+  await expect(managerTile(page)).toContainText(managerRole.name);
+  await expect
+    .poll(() =>
+      prisma.accessGrant.findMany({
+        where: { eventId: event.id, granteeRoleId: managerRole.id },
+        select: { level: true },
+      }),
+    )
+    .toEqual([{ level: AccessGrantLevel.manage }]);
+
+  await switchUser(roleMember.user);
+  await page.goto(`/app/events/${event.id}/settings`);
+  await fillUntilValue(page.getByLabel("Titel"), "Operation Staffelwechsel");
+  await sectionByHeading(page, "Stammdaten")
+    .getByRole("button", { name: "Speichern" })
+    .click();
+  await expect(page.getByText(SAVED_TEXT)).toBeVisible();
+  await expect
+    .poll(() => prisma.event.findUniqueOrThrow({ where: { id: event.id } }))
+    .toMatchObject({ name: "Operation Staffelwechsel" });
+
+  await page.goto(`/app/events/${event.id}/participants`);
+  await expect(
+    managerTile(page).getByTitle("Manager hinzufügen"),
+  ).toBeVisible();
+  await expect(
+    sectionByHeading(page, "Organisator").getByRole("link", {
+      name: "rollen-orga",
+    }),
+  ).toBeVisible();
+  await expect(organizerTransferButton(page)).toHaveCount(0);
 });

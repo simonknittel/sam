@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import type { PrismaClient } from "@sam-monorepo/database/client";
 import {
+  AccessGrantLevel,
   EventDiscordPublishTarget,
   EventVisibility,
   WikiPageEventScope,
@@ -296,6 +297,67 @@ test("a share lets a role use the template, and only an edit share change it", a
     .toMatchObject({ name: "Von der Redaktion" });
 
   await expectSharingAndDeletingStayWithTheOwner(page, template.id);
+});
+
+test("a share at Manage lets the members of a role change and delete the template, but not share it", async ({
+  page,
+  prisma,
+  signIn,
+  switchUser,
+}) => {
+  const owner = await createOwner(prisma);
+  const member = await createCitizen(prisma, {
+    handle: "vorlagen-mitglied",
+    permissionStrings: ["event;read", "event;create"],
+  });
+  const managerRole = await createRole(prisma, { name: "Vorlagenpflege" });
+  await assignRole(prisma, member.entity, managerRole);
+  const { template } = await createEventTemplate(prisma, {
+    name: "Gemeinsame Vorlage",
+    ownedById: owner.entity.id,
+  });
+
+  await signIn(owner.user);
+  await page.goto(`/app/events/templates/${template.id}/sharing`);
+  await waitForAppShellHydration(page);
+  await pickRoles(page.getByRole("button", { name: "Rolle auswählen" }), [
+    managerRole.name,
+  ]);
+  await page
+    .getByRole("combobox", { name: "Zugriff" })
+    .selectOption({ label: "Verwalten" });
+  await page.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByText(SAVED_TEXT)).toBeVisible();
+  await expect
+    .poll(() =>
+      prisma.accessGrant.findMany({
+        where: { eventTemplateId: template.id },
+        select: { granteeRoleId: true, level: true },
+      }),
+    )
+    .toEqual([
+      { granteeRoleId: managerRole.id, level: AccessGrantLevel.manage },
+    ]);
+
+  await switchUser(member.user);
+  await page.goto(`/app/events/templates/${template.id}`);
+  await fillUntilValue(page.getByLabel("Name"), "Gepflegte Vorlage");
+  await sectionByHeading(page, "Stammdaten")
+    .getByRole("button", { name: "Speichern" })
+    .click();
+  await expect(page.getByText(SAVED_TEXT)).toBeVisible();
+  await expect
+    .poll(() =>
+      prisma.eventTemplate.findUniqueOrThrow({ where: { id: template.id } }),
+    )
+    .toMatchObject({ name: "Gepflegte Vorlage" });
+  await expect(
+    page.getByRole("heading", { name: "Danger Zone" }),
+  ).toBeVisible();
+  await expect(page.getByRole("link", { name: "Freigabe" })).toBeHidden();
+
+  await page.goto(`/app/events/templates/${template.id}/sharing`);
+  await expect(page.getByText(NOT_FOUND_TEXT)).toBeVisible();
 });
 
 test("transferring a template keeps its shares and drops the previous owner", async ({

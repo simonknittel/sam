@@ -7,6 +7,7 @@ import {
   assignRole,
   createCitizen,
   createRole,
+  managerGrantRows,
   type TestCitizen,
 } from "../fixtures/factories";
 import {
@@ -15,6 +16,7 @@ import {
   inlineEditorTrigger,
   modal,
   NOT_FOUND_TEXT,
+  pickFromSearch,
   SAVED_TEXT,
   saveInlineEditor,
   sectionByHeading,
@@ -259,6 +261,78 @@ test("a citizen without management permission cannot edit a task", async ({
   await expect(editButtons(page)).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Bearbeiten" })).toHaveCount(0);
   await expect(completeButton(page)).toHaveCount(0);
+});
+
+const ownerTile = (page: Page) => sectionByHeading(page, "Besitzer");
+
+const transferButton = (page: Page) =>
+  ownerTile(page).getByRole("button", { name: "Übertragen" });
+
+test("a citizen manager changes a task but cannot transfer it, and only the owner hands it over", async ({
+  page,
+  prisma,
+  signIn,
+  switchUser,
+}) => {
+  const owner = await createCitizen(prisma, {
+    handle: "task-besitzerin",
+    permissionStrings: ["task;read", "citizen;read"],
+  });
+  const manager = await createCitizen(prisma, {
+    handle: "task-managerin",
+    permissionStrings: ["task;read", "citizen;read"],
+  });
+  const task = await createTextTask(prisma, owner, "Konvoi sichern", {
+    accessGrants: {
+      create: managerGrantRows({ citizenIds: [manager.entity.id] }),
+    },
+  });
+
+  await signIn(manager.user);
+  await page.goto(`/app/tasks/${task.id}`);
+  await expect(
+    ownerTile(page).getByRole("link", { name: "task-besitzerin" }),
+  ).toBeVisible();
+  await expect(
+    sectionByHeading(page, "Manager").getByRole("link", {
+      name: "task-managerin",
+    }),
+  ).toBeVisible();
+  await expect(transferButton(page)).toHaveCount(0);
+
+  const titleInput = page.locator('input[name="title"]');
+  await clickUntilVisible(editButtons(page).first(), titleInput);
+  await titleInput.fill("Konvoi nach Area18 sichern");
+  await saveInlineEditor(page);
+  await expect(editButtons(page).first()).toContainText(
+    "Konvoi nach Area18 sichern",
+  );
+  await expect
+    .poll(() => prisma.task.findUniqueOrThrow({ where: { id: task.id } }))
+    .toMatchObject({ title: "Konvoi nach Area18 sichern" });
+
+  await switchUser(owner.user);
+  await page.goto(`/app/tasks/${task.id}`);
+  const transferDialog = modal(page, "Besitz übertragen");
+  await clickUntilVisible(transferButton(page), transferDialog);
+  await pickFromSearch(
+    page,
+    transferDialog.getByRole("combobox", { name: "Citizen" }),
+    "task-managerin",
+  );
+  await transferDialog.getByRole("button", { name: "Übertragen" }).click();
+  await expect(page.getByText(SAVED_TEXT)).toBeVisible();
+  await expect
+    .poll(() => prisma.task.findUniqueOrThrow({ where: { id: task.id } }))
+    .toMatchObject({ ownerId: manager.entity.id });
+
+  /** Without a Manage grant or `task;manage`, the previous owner only reads */
+  await expect(transferButton(page)).toHaveCount(0);
+  await expect(editButtons(page)).toHaveCount(0);
+  await expectAuditEvents(prisma, [
+    "TASK_TITLE_UPDATED",
+    "ACCESS_OWNER_TRANSFERRED",
+  ]);
 });
 
 /** A PNG of one pixel, thus the tests do not load the Discord CDN */
