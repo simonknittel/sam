@@ -59,6 +59,15 @@ export {
   type ResolveAccessInput,
 } from "./access/resolveAccess.js";
 export {
+  getMigratedEventOwnerId,
+  mapEventManagersToGrants,
+  mapEventTemplateRoleAccessToGrants,
+  mapEventVisibilityToGrants,
+  mapEventWikiScopeToBriefingAudience,
+  mapEventWikiScopesToFields,
+  mapWikiPageAccessToFields,
+} from "./access/storedAccessMapping.js";
+export {
   createWikiPageAccessResolver,
   createWikiPageAccessRoleResolvers,
   findWikiPageReaderRoleIds,
