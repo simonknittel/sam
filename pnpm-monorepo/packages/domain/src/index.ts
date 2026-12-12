@@ -29,6 +29,22 @@ export {
   includesAccessLevel,
 } from "./access/accessLevel.js";
 export {
+  BriefingAudienceKind,
+  BriefingTier,
+  createBriefingPageAccessResolver,
+  getBriefingAudience,
+  getEffectiveBriefingAudience,
+  isBriefingAudienceAvailable,
+  isBriefingAudienceWithin,
+  resolveBriefingPageAccess,
+  toBriefingPageAccessFields,
+  type BriefingAudience,
+  type BriefingPageAccessOptions,
+  type BriefingPageAccessSource,
+  type BriefingPageAccessViewer,
+  type ResolvedBriefingPageAccess,
+} from "./access/briefingPageAccess.js";
+export {
   NO_ACCESS,
   NO_EVENT_GROUP_MEMBERSHIPS,
   getGrantedAccessLevel,
@@ -42,6 +58,20 @@ export {
   type EventGroupMemberships,
   type ResolveAccessInput,
 } from "./access/resolveAccess.js";
+export {
+  createWikiPageAccessResolver,
+  createWikiPageAccessRoleResolvers,
+  findWikiPageReaderRoleIds,
+  resolveWikiPageAccess,
+  type ResolvedWikiPageAccess,
+  type WikiPageAccessRole,
+  type WikiPageAccessSource,
+  type WikiPageAccessViewer,
+} from "./access/wikiPageAccess.js";
+export type {
+  WikiPageAccessFields,
+  WikiTreeAccessPage,
+} from "./access/wikiTreeAccess.js";
 export * from "./apps/appId.js";
 export * from "./apps/appKeys.js";
 export {
