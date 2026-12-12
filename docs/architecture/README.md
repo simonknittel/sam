@@ -186,6 +186,22 @@ The names of Clean Architecture and their locations in the code:
 4. Write no Prisma call in a host outside its composition root: the ESLint rule `use-cases-only` refuses it in the Next.js app, and the tests `apps/lambda/src/boundaries.test.ts` and `apps/relay/src/boundaries.test.ts` refuse it in the Lambda functions and in the relay service.
 5. Test the behavior through the end-to-end tests. Add an integration test in `application` only for critical logic without one.
 
+## How to add a setting
+
+The table `Setting` holds the settings of all scopes. The registry ([`settingRegistry.ts`](../pnpm-monorepo/packages/domain/src/settings/settingRegistry.ts)) describes each key. A row exists only for a value that is not the default: a save of the default removes the row. Each change writes one audit event `SETTING_UPDATED`. A new key needs no migration.
+
+1. Select the key: lowercase snake_case segments with dots, the app first (`silc.auec_conversion_rate`). A family has one key for each member (`notifications.web_push.<type>`). The member is the last segment, with an underscore instead of a dash. The rows and the audit events store the key, thus a key must never change.
+2. Add the key to `SettingKey` and its entry to `SETTINGS`, or the family to `SettingFamily` and its entry to `SETTING_FAMILIES`: the scope, the app (`AppId`), the Zod schema, the default, the permission, and `references` for ids that must name existing rows. An array schema needs a `max`. The save validates each value with the schema. A read gives the default for a stored value that the schema refuses, thus a changed schema must accept the stored values.
+3. Read and write the setting through the use cases of `application/src/settings`: `findSetting` and `findSettings` read, `saveSetting` saves one value, `saveSettingSwitches` saves a form of switches. A use case of a feature reads with `readSettingValue()` or `readSettingFamilyValue()`. A query that filters in SQL uses `getSwitchedOffSettingsWhere()` in the relation `settings` of the owner.
+
+The scope gives the owner and the check of a save:
+
+| Scope | Owner | Save | Page |
+| - | - | - | - |
+| `SettingScope.Citizen` (personal setting) | The citizen | Only the own rows. The permission of the entry is null. | A switch has the default `true` and only a switched-off switch has a row. The page uses `SettingSwitch` in a form with the action `saveSettingSwitches` of `modules/settings`. |
+| `SettingScope.Admin` (admin setting) | None: one value for the organization | The permission of the entry. A read needs no permission. | With a `tile` (title, description, input of a `SettingInputType`), `AdminSettingTiles` shows it on the settings page of the app. A setting with an input of no input type has no tile: its special tile saves through `SettingSaveForm`. |
+| `SettingScope.OAuthGrant` (setting of a connected AI client) | The grant | The permission of the entry, and only the owner of the grant. The input gives `oauth_grant_id`. | The tool switches of the app KI-Agenten |
+
 ## Open items
 
 - **The MCP endpoint as a service of its own.** A service that imports `mcp` and `application` and builds its own context. The gain is independent scaling and deployment.
