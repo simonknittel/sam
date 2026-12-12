@@ -2,14 +2,10 @@
 
 import type { ReactNode } from "react";
 import { useSharingPopoverOpener } from "./SharingPopoverProvider";
-import {
-  SharingPopoverTab,
-  type SharingPopoverLocation,
-} from "./SharingPopoverTab";
+import type { SharingPopoverLocation } from "./SharingPopoverTab";
 
 interface Props {
-  /** The start by default */
-  readonly location?: SharingPopoverLocation;
+  readonly location: SharingPopoverLocation;
   readonly children: ReactNode;
 }
 
@@ -17,10 +13,7 @@ interface Props {
  * Opens the sharing popover from a text, for example from the changelog.
  * Only the text for a user who cannot use the Remote Control Program.
  */
-export const SharingPopoverLink = ({
-  location = { tab: SharingPopoverTab.Start },
-  children,
-}: Props) => {
+export const SharingPopoverLink = ({ location, children }: Props) => {
   const opener = useSharingPopoverOpener();
 
   if (!opener) return children;

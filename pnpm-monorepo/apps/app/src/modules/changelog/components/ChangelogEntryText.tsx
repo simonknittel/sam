@@ -4,10 +4,7 @@ import { SharingPopoverLink } from "@/modules/remote-control-program/components/
 import { defaultUrlTransform, type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { ChangelogEntry } from "../types";
-import {
-  isSharingPopoverUrl,
-  parseSharingPopoverUrl,
-} from "../utils/sharingPopoverUrl";
+import { findSharingPopoverLocation } from "../utils/sharingPopoverUrl";
 import { ChangelogImage } from "./ChangelogImage";
 
 const REMARK_PLUGINS = [remarkGfm];
@@ -17,7 +14,7 @@ const LINK_CLASS_NAME =
 
 /** The default empties the addresses of the sharing popover */
 const transformUrl = (url: string) =>
-  isSharingPopoverUrl(url) ? url : defaultUrlTransform(url);
+  findSharingPopoverLocation(url) ? url : defaultUrlTransform(url);
 
 const createComponents = (
   { images }: Pick<ChangelogEntry, "images">,
@@ -27,17 +24,14 @@ const createComponents = (
     images.find((reference) => reference.path === url)?.image;
 
   return {
-    a: ({ href, children }) => {
-      if (href && isSharingPopoverUrl(href)) {
-        const location = parseSharingPopoverUrl(href);
-        if (!location) return children;
-
+    a: ({ href = "", children }) => {
+      const location = findSharingPopoverLocation(href);
+      if (location)
         return (
           <SharingPopoverLink location={location}>
             {children}
           </SharingPopoverLink>
         );
-      }
 
       return (
         <MarkdownLink
