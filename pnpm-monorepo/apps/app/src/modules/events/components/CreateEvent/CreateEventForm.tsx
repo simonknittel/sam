@@ -15,6 +15,7 @@ import { EventDescriptionHint } from "@/modules/events/components/EventDescripti
 import { EventDescriptionPreview } from "@/modules/events/components/EventDescriptionPreview";
 import { useEventDescription } from "@/modules/events/hooks/useEventDescription";
 import { api } from "@/trpc/react";
+import type { UsableEventTemplateRow } from "@sam-monorepo/application";
 import {
   EventVisibility,
   type EventDiscordPublishTarget,
@@ -144,11 +145,7 @@ export const CreateEventForm = ({
             onChange={(event) => setSelectedTemplateId(event.target.value)}
           >
             <option value={NO_TEMPLATE}>Ohne Vorlage</option>
-            {templates.map((template) => (
-              <option key={template.id} value={template.id}>
-                {template.name}
-              </option>
-            ))}
+            <TemplateOptions templates={templates} />
           </Select>
         </div>
       )}
@@ -285,6 +282,33 @@ export const CreateEventForm = ({
 
       <ActionErrorNote className="mt-4" state={state} />
     </form>
+  );
+};
+
+interface TemplateOptionsProps {
+  readonly templates: readonly UsableEventTemplateRow[];
+}
+
+/** The favorites come first, in their own group when there are others */
+const TemplateOptions = ({ templates }: TemplateOptionsProps) => {
+  const favoriteTemplates = templates.filter((template) => template.isFavorite);
+  const otherTemplates = templates.filter((template) => !template.isFavorite);
+  const toOption = (template: UsableEventTemplateRow) => (
+    <option key={template.id} value={template.id}>
+      {template.name}
+    </option>
+  );
+
+  if (favoriteTemplates.length === 0 || otherTemplates.length === 0)
+    return templates.map(toOption);
+
+  return (
+    <>
+      <optgroup label="Favoriten">{favoriteTemplates.map(toOption)}</optgroup>
+      <optgroup label="Weitere Vorlagen">
+        {otherTemplates.map(toOption)}
+      </optgroup>
+    </>
   );
 };
 

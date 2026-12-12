@@ -7,6 +7,7 @@ import {
   AccessGranteeKind,
   AccessLevel,
   ACTIVE_CITIZEN_WHERE,
+  FavoriteSubject,
   type AccessCapabilities,
   type AccessGrant,
 } from "@sam-monorepo/domain";
@@ -21,6 +22,7 @@ import {
   type CitizenReferenceRow,
 } from "../citizenReference.js";
 import type { ApplicationContext } from "../context.js";
+import { findOwnFavoriteSubjectIds } from "../favorites/findOwnFavoriteSubjectIds.js";
 import { TEMPLATE_POSITION_TREE_SELECT } from "../lineup/positionTreeSelect.js";
 import {
   buildVisibleEventTemplatesWhere,
@@ -112,6 +114,31 @@ export const findEventTemplateDetails = async (
 };
 
 /**
+ * The favorites of the actor come first. The sort is stable, thus each group
+ * keeps the order of the query.
+ */
+const sortFavoritesFirst = async <Row>(
+  context: ApplicationContext,
+  actor: Actor,
+  rows: readonly Row[],
+  getTemplateId: (row: Row) => string,
+): Promise<{ readonly row: Row; readonly isFavorite: boolean }[]> => {
+  const favoriteIds = new Set(
+    await findOwnFavoriteSubjectIds(
+      context,
+      actor,
+      FavoriteSubject.EventTemplate,
+    ),
+  );
+
+  return rows
+    .map((row) => ({ row, isFavorite: favoriteIds.has(getTemplateId(row)) }))
+    .toSorted(
+      (first, second) => Number(second.isFavorite) - Number(first.isFavorite),
+    );
+};
+
+/**
  * The list searches the description but never shows it, so it stays out of the
  * rows that reach the browser. The grants also stay out: the list only shows
  * whether a template has grants.
@@ -139,6 +166,7 @@ export type EventTemplateListRow = Omit<
 export interface EventTemplateListEntry {
   readonly template: EventTemplateListRow;
   readonly permissions: AccessCapabilities;
+  readonly isFavorite: boolean;
 }
 
 export interface EventTemplateListFilters {
@@ -183,7 +211,7 @@ export const findEventTemplateListRows = async (
     orderBy: [{ updatedAt: "desc" }, { name: "asc" }],
   });
 
-  return templates.flatMap((template) => {
+  const entries = templates.flatMap((template) => {
     const permissions = resolveEventTemplateAccess(template, viewer);
     if (!permissions.canView) return [];
 
@@ -200,6 +228,15 @@ export const findEventTemplateListRows = async (
       },
     ];
   });
+
+  const sortedEntries = await sortFavoritesFirst(
+    context,
+    actor,
+    entries,
+    (entry) => entry.template.id,
+  );
+
+  return sortedEntries.map(({ row, isFavorite }) => ({ ...row, isFavorite }));
 };
 
 export type EventTemplateOwner = CitizenReferenceRow;
@@ -248,11 +285,12 @@ export interface UsableEventTemplateRow {
   readonly discordPublishTarget: EventDiscordPublishTarget | null;
   readonly discordPublishChannelId: string | null;
   readonly discordPublishLocation: string | null;
+  readonly isFavorite: boolean;
 }
 
 /**
  * Deliberately not filtered by `canEdit`: using a template is what a read share
- * is for
+ * is for. The favorites of the actor come first.
  */
 export const findUsableEventTemplates = async (
   context: ApplicationContext,
@@ -268,23 +306,31 @@ export const findUsableEventTemplates = async (
     orderBy: [{ name: "asc" }],
   });
 
-  return templates
-    .filter((template) => resolveEventTemplateAccess(template, viewer).canView)
-    .map((template) => ({
-      id: template.id,
-      name: template.name,
-      description: template.description,
-      visibility: template.visibility,
-      visibilityRoleIds: template.visibilityRoles.map(
-        (visibilityRole) => visibilityRole.roleId,
-      ),
-      participationEnabled: template.participationEnabled,
-      applicationRequired: template.applicationRequired,
-      coverImageId: template.coverImageId,
-      discordPublishTarget: template.discordPublishTarget,
-      discordPublishChannelId: template.discordPublishChannelId,
-      discordPublishLocation: template.discordPublishLocation,
-    }));
+  const readableTemplates = await sortFavoritesFirst(
+    context,
+    actor,
+    templates.filter(
+      (template) => resolveEventTemplateAccess(template, viewer).canView,
+    ),
+    (template) => template.id,
+  );
+
+  return readableTemplates.map(({ row: template, isFavorite }) => ({
+    id: template.id,
+    name: template.name,
+    description: template.description,
+    visibility: template.visibility,
+    visibilityRoleIds: template.visibilityRoles.map(
+      (visibilityRole) => visibilityRole.roleId,
+    ),
+    participationEnabled: template.participationEnabled,
+    applicationRequired: template.applicationRequired,
+    coverImageId: template.coverImageId,
+    discordPublishTarget: template.discordPublishTarget,
+    discordPublishChannelId: template.discordPublishChannelId,
+    discordPublishLocation: template.discordPublishLocation,
+    isFavorite,
+  }));
 };
 
 /** A visible template covers a shared editor without `event;create` */

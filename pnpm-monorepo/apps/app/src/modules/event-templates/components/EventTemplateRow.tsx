@@ -5,7 +5,9 @@ import { Link } from "@/modules/common/components/Link";
 import { SmallBadge } from "@/modules/common/components/SmallBadge";
 import { TRow } from "@/modules/common/components/Table";
 import { formatDate } from "@/modules/common/utils/formatDate";
+import { FavoriteButton } from "@/modules/favorites/components/FavoriteButton";
 import type { EventTemplateListEntry } from "@sam-monorepo/application";
+import { FavoriteSubject } from "@sam-monorepo/domain";
 import { getEventTemplatePath } from "../utils/eventTemplateConstraints";
 import { DuplicateEventTemplateButton } from "./DuplicateEventTemplateButton";
 import { RestoreEventTemplateButton } from "./RestoreEventTemplateButton";
@@ -19,25 +21,36 @@ interface Props {
 }
 
 export const EventTemplateRow = ({ entry, showOwner, canCreate }: Props) => {
-  const { template, permissions } = entry;
+  const { template, permissions, isFavorite } = entry;
 
   return (
     <TRow className="py-2">
       {/* Stretched so the link's `after` below covers the cell's full height */}
-      <td className="relative flex min-w-0 flex-col justify-center self-stretch">
-        <Link
-          href={getEventTemplatePath(template.id)}
-          title={template.name}
-          className="block truncate text-interaction-500 after:absolute after:inset-0 hover:underline focus-visible:underline active:text-interaction-300"
-        >
-          {template.name}
-        </Link>
+      <td className="relative flex min-w-0 items-center gap-1 self-stretch">
+        {/* Above the stretched link, thus a click does not open the template */}
+        <FavoriteButton
+          subject={FavoriteSubject.EventTemplate}
+          subjectId={template.id}
+          subjectName={template.name}
+          isFavorite={isFavorite}
+          className="relative z-10"
+        />
 
-        {template.deletedAt && (
-          <span className="text-xs text-neutral-500">
-            Gelöscht am {formatDate(template.deletedAt)}
-          </span>
-        )}
+        <div className="flex min-w-0 flex-col">
+          <Link
+            href={getEventTemplatePath(template.id)}
+            title={template.name}
+            className="block truncate text-interaction-500 after:absolute after:inset-0 hover:underline focus-visible:underline active:text-interaction-300"
+          >
+            {template.name}
+          </Link>
+
+          {template.deletedAt && (
+            <span className="text-xs text-neutral-500">
+              Gelöscht am {formatDate(template.deletedAt)}
+            </span>
+          )}
+        </div>
       </td>
 
       {showOwner && (

@@ -14,6 +14,14 @@ import {
 } from "../../test/applicationContext.js";
 import { truncateAllTables } from "../../test/database.js";
 import { NotFoundError } from "../errors.js";
+import {
+  EventTemplateSharing,
+  EventTemplateStatus,
+} from "../eventTemplates/eventTemplateFilters.js";
+import {
+  findEventTemplateListRows,
+  findUsableEventTemplates,
+} from "../eventTemplates/eventTemplateRows.js";
 import type { FavoriteHost } from "./favoriteSubjects.js";
 import { findOwnFavoriteSubjectIds } from "./findOwnFavoriteSubjectIds.js";
 import { updateFavorite } from "./updateFavorite.js";
@@ -226,4 +234,48 @@ describe("the access checks", () => {
       ),
     ).toEqual([ownTemplate.id]);
   });
+});
+
+test("the template list and the template choice show the favorites first", async () => {
+  const { citizen, actor } = await createCitizenActor("organizer");
+  const [alpha, bravo, charlie] = await Promise.all(
+    ["Alpha", "Bravo", "Charlie"].map((name) =>
+      prisma.eventTemplate.create({
+        data: {
+          name,
+          ...accessOwnerData(AccessItemKind.EventTemplate, citizen.id),
+        },
+      }),
+    ),
+  );
+  if (!alpha || !bravo || !charlie) throw new Error("Missing template");
+  const { context } = createTestApplicationContext();
+  await updateFavorite(
+    context,
+    actor,
+    {
+      subject: FavoriteSubject.EventTemplate,
+      subject_id: charlie.id,
+      is_favorite: true,
+    },
+    createHost(),
+  );
+
+  const usableTemplates = await findUsableEventTemplates(context, actor);
+  expect(
+    usableTemplates.map((template) => [template.name, template.isFavorite]),
+  ).toEqual([
+    ["Charlie", true],
+    ["Alpha", false],
+    ["Bravo", false],
+  ]);
+
+  const listEntries = await findEventTemplateListRows(context, actor, {
+    status: EventTemplateStatus.Active,
+    sharing: EventTemplateSharing.All,
+    ownerId: null,
+    query: null,
+  });
+  expect(listEntries.map((entry) => entry.template.name)[0]).toBe("Charlie");
+  expect(listEntries.filter((entry) => entry.isFavorite)).toHaveLength(1);
 });
