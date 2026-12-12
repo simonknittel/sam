@@ -22,6 +22,7 @@ import { getWikiPageStaticContent } from "../queries/getWikiPageStaticContent";
 import { getWikiPageTags } from "../queries/getWikiPageTags";
 import { getEventWikiPositionOptions } from "../utils/getEventWikiPositionOptions";
 import { getWikiCollabUrl } from "../utils/getWikiCollabUrl";
+import { resolveEventWikiPageAccess } from "../utils/resolveEventWikiPageAccess";
 import { createEventWikiHrefMode } from "../utils/wikiPageHref";
 import { getEventWikiReadAudienceLabel } from "../utils/wikiReadAudienceLabel";
 import { CopyWikiPageModal } from "./CopyWikiPageModal";
@@ -260,6 +261,11 @@ export const EventWikiPageContent = async ({
                 )
               : null
           }
+          accessGroups={resolveEventWikiPageAccess(context.allPages, page.id, {
+            participationEnabled,
+            positions: context.positions,
+            titleOf: (pageId) => context.pagesById.get(pageId)?.title,
+          })}
         >
           {article}
         </EventWikiPagePermissionsProvider>

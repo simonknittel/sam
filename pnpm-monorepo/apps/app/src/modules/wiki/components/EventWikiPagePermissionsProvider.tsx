@@ -1,9 +1,7 @@
 "use client";
 
 import { useAction } from "@/modules/actions/utils/useAction";
-import Modal from "@/modules/common/components/Modal";
 import Note from "@/modules/common/components/Note";
-import { SubmitButton } from "@/modules/common/components/SubmitButton";
 import { RadioGroup } from "@/modules/common/components/form/RadioGroup";
 import {
   WikiPageEventScope,
@@ -18,7 +16,6 @@ import { useState, type ReactNode } from "react";
 import {
   FaGlobe,
   FaPen,
-  FaSave,
   FaSitemap,
   FaUsers,
   FaUserShield,
@@ -26,6 +23,11 @@ import {
 import { MdWorkspaces } from "react-icons/md";
 import { updateEventWikiPagePermissions } from "../actions/updateEventWikiPagePermissions";
 import type { WikiPageTargetOption } from "../utils/getWikiPageTargets";
+import type { WikiPageAccessGroup } from "../utils/resolveWikiPageEffectivePermissions";
+import {
+  WikiPagePermissionsDialog,
+  WikiPagePermissionsSection,
+} from "./WikiPagePermissionsDialog";
 import { WikiPagePermissionsOpenerProvider } from "./WikiPagePermissionsOpener";
 import { WikiPageSelect } from "./WikiPageSelect";
 
@@ -60,7 +62,10 @@ interface Props {
   /** The parent's effective scopes — what INHERIT resolves to here */
   readonly parentReadScope: EventWikiScopeSelection | null;
   readonly parentEditScope: EventWikiScopeSelection | null;
+  readonly accessGroups: readonly WikiPageAccessGroup[];
 }
+
+const MANAGERS_ONLY_LABEL = "Nur die Manager des Events.";
 
 const MANAGERS_ONLY: EventWikiScopeSelection = {
   scope: WikiPageEventScope.MANAGERS,
@@ -90,6 +95,7 @@ export const EventWikiPagePermissionsProvider = ({
   inheritedFrom,
   parentReadScope,
   parentEditScope,
+  accessGroups,
 }: Props) => {
   const [isOpen, setIsOpen] = useState(false);
   const openPermissions = () => setIsOpen(true);
@@ -179,108 +185,96 @@ export const EventWikiPagePermissionsProvider = ({
     <WikiPagePermissionsOpenerProvider onOpen={openPermissions}>
       {children}
 
-      <Modal
+      <WikiPagePermissionsDialog
         isOpen={isOpen}
         onRequestClose={() => setIsOpen(false)}
-        className="w-160"
-        heading={<h2>Berechtigungen</h2>}
+        formAction={formAction}
+        pageId={pageId}
+        accessGroups={accessGroups}
+        emptyLabel={MANAGERS_ONLY_LABEL}
       >
-        <form action={formAction}>
-          <input type="hidden" name="id" value={pageId} />
+        <WikiPagePermissionsSection heading="Manager">
+          <p className="text-sm text-neutral-400">
+            Der Event-Organisator, die Event-Manager und Rollen mit der
+            &quot;Events verwalten&quot;-Berechtigung haben immer vollen Zugriff
+            auf alle Seiten dieses Briefings.
+          </p>
+        </WikiPagePermissionsSection>
 
-          <Note
-            type="info"
-            message={
-              isRootPage
-                ? "Der Lese-Scope der Briefing-Startseite entscheidet, wer den Briefing-Tab des Events sieht. Bearbeiten schließt Lesen ein und ist nie weiter gefasst als Lesen."
-                : "Bearbeiten schließt Lesen ein und ist nie weiter gefasst als Lesen. Eine Unterseite gibt nie mehr als die Seite darüber: Wer die übergeordnete Seite nicht lesen darf, bekommt hier gar keine Berechtigung."
-            }
-          />
+        <ScopeSection
+          legend="Lesen"
+          name="readScope"
+          scope={readScope}
+          onScopeChange={(next) => handleReadChange(next, readPositionId)}
+          allowInherit={!isRootPage}
+          inheritedFrom={inheritedFrom.read}
+          positionHint={
+            positionOptions.length > 0
+              ? "Alle, die einer Position innerhalb der gewählten Aufstellungs-Gruppe zugewiesen sind."
+              : "Das Event hat noch keine passende Aufstellungs-Gruppe."
+          }
+          isOptionAllowed={isScopeOffered}
+          positionSelect={{
+            name: "readScopePositionId",
+            value: readPositionId,
+            onChange: (next) => handleReadChange(readScope, next),
+            options: positionOptions,
+          }}
+        >
+          {isRootPage && (
+            <p className="text-sm text-neutral-400">
+              Wer die Startseite lesen darf, sieht den Briefing-Tab des Events.
+            </p>
+          )}
 
           {!participationEnabled && (
             <Note
               type="info"
               message="Die Teilnahme an diesem Event ist abgeschaltet. Deshalb stehen „Aufstellung“ und „Teilnehmer“ nicht zur Auswahl, und Seiten mit diesen Scopes können nur die Manager lesen."
-              className="mt-2"
             />
           )}
+        </ScopeSection>
 
-          <ScopeSection
-            legend="Lesen"
-            name="readScope"
-            scope={readScope}
-            onScopeChange={(next) => handleReadChange(next, readPositionId)}
+        <ScopeSection
+          legend="Bearbeiten"
+          name="editScope"
+          scope={editScope}
+          onScopeChange={setEditScope}
+          allowInherit={!isRootPage}
+          inheritedFrom={inheritedFrom.edit}
+          positionHint="Alle aus der für Lesen gewählten Aufstellungs-Gruppe."
+          isOptionAllowed={(scope) =>
+            isScopeOffered(scope) &&
+            isEditChoiceAllowed(scope, currentEffectiveRead)
+          }
+        />
+
+        <WikiPagePermissionsSection heading="Hochladen">
+          <p className="text-sm text-neutral-400">
+            Wer darf beim Bearbeiten Bilder bzw. Dateianhänge hochladen?
+          </p>
+
+          <h4 className="font-bold">Bilder</h4>
+          <UploadabilityRadioGroup
+            name="imageUploadability"
+            label="Bilder hochladen"
+            value={imageUploadability}
+            onChange={setImageUploadability}
             allowInherit={!isRootPage}
-            inheritedFrom={inheritedFrom.read}
-            positionHint={
-              positionOptions.length > 0
-                ? "Alle, die einer Position innerhalb der gewählten Aufstellungs-Gruppe zugewiesen sind."
-                : "Das Event hat noch keine passende Aufstellungs-Gruppe."
-            }
-            isOptionAllowed={isScopeOffered}
-            positionSelect={{
-              name: "readScopePositionId",
-              value: readPositionId,
-              onChange: (next) => handleReadChange(readScope, next),
-              options: positionOptions,
-            }}
+            inheritedFrom={inheritedFrom.imageUploadability}
           />
 
-          <ScopeSection
-            legend="Bearbeiten"
-            name="editScope"
-            scope={editScope}
-            onScopeChange={setEditScope}
+          <h4 className="mt-3 font-bold">Dateianhänge</h4>
+          <UploadabilityRadioGroup
+            name="attachmentUploadability"
+            label="Dateianhänge hochladen"
+            value={attachmentUploadability}
+            onChange={setAttachmentUploadability}
             allowInherit={!isRootPage}
-            inheritedFrom={inheritedFrom.edit}
-            positionHint="Alle aus der für Lesen gewählten Aufstellungs-Gruppe."
-            isOptionAllowed={(scope) =>
-              isScopeOffered(scope) &&
-              isEditChoiceAllowed(scope, currentEffectiveRead)
-            }
+            inheritedFrom={inheritedFrom.attachmentUploadability}
           />
-
-          <section className="mt-8">
-            <h3 className="font-mono text-lg font-bold uppercase">Hochladen</h3>
-            <p className="text-sm text-neutral-400">
-              Wer darf beim Bearbeiten Bilder bzw. Dateianhänge hochladen?
-            </p>
-
-            <h4 className="mt-4 font-bold">Bilder</h4>
-            <UploadabilityRadioGroup
-              name="imageUploadability"
-              label="Bilder hochladen"
-              value={imageUploadability}
-              onChange={setImageUploadability}
-              allowInherit={!isRootPage}
-              inheritedFrom={inheritedFrom.imageUploadability}
-            />
-
-            <h4 className="mt-4 font-bold">Dateianhänge</h4>
-            <UploadabilityRadioGroup
-              name="attachmentUploadability"
-              label="Dateianhänge hochladen"
-              value={attachmentUploadability}
-              onChange={setAttachmentUploadability}
-              allowInherit={!isRootPage}
-              inheritedFrom={inheritedFrom.attachmentUploadability}
-            />
-          </section>
-
-          <section className="mt-8">
-            <h3 className="font-mono text-lg font-bold uppercase">Manager</h3>
-            <p className="text-sm text-neutral-400">
-              Der Event-Organisator, die Event-Manager und Rollen mit der
-              &quot;Events verwalten&quot;-Berechtigung haben immer vollen
-              Zugriff auf alle Seiten dieses Briefings.
-            </p>
-          </section>
-
-          <SubmitButton icon={<FaSave />} className="mt-8 ml-auto">
-            Speichern
-          </SubmitButton>
-        </form>
-      </Modal>
+        </WikiPagePermissionsSection>
+      </WikiPagePermissionsDialog>
     </WikiPagePermissionsOpenerProvider>
   );
 };
@@ -293,6 +287,8 @@ const inheritedHint = (sourceTitle: string | undefined) =>
 interface ScopeSectionProps {
   readonly legend: string;
   readonly name: string;
+  /** Shown above the options */
+  readonly children?: ReactNode;
   readonly scope: WikiPageEventScope;
   readonly onScopeChange: (scope: WikiPageEventScope) => void;
   readonly allowInherit: boolean;
@@ -315,6 +311,7 @@ interface ScopeSectionProps {
 const ScopeSection = ({
   legend,
   name,
+  children,
   scope,
   onScopeChange,
   allowInherit,
@@ -361,13 +358,12 @@ const ScopeSection = ({
   ].filter((item) => isOptionAllowed(item.value));
 
   return (
-    <section className="mt-8">
-      <h3 className="font-mono text-lg font-bold uppercase">{legend}</h3>
+    <WikiPagePermissionsSection heading={legend}>
+      {children}
 
       <RadioGroup
         label={legend}
         name={name}
-        className="mt-2"
         equalWidth
         value={scope}
         /** RadioGroup is string-typed; the items only carry enum values */
@@ -381,12 +377,12 @@ const ScopeSection = ({
           value={positionSelect.value}
           onChange={(event) => positionSelect.onChange(event.target.value)}
           required
-          className="mt-2 w-full"
+          className="w-full"
           targets={positionSelect.options}
           emptyOptionLabel="Position wählen …"
         />
       )}
-    </section>
+    </WikiPagePermissionsSection>
   );
 };
 
@@ -411,7 +407,6 @@ const UploadabilityRadioGroup = ({
     <RadioGroup
       label={label}
       name={name}
-      className="mt-2"
       equalWidth
       value={value}
       onChange={(next) => onChange(next as WikiPageUploadability)}

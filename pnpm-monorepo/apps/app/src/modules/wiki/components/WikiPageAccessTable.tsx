@@ -56,7 +56,8 @@ export const WikiPageAccessTable = ({
 const groupHeading = (reason: WikiPageAccessReason) => {
   switch (reason) {
     case WikiPageAccessReason.Everybody:
-      // The only entry of the group already says who it is
+    case WikiPageAccessReason.EventAudience:
+      // The entries of the group already say who they are
       return null;
     case WikiPageAccessReason.SelectedRole:
       return "Ausgewählte Rollen";

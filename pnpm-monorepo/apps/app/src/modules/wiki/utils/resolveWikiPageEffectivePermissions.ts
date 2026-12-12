@@ -18,6 +18,8 @@ import type { WikiRoleReadAudience } from "./wikiReadAudienceLabel";
  */
 export enum WikiPageAccessReason {
   Everybody = "everybody",
+  /** The audiences of the scopes of an event briefing page */
+  EventAudience = "eventAudience",
   SelectedRole = "selectedRole",
   Owner = "owner",
   Manager = "manager",
