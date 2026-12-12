@@ -2,12 +2,13 @@ import { WikiPageSnapshotKind } from "@sam-monorepo/database/client";
 import { expectAuditEvents } from "../fixtures/audit";
 import { startParallelChange } from "../fixtures/database";
 import {
+  AccessLevel,
   assignRole,
   createCitizen,
   createRole,
   createWikiPage,
+  roleGrant,
   wikiDocument,
-  WikiPageAccessType,
   WikiPageVisibility,
   wikiParagraph,
 } from "../fixtures/factories";
@@ -133,7 +134,7 @@ test("a reader sees no trashed page and no snapshots, and the owner sees the own
   const trashedPage = await createWikiPage(prisma, {
     title: "Geheimes Protokoll",
     visibility: WikiPageVisibility.RESTRICTED,
-    roleAccess: [{ roleId: readerRole.id, type: WikiPageAccessType.READ }],
+    grants: [roleGrant(readerRole.id, AccessLevel.View)],
     ownerId: owner.entity.id,
   });
   await prisma.wikiPage.update({

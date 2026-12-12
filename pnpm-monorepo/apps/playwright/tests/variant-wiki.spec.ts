@@ -1,16 +1,17 @@
 import type { Page } from "@playwright/test";
 import type { PrismaClient } from "@sam-monorepo/database/client";
 import {
+  AccessLevel,
   createCitizen,
   createRole,
   createVariant,
   createWikiPage,
   createWikiTag,
+  roleGrant,
+  type TestCitizen,
   wikiDocument,
-  WikiPageAccessType,
   WikiPageVisibility,
   wikiParagraph,
-  type TestCitizen,
 } from "../fixtures/factories";
 import {
   clickUntilUrl,
@@ -167,7 +168,7 @@ test("an unreadable linked page hides the embed and 404s its routes", async ({
   const rootPage = await createWikiPage(prisma, {
     title: "Geheimes Handbuch",
     visibility: WikiPageVisibility.RESTRICTED,
-    roleAccess: [{ roleId: insiderRole.id, type: WikiPageAccessType.READ }],
+    grants: [roleGrant(insiderRole.id, AccessLevel.View)],
   });
   const childPage = await createWikiPage(prisma, {
     title: "Geheime Unterseite",

@@ -5,13 +5,14 @@ import {
 } from "@sam-monorepo/database/client";
 import { expectAuditEvents } from "../fixtures/audit";
 import {
+  AccessLevel,
   createCitizen,
   createEventTemplate,
   createRole,
   createUpload,
   createWikiPage,
+  roleGrant,
   wikiDocument,
-  WikiPageAccessType,
   WikiPageVisibility,
   wikiParagraph,
 } from "../fixtures/factories";
@@ -93,7 +94,7 @@ test("copy'n'paste inserts a page with its readable children under another page"
     title: "Geheim",
     parentId: source.id,
     visibility: WikiPageVisibility.RESTRICTED,
-    roleAccess: [{ roleId: secretRole.id, type: WikiPageAccessType.READ }],
+    grants: [roleGrant(secretRole.id, AccessLevel.View)],
   });
   const target = await createWikiPage(prisma, {
     title: "Zielbereich",

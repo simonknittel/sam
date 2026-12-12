@@ -1,14 +1,15 @@
 import type { Page } from "@playwright/test";
 import {
+  AccessLevel,
   assignRole,
   createCitizen,
   createRole,
   createWikiPage,
   createWikiTag,
+  roleGrant,
   setWikiDashboardPage,
   setWikiFeaturedPages,
   wikiDocument,
-  WikiPageAccessType,
   WikiPageSidebarMode,
   WikiPageVisibility,
   wikiParagraph,
@@ -53,7 +54,7 @@ test("search finds readable pages and never the others", async ({
   await createWikiPage(prisma, {
     title: "Vorstandsprotokoll",
     visibility: WikiPageVisibility.RESTRICTED,
-    roleAccess: [{ roleId: readerRole.id, type: WikiPageAccessType.READ }],
+    grants: [roleGrant(readerRole.id, AccessLevel.View)],
     content: wikiDocument(wikiParagraph("Vertrauliche Beschlüsse.")),
   });
   await signIn(member.user);
@@ -427,7 +428,7 @@ test("featured pages show on the landing page, filtered by read access", async (
   const restrictedPage = await createWikiPage(prisma, {
     title: "Interna",
     visibility: WikiPageVisibility.RESTRICTED,
-    roleAccess: [{ roleId: readerRole.id, type: WikiPageAccessType.READ }],
+    grants: [roleGrant(readerRole.id, AccessLevel.View)],
   });
   await setWikiFeaturedPages(prisma, [openPage.id, restrictedPage.id]);
   await signIn(citizen.user);

@@ -20,7 +20,6 @@ import {
   OrganizationMembershipType,
   OrganizationMembershipVisibility,
   UserRole,
-  WikiPageAccessType,
   WikiPageEditability,
   WikiPageEventScope,
   WikiPageNamespace,
@@ -31,6 +30,7 @@ import {
 import {
   AccessGranteeKind,
   AccessLevel,
+  BriefingAudienceKind,
   buildBriefingRootPageSeed,
   CapabilityId,
   CONNECTOR_CATALOG,
@@ -45,6 +45,7 @@ import {
   mergeAccessGrants,
   prepareLogEntryLine,
   SettingKey,
+  toBriefingPageAccessFields,
   WALLET_BALANCE_CAPABILITY,
   type AccessGrant,
   type LogAnalyzerEntryType,
@@ -306,19 +307,70 @@ const extractText = (node: TiptapNode): string =>
     .filter(Boolean)
     .join(" ");
 
+const ACCESS_GRANT_GRANTEE_KINDS: Record<
+  AccessGranteeKind,
+  AccessGrantGranteeKind
+> = {
+  [AccessGranteeKind.Citizen]: AccessGrantGranteeKind.citizen,
+  [AccessGranteeKind.Role]: AccessGrantGranteeKind.role,
+  [AccessGranteeKind.Everyone]: AccessGrantGranteeKind.everyone,
+  [AccessGranteeKind.EventViewers]: AccessGrantGranteeKind.event_viewers,
+  [AccessGranteeKind.EventParticipants]:
+    AccessGrantGranteeKind.event_participants,
+  [AccessGranteeKind.EventManagers]: AccessGrantGranteeKind.event_managers,
+  [AccessGranteeKind.Position]: AccessGrantGranteeKind.position,
+};
+
+const ACCESS_GRANT_LEVELS: Record<AccessLevel, AccessGrantLevel> = {
+  [AccessLevel.View]: AccessGrantLevel.view,
+  [AccessLevel.Edit]: AccessGrantLevel.edit,
+  [AccessLevel.Manage]: AccessGrantLevel.manage,
+};
+
+/**
+ * The rows of the grants for a nested `accessGrants: { create }`, as the
+ * application writes them (see `toAccessGrantGranteeColumns()`)
+ */
+export const toAccessGrantRows = (grants: readonly AccessGrant[]) =>
+  grants.map(({ grantee, level }) => ({
+    granteeKind: ACCESS_GRANT_GRANTEE_KINDS[grantee.kind],
+    granteeCitizenId:
+      grantee.kind === AccessGranteeKind.Citizen ? grantee.citizenId : null,
+    granteeRoleId:
+      grantee.kind === AccessGranteeKind.Role ? grantee.roleId : null,
+    granteePositionId:
+      grantee.kind === AccessGranteeKind.Position ? grantee.positionId : null,
+    level: ACCESS_GRANT_LEVELS[level],
+  }));
+
+export const roleGrant = (roleId: string, level: AccessLevel): AccessGrant => ({
+  grantee: { kind: AccessGranteeKind.Role, roleId },
+  level,
+});
+
+export const citizenGrant = (
+  citizenId: string,
+  level: AccessLevel,
+): AccessGrant => ({
+  grantee: { kind: AccessGranteeKind.Citizen, citizenId },
+  level,
+});
+
 interface CreateWikiPageOptions {
   readonly title: string;
   readonly parentId?: string;
+  /**
+   * PUBLIC is the "everyone" View grant of a top-level page (see
+   * `wikiPagePublicVisibility.ts` of the application)
+   */
   readonly visibility?: WikiPageVisibility;
   readonly editability?: WikiPageEditability;
   readonly sidebarMode?: WikiPageSidebarMode;
   readonly content?: TiptapNode;
   readonly ownerId?: string;
   readonly sortOrder?: number;
-  readonly roleAccess?: readonly {
-    readonly roleId: string;
-    readonly type: WikiPageAccessType;
-  }[];
+  /** View grants count only with the visibility RESTRICTED, Edit grants only with the editability RESTRICTED */
+  readonly grants?: readonly AccessGrant[];
 }
 
 export const createWikiPage = (
@@ -332,7 +384,7 @@ export const createWikiPage = (
     content,
     ownerId,
     sortOrder = 0,
-    roleAccess = [],
+    grants = [],
   }: CreateWikiPageOptions,
 ) =>
   prisma.wikiPage.create({
@@ -351,9 +403,7 @@ export const createWikiPage = (
       searchText: content ? extractText(content) : "",
       ownerId,
       sortOrder,
-      roleAccess: {
-        create: roleAccess.map(({ roleId, type }) => ({ roleId, type })),
-      },
+      accessGrants: { create: toAccessGrantRows(grants) },
     },
   });
 
@@ -515,42 +565,6 @@ interface CreateEventOptions {
   readonly location?: string;
 }
 
-const ACCESS_GRANT_GRANTEE_KINDS: Record<
-  AccessGranteeKind,
-  AccessGrantGranteeKind
-> = {
-  [AccessGranteeKind.Citizen]: AccessGrantGranteeKind.citizen,
-  [AccessGranteeKind.Role]: AccessGrantGranteeKind.role,
-  [AccessGranteeKind.Everyone]: AccessGrantGranteeKind.everyone,
-  [AccessGranteeKind.EventViewers]: AccessGrantGranteeKind.event_viewers,
-  [AccessGranteeKind.EventParticipants]:
-    AccessGrantGranteeKind.event_participants,
-  [AccessGranteeKind.EventManagers]: AccessGrantGranteeKind.event_managers,
-  [AccessGranteeKind.Position]: AccessGrantGranteeKind.position,
-};
-
-const ACCESS_GRANT_LEVELS: Record<AccessLevel, AccessGrantLevel> = {
-  [AccessLevel.View]: AccessGrantLevel.view,
-  [AccessLevel.Edit]: AccessGrantLevel.edit,
-  [AccessLevel.Manage]: AccessGrantLevel.manage,
-};
-
-/**
- * The rows of the grants for a nested `accessGrants: { create }`, as the
- * application writes them (see `toAccessGrantGranteeColumns()`)
- */
-export const toAccessGrantRows = (grants: readonly AccessGrant[]) =>
-  grants.map(({ grantee, level }) => ({
-    granteeKind: ACCESS_GRANT_GRANTEE_KINDS[grantee.kind],
-    granteeCitizenId:
-      grantee.kind === AccessGranteeKind.Citizen ? grantee.citizenId : null,
-    granteeRoleId:
-      grantee.kind === AccessGranteeKind.Role ? grantee.roleId : null,
-    granteePositionId:
-      grantee.kind === AccessGranteeKind.Position ? grantee.positionId : null,
-    level: ACCESS_GRANT_LEVELS[level],
-  }));
-
 interface ManagerGrantsOptions {
   readonly citizenIds?: readonly string[];
   readonly roleIds?: readonly string[];
@@ -711,29 +725,50 @@ export const createAppEvent = (
     include: { wikiPages: true },
   });
 
-interface CreateEventBriefingPageOptions {
+interface BriefingPageAudiences {
+  readonly view?: BriefingAudienceKind;
+  readonly edit?: BriefingAudienceKind;
+  /** The position of the audience "position", of viewing and of editing */
+  readonly positionId?: string;
+}
+
+/**
+ * The settings and the grants of a briefing page for its audiences, like the
+ * briefing dialog saves them
+ */
+const toBriefingPageAccessData = ({
+  view = BriefingAudienceKind.Inherit,
+  edit = BriefingAudienceKind.Inherit,
+  positionId,
+}: BriefingPageAudiences) => {
+  const audienceOf = (kind: BriefingAudienceKind) => ({
+    kind,
+    positionId:
+      kind === BriefingAudienceKind.Position ? (positionId ?? null) : null,
+  });
+  const { visibility, editability, grants } = toBriefingPageAccessFields(
+    audienceOf(view),
+    audienceOf(edit),
+  );
+
+  return { visibility, editability, grants: toAccessGrantRows(grants) };
+};
+
+interface CreateEventBriefingPageOptions extends BriefingPageAudiences {
   readonly eventId: string;
   /** Briefing pages always hang below the root page */
   readonly parentId: string;
   readonly title: string;
-  readonly readScope?: WikiPageEventScope;
-  /** Required by the POSITION read scope, ignored by the other scopes */
-  readonly readScopePositionId?: string;
-  readonly editScope?: WikiPageEventScope;
 }
 
 export const createEventBriefingPage = (
   prisma: PrismaClient,
-  {
-    eventId,
-    parentId,
-    title,
-    readScope = WikiPageEventScope.INHERIT,
-    readScopePositionId,
-    editScope = WikiPageEventScope.INHERIT,
-  }: CreateEventBriefingPageOptions,
-) =>
-  prisma.wikiPage.create({
+  { eventId, parentId, title, ...audiences }: CreateEventBriefingPageOptions,
+) => {
+  const { visibility, editability, grants } =
+    toBriefingPageAccessData(audiences);
+
+  return prisma.wikiPage.create({
     data: {
       namespace: WikiPageNamespace.EVENT,
       eventId,
@@ -743,9 +778,31 @@ export const createEventBriefingPage = (
         .toLowerCase()
         .replaceAll(/[^a-z0-9]+/g, "-")
         .replaceAll(/^-|-$/g, ""),
-      ...briefingPageAccessData({ readScope, readScopePositionId, editScope }),
+      visibility,
+      editability,
+      accessGrants: { create: grants },
     },
   });
+};
+
+/** Replaces the audiences of a briefing page, for example of the root page */
+export const updateBriefingPageAudiences = (
+  prisma: PrismaClient,
+  pageId: string,
+  audiences: BriefingPageAudiences,
+) => {
+  const { visibility, editability, grants } =
+    toBriefingPageAccessData(audiences);
+
+  return prisma.wikiPage.update({
+    where: { id: pageId },
+    data: {
+      visibility,
+      editability,
+      accessGrants: { deleteMany: {}, create: grants },
+    },
+  });
+};
 
 interface CreateParticipantOptions {
   readonly eventId: string;
@@ -1235,11 +1292,12 @@ export const createWalletBalanceRows = (
   });
 
 export {
+  AccessLevel,
+  BriefingAudienceKind,
   EventSource,
   EventTemplateAccessType,
   EventVisibility,
   FlowRoleAccessType,
-  WikiPageAccessType,
   WikiPageEditability,
   WikiPageEventScope,
   WikiPageSidebarMode,

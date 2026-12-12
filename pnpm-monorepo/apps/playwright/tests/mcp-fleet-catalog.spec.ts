@@ -1,11 +1,12 @@
 import { expectAuditEvents } from "../fixtures/audit";
 import {
+  AccessLevel,
   createCitizen,
   createMcpCitizen,
   createRole,
   createVariant,
   createWikiPage,
-  WikiPageAccessType,
+  roleGrant,
   WikiPageVisibility,
 } from "../fixtures/factories";
 import {
@@ -299,11 +300,11 @@ test.describe("the ship catalog tools of the MCP server", () => {
     const restrictedPage = await createWikiPage(prisma, {
       title: "Geheimes Handbuch",
       visibility: WikiPageVisibility.RESTRICTED,
-      roleAccess: [
-        {
-          roleId: (await createRole(prisma, { name: "vorstand" })).id,
-          type: WikiPageAccessType.READ,
-        },
+      grants: [
+        roleGrant(
+          (await createRole(prisma, { name: "vorstand" })).id,
+          AccessLevel.View,
+        ),
       ],
     });
     const publicPage = await createWikiPage(prisma, {

@@ -7,6 +7,7 @@ import {
   TaskVisibility,
 } from "@sam-monorepo/database/client";
 import {
+  AccessLevel,
   addCitizenToOrganization,
   createAppEvent,
   createCitizen,
@@ -17,9 +18,9 @@ import {
   futureEvent,
   LINEUP_PERMISSIONS,
   redactedEmailOf,
+  roleGrant,
   wikiDocument,
   wikiHeading,
-  WikiPageAccessType,
   WikiPageVisibility,
   wikiParagraph,
 } from "../fixtures/factories";
@@ -368,7 +369,7 @@ test.describe("the read tools of the MCP server", () => {
     const secretPage = await createWikiPage(prisma, {
       title: "Geheimplan",
       visibility: WikiPageVisibility.RESTRICTED,
-      roleAccess: [{ roleId: secretRole.id, type: WikiPageAccessType.READ }],
+      grants: [roleGrant(secretRole.id, AccessLevel.View)],
       content: wikiDocument(wikiParagraph("Ein geheimer Sprungpunkt.")),
     });
     const client = await connectMcpClient(

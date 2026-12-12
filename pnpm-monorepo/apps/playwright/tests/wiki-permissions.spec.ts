@@ -1,6 +1,14 @@
 import type { Page } from "@playwright/test";
 import {
+  AccessGrantGranteeKind,
+  AccessGrantLevel,
+  type PrismaClient,
+} from "@sam-monorepo/database/client";
+import {
+  AccessLevel,
   assignRole,
+  BriefingAudienceKind,
+  citizenGrant,
   createAppEvent,
   createCitizen,
   createEventBriefingPage,
@@ -12,10 +20,10 @@ import {
   futureEvent,
   ONE_DAY_MS,
   ONE_HOUR_MS,
+  roleGrant,
+  updateBriefingPageAudiences,
   wikiDocument,
-  WikiPageAccessType,
   WikiPageEditability,
-  WikiPageEventScope,
   WikiPageVisibility,
   wikiParagraph,
 } from "../fixtures/factories";
@@ -25,6 +33,7 @@ import {
   modal,
   NOT_FOUND_TEXT,
   openRolePicker,
+  pickFromSearch,
   rolePickerChips,
   rolePickerOption,
   rolePickerTag,
@@ -46,6 +55,55 @@ const audienceBadgeButton = (page: Page) =>
 const permissionsButton = (page: Page) =>
   page.getByRole("button", { name: "Berechtigungen", exact: true });
 
+const editModeToggle = (page: Page) =>
+  page.locator("article button[aria-pressed]");
+
+/** The grants of a page as `level:kind:grantee`, sorted */
+const findPageGrants = async (prisma: PrismaClient, pageId: string) =>
+  (
+    await prisma.accessGrant.findMany({
+      where: { wikiPageId: pageId },
+      select: {
+        granteeKind: true,
+        granteeCitizenId: true,
+        granteeRoleId: true,
+        granteePositionId: true,
+        level: true,
+      },
+    })
+  )
+    .map(
+      (grant) =>
+        `${grant.level}:${grant.granteeKind}:${grant.granteeCitizenId ?? grant.granteeRoleId ?? grant.granteePositionId ?? ""}`,
+    )
+    .toSorted();
+
+/**
+ * `createAppEvent()` writes only the old columns of an event. The owner gives
+ * the organizer the event and its briefing, the "everyone" View grant shows
+ * the event to every citizen with `event;read`.
+ */
+const giveEventToOrganizer = async (
+  prisma: PrismaClient,
+  eventId: string,
+  organizerId: string,
+) => {
+  await prisma.event.update({
+    where: { id: eventId },
+    data: { ownerId: organizerId },
+  });
+  await prisma.accessGrant.createMany({
+    data: [
+      {
+        eventId,
+        granteeKind: AccessGrantGranteeKind.everyone,
+        level: AccessGrantLevel.view,
+      },
+    ],
+    skipDuplicates: true,
+  });
+};
+
 test("a RESTRICTED page is readable for its role members and invisible to the rest", async ({
   page,
   prisma,
@@ -59,7 +117,7 @@ test("a RESTRICTED page is readable for its role members and invisible to the re
   const restrictedPage = await createWikiPage(prisma, {
     title: "Geheimplan",
     visibility: WikiPageVisibility.RESTRICTED,
-    roleAccess: [{ roleId: readerRole.id, type: WikiPageAccessType.READ }],
+    grants: [roleGrant(readerRole.id, AccessLevel.View)],
     content: wikiDocument(wikiParagraph("Streng vertraulicher Inhalt.")),
   });
   const publicPage = await createWikiPage(prisma, {
@@ -99,7 +157,7 @@ test("INHERIT is bounded by the parent's read access", async ({
   const parent = await createWikiPage(prisma, {
     title: "Abteilungsseite",
     visibility: WikiPageVisibility.RESTRICTED,
-    roleAccess: [{ roleId: readerRole.id, type: WikiPageAccessType.READ }],
+    grants: [roleGrant(readerRole.id, AccessLevel.View)],
   });
   const child = await createWikiPage(prisma, {
     title: "Unterseite",
@@ -161,21 +219,19 @@ test("the edit-mode toggle only shows for users with edit permission", async ({
     title: "Ankündigungen",
     visibility: WikiPageVisibility.PUBLIC,
     editability: WikiPageEditability.RESTRICTED,
-    roleAccess: [{ roleId: editorRole.id, type: WikiPageAccessType.EDIT }],
+    grants: [roleGrant(editorRole.id, AccessLevel.Edit)],
   });
-
-  const editModeToggle = page.locator("article button[aria-pressed]");
 
   await signIn(editor.user);
   await page.goto(`/app/wiki/${wikiPage.id}/${wikiPage.slug}`);
-  await expect(editModeToggle).toBeVisible();
+  await expect(editModeToggle(page)).toBeVisible();
 
   await switchUser(reader.user);
   await page.goto(`/app/wiki/${wikiPage.id}/${wikiPage.slug}`);
   await expect(
     page.getByRole("heading", { level: 1, name: "Ankündigungen" }),
   ).toBeVisible();
-  await expect(editModeToggle).toHaveCount(0);
+  await expect(editModeToggle(page)).toHaveCount(0);
 });
 
 test("an outsider gets neither a collab token nor the export of a RESTRICTED page, and a reader gets a read-only token", async ({
@@ -192,7 +248,7 @@ test("an outsider gets neither a collab token nor the export of a RESTRICTED pag
     title: "Geheimplan",
     visibility: WikiPageVisibility.RESTRICTED,
     editability: WikiPageEditability.RESTRICTED,
-    roleAccess: [{ roleId: readerRole.id, type: WikiPageAccessType.READ }],
+    grants: [roleGrant(readerRole.id, AccessLevel.View)],
     content: wikiDocument(wikiParagraph("Streng vertraulicher Inhalt.")),
   });
   const collabTokenPath = `/api/wiki/${restrictedPage.id}/collab-token`;
@@ -236,13 +292,13 @@ test("the header badge names who may read the page", async ({
   const roleRestrictedPage = await createWikiPage(prisma, {
     title: "Logistikplan",
     visibility: WikiPageVisibility.RESTRICTED,
-    roleAccess: [{ roleId: readerRole.id, type: WikiPageAccessType.READ }],
+    grants: [roleGrant(readerRole.id, AccessLevel.View)],
   });
   const editablePage = await createWikiPage(prisma, {
     title: "Einsatzjournal",
     visibility: WikiPageVisibility.RESTRICTED,
     editability: WikiPageEditability.RESTRICTED,
-    roleAccess: [{ roleId: editorRole.id, type: WikiPageAccessType.EDIT }],
+    grants: [roleGrant(editorRole.id, AccessLevel.Edit)],
   });
   const privatePage = await createWikiPage(prisma, {
     title: "Notizen",
@@ -289,7 +345,7 @@ test("only page managers open the permissions from the badge", async ({
   const wikiPage = await createWikiPage(prisma, {
     title: "Abteilungsseite",
     visibility: WikiPageVisibility.RESTRICTED,
-    roleAccess: [{ roleId: readerRole.id, type: WikiPageAccessType.READ }],
+    grants: [roleGrant(readerRole.id, AccessLevel.View)],
   });
   const href = `/app/wiki/${wikiPage.id}/${wikiPage.slug}`;
 
@@ -323,6 +379,7 @@ test("the briefing badge names the event scope of the page", async ({
     createdById: manager.entity.id,
     ...futureEvent(),
   });
+  await giveEventToOrganizer(prisma, event.id, manager.entity.id);
   const rootPage = event.wikiPages[0]!;
   const position = await prisma.eventPosition.create({
     data: { eventId: event.id, name: "Marine" },
@@ -331,7 +388,7 @@ test("the briefing badge names the event scope of the page", async ({
     eventId: event.id,
     parentId: rootPage.id,
     title: "Ablauf",
-    readScope: WikiPageEventScope.PARTICIPANTS,
+    view: BriefingAudienceKind.Participants,
   });
   const inheritingPage = await createEventBriefingPage(prisma, {
     eventId: event.id,
@@ -342,8 +399,8 @@ test("the briefing badge names the event scope of the page", async ({
     eventId: event.id,
     parentId: rootPage.id,
     title: "Enterkommando",
-    readScope: WikiPageEventScope.POSITION,
-    readScopePositionId: position.id,
+    view: BriefingAudienceKind.Position,
+    positionId: position.id,
   });
 
   await signIn(manager.user);
@@ -390,10 +447,11 @@ test("the briefing dialog shows who has access and saves a new read scope", asyn
     createdById: organizer.entity.id,
     ...futureEvent(),
   });
+  await giveEventToOrganizer(prisma, event.id, organizer.entity.id);
   const rootPage = event.wikiPages[0]!;
-  await prisma.wikiPage.update({
-    where: { id: rootPage.id },
-    data: { eventReadScope: WikiPageEventScope.ALL },
+  await updateBriefingPageAudiences(prisma, rootPage.id, {
+    view: BriefingAudienceKind.All,
+    edit: BriefingAudienceKind.Managers,
   });
   const childPage = await createEventBriefingPage(prisma, {
     eventId: event.id,
@@ -424,16 +482,10 @@ test("the briefing dialog shows who has access and saves a new read scope", asyn
   await expect(page.getByText(SAVED_TEXT)).toBeVisible();
 
   await expect
-    .poll(
-      async () =>
-        (
-          await prisma.wikiPage.findUniqueOrThrow({
-            where: { id: childPage.id },
-            select: { eventReadScope: true },
-          })
-        ).eventReadScope,
-    )
-    .toBe(WikiPageEventScope.PARTICIPANTS);
+    .poll(() => findPageGrants(prisma, childPage.id))
+    .toEqual([
+      `${AccessGrantLevel.view}:${AccessGrantGranteeKind.event_participants}:`,
+    ]);
   await expect(audienceBadge(page)).toContainText(
     "Sichtbar für: Eventteilnehmer",
   );
@@ -457,16 +509,17 @@ test("a briefing page for the participants stays hidden from a citizen until the
     createdById: organizer.entity.id,
     ...futureEvent(),
   });
+  await giveEventToOrganizer(prisma, event.id, organizer.entity.id);
   const rootPage = event.wikiPages[0]!;
-  await prisma.wikiPage.update({
-    where: { id: rootPage.id },
-    data: { eventReadScope: WikiPageEventScope.ALL },
+  await updateBriefingPageAudiences(prisma, rootPage.id, {
+    view: BriefingAudienceKind.All,
+    edit: BriefingAudienceKind.Managers,
   });
   const participantsPage = await createEventBriefingPage(prisma, {
     eventId: event.id,
     parentId: rootPage.id,
     title: "Ablauf",
-    readScope: WikiPageEventScope.PARTICIPANTS,
+    view: BriefingAudienceKind.Participants,
   });
   const briefingPath = `/app/events/${event.id}/briefing`;
   const participantsPagePath = `${briefingPath}/${participantsPage.id}/${participantsPage.slug}`;
@@ -508,6 +561,7 @@ test("a finished event leaves its managers the badge without the dialog", async 
     startTime: new Date(Date.now() - ONE_DAY_MS),
     endTime: new Date(Date.now() - ONE_DAY_MS + 2 * ONE_HOUR_MS),
   });
+  await giveEventToOrganizer(prisma, event.id, manager.entity.id);
 
   await signIn(manager.user);
   await page.goto(`/app/events/${event.id}/briefing`);
@@ -539,10 +593,10 @@ test("the role picker of a child page offers the read roles of the parent, and a
   const parentPage = await createWikiPage(prisma, {
     title: "Flugdienst",
     visibility: WikiPageVisibility.RESTRICTED,
-    roleAccess: [
-      { roleId: pilotRole.id, type: WikiPageAccessType.READ },
-      { roleId: navigatorRole.id, type: WikiPageAccessType.READ },
-      { roleId: traderRole.id, type: WikiPageAccessType.READ },
+    grants: [
+      roleGrant(pilotRole.id, AccessLevel.View),
+      roleGrant(navigatorRole.id, AccessLevel.View),
+      roleGrant(traderRole.id, AccessLevel.View),
     ],
   });
   const childPage = await createWikiPage(prisma, {
@@ -577,23 +631,116 @@ test("the role picker of a child page offers the read roles of the parent, and a
   await expect(page.getByText(SAVED_TEXT)).toBeVisible();
 
   await expect
-    .poll(async () => {
-      const roleAccess = await prisma.wikiPageRoleAccess.findMany({
-        where: { pageId: childPage.id },
-        select: { roleId: true, type: true },
-      });
-      return roleAccess
-        .map(({ roleId, type }) => `${type}:${roleId}`)
-        .toSorted();
-    })
+    .poll(() => findPageGrants(prisma, childPage.id))
     .toEqual(
       [
-        `${WikiPageAccessType.READ}:${pilotRole.id}`,
-        `${WikiPageAccessType.READ}:${navigatorRole.id}`,
+        `${AccessGrantLevel.view}:${AccessGrantGranteeKind.role}:${pilotRole.id}`,
+        `${AccessGrantLevel.view}:${AccessGrantGranteeKind.role}:${navigatorRole.id}`,
       ].toSorted(),
     );
   expect(
     (await prisma.wikiPage.findUniqueOrThrow({ where: { id: childPage.id } }))
       .visibility,
   ).toBe(WikiPageVisibility.RESTRICTED);
+});
+
+test("the owner gives a citizen without a role Edit on a restricted page, and the citizen can edit it", async ({
+  page,
+  prisma,
+  signIn,
+  switchUser,
+}) => {
+  const owner = await createCitizen(prisma, {
+    handle: "seitenbesitzer",
+    permissionStrings: ["citizen;read"],
+  });
+  const editor = await createCitizen(prisma, { handle: "redakteurin" });
+  const wikiPage = await createWikiPage(prisma, {
+    title: "Einsatzjournal",
+    visibility: WikiPageVisibility.RESTRICTED,
+    editability: WikiPageEditability.RESTRICTED,
+    ownerId: owner.entity.id,
+  });
+  const href = `/app/wiki/${wikiPage.id}/${wikiPage.slug}`;
+
+  await signIn(owner.user);
+  await page.goto(href);
+  const permissionsDialog = modal(page, "Berechtigungen");
+  await clickUntilVisible(permissionsButton(page), permissionsDialog);
+  await pickFromSearch(
+    page,
+    sectionByHeading(page, "Bearbeiten").getByRole("combobox", {
+      name: "Citizens",
+    }),
+    "redakteurin",
+  );
+  await permissionsDialog.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByText(SAVED_TEXT)).toBeVisible();
+  await expect
+    .poll(() => findPageGrants(prisma, wikiPage.id))
+    .toEqual([
+      `${AccessGrantLevel.edit}:${AccessGrantGranteeKind.citizen}:${editor.entity.id}`,
+    ]);
+
+  await switchUser(editor.user);
+  await page.goto(href);
+  await expect(editModeToggle(page)).toBeVisible();
+  const token = await page.request.get(`/api/wiki/${wikiPage.id}/collab-token`);
+  expect(await token.json()).toMatchObject({ canEdit: true });
+});
+
+test("a page manager sees the owner but cannot transfer it", async ({
+  page,
+  prisma,
+  signIn,
+  switchUser,
+}) => {
+  const owner = await createCitizen(prisma, {
+    handle: "besitzerin",
+    permissionStrings: ["citizen;read"],
+  });
+  const manager = await createCitizen(prisma, {
+    handle: "seitenmanager",
+    permissionStrings: ["citizen;read"],
+  });
+  const wikiPage = await createWikiPage(prisma, {
+    title: "Flottenhandbuch",
+    visibility: WikiPageVisibility.RESTRICTED,
+    ownerId: owner.entity.id,
+    grants: [citizenGrant(manager.entity.id, AccessLevel.Manage)],
+  });
+  const href = `/app/wiki/${wikiPage.id}/${wikiPage.slug}`;
+  const permissionsDialog = modal(page, "Berechtigungen");
+  const ownerSection = sectionByHeading(page, "Besitzer");
+
+  await signIn(manager.user);
+  await page.goto(href);
+  await clickUntilVisible(permissionsButton(page), permissionsDialog);
+  await expect(ownerSection).toContainText("Aktueller Besitzer: besitzerin");
+  await expect(
+    sectionByHeading(page, "Manager").getByRole("link", {
+      name: "seitenmanager",
+    }),
+  ).toBeVisible();
+  await expect(ownerSection.getByRole("combobox")).toHaveCount(0);
+
+  /** Without the owner fields, the save keeps the owner */
+  await permissionsDialog.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByText(SAVED_TEXT)).toBeVisible();
+  await expect
+    .poll(() => findPageGrants(prisma, wikiPage.id))
+    .toEqual([
+      `${AccessGrantLevel.manage}:${AccessGrantGranteeKind.citizen}:${manager.entity.id}`,
+    ]);
+  expect(
+    (await prisma.wikiPage.findUniqueOrThrow({ where: { id: wikiPage.id } }))
+      .ownerId,
+  ).toBe(owner.entity.id);
+
+  await switchUser(owner.user);
+  await page.goto(href);
+  await clickUntilVisible(permissionsButton(page), permissionsDialog);
+  await expect(
+    ownerSection.getByRole("combobox", { name: "Citizen", exact: true }),
+  ).toBeVisible();
 });
