@@ -1,6 +1,11 @@
 import type { Locator, Page } from "@playwright/test";
 import { createCitizen } from "../fixtures/factories";
 import { waitForAppShellHydration } from "../fixtures/interactions";
+import {
+  REMOTE_CONTROL_PROGRAM_PERMISSION,
+  SharingPopoverSection,
+  sharingPopoverSection,
+} from "../fixtures/remote-control-program";
 import { expect, test } from "../fixtures/test";
 
 /**
@@ -135,4 +140,69 @@ test("entries published before the email confirmation are not new", async ({
   const veteranIndicators = await newEntryIndicators(page).count();
 
   expect(newcomerIndicators).toBeLessThan(veteranIndicators);
+});
+
+/**
+ * `entries/2026-12-01-live-freigaben-und-verlaufsfreigaben.md`, the only entry
+ * of its day. Only a viewer with the permission of the Remote Control Program
+ * sees it.
+ */
+const GRANTS_ENTRY_TITLE = "Live-Freigaben und Verlaufsfreigaben";
+
+const grantsEntryDay = (page: Page) =>
+  page.getByRole("article").filter({
+    has: page.getByRole("heading", { name: "1. Dezember", exact: true }),
+  });
+
+test("an entry shows its kind, its apps, its image and its link to the sharing popover", async ({
+  page,
+  prisma,
+  signIn,
+}) => {
+  const citizen = await createCitizen(prisma, {
+    handle: "changelog-sharer",
+    permissionStrings: [REMOTE_CONTROL_PROGRAM_PERMISSION],
+  });
+  await signIn(citizen.user);
+
+  await page.goto("/app/changelog/2026-q4");
+  await waitForAppShellHydration(page);
+
+  const entry = grantsEntryDay(page).getByRole("listitem");
+  await expect(entry.getByText(GRANTS_ENTRY_TITLE)).toBeVisible();
+  await expect(entry.getByText("Änderung", { exact: true })).toBeVisible();
+  await expect(entry.getByText("Log Analyzer", { exact: true })).toBeVisible();
+
+  const image = entry.locator("img");
+  await expect(image).toBeVisible();
+  await expect
+    .poll(() =>
+      image.evaluate(
+        (element: HTMLImageElement) =>
+          element.complete && element.naturalWidth > 0,
+      ),
+    )
+    .toBe(true);
+
+  await entry.getByRole("button", { name: "Freigaben", exact: true }).click();
+  await expect(
+    sharingPopoverSection(page, SharingPopoverSection.Grants),
+  ).toBeVisible();
+});
+
+test("a viewer without the permission of an entry sees it redacted", async ({
+  page,
+  prisma,
+  signIn,
+}) => {
+  const citizen = await createCitizen(prisma, {
+    handle: "changelog-outsider",
+  });
+  await signIn(citizen.user);
+
+  await page.goto("/app/changelog/2026-q4");
+
+  const entry = grantsEntryDay(page).getByRole("listitem");
+  await expect(entry.getByText("Redacted", { exact: true })).toBeVisible();
+  await expect(page.getByText(GRANTS_ENTRY_TITLE)).toHaveCount(0);
 });
