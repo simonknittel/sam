@@ -96,6 +96,15 @@ const getRowContent = (entry: RowEntry): RowContent => {
         badge: null,
       };
 
+    case CalendarEntryType.GamePatch:
+      return {
+        title: entry.name
+          ? `Patch ${entry.version}: ${entry.name}`
+          : `Patch ${entry.version}`,
+        details: null,
+        badge: entry.isWipe ? "Wipe" : null,
+      };
+
     default:
       throw new Error(`Unknown calendar entry: ${entry satisfies never}`);
   }

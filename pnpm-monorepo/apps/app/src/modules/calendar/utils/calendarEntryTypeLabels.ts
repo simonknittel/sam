@@ -8,4 +8,5 @@ export const CALENDAR_ENTRY_TYPE_LABELS: Record<CalendarEntryType, string> = {
   [CalendarEntryType.ProfitDistribution]: "SINcome-Phasen",
   [CalendarEntryType.PenaltyExpiry]: "Ablauf von Strafpunkten",
   [CalendarEntryType.Seasonal]: "Saisonale Events",
+  [CalendarEntryType.GamePatch]: "Patches",
 };
