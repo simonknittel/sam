@@ -39,7 +39,7 @@ export interface AppTabDefinition {
   readonly url: string;
   readonly access?: AppAccessRule;
   /** Shown after the title when it is above 0, for example open reports */
-  readonly count?: (actor: Actor) => Promise<number>;
+  readonly count?: () => Promise<number>;
   readonly icon?: ReactNode;
   /** Opens outside the shell of the app */
   readonly external?: boolean;
@@ -153,24 +153,40 @@ export type BadgeSource = ReadMarkerBadgeSource | OpenDecisionBadgeSource;
 interface AppDefinitionBase {
   readonly description: string;
   readonly imageSrc: StaticImageData | null;
-  /** In Ctrl+K */
+  /** In Ctrl+K and in the mobile action bar */
   readonly icon: ReactElement;
   readonly tags: readonly AppTag[];
   readonly featured: boolean;
   readonly access: AppAccessRule;
-  readonly commandMenu: AppCommandMenuDefinition;
+}
+
+/** Pages of an app with their own rule instead of the rule of the app */
+export interface AppPageRule {
+  /** The route of the pages, also of its sub-routes */
+  readonly path: string;
+  readonly access: AppAccessRule;
 }
 
 /** An entry of `INTEGRATED_APPS`: everything that the shell knows of an app */
-export interface IntegratedAppDefinition extends AppDefinitionBase {
+export interface IntegratedAppDefinition<
+  Id extends AppId = AppId,
+> extends AppDefinitionBase {
   /** Also the slug of the app, see `AppId` */
-  readonly id: AppId;
+  readonly id: Id;
   readonly href: string;
+  /** The exceptions from the rule of the app, see `authorizeAppPage()` */
+  readonly pageRules?: readonly AppPageRule[];
+  readonly commandMenu: AppCommandMenuDefinition;
   /** The tabs of the layout of the app, in this order */
   readonly navigation: readonly AppNavigationEntry[];
   readonly createForms: readonly CreateFormDefinition[];
   readonly badgeSources: readonly BadgeSource[];
 }
+
+/** Exactly one entry for each app, with the id of its key */
+export type IntegratedApps = {
+  readonly [Id in AppId]: IntegratedAppDefinition<Id>;
+};
 
 interface DefaultPageIframe {
   readonly iframeUrl: string;
@@ -264,21 +280,10 @@ export interface CommandMenuAppEntry {
   readonly subEntries: readonly CommandMenuSubEntry[] | null;
 }
 
-export interface CommandMenuSubEntry {
-  readonly label: string;
-  readonly keywords: readonly string[];
-  readonly target:
-    { readonly href: string } | { readonly page: CommandMenuPage };
-}
+export type CommandMenuSubEntry = Omit<CommandMenuSubEntryDefinition, "access">;
 
 /** A form of the menu "Neu" that the viewer may use */
-export interface CreateFormEntry {
-  readonly id: CreateFormId;
-  readonly label: string;
-  readonly heading: string;
-  readonly width: CreateFormWidth;
-  readonly form: ComponentType<CreateFormProps>;
-}
+export type CreateFormEntry = Omit<CreateFormDefinition, "access">;
 
 /** A page of an external app in the menu "Neu" */
 export interface CreateLinkEntry {

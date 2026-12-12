@@ -1,14 +1,12 @@
 import type { Page } from "@/modules/common/components/layouts/DefaultLayout/Navigation";
 import {
-  countNewItemsBySubject,
-  countOpenDecisions,
-  listOpenDecisions,
   OPEN_DECISION_GROUP_LIMIT,
   satisfiesAnyPermissionString,
   type Actor,
-  type ApplicationContext,
+  type OpenDecisionKind,
+  type OpenDecisions,
 } from "@sam-monorepo/application";
-import { APP_NAMES, type AppId } from "@sam-monorepo/domain";
+import { APP_NAMES, type ReadMarkerSubject } from "@sam-monorepo/domain";
 import { EXTERNAL_APPS, INTEGRATED_APPS } from "./INTEGRATED_APPS";
 import {
   AppKind,
@@ -42,17 +40,21 @@ export const isAllowedByRule = async (
   return rule.check ? await rule.check(actor) : true;
 };
 
-export const findIntegratedApp = (appId: AppId): IntegratedAppDefinition => {
-  const app = INTEGRATED_APPS.find((candidate) => candidate.id === appId);
-  if (!app) throw new Error(`The app ${appId} is not in INTEGRATED_APPS`);
-
-  return app;
-};
+/** The rule of the page rule whose route contains the page, else the rule of the app */
+export const getPageAccessRule = (
+  app: IntegratedAppDefinition,
+  requestPath: string,
+): AppAccessRule =>
+  app.pageRules?.find(
+    (pageRule) =>
+      requestPath === pageRule.path ||
+      requestPath.startsWith(`${pageRule.path}/`),
+  )?.access ?? app.access;
 
 export const findExternalApp = (slug: string) =>
   EXTERNAL_APPS.find((app) => app.slug === slug) ?? null;
 
-export const getExternalAppHref = (app: ExternalAppDefinition) =>
+const getExternalAppHref = (app: ExternalAppDefinition) =>
   "externalUrl" in app.defaultPage
     ? app.defaultPage.externalUrl
     : `/app/external/${app.slug}`;
@@ -125,7 +127,9 @@ const toExternalAppLink = async (
 /** An app that the actor may not open stays in the list, redacted */
 export const resolveAppLinks = async (actor: Actor): Promise<AppLink[]> =>
   Promise.all([
-    ...INTEGRATED_APPS.map((app) => toIntegratedAppLink(app, actor)),
+    ...Object.values(INTEGRATED_APPS).map((app) =>
+      toIntegratedAppLink(app, actor),
+    ),
     ...EXTERNAL_APPS.map((app) => toExternalAppLink(app, actor)),
   ]);
 
@@ -142,7 +146,7 @@ export const resolveNavigationTabs = async (
 
       if (!(await isAllowedByRule(entry.access, actor))) return [];
 
-      const count = entry.count ? await entry.count(actor) : 0;
+      const count = entry.count ? await entry.count() : 0;
 
       return [
         {
@@ -158,6 +162,7 @@ export const resolveNavigationTabs = async (
   return tabGroups.flat();
 };
 
+/** Null also when the actor may use none of them: the entry opens the app */
 const resolveCommandMenuSubEntries = async (
   app: IntegratedAppDefinition,
   actor: Actor,
@@ -167,11 +172,13 @@ const resolveCommandMenuSubEntries = async (
 
   const definitions =
     typeof subEntries === "function" ? subEntries(actor) : subEntries;
+  const allowedDefinitions = await filterAllowed(definitions, actor);
+  if (allowedDefinitions.length <= 0) return null;
 
-  return (await filterAllowed(definitions, actor)).map((definition) => ({
-    label: definition.label,
-    keywords: definition.keywords ?? [],
-    target: definition.target,
+  return allowedDefinitions.map(({ label, keywords, target }) => ({
+    label,
+    keywords,
+    target,
   }));
 };
 
@@ -180,7 +187,7 @@ export const resolveCommandMenuEntries = async (
   actor: Actor,
 ): Promise<CommandMenuAppEntry[]> => {
   const integratedEntries = await Promise.all(
-    (await filterAllowed(INTEGRATED_APPS, actor)).map(
+    (await filterAllowed(Object.values(INTEGRATED_APPS), actor)).map(
       async (app): Promise<CommandMenuAppEntry> => ({
         slug: app.id,
         label: APP_NAMES[app.id],
@@ -196,7 +203,7 @@ export const resolveCommandMenuEntries = async (
     (app): CommandMenuAppEntry => ({
       slug: `external-${app.slug}`,
       label: app.name,
-      keywords: app.commandMenu.keywords,
+      keywords: [],
       icon: app.icon,
       href: `/app/external/${app.slug}`,
       subEntries: null,
@@ -220,7 +227,7 @@ export const resolveCreateEntries = async (
 ): Promise<CreateEntries> => {
   const forms = (
     await filterAllowed(
-      INTEGRATED_APPS.flatMap((app) => app.createForms),
+      Object.values(INTEGRATED_APPS).flatMap((app) => app.createForms),
       actor,
     )
   ).map((definition): CreateFormEntry => ({
@@ -241,23 +248,26 @@ export const resolveCreateEntries = async (
   return { forms, links };
 };
 
+/** The open decisions of a kind for the actor of the request */
+export type LoadOpenDecisions = (
+  kind: OpenDecisionKind,
+) => Promise<OpenDecisions>;
+
 /**
  * The sum of the badge sources of each app, by the slug of the app. An app
  * without a count above 0 is not in the result.
  */
 export const resolveAppDotBadgeCounts = async (
-  context: ApplicationContext,
-  actor: Actor,
+  newItemCounts: Readonly<Record<ReadMarkerSubject, number>>,
+  loadOpenDecisions: LoadOpenDecisions,
 ): Promise<Record<string, number>> => {
-  const newItemCounts = await countNewItemsBySubject(context, actor);
-
   const countBadgeSource = async (source: BadgeSource) => {
     switch (source.type) {
       case BadgeSourceType.ReadMarker:
         return newItemCounts[source.subject];
 
       case BadgeSourceType.OpenDecision:
-        return countOpenDecisions(context, actor, source.kind);
+        return (await loadOpenDecisions(source.kind)).count;
 
       default:
         throw new Error(`Unknown badge source type: ${source satisfies never}`);
@@ -265,7 +275,7 @@ export const resolveAppDotBadgeCounts = async (
   };
 
   const countsByApp = await Promise.all(
-    INTEGRATED_APPS.map(async (app) => {
+    Object.values(INTEGRATED_APPS).map(async (app) => {
       const counts = await Promise.all(app.badgeSources.map(countBadgeSource));
       return [app.id, counts.reduce((sum, count) => sum + count, 0)] as const;
     }),
@@ -274,21 +284,20 @@ export const resolveAppDotBadgeCounts = async (
   return Object.fromEntries(countsByApp.filter(([, count]) => count > 0));
 };
 
-/** The subjects with open decisions of the viewer, the oldest first */
+/** The subjects with open decisions of the actor, the oldest first */
 export const resolveOpenDecisionEntries = async (
-  context: ApplicationContext,
-  actor: Actor,
+  loadOpenDecisions: LoadOpenDecisions,
 ): Promise<OpenDecisionEntry[]> => {
   const entriesBySource = await Promise.all(
-    INTEGRATED_APPS.flatMap((app) =>
+    Object.values(INTEGRATED_APPS).flatMap((app) =>
       app.badgeSources.map(async (source) => {
         if (source.type !== BadgeSourceType.OpenDecision) return [];
 
-        const groups = await listOpenDecisions(context, actor, source.kind);
+        const groups = await (await loadOpenDecisions(source.kind)).list();
         return groups.map((group) => ({
           oldestAt: group.oldestAt,
           entry: {
-            key: `${group.kind}:${group.subjectId}`,
+            key: `${source.kind}:${group.subjectId}`,
             appName: APP_NAMES[app.id],
             subjectName: group.subjectName,
             description: source.describe(group.count),

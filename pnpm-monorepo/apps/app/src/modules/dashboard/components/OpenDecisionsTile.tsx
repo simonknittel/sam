@@ -2,19 +2,14 @@ import { getOpenDecisionEntries } from "@/modules/apps/utils/queries/getOpenDeci
 import type { OpenDecisionEntry } from "@/modules/apps/utils/types";
 import { AccordeonLink } from "@/modules/common/components/Accordeon";
 import { Link } from "@/modules/common/components/Link";
-import clsx from "clsx";
-
-interface Props {
-  readonly className?: string;
-}
 
 /** Shows nothing when no decision waits for the viewer */
-export const OpenDecisionsTile = async ({ className }: Props) => {
+export const OpenDecisionsTile = async () => {
   const entries = await getOpenDecisionEntries();
   if (entries.length <= 0) return null;
 
   return (
-    <section className={clsx(className)}>
+    <section>
       <h2 className="self-start font-mono text-lg text-white/60 uppercase">
         Wartet auf dich
       </h2>

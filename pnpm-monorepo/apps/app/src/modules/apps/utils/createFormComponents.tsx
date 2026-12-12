@@ -69,10 +69,6 @@ export const CreateFlowForm = dynamic<CreateFormProps>(() =>
   ),
 );
 
-/**
- * The form carries the Markdown renderer of the description preview, which
- * the pages of the templates do not need before the modal opens
- */
 export const CreateEventTemplateForm = dynamic<CreateFormProps>(() =>
   import("@/modules/event-templates/components/CreateEventTemplateForm").then(
     (mod) => mod.CreateEventTemplateForm,

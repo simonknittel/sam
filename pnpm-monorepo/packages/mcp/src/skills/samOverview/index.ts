@@ -35,7 +35,7 @@ The paths are on the host of this MCP server. \`/app/apps\` lists all apps of th
 
 | App | Path | Purpose | Tools |
 | --- | --- | --- | --- |
-| Dashboard | \`/app/dashboard\` | Start page with the calendar, the tasks, a wiki page, the Spynet search and "Wartet auf dich": the open decisions of the user (participation requests and lineup positions with applicants of the events that the user manages, unconfirmed Spynet entries and memberships, open wiki reports, SINcome payouts to disburse). The same decisions add to the dots of the apps. | – |
+| Dashboard | \`/app/dashboard\` | Start page with the calendar, the tasks, a wiki page, the Spynet search and "Wartet auf dich": the open decisions of the user (participation requests and lineup positions with applicants of the events that the user manages, unconfirmed Spynet entries, notes and memberships, open wiki reports, SINcome payouts to disburse). The same decisions add to the dots of the apps. | – |
 | Kalender | \`/app/calendar\` | All dated entries that the user may see: events, birthdays, deadlines of own tasks, own SILC salaries, SINcome phase ends, expiry of own penalty points and seasonal events | – |
 | Spynet | \`/app/spynet\` | Intelligence database: citizens, organizations and notes. See [references/spynet.md](references/spynet.md). | ${ToolGroup.Spynet} |
 | IAM | \`/app/iam\` | Roles, role tags (groups of roles), permission matrix, inheritance matrix and users. See the skill \`sam-permissions\`. | ${ToolGroup.Roles}, ${ToolGroup.Users} |

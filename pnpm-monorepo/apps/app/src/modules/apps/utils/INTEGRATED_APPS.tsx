@@ -1,6 +1,5 @@
 import siloAnfrageScreenshot from "@/assets/silo-anfrage-screenshot.png";
 import accountScreenshot from "@/modules/account/assets/screenshot.png";
-import { getApplicationContext } from "@/modules/application";
 import auecWalletScreenshot from "@/modules/auec-wallet/assets/screenshot.png";
 import avatarCreatorScreenshot from "@/modules/avatar-creator/assets/screenshot.png";
 import calendarScreenshot from "@/modules/calendar/assets/screenshot.png";
@@ -30,7 +29,6 @@ import timezonesScreenshot from "@/modules/timezones/assets/screenshot.png";
 import wikiScreenshot from "@/modules/wiki/assets/screenshot.png";
 import {
   canUseRemoteControlProgram,
-  countOpenWikiReports,
   OpenDecisionKind,
   type Actor,
 } from "@sam-monorepo/application";
@@ -79,6 +77,7 @@ import {
   CreateTaskForm,
   CreateWikiPageGlobalForm,
 } from "./createFormComponents";
+import { getOpenDecisions } from "./queries/getOpenDecisions";
 import {
   AppTag,
   BadgeSourceType,
@@ -87,7 +86,7 @@ import {
   CreateFormWidth,
   type AppAccessRule,
   type ExternalAppDefinition,
-  type IntegratedAppDefinition,
+  type IntegratedApps,
 } from "./types";
 
 const hasCitizen = (actor: Actor) => actor.citizen !== null;
@@ -118,17 +117,26 @@ const WIKI_MANAGE_ACCESS: AppAccessRule = {
 
 const MCP_ACCESS: AppAccessRule = { permissionStrings: ["mcp;use"] };
 
+const EVENT_TEMPLATES_ACCESS: AppAccessRule = {
+  check: () => hasEventTemplatesAccess(),
+};
+
+const SPYNET_SEARCH_ACCESS: AppAccessRule = {
+  permissionStrings: ["citizen;read", "organization;read"],
+};
+
 /**
  * Each integrated app, completely: a new app is one entry. Do not change an
  * id, see `AppId`.
  *
  * The access rule of an app is the gate of all its pages
- * (`authorizeAppPage()`), thus it lets in everybody who may use one of its
- * pages. The pages check their own items. A create form has its own rule,
- * independent of the access to its app.
+ * (`authorizeAppPage()`) apart from the pages of its page rules, thus it lets
+ * in everybody who may use one of these pages. The pages check their own
+ * items. A create form has its own rule, independent of the access to its
+ * app.
  */
-export const INTEGRATED_APPS: readonly IntegratedAppDefinition[] = [
-  {
+export const INTEGRATED_APPS: IntegratedApps = {
+  [AppId.Account]: {
     id: AppId.Account,
     href: "/app/account",
     imageSrc: accountScreenshot,
@@ -161,7 +169,7 @@ export const INTEGRATED_APPS: readonly IntegratedAppDefinition[] = [
     createForms: [],
     badgeSources: [],
   },
-  {
+  [AppId.AuecWallet]: {
     id: AppId.AuecWallet,
     href: "/app/auec-wallet",
     imageSrc: auecWalletScreenshot,
@@ -179,7 +187,7 @@ export const INTEGRATED_APPS: readonly IntegratedAppDefinition[] = [
     createForms: [],
     badgeSources: [],
   },
-  {
+  [AppId.AvatarCreator]: {
     id: AppId.AvatarCreator,
     href: "/app/avatar-creator",
     imageSrc: avatarCreatorScreenshot,
@@ -194,7 +202,7 @@ export const INTEGRATED_APPS: readonly IntegratedAppDefinition[] = [
     createForms: [],
     badgeSources: [],
   },
-  {
+  [AppId.Changelog]: {
     id: AppId.Changelog,
     href: "/app/changelog",
     imageSrc: changelogScreenshot,
@@ -213,7 +221,7 @@ export const INTEGRATED_APPS: readonly IntegratedAppDefinition[] = [
       },
     ],
   },
-  {
+  [AppId.CornerstoneImageBrowser]: {
     id: AppId.CornerstoneImageBrowser,
     href: "/app/tools/cornerstone-image-browser",
     imageSrc: cornerstoneImageBrowserScreenshot,
@@ -241,7 +249,7 @@ export const INTEGRATED_APPS: readonly IntegratedAppDefinition[] = [
     createForms: [],
     badgeSources: [],
   },
-  {
+  [AppId.Dashboard]: {
     id: AppId.Dashboard,
     href: "/app/dashboard",
     imageSrc: dashboardScreenshot,
@@ -258,7 +266,7 @@ export const INTEGRATED_APPS: readonly IntegratedAppDefinition[] = [
     createForms: [],
     badgeSources: [],
   },
-  {
+  [AppId.DogfightTrainer]: {
     id: AppId.DogfightTrainer,
     href: "/app/dogfight-trainer",
     imageSrc: dogfightTrainerScreenshot,
@@ -283,7 +291,7 @@ export const INTEGRATED_APPS: readonly IntegratedAppDefinition[] = [
     createForms: [],
     badgeSources: [],
   },
-  {
+  [AppId.Documents]: {
     id: AppId.Documents,
     href: "/app/documents",
     imageSrc: documentsScreenshot,
@@ -300,7 +308,7 @@ export const INTEGRATED_APPS: readonly IntegratedAppDefinition[] = [
     createForms: [],
     badgeSources: [],
   },
-  {
+  [AppId.Events]: {
     id: AppId.Events,
     href: "/app/events",
     imageSrc: eventsScreenshot,
@@ -309,13 +317,15 @@ export const INTEGRATED_APPS: readonly IntegratedAppDefinition[] = [
     tags: [],
     featured: true,
     access: { permissionStrings: ["event;read"] },
+    /** A role-shared editor of a template uses the templates without `event;read` */
+    pageRules: [{ path: EVENT_TEMPLATES_PATH, access: EVENT_TEMPLATES_ACCESS }],
     commandMenu: { keywords: ["Events", "Veranstaltungen"], subEntries: null },
     navigation: [
       { title: "Alle Events", url: "/app/events" },
       {
         title: "Vorlagen",
         url: EVENT_TEMPLATES_PATH,
-        access: { check: () => hasEventTemplatesAccess() },
+        access: EVENT_TEMPLATES_ACCESS,
       },
     ],
     createForms: [
@@ -358,7 +368,7 @@ export const INTEGRATED_APPS: readonly IntegratedAppDefinition[] = [
       },
     ],
   },
-  {
+  [AppId.Fleet]: {
     id: AppId.Fleet,
     href: "/app/fleet",
     imageSrc: fleetScreenshot,
@@ -415,7 +425,7 @@ export const INTEGRATED_APPS: readonly IntegratedAppDefinition[] = [
     ],
     badgeSources: [],
   },
-  {
+  [AppId.ProfitDistribution]: {
     id: AppId.ProfitDistribution,
     href: "/app/sincome",
     imageSrc: profitDistributionScreenshot,
@@ -446,7 +456,7 @@ export const INTEGRATED_APPS: readonly IntegratedAppDefinition[] = [
       },
     ],
   },
-  {
+  [AppId.Iam]: {
     id: AppId.Iam,
     href: "/app/iam",
     imageSrc: iamScreenshot,
@@ -526,7 +536,7 @@ export const INTEGRATED_APPS: readonly IntegratedAppDefinition[] = [
     ],
     badgeSources: [],
   },
-  {
+  [AppId.Calendar]: {
     id: AppId.Calendar,
     href: "/app/calendar",
     imageSrc: calendarScreenshot,
@@ -545,7 +555,7 @@ export const INTEGRATED_APPS: readonly IntegratedAppDefinition[] = [
     createForms: [],
     badgeSources: [],
   },
-  {
+  [AppId.Career]: {
     id: AppId.Career,
     href: "/app/career",
     imageSrc: careerScreenshot,
@@ -592,7 +602,7 @@ export const INTEGRATED_APPS: readonly IntegratedAppDefinition[] = [
     ],
     badgeSources: [],
   },
-  {
+  [AppId.LogAnalyzer]: {
     id: AppId.LogAnalyzer,
     href: "/app/tools/log-analyzer",
     imageSrc: logAnalyzerScreenshot,
@@ -610,7 +620,7 @@ export const INTEGRATED_APPS: readonly IntegratedAppDefinition[] = [
     createForms: [],
     badgeSources: [],
   },
-  {
+  [AppId.ManualNotifications]: {
     id: AppId.ManualNotifications,
     href: "/app/manual-notifications",
     imageSrc: null,
@@ -636,7 +646,7 @@ export const INTEGRATED_APPS: readonly IntegratedAppDefinition[] = [
     ],
     badgeSources: [],
   },
-  {
+  [AppId.AiAgents]: {
     id: AppId.AiAgents,
     href: "/app/ai-agents",
     imageSrc: null,
@@ -669,7 +679,7 @@ export const INTEGRATED_APPS: readonly IntegratedAppDefinition[] = [
     createForms: [],
     badgeSources: [],
   },
-  {
+  [AppId.Silc]: {
     id: AppId.Silc,
     href: "/app/silc",
     imageSrc: silcScreenshot,
@@ -714,7 +724,7 @@ export const INTEGRATED_APPS: readonly IntegratedAppDefinition[] = [
     ],
     badgeSources: [],
   },
-  {
+  [AppId.Statistics]: {
     id: AppId.Statistics,
     href: "/app/statistics",
     imageSrc: null,
@@ -728,7 +738,7 @@ export const INTEGRATED_APPS: readonly IntegratedAppDefinition[] = [
     createForms: [],
     badgeSources: [],
   },
-  {
+  [AppId.Spynet]: {
     id: AppId.Spynet,
     href: "/app/spynet",
     imageSrc: spynetScreenshot,
@@ -755,22 +765,20 @@ export const INTEGRATED_APPS: readonly IntegratedAppDefinition[] = [
           ? [
               {
                 label: "Mein Profil",
+                access: { permissionStrings: ["citizen;read"] },
                 target: { href: `/app/spynet/citizen/${actor.citizen.id}` },
               },
             ]
           : []),
         {
           label: "Profil suchen",
+          access: SPYNET_SEARCH_ACCESS,
           target: { page: CommandMenuPage.SpynetSearch },
         },
       ],
     },
     navigation: [
-      {
-        title: "Suche",
-        url: "/app/spynet",
-        access: { permissionStrings: ["citizen;read", "organization;read"] },
-      },
+      { title: "Suche", url: "/app/spynet", access: SPYNET_SEARCH_ACCESS },
       {
         title: "Aktivität",
         url: "/app/spynet/activity",
@@ -841,6 +849,13 @@ export const INTEGRATED_APPS: readonly IntegratedAppDefinition[] = [
       },
       {
         type: BadgeSourceType.OpenDecision,
+        kind: OpenDecisionKind.SpynetNote,
+        describe: (count) =>
+          formatCount(count, "unbestätigte Notiz", "unbestätigte Notizen"),
+        href: (citizenId) => `/app/spynet/citizen/${citizenId}/notes`,
+      },
+      {
+        type: BadgeSourceType.OpenDecision,
         kind: OpenDecisionKind.SpynetOrganizationMembership,
         describe: (count) =>
           formatCount(
@@ -852,7 +867,7 @@ export const INTEGRATED_APPS: readonly IntegratedAppDefinition[] = [
       },
     ],
   },
-  {
+  [AppId.PenaltyPoints]: {
     id: AppId.PenaltyPoints,
     href: "/app/penalty-points",
     imageSrc: penaltyPointsScreenshot,
@@ -878,7 +893,7 @@ export const INTEGRATED_APPS: readonly IntegratedAppDefinition[] = [
     ],
     badgeSources: [],
   },
-  {
+  [AppId.SystemLog]: {
     id: AppId.SystemLog,
     href: "/app/system-log",
     imageSrc: null,
@@ -892,7 +907,7 @@ export const INTEGRATED_APPS: readonly IntegratedAppDefinition[] = [
     createForms: [],
     badgeSources: [],
   },
-  {
+  [AppId.Tasks]: {
     id: AppId.Tasks,
     href: "/app/tasks",
     imageSrc: tasksScreenshot,
@@ -920,7 +935,7 @@ export const INTEGRATED_APPS: readonly IntegratedAppDefinition[] = [
       { type: BadgeSourceType.ReadMarker, subject: ReadMarkerSubject.Task },
     ],
   },
-  {
+  [AppId.Timezones]: {
     id: AppId.Timezones,
     href: "/app/timezones",
     imageSrc: timezonesScreenshot,
@@ -935,7 +950,7 @@ export const INTEGRATED_APPS: readonly IntegratedAppDefinition[] = [
     createForms: [],
     badgeSources: [],
   },
-  {
+  [AppId.Uploads]: {
     id: AppId.Uploads,
     href: "/app/uploads",
     imageSrc: null,
@@ -954,7 +969,7 @@ export const INTEGRATED_APPS: readonly IntegratedAppDefinition[] = [
     createForms: [],
     badgeSources: [],
   },
-  {
+  [AppId.Wiki]: {
     id: AppId.Wiki,
     href: "/app/wiki",
     imageSrc: wikiScreenshot,
@@ -975,7 +990,8 @@ export const INTEGRATED_APPS: readonly IntegratedAppDefinition[] = [
         title: "Meldungen",
         url: "/app/wiki/reports",
         access: WIKI_MANAGE_ACCESS,
-        count: (actor) => countOpenWikiReports(getApplicationContext(), actor),
+        count: async () =>
+          (await getOpenDecisions(OpenDecisionKind.WikiReport)).count,
       },
       {
         title: "Einstellungen",
@@ -1003,7 +1019,7 @@ export const INTEGRATED_APPS: readonly IntegratedAppDefinition[] = [
       },
     ],
   },
-];
+};
 
 /**
  * Apps that other teams develop and operate outside of SAM. Do not change a
@@ -1021,7 +1037,6 @@ export const EXTERNAL_APPS: readonly ExternalAppDefinition[] = [
     tags: [AppTag.Economics],
     featured: true,
     access: {},
-    commandMenu: { keywords: [], subEntries: null },
     defaultPage: {
       iframeUrl:
         "https://docs.google.com/forms/d/e/1FAIpQLSeHEgpv4GmnZhu7MS2aQc9zgETWQw8tusJ7oaGLsyuHeD1LMw/viewform",
@@ -1050,7 +1065,6 @@ export const EXTERNAL_APPS: readonly ExternalAppDefinition[] = [
     tags: [AppTag.Economics],
     featured: true,
     access: {},
-    commandMenu: { keywords: [], subEntries: null },
     defaultPage: {
       iframeUrl:
         "https://docs.google.com/spreadsheets/d/1W0vy49cM3f6v-OeDrvxB79fd-EUmAxHttJHqOurezvg",
@@ -1076,7 +1090,6 @@ export const EXTERNAL_APPS: readonly ExternalAppDefinition[] = [
     tags: [AppTag.Economics],
     featured: false,
     access: {},
-    commandMenu: { keywords: [], subEntries: null },
     defaultPage: {
       iframeUrl:
         "https://script.google.com/macros/s/AKfycbwDnz0ooW3_sTLz-y7zSJsNJMyEbzpm-2BdJnmSNCdr9Rxk8171Z60Xj5ACgqNCnlEjrg/exec",
