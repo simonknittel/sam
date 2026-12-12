@@ -1,10 +1,11 @@
 import { prisma } from "@sam-monorepo/database";
-import {
-  EventSource,
-  WikiPageEventScope,
-  WikiPageNamespace,
-} from "@sam-monorepo/database/client";
+import { EventSource, WikiPageNamespace } from "@sam-monorepo/database/client";
+import { BriefingAudienceKind } from "@sam-monorepo/domain";
 import { beforeEach, expect, test } from "vitest";
+import {
+  briefingPageAccessData,
+  eventAccessData,
+} from "../../../test/accessData.js";
 import {
   createTestApplicationContext,
   TEST_NOW,
@@ -22,6 +23,19 @@ beforeEach(async () => {
   await truncateAllTables();
 });
 
+/** A manager closes the briefing again: only the managers read it */
+const closeBriefing = (pageId: string) => {
+  const { accessGrants, ...settings } = briefingPageAccessData(
+    BriefingAudienceKind.Managers,
+    BriefingAudienceKind.Managers,
+  );
+
+  return prisma.wikiPage.update({
+    where: { id: pageId },
+    data: { ...settings, accessGrants: { deleteMany: {}, ...accessGrants } },
+  });
+};
+
 test("the current position scope of the root page reaches the citizens of the subtree of the position", async () => {
   const [rootAssignee, middleAssignee, leafAssignee, siblingAssignee] =
     await Promise.all(
@@ -30,7 +44,12 @@ test("the current position scope of the root page reaches the citizens of the su
       ),
     );
   const event = await prisma.event.create({
-    data: { source: EventSource.APP, name: "Einsatz", startTime: TEST_NOW },
+    data: {
+      source: EventSource.APP,
+      name: "Einsatz",
+      startTime: TEST_NOW,
+      ...eventAccessData({ ownerId: null }),
+    },
   });
   const createPosition = (
     name: string,
@@ -50,9 +69,11 @@ test("the current position scope of the root page reaches the citizens of the su
       title: "BRIEFING",
       slug: "briefing",
       eventId: event.id,
-      eventReadScope: WikiPageEventScope.POSITION,
-      eventReadScopePositionId: middle.id,
-      eventEditScope: WikiPageEventScope.MANAGERS,
+      ...briefingPageAccessData(
+        BriefingAudienceKind.Position,
+        BriefingAudienceKind.Managers,
+        middle.id,
+      ),
     },
   });
   const { context } = createTestApplicationContext();
@@ -66,13 +87,7 @@ test("the current position scope of the root page reaches the citizens of the su
   ).toEqual([middleAssignee!.id, leafAssignee!.id].toSorted());
 
   // A manager closed the briefing again before the delivery
-  await prisma.wikiPage.update({
-    where: { id: rootPage.id },
-    data: {
-      eventReadScope: WikiPageEventScope.MANAGERS,
-      eventReadScopePositionId: null,
-    },
-  });
+  await closeBriefing(rootPage.id);
 
   expect(
     await findEventBriefingAudienceRecipients(context, { eventId: event.id }),
@@ -90,6 +105,7 @@ test("the citizen who caused the notification is not a recipient", async () => {
       source: EventSource.APP,
       name: "Einsatz",
       startTime: TEST_NOW,
+      ...eventAccessData({ ownerId: null }),
       participants: {
         create: [announcer!.id, participant!.id].map((citizenId) => ({
           source: EventSource.APP,
@@ -104,8 +120,10 @@ test("the citizen who caused the notification is not a recipient", async () => {
       title: "BRIEFING",
       slug: "briefing",
       eventId: event.id,
-      eventReadScope: WikiPageEventScope.PARTICIPANTS,
-      eventEditScope: WikiPageEventScope.MANAGERS,
+      ...briefingPageAccessData(
+        BriefingAudienceKind.Participants,
+        BriefingAudienceKind.Managers,
+      ),
     },
   });
   const { context } = createTestApplicationContext();
@@ -131,12 +149,10 @@ test("an update reaches the audience and the organizers once, without the citize
       source: EventSource.APP,
       name: "Einsatz",
       startTime: TEST_NOW,
-      createdById: announcer!.id,
-      managers: {
-        connect: [coManager!, participatingManager!].map((citizen) => ({
-          id: citizen.id,
-        })),
-      },
+      ...eventAccessData({
+        ownerId: announcer!.id,
+        managerIds: [coManager!.id, participatingManager!.id],
+      }),
       participants: {
         create: [participatingManager!.id, participant!.id].map(
           (citizenId) => ({ source: EventSource.APP, citizenId }),
@@ -150,8 +166,10 @@ test("an update reaches the audience and the organizers once, without the citize
       title: "BRIEFING",
       slug: "briefing",
       eventId: event.id,
-      eventReadScope: WikiPageEventScope.PARTICIPANTS,
-      eventEditScope: WikiPageEventScope.MANAGERS,
+      ...briefingPageAccessData(
+        BriefingAudienceKind.Participants,
+        BriefingAudienceKind.Managers,
+      ),
     },
   });
   const { context } = createTestApplicationContext();
@@ -166,10 +184,7 @@ test("an update reaches the audience and the organizers once, without the citize
   );
 
   // A manager closed the briefing again: the organizers can still read it
-  await prisma.wikiPage.update({
-    where: { id: rootPage.id },
-    data: { eventReadScope: WikiPageEventScope.MANAGERS },
-  });
+  await closeBriefing(rootPage.id);
 
   expect(
     (await findEventBriefingUpdatedRecipients(context, input))?.recipients

@@ -1,11 +1,11 @@
 import { prisma } from "@sam-monorepo/database";
-import {
-  EventSource,
-  WikiPageEventScope,
-  WikiPageNamespace,
-} from "@sam-monorepo/database/client";
-import { AuditEventType } from "@sam-monorepo/domain";
+import { EventSource, WikiPageNamespace } from "@sam-monorepo/database/client";
+import { AuditEventType, BriefingAudienceKind } from "@sam-monorepo/domain";
 import { beforeEach, expect, test } from "vitest";
+import {
+  briefingPageAccessData,
+  eventAccessData,
+} from "../../test/accessData.js";
 import {
   createTestActor,
   createTestApplicationContext,
@@ -42,7 +42,7 @@ const createEventWithBriefing = async (
       name: "Einsatz",
       startTime,
       endTime: new Date(startTime.getTime() + 2 * HOUR_IN_MILLISECONDS),
-      createdById: managerId,
+      ...eventAccessData({ ownerId: managerId }),
       briefingPublishedAt,
     },
   });
@@ -52,10 +52,12 @@ const createEventWithBriefing = async (
       title: "BRIEFING",
       slug: "briefing",
       eventId: event.id,
-      eventReadScope: briefingPublishedAt
-        ? WikiPageEventScope.PARTICIPANTS
-        : WikiPageEventScope.MANAGERS,
-      eventEditScope: WikiPageEventScope.MANAGERS,
+      ...briefingPageAccessData(
+        briefingPublishedAt
+          ? BriefingAudienceKind.Participants
+          : BriefingAudienceKind.Managers,
+        BriefingAudienceKind.Managers,
+      ),
     },
   });
 

@@ -1,7 +1,6 @@
 import { prisma } from "@sam-monorepo/database";
 import {
   EventSource,
-  EventVisibility,
   TaskRewardType,
   TaskVisibility,
 } from "@sam-monorepo/database/browser";
@@ -12,6 +11,7 @@ import {
   type LocalDateRange,
 } from "@sam-monorepo/domain";
 import { beforeEach, describe, expect, test } from "vitest";
+import { eventAccessData } from "../../test/accessData.js";
 import {
   createTestActor,
   createTestApplicationContext,
@@ -74,6 +74,7 @@ const createEvent = (
       name,
       startTime: new Date(startTime),
       endTime: endTime && new Date(endTime),
+      ...eventAccessData({ ownerId: null }),
     },
   });
 
@@ -147,6 +148,7 @@ describe("findCalendarEntries", () => {
         source: EventSource.APP,
         name: "Public",
         startTime: new Date("2026-06-20T18:00:00.000Z"),
+        ...eventAccessData({ ownerId: null }),
       },
     });
     await prisma.event.create({
@@ -154,8 +156,11 @@ describe("findCalendarEntries", () => {
         source: EventSource.APP,
         name: "Restricted",
         startTime: new Date("2026-06-20T18:00:00.000Z"),
-        visibility: EventVisibility.RESTRICTED,
-        visibilityRoles: { create: { roleId: restrictedRole.id } },
+        ...eventAccessData({
+          ownerId: null,
+          isPublic: false,
+          viewerRoleIds: [restrictedRole.id],
+        }),
       },
     });
 
@@ -267,6 +272,7 @@ describe("findCalendarEntries", () => {
         source: EventSource.APP,
         name: "Christmas party",
         startTime: new Date("2026-12-24T18:00:00.000Z"),
+        ...eventAccessData({ ownerId: null }),
       },
     });
     const { context } = createTestApplicationContext({ now: NOW });

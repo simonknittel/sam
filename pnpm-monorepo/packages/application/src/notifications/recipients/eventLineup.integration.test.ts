@@ -1,6 +1,7 @@
 import { prisma } from "@sam-monorepo/database";
 import { EventSource } from "@sam-monorepo/database/client";
 import { beforeEach, expect, test } from "vitest";
+import { eventAccessData } from "../../../test/accessData.js";
 import {
   createTestApplicationContext,
   TEST_NOW,
@@ -26,6 +27,7 @@ const createAppEvent = (lineupEnabled: boolean) =>
       name: "Einsatz",
       startTime: TEST_NOW,
       lineupEnabled,
+      ...eventAccessData({ ownerId: null }),
     },
   });
 

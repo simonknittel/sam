@@ -1,12 +1,16 @@
 import { prisma } from "@sam-monorepo/database";
 import {
+  AccessGrantGranteeKind,
+  AccessGrantLevel,
   EventSource,
-  EventVisibility,
-  WikiPageEventScope,
   WikiPageNamespace,
 } from "@sam-monorepo/database/client";
-import { AuditEventType } from "@sam-monorepo/domain";
+import { AuditEventType, BriefingAudienceKind } from "@sam-monorepo/domain";
 import { beforeEach, expect, test } from "vitest";
+import {
+  briefingPageAccessData,
+  eventAccessData,
+} from "../../test/accessData.js";
 import {
   createTestApplicationContext,
   TEST_NOW,
@@ -40,8 +44,8 @@ const createReader = async (handle: string) => {
 
 const createEventWithRootPage = async (
   name: string,
-  createdById: string,
-  eventReadScope: WikiPageEventScope,
+  ownerId: string,
+  readAudience: BriefingAudienceKind,
 ) => {
   const startTime = new Date(TEST_NOW.getTime() + ONE_DAY_IN_MILLISECONDS);
   const event = await prisma.event.create({
@@ -50,7 +54,7 @@ const createEventWithRootPage = async (
       name,
       startTime,
       endTime: new Date(startTime.getTime() + ONE_HOUR_IN_MILLISECONDS),
-      createdById,
+      ...eventAccessData({ ownerId }),
     },
   });
   const page = await prisma.wikiPage.create({
@@ -59,37 +63,32 @@ const createEventWithRootPage = async (
       title: "BRIEFING",
       slug: "briefing",
       eventId: event.id,
-      eventReadScope,
-      eventEditScope: WikiPageEventScope.MANAGERS,
+      ...briefingPageAccessData(readAudience, BriefingAudienceKind.Managers),
     },
   });
   return { event, page };
 };
 
 /**
- * Three pending mentions: the creator of an event with a briefing for
- * managers and a participant of an event with a briefing for participants
- * can read their page, an outsider cannot read the briefing for participants
+ * Three pending mentions: the owner of an event with a briefing for managers
+ * and a participant of an event with a briefing for participants can read
+ * their page, an outsider cannot read the briefing for participants
  */
 const createPendingMentions = async () => {
   const author = await createReader("author");
-  const creator = await createReader("creator");
+  const owner = await createReader("owner");
   const participant = await createReader("participant");
   const outsider = await createReader("outsider");
 
   const managersEvent = await createEventWithRootPage(
     "Managers",
-    author.id,
-    WikiPageEventScope.MANAGERS,
+    owner.id,
+    BriefingAudienceKind.Managers,
   );
-  await prisma.event.update({
-    where: { id: managersEvent.event.id },
-    data: { createdById: creator.id },
-  });
   const participantsEvent = await createEventWithRootPage(
     "Participants",
     author.id,
-    WikiPageEventScope.PARTICIPANTS,
+    BriefingAudienceKind.Participants,
   );
   await prisma.eventParticipant.create({
     data: {
@@ -99,10 +98,10 @@ const createPendingMentions = async () => {
     },
   });
 
-  const creatorMention = await prisma.wikiPageCitizenMention.create({
+  const ownerMention = await prisma.wikiPageCitizenMention.create({
     data: {
       pageId: managersEvent.page.id,
-      citizenId: creator.id,
+      citizenId: owner.id,
       createdById: author.id,
     },
   });
@@ -121,7 +120,7 @@ const createPendingMentions = async () => {
     },
   });
 
-  return { creatorMention, participantMention, outsiderMention };
+  return { ownerMention, participantMention, outsiderMention };
 };
 
 const getMentionStates = async () => {
@@ -141,8 +140,8 @@ const getMentionStates = async () => {
   );
 };
 
-test("the creator of an app event reads a briefing for managers, a participant a briefing for participants", async () => {
-  const { creatorMention, participantMention, outsiderMention } =
+test("the owner of an app event reads a briefing for managers, a participant a briefing for participants", async () => {
+  const { ownerMention, participantMention, outsiderMention } =
     await createPendingMentions();
   const { context, auditEvents, notifications } =
     createTestApplicationContext();
@@ -157,7 +156,7 @@ test("the creator of an app event reads a briefing for managers, a participant a
   });
 
   const stateById = await getMentionStates();
-  expect(stateById.get(creatorMention.id)).toBe("notified");
+  expect(stateById.get(ownerMention.id)).toBe("notified");
   expect(stateById.get(participantMention.id)).toBe("notified");
   expect(stateById.get(outsiderMention.id)).toBe("suppressed");
 
@@ -166,7 +165,7 @@ test("the creator of an app event reads a briefing for managers, a participant a
     expect.arrayContaining([
       {
         type: "WikiCitizenMentioned",
-        payload: { mentionId: creatorMention.id },
+        payload: { mentionId: ownerMention.id },
       },
       {
         type: "WikiCitizenMentioned",
@@ -184,7 +183,7 @@ test("the creator of an app event reads a briefing for managers, a participant a
 });
 
 test("a failed notification trigger keeps the mentions pending until the next run", async () => {
-  const { creatorMention, participantMention, outsiderMention } =
+  const { ownerMention, participantMention, outsiderMention } =
     await createPendingMentions();
   const { context: failingContext } = createTestApplicationContext({
     notifications: {
@@ -198,7 +197,7 @@ test("a failed notification trigger keeps the mentions pending until the next ru
 
   expect(output.notificationsSent).toBe(false);
   const stateById = await getMentionStates();
-  expect(stateById.get(creatorMention.id)).toBe("pending");
+  expect(stateById.get(ownerMention.id)).toBe("pending");
   expect(stateById.get(participantMention.id)).toBe("pending");
   expect(stateById.get(outsiderMention.id)).toBe("suppressed");
 
@@ -215,7 +214,7 @@ test("a failed notification trigger keeps the mentions pending until the next ru
   });
   expect(notifications).toHaveLength(2);
   const nextStateById = await getMentionStates();
-  expect(nextStateById.get(creatorMention.id)).toBe("notified");
+  expect(nextStateById.get(ownerMention.id)).toBe("notified");
   expect(nextStateById.get(participantMention.id)).toBe("notified");
 });
 
@@ -225,12 +224,12 @@ test("a mention on a briefing of a deleted event or of an event that the citizen
   const restrictedEvent = await createEventWithRootPage(
     "Restricted",
     author.id,
-    WikiPageEventScope.PARTICIPANTS,
+    BriefingAudienceKind.Participants,
   );
   const deletedEvent = await createEventWithRootPage(
     "Deleted",
     author.id,
-    WikiPageEventScope.PARTICIPANTS,
+    BriefingAudienceKind.Participants,
   );
   const visibilityRole = await prisma.role.create({
     data: { name: "Visibility role" },
@@ -238,8 +237,14 @@ test("a mention on a briefing of a deleted event or of an event that the citizen
   await prisma.event.update({
     where: { id: restrictedEvent.event.id },
     data: {
-      visibility: EventVisibility.RESTRICTED,
-      visibilityRoles: { create: { roleId: visibilityRole.id } },
+      accessGrants: {
+        deleteMany: { granteeKind: AccessGrantGranteeKind.everyone },
+        create: {
+          granteeKind: AccessGrantGranteeKind.role,
+          granteeRoleId: visibilityRole.id,
+          level: AccessGrantLevel.view,
+        },
+      },
     },
   });
   await prisma.event.update({

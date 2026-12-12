@@ -1,5 +1,5 @@
 import { prisma } from "@sam-monorepo/database";
-import { EventSource, EventVisibility } from "@sam-monorepo/database/browser";
+import { EventSource } from "@sam-monorepo/database/browser";
 import type { Prisma } from "@sam-monorepo/database/client";
 import {
   ACCESS_CHANGED_EVENT_NAME,
@@ -13,6 +13,7 @@ import {
   type CatalogCapabilityId,
 } from "@sam-monorepo/domain";
 import { beforeEach, expect, test, vi } from "vitest";
+import { eventAccessData } from "../../../test/accessData.js";
 import {
   createTestActor,
   createTestApplicationContext,
@@ -444,7 +445,7 @@ test("tells only the citizen of a grant to a citizen, and only the members of th
       source: EventSource.APP,
       name: "Operation",
       startTime: TEST_NOW,
-      createdById: owner.citizen!.id,
+      ...eventAccessData({ ownerId: owner.citizen!.id }),
       participants: {
         create: { source: EventSource.APP, citizenId: member!.id },
       },
@@ -689,7 +690,7 @@ test("creates a live grant to the members of an own event until its end, and lis
         name,
         startTime,
         endTime,
-        createdById: otherCitizen.citizen!.id,
+        ...eventAccessData({ ownerId: otherCitizen.citizen!.id }),
         ...data,
       },
     });
@@ -703,7 +704,7 @@ test("creates a live grant to the members of an own event until its end, and lis
     "Organized",
     tomorrow,
     getTimeAfterNow(DAY_MILLISECONDS + 2 * HOUR_MILLISECONDS),
-    { createdById: ownerId },
+    eventAccessData({ ownerId }),
   );
   // Without an end, the event ends 4 hours after its start
   const runningEvent = await createEvent(
@@ -716,7 +717,10 @@ test("creates a live grant to the members of an own event until its end, and lis
     "Managed",
     getTimeAfterNow(2 * DAY_MILLISECONDS),
     null,
-    { managers: { connect: { id: ownerId } } },
+    eventAccessData({
+      ownerId: otherCitizen.citizen!.id,
+      managerIds: [ownerId],
+    }),
   );
   const endedEvent = await createEvent(
     "Ended",
@@ -725,7 +729,7 @@ test("creates a live grant to the members of an own event until its end, and lis
     participation(),
   );
   const deletedEvent = await createEvent("Deleted", tomorrow, null, {
-    createdById: ownerId,
+    ...eventAccessData({ ownerId }),
     deletedAt: TEST_NOW,
   });
   const otherEvent = await createEvent("Other", tomorrow, null);
@@ -738,7 +742,7 @@ test("creates a live grant to the members of an own event until its end, and lis
   // The owner takes part, but has none of the roles that can see the event
   const restrictedEvent = await createEvent("Restricted", tomorrow, null, {
     ...participation(),
-    visibility: EventVisibility.RESTRICTED,
+    ...eventAccessData({ ownerId: otherCitizen.citizen!.id, isPublic: false }),
   });
   const { context, auditEvents } = createTestApplicationContext();
   const toEventInput = (

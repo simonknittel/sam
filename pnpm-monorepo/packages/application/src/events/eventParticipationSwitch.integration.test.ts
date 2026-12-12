@@ -2,6 +2,7 @@ import { prisma } from "@sam-monorepo/database";
 import { EventActivityType, EventSource } from "@sam-monorepo/database/client";
 import { AuditEventType } from "@sam-monorepo/domain";
 import { beforeEach, expect, test } from "vitest";
+import { eventAccessData } from "../../test/accessData.js";
 import {
   createTestActor,
   createTestApplicationContext,
@@ -48,7 +49,7 @@ const createAppEvent = (organizerId: string, participationEnabled = true) =>
       name: "Einsatz",
       startTime: new Date(TEST_NOW.getTime() + HOUR_IN_MILLISECONDS),
       endTime: new Date(TEST_NOW.getTime() + 3 * HOUR_IN_MILLISECONDS),
-      createdById: organizerId,
+      ...eventAccessData({ ownerId: organizerId }),
       participationEnabled,
     },
   });

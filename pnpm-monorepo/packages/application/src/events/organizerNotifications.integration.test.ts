@@ -2,6 +2,7 @@ import { prisma } from "@sam-monorepo/database";
 import { EventSource } from "@sam-monorepo/database/client";
 import { EventParticipationChange } from "@sam-monorepo/domain";
 import { beforeEach, expect, test } from "vitest";
+import { eventAccessData } from "../../test/accessData.js";
 import {
   createTestActor,
   createTestApplicationContext,
@@ -48,6 +49,7 @@ const createAppEvent = (
         TEST_NOW.getTime() + (startsInHours + 2) * HOUR_IN_MILLISECONDS,
       ),
       lineupEnabled: true,
+      ...eventAccessData({ ownerId: null }),
       participants: {
         create: participantIds.map((citizenId) => ({
           source: EventSource.APP,

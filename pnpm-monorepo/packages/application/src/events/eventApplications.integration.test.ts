@@ -1,10 +1,15 @@
 import { prisma } from "@sam-monorepo/database";
-import { EventSource, EventVisibility } from "@sam-monorepo/database/client";
+import {
+  AccessGrantGranteeKind,
+  AccessGrantLevel,
+  EventSource,
+} from "@sam-monorepo/database/client";
 import {
   EventApplicationAnswer,
   EventApplicationStatus,
 } from "@sam-monorepo/domain";
 import { beforeEach, expect, test } from "vitest";
+import { eventAccessData } from "../../test/accessData.js";
 import {
   createTestActor,
   createTestApplicationContext,
@@ -58,7 +63,7 @@ const createAppEvent = (organizerId: string) =>
       name: "Einsatz",
       startTime: new Date(TEST_NOW.getTime() + HOUR_IN_MILLISECONDS),
       endTime: new Date(TEST_NOW.getTime() + 3 * HOUR_IN_MILLISECONDS),
-      createdById: organizerId,
+      ...eventAccessData({ ownerId: organizerId }),
       applicationRequired: true,
     },
   });
@@ -364,8 +369,14 @@ test("a citizen who cannot see the event anymore is not approved", async () => {
   await prisma.event.update({
     where: { id: event.id },
     data: {
-      visibility: EventVisibility.RESTRICTED,
-      visibilityRoles: { create: { roleId: pilots.id } },
+      accessGrants: {
+        deleteMany: {},
+        create: {
+          granteeKind: AccessGrantGranteeKind.role,
+          granteeRoleId: pilots.id,
+          level: AccessGrantLevel.view,
+        },
+      },
     },
   });
   notifications.length = 0;

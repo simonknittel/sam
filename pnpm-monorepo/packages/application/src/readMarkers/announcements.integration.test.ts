@@ -1,12 +1,12 @@
 import {
   EventSource,
-  EventVisibility,
   prisma,
   TaskRewardType,
   TaskVisibility,
 } from "@sam-monorepo/database";
 import { AuditEventType, ReadMarkerSubject } from "@sam-monorepo/domain";
 import { beforeEach, describe, expect, test } from "vitest";
+import { eventAccessData } from "../../test/accessData.js";
 import {
   createTestActor,
   createTestApplicationContext,
@@ -48,13 +48,13 @@ const createTask = () =>
     },
   });
 
-const createEvent = (visibility: EventVisibility = EventVisibility.PUBLIC) =>
+const createEvent = (isPublic = true) =>
   prisma.event.create({
     data: {
       source: EventSource.APP,
       name: "Einsatz",
       startTime: EVENT_START_TIME,
-      visibility,
+      ...eventAccessData({ ownerId: null, isPublic }),
     },
   });
 
@@ -115,7 +115,7 @@ describe("notification read → item read", () => {
     const { citizen, actor } = await createReader();
     const task = await createTask();
     const event = await createEvent();
-    const restrictedEvent = await createEvent(EventVisibility.RESTRICTED);
+    const restrictedEvent = await createEvent(false);
     const updatedEvent = await createEvent();
     await createTaskCreatedNotification(citizen.id, task.id);
     await createEventNotification(citizen.id, event.id);

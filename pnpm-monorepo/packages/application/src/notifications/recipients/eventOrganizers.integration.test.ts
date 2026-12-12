@@ -1,6 +1,7 @@
 import { prisma } from "@sam-monorepo/database";
 import { EventSource } from "@sam-monorepo/database/client";
 import { beforeEach, expect, test } from "vitest";
+import { eventAccessData } from "../../../test/accessData.js";
 import {
   createTestApplicationContext,
   TEST_NOW,
@@ -20,9 +21,10 @@ const LINEUP_NOTIFIABLE_PERMISSION_STRINGS = [
 const DISCORD_CREATOR_ID = "discord-creator-id";
 
 /**
- * An event with each kind of organizer, and with a manager who causes the
+ * An event with each kind of organizer (the owner, a citizen with a Manage
+ * grant and a holder of `event;manage`), and with a manager who causes the
  * change, a manager who cannot log in, a manager who cannot open the lineup
- * page and a holder of `event;manage` who is no organizer
+ * page and the Discord creator, who is no organizer
  */
 const createOrganizedEvent = async () => {
   const [
@@ -60,7 +62,7 @@ const createOrganizedEvent = async () => {
       NOTIFIABLE_PERMISSION_STRINGS,
     ),
   ]);
-  await createCitizenWithPermissions("event-manager", [
+  const eventManager = await createCitizenWithPermissions("event-manager", [
     ...LINEUP_NOTIFIABLE_PERMISSION_STRINGS,
     "event;manage",
     "othersEventPosition;manage",
@@ -70,23 +72,23 @@ const createOrganizedEvent = async () => {
       source: EventSource.APP,
       name: "Einsatz",
       startTime: TEST_NOW,
-      createdById: creator.id,
       discordCreatorId: DISCORD_CREATOR_ID,
-      managers: {
-        connect: [
+      ...eventAccessData({
+        ownerId: creator.id,
+        managerIds: [
           manager,
           actingManager,
           managerWithoutLogin,
           managerWithoutShipRead,
-        ].map((citizen) => ({ id: citizen.id })),
-      },
+        ].map((citizen) => citizen.id),
+      }),
     },
   });
 
   return {
     event,
     actingManager,
-    lineupRecipientIds: [creator.id, manager.id, discordCreator.id],
+    lineupRecipientIds: [creator.id, manager.id, eventManager.id],
     managerWithoutShipRead,
   };
 };

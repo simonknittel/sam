@@ -1,6 +1,7 @@
 import { prisma } from "@sam-monorepo/database";
-import { EventSource, EventVisibility } from "@sam-monorepo/database/client";
+import { EventSource } from "@sam-monorepo/database/client";
 import { beforeEach, expect, test } from "vitest";
+import { eventAccessData } from "../../../test/accessData.js";
 import {
   createTestApplicationContext,
   TEST_NOW,
@@ -28,8 +29,11 @@ const createRestrictedEvent = async () => {
       source: EventSource.APP,
       name: "Einsatz",
       startTime: TEST_NOW,
-      visibility: EventVisibility.RESTRICTED,
-      visibilityRoles: { create: { roleId: visibilityRole.id } },
+      ...eventAccessData({
+        ownerId: null,
+        isPublic: false,
+        viewerRoleIds: [visibilityRole.id],
+      }),
     },
   });
 
@@ -87,6 +91,7 @@ test("the deletion reaches the participants without the actor, other notificatio
       name: "Einsatz",
       startTime: TEST_NOW,
       deletedAt: TEST_NOW,
+      ...eventAccessData({ ownerId: null }),
       participants: {
         create: [participant!.id, actor!.id].map((citizenId) => ({
           source: EventSource.APP,

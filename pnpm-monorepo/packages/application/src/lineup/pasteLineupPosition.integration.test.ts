@@ -2,6 +2,7 @@ import { prisma } from "@sam-monorepo/database";
 import { EventSource } from "@sam-monorepo/database/client";
 import { PastePlacement } from "@sam-monorepo/domain";
 import { beforeEach, expect, test } from "vitest";
+import { eventAccessData } from "../../test/accessData.js";
 import {
   createTestActor,
   createTestApplicationContext,
@@ -29,7 +30,7 @@ const createAppEventWithPosition = async (
       source: EventSource.APP,
       name: "Einsatz",
       startTime: new Date(TEST_NOW.getTime() + HOUR_IN_MILLISECONDS),
-      createdById: organizerId,
+      ...eventAccessData({ ownerId: organizerId }),
       lineupEnabled,
     },
   });

@@ -6,6 +6,7 @@ import {
   ReadAccessRefusal,
 } from "@sam-monorepo/domain";
 import { beforeEach, expect, test } from "vitest";
+import { eventAccessData } from "../../../test/accessData.js";
 import {
   createTestActor,
   createTestApplicationContext,
@@ -393,8 +394,10 @@ const createEventWithMembers = async () => {
       source: EventSource.APP,
       name: "Operation",
       startTime: TEST_NOW,
-      createdById: organizer!.id,
-      managers: { connect: { id: manager!.id } },
+      ...eventAccessData({
+        ownerId: organizer!.id,
+        managerIds: [manager!.id],
+      }),
       participants: {
         create: [
           { source: EventSource.APP, citizenId: participant!.id },

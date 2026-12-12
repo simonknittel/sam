@@ -1,6 +1,7 @@
 import { prisma } from "@sam-monorepo/database";
 import { EventSource } from "@sam-monorepo/database/client";
 import { beforeEach, expect, test } from "vitest";
+import { eventAccessData } from "../../test/accessData.js";
 import {
   createTestActor,
   createTestApplicationContext,
@@ -34,7 +35,7 @@ test("a new start sends rescheduled, the other changes send updated", async () =
       name: "Einsatz",
       startTime: hoursFromNow(1),
       endTime: hoursFromNow(3),
-      createdById: organizer.id,
+      ...eventAccessData({ ownerId: organizer.id }),
     },
   });
 

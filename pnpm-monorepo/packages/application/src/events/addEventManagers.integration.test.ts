@@ -1,6 +1,7 @@
 import { prisma } from "@sam-monorepo/database";
 import { EventSource } from "@sam-monorepo/database/client";
 import { beforeEach, expect, test } from "vitest";
+import { eventAccessData } from "../../test/accessData.js";
 import {
   createTestActor,
   createTestApplicationContext,
@@ -29,8 +30,10 @@ test("only a new manager other than the actor gets a notification", async () => 
       source: EventSource.APP,
       name: "Einsatz",
       startTime: new Date(TEST_NOW.getTime() + HOUR_IN_MILLISECONDS),
-      createdById: organizer!.id,
-      managers: { connect: { id: existingManager!.id } },
+      ...eventAccessData({
+        ownerId: organizer!.id,
+        managerIds: [existingManager!.id],
+      }),
     },
   });
   const actor = createTestActor({
