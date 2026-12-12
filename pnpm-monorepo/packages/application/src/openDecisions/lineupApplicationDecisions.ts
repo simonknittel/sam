@@ -3,6 +3,7 @@ import { ACTIVE_CITIZEN_WHERE } from "@sam-monorepo/domain";
 import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
 import {
+  getOrganizedEventsWhere,
   isAllowedToManagePositions,
   isEventUpdatable,
 } from "../events/eventManageRules.js";
@@ -11,28 +12,16 @@ import {
   canActorSeeEvent,
   toEventViewer,
 } from "../events/eventVisibility.js";
+import { getNotEndedEventsWhere } from "../events/openEvents.js";
 import {
+  hasLineupPermissions,
   LINEUP_EVENT_SELECT,
-  LINEUP_PERMISSION_SETS,
 } from "../lineup/lineupGuards.js";
 import {
-  buildNotEndedPreFilter,
-  buildOrganizerPreFilter,
-} from "./eventDecisionWhere.js";
-import {
+  createInMemoryDecisionSource,
   getOldestDate,
-  limitOpenDecisionGroups,
-  OpenDecisionKind,
-  sumOpenDecisionCounts,
   type OpenDecisionGroup,
-  type OpenDecisionSource,
 } from "./openDecision.js";
-
-/** The permissions of `requireManageableEventPosition()` */
-const mayRead = (actor: Actor) =>
-  LINEUP_PERMISSION_SETS.every(({ resource, operation }) =>
-    actor.authorize(resource, operation),
-  );
 
 /**
  * An application waits while its position has no citizen: the assignment
@@ -60,10 +49,10 @@ const loadGroups = async (
     where: {
       AND: [
         buildVisibleEventsWhere(toEventViewer(actor)),
-        buildNotEndedPreFilter(now),
+        getNotEndedEventsWhere(now),
         actor.authorize("othersEventPosition", "manage")
           ? {}
-          : buildOrganizerPreFilter(actor),
+          : getOrganizedEventsWhere(actor),
         {
           participationEnabled: true,
           positions: {
@@ -108,7 +97,6 @@ const loadGroups = async (
 
     return [
       {
-        kind: OpenDecisionKind.LineupPositionApplication,
         subjectId: event.id,
         subjectName: event.name,
         count: openPositions.length,
@@ -118,10 +106,8 @@ const loadGroups = async (
   });
 };
 
-export const LINEUP_APPLICATION_DECISIONS: OpenDecisionSource = {
-  mayRead,
-  count: async (context, actor) =>
-    sumOpenDecisionCounts(await loadGroups(context, actor)),
-  list: async (context, actor) =>
-    limitOpenDecisionGroups(await loadGroups(context, actor)),
-};
+/** The permissions of `requireManageableEventPosition()` */
+export const LINEUP_APPLICATION_DECISIONS = createInMemoryDecisionSource(
+  hasLineupPermissions,
+  loadGroups,
+);

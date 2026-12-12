@@ -59,11 +59,7 @@ export const findWikiPageReport = (
   });
 };
 
-export const countOpenWikiReports = async (
-  context: Pick<ApplicationContext, "prisma">,
-  actor: Actor,
-): Promise<number> => {
-  if (!actor.authorize("wiki", "manage")) return 0;
-
-  return context.prisma.wikiPageReport.count({ where: { resolvedAt: null } });
-};
+/** Like the reports page, also the reports of a page in the trash */
+export const OPEN_WIKI_REPORT_WHERE = {
+  resolvedAt: null,
+} as const satisfies Prisma.WikiPageReportWhereInput;

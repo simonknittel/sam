@@ -8,12 +8,12 @@ import {
 } from "../../test/applicationContext.js";
 import { createCitizenWithPermissions } from "../../test/citizensWithPermissions.js";
 import { truncateAllTables } from "../../test/database.js";
-import { assignEventPosition } from "../lineup/assignEventPosition.js";
-import { OpenDecisionKind } from "./openDecision.js";
 import {
   countOpenDecisions,
   listOpenDecisions,
-} from "./openDecisionSources.js";
+} from "../../test/openDecisions.js";
+import { assignEventPosition } from "../lineup/assignEventPosition.js";
+import { OpenDecisionKind } from "./openDecision.js";
 
 const HOUR_IN_MILLISECONDS = 60 * 60 * 1000;
 const LINEUP_PERMISSIONS = ["event;read", "ship;read"];
@@ -74,7 +74,6 @@ test("an organizer sees the empty positions with applications until the assignme
   expect(await countOpenDecisions(context, organizerActor, kind)).toBe(1);
   expect(await listOpenDecisions(context, organizerActor, kind)).toEqual([
     expect.objectContaining({
-      kind,
       subjectId: event.id,
       subjectName: "Einsatz",
       count: 1,

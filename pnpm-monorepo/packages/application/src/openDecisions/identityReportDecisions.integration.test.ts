@@ -7,12 +7,12 @@ import {
   TEST_NOW,
 } from "../../test/applicationContext.js";
 import { truncateAllTables } from "../../test/database.js";
-import { confirmCitizenLog } from "../spynet/confirmCitizenLog.js";
-import { OpenDecisionKind } from "./openDecision.js";
 import {
   countOpenDecisions,
   listOpenDecisions,
-} from "./openDecisionSources.js";
+} from "../../test/openDecisions.js";
+import { confirmCitizenLog } from "../spynet/confirmCitizenLog.js";
+import { OpenDecisionKind } from "./openDecision.js";
 
 beforeEach(async () => {
   await truncateAllTables();
@@ -49,7 +49,6 @@ test("a confirmer sees the identity reports of the types that the confirmer can 
   expect(await countOpenDecisions(context, confirmerActor, kind)).toBe(1);
   expect(await listOpenDecisions(context, confirmerActor, kind)).toEqual([
     expect.objectContaining({
-      kind,
       subjectId: reported.id,
       subjectName: "reported",
       count: 1,

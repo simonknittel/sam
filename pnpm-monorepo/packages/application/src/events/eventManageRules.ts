@@ -1,4 +1,4 @@
-import type { Citizen, Event } from "@sam-monorepo/database/client";
+import type { Citizen, Event, Prisma } from "@sam-monorepo/database/client";
 import { getEventEndTime } from "@sam-monorepo/domain";
 import type { Actor } from "../actor.js";
 
@@ -31,6 +31,25 @@ const isEventOrganizer = (actor: Actor, event: EventManageInput) => {
    * without a Discord id does not silently lose access.
    */
   return event.managers.some((manager) => manager.id === citizenId);
+};
+
+/** The events of which the actor is an organizer, like `isEventOrganizer()` */
+export const getOrganizedEventsWhere = (
+  actor: Actor,
+): Prisma.EventWhereInput => {
+  const conditions: Prisma.EventWhereInput[] = [];
+
+  if (actor.discordUserId !== null)
+    conditions.push({ discordCreatorId: actor.discordUserId });
+
+  if (actor.citizen !== null)
+    conditions.push(
+      { createdById: actor.citizen.id },
+      { managers: { some: { id: actor.citizen.id } } },
+    );
+
+  /** Prisma reads an empty OR as "matches nothing" */
+  return { OR: conditions };
 };
 
 export const isAllowedToManageEvent = (actor: Actor, event: EventManageInput) =>

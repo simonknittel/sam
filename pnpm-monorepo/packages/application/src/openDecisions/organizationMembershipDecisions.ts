@@ -5,7 +5,6 @@ import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
 import {
   OPEN_DECISION_GROUP_LIMIT,
-  OpenDecisionKind,
   type OpenDecisionGroup,
   type OpenDecisionSource,
 } from "./openDecision.js";
@@ -45,12 +44,12 @@ const buildOpenMembershipWhere = (
 
 const list = async (
   context: ApplicationContext,
-  actor: Actor,
+  where: Prisma.OrganizationMembershipHistoryEntryWhereInput,
 ): Promise<OpenDecisionGroup[]> => {
   const groups =
     await context.prisma.organizationMembershipHistoryEntry.groupBy({
       by: ["organizationId"],
-      where: buildOpenMembershipWhere(actor),
+      where,
       _count: { _all: true },
       _min: { createdAt: true },
       orderBy: [{ _min: { createdAt: "asc" } }, { organizationId: "asc" }],
@@ -71,7 +70,6 @@ const list = async (
 
     return [
       {
-        kind: OpenDecisionKind.SpynetOrganizationMembership,
         subjectId: group.organizationId,
         subjectName: name,
         count: group._count._all,
@@ -83,9 +81,14 @@ const list = async (
 
 export const ORGANIZATION_MEMBERSHIP_DECISIONS: OpenDecisionSource = {
   mayRead,
-  count: (context, actor) =>
-    context.prisma.organizationMembershipHistoryEntry.count({
-      where: buildOpenMembershipWhere(actor),
-    }),
-  list,
+  load: async (context, actor) => {
+    const where = buildOpenMembershipWhere(actor);
+
+    return {
+      count: await context.prisma.organizationMembershipHistoryEntry.count({
+        where,
+      }),
+      list: () => list(context, where),
+    };
+  },
 };

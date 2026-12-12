@@ -5,12 +5,12 @@ import {
   createTestApplicationContext,
 } from "../../test/applicationContext.js";
 import { truncateAllTables } from "../../test/database.js";
-import { resolveWikiPageReport } from "../wiki/resolveWikiPageReport.js";
-import { OpenDecisionKind } from "./openDecision.js";
 import {
   countOpenDecisions,
   listOpenDecisions,
-} from "./openDecisionSources.js";
+} from "../../test/openDecisions.js";
+import { resolveWikiPageReport } from "../wiki/resolveWikiPageReport.js";
+import { OpenDecisionKind } from "./openDecision.js";
 
 beforeEach(async () => {
   await truncateAllTables();
@@ -40,7 +40,6 @@ test("a wiki manager sees the open reports per page until they are resolved", as
   expect(await countOpenDecisions(context, managerActor, kind)).toBe(2);
   expect(await listOpenDecisions(context, managerActor, kind)).toEqual([
     expect.objectContaining({
-      kind,
       subjectId: page.id,
       subjectName: "Seite",
       count: 2,

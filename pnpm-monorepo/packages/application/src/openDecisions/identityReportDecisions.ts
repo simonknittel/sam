@@ -1,18 +1,10 @@
 import type { Prisma } from "@sam-monorepo/database/client";
-import {
-  ACTIVE_CITIZEN_WHERE,
-  getCitizenDisplayName,
-  IDENTITY_LOG_TYPES,
-} from "@sam-monorepo/domain";
+import { ACTIVE_CITIZEN_WHERE, IDENTITY_LOG_TYPES } from "@sam-monorepo/domain";
 import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
 import { getReadableCitizenLogWhere } from "../spynet/readableCitizenLogWhere.js";
-import {
-  OPEN_DECISION_GROUP_LIMIT,
-  OpenDecisionKind,
-  type OpenDecisionGroup,
-  type OpenDecisionSource,
-} from "./openDecision.js";
+import { loadCitizenLogDecisions } from "./citizenLogDecisions.js";
+import type { OpenDecisionSource } from "./openDecision.js";
 
 /**
  * `confirmCitizenLog()` needs the permission `<type>;confirm` (see
@@ -39,48 +31,11 @@ const buildOpenIdentityLogWhere = async (
   ],
 });
 
-const list = async (
-  context: ApplicationContext,
-  actor: Actor,
-): Promise<OpenDecisionGroup[]> => {
-  const groups = await context.prisma.citizenLog.groupBy({
-    by: ["citizenId"],
-    where: await buildOpenIdentityLogWhere(context, actor),
-    _count: { _all: true },
-    _min: { createdAt: true },
-    orderBy: [{ _min: { createdAt: "asc" } }, { citizenId: "asc" }],
-    take: OPEN_DECISION_GROUP_LIMIT,
-  });
-
-  const citizens = await context.prisma.citizen.findMany({
-    where: { id: { in: groups.map((group) => group.citizenId) } },
-    select: { id: true, handle: true, deletedAt: true },
-  });
-  const citizensById = new Map(
-    citizens.map((citizen) => [citizen.id, citizen]),
-  );
-
-  return groups.flatMap((group): OpenDecisionGroup[] => {
-    const citizen = citizensById.get(group.citizenId);
-    if (!citizen || !group._min.createdAt) return [];
-
-    return [
-      {
-        kind: OpenDecisionKind.SpynetIdentityReport,
-        subjectId: citizen.id,
-        subjectName: getCitizenDisplayName(citizen),
-        count: group._count._all,
-        oldestAt: group._min.createdAt,
-      },
-    ];
-  });
-};
-
 export const IDENTITY_REPORT_DECISIONS: OpenDecisionSource = {
   mayRead,
-  count: async (context, actor) =>
-    context.prisma.citizenLog.count({
-      where: await buildOpenIdentityLogWhere(context, actor),
-    }),
-  list,
+  load: async (context, actor) =>
+    loadCitizenLogDecisions(
+      context,
+      await buildOpenIdentityLogWhere(context, actor),
+    ),
 };

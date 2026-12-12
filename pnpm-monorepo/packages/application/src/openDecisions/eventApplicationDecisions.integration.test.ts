@@ -8,12 +8,12 @@ import {
 } from "../../test/applicationContext.js";
 import { createCitizenWithPermissions } from "../../test/citizensWithPermissions.js";
 import { truncateAllTables } from "../../test/database.js";
-import { declineEventApplications } from "../events/answerEventApplications.js";
-import { OpenDecisionKind } from "./openDecision.js";
 import {
   countOpenDecisions,
   listOpenDecisions,
-} from "./openDecisionSources.js";
+} from "../../test/openDecisions.js";
+import { declineEventApplications } from "../events/answerEventApplications.js";
+import { OpenDecisionKind } from "./openDecision.js";
 
 const HOUR_IN_MILLISECONDS = 60 * 60 * 1000;
 
@@ -72,7 +72,6 @@ test("an organizer sees the open applications of the own events until a decision
   expect(await countOpenDecisions(context, organizerActor, kind)).toBe(2);
   expect(await listOpenDecisions(context, organizerActor, kind)).toEqual([
     expect.objectContaining({
-      kind,
       subjectId: ownEvent.id,
       subjectName: "Einsatz",
       count: 2,

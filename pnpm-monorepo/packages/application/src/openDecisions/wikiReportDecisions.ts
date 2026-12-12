@@ -1,9 +1,8 @@
-import type { Prisma } from "@sam-monorepo/database/client";
 import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
+import { OPEN_WIKI_REPORT_WHERE } from "../wiki/wikiPageReportRows.js";
 import {
   OPEN_DECISION_GROUP_LIMIT,
-  OpenDecisionKind,
   type OpenDecisionGroup,
   type OpenDecisionSource,
 } from "./openDecision.js";
@@ -12,17 +11,12 @@ import {
 const mayRead = (actor: Actor) =>
   actor.authorize("wiki", "manage") && actor.citizen !== null;
 
-/** Like the reports page, also the reports of a page in the trash */
-const OPEN_REPORT_WHERE = {
-  resolvedAt: null,
-} as const satisfies Prisma.WikiPageReportWhereInput;
-
 const list = async (
   context: ApplicationContext,
 ): Promise<OpenDecisionGroup[]> => {
   const groups = await context.prisma.wikiPageReport.groupBy({
     by: ["pageId"],
-    where: OPEN_REPORT_WHERE,
+    where: OPEN_WIKI_REPORT_WHERE,
     _count: { _all: true },
     _min: { createdAt: true },
     orderBy: [{ _min: { createdAt: "asc" } }, { pageId: "asc" }],
@@ -41,7 +35,6 @@ const list = async (
 
     return [
       {
-        kind: OpenDecisionKind.WikiReport,
         subjectId: group.pageId,
         subjectName: title,
         count: group._count._all,
@@ -53,7 +46,10 @@ const list = async (
 
 export const WIKI_REPORT_DECISIONS: OpenDecisionSource = {
   mayRead,
-  count: (context) =>
-    context.prisma.wikiPageReport.count({ where: OPEN_REPORT_WHERE }),
-  list,
+  load: async (context) => ({
+    count: await context.prisma.wikiPageReport.count({
+      where: OPEN_WIKI_REPORT_WHERE,
+    }),
+    list: () => list(context),
+  }),
 };

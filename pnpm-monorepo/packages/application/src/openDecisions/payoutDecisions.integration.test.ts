@@ -6,13 +6,13 @@ import {
   TEST_NOW,
 } from "../../test/applicationContext.js";
 import { truncateAllTables } from "../../test/database.js";
-import { ParticipantAttribute } from "../profitDistribution/participantAttributes.js";
-import { updateCycleParticipants } from "../profitDistribution/updateCycleParticipants.js";
-import { OpenDecisionKind } from "./openDecision.js";
 import {
   countOpenDecisions,
   listOpenDecisions,
-} from "./openDecisionSources.js";
+} from "../../test/openDecisions.js";
+import { ParticipantAttribute } from "../profitDistribution/participantAttributes.js";
+import { updateCycleParticipants } from "../profitDistribution/updateCycleParticipants.js";
+import { OpenDecisionKind } from "./openDecision.js";
 
 const DAY_IN_MILLISECONDS = 24 * 60 * 60 * 1000;
 const LAST_WEEK = new Date(TEST_NOW.getTime() - 7 * DAY_IN_MILLISECONDS);
@@ -61,7 +61,6 @@ test("a manager sees the accepted payouts of the cycles in the payout phase unti
   expect(await countOpenDecisions(context, managerActor, kind)).toBe(1);
   expect(await listOpenDecisions(context, managerActor, kind)).toEqual([
     expect.objectContaining({
-      kind,
       subjectId: cycle.id,
       subjectName: "Q3",
       count: 1,

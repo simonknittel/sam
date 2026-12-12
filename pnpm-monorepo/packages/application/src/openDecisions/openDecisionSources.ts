@@ -5,8 +5,9 @@ import { EVENT_APPLICATION_DECISIONS } from "./eventApplicationDecisions.js";
 import { IDENTITY_REPORT_DECISIONS } from "./identityReportDecisions.js";
 import { LINEUP_APPLICATION_DECISIONS } from "./lineupApplicationDecisions.js";
 import {
+  NO_OPEN_DECISIONS,
   OpenDecisionKind,
-  type OpenDecisionGroup,
+  type OpenDecisions,
   type OpenDecisionSource,
 } from "./openDecision.js";
 import { ORGANIZATION_MEMBERSHIP_DECISIONS } from "./organizationMembershipDecisions.js";
@@ -17,7 +18,7 @@ import { WIKI_REPORT_DECISIONS } from "./wikiReportDecisions.js";
  * The decisions that wait for an actor. Each source only reads, with the
  * permission rules of the use case that makes the decision.
  */
-export const OPEN_DECISION_SOURCES: Readonly<
+const OPEN_DECISION_SOURCES: Readonly<
   Record<OpenDecisionKind, OpenDecisionSource>
 > = {
   [OpenDecisionKind.EventApplication]: EVENT_APPLICATION_DECISIONS,
@@ -29,30 +30,16 @@ export const OPEN_DECISION_SOURCES: Readonly<
   [OpenDecisionKind.ProfitDistributionPayout]: PAYOUT_DECISIONS,
 };
 
-export const countOpenDecisions = (
+export const loadOpenDecisions = (
   context: ApplicationContext,
   actor: Actor,
   kind: OpenDecisionKind,
-): Promise<number> =>
-  withSpan(context, "countOpenDecisions", async (span) => {
+): Promise<OpenDecisions> =>
+  withSpan(context, "loadOpenDecisions", async (span) => {
     span.setAttribute("open_decision.kind", kind);
 
     const source = OPEN_DECISION_SOURCES[kind];
-    if (!source.mayRead(actor)) return 0;
+    if (!source.mayRead(actor)) return NO_OPEN_DECISIONS;
 
-    return source.count(context, actor);
-  });
-
-export const listOpenDecisions = (
-  context: ApplicationContext,
-  actor: Actor,
-  kind: OpenDecisionKind,
-): Promise<OpenDecisionGroup[]> =>
-  withSpan(context, "listOpenDecisions", async (span) => {
-    span.setAttribute("open_decision.kind", kind);
-
-    const source = OPEN_DECISION_SOURCES[kind];
-    if (!source.mayRead(actor)) return [];
-
-    return source.list(context, actor);
+    return source.load(context, actor);
   });

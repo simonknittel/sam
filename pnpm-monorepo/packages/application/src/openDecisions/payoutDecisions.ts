@@ -4,7 +4,6 @@ import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
 import {
   OPEN_DECISION_GROUP_LIMIT,
-  OpenDecisionKind,
   type OpenDecisionGroup,
   type OpenDecisionSource,
 } from "./openDecision.js";
@@ -58,7 +57,6 @@ const list = async (
 
     return [
       {
-        kind: OpenDecisionKind.ProfitDistributionPayout,
         subjectId: group.cycleId,
         subjectName: title,
         count: group._count._all,
@@ -70,9 +68,10 @@ const list = async (
 
 export const PAYOUT_DECISIONS: OpenDecisionSource = {
   mayRead,
-  count: (context) =>
-    context.prisma.profitDistributionCycleParticipant.count({
+  load: async (context) => ({
+    count: await context.prisma.profitDistributionCycleParticipant.count({
       where: AWAITING_PAYOUT_WHERE,
     }),
-  list,
+    list: () => list(context),
+  }),
 };

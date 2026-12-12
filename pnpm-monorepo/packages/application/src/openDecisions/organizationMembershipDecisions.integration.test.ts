@@ -10,12 +10,12 @@ import {
   createTestApplicationContext,
 } from "../../test/applicationContext.js";
 import { truncateAllTables } from "../../test/database.js";
-import { confirmOrganizationMembership } from "../organizations/confirmOrganizationMembership.js";
-import { OpenDecisionKind } from "./openDecision.js";
 import {
   countOpenDecisions,
   listOpenDecisions,
-} from "./openDecisionSources.js";
+} from "../../test/openDecisions.js";
+import { confirmOrganizationMembership } from "../organizations/confirmOrganizationMembership.js";
+import { OpenDecisionKind } from "./openDecision.js";
 
 const CONFIRMER_PERMISSIONS = [
   "organizationMembership;confirm",
@@ -63,7 +63,6 @@ test("a confirmer sees the memberships without a decision that the activity tabl
   expect(await countOpenDecisions(context, confirmerActor, kind)).toBe(1);
   expect(await listOpenDecisions(context, confirmerActor, kind)).toEqual([
     expect.objectContaining({
-      kind,
       subjectId: organization.id,
       subjectName: "Test Org",
       count: 1,

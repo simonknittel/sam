@@ -37,6 +37,11 @@ export const LINEUP_PERMISSION_SETS = [
   { resource: "ship", operation: "read" },
 ] as const satisfies readonly PermissionSet[];
 
+export const hasLineupPermissions = (actor: Actor) =>
+  LINEUP_PERMISSION_SETS.every(({ resource, operation }) =>
+    actor.authorize(resource, operation),
+  );
+
 export const requireLineupPermissions = (actor: Actor) => {
   for (const { resource, operation } of LINEUP_PERMISSION_SETS)
     requirePermission(actor, resource, operation);

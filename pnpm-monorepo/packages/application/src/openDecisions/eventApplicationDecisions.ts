@@ -4,6 +4,7 @@ import type { ApplicationContext } from "../context.js";
 import { OPEN_APPLICATION_WHERE } from "../events/eventApplicationStatus.js";
 import { VISIBLE_EVENT_MANAGE_GUARD_SELECT } from "../events/eventManageGuard.js";
 import {
+  getOrganizedEventsWhere,
   isAllowedToManageEvent,
   isEventUpdatable,
 } from "../events/eventManageRules.js";
@@ -12,17 +13,11 @@ import {
   canActorSeeEvent,
   toEventViewer,
 } from "../events/eventVisibility.js";
+import { getNotEndedEventsWhere } from "../events/openEvents.js";
 import {
-  buildNotEndedPreFilter,
-  buildOrganizerPreFilter,
-} from "./eventDecisionWhere.js";
-import {
+  createInMemoryDecisionSource,
   getOldestDate,
-  limitOpenDecisionGroups,
-  OpenDecisionKind,
-  sumOpenDecisionCounts,
   type OpenDecisionGroup,
-  type OpenDecisionSource,
 } from "./openDecision.js";
 
 /** The permission of `approveEventApplications()` and `declineEventApplications()` */
@@ -44,10 +39,10 @@ const loadGroups = async (
     where: {
       AND: [
         buildVisibleEventsWhere(toEventViewer(actor)),
-        buildNotEndedPreFilter(now),
+        getNotEndedEventsWhere(now),
         actor.authorize("event", "manage")
           ? {}
-          : buildOrganizerPreFilter(actor),
+          : getOrganizedEventsWhere(actor),
         {
           source: EventSource.APP,
           participationEnabled: true,
@@ -79,7 +74,6 @@ const loadGroups = async (
 
     return [
       {
-        kind: OpenDecisionKind.EventApplication,
         subjectId: event.id,
         subjectName: event.name,
         count: event.applications.length,
@@ -89,10 +83,7 @@ const loadGroups = async (
   });
 };
 
-export const EVENT_APPLICATION_DECISIONS: OpenDecisionSource = {
+export const EVENT_APPLICATION_DECISIONS = createInMemoryDecisionSource(
   mayRead,
-  count: async (context, actor) =>
-    sumOpenDecisionCounts(await loadGroups(context, actor)),
-  list: async (context, actor) =>
-    limitOpenDecisionGroups(await loadGroups(context, actor)),
-};
+  loadGroups,
+);
