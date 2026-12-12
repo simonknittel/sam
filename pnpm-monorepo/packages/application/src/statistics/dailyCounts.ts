@@ -37,10 +37,10 @@ export const getCountedDay = (now: Date): CountedDay => {
   };
 };
 
-/** A Prisma model with one row for each key, for example each day */
-interface CountTable<Row> {
+/** A Prisma model with one row for each day */
+interface CountTable {
   createMany(args: {
-    data: Row[];
+    data: { day: Date; count: number }[];
     skipDuplicates: true;
   }): PromiseLike<{ count: number }>;
 }
@@ -64,7 +64,7 @@ export const countAndSaveDay = async (
     count,
     auditEventType,
   }: {
-    readonly table: CountTable<{ day: Date; count: number }>;
+    readonly table: CountTable;
     /** Counts what occurred from the start of the day until before its end */
     readonly count: (countedDay: CountedDay) => Promise<number>;
     readonly auditEventType:
@@ -78,54 +78,15 @@ export const countAndSaveDay = async (
     data: [{ day: countedDay.day, count: value }],
     skipDuplicates: true,
   });
-  if (created.count <= 0)
-    return { date: countedDay.key, count: value, saved: false };
+  const saved = created.count > 0;
+  if (saved)
+    await context.audit.create([
+      {
+        type: auditEventType,
+        data: { date: countedDay.start.toISOString(), count: value },
+        createdById: null,
+      },
+    ]);
 
-  await context.audit.create([
-    {
-      type: auditEventType,
-      data: { date: countedDay.start.toISOString(), count: value },
-      createdById: null,
-    },
-  ]);
-
-  return { date: countedDay.key, count: value, saved: true };
-};
-
-export interface CountsPerEntityOutput {
-  readonly entityCount: number;
-  /** Zero for a repeated run */
-  readonly savedCount: number;
-}
-
-/**
- * Saves a count of the day that just ended for each entity, also 0: the
- * series of an entity then has a value on each day. A repeated run keeps the
- * counts of the first run.
- */
-export const saveCountsPerEntity = async <Row>(
-  context: Pick<ApplicationContext, "now">,
-  {
-    table,
-    entityIds,
-    counts,
-    toRow,
-  }: {
-    readonly table: CountTable<Row>;
-    readonly entityIds: readonly string[];
-    /** An entity without a count gets 0 */
-    readonly counts: ReadonlyMap<string, number>;
-    readonly toRow: (entityId: string, day: Date, count: number) => Row;
-  },
-): Promise<CountsPerEntityOutput> => {
-  const { day } = getCountedDay(context.now());
-
-  const created = await table.createMany({
-    data: entityIds.map((entityId) =>
-      toRow(entityId, day, counts.get(entityId) ?? 0),
-    ),
-    skipDuplicates: true,
-  });
-
-  return { entityCount: entityIds.length, savedCount: created.count };
+  return { date: countedDay.key, count: value, saved };
 };
