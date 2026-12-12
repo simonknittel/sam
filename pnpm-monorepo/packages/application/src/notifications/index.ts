@@ -59,10 +59,7 @@ export {
 export { NotificationErrorMessage } from "./notificationErrors.js";
 export {
   countOwnUnreadOnSiteNotifications,
-  findOwnNotificationSettings,
-  isOwnInboxAutoOpenEnabled,
   listOwnWebPushSubscriptions,
-  type OwnNotificationSetting,
   type OwnWebPushSubscription,
 } from "./ownNotificationReads.js";
 export * from "./recipients/index.js";
@@ -79,16 +76,3 @@ export {
   type UnarchiveOnSiteNotificationInput,
   type UnarchiveOnSiteNotificationOutput,
 } from "./unarchiveOnSiteNotification.js";
-export {
-  updateInboxAutoOpenSetting,
-  updateInboxAutoOpenSettingInputSchema,
-  type UpdateInboxAutoOpenSettingInput,
-  type UpdateInboxAutoOpenSettingOutput,
-} from "./updateInboxAutoOpenSetting.js";
-export {
-  updateNotificationSettings,
-  updateNotificationSettingsInputSchema,
-  type NotificationSettingChange,
-  type UpdateNotificationSettingsInput,
-  type UpdateNotificationSettingsOutput,
-} from "./updateNotificationSettings.js";

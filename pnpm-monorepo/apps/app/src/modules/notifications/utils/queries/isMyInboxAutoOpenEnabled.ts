@@ -3,7 +3,8 @@ import {
   getOptionalRequestActor,
 } from "@/modules/application";
 import { withTrace } from "@/modules/tracing/utils/withTrace";
-import { isOwnInboxAutoOpenEnabled } from "@sam-monorepo/application";
+import { findSetting } from "@sam-monorepo/application";
+import { SettingKey } from "@sam-monorepo/domain";
 import { cache } from "react";
 
 export const isMyInboxAutoOpenEnabled = cache(
@@ -11,6 +12,8 @@ export const isMyInboxAutoOpenEnabled = cache(
     const actor = await getOptionalRequestActor();
     if (!actor) return true;
 
-    return isOwnInboxAutoOpenEnabled(getApplicationContext(), actor);
+    return findSetting(getApplicationContext(), actor, {
+      key: SettingKey.InboxAutoOpen,
+    });
   }),
 );

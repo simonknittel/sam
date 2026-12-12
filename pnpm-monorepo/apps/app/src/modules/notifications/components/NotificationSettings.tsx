@@ -2,15 +2,16 @@
 
 import { useAuthentication } from "@/modules/auth/hooks/useAuthentication";
 import YesNoCheckbox from "@/modules/common/components/form/YesNoCheckbox";
-import type { OwnNotificationSetting } from "@sam-monorepo/application";
-import { NotificationChannel } from "@sam-monorepo/database/browser";
+import { saveSettingSwitches } from "@/modules/settings/actions/saveSettingSwitches";
+import { SettingSwitch } from "@/modules/settings/components/SettingSwitch";
+import type { SettingOutput } from "@sam-monorepo/application";
 import {
   APP_NAMES,
-  getNotificationSettingInputName,
+  getSettingFamilyKey,
+  SettingFamily,
 } from "@sam-monorepo/domain";
 import clsx from "clsx";
 import { FaDesktop, FaInfoCircle, FaMobile } from "react-icons/fa";
-import { updateMyNotificationSettings } from "../actions/updateMyNotificationSettings";
 import {
   NOTIFICATIONS_APPS,
   type NotificationType,
@@ -19,7 +20,7 @@ import { NotificationSettingsForm } from "./NotificationSettingsForm";
 
 interface Props {
   readonly className?: string;
-  readonly settings?: readonly OwnNotificationSetting[] | null;
+  readonly settings: readonly SettingOutput[];
 }
 
 export const NotificationSettings = ({ className, settings }: Props) => {
@@ -30,7 +31,7 @@ export const NotificationSettings = ({ className, settings }: Props) => {
   return (
     <NotificationSettingsForm
       className={clsx("flex flex-col gap-0.5", className)}
-      action={updateMyNotificationSettings}
+      action={saveSettingSwitches}
     >
       <p className="max-w-prose px-4 text-sm text-neutral-500">
         Browser-Benachrichtigungen werden nur an Geräte zugestellt, auf denen du
@@ -72,7 +73,7 @@ export const NotificationSettings = ({ className, settings }: Props) => {
 interface AppSettingsProp {
   readonly title: string;
   readonly notificationTypes: NotificationType[];
-  readonly settings?: readonly OwnNotificationSetting[] | null;
+  readonly settings: readonly SettingOutput[];
 }
 
 const AppSettings = ({
@@ -101,26 +102,20 @@ const AppSettings = ({
 
 interface SingleNotificationSettingsProps {
   readonly notificationType: NotificationType;
-  readonly settings?: readonly OwnNotificationSetting[] | null;
+  readonly settings: readonly SettingOutput[];
 }
 
 const SingleNotificationSettings = ({
   notificationType,
   settings,
 }: SingleNotificationSettingsProps) => {
-  // A row holds the type as text
-  const notificationTypeId: string = notificationType.id;
-  // Opt-out model: the existence of a row means the notification type is
-  // disabled.
-  const isWebDisabled = settings?.some(
-    (setting) =>
-      setting.notificationType === notificationTypeId &&
-      setting.channel === NotificationChannel.WEB_PUSH,
-  );
-  const webPushInputName = getNotificationSettingInputName(
-    NotificationChannel.WEB_PUSH,
+  const webPushSettingKey = getSettingFamilyKey(
+    SettingFamily.WebPushNotification,
     notificationType.id,
   );
+  const isWebEnabled =
+    settings.find((setting) => setting.key === webPushSettingKey)?.value !==
+    false;
 
   return (
     <div className="flex gap-2">
@@ -144,11 +139,11 @@ const SingleNotificationSettings = ({
       </div>
 
       <div className="flex w-16 flex-none items-center justify-center">
-        <YesNoCheckbox
-          key={webPushInputName}
-          name={webPushInputName}
+        <SettingSwitch
+          key={webPushSettingKey}
+          settingKey={webPushSettingKey}
           aria-label={`Browser: ${notificationType.title}`}
-          defaultChecked={!isWebDisabled}
+          defaultChecked={isWebEnabled}
           hideLabel
         />
       </div>

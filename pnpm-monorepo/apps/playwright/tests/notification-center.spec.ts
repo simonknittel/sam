@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { TaskRewardType, TaskVisibility } from "@sam-monorepo/database/client";
-import { BIRTHDAY_FALLBACK_WORDING } from "@sam-monorepo/domain";
+import { BIRTHDAY_FALLBACK_WORDING, SettingKey } from "@sam-monorepo/domain";
 import { expectAuditEvents } from "../fixtures/audit";
 import {
   createAppEvent,
@@ -600,21 +600,22 @@ test("with the automatic opening switched off, the popover stays closed", async 
   const autoOpenCheckbox = page.getByRole("checkbox", {
     name: "Automatisch öffnen",
   });
-  const inboxAutoOpenDisabledAt = () =>
-    prisma.citizen
-      .findUniqueOrThrow({
-        where: { id: citizen.entity.id },
-        select: { inboxAutoOpenDisabledAt: true },
-      })
-      .then((row) => row.inboxAutoOpenDisabledAt);
+  const inboxAutoOpenSetting = () =>
+    prisma.setting.findFirst({
+      where: {
+        citizenId: citizen.entity.id,
+        key: SettingKey.InboxAutoOpen,
+      },
+      select: { value: true },
+    });
 
   await page.goto("/app/account/notifications");
   await waitForAppShellHydration(page);
   await expect(autoOpenCheckbox).toBeChecked();
   await toggleLabel(page, autoOpenCheckbox).click();
   await expect(page.getByText(SAVED_TEXT)).toBeVisible();
-  await expect.poll(inboxAutoOpenDisabledAt).not.toBeNull();
-  await expectAuditEvents(prisma, ["INBOX_AUTO_OPEN_SETTING_UPDATED"]);
+  await expect.poll(inboxAutoOpenSetting).toEqual({ value: false });
+  await expectAuditEvents(prisma, ["SETTING_UPDATED"]);
 
   await createOnSiteNotification(prisma, { citizenId: citizen.entity.id });
   await page.goto("/app");
@@ -630,7 +631,7 @@ test("with the automatic opening switched off, the popover stays closed", async 
   await waitForAppShellHydration(page);
   await expect(autoOpenCheckbox).not.toBeChecked();
   await toggleLabel(page, autoOpenCheckbox).click();
-  await expect.poll(inboxAutoOpenDisabledAt).toBeNull();
+  await expect.poll(inboxAutoOpenSetting).toBeNull();
 });
 
 test.describe("mobile", () => {

@@ -1,8 +1,6 @@
 import type { Page } from "@playwright/test";
-import {
-  NotificationChannel,
-  type PrismaClient,
-} from "@sam-monorepo/database/client";
+import type { PrismaClient } from "@sam-monorepo/database/client";
+import { SettingFamily } from "@sam-monorepo/domain";
 import { createCitizen } from "../fixtures/factories";
 import {
   clickUntilVisible,
@@ -16,11 +14,14 @@ import {
   isServerActionRequest,
   recordServerActions,
 } from "../fixtures/server-actions";
+import { findSwitchedOffMembers } from "../fixtures/settings";
 import { expect, test } from "../fixtures/test";
 
-/** Located by the form field name, so the cases stay written in ids. */
+/** Located by the form field name (the setting key), so the cases stay written in ids. */
 const browserCheckbox = (page: Page, notificationType: string) =>
-  page.locator(`input[name="WEB_PUSH_${notificationType}"]`);
+  page.locator(
+    `input[name="${SettingFamily.WebPushNotification}.${notificationType}"]`,
+  );
 
 const browserCheckboxLabel = (page: Page, notificationType: string) =>
   toggleLabel(page, browserCheckbox(page, notificationType));
@@ -31,13 +32,9 @@ const disabledBrowserNotifications = (
   prisma: PrismaClient,
   citizenId: string,
 ) =>
-  prisma.notificationSetting
-    .findMany({
-      where: { citizenId, channel: NotificationChannel.WEB_PUSH },
-      select: { notificationType: true },
-      orderBy: { notificationType: "asc" },
-    })
-    .then((settings) => settings.map((setting) => setting.notificationType));
+  findSwitchedOffMembers(prisma, SettingFamily.WebPushNotification, {
+    citizenId,
+  });
 
 test("browser notifications are enabled by default", async ({
   page,
@@ -73,7 +70,7 @@ test("browser notifications are enabled by default", async ({
   await expect(onSiteCheckbox).toBeChecked();
   await expect(onSiteCheckbox).toBeDisabled();
 
-  const settingsCount = await prisma.notificationSetting.count({
+  const settingsCount = await prisma.setting.count({
     where: { citizenId: citizen.entity.id },
   });
   expect(settingsCount).toBe(0);
@@ -95,19 +92,14 @@ test("a citizen switches a browser notification off and on again, and the settin
   await expect(browserCheckbox(page, "event_created")).not.toBeChecked();
   await expect(page.getByText(SAVED_TEXT)).toBeVisible();
 
-  const settings = await prisma.notificationSetting.findMany({
-    where: { citizenId: citizen.entity.id },
-  });
-  expect(settings).toHaveLength(1);
-  expect(settings[0]).toMatchObject({
-    notificationType: "event_created",
-    channel: NotificationChannel.WEB_PUSH,
-  });
+  await expect
+    .poll(() => disabledBrowserNotifications(prisma, citizen.entity.id))
+    .toEqual(["event_created"]);
 
   await expect
     .poll(() =>
       prisma.auditEvent.findFirst({
-        where: { type: "NOTIFICATION_SETTINGS_UPDATED" },
+        where: { type: "SETTING_UPDATED" },
       }),
     )
     .not.toBeNull();
@@ -117,7 +109,7 @@ test("a citizen switches a browser notification off and on again, and the settin
 
   await expect
     .poll(() =>
-      prisma.notificationSetting.count({
+      prisma.setting.count({
         where: { citizenId: citizen.entity.id },
       }),
     )

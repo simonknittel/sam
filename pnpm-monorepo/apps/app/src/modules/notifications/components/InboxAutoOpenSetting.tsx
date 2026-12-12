@@ -2,9 +2,10 @@
 
 import { YesNoCheckbox } from "@/modules/common/components/form/YesNoCheckbox";
 import { Tile } from "@/modules/common/components/Tile";
+import { saveSetting } from "@/modules/settings/actions/saveSetting";
+import { SettingInputName } from "@/modules/settings/utils/settingFormData";
+import { SettingKey } from "@sam-monorepo/domain";
 import { useId } from "react";
-import { updateMyInboxAutoOpenSetting } from "../actions/updateMyInboxAutoOpenSetting";
-import { INBOX_AUTO_OPEN_INPUT_NAME } from "../utils/inboxAutoOpenInputName";
 import { NotificationSettingsForm } from "./NotificationSettingsForm";
 
 interface Props {
@@ -18,9 +19,15 @@ export const InboxAutoOpenSetting = ({ className, isEnabled }: Props) => {
   return (
     <Tile heading="Inbox" className={className}>
       <NotificationSettingsForm
-        action={updateMyInboxAutoOpenSetting}
+        action={saveSetting}
         className="flex items-center gap-4"
       >
+        <input
+          type="hidden"
+          name={SettingInputName.Key}
+          value={SettingKey.InboxAutoOpen}
+        />
+
         <div className="flex-1">
           <label htmlFor={inputId} className="cursor-pointer">
             Automatisch öffnen
@@ -35,7 +42,8 @@ export const InboxAutoOpenSetting = ({ className, isEnabled }: Props) => {
 
         <YesNoCheckbox
           id={inputId}
-          name={INBOX_AUTO_OPEN_INPUT_NAME}
+          name={SettingInputName.Value}
+          value="true"
           defaultChecked={isEnabled}
           hideLabel
           className="flex-none"

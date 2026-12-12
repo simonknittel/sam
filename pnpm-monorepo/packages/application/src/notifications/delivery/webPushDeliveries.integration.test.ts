@@ -1,5 +1,11 @@
-import { NotificationChannel, prisma } from "@sam-monorepo/database";
-import { AuditEventType, WebPushPruneReason } from "@sam-monorepo/domain";
+import { prisma } from "@sam-monorepo/database";
+import {
+  AuditEventType,
+  NotificationSettingType,
+  SettingFamily,
+  WebPushPruneReason,
+  getSettingFamilyKey,
+} from "@sam-monorepo/domain";
 import { beforeEach, describe, expect, test } from "vitest";
 import { createTestApplicationContext } from "../../../test/applicationContext.js";
 import { truncateAllTables } from "../../../test/database.js";
@@ -36,10 +42,13 @@ describe("findWebPushDeliveries", () => {
     const receiver = await prisma.citizen.create({
       data: {
         handle: "receiver",
-        notificationSettings: {
+        settings: {
           create: {
-            notificationType: "task_created",
-            channel: NotificationChannel.WEB_PUSH,
+            key: getSettingFamilyKey(
+              SettingFamily.WebPushNotification,
+              NotificationSettingType.TaskCreated,
+            ),
+            value: false,
           },
         },
       },

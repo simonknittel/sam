@@ -1,8 +1,7 @@
-import { NotificationChannel } from "@sam-monorepo/database/browser";
-
 /**
- * The values are the `notificationType` of the settings rows, thus a value must
- * never change
+ * The database stores the values: the type of an on-site notification and the
+ * last segment of the key of a web push switch
+ * (`SettingFamily.WebPushNotification`). Thus a value must never change.
  */
 export enum NotificationSettingType {
   EventCreated = "event_created",
@@ -52,15 +51,3 @@ export enum NotificationSettingType {
 
 export const NOTIFICATION_SETTING_TYPES: readonly NotificationSettingType[] =
   Object.values(NotificationSettingType);
-
-export const getNotificationSettingInputName = (
-  channel: NotificationChannel,
-  notificationType: NotificationSettingType,
-) => `${channel}_${notificationType}`;
-
-/**
- * The form sends one input for each setting that is switched on. The limit
- * keeps the loops of the save bounded.
- */
-export const MAXIMUM_NOTIFICATION_SETTING_INPUTS =
-  NOTIFICATION_SETTING_TYPES.length * Object.values(NotificationChannel).length;

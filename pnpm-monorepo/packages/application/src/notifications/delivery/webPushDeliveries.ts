@@ -1,10 +1,14 @@
-import { NotificationChannel } from "@sam-monorepo/database/browser";
 import {
   AuditEventType,
   isAllowedWebPushEndpointUrl,
+  SettingFamily,
   type WebPushPruneReason,
 } from "@sam-monorepo/domain";
 import type { ApplicationContext } from "../../context.js";
+import {
+  getSwitchedOffSettingsWhere,
+  toSwitchedOffMembers,
+} from "../../settings/readSettings.js";
 
 export interface WebPushSubscriptionTarget {
   readonly id: string;
@@ -34,13 +38,9 @@ export const findWebPushDeliveries = async <
     },
     select: {
       id: true,
-      notificationSettings: {
-        where: {
-          channel: NotificationChannel.WEB_PUSH,
-        },
-        select: {
-          notificationType: true,
-        },
+      settings: {
+        where: getSwitchedOffSettingsWhere(SettingFamily.WebPushNotification),
+        select: { key: true },
       },
       // The Prisma client leaves out the keys of a subscription by default,
       // thus the delivery selects them explicitly
@@ -55,17 +55,25 @@ export const findWebPushDeliveries = async <
     },
   });
   const citizensById = new Map(
-    citizens.map((citizen) => [citizen.id, citizen]),
+    citizens.map((citizen) => [
+      citizen.id,
+      {
+        ...citizen,
+        switchedOffTypes: new Set<string>(
+          toSwitchedOffMembers(
+            SettingFamily.WebPushNotification,
+            citizen.settings,
+          ),
+        ),
+      },
+    ]),
   );
 
   return drafts.flatMap((draft) => {
     const citizen = citizensById.get(draft.receiverId);
     if (!citizen) return [];
 
-    const disabledSetting = citizen.notificationSettings.find(
-      (setting) => setting.notificationType === draft.notificationType,
-    );
-    if (disabledSetting) return [];
+    if (citizen.switchedOffTypes.has(draft.notificationType)) return [];
 
     return citizen.webPushSubscriptions
       .filter((subscription) =>
