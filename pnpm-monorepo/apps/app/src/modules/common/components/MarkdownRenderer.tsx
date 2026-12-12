@@ -1,49 +1,45 @@
 import clsx from "clsx";
-import ReactMarkdown, { type Options } from "react-markdown";
-import { Link } from "./Link";
+import ReactMarkdown, {
+  type Components,
+  type Options,
+  type UrlTransform,
+} from "react-markdown";
+import { MarkdownLink } from "./MarkdownLink";
 
 interface Props {
   readonly className?: string;
   readonly children: string;
   readonly remarkPlugins: Options["remarkPlugins"];
+  /** Replace the default components, for example the link component */
+  readonly components?: Components;
+  /** The default empties each address of a scheme that it does not trust */
+  readonly urlTransform?: UrlTransform;
+  /**
+   * The styles of the typography plugin (`prose`). Turn them off when the
+   * components style the elements themselves.
+   */
+  readonly hasTypography?: boolean;
 }
 
 export const MarkdownRenderer = ({
   className,
   children,
   remarkPlugins,
+  components,
+  urlTransform,
+  hasTypography = true,
 }: Props) => {
   return (
     <div
-      className={clsx("prose max-w-none wrap-anywhere prose-invert", className)}
+      className={clsx(
+        { "prose max-w-none wrap-anywhere prose-invert": hasTypography },
+        className,
+      )}
     >
       <ReactMarkdown
         remarkPlugins={remarkPlugins}
-        components={{
-          // eslint-disable-next-line @typescript-eslint/no-unused-vars
-          a: ({ href, node, children, ...props }) => {
-            /**
-             * `react-markdown` empties the address of a scheme that it does
-             * not trust. The label stays as text, so that no content is lost.
-             */
-            if (!href) return <>{children}</>;
-
-            const isExternal = /^https?:\/\//.test(href);
-
-            if (isExternal)
-              return (
-                <a href={href} target="_blank" rel="noreferrer" {...props}>
-                  {children}
-                </a>
-              );
-
-            return (
-              <Link href={href} {...props}>
-                {children}
-              </Link>
-            );
-          },
-        }}
+        components={{ a: MarkdownLink, ...components }}
+        urlTransform={urlTransform}
       >
         {children}
       </ReactMarkdown>
