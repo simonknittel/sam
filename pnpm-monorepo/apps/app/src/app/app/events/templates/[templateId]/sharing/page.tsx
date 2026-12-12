@@ -1,8 +1,9 @@
 import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { SuspenseWithErrorBoundaryTile } from "@/modules/common/components/SuspenseWithErrorBoundaryTile";
 import { Tile } from "@/modules/common/components/Tile";
+import { TransferOwnership } from "@/modules/common/components/TransferOwnership";
+import { transferEventTemplateOwnership } from "@/modules/event-templates/actions/transferEventTemplateOwnership";
 import { EventTemplateRoleAccessEditor } from "@/modules/event-templates/components/EventTemplateRoleAccessEditor";
-import { TransferEventTemplateOwnership } from "@/modules/event-templates/components/TransferEventTemplateOwnership";
 import { getEventTemplateById } from "@/modules/event-templates/queries/getEventTemplateById";
 import { getVisibleRoles } from "@/modules/roles/utils/getRoles";
 import { getEventTemplateRoleShares } from "@sam-monorepo/application";
@@ -41,51 +42,66 @@ const EventTemplateSharing = async ({ templateId }: Props) => {
   ]);
   if (!context) notFound();
 
+  const { template, permissions } = context;
+  const isDeleted = template.deletedAt !== null;
+  const showsTransfer = !isDeleted && permissions.canTransferOwner;
+
   /**
    * 404 and not 403: the absence of the tab and its inaccessibility must look
    * the same
    */
-  if (!context.permissions.canChangeAccess) notFound();
-
-  const { template } = context;
-  const isDeleted = template.deletedAt !== null;
+  if (!permissions.canChangeAccess && !showsTransfer) notFound();
 
   return (
     <div className="flex flex-col gap-4">
-      <Tile heading="Rollen">
-        {isDeleted ? (
-          <p className="text-neutral-500">
-            Diese Vorlage wurde gelöscht. Ihre Freigaben bleiben erhalten,
-            wirken aber erst nach der Wiederherstellung wieder.
-          </p>
-        ) : (
-          <>
-            <p className="mb-4 text-sm text-neutral-400">
-              „Lesen und verwenden“ erlaubt, die Vorlage anzusehen und ein Event
-              daraus zu erstellen. „Bearbeiten“ erlaubt zusätzlich, Stammdaten,
-              Aufstellung und Briefing zu ändern. Freigaben, Besitz und Löschen
-              bleiben beim Besitzer. Nutzer mit der globalen Berechtigung
-              „Events verwalten“ können jede Vorlage unabhängig hiervon sehen
-              und bearbeiten.
+      {permissions.canChangeAccess && (
+        <Tile heading="Rollen">
+          {isDeleted ? (
+            <p className="text-neutral-500">
+              Diese Vorlage wurde gelöscht. Ihre Freigaben bleiben erhalten,
+              wirken aber erst nach der Wiederherstellung wieder.
             </p>
+          ) : (
+            <>
+              <p className="mb-4 text-sm text-neutral-400">
+                „Lesen und verwenden“ erlaubt, die Vorlage anzusehen und ein
+                Event daraus zu erstellen. „Bearbeiten“ erlaubt zusätzlich,
+                Stammdaten, Aufstellung und Briefing zu ändern. „Verwalten“
+                erlaubt außerdem, die Vorlage zu löschen und mit der
+                Berechtigung „Event-Vorlagen teilen“ die Freigaben zu ändern.
+                Den Besitz überträgt nur der Besitzer. Nutzer mit der
+                Berechtigung „Events verwalten“ können jede Vorlage sehen und
+                bearbeiten.
+              </p>
 
-            <EventTemplateRoleAccessEditor
-              templateId={template.id}
-              roleShares={getEventTemplateRoleShares(context.grants)}
-              selectableRoles={visibleRoles.map((role) => ({
-                id: role.id,
-                name: role.name,
-              }))}
-            />
-          </>
-        )}
-      </Tile>
+              <EventTemplateRoleAccessEditor
+                templateId={template.id}
+                roleShares={getEventTemplateRoleShares(context.grants)}
+                selectableRoles={visibleRoles.map((role) => ({
+                  id: role.id,
+                  name: role.name,
+                }))}
+              />
+            </>
+          )}
+        </Tile>
+      )}
 
-      {!isDeleted && context.permissions.canTransferOwner && (
+      {showsTransfer && (
         <Tile heading="Besitz">
-          <TransferEventTemplateOwnership
-            templateId={template.id}
+          <p className="mb-4 text-sm text-neutral-400">
+            Die Freigaben bleiben unverändert. Wenn du selbst keine Rolle mit
+            Zugriff hast und die Berechtigung „Events verwalten“ fehlt,
+            verlierst du mit der Übertragung jeden Zugriff auf diese Vorlage.
+          </p>
+
+          <TransferOwnership
+            action={transferEventTemplateOwnership}
+            itemId={template.id}
             currentOwnerId={template.ownerId}
+            buttonLabel="Besitz übertragen"
+            heading="Besitz übertragen"
+            description="Der ausgewählte Citizen wird Besitzer dieser Vorlage. Er kann sie löschen und den Besitz weitergeben."
           />
         </Tile>
       )}

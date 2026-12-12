@@ -7,7 +7,5 @@ export enum EventTemplateErrorMessage {
   /** A `ConflictError` */
   Deleted = "The event template is deleted",
   /** A `ValidationError` */
-  UnknownRole = "At least one role does not exist",
-  /** A `ValidationError` */
   ChannelMissing = "The Discord target CHANNEL needs a channel",
 }

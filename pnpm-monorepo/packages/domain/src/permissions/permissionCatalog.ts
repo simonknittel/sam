@@ -295,7 +295,7 @@ export const PERMISSION_CATALOG = [
     title: "Event-Vorlagen teilen",
     permissionString: "eventTemplateShare;manage",
     description:
-      "Citizen mit dieser Berechtigung können ihre eigenen Event-Vorlagen für Rollen freigeben und den Besitz an andere Citizen übertragen.",
+      "Citizen mit dieser Berechtigung können die Event-Vorlagen, die sie besitzen oder verwalten, für Rollen freigeben.",
   },
   // This permission controls nothing yet: the fleet of an event uses `orgFleet;read`.
   {

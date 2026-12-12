@@ -12,13 +12,14 @@ import { getEventTemplatePath } from "../utils/eventTemplateConstraints";
 interface Props {
   readonly className?: string;
   readonly templateId: string;
-  readonly canChangeAccess: boolean;
+  /** The roles that may use the template, or the transfer of the owner */
+  readonly showsSharing: boolean;
 }
 
 export const EventTemplateNavigation = ({
   className,
   templateId,
-  canChangeAccess,
+  showsSharing,
 }: Props) => {
   const container = toTemplateContainer(templateId);
 
@@ -39,7 +40,7 @@ export const EventTemplateNavigation = ({
       path: getBriefingPath(container),
       matchesSubpaths: true,
     },
-    ...(canChangeAccess
+    ...(showsSharing
       ? [
           {
             name: "Freigabe",

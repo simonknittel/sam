@@ -24,7 +24,11 @@ export default async function Layout({
 
       <EventTemplateNavigation
         templateId={templateId}
-        canChangeAccess={context.permissions.canChangeAccess}
+        showsSharing={
+          context.permissions.canChangeAccess ||
+          (context.permissions.canTransferOwner &&
+            context.template.deletedAt === null)
+        }
         className="my-4"
       />
 

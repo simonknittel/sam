@@ -14,7 +14,7 @@ export const transferEventTemplateOwnership = createUseCaseAction({
   useCase: transferAccessOwner,
   parseFormData: (formData) => ({
     item_kind: AccessItemKind.EventTemplate,
-    item_id: formData.get("templateId"),
+    item_id: formData.get("itemId"),
     new_owner_id: formData.get("newOwnerId"),
   }),
   texts: EVENT_TEMPLATE_ERROR_TEXTS,

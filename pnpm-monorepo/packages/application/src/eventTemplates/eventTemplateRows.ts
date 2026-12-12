@@ -72,20 +72,18 @@ export interface EventTemplateDetailsEntry {
  */
 export interface EventTemplateRoleShare {
   readonly roleId: string;
-  readonly level: AccessLevel.View | AccessLevel.Edit;
+  readonly level: AccessLevel;
 }
 
 /**
- * The role grants that the sharing editor shows. The editor has no place for
- * a Manage grant of a role, thus `updateEventTemplateRoleAccess()` keeps such
- * grants.
+ * The role grants that the sharing editor shows. The editor keeps the other
+ * grants (citizens, everyone), which only the tools of the access change.
  */
 export const getEventTemplateRoleShares = (
   grants: readonly AccessGrant[],
 ): EventTemplateRoleShare[] =>
   grants.flatMap(({ grantee, level }) =>
-    grantee.kind === AccessGranteeKind.Role &&
-    (level === AccessLevel.View || level === AccessLevel.Edit)
+    grantee.kind === AccessGranteeKind.Role
       ? [{ roleId: grantee.roleId, level }]
       : [],
   );

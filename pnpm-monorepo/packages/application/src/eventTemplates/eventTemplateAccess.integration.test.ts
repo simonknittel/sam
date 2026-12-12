@@ -1,9 +1,5 @@
 import { prisma } from "@sam-monorepo/database";
-import {
-  EventSource,
-  EventTemplateAccessType,
-  EventVisibility,
-} from "@sam-monorepo/database/client";
+import { EventSource, EventVisibility } from "@sam-monorepo/database/client";
 import {
   AccessGranteeKind,
   AccessItemKind,
@@ -18,11 +14,7 @@ import {
   TEST_NOW,
 } from "../../test/applicationContext.js";
 import { truncateAllTables } from "../../test/database.js";
-import {
-  ACCESS_GRANT_SELECT,
-  toAccessGrantCreateData,
-  toAccessGrants,
-} from "../access/accessGrantRows.js";
+import { toAccessGrantCreateData } from "../access/accessGrantRows.js";
 import type { Actor } from "../actor.js";
 import { createEventTemplateFromEvent } from "./createEventTemplateFromEvent.js";
 import {
@@ -31,7 +23,6 @@ import {
   resolveEventTemplateAccess,
   toEventTemplateViewer,
 } from "./eventTemplateAccess.js";
-import { updateEventTemplateRoleAccess } from "./updateEventTemplateRoleAccess.js";
 
 beforeEach(async () => {
   await truncateAllTables();
@@ -182,117 +173,6 @@ describe("buildVisibleEventTemplatesWhere", () => {
       shareManager: 6,
       nobody: 3,
     });
-  });
-});
-
-describe("updateEventTemplateRoleAccess", () => {
-  test("replaces the View and Edit grants of the roles and keeps the other grants", async () => {
-    const owner = await prisma.citizen.create({ data: { handle: "owner" } });
-    const sharedCitizen = await prisma.citizen.create({
-      data: { handle: "shared" },
-    });
-    const readRole = await prisma.role.create({ data: { name: "Lesen" } });
-    const editRole = await prisma.role.create({ data: { name: "Bearbeiten" } });
-    const manageRole = await prisma.role.create({
-      data: { name: "Verwalten" },
-    });
-    const removedRole = await prisma.role.create({
-      data: { name: "Entfernt" },
-    });
-
-    const templateId = await createTemplate("Vorlage", owner.id, [
-      {
-        grantee: {
-          kind: AccessGranteeKind.Citizen,
-          citizenId: sharedCitizen.id,
-        },
-        level: AccessLevel.Edit,
-      },
-      {
-        grantee: { kind: AccessGranteeKind.Everyone },
-        level: AccessLevel.View,
-      },
-      {
-        grantee: { kind: AccessGranteeKind.Role, roleId: manageRole.id },
-        level: AccessLevel.Manage,
-      },
-      {
-        grantee: { kind: AccessGranteeKind.Role, roleId: removedRole.id },
-        level: AccessLevel.View,
-      },
-    ]);
-    const actor = createTestActor({
-      userId: "owner",
-      citizen: { id: owner.id, handle: "owner" },
-      permissionStrings: ["eventTemplateShare;manage"],
-    });
-    const { context, auditEvents } = createTestApplicationContext();
-
-    const output = await updateEventTemplateRoleAccess(context, actor, {
-      template_id: templateId,
-      read_role_ids: [readRole.id, editRole.id, manageRole.id],
-      edit_role_ids: [editRole.id],
-    });
-
-    expect(output).toEqual({
-      template_id: templateId,
-      read_role_ids: [readRole.id, manageRole.id],
-      edit_role_ids: [editRole.id],
-    });
-
-    const template = await prisma.eventTemplate.findUniqueOrThrow({
-      where: { id: templateId },
-      select: {
-        updatedById: true,
-        accessGrants: { select: ACCESS_GRANT_SELECT },
-        roleAccess: { select: { roleId: true, type: true } },
-      },
-    });
-    expect(template.updatedById).toBe(owner.id);
-    expect(toAccessGrants(template.accessGrants)).toEqual(
-      expect.arrayContaining([
-        {
-          grantee: {
-            kind: AccessGranteeKind.Citizen,
-            citizenId: sharedCitizen.id,
-          },
-          level: AccessLevel.Edit,
-        },
-        {
-          grantee: { kind: AccessGranteeKind.Everyone },
-          level: AccessLevel.View,
-        },
-        /** The kept Manage grant wins over the new View grant */
-        {
-          grantee: { kind: AccessGranteeKind.Role, roleId: manageRole.id },
-          level: AccessLevel.Manage,
-        },
-        {
-          grantee: { kind: AccessGranteeKind.Role, roleId: readRole.id },
-          level: AccessLevel.View,
-        },
-        {
-          grantee: { kind: AccessGranteeKind.Role, roleId: editRole.id },
-          level: AccessLevel.Edit,
-        },
-      ]),
-    );
-    expect(template.accessGrants).toHaveLength(5);
-
-    /** The old storage of the previous release gets the role grants */
-    expect(
-      template.roleAccess.toSorted((first, second) =>
-        first.roleId.localeCompare(second.roleId),
-      ),
-    ).toEqual(
-      [
-        { roleId: readRole.id, type: EventTemplateAccessType.READ },
-        { roleId: editRole.id, type: EventTemplateAccessType.EDIT },
-        { roleId: manageRole.id, type: EventTemplateAccessType.EDIT },
-      ].toSorted((first, second) => first.roleId.localeCompare(second.roleId)),
-    );
-
-    expect(auditEvents).toHaveLength(1);
   });
 });
 

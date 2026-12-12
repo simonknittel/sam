@@ -16,14 +16,37 @@ import { updateEventTemplateRoleAccess } from "../actions/updateEventTemplateRol
 /** "Kein Zugriff" is the absence of a grant, so it needs a value of its own */
 enum AccessChoice {
   None = "none",
-  Read = "read",
+  View = "view",
   Edit = "edit",
+  Manage = "manage",
 }
 
 const ACCESS_CHOICE_LABELS: Record<AccessChoice, string> = {
   [AccessChoice.None]: "Kein Zugriff",
-  [AccessChoice.Read]: "Lesen und verwenden",
+  [AccessChoice.View]: "Lesen und verwenden",
   [AccessChoice.Edit]: "Bearbeiten",
+  [AccessChoice.Manage]: "Verwalten",
+};
+
+const toAccessChoice = (level: AccessLevel): AccessChoice => {
+  switch (level) {
+    case AccessLevel.View:
+      return AccessChoice.View;
+    case AccessLevel.Edit:
+      return AccessChoice.Edit;
+    case AccessLevel.Manage:
+      return AccessChoice.Manage;
+    default:
+      throw new Error(`Unknown access level: ${level satisfies never}`);
+  }
+};
+
+/** The name of the form field of each choice that gives a grant */
+const ROLE_FIELD_NAMES: Record<AccessChoice, string | null> = {
+  [AccessChoice.None]: null,
+  [AccessChoice.View]: "viewRoleId[]",
+  [AccessChoice.Edit]: "editRoleId[]",
+  [AccessChoice.Manage]: "manageRoleId[]",
 };
 
 interface Entry {
@@ -36,8 +59,7 @@ type StoredShares = readonly EventTemplateRoleShare[];
 const toEntries = (roleShares: StoredShares): Entry[] =>
   roleShares.map((share) => ({
     roleId: share.roleId,
-    choice:
-      share.level === AccessLevel.Edit ? AccessChoice.Edit : AccessChoice.Read,
+    choice: toAccessChoice(share.level),
   }));
 
 const signatureOf = (roleShares: StoredShares) =>
@@ -94,10 +116,8 @@ export const EventTemplateRoleAccessEditor = ({
     const formData = new FormData();
     formData.append("templateId", templateId);
     for (const entry of entries) {
-      if (entry.choice === AccessChoice.Read)
-        formData.append("readRoleId[]", entry.roleId);
-      if (entry.choice === AccessChoice.Edit)
-        formData.append("editRoleId[]", entry.roleId);
+      const fieldName = ROLE_FIELD_NAMES[entry.choice];
+      if (fieldName) formData.append(fieldName, entry.roleId);
     }
 
     startTransition(async () => {
@@ -129,7 +149,7 @@ export const EventTemplateRoleAccessEditor = ({
       ...previous.filter((entry) => roleIds.includes(entry.roleId)),
       ...roleIds
         .filter((roleId) => !previous.some((entry) => entry.roleId === roleId))
-        .map((roleId) => ({ roleId, choice: AccessChoice.Read })),
+        .map((roleId) => ({ roleId, choice: AccessChoice.View })),
     ]);
 
   const handleChange = (roleId: string, choice: AccessChoice) =>
@@ -148,8 +168,8 @@ export const EventTemplateRoleAccessEditor = ({
     <form onSubmit={handleSubmit}>
       {entries.length === 0 ? (
         <p className="text-neutral-500">
-          Keine Rolle hat Zugriff. Die Vorlage ist damit nur für dich und für
-          Nutzer mit der Berechtigung „Events verwalten“ sichtbar.
+          Keine Rolle hat Zugriff. Die Vorlage sehen damit nur der Besitzer und
+          Nutzer mit der Berechtigung „Events verwalten“.
         </p>
       ) : (
         <ul className="flex flex-col gap-2">

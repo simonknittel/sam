@@ -61,9 +61,3 @@ export {
   type UpdateEventTemplateOptions,
   type UpdateEventTemplateOutput,
 } from "./updateEventTemplate.js";
-export {
-  updateEventTemplateRoleAccess,
-  updateEventTemplateRoleAccessInputSchema,
-  type UpdateEventTemplateRoleAccessInput,
-  type UpdateEventTemplateRoleAccessOutput,
-} from "./updateEventTemplateRoleAccess.js";
