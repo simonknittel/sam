@@ -83,7 +83,6 @@ test("an open task with assignees is due from 24 hours before its expiry for the
   await expect(
     sendDueReminders(context, taskDeadlineReminder),
   ).resolves.toEqual({
-    dueReminderCount: 3,
     sentReminderCount: 3,
     failedReminderCount: 0,
   });

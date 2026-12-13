@@ -33,111 +33,65 @@ export interface DueReminder {
 /** A reminder of the frequent automations */
 export interface ScheduledReminder {
   readonly key: ReminderKey;
-  /** The due reminders without a sent reminder */
+  /**
+   * The reminders whose time is in the catch-up time, also the sent ones:
+   * `sendReminders()` skips them
+   */
   findDue(context: ApplicationContext, now: Date): Promise<DueReminder[]>;
 }
 
-/** The sent occurrences of a source, for `isSent()` */
-export const selectSentReminders = (reminderKey: ReminderKey) => ({
-  where: { reminderKey },
-  select: { occurrenceKey: true },
-});
-
-export const isSent = (
-  occurrenceKey: string,
-  sentReminders: readonly { readonly occurrenceKey: string }[],
-): boolean =>
-  sentReminders.some(
-    (sentReminder) => sentReminder.occurrenceKey === occurrenceKey,
-  );
-
-const SOURCE_COLUMNS = [
-  "taskId",
-  "penaltyEntryId",
-  "eventId",
-  "profitDistributionCycleId",
-  "citizenId",
-] as const;
-
-type SourceColumns = Partial<
-  Record<(typeof SOURCE_COLUMNS)[number], string | null>
->;
-
-const getIdentity = (source: SourceColumns, occurrenceKey: string) =>
-  JSON.stringify([
-    SOURCE_COLUMNS.map((column) => source[column] ?? null),
-    occurrenceKey,
-  ]);
-
 export interface SendRemindersOutput {
-  readonly dueReminderCount: number;
   readonly sentReminderCount: number;
   /** The next runs of the catch-up time try them again */
   readonly failedReminderCount: number;
 }
 
+enum SendResult {
+  Sent = "sent",
+  Failed = "failed",
+  AlreadySent = "already_sent",
+}
+
 /**
- * Writes a sent reminder for each due reminder, and then triggers the
- * reminders with a new row. A due reminder without a new row has the row of
- * a parallel run, which sends it. Each reminder has its own trigger: a failed
- * trigger deletes only its own row.
+ * The row of the sent reminder comes before the trigger: the unique indexes
+ * give the row to only one run, which triggers the reminder. A failed trigger
+ * deletes the row, thus a later run tries again.
  */
+const sendReminder = async (
+  context: ApplicationContext,
+  reminderKey: ReminderKey,
+  { source, occurrenceKey, notification }: DueReminder,
+): Promise<SendResult> => {
+  const [row] = await context.prisma.sentReminder.createManyAndReturn({
+    data: [{ reminderKey, occurrenceKey, ...source }],
+    skipDuplicates: true,
+    select: { id: true },
+  });
+  if (!row) return SendResult.AlreadySent;
+
+  if (await triggerNotificationsAfterSave(context, [notification]))
+    return SendResult.Sent;
+
+  await context.prisma.sentReminder.deleteMany({ where: { id: row.id } });
+  return SendResult.Failed;
+};
+
 export const sendReminders = async (
   context: ApplicationContext,
   reminderKey: ReminderKey,
   dueReminders: readonly DueReminder[],
 ): Promise<SendRemindersOutput> => {
-  if (dueReminders.length <= 0)
-    return {
-      dueReminderCount: 0,
-      sentReminderCount: 0,
-      failedReminderCount: 0,
-    };
-
-  const rows = await context.prisma.sentReminder.createManyAndReturn({
-    data: dueReminders.map(({ source, occurrenceKey }) => ({
-      reminderKey,
-      occurrenceKey,
-      ...source,
-    })),
-    skipDuplicates: true,
-    select: {
-      id: true,
-      occurrenceKey: true,
-      taskId: true,
-      penaltyEntryId: true,
-      eventId: true,
-      profitDistributionCycleId: true,
-      citizenId: true,
-    },
-  });
-  const rowIdsByIdentity = new Map(
-    rows.map((row) => [getIdentity(row, row.occurrenceKey), row.id]),
+  const results = await Promise.all(
+    dueReminders.map((dueReminder) =>
+      sendReminder(context, reminderKey, dueReminder),
+    ),
   );
 
-  const failedRowIds = (
-    await Promise.all(
-      dueReminders.map(async ({ source, occurrenceKey, notification }) => {
-        const rowId = rowIdsByIdentity.get(getIdentity(source, occurrenceKey));
-        if (!rowId) return [];
-
-        const isTriggered = await triggerNotificationsAfterSave(context, [
-          notification,
-        ]);
-
-        return isTriggered ? [] : [rowId];
-      }),
-    )
-  ).flat();
-
-  if (failedRowIds.length > 0)
-    await context.prisma.sentReminder.deleteMany({
-      where: { id: { in: failedRowIds } },
-    });
-
   return {
-    dueReminderCount: dueReminders.length,
-    sentReminderCount: rows.length - failedRowIds.length,
-    failedReminderCount: failedRowIds.length,
+    sentReminderCount: results.filter((result) => result === SendResult.Sent)
+      .length,
+    failedReminderCount: results.filter(
+      (result) => result === SendResult.Failed,
+    ).length,
   };
 };

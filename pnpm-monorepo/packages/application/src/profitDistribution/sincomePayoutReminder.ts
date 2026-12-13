@@ -12,12 +12,7 @@ import {
   getOrganizationInstant,
   isInCatchUpTime,
 } from "../reminders/reminderTiming.js";
-import {
-  isSent,
-  ReminderKey,
-  selectSentReminders,
-  type ScheduledReminder,
-} from "../reminders/reminders.js";
+import { ReminderKey, type ScheduledReminder } from "../reminders/reminders.js";
 
 /**
  * The wall time ("HH:mm") of the reminders on the last day of the payout
@@ -49,24 +44,17 @@ export const sincomePayoutReminder: ScheduledReminder = {
       },
       select: {
         id: true,
-        sentReminders: selectSentReminders(ReminderKey.SincomePayout),
       },
     });
     const occurrenceKey = toLocalDateKey(today);
 
-    return cycles.flatMap(({ id, sentReminders }) => {
-      if (isSent(occurrenceKey, sentReminders)) return [];
-
-      return [
-        {
-          source: { profitDistributionCycleId: id },
-          occurrenceKey,
-          notification: {
-            type: NotificationKind.SincomePayoutReminder,
-            payload: { cycleId: id },
-          },
-        },
-      ];
-    });
+    return cycles.map(({ id }) => ({
+      source: { profitDistributionCycleId: id },
+      occurrenceKey,
+      notification: {
+        type: NotificationKind.SincomePayoutReminder,
+        payload: { cycleId: id },
+      },
+    }));
   },
 };

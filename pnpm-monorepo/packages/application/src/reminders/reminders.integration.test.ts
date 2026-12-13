@@ -15,7 +15,7 @@ import { truncateAllTables } from "../../test/database.js";
 import { sendDueFleetUpdateReminder } from "../fleet/sendDueFleetUpdateReminder.js";
 import { taskDeadlineReminder } from "../tasks/taskDeadlineReminder.js";
 import { SCHEDULED_REMINDERS, sendDueReminders } from "./reminderRegistry.js";
-import { ReminderKey } from "./reminders.js";
+import { ReminderKey, type ScheduledReminder } from "./reminders.js";
 
 const MILLISECONDS_PER_MINUTE = 60 * 1000;
 const MILLISECONDS_PER_HOUR = 60 * MILLISECONDS_PER_MINUTE;
@@ -90,7 +90,6 @@ test("the next run sends a reminder whose trigger failed", async () => {
   await expect(
     sendDueReminders(failingContext, taskDeadlineReminder),
   ).resolves.toEqual({
-    dueReminderCount: 1,
     sentReminderCount: 0,
     failedReminderCount: 1,
   });
@@ -107,8 +106,8 @@ test("the next run sends a reminder whose trigger failed", async () => {
 /**
  * The migration marks the reminders whose time passed before the real time
  * of the database. The items are about one day older, thus each job finds
- * them due at their reminder time, unless they have a sent reminder with the
- * occurrence key of the job.
+ * them due at their reminder time. A sent reminder with the occurrence key of
+ * the job stops the trigger.
  */
 test("the backfill of the migration marks the passed reminders with the occurrence keys of the jobs", async () => {
   const reminderTime = new Date(Date.now() - MILLISECONDS_PER_DAY);
@@ -155,29 +154,39 @@ test("the backfill of the migration marks the passed reminders with the occurren
       },
     },
   });
-  const findAllDue = () =>
-    Promise.all(
+  const createRunContext = (reminder: ScheduledReminder) =>
+    createTestApplicationContext({
+      now:
+        reminder.key === ReminderKey.EventMorning ||
+        reminder.key === ReminderKey.SincomePayout
+          ? new Date("2026-11-10T07:30:00+01:00")
+          : reminderTime,
+    });
+
+  expect(
+    await Promise.all(
       SCHEDULED_REMINDERS.map(async (reminder) => {
-        const now =
-          reminder.key === ReminderKey.EventMorning ||
-          reminder.key === ReminderKey.SincomePayout
-            ? new Date("2026-11-10T07:30:00+01:00")
-            : reminderTime;
-        const { context } = createTestApplicationContext({ now });
+        const { context } = createRunContext(reminder);
 
-        return [reminder.key, (await reminder.findDue(context, now)).length];
+        return [
+          reminder.key,
+          (await reminder.findDue(context, context.now())).length,
+        ];
       }),
-    );
-
-  expect(await findAllDue()).toEqual(
-    SCHEDULED_REMINDERS.map(({ key }) => [key, 1]),
-  );
+    ),
+  ).toEqual(SCHEDULED_REMINDERS.map(({ key }) => [key, 1]));
 
   await runSentRemindersMigration();
 
-  expect(await findAllDue()).toEqual(
-    SCHEDULED_REMINDERS.map(({ key }) => [key, 0]),
+  const runs = SCHEDULED_REMINDERS.map((reminder) => ({
+    reminder,
+    ...createRunContext(reminder),
+  }));
+  await Promise.all(
+    runs.map(({ reminder, context }) => sendDueReminders(context, reminder)),
   );
+
+  expect(runs.flatMap(({ notifications }) => notifications)).toEqual([]);
 });
 
 test("the backfill of the migration marks a fleet update reminder only after the last change", async () => {

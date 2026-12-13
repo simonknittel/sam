@@ -23,8 +23,8 @@ export const RUN_DELAY_TOLERANCE_MILLISECONDS = MILLISECONDS_PER_MINUTE;
  * A reminder stays due for this time after its reminder time. Thus the runs
  * of this time try again after a failed run or a failed trigger (the sent
  * reminders make sure that it goes out once). After this time, the reminder
- * is too late, and it does not go out: as before the sent reminders, an item
- * that gets a date after its reminder time gets no reminder.
+ * is too late, and it does not go out: an item that gets a date after its
+ * reminder time gets no reminder.
  */
 export const REMINDER_CATCH_UP_MILLISECONDS = 60 * MILLISECONDS_PER_MINUTE;
 

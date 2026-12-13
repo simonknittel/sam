@@ -9,12 +9,7 @@ import {
   getOrganizationInstant,
   isInCatchUpTime,
 } from "../reminders/reminderTiming.js";
-import {
-  isSent,
-  ReminderKey,
-  selectSentReminders,
-  type ScheduledReminder,
-} from "../reminders/reminders.js";
+import { ReminderKey, type ScheduledReminder } from "../reminders/reminders.js";
 
 /**
  * The wall time ("HH:mm") of the reminders in the time zone of the
@@ -49,24 +44,17 @@ export const eventMorningReminder: ScheduledReminder = {
       },
       select: {
         id: true,
-        sentReminders: selectSentReminders(ReminderKey.EventMorning),
       },
     });
     const occurrenceKey = toLocalDateKey(today);
 
-    return events.flatMap(({ id, sentReminders }) => {
-      if (isSent(occurrenceKey, sentReminders)) return [];
-
-      return [
-        {
-          source: { eventId: id },
-          occurrenceKey,
-          notification: {
-            type: NotificationKind.EventMorningReminder,
-            payload: { eventId: id },
-          },
-        },
-      ];
-    });
+    return events.map(({ id }) => ({
+      source: { eventId: id },
+      occurrenceKey,
+      notification: {
+        type: NotificationKind.EventMorningReminder,
+        payload: { eventId: id },
+      },
+    }));
   },
 };

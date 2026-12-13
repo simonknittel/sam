@@ -46,7 +46,6 @@ test("an entry is due after its expiry for the catch-up time", async () => {
   await expect(
     sendDueReminders(context, penaltyEntryExpiryReminder),
   ).resolves.toEqual({
-    dueReminderCount: 2,
     sentReminderCount: 2,
     failedReminderCount: 0,
   });

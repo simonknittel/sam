@@ -86,7 +86,6 @@ test("the run at 07:30 requests one reminder for each event of the participants 
   const { output, notifications } = await sendAt("2026-11-02T07:30:00+01:00");
 
   expect(output).toEqual({
-    dueReminderCount: 3,
     sentReminderCount: 3,
     failedReminderCount: 0,
   });

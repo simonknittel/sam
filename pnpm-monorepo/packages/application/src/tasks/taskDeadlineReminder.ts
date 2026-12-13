@@ -1,11 +1,6 @@
 import { NotificationKind } from "@sam-monorepo/domain";
 import { getDueDateRange } from "../reminders/reminderTiming.js";
-import {
-  isSent,
-  ReminderKey,
-  selectSentReminders,
-  type ScheduledReminder,
-} from "../reminders/reminders.js";
+import { ReminderKey, type ScheduledReminder } from "../reminders/reminders.js";
 import { getOpenTasksWhere } from "./taskWhere.js";
 
 const REMINDER_HOURS_BEFORE_EXPIRY = 24;
@@ -32,26 +27,22 @@ export const taskDeadlineReminder: ScheduledReminder = {
       select: {
         id: true,
         expiresAt: true,
-        sentReminders: selectSentReminders(ReminderKey.TaskDeadline),
       },
     });
 
-    return tasks.flatMap(({ id, expiresAt, sentReminders }) => {
-      if (!expiresAt) return [];
-
-      const occurrenceKey = expiresAt.toISOString();
-      if (isSent(occurrenceKey, sentReminders)) return [];
-
-      return [
-        {
-          source: { taskId: id },
-          occurrenceKey,
-          notification: {
-            type: NotificationKind.TaskDeadlineReminder,
-            payload: { taskId: id },
-          },
-        },
-      ];
-    });
+    return tasks.flatMap(({ id, expiresAt }) =>
+      expiresAt
+        ? [
+            {
+              source: { taskId: id },
+              occurrenceKey: expiresAt.toISOString(),
+              notification: {
+                type: NotificationKind.TaskDeadlineReminder,
+                payload: { taskId: id },
+              },
+            },
+          ]
+        : [],
+    );
   },
 };

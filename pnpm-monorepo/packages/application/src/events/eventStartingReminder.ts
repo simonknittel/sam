@@ -3,12 +3,7 @@ import {
   FREQUENT_AUTOMATIONS_INTERVAL_MILLISECONDS,
   RUN_DELAY_TOLERANCE_MILLISECONDS,
 } from "../reminders/reminderTiming.js";
-import {
-  isSent,
-  ReminderKey,
-  selectSentReminders,
-  type ScheduledReminder,
-} from "../reminders/reminders.js";
+import { ReminderKey, type ScheduledReminder } from "../reminders/reminders.js";
 
 /**
  * The text says that the event begins in one run interval, thus the reminder
@@ -33,24 +28,16 @@ export const eventStartingReminder: ScheduledReminder = {
       select: {
         id: true,
         startTime: true,
-        sentReminders: selectSentReminders(ReminderKey.EventStarting),
       },
     });
 
-    return events.flatMap(({ id, startTime, sentReminders }) => {
-      const occurrenceKey = startTime.toISOString();
-      if (isSent(occurrenceKey, sentReminders)) return [];
-
-      return [
-        {
-          source: { eventId: id },
-          occurrenceKey,
-          notification: {
-            type: NotificationKind.EventStarting,
-            payload: { eventId: id },
-          },
-        },
-      ];
-    });
+    return events.map(({ id, startTime }) => ({
+      source: { eventId: id },
+      occurrenceKey: startTime.toISOString(),
+      notification: {
+        type: NotificationKind.EventStarting,
+        payload: { eventId: id },
+      },
+    }));
   },
 };
