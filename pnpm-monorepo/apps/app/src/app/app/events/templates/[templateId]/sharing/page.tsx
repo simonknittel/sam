@@ -69,11 +69,7 @@ const EventTemplateSharing = async ({ templateId }: Props) => {
                 „Lesen und verwenden“ erlaubt, die Vorlage anzusehen und ein
                 Event daraus zu erstellen. „Bearbeiten“ erlaubt zusätzlich,
                 Stammdaten, Aufstellung und Briefing zu ändern. „Verwalten“
-                erlaubt außerdem, die Vorlage zu löschen und mit der
-                Berechtigung „Event-Vorlagen teilen“ die Freigaben zu ändern.
-                Den Besitz überträgt nur der Besitzer. Nutzer mit der
-                Berechtigung „Events verwalten“ können jede Vorlage sehen und
-                bearbeiten.
+                erlaubt außerdem, die Vorlage zu löschen.
               </p>
 
               <EventTemplateRoleAccessEditor
@@ -92,9 +88,9 @@ const EventTemplateSharing = async ({ templateId }: Props) => {
       {showsTransfer && (
         <Tile heading="Besitz">
           <p className="mb-4 text-sm text-neutral-400">
-            Die Freigaben bleiben unverändert. Wenn du selbst keine Rolle mit
-            Zugriff hast und die Berechtigung „Events verwalten“ fehlt,
-            verlierst du mit der Übertragung jeden Zugriff auf diese Vorlage.
+            Die Freigaben bleiben unverändert. Hast du selbst über keine Rolle
+            Zugriff, verlierst du mit der Übertragung jeden Zugriff auf diese
+            Vorlage.
           </p>
 
           <TransferOwnership
