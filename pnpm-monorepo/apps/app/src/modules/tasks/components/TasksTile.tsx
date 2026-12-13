@@ -1,22 +1,9 @@
 import { CursorPaginationControls } from "@/modules/common/CursorPagination/CursorPaginationControls";
-import { createCursorPaginationLoader } from "@/modules/common/CursorPagination/createCursorPaginationLoader";
-import { TaskListStatus } from "@sam-monorepo/application";
 import clsx from "clsx";
-import {
-  parseAsStringEnum,
-  parseAsStringLiteral,
-  type SearchParams,
-} from "nuqs/server";
+import { type SearchParams } from "nuqs/server";
 import { getTasks } from "../queries/getTasks";
+import { taskListFilters } from "../utils/taskListFilters";
 import { Task } from "./Task";
-
-const loadSearchParams = createCursorPaginationLoader({
-  status: parseAsStringEnum(Object.values(TaskListStatus)).withDefault(
-    TaskListStatus.Open,
-  ),
-  accepted: parseAsStringLiteral(["all", "yes"]).withDefault("all"),
-  managed_by: parseAsStringLiteral(["all", "me"]).withDefault("all"),
-});
 
 interface Props {
   readonly className?: string;
@@ -25,7 +12,7 @@ interface Props {
 
 export const TasksTile = async ({ className, searchParams }: Props) => {
   const { status, accepted, managed_by, cursor, direction } =
-    await loadSearchParams(searchParams);
+    await taskListFilters.load(searchParams);
 
   const { tasks, newTaskIds, nextCursor, prevCursor } = await getTasks(
     status,

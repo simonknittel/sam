@@ -1,39 +1,16 @@
 import { RadioFilter } from "@/modules/common/components/layouts/SidebarLayout/Filters/RadioFilter";
-import { TaskListStatus } from "@sam-monorepo/application";
+import { taskListFilters } from "../utils/taskListFilters";
 
 export const Filters = () => {
+  const { fields } = taskListFilters;
+
   return (
     <>
-      <RadioFilter
-        name="status"
-        label="Status"
-        items={[
-          { value: TaskListStatus.Open, label: "Offen", default: true },
-          { value: TaskListStatus.New, label: "Neu" },
-          { value: TaskListStatus.Closed, label: "Geschlossen" },
-        ]}
-        resetCursorPagination
-      />
+      <RadioFilter filter={fields.status} />
 
-      <RadioFilter
-        name="accepted"
-        label="Angenommen von"
-        items={[
-          { value: "all", label: "Alle", default: true },
-          { value: "yes", label: "Mir" },
-        ]}
-        resetCursorPagination
-      />
+      <RadioFilter filter={fields.accepted} />
 
-      <RadioFilter
-        name="managed_by"
-        label="Verwaltet von"
-        items={[
-          { value: "all", label: "Alle", default: true },
-          { value: "me", label: "Mir" },
-        ]}
-        resetCursorPagination
-      />
+      <RadioFilter filter={fields.managed_by} />
     </>
   );
 };

@@ -1,26 +1,9 @@
 import { CursorPaginationControls } from "@/modules/common/CursorPagination/CursorPaginationControls";
-import { createCursorPaginationLoader } from "@/modules/common/CursorPagination/createCursorPaginationLoader";
-import {
-  EventListStatus,
-  EventParticipationFilter,
-  EventTypeFilter,
-} from "@sam-monorepo/application";
 import clsx from "clsx";
-import { parseAsStringEnum, type SearchParams } from "nuqs/server";
+import { type SearchParams } from "nuqs/server";
 import { getEvents } from "../queries/getEvents";
+import { eventListFilters } from "../utils/eventListFilters";
 import { Event } from "./Event";
-
-const loadSearchParams = createCursorPaginationLoader({
-  status: parseAsStringEnum(Object.values(EventListStatus)).withDefault(
-    EventListStatus.Open,
-  ),
-  participating: parseAsStringEnum(
-    Object.values(EventParticipationFilter),
-  ).withDefault(EventParticipationFilter.All),
-  type: parseAsStringEnum(Object.values(EventTypeFilter)).withDefault(
-    EventTypeFilter.All,
-  ),
-});
 
 interface Props {
   readonly className?: string;
@@ -29,7 +12,7 @@ interface Props {
 
 export const EventsTile = async ({ className, searchParams }: Props) => {
   const { status, participating, type, cursor, direction } =
-    await loadSearchParams(searchParams);
+    await eventListFilters.load(searchParams);
 
   const {
     events,

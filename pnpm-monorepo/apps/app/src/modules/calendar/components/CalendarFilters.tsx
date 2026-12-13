@@ -1,6 +1,6 @@
 import { RadioFilter } from "@/modules/common/components/layouts/SidebarLayout/Filters/RadioFilter";
 import type { CalendarEntryTypeSetting } from "@sam-monorepo/application";
-import { CalendarListStatus } from "@sam-monorepo/domain";
+import { calendarListFilters } from "../utils/calendarListFilters";
 import { CalendarTypeFilter } from "./CalendarTypeFilter";
 
 interface Props {
@@ -11,15 +11,7 @@ interface Props {
 /** The status stays in the URL only, the type selection is saved */
 export const CalendarFilters = ({ settings, canSaveSettings }: Props) => (
   <>
-    <RadioFilter
-      name="status"
-      label="Status"
-      items={[
-        { value: CalendarListStatus.Upcoming, label: "Kommend", default: true },
-        { value: CalendarListStatus.Past, label: "Vergangen" },
-      ]}
-      resetCursorPagination
-    />
+    <RadioFilter filter={calendarListFilters.fields.status} />
 
     <CalendarTypeFilter settings={settings} canSave={canSaveSettings} />
   </>

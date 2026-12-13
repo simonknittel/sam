@@ -8,15 +8,17 @@ import {
   ProfitDistributionCycleListStatus,
 } from "@sam-monorepo/application";
 import { cache } from "react";
+import { CycleListStatus } from "../utils/cycleListFilters";
 
-export const getProfitDistributionCycles = cache(async (status = "open") => {
+export const getProfitDistributionCycles = cache(
+  async (status: CycleListStatus) => {
   try {
     return await findProfitDistributionCycleExcerpts(
       getApplicationContext(),
       await getRequestActor(),
       {
         status:
-          status === "open"
+          status === CycleListStatus.Open
             ? ProfitDistributionCycleListStatus.Open
             : ProfitDistributionCycleListStatus.Completed,
       },
@@ -24,4 +26,5 @@ export const getProfitDistributionCycles = cache(async (status = "open") => {
   } catch (error) {
     return throwApplicationErrorForPage(error);
   }
-});
+},
+);

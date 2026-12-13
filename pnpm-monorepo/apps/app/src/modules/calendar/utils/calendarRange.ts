@@ -1,4 +1,3 @@
-import { createCursorPaginationLoader } from "@/modules/common/CursorPagination/createCursorPaginationLoader";
 import {
   addDaysToLocalDate,
   CalendarListStatus,
@@ -13,7 +12,8 @@ import {
   type LocalDate,
   type LocalDateRange,
 } from "@sam-monorepo/domain";
-import { parseAsStringEnum, type SearchParams } from "nuqs/server";
+import { type SearchParams } from "nuqs/server";
+import { calendarListFilters } from "./calendarListFilters";
 
 export const CALENDAR_PAGE_DAY_COUNT = 14;
 
@@ -117,12 +117,6 @@ export const getCalendarPage = (
   };
 };
 
-const loadCalendarSearchParams = createCursorPaginationLoader({
-  status: parseAsStringEnum(Object.values(CalendarListStatus)).withDefault(
-    CalendarListStatus.Upcoming,
-  ),
-});
-
 /**
  * The cursor names the page itself, thus the direction of the pagination does
  * not matter.
@@ -130,6 +124,6 @@ const loadCalendarSearchParams = createCursorPaginationLoader({
 export const loadCalendarPage = async (
   searchParams: Promise<SearchParams>,
 ): Promise<CalendarPage> => {
-  const { status, cursor } = await loadCalendarSearchParams(searchParams);
+  const { status, cursor } = await calendarListFilters.load(searchParams);
   return getCalendarPage(status, cursor, getToday());
 };

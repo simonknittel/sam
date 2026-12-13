@@ -1,11 +1,8 @@
 import clsx from "clsx";
-import { createLoader, parseAsString, type SearchParams } from "nuqs/server";
+import { type SearchParams } from "nuqs/server";
 import { getProfitDistributionCycles } from "../queries/getProfitDistributionCycles";
+import { cycleListFilters } from "../utils/cycleListFilters";
 import { ProfitDistributionCycleExcerpt } from "./ProfitDistributionCycleExcerpt";
-
-const loadSearchParams = createLoader({
-  status: parseAsString.withDefault("open"),
-});
 
 interface Props {
   readonly className?: string;
@@ -16,7 +13,7 @@ export const ProfitDistributionCycleExcerptList = async ({
   className,
   searchParams,
 }: Props) => {
-  const { status } = await loadSearchParams(searchParams);
+  const { status } = await cycleListFilters.load(searchParams);
 
   const profitDistributionCycles = await getProfitDistributionCycles(status);
 

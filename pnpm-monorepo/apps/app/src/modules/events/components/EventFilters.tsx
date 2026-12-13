@@ -1,48 +1,16 @@
 import { RadioFilter } from "@/modules/common/components/layouts/SidebarLayout/Filters/RadioFilter";
-import {
-  EventListStatus,
-  EventParticipationFilter,
-  EventTypeFilter,
-} from "@sam-monorepo/application";
+import { eventListFilters } from "../utils/eventListFilters";
 
 export const EventFilters = () => {
+  const { fields } = eventListFilters;
+
   return (
     <>
-      <RadioFilter
-        name="status"
-        label="Status"
-        items={[
-          { value: EventListStatus.Open, label: "Offen", default: true },
-          { value: EventListStatus.New, label: "Neu" },
-          { value: EventListStatus.Closed, label: "Geschlossen" },
-        ]}
-        resetCursorPagination
-      />
+      <RadioFilter filter={fields.status} />
 
-      <RadioFilter
-        name="participating"
-        label="Zugesagt von"
-        items={[
-          {
-            value: EventParticipationFilter.All,
-            label: "Alle",
-            default: true,
-          },
-          { value: EventParticipationFilter.Me, label: "Mir" },
-        ]}
-        resetCursorPagination
-      />
+      <RadioFilter filter={fields.participating} />
 
-      <RadioFilter
-        name="type"
-        label="Typ"
-        items={[
-          { value: EventTypeFilter.All, label: "Alle", default: true },
-          { value: EventTypeFilter.App, label: "App" },
-          { value: EventTypeFilter.Discord, label: "Discord" },
-        ]}
-        resetCursorPagination
-      />
+      <RadioFilter filter={fields.type} />
     </>
   );
 };
