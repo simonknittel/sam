@@ -258,6 +258,7 @@ export const NOTIFICATION_RECIPIENTS: {
     return toDrafts(NotificationKind.EventStarting, result, (found) => ({
       eventId: found.event.id,
       eventName: found.event.name,
+      startTime: found.event.startTime.toISOString(),
     }));
   },
 

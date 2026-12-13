@@ -289,7 +289,8 @@ export const EVENT_NOTIFICATIONS = {
   /**
    * The reminder goes out about one run interval of the frequent automations
    * before the start (see `eventStartingReminder` of the application package),
-   * thus it is obsolete when the event begins
+   * thus it is obsolete when the event begins. `startTime` is optional: the
+   * stored rows do not all have it.
    */
   [NotificationKind.EventStarting]: defineNotification({
     appId: AppId.Events,
@@ -298,17 +299,26 @@ export const EVENT_NOTIFICATIONS = {
       description: `Nur bei eigener Teilnahme. ${FREQUENT_AUTOMATIONS_INTERVAL_MINUTES} Minuten vor Event-Start.`,
     },
     trigger: eventTriggerSchema,
-    payload: { version: 1, schema: eventPayloadSchema },
+    payload: {
+      version: 1,
+      schema: z.object({
+        eventId: z.string(),
+        eventName: z.string(),
+        startTime: z.optional(z.iso.datetime()),
+      }),
+    },
     text: ({ eventName }) => ({
       title: `Event beginnt in ${FREQUENT_AUTOMATIONS_INTERVAL_MINUTES} Minuten`,
       body: eventName,
     }),
     link: eventLink,
-    pushExpiresAt: (_payload, now) =>
-      new Date(
-        now.getTime() +
-          FREQUENT_AUTOMATIONS_INTERVAL_MINUTES * MILLISECONDS_PER_MINUTE,
-      ),
+    pushExpiresAt: ({ startTime }, now) =>
+      startTime
+        ? new Date(startTime)
+        : new Date(
+            now.getTime() +
+              FREQUENT_AUTOMATIONS_INTERVAL_MINUTES * MILLISECONDS_PER_MINUTE,
+          ),
     pushUrgency: WebPushUrgency.High,
     relevanceMinutes: FREQUENT_AUTOMATIONS_INTERVAL_MINUTES,
   }),

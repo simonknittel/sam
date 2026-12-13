@@ -525,7 +525,24 @@ describe("the web push delivery", () => {
     });
   });
 
-  test("the start of an event lives for one run interval and is urgent", () => {
+  test("the start of an event lives until the start and is urgent", () => {
+    expect(
+      getWebPushDeliveryOptions(
+        {
+          notificationType: NotificationKind.EventStarting,
+          payload: {
+            eventId: "event1",
+            eventName: "Einsatz",
+            startTime: "2026-11-04T12:12:00.000Z",
+          },
+        },
+        now,
+      ),
+    ).toEqual({
+      expiresAt: new Date("2026-11-04T12:12:00.000Z"),
+      urgency: WebPushUrgency.High,
+    });
+    // A payload without the start time lives for one run interval
     expect(
       getWebPushDeliveryOptions(
         {
@@ -533,11 +550,8 @@ describe("the web push delivery", () => {
           payload: { eventId: "event1", eventName: "Einsatz" },
         },
         now,
-      ),
-    ).toEqual({
-      expiresAt: new Date("2026-11-04T12:15:00.000Z"),
-      urgency: WebPushUrgency.High,
-    });
+      ).expiresAt,
+    ).toEqual(new Date("2026-11-04T12:15:00.000Z"));
   });
 
   test("the other kinds live for one day", () => {

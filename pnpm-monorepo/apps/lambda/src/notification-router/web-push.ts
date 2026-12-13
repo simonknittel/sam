@@ -9,15 +9,9 @@ import {
   getNotificationContent,
   getWebPushDeliveryOptions,
   WebPushPruneReason,
-  WebPushUrgency,
 } from "@sam-monorepo/domain";
 import { setTimeout } from "node:timers/promises";
-import {
-  sendNotification,
-  setVapidDetails,
-  WebPushError,
-  type Urgency,
-} from "web-push";
+import { sendNotification, setVapidDetails, WebPushError } from "web-push";
 import { log } from "../common/logger";
 import { env } from "./setup";
 import { toLoggableWebPushError } from "./toLoggableWebPushError";
@@ -36,10 +30,6 @@ const RATE_LIMIT_DEFAULT_DELAY_MS = 1_000;
 export const WEB_PUSH_TIMEOUT_MILLISECONDS = 10_000;
 
 const MILLISECONDS_PER_SECOND = 1000;
-
-const URGENCIES = {
-  [WebPushUrgency.High]: "high",
-} as const satisfies Record<WebPushUrgency, Urgency>;
 
 /** A push service drops the push after its TTL (in seconds) */
 const getTimeToLive = (now: Date, expiresAt: Date): number =>
@@ -87,7 +77,8 @@ export const publishWebPushNotifications = async (
   const subscriptionsToRemove: RejectedWebPushSubscription[] = [];
   for (const { draft, subscription } of deliveries) {
     const content = getNotificationContent(draft);
-    const options = getWebPushDeliveryOptions(draft, context.now());
+    const now = context.now();
+    const options = getWebPushDeliveryOptions(draft, now);
     // The keys of `public/service-worker.js` of the app
     const payload = JSON.stringify({
       title: `${content.title} | SAM`,
@@ -101,8 +92,8 @@ export const publishWebPushNotifications = async (
           { endpoint: subscription.endpoint, keys: subscription.keys },
           payload,
           {
-            TTL: getTimeToLive(context.now(), options.expiresAt),
-            urgency: options.urgency ? URGENCIES[options.urgency] : undefined,
+            TTL: getTimeToLive(now, options.expiresAt),
+            urgency: options.urgency ?? undefined,
             timeout: WEB_PUSH_TIMEOUT_MILLISECONDS,
           },
         );
