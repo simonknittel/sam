@@ -32,6 +32,8 @@ export interface ChoiceFilterInput<Value extends string = string> {
   readonly label: string;
   readonly choices?: readonly FilterChoice<Value>[];
   readonly defaultValue: Value;
+  /** Gives the order of the list and keeps all entries (see `sortFilter`) */
+  readonly isSort?: boolean;
 }
 
 /**
@@ -110,6 +112,15 @@ interface CursorPaginationValues {
   readonly direction: CursorDirection;
 }
 
+/**
+ * The filters of a list that hide entries. Plain data, thus a server component
+ * can give it to the reset link of the empty list.
+ */
+export interface ActiveListFilters {
+  /** The URL parameters that the reset removes */
+  readonly names: readonly string[];
+}
+
 export interface ListFilterSet<
   Inputs extends ListFilterInputs,
   Values = ListFilterValues<Inputs>,
@@ -123,6 +134,13 @@ export interface ListFilterSet<
   readonly load: (
     searchParams: Promise<SearchParams> | SearchParams,
   ) => Promise<Values>;
+  /**
+   * Null if no filter hides an entry: each filter has its default, and a sort
+   * does not count. A method, because the implementation of
+   * `defineListFilters` can only take the values of each overload with the
+   * bivariant parameter of a method.
+   */
+  getActiveFilters(values: Values): ActiveListFilters | null;
 }
 
 export const choiceFilter = <Value extends string>(
@@ -135,7 +153,8 @@ export const choiceFilter = <Value extends string>(
 export const sortFilter = <Value extends string>(input: {
   readonly choices: readonly FilterChoice<Value>[];
   readonly defaultValue: NoInfer<Value>;
-}): ChoiceFilterInput<Value> => choiceFilter({ label: "Sortierung", ...input });
+}): ChoiceFilterInput<Value> =>
+  choiceFilter({ label: "Sortierung", ...input, isSort: true });
 
 export const multiChoiceFilter = <Value extends string = string>(
   input: Omit<MultiChoiceFilterInput<Value>, "kind">,
@@ -207,6 +226,31 @@ const getValue = (field: ListFilterField, raw: Record<string, unknown>) => {
   }
 };
 
+const getNames = (field: ListFilterField) => Object.keys(getParsers(field));
+
+const isActive = (field: ListFilterField, value: unknown) => {
+  switch (field.kind) {
+    case ListFilterKind.Choice:
+      return !field.isSort && value !== field.defaultValue;
+
+    case ListFilterKind.MultiChoice:
+      return Array.isArray(value) && value.length > 0;
+
+    case ListFilterKind.Text:
+      return typeof value === "string" && value.trim() !== "";
+
+    case ListFilterKind.DateRange: {
+      const range = value as DateRangeValue;
+      return range.from !== null || range.to !== null;
+    }
+
+    default:
+      throw new Error(
+        `Unknown list filter: ${JSON.stringify(field satisfies never)}`,
+      );
+  }
+};
+
 /**
  * The filters of one list: the key of each filter is its URL parameter. The
  * server component of the list loads the values with `load`, the sidebar
@@ -258,5 +302,27 @@ export function defineListFilters<Inputs extends ListFilterInputs>(
     };
   };
 
-  return { fields, parsers, load };
+  const activeFilters: ActiveListFilters = {
+    names: [
+      ...Object.values(fields)
+        .filter(
+          (field) => field.kind !== ListFilterKind.Choice || !field.isSort,
+        )
+        .flatMap(getNames),
+      ...(cursorPagination ? ["cursor", "direction"] : []),
+    ],
+  };
+
+  return {
+    fields,
+    parsers,
+    load,
+    getActiveFilters(values: Readonly<Record<string, unknown>>) {
+      return Object.entries(fields).some(([key, field]) =>
+        isActive(field, values[key]),
+      )
+        ? activeFilters
+        : null;
+    },
+  };
 }

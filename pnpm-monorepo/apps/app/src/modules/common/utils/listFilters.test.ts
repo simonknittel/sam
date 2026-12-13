@@ -106,4 +106,32 @@ describe("list filters", () => {
         .resetsPagination,
     ).toBe(false);
   });
+
+  test("name the filters to reset only when a filter hides entries", async () => {
+    const names = [
+      "status",
+      "owner",
+      "usage",
+      "q",
+      "from",
+      "to",
+      "cursor",
+      "direction",
+    ];
+
+    expect(
+      filters.getActiveFilters(
+        await filters.load({ sort: "name-asc", q: " ", cursor: "abc" }),
+      ),
+    ).toBeNull();
+    expect(
+      filters.getActiveFilters(await filters.load({ status: "closed" })),
+    ).toEqual({ names });
+    expect(
+      filters.getActiveFilters(await filters.load({ usage: "wiki" })),
+    ).toEqual({ names });
+    expect(
+      filters.getActiveFilters(await filters.load({ to: "2026-12-13" })),
+    ).toEqual({ names });
+  });
 });

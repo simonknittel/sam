@@ -11,6 +11,8 @@ interface Props {
   readonly className?: string;
   readonly id?: string;
   readonly heading?: ReactNode;
+  /** Names the section by its heading */
+  readonly headingId?: string;
   readonly subheading?: ReactNode;
   readonly cta?: ReactNode;
   readonly children: ReactNode;
@@ -23,6 +25,7 @@ export const Tile = ({
   id,
   cta,
   heading,
+  headingId,
   subheading,
   children,
   childrenClassName,
@@ -31,6 +34,7 @@ export const Tile = ({
   return (
     <section
       id={id}
+      aria-labelledby={heading ? headingId : undefined}
       className={clsx(
         "corners-primary",
         {
@@ -59,6 +63,7 @@ export const Tile = ({
           <div className="flex-1 p-4">
             {heading && (
               <h2
+                id={headingId}
                 className={clsx("font-mono text-lg font-bold uppercase", {
                   "text-red-500": variant === TileVariant.Danger,
                   "text-me": variant === TileVariant.Me,
