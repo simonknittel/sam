@@ -33,7 +33,7 @@ test("an entry is booked on a citizen, shows on their tab and is deleted again",
 
   await signIn(keeper.user);
   await page.goto("/app/penalty-points");
-  await expect(page.getByText("Keine Strafpunkte gefunden.")).toBeVisible();
+  await expect(page.getByText("Keine Strafpunkte vorhanden.")).toBeVisible();
 
   const createDialog = modal(page, "Neue Strafpunkte");
   await clickUntilVisible(
@@ -103,7 +103,7 @@ test("an entry is booked on a citizen, shows on their tab and is deleted again",
     })
     .toEqual({ deleted: true, deletedById: keeper.entity.id });
 
-  await expect(page.getByText("Keine Strafpunkte gefunden.")).toBeVisible();
+  await expect(page.getByText("Keine Strafpunkte vorhanden.")).toBeVisible();
 
   await page.goto("/app/penalty-points?status=deleted");
   await expect(
@@ -155,7 +155,7 @@ test("deleting an entry that a different tab deleted shows the error and the cur
   await deleteDialog.getByRole("button", { name: "Löschen" }).click();
 
   await expect(page.getByText(RESOURCE_NOT_FOUND_TEXT)).toBeVisible();
-  await expect(page.getByText("Keine Strafpunkte gefunden.")).toBeVisible();
+  await expect(page.getByText("Keine Strafpunkte vorhanden.")).toBeVisible();
 });
 
 test("the status filter separates the active entries from the expired ones", async ({

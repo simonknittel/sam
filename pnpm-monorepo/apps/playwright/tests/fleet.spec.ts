@@ -140,7 +140,9 @@ test("a citizen adds a ship through the picker, and my fleet and the org fleet c
 
   await signIn(owner.user);
   await page.goto("/app/fleet/my-ships");
-  await expect(page.getByText("Keine Schiffe gefunden")).toBeVisible();
+  await expect(
+    page.getByText("Du hast noch keine Schiffe eingetragen."),
+  ).toBeVisible();
 
   const addModal = modal(page, "Schiff hinzufügen");
   await clickUntilVisible(
@@ -332,7 +334,9 @@ test("a citizen deletes a ship, and the org fleet no longer counts it", async ({
   );
   await deleteDialog.getByRole("button", { name: "Löschen" }).click();
   await expect(page.getByText(DELETED_TEXT)).toBeVisible();
-  await expect(page.getByText("Keine Schiffe gefunden")).toBeVisible();
+  await expect(
+    page.getByText("Du hast noch keine Schiffe eingetragen."),
+  ).toBeVisible();
   await expect
     .poll(
       async () =>

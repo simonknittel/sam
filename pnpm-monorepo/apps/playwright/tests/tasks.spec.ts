@@ -840,7 +840,7 @@ test("a citizen takes a task on, gives it up, and a manager cancels and deletes 
   await expect(page).toHaveURL(new RegExp(`/app/tasks/${task.id}$`));
 
   await page.goto("/app/tasks?status=closed");
-  await expect(page.getByText("Keine Tasks gefunden")).toBeVisible();
+  await expect(page.getByText("Keine Tasks für diese Filter.")).toBeVisible();
 
   await expectAuditEvents(prisma, [
     "TASK_SELF_ASSIGNMENT_CREATED",

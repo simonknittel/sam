@@ -16,7 +16,8 @@ import { expect, test } from "../fixtures/test";
 const SENDER_PERMISSIONS = ["manualNotification;manage", "citizen;read"];
 
 const MANUAL_NOTIFICATIONS_PAGE = "/app/manual-notifications";
-const EMPTY_TEXT = "Keine Benachrichtigungen gefunden.";
+const EMPTY_TEXT = "Es wurden bisher keine Benachrichtigungen gesendet.";
+const FILTERED_EMPTY_TEXT = "Keine Benachrichtigungen für diese Filter.";
 const SENT_TEXT = "Die Benachrichtigung wurde gesendet.";
 /** The text of `ManualNotificationErrorMessage.NoReceivers` */
 const NO_RECEIVERS_TEXT = "Wähle mindestens einen Citizen oder eine Rolle aus.";
@@ -241,7 +242,13 @@ test("the search filter narrows the list to the matching title or text", async (
   await expect(maintenanceRow).toHaveCount(0);
 
   await page.goto(`${MANUAL_NOTIFICATIONS_PAGE}?search=Nichts`);
-  await expect(page.getByText(EMPTY_TEXT)).toBeVisible();
+  await expect(page.getByText(FILTERED_EMPTY_TEXT)).toBeVisible();
+
+  await page.getByRole("link", { name: "Filter zurücksetzen" }).click();
+  await expect(page).not.toHaveURL(/search=/);
+  await expect(maintenanceRow).toBeVisible();
+  await expect(exerciseRow).toBeVisible();
+  await expect(page.getByLabel("Titel oder Text")).toHaveValue("");
 });
 
 test("the create menu offers no notification without manualNotification;manage", async ({
