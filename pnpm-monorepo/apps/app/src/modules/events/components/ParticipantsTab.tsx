@@ -90,7 +90,7 @@ export const ParticipantsTab = async ({
                 /* The heading and a label are wider than the column */
                 showsButtonLabel={false}
                 heading="Organisator übertragen"
-                description="Der ausgewählte Citizen wird Organisator dieses Events. Die anderen Manager bleiben unverändert. Bist du selbst kein Manager, kannst du das Event danach nicht mehr verwalten."
+                description="Der ausgewählte Citizen wird Organisator dieses Events. Die anderen Manager bleiben unverändert."
               />
             ) : null
           }
