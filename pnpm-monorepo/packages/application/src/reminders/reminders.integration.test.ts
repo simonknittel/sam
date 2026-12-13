@@ -10,7 +10,10 @@ import {
   createTestApplicationContext,
   TEST_NOW,
 } from "../../test/applicationContext.js";
-import { createCitizenWithPermissions } from "../../test/citizensWithPermissions.js";
+import {
+  CLEARED_USER,
+  createCitizenWithPermissions,
+} from "../../test/citizensWithPermissions.js";
 import { truncateAllTables } from "../../test/database.js";
 import { eventStartingReminder } from "../events/eventStartingReminder.js";
 import { sendDueFleetUpdateReminder } from "../fleet/sendDueFleetUpdateReminder.js";
@@ -236,6 +239,7 @@ test("the backfill of the migration marks a fleet update reminder only after the
   const fiveMonthsAgo = new Date(Date.now() - 150 * MILLISECONDS_PER_DAY);
   const createCitizen = (handle: string) =>
     createCitizenWithPermissions(handle, ["login;manage", "ship;manage"], [], {
+      ...CLEARED_USER,
       welcomedAt: fiveMonthsAgo,
     });
   const reminded = await createCitizen("reminded");

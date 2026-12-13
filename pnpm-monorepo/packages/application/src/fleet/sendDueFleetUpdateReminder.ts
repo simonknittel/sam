@@ -2,6 +2,7 @@ import {
   FLEET_UPDATE_REMINDER_UNCHANGED_MONTHS,
   NotificationKind,
 } from "@sam-monorepo/domain";
+import { findClearedCitizens } from "../auth/clearedCitizens.js";
 import type { ApplicationContext } from "../context.js";
 import { findFleetUpdateReminderRecipient } from "../notifications/recipients/fleetUpdateReminder.js";
 import { ReminderKey, sendReminders } from "../reminders/reminders.js";
@@ -47,9 +48,8 @@ const findLastFleetChange = async (
  * The citizen gets one reminder for each last change (the occurrence of the
  * sent reminder): the next reminder comes only after a new change and the
  * same time again. The app calls it on the first visit of the day of the
- * citizen, thus it has no catch-up time. A failed trigger deletes the sent
- * reminder, thus the next visit tries again. For this, the trigger of the
- * context must throw the failure: the app does not defer the send here.
+ * citizen, thus it has no catch-up time. The trigger of the context must
+ * throw a failure, thus the next visit tries again (see `sendReminders()`).
  */
 export const sendDueFleetUpdateReminder = (
   context: ApplicationContext,
@@ -78,13 +78,15 @@ export const sendDueFleetUpdateReminder = (
     });
     if (sentReminder) return;
 
-    // The router does this check too. Here a citizen who cannot get the
-    // reminder gets no sent reminder, thus the citizen gets the reminder after
-    // a change of the permissions.
-    const recipient = await findFleetUpdateReminderRecipient(context, {
-      citizenId: input.citizenId,
-    });
-    if (!recipient) return;
+    // The same checks as the router: the recipient rule and the clearance of
+    // the delivery. A citizen who cannot get the reminder gets no sent
+    // reminder, thus the citizen gets the reminder after a change of the
+    // permissions.
+    const [recipient, clearedCitizens] = await Promise.all([
+      findFleetUpdateReminderRecipient(context, { citizenId: input.citizenId }),
+      findClearedCitizens(context, { id: input.citizenId }),
+    ]);
+    if (!recipient || !clearedCitizens.has(input.citizenId)) return;
 
     await sendReminders(context, ReminderKey.FleetUpdate, [
       {

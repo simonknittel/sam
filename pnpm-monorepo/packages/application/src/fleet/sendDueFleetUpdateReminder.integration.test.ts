@@ -2,7 +2,10 @@ import { prisma } from "@sam-monorepo/database";
 import { NotificationKind } from "@sam-monorepo/domain";
 import { beforeEach, expect, test } from "vitest";
 import { createTestApplicationContext } from "../../test/applicationContext.js";
-import { createCitizenWithPermissions } from "../../test/citizensWithPermissions.js";
+import {
+  CLEARED_USER,
+  createCitizenWithPermissions,
+} from "../../test/citizensWithPermissions.js";
 import { truncateAllTables } from "../../test/database.js";
 import { ReminderKey } from "../reminders/reminders.js";
 import { sendDueFleetUpdateReminder } from "./sendDueFleetUpdateReminder.js";
@@ -16,6 +19,7 @@ let variantId: string;
 
 const createShipOwner = (handle: string, welcomedAt: Date) =>
   createCitizenWithPermissions(handle, ["login;manage", "ship;manage"], [], {
+    ...CLEARED_USER,
     welcomedAt,
   });
 
@@ -105,6 +109,20 @@ test("the next visit sends a reminder whose trigger failed", async () => {
 
   expect(await sendReminder(citizen.id)).toHaveLength(1);
   expect(await prisma.sentReminder.count()).toBe(1);
+});
+
+test("a citizen who cannot get the reminder gets no sent reminder", async () => {
+  // Without a confirmed email, the citizen does not pass the clearance
+  const citizen = await createCitizenWithPermissions(
+    "owner",
+    ["login;manage", "ship;manage"],
+    [],
+    { welcomedAt: SIX_MONTHS_AGO },
+  );
+  await createShip(citizen.id, FIVE_MONTHS_AGO);
+
+  expect(await sendReminder(citizen.id)).toEqual([]);
+  expect(await prisma.sentReminder.count()).toBe(0);
 });
 
 test("the time of a citizen without ships starts with the first login", async () => {

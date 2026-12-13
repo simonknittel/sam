@@ -160,8 +160,7 @@ export const getApplicationContext = () =>
 /**
  * Only for work that already runs after the response (`after()`): the
  * notification trigger waits for the send and throws a failure, thus the use
- * case knows about it. `sendDueFleetUpdateReminder()` then deletes its sent
- * reminder, and the next visit tries again.
+ * case knows about it (for example `sendDueFleetUpdateReminder()`).
  */
 export const getAfterResponseApplicationContext = () =>
   (afterResponseContext ??= {
