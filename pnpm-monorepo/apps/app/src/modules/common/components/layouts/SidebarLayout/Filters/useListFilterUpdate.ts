@@ -43,9 +43,9 @@ export const useListFilterUpdate = (filter: ListFilterField) => {
  * Like the loader of the list: a value of the URL that is not a choice gives
  * the default
  */
-export const parseChoice = (
-  filter: ChoiceFilterField,
-  choices: readonly FilterChoice[],
+export const parseChoice = <Value extends string>(
+  filter: ChoiceFilterField<Value>,
+  choices: readonly FilterChoice<Value>[],
 ) =>
   parseAsStringLiteral(choices.map((choice) => choice.value)).withDefault(
     filter.defaultValue,

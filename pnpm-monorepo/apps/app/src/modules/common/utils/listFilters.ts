@@ -76,7 +76,9 @@ export type ListFilterField<Input extends ListFilterInput = ListFilterInput> =
     readonly resetsPagination: boolean;
   };
 
-export type ChoiceFilterField = ListFilterField<ChoiceFilterInput>;
+export type ChoiceFilterField<Value extends string = string> = ListFilterField<
+  ChoiceFilterInput<Value>
+>;
 export type MultiChoiceFilterField = ListFilterField<MultiChoiceFilterInput>;
 export type TextFilterField = ListFilterField<TextFilterInput>;
 export type DateRangeFilterField = ListFilterField<DateRangeFilterInput>;
