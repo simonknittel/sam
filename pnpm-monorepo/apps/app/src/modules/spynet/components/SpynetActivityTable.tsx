@@ -5,12 +5,11 @@ import {
   type ActivitySource,
 } from "@/modules/activity/utils/activityEntry";
 import {
-  activityFilterParsers,
+  activityListFilters,
   getActivityFilters,
   hasActiveActivityFilters,
   type ActivityFilters,
-} from "@/modules/activity/utils/activityFilterParams";
-import { createCursorPaginationLoader } from "@/modules/common/CursorPagination/createCursorPaginationLoader";
+} from "@/modules/activity/utils/activityListFilters";
 import {
   createOrganizationCreatedSource,
   createOrganizationMembershipSource,
@@ -24,8 +23,6 @@ import {
 import { RoleActivitySourceKey } from "@/modules/roles/activity/roleActivityTypes";
 import { paginateMergedSources } from "@sam-monorepo/domain";
 import type { SearchParams } from "nuqs/server";
-
-const loadSearchParams = createCursorPaginationLoader(activityFilterParsers);
 
 /**
  * Only the sources the type filter asks for are queried at all — filtering to
@@ -72,7 +69,7 @@ export const SpynetActivityTable = async ({
   className,
   searchParams,
 }: Props) => {
-  const searchParameters = await loadSearchParams(searchParams);
+  const searchParameters = await activityListFilters.load(searchParams);
   const filters = getActivityFilters(searchParameters);
 
   const { entries, nextCursor, prevCursor } = await paginateMergedSources({

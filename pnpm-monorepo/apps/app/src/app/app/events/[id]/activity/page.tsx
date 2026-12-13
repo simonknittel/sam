@@ -1,8 +1,9 @@
+import { ActivityFiltersSidebar } from "@/modules/activity/components/ActivityFiltersSidebar";
 import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { SidebarLayout } from "@/modules/common/components/layouts/SidebarLayout";
 import { SuspenseWithErrorBoundaryTile } from "@/modules/common/components/SuspenseWithErrorBoundaryTile";
 import { generateMetadataWithTryCatch } from "@/modules/common/utils/generateMetadataWithTryCatch";
-import { EventActivityFilters } from "@/modules/events/components/EventActivityFilters";
+import { EVENT_ACTIVITY_TYPE_CHOICES } from "@/modules/events/activity/eventActivityTypes";
 import { EventActivityTable } from "@/modules/events/components/EventActivityTable";
 import { getEventActivityActors } from "@/modules/events/queries/getEventActivityActors";
 import { getEventById } from "@/modules/events/queries/getEventById";
@@ -35,7 +36,14 @@ export default async function Page({
   const actors = await getEventActivityActors(event.id);
 
   return (
-    <SidebarLayout sidebar={<EventActivityFilters actors={actors} />}>
+    <SidebarLayout
+      sidebar={
+        <ActivityFiltersSidebar
+          typeChoices={EVENT_ACTIVITY_TYPE_CHOICES}
+          actors={actors}
+        />
+      }
+    >
       <SuspenseWithErrorBoundaryTile>
         <EventActivityTable event={event} searchParams={searchParams} />
       </SuspenseWithErrorBoundaryTile>

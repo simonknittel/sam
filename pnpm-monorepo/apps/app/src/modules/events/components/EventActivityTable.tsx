@@ -5,11 +5,10 @@ import {
   type ActivitySource,
 } from "@/modules/activity/utils/activityEntry";
 import {
-  activityFilterParsers,
+  activityListFilters,
   getActivityFilters,
   hasActiveActivityFilters,
-} from "@/modules/activity/utils/activityFilterParams";
-import { createCursorPaginationLoader } from "@/modules/common/CursorPagination/createCursorPaginationLoader";
+} from "@/modules/activity/utils/activityListFilters";
 import type { EventDetails } from "@sam-monorepo/application";
 import { EventActivityType } from "@sam-monorepo/database/client";
 import { paginateMergedSources } from "@sam-monorepo/domain";
@@ -19,8 +18,6 @@ import {
   createEventScheduleSource,
 } from "../activity/eventActivitySources";
 import { EventActivitySourceKey } from "../activity/eventActivityTypes";
-
-const loadSearchParams = createCursorPaginationLoader(activityFilterParsers);
 
 interface Props {
   readonly className?: string;
@@ -33,7 +30,7 @@ export const EventActivityTable = async ({
   event,
   searchParams,
 }: Props) => {
-  const searchParameters = await loadSearchParams(searchParams);
+  const searchParameters = await activityListFilters.load(searchParams);
   const filters = getActivityFilters(searchParameters);
 
   const selectsStoredTypes =

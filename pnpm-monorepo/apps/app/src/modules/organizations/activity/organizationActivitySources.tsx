@@ -1,5 +1,5 @@
 import type { ActivitySource } from "@/modules/activity/utils/activityEntry";
-import type { ActivityFilters } from "@/modules/activity/utils/activityFilterParams";
+import type { ActivityFilters } from "@/modules/activity/utils/activityListFilters";
 import { getApplicationContext, getRequestActor } from "@/modules/application";
 import { CitizenAvatarSize } from "@/modules/common/components/CitizenAvatarSize";
 import { CitizenLink } from "@/modules/common/components/CitizenLink";

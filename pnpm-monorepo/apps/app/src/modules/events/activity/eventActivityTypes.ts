@@ -1,3 +1,4 @@
+import type { FilterChoice } from "@/modules/common/utils/listFilters";
 import { EventActivityType } from "@sam-monorepo/database/client";
 
 export enum EventActivitySourceKey {
@@ -41,3 +42,11 @@ export const EVENT_ACTIVITY_TYPE_LABELS: Record<EventActivityType, string> = {
 };
 
 export const EVENT_SCHEDULE_TYPE_LABEL = "Beginn/Ende";
+
+export const EVENT_ACTIVITY_TYPE_CHOICES: readonly FilterChoice[] = [
+  ...Object.entries(EVENT_ACTIVITY_TYPE_LABELS).map(([value, label]) => ({
+    value,
+    label,
+  })),
+  { value: EventActivitySourceKey.Schedule, label: EVENT_SCHEDULE_TYPE_LABEL },
+];
