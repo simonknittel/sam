@@ -12,7 +12,12 @@ model Flow {
   /// explicitly by the create, duplicate, restore and reorder actions.
   position Int        @default(0)
 
-  roleAccess FlowRoleAccess[]
+  /// Replaced by `accessGrants`. The contract migration of the access grants
+  /// drops it, because the deployables of the previous release read it.
+  roleAccess   FlowRoleAccess[]
+  /// The role grants of the levels View and Edit (see `FLOW_ACCESS` of the
+  /// domain package)
+  accessGrants AccessGrant[]
 
   createdAt   DateTime  @default(now()) @db.Timestamptz(3)
   createdById String?

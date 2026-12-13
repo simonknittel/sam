@@ -28,14 +28,15 @@ enum AccessGrantGranteeKind {
 }
 
 /// A grant of the access system of event templates, wiki pages (the global
-/// wiki and the briefings), events and tasks: a grantee gets a level on one
-/// item. The rules are in `packages/domain/src/access/`. The use cases
-/// replace the grants of an item, thus a grant has no update columns.
+/// wiki and the briefings), events, tasks and career flows: a grantee gets a
+/// level on one item. The rules are in `packages/domain/src/access/`. The use
+/// cases replace the grants of an item, thus a grant has no update columns.
 ///
 /// The owner of an item is its grant of the level `owner`. Only the use cases
 /// that create an item and the transfer of the owner write it; the changes of
 /// the other grants keep it. A wiki page without an owner grant inherits the
-/// owner of its parent page. The briefing pages have no owner.
+/// owner of its parent page. The briefing pages and the career flows have no
+/// owner.
 ///
 /// Each item kind has its own nullable column with a foreign key, like
 /// `ReadMarker`. The briefing pages share `wikiPageId` with the pages of the
@@ -67,9 +68,15 @@ enum AccessGrantGranteeKind {
 ///   grantee, the index also makes the owner grant the only citizen grant of
 ///   the owner on the item.
 ///
+/// The migration career_flow_access_grants adds `flowId` to
+/// `AccessGrant_item_check` and the unique index
+/// `AccessGrant_flowId_grantee_key`. A career flow has no owner, thus it has
+/// no owner index.
+///
 /// To add an item kind: add a nullable column with its relation named
 /// `accessGrants`, extend `AccessGrant_item_check` and add a unique index of
-/// each form in a new migration.
+/// each form in a new migration (the owner index only for a kind with an
+/// owner).
 model AccessGrant {
   id String @id @default(cuid(2))
 
@@ -81,6 +88,8 @@ model AccessGrant {
   event           Event?         @relation(fields: [eventId], references: [id], onDelete: Cascade)
   taskId          String?
   task            Task?          @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  flowId          String?
+  flow            Flow?          @relation(fields: [flowId], references: [id], onDelete: Cascade)
 
   granteeKind       AccessGrantGranteeKind
   /// Only for the grantee kind "citizen". The deletion of the citizen deletes
