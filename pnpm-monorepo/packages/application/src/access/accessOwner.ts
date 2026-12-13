@@ -85,16 +85,14 @@ export const toAccessOwnerGrantCreateData = (
  * The owner has full access, thus a new owner keeps no own citizen grant on
  * the item (see `removeOwnerGrants()`). On the kinds with one grant for each
  * grantee, the unique index also refuses the owner grant beside such a
- * grant. Call it in the transaction of the owner write.
- *
- * @returns Whether a grant was removed
+ * grant.
  */
-export const deleteOwnerGrants = async (
+const deleteOwnerGrants = async (
   transaction: Prisma.TransactionClient,
   item: AccessGrantItem,
   ownerId: string,
-): Promise<boolean> => {
-  const { count } = await transaction.accessGrant.deleteMany({
+) => {
+  await transaction.accessGrant.deleteMany({
     where: {
       ...buildAccessGrantItemWhere(item),
       ...ACCESS_GRANTS_WITHOUT_OWNER_WHERE,
@@ -102,8 +100,6 @@ export const deleteOwnerGrants = async (
       granteeCitizenId: ownerId,
     },
   });
-
-  return count > 0;
 };
 
 export interface AccessOwnerChange {
@@ -119,14 +115,13 @@ export interface AccessOwnerChange {
  * owner. Call it in the transaction that locked the item. The citizen grants
  * of the new owner go first (see `deleteOwnerGrants()`).
  *
- * @returns Whether a citizen grant of the new owner was removed
  * @throws ConflictError when the owner is no longer the previous owner
  */
 export const writeAccessOwnerInTransaction = async (
   transaction: Prisma.TransactionClient,
   item: AccessGrantItem,
   { previousOwnerId, ownerId, createdById }: AccessOwnerChange,
-): Promise<boolean> => {
+): Promise<void> => {
   requireAccessOwnerKind(item.kind);
   const ownerGrantWhere = {
     ...buildAccessGrantItemWhere(item),
@@ -143,14 +138,12 @@ export const writeAccessOwnerInTransaction = async (
         ).count === 0;
   if (isOwnerChanged) throw new ConflictError(AccessErrorMessage.OwnerChanged);
 
-  const removedGrants =
-    ownerId !== null && (await deleteOwnerGrants(transaction, item, ownerId));
-  if (ownerId !== null)
+  if (ownerId !== null) {
+    await deleteOwnerGrants(transaction, item, ownerId);
     await transaction.accessGrant.create({
       data: toAccessOwnerGrantCreateData(item, ownerId, createdById),
       select: { id: true },
     });
+  }
   await writeLegacyOwner(transaction, item, ownerId);
-
-  return removedGrants;
 };
