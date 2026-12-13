@@ -4,6 +4,7 @@ import { ActionErrorNote } from "@/modules/actions/components/ActionErrorNote";
 import { useAction } from "@/modules/actions/utils/useAction";
 import { useAuthentication } from "@/modules/auth/hooks/useAuthentication";
 import { CitizenInput } from "@/modules/citizen/components/CitizenInput";
+import { useCanChooseCitizens } from "@/modules/citizen/hooks/useCanChooseCitizens";
 import { Button2, Button2Variant } from "@/modules/common/components/Button2";
 import { DateTimeInput } from "@/modules/common/components/form/DateTimeInput";
 import { NumberInput } from "@/modules/common/components/form/NumberInput";
@@ -15,6 +16,7 @@ import { ItemPickerMode } from "@/modules/common/components/ItemPicker/ItemPicke
 import { Link } from "@/modules/common/components/Link";
 import { SubmitButton } from "@/modules/common/components/SubmitButton";
 import { RolePicker } from "@/modules/roles/components/RolePicker/RolePicker";
+import { useRolesContext } from "@/modules/roles/components/RolesContext";
 import { createTask } from "@/modules/tasks/actions/createTask";
 import { TaskRewardType, TaskVisibility } from "@sam-monorepo/database/browser";
 import {
@@ -43,8 +45,8 @@ interface Props {
 export const CreateTaskForm = ({ className, onSuccess }: Props) => {
   const authentication = useAuthentication();
   if (!authentication) throw new Error("Forbidden");
-  /** The citizen picker reads all citizens, which needs `citizen;read` */
-  const canChooseCitizens = authentication.authorize("citizen", "read");
+  const canChooseCitizens = useCanChooseCitizens();
+  const canChooseRoles = useRolesContext().roles.length > 0;
   const showPersonalizedAndGroup = authentication.authorize("task", "create", [
     {
       key: "taskVisibility",
@@ -361,24 +363,28 @@ export const CreateTaskForm = ({ className, onSuccess }: Props) => {
           labelClassName="mt-4"
         />
 
-        <fieldset className="mt-4">
-          <legend className="mb-1">Manager</legend>
-          <p className="text-xs text-gray-400">
-            optional. Manager können den Task wie du bearbeiten, Erfüllungen
-            bestätigen und ihn abbrechen.
-          </p>
+        {(canChooseRoles || canChooseCitizens) && (
+          <fieldset className="mt-4">
+            <legend className="mb-1">Manager</legend>
+            <p className="text-xs text-gray-400">
+              optional. Manager können den Task wie du bearbeiten, Erfüllungen
+              bestätigen und ihn abbrechen.
+            </p>
 
-          <RolePicker
-            mode={ItemPickerMode.Multiple}
-            name="managerRoleId[]"
-            label="Rollen"
-            className="mt-2"
-          />
+            {canChooseRoles && (
+              <RolePicker
+                mode={ItemPickerMode.Multiple}
+                name="managerRoleId[]"
+                label="Rollen"
+                className="mt-2"
+              />
+            )}
 
-          {canChooseCitizens && (
-            <CitizenInput name="managerCitizenId" multiple className="mt-2" />
-          )}
-        </fieldset>
+            {canChooseCitizens && (
+              <CitizenInput name="managerCitizenId" multiple className="mt-2" />
+            )}
+          </fieldset>
+        )}
 
         <SubmitButton icon={<FaSave />} className="mt-4 ml-auto">
           Speichern

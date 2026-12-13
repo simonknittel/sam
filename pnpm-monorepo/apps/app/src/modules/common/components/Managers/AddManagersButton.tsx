@@ -2,9 +2,10 @@
 
 import type { ActionResponse } from "@/modules/actions/utils/createAction";
 import { runAction } from "@/modules/actions/utils/runAction";
-import { useAuthentication } from "@/modules/auth/hooks/useAuthentication";
 import { CitizenInput } from "@/modules/citizen/components/CitizenInput";
+import { useCanChooseCitizens } from "@/modules/citizen/hooks/useCanChooseCitizens";
 import { RolePicker } from "@/modules/roles/components/RolePicker/RolePicker";
+import { useRolesContext } from "@/modules/roles/components/RolesContext";
 import { useState } from "react";
 import { FaPlus, FaSave } from "react-icons/fa";
 import { Button2, Button2Variant } from "../Button2";
@@ -19,13 +20,16 @@ interface Props {
   readonly itemId: string;
 }
 
-/** The managers of an event or a task: roles and citizens */
+/**
+ * The managers of an event or a task: roles and citizens. Hidden when the
+ * user can choose neither.
+ */
 export const AddManagersButton = ({ className, action, itemId }: Props) => {
   const [isOpen, setIsOpen] = useState(false);
-  const authentication = useAuthentication();
-  /** The citizen picker reads all citizens, which needs `citizen;read` */
-  const canChooseCitizens =
-    authentication !== false && authentication.authorize("citizen", "read");
+  const canChooseCitizens = useCanChooseCitizens();
+  const canChooseRoles = useRolesContext().roles.length > 0;
+
+  if (!canChooseRoles && !canChooseCitizens) return null;
 
   const formAction = async (formData: FormData) => {
     if (await runAction(action, formData)) setIsOpen(false);
@@ -52,15 +56,18 @@ export const AddManagersButton = ({ className, action, itemId }: Props) => {
         <form action={formAction}>
           <input type="hidden" name="itemId" value={itemId} />
 
-          <RolePicker
-            mode={ItemPickerMode.Multiple}
-            name="managerRoleId[]"
-            label="Rollen"
-            helpText="Alle Mitglieder dieser Rollen werden Manager, auch spätere."
-          />
+          {canChooseRoles && (
+            <RolePicker
+              mode={ItemPickerMode.Multiple}
+              name="managerRoleId[]"
+              label="Rollen"
+              helpText="Alle Mitglieder dieser Rollen werden Manager, auch alle, die später dazukommen."
+              className="mb-4"
+            />
+          )}
 
           {canChooseCitizens && (
-            <CitizenInput name="managerCitizenId" multiple className="mt-4" />
+            <CitizenInput name="managerCitizenId" multiple />
           )}
 
           <div className="mt-4 flex flex-col gap-2">
