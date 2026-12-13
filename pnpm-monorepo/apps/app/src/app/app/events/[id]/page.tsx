@@ -47,7 +47,7 @@ export default async function Page({
         />
       )}
 
-      <OverviewTab event={event} searchParams={searchParams} />
+      <OverviewTab event={event} />
     </SuspenseWithErrorBoundaryTile>
   );
 }
