@@ -45,7 +45,7 @@ export const FlowRow = ({ flow, isSortable }: Props) => {
       {isSortable && (
         <td>
           <DragHandle
-            label={`${flow.name} verschieben`}
+            label={`"${flow.name}" verschieben`}
             className="size-8"
             {...attributes}
             {...listeners}

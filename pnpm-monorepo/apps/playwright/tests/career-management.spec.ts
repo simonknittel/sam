@@ -361,7 +361,7 @@ test("duplicating copies the diagram but grants nobody access", async ({
 });
 
 const flowHandle = (page: Page, name: string) =>
-  page.getByRole("button", { name: `${name} verschieben` });
+  page.getByRole("button", { name: `"${name}" verschieben` });
 
 const flowRows = (page: Page) =>
   page
