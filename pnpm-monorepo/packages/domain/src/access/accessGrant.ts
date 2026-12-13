@@ -84,6 +84,25 @@ export const toRoleAccessGrants = (
     })),
   );
 
+/** A role grant as the role id and the level */
+export interface RoleAccessGrant {
+  readonly roleId: string;
+  readonly level: AccessLevel;
+}
+
+/**
+ * The role grants among the grants, for the editors that show only the
+ * roles. The grants of the other grantees stay out.
+ */
+export const getRoleAccessGrants = (
+  grants: readonly AccessGrant[],
+): RoleAccessGrant[] =>
+  grants.flatMap(({ grantee, level }) =>
+    grantee.kind === AccessGranteeKind.Role
+      ? [{ roleId: grantee.roleId, level }]
+      : [],
+  );
+
 /** One grant of the level for each citizen */
 export const toCitizenAccessGrants = (
   citizenIds: readonly string[],

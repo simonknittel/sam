@@ -7,8 +7,7 @@ import { EventTemplateRoleAccessEditor } from "@/modules/event-templates/compone
 import { getEventTemplateById } from "@/modules/event-templates/queries/getEventTemplateById";
 import { getEventTemplateSharingTiles } from "@/modules/event-templates/utils/getEventTemplateSharingTiles";
 import { getVisibleRoles } from "@/modules/roles/utils/getRoles";
-import { getEventTemplateRoleShares } from "@sam-monorepo/application";
-import { AppId } from "@sam-monorepo/domain";
+import { AppId, getRoleAccessGrants } from "@sam-monorepo/domain";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
@@ -74,7 +73,7 @@ const EventTemplateSharing = async ({ templateId }: Props) => {
 
               <EventTemplateRoleAccessEditor
                 templateId={template.id}
-                roleShares={getEventTemplateRoleShares(context.grants)}
+                roleShares={getRoleAccessGrants(context.grants)}
                 selectableRoles={visibleRoles.map((role) => ({
                   id: role.id,
                   name: role.name,

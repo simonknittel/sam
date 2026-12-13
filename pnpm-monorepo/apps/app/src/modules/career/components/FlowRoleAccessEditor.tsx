@@ -7,8 +7,7 @@ import { Select } from "@/modules/common/components/form/Select";
 import { ItemPickerMode } from "@/modules/common/components/ItemPicker/ItemPickerMode";
 import { RolePicker } from "@/modules/roles/components/RolePicker/RolePicker";
 import { SingleRoleBadge } from "@/modules/roles/components/SingleRoleBadge";
-import type { FlowRoleGrant } from "@sam-monorepo/application";
-import { AccessLevel } from "@sam-monorepo/domain";
+import { AccessLevel, type RoleAccessGrant } from "@sam-monorepo/domain";
 import { useId, useState, useTransition, type FormEventHandler } from "react";
 import { FaSave, FaTrash } from "react-icons/fa";
 import { updateFlowRoleAccess } from "../actions/updateFlowRoleAccess";
@@ -31,7 +30,7 @@ interface Entry {
   readonly choice: AccessChoice;
 }
 
-type StoredGrants = readonly FlowRoleGrant[];
+type StoredGrants = readonly RoleAccessGrant[];
 
 /** A flow has only View and Edit grants (see `FLOW_ACCESS`) */
 const toEntries = (roleGrants: StoredGrants): Entry[] =>

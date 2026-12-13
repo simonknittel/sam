@@ -1,10 +1,12 @@
 export {
+  getRoleAccessGrants,
   isSameAccessGrants,
   mergeAccessGrants,
   toAuditAccessGrants,
   toCitizenAccessGrants,
   toRoleAccessGrants,
   type AccessGrant,
+  type RoleAccessGrant,
 } from "./access/accessGrant.js";
 export {
   AccessGranteeKind,

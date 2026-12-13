@@ -7,8 +7,7 @@ import { Select } from "@/modules/common/components/form/Select";
 import { ItemPickerMode } from "@/modules/common/components/ItemPicker/ItemPickerMode";
 import { RolePicker } from "@/modules/roles/components/RolePicker/RolePicker";
 import { SingleRoleBadge } from "@/modules/roles/components/SingleRoleBadge";
-import type { EventTemplateRoleShare } from "@sam-monorepo/application";
-import { AccessLevel } from "@sam-monorepo/domain";
+import { AccessLevel, type RoleAccessGrant } from "@sam-monorepo/domain";
 import { useId, useState, useTransition, type FormEventHandler } from "react";
 import { FaSave, FaTrash } from "react-icons/fa";
 import { updateEventTemplateRoleAccess } from "../actions/updateEventTemplateRoleAccess";
@@ -57,7 +56,7 @@ interface Entry {
   readonly choice: AccessChoice;
 }
 
-type StoredShares = readonly EventTemplateRoleShare[];
+type StoredShares = readonly RoleAccessGrant[];
 
 const toEntries = (roleShares: StoredShares): Entry[] =>
   roleShares.map((share) => ({

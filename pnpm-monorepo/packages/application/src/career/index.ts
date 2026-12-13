@@ -31,9 +31,7 @@ export {
   FlowStatus,
   findManageableFlow,
   findManageableFlows,
-  getFlowRoleGrants,
   type FindManageableFlowsInput,
-  type FlowRoleGrant,
   type ManageableFlowRow,
 } from "./manageableFlows.js";
 export {

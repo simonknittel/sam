@@ -1,14 +1,6 @@
 import type { Prisma } from "@sam-monorepo/database/client";
-import {
-  AccessGranteeKind,
-  FLOW_NAME_MAXIMUM_LENGTH,
-  type AccessLevel,
-} from "@sam-monorepo/domain";
-import {
-  ACCESS_GRANT_SELECT,
-  toAccessGrants,
-  type AccessGrantRow,
-} from "../access/accessGrantRows.js";
+import { FLOW_NAME_MAXIMUM_LENGTH } from "@sam-monorepo/domain";
+import { ACCESS_GRANT_SELECT } from "../access/accessGrantRows.js";
 import { requirePermission, type Actor } from "../actor.js";
 import { CITIZEN_REFERENCE_SELECT } from "../citizenReference.js";
 import type { ApplicationContext } from "../context.js";
@@ -38,21 +30,6 @@ const MANAGEABLE_FLOW_SELECT = {
 export type ManageableFlowRow = Prisma.FlowGetPayload<{
   select: typeof MANAGEABLE_FLOW_SELECT;
 }>;
-
-export interface FlowRoleGrant {
-  readonly roleId: string;
-  readonly level: AccessLevel;
-}
-
-/** The grants of a flow for its access editor: a flow has only role grants */
-export const getFlowRoleGrants = (
-  rows: readonly AccessGrantRow[],
-): FlowRoleGrant[] =>
-  toAccessGrants(rows).flatMap(({ grantee, level }) =>
-    grantee.kind === AccessGranteeKind.Role
-      ? [{ roleId: grantee.roleId, level }]
-      : [],
-  );
 
 /**
  * A longer search text matches no name and no slug, thus the helper cuts the

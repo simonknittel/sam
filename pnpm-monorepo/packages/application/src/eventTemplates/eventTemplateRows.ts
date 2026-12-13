@@ -4,8 +4,6 @@ import type {
   Prisma,
 } from "@sam-monorepo/database/client";
 import {
-  AccessGranteeKind,
-  AccessLevel,
   ACTIVE_CITIZEN_WHERE,
   FavoriteSubject,
   type AccessCapabilities,
@@ -75,28 +73,6 @@ export interface EventTemplateDetailsEntry {
   readonly ownerId: string | null;
   readonly owner: CitizenReferenceRow | null;
 }
-
-/**
- * A role share of the sharing editor: a View grant reads and uses, an Edit
- * grant also edits
- */
-export interface EventTemplateRoleShare {
-  readonly roleId: string;
-  readonly level: AccessLevel;
-}
-
-/**
- * The role grants that the sharing editor shows. The editor keeps the other
- * grants (citizens, everyone), which only the tools of the access change.
- */
-export const getEventTemplateRoleShares = (
-  grants: readonly AccessGrant[],
-): EventTemplateRoleShare[] =>
-  grants.flatMap(({ grantee, level }) =>
-    grantee.kind === AccessGranteeKind.Role
-      ? [{ roleId: grantee.roleId, level }]
-      : [],
-  );
 
 export const findEventTemplateDetails = async (
   context: ApplicationContext,

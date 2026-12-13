@@ -37,7 +37,6 @@ export {
   findEventTemplateOwners,
   findEventTemplatePositionTree,
   findUsableEventTemplates,
-  getEventTemplateRoleShares,
   type EventTemplateDetails,
   type EventTemplateDetailsEntry,
   type EventTemplateListEntry,
@@ -45,7 +44,6 @@ export {
   type EventTemplateListRow,
   type EventTemplateOwner,
   type EventTemplatePosition,
-  type EventTemplateRoleShare,
   type UsableEventTemplateRow,
 } from "./eventTemplateRows.js";
 export {
