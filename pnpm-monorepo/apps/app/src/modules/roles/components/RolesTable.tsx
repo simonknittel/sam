@@ -6,44 +6,70 @@ import {
   UploadedIconSize,
 } from "@/modules/common/components/UploadedIcon";
 import {
-  sortAscWithAndNullLast,
-  sortDescAndNullLast,
-} from "@/modules/common/utils/sorting";
-import type { ManagedRoleTag } from "@sam-monorepo/application";
+  compareBy,
+  searchAndSortList,
+  SortOrder,
+  type SortComparators,
+} from "@/modules/common/utils/searchAndSortList";
+import type {
+  ManagedRoleTag,
+  RoleTableRow,
+} from "@sam-monorepo/application";
 import clsx from "clsx";
-import {
-  createLoader,
-  parseAsArrayOf,
-  parseAsString,
-  parseAsStringLiteral,
-  type SearchParams,
-} from "nuqs/server";
+import { type SearchParams } from "nuqs/server";
 import { getRolesForTable } from "../queries/getRoles";
 import { getManagedRoleTags } from "../queries/getRoleTags";
+import {
+  RoleListFilter,
+  RoleListSort,
+  roleListFilters,
+} from "../utils/roleListFilters";
 import { RoleTagBadge } from "./tags/RoleTagBadge";
 
 const COLUMNS =
   "300px minmax(200px,1fr) minmax(160px,1fr) 128px 128px 128px 80px 80px";
 
-const loadSearchParams = createLoader({
-  filter: parseAsStringLiteral([
-    "all",
-    "has-inheritance",
-    "has-level",
-    "has-citizen",
-    "no-citizen",
-  ]).withDefault("all"),
-  sort: parseAsStringLiteral([
-    "name-asc",
-    "name-desc",
-    "inherits-desc",
-    "inherits-asc",
-    "citizen-desc",
-    "citizen-asc",
-  ]).withDefault("name-asc"),
-  q: parseAsString,
-  tags: parseAsArrayOf(parseAsString),
-});
+const getName = (role: RoleTableRow) => role.name;
+const getInheritanceCount = (role: RoleTableRow) => role.inheritanceCount;
+const getCitizenCount = (role: RoleTableRow) => role.citizenCount;
+
+const COMPARATORS: SortComparators<RoleTableRow, RoleListSort> = {
+  [RoleListSort.NameAscending]: compareBy(getName, SortOrder.Ascending),
+  [RoleListSort.NameDescending]: compareBy(getName, SortOrder.Descending),
+  [RoleListSort.InheritanceCountDescending]: compareBy(
+    getInheritanceCount,
+    SortOrder.Descending,
+  ),
+  [RoleListSort.InheritanceCountAscending]: compareBy(
+    getInheritanceCount,
+    SortOrder.Ascending,
+  ),
+  [RoleListSort.CitizenCountDescending]: compareBy(
+    getCitizenCount,
+    SortOrder.Descending,
+  ),
+  [RoleListSort.CitizenCountAscending]: compareBy(
+    getCitizenCount,
+    SortOrder.Ascending,
+  ),
+};
+
+const matchesFilter = (filter: RoleListFilter, role: RoleTableRow) => {
+  switch (filter) {
+    case RoleListFilter.All:
+      return true;
+    case RoleListFilter.HasInheritance:
+      return role.inheritanceCount > 0;
+    case RoleListFilter.HasLevel:
+      return role.maxLevel != null;
+    case RoleListFilter.HasCitizen:
+      return role.citizenCount > 0;
+    case RoleListFilter.NoCitizen:
+      return role.citizenCount === 0;
+    default:
+      throw new Error(`Unknown filter: ${filter satisfies never}`);
+  }
+};
 
 interface Props {
   readonly className?: string;
@@ -51,7 +77,7 @@ interface Props {
 }
 
 export const RolesTable = async ({ className, searchParams }: Props) => {
-  const { filter, sort, q, tags } = await loadSearchParams(searchParams);
+  const { filter, sort, q, tags } = await roleListFilters.load(searchParams);
 
   const [roles, allTags] = await Promise.all([
     getRolesForTable(),
@@ -67,50 +93,15 @@ export const RolesTable = async ({ className, searchParams }: Props) => {
 
   const filterTagIds = new Set(tags);
 
-  const filteredRoles = roles.filter((role) => {
-    if (q) {
-      const searchQuery = q.toLowerCase();
-      if (!role.name.toLowerCase().includes(searchQuery)) {
-        return false;
-      }
-    }
-    if (
-      filterTagIds.size > 0 &&
-      !tagsByRoleId.get(role.id)?.some((tag) => filterTagIds.has(tag.id))
-    ) {
-      return false;
-    }
-    switch (filter) {
-      case "has-inheritance":
-        return role.inheritanceCount > 0;
-      case "has-level":
-        return role.maxLevel != null;
-      case "has-citizen":
-        return role.citizenCount > 0;
-      case "no-citizen":
-        return role.citizenCount === 0;
-      default:
-        return true;
-    }
-  });
-
-  const sortedRoles = filteredRoles.toSorted((a, b) => {
-    switch (sort) {
-      case "name-asc":
-        return sortAscWithAndNullLast(a.name, b.name);
-      case "name-desc":
-        return sortDescAndNullLast(a.name, b.name);
-      case "inherits-desc":
-        return sortDescAndNullLast(a.inheritanceCount, b.inheritanceCount);
-      case "inherits-asc":
-        return sortAscWithAndNullLast(a.inheritanceCount, b.inheritanceCount);
-      case "citizen-desc":
-        return sortDescAndNullLast(a.citizenCount, b.citizenCount);
-      case "citizen-asc":
-        return sortAscWithAndNullLast(a.citizenCount, b.citizenCount);
-      default:
-        throw new Error(`Unknown sort: ${sort satisfies never}`);
-    }
+  const sortedRoles = searchAndSortList(roles, {
+    search: { query: q, getTexts: (role) => [role.name] },
+    filter: (role) =>
+      matchesFilter(filter, role) &&
+      (filterTagIds.size === 0 ||
+        (tagsByRoleId.get(role.id) ?? []).some((tag) =>
+          filterTagIds.has(tag.id),
+        )),
+    compare: COMPARATORS[sort],
   });
 
   return (

@@ -1,29 +1,17 @@
 import { SingleSelectComboboxFilter } from "@/modules/common/components/layouts/SidebarLayout/Filters/SingleSelectComboboxFilter";
 import { TextSearchFilter } from "@/modules/common/components/layouts/SidebarLayout/Filters/TextSearchFilter";
+import { wikiReportFilters } from "../utils/wikiReportFilters";
 
 export const WikiReportsFilters = () => {
+  const { fields } = wikiReportFilters;
+
   return (
     <>
-      <TextSearchFilter label="Seite oder Melder" />
+      <TextSearchFilter filter={fields.q} />
 
-      <SingleSelectComboboxFilter
-        name="status"
-        label="Status"
-        items={[
-          { value: "open", label: "Offen" },
-          { value: "resolved", label: "Bearbeitet" },
-          { value: "all", label: "Alle" },
-        ]}
-      />
+      <SingleSelectComboboxFilter filter={fields.status} />
 
-      <SingleSelectComboboxFilter
-        name="sort"
-        label="Sortierung"
-        items={[
-          { value: "created-desc", label: "Neueste zuerst" },
-          { value: "created-asc", label: "Älteste zuerst" },
-        ]}
-      />
+      <SingleSelectComboboxFilter filter={fields.sort} />
     </>
   );
 };

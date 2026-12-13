@@ -1,29 +1,37 @@
 import { Table, TBody, THead, TRow } from "@/modules/common/components/Table";
 import { formatDate } from "@/modules/common/utils/formatDate";
+import {
+  compareBy,
+  searchAndSortList,
+  SortOrder,
+  type SortComparators,
+} from "@/modules/common/utils/searchAndSortList";
 import clsx from "clsx";
 import { forbidden } from "next/navigation";
-import {
-  createLoader,
-  parseAsString,
-  parseAsStringLiteral,
-  type SearchParams,
-} from "nuqs/server";
+import { type SearchParams } from "nuqs/server";
 import {
   getWikiContext,
   type WikiSharedContext,
   type WikiSharedContextPage,
 } from "../queries/getWikiContext";
+import { WikiTrashSort, wikiTrashFilters } from "../utils/wikiTrashFilters";
 import { WikiPageIcon } from "./WikiPageIcon";
 import { WikiTrashActions } from "./WikiTrashActions";
 
 const COLUMNS = "minmax(200px,1fr) 140px 300px";
 
-const loadSearchParams = createLoader({
-  sort: parseAsStringLiteral(["deleted-desc", "deleted-asc"]).withDefault(
-    "deleted-desc",
+const getDeletedAt = (page: WikiSharedContextPage) => page.deletedAt;
+
+const COMPARATORS: SortComparators<WikiSharedContextPage, WikiTrashSort> = {
+  [WikiTrashSort.DeletedDescending]: compareBy(
+    getDeletedAt,
+    SortOrder.Descending,
   ),
-  q: parseAsString,
-});
+  [WikiTrashSort.DeletedAscending]: compareBy(
+    getDeletedAt,
+    SortOrder.Ascending,
+  ),
+};
 
 interface Props {
   readonly className?: string;
@@ -40,7 +48,7 @@ export const WikiTrashTable = async ({
   context: givenContext,
   canRestore = true,
 }: Props) => {
-  const { sort, q } = await loadSearchParams(searchParams);
+  const { sort, q } = await wikiTrashFilters.load(searchParams);
 
   const context = givenContext ?? (await getWikiContext());
   if (!context) forbidden();
@@ -58,20 +66,9 @@ export const WikiTrashTable = async ({
     return !parent?.deletedAt;
   });
 
-  const filteredPages = trashedPages.filter((page) => {
-    if (!q) return true;
-    return page.title.toLowerCase().includes(q.toLowerCase());
-  });
-
-  const sortedPages = filteredPages.toSorted((a, b) => {
-    switch (sort) {
-      case "deleted-desc":
-        return b.deletedAt!.getTime() - a.deletedAt!.getTime();
-      case "deleted-asc":
-        return a.deletedAt!.getTime() - b.deletedAt!.getTime();
-      default:
-        throw new Error(`Unknown sort: ${sort satisfies never}`);
-    }
+  const sortedPages = searchAndSortList(trashedPages, {
+    search: { query: q, getTexts: (page) => [page.title] },
+    compare: COMPARATORS[sort],
   });
 
   return (

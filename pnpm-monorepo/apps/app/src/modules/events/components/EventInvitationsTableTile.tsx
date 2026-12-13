@@ -6,9 +6,11 @@ import {
 } from "@/modules/common/components/TableTile";
 import { formatDate } from "@/modules/common/utils/formatDate";
 import {
-  sortAscWithAndNullLast,
-  sortDescAndNullLast,
-} from "@/modules/common/utils/sorting";
+  compareBy,
+  searchAndSortList,
+  SortOrder,
+  type SortComparators,
+} from "@/modules/common/utils/searchAndSortList";
 import { getVisibleRoles } from "@/modules/roles/utils/getRoles";
 import type {
   EventDetails,
@@ -17,13 +19,10 @@ import type {
 import { EventInvitationStatus } from "@sam-monorepo/domain";
 import type { SearchParams } from "nuqs/server";
 import {
-  INVITATIONS_TABLE_ROLE_PARAM,
-  INVITATIONS_TABLE_SORT_PARAM,
-  INVITATIONS_TABLE_STATUS_PARAM,
+  invitationListFilters,
   InvitationsTableSort,
   InvitationsTableStatus,
-  loadInvitationsTableSearchParams,
-} from "../utils/invitationsTableSearchParams";
+} from "../utils/invitationListFilters";
 import { WithdrawEventInvitation } from "./WithdrawEventInvitation";
 
 const CITIZEN_COLUMN: TableColumn = {
@@ -92,27 +91,28 @@ const matchesStatus = (
   }
 };
 
-const compareInvitations = (
-  sort: InvitationsTableSort,
-  first: EventInvitationRow,
-  second: EventInvitationRow,
-) => {
-  switch (sort) {
-    case InvitationsTableSort.InvitedAtDescending:
-      return sortDescAndNullLast(first.createdAt, second.createdAt);
-    case InvitationsTableSort.InvitedAtAscending:
-      return sortAscWithAndNullLast(first.createdAt, second.createdAt);
-    case InvitationsTableSort.CitizenAscending:
-      return sortAscWithAndNullLast(
-        first.citizen.handle,
-        second.citizen.handle,
-      );
-    case InvitationsTableSort.CitizenDescending:
-      return sortDescAndNullLast(first.citizen.handle, second.citizen.handle);
-    default:
-      throw new Error(`Unknown sort: ${sort satisfies never}`);
-  }
-};
+const getInvitedAt = (invitation: EventInvitationRow) => invitation.createdAt;
+const getHandle = ({ citizen }: EventInvitationRow) => citizen.handle;
+
+const COMPARATORS: SortComparators<EventInvitationRow, InvitationsTableSort> =
+  {
+    [InvitationsTableSort.InvitedAtDescending]: compareBy(
+      getInvitedAt,
+      SortOrder.Descending,
+    ),
+    [InvitationsTableSort.InvitedAtAscending]: compareBy(
+      getInvitedAt,
+      SortOrder.Ascending,
+    ),
+    [InvitationsTableSort.CitizenAscending]: compareBy(
+      getHandle,
+      SortOrder.Ascending,
+    ),
+    [InvitationsTableSort.CitizenDescending]: compareBy(
+      getHandle,
+      SortOrder.Descending,
+    ),
+  };
 
 interface Props {
   readonly className?: string;
@@ -129,12 +129,17 @@ export const EventInvitationsTableTile = async ({
   canManageParticipants,
   searchParams,
 }: Props) => {
-  const [params, visibleRoles] = await Promise.all([
-    loadInvitationsTableSearchParams(searchParams),
+  const [
+    {
+      invitation_status: status,
+      invitation_role: role,
+      invitation_sort: sort,
+    },
+    visibleRoles,
+  ] = await Promise.all([
+    invitationListFilters.load(searchParams),
     getVisibleRoles(),
   ]);
-  const status = params[INVITATIONS_TABLE_STATUS_PARAM];
-  const sort = params[INVITATIONS_TABLE_SORT_PARAM];
 
   /**
    * Only the roles that the viewer can see match, like in the participants
@@ -143,22 +148,21 @@ export const EventInvitationsTableTile = async ({
   const visibleRoleIds = new Set(
     visibleRoles.map((visibleRole) => visibleRole.id),
   );
-  const selectedRoleIds = new Set(params[INVITATIONS_TABLE_ROLE_PARAM]);
+  const selectedRoleIds = new Set(role);
   const hasRoleFilter = selectedRoleIds.size > 0;
   const isFiltered = hasRoleFilter || status !== InvitationsTableStatus.All;
 
-  const shownInvitations = invitations
-    .filter((invitation) => matchesStatus(status, invitation))
-    .filter(
-      ({ citizen }) =>
-        !hasRoleFilter ||
-        citizen.roleAssignments.some(
+  const shownInvitations = searchAndSortList(invitations, {
+    filter: (invitation) =>
+      matchesStatus(status, invitation) &&
+      (!hasRoleFilter ||
+        invitation.citizen.roleAssignments.some(
           (assignment) =>
             visibleRoleIds.has(assignment.roleId) &&
             selectedRoleIds.has(assignment.roleId),
-        ),
-    )
-    .toSorted((first, second) => compareInvitations(sort, first, second));
+        )),
+    compare: COMPARATORS[sort],
+  });
 
   const columns = [
     CITIZEN_COLUMN,

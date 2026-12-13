@@ -4,7 +4,9 @@ import {
 } from "@/modules/common/components/TableTile";
 import { getRoles } from "@/modules/roles/queries/getRoles";
 import { getManagedRoleTags } from "@/modules/roles/queries/getRoleTags";
-import { createLoader, parseAsString, type SearchParams } from "nuqs/server";
+import { searchAndSortList } from "@/modules/common/utils/searchAndSortList";
+import { type SearchParams } from "nuqs/server";
+import { roleTagListFilters } from "../../utils/roleListFilters";
 import { CreateRoleTagButton } from "./CreateRoleTagButton";
 import { RoleTagRow } from "./RoleTagRow";
 
@@ -24,17 +26,13 @@ const COLUMNS: TableColumn[] = [
   },
 ];
 
-const loadSearchParams = createLoader({
-  q: parseAsString,
-});
-
 interface Props {
   readonly className?: string;
   readonly searchParams: Promise<SearchParams>;
 }
 
 export const RoleTagsTable = async ({ className, searchParams }: Props) => {
-  const { q } = await loadSearchParams(searchParams);
+  const { q } = await roleTagListFilters.load(searchParams);
 
   const [tags, roles] = await Promise.all([getManagedRoleTags(), getRoles()]);
 
@@ -45,10 +43,9 @@ export const RoleTagsTable = async ({ className, searchParams }: Props) => {
     ]),
   );
 
-  const searchQuery = q?.trim().toLowerCase();
-  const filteredTags = searchQuery
-    ? tags.filter((tag) => tag.name.toLowerCase().includes(searchQuery))
-    : tags;
+  const filteredTags = searchAndSortList(tags, {
+    search: { query: q, getTexts: (tag) => [tag.name] },
+  });
 
   return (
     <TableTile
@@ -58,7 +55,7 @@ export const RoleTagsTable = async ({ className, searchParams }: Props) => {
       columns={COLUMNS}
       isEmpty={filteredTags.length === 0}
       emptyMessage={
-        searchQuery ? "Kein Tag passt zu dieser Suche." : "Keine Tags vorhanden"
+        q?.trim() ? "Kein Tag passt zu dieser Suche." : "Keine Tags vorhanden"
       }
     >
       {filteredTags.map((tag) => (

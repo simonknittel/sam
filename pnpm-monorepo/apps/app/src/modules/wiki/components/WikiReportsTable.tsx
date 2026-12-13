@@ -3,30 +3,54 @@ import { CitizenLink } from "@/modules/common/components/CitizenLink";
 import { Link } from "@/modules/common/components/Link";
 import { Table, TBody, THead, TRow } from "@/modules/common/components/Table";
 import { formatDate } from "@/modules/common/utils/formatDate";
+import {
+  compareBy,
+  searchAndSortList,
+  SortOrder,
+  type SortComparators,
+} from "@/modules/common/utils/searchAndSortList";
 import { getCitizenDisplayName } from "@sam-monorepo/domain";
 import clsx from "clsx";
-import {
-  createLoader,
-  parseAsString,
-  parseAsStringLiteral,
-  type SearchParams,
-} from "nuqs/server";
+import { type SearchParams } from "nuqs/server";
 import {
   getWikiPageReports,
   type WikiPageReportRow,
 } from "../queries/getWikiPageReports";
+import {
+  WikiReportSort,
+  WikiReportStatus,
+  wikiReportFilters,
+} from "../utils/wikiReportFilters";
 import { getWikiPageRouteHref } from "../utils/wikiPageHref";
 import { WikiPageIcon } from "./WikiPageIcon";
 
 const COLUMNS = "minmax(200px,1fr) 200px 160px 160px 140px 110px";
 
-const loadSearchParams = createLoader({
-  status: parseAsStringLiteral(["open", "resolved", "all"]).withDefault("open"),
-  sort: parseAsStringLiteral(["created-desc", "created-asc"]).withDefault(
-    "created-desc",
+const getCreatedAt = (report: WikiPageReportRow) => report.createdAt;
+
+const COMPARATORS: SortComparators<WikiPageReportRow, WikiReportSort> = {
+  [WikiReportSort.CreatedDescending]: compareBy(
+    getCreatedAt,
+    SortOrder.Descending,
   ),
-  q: parseAsString,
-});
+  [WikiReportSort.CreatedAscending]: compareBy(
+    getCreatedAt,
+    SortOrder.Ascending,
+  ),
+};
+
+const matchesStatus = (status: WikiReportStatus, report: WikiPageReportRow) => {
+  switch (status) {
+    case WikiReportStatus.Open:
+      return report.resolvedAt === null;
+    case WikiReportStatus.Resolved:
+      return report.resolvedAt !== null;
+    case WikiReportStatus.All:
+      return true;
+    default:
+      throw new Error(`Unknown status: ${status satisfies never}`);
+  }
+};
 
 interface Props {
   readonly className?: string;
@@ -34,45 +58,21 @@ interface Props {
 }
 
 export const WikiReportsTable = async ({ className, searchParams }: Props) => {
-  const { status, sort, q } = await loadSearchParams(searchParams);
+  const { status, sort, q } = await wikiReportFilters.load(searchParams);
 
   const reports = await getWikiPageReports();
 
-  const filteredReports = reports.filter((report) => {
-    if (q) {
-      const searchQuery = q.toLowerCase();
-      const matchesPage = report.page.title.toLowerCase().includes(searchQuery);
-      const matchesFile = (report.uploadFileName ?? "")
-        .toLowerCase()
-        .includes(searchQuery);
-      const matchesReporter = (
-        report.createdBy ? getCitizenDisplayName(report.createdBy) : ""
-      )
-        .toLowerCase()
-        .includes(searchQuery);
-      if (!matchesPage && !matchesFile && !matchesReporter) return false;
-    }
-    switch (status) {
-      case "open":
-        return report.resolvedAt === null;
-      case "resolved":
-        return report.resolvedAt !== null;
-      case "all":
-        return true;
-      default:
-        throw new Error(`Unknown status: ${status satisfies never}`);
-    }
-  });
-
-  const sortedReports = filteredReports.toSorted((a, b) => {
-    switch (sort) {
-      case "created-desc":
-        return b.createdAt.getTime() - a.createdAt.getTime();
-      case "created-asc":
-        return a.createdAt.getTime() - b.createdAt.getTime();
-      default:
-        throw new Error(`Unknown sort: ${sort satisfies never}`);
-    }
+  const sortedReports = searchAndSortList(reports, {
+    search: {
+      query: q,
+      getTexts: (report) => [
+        report.page.title,
+        report.uploadFileName,
+        report.createdBy ? getCitizenDisplayName(report.createdBy) : null,
+      ],
+    },
+    filter: (report) => matchesStatus(status, report),
+    compare: COMPARATORS[sort],
   });
 
   return (

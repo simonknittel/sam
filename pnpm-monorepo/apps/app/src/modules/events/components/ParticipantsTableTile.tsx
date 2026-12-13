@@ -4,9 +4,11 @@ import {
 } from "@/modules/common/components/TableTile";
 import { Tooltip } from "@/modules/common/components/Tooltip";
 import {
-  sortAscWithAndNullLast,
-  sortDescAndNullLast,
-} from "@/modules/common/utils/sorting";
+  compareBy,
+  searchAndSortList,
+  SortOrder,
+  type SortComparators,
+} from "@/modules/common/utils/searchAndSortList";
 import { getVisibleRoles } from "@/modules/roles/utils/getRoles";
 import type {
   EventDetails,
@@ -15,9 +17,9 @@ import type {
 import type { SearchParams } from "nuqs/server";
 import { FaInfoCircle } from "react-icons/fa";
 import {
-  loadParticipantsTableSearchParams,
+  participantListFilters,
   ParticipantsTableSort,
-} from "../utils/participantsTableSearchParams";
+} from "../utils/participantListFilters";
 import { AddEventParticipants } from "./AddEventParticipants";
 import { ParticipantsTableRow } from "./ParticipantsTableRow";
 
@@ -71,32 +73,30 @@ const getJoinedAtColumn = (isAppEvent: boolean): TableColumn => ({
   minWidth: DATE_COLUMN_WIDTH,
 });
 
-const compareParticipants = (
-  sort: ParticipantsTableSort,
-  first: ResolvedEventParticipant,
-  second: ResolvedEventParticipant,
-) => {
-  switch (sort) {
-    case ParticipantsTableSort.CitizenAscending:
-      return sortAscWithAndNullLast(
-        first.citizen.handle,
-        second.citizen.handle,
-      );
-    case ParticipantsTableSort.CitizenDescending:
-      return sortDescAndNullLast(first.citizen.handle, second.citizen.handle);
-    case ParticipantsTableSort.JoinedAtAscending:
-      return sortAscWithAndNullLast(
-        first.participant?.createdAt,
-        second.participant?.createdAt,
-      );
-    case ParticipantsTableSort.JoinedAtDescending:
-      return sortDescAndNullLast(
-        first.participant?.createdAt,
-        second.participant?.createdAt,
-      );
-    default:
-      throw new Error(`Unknown sort: ${sort satisfies never}`);
-  }
+const getHandle = ({ citizen }: ResolvedEventParticipant) => citizen.handle;
+const getJoinedAt = ({ participant }: ResolvedEventParticipant) =>
+  participant?.createdAt;
+
+const COMPARATORS: SortComparators<
+  ResolvedEventParticipant,
+  ParticipantsTableSort
+> = {
+  [ParticipantsTableSort.CitizenAscending]: compareBy(
+    getHandle,
+    SortOrder.Ascending,
+  ),
+  [ParticipantsTableSort.CitizenDescending]: compareBy(
+    getHandle,
+    SortOrder.Descending,
+  ),
+  [ParticipantsTableSort.JoinedAtAscending]: compareBy(
+    getJoinedAt,
+    SortOrder.Ascending,
+  ),
+  [ParticipantsTableSort.JoinedAtDescending]: compareBy(
+    getJoinedAt,
+    SortOrder.Descending,
+  ),
 };
 
 const getEmptyMessage = (isAppEvent: boolean, hasParticipants: boolean) => {
@@ -125,7 +125,7 @@ export const ParticipantsTableTile = async ({
   searchParams,
 }: Props) => {
   const [{ role, sort }, visibleRoles] = await Promise.all([
-    loadParticipantsTableSearchParams(searchParams),
+    participantListFilters.load(searchParams),
     getVisibleRoles(),
   ]);
 
@@ -139,17 +139,16 @@ export const ParticipantsTableTile = async ({
   const selectedRoleIds = new Set(role);
   const hasRoleFilter = selectedRoleIds.size > 0;
 
-  const shownParticipants = participants
-    .filter(
-      ({ citizen }) =>
-        !hasRoleFilter ||
-        citizen.roleAssignments.some(
-          (assignment) =>
-            visibleRoleIds.has(assignment.roleId) &&
-            selectedRoleIds.has(assignment.roleId),
-        ),
-    )
-    .toSorted((first, second) => compareParticipants(sort, first, second));
+  const shownParticipants = searchAndSortList(participants, {
+    filter: ({ citizen }) =>
+      !hasRoleFilter ||
+      citizen.roleAssignments.some(
+        (assignment) =>
+          visibleRoleIds.has(assignment.roleId) &&
+          selectedRoleIds.has(assignment.roleId),
+      ),
+    compare: COMPARATORS[sort],
+  });
 
   const columns = [
     CITIZEN_COLUMN,
