@@ -4,8 +4,8 @@
  */
 
 import { describe, expect, test } from "vitest";
+import { TimeRangePreset } from "../timeRangePresets.js";
 import {
-  AuecWalletRangePreset,
   getAuecWalletCurrentPatchRange,
   getAuecWalletCustomRange,
   getAuecWalletPresetRange,
@@ -33,17 +33,17 @@ const getIsoPresetRange = (
 describe("getAuecWalletPresetRange", () => {
   test.each([
     [
-      AuecWalletRangePreset.Last24Hours,
+      TimeRangePreset.Last24Hours,
       "2026-12-04T13:30:00.000Z",
       "2026-12-03T13:30:00.000Z",
     ],
     [
-      AuecWalletRangePreset.Last7Days,
+      TimeRangePreset.Last7Days,
       "2026-11-28T13:30:00.000Z",
       "2026-11-21T13:30:00.000Z",
     ],
     [
-      AuecWalletRangePreset.LastYear,
+      TimeRangePreset.LastYear,
       "2025-12-05T13:30:00.000Z",
       "2024-12-05T13:30:00.000Z",
     ],
@@ -61,14 +61,14 @@ describe("getAuecWalletPresetRange", () => {
   test.each([
     // 02:30 summer time, 7 days after 02:30 winter time
     [
-      AuecWalletRangePreset.Last7Days,
+      TimeRangePreset.Last7Days,
       "2026-03-30T00:30:00.000Z",
       "2026-03-23T01:30:00.000Z",
       "2026-03-16T01:30:00.000Z",
     ],
     // 14:30 winter time, 30 days after 14:30 summer time
     [
-      AuecWalletRangePreset.Last30Days,
+      TimeRangePreset.Last30Days,
       "2026-11-10T13:30:00.000Z",
       "2026-10-11T12:30:00.000Z",
       "2026-09-11T12:30:00.000Z",
@@ -85,7 +85,7 @@ describe("getAuecWalletPresetRange", () => {
   );
 
   test("compares this month and this year with the same part of the period before", () => {
-    expect(getIsoPresetRange(AuecWalletRangePreset.ThisMonth)).toEqual({
+    expect(getIsoPresetRange(TimeRangePreset.ThisMonth)).toEqual({
       start: "2026-11-30T23:00:00.000Z",
       end: NOW.toISOString(),
       comparison: {
@@ -93,7 +93,7 @@ describe("getAuecWalletPresetRange", () => {
         end: "2026-11-05T13:30:00.000Z",
       },
     });
-    expect(getIsoPresetRange(AuecWalletRangePreset.ThisYear)).toEqual({
+    expect(getIsoPresetRange(TimeRangePreset.ThisYear)).toEqual({
       start: "2025-12-31T23:00:00.000Z",
       end: NOW.toISOString(),
       comparison: {
@@ -106,9 +106,7 @@ describe("getAuecWalletPresetRange", () => {
   test("compares with the full shorter month before", () => {
     const endOfMarch = new Date("2027-03-31T08:00:00.000Z");
 
-    expect(
-      getIsoPresetRange(AuecWalletRangePreset.ThisMonth, endOfMarch),
-    ).toEqual({
+    expect(getIsoPresetRange(TimeRangePreset.ThisMonth, endOfMarch)).toEqual({
       start: "2027-02-28T23:00:00.000Z",
       end: endOfMarch.toISOString(),
       comparison: {
@@ -121,7 +119,7 @@ describe("getAuecWalletPresetRange", () => {
   test("compares the previous month and the previous year with the full period before", () => {
     expect(
       getIsoPresetRange(
-        AuecWalletRangePreset.PreviousMonth,
+        TimeRangePreset.PreviousMonth,
         new Date("2027-01-10T12:00:00.000Z"),
       ),
     ).toEqual({
@@ -132,7 +130,7 @@ describe("getAuecWalletPresetRange", () => {
         end: "2026-11-30T23:00:00.000Z",
       },
     });
-    expect(getIsoPresetRange(AuecWalletRangePreset.PreviousYear)).toEqual({
+    expect(getIsoPresetRange(TimeRangePreset.PreviousYear)).toEqual({
       start: "2024-12-31T23:00:00.000Z",
       end: "2025-12-31T23:00:00.000Z",
       comparison: {
@@ -143,7 +141,7 @@ describe("getAuecWalletPresetRange", () => {
   });
 
   test("gives all data without a comparison", () => {
-    expect(getIsoPresetRange(AuecWalletRangePreset.All)).toEqual({
+    expect(getIsoPresetRange(TimeRangePreset.All)).toEqual({
       start: undefined,
       end: NOW.toISOString(),
       comparison: null,

@@ -1,4 +1,8 @@
 import {
+  TIME_RANGE_PRESET_DAY_COUNTS,
+  TimeRangePreset,
+} from "../timeRangePresets.js";
+import {
   getLocalDate,
   getStartOfLocalDay,
   ORGANIZATION_TIMEZONE,
@@ -6,32 +10,10 @@ import {
 } from "../timeZone.js";
 
 /**
- * The time range presets of the aUEC Wallet. The calendar presets use the
+ * The aUEC Wallet offers all time range presets. The calendar presets use the
  * days, months and years of `ORGANIZATION_TIMEZONE`.
  */
-export enum AuecWalletRangePreset {
-  Last24Hours = "24h",
-  Last7Days = "7d",
-  Last30Days = "30d",
-  Last90Days = "90d",
-  /** The year up to now: from the same time one year before */
-  LastYear = "1y",
-  /** From the start of the current month */
-  ThisMonth = "this_month",
-  /** The full month before the current month */
-  PreviousMonth = "previous_month",
-  /** From the start of the current year */
-  ThisYear = "this_year",
-  /** The full year before the current year */
-  PreviousYear = "previous_year",
-  /** From the latest release of a LIVE patch */
-  CurrentPatch = "current_patch",
-  /** All data, without a comparison */
-  All = "all",
-}
-
-export const DEFAULT_AUEC_WALLET_RANGE_PRESET =
-  AuecWalletRangePreset.Last30Days;
+export const DEFAULT_AUEC_WALLET_RANGE_PRESET = TimeRangePreset.Last30Days;
 
 /** The start belongs to the range, the end does not */
 export interface AuecWalletTimeRange {
@@ -157,20 +139,6 @@ export const getAuecWalletCurrentPatchRange = (
   };
 };
 
-/** The calendar days of the rolling presets of days */
-const ROLLING_PRESET_DAYS: Readonly<
-  Record<
-    | AuecWalletRangePreset.Last7Days
-    | AuecWalletRangePreset.Last30Days
-    | AuecWalletRangePreset.Last90Days,
-    number
-  >
-> = {
-  [AuecWalletRangePreset.Last7Days]: 7,
-  [AuecWalletRangePreset.Last30Days]: 30,
-  [AuecWalletRangePreset.Last90Days]: 90,
-};
-
 /**
  * The range of a preset at the time `now`, with its comparison range:
  * - "24 Stunden" compares with the 24 hours directly before.
@@ -179,39 +147,43 @@ const ROLLING_PRESET_DAYS: Readonly<
  * - "This month" and "this year" compare with the same part of the period
  *   before, and "previous month" and "previous year" with the full period
  *   before.
+ * - "Gesamt" has no start and no comparison range.
+ *
+ * The rolling presets end at the time `now`. Thus they are not the calendar
+ * days of `getTimeRangePresetDays()`.
  *
  * `getAuecWalletCurrentPatchRange()` gives the range of "Aktueller Patch".
  */
 export const getAuecWalletPresetRange = (
-  preset: Exclude<AuecWalletRangePreset, AuecWalletRangePreset.CurrentPatch>,
+  preset: Exclude<TimeRangePreset, TimeRangePreset.CurrentPatch>,
   now: Date,
 ): AuecWalletRange => {
   const { year, month } = getLocalDate(now, ORGANIZATION_TIMEZONE);
 
   switch (preset) {
-    case AuecWalletRangePreset.Last24Hours:
+    case TimeRangePreset.Last24Hours:
       return getAuecWalletCustomRange({
         start: new Date(now.getTime() - DAY_MILLISECONDS),
         end: now,
       });
 
-    case AuecWalletRangePreset.Last7Days:
-    case AuecWalletRangePreset.Last30Days:
-    case AuecWalletRangePreset.Last90Days:
+    case TimeRangePreset.Last7Days:
+    case TimeRangePreset.Last30Days:
+    case TimeRangePreset.Last90Days:
       return getRollingRange(now, (instant) =>
         subtractCalendarDays(
           instant,
-          ROLLING_PRESET_DAYS[preset],
+          TIME_RANGE_PRESET_DAY_COUNTS[preset],
           ORGANIZATION_TIMEZONE,
         ),
       );
 
-    case AuecWalletRangePreset.LastYear:
+    case TimeRangePreset.LastYear:
       return getRollingRange(now, (instant) =>
         subtractCalendarMonths(instant, 12),
       );
 
-    case AuecWalletRangePreset.ThisMonth:
+    case TimeRangePreset.ThisMonth:
       return getElapsedPeriodRange(
         getStartOfLocalMonth(year, month),
         getStartOfLocalMonth(year, month - 1),
@@ -219,7 +191,7 @@ export const getAuecWalletPresetRange = (
         1,
       );
 
-    case AuecWalletRangePreset.PreviousMonth:
+    case TimeRangePreset.PreviousMonth:
       return {
         start: getStartOfLocalMonth(year, month - 1),
         end: getStartOfLocalMonth(year, month),
@@ -229,7 +201,7 @@ export const getAuecWalletPresetRange = (
         },
       };
 
-    case AuecWalletRangePreset.ThisYear:
+    case TimeRangePreset.ThisYear:
       return getElapsedPeriodRange(
         getStartOfLocalMonth(year, 1),
         getStartOfLocalMonth(year - 1, 1),
@@ -237,7 +209,7 @@ export const getAuecWalletPresetRange = (
         12,
       );
 
-    case AuecWalletRangePreset.PreviousYear:
+    case TimeRangePreset.PreviousYear:
       return {
         start: getStartOfLocalMonth(year - 1, 1),
         end: getStartOfLocalMonth(year, 1),
@@ -247,7 +219,7 @@ export const getAuecWalletPresetRange = (
         },
       };
 
-    case AuecWalletRangePreset.All:
+    case TimeRangePreset.All:
       return { end: now, comparison: null };
 
     default:
