@@ -199,10 +199,10 @@ test("the entries of the citizens who share with the viewer mix into the table w
   ).click();
   await closeSettings(page);
 
-  await expect(tableRows(page)).toHaveCount(HEADER_ROWS);
   await expect(
     page.getByText("Keine Einträge für diesen Zeitraum und diese Filter."),
   ).toBeVisible();
+  await expect(tableRows(page)).toHaveCount(0);
 });
 
 test("a preset with one click and a date range show the entries of their log files, and a reset shows the rolling window again", async ({

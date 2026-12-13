@@ -501,7 +501,7 @@ test("the marker on an event card marks it as read, and the Neu status lists onl
 
   await newMarkerButton(card).click();
 
-  await expect(page.getByText("Keine Events gefunden")).toBeVisible();
+  await expect(page.getByText("Keine Events für diese Filter.")).toBeVisible();
   expect(
     await prisma.readMarker.count({
       where: {

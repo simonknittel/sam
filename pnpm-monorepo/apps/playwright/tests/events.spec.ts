@@ -127,15 +127,16 @@ test("the sort in the sidebar orders the role summary of the overview", async ({
   await signIn(viewer.user);
   await page.goto(`/app/events/${event.id}`);
 
+  /** Each citizen of the factory also has a role of its own */
   const summaryRows = page
     .getByRole("region", { name: "Rollen/Zertifikate der Teilnehmer" })
-    .getByRole("row");
+    .getByRole("row")
+    .filter({ hasText: /^(Arzt|Pilot|Schütze)/ });
 
   await expect(page.getByRole("combobox", { name: "Sortierung" })).toHaveValue(
     "Name A - Z",
   );
   await expect(summaryRows).toHaveText([
-    /Anzahl/,
     /Arzt\s*1/,
     /Pilot\s*2/,
     /Schütze\s*3/,
@@ -144,7 +145,6 @@ test("the sort in the sidebar orders the role summary of the overview", async ({
   await pickFilterOption(page, "Sortierung", "Anzahl ↓");
   await expect(page).toHaveURL(/sort=count-desc/);
   await expect(summaryRows).toHaveText([
-    /Anzahl/,
     /Schütze\s*3/,
     /Pilot\s*2/,
     /Arzt\s*1/,
