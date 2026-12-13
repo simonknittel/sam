@@ -2,16 +2,13 @@ import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
 import { withSpan } from "../withSpan.js";
 import { EVENT_APPLICATION_DECISIONS } from "./eventApplicationDecisions.js";
-import { IDENTITY_REPORT_DECISIONS } from "./identityReportDecisions.js";
 import { LINEUP_APPLICATION_DECISIONS } from "./lineupApplicationDecisions.js";
-import { NOTE_DECISIONS } from "./noteDecisions.js";
 import {
   NO_OPEN_DECISIONS,
   OpenDecisionKind,
   type OpenDecisions,
   type OpenDecisionSource,
 } from "./openDecision.js";
-import { ORGANIZATION_MEMBERSHIP_DECISIONS } from "./organizationMembershipDecisions.js";
 import { PAYOUT_DECISIONS } from "./payoutDecisions.js";
 import { WIKI_REPORT_DECISIONS } from "./wikiReportDecisions.js";
 
@@ -24,10 +21,6 @@ const OPEN_DECISION_SOURCES: Readonly<
 > = {
   [OpenDecisionKind.EventApplication]: EVENT_APPLICATION_DECISIONS,
   [OpenDecisionKind.LineupPositionApplication]: LINEUP_APPLICATION_DECISIONS,
-  [OpenDecisionKind.SpynetIdentityReport]: IDENTITY_REPORT_DECISIONS,
-  [OpenDecisionKind.SpynetNote]: NOTE_DECISIONS,
-  [OpenDecisionKind.SpynetOrganizationMembership]:
-    ORGANIZATION_MEMBERSHIP_DECISIONS,
   [OpenDecisionKind.WikiReport]: WIKI_REPORT_DECISIONS,
   [OpenDecisionKind.ProfitDistributionPayout]: PAYOUT_DECISIONS,
 };

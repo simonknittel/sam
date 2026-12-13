@@ -839,33 +839,7 @@ export const INTEGRATED_APPS: IntegratedApps = {
         form: CreateOrganizationForm,
       },
     ],
-    badgeSources: [
-      {
-        type: BadgeSourceType.OpenDecision,
-        kind: OpenDecisionKind.SpynetIdentityReport,
-        describe: (count) =>
-          formatCount(count, "unbestätigter Eintrag", "unbestätigte Einträge"),
-        href: (citizenId) => `/app/spynet/citizen/${citizenId}`,
-      },
-      {
-        type: BadgeSourceType.OpenDecision,
-        kind: OpenDecisionKind.SpynetNote,
-        describe: (count) =>
-          formatCount(count, "unbestätigte Notiz", "unbestätigte Notizen"),
-        href: (citizenId) => `/app/spynet/citizen/${citizenId}/notes`,
-      },
-      {
-        type: BadgeSourceType.OpenDecision,
-        kind: OpenDecisionKind.SpynetOrganizationMembership,
-        describe: (count) =>
-          formatCount(
-            count,
-            "unbestätigte Mitgliedschaft",
-            "unbestätigte Mitgliedschaften",
-          ),
-        href: (organizationId) => `/app/spynet/organization/${organizationId}`,
-      },
-    ],
+    badgeSources: [],
   },
   [AppId.PenaltyPoints]: {
     id: AppId.PenaltyPoints,

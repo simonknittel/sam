@@ -10,12 +10,6 @@ export enum OpenDecisionKind {
   EventApplication = "event_application",
   /** Subject: the event (its lineup page) */
   LineupPositionApplication = "lineup_position_application",
-  /** Subject: the citizen (its profile page) */
-  SpynetIdentityReport = "spynet_identity_report",
-  /** Subject: the citizen (its notes page) */
-  SpynetNote = "spynet_note",
-  /** Subject: the organization (its page, in the activity table) */
-  SpynetOrganizationMembership = "spynet_organization_membership",
   /** Subject: the reported wiki page (the decisions are on the reports page of the wiki) */
   WikiReport = "wiki_report",
   /** Subject: the SINcome cycle (its management page) */
