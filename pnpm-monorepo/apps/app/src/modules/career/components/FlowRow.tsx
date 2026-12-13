@@ -2,16 +2,17 @@
 
 import { Button2, Button2Variant } from "@/modules/common/components/Button2";
 import { CitizenLink } from "@/modules/common/components/CitizenLink";
+import { DragHandle } from "@/modules/common/components/DragHandle";
 import { Link } from "@/modules/common/components/Link";
 import { TRow } from "@/modules/common/components/Table";
+import { SORTABLE_HANDLE_ATTRIBUTES } from "@/modules/common/utils/dragAndDrop";
 import { formatDate } from "@/modules/common/utils/formatDate";
-import { SORTABLE_HANDLE_ATTRIBUTES } from "@/modules/common/utils/useSortableList";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import type { ManageableFlowRow } from "@sam-monorepo/application";
 import { getCitizenDisplayName } from "@sam-monorepo/domain";
 import clsx from "clsx";
-import { FaGripVertical, FaRegCopy } from "react-icons/fa";
+import { FaRegCopy } from "react-icons/fa";
 import { RestoreFlowButton } from "./RestoreFlowButton";
 
 interface Props {
@@ -45,16 +46,12 @@ export const FlowRow = ({ flow, isSortable, onDuplicate }: Props) => {
     >
       {isSortable && (
         <td>
-          {/* Without `touch-none` a touch on the handle scrolls the page */}
-          <button
-            type="button"
-            className="flex size-8 cursor-grab touch-none items-center justify-center rounded-secondary text-neutral-500 outline-interaction-700 hover:text-interaction-500 focus-visible:text-interaction-500 focus-visible:outline-2 active:cursor-grabbing active:text-interaction-300"
-            aria-label={`${flow.name} verschieben`}
+          <DragHandle
+            label={`${flow.name} verschieben`}
+            className="size-8"
             {...attributes}
             {...listeners}
-          >
-            <FaGripVertical />
-          </button>
+          />
         </td>
       )}
 

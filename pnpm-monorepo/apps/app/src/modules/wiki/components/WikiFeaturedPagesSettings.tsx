@@ -1,11 +1,10 @@
 "use client";
 
 import { Button2, Button2Variant } from "@/modules/common/components/Button2";
+import { DragHandle } from "@/modules/common/components/DragHandle";
 import Note from "@/modules/common/components/Note";
-import {
-  SORTABLE_HANDLE_ATTRIBUTES,
-  useSortableList,
-} from "@/modules/common/utils/useSortableList";
+import { SORTABLE_HANDLE_ATTRIBUTES } from "@/modules/common/utils/dragAndDrop";
+import { useSortableList } from "@/modules/common/utils/useSortableList";
 import { SettingSaveForm } from "@/modules/settings/components/SettingSaveForm";
 import { SettingInputName } from "@/modules/settings/utils/settingFormData";
 import {
@@ -29,7 +28,6 @@ import { MAXIMUM_WIKI_FEATURED_PAGES, SettingKey } from "@sam-monorepo/domain";
 import clsx from "clsx";
 import { useId, useState } from "react";
 import { FaTrash } from "react-icons/fa";
-import { MdDragIndicator } from "react-icons/md";
 import type { WikiPageTargetOption } from "../utils/getWikiPageTargets";
 import { WikiPageSelect } from "./WikiPageSelect";
 
@@ -201,16 +199,12 @@ const WikiFeaturedPageRow = ({ page, onRemove }: RowProps) => {
         { "z-10 bg-neutral-800": isDragging },
       )}
     >
-      {/* Without `touch-none` a touch on the handle scrolls the page */}
-      <button
-        type="button"
-        title={`"${page.title}" verschieben (ziehen oder Leertaste und Pfeiltasten)`}
-        className="cursor-grab touch-none p-1 text-neutral-500 hover:text-interaction-500 focus-visible:text-interaction-500 active:cursor-grabbing active:text-interaction-300"
+      <DragHandle
+        label={`"${page.title}" verschieben`}
+        className="p-1"
         {...attributes}
         {...listeners}
-      >
-        <MdDragIndicator />
-      </button>
+      />
 
       <span className="flex-1 truncate" title={page.title}>
         {page.title}

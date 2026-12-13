@@ -1,31 +1,19 @@
 "use client";
 
-import {
-  KeyboardSensor,
-  PointerSensor,
-  useSensor,
-  useSensors,
-  type Active,
-  type DndContextProps,
-  type Over,
-  type UniqueIdentifier,
+import type {
+  Active,
+  DndContextProps,
+  Over,
+  UniqueIdentifier,
 } from "@dnd-kit/core";
 import {
   hasSortableData,
   sortableKeyboardCoordinates,
 } from "@dnd-kit/sortable";
-
-/**
- * Give these attributes to `useSortable()`. Screen readers then call the
- * handle "Ziehgriff" and not "sortable".
- */
-export const SORTABLE_HANDLE_ATTRIBUTES = { roleDescription: "Ziehgriff" };
-
-/**
- * The pointer must move this number of pixels before a drag starts. Thus a
- * click on a handle, a link or a button in the row stays a click.
- */
-const POINTER_ACTIVATION_DISTANCE = 8;
+import {
+  SCREEN_READER_INSTRUCTIONS,
+  useDragAndDropSensors,
+} from "./dragAndDrop";
 
 const describePosition = (entry: Active | Over) => {
   if (!hasSortableData(entry)) return "an einer unbekannten Position";
@@ -45,10 +33,7 @@ const createAccessibility = (
   let isFirstOverAfterPickup = false;
 
   return {
-    screenReaderInstructions: {
-      draggable:
-        "Drücke die Leertaste, um das Element aufzunehmen. Verschiebe es mit den Pfeiltasten. Drücke die Leertaste noch einmal, um es abzulegen, oder Escape, um abzubrechen.",
-    },
+    screenReaderInstructions: SCREEN_READER_INSTRUCTIONS,
     announcements: {
       onDragStart: ({ active }) => {
         isFirstOverAfterPickup = true;
@@ -74,20 +59,14 @@ const createAccessibility = (
 };
 
 /**
+ * Drag and drop for a flat list. `useSortableTree` is for nested lists.
+ *
  * Keep `getName` stable. A component that the React Compiler compiles does this
  * by itself. A new function makes a new configuration, which forgets the state
  * of a running drag.
  */
 export const useSortableList = (getName: (id: UniqueIdentifier) => string) => {
-  const sensors = useSensors(
-    useSensor(PointerSensor, {
-      activationConstraint: { distance: POINTER_ACTIVATION_DISTANCE },
-    }),
-    useSensor(KeyboardSensor, {
-      coordinateGetter: sortableKeyboardCoordinates,
-    }),
-  );
-
+  const sensors = useDragAndDropSensors(sortableKeyboardCoordinates);
   const accessibility = createAccessibility(getName);
 
   return { sensors, accessibility };
