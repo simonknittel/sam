@@ -11,9 +11,7 @@ import { LEGACY_TRIGGER_TYPES } from "./legacyTriggerTypes";
 
 /**
  * The event of `createEventBridgeNotificationTrigger()` of the infrastructure
- * package. The trigger schema of the definition checks the payload. The app
- * and this function deploy independently (see docs/releasing.md), thus a field
- * that one side adds to a trigger schema must be optional.
+ * package. The trigger schema of the definition checks the payload.
  */
 const envelopeSchema = z.object({
   type: z.string().max(100),
