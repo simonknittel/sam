@@ -1,6 +1,13 @@
 "use client";
 
+import { DragHandle } from "@/modules/common/components/DragHandle";
 import { Link } from "@/modules/common/components/Link";
+import {
+  TreeDropIndicator,
+  useSortableTreeItem,
+  useSortableTreeStatus,
+} from "@/modules/common/components/SortableTree";
+import { TreeDropPosition } from "@/modules/common/utils/sortableTree";
 import type { WikiTreeNode } from "@sam-monorepo/wiki-editor/helpers";
 import clsx from "clsx";
 import { usePathname } from "next/navigation";
@@ -11,13 +18,7 @@ import { useCreateWikiPage } from "./CreateWikiPageProvider";
 import { useWikiPageHrefMode } from "./WikiPageHrefModeProvider";
 import { WikiPageIcon } from "./WikiPageIcon";
 import { useWikiPageTreeCollapse } from "./WikiPageTreeCollapseProvider";
-import {
-  useWikiPageDnd,
-  WikiPageDndProvider,
-  WikiPageDragHandle,
-  WikiPageDropTargets,
-  WikiPageTreeEndDropTarget,
-} from "./WikiPageTreeDragAndDrop";
+import { WikiPageTreeDragAndDrop } from "./WikiPageTreeDragAndDrop";
 
 interface Props {
   readonly className?: string;
@@ -27,13 +28,13 @@ interface Props {
 
 export const WikiPageTree = ({ className, nodes, dimmedPageIds }: Props) => {
   return (
-    <WikiPageDndProvider>
+    <WikiPageTreeDragAndDrop nodes={nodes}>
       <RootList
         className={className}
         nodes={nodes}
         dimmedPageIds={dimmedPageIds}
       />
-    </WikiPageDndProvider>
+    </WikiPageTreeDragAndDrop>
   );
 };
 
@@ -77,7 +78,7 @@ const revealInScrollContainer = (container: HTMLElement, row: HTMLElement) => {
 };
 
 const RootList = ({ className, nodes, dimmedPageIds }: Props) => {
-  const { isPending } = useWikiPageDnd();
+  const { isPending, isDragging } = useSortableTreeStatus();
   const dimmedIds = new Set(dimmedPageIds ?? []);
   const pathname = usePathname();
   const hrefMode = useWikiPageHrefMode();
@@ -101,30 +102,19 @@ const RootList = ({ className, nodes, dimmedPageIds }: Props) => {
   return (
     <ul
       ref={listRef}
-      // Root rows are the only ones separated by a gap; WikiPageDropTargets
-      // spans it from both sides, so changing it means adjusting those too
       className={clsx(
-        "relative flex flex-col gap-4",
+        "flex flex-col gap-4",
         {
           "pointer-events-none animate-pulse cursor-wait": isPending,
+          // The links and buttons of the rows keep their own cursor otherwise
+          "cursor-grabbing *:cursor-grabbing [&_*]:cursor-grabbing": isDragging,
         },
         className,
       )}
     >
-      {nodes.map((node, index) => (
-        <TreeItem
-          key={node.id}
-          node={node}
-          depth={0}
-          ancestorIds={[]}
-          previousSiblingId={nodes[index - 1]?.id}
-          nextSiblingId={nodes[index + 1]?.id}
-          dimmedIds={dimmedIds}
-        />
+      {nodes.map((node) => (
+        <TreeItem key={node.id} node={node} isRoot dimmedIds={dimmedIds} />
       ))}
-      {nodes.length > 0 && (
-        <WikiPageTreeEndDropTarget lastRootPageId={nodes.at(-1)!.id} />
-      )}
     </ul>
   );
 };
@@ -194,25 +184,17 @@ const CreateSubpageButton = ({
 
 interface TreeItemProps {
   readonly node: WikiTreeNode;
-  readonly depth: number;
-  readonly ancestorIds: readonly string[];
-  readonly previousSiblingId?: string;
-  readonly nextSiblingId?: string;
+  readonly isRoot?: boolean;
   readonly dimmedIds: ReadonlySet<string>;
 }
 
-const TreeItem = ({
-  node,
-  depth,
-  ancestorIds,
-  previousSiblingId,
-  nextSiblingId,
-  dimmedIds,
-}: TreeItemProps) => {
+const TreeItem = ({ node, isRoot = false, dimmedIds }: TreeItemProps) => {
   const pathname = usePathname();
   const hrefMode = useWikiPageHrefMode();
-  const { draggedPageId } = useWikiPageDnd();
-  const { isExpanded, expand } = useWikiPageTreeCollapse();
+  const { rowRef, handleProps, isDragging, dropPosition } = useSortableTreeItem(
+    node.id,
+  );
+  const { isExpanded } = useWikiPageTreeCollapse();
   const isActive = getActiveWikiPageId(hrefMode, pathname) === node.id;
   /**
    * The root page of a briefing or a variant embed can neither be moved nor
@@ -226,16 +208,19 @@ const TreeItem = ({
 
   return (
     <li
-      className={clsx({
-        "opacity-25": draggedPageId === node.id,
+      // Margin instead of padding so the active background keeps a gap
+      // matching the nesting level
+      className={clsx("relative", {
+        "ml-5": !isRoot,
+        "opacity-25": isDragging,
       })}
     >
-      <span
-        className="relative flex items-center gap-1"
-        // Margin instead of padding so the active background keeps a gap
-        // matching the nesting level
-        style={{ marginLeft: `${depth * 20}px` }}
-      >
+      <span ref={rowRef} className="relative flex items-center gap-1">
+        {(dropPosition === TreeDropPosition.Before ||
+          dropPosition === TreeDropPosition.Inside) && (
+          <TreeDropIndicator position={dropPosition} />
+        )}
+
         <span
           className={clsx(
             "group flex min-w-0 flex-1 items-center gap-1 rounded-secondary pl-1",
@@ -271,7 +256,7 @@ const TreeItem = ({
               {
                 "text-neutral-50": isActive,
                 "text-neutral-300": !isActive,
-                "font-bold": depth === 0,
+                "font-bold": isRoot,
               },
             )}
             title={node.title}
@@ -282,13 +267,19 @@ const TreeItem = ({
           {(node.canAdmin || node.canEdit) && (
             // Collapsed to zero width instead of merely hidden, so the title
             // gets the whole row while the buttons are away and only gives
-            // that space back once they appear
-            <span className="flex w-0 flex-none items-center overflow-hidden group-hover:w-auto focus-within:w-auto">
+            // that space back once they appear. The dragged row keeps them.
+            <span
+              className={clsx("flex flex-none items-center overflow-hidden", {
+                "w-auto": isDragging,
+                "w-0 group-hover:w-auto focus-within:w-auto": !isDragging,
+              })}
+            >
               {node.canAdmin && !isLockedRoot && (
-                <WikiPageDragHandle
-                  pageId={node.id}
-                  previousSiblingId={previousSiblingId}
-                  nextSiblingId={nextSiblingId}
+                <DragHandle
+                  label={`"${node.title}" verschieben`}
+                  className="p-1"
+                  iconClassName="size-3"
+                  {...handleProps}
                 />
               )}
               {node.canEdit && (
@@ -300,32 +291,18 @@ const TreeItem = ({
             </span>
           )}
         </span>
-
-        <WikiPageDropTargets
-          pageId={node.id}
-          ancestorIds={ancestorIds}
-          canDropInside={node.canAdmin}
-          showsChildren={showsChildren}
-          hasCollapsedChildren={hasChildren && !showsChildren}
-          onRequestExpand={() => expand(node.id)}
-          isRootLevel={depth === 0}
-        />
       </span>
 
       {showsChildren && (
         <ul id={subtreeId} className="flex flex-col">
-          {node.children.map((child, index) => (
-            <TreeItem
-              key={child.id}
-              node={child}
-              depth={depth + 1}
-              ancestorIds={[...ancestorIds, node.id]}
-              previousSiblingId={node.children[index - 1]?.id}
-              nextSiblingId={node.children[index + 1]?.id}
-              dimmedIds={dimmedIds}
-            />
+          {node.children.map((child) => (
+            <TreeItem key={child.id} node={child} dimmedIds={dimmedIds} />
           ))}
         </ul>
+      )}
+
+      {dropPosition === TreeDropPosition.After && (
+        <TreeDropIndicator position={dropPosition} />
       )}
     </li>
   );

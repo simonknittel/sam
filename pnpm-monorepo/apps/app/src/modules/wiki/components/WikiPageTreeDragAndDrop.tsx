@@ -1,318 +1,78 @@
 "use client";
 
 import { runAction } from "@/modules/actions/utils/runAction";
-import { WikiPageDropPosition } from "@sam-monorepo/domain";
-import clsx from "clsx";
+import { SortableTreeProvider } from "@/modules/common/components/SortableTree";
 import {
-  createContext,
-  useContext,
-  useEffect,
-  useRef,
-  useState,
-  useTransition,
-  type KeyboardEvent,
-  type MouseEvent,
-  type ReactNode,
-} from "react";
-import { MdDragIndicator } from "react-icons/md";
+  TreeDropPosition,
+  type TreeDropRules,
+  type TreeMove,
+} from "@/modules/common/utils/sortableTree";
+import { WikiPageDropPosition } from "@sam-monorepo/domain";
+import type { WikiTreeNode } from "@sam-monorepo/wiki-editor/helpers";
+import type { ReactNode } from "react";
 import { updateWikiPagePosition } from "../actions/updateWikiPagePosition";
 import { useWikiPageHrefMode } from "./WikiPageHrefModeProvider";
+import { useWikiPageTreeCollapse } from "./WikiPageTreeCollapseProvider";
 
-interface WikiPageDndContextValue {
-  draggedPageId: string | null;
-  isPending: boolean;
-  handleDragStart: (
-    event: MouseEvent<HTMLButtonElement>,
-    pageId: string,
-  ) => void;
-  handleDrop: (referenceId: string, position: WikiPageDropPosition) => void;
-  submitPosition: (
-    pageId: string,
-    referenceId: string,
-    position: WikiPageDropPosition,
-  ) => void;
-}
+const WIKI_PAGE_DROP_POSITIONS: Readonly<
+  Record<TreeDropPosition, WikiPageDropPosition>
+> = {
+  [TreeDropPosition.Before]: WikiPageDropPosition.Before,
+  [TreeDropPosition.After]: WikiPageDropPosition.After,
+  [TreeDropPosition.Inside]: WikiPageDropPosition.Inside,
+};
 
-const WikiPageDndContext = createContext<WikiPageDndContextValue | undefined>(
-  undefined,
-);
+const collectPages = (
+  nodes: readonly WikiTreeNode[],
+): [string, WikiTreeNode][] =>
+  nodes.flatMap((node) => [[node.id, node], ...collectPages(node.children)]);
 
-interface ProviderProps {
+interface Props {
+  readonly nodes: readonly WikiTreeNode[];
   readonly children: ReactNode;
 }
 
 /**
- * Mouse-based drag'n'drop for the sidebar tree, following the pattern of the
- * event lineup (`LineupOrderContext`): the drag handle starts a drag on
- * mousedown, the drop targets overlaying the other rows submit on mouseup,
- * and a document-level mouseup cancels drops outside any target.
+ * Drag and drop of the sidebar tree. The server checks the move again: a page
+ * cannot go below itself or out of its container.
  */
-export const WikiPageDndProvider = ({ children }: ProviderProps) => {
-  const [draggedPageId, setDraggedPageId] = useState<string | null>(null);
-  const [isPending, startTransition] = useTransition();
+export const WikiPageTreeDragAndDrop = ({ nodes, children }: Props) => {
+  const { rootPageId } = useWikiPageHrefMode();
+  const { isExpanded, expand } = useWikiPageTreeCollapse();
+  const pagesById = new Map(collectPages(nodes));
 
-  const handleCancel = () => {
-    setDraggedPageId(null);
+  /**
+   * A new parent needs a page that the user manages. In a briefing and in a
+   * variant embed the top level belongs to the locked root page alone.
+   */
+  const canDrop: TreeDropRules["canDrop"] = ({ parentId }, active) => {
+    if (parentId === active.parentId) return true;
+    if (parentId === null) return rootPageId === null;
+    return pagesById.get(parentId)?.canAdmin === true;
   };
 
-  const handleDragStart = (
-    event: MouseEvent<HTMLButtonElement>,
-    pageId: string,
-  ) => {
-    if (event.button !== 0) return;
-    // Prevent text selection while dragging
-    event.preventDefault();
-    setDraggedPageId(pageId);
-    document.addEventListener("mouseup", handleCancel, { once: true });
-  };
-
-  const submitPosition = (
-    pageId: string,
-    referenceId: string,
-    position: WikiPageDropPosition,
-  ) => {
-    startTransition(async () => {
-      const formData = new FormData();
-      formData.set("id", pageId);
-      formData.set("referenceId", referenceId);
-      formData.set("position", position);
-      await runAction(updateWikiPagePosition, formData, {
-        // The successful reorder is visible in the sidebar itself
-        successToast: false,
-      });
+  const handleMove = async ({ activeId, target }: TreeMove) => {
+    const formData = new FormData();
+    formData.set("id", activeId);
+    formData.set("referenceId", target.id);
+    formData.set("position", WIKI_PAGE_DROP_POSITIONS[target.position]);
+    await runAction(updateWikiPagePosition, formData, {
+      // The successful reorder is visible in the sidebar itself
+      successToast: false,
     });
   };
 
-  const handleDrop = (referenceId: string, position: WikiPageDropPosition) => {
-    if (!draggedPageId || draggedPageId === referenceId) return;
-    setDraggedPageId(null);
-    submitPosition(draggedPageId, referenceId, position);
-  };
-
-  const value = {
-    draggedPageId,
-    isPending,
-    handleDragStart,
-    handleDrop,
-    submitPosition,
-  };
-
-  return <WikiPageDndContext value={value}>{children}</WikiPageDndContext>;
-};
-
-export const useWikiPageDnd = () => {
-  const context = useContext(WikiPageDndContext);
-  if (!context) throw new Error("Provider missing!");
-  return context;
-};
-
-interface DragHandleProps {
-  readonly pageId: string;
-  readonly previousSiblingId?: string;
-  readonly nextSiblingId?: string;
-}
-
-export const WikiPageDragHandle = ({
-  pageId,
-  previousSiblingId,
-  nextSiblingId,
-}: DragHandleProps) => {
-  const { handleDragStart, submitPosition, isPending } = useWikiPageDnd();
-
-  const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
-    if (event.key === "ArrowUp" && previousSiblingId) {
-      event.preventDefault();
-      submitPosition(pageId, previousSiblingId, WikiPageDropPosition.Before);
-    } else if (event.key === "ArrowDown" && nextSiblingId) {
-      event.preventDefault();
-      submitPosition(pageId, nextSiblingId, WikiPageDropPosition.After);
-    }
-  };
-
   return (
-    <button
-      type="button"
-      disabled={isPending}
-      onMouseDown={(event) => handleDragStart(event, pageId)}
-      onKeyDown={handleKeyDown}
-      title="Seite verschieben (ziehen oder Pfeiltasten)"
-      className="cursor-grab p-1 text-neutral-500 hover:text-interaction-500 focus-visible:text-interaction-500 disabled:opacity-50"
+    <SortableTreeProvider
+      id="wiki-page-tree"
+      nodes={nodes}
+      isExpanded={isExpanded}
+      onExpand={expand}
+      canDrop={canDrop}
+      getName={(id) => pagesById.get(id)?.title ?? ""}
+      onMove={handleMove}
     >
-      <MdDragIndicator className="size-3" />
-    </button>
-  );
-};
-
-interface DropTargetsProps {
-  readonly pageId: string;
-  readonly ancestorIds: readonly string[];
-  readonly canDropInside: boolean;
-  readonly showsChildren: boolean;
-  readonly hasCollapsedChildren: boolean;
-  readonly onRequestExpand: () => void;
-  /** Root rows are separated by a flex gap; their zones extend into it */
-  readonly isRootLevel: boolean;
-}
-
-const SPRING_OPEN_DELAY_IN_MILLISECONDS = 700;
-
-interface DropIndicatorLineProps {
-  readonly className: string;
-}
-
-const DropIndicatorLine = ({ className }: DropIndicatorLineProps) => (
-  <span
-    className={clsx(
-      "pointer-events-none absolute inset-x-0 hidden h-0.5 rounded-full bg-green-500 group-hover/band:block",
-      className,
-    )}
-  />
-);
-
-/**
- * Overlay covering a tree row while a drag is active: the top band inserts
- * the dragged page before the row, the rest makes it the row's first
- * subpage. Rows without children additionally offer an after band; on rows
- * with children that position sits visually between the row and its first
- * child, so it must drop inside instead — "after the subtree" is reachable
- * via the next row's before band and the end-of-tree target.
- *
- * The before/after indicator is a line centered on the boundary between two
- * rows: the shared row edge for nested rows, the middle of the list gap for
- * root rows (whose bands also extend their hit areas into the gap). Two
- * adjacent zones targeting the same position therefore show one identical,
- * centered line.
- *
- * A collapsed row hides its children, so it both offers an after band again
- * and springs open while the pointer rests on it — otherwise its subtree
- * would be unreachable as a drop target for the length of the drag.
- */
-export const WikiPageDropTargets = ({
-  pageId,
-  ancestorIds,
-  canDropInside,
-  showsChildren,
-  hasCollapsedChildren,
-  onRequestExpand,
-  isRootLevel,
-}: DropTargetsProps) => {
-  const { draggedPageId, handleDrop } = useWikiPageDnd();
-  const { rootPageId } = useWikiPageHrefMode();
-  const springOpenTimeout = useRef<ReturnType<typeof setTimeout>>(undefined);
-
-  useEffect(() => () => clearTimeout(springOpenTimeout.current), []);
-
-  if (!draggedPageId || draggedPageId === pageId) return null;
-  // Dropping a page into its own subtree would create a cycle
-  if (ancestorIds.includes(draggedPageId)) return null;
-
-  /**
-   * In a briefing and a variant embed the top level belongs to the locked
-   * root page alone — before/after drops beside it would create siblings, so
-   * only the inside band remains there.
-   */
-  const suppressEdgeBands = isRootLevel && rootPageId !== null;
-
-  const edgeBandHeight = canDropInside ? "h-1/4" : "h-1/2";
-
-  const cancelSpringOpen = () => clearTimeout(springOpenTimeout.current);
-
-  const startSpringOpen = () => {
-    if (!hasCollapsedChildren) return;
-    springOpenTimeout.current = setTimeout(
-      onRequestExpand,
-      SPRING_OPEN_DELAY_IN_MILLISECONDS,
-    );
-  };
-
-  return (
-    <span className="absolute inset-0 z-10 flex cursor-grabbing flex-col">
-      {!suppressEdgeBands && (
-        <span
-          className={clsx("group/band relative", edgeBandHeight)}
-          onMouseUp={() => handleDrop(pageId, WikiPageDropPosition.Before)}
-        >
-          {isRootLevel && (
-            // Half of RootList's gap-4, so this meets the band above it
-            <span className="absolute inset-x-0 -top-2 h-2" />
-          )}
-          <DropIndicatorLine
-            className={clsx(
-              "-translate-y-1/2",
-              isRootLevel ? "-top-2" : "top-0",
-            )}
-          />
-        </span>
-      )}
-      {canDropInside && (
-        <span
-          className="group/band flex-1"
-          onMouseEnter={startSpringOpen}
-          onMouseLeave={cancelSpringOpen}
-          onMouseUp={() => {
-            cancelSpringOpen();
-            // Without this the page would seem to vanish into a closed row
-            onRequestExpand();
-            handleDrop(pageId, WikiPageDropPosition.Inside);
-          }}
-        >
-          {/*
-           * Anchored to the container (hence no `relative` on the band) so
-           * the fill always matches the row box, i.e. the active-page
-           * background.
-           */}
-          <span className="pointer-events-none absolute inset-0 hidden rounded-secondary bg-green-500/20 group-hover/band:block" />
-        </span>
-      )}
-      {!showsChildren && !suppressEdgeBands && (
-        <span
-          className={clsx("group/band relative", edgeBandHeight)}
-          onMouseUp={() => handleDrop(pageId, WikiPageDropPosition.After)}
-        >
-          {isRootLevel && (
-            // Half of RootList's gap-4, so this meets the band below it
-            <span className="absolute inset-x-0 -bottom-2 h-2" />
-          )}
-          <DropIndicatorLine
-            className={clsx(
-              "translate-y-1/2",
-              isRootLevel ? "-bottom-2" : "bottom-0",
-            )}
-          />
-        </span>
-      )}
-    </span>
-  );
-};
-
-interface TreeEndDropTargetProps {
-  readonly lastRootPageId: string;
-}
-
-/**
- * Drop zone below the whole tree, inserting the dragged page at the end of
- * the root level. Necessary because the last root page's own after band is
- * not available when it has children. Positioned absolutely, overhanging the
- * tree's box, so appearing while dragging causes no layout shift. Requires
- * `relative` on the root list.
- */
-export const WikiPageTreeEndDropTarget = ({
-  lastRootPageId,
-}: TreeEndDropTargetProps) => {
-  const { draggedPageId, handleDrop } = useWikiPageDnd();
-  const { rootPageId } = useWikiPageHrefMode();
-
-  if (!draggedPageId || draggedPageId === lastRootPageId) return null;
-  // No drops beside a locked root page (see the edge bands)
-  if (rootPageId !== null) return null;
-
-  return (
-    <li
-      className="group/band absolute inset-x-0 top-full z-10 h-6 cursor-grabbing"
-      onMouseUp={() => handleDrop(lastRootPageId, WikiPageDropPosition.After)}
-    >
-      {/* At the same height as the after band line of a childless last row */}
-      <DropIndicatorLine className="top-2 -translate-y-1/2" />
-    </li>
+      {children}
+    </SortableTreeProvider>
   );
 };
