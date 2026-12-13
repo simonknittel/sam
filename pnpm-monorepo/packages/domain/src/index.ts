@@ -16,6 +16,7 @@ export {
   findAccessGrantsProblem,
 } from "./access/accessGrantsProblem.js";
 export {
+  AccessGrantsPerGrantee,
   AccessItemKind,
   EVENT_ACCESS,
   EVENT_TEMPLATE_ACCESS,

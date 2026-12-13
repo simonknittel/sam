@@ -5,9 +5,15 @@ import {
   AccessItemKind,
   AccessLevel,
   AuditEventType,
+  getAccessManagers,
+  type AccessGrant,
 } from "@sam-monorepo/domain";
 import { beforeEach, expect, test } from "vitest";
-import { eventAccessData, findAccessGrants } from "../../test/accessData.js";
+import {
+  createAccessGrants,
+  eventAccessData,
+  findAccessGrants,
+} from "../../test/accessData.js";
 import {
   createTestActor,
   createTestApplicationContext,
@@ -16,6 +22,7 @@ import {
 import { truncateAllTables } from "../../test/database.js";
 import { ConflictError, NotFoundError } from "../errors.js";
 import { getEvent } from "../events/getEvent.js";
+import { AccessErrorMessage } from "./accessErrors.js";
 import {
   AccessManagersAction,
   updateAccessManagers,
@@ -154,7 +161,7 @@ test("remove refuses a citizen or a role that is not a manager, and the owner", 
 const findGrants = (eventId: string) =>
   findAccessGrants({ kind: AccessItemKind.Event, id: eventId });
 
-const roleGrant = (roleId: string, level: AccessLevel) => ({
+const roleGrant = (roleId: string, level: AccessLevel): AccessGrant => ({
   grantee: { kind: AccessGranteeKind.Role, roleId },
   level,
 });
@@ -247,4 +254,45 @@ test("a manager role outside the visibility and a citizen manager lose the acces
     await expect(
       getEvent(context, viewer, { event_id: event.id }),
     ).rejects.toThrow(NotFoundError);
+});
+
+test("a deleted citizen manager blocks no change, and a visibility role that the actor cannot see stays but cannot become a manager role", async () => {
+  const { existingManager, newManager, event, actor } =
+    await createEventWithManagers({ isPublic: false });
+  const hiddenRole = await prisma.role.create({ data: { name: "Geheim" } });
+  await createAccessGrants({ kind: AccessItemKind.Event, id: event.id }, [
+    roleGrant(hiddenRole.id, AccessLevel.View),
+  ]);
+  await prisma.citizen.update({
+    where: { id: existingManager.id },
+    data: { deletedAt: TEST_NOW },
+  });
+  const { context } = createTestApplicationContext();
+  const input = {
+    item_kind: AccessItemKind.Event as const,
+    item_id: event.id,
+    action: AccessManagersAction.Add,
+  };
+
+  await updateAccessManagers(context, actor, {
+    ...input,
+    citizen_ids: [newManager.id],
+    role_ids: [],
+  });
+  await expect(
+    updateAccessManagers(context, actor, {
+      ...input,
+      citizen_ids: [],
+      role_ids: [hiddenRole.id],
+    }),
+  ).rejects.toThrow(AccessErrorMessage.UnknownRole);
+
+  const grants = await findGrants(event.id);
+  expect(grants).toContainEqual(roleGrant(hiddenRole.id, AccessLevel.View));
+  expect(grants).not.toContainEqual(
+    roleGrant(hiddenRole.id, AccessLevel.Manage),
+  );
+  expect(getAccessManagers(grants).citizenIds.toSorted()).toEqual(
+    [existingManager.id, newManager.id].toSorted(),
+  );
 });
