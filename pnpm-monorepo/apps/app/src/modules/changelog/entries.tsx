@@ -94,8 +94,7 @@ export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
     body: () => (
       <>
         <p>
-          Ein Task kann Manager haben, und zwar einzelne Citizens oder ganze
-          Rollen.
+          Tasks können jetzt Manager haben: einzelne Citizens oder ganze Rollen.
         </p>
 
         <ul className="flex list-disc flex-col gap-1 pl-5">
