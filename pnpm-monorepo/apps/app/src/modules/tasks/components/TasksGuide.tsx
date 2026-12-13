@@ -64,7 +64,7 @@ export const TasksGuide = ({ className }: Props) => {
           </>
         }
         screenshot={listScreenshot}
-        screenshotAlt="Die Liste der offenen Tasks, die ich verwalte, mit den Filtern"
+        screenshotAlt="Die Liste der offenen Tasks, die du verwaltest, mit den Filtern"
       />
 
       <GuideSection
@@ -127,7 +127,7 @@ export const TasksGuide = ({ className }: Props) => {
       >
         <GuideCardList>
           <GuideCard icon={FaUserTie} title="Besitzer">
-            Wer einen Task erstellt, ist sein Besitzer. Mit{" "}
+            Wer einen Task erstellt, ist zunächst sein Besitzer. Mit{" "}
             <UiLabel icon={FaArrowRightArrowLeft}>Übertragen</UiLabel> gibt er
             den Task an einen anderen Citizen weiter.
           </GuideCard>

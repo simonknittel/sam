@@ -50,7 +50,6 @@ export const ManagerList = ({
         >
           <SingleRoleBadge
             roleId={roleId}
-            showPlaceholder
             hiddenRoleTitle="Diese Rolle ist Manager, du darfst sie aber nicht sehen."
           />
         </ManagerChip>
