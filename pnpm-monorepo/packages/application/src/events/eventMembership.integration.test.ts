@@ -8,9 +8,9 @@ import {
   type AccessGrant,
 } from "@sam-monorepo/domain";
 import { beforeAll, describe, expect, test } from "vitest";
+import { createAccessGrants } from "../../test/accessData.js";
 import { createTestActor, TEST_NOW } from "../../test/applicationContext.js";
 import { truncateAllTables } from "../../test/database.js";
-import { toAccessGrantCreateData } from "../access/accessGrantRows.js";
 import type { Actor } from "../actor.js";
 import {
   buildEventMembershipWhere,
@@ -69,15 +69,10 @@ const createEvent = async (
     },
     select: { id: true },
   });
-  await prisma.accessGrant.createMany({
-    data: grants.map((grant) =>
-      toAccessGrantCreateData(
-        { kind: AccessItemKind.Event, id: event.id },
-        grant,
-        null,
-      ),
-    ),
-  });
+  await createAccessGrants(
+    { kind: AccessItemKind.Event, id: event.id },
+    grants,
+  );
 
   return event.id;
 };

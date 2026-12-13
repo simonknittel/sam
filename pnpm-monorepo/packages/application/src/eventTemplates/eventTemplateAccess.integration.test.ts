@@ -8,13 +8,13 @@ import {
   type AccessGrantee,
 } from "@sam-monorepo/domain";
 import { beforeEach, describe, expect, test } from "vitest";
+import { createAccessGrants } from "../../test/accessData.js";
 import {
   createTestActor,
   createTestApplicationContext,
   TEST_NOW,
 } from "../../test/applicationContext.js";
 import { truncateAllTables } from "../../test/database.js";
-import { toAccessGrantCreateData } from "../access/accessGrantRows.js";
 import type { Actor } from "../actor.js";
 import { createEventTemplateFromEvent } from "./createEventTemplateFromEvent.js";
 import {
@@ -30,14 +30,6 @@ beforeEach(async () => {
 
 const LEVELS = [AccessLevel.View, AccessLevel.Edit, AccessLevel.Manage];
 
-const createGrants = (
-  item: { readonly kind: AccessItemKind; readonly id: string },
-  grants: readonly AccessGrant[],
-) =>
-  prisma.accessGrant.createMany({
-    data: grants.map((grant) => toAccessGrantCreateData(item, grant, null)),
-  });
-
 const createTemplate = async (
   name: string,
   ownerId: string | null,
@@ -48,7 +40,7 @@ const createTemplate = async (
     data: { name, ownerId, deletedAt },
     select: { id: true },
   });
-  await createGrants(
+  await createAccessGrants(
     { kind: AccessItemKind.EventTemplate, id: template.id },
     grants,
   );
@@ -192,7 +184,7 @@ describe("createEventTemplateFromEvent", () => {
       },
       select: { id: true },
     });
-    await createGrants({ kind: AccessItemKind.Event, id: event.id }, [
+    await createAccessGrants({ kind: AccessItemKind.Event, id: event.id }, [
       {
         grantee: { kind: AccessGranteeKind.Everyone },
         level: AccessLevel.View,

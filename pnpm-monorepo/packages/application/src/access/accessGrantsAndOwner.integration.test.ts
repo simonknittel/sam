@@ -14,6 +14,7 @@ import {
   getAccessManagers,
 } from "@sam-monorepo/domain";
 import { beforeEach, describe, expect, test } from "vitest";
+import { createAccessGrants, findAccessGrants } from "../../test/accessData.js";
 import {
   createTestActor,
   createTestApplicationContext,
@@ -23,13 +24,6 @@ import { truncateAllTables } from "../../test/database.js";
 import type { Actor } from "../actor.js";
 import { ConflictError, ForbiddenError } from "../errors.js";
 import { AccessErrorMessage } from "./accessErrors.js";
-import {
-  ACCESS_GRANT_SELECT,
-  buildAccessGrantItemWhere,
-  toAccessGrantCreateData,
-  toAccessGrants,
-  type AccessGrantItem,
-} from "./accessGrantRows.js";
 import { changeAccessGrants } from "./changeAccessGrants.js";
 import { transferAccessOwner } from "./transferAccessOwner.js";
 
@@ -55,22 +49,6 @@ const actorOf = (
     citizen,
     permissionStrings,
     roleIds,
-  });
-
-const findGrants = async (item: AccessGrantItem) =>
-  toAccessGrants(
-    await prisma.accessGrant.findMany({
-      where: buildAccessGrantItemWhere(item),
-      select: ACCESS_GRANT_SELECT,
-    }),
-  );
-
-const createGrants = (
-  item: AccessGrantItem,
-  grants: Parameters<typeof toAccessGrantCreateData>[1][],
-) =>
-  prisma.accessGrant.createMany({
-    data: grants.map((grant) => toAccessGrantCreateData(item, grant, null)),
   });
 
 const createFutureEvent = (data: {
@@ -117,7 +95,7 @@ describe("changeAccessGrants", () => {
       grantee: { kind: AccessGranteeKind.Role, roleId: managerRole.id },
       level: AccessLevel.Manage,
     } as const;
-    await createGrants(item, [citizenGrant, managerRoleGrant]);
+    await createAccessGrants(item, [citizenGrant, managerRoleGrant]);
     const { context, auditEvents } = createTestApplicationContext();
     const viewRoleGrant = {
       grantee: { kind: AccessGranteeKind.Role, roleId: viewRole.id },
@@ -135,10 +113,10 @@ describe("changeAccessGrants", () => {
       ({ grants }) => [...grants, viewRoleGrant],
     );
 
-    expect(await findGrants(item)).toEqual(
+    expect(await findAccessGrants(item)).toEqual(
       expect.arrayContaining([citizenGrant, managerRoleGrant, viewRoleGrant]),
     );
-    expect(await findGrants(item)).toHaveLength(3);
+    expect(await findAccessGrants(item)).toHaveLength(3);
     /** The old storage has no Manage: a manager role edits there */
     expect(
       await prisma.eventTemplateRoleAccess.findMany({
@@ -189,7 +167,7 @@ describe("changeAccessGrants", () => {
     );
 
     expect(
-      getAccessManagers(await findGrants(item)).citizenIds.toSorted(),
+      getAccessManagers(await findAccessGrants(item)).citizenIds.toSorted(),
     ).toEqual([first.id, second.id].toSorted());
   });
 });
@@ -235,7 +213,7 @@ describe("transferAccessOwner", () => {
       ownerId: owner.id,
       createdById: owner.id,
     });
-    await createGrants({ kind: AccessItemKind.Event, id: event.id }, [
+    await createAccessGrants({ kind: AccessItemKind.Event, id: event.id }, [
       {
         grantee: { kind: AccessGranteeKind.Citizen, citizenId: manager.id },
         level: AccessLevel.Manage,
@@ -312,8 +290,12 @@ describe("transferAccessOwner", () => {
       grantee: { kind: AccessGranteeKind.Everyone },
       level: AccessLevel.View,
     } as const;
-    await createGrants(eventItem, [managerGrant, newOwnerGrant, everyoneGrant]);
-    await createGrants(taskItem, [managerGrant, newOwnerGrant]);
+    await createAccessGrants(eventItem, [
+      managerGrant,
+      newOwnerGrant,
+      everyoneGrant,
+    ]);
+    await createAccessGrants(taskItem, [managerGrant, newOwnerGrant]);
     const { context, auditEvents } = createTestApplicationContext();
     const actor = actorOf(owner, ["event;read", "task;read"]);
 
@@ -328,11 +310,11 @@ describe("transferAccessOwner", () => {
       new_owner_id: newOwner.id,
     });
 
-    expect(await findGrants(eventItem)).toEqual(
+    expect(await findAccessGrants(eventItem)).toEqual(
       expect.arrayContaining([managerGrant, everyoneGrant]),
     );
-    expect(await findGrants(eventItem)).toHaveLength(2);
-    expect(await findGrants(taskItem)).toEqual([managerGrant]);
+    expect(await findAccessGrants(eventItem)).toHaveLength(2);
+    expect(await findAccessGrants(taskItem)).toEqual([managerGrant]);
     const stored = await prisma.event.findUniqueOrThrow({
       where: { id: event.id },
       select: { ownerId: true, managers: { select: { id: true } } },

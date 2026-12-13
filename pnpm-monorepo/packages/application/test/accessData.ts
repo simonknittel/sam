@@ -1,3 +1,4 @@
+import { prisma } from "@sam-monorepo/database";
 import {
   AccessGrantGranteeKind,
   AccessGrantLevel,
@@ -6,11 +7,17 @@ import {
 import {
   BriefingAudienceKind,
   toBriefingPageAccessFields,
+  type AccessGrant,
   type BriefingAudience,
 } from "@sam-monorepo/domain";
 import {
+  ACCESS_GRANT_SELECT,
+  buildAccessGrantItemWhere,
+  toAccessGrantCreateData,
   toAccessGrantGranteeColumns,
   toAccessGrantLevel,
+  toAccessGrants,
+  type AccessGrantItem,
 } from "../src/access/accessGrantRows.js";
 
 interface EventAccessOptions {
@@ -29,9 +36,9 @@ interface EventAccessOptions {
 
 /**
  * The owner and the grants of an event for the `data` of
- * `prisma.event.create()`, also as the creator. Since the grants, the old
- * columns (`createdById`, `visibility`, `visibilityRoles`, `managers`) give
- * no access.
+ * `prisma.event.create()`, also as the creator. The old columns
+ * (`createdById`, `visibility`, `visibilityRoles`, `managers`) give no
+ * access.
  */
 export const eventAccessData = ({
   ownerId,
@@ -96,3 +103,23 @@ export const briefingPageAccessData = (
     },
   } satisfies Partial<Prisma.WikiPageUncheckedCreateInput>;
 };
+
+/** The grants of an item as the access reads them */
+export const findAccessGrants = async (
+  item: AccessGrantItem,
+): Promise<AccessGrant[]> =>
+  toAccessGrants(
+    await prisma.accessGrant.findMany({
+      where: buildAccessGrantItemWhere(item),
+      select: ACCESS_GRANT_SELECT,
+    }),
+  );
+
+/** Adds the grants to an item, without the old access tables */
+export const createAccessGrants = (
+  item: AccessGrantItem,
+  grants: readonly AccessGrant[],
+) =>
+  prisma.accessGrant.createMany({
+    data: grants.map((grant) => toAccessGrantCreateData(item, grant, null)),
+  });

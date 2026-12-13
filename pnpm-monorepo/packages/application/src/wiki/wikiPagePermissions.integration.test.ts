@@ -19,7 +19,9 @@ import {
 import { beforeEach, describe, expect, test } from "vitest";
 import {
   briefingPageAccessData,
+  createAccessGrants,
   eventAccessData,
+  findAccessGrants,
 } from "../../test/accessData.js";
 import {
   createTestActor,
@@ -28,12 +30,6 @@ import {
 } from "../../test/applicationContext.js";
 import { truncateAllTables } from "../../test/database.js";
 import { AccessErrorMessage } from "../access/accessErrors.js";
-import {
-  ACCESS_GRANT_SELECT,
-  buildAccessGrantItemWhere,
-  toAccessGrantCreateData,
-  toAccessGrants,
-} from "../access/accessGrantRows.js";
 import type { Actor } from "../actor.js";
 import { ForbiddenError } from "../errors.js";
 import {
@@ -74,16 +70,8 @@ const actorOf = (
     roleIds,
   });
 
-const findGrants = async (pageId: string) =>
-  toAccessGrants(
-    await prisma.accessGrant.findMany({
-      where: buildAccessGrantItemWhere({
-        kind: AccessItemKind.WikiPage,
-        id: pageId,
-      }),
-      select: ACCESS_GRANT_SELECT,
-    }),
-  );
+const findGrants = (pageId: string) =>
+  findAccessGrants({ kind: AccessItemKind.WikiPage, id: pageId });
 
 const createWikiPage = async (data: {
   readonly title: string;
@@ -106,15 +94,10 @@ const createWikiPage = async (data: {
     },
     select: { id: true },
   });
-  await prisma.accessGrant.createMany({
-    data: (data.grants ?? []).map((grant) =>
-      toAccessGrantCreateData(
-        { kind: AccessItemKind.WikiPage, id: page.id },
-        grant,
-        null,
-      ),
-    ),
-  });
+  await createAccessGrants(
+    { kind: AccessItemKind.WikiPage, id: page.id },
+    data.grants ?? [],
+  );
 
   return page;
 };

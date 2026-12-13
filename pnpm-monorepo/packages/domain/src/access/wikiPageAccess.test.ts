@@ -14,11 +14,6 @@ import {
   type WikiPageAccessViewer,
 } from "./wikiPageAccess.js";
 
-/**
- * The tests of the former wiki resolver with the grants in place of the
- * role access rows, with the same expectations
- */
-
 const page = (
   overrides: Partial<WikiPageAccessSource> & { id: string },
 ): WikiPageAccessSource => ({

@@ -7,7 +7,7 @@ import {
   AuditEventType,
 } from "@sam-monorepo/domain";
 import { beforeEach, expect, test } from "vitest";
-import { eventAccessData } from "../../test/accessData.js";
+import { eventAccessData, findAccessGrants } from "../../test/accessData.js";
 import {
   createTestActor,
   createTestApplicationContext,
@@ -16,11 +16,6 @@ import {
 import { truncateAllTables } from "../../test/database.js";
 import { ConflictError } from "../errors.js";
 import { getEvent } from "../events/getEvent.js";
-import {
-  ACCESS_GRANT_SELECT,
-  buildAccessGrantItemWhere,
-  toAccessGrants,
-} from "./accessGrantRows.js";
 import {
   AccessManagersAction,
   updateAccessManagers,
@@ -150,16 +145,8 @@ test("remove refuses a citizen or a role that is not a manager, and the owner", 
   ).toEqual([{ payload: { citizenId: existingManager.id } }]);
 });
 
-const findGrants = async (eventId: string) =>
-  toAccessGrants(
-    await prisma.accessGrant.findMany({
-      where: buildAccessGrantItemWhere({
-        kind: AccessItemKind.Event,
-        id: eventId,
-      }),
-      select: ACCESS_GRANT_SELECT,
-    }),
-  );
+const findGrants = (eventId: string) =>
+  findAccessGrants({ kind: AccessItemKind.Event, id: eventId });
 
 test("a manager role that leaves a restricted event keeps seeing it, on a public event it loses its grant", async () => {
   const roleGrant = (eventRoleId: string, level: AccessLevel) => ({

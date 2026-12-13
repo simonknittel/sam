@@ -10,10 +10,9 @@ import {
 } from "./resolveAccess.js";
 
 /**
- * The tests of the former template resolver with the grants in place of
- * the role access rows, with the same expectations. `canView` was
- * `canRead`, `canChangeAccess` was `canManageShares`. The override permission
- * is `event;manage`, the share permission `eventTemplateShare;manage`.
+ * The rules of the templates that `resolveAccess.test.ts` does not have:
+ * the share permission (`eventTemplateShare;manage`) and the access to a
+ * deleted template
  */
 
 const OWNER_ID = "owner-citizen";
@@ -49,16 +48,13 @@ const resolve = (item: AccessItem, currentViewer: AccessViewer) => {
 };
 
 describe("resolve event template access", () => {
-  test("grants the owner everything but sharing without the share permission", () => {
+  test("the owner changes the access only with the share permission", () => {
     expect(resolve(template(), viewer({ citizenId: OWNER_ID }))).toEqual({
       canView: true,
       canEdit: true,
       canManage: true,
       canChangeAccess: false,
     });
-  });
-
-  test("grants the owner sharing with the share permission", () => {
     expect(
       resolve(
         template(),
@@ -72,29 +68,11 @@ describe("resolve event template access", () => {
     });
   });
 
-  test("grants view only for a View grant", () => {
-    expect(
-      resolve(
-        template({ grants: [roleGrant("member", AccessLevel.View)] }),
-        viewer({ roleIds: new Set(["member"]) }),
-      ),
-    ).toEqual({
-      canView: true,
-      canEdit: false,
-      canManage: false,
-      canChangeAccess: false,
-    });
-  });
-
-  test("an Edit grant implies view but no sharing or deletion", () => {
+  test("the share permission does not extend an Edit grant", () => {
     expect(
       resolve(
         template({ grants: [roleGrant("member", AccessLevel.Edit)] }),
-        viewer({
-          roleIds: new Set(["member"]),
-          /** Holding the permission does not extend a grant */
-          hasSharePermission: true,
-        }),
+        viewer({ roleIds: new Set(["member"]), hasSharePermission: true }),
       ),
     ).toEqual({
       canView: true,
@@ -104,102 +82,30 @@ describe("resolve event template access", () => {
     });
   });
 
-  test("ignores grants for roles the viewer does not hold", () => {
-    expect(
-      resolve(
-        template({ grants: [roleGrant("officer", AccessLevel.Edit)] }),
-        viewer({ roleIds: new Set(["member"]) }),
-      ),
-    ).toEqual({
-      canView: false,
-      canEdit: false,
-      canManage: false,
-      canChangeAccess: false,
+  test("a Manage grant changes the access only with the share permission and never transfers", () => {
+    const managedTemplate = template({
+      grants: [roleGrant("officer", AccessLevel.Manage)],
     });
-  });
+    const asManager = (hasSharePermission: boolean) =>
+      resolveAccess({
+        configuration: EVENT_TEMPLATE_ACCESS,
+        item: managedTemplate,
+        viewer: viewer({ roleIds: new Set(["officer"]), hasSharePermission }),
+      });
 
-  test("`event;manage` gets everything on a foreign personal template", () => {
-    expect(
-      resolve(template(), viewer({ hasOverridePermission: true })),
-    ).toEqual({
-      canView: true,
-      canEdit: true,
+    expect(asManager(false)).toMatchObject({
+      canManage: true,
+      canChangeAccess: false,
+      canTransferOwner: false,
+    });
+    expect(asManager(true)).toMatchObject({
       canManage: true,
       canChangeAccess: true,
+      canTransferOwner: false,
     });
   });
 
-  test("a deleted template grants nothing to a shared role", () => {
-    expect(
-      resolve(
-        template({
-          deletedAt: new Date(),
-          grants: [roleGrant("member", AccessLevel.Edit)],
-        }),
-        viewer({ roleIds: new Set(["member"]) }),
-      ),
-    ).toEqual({
-      canView: false,
-      canEdit: false,
-      canManage: false,
-      canChangeAccess: false,
-    });
-  });
-
-  test("a deleted template stays manageable by its owner, for the restore", () => {
-    expect(
-      resolve(
-        template({ deletedAt: new Date() }),
-        viewer({ citizenId: OWNER_ID }),
-      ),
-    ).toEqual({
-      canView: true,
-      canEdit: true,
-      canManage: true,
-      canChangeAccess: false,
-    });
-  });
-
-  test("a deleted template stays manageable by `event;manage`", () => {
-    expect(
-      resolve(
-        template({ deletedAt: new Date() }),
-        viewer({ hasOverridePermission: true }),
-      ),
-    ).toEqual({
-      canView: true,
-      canEdit: true,
-      canManage: true,
-      canChangeAccess: true,
-    });
-  });
-
-  test("the creator loses access once ownership moved on", () => {
-    expect(
-      resolve(
-        template({ ownerId: "new-owner" }),
-        viewer({ citizenId: OWNER_ID, hasSharePermission: true }),
-      ),
-    ).toEqual({
-      canView: false,
-      canEdit: false,
-      canManage: false,
-      canChangeAccess: false,
-    });
-  });
-
-  test("a session without a citizen never owns a template", () => {
-    expect(
-      resolve(template({ ownerId: null }), viewer({ citizenId: null })),
-    ).toEqual({
-      canView: false,
-      canEdit: false,
-      canManage: false,
-      canChangeAccess: false,
-    });
-  });
-
-  test("the owner and `event;manage` transfer the owner without the share permission", () => {
+  test("the owner and `event;manage` transfer the owner, the share permission alone does not", () => {
     const transfer = (currentViewer: AccessViewer) =>
       resolveAccess({
         configuration: EVENT_TEMPLATE_ACCESS,
@@ -212,45 +118,24 @@ describe("resolve event template access", () => {
     expect(transfer(viewer({ hasSharePermission: true }))).toBe(false);
   });
 
-  test("a Manage grant edits and manages, changes the access only with the share permission and never transfers", () => {
-    const managedTemplate = template({
+  test("a deleted template keeps only the owner and `event;manage`, for the restore", () => {
+    const deletedTemplate = template({
+      deletedAt: new Date(),
       grants: [roleGrant("officer", AccessLevel.Manage)],
     });
-    const asManager = (hasSharePermission: boolean) =>
-      resolveAccess({
-        configuration: EVENT_TEMPLATE_ACCESS,
-        item: managedTemplate,
-        viewer: viewer({ roleIds: new Set(["officer"]), hasSharePermission }),
-      });
 
-    expect(asManager(false)).toMatchObject({
-      canView: true,
-      canEdit: true,
-      canManage: true,
-      canChangeAccess: false,
-      canTransferOwner: false,
-    });
-    expect(asManager(true)).toMatchObject({
-      canManage: true,
-      canChangeAccess: true,
-      canTransferOwner: false,
-    });
-  });
-
-  test("a deleted template gives nothing to a Manage grant", () => {
+    expect(
+      resolve(deletedTemplate, viewer({ citizenId: OWNER_ID })).canManage,
+    ).toBe(true);
+    expect(
+      resolve(deletedTemplate, viewer({ hasOverridePermission: true }))
+        .canManage,
+    ).toBe(true);
     expect(
       resolve(
-        template({
-          deletedAt: new Date(),
-          grants: [roleGrant("officer", AccessLevel.Manage)],
-        }),
+        deletedTemplate,
         viewer({ roleIds: new Set(["officer"]), hasSharePermission: true }),
-      ),
-    ).toEqual({
-      canView: false,
-      canEdit: false,
-      canManage: false,
-      canChangeAccess: false,
-    });
+      ).canView,
+    ).toBe(false);
   });
 });
