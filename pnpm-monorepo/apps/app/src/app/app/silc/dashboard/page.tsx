@@ -1,10 +1,10 @@
 import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { SidebarLayout } from "@/modules/common/components/layouts/SidebarLayout";
-import { SuspenseWithErrorBoundaryTile } from "@/modules/common/components/SuspenseWithErrorBoundaryTile";
 import { SingleSelectComboboxFilter } from "@/modules/common/components/layouts/SidebarLayout/Filters/SingleSelectComboboxFilter";
-import { silcBalanceFilters } from "@/modules/silc/utils/silcListFilters";
+import { SuspenseWithErrorBoundaryTile } from "@/modules/common/components/SuspenseWithErrorBoundaryTile";
 import { SilcBalancesTable } from "@/modules/silc/components/SilcBalancesTable";
 import { SilcStatistics } from "@/modules/silc/components/SilcStatistics";
+import { silcBalanceFilters } from "@/modules/silc/utils/silcListFilters";
 import { AppId } from "@sam-monorepo/domain";
 import { type Metadata } from "next";
 import { FaSortAmountDown } from "react-icons/fa";
@@ -24,7 +24,9 @@ export default async function Page({
 
   return (
     <SidebarLayout
-      sidebar={<SingleSelectComboboxFilter filter={silcBalanceFilters.fields.sort} />}
+      sidebar={
+        <SingleSelectComboboxFilter filter={silcBalanceFilters.fields.sort} />
+      }
       mobileToggleLabel="Sortierung"
       mobileToggleIcon={<FaSortAmountDown />}
     >

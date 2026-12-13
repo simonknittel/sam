@@ -1,9 +1,9 @@
 import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { SidebarLayout } from "@/modules/common/components/layouts/SidebarLayout";
-import { SuspenseWithErrorBoundaryTile } from "@/modules/common/components/SuspenseWithErrorBoundaryTile";
 import { RadioFilter } from "@/modules/common/components/layouts/SidebarLayout/Filters/RadioFilter";
-import { shipChangeListFilters } from "@/modules/fleet/utils/shipChangeListFilters";
+import { SuspenseWithErrorBoundaryTile } from "@/modules/common/components/SuspenseWithErrorBoundaryTile";
 import { ShipChangesTile } from "@/modules/fleet/components/ShipChangesTile";
+import { shipChangeListFilters } from "@/modules/fleet/utils/shipChangeListFilters";
 import { AppId } from "@sam-monorepo/domain";
 import { type Metadata } from "next";
 
@@ -21,7 +21,9 @@ export default async function Page({
   await authentication.authorizePage("otherShips", "read");
 
   return (
-    <SidebarLayout sidebar={<RadioFilter filter={shipChangeListFilters.fields.changeType} />}>
+    <SidebarLayout
+      sidebar={<RadioFilter filter={shipChangeListFilters.fields.changeType} />}
+    >
       <SuspenseWithErrorBoundaryTile>
         <ShipChangesTile searchParams={searchParams} />
       </SuspenseWithErrorBoundaryTile>

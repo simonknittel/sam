@@ -1,9 +1,9 @@
 import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { getCitizenById } from "@/modules/citizen/queries/getCitizenById";
+import { RadioFilter } from "@/modules/common/components/layouts/SidebarLayout/Filters/RadioFilter";
 import { SuspenseWithErrorBoundaryTile } from "@/modules/common/components/SuspenseWithErrorBoundaryTile";
 import { generateMetadataWithTryCatch } from "@/modules/common/utils/generateMetadataWithTryCatch";
 import { EntriesOfCitizenTable } from "@/modules/penalty-points/components/EntriesOfCitizenTable";
-import { RadioFilter } from "@/modules/common/components/layouts/SidebarLayout/Filters/RadioFilter";
 import { citizenPenaltyEntryFilters } from "@/modules/penalty-points/utils/penaltyEntryListFilters";
 import { AppId } from "@sam-monorepo/domain";
 import { forbidden, notFound } from "next/navigation";

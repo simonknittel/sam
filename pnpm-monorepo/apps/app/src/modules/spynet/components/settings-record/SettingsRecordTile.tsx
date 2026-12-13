@@ -1,6 +1,6 @@
-import { EmptyState } from "@/modules/common/components/EmptyState";
 import type { ActionResponse } from "@/modules/actions/utils/createAction";
 import { Actions } from "@/modules/common/components/Actions";
+import { EmptyState } from "@/modules/common/components/EmptyState";
 import { Tile } from "@/modules/common/components/Tile";
 import type { ReactNode } from "react";
 import { CreateSettingsRecord } from "./CreateSettingsRecord";
@@ -64,9 +64,7 @@ export const SettingsRecordTile = ({
         ))}
       </ul>
 
-      {sortedRecords.length <= 0 && (
-        <EmptyState>{emptyLabel}</EmptyState>
-      )}
+      {sortedRecords.length <= 0 && <EmptyState>{emptyLabel}</EmptyState>}
     </Tile>
   );
 };

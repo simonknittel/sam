@@ -25,7 +25,8 @@ export const MyFleetTile = async ({ className, searchParams }: Props) => {
     await getMyFleetFilterChoices(),
   );
 
-  const { ships, total, value, nextCursor, prevCursor } = await getMyFleet(filters);
+  const { ships, total, value, nextCursor, prevCursor } =
+    await getMyFleet(filters);
 
   return (
     <section className={className}>

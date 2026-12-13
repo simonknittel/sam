@@ -1,9 +1,9 @@
-import { EmptyState } from "@/modules/common/components/EmptyState";
 import {
   getApplicationContext,
   getRequestActor,
   throwApplicationErrorForPage,
 } from "@/modules/application";
+import { EmptyState } from "@/modules/common/components/EmptyState";
 import { Link } from "@/modules/common/components/Link";
 import { Tile } from "@/modules/common/components/Tile";
 import { CreateMembership } from "@/modules/organizations/components/CreateMembership";

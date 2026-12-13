@@ -45,9 +45,7 @@ export const ModalContent = ({
       </ul>
     );
   } else {
-    entries = (
-      <EmptyState className="mt-8">Noch keine Einträge.</EmptyState>
-    );
+    entries = <EmptyState className="mt-8">Noch keine Einträge.</EmptyState>;
   }
 
   return (

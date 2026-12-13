@@ -1,6 +1,6 @@
-import { EmptyState } from "@/modules/common/components/EmptyState";
 import { requireAuthenticationPage } from "@/modules/auth/server";
 import { CitizenLink } from "@/modules/common/components/CitizenLink";
+import { EmptyState } from "@/modules/common/components/EmptyState";
 import { DeleteOrganizationMembership } from "@/modules/spynet/components/DeleteOrganizationMembership";
 import clsx from "clsx";
 import { forbidden } from "next/navigation";

@@ -1,5 +1,5 @@
-import { EmptyState } from "@/modules/common/components/EmptyState";
 import { requireAuthenticationPage } from "@/modules/auth/server";
+import { EmptyState } from "@/modules/common/components/EmptyState";
 import TabPanel from "@/modules/common/components/tabs/TabPanel";
 import { getCreatableClassificationLevels } from "@/modules/spynet/queries/getCreatableClassificationLevels";
 import type { CitizenNoteTabEntry } from "@sam-monorepo/application";

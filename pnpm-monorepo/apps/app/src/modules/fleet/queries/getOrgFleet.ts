@@ -10,13 +10,13 @@ import {
   UnknownCursorBehavior,
 } from "@sam-monorepo/application";
 import { cache } from "react";
+import type { orgFleetFilters } from "../utils/fleetListFilters";
 import {
   toAcquisitionSourceFilter,
   toFleetValue,
   toFlightReadyFilter,
   toShipVariant,
 } from "../utils/fleetListMapping";
-import type { orgFleetFilters } from "../utils/fleetListFilters";
 import { FleetSortParameter } from "../utils/fleetSearchParameters";
 import { FLEET_PAGE_SIZE } from "./shipQuery";
 

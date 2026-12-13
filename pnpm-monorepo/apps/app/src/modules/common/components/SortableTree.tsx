@@ -390,7 +390,8 @@ export const SortableTreeProvider = ({
       onDragMove: ({ active }) => {
         const draggedId = String(active.id);
         const slot = dropRef.current?.slot ?? null;
-        if (isSameTreeDropSlot(slot, announcedSlotRef.current)) return undefined;
+        if (isSameTreeDropSlot(slot, announcedSlotRef.current))
+          return undefined;
         announcedSlotRef.current = slot;
 
         const name = getName(draggedId);
