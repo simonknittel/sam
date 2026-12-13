@@ -99,17 +99,13 @@ const toDrafts = <
   );
 };
 
-/** The greetings carry their wording in the payload */
-const toGreetingDrafts = <
-  Kind extends
-    | NotificationKind.Birthday
-    | NotificationKind.NewYear
-    | NotificationKind.Welcome,
->(
+/** For a rule of at most one recipient */
+const toDraftsOfRecipient = <Kind extends NotificationKind>(
   kind: Kind,
   recipient: Recipient | null,
-  wording: OnSiteNotificationPayload<Kind>,
-) => (recipient ? [toDraft(kind, recipient, wording)] : []);
+  payload: OnSiteNotificationPayload<Kind>,
+): OnSiteNotificationDraft[] =>
+  recipient ? [toDraft(kind, recipient, payload)] : [];
 
 /** The recipient rules are in `recipients/`. The router calls them. */
 export const NOTIFICATION_RECIPIENTS: {
@@ -425,13 +421,12 @@ export const NOTIFICATION_RECIPIENTS: {
     );
   },
 
-  [NotificationKind.FleetUpdateReminder]: async (context, trigger) => {
-    const recipient = await findFleetUpdateReminderRecipient(context, trigger);
-
-    return recipient
-      ? [toDraft(NotificationKind.FleetUpdateReminder, recipient, {})]
-      : [];
-  },
+  [NotificationKind.FleetUpdateReminder]: async (context, trigger) =>
+    toDraftsOfRecipient(
+      NotificationKind.FleetUpdateReminder,
+      await findFleetUpdateReminderRecipient(context, trigger),
+      {},
+    ),
 
   [NotificationKind.RoleAdded]: async (context, trigger) => {
     const result = await findRoleAddedRecipient(context, trigger);
@@ -513,14 +508,14 @@ export const NOTIFICATION_RECIPIENTS: {
   },
 
   [NotificationKind.Birthday]: async (context, trigger) =>
-    toGreetingDrafts(
+    toDraftsOfRecipient(
       NotificationKind.Birthday,
       await findGreetingRecipient(context, { citizenId: trigger.citizenId }),
       pickBirthdayWording(),
     ),
 
   [NotificationKind.NewYear]: async (context, trigger) =>
-    toGreetingDrafts(
+    toDraftsOfRecipient(
       NotificationKind.NewYear,
       await findGreetingRecipient(context, { citizenId: trigger.citizenId }),
       pickNewYearWording(trigger.year),
@@ -675,7 +670,7 @@ export const NOTIFICATION_RECIPIENTS: {
   },
 
   [NotificationKind.Welcome]: async (context, trigger) =>
-    toGreetingDrafts(
+    toDraftsOfRecipient(
       NotificationKind.Welcome,
       await findGreetingRecipient(context, { citizenId: trigger.citizenId }),
       pickWelcomeWording(),
