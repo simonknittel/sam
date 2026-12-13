@@ -5,7 +5,6 @@ title: Patches im Kalender
 kind: new
 apps:
   - calendar
-  - dashboard
 tracked: true
 ---
 
