@@ -8,6 +8,7 @@ import {
 import {
   BRIEFING_PAGE_ACCESS,
   EVENT_ACCESS,
+  EVENT_TEMPLATE_ACCESS,
   TASK_ACCESS,
   WIKI_PAGE_ACCESS,
 } from "./accessItemKind.js";
@@ -57,6 +58,18 @@ describe("find access grants problem", () => {
         },
       ]),
     ).toBe(AccessGrantsProblem.GranteeKindNotAllowed);
+  });
+
+  test("refuses an everyone grant above View", () => {
+    for (const configuration of [EVENT_ACCESS, EVENT_TEMPLATE_ACCESS])
+      expect(
+        findAccessGrantsProblem(configuration, [
+          {
+            grantee: { kind: AccessGranteeKind.Everyone },
+            level: AccessLevel.Manage,
+          },
+        ]),
+      ).toBe(AccessGrantsProblem.EveryoneAboveView);
   });
 
   test("refuses a position grant without a position", () => {

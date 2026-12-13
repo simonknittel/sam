@@ -1,10 +1,13 @@
 import type { AccessGrant } from "./accessGrant.js";
 import { AccessGranteeKind, getAccessGranteeKey } from "./accessGrantee.js";
 import type { AccessItemKindConfiguration } from "./accessItemKind.js";
+import { AccessLevel } from "./accessLevel.js";
 
 export enum AccessGrantsProblem {
   LevelNotAllowed = "level_not_allowed",
   GranteeKindNotAllowed = "grantee_kind_not_allowed",
+  /** An "everyone" grant gives only View: everyone may never change an item */
+  EveryoneAboveView = "everyone_above_view",
   /** A position grant without a position */
   PositionMissing = "position_missing",
   /** Each grantee has one grant: a higher level includes the lower ones */
@@ -32,6 +35,12 @@ export const findAccessGrantsProblem = (
 
     if (!configuration.allowedGranteeKinds.includes(grantee.kind))
       return AccessGrantsProblem.GranteeKindNotAllowed;
+
+    if (
+      grantee.kind === AccessGranteeKind.Everyone &&
+      level !== AccessLevel.View
+    )
+      return AccessGrantsProblem.EveryoneAboveView;
 
     if (grantee.kind === AccessGranteeKind.Position && !grantee.positionId)
       return AccessGrantsProblem.PositionMissing;

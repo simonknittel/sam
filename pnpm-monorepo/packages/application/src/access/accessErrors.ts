@@ -3,6 +3,7 @@ import { AccessGrantsProblem } from "@sam-monorepo/domain";
 export enum AccessErrorMessage {
   LevelNotAllowed = "The item does not allow the level of a grant",
   GranteeKindNotAllowed = "The item does not allow the grantee of a grant",
+  EveryoneAboveView = "An everyone grant can only give View",
   PositionMissing = "A grant of a position needs a position",
   DuplicateGrantee = "A grantee has more than one grant",
   TooManyRoleGrants = "The item has too many grants of roles",
@@ -28,6 +29,8 @@ export const getAccessGrantsProblemMessage = (
       return AccessErrorMessage.LevelNotAllowed;
     case AccessGrantsProblem.GranteeKindNotAllowed:
       return AccessErrorMessage.GranteeKindNotAllowed;
+    case AccessGrantsProblem.EveryoneAboveView:
+      return AccessErrorMessage.EveryoneAboveView;
     case AccessGrantsProblem.PositionMissing:
       return AccessErrorMessage.PositionMissing;
     case AccessGrantsProblem.DuplicateGrantee:

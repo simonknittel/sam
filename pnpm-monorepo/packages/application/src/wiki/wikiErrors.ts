@@ -30,7 +30,7 @@ export enum WikiErrorMessage {
    * Until the contract migration, an "everyone" grant of a wiki page is the
    * visibility PUBLIC, which only a top-level page can have
    */
-  PublicOnlyOnTopLevelPage = "Only a top-level page can be public, with an everyone View grant",
+  PublicOnlyOnTopLevelPage = "Only a top-level page can be public",
   /** Only the effective owner and `wiki;manage` hold the transfer */
   OwnerTransferForbidden = "The user cannot transfer the owner of the page",
   TooManyOpenReports = "The citizen has too many open reports",

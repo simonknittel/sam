@@ -9,6 +9,8 @@ export const ACCESS_ERROR_TEXTS = {
   [AccessErrorMessage.LevelNotAllowed]: "Diese Stufe ist hier nicht möglich.",
   [AccessErrorMessage.GranteeKindNotAllowed]:
     "Diese Freigabe ist hier nicht möglich.",
+  [AccessErrorMessage.EveryoneAboveView]:
+    "Für alle kannst du nur das Ansehen freigeben.",
   [AccessErrorMessage.PositionMissing]: "Wähle eine Position aus.",
   [AccessErrorMessage.DuplicateGrantee]:
     "Jeder Citizen und jede Rolle darf nur einmal vorkommen.",

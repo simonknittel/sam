@@ -171,11 +171,7 @@ const requireValidWikiPageGrants = async (
     getWikiPageGrantsWithEveryone(page),
   );
 
-  const everyoneGrant = grants.find(isEveryoneGrant);
-  if (
-    everyoneGrant &&
-    (page.parentId !== null || everyoneGrant.level !== AccessLevel.View)
-  )
+  if (page.parentId !== null && grants.some(isEveryoneGrant))
     throw new ValidationError(WikiErrorMessage.PublicOnlyOnTopLevelPage);
 
   if (page.parentId)
