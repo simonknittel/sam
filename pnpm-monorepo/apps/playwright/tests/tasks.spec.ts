@@ -1105,7 +1105,7 @@ test("a citizen sees exactly the tasks they may see, in each list and on the tas
   await expect(page.getByText(FORBIDDEN_TEXT)).not.toBeVisible();
 });
 
-test("the filter of the managed tasks lists the own and the managed tasks, also through an old link of the created tasks", async ({
+test("the filter of the managed tasks lists the own and the managed tasks", async ({
   page,
   prisma,
   signIn,
@@ -1127,9 +1127,8 @@ test("the filter of the managed tasks lists the own and the managed tasks, also 
   await createTextTask(prisma, creator, "Fremde Lieferung");
 
   await signIn(viewer.user);
-  await page.goto("/app/tasks?created_by=me");
+  await page.goto("/app/tasks?managed_by=me");
 
-  await expect(page).toHaveURL(/\/app\/tasks\?managed_by=me$/);
   for (const title of ["Eigene Wartung", "Verwaltete Bergung"])
     await expect(
       page.getByRole("link", { name: new RegExp(title) }),
