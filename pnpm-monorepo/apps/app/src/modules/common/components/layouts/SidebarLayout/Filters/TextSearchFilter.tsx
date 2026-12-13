@@ -2,6 +2,7 @@
 
 import { AsciiSpinner } from "@/modules/common/components/AsciiSpinner";
 import { cursorPaginationParsers } from "@/modules/common/CursorPagination/cursorPaginationParsers";
+import type { TextFilterField } from "@/modules/common/utils/listFilters";
 import clsx from "clsx";
 import { parseAsString, useQueryState, useQueryStates } from "nuqs";
 import { useRef, type ChangeEventHandler, type FocusEventHandler } from "react";
@@ -9,24 +10,15 @@ import { FaSearch, FaTimes } from "react-icons/fa";
 import { useFilterTransition } from "../FilterTransition";
 
 interface Props {
-  readonly name?: string;
-  readonly label: string;
-  readonly placeholder?: string;
+  readonly filter: TextFilterField;
   readonly className?: string;
-  readonly resetCursorPagination?: boolean;
 }
 
-export const TextSearchFilter = ({
-  name = "q",
-  label,
-  placeholder = "Suche...",
-  className,
-  resetCursorPagination,
-}: Props) => {
+export const TextSearchFilter = ({ filter, className }: Props) => {
   const [isLoading, startTransition] = useFilterTransition();
 
   const [query, setQuery] = useQueryState(
-    name,
+    filter.name,
     parseAsString.withDefault("").withOptions({
       shallow: false,
       startTransition,
@@ -53,7 +45,7 @@ export const TextSearchFilter = ({
   const setValueAndResetPagination = async (newQuery: string | null) => {
     void setQuery(newQuery);
 
-    if (resetCursorPagination) {
+    if (filter.resetsPagination) {
       await setPagination({
         cursor: null,
         direction: null,
@@ -77,7 +69,7 @@ export const TextSearchFilter = ({
   return (
     <div className={clsx("corners-secondary bg-secondary p-2", className)}>
       <p className="flex items-center gap-1 font-mono text-sm text-white/40 uppercase">
-        {label}
+        {filter.label}
         {isLoading && <AsciiSpinner className="text-xs" />}
       </p>
 
@@ -91,13 +83,13 @@ export const TextSearchFilter = ({
             value={query ?? ""}
             onChange={handleChange}
             onBlur={handleBlur}
-            placeholder={placeholder}
+            placeholder={filter.placeholder ?? "Suche..."}
             className="h-6 w-full flex-1 bg-transparent text-sm outline-none placeholder:text-white/40"
             autoComplete="off"
             autoCorrect="off"
             spellCheck="false"
             autoCapitalize="off"
-            aria-label={label}
+            aria-label={filter.label}
             data-bwignore="true"
             data-1p-ignore="true"
             data-lpignore="true"

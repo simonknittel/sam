@@ -1,28 +1,23 @@
 "use client";
 
-import { cursorPaginationParsers } from "@/modules/common/CursorPagination/cursorPaginationParsers";
+import type {
+  FilterChoice,
+  MultiChoiceFilterField,
+} from "@/modules/common/utils/listFilters";
 import { Combobox } from "@base-ui/react/combobox";
 import clsx from "clsx";
-import { useTopLoader } from "nextjs-toploader";
-import {
-  parseAsArrayOf,
-  parseAsString,
-  useQueryState,
-  useQueryStates,
-} from "nuqs";
-import { useEffect, useId, useMemo } from "react";
+import { parseAsArrayOf, parseAsString, useQueryState } from "nuqs";
+import { useId, useMemo } from "react";
 import { FaCheck, FaChevronDown, FaTimes } from "react-icons/fa";
-import { useFilterTransition } from "../FilterTransition";
+import { useListFilterUpdate } from "./useListFilterUpdate";
 
-interface Item {
-  readonly value: string;
-  readonly label: string;
-  readonly group?: string;
-}
+type Item = FilterChoice;
+
+const EMPTY_ITEMS: readonly Item[] = [];
 
 interface ItemGroup {
   readonly value: string;
-  readonly items: Item[];
+  readonly items: readonly Item[];
 }
 
 const compareByLabel = (first: Item, second: Item) =>
@@ -52,36 +47,27 @@ const Option = ({ item, isInGroup }: OptionProps) => (
 );
 
 interface Props {
-  readonly name: string;
-  readonly label: string;
-  readonly items: Item[];
+  readonly filter: MultiChoiceFilterField;
+  /** Instead of the choices of the definition */
+  readonly choices?: readonly FilterChoice[];
   readonly className?: string;
   readonly placeholder?: string;
-  readonly resetCursorPagination?: boolean;
 }
 
 export const MultiSelectComboboxFilter = ({
-  name,
-  label,
-  items,
+  filter,
+  choices,
   className,
   placeholder = "Alle",
-  resetCursorPagination,
 }: Props) => {
   const id = useId();
-  const [isLoading, startTransition] = useFilterTransition();
+  const { options, resetPagination } = useListFilterUpdate(filter);
+  const items = choices ?? filter.choices ?? EMPTY_ITEMS;
 
   const [selectedValues, setSelectedValues] = useQueryState(
-    name,
-    parseAsArrayOf(parseAsString).withDefault([]).withOptions({
-      shallow: false,
-      startTransition,
-    }),
+    filter.name,
+    parseAsArrayOf(parseAsString).withDefault([]).withOptions(options),
   );
-  const [, setPagination] = useQueryStates(cursorPaginationParsers, {
-    shallow: false,
-    startTransition,
-  });
 
   /**
    * The React Compiler does not memoize `sortedItems`, `selectedItems` and
@@ -98,20 +84,10 @@ export const MultiSelectComboboxFilter = ({
     return sortedItems.filter((item) => selected.has(item.value));
   }, [sortedItems, selectedValues]);
 
-  const setValueAndResetPagination = (newItems: Item[]) => {
-    /** In the same tick, nuqs gives both changes one URL update */
+  const handleValueChange = (newItems: Item[]) => {
     void setSelectedValues(newItems.map((item) => item.value));
-    if (resetCursorPagination)
-      void setPagination({ cursor: null, direction: null });
+    resetPagination();
   };
-
-  const loader = useTopLoader();
-
-  useEffect(() => {
-    if (isLoading) {
-      loader.start();
-    }
-  }, [loader, isLoading]);
 
   const hasGroups = items.some((item) => item.group !== undefined);
 
@@ -132,13 +108,15 @@ export const MultiSelectComboboxFilter = ({
 
   return (
     <div className={clsx("corners-secondary bg-secondary p-2", className)}>
-      <p className="font-mono text-sm text-white/40 uppercase">{label}</p>
+      <p className="font-mono text-sm text-white/40 uppercase">
+        {filter.label}
+      </p>
 
       <Combobox.Root
         items={groupedItems ?? sortedItems}
         value={selectedItems}
         multiple
-        onValueChange={setValueAndResetPagination}
+        onValueChange={handleValueChange}
       >
         <div className="mt-1">
           <div className="relative rounded-secondary border border-neutral-800 bg-neutral-900 p-1 outline-offset-4 outline-interaction-700 focus-visible:outline-2">
@@ -163,7 +141,7 @@ export const MultiSelectComboboxFilter = ({
 
                       <Combobox.Input
                         id={id}
-                        aria-label={label}
+                        aria-label={filter.label}
                         placeholder={value.length > 0 ? "" : placeholder}
                         className="h-6 min-w-16 flex-1 border-0 bg-transparent px-1 text-sm outline-none placeholder:text-neutral-500"
                         autoComplete="off"

@@ -1,47 +1,25 @@
 "use client";
 
 import { ItemPickerMode } from "@/modules/common/components/ItemPicker/ItemPickerMode";
-import { useFilterTransition } from "@/modules/common/components/layouts/SidebarLayout/FilterTransition";
-import { cursorPaginationParsers } from "@/modules/common/CursorPagination/cursorPaginationParsers";
+import { useListFilterUpdate } from "@/modules/common/components/layouts/SidebarLayout/Filters/useListFilterUpdate";
+import type { MultiChoiceFilterField } from "@/modules/common/utils/listFilters";
 import { RolePicker } from "@/modules/roles/components/RolePicker/RolePicker";
 import type { BadgeRole } from "@/modules/roles/queries/getRoles";
-import { useTopLoader } from "nextjs-toploader";
-import {
-  parseAsArrayOf,
-  parseAsString,
-  useQueryState,
-  useQueryStates,
-} from "nuqs";
-import { useEffect, useState } from "react";
+import { parseAsArrayOf, parseAsString, useQueryState } from "nuqs";
+import { useState } from "react";
 
 interface Props {
-  readonly name: string;
-  readonly resetCursorPagination?: boolean;
+  readonly filter: MultiChoiceFilterField;
   readonly max?: number;
 }
 
 /** A change in the open popover applies when the popover closes */
-export const RoleFilter = ({ name, resetCursorPagination, max }: Props) => {
-  const [isLoading, startTransition] = useFilterTransition();
+export const RoleFilter = ({ filter, max }: Props) => {
+  const { options, resetPagination } = useListFilterUpdate(filter);
   const [roleIds, setRoleIds] = useQueryState(
-    name,
-    parseAsArrayOf(parseAsString).withDefault([]).withOptions({
-      shallow: false,
-      startTransition,
-    }),
+    filter.name,
+    parseAsArrayOf(parseAsString).withDefault([]).withOptions(options),
   );
-  const [, setPagination] = useQueryStates(cursorPaginationParsers, {
-    shallow: false,
-    startTransition,
-  });
-
-  const loader = useTopLoader();
-
-  useEffect(() => {
-    if (isLoading) {
-      loader.start();
-    }
-  }, [loader, isLoading]);
 
   const appliedRoleIds = [...new Set(roleIds)];
 
@@ -58,10 +36,8 @@ export const RoleFilter = ({ name, resetCursorPagination, max }: Props) => {
     )
       return;
 
-    /** In the same tick, nuqs gives both changes one URL update */
     void setRoleIds([...roleIdSet]);
-    if (resetCursorPagination)
-      void setPagination({ cursor: null, direction: null });
+    resetPagination();
   };
 
   const handleChange = (newRoleIds: BadgeRole["id"][]) => {
@@ -84,7 +60,9 @@ export const RoleFilter = ({ name, resetCursorPagination, max }: Props) => {
 
   return (
     <div className="corners-secondary bg-secondary p-2">
-      <p className="font-mono text-sm text-white/40 uppercase">Rollen</p>
+      <p className="font-mono text-sm text-white/40 uppercase">
+        {filter.label}
+      </p>
 
       <RolePicker
         className="mt-1"

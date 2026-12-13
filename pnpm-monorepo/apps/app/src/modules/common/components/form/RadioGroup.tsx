@@ -6,11 +6,11 @@ interface Props<Value extends string> {
   readonly name: string;
   /** If the group has a visible heading, use the text of the heading. */
   readonly label: string;
-  readonly items: {
-    value: Value;
-    label: string;
-    icon?: ReactNode;
-    hint?: ReactNode;
+  readonly items: readonly {
+    readonly value: Value;
+    readonly label: string;
+    readonly icon?: ReactNode;
+    readonly hint?: ReactNode;
   }[];
   readonly value: Value;
   readonly onChange: (value: Value) => void;

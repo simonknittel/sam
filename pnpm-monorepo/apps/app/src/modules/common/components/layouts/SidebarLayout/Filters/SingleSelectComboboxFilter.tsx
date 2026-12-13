@@ -1,51 +1,38 @@
 "use client";
 
-import { cursorPaginationParsers } from "@/modules/common/CursorPagination/cursorPaginationParsers";
+import type {
+  ChoiceFilterField,
+  FilterChoice,
+} from "@/modules/common/utils/listFilters";
 import { Combobox } from "@base-ui/react/combobox";
 import clsx from "clsx";
-import { useTopLoader } from "nextjs-toploader";
-import { parseAsString, useQueryState, useQueryStates } from "nuqs";
-import { useEffect, useId } from "react";
+import { useQueryState } from "nuqs";
+import { useId } from "react";
 import { FaCheck, FaChevronDown } from "react-icons/fa";
-import { useFilterTransition } from "../FilterTransition";
-
-interface Item {
-  readonly value: string;
-  readonly label: string;
-}
+import { parseChoice, useListFilterUpdate } from "./useListFilterUpdate";
 
 interface Props {
-  readonly name: string;
-  readonly label: string;
-  readonly items: Item[];
+  readonly filter: ChoiceFilterField;
+  /** Instead of the choices of the definition */
+  readonly choices?: readonly FilterChoice[];
   readonly className?: string;
   readonly placeholder?: string;
-  readonly resetCursorPagination?: boolean;
 }
 
 export const SingleSelectComboboxFilter = ({
-  name,
-  label,
-  items,
+  filter,
+  choices,
   className,
   placeholder,
-  resetCursorPagination,
 }: Props) => {
   const id = useId();
-  const [isLoading, startTransition] = useFilterTransition();
+  const { options, resetPagination } = useListFilterUpdate(filter);
+  const items = choices ?? filter.choices ?? [];
 
   const [selectedValue, setSelectedValue] = useQueryState(
-    name,
-    parseAsString.withDefault(items[0]?.value ?? "").withOptions({
-      shallow: false,
-      startTransition,
-    }),
+    filter.name,
+    parseChoice(filter, items).withOptions(options),
   );
-
-  const [, setPagination] = useQueryStates(cursorPaginationParsers, {
-    shallow: false,
-    startTransition,
-  });
 
   /**
    * The combobox gets the plain values, not the item objects: a server render
@@ -54,36 +41,30 @@ export const SingleSelectComboboxFilter = ({
    */
   const labelByValue = new Map(items.map((item) => [item.value, item.label]));
 
-  const setValueAndResetPagination = (newValue: string | null) => {
+  /** A cleared input gives null: the filter goes back to its default */
+  const handleValueChange = (newValue: string | null) => {
     void setSelectedValue(newValue);
-    if (resetCursorPagination)
-      void setPagination({ cursor: null, direction: null });
+    resetPagination();
   };
-
-  const loader = useTopLoader();
-
-  useEffect(() => {
-    if (isLoading) {
-      loader.start();
-    }
-  }, [loader, isLoading]);
 
   return (
     <div className={clsx("corners-secondary bg-secondary p-2", className)}>
-      <p className="font-mono text-sm text-white/40 uppercase">{label}</p>
+      <p className="font-mono text-sm text-white/40 uppercase">
+        {filter.label}
+      </p>
 
       <Combobox.Root
         items={items.map((item) => item.value)}
         value={labelByValue.has(selectedValue) ? selectedValue : null}
         itemToStringLabel={(value: string) => labelByValue.get(value) ?? value}
-        onValueChange={setValueAndResetPagination}
+        onValueChange={handleValueChange}
       >
         <div className="mt-1">
           <div className="relative rounded-secondary border border-neutral-800 bg-neutral-900 p-1 outline-offset-4 outline-interaction-700 focus-visible:outline-2">
             <Combobox.InputGroup>
               <Combobox.Input
                 id={id}
-                aria-label={label}
+                aria-label={filter.label}
                 placeholder={placeholder}
                 className="h-6 w-full min-w-16 flex-1 border-0 bg-transparent px-1 text-sm outline-none placeholder:text-neutral-500"
                 autoComplete="off"

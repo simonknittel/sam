@@ -1,67 +1,47 @@
 "use client";
 
-import { cursorPaginationParsers } from "@/modules/common/CursorPagination/cursorPaginationParsers";
+import type {
+  ChoiceFilterField,
+  FilterChoice,
+} from "@/modules/common/utils/listFilters";
 import clsx from "clsx";
-import { useTopLoader } from "nextjs-toploader";
-import { useQueryState, useQueryStates } from "nuqs";
-import { useEffect } from "react";
+import { useQueryState } from "nuqs";
 import { RadioGroup } from "../../../form/RadioGroup";
-import { useFilterTransition } from "../FilterTransition";
+import { parseChoice, useListFilterUpdate } from "./useListFilterUpdate";
 
 interface Props {
-  readonly name: string;
-  readonly label: string;
-  readonly items: { value: string; label: string; default?: boolean }[];
+  readonly filter: ChoiceFilterField;
+  /** Instead of the choices of the definition */
+  readonly choices?: readonly FilterChoice[];
   readonly className?: string;
-  readonly resetCursorPagination?: boolean;
 }
 
-export const RadioFilter = ({
-  name,
-  label,
-  items,
-  className,
-  resetCursorPagination,
-}: Props) => {
-  const [isLoading, startTransition] = useFilterTransition();
+export const RadioFilter = ({ filter, choices, className }: Props) => {
+  const { options, resetPagination } = useListFilterUpdate(filter);
+  const visibleChoices = choices ?? filter.choices ?? [];
 
-  const [value, setValue] = useQueryState(name, {
-    shallow: false,
-    startTransition,
-  });
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const [_, setPagination] = useQueryStates(cursorPaginationParsers, {
-    shallow: false,
-    startTransition,
-  });
+  const [value, setValue] = useQueryState(
+    filter.name,
+    parseChoice(filter, visibleChoices).withOptions(options),
+  );
 
-  const setValueAndResetPagination = (newValue: string) => {
+  const handleChange = (newValue: string) => {
     void setValue(newValue);
-    if (resetCursorPagination)
-      void setPagination({ cursor: null, direction: null });
+    resetPagination();
   };
-
-  const loader = useTopLoader();
-
-  useEffect(() => {
-    if (isLoading) {
-      loader.start();
-    }
-  }, [loader, isLoading]);
-
-  let defaultItem = items.find((item) => item.default);
-  if (!defaultItem) defaultItem = items[0];
 
   return (
     <div className={clsx("corners-secondary bg-secondary p-2", className)}>
-      <p className="font-mono text-sm text-white/40 uppercase">{label}</p>
+      <p className="font-mono text-sm text-white/40 uppercase">
+        {filter.label}
+      </p>
 
       <RadioGroup
-        label={label}
-        name={name}
-        items={items}
-        value={value || defaultItem.value}
-        onChange={setValueAndResetPagination}
+        label={filter.label}
+        name={filter.name}
+        items={visibleChoices}
+        value={value}
+        onChange={handleChange}
         className="mt-1"
       />
     </div>
