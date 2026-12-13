@@ -76,21 +76,11 @@ export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
     isTracked: true,
     requiresAuth: { resource: "event", action: "read" },
     body: () => (
-      <>
-        <p>Eine Event-Vorlage hat jetzt neben ihrem Besitzer auch Manager.</p>
-
-        <ul className="flex list-disc flex-col gap-1 pl-5">
-          <li>
-            Im Tab &bdquo;Freigabe&ldquo; gibt es für Rollen die neue Stufe
-            &bdquo;Verwalten&ldquo;. Wer eine dieser Rollen hat, wird Manager
-            und kann die Vorlage bearbeiten und löschen.
-          </li>
-          <li>
-            Der Besitzer kann die Vorlage im selben Tab mit &bdquo;Besitz
-            übertragen&ldquo; an einen anderen Citizen weitergeben.
-          </li>
-        </ul>
-      </>
+      <p>
+        Im Tab &bdquo;Freigabe&ldquo; gibt es für Rollen die neue Stufe
+        &bdquo;Verwalten&ldquo;: Wer eine Rolle mit dieser Stufe hat, ist
+        Manager und kann die Vorlage bearbeiten und löschen.
+      </p>
     ),
   },
 
