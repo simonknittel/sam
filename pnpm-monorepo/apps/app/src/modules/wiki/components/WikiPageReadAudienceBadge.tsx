@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { useWikiPagePermissionsDialog } from "./WikiPagePermissionsOpener";
+import { useWikiPagePermissionsDialog } from "./WikiPagePermissionsDialogContext";
 
 interface Props {
   /** Who may read the page, e.g. `alle` or `ausgewählte Rollen` */

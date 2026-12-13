@@ -16,7 +16,7 @@ interface Props {
   };
 }
 
-export const DuplicateFlowModal = ({ source }: Props) => (
+export const DuplicateFlowButton = ({ source }: Props) => (
   <DialogForm
     trigger={
       <Button2

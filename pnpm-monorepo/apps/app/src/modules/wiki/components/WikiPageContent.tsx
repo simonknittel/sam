@@ -45,21 +45,21 @@ import {
 } from "../utils/wikiPageHref";
 import { getWikiRoleReadAudienceLabel } from "../utils/wikiReadAudienceLabel";
 import { CopyWikiPageModal } from "./CopyWikiPageModal";
-import { DeleteWikiPageModal } from "./DeleteWikiPageModal";
-import { MoveWikiPageModal } from "./MoveWikiPageModal";
-import { ReportWikiPageModal } from "./ReportWikiPageModal";
+import { DeleteWikiPageButton } from "./DeleteWikiPageButton";
+import { MoveWikiPageButton } from "./MoveWikiPageButton";
+import { ReportWikiPageButton } from "./ReportWikiPageButton";
 import { TrackWikiPageVisit } from "./TrackWikiPageVisit";
 import { WikiEditModeProvider } from "./WikiEditModeProvider";
 import { WikiEditModeToggle } from "./WikiEditModeToggle";
 import { WikiPageBreadcrumbs } from "./WikiPageBreadcrumbs";
 import { WikiPageDetailsPopover } from "./WikiPageDetailsPopover";
 import { WikiPageEditorSection } from "./WikiPageEditorSection";
-import { WikiPageExportImportModal } from "./WikiPageExportImportModal";
+import { WikiPageExportImportButton } from "./WikiPageExportImportButton";
 import { WikiPageHeading } from "./WikiPageHeading";
 import { WikiPagePermissionsButton } from "./WikiPagePermissionsButton";
 import { WikiPagePermissionsProvider } from "./WikiPagePermissionsProvider";
 import { WikiPageReadAudienceBadge } from "./WikiPageReadAudienceBadge";
-import { WikiPageSidebarModeModal } from "./WikiPageSidebarModeModal";
+import { WikiPageSidebarModeButton } from "./WikiPageSidebarModeButton";
 import { WikiPageTags } from "./WikiPageTags";
 
 interface Props {
@@ -280,7 +280,7 @@ export const WikiPageContent = async ({
             isFavorite={favoritePageIds.has(page.id)}
           />
 
-          <ReportWikiPageModal pageId={page.id} title={page.title} />
+          <ReportWikiPageButton pageId={page.id} title={page.title} />
 
           <CopyWikiPageModal
             pageId={page.id}
@@ -299,20 +299,20 @@ export const WikiPageContent = async ({
                 <FaHistory />
               </Button2>
               {!isLockedRoot && (
-                <MoveWikiPageModal
+                <MoveWikiPageButton
                   pageId={page.id}
                   allowTopLevel={canCreateTopLevel}
                   currentParentId={page.parentId}
                 />
               )}
-              <WikiPageSidebarModeModal
+              <WikiPageSidebarModeButton
                 pageId={page.id}
                 sidebarMode={page.sidebarMode}
               />
               <WikiPagePermissionsButton />
 
               {!isLockedRoot && (
-                <DeleteWikiPageModal
+                <DeleteWikiPageButton
                   pageId={page.id}
                   title={page.title}
                   descendantCount={descendantIds.length}
@@ -322,7 +322,7 @@ export const WikiPageContent = async ({
           )}
 
           {context.viewer.hasOverridePermission && (
-            <WikiPageExportImportModal
+            <WikiPageExportImportButton
               pageId={page.id}
               title={page.title}
               canImport

@@ -4,8 +4,8 @@ import type { Variant } from "@sam-monorepo/database/browser";
 import clsx from "clsx";
 import { useId } from "react";
 import { FaBookOpen } from "react-icons/fa";
-import { CreateVariantWikiPageModal } from "./CreateVariantWikiPageModal";
-import { LinkVariantWikiPageModal } from "./LinkVariantWikiPageModal";
+import { CreateVariantWikiPageButton } from "./CreateVariantWikiPageButton";
+import { LinkVariantWikiPageButton } from "./LinkVariantWikiPageButton";
 
 interface Props {
   readonly className?: string;
@@ -41,9 +41,9 @@ export const VariantWikiPagePrompt = ({
       </div>
 
       <div className="flex flex-wrap gap-2">
-        <LinkVariantWikiPageModal variantId={variant.id} />
+        <LinkVariantWikiPageButton variantId={variant.id} />
 
-        <CreateVariantWikiPageModal
+        <CreateVariantWikiPageButton
           variant={variant}
           allowTopLevel={allowTopLevel}
         />

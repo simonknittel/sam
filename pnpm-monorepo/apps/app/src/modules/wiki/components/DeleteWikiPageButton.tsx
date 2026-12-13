@@ -18,7 +18,7 @@ interface Props {
  * An error shows as a toast: when a different user deleted the page before,
  * the refreshed page has no dialog anymore
  */
-export const DeleteWikiPageModal = ({
+export const DeleteWikiPageButton = ({
   className,
   pageId,
   title,

@@ -2,7 +2,7 @@
 
 import { Button2, Button2Variant } from "@/modules/common/components/Button2";
 import { FaLock } from "react-icons/fa";
-import { useWikiPagePermissionsDialog } from "./WikiPagePermissionsOpener";
+import { useWikiPagePermissionsDialog } from "./WikiPagePermissionsDialogContext";
 
 export const WikiPagePermissionsButton = () => {
   const renderDialog = useWikiPagePermissionsDialog();

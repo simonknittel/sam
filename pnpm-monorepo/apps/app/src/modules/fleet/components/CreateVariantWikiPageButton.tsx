@@ -22,7 +22,7 @@ interface Props {
   readonly allowTopLevel: boolean;
 }
 
-export const CreateVariantWikiPageModal = ({
+export const CreateVariantWikiPageButton = ({
   variant,
   allowTopLevel,
 }: Props) => (

@@ -2,7 +2,7 @@ import { getAllClassificationLevels } from "@/modules/spynet/queries/getAllClass
 import { getAllNoteTypes } from "@/modules/spynet/queries/getAllNoteTypes";
 import { getCreatableClassificationLevels } from "@/modules/spynet/queries/getCreatableClassificationLevels";
 import type { CitizenNoteRow } from "@sam-monorepo/application";
-import { UpdateNoteModal } from "./UpdateNoteModal";
+import { UpdateNoteButton } from "./UpdateNoteButton";
 
 /**
  * With the current value of the note: without it, the select shows a different
@@ -58,7 +58,7 @@ export const UpdateNote = async ({ note, withBullet = false }: Props) => {
   );
 
   const modal = (
-    <UpdateNoteModal
+    <UpdateNoteButton
       className={withBullet ? "h-auto self-center" : undefined}
       note={{ id, noteTypeId, classificationLevelId }}
       noteTypes={noteTypeOptions.map(({ noteType }) => noteType)}

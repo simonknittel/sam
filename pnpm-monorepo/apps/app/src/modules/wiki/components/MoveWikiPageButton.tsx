@@ -18,7 +18,7 @@ interface Props {
   readonly currentParentId: string | null;
 }
 
-export const MoveWikiPageModal = ({
+export const MoveWikiPageButton = ({
   className,
   pageId,
   allowTopLevel,

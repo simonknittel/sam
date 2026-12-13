@@ -19,7 +19,7 @@ interface Props {
 }
 
 /** For wiki admins (in a briefing: for the admins of the page) */
-export const WikiPageExportImportModal = ({
+export const WikiPageExportImportButton = ({
   className,
   pageId,
   title,

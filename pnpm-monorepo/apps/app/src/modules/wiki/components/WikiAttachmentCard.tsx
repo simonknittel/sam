@@ -1,6 +1,6 @@
 import { formatWikiAttachmentSize } from "@sam-monorepo/wiki-editor/helpers";
 import type { CSSProperties } from "react";
-import { ReportWikiAttachmentModal } from "./ReportWikiAttachmentModal";
+import { ReportWikiAttachmentButton } from "./ReportWikiAttachmentButton";
 
 interface ContentProps {
   readonly uploadId: string;
@@ -39,7 +39,7 @@ export const WikiAttachmentCardContent = ({
     </a>
 
     {pageId && uploadId && (
-      <ReportWikiAttachmentModal
+      <ReportWikiAttachmentButton
         pageId={pageId}
         uploadId={uploadId}
         fileName={fileName}

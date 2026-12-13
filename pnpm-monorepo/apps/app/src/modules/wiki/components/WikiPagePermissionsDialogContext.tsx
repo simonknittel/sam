@@ -10,7 +10,7 @@ import {
 /** Renders the permissions dialog with the given element as its trigger */
 type RenderWikiPagePermissionsDialog = (trigger: ReactElement) => ReactNode;
 
-const WikiPagePermissionsOpenerContext = createContext<
+const WikiPagePermissionsDialogContext = createContext<
   RenderWikiPagePermissionsDialog | undefined
 >(undefined);
 
@@ -26,13 +26,13 @@ interface Props {
  * Each trigger renders the dialog itself, thus the focus goes back to it when
  * the dialog closes.
  */
-export const WikiPagePermissionsOpenerProvider = ({
+export const WikiPagePermissionsDialogProvider = ({
   children,
   renderDialog,
 }: Props) => (
-  <WikiPagePermissionsOpenerContext value={renderDialog}>
+  <WikiPagePermissionsDialogContext value={renderDialog}>
     {children}
-  </WikiPagePermissionsOpenerContext>
+  </WikiPagePermissionsDialogContext>
 );
 
 /**
@@ -42,4 +42,4 @@ export const WikiPagePermissionsOpenerProvider = ({
  * it stays plain text.
  */
 export const useWikiPagePermissionsDialog = () =>
-  useContext(WikiPagePermissionsOpenerContext);
+  useContext(WikiPagePermissionsDialogContext);

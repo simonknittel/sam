@@ -13,7 +13,7 @@ interface Props {
   readonly fileName: string;
 }
 
-export const ReportWikiAttachmentModal = ({
+export const ReportWikiAttachmentButton = ({
   className,
   pageId,
   uploadId,

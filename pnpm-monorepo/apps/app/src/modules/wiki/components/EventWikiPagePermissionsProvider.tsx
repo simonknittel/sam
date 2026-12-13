@@ -25,7 +25,7 @@ import {
   WikiPagePermissionsDialog,
   WikiPagePermissionsSection,
 } from "./WikiPagePermissionsDialog";
-import { WikiPagePermissionsOpenerProvider } from "./WikiPagePermissionsOpener";
+import { WikiPagePermissionsDialogProvider } from "./WikiPagePermissionsDialogContext";
 import { WikiPageSelect } from "./WikiPageSelect";
 
 interface FlatPosition {
@@ -84,7 +84,7 @@ export const EventWikiPagePermissionsProvider = ({
   children,
   ...fieldsProps
 }: Props) => (
-  <WikiPagePermissionsOpenerProvider
+  <WikiPagePermissionsDialogProvider
     renderDialog={(trigger) => (
       <WikiPagePermissionsDialog
         trigger={trigger}
@@ -98,7 +98,7 @@ export const EventWikiPagePermissionsProvider = ({
     )}
   >
     {children}
-  </WikiPagePermissionsOpenerProvider>
+  </WikiPagePermissionsDialogProvider>
 );
 
 /** Mounts at each open of the dialog, thus each open starts with the saved settings */

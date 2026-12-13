@@ -15,7 +15,7 @@ interface Props {
   readonly sidebarMode: WikiPageSidebarMode;
 }
 
-export const WikiPageSidebarModeModal = ({
+export const WikiPageSidebarModeButton = ({
   className,
   pageId,
   sidebarMode,

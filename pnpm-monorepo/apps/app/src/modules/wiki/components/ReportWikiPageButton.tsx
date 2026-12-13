@@ -12,7 +12,7 @@ interface Props {
   readonly title: string;
 }
 
-export const ReportWikiPageModal = ({ className, pageId, title }: Props) => (
+export const ReportWikiPageButton = ({ className, pageId, title }: Props) => (
   <DialogForm
     trigger={
       <Button2

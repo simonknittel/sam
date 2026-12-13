@@ -2,7 +2,10 @@
 
 import { CitizenInput } from "@/modules/citizen/components/CitizenInput";
 import { Button2, Button2Variant } from "@/modules/common/components/Button2";
-import { DialogForm } from "@/modules/common/components/DialogForm";
+import {
+  DialogForm,
+  type DialogFormRenderForm,
+} from "@/modules/common/components/DialogForm";
 import { RadioGroup } from "@/modules/common/components/form/RadioGroup";
 import { Textarea } from "@/modules/common/components/form/Textarea";
 import { api } from "@/trpc/react";
@@ -22,17 +25,21 @@ enum AddMode {
 const isAddMode = (value: string): value is AddMode =>
   Object.values<string>(AddMode).includes(value);
 
+/** One stable action: the radio group "Art" sends the mode */
+const submitParticipants = (formData: FormData) =>
+  formData.get("mode") === AddMode.Add
+    ? addEventParticipants(formData)
+    : inviteEventParticipants(formData);
+
 interface Props {
   readonly className?: string;
   readonly eventId: Event["id"];
 }
 
 export const AddEventParticipants = ({ className, eventId }: Props) => {
-  const [mode, setMode] = useState(AddMode.Invite);
   const utils = api.useUtils();
 
   const handleSuccess = () => {
-    setMode(AddMode.Invite);
     /** Whoever was just added or invited must not show up in the next opening */
     void utils.events.getAddableParticipants.invalidate({ eventId });
   };
@@ -50,14 +57,28 @@ export const AddEventParticipants = ({ className, eventId }: Props) => {
         </Button2>
       }
       heading="Teilnehmer hinzufügen"
-      action={
-        mode === AddMode.Invite ? inviteEventParticipants : addEventParticipants
-      }
+      action={submitParticipants}
       hiddenFields={[{ name: "eventId", value: eventId }]}
-      submitLabel={mode === AddMode.Invite ? "Einladen" : "Hinzufügen"}
-      submitIcon={mode === AddMode.Invite ? <FaEnvelope /> : <FaUserCheck />}
       onSuccess={handleSuccess}
     >
+      {(renderForm) => (
+        <AddEventParticipantsFields eventId={eventId} renderForm={renderForm} />
+      )}
+    </DialogForm>
+  );
+};
+
+interface FieldsProps {
+  readonly eventId: Event["id"];
+  readonly renderForm: DialogFormRenderForm;
+}
+
+/** Mounts at each open of the dialog, thus each open starts with "Einladen" */
+const AddEventParticipantsFields = ({ eventId, renderForm }: FieldsProps) => {
+  const [mode, setMode] = useState(AddMode.Invite);
+
+  return renderForm(
+    <>
       <div className="mb-4">
         <RadioGroup
           label="Art"
@@ -107,7 +128,10 @@ export const AddEventParticipants = ({ className, eventId }: Props) => {
           classNameTextarea="h-20"
         />
       )}
-    </DialogForm>
+    </>,
+    mode === AddMode.Invite
+      ? { submitLabel: "Einladen", submitIcon: <FaEnvelope /> }
+      : { submitLabel: "Hinzufügen", submitIcon: <FaUserCheck /> },
   );
 };
 

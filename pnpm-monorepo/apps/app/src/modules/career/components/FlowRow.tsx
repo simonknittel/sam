@@ -11,7 +11,7 @@ import { CSS } from "@dnd-kit/utilities";
 import type { ManageableFlowRow } from "@sam-monorepo/application";
 import { getCitizenDisplayName } from "@sam-monorepo/domain";
 import clsx from "clsx";
-import { DuplicateFlowModal } from "./DuplicateFlowModal";
+import { DuplicateFlowButton } from "./DuplicateFlowButton";
 import { RestoreFlowButton } from "./RestoreFlowButton";
 
 interface Props {
@@ -109,7 +109,7 @@ export const FlowRow = ({ flow, isSortable }: Props) => {
             slug={flow.slug}
           />
         ) : (
-          <DuplicateFlowModal source={flow} />
+          <DuplicateFlowButton source={flow} />
         )}
       </td>
     </TRow>

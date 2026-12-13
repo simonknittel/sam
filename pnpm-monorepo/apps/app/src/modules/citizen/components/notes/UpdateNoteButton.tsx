@@ -29,7 +29,7 @@ interface Props {
   readonly classificationLevels: ClassificationLevelsByNoteType;
 }
 
-export const UpdateNoteModal = ({
+export const UpdateNoteButton = ({
   className,
   note,
   noteTypes,

@@ -15,7 +15,7 @@ interface Props {
   readonly variantId: string;
 }
 
-export const LinkVariantWikiPageModal = ({ variantId }: Props) => (
+export const LinkVariantWikiPageButton = ({ variantId }: Props) => (
   <DialogForm
     trigger={
       <Button2 type="button" variant={Button2Variant.Secondary}>

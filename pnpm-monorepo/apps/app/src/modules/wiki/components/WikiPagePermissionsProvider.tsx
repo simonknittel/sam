@@ -33,7 +33,7 @@ import {
   WikiPagePermissionsDialog,
   WikiPagePermissionsSection,
 } from "./WikiPagePermissionsDialog";
-import { WikiPagePermissionsOpenerProvider } from "./WikiPagePermissionsOpener";
+import { WikiPagePermissionsDialogProvider } from "./WikiPagePermissionsDialogContext";
 
 interface FieldsProps {
   readonly page: {
@@ -81,14 +81,14 @@ interface Props extends FieldsProps {
 }
 
 /**
- * Two elements open the dialog (see `WikiPagePermissionsOpenerProvider`).
+ * Two elements open the dialog (see `WikiPagePermissionsDialogProvider`).
  * Each of them renders it with itself as the trigger.
  */
 export const WikiPagePermissionsProvider = ({
   children,
   ...fieldsProps
 }: Props) => (
-  <WikiPagePermissionsOpenerProvider
+  <WikiPagePermissionsDialogProvider
     renderDialog={(trigger) => (
       <WikiPagePermissionsDialog
         trigger={trigger}
@@ -102,7 +102,7 @@ export const WikiPagePermissionsProvider = ({
     )}
   >
     {children}
-  </WikiPagePermissionsOpenerProvider>
+  </WikiPagePermissionsDialogProvider>
 );
 
 /** Mounts at each open of the dialog, thus each open starts with the saved settings */
