@@ -3,7 +3,6 @@ import {
   getRequestActor,
   throwApplicationErrorForPage,
 } from "@/modules/application";
-import { CursorDirection } from "@/modules/common/CursorPagination/cursorPaginationParsers";
 import { withTrace } from "@/modules/tracing/utils/withTrace";
 import {
   listOrgFleet,
@@ -17,11 +16,8 @@ import {
   toFlightReadyFilter,
   toShipVariant,
 } from "../utils/fleetListMapping";
-import {
-  AcquisitionSourceParameter,
-  FleetSortParameter,
-  FlightReadyParameter,
-} from "../utils/fleetSearchParameters";
+import type { orgFleetFilters } from "../utils/fleetListFilters";
+import { FleetSortParameter } from "../utils/fleetSearchParameters";
 import { FLEET_PAGE_SIZE } from "./shipQuery";
 
 const toOrgFleetSort = (sort: FleetSortParameter) => {
@@ -43,40 +39,31 @@ const toOrgFleetSort = (sort: FleetSortParameter) => {
   }
 };
 
-interface OrgFleetOptions {
-  readonly flightReady?: FlightReadyParameter;
-  readonly acquisitionSource?: AcquisitionSourceParameter;
-  readonly variantTagIds?: string[];
-  readonly manufacturerIds?: string[];
-  readonly sort?: FleetSortParameter;
-  readonly searchQuery?: string | null;
-  readonly cursor?: string | null;
-  readonly direction?: CursorDirection;
-}
+type OrgFleetFilterValues = Awaited<ReturnType<typeof orgFleetFilters.load>>;
 
 export const getOrgFleet = cache(
   withTrace(
     "getOrgFleet",
     async ({
-      flightReady = FlightReadyParameter.All,
-      acquisitionSource = AcquisitionSourceParameter.All,
-      variantTagIds = [],
-      manufacturerIds = [],
-      sort = FleetSortParameter.CountDescending,
-      searchQuery,
+      flight_ready,
+      acquisition_source,
+      variantTags,
+      manufacturerIds,
+      sort,
+      q,
       cursor,
-      direction = CursorDirection.Next,
-    }: OrgFleetOptions) => {
+      direction,
+    }: OrgFleetFilterValues) => {
       try {
         const output = await listOrgFleet(
           getApplicationContext(),
           await getRequestActor(),
           {
-            flight_ready: toFlightReadyFilter(flightReady),
-            acquisition_source: toAcquisitionSourceFilter(acquisitionSource),
-            variant_tag_ids: variantTagIds,
+            flight_ready: toFlightReadyFilter(flight_ready),
+            acquisition_source: toAcquisitionSourceFilter(acquisition_source),
+            variant_tag_ids: variantTags,
             manufacturer_ids: manufacturerIds,
-            query: searchQuery || undefined,
+            query: q || undefined,
             sort: toOrgFleetSort(sort),
             limit: FLEET_PAGE_SIZE,
             cursor: cursor ?? undefined,

@@ -24,29 +24,8 @@ export const MyFleetTile = async ({ className, searchParams }: Props) => {
     searchParams,
     await getMyFleetFilterChoices(),
   );
-  const {
-    flight_ready,
-    acquisition_source,
-    sort,
-    variantTags,
-    manufacturerIds,
-    status,
-    q,
-    cursor,
-    direction,
-  } = filters;
 
-  const { ships, total, value, nextCursor, prevCursor } = await getMyFleet({
-    flightReady: flight_ready,
-    acquisitionSource: acquisition_source,
-    variantTagIds: variantTags,
-    manufacturerIds: manufacturerIds,
-    sort,
-    status,
-    searchQuery: q,
-    cursor,
-    direction,
-  });
+  const { ships, total, value, nextCursor, prevCursor } = await getMyFleet(filters);
 
   return (
     <section className={className}>

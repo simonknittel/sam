@@ -13,21 +13,21 @@ import { cache } from "react";
 import {
   toOwnerShipsInput,
   toShipsPage,
-  type OwnerFleetOptions,
+  type ShipListFilterValues,
 } from "../utils/fleetListMapping";
 
 export const getCitizenFleet = cache(
   withTrace(
     "getCitizenFleet",
-    async (citizenId: Citizen["id"], options: OwnerFleetOptions = {}) => {
+    async (citizenId: Citizen["id"], filters: ShipListFilterValues) => {
       try {
         return toShipsPage(
           await listCitizenShips(
             getApplicationContext(),
             await getRequestActor(),
-            { citizen_id: citizenId, ...toOwnerShipsInput(options) },
+            { citizen_id: citizenId, ...toOwnerShipsInput(filters) },
             {
-              direction: options.direction,
+              direction: filters.direction,
               unknownCursor: UnknownCursorBehavior.FirstPage,
             },
           ),

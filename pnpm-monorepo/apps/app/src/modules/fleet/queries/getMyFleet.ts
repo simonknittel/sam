@@ -9,19 +9,19 @@ import { cache } from "react";
 import {
   toOwnerShipsInput,
   toShipsPage,
-  type OwnerFleetOptions,
+  type ShipListFilterValues,
 } from "../utils/fleetListMapping";
 
 export const getMyFleet = cache(
-  withTrace("getMyFleet", async (options: OwnerFleetOptions = {}) => {
+  withTrace("getMyFleet", async (filters: ShipListFilterValues) => {
     try {
       return toShipsPage(
         await listMyShips(
           getApplicationContext(),
           await getRequestActor(),
-          toOwnerShipsInput(options),
+          toOwnerShipsInput(filters),
           {
-            direction: options.direction,
+            direction: filters.direction,
             unknownCursor: UnknownCursorBehavior.FirstPage,
           },
         ),

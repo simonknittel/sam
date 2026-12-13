@@ -19,28 +19,9 @@ export const OrgFleetTile = async ({ className, searchParams }: Props) => {
     searchParams,
     await getOrgFleetFilterChoices(),
   );
-  const {
-    flight_ready,
-    acquisition_source,
-    sort,
-    variantTags,
-    manufacturerIds,
-    q,
-    cursor,
-    direction,
-  } = filters;
 
   const { fleet, totalCitizens, totalShips, value, nextCursor, prevCursor } =
-    await getOrgFleet({
-      flightReady: flight_ready,
-      acquisitionSource: acquisition_source,
-      variantTagIds: variantTags,
-      manufacturerIds: manufacturerIds,
-      sort,
-      searchQuery: q,
-      cursor,
-      direction,
-    });
+    await getOrgFleet(filters);
 
   return (
     <section

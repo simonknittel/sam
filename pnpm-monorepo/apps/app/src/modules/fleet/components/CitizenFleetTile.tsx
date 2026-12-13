@@ -22,31 +22,10 @@ export const CitizenFleetTile = async ({
     searchParams,
     await getCitizenFleetFilterChoices(citizenId),
   );
-  const {
-    flight_ready,
-    acquisition_source,
-    sort,
-    variantTags,
-    manufacturerIds,
-    status,
-    q,
-    cursor,
-    direction,
-  } = filters;
 
   const { ships, total, nextCursor, prevCursor } = await getCitizenFleet(
     citizenId,
-    {
-      flightReady: flight_ready,
-      acquisitionSource: acquisition_source,
-      variantTagIds: variantTags,
-      manufacturerIds: manufacturerIds,
-      sort,
-      status,
-      searchQuery: q,
-      cursor,
-      direction,
-    },
+    filters,
   );
 
   return (

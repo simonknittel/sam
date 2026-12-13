@@ -1,4 +1,3 @@
-import type { CursorDirection } from "@/modules/common/CursorPagination/cursorPaginationParsers";
 import { RecordStatus } from "@/modules/common/utils/statusFilter";
 import {
   AcquisitionSourceFilter,
@@ -12,11 +11,11 @@ import {
   type ShipVariantOutput,
 } from "@sam-monorepo/application";
 import { FLEET_PAGE_SIZE, type ShipVariant } from "../queries/shipQuery";
+import type { shipListFilters } from "./fleetListFilters";
 import {
   AcquisitionSourceParameter,
   FleetSortParameter,
   FlightReadyParameter,
-  type ShipSortParameter,
 } from "./fleetSearchParameters";
 
 export const toFlightReadyFilter = (flightReady: FlightReadyParameter) =>
@@ -85,33 +84,25 @@ export const toShipVariant = (variant: ShipVariantOutput): ShipVariant => ({
   tags: variant.tags,
 });
 
-export interface OwnerFleetOptions {
-  readonly flightReady?: FlightReadyParameter;
-  readonly acquisitionSource?: AcquisitionSourceParameter;
-  readonly variantTagIds?: string[];
-  readonly manufacturerIds?: string[];
-  readonly sort?: ShipSortParameter;
-  readonly status?: RecordStatus.Active | RecordStatus.Deleted;
-  readonly searchQuery?: string | null;
-  readonly cursor?: string | null;
-  readonly direction?: CursorDirection;
-}
+export type ShipListFilterValues = Awaited<
+  ReturnType<typeof shipListFilters.load>
+>;
 
 export const toOwnerShipsInput = ({
-  flightReady = FlightReadyParameter.All,
-  acquisitionSource = AcquisitionSourceParameter.All,
-  variantTagIds = [],
-  manufacturerIds = [],
-  sort = FleetSortParameter.NameAscending,
-  status = RecordStatus.Active,
-  searchQuery,
+  flight_ready,
+  acquisition_source,
+  variantTags,
+  manufacturerIds,
+  sort,
+  status,
+  q,
   cursor,
-}: OwnerFleetOptions): Parameters<typeof listMyShips>[2] => ({
-  flight_ready: toFlightReadyFilter(flightReady),
-  acquisition_source: toAcquisitionSourceFilter(acquisitionSource),
-  variant_tag_ids: variantTagIds,
+}: ShipListFilterValues): Parameters<typeof listMyShips>[2] => ({
+  flight_ready: toFlightReadyFilter(flight_ready),
+  acquisition_source: toAcquisitionSourceFilter(acquisition_source),
+  variant_tag_ids: variantTags,
   manufacturer_ids: manufacturerIds,
-  query: searchQuery || undefined,
+  query: q || undefined,
   deleted: status === RecordStatus.Deleted,
   sort:
     sort === FleetSortParameter.NameDescending

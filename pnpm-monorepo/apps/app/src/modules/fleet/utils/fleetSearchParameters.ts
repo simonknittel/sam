@@ -11,9 +11,6 @@ export enum FleetSortParameter {
   CountDescending = "count-desc",
 }
 
-export type ShipSortParameter =
-  FleetSortParameter.NameAscending | FleetSortParameter.NameDescending;
-
 export enum AcquisitionSourceParameter {
   All = "all",
   Store = "store",
