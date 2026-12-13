@@ -56,7 +56,6 @@ describe("is access grantee", () => {
       { kind: AccessGranteeKind.Everyone },
       { kind: AccessGranteeKind.EventViewers },
       { kind: AccessGranteeKind.EventParticipants },
-      { kind: AccessGranteeKind.EventManagers },
       { kind: AccessGranteeKind.Position, positionId: "wing" },
       { kind: AccessGranteeKind.Position, positionId: "squad" },
       { kind: AccessGranteeKind.Position, positionId: null },
@@ -73,7 +72,6 @@ describe("is access grantee", () => {
       false,
       true,
       true,
-      false,
       false,
       true,
       false,
@@ -203,13 +201,16 @@ describe("resolve access", () => {
         item: item({
           grants: [
             {
-              grantee: { kind: AccessGranteeKind.EventManagers },
+              grantee: { kind: AccessGranteeKind.EventParticipants },
               level: AccessLevel.Manage,
             },
           ],
         }),
         viewer: viewer(),
-        memberships: { ...NO_EVENT_GROUP_MEMBERSHIPS, isEventManager: true },
+        memberships: {
+          ...NO_EVENT_GROUP_MEMBERSHIPS,
+          isEventParticipant: true,
+        },
       }),
     ).toEqual(NO_ACCESS);
   });

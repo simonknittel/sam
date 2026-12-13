@@ -329,7 +329,6 @@ const toAudienceOfGrantee = (grantee: AccessGrantee): BriefingAudience => {
       };
 
     /** Not grantees of a briefing page: they give nothing */
-    case AccessGranteeKind.EventManagers:
     case AccessGranteeKind.Citizen:
     case AccessGranteeKind.Role:
     case AccessGranteeKind.Everyone:

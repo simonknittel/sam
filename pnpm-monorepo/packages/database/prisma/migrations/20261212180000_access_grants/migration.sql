@@ -2,7 +2,7 @@
 CREATE TYPE "AccessGrantLevel" AS ENUM ('view', 'edit', 'manage');
 
 -- CreateEnum
-CREATE TYPE "AccessGrantGranteeKind" AS ENUM ('citizen', 'role', 'everyone', 'event_viewers', 'event_participants', 'event_managers', 'position');
+CREATE TYPE "AccessGrantGranteeKind" AS ENUM ('citizen', 'role', 'everyone', 'event_viewers', 'event_participants', 'position');
 
 -- AlterTable
 ALTER TABLE "Event" ADD COLUMN     "ownerId" TEXT;
@@ -106,7 +106,7 @@ ALTER TABLE "AccessGrant" ADD CONSTRAINT "AccessGrant_grantee_check" CHECK (
 -- namespace of the page, thus the application makes sure that the page is a
 -- page of a briefing (namespace EVENT).
 ALTER TABLE "AccessGrant" ADD CONSTRAINT "AccessGrant_event_grantee_check" CHECK (
-  "granteeKind" NOT IN ('event_viewers', 'event_participants', 'event_managers', 'position')
+  "granteeKind" NOT IN ('event_viewers', 'event_participants', 'position')
   OR "eventId" IS NOT NULL
   OR "wikiPageId" IS NOT NULL
 );

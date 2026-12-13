@@ -108,9 +108,6 @@ export const isAccessGrantee = (
     case AccessGranteeKind.EventParticipants:
       return memberships.isEventParticipant;
 
-    case AccessGranteeKind.EventManagers:
-      return memberships.isEventManager;
-
     case AccessGranteeKind.Position:
       return (
         grantee.positionId !== null &&

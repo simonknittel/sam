@@ -20,7 +20,6 @@ enum AccessGrantGranteeKind {
   everyone
   event_viewers
   event_participants
-  event_managers
   /// The citizens of a lineup position and of its sub-positions
   position
 }

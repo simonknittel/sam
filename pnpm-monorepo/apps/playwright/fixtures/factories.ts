@@ -314,7 +314,6 @@ const ACCESS_GRANT_GRANTEE_KINDS: Record<
   [AccessGranteeKind.EventViewers]: AccessGrantGranteeKind.event_viewers,
   [AccessGranteeKind.EventParticipants]:
     AccessGrantGranteeKind.event_participants,
-  [AccessGranteeKind.EventManagers]: AccessGrantGranteeKind.event_managers,
   [AccessGranteeKind.Position]: AccessGrantGranteeKind.position,
 };
 

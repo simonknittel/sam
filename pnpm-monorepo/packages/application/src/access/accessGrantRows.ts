@@ -84,8 +84,6 @@ export const toAccessGrantee = (row: AccessGrantRow): AccessGrantee => {
       return { kind: AccessGranteeKind.EventViewers };
     case AccessGrantGranteeKind.event_participants:
       return { kind: AccessGranteeKind.EventParticipants };
-    case AccessGrantGranteeKind.event_managers:
-      return { kind: AccessGranteeKind.EventManagers };
     case AccessGrantGranteeKind.position:
       return {
         kind: AccessGranteeKind.Position,
@@ -120,8 +118,6 @@ export const toAccessGrantGranteeKind = (
       return AccessGrantGranteeKind.event_viewers;
     case AccessGranteeKind.EventParticipants:
       return AccessGrantGranteeKind.event_participants;
-    case AccessGranteeKind.EventManagers:
-      return AccessGrantGranteeKind.event_managers;
     case AccessGranteeKind.Position:
       return AccessGrantGranteeKind.position;
     default:

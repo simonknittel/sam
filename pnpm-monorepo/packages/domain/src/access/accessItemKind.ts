@@ -146,7 +146,6 @@ export const BRIEFING_PAGE_ACCESS: AccessItemKindConfiguration = {
   allowedGranteeKinds: [
     AccessGranteeKind.EventViewers,
     AccessGranteeKind.EventParticipants,
-    AccessGranteeKind.EventManagers,
     AccessGranteeKind.Position,
   ],
   grantsPerGrantee: AccessGrantsPerGrantee.One,

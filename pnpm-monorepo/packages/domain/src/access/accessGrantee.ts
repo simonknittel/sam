@@ -18,8 +18,6 @@ export enum AccessGranteeKind {
   EventViewers = "event_viewers",
   /** The active participants of the event */
   EventParticipants = "event_participants",
-  /** The owner and the managers of the event */
-  EventManagers = "event_managers",
   /** The citizens assigned to a lineup position or to one of its sub-positions */
   Position = "position",
 }
@@ -30,7 +28,6 @@ export type AccessGrantee =
   | { readonly kind: AccessGranteeKind.Everyone }
   | { readonly kind: AccessGranteeKind.EventViewers }
   | { readonly kind: AccessGranteeKind.EventParticipants }
-  | { readonly kind: AccessGranteeKind.EventManagers }
   | {
       readonly kind: AccessGranteeKind.Position;
       /**
@@ -55,7 +52,6 @@ export const getAccessGranteeKey = (grantee: AccessGrantee): string => {
     case AccessGranteeKind.Everyone:
     case AccessGranteeKind.EventViewers:
     case AccessGranteeKind.EventParticipants:
-    case AccessGranteeKind.EventManagers:
       return grantee.kind;
 
     default:
