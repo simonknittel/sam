@@ -1,16 +1,17 @@
 "use client";
 
-import { AsciiSpinner } from "@/modules/common/components/AsciiSpinner";
 import Button from "@/modules/common/components/Button";
-import { usePopoverBaseUI } from "@/modules/common/components/PopoverBaseUI";
+import { DialogForm } from "@/modules/common/components/DialogForm";
 import type { SeriesVariantRow } from "@sam-monorepo/application";
 import clsx from "clsx";
 import dynamic from "next/dynamic";
-import { Suspense, useState } from "react";
+import { Suspense } from "react";
 import { FaPen } from "react-icons/fa";
+import { updateVariant } from "../actions/updateVariant";
+import { VariantDialogLoading } from "./VariantDialogLoading";
 
-const UpdateVariantModal = dynamic(() =>
-  import("./UpdateVariantModal").then((mod) => mod.UpdateVariantModal),
+const UpdateVariantFields = dynamic(() =>
+  import("./UpdateVariantFields").then((mod) => mod.UpdateVariantFields),
 );
 
 interface Props {
@@ -18,29 +19,23 @@ interface Props {
   readonly variant: Pick<SeriesVariantRow, "id" | "tags" | "externalLinks">;
 }
 
-export const UpdateVariantButton = ({ className, variant }: Props) => {
-  const [isOpen, setIsOpen] = useState(false);
-  const actionsMenu = usePopoverBaseUI();
-
-  return (
-    <div className={clsx(className, "flex justify-center")}>
-      <Button variant="tertiary" onClick={() => setIsOpen(true)}>
-        {isOpen ? <AsciiSpinner /> : <FaPen />} Bearbeiten
-      </Button>
-
-      {isOpen && (
-        /** See `CreateManufacturerButton` */
-        <Suspense>
-          <UpdateVariantModal
-            onRequestClose={() => {
-              setIsOpen(false);
-              // This removes the modal at once: it cannot close the menu
-              actionsMenu.closePopover();
-            }}
-            variant={variant}
-          />
+export const UpdateVariantButton = ({ className, variant }: Props) => (
+  <div className={clsx(className, "flex justify-center")}>
+    <DialogForm
+      trigger={
+        <Button variant="tertiary">
+          <FaPen /> Bearbeiten
+        </Button>
+      }
+      heading="Variante bearbeiten"
+      action={updateVariant}
+      hiddenFields={[{ name: "id", value: variant.id }]}
+    >
+      {(renderForm) => (
+        <Suspense fallback={<VariantDialogLoading />}>
+          <UpdateVariantFields variant={variant} renderForm={renderForm} />
         </Suspense>
       )}
-    </div>
-  );
-};
+    </DialogForm>
+  </div>
+);

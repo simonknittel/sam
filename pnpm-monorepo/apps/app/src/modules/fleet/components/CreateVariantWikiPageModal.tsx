@@ -1,9 +1,11 @@
 "use client";
 
-import { useAction } from "@/modules/actions/utils/useAction";
-import Modal from "@/modules/common/components/Modal";
+import { Button2 } from "@/modules/common/components/Button2";
+import {
+  DialogForm,
+  type DialogFormRenderForm,
+} from "@/modules/common/components/DialogForm";
 import Note from "@/modules/common/components/Note";
-import { SubmitButton } from "@/modules/common/components/SubmitButton";
 import { TextInput } from "@/modules/common/components/form/TextInput";
 import { WikiPageSelect } from "@/modules/wiki/components/WikiPageSelect";
 import { chooseWikiParentId } from "@/modules/wiki/utils/chooseWikiParentId";
@@ -12,72 +14,71 @@ import { api } from "@/trpc/react";
 import type { Variant } from "@sam-monorepo/database/browser";
 import { WIKI_PAGE_TITLE_MAXIMUM_LENGTH } from "@sam-monorepo/domain";
 import { useId, useState } from "react";
-import { FaSave } from "react-icons/fa";
+import { FaPlus } from "react-icons/fa";
 import { createVariantWikiPage } from "../actions/createVariantWikiPage";
 
 interface Props {
   readonly variant: Pick<Variant, "id" | "name">;
   readonly allowTopLevel: boolean;
-  readonly onRequestClose: () => void;
 }
 
 export const CreateVariantWikiPageModal = ({
   variant,
   allowTopLevel,
-  onRequestClose,
-}: Props) => {
+}: Props) => (
+  <DialogForm
+    trigger={
+      <Button2 type="button">
+        <FaPlus />
+        Neue Seite
+      </Button2>
+    }
+    heading="Neue Wiki-Seite"
+    action={createVariantWikiPage}
+    hiddenFields={[{ name: "variantId", value: variant.id }]}
+    submitLabel="Erstellen"
+  >
+    {(renderForm) => (
+      <CreateVariantWikiPageContent
+        variant={variant}
+        allowTopLevel={allowTopLevel}
+        renderForm={renderForm}
+      />
+    )}
+  </DialogForm>
+);
+
+interface ContentProps {
+  readonly variant: Pick<Variant, "id" | "name">;
+  readonly allowTopLevel: boolean;
+  readonly renderForm: DialogFormRenderForm;
+}
+
+const CreateVariantWikiPageContent = ({
+  variant,
+  allowTopLevel,
+  renderForm,
+}: ContentProps) => {
   /** Not cached: the parents must include the pages that were created since */
   const targets = api.wiki.getPageTargets.useQuery(
     { permission: "manage" },
     { gcTime: 0 },
   );
 
-  return (
-    <Modal
-      isOpen={true}
-      onRequestClose={onRequestClose}
-      className="w-120"
-      heading={<h2>Neue Wiki-Seite</h2>}
-    >
-      {targets.data ? (
-        <CreateVariantWikiPageForm
-          variant={variant}
-          targets={targets.data}
-          allowTopLevel={allowTopLevel}
-          onSuccess={onRequestClose}
-        />
-      ) : targets.isError ? (
-        <Note
-          type="error"
-          message="Die Seiten konnten nicht geladen werden. Bitte versuche es erneut."
-        />
-      ) : (
-        <div className="h-40 animate-pulse rounded-secondary bg-neutral-900" />
-      )}
-    </Modal>
-  );
-};
+  if (targets.isError)
+    return (
+      <Note
+        type="error"
+        message="Die Seiten konnten nicht geladen werden. Bitte versuche es erneut."
+      />
+    );
 
-interface FormProps {
-  readonly variant: Pick<Variant, "id" | "name">;
-  readonly targets: WikiPageTargetOption[];
-  readonly allowTopLevel: boolean;
-  readonly onSuccess: () => void;
-}
+  if (!targets.data)
+    return (
+      <div className="h-40 animate-pulse rounded-secondary bg-neutral-900" />
+    );
 
-const CreateVariantWikiPageForm = ({
-  variant,
-  targets,
-  allowTopLevel,
-  onSuccess,
-}: FormProps) => {
-  const parentSelectId = useId();
-  const [parentId, setParentId] = useState(() =>
-    chooseWikiParentId(targets, allowTopLevel),
-  );
-  const { formAction } = useAction(createVariantWikiPage, { onSuccess });
-
-  if (!allowTopLevel && targets.length === 0)
+  if (!allowTopLevel && targets.data.length === 0)
     return (
       <Note
         type="info"
@@ -85,10 +86,33 @@ const CreateVariantWikiPageForm = ({
       />
     );
 
-  return (
-    <form action={formAction}>
-      <input type="hidden" name="variantId" value={variant.id} />
+  return renderForm(
+    <CreateVariantWikiPageFields
+      variant={variant}
+      targets={targets.data}
+      allowTopLevel={allowTopLevel}
+    />,
+  );
+};
 
+interface FieldsProps {
+  readonly variant: Pick<Variant, "id" | "name">;
+  readonly targets: WikiPageTargetOption[];
+  readonly allowTopLevel: boolean;
+}
+
+const CreateVariantWikiPageFields = ({
+  variant,
+  targets,
+  allowTopLevel,
+}: FieldsProps) => {
+  const parentSelectId = useId();
+  const [parentId, setParentId] = useState(() =>
+    chooseWikiParentId(targets, allowTopLevel),
+  );
+
+  return (
+    <>
       <TextInput
         name="title"
         label="Titel"
@@ -118,10 +142,6 @@ const CreateVariantWikiPageForm = ({
           Seite anpassen.
         </p>
       )}
-
-      <SubmitButton icon={<FaSave />} className="mt-4 ml-auto">
-        Erstellen
-      </SubmitButton>
-    </form>
+    </>
   );
 };

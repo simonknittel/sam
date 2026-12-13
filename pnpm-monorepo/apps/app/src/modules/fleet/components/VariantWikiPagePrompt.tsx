@@ -1,17 +1,11 @@
 "use client";
 
-import { Button2, Button2Variant } from "@/modules/common/components/Button2";
 import type { Variant } from "@sam-monorepo/database/browser";
 import clsx from "clsx";
-import { useId, useState } from "react";
-import { FaBookOpen, FaLink, FaPlus } from "react-icons/fa";
+import { useId } from "react";
+import { FaBookOpen } from "react-icons/fa";
 import { CreateVariantWikiPageModal } from "./CreateVariantWikiPageModal";
 import { LinkVariantWikiPageModal } from "./LinkVariantWikiPageModal";
-
-enum PromptModal {
-  Link = "link",
-  Create = "create",
-}
 
 interface Props {
   readonly className?: string;
@@ -25,8 +19,6 @@ export const VariantWikiPagePrompt = ({
   allowTopLevel,
 }: Props) => {
   const headingId = useId();
-  const [openModal, setOpenModal] = useState<PromptModal | null>(null);
-  const closeModal = () => setOpenModal(null);
 
   return (
     <section
@@ -49,35 +41,13 @@ export const VariantWikiPagePrompt = ({
       </div>
 
       <div className="flex flex-wrap gap-2">
-        <Button2
-          type="button"
-          variant={Button2Variant.Secondary}
-          onClick={() => setOpenModal(PromptModal.Link)}
-        >
-          <FaLink />
-          Seite verknüpfen
-        </Button2>
+        <LinkVariantWikiPageModal variantId={variant.id} />
 
-        <Button2 type="button" onClick={() => setOpenModal(PromptModal.Create)}>
-          <FaPlus />
-          Neue Seite
-        </Button2>
-      </div>
-
-      {openModal === PromptModal.Link && (
-        <LinkVariantWikiPageModal
-          variantId={variant.id}
-          onRequestClose={closeModal}
-        />
-      )}
-
-      {openModal === PromptModal.Create && (
         <CreateVariantWikiPageModal
           variant={variant}
           allowTopLevel={allowTopLevel}
-          onRequestClose={closeModal}
         />
-      )}
+      </div>
     </section>
   );
 };
