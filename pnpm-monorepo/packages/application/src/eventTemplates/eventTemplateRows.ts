@@ -10,6 +10,11 @@ import {
   type AccessCapabilities,
   type AccessGrant,
 } from "@sam-monorepo/domain";
+import { getAccessOwner, toAccessGrants } from "../access/accessGrantRows.js";
+import {
+  ACCESS_OWNER_GRANT_WHERE,
+  buildOwnedAccessItemWhere,
+} from "../access/accessOwner.js";
 import type { Actor } from "../actor.js";
 import {
   CITIZEN_REFERENCE_SELECT,
@@ -51,7 +56,6 @@ const DETAIL_SELECT = {
   createdBy: { select: CITIZEN_REFERENCE_SELECT },
   updatedAt: true,
   updatedBy: { select: CITIZEN_REFERENCE_SELECT },
-  owner: { select: CITIZEN_REFERENCE_SELECT },
   deletedBy: { select: CITIZEN_REFERENCE_SELECT },
   ...EVENT_TEMPLATE_ACCESS_SELECT,
 } as const satisfies Prisma.EventTemplateSelect;
@@ -63,7 +67,11 @@ export type EventTemplateDetails = Prisma.EventTemplateGetPayload<{
 export interface EventTemplateDetailsEntry {
   readonly template: EventTemplateDetails;
   readonly permissions: AccessCapabilities;
+  /** Without the owner grant */
   readonly grants: AccessGrant[];
+  /** Null: no owner */
+  readonly ownerId: string | null;
+  readonly owner: CitizenReferenceRow | null;
 }
 
 /**
@@ -88,15 +96,20 @@ export const getEventTemplateRoleShares = (
       : [],
   );
 
-export const findEventTemplateDetails = (
+export const findEventTemplateDetails = async (
   context: ApplicationContext,
   actor: Actor,
   { templateId }: { readonly templateId: string },
-): Promise<EventTemplateDetailsEntry> =>
-  requireReadableEventTemplate(context, actor, templateId, {
-    allowDeleted: true,
-    select: DETAIL_SELECT,
-  });
+): Promise<EventTemplateDetailsEntry> => {
+  const access = await requireReadableEventTemplate(
+    context,
+    actor,
+    templateId,
+    { allowDeleted: true, select: DETAIL_SELECT },
+  );
+
+  return { ...access, owner: getAccessOwner(access.template.accessGrants) };
+};
 
 /**
  * The list searches the description but never shows it, so it stays out of the
@@ -109,7 +122,6 @@ const LIST_SELECT = {
   coverImageId: true,
   createdAt: true,
   updatedAt: true,
-  owner: { select: CITIZEN_REFERENCE_SELECT },
   updatedBy: { select: CITIZEN_REFERENCE_SELECT },
   ...EVENT_TEMPLATE_ACCESS_SELECT,
 } as const satisfies Prisma.EventTemplateSelect;
@@ -118,7 +130,9 @@ export type EventTemplateListRow = Omit<
   Prisma.EventTemplateGetPayload<{ select: typeof LIST_SELECT }>,
   "accessGrants"
 > & {
-  /** The template has grants */
+  /** Null: no owner */
+  readonly owner: CitizenReferenceRow | null;
+  /** The template has grants besides the owner */
   readonly isShared: boolean;
 };
 
@@ -153,7 +167,7 @@ export const findEventTemplateListRows = async (
         buildEventTemplateStatusWhere(filters.status),
         buildEventTemplateSharingWhere(filters.sharing),
         viewer.hasOverridePermission && filters.ownerId
-          ? { ownerId: filters.ownerId }
+          ? buildOwnedAccessItemWhere(filters.ownerId)
           : {},
         query
           ? {
@@ -177,7 +191,11 @@ export const findEventTemplateListRows = async (
 
     return [
       {
-        template: { ...fields, isShared: accessGrants.length > 0 },
+        template: {
+          ...fields,
+          owner: getAccessOwner(accessGrants),
+          isShared: toAccessGrants(accessGrants).length > 0,
+        },
         permissions,
       },
     ];
@@ -193,7 +211,12 @@ export const findEventTemplateOwners = async (
   if (!toEventTemplateViewer(actor).hasOverridePermission) return [];
 
   return context.prisma.citizen.findMany({
-    where: { ...ACTIVE_CITIZEN_WHERE, ownedEventTemplates: { some: {} } },
+    where: {
+      ...ACTIVE_CITIZEN_WHERE,
+      receivedAccessGrants: {
+        some: { ...ACCESS_OWNER_GRANT_WHERE, eventTemplateId: { not: null } },
+      },
+    },
     select: CITIZEN_REFERENCE_SELECT,
     orderBy: { handle: "asc" },
   });

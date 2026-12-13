@@ -8,7 +8,7 @@ import {
   type AccessGrant,
 } from "@sam-monorepo/domain";
 import { beforeAll, describe, expect, test } from "vitest";
-import { createAccessGrants } from "../../test/accessData.js";
+import { accessOwnerData, createAccessGrants } from "../../test/accessData.js";
 import { createTestActor, TEST_NOW } from "../../test/applicationContext.js";
 import { truncateAllTables } from "../../test/database.js";
 import type { Actor } from "../actor.js";
@@ -64,7 +64,7 @@ const createEvent = async (
       source: EventSource.APP,
       name,
       startTime: TEST_NOW,
-      ownerId,
+      ...accessOwnerData(AccessItemKind.Event, ownerId),
       deletedAt,
     },
     select: { id: true },

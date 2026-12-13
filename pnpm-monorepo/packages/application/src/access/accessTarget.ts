@@ -21,8 +21,9 @@ export interface AccessTargetItem {
 
 /** The grants and the owner of an item, read in the write transaction */
 export interface CurrentAccess {
+  /** Without the owner grant */
   readonly grants: readonly AccessGrant[];
-  /** Null: no owner */
+  /** The citizen of the owner grant. Null: no owner. */
   readonly ownerId: string | null;
 }
 
@@ -60,13 +61,9 @@ export interface AccessTarget {
   ) => Promise<Notification[]>;
   readonly validateOwner: (ownerId: string) => Promise<void>;
   /**
-   * Writes the owner and the old storage on the transaction of the transfer,
-   * after the transfer removed the citizen grants of the new owner. The write
-   * names the previous owner in its condition.
+   * Writes the update columns of the item on the transaction of the
+   * transfer, after the write of the owner grant (see
+   * `writeAccessOwnerInTransaction()`)
    */
-  readonly writeOwner: (
-    transaction: Prisma.TransactionClient,
-    previousOwnerId: string | null,
-    ownerId: string,
-  ) => Promise<void>;
+  readonly writeOwner: (transaction: Prisma.TransactionClient) => Promise<void>;
 }

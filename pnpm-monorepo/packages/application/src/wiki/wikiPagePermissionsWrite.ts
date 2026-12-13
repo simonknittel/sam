@@ -12,18 +12,14 @@ import {
   type AccessGrant,
   type AuditEventInput,
 } from "@sam-monorepo/domain";
-import { AccessErrorMessage } from "../access/accessErrors.js";
 import {
   ACCESS_GRANT_SELECT,
   toAccessGrants,
 } from "../access/accessGrantRows.js";
 import { replaceAccessGrantsInTransaction } from "../access/accessGrantWrites.js";
+import { writeAccessOwnerInTransaction } from "../access/accessOwner.js";
 import type { ApplicationContext } from "../context.js";
-import {
-  ConflictError,
-  NotFoundError,
-  rethrowRecordNotFound,
-} from "../errors.js";
+import { NotFoundError, rethrowRecordNotFound } from "../errors.js";
 import type { UpdateWikiPagePermissionsInput } from "./updateWikiPagePermissions.js";
 import { WikiErrorMessage } from "./wikiErrors.js";
 import {
@@ -59,7 +55,6 @@ export interface WikiPagePermissionsWrite {
 
 interface LockedWikiPageRow {
   readonly id: string;
-  readonly ownerId: string | null;
   readonly deletedAt: Date | null;
 }
 
@@ -74,8 +69,9 @@ const lockWikiPages = (
 ) =>
   transaction.$queryRaw<
     LockedWikiPageRow[]
-  >`SELECT "id", "ownerId", "deletedAt" FROM "WikiPage" WHERE "id" = ANY(${pageIds}) ORDER BY "id" FOR UPDATE`;
+  >`SELECT "id", "deletedAt" FROM "WikiPage" WHERE "id" = ANY(${pageIds}) ORDER BY "id" FOR UPDATE`;
 
+/** The grants of each page, without the owner grants */
 const findGrantsByPageId = async (
   transaction: Prisma.TransactionClient,
   pageIds: readonly string[],
@@ -98,7 +94,8 @@ const findGrantsByPageId = async (
  * One transaction. It locks the page and its descendants, reads their grants
  * again and applies the plan to them, thus a parallel change of the grants
  * of a descendant stays. The owner of the page changes only when the dialog
- * changes it, and only from the owner that the dialog showed.
+ * changes it, and only from the owner that the dialog showed. The same for
+ * the own owners that the owner cascade removes.
  *
  * @returns The grants after the write of the page and of each descendant
  */
@@ -141,8 +138,6 @@ export const runWikiPagePermissionsWrite = async (
         const lockedPage = lockedPages.find(({ id }) => id === pageId);
         if (!lockedPage || lockedPage.deletedAt !== null)
           throw new NotFoundError(WikiErrorMessage.PageNotFound);
-        if (changesOwner && lockedPage.ownerId !== previousOwnerId)
-          throw new ConflictError(AccessErrorMessage.OwnerChanged);
 
         await transaction.wikiPage.update({
           where: { id: pageId },
@@ -151,17 +146,28 @@ export const runWikiPagePermissionsWrite = async (
             editability: input.editability,
             imageUploadability: input.image_uploadability,
             attachmentUploadability: input.attachment_uploadability,
-            ...(changesOwner ? { ownerId: newOwnerId } : {}),
             updatedById,
           },
           select: { id: true },
         });
 
-        if (ownerCascade.size > 0)
-          await transaction.wikiPage.updateMany({
-            where: { id: { in: [...ownerCascade.keys()] } },
-            data: { ownerId: null },
-          });
+        /** Before the grants: the new owner loses the own citizen grants */
+        if (changesOwner)
+          await writeAccessOwnerInTransaction(
+            transaction,
+            { kind: AccessItemKind.WikiPage, id: pageId },
+            { previousOwnerId, ownerId: newOwnerId, createdById: updatedById },
+          );
+        for (const [cascadedPageId, cascadedOwnerId] of ownerCascade)
+          await writeAccessOwnerInTransaction(
+            transaction,
+            { kind: AccessItemKind.WikiPage, id: cascadedPageId },
+            {
+              previousOwnerId: cascadedOwnerId,
+              ownerId: null,
+              createdById: updatedById,
+            },
+          );
 
         if (
           descendantIds.length > 0 &&

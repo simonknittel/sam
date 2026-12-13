@@ -3,6 +3,7 @@ import type {
   EventInvitationStatus,
 } from "@sam-monorepo/domain";
 import * as z from "zod";
+import { getAccessOwner } from "../access/accessGrantRows.js";
 import { toAccessManagerRows } from "../access/accessManagerRows.js";
 import { requireCitizen, requirePermission, type Actor } from "../actor.js";
 import {
@@ -161,7 +162,7 @@ const toEventOutput = async (
   ]);
 
   const canManage = isEventManager(actor, event);
-  const managers = toAccessManagerRows(event.accessGrants, event.ownerId);
+  const managers = toAccessManagerRows(event.accessGrants);
 
   return {
     id: event.id,
@@ -177,7 +178,7 @@ const toEventOutput = async (
     participation_enabled: event.participationEnabled,
     application_required: event.applicationRequired,
     created_by: toCitizenReference(event.createdBy),
-    owner: toCitizenReference(event.owner),
+    owner: toCitizenReference(getAccessOwner(event.accessGrants)),
     managers: toCitizenReferences(managers.citizens),
     manager_role_ids: managers.roleIds,
     participants,

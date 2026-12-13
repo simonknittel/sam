@@ -370,7 +370,8 @@ test("a citizen who cannot see the event anymore is not approved", async () => {
     where: { id: event.id },
     data: {
       accessGrants: {
-        deleteMany: {},
+        /** The owner stays */
+        deleteMany: { level: { not: AccessGrantLevel.owner } },
         create: {
           granteeKind: AccessGrantGranteeKind.role,
           granteeRoleId: pilots.id,

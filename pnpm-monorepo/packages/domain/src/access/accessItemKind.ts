@@ -63,7 +63,10 @@ export interface AccessItemKindConfiguration {
    * access. Null: Manage is enough.
    */
   readonly sharePermission: AccessPermission | null;
-  /** The engine ignores a grant of another level */
+  /**
+   * The engine ignores a grant of another level. A kind with an owner allows
+   * `AccessLevel.Owner` (see `hasAccessOwner()`).
+   */
   readonly allowedLevels: readonly AccessLevel[];
   /** The engine ignores a grant of another grantee kind */
   readonly allowedGranteeKinds: readonly AccessGranteeKind[];
@@ -80,6 +83,10 @@ export interface AccessItemKindConfiguration {
   readonly maximumCitizenGrants: number;
   readonly deletedItemAccess: DeletedItemAccess;
 }
+
+/** Whether the items of the kind have an owner */
+export const hasAccessOwner = (configuration: AccessItemKindConfiguration) =>
+  configuration.allowedLevels.includes(AccessLevel.Owner);
 
 /** The limit of the role grants of each item kind */
 export const DEFAULT_MAXIMUM_ROLE_GRANTS = 50;
@@ -98,7 +105,12 @@ export const EVENT_TEMPLATE_ACCESS: AccessItemKindConfiguration = {
   kind: AccessItemKind.EventTemplate,
   overridePermission: { resource: "event", operation: "manage" },
   sharePermission: { resource: "eventTemplateShare", operation: "manage" },
-  allowedLevels: [AccessLevel.View, AccessLevel.Edit, AccessLevel.Manage],
+  allowedLevels: [
+    AccessLevel.View,
+    AccessLevel.Edit,
+    AccessLevel.Manage,
+    AccessLevel.Owner,
+  ],
   allowedGranteeKinds: [
     AccessGranteeKind.Citizen,
     AccessGranteeKind.Role,
@@ -118,7 +130,12 @@ export const WIKI_PAGE_ACCESS: AccessItemKindConfiguration = {
   kind: AccessItemKind.WikiPage,
   overridePermission: { resource: "wiki", operation: "manage" },
   sharePermission: null,
-  allowedLevels: [AccessLevel.View, AccessLevel.Edit, AccessLevel.Manage],
+  allowedLevels: [
+    AccessLevel.View,
+    AccessLevel.Edit,
+    AccessLevel.Manage,
+    AccessLevel.Owner,
+  ],
   allowedGranteeKinds: [
     AccessGranteeKind.Citizen,
     AccessGranteeKind.Role,
@@ -167,7 +184,7 @@ export const EVENT_ACCESS: AccessItemKindConfiguration = {
   kind: AccessItemKind.Event,
   overridePermission: { resource: "event", operation: "manage" },
   sharePermission: null,
-  allowedLevels: [AccessLevel.View, AccessLevel.Manage],
+  allowedLevels: [AccessLevel.View, AccessLevel.Manage, AccessLevel.Owner],
   allowedGranteeKinds: [
     AccessGranteeKind.Citizen,
     AccessGranteeKind.Role,
@@ -190,10 +207,29 @@ export const TASK_ACCESS: AccessItemKindConfiguration = {
   kind: AccessItemKind.Task,
   overridePermission: { resource: "task", operation: "manage" },
   sharePermission: null,
-  allowedLevels: [AccessLevel.Manage],
+  allowedLevels: [AccessLevel.Manage, AccessLevel.Owner],
   allowedGranteeKinds: [AccessGranteeKind.Citizen, AccessGranteeKind.Role],
   grantsPerGrantee: AccessGrantsPerGrantee.One,
   maximumRoleGrants: DEFAULT_MAXIMUM_ROLE_GRANTS,
   maximumCitizenGrants: DEFAULT_MAXIMUM_CITIZEN_GRANTS,
   deletedItemAccess: DeletedItemAccess.Nobody,
+};
+
+export const getAccessItemKindConfiguration = (
+  kind: AccessItemKind,
+): AccessItemKindConfiguration => {
+  switch (kind) {
+    case AccessItemKind.EventTemplate:
+      return EVENT_TEMPLATE_ACCESS;
+    case AccessItemKind.WikiPage:
+      return WIKI_PAGE_ACCESS;
+    case AccessItemKind.BriefingPage:
+      return BRIEFING_PAGE_ACCESS;
+    case AccessItemKind.Event:
+      return EVENT_ACCESS;
+    case AccessItemKind.Task:
+      return TASK_ACCESS;
+    default:
+      throw new Error(`Unknown access item kind: ${kind satisfies never}`);
+  }
 };

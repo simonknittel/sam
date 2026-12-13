@@ -90,8 +90,8 @@ export const copyBriefingTree = async (
     sortOrder: page.sortOrder,
     /**
      * The pages of a briefing have no owner: the managers of the container
-     * manage them (see WikiPage.ownerId). The copy carries the settings and
-     * the grants of the source over these values.
+     * manage them (see `BRIEFING_PAGE_ACCESS` of the domain). The copy
+     * carries the settings and the grants of the source over these values.
      */
     permissions: { ...INHERITED_WIKI_PAGE_PERMISSIONS, ownerId: null },
   }));

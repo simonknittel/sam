@@ -5,7 +5,9 @@ import {
   TaskRewardType,
   TaskVisibility,
 } from "@sam-monorepo/database";
+import { AccessItemKind } from "@sam-monorepo/domain";
 import { beforeEach, describe, expect, test } from "vitest";
+import { accessOwnerData } from "../../../test/accessData.js";
 import {
   createTestApplicationContext,
   TEST_NOW,
@@ -24,7 +26,7 @@ const createCompletedTask = (ownerId: string, confirmedById: string) =>
       rewardType: TaskRewardType.TEXT,
       rewardTypeTextValue: "Ruhm und Ehre",
       repeatable: 3,
-      ownerId,
+      ...accessOwnerData(AccessItemKind.Task, ownerId),
       completions: {
         create: [
           {

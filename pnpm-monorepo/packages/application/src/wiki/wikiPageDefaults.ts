@@ -3,13 +3,17 @@ import {
   WikiPageUploadability,
   WikiPageVisibility,
 } from "@sam-monorepo/database/client";
+import { AccessItemKind } from "@sam-monorepo/domain";
+import { toAccessOwnerGrantData } from "../access/accessOwner.js";
 import type { WikiSharedContextPage } from "./wikiContext.js";
 
-export interface WikiPagePermissionColumns {
+/** The settings and the own owner of a new page */
+export interface NewWikiPagePermissions {
   readonly visibility: WikiPageVisibility;
   readonly editability: WikiPageEditability;
   readonly imageUploadability: WikiPageUploadability;
   readonly attachmentUploadability: WikiPageUploadability;
+  /** Null: the page inherits the owner of its parent page */
   readonly ownerId: string | null;
 }
 
@@ -23,7 +27,7 @@ export const INHERITED_WIKI_PAGE_PERMISSIONS = {
   editability: WikiPageEditability.INHERIT,
   imageUploadability: WikiPageUploadability.INHERIT,
   attachmentUploadability: WikiPageUploadability.INHERIT,
-} as const satisfies Omit<WikiPagePermissionColumns, "ownerId">;
+} as const satisfies Omit<NewWikiPagePermissions, "ownerId">;
 
 /**
  * The permissions of a page at the top of the global wiki: there is nothing
@@ -32,12 +36,36 @@ export const INHERITED_WIKI_PAGE_PERMISSIONS = {
  */
 export const getTopLevelWikiPagePermissions = (
   ownerId: string | null,
-): WikiPagePermissionColumns => ({
+): NewWikiPagePermissions => ({
   visibility: WikiPageVisibility.RESTRICTED,
   editability: WikiPageEditability.RESTRICTED,
   imageUploadability: WikiPageUploadability.RESTRICTED,
   attachmentUploadability: WikiPageUploadability.RESTRICTED,
   ownerId,
+});
+
+/**
+ * The create data of a new page: the settings and the owner grant. The old
+ * owner column gets the owner too, for the previous release until the
+ * contract migration.
+ */
+export const toWikiPagePermissionsCreateData = (
+  { ownerId, ...settings }: NewWikiPagePermissions,
+  createdById: string | null,
+) => ({
+  ...settings,
+  ownerId,
+  ...(ownerId === null
+    ? {}
+    : {
+        accessGrants: {
+          create: toAccessOwnerGrantData(
+            AccessItemKind.WikiPage,
+            ownerId,
+            createdById,
+          ),
+        },
+      }),
 });
 
 export const getNextWikiPageSortOrder = (

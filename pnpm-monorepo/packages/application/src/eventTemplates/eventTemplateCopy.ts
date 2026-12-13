@@ -3,10 +3,12 @@ import type {
   EventVisibility,
 } from "@sam-monorepo/database/client";
 import {
+  AccessItemKind,
   buildBriefingRootPageSeed,
   toTemplateContainer,
   type EventContainerColumns,
 } from "@sam-monorepo/domain";
+import { toAccessOwnerGrantData } from "../access/accessOwner.js";
 import type { ApplicationContext } from "../context.js";
 import {
   copyUploadInTransaction,
@@ -89,7 +91,13 @@ export const createEventTemplateCopy = async (
           discordPublishLocation: fields.discordPublishLocation,
           createdById: citizenId,
           updatedById: citizenId,
-          ownerId: citizenId,
+          accessGrants: {
+            create: toAccessOwnerGrantData(
+              AccessItemKind.EventTemplate,
+              citizenId,
+              citizenId,
+            ),
+          },
           /** The old owner column, for the previous release until the contract migration */
           ownedById: citizenId,
           ...(copiesBriefing

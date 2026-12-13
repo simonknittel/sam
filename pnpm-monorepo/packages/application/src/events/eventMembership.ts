@@ -22,12 +22,14 @@ import {
 import {
   ACCESS_GRANT_SELECT,
   getAccessGrantLevelsFrom,
+  getAccessOwnerId,
   toAccessGrants,
 } from "../access/accessGrantRows.js";
 import {
   buildRoleHolderWhere,
   buildViewerAccessGrantWhere,
 } from "../access/accessGrantWhere.js";
+import { buildOwnedAccessItemWhere } from "../access/accessOwner.js";
 import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
 
@@ -40,8 +42,8 @@ import type { ApplicationContext } from "../context.js";
  * the Remote Control Program.
  */
 
+/** The owner grant is one of the grants */
 export const EVENT_MEMBERSHIP_SELECT = {
-  ownerId: true,
   deletedAt: true,
   accessGrants: { select: ACCESS_GRANT_SELECT },
 } as const satisfies Prisma.EventSelect;
@@ -68,7 +70,7 @@ export const WITHOUT_EVENT_MANAGE_PERMISSION: EventMembershipOptions = {
 export const toEventMembershipSource = (
   event: EventMembershipRow,
 ): EventMembershipSource => ({
-  ownerId: event.ownerId,
+  ownerId: getAccessOwnerId(event.accessGrants),
   deletedAt: event.deletedAt,
   grants: toAccessGrants(event.accessGrants),
 });
@@ -271,7 +273,7 @@ const buildEventMembershipRuleWhere = (
     case EventMembershipRuleKind.Owner:
       return identity.citizenId === null
         ? null
-        : { ownerId: identity.citizenId };
+        : buildOwnedAccessItemWhere(identity.citizenId);
 
     case EventMembershipRuleKind.EventManagePermission:
       return identity.hasEventManage ? {} : null;
@@ -351,8 +353,10 @@ const buildEventMembershipRuleCandidateWhere = (
   event: EventMembershipRow,
 ): Prisma.CitizenWhereInput | null => {
   switch (rule.kind) {
-    case EventMembershipRuleKind.Owner:
-      return event.ownerId === null ? null : { id: event.ownerId };
+    case EventMembershipRuleKind.Owner: {
+      const ownerId = getAccessOwnerId(event.accessGrants);
+      return ownerId === null ? null : { id: ownerId };
+    }
 
     case EventMembershipRuleKind.EventManagePermission:
       return buildRoleHolderWhere(EVENT_MANAGE_ROLE_WHERE);

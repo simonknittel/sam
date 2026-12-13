@@ -1,10 +1,10 @@
 import { AccessItemKind, TASK_ACCESS } from "@sam-monorepo/domain";
-import { toAccessGrants } from "../access/accessGrantRows.js";
+import { getAccessOwnerId, toAccessGrants } from "../access/accessGrantRows.js";
 import { replaceAccessGrantsInTransaction } from "../access/accessGrantWrites.js";
 import type { AccessTarget } from "../access/accessTarget.js";
 import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
-import { ConflictError, rethrowRecordNotFound } from "../errors.js";
+import { ConflictError } from "../errors.js";
 import { findVisibleTask } from "./getTask.js";
 import { TaskErrorMessage } from "./taskErrors.js";
 import { isTaskUpdatable, resolveTaskAccess } from "./taskRules.js";
@@ -36,7 +36,7 @@ export const loadTaskAccessTarget = async (
     item,
     configuration: TASK_ACCESS,
     grants: toAccessGrants(task.accessGrants),
-    ownerId: task.ownerId,
+    ownerId: getAccessOwnerId(task.accessGrants),
     canChangeAccess: permissions.canChangeAccess,
     canTransferOwner: permissions.canTransferOwner,
     auditScope: {},
@@ -53,16 +53,7 @@ export const loadTaskAccessTarget = async (
 
       return [];
     },
-    writeOwner: async (transaction, previousOwnerId, ownerId) => {
-      await rethrowRecordNotFound(
-        () =>
-          transaction.task.update({
-            where: { id: task.id, deletedAt: null, ownerId: previousOwnerId },
-            data: { ownerId },
-            select: { id: true },
-          }),
-        TaskErrorMessage.NotFound,
-      );
-    },
+    /** A task has no update columns */
+    writeOwner: () => Promise.resolve(),
   };
 };

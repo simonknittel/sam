@@ -1,8 +1,10 @@
 import {
+  AccessItemKind,
   AuditEventType,
   buildBriefingRootPageSeed,
 } from "@sam-monorepo/domain";
 import * as z from "zod";
+import { toAccessOwnerGrantData } from "../access/accessOwner.js";
 import { requireCitizen, requirePermission, type Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
 import { requireOwnCoverImage } from "../events/coverImage.js";
@@ -54,7 +56,13 @@ export const createEventTemplate = (
         coverImageId: coverImageId ?? null,
         createdById: citizenId,
         updatedById: citizenId,
-        ownerId: citizenId,
+        accessGrants: {
+          create: toAccessOwnerGrantData(
+            AccessItemKind.EventTemplate,
+            citizenId,
+            citizenId,
+          ),
+        },
         /** The old owner column, for the previous release until the contract migration */
         ownedById: citizenId,
         wikiPages: {

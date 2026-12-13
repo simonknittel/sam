@@ -8,14 +8,13 @@ import {
   type AccessGrant,
   type AccessManagers,
 } from "@sam-monorepo/domain";
-import { toAccessGrants } from "../access/accessGrantRows.js";
+import { getAccessOwnerId, toAccessGrants } from "../access/accessGrantRows.js";
 import { replaceAccessGrantsInTransaction } from "../access/accessGrantWrites.js";
 import type { AccessTarget } from "../access/accessTarget.js";
 import { toAccessViewer } from "../access/accessViewer.js";
-import { writeLegacyOwner } from "../access/legacyAccessStorage.js";
 import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
-import { ConflictError, rethrowRecordNotFound } from "../errors.js";
+import { ConflictError } from "../errors.js";
 import {
   createEventActivity,
   type ManagerActivityPayload,
@@ -100,7 +99,7 @@ export const toEventAccessTarget = (
     item,
     configuration: EVENT_ACCESS,
     grants: toAccessGrants(event.accessGrants),
-    ownerId: event.ownerId,
+    ownerId: getAccessOwnerId(event.accessGrants),
     canChangeAccess: permissions.canChangeAccess,
     canTransferOwner: permissions.canTransferOwner,
     auditScope: { eventId: event.id },
@@ -143,18 +142,8 @@ export const toEventAccessTarget = (
           payload: { eventId: event.id, citizenId },
         }));
     },
-    writeOwner: async (transaction, previousOwnerId, ownerId) => {
-      await rethrowRecordNotFound(
-        () =>
-          transaction.event.update({
-            where: { id: event.id, deletedAt: null, ownerId: previousOwnerId },
-            data: { ownerId },
-            select: { id: true },
-          }),
-        EventErrorMessage.NotFound,
-      );
-      await writeLegacyOwner(transaction, item, ownerId);
-    },
+    /** An event records no citizen of its last change */
+    writeOwner: () => Promise.resolve(),
   };
 };
 

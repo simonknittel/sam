@@ -1,8 +1,6 @@
 /**
  * The levels of a grant, one ladder for all item kinds. A higher level
- * includes the lower ones. The owner is not a level: the owner column of the
- * item gives Manage plus the transfer of the owner. The values are the
- * values of the database.
+ * includes the lower ones. The values are the values of the database.
  */
 export enum AccessLevel {
   /** For event templates also: use the template to create events */
@@ -10,6 +8,13 @@ export enum AccessLevel {
   Edit = "edit",
   /** Settings, access and delete */
   Manage = "manage",
+  /**
+   * Manage plus the transfer of the owner. The owner grant names one
+   * citizen, at most one for each item. The changes of the other grants keep
+   * it: only the creation of the item and the transfer write it (see
+   * `AccessItem.ownerId`).
+   */
+  Owner = "owner",
 }
 
 /** From low to high */
@@ -17,6 +22,7 @@ export const ACCESS_LEVELS: readonly AccessLevel[] = [
   AccessLevel.View,
   AccessLevel.Edit,
   AccessLevel.Manage,
+  AccessLevel.Owner,
 ];
 
 const getAccessLevelRank = (level: AccessLevel) => ACCESS_LEVELS.indexOf(level);

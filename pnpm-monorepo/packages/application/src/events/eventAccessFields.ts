@@ -20,13 +20,11 @@ import { CITIZEN_REFERENCE_SELECT } from "../citizenReference.js";
  */
 
 /**
- * The owner and the grants with the citizens that the pages show. It
- * includes `EVENT_MEMBERSHIP_SELECT`, thus the rows also serve the checks of
- * the sets.
+ * The grants (also the owner grant) with the citizens that the pages show
+ * (see `getAccessOwner()` and `toAccessManagerRows()`). It includes
+ * `EVENT_MEMBERSHIP_SELECT`, thus the rows also serve the checks of the sets.
  */
 export const EVENT_ACCESS_SELECT = {
-  ownerId: true,
-  owner: { select: CITIZEN_REFERENCE_SELECT },
   deletedAt: true,
   accessGrants: {
     select: {
@@ -76,13 +74,25 @@ export const replaceEventViewGrants = (
 ];
 
 /**
- * The rows of grants before their write, for the checks of the sets on the
- * values of an update (see `closeOpenApplications()`)
+ * The rows of the grants and of the owner grant before their write, for the
+ * checks of the sets on the values of an update (see
+ * `closeOpenApplications()`)
  */
 export const toAccessGrantRows = (
   grants: readonly AccessGrant[],
+  ownerId: string | null,
 ): AccessGrantRow[] =>
-  grants.map(({ grantee, level }) => ({
+  [
+    ...grants,
+    ...(ownerId === null
+      ? []
+      : [
+          {
+            grantee: { kind: AccessGranteeKind.Citizen, citizenId: ownerId },
+            level: AccessLevel.Owner,
+          } as const,
+        ]),
+  ].map(({ grantee, level }) => ({
     ...toAccessGrantGranteeColumns(grantee),
     level: toAccessGrantLevel(level),
   }));

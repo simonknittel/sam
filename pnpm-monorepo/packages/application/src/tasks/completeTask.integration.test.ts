@@ -1,5 +1,7 @@
 import { prisma, TaskRewardType, TaskVisibility } from "@sam-monorepo/database";
+import { AccessItemKind } from "@sam-monorepo/domain";
 import { beforeEach, expect, test } from "vitest";
+import { accessOwnerData } from "../../test/accessData.js";
 import {
   createTestActor,
   createTestApplicationContext,
@@ -35,7 +37,7 @@ const createNewSilcTask = async () => {
       repeatable: 3,
       canSelfComplete: true,
       createdById: creator.id,
-      ownerId: creator.id,
+      ...accessOwnerData(AccessItemKind.Task, creator.id),
       assignments: {
         create: { citizenId: assignee.id, createdById: creator.id },
       },
@@ -121,7 +123,7 @@ test("a public task frees the places of its completionists while it stays open",
       rewardTypeTextValue: "Ruhm",
       repeatable: 2,
       createdById: creator.id,
-      ownerId: creator.id,
+      ...accessOwnerData(AccessItemKind.Task, creator.id),
       assignments: {
         createMany: {
           data: [first!, second!].map(({ id }) => ({

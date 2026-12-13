@@ -1,9 +1,14 @@
 import type { PrismaClientType } from "@sam-monorepo/database";
 import { WikiPageEventScope, type Prisma } from "@sam-monorepo/database/client";
 import {
+  AccessItemKind,
   collectWikiPageDescendants,
   WikiScopeKind,
 } from "@sam-monorepo/domain";
+import {
+  ACCESS_GRANTS_WITHOUT_OWNER_WHERE,
+  toAccessOwnerGrantCreateData,
+} from "../access/accessOwner.js";
 import type { EventWikiContextPage } from "./eventWikiContext.js";
 import type { WikiContextPage } from "./wikiContext.js";
 import {
@@ -25,10 +30,10 @@ interface WikiPageMoveReset {
 
 /**
  * A moved page of the global wiki and its subtree take the permissions of
- * their new place: all tiers go back to INHERIT and the grants go away.
- * With the old settings, the page could become visible to the readers of
- * its new place, or roles that cannot read the new parent could lose their
- * access without a sign.
+ * their new place: all tiers go back to INHERIT and the grants go away. The
+ * own owners stay. With the old settings, the page could become visible to
+ * the readers of its new place, or roles that cannot read the new parent
+ * could lose their access without a sign.
  *
  * A page that goes to the top level has nothing to inherit from. Thus it
  * gets the permissions of a new page at the top level: only the owner can
@@ -43,6 +48,8 @@ const buildGlobalWikiPageMoveReset = (
 ): WikiPageMoveReset => {
   const subtreeIds = [page.id, ...collectWikiPageDescendants(pages, page.id)];
   const descendantIds = subtreeIds.filter((id) => id !== page.id);
+  const newOwnerId =
+    newParentId === null && page.ownerId === null ? movedById : null;
 
   return {
     subtreeIds,
@@ -63,8 +70,24 @@ const buildGlobalWikiPageMoveReset = (
           ]
         : []),
       prisma.accessGrant.deleteMany({
-        where: { wikiPageId: { in: subtreeIds } },
+        where: {
+          wikiPageId: { in: subtreeIds },
+          ...ACCESS_GRANTS_WITHOUT_OWNER_WHERE,
+        },
       }),
+      /** After the deletion of the citizen grants of the new owner */
+      ...(newOwnerId === null
+        ? []
+        : [
+            prisma.accessGrant.create({
+              data: toAccessOwnerGrantCreateData(
+                { kind: AccessItemKind.WikiPage, id: page.id },
+                newOwnerId,
+                movedById,
+              ),
+              select: { id: true },
+            }),
+          ]),
       /**
        * The old storage of the transition, like the mirror of
        * `replaceAccessGrantsInTransaction()` for pages without grants

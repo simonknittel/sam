@@ -33,14 +33,19 @@ import { once } from "node:events";
 import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, test } from "vitest";
 import { truncateAllTables } from "../../test/database.js";
-import { ACCESS_GRANT_SELECT, toAccessGrants } from "./accessGrantRows.js";
+import {
+  ACCESS_GRANT_SELECT,
+  getAccessOwnerId,
+  toAccessGrants,
+} from "./accessGrantRows.js";
 
 /**
  * The migrations of the test database ran on an empty database, thus the
  * test inserts the access shapes of the previous release and runs the
  * backfill again, two times: the second run must change nothing. Then it
- * compares the owners and the grants with the mapping of the old rows by the
- * domain (`storedAccessMapping.ts`): the SQL must give the same grants.
+ * compares the owner grants and the grants with the mapping of the old rows
+ * by the domain (`storedAccessMapping.ts`): the SQL must give the same
+ * grants.
  */
 
 const MONOREPO_ROOT = fileURLToPath(new URL("../../../..", import.meta.url));
@@ -120,18 +125,6 @@ const readBackfillResult = async () => ({
       { granteePositionId: "asc" },
       { level: "asc" },
     ],
-  }),
-  templateOwners: await prisma.eventTemplate.findMany({
-    select: { id: true, ownerId: true },
-    orderBy: { id: "asc" },
-  }),
-  eventOwners: await prisma.event.findMany({
-    select: { id: true, ownerId: true },
-    orderBy: { id: "asc" },
-  }),
-  taskOwners: await prisma.task.findMany({
-    select: { id: true, ownerId: true },
-    orderBy: { id: "asc" },
   }),
   briefingSettings: await prisma.wikiPage.findMany({
     where: { namespace: WikiPageNamespace.EVENT },
@@ -303,6 +296,8 @@ const createBriefings = async (fixtures: Fixtures) => {
     const root = await prisma.wikiPage.create({
       data: {
         ...scopeColumnsOf(settings),
+        /** The previous release wrote an owner on the root of a briefing */
+        ownerId: fixtures.ownerId,
         imageUploadability: WikiPageUploadability.RESTRICTED,
         attachmentUploadability: WikiPageUploadability.EDITORS,
       },
@@ -533,16 +528,15 @@ describe("event templates", () => {
       select: {
         id: true,
         ownedById: true,
-        ownerId: true,
         deletedAt: true,
         roleAccess: { select: { roleId: true, type: true } },
         accessGrants: { select: ACCESS_GRANT_SELECT },
       },
     });
 
-  test("the owner and the grants are the mapping of the old rows", async () => {
+  test("the owner grant and the grants are the mapping of the old rows", async () => {
     for (const template of await loadTemplates()) {
-      expect(template.ownerId).toBe(template.ownedById);
+      expect(getAccessOwnerId(template.accessGrants)).toBe(template.ownedById);
       expect(sortGrants(toAccessGrants(template.accessGrants))).toEqual(
         sortGrants(mapEventTemplateRoleAccessToGrants(template.roleAccess)),
       );
@@ -572,6 +566,14 @@ describe("wiki pages", () => {
       grants: toAccessGrants(page.accessGrants),
     }));
   };
+
+  test("the owner grant is the old owner column, and a page without one inherits", async () => {
+    const pages = await loadWikiPages();
+    expect(pages.some(({ ownerId }) => ownerId === null)).toBe(true);
+
+    for (const page of pages)
+      expect(getAccessOwnerId(page.accessGrants)).toBe(page.ownerId);
+  });
 
   /**
    * The visibility PUBLIC stays until the contract migration, which turns it
@@ -630,7 +632,7 @@ describe("briefing pages", () => {
     }));
   };
 
-  test("the settings and the grants are the mapping of the scopes", async () => {
+  test("the settings and the grants are the mapping of the scopes, without an owner", async () => {
     const pages = await loadBriefingPages();
     expect(
       pages.some(
@@ -640,7 +642,8 @@ describe("briefing pages", () => {
       ),
     ).toBe(true);
 
-    for (const page of pages)
+    for (const page of pages) {
+      expect(getAccessOwnerId(page.accessGrants)).toBeNull();
       expect(
         sortFields({
           visibility: page.visibility,
@@ -648,6 +651,7 @@ describe("briefing pages", () => {
           grants: page.grants,
         }),
       ).toEqual(sortFields(mapEventWikiScopesToFields(page)));
+    }
   });
 
   test("the deletion of a lineup subtree keeps the position grants without a position", async () => {
@@ -680,8 +684,8 @@ describe("briefing pages", () => {
 });
 
 describe("events", () => {
-  const loadEvents = () =>
-    prisma.event.findMany({
+  const loadEvents = async () => {
+    const events = await prisma.event.findMany({
       select: {
         id: true,
         name: true,
@@ -689,14 +693,19 @@ describe("events", () => {
         createdById: true,
         discordCreatorId: true,
         deletedAt: true,
-        ownerId: true,
         visibilityRoles: { select: { roleId: true } },
         managers: { select: { id: true } },
         accessGrants: { select: ACCESS_GRANT_SELECT },
       },
     });
 
-  test("the owner and the grants are the mapping of the old rows", async () => {
+    return events.map((event) => ({
+      ...event,
+      ownerId: getAccessOwnerId(event.accessGrants),
+    }));
+  };
+
+  test("the owner grant and the grants are the mapping of the old rows", async () => {
     const citizens = await prisma.citizen.findMany({
       where: { discordId: { not: null }, deletedAt: null },
       select: { id: true, discordId: true },
@@ -758,10 +767,14 @@ describe("events", () => {
 describe("tasks", () => {
   test("the owner is the creator", async () => {
     const tasks = await prisma.task.findMany({
-      select: { createdById: true, ownerId: true },
+      select: {
+        createdById: true,
+        accessGrants: { select: ACCESS_GRANT_SELECT },
+      },
     });
 
     expect(tasks.length).toBeGreaterThan(0);
-    for (const task of tasks) expect(task.ownerId).toBe(task.createdById);
+    for (const task of tasks)
+      expect(getAccessOwnerId(task.accessGrants)).toBe(task.createdById);
   });
 });

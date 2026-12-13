@@ -13,8 +13,8 @@ import { idSchema } from "../pagination.js";
 import { requireActiveCitizens } from "../spynet/requireActiveCitizens.js";
 import { withSpan } from "../withSpan.js";
 import { AccessErrorMessage } from "./accessErrors.js";
-import { deleteOwnerGrants } from "./accessGrantWrites.js";
 import { lockAccessItem } from "./accessItemLock.js";
+import { writeAccessOwnerInTransaction } from "./accessOwner.js";
 import { loadAccessTarget } from "./accessTargets.js";
 
 /** The permission dialog of a wiki page changes its owner */
@@ -81,12 +81,12 @@ export const transferAccessOwner = (
         if (current.ownerId !== target.ownerId)
           throw new ConflictError(AccessErrorMessage.OwnerChanged);
 
-        await deleteOwnerGrants(transaction, item, input.new_owner_id);
-        await target.writeOwner(
-          transaction,
-          current.ownerId,
-          input.new_owner_id,
-        );
+        await writeAccessOwnerInTransaction(transaction, item, {
+          previousOwnerId: current.ownerId,
+          ownerId: input.new_owner_id,
+          createdById: actor.citizen?.id ?? null,
+        });
+        await target.writeOwner(transaction);
 
         return {
           previousGrants: current.grants,

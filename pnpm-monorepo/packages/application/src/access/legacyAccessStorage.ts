@@ -15,6 +15,7 @@ import {
 } from "@sam-monorepo/domain";
 import {
   ACCESS_GRANT_SELECT,
+  getAccessOwnerId,
   toAccessGrants,
   type AccessGrantItem,
 } from "./accessGrantRows.js";
@@ -46,6 +47,8 @@ const toWikiPageAccessType = (level: AccessLevel) => {
       return WikiPageAccessType.EDIT;
     case AccessLevel.Manage:
       return WikiPageAccessType.ADMIN;
+    case AccessLevel.Owner:
+      throw new Error("The owner grant has no role row");
     default:
       throw new Error(`Unknown access level: ${level satisfies never}`);
   }
@@ -145,8 +148,12 @@ const writeLegacyEventAccess = async (
 ) => {
   const event = await transaction.event.findUniqueOrThrow({
     where: { id: eventId },
-    select: { ownerId: true, createdById: true },
+    select: {
+      createdById: true,
+      accessGrants: { select: ACCESS_GRANT_SELECT },
+    },
   });
+  const ownerId = getAccessOwnerId(event.accessGrants);
   const isPublic = grants.some(
     ({ grantee }) => grantee.kind === AccessGranteeKind.Everyone,
   );
@@ -157,8 +164,8 @@ const writeLegacyEventAccess = async (
         : [],
     ),
   );
-  if (event.ownerId !== null && event.ownerId !== event.createdById)
-    managerIds.add(event.ownerId);
+  if (ownerId !== null && ownerId !== event.createdById)
+    managerIds.add(ownerId);
 
   await transaction.eventVisibilityRole.deleteMany({ where: { eventId } });
   await transaction.event.update({
@@ -180,9 +187,9 @@ const writeLegacyEventAccess = async (
 };
 
 /**
- * Call it after the write of the owner. The templates had an owner column;
- * the owner of an event is a manager in the old storage (see
- * `writeLegacyEventAccess()`). The wiki pages keep their owner column, and
+ * Call it after the write of the owner grant. The templates and the pages of
+ * the global wiki had an owner column; the owner of an event is a manager in
+ * the old storage (see `writeLegacyEventAccess()`). The briefing pages and
  * the tasks had no owner.
  */
 export const writeLegacyOwner = async (
@@ -213,6 +220,13 @@ export const writeLegacyOwner = async (
     }
 
     case AccessItemKind.WikiPage:
+      await transaction.wikiPage.update({
+        where: { id: item.id },
+        data: { ownerId },
+        select: { id: true },
+      });
+      return;
+
     case AccessItemKind.BriefingPage:
     case AccessItemKind.Task:
       return;

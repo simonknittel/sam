@@ -38,6 +38,8 @@ export const toAccessLevel = (level: AccessGrantLevel): AccessLevel => {
       return AccessLevel.Edit;
     case AccessGrantLevel.manage:
       return AccessLevel.Manage;
+    case AccessGrantLevel.owner:
+      return AccessLevel.Owner;
     default:
       throw new Error(`Unknown access grant level: ${level satisfies never}`);
   }
@@ -51,12 +53,17 @@ export const toAccessGrantLevel = (level: AccessLevel): AccessGrantLevel => {
       return AccessGrantLevel.edit;
     case AccessLevel.Manage:
       return AccessGrantLevel.manage;
+    case AccessLevel.Owner:
+      return AccessGrantLevel.owner;
     default:
       throw new Error(`Unknown access level: ${level satisfies never}`);
   }
 };
 
-/** The levels that include the level, for the filters of the lists */
+/**
+ * The levels that include the level, for the filters of the lists. On a kind
+ * with an owner, the filters thus also find the owner grant.
+ */
 export const getAccessGrantLevelsFrom = (
   minimumLevel: AccessLevel,
   allowedLevels: readonly AccessLevel[],
@@ -96,13 +103,43 @@ export const toAccessGrantee = (row: AccessGrantRow): AccessGrantee => {
   }
 };
 
+interface AccessOwnerGrantRow {
+  readonly level: AccessGrantLevel;
+  readonly granteeCitizenId: string | null;
+}
+
+const findOwnerGrant = <Row extends AccessOwnerGrantRow>(
+  rows: readonly Row[],
+): Row | undefined =>
+  rows.find(({ level }) => level === AccessGrantLevel.owner);
+
+/**
+ * The owner from the grant rows of an item (see `accessOwner.ts`). Null: no
+ * owner.
+ */
+export const getAccessOwnerId = (
+  rows: readonly AccessOwnerGrantRow[],
+): string | null => findOwnerGrant(rows)?.granteeCitizenId ?? null;
+
+/** The citizen of the owner grant, for the pages. Null: no owner. */
+export const getAccessOwner = <Citizen>(
+  rows: readonly (AccessOwnerGrantRow & {
+    readonly granteeCitizen: Citizen | null;
+  })[],
+): Citizen | null => findOwnerGrant(rows)?.granteeCitizen ?? null;
+
+/**
+ * The grants of the domain without the owner grant: the domain keeps the
+ * owner apart (see `getAccessOwnerId()`)
+ */
 export const toAccessGrants = (
   rows: readonly AccessGrantRow[],
 ): AccessGrant[] =>
-  rows.map((row) => ({
-    grantee: toAccessGrantee(row),
-    level: toAccessLevel(row.level),
-  }));
+  rows.flatMap((row) =>
+    row.level === AccessGrantLevel.owner
+      ? []
+      : [{ grantee: toAccessGrantee(row), level: toAccessLevel(row.level) }],
+  );
 
 export const toAccessGrantGranteeKind = (
   kind: AccessGranteeKind,

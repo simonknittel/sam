@@ -9,12 +9,15 @@ import {
 } from "@sam-monorepo/domain";
 import {
   ACCESS_GRANT_SELECT,
+  getAccessOwnerId,
   toAccessGrants,
   type AccessGrantRow,
 } from "../access/accessGrantRows.js";
 import { buildViewerAccessGrantWhere } from "../access/accessGrantWhere.js";
+import { buildOwnedAccessItemWhere } from "../access/accessOwner.js";
 import { toAccessViewer } from "../access/accessViewer.js";
 import type { Actor } from "../actor.js";
+import { CITIZEN_REFERENCE_SELECT } from "../citizenReference.js";
 import type { ApplicationContext } from "../context.js";
 import { ConflictError, ForbiddenError, NotFoundError } from "../errors.js";
 import { EventTemplateErrorMessage } from "./eventTemplateErrors.js";
@@ -41,7 +44,9 @@ export const buildVisibleEventTemplatesWhere = (
 
   return {
     OR: [
-      ...(viewer.citizenId ? [{ ownerId: viewer.citizenId }] : []),
+      ...(viewer.citizenId
+        ? [buildOwnedAccessItemWhere(viewer.citizenId)]
+        : []),
       {
         deletedAt: null,
         accessGrants: {
@@ -56,11 +61,19 @@ export const buildVisibleEventTemplatesWhere = (
   };
 };
 
+/**
+ * The owner grant is one of the grants. The citizens of the grants serve the
+ * owner of the pages (see `getAccessOwner()`).
+ */
 export const EVENT_TEMPLATE_ACCESS_SELECT = {
   id: true,
-  ownerId: true,
   deletedAt: true,
-  accessGrants: { select: ACCESS_GRANT_SELECT },
+  accessGrants: {
+    select: {
+      ...ACCESS_GRANT_SELECT,
+      granteeCitizen: { select: CITIZEN_REFERENCE_SELECT },
+    },
+  },
 } as const satisfies Prisma.EventTemplateSelect;
 
 type EventTemplateAccessFields = Prisma.EventTemplateGetPayload<{
@@ -69,7 +82,7 @@ type EventTemplateAccessFields = Prisma.EventTemplateGetPayload<{
 
 /** The capabilities of the viewer on one template */
 export const resolveEventTemplateAccess = (
-  template: Pick<EventTemplateAccessFields, "ownerId" | "deletedAt"> & {
+  template: Pick<EventTemplateAccessFields, "deletedAt"> & {
     readonly accessGrants: readonly AccessGrantRow[];
   },
   viewer: AccessViewer,
@@ -77,7 +90,7 @@ export const resolveEventTemplateAccess = (
   resolveAccess({
     configuration: EVENT_TEMPLATE_ACCESS,
     item: {
-      ownerId: template.ownerId,
+      ownerId: getAccessOwnerId(template.accessGrants),
       deletedAt: template.deletedAt,
       grants: toAccessGrants(template.accessGrants),
     },
@@ -99,8 +112,10 @@ export interface EventTemplateAccess<
 > {
   readonly template: EventTemplateWithAccess<Select>;
   readonly permissions: AccessCapabilities;
-  /** The grants of the template */
+  /** The grants of the template, without the owner grant */
   readonly grants: AccessGrant[];
+  /** Null: no owner */
+  readonly ownerId: string | null;
 }
 
 /**
@@ -138,6 +153,7 @@ export const findEventTemplateAccess = async <
     template,
     permissions,
     grants: toAccessGrants(template.accessGrants),
+    ownerId: getAccessOwnerId(template.accessGrants),
   };
 };
 

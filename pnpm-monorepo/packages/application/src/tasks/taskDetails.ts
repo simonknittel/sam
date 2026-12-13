@@ -1,4 +1,5 @@
 import { ReadMarkerSubject } from "@sam-monorepo/domain";
+import { getAccessOwner } from "../access/accessGrantRows.js";
 import { toAccessManagerRows } from "../access/accessManagerRows.js";
 import type { Actor } from "../actor.js";
 import {
@@ -139,11 +140,11 @@ export const toTaskOutputs = async (
 
   return tasks.map((task) => {
     const requiredRoleIds = new Set(task.requiredRoles.map(({ id }) => id));
-    const managers = toAccessManagerRows(task.accessGrants, task.ownerId);
+    const managers = toAccessManagerRows(task.accessGrants);
 
     return {
       ...toTaskListItem(task, { actor, now, isNew: newTaskIds.has(task.id) }),
-      owner: toCitizenReference(task.owner),
+      owner: toCitizenReference(getAccessOwner(task.accessGrants)),
       managers: toCitizenReferences(managers.citizens),
       manager_role_ids: managers.roleIds,
       completions: task.completions.map(toTaskCompletionOutput),

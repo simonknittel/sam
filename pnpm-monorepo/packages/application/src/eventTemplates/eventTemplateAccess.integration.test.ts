@@ -1,5 +1,9 @@
 import { prisma } from "@sam-monorepo/database";
-import { EventSource, EventVisibility } from "@sam-monorepo/database/client";
+import {
+  AccessGrantLevel,
+  EventSource,
+  EventVisibility,
+} from "@sam-monorepo/database/client";
 import {
   AccessGranteeKind,
   AccessItemKind,
@@ -8,7 +12,7 @@ import {
   type AccessGrantee,
 } from "@sam-monorepo/domain";
 import { beforeEach, describe, expect, test } from "vitest";
-import { createAccessGrants } from "../../test/accessData.js";
+import { accessOwnerData, createAccessGrants } from "../../test/accessData.js";
 import {
   createTestActor,
   createTestApplicationContext,
@@ -37,7 +41,11 @@ const createTemplate = async (
   deletedAt: Date | null = null,
 ) => {
   const template = await prisma.eventTemplate.create({
-    data: { name, ownerId, deletedAt },
+    data: {
+      name,
+      deletedAt,
+      ...accessOwnerData(AccessItemKind.EventTemplate, ownerId),
+    },
     select: { id: true },
   });
   await createAccessGrants(
@@ -180,7 +188,7 @@ describe("createEventTemplateFromEvent", () => {
         source: EventSource.APP,
         name: "Einsatz",
         startTime: new Date(TEST_NOW.getTime() - 60 * 60 * 1000),
-        ownerId: owner.id,
+        ...accessOwnerData(AccessItemKind.Event, owner.id),
       },
       select: { id: true },
     });
@@ -215,19 +223,19 @@ describe("createEventTemplateFromEvent", () => {
       await prisma.eventTemplate.findUniqueOrThrow({
         where: { id },
         select: {
-          ownerId: true,
           ownedById: true,
           visibility: true,
           visibilityRoles: { select: { roleId: true } },
-          accessGrants: { select: { id: true } },
+          accessGrants: { select: { level: true, granteeCitizenId: true } },
         },
       }),
     ).toEqual({
-      ownerId: manager.id,
       ownedById: manager.id,
       visibility: EventVisibility.PUBLIC,
       visibilityRoles: [{ roleId: pilotRole.id }],
-      accessGrants: [],
+      accessGrants: [
+        { level: AccessGrantLevel.owner, granteeCitizenId: manager.id },
+      ],
     });
   });
 });

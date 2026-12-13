@@ -1,5 +1,8 @@
 import { getAccessManagers, type PermissionSet } from "@sam-monorepo/domain";
-import { toAccessGrants } from "../../access/accessGrantRows.js";
+import {
+  getAccessOwnerId,
+  toAccessGrants,
+} from "../../access/accessGrantRows.js";
 import { buildRoleHolderWhere } from "../../access/accessGrantWhere.js";
 import { LOGIN_MANAGE_PERMISSION_SET } from "../../auth/clearedCitizens.js";
 import {
@@ -57,8 +60,9 @@ export const findTaskManagerReceivers = async (
   if (task.deletedAt !== null) return [];
 
   const managers = getAccessManagers(toAccessGrants(task.accessGrants));
+  const ownerId = getAccessOwnerId(task.accessGrants);
   const citizenIds = new Set([
-    ...(task.ownerId ? [task.ownerId] : []),
+    ...(ownerId ? [ownerId] : []),
     ...managers.citizenIds,
   ]);
   const candidates = await findCitizensWithPermissions(

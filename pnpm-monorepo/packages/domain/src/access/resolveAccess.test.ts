@@ -91,7 +91,7 @@ describe("is access grantee", () => {
 });
 
 describe("resolve access", () => {
-  test("the owner has Manage and transfers the owner; a manager does not transfer", () => {
+  test("the owner has Owner and transfers the owner; a manager does not transfer", () => {
     const managedItem = item({
       grants: [roleGrant("officer", AccessLevel.Manage)],
     });
@@ -103,7 +103,7 @@ describe("resolve access", () => {
         viewer: viewer({ citizenId: OWNER_ID }),
       }),
     ).toEqual({
-      level: AccessLevel.Manage,
+      level: AccessLevel.Owner,
       isOwner: true,
       canView: true,
       canEdit: true,

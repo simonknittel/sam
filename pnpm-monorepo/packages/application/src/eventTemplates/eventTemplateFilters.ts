@@ -1,4 +1,5 @@
 import type { Prisma } from "@sam-monorepo/database/client";
+import { ACCESS_GRANTS_WITHOUT_OWNER_WHERE } from "../access/accessOwner.js";
 
 export enum EventTemplateStatus {
   Active = "active",
@@ -6,7 +7,7 @@ export enum EventTemplateStatus {
   All = "all",
 }
 
-/** Whether a template has grants at all, not which ones */
+/** Whether a template has grants besides the owner, not which ones */
 export enum EventTemplateSharing {
   Personal = "personal",
   Shared = "shared",
@@ -36,10 +37,10 @@ export const buildEventTemplateSharingWhere = (
 ): Prisma.EventTemplateWhereInput => {
   switch (sharing) {
     case EventTemplateSharing.Personal:
-      return { accessGrants: { none: {} } };
+      return { accessGrants: { none: ACCESS_GRANTS_WITHOUT_OWNER_WHERE } };
 
     case EventTemplateSharing.Shared:
-      return { accessGrants: { some: {} } };
+      return { accessGrants: { some: ACCESS_GRANTS_WITHOUT_OWNER_WHERE } };
 
     case EventTemplateSharing.All:
       return {};

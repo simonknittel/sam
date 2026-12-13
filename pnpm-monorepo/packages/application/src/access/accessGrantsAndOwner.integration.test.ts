@@ -14,7 +14,12 @@ import {
   getAccessManagers,
 } from "@sam-monorepo/domain";
 import { beforeEach, describe, expect, test } from "vitest";
-import { createAccessGrants, findAccessGrants } from "../../test/accessData.js";
+import {
+  accessOwnerData,
+  createAccessGrants,
+  findAccessGrants,
+  findAccessOwnerId,
+} from "../../test/accessData.js";
 import {
   createTestActor,
   createTestApplicationContext,
@@ -51,7 +56,10 @@ const actorOf = (
     roleIds,
   });
 
-const createFutureEvent = (data: {
+const createFutureEvent = ({
+  ownerId,
+  createdById = null,
+}: {
   readonly ownerId: string | null;
   readonly createdById?: string | null;
 }) =>
@@ -60,7 +68,8 @@ const createFutureEvent = (data: {
       source: EventSource.APP,
       name: "Einsatz",
       startTime: new Date(TEST_NOW.getTime() + HOUR_IN_MILLISECONDS),
-      ...data,
+      createdById,
+      ...accessOwnerData(AccessItemKind.Event, ownerId),
     },
     select: { id: true },
   });
@@ -77,7 +86,10 @@ describe("changeAccessGrants", () => {
       prisma.role.create({ data: { name: "Logistik" } }),
     ]);
     const template = await prisma.eventTemplate.create({
-      data: { name: "Vorlage", ownerId: owner.id },
+      data: {
+        name: "Vorlage",
+        ...accessOwnerData(AccessItemKind.EventTemplate, owner.id),
+      },
       select: { id: true },
     });
     const item = {
@@ -117,6 +129,8 @@ describe("changeAccessGrants", () => {
       expect.arrayContaining([citizenGrant, managerRoleGrant, viewRoleGrant]),
     );
     expect(await findAccessGrants(item)).toHaveLength(3);
+    /** A change of the grants keeps the owner grant */
+    expect(await findAccessOwnerId(item)).toBe(owner.id);
     /** The old storage has no Manage: a manager role edits there */
     expect(
       await prisma.eventTemplateRoleAccess.findMany({
@@ -233,11 +247,13 @@ describe("transferAccessOwner", () => {
     const ownerActor = actorOf(owner, ["event;read"]);
     await transferAccessOwner(context, ownerActor, input);
 
+    expect(
+      await findAccessOwnerId({ kind: AccessItemKind.Event, id: event.id }),
+    ).toBe(newOwner.id);
     const stored = await prisma.event.findUniqueOrThrow({
       where: { id: event.id },
-      select: { ownerId: true, managers: { select: { id: true } } },
+      select: { managers: { select: { id: true } } },
     });
-    expect(stored.ownerId).toBe(newOwner.id);
     expect(stored.managers.map(({ id }) => id).toSorted()).toEqual(
       [manager.id, newOwner.id].toSorted(),
     );
@@ -272,7 +288,7 @@ describe("transferAccessOwner", () => {
         visibility: TaskVisibility.PUBLIC,
         rewardType: TaskRewardType.TEXT,
         rewardTypeTextValue: "Ruhm",
-        ownerId: owner.id,
+        ...accessOwnerData(AccessItemKind.Task, owner.id),
       },
       select: { id: true },
     });
@@ -320,11 +336,12 @@ describe("transferAccessOwner", () => {
     );
     expect(await findAccessGrants(eventItem)).toHaveLength(2);
     expect(await findAccessGrants(taskItem)).toEqual([managerGrant]);
+    expect(await findAccessOwnerId(eventItem)).toBe(newOwner.id);
+    expect(await findAccessOwnerId(taskItem)).toBe(newOwner.id);
     const stored = await prisma.event.findUniqueOrThrow({
       where: { id: event.id },
-      select: { ownerId: true, managers: { select: { id: true } } },
+      select: { managers: { select: { id: true } } },
     });
-    expect(stored.ownerId).toBe(newOwner.id);
     expect(stored.managers.map(({ id }) => id).toSorted()).toEqual(
       [manager.id, newOwner.id].toSorted(),
     );
@@ -347,14 +364,18 @@ describe("transferAccessOwner", () => {
     ]);
   });
 
-  test("a template transfer also writes the old owner column, and the new owner must not be deleted", async () => {
+  test("a template transfer moves the owner grant and also writes the old owner column, and the new owner must not be deleted", async () => {
     const [owner, newOwner, deletedCitizen] = await Promise.all([
       createCitizen("owner"),
       createCitizen("new-owner"),
       createCitizen("deleted", TEST_NOW),
     ]);
     const template = await prisma.eventTemplate.create({
-      data: { name: "Vorlage", ownerId: owner.id, ownedById: owner.id },
+      data: {
+        name: "Vorlage",
+        ownedById: owner.id,
+        ...accessOwnerData(AccessItemKind.EventTemplate, owner.id),
+      },
       select: { id: true },
     });
     const { context } = createTestApplicationContext();
@@ -374,10 +395,16 @@ describe("transferAccessOwner", () => {
       new_owner_id: newOwner.id,
     });
     expect(
+      await findAccessOwnerId({
+        kind: AccessItemKind.EventTemplate,
+        id: template.id,
+      }),
+    ).toBe(newOwner.id);
+    expect(
       await prisma.eventTemplate.findUniqueOrThrow({
         where: { id: template.id },
-        select: { ownerId: true, ownedById: true },
+        select: { ownedById: true },
       }),
-    ).toEqual({ ownerId: newOwner.id, ownedById: newOwner.id });
+    ).toEqual({ ownedById: newOwner.id });
   });
 });

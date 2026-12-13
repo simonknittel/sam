@@ -9,7 +9,7 @@ import {
   type AuditEventInput,
 } from "@sam-monorepo/domain";
 import * as z from "zod";
-import { toAccessGrants } from "../access/accessGrantRows.js";
+import { getAccessOwnerId, toAccessGrants } from "../access/accessGrantRows.js";
 import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
 import {
@@ -444,9 +444,11 @@ export const updateEvent = (
                 context.prisma,
                 {
                   id: event.id,
-                  ownerId: event.ownerId,
                   deletedAt: event.deletedAt,
-                  accessGrants: toAccessGrantRows(grants),
+                  accessGrants: toAccessGrantRows(
+                    grants,
+                    getAccessOwnerId(event.accessGrants),
+                  ),
                 },
                 { actorId: citizenId, closedAt: context.now() },
               )

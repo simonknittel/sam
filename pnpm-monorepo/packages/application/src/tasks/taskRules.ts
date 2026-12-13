@@ -11,6 +11,7 @@ import {
 } from "@sam-monorepo/domain";
 import {
   ACCESS_GRANT_SELECT,
+  getAccessOwnerId,
   toAccessGrants,
 } from "../access/accessGrantRows.js";
 import { toAccessViewer } from "../access/accessViewer.js";
@@ -23,9 +24,8 @@ export enum TaskStatus {
   Expired = "expired",
 }
 
-/** The owner, the Manage grants and the deletion of a task */
+/** The owner grant, the Manage grants and the deletion of a task */
 export const TASK_ACCESS_SELECT = {
-  ownerId: true,
   deletedAt: true,
   accessGrants: { select: ACCESS_GRANT_SELECT },
 } as const satisfies Prisma.TaskSelect;
@@ -47,7 +47,7 @@ export const resolveTaskAccess = (
   resolveAccess({
     configuration: TASK_ACCESS,
     item: {
-      ownerId: task.ownerId,
+      ownerId: getAccessOwnerId(task.accessGrants),
       deletedAt: task.deletedAt,
       grants: toAccessGrants(task.accessGrants),
     },

@@ -15,6 +15,7 @@ import {
   toAccessGrantLevel,
 } from "../access/accessGrantRows.js";
 import { requireValidAccessGrants } from "../access/accessGrantsValidation.js";
+import { toAccessOwnerGrantData } from "../access/accessOwner.js";
 import { requireCitizen, requirePermission, type Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
 import { DATE_TIME_INPUT_DESCRIPTION } from "../dateTime.js";
@@ -130,17 +131,19 @@ const createTaskRows = async (
     title: input.title,
     description: input.description,
     createdById,
-    /** The creator starts as the owner; the owner is transferable */
-    ownerId: createdById,
     expiresAt: input.expires_at,
     ...getRewardColumns(input.reward),
     repeatable: input.repeatable,
     accessGrants: {
-      create: managerGrants.map(({ grantee, level }) => ({
-        ...toAccessGrantGranteeColumns(grantee),
-        level: toAccessGrantLevel(level),
-        createdById,
-      })),
+      create: [
+        /** The creator starts as the owner; the owner is transferable */
+        toAccessOwnerGrantData(AccessItemKind.Task, createdById, createdById),
+        ...managerGrants.map(({ grantee, level }) => ({
+          ...toAccessGrantGranteeColumns(grantee),
+          level: toAccessGrantLevel(level),
+          createdById,
+        })),
+      ],
     },
   } satisfies Prisma.TaskUncheckedCreateInput;
   const assigneeIds = [...new Set(input.assignee_ids)];

@@ -107,8 +107,10 @@ export const TASK_DETAILS_SELECT = {
   completedAt: true,
   cancelledAt: true,
   ...TASK_ACCESS_SELECT,
-  /** The task page shows the owner and the citizens of the Manage grants */
-  owner: { select: CITIZEN_REFERENCE_SELECT },
+  /**
+   * The task page shows the owner (the owner grant) and the citizens of the
+   * Manage grants
+   */
   accessGrants: {
     select: {
       ...ACCESS_GRANT_SELECT,

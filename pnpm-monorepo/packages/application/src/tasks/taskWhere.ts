@@ -18,12 +18,12 @@ export const getOpenTasksWhere = (now: Date): Prisma.TaskWhereInput => ({
 
 /**
  * The owner and the Manage grants of `resolveTaskAccess()`, without the
- * override permission and without the deletion
+ * override permission and without the deletion. The levels from Manage up
+ * include the owner grant.
  */
 const buildTaskManagerConditions = (
   viewer: Pick<AccessViewer, "citizenId" | "roleIds">,
 ): Prisma.TaskWhereInput[] => [
-  ...(viewer.citizenId === null ? [] : [{ ownerId: viewer.citizenId }]),
   {
     accessGrants: {
       some: buildViewerAccessGrantWhere(

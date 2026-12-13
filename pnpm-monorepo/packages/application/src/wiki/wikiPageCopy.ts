@@ -13,7 +13,10 @@ import {
 } from "../access/accessGrantRows.js";
 import { replaceAccessGrantsInTransaction } from "../access/accessGrantWrites.js";
 import type { WikiSharedContextPage } from "./wikiContext.js";
-import type { WikiPagePermissionColumns } from "./wikiPageDefaults.js";
+import {
+  toWikiPagePermissionsCreateData,
+  type NewWikiPagePermissions,
+} from "./wikiPageDefaults.js";
 import { findOrCreateWikiTags, toWikiPageTagsText } from "./wikiTags.js";
 
 export interface CopiedWikiPage {
@@ -41,7 +44,7 @@ export interface WikiPageCopyEntry {
    */
   readonly parentSourceId: string | null;
   readonly sortOrder: number;
-  readonly permissions: WikiPagePermissionColumns;
+  readonly permissions: NewWikiPagePermissions;
 }
 
 interface CopyWikiPagesParams {
@@ -211,7 +214,10 @@ export const copyWikiPagesIntoContainer = async (
                 },
               }
             : undefined,
-        ...entry.permissions,
+        ...toWikiPagePermissionsCreateData(
+          entry.permissions,
+          params.createdByEntityId,
+        ),
         ...(params.carryBriefingScopes && content
           ? {
               visibility: content.visibility,

@@ -22,6 +22,7 @@ import {
   getNextWikiPageSortOrder,
   getTopLevelWikiPagePermissions,
   INHERITED_WIKI_PAGE_PERMISSIONS,
+  toWikiPagePermissionsCreateData,
 } from "./wikiPageDefaults.js";
 import { requireWikiPagePlacement } from "./wikiPagePlacement.js";
 import { requireCollab } from "./wikiPageSafetySnapshot.js";
@@ -154,9 +155,12 @@ export const createWikiPageInScope = (
         eventId,
         templateId,
         sortOrder: getNextWikiPageSortOrder(wiki.pages, parentId),
-        ...(parent
-          ? { ...INHERITED_WIKI_PAGE_PERMISSIONS, ownerId: null }
-          : getTopLevelWikiPagePermissions(citizen.id)),
+        ...toWikiPagePermissionsCreateData(
+          parent
+            ? { ...INHERITED_WIKI_PAGE_PERMISSIONS, ownerId: null }
+            : getTopLevelWikiPagePermissions(citizen.id),
+          citizen.id,
+        ),
         createdById: citizen.id,
       },
       select: { id: true, slug: true },

@@ -14,6 +14,7 @@ import {
 import type { WikiPageHrefBase } from "@sam-monorepo/wiki-editor/helpers";
 import {
   ACCESS_GRANT_SELECT,
+  getAccessOwnerId,
   toAccessGrants,
 } from "../access/accessGrantRows.js";
 import { toAccessViewer } from "../access/accessViewer.js";
@@ -47,7 +48,10 @@ export type WikiSharedContextPage = Pick<
 >;
 
 export type WikiContextPage = WikiSharedContextPage &
-  Pick<WikiPage, "ownerId" | "visibility" | "editability"> & {
+  Pick<WikiPage, "visibility" | "editability"> & {
+    /** The citizen of the owner grant. Null: the owner of the parent page. */
+    readonly ownerId: string | null;
+    /** Without the owner grant */
     readonly grants: AccessGrant[];
   };
 
@@ -83,7 +87,6 @@ export interface WikiContext {
 export const WIKI_CONTEXT_PAGE_SELECT = {
   id: true,
   parentId: true,
-  ownerId: true,
   title: true,
   slug: true,
   iconId: true,
@@ -117,6 +120,7 @@ export const findWikiContextPages = async (
 
   return pages.map(({ accessGrants, ...page }) => ({
     ...page,
+    ownerId: getAccessOwnerId(accessGrants),
     grants: toAccessGrants(accessGrants),
   }));
 };

@@ -10,7 +10,12 @@ import {
 } from "@sam-monorepo/domain";
 import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, test } from "vitest";
-import { createAccessGrants, findAccessGrants } from "../../test/accessData.js";
+import {
+  accessOwnerData,
+  createAccessGrants,
+  findAccessGrants,
+  findAccessOwnerId,
+} from "../../test/accessData.js";
 import {
   createTestApplicationContext,
   TEST_NOW,
@@ -182,7 +187,10 @@ describe("syncDiscordEvents", () => {
     const creator = await createCitizen(CREATOR_DISCORD_ID);
     const manager = await createCitizen("manager-discord-id");
     const transferredOwner = await createCitizen("owner-discord-id");
-    const createEvent = (scheduledEvent: DiscordScheduledEvent) =>
+    const createEvent = (
+      scheduledEvent: DiscordScheduledEvent,
+      ownerId: string | null,
+    ) =>
       prisma.event.create({
         data: {
           source: EventSource.DISCORD,
@@ -190,16 +198,16 @@ describe("syncDiscordEvents", () => {
           discordCreatorId: CREATOR_DISCORD_ID,
           name: scheduledEvent.name,
           startTime: scheduledEvent.startTime,
+          ...accessOwnerData(AccessItemKind.Event, ownerId),
         },
       });
     const ownerlessScheduledEvent = createScheduledEvent();
-    const ownerlessEvent = await createEvent(ownerlessScheduledEvent);
+    const ownerlessEvent = await createEvent(ownerlessScheduledEvent, null);
     const transferredScheduledEvent = createScheduledEvent();
-    const transferredEvent = await createEvent(transferredScheduledEvent);
-    await prisma.event.update({
-      where: { id: transferredEvent.id },
-      data: { ownerId: transferredOwner.id },
-    });
+    const transferredEvent = await createEvent(
+      transferredScheduledEvent,
+      transferredOwner.id,
+    );
     for (const { id } of [ownerlessEvent, transferredEvent])
       await createAccessGrants({ kind: AccessItemKind.Event, id }, [
         {
@@ -220,15 +228,13 @@ describe("syncDiscordEvents", () => {
     await syncDiscordEvents(context);
 
     const findOwnerAndManagers = async (eventId: string) => {
-      const { ownerId } = await prisma.event.findUniqueOrThrow({
-        where: { id: eventId },
-        select: { ownerId: true },
-      });
-      const { citizenIds } = getAccessManagers(
-        await findAccessGrants({ kind: AccessItemKind.Event, id: eventId }),
-      );
+      const item = { kind: AccessItemKind.Event, id: eventId } as const;
+      const { citizenIds } = getAccessManagers(await findAccessGrants(item));
 
-      return { ownerId, managerIds: citizenIds.toSorted() };
+      return {
+        ownerId: await findAccessOwnerId(item),
+        managerIds: citizenIds.toSorted(),
+      };
     };
     expect(await findOwnerAndManagers(ownerlessEvent.id)).toEqual({
       ownerId: creator.id,

@@ -5,7 +5,9 @@ import {
   TaskRewardType,
   TaskVisibility,
 } from "@sam-monorepo/database";
+import { AccessItemKind } from "@sam-monorepo/domain";
 import { beforeEach, describe, expect, test } from "vitest";
+import { accessOwnerData } from "../../../test/accessData.js";
 import { createTestApplicationContext } from "../../../test/applicationContext.js";
 import { createCitizenWithPermissions } from "../../../test/citizensWithPermissions.js";
 import { truncateAllTables } from "../../../test/database.js";
@@ -20,7 +22,7 @@ const createPublicTask = (ownerId: string, assigneeIds: readonly string[]) =>
       visibility: TaskVisibility.PUBLIC,
       rewardType: TaskRewardType.TEXT,
       rewardTypeTextValue: "Ruhm und Ehre",
-      ownerId,
+      ...accessOwnerData(AccessItemKind.Task, ownerId),
       assignments: {
         create: assigneeIds.map((citizenId) => ({ citizenId })),
       },

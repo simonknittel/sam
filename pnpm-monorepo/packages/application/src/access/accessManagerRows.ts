@@ -1,7 +1,11 @@
 import { AccessGrantLevel } from "@sam-monorepo/database/client";
 import { getAccessManagers } from "@sam-monorepo/domain";
 import type { CitizenReferenceRow } from "../citizenReference.js";
-import { toAccessGrants, type AccessGrantRow } from "./accessGrantRows.js";
+import {
+  getAccessOwnerId,
+  toAccessGrants,
+  type AccessGrantRow,
+} from "./accessGrantRows.js";
 
 export type AccessGrantRowWithCitizen = AccessGrantRow & {
   readonly granteeCitizen: CitizenReferenceRow | null;
@@ -15,18 +19,21 @@ export interface AccessManagerRows {
 
 /**
  * The roles and the citizens of the Manage grants, without the owner: the
- * owner field shows the owner
+ * owner field shows the owner (see `getAccessOwner()`)
  */
 export const toAccessManagerRows = (
   accessGrants: readonly AccessGrantRowWithCitizen[],
-  ownerId: string | null,
-): AccessManagerRows => ({
-  roleIds: [...getAccessManagers(toAccessGrants(accessGrants)).roleIds],
-  citizens: accessGrants.flatMap(({ granteeCitizen, level }) =>
-    granteeCitizen &&
-    level === AccessGrantLevel.manage &&
-    granteeCitizen.id !== ownerId
-      ? [granteeCitizen]
-      : [],
-  ),
-});
+): AccessManagerRows => {
+  const ownerId = getAccessOwnerId(accessGrants);
+
+  return {
+    roleIds: [...getAccessManagers(toAccessGrants(accessGrants)).roleIds],
+    citizens: accessGrants.flatMap(({ granteeCitizen, level }) =>
+      granteeCitizen &&
+      level === AccessGrantLevel.manage &&
+      granteeCitizen.id !== ownerId
+        ? [granteeCitizen]
+        : [],
+    ),
+  };
+};

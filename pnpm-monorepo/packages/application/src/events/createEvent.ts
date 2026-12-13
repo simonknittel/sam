@@ -14,6 +14,7 @@ import {
 } from "@sam-monorepo/domain";
 import * as z from "zod";
 import { replaceAccessGrantsInTransaction } from "../access/accessGrantWrites.js";
+import { toAccessOwnerGrantData } from "../access/accessOwner.js";
 import { requireCitizen, requirePermission, type Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
 import {
@@ -235,7 +236,13 @@ export const createEvent = (
             startTime,
             endTime,
             /** The creator owns the event */
-            ownerId: citizenId,
+            accessGrants: {
+              create: toAccessOwnerGrantData(
+                AccessItemKind.Event,
+                citizenId,
+                citizenId,
+              ),
+            },
             /**
              * The form of the app prefills the value of the template, thus
              * the template only decides when the input has no value

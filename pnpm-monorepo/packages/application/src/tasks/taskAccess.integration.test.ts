@@ -6,12 +6,15 @@ import {
   TaskVisibility,
   type Prisma,
 } from "@sam-monorepo/database";
+import { AccessItemKind } from "@sam-monorepo/domain";
 import { beforeAll, describe, expect, test } from "vitest";
+import { findAccessOwnerId } from "../../test/accessData.js";
 import {
   createTestActor,
   createTestApplicationContext,
 } from "../../test/applicationContext.js";
 import { truncateAllTables } from "../../test/database.js";
+import { toAccessOwnerGrantData } from "../access/accessOwner.js";
 import type { Actor } from "../actor.js";
 import { createTask, createTaskInputSchema } from "./createTask.js";
 import { isAllowedToManageTask, TASK_ACCESS_SELECT } from "./taskRules.js";
@@ -48,7 +51,9 @@ let fixtures: Fixtures;
 
 const createGroupTask = (
   title: string,
-  data: Partial<Prisma.TaskUncheckedCreateInput>,
+  ownerId: string | null,
+  grants: readonly Prisma.AccessGrantUncheckedCreateWithoutTaskInput[] = [],
+  data: Partial<Prisma.TaskUncheckedCreateInput> = {},
 ) =>
   prisma.task.create({
     data: {
@@ -57,18 +62,22 @@ const createGroupTask = (
       rewardType: TaskRewardType.TEXT,
       rewardTypeTextValue: "Ruhm",
       ...data,
+      accessGrants: {
+        create: [
+          ...(ownerId === null
+            ? []
+            : [toAccessOwnerGrantData(AccessItemKind.Task, ownerId, null)]),
+          ...grants,
+        ],
+      },
     },
     select: { id: true },
   });
 
 const citizenGrant = (citizenId: string, level: AccessGrantLevel) => ({
-  accessGrants: {
-    create: {
-      granteeKind: AccessGrantGranteeKind.citizen,
-      granteeCitizenId: citizenId,
-      level,
-    },
-  },
+  granteeKind: AccessGrantGranteeKind.citizen,
+  granteeCitizenId: citizenId,
+  level,
 });
 
 beforeAll(async () => {
@@ -84,36 +93,31 @@ beforeAll(async () => {
 
   const [owned, citizenGrantTask, roleGrantTask, deleted, withoutOwner, view] =
     await Promise.all([
-      createGroupTask("owned", { ownerId: owner!.id }),
-      createGroupTask("citizen grant", {
-        ownerId: owner!.id,
-        ...citizenGrant(citizenManager!.id, AccessGrantLevel.manage),
-      }),
-      createGroupTask("role grant", {
-        ownerId: owner!.id,
-        accessGrants: {
-          create: {
-            granteeKind: AccessGrantGranteeKind.role,
-            granteeRoleId: managerRole.id,
-            level: AccessGrantLevel.manage,
-          },
+      createGroupTask("owned", owner!.id),
+      createGroupTask("citizen grant", owner!.id, [
+        citizenGrant(citizenManager!.id, AccessGrantLevel.manage),
+      ]),
+      createGroupTask("role grant", owner!.id, [
+        {
+          granteeKind: AccessGrantGranteeKind.role,
+          granteeRoleId: managerRole.id,
+          level: AccessGrantLevel.manage,
         },
-      }),
-      createGroupTask("deleted", {
-        ownerId: owner!.id,
-        deletedAt: new Date("2026-06-01T10:00:00.000Z"),
-        ...citizenGrant(citizenManager!.id, AccessGrantLevel.manage),
-      }),
+      ]),
+      createGroupTask(
+        "deleted",
+        owner!.id,
+        [citizenGrant(citizenManager!.id, AccessGrantLevel.manage)],
+        { deletedAt: new Date("2026-06-01T10:00:00.000Z") },
+      ),
       /** The creator has no rights */
-      createGroupTask("without owner", {
-        ownerId: null,
+      createGroupTask("without owner", null, [], {
         createdById: stranger!.id,
       }),
       /** Tasks have only Manage grants: a View grant names nobody */
-      createGroupTask("view grant", {
-        ownerId: null,
-        ...citizenGrant(stranger!.id, AccessGrantLevel.view),
-      }),
+      createGroupTask("view grant", null, [
+        citizenGrant(stranger!.id, AccessGrantLevel.view),
+      ]),
     ]);
 
   const permissionStrings = ["task;read"];
@@ -244,11 +248,14 @@ test("the creator of a new task becomes its owner and manages it", async () => {
 
   expect(output.task.can_manage).toBe(true);
   expect(
+    await findAccessOwnerId({ kind: AccessItemKind.Task, id: output.task.id }),
+  ).toBe(creator.id);
+  expect(
     await prisma.task.findUniqueOrThrow({
       where: { id: output.task.id },
-      select: { ownerId: true, createdById: true },
+      select: { createdById: true },
     }),
-  ).toEqual({ ownerId: creator.id, createdById: creator.id });
+  ).toEqual({ createdById: creator.id });
 });
 
 test("a new task gets its managers, without the creator", async () => {
@@ -279,7 +286,10 @@ test("a new task gets its managers, without the creator", async () => {
 
   expect(
     await prisma.accessGrant.findMany({
-      where: { taskId: output.task.id },
+      where: {
+        taskId: output.task.id,
+        level: { not: AccessGrantLevel.owner },
+      },
       select: {
         granteeKind: true,
         granteeCitizenId: true,

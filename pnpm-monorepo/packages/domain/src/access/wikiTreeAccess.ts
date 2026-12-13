@@ -237,7 +237,8 @@ export const createWikiTreeAccessResolver = <TPage extends WikiTreeAccessPage>(
       if (hasFullAccess) return true;
       if (!isAccessible(page)) return false;
       if (isEffectivelyOwnedBy(page)) return true;
-      if (ownLevelOf(page) === AccessLevel.Manage) return true;
+      if (includesAccessLevel(ownLevelOf(page), AccessLevel.Manage))
+        return true;
 
       const parent = parentOf(page);
       return parent ? canAdminOf(parent) : false;

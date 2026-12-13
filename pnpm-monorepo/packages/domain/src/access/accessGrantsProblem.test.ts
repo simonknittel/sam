@@ -42,6 +42,15 @@ describe("find access grants problem", () => {
         roleGrant("member", AccessLevel.Edit),
       ]),
     ).toBe(AccessGrantsProblem.LevelNotAllowed);
+    /** Only the creation and the transfer write the owner */
+    expect(
+      findAccessGrantsProblem(TASK_ACCESS, [
+        {
+          grantee: { kind: AccessGranteeKind.Citizen, citizenId: "citizen" },
+          level: AccessLevel.Owner,
+        },
+      ]),
+    ).toBe(AccessGrantsProblem.LevelNotAllowed);
     expect(
       findAccessGrantsProblem(TASK_ACCESS, [
         {

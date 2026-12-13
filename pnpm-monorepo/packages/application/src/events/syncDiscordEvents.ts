@@ -6,11 +6,12 @@ import {
   buildBriefingRootPageSeed,
   mapEventVisibilityToGrants,
 } from "@sam-monorepo/domain";
+import { replaceAccessGrantsInTransaction } from "../access/accessGrantWrites.js";
+import { lockAccessItem } from "../access/accessItemLock.js";
 import {
-  deleteOwnerGrants,
-  replaceAccessGrantsInTransaction,
-} from "../access/accessGrantWrites.js";
-import { writeLegacyOwner } from "../access/legacyAccessStorage.js";
+  toAccessOwnerGrantData,
+  writeAccessOwnerInTransaction,
+} from "../access/accessOwner.js";
 import {
   DiscordOutcome,
   type ApplicationContext,
@@ -122,7 +123,17 @@ const importDiscordEvent = async (
         discordId: scheduledEvent.id,
         discordCreatorId: scheduledEvent.creatorId,
         createdById,
-        ownerId: createdById,
+        ...(createdById
+          ? {
+              accessGrants: {
+                create: toAccessOwnerGrantData(
+                  AccessItemKind.Event,
+                  createdById,
+                  null,
+                ),
+              },
+            }
+          : {}),
         name: scheduledEvent.name,
         startTime: scheduledEvent.startTime,
         endTime: scheduledEvent.endTime,
@@ -194,7 +205,6 @@ const reconcileDiscordEvent = async (
       discordImage: true,
       discordCreatorId: true,
       createdById: true,
-      ownerId: true,
       wikiPages: {
         where: {
           parentId: null,
@@ -285,18 +295,16 @@ const reconcileDiscordEvent = async (
           select: { id: true },
         });
         /**
-         * The condition on the owner keeps an owner that a transfer set after
-         * the load of the event
+         * The owner is read again after the lock, thus an owner that a
+         * transfer set after the load of the event stays
          */
-        const { count } = await transaction.event.updateMany({
-          where: { id: existingEvent.id, ownerId: null },
-          data: { ownerId: createdById },
-        });
-        if (
-          count > 0 &&
-          (await deleteOwnerGrants(transaction, item, createdById))
-        )
-          await writeLegacyOwner(transaction, item, createdById);
+        const current = await lockAccessItem(transaction, item);
+        if (current?.ownerId === null)
+          await writeAccessOwnerInTransaction(transaction, item, {
+            previousOwnerId: null,
+            ownerId: createdById,
+            createdById: null,
+          });
       });
       linkedCreator = true;
     }

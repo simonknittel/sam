@@ -3,33 +3,30 @@ import { AccessItemKind } from "@sam-monorepo/domain";
 import {
   ACCESS_GRANT_SELECT,
   buildAccessGrantItemWhere,
+  getAccessOwnerId,
   toAccessGrants,
 } from "./accessGrantRows.js";
 import type { AccessTargetItem, CurrentAccess } from "./accessTarget.js";
 
-interface OwnerRow {
-  readonly ownerId: string | null;
-}
-
-const selectOwnerForUpdate = (
+const lockItemRow = (
   transaction: Prisma.TransactionClient,
   { kind, id }: AccessTargetItem,
-): Promise<OwnerRow[]> => {
+): Promise<unknown[]> => {
   switch (kind) {
     case AccessItemKind.EventTemplate:
       return transaction.$queryRaw<
-        OwnerRow[]
-      >`SELECT "ownerId" FROM "EventTemplate" WHERE "id" = ${id} AND "deletedAt" IS NULL FOR UPDATE`;
+        unknown[]
+      >`SELECT 1 FROM "EventTemplate" WHERE "id" = ${id} AND "deletedAt" IS NULL FOR UPDATE`;
 
     case AccessItemKind.Event:
       return transaction.$queryRaw<
-        OwnerRow[]
-      >`SELECT "ownerId" FROM "Event" WHERE "id" = ${id} AND "deletedAt" IS NULL FOR UPDATE`;
+        unknown[]
+      >`SELECT 1 FROM "Event" WHERE "id" = ${id} AND "deletedAt" IS NULL FOR UPDATE`;
 
     case AccessItemKind.Task:
       return transaction.$queryRaw<
-        OwnerRow[]
-      >`SELECT "ownerId" FROM "Task" WHERE "id" = ${id} AND "deletedAt" IS NULL FOR UPDATE`;
+        unknown[]
+      >`SELECT 1 FROM "Task" WHERE "id" = ${id} AND "deletedAt" IS NULL FOR UPDATE`;
 
     default:
       throw new Error(`Unknown access item kind: ${kind satisfies never}`);
@@ -48,13 +45,16 @@ export const lockAccessItem = async (
   transaction: Prisma.TransactionClient,
   item: AccessTargetItem,
 ): Promise<CurrentAccess | null> => {
-  const [row] = await selectOwnerForUpdate(transaction, item);
-  if (!row) return null;
+  const rows = await lockItemRow(transaction, item);
+  if (rows.length === 0) return null;
 
   const grantRows = await transaction.accessGrant.findMany({
     where: buildAccessGrantItemWhere(item),
     select: ACCESS_GRANT_SELECT,
   });
 
-  return { ownerId: row.ownerId, grants: toAccessGrants(grantRows) };
+  return {
+    ownerId: getAccessOwnerId(grantRows),
+    grants: toAccessGrants(grantRows),
+  };
 };

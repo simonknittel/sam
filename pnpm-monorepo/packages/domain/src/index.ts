@@ -22,6 +22,8 @@ export {
   EVENT_TEMPLATE_ACCESS,
   TASK_ACCESS,
   WIKI_PAGE_ACCESS,
+  getAccessItemKindConfiguration,
+  hasAccessOwner,
   type AccessItemKindConfiguration,
 } from "./access/accessItemKind.js";
 export {

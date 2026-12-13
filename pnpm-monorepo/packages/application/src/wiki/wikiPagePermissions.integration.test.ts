@@ -18,10 +18,12 @@ import {
 } from "@sam-monorepo/domain";
 import { beforeEach, describe, expect, test } from "vitest";
 import {
+  accessOwnerData,
   briefingPageAccessData,
   createAccessGrants,
   eventAccessData,
   findAccessGrants,
+  findAccessOwnerId,
 } from "../../test/accessData.js";
 import {
   createTestActor,
@@ -73,6 +75,9 @@ const actorOf = (
 const findGrants = (pageId: string) =>
   findAccessGrants({ kind: AccessItemKind.WikiPage, id: pageId });
 
+const findOwnerId = (pageId: string) =>
+  findAccessOwnerId({ kind: AccessItemKind.WikiPage, id: pageId });
+
 const createWikiPage = async (data: {
   readonly title: string;
   readonly parentId?: string;
@@ -84,7 +89,7 @@ const createWikiPage = async (data: {
       title: data.title,
       slug: data.title.toLowerCase(),
       parentId: data.parentId,
-      ownerId: data.ownerId,
+      ...accessOwnerData(AccessItemKind.WikiPage, data.ownerId ?? null),
       visibility: data.parentId
         ? WikiPageVisibility.INHERIT
         : WikiPageVisibility.RESTRICTED,
@@ -164,12 +169,7 @@ describe("updateWikiPagePermissions", () => {
       expect.arrayContaining([managerGrant, editorGrant]),
     );
     expect(await findGrants(page.id)).toHaveLength(2);
-    expect(
-      await prisma.wikiPage.findUniqueOrThrow({
-        where: { id: page.id },
-        select: { ownerId: true },
-      }),
-    ).toEqual({ ownerId: owner.id });
+    expect(await findOwnerId(page.id)).toBe(owner.id);
     expect(auditEvents).toEqual([
       {
         type: AuditEventType.WIKI_PAGE_PERMISSIONS_UPDATED_V2,
@@ -246,6 +246,8 @@ describe("updateWikiPagePermissions", () => {
     );
 
     expect(await findGrants(page.id)).toEqual([readerGrant]);
+    expect(await findOwnerId(page.id)).toBe(editor.id);
+    /** The old owner column of the transition */
     expect(
       await prisma.wikiPage.findUniqueOrThrow({
         where: { id: page.id },
@@ -306,9 +308,10 @@ describe("updateWikiPagePermissions", () => {
     expect(
       await prisma.wikiPage.findUniqueOrThrow({
         where: { id: page.id },
-        select: { visibility: true, ownerId: true },
+        select: { visibility: true },
       }),
-    ).toEqual({ visibility: WikiPageVisibility.PUBLIC, ownerId: owner.id });
+    ).toEqual({ visibility: WikiPageVisibility.PUBLIC });
+    expect(await findOwnerId(page.id)).toBe(owner.id);
     expect(await findGrants(page.id)).toEqual([]);
 
     const childInput = {

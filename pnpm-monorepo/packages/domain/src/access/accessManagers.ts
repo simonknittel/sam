@@ -8,7 +8,7 @@ import { AccessLevel } from "./accessLevel.js";
 
 /**
  * The managers field of events and tasks: the citizens and the roles of the
- * Manage grants. The owner is not a grant, thus not part of it.
+ * Manage grants. The owner is not part of it.
  */
 export interface AccessManagers {
   readonly citizenIds: readonly string[];
@@ -30,7 +30,7 @@ export const getAccessManagers = (
   return { citizenIds, roleIds };
 };
 
-/** The grants and the owner of an item */
+/** The grants and the owner of an item (see `AccessItem`) */
 export interface AccessManagersSource {
   readonly grants: readonly AccessGrant[];
   /** Null: no owner */
@@ -69,6 +69,8 @@ export const addAccessManagers = (
  * The owner has full access, thus the owner of an item keeps no own citizen
  * grant on it. Else the grant stays hidden behind the owner (the managers
  * fields leave out the owner) and gives access again after a later transfer.
+ * On most kinds the unique index of the grants refuses such a grant, but not
+ * on an event (see `AccessGrantsPerGrantee.OnePerLevel`).
  */
 export const removeOwnerGrants = (
   grants: readonly AccessGrant[],

@@ -1,6 +1,8 @@
 export { AccessErrorMessage } from "./accessErrors.js";
 export {
   ACCESS_GRANT_SELECT,
+  getAccessOwner,
+  getAccessOwnerId,
   toAccessGrants,
   type AccessGrantItem,
   type AccessGrantRow,

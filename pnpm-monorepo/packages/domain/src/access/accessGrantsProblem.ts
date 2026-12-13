@@ -7,6 +7,10 @@ import {
 import { AccessLevel } from "./accessLevel.js";
 
 export enum AccessGrantsProblem {
+  /**
+   * Also the level Owner: the owner is not part of the grants that a change
+   * writes (see `AccessItem.ownerId`)
+   */
   LevelNotAllowed = "level_not_allowed",
   GranteeKindNotAllowed = "grantee_kind_not_allowed",
   /** An "everyone" grant gives only View: everyone may never change an item */
@@ -23,9 +27,10 @@ export enum AccessGrantsProblem {
 }
 
 /**
- * The first problem of the new grants of one item of the kind, or null. The
- * checks without the database: the existence and the visibility of the
- * roles, citizens and positions are checks of the save use case.
+ * The first problem of the new grants of one item of the kind, without the
+ * owner, or null. The checks without the database: the existence and the
+ * visibility of the roles, citizens and positions are checks of the save use
+ * case.
  */
 export const findAccessGrantsProblem = (
   configuration: AccessItemKindConfiguration,
@@ -39,7 +44,10 @@ export const findAccessGrantsProblem = (
   const citizenGrantCounts = new Map<AccessLevel | null, number>();
 
   for (const { grantee, level } of grants) {
-    if (!configuration.allowedLevels.includes(level))
+    if (
+      level === AccessLevel.Owner ||
+      !configuration.allowedLevels.includes(level)
+    )
       return AccessGrantsProblem.LevelNotAllowed;
 
     if (!configuration.allowedGranteeKinds.includes(grantee.kind))

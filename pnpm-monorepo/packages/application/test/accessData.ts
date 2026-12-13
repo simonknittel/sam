@@ -5,6 +5,7 @@ import {
   type Prisma,
 } from "@sam-monorepo/database/client";
 import {
+  AccessItemKind,
   BriefingAudienceKind,
   toBriefingPageAccessFields,
   type AccessGrant,
@@ -13,12 +14,14 @@ import {
 import {
   ACCESS_GRANT_SELECT,
   buildAccessGrantItemWhere,
+  getAccessOwnerId,
   toAccessGrantCreateData,
   toAccessGrantGranteeColumns,
   toAccessGrantLevel,
   toAccessGrants,
   type AccessGrantItem,
 } from "../src/access/accessGrantRows.js";
+import { toAccessOwnerGrantData } from "../src/access/accessOwner.js";
 
 interface EventAccessOptions {
   /** The owner manages the event. Null: an event without an owner. */
@@ -37,8 +40,8 @@ interface EventAccessOptions {
 }
 
 /**
- * The owner and the grants of an event for the `data` of
- * `prisma.event.create()`, also as the creator. The old columns
+ * The owner grant and the grants of an event for the `data` of
+ * `prisma.event.create()`, the owner also as the creator. The old columns
  * (`createdById`, `visibility`, `visibilityRoles`, `managers`) give no
  * access.
  */
@@ -51,9 +54,11 @@ export const eventAccessData = ({
 }: EventAccessOptions) =>
   ({
     createdById: ownerId,
-    ownerId,
     accessGrants: {
       create: [
+        ...(ownerId === null
+          ? []
+          : [toAccessOwnerGrantData(AccessItemKind.Event, ownerId, null)]),
         ...(isPublic
           ? [
               {
@@ -111,6 +116,33 @@ export const briefingPageAccessData = (
     },
   } satisfies Partial<Prisma.WikiPageUncheckedCreateInput>;
 };
+
+/**
+ * The owner grant of an item, for the `data` of `prisma.<item>.create()`
+ * (events: see `eventAccessData()`)
+ */
+export const accessOwnerData = (
+  kind: Exclude<AccessItemKind, AccessItemKind.BriefingPage>,
+  ownerId: string | null,
+) =>
+  ownerId === null
+    ? {}
+    : {
+        accessGrants: {
+          create: [toAccessOwnerGrantData(kind, ownerId, null)],
+        },
+      };
+
+/** The citizen of the owner grant of an item */
+export const findAccessOwnerId = async (
+  item: AccessGrantItem,
+): Promise<string | null> =>
+  getAccessOwnerId(
+    await prisma.accessGrant.findMany({
+      where: buildAccessGrantItemWhere(item),
+      select: ACCESS_GRANT_SELECT,
+    }),
+  );
 
 /** The grants of an item as the access reads them */
 export const findAccessGrants = async (

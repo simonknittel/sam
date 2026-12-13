@@ -2,6 +2,7 @@ import type { AccessGrant } from "./accessGrant.js";
 import { AccessGranteeKind, type AccessGrantee } from "./accessGrantee.js";
 import {
   DeletedItemAccess,
+  hasAccessOwner,
   type AccessItemKindConfiguration,
 } from "./accessItemKind.js";
 import {
@@ -51,15 +52,20 @@ export const NO_EVENT_GROUP_MEMBERSHIPS: EventGroupMemberships = {
 };
 
 export interface AccessItem {
+  /**
+   * The citizen of the owner grant (the grant of the level Owner). Null: no
+   * owner.
+   */
   readonly ownerId: string | null;
+  /** The other grants */
   readonly grants: readonly AccessGrant[];
   readonly deletedAt: Date | null;
 }
 
 export interface AccessCapabilities {
   /**
-   * The highest level of the viewer: Manage for the owner and the holders of
-   * the override permission. Null: no access.
+   * The highest level of the viewer: Owner for the owner, Manage for the
+   * holders of the override permission. Null: no access.
    */
   readonly level: AccessLevel | null;
   /** The viewer is the owner, and the item lets the owner in */
@@ -154,12 +160,23 @@ export interface AccessCapabilitiesInput {
   readonly grantedLevel: AccessLevel | null;
 }
 
+const getAccessLevel = (
+  isOwner: boolean,
+  hasOverride: boolean,
+  grantedLevel: AccessLevel | null,
+) => {
+  if (isOwner) return AccessLevel.Owner;
+  if (hasOverride) return AccessLevel.Manage;
+
+  return grantedLevel;
+};
+
 /**
- * The capabilities of a level. The owner and the holders of the override
- * permission have Manage. Only they can transfer the owner, and the managers
- * cannot. Where the kind has a share permission, the owner and the managers
- * also need it to change the access; the override holders do not. The
- * transfer of the owner does not need it.
+ * The capabilities of a level. The owner has Owner, the holders of the
+ * override permission have Manage. Only they can transfer the owner, and the
+ * managers cannot. Where the kind has a share permission, the owner and the
+ * managers also need it to change the access; the override holders do not.
+ * The transfer of the owner does not need it.
  */
 export const toAccessCapabilities = ({
   configuration,
@@ -168,7 +185,7 @@ export const toAccessCapabilities = ({
   grantedLevel,
 }: AccessCapabilitiesInput): AccessCapabilities => {
   const hasOverride = viewer.hasOverridePermission;
-  const level = hasOverride || isOwner ? AccessLevel.Manage : grantedLevel;
+  const level = getAccessLevel(isOwner, hasOverride, grantedLevel);
   const canManage = includesAccessLevel(level, AccessLevel.Manage);
   const hasSharePermission =
     configuration.sharePermission === null || viewer.hasSharePermission;
@@ -206,7 +223,9 @@ export const resolveAccess = ({
   memberships = NO_EVENT_GROUP_MEMBERSHIPS,
 }: ResolveAccessInput): AccessCapabilities => {
   const isOwner =
-    viewer.citizenId !== null && item.ownerId === viewer.citizenId;
+    hasAccessOwner(configuration) &&
+    viewer.citizenId !== null &&
+    item.ownerId === viewer.citizenId;
 
   if (item.deletedAt !== null)
     switch (configuration.deletedItemAccess) {

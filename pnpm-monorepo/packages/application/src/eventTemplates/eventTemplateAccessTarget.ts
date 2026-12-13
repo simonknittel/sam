@@ -1,14 +1,9 @@
 import { AccessItemKind, EVENT_TEMPLATE_ACCESS } from "@sam-monorepo/domain";
 import { replaceAccessGrantsInTransaction } from "../access/accessGrantWrites.js";
 import type { AccessTarget } from "../access/accessTarget.js";
-import { writeLegacyOwner } from "../access/legacyAccessStorage.js";
 import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
-import {
-  ConflictError,
-  NotFoundError,
-  rethrowRecordNotFound,
-} from "../errors.js";
+import { ConflictError, NotFoundError } from "../errors.js";
 import { findEventTemplateAccess } from "./eventTemplateAccess.js";
 import { EventTemplateErrorMessage } from "./eventTemplateErrors.js";
 
@@ -26,7 +21,7 @@ export const loadEventTemplateAccessTarget = async (
   const access = await findEventTemplateAccess(context, actor, templateId);
   if (!access) throw new NotFoundError(EventTemplateErrorMessage.NotFound);
 
-  const { template, permissions, grants } = access;
+  const { template, permissions, grants, ownerId } = access;
   const item = { kind: AccessItemKind.EventTemplate, id: template.id } as const;
   const updatedById = actor.citizen?.id ?? null;
 
@@ -41,7 +36,7 @@ export const loadEventTemplateAccessTarget = async (
     item,
     configuration: EVENT_TEMPLATE_ACCESS,
     grants,
-    ownerId: template.ownerId,
+    ownerId,
     canChangeAccess: permissions.canChangeAccess,
     canTransferOwner: permissions.canTransferOwner,
     auditScope: {},
@@ -63,21 +58,12 @@ export const loadEventTemplateAccessTarget = async (
 
       return [];
     },
-    writeOwner: async (transaction, previousOwnerId, ownerId) => {
-      await rethrowRecordNotFound(
-        () =>
-          transaction.eventTemplate.update({
-            where: {
-              id: template.id,
-              deletedAt: null,
-              ownerId: previousOwnerId,
-            },
-            data: { ownerId, updatedById },
-            select: { id: true },
-          }),
-        EventTemplateErrorMessage.NotFound,
-      );
-      await writeLegacyOwner(transaction, item, ownerId);
+    writeOwner: async (transaction) => {
+      await transaction.eventTemplate.update({
+        where: { id: template.id },
+        data: { updatedById },
+        select: { id: true },
+      });
     },
   };
 };
