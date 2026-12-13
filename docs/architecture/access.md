@@ -6,8 +6,9 @@ The access system is one model for who can view, edit and manage the single item
 
 ### Owner
 
-- The owner is one citizen on the item. The owner has the level Manage.
-- An item without an owner gives access only through its grants and the override permission.
+- The owner is a grant with the level Owner. An item has at most one owner, and only a citizen can be the owner.
+- Only the creation of the item and a transfer of the owner set the owner. A change of the grants or of the managers keeps it.
+- An item without an owner gives access only through its grants and the override permission. When the citizen of the owner is deleted, the item has no owner.
 
 ### Grants
 
@@ -18,6 +19,7 @@ A grant gives one level on one item to one grantee.
 | View | See the item. |
 | Edit | View, and change the content. |
 | Manage | Edit, and change the settings and the access, and delete the item. |
+| Owner | Manage, and transfer the owner. See [Owner](#owner). |
 
 | Grantee | Who |
 | - | - |
@@ -40,7 +42,7 @@ The managers of an item are the citizens and the roles of its Manage grants. All
 
 ### The highest level wins
 
-- A user who is not the owner and has no override permission has the highest level of all grants that name the user.
+- A user without the override permission has the highest level of all grants that name the user.
 - Without a grant, this user has no access. The page trees add rules (see [Page trees](#page-trees)).
 
 ### Page trees
@@ -58,7 +60,7 @@ The pages of the wiki and of the briefings are trees. Their access settings add 
 
 ### No access stays behind
 
-- The owner has no own citizen grant on the item. A transfer removes the citizen grants of the new owner.
+- The owner has no other citizen grant on the item. A transfer removes the other citizen grants of the new owner.
 - The removal of a manager removes only its Manage grant.
 - On events, the visibility (the View grants) and the managers (the Manage grants) are separate. A removed manager keeps only its View grant from the visibility, if it has one.
 
