@@ -1,11 +1,16 @@
 import type { Prisma } from "@sam-monorepo/database/client";
-import { EventMembershipSet, type PermissionSet } from "@sam-monorepo/domain";
+import {
+  EventMembershipSet,
+  type EventMembershipOptions,
+  type PermissionSet,
+} from "@sam-monorepo/domain";
 import { LOGIN_MANAGE_PERMISSION_SET } from "../../auth/clearedCitizens.js";
 import { findCitizensWithPermissions } from "../../auth/effectivePermissionsOfCitizens.js";
 import type { ApplicationContext } from "../../context.js";
 import {
   isInEventSet,
   toEventMemberIdentityOfCitizen,
+  WITH_EVENT_MANAGE_PERMISSION,
   WITHOUT_EVENT_MANAGE_PERMISSION,
   type EventMembershipRow,
 } from "../../events/eventMembership.js";
@@ -33,16 +38,15 @@ export interface EventRecipientOptions {
 }
 
 /**
- * The citizens of `where` in the set of the event. `event;manage` gives no
- * notifications: a holder gets them only as the owner, a manager or a viewer
- * through the grants of the event. A viewer needs the permissions of the
- * event page, thus each set needs them: the holders of a Manage grant
- * without `event;read` cannot open the event.
+ * The citizens of `where` in the set of the event. A viewer needs the
+ * permissions of the event page, thus each set needs them: the holders of a
+ * Manage grant without `event;read` cannot open the event.
  */
 export const findEventMemberRecipients = async (
   context: ApplicationContext,
   event: EventMembershipRow,
   set: EventMembershipSet.Managers | EventMembershipSet.Viewers,
+  membershipOptions: EventMembershipOptions,
   where: Prisma.CitizenWhereInput,
   {
     excludedCitizenId = null,
@@ -63,15 +67,17 @@ export const findEventMemberRecipients = async (
         set,
         event,
         toEventMemberIdentityOfCitizen(citizenId, permissions),
-        { options: WITHOUT_EVENT_MANAGE_PERMISSION },
+        { options: membershipOptions },
       ),
     )
     .map(([citizenId]) => ({ citizenId }));
 };
 
 /**
- * The rule of the event page of the app, without `event;manage` (see
- * `findEventMemberRecipients()`)
+ * A broadcast to the citizens of `where` who see the event: the rule of the
+ * event page of the app, but without `event;manage`. A holder who sees a
+ * restricted event only through this permission does not get every
+ * notification of the event.
  */
 export const findEventRecipients = (
   context: ApplicationContext,
@@ -83,6 +89,27 @@ export const findEventRecipients = (
     context,
     event,
     EventMembershipSet.Viewers,
+    WITHOUT_EVENT_MANAGE_PERMISSION,
     where,
     options,
+  );
+
+/**
+ * A notification that a manager sends to one citizen on purpose (for
+ * example an invitation or a position): the rule of the event page of the
+ * app, with `event;manage`. Empty when the citizen cannot see the event.
+ */
+export const findEventAddresseeRecipients = (
+  context: ApplicationContext,
+  event: EventMembershipRow,
+  citizenId: string,
+  additionalPermissionSets: readonly PermissionSet[] = [],
+): Promise<Recipient[]> =>
+  findEventMemberRecipients(
+    context,
+    event,
+    EventMembershipSet.Viewers,
+    WITH_EVENT_MANAGE_PERMISSION,
+    { id: citizenId },
+    { additionalPermissionSets },
   );

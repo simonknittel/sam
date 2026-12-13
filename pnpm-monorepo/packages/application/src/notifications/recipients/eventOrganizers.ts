@@ -18,7 +18,7 @@ import type { Recipient } from "./recipient.js";
  * and the members of the roles of the Manage grants. The holders of
  * `event;manage` and `othersEventPosition;manage` manage every event, but
  * they get the notifications of the organizers only as an owner or a
- * manager of the event (see `findEventMemberRecipients()`).
+ * manager of the event.
  */
 export const findEventOrganizers = (
   context: ApplicationContext,
@@ -29,6 +29,7 @@ export const findEventOrganizers = (
     context,
     event,
     EventMembershipSet.Managers,
+    WITHOUT_EVENT_MANAGE_PERMISSION,
     buildEventMemberCandidatesWhere(
       EventMembershipSet.Managers,
       event,

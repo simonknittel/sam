@@ -143,19 +143,31 @@ test("the deletion reaches the participants without the actor, other notificatio
   expect(updated?.recipients).toEqual([]);
 });
 
-test("a participation notification reaches the citizen only while the citizen can see the event", async () => {
+test("a notification to one citizen reaches the citizen only while the citizen can see the event, also through event;manage", async () => {
   const { event, visibilityRole } = await createRestrictedEvent();
   const citizen = await createCitizenWithPermissions(
     "citizen",
     NOTIFIABLE_PERMISSION_STRINGS,
     [visibilityRole.id],
   );
+  const eventManageHolder = await createCitizenWithPermissions("event-manage", [
+    ...NOTIFIABLE_PERMISSION_STRINGS,
+    "event;manage",
+  ]);
   const { context } = createTestApplicationContext();
   const input = { eventId: event.id, citizenId: citizen.id };
 
   expect((await findEventCitizenRecipient(context, input))?.recipients).toEqual(
     [{ citizenId: citizen.id }],
   );
+  expect(
+    (
+      await findEventCitizenRecipient(context, {
+        eventId: event.id,
+        citizenId: eventManageHolder.id,
+      })
+    )?.recipients,
+  ).toEqual([{ citizenId: eventManageHolder.id }]);
 
   // The citizen lost the visibility role before the delivery
   await prisma.roleAssignment.deleteMany({
