@@ -1,18 +1,18 @@
 "use client";
 
-import { useAction } from "@/modules/actions/utils/useAction";
-import { AsciiSpinner } from "@/modules/common/components/AsciiSpinner";
 import Button from "@/modules/common/components/Button";
-import { Button2 } from "@/modules/common/components/Button2";
+import {
+  DialogForm,
+  type DialogFormRenderForm,
+} from "@/modules/common/components/DialogForm";
 import { Select } from "@/modules/common/components/form/Select";
-import Modal from "@/modules/common/components/Modal";
 import type { CitizenNoteRow } from "@sam-monorepo/application";
 import {
   type ClassificationLevel,
   type NoteType,
 } from "@sam-monorepo/database/browser";
 import { useId, useState } from "react";
-import { FaPen, FaSave } from "react-icons/fa";
+import { FaPen } from "react-icons/fa";
 import { updateNote } from "../../actions/updateNote";
 
 type ClassificationLevelsByNoteType = Readonly<
@@ -34,45 +34,36 @@ export const UpdateNoteModal = ({
   note,
   noteTypes,
   classificationLevels,
-}: Props) => {
-  const [isOpen, setIsOpen] = useState(false);
-
-  return (
-    <>
-      <Button
-        onClick={() => setIsOpen(true)}
-        type="button"
-        className={className}
-        variant="tertiary"
-      >
+}: Props) => (
+  <DialogForm
+    trigger={
+      <Button type="button" className={className} variant="tertiary">
         <FaPen /> Bearbeiten
       </Button>
+    }
+    heading="Bearbeiten"
+    action={updateNote}
+    hiddenFields={[{ name: "id", value: note.id }]}
+  >
+    {(renderForm) => (
+      <UpdateNoteFields
+        note={note}
+        noteTypes={noteTypes}
+        classificationLevels={classificationLevels}
+        renderForm={renderForm}
+      />
+    )}
+  </DialogForm>
+);
 
-      <Modal
-        isOpen={isOpen}
-        onRequestClose={() => setIsOpen(false)}
-        className="w-120"
-        heading={<h2>Bearbeiten</h2>}
-      >
-        <UpdateNoteForm
-          note={note}
-          noteTypes={noteTypes}
-          classificationLevels={classificationLevels}
-          onSuccess={() => setIsOpen(false)}
-        />
-      </Modal>
-    </>
-  );
-};
-
-interface UpdateNoteFormProps {
+interface UpdateNoteFieldsProps {
   readonly note: Pick<
     CitizenNoteRow,
     "id" | "noteTypeId" | "classificationLevelId"
   >;
   readonly noteTypes: readonly NoteType[];
   readonly classificationLevels: ClassificationLevelsByNoteType;
-  readonly onSuccess: () => void;
+  readonly renderForm: DialogFormRenderForm;
 }
 
 /**
@@ -88,18 +79,15 @@ const getOfferedValue = (
     : (options.at(0)?.id ?? "");
 
 /**
- * The closed modal does not render the form, thus each open starts with the
+ * The closed dialog does not render the fields, thus each open starts with the
  * current values of the note
  */
-const UpdateNoteForm = ({
+const UpdateNoteFields = ({
   note,
   noteTypes,
   classificationLevels,
-  onSuccess,
-}: UpdateNoteFormProps) => {
-  const { isPending, submitWithoutReset } = useAction(updateNote, {
-    onSuccess,
-  });
+  renderForm,
+}: UpdateNoteFieldsProps) => {
   const noteTypeSelectId = useId();
   const classificationLevelSelectId = useId();
 
@@ -127,10 +115,8 @@ const UpdateNoteForm = ({
     (selectedNoteTypeId === note.noteTypeId &&
       selectedClassificationLevelId === note.classificationLevelId);
 
-  return (
-    <form onSubmit={submitWithoutReset}>
-      <input type="hidden" name="id" value={note.id} />
-
+  return renderForm(
+    <>
       <label className="block" htmlFor={noteTypeSelectId}>
         Notizart
       </label>
@@ -166,13 +152,7 @@ const UpdateNoteForm = ({
           </option>
         ))}
       </Select>
-
-      <div className="mt-8 flex justify-end">
-        <Button2 type="submit" disabled={isPending || isSaveDisabled}>
-          {isPending ? <AsciiSpinner /> : <FaSave />}
-          Speichern
-        </Button2>
-      </div>
-    </form>
+    </>,
+    { submitDisabled: isSaveDisabled },
   );
 };

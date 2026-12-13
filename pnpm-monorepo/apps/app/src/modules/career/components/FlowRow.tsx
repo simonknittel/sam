@@ -1,6 +1,5 @@
 "use client";
 
-import { Button2, Button2Variant } from "@/modules/common/components/Button2";
 import { CitizenLink } from "@/modules/common/components/CitizenLink";
 import { DragHandle } from "@/modules/common/components/DragHandle";
 import { Link } from "@/modules/common/components/Link";
@@ -12,16 +11,15 @@ import { CSS } from "@dnd-kit/utilities";
 import type { ManageableFlowRow } from "@sam-monorepo/application";
 import { getCitizenDisplayName } from "@sam-monorepo/domain";
 import clsx from "clsx";
-import { FaRegCopy } from "react-icons/fa";
+import { DuplicateFlowModal } from "./DuplicateFlowModal";
 import { RestoreFlowButton } from "./RestoreFlowButton";
 
 interface Props {
   readonly flow: ManageableFlowRow;
   readonly isSortable: boolean;
-  readonly onDuplicate: (flow: ManageableFlowRow) => void;
 }
 
-export const FlowRow = ({ flow, isSortable, onDuplicate }: Props) => {
+export const FlowRow = ({ flow, isSortable }: Props) => {
   const {
     attributes,
     listeners,
@@ -111,14 +109,7 @@ export const FlowRow = ({ flow, isSortable, onDuplicate }: Props) => {
             slug={flow.slug}
           />
         ) : (
-          <Button2
-            type="button"
-            variant={Button2Variant.IconOnly}
-            tooltip="Duplizieren"
-            onClick={() => onDuplicate(flow)}
-          >
-            <FaRegCopy />
-          </Button2>
+          <DuplicateFlowModal source={flow} />
         )}
       </td>
     </TRow>

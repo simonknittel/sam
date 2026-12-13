@@ -1,14 +1,11 @@
 "use client";
 
-import { useAction } from "@/modules/actions/utils/useAction";
 import { CitizenInput } from "@/modules/citizen/components/CitizenInput";
 import { Button2, Button2Variant } from "@/modules/common/components/Button2";
-import Modal from "@/modules/common/components/Modal";
-import { SubmitButton } from "@/modules/common/components/SubmitButton";
+import { DialogForm } from "@/modules/common/components/DialogForm";
 import type { VisibleTask } from "@sam-monorepo/application";
 import { TaskRewardType } from "@sam-monorepo/database/browser";
-import { useState } from "react";
-import { FaCheck, FaSave } from "react-icons/fa";
+import { FaCheck } from "react-icons/fa";
 import { completeTask } from "../actions/completeTask";
 
 interface Props {
@@ -17,70 +14,37 @@ interface Props {
   readonly completionCount: number;
 }
 
-export const CompleteTask = ({ className, task, completionCount }: Props) => {
-  const [isOpen, setIsOpen] = useState(false);
-  const { formAction } = useAction(completeTask, {
-    onSuccess: () => setIsOpen(false),
-  });
-
-  const handleClick = () => {
-    setIsOpen(true);
-  };
-
-  const handleRequestClose = () => {
-    setIsOpen(false);
-  };
-
-  return (
-    <>
-      <Button2
-        variant={Button2Variant.Secondary}
-        onClick={handleClick}
-        className={className}
-      >
+export const CompleteTask = ({ className, task, completionCount }: Props) => (
+  <DialogForm
+    trigger={
+      <Button2 variant={Button2Variant.Secondary} className={className}>
         Erfüllung bestätigen <FaCheck />
       </Button2>
+    }
+    heading="Erfüllung bestätigen"
+    action={completeTask}
+    hiddenFields={[
+      { name: "id", value: task.id },
+      // A second submit of the same form then fails
+      { name: "expectedCompletionCount", value: String(completionCount) },
+    ]}
+  >
+    <CitizenInput
+      name="completionistId"
+      multiple
+      autoFocus
+      defaultValue={task.assignments.map((assignment) => assignment.citizenId)}
+    />
 
-      <Modal
-        isOpen={isOpen}
-        onRequestClose={handleRequestClose}
-        className="w-120"
-        heading={<h2>Erfüllung bestätigen</h2>}
-      >
-        <form action={formAction}>
-          <input type="hidden" name="id" value={task.id} />
-          {/* A second submit of the same form then fails */}
-          <input
-            type="hidden"
-            name="expectedCompletionCount"
-            value={completionCount}
-          />
-
-          <CitizenInput
-            name="completionistId"
-            multiple
-            autoFocus
-            defaultValue={task.assignments.map(
-              (assignment) => assignment.citizenId,
-            )}
-          />
-
-          {task.rewardType === TaskRewardType.TEXT && (
-            <p className="mt-4">
-              Bitte denke daran den Citizen ihre Belohnung zu geben.
-            </p>
-          )}
-          {task.rewardType === TaskRewardType.NEW_SILC && (
-            <p className="mt-4">
-              Die ausgewählten Citizens bekommen ihre SILC automatisch.
-            </p>
-          )}
-
-          <SubmitButton icon={<FaSave />} className="mt-4 ml-auto">
-            Speichern
-          </SubmitButton>
-        </form>
-      </Modal>
-    </>
-  );
-};
+    {task.rewardType === TaskRewardType.TEXT && (
+      <p className="mt-4">
+        Bitte denke daran den Citizen ihre Belohnung zu geben.
+      </p>
+    )}
+    {task.rewardType === TaskRewardType.NEW_SILC && (
+      <p className="mt-4">
+        Die ausgewählten Citizens bekommen ihre SILC automatisch.
+      </p>
+    )}
+  </DialogForm>
+);

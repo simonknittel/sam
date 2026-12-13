@@ -1,24 +1,43 @@
 "use client";
 
-import Modal from "@/modules/common/components/Modal";
-import { CreateFlowForm, type DuplicationSource } from "./CreateFlowForm";
+import { Button2, Button2Variant } from "@/modules/common/components/Button2";
+import {
+  DialogForm,
+  DialogFormErrorDisplay,
+} from "@/modules/common/components/DialogForm";
+import { FaRegCopy } from "react-icons/fa";
+import { duplicateFlow } from "../actions/duplicateFlow";
+import { FlowNameAndSlugFields } from "./FlowNameAndSlugFields";
 
 interface Props {
-  readonly onRequestClose: () => void;
-  readonly source: DuplicationSource;
+  readonly source: {
+    readonly id: string;
+    readonly name: string;
+  };
 }
 
-export const DuplicateFlowModal = ({ onRequestClose, source }: Props) => {
-  return (
-    <Modal
-      isOpen={true}
-      onRequestClose={onRequestClose}
-      className="w-120"
-      heading={<h2>Karrierebaum duplizieren</h2>}
-    >
-      <CreateFlowForm onSuccess={onRequestClose} source={source} />
-    </Modal>
-  );
-};
+export const DuplicateFlowModal = ({ source }: Props) => (
+  <DialogForm
+    trigger={
+      <Button2
+        type="button"
+        variant={Button2Variant.IconOnly}
+        tooltip="Duplizieren"
+      >
+        <FaRegCopy />
+      </Button2>
+    }
+    heading="Karrierebaum duplizieren"
+    action={duplicateFlow}
+    hiddenFields={[{ name: "sourceFlowId", value: source.id }]}
+    errorDisplay={DialogFormErrorDisplay.Inline}
+  >
+    <p className="mb-4 text-sm text-neutral-400">
+      {`Die Kopie übernimmt alle Knoten und Verbindungen von „${source.name}“, `}
+      aber keine Berechtigungen. Sie ist damit zunächst nur für Verwaltende
+      sichtbar.
+    </p>
 
-export type { DuplicationSource };
+    <FlowNameAndSlugFields initialName={`${source.name} (Kopie)`} />
+  </DialogForm>
+);

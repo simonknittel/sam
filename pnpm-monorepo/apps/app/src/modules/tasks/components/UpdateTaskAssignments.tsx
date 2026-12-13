@@ -1,15 +1,12 @@
 "use client";
 
-import { useAction } from "@/modules/actions/utils/useAction";
 import { CitizenInput } from "@/modules/citizen/components/CitizenInput";
 import Button from "@/modules/common/components/Button";
+import { DialogForm } from "@/modules/common/components/DialogForm";
 import { NumberInput } from "@/modules/common/components/form/NumberInput";
-import Modal from "@/modules/common/components/Modal";
-import { SubmitButton } from "@/modules/common/components/SubmitButton";
 import type { VisibleTask } from "@sam-monorepo/application";
 import clsx from "clsx";
-import { useState } from "react";
-import { FaPen, FaSave } from "react-icons/fa";
+import { FaPen } from "react-icons/fa";
 import { updateTaskAssignments } from "../actions/updateTaskAssignments";
 
 interface Props {
@@ -17,61 +14,35 @@ interface Props {
   readonly task: Pick<VisibleTask, "id" | "assignmentLimit" | "assignments">;
 }
 
-export const UpdateTaskAssignments = ({ className, task }: Props) => {
-  const [isOpen, setIsOpen] = useState(false);
-  const { formAction, getDefaultValueWithFallback } = useAction(
-    updateTaskAssignments,
-    {
-      onSuccess: () => setIsOpen(false),
-    },
-  );
-
-  return (
-    <>
+export const UpdateTaskAssignments = ({ className, task }: Props) => (
+  <DialogForm
+    trigger={
       <Button
-        onClick={() => setIsOpen(true)}
         variant="tertiary"
         className={clsx("h-auto", className)}
         title="Zuordnung bearbeiten"
       >
         <FaPen />
       </Button>
+    }
+    heading="Zuordnung bearbeiten"
+    action={updateTaskAssignments}
+    hiddenFields={[{ name: "id", value: task.id }]}
+  >
+    <NumberInput
+      name="assignmentLimit"
+      label="Von wie vielen Citizen kann der Task angenommen werden?"
+      hint="optional"
+      defaultValue={task.assignmentLimit || undefined}
+      min={0}
+    />
 
-      <Modal
-        isOpen={isOpen}
-        onRequestClose={() => setIsOpen(false)}
-        className="w-120"
-        heading={<h2>Zuordnung bearbeiten</h2>}
-      >
-        <form action={formAction}>
-          <input type="hidden" name="id" value={task.id} />
-
-          <NumberInput
-            name="assignmentLimit"
-            label="Von wie vielen Citizen kann der Task angenommen werden?"
-            hint="optional"
-            defaultValue={getDefaultValueWithFallback(
-              "assignmentLimit",
-              task.assignmentLimit || undefined,
-            )}
-            min={0}
-          />
-
-          <CitizenInput
-            name="assignedToId"
-            multiple
-            autoFocus
-            defaultValue={task.assignments.map(
-              (assignment) => assignment.citizenId,
-            )}
-            className="mt-4"
-          />
-
-          <SubmitButton icon={<FaSave />} className="mt-4 ml-auto">
-            Speichern
-          </SubmitButton>
-        </form>
-      </Modal>
-    </>
-  );
-};
+    <CitizenInput
+      name="assignedToId"
+      multiple
+      autoFocus
+      defaultValue={task.assignments.map((assignment) => assignment.citizenId)}
+      className="mt-4"
+    />
+  </DialogForm>
+);

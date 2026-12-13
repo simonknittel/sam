@@ -25,13 +25,9 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import type { ManageableFlowRow } from "@sam-monorepo/application";
-import { startTransition, useOptimistic, useState } from "react";
+import { startTransition, useOptimistic } from "react";
 import { FaPlus } from "react-icons/fa";
 import { reorderFlows } from "../actions/reorderFlows";
-import {
-  DuplicateFlowModal,
-  type DuplicationSource,
-} from "./DuplicateFlowModal";
 import { FlowRow } from "./FlowRow";
 
 const HANDLE_COLUMN: TableColumn = {
@@ -74,8 +70,6 @@ export const FlowsTableClient = ({
   const [optimisticFlows, setOptimisticFlows] = useOptimistic(flows);
 
   const openCreateForm = useOpenCreateForm(CreateFormId.Flow);
-  const [duplicationSource, setDuplicationSource] =
-    useState<DuplicationSource | null>(null);
 
   const getFlowName = (id: UniqueIdentifier) =>
     optimisticFlows.find((flow) => flow.id === id)?.name ?? "";
@@ -103,14 +97,7 @@ export const FlowsTableClient = ({
   const columns = canReorder ? [HANDLE_COLUMN, ...COLUMNS] : COLUMNS;
 
   const rows = optimisticFlows.map((flow) => (
-    <FlowRow
-      key={flow.id}
-      flow={flow}
-      isSortable={canReorder}
-      onDuplicate={(source) =>
-        setDuplicationSource({ id: source.id, name: source.name })
-      }
-    />
+    <FlowRow key={flow.id} flow={flow} isSortable={canReorder} />
   ));
 
   return (
@@ -155,13 +142,6 @@ export const FlowsTableClient = ({
           </SortableContext>
         </TableTile>
       </DndContext>
-
-      {duplicationSource && (
-        <DuplicateFlowModal
-          source={duplicationSource}
-          onRequestClose={() => setDuplicationSource(null)}
-        />
-      )}
     </>
   );
 };
