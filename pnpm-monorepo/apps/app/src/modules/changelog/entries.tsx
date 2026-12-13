@@ -69,6 +69,85 @@ import { FaCopy } from "react-icons/fa";
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    key: "2026-12-13-manager-fuer-event-vorlagen",
+    date: "2026-12-13",
+    title: "Manager für Event-Vorlagen",
+    tags: ["Neu", "Events"],
+    isTracked: true,
+    requiresAuth: { resource: "event", action: "read" },
+    body: () => (
+      <>
+        <p>Eine Event-Vorlage hat jetzt neben ihrem Besitzer auch Manager.</p>
+
+        <ul className="flex list-disc flex-col gap-1 pl-5">
+          <li>
+            Im Tab &bdquo;Freigabe&ldquo; gibt es für Rollen die neue Stufe
+            &bdquo;Verwalten&ldquo;. Wer eine dieser Rollen hat, wird Manager
+            und kann die Vorlage bearbeiten und löschen.
+          </li>
+          <li>
+            Der Besitzer kann die Vorlage im selben Tab mit &bdquo;Besitz
+            übertragen&ldquo; an einen anderen Citizen weitergeben.
+          </li>
+        </ul>
+      </>
+    ),
+  },
+
+  {
+    key: "2026-12-13-besitzer-und-manager-fuer-tasks",
+    date: "2026-12-13",
+    title: "Besitzer und Manager für Tasks",
+    tags: ["Neu", "Tasks"],
+    isTracked: true,
+    requiresAuth: { resource: "task", action: "read" },
+    body: () => (
+      <>
+        <p>
+          Wer einen Task erstellt, ist jetzt sein Besitzer. Außerdem kann ein
+          Task Manager haben, und zwar einzelne Citizens oder ganze Rollen.
+        </p>
+
+        <ul className="flex list-disc flex-col gap-1 pl-5">
+          <li>
+            Manager können den Task wie der Besitzer bearbeiten, Erfüllungen
+            bestätigen, ihn abbrechen und weitere Manager eintragen. Du wählst
+            sie beim Erstellen unter &bdquo;Manager&ldquo; aus oder fügst sie
+            später auf der Seite des Tasks hinzu.
+          </li>
+          <li>
+            Der Besitzer kann den Task mit &bdquo;Übertragen&ldquo; an einen
+            anderen Citizen weitergeben.
+          </li>
+          <li>
+            Der Besitzer und die Manager bekommen eine Benachrichtigung, wenn
+            jemand den Task annimmt oder erfüllt.
+          </li>
+          <li>
+            Der Filter &bdquo;Verwaltet von: Mir&ldquo; zeigt dir alle Tasks,
+            die dir gehören oder die du verwaltest. Er ersetzt den Filter
+            &bdquo;Erstellt von&ldquo;.
+          </li>
+        </ul>
+      </>
+    ),
+  },
+
+  {
+    key: "2026-12-13-wiki-berechtigungen-fuer-citizens",
+    date: "2026-12-13",
+    title: "Wiki-Berechtigungen für einzelne Citizens",
+    tags: ["Neu", "Wiki"],
+    isTracked: true,
+    body: () => (
+      <p>
+        In den Berechtigungen einer Wiki-Seite kannst du jetzt neben Rollen auch
+        einzelne Citizens auswählen: als Manager, zum Lesen oder zum Bearbeiten.
+      </p>
+    ),
+  },
+
+  {
     key: "2026-12-06-task-completions",
     date: "2026-12-06",
     title: "Wiederholbare Tasks",
