@@ -20,7 +20,11 @@ export const eventOutputSchema = z.strictObject({
     .describe("Null when the event has no explicit end."),
   location: z.string().nullable(),
   visibility: z.enum(EventVisibilityType),
-  visibility_role_ids: z.array(z.string()),
+  visibility_role_ids: z
+    .array(z.string())
+    .describe(
+      "The roles that see a restricted event. The manager roles (manager_role_ids) see it too. Empty when the user cannot manage the event.",
+    ),
   source: z.enum(EventSourceType),
   lineup_enabled: z.boolean(),
   participation_enabled: z

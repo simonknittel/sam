@@ -30,14 +30,14 @@ export const eventDescriptionSchema = z
 export const eventVisibilitySchema = z
   .enum(EventVisibilityType)
   .describe(
-    "public: every user who can read events sees it. restricted: only the holders of visibility_role_ids, the owner, the managers of the event and event;manage see it.",
+    "public: every user who can read events sees it. restricted: only the holders of visibility_role_ids, the owner, the managers of the event (also the members of the manager roles) and event;manage see it.",
   );
 
 export const visibilityRoleIdsSchema = z
   .array(idSchema)
   .max(EVENT_MAX_VISIBILITY_ROLES)
   .describe(
-    "The role ids (from list_roles) that see a restricted event. A restricted event needs at least one. A public event ignores them.",
+    "The role ids (from list_roles) that see a restricted event. The manager roles see it too. A restricted event needs at least one role: a visibility role or a manager role. A public event ignores them.",
   );
 
 export const participationTextSchema = z
