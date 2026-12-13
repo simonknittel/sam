@@ -10,10 +10,10 @@ export const dragNarration = async (page: Page) =>
  * dnd-kit marks the handle of the entry that the user drags as pressed. The
  * mark is the same for the keyboard, the mouse and the touch.
  */
-const expectDragging = (handle: Locator) =>
+export const expectDragging = (handle: Locator) =>
   expect(handle).toHaveAttribute("aria-pressed", "true");
 
-const expectDropped = (handle: Locator) =>
+export const expectDropped = (handle: Locator) =>
   expect(handle).not.toHaveAttribute("aria-pressed");
 
 /**
@@ -21,9 +21,9 @@ const expectDropped = (handle: Locator) =>
  * app). This move is larger, thus the drag starts before the pointer goes to
  * the target.
  */
-const ACTIVATION_MOVE = 20;
+export const ACTIVATION_MOVE = 20;
 
-const boundingBoxOf = async (locator: Locator) => {
+export const boundingBoxOf = async (locator: Locator) => {
   const box = await locator.boundingBox();
   if (!box) throw new Error("The element has no bounding box");
   return box;

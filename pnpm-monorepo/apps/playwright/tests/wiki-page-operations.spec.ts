@@ -61,7 +61,6 @@ test("a page is renamed, which moves it to a new URL, and moved to a new parent"
   ).toBeVisible();
 
   const moveDialog = modal(page, "Seite verschieben");
-  /** exact — the sidebar tree's drag handles carry a longer variant */
   await clickUntilVisible(
     page.getByRole("button", { name: "Seite verschieben", exact: true }),
     moveDialog,

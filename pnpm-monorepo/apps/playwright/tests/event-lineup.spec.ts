@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import {
   EventPositionRoleMatch,
   type PrismaClient,
@@ -32,6 +33,13 @@ import {
   variantPickerPopover,
   waitForAppShellHydration,
 } from "../fixtures/interactions";
+import { dragNarration } from "../fixtures/sortable-list";
+import {
+  dragInTreeByMouse,
+  dropByKeyboard,
+  moveInTreeByKeyboard,
+  TreeDropZone,
+} from "../fixtures/sortable-tree";
 import { expect, test } from "../fixtures/test";
 
 const DELETED_CITIZEN_LABEL = "Gelöschter Citizen";
@@ -241,7 +249,10 @@ const lineupOf = async (prisma: PrismaClient, eventId: string) => {
   );
 };
 
-test("a manager reorders the positions by dragging", async ({
+const positionHandle = (page: Page, name: string) =>
+  page.getByRole("button", { name: `"${name}" verschieben` });
+
+test("a manager reorders the positions and puts one into a group with the mouse", async ({
   page,
   prisma,
   signIn,
@@ -255,10 +266,10 @@ test("a manager reorders the positions by dragging", async ({
     createdById: manager.entity.id,
     ...futureEvent(),
   });
-  await prisma.eventPosition.create({
+  const first = await prisma.eventPosition.create({
     data: { eventId: event.id, name: "Erster Posten", order: 0 },
   });
-  await prisma.eventPosition.create({
+  const second = await prisma.eventPosition.create({
     data: { eventId: event.id, name: "Zweiter Posten", order: 1 },
   });
 
@@ -267,16 +278,11 @@ test("a manager reorders the positions by dragging", async ({
   await waitForAppShellHydration(page);
   await expect(page.getByText("Erster Posten")).toBeVisible();
 
-  /**
-   * The lineup drags with the pointer only — its handles start the drag on
-   * mousedown, and the drop bands exist only while one is running. The band
-   * above a row takes the dragged position in front of it. dragTo() finds
-   * the band only after its mousedown.
-   */
-  await page
-    .getByTitle("Posten verschieben")
-    .nth(1)
-    .dragTo(page.locator('[data-drop-target="before"]').first(), { steps: 10 });
+  await dragInTreeByMouse(
+    positionHandle(page, "Zweiter Posten"),
+    positionHandle(page, "Erster Posten"),
+    TreeDropZone.Before,
+  );
 
   await expect
     .poll(() => lineupOf(prisma, event.id))
@@ -290,7 +296,100 @@ test("a manager reorders the positions by dragging", async ({
     "Erster Posten",
   ]);
 
+  await dragInTreeByMouse(
+    positionHandle(page, "Erster Posten"),
+    positionHandle(page, "Zweiter Posten"),
+    TreeDropZone.Inside,
+  );
+
+  await expect
+    .poll(() =>
+      prisma.eventPosition.findUniqueOrThrow({
+        where: { id: first.id },
+        select: { parentPositionId: true },
+      }),
+    )
+    .toEqual({ parentPositionId: second.id });
   await expectAuditEvents(prisma, ["EVENT_LINEUP_ORDER_CHANGED"]);
+});
+
+test("a manager moves a group with the keyboard, and the lineup offers no place deeper than four levels", async ({
+  page,
+  prisma,
+  signIn,
+}) => {
+  const manager = await createCitizen(prisma, {
+    handle: "posten-tastatur",
+    permissionStrings: LINEUP_PERMISSIONS,
+  });
+  const event = await createAppEvent(prisma, {
+    name: "Operation Tastatur",
+    createdById: manager.entity.id,
+    ...futureEvent(),
+  });
+  const group = await prisma.eventPosition.create({
+    data: { eventId: event.id, name: "Gruppe", order: 0 },
+  });
+  await prisma.eventPosition.create({
+    data: { eventId: event.id, name: "Mitglied", parentPositionId: group.id },
+  });
+  const levelOne = await prisma.eventPosition.create({
+    data: { eventId: event.id, name: "Ebene 1", order: 1 },
+  });
+  const levelTwo = await prisma.eventPosition.create({
+    data: { eventId: event.id, name: "Ebene 2", parentPositionId: levelOne.id },
+  });
+  const levelThree = await prisma.eventPosition.create({
+    data: { eventId: event.id, name: "Ebene 3", parentPositionId: levelTwo.id },
+  });
+  await prisma.eventPosition.create({
+    data: {
+      eventId: event.id,
+      name: "Ebene 4",
+      parentPositionId: levelThree.id,
+    },
+  });
+
+  await signIn(manager.user);
+  await page.goto(`/app/events/${event.id}/lineup`);
+  await waitForAppShellHydration(page);
+
+  /**
+   * The group has two levels, thus it fits into the first two levels only:
+   * not into "Ebene 3" and not next to "Ebene 4"
+   */
+  const handle = positionHandle(page, "Gruppe");
+  const narrations = await moveInTreeByKeyboard(handle, [
+    "ArrowDown",
+    "ArrowDown",
+    "ArrowDown",
+    "ArrowDown",
+    "ArrowDown",
+    "ArrowUp",
+    "ArrowUp",
+    "ArrowUp",
+  ]);
+  expect(narrations.slice(0, 5)).toEqual([
+    expect.stringContaining('"Gruppe" ist jetzt am Anfang von "Ebene 1".'),
+    expect.stringContaining('"Gruppe" ist jetzt am Anfang von "Ebene 2".'),
+    expect.stringContaining('"Gruppe" ist jetzt nach "Ebene 3".'),
+    expect.stringContaining('"Gruppe" ist jetzt nach "Ebene 2".'),
+    expect.stringContaining('"Gruppe" ist jetzt nach "Ebene 1".'),
+  ]);
+  await dropByKeyboard(handle);
+
+  await expect
+    .poll(() => dragNarration(page))
+    .toContain('"Gruppe" am Anfang von "Ebene 2" abgelegt.');
+  await expect
+    .poll(() =>
+      prisma.eventPosition.findUniqueOrThrow({
+        where: { id: group.id },
+        select: { parentPositionId: true },
+      }),
+    )
+    .toEqual({ parentPositionId: levelTwo.id });
+  await expect(handle).toBeFocused();
 });
 
 test("a manager copies a position from a lineup that they only read and pastes it into a group of their own event", async ({
