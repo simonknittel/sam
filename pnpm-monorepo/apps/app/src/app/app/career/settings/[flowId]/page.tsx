@@ -10,6 +10,7 @@ import { Tile, TileVariant } from "@/modules/common/components/Tile";
 import { formatDate } from "@/modules/common/utils/formatDate";
 import { generateMetadataWithTryCatch } from "@/modules/common/utils/generateMetadataWithTryCatch";
 import { getVisibleRoles } from "@/modules/roles/utils/getRoles";
+import { getFlowRoleGrants } from "@sam-monorepo/application";
 import { AppId } from "@sam-monorepo/domain";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
@@ -79,7 +80,7 @@ const FlowSettings = async ({ flowId }: FlowSettingsProps) => {
 
           <FlowRoleAccessEditor
             flowId={flow.id}
-            roleAccess={flow.roleAccess}
+            roleGrants={getFlowRoleGrants(flow.accessGrants)}
             selectableRoles={visibleRoles.map((role) => ({
               id: role.id,
               name: role.name,

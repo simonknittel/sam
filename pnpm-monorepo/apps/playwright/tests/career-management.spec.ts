@@ -1,12 +1,18 @@
 import type { Locator, Page } from "@playwright/test";
-import { FlowNodeType, type PrismaClient } from "@sam-monorepo/database/client";
+import {
+  AccessGrantGranteeKind,
+  AccessGrantLevel,
+  FlowNodeType,
+  type PrismaClient,
+} from "@sam-monorepo/database/client";
 import { expectAuditEvents } from "../fixtures/audit";
 import {
+  AccessLevel,
   assignRole,
   createCitizen,
   createFlow,
   createRole,
-  FlowRoleAccessType,
+  roleGrant,
 } from "../fixtures/factories";
 import {
   clickUntilVisible,
@@ -292,7 +298,7 @@ test("duplicating copies the diagram but grants nobody access", async ({
   await createFlow(prisma, {
     name: "Academy",
     slug: "academy",
-    roleAccess: [{ roleId: readerRole.id, type: FlowRoleAccessType.READ }],
+    grants: [roleGrant(readerRole.id, AccessLevel.View)],
     markdownNodes: ["Erster Knoten", "Zweiter Knoten"],
   });
 
@@ -321,11 +327,11 @@ test("duplicating copies the diagram but grants nobody access", async ({
 
   const copy = await prisma.flow.findFirstOrThrow({
     where: { slug: "academy-kopie" },
-    include: { nodes: { include: { sources: true } }, roleAccess: true },
+    include: { nodes: { include: { sources: true } }, accessGrants: true },
   });
   expect(copy.nodes).toHaveLength(2);
   expect(copy.nodes.flatMap((node) => node.sources)).toHaveLength(1);
-  expect(copy.roleAccess).toHaveLength(0);
+  expect(copy.accessGrants).toHaveLength(0);
 
   await page.goto("/app/career/academy-kopie");
   await expect(page.getByText("Erster Knoten")).toBeVisible();
@@ -333,10 +339,10 @@ test("duplicating copies the diagram but grants nobody access", async ({
 
   const source = await prisma.flow.findFirstOrThrow({
     where: { slug: "academy" },
-    include: { nodes: true, roleAccess: true },
+    include: { nodes: true, accessGrants: true },
   });
   expect(source.nodes).toHaveLength(2);
-  expect(source.roleAccess).toHaveLength(1);
+  expect(source.accessGrants).toHaveLength(1);
 
   await switchUser(reader.user);
 
@@ -471,7 +477,7 @@ test("a role with edit access saves the flow, and the save keeps its edges", asy
   const flow = await createFlow(prisma, {
     name: "Academy",
     slug: "academy",
-    roleAccess: [{ roleId: accessRole.id, type: FlowRoleAccessType.UPDATE }],
+    grants: [roleGrant(accessRole.id, AccessLevel.Edit)],
     markdownNodes: ["Erster Knoten", "Zweiter Knoten"],
   });
   const savedEdges = () =>
@@ -764,7 +770,7 @@ test("the access editor offers only the roles that the manager can see, and a sa
   const flow = await createFlow(prisma, {
     name: "Academy",
     slug: "academy",
-    roleAccess: [{ roleId: hidden.id, type: FlowRoleAccessType.UPDATE }],
+    grants: [roleGrant(hidden.id, AccessLevel.Edit)],
   });
 
   await signIn(manager.user);
@@ -810,19 +816,29 @@ test("the access editor offers only the roles that the manager can see, and a sa
   await expect(page.getByText(SAVED_TEXT)).toBeVisible();
 
   const savedAccess = async () => {
-    const roleAccess = await prisma.flowRoleAccess.findMany({
+    const grants = await prisma.accessGrant.findMany({
       where: { flowId: flow.id },
-      select: { roleId: true, type: true },
+      select: { granteeKind: true, granteeRoleId: true, level: true },
     });
-    return roleAccess.toSorted((first, second) =>
-      first.roleId.localeCompare(second.roleId),
+    return grants.toSorted((first, second) =>
+      (first.granteeRoleId ?? "").localeCompare(second.granteeRoleId ?? ""),
     );
   };
   await expect.poll(savedAccess).toEqual(
     [
-      { roleId: alpha.id, type: FlowRoleAccessType.READ },
-      { roleId: hidden.id, type: FlowRoleAccessType.UPDATE },
-    ].toSorted((first, second) => first.roleId.localeCompare(second.roleId)),
+      {
+        granteeKind: AccessGrantGranteeKind.role,
+        granteeRoleId: alpha.id,
+        level: AccessGrantLevel.view,
+      },
+      {
+        granteeKind: AccessGrantGranteeKind.role,
+        granteeRoleId: hidden.id,
+        level: AccessGrantLevel.edit,
+      },
+    ].toSorted((first, second) =>
+      first.granteeRoleId.localeCompare(second.granteeRoleId),
+    ),
   );
 });
 
@@ -844,10 +860,10 @@ test("saving access keeps every role's tier on its own row", async ({
   const flow = await createFlow(prisma, {
     name: "Academy",
     slug: "academy",
-    roleAccess: [
-      { roleId: alpha.id, type: FlowRoleAccessType.UPDATE },
-      { roleId: beta.id, type: FlowRoleAccessType.READ },
-      { roleId: gamma.id, type: FlowRoleAccessType.UPDATE },
+    grants: [
+      roleGrant(alpha.id, AccessLevel.Edit),
+      roleGrant(beta.id, AccessLevel.View),
+      roleGrant(gamma.id, AccessLevel.Edit),
     ],
   });
 

@@ -16,7 +16,6 @@ import {
   EventVisibility,
   FlowNodeMarkdownPosition,
   FlowNodeType,
-  FlowRoleAccessType,
   OrganizationMembershipType,
   OrganizationMembershipVisibility,
   UserRole,
@@ -976,10 +975,8 @@ interface CreateFlowOptions {
   readonly name: string;
   readonly slug: string;
   readonly position?: number;
-  readonly roleAccess?: readonly {
-    readonly roleId: string;
-    readonly type: FlowRoleAccessType;
-  }[];
+  /** Role grants of the levels View and Edit (`roleGrant()`) */
+  readonly grants?: readonly AccessGrant[];
   readonly markdownNodes?: readonly string[];
 }
 
@@ -989,7 +986,7 @@ export const createFlow = async (
     name,
     slug,
     position = 0,
-    roleAccess = [],
+    grants = [],
     markdownNodes = [],
   }: CreateFlowOptions,
 ) => {
@@ -998,9 +995,7 @@ export const createFlow = async (
       name,
       slug,
       position,
-      roleAccess: {
-        create: roleAccess.map(({ roleId, type }) => ({ roleId, type })),
-      },
+      accessGrants: { create: toAccessGrantRows(grants) },
     },
   });
 
@@ -1271,7 +1266,6 @@ export {
   EventSource,
   EventTemplateAccessType,
   EventVisibility,
-  FlowRoleAccessType,
   WikiPageEditability,
   WikiPageSidebarMode,
   WikiPageVisibility,

@@ -7,12 +7,13 @@ import { Select } from "@/modules/common/components/form/Select";
 import { ItemPickerMode } from "@/modules/common/components/ItemPicker/ItemPickerMode";
 import { RolePicker } from "@/modules/roles/components/RolePicker/RolePicker";
 import { SingleRoleBadge } from "@/modules/roles/components/SingleRoleBadge";
-import { FlowRoleAccessType } from "@sam-monorepo/database/browser";
+import type { FlowRoleGrant } from "@sam-monorepo/application";
+import { AccessLevel } from "@sam-monorepo/domain";
 import { useId, useState, useTransition, type FormEventHandler } from "react";
 import { FaSave, FaTrash } from "react-icons/fa";
 import { updateFlowRoleAccess } from "../actions/updateFlowRoleAccess";
 
-/** "Kein Zugriff" is the absence of a row, so it needs a value of its own */
+/** "Kein Zugriff" is the absence of a grant, so it needs a value of its own */
 enum AccessChoice {
   None = "none",
   Read = "read",
@@ -30,24 +31,22 @@ interface Entry {
   readonly choice: AccessChoice;
 }
 
-type StoredAccess = readonly {
-  readonly roleId: string;
-  readonly type: FlowRoleAccessType;
-}[];
+type StoredGrants = readonly FlowRoleGrant[];
 
-const toEntries = (roleAccess: StoredAccess): Entry[] =>
-  roleAccess.map((access) => ({
-    roleId: access.roleId,
+/** A flow has only View and Edit grants (see `FLOW_ACCESS`) */
+const toEntries = (roleGrants: StoredGrants): Entry[] =>
+  roleGrants.map((grant) => ({
+    roleId: grant.roleId,
     choice:
-      access.type === FlowRoleAccessType.UPDATE
+      grant.level === AccessLevel.Edit
         ? AccessChoice.Update
         : AccessChoice.Read,
   }));
 
 /** Identifies the stored grants regardless of the order they arrive in */
-const signatureOf = (roleAccess: StoredAccess) =>
-  roleAccess
-    .map((access) => `${access.roleId}:${access.type}`)
+const signatureOf = (roleGrants: StoredGrants) =>
+  roleGrants
+    .map((grant) => `${grant.roleId}:${grant.level}`)
     .toSorted()
     .join(",");
 
@@ -58,36 +57,33 @@ interface SelectableRole {
 
 interface Props {
   readonly flowId: string;
-  readonly roleAccess: readonly {
-    readonly roleId: string;
-    readonly type: FlowRoleAccessType;
-  }[];
+  readonly roleGrants: StoredGrants;
   /** Roles the current user may see (`otherRole;read;roleId=…`) */
   readonly selectableRoles: readonly SelectableRole[];
 }
 
 export const FlowRoleAccessEditor = ({
   flowId,
-  roleAccess,
+  roleGrants,
   selectableRoles,
 }: Props) => {
   /**
-   * Seeded from the stored rows rather than from the visible roles, so a
+   * Seeded from the stored grants rather than from the visible roles, so a
    * grant to a role the current user cannot see stays listed instead of
    * being dropped on the next save.
    */
-  const [entries, setEntries] = useState<Entry[]>(() => toEntries(roleAccess));
+  const [entries, setEntries] = useState<Entry[]>(() => toEntries(roleGrants));
 
   /**
-   * A save rewrites every row, so the server comes back with the same grants
-   * in a different order. Adopt its answer, but only when the grants really
-   * changed — otherwise a re-render would discard edits in progress.
+   * A save rewrites every grant, so the server comes back with the same
+   * grants in a different order. Adopt its answer, but only when the grants
+   * really changed — otherwise a re-render would discard edits in progress.
    */
-  const serverSignature = signatureOf(roleAccess);
+  const serverSignature = signatureOf(roleGrants);
   const [renderedSignature, setRenderedSignature] = useState(serverSignature);
   if (renderedSignature !== serverSignature) {
     setRenderedSignature(serverSignature);
-    setEntries(toEntries(roleAccess));
+    setEntries(toEntries(roleGrants));
   }
 
   const [isPending, startTransition] = useTransition();
