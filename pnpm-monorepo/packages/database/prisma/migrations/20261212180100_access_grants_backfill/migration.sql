@@ -16,34 +16,76 @@
 -- The ids are 25 characters, start with "c" and have only lowercase letters
 -- and digits, like the ids of the migration task_completions.
 
+-- The owner of an item is its grant of the level owner. The unique indexes
+-- AccessGrant_<item column>_owner_key allow one owner grant for each item,
+-- thus ON CONFLICT DO NOTHING skips the items that have one.
+
 -- The owner of a template stays its owner
-UPDATE "EventTemplate"
-SET "ownerId" = "ownedById"
-WHERE "ownerId" IS NULL
-    AND "ownedById" IS NOT NULL;
+INSERT INTO "AccessGrant" ("id", "eventTemplateId", "granteeKind", "granteeCitizenId", "level")
+SELECT
+    'c' || substr(replace(gen_random_uuid()::text, '-', ''), 1, 24),
+    "template"."id",
+    'citizen',
+    "template"."ownedById",
+    'owner'
+FROM "EventTemplate" AS "template"
+WHERE "template"."ownedById" IS NOT NULL
+ON CONFLICT DO NOTHING;
+
+-- The own owner of a page of the global wiki stays its owner. A page without
+-- an own owner inherits the owner of its parent page. The briefing pages have
+-- no owner.
+INSERT INTO "AccessGrant" ("id", "wikiPageId", "granteeKind", "granteeCitizenId", "level")
+SELECT
+    'c' || substr(replace(gen_random_uuid()::text, '-', ''), 1, 24),
+    "page"."id",
+    'citizen',
+    "page"."ownerId",
+    'owner'
+FROM "WikiPage" AS "page"
+WHERE "page"."namespace" = 'WIKI'
+    AND "page"."ownerId" IS NOT NULL
+ON CONFLICT DO NOTHING;
 
 -- The owner of an event is its creator, else the citizen whose Discord id is
 -- the Discord creator (see getMigratedEventOwnerId()). The Discord id is
 -- unique among the citizens that are not deleted. An event from Discord
--- whose Discord creator has no citizen keeps no owner.
-UPDATE "Event" AS "event"
-SET "ownerId" = COALESCE(
-    "event"."createdById",
-    (
-        SELECT "citizen"."id"
-        FROM "Citizen" AS "citizen"
-        WHERE "citizen"."discordId" = "event"."discordCreatorId"
-            AND "citizen"."deletedAt" IS NULL
-    )
-)
-WHERE "event"."ownerId" IS NULL
-    AND ("event"."createdById" IS NOT NULL OR "event"."discordCreatorId" IS NOT NULL);
+-- whose Discord creator has no citizen gets no owner.
+INSERT INTO "AccessGrant" ("id", "eventId", "granteeKind", "granteeCitizenId", "level")
+SELECT
+    'c' || substr(replace(gen_random_uuid()::text, '-', ''), 1, 24),
+    "eventOwner"."eventId",
+    'citizen',
+    "eventOwner"."citizenId",
+    'owner'
+FROM (
+    SELECT
+        "event"."id" AS "eventId",
+        COALESCE(
+            "event"."createdById",
+            (
+                SELECT "citizen"."id"
+                FROM "Citizen" AS "citizen"
+                WHERE "citizen"."discordId" = "event"."discordCreatorId"
+                    AND "citizen"."deletedAt" IS NULL
+            )
+        ) AS "citizenId"
+    FROM "Event" AS "event"
+) AS "eventOwner"
+WHERE "eventOwner"."citizenId" IS NOT NULL
+ON CONFLICT DO NOTHING;
 
 -- The owner of a task is its creator
-UPDATE "Task"
-SET "ownerId" = "createdById"
-WHERE "ownerId" IS NULL
-    AND "createdById" IS NOT NULL;
+INSERT INTO "AccessGrant" ("id", "taskId", "granteeKind", "granteeCitizenId", "level")
+SELECT
+    'c' || substr(replace(gen_random_uuid()::text, '-', ''), 1, 24),
+    "task"."id",
+    'citizen',
+    "task"."createdById",
+    'owner'
+FROM "Task" AS "task"
+WHERE "task"."createdById" IS NOT NULL
+ON CONFLICT DO NOTHING;
 
 -- The role rows of a template become role grants: READ View and EDIT Edit
 -- (see mapEventTemplateRoleAccessToGrants()). A template has one row for
@@ -202,14 +244,16 @@ SELECT
 FROM "_eventManagers" AS "manager"
 ON CONFLICT DO NOTHING;
 
--- The owner manages already, thus the owner keeps no own citizen Manage
--- grant, as after a transfer (see mapEventManagersToGrants()). Else the
--- managers field hides the grant, and the former owner manages again after a
--- transfer. The templates, the wiki pages and the tasks get no citizen grants
--- here.
+-- The owner manages already, thus the owner keeps no own citizen grant, as
+-- after a transfer (see mapEventManagersToGrants()). Else the managers field
+-- hides the grant, and the former owner manages again after a transfer. Only
+-- an event can have such a grant: there the unique index allows one grant
+-- for each level, and the templates, the wiki pages and the tasks get no
+-- citizen grants here.
 DELETE FROM "AccessGrant" AS "grant"
-USING "Event" AS "event"
-WHERE "grant"."eventId" = "event"."id"
+USING "AccessGrant" AS "ownerGrant"
+WHERE "ownerGrant"."eventId" = "grant"."eventId"
+    AND "ownerGrant"."level" = 'owner'
+    AND "grant"."level" <> 'owner'
     AND "grant"."granteeKind" = 'citizen'
-    AND "grant"."level" = 'manage'
-    AND "grant"."granteeCitizenId" = "event"."ownerId";
+    AND "grant"."granteeCitizenId" = "ownerGrant"."granteeCitizenId";

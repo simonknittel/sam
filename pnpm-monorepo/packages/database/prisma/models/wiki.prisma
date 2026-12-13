@@ -110,8 +110,9 @@ model WikiPage {
   /// any of its ancestors, so owners and managers of a page always keep all
   /// three tiers on its whole subtree.
   roleAccess   WikiPageRoleAccess[]
-  /// The grants of the page of the global wiki (citizens, roles, everyone) or
-  /// of the briefing page (the event groups, see `eventReadScope`)
+  /// The grants of the page of the global wiki (citizens, roles, everyone,
+  /// and the Owner grant of its own owner) or of the briefing page (the
+  /// event groups, see `eventReadScope`)
   accessGrants AccessGrant[]
 
   imageUploadability      WikiPageUploadability @default(INHERIT)
@@ -150,20 +151,13 @@ model WikiPage {
   eventEditScopePositionId String?
   eventEditScopePosition   EventPosition?     @relation("wikiEditScopePages", fields: [eventEditScopePositionId], references: [id], onDelete: SetNull)
 
-  /// The effective owner holds the implicit permissions on a page (all three
-  /// tiers, implicit inclusion in RESTRICTED). NULL means the owner is
-  /// inherited from the nearest ancestor with an explicit owner ("nearest
-  /// setting wins", like visibility and editability); NULL at the root means
-  /// no owner. An own owner does not cut the ancestors' owners off — they
-  /// keep managing the page either way — and only holds their rights while
-  /// they may read the page's parent.
-  /// Top-level pages start with their creator as explicit owner, child pages
-  /// start inheriting.
-  /// Transferable by page admins, e.g. when the owner leaves the org or
-  /// switches departments. `createdBy` is a pure audit fact without any
-  /// permission implications.
-  ownerId String?
-  owner   Citizen? @relation("owner", fields: [ownerId], references: [id], onDelete: SetNull)
+  /// Replaced by the Owner grant in `accessGrants`: a page without one
+  /// inherits the owner of its parent page (see `wikiTreeAccess.ts` of the
+  /// domain). The writers of the owner grant also write this column for the
+  /// previous release, and no reader uses it. The contract migration of the
+  /// access grants drops it.
+  ownerId     String?
+  legacyOwner Citizen? @relation("legacyOwnedWikiPages", fields: [ownerId], references: [id], onDelete: SetNull)
 
   createdAt   DateTime  @default(now()) @db.Timestamptz(3)
   createdById String?

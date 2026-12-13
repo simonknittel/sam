@@ -8,6 +8,9 @@ enum AccessGrantLevel {
   edit
   /// Settings, access and delete
   manage
+  /// Manage plus the transfer of the owner. Only a citizen, at most one for
+  /// each item.
+  owner
 }
 
 /// Who a grant names. The domain gives this enum to the code as
@@ -26,9 +29,13 @@ enum AccessGrantGranteeKind {
 
 /// A grant of the access system of event templates, wiki pages (the global
 /// wiki and the briefings), events and tasks: a grantee gets a level on one
-/// item. The rules are in `packages/domain/src/access/`. The owner of an item
-/// is a column of the item (`ownerId`), not a grant. The use cases replace
-/// the grants of an item, thus a grant has no update columns.
+/// item. The rules are in `packages/domain/src/access/`. The use cases
+/// replace the grants of an item, thus a grant has no update columns.
+///
+/// The owner of an item is its grant of the level `owner`. Only the use cases
+/// that create an item and the transfer of the owner write it; the changes of
+/// the other grants keep it. A wiki page without an owner grant inherits the
+/// owner of its parent page. The briefing pages have no owner.
 ///
 /// Each item kind has its own nullable column with a foreign key, like
 /// `ReadMarker`. The briefing pages share `wikiPageId` with the pages of the
@@ -45,6 +52,9 @@ enum AccessGrantGranteeKind {
 ///   page is a briefing page (namespace EVENT) needs the page, thus the
 ///   application checks it, and the engine ignores the grantee kinds that
 ///   the item kind does not allow.
+/// - CHECK `AccessGrant_owner_check`: an owner grant names a citizen. That
+///   the item kind has an owner (not a briefing page) is a rule of the
+///   application, like the event groups above.
 /// - The unique indexes `AccessGrant_<item column>_grantee_key`: one grant
 ///   for each grantee of an item, on an event for each grantee and level
 ///   (see `AccessGrantsPerGrantee.OnePerLevel` of the domain package). The
@@ -53,11 +63,13 @@ enum AccessGrantGranteeKind {
 ///   without a position. NULLs are distinct,
 ///   thus the grants of a deleted lineup subtree do not collide. The item
 ///   column comes first, thus the same indexes serve the lookups by item and
-///   the cascade delete of an item.
+///   the cascade delete of an item. On the kinds with one grant for each
+///   grantee, the index also makes the owner grant the only citizen grant of
+///   the owner on the item.
 ///
 /// To add an item kind: add a nullable column with its relation named
 /// `accessGrants`, extend `AccessGrant_item_check` and add a unique index of
-/// the same form in a new migration.
+/// each form in a new migration.
 model AccessGrant {
   id String @id @default(cuid(2))
 
@@ -71,7 +83,8 @@ model AccessGrant {
   task            Task?          @relation(fields: [taskId], references: [id], onDelete: Cascade)
 
   granteeKind       AccessGrantGranteeKind
-  /// Only for the grantee kind "citizen"
+  /// Only for the grantee kind "citizen". The deletion of the citizen deletes
+  /// the grant: an item whose owner is deleted has no owner.
   granteeCitizenId  String?
   granteeCitizen    Citizen?               @relation("receivedAccessGrants", fields: [granteeCitizenId], references: [id], onDelete: Cascade)
   /// Only for the grantee kind "role"
@@ -90,9 +103,14 @@ model AccessGrant {
   createdById String?
   createdBy   Citizen? @relation("createdAccessGrants", fields: [createdById], references: [id], onDelete: SetNull)
 
+  /// At most one owner grant for each item
+  @@unique([eventTemplateId], map: "AccessGrant_eventTemplateId_owner_key", where: { eventTemplateId: { not: null }, level: "owner" })
+  @@unique([wikiPageId], map: "AccessGrant_wikiPageId_owner_key", where: { wikiPageId: { not: null }, level: "owner" })
+  @@unique([eventId], map: "AccessGrant_eventId_owner_key", where: { eventId: { not: null }, level: "owner" })
+  @@unique([taskId], map: "AccessGrant_taskId_owner_key", where: { taskId: { not: null }, level: "owner" })
   /// The grants that name a citizen or a role, for the lists of the visible
-  /// items
-  @@index([granteeCitizenId])
+  /// items. The level serves the items of an owner.
+  @@index([granteeCitizenId, level])
   @@index([granteeRoleId])
   /// The SET NULL of a deleted position
   @@index([granteePositionId])

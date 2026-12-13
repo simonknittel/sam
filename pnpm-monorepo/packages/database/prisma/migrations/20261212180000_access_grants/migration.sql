@@ -1,17 +1,8 @@
 -- CreateEnum
-CREATE TYPE "AccessGrantLevel" AS ENUM ('view', 'edit', 'manage');
+CREATE TYPE "AccessGrantLevel" AS ENUM ('view', 'edit', 'manage', 'owner');
 
 -- CreateEnum
 CREATE TYPE "AccessGrantGranteeKind" AS ENUM ('citizen', 'role', 'everyone', 'event_viewers', 'event_participants', 'position');
-
--- AlterTable
-ALTER TABLE "Event" ADD COLUMN     "ownerId" TEXT;
-
--- AlterTable
-ALTER TABLE "EventTemplate" ADD COLUMN     "ownerId" TEXT;
-
--- AlterTable
-ALTER TABLE "Task" ADD COLUMN     "ownerId" TEXT;
 
 -- CreateTable
 CREATE TABLE "AccessGrant" (
@@ -32,7 +23,7 @@ CREATE TABLE "AccessGrant" (
 );
 
 -- CreateIndex
-CREATE INDEX "AccessGrant_granteeCitizenId_idx" ON "AccessGrant"("granteeCitizenId");
+CREATE INDEX "AccessGrant_granteeCitizenId_level_idx" ON "AccessGrant"("granteeCitizenId", "level");
 
 -- CreateIndex
 CREATE INDEX "AccessGrant_granteeRoleId_idx" ON "AccessGrant"("granteeRoleId");
@@ -41,13 +32,16 @@ CREATE INDEX "AccessGrant_granteeRoleId_idx" ON "AccessGrant"("granteeRoleId");
 CREATE INDEX "AccessGrant_granteePositionId_idx" ON "AccessGrant"("granteePositionId");
 
 -- CreateIndex
-CREATE INDEX "Event_ownerId_idx" ON "Event"("ownerId");
+CREATE UNIQUE INDEX "AccessGrant_eventTemplateId_owner_key" ON "AccessGrant"("eventTemplateId") WHERE ("eventTemplateId" IS NOT NULL AND "level" = 'owner');
 
 -- CreateIndex
-CREATE INDEX "EventTemplate_ownerId_idx" ON "EventTemplate"("ownerId");
+CREATE UNIQUE INDEX "AccessGrant_wikiPageId_owner_key" ON "AccessGrant"("wikiPageId") WHERE ("wikiPageId" IS NOT NULL AND "level" = 'owner');
 
 -- CreateIndex
-CREATE INDEX "Task_ownerId_idx" ON "Task"("ownerId");
+CREATE UNIQUE INDEX "AccessGrant_eventId_owner_key" ON "AccessGrant"("eventId") WHERE ("eventId" IS NOT NULL AND "level" = 'owner');
+
+-- CreateIndex
+CREATE UNIQUE INDEX "AccessGrant_taskId_owner_key" ON "AccessGrant"("taskId") WHERE ("taskId" IS NOT NULL AND "level" = 'owner');
 
 -- AddForeignKey
 ALTER TABLE "AccessGrant" ADD CONSTRAINT "AccessGrant_eventTemplateId_fkey" FOREIGN KEY ("eventTemplateId") REFERENCES "EventTemplate"("id") ON DELETE CASCADE ON UPDATE CASCADE;
@@ -72,15 +66,6 @@ ALTER TABLE "AccessGrant" ADD CONSTRAINT "AccessGrant_granteePositionId_fkey" FO
 
 -- AddForeignKey
 ALTER TABLE "AccessGrant" ADD CONSTRAINT "AccessGrant_createdById_fkey" FOREIGN KEY ("createdById") REFERENCES "Citizen"("id") ON DELETE SET NULL ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "Event" ADD CONSTRAINT "Event_ownerId_fkey" FOREIGN KEY ("ownerId") REFERENCES "Citizen"("id") ON DELETE SET NULL ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "EventTemplate" ADD CONSTRAINT "EventTemplate_ownerId_fkey" FOREIGN KEY ("ownerId") REFERENCES "Citizen"("id") ON DELETE SET NULL ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "Task" ADD CONSTRAINT "Task_ownerId_fkey" FOREIGN KEY ("ownerId") REFERENCES "Citizen"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- Each grant belongs to exactly one item. A new item kind adds its column to
 -- this list in its own migration.
@@ -111,6 +96,16 @@ ALTER TABLE "AccessGrant" ADD CONSTRAINT "AccessGrant_event_grantee_check" CHECK
   OR "wikiPageId" IS NOT NULL
 );
 
+-- The owner of an item is its grant of the level owner, and the owner is a
+-- citizen. The deletion of the citizen deletes the grant (ON DELETE CASCADE),
+-- thus the item then has no owner. The application makes sure that only the
+-- item kinds with an owner get an owner grant: the briefing pages share the
+-- column "wikiPageId" with the pages of the global wiki, and a CHECK cannot
+-- read the namespace of the page.
+ALTER TABLE "AccessGrant" ADD CONSTRAINT "AccessGrant_owner_check" CHECK (
+  "level" <> 'owner' OR "granteeKind" = 'citizen'
+);
+
 -- One grant for each grantee of an item, one index for each item column. The
 -- grantee is the kind and the id of the citizen, role or position; the groups
 -- have an empty text in place of the id. A position grant without a position
@@ -118,8 +113,10 @@ ALTER TABLE "AccessGrant" ADD CONSTRAINT "AccessGrant_event_grantee_check" CHECK
 -- NULL in several grants of one page. Prisma does not know expression
 -- indexes, thus they are only here.
 --
--- An event has one grant for each grantee and level (see
--- AccessGrantsPerGrantee.OnePerLevel of the domain package).
+-- Thus the owner grant is the only citizen grant of the owner on a template,
+-- a wiki page or a task. An event has one grant for each grantee and level
+-- (see AccessGrantsPerGrantee.OnePerLevel of the domain package): there the
+-- application removes the other citizen grants of a new owner.
 CREATE UNIQUE INDEX "AccessGrant_eventTemplateId_grantee_key" ON "AccessGrant" (
   "eventTemplateId",
   "granteeKind",

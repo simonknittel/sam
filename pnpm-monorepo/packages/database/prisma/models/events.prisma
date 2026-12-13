@@ -70,12 +70,9 @@ model Event {
   createdById String?
   createdBy   Citizen? @relation("createdEvents", fields: [createdById], references: [id], onDelete: SetNull)
 
-  /// Manage plus the transfer of the owner (see `EVENT_ACCESS` of the domain).
-  /// NULL only for an event from Discord whose Discord creator has no citizen,
-  /// and after the deletion of the citizen.
-  ownerId      String?
-  owner        Citizen?      @relation("ownedEvents", fields: [ownerId], references: [id], onDelete: SetNull)
-  /// View grants name the viewers of the event, Manage grants its managers
+  /// View grants name the viewers of the event, Manage grants its managers.
+  /// The Owner grant names its owner (see `EVENT_ACCESS` of the domain). An
+  /// event from Discord whose Discord creator has no citizen has no owner.
   accessGrants AccessGrant[]
 
   /// Soft delete for app events. Discord events cancelled on Discord are
@@ -117,7 +114,6 @@ model Event {
 
   @@index([startTime])
   @@index([endTime])
-  @@index([ownerId])
 }
 
 /// Ignored for PUBLIC events.
@@ -286,10 +282,9 @@ model EventActivity {
 /// stays detached from the events created from it: nothing on an Event
 /// references its template.
 ///
-/// Templates are personal by default and shared to roles via
-/// EventTemplateRoleAccess. `ownedById` is the live permission-bearing owner
-/// and transferable; `createdById` is a pure audit fact without permission
-/// implications (wiki precedent, see WikiPage.ownerId).
+/// The owner and the grants of a template are in `AccessGrant` (see
+/// `EVENT_TEMPLATE_ACCESS` of the domain). `createdById` is a record of the
+/// creator without rights.
 model EventTemplate {
   id String @id @default(cuid(2))
 
@@ -320,6 +315,8 @@ model EventTemplate {
   applicationRequired  Boolean @default(false)
 
   roleAccess   EventTemplateRoleAccess[]
+  /// The Owner grant names the owner. Without it, only the holders of
+  /// `event;manage` manage the template.
   accessGrants AccessGrant[]
 
   positions EventPosition[]
@@ -332,24 +329,16 @@ model EventTemplate {
   updatedAt   DateTime  @updatedAt @db.Timestamptz(3)
   updatedById String?
   updatedBy   Citizen?  @relation("updatedEventTemplates", fields: [updatedById], references: [id], onDelete: SetNull)
-  /// The live owner. NULL only after a hard delete of the owning citizen,
-  /// which the app does not do. A template without an owner is manageable by
-  /// `event;manage` holders alone.
-  /// Replaced by `ownerId`. The contract migration of the access grants
-  /// drops it, because the deployables of the previous release read it.
+  /// Replaced by the Owner grant in `accessGrants`. The contract migration
+  /// of the access grants drops it, because the deployables of the previous
+  /// release read it.
   ownedById   String?
   ownedBy     Citizen?  @relation("legacyOwnedEventTemplates", fields: [ownedById], references: [id], onDelete: SetNull)
-  /// Manage plus the transfer of the owner (see `EVENT_TEMPLATE_ACCESS` of the
-  /// domain). NULL only after the deletion of the citizen: then only the
-  /// holders of `event;manage` manage the template.
-  ownerId     String?
-  owner       Citizen?  @relation("ownedEventTemplates", fields: [ownerId], references: [id], onDelete: SetNull)
   deletedAt   DateTime? @db.Timestamptz(3)
   deletedById String?
   deletedBy   Citizen?  @relation("deletedEventTemplates", fields: [deletedById], references: [id], onDelete: SetNull)
 
   @@index([ownedById])
-  @@index([ownerId])
   @@index([deletedAt])
 }
 
