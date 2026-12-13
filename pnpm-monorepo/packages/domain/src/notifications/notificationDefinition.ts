@@ -48,7 +48,7 @@ export interface NotificationDefinition<
   readonly setting: NotificationSetting | null;
   /**
    * The payload of the trigger (`triggerNotificationsAfterSave()`). The app
-   * and the Lambda functions deploy independently (see `docs/releasing.md`),
+   * and the Lambda functions deploy independently (see `docs/development/releasing.md`),
    * thus a field that a trigger adds must be optional here.
    */
   readonly trigger: TriggerSchema;

@@ -6,7 +6,7 @@ import {
 
 /**
  * The trigger types before the triggers used the notification kinds. The
- * Lambda functions deploy before the app (see docs/releasing.md), thus the app
+ * Lambda functions deploy before the app (see docs/development/releasing.md), thus the app
  * of the previous release still sends them for a short time.
  *
  * @deprecated Remove this map in the release after the release that renamed

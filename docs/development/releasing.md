@@ -32,7 +32,7 @@ Do not delete the tag with the highest number: the next release then uses its nu
 The app and the Lambda functions send the notification triggers (`triggerNotificationsAfterSave()`), and the notification router parses them with the trigger schemas. The Release workflow deploys the app and the Lambda functions in parallel. For a change that the router of the release in production does not accept (a new trigger, a renamed trigger, a new required field):
 
 1. Make the router accept the old and the new form.
-2. Start the [Deploy Lambda functions workflow](../.github/workflows/deploy-lambda-functions.yml) before the Release workflow, so that the router accepts the new form before the app sends it.
+2. Start the [Deploy Lambda functions workflow](../../.github/workflows/deploy-lambda-functions.yml) before the Release workflow, so that the router accepts the new form before the app sends it.
 3. Remove the old form in a later release.
 
 ## Collab server
