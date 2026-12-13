@@ -23,12 +23,6 @@ interface OnSiteNotificationRendering {
   };
 }
 
-/** A greeting is a personal message, thus the row shows no app name */
-const getAppTitle = (definition: NotificationDefinition) =>
-  definition.greeting || definition.appId === null
-    ? null
-    : APP_NAMES[definition.appId];
-
 /**
  * Unknown types, unknown payload versions and invalid payloads (rows outlive
  * schema changes) fall back to a generic rendering.
@@ -44,7 +38,7 @@ export const renderOnSiteNotification = (
   )
     ? NOTIFICATION_DEFINITIONS[notification.notificationType]
     : null;
-  const appTitle = definition ? getAppTitle(definition) : null;
+  const appTitle = definition?.appId ? APP_NAMES[definition.appId] : null;
 
   const parsed = parseOnSiteNotificationPayload(notification);
   if (!parsed)
@@ -58,7 +52,9 @@ export const renderOnSiteNotification = (
 
   return {
     ...getNotificationContent(parsed),
-    appTitle,
+    // A greeting is a personal message: the row shows its decoration and no
+    // app name
+    appTitle: definition?.greeting ? null : appTitle,
     decoration: definition?.greeting ?? null,
     // The row shows the answer buttons of the invitation
     ...(parsed.notificationType === NotificationKind.EventInvitationCreated && {
