@@ -17,6 +17,7 @@ import {
   modal,
   NOT_FOUND_TEXT,
   pickFromSearch,
+  pickRoles,
   SAVED_TEXT,
   saveInlineEditor,
   sectionByHeading,
@@ -86,8 +87,9 @@ test("a task can be created and three of its fields edited inline", async ({
 }) => {
   const manager = await createCitizen(prisma, {
     handle: "task-verwalter",
-    permissionStrings: ["task;read", "task;create"],
+    permissionStrings: ["task;read", "task;create", "otherRole;read;roleId=*"],
   });
+  const managerRole = await createRole(prisma, { name: "Konvoileitung" });
 
   await signIn(manager.user);
   await page.goto("/app/tasks");
@@ -103,6 +105,12 @@ test("a task can be created and three of its fields edited inline", async ({
   await createModal.getByRole("button", { name: "Weiter" }).click();
   await createModal.getByLabel("Text", { exact: true }).fill("Ruhm und Ehre");
   await createModal.getByRole("button", { name: "Weiter" }).click();
+  await pickRoles(
+    createModal
+      .getByRole("group", { name: "Manager" })
+      .getByRole("button", { name: "Rolle auswählen" }),
+    [managerRole.name],
+  );
   await createModal.getByRole("button", { name: "Speichern" }).click();
 
   await expect(page.getByText(SAVED_TEXT)).toBeVisible();
@@ -112,6 +120,9 @@ test("a task can be created and three of its fields edited inline", async ({
   ).toBeVisible();
 
   await page.getByRole("link", { name: /Erztransport eskortieren/ }).click();
+  await expect(sectionByHeading(page, "Manager")).toContainText(
+    managerRole.name,
+  );
   const titleInput = page.locator('input[name="title"]');
   await clickUntilVisible(editButtons(page).first(), titleInput);
   await titleInput.fill("Titan-Erz eskortieren");

@@ -1,4 +1,7 @@
-import { EventDiscordPublishTarget } from "@sam-monorepo/database/client";
+import {
+  AccessGrantLevel,
+  EventDiscordPublishTarget,
+} from "@sam-monorepo/database/client";
 import {
   MOCK_STAGE_CHANNEL,
   MOCK_TEXT_CHANNEL,
@@ -202,9 +205,11 @@ test("editing a published event updates it on Discord, a restriction keeps it th
     handle: "sync-orga",
     permissionStrings: ["event;read", "otherRole;read;roleId=*"],
   });
+  const deputy = await createCitizen(prisma, { handle: "sync-vertretung" });
   const event = await createAppEvent(prisma, {
     name: "Operation Erstfassung",
     createdById: creator.entity.id,
+    managerCitizenIds: [deputy.entity.id],
     ...futureEvent(),
   });
 
@@ -263,6 +268,13 @@ test("editing a published event updates it on Discord, a restriction keeps it th
     visibility: EventVisibility.RESTRICTED,
     discordPublishedId: scheduledEventId,
   });
+  /** The visibility changes only the View grants: the manager stays */
+  expect(
+    await prisma.accessGrant.findFirst({
+      where: { eventId: event.id, granteeCitizenId: deputy.entity.id },
+      select: { level: true },
+    }),
+  ).toEqual({ level: AccessGrantLevel.manage });
   expect(discordMock.scheduledEvents.has(scheduledEventId)).toBe(true);
 
   await page.getByRole("button", { name: "Event löschen" }).click();
