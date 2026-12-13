@@ -1,6 +1,10 @@
 import { serializeCitizenTableSearchParams } from "@/modules/citizen/utils/citizenListFilters";
 import { Link } from "@/modules/common/components/Link";
-import { Table, TBody, THead, TRow } from "@/modules/common/components/Table";
+import { TRow } from "@/modules/common/components/Table";
+import {
+  TableTile,
+  type TableColumn,
+} from "@/modules/common/components/TableTile";
 import {
   UploadedIcon,
   UploadedIconSize,
@@ -12,7 +16,6 @@ import {
   type SortComparators,
 } from "@/modules/common/utils/searchAndSortList";
 import type { ManagedRoleTag, RoleTableRow } from "@sam-monorepo/application";
-import clsx from "clsx";
 import { type SearchParams } from "nuqs/server";
 import { getRolesForTable } from "../queries/getRoles";
 import { getManagedRoleTags } from "../queries/getRoleTags";
@@ -23,8 +26,65 @@ import {
 } from "../utils/roleListFilters";
 import { RoleTagBadge } from "./tags/RoleTagBadge";
 
-const COLUMNS =
-  "300px minmax(200px,1fr) minmax(160px,1fr) 128px 128px 128px 80px 80px";
+const CENTER = "text-center";
+
+const COLUMNS: TableColumn[] = [
+  { key: "role", label: "Rolle", track: "300px", minWidth: 300 },
+  {
+    key: "description",
+    label: "Beschreibung",
+    track: "minmax(200px,1fr)",
+    minWidth: 200,
+  },
+  { key: "tags", label: "Tags", track: "minmax(160px,1fr)", minWidth: 160 },
+  {
+    key: "inheritance",
+    label: "Vererbungen",
+    track: "128px",
+    minWidth: 128,
+    headerClassName: CENTER,
+  },
+  {
+    key: "maxAge",
+    label: (
+      <>
+        Entfernung
+        <br />
+        nach
+      </>
+    ),
+    track: "128px",
+    minWidth: 128,
+    headerClassName: CENTER,
+  },
+  {
+    key: "assignAfterInactive",
+    label: (
+      <>
+        Zuweisung
+        <br />
+        nach
+      </>
+    ),
+    track: "128px",
+    minWidth: 128,
+    headerClassName: CENTER,
+  },
+  {
+    key: "level",
+    label: "Level",
+    track: "80px",
+    minWidth: 80,
+    headerClassName: CENTER,
+  },
+  {
+    key: "citizen",
+    label: "Citizen",
+    track: "80px",
+    minWidth: 80,
+    headerClassName: CENTER,
+  },
+];
 
 const getName = (role: RoleTableRow) => role.name;
 const getInheritanceCount = (role: RoleTableRow) => role.inheritanceCount;
@@ -74,7 +134,8 @@ interface Props {
 }
 
 export const RolesTable = async ({ className, searchParams }: Props) => {
-  const { filter, sort, q, tags } = await roleListFilters.load(searchParams);
+  const filters = await roleListFilters.load(searchParams);
+  const { filter, sort, q, tags } = filters;
 
   const [roles, allTags] = await Promise.all([
     getRolesForTable(),
@@ -102,108 +163,92 @@ export const RolesTable = async ({ className, searchParams }: Props) => {
   });
 
   return (
-    <section className={clsx("rounded-primary bg-secondary p-4", className)}>
-      <Table columns={COLUMNS} minWidth={1000}>
-        <THead>
-          <th>Rolle</th>
+    <TableTile
+      className={className}
+      columns={COLUMNS}
+      isEmpty={sortedRoles.length === 0}
+      emptyMessage="Keine Rollen vorhanden"
+      activeFilters={
+        roles.length > 0 ? roleListFilters.getActiveFilters(filters) : null
+      }
+      filteredEmptyMessage="Keine Rollen für diese Filter."
+    >
+      {sortedRoles.map((role) => (
+        <RoleRow
+          key={role.id}
+          role={role}
+          tags={tagsByRoleId.get(role.id) ?? []}
+        />
+      ))}
+    </TableTile>
+  );
+};
 
-          <th>Beschreibung</th>
+interface RoleRowProps {
+  readonly role: RoleTableRow;
+  readonly tags: RoleTagsCellProps["tags"];
+}
 
-          <th>Tags</th>
+const RoleRow = ({ role, tags }: RoleRowProps) => {
+  return (
+    <TRow className="h-10">
+      <td className="overflow-hidden">
+        <Link
+          href={`/app/roles/${role.id}`}
+          className="flex h-8 items-center gap-2 rounded-secondary px-2 hover:bg-white/10"
+          prefetch={false}
+        >
+          {role.icon ? (
+            <div className="flex aspect-square size-6 flex-none items-center justify-center overflow-hidden rounded-secondary">
+              <UploadedIcon upload={role.icon} size={UploadedIconSize.Medium} />
+            </div>
+          ) : (
+            <div className="size-6 flex-none" />
+          )}
 
-          <th className="text-center">Vererbungen</th>
+          <p className="truncate font-bold" title={role.name}>
+            {role.name}
+          </p>
+        </Link>
+      </td>
 
-          <th className="text-center">
-            Entfernung
-            <br />
-            nach
-          </th>
+      <td
+        title={role.description || ""}
+        className="truncate text-sm text-white/40"
+      >
+        {role.description || null}
+      </td>
 
-          <th className="text-center">
-            Zuweisung
-            <br />
-            nach
-          </th>
+      <RoleTagsCell tags={tags} />
 
-          <th className="text-center">Level</th>
+      <td>
+        <Link
+          href={`/app/roles/${role.id}/inheritance`}
+          className="flex h-8 items-center justify-center gap-2 rounded-secondary px-2 hover:bg-white/10"
+          prefetch={false}
+        >
+          {role.inheritanceCount > 0 ? role.inheritanceCount : null}
+        </Link>
+      </td>
 
-          <th className="text-center">Citizen</th>
-        </THead>
+      <td className="text-center">{role.maxAgeDays}</td>
 
-        <TBody>
-          {sortedRoles.map((role) => (
-            <TRow key={role.id} className="h-10">
-              <td className="overflow-hidden">
-                <Link
-                  href={`/app/roles/${role.id}`}
-                  className="flex h-8 items-center gap-2 rounded-secondary px-2 hover:bg-white/10"
-                  prefetch={false}
-                >
-                  {role.icon ? (
-                    <div className="flex aspect-square size-6 flex-none items-center justify-center overflow-hidden rounded-secondary">
-                      <UploadedIcon
-                        upload={role.icon}
-                        size={UploadedIconSize.Medium}
-                      />
-                    </div>
-                  ) : (
-                    <div className="size-6 flex-none" />
-                  )}
+      <td className="text-center">{role.assignAfterInactiveDays}</td>
 
-                  <p className="truncate font-bold" title={role.name}>
-                    {role.name}
-                  </p>
-                </Link>
-              </td>
+      <td className="text-center">{role.maxLevel}</td>
 
-              <td
-                title={role.description || ""}
-                className="truncate text-sm text-white/40"
-              >
-                {role.description || null}
-              </td>
-
-              <RoleTagsCell tags={tagsByRoleId.get(role.id) ?? []} />
-
-              <td>
-                <Link
-                  href={`/app/roles/${role.id}/inheritance`}
-                  className="flex h-8 items-center justify-center gap-2 rounded-secondary px-2 hover:bg-white/10"
-                  prefetch={false}
-                >
-                  {role.inheritanceCount > 0 ? role.inheritanceCount : null}
-                </Link>
-              </td>
-
-              <td className="text-center">{role.maxAgeDays}</td>
-
-              <td className="text-center">{role.assignAfterInactiveDays}</td>
-
-              <td className="text-center">{role.maxLevel}</td>
-
-              <td>
-                <Link
-                  href={serializeCitizenTableSearchParams(
-                    "/app/spynet/citizen",
-                    {
-                      role: [role.id],
-                    },
-                  )}
-                  className="flex h-8 items-center justify-center gap-2 rounded-secondary px-2 hover:bg-white/10"
-                  prefetch={false}
-                >
-                  {role.citizenCount > 0 ? role.citizenCount : null}
-                </Link>
-              </td>
-            </TRow>
-          ))}
-        </TBody>
-      </Table>
-
-      {sortedRoles.length <= 0 && (
-        <p className="text-neutral-500 italic">Keine Rollen vorhanden</p>
-      )}
-    </section>
+      <td>
+        <Link
+          href={serializeCitizenTableSearchParams("/app/spynet/citizen", {
+            role: [role.id],
+          })}
+          className="flex h-8 items-center justify-center gap-2 rounded-secondary px-2 hover:bg-white/10"
+          prefetch={false}
+        >
+          {role.citizenCount > 0 ? role.citizenCount : null}
+        </Link>
+      </td>
+    </TRow>
   );
 };
 

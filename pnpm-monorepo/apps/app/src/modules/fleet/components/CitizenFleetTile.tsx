@@ -1,10 +1,10 @@
 import { ScrambleIn } from "@/modules/common/components/ScrambleIn";
 import { StatisticTile } from "@/modules/common/components/StatisticTile";
-import { CursorPaginationControls } from "@/modules/common/CursorPagination/CursorPaginationControls";
+import { TableTile } from "@/modules/common/components/TableTile";
 import { type SearchParams } from "nuqs/server";
 import { getCitizenFleet } from "../queries/getCitizenFleet";
 import { shipListFilters } from "../utils/fleetListFilters";
-import { ShipsTable } from "./ShipsTable";
+import { getShipColumns, ShipRow } from "./ShipRow";
 
 interface Props {
   readonly className?: string;
@@ -17,6 +17,7 @@ export const CitizenFleetTile = async ({
   citizenId,
   searchParams,
 }: Props) => {
+  const filters = await shipListFilters.load(searchParams);
   const {
     flight_ready,
     acquisition_source,
@@ -27,7 +28,7 @@ export const CitizenFleetTile = async ({
     q,
     cursor,
     direction,
-  } = await shipListFilters.load(searchParams);
+  } = filters;
 
   const { ships, total, nextCursor, prevCursor } = await getCitizenFleet(
     citizenId,
@@ -53,23 +54,19 @@ export const CitizenFleetTile = async ({
         />
       </StatisticTile>
 
-      <div className="mt-0.5 overflow-x-auto rounded-primary bg-neutral-800/50 p-4">
-        {ships.length === 0 ? (
-          <div className="grid place-content-center">
-            <p className="text-white/90">Keine Schiffe gefunden</p>
-          </div>
-        ) : (
-          <>
-            <ShipsTable ships={ships} />
-
-            <CursorPaginationControls
-              nextCursor={nextCursor}
-              prevCursor={prevCursor}
-              className="mt-4"
-            />
-          </>
-        )}
-      </div>
+      <TableTile
+        className="mt-0.5"
+        columns={getShipColumns(false)}
+        isEmpty={ships.length === 0}
+        emptyMessage="Keine Schiffe vorhanden."
+        activeFilters={shipListFilters.getActiveFilters(filters)}
+        filteredEmptyMessage="Keine Schiffe für diese Filter."
+        pagination={{ nextCursor, prevCursor }}
+      >
+        {ships.map((ship) => (
+          <ShipRow key={ship.id} ship={ship} editable={false} />
+        ))}
+      </TableTile>
     </section>
   );
 };

@@ -1,7 +1,11 @@
 import { CitizenAvatarSize } from "@/modules/common/components/CitizenAvatarSize";
 import { CitizenLink } from "@/modules/common/components/CitizenLink";
 import { Link } from "@/modules/common/components/Link";
-import { Table, TBody, THead, TRow } from "@/modules/common/components/Table";
+import { TRow } from "@/modules/common/components/Table";
+import {
+  TableTile,
+  type TableColumn,
+} from "@/modules/common/components/TableTile";
 import { formatDate } from "@/modules/common/utils/formatDate";
 import {
   compareBy,
@@ -10,7 +14,6 @@ import {
   type SortComparators,
 } from "@/modules/common/utils/searchAndSortList";
 import { getCitizenDisplayName } from "@sam-monorepo/domain";
-import clsx from "clsx";
 import { type SearchParams } from "nuqs/server";
 import {
   getWikiPageReports,
@@ -24,7 +27,14 @@ import {
 } from "../utils/wikiReportFilters";
 import { WikiPageIcon } from "./WikiPageIcon";
 
-const COLUMNS = "minmax(200px,1fr) 200px 160px 160px 140px 110px";
+const COLUMNS: TableColumn[] = [
+  { key: "message", label: "Grund", track: "minmax(200px,1fr)", minWidth: 200 },
+  { key: "page", label: "Seite", track: "200px", minWidth: 200 },
+  { key: "upload", label: "Dateianhang", track: "160px", minWidth: 160 },
+  { key: "createdBy", label: "Gemeldet von", track: "160px", minWidth: 160 },
+  { key: "createdAt", label: "Gemeldet am", track: "140px", minWidth: 140 },
+  { key: "status", label: "Status", track: "110px", minWidth: 110 },
+];
 
 const getCreatedAt = (report: WikiPageReportRow) => report.createdAt;
 
@@ -58,7 +68,8 @@ interface Props {
 }
 
 export const WikiReportsTable = async ({ className, searchParams }: Props) => {
-  const { status, sort, q } = await wikiReportFilters.load(searchParams);
+  const filters = await wikiReportFilters.load(searchParams);
+  const { status, sort, q } = filters;
 
   const reports = await getWikiPageReports();
 
@@ -76,33 +87,20 @@ export const WikiReportsTable = async ({ className, searchParams }: Props) => {
   });
 
   return (
-    <section className={clsx("rounded-primary bg-secondary p-4", className)}>
-      <Table columns={COLUMNS} minWidth={920}>
-        <THead>
-          <th>Grund</th>
-
-          <th>Seite</th>
-
-          <th>Dateianhang</th>
-
-          <th>Gemeldet von</th>
-
-          <th>Gemeldet am</th>
-
-          <th>Status</th>
-        </THead>
-
-        <TBody>
-          {sortedReports.map((report) => (
-            <ReportRow key={report.id} report={report} />
-          ))}
-        </TBody>
-      </Table>
-
-      {sortedReports.length <= 0 && (
-        <p className="text-neutral-500 italic">Keine Meldungen vorhanden</p>
-      )}
-    </section>
+    <TableTile
+      className={className}
+      columns={COLUMNS}
+      isEmpty={sortedReports.length === 0}
+      emptyMessage="Keine Meldungen vorhanden"
+      activeFilters={
+        reports.length > 0 ? wikiReportFilters.getActiveFilters(filters) : null
+      }
+      filteredEmptyMessage="Keine Meldungen für diese Filter."
+    >
+      {sortedReports.map((report) => (
+        <ReportRow key={report.id} report={report} />
+      ))}
+    </TableTile>
   );
 };
 

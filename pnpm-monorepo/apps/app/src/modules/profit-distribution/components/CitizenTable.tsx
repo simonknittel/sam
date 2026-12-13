@@ -4,6 +4,7 @@ import { CitizenAvatarSize } from "@/modules/common/components/CitizenAvatarSize
 import { CitizenLink } from "@/modules/common/components/CitizenLink";
 import { YesNoCheckbox } from "@/modules/common/components/form/YesNoCheckbox";
 import { parseChoice } from "@/modules/common/components/layouts/SidebarLayout/Filters/useListFilterUpdate";
+import { Table, TBody, THead, TRow } from "@/modules/common/components/Table";
 import { formatDate } from "@/modules/common/utils/formatDate";
 import {
   compareBy,
@@ -18,7 +19,6 @@ import {
   getPayoutState,
   PayoutState,
 } from "@sam-monorepo/domain";
-import clsx from "clsx";
 import { useQueryState } from "nuqs";
 import type { getProfitDistributionCycleById } from "../queries/getProfitDistributionCycleById";
 import {
@@ -39,7 +39,7 @@ interface Row {
   readonly disbursedAt: Date | null;
 }
 
-const GRID_COLS = "grid-cols-[256px_56px_128px_256px_128px_128px_128px]";
+const COLUMNS = "256px 64px 128px 256px 128px 128px 128px";
 
 const getDisplayName = (row: Row) => row.displayName;
 const getSilc = (row: Row) => row.silc;
@@ -150,20 +150,18 @@ export const CitizenTable = ({ className, cycleData }: Props) => {
 
   return (
     <CitizenTableForm cycleId={cycleData.cycle.id} className="overflow-x-auto">
-      <table className={clsx("w-full min-w-80", className)}>
-        <thead>
-          <tr className={clsx("grid items-center gap-4 pb-2", GRID_COLS)}>
-            <th className="p-0 text-left text-neutral-500">Member</th>
-            <th className="p-0 text-left text-neutral-500">SILC</th>
-            <th className="p-0 text-left text-neutral-500">aUEC</th>
-            <th className="p-0 text-left text-neutral-500">Status</th>
-            <th className="p-0 text-center text-neutral-500">Abgetreten</th>
-            <th className="p-0 text-center text-neutral-500">Zugestimmt</th>
-            <th className="p-0 text-center text-neutral-500">Ausgezahlt</th>
-          </tr>
-        </thead>
+      <Table className={className} columns={COLUMNS}>
+        <THead>
+          <th>Member</th>
+          <th>SILC</th>
+          <th>aUEC</th>
+          <th>Status</th>
+          <th className="text-center">Abgetreten</th>
+          <th className="text-center">Zugestimmt</th>
+          <th className="text-center">Ausgezahlt</th>
+        </THead>
 
-        <tbody>
+        <TBody>
           {rows.map((row) => (
             <CitizenTableRow
               // A different cycle starts the checkboxes with its own values
@@ -173,8 +171,8 @@ export const CitizenTable = ({ className, cycleData }: Props) => {
               currentPhase={cycleData.currentPhase}
             />
           ))}
-        </tbody>
-      </table>
+        </TBody>
+      </Table>
     </CitizenTableForm>
   );
 };
@@ -239,7 +237,7 @@ const CitizenTableRow = ({
   const citizenId = row.citizen.id;
 
   return (
-    <tr className={clsx("grid items-center gap-4 py-px", GRID_COLS)}>
+    <TRow>
       <td className="overflow-hidden">
         <CitizenLink citizen={row.citizen} avatarSize={CitizenAvatarSize.Row} />
       </td>
@@ -296,6 +294,6 @@ const CitizenTableRow = ({
           />
         </div>
       </td>
-    </tr>
+    </TRow>
   );
 };

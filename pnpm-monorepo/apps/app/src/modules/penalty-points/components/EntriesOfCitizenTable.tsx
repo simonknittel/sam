@@ -1,12 +1,11 @@
 import { requireAuthenticationPage } from "@/modules/auth/server";
-import { Tile } from "@/modules/common/components/Tile";
+import { TableTile } from "@/modules/common/components/TableTile";
 import type { Citizen } from "@sam-monorepo/database/client";
-import clsx from "clsx";
 import { type SearchParams } from "nuqs/server";
 import { getEntriesOfCitizen } from "../queries/getEntriesOfCitizen";
 import { citizenPenaltyEntryFilters } from "../utils/penaltyEntryListFilters";
 import { CreatePenaltyEntryButton } from "./CreatePenaltyEntry/CreatePenaltyEntryButton";
-import { PenaltyEntriesTable } from "./PenaltyEntriesTable";
+import { getPenaltyEntryColumns, PenaltyEntryRow } from "./PenaltyEntryRow";
 
 interface Props {
   readonly className?: string;
@@ -20,30 +19,33 @@ export const EntriesOfCitizenTable = async ({
   searchParams,
 }: Props) => {
   const authentication = await requireAuthenticationPage();
-  const { status } = await citizenPenaltyEntryFilters.load(searchParams);
+  const filters = await citizenPenaltyEntryFilters.load(searchParams);
   const [showCreate, showDelete] = await Promise.all([
     authentication.authorize("penaltyEntry", "create"),
     authentication.authorize("penaltyEntry", "delete"),
   ]);
 
-  const entries = await getEntriesOfCitizen(citizenId, status);
-  const hasEntries = entries.length > 0;
+  const entries = await getEntriesOfCitizen(citizenId, filters.status);
 
   return (
-    <Tile
+    <TableTile
+      className={className}
       heading="Strafpunkte"
       cta={showCreate ? <CreatePenaltyEntryButton /> : null}
-      className={clsx(className)}
+      columns={getPenaltyEntryColumns(false)}
+      isEmpty={entries.length === 0}
+      emptyMessage="Keine Strafpunkte vorhanden."
+      activeFilters={citizenPenaltyEntryFilters.getActiveFilters(filters)}
+      filteredEmptyMessage="Keine Strafpunkte für diese Filter."
     >
-      {hasEntries ? (
-        <PenaltyEntriesTable
-          rows={entries}
+      {entries.map((entry) => (
+        <PenaltyEntryRow
+          key={entry.id}
+          entry={entry}
+          showCitizenColumn={false}
           showDelete={showDelete}
-          hideCitizenColumn
         />
-      ) : (
-        <p className="italic">Keine Strafpunkte vorhanden.</p>
-      )}
-    </Tile>
+      ))}
+    </TableTile>
   );
 };

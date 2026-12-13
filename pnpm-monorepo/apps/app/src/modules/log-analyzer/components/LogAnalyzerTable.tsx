@@ -1,6 +1,8 @@
-import { Button2, Button2Variant } from "@/modules/common/components/Button2";
-import { Table, TBody, THead } from "@/modules/common/components/Table";
-import clsx from "clsx";
+import { LoadMoreFooter } from "@/modules/common/components/LoadMoreFooter";
+import {
+  TableTile,
+  type TableColumn,
+} from "@/modules/common/components/TableTile";
 import { useState } from "react";
 import { collapseRepeatedEntries } from "../utils/collapseRepeatedEntries";
 import { compareEntriesNewestFirst } from "../utils/compareEntries";
@@ -8,7 +10,20 @@ import { Entry } from "./Entry";
 import { EntryClock } from "./EntryClock";
 import { useLogAnalyzerContext } from "./LogAnalyzerContext";
 
-const COLUMNS = "120px 140px 200px 1fr 72px 140px";
+const COLUMNS: TableColumn[] = [
+  { key: "date", label: "Datum", track: "120px", minWidth: 120 },
+  { key: "reporter", label: "Reporter", track: "140px", minWidth: 140 },
+  { key: "type", label: "Typ", track: "200px", minWidth: 200 },
+  { key: "message", label: "Nachricht", track: "1fr", minWidth: 378 },
+  {
+    key: "upload",
+    label: "Upload",
+    track: "72px",
+    minWidth: 72,
+    headerClassName: "text-center",
+  },
+  { key: "environment", label: "Environment", track: "140px", minWidth: 140 },
+];
 
 const ROWS_PER_PAGE = 200;
 
@@ -32,45 +47,29 @@ export const LogAnalyzerTable = ({ className }: Props) => {
   const hiddenRowCount = sortedFilteredEntries.length - visibleEntries.length;
 
   return (
-    <div className={clsx("rounded-primary bg-secondary p-4", className)}>
-      <Table columns={COLUMNS} minWidth={1090}>
-        <THead>
-          <th>Datum</th>
-          <th>Reporter</th>
-          <th>Typ</th>
-          <th>Nachricht</th>
-          <th className="text-center">Upload</th>
-          <th>Environment</th>
-        </THead>
-
-        <EntryClock>
-          <TBody className="text-sm">
-            {visibleEntries.map((entry) => (
-              <Entry key={entry.key} entry={entry} />
-            ))}
-          </TBody>
-        </EntryClock>
-      </Table>
-
-      {visibleEntries.length <= 0 && (
-        <p className="mt-4 text-center text-sm text-white/60">
-          Keine Einträge für diesen Zeitraum und diese Filter.
-        </p>
-      )}
-
-      {hiddenRowCount > 0 && (
-        <div className="mt-4 flex justify-center">
-          <Button2
-            type="button"
-            variant={Button2Variant.Secondary}
-            onClick={() =>
-              setVisibleRowCount((rowCount) => rowCount + ROWS_PER_PAGE)
-            }
-          >
-            {Math.min(hiddenRowCount, ROWS_PER_PAGE)} weitere anzeigen
-          </Button2>
-        </div>
-      )}
-    </div>
+    <EntryClock>
+      <TableTile
+        className={className}
+        columns={COLUMNS}
+        isEmpty={visibleEntries.length <= 0}
+        emptyMessage="Keine Einträge für diesen Zeitraum und diese Filter."
+        bodyClassName="text-sm"
+        footer={
+          hiddenRowCount > 0 && (
+            <LoadMoreFooter
+              onLoadMore={() =>
+                setVisibleRowCount((rowCount) => rowCount + ROWS_PER_PAGE)
+              }
+            >
+              {Math.min(hiddenRowCount, ROWS_PER_PAGE)} weitere anzeigen
+            </LoadMoreFooter>
+          )
+        }
+      >
+        {visibleEntries.map((entry) => (
+          <Entry key={entry.key} entry={entry} />
+        ))}
+      </TableTile>
+    </EntryClock>
   );
 };

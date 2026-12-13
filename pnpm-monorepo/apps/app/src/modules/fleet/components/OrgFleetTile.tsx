@@ -1,11 +1,11 @@
-import { CursorPaginationControls } from "@/modules/common/CursorPagination/CursorPaginationControls";
 import { ScrambleIn } from "@/modules/common/components/ScrambleIn";
 import { StatisticTile } from "@/modules/common/components/StatisticTile";
+import { TableTile } from "@/modules/common/components/TableTile";
 import { OnboardingTargetId } from "@/modules/onboarding/utils/targets";
 import { type SearchParams } from "nuqs/server";
 import { getOrgFleet } from "../queries/getOrgFleet";
 import { orgFleetFilters } from "../utils/fleetListFilters";
-import { FleetTable } from "./FleetTable";
+import { FLEET_COLUMNS, FleetRow } from "./FleetRow";
 import { FleetValueTiles } from "./FleetValueTiles";
 
 interface Props {
@@ -14,6 +14,7 @@ interface Props {
 }
 
 export const OrgFleetTile = async ({ className, searchParams }: Props) => {
+  const filters = await orgFleetFilters.load(searchParams);
   const {
     flight_ready,
     acquisition_source,
@@ -23,7 +24,7 @@ export const OrgFleetTile = async ({ className, searchParams }: Props) => {
     q,
     cursor,
     direction,
-  } = await orgFleetFilters.load(searchParams);
+  } = filters;
 
   const { fleet, totalCitizens, totalShips, value, nextCursor, prevCursor } =
     await getOrgFleet({
@@ -60,23 +61,18 @@ export const OrgFleetTile = async ({ className, searchParams }: Props) => {
         <FleetValueTiles value={value} />
       </section>
 
-      <div className="overflow-x-auto rounded-primary bg-neutral-800/50 p-4">
-        {fleet.length === 0 ? (
-          <div className="grid place-content-center">
-            <p className="text-white/90">Keine Schiffe gefunden</p>
-          </div>
-        ) : (
-          <>
-            <FleetTable fleet={fleet} />
-
-            <CursorPaginationControls
-              nextCursor={nextCursor}
-              prevCursor={prevCursor}
-              className="mt-4"
-            />
-          </>
-        )}
-      </div>
+      <TableTile
+        columns={FLEET_COLUMNS}
+        isEmpty={fleet.length === 0}
+        emptyMessage="Keine Schiffe vorhanden."
+        activeFilters={orgFleetFilters.getActiveFilters(filters)}
+        filteredEmptyMessage="Keine Schiffe für diese Filter."
+        pagination={{ nextCursor, prevCursor }}
+      >
+        {fleet.map((row) => (
+          <FleetRow key={row.variant.id} row={row} />
+        ))}
+      </TableTile>
     </section>
   );
 };

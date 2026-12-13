@@ -1,12 +1,10 @@
 import { requireAuthenticationPage } from "@/modules/auth/server";
-import { Tile } from "@/modules/common/components/Tile";
-import { CursorPaginationControls } from "@/modules/common/CursorPagination/CursorPaginationControls";
-import clsx from "clsx";
+import { TableTile } from "@/modules/common/components/TableTile";
 import { type SearchParams } from "nuqs/server";
 import { getPenaltyEntriesPaginated } from "../queries/getPenaltyEntriesPaginated";
 import { penaltyEntryListFilters } from "../utils/penaltyEntryListFilters";
 import { CreatePenaltyEntryButton } from "./CreatePenaltyEntry/CreatePenaltyEntryButton";
-import { PenaltyEntriesTable } from "./PenaltyEntriesTable";
+import { getPenaltyEntryColumns, PenaltyEntryRow } from "./PenaltyEntryRow";
 
 interface Props {
   readonly className?: string;
@@ -15,8 +13,8 @@ interface Props {
 
 export const PenaltyEntries = async ({ className, searchParams }: Props) => {
   const authentication = await requireAuthenticationPage();
-  const { status, cursor, direction } =
-    await penaltyEntryListFilters.load(searchParams);
+  const filters = await penaltyEntryListFilters.load(searchParams);
+  const { status, cursor, direction } = filters;
 
   const { entries, nextCursor, prevCursor } = await getPenaltyEntriesPaginated(
     status,
@@ -24,31 +22,31 @@ export const PenaltyEntries = async ({ className, searchParams }: Props) => {
     direction,
   );
 
-  const hasEntries = entries.length > 0;
-
   const [showCreate, showDelete] = await Promise.all([
     authentication.authorize("penaltyEntry", "create"),
     authentication.authorize("penaltyEntry", "delete"),
   ]);
 
   return (
-    <Tile
+    <TableTile
+      className={className}
       heading="Strafpunkte"
       cta={showCreate ? <CreatePenaltyEntryButton /> : null}
-      className={clsx(className)}
+      columns={getPenaltyEntryColumns(true)}
+      isEmpty={entries.length === 0}
+      emptyMessage="Keine Strafpunkte vorhanden."
+      activeFilters={penaltyEntryListFilters.getActiveFilters(filters)}
+      filteredEmptyMessage="Keine Strafpunkte für diese Filter."
+      pagination={{ nextCursor, prevCursor }}
     >
-      {hasEntries ? (
-        <div className="flex flex-col gap-4">
-          <PenaltyEntriesTable rows={entries} showDelete={showDelete} />
-
-          <CursorPaginationControls
-            nextCursor={nextCursor}
-            prevCursor={prevCursor}
-          />
-        </div>
-      ) : (
-        <p className="italic">Keine Strafpunkte gefunden.</p>
-      )}
-    </Tile>
+      {entries.map((entry) => (
+        <PenaltyEntryRow
+          key={entry.id}
+          entry={entry}
+          showCitizenColumn
+          showDelete={showDelete}
+        />
+      ))}
+    </TableTile>
   );
 };

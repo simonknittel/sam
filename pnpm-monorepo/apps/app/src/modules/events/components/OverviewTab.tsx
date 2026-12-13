@@ -1,7 +1,6 @@
 import { requireAuthenticationPage } from "@/modules/auth/server";
 import { SidebarLayout } from "@/modules/common/components/layouts/SidebarLayout";
 import { SingleSelectComboboxFilter } from "@/modules/common/components/layouts/SidebarLayout/Filters/SingleSelectComboboxFilter";
-import { Tile } from "@/modules/common/components/Tile";
 import { VariantTagBadge } from "@/modules/fleet/components/VariantTagBadge";
 import type { VariantTagBadgeItem } from "@/modules/fleet/queries/shipQuery";
 import { SingleRoleBadge } from "@/modules/roles/components/SingleRoleBadge";
@@ -131,24 +130,20 @@ const FleetSummary = async ({ className, event, sort }: FleetSummaryProps) => {
   }
 
   return (
-    <Tile
+    <EventSummaryTable
+      className={className}
       heading="Flotte der Teilnehmer"
       subheading="Summe aller Tags. Nur flight ready."
-      className={clsx(className)}
-    >
-      <div className="flex flex-wrap gap-2 overflow-x-auto">
-        <EventSummaryTable
-          nameHeading="Tag"
-          rows={sortEventSummary([...countedTags.values()], sort).map(
-            ({ tag, count }) => ({
-              key: tag.id,
-              label: <VariantTagBadge tag={tag} className="inline-flex" />,
-              count,
-            }),
-          )}
-        />
-      </div>
-    </Tile>
+      nameHeading="Tag"
+      rows={sortEventSummary([...countedTags.values()], sort).map(
+        ({ tag, count }) => ({
+          key: tag.id,
+          label: <VariantTagBadge tag={tag} className="inline-flex" />,
+          count,
+        }),
+      )}
+      emptyMessage="Die Teilnehmer haben keine flight ready Schiffe mit Tags."
+    />
   );
 };
 
@@ -195,25 +190,19 @@ const ParticipantsSummary = async ({
   }
 
   return (
-    <Tile
+    <EventSummaryTable
+      className={className}
       heading="Rollen/Zertifikate der Teilnehmer"
       subheading="Summe aller Rollen/Zertifikate"
-      className={clsx(className)}
-    >
-      <div className="flex flex-wrap gap-2 overflow-x-auto">
-        <EventSummaryTable
-          nameHeading="Rolle"
-          rows={sortEventSummary([...countedRoles.values()], sort).map(
-            ({ role, count }) => ({
-              key: role.id,
-              label: (
-                <SingleRoleBadge roleId={role.id} className="inline-flex" />
-              ),
-              count,
-            }),
-          )}
-        />
-      </div>
-    </Tile>
+      nameHeading="Rolle"
+      rows={sortEventSummary([...countedRoles.values()], sort).map(
+        ({ role, count }) => ({
+          key: role.id,
+          label: <SingleRoleBadge roleId={role.id} className="inline-flex" />,
+          count,
+        }),
+      )}
+      emptyMessage="Die Teilnehmer haben keine Rollen oder Zertifikate."
+    />
   );
 };

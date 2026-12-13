@@ -1,6 +1,6 @@
-import { FleetTable } from "@/modules/fleet/components/FleetTable";
+import { TableTile } from "@/modules/common/components/TableTile";
+import { FLEET_COLUMNS, FleetRow } from "@/modules/fleet/components/FleetRow";
 import type { EventDetails } from "@sam-monorepo/application";
-import clsx from "clsx";
 import { getEventFleet } from "../utils/getEventFleet";
 
 interface Props {
@@ -12,22 +12,16 @@ export const FleetTab = async ({ className, event }: Props) => {
   const eventFleet = await getEventFleet(event);
 
   return (
-    <section
-      className={clsx(
-        "overflow-auto rounded-primary bg-neutral-800/50 p-4",
-        className,
-      )}
-      style={{
-        gridArea: "fleet",
-      }}
+    <TableTile
+      className={className}
+      heading="Flotte"
+      columns={FLEET_COLUMNS}
+      isEmpty={eventFleet.length === 0}
+      emptyMessage="Keine Teilnehmer oder Teilnehmer ohne flight ready Schiffe."
     >
-      <h2 className="sr-only">Flotte</h2>
-
-      {eventFleet.length > 0 ? (
-        <FleetTable fleet={eventFleet} />
-      ) : (
-        <p>Keine Teilnehmer oder Teilnehmer ohne flight ready Schiffe.</p>
-      )}
-    </section>
+      {eventFleet.map((row) => (
+        <FleetRow key={row.variant.id} row={row} />
+      ))}
+    </TableTile>
   );
 };

@@ -1,11 +1,12 @@
 import { requireAuthenticationPage } from "@/modules/auth/server";
-import { Tile } from "@/modules/common/components/Tile";
-import { CursorPaginationControls } from "@/modules/common/CursorPagination/CursorPaginationControls";
-import clsx from "clsx";
+import { TableTile } from "@/modules/common/components/TableTile";
 import { type SearchParams } from "nuqs/server";
 import { getSilcTransactionsPaginated } from "../queries/getSilcTransactionsPaginated";
 import { silcTransactionFilters } from "../utils/silcListFilters";
-import { SilcTransactionsTable } from "./SilcTransactionsTable";
+import {
+  SILC_TRANSACTION_COLUMNS,
+  SilcTransactionRow,
+} from "./SilcTransactionRow";
 
 interface Props {
   readonly className?: string;
@@ -17,13 +18,11 @@ export const AllSilcTransactionsTable = async ({
   searchParams,
 }: Props) => {
   const authentication = await requireAuthenticationPage();
-  const { status, cursor, direction } =
-    await silcTransactionFilters.load(searchParams);
+  const filters = await silcTransactionFilters.load(searchParams);
+  const { status, cursor, direction } = filters;
 
   const { transactions, nextCursor, prevCursor } =
     await getSilcTransactionsPaginated(status, cursor, direction);
-
-  const hasEntries = transactions.length > 0;
 
   const [showEdit, showDelete] = await Promise.all([
     authentication.authorize("silcTransactionOfOtherCitizen", "update"),
@@ -31,24 +30,24 @@ export const AllSilcTransactionsTable = async ({
   ]);
 
   return (
-    <Tile heading="Transaktionen" className={clsx(className)}>
-      {hasEntries ? (
-        <div className="flex flex-col gap-4">
-          <SilcTransactionsTable
-            rows={transactions}
-            showEdit={showEdit}
-            showDelete={showDelete}
-          />
-
-          <CursorPaginationControls
-            nextCursor={nextCursor}
-            prevCursor={prevCursor}
-            className="mt-4"
-          />
-        </div>
-      ) : (
-        <p className="italic">Bisher wurden keine SILC verteilt.</p>
-      )}
-    </Tile>
+    <TableTile
+      className={className}
+      heading="Transaktionen"
+      columns={SILC_TRANSACTION_COLUMNS}
+      isEmpty={transactions.length === 0}
+      emptyMessage="Bisher wurden keine SILC verteilt."
+      activeFilters={silcTransactionFilters.getActiveFilters(filters)}
+      filteredEmptyMessage="Keine Transaktionen für diese Filter."
+      pagination={{ nextCursor, prevCursor }}
+    >
+      {transactions.map((transaction) => (
+        <SilcTransactionRow
+          key={transaction.id}
+          transaction={transaction}
+          showEdit={showEdit}
+          showDelete={showDelete}
+        />
+      ))}
+    </TableTile>
   );
 };

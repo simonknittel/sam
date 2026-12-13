@@ -1,9 +1,11 @@
 import { requireAuthenticationPage } from "@/modules/auth/server";
-import { Tile } from "@/modules/common/components/Tile";
+import { TableTile } from "@/modules/common/components/TableTile";
 import type { Citizen } from "@sam-monorepo/database/client";
-import clsx from "clsx";
 import { getSilcTransactionsOfCitizen } from "../queries/getSilcTransactionsOfCitizen";
-import { SilcTransactionsTable } from "./SilcTransactionsTable";
+import {
+  SILC_TRANSACTION_COLUMNS,
+  SilcTransactionRow,
+} from "./SilcTransactionRow";
 
 interface Props {
   readonly className?: string;
@@ -14,7 +16,6 @@ export const SilcTransactions = async ({ className, citizenId }: Props) => {
   const authentication = await requireAuthenticationPage();
 
   const entries = await getSilcTransactionsOfCitizen(citizenId);
-  const hasEntries = entries.length > 0;
 
   const [showEdit, showDelete] = await Promise.all([
     authentication.authorize("silcTransactionOfOtherCitizen", "update"),
@@ -22,16 +23,21 @@ export const SilcTransactions = async ({ className, citizenId }: Props) => {
   ]);
 
   return (
-    <Tile heading="Transaktionen" className={clsx(className)}>
-      {hasEntries ? (
-        <SilcTransactionsTable
-          rows={entries}
+    <TableTile
+      className={className}
+      heading="Transaktionen"
+      columns={SILC_TRANSACTION_COLUMNS}
+      isEmpty={entries.length === 0}
+      emptyMessage="Bisher wurden keine SILC verteilt."
+    >
+      {entries.map((transaction) => (
+        <SilcTransactionRow
+          key={transaction.id}
+          transaction={transaction}
           showEdit={showEdit}
           showDelete={showDelete}
         />
-      ) : (
-        <p className="italic">Bisher wurden keine SILC verteilt.</p>
-      )}
-    </Tile>
+      ))}
+    </TableTile>
   );
 };

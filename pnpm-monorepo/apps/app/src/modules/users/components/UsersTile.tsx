@@ -1,11 +1,10 @@
 import { requireAuthenticationPage } from "@/modules/auth/server";
-import { CursorPaginationControls } from "@/modules/common/CursorPagination/CursorPaginationControls";
+import { TableTile } from "@/modules/common/components/TableTile";
 import { UserRole } from "@sam-monorepo/database/browser";
-import clsx from "clsx";
 import { type SearchParams } from "nuqs/server";
 import { getUsersWithEntities } from "../queries/getUsersWithEntities";
 import { userListFilters } from "../utils/userListFilters";
-import { UsersTable } from "./UsersTable";
+import { USER_COLUMNS, USER_TABLE_CLASS_NAME, UserRow } from "./UserRow";
 
 interface Props {
   readonly className?: string;
@@ -13,8 +12,8 @@ interface Props {
 }
 
 export const UsersTile = async ({ className, searchParams }: Props) => {
-  const { sort, q, banned, two_factor, cursor } =
-    await userListFilters.load(searchParams);
+  const filters = await userListFilters.load(searchParams);
+  const { sort, q, banned, two_factor, cursor } = filters;
 
   const authentication = await requireAuthenticationPage();
   // The use cases check the same role: an admin who assumes a user gets the
@@ -30,18 +29,24 @@ export const UsersTile = async ({ className, searchParams }: Props) => {
   });
 
   return (
-    <section className={clsx("rounded-primary bg-secondary p-4", className)}>
-      <UsersTable
-        users={users}
-        showBanActions={showBanActions}
-        ownUserId={authentication.session.user.id}
-      />
-
-      <CursorPaginationControls
-        nextCursor={nextCursor}
-        prevCursor={prevCursor}
-        className="mt-4"
-      />
-    </section>
+    <TableTile
+      className={className}
+      columns={USER_COLUMNS}
+      tableClassName={USER_TABLE_CLASS_NAME}
+      isEmpty={users.length === 0}
+      emptyMessage="Keine User vorhanden."
+      activeFilters={userListFilters.getActiveFilters(filters)}
+      filteredEmptyMessage="Keine User für diese Filter."
+      pagination={{ nextCursor, prevCursor }}
+    >
+      {users.map((row) => (
+        <UserRow
+          key={row.user.id}
+          row={row}
+          showBanActions={showBanActions}
+          ownUserId={authentication.session.user.id}
+        />
+      ))}
+    </TableTile>
   );
 };

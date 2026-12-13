@@ -1,10 +1,9 @@
-import { Tile } from "@/modules/common/components/Tile";
 import { createCursorPaginationLoader } from "@/modules/common/CursorPagination/createCursorPaginationLoader";
-import { CursorPaginationControls } from "@/modules/common/CursorPagination/CursorPaginationControls";
+import { TableTile } from "@/modules/common/components/TableTile";
 import { type SearchParams } from "nuqs/server";
 import { getVariantShips } from "../queries/getVariantShips";
 import type { VariantDetail } from "./VariantDetailHeader";
-import { VariantShipsTable } from "./VariantShipsTable";
+import { VARIANT_SHIP_COLUMNS, VariantShipRow } from "./VariantShipRow";
 
 const loadSearchParams = createCursorPaginationLoader({});
 
@@ -26,20 +25,17 @@ export const VariantShipsTile = async ({
   });
 
   return (
-    <Tile heading="Einzelschiffe" className={className}>
-      {ships.length === 0 ? (
-        <p className="text-center text-white/90">Keine Schiffe gefunden</p>
-      ) : (
-        <>
-          <VariantShipsTable ships={ships} variant={variant} />
-
-          <CursorPaginationControls
-            nextCursor={nextCursor}
-            prevCursor={prevCursor}
-            className="mt-4"
-          />
-        </>
-      )}
-    </Tile>
+    <TableTile
+      className={className}
+      heading="Einzelschiffe"
+      columns={VARIANT_SHIP_COLUMNS}
+      isEmpty={ships.length === 0}
+      emptyMessage="Keine Schiffe vorhanden."
+      pagination={{ nextCursor, prevCursor }}
+    >
+      {ships.map((ship) => (
+        <VariantShipRow key={ship.id} ship={ship} variant={variant} />
+      ))}
+    </TableTile>
   );
 };

@@ -1,7 +1,11 @@
 import { CitizenAvatarSize } from "@/modules/common/components/CitizenAvatarSize";
 import { CitizenLink } from "@/modules/common/components/CitizenLink";
 import { Link } from "@/modules/common/components/Link";
-import { Table, TBody, THead, TRow } from "@/modules/common/components/Table";
+import { TRow } from "@/modules/common/components/Table";
+import {
+  TableTile,
+  type TableColumn,
+} from "@/modules/common/components/TableTile";
 import { formatDate } from "@/modules/common/utils/formatDate";
 import type { WikiPageSnapshotRow, WikiScope } from "@sam-monorepo/application";
 import { WikiPageSnapshotKind } from "@sam-monorepo/database/client";
@@ -13,7 +17,19 @@ import { getWikiPageRouteHref } from "../utils/wikiPageHref";
 import { WikiPageIcon } from "./WikiPageIcon";
 import { WikiSnapshotRestoreButton } from "./WikiSnapshotRestoreButton";
 
-const COLUMNS = "minmax(200px,1fr) 120px 160px 160px 180px";
+const COLUMNS: TableColumn[] = [
+  { key: "name", label: "Name", track: "minmax(200px,1fr)", minWidth: 200 },
+  { key: "kind", label: "Typ", track: "120px", minWidth: 120 },
+  { key: "createdAt", label: "Erstellt", track: "160px", minWidth: 160 },
+  { key: "createdBy", label: "Erstellt von", track: "160px", minWidth: 160 },
+  {
+    key: "actions",
+    label: "Aktionen",
+    track: "180px",
+    minWidth: 180,
+    headerClassName: "sr-only",
+  },
+];
 
 interface Props {
   readonly className?: string;
@@ -33,7 +49,7 @@ export const WikiSnapshotsTable = async ({
   const snapshots = await getWikiPageSnapshotRows(scope, page.id);
 
   return (
-    <section className={clsx("rounded-primary bg-secondary p-4", className)}>
+    <div className={clsx("flex flex-col gap-4", className)}>
       <div className="flex flex-wrap items-center gap-4">
         <h1 className="text-2xl font-bold">Snapshots</h1>
 
@@ -47,41 +63,21 @@ export const WikiSnapshotsTable = async ({
         </Link>
       </div>
 
-      <p className="mt-2 mb-4 text-sm text-neutral-400">
-        Snapshots entstehen automatisch, während die Seite bearbeitet wird
-        (höchstens alle 5 Minuten); die letzten 50 werden aufbewahrt. Vor dem
-        Wiederherstellen und Importieren wird der aktuelle Stand zusätzlich als
-        dauerhafte Sicherung festgehalten.
-      </p>
-
-      <Table columns={COLUMNS} minWidth={760}>
-        <THead>
-          <th>Name</th>
-
-          <th>Typ</th>
-
-          <th>Erstellt</th>
-
-          <th>Erstellt von</th>
-
-          <th className="sr-only">Aktionen</th>
-        </THead>
-
-        <TBody>
-          {snapshots.map((snapshot) => (
-            <SnapshotRow
-              key={snapshot.id}
-              snapshot={snapshot}
-              canRestore={canRestore}
-            />
-          ))}
-        </TBody>
-      </Table>
-
-      {snapshots.length <= 0 && (
-        <p className="text-neutral-500 italic">Noch keine Snapshots</p>
-      )}
-    </section>
+      <TableTile
+        description="Snapshots entstehen automatisch, während die Seite bearbeitet wird (höchstens alle 5 Minuten); die letzten 50 werden aufbewahrt. Vor dem Wiederherstellen und Importieren wird der aktuelle Stand zusätzlich als dauerhafte Sicherung festgehalten."
+        columns={COLUMNS}
+        isEmpty={snapshots.length === 0}
+        emptyMessage="Noch keine Snapshots"
+      >
+        {snapshots.map((snapshot) => (
+          <SnapshotRow
+            key={snapshot.id}
+            snapshot={snapshot}
+            canRestore={canRestore}
+          />
+        ))}
+      </TableTile>
+    </div>
   );
 };
 

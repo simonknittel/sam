@@ -1,4 +1,5 @@
-import clsx from "clsx";
+import { TRow } from "@/modules/common/components/Table";
+import { TableTile } from "@/modules/common/components/TableTile";
 import type { ReactNode } from "react";
 
 export interface EventSummaryTableRow {
@@ -9,34 +10,40 @@ export interface EventSummaryTableRow {
 
 interface Props {
   readonly className?: string;
+  readonly heading: string;
+  readonly subheading: string;
   /** The heading of the first column, for example "Rolle" */
   readonly nameHeading: string;
   readonly rows: readonly EventSummaryTableRow[];
+  readonly emptyMessage: string;
 }
 
-const GRID_COLS = "grid-cols-[256px_56px]";
-
-export const EventSummaryTable = ({ className, nameHeading, rows }: Props) => {
+export const EventSummaryTable = ({
+  className,
+  heading,
+  subheading,
+  nameHeading,
+  rows,
+  emptyMessage,
+}: Props) => {
   return (
-    <table className={clsx("w-full min-w-80", className)}>
-      <thead>
-        <tr className={clsx("grid items-center gap-4 pb-2", GRID_COLS)}>
-          <th className="p-0 text-left text-neutral-500">{nameHeading}</th>
-          <th className="p-0 text-left text-neutral-500">Anzahl</th>
-        </tr>
-      </thead>
-
-      <tbody>
-        {rows.map((row) => (
-          <tr
-            key={row.key}
-            className={clsx("grid items-center gap-4", GRID_COLS)}
-          >
-            <td className="overflow-hidden p-px">{row.label}</td>
-            <td className="overflow-hidden">{row.count}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <TableTile
+      className={className}
+      heading={heading}
+      subheading={subheading}
+      columns={[
+        { key: "name", label: nameHeading, track: "256px", minWidth: 256 },
+        { key: "count", label: "Anzahl", track: "64px", minWidth: 64 },
+      ]}
+      isEmpty={rows.length === 0}
+      emptyMessage={emptyMessage}
+    >
+      {rows.map((row) => (
+        <TRow key={row.key}>
+          <td className="overflow-hidden p-px">{row.label}</td>
+          <td>{row.count}</td>
+        </TRow>
+      ))}
+    </TableTile>
   );
 };

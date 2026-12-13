@@ -1,4 +1,8 @@
-import { Table, TBody, THead, TRow } from "@/modules/common/components/Table";
+import { TRow } from "@/modules/common/components/Table";
+import {
+  TableTile,
+  type TableColumn,
+} from "@/modules/common/components/TableTile";
 import { formatDate } from "@/modules/common/utils/formatDate";
 import {
   compareBy,
@@ -6,7 +10,6 @@ import {
   SortOrder,
   type SortComparators,
 } from "@/modules/common/utils/searchAndSortList";
-import clsx from "clsx";
 import { forbidden } from "next/navigation";
 import { type SearchParams } from "nuqs/server";
 import {
@@ -18,7 +21,17 @@ import { wikiTrashFilters, WikiTrashSort } from "../utils/wikiTrashFilters";
 import { WikiPageIcon } from "./WikiPageIcon";
 import { WikiTrashActions } from "./WikiTrashActions";
 
-const COLUMNS = "minmax(200px,1fr) 140px 300px";
+const COLUMNS: TableColumn[] = [
+  { key: "page", label: "Seite", track: "minmax(200px,1fr)", minWidth: 200 },
+  { key: "deletedAt", label: "Gelöscht am", track: "140px", minWidth: 140 },
+  {
+    key: "actions",
+    label: "Aktionen",
+    track: "300px",
+    minWidth: 300,
+    headerClassName: "sr-only",
+  },
+];
 
 const getDeletedAt = (page: WikiSharedContextPage) => page.deletedAt;
 
@@ -48,7 +61,7 @@ export const WikiTrashTable = async ({
   context: givenContext,
   canRestore = true,
 }: Props) => {
-  const { sort, q } = await wikiTrashFilters.load(searchParams);
+  const filters = await wikiTrashFilters.load(searchParams);
 
   const context = givenContext ?? (await getWikiContext());
   if (!context) forbidden();
@@ -67,36 +80,28 @@ export const WikiTrashTable = async ({
   });
 
   const sortedPages = searchAndSortList(trashedPages, {
-    search: { query: q, getTexts: (page) => [page.title] },
-    compare: COMPARATORS[sort],
+    search: { query: filters.q, getTexts: (page) => [page.title] },
+    compare: COMPARATORS[filters.sort],
   });
 
   return (
-    <section className={clsx("rounded-primary bg-secondary p-4", className)}>
-      <p className="mb-4 text-sm text-neutral-400">
-        Gelöschte Seiten werden nach 30 Tagen endgültig entfernt.
-      </p>
-
-      <Table columns={COLUMNS} minWidth={640}>
-        <THead>
-          <th>Seite</th>
-
-          <th>Gelöscht am</th>
-
-          <th className="sr-only">Aktionen</th>
-        </THead>
-
-        <TBody>
-          {sortedPages.map((page) => (
-            <TrashRow key={page.id} page={page} canRestore={canRestore} />
-          ))}
-        </TBody>
-      </Table>
-
-      {sortedPages.length <= 0 && (
-        <p className="text-neutral-500 italic">Der Papierkorb ist leer</p>
-      )}
-    </section>
+    <TableTile
+      className={className}
+      description="Gelöschte Seiten werden nach 30 Tagen endgültig entfernt."
+      columns={COLUMNS}
+      isEmpty={sortedPages.length === 0}
+      emptyMessage="Der Papierkorb ist leer"
+      activeFilters={
+        trashedPages.length > 0
+          ? wikiTrashFilters.getActiveFilters(filters)
+          : null
+      }
+      filteredEmptyMessage="Keine gelöschte Seite passt zu dieser Suche."
+    >
+      {sortedPages.map((page) => (
+        <TrashRow key={page.id} page={page} canRestore={canRestore} />
+      ))}
+    </TableTile>
   );
 };
 
