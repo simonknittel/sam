@@ -1,14 +1,12 @@
 "use client";
 
-import { runAction } from "@/modules/actions/utils/runAction";
-import { AsciiSpinner } from "@/modules/common/components/AsciiSpinner";
 import Button from "@/modules/common/components/Button";
 import { Button2 } from "@/modules/common/components/Button2";
+import { DialogForm } from "@/modules/common/components/DialogForm";
 import { Textarea } from "@/modules/common/components/form/Textarea";
 import { TextInput } from "@/modules/common/components/form/TextInput";
 import { YesNoCheckbox } from "@/modules/common/components/form/YesNoCheckbox";
 import { ItemPickerMode } from "@/modules/common/components/ItemPicker/ItemPickerMode";
-import Modal from "@/modules/common/components/Modal";
 import { Tooltip } from "@/modules/common/components/Tooltip";
 import type { VariantCatalog } from "@/modules/fleet/queries/getVariantCatalog";
 import { RolePicker } from "@/modules/roles/components/RolePicker/RolePicker";
@@ -19,8 +17,8 @@ import {
   MAXIMUM_POSITION_NAME_LENGTH,
 } from "@sam-monorepo/domain";
 import clsx from "clsx";
-import { useId, useRef, useState, useTransition } from "react";
-import { FaPen, FaPlus, FaSave } from "react-icons/fa";
+import { useId, useState, type ReactElement } from "react";
+import { FaPen, FaPlus } from "react-icons/fa";
 import { createEventPosition } from "../actions/createEventPosition";
 import { updateEventPosition } from "../actions/updateEventPosition";
 import {
@@ -62,204 +60,133 @@ interface UpdateProps {
 
 type Props = (CreateProps | UpdateProps) & BaseProps;
 
-export const CreateOrUpdateEventPosition = (props: Props) => {
-  const [isOpen, setIsOpen] = useState(false);
-  const [isPending, startTransition] = useTransition();
-  const nameInputId = useId();
-  const descriptionInputId = useId();
-  const nameInputRef = useRef<HTMLInputElement>(null);
-
-  const handleClick = () => {
-    setIsOpen(true);
-  };
-
-  const handleRequestClose = () => {
-    setIsOpen(false);
-  };
-
-  const formAction = (formData: FormData) => {
-    startTransition(async () => {
-      const succeeded = await runAction(
-        "position" in props ? updateEventPosition : createEventPosition,
-        formData,
-      );
-      if (!succeeded) return;
-
-      if (formData.has("createAnother")) {
-        nameInputRef.current?.focus();
-      } else {
-        setIsOpen(false);
-      }
-    });
-  };
-
-  return (
-    <>
-      {"container" in props && !("parentPositionId" in props) && (
-        <Tooltip
-          asChild
-          triggerChildren={
-            <Button2
-              onClick={handleClick}
-              className={clsx(props.className)}
-              aria-label={ADD_LABEL}
-            >
-              <span className="hidden md:inline">Hinzufügen</span>
-              {isOpen ? <AsciiSpinner /> : <FaPlus />}
-            </Button2>
-          }
-        >
-          {ADD_LABEL}
-        </Tooltip>
-      )}
-
-      {"container" in props && "parentPositionId" in props && (
-        <Tooltip
-          asChild
-          triggerChildren={
-            <Button
-              onClick={handleClick}
-              variant="tertiary"
-              className={clsx("w-auto px-2", props.className)}
-              aria-label={ADD_LABEL}
-              iconOnly
-            >
-              {isOpen ? <AsciiSpinner /> : <FaPlus className="text-lg" />}
-            </Button>
-          }
-        >
-          {ADD_LABEL}
-        </Tooltip>
-      )}
-
-      {"position" in props && (
-        <Tooltip
-          asChild
-          triggerChildren={
-            <Button
-              onClick={handleClick}
-              variant="tertiary"
-              className={clsx("w-auto px-2", props.className)}
-              aria-label={EDIT_LABEL}
-              iconOnly
-            >
-              {isOpen ? <AsciiSpinner /> : <FaPen className="text-lg" />}
-            </Button>
-          }
-        >
-          {EDIT_LABEL}
-        </Tooltip>
-      )}
-
-      <Modal
-        isOpen={isOpen}
-        onRequestClose={handleRequestClose}
-        className="w-120"
-        heading={
-          <h2>Posten {"position" in props ? "bearbeiten" : "hinzufügen"}</h2>
+const getTrigger = (props: Props): ReactElement => {
+  if ("position" in props)
+    return (
+      <Tooltip
+        asChild
+        triggerChildren={
+          <Button
+            variant="tertiary"
+            className={clsx("w-auto px-2", props.className)}
+            aria-label={EDIT_LABEL}
+            iconOnly
+          >
+            <FaPen className="text-lg" />
+          </Button>
         }
       >
-        <form action={formAction}>
-          {"position" in props && props.position && (
-            <input type="hidden" name="positionId" value={props.position.id} />
-          )}
-          {"container" in props &&
-            Object.entries(eventContainerFormValues(props.container)).map(
-              ([name, value]) => (
-                <input key={name} type="hidden" name={name} value={value} />
-              ),
-            )}
-          {"parentPositionId" in props && props.parentPositionId && (
-            <input
-              type="hidden"
-              name="parentPositionId"
-              value={props.parentPositionId}
-            />
-          )}
+        {EDIT_LABEL}
+      </Tooltip>
+    );
 
-          <TextInput
-            label="Name"
-            autoFocus
-            name="name"
-            required
-            maxLength={MAXIMUM_POSITION_NAME_LENGTH}
-            defaultValue={("position" in props && props.position?.name) || ""}
-            id={nameInputId}
-            ref={nameInputRef}
-          />
+  if ("parentPositionId" in props)
+    return (
+      <Tooltip
+        asChild
+        triggerChildren={
+          <Button
+            variant="tertiary"
+            className={clsx("w-auto px-2", props.className)}
+            aria-label={ADD_LABEL}
+            iconOnly
+          >
+            <FaPlus className="text-lg" />
+          </Button>
+        }
+      >
+        {ADD_LABEL}
+      </Tooltip>
+    );
 
-          <Textarea
-            label="Beschreibung (optional)"
-            name="description"
-            maxLength={MAXIMUM_POSITION_DESCRIPTION_LENGTH}
-            defaultValue={
-              ("position" in props && props.position.description) || ""
-            }
-            id={descriptionInputId}
-            className="mt-4"
-          />
+  return (
+    <Tooltip
+      asChild
+      triggerChildren={
+        <Button2 className={clsx(props.className)} aria-label={ADD_LABEL}>
+          <span className="hidden md:inline">Hinzufügen</span>
+          <FaPlus />
+        </Button2>
+      }
+    >
+      {ADD_LABEL}
+    </Tooltip>
+  );
+};
 
-          <RequiredVariants
-            catalog={props.variantCatalog}
-            defaultValue={
-              "position" in props
-                ? props.position.requiredVariants.map(
-                    (requiredVariant) => requiredVariant.variantId,
-                  )
-                : undefined
-            }
-            className="mt-4"
-          />
+export const CreateOrUpdateEventPosition = (props: Props) => {
+  const position = "position" in props ? props.position : null;
+  const nameInputId = useId();
+  const descriptionInputId = useId();
 
-          <RequiredRoles
-            defaultRoleIds={
-              "position" in props
-                ? props.position.requiredRoles.map(({ roleId }) => roleId)
-                : undefined
+  return (
+    <DialogForm
+      trigger={getTrigger(props)}
+      heading={position ? "Posten bearbeiten" : "Posten hinzufügen"}
+      action={position ? updateEventPosition : createEventPosition}
+      hiddenFields={[
+        { name: "positionId", value: position?.id },
+        ...("container" in props
+          ? Object.entries(eventContainerFormValues(props.container)).map(
+              ([name, value]) => ({ name, value }),
+            )
+          : []),
+        {
+          name: "parentPositionId",
+          value: "parentPositionId" in props ? props.parentPositionId : null,
+        },
+      ]}
+      secondarySubmit={
+        position
+          ? undefined
+          : {
+              label: "Speichern und weiteren Posten erstellen",
+              name: "createAnother",
+              keepsDialogOpen: true,
             }
-            defaultMatch={
-              "position" in props ? props.position.requiredRoleMatch : undefined
-            }
-            className="mt-4"
-          />
+      }
+    >
+      <TextInput
+        label="Name"
+        autoFocus
+        name="name"
+        required
+        maxLength={MAXIMUM_POSITION_NAME_LENGTH}
+        defaultValue={position?.name ?? ""}
+        id={nameInputId}
+      />
 
-          <PositionFormatting
-            defaultFontSize={
-              "position" in props ? props.position.fontSize : undefined
-            }
-            defaultBackgroundColor={
-              "position" in props ? props.position.backgroundColor : undefined
-            }
-            defaultTextColor={
-              "position" in props ? props.position.textColor : undefined
-            }
-            defaultShowLiveStatus={
-              "position" in props ? props.position.showLiveStatus : true
-            }
-            className="mt-4"
-          />
+      <Textarea
+        label="Beschreibung (optional)"
+        name="description"
+        maxLength={MAXIMUM_POSITION_DESCRIPTION_LENGTH}
+        defaultValue={position?.description ?? ""}
+        id={descriptionInputId}
+        className="mt-4"
+      />
 
-          <div className="mt-8 flex flex-col gap-2">
-            <Button2 type="submit" disabled={isPending}>
-              {isPending ? <AsciiSpinner /> : <FaSave />}
-              Speichern
-            </Button2>
+      <RequiredVariants
+        catalog={props.variantCatalog}
+        defaultValue={position?.requiredVariants.map(
+          (requiredVariant) => requiredVariant.variantId,
+        )}
+        className="mt-4"
+      />
 
-            {"container" in props && (
-              <Button
-                type="submit"
-                disabled={isPending}
-                variant="tertiary"
-                name="createAnother"
-              >
-                {isPending ? <AsciiSpinner /> : <FaSave />}
-                Speichern und weiteren Posten erstellen
-              </Button>
-            )}
-          </div>
-        </form>
-      </Modal>
-    </>
+      <RequiredRoles
+        defaultRoleIds={position?.requiredRoles.map(({ roleId }) => roleId)}
+        defaultMatch={position?.requiredRoleMatch}
+        className="mt-4"
+      />
+
+      <PositionFormatting
+        defaultFontSize={position?.fontSize}
+        defaultBackgroundColor={position?.backgroundColor}
+        defaultTextColor={position?.textColor}
+        defaultShowLiveStatus={position?.showLiveStatus ?? true}
+        className="mt-4"
+      />
+    </DialogForm>
   );
 };
 

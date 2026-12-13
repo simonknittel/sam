@@ -1,9 +1,6 @@
-import { useAction } from "@/modules/actions/utils/useAction";
 import { Button2, Button2Variant } from "@/modules/common/components/Button2";
-import Modal from "@/modules/common/components/Modal";
-import { SubmitButton } from "@/modules/common/components/SubmitButton";
+import { DialogForm } from "@/modules/common/components/DialogForm";
 import clsx from "clsx";
-import { useState } from "react";
 import { FaCopy } from "react-icons/fa";
 import { copyLineupFromEvent } from "../actions/copyLineupFromEvent";
 import { EventSelectionInput } from "./EventSelectionInput";
@@ -16,42 +13,24 @@ interface Props {
 export const CopyLineupFromEventButton = ({
   className,
   targetEventId,
-}: Props) => {
-  const [isOpen, setIsOpen] = useState(false);
-  const { formAction } = useAction(copyLineupFromEvent, {
-    onSuccess: () => {
-      setIsOpen(false);
-    },
-  });
-
-  return (
-    <>
+}: Props) => (
+  <DialogForm
+    trigger={
       <Button2
         type="button"
-        onClick={() => setIsOpen(true)}
         title="Aufstellung aus einem anderen Event kopieren"
         variant={Button2Variant.Secondary}
         className={clsx(className)}
       >
         <FaCopy />
       </Button2>
-
-      {isOpen && (
-        <Modal
-          isOpen={true}
-          onRequestClose={() => setIsOpen(false)}
-          className="w-120"
-          heading={<h2>Aufstellung aus einem anderen Event kopieren</h2>}
-        >
-          <form action={formAction} className="flex flex-col gap-4">
-            <input type="hidden" name="targetEventId" value={targetEventId} />
-
-            <EventSelectionInput name="sourceEventId" autoFocus />
-
-            <SubmitButton className="self-end">Kopieren</SubmitButton>
-          </form>
-        </Modal>
-      )}
-    </>
-  );
-};
+    }
+    heading="Aufstellung aus einem anderen Event kopieren"
+    action={copyLineupFromEvent}
+    hiddenFields={[{ name: "targetEventId", value: targetEventId }]}
+    submitLabel="Kopieren"
+    submitIcon={<FaCopy />}
+  >
+    <EventSelectionInput name="sourceEventId" autoFocus />
+  </DialogForm>
+);

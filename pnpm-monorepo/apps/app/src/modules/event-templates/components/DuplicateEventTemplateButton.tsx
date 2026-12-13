@@ -1,12 +1,9 @@
 "use client";
 
-import { useAction } from "@/modules/actions/utils/useAction";
 import { Button2, Button2Variant } from "@/modules/common/components/Button2";
+import { DialogForm } from "@/modules/common/components/DialogForm";
 import { TextInput } from "@/modules/common/components/form/TextInput";
-import Modal from "@/modules/common/components/Modal";
-import { SubmitButton } from "@/modules/common/components/SubmitButton";
-import { useState } from "react";
-import { FaRegCopy, FaSave } from "react-icons/fa";
+import { FaRegCopy } from "react-icons/fa";
 import { duplicateEventTemplate } from "../actions/duplicateEventTemplate";
 import { EVENT_TEMPLATE_NAME_MAX_LENGTH } from "../utils/eventTemplateConstraints";
 
@@ -20,17 +17,11 @@ export const DuplicateEventTemplateButton = ({
   templateId,
   name,
   withLabel,
-}: Props) => {
-  const [isOpen, setIsOpen] = useState(false);
-
-  return (
-    <>
-      {withLabel ? (
-        <Button2
-          type="button"
-          variant={Button2Variant.Secondary}
-          onClick={() => setIsOpen(true)}
-        >
+}: Props) => (
+  <DialogForm
+    trigger={
+      withLabel ? (
+        <Button2 type="button" variant={Button2Variant.Secondary}>
           <FaRegCopy />
           Duplizieren
         </Button2>
@@ -39,65 +30,27 @@ export const DuplicateEventTemplateButton = ({
           type="button"
           variant={Button2Variant.IconOnly}
           tooltip="Duplizieren"
-          onClick={() => setIsOpen(true)}
         >
           <FaRegCopy />
         </Button2>
-      )}
+      )
+    }
+    heading="Vorlage duplizieren"
+    action={duplicateEventTemplate}
+    hiddenFields={[{ name: "sourceTemplateId", value: templateId }]}
+    submitLabel="Duplizieren"
+  >
+    <p className="mb-4 text-sm text-neutral-400">
+      {`Die Kopie übernimmt Beschreibung, Titelbild, Sichtbarkeit, Teilnahme- und Discord-Einstellungen, Aufstellung und Briefing von „${name}“, aber keine Freigaben. Sie gehört dir und ist damit zunächst nur für dich sichtbar.`}
+    </p>
 
-      {isOpen && (
-        <Modal
-          isOpen={true}
-          onRequestClose={() => setIsOpen(false)}
-          className="w-120"
-          heading={<h2>Vorlage duplizieren</h2>}
-        >
-          <DuplicateEventTemplateForm
-            templateId={templateId}
-            name={name}
-            onSuccess={() => setIsOpen(false)}
-          />
-        </Modal>
-      )}
-    </>
-  );
-};
-
-interface FormProps {
-  readonly templateId: string;
-  readonly name: string;
-  readonly onSuccess: () => void;
-}
-
-const DuplicateEventTemplateForm = ({
-  templateId,
-  name,
-  onSuccess,
-}: FormProps) => {
-  const { formAction } = useAction(duplicateEventTemplate, {
-    onSuccess,
-  });
-
-  return (
-    <form action={formAction}>
-      <input type="hidden" name="sourceTemplateId" value={templateId} />
-
-      <p className="mb-4 text-sm text-neutral-400">
-        {`Die Kopie übernimmt Beschreibung, Titelbild, Sichtbarkeit, Teilnahme- und Discord-Einstellungen, Aufstellung und Briefing von „${name}“, aber keine Freigaben. Sie gehört dir und ist damit zunächst nur für dich sichtbar.`}
-      </p>
-
-      <TextInput
-        name="name"
-        label="Name"
-        defaultValue={`${name} (Kopie)`}
-        maxLength={EVENT_TEMPLATE_NAME_MAX_LENGTH}
-        required
-        autoFocus
-      />
-
-      <div className="mt-8 flex justify-end">
-        <SubmitButton icon={<FaSave />}>Duplizieren</SubmitButton>
-      </div>
-    </form>
-  );
-};
+    <TextInput
+      name="name"
+      label="Name"
+      defaultValue={`${name} (Kopie)`}
+      maxLength={EVENT_TEMPLATE_NAME_MAX_LENGTH}
+      required
+      autoFocus
+    />
+  </DialogForm>
+);
