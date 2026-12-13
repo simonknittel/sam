@@ -31,7 +31,11 @@ interface Props {
   readonly searchParams: Promise<SearchParams>;
 }
 
-export const OverviewTab = async ({ className, event, searchParams }: Props) => {
+export const OverviewTab = async ({
+  className,
+  event,
+  searchParams,
+}: Props) => {
   const authentication = await requireAuthenticationPage();
   const showFleetSummary = await authentication.authorize("orgFleet", "read");
   const showCoverUpload =

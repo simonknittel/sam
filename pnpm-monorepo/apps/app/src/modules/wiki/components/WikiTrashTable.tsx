@@ -14,7 +14,7 @@ import {
   type WikiSharedContext,
   type WikiSharedContextPage,
 } from "../queries/getWikiContext";
-import { WikiTrashSort, wikiTrashFilters } from "../utils/wikiTrashFilters";
+import { wikiTrashFilters, WikiTrashSort } from "../utils/wikiTrashFilters";
 import { WikiPageIcon } from "./WikiPageIcon";
 import { WikiTrashActions } from "./WikiTrashActions";
 

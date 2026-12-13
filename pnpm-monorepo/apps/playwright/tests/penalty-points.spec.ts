@@ -198,11 +198,7 @@ test("the status filter separates the active entries from the expired ones", asy
   await expect(openRow).toBeVisible();
   await expect(expiredRow).toHaveCount(0);
 
-  await clickUntilUrl(
-    page,
-    toggleLabel(page, "Abgelaufen"),
-    /status=inactive/,
-  );
+  await clickUntilUrl(page, toggleLabel(page, "Abgelaufen"), /status=inactive/);
   await expect(expiredRow).toBeVisible();
   await expect(openRow).toHaveCount(0);
 });

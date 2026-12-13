@@ -78,11 +78,7 @@ export const UploadsTable = async ({ className, searchParams }: Props) => {
   );
 
   const hasActiveFilters = Boolean(
-    usage.length > 0 ||
-    createdById.length > 0 ||
-    from ||
-    to ||
-    query,
+    usage.length > 0 || createdById.length > 0 || from || to || query,
   );
 
   return (

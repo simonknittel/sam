@@ -16,12 +16,12 @@ import {
   getWikiPageReports,
   type WikiPageReportRow,
 } from "../queries/getWikiPageReports";
+import { getWikiPageRouteHref } from "../utils/wikiPageHref";
 import {
+  wikiReportFilters,
   WikiReportSort,
   WikiReportStatus,
-  wikiReportFilters,
 } from "../utils/wikiReportFilters";
-import { getWikiPageRouteHref } from "../utils/wikiPageHref";
 import { WikiPageIcon } from "./WikiPageIcon";
 
 const COLUMNS = "minmax(200px,1fr) 200px 160px 160px 140px 110px";

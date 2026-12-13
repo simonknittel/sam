@@ -94,25 +94,24 @@ const matchesStatus = (
 const getInvitedAt = (invitation: EventInvitationRow) => invitation.createdAt;
 const getHandle = ({ citizen }: EventInvitationRow) => citizen.handle;
 
-const COMPARATORS: SortComparators<EventInvitationRow, InvitationsTableSort> =
-  {
-    [InvitationsTableSort.InvitedAtDescending]: compareBy(
-      getInvitedAt,
-      SortOrder.Descending,
-    ),
-    [InvitationsTableSort.InvitedAtAscending]: compareBy(
-      getInvitedAt,
-      SortOrder.Ascending,
-    ),
-    [InvitationsTableSort.CitizenAscending]: compareBy(
-      getHandle,
-      SortOrder.Ascending,
-    ),
-    [InvitationsTableSort.CitizenDescending]: compareBy(
-      getHandle,
-      SortOrder.Descending,
-    ),
-  };
+const COMPARATORS: SortComparators<EventInvitationRow, InvitationsTableSort> = {
+  [InvitationsTableSort.InvitedAtDescending]: compareBy(
+    getInvitedAt,
+    SortOrder.Descending,
+  ),
+  [InvitationsTableSort.InvitedAtAscending]: compareBy(
+    getInvitedAt,
+    SortOrder.Ascending,
+  ),
+  [InvitationsTableSort.CitizenAscending]: compareBy(
+    getHandle,
+    SortOrder.Ascending,
+  ),
+  [InvitationsTableSort.CitizenDescending]: compareBy(
+    getHandle,
+    SortOrder.Descending,
+  ),
+};
 
 interface Props {
   readonly className?: string;
@@ -130,11 +129,7 @@ export const EventInvitationsTableTile = async ({
   searchParams,
 }: Props) => {
   const [
-    {
-      invitation_status: status,
-      invitation_role: role,
-      invitation_sort: sort,
-    },
+    { invitation_status: status, invitation_role: role, invitation_sort: sort },
     visibleRoles,
   ] = await Promise.all([
     invitationListFilters.load(searchParams),

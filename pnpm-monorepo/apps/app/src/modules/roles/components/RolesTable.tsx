@@ -11,18 +11,15 @@ import {
   SortOrder,
   type SortComparators,
 } from "@/modules/common/utils/searchAndSortList";
-import type {
-  ManagedRoleTag,
-  RoleTableRow,
-} from "@sam-monorepo/application";
+import type { ManagedRoleTag, RoleTableRow } from "@sam-monorepo/application";
 import clsx from "clsx";
 import { type SearchParams } from "nuqs/server";
 import { getRolesForTable } from "../queries/getRoles";
 import { getManagedRoleTags } from "../queries/getRoleTags";
 import {
   RoleListFilter,
-  RoleListSort,
   roleListFilters,
+  RoleListSort,
 } from "../utils/roleListFilters";
 import { RoleTagBadge } from "./tags/RoleTagBadge";
 

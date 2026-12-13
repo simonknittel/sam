@@ -2,9 +2,9 @@ import {
   TableTile,
   type TableColumn,
 } from "@/modules/common/components/TableTile";
+import { searchAndSortList } from "@/modules/common/utils/searchAndSortList";
 import { getRoles } from "@/modules/roles/queries/getRoles";
 import { getManagedRoleTags } from "@/modules/roles/queries/getRoleTags";
-import { searchAndSortList } from "@/modules/common/utils/searchAndSortList";
 import { type SearchParams } from "nuqs/server";
 import { roleTagListFilters } from "../../utils/roleListFilters";
 import { CreateRoleTagButton } from "./CreateRoleTagButton";

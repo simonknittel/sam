@@ -15,10 +15,7 @@ import type { SilcBalanceRow } from "@sam-monorepo/application";
 import clsx from "clsx";
 import { type SearchParams } from "nuqs/server";
 import { getSilcBalanceOfAllCitizens } from "../queries/getSilcBalanceOfAllCitizens";
-import {
-  SilcBalanceSort,
-  silcBalanceFilters,
-} from "../utils/silcListFilters";
+import { silcBalanceFilters, SilcBalanceSort } from "../utils/silcListFilters";
 import { CreateOrUpdateSilcTransaction } from "./CreateOrUpdateSilcTransaction";
 
 const COLUMNS: TableColumn[] = [

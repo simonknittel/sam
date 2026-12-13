@@ -11,8 +11,7 @@ import type {
 
 interface Props {
   readonly fields:
-    | typeof shipListFilters.fields
-    | typeof orgFleetFilters.fields;
+    typeof shipListFilters.fields | typeof orgFleetFilters.fields;
   readonly variantTags: readonly VariantTagBadgeItem[];
   readonly manufacturers: Manufacturer[];
 }

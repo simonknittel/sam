@@ -15,7 +15,8 @@ interface Props {
 
 export const PenaltyEntries = async ({ className, searchParams }: Props) => {
   const authentication = await requireAuthenticationPage();
-  const { status, cursor, direction } = await penaltyEntryListFilters.load(searchParams);
+  const { status, cursor, direction } =
+    await penaltyEntryListFilters.load(searchParams);
 
   const { entries, nextCursor, prevCursor } = await getPenaltyEntriesPaginated(
     status,

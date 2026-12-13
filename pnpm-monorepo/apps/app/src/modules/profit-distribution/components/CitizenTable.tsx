@@ -184,7 +184,10 @@ interface PayoutStateLabelProps {
   readonly acceptedAt: Date | null;
 }
 
-const PayoutStateLabel = ({ payoutState, acceptedAt }: PayoutStateLabelProps) => {
+const PayoutStateLabel = ({
+  payoutState,
+  acceptedAt,
+}: PayoutStateLabelProps) => {
   switch (payoutState) {
     case PayoutState.NotParticipating:
       return <span>-</span>;

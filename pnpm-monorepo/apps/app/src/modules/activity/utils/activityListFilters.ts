@@ -1,10 +1,10 @@
+import { getDateRangeFilter } from "@/modules/common/utils/getDateRangeFilter";
 import {
   dateRangeFilter,
   defineListFilters,
   multiChoiceFilter,
   type DateRangeValue,
 } from "@/modules/common/utils/listFilters";
-import { getDateRangeFilter } from "@/modules/common/utils/getDateRangeFilter";
 
 /** The type choices and the actors differ for each list of activity */
 export const activityListFilters = defineListFilters(

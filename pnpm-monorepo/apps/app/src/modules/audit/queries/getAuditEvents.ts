@@ -17,10 +17,7 @@ import {
   type AuditEventDataByType,
 } from "@sam-monorepo/domain";
 import { cache } from "react";
-import {
-  SystemLogOrigin,
-  SystemLogVolume,
-} from "../utils/systemLogFilters";
+import { SystemLogOrigin, SystemLogVolume } from "../utils/systemLogFilters";
 
 const AUDIT_EVENTS_PAGE_SIZE = 50;
 

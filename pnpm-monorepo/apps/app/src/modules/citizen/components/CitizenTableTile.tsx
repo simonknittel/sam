@@ -4,8 +4,8 @@ import {
   throwApplicationErrorForPage,
 } from "@/modules/application";
 import {
-  CitizenTableSort,
   citizenListFilters,
+  CitizenTableSort,
 } from "@/modules/citizen/utils/citizenListFilters";
 import {
   TableTile,

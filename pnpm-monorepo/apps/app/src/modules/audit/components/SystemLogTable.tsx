@@ -26,8 +26,16 @@ interface Props {
 }
 
 export const SystemLogTable = async ({ className, searchParams }: Props) => {
-  const { type, createdById, cursor, direction, volume, origin, access, period } =
-    await systemLogFilters.load(searchParams);
+  const {
+    type,
+    createdById,
+    cursor,
+    direction,
+    volume,
+    origin,
+    access,
+    period,
+  } = await systemLogFilters.load(searchParams);
   const { from, to } = period;
 
   const { events, nextCursor, prevCursor } = await getAuditEvents(
