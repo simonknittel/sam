@@ -214,11 +214,9 @@ const welcomeCitizen = async (
     });
     if (count !== 1) return;
 
-    const isTriggered = await triggerNotificationsAfterSave(
-      getApplicationContext(),
-      [{ type: NotificationKind.Welcome, payload: { citizenId } }],
-    );
-    if (!isTriggered) return;
+    await triggerNotificationsAfterSave(getApplicationContext(), [
+      { type: NotificationKind.Welcome, payload: { citizenId } },
+    ]);
 
     await getApplicationContext().audit.create([
       {
