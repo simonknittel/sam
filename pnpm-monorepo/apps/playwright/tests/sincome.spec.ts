@@ -10,6 +10,7 @@ import {
   dateParam,
   FORBIDDEN_TEXT,
   modal,
+  pickFilterOption,
   SAVED_TEXT,
   toggleLabel,
   waitForAppShellHydration,
@@ -431,6 +432,73 @@ test("the payout checkboxes keep the focus while their saves refresh the table",
       [firstCitizen.entity.id]: true,
       [secondCitizen.entity.id]: true,
     });
+});
+
+test("the sort in the sidebar orders the participants by status and by a checkbox", async ({
+  page,
+  prisma,
+  signIn,
+}) => {
+  const manager = await createCitizen(prisma, {
+    handle: "sincome-verwalter",
+    permissionStrings: MANAGER_PERMISSIONS,
+  });
+  const alpha = await createCitizen(prisma, { handle: "sincome-alpha" });
+  const bravo = await createCitizen(prisma, { handle: "sincome-bravo" });
+  const charlie = await createCitizen(prisma, { handle: "sincome-charlie" });
+
+  const now = Date.now();
+  const cycle = await prisma.profitDistributionCycle.create({
+    data: {
+      title: "Sortierzyklus",
+      createdById: manager.entity.id,
+      collectionEndsAt: new Date(now - 2 * ONE_DAY_MS),
+      collectionEndedAt: new Date(now - 2 * ONE_DAY_MS),
+      payoutStartedAt: new Date(now - ONE_DAY_MS),
+      payoutEndsAt: new Date(now + 7 * ONE_DAY_MS),
+      auecProfit: BigInt(1_000_000),
+      participants: {
+        create: [
+          /** Auszahlung ausstehend */
+          {
+            citizenId: alpha.entity.id,
+            silcBalanceSnapshot: 10,
+            acceptedAt: new Date(now),
+          },
+          /** Ausgezahlt */
+          {
+            citizenId: bravo.entity.id,
+            silcBalanceSnapshot: 30,
+            acceptedAt: new Date(now),
+            disbursedAt: new Date(now),
+          },
+          /** Zustimmung ausstehend */
+          { citizenId: charlie.entity.id, silcBalanceSnapshot: 20 },
+        ],
+      },
+    },
+  });
+
+  await signIn(manager.user);
+  await page.goto(`/app/sincome/${cycle.id}/management`);
+
+  const participantRows = page
+    .getByRole("row")
+    .filter({ has: page.getByRole("checkbox") });
+
+  await expect(participantRows).toHaveText([/alpha/, /bravo/, /charlie/]);
+
+  await pickFilterOption(page, "Sortierung", "Status ↑");
+  await expect(page).toHaveURL(/sort=status-asc/);
+  await expect(participantRows).toHaveText([/charlie/, /alpha/, /bravo/]);
+
+  await pickFilterOption(page, "Sortierung", "Ausgezahlt ↓");
+  await expect(page).toHaveURL(/sort=disbursed-desc/);
+  await expect(participantRows).toHaveText([/bravo/, /alpha/, /charlie/]);
+
+  await pickFilterOption(page, "Sortierung", "Zugestimmt ↑");
+  await expect(page).toHaveURL(/sort=accepted-asc/);
+  await expect(participantRows).toHaveText([/charlie/, /alpha/, /bravo/]);
 });
 
 test("a participant of a cycle in the payout phase gets no data of the other participants", async ({

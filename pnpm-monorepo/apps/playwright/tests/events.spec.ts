@@ -1,8 +1,10 @@
 import { VariantStatus } from "@sam-monorepo/database/client";
 import {
+  assignRole,
   createCitizen,
   createEvent,
   createParticipant,
+  createRole,
   createVariant,
   EventSource,
   LINEUP_PERMISSIONS,
@@ -12,6 +14,7 @@ import {
   clickUntilVisible,
   hoverUntilVisible,
   openPositionCitizenModal,
+  pickFilterOption,
   positionCitizenChoice,
   SAVED_TEXT,
 } from "../fixtures/interactions";
@@ -84,6 +87,68 @@ test("the fleet tab counts the flight-ready ships of app sign-ups and of unmatch
   await expect(
     page.getByRole("row").filter({ hasText: "Carrack" }),
   ).toHaveCount(0);
+});
+
+test("the sort in the sidebar orders the role summary of the overview", async ({
+  page,
+  prisma,
+  signIn,
+}) => {
+  const organizer = await createCitizen(prisma, { handle: "organisator" });
+  const viewer = await createCitizen(prisma, {
+    handle: "uebersicht-gast",
+    permissionStrings: ["event;read", "otherRole;read;roleId=*"],
+  });
+  const medic = await createRole(prisma, { name: "Arzt" });
+  const pilot = await createRole(prisma, { name: "Pilot" });
+  const gunner = await createRole(prisma, { name: "Schütze" });
+
+  const event = await createEvent(prisma, {
+    name: "Rollenübung",
+    discordCreatorId: organizer.entity.discordId!,
+    startTime: new Date(Date.now() + ONE_DAY_MS),
+  });
+  /** Arzt once, Pilot twice, Schütze three times */
+  for (const [handle, roles] of [
+    ["teilnehmer-1", [medic, pilot, gunner]],
+    ["teilnehmer-2", [pilot, gunner]],
+    ["teilnehmer-3", [gunner]],
+  ] as const) {
+    const participant = await createCitizen(prisma, { handle });
+    for (const role of roles)
+      await assignRole(prisma, participant.entity, role);
+    await createParticipant(prisma, {
+      eventId: event.id,
+      citizen: participant,
+      source: EventSource.APP,
+    });
+  }
+
+  await signIn(viewer.user);
+  await page.goto(`/app/events/${event.id}`);
+
+  const summaryRows = page
+    .getByRole("region", { name: "Rollen/Zertifikate der Teilnehmer" })
+    .getByRole("row");
+
+  await expect(page.getByRole("combobox", { name: "Sortierung" })).toHaveValue(
+    "Name A - Z",
+  );
+  await expect(summaryRows).toHaveText([
+    /Anzahl/,
+    /Arzt\s*1/,
+    /Pilot\s*2/,
+    /Schütze\s*3/,
+  ]);
+
+  await pickFilterOption(page, "Sortierung", "Anzahl ↓");
+  await expect(page).toHaveURL(/sort=count-desc/);
+  await expect(summaryRows).toHaveText([
+    /Anzahl/,
+    /Schütze\s*3/,
+    /Pilot\s*2/,
+    /Arzt\s*1/,
+  ]);
 });
 
 test("a position application travels from the participant to the manager's assignment, and the manager removes the citizen again", async ({
