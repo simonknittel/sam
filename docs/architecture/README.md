@@ -188,7 +188,7 @@ The names of Clean Architecture and their locations in the code:
 
 ## How to add a setting
 
-The table `Setting` holds the settings of all scopes. The registry ([`settingRegistry.ts`](../pnpm-monorepo/packages/domain/src/settings/settingRegistry.ts)) describes each key. A row exists only for a value that is not the default: a save of the default removes the row. Each change writes one audit event `SETTING_UPDATED`. A new key needs no migration.
+The table `Setting` holds the settings of all scopes. The registry ([`settingRegistry.ts`](../../pnpm-monorepo/packages/domain/src/settings/settingRegistry.ts)) describes each key. A row exists only for a value that is not the default: a save of the default removes the row. Each change writes one audit event `SETTING_UPDATED`. A new key needs no migration.
 
 1. Select the key: lowercase snake_case segments with dots, the app first (`silc.auec_conversion_rate`). A family has one key for each member (`notifications.web_push.<type>`). The member is the last segment, with an underscore instead of a dash. The rows and the audit events store the key, thus a key must never change.
 2. Add the key to `SettingKey` and its entry to `SETTINGS`, or the family to `SettingFamily` and its entry to `SETTING_FAMILIES`: the scope, the app (`AppId`), the Zod schema, the default, the permission, and `references` for ids that must name existing rows. An array schema needs a `max`. The save validates each value with the schema. A read gives the default for a stored value that the schema refuses, thus a changed schema must accept the stored values.
