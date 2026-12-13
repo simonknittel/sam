@@ -5,18 +5,15 @@ import {
   createTestApplicationContext,
 } from "../../test/applicationContext.js";
 import { truncateAllTables } from "../../test/database.js";
-import {
-  countOpenDecisions,
-  listOpenDecisions,
-} from "../../test/openDecisions.js";
 import { resolveWikiPageReport } from "../wiki/resolveWikiPageReport.js";
 import { OpenDecisionKind } from "./openDecision.js";
+import { countOpenDecisions } from "./openDecisionSources.js";
 
 beforeEach(async () => {
   await truncateAllTables();
 });
 
-test("a wiki manager sees the open reports per page until they are resolved", async () => {
+test("a wiki manager sees the open reports until they are resolved", async () => {
   const [manager, page] = await Promise.all([
     prisma.citizen.create({ data: { handle: "manager" } }),
     prisma.wikiPage.create({ data: { title: "Seite", slug: "seite" } }),
@@ -38,13 +35,6 @@ test("a wiki manager sees the open reports per page until they are resolved", as
   const kind = OpenDecisionKind.WikiReport;
 
   expect(await countOpenDecisions(context, managerActor, kind)).toBe(2);
-  expect(await listOpenDecisions(context, managerActor, kind)).toEqual([
-    expect.objectContaining({
-      subjectId: page.id,
-      subjectName: "Seite",
-      count: 2,
-    }),
-  ]);
 
   const readerActor = createTestActor({
     userId: "reader-user",
@@ -52,7 +42,6 @@ test("a wiki manager sees the open reports per page until they are resolved", as
     permissionStrings: ["wiki;read"],
   });
   expect(await countOpenDecisions(context, readerActor, kind)).toBe(0);
-  expect(await listOpenDecisions(context, readerActor, kind)).toEqual([]);
 
   for (const report of reports)
     await resolveWikiPageReport(context, managerActor, {
@@ -61,5 +50,4 @@ test("a wiki manager sees the open reports per page until they are resolved", as
     });
 
   expect(await countOpenDecisions(context, managerActor, kind)).toBe(0);
-  expect(await listOpenDecisions(context, managerActor, kind)).toEqual([]);
 });

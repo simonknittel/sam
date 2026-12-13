@@ -138,14 +138,10 @@ interface ReadMarkerBadgeSource {
   readonly subject: ReadMarkerSubject;
 }
 
-/** The open decisions add to the dot of the app and show on the dashboard */
 interface OpenDecisionBadgeSource {
   readonly type: BadgeSourceType.OpenDecision;
+  /** The open decisions of the kind add to the dot of the app */
   readonly kind: OpenDecisionKind;
-  /** The text below the name of the subject, for example "2 offene Meldungen" */
-  readonly describe: (count: number) => string;
-  /** The page with the control of the decision */
-  readonly href: (subjectId: string) => string;
 }
 
 export type BadgeSource = ReadMarkerBadgeSource | OpenDecisionBadgeSource;
@@ -288,14 +284,5 @@ export type CreateFormEntry = Omit<CreateFormDefinition, "access">;
 /** A page of an external app in the menu "Neu" */
 export interface CreateLinkEntry {
   readonly label: string;
-  readonly href: string;
-}
-
-/** A subject with open decisions of the viewer, for the dashboard */
-export interface OpenDecisionEntry {
-  readonly key: string;
-  readonly appName: string;
-  readonly subjectName: string;
-  readonly description: string;
   readonly href: string;
 }

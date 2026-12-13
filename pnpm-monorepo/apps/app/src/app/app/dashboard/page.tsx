@@ -6,7 +6,6 @@ import { SuspenseWithErrorBoundaryTile } from "@/modules/common/components/Suspe
 import { ErrorBoundary } from "@/modules/common/components/SuspenseWithErrorBoundaryTile/ErrorBoundary";
 import { DashboardFooter } from "@/modules/dashboard/components/DashboardFooter";
 import { DashboardGreetingBanner } from "@/modules/dashboard/components/DashboardGreetingBanner";
-import { OpenDecisionsTile } from "@/modules/dashboard/components/OpenDecisionsTile";
 import { SeasonalSpynetSearchTileSlot } from "@/modules/seasonal-events/components/SeasonalSpynetSearchTileSlot";
 import { SpynetSearchTile } from "@/modules/spynet/components/SpynetSearchTile/SpynetSearchTile";
 import { TasksDashboardTile } from "@/modules/tasks/components/DashboardTile";
@@ -48,13 +47,6 @@ export default async function Page() {
         </div>
 
         <div className="flex w-100 flex-none flex-col gap-6">
-          {/* Without a placeholder: most of the time the tile is empty */}
-          <ErrorBoundary>
-            <Suspense fallback={null}>
-              <OpenDecisionsTile />
-            </Suspense>
-          </ErrorBoundary>
-
           {canTaskRead && (
             <>
               <TasksDashboardTile />

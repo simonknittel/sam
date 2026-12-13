@@ -3,12 +3,7 @@ import type { ApplicationContext } from "../context.js";
 import { withSpan } from "../withSpan.js";
 import { EVENT_APPLICATION_DECISIONS } from "./eventApplicationDecisions.js";
 import { LINEUP_APPLICATION_DECISIONS } from "./lineupApplicationDecisions.js";
-import {
-  NO_OPEN_DECISIONS,
-  OpenDecisionKind,
-  type OpenDecisions,
-  type OpenDecisionSource,
-} from "./openDecision.js";
+import { OpenDecisionKind, type OpenDecisionSource } from "./openDecision.js";
 import { WIKI_REPORT_DECISIONS } from "./wikiReportDecisions.js";
 
 /**
@@ -23,16 +18,16 @@ const OPEN_DECISION_SOURCES: Readonly<
   [OpenDecisionKind.WikiReport]: WIKI_REPORT_DECISIONS,
 };
 
-export const loadOpenDecisions = (
+export const countOpenDecisions = (
   context: ApplicationContext,
   actor: Actor,
   kind: OpenDecisionKind,
-): Promise<OpenDecisions> =>
-  withSpan(context, "loadOpenDecisions", async (span) => {
+): Promise<number> =>
+  withSpan(context, "countOpenDecisions", async (span) => {
     span.setAttribute("open_decision.kind", kind);
 
     const source = OPEN_DECISION_SOURCES[kind];
-    if (!source.mayRead(actor)) return NO_OPEN_DECISIONS;
+    if (!source.mayRead(actor)) return 0;
 
-    return source.load(context, actor);
+    return source.count(context, actor);
   });

@@ -77,7 +77,7 @@ import {
   CreateTaskForm,
   CreateWikiPageGlobalForm,
 } from "./createFormComponents";
-import { getOpenDecisions } from "./queries/getOpenDecisions";
+import { getOpenDecisionCount } from "./queries/getOpenDecisionCount";
 import {
   AppTag,
   BadgeSourceType,
@@ -90,10 +90,6 @@ import {
 } from "./types";
 
 const hasCitizen = (actor: Actor) => actor.citizen !== null;
-
-/** For example "1 offene Meldung" or "3 offene Meldungen" */
-const formatCount = (count: number, singular: string, plural: string) =>
-  `${count} ${count === 1 ? singular : plural}`;
 
 /**
  * The aUEC Wallet and the Log Analyzer are consumer apps of the Remote
@@ -352,19 +348,10 @@ export const INTEGRATED_APPS: IntegratedApps = {
       {
         type: BadgeSourceType.OpenDecision,
         kind: OpenDecisionKind.EventApplication,
-        describe: (count) =>
-          formatCount(
-            count,
-            "offene Teilnahmeanfrage",
-            "offene Teilnahmeanfragen",
-          ),
-        href: (eventId) => `/app/events/${eventId}/participants`,
       },
       {
         type: BadgeSourceType.OpenDecision,
         kind: OpenDecisionKind.LineupPositionApplication,
-        describe: (count) => `${count} Posten mit Interessenten`,
-        href: (eventId) => `/app/events/${eventId}/lineup`,
       },
     ],
   },
@@ -956,8 +943,7 @@ export const INTEGRATED_APPS: IntegratedApps = {
         title: "Meldungen",
         url: "/app/wiki/reports",
         access: WIKI_MANAGE_ACCESS,
-        count: async () =>
-          (await getOpenDecisions(OpenDecisionKind.WikiReport)).count,
+        count: () => getOpenDecisionCount(OpenDecisionKind.WikiReport),
       },
       {
         title: "Einstellungen",
@@ -979,9 +965,6 @@ export const INTEGRATED_APPS: IntegratedApps = {
       {
         type: BadgeSourceType.OpenDecision,
         kind: OpenDecisionKind.WikiReport,
-        describe: (count) =>
-          formatCount(count, "offene Meldung", "offene Meldungen"),
-        href: () => "/app/wiki/reports",
       },
     ],
   },

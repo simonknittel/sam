@@ -1,10 +1,8 @@
 import type { Page } from "@/modules/common/components/layouts/DefaultLayout/Navigation";
 import {
-  OPEN_DECISION_GROUP_LIMIT,
   satisfiesAnyPermissionString,
   type Actor,
   type OpenDecisionKind,
-  type OpenDecisions,
 } from "@sam-monorepo/application";
 import { APP_NAMES, type ReadMarkerSubject } from "@sam-monorepo/domain";
 import { EXTERNAL_APPS, INTEGRATED_APPS } from "./INTEGRATED_APPS";
@@ -20,7 +18,6 @@ import {
   type CreateLinkEntry,
   type ExternalAppDefinition,
   type IntegratedAppDefinition,
-  type OpenDecisionEntry,
 } from "./types";
 
 /**
@@ -248,10 +245,8 @@ export const resolveCreateEntries = async (
   return { forms, links };
 };
 
-/** The open decisions of a kind for the actor of the request */
-export type LoadOpenDecisions = (
-  kind: OpenDecisionKind,
-) => Promise<OpenDecisions>;
+/** The number of the open decisions of a kind for the actor of the request */
+export type CountOpenDecisions = (kind: OpenDecisionKind) => Promise<number>;
 
 /**
  * The sum of the badge sources of each app, by the slug of the app. An app
@@ -259,7 +254,7 @@ export type LoadOpenDecisions = (
  */
 export const resolveAppDotBadgeCounts = async (
   newItemCounts: Readonly<Record<ReadMarkerSubject, number>>,
-  loadOpenDecisions: LoadOpenDecisions,
+  countOpenDecisions: CountOpenDecisions,
 ): Promise<Record<string, number>> => {
   const countBadgeSource = async (source: BadgeSource) => {
     switch (source.type) {
@@ -267,7 +262,7 @@ export const resolveAppDotBadgeCounts = async (
         return newItemCounts[source.subject];
 
       case BadgeSourceType.OpenDecision:
-        return (await loadOpenDecisions(source.kind)).count;
+        return countOpenDecisions(source.kind);
 
       default:
         throw new Error(`Unknown badge source type: ${source satisfies never}`);
@@ -282,37 +277,4 @@ export const resolveAppDotBadgeCounts = async (
   );
 
   return Object.fromEntries(countsByApp.filter(([, count]) => count > 0));
-};
-
-/** The subjects with open decisions of the actor, the oldest first */
-export const resolveOpenDecisionEntries = async (
-  loadOpenDecisions: LoadOpenDecisions,
-): Promise<OpenDecisionEntry[]> => {
-  const entriesBySource = await Promise.all(
-    Object.values(INTEGRATED_APPS).flatMap((app) =>
-      app.badgeSources.map(async (source) => {
-        if (source.type !== BadgeSourceType.OpenDecision) return [];
-
-        const groups = await (await loadOpenDecisions(source.kind)).list();
-        return groups.map((group) => ({
-          oldestAt: group.oldestAt,
-          entry: {
-            key: `${source.kind}:${group.subjectId}`,
-            appName: APP_NAMES[app.id],
-            subjectName: group.subjectName,
-            description: source.describe(group.count),
-            href: source.href(group.subjectId),
-          } satisfies OpenDecisionEntry,
-        }));
-      }),
-    ),
-  );
-
-  return entriesBySource
-    .flat()
-    .toSorted(
-      (first, second) => first.oldestAt.getTime() - second.oldestAt.getTime(),
-    )
-    .slice(0, OPEN_DECISION_GROUP_LIMIT)
-    .map(({ entry }) => entry);
 };

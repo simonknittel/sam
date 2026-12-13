@@ -28,20 +28,10 @@ const eventsAppDot = (page: Page) =>
     .first()
     .locator("[data-unread-dot]");
 
-const openDecisionsTile = (page: Page) =>
-  sectionByHeading(page, "Wartet auf dich");
-
-/** The Spynet section is outside of the streamed tiles of the dashboard */
-const gotoDashboard = async (page: Page) => {
-  await page.goto("/app/dashboard");
-  await expect(page.getByRole("heading", { name: "Spynet" })).toBeVisible();
-};
-
-test("an open participation request waits on the dashboard and on the dot of Events until the manager approves it", async ({
+test("an open participation request raises the dot of Events until the manager approves it", async ({
   page,
   prisma,
   signIn,
-  switchUser,
 }) => {
   const manager = await createCitizen(prisma, {
     handle: "warte-manager",
@@ -64,26 +54,14 @@ test("an open participation request waits on the dashboard and on the dot of Eve
     data: { eventId: event.id, citizenId: applicant.entity.id },
   });
 
-  // The applicant cannot decide about the own request
-  await signIn(applicant.user);
-  await gotoDashboard(page);
-  await expect(openDecisionsTile(page)).toHaveCount(0);
-
-  await switchUser(manager.user);
-  await gotoDashboard(page);
-  const tile = openDecisionsTile(page);
-  const eventLink = tile.getByRole("link", {
-    name: "Operation Warteschlange",
-  });
-  await expect(eventLink).toBeVisible();
-  await expect(tile).toContainText("Events · 1 offene Teilnahmeanfrage");
+  // The manager created the event, thus only the request raises the dot
+  await signIn(manager.user);
+  await page.goto("/app/dashboard");
   await waitForAppShellHydration(page);
   await openAppsPopover(page);
   await expect(eventsAppDot(page)).toBeVisible();
-  await page.keyboard.press("Escape");
 
-  await eventLink.click();
-  await expect(page).toHaveURL(`/app/events/${event.id}/participants`);
+  await page.goto(`/app/events/${event.id}/participants`);
   await waitForAppShellHydration(page);
   await sectionByHeading(page, /^Teilnahmeanfragen/)
     .getByRole("row")
@@ -96,8 +74,7 @@ test("an open participation request waits on the dashboard and on the dot of Eve
     .click();
   await expect(page.getByText("Teilnahmeanfrage angenommen.")).toBeVisible();
 
-  await gotoDashboard(page);
-  await expect(openDecisionsTile(page)).toHaveCount(0);
+  await page.goto("/app/dashboard");
   await waitForAppShellHydration(page);
   await openAppsPopover(page);
   await expect(eventsAppDot(page)).toHaveCount(0);

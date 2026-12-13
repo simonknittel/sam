@@ -14,25 +14,21 @@ import {
   toEventViewer,
 } from "../events/eventVisibility.js";
 import { getNotEndedEventsWhere } from "../events/openEvents.js";
-import {
-  createInMemoryDecisionSource,
-  getOldestDate,
-  type OpenDecisionGroup,
-} from "./openDecision.js";
+import type { OpenDecisionSource } from "./openDecision.js";
 
 /** The permission of `approveEventApplications()` and `declineEventApplications()` */
 const mayRead = (actor: Actor) => actor.authorize("event", "read");
 
 /**
- * The events with open applications that the actor can approve or decline,
- * with the checks of `requireAnswerableApplications()` in
+ * The open applications of the events whose applications the actor can
+ * approve or decline, with the checks of `requireAnswerableApplications()` in
  * `answerEventApplications.ts`. There are few such events (they did not end
  * yet), thus the source checks them in memory with the rules of the use case.
  */
-const loadGroups = async (
+const count = async (
   context: ApplicationContext,
   actor: Actor,
-): Promise<OpenDecisionGroup[]> => {
+): Promise<number> => {
   const now = context.now();
 
   const events = await context.prisma.event.findMany({
@@ -52,38 +48,21 @@ const loadGroups = async (
     },
     select: {
       ...VISIBLE_EVENT_MANAGE_GUARD_SELECT,
-      name: true,
-      applications: {
-        where: OPEN_APPLICATION_WHERE,
-        select: { createdAt: true },
-      },
+      _count: { select: { applications: { where: OPEN_APPLICATION_WHERE } } },
     },
   });
 
-  return events.flatMap((event): OpenDecisionGroup[] => {
-    const oldestAt = getOldestDate(
-      event.applications.map((application) => application.createdAt),
-    );
-    if (
-      oldestAt === null ||
-      !canActorSeeEvent(actor, event) ||
-      !isEventUpdatable(event, now) ||
-      !isAllowedToManageEvent(actor, event)
+  return events
+    .filter(
+      (event) =>
+        canActorSeeEvent(actor, event) &&
+        isEventUpdatable(event, now) &&
+        isAllowedToManageEvent(actor, event),
     )
-      return [];
-
-    return [
-      {
-        subjectId: event.id,
-        subjectName: event.name,
-        count: event.applications.length,
-        oldestAt,
-      },
-    ];
-  });
+    .reduce((sum, event) => sum + event._count.applications, 0);
 };
 
-export const EVENT_APPLICATION_DECISIONS = createInMemoryDecisionSource(
+export const EVENT_APPLICATION_DECISIONS: OpenDecisionSource = {
   mayRead,
-  loadGroups,
-);
+  count,
+};

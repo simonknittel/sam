@@ -17,32 +17,29 @@ import {
   hasLineupPermissions,
   LINEUP_EVENT_SELECT,
 } from "../lineup/lineupGuards.js";
-import {
-  createInMemoryDecisionSource,
-  getOldestDate,
-  type OpenDecisionGroup,
-} from "./openDecision.js";
+import type { OpenDecisionSource } from "./openDecision.js";
 
 /**
  * An application waits while its position has no citizen: the assignment
  * decides it, and the applications stay. `assignEventPosition()` assigns only
  * an active citizen.
  */
-const OPEN_POSITION_APPLICATION_WHERE = {
-  citizen: ACTIVE_CITIZEN_WHERE,
-} as const satisfies Prisma.EventPositionApplicationWhereInput;
+const OPEN_POSITION_WHERE = {
+  citizenId: null,
+  applications: { some: { citizen: ACTIVE_CITIZEN_WHERE } },
+} as const satisfies Prisma.EventPositionWhereInput;
 
 /**
- * The events with open applications for positions that the actor can assign,
- * with the checks of `requireManageableEventPosition()`. Like the event
- * applications, the source checks the few events in memory with the rules of
- * the use case. One decision is one position: one assignment decides all of
- * its applications.
+ * The empty positions with applications of the events whose positions the
+ * actor can assign, with the checks of `requireManageableEventPosition()`.
+ * Like the event applications, the source checks the few events in memory
+ * with the rules of the use case. One decision is one position: one
+ * assignment decides all of its applications.
  */
-const loadGroups = async (
+const count = async (
   context: ApplicationContext,
   actor: Actor,
-): Promise<OpenDecisionGroup[]> => {
+): Promise<number> => {
   const now = context.now();
 
   const events = await context.prisma.event.findMany({
@@ -55,59 +52,28 @@ const loadGroups = async (
           : getOrganizedEventsWhere(actor),
         {
           participationEnabled: true,
-          positions: {
-            some: {
-              citizenId: null,
-              applications: { some: OPEN_POSITION_APPLICATION_WHERE },
-            },
-          },
+          positions: { some: OPEN_POSITION_WHERE },
         },
       ],
     },
     select: {
       ...LINEUP_EVENT_SELECT,
-      positions: {
-        where: { citizenId: null },
-        select: {
-          applications: {
-            where: OPEN_POSITION_APPLICATION_WHERE,
-            select: { createdAt: true },
-          },
-        },
-      },
+      _count: { select: { positions: { where: OPEN_POSITION_WHERE } } },
     },
   });
 
-  return events.flatMap((event): OpenDecisionGroup[] => {
-    const openPositions = event.positions.filter(
-      (position) => position.applications.length > 0,
-    );
-    const oldestAt = getOldestDate(
-      openPositions.flatMap((position) =>
-        position.applications.map((application) => application.createdAt),
-      ),
-    );
-    if (
-      oldestAt === null ||
-      !canActorSeeEvent(actor, event) ||
-      !isEventUpdatable(event, now) ||
-      !isAllowedToManagePositions(actor, event)
+  return events
+    .filter(
+      (event) =>
+        canActorSeeEvent(actor, event) &&
+        isEventUpdatable(event, now) &&
+        isAllowedToManagePositions(actor, event),
     )
-      return [];
-
-    return [
-      {
-        subjectId: event.id,
-        subjectName: event.name,
-        count: openPositions.length,
-        oldestAt,
-      },
-    ];
-  });
+    .reduce((sum, event) => sum + event._count.positions, 0);
 };
 
-/** The permissions of `requireManageableEventPosition()` */
-export const LINEUP_APPLICATION_DECISIONS = createInMemoryDecisionSource(
-  hasLineupPermissions,
-  loadGroups,
-);
+export const LINEUP_APPLICATION_DECISIONS: OpenDecisionSource = {
+  /** The permissions of `requireManageableEventPosition()` */
+  mayRead: hasLineupPermissions,
+  count,
+};

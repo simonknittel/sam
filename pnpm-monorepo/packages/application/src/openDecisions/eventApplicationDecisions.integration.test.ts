@@ -8,12 +8,9 @@ import {
 } from "../../test/applicationContext.js";
 import { createCitizenWithPermissions } from "../../test/citizensWithPermissions.js";
 import { truncateAllTables } from "../../test/database.js";
-import {
-  countOpenDecisions,
-  listOpenDecisions,
-} from "../../test/openDecisions.js";
 import { declineEventApplications } from "../events/answerEventApplications.js";
 import { OpenDecisionKind } from "./openDecision.js";
+import { countOpenDecisions } from "./openDecisionSources.js";
 
 const HOUR_IN_MILLISECONDS = 60 * 60 * 1000;
 
@@ -70,26 +67,13 @@ test("an organizer sees the open applications of the own events until a decision
   const kind = OpenDecisionKind.EventApplication;
 
   expect(await countOpenDecisions(context, organizerActor, kind)).toBe(2);
-  expect(await listOpenDecisions(context, organizerActor, kind)).toEqual([
-    expect.objectContaining({
-      subjectId: ownEvent.id,
-      subjectName: "Einsatz",
-      count: 2,
-    }),
-  ]);
 
   // `event;manage` decides the applications of all events
   const managerActor = createTestActor({
     userId: "manager-user",
     permissionStrings: ["event;read", "event;manage"],
   });
-  const managerGroups = await listOpenDecisions(context, managerActor, kind);
-  expect(managerGroups.map((group) => group.subjectId).sort()).toEqual(
-    [ownEvent.id, otherEvent.id].sort(),
-  );
-  expect(await countOpenDecisions(context, managerActor, kind)).toBe(
-    managerGroups.reduce((sum, group) => sum + group.count, 0),
-  );
+  expect(await countOpenDecisions(context, managerActor, kind)).toBe(3);
 
   const withoutPermissionActor = createTestActor({
     userId: "without-permission-user",
@@ -98,9 +82,6 @@ test("an organizer sees the open applications of the own events until a decision
   expect(await countOpenDecisions(context, withoutPermissionActor, kind)).toBe(
     0,
   );
-  expect(
-    await listOpenDecisions(context, withoutPermissionActor, kind),
-  ).toEqual([]);
 
   await declineEventApplications(context, organizerActor, {
     event_id: ownEvent.id,
@@ -108,5 +89,4 @@ test("an organizer sees the open applications of the own events until a decision
   });
 
   expect(await countOpenDecisions(context, organizerActor, kind)).toBe(0);
-  expect(await listOpenDecisions(context, organizerActor, kind)).toEqual([]);
 });

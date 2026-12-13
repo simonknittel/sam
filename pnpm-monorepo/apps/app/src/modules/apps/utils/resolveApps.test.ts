@@ -1,10 +1,7 @@
 import {
   createActor,
-  NO_OPEN_DECISIONS,
   OpenDecisionKind,
   type Actor,
-  type OpenDecisionGroup,
-  type OpenDecisions,
 } from "@sam-monorepo/application";
 import { UserRole } from "@sam-monorepo/database/browser";
 import {
@@ -21,7 +18,6 @@ import {
   resolveCommandMenuEntries,
   resolveCreateEntries,
   resolveNavigationTabs,
-  resolveOpenDecisionEntries,
 } from "./resolveApps";
 
 vi.mock("@/modules/career/queries/getMyReadableFlows", () => ({
@@ -33,13 +29,15 @@ vi.mock("@/modules/event-templates/queries/hasEventTemplatesAccess", () => ({
   hasEventTemplatesAccess: vi.fn(),
 }));
 
-vi.mock("./queries/getOpenDecisions", () => ({ getOpenDecisions: vi.fn() }));
+vi.mock("./queries/getOpenDecisionCount", () => ({
+  getOpenDecisionCount: vi.fn(),
+}));
 
 const { getMyReadableFlows, hasAnyReadableFlow } =
   await import("@/modules/career/queries/getMyReadableFlows");
 const { hasEventTemplatesAccess } =
   await import("@/modules/event-templates/queries/hasEventTemplatesAccess");
-const { getOpenDecisions } = await import("./queries/getOpenDecisions");
+const { getOpenDecisionCount } = await import("./queries/getOpenDecisionCount");
 
 const createTestActor = (
   permissionStrings: readonly string[],
@@ -68,11 +66,6 @@ const viewer = createTestActor([
   "citizen;read",
 ]);
 
-const openDecisions = (
-  count: number,
-  groups: OpenDecisionGroup[] = [],
-): OpenDecisions => ({ count, list: () => Promise.resolve(groups) });
-
 /** The career flows and the event templates have their access in tables */
 const mockDataAccess = (hasAccess: boolean) => {
   vi.mocked(hasAnyReadableFlow).mockResolvedValue(hasAccess);
@@ -83,7 +76,7 @@ const mockDataAccess = (hasAccess: boolean) => {
 };
 
 beforeEach(() => {
-  vi.mocked(getOpenDecisions).mockResolvedValue(openDecisions(2));
+  vi.mocked(getOpenDecisionCount).mockResolvedValue(2);
 });
 
 const tabsOf = async (appId: AppId, actor: Actor) =>
@@ -293,21 +286,10 @@ describe("no lockout", () => {
 });
 
 describe("the badge sources", () => {
-  const group = (
-    subjectName: string,
-    count: number,
-    oldestAt: string,
-  ): OpenDecisionGroup => ({
-    subjectId: subjectName.toLowerCase(),
-    subjectName,
-    count,
-    oldestAt: new Date(oldestAt),
-  });
-
-  const loadFrom =
-    (decisions: Partial<Record<OpenDecisionKind, OpenDecisions>>) =>
+  const countFrom =
+    (counts: Partial<Record<OpenDecisionKind, number>>) =>
     (kind: OpenDecisionKind) =>
-      Promise.resolve(decisions[kind] ?? NO_OPEN_DECISIONS);
+      Promise.resolve(counts[kind] ?? 0);
 
   test("the new items and the open decisions add up to the dot of an app", async () => {
     const newItemCounts = {
@@ -319,53 +301,15 @@ describe("the badge sources", () => {
     expect(
       await resolveAppDotBadgeCounts(
         newItemCounts,
-        loadFrom({
-          [OpenDecisionKind.EventApplication]: openDecisions(3),
-          [OpenDecisionKind.LineupPositionApplication]: openDecisions(1),
-          [OpenDecisionKind.WikiReport]: openDecisions(4),
+        countFrom({
+          [OpenDecisionKind.EventApplication]: 3,
+          [OpenDecisionKind.LineupPositionApplication]: 1,
+          [OpenDecisionKind.WikiReport]: 4,
         }),
       ),
     ).toEqual({
       [AppId.Events]: 6,
       [AppId.Wiki]: 4,
     });
-  });
-
-  test("the dashboard lists the open decisions of all apps, the oldest first", async () => {
-    const entries = await resolveOpenDecisionEntries(
-      loadFrom({
-        [OpenDecisionKind.EventApplication]: openDecisions(3, [
-          group("Mining", 1, "2026-12-10T18:00:00Z"),
-          group("Patrouille", 2, "2026-12-08T18:00:00Z"),
-        ]),
-        [OpenDecisionKind.WikiReport]: openDecisions(3, [
-          group("Regeln", 3, "2026-12-09T18:00:00Z"),
-        ]),
-      }),
-    );
-
-    expect(entries).toEqual([
-      {
-        key: "event_application:patrouille",
-        appName: "Events",
-        subjectName: "Patrouille",
-        description: "2 offene Teilnahmeanfragen",
-        href: "/app/events/patrouille/participants",
-      },
-      {
-        key: "wiki_report:regeln",
-        appName: "Wiki",
-        subjectName: "Regeln",
-        description: "3 offene Meldungen",
-        href: "/app/wiki/reports",
-      },
-      {
-        key: "event_application:mining",
-        appName: "Events",
-        subjectName: "Mining",
-        description: "1 offene Teilnahmeanfrage",
-        href: "/app/events/mining/participants",
-      },
-    ]);
   });
 });
