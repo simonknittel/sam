@@ -4,16 +4,12 @@ import {
   EventVisibility,
 } from "@sam-monorepo/database/browser";
 import {
-  AccessItemKind,
   AuditEventType,
   EventApplicationAnswer,
-  getAccessManagers,
-  mapEventVisibilityToGrants,
   type AuditEventInput,
 } from "@sam-monorepo/domain";
 import * as z from "zod";
 import { toAccessGrants } from "../access/accessGrantRows.js";
-import { replaceAccessGrantsInTransaction } from "../access/accessGrantWrites.js";
 import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
 import {
@@ -37,9 +33,9 @@ import {
 import {
   getEventVisibility,
   getEventVisibilityRoleIds,
-  replaceEventViewGrants,
   toAccessGrantRows,
 } from "./eventAccessFields.js";
+import { toEventAccessTarget } from "./eventAccessTarget.js";
 import { createEventActivity } from "./eventActivity.js";
 import {
   buildApplicationAnsweredNotifications,
@@ -70,8 +66,8 @@ import {
 } from "./eventManageRules.js";
 import { isEventManager, isEventViewer } from "./eventMembership.js";
 import { toEventVisibility } from "./eventOutput.js";
-import { resolveVisibilityRoleIds } from "./eventVisibilityRoles.js";
 import { loadEventOutput, type GetEventOutput } from "./getEvent.js";
+import { changeEventVisibilityInTransaction } from "./updateEventVisibility.js";
 
 export enum EventChange {
   Name = "name",
@@ -256,20 +252,14 @@ export const updateEvent = (
       : previousVisibility;
     const previousRoleIds = getEventVisibilityRoleIds(event);
     /**
-     * Only a change of the visibility checks it: a restricted event can have
-     * a manager role as the only role that sees it
+     * Only for the list of the changes: the write checks the roles (see
+     * `changeEventVisibilityInTransaction()`)
      */
     const visibilityRoleIds =
       input.visibility !== undefined || input.visibility_role_ids !== undefined
-        ? await resolveVisibilityRoleIds(
-            context,
-            actor,
-            visibility,
-            input.visibility_role_ids ?? previousRoleIds,
-            previousRoleIds,
-            getAccessManagers(toAccessGrants(event.accessGrants)).roleIds
-              .length > 0,
-          )
+        ? visibility === EventVisibility.RESTRICTED
+          ? [...new Set(input.visibility_role_ids ?? previousRoleIds)]
+          : []
         : previousRoleIds;
 
     const name = input.name ?? event.name;
@@ -333,13 +323,6 @@ export const updateEvent = (
     const changesVisibility = changes.includes(EventChange.Visibility);
     const restrictsVisibility =
       changesVisibility && visibility === EventVisibility.RESTRICTED;
-    /** The visibility replaces the View grants, the managers stay */
-    const grants = changesVisibility
-      ? replaceEventViewGrants(
-          toAccessGrants(event.accessGrants),
-          mapEventVisibilityToGrants(visibility, visibilityRoleIds),
-        )
-      : toAccessGrants(event.accessGrants);
     if (
       (changesContent || restrictsVisibility) &&
       event.discordPublishedId !== null &&
@@ -347,7 +330,7 @@ export const updateEvent = (
     )
       throw new ConflictError(EventErrorMessage.PublishedOnDiscord);
 
-    const { clearedParticipation, closedApplications } =
+    const { clearedParticipation, closedApplications, visibilityChange } =
       await context.prisma.$transaction(async (transaction) => {
         await transaction.event.update({
           where: {
@@ -370,13 +353,19 @@ export const updateEvent = (
           },
         });
 
-        if (changesVisibility)
-          await replaceAccessGrantsInTransaction(
-            transaction,
-            { kind: AccessItemKind.Event, id: event.id },
-            grants,
-            citizenId,
-          );
+        /** The update of the row above locked the event */
+        const visibilityChange = changesVisibility
+          ? await changeEventVisibilityInTransaction(
+              transaction,
+              context,
+              actor,
+              toEventAccessTarget(context, actor, event),
+              visibility,
+              input.visibility_role_ids,
+            )
+          : null;
+        const grants =
+          visibilityChange?.grants ?? toAccessGrants(event.accessGrants);
 
         if (changes.includes(EventChange.Name))
           await createEventActivity(transaction, {
@@ -474,7 +463,11 @@ export const updateEvent = (
             },
           });
 
-        return { clearedParticipation: cleared, closedApplications: closed };
+        return {
+          clearedParticipation: cleared,
+          closedApplications: closed,
+          visibilityChange,
+        };
       });
 
     const auditEvents: AuditEventInput[] = [];
@@ -489,16 +482,7 @@ export const updateEvent = (
         },
         createdById: actor.userId,
       });
-    if (changes.includes(EventChange.Visibility))
-      auditEvents.push({
-        type: AuditEventType.EVENT_VISIBILITY_UPDATED,
-        data: {
-          eventId: event.id,
-          visibility,
-          roleIds: visibilityRoleIds,
-        },
-        createdById: actor.userId,
-      });
+    if (visibilityChange) auditEvents.push(visibilityChange.auditEvent);
     if (changesLineupEnabled)
       auditEvents.push({
         type: AuditEventType.EVENT_LINEUP_STATUS_CHANGED,
@@ -558,13 +542,16 @@ export const updateEvent = (
     );
     await context.audit.create(auditEvents);
 
-    const notifications = buildEventChangeNotifications(event.id, citizenId, {
-      startTime: changesStartTime,
-      endTime: changesEndTime,
-      details:
-        changes.includes(EventChange.Name) ||
-        changes.includes(EventChange.Description),
-    });
+    const notifications = [
+      ...(visibilityChange?.notifications ?? []),
+      ...buildEventChangeNotifications(event.id, citizenId, {
+        startTime: changesStartTime,
+        endTime: changesEndTime,
+        details:
+          changes.includes(EventChange.Name) ||
+          changes.includes(EventChange.Description),
+      }),
+    ];
     if (changesLineupEnabled && input.lineup_enabled)
       notifications.push({
         type: "EventLineupEnabled",

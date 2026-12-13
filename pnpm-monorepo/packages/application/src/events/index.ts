@@ -47,7 +47,6 @@ export {
 export {
   getEventVisibility,
   getEventVisibilityRoleIds,
-  replaceEventViewGrants,
 } from "./eventAccessFields.js";
 export { resolveEventAccess } from "./eventAccessTarget.js";
 export {
@@ -189,11 +188,12 @@ export {
   type UpdateEventOptions,
   type UpdateEventOutput,
 } from "./updateEvent.js";
-export {
-  updateEventManagers,
-  updateEventManagersInputSchema,
-} from "./updateEventManagers.js";
 export { updateEventParticipationComment } from "./updateEventParticipationComment.js";
+export {
+  updateEventVisibility,
+  updateEventVisibilityInputSchema,
+  type UpdateEventVisibilityInput,
+} from "./updateEventVisibility.js";
 export {
   withdrawEventInvitations,
   withdrawEventInvitationsInputSchema,

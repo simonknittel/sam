@@ -52,12 +52,17 @@ export const getEventVisibility = (event: EventGrantsInput): EventVisibility =>
  * The roles of the View grants: the visibility roles of the form. A role of a
  * Manage grant manages the event and is not a visibility role.
  */
-export const getEventVisibilityRoleIds = (event: EventGrantsInput): string[] =>
-  toAccessGrants(event.accessGrants).flatMap(({ grantee, level }) =>
+export const getVisibilityRoleIdsOfGrants = (
+  grants: readonly AccessGrant[],
+): string[] =>
+  grants.flatMap(({ grantee, level }) =>
     grantee.kind === AccessGranteeKind.Role && level === AccessLevel.View
       ? [grantee.roleId]
       : [],
   );
+
+export const getEventVisibilityRoleIds = (event: EventGrantsInput): string[] =>
+  getVisibilityRoleIdsOfGrants(toAccessGrants(event.accessGrants));
 
 /**
  * The grants of the visibility of the form, with the Manage grants of the
