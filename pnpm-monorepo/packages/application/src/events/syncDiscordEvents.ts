@@ -268,18 +268,21 @@ const reconcileDiscordEvent = async (
     );
 
     if (createdById) {
-      await context.prisma.event.update({
-        where: {
-          id: existingEvent.id,
-        },
-        data: {
-          createdById,
-          ...(existingEvent.ownerId === null ? { ownerId: createdById } : {}),
-        },
-        select: {
-          id: true,
-        },
-      });
+      /**
+       * The condition on the owner keeps an owner that a transfer set after
+       * the load of the event
+       */
+      await context.prisma.$transaction([
+        context.prisma.event.update({
+          where: { id: existingEvent.id },
+          data: { createdById },
+          select: { id: true },
+        }),
+        context.prisma.event.updateMany({
+          where: { id: existingEvent.id, ownerId: null },
+          data: { ownerId: createdById },
+        }),
+      ]);
       linkedCreator = true;
     }
   }
