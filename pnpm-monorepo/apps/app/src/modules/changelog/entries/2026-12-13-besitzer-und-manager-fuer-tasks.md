@@ -5,10 +5,7 @@ title: Besitzer und Manager für Tasks
 kind: new
 apps:
   - tasks
-tracked: true
-requires_permission:
-  resource: task
-  action: read
+tracked: false
 ---
 
 Tasks können jetzt Manager haben: einzelne Citizens oder ganze Rollen.

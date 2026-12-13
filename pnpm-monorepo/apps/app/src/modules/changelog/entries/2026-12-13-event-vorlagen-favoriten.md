@@ -5,7 +5,7 @@ title: Event-Vorlagen als Favoriten
 kind: new
 apps:
   - events
-tracked: true
+tracked: false
 ---
 
 Unter [Events › Vorlagen](/app/events/templates) kannst du Vorlagen jetzt mit dem Stern als Favorit speichern, direkt in der Liste oder oben auf der Seite einer Vorlage.

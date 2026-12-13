@@ -5,7 +5,7 @@ title: Wiki-Berechtigungen für einzelne Citizens
 kind: new
 apps:
   - wiki
-tracked: true
+tracked: false
 ---
 
 In den Berechtigungen einer Wiki-Seite kannst du jetzt neben Rollen auch einzelne Citizens auswählen: als Manager, zum Lesen oder zum Bearbeiten.
