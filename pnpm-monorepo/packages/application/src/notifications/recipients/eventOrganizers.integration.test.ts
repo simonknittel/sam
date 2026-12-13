@@ -22,11 +22,15 @@ const DISCORD_CREATOR_ID = "discord-creator-id";
 
 /**
  * An event with each kind of organizer (the owner, a citizen with a Manage
- * grant and a holder of `event;manage`), and with a manager who causes the
- * change, a manager who cannot log in, a manager who cannot open the lineup
- * page and the Discord creator, who is no organizer
+ * grant and a member of a role with a Manage grant), and with a manager who
+ * causes the change, a manager who cannot log in, a manager who cannot open
+ * the lineup page, and the Discord creator and a holder of `event;manage`,
+ * who are no organizers
  */
 const createOrganizedEvent = async () => {
+  const managerRole = await prisma.role.create({
+    data: { name: "Einsatzleitung" },
+  });
   const [
     creator,
     manager,
@@ -62,7 +66,12 @@ const createOrganizedEvent = async () => {
       NOTIFIABLE_PERMISSION_STRINGS,
     ),
   ]);
-  const eventManager = await createCitizenWithPermissions("event-manager", [
+  const roleManager = await createCitizenWithPermissions(
+    "role-manager",
+    LINEUP_NOTIFIABLE_PERMISSION_STRINGS,
+    [managerRole.id],
+  );
+  await createCitizenWithPermissions("event-manager", [
     ...LINEUP_NOTIFIABLE_PERMISSION_STRINGS,
     "event;manage",
     "othersEventPosition;manage",
@@ -81,6 +90,7 @@ const createOrganizedEvent = async () => {
           managerWithoutLogin,
           managerWithoutShipRead,
         ].map((citizen) => citizen.id),
+        managerRoleIds: [managerRole.id],
       }),
     },
   });
@@ -88,7 +98,7 @@ const createOrganizedEvent = async () => {
   return {
     event,
     actingManager,
-    lineupRecipientIds: [creator.id, manager.id, eventManager.id],
+    lineupRecipientIds: [creator.id, manager.id, roleManager.id],
     managerWithoutShipRead,
   };
 };

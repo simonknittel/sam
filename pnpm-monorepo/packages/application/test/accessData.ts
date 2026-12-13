@@ -32,6 +32,8 @@ interface EventAccessOptions {
   readonly viewerRoleIds?: readonly string[];
   /** The citizens of the Manage grants */
   readonly managerIds?: readonly string[];
+  /** The roles of the Manage grants */
+  readonly managerRoleIds?: readonly string[];
 }
 
 /**
@@ -45,6 +47,7 @@ export const eventAccessData = ({
   isPublic = true,
   viewerRoleIds = [],
   managerIds = [],
+  managerRoleIds = [],
 }: EventAccessOptions) =>
   ({
     createdById: ownerId,
@@ -67,6 +70,11 @@ export const eventAccessData = ({
         ...managerIds.map((citizenId) => ({
           granteeKind: AccessGrantGranteeKind.citizen,
           granteeCitizenId: citizenId,
+          level: AccessGrantLevel.manage,
+        })),
+        ...managerRoleIds.map((roleId) => ({
+          granteeKind: AccessGrantGranteeKind.role,
+          granteeRoleId: roleId,
           level: AccessGrantLevel.manage,
         })),
       ],
