@@ -104,16 +104,10 @@ export const OverviewTile = ({ className, event, showCoverUpload }: Props) => {
             </>
           )}
 
-          {event.source === EventSource.APP && (
-            <>
-              <dt className="mt-4 font-mono text-xs text-neutral-500 uppercase">
-                Erstellt von
-              </dt>
-              <dd>
-                <CitizenLink citizen={event.createdBy} />
-              </dd>
-            </>
-          )}
+          <dt className="mt-4 font-mono text-xs text-neutral-500 uppercase">
+            Organisator
+          </dt>
+          <dd>{event.owner ? <CitizenLink citizen={event.owner} /> : "-"}</dd>
 
           <dt className="mt-4 font-mono text-xs text-neutral-500 uppercase">
             Erstellt am
