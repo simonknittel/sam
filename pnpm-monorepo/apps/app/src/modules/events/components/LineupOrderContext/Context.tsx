@@ -2,15 +2,21 @@
 
 import { runAction } from "@/modules/actions/utils/runAction";
 import {
-  updateEventLineupOrder,
-  type MappedPosition,
-} from "@/modules/events/actions/updateEventLineupOrder";
+  SortableTreeProvider,
+  useSortableTreeStatus,
+} from "@/modules/common/components/SortableTree";
+import {
+  moveTreeNode,
+  type SortableTreeNode,
+  type TreeMove,
+} from "@/modules/common/utils/sortableTree";
+import { updateEventLineupOrder } from "@/modules/events/actions/updateEventLineupOrder";
 import type { VariantCatalog } from "@/modules/fleet/queries/getVariantCatalog";
 import type { EventLineupCitizen } from "@sam-monorepo/application";
 import type { Ship } from "@sam-monorepo/database/browser";
+import { LINEUP_MAX_DEPTH } from "@sam-monorepo/domain";
 import clsx from "clsx";
-import type { MouseEvent } from "react";
-import { createContext, useContext, useState, useTransition } from "react";
+import { createContext, useContext } from "react";
 import {
   eventContainerFormValues,
   type EventContainer,
@@ -23,22 +29,23 @@ interface LineupOrderContext {
    * container comes from the page rather than from a row.
    */
   container: EventContainer;
-  positions: PositionType[];
-  handleDragStart: (
-    event: MouseEvent<HTMLButtonElement>,
-    position: PositionType,
-  ) => void;
-  handleDragEnd: (
-    event: MouseEvent<HTMLDivElement>,
-    targetPosition: PositionType,
-    order: "before" | "after" | "inside",
-  ) => void;
-  isDragging: PositionType | null;
 }
 
 const LineupOrderContext = createContext<LineupOrderContext | undefined>(
   undefined,
 );
+
+const toTreeNodes = (positions: readonly PositionType[]): SortableTreeNode[] =>
+  positions.map((position) => ({
+    id: position.id,
+    children: toTreeNodes(position.childPositions ?? []),
+  }));
+
+const collectNames = (positions: readonly PositionType[]): [string, string][] =>
+  positions.flatMap((position) => [
+    [position.id, position.name],
+    ...collectNames(position.childPositions ?? []),
+  ]);
 
 interface Props {
   readonly className?: string;
@@ -55,9 +62,58 @@ interface Props {
   readonly showActions?: boolean;
 }
 
+/**
+ * The positions keep the order of the server during a move. The server checks
+ * the depth again, and the page shows the new order after its refresh.
+ */
 export const LineupOrderProvider = ({
-  className,
   container,
+  positions,
+  showManage,
+  ...listProps
+}: Props) => {
+  const treeNodes = toTreeNodes(positions);
+  const names = new Map(collectNames(positions));
+  const getName = (id: string) => names.get(id) ?? "";
+
+  const handleMove = async ({ activeId, slot }: TreeMove) => {
+    const formData = new FormData();
+    for (const [name, value] of Object.entries(
+      eventContainerFormValues(container),
+    ))
+      formData.append(name, value);
+    formData.append(
+      "order",
+      JSON.stringify(moveTreeNode(treeNodes, activeId, slot)),
+    );
+
+    await runAction(updateEventLineupOrder, formData);
+  };
+
+  return (
+    <LineupOrderContext value={{ container }}>
+      <SortableTreeProvider
+        id="event-lineup"
+        nodes={treeNodes}
+        maxDepth={LINEUP_MAX_DEPTH}
+        getName={getName}
+        onMove={handleMove}
+        isDisabled={!showManage}
+      >
+        <PositionList
+          positions={positions}
+          showManage={showManage}
+          {...listProps}
+        />
+      </SortableTreeProvider>
+    </LineupOrderContext>
+  );
+};
+
+type PositionListProps = Omit<Props, "container">;
+
+const PositionList = ({
+  className,
   positions,
   showManage,
   showCopy,
@@ -66,157 +122,33 @@ export const LineupOrderProvider = ({
   myRoleIds,
   allEventCitizens,
   showActions,
-}: Props) => {
-  const [isDragging, setIsDragging] = useState<PositionType | null>(null);
-  const [isPending, startTransition] = useTransition();
-
-  const handleCancel = () => {
-    setIsDragging(null);
-  };
-
-  const handleDragStart = (
-    event: MouseEvent<HTMLButtonElement>,
-    position: PositionType,
-  ) => {
-    setIsDragging(position);
-    document.addEventListener("mouseup", handleCancel, {
-      once: true,
-    });
-  };
-
-  const handleDragEnd = (
-    event: MouseEvent<HTMLDivElement>,
-    targetPosition: PositionType,
-    order: "before" | "after" | "inside",
-  ) => {
-    startTransition(async () => {
-      document.removeEventListener("mouseup", handleCancel);
-      setIsDragging(null);
-
-      if (!isDragging) return;
-      if (targetPosition.id === isDragging.id) return;
-
-      const clonedDraggedPosition = structuredClone(isDragging);
-      const clonedPositions = structuredClone(positions);
-
-      const removeLoop = (positions: PositionType[]) => {
-        for (const [index, position] of positions.entries()) {
-          if (position.id === clonedDraggedPosition.id) {
-            positions.splice(index, 1);
-            return true;
-          }
-
-          if (position.childPositions) {
-            if (removeLoop(position.childPositions)) return true;
-          }
-        }
-      };
-      removeLoop(clonedPositions);
-
-      if (order === "before") {
-        const beforeLoop = (positions: PositionType[]) => {
-          for (const [index, position] of positions.entries()) {
-            if (position.id === targetPosition.id) {
-              positions.splice(index, 0, clonedDraggedPosition);
-              positions.forEach((position, index) => (position.order = index));
-              return true;
-            }
-
-            if (position.childPositions) {
-              if (beforeLoop(position.childPositions)) return true;
-            }
-          }
-        };
-        beforeLoop(clonedPositions);
-      } else if (order === "after") {
-        const afterLoop = (positions: PositionType[]) => {
-          for (const [index, position] of positions.entries()) {
-            if (position.id === targetPosition.id) {
-              positions.splice(index + 1, 0, clonedDraggedPosition);
-              positions.forEach((position, index) => (position.order = index));
-              return true;
-            }
-
-            if (position.childPositions) {
-              if (afterLoop(position.childPositions)) return true;
-            }
-          }
-        };
-        afterLoop(clonedPositions);
-      } else if (order === "inside") {
-        const insertLoop = (positions: PositionType[]) => {
-          for (const [, position] of positions.entries()) {
-            if (position.id === targetPosition.id) {
-              if (!position.childPositions) position.childPositions = [];
-              position.childPositions.splice(0, 0, clonedDraggedPosition);
-              position.childPositions.forEach(
-                (position, index) => (position.order = index),
-              );
-              return true;
-            }
-
-            if (position.childPositions) {
-              if (insertLoop(position.childPositions)) return true;
-            }
-          }
-        };
-        insertLoop(clonedPositions);
-      }
-
-      const formData = new FormData();
-      for (const [name, value] of Object.entries(
-        eventContainerFormValues(container),
-      ))
-        formData.append(name, value);
-      const mapPosition = (position: MappedPosition): MappedPosition => ({
-        id: position.id,
-        order: position.order,
-        childPositions: position.childPositions?.map(mapPosition),
-      });
-      formData.append(
-        "order",
-        JSON.stringify(clonedPositions.map(mapPosition)),
-      );
-
-      await runAction(updateEventLineupOrder, formData);
-    });
-  };
-
-  const value = {
-    container,
-    positions,
-    handleDragStart,
-    handleDragEnd,
-    isDragging,
-  };
+}: PositionListProps) => {
+  const { isPending } = useSortableTreeStatus();
 
   return (
-    <LineupOrderContext value={value}>
-      <div
-        className={clsx(
-          {
-            "pointer-events-none animate-pulse cursor-wait": isPending,
-          },
-          className,
-        )}
-      >
-        {positions.map((position) => (
-          <Position
-            key={position.id}
-            position={position}
-            showManage={showManage}
-            showCopy={showCopy}
-            variantCatalog={variantCatalog}
-            myShips={myShips}
-            myRoleIds={myRoleIds}
-            allEventCitizens={allEventCitizens}
-            showActions={showActions}
-            groupLevel={1}
-            parentPositions={[]}
-          />
-        ))}
-      </div>
-    </LineupOrderContext>
+    <div
+      className={clsx(
+        {
+          "pointer-events-none animate-pulse cursor-wait": isPending,
+        },
+        className,
+      )}
+    >
+      {positions.map((position) => (
+        <Position
+          key={position.id}
+          position={position}
+          showManage={showManage}
+          showCopy={showCopy}
+          variantCatalog={variantCatalog}
+          myShips={myShips}
+          myRoleIds={myRoleIds}
+          allEventCitizens={allEventCitizens}
+          showActions={showActions}
+          groupLevel={1}
+        />
+      ))}
+    </div>
   );
 };
 

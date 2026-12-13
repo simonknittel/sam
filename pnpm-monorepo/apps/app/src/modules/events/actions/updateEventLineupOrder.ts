@@ -1,6 +1,7 @@
 "use server";
 
 import { createUseCaseAction } from "@/modules/application";
+import type { SortableTreeNode } from "@/modules/common/utils/sortableTree";
 import {
   reorderLineup,
   reorderLineupInputSchema,
@@ -12,22 +13,17 @@ import {
 } from "../utils/eventContainer";
 import { EVENT_ERROR_TEXTS } from "../utils/eventErrorTexts";
 
-export interface MappedPosition {
-  id: string;
-  order: number;
-  childPositions?: MappedPosition[];
-}
-
 /**
- * A position without children has no `children` key: the schema refuses the
- * key on the last level
+ * The order of the siblings is their index. A position without children has
+ * no `children` key: the schema refuses the key on the last level.
  */
-const toLineupOrder = (positions: MappedPosition[]): LineupOrderNode[] =>
+const toLineupOrder = (
+  positions: readonly SortableTreeNode[],
+): LineupOrderNode[] =>
   positions.map((position) => ({
     id: position.id,
-    order: position.order,
-    ...(position.childPositions?.length
-      ? { children: toLineupOrder(position.childPositions) }
+    ...(position.children.length > 0
+      ? { children: toLineupOrder(position.children) }
       : {}),
   }));
 
@@ -43,7 +39,7 @@ export const updateEventLineupOrder = createUseCaseAction({
     container_kind: formData.get(EVENT_CONTAINER_KIND_FIELD),
     container_id: formData.get(EVENT_CONTAINER_ID_FIELD),
     positions: toLineupOrder(
-      JSON.parse(formData.get("order") as string) as MappedPosition[],
+      JSON.parse(formData.get("order") as string) as SortableTreeNode[],
     ),
   }),
   texts: EVENT_ERROR_TEXTS,

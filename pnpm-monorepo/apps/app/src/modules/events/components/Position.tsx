@@ -2,7 +2,13 @@ import { useAuthentication } from "@/modules/auth/hooks/useAuthentication";
 import { AccordeonToggle } from "@/modules/common/components/Accordeon";
 import { CitizenAvatarSize } from "@/modules/common/components/CitizenAvatarSize";
 import { CitizenLink } from "@/modules/common/components/CitizenLink";
+import { DragHandle } from "@/modules/common/components/DragHandle";
 import { EditableInput } from "@/modules/common/components/form/EditableInput";
+import {
+  TreeDropIndicator,
+  useSortableTreeItem,
+} from "@/modules/common/components/SortableTree";
+import { TreeDropPosition } from "@/modules/common/utils/sortableTree";
 import { VariantWithLogo } from "@/modules/fleet/components/VariantWithLogo";
 import type { VariantCatalog } from "@/modules/fleet/queries/getVariantCatalog";
 import type {
@@ -24,8 +30,6 @@ import { DuplicateEventPositionButton } from "./DuplicateEventPositionButton";
 import { LineupLiveStatusCell } from "./LineupLiveStatus/LineupLiveStatusCell";
 import { useIsLineupLiveStatusShown } from "./LineupLiveStatus/LineupLiveStatusProvider";
 import { useLineupOrder } from "./LineupOrderContext/Context";
-import { DragHandle } from "./LineupOrderContext/DragHandle";
-import { DragTarget } from "./LineupOrderContext/DragTarget";
 import { useLineupVisibility } from "./LineupVisibilityContext";
 import { PasteEventPositionButton } from "./PasteEventPositionButton";
 import {
@@ -57,7 +61,6 @@ interface Props {
   readonly allEventCitizens: EventLineupCitizen[];
   readonly showActions?: boolean;
   readonly groupLevel: number;
-  readonly parentPositions: PositionType["id"][];
 }
 
 export const Position = ({
@@ -71,12 +74,14 @@ export const Position = ({
   allEventCitizens,
   showActions,
   groupLevel,
-  parentPositions,
 }: Props) => {
   const authentication = useAuthentication();
   if (!authentication) throw new Error("Unauthorized");
 
-  const { container, isDragging } = useLineupOrder();
+  const { container } = useLineupOrder();
+  const { rowRef, handleProps, isDragging, dropPosition } = useSortableTreeItem(
+    position.id,
+  );
   /**
    * A template blueprint is never staffed: it has no participants to
    * apply and nobody to assign, so both columns stay out of its lineup.
@@ -110,8 +115,6 @@ export const Position = ({
     applicationsNotSatisfyingRequirements,
   } = checkRequirements(position, myShips, myRoleIds, allEventCitizens);
 
-  const newParentPositions = [...parentPositions, position.id];
-
   const isCurrentUserEventCitizen = allEventCitizens.some(
     (citizen) => citizen.citizen.id === authentication.session.entity?.id,
   );
@@ -119,268 +122,267 @@ export const Position = ({
   return (
     <div
       className={clsx(
-        "@container",
+        "@container relative",
         {
-          "opacity-50": isDragging?.id === position.id,
+          "opacity-50": isDragging,
         },
         className,
       )}
     >
-      {showManage && (
-        <DragTarget
-          position={position}
-          order="before"
-          parentPositions={newParentPositions}
-          groupLevel={groupLevel}
-        />
-      )}
-
-      <div
-        className={clsx("flex items-stretch gap-2", {
-          "tile-accent-surface": position.backgroundColor,
-          "bg-secondary": !position.backgroundColor,
-        })}
-        style={
-          position.backgroundColor
-            ? { "--tile-accent-color": position.backgroundColor }
-            : undefined
-        }
-      >
-        {showManage && <DragHandle position={position} />}
+      {/* The row and its details, without the child positions */}
+      <div ref={rowRef} className="relative">
+        {(dropPosition === TreeDropPosition.Before ||
+          dropPosition === TreeDropPosition.Inside) && (
+          <TreeDropIndicator position={dropPosition} />
+        )}
 
         <div
-          className={clsx("flex flex-1 flex-col gap-2 @3xl:grid", {
-            "@3xl:grid-cols-[1fr_96px_256px_256px]": isLiveStatusColumnShown,
-            "@3xl:grid-cols-[1fr_256px_256px]":
-              supportsStaffing && !isLiveStatusColumnShown,
-            "@3xl:grid-cols-[1fr_256px]": !supportsStaffing,
+          className={clsx("flex items-stretch gap-2", {
+            "tile-accent-surface": position.backgroundColor,
+            "bg-secondary": !position.backgroundColor,
           })}
+          style={
+            position.backgroundColor
+              ? { "--tile-accent-color": position.backgroundColor }
+              : undefined
+          }
         >
-          <div className="flex flex-col justify-center overflow-hidden pl-2">
-            <h3
-              className={clsx("font-mono text-xs text-white/40 uppercase", {
-                "sr-only": !isOpen,
-              })}
-            >
-              Name
-            </h3>
-
-            {showManage ? (
-              <span
-                className={clsx({
-                  "text-2xl": position.fontSize === "large",
-                })}
-                style={{
-                  color: position.textColor || undefined,
-                }}
-              >
-                <EditableInput
-                  rowId={position.id}
-                  columnName="name"
-                  initialValue={position.name}
-                  action={updateEventPositionName}
-                  className="font-bold"
-                />
-              </span>
-            ) : (
-              <p
-                className={clsx("truncate font-bold", {
-                  "text-2xl": position.fontSize === "large",
-                })}
-                title={position.name}
-                style={{
-                  color: position.textColor || undefined,
-                }}
-              >
-                {position.name}
-              </p>
-            )}
-          </div>
-
-          {/* The option "Live-Status anzeigen" off hides the column of this
-              position. The empty cell keeps the grid of the wide row, and the narrow row
-              shows nothing. */}
-          {isLiveStatusColumnShown && !position.showLiveStatus && (
-            <div className="hidden @3xl:block" />
+          {showManage && (
+            <DragHandle
+              label={`"${position.name}" verschieben`}
+              className="border-r border-white/10 px-2 hover:bg-white/5 focus-visible:bg-white/5 active:bg-white/10"
+              iconClassName="text-brand-red-500"
+              {...handleProps}
+            />
           )}
 
-          {isLiveStatusColumnShown && position.showLiveStatus && (
-            <div className="flex flex-col justify-center py-1">
+          <div
+            className={clsx("flex flex-1 flex-col gap-2 @3xl:grid", {
+              "@3xl:grid-cols-[1fr_96px_256px_256px]": isLiveStatusColumnShown,
+              "@3xl:grid-cols-[1fr_256px_256px]":
+                supportsStaffing && !isLiveStatusColumnShown,
+              "@3xl:grid-cols-[1fr_256px]": !supportsStaffing,
+            })}
+          >
+            <div className="flex flex-col justify-center overflow-hidden pl-2">
               <h3
                 className={clsx("font-mono text-xs text-white/40 uppercase", {
                   "sr-only": !isOpen,
                 })}
               >
-                Live-Status
-              </h3>
-
-              {liveStatusCitizen ? (
-                <LineupLiveStatusCell citizen={liveStatusCitizen} />
-              ) : (
-                <p className="text-neutral-500">-</p>
-              )}
-            </div>
-          )}
-
-          <div className="flex flex-col justify-center py-1">
-            <h3
-              className={clsx("font-mono text-xs text-white/40 uppercase", {
-                "sr-only": !isOpen,
-              })}
-            >
-              Erforderliches Schiff
-            </h3>
-            {position.requiredVariants.length <= 0 && (
-              <p className="text-neutral-500">-</p>
-            )}
-            {position.requiredVariants.length === 1 && (
-              <VariantWithLogo
-                key={position.requiredVariants[0].id}
-                variant={position.requiredVariants[0].variant}
-                manufacturer={
-                  position.requiredVariants[0].variant.series.manufacturer
-                }
-                size={32}
-              />
-            )}
-            {position.requiredVariants.length > 1 && (
-              <PositionVariants position={position} />
-            )}
-          </div>
-
-          {supportsStaffing && (
-            <div className="flex flex-col justify-center py-1">
-              <h3
-                className={clsx("font-mono text-xs text-white/40 uppercase", {
-                  "sr-only": !isOpen,
-                })}
-              >
-                Citizen
+                Name
               </h3>
 
               {showManage ? (
-                <UpdateEventPositionCitizenId
-                  position={position}
-                  className="mt-1"
-                  citizensSatisfyingRequirements={
-                    citizensSatisfyingRequirements
-                  }
-                  citizensNotSatisfyingRequirements={
-                    citizensNotSatisfyingRequirements
-                  }
-                  applicationsSatisfyingRequirements={
-                    applicationsSatisfyingRequirements
-                  }
-                  applicationsNotSatisfyingRequirements={
-                    applicationsNotSatisfyingRequirements
-                  }
-                />
-              ) : position.citizen ? (
-                <CitizenLink
-                  citizen={position.citizen}
-                  avatarSize={CitizenAvatarSize.Row}
-                />
+                <span
+                  className={clsx({
+                    "text-2xl": position.fontSize === "large",
+                  })}
+                  style={{
+                    color: position.textColor || undefined,
+                  }}
+                >
+                  <EditableInput
+                    rowId={position.id}
+                    columnName="name"
+                    initialValue={position.name}
+                    action={updateEventPositionName}
+                    className="font-bold"
+                  />
+                </span>
               ) : (
-                <p className="text-neutral-500">-</p>
-              )}
-            </div>
-          )}
-        </div>
-
-        <AccordeonToggle onClick={handleToggleOpen} isOpen={isOpen} />
-      </div>
-
-      {isOpen && (
-        <div className="border-t border-white/10 bg-secondary">
-          <div className="flex flex-col gap-4 p-4 @3xl:flex-row @3xl:gap-2">
-            <div className="flex flex-1 flex-col">
-              <h3 className="font-mono text-xs text-white/40 uppercase">
-                Beschreibung
-              </h3>
-              {position.description ? (
-                <p className="whitespace-pre-wrap">{position.description}</p>
-              ) : (
-                <p className="text-neutral-500">-</p>
+                <p
+                  className={clsx("truncate font-bold", {
+                    "text-2xl": position.fontSize === "large",
+                  })}
+                  title={position.name}
+                  style={{
+                    color: position.textColor || undefined,
+                  }}
+                >
+                  {position.name}
+                </p>
               )}
             </div>
 
-            <div className="flex flex-1 flex-col">
-              <h3 className="font-mono text-xs text-white/40 uppercase">
-                {getRequiredRolesHeading(position)}
+            {/* The option "Live-Status anzeigen" off hides the column of this
+              position. The empty cell keeps the grid of the wide row, and the narrow row
+              shows nothing. */}
+            {isLiveStatusColumnShown && !position.showLiveStatus && (
+              <div className="hidden @3xl:block" />
+            )}
+
+            {isLiveStatusColumnShown && position.showLiveStatus && (
+              <div className="flex flex-col justify-center py-1">
+                <h3
+                  className={clsx("font-mono text-xs text-white/40 uppercase", {
+                    "sr-only": !isOpen,
+                  })}
+                >
+                  Live-Status
+                </h3>
+
+                {liveStatusCitizen ? (
+                  <LineupLiveStatusCell citizen={liveStatusCitizen} />
+                ) : (
+                  <p className="text-neutral-500">-</p>
+                )}
+              </div>
+            )}
+
+            <div className="flex flex-col justify-center py-1">
+              <h3
+                className={clsx("font-mono text-xs text-white/40 uppercase", {
+                  "sr-only": !isOpen,
+                })}
+              >
+                Erforderliches Schiff
               </h3>
-              <PositionRequiredRoles position={position} className="mt-1" />
+              {position.requiredVariants.length <= 0 && (
+                <p className="text-neutral-500">-</p>
+              )}
+              {position.requiredVariants.length === 1 && (
+                <VariantWithLogo
+                  key={position.requiredVariants[0].id}
+                  variant={position.requiredVariants[0].variant}
+                  manufacturer={
+                    position.requiredVariants[0].variant.series.manufacturer
+                  }
+                  size={32}
+                />
+              )}
+              {position.requiredVariants.length > 1 && (
+                <PositionVariants position={position} />
+              )}
             </div>
+
+            {supportsStaffing && (
+              <div className="flex flex-col justify-center py-1">
+                <h3
+                  className={clsx("font-mono text-xs text-white/40 uppercase", {
+                    "sr-only": !isOpen,
+                  })}
+                >
+                  Citizen
+                </h3>
+
+                {showManage ? (
+                  <UpdateEventPositionCitizenId
+                    position={position}
+                    className="mt-1"
+                    citizensSatisfyingRequirements={
+                      citizensSatisfyingRequirements
+                    }
+                    citizensNotSatisfyingRequirements={
+                      citizensNotSatisfyingRequirements
+                    }
+                    applicationsSatisfyingRequirements={
+                      applicationsSatisfyingRequirements
+                    }
+                    applicationsNotSatisfyingRequirements={
+                      applicationsNotSatisfyingRequirements
+                    }
+                  />
+                ) : position.citizen ? (
+                  <CitizenLink
+                    citizen={position.citizen}
+                    avatarSize={CitizenAvatarSize.Row}
+                  />
+                ) : (
+                  <p className="text-neutral-500">-</p>
+                )}
+              </div>
+            )}
           </div>
 
-          {((supportsStaffing && showActions) || showManage || showCopy) && (
-            <div className="flex border-t border-white/10 p-2">
-              {showManage && (
-                <div className="flex items-center justify-center gap-2">
-                  {groupLevel < LINEUP_MAX_DEPTH && (
+          <AccordeonToggle onClick={handleToggleOpen} isOpen={isOpen} />
+        </div>
+
+        {isOpen && (
+          <div className="border-t border-white/10 bg-secondary">
+            <div className="flex flex-col gap-4 p-4 @3xl:flex-row @3xl:gap-2">
+              <div className="flex flex-1 flex-col">
+                <h3 className="font-mono text-xs text-white/40 uppercase">
+                  Beschreibung
+                </h3>
+                {position.description ? (
+                  <p className="whitespace-pre-wrap">{position.description}</p>
+                ) : (
+                  <p className="text-neutral-500">-</p>
+                )}
+              </div>
+
+              <div className="flex flex-1 flex-col">
+                <h3 className="font-mono text-xs text-white/40 uppercase">
+                  {getRequiredRolesHeading(position)}
+                </h3>
+                <PositionRequiredRoles position={position} className="mt-1" />
+              </div>
+            </div>
+
+            {((supportsStaffing && showActions) || showManage || showCopy) && (
+              <div className="flex border-t border-white/10 p-2">
+                {showManage && (
+                  <div className="flex items-center justify-center gap-2">
+                    {groupLevel < LINEUP_MAX_DEPTH && (
+                      <CreateOrUpdateEventPosition
+                        container={container}
+                        parentPositionId={position.id}
+                        variantCatalog={variantCatalog}
+                        className="flex-none"
+                      />
+                    )}
+                    <DuplicateEventPositionButton
+                      position={position}
+                      className="flex-none"
+                    />
+                    <CopyEventPositionButton
+                      position={position}
+                      className="flex-none"
+                    />
+                    <PasteEventPositionButton
+                      position={position}
+                      groupLevel={groupLevel}
+                      className="flex-none"
+                    />
                     <CreateOrUpdateEventPosition
-                      container={container}
-                      parentPositionId={position.id}
+                      position={position}
                       variantCatalog={variantCatalog}
                       className="flex-none"
                     />
-                  )}
-                  <DuplicateEventPositionButton
-                    position={position}
-                    className="flex-none"
-                  />
+                    <DeleteEventPosition
+                      position={position}
+                      className="flex-none"
+                    />
+                  </div>
+                )}
+
+                {!showManage && showCopy && (
                   <CopyEventPositionButton
                     position={position}
                     className="flex-none"
                   />
-                  <PasteEventPositionButton
-                    position={position}
-                    groupLevel={groupLevel}
-                    className="flex-none"
-                  />
-                  <CreateOrUpdateEventPosition
-                    position={position}
-                    variantCatalog={variantCatalog}
-                    className="flex-none"
-                  />
-                  <DeleteEventPosition
-                    position={position}
-                    className="flex-none"
-                  />
-                </div>
-              )}
+                )}
 
-              {!showManage && showCopy && (
-                <CopyEventPositionButton
-                  position={position}
-                  className="flex-none"
-                />
-              )}
-
-              {supportsStaffing && (
-                <div className="ml-auto">
-                  <ToggleEventPositionApplicationForCurrentUser
-                    position={position}
-                    hasCurrentUserAlreadyApplied={hasCurrentUserAlreadyApplied}
-                    doesCurrentUserSatisfyRequirements={
-                      doesCurrentUserSatisfyRequirements
-                    }
-                    showDiscordWarning={!isCurrentUserEventCitizen}
-                  />
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-      )}
-
-      {showManage && (
-        <DragTarget
-          position={position}
-          order="after"
-          parentPositions={newParentPositions}
-          groupLevel={groupLevel}
-        />
-      )}
+                {supportsStaffing && (
+                  <div className="ml-auto">
+                    <ToggleEventPositionApplicationForCurrentUser
+                      position={position}
+                      hasCurrentUserAlreadyApplied={
+                        hasCurrentUserAlreadyApplied
+                      }
+                      doesCurrentUserSatisfyRequirements={
+                        doesCurrentUserSatisfyRequirements
+                      }
+                      showDiscordWarning={!isCurrentUserEventCitizen}
+                    />
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
 
       {position.childPositions && position.childPositions.length > 0 && (
         <div className="mt-px flex flex-col gap-px pl-4 lg:pl-8">
@@ -396,10 +398,13 @@ export const Position = ({
               allEventCitizens={allEventCitizens}
               showActions={showActions}
               groupLevel={groupLevel + 1}
-              parentPositions={newParentPositions}
             />
           ))}
         </div>
+      )}
+
+      {dropPosition === TreeDropPosition.After && (
+        <TreeDropIndicator position={dropPosition} />
       )}
     </div>
   );
