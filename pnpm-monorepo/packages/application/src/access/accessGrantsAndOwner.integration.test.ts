@@ -256,7 +256,7 @@ describe("transferAccessOwner", () => {
     ]);
   });
 
-  test("a transfer removes the Manage grant of the new owner, also in the old storage, and keeps the other grants", async () => {
+  test("a transfer removes the citizen grants of the new owner, also in the old storage, and keeps the other grants", async () => {
     const [owner, manager, newOwner] = await Promise.all([
       createCitizen("owner"),
       createCitizen("manager"),
@@ -286,6 +286,10 @@ describe("transferAccessOwner", () => {
       grantee: { kind: AccessGranteeKind.Citizen, citizenId: newOwner.id },
       level: AccessLevel.Manage,
     } as const;
+    const newOwnerViewGrant = {
+      grantee: { kind: AccessGranteeKind.Citizen, citizenId: newOwner.id },
+      level: AccessLevel.View,
+    } as const;
     const everyoneGrant = {
       grantee: { kind: AccessGranteeKind.Everyone },
       level: AccessLevel.View,
@@ -293,6 +297,7 @@ describe("transferAccessOwner", () => {
     await createAccessGrants(eventItem, [
       managerGrant,
       newOwnerGrant,
+      newOwnerViewGrant,
       everyoneGrant,
     ]);
     await createAccessGrants(taskItem, [managerGrant, newOwnerGrant]);

@@ -66,6 +66,21 @@ export const addAccessManagers = (
 };
 
 /**
+ * The owner has full access, thus the owner of an item keeps no own citizen
+ * grant on it. Else the grant stays hidden behind the owner (the managers
+ * fields leave out the owner) and gives access again after a later transfer.
+ */
+export const removeOwnerGrants = (
+  grants: readonly AccessGrant[],
+  ownerId: string | null,
+): AccessGrant[] =>
+  grants.filter(
+    ({ grantee }) =>
+      grantee.kind !== AccessGranteeKind.Citizen ||
+      grantee.citizenId !== ownerId,
+  );
+
+/**
  * Removes the Manage grants of the citizens and the roles. Their other grants
  * stay (see `AccessGrantsPerGrantee.OnePerLevel`).
  */

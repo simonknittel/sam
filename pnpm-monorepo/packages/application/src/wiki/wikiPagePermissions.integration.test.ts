@@ -209,6 +209,77 @@ describe("updateWikiPagePermissions", () => {
     ).rejects.toThrow(ForbiddenError);
   });
 
+  test("the owner gives a page to a citizen with own grants, who keeps no own citizen grant on it", async () => {
+    const [owner, editor] = await Promise.all([
+      createCitizen("owner"),
+      createCitizen("editor"),
+    ]);
+    const readerRole = await prisma.role.create({ data: { name: "Leser" } });
+    const readerGrant: AccessGrant = {
+      grantee: { kind: AccessGranteeKind.Role, roleId: readerRole.id },
+      level: AccessLevel.View,
+    };
+    const page = await createWikiPage({
+      title: "Einsatzplan",
+      ownerId: owner.id,
+      grants: [
+        readerGrant,
+        {
+          grantee: { kind: AccessGranteeKind.Citizen, citizenId: editor.id },
+          level: AccessLevel.Edit,
+        },
+      ],
+    });
+    const actor = actorOf(owner);
+    const { context, auditEvents } = createTestApplicationContext();
+
+    await updateWikiPagePermissions(
+      context,
+      actor,
+      dialogInput(page.id, {
+        read_role_ids: [readerRole.id],
+        edit_citizen_ids: [editor.id],
+        admin_citizen_ids: [editor.id],
+        owner_mode: WikiPageOwnerMode.Explicit,
+        new_owner_id: editor.id,
+      }),
+    );
+
+    expect(await findGrants(page.id)).toEqual([readerGrant]);
+    expect(
+      await prisma.wikiPage.findUniqueOrThrow({
+        where: { id: page.id },
+        select: { ownerId: true },
+      }),
+    ).toEqual({ ownerId: editor.id });
+    expect(auditEvents).toEqual([
+      {
+        type: AuditEventType.WIKI_PAGE_PERMISSIONS_UPDATED_V2,
+        data: expect.objectContaining({
+          pageId: page.id,
+          grants: toAuditAccessGrants([readerGrant]),
+        }),
+        createdById: actor.userId,
+      },
+      {
+        type: AuditEventType.WIKI_PAGE_OWNERSHIP_TRANSFERRED,
+        data: {
+          pageId: page.id,
+          previousOwnerId: owner.id,
+          newOwnerId: editor.id,
+          cascaded: false,
+        },
+        createdById: actor.userId,
+      },
+    ]);
+
+    const editorContext = await buildWikiContext(context, actorOf(editor));
+    expect(editorContext.permissions.get(page.id)).toMatchObject({
+      canAdmin: true,
+      canTransferOwner: true,
+    });
+  });
+
   test("the owner makes a top-level page public, and a child page can neither be public nor get a deleted citizen", async () => {
     const owner = await createCitizen("owner");
     const deletedCitizen = await createCitizen("deleted", TEST_NOW);

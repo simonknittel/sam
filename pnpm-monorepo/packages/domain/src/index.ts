@@ -33,6 +33,7 @@ export {
   addAccessManagers,
   getAccessManagers,
   removeAccessManagers,
+  removeOwnerGrants,
   type AccessManagers,
 } from "./access/accessManagers.js";
 export {

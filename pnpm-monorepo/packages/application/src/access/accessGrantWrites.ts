@@ -1,6 +1,5 @@
 import {
   AccessGrantGranteeKind,
-  AccessGrantLevel,
   type Prisma,
 } from "@sam-monorepo/database/client";
 import type { AccessGrant } from "@sam-monorepo/domain";
@@ -40,12 +39,13 @@ export const replaceAccessGrantsInTransaction = async (
 };
 
 /**
- * The owner manages already, thus a new owner keeps no own citizen Manage
- * grant on the item. Call it in the transaction of the owner write.
+ * The owner has full access, thus a new owner keeps no own citizen grant on
+ * the item (see `removeOwnerGrants()`). Call it in the transaction of the
+ * owner write.
  *
  * @returns Whether a grant was removed
  */
-export const deleteOwnerManageGrant = async (
+export const deleteOwnerGrants = async (
   transaction: Prisma.TransactionClient,
   item: AccessGrantItem,
   ownerId: string,
@@ -55,7 +55,6 @@ export const deleteOwnerManageGrant = async (
       ...buildAccessGrantItemWhere(item),
       granteeKind: AccessGrantGranteeKind.citizen,
       granteeCitizenId: ownerId,
-      level: AccessGrantLevel.manage,
     },
   });
 

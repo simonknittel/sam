@@ -1,10 +1,8 @@
 import {
-  AccessGranteeKind,
   AccessItemKind,
-  AccessLevel,
   AuditEventType,
+  removeOwnerGrants,
   toAuditAccessGrants,
-  type AccessGrant,
   type AuditEventInput,
 } from "@sam-monorepo/domain";
 import * as z from "zod";
@@ -15,7 +13,7 @@ import { idSchema } from "../pagination.js";
 import { requireActiveCitizens } from "../spynet/requireActiveCitizens.js";
 import { withSpan } from "../withSpan.js";
 import { AccessErrorMessage } from "./accessErrors.js";
-import { deleteOwnerManageGrant } from "./accessGrantWrites.js";
+import { deleteOwnerGrants } from "./accessGrantWrites.js";
 import { lockAccessItem } from "./accessItemLock.js";
 import { loadAccessTarget } from "./accessTargets.js";
 
@@ -42,20 +40,12 @@ export interface TransferAccessOwnerOutput {
   readonly owner_id: string;
 }
 
-const isManageGrantOfCitizen = (
-  { grantee, level }: AccessGrant,
-  citizenId: string,
-) =>
-  grantee.kind === AccessGranteeKind.Citizen &&
-  grantee.citizenId === citizenId &&
-  level === AccessLevel.Manage;
-
 /**
  * Only the owner and the holders of the override permission of the kind
  * transfer the owner (`event;manage` for events and templates, `task;manage`
  * for tasks). The managers cannot. The new owner must be a citizen that is
- * not deleted. The grants stay, except the Manage grant of the new owner:
- * the owner manages already. A transfer that started from an owner who is
+ * not deleted. The grants stay, except the citizen grants of the new owner
+ * (see `removeOwnerGrants()`). A transfer that started from an owner who is
  * no longer the owner fails as a conflict.
  */
 export const transferAccessOwner = (
@@ -91,7 +81,7 @@ export const transferAccessOwner = (
         if (current.ownerId !== target.ownerId)
           throw new ConflictError(AccessErrorMessage.OwnerChanged);
 
-        await deleteOwnerManageGrant(transaction, item, input.new_owner_id);
+        await deleteOwnerGrants(transaction, item, input.new_owner_id);
         await target.writeOwner(
           transaction,
           current.ownerId,
@@ -100,9 +90,7 @@ export const transferAccessOwner = (
 
         return {
           previousGrants: current.grants,
-          grants: current.grants.filter(
-            (grant) => !isManageGrantOfCitizen(grant, input.new_owner_id),
-          ),
+          grants: removeOwnerGrants(current.grants, input.new_owner_id),
         };
       },
     );

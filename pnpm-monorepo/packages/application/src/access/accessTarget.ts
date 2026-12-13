@@ -61,7 +61,7 @@ export interface AccessTarget {
   readonly validateOwner: (ownerId: string) => Promise<void>;
   /**
    * Writes the owner and the old storage on the transaction of the transfer,
-   * after the transfer removed the Manage grant of the new owner. The write
+   * after the transfer removed the citizen grants of the new owner. The write
    * names the previous owner in its condition.
    */
   readonly writeOwner: (

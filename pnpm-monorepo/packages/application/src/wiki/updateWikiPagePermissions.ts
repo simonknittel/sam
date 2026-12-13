@@ -7,6 +7,7 @@ import {
   AccessLevel,
   collectWikiPageDescendants,
   mergeAccessGrants,
+  removeOwnerGrants,
   toCitizenAccessGrants,
   toRoleAccessGrants,
   WIKI_PAGE_ACCESS,
@@ -256,7 +257,12 @@ export const updateWikiPagePermissions = (
       input.visibility,
       getWikiPageGrantsWithEveryone({
         visibility: input.visibility,
-        grants: toWikiPageGrants(input),
+        /**
+         * The own owner keeps no own citizen grant on the page, like after
+         * `transferAccessOwner()`. An inherited owner keeps the grants: the
+         * dialog of the page shows them.
+         */
+        grants: removeOwnerGrants(toWikiPageGrants(input), newOwnerId),
       }),
     );
     await requireValidWikiPageGrants(

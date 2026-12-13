@@ -7,7 +7,7 @@ import {
   mapEventVisibilityToGrants,
 } from "@sam-monorepo/domain";
 import {
-  deleteOwnerManageGrant,
+  deleteOwnerGrants,
   replaceAccessGrantsInTransaction,
 } from "../access/accessGrantWrites.js";
 import { writeLegacyOwner } from "../access/legacyAccessStorage.js";
@@ -263,7 +263,7 @@ const reconcileDiscordEvent = async (
    * The citizen of the Discord creator can come after the import of the
    * event. Thus each run looks for it again. It becomes the owner only of an
    * event without one: a transferred owner stays. As after a transfer, the
-   * new owner keeps no own Manage grant.
+   * new owner keeps no own citizen grant.
    */
   let linkedCreator = false;
   if (existingEvent.createdById === null) {
@@ -294,7 +294,7 @@ const reconcileDiscordEvent = async (
         });
         if (
           count > 0 &&
-          (await deleteOwnerManageGrant(transaction, item, createdById))
+          (await deleteOwnerGrants(transaction, item, createdById))
         )
           await writeLegacyOwner(transaction, item, createdById);
       });
