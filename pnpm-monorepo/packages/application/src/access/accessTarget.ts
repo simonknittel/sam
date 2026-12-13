@@ -4,6 +4,7 @@ import type {
   AccessItemKind,
   AccessItemKindConfiguration,
 } from "@sam-monorepo/domain";
+import type { Notification } from "../context.js";
 
 /**
  * The kinds of the generic use cases that change the access. The wiki and
@@ -18,13 +19,22 @@ export interface AccessTargetItem {
   readonly id: string;
 }
 
+/** The grants and the owner of an item, read in the write transaction */
+export interface CurrentAccess {
+  readonly grants: readonly AccessGrant[];
+  /** Null: no owner */
+  readonly ownerId: string | null;
+}
+
 /**
  * One item of a kind for the generic use cases that change the access: what
- * the actor may do on it, its grants and owner, and the rules and writes of
- * the kind. The loader of each kind checks that the actor may see the item
- * (else a `NotFoundError`).
+ * the actor may do on it, and the rules and writes of the kind. The loader
+ * of each kind checks that the actor may see the item (else a
+ * `NotFoundError`). The grants and the owner are the values of the load: the
+ * writes lock the item and read them again (see `lockAccessItem()`).
  */
 export interface AccessTarget {
+  readonly item: AccessTargetItem;
   readonly configuration: AccessItemKindConfiguration;
   readonly grants: readonly AccessGrant[];
   /** Null: no owner (only the override and the grants apply) */
@@ -33,17 +43,30 @@ export interface AccessTarget {
   readonly canTransferOwner: boolean;
   /** The event of the item, for the system log */
   readonly auditScope: { readonly eventId?: string };
-  /** The rules of the kind beyond `findAccessGrantsProblem()` */
+  /** For a write that finds the item deleted */
+  readonly notFoundMessage: string;
+  /** The rules of the kind beyond `requireValidAccessGrants()` */
   readonly validateGrants: (grants: readonly AccessGrant[]) => Promise<void>;
-  /** Writes the grants, the old storage and the update columns of the item */
-  readonly writeGrants: (grants: readonly AccessGrant[]) => Promise<void>;
+  /**
+   * Writes the grants, the old storage and the update columns of the item on
+   * the transaction that locked it
+   *
+   * @returns The notifications to trigger after the commit
+   */
+  readonly writeGrants: (
+    transaction: Prisma.TransactionClient,
+    previousGrants: readonly AccessGrant[],
+    grants: readonly AccessGrant[],
+  ) => Promise<Notification[]>;
   readonly validateOwner: (ownerId: string) => Promise<void>;
   /**
    * Writes the owner and the old storage on the transaction of the transfer,
-   * after the transfer removed the Manage grant of the new owner
+   * after the transfer removed the Manage grant of the new owner. The write
+   * names the previous owner in its condition.
    */
   readonly writeOwner: (
     transaction: Prisma.TransactionClient,
+    previousOwnerId: string | null,
     ownerId: string,
   ) => Promise<void>;
 }

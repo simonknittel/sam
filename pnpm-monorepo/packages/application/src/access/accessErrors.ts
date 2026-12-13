@@ -10,6 +10,14 @@ export enum AccessErrorMessage {
   UnknownRole = "A role does not exist or is not visible",
   UnknownCitizen = "A citizen does not exist",
   OwnerNotFound = "The new owner does not exist",
+  /** A `ValidationError` */
+  NoManagerSelected = "Give at least one citizen or role",
+  /** A `ConflictError` */
+  NotManager = "At least one citizen or role is not a manager of the item",
+  /** A `ConflictError`: transfer the owner instead */
+  OwnerNotRemovable = "The owner of the item cannot be removed as a manager",
+  /** A different tab or user transferred the item in the meantime */
+  OwnerChanged = "The owner of the item changed in the meantime",
 }
 
 export const getAccessGrantsProblemMessage = (

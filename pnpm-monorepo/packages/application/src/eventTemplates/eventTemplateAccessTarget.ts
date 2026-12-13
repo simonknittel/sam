@@ -27,7 +27,7 @@ export const loadEventTemplateAccessTarget = async (
   if (!access) throw new NotFoundError(EventTemplateErrorMessage.NotFound);
 
   const { template, permissions, grants } = access;
-  const item = { kind: AccessItemKind.EventTemplate, id: template.id };
+  const item = { kind: AccessItemKind.EventTemplate, id: template.id } as const;
   const updatedById = actor.citizen?.id ?? null;
 
   const requireNotDeleted = () => {
@@ -38,41 +38,40 @@ export const loadEventTemplateAccessTarget = async (
   };
 
   return {
+    item,
     configuration: EVENT_TEMPLATE_ACCESS,
     grants,
     ownerId: template.ownerId,
     canChangeAccess: permissions.canChangeAccess,
     canTransferOwner: permissions.canTransferOwner,
     auditScope: {},
+    notFoundMessage: EventTemplateErrorMessage.NotFound,
     validateGrants: requireNotDeleted,
     validateOwner: requireNotDeleted,
-    /**
-     * The condition on `deletedAt` (see `updateEventTemplate()`) rolls back
-     * the whole transaction
-     */
-    writeGrants: (newGrants) =>
-      rethrowRecordNotFound(
-        () =>
-          context.prisma.$transaction(async (transaction) => {
-            await transaction.eventTemplate.update({
-              where: { id: template.id, deletedAt: null },
-              data: { updatedById },
-              select: { id: true },
-            });
-            await replaceAccessGrantsInTransaction(
-              transaction,
-              item,
-              newGrants,
-              updatedById,
-            );
-          }),
-        EventTemplateErrorMessage.NotFound,
-      ),
-    writeOwner: async (transaction, ownerId) => {
+    writeGrants: async (transaction, _previousGrants, newGrants) => {
+      await transaction.eventTemplate.update({
+        where: { id: template.id },
+        data: { updatedById },
+        select: { id: true },
+      });
+      await replaceAccessGrantsInTransaction(
+        transaction,
+        item,
+        newGrants,
+        updatedById,
+      );
+
+      return [];
+    },
+    writeOwner: async (transaction, previousOwnerId, ownerId) => {
       await rethrowRecordNotFound(
         () =>
           transaction.eventTemplate.update({
-            where: { id: template.id, deletedAt: null },
+            where: {
+              id: template.id,
+              deletedAt: null,
+              ownerId: previousOwnerId,
+            },
             data: { ownerId, updatedById },
             select: { id: true },
           }),

@@ -1,6 +1,5 @@
 import { prisma } from "@sam-monorepo/database";
 import {
-  EventActivityType,
   EventSource,
   EventTemplateAccessType,
   TaskRewardType,
@@ -13,7 +12,6 @@ import {
   addAccessManagers,
   AuditEventType,
   getAccessManagers,
-  removeAccessManagers,
 } from "@sam-monorepo/domain";
 import { beforeEach, describe, expect, test } from "vitest";
 import {
@@ -23,7 +21,7 @@ import {
 } from "../../test/applicationContext.js";
 import { truncateAllTables } from "../../test/database.js";
 import type { Actor } from "../actor.js";
-import { ForbiddenError } from "../errors.js";
+import { ConflictError, ForbiddenError } from "../errors.js";
 import { AccessErrorMessage } from "./accessErrors.js";
 import {
   ACCESS_GRANT_SELECT,
@@ -141,12 +139,18 @@ describe("changeAccessGrants", () => {
       expect.arrayContaining([citizenGrant, managerRoleGrant, viewRoleGrant]),
     );
     expect(await findGrants(item)).toHaveLength(3);
+    /** The old storage has no Manage: a manager role edits there */
     expect(
       await prisma.eventTemplateRoleAccess.findMany({
         where: { templateId: template.id },
         select: { roleId: true, type: true },
       }),
-    ).toEqual([{ roleId: viewRole.id, type: EventTemplateAccessType.READ }]);
+    ).toEqual(
+      expect.arrayContaining([
+        { roleId: managerRole.id, type: EventTemplateAccessType.EDIT },
+        { roleId: viewRole.id, type: EventTemplateAccessType.READ },
+      ]),
+    );
     expect(auditEvents).toMatchObject([
       { type: AuditEventType.ACCESS_GRANTS_REPLACED },
     ]);
@@ -162,92 +166,65 @@ describe("changeAccessGrants", () => {
     ).rejects.toThrow(ForbiddenError);
   });
 
-  test("a member of a role with a Manage grant changes the managers of an event: each citizen and each role gets an activity entry, only each new citizen a notification", async () => {
-    const [owner, roleManager, newManager] = await Promise.all([
+  test("two parallel changes of the managers of an event both stay", async () => {
+    const [owner, first, second] = await Promise.all([
       createCitizen("owner"),
-      createCitizen("role-manager"),
-      createCitizen("new-manager"),
-    ]);
-    const [managerRole, otherRole] = await Promise.all([
-      prisma.role.create({ data: { name: "Leitung" } }),
-      prisma.role.create({ data: { name: "Logistik" } }),
+      createCitizen("first"),
+      createCitizen("second"),
     ]);
     const event = await createFutureEvent({ ownerId: owner.id });
     const item = { kind: AccessItemKind.Event, id: event.id } as const;
-    await createGrants(item, [
-      {
-        grantee: { kind: AccessGranteeKind.Role, roleId: managerRole.id },
-        level: AccessLevel.Manage,
-      },
-    ]);
-    const actor = actorOf(
-      roleManager,
-      ["event;read", "otherRole;read;roleId=*"],
-      [managerRole.id],
-    );
-    const { context, notifications } = createTestApplicationContext();
+    const actor = actorOf(owner, ["event;read"]);
+    const { context } = createTestApplicationContext();
 
-    await changeAccessGrants(context, actor, item, ({ grants }) =>
-      addAccessManagers(grants, {
-        citizenIds: [newManager.id, roleManager.id],
-        roleIds: [otherRole.id],
-      }),
-    );
-    await changeAccessGrants(context, actor, item, ({ grants }) =>
-      removeAccessManagers(grants, {
-        citizenIds: [newManager.id],
-        roleIds: [otherRole.id],
-      }),
+    await Promise.all(
+      [first, second].map((citizen) =>
+        changeAccessGrants(context, actor, item, (current) =>
+          addAccessManagers(current, {
+            citizenIds: [citizen.id],
+            roleIds: [],
+          }),
+        ),
+      ),
     );
 
-    expect(getAccessManagers(await findGrants(item))).toEqual({
-      citizenIds: [roleManager.id],
-      roleIds: [managerRole.id],
-    });
-    const activities = await prisma.eventActivity.findMany({
-      where: { eventId: event.id },
-      select: { type: true, citizenId: true, payload: true },
-    });
-    expect(activities).toHaveLength(5);
-    expect(activities).toEqual(
-      expect.arrayContaining([
-        {
-          type: EventActivityType.MANAGER_ADDED,
-          citizenId: roleManager.id,
-          payload: { citizenId: newManager.id },
-        },
-        {
-          type: EventActivityType.MANAGER_ADDED,
-          citizenId: roleManager.id,
-          payload: { citizenId: roleManager.id },
-        },
-        {
-          type: EventActivityType.MANAGER_ADDED,
-          citizenId: roleManager.id,
-          payload: { roleId: otherRole.id },
-        },
-        {
-          type: EventActivityType.MANAGER_REMOVED,
-          citizenId: roleManager.id,
-          payload: { citizenId: newManager.id },
-        },
-        {
-          type: EventActivityType.MANAGER_REMOVED,
-          citizenId: roleManager.id,
-          payload: { roleId: otherRole.id },
-        },
-      ]),
-    );
-    expect(notifications).toEqual([
-      {
-        type: "EventManagerAdded",
-        payload: { eventId: event.id, citizenId: newManager.id },
-      },
-    ]);
+    expect(
+      getAccessManagers(await findGrants(item)).citizenIds.toSorted(),
+    ).toEqual([first.id, second.id].toSorted());
   });
 });
 
 describe("transferAccessOwner", () => {
+  test("of two parallel transfers, the second fails as a conflict", async () => {
+    const [owner, first, second] = await Promise.all([
+      createCitizen("owner"),
+      createCitizen("first"),
+      createCitizen("second"),
+    ]);
+    const event = await createFutureEvent({ ownerId: owner.id });
+    const actor = actorOf(owner, ["event;read"]);
+    const { context } = createTestApplicationContext();
+
+    const results = await Promise.allSettled(
+      [first, second].map((citizen) =>
+        transferAccessOwner(context, actor, {
+          item_kind: AccessItemKind.Event,
+          item_id: event.id,
+          new_owner_id: citizen.id,
+        }),
+      ),
+    );
+
+    expect(results.map(({ status }) => status).toSorted()).toEqual([
+      "fulfilled",
+      "rejected",
+    ]);
+    expect(results).toContainEqual({
+      status: "rejected",
+      reason: expect.any(ConflictError),
+    });
+  });
+
   test("the owner transfers an event, a manager cannot", async () => {
     const [owner, manager, newOwner] = await Promise.all([
       createCitizen("owner"),

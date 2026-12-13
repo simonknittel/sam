@@ -11,12 +11,18 @@ export const ACCESS_ERROR_TEXTS = {
     "Diese Freigabe ist hier nicht möglich.",
   [AccessErrorMessage.PositionMissing]: "Wähle eine Position aus.",
   [AccessErrorMessage.DuplicateGrantee]:
-    "Jede Person und jede Rolle darf nur einmal vorkommen.",
+    "Jeder Citizen und jede Rolle darf nur einmal vorkommen.",
   [AccessErrorMessage.TooManyRoleGrants]: "Du hast zu viele Rollen ausgewählt.",
   [AccessErrorMessage.TooManyCitizenGrants]:
-    "Du hast zu viele Personen ausgewählt.",
+    "Du hast zu viele Citizens ausgewählt.",
   [AccessErrorMessage.UnknownRole]: "Mindestens eine Rolle gibt es nicht mehr.",
   [AccessErrorMessage.UnknownCitizen]:
-    "Mindestens eine ausgewählte Person gibt es nicht mehr.",
+    "Mindestens einen ausgewählten Citizen gibt es nicht mehr.",
   [AccessErrorMessage.OwnerNotFound]: "Citizen nicht gefunden",
+  [AccessErrorMessage.OwnerChanged]:
+    "Der Besitzer hat sich inzwischen geändert. Lade die Seite neu.",
+  [AccessErrorMessage.NoManagerSelected]:
+    "Wähle mindestens einen Citizen oder eine Rolle aus.",
+  [AccessErrorMessage.NotManager]: "Dieser Manager wurde bereits entfernt.",
+  [AccessErrorMessage.OwnerNotRemovable]: "Der Besitzer bleibt immer Manager.",
 } satisfies ApplicationErrorTexts;

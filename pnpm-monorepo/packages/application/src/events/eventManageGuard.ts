@@ -21,7 +21,7 @@ export const EVENT_MANAGE_GUARD_SELECT = {
   ...EVENT_MEMBERSHIP_SELECT,
 } as const satisfies Prisma.EventSelect;
 
-type ManageGuardEvent = Prisma.EventGetPayload<{
+export type EventManageGuardRow = Prisma.EventGetPayload<{
   select: typeof EVENT_MANAGE_GUARD_SELECT;
 }>;
 
@@ -41,7 +41,7 @@ export interface ManageableEventOptions {
 export const requireManageableEvent = (
   context: ApplicationContext,
   actor: Actor,
-  event: ManageGuardEvent,
+  event: EventManageGuardRow,
   isAllowed: (actor: Actor, event: EventMembershipRow) => boolean,
   { ignoreFreeze = false }: ManageableEventOptions = {},
 ) => {

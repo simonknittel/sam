@@ -23,7 +23,7 @@ export const loadTaskAccessTarget = async (
 ): Promise<AccessTarget> => {
   const task = await findVisibleTask(context, actor, taskId);
   const permissions = resolveTaskAccess(actor, task);
-  const item = { kind: AccessItemKind.Task, id: task.id };
+  const item = { kind: AccessItemKind.Task, id: task.id } as const;
 
   const requireOpen = () => {
     if (!isTaskUpdatable(task, context.now()))
@@ -33,28 +33,31 @@ export const loadTaskAccessTarget = async (
   };
 
   return {
+    item,
     configuration: TASK_ACCESS,
     grants: toAccessGrants(task.accessGrants),
     ownerId: task.ownerId,
     canChangeAccess: permissions.canChangeAccess,
     canTransferOwner: permissions.canTransferOwner,
     auditScope: {},
+    notFoundMessage: TaskErrorMessage.NotFound,
     validateGrants: requireOpen,
     validateOwner: requireOpen,
-    writeGrants: (grants) =>
-      context.prisma.$transaction((transaction) =>
-        replaceAccessGrantsInTransaction(
-          transaction,
-          item,
-          grants,
-          actor.citizen?.id ?? null,
-        ),
-      ),
-    writeOwner: async (transaction, ownerId) => {
+    writeGrants: async (transaction, _previousGrants, grants) => {
+      await replaceAccessGrantsInTransaction(
+        transaction,
+        item,
+        grants,
+        actor.citizen?.id ?? null,
+      );
+
+      return [];
+    },
+    writeOwner: async (transaction, previousOwnerId, ownerId) => {
       await rethrowRecordNotFound(
         () =>
           transaction.task.update({
-            where: { id: task.id, deletedAt: null },
+            where: { id: task.id, deletedAt: null, ownerId: previousOwnerId },
             data: { ownerId },
             select: { id: true },
           }),

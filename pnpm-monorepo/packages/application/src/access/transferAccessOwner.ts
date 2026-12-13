@@ -14,12 +14,13 @@ import {
 import * as z from "zod";
 import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
-import { ForbiddenError } from "../errors.js";
+import { ConflictError, ForbiddenError, NotFoundError } from "../errors.js";
 import { idSchema } from "../pagination.js";
 import { requireActiveCitizens } from "../spynet/requireActiveCitizens.js";
 import { withSpan } from "../withSpan.js";
 import { AccessErrorMessage } from "./accessErrors.js";
 import { buildAccessGrantItemWhere } from "./accessGrantRows.js";
+import { lockAccessItem } from "./accessItemLock.js";
 import { loadAccessTarget } from "./accessTargets.js";
 
 /** The permission dialog of a wiki page changes its owner */
@@ -56,9 +57,10 @@ const isManageGrantOfCitizen = (
 /**
  * Only the owner and the holders of the override permission of the kind
  * transfer the owner (`event;manage` for events and templates, `task;manage`
- * for tasks). The managers cannot. The new
- * owner must be a citizen that is not deleted. The grants stay, except the
- * Manage grant of the new owner: the owner manages already.
+ * for tasks). The managers cannot. The new owner must be a citizen that is
+ * not deleted. The grants stay, except the Manage grant of the new owner:
+ * the owner manages already. A transfer that started from an owner who is
+ * no longer the owner fails as a conflict.
  */
 export const transferAccessOwner = (
   context: ApplicationContext,
@@ -66,10 +68,8 @@ export const transferAccessOwner = (
   input: TransferAccessOwnerInput,
 ): Promise<TransferAccessOwnerOutput> =>
   withSpan(context, "transferAccessOwner", async () => {
-    const target = await loadAccessTarget(context, actor, {
-      kind: input.item_kind,
-      id: input.item_id,
-    });
+    const item = { kind: input.item_kind, id: input.item_id };
+    const target = await loadAccessTarget(context, actor, item);
     if (!target.canTransferOwner)
       throw new ForbiddenError("The user cannot transfer the owner");
 
@@ -86,25 +86,35 @@ export const transferAccessOwner = (
       [input.new_owner_id],
       AccessErrorMessage.OwnerNotFound,
     );
-    const newOwner = { id: input.new_owner_id };
+    await target.validateOwner(input.new_owner_id);
 
-    await target.validateOwner(newOwner.id);
-    const removedGrantCount = await context.prisma.$transaction(
+    const { previousGrants, grants } = await context.prisma.$transaction(
       async (transaction) => {
-        const { count } = await transaction.accessGrant.deleteMany({
+        const current = await lockAccessItem(transaction, item);
+        if (!current) throw new NotFoundError(target.notFoundMessage);
+        if (current.ownerId !== target.ownerId)
+          throw new ConflictError(AccessErrorMessage.OwnerChanged);
+
+        await transaction.accessGrant.deleteMany({
           where: {
-            ...buildAccessGrantItemWhere({
-              kind: input.item_kind,
-              id: input.item_id,
-            }),
+            ...buildAccessGrantItemWhere(item),
             granteeKind: AccessGrantGranteeKind.citizen,
-            granteeCitizenId: newOwner.id,
+            granteeCitizenId: input.new_owner_id,
             level: AccessGrantLevel.manage,
           },
         });
-        await target.writeOwner(transaction, newOwner.id);
+        await target.writeOwner(
+          transaction,
+          current.ownerId,
+          input.new_owner_id,
+        );
 
-        return count;
+        return {
+          previousGrants: current.grants,
+          grants: current.grants.filter(
+            (grant) => !isManageGrantOfCitizen(grant, input.new_owner_id),
+          ),
+        };
       },
     );
 
@@ -115,24 +125,20 @@ export const transferAccessOwner = (
           itemKind: input.item_kind,
           itemId: input.item_id,
           previousOwnerId: target.ownerId,
-          newOwnerId: newOwner.id,
+          newOwnerId: input.new_owner_id,
           ...target.auditScope,
         },
         createdById: actor.userId,
       },
     ];
-    if (removedGrantCount > 0)
+    if (grants.length !== previousGrants.length)
       auditEvents.push({
         type: AuditEventType.ACCESS_GRANTS_REPLACED,
         data: {
           itemKind: input.item_kind,
           itemId: input.item_id,
-          previousGrants: toAuditAccessGrants(target.grants),
-          grants: toAuditAccessGrants(
-            target.grants.filter(
-              (grant) => !isManageGrantOfCitizen(grant, newOwner.id),
-            ),
-          ),
+          previousGrants: toAuditAccessGrants(previousGrants),
+          grants: toAuditAccessGrants(grants),
           ...target.auditScope,
         },
         createdById: actor.userId,

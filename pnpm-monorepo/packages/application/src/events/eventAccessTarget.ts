@@ -20,13 +20,15 @@ import {
   NotFoundError,
   rethrowRecordNotFound,
 } from "../errors.js";
-import { triggerNotificationsAfterSave } from "../notifications.js";
 import {
   createEventActivity,
   type ManagerActivityPayload,
 } from "./eventActivity.js";
 import { EventErrorMessage } from "./eventErrors.js";
-import { EVENT_MANAGE_GUARD_SELECT } from "./eventManageGuard.js";
+import {
+  EVENT_MANAGE_GUARD_SELECT,
+  type EventManageGuardRow,
+} from "./eventManageGuard.js";
 import { isEventUpdatable } from "./eventManageRules.js";
 import {
   isEventViewer,
@@ -81,9 +83,89 @@ const toManagerActivityPayloads = ({
 ];
 
 /**
- * After the event, nobody changes its access, like the other fields of the
- * event.
- *
+ * The access target of an event that the caller loaded with
+ * `EVENT_MANAGE_GUARD_SELECT` and whose visibility it checked. After the
+ * event, nobody changes its access, like the other fields of the event.
+ */
+export const toEventAccessTarget = (
+  context: ApplicationContext,
+  actor: Actor,
+  event: EventManageGuardRow,
+): AccessTarget => {
+  const permissions = resolveEventAccess(actor, event);
+  const item = { kind: AccessItemKind.Event, id: event.id } as const;
+  const updatedById = actor.citizen?.id ?? null;
+
+  const requireUpdatable = () => {
+    if (!isEventUpdatable(event, context.now()))
+      throw new ConflictError(EventErrorMessage.EventEnded);
+
+    return Promise.resolve();
+  };
+
+  return {
+    item,
+    configuration: EVENT_ACCESS,
+    grants: toAccessGrants(event.accessGrants),
+    ownerId: event.ownerId,
+    canChangeAccess: permissions.canChangeAccess,
+    canTransferOwner: permissions.canTransferOwner,
+    auditScope: { eventId: event.id },
+    notFoundMessage: EventErrorMessage.NotFound,
+    validateGrants: requireUpdatable,
+    validateOwner: requireUpdatable,
+    /**
+     * The activity of the event shows the citizens and the roles that become
+     * or stop being managers. Only a new citizen manager gets a notification,
+     * not the members of a new manager role.
+     */
+    writeGrants: async (transaction, previousGrants, grants) => {
+      const { added, removed } = diffManagers(previousGrants, grants);
+
+      await replaceAccessGrantsInTransaction(
+        transaction,
+        item,
+        grants,
+        updatedById,
+      );
+      for (const payload of toManagerActivityPayloads(added))
+        await createEventActivity(transaction, {
+          eventId: event.id,
+          citizenId: updatedById,
+          type: EventActivityType.MANAGER_ADDED,
+          payload,
+        });
+      for (const payload of toManagerActivityPayloads(removed))
+        await createEventActivity(transaction, {
+          eventId: event.id,
+          citizenId: updatedById,
+          type: EventActivityType.MANAGER_REMOVED,
+          payload,
+        });
+
+      return added.citizenIds
+        .filter((citizenId) => citizenId !== updatedById)
+        .map((citizenId) => ({
+          type: "EventManagerAdded",
+          payload: { eventId: event.id, citizenId },
+        }));
+    },
+    writeOwner: async (transaction, previousOwnerId, ownerId) => {
+      await rethrowRecordNotFound(
+        () =>
+          transaction.event.update({
+            where: { id: event.id, deletedAt: null, ownerId: previousOwnerId },
+            data: { ownerId },
+            select: { id: true },
+          }),
+        EventErrorMessage.NotFound,
+      );
+      await writeLegacyOwner(transaction, item, ownerId);
+    },
+  };
+};
+
+/**
  * @throws NotFoundError when the event does not exist or the actor cannot
  * see it
  */
@@ -104,85 +186,5 @@ export const loadEventAccessTarget = async (
   )
     throw new NotFoundError(EventErrorMessage.NotFound);
 
-  const permissions = resolveEventAccess(actor, event);
-  const previousGrants = toAccessGrants(event.accessGrants);
-  const item = { kind: AccessItemKind.Event, id: event.id };
-  const updatedById = actor.citizen?.id ?? null;
-
-  const requireUpdatable = () => {
-    if (!isEventUpdatable(event, context.now()))
-      throw new ConflictError(EventErrorMessage.EventEnded);
-
-    return Promise.resolve();
-  };
-
-  return {
-    configuration: EVENT_ACCESS,
-    grants: previousGrants,
-    ownerId: event.ownerId,
-    canChangeAccess: permissions.canChangeAccess,
-    canTransferOwner: permissions.canTransferOwner,
-    auditScope: { eventId: event.id },
-    validateGrants: requireUpdatable,
-    validateOwner: requireUpdatable,
-    /**
-     * The activity of the event shows the citizens and the roles that become
-     * or stop being managers. Only a new citizen manager gets a notification,
-     * not the members of a new manager role.
-     */
-    writeGrants: async (grants) => {
-      const { added, removed } = diffManagers(previousGrants, grants);
-
-      await rethrowRecordNotFound(
-        () =>
-          context.prisma.$transaction(async (transaction) => {
-            await replaceAccessGrantsInTransaction(
-              transaction,
-              item,
-              grants,
-              updatedById,
-            );
-
-            for (const payload of toManagerActivityPayloads(added))
-              await createEventActivity(transaction, {
-                eventId: event.id,
-                citizenId: updatedById,
-                type: EventActivityType.MANAGER_ADDED,
-                payload,
-              });
-            for (const payload of toManagerActivityPayloads(removed))
-              await createEventActivity(transaction, {
-                eventId: event.id,
-                citizenId: updatedById,
-                type: EventActivityType.MANAGER_REMOVED,
-                payload,
-              });
-          }),
-        EventErrorMessage.NotFound,
-      );
-
-      await triggerNotificationsAfterSave(
-        context,
-        added.citizenIds
-          .filter((citizenId) => citizenId !== updatedById)
-          .map((citizenId) => ({
-            type: "EventManagerAdded",
-            payload: { eventId: event.id, citizenId },
-          })),
-      );
-    },
-    /** The condition on `deletedAt` rolls back the whole transaction */
-    writeOwner: async (transaction, ownerId) => {
-      await rethrowRecordNotFound(
-        () =>
-          transaction.event.update({
-            where: { id: event.id, deletedAt: null },
-            data: { ownerId },
-            select: { id: true },
-          }),
-        EventErrorMessage.NotFound,
-      );
-      await writeLegacyOwner(transaction, item, ownerId);
-    },
-  };
+  return toEventAccessTarget(context, actor, event);
 };
