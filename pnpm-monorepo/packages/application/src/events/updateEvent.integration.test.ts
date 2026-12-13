@@ -1,17 +1,19 @@
 import { prisma } from "@sam-monorepo/database";
+import { EventSource } from "@sam-monorepo/database/client";
 import {
-  AccessGrantGranteeKind,
-  AccessGrantLevel,
-  EventSource,
-} from "@sam-monorepo/database/client";
+  AccessGranteeKind,
+  AccessItemKind,
+  AccessLevel,
+} from "@sam-monorepo/domain";
 import { beforeEach, expect, test } from "vitest";
-import { eventAccessData } from "../../test/accessData.js";
+import { createAccessGrants, eventAccessData } from "../../test/accessData.js";
 import {
   createTestActor,
   createTestApplicationContext,
   TEST_NOW,
 } from "../../test/applicationContext.js";
 import { truncateAllTables } from "../../test/database.js";
+import { ValidationError } from "../errors.js";
 import { EventVisibilityType } from "./eventOutput.js";
 import { updateEvent, type UpdateEventInput } from "./updateEvent.js";
 
@@ -61,16 +63,20 @@ test("a new start sends rescheduled, the other changes send updated", async () =
   ]);
 });
 
-test("a restricted event with a manager role as its only role stays changeable", async () => {
+test("the visibility and the managers of an event are separate: a manager role can be a visibility role, and a restricted event needs a visibility role", async () => {
   const organizer = await prisma.citizen.create({
     data: { handle: "organizer" },
     select: { id: true, handle: true },
   });
-  const managerRole = await prisma.role.create({ data: { name: "Leitung" } });
+  const [viewerRole, managerRole] = await Promise.all(
+    ["Mitglied", "Leitung"].map((name) =>
+      prisma.role.create({ data: { name } }),
+    ),
+  );
   const actor = createTestActor({
     userId: `user-${organizer.id}`,
     citizen: organizer,
-    permissionStrings: ["event;read"],
+    permissionStrings: ["event;read", "otherRole;read;roleId=*"],
   });
   const event = await prisma.event.create({
     data: {
@@ -78,33 +84,43 @@ test("a restricted event with a manager role as its only role stays changeable",
       name: "Einsatz",
       startTime: hoursFromNow(1),
       endTime: hoursFromNow(3),
-      createdById: organizer.id,
-      ownerId: organizer.id,
-      accessGrants: {
-        create: {
-          granteeKind: AccessGrantGranteeKind.role,
-          granteeRoleId: managerRole.id,
-          level: AccessGrantLevel.manage,
-        },
-      },
+      ...eventAccessData({
+        ownerId: organizer.id,
+        isPublic: false,
+        viewerRoleIds: [viewerRole!.id],
+      }),
     },
   });
+  await createAccessGrants({ kind: AccessItemKind.Event, id: event.id }, [
+    {
+      grantee: { kind: AccessGranteeKind.Role, roleId: managerRole!.id },
+      level: AccessLevel.Manage,
+    },
+  ]);
   const { context } = createTestApplicationContext();
+  const updateVisibility = (roleIds: string[]) =>
+    updateEvent(context, actor, {
+      event_id: event.id,
+      visibility: EventVisibilityType.Restricted,
+      visibility_role_ids: roleIds,
+    });
 
-  const { event: renamed } = await updateEvent(context, actor, {
-    event_id: event.id,
-    name: "Neu",
-  });
-  expect(renamed).toMatchObject({ name: "Neu", visibility: "restricted" });
+  const { event: withManagerRole } = await updateVisibility([
+    viewerRole!.id,
+    managerRole!.id,
+  ]);
+  expect(withManagerRole.visibility_role_ids.toSorted()).toEqual(
+    [viewerRole!.id, managerRole!.id].toSorted(),
+  );
+  expect(withManagerRole.manager_role_ids).toEqual([managerRole!.id]);
 
-  const { event: restricted } = await updateEvent(context, actor, {
-    event_id: event.id,
-    visibility: EventVisibilityType.Restricted,
-    visibility_role_ids: [],
+  const { event: withoutManagerRole } = await updateVisibility([
+    viewerRole!.id,
+  ]);
+  expect(withoutManagerRole).toMatchObject({
+    visibility_role_ids: [viewerRole!.id],
+    manager_role_ids: [managerRole!.id],
   });
-  expect(restricted).toMatchObject({
-    visibility: "restricted",
-    visibility_role_ids: [],
-    manager_role_ids: [managerRole.id],
-  });
+
+  await expect(updateVisibility([])).rejects.toThrow(ValidationError);
 });

@@ -14,7 +14,7 @@ import {
   TEST_NOW,
 } from "../../test/applicationContext.js";
 import { truncateAllTables } from "../../test/database.js";
-import { ConflictError } from "../errors.js";
+import { ConflictError, NotFoundError } from "../errors.js";
 import { getEvent } from "../events/getEvent.js";
 import {
   AccessManagersAction,
@@ -29,7 +29,12 @@ beforeEach(async () => {
 
 const createEventWithManagers = async ({
   isPublic = true,
-}: { readonly isPublic?: boolean } = {}) => {
+  roleSeesEvent = false,
+}: {
+  readonly isPublic?: boolean;
+  /** The role is a visibility role of the event */
+  readonly roleSeesEvent?: boolean;
+} = {}) => {
   const [organizer, existingManager, newManager] = await Promise.all(
     ["organizer", "existing", "new"].map((handle) =>
       prisma.citizen.create({
@@ -47,6 +52,7 @@ const createEventWithManagers = async ({
       ...eventAccessData({
         ownerId: organizer!.id,
         isPublic,
+        viewerRoleIds: roleSeesEvent ? [role.id] : [],
         managerIds: [existingManager!.id],
       }),
     },
@@ -148,42 +154,97 @@ test("remove refuses a citizen or a role that is not a manager, and the owner", 
 const findGrants = (eventId: string) =>
   findAccessGrants({ kind: AccessItemKind.Event, id: eventId });
 
-test("a manager role that leaves a restricted event keeps seeing it, on a public event it loses its grant", async () => {
-  const roleGrant = (eventRoleId: string, level: AccessLevel) => ({
-    grantee: { kind: AccessGranteeKind.Role, roleId: eventRoleId },
-    level,
+const roleGrant = (roleId: string, level: AccessLevel) => ({
+  grantee: { kind: AccessGranteeKind.Role, roleId },
+  level,
+});
+
+/** A citizen without `event;manage`, optionally a member of the roles */
+const createViewer = async (
+  citizen: { readonly id: string; readonly handle: string | null } | null,
+  roleIds: readonly string[] = [],
+) => {
+  const viewer =
+    citizen ??
+    (await prisma.citizen.create({
+      data: { handle: "member" },
+      select: { id: true, handle: true },
+    }));
+
+  return createTestActor({
+    userId: `user-${viewer.id}`,
+    citizen: viewer,
+    permissionStrings: ["event;read"],
+    roleIds: [...roleIds],
+  });
+};
+
+test("a visibility role that also manages a restricted event stays in the visibility field and keeps seeing the event after its removal as a manager", async () => {
+  const { role, event, actor } = await createEventWithManagers({
+    isPublic: false,
+    roleSeesEvent: true,
+  });
+  const member = await createViewer(null, [role.id]);
+  const { context } = createTestApplicationContext();
+  const input = {
+    item_kind: AccessItemKind.Event as const,
+    item_id: event.id,
+    citizen_ids: [],
+    role_ids: [role.id],
+  };
+
+  await updateAccessManagers(context, actor, {
+    ...input,
+    action: AccessManagersAction.Add,
+  });
+  expect(await getEvent(context, actor, { event_id: event.id })).toMatchObject({
+    visibility_role_ids: [role.id],
+    manager_role_ids: [role.id],
   });
 
-  for (const isPublic of [false, true]) {
-    await truncateAllTables();
-    const { role, event, actor } = await createEventWithManagers({ isPublic });
-    const { context } = createTestApplicationContext();
-    const input = {
-      item_kind: AccessItemKind.Event as const,
-      item_id: event.id,
-      citizen_ids: [],
-      role_ids: [role.id],
-    };
+  await updateAccessManagers(context, actor, {
+    ...input,
+    action: AccessManagersAction.Remove,
+  });
+  const grants = await findGrants(event.id);
+  expect(grants).toContainEqual(roleGrant(role.id, AccessLevel.View));
+  expect(grants).not.toContainEqual(roleGrant(role.id, AccessLevel.Manage));
+  await expect(
+    getEvent(context, member, { event_id: event.id }),
+  ).resolves.toMatchObject({ id: event.id });
+});
 
-    await updateAccessManagers(context, actor, {
-      ...input,
-      action: AccessManagersAction.Add,
-    });
-    expect(await findGrants(event.id)).toContainEqual(
-      roleGrant(role.id, AccessLevel.Manage),
-    );
+test("a manager role outside the visibility and a citizen manager lose the access to a restricted event with their removal", async () => {
+  const { existingManager, role, event, actor } = await createEventWithManagers(
+    { isPublic: false },
+  );
+  const member = await createViewer(null, [role.id]);
+  const formerManager = await createViewer(existingManager);
+  const { context } = createTestApplicationContext();
+  const input = {
+    item_kind: AccessItemKind.Event as const,
+    item_id: event.id,
+    citizen_ids: [existingManager.id],
+    role_ids: [role.id],
+  };
 
-    await updateAccessManagers(context, actor, {
-      ...input,
-      action: AccessManagersAction.Remove,
-    });
-    const grants = await findGrants(event.id);
-    if (isPublic)
-      expect(grants).not.toContainEqual(
-        expect.objectContaining({
-          grantee: { kind: AccessGranteeKind.Role, roleId: role.id },
-        }),
-      );
-    else expect(grants).toContainEqual(roleGrant(role.id, AccessLevel.View));
-  }
+  await updateAccessManagers(context, actor, {
+    ...input,
+    citizen_ids: [],
+    action: AccessManagersAction.Add,
+  });
+  for (const viewer of [member, formerManager])
+    await expect(
+      getEvent(context, viewer, { event_id: event.id }),
+    ).resolves.toMatchObject({ id: event.id });
+
+  await updateAccessManagers(context, actor, {
+    ...input,
+    action: AccessManagersAction.Remove,
+  });
+  expect(await findGrants(event.id)).toEqual([]);
+  for (const viewer of [member, formerManager])
+    await expect(
+      getEvent(context, viewer, { event_id: event.id }),
+    ).rejects.toThrow(NotFoundError);
 });

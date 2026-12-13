@@ -2,6 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 import {
   AccessGrantLevel,
   EventActivityType,
+  EventVisibility,
 } from "@sam-monorepo/database/client";
 import {
   assignRole,
@@ -226,7 +227,7 @@ test("removing a manager writes a feed entry, and the actor filter of the activi
   await expect(activityRows(page, "Manager entfernt")).toHaveCount(0);
 });
 
-test("a role as manager gets an activity entry, lets its members change the event, and only the organizer may transfer it", async ({
+test("a role as manager gets an activity entry, stays a visibility role, lets its members change the event, and only the organizer may transfer it", async ({
   page,
   prisma,
   signIn,
@@ -248,6 +249,8 @@ test("a role as manager gets an activity entry, lets its members change the even
   const event = await createAppEvent(prisma, {
     name: "Operation Staffelführung",
     createdById: organizer.entity.id,
+    visibility: EventVisibility.RESTRICTED,
+    visibilityRoleIds: [managerRole.id],
     ...futureEvent(),
   });
 
@@ -266,14 +269,19 @@ test("a role as manager gets an activity entry, lets its members change the even
   await addModal.getByRole("button", { name: "Speichern" }).click();
   await expect(page.getByText(SAVED_TEXT)).toBeVisible();
   await expect(managerTile(page)).toContainText(managerRole.name);
+  /** The visibility and the managers are separate grants of an event */
   await expect
     .poll(() =>
       prisma.accessGrant.findMany({
         where: { eventId: event.id, granteeRoleId: managerRole.id },
         select: { level: true },
+        orderBy: { level: "asc" },
       }),
     )
-    .toEqual([{ level: AccessGrantLevel.manage }]);
+    .toEqual([
+      { level: AccessGrantLevel.view },
+      { level: AccessGrantLevel.manage },
+    ]);
 
   await openActivityTab(page, event.id);
   await expect(
@@ -281,6 +289,11 @@ test("a role as manager gets an activity entry, lets its members change the even
       hasText: managerRole.name,
     }),
   ).toHaveCount(1);
+
+  await page.goto(`/app/events/${event.id}/settings`);
+  await expect(sectionByHeading(page, "Sichtbarkeit")).toContainText(
+    managerRole.name,
+  );
 
   await switchUser(roleMember.user);
   await page.goto(`/app/events/${event.id}/settings`);

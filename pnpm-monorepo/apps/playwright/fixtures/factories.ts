@@ -675,16 +675,15 @@ export const createAppEvent = (
       managers: {
         connect: managerCitizenIds.map((citizenId) => ({ id: citizenId })),
       },
+      /** The visibility and the managers are separate grants of an event */
       accessGrants: {
-        create: toAccessGrantRows(
-          mergeAccessGrants([
-            ...mapEventVisibilityToGrants(visibility, visibilityRoleIds),
-            ...managerGrants({
-              citizenIds: managerCitizenIds,
-              roleIds: managerRoleIds,
-            }),
-          ]),
-        ),
+        create: toAccessGrantRows([
+          ...mapEventVisibilityToGrants(visibility, visibilityRoleIds),
+          ...managerGrants({
+            citizenIds: managerCitizenIds,
+            roleIds: managerRoleIds,
+          }),
+        ]),
       },
       wikiPages: { create: buildBriefingRootPageSeed(createdById) },
     },

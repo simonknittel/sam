@@ -92,6 +92,38 @@ describe("find access grants problem", () => {
     ).toBe(AccessGrantsProblem.DuplicateGrantee);
   });
 
+  test("allows an event one grant for each grantee and level, and counts the limit for each level", () => {
+    expect(
+      findAccessGrantsProblem(EVENT_ACCESS, [
+        roleGrant("member", AccessLevel.View),
+        roleGrant("member", AccessLevel.Manage),
+      ]),
+    ).toBeNull();
+    expect(
+      findAccessGrantsProblem(EVENT_ACCESS, [
+        roleGrant("member", AccessLevel.Manage),
+        roleGrant("member", AccessLevel.Manage),
+      ]),
+    ).toBe(AccessGrantsProblem.DuplicateGrantee);
+
+    const roleIds = Array.from({ length: 50 }, (_, index) => `role-${index}`);
+    const viewGrants = roleIds.map((roleId) =>
+      roleGrant(roleId, AccessLevel.View),
+    );
+    const manageGrants = roleIds.map((roleId) =>
+      roleGrant(roleId, AccessLevel.Manage),
+    );
+    expect(
+      findAccessGrantsProblem(EVENT_ACCESS, [...viewGrants, ...manageGrants]),
+    ).toBeNull();
+    expect(
+      findAccessGrantsProblem(EVENT_ACCESS, [
+        ...viewGrants,
+        roleGrant("role-50", AccessLevel.View),
+      ]),
+    ).toBe(AccessGrantsProblem.TooManyRoleGrants);
+  });
+
   test("refuses more role grants than the limit of the kind", () => {
     const grants = Array.from({ length: 51 }, (_, index) =>
       roleGrant(`role-${index}`, AccessLevel.View),
