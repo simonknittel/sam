@@ -22,19 +22,13 @@ export const getOpenTasksWhere = (now: Date): Prisma.TaskWhereInput => ({
  * override permission and without the deletion. The levels from Manage up
  * include the owner grant.
  */
-const buildTaskManagerConditions = (
+const buildTaskManagerWhere = (
   viewer: Pick<AccessViewer, "citizenId" | "roleIds">,
-): Prisma.TaskWhereInput[] => [
-  {
-    accessGrants: {
-      some: buildViewerAccessGrantWhere(
-        TASK_ACCESS,
-        viewer,
-        AccessLevel.Manage,
-      ),
-    },
+): Prisma.TaskWhereInput => ({
+  accessGrants: {
+    some: buildViewerAccessGrantWhere(TASK_ACCESS, viewer, AccessLevel.Manage),
   },
-];
+});
 
 /**
  * The tasks that the actor manages: the database filter of
@@ -47,7 +41,7 @@ export const buildManagedTasksWhere = (
   const viewer = toAccessViewer(actor, TASK_ACCESS);
   if (viewer.hasOverridePermission) return { deletedAt: null };
 
-  return { deletedAt: null, OR: buildTaskManagerConditions(viewer) };
+  return { deletedAt: null, ...buildTaskManagerWhere(viewer) };
 };
 
 /**
@@ -57,9 +51,8 @@ export const buildManagedTasksWhere = (
  */
 export const buildOwnManagedTasksWhere = (
   actor: Pick<Actor, "citizen" | "roleIds" | "authorize">,
-): Prisma.TaskWhereInput => ({
-  OR: buildTaskManagerConditions(toAccessViewer(actor, TASK_ACCESS)),
-});
+): Prisma.TaskWhereInput =>
+  buildTaskManagerWhere(toAccessViewer(actor, TASK_ACCESS));
 
 /**
  * The tasks the actor may see, as a Prisma where fragment. The filter is
@@ -82,7 +75,7 @@ export const getVisibleTasksWhere = (actor: Actor): Prisma.TaskWhereInput => {
   return {
     OR: [
       /** The owner and the managers see the task they manage */
-      ...buildTaskManagerConditions(viewer),
+      buildTaskManagerWhere(viewer),
       {
         completions: {
           some: { deletedAt: null, completionists: { some: { citizenId } } },
