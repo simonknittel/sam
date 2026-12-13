@@ -45,7 +45,10 @@ import {
   type UpdateWikiPagePermissionsInput,
 } from "./updateWikiPagePermissions.js";
 import { buildWikiContext } from "./wikiContext.js";
-import { WikiErrorMessage } from "./wikiErrors.js";
+import {
+  WikiCitizensCannotReadParentError,
+  WikiErrorMessage,
+} from "./wikiErrors.js";
 
 const HOUR_IN_MILLISECONDS = 60 * 60 * 1000;
 
@@ -280,6 +283,36 @@ describe("updateWikiPagePermissions", () => {
         }),
       ),
     ).rejects.toThrow(AccessErrorMessage.UnknownCitizen);
+  });
+
+  test("a child page refuses a citizen who cannot read the parent page and names the citizen", async () => {
+    const [owner, outsider] = await Promise.all([
+      createCitizen("owner"),
+      createCitizen("outsider"),
+    ]);
+    const page = await createWikiPage({ title: "Handbuch", ownerId: owner.id });
+    const child = await createWikiPage({
+      title: "Kapitel",
+      parentId: page.id,
+    });
+    const { context } = createTestApplicationContext();
+
+    const error = await updateWikiPagePermissions(
+      context,
+      actorOf(owner),
+      dialogInput(child.id, {
+        visibility: WikiPageVisibility.INHERIT,
+        editability: WikiPageEditability.INHERIT,
+        image_uploadability: WikiPageUploadability.INHERIT,
+        attachment_uploadability: WikiPageUploadability.INHERIT,
+        read_citizen_ids: [outsider.id],
+      }),
+    ).catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(WikiCitizensCannotReadParentError);
+    expect((error as WikiCitizensCannotReadParentError).handles).toEqual([
+      "outsider",
+    ]);
   });
 
   test("a cascade lowers the grants of its tier on the descendants and removes a grant below View", async () => {

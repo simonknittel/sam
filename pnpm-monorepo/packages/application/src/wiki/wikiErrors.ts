@@ -53,3 +53,10 @@ export class WikiRolesCannotReadParentError extends ConflictError {
     super(WikiErrorMessage.RolesCannotReadParent);
   }
 }
+
+/** The app names the citizens in its text. Null: a citizen without a handle. */
+export class WikiCitizensCannotReadParentError extends ConflictError {
+  constructor(readonly handles: readonly (string | null)[]) {
+    super(WikiErrorMessage.CitizensCannotReadParent);
+  }
+}

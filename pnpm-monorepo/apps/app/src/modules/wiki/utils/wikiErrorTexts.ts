@@ -8,8 +8,9 @@ const COLLAB_UNREACHABLE_TEXT =
   "der Collaboration-Server ist nicht erreichbar. Bitte versuche es später erneut.";
 
 /**
- * The permissions action builds the text of `RolesCannotReadParent` with the
- * names of the roles (see `WikiRolesCannotReadParentError`)
+ * The permissions action builds the texts of `RolesCannotReadParent` and
+ * `CitizensCannotReadParent` with the names (see
+ * `WikiRolesCannotReadParentError` and `WikiCitizensCannotReadParentError`)
  */
 export const WIKI_ERROR_TEXTS = {
   ...ACCESS_ERROR_TEXTS,
@@ -34,13 +35,11 @@ export const WIKI_ERROR_TEXTS = {
   [WikiErrorMessage.CannotReplaceWithItself]:
     "Eine Seite kann nicht durch sich selbst ersetzt werden.",
   [WikiErrorMessage.EditScopeWiderThanReadScope]:
-    "Bearbeiten darf nicht mehr Personen umfassen als Lesen.",
+    "Bearbeiten darf nicht mehr Citizens umfassen als Lesen.",
   [WikiErrorMessage.ParticipationScopeUnavailable]:
     "Die Teilnahme an diesem Event ist abgeschaltet. Teilnehmer und Aufstellung stehen deshalb nicht zur Auswahl.",
   [WikiErrorMessage.OwnerCannotReadParent]:
     "Der ausgewählte Besitzer darf die übergeordnete Seite nicht lesen und hätte deshalb keinen Zugriff auf diese Seite.",
-  [WikiErrorMessage.CitizensCannotReadParent]:
-    "Mindestens eine ausgewählte Person darf die übergeordnete Seite nicht lesen und hätte deshalb keinen Zugriff auf diese Seite.",
   [WikiErrorMessage.PublicOnlyOnTopLevelPage]:
     "Nur Seiten der obersten Ebene können für alle sichtbar sein.",
   [WikiErrorMessage.OwnerTransferForbidden]:

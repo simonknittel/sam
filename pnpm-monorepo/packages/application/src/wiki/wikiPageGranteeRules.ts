@@ -1,15 +1,17 @@
 import {
   AccessGranteeKind,
-  comparePermissionSets,
   createWikiPageAccessResolver,
   findWikiPageReaderRoleIds,
+  WIKI_PAGE_ACCESS,
   type AccessGrant,
 } from "@sam-monorepo/domain";
+import { toAccessViewerOfCitizen } from "../access/accessViewer.js";
 import { loadEffectivePermissionsOfCitizens } from "../auth/effectivePermissionsOfCitizens.js";
 import type { ApplicationContext } from "../context.js";
 import { ValidationError } from "../errors.js";
 import type { WikiContextPage } from "./wikiContext.js";
 import {
+  WikiCitizensCannotReadParentError,
   WikiErrorMessage,
   WikiRolesCannotReadParentError,
 } from "./wikiErrors.js";
@@ -22,12 +24,13 @@ import {
  * Nobody gets access to a page that they cannot reach: each role and each
  * citizen of the grants of a page must be able to read its parent page. The
  * pickers offer only such roles, thus this finds the grantees that lost
- * their access to the parent in the meantime. The names of the roles help
- * more than a part of the selection that disappears silently.
+ * their access to the parent in the meantime. The names of the roles and
+ * the citizens help more than a part of the selection that disappears
+ * silently.
  *
  * @param pages All pages of the global wiki, also the pages in the trash
  * @throws WikiRolesCannotReadParentError for a role
- * @throws ValidationError for a citizen
+ * @throws WikiCitizensCannotReadParentError for a citizen
  */
 export const requireWikiPageGranteesReadParent = async (
   context: Pick<ApplicationContext, "prisma">,
@@ -63,29 +66,30 @@ export const requireWikiPageGranteesReadParent = async (
       { id: { in: [...citizenIds] } },
     );
     const pagesById = new Map(pages.map((page) => [page.id, page]));
-    const canReadParent = (citizenId: string) => {
-      const permissions = permissionsByCitizenId.get(citizenId);
+    const canReadParent = (citizenId: string) =>
+      createWikiPageAccessResolver(
+        pages,
+        toAccessViewerOfCitizen(
+          citizenId,
+          permissionsByCitizenId.get(citizenId),
+          WIKI_PAGE_ACCESS,
+        ),
+        pagesById,
+      ).get(parentId)?.canRead === true;
 
-      return (
-        createWikiPageAccessResolver(
-          pages,
-          {
-            citizenId,
-            roleIds: permissions?.roleIds ?? new Set(),
-            hasOverridePermission: permissions
-              ? comparePermissionSets(
-                  { resource: "wiki", operation: "manage" },
-                  permissions.permissionSets,
-                )
-              : false,
-          },
-          pagesById,
-        ).get(parentId)?.canRead === true
+    const rejectedCitizenIds = [...citizenIds].filter(
+      (citizenId) => !canReadParent(citizenId),
+    );
+    if (rejectedCitizenIds.length > 0) {
+      const citizens = await context.prisma.citizen.findMany({
+        where: { id: { in: rejectedCitizenIds } },
+        select: { handle: true },
+        orderBy: { handle: "asc" },
+      });
+      throw new WikiCitizensCannotReadParentError(
+        citizens.map(({ handle }) => handle),
       );
-    };
-
-    if ([...citizenIds].some((citizenId) => !canReadParent(citizenId)))
-      throw new ValidationError(WikiErrorMessage.CitizensCannotReadParent);
+    }
   }
 };
 

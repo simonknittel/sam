@@ -213,6 +213,7 @@ export {
 } from "./wikiContext.js";
 export {
   DisallowedWikiIframesError,
+  WikiCitizensCannotReadParentError,
   WikiErrorMessage,
   WikiRolesCannotReadParentError,
 } from "./wikiErrors.js";

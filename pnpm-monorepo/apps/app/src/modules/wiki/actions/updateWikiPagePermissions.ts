@@ -10,6 +10,7 @@ import {
 import {
   updateWikiPagePermissionsInputSchema,
   updateWikiPagePermissions as updateWikiPagePermissionsUseCase,
+  WikiCitizensCannotReadParentError,
   WikiRolesCannotReadParentError,
   type UpdateWikiPagePermissionsOutput,
 } from "@sam-monorepo/application";
@@ -32,6 +33,11 @@ export const updateWikiPagePermissions = createAuthenticatedAction(
       if (error instanceof WikiRolesCannotReadParentError)
         return rejectConflict(
           `Diese Rollen dürfen die übergeordnete Seite nicht lesen und können deshalb auch auf diese Seite keinen Zugriff erhalten: ${error.roleNames.join(", ")}.`,
+          formData,
+        );
+      if (error instanceof WikiCitizensCannotReadParentError)
+        return rejectConflict(
+          `Diese Citizens dürfen die übergeordnete Seite nicht lesen und können deshalb auch auf diese Seite keinen Zugriff erhalten: ${error.handles.map((handle) => handle ?? "Unbekannt").join(", ")}.`,
           formData,
         );
 
