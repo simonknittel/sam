@@ -57,7 +57,7 @@ export const WITH_EVENT_MANAGE_PERMISSION: EventMembershipOptions = {
 
 /**
  * For the event membership of the Remote Control Program and for the
- * recipients of the notifications of the organizers
+ * recipients of the notifications
  */
 export const WITHOUT_EVENT_MANAGE_PERMISSION: EventMembershipOptions = {
   includeEventManagePermission: false,

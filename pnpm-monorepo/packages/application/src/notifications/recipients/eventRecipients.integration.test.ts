@@ -1,7 +1,15 @@
 import { prisma } from "@sam-monorepo/database";
 import { EventSource } from "@sam-monorepo/database/client";
+import {
+  AccessGranteeKind,
+  AccessItemKind,
+  AccessLevel,
+} from "@sam-monorepo/domain";
 import { beforeEach, expect, test } from "vitest";
-import { eventAccessData } from "../../../test/accessData.js";
+import {
+  createAccessGrants,
+  eventAccessData,
+} from "../../../test/accessData.js";
 import {
   createTestApplicationContext,
   TEST_NOW,
@@ -48,17 +56,38 @@ beforeEach(async () => {
   await truncateAllTables();
 });
 
-test("a restricted event reaches the citizens who can see it with their effective roles", async () => {
+test("a restricted event reaches the citizens who can see it through its grants with their effective roles, but not the holders of event;manage", async () => {
   const { event, visibilityRole } = await createRestrictedEvent();
   const viewer = await createCitizenWithPermissions(
     "viewer",
     NOTIFIABLE_PERMISSION_STRINGS,
     [visibilityRole.id],
   );
-  const inheritedManager = await createCitizenWithInheritedPermissions(
-    "inherited-manager",
-    [...NOTIFIABLE_PERMISSION_STRINGS, "event;manage"],
+  const inheritingRole = await prisma.role.create({
+    data: {
+      name: "Inheriting role",
+      inherits: { connect: { id: visibilityRole.id } },
+    },
+  });
+  const inheritedViewer = await createCitizenWithPermissions(
+    "inherited-viewer",
+    NOTIFIABLE_PERMISSION_STRINGS,
+    [inheritingRole.id],
   );
+  const manager = await createCitizenWithPermissions(
+    "manager",
+    NOTIFIABLE_PERMISSION_STRINGS,
+  );
+  await createAccessGrants({ kind: AccessItemKind.Event, id: event.id }, [
+    {
+      grantee: { kind: AccessGranteeKind.Citizen, citizenId: manager.id },
+      level: AccessLevel.Manage,
+    },
+  ]);
+  await createCitizenWithInheritedPermissions("inherited-event-manage", [
+    ...NOTIFIABLE_PERMISSION_STRINGS,
+    "event;manage",
+  ]);
   await createCitizenWithPermissions(
     "negated-event-read",
     [...NOTIFIABLE_PERMISSION_STRINGS, "event;negate"],
@@ -75,7 +104,7 @@ test("a restricted event reaches the citizens who can see it with their effectiv
   });
 
   expect(toSortedCitizenIds(result?.recipients)).toEqual(
-    [viewer.id, inheritedManager.id].toSorted(),
+    [viewer.id, inheritedViewer.id, manager.id].toSorted(),
   );
 });
 

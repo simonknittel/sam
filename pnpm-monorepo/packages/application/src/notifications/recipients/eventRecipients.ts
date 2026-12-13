@@ -1,16 +1,12 @@
 import type { Prisma } from "@sam-monorepo/database/client";
-import {
-  EventMembershipSet,
-  type EventMembershipOptions,
-  type PermissionSet,
-} from "@sam-monorepo/domain";
+import { EventMembershipSet, type PermissionSet } from "@sam-monorepo/domain";
 import { LOGIN_MANAGE_PERMISSION_SET } from "../../auth/clearedCitizens.js";
 import { findCitizensWithPermissions } from "../../auth/effectivePermissionsOfCitizens.js";
 import type { ApplicationContext } from "../../context.js";
 import {
   isInEventSet,
   toEventMemberIdentityOfCitizen,
-  WITH_EVENT_MANAGE_PERMISSION,
+  WITHOUT_EVENT_MANAGE_PERMISSION,
   type EventMembershipRow,
 } from "../../events/eventMembership.js";
 import type { Recipient } from "./recipient.js";
@@ -37,15 +33,16 @@ export interface EventRecipientOptions {
 }
 
 /**
- * The citizens of `where` in the set of the event. A viewer needs the
- * permissions of the event page, thus each set needs them: the holders of a
- * Manage grant without `event;read` cannot open the event.
+ * The citizens of `where` in the set of the event. `event;manage` gives no
+ * notifications: a holder gets them only as the owner, a manager or a viewer
+ * through the grants of the event. A viewer needs the permissions of the
+ * event page, thus each set needs them: the holders of a Manage grant
+ * without `event;read` cannot open the event.
  */
 export const findEventMemberRecipients = async (
   context: ApplicationContext,
   event: EventMembershipRow,
   set: EventMembershipSet.Managers | EventMembershipSet.Viewers,
-  membershipOptions: EventMembershipOptions,
   where: Prisma.CitizenWhereInput,
   {
     excludedCitizenId = null,
@@ -66,13 +63,16 @@ export const findEventMemberRecipients = async (
         set,
         event,
         toEventMemberIdentityOfCitizen(citizenId, permissions),
-        { options: membershipOptions },
+        { options: WITHOUT_EVENT_MANAGE_PERMISSION },
       ),
     )
     .map(([citizenId]) => ({ citizenId }));
 };
 
-/** The same rule as the event page of the app */
+/**
+ * The rule of the event page of the app, without `event;manage` (see
+ * `findEventMemberRecipients()`)
+ */
 export const findEventRecipients = (
   context: ApplicationContext,
   event: EventMembershipRow,
@@ -83,7 +83,6 @@ export const findEventRecipients = (
     context,
     event,
     EventMembershipSet.Viewers,
-    WITH_EVENT_MANAGE_PERMISSION,
     where,
     options,
   );

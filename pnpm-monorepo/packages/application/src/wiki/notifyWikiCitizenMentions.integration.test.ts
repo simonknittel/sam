@@ -218,9 +218,19 @@ test("a failed notification trigger keeps the mentions pending until the next ru
   expect(nextStateById.get(participantMention.id)).toBe("notified");
 });
 
-test("a mention on a briefing of a deleted event or of an event that the citizen cannot see is suppressed", async () => {
+test("a mention on a briefing of a deleted event or of an event that the citizen cannot see or sees only through event;manage is suppressed", async () => {
   const author = await createReader("author");
   const participant = await createReader("participant");
+  const eventManageRole = await prisma.role.create({
+    data: {
+      name: "event-manage-role",
+      permissionStrings: { create: { permissionString: "event;manage" } },
+    },
+  });
+  const eventManageHolder = await createReader("event-manage-holder");
+  await prisma.roleAssignment.create({
+    data: { citizenId: eventManageHolder.id, roleId: eventManageRole.id },
+  });
   const restrictedEvent = await createEventWithRootPage(
     "Restricted",
     author.id,
@@ -259,20 +269,27 @@ test("a mention on a briefing of a deleted event or of an event that the citizen
     })),
   });
   await prisma.wikiPageCitizenMention.createMany({
-    data: [restrictedEvent, deletedEvent].map(({ page }) => ({
-      pageId: page.id,
-      citizenId: participant.id,
-      createdById: author.id,
-    })),
+    data: [
+      ...[restrictedEvent, deletedEvent].map(({ page }) => ({
+        pageId: page.id,
+        citizenId: participant.id,
+        createdById: author.id,
+      })),
+      {
+        pageId: restrictedEvent.page.id,
+        citizenId: eventManageHolder.id,
+        createdById: author.id,
+      },
+    ],
   });
   const { context, notifications } = createTestApplicationContext();
 
   const output = await notifyWikiCitizenMentions(context);
 
   expect(output).toEqual({
-    pendingMentionCount: 2,
+    pendingMentionCount: 3,
     notifiedMentionCount: 0,
-    suppressedMentionCount: 2,
+    suppressedMentionCount: 3,
     notificationsSent: true,
   });
   expect(notifications).toEqual([]);

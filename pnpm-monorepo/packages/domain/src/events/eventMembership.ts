@@ -60,8 +60,7 @@ export interface EventMembershipOptions {
   /**
    * `event;manage` counts as a manager everywhere (visibility, lineup,
    * briefing, open decisions), except for the event membership of the Remote
-   * Control Program and the recipients of the notifications of the
-   * organizers
+   * Control Program and the recipients of the notifications
    */
   readonly includeEventManagePermission: boolean;
 }

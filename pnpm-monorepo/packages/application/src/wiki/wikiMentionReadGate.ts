@@ -19,6 +19,7 @@ import {
   isInEventSet,
   toEventGroupMemberships,
   toEventMemberIdentityOfCitizen,
+  WITHOUT_EVENT_MANAGE_PERMISSION,
   type EventMemberIdentity,
   type EventParticipationFacts,
 } from "../events/eventMembership.js";
@@ -131,8 +132,9 @@ const loadCitizenGrants = async (
  * can log in and read the page now. A page of the WIKI namespace uses the
  * resolver of the global wiki. A page of the EVENT namespace needs an event
  * that the citizen can see (the set "viewers", thus not deleted), like the
- * briefing of the app (`buildEventWikiContext()`). Then it uses the resolver
- * of the briefing pages, which keeps unpublished briefings silent.
+ * briefing of the app (`buildEventWikiContext()`), but without
+ * `event;manage`, like the other notifications of an event. Then it uses the
+ * resolver of the briefing pages, which keeps unpublished briefings silent.
  *
  * A second implementation of the gate of `buildEventWikiContext()`: it
  * matches the participants only by the citizen id, not by the Discord id.
@@ -260,7 +262,7 @@ export const createWikiMentionReadGate = async (
       EventMembershipSet.Viewers,
       event,
       grants.identity,
-      { participation },
+      { participation, options: WITHOUT_EVENT_MANAGE_PERMISSION },
     );
     if (!canSeeEvent) return false;
 
