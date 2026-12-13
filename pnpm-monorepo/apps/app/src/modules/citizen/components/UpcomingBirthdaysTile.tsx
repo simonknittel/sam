@@ -3,8 +3,9 @@ import {
   TableTile,
   type TableColumn,
 } from "@/modules/common/components/TableTile";
-import { createLoader, parseAsString, type SearchParams } from "nuqs/server";
+import { type SearchParams } from "nuqs/server";
 import { getUpcomingBirthdays } from "../queries/getUpcomingBirthdays";
+import { birthdayListFilters } from "../utils/birthdayListFilters";
 import { UpcomingBirthdayRow } from "./UpcomingBirthdayRow";
 
 const COLUMNS: TableColumn[] = [
@@ -12,10 +13,6 @@ const COLUMNS: TableColumn[] = [
   { key: "citizen", label: "Citizen", track: "1fr", minWidth: 200 },
   { key: "daysUntil", label: "Verbleibend", track: "160px", minWidth: 160 },
 ];
-
-const loadSearchParams = createLoader({
-  q: parseAsString,
-});
 
 interface Props {
   readonly className?: string;
@@ -26,7 +23,7 @@ export const UpcomingBirthdaysTile = async ({
   className,
   searchParams,
 }: Props) => {
-  const { q } = await loadSearchParams(searchParams);
+  const { q } = await birthdayListFilters.load(searchParams);
   const birthdays = await getUpcomingBirthdays(q);
 
   return (

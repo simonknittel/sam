@@ -3,10 +3,7 @@ import {
   getRequestActor,
   throwApplicationErrorForPage,
 } from "@/modules/application";
-import {
-  CITIZEN_LOG_TABLE_CLASSIFICATION_LEVEL_PARAM,
-  CITIZEN_LOG_TABLE_NOTE_TYPE_PARAM,
-} from "@/modules/citizen/utils/citizenLogTableSearchParams";
+import { citizenLogTableFilters } from "@/modules/citizen/utils/citizenLogTableFilters";
 import { MultiSelectComboboxFilter } from "@/modules/common/components/layouts/SidebarLayout/Filters/MultiSelectComboboxFilter";
 import { getAllClassificationLevels } from "@/modules/spynet/queries/getAllClassificationLevels";
 import { getAllNoteTypes } from "@/modules/spynet/queries/getAllNoteTypes";
@@ -44,19 +41,15 @@ export const NotesTableFilters = async () => {
     <>
       {noteTypeItems.length > 0 && (
         <MultiSelectComboboxFilter
-          name={CITIZEN_LOG_TABLE_NOTE_TYPE_PARAM}
-          label="Notizart"
-          items={noteTypeItems}
-          resetCursorPagination
+          filter={citizenLogTableFilters.fields.note_type}
+          choices={noteTypeItems}
         />
       )}
 
       {classificationLevelItems.length > 0 && (
         <MultiSelectComboboxFilter
-          name={CITIZEN_LOG_TABLE_CLASSIFICATION_LEVEL_PARAM}
-          label="Geheimhaltungsstufe"
-          items={classificationLevelItems}
-          resetCursorPagination
+          filter={citizenLogTableFilters.fields.classification_level}
+          choices={classificationLevelItems}
         />
       )}
 

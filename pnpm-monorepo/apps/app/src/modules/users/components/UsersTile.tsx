@@ -4,7 +4,7 @@ import { UserRole } from "@sam-monorepo/database/browser";
 import clsx from "clsx";
 import { type SearchParams } from "nuqs/server";
 import { getUsersWithEntities } from "../queries/getUsersWithEntities";
-import { loadUserListSearchParams } from "../utils/userListSearchParams";
+import { userListFilters } from "../utils/userListFilters";
 import { UsersTable } from "./UsersTable";
 
 interface Props {
@@ -14,7 +14,7 @@ interface Props {
 
 export const UsersTile = async ({ className, searchParams }: Props) => {
   const { sort, q, banned, two_factor, cursor } =
-    await loadUserListSearchParams(searchParams);
+    await userListFilters.load(searchParams);
 
   const authentication = await requireAuthenticationPage();
   // The use cases check the same role: an admin who assumes a user gets the

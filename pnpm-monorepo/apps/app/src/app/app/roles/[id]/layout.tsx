@@ -1,5 +1,5 @@
 import { requireAuthenticationPage } from "@/modules/auth/server";
-import { serializeCitizenTableSearchParams } from "@/modules/citizen/utils/citizenTableSearchParams";
+import { serializeCitizenTableSearchParams } from "@/modules/citizen/utils/citizenListFilters";
 import { SubNavigation } from "@/modules/common/components/SubNavigation";
 import { generateMetadataWithTryCatch } from "@/modules/common/utils/generateMetadataWithTryCatch";
 import { getRoleById } from "@/modules/roles/queries/getRoleById";

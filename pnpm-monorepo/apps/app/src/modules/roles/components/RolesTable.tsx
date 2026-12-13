@@ -1,4 +1,4 @@
-import { serializeCitizenTableSearchParams } from "@/modules/citizen/utils/citizenTableSearchParams";
+import { serializeCitizenTableSearchParams } from "@/modules/citizen/utils/citizenListFilters";
 import { Link } from "@/modules/common/components/Link";
 import { Table, TBody, THead, TRow } from "@/modules/common/components/Table";
 import {

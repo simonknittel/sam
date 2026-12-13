@@ -3,7 +3,7 @@ import {
   getRequestActor,
   throwApplicationErrorForPage,
 } from "@/modules/application";
-import { CITIZEN_LOG_TABLE_TYPE_PARAM } from "@/modules/citizen/utils/citizenLogTableSearchParams";
+import { citizenLogTableFilters } from "@/modules/citizen/utils/citizenLogTableFilters";
 import { citizenLogTypeTranslations } from "@/modules/citizen/utils/citizenLogTypeTranslations";
 import { MultiSelectComboboxFilter } from "@/modules/common/components/layouts/SidebarLayout/Filters/MultiSelectComboboxFilter";
 import { findIdentityLogTableFilterOptions } from "@sam-monorepo/application";
@@ -19,13 +19,11 @@ export const OtherFilters = async () => {
     <>
       {options.types.length > 0 && (
         <MultiSelectComboboxFilter
-          name={CITIZEN_LOG_TABLE_TYPE_PARAM}
-          label="Merkmal"
-          items={options.types.map((type) => ({
+          filter={citizenLogTableFilters.fields.type}
+          choices={options.types.map((type) => ({
             value: type,
             label: citizenLogTypeTranslations[type],
           }))}
-          resetCursorPagination
         />
       )}
 

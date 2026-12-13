@@ -1,5 +1,6 @@
 import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { UpcomingBirthdaysTile } from "@/modules/citizen/components/UpcomingBirthdaysTile";
+import { birthdayListFilters } from "@/modules/citizen/utils/birthdayListFilters";
 import { MaxWidthContent } from "@/modules/common/components/layouts/MaxWidthContent";
 import { SidebarLayout } from "@/modules/common/components/layouts/SidebarLayout";
 import { TextSearchFilter } from "@/modules/common/components/layouts/SidebarLayout/Filters/TextSearchFilter";
@@ -23,7 +24,7 @@ export default async function Page({
   return (
     <MaxWidthContent>
       <SidebarLayout
-        sidebar={<TextSearchFilter label="Citizen" placeholder="Handle..." />}
+        sidebar={<TextSearchFilter filter={birthdayListFilters.fields.q} />}
       >
         <SuspenseWithErrorBoundaryTile>
           <UpcomingBirthdaysTile searchParams={searchParams} />

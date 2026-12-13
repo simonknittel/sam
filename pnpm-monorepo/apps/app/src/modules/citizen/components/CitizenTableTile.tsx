@@ -5,8 +5,8 @@ import {
 } from "@/modules/application";
 import {
   CitizenTableSort,
-  loadCitizenTableSearchParams,
-} from "@/modules/citizen/utils/citizenTableSearchParams";
+  citizenListFilters,
+} from "@/modules/citizen/utils/citizenListFilters";
 import {
   TableTile,
   type TableColumn,
@@ -14,7 +14,6 @@ import {
 import { CursorPaginationControls } from "@/modules/common/CursorPagination/CursorPaginationControls";
 import {
   CitizenListSort,
-  CitizenUnknownAttribute,
   listCitizens,
   listCitizensInputSchema,
   UnknownCursorBehavior,
@@ -40,11 +39,6 @@ const toCitizenListSort = (sort: CitizenTableSort) => {
       throw new Error(`Unknown sort: ${sort satisfies never}`);
   }
 };
-
-const isCitizenUnknownAttribute = (
-  value: string,
-): value is CitizenUnknownAttribute =>
-  Object.values<string>(CitizenUnknownAttribute).includes(value);
 
 const PAGE_SIZE = 50;
 
@@ -109,7 +103,7 @@ export const CitizenTableTile = async ({ className, searchParams }: Props) => {
   const actor = await getRequestActor();
 
   const { unknown, role, sort, cursor, direction } =
-    await loadCitizenTableSearchParams(searchParams);
+    await citizenListFilters.load(searchParams);
 
   const showLastSeenAtColumn = actor.authorize("lastSeen", "read");
   const showTeamspeakIdColumn = actor.authorize("teamspeak-id", "read");
@@ -121,7 +115,7 @@ export const CitizenTableTile = async ({ className, searchParams }: Props) => {
     actor,
     listCitizensInputSchema.parse({
       role_ids: [...new Set(role)],
-      unknown: [...new Set(unknown.filter(isCitizenUnknownAttribute))],
+      unknown: [...new Set(unknown)],
       sort: toCitizenListSort(sort),
       limit: PAGE_SIZE,
       cursor: cursor ?? undefined,

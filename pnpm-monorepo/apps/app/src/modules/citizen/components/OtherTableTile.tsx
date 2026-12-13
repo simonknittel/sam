@@ -4,9 +4,9 @@ import {
   throwApplicationErrorForPage,
 } from "@/modules/application";
 import {
+  citizenLogTableFilters,
   limitFilterValues,
-  loadCitizenLogTableSearchParams,
-} from "@/modules/citizen/utils/citizenLogTableSearchParams";
+} from "@/modules/citizen/utils/citizenLogTableFilters";
 import {
   TableTile,
   type TableColumn,
@@ -41,7 +41,7 @@ interface Props {
 
 export const OtherTableTile = async ({ className, searchParams }: Props) => {
   const { type, confirmation, sort, cursor, direction } =
-    await loadCitizenLogTableSearchParams(searchParams);
+    await citizenLogTableFilters.load(searchParams);
 
   const { rows, nextCursor, prevCursor } = await findIdentityLogTablePage(
     getApplicationContext(),

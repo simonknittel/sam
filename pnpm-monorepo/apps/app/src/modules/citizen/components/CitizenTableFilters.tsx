@@ -1,10 +1,8 @@
 import { getRequestActor } from "@/modules/application";
 import {
-  CITIZEN_TABLE_DEFAULT_SORT,
-  CITIZEN_TABLE_ROLE_PARAM,
-  CITIZEN_TABLE_UNKNOWN_PARAM,
-  CitizenTableSort,
-} from "@/modules/citizen/utils/citizenTableSearchParams";
+  citizenListFilters,
+  LAST_SEEN_SORTS,
+} from "@/modules/citizen/utils/citizenListFilters";
 import { MultiSelectComboboxFilter } from "@/modules/common/components/layouts/SidebarLayout/Filters/MultiSelectComboboxFilter";
 import { SingleSelectComboboxFilter } from "@/modules/common/components/layouts/SidebarLayout/Filters/SingleSelectComboboxFilter";
 import { RoleFilter } from "@/modules/roles/components/RoleFilter";
@@ -19,71 +17,33 @@ export const CitizenTableFilters = async () => {
   const showLastSeenAt = actor.authorize("lastSeen", "read");
 
   const visibleRoles = await getVisibleRoles();
+  const { fields } = citizenListFilters;
 
   return (
     <>
       <MultiSelectComboboxFilter
-        name={CITIZEN_TABLE_UNKNOWN_PARAM}
-        label="Unbekannt"
-        items={[
-          { value: CitizenUnknownAttribute.Handle, label: "Handles" },
-          ...(showDiscordId
-            ? [
-                {
-                  value: CitizenUnknownAttribute.DiscordId,
-                  label: "Discord IDs",
-                },
-              ]
-            : []),
-          ...(showTeamspeakId
-            ? [
-                {
-                  value: CitizenUnknownAttribute.TeamspeakId,
-                  label: "TeamSpeak IDs",
-                },
-              ]
-            : []),
-        ]}
-        resetCursorPagination
+        filter={fields.unknown}
+        choices={(fields.unknown.choices ?? []).filter(
+          (choice) =>
+            (choice.value !== CitizenUnknownAttribute.DiscordId ||
+              showDiscordId) &&
+            (choice.value !== CitizenUnknownAttribute.TeamspeakId ||
+              showTeamspeakId),
+        )}
       />
 
       {visibleRoles.length > 0 && (
         <RoleFilter
-          name={CITIZEN_TABLE_ROLE_PARAM}
-          resetCursorPagination
+          filter={fields.role}
           max={MAXIMUM_CITIZEN_LIST_ROLE_FILTERS}
         />
       )}
 
       <SingleSelectComboboxFilter
-        name="sort"
-        label="Sortierung"
-        items={[
-          /** The filter selects the first item while the URL has no sort */
-          {
-            value: CITIZEN_TABLE_DEFAULT_SORT,
-            label: "Erstellt am ↓",
-          },
-          {
-            value: CitizenTableSort.CreatedAtAscending,
-            label: "Erstellt am ↑",
-          },
-          { value: CitizenTableSort.HandleAscending, label: "Handle A - Z" },
-          { value: CitizenTableSort.HandleDescending, label: "Handle Z - A" },
-          ...(showLastSeenAt
-            ? [
-                {
-                  value: CitizenTableSort.LastSeenAtDescending,
-                  label: "Zuletzt gesehen ↓",
-                },
-                {
-                  value: CitizenTableSort.LastSeenAtAscending,
-                  label: "Zuletzt gesehen ↑",
-                },
-              ]
-            : []),
-        ]}
-        resetCursorPagination
+        filter={fields.sort}
+        choices={(fields.sort.choices ?? []).filter(
+          (choice) => showLastSeenAt || !LAST_SEEN_SORTS.has(choice.value),
+        )}
       />
     </>
   );
