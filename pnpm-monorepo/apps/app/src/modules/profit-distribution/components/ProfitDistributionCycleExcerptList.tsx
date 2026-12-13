@@ -1,3 +1,5 @@
+import { EmptyState } from "@/modules/common/components/EmptyState";
+import { Tile } from "@/modules/common/components/Tile";
 import clsx from "clsx";
 import { type SearchParams } from "nuqs/server";
 import { getProfitDistributionCycles } from "../queries/getProfitDistributionCycles";
@@ -13,9 +15,11 @@ export const ProfitDistributionCycleExcerptList = async ({
   className,
   searchParams,
 }: Props) => {
-  const { status } = await cycleListFilters.load(searchParams);
+  const filters = await cycleListFilters.load(searchParams);
 
-  const profitDistributionCycles = await getProfitDistributionCycles(status);
+  const profitDistributionCycles = await getProfitDistributionCycles(
+    filters.status,
+  );
 
   return (
     <div className={clsx("flex flex-col gap-0.5", className)}>
@@ -27,9 +31,14 @@ export const ProfitDistributionCycleExcerptList = async ({
           />
         ))
       ) : (
-        <div className="rounded-primary bg-secondary p-4 text-center">
-          <p>Keine SINcome-Zeiträume gefunden</p>
-        </div>
+        <Tile>
+          <EmptyState
+            activeFilters={cycleListFilters.getActiveFilters(filters)}
+            filteredMessage="Keine SINcome-Zeiträume für diese Filter."
+          >
+            Keine SINcome-Zeiträume gefunden
+          </EmptyState>
+        </Tile>
       )}
     </div>
   );

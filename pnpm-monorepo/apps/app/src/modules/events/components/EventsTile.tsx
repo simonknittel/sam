@@ -1,4 +1,6 @@
 import { CursorPaginationControls } from "@/modules/common/CursorPagination/CursorPaginationControls";
+import { EmptyState } from "@/modules/common/components/EmptyState";
+import { Tile } from "@/modules/common/components/Tile";
 import clsx from "clsx";
 import { type SearchParams } from "nuqs/server";
 import { getEvents } from "../queries/getEvents";
@@ -11,8 +13,8 @@ interface Props {
 }
 
 export const EventsTile = async ({ className, searchParams }: Props) => {
-  const { status, participating, type, cursor, direction } =
-    await eventListFilters.load(searchParams);
+  const filters = await eventListFilters.load(searchParams);
+  const { status, participating, type, cursor, direction } = filters;
 
   const {
     events,
@@ -24,11 +26,14 @@ export const EventsTile = async ({ className, searchParams }: Props) => {
 
   if (events.length <= 0)
     return (
-      <section className={clsx(className)}>
-        <div className="flex flex-col items-center gap-4 rounded-primary bg-neutral-800/50 p-4">
-          <p>Keine Events gefunden</p>
-        </div>
-      </section>
+      <Tile className={className}>
+        <EmptyState
+          activeFilters={eventListFilters.getActiveFilters(filters)}
+          filteredMessage="Keine Events für diese Filter."
+        >
+          Keine Events gefunden
+        </EmptyState>
+      </Tile>
     );
 
   return (

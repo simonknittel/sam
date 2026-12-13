@@ -1,6 +1,8 @@
 "use client";
 
 import { AsciiSpinner } from "@/modules/common/components/AsciiSpinner";
+import { EmptyState } from "@/modules/common/components/EmptyState";
+import { LoadMoreFooter } from "@/modules/common/components/LoadMoreFooter";
 import { useTabsContext } from "@/modules/common/components/tabs/TabsContext";
 import { api } from "@/trpc/react";
 import { OnSiteNotificationTab } from "@sam-monorepo/domain";
@@ -82,11 +84,11 @@ export const NotificationList = ({ tab, onNavigate }: Props) => {
 
   if (notifications.length <= 0)
     return (
-      <p className={clsx(statusMessageClassName, "text-sm text-neutral-500")}>
+      <EmptyState className={clsx(statusMessageClassName, "text-sm")}>
         {tab === OnSiteNotificationTab.Inbox
           ? "Keine Benachrichtigungen"
           : "Keine archivierten Benachrichtigungen"}
-      </p>
+      </EmptyState>
     );
 
   return (
@@ -106,14 +108,11 @@ export const NotificationList = ({ tab, onNavigate }: Props) => {
 
       {hasNextPage && (
         <li>
-          <button
-            type="button"
-            onClick={() => void fetchNextPage()}
-            disabled={isFetchingNextPage}
-            className="w-full p-3 text-center font-mono text-sm text-interaction-500 uppercase hover:underline focus-visible:underline active:scale-95 enabled:cursor-pointer disabled:opacity-50"
-          >
-            {isFetchingNextPage ? "Wird geladen..." : "Mehr laden"}
-          </button>
+          <LoadMoreFooter
+            className="p-3"
+            isLoading={isFetchingNextPage}
+            onLoadMore={() => void fetchNextPage()}
+          />
         </li>
       )}
     </ul>

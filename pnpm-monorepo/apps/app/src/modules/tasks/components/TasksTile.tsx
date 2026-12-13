@@ -1,4 +1,6 @@
 import { CursorPaginationControls } from "@/modules/common/CursorPagination/CursorPaginationControls";
+import { EmptyState } from "@/modules/common/components/EmptyState";
+import { Tile } from "@/modules/common/components/Tile";
 import clsx from "clsx";
 import { type SearchParams } from "nuqs/server";
 import { getTasks } from "../queries/getTasks";
@@ -11,8 +13,8 @@ interface Props {
 }
 
 export const TasksTile = async ({ className, searchParams }: Props) => {
-  const { status, accepted, managed_by, cursor, direction } =
-    await taskListFilters.load(searchParams);
+  const filters = await taskListFilters.load(searchParams);
+  const { status, accepted, managed_by, cursor, direction } = filters;
 
   const { tasks, newTaskIds, nextCursor, prevCursor } = await getTasks(
     status,
@@ -24,11 +26,14 @@ export const TasksTile = async ({ className, searchParams }: Props) => {
 
   if (tasks.length <= 0)
     return (
-      <section className={clsx(className)}>
-        <div className="rounded-primary bg-secondary p-4 text-center">
-          <p>Keine Tasks gefunden</p>
-        </div>
-      </section>
+      <Tile className={className}>
+        <EmptyState
+          activeFilters={taskListFilters.getActiveFilters(filters)}
+          filteredMessage="Keine Tasks für diese Filter."
+        >
+          Keine Tasks gefunden
+        </EmptyState>
+      </Tile>
     );
 
   return (
