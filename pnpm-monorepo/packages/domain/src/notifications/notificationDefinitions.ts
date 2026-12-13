@@ -1,62 +1,14 @@
 import * as z from "zod/mini";
-import {
-  roleAddedNotification,
-  roleLevelIncreasedNotification,
-} from "./definitions/careerNotifications.js";
-import {
-  eventApplicationAnsweredNotification,
-  eventApplicationCreatedNotification,
-  eventBriefingPublishedNotification,
-  eventBriefingUpdatedNotification,
-  eventCreatedNotification,
-  eventDeletedNotification,
-  eventInvitationAnsweredNotification,
-  eventInvitationCreatedNotification,
-  eventLineupEnabledNotification,
-  eventManagerAddedNotification,
-  eventMorningReminderNotification,
-  eventParticipationAddedNotification,
-  eventParticipationChangedNotification,
-  eventParticipationRemovedNotification,
-  eventPositionApplicationCreatedNotification,
-  eventPositionAssignedNotification,
-  eventPositionUnassignedNotification,
-  eventPositionVacatedNotification,
-  eventRescheduledNotification,
-  eventStartingNotification,
-  eventUpdatedNotification,
-} from "./definitions/eventNotifications.js";
-import { fleetUpdateReminderNotification } from "./definitions/fleetNotifications.js";
-import {
-  birthdayNotification,
-  newYearNotification,
-  welcomeNotification,
-} from "./definitions/greetingNotifications.js";
-import { manualNotification } from "./definitions/manualNotifications.js";
-import {
-  penaltyEntryCreatedNotification,
-  penaltyEntryDeletedNotification,
-  penaltyEntryExpiredNotification,
-} from "./definitions/penaltyPointNotifications.js";
-import {
-  sincomePayoutDisbursedNotification,
-  sincomePayoutReminderNotification,
-  sincomePayoutStartedNotification,
-} from "./definitions/profitDistributionNotifications.js";
-import { silcTransactionCreatedNotification } from "./definitions/silcNotifications.js";
-import {
-  taskAcceptedNotification,
-  taskAssignmentUpdatedNotification,
-  taskCancelledNotification,
-  taskCompletedNotification,
-  taskCreatedNotification,
-  taskDeadlineReminderNotification,
-  taskDeletedNotification,
-} from "./definitions/taskNotifications.js";
-import {
-  wikiCitizenMentionedNotification,
-  wikiPageReportedNotification,
-} from "./definitions/wikiNotifications.js";
+import { CAREER_NOTIFICATIONS } from "./definitions/careerNotifications.js";
+import { EVENT_NOTIFICATIONS } from "./definitions/eventNotifications.js";
+import { FLEET_NOTIFICATIONS } from "./definitions/fleetNotifications.js";
+import { GREETING_NOTIFICATIONS } from "./definitions/greetingNotifications.js";
+import { MANUAL_NOTIFICATIONS } from "./definitions/manualNotifications.js";
+import { PENALTY_POINT_NOTIFICATIONS } from "./definitions/penaltyPointNotifications.js";
+import { PROFIT_DISTRIBUTION_NOTIFICATIONS } from "./definitions/profitDistributionNotifications.js";
+import { SILC_NOTIFICATIONS } from "./definitions/silcNotifications.js";
+import { TASK_NOTIFICATIONS } from "./definitions/taskNotifications.js";
+import { WIKI_NOTIFICATIONS } from "./definitions/wikiNotifications.js";
 import type {
   NotificationDefinition,
   NotificationText,
@@ -73,59 +25,17 @@ import {
  * `docs/architecture.md`
  */
 export const NOTIFICATION_DEFINITIONS = {
-  [NotificationKind.EventCreated]: eventCreatedNotification,
-  [NotificationKind.EventUpdated]: eventUpdatedNotification,
-  [NotificationKind.EventRescheduled]: eventRescheduledNotification,
-  [NotificationKind.EventDeleted]: eventDeletedNotification,
-  [NotificationKind.EventLineupEnabled]: eventLineupEnabledNotification,
-  [NotificationKind.EventPositionAssigned]: eventPositionAssignedNotification,
-  [NotificationKind.EventPositionUnassigned]:
-    eventPositionUnassignedNotification,
-  [NotificationKind.EventBriefingPublished]: eventBriefingPublishedNotification,
-  [NotificationKind.EventBriefingUpdated]: eventBriefingUpdatedNotification,
-  [NotificationKind.EventMorningReminder]: eventMorningReminderNotification,
-  [NotificationKind.EventStarting]: eventStartingNotification,
-  [NotificationKind.EventParticipationAdded]:
-    eventParticipationAddedNotification,
-  [NotificationKind.EventParticipationRemoved]:
-    eventParticipationRemovedNotification,
-  [NotificationKind.EventInvitationCreated]: eventInvitationCreatedNotification,
-  [NotificationKind.EventApplicationAnswered]:
-    eventApplicationAnsweredNotification,
-  [NotificationKind.EventManagerAdded]: eventManagerAddedNotification,
-  [NotificationKind.EventParticipationChanged]:
-    eventParticipationChangedNotification,
-  [NotificationKind.EventPositionVacated]: eventPositionVacatedNotification,
-  [NotificationKind.EventPositionApplicationCreated]:
-    eventPositionApplicationCreatedNotification,
-  [NotificationKind.EventInvitationAnswered]:
-    eventInvitationAnsweredNotification,
-  [NotificationKind.EventApplicationCreated]:
-    eventApplicationCreatedNotification,
-  [NotificationKind.FleetUpdateReminder]: fleetUpdateReminderNotification,
-  [NotificationKind.RoleAdded]: roleAddedNotification,
-  [NotificationKind.RoleLevelIncreased]: roleLevelIncreasedNotification,
-  [NotificationKind.ManualNotification]: manualNotification,
-  [NotificationKind.SilcTransactionCreated]: silcTransactionCreatedNotification,
-  [NotificationKind.SincomePayoutStarted]: sincomePayoutStartedNotification,
-  [NotificationKind.SincomePayoutReminder]: sincomePayoutReminderNotification,
-  [NotificationKind.SincomePayoutDisbursed]: sincomePayoutDisbursedNotification,
-  [NotificationKind.Birthday]: birthdayNotification,
-  [NotificationKind.NewYear]: newYearNotification,
-  [NotificationKind.PenaltyEntryCreated]: penaltyEntryCreatedNotification,
-  [NotificationKind.PenaltyEntryExpired]: penaltyEntryExpiredNotification,
-  [NotificationKind.PenaltyEntryDeleted]: penaltyEntryDeletedNotification,
-  [NotificationKind.TaskCreated]: taskCreatedNotification,
-  [NotificationKind.TaskAssignmentUpdated]: taskAssignmentUpdatedNotification,
-  [NotificationKind.TaskAccepted]: taskAcceptedNotification,
-  [NotificationKind.TaskDeadlineReminder]: taskDeadlineReminderNotification,
-  [NotificationKind.TaskCompleted]: taskCompletedNotification,
-  [NotificationKind.TaskCancelled]: taskCancelledNotification,
-  [NotificationKind.TaskDeleted]: taskDeletedNotification,
-  [NotificationKind.WikiPageReported]: wikiPageReportedNotification,
-  [NotificationKind.WikiCitizenMentioned]: wikiCitizenMentionedNotification,
-  [NotificationKind.Welcome]: welcomeNotification,
-} as const satisfies Record<NotificationKind, NotificationDefinition>;
+  ...CAREER_NOTIFICATIONS,
+  ...EVENT_NOTIFICATIONS,
+  ...FLEET_NOTIFICATIONS,
+  ...GREETING_NOTIFICATIONS,
+  ...MANUAL_NOTIFICATIONS,
+  ...PENALTY_POINT_NOTIFICATIONS,
+  ...PROFIT_DISTRIBUTION_NOTIFICATIONS,
+  ...SILC_NOTIFICATIONS,
+  ...TASK_NOTIFICATIONS,
+  ...WIKI_NOTIFICATIONS,
+} satisfies Record<NotificationKind, NotificationDefinition>;
 
 type NotificationDefinitions = typeof NOTIFICATION_DEFINITIONS;
 

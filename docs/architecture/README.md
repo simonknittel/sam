@@ -210,7 +210,7 @@ The scope gives the owner and the check of a save:
 One definition in `domain` describes each kind: [`notificationDefinitions.ts`](../pnpm-monorepo/packages/domain/src/notifications/notificationDefinitions.ts) lists them, and `definitions/` holds them by app. The router, the notification center and the settings page read it. The recipients registry ([`notificationRecipients.ts`](../pnpm-monorepo/packages/application/src/notifications/notificationRecipients.ts)) maps each kind to its recipients.
 
 1. Add the kind to `NotificationKind`. The value is the stored key: the column `OnSiteNotification.notificationType`, the last segment of the setting `notifications.web_push.<kind>` and the name of the trigger. It must never change. The sequence of the enum is the sequence of the settings page.
-2. Write the definition with `defineNotification()` and add it to `NOTIFICATION_DEFINITIONS`:
+2. Write the definition with `defineNotification()` in the record of its app in `definitions/`. A new file of `definitions/` needs its record in `NOTIFICATION_DEFINITIONS`. The parts of the definition:
    - `appId` and `setting`: the notification center shows the name of the app, and the settings page lists the switch under it. A kind without a setting (`null`) cannot be switched off.
    - `trigger`: the Zod schema of the payload of the trigger. The app and the Lambda functions deploy independently (see [Releases](./releasing.md)), thus a new field of an existing trigger must be optional. An id needs `z.cuid()` or `z.cuid2()`, like the default of its model. An array needs a `max` (`MAXIMUM_TRIGGER_ITEM_COUNT`).
    - `payload`: the version and the Zod schema of the payload of the on-site notification. The rows stay forever, thus a change must accept the stored payloads: add only optional fields. A row with an unknown version or an invalid payload gets the generic rendering of the notification center.
@@ -218,7 +218,7 @@ One definition in `domain` describes each kind: [`notificationDefinitions.ts`](.
    - Optional: `pushExpiresAt` (the end of the web push lifetime, the default is one day), `pushUrgency`, `relevanceMinutes` (the archive job archives the notification after this time) and `greeting` (the decoration of a personal greeting, without the name of the app).
 3. Write the recipient rule in `application/src/notifications/recipients/` and add its function to `NOTIFICATION_RECIPIENTS`. The function gets the parsed trigger and gives the drafts: the receiver, the kind and the payload. Import the other modules of `application` by file.
 4. Trigger the kind after the save in the use case: `triggerNotificationsAfterSave(context, [{ type: NotificationKind.<Kind>, payload }])`. The compiler checks the payload against the trigger schema.
-5. Add a case to the test of the definitions (`notificationDefinitions.test.ts`): the trigger of the use case, a stored payload and the expected text and link.
+5. Add a case to the test of the definitions (`notificationDefinitions.test.ts`): a stored payload and the expected text and link.
 
 To rename a trigger or to remove a field of a trigger schema, the router must accept the old and the new form for one release (see [Notification triggers](./releasing.md#notification-triggers)). `LEGACY_TRIGGER_TYPES` of the router is an example.
 

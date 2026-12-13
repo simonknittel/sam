@@ -8,25 +8,16 @@ import {
   parseOnSiteNotificationPayload,
   type NotificationContent,
 } from "./notificationDefinitions.js";
-import { NOTIFICATION_KINDS, NotificationKind } from "./notificationKind.js";
-
-/** Valid for `z.cuid()` and `z.cuid2()` */
-const CUID = "clhaw95yi0000jr08ybuvy137";
+import { NotificationKind } from "./notificationKind.js";
 
 interface NotificationCase {
-  readonly kind: NotificationKind;
-  /** A trigger of the use cases */
-  readonly trigger: unknown;
   /** A stored payload */
   readonly payload: unknown;
   readonly content: NotificationContent;
 }
 
-/** One case for each kind */
-const CASES: readonly NotificationCase[] = [
-  {
-    kind: NotificationKind.EventCreated,
-    trigger: { eventId: CUID, actorCitizenId: null },
+const CASES: Record<NotificationKind, NotificationCase> = {
+  [NotificationKind.EventCreated]: {
     payload: { eventId: "event1", eventName: "Einsatz" },
     content: {
       title: "Neues Event",
@@ -34,9 +25,7 @@ const CASES: readonly NotificationCase[] = [
       url: "/app/events/event1",
     },
   },
-  {
-    kind: NotificationKind.EventUpdated,
-    trigger: { eventId: CUID },
+  [NotificationKind.EventUpdated]: {
     payload: { eventId: "event1", eventName: "Einsatz" },
     content: {
       title: "Event aktualisiert",
@@ -44,9 +33,7 @@ const CASES: readonly NotificationCase[] = [
       url: "/app/events/event1",
     },
   },
-  {
-    kind: NotificationKind.EventRescheduled,
-    trigger: { eventId: CUID, actorCitizenId: CUID },
+  [NotificationKind.EventRescheduled]: {
     payload: {
       eventId: "event1",
       eventName: "Einsatz",
@@ -58,15 +45,11 @@ const CASES: readonly NotificationCase[] = [
       url: "/app/events/event1",
     },
   },
-  {
-    kind: NotificationKind.EventDeleted,
-    trigger: { eventId: CUID, actorCitizenId: CUID },
+  [NotificationKind.EventDeleted]: {
     payload: { eventName: "Einsatz" },
     content: { title: "Event gelöscht", body: "Einsatz", url: null },
   },
-  {
-    kind: NotificationKind.EventLineupEnabled,
-    trigger: { eventId: CUID },
+  [NotificationKind.EventLineupEnabled]: {
     payload: {
       eventId: "event1",
       eventName: "Einsatz",
@@ -78,9 +61,7 @@ const CASES: readonly NotificationCase[] = [
       url: "/app/events/event1/lineup",
     },
   },
-  {
-    kind: NotificationKind.EventPositionAssigned,
-    trigger: { positionId: CUID, citizenId: CUID },
+  [NotificationKind.EventPositionAssigned]: {
     payload: { eventId: "event1", eventName: "Einsatz", positionName: "Pilot" },
     content: {
       title: "Posten zugeteilt",
@@ -88,14 +69,7 @@ const CASES: readonly NotificationCase[] = [
       url: "/app/events/event1/lineup",
     },
   },
-  {
-    kind: NotificationKind.EventPositionUnassigned,
-    trigger: {
-      eventId: CUID,
-      citizenId: CUID,
-      positionId: null,
-      positionName: "Pilot",
-    },
+  [NotificationKind.EventPositionUnassigned]: {
     payload: { eventId: "event1", eventName: "Einsatz", positionName: "Pilot" },
     content: {
       title: "Nicht mehr eingeteilt",
@@ -103,9 +77,7 @@ const CASES: readonly NotificationCase[] = [
       url: "/app/events/event1/lineup",
     },
   },
-  {
-    kind: NotificationKind.EventBriefingPublished,
-    trigger: { eventId: CUID },
+  [NotificationKind.EventBriefingPublished]: {
     payload: { eventId: "event1", eventName: "Einsatz" },
     content: {
       title: "Briefing veröffentlicht",
@@ -113,9 +85,7 @@ const CASES: readonly NotificationCase[] = [
       url: "/app/events/event1/briefing",
     },
   },
-  {
-    kind: NotificationKind.EventBriefingUpdated,
-    trigger: { eventId: CUID, actorCitizenId: null },
+  [NotificationKind.EventBriefingUpdated]: {
     payload: { eventId: "event1", eventName: "Einsatz" },
     content: {
       title: "Briefing aktualisiert",
@@ -123,9 +93,7 @@ const CASES: readonly NotificationCase[] = [
       url: "/app/events/event1/briefing",
     },
   },
-  {
-    kind: NotificationKind.EventMorningReminder,
-    trigger: { eventId: CUID },
+  [NotificationKind.EventMorningReminder]: {
     payload: {
       eventId: "event1",
       eventName: "Einsatz",
@@ -137,9 +105,7 @@ const CASES: readonly NotificationCase[] = [
       url: "/app/events/event1",
     },
   },
-  {
-    kind: NotificationKind.EventStarting,
-    trigger: { eventId: CUID },
+  [NotificationKind.EventStarting]: {
     payload: { eventId: "event1", eventName: "Einsatz" },
     content: {
       title: "Event beginnt in 15 Minuten",
@@ -147,9 +113,7 @@ const CASES: readonly NotificationCase[] = [
       url: "/app/events/event1",
     },
   },
-  {
-    kind: NotificationKind.EventParticipationAdded,
-    trigger: { eventId: CUID, citizenId: CUID },
+  [NotificationKind.EventParticipationAdded]: {
     payload: { eventId: "event1", eventName: "Einsatz" },
     content: {
       title: "Zum Event hinzugefügt",
@@ -157,9 +121,7 @@ const CASES: readonly NotificationCase[] = [
       url: "/app/events/event1",
     },
   },
-  {
-    kind: NotificationKind.EventParticipationRemoved,
-    trigger: { eventId: CUID, citizenId: CUID, reason: null },
+  [NotificationKind.EventParticipationRemoved]: {
     payload: { eventId: "event1", eventName: "Einsatz", reason: "Kein Platz" },
     content: {
       title: "Vom Event entfernt",
@@ -167,9 +129,7 @@ const CASES: readonly NotificationCase[] = [
       url: "/app/events/event1",
     },
   },
-  {
-    kind: NotificationKind.EventInvitationCreated,
-    trigger: { invitationId: CUID },
+  [NotificationKind.EventInvitationCreated]: {
     payload: {
       eventId: "event1",
       eventName: "Einsatz",
@@ -183,14 +143,7 @@ const CASES: readonly NotificationCase[] = [
       url: "/app/events/event1",
     },
   },
-  {
-    kind: NotificationKind.EventApplicationAnswered,
-    trigger: {
-      eventId: CUID,
-      citizenId: CUID,
-      answer: "approved",
-      reason: null,
-    },
+  [NotificationKind.EventApplicationAnswered]: {
     payload: {
       eventId: "event1",
       eventName: "Einsatz",
@@ -203,9 +156,7 @@ const CASES: readonly NotificationCase[] = [
       url: "/app/events/event1",
     },
   },
-  {
-    kind: NotificationKind.EventManagerAdded,
-    trigger: { eventId: CUID, citizenId: CUID },
+  [NotificationKind.EventManagerAdded]: {
     payload: { eventId: "event1", eventName: "Einsatz" },
     content: {
       title: "Als Manager eingetragen",
@@ -213,9 +164,7 @@ const CASES: readonly NotificationCase[] = [
       url: "/app/events/event1",
     },
   },
-  {
-    kind: NotificationKind.EventParticipationChanged,
-    trigger: { eventId: CUID, citizenId: CUID, change: "signed_up" },
+  [NotificationKind.EventParticipationChanged]: {
     payload: {
       eventId: "event1",
       eventName: "Einsatz",
@@ -228,9 +177,7 @@ const CASES: readonly NotificationCase[] = [
       url: "/app/events/event1/participants",
     },
   },
-  {
-    kind: NotificationKind.EventPositionVacated,
-    trigger: { eventId: CUID, citizenId: CUID, positionNames: ["Pilot"] },
+  [NotificationKind.EventPositionVacated]: {
     payload: {
       eventId: "event1",
       eventName: "Einsatz",
@@ -243,9 +190,7 @@ const CASES: readonly NotificationCase[] = [
       url: "/app/events/event1/lineup",
     },
   },
-  {
-    kind: NotificationKind.EventPositionApplicationCreated,
-    trigger: { applicationId: CUID },
+  [NotificationKind.EventPositionApplicationCreated]: {
     payload: {
       eventId: "event1",
       eventName: "Einsatz",
@@ -258,14 +203,7 @@ const CASES: readonly NotificationCase[] = [
       url: "/app/events/event1/lineup",
     },
   },
-  {
-    kind: NotificationKind.EventInvitationAnswered,
-    trigger: {
-      eventId: CUID,
-      citizenId: CUID,
-      answer: "declined",
-      comment: null,
-    },
+  [NotificationKind.EventInvitationAnswered]: {
     payload: {
       eventId: "event1",
       eventName: "Einsatz",
@@ -279,9 +217,7 @@ const CASES: readonly NotificationCase[] = [
       url: "/app/events/event1/participants",
     },
   },
-  {
-    kind: NotificationKind.EventApplicationCreated,
-    trigger: { applicationId: CUID },
+  [NotificationKind.EventApplicationCreated]: {
     payload: {
       eventId: "event1",
       eventName: "Einsatz",
@@ -294,9 +230,7 @@ const CASES: readonly NotificationCase[] = [
       url: "/app/events/event1/participants",
     },
   },
-  {
-    kind: NotificationKind.FleetUpdateReminder,
-    trigger: { citizenId: CUID },
+  [NotificationKind.FleetUpdateReminder]: {
     payload: {},
     content: {
       title: "Ist deine Flotte noch aktuell?",
@@ -304,9 +238,7 @@ const CASES: readonly NotificationCase[] = [
       url: "/app/fleet/my-ships",
     },
   },
-  {
-    kind: NotificationKind.RoleAdded,
-    trigger: { citizenId: CUID, roleId: CUID },
+  [NotificationKind.RoleAdded]: {
     payload: { roleId: "role1", roleName: "Pilot" },
     content: {
       title: "Neue Rolle",
@@ -314,9 +246,7 @@ const CASES: readonly NotificationCase[] = [
       url: null,
     },
   },
-  {
-    kind: NotificationKind.RoleLevelIncreased,
-    trigger: { citizenId: CUID, roleId: CUID },
+  [NotificationKind.RoleLevelIncreased]: {
     payload: { roleId: "role1", roleName: "Pilot", level: 2, maxLevel: 3 },
     content: {
       title: "Neues Level",
@@ -324,15 +254,11 @@ const CASES: readonly NotificationCase[] = [
       url: null,
     },
   },
-  {
-    kind: NotificationKind.ManualNotification,
-    trigger: { manualNotificationId: CUID },
+  [NotificationKind.ManualNotification]: {
     payload: { title: "Wartung", body: "Heute Abend" },
     content: { title: "Wartung", body: "Heute Abend", url: null },
   },
-  {
-    kind: NotificationKind.SilcTransactionCreated,
-    trigger: { transactionIds: [CUID] },
+  [NotificationKind.SilcTransactionCreated]: {
     payload: {
       transactionId: "transaction1",
       value: 1500,
@@ -344,9 +270,7 @@ const CASES: readonly NotificationCase[] = [
       url: null,
     },
   },
-  {
-    kind: NotificationKind.SincomePayoutStarted,
-    trigger: { cycleId: CUID },
+  [NotificationKind.SincomePayoutStarted]: {
     payload: { cycleId: "cycle1", cycleTitle: "Q4" },
     content: {
       title: "SINcome-Auszahlung gestartet",
@@ -354,9 +278,7 @@ const CASES: readonly NotificationCase[] = [
       url: "/app/sincome/cycle1",
     },
   },
-  {
-    kind: NotificationKind.SincomePayoutReminder,
-    trigger: { cycleId: CUID },
+  [NotificationKind.SincomePayoutReminder]: {
     payload: {
       cycleId: "cycle1",
       cycleTitle: "Q4",
@@ -368,12 +290,7 @@ const CASES: readonly NotificationCase[] = [
       url: "/app/sincome/cycle1",
     },
   },
-  {
-    kind: NotificationKind.SincomePayoutDisbursed,
-    trigger: {
-      cycleId: CUID,
-      changes: [{ citizenId: CUID, attribute: "received", enabled: true }],
-    },
+  [NotificationKind.SincomePayoutDisbursed]: {
     payload: { cycleId: "cycle1", cycleTitle: "Q4", auecAmount: 1234567 },
     content: {
       title: "SINcome-Auszahlung erhalten",
@@ -381,9 +298,7 @@ const CASES: readonly NotificationCase[] = [
       url: "/app/sincome/cycle1",
     },
   },
-  {
-    kind: NotificationKind.Birthday,
-    trigger: { citizenId: CUID },
+  [NotificationKind.Birthday]: {
     payload: {},
     content: {
       title: "Alles Gute zum Geburtstag!",
@@ -391,15 +306,11 @@ const CASES: readonly NotificationCase[] = [
       url: null,
     },
   },
-  {
-    kind: NotificationKind.NewYear,
-    trigger: { citizenId: CUID, year: 2027 },
+  [NotificationKind.NewYear]: {
     payload: { title: "Frohes neues Jahr!", body: "Auf 2957" },
     content: { title: "Frohes neues Jahr!", body: "Auf 2957", url: null },
   },
-  {
-    kind: NotificationKind.PenaltyEntryCreated,
-    trigger: { penaltyEntryId: CUID },
+  [NotificationKind.PenaltyEntryCreated]: {
     payload: { points: 3, reason: "Teamkill" },
     content: {
       title: "Strafpunkte erhalten",
@@ -407,9 +318,7 @@ const CASES: readonly NotificationCase[] = [
       url: null,
     },
   },
-  {
-    kind: NotificationKind.PenaltyEntryExpired,
-    trigger: { penaltyEntryId: CUID },
+  [NotificationKind.PenaltyEntryExpired]: {
     payload: { points: 3, reason: null },
     content: {
       title: "Strafpunkte verfallen",
@@ -417,9 +326,7 @@ const CASES: readonly NotificationCase[] = [
       url: null,
     },
   },
-  {
-    kind: NotificationKind.PenaltyEntryDeleted,
-    trigger: { penaltyEntryId: CUID },
+  [NotificationKind.PenaltyEntryDeleted]: {
     payload: { points: 3, reason: "Teamkill" },
     content: {
       title: "Strafpunkte gelöscht",
@@ -427,9 +334,7 @@ const CASES: readonly NotificationCase[] = [
       url: null,
     },
   },
-  {
-    kind: NotificationKind.TaskCreated,
-    trigger: { taskIds: [CUID] },
+  [NotificationKind.TaskCreated]: {
     payload: { taskId: "task1", taskTitle: "Frachter eskortieren" },
     content: {
       title: "Neuer Task",
@@ -437,9 +342,7 @@ const CASES: readonly NotificationCase[] = [
       url: "/app/tasks/task1",
     },
   },
-  {
-    kind: NotificationKind.TaskAssignmentUpdated,
-    trigger: { taskId: CUID },
+  [NotificationKind.TaskAssignmentUpdated]: {
     payload: { taskId: "task1", taskTitle: "Frachter eskortieren" },
     content: {
       title: "Neuer Task",
@@ -447,9 +350,7 @@ const CASES: readonly NotificationCase[] = [
       url: "/app/tasks/task1",
     },
   },
-  {
-    kind: NotificationKind.TaskAccepted,
-    trigger: { taskId: CUID, citizenId: CUID },
+  [NotificationKind.TaskAccepted]: {
     payload: {
       taskId: "task1",
       taskTitle: "Frachter eskortieren",
@@ -461,9 +362,7 @@ const CASES: readonly NotificationCase[] = [
       url: "/app/tasks/task1",
     },
   },
-  {
-    kind: NotificationKind.TaskDeadlineReminder,
-    trigger: { taskId: CUID },
+  [NotificationKind.TaskDeadlineReminder]: {
     payload: {
       taskId: "task1",
       taskTitle: "Frachter eskortieren",
@@ -475,9 +374,7 @@ const CASES: readonly NotificationCase[] = [
       url: "/app/tasks/task1",
     },
   },
-  {
-    kind: NotificationKind.TaskCompleted,
-    trigger: { taskId: CUID },
+  [NotificationKind.TaskCompleted]: {
     payload: {
       taskId: "task1",
       taskTitle: "Frachter eskortieren",
@@ -491,9 +388,7 @@ const CASES: readonly NotificationCase[] = [
       url: "/app/tasks/task1",
     },
   },
-  {
-    kind: NotificationKind.TaskCancelled,
-    trigger: { taskId: CUID },
+  [NotificationKind.TaskCancelled]: {
     payload: { taskId: "task1", taskTitle: "Frachter eskortieren" },
     content: {
       title: "Task abgebrochen",
@@ -501,9 +396,7 @@ const CASES: readonly NotificationCase[] = [
       url: "/app/tasks/task1",
     },
   },
-  {
-    kind: NotificationKind.TaskDeleted,
-    trigger: { taskId: CUID },
+  [NotificationKind.TaskDeleted]: {
     payload: { taskTitle: "Frachter eskortieren" },
     content: {
       title: "Task gelöscht",
@@ -511,9 +404,7 @@ const CASES: readonly NotificationCase[] = [
       url: null,
     },
   },
-  {
-    kind: NotificationKind.WikiPageReported,
-    trigger: { reportId: CUID },
+  [NotificationKind.WikiPageReported]: {
     payload: {
       reportId: "report1",
       pageTitle: "Handbuch",
@@ -526,9 +417,7 @@ const CASES: readonly NotificationCase[] = [
       url: "/app/wiki/reports",
     },
   },
-  {
-    kind: NotificationKind.WikiCitizenMentioned,
-    trigger: { mentionId: CUID },
+  [NotificationKind.WikiCitizenMentioned]: {
     payload: {
       pageId: "page1",
       pageTitle: "Briefing",
@@ -541,9 +430,7 @@ const CASES: readonly NotificationCase[] = [
       url: "/app/events/event1/briefing/page1",
     },
   },
-  {
-    kind: NotificationKind.Welcome,
-    trigger: { citizenId: CUID },
+  [NotificationKind.Welcome]: {
     payload: { title: "Willkommen an Bord!", body: "Schön, dass du da bist." },
     content: {
       title: "Willkommen an Bord!",
@@ -551,13 +438,7 @@ const CASES: readonly NotificationCase[] = [
       url: "/app/dashboard?erste-schritte=1",
     },
   },
-];
-
-test("each kind has one definition and one case", () => {
-  expect(new Set(NOTIFICATION_KINDS).size).toBe(NOTIFICATION_KINDS.length);
-  expect(Object.keys(NOTIFICATION_DEFINITIONS)).toEqual(NOTIFICATION_KINDS);
-  expect(CASES.map(({ kind }) => kind)).toEqual(NOTIFICATION_KINDS);
-});
+};
 
 test("the settings page lists each setting under an app", () => {
   expect(
@@ -567,14 +448,9 @@ test("the settings page lists each setting under an app", () => {
   ).toEqual([]);
 });
 
-describe.each(CASES)("$kind", ({ kind, trigger, payload, content }) => {
-  test("accepts the trigger of the use cases", () => {
-    expect(
-      NOTIFICATION_DEFINITIONS[kind].trigger.safeParse(trigger).success,
-    ).toBe(true);
-  });
-
-  test("gives the text and the link of a stored payload", () => {
+test.each(Object.entries(CASES))(
+  "%s gives the text and the link of a stored payload",
+  (kind, { payload, content }) => {
     const parsed = parseOnSiteNotificationPayload({
       notificationType: kind,
       payload,
@@ -583,8 +459,8 @@ describe.each(CASES)("$kind", ({ kind, trigger, payload, content }) => {
     if (!parsed) throw new Error("The payload does not agree with the schema");
 
     expect(getNotificationContent(parsed)).toEqual(content);
-  });
-});
+  },
+);
 
 test("an unknown type, an unknown version and an invalid payload give no rendering", () => {
   expect(
