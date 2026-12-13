@@ -245,13 +245,13 @@ export const createTask = (
     )
       throw new ValidationError(TaskErrorMessage.NoAssignee);
 
-    /** The owner manages the task already: a grant would add nothing */
-    const managerGrants = addAccessManagers([], {
-      roleIds: input.manager_role_ids,
-      citizenIds: input.manager_citizen_ids.filter(
-        (citizenId) => citizenId !== creator.id,
-      ),
-    });
+    const managerGrants = addAccessManagers(
+      { grants: [], ownerId: creator.id },
+      {
+        roleIds: input.manager_role_ids,
+        citizenIds: input.manager_citizen_ids,
+      },
+    );
     await requireValidAccessGrants(context, actor, TASK_ACCESS, managerGrants);
 
     const taskIds = await createTaskRows(

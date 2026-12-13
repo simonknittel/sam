@@ -10,14 +10,17 @@ export {
   type AccessGrantRowWithCitizen,
   type AccessManagerRows,
 } from "./accessManagerRows.js";
-export { type AccessTargetItem } from "./accessTarget.js";
-export {
-  changeAccessGrants,
-  type CurrentAccess,
-} from "./changeAccessGrants.js";
+export { type AccessTargetItem, type CurrentAccess } from "./accessTarget.js";
+export { changeAccessGrants } from "./changeAccessGrants.js";
 export {
   transferAccessOwner,
   transferAccessOwnerInputSchema,
   type TransferAccessOwnerInput,
   type TransferAccessOwnerOutput,
 } from "./transferAccessOwner.js";
+export {
+  AccessManagersAction,
+  updateAccessManagers,
+  updateAccessManagersInputSchema,
+  type UpdateAccessManagersInput,
+} from "./updateAccessManagers.js";

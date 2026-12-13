@@ -1,7 +1,12 @@
 import {
-  updateEventManagers,
-  updateEventManagersInputSchema,
+  AccessManagersAction,
+  getEvent,
+  idSchema,
+  updateAccessManagers,
+  updateAccessManagersInputSchema,
 } from "@sam-monorepo/application";
+import { AccessItemKind } from "@sam-monorepo/domain";
+import * as z from "zod";
 import { defineTool } from "../../toolDefinition.js";
 import { ToolGroup } from "../../toolGroup.js";
 import {
@@ -21,15 +26,25 @@ export const updateEventManagersTool = defineTool({
     idempotentHint: false,
     openWorldHint: false,
   },
-  inputSchema: updateEventManagersInputSchema.extend({
-    citizen_ids: updateEventManagersInputSchema.shape.citizen_ids.describe(
+  inputSchema: z.object({
+    event_id: idSchema,
+    action: z.enum(AccessManagersAction),
+    citizen_ids: updateAccessManagersInputSchema.shape.citizen_ids.describe(
       "The citizens who become managers or who lose the manager role. Managers can change the event, its participants, its managers and its lineup.",
     ),
-    role_ids: updateEventManagersInputSchema.shape.role_ids.describe(
-      "The roles that become managers or that lose the manager role.",
+    role_ids: updateAccessManagersInputSchema.shape.role_ids.describe(
+      "The roles that become managers or that lose the manager role. A role that loses the manager role of a restricted event keeps seeing the event (visibility_role_ids of get_event).",
     ),
   }),
   outputSchema: eventOutputSchema,
   isVisible: isEventWriteToolVisible,
-  handler: updateEventManagers,
+  handler: async (context, actor, { event_id, ...input }) => {
+    await updateAccessManagers(context, actor, {
+      ...input,
+      item_kind: AccessItemKind.Event,
+      item_id: event_id,
+    });
+
+    return getEvent(context, actor, { event_id });
+  },
 });

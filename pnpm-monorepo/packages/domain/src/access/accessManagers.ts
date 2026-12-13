@@ -31,27 +31,41 @@ export const getAccessManagers = (
   return { citizenIds, roleIds };
 };
 
+/** The grants and the owner of an item */
+export interface AccessManagersSource {
+  readonly grants: readonly AccessGrant[];
+  /** Null: no owner */
+  readonly ownerId: string | null;
+}
+
 /**
  * A grantee with a lower grant (for example a role that sees the event) gets
- * Manage, because each grantee has one grant
+ * Manage, because each grantee has one grant. The owner gets no grant: the
+ * owner manages already.
  */
 export const addAccessManagers = (
-  grants: readonly AccessGrant[],
+  { grants, ownerId }: AccessManagersSource,
   { citizenIds, roleIds }: AccessManagers,
 ): AccessGrant[] =>
   mergeAccessGrants([
     ...grants,
-    ...toCitizenAccessGrants(citizenIds, AccessLevel.Manage),
+    ...toCitizenAccessGrants(
+      citizenIds.filter((citizenId) => citizenId !== ownerId),
+      AccessLevel.Manage,
+    ),
     ...toRoleAccessGrants(roleIds, AccessLevel.Manage),
   ]);
 
 /**
- * Removes the Manage grant of the citizens and the roles. The grantee keeps
- * no lower level: the grant had only one level.
+ * Removes the Manage grant of the citizens and the roles. A citizen keeps no
+ * lower level: the grant had only one level. A role keeps
+ * `remainingRoleLevel`, for example View on a restricted event, so that its
+ * members keep seeing the event; null removes the grant.
  */
 export const removeAccessManagers = (
   grants: readonly AccessGrant[],
   { citizenIds, roleIds }: AccessManagers,
+  remainingRoleLevel: AccessLevel | null,
 ): AccessGrant[] => {
   const removedKeys = new Set(
     [
@@ -60,9 +74,16 @@ export const removeAccessManagers = (
     ].map(({ grantee }) => getAccessGranteeKey(grantee)),
   );
 
-  return grants.filter(
-    ({ grantee, level }) =>
-      level !== AccessLevel.Manage ||
-      !removedKeys.has(getAccessGranteeKey(grantee)),
-  );
+  return grants.flatMap((grant) => {
+    if (
+      grant.level !== AccessLevel.Manage ||
+      !removedKeys.has(getAccessGranteeKey(grant.grantee))
+    )
+      return [grant];
+
+    return grant.grantee.kind === AccessGranteeKind.Role &&
+      remainingRoleLevel !== null
+      ? [{ grantee: grant.grantee, level: remainingRoleLevel }]
+      : [];
+  });
 };
