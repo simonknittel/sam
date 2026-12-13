@@ -4,6 +4,7 @@ import {
   throwApplicationErrorForPage,
 } from "@/modules/application";
 import { CursorDirection } from "@/modules/common/CursorPagination/cursorPaginationParsers";
+import { RecordStatus } from "@/modules/common/utils/statusFilter";
 import { withTrace } from "@/modules/tracing/utils/withTrace";
 import {
   findSilcTransactionTablePage,
@@ -17,7 +18,7 @@ export const getSilcTransactionsPaginated = cache(
   withTrace(
     "getSilcTransactionsPaginated",
     async (
-      showDeleted: "alle" | "deleted" = "alle",
+      status: RecordStatus.Active | RecordStatus.Deleted = RecordStatus.Active,
       cursor: string | null = null,
       direction: CursorDirection = CursorDirection.Next,
     ) => {
@@ -25,7 +26,7 @@ export const getSilcTransactionsPaginated = cache(
         return await findSilcTransactionTablePage(
           getApplicationContext(),
           await getRequestActor(),
-          { deleted: showDeleted === "deleted", cursor },
+          { deleted: status === RecordStatus.Deleted, cursor },
           {
             pageSize: SILC_TRANSACTIONS_PAGE_SIZE,
             direction,

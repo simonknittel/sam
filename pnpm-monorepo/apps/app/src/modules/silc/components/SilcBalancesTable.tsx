@@ -6,18 +6,19 @@ import {
   type TableColumn,
 } from "@/modules/common/components/TableTile";
 import {
-  sortAscWithAndNullLast,
-  sortDescAndNullLast,
-} from "@/modules/common/utils/sorting";
+  compareBy,
+  searchAndSortList,
+  SortOrder,
+  type SortComparators,
+} from "@/modules/common/utils/searchAndSortList";
 import type { SilcBalanceRow } from "@sam-monorepo/application";
 import clsx from "clsx";
-import {
-  createLoader,
-  parseAsStringEnum,
-  type SearchParams,
-} from "nuqs/server";
+import { type SearchParams } from "nuqs/server";
 import { getSilcBalanceOfAllCitizens } from "../queries/getSilcBalanceOfAllCitizens";
-import { SilcBalanceSort } from "../utils/silcBalanceSort";
+import {
+  SilcBalanceSort,
+  silcBalanceFilters,
+} from "../utils/silcListFilters";
 import { CreateOrUpdateSilcTransaction } from "./CreateOrUpdateSilcTransaction";
 
 const COLUMNS: TableColumn[] = [
@@ -31,48 +32,38 @@ const COLUMNS: TableColumn[] = [
   { key: "earned", label: "Verdient", track: "96px", minWidth: 96 },
 ];
 
-const loadSearchParams = createLoader({
-  sort: parseAsStringEnum(Object.values(SilcBalanceSort)).withDefault(
-    SilcBalanceSort.BalanceDescending,
+const getHandle = (row: SilcBalanceRow) => row.handle;
+const getBalance = (row: SilcBalanceRow) => row.silcBalance;
+const getTotalEarned = (row: SilcBalanceRow) => row.totalEarnedSilc;
+
+const compareHandles = compareBy(getHandle, SortOrder.Ascending);
+
+const COMPARATORS: SortComparators<SilcBalanceRow, SilcBalanceSort> = {
+  [SilcBalanceSort.BalanceDescending]: compareBy(
+    getBalance,
+    SortOrder.Descending,
+    compareHandles,
   ),
-});
-
-const compareHandles = (a: SilcBalanceRow, b: SilcBalanceRow) =>
-  sortAscWithAndNullLast(a.handle, b.handle);
-
-const compareRows = (
-  sort: SilcBalanceSort,
-  a: SilcBalanceRow,
-  b: SilcBalanceRow,
-) => {
-  switch (sort) {
-    case SilcBalanceSort.BalanceDescending:
-      return (
-        sortDescAndNullLast(a.silcBalance, b.silcBalance) ||
-        compareHandles(a, b)
-      );
-    case SilcBalanceSort.BalanceAscending:
-      return (
-        sortAscWithAndNullLast(a.silcBalance, b.silcBalance) ||
-        compareHandles(a, b)
-      );
-    case SilcBalanceSort.TotalEarnedDescending:
-      return (
-        sortDescAndNullLast(a.totalEarnedSilc, b.totalEarnedSilc) ||
-        compareHandles(a, b)
-      );
-    case SilcBalanceSort.TotalEarnedAscending:
-      return (
-        sortAscWithAndNullLast(a.totalEarnedSilc, b.totalEarnedSilc) ||
-        compareHandles(a, b)
-      );
-    case SilcBalanceSort.HandleAscending:
-      return compareHandles(a, b);
-    case SilcBalanceSort.HandleDescending:
-      return sortDescAndNullLast(a.handle, b.handle);
-    default:
-      throw new Error(`Unknown sort: ${sort satisfies never}`);
-  }
+  [SilcBalanceSort.BalanceAscending]: compareBy(
+    getBalance,
+    SortOrder.Ascending,
+    compareHandles,
+  ),
+  [SilcBalanceSort.TotalEarnedDescending]: compareBy(
+    getTotalEarned,
+    SortOrder.Descending,
+    compareHandles,
+  ),
+  [SilcBalanceSort.TotalEarnedAscending]: compareBy(
+    getTotalEarned,
+    SortOrder.Ascending,
+    compareHandles,
+  ),
+  [SilcBalanceSort.HandleAscending]: compareHandles,
+  [SilcBalanceSort.HandleDescending]: compareBy(
+    getHandle,
+    SortOrder.Descending,
+  ),
 };
 
 interface Props {
@@ -84,11 +75,11 @@ export const SilcBalancesTable = async ({ className, searchParams }: Props) => {
   const authentication = await requireAuthenticationPage();
   const [showCreate, { sort }, rows] = await Promise.all([
     authentication.authorize("silcTransactionOfOtherCitizen", "create"),
-    loadSearchParams(searchParams),
+    silcBalanceFilters.load(searchParams),
     getSilcBalanceOfAllCitizens(),
   ]);
 
-  const sortedRows = rows.toSorted((a, b) => compareRows(sort, a, b));
+  const sortedRows = searchAndSortList(rows, { compare: COMPARATORS[sort] });
 
   return (
     <TableTile

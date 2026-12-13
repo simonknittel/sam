@@ -1,15 +1,11 @@
 import { requireAuthenticationPage } from "@/modules/auth/server";
 import { Tile } from "@/modules/common/components/Tile";
-import { createCursorPaginationLoader } from "@/modules/common/CursorPagination/createCursorPaginationLoader";
 import { CursorPaginationControls } from "@/modules/common/CursorPagination/CursorPaginationControls";
 import clsx from "clsx";
-import { parseAsStringLiteral, type SearchParams } from "nuqs/server";
+import { type SearchParams } from "nuqs/server";
 import { getSilcTransactionsPaginated } from "../queries/getSilcTransactionsPaginated";
+import { silcTransactionFilters } from "../utils/silcListFilters";
 import { SilcTransactionsTable } from "./SilcTransactionsTable";
-
-const loadSearchParams = createCursorPaginationLoader({
-  showDeleted: parseAsStringLiteral(["alle", "deleted"]).withDefault("alle"),
-});
 
 interface Props {
   readonly className?: string;
@@ -21,11 +17,11 @@ export const AllSilcTransactionsTable = async ({
   searchParams,
 }: Props) => {
   const authentication = await requireAuthenticationPage();
-  const { showDeleted, cursor, direction } =
-    await loadSearchParams(searchParams);
+  const { status, cursor, direction } =
+    await silcTransactionFilters.load(searchParams);
 
   const { transactions, nextCursor, prevCursor } =
-    await getSilcTransactionsPaginated(showDeleted, cursor, direction);
+    await getSilcTransactionsPaginated(status, cursor, direction);
 
   const hasEntries = transactions.length > 0;
 
