@@ -15,26 +15,19 @@ import { toAccessViewer } from "../access/accessViewer.js";
 import { writeLegacyOwner } from "../access/legacyAccessStorage.js";
 import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
-import {
-  ConflictError,
-  NotFoundError,
-  rethrowRecordNotFound,
-} from "../errors.js";
+import { ConflictError, rethrowRecordNotFound } from "../errors.js";
 import {
   createEventActivity,
   type ManagerActivityPayload,
 } from "./eventActivity.js";
 import { EventErrorMessage } from "./eventErrors.js";
-import {
-  EVENT_MANAGE_GUARD_SELECT,
-  type EventManageGuardRow,
-} from "./eventManageGuard.js";
+import type { EventManageGuardRow } from "./eventManageGuard.js";
 import { isEventUpdatable } from "./eventManageRules.js";
 import {
-  isEventViewer,
   toEventMembershipSource,
   type EventMembershipRow,
 } from "./eventMembership.js";
+import { requireVisibleEvent } from "./findVisibleEvent.js";
 
 /**
  * What the actor may do with the access of the event: the managers change the
@@ -166,25 +159,16 @@ export const toEventAccessTarget = (
 };
 
 /**
- * @throws NotFoundError when the event does not exist or the actor cannot
- * see it
+ * @throws ForbiddenError without `event;read`, NotFoundError when the actor
+ * cannot see the event (the same rule as the other use cases of an event)
  */
 export const loadEventAccessTarget = async (
   context: ApplicationContext,
   actor: Actor,
   eventId: string,
-): Promise<AccessTarget> => {
-  const event = await context.prisma.event.findUnique({
-    where: { id: eventId, deletedAt: null },
-    select: EVENT_MANAGE_GUARD_SELECT,
-  });
-  // `isEventViewer()` leaves `event;read` to its callers
-  if (
-    !event ||
-    !actor.authorize("event", "read") ||
-    !isEventViewer(actor, event)
-  )
-    throw new NotFoundError(EventErrorMessage.NotFound);
-
-  return toEventAccessTarget(context, actor, event);
-};
+): Promise<AccessTarget> =>
+  toEventAccessTarget(
+    context,
+    actor,
+    await requireVisibleEvent(context, actor, eventId),
+  );

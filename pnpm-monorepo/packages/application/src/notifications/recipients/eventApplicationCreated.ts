@@ -1,8 +1,8 @@
 import { EventApplicationStatus } from "@sam-monorepo/domain";
 import type { ApplicationContext } from "../../context.js";
 import { toEventApplicationStatus } from "../../events/eventApplicationStatus.js";
+import { EVENT_MEMBERSHIP_SELECT } from "../../events/eventMembership.js";
 import {
-  EVENT_ORGANIZER_SELECT,
   findEventOrganizers,
   type EventOrganizerRecipients,
 } from "./eventOrganizers.js";
@@ -26,7 +26,7 @@ export const findEventApplicationRecipients = async (
       declinedAt: true,
       withdrawnAt: true,
       citizen: { select: { handle: true } },
-      event: { select: { id: true, name: true, ...EVENT_ORGANIZER_SELECT } },
+      event: { select: { id: true, name: true, ...EVENT_MEMBERSHIP_SELECT } },
     },
   });
   if (

@@ -161,7 +161,7 @@ const toEventOutput = async (
   ]);
 
   const canManage = isEventManager(actor, event);
-  const managers = toAccessManagerRows(event.accessGrants);
+  const managers = toAccessManagerRows(event.accessGrants, event.ownerId);
 
   return {
     id: event.id,
@@ -178,9 +178,7 @@ const toEventOutput = async (
     application_required: event.applicationRequired,
     created_by: toCitizenReference(event.createdBy),
     owner: toCitizenReference(event.owner),
-    managers: toCitizenReferences(
-      managers.citizens.filter(({ id }) => id !== event.ownerId),
-    ),
+    managers: toCitizenReferences(managers.citizens),
     manager_role_ids: managers.roleIds,
     participants,
     invitations: invitations.map((invitation) => ({

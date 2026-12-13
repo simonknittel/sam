@@ -37,11 +37,13 @@ export {
 export {
   BriefingAudienceKind,
   BriefingTier,
+  MANAGERS_AUDIENCE,
   createBriefingPageAccessResolver,
   getBriefingAudience,
   getEffectiveBriefingAudience,
   isBriefingAudienceAvailable,
   isBriefingAudienceWithin,
+  isManagersOnlyAudience,
   resolveBriefingPageAccess,
   toBriefingPageAccessFields,
   type BriefingAudience,

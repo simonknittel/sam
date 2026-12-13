@@ -1,6 +1,7 @@
 import type { Prisma } from "@sam-monorepo/database/client";
 import type { ApplicationContext } from "../../context.js";
 import { isLineupPublished } from "../../events/eventManageRules.js";
+import { EVENT_MEMBERSHIP_SELECT } from "../../events/eventMembership.js";
 import { LINEUP_PERMISSION_SETS } from "../../lineup/lineupGuards.js";
 import { findEventPositionTree } from "../../lineup/lineupOutput.js";
 import {
@@ -10,7 +11,6 @@ import {
 } from "./eventOrganizers.js";
 import { findEventParticipantRecipients } from "./eventParticipants.js";
 import {
-  EVENT_RECIPIENT_SELECT,
   findEventRecipients,
   type EventNotificationRecipients,
 } from "./eventRecipients.js";
@@ -21,7 +21,7 @@ const LINEUP_EVENT_RECIPIENT_SELECT = {
   name: true,
   lineupEnabled: true,
   participationEnabled: true,
-  ...EVENT_RECIPIENT_SELECT,
+  ...EVENT_MEMBERSHIP_SELECT,
 } as const satisfies Prisma.EventSelect;
 
 interface PositionTreeNode {

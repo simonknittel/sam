@@ -265,6 +265,44 @@ export const resolveWikiPageEffectivePermissions = (
     });
   }
 
+  /**
+   * The same rule for a role and for a citizen of a citizen grant: the group
+   * of the highest tier, and no entry when the tiers give nothing over
+   * everybody with wiki access
+   */
+  const addGranteeEntry = (
+    identity: Pick<WikiPageAccessEntry, "roleId" | "citizen">,
+    permissions: ResolvedWikiPageAccess,
+    hasOverridePermission: boolean,
+    isGrantee: ManageGranteeTest,
+    selectedReason: WikiPageAccessReason,
+  ) => {
+    if (permissions.canAdmin && hasOverridePermission) {
+      addEntry(WikiPageAccessReason.WikiManager, {
+        ...identity,
+        ...tiersOf(permissions),
+      });
+      return;
+    }
+
+    if (permissions.canAdmin) {
+      addEntry(WikiPageAccessReason.Manager, {
+        ...identity,
+        note: managerNote(page, isGrantee, pagesById, titleOf),
+        ...tiersOf(permissions),
+      });
+      return;
+    }
+
+    if (!addsOverAnyone(permissions, anyone)) return;
+
+    addEntry(selectedReason, {
+      ...identity,
+      note: selectedNote(permissions, pageId, titleOf),
+      ...tiersOf(permissions),
+    });
+  };
+
   for (const { role, resolver } of createWikiPageAccessRoleResolvers(
     pages,
     roles,
@@ -272,30 +310,13 @@ export const resolveWikiPageEffectivePermissions = (
     const permissions = resolver.get(pageId);
     if (!permissions) continue;
 
-    if (permissions.canAdmin && role.hasOverridePermission) {
-      addEntry(WikiPageAccessReason.WikiManager, {
-        roleId: role.id,
-        ...tiersOf(permissions),
-      });
-      continue;
-    }
-
-    if (permissions.canAdmin) {
-      addEntry(WikiPageAccessReason.Manager, {
-        roleId: role.id,
-        note: managerNote(page, isRoleGrantee(role), pagesById, titleOf),
-        ...tiersOf(permissions),
-      });
-      continue;
-    }
-
-    if (!addsOverAnyone(permissions, anyone)) continue;
-
-    addEntry(WikiPageAccessReason.SelectedRole, {
-      roleId: role.id,
-      note: selectedNote(permissions, pageId, titleOf),
-      ...tiersOf(permissions),
-    });
+    addGranteeEntry(
+      { roleId: role.id },
+      permissions,
+      role.hasOverridePermission,
+      isRoleGrantee(role),
+      WikiPageAccessReason.SelectedRole,
+    );
   }
 
   /** The owner already has all tiers; a deleted citizen cannot sign in */
@@ -309,35 +330,13 @@ export const resolveWikiPageEffectivePermissions = (
     ).get(pageId);
     if (!permissions) continue;
 
-    if (permissions.canAdmin && viewer.hasOverridePermission) {
-      addEntry(WikiPageAccessReason.WikiManager, {
-        citizen,
-        ...tiersOf(permissions),
-      });
-      continue;
-    }
-
-    if (permissions.canAdmin) {
-      addEntry(WikiPageAccessReason.Manager, {
-        citizen,
-        note: managerNote(
-          page,
-          isCitizenGrantee(citizen.id),
-          pagesById,
-          titleOf,
-        ),
-        ...tiersOf(permissions),
-      });
-      continue;
-    }
-
-    if (!addsOverAnyone(permissions, anyone)) continue;
-
-    addEntry(WikiPageAccessReason.SelectedCitizen, {
-      citizen,
-      note: selectedNote(permissions, pageId, titleOf),
-      ...tiersOf(permissions),
-    });
+    addGranteeEntry(
+      { citizen },
+      permissions,
+      viewer.hasOverridePermission,
+      isCitizenGrantee(citizen.id),
+      WikiPageAccessReason.SelectedCitizen,
+    );
   }
 
   return [...entriesByReason]

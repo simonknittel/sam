@@ -195,10 +195,18 @@ export interface BriefingAudience {
   readonly positionId: string | null;
 }
 
-const MANAGERS_AUDIENCE: BriefingAudience = {
+export const MANAGERS_AUDIENCE: BriefingAudience = {
   kind: BriefingAudienceKind.Managers,
   positionId: null,
 };
+
+/**
+ * Only the managers read the page: INHERIT on a briefing page has no parent
+ * audience to read from, thus it counts as managers only
+ */
+export const isManagersOnlyAudience = ({ kind }: BriefingAudience) =>
+  kind === BriefingAudienceKind.Managers ||
+  kind === BriefingAudienceKind.Inherit;
 
 /**
  * PARTICIPANTS and POSITION get their audience from the participation, thus

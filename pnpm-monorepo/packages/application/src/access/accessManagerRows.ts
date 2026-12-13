@@ -12,14 +12,19 @@ export interface AccessManagerRows {
   readonly citizens: CitizenReferenceRow[];
 }
 
-/** The roles and the citizens of the Manage grants, without the owner */
+/**
+ * The roles and the citizens of the Manage grants, without the owner: the
+ * owner field shows the owner
+ */
 export const toAccessManagerRows = (
   accessGrants: readonly AccessGrantRowWithCitizen[],
+  ownerId: string | null,
 ): AccessManagerRows => {
   const { roleIds, citizenIds } = getAccessManagers(
     toAccessGrants(accessGrants),
   );
   const managerIds = new Set(citizenIds);
+  if (ownerId !== null) managerIds.delete(ownerId);
 
   return {
     roleIds: [...roleIds],

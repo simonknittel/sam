@@ -3,11 +3,11 @@ import type { AuditEventInput } from "@sam-monorepo/domain";
 import {
   AccessItemKind,
   AuditEventType,
-  BriefingAudienceKind,
   BriefingTier,
   buildBriefingRootPageSeed,
   eventContainerColumns,
   getBriefingAudience,
+  isManagersOnlyAudience,
   mapEventVisibilityToGrants,
   toEventContainer,
   toTemplateContainer,
@@ -100,14 +100,7 @@ export interface CreateEventOutput {
 
 const isReadableForMoreThanManagers = (
   page: Parameters<typeof getBriefingAudience>[0],
-) => {
-  const { kind } = getBriefingAudience(page, BriefingTier.View);
-
-  return (
-    kind !== BriefingAudienceKind.Managers &&
-    kind !== BriefingAudienceKind.Inherit
-  );
-};
+) => !isManagersOnlyAudience(getBriefingAudience(page, BriefingTier.View));
 
 /**
  * A template without a root page has no briefing to copy.

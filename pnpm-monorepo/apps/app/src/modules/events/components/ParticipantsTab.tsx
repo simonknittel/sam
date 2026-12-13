@@ -108,7 +108,7 @@ export const ParticipantsTab = async ({
         >
           <ManagerList
             itemId={event.id}
-            {...toAccessManagerRows(event.accessGrants)}
+            {...toAccessManagerRows(event.accessGrants, event.ownerId)}
             removeAction={
               access.canChangeAccess && isUpdatable
                 ? removeEventManager

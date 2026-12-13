@@ -12,8 +12,6 @@ import {
 } from "./eventRecipients.js";
 import type { Recipient } from "./recipient.js";
 
-export const EVENT_ORGANIZER_SELECT = EVENT_MEMBERSHIP_SELECT;
-
 /**
  * The managers of the event (see `isEventManager()`): the owner, the holders
  * of a Manage grant and the holders of `event;manage`. The holders of
@@ -49,7 +47,7 @@ export const findEventOrganizerRecipients = async (
   const [event, citizen] = await Promise.all([
     context.prisma.event.findUnique({
       where: { id: input.eventId },
-      select: { id: true, name: true, ...EVENT_ORGANIZER_SELECT },
+      select: { id: true, name: true, ...EVENT_MEMBERSHIP_SELECT },
     }),
     context.prisma.citizen.findUnique({
       where: { id: input.citizenId },

@@ -6,7 +6,12 @@ import {
   WikiPageEventScope,
   WikiPageVisibility,
 } from "@sam-monorepo/database/browser";
-import { mergeAccessGrants, type AccessGrant } from "./accessGrant.js";
+import {
+  mergeAccessGrants,
+  toCitizenAccessGrants,
+  toRoleAccessGrants,
+  type AccessGrant,
+} from "./accessGrant.js";
 import { AccessGranteeKind } from "./accessGrantee.js";
 import { AccessLevel } from "./accessLevel.js";
 import {
@@ -200,21 +205,12 @@ export const mapEventVisibilityToGrants = (
           } as const,
         ]
       : []),
-    ...visibilityRoleIds.map((roleId): AccessGrant => ({
-      grantee: { kind: AccessGranteeKind.Role, roleId },
-      level: AccessLevel.View,
-    })),
+    ...toRoleAccessGrants(visibilityRoleIds, AccessLevel.View),
   ]);
 
 export const mapEventManagersToGrants = (
   managerIds: readonly string[],
-): AccessGrant[] =>
-  mergeAccessGrants(
-    managerIds.map((citizenId) => ({
-      grantee: { kind: AccessGranteeKind.Citizen, citizenId },
-      level: AccessLevel.Manage,
-    })),
-  );
+): AccessGrant[] => toCitizenAccessGrants(managerIds, AccessLevel.Manage);
 
 /**
  * The creator, or for an event from Discord without one, the citizen whose

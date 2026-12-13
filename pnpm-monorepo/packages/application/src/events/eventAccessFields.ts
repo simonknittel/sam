@@ -15,9 +15,9 @@ import {
 import { CITIZEN_REFERENCE_SELECT } from "../citizenReference.js";
 
 /**
- * The fields of the event forms and pages of today from the owner and the
- * grants of an event: the visibility with its roles and the managers. One
- * definition for the outputs of the use cases and for the app.
+ * The fields of the event forms and pages from the owner and the grants of
+ * an event: the visibility with its roles and the managers. One definition
+ * for the outputs of the use cases and for the app.
  */
 
 /**

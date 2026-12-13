@@ -3,11 +3,13 @@ import {
   AccessItemKind,
   BriefingAudienceKind,
   BriefingTier,
+  MANAGERS_AUDIENCE,
   getBriefingAudience,
   getEffectiveBriefingAudience,
   isBriefingAudienceAvailable,
   isBriefingAudienceWithin,
   isEventWikiRootPage,
+  isManagersOnlyAudience,
   toBriefingPageAccessFields,
   type BriefingAudience,
 } from "@sam-monorepo/domain";
@@ -44,11 +46,6 @@ export interface BriefingPageAccessWriteResult {
   /** The change published the briefing (see `writeBriefingPageAccess()`) */
   readonly publishedBriefing: boolean;
 }
-
-const MANAGERS_AUDIENCE: BriefingAudience = {
-  kind: BriefingAudienceKind.Managers,
-  positionId: null,
-};
 
 const requirePosition = (scope: EventWikiContext, positionId: string) => {
   /**
@@ -162,10 +159,6 @@ const requireValidBriefingPageAccess = (
   };
 };
 
-const isManagersOnly = (audience: BriefingAudience) =>
-  audience.kind === BriefingAudienceKind.Managers ||
-  audience.kind === BriefingAudienceKind.Inherit;
-
 /**
  * Checks and writes the audiences and the upload tiers of a briefing page:
  * the settings, then the grants (which also write the old scope columns of
@@ -203,8 +196,10 @@ export const writeBriefingPageAccess = async (
   const leavesManagers =
     event !== null &&
     isEventWikiRootPage(page) &&
-    !isManagersOnly(change.view) &&
-    isManagersOnly(getBriefingAudience(previousPage, BriefingTier.View));
+    !isManagersOnlyAudience(change.view) &&
+    isManagersOnlyAudience(
+      getBriefingAudience(previousPage, BriefingTier.View),
+    );
 
   const publishedBriefing = await rethrowRecordNotFound(
     () =>

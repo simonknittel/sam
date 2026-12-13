@@ -4,10 +4,11 @@ import {
   WikiPageVisibility,
 } from "@sam-monorepo/database/client";
 import {
-  AccessGranteeKind,
   AccessLevel,
   collectWikiPageDescendants,
   mergeAccessGrants,
+  toCitizenAccessGrants,
+  toRoleAccessGrants,
   WIKI_PAGE_ACCESS,
   WikiPageOwnerMode,
   WikiScopeKind,
@@ -374,32 +375,19 @@ export const updateWikiPagePermissions = (
  */
 const toWikiPageGrants = (
   input: UpdateWikiPagePermissionsInput,
-): AccessGrant[] => {
-  const roleGrants = (roleIds: readonly string[], level: AccessLevel) =>
-    roleIds.map((roleId): AccessGrant => ({
-      grantee: { kind: AccessGranteeKind.Role, roleId },
-      level,
-    }));
-  const citizenGrants = (citizenIds: readonly string[], level: AccessLevel) =>
-    citizenIds.map((citizenId): AccessGrant => ({
-      grantee: { kind: AccessGranteeKind.Citizen, citizenId },
-      level,
-    }));
-  const isEditRestricted = input.editability === WikiPageEditability.RESTRICTED;
-
-  return mergeAccessGrants([
-    ...roleGrants(input.read_role_ids, AccessLevel.View),
-    ...citizenGrants(input.read_citizen_ids, AccessLevel.View),
-    ...(isEditRestricted
+): AccessGrant[] =>
+  mergeAccessGrants([
+    ...toRoleAccessGrants(input.read_role_ids, AccessLevel.View),
+    ...toCitizenAccessGrants(input.read_citizen_ids, AccessLevel.View),
+    ...(input.editability === WikiPageEditability.RESTRICTED
       ? [
-          ...roleGrants(input.edit_role_ids, AccessLevel.Edit),
-          ...citizenGrants(input.edit_citizen_ids, AccessLevel.Edit),
+          ...toRoleAccessGrants(input.edit_role_ids, AccessLevel.Edit),
+          ...toCitizenAccessGrants(input.edit_citizen_ids, AccessLevel.Edit),
         ]
       : []),
-    ...roleGrants(input.admin_role_ids, AccessLevel.Manage),
-    ...citizenGrants(input.admin_citizen_ids, AccessLevel.Manage),
+    ...toRoleAccessGrants(input.admin_role_ids, AccessLevel.Manage),
+    ...toCitizenAccessGrants(input.admin_citizen_ids, AccessLevel.Manage),
   ]);
-};
 
 interface WikiPagePermissionsUpdate {
   readonly input: UpdateWikiPagePermissionsInput;

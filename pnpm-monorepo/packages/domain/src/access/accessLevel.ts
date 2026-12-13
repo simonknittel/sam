@@ -19,18 +19,7 @@ export const ACCESS_LEVELS: readonly AccessLevel[] = [
   AccessLevel.Manage,
 ];
 
-const getAccessLevelRank = (level: AccessLevel) => {
-  switch (level) {
-    case AccessLevel.View:
-      return 1;
-    case AccessLevel.Edit:
-      return 2;
-    case AccessLevel.Manage:
-      return 3;
-    default:
-      throw new Error(`Unknown access level: ${level satisfies never}`);
-  }
-};
+const getAccessLevelRank = (level: AccessLevel) => ACCESS_LEVELS.indexOf(level);
 
 /** Whether the held level includes the required level */
 export const includesAccessLevel = (

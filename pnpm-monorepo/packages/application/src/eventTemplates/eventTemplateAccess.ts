@@ -131,15 +131,14 @@ export const findEventTemplateAccess = async <
   })) as EventTemplateWithAccess<Select> | null;
   if (!template) return null;
 
-  const grants = toAccessGrants(template.accessGrants);
-  const permissions = resolveAccess({
-    configuration: EVENT_TEMPLATE_ACCESS,
-    item: { ownerId: template.ownerId, deletedAt: template.deletedAt, grants },
-    viewer,
-  });
+  const permissions = resolveEventTemplateAccess(template, viewer);
   if (!permissions.canView) return null;
 
-  return { template, permissions, grants };
+  return {
+    template,
+    permissions,
+    grants: toAccessGrants(template.accessGrants),
+  };
 };
 
 interface EventTemplateGuardOptions<Select extends Prisma.EventTemplateSelect> {

@@ -1,7 +1,7 @@
 import type { ApplicationContext } from "../../context.js";
+import { EVENT_MEMBERSHIP_SELECT } from "../../events/eventMembership.js";
 import { LINEUP_PERMISSION_SETS } from "../../lineup/lineupGuards.js";
 import {
-  EVENT_ORGANIZER_SELECT,
   findEventOrganizers,
   type EventOrganizerRecipients,
 } from "./eventOrganizers.js";
@@ -27,7 +27,7 @@ export const findEventPositionApplicationRecipients = async (
         select: {
           name: true,
           event: {
-            select: { id: true, name: true, ...EVENT_ORGANIZER_SELECT },
+            select: { id: true, name: true, ...EVENT_MEMBERSHIP_SELECT },
           },
         },
       },

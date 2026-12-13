@@ -141,6 +141,9 @@ const formatAccessGrant = ({
   return `${granteeKind}${granteeId ? ` ${granteeId}` : ""}: ${level}`;
 };
 
+const formatAccessGrants = (grants: readonly AuditAccessGrant[]) =>
+  grants.map(formatAccessGrant).join(", ") || "no grants";
+
 const toReadMessage = (subject: string, data: { arguments: object }) =>
   `${subject}: ${JSON.stringify(data.arguments)}`;
 
@@ -1706,7 +1709,7 @@ export const AuditEventDefinitions: {
       ],
     },
     message: (data) =>
-      `Access of ${data.itemKind} ${data.itemId} replaced: ${data.grants.map(formatAccessGrant).join(", ") || "no grants"} (before: ${data.previousGrants.map(formatAccessGrant).join(", ") || "no grants"})`,
+      `Access of ${data.itemKind} ${data.itemId} replaced: ${formatAccessGrants(data.grants)} (before: ${formatAccessGrants(data.previousGrants)})`,
   },
 
   [AuditEventType.ACCESS_OWNER_TRANSFERRED]: {
@@ -2127,7 +2130,7 @@ export const AuditEventDefinitions: {
       cascaded: false,
     },
     message: (data) =>
-      `Wiki page permissions updated (${data.pageId}): ${data.grants.map(formatAccessGrant).join(", ") || "no grants"}`,
+      `Wiki page permissions updated (${data.pageId}): ${formatAccessGrants(data.grants)}`,
   },
 
   [AuditEventType.WIKI_PAGE_EVENT_SCOPES_UPDATED_V2]: {

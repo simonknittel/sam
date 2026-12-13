@@ -69,7 +69,7 @@ export const TaskManagement = ({
     >
       <ManagerList
         itemId={task.id}
-        {...toAccessManagerRows(task.accessGrants)}
+        {...toAccessManagerRows(task.accessGrants, task.ownerId)}
         removeAction={canChangeManagers ? removeTaskManager : undefined}
       />
     </Tile>

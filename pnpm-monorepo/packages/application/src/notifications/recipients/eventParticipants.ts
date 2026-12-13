@@ -1,7 +1,7 @@
 import type { PermissionSet } from "@sam-monorepo/domain";
 import type { ApplicationContext } from "../../context.js";
+import { EVENT_MEMBERSHIP_SELECT } from "../../events/eventMembership.js";
 import {
-  EVENT_RECIPIENT_SELECT,
   findEventRecipients,
   type EventNotificationRecipients,
 } from "./eventRecipients.js";
@@ -36,7 +36,7 @@ const findParticipantRecipients = async (
       id: true,
       name: true,
       startTime: true,
-      ...EVENT_RECIPIENT_SELECT,
+      ...EVENT_MEMBERSHIP_SELECT,
       participants: {
         where: { cancelledAt: null },
         select: {

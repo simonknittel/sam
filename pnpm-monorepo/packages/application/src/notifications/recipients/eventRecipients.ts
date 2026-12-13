@@ -4,7 +4,6 @@ import { LOGIN_MANAGE_PERMISSION_SET } from "../../auth/clearedCitizens.js";
 import { findCitizensWithPermissions } from "../../auth/effectivePermissionsOfCitizens.js";
 import type { ApplicationContext } from "../../context.js";
 import {
-  EVENT_MEMBERSHIP_SELECT,
   isInEventSet,
   toEventMemberIdentityOfCitizen,
   type EventMembershipRow,
@@ -15,8 +14,6 @@ export interface EventNotificationRecipients {
   readonly event: { readonly id: string; readonly name: string };
   readonly recipients: Recipient[];
 }
-
-export const EVENT_RECIPIENT_SELECT = EVENT_MEMBERSHIP_SELECT;
 
 const EVENT_RECIPIENT_PERMISSION_SETS = [
   LOGIN_MANAGE_PERMISSION_SET,

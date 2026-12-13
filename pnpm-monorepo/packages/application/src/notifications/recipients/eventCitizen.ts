@@ -1,6 +1,6 @@
 import type { ApplicationContext } from "../../context.js";
+import { EVENT_MEMBERSHIP_SELECT } from "../../events/eventMembership.js";
 import {
-  EVENT_RECIPIENT_SELECT,
   findEventRecipients,
   type EventNotificationRecipients,
 } from "./eventRecipients.js";
@@ -20,7 +20,7 @@ export const findEventCitizenRecipient = async (
 ): Promise<EventNotificationRecipients | null> => {
   const event = await context.prisma.event.findUnique({
     where: { id: input.eventId },
-    select: { id: true, name: true, ...EVENT_RECIPIENT_SELECT },
+    select: { id: true, name: true, ...EVENT_MEMBERSHIP_SELECT },
   });
   if (!event) return null;
 

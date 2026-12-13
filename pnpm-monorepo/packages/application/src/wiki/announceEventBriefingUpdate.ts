@@ -1,9 +1,9 @@
 import {
   AuditEventType,
-  BriefingAudienceKind,
   BriefingTier,
   getBriefingAudience,
   isBriefingAudienceAvailable,
+  isManagersOnlyAudience,
 } from "@sam-monorepo/domain";
 import * as z from "zod";
 import { requireCitizen, type Actor } from "../actor.js";
@@ -43,8 +43,7 @@ export const isEventBriefingPublished = ({
 
   const audience = getBriefingAudience(rootPage, BriefingTier.View);
   return (
-    audience.kind !== BriefingAudienceKind.Managers &&
-    audience.kind !== BriefingAudienceKind.Inherit &&
+    !isManagersOnlyAudience(audience) &&
     isBriefingAudienceAvailable(audience.kind, event.participationEnabled)
   );
 };

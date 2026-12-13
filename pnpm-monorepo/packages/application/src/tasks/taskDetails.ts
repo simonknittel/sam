@@ -139,14 +139,12 @@ export const toTaskOutputs = async (
 
   return tasks.map((task) => {
     const requiredRoleIds = new Set(task.requiredRoles.map(({ id }) => id));
-    const managers = toAccessManagerRows(task.accessGrants);
+    const managers = toAccessManagerRows(task.accessGrants, task.ownerId);
 
     return {
       ...toTaskListItem(task, { actor, now, isNew: newTaskIds.has(task.id) }),
       owner: toCitizenReference(task.owner),
-      managers: toCitizenReferences(
-        managers.citizens.filter(({ id }) => id !== task.ownerId),
-      ),
+      managers: toCitizenReferences(managers.citizens),
       manager_role_ids: managers.roleIds,
       completions: task.completions.map(toTaskCompletionOutput),
       completion_count: task.completions.length,
