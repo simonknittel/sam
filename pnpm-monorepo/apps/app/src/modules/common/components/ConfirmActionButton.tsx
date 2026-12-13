@@ -4,11 +4,7 @@ import type { ActionResponse } from "@/modules/actions/utils/createAction";
 import { useAction } from "@/modules/actions/utils/useAction";
 import { type ReactElement, type ReactNode } from "react";
 import { AlertDialog, useSubmitConfirmation } from "./AlertDialog";
-
-interface HiddenField {
-  readonly name: string;
-  readonly value: string;
-}
+import { HiddenFields, type HiddenField } from "./form/HiddenFields";
 
 interface Props {
   readonly className?: string;
@@ -47,14 +43,7 @@ export const ConfirmActionButton = ({
       onSubmit={confirmation.onSubmit}
       className={className}
     >
-      {hiddenFields?.map((field) => (
-        <input
-          key={field.name}
-          type="hidden"
-          name={field.name}
-          value={field.value}
-        />
-      ))}
+      {hiddenFields && <HiddenFields fields={hiddenFields} />}
 
       {/**
        * The dialog comes before the trigger. Thus its confirm button is the

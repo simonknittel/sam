@@ -3,7 +3,7 @@
 import { Dialog } from "@base-ui/react/dialog";
 import clsx from "clsx";
 import { useRouter } from "next/navigation";
-import { useLayoutEffect, type ReactNode } from "react";
+import { useLayoutEffect, type ReactElement, type ReactNode } from "react";
 import { FaRegTimesCircle } from "react-icons/fa";
 import {
   useOptionalPopoverBaseUI,
@@ -16,6 +16,12 @@ interface Props {
   readonly onRequestClose?: () => void;
   readonly children?: ReactNode;
   readonly heading: ReactNode;
+  /**
+   * The button that opens the modal (through `onRequestOpen`). Base UI gives
+   * it the state of the modal, and gives the focus back to it on close.
+   */
+  readonly trigger?: ReactElement;
+  readonly onRequestOpen?: () => void;
 }
 
 export default function Modal({
@@ -24,6 +30,8 @@ export default function Modal({
   children,
   onRequestClose,
   heading,
+  trigger,
+  onRequestOpen,
 }: Props) {
   const router = useRouter();
   const popover = useOptionalPopoverBaseUI();
@@ -42,7 +50,10 @@ export default function Modal({
   }, [isDialogOpen, popover]);
 
   const handleOpenChange = (open: boolean) => {
-    if (open) return;
+    if (open) {
+      onRequestOpen?.();
+      return;
+    }
 
     if (onRequestClose) {
       onRequestClose();
@@ -72,6 +83,8 @@ export default function Modal({
       onOpenChange={handleOpenChange}
       onOpenChangeComplete={closePopover}
     >
+      {trigger && <Dialog.Trigger render={trigger} />}
+
       <Dialog.Portal>
         {/*
          * No blur behind a modal or another overlay that covers the page:
