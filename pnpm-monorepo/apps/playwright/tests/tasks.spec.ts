@@ -108,7 +108,7 @@ test("a task can be created and three of its fields edited inline", async ({
   await pickRoles(
     createModal
       .getByRole("group", { name: "Manager" })
-      .getByRole("button", { name: "Rolle auswählen" }),
+      .getByRole("button", { name: "Rolle auswählen", exact: true }),
     [managerRole.name],
   );
   await createModal.getByRole("button", { name: "Speichern" }).click();
