@@ -446,15 +446,7 @@ export const INTEGRATED_APPS: IntegratedApps = {
         form: CreateProfitDistributionCycleForm,
       },
     ],
-    badgeSources: [
-      {
-        type: BadgeSourceType.OpenDecision,
-        kind: OpenDecisionKind.ProfitDistributionPayout,
-        describe: (count) =>
-          formatCount(count, "offene Auszahlung", "offene Auszahlungen"),
-        href: (cycleId) => `/app/sincome/${cycleId}/management`,
-      },
-    ],
+    badgeSources: [],
   },
   [AppId.Iam]: {
     id: AppId.Iam,

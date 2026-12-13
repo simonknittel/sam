@@ -9,7 +9,6 @@ import {
   type OpenDecisions,
   type OpenDecisionSource,
 } from "./openDecision.js";
-import { PAYOUT_DECISIONS } from "./payoutDecisions.js";
 import { WIKI_REPORT_DECISIONS } from "./wikiReportDecisions.js";
 
 /**
@@ -22,7 +21,6 @@ const OPEN_DECISION_SOURCES: Readonly<
   [OpenDecisionKind.EventApplication]: EVENT_APPLICATION_DECISIONS,
   [OpenDecisionKind.LineupPositionApplication]: LINEUP_APPLICATION_DECISIONS,
   [OpenDecisionKind.WikiReport]: WIKI_REPORT_DECISIONS,
-  [OpenDecisionKind.ProfitDistributionPayout]: PAYOUT_DECISIONS,
 };
 
 export const loadOpenDecisions = (

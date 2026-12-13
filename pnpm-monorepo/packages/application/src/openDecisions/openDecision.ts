@@ -12,8 +12,6 @@ export enum OpenDecisionKind {
   LineupPositionApplication = "lineup_position_application",
   /** Subject: the reported wiki page (the decisions are on the reports page of the wiki) */
   WikiReport = "wiki_report",
-  /** Subject: the SINcome cycle (its management page) */
-  ProfitDistributionPayout = "profit_distribution_payout",
 }
 
 /** One subject with open decisions, for example one event with its open applications */
