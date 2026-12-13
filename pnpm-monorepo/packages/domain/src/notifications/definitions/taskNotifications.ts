@@ -55,7 +55,8 @@ export const TASK_NOTIFICATIONS = {
     appId: AppId.Tasks,
     setting: {
       title: "Annahme",
-      description: "Wenn jemand einen meiner Tasks annimmt",
+      description:
+        "Nur als Besitzer oder Manager eines Tasks. Wenn jemand den Task annimmt.",
     },
     trigger: z.object({ taskId: z.cuid(), citizenId: z.cuid() }),
     payload: {
@@ -109,7 +110,8 @@ export const TASK_NOTIFICATIONS = {
     appId: AppId.Tasks,
     setting: {
       title: "Abschluss",
-      description: "Wenn jemand anderes einen meiner Tasks abschließt",
+      description:
+        "Nur als Besitzer oder Manager eines Tasks. Wenn jemand anderes den Task abschließt.",
     },
     trigger: z.object({
       taskId: z.cuid(),
