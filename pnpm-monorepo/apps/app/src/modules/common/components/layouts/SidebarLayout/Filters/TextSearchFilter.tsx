@@ -2,33 +2,37 @@
 
 import { AsciiSpinner } from "@/modules/common/components/AsciiSpinner";
 import { cursorPaginationParsers } from "@/modules/common/CursorPagination/cursorPaginationParsers";
-import type { TextFilterField } from "@/modules/common/utils/listFilters";
-import clsx from "clsx";
-import { parseAsString, useQueryState, useQueryStates } from "nuqs";
+import {
+  getFilterParser,
+  type TextFilterField,
+} from "@/modules/common/utils/listFilters";
+import { useQueryState, useQueryStates } from "nuqs";
 import { useRef, type ChangeEventHandler, type FocusEventHandler } from "react";
 import { FaSearch, FaTimes } from "react-icons/fa";
 import { useFilterTransition } from "../FilterTransition";
+import { FilterFrame } from "./FilterFrame";
 
 interface Props {
   readonly filter: TextFilterField;
-  readonly className?: string;
 }
 
-export const TextSearchFilter = ({ filter, className }: Props) => {
+export const TextSearchFilter = ({ filter }: Props) => {
   const [isLoading, startTransition] = useFilterTransition();
 
   const [query, setQuery] = useQueryState(
     filter.name,
-    parseAsString.withDefault("").withOptions({
-      shallow: false,
-      startTransition,
-      // The input itself updates optimistically — the debounce only holds
-      // back the URL write and with it the server round trip per keystroke
-      limitUrlUpdates: {
-        method: "debounce",
-        timeMs: 500,
-      },
-    }),
+    getFilterParser(filter)
+      .withDefault("")
+      .withOptions({
+        shallow: false,
+        startTransition,
+        // The input itself updates optimistically — the debounce only holds
+        // back the URL write and with it the server round trip per keystroke
+        limitUrlUpdates: {
+          method: "debounce",
+          timeMs: 500,
+        },
+      }),
   );
 
   const [, setPagination] = useQueryStates(cursorPaginationParsers, {
@@ -67,12 +71,14 @@ export const TextSearchFilter = ({ filter, className }: Props) => {
   };
 
   return (
-    <div className={clsx("corners-secondary bg-secondary p-2", className)}>
-      <p className="flex items-center gap-1 font-mono text-sm text-white/40 uppercase">
-        {filter.label}
-        {isLoading && <AsciiSpinner className="text-xs" />}
-      </p>
-
+    <FilterFrame
+      label={
+        <>
+          {filter.label}
+          {isLoading && <AsciiSpinner className="text-xs" />}
+        </>
+      }
+    >
       <div className="relative mt-1">
         <div className="flex items-center gap-1 rounded-secondary border border-neutral-800 bg-neutral-900 p-1 outline-offset-4 outline-interaction-700 focus-within:outline-2">
           <FaSearch className="size-3 flex-none text-white/40" />
@@ -107,6 +113,6 @@ export const TextSearchFilter = ({ filter, className }: Props) => {
           )}
         </div>
       </div>
-    </div>
+    </FilterFrame>
   );
 };

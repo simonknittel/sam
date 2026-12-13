@@ -12,11 +12,17 @@ import {
 } from "@sam-monorepo/application";
 import type { RoleAssignment } from "@sam-monorepo/database/client";
 import { cache } from "react";
+import { toRoleChoices } from "./toRoleChoices";
 
 export const getVisibleRoles = cache(
   withTrace("getVisibleRoles", async () =>
     findVisibleRoleBadges(getApplicationContext(), await getRequestActor()),
   ),
+);
+
+/** The choices of the role filters of the lists, like in `RoleFilter` */
+export const getVisibleRoleChoices = cache(async () =>
+  toRoleChoices(await getVisibleRoles()),
 );
 
 export const getVisibleRoleTags = cache(

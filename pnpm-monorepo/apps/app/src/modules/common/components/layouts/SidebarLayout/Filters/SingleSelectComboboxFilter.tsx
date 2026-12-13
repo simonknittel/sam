@@ -1,28 +1,27 @@
 "use client";
 
-import type {
-  ChoiceFilterField,
-  FilterChoice,
+import {
+  getFilterParser,
+  type ChoiceFilterField,
+  type FilterChoice,
 } from "@/modules/common/utils/listFilters";
 import { Combobox } from "@base-ui/react/combobox";
-import clsx from "clsx";
 import { useQueryState } from "nuqs";
 import { useId } from "react";
 import { FaCheck, FaChevronDown } from "react-icons/fa";
-import { parseChoice, useListFilterUpdate } from "./useListFilterUpdate";
+import { FilterFrame } from "./FilterFrame";
+import { useListFilterUpdate } from "./useListFilterUpdate";
 
 interface Props {
   readonly filter: ChoiceFilterField;
   /** Instead of the choices of the definition */
   readonly choices?: readonly FilterChoice[];
-  readonly className?: string;
   readonly placeholder?: string;
 }
 
 export const SingleSelectComboboxFilter = ({
   filter,
   choices,
-  className,
   placeholder,
 }: Props) => {
   const id = useId();
@@ -31,7 +30,7 @@ export const SingleSelectComboboxFilter = ({
 
   const [selectedValue, setSelectedValue] = useQueryState(
     filter.name,
-    parseChoice(filter, items).withOptions(options),
+    getFilterParser(filter, items).withOptions(options),
   );
 
   /**
@@ -48,11 +47,7 @@ export const SingleSelectComboboxFilter = ({
   };
 
   return (
-    <div className={clsx("corners-secondary bg-secondary p-2", className)}>
-      <p className="font-mono text-sm text-white/40 uppercase">
-        {filter.label}
-      </p>
-
+    <FilterFrame label={filter.label}>
       <Combobox.Root
         items={items.map((item) => item.value)}
         value={labelByValue.has(selectedValue) ? selectedValue : null}
@@ -116,6 +111,6 @@ export const SingleSelectComboboxFilter = ({
           </Combobox.Positioner>
         </Combobox.Portal>
       </Combobox.Root>
-    </div>
+    </FilterFrame>
   );
 };

@@ -7,11 +7,7 @@ import {
 export const manualNotificationListFilters = defineListFilters(
   {
     search: textFilter({ label: "Titel oder Text" }),
-    period: dateRangeFilter({
-      label: "Zeitraum",
-      fromName: "from",
-      toName: "to",
-    }),
+    period: dateRangeFilter({ label: "Zeitraum" }),
   },
   { cursorPagination: true },
 );

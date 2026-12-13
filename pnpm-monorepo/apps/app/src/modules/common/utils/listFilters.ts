@@ -5,11 +5,12 @@ import {
   parseAsStringLiteral,
   type ParserMap,
   type SearchParams,
+  type SingleParserBuilder,
 } from "nuqs/server";
 import { createCursorPaginationLoader } from "../CursorPagination/createCursorPaginationLoader";
 import type { CursorDirection } from "../CursorPagination/cursorPaginationParsers";
 
-export enum ListFilterKind {
+enum ListFilterKind {
   Choice = "choice",
   MultiChoice = "multi_choice",
   Text = "text",
@@ -34,33 +35,44 @@ export interface ChoiceFilterInput<Value extends string = string> {
   readonly defaultValue: Value;
   /** Gives the order of the list and keeps all entries (see `sortFilter`) */
   readonly isSort?: boolean;
+  /**
+   * The list sorts its entries in the browser, thus a change does not render
+   * the page on the server again
+   */
+  readonly sortsInBrowser?: boolean;
 }
 
 /**
  * Any number of values, none for all. Without `choices`, the URL can hold any
  * value, and the sidebar gets the choices when it renders.
  */
-export interface MultiChoiceFilterInput<Value extends string = string> {
+interface MultiChoiceFilterInput<Value extends string = string> {
   readonly kind: ListFilterKind.MultiChoice;
   readonly label: string;
   readonly choices?: readonly FilterChoice<Value>[];
+  /**
+   * The loader keeps only this number of values. The values come from the
+   * URL, thus without a limit anyone could give the database an `IN` of any
+   * length.
+   */
+  readonly maxValues: number;
 }
 
-export interface TextFilterInput {
+interface TextFilterInput {
   readonly kind: ListFilterKind.Text;
   readonly label: string;
   readonly placeholder?: string;
 }
 
 /** Two URL parameters with a day each ("YYYY-MM-DD") */
-export interface DateRangeFilterInput {
+interface DateRangeFilterInput {
   readonly kind: ListFilterKind.DateRange;
   readonly label: string;
   readonly fromName: string;
   readonly toName: string;
 }
 
-export type ListFilterInput =
+type ListFilterInput =
   | ChoiceFilterInput
   | MultiChoiceFilterInput
   | TextFilterInput
@@ -121,7 +133,15 @@ export interface ActiveListFilters {
   readonly names: readonly string[];
 }
 
-export interface ListFilterSet<
+/**
+ * The choices of filters that the definition does not know, for example from
+ * the database. The keys are the keys of the filters.
+ */
+type ListFilterChoices<Inputs extends ListFilterInputs> = {
+  readonly [Key in keyof Inputs]?: readonly FilterChoice[];
+};
+
+interface ListFilterSet<
   Inputs extends ListFilterInputs,
   Values = ListFilterValues<Inputs>,
 > {
@@ -130,9 +150,14 @@ export interface ListFilterSet<
   };
   /** The parsers of all URL parameters, for example for a serializer */
   readonly parsers: ParserMap;
-  /** An unknown or malformed value of the URL gives the default */
+  /**
+   * An unknown or malformed value of the URL gives the default. A filter with
+   * `choices` here or in the definition accepts only these values. Give the
+   * same choices as to the sidebar filter.
+   */
   readonly load: (
     searchParams: Promise<SearchParams> | SearchParams,
+    choices?: ListFilterChoices<Inputs>,
   ) => Promise<Values>;
   /**
    * Null if no filter hides an entry: each filter has its default, and a sort
@@ -153,13 +178,20 @@ export const choiceFilter = <Value extends string>(
 export const sortFilter = <Value extends string>(input: {
   readonly choices: readonly FilterChoice<Value>[];
   readonly defaultValue: NoInfer<Value>;
+  /** See `ChoiceFilterInput` */
+  readonly sortsInBrowser?: boolean;
 }): ChoiceFilterInput<Value> =>
   choiceFilter({ label: "Sortierung", ...input, isSort: true });
 
+const DEFAULT_MAX_FILTER_VALUES = 100;
+
 export const multiChoiceFilter = <Value extends string = string>(
-  input: Omit<MultiChoiceFilterInput<Value>, "kind">,
+  input: Omit<MultiChoiceFilterInput<Value>, "kind" | "maxValues"> & {
+    readonly maxValues?: number;
+  },
 ): MultiChoiceFilterInput<Value> => ({
   kind: ListFilterKind.MultiChoice,
+  maxValues: DEFAULT_MAX_FILTER_VALUES,
   ...input,
 });
 
@@ -168,33 +200,70 @@ export const textFilter = (
 ): TextFilterInput => ({ kind: ListFilterKind.Text, ...input });
 
 export const dateRangeFilter = (
-  input: Omit<DateRangeFilterInput, "kind">,
-): DateRangeFilterInput => ({ kind: ListFilterKind.DateRange, ...input });
+  input: Omit<DateRangeFilterInput, "kind" | "fromName" | "toName"> &
+    Partial<Pick<DateRangeFilterInput, "fromName" | "toName">>,
+): DateRangeFilterInput => ({
+  kind: ListFilterKind.DateRange,
+  fromName: "from",
+  toName: "to",
+  ...input,
+});
 
 const getChoiceValues = (choices: readonly FilterChoice[]) =>
   choices.map((choice) => choice.value);
 
-const getParsers = (field: ListFilterField): ParserMap => {
-  switch (field.kind) {
-    case ListFilterKind.Choice:
-      return {
-        [field.name]: (field.choices
-          ? parseAsStringLiteral(getChoiceValues(field.choices))
-          : parseAsString
-        ).withDefault(field.defaultValue),
-      };
+type ParserWithDefault<Value> = ReturnType<
+  SingleParserBuilder<Value>["withDefault"]
+>;
 
-    case ListFilterKind.MultiChoice:
-      return {
-        [field.name]: parseAsArrayOf(
-          field.choices
-            ? parseAsStringLiteral(getChoiceValues(field.choices))
-            : parseAsString,
-        ).withDefault([]),
-      };
+/**
+ * The parser of the URL parameter of a filter, for the loader and the sidebar
+ * filter. With choices, a value that is not a choice gives the default, and a
+ * list of values keeps only the choices. A date range has two parameters.
+ */
+export function getFilterParser<Value extends string>(
+  field: ChoiceFilterField<Value>,
+  choices?: readonly FilterChoice<Value>[],
+): ParserWithDefault<Value>;
+
+export function getFilterParser(
+  field: MultiChoiceFilterField,
+  choices?: readonly FilterChoice[],
+): ParserWithDefault<string[]>;
+
+export function getFilterParser(
+  field: TextFilterField,
+): SingleParserBuilder<string>;
+
+export function getFilterParser(
+  field: DateRangeFilterField,
+): Readonly<Record<string, SingleParserBuilder<string>>>;
+
+export function getFilterParser(
+  field: ListFilterField,
+  choices?: readonly FilterChoice[],
+): unknown {
+  switch (field.kind) {
+    case ListFilterKind.Choice: {
+      const offeredChoices = choices ?? field.choices;
+      return (
+        offeredChoices
+          ? parseAsStringLiteral(getChoiceValues(offeredChoices))
+          : parseAsString
+      ).withDefault(field.defaultValue);
+    }
+
+    case ListFilterKind.MultiChoice: {
+      const offeredChoices = choices ?? field.choices;
+      return parseAsArrayOf(
+        offeredChoices
+          ? parseAsStringLiteral(getChoiceValues(offeredChoices))
+          : parseAsString,
+      ).withDefault([]);
+    }
 
     case ListFilterKind.Text:
-      return { [field.name]: parseAsString };
+      return parseAsString;
 
     case ListFilterKind.DateRange:
       return {
@@ -207,14 +276,40 @@ const getParsers = (field: ListFilterField): ParserMap => {
         `Unknown list filter: ${JSON.stringify(field satisfies never)}`,
       );
   }
+}
+
+const getParsers = (
+  field: ListFilterField,
+  choices?: readonly FilterChoice[],
+): ParserMap => {
+  switch (field.kind) {
+    case ListFilterKind.Choice:
+      return { [field.name]: getFilterParser(field, choices) };
+
+    case ListFilterKind.MultiChoice:
+      return { [field.name]: getFilterParser(field, choices) };
+
+    case ListFilterKind.Text:
+      return { [field.name]: getFilterParser(field) };
+
+    case ListFilterKind.DateRange:
+      return getFilterParser(field);
+
+    default:
+      throw new Error(
+        `Unknown list filter: ${JSON.stringify(field satisfies never)}`,
+      );
+  }
 };
 
 const getValue = (field: ListFilterField, raw: Record<string, unknown>) => {
   switch (field.kind) {
     case ListFilterKind.Choice:
-    case ListFilterKind.MultiChoice:
     case ListFilterKind.Text:
       return raw[field.name];
+
+    case ListFilterKind.MultiChoice:
+      return (raw[field.name] as string[]).slice(0, field.maxValues);
 
     case ListFilterKind.DateRange:
       return { from: raw[field.fromName], to: raw[field.toName] };
@@ -257,6 +352,10 @@ const isActive = (field: ListFilterField, value: unknown) => {
  * gives each field of `fields` to its filter component. A list with cursor
  * pagination also loads `cursor` and `direction`, and each filter change goes
  * back to the first page.
+ *
+ * A client component that imports a definition also imports the values of
+ * its choices. Thus only server components import a definition that uses a
+ * value of the package `application`.
  */
 export function defineListFilters<Inputs extends ListFilterInputs>(
   inputs: Inputs,
@@ -278,15 +377,25 @@ export function defineListFilters<Inputs extends ListFilterInputs>(
     ]),
   ) as Record<string, ListFilterField>;
 
-  const parsers: ParserMap = Object.fromEntries(
-    Object.values(fields).flatMap((field) => Object.entries(getParsers(field))),
-  );
+  const getAllParsers = (
+    choices: Readonly<Record<string, readonly FilterChoice[] | undefined>>,
+  ): ParserMap =>
+    Object.fromEntries(
+      Object.entries(fields).flatMap(([key, field]) =>
+        Object.entries(getParsers(field, choices[key])),
+      ),
+    );
 
-  const loader = cursorPagination
-    ? createCursorPaginationLoader(parsers)
-    : createLoader(parsers);
+  const parsers = getAllParsers({});
 
-  const load = async (searchParams: Promise<SearchParams> | SearchParams) => {
+  const load = async (
+    searchParams: Promise<SearchParams> | SearchParams,
+    choices: Readonly<Record<string, readonly FilterChoice[] | undefined>> = {},
+  ) => {
+    const choiceParsers = getAllParsers(choices);
+    const loader = cursorPagination
+      ? createCursorPaginationLoader(choiceParsers)
+      : createLoader(choiceParsers);
     const raw: Record<string, unknown> = loader(await searchParams);
 
     return {

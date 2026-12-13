@@ -47,13 +47,3 @@ export const citizenLogTableFilters = defineListFilters(
   },
   { cursorPagination: true },
 );
-
-/**
- * How many values one filter may give to a query. The lists come from the
- * URL, thus without a limit anyone could give the database an `IN` of any
- * length.
- */
-const MAXIMUM_FILTER_VALUES = 100;
-
-export const limitFilterValues = (values: readonly string[]) =>
-  values.slice(0, MAXIMUM_FILTER_VALUES);

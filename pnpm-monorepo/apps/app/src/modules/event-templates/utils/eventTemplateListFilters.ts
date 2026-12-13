@@ -15,10 +15,6 @@ import {
 /** The value of the owner filter for all owners */
 export const ALL_OWNERS = "";
 
-/**
- * Only server components import this file: a client module must not import a
- * value from the package `application`.
- */
 export const eventTemplateListFilters = defineListFilters({
   q: textFilter({ label: "Name oder Beschreibung" }),
   sharing: choiceFilter({

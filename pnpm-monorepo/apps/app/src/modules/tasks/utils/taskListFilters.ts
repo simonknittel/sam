@@ -4,10 +4,6 @@ import {
 } from "@/modules/common/utils/listFilters";
 import { TaskListStatus } from "@sam-monorepo/application";
 
-/**
- * Only server components import this file: a client module must not import a
- * value from the package `application`.
- */
 export const taskListFilters = defineListFilters(
   {
     status: choiceFilter({

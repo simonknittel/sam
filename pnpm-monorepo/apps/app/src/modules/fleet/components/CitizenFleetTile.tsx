@@ -3,6 +3,7 @@ import { StatisticTile } from "@/modules/common/components/StatisticTile";
 import { TableTile } from "@/modules/common/components/TableTile";
 import { type SearchParams } from "nuqs/server";
 import { getCitizenFleet } from "../queries/getCitizenFleet";
+import { getCitizenFleetFilterChoices } from "../queries/getFleetFilterChoices";
 import { shipListFilters } from "../utils/fleetListFilters";
 import { getShipColumns, ShipRow } from "./ShipRow";
 
@@ -17,7 +18,10 @@ export const CitizenFleetTile = async ({
   citizenId,
   searchParams,
 }: Props) => {
-  const filters = await shipListFilters.load(searchParams);
+  const filters = await shipListFilters.load(
+    searchParams,
+    await getCitizenFleetFilterChoices(citizenId),
+  );
   const {
     flight_ready,
     acquisition_source,

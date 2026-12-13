@@ -1,5 +1,6 @@
 import { requireAuthenticationPage } from "@/modules/auth/server";
 import { type SearchParams } from "nuqs/server";
+import { getEventTemplateFilterChoices } from "../queries/getEventTemplateFilterChoices";
 import { getEventTemplates } from "../queries/getEventTemplates";
 import { getEventTemplateViewer } from "../queries/getEventTemplateViewer";
 import { eventTemplateListFilters } from "../utils/eventTemplateListFilters";
@@ -10,7 +11,10 @@ interface Props {
 }
 
 export const EventTemplatesTable = async ({ searchParams }: Props) => {
-  const filters = await eventTemplateListFilters.load(searchParams);
+  const filters = await eventTemplateListFilters.load(
+    searchParams,
+    await getEventTemplateFilterChoices(),
+  );
   const { status, sharing, owner, q: query } = filters;
 
   const authentication = await requireAuthenticationPage();

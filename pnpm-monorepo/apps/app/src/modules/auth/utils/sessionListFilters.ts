@@ -8,10 +8,6 @@ import {
 } from "@/modules/common/utils/statusFilter";
 import { SessionSort, SessionStatus } from "@sam-monorepo/application";
 
-/**
- * Only server components import this file: a client module must not import a
- * value from the package `application`.
- */
 export const sessionListFilters = defineListFilters({
   status: statusFilter({
     [RecordStatus.Active]: SessionStatus.Active,

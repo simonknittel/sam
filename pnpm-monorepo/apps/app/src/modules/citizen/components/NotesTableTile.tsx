@@ -3,10 +3,7 @@ import {
   getRequestActor,
   throwApplicationErrorForPage,
 } from "@/modules/application";
-import {
-  citizenLogTableFilters,
-  limitFilterValues,
-} from "@/modules/citizen/utils/citizenLogTableFilters";
+import { citizenLogTableFilters } from "@/modules/citizen/utils/citizenLogTableFilters";
 import {
   TableTile,
   type TableColumn,
@@ -16,6 +13,7 @@ import {
   UnknownCursorBehavior,
 } from "@sam-monorepo/application";
 import type { SearchParams } from "nuqs/server";
+import { getNotesTableFilterChoices } from "../queries/getCitizenLogTableFilterChoices";
 import { CITIZEN_LOG_TABLE_COLUMNS } from "./citizenLogTableColumns";
 import { NotesTableRow } from "./NotesTableRow";
 
@@ -50,7 +48,10 @@ interface Props {
 }
 
 export const NotesTableTile = async ({ className, searchParams }: Props) => {
-  const filters = await citizenLogTableFilters.load(searchParams);
+  const filters = await citizenLogTableFilters.load(
+    searchParams,
+    await getNotesTableFilterChoices(),
+  );
   const {
     note_type,
     classification_level,
@@ -65,9 +66,9 @@ export const NotesTableTile = async ({ className, searchParams }: Props) => {
     await getRequestActor(),
     {
       filters: {
-        noteTypeIds: limitFilterValues(note_type),
-        classificationLevelIds: limitFilterValues(classification_level),
-        confirmationValues: limitFilterValues(confirmation),
+        noteTypeIds: note_type,
+        classificationLevelIds: classification_level,
+        confirmationValues: confirmation,
       },
       sort,
       cursor,

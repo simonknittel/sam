@@ -4,8 +4,7 @@ import { SidebarLayout } from "@/modules/common/components/layouts/SidebarLayout
 import { SuspenseWithErrorBoundaryTile } from "@/modules/common/components/SuspenseWithErrorBoundaryTile";
 import { CitizenFleetTile } from "@/modules/fleet/components/CitizenFleetTile";
 import { FleetFilters } from "@/modules/fleet/components/FleetFilters";
-import { getCitizenFleetVariantTags } from "@/modules/fleet/queries/getCitizenFleetVariantTags";
-import { getManufacturers } from "@/modules/fleet/queries/getManufacturers";
+import { getCitizenFleetFilterChoices } from "@/modules/fleet/queries/getFleetFilterChoices";
 import { shipListFilters } from "@/modules/fleet/utils/fleetListFilters";
 import { AppId } from "@sam-monorepo/domain";
 import { type Metadata } from "next";
@@ -29,19 +28,12 @@ export default async function Page({
   const citizen = await getCitizenById(citizenId);
   if (!citizen) notFound();
 
-  const [variantTags, manufacturers] = await Promise.all([
-    getCitizenFleetVariantTags(citizenId),
-    getManufacturers(),
-  ]);
+  const filterChoices = await getCitizenFleetFilterChoices(citizenId);
 
   return (
     <SidebarLayout
       sidebar={
-        <FleetFilters
-          fields={shipListFilters.fields}
-          variantTags={variantTags}
-          manufacturers={manufacturers}
-        />
+        <FleetFilters fields={shipListFilters.fields} choices={filterChoices} />
       }
     >
       <SuspenseWithErrorBoundaryTile>

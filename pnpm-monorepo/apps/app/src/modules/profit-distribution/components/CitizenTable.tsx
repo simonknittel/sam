@@ -3,9 +3,9 @@
 import { CitizenAvatarSize } from "@/modules/common/components/CitizenAvatarSize";
 import { CitizenLink } from "@/modules/common/components/CitizenLink";
 import { YesNoCheckbox } from "@/modules/common/components/form/YesNoCheckbox";
-import { parseChoice } from "@/modules/common/components/layouts/SidebarLayout/Filters/useListFilterUpdate";
 import { Table, TBody, THead, TRow } from "@/modules/common/components/Table";
 import { formatDate } from "@/modules/common/utils/formatDate";
+import { getFilterParser } from "@/modules/common/utils/listFilters";
 import {
   compareBy,
   searchAndSortList,
@@ -109,7 +109,7 @@ const COMPARATORS: SortComparators<Row, CycleParticipantSort> = {
 };
 
 const sortField = cycleParticipantFilters.fields.sort;
-const sortParser = parseChoice(sortField, sortField.choices ?? []);
+const sortParser = getFilterParser(sortField);
 
 interface Props {
   readonly className?: string;

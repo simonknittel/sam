@@ -8,7 +8,6 @@ import { SingleSelectComboboxFilter } from "@/modules/common/components/layouts/
 import { RoleFilter } from "@/modules/roles/components/RoleFilter";
 import { getVisibleRoles } from "@/modules/roles/utils/getRoles";
 import { CitizenUnknownAttribute } from "@sam-monorepo/application";
-import { MAXIMUM_CITIZEN_LIST_ROLE_FILTERS } from "@sam-monorepo/domain";
 
 export const CitizenTableFilters = async () => {
   const actor = await getRequestActor();
@@ -32,12 +31,7 @@ export const CitizenTableFilters = async () => {
         )}
       />
 
-      {visibleRoles.length > 0 && (
-        <RoleFilter
-          filter={fields.role}
-          max={MAXIMUM_CITIZEN_LIST_ROLE_FILTERS}
-        />
-      )}
+      {visibleRoles.length > 0 && <RoleFilter filter={fields.role} />}
 
       <SingleSelectComboboxFilter
         filter={fields.sort}

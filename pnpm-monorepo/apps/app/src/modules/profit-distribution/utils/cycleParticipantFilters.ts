@@ -48,5 +48,6 @@ export const cycleParticipantFilters = defineListFilters({
       },
     ],
     defaultValue: CycleParticipantSort.MemberAscending,
+    sortsInBrowser: true,
   }),
 });

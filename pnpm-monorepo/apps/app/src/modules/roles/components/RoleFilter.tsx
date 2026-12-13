@@ -1,24 +1,34 @@
 "use client";
 
 import { ItemPickerMode } from "@/modules/common/components/ItemPicker/ItemPickerMode";
+import { FilterFrame } from "@/modules/common/components/layouts/SidebarLayout/Filters/FilterFrame";
 import { useListFilterUpdate } from "@/modules/common/components/layouts/SidebarLayout/Filters/useListFilterUpdate";
-import type { MultiChoiceFilterField } from "@/modules/common/utils/listFilters";
+import {
+  getFilterParser,
+  type MultiChoiceFilterField,
+} from "@/modules/common/utils/listFilters";
 import { RolePicker } from "@/modules/roles/components/RolePicker/RolePicker";
 import type { BadgeRole } from "@/modules/roles/queries/getRoles";
-import { parseAsArrayOf, parseAsString, useQueryState } from "nuqs";
+import { useQueryState } from "nuqs";
 import { useState } from "react";
+import { toRoleChoices } from "../utils/toRoleChoices";
+import { useRolesContext } from "./RolesContext";
 
 interface Props {
   readonly filter: MultiChoiceFilterField;
-  readonly max?: number;
 }
 
-/** A change in the open popover applies when the popover closes */
-export const RoleFilter = ({ filter, max }: Props) => {
+/**
+ * The choices are the visible roles, like on the server (see
+ * `getVisibleRoleChoices`). A change in the open popover applies when the
+ * popover closes.
+ */
+export const RoleFilter = ({ filter }: Props) => {
   const { options, resetPagination } = useListFilterUpdate(filter);
+  const { roles } = useRolesContext();
   const [roleIds, setRoleIds] = useQueryState(
     filter.name,
-    parseAsArrayOf(parseAsString).withDefault([]).withOptions(options),
+    getFilterParser(filter, toRoleChoices(roles)).withOptions(options),
   );
 
   const appliedRoleIds = [...new Set(roleIds)];
@@ -59,19 +69,15 @@ export const RoleFilter = ({ filter, max }: Props) => {
   };
 
   return (
-    <div className="corners-secondary bg-secondary p-2">
-      <p className="font-mono text-sm text-white/40 uppercase">
-        {filter.label}
-      </p>
-
+    <FilterFrame label={filter.label}>
       <RolePicker
         className="mt-1"
         mode={ItemPickerMode.Multiple}
         value={draftRoleIds ?? appliedRoleIds}
         onChange={handleChange}
         onOpenChange={handleOpenChange}
-        max={max}
+        max={filter.maxValues}
       />
-    </div>
+    </FilterFrame>
   );
 };

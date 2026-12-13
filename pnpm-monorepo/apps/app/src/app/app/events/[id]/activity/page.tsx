@@ -3,9 +3,8 @@ import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { SidebarLayout } from "@/modules/common/components/layouts/SidebarLayout";
 import { SuspenseWithErrorBoundaryTile } from "@/modules/common/components/SuspenseWithErrorBoundaryTile";
 import { generateMetadataWithTryCatch } from "@/modules/common/utils/generateMetadataWithTryCatch";
-import { EVENT_ACTIVITY_TYPE_CHOICES } from "@/modules/events/activity/eventActivityTypes";
 import { EventActivityTable } from "@/modules/events/components/EventActivityTable";
-import { getEventActivityActors } from "@/modules/events/queries/getEventActivityActors";
+import { getEventActivityFilterChoices } from "@/modules/events/queries/getEventActivityFilterChoices";
 import { getEventById } from "@/modules/events/queries/getEventById";
 import { EventSource } from "@sam-monorepo/database/client";
 import { AppId } from "@sam-monorepo/domain";
@@ -33,17 +32,10 @@ export default async function Page({
   if (!event) notFound();
   if (event.source !== EventSource.APP) notFound();
 
-  const actors = await getEventActivityActors(event.id);
+  const filterChoices = await getEventActivityFilterChoices(event.id);
 
   return (
-    <SidebarLayout
-      sidebar={
-        <ActivityFiltersSidebar
-          typeChoices={EVENT_ACTIVITY_TYPE_CHOICES}
-          actors={actors}
-        />
-      }
-    >
+    <SidebarLayout sidebar={<ActivityFiltersSidebar choices={filterChoices} />}>
       <SuspenseWithErrorBoundaryTile>
         <EventActivityTable event={event} searchParams={searchParams} />
       </SuspenseWithErrorBoundaryTile>

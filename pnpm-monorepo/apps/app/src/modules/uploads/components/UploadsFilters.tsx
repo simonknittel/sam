@@ -1,19 +1,14 @@
 import { DateRangeFilter } from "@/modules/common/components/layouts/SidebarLayout/Filters/DateRangeFilter";
 import { MultiSelectComboboxFilter } from "@/modules/common/components/layouts/SidebarLayout/Filters/MultiSelectComboboxFilter";
 import { TextSearchFilter } from "@/modules/common/components/layouts/SidebarLayout/Filters/TextSearchFilter";
+import type { getUploadFilterChoices } from "../queries/getUploadFilterChoices";
 import { uploadListFilters } from "../utils/uploadListFilters";
 
-interface Author {
-  readonly id: string;
-  readonly handle: string | null;
-}
-
 interface Props {
-  /** Empty without `upload;manage`, which hides the author filter. */
-  readonly authors: readonly Author[];
+  readonly choices: Awaited<ReturnType<typeof getUploadFilterChoices>>;
 }
 
-export const UploadsFilters = ({ authors }: Props) => {
+export const UploadsFilters = ({ choices }: Props) => {
   const { fields } = uploadListFilters;
 
   return (
@@ -24,13 +19,10 @@ export const UploadsFilters = ({ authors }: Props) => {
 
       <MultiSelectComboboxFilter filter={fields.usage} />
 
-      {authors.length > 0 && (
+      {choices.createdById.length > 0 && (
         <MultiSelectComboboxFilter
           filter={fields.createdById}
-          choices={authors.map((author) => ({
-            value: author.id,
-            label: author.handle || author.id,
-          }))}
+          choices={choices.createdById}
         />
       )}
     </>

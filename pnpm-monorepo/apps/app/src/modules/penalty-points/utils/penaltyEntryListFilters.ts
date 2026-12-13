@@ -5,10 +5,6 @@ import {
 } from "@/modules/common/utils/statusFilter";
 import { PenaltyEntryStatus } from "@sam-monorepo/application";
 
-/**
- * Only server components import this file: a client module must not import a
- * value from the package `application`.
- */
 export const penaltyEntryListFilters = defineListFilters(
   {
     status: statusFilter({

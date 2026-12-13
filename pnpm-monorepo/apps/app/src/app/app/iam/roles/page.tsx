@@ -4,7 +4,7 @@ import { SidebarLayout } from "@/modules/common/components/layouts/SidebarLayout
 import { SuspenseWithErrorBoundaryTile } from "@/modules/common/components/SuspenseWithErrorBoundaryTile";
 import { RolesFilters } from "@/modules/roles/components/RolesFilters";
 import { RolesTable } from "@/modules/roles/components/RolesTable";
-import { getManagedRoleTags } from "@/modules/roles/queries/getRoleTags";
+import { getRoleListFilterChoices } from "@/modules/roles/queries/getRoleListFilterChoices";
 import { AppId } from "@sam-monorepo/domain";
 import { type Metadata } from "next";
 
@@ -18,17 +18,11 @@ export default async function Page({
   const authentication = await authorizeAppPage(AppId.Iam, "/app/iam/roles");
   await authentication.authorizePage("role", "manage");
 
-  const tags = await getManagedRoleTags();
+  const filterChoices = await getRoleListFilterChoices();
 
   return (
     <MaxWidthContent>
-      <SidebarLayout
-        sidebar={
-          <RolesFilters
-            tags={tags.map((tag) => ({ id: tag.id, name: tag.name }))}
-          />
-        }
-      >
+      <SidebarLayout sidebar={<RolesFilters choices={filterChoices} />}>
         <SuspenseWithErrorBoundaryTile>
           <RolesTable searchParams={searchParams} />
         </SuspenseWithErrorBoundaryTile>

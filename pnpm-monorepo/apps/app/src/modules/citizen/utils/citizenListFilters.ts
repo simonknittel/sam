@@ -4,6 +4,7 @@ import {
   sortFilter,
 } from "@/modules/common/utils/listFilters";
 import { CitizenUnknownAttribute } from "@sam-monorepo/application";
+import { MAXIMUM_CITIZEN_LIST_ROLE_FILTERS } from "@sam-monorepo/domain";
 import { createSerializer } from "nuqs/server";
 
 export enum CitizenTableSort {
@@ -21,11 +22,7 @@ export const LAST_SEEN_SORTS: ReadonlySet<string> = new Set([
   CitizenTableSort.LastSeenAtAscending,
 ]);
 
-/**
- * Only server components import this file: a client module must not import a
- * value from the package `application`. The sidebar shows the attributes and
- * the sorts that the viewer may read.
- */
+/** The sidebar shows the attributes and the sorts that the viewer may read */
 export const citizenListFilters = defineListFilters(
   {
     unknown: multiChoiceFilter({
@@ -36,7 +33,10 @@ export const citizenListFilters = defineListFilters(
         { value: CitizenUnknownAttribute.TeamspeakId, label: "TeamSpeak IDs" },
       ],
     }),
-    role: multiChoiceFilter({ label: "Rollen" }),
+    role: multiChoiceFilter({
+      label: "Rollen",
+      maxValues: MAXIMUM_CITIZEN_LIST_ROLE_FILTERS,
+    }),
     sort: sortFilter({
       choices: [
         { value: CitizenTableSort.CreatedAtDescending, label: "Erstellt am ↓" },

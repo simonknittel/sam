@@ -17,6 +17,7 @@ import {
 } from "@/modules/common/utils/searchAndSortList";
 import type { ManagedRoleTag, RoleTableRow } from "@sam-monorepo/application";
 import { type SearchParams } from "nuqs/server";
+import { getRoleListFilterChoices } from "../queries/getRoleListFilterChoices";
 import { getRolesForTable } from "../queries/getRoles";
 import { getManagedRoleTags } from "../queries/getRoleTags";
 import {
@@ -134,13 +135,13 @@ interface Props {
 }
 
 export const RolesTable = async ({ className, searchParams }: Props) => {
-  const filters = await roleListFilters.load(searchParams);
-  const { filter, sort, q, tags } = filters;
-
-  const [roles, allTags] = await Promise.all([
+  const [roles, allTags, filterChoices] = await Promise.all([
     getRolesForTable(),
     getManagedRoleTags(),
+    getRoleListFilterChoices(),
   ]);
+  const filters = await roleListFilters.load(searchParams, filterChoices);
+  const { filter, sort, q, tags } = filters;
 
   const tagsByRoleId = new Map<string, ManagedRoleTag[]>();
   for (const tag of allTags) {

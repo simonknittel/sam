@@ -26,12 +26,9 @@ const filters = defineListFilters(
         { value: "event", label: "Event" },
       ],
     }),
+    tags: multiChoiceFilter({ label: "Tags", maxValues: 2 }),
     q: textFilter({ label: "Name" }),
-    period: dateRangeFilter({
-      label: "Zeitraum",
-      fromName: "from",
-      toName: "to",
-    }),
+    period: dateRangeFilter({ label: "Zeitraum" }),
     sort: sortFilter({
       choices: [
         { value: "name-asc", label: "Name A - Z" },
@@ -49,6 +46,7 @@ describe("list filters", () => {
       status: "open",
       owner: "",
       usage: [],
+      tags: [],
       q: null,
       period: { from: null, to: null },
       sort: "name-desc",
@@ -69,12 +67,29 @@ describe("list filters", () => {
     expect(values.sort).toBe("name-desc");
   });
 
+  test("give the default for a value that is not one of the choices from the database", async () => {
+    const values = await filters.load(
+      { owner: "citizen-2", tags: "tag-1,removed,tag-2,tag-3" },
+      {
+        owner: [{ value: "citizen-1", label: "Citizen 1" }],
+        tags: ["tag-1", "tag-2", "tag-3"].map((tag) => ({
+          value: tag,
+          label: tag,
+        })),
+      },
+    );
+
+    expect(values.owner).toBe("");
+    expect(values.tags).toEqual(["tag-1", "tag-2"]);
+  });
+
   test("load each value of the URL", async () => {
     expect(
       await filters.load({
         status: "closed",
         owner: "citizen-1",
         usage: "wiki,event",
+        tags: "tag-1",
         q: "Cutlass",
         from: "2026-12-01",
         to: "2026-12-13",
@@ -86,6 +101,7 @@ describe("list filters", () => {
       status: "closed",
       owner: "citizen-1",
       usage: ["wiki", "event"],
+      tags: ["tag-1"],
       q: "Cutlass",
       period: { from: "2026-12-01", to: "2026-12-13" },
       sort: "name-asc",
@@ -94,24 +110,12 @@ describe("list filters", () => {
     });
   });
 
-  test("tell the sidebar the URL parameter and the reset of the pagination", () => {
-    expect(filters.fields.status).toMatchObject({
-      name: "status",
-      label: "Status",
-      defaultValue: "open",
-      resetsPagination: true,
-    });
-    expect(
-      defineListFilters({ q: textFilter({ label: "Name" }) }).fields.q
-        .resetsPagination,
-    ).toBe(false);
-  });
-
   test("name the filters to reset only when a filter hides entries", async () => {
     const names = [
       "status",
       "owner",
       "usage",
+      "tags",
       "q",
       "from",
       "to",

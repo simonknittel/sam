@@ -11,6 +11,7 @@ import {
   TableTile,
   type TableColumn,
 } from "@/modules/common/components/TableTile";
+import { getVisibleRoleChoices } from "@/modules/roles/utils/getRoles";
 import {
   CitizenListSort,
   listCitizens,
@@ -101,7 +102,9 @@ interface Props {
 export const CitizenTableTile = async ({ className, searchParams }: Props) => {
   const actor = await getRequestActor();
 
-  const filters = await citizenListFilters.load(searchParams);
+  const filters = await citizenListFilters.load(searchParams, {
+    role: await getVisibleRoleChoices(),
+  });
   const { unknown, role, sort, cursor, direction } = filters;
 
   const showLastSeenAtColumn = actor.authorize("lastSeen", "read");

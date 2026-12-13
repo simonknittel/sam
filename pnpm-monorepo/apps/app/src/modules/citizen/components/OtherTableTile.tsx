@@ -3,10 +3,7 @@ import {
   getRequestActor,
   throwApplicationErrorForPage,
 } from "@/modules/application";
-import {
-  citizenLogTableFilters,
-  limitFilterValues,
-} from "@/modules/citizen/utils/citizenLogTableFilters";
+import { citizenLogTableFilters } from "@/modules/citizen/utils/citizenLogTableFilters";
 import {
   TableTile,
   type TableColumn,
@@ -16,6 +13,7 @@ import {
   UnknownCursorBehavior,
 } from "@sam-monorepo/application";
 import type { SearchParams } from "nuqs/server";
+import { getOtherTableFilterChoices } from "../queries/getCitizenLogTableFilterChoices";
 import { CITIZEN_LOG_TABLE_COLUMNS } from "./citizenLogTableColumns";
 import { OtherTableRow } from "./OtherTableRow";
 
@@ -39,7 +37,10 @@ interface Props {
 }
 
 export const OtherTableTile = async ({ className, searchParams }: Props) => {
-  const filters = await citizenLogTableFilters.load(searchParams);
+  const filters = await citizenLogTableFilters.load(
+    searchParams,
+    await getOtherTableFilterChoices(),
+  );
   const { type, confirmation, sort, cursor, direction } = filters;
 
   const { rows, nextCursor, prevCursor } = await findIdentityLogTablePage(
@@ -47,8 +48,8 @@ export const OtherTableTile = async ({ className, searchParams }: Props) => {
     await getRequestActor(),
     {
       filters: {
-        types: limitFilterValues(type),
-        confirmationValues: limitFilterValues(confirmation),
+        types: type,
+        confirmationValues: confirmation,
       },
       sort,
       cursor,

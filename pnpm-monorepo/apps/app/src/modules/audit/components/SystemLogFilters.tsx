@@ -1,14 +1,14 @@
 import { DateRangeFilter } from "@/modules/common/components/layouts/SidebarLayout/Filters/DateRangeFilter";
 import { MultiSelectComboboxFilter } from "@/modules/common/components/layouts/SidebarLayout/Filters/MultiSelectComboboxFilter";
 import { RadioFilter } from "@/modules/common/components/layouts/SidebarLayout/Filters/RadioFilter";
-import type { AuditEventCreator } from "@sam-monorepo/application";
+import type { getSystemLogFilterChoices } from "../queries/getSystemLogFilterChoices";
 import { systemLogFilters } from "../utils/systemLogFilters";
 
 interface Props {
-  readonly creators: AuditEventCreator[];
+  readonly choices: Awaited<ReturnType<typeof getSystemLogFilterChoices>>;
 }
 
-export const SystemLogFilters = ({ creators }: Props) => {
+export const SystemLogFilters = ({ choices }: Props) => {
   const { fields } = systemLogFilters;
 
   return (
@@ -25,10 +25,7 @@ export const SystemLogFilters = ({ creators }: Props) => {
 
       <MultiSelectComboboxFilter
         filter={fields.createdById}
-        choices={creators.map((creator) => ({
-          value: creator.id,
-          label: creator.name ?? creator.id,
-        }))}
+        choices={choices.createdById}
       />
     </>
   );

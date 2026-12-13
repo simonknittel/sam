@@ -4,6 +4,7 @@ import { StatisticTile } from "@/modules/common/components/StatisticTile";
 import { TableTile } from "@/modules/common/components/TableTile";
 import { forbidden } from "next/navigation";
 import { type SearchParams } from "nuqs/server";
+import { getMyFleetFilterChoices } from "../queries/getFleetFilterChoices";
 import { getMyFleet } from "../queries/getMyFleet";
 import { shipListFilters } from "../utils/fleetListFilters";
 import { CreateShipButton } from "./CreateShipButton";
@@ -19,7 +20,10 @@ export const MyFleetTile = async ({ className, searchParams }: Props) => {
   const authentication = await requireAuthenticationPage();
   if (!(await authentication.authorize("ship", "manage"))) forbidden();
 
-  const filters = await shipListFilters.load(searchParams);
+  const filters = await shipListFilters.load(
+    searchParams,
+    await getMyFleetFilterChoices(),
+  );
   const {
     flight_ready,
     acquisition_source,

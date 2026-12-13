@@ -4,8 +4,7 @@ import { SuspenseWithErrorBoundaryTile } from "@/modules/common/components/Suspe
 import { FleetFilters } from "@/modules/fleet/components/FleetFilters";
 import { FleetGuide } from "@/modules/fleet/components/FleetGuide";
 import { OrgFleetTile } from "@/modules/fleet/components/OrgFleetTile";
-import { getManufacturers } from "@/modules/fleet/queries/getManufacturers";
-import { getOrgFleetVariantTags } from "@/modules/fleet/queries/getOrgFleetVariantTags";
+import { getOrgFleetFilterChoices } from "@/modules/fleet/queries/getFleetFilterChoices";
 import { orgFleetFilters } from "@/modules/fleet/utils/fleetListFilters";
 import { AppId } from "@sam-monorepo/domain";
 import { type Metadata } from "next";
@@ -20,10 +19,7 @@ export default async function Page({
   const authentication = await authorizeAppPage(AppId.Fleet, "/app/fleet/org");
   await authentication.authorizePage("orgFleet", "read");
 
-  const [variantTags, manufacturers] = await Promise.all([
-    getOrgFleetVariantTags(),
-    getManufacturers(),
-  ]);
+  const filterChoices = await getOrgFleetFilterChoices();
 
   return (
     <>
@@ -33,8 +29,7 @@ export default async function Page({
         sidebar={
           <FleetFilters
             fields={orgFleetFilters.fields}
-            variantTags={variantTags}
-            manufacturers={manufacturers}
+            choices={filterChoices}
           />
         }
       >

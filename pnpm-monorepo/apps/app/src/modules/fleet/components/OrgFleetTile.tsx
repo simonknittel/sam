@@ -3,6 +3,7 @@ import { StatisticTile } from "@/modules/common/components/StatisticTile";
 import { TableTile } from "@/modules/common/components/TableTile";
 import { OnboardingTargetId } from "@/modules/onboarding/utils/targets";
 import { type SearchParams } from "nuqs/server";
+import { getOrgFleetFilterChoices } from "../queries/getFleetFilterChoices";
 import { getOrgFleet } from "../queries/getOrgFleet";
 import { orgFleetFilters } from "../utils/fleetListFilters";
 import { FLEET_COLUMNS, FleetRow } from "./FleetRow";
@@ -14,7 +15,10 @@ interface Props {
 }
 
 export const OrgFleetTile = async ({ className, searchParams }: Props) => {
-  const filters = await orgFleetFilters.load(searchParams);
+  const filters = await orgFleetFilters.load(
+    searchParams,
+    await getOrgFleetFilterChoices(),
+  );
   const {
     flight_ready,
     acquisition_source,

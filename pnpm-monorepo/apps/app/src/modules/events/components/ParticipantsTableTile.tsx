@@ -9,13 +9,14 @@ import {
   SortOrder,
   type SortComparators,
 } from "@/modules/common/utils/searchAndSortList";
-import { getVisibleRoles } from "@/modules/roles/utils/getRoles";
+import { getVisibleRoleChoices } from "@/modules/roles/utils/getRoles";
 import type {
   EventDetails,
   ResolvedEventParticipant,
 } from "@sam-monorepo/application";
 import type { SearchParams } from "nuqs/server";
 import { FaInfoCircle } from "react-icons/fa";
+import { matchesSelectedRoles } from "../utils/matchesSelectedRoles";
 import {
   participantListFilters,
   ParticipantsTableSort,
@@ -116,30 +117,16 @@ export const ParticipantsTableTile = async ({
   canManageParticipants,
   searchParams,
 }: Props) => {
-  const [filters, visibleRoles] = await Promise.all([
-    participantListFilters.load(searchParams),
-    getVisibleRoles(),
-  ]);
+  const filters = await participantListFilters.load(searchParams, {
+    role: await getVisibleRoleChoices(),
+  });
   const { role, sort } = filters;
 
-  /**
-   * Only the roles that the row shows match, thus a role that the viewer
-   * cannot see selects no participant
-   */
-  const visibleRoleIds = new Set(
-    visibleRoles.map((visibleRole) => visibleRole.id),
-  );
   const selectedRoleIds = new Set(role);
   const hasRoleFilter = selectedRoleIds.size > 0;
 
   const shownParticipants = searchAndSortList(participants, {
-    filter: ({ citizen }) =>
-      !hasRoleFilter ||
-      citizen.roleAssignments.some(
-        (assignment) =>
-          visibleRoleIds.has(assignment.roleId) &&
-          selectedRoleIds.has(assignment.roleId),
-      ),
+    filter: ({ citizen }) => matchesSelectedRoles(citizen, selectedRoleIds),
     compare: COMPARATORS[sort],
   });
 

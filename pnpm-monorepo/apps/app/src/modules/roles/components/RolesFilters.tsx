@@ -1,14 +1,14 @@
 import { MultiSelectComboboxFilter } from "@/modules/common/components/layouts/SidebarLayout/Filters/MultiSelectComboboxFilter";
 import { SingleSelectComboboxFilter } from "@/modules/common/components/layouts/SidebarLayout/Filters/SingleSelectComboboxFilter";
 import { TextSearchFilter } from "@/modules/common/components/layouts/SidebarLayout/Filters/TextSearchFilter";
-import type { ManagedRoleTag } from "@sam-monorepo/application";
+import type { getRoleListFilterChoices } from "../queries/getRoleListFilterChoices";
 import { roleListFilters } from "../utils/roleListFilters";
 
 interface Props {
-  readonly tags: readonly Pick<ManagedRoleTag, "id" | "name">[];
+  readonly choices: Awaited<ReturnType<typeof getRoleListFilterChoices>>;
 }
 
-export const RolesFilters = ({ tags }: Props) => {
+export const RolesFilters = ({ choices }: Props) => {
   const { fields } = roleListFilters;
 
   return (
@@ -17,10 +17,7 @@ export const RolesFilters = ({ tags }: Props) => {
 
       <SingleSelectComboboxFilter filter={fields.filter} />
 
-      <MultiSelectComboboxFilter
-        filter={fields.tags}
-        choices={tags.map((tag) => ({ value: tag.id, label: tag.name }))}
-      />
+      <MultiSelectComboboxFilter filter={fields.tags} choices={choices.tags} />
 
       <SingleSelectComboboxFilter filter={fields.sort} />
     </>

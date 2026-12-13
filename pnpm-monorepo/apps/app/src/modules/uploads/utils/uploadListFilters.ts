@@ -12,11 +12,7 @@ import {
 export const uploadListFilters = defineListFilters(
   {
     q: textFilter({ label: "Dateiname" }),
-    period: dateRangeFilter({
-      label: "Hochgeladen",
-      fromName: "from",
-      toName: "to",
-    }),
+    period: dateRangeFilter({ label: "Hochgeladen" }),
     usage: multiChoiceFilter({
       label: "Verwendung",
       choices: Object.values(UploadUsageType).map((usage) => ({

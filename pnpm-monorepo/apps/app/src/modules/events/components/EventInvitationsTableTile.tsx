@@ -11,7 +11,7 @@ import {
   SortOrder,
   type SortComparators,
 } from "@/modules/common/utils/searchAndSortList";
-import { getVisibleRoles } from "@/modules/roles/utils/getRoles";
+import { getVisibleRoleChoices } from "@/modules/roles/utils/getRoles";
 import type {
   EventDetails,
   EventInvitationRow,
@@ -23,6 +23,7 @@ import {
   InvitationsTableSort,
   InvitationsTableStatus,
 } from "../utils/invitationListFilters";
+import { matchesSelectedRoles } from "../utils/matchesSelectedRoles";
 import { WithdrawEventInvitation } from "./WithdrawEventInvitation";
 
 const CITIZEN_COLUMN: TableColumn = {
@@ -128,10 +129,9 @@ export const EventInvitationsTableTile = async ({
   canManageParticipants,
   searchParams,
 }: Props) => {
-  const [filters, visibleRoles] = await Promise.all([
-    invitationListFilters.load(searchParams),
-    getVisibleRoles(),
-  ]);
+  const filters = await invitationListFilters.load(searchParams, {
+    invitation_role: await getVisibleRoleChoices(),
+  });
   const {
     invitation_status: status,
     invitation_role: role,
@@ -139,25 +139,12 @@ export const EventInvitationsTableTile = async ({
   } = filters;
   const activeFilters = invitationListFilters.getActiveFilters(filters);
 
-  /**
-   * Only the roles that the viewer can see match, like in the participants
-   * table
-   */
-  const visibleRoleIds = new Set(
-    visibleRoles.map((visibleRole) => visibleRole.id),
-  );
   const selectedRoleIds = new Set(role);
-  const hasRoleFilter = selectedRoleIds.size > 0;
 
   const shownInvitations = searchAndSortList(invitations, {
     filter: (invitation) =>
       matchesStatus(status, invitation) &&
-      (!hasRoleFilter ||
-        invitation.citizen.roleAssignments.some(
-          (assignment) =>
-            visibleRoleIds.has(assignment.roleId) &&
-            selectedRoleIds.has(assignment.roleId),
-        )),
+      matchesSelectedRoles(invitation.citizen, selectedRoleIds),
     compare: COMPARATORS[sort],
   });
 

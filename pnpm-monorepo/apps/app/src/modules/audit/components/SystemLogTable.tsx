@@ -7,6 +7,7 @@ import { formatDate } from "@/modules/common/utils/formatDate";
 import { type SearchParams } from "nuqs/server";
 import { FaCheck } from "react-icons/fa";
 import { getAuditEvents } from "../queries/getAuditEvents";
+import { getSystemLogFilterChoices } from "../queries/getSystemLogFilterChoices";
 import { getAuditEventMessage } from "../utils/getAuditEventMessage";
 import { systemLogFilters } from "../utils/systemLogFilters";
 
@@ -24,7 +25,10 @@ interface Props {
 }
 
 export const SystemLogTable = async ({ className, searchParams }: Props) => {
-  const filters = await systemLogFilters.load(searchParams);
+  const filters = await systemLogFilters.load(
+    searchParams,
+    await getSystemLogFilterChoices(),
+  );
   const {
     type,
     createdById,

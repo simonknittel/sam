@@ -1,14 +1,16 @@
 "use client";
 
-import type {
-  FilterChoice,
-  MultiChoiceFilterField,
+import {
+  getFilterParser,
+  type FilterChoice,
+  type MultiChoiceFilterField,
 } from "@/modules/common/utils/listFilters";
 import { Combobox } from "@base-ui/react/combobox";
 import clsx from "clsx";
-import { parseAsArrayOf, parseAsString, useQueryState } from "nuqs";
+import { useQueryState } from "nuqs";
 import { useId, useMemo } from "react";
 import { FaCheck, FaChevronDown, FaTimes } from "react-icons/fa";
+import { FilterFrame } from "./FilterFrame";
 import { useListFilterUpdate } from "./useListFilterUpdate";
 
 type Item = FilterChoice;
@@ -50,14 +52,12 @@ interface Props {
   readonly filter: MultiChoiceFilterField;
   /** Instead of the choices of the definition */
   readonly choices?: readonly FilterChoice[];
-  readonly className?: string;
   readonly placeholder?: string;
 }
 
 export const MultiSelectComboboxFilter = ({
   filter,
   choices,
-  className,
   placeholder = "Alle",
 }: Props) => {
   const id = useId();
@@ -66,7 +66,7 @@ export const MultiSelectComboboxFilter = ({
 
   const [selectedValues, setSelectedValues] = useQueryState(
     filter.name,
-    parseAsArrayOf(parseAsString).withDefault([]).withOptions(options),
+    getFilterParser(filter, items).withOptions(options),
   );
 
   /**
@@ -107,11 +107,7 @@ export const MultiSelectComboboxFilter = ({
   }, [sortedItems, hasGroups]);
 
   return (
-    <div className={clsx("corners-secondary bg-secondary p-2", className)}>
-      <p className="font-mono text-sm text-white/40 uppercase">
-        {filter.label}
-      </p>
-
+    <FilterFrame label={filter.label}>
       <Combobox.Root
         items={groupedItems ?? sortedItems}
         value={selectedItems}
@@ -196,6 +192,6 @@ export const MultiSelectComboboxFilter = ({
           </Combobox.Positioner>
         </Combobox.Portal>
       </Combobox.Root>
-    </div>
+    </FilterFrame>
   );
 };

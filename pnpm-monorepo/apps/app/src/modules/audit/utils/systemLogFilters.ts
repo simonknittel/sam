@@ -20,17 +20,9 @@ export enum SystemLogOrigin {
   Mcp = "mcp",
 }
 
-/**
- * Only server components import this file: a client module must not import a
- * value from the package `application`.
- */
 export const systemLogFilters = defineListFilters(
   {
-    period: dateRangeFilter({
-      label: "Zeitraum",
-      fromName: "from",
-      toName: "to",
-    }),
+    period: dateRangeFilter({ label: "Zeitraum" }),
     volume: choiceFilter({
       label: "Umfang",
       choices: [

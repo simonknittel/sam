@@ -4,8 +4,7 @@ import { MaxWidthContent } from "@/modules/common/components/layouts/MaxWidthCon
 import { SidebarLayout } from "@/modules/common/components/layouts/SidebarLayout";
 import { SuspenseWithErrorBoundaryTile } from "@/modules/common/components/SuspenseWithErrorBoundaryTile";
 import { SpynetActivityTable } from "@/modules/spynet/components/SpynetActivityTable";
-import { getSpynetActivityActors } from "@/modules/spynet/queries/getSpynetActivityActors";
-import { SPYNET_ACTIVITY_TYPE_CHOICES } from "@/modules/spynet/utils/spynetActivityTypeChoices";
+import { getSpynetActivityFilterChoices } from "@/modules/spynet/queries/getSpynetActivityFilterChoices";
 import { AppId } from "@sam-monorepo/domain";
 import { type Metadata } from "next";
 
@@ -22,17 +21,12 @@ export default async function Page({
   );
   await authentication.authorizePage("spynetActivity", "read");
 
-  const actors = await getSpynetActivityActors();
+  const filterChoices = await getSpynetActivityFilterChoices();
 
   return (
     <MaxWidthContent>
       <SidebarLayout
-        sidebar={
-          <ActivityFiltersSidebar
-            typeChoices={SPYNET_ACTIVITY_TYPE_CHOICES}
-            actors={actors}
-          />
-        }
+        sidebar={<ActivityFiltersSidebar choices={filterChoices} />}
       >
         <SuspenseWithErrorBoundaryTile>
           <SpynetActivityTable searchParams={searchParams} />

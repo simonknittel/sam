@@ -22,6 +22,7 @@ import {
 import { RoleActivitySourceKey } from "@/modules/roles/activity/roleActivityTypes";
 import { paginateMergedSources } from "@sam-monorepo/domain";
 import type { SearchParams } from "nuqs/server";
+import { getSpynetActivityFilterChoices } from "../queries/getSpynetActivityFilterChoices";
 
 /**
  * Only the sources the type filter asks for are queried at all — filtering to
@@ -68,7 +69,10 @@ export const SpynetActivityTable = async ({
   className,
   searchParams,
 }: Props) => {
-  const searchParameters = await activityListFilters.load(searchParams);
+  const searchParameters = await activityListFilters.load(
+    searchParams,
+    await getSpynetActivityFilterChoices(),
+  );
   const filters = getActivityFilters(searchParameters);
 
   const { entries, nextCursor, prevCursor } = await paginateMergedSources({

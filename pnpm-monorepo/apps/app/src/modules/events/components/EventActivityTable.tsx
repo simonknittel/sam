@@ -17,6 +17,7 @@ import {
   createEventScheduleSource,
 } from "../activity/eventActivitySources";
 import { EventActivitySourceKey } from "../activity/eventActivityTypes";
+import { getEventActivityFilterChoices } from "../queries/getEventActivityFilterChoices";
 
 interface Props {
   readonly className?: string;
@@ -29,7 +30,10 @@ export const EventActivityTable = async ({
   event,
   searchParams,
 }: Props) => {
-  const searchParameters = await activityListFilters.load(searchParams);
+  const searchParameters = await activityListFilters.load(
+    searchParams,
+    await getEventActivityFilterChoices(event.id),
+  );
   const filters = getActivityFilters(searchParameters);
 
   const selectsStoredTypes =

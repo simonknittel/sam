@@ -1,19 +1,16 @@
 "use client";
 
 import { cursorPaginationParsers } from "@/modules/common/CursorPagination/cursorPaginationParsers";
-import type {
-  ChoiceFilterField,
-  FilterChoice,
-  ListFilterField,
-} from "@/modules/common/utils/listFilters";
+import type { ListFilterField } from "@/modules/common/utils/listFilters";
 import { useTopLoader } from "nextjs-toploader";
-import { parseAsStringLiteral, useQueryStates } from "nuqs";
+import { useQueryStates } from "nuqs";
 import { useEffect } from "react";
 import { useFilterTransition } from "../FilterTransition";
 
 /**
  * The URL options of a sidebar filter and the reset of the pagination. Each
  * change renders the list on the server again, and the top loader shows it.
+ * A sort that the list applies in the browser only changes the URL.
  */
 export const useListFilterUpdate = (filter: ListFilterField) => {
   const [isLoading, startTransition] = useFilterTransition();
@@ -29,8 +26,12 @@ export const useListFilterUpdate = (filter: ListFilterField) => {
     if (isLoading) loader.start();
   }, [loader, isLoading]);
 
+  const sortsInBrowser = "sortsInBrowser" in filter && filter.sortsInBrowser;
+
   return {
-    options: { shallow: false, startTransition },
+    options: sortsInBrowser
+      ? { shallow: true }
+      : { shallow: false, startTransition },
     /** In the same tick as the value: nuqs gives both changes one URL update */
     resetPagination: () => {
       if (filter.resetsPagination)
@@ -38,15 +39,3 @@ export const useListFilterUpdate = (filter: ListFilterField) => {
     },
   };
 };
-
-/**
- * Like the loader of the list: a value of the URL that is not a choice gives
- * the default
- */
-export const parseChoice = <Value extends string>(
-  filter: ChoiceFilterField<Value>,
-  choices: readonly FilterChoice<Value>[],
-) =>
-  parseAsStringLiteral(choices.map((choice) => choice.value)).withDefault(
-    filter.defaultValue,
-  );

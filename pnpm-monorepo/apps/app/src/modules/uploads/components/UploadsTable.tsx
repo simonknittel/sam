@@ -3,6 +3,7 @@ import {
   type TableColumn,
 } from "@/modules/common/components/TableTile";
 import type { SearchParams } from "nuqs/server";
+import { getUploadFilterChoices } from "../queries/getUploadFilterChoices";
 import { getUploads } from "../queries/getUploads";
 import { uploadListFilters } from "../utils/uploadListFilters";
 import { UploadRow } from "./UploadRow";
@@ -57,7 +58,10 @@ interface Props {
 }
 
 export const UploadsTable = async ({ className, searchParams }: Props) => {
-  const filters = await uploadListFilters.load(searchParams);
+  const filters = await uploadListFilters.load(
+    searchParams,
+    await getUploadFilterChoices(),
+  );
   const {
     usage,
     period: { from, to },

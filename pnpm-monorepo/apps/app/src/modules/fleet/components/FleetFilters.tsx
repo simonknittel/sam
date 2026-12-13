@@ -2,8 +2,7 @@ import { MultiSelectComboboxFilter } from "@/modules/common/components/layouts/S
 import { RadioFilter } from "@/modules/common/components/layouts/SidebarLayout/Filters/RadioFilter";
 import { SingleSelectComboboxFilter } from "@/modules/common/components/layouts/SidebarLayout/Filters/SingleSelectComboboxFilter";
 import { TextSearchFilter } from "@/modules/common/components/layouts/SidebarLayout/Filters/TextSearchFilter";
-import type { Manufacturer } from "@sam-monorepo/database/browser";
-import type { VariantTagBadgeItem } from "../queries/shipQuery";
+import type { FleetFilterChoices } from "../queries/getFleetFilterChoices";
 import type {
   orgFleetFilters,
   shipListFilters,
@@ -12,11 +11,10 @@ import type {
 interface Props {
   readonly fields:
     typeof shipListFilters.fields | typeof orgFleetFilters.fields;
-  readonly variantTags: readonly VariantTagBadgeItem[];
-  readonly manufacturers: Manufacturer[];
+  readonly choices: FleetFilterChoices;
 }
 
-export const FleetFilters = ({ fields, variantTags, manufacturers }: Props) => {
+export const FleetFilters = ({ fields, choices }: Props) => {
   return (
     <>
       <TextSearchFilter filter={fields.q} />
@@ -29,19 +27,12 @@ export const FleetFilters = ({ fields, variantTags, manufacturers }: Props) => {
 
       <MultiSelectComboboxFilter
         filter={fields.variantTags}
-        choices={variantTags.map((tag) => ({
-          value: tag.id,
-          label: tag.value,
-          group: tag.key,
-        }))}
+        choices={choices.variantTags}
       />
 
       <MultiSelectComboboxFilter
         filter={fields.manufacturerIds}
-        choices={manufacturers.map((manufacturer) => ({
-          value: manufacturer.id,
-          label: manufacturer.name,
-        }))}
+        choices={choices.manufacturerIds}
       />
 
       <SingleSelectComboboxFilter filter={fields.sort} />

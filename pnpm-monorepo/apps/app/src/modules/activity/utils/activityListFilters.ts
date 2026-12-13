@@ -4,30 +4,33 @@ import {
   defineListFilters,
   multiChoiceFilter,
   type DateRangeValue,
+  type FilterChoice,
 } from "@/modules/common/utils/listFilters";
+import type { Citizen } from "@sam-monorepo/database/browser";
+import { getCitizenDisplayName } from "@sam-monorepo/domain";
 
 /** The type choices and the actors differ for each list of activity */
 export const activityListFilters = defineListFilters(
   {
-    period: dateRangeFilter({
-      label: "Zeitraum",
-      fromName: "from",
-      toName: "to",
-    }),
+    period: dateRangeFilter({ label: "Zeitraum" }),
     type: multiChoiceFilter({ label: "Typ" }),
     actor: multiChoiceFilter({ label: "Akteur" }),
   },
   { cursorPagination: true },
 );
 
-/**
- * The lists come from the URL, so without a ceiling anyone could hand the
- * database an arbitrarily long `IN`.
- */
-const MAX_FILTER_VALUES = 100;
+export const toActivityFilterChoices = (
+  typeChoices: readonly FilterChoice[],
+  actors: readonly Pick<Citizen, "id" | "handle" | "deletedAt">[],
+) => ({
+  type: typeChoices,
+  actor: actors.map((actor) => ({
+    value: actor.id,
+    label: getCitizenDisplayName(actor),
+  })),
+});
 
-const limitFilterValues = (values: readonly string[]) =>
-  values.length > 0 ? values.slice(0, MAX_FILTER_VALUES) : null;
+export type ActivityFilterChoices = ReturnType<typeof toActivityFilterChoices>;
 
 export interface ActivityFilters {
   /** `null` for all types */
@@ -36,12 +39,15 @@ export interface ActivityFilters {
   readonly createdAt: { gte?: Date; lt?: Date };
 }
 
+const toFilterValues = (values: string[]) =>
+  values.length > 0 ? values : null;
+
 export const getActivityFilters = (values: {
-  readonly type: readonly string[];
-  readonly actor: readonly string[];
+  readonly type: string[];
+  readonly actor: string[];
   readonly period: DateRangeValue;
 }): ActivityFilters => ({
-  types: limitFilterValues(values.type),
-  actorIds: limitFilterValues(values.actor),
+  types: toFilterValues(values.type),
+  actorIds: toFilterValues(values.actor),
   createdAt: getDateRangeFilter(values.period.from, values.period.to),
 });
