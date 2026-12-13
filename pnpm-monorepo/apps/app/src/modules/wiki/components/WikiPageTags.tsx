@@ -1,11 +1,9 @@
 "use client";
 
-import { useAction } from "@/modules/actions/utils/useAction";
 import { Button2, Button2Variant } from "@/modules/common/components/Button2";
+import { DialogForm } from "@/modules/common/components/DialogForm";
 import { Link } from "@/modules/common/components/Link";
-import Modal from "@/modules/common/components/Modal";
 import Note from "@/modules/common/components/Note";
-import { SubmitButton } from "@/modules/common/components/SubmitButton";
 import { api } from "@/trpc/react";
 import {
   MAXIMUM_WIKI_PAGE_TAGS,
@@ -13,7 +11,7 @@ import {
 } from "@sam-monorepo/domain";
 import clsx from "clsx";
 import { useId, useState } from "react";
-import { FaPen, FaSave, FaTag, FaTrash } from "react-icons/fa";
+import { FaPen, FaTag, FaTrash } from "react-icons/fa";
 import { updateWikiPageTags } from "../actions/updateWikiPageTags";
 import { buildWikiTagHref } from "../utils/wikiPageHref";
 import { useWikiPageHrefMode } from "./WikiPageHrefModeProvider";
@@ -34,15 +32,8 @@ interface Props {
 
 export const WikiPageTags = ({ className, pageId, tags, canEdit }: Props) => {
   const hrefMode = useWikiPageHrefMode();
-  const [isOpen, setIsOpen] = useState(false);
-  const [selectedNames, setSelectedNames] = useState<string[]>([]);
 
   if (!canEdit && tags.length <= 0) return null;
-
-  const openModal = () => {
-    setSelectedNames(tags.map((tag) => tag.name));
-    setIsOpen(true);
-  };
 
   return (
     <div className={clsx("flex flex-wrap items-center gap-1", className)}>
@@ -59,63 +50,49 @@ export const WikiPageTags = ({ className, pageId, tags, canEdit }: Props) => {
       ))}
 
       {canEdit && (
-        <>
-          <Button2
-            type="button"
-            onClick={openModal}
-            variant={Button2Variant.IconOnly}
-            tooltip="Tags bearbeiten"
-          >
-            {tags.length <= 0 ? (
-              <span className="flex items-center gap-2 text-sm font-normal normal-case">
-                <FaTag /> Tags
-              </span>
-            ) : (
-              <FaPen />
-            )}
-          </Button2>
-
-          <TagsModal
-            pageId={pageId}
-            isOpen={isOpen}
-            onRequestClose={() => setIsOpen(false)}
-            selectedNames={selectedNames}
-            setSelectedNames={setSelectedNames}
-          />
-        </>
+        <DialogForm
+          trigger={
+            <Button2
+              type="button"
+              variant={Button2Variant.IconOnly}
+              tooltip="Tags bearbeiten"
+            >
+              {tags.length <= 0 ? (
+                <span className="flex items-center gap-2 text-sm font-normal normal-case">
+                  <FaTag /> Tags
+                </span>
+              ) : (
+                <FaPen />
+              )}
+            </Button2>
+          }
+          heading="Tags bearbeiten"
+          action={updateWikiPageTags}
+          hiddenFields={[{ name: "id", value: pageId }]}
+        >
+          <TagsFields tags={tags} />
+        </DialogForm>
       )}
     </div>
   );
 };
 
-interface TagsModalProps {
-  readonly pageId: string;
-  readonly isOpen: boolean;
-  readonly onRequestClose: () => void;
-  readonly selectedNames: readonly string[];
-  readonly setSelectedNames: (names: string[]) => void;
+interface TagsFieldsProps {
+  readonly tags: readonly Tag[];
 }
 
-const TagsModal = ({
-  pageId,
-  isOpen,
-  onRequestClose,
-  selectedNames,
-  setSelectedNames,
-}: TagsModalProps) => {
+/** The dialog renders it only while it is open */
+const TagsFields = ({ tags }: TagsFieldsProps) => {
   const { container } = useWikiPageHrefMode();
   const inputId = useId();
   const [query, setQuery] = useState("");
-  const { formAction } = useAction(updateWikiPageTags, {
-    onSuccess: onRequestClose,
-  });
-
-  const { data: existingTags } = api.wiki.getTags.useQuery(
-    { container: container ?? undefined },
-    {
-      enabled: isOpen,
-    },
+  const [selectedNames, setSelectedNames] = useState(() =>
+    tags.map((tag) => tag.name),
   );
+
+  const { data: existingTags } = api.wiki.getTags.useQuery({
+    container: container ?? undefined,
+  });
 
   const normalizedQuery = query.trim().replaceAll(/\s+/g, " ");
   const isSelected = (name: string) =>
@@ -150,112 +127,97 @@ const TagsModal = ({
   };
 
   return (
-    <Modal
-      isOpen={isOpen}
-      onRequestClose={onRequestClose}
-      className="w-120"
-      heading={<h2>Tags bearbeiten</h2>}
-    >
-      <form action={formAction}>
-        <input type="hidden" name="id" value={pageId} />
+    <>
+      <label className="mb-1 block" htmlFor={inputId}>
+        Tag hinzufügen
+      </label>
+      <input
+        id={inputId}
+        type="text"
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key !== "Enter") return;
+          event.preventDefault();
+          addTag(normalizedQuery);
+        }}
+        maxLength={WIKI_TAG_NAME_MAXIMUM_LENGTH}
+        disabled={limitReached}
+        placeholder="z.B. Datenbank"
+        className="h-9 w-full rounded-secondary border border-neutral-700 bg-transparent px-3 text-sm focus-visible:border-neutral-500 focus-visible:outline-none disabled:opacity-50"
+      />
 
-        <label className="mb-1 block" htmlFor={inputId}>
-          Tag hinzufügen
-        </label>
-        <input
-          id={inputId}
-          type="text"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key !== "Enter") return;
-            event.preventDefault();
-            addTag(normalizedQuery);
-          }}
-          maxLength={WIKI_TAG_NAME_MAXIMUM_LENGTH}
-          disabled={limitReached}
-          placeholder="z.B. Datenbank"
-          className="h-9 w-full rounded-secondary border border-neutral-700 bg-transparent px-3 text-sm focus-visible:border-neutral-500 focus-visible:outline-none disabled:opacity-50"
-        />
+      {(suggestions.length > 0 ||
+        (normalizedQuery.length > 0 && !isSelected(normalizedQuery))) && (
+        <div className="mt-2 flex flex-wrap gap-1">
+          {suggestions.map((tag) => (
+            <button
+              key={tag.id}
+              type="button"
+              onClick={() => addTag(tag.name)}
+              disabled={limitReached}
+              className="flex cursor-pointer items-center gap-1 rounded-secondary bg-neutral-700/50 px-2 py-1 text-sm text-neutral-300 hover:bg-neutral-700 focus-visible:bg-neutral-700 disabled:opacity-50"
+            >
+              <FaTag className="size-3 flex-none text-neutral-500" />
+              {tag.name}
+            </button>
+          ))}
 
-        {(suggestions.length > 0 ||
-          (normalizedQuery.length > 0 && !isSelected(normalizedQuery))) && (
-          <div className="mt-2 flex flex-wrap gap-1">
-            {suggestions.map((tag) => (
+          {normalizedQuery.length > 0 &&
+            !isSelected(normalizedQuery) &&
+            !suggestions.some(
+              (tag) =>
+                tag.name.toLocaleLowerCase() ===
+                normalizedQuery.toLocaleLowerCase(),
+            ) && (
               <button
-                key={tag.id}
                 type="button"
-                onClick={() => addTag(tag.name)}
+                onClick={() => addTag(normalizedQuery)}
                 disabled={limitReached}
-                className="flex cursor-pointer items-center gap-1 rounded-secondary bg-neutral-700/50 px-2 py-1 text-sm text-neutral-300 hover:bg-neutral-700 focus-visible:bg-neutral-700 disabled:opacity-50"
+                className="flex cursor-pointer items-center gap-1 rounded-secondary border border-dashed border-neutral-600 px-2 py-1 text-sm text-neutral-400 hover:border-neutral-400 hover:text-neutral-200 focus-visible:border-neutral-400 focus-visible:text-neutral-200 disabled:opacity-50"
+              >
+                &quot;{normalizedQuery}&quot; neu anlegen
+              </button>
+            )}
+        </div>
+      )}
+
+      {limitReached && (
+        <Note
+          type="info"
+          className="mt-2"
+          message={`Maximal ${MAXIMUM_WIKI_PAGE_TAGS} Tags pro Seite.`}
+        />
+      )}
+
+      <p className="mt-4">Ausgewählte Tags</p>
+
+      {selectedNames.length > 0 ? (
+        <div className="mt-1 flex flex-wrap gap-1">
+          {selectedNames.map((name) => (
+            <span key={name.toLocaleLowerCase()}>
+              <button
+                type="button"
+                onClick={() =>
+                  setSelectedNames(
+                    selectedNames.filter((selected) => selected !== name),
+                  )
+                }
+                title={`Tag "${name}" entfernen`}
+                className="flex cursor-pointer items-center gap-2 rounded-secondary bg-neutral-700/50 px-2 py-1 text-sm hover:bg-neutral-700 focus-visible:bg-neutral-700"
               >
                 <FaTag className="size-3 flex-none text-neutral-500" />
-                {tag.name}
+                {name}
+                <FaTrash className="flex-none text-brand-red-500 hover:text-brand-red-300" />
               </button>
-            ))}
 
-            {normalizedQuery.length > 0 &&
-              !isSelected(normalizedQuery) &&
-              !suggestions.some(
-                (tag) =>
-                  tag.name.toLocaleLowerCase() ===
-                  normalizedQuery.toLocaleLowerCase(),
-              ) && (
-                <button
-                  type="button"
-                  onClick={() => addTag(normalizedQuery)}
-                  disabled={limitReached}
-                  className="flex cursor-pointer items-center gap-1 rounded-secondary border border-dashed border-neutral-600 px-2 py-1 text-sm text-neutral-400 hover:border-neutral-400 hover:text-neutral-200 focus-visible:border-neutral-400 focus-visible:text-neutral-200 disabled:opacity-50"
-                >
-                  &quot;{normalizedQuery}&quot; neu anlegen
-                </button>
-              )}
-          </div>
-        )}
-
-        {limitReached && (
-          <Note
-            type="info"
-            className="mt-2"
-            message={`Maximal ${MAXIMUM_WIKI_PAGE_TAGS} Tags pro Seite.`}
-          />
-        )}
-
-        <p className="mt-4">Ausgewählte Tags</p>
-
-        {selectedNames.length > 0 ? (
-          <div className="mt-1 flex flex-wrap gap-1">
-            {selectedNames.map((name) => (
-              <span key={name.toLocaleLowerCase()}>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setSelectedNames(
-                      selectedNames.filter((selected) => selected !== name),
-                    )
-                  }
-                  title={`Tag "${name}" entfernen`}
-                  className="flex cursor-pointer items-center gap-2 rounded-secondary bg-neutral-700/50 px-2 py-1 text-sm hover:bg-neutral-700 focus-visible:bg-neutral-700"
-                >
-                  <FaTag className="size-3 flex-none text-neutral-500" />
-                  {name}
-                  <FaTrash className="flex-none text-brand-red-500 hover:text-brand-red-300" />
-                </button>
-
-                <input type="hidden" name="tagName[]" value={name} />
-              </span>
-            ))}
-          </div>
-        ) : (
-          <p className="mt-1 text-sm text-neutral-400">
-            Keine Tags ausgewählt.
-          </p>
-        )}
-
-        <SubmitButton icon={<FaSave />} className="mt-4 ml-auto">
-          Speichern
-        </SubmitButton>
-      </form>
-    </Modal>
+              <input type="hidden" name="tagName[]" value={name} />
+            </span>
+          ))}
+        </div>
+      ) : (
+        <p className="mt-1 text-sm text-neutral-400">Keine Tags ausgewählt.</p>
+      )}
+    </>
   );
 };

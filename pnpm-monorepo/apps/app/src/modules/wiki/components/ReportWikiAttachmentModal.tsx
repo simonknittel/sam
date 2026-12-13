@@ -1,15 +1,10 @@
 "use client";
 
-import { useAction } from "@/modules/actions/utils/useAction";
 import { Button2, Button2Variant } from "@/modules/common/components/Button2";
-import { Textarea } from "@/modules/common/components/form/Textarea";
-import Modal from "@/modules/common/components/Modal";
-import Note from "@/modules/common/components/Note";
-import { SubmitButton } from "@/modules/common/components/SubmitButton";
-import { WIKI_REPORT_TEXT_MAXIMUM_LENGTH } from "@sam-monorepo/domain";
-import { useState } from "react";
+import { DialogForm } from "@/modules/common/components/DialogForm";
 import { FaFlag } from "react-icons/fa";
 import { createWikiPageReport } from "../actions/createWikiPageReport";
+import { WikiReportFields } from "./WikiReportFields";
 
 interface Props {
   readonly className?: string;
@@ -23,60 +18,30 @@ export const ReportWikiAttachmentModal = ({
   pageId,
   uploadId,
   fileName,
-}: Props) => {
-  const [isOpen, setIsOpen] = useState(false);
-  const { formAction } = useAction(createWikiPageReport, {
-    onSuccess: () => setIsOpen(false),
-  });
-
-  return (
-    <>
+}: Props) => (
+  <DialogForm
+    trigger={
       <Button2
         type="button"
-        onClick={() => setIsOpen(true)}
         variant={Button2Variant.IconOnly}
         className={className}
         tooltip="Dateianhang melden"
       >
         <FaFlag />
       </Button2>
-
-      <Modal
-        isOpen={isOpen}
-        onRequestClose={() => setIsOpen(false)}
-        className="w-120"
-        heading={<h2>Dateianhang melden</h2>}
-      >
-        <form action={formAction}>
-          <input type="hidden" name="pageId" value={pageId} />
-          <input type="hidden" name="uploadId" value={uploadId} />
-
-          <p>
-            Melde den Dateianhang &quot;{fileName}&quot; den
-            Wiki-Administratoren, z.B. wegen unangemessener oder veralteter
-            Inhalte.
-          </p>
-
-          <Textarea
-            name="message"
-            label="Grund"
-            required
-            maxLength={WIKI_REPORT_TEXT_MAXIMUM_LENGTH}
-            className="mt-4"
-            autoFocus
-          />
-
-          <Note
-            type="info"
-            className="mt-4"
-            message="Die Meldung ist nicht anonym — Wiki-Administratoren sehen, wer sie erstellt hat."
-          />
-
-          <SubmitButton icon={<FaFlag />} className="mt-4 ml-auto">
-            Melden
-          </SubmitButton>
-        </form>
-      </Modal>
-    </>
-  );
-};
+    }
+    heading="Dateianhang melden"
+    action={createWikiPageReport}
+    hiddenFields={[
+      { name: "pageId", value: pageId },
+      { name: "uploadId", value: uploadId },
+    ]}
+    submitLabel="Melden"
+    submitIcon={<FaFlag />}
+  >
+    <WikiReportFields>
+      Melde den Dateianhang &quot;{fileName}&quot; den Wiki-Administratoren,
+      z.B. wegen unangemessener oder veralteter Inhalte.
+    </WikiReportFields>
+  </DialogForm>
+);
