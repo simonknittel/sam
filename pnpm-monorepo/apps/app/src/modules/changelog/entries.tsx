@@ -94,8 +94,8 @@ export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
     body: () => (
       <>
         <p>
-          Wer einen Task erstellt, ist jetzt sein Besitzer. Außerdem kann ein
-          Task Manager haben, und zwar einzelne Citizens oder ganze Rollen.
+          Ein Task kann Manager haben, und zwar einzelne Citizens oder ganze
+          Rollen.
         </p>
 
         <ul className="flex list-disc flex-col gap-1 pl-5">
@@ -106,17 +106,8 @@ export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
             später auf der Seite des Tasks hinzu.
           </li>
           <li>
-            Der Besitzer kann den Task mit &bdquo;Übertragen&ldquo; an einen
-            anderen Citizen weitergeben.
-          </li>
-          <li>
             Der Besitzer und die Manager bekommen eine Benachrichtigung, wenn
             jemand den Task annimmt oder erfüllt.
-          </li>
-          <li>
-            Der Filter &bdquo;Verwaltet von: Mir&ldquo; zeigt dir alle Tasks,
-            die dir gehören oder die du verwaltest. Er ersetzt den Filter
-            &bdquo;Erstellt von&ldquo;.
           </li>
         </ul>
       </>
