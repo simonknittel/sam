@@ -245,6 +245,7 @@ export const WikiPagePermissionsProvider = ({
 
           <WikiPageCitizenGrantsField
             name="adminCitizen"
+            label="Citizens als Manager"
             defaultValue={adminCitizenIds}
             canPick={canPickCitizens}
           />
@@ -310,6 +311,7 @@ export const WikiPagePermissionsProvider = ({
 
               <WikiPageCitizenGrantsField
                 name="readCitizen"
+                label="Citizens, die lesen dürfen"
                 defaultValue={readCitizenIds}
                 canPick={canPickCitizens}
               />
@@ -369,6 +371,7 @@ export const WikiPagePermissionsProvider = ({
 
               <WikiPageCitizenGrantsField
                 name="editCitizen"
+                label="Citizens, die bearbeiten dürfen"
                 defaultValue={editCitizenIds}
                 canPick={canPickCitizens}
               />

@@ -17,11 +17,18 @@ import {
 import type { Citizen } from "@sam-monorepo/database/browser";
 import clsx from "clsx";
 import Fuse, { type FuseResult } from "fuse.js";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { FaCheck, FaTrash, FaUsers } from "react-icons/fa";
 
 /** What the picker offers: `listAllCitizens()` returns exactly this */
 type CitizenOption = Pick<Citizen, "id" | "handle" | "deletedAt">;
+
+const DEFAULT_LABEL = "Citizen (Handle)";
+
+interface InputLabel {
+  readonly id: string;
+  readonly hasOwnLabel: boolean;
+}
 
 interface BaseProps {
   readonly className?: string;
@@ -30,6 +37,11 @@ interface BaseProps {
   readonly autoFocus?: boolean;
   /** Also narrows the role shortcuts. Omit to offer every citizen. */
   readonly selectableCitizenIds?: readonly Citizen["id"][];
+  /**
+   * The visible label and the accessible name of the input. Give it when a
+   * form has more than one citizen input.
+   */
+  readonly label?: string;
 }
 
 interface SingleProps extends BaseProps {
@@ -52,8 +64,12 @@ export const CitizenInput = ({
   defaultValue,
   autoFocus,
   selectableCitizenIds,
+  label,
 }: Props) => {
   const [query, setQuery] = useState("");
+  const inputId = useId();
+  /** Without a label, the input keeps its short accessible name */
+  const inputLabel = { id: inputId, hasOwnLabel: label !== undefined };
 
   const { isPending, data: dataAllCitizens } =
     api.citizens.getAllCitizens.useQuery(undefined);
@@ -61,7 +77,7 @@ export const CitizenInput = ({
   if (isPending || !dataAllCitizens)
     return (
       <div className={clsx(className)}>
-        <label className="mb-1 block">Citizen (Handle)</label>
+        <p className="mb-1">{label ?? DEFAULT_LABEL}</p>
         <div className="h-10 animate-pulse rounded-secondary bg-neutral-900" />
       </div>
     );
@@ -90,7 +106,9 @@ export const CitizenInput = ({
 
   return (
     <div className={clsx(className)}>
-      <label className="mb-1 block">Citizen (Handle)</label>
+      <label htmlFor={inputId} className="mb-1 block">
+        {label ?? DEFAULT_LABEL}
+      </label>
 
       {multiple ? (
         <Multiple
@@ -109,6 +127,7 @@ export const CitizenInput = ({
           }
           selectableIds={selectableIds}
           autoFocus={autoFocus}
+          inputLabel={inputLabel}
         />
       ) : (
         <Single
@@ -124,6 +143,7 @@ export const CitizenInput = ({
               : undefined
           }
           autoFocus={autoFocus}
+          inputLabel={inputLabel}
         />
       )}
     </div>
@@ -155,6 +175,7 @@ const ComboboxOptionItem = ({ result }: ComboboxOptionProps) => {
 
 type SingleComponentProps = Readonly<{
   name: string;
+  inputLabel: InputLabel;
   setQuery: (query: string) => void;
   filterResult: FuseResult<CitizenOption>[];
   defaultValue?: CitizenOption;
@@ -164,6 +185,7 @@ type SingleComponentProps = Readonly<{
 
 const Single = ({
   name,
+  inputLabel,
   setQuery,
   filterResult,
   defaultValue,
@@ -185,7 +207,8 @@ const Single = ({
       >
         <ComboboxInput
           autoFocus={autoFocus}
-          aria-label="Citizen"
+          id={inputLabel.id}
+          aria-label={inputLabel.hasOwnLabel ? undefined : "Citizen"}
           displayValue={(citizen: CitizenOption) => citizen?.handle || ""}
           onChange={(event) => setQuery(event.target.value)}
           className="w-full rounded-secondary bg-neutral-900 py-2 pr-8 pl-2 focus:outline-hidden disabled:opacity-50 data-focus:outline-2 data-focus:-outline-offset-2 data-focus:outline-white/25"
@@ -216,6 +239,7 @@ const Single = ({
 
 type MultipleComponentProps = Readonly<{
   name: string;
+  inputLabel: InputLabel;
   query: string;
   setQuery: (query: string) => void;
   filterResult: FuseResult<CitizenOption>[];
@@ -226,6 +250,7 @@ type MultipleComponentProps = Readonly<{
 
 const Multiple = ({
   name,
+  inputLabel,
   query,
   setQuery,
   filterResult,
@@ -274,7 +299,8 @@ const Multiple = ({
         >
           <ComboboxInput
             autoFocus={autoFocus}
-            aria-label="Citizens"
+            id={inputLabel.id}
+            aria-label={inputLabel.hasOwnLabel ? undefined : "Citizens"}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             className="w-full rounded-secondary bg-neutral-900 py-2 pr-8 pl-2 focus:outline-hidden data-focus:outline-2 data-focus:-outline-offset-2 data-focus:outline-white/25"
