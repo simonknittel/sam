@@ -37,7 +37,6 @@ import {
   findGrpcFrameMapping,
   GranteeKind,
   GrantOperation,
-  mapEventManagersToGrants,
   mapEventTemplateRoleAccessToGrants,
   mapEventVisibilityToGrants,
   mergeAccessGrants,
@@ -573,11 +572,8 @@ const managerGrants = ({
   citizenIds = [],
   roleIds = [],
 }: ManagerGrantsOptions): AccessGrant[] => [
-  ...mapEventManagersToGrants(citizenIds),
-  ...roleIds.map((roleId): AccessGrant => ({
-    grantee: { kind: AccessGranteeKind.Role, roleId },
-    level: AccessLevel.Manage,
-  })),
+  ...citizenIds.map((citizenId) => citizenGrant(citizenId, AccessLevel.Manage)),
+  ...roleIds.map((roleId) => roleGrant(roleId, AccessLevel.Manage)),
 ];
 
 export const managerGrantRows = (options: ManagerGrantsOptions) =>

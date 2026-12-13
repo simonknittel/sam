@@ -208,9 +208,15 @@ export const mapEventVisibilityToGrants = (
     ...toRoleAccessGrants(visibilityRoleIds, AccessLevel.View),
   ]);
 
+/** The owner gets no grant: the owner manages already */
 export const mapEventManagersToGrants = (
   managerIds: readonly string[],
-): AccessGrant[] => toCitizenAccessGrants(managerIds, AccessLevel.Manage);
+  ownerId: string | null,
+): AccessGrant[] =>
+  toCitizenAccessGrants(
+    managerIds.filter((managerId) => managerId !== ownerId),
+    AccessLevel.Manage,
+  );
 
 /**
  * The creator, or for an event from Discord without one, the citizen whose

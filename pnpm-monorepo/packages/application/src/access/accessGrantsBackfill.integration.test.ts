@@ -18,6 +18,7 @@ import {
   AccessGranteeKind,
   AccessLevel,
   getAccessGranteeKey,
+  getAccessManagers,
   getMigratedEventOwnerId,
   mapEventManagersToGrants,
   mapEventTemplateRoleAccessToGrants,
@@ -409,6 +410,11 @@ const createEvents = async ({
   await appEvent("restricted-without-role", {
     visibility: EventVisibility.RESTRICTED,
   });
+  /** The previous release let the creator be a manager too */
+  await appEvent("creator-is-manager", {
+    visibility: EventVisibility.PUBLIC,
+    managers: { connect: [{ id: creatorId }, { id: managerId }] },
+  });
   await appEvent("deleted", {
     visibility: EventVisibility.RESTRICTED,
     visibilityRoles: { create: { roleId } },
@@ -423,6 +429,12 @@ const createEvents = async ({
     visibility: EventVisibility.PUBLIC,
     discordCreatorId: DISCORD_CREATOR_ID,
     createdById: discordCreatorId,
+  });
+  await discordEvent("discord-creator-is-manager", {
+    visibility: EventVisibility.PUBLIC,
+    discordCreatorId: DISCORD_CREATOR_ID,
+    createdById: null,
+    managers: { connect: { id: discordCreatorId } },
   });
   await discordEvent("discord-creator-without-citizen", {
     visibility: EventVisibility.PUBLIC,
@@ -703,9 +715,28 @@ describe("events", () => {
             event.visibility,
             event.visibilityRoles.map(({ roleId }) => roleId),
           ),
-          ...mapEventManagersToGrants(event.managers.map(({ id }) => id)),
+          ...mapEventManagersToGrants(
+            event.managers.map(({ id }) => id),
+            event.ownerId,
+          ),
         ]),
       );
+    }
+  });
+
+  test("the owner keeps no own Manage grant", async () => {
+    const events = await loadEvents();
+    const ownersAsManagers = events.filter(({ name }) =>
+      ["creator-is-manager", "discord-creator-is-manager"].includes(name),
+    );
+
+    expect(ownersAsManagers).toHaveLength(2);
+    for (const event of ownersAsManagers) {
+      expect(event.ownerId).not.toBeNull();
+      expect(event.managers.map(({ id }) => id)).toContain(event.ownerId);
+      expect(
+        getAccessManagers(toAccessGrants(event.accessGrants)).citizenIds,
+      ).not.toContain(event.ownerId);
     }
   });
 

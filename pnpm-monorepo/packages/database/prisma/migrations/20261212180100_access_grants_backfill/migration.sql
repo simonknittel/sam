@@ -201,3 +201,15 @@ SELECT
     'manage'
 FROM "_eventManagers" AS "manager"
 ON CONFLICT DO NOTHING;
+
+-- The owner manages already, thus the owner keeps no own citizen Manage
+-- grant, as after a transfer (see mapEventManagersToGrants()). Else the
+-- managers field hides the grant, and the former owner manages again after a
+-- transfer. The templates, the wiki pages and the tasks get no citizen grants
+-- here.
+DELETE FROM "AccessGrant" AS "grant"
+USING "Event" AS "event"
+WHERE "grant"."eventId" = "event"."id"
+    AND "grant"."granteeKind" = 'citizen'
+    AND "grant"."level" = 'manage'
+    AND "grant"."granteeCitizenId" = "event"."ownerId";

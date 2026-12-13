@@ -100,7 +100,7 @@ describe("briefing mapping", () => {
 });
 
 describe("event mapping", () => {
-  test("PUBLIC becomes an everyone grant, the roles View grants and the managers Manage grants", () => {
+  test("PUBLIC becomes an everyone grant, the roles View grants and the managers except the owner Manage grants", () => {
     expect(
       mapEventVisibilityToGrants(EventVisibility.PUBLIC, ["member"]),
     ).toEqual([
@@ -116,7 +116,9 @@ describe("event mapping", () => {
     expect(mapEventVisibilityToGrants(EventVisibility.RESTRICTED, [])).toEqual(
       [],
     );
-    expect(mapEventManagersToGrants(["citizen", "citizen"])).toEqual([
+    expect(
+      mapEventManagersToGrants(["citizen", "citizen", "owner"], "owner"),
+    ).toEqual([
       {
         grantee: { kind: AccessGranteeKind.Citizen, citizenId: "citizen" },
         level: AccessLevel.Manage,
