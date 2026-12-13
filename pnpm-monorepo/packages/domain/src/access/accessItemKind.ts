@@ -30,6 +30,19 @@ export enum DeletedItemAccess {
   Nobody = "nobody",
 }
 
+/** How many grants one grantee may have on one item */
+export enum AccessGrantsPerGrantee {
+  /** One grant with the highest level: a higher level includes the lower ones */
+  One = "one",
+  /**
+   * One grant for each level. Each level is a field of its own (for example
+   * the visibility and the managers of an event): a change of one level
+   * never changes the grants of the other levels. The highest level of the
+   * grants of a grantee gives the access.
+   */
+  OnePerLevel = "one_per_level",
+}
+
 export type AccessPermission = Readonly<
   Pick<PermissionSet, "resource" | "operation">
 >;
@@ -50,9 +63,16 @@ export interface AccessItemKindConfiguration {
   readonly allowedLevels: readonly AccessLevel[];
   /** The engine ignores a grant of another grantee kind */
   readonly allowedGranteeKinds: readonly AccessGranteeKind[];
-  /** The most role grants of one item */
+  readonly grantsPerGrantee: AccessGrantsPerGrantee;
+  /**
+   * The most role grants of one item. With `OnePerLevel` the limit is for
+   * each level.
+   */
   readonly maximumRoleGrants: number;
-  /** The most citizen grants of one item */
+  /**
+   * The most citizen grants of one item. With `OnePerLevel` the limit is for
+   * each level.
+   */
   readonly maximumCitizenGrants: number;
   readonly deletedItemAccess: DeletedItemAccess;
 }
@@ -80,6 +100,7 @@ export const EVENT_TEMPLATE_ACCESS: AccessItemKindConfiguration = {
     AccessGranteeKind.Role,
     AccessGranteeKind.Everyone,
   ],
+  grantsPerGrantee: AccessGrantsPerGrantee.One,
   maximumRoleGrants: DEFAULT_MAXIMUM_ROLE_GRANTS,
   maximumCitizenGrants: DEFAULT_MAXIMUM_CITIZEN_GRANTS,
   deletedItemAccess: DeletedItemAccess.OwnerAndOverride,
@@ -99,6 +120,7 @@ export const WIKI_PAGE_ACCESS: AccessItemKindConfiguration = {
     AccessGranteeKind.Role,
     AccessGranteeKind.Everyone,
   ],
+  grantsPerGrantee: AccessGrantsPerGrantee.One,
   maximumRoleGrants: DEFAULT_MAXIMUM_ROLE_GRANTS,
   maximumCitizenGrants: DEFAULT_MAXIMUM_CITIZEN_GRANTS,
   deletedItemAccess: DeletedItemAccess.Unchanged,
@@ -123,6 +145,7 @@ export const BRIEFING_PAGE_ACCESS: AccessItemKindConfiguration = {
     AccessGranteeKind.EventManagers,
     AccessGranteeKind.Position,
   ],
+  grantsPerGrantee: AccessGrantsPerGrantee.One,
   maximumRoleGrants: DEFAULT_MAXIMUM_ROLE_GRANTS,
   maximumCitizenGrants: DEFAULT_MAXIMUM_CITIZEN_GRANTS,
   deletedItemAccess: DeletedItemAccess.Unchanged,
@@ -130,7 +153,9 @@ export const BRIEFING_PAGE_ACCESS: AccessItemKindConfiguration = {
 
 /**
  * View grants decide who sees the event (an "everyone" grant makes it
- * public), Manage grants name its managers. The event groups are not
+ * public), Manage grants name its managers. The visibility and the managers
+ * are separate fields, thus a role can have a View grant and a Manage grant:
+ * the removal of a manager removes only its Manage grant. The event groups are not
  * grantees of the event itself: the grants of the event define the viewers
  * and the managers, and the event lists would need the lineup tree in their
  * database filters. A deleted event is invisible to everyone, because there
@@ -146,6 +171,7 @@ export const EVENT_ACCESS: AccessItemKindConfiguration = {
     AccessGranteeKind.Role,
     AccessGranteeKind.Everyone,
   ],
+  grantsPerGrantee: AccessGrantsPerGrantee.OnePerLevel,
   maximumRoleGrants: DEFAULT_MAXIMUM_ROLE_GRANTS,
   maximumCitizenGrants: DEFAULT_MAXIMUM_CITIZEN_GRANTS,
   deletedItemAccess: DeletedItemAccess.Nobody,
@@ -164,6 +190,7 @@ export const TASK_ACCESS: AccessItemKindConfiguration = {
   sharePermission: null,
   allowedLevels: [AccessLevel.Manage],
   allowedGranteeKinds: [AccessGranteeKind.Citizen, AccessGranteeKind.Role],
+  grantsPerGrantee: AccessGrantsPerGrantee.One,
   maximumRoleGrants: DEFAULT_MAXIMUM_ROLE_GRANTS,
   maximumCitizenGrants: DEFAULT_MAXIMUM_CITIZEN_GRANTS,
   deletedItemAccess: DeletedItemAccess.Nobody,

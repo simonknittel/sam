@@ -1,6 +1,9 @@
 import type { AccessGrant } from "./accessGrant.js";
 import { AccessGranteeKind, getAccessGranteeKey } from "./accessGrantee.js";
-import type { AccessItemKindConfiguration } from "./accessItemKind.js";
+import {
+  AccessGrantsPerGrantee,
+  type AccessItemKindConfiguration,
+} from "./accessItemKind.js";
 import { AccessLevel } from "./accessLevel.js";
 
 export enum AccessGrantsProblem {
@@ -10,7 +13,10 @@ export enum AccessGrantsProblem {
   EveryoneAboveView = "everyone_above_view",
   /** A position grant without a position */
   PositionMissing = "position_missing",
-  /** Each grantee has one grant: a higher level includes the lower ones */
+  /**
+   * A second grant of a grantee, or of a grantee and a level (see
+   * `AccessGrantsPerGrantee`)
+   */
   DuplicateGrantee = "duplicate_grantee",
   TooManyRoleGrants = "too_many_role_grants",
   TooManyCitizenGrants = "too_many_citizen_grants",
@@ -25,9 +31,12 @@ export const findAccessGrantsProblem = (
   configuration: AccessItemKindConfiguration,
   grants: readonly AccessGrant[],
 ): AccessGrantsProblem | null => {
-  const granteeKeys = new Set<string>();
-  let roleGrantCount = 0;
-  let citizenGrantCount = 0;
+  const isOnePerLevel =
+    configuration.grantsPerGrantee === AccessGrantsPerGrantee.OnePerLevel;
+  const grantKeys = new Set<string>();
+  /** The limits count the grants of each level, or of all levels */
+  const roleGrantCounts = new Map<AccessLevel | null, number>();
+  const citizenGrantCounts = new Map<AccessLevel | null, number>();
 
   for (const { grantee, level } of grants) {
     if (!configuration.allowedLevels.includes(level))
@@ -46,17 +55,28 @@ export const findAccessGrantsProblem = (
       return AccessGrantsProblem.PositionMissing;
 
     const granteeKey = getAccessGranteeKey(grantee);
-    if (granteeKeys.has(granteeKey))
-      return AccessGrantsProblem.DuplicateGrantee;
-    granteeKeys.add(granteeKey);
+    const grantKey = isOnePerLevel ? `${granteeKey}=${level}` : granteeKey;
+    if (grantKeys.has(grantKey)) return AccessGrantsProblem.DuplicateGrantee;
+    grantKeys.add(grantKey);
 
-    if (grantee.kind === AccessGranteeKind.Role) roleGrantCount++;
-    if (grantee.kind === AccessGranteeKind.Citizen) citizenGrantCount++;
+    const limitKey = isOnePerLevel ? level : null;
+    if (grantee.kind === AccessGranteeKind.Role)
+      roleGrantCounts.set(limitKey, (roleGrantCounts.get(limitKey) ?? 0) + 1);
+    if (grantee.kind === AccessGranteeKind.Citizen)
+      citizenGrantCounts.set(
+        limitKey,
+        (citizenGrantCounts.get(limitKey) ?? 0) + 1,
+      );
   }
 
-  if (roleGrantCount > configuration.maximumRoleGrants)
+  if (
+    Math.max(0, ...roleGrantCounts.values()) > configuration.maximumRoleGrants
+  )
     return AccessGrantsProblem.TooManyRoleGrants;
-  if (citizenGrantCount > configuration.maximumCitizenGrants)
+  if (
+    Math.max(0, ...citizenGrantCounts.values()) >
+    configuration.maximumCitizenGrants
+  )
     return AccessGrantsProblem.TooManyCitizenGrants;
 
   return null;

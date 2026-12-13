@@ -2,7 +2,6 @@ import { EventVisibility } from "@sam-monorepo/database/browser";
 import type { Prisma } from "@sam-monorepo/database/client";
 import {
   EVENT_MAX_VISIBILITY_ROLES,
-  getAccessManagers,
   mapEventVisibilityToGrants,
 } from "@sam-monorepo/domain";
 import * as z from "zod";
@@ -35,9 +34,8 @@ export type UpdateEventVisibilityInput = z.infer<
 
 /**
  * The visibility replaces the View grants of the event. The Manage grants
- * stay: the managers field changes them. A restricted event needs a role
- * that sees it: a visibility role, or a manager role, which also sees the
- * event but is not a visibility role (see `getVisibilityRoleIdsOfGrants()`).
+ * stay: the managers field changes them. A restricted event needs a
+ * visibility role.
  *
  * @param roleIds Undefined keeps the visibility roles of the event
  */
@@ -62,7 +60,6 @@ export const changeEventVisibilityInTransaction = (
         visibility,
         roleIds ?? previousRoleIds,
         previousRoleIds,
-        getAccessManagers(grants).roleIds.length > 0,
       );
 
       return replaceEventViewGrants(

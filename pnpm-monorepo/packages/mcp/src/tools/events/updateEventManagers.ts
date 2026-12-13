@@ -33,7 +33,7 @@ export const updateEventManagersTool = defineTool({
       "The citizens who become managers or who lose the manager role. Managers can change the event, its participants, its managers and its lineup.",
     ),
     role_ids: updateAccessManagersInputSchema.shape.role_ids.describe(
-      "The roles that become managers or that lose the manager role. A role that loses the manager role of a restricted event keeps seeing the event (visibility_role_ids of get_event).",
+      "The roles that become managers or that lose the manager role. The visibility stays: a role that loses the manager role sees a restricted event only when it is in visibility_role_ids of get_event.",
     ),
   }),
   outputSchema: eventOutputSchema,

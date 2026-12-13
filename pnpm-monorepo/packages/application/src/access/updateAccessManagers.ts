@@ -1,6 +1,5 @@
 import {
   AccessItemKind,
-  AccessLevel,
   addAccessManagers,
   EVENT_ACCESS,
   getAccessManagers,
@@ -12,7 +11,6 @@ import * as z from "zod";
 import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
 import { ConflictError, ValidationError } from "../errors.js";
-import { isPublicEventGrants } from "../events/eventAccessFields.js";
 import { idSchema } from "../pagination.js";
 import { withSpan } from "../withSpan.js";
 import { AccessErrorMessage } from "./accessErrors.js";
@@ -50,24 +48,12 @@ export type UpdateAccessManagersInput = z.output<
 >;
 
 /**
- * A role that stops managing a restricted event keeps seeing it: the
- * visibility field then lists it again. On a public event everybody sees it
- * anyway. A task has only Manage grants.
- */
-const getRemainingRoleLevel = (
-  kind: UpdateAccessManagersInput["item_kind"],
-  grants: CurrentAccess["grants"],
-) =>
-  kind === AccessItemKind.Event && !isPublicEventGrants(grants)
-    ? AccessLevel.View
-    : null;
-
-/**
  * Each citizen and role must be a manager: else a repeated removal looks like
- * a change. The owner stays: the transfer of the owner changes it.
+ * a change. The owner stays: the transfer of the owner changes it. Only the
+ * Manage grants go: a role keeps its View grant of the visibility of an
+ * event.
  */
 const removeManagers = (
-  kind: UpdateAccessManagersInput["item_kind"],
   { grants, ownerId }: CurrentAccess,
   managers: AccessManagers,
 ) => {
@@ -83,11 +69,7 @@ const removeManagers = (
   )
     throw new ConflictError(AccessErrorMessage.NotManager);
 
-  return removeAccessManagers(
-    grants,
-    managers,
-    getRemainingRoleLevel(kind, grants),
-  );
+  return removeAccessManagers(grants, managers);
 };
 
 /**
@@ -118,7 +100,7 @@ export const updateAccessManagers = (
             return addAccessManagers(current, managers);
 
           case AccessManagersAction.Remove:
-            return removeManagers(input.item_kind, current, managers);
+            return removeManagers(current, managers);
 
           default:
             throw new Error(

@@ -37,7 +37,7 @@ export const visibilityRoleIdsSchema = z
   .array(idSchema)
   .max(EVENT_MAX_VISIBILITY_ROLES)
   .describe(
-    "The role ids (from list_roles) that see a restricted event. The manager roles see it too. A restricted event needs at least one role: a visibility role or a manager role. A public event ignores them.",
+    "The role ids (from list_roles) that see a restricted event. The manager roles see it too. A restricted event needs at least one. A public event ignores them. A manager role can also be a visibility role: then it keeps seeing the event after it stops being a manager.",
   );
 
 export const participationTextSchema = z

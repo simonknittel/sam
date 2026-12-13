@@ -10,9 +10,9 @@ import { writeLegacyAccessGrants } from "./legacyAccessStorage.js";
 /**
  * Replaces all grants of the item. Prisma cannot target the expression
  * indexes `AccessGrant_<item column>_grantee_key` in an upsert, thus the
- * write deletes and creates. A second grant for the same grantee fails with
- * P2002: the callers merge the grants (`mergeAccessGrants()`) or refuse them
- * (`findAccessGrantsProblem()`). Run it on the transaction of the other
+ * write deletes and creates. A second grant for the same grantee (on an
+ * event: of the same level) fails with P2002: the callers merge the grants
+ * (`mergeAccessGrants()`) or refuse them (`findAccessGrantsProblem()`). Run it on the transaction of the other
  * writes of the item. Write the settings of a page before: the old storage of
  * a briefing page comes from both.
  */

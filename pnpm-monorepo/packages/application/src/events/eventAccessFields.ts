@@ -2,7 +2,6 @@ import { EventVisibility, type Prisma } from "@sam-monorepo/database/client";
 import {
   AccessGranteeKind,
   AccessLevel,
-  mergeAccessGrants,
   type AccessGrant,
 } from "@sam-monorepo/domain";
 import {
@@ -40,7 +39,7 @@ export const EVENT_ACCESS_SELECT = {
 type EventGrantsInput = { readonly accessGrants: readonly AccessGrantRow[] };
 
 /** An "everyone" grant makes the event public */
-export const isPublicEventGrants = (grants: readonly AccessGrant[]) =>
+const isPublicEventGrants = (grants: readonly AccessGrant[]) =>
   grants.some(({ grantee }) => grantee.kind === AccessGranteeKind.Everyone);
 
 export const getEventVisibility = (event: EventGrantsInput): EventVisibility =>
@@ -49,8 +48,9 @@ export const getEventVisibility = (event: EventGrantsInput): EventVisibility =>
     : EventVisibility.RESTRICTED;
 
 /**
- * The roles of the View grants: the visibility roles of the form. A role of a
- * Manage grant manages the event and is not a visibility role.
+ * The roles of the View grants: the visibility roles of the form. A manager
+ * role is a visibility role only with a View grant of its own (see
+ * `EVENT_ACCESS`).
  */
 export const getVisibilityRoleIdsOfGrants = (
   grants: readonly AccessGrant[],
@@ -66,17 +66,16 @@ export const getEventVisibilityRoleIds = (event: EventGrantsInput): string[] =>
 
 /**
  * The grants of the visibility of the form, with the Manage grants of the
- * event: a change of the visibility keeps the managers. A manager keeps the
- * higher level.
+ * event: a change of the visibility keeps the managers, and a manager role
+ * can also be a visibility role (see `EVENT_ACCESS`)
  */
 export const replaceEventViewGrants = (
   grants: readonly AccessGrant[],
   viewGrants: readonly AccessGrant[],
-): AccessGrant[] =>
-  mergeAccessGrants([
-    ...grants.filter(({ level }) => level === AccessLevel.Manage),
-    ...viewGrants,
-  ]);
+): AccessGrant[] => [
+  ...grants.filter(({ level }) => level !== AccessLevel.View),
+  ...viewGrants,
+];
 
 /**
  * The rows of grants before their write, for the checks of the sets on the

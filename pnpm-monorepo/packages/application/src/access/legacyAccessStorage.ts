@@ -167,8 +167,11 @@ const writeLegacyEventAccess = async (
       visibility: isPublic
         ? EventVisibility.PUBLIC
         : EventVisibility.RESTRICTED,
+      /** A role can have a View grant and a Manage grant */
       visibilityRoles: {
-        create: getRoleGrants(grants).map(({ roleId }) => ({ roleId })),
+        create: [
+          ...new Set(getRoleGrants(grants).map(({ roleId }) => roleId)),
+        ].map((roleId) => ({ roleId })),
       },
       managers: { set: [...managerIds].map((id) => ({ id })) },
     },

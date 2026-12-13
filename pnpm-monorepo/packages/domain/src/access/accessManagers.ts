@@ -1,5 +1,4 @@
 import {
-  mergeAccessGrants,
   toCitizenAccessGrants,
   toRoleAccessGrants,
   type AccessGrant,
@@ -39,33 +38,40 @@ export interface AccessManagersSource {
 }
 
 /**
- * A grantee with a lower grant (for example a role that sees the event) gets
- * Manage, because each grantee has one grant. The owner gets no grant: the
- * owner manages already.
+ * Adds a Manage grant for each citizen and role that has none. The other
+ * grants stay: on an event, the View grant of a role is its visibility (see
+ * `AccessGrantsPerGrantee.OnePerLevel`), and a task has only Manage grants.
+ * The owner gets no grant: the owner manages already.
  */
 export const addAccessManagers = (
   { grants, ownerId }: AccessManagersSource,
   { citizenIds, roleIds }: AccessManagers,
-): AccessGrant[] =>
-  mergeAccessGrants([
+): AccessGrant[] => {
+  const current = getAccessManagers(grants);
+
+  return [
     ...grants,
     ...toCitizenAccessGrants(
-      citizenIds.filter((citizenId) => citizenId !== ownerId),
+      citizenIds.filter(
+        (citizenId) =>
+          citizenId !== ownerId && !current.citizenIds.includes(citizenId),
+      ),
       AccessLevel.Manage,
     ),
-    ...toRoleAccessGrants(roleIds, AccessLevel.Manage),
-  ]);
+    ...toRoleAccessGrants(
+      roleIds.filter((roleId) => !current.roleIds.includes(roleId)),
+      AccessLevel.Manage,
+    ),
+  ];
+};
 
 /**
- * Removes the Manage grant of the citizens and the roles. A citizen keeps no
- * lower level: the grant had only one level. A role keeps
- * `remainingRoleLevel`, for example View on a restricted event, so that its
- * members keep seeing the event; null removes the grant.
+ * Removes the Manage grants of the citizens and the roles. Their other grants
+ * stay, thus a role keeps exactly the access of the visibility of an event.
  */
 export const removeAccessManagers = (
   grants: readonly AccessGrant[],
   { citizenIds, roleIds }: AccessManagers,
-  remainingRoleLevel: AccessLevel | null,
 ): AccessGrant[] => {
   const removedKeys = new Set(
     [
@@ -74,16 +80,9 @@ export const removeAccessManagers = (
     ].map(({ grantee }) => getAccessGranteeKey(grantee)),
   );
 
-  return grants.flatMap((grant) => {
-    if (
+  return grants.filter(
+    (grant) =>
       grant.level !== AccessLevel.Manage ||
-      !removedKeys.has(getAccessGranteeKey(grant.grantee))
-    )
-      return [grant];
-
-    return grant.grantee.kind === AccessGranteeKind.Role &&
-      remainingRoleLevel !== null
-      ? [{ grantee: grant.grantee, level: remainingRoleLevel }]
-      : [];
-  });
+      !removedKeys.has(getAccessGranteeKey(grant.grantee)),
+  );
 };

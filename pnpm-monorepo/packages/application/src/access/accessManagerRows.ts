@@ -1,3 +1,4 @@
+import { AccessGrantLevel } from "@sam-monorepo/database/client";
 import { getAccessManagers } from "@sam-monorepo/domain";
 import type { CitizenReferenceRow } from "../citizenReference.js";
 import { toAccessGrants, type AccessGrantRow } from "./accessGrantRows.js";
@@ -28,8 +29,11 @@ export const toAccessManagerRows = (
 
   return {
     roleIds: [...roleIds],
-    citizens: accessGrants.flatMap(({ granteeCitizen }) =>
-      granteeCitizen && managerIds.has(granteeCitizen.id)
+    /** On an event, a citizen can also have a View grant */
+    citizens: accessGrants.flatMap(({ granteeCitizen, level }) =>
+      granteeCitizen &&
+      level === AccessGrantLevel.manage &&
+      managerIds.has(granteeCitizen.id)
         ? [granteeCitizen]
         : [],
     ),
