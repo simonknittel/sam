@@ -168,27 +168,3 @@ export const TASK_ACCESS: AccessItemKindConfiguration = {
   maximumCitizenGrants: DEFAULT_MAXIMUM_CITIZEN_GRANTS,
   deletedItemAccess: DeletedItemAccess.Nobody,
 };
-
-export const getAccessItemKindConfiguration = (
-  kind: AccessItemKind,
-): AccessItemKindConfiguration => {
-  switch (kind) {
-    case AccessItemKind.EventTemplate:
-      return EVENT_TEMPLATE_ACCESS;
-
-    case AccessItemKind.WikiPage:
-      return WIKI_PAGE_ACCESS;
-
-    case AccessItemKind.BriefingPage:
-      return BRIEFING_PAGE_ACCESS;
-
-    case AccessItemKind.Event:
-      return EVENT_ACCESS;
-
-    case AccessItemKind.Task:
-      return TASK_ACCESS;
-
-    default:
-      throw new Error(`Unknown access item kind: ${kind satisfies never}`);
-  }
-};

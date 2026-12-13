@@ -4,7 +4,6 @@ import {
   AccessItemKind,
   addAccessManagers,
   AuditEventType,
-  findAccessGrantsProblem,
   TASK_ACCESS,
   toAuditAccessGrants,
   type AccessGrant,
@@ -12,13 +11,10 @@ import {
 } from "@sam-monorepo/domain";
 import * as z from "zod";
 import {
-  AccessErrorMessage,
-  getAccessGrantsProblemMessage,
-} from "../access/accessErrors.js";
-import {
   toAccessGrantGranteeColumns,
   toAccessGrantLevel,
 } from "../access/accessGrantRows.js";
+import { requireValidAccessGrants } from "../access/accessGrantsValidation.js";
 import { requireCitizen, requirePermission, type Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
 import { DATE_TIME_INPUT_DESCRIPTION } from "../dateTime.js";
@@ -256,20 +252,7 @@ export const createTask = (
         (citizenId) => citizenId !== creator.id,
       ),
     });
-    const problem = findAccessGrantsProblem(TASK_ACCESS, managerGrants);
-    if (problem !== null)
-      throw new ValidationError(getAccessGrantsProblemMessage(problem));
-    await requireVisibleRoles(
-      context,
-      actor,
-      input.manager_role_ids,
-      AccessErrorMessage.UnknownRole,
-    );
-    await requireActiveCitizens(
-      context,
-      input.manager_citizen_ids,
-      AccessErrorMessage.UnknownCitizen,
-    );
+    await requireValidAccessGrants(context, actor, TASK_ACCESS, managerGrants);
 
     const taskIds = await createTaskRows(
       context,

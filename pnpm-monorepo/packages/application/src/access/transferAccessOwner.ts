@@ -3,7 +3,6 @@ import {
   AccessGrantLevel,
 } from "@sam-monorepo/database/client";
 import {
-  ACTIVE_CITIZEN_WHERE,
   AccessGranteeKind,
   AccessItemKind,
   AccessLevel,
@@ -15,8 +14,9 @@ import {
 import * as z from "zod";
 import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
-import { ForbiddenError, ValidationError } from "../errors.js";
+import { ForbiddenError } from "../errors.js";
 import { idSchema } from "../pagination.js";
+import { requireActiveCitizens } from "../spynet/requireActiveCitizens.js";
 import { withSpan } from "../withSpan.js";
 import { AccessErrorMessage } from "./accessErrors.js";
 import { buildAccessGrantItemWhere } from "./accessGrantRows.js";
@@ -81,11 +81,12 @@ export const transferAccessOwner = (
     /** Possibly a different tab or user transferred the item before */
     if (target.ownerId === input.new_owner_id) return output;
 
-    const newOwner = await context.prisma.citizen.findFirst({
-      where: { id: input.new_owner_id, ...ACTIVE_CITIZEN_WHERE },
-      select: { id: true },
-    });
-    if (!newOwner) throw new ValidationError(AccessErrorMessage.OwnerNotFound);
+    await requireActiveCitizens(
+      context,
+      [input.new_owner_id],
+      AccessErrorMessage.OwnerNotFound,
+    );
+    const newOwner = { id: input.new_owner_id };
 
     await target.validateOwner(newOwner.id);
     const removedGrantCount = await context.prisma.$transaction(

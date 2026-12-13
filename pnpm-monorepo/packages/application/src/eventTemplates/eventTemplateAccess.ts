@@ -148,7 +148,7 @@ interface EventTemplateGuardOptions<Select extends Prisma.EventTemplateSelect> {
 
 type EventTemplateCapability = keyof Pick<
   AccessCapabilities,
-  "canView" | "canEdit" | "canManage" | "canChangeAccess"
+  "canView" | "canEdit" | "canManage"
 >;
 
 interface EventTemplateRequirement {
@@ -246,22 +246,4 @@ export const requireManageableEventTemplate = <
     allowDeleted: true,
     capability: "canManage",
     forbiddenMessage: "The user cannot manage the event template",
-  });
-
-/**
- * The change of the access: Manage plus `eventTemplateShare;manage`, or
- * `event;manage`
- */
-export const requireShareableEventTemplate = <
-  const Select extends Prisma.EventTemplateSelect = Record<never, never>,
->(
-  context: ApplicationContext,
-  actor: Actor,
-  templateId: string,
-  { select }: EventTemplateGuardOptions<Select> = {},
-): Promise<EventTemplateAccess<Select>> =>
-  requireEventTemplateAccess(context, actor, templateId, select, {
-    allowDeleted: false,
-    capability: "canChangeAccess",
-    forbiddenMessage: "The user cannot change the shares of the event template",
   });

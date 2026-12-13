@@ -45,10 +45,8 @@ export {
   type DeleteEventOutput,
 } from "./deleteEvent.js";
 export {
-  EVENT_ACCESS_SELECT,
   getEventVisibility,
   getEventVisibilityRoleIds,
-  isPublicEventGrants,
   replaceEventViewGrants,
 } from "./eventAccessFields.js";
 export { resolveEventAccess } from "./eventAccessTarget.js";
@@ -94,28 +92,9 @@ export {
   type EventApplicationRequirementInput,
 } from "./eventManageRules.js";
 export {
-  EVENT_MEMBERSHIP_SELECT,
-  NO_EVENT_PARTICIPATION,
-  WITHOUT_EVENT_MANAGE_PERMISSION,
-  WITH_EVENT_MANAGE_PERMISSION,
-  buildEventMemberCandidatesWhere,
-  buildEventMembershipWhere,
-  buildManagedEventsWhere,
-  buildOwnActiveParticipationWhere,
-  buildVisibleEventsWhere,
   isEventManager,
-  isEventOwner,
   isEventViewer,
-  isInEventSet,
-  loadEventParticipation,
-  toEventGroupMemberships,
-  toEventMemberIdentity,
-  toEventMemberIdentityOfCitizen,
-  toEventMembershipSource,
-  toEventMembershipViewer,
-  type EventMemberIdentity,
   type EventMembershipRow,
-  type EventParticipationFacts,
 } from "./eventMembership.js";
 export {
   EventSourceType,
@@ -211,10 +190,8 @@ export {
   type UpdateEventOutput,
 } from "./updateEvent.js";
 export {
-  EventManagersAction,
   updateEventManagers,
   updateEventManagersInputSchema,
-  type UpdateEventManagersInput,
 } from "./updateEventManagers.js";
 export { updateEventParticipationComment } from "./updateEventParticipationComment.js";
 export {

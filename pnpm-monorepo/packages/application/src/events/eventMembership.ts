@@ -167,14 +167,6 @@ export const isInEventSet = (
     options,
   );
 
-export const isEventOwner = (
-  actor: Pick<Actor, "citizen">,
-  event: Pick<EventMembershipRow, "ownerId" | "deletedAt">,
-): boolean =>
-  event.deletedAt === null &&
-  actor.citizen !== null &&
-  event.ownerId === actor.citizen.id;
-
 /** The owner, the Manage grants and `event;manage` */
 export const isEventManager = (
   actor: Actor,

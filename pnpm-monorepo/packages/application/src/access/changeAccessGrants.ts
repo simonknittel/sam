@@ -1,67 +1,16 @@
 import {
-  ACTIVE_CITIZEN_WHERE,
-  AccessGranteeKind,
   AuditEventType,
-  findAccessGrantsProblem,
   isSameAccessGrants,
   toAuditAccessGrants,
   type AccessGrant,
 } from "@sam-monorepo/domain";
 import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
-import { ForbiddenError, ValidationError } from "../errors.js";
-import { requireVisibleRoles } from "../roles/roleVisibility.js";
+import { ForbiddenError } from "../errors.js";
 import { withSpan } from "../withSpan.js";
-import {
-  AccessErrorMessage,
-  getAccessGrantsProblemMessage,
-} from "./accessErrors.js";
-import type { AccessTarget, AccessTargetItem } from "./accessTarget.js";
+import { requireValidAccessGrants } from "./accessGrantsValidation.js";
+import type { AccessTargetItem } from "./accessTarget.js";
 import { loadAccessTarget } from "./accessTargets.js";
-
-/**
- * A role that the item does not have yet must be visible for the actor, like
- * in the role pickers. A citizen must exist and not be deleted.
- */
-export const requireValidGrantees = async (
-  context: ApplicationContext,
-  actor: Actor,
-  target: Pick<AccessTarget, "grants">,
-  grants: readonly AccessGrant[],
-) => {
-  const previousRoleIds = new Set(
-    target.grants.flatMap(({ grantee }) =>
-      grantee.kind === AccessGranteeKind.Role ? [grantee.roleId] : [],
-    ),
-  );
-  const newRoleIds = grants.flatMap(({ grantee }) =>
-    grantee.kind === AccessGranteeKind.Role &&
-    !previousRoleIds.has(grantee.roleId)
-      ? [grantee.roleId]
-      : [],
-  );
-  await requireVisibleRoles(
-    context,
-    actor,
-    newRoleIds,
-    AccessErrorMessage.UnknownRole,
-  );
-
-  const citizenIds = [
-    ...new Set(
-      grants.flatMap(({ grantee }) =>
-        grantee.kind === AccessGranteeKind.Citizen ? [grantee.citizenId] : [],
-      ),
-    ),
-  ];
-  if (citizenIds.length > 0) {
-    const existingCitizenCount = await context.prisma.citizen.count({
-      where: { id: { in: citizenIds }, ...ACTIVE_CITIZEN_WHERE },
-    });
-    if (existingCitizenCount !== citizenIds.length)
-      throw new ValidationError(AccessErrorMessage.UnknownCitizen);
-  }
-};
 
 export interface CurrentAccess {
   readonly grants: readonly AccessGrant[];
@@ -90,11 +39,13 @@ export const changeAccessGrants = (
       throw new ForbiddenError("The user cannot change the access of the item");
 
     const grants = change({ grants: target.grants, ownerId: target.ownerId });
-    const problem = findAccessGrantsProblem(target.configuration, grants);
-    if (problem !== null)
-      throw new ValidationError(getAccessGrantsProblemMessage(problem));
-
-    await requireValidGrantees(context, actor, target, grants);
+    await requireValidAccessGrants(
+      context,
+      actor,
+      target.configuration,
+      grants,
+      target.grants,
+    );
     await target.validateGrants(grants);
     if (isSameAccessGrants(target.grants, grants)) return;
 

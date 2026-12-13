@@ -4,7 +4,6 @@ import {
   type Prisma,
 } from "@sam-monorepo/database/client";
 import {
-  ACCESS_LEVELS,
   AccessGranteeKind,
   AccessItemKind,
   AccessLevel,
@@ -60,7 +59,7 @@ export const toAccessGrantLevel = (level: AccessLevel): AccessGrantLevel => {
 /** The levels that include the level, for the filters of the lists */
 export const getAccessGrantLevelsFrom = (
   minimumLevel: AccessLevel,
-  allowedLevels: readonly AccessLevel[] = ACCESS_LEVELS,
+  allowedLevels: readonly AccessLevel[],
 ): AccessGrantLevel[] =>
   allowedLevels
     .filter((level) => includesAccessLevel(level, minimumLevel))

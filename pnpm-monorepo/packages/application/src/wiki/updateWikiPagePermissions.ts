@@ -6,9 +6,7 @@ import {
 import {
   AccessGranteeKind,
   AccessLevel,
-  ACTIVE_CITIZEN_WHERE,
   collectWikiPageDescendants,
-  findAccessGrantsProblem,
   isSameAccessGrants,
   mergeAccessGrants,
   WIKI_PAGE_ACCESS,
@@ -17,15 +15,13 @@ import {
   type AccessGrant,
 } from "@sam-monorepo/domain";
 import * as z from "zod";
-import {
-  AccessErrorMessage,
-  getAccessGrantsProblemMessage,
-} from "../access/accessErrors.js";
-import { requireValidGrantees } from "../access/changeAccessGrants.js";
+import { AccessErrorMessage } from "../access/accessErrors.js";
+import { requireValidAccessGrants } from "../access/accessGrantsValidation.js";
 import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
 import { ForbiddenError, NotFoundError, ValidationError } from "../errors.js";
 import { idSchema } from "../pagination.js";
+import { requireActiveCitizens } from "../spynet/requireActiveCitizens.js";
 import { withSpan } from "../withSpan.js";
 import { WikiPageAccessTier } from "./getAccessibleWikiPage.js";
 import type { WikiContext, WikiContextPage } from "./wikiContext.js";
@@ -133,12 +129,12 @@ const findNewOwnerId = async (
         throw new ValidationError("An own owner needs a citizen");
       if (input.new_owner_id === previousOwnerId) return previousOwnerId;
 
-      const owner = await context.prisma.citizen.findFirst({
-        where: { id: input.new_owner_id, ...ACTIVE_CITIZEN_WHERE },
-        select: { id: true },
-      });
-      if (!owner) throw new ValidationError(AccessErrorMessage.OwnerNotFound);
-      return owner.id;
+      await requireActiveCitizens(
+        context,
+        [input.new_owner_id],
+        AccessErrorMessage.OwnerNotFound,
+      );
+      return input.new_owner_id;
     }
 
     default:
@@ -162,15 +158,12 @@ const requireValidWikiPageGrants = async (
   page: WikiContextPage,
   grants: readonly AccessGrant[],
 ) => {
-  const problem = findAccessGrantsProblem(WIKI_PAGE_ACCESS, grants);
-  if (problem !== null)
-    throw new ValidationError(getAccessGrantsProblemMessage(problem));
-
-  await requireValidGrantees(
+  await requireValidAccessGrants(
     context,
     actor,
-    { grants: getWikiPageGrantsWithEveryone(page) },
+    WIKI_PAGE_ACCESS,
     grants,
+    getWikiPageGrantsWithEveryone(page),
   );
 
   const everyoneGrant = grants.find(isEveryoneGrant);

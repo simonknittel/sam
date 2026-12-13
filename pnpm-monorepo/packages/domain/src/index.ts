@@ -9,7 +9,6 @@ export {
 export {
   AccessGranteeKind,
   getAccessGranteeKey,
-  isEventRelativeGranteeKind,
   type AccessGrantee,
 } from "./access/accessGrantee.js";
 export {
@@ -18,22 +17,15 @@ export {
 } from "./access/accessGrantsProblem.js";
 export {
   AccessItemKind,
-  BRIEFING_PAGE_ACCESS,
-  DEFAULT_MAXIMUM_CITIZEN_GRANTS,
-  DEFAULT_MAXIMUM_ROLE_GRANTS,
-  DeletedItemAccess,
   EVENT_ACCESS,
   EVENT_TEMPLATE_ACCESS,
   TASK_ACCESS,
   WIKI_PAGE_ACCESS,
-  getAccessItemKindConfiguration,
   type AccessItemKindConfiguration,
-  type AccessPermission,
 } from "./access/accessItemKind.js";
 export {
   ACCESS_LEVELS,
   AccessLevel,
-  getHighestAccessLevel,
   includesAccessLevel,
 } from "./access/accessLevel.js";
 export {
@@ -53,24 +45,16 @@ export {
   resolveBriefingPageAccess,
   toBriefingPageAccessFields,
   type BriefingAudience,
-  type BriefingPageAccessOptions,
   type BriefingPageAccessSource,
   type BriefingPageAccessViewer,
   type ResolvedBriefingPageAccess,
 } from "./access/briefingPageAccess.js";
 export {
-  NO_ACCESS,
-  NO_EVENT_GROUP_MEMBERSHIPS,
   getGrantedAccessLevel,
-  isAccessGrantee,
   resolveAccess,
-  toAccessCapabilities,
   type AccessCapabilities,
-  type AccessCapabilitiesInput,
-  type AccessItem,
   type AccessViewer,
   type EventGroupMemberships,
-  type ResolveAccessInput,
 } from "./access/resolveAccess.js";
 export {
   getMigratedEventOwnerId,
@@ -78,7 +62,6 @@ export {
   mapEventManagersToGrants,
   mapEventTemplateRoleAccessToGrants,
   mapEventVisibilityToGrants,
-  mapEventWikiScopeToBriefingAudience,
   mapEventWikiScopesToFields,
   mapWikiPageAccessToFields,
 } from "./access/storedAccessMapping.js";
@@ -92,10 +75,7 @@ export {
   type WikiPageAccessSource,
   type WikiPageAccessViewer,
 } from "./access/wikiPageAccess.js";
-export type {
-  WikiPageAccessFields,
-  WikiTreeAccessPage,
-} from "./access/wikiTreeAccess.js";
+export type { WikiPageAccessFields } from "./access/wikiTreeAccess.js";
 export * from "./apps/appId.js";
 export * from "./apps/appKeys.js";
 export {

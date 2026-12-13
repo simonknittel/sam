@@ -40,24 +40,6 @@ export type AccessGrantee =
       readonly positionId: string | null;
     };
 
-export const isEventRelativeGranteeKind = (kind: AccessGranteeKind) => {
-  switch (kind) {
-    case AccessGranteeKind.Citizen:
-    case AccessGranteeKind.Role:
-    case AccessGranteeKind.Everyone:
-      return false;
-
-    case AccessGranteeKind.EventViewers:
-    case AccessGranteeKind.EventParticipants:
-    case AccessGranteeKind.EventManagers:
-    case AccessGranteeKind.Position:
-      return true;
-
-    default:
-      throw new Error(`Unknown grantee kind: ${kind satisfies never}`);
-  }
-};
-
 /** Equal keys mean the same grantee */
 export const getAccessGranteeKey = (grantee: AccessGrantee): string => {
   switch (grantee.kind) {
