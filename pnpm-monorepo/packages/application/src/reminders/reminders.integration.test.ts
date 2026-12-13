@@ -12,7 +12,9 @@ import {
 } from "../../test/applicationContext.js";
 import { createCitizenWithPermissions } from "../../test/citizensWithPermissions.js";
 import { truncateAllTables } from "../../test/database.js";
+import { eventStartingReminder } from "../events/eventStartingReminder.js";
 import { sendDueFleetUpdateReminder } from "../fleet/sendDueFleetUpdateReminder.js";
+import { penaltyEntryExpiryReminder } from "../penaltyPoints/penaltyEntryExpiryReminder.js";
 import { taskDeadlineReminder } from "../tasks/taskDeadlineReminder.js";
 import { SCHEDULED_REMINDERS, sendDueReminders } from "./reminderRegistry.js";
 import { ReminderKey, type ScheduledReminder } from "./reminders.js";
@@ -187,6 +189,47 @@ test("the backfill of the migration marks the passed reminders with the occurren
   );
 
   expect(runs.flatMap(({ notifications }) => notifications)).toEqual([]);
+});
+
+test("the backfill of the migration does not mark the reminders that the old jobs could still send", async () => {
+  const now = Date.now();
+  const citizen = await prisma.citizen.create({ data: {} });
+  // The old job sent it in the first run up to 15 minutes after the expiry
+  await prisma.penaltyEntry.create({
+    data: {
+      citizenId: citizen.id,
+      points: 3,
+      expiresAt: new Date(now - 5 * MILLISECONDS_PER_MINUTE),
+    },
+  });
+  // The old job sent it in the last run up to 15 minutes before the start
+  await prisma.event.create({
+    data: {
+      source: EventSource.APP,
+      name: "Einsatz",
+      startTime: new Date(now + 10 * MILLISECONDS_PER_MINUTE),
+    },
+  });
+  const taskReminderTime = new Date(now + 5 * MILLISECONDS_PER_MINUTE);
+  await createAssignedTask(taskReminderTime);
+
+  await runSentRemindersMigration();
+
+  const runs = [
+    { reminder: penaltyEntryExpiryReminder, now: new Date(now) },
+    { reminder: eventStartingReminder, now: new Date(now) },
+    { reminder: taskDeadlineReminder, now: taskReminderTime },
+  ].map(({ reminder, now: runNow }) => ({
+    reminder,
+    ...createTestApplicationContext({ now: runNow }),
+  }));
+  await Promise.all(
+    runs.map(({ reminder, context }) => sendDueReminders(context, reminder)),
+  );
+
+  expect(runs.map(({ notifications }) => notifications.length)).toEqual([
+    1, 1, 1,
+  ]);
 });
 
 test("the backfill of the migration marks a fleet update reminder only after the last change", async () => {

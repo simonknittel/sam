@@ -1,7 +1,7 @@
 -- One row for each sent reminder of the reminder registry of the application
--- package. The migration also marks the reminders whose time has passed, so
--- that the reminder jobs do not send them again. It can run again: each
--- statement skips what exists.
+-- package. The migration also marks the reminders that the reminder jobs of
+-- the release before sent, so that the new jobs do not send them again. It
+-- can run again: each statement skips what exists.
 
 -- CreateTable
 CREATE TABLE IF NOT EXISTS "SentReminder" (
@@ -57,60 +57,69 @@ ALTER TABLE "SentReminder" ADD CONSTRAINT "SentReminder_profitDistributionCycleI
 ALTER TABLE "SentReminder" DROP CONSTRAINT IF EXISTS "SentReminder_citizenId_fkey";
 ALTER TABLE "SentReminder" ADD CONSTRAINT "SentReminder_citizenId_fkey" FOREIGN KEY ("citizenId") REFERENCES "Citizen"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
--- The backfill: the reminders whose time has passed, with the keys and the
--- times of the reminder registry. `sentAt` is the time of the migration. The
--- ids have the pattern of the ids of the Prisma client (lowercase letters and
--- digits, at most 32 characters). An occurrence key of a date and time is the
--- value of `Date.prototype.toISOString()`, the key of a calendar day is
+-- The backfill: only the reminders that the old jobs surely sent, with the
+-- keys of the reminder registry. The old jobs ran every 15 minutes, and each
+-- run sent the reminders of a window of 15 minutes. A reminder that the old
+-- jobs can still send gets no row: the new jobs send it in its catch-up time,
+-- maybe a second time. Thus the switch loses no reminder, and only the
+-- reminders around the switch can go out twice. `sentAt` is the time of the
+-- migration.
+-- The ids have the pattern of the ids of the Prisma client (lowercase letters
+-- and digits, at most 32 characters). An occurrence key of a date and time is
+-- the value of `Date.prototype.toISOString()`, the key of a calendar day is
 -- "YYYY-MM-DD" in the time zone of the organization.
 
--- Task deadline: 24 hours before the expiry
+-- Task deadline: 24 hours before the expiry. The old job sent it in the last
+-- run before this time (up to 15 minutes before it).
 INSERT INTO "SentReminder" ("id", "reminderKey", "occurrenceKey", "taskId")
 SELECT replace(gen_random_uuid()::text, '-', ''), 'task_deadline', to_char("expiresAt" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'), "id"
 FROM "Task"
-WHERE "expiresAt" IS NOT NULL AND "expiresAt" - interval '24 hours' <= now()
+WHERE "expiresAt" IS NOT NULL AND "expiresAt" - interval '24 hours' < now()
 ON CONFLICT DO NOTHING;
 
 -- Penalty entry expiry: after the expiry (an entry still counts at the time of
--- its expiry)
+-- its expiry). The old job sent it in the first run after the expiry (up to
+-- 15 minutes after it).
 INSERT INTO "SentReminder" ("id", "reminderKey", "occurrenceKey", "penaltyEntryId")
 SELECT replace(gen_random_uuid()::text, '-', ''), 'penalty_entry_expiry', to_char("expiresAt" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'), "id"
 FROM "PenaltyEntry"
-WHERE "expiresAt" IS NOT NULL AND "expiresAt" < now()
+WHERE "expiresAt" IS NOT NULL AND "expiresAt" < now() - interval '15 minutes'
 ON CONFLICT DO NOTHING;
 
--- Event starting: one run interval (15 minutes) and the tolerance of a late
--- run (1 minute) before the start
+-- Event starting: before the start. The old job sent it in the last run
+-- before the start (up to 15 minutes before it).
 INSERT INTO "SentReminder" ("id", "reminderKey", "occurrenceKey", "eventId")
 SELECT replace(gen_random_uuid()::text, '-', ''), 'event_starting', to_char("startTime" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'), "id"
 FROM "Event"
-WHERE "startTime" <= now() + interval '16 minutes'
+WHERE "startTime" < now()
 ON CONFLICT DO NOTHING;
 
 -- Morning event reminder: at 07:30 of the day of the event. An event that
--- starts before 07:30 belongs to the day before.
+-- starts before 07:30 belongs to the day before. The old job sent it in the
+-- first run after 07:30 (up to 15 minutes after it).
 INSERT INTO "SentReminder" ("id", "reminderKey", "occurrenceKey", "eventId")
 SELECT replace(gen_random_uuid()::text, '-', ''), 'event_morning', to_char("reminderDay", 'YYYY-MM-DD'), "id"
 FROM (
     SELECT "id", ((("startTime" AT TIME ZONE 'Europe/Berlin') - interval '7 hours 30 minutes')::date) AS "reminderDay"
     FROM "Event"
 ) AS "EventReminderDay"
-WHERE ("reminderDay" + time '07:30') AT TIME ZONE 'Europe/Berlin' <= now()
+WHERE ("reminderDay" + time '07:30') AT TIME ZONE 'Europe/Berlin' < now() - interval '15 minutes'
 ON CONFLICT DO NOTHING;
 
 -- SINcome payout reminder: at 07:30 of the last day of the payout phase.
--- `payoutEndsAt` holds a calendar day at midnight UTC.
+-- `payoutEndsAt` holds a calendar day at midnight UTC. The old job sent it in
+-- the first run after 07:30 (up to 15 minutes after it).
 INSERT INTO "SentReminder" ("id", "reminderKey", "occurrenceKey", "profitDistributionCycleId")
 SELECT replace(gen_random_uuid()::text, '-', ''), 'sincome_payout', to_char("payoutEndsAt" AT TIME ZONE 'UTC', 'YYYY-MM-DD'), "id"
 FROM "ProfitDistributionCycle"
 WHERE "payoutEndsAt" IS NOT NULL
-    AND ((("payoutEndsAt" AT TIME ZONE 'UTC')::date) + time '07:30') AT TIME ZONE 'Europe/Berlin' <= now()
+    AND ((("payoutEndsAt" AT TIME ZONE 'UTC')::date) + time '07:30') AT TIME ZONE 'Europe/Berlin' < now() - interval '15 minutes'
 ON CONFLICT DO NOTHING;
 
 -- Fleet update reminder: the occurrence is the last change of the citizen to
 -- their ships (or the first login). Only a reminder that a citizen got after
--- this change counts as sent: a citizen without one gets the reminder at the
--- next visit.
+-- this change counts as sent (its on-site notification): a citizen without
+-- one gets the reminder at the next visit.
 INSERT INTO "SentReminder" ("id", "reminderKey", "occurrenceKey", "citizenId")
 SELECT replace(gen_random_uuid()::text, '-', ''), 'fleet_update', to_char("lastFleetChange" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'), "id"
 FROM (
