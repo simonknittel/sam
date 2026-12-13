@@ -5,7 +5,6 @@ import {
   KeyboardCode,
   useDraggable,
   useDroppable,
-  type AutoScrollOptions,
   type CollisionDetection,
   type DndContextProps,
   type DragMoveEvent,
@@ -24,6 +23,7 @@ import {
   type ReactNode,
 } from "react";
 import {
+  DRAG_AND_DROP_AUTO_SCROLL,
   SCREEN_READER_INSTRUCTIONS,
   SORTABLE_HANDLE_ATTRIBUTES,
   useDragAndDropSensors,
@@ -78,17 +78,6 @@ const SPRING_OPEN_DELAY_IN_MILLISECONDS = 700;
  * the dragged handle for a place before or after the row
  */
 const KEYBOARD_EDGE_OFFSET = 0.25;
-
-/**
- * The default of dnd-kit scrolls the page as soon as the pointer is in the
- * outer fifth of its height, and fast. Then a row near the top or the bottom
- * of the window moves away before the pointer can rest on it. With this, only
- * the outer tenth scrolls, at half the speed. `x` keeps the default.
- */
-const AUTO_SCROLL: AutoScrollOptions = {
-  threshold: { x: 0.2, y: 0.1 },
-  acceleration: 5,
-};
 
 /** The arrow keys go to the place above or below */
 const KEYBOARD_STEPS: ReadonlyMap<string, number> = new Map([
@@ -441,7 +430,7 @@ export const SortableTreeProvider = ({
     <DndContext
       id={id}
       sensors={sensors}
-      autoScroll={AUTO_SCROLL}
+      autoScroll={DRAG_AND_DROP_AUTO_SCROLL}
       accessibility={accessibility}
       collisionDetection={collisionDetection}
       onDragStart={handleDragStart}

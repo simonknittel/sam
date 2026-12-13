@@ -6,6 +6,7 @@ import {
   PointerSensor,
   useSensor,
   useSensors,
+  type AutoScrollOptions,
   type KeyboardCoordinateGetter,
   type ScreenReaderInstructions,
 } from "@dnd-kit/core";
@@ -15,6 +16,17 @@ import {
  * then call the handle "Ziehgriff" and not "sortable" or "draggable".
  */
 export const SORTABLE_HANDLE_ATTRIBUTES = { roleDescription: "Ziehgriff" };
+
+/**
+ * The default of dnd-kit scrolls the page as soon as the pointer is in the
+ * outer fifth of its height, and fast. Then a row near the top or the bottom
+ * of the window moves away before the pointer can rest on it. With this, only
+ * the outer tenth scrolls, at half the speed. `x` keeps the default.
+ */
+export const DRAG_AND_DROP_AUTO_SCROLL: AutoScrollOptions = {
+  threshold: { x: 0.2, y: 0.1 },
+  acceleration: 5,
+};
 
 export const SCREEN_READER_INSTRUCTIONS: ScreenReaderInstructions = {
   draggable:

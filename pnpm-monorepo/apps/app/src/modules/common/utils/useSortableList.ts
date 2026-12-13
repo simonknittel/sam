@@ -11,6 +11,7 @@ import {
   sortableKeyboardCoordinates,
 } from "@dnd-kit/sortable";
 import {
+  DRAG_AND_DROP_AUTO_SCROLL,
   SCREEN_READER_INSTRUCTIONS,
   useDragAndDropSensors,
 } from "./dragAndDrop";
@@ -69,5 +70,5 @@ export const useSortableList = (getName: (id: UniqueIdentifier) => string) => {
   const sensors = useDragAndDropSensors(sortableKeyboardCoordinates);
   const accessibility = createAccessibility(getName);
 
-  return { sensors, accessibility };
+  return { sensors, accessibility, autoScroll: DRAG_AND_DROP_AUTO_SCROLL };
 };

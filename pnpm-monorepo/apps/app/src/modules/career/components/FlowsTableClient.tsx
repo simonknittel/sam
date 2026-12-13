@@ -74,7 +74,7 @@ export const FlowsTableClient = ({
 
   const getFlowName = (id: UniqueIdentifier) =>
     optimisticFlows.find((flow) => flow.id === id)?.name ?? "";
-  const { sensors, accessibility } = useSortableList(getFlowName);
+  const { sensors, accessibility, autoScroll } = useSortableList(getFlowName);
 
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;
@@ -117,6 +117,7 @@ export const FlowsTableClient = ({
         id="career-flows"
         sensors={sensors}
         accessibility={accessibility}
+        autoScroll={autoScroll}
         collisionDetection={closestCenter}
         modifiers={[restrictToVerticalAxis, restrictToParentElement]}
         onDragEnd={handleDragEnd}

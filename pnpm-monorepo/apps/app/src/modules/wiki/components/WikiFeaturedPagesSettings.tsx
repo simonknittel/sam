@@ -63,7 +63,7 @@ export const WikiFeaturedPagesSettings = ({ initialPages, targets }: Props) => {
 
   const getPageTitle = (id: UniqueIdentifier) =>
     pages.find((page) => page.id === id)?.title ?? "";
-  const { sensors, accessibility } = useSortableList(getPageTitle);
+  const { sensors, accessibility, autoScroll } = useSortableList(getPageTitle);
 
   const handleDragEnd = ({ active, over }: DragEndEvent) => {
     if (!over || active.id === over.id) return;
@@ -84,6 +84,7 @@ export const WikiFeaturedPagesSettings = ({ initialPages, targets }: Props) => {
           id="wiki-featured-pages"
           sensors={sensors}
           accessibility={accessibility}
+          autoScroll={autoScroll}
           collisionDetection={closestCenter}
           modifiers={[restrictToVerticalAxis, restrictToParentElement]}
           onDragEnd={handleDragEnd}
