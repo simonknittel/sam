@@ -1,11 +1,16 @@
 import type { Prisma } from "@sam-monorepo/database/client";
-import { EventMembershipSet, type PermissionSet } from "@sam-monorepo/domain";
+import {
+  EventMembershipSet,
+  type EventMembershipOptions,
+  type PermissionSet,
+} from "@sam-monorepo/domain";
 import { LOGIN_MANAGE_PERMISSION_SET } from "../../auth/clearedCitizens.js";
 import { findCitizensWithPermissions } from "../../auth/effectivePermissionsOfCitizens.js";
 import type { ApplicationContext } from "../../context.js";
 import {
   isInEventSet,
   toEventMemberIdentityOfCitizen,
+  WITH_EVENT_MANAGE_PERMISSION,
   type EventMembershipRow,
 } from "../../events/eventMembership.js";
 import type { Recipient } from "./recipient.js";
@@ -40,6 +45,7 @@ export const findEventMemberRecipients = async (
   context: ApplicationContext,
   event: EventMembershipRow,
   set: EventMembershipSet.Managers | EventMembershipSet.Viewers,
+  membershipOptions: EventMembershipOptions,
   where: Prisma.CitizenWhereInput,
   {
     excludedCitizenId = null,
@@ -60,6 +66,7 @@ export const findEventMemberRecipients = async (
         set,
         event,
         toEventMemberIdentityOfCitizen(citizenId, permissions),
+        { options: membershipOptions },
       ),
     )
     .map(([citizenId]) => ({ citizenId }));
@@ -76,6 +83,7 @@ export const findEventRecipients = (
     context,
     event,
     EventMembershipSet.Viewers,
+    WITH_EVENT_MANAGE_PERMISSION,
     where,
     options,
   );

@@ -50,12 +50,15 @@ export type EventMembershipRow = Prisma.EventGetPayload<{
   select: typeof EVENT_MEMBERSHIP_SELECT;
 }>;
 
-/** `event;manage` counts as a manager everywhere */
+/** `event;manage` counts as a manager everywhere, with two exceptions below */
 export const WITH_EVENT_MANAGE_PERMISSION: EventMembershipOptions = {
   includeEventManagePermission: true,
 };
 
-/** Only for the event membership of the Remote Control Program */
+/**
+ * For the event membership of the Remote Control Program and for the
+ * recipients of the notifications of the organizers
+ */
 export const WITHOUT_EVENT_MANAGE_PERMISSION: EventMembershipOptions = {
   includeEventManagePermission: false,
 };

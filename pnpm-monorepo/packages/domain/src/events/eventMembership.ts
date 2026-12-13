@@ -59,8 +59,9 @@ export type EventMembershipRule =
 export interface EventMembershipOptions {
   /**
    * `event;manage` counts as a manager everywhere (visibility, lineup,
-   * briefing, notifications), except for the event membership of the Remote
-   * Control Program
+   * briefing, open decisions), except for the event membership of the Remote
+   * Control Program and the recipients of the notifications of the
+   * organizers
    */
   readonly includeEventManagePermission: boolean;
 }

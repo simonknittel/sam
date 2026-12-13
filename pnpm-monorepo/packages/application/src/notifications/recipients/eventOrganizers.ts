@@ -3,6 +3,7 @@ import type { ApplicationContext } from "../../context.js";
 import {
   buildEventMemberCandidatesWhere,
   EVENT_MEMBERSHIP_SELECT,
+  WITHOUT_EVENT_MANAGE_PERMISSION,
   type EventMembershipRow,
 } from "../../events/eventMembership.js";
 import {
@@ -13,9 +14,11 @@ import {
 import type { Recipient } from "./recipient.js";
 
 /**
- * The managers of the event (see `isEventManager()`): the owner, the holders
- * of a Manage grant and the holders of `event;manage`. The holders of
- * `othersEventPosition;manage` are not managers: they are too many.
+ * The owner and the managers of the event: the citizens of the Manage grants
+ * and the members of the roles of the Manage grants. The holders of
+ * `event;manage` and `othersEventPosition;manage` manage every event, but
+ * they get the notifications of the organizers only as an owner or a
+ * manager of the event.
  */
 export const findEventOrganizers = (
   context: ApplicationContext,
@@ -26,7 +29,12 @@ export const findEventOrganizers = (
     context,
     event,
     EventMembershipSet.Managers,
-    buildEventMemberCandidatesWhere(EventMembershipSet.Managers, event),
+    WITHOUT_EVENT_MANAGE_PERMISSION,
+    buildEventMemberCandidatesWhere(
+      EventMembershipSet.Managers,
+      event,
+      WITHOUT_EVENT_MANAGE_PERMISSION,
+    ),
     options,
   );
 

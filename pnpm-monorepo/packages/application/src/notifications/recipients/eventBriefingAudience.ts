@@ -147,8 +147,8 @@ export const findEventBriefingAudienceRecipients = async (
 };
 
 /**
- * The managers can read the briefing at each scope (see
- * `canReadEventBriefing()`)
+ * The organizers (see `findEventOrganizers()`) can read the briefing at each
+ * scope (see `canReadEventBriefing()`)
  */
 export const findEventBriefingUpdatedRecipients = async (
   context: ApplicationContext,
