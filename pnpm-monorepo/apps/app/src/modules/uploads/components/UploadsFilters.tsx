@@ -1,17 +1,7 @@
 import { DateRangeFilter } from "@/modules/common/components/layouts/SidebarLayout/Filters/DateRangeFilter";
 import { MultiSelectComboboxFilter } from "@/modules/common/components/layouts/SidebarLayout/Filters/MultiSelectComboboxFilter";
 import { TextSearchFilter } from "@/modules/common/components/layouts/SidebarLayout/Filters/TextSearchFilter";
-import {
-  UPLOAD_USAGE_TYPE_LABELS,
-  UploadUsageType,
-} from "@sam-monorepo/domain";
-import {
-  UPLOAD_AUTHOR_PARAM,
-  UPLOAD_FROM_PARAM,
-  UPLOAD_QUERY_PARAM,
-  UPLOAD_TO_PARAM,
-  UPLOAD_USAGE_PARAM,
-} from "../utils/uploadFilterParams";
+import { uploadListFilters } from "../utils/uploadListFilters";
 
 interface Author {
   readonly id: string;
@@ -24,46 +14,23 @@ interface Props {
 }
 
 export const UploadsFilters = ({ authors }: Props) => {
-  const usageItems = Object.values(UploadUsageType).map((usage) => ({
-    value: usage,
-    label: UPLOAD_USAGE_TYPE_LABELS[usage],
-  }));
-
-  const authorItems = authors.map((author) => ({
-    value: author.id,
-    label: author.handle || author.id,
-  }));
+  const { fields } = uploadListFilters;
 
   return (
     <>
-      <TextSearchFilter
-        name={UPLOAD_QUERY_PARAM}
-        label="DATEINAME"
-        resetCursorPagination
-      />
+      <TextSearchFilter filter={fields.q} />
 
-      <DateRangeFilter
-        fromName={UPLOAD_FROM_PARAM}
-        toName={UPLOAD_TO_PARAM}
-        label="HOCHGELADEN"
-        resetCursorPagination
-      />
+      <DateRangeFilter filter={fields.period} />
 
-      <MultiSelectComboboxFilter
-        name={UPLOAD_USAGE_PARAM}
-        label="VERWENDUNG"
-        items={usageItems}
-        placeholder="Alle"
-        resetCursorPagination
-      />
+      <MultiSelectComboboxFilter filter={fields.usage} />
 
-      {authorItems.length > 0 && (
+      {authors.length > 0 && (
         <MultiSelectComboboxFilter
-          name={UPLOAD_AUTHOR_PARAM}
-          label="HOCHGELADEN VON"
-          items={authorItems}
-          placeholder="Alle"
-          resetCursorPagination
+          filter={fields.createdById}
+          choices={authors.map((author) => ({
+            value: author.id,
+            label: author.handle || author.id,
+          }))}
         />
       )}
     </>

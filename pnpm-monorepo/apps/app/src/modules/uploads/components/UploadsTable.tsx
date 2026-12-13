@@ -1,19 +1,11 @@
 import { CursorPaginationControls } from "@/modules/common/CursorPagination/CursorPaginationControls";
-import { createCursorPaginationLoader } from "@/modules/common/CursorPagination/createCursorPaginationLoader";
 import {
   TableTile,
   type TableColumn,
 } from "@/modules/common/components/TableTile";
 import type { SearchParams } from "nuqs/server";
 import { getUploads } from "../queries/getUploads";
-import {
-  UPLOAD_AUTHOR_PARAM,
-  UPLOAD_FROM_PARAM,
-  UPLOAD_QUERY_PARAM,
-  UPLOAD_TO_PARAM,
-  UPLOAD_USAGE_PARAM,
-  uploadFilterParsers,
-} from "../utils/uploadFilterParams";
+import { uploadListFilters } from "../utils/uploadListFilters";
 import { UploadRow } from "./UploadRow";
 
 /**
@@ -60,21 +52,20 @@ const MANAGER_COLUMNS: TableColumn[] = [
   },
 ];
 
-const loadSearchParams = createCursorPaginationLoader(uploadFilterParsers);
-
 interface Props {
   readonly className?: string;
   readonly searchParams: Promise<SearchParams>;
 }
 
 export const UploadsTable = async ({ className, searchParams }: Props) => {
-  const searchParameters = await loadSearchParams(searchParams);
-  const usage = searchParameters[UPLOAD_USAGE_PARAM];
-  const from = searchParameters[UPLOAD_FROM_PARAM];
-  const to = searchParameters[UPLOAD_TO_PARAM];
-  const query = searchParameters[UPLOAD_QUERY_PARAM];
-  const createdById = searchParameters[UPLOAD_AUTHOR_PARAM];
-  const { cursor, direction } = searchParameters;
+  const {
+    usage,
+    period: { from, to },
+    q: query,
+    createdById,
+    cursor,
+    direction,
+  } = await uploadListFilters.load(searchParams);
 
   const { uploads, canManage, nextCursor, prevCursor } = await getUploads(
     usage,
@@ -87,8 +78,8 @@ export const UploadsTable = async ({ className, searchParams }: Props) => {
   );
 
   const hasActiveFilters = Boolean(
-    (usage && usage.length > 0) ||
-    (createdById && createdById.length > 0) ||
+    usage.length > 0 ||
+    createdById.length > 0 ||
     from ||
     to ||
     query,

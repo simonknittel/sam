@@ -20,7 +20,7 @@ import { cache } from "react";
 import {
   SystemLogOrigin,
   SystemLogVolume,
-} from "../utils/systemLogFilterParams";
+} from "../utils/systemLogFilters";
 
 const AUDIT_EVENTS_PAGE_SIZE = 50;
 
@@ -41,8 +41,8 @@ export const getAuditEvents = cache(
   withTrace(
     "getAuditEvents",
     async (
-      type?: string[] | null,
-      createdById?: string[] | null,
+      type: readonly string[] = [],
+      createdById: readonly string[] = [],
       cursor?: string | null,
       direction: CursorDirection = CursorDirection.Next,
       volume: SystemLogVolume = SystemLogVolume.WithoutHighVolume,
@@ -57,8 +57,9 @@ export const getAuditEvents = cache(
         const context = getApplicationContext();
         const actor = await getRequestActor();
         const input: ListAuditEventsInput = {
-          types: type ?? undefined,
-          created_by_user_ids: createdById ?? undefined,
+          types: type.length > 0 ? [...type] : undefined,
+          created_by_user_ids:
+            createdById.length > 0 ? [...createdById] : undefined,
           from: gte,
           to: lt,
           include_high_volume: volume === SystemLogVolume.All,

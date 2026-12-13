@@ -1,26 +1,15 @@
 import { DateRangeFilter } from "@/modules/common/components/layouts/SidebarLayout/Filters/DateRangeFilter";
 import { TextSearchFilter } from "@/modules/common/components/layouts/SidebarLayout/Filters/TextSearchFilter";
-import {
-  MANUAL_NOTIFICATIONS_FROM_PARAM,
-  MANUAL_NOTIFICATIONS_SEARCH_PARAM,
-  MANUAL_NOTIFICATIONS_TO_PARAM,
-} from "../utils/manualNotificationFilterParams";
+import { manualNotificationListFilters } from "../utils/manualNotificationListFilters";
 
 export const ManualNotificationsFilters = () => {
+  const { fields } = manualNotificationListFilters;
+
   return (
     <>
-      <TextSearchFilter
-        name={MANUAL_NOTIFICATIONS_SEARCH_PARAM}
-        label="Titel oder Text"
-        resetCursorPagination
-      />
+      <TextSearchFilter filter={fields.search} />
 
-      <DateRangeFilter
-        fromName={MANUAL_NOTIFICATIONS_FROM_PARAM}
-        toName={MANUAL_NOTIFICATIONS_TO_PARAM}
-        label="Zeitraum"
-        resetCursorPagination
-      />
+      <DateRangeFilter filter={fields.period} />
     </>
   );
 };

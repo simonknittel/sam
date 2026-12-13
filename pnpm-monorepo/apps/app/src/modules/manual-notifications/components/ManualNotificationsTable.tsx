@@ -1,5 +1,4 @@
 import { CursorPaginationControls } from "@/modules/common/CursorPagination/CursorPaginationControls";
-import { createCursorPaginationLoader } from "@/modules/common/CursorPagination/createCursorPaginationLoader";
 import { CitizenAvatarSize } from "@/modules/common/components/CitizenAvatarSize";
 import { CitizenLink } from "@/modules/common/components/CitizenLink";
 import { TableRowAlignment, TRow } from "@/modules/common/components/Table";
@@ -8,13 +7,9 @@ import {
   type TableColumn,
 } from "@/modules/common/components/TableTile";
 import { formatDate } from "@/modules/common/utils/formatDate";
-import { parseAsString, type SearchParams } from "nuqs/server";
+import { type SearchParams } from "nuqs/server";
 import { getManualNotifications } from "../queries/getManualNotifications";
-import {
-  MANUAL_NOTIFICATIONS_FROM_PARAM,
-  MANUAL_NOTIFICATIONS_SEARCH_PARAM,
-  MANUAL_NOTIFICATIONS_TO_PARAM,
-} from "../utils/manualNotificationFilterParams";
+import { manualNotificationListFilters } from "../utils/manualNotificationListFilters";
 import { ManualNotificationReceivers } from "./ManualNotificationReceivers";
 
 const COLUMNS: TableColumn[] = [
@@ -30,12 +25,6 @@ const COLUMNS: TableColumn[] = [
   },
 ];
 
-const loadSearchParams = createCursorPaginationLoader({
-  [MANUAL_NOTIFICATIONS_SEARCH_PARAM]: parseAsString,
-  [MANUAL_NOTIFICATIONS_FROM_PARAM]: parseAsString,
-  [MANUAL_NOTIFICATIONS_TO_PARAM]: parseAsString,
-});
-
 interface Props {
   readonly className?: string;
   readonly searchParams: Promise<SearchParams>;
@@ -45,8 +34,12 @@ export const ManualNotificationsTable = async ({
   className,
   searchParams,
 }: Props) => {
-  const { search, from, to, cursor, direction } =
-    await loadSearchParams(searchParams);
+  const {
+    search,
+    period: { from, to },
+    cursor,
+    direction,
+  } = await manualNotificationListFilters.load(searchParams);
 
   const { notifications, nextCursor, prevCursor } =
     await getManualNotifications(search, cursor, direction, from, to);

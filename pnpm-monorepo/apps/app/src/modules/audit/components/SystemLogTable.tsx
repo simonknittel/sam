@@ -1,5 +1,4 @@
 import { CursorPaginationControls } from "@/modules/common/CursorPagination/CursorPaginationControls";
-import { createCursorPaginationLoader } from "@/modules/common/CursorPagination/createCursorPaginationLoader";
 import { TRow } from "@/modules/common/components/Table";
 import {
   TableTile,
@@ -7,21 +6,11 @@ import {
 } from "@/modules/common/components/TableTile";
 import { formatDate } from "@/modules/common/utils/formatDate";
 import { AuditEventAccess } from "@sam-monorepo/application";
-import { parseAsArrayOf, parseAsString, type SearchParams } from "nuqs/server";
+import { type SearchParams } from "nuqs/server";
 import { FaCheck } from "react-icons/fa";
 import { getAuditEvents } from "../queries/getAuditEvents";
 import { getAuditEventMessage } from "../utils/getAuditEventMessage";
-import {
-  SYSTEM_LOG_ACCESS_PARAM,
-  SYSTEM_LOG_FROM_PARAM,
-  SYSTEM_LOG_ORIGIN_PARAM,
-  SYSTEM_LOG_TO_PARAM,
-  SYSTEM_LOG_VOLUME_PARAM,
-  systemLogAccessParser,
-  SystemLogOrigin,
-  systemLogOriginParser,
-  systemLogVolumeParser,
-} from "../utils/systemLogFilterParams";
+import { SystemLogOrigin, systemLogFilters } from "../utils/systemLogFilters";
 
 const COLUMNS: TableColumn[] = [
   { key: "date", label: "Date", track: "150px", minWidth: 150 },
@@ -31,33 +20,15 @@ const COLUMNS: TableColumn[] = [
   { key: "message", label: "Message", track: "1fr", minWidth: 226 },
 ];
 
-const loadSearchParams = createCursorPaginationLoader({
-  type: parseAsArrayOf(parseAsString),
-  createdById: parseAsArrayOf(parseAsString),
-  [SYSTEM_LOG_VOLUME_PARAM]: systemLogVolumeParser,
-  [SYSTEM_LOG_ORIGIN_PARAM]: systemLogOriginParser,
-  [SYSTEM_LOG_ACCESS_PARAM]: systemLogAccessParser,
-  [SYSTEM_LOG_FROM_PARAM]: parseAsString,
-  [SYSTEM_LOG_TO_PARAM]: parseAsString,
-});
-
 interface Props {
   readonly className?: string;
   readonly searchParams: Promise<SearchParams>;
 }
 
 export const SystemLogTable = async ({ className, searchParams }: Props) => {
-  const {
-    type,
-    createdById,
-    cursor,
-    direction,
-    volume,
-    origin,
-    access,
-    from,
-    to,
-  } = await loadSearchParams(searchParams);
+  const { type, createdById, cursor, direction, volume, origin, access, period } =
+    await systemLogFilters.load(searchParams);
+  const { from, to } = period;
 
   const { events, nextCursor, prevCursor } = await getAuditEvents(
     type,
@@ -73,8 +44,8 @@ export const SystemLogTable = async ({ className, searchParams }: Props) => {
 
   const isLastPage = !nextCursor;
   const hasActiveFilters = Boolean(
-    (type && type.length > 0) ||
-    (createdById && createdById.length > 0) ||
+    type.length > 0 ||
+    createdById.length > 0 ||
     origin !== SystemLogOrigin.All ||
     access === AuditEventAccess.Read ||
     from ||
