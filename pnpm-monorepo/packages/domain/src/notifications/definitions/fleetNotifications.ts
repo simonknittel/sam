@@ -9,7 +9,7 @@ import { NotificationKind } from "../notificationKind.js";
  */
 export const FLEET_UPDATE_REMINDER_UNCHANGED_MONTHS = 4;
 
-export const MY_SHIPS_PATH = "/app/fleet/my-ships";
+const MY_SHIPS_PATH = "/app/fleet/my-ships";
 
 export const FLEET_NOTIFICATIONS = {
   [NotificationKind.FleetUpdateReminder]: defineNotification({

@@ -13,8 +13,8 @@ export const BIRTHDAY_FALLBACK_WORDING = {
 } as const;
 
 /** Room for a wording well above the length of the drafted ones */
-export const GREETING_TITLE_MAX_LENGTH = 100;
-export const GREETING_BODY_MAX_LENGTH = 200;
+const GREETING_TITLE_MAX_LENGTH = 100;
+const GREETING_BODY_MAX_LENGTH = 200;
 
 const greetingTitleSchema = z
   .string()
