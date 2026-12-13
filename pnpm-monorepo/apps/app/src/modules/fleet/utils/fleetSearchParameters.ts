@@ -14,19 +14,9 @@ export enum FleetSortParameter {
 export type ShipSortParameter =
   FleetSortParameter.NameAscending | FleetSortParameter.NameDescending;
 
-export const SHIP_SORT_PARAMETERS: readonly ShipSortParameter[] = [
-  FleetSortParameter.NameAscending,
-  FleetSortParameter.NameDescending,
-];
-
 export enum AcquisitionSourceParameter {
   All = "all",
   Store = "store",
   InGame = "in_game",
   Unknown = "unknown",
-}
-
-export enum ShowDeletedParameter {
-  All = "all",
-  Deleted = "deleted",
 }

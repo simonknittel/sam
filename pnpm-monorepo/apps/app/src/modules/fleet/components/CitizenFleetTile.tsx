@@ -3,7 +3,7 @@ import { StatisticTile } from "@/modules/common/components/StatisticTile";
 import { CursorPaginationControls } from "@/modules/common/CursorPagination/CursorPaginationControls";
 import { type SearchParams } from "nuqs/server";
 import { getCitizenFleet } from "../queries/getCitizenFleet";
-import { loadFleetListSearchParams } from "../utils/loadFleetListSearchParams";
+import { shipListFilters } from "../utils/fleetListFilters";
 import { ShipsTable } from "./ShipsTable";
 
 interface Props {
@@ -23,21 +23,21 @@ export const CitizenFleetTile = async ({
     sort,
     variantTags,
     manufacturerIds,
-    showDeleted,
+    status,
     q,
     cursor,
     direction,
-  } = await loadFleetListSearchParams(searchParams);
+  } = await shipListFilters.load(searchParams);
 
   const { ships, total, nextCursor, prevCursor } = await getCitizenFleet(
     citizenId,
     {
       flightReady: flight_ready,
       acquisitionSource: acquisition_source,
-      variantTagIds: variantTags?.length ? variantTags : [],
-      manufacturerIds: manufacturerIds?.length ? manufacturerIds : [],
+      variantTagIds: variantTags,
+      manufacturerIds: manufacturerIds,
       sort,
-      showDeleted,
+      status,
       searchQuery: q,
       cursor,
       direction,

@@ -6,6 +6,7 @@ import { FleetGuide } from "@/modules/fleet/components/FleetGuide";
 import { MyFleetTile } from "@/modules/fleet/components/MyFleetTile";
 import { getManufacturers } from "@/modules/fleet/queries/getManufacturers";
 import { getMyFleetVariantTags } from "@/modules/fleet/queries/getMyFleetVariantTags";
+import { shipListFilters } from "@/modules/fleet/utils/fleetListFilters";
 import { AppId } from "@sam-monorepo/domain";
 import { type Metadata } from "next";
 
@@ -34,7 +35,7 @@ export default async function Page({
       <SidebarLayout
         sidebar={
           <FleetFilters
-            showDeletedFilter
+            fields={shipListFilters.fields}
             variantTags={variantTags}
             manufacturers={manufacturers}
           />

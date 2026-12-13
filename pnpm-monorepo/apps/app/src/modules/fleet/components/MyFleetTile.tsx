@@ -6,7 +6,7 @@ import { CursorPaginationControls } from "@/modules/common/CursorPagination/Curs
 import { forbidden } from "next/navigation";
 import { type SearchParams } from "nuqs/server";
 import { getMyFleet } from "../queries/getMyFleet";
-import { loadFleetListSearchParams } from "../utils/loadFleetListSearchParams";
+import { shipListFilters } from "../utils/fleetListFilters";
 import { CreateShipButton } from "./CreateShipButton";
 import { FleetValueTiles } from "./FleetValueTiles";
 import { ShipsTable } from "./ShipsTable";
@@ -26,19 +26,19 @@ export const MyFleetTile = async ({ className, searchParams }: Props) => {
     sort,
     variantTags,
     manufacturerIds,
-    showDeleted,
+    status,
     q,
     cursor,
     direction,
-  } = await loadFleetListSearchParams(searchParams);
+  } = await shipListFilters.load(searchParams);
 
   const { ships, total, value, nextCursor, prevCursor } = await getMyFleet({
     flightReady: flight_ready,
     acquisitionSource: acquisition_source,
-    variantTagIds: variantTags?.length ? variantTags : [],
-    manufacturerIds: manufacturerIds?.length ? manufacturerIds : [],
+    variantTagIds: variantTags,
+    manufacturerIds: manufacturerIds,
     sort,
-    showDeleted,
+    status,
     searchQuery: q,
     cursor,
     direction,

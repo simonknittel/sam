@@ -1,37 +1,12 @@
 import { CursorPaginationControls } from "@/modules/common/CursorPagination/CursorPaginationControls";
-import { createCursorPaginationLoader } from "@/modules/common/CursorPagination/createCursorPaginationLoader";
 import { ScrambleIn } from "@/modules/common/components/ScrambleIn";
 import { StatisticTile } from "@/modules/common/components/StatisticTile";
 import { OnboardingTargetId } from "@/modules/onboarding/utils/targets";
-import {
-  parseAsArrayOf,
-  parseAsString,
-  parseAsStringEnum,
-  type SearchParams,
-} from "nuqs/server";
+import { type SearchParams } from "nuqs/server";
 import { getOrgFleet } from "../queries/getOrgFleet";
-import {
-  AcquisitionSourceParameter,
-  FleetSortParameter,
-  FlightReadyParameter,
-} from "../utils/fleetSearchParameters";
+import { orgFleetFilters } from "../utils/fleetListFilters";
 import { FleetTable } from "./FleetTable";
 import { FleetValueTiles } from "./FleetValueTiles";
-
-const loadSearchParams = createCursorPaginationLoader({
-  flight_ready: parseAsStringEnum(
-    Object.values(FlightReadyParameter),
-  ).withDefault(FlightReadyParameter.All),
-  acquisition_source: parseAsStringEnum(
-    Object.values(AcquisitionSourceParameter),
-  ).withDefault(AcquisitionSourceParameter.All),
-  sort: parseAsStringEnum(Object.values(FleetSortParameter)).withDefault(
-    FleetSortParameter.CountDescending,
-  ),
-  variantTags: parseAsArrayOf(parseAsString),
-  manufacturerIds: parseAsArrayOf(parseAsString),
-  q: parseAsString,
-});
 
 interface Props {
   readonly className?: string;
@@ -48,14 +23,14 @@ export const OrgFleetTile = async ({ className, searchParams }: Props) => {
     q,
     cursor,
     direction,
-  } = await loadSearchParams(searchParams);
+  } = await orgFleetFilters.load(searchParams);
 
   const { fleet, totalCitizens, totalShips, value, nextCursor, prevCursor } =
     await getOrgFleet({
       flightReady: flight_ready,
       acquisitionSource: acquisition_source,
-      variantTagIds: variantTags?.length ? variantTags : [],
-      manufacturerIds: manufacturerIds?.length ? manufacturerIds : [],
+      variantTagIds: variantTags,
+      manufacturerIds: manufacturerIds,
       sort,
       searchQuery: q,
       cursor,

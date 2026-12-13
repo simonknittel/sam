@@ -1,12 +1,11 @@
 import { CursorPaginationControls } from "@/modules/common/CursorPagination/CursorPaginationControls";
-import { createCursorPaginationLoader } from "@/modules/common/CursorPagination/createCursorPaginationLoader";
 import {
   TableTile,
   type TableColumn,
 } from "@/modules/common/components/TableTile";
-import { ShipChangeFilter } from "@sam-monorepo/application";
-import { parseAsStringEnum, type SearchParams } from "nuqs/server";
+import { type SearchParams } from "nuqs/server";
 import { getShipChanges } from "../queries/getShipChanges";
+import { shipChangeListFilters } from "../utils/shipChangeListFilters";
 import { ShipChangeRow } from "./ShipChangeRow";
 
 const COLUMNS: TableColumn[] = [
@@ -17,12 +16,6 @@ const COLUMNS: TableColumn[] = [
   { key: "actor", label: "Akteur", track: "1fr", minWidth: 120 },
 ];
 
-const loadSearchParams = createCursorPaginationLoader({
-  changeType: parseAsStringEnum(Object.values(ShipChangeFilter)).withDefault(
-    ShipChangeFilter.Both,
-  ),
-});
-
 interface Props {
   readonly className?: string;
   readonly searchParams: Promise<SearchParams>;
@@ -30,7 +23,7 @@ interface Props {
 
 export const ShipChangesTile = async ({ className, searchParams }: Props) => {
   const { changeType, cursor, direction } =
-    await loadSearchParams(searchParams);
+    await shipChangeListFilters.load(searchParams);
 
   const { changes, nextCursor, prevCursor } = await getShipChanges({
     changeType,

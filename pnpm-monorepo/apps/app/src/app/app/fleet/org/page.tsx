@@ -6,6 +6,7 @@ import { FleetGuide } from "@/modules/fleet/components/FleetGuide";
 import { OrgFleetTile } from "@/modules/fleet/components/OrgFleetTile";
 import { getManufacturers } from "@/modules/fleet/queries/getManufacturers";
 import { getOrgFleetVariantTags } from "@/modules/fleet/queries/getOrgFleetVariantTags";
+import { orgFleetFilters } from "@/modules/fleet/utils/fleetListFilters";
 import { AppId } from "@sam-monorepo/domain";
 import { type Metadata } from "next";
 
@@ -31,7 +32,7 @@ export default async function Page({
       <SidebarLayout
         sidebar={
           <FleetFilters
-            withCountSort
+            fields={orgFleetFilters.fields}
             variantTags={variantTags}
             manufacturers={manufacturers}
           />

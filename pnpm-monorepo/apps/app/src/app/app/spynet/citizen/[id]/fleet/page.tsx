@@ -6,6 +6,7 @@ import { CitizenFleetTile } from "@/modules/fleet/components/CitizenFleetTile";
 import { FleetFilters } from "@/modules/fleet/components/FleetFilters";
 import { getCitizenFleetVariantTags } from "@/modules/fleet/queries/getCitizenFleetVariantTags";
 import { getManufacturers } from "@/modules/fleet/queries/getManufacturers";
+import { shipListFilters } from "@/modules/fleet/utils/fleetListFilters";
 import { AppId } from "@sam-monorepo/domain";
 import { type Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -37,7 +38,7 @@ export default async function Page({
     <SidebarLayout
       sidebar={
         <FleetFilters
-          showDeletedFilter
+          fields={shipListFilters.fields}
           variantTags={variantTags}
           manufacturers={manufacturers}
         />

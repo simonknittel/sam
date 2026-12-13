@@ -1,4 +1,5 @@
 import type { CursorDirection } from "@/modules/common/CursorPagination/cursorPaginationParsers";
+import { RecordStatus } from "@/modules/common/utils/statusFilter";
 import {
   AcquisitionSourceFilter,
   FlightReadyFilter,
@@ -15,7 +16,6 @@ import {
   AcquisitionSourceParameter,
   FleetSortParameter,
   FlightReadyParameter,
-  ShowDeletedParameter,
   type ShipSortParameter,
 } from "./fleetSearchParameters";
 
@@ -91,7 +91,7 @@ export interface OwnerFleetOptions {
   readonly variantTagIds?: string[];
   readonly manufacturerIds?: string[];
   readonly sort?: ShipSortParameter;
-  readonly showDeleted?: ShowDeletedParameter;
+  readonly status?: RecordStatus.Active | RecordStatus.Deleted;
   readonly searchQuery?: string | null;
   readonly cursor?: string | null;
   readonly direction?: CursorDirection;
@@ -103,7 +103,7 @@ export const toOwnerShipsInput = ({
   variantTagIds = [],
   manufacturerIds = [],
   sort = FleetSortParameter.NameAscending,
-  showDeleted = ShowDeletedParameter.All,
+  status = RecordStatus.Active,
   searchQuery,
   cursor,
 }: OwnerFleetOptions): Parameters<typeof listMyShips>[2] => ({
@@ -112,8 +112,7 @@ export const toOwnerShipsInput = ({
   variant_tag_ids: variantTagIds,
   manufacturer_ids: manufacturerIds,
   query: searchQuery || undefined,
-  // "all" of the filter means all ships that are not deleted
-  deleted: showDeleted === ShowDeletedParameter.Deleted,
+  deleted: status === RecordStatus.Deleted,
   sort:
     sort === FleetSortParameter.NameDescending
       ? ShipSort.NameDescending
