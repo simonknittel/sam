@@ -9,7 +9,7 @@ import {
 
 /**
  * The members of an event for the grantee kind "event_participants" (decision
- * 16 of `docs/remote-control-program/README.md`): the active participants,
+ * 16 of `docs/architecture/remote-control-program/README.md`): the active participants,
  * the managers and the organizer (`Event.createdById`), at the time of each
  * access. A deleted event has no members. The permission `event;manage` does
  * not make a citizen a member.

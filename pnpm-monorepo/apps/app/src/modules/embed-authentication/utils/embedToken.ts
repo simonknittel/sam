@@ -76,7 +76,7 @@ export const signEmbedToken = async ({
     .setSubject(subject)
     /**
      * Nothing on our side depends on it (see "Replay protection" in
-     * docs/embedded-app-authentication.md)
+     * docs/architecture/embedded-app-authentication.md)
      */
     .setJti(createId())
     .setIssuedAt(issuedAtInSeconds)

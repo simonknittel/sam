@@ -53,7 +53,7 @@ const getStateKey = (ownerCitizenId: string, capabilityId: StateCapabilityId) =>
  *
  * Of the values of the runtimes and the connectors of an owner, the newest
  * observation applies (see "Capabilities" of
- * `docs/remote-control-program/README.md`: only the gRPC connector supplies
+ * `docs/architecture/remote-control-program/README.md`: only the gRPC connector supplies
  * states, thus the priority of the connectors has one entry). A stale value
  * is in the snapshot: the consumer shows its age. A current state of an
  * older capability version gives no value: the relay accepts only the

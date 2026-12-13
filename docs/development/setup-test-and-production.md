@@ -4,7 +4,7 @@
 
 Create a database for each environment. The server must have:
 
-1. PostgreSQL 18 with TimescaleDB in the community edition, like the image of the `psql` service in [compose.yml](../compose.yml). The Apache 2 edition (the image tags with `-oss`) has no compression and no continuous aggregates.
+1. PostgreSQL 18 with TimescaleDB in the community edition, like the image of the `psql` service in [compose.yml](../../compose.yml). The Apache 2 edition (the image tags with `-oss`) has no compression and no continuous aggregates.
 2. `timescaledb` in `shared_preload_libraries` (a change needs a restart of the server), and `timescaledb.telemetry_level = off`.
 3. The extension in each database of SAM, before the first `prisma migrate deploy`. Only a superuser can create it: `CREATE EXTENSION IF NOT EXISTS timescaledb;`.
 4. The user of the app as the owner of the database. With this user, the migrations create the extensions `pg_trgm` and `citext`.
@@ -96,7 +96,7 @@ Create a database for each environment. The server must have:
    - Command: `deploy`
    - Project: only this project
 7. Store the team ID and the project ID as the `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID` variables of the `Production` GitHub environment.
-8. Generate a **separate** `EMBED_JWT_PRIVATE_KEY` for the Production environment and for the Preview environment (see [Embedded App Authentication](./embedded-app-authentication.md) and the generation command in [Set up the local machine](./setup-local-machine.md#embedded-app-authentication)). With one shared key, a token from a preview deployment can verify as a production token. If the variable is not set, the feature is disabled for that environment.
+8. Generate a **separate** `EMBED_JWT_PRIVATE_KEY` for the Production environment and for the Preview environment (see [Embedded App Authentication](../architecture/embedded-app-authentication.md) and the generation command in [Set up the local machine](./setup-local-machine.md#embedded-app-authentication)). With one shared key, a token from a preview deployment can verify as a production token. If the variable is not set, the feature is disabled for that environment.
 9. Set the Node.js version (Settings > Build and Deployment) to the major version of `engines.node` in `pnpm-monorepo/apps/app/package.json`. Vercel uses `engines.node`. When the settings show a different version, the build log shows a warning.
 
 ## 8. Remaining manual steps
@@ -112,8 +112,8 @@ Create a database for each environment. The server must have:
 The statistics page shows a Grafana dashboard in a frame. Without a Grafana,
 the page shows a note. A Grafana that shows the dashboard must have:
 
-1. The settings of [grafana/grafana.ini](../grafana/grafana.ini), and the
-   Grafana version of the `grafana` service in [compose.yml](../compose.yml).
+1. The settings of [grafana/grafana.ini](../../grafana/grafana.ini), and the
+   Grafana version of the `grafana` service in [compose.yml](../../compose.yml).
    Replace the `$__env{...}` values: `root_url` is the public HTTPS URL of
    the Grafana, `SAM_GRAFANA_APP_ORIGIN` is the origin of SAM, and
    `SAM_GRAFANA_APP_BASE_URL` is the base URL of SAM (`NEXT_PUBLIC_BASE_URL`,
@@ -123,7 +123,7 @@ the page shows a note. A Grafana that shows the dashboard must have:
    login form and no anonymous access. Each citizen gets an account with the
    role Viewer at the first visit.
 2. The database role `sam_statistics_grafana`. Run
-   [statistics-reader-role.sql](../pnpm-monorepo/packages/database/prisma/statistics-reader-role.sql)
+   [statistics-reader-role.sql](../../pnpm-monorepo/packages/database/prisma/statistics-reader-role.sql)
    as a superuser in the database of SAM (its comments give the conditions:
    the role of the app owns the schema `statistics`, and the extension
    `timescaledb` exists), and set a password of this environment:
@@ -147,17 +147,17 @@ the page shows a note. A Grafana that shows the dashboard must have:
      risk.
 3. A PostgreSQL data source with the UID `sam-statistics-postgres` that
    logs in with this role and that a user cannot edit (example:
-   [grafana/provisioning/datasources/statistics.yaml](../grafana/provisioning/datasources/statistics.yaml)).
+   [grafana/provisioning/datasources/statistics.yaml](../../grafana/provisioning/datasources/statistics.yaml)).
    It opens at most the connection limit of the role (`maxOpenConns`, 10 or
    less), and it closes a connection after 60 seconds
    (`connMaxLifetime: 60`). This ends the session settings that a viewer can
    change with `SET`.
 4. The dashboard file
-   [grafana/dashboards/statistics.json](../grafana/dashboards/statistics.json)
+   [grafana/dashboards/statistics.json](../../grafana/dashboards/statistics.json)
    (UID `sam-statistics`) from a fixed commit of this repository, through a
    file provider that does not permit changes in the user interface
    (example:
-   [grafana/provisioning/dashboards/statistics.yaml](../grafana/provisioning/dashboards/statistics.yaml)).
+   [grafana/provisioning/dashboards/statistics.yaml](../../grafana/provisioning/dashboards/statistics.yaml)).
    A change of the dashboard goes live when you update the file.
 
 Then set `STATISTICS_GRAFANA_URL` for the environment in Vercel. The value
@@ -169,7 +169,7 @@ or password. The page also needs `EMBED_JWT_PRIVATE_KEY` (see
 ## 10. Set up the relay service of the Remote Control Program
 
 The browser runtime of the
-[Remote Control Program](./remote-control-program/README.md) uploads its
+[Remote Control Program](../architecture/remote-control-program/README.md) uploads its
 data to the relay service. Without a relay service, the browser runtime
 works only on the machine. The preview deployments have no relay service.
 
@@ -188,7 +188,7 @@ works only on the machine. The preview deployments have no relay service.
    the proxy must limit the open connections and the new connections for
    each address.
 3. Set the environment variables of the container.
-   [env.ts](../pnpm-monorepo/apps/relay/src/env.ts) describes each variable
+   [env.ts](../../pnpm-monorepo/apps/relay/src/env.ts) describes each variable
    and its default. In production:
    - `DATABASE_URL`: the database of the app. Apply each migration before
      you deploy an image that needs it.
@@ -205,7 +205,7 @@ works only on the machine. The preview deployments have no relay service.
      that the Soketi accepts. Set the limit explicitly on the Soketi too,
      with the same value, so that a different default of a new Soketi
      version does not change it. For the Soketi 1.x version of
-     [compose.yml](../compose.yml), the variable is
+     [compose.yml](../../compose.yml), the variable is
      `SOKETI_EVENT_MAX_SIZE_IN_KB` (default: 100). A value
      `max_event_payload_in_kb` of the app in the app store of the Soketi
      (for example a database) has priority over this variable.
@@ -214,7 +214,7 @@ works only on the machine. The preview deployments have no relay service.
    - `OTEL_EXPORTER_OTLP_ENDPOINT`: the OTLP endpoint for the metrics and
      the spans of the relay service. The logs go to the output of the
      container. Set up the alerts in Grafana (see
-     [Operations and tests](./remote-control-program/README.md#operations-and-tests)).
+     [Operations and tests](../architecture/remote-control-program/README.md#operations-and-tests)).
 4. Make sure that `/health` answers, and that the relay service closes a
    WebSocket connection without a valid token.
 5. Set `RELAY_URL` (for example `wss://sam-relay.example.com`) in the

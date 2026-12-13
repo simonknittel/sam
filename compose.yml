@@ -4,13 +4,13 @@
 
 # The largest event that Soketi accepts, in kilobytes, for the soketi service
 # and the relay service (see
-# docs/setup-test-and-production.md#10-set-up-the-relay-service-of-the-remote-control-program)
+# docs/development/setup-test-and-production.md#10-set-up-the-relay-service-of-the-remote-control-program)
 x-soketi-maximum-event-payload-kilobytes: &soketi-maximum-event-payload-kilobytes "100"
 
 services:
 
   # PostgreSQL with TimescaleDB, like the servers (see
-  # docs/setup-local-machine.md). The Playwright stack and the integration
+  # docs/development/setup-local-machine.md). The Playwright stack and the integration
   # tests of the application package use the same image and options.
   # Do not use a version below PostgreSQL 18.7: 18.6 refuses column options
   # that 18.7 writes.
@@ -36,7 +36,7 @@ services:
     ports:
       - ${SAM_PSQL_PORT:-5432}:5432
     # Init scripts run only for a new, empty data folder. For the volume, see
-    # the database section of docs/setup-local-machine.md.
+    # the database section of docs/development/setup-local-machine.md.
     configs:
       - source: psql-create-unleash-db
         target: /docker-entrypoint-initdb.d/create-unleash-db.sql
@@ -70,7 +70,7 @@ services:
       - ${SAM_SOKETI_METRICS_PORT:-9601}:9601
 
   # Local S3-compatible object storage for uploads (see
-  # docs/setup-local-machine.md for the app-side environment variables). The
+  # docs/development/setup-local-machine.md for the app-side environment variables). The
   # app and uploaded-file URLs both use the S3 port. Reads are anonymous so
   # uploaded files can be displayed without signed URLs, mirroring the public
   # bucket used in deployments.
@@ -115,7 +115,7 @@ services:
       aws --endpoint-url http://rustfs:9000 s3api put-bucket-policy --bucket uploads --policy file:///bootstrap/policy.json
       && aws --endpoint-url http://rustfs:9000 s3api put-bucket-cors --bucket uploads --cors-configuration file:///bootstrap/cors.json"
 
-  # Local feature flag server (see docs/setup-local-machine.md for the
+  # Local feature flag server (see docs/development/setup-local-machine.md for the
   # app-side environment variables). Admin UI: http://localhost:4242 with
   # the default credentials admin / unleash4all. Flags live in the extra
   # `unleash` database of the psql service (see the psql-create-unleash-db
@@ -163,7 +163,7 @@ services:
         target: /bootstrap/create-flags.mjs
     entrypoint: ["node", "/bootstrap/create-flags.mjs"]
 
-  # Wiki realtime collaboration backend (see docs/setup-local-machine.md for
+  # Wiki realtime collaboration backend (see docs/development/setup-local-machine.md for
   # the app-side environment variables). Rebuild after changing
   # pnpm-monorepo/apps/collab: `docker compose build sam-collab`
   sam-collab:
@@ -180,7 +180,7 @@ services:
       - ${SAM_COLLAB_PORT:-5210}:5210
 
   # Relay service of the Remote Control Program (see
-  # docs/setup-local-machine.md for the app-side environment variables).
+  # docs/development/setup-local-machine.md for the app-side environment variables).
   # Rebuild after a change of pnpm-monorepo/apps/relay or of its workspace
   # packages: `docker compose up -d --build sam-relay`. The run-app skill
   # (up.sh) starts it after the migrations.
@@ -205,7 +205,7 @@ services:
       APP_BASE_URL: ${SAM_APP_BASE_URL:-http://localhost:3000}
       APP_ORIGIN: ${SAM_APP_ORIGIN:-http://localhost:3000}
       # The key set inline, not from the URL of the app (see
-      # docs/setup-local-machine.md#remote-control-program-relay-service)
+      # docs/development/setup-local-machine.md#remote-control-program-relay-service)
       APP_JWKS_BASE64: ${SAM_APP_JWK_SET_VALUE:-eyJrZXlzIjpbXX0=}
       # The default app of the soketi service
       PUSHER_CHANNELS_APP_ID: app-id
@@ -221,7 +221,7 @@ services:
       - ${SAM_RELAY_PORT:-5220}:5220
 
   # Headless OpenTelemetry collector for local tracing work (see
-  # docs/setup-local-machine.md). Without the OTEL_* variables of the app and
+  # docs/development/setup-local-machine.md). Without the OTEL_* variables of the app and
   # of the relay service, it receives nothing and idles.
   otel-collector:
     image: otel/opentelemetry-collector-contrib:0.165.0@sha256:e40d61f10c9a617cca1ffd1be4d7e2b3a4b0f0001798ff07e58cabe82e618cea
@@ -239,7 +239,7 @@ services:
       - ${SAM_OTEL_COLLECTOR_PORT:-4318}:4318
 
   # Grafana that shows the statistics dashboard on /app/statistics (see
-  # docs/setup-local-machine.md). It has the settings of a production
+  # docs/development/setup-local-machine.md). It has the settings of a production
   # Grafana: only a valid embed token of the app opens it, with the role
   # Viewer. Grafana reads a changed dashboard file in some seconds. After a
   # change of a different file under grafana/, do
@@ -319,7 +319,7 @@ services:
       - --command=ALTER ROLE sam_statistics_grafana PASSWORD 'sam-statistics-local-insecure'
 
 volumes:
-  # Holds the received telemetry (see docs/setup-local-machine.md).
+  # Holds the received telemetry (see docs/development/setup-local-machine.md).
   otel-collector-output:
 
 configs:

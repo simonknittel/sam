@@ -10,7 +10,7 @@ import { isMcpServerDisabled } from "./isMcpServerDisabled";
 /**
  * The kill switch of each resource: `DisableMcpServer` for the MCP server,
  * `DisableRemoteControlProgram` for the Remote Control Program (see
- * docs/mcp-server.md)
+ * docs/architecture/mcp-server.md)
  */
 export const isOAuthResourceTurnedOff = (resource: OAuthResource) => {
   switch (resource) {

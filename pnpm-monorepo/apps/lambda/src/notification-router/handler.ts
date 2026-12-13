@@ -214,7 +214,7 @@ const MAXIMUM_EVENT_ITEM_COUNT = 10_000;
 
 /**
  * The contract of `Notification` of the application package. The app and this
- * function deploy independently (see docs/releasing.md), thus a field that one
+ * function deploy independently (see docs/development/releasing.md), thus a field that one
  * side adds must be optional here.
  */
 export const bodySchema = z.discriminatedUnion("type", [

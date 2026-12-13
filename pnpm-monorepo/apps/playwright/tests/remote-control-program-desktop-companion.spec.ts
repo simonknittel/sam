@@ -42,7 +42,7 @@ import {
 /**
  * The desktop companion in SAM: its OAuth login up to a connection token,
  * and its sub-tab in the sharing popover (see "Desktop companion" of
- * docs/remote-control-program/README.md). The program itself is not a part
+ * docs/architecture/remote-control-program/README.md). The program itself is not a part
  * of this repository: the tests do its requests.
  */
 

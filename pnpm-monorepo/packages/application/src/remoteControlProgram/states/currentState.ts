@@ -40,7 +40,7 @@ export interface CurrentStateFilter {
  *
  * Only the gRPC connector supplies states, thus the read ignores the priority
  * of the connectors (see "Capabilities" of
- * `docs/remote-control-program/README.md`). A second connector of a state
+ * `docs/architecture/remote-control-program/README.md`). A second connector of a state
  * needs the priority in the query, before the time of the observation.
  */
 export const findNewestCurrentStates = (

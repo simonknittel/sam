@@ -118,7 +118,7 @@ Endpoints:
 
 | Variable                                   | Effect                                                                                                                                                                                                |
 | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `EMBED_JWT_PRIVATE_KEY`                    | Necessary for the tokens. Without it, the consent page refuses the access and the token endpoint answers `503`. See [Set up the local machine](./setup-local-machine.md#embedded-app-authentication). |
+| `EMBED_JWT_PRIVATE_KEY`                    | Necessary for the tokens. Without it, the consent page refuses the access and the token endpoint answers `503`. See [Set up the local machine](../development/setup-local-machine.md#embedded-app-authentication). |
 | `NEXT_PUBLIC_BASE_URL`                     | The issuer of the tokens. The URLs of the resources and the client id of the desktop companion start with this URL. Each environment is its own issuer.                                               |
 | `OAUTH_ALLOW_INSECURE_LOOPBACK_CLIENT_IDS` | `1` permits client ids with plain HTTP on a loopback host. Only the Playwright stack sets it. Never set it in a deployment: it weakens the SSRF protection of the document fetch.                     |
 
@@ -201,4 +201,4 @@ Thus the app also serves the skills and the MCP server as files.
 
 The code of the MCP server and of the OAuth server is in the packages
 `application` and `mcp` and in the adapter modules of the Next.js app. See
-[Architecture](./architecture.md).
+[Architecture](./README.md).

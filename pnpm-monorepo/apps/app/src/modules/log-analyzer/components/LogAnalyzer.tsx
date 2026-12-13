@@ -17,7 +17,7 @@ interface Props {
 
 /**
  * The control UI of the feed `log_entries` (see "Log Analyzer" of
- * `docs/remote-control-program/README.md`). The browser runtime reads the
+ * `docs/architecture/remote-control-program/README.md`). The browser runtime reads the
  * log folder, and the sharing popover holds the settings of the sharing.
  */
 export const LogAnalyzer = ({ className }: Props) => {

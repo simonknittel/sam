@@ -36,7 +36,7 @@ export const SESSION_EXPIRED_TEXT =
 
 /**
  * The two kinds of grants (see "Remote access layer" of
- * `docs/remote-control-program/README.md`). Admin mode does not replace a
+ * `docs/architecture/remote-control-program/README.md`). Admin mode does not replace a
  * grant.
  */
 export const GRANT_KINDS_TEXT = `Deine Daten der letzten ${LIVE_WINDOW_HOURS} Stunden sieht nur, wem du eine Live-Freigabe gibst. Ältere Daten sieht nur, wem du eine Verlaufsfreigabe gibst. Ohne Freigabe siehst nur du deine Daten.`;

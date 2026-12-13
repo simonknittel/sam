@@ -42,7 +42,7 @@ The app is a Next.js app at `pnpm-monorepo/apps/app` (package
 (the relay service of the Remote Control Program), `rustfs`
 (S3-compatible upload storage), `unleash` (feature flags),
 `otel-collector` (headless OpenTelemetry sink, see
-`docs/setup-local-machine.md`) and `grafana` (the dashboard of the statistics
+`docs/development/setup-local-machine.md`) and `grafana` (the dashboard of the statistics
 page). The one-shot
 `rustfs-bootstrap` and `unleash-bootstrap` services create the bucket —
 together with the anonymous-read policy and the CORS rules — and the flags of
@@ -58,7 +58,7 @@ that you want to address.
 Each stack keeps its database in the anonymous volume of its own `psql`
 container. A new worktree stack starts with an EMPTY database. A `down` or
 an `rm` of the `psql` container of the main checkout destroys the only copy
-of the dev data. The database section of `docs/setup-local-machine.md` has
+of the dev data. The database section of `docs/development/setup-local-machine.md` has
 the details. In the main checkout, the script starts the containers with
 `docker start`. When the image of `sam-psql-1` is not the `psql` image of
 `compose.yml`, the script first makes the container again. In each
@@ -138,7 +138,7 @@ Admin pages also require the cookie `enable_admin=1`.
 ## Personal data
 
 The database of the main checkout can be a mirror of production (see
-`docs/mirror-database.md`), and the seed copies it into each new stack,
+`docs/development/mirror-database.md`), and the seed copies it into each new stack,
 without the rows of the hypertables. The
 mirror has no tokens and no email addresses, but it has the citizens, their
 notes and their Discord IDs. Do not print rows of these databases into the
@@ -218,7 +218,7 @@ the issuer (`SAM_APP_BASE_URL`) and the origin of the dev server
 (`SAM_APP_ORIGIN`). Do not print these lines. The root `.env` keeps
 its other lines, for example `SAM_GRAFANA_ADMIN_PASSWORD` of the editor
 mode. Without `EMBED_JWT_PRIVATE_KEY`, the statistics page shows a note.
-See `docs/setup-local-machine.md` for the details and for a change of the
+See `docs/development/setup-local-machine.md` for the details and for a change of the
 dashboard.
 
 The issuer is the `NEXT_PUBLIC_BASE_URL` of the app, which is not set
@@ -234,7 +234,7 @@ image comes from this checkout) and `--no-deps`, and appends
 `RELAY_URL="ws://localhost:<port of the slot>"` to the app `.env` if it is
 missing. The relay service verifies the tokens of the app with the
 `SAM_APP_*` values of the root `.env` (see above, and
-`docs/setup-local-machine.md` for the key). When `/health` does not answer,
+`docs/development/setup-local-machine.md` for the key). When `/health` does not answer,
 the script prints a `WARNING` with a log path and continues: the app works
 without the relay service. Logs: `docker compose logs sam-relay`. After a
 change of `pnpm-monorepo/apps/relay` or of its packages, run the script
@@ -279,7 +279,7 @@ rebuildable, but tell the user.
 ## Troubleshooting
 
 - **`pnpm: command not found`** — pnpm is not installed (see the
-  requirements in `docs/setup-local-machine.md`).
+  requirements in `docs/development/setup-local-machine.md`).
 - **`lsof` crashes on this machine** — use `ss -ltn` to examine ports.
 - **Hundreds of incorrect type errors** — the postinstall steps (Prisma
   client generation, `next typegen`) never ran; `pnpm install` in

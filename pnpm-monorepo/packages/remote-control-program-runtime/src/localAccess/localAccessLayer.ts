@@ -82,7 +82,7 @@ const isInRange = (time: number, range: OlderEntriesTimeRange) =>
 
 /**
  * The local access layer of the browser runtime (see "Local access layer" of
- * `docs/remote-control-program/README.md`): the rules of `log_entries` for
+ * `docs/architecture/remote-control-program/README.md`): the rules of `log_entries` for
  * each log entry type, and the rule for the automatic upload (decision 27).
  *
  * All is off by default. A log entry goes up automatically only when:

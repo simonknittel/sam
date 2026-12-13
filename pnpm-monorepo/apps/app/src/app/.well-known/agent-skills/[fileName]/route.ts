@@ -2,7 +2,7 @@ import { getSkillArchiveFileName } from "@/modules/mcp-settings/utils/agentFileU
 import { archiveResponse } from "@/modules/mcp-settings/utils/archiveResponse";
 import { createSkillArchive, listSkillNames } from "@sam-monorepo/mcp";
 
-/** Public and static, see `docs/mcp-server.md#files-for-ai-agents` */
+/** Public and static, see `docs/architecture/mcp-server.md#files-for-ai-agents` */
 export const dynamic = "force-static";
 export const dynamicParams = false;
 

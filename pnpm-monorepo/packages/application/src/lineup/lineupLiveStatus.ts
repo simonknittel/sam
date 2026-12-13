@@ -14,7 +14,7 @@ import {
 /**
  * The use case of the lineup status, a consumer of the states of the Remote
  * Control Program (see "Lineup status" of
- * `docs/remote-control-program/README.md`). The lineup status has no
+ * `docs/architecture/remote-control-program/README.md`). The lineup status has no
  * permission of its own: the use cases of the Remote Control Program apply
  * its switch, its permission and the grants. The lineup status reads only
  * its own capabilities.

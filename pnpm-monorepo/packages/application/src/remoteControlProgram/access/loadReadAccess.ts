@@ -31,7 +31,7 @@ import {
 
 /**
  * The loaders of the effective access (see "Effective access" of
- * `docs/remote-control-program/README.md`). They read the Unleash flag, the
+ * `docs/architecture/remote-control-program/README.md`). They read the Unleash flag, the
  * viewers and the grants, and apply `getEffectiveReadAccess()` of the domain.
  * They keep no cache: each read and each lookup of the viewers loads the
  * grants again, thus a revocation or the end of a grant stops the data

@@ -85,7 +85,7 @@ const getFolderNote = ({
 /**
  * Tells why the own entries are missing. The Log Analyzer has no own UI for
  * the folder: it opens the sharing popover (see "Sharing popover" of
- * `docs/remote-control-program/README.md`). While a desktop companion of the
+ * `docs/architecture/remote-control-program/README.md`). While a desktop companion of the
  * user uploads `log_entries`, the own entries come through the relay: then it
  * shows nothing.
  */

@@ -7,7 +7,7 @@ import type {
 
 /**
  * A maximum of one publication to each viewer in this interval (see
- * "Channels" of `docs/remote-control-program/README.md`)
+ * "Channels" of `docs/architecture/remote-control-program/README.md`)
  */
 export const PUBLICATION_INTERVAL_MILLISECONDS = 2_000;
 
@@ -32,7 +32,7 @@ export interface DeliveryOptions {
   /**
    * The size limit of the realtime server for the data of one event, in
    * bytes (see `PUSHER_CHANNELS_MAXIMUM_EVENT_PAYLOAD_KILOBYTES` and
-   * docs/setup-test-and-production.md#10-set-up-the-relay-service-of-the-remote-control-program)
+   * docs/development/setup-test-and-production.md#10-set-up-the-relay-service-of-the-remote-control-program)
    */
   readonly maximumEventPayloadBytes: number;
   /** For the tests. The default is the use case `findWatchingViewers`. */

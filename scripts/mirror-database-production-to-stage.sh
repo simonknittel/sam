@@ -1,7 +1,7 @@
 #!/bin/sh
 
 # Usage: `./scripts/mirror-database-production-to-stage.sh "postgresql://<user>:<pass>@<host>:5432/production" "postgresql://<user>:<pass>@<host>:5432/stage"`
-# # See `docs/mirror-database.md` for more information
+# # See `docs/development/mirror-database.md` for more information
 
 # Exit immediately if a command exits with a non-zero status.
 set -e
@@ -30,7 +30,7 @@ fi
 # hypertables. drop-database-objects.sql drops the objects of the stage
 # database before the restore. The schema public and the extensions stay.
 # The statements of print-hypertable-statements.sql make the hypertables
-# again. See docs/mirror-database.md.
+# again. See docs/development/mirror-database.md.
 docker container run -it --rm --env SOURCE_CONNECTION_STRING --env TARGET_CONNECTION_STRING \
 	--volume "$SCRIPT_DIRECTORY:/scripts:ro" \
 	"timescale/timescaledb:2.32.1-pg18@sha256:70e6526ad8e31e3f4833f2c5863b50b92d7a6bee4d432ad1f660e2c6dd956d94" bash -c '

@@ -3,7 +3,7 @@
 /// columns: an opt-out only stops new uploads.
 /// The only exception is the one-time migration `log_analyzer_entry_ip_marker`,
 /// which replaced the IP addresses (decision 22 of
-/// `docs/remote-control-program/README.md`).
+/// `docs/architecture/remote-control-program/README.md`).
 ///
 /// The capture groups and the rendered message are not stored. Every viewer
 /// runs the type's regex on `rawLine` again, so a change of the presentation
@@ -40,7 +40,7 @@ model LogAnalyzerEntry {
   createdAt  DateTime @default(now()) @db.Timestamptz(3)
 
   /// The first column of the context of the entry (principle 13 of
-  /// `docs/remote-control-program/README.md`): the id of the runtime that
+  /// `docs/architecture/remote-control-program/README.md`): the id of the runtime that
   /// uploaded the entry, the `runtimeId` of a `RemoteControlProgramRuntime`
   /// of `createdById`. No foreign key, because the entries are immutable and
   /// stay when the row of the runtime goes. The relay sets all columns of the

@@ -1,30 +1,32 @@
 # Contributing
 
+The guides for the work on the repository are in [docs/development](./docs/development/README.md). The architecture and the systems are in [docs/architecture](./docs/architecture/README.md).
+
 ## Local development setup
 
-See [Set up the local machine](./docs/setup-local-machine.md)
+See [Set up the local machine](./docs/development/setup-local-machine.md)
 
 ## Production setup
 
-See [Set up test and production](./docs/setup-test-and-production.md)
+See [Set up test and production](./docs/development/setup-test-and-production.md)
 
 ## Releases
 
-See [Releases](./docs/releasing.md)
+See [Releases](./docs/development/releasing.md)
 
 ## Permissions
 
-See [Permissions](./docs/permissions.md)
+See [Permissions](./docs/architecture/permissions.md)
 
 ## Dependency updates
 
-See [Dependency updates](./docs/dependency-updates.md)
+See [Dependency updates](./docs/development/dependency-updates.md)
 
 ## Embedded app authentication
 
 The contract for external apps embedded under `/app/external/…`. Give it to
 the teams that implement the verification on their side: see
-[Embedded App Authentication](./docs/embedded-app-authentication.md)
+[Embedded App Authentication](./docs/architecture/embedded-app-authentication.md)
 
 ## Run the tests
 
@@ -61,9 +63,9 @@ Commit messages must follow [Conventional Commits](https://www.conventionalcommi
 - **Playwright tests**: the full end-to-end suite against a self-contained stack. Runs on changes to the app, the collab server, the workspace packages or the workspace plumbing.
 - **Validate commit messages**: enforces Conventional Commits on pull request commits (currently disabled)
 - **CodeQL**: static security analysis
-- **Build collab server**: builds and pushes the collab server image on pushes to `main` (see [docs/releasing.md](./docs/releasing.md))
-- **terraform validate / plan / apply**: infrastructure changes (see [docs/setup-test-and-production.md](./docs/setup-test-and-production.md))
+- **Build collab server**: builds and pushes the collab server image on pushes to `main` (see [docs/development/releasing.md](./docs/development/releasing.md))
+- **terraform validate / plan / apply**: infrastructure changes (see [docs/development/setup-test-and-production.md](./docs/development/setup-test-and-production.md))
 - **Renovate**: automated dependency updates
-- **Release**, **Deploy Lambda functions**: production deployments (see [docs/releasing.md](./docs/releasing.md))
-- **Production database migrations**: applies the migrations of the selected branch to the production database; started manually (see [docs/changing-database-schema.md](./docs/changing-database-schema.md))
+- **Release**, **Deploy Lambda functions**: production deployments (see [docs/development/releasing.md](./docs/development/releasing.md))
+- **Production database migrations**: applies the migrations of the selected branch to the production database; started manually (see [docs/development/changing-database-schema.md](./docs/development/changing-database-schema.md))
 - **Build Lambda functions**, **Send release event**: reusable helper workflows; Deploy Lambda functions and Release call them

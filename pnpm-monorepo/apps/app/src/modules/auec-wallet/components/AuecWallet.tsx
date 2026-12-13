@@ -12,7 +12,7 @@ const NO_PATCHES: readonly never[] = [];
 
 /**
  * The consumer app of the state `wallet_balance` (see "aUEC Wallet" of
- * `docs/remote-control-program/README.md`). It loads the citizens first.
+ * `docs/architecture/remote-control-program/README.md`). It loads the citizens first.
  * "Aktueller Patch" also waits for the patches, because they give its range.
  */
 export const AuecWallet = () => {

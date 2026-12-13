@@ -1,6 +1,6 @@
 # Shared definitions of the Remote Control Program
 
-The export of the shared definitions for the desktop companion (decisions 5 and 32 of the [concept](https://github.com/simonknittel/sam/blob/main/docs/remote-control-program/README.md#decisions)). The TypeScript code of SAM is the source. Do not change the files of this folder by hand, except this README.
+The export of the shared definitions for the desktop companion (decisions 5 and 32 of the [concept](https://github.com/simonknittel/sam/blob/main/docs/architecture/remote-control-program/README.md#decisions)). The TypeScript code of SAM is the source. Do not change the files of this folder by hand, except this README.
 
 Tests make sure that the files are current: they fail when a file is different from a new export. To write the files, run `pnpm run export:shared-definitions` in `pnpm-monorepo` of SAM.
 
@@ -32,7 +32,7 @@ A read in parts gives the same values when it keeps the values of the lines that
 
 In `announce`, `capability_rules` has the switches of the capabilities that a connector announces (`log_entries`). The gRPC connector announces no capabilities: its one switch is in `connector_rules`, and applies to all capabilities of the connector in `catalog.json`.
 
-The gRPC connector sends the frames of `TelemetryStream` with `grpc_frames` (see [The gRPC connector](https://github.com/simonknittel/sam/blob/main/docs/remote-control-program/README.md#the-grpc-connector)). The limits of `grpc_frames` are the keys of the gRPC connector in `catalog.json`:
+The gRPC connector sends the frames of `TelemetryStream` with `grpc_frames` (see [The gRPC connector](https://github.com/simonknittel/sam/blob/main/docs/architecture/remote-control-program/README.md#the-grpc-connector)). The limits of `grpc_frames` are the keys of the gRPC connector in `catalog.json`:
 
 - `minimum_upload_interval_milliseconds`: the minimum time between two batches.
 - `maximum_frames_per_batch`: the maximum of frames in one batch.

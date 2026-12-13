@@ -12,7 +12,7 @@ const CACHE_MAX_AGE_IN_SECONDS = 5 * 60;
 
 /**
  * The MCP access tokens use the same key as the embeds (see
- * docs/embedded-app-authentication.md). Public by design: the key set holds
+ * docs/architecture/embedded-app-authentication.md). Public by design: the key set holds
  * only public keys.
  */
 export const GET = async () => {

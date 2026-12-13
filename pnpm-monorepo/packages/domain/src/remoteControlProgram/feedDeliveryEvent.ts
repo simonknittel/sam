@@ -5,7 +5,7 @@ import { gameBuildSchema, gameEnvironmentSchema } from "./logFileHeader.js";
 
 /**
  * The realtime event with the new entries of a feed for one viewer (see
- * "Delivery to the consumers" of `docs/remote-control-program/README.md`).
+ * "Delivery to the consumers" of `docs/architecture/remote-control-program/README.md`).
  * The relay service sends it to the private Remote Control Program channel
  * of the viewer (`getRemoteControlProgramChannelName()`). The consumer client
  * of the app parses it with `feedDeliveryEventPayloadSchema`.
@@ -18,7 +18,7 @@ export const FEED_DELIVERY_EVENT_NAME = "remote_control_program_feed_entries";
 /**
  * The upper limit of the entries in one event. Usually the size limit of the
  * realtime server for one event (see
- * `docs/setup-test-and-production.md#10-set-up-the-relay-service-of-the-remote-control-program`)
+ * `docs/development/setup-test-and-production.md#10-set-up-the-relay-service-of-the-remote-control-program`)
  * gives fewer entries: one entry of `log_entries` is at least approximately
  * 330 bytes of JSON. The relay service also splits by this number, thus a
  * higher size limit of the realtime server does not make an event that the

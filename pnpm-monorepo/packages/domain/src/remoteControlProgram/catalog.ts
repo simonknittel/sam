@@ -8,7 +8,7 @@ import {
  * The catalog of the Remote Control Program: the Unleash flag, the
  * capabilities, the connectors, the runtime kinds and the limits of the relay.
  * The runtimes, the relay service and the consumers share it (see
- * `docs/remote-control-program/README.md#capabilities`).
+ * `docs/architecture/remote-control-program/README.md#capabilities`).
  *
  * A released version of a capability does not change (principle 10). To
  * change a capability, add a new version.

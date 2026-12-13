@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { expect, test } from "vitest";
 
 /**
- * The relay service is a host (see `docs/architecture.md`): it calls the use
+ * The relay service is a host (see `docs/architecture/README.md`): it calls the use
  * cases of `@sam-monorepo/application` and composes the ports of
  * `@sam-monorepo/infrastructure`. Only its composition root uses the Prisma
  * client. This is different from the collab server, which uses Prisma

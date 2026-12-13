@@ -20,7 +20,7 @@ import {
 
 /**
  * The protocol between a runtime and the relay service over one WebSocket
- * connection (see `docs/remote-control-program/README.md#protocol`). Each
+ * connection (see `docs/architecture/remote-control-program/README.md#protocol`). Each
  * message is one JSON object in a text frame. The desktop companion (Rust)
  * gets its types from the JSON Schema of these schemas (decision 5).
  *

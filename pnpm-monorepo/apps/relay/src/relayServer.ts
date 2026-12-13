@@ -37,7 +37,7 @@ const MAXIMUM_LOGGED_ORIGIN_LENGTH = 256;
  * message of up to `RELAY_LIMITS.maximumMessageBytes`, thus the sockets
  * without a valid `hello` hold a maximum of 100 MB. The relay service does
  * not limit the connections for each address: the proxy does it (see
- * docs/setup-test-and-production.md#10-set-up-the-relay-service-of-the-remote-control-program).
+ * docs/development/setup-test-and-production.md#10-set-up-the-relay-service-of-the-remote-control-program).
  */
 const DEFAULT_MAXIMUM_UNAUTHENTICATED_SOCKETS = 200;
 

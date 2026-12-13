@@ -164,7 +164,7 @@ const toRefusal = (
  *
  * The time of the arrival (`createdAt`) is `context.now()`, the time of the
  * relay. A time of the observation after it becomes the time of the arrival
- * (see "Time" of `docs/remote-control-program/README.md`). The hash of an
+ * (see "Time" of `docs/architecture/remote-control-program/README.md`). The hash of an
  * entry is its unique key for the owner: a second copy of an entry makes no
  * new row (the unique index of the owner and the hash).
  *

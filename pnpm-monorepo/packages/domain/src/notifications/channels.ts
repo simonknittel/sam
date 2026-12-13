@@ -9,7 +9,7 @@ export const getCitizenChannelName = (citizenId: string) =>
  * `FEED_DELIVERY_EVENT_NAME`). It is separate from the channel of the
  * notifications, because an admin who assumes a user sees the notifications
  * of the user, but not the data of the Remote Control Program (decision 4 of
- * `docs/remote-control-program/README.md`).
+ * `docs/architecture/remote-control-program/README.md`).
  */
 export const REMOTE_CONTROL_PROGRAM_CHANNEL_PREFIX =
   "private-remote-control-program-";

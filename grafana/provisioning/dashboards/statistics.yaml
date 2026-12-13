@@ -5,7 +5,7 @@ providers:
     type: file
     disableDeletion: true
     # A change goes into grafana/dashboards/statistics.json, not into the
-    # database of Grafana (see docs/setup-local-machine.md)
+    # database of Grafana (see docs/development/setup-local-machine.md)
     allowUiUpdates: false
     options:
       path: /etc/grafana/dashboards

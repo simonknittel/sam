@@ -1,6 +1,6 @@
 # Shared test data of the Remote Control Program
 
-The implementations of the log file connector (TypeScript and Rust), the gRPC connector (Rust), the mappings of the gRPC frames (TypeScript), the protocol and the relay use this data. The repository of the desktop companion gets a copy (decision 32 of the concept). They must give the same results (principle 11 and decision 22 of the [concept](https://github.com/simonknittel/sam/blob/main/docs/remote-control-program/README.md)). The format is neutral: plain log files and JSON with snake_case keys.
+The implementations of the log file connector (TypeScript and Rust), the gRPC connector (Rust), the mappings of the gRPC frames (TypeScript), the protocol and the relay use this data. The repository of the desktop companion gets a copy (decision 32 of the concept). They must give the same results (principle 11 and decision 22 of the [concept](https://github.com/simonknittel/sam/blob/main/docs/architecture/remote-control-program/README.md)). The format is neutral: plain log files and JSON with snake_case keys.
 
 The expected values are immutable data, like the patterns of the Log Analyzer. Do not change an expected value to make a test pass. A different result needs a new version of the rule (see `pnpm-monorepo/packages/domain/src/remoteControlProgram/ipAddressMarker.ts`). You can add files and cases. Check a new expected value with a second implementation or by hand.
 
@@ -13,7 +13,7 @@ Tests that use this data:
 
 ## `grpc-frames/`
 
-`cases.json` contains frames of `TelemetryStream` of the gRPC interface of the game client, recorded on LIVE 4.10.3 (build 13220821) on 2026-11-29 (see [The gRPC interface of the game client](https://github.com/simonknittel/sam/blob/main/docs/remote-control-program/grpc-interface.md)):
+`cases.json` contains frames of `TelemetryStream` of the gRPC interface of the game client, recorded on LIVE 4.10.3 (build 13220821) on 2026-11-29 (see [The gRPC interface of the game client](https://github.com/simonknittel/sam/blob/main/docs/architecture/remote-control-program/grpc-interface.md)):
 
 - `game_version`: the game version of the recordings (`Version` of `build_manifest.id`).
 - `mapping_version`: the version of the mapping of the frames that gives the expected values (see `grpcFrameMappings.ts` in `pnpm-monorepo/packages/domain/src/remoteControlProgram/`). The relay selects it with the game version.
@@ -53,7 +53,7 @@ A program reads the IP rule from `ip-address-rule.json` of the [export of the sh
 
 ## `protocol-messages/`
 
-`cases.json` contains `cases`: messages of the [protocol](https://github.com/simonknittel/sam/blob/main/docs/remote-control-program/README.md#protocol) between a runtime and the relay service. Each case has:
+`cases.json` contains `cases`: messages of the [protocol](https://github.com/simonknittel/sam/blob/main/docs/architecture/remote-control-program/README.md#protocol) between a runtime and the relay service. Each case has:
 
 - `description`
 - `direction`: `up` (from the runtime to the relay service) or `down` (from the relay service to the runtime).
@@ -62,7 +62,7 @@ A program reads the IP rule from `ip-address-rule.json` of the [export of the sh
 
 ## `connection-token-answers/`
 
-`cases.json` contains `cases`: answers with the status 200 of the route of the connection tokens (`POST /api/remote-control-program/connection-token`, see [Connection and tokens](https://github.com/simonknittel/sam/blob/main/docs/remote-control-program/README.md#connection-and-tokens)). Each case has `description` and `answer`. Each answer has these fields and no other field:
+`cases.json` contains `cases`: answers with the status 200 of the route of the connection tokens (`POST /api/remote-control-program/connection-token`, see [Connection and tokens](https://github.com/simonknittel/sam/blob/main/docs/architecture/remote-control-program/README.md#connection-and-tokens)). Each case has `description` and `answer`. Each answer has these fields and no other field:
 
 - `token`: the connection token for the `hello` and the `token_renewal`. The runtime sends it without a change. The tokens of the cases have no valid signature.
 - `relay_url`: the WebSocket URL of the relay service (`ws` or `wss`, at most 2,048 characters), or null when the app has no relay service.

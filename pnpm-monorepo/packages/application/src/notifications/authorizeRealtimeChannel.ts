@@ -52,7 +52,7 @@ const requireVisibleEvent = async (
 /**
  * An admin who assumes the citizen can subscribe to the notifications of the
  * citizen, but not to the channel of the Remote Control Program (decision 4
- * of `docs/remote-control-program/README.md`).
+ * of `docs/architecture/remote-control-program/README.md`).
  */
 export const authorizeRealtimeChannel = async (
   context: ApplicationContext,

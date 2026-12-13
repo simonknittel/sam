@@ -30,7 +30,7 @@ import {
  * Mapping version 1: the frames of `TelemetryStream` of LIVE 4.10.3 (build
  * 13220821, game version `4.10.201.48085`) to `player_status` version 1 and
  * `wallet_balance` version 1. The source is the field map of
- * `docs/remote-control-program/grpc-interface.md`, from the recordings of
+ * `docs/architecture/remote-control-program/grpc-interface.md`, from the recordings of
  * 2026-11-29. The shared test data of the gRPC frames
  * (`remote-control-program-fixtures/grpc-frames/`) contains the expected
  * values.

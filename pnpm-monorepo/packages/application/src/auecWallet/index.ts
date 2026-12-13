@@ -3,7 +3,7 @@
  * Remote Control Program. It has no permission of its own: the use cases of
  * the Remote Control Program apply its switch, its permission and the
  * grants. The wallet derives the points, the sums and the comparisons from
- * the raw rows (principle 15 of `docs/remote-control-program/README.md`).
+ * the raw rows (principle 15 of `docs/architecture/remote-control-program/README.md`).
  */
 export {
   listAuecWalletGameEnvironments,

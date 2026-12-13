@@ -33,7 +33,7 @@ interface Props {
 
 /**
  * The rules of the sharing are the rules of the Remote Control Program (see
- * "aUEC Wallet" of `docs/remote-control-program/README.md`)
+ * "aUEC Wallet" of `docs/architecture/remote-control-program/README.md`)
  */
 export const AuecWalletGuide = ({ className }: Props) => {
   return (

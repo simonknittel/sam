@@ -103,7 +103,7 @@
       "minimumReleaseAge": "730 days"
     },
     {
-      "description": "One pull request for a major update of Node.js, without the wait of the rule above. Renovate offers a major version of node, dhi.io/node and @types/node only after the start of its long-term support (node versioning, through workarounds:nodeDockerVersioning and workarounds:typesNodeVersioning for the last two). AWS Lambda and Vercel get the new version some weeks later, and the rollout has an order (see docs/releasing.md). Thus the pull request waits for an approval on the Dependency Dashboard.",
+      "description": "One pull request for a major update of Node.js, without the wait of the rule above. Renovate offers a major version of node, dhi.io/node and @types/node only after the start of its long-term support (node versioning, through workarounds:nodeDockerVersioning and workarounds:typesNodeVersioning for the last two). AWS Lambda and Vercel get the new version some weeks later, and the rollout has an order (see docs/development/releasing.md). Thus the pull request waits for an approval on the Dependency Dashboard.",
       "matchDepNames": [
         "node",
         "dhi.io/node",
@@ -116,7 +116,7 @@
       "minimumReleaseAge": "7 days",
       "dependencyDashboardApproval": true,
       "prBodyNotes": [
-        "Follow the [procedure for a major update of Node.js](https://github.com/simonknittel/sam/blob/main/docs/releasing.md#nodejs-major-update): the Terraform apply comes before the release."
+        "Follow the [procedure for a major update of Node.js](https://github.com/simonknittel/sam/blob/main/docs/development/releasing.md#nodejs-major-update): the Terraform apply comes before the release."
       ]
     }
   ],

@@ -35,7 +35,7 @@ export type AuthenticatedEmbedUrl =
  * this function and shows a note instead.
  *
  * The token does not show the admin bypass of `authorize()` (see
- * docs/embedded-app-authentication.md).
+ * docs/architecture/embedded-app-authentication.md).
  */
 export const authenticateEmbedUrl = withTrace(
   "authenticateEmbedUrl",

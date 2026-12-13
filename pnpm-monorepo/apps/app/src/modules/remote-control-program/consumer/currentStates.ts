@@ -47,7 +47,7 @@ const isInScope = (
 
 /**
  * The time of the arrival at the relay. The stale time uses the time of the
- * relay (see "Time" of `docs/remote-control-program/README.md`), thus a
+ * relay (see "Time" of `docs/architecture/remote-control-program/README.md`), thus a
  * wrong clock on the machine of the owner does not make a value stale.
  */
 const getArrivalTime = (state: CurrentState) =>

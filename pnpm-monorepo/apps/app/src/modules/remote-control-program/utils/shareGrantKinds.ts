@@ -2,7 +2,7 @@ import { GrantOperation } from "@sam-monorepo/domain";
 
 /**
  * The texts of the two kinds of grants (see "Remote access layer" of
- * `docs/remote-control-program/README.md`)
+ * `docs/architecture/remote-control-program/README.md`)
  */
 interface ShareGrantKindTexts {
   /** The heading of the list of the grants */

@@ -11,7 +11,7 @@ import {
 /**
  * An owner whose wallet balance the viewer can read now. The flags describe
  * the grants and give no access: each read filters the rows (decision 45 of
- * `docs/remote-control-program/README.md`). Only a live grant gives only the
+ * `docs/architecture/remote-control-program/README.md`). Only a live grant gives only the
  * last 8 hours, and only a history grant gives all data except the last 8
  * hours.
  */

@@ -2,7 +2,7 @@ import type { PermissionSet } from "@sam-monorepo/domain";
 
 /**
  * Only for apps we control (see "Why the opt-in" in
- * docs/embedded-app-authentication.md)
+ * docs/architecture/embedded-app-authentication.md)
  */
 export interface EmbedAuthentication {
   /**

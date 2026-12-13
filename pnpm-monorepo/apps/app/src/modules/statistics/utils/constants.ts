@@ -8,7 +8,7 @@ export const STATISTICS_DASHBOARD_PATH = "/d/sam-statistics/statistiken";
 
 /**
  * The Grafana examines the token itself (JWT authentication, see
- * docs/embedded-app-authentication.md).
+ * docs/architecture/embedded-app-authentication.md).
  */
 export const STATISTICS_EMBED_AUTHENTICATION: EmbedAuthentication = {
   /** Grafana pins this value in `expect_claims` */
@@ -20,6 +20,6 @@ export const STATISTICS_EMBED_AUTHENTICATION: EmbedAuthentication = {
   permissionResources: [],
   /** Grafana reads the token only from this parameter (`url_login`) */
   queryParameter: "auth_token",
-  /** For the reason, see "Exceptions" in docs/embedded-app-authentication.md */
+  /** For the reason, see "Exceptions" in docs/architecture/embedded-app-authentication.md */
   lifetimeInSeconds: 60 * 60,
 };

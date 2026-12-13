@@ -6,10 +6,10 @@
 #
 # Requirements:
 # - The Vercel project's Production Branch must be set to `production-gate`, a
-#   frozen branch whose ruleset blocks all pushes. See docs/releasing.md
+#   frozen branch whose ruleset blocks all pushes. See docs/development/releasing.md
 # - The `Production` environment must provide the VERCEL_ORG_ID and
 #   VERCEL_PROJECT_ID variables, and a Vercel CLI OIDC policy must allow the
-#   deployment. See docs/setup-test-and-production.md
+#   deployment. See docs/development/setup-test-and-production.md
 
 name: Release
 

@@ -2,7 +2,7 @@ import type { CapabilityId } from "@sam-monorepo/domain";
 
 /**
  * The times of the watch leases (see "Delivery to the consumers" of
- * `docs/remote-control-program/README.md`). An open consumer, for example
+ * `docs/architecture/remote-control-program/README.md`). An open consumer, for example
  * the Log Analyzer, renews its lease at this interval. One renewal in each
  * minute for each open consumer is a small load on the app.
  */

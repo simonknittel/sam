@@ -130,7 +130,7 @@ const compareWaitingEntries = (
 
 /**
  * The realtime delivery of the new feed entries to the watching viewers (see
- * "Delivery to the consumers" of `docs/remote-control-program/README.md`). Each
+ * "Delivery to the consumers" of `docs/architecture/remote-control-program/README.md`). Each
  * `deliver` checks the access at once (`findWatchingViewers`) and puts the
  * visible entries into the queue of each viewer. Unlike the state delivery,
  * it reuses no lookup: a consumer registers its watch lease before it reads

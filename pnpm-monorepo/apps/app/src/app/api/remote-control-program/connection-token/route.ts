@@ -108,7 +108,7 @@ const handleSessionRequest = async (request: Request) => {
  * A short-lived token for one connection of a runtime to the relay service
  * of the Remote Control Program. The runtime gets a token for each
  * connection and for each renewal. The body, the answer and the status codes
- * are in "Connection and tokens" of `docs/remote-control-program/README.md`.
+ * are in "Connection and tokens" of `docs/architecture/remote-control-program/README.md`.
  * A route handler and not a server action: its URL stays the same after a
  * deploy, thus a runtime that is open during a deploy continues to get
  * tokens.

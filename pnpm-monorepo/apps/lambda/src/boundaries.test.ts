@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { expect, test } from "vitest";
 
 /**
- * "The Prisma rule" of docs/architecture.md, as a test because the Lambda
+ * "The Prisma rule" of docs/architecture/README.md, as a test because the Lambda
  * functions have no ESLint configuration
  */
 const COMPOSITION_ROOT = join("common", "createApplicationContext.ts");

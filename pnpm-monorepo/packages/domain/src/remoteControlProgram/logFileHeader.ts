@@ -5,7 +5,7 @@ import * as z from "zod";
  * game writes them into the first lines of each log file (the header), thus
  * each entry of a file gets the values of its own file, also an entry of a
  * backup in `logbackups/` (decision 17 of
- * `docs/remote-control-program/README.md`). Example of LIVE with the build
+ * `docs/architecture/remote-control-program/README.md`). Example of LIVE with the build
  * 13220821:
  *
  * ```text

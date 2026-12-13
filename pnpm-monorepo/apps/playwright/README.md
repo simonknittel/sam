@@ -63,7 +63,7 @@ The suite uses half of the CPU cores as workers (at least 2).
 suite in 4 shards on 4 runners and merges their reports into one HTML report.
 
 Requirements: Docker runs and is logged in to `dhi.io` (see the
-[requirements of the local machine](../../../docs/setup-local-machine.md#requirements)),
+[requirements of the local machine](../../../docs/development/setup-local-machine.md#requirements)),
 and the Playwright browsers are installed
 (`pnpm exec playwright install chromium`).
 

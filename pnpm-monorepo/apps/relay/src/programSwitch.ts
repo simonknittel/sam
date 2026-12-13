@@ -7,7 +7,7 @@ import { resolveWithin } from "./time.js";
 /**
  * The switch of the organization: the Unleash flag
  * `DisableRemoteControlProgram` (see "Switches" of
- * `docs/remote-control-program/README.md`). The relay service gives it to
+ * `docs/architecture/remote-control-program/README.md`). The relay service gives it to
  * the use cases (the port `isRemoteControlProgramTurnedOff`), and closes all
  * connections when the program turns off.
  */

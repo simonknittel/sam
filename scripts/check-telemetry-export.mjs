@@ -12,7 +12,7 @@
 // which never arrives is invisible here. Thus also compare the span counts and
 // the span names below with a run which you know is good.
 //
-// See docs/setup-local-machine.md for the setup and for how to begin a clean
+// See docs/development/setup-local-machine.md for the setup and for how to begin a clean
 // measurement.
 
 import { execFileSync } from "node:child_process";
@@ -169,7 +169,7 @@ const spans = tracesPath ? collectSpans(readJsonLines(tracesPath)) : [];
 
 if (spans.length === 0) {
   console.error(
-    "The collector received no spans. Is the container running, and does the app send spans (see docs/setup-local-machine.md)?",
+    "The collector received no spans. Is the container running, and does the app send spans (see docs/development/setup-local-machine.md)?",
   );
   process.exitCode = 1;
 } else {

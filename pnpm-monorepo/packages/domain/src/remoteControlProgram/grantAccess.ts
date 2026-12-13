@@ -9,7 +9,7 @@ import type { CapabilityId } from "./catalog.js";
 
 /**
  * The rules of the remote access layer (see "Access layers" of
- * `docs/remote-control-program/README.md`). The read use cases and the
+ * `docs/architecture/remote-control-program/README.md`). The read use cases and the
  * delivery of the relay use the same rule. All times are the times of the
  * relay, not of the runtimes.
  */
@@ -50,7 +50,7 @@ export enum GrantOperation {
 
 /**
  * The data of the last 8 hours (the time of the observation) is live data
- * (decision 31 of `docs/remote-control-program/README.md`). The live grants
+ * (decision 31 of `docs/architecture/remote-control-program/README.md`). The live grants
  * decide on it, and the history grants decide on the older data (decision
  * 30).
  */
@@ -237,7 +237,7 @@ const getLiveTimeRange = (
 
 /**
  * The access of a viewer to the data of one capability of one owner (see
- * "Effective access" of `docs/remote-control-program/README.md`). The local
+ * "Effective access" of `docs/architecture/remote-control-program/README.md`). The local
  * access layer of the owner is not a part of this rule: it decides which
  * data exists. Admin mode replaces `remoteControlProgram;use`, but never a
  * grant (decision 4). The consumers check their own permissions.

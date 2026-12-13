@@ -12,7 +12,7 @@ import {
 
 /**
  * The use cases of the Log Analyzer, the consumer of `log_entries` (see "Log
- * Analyzer" of `docs/remote-control-program/README.md`). Each checks the
+ * Analyzer" of `docs/architecture/remote-control-program/README.md`). Each checks the
  * permission of the Log Analyzer, and then calls the use case of the Remote
  * Control Program, which applies its switch, its permission and the grants.
  */

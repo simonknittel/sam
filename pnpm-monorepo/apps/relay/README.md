@@ -1,6 +1,6 @@
 # Relay service
 
-The relay service of the [Remote Control Program](../../../docs/remote-control-program/README.md#relay). The runtimes keep one WebSocket connection open to it. It calls the use cases of `@sam-monorepo/application` and sends the new feed entries and the new states to the watching viewers through the realtime server.
+The relay service of the [Remote Control Program](../../../docs/architecture/remote-control-program/README.md#relay). The runtimes keep one WebSocket connection open to it. It calls the use cases of `@sam-monorepo/application` and sends the new feed entries and the new states to the watching viewers through the realtime server.
 
 ## Modules
 
@@ -20,7 +20,7 @@ The relay service of the [Remote Control Program](../../../docs/remote-control-p
 
 ## Protocol versions
 
-For the accepted range of the versions, see [Protocol](../../../docs/remote-control-program/README.md#protocol). The relay service refuses each message type that the protocol version of the connection does not have with `message_not_valid`, which counts as an error (see `isUpMessageTypeOfProtocolVersion` of [protocol.ts](../../packages/domain/src/remoteControlProgram/protocol.ts)).
+For the accepted range of the versions, see [Protocol](../../../docs/architecture/remote-control-program/README.md#protocol). The relay service refuses each message type that the protocol version of the connection does not have with `message_not_valid`, which counts as an error (see `isUpMessageTypeOfProtocolVersion` of [protocol.ts](../../packages/domain/src/remoteControlProgram/protocol.ts)).
 
 The answers to `feed_entry_keys_request`:
 

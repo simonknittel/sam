@@ -265,7 +265,7 @@ export const appDummyEnvironment = {
   NEXTAUTH_SECRET: "playwright-insecure-auth-secret",
   /**
    * Throwaway ES256 key so the suite exercises the configured path of the
-   * embed authentication (see docs/embedded-app-authentication.md) rather
+   * embed authentication (see docs/architecture/embedded-app-authentication.md) rather
    * than the disabled one. Never used outside this stack.
    */
   EMBED_JWT_PRIVATE_KEY:
@@ -278,7 +278,7 @@ export const appDummyEnvironment = {
   /**
    * The test client of the MCP tests serves its Client ID Metadata Document
    * on the local machine with plain HTTP (see fixtures/cimd-server.ts and
-   * docs/mcp-server.md). The same key as above signs the access tokens.
+   * docs/architecture/mcp-server.md). The same key as above signs the access tokens.
    */
   OAUTH_ALLOW_INSECURE_LOOPBACK_CLIENT_IDS: "1",
 } as const;
@@ -318,7 +318,7 @@ interface RelayEnvironmentOptions {
  * Environment of the relay container of one worker (see
  * apps/relay/src/env.ts). The relay service gets the key set of the app
  * inline, not from the URL of the app (see
- * docs/setup-local-machine.md#remote-control-program-relay-service). The
+ * docs/development/setup-local-machine.md#remote-control-program-relay-service). The
  * relay service and the app of a worker have the same Unleash app name, thus
  * a flag of the worker scope changes both.
  */

@@ -1,5 +1,5 @@
 -- Anonymizes sensitive production data after it got mirrored to the local
--- database. See `docs/mirror-database.md` for more information.
+-- database. See `docs/development/mirror-database.md` for more information.
 
 -- The rows themselves have to stay because the session callback resolves the
 -- citizen through `Account.providerAccountId`.

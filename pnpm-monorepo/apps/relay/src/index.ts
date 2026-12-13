@@ -5,7 +5,7 @@ import { startTelemetry } from "./telemetry.js";
 
 /**
  * The relay service of the Remote Control Program (see
- * `docs/remote-control-program/README.md#relay`)
+ * `docs/architecture/remote-control-program/README.md#relay`)
  */
 
 const log = createJsonLogger();

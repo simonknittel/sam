@@ -91,7 +91,7 @@ const MAXIMUM_FRAME_AGE_MILLISECONDS = Math.min(
 
 /**
  * The time of the observation of a frame, for its values and its raw frame
- * (see "Time" of `docs/remote-control-program/README.md`). The desktop
+ * (see "Time" of `docs/architecture/remote-control-program/README.md`). The desktop
  * companion sends each frame within seconds of its arrival. A time in the
  * future or older than `MAXIMUM_FRAME_AGE_MILLISECONDS` thus comes from a
  * wrong clock of the machine. The time goes into the range from this age to

@@ -13,7 +13,7 @@ export enum UNLEASH_FLAG {
   /**
    * The soft launch of the desktop companion: shows its download in the
    * sharing popover only to the targeted users (decision 59 of
-   * docs/remote-control-program/README.md)
+   * docs/architecture/remote-control-program/README.md)
    */
   EnableDesktopCompanionDownload = "EnableDesktopCompanionDownload",
 }

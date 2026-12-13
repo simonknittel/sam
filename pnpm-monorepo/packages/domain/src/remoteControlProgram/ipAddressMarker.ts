@@ -1,6 +1,6 @@
 /**
  * The rule that removes the IP addresses from a raw log line before the line
- * leaves the machine (decision 22 of `docs/remote-control-program/README.md`).
+ * leaves the machine (decision 22 of `docs/architecture/remote-control-program/README.md`).
  * The log file connector applies it before the upload, the relay refuses a
  * line in which `containsIpAddress` finds an address, and the migration
  * `log_analyzer_entry_ip_marker` applied it once to the stored lines.

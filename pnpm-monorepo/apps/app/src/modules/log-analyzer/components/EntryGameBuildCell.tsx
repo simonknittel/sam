@@ -8,7 +8,7 @@ interface Props {
 /**
  * The game environment and the build number of the log file of an entry, as
  * the log file connector read them (principle 15 of
- * `docs/remote-control-program/README.md`). Empty when both are unknown.
+ * `docs/architecture/remote-control-program/README.md`). Empty when both are unknown.
  */
 export const EntryGameBuildCell = ({ gameEnvironment, gameBuild }: Props) => {
   const text = [gameEnvironment, gameBuild]

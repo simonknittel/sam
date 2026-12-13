@@ -87,7 +87,7 @@ const requestWindow = (
 /**
  * The consumer client of the feed `log_entries` for a control UI, for
  * example the Log Analyzer (see "Delivery to the consumers" of
- * `docs/remote-control-program/README.md`). It combines the own entries of
+ * `docs/architecture/remote-control-program/README.md`). It combines the own entries of
  * the browser runtime of this browser (`useLocalLogEntries()`) and the
  * entries of the relay: the own entries of the other machines, and the
  * entries of the other owners. It removes the duplicates by the owner and

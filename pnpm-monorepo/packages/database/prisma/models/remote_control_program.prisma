@@ -1,5 +1,5 @@
 // The tables of the relay of the Remote Control Program (see
-// `docs/remote-control-program/README.md`). The relay service and the app
+// `docs/architecture/remote-control-program/README.md`). The relay service and the app
 // use them only through the use cases in
 // `packages/application/src/remoteControlProgram/`.
 

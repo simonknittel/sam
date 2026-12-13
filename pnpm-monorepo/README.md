@@ -9,4 +9,4 @@ This directory contains the pnpm workspace:
 - `apps/scripts`: import, migration and content-generation scripts (see [apps/scripts/README.md](./apps/scripts/README.md))
 - `packages/`: the shared workspace packages
 
-For the requirements and the setup steps, see [docs/setup-local-machine.md](../docs/setup-local-machine.md).
+For the requirements and the setup steps, see [docs/development/setup-local-machine.md](../docs/development/setup-local-machine.md).

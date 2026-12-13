@@ -17,7 +17,7 @@ export type {
 /**
  * The registry of the mappings of the gRPC frames to the values of the
  * states, and the selection by the game version (see "Field mappings of the
- * gRPC frames" of `docs/remote-control-program/README.md`)
+ * gRPC frames" of `docs/architecture/remote-control-program/README.md`)
  */
 
 export interface GrpcFrameMappingEntry {

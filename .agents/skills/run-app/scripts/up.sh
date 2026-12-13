@@ -175,7 +175,7 @@ if [ "$SLOT" -eq 0 ]; then
   # Deliberately `docker start` and not `docker compose up`: the main stack
   # stays as it is. Only a changed psql image in compose.yml gets a
   # recreation, which keeps the data (see the database section of
-  # docs/setup-local-machine.md).
+  # docs/development/setup-local-machine.md).
   PSQL_IMAGE="$(docker compose config --images psql)"
   if [ "$(docker inspect -f '{{.Config.Image}}' sam-psql-1 2>/dev/null || true)" != "$PSQL_IMAGE" ]; then
     echo "==> recreating psql with the image of compose.yml (the data stays)"
@@ -214,7 +214,7 @@ done
 psql_local() { docker compose exec -T psql psql -X -U postgres -d db "$@"; }
 
 # The database keeps the version of TimescaleDB of an earlier image until this
-# update (see the database section of docs/setup-local-machine.md).
+# update (see the database section of docs/development/setup-local-machine.md).
 # TimescaleDB wants the update as the first command of a new session, thus
 # the check has its own session.
 if [ -n "$(psql_local -tAc "SELECT 1 FROM pg_extension AS installed JOIN pg_available_extensions AS available ON available.name = installed.extname WHERE installed.extname = 'timescaledb' AND installed.extversion <> available.default_version")" ]; then
@@ -246,7 +246,7 @@ if [ "$SLOT" -ne 0 ] && [ "$SEED" -eq 1 ]; then
     # grafana-bootstrap made the schema `statistics` already. The dump leaves
     # out the extension timescaledb and the chunks of the hypertables, and
     # the statements of print-hypertable-statements.sql make the hypertables
-    # again (see docs/mirror-database.md).
+    # again (see docs/development/mirror-database.md).
     HYPERTABLE_STATEMENTS="$(docker exec -i sam-psql-1 psql -X -U postgres -d db --quiet --tuples-only --no-align --set ON_ERROR_STOP=1 \
       < "$CHECKOUT/scripts/print-hypertable-statements.sql")"
     docker exec sam-psql-1 pg_dump -U postgres --exclude-extension=timescaledb --exclude-schema=_timescaledb_internal db \

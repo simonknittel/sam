@@ -40,7 +40,7 @@ export const env = createEnv({
     DISCORD_GUILD_ID: z.string(),
     /**
      * Publishing events to Discord needs specific guild permissions of the bot
-     * (see docs/setup-local-machine.md). No OAuth2 scope lets a user token
+     * (see docs/development/setup-local-machine.md). No OAuth2 scope lets a user token
      * manage guild scheduled events, so this always acts as the bot.
      */
     DISCORD_TOKEN: z.string(),
@@ -139,7 +139,7 @@ export const env = createEnv({
      * same host. If unset, the browser runtime works only on the machine. The
      * relay service verifies the tokens of the app with
      * /.well-known/jwks.json (see
-     * docs/setup-local-machine.md#embedded-app-authentication for the key).
+     * docs/development/setup-local-machine.md#embedded-app-authentication for the key).
      * Server-only on purpose: the browser runtime receives the URL with its
      * connection token, and a runtime variable lets several instances of
      * one build talk to different relay services (used by the Playwright
@@ -150,12 +150,12 @@ export const env = createEnv({
      * Base64-encoded PKCS#8 PEM of an ES256 (P-256) private key. It signs the
      * embed tokens and the MCP access tokens, and both are disabled if unset.
      * For the generation and the reason for one key per environment, see
-     * docs/setup-local-machine.md.
+     * docs/development/setup-local-machine.md.
      */
     EMBED_JWT_PRIVATE_KEY: z.optional(z.string()),
     /**
      * Origin of the Grafana of /app/statistics (see
-     * docs/setup-local-machine.md). The page shows a note if unset.
+     * docs/development/setup-local-machine.md). The page shows a note if unset.
      *
      * The frame URL carries the token, thus plain HTTP is refused unless it
      * points at the local machine. A path is refused, because the page replaces
@@ -178,7 +178,7 @@ export const env = createEnv({
     ),
     /**
      * Only for the Playwright stack. Never set it in a deployment: it weakens
-     * the SSRF protection of the document fetch (see docs/mcp-server.md).
+     * the SSRF protection of the document fetch (see docs/architecture/mcp-server.md).
      */
     OAUTH_ALLOW_INSECURE_LOOPBACK_CLIENT_IDS: z.optional(z.enum(["1"])),
   },

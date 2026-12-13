@@ -35,7 +35,7 @@ import { expect, test } from "../fixtures/test";
  * The end-to-end paths of the Remote Control Program with the Log Analyzer
  * as the control UI: the rule for the upload, the grants, the realtime
  * delivery and the request for older entries (see
- * docs/remote-control-program/README.md). The browser runtime reads the
+ * docs/architecture/remote-control-program/README.md). The browser runtime reads the
  * folder of `stubDirectoryPicker()` every 10 seconds, thus each new line
  * takes some seconds.
  */

@@ -13,7 +13,7 @@ DATABASE_URL="postgresql://postgres:admin@localhost:5432/db" pnpm exec tsx src/m
 
 ## Game data import
 
-The scripts in `src/game_data/` import the crafting blueprints and their items that you extracted from the Star Citizen game files. See [docs/game-files-data-extraction.md](../../../docs/game-files-data-extraction.md) for the full extraction and import procedure.
+The scripts in `src/game_data/` import the crafting blueprints and their items that you extracted from the Star Citizen game files. See [docs/development/game-files-data-extraction.md](../../../docs/development/game-files-data-extraction.md) for the full extraction and import procedure.
 
 ## Wiki demo page
 

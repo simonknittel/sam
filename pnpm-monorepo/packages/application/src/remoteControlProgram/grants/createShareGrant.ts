@@ -272,7 +272,7 @@ const toGrantValidity = (
 
 /**
  * The owner (the actor) shares capabilities with a grantee (see "Remote
- * access layer" of `docs/remote-control-program/README.md`): a live grant or
+ * access layer" of `docs/architecture/remote-control-program/README.md`): a live grant or
  * a history grant (decision 30). A preset starts now. A custom validity of a
  * live grant can start in the past, inside the live window (decision 8). The
  * event of the grantee kind "event_participants" is an event of

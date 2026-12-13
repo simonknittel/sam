@@ -39,7 +39,7 @@ interface RequestOptions {
  * The procedure of a control UI that renews its watch leases when the
  * renewal is due and reads its snapshot (see `watchCurrentStates()` of the
  * application package). Each control UI has its own procedure, which checks
- * its own permission (decision 24 of `docs/remote-control-program/README.md`).
+ * its own permission (decision 24 of `docs/architecture/remote-control-program/README.md`).
  */
 export type WatchCurrentStatesProcedure = (
   input: {
@@ -148,7 +148,7 @@ const isPageVisible = () => document.visibilityState !== "hidden";
 /**
  * The consumer client of the states for a control UI, for example the
  * lineup status (see "Delivery to the consumers" of
- * `docs/remote-control-program/README.md`): one request that renews the
+ * `docs/architecture/remote-control-program/README.md`): one request that renews the
  * watch leases when the renewal is due and reads the snapshot, and the
  * realtime events of the own channel. `useSyncExternalStore()` reads its
  * state. The browser runtime supplies no states, thus all values come from

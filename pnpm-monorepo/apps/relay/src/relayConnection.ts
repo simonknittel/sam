@@ -223,7 +223,7 @@ const toText = (data: RawData) => {
 
 /**
  * One WebSocket connection of a runtime (see the protocol in `protocol.ts`
- * of the domain package and `docs/remote-control-program/README.md#relay`).
+ * of the domain package and `docs/architecture/remote-control-program/README.md#relay`).
  *
  * The sequence of the messages of one connection: the relay service reads
  * each message at its arrival, and then runs it in one of two lanes. Each

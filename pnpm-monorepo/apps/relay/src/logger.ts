@@ -47,7 +47,7 @@ const replaceErrors = (_key: string, value: unknown) =>
 
 /**
  * Writes each log record as one JSON line to the standard output of the
- * container (decision 28 of `docs/remote-control-program/README.md`). Never
+ * container (decision 28 of `docs/architecture/remote-control-program/README.md`). Never
  * put tokens, raw lines, hashes or IP addresses into the arguments. The ids
  * of the users, the citizens and the runtimes are permitted. An `Error` in
  * the arguments becomes the fields of `describeError()`.

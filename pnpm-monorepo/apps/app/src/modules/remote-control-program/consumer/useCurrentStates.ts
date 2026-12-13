@@ -43,7 +43,7 @@ export interface CurrentStates {
 /**
  * The consumer client of the states for a control UI, for example the
  * lineup status (see "Delivery to the consumers" of
- * `docs/remote-control-program/README.md`). It gives the access and the
+ * `docs/architecture/remote-control-program/README.md`). It gives the access and the
  * current value of each owner and capability, and marks a value as stale
  * after the stale time of its capability, on the time of SAM. See
  * `CurrentStatesConsumer` for the reads of the relay.

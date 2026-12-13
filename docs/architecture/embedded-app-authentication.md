@@ -290,5 +290,5 @@ it for that app explicitly.
 
 ## SAM-side setup
 
-See [Set up the local machine](./setup-local-machine.md#embedded-app-authentication)
+See [Set up the local machine](../development/setup-local-machine.md#embedded-app-authentication)
 to generate a key and to configure it for each environment.

@@ -64,7 +64,7 @@ export interface SharingPopoverOpener {
 /**
  * For the control UIs, for example the Log Analyzer: a control UI never has
  * its own UI for the access, it opens the sharing popover (see "Sharing
- * popover" of `docs/remote-control-program/README.md`). Null when the user
+ * popover" of `docs/architecture/remote-control-program/README.md`). Null when the user
  * cannot use the Remote Control Program.
  */
 export const useSharingPopoverOpener = (): SharingPopoverOpener | null => {

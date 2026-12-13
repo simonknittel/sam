@@ -176,7 +176,7 @@ const getRelayUploadState = (state: ChannelState): RelayUploadState | null => {
 
 /**
  * The browser runtime of the tab that holds the Web Lock of the citizen in
- * this browser (see `docs/remote-control-program/README.md#browser-runtime`).
+ * this browser (see `docs/architecture/remote-control-program/README.md#browser-runtime`).
  * It combines the log file connector, the local access layer and the channel
  * client:
  *

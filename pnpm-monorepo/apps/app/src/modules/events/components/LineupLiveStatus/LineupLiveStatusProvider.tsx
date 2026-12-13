@@ -42,7 +42,7 @@ interface Props {
 
 /**
  * The column "Live-Status" of the lineup of an event (see "Lineup status" of
- * `docs/remote-control-program/README.md`): one consumer client of the
+ * `docs/architecture/remote-control-program/README.md`): one consumer client of the
  * states for all positions
  */
 export const LineupLiveStatusProvider = ({

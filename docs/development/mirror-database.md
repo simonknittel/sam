@@ -26,10 +26,10 @@ The production-to-stage mirror copies the database without changes.
 ## The extension TimescaleDB and the hypertables
 
 The two scripts and the seed of a worktree stack in the `up.sh` script of the
-[run-app skill](../.agents/skills/run-app/SKILL.md) (a copy of the database of
+[run-app skill](../../.agents/skills/run-app/SKILL.md) (a copy of the database of
 the main checkout) use the same procedure:
 
-1. [print-hypertable-statements.sql](../scripts/print-hypertable-statements.sql)
+1. [print-hypertable-statements.sql](../../scripts/print-hypertable-statements.sql)
    reads the hypertables of the source database. It prints the statements
    that make them again: the time dimension, the columnstore settings and the
    columnstore policies. When the source uses a different feature of
@@ -41,7 +41,7 @@ the main checkout) use the same procedure:
    (`--exclude-schema=_timescaledb_internal`). Thus the dump contains the
    hypertables as tables without rows.
 3. Only the stage script:
-   [drop-database-objects.sql](../scripts/drop-database-objects.sql) drops
+   [drop-database-objects.sql](../../scripts/drop-database-objects.sql) drops
    the objects of the stage database, in one transaction: the schemas other
    than `public`, and the tables (also the hypertables), views, sequences,
    types and functions of the schema `public`. Thus an object that only the
@@ -80,14 +80,14 @@ The scripts do not use the restore procedure of TimescaleDB
   target database.
 
 The target database has the extension already. The local database gets it
-from the image of the `psql` service in [compose.yml](../compose.yml), and
+from the image of the `psql` service in [compose.yml](../../compose.yml), and
 the stage database from the setup of its server (see
 [Test and Production](./setup-test-and-production.md#1-set-up-a-postgresql-database)).
 The drop before the stage restore keeps the schema `public` with the
 extensions. A new extension `timescaledb` would not have the changes of
-[statistics-reader-role.sql](../pnpm-monorepo/packages/database/prisma/statistics-reader-role.sql)
+[statistics-reader-role.sql](../../pnpm-monorepo/packages/database/prisma/statistics-reader-role.sql)
 to the rights on its functions.
 
 `--exclude-extension` needs `pg_dump` 17 or later. The scripts run `pg_dump`
 in a container of the image of the `psql` service in
-[compose.yml](../compose.yml), which has `pg_dump` 18.
+[compose.yml](../../compose.yml), which has `pg_dump` 18.

@@ -17,7 +17,7 @@ import { expect, test } from "../fixtures/test";
 
 /**
  * The consumer app of the state `wallet_balance` (see "aUEC Wallet" of
- * docs/remote-control-program/README.md). The rows come from the database:
+ * docs/architecture/remote-control-program/README.md). The rows come from the database:
  * the relay service writes them for an upload of the desktop companion,
  * which the tests do not run.
  */

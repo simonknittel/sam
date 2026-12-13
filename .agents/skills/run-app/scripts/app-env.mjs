@@ -7,7 +7,7 @@
 // publishes at /.well-known/jwks.json (see createEmbedJsonWebKeySet() in
 // pnpm-monorepo/apps/app/src/modules/embed-authentication/utils/embedSigningKey.ts).
 // Without EMBED_JWT_PRIVATE_KEY, the key set is empty (see
-// docs/setup-local-machine.md#embedded-app-authentication). SAM_APP_BASE_URL
+// docs/development/setup-local-machine.md#embedded-app-authentication). SAM_APP_BASE_URL
 // is the issuer of the tokens.
 //
 // The output contains only the public key. Do not print the output.

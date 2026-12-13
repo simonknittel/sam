@@ -34,7 +34,7 @@ const schema = z.object({
   /**
    * The JSON Web Key Set of the app as base64 JSON. When set, the relay
    * service uses it and does not read APP_JWKS_URL. The local stacks set it
-   * (see docs/setup-local-machine.md#remote-control-program-relay-service).
+   * (see docs/development/setup-local-machine.md#remote-control-program-relay-service).
    */
   APP_JWKS_BASE64: z.optional(z.base64().max(16_384)),
   /**
@@ -49,7 +49,7 @@ const schema = z.object({
   PUSHER_CHANNELS_USE_TLS: booleanFlagSchema,
   /**
    * The largest event that the realtime server accepts, in kilobytes (see
-   * docs/setup-test-and-production.md#10-set-up-the-relay-service-of-the-remote-control-program).
+   * docs/development/setup-test-and-production.md#10-set-up-the-relay-service-of-the-remote-control-program).
    * The delivery splits a larger batch into more events.
    */
   PUSHER_CHANNELS_MAXIMUM_EVENT_PAYLOAD_KILOBYTES: z.coerce

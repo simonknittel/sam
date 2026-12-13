@@ -50,7 +50,7 @@ import {
 
 /**
  * The export of the shared definitions for the desktop companion (decisions 5
- * and 32 of `docs/remote-control-program/README.md`) into
+ * and 32 of `docs/architecture/remote-control-program/README.md`) into
  * `remote-control-program-definitions/` in the root of the repository. The
  * test fails when a file is different from a new export. `pnpm run
  * export:shared-definitions` in `pnpm-monorepo` writes the files. The labels

@@ -13,7 +13,7 @@ import { isKeySetFetchError, KeySetUnavailableError } from "./keySetErrors.js";
 
 /**
  * The connection token of a runtime: an ES256 token of the app (see "Connection
- * and tokens" of `docs/remote-control-program/README.md`). The app signs it
+ * and tokens" of `docs/architecture/remote-control-program/README.md`). The app signs it
  * with its signing key, and the relay service verifies it with the JSON Web
  * Key Set of the app.
  *

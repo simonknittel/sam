@@ -1,7 +1,7 @@
 -- Prints the statements that make the hypertables of this database again,
 -- with their columnstore settings and columnstore policies. A mirror runs it
 -- on the source database before the dump, and runs the output on the target
--- database after the restore. See `docs/mirror-database.md` for more
+-- database after the restore. See `docs/development/mirror-database.md` for more
 -- information.
 
 -- A database without the extension has no hypertables, for example the

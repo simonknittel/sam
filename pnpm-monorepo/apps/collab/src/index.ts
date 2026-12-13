@@ -35,7 +35,7 @@ import { env } from "./env.js";
  * per page and viewer, this server only verifies them and persists documents.
  * An open editor sends a new token before its token expires, and the server
  * closes a connection without a valid token. The production deployment is in
- * docs/releasing.md.
+ * docs/development/releasing.md.
  */
 
 const replaceBodySchema = z.object({

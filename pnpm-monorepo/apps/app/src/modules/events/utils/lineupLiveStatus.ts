@@ -11,7 +11,7 @@ import type {
 
 /**
  * The derivations of the lineup status (see "Lineup status" of
- * `docs/remote-control-program/README.md`). The connector uploads raw
+ * `docs/architecture/remote-control-program/README.md`). The connector uploads raw
  * values (principle 15), thus the limits stay in the app.
  */
 

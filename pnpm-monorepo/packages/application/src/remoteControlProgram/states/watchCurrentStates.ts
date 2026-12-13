@@ -77,7 +77,7 @@ const renewIfRequested = async (
 /**
  * The one request of a consumer client of the states, for example the
  * lineup status (see "Delivery to the consumers" of
- * `docs/remote-control-program/README.md`): it renews the watch leases of
+ * `docs/architecture/remote-control-program/README.md`): it renews the watch leases of
  * the consumer for all capabilities when the consumer asks for it
  * (`renewWatchLeases()`), and then reads the snapshot
  * (`readCurrentStates()`). The leases come first, thus no value falls

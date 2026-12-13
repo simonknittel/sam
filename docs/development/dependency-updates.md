@@ -1,6 +1,6 @@
 # Dependency updates
 
-Renovate opens the update pull requests (see [renovate.json](../renovate.json)). pnpm installs a version only when it is 7 days old or older (see the comments in [pnpm-workspace.yaml](../pnpm-monorepo/pnpm-workspace.yaml)).
+Renovate opens the update pull requests (see [renovate.json](../../renovate.json)). pnpm installs a version only when it is 7 days old or older (see the comments in [pnpm-workspace.yaml](../../pnpm-monorepo/pnpm-workspace.yaml)).
 
 ## Repair a failed Renovate pull request
 

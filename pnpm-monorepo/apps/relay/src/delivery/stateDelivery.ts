@@ -114,7 +114,7 @@ const putNewestState = (queue: ViewerQueue, waitingState: WaitingState) => {
 /**
  * The realtime delivery of the new current states to the watching viewers
  * (see "Delivery to the consumers" of
- * `docs/remote-control-program/README.md`). Each `deliver` checks the access
+ * `docs/architecture/remote-control-program/README.md`). Each `deliver` checks the access
  * with one lookup for all states of the owner (`findWatchingViewers`), or
  * reuses a lookup of the owner that started less than
  * `VIEWER_REUSE_MILLISECONDS` before. It puts the visible states into the

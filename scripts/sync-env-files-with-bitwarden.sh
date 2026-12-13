@@ -2,7 +2,7 @@
 
 # Copies the local .env files to Bitwarden and back. Run the script without
 # arguments to see the usage.
-# See `docs/sync-env-files-with-bitwarden.md` for more information
+# See `docs/development/sync-env-files-with-bitwarden.md` for more information
 
 # Exit immediately if a command exits with a non-zero status.
 set -e
@@ -10,7 +10,7 @@ set -e
 REPOSITORY_ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$REPOSITORY_ROOT"
 
-# Same naming as the other SAM items in Bitwarden (see `docs/mirror-database.md`)
+# Same naming as the other SAM items in Bitwarden (see `docs/development/mirror-database.md`)
 ITEM_NAME_PREFIX="SAM (local) | "
 
 # Bitwarden item type "Secure Note" and secure note type "Generic"

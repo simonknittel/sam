@@ -94,7 +94,7 @@ const formatShareGrantGrantee = ({
   }
 };
 
-/** The kind of a grant (see "Remote access layer" of `docs/remote-control-program/README.md`) */
+/** The kind of a grant (see "Remote access layer" of `docs/architecture/remote-control-program/README.md`) */
 const formatShareGrantOperation = (operation: GrantOperation) => {
   switch (operation) {
     case GrantOperation.Read:

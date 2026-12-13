@@ -32,7 +32,7 @@ import { expect, test } from "../fixtures/test";
 
 /**
  * The column "Live-Status" of the lineup of an event (see "Lineup status" of
- * docs/remote-control-program/README.md). The current states come from the
+ * docs/architecture/remote-control-program/README.md). The current states come from the
  * database: the relay service writes them for a `grpc_frames` upload of the
  * desktop companion, which the tests do not run. The frames of the shared
  * test data do not have the values of these tests.

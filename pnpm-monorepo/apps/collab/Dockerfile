@@ -1,7 +1,7 @@
 # Build context is the pnpm-monorepo directory:
 #   docker build -f apps/collab/Dockerfile .
 # The base images are Docker Hardened Images (see the requirements in
-# docs/setup-local-machine.md). The runtime image has no shell and no package
+# docs/development/setup-local-machine.md). The runtime image has no shell and no package
 # manager and runs as the user node.
 FROM dhi.io/node:26.13.1-alpine3.23-dev@sha256:414d515a93958ecc003d5765e753e4ba70845f0c575f1004b2e8bd1d3fab2cef AS build
 WORKDIR /monorepo

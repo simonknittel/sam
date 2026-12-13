@@ -1,7 +1,7 @@
 #!/bin/sh
 
 # Usage: `./scripts/mirror-database-production-to-local.sh "postgresql://<user>:<pass>@<host>:5432/<database>"`
-# # See `docs/mirror-database.md` for more information
+# # See `docs/development/mirror-database.md` for more information
 
 # Exit immediately if a command exits with a non-zero status.
 set -e
@@ -31,7 +31,7 @@ docker compose up --detach --wait psql
 # `pg_restore` and `psql` connect without TLS.
 # The dump leaves out the extension timescaledb and the chunks of the
 # hypertables. The statements of print-hypertable-statements.sql make the
-# hypertables again. See docs/mirror-database.md.
+# hypertables again. See docs/development/mirror-database.md.
 docker container cp "$SCRIPT_DIRECTORY/print-hypertable-statements.sql" sam-psql-1:/tmp/print-hypertable-statements.sql
 docker container cp "$SCRIPT_DIRECTORY/anonymize-mirrored-database.sql" sam-psql-1:/tmp/anonymize-mirrored-database.sql
 docker container exec --interactive --env CONNECTION_STRING sam-psql-1 /bin/bash <<'EOF'

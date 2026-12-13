@@ -44,7 +44,7 @@ interface Props {
 
 /**
  * The rules of the sharing are the rules of the Remote Control Program (see
- * "Log Analyzer" of `docs/remote-control-program/README.md`)
+ * "Log Analyzer" of `docs/architecture/remote-control-program/README.md`)
  */
 export const LogAnalyzerGuide = ({ className }: Props) => {
   return (

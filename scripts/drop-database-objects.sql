@@ -1,6 +1,6 @@
 -- Drops the objects of the target database of a mirror before the restore,
 -- also the hypertables. The schema public and the extensions stay. See
--- `docs/mirror-database.md` for more information.
+-- `docs/development/mirror-database.md` for more information.
 
 -- The regclass, regtype and regprocedure values of the output then include
 -- the schema.

@@ -14,7 +14,7 @@ export default async function Page() {
   /**
    * The aUEC Wallet is a consumer app of the Remote Control Program without a
    * permission of its own (decision 24 of
-   * `docs/remote-control-program/README.md`). The check also refuses an
+   * `docs/architecture/remote-control-program/README.md`). The check also refuses an
    * admin who assumes the user.
    */
   if (!canUseRemoteControlProgram(await getRequestActor())) forbidden();

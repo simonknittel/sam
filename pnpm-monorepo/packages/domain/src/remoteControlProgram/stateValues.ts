@@ -10,10 +10,10 @@ import { gameBuildSchema, gameEnvironmentSchema } from "./logFileHeader.js";
 
 /**
  * The values of the states (see "Capabilities" of
- * `docs/remote-control-program/README.md`). The relay derives them from the
+ * `docs/architecture/remote-control-program/README.md`). The relay derives them from the
  * frames of the gRPC interface with the mapping of the game version (see
  * `grpcFrameMappings.ts` and the field map in
- * `docs/remote-control-program/grpc-interface.md`). The interface omits a
+ * `docs/architecture/remote-control-program/grpc-interface.md`). The interface omits a
  * field with its default value, thus a mapping gives 0 or false for an absent
  * number or flag.
  *
@@ -236,7 +236,7 @@ export type CurrentState = z.infer<typeof currentStateSchema>;
 
 /**
  * The realtime event with the changed states for one viewer (see "Delivery
- * to the consumers" of `docs/remote-control-program/README.md`). The relay
+ * to the consumers" of `docs/architecture/remote-control-program/README.md`). The relay
  * service sends it to the private Remote Control Program channel of the
  * viewer, like `FEED_DELIVERY_EVENT_NAME`.
  */
