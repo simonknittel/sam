@@ -1,92 +1,21 @@
 # Access
 
-The access system is one model for who can view, edit and manage the single items of several apps.
+SAM has several permission systems. Each system controls a different part of the access.
 
-## Concepts
+| System | What it controls | Who changes it (in the UI) | Attached to |
+| - | - | - | - |
+| [Role permissions](./permissions.md) | Which apps and actions a user can use. | The holders of `role;manage` change the permission strings and the inheritance of the roles in the app IAM. The holders of `otherRole;assign` and `otherRole;dismiss` change the roles of a citizen on the profile of the citizen. | The roles. A citizen gets the permissions of the own roles. |
+| [Item access](./item-access.md) | Who can view, edit and manage a single item: an event, an event template, a wiki page, a briefing page or a task. | The owner, the managers and the holders of the override permission, on the pages of the item. | The item. |
+| [Grants of the Remote Control Program](./remote-control-program/README.md#remote-access-layer) | Who can read the game data of a citizen. | The citizen of the data, in the sharing popover. | The citizen of the data. |
+| [AI clients](./mcp-server.md#connect-a-client) | Which tools of the MCP server a connected AI client can use. | The user of the client, on the consent page and in the app KI-Agenten. | The OAuth grant of one user and one client. |
+| Task audience | Who sees an open task and can accept it: the target group, the required roles and the assignees. | The creator of the task, and later its owner and its managers. | The task. |
 
-### Owner
+## How the systems work together
 
-- The owner is a grant with the level Owner. An item has at most one owner, and only a citizen can be the owner.
-- Only the creation of the item and a transfer of the owner set the owner. A change of the grants or of the managers keeps it.
-- An item without an owner gives access only through its grants and the override permission. When the citizen of the owner is deleted, the item has no owner.
-
-### Grants
-
-A grant gives one level on one item to one grantee.
-
-| Level | Allows |
-| - | - |
-| View | See the item. |
-| Edit | View, and change the content. |
-| Manage | Edit, and change the settings and the access, and delete the item. |
-| Owner | Manage, and transfer the owner. See [Owner](#owner). |
-
-| Grantee | Who |
-| - | - |
-| Citizen | One citizen. |
-| Role | All citizens with the role in their effective roles. |
-| Everyone | All users who can use the area of the item, for example the holders of `event;read` for an event. An "everyone" grant gives only View. |
-| Event group | The viewers of the event, its active participants, or the citizens on a lineup position and its sub-positions. |
-
-### Managers
-
-The managers of an item are the citizens and the roles of its Manage grants. All members of a manager role manage the item.
-
-### Override permission and share permission
-
-- Each item kind has one override permission. It gives Manage on all items of the kind.
-- The admin mode gives the override permissions of all kinds.
-- A kind can have a share permission. Then the owner and the managers also need it to change the access. The holders of the override permission do not need it. The transfer of the owner does not need it.
-
-## Rules
-
-### The highest level wins
-
-- A user without the override permission has the highest level of all grants that name the user.
-- Without a grant, this user has no access. The page trees add rules (see [Page trees](#page-trees)).
-
-### Page trees
-
-The pages of the wiki and of the briefings are trees. Their access settings add these rules:
-
-- A page can take the readers, the editors and the owner of its parent page.
-- A page gives nothing to a user who cannot read its parent page.
-- The owner and the managers of a page manage all pages below it.
-
-### Transfer of the owner
-
-- Only the owner and the holders of the override permission can transfer the owner. The managers cannot.
-- The creator of an item gets no access as the creator. After a transfer, the previous owner keeps no access as the owner.
-
-### No access stays behind
-
-- The owner has no other citizen grant on the item. A transfer removes the other citizen grants of the new owner.
-- The removal of a manager removes only its Manage grant.
-- On events, the visibility (the View grants) and the managers (the Manage grants) are separate. A removed manager keeps only its View grant from the visibility, if it has one.
-
-### Deleted items
-
-| Items | Who has access to a deleted item |
-| - | - |
-| Wiki pages, event briefing pages | The same users as before the deletion. |
-| Event templates | Only the owner and the holders of the override permission. The grants take effect again after the restore. |
-| Events, tasks | Nobody. |
-
-### `event;manage` on events
-
-`event;manage` counts as a manager of each event. But `event;manage` alone never makes its holder a recipient of the notifications of an event: the holder needs a grant or a direct relation to the event, for example as a participant.
-
-## Items managed by this system
-
-| Item | Owner | Levels | Grantees | Override permission | Note |
-| - | - | - | - | - | - |
-| Event | Yes | View, Manage | Citizen, Role, Everyone | `event;manage` | An "everyone" View grant makes the event public. |
-| Event template | Yes | View, Edit, Manage | Citizen, Role, Everyone | `event;manage` | The share permission is `eventTemplateShare;manage`. |
-| Wiki page | Yes | View, Edit, Manage | Citizen, Role, Everyone | `wiki;manage` | A page tree. |
-| Event briefing page | None | View, Edit | Event group | `event;manage` | A page tree. The managers of the event have full access to all pages. |
-| Task | Yes | Manage | Citizen, Role | `task;manage` | The audience of a task (who sees and accepts it) is not part of this system. |
-
-## Not part of this system
-
-- The grants of the Remote Control Program. See [Remote access layer](./remote-control-program/README.md#remote-access-layer).
-- The role permissions. See [Permissions](./permissions.md).
+- The override permission and the share permission of an item kind are role permissions. Item access reads them (see [Override permission and share permission](./item-access.md#override-permission-and-share-permission)).
+- An "everyone" grant of item access gives access only to the users with the role permission of the area, for example `event;read` for an event.
+- Admin mode gives all role permissions, thus also the override permissions of all item kinds. It does not replace a grant of the Remote Control Program (decision 4 of the [Remote Control Program](./remote-control-program/README.md#decisions)). An AI client has no admin mode, but an admin can turn it on for one client.
+- `event;manage` counts as a manager of each event. But `event;manage` alone never makes its holder a recipient of the notifications of an event: the holder needs a grant or a direct relation to the event, for example as a participant.
+- A grant of the Remote Control Program can name roles and the members of an event. It reads the roles of the citizens and the members of the event at each access, but `event;manage` makes nobody a member.
+- An AI client acts as its user: it has the role permissions and the item access of the user. Its tool settings can only remove tools.
+- The owner and the managers of a task see the task also when they are not in its audience.
