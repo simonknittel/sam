@@ -7,7 +7,6 @@ import {
 } from "@/modules/common/components/TableTile";
 import {
   compareBy,
-  searchAndSortList,
   SortOrder,
   type SortComparators,
 } from "@/modules/common/utils/searchAndSortList";
@@ -76,7 +75,7 @@ export const SilcBalancesTable = async ({ className, searchParams }: Props) => {
     getSilcBalanceOfAllCitizens(),
   ]);
 
-  const sortedRows = searchAndSortList(rows, { compare: COMPARATORS[sort] });
+  const sortedRows = rows.toSorted(COMPARATORS[sort]);
 
   return (
     <TableTile

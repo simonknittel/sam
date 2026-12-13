@@ -7,12 +7,12 @@ import { type CursorDirection } from "@/modules/common/CursorPagination/cursorPa
 import { withTrace } from "@/modules/tracing/utils/withTrace";
 import {
   findTaskListPage,
-  TaskAcceptedFilter,
   TaskCreatorFilter,
-  TaskManagerFilter,
   toTaskListRow,
+  type TaskAcceptedFilter,
   type TaskListRow,
   type TaskListStatus,
+  type TaskManagerFilter,
 } from "@sam-monorepo/application";
 import { cache } from "react";
 
@@ -31,8 +31,8 @@ export const getTasks = cache(
     "getTasks",
     async (
       status: TaskListStatus,
-      accepted: string,
-      managedBy: string,
+      accepted: TaskAcceptedFilter,
+      managedBy: TaskManagerFilter,
       cursor: string | null,
       direction: CursorDirection,
     ): Promise<TasksPage> => {
@@ -42,13 +42,9 @@ export const getTasks = cache(
           await getRequestActor(),
           {
             status,
-            accepted:
-              accepted === "yes"
-                ? TaskAcceptedFilter.Yes
-                : TaskAcceptedFilter.All,
+            accepted,
             created_by: TaskCreatorFilter.All,
-            managed_by:
-              managedBy === "me" ? TaskManagerFilter.Me : TaskManagerFilter.All,
+            managed_by: managedBy,
             limit: CLOSED_TASKS_PAGE_SIZE,
             cursor: cursor ?? undefined,
           },

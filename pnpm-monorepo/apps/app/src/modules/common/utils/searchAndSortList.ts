@@ -1,6 +1,6 @@
 import { sortAscWithAndNullLast, sortDescAndNullLast } from "./sorting";
 
-export type Comparator<Item> = (first: Item, second: Item) => number;
+type Comparator<Item> = (first: Item, second: Item) => number;
 
 /** The comparator of each choice of a sort filter */
 export type SortComparators<Item, Sort extends string> = Readonly<

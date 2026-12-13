@@ -479,6 +479,7 @@ export {
   TASK_TITLE_MAX_LENGTH,
 } from "./tasks/taskLimits.js";
 export {
+  CALENDAR_DAY_TIME_RANGE_PRESETS,
   TimeRangePreset,
   getTimeRangePresetDays,
   type CalendarDayTimeRangePreset,

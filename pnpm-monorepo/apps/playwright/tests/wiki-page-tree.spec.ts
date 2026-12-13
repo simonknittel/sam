@@ -12,6 +12,7 @@ import {
   dropByKeyboard,
   moveInTreeByKeyboard,
   TreeDropZone,
+  TreeMoveKey,
 } from "../fixtures/sortable-tree";
 import { expect, test } from "../fixtures/test";
 
@@ -82,7 +83,7 @@ test("a manager reorders the pages of the sidebar tree with the mouse and moves 
    * handle shows while it has the focus.
    */
   const handle = pageHandle(page, "Kapitel B");
-  const narrations = await moveInTreeByKeyboard(handle, ["ArrowUp"]);
+  const narrations = await moveInTreeByKeyboard(handle, [TreeMoveKey.Up]);
   expect(narrations).toEqual([
     expect.stringContaining('"Kapitel B" ist jetzt in "Kapitel A".'),
   ]);

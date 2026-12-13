@@ -78,10 +78,6 @@ const getOfferedValue = (
     ? value
     : (options.at(0)?.id ?? "");
 
-/**
- * The closed dialog does not render the fields, thus each open starts with the
- * current values of the note
- */
 const UpdateNoteFields = ({
   note,
   noteTypes,

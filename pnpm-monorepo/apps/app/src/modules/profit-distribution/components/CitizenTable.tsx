@@ -8,7 +8,6 @@ import { formatDate } from "@/modules/common/utils/formatDate";
 import { getFilterParser } from "@/modules/common/utils/listFilters";
 import {
   compareBy,
-  searchAndSortList,
   SortOrder,
   type SortComparators,
 } from "@/modules/common/utils/searchAndSortList";
@@ -189,9 +188,7 @@ export const CitizenTable = ({ className, cycleData }: Props) => {
     });
   }
 
-  const rows = searchAndSortList([...rowsByCitizenId.values()], {
-    compare: COMPARATORS[sort],
-  });
+  const rows = [...rowsByCitizenId.values()].toSorted(COMPARATORS[sort]);
 
   return (
     <CitizenTableForm cycleId={cycleData.cycle.id} className="overflow-x-auto">

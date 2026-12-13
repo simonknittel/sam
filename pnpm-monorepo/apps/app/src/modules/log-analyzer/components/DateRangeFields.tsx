@@ -6,6 +6,7 @@ import {
 } from "@/modules/common/components/form/DateRangeInputs";
 import { TimeRangePresetButtons } from "@/modules/common/components/form/TimeRangePresetButtons";
 import {
+  CALENDAR_DAY_TIME_RANGE_PRESETS,
   getLocalDateKey,
   getTimeRangePresetDays,
   ORGANIZATION_TIMEZONE,
@@ -17,20 +18,10 @@ import {
  * The inputs give calendar days, thus the log analyzer offers only the presets
  * of calendar days, and "Gesamt" from the oldest log file
  */
-const CALENDAR_DAY_PRESETS: readonly CalendarDayTimeRangePreset[] = [
-  TimeRangePreset.Last7Days,
-  TimeRangePreset.Last30Days,
-  TimeRangePreset.Last90Days,
-  TimeRangePreset.ThisMonth,
-  TimeRangePreset.PreviousMonth,
-  TimeRangePreset.ThisYear,
-  TimeRangePreset.PreviousYear,
-];
-
 const isCalendarDayPreset = (
   preset: TimeRangePreset,
 ): preset is CalendarDayTimeRangePreset =>
-  CALENDAR_DAY_PRESETS.some((candidate) => candidate === preset);
+  CALENDAR_DAY_TIME_RANGE_PRESETS.some((candidate) => candidate === preset);
 
 interface Props {
   readonly value: DateRange;
@@ -68,8 +59,8 @@ export const DateRangeFields = ({
       <TimeRangePresetButtons
         presets={
           oldestLogDay
-            ? [...CALENDAR_DAY_PRESETS, TimeRangePreset.All]
-            : CALENDAR_DAY_PRESETS
+            ? [...CALENDAR_DAY_TIME_RANGE_PRESETS, TimeRangePreset.All]
+            : CALENDAR_DAY_TIME_RANGE_PRESETS
         }
         onSelect={(preset) =>
           onPreset(

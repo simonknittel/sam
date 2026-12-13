@@ -1,6 +1,5 @@
 import {
   compareBy,
-  searchAndSortList,
   SortOrder,
   type SortComparators,
 } from "@/modules/common/utils/searchAndSortList";
@@ -33,4 +32,4 @@ const COMPARATORS: SortComparators<EventSummaryRow, EventSummarySort> = {
 export const sortEventSummary = <Row extends EventSummaryRow>(
   rows: readonly Row[],
   sort: EventSummarySort,
-) => searchAndSortList(rows, { compare: COMPARATORS[sort] });
+) => rows.toSorted(COMPARATORS[sort]);

@@ -2,7 +2,8 @@ import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { MaxWidthContent } from "@/modules/common/components/layouts/MaxWidthContent";
 import { SidebarLayout } from "@/modules/common/components/layouts/SidebarLayout";
 import { SuspenseWithErrorBoundaryTile } from "@/modules/common/components/SuspenseWithErrorBoundaryTile";
-import { RoleTagsFilters } from "@/modules/roles/components/tags/RoleTagsFilters";
+import { TextSearchFilter } from "@/modules/common/components/layouts/SidebarLayout/Filters/TextSearchFilter";
+import { roleTagListFilters } from "@/modules/roles/utils/roleListFilters";
 import { RoleTagsTable } from "@/modules/roles/components/tags/RoleTagsTable";
 import { AppId } from "@sam-monorepo/domain";
 import { type Metadata } from "next";
@@ -19,7 +20,7 @@ export default async function Page({
 
   return (
     <MaxWidthContent>
-      <SidebarLayout sidebar={<RoleTagsFilters />}>
+      <SidebarLayout sidebar={<TextSearchFilter filter={roleTagListFilters.fields.q} />}>
         <SuspenseWithErrorBoundaryTile>
           <RoleTagsTable searchParams={searchParams} />
         </SuspenseWithErrorBoundaryTile>

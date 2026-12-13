@@ -14,10 +14,6 @@ interface Props {
   readonly descendantCount: number;
 }
 
-/**
- * An error shows as a toast: when a different user deleted the page before,
- * the refreshed page has no dialog anymore
- */
 export const DeleteWikiPageButton = ({
   className,
   pageId,

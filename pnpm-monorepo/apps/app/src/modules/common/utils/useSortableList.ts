@@ -59,7 +59,7 @@ const createAccessibility = (
 };
 
 /**
- * Drag and drop for a flat list. `useSortableTree` is for nested lists.
+ * Drag and drop for a flat list. `SortableTreeProvider` is for nested lists.
  *
  * Keep `getName` stable. A component that the React Compiler compiles does this
  * by itself. A new function makes a new configuration, which forgets the state

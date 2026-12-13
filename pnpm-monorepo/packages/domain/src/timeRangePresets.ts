@@ -23,7 +23,7 @@ export enum TimeRangePreset {
   All = "all",
 }
 
-export type TimeRangePresetOfDays =
+type TimeRangePresetOfDays =
   | TimeRangePreset.Last7Days
   | TimeRangePreset.Last30Days
   | TimeRangePreset.Last90Days;
@@ -38,12 +38,18 @@ export const TIME_RANGE_PRESET_DAY_COUNTS: Readonly<
 };
 
 /** The presets that `getTimeRangePresetDays()` can give as calendar days */
+export const CALENDAR_DAY_TIME_RANGE_PRESETS = [
+  TimeRangePreset.Last7Days,
+  TimeRangePreset.Last30Days,
+  TimeRangePreset.Last90Days,
+  TimeRangePreset.ThisMonth,
+  TimeRangePreset.PreviousMonth,
+  TimeRangePreset.ThisYear,
+  TimeRangePreset.PreviousYear,
+] as const satisfies readonly TimeRangePreset[];
+
 export type CalendarDayTimeRangePreset =
-  | TimeRangePresetOfDays
-  | TimeRangePreset.ThisMonth
-  | TimeRangePreset.PreviousMonth
-  | TimeRangePreset.ThisYear
-  | TimeRangePreset.PreviousYear;
+  (typeof CALENDAR_DAY_TIME_RANGE_PRESETS)[number];
 
 /**
  * `YYYY-MM-DD`. A day outside the month rolls over, thus day 0 is the last

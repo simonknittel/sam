@@ -2,7 +2,11 @@ import {
   choiceFilter,
   defineListFilters,
 } from "@/modules/common/utils/listFilters";
-import { TaskListStatus } from "@sam-monorepo/application";
+import {
+  TaskAcceptedFilter,
+  TaskListStatus,
+  TaskManagerFilter,
+} from "@sam-monorepo/application";
 
 export const taskListFilters = defineListFilters(
   {
@@ -18,18 +22,18 @@ export const taskListFilters = defineListFilters(
     accepted: choiceFilter({
       label: "Angenommen von",
       choices: [
-        { value: "all", label: "Alle" },
-        { value: "yes", label: "Mir" },
+        { value: TaskAcceptedFilter.All, label: "Alle" },
+        { value: TaskAcceptedFilter.Yes, label: "Mir" },
       ],
-      defaultValue: "all",
+      defaultValue: TaskAcceptedFilter.All,
     }),
     managed_by: choiceFilter({
       label: "Verwaltet von",
       choices: [
-        { value: "all", label: "Alle" },
-        { value: "me", label: "Mir" },
+        { value: TaskManagerFilter.All, label: "Alle" },
+        { value: TaskManagerFilter.Me, label: "Mir" },
       ],
-      defaultValue: "all",
+      defaultValue: TaskManagerFilter.All,
     }),
   },
   { cursorPagination: true },

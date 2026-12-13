@@ -39,6 +39,7 @@ import {
   dropByKeyboard,
   moveInTreeByKeyboard,
   TreeDropZone,
+  TreeMoveKey,
 } from "../fixtures/sortable-tree";
 import { expect, test } from "../fixtures/test";
 
@@ -360,14 +361,14 @@ test("a manager moves a group with the keyboard, and the lineup offers no place 
    */
   const handle = positionHandle(page, "Gruppe");
   const narrations = await moveInTreeByKeyboard(handle, [
-    "ArrowDown",
-    "ArrowDown",
-    "ArrowDown",
-    "ArrowDown",
-    "ArrowDown",
-    "ArrowUp",
-    "ArrowUp",
-    "ArrowUp",
+    TreeMoveKey.Down,
+    TreeMoveKey.Down,
+    TreeMoveKey.Down,
+    TreeMoveKey.Down,
+    TreeMoveKey.Down,
+    TreeMoveKey.Up,
+    TreeMoveKey.Up,
+    TreeMoveKey.Up,
   ]);
   expect(narrations.slice(0, 5)).toEqual([
     expect.stringContaining('"Gruppe" ist jetzt am Anfang von "Ebene 1".'),

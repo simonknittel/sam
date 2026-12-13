@@ -69,9 +69,8 @@ export default function Modal({
    * on a click then gives the focus to its trigger. A popover that opened on
    * a hover does not control the focus, thus the focus goes to the body.
    * A modal that its parent removes (and does not close through `isOpen`)
-   * does not get this event. Then the parent must close the popover (for
-   * example UpdateVariantButton). A modal inside this modal does not see the
-   * popover.
+   * does not get this event. Then the parent must close the popover. A modal
+   * inside this modal does not see the popover.
    */
   const closePopover = (open: boolean) => {
     if (!open) popover?.closePopover();

@@ -16,6 +16,12 @@ export enum TreeDropZone {
   After = "after",
 }
 
+/** The keys that move a picked-up node to the place above or below */
+export enum TreeMoveKey {
+  Down = "ArrowDown",
+  Up = "ArrowUp",
+}
+
 /** The share of the height of a row from its edge, inside the edge zone */
 const EDGE_OFFSET = 0.1;
 
@@ -61,7 +67,7 @@ export const dragInTreeByMouse = async (
  */
 export const moveInTreeByKeyboard = async (
   handle: Locator,
-  keys: readonly ("ArrowDown" | "ArrowUp")[],
+  keys: readonly TreeMoveKey[],
 ) => {
   const page = handle.page();
   await handle.focus();

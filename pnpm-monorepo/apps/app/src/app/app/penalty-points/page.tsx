@@ -1,7 +1,8 @@
 import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { SidebarLayout } from "@/modules/common/components/layouts/SidebarLayout";
 import { SuspenseWithErrorBoundaryTile } from "@/modules/common/components/SuspenseWithErrorBoundaryTile";
-import { Filters } from "@/modules/penalty-points/components/Filters";
+import { RadioFilter } from "@/modules/common/components/layouts/SidebarLayout/Filters/RadioFilter";
+import { penaltyEntryListFilters } from "@/modules/penalty-points/utils/penaltyEntryListFilters";
 import { PenaltyEntries } from "@/modules/penalty-points/components/PenaltyEntries";
 import { AppId } from "@sam-monorepo/domain";
 
@@ -11,7 +12,7 @@ export default async function Page({
   await authorizeAppPage(AppId.PenaltyPoints, "/app/penalty-points");
 
   return (
-    <SidebarLayout sidebar={<Filters />}>
+    <SidebarLayout sidebar={<RadioFilter filter={penaltyEntryListFilters.fields.status} />}>
       <SuspenseWithErrorBoundaryTile>
         <PenaltyEntries searchParams={searchParams} />
       </SuspenseWithErrorBoundaryTile>
