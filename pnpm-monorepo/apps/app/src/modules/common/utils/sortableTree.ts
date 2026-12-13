@@ -182,16 +182,20 @@ const toTreeDropSlot = (
 };
 
 /**
- * The target that shows the place on the page: inside a parent that hides its
- * children or has no other children, else before the sibling that follows or
- * after the last sibling. Null for the top level without other nodes.
+ * The target that shows the place on the page: inside the parent for its first
+ * place and for a parent that hides its children, else before the sibling that
+ * follows or after the last sibling. Null for the top level without other
+ * nodes.
  */
 export const toTreeDropTarget = (
   model: TreeModel,
   activeId: string,
   { parentId, index }: TreeDropSlot,
 ): TreeDropTarget | null => {
-  if (parentId !== null && !getNode(model, parentId).showsChildren)
+  if (
+    parentId !== null &&
+    (index === 0 || !getNode(model, parentId).showsChildren)
+  )
     return { id: parentId, position: TreeDropPosition.Inside };
 
   const siblingIds = getSiblingIdsWithout(model, parentId, activeId);
@@ -200,11 +204,9 @@ export const toTreeDropTarget = (
     return { id: followingId, position: TreeDropPosition.Before };
 
   const lastId = siblingIds.at(-1);
-  if (lastId !== undefined)
-    return { id: lastId, position: TreeDropPosition.After };
-
-  if (parentId === null) return null;
-  return { id: parentId, position: TreeDropPosition.Inside };
+  return lastId === undefined
+    ? null
+    : { id: lastId, position: TreeDropPosition.After };
 };
 
 export const isSameTreeDropSlot = (
@@ -259,43 +261,33 @@ interface RowCandidate {
 }
 
 /**
- * The places that a row offers, from the top to the bottom. Below a row
- * without visible children, the row and each ancestor whose block ends there
- * offer a place after them, the deepest first.
+ * The places that a row offers, from the top to the bottom. A row with visible
+ * children offers no place after it: the place after its block is at the
+ * bottom of its last visible row. Below a row without visible children, the
+ * row and each ancestor whose block ends there offer a place after them, the
+ * deepest first.
  */
 const getRowCandidates = (
   model: TreeModel,
   activeId: string,
   rowId: string,
 ): RowCandidate[] => {
-  const row = getNode(model, rowId);
-  const before: RowCandidate = {
-    zone: RowZone.Top,
-    slot: toTreeDropSlot(model, activeId, {
-      id: rowId,
-      position: TreeDropPosition.Before,
-    }),
-    levelId: rowId,
-  };
-
-  if (row.showsChildren)
-    return [
-      before,
-      {
-        zone: RowZone.Bottom,
-        slot: { parentId: rowId, index: 0 },
-        levelId: rowId,
-      },
-    ];
-
   const candidates: RowCandidate[] = [
-    before,
+    {
+      zone: RowZone.Top,
+      slot: toTreeDropSlot(model, activeId, {
+        id: rowId,
+        position: TreeDropPosition.Before,
+      }),
+      levelId: rowId,
+    },
     {
       zone: RowZone.Middle,
       slot: { parentId: rowId, index: 0 },
       levelId: rowId,
     },
   ];
+  if (getNode(model, rowId).showsChildren) return candidates;
 
   for (
     let currentId: string | null = rowId;
@@ -340,7 +332,11 @@ export const getKeyboardTreeDropSlots = (
   return slots;
 };
 
-/** The edge zones of a row that also offers a place inside it */
+/**
+ * The share of the height of a row, from its edge, for the place before or
+ * after it when the row also offers the place inside it. The rest of the row
+ * is for the place inside it.
+ */
 const EDGE_ZONE_SHARE = 0.25;
 
 const findNearestRow = (
@@ -363,15 +359,17 @@ const findNearestRow = (
   return nearest;
 };
 
-const getPointerZone = (
-  ratio: number,
-  showsChildren: boolean,
-  offersMiddle: boolean,
-) => {
-  if (showsChildren || !offersMiddle)
+/**
+ * Without the place inside, the halves of the row give the places before and
+ * after it. Without a place after the row, the place inside goes to the
+ * bottom edge.
+ */
+const getPointerZone = (ratio: number, offeredZones: ReadonlySet<RowZone>) => {
+  if (!offeredZones.has(RowZone.Middle))
     return ratio < 0.5 ? RowZone.Top : RowZone.Bottom;
   if (ratio < EDGE_ZONE_SHARE) return RowZone.Top;
-  if (ratio > 1 - EDGE_ZONE_SHARE) return RowZone.Bottom;
+  if (ratio > 1 - EDGE_ZONE_SHARE && offeredZones.has(RowZone.Bottom))
+    return RowZone.Bottom;
   return RowZone.Middle;
 };
 
@@ -405,11 +403,11 @@ const pickByIndentation = (
 
 /**
  * The place under the pointer. The top edge of a row puts the node before it,
- * the middle into it and the bottom edge after it. A row with visible
- * children has no middle: its bottom half puts the node before its first
- * child. At the bottom of the last row of a block, the horizontal position
- * of the pointer chooses the level. A zone without an allowed place gives the
- * allowed place of the row that is nearest to the pointer.
+ * the middle into it (as the first child) and the bottom edge after it. A row
+ * with visible children has no bottom edge: the place inside it goes down to
+ * its bottom. At the bottom of the last row of a block, the horizontal
+ * position of the pointer chooses the level. A zone without an allowed place
+ * gives the nearest allowed zone of the same row.
  *
  * @param rects The rows that the page shows; a row without a rectangle is
  *   ignored
@@ -433,13 +431,8 @@ export const getPointerTreeDropSlot = (
   const candidates = getRowCandidates(model, activeId, row.id).filter(
     ({ slot }) => isTreeDropSlotAllowed(model, activeId, slot, rules),
   );
-  const zone = getPointerZone(
-    ratio,
-    getNode(model, row.id).showsChildren,
-    candidates.some((candidate) => candidate.zone === RowZone.Middle),
-  );
-
   const offeredZones = new Set(candidates.map((candidate) => candidate.zone));
+  const zone = getPointerZone(ratio, offeredZones);
   const chosenZone = offeredZones.has(zone)
     ? zone
     : findNearestZone(offeredZones, ratio);
