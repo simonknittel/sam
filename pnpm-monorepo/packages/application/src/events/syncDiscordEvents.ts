@@ -6,7 +6,11 @@ import {
   buildBriefingRootPageSeed,
   mapEventVisibilityToGrants,
 } from "@sam-monorepo/domain";
-import { replaceAccessGrantsInTransaction } from "../access/accessGrantWrites.js";
+import {
+  deleteOwnerManageGrant,
+  replaceAccessGrantsInTransaction,
+} from "../access/accessGrantWrites.js";
+import { writeLegacyOwner } from "../access/legacyAccessStorage.js";
 import {
   DiscordOutcome,
   type ApplicationContext,
@@ -258,7 +262,8 @@ const reconcileDiscordEvent = async (
   /**
    * The citizen of the Discord creator can come after the import of the
    * event. Thus each run looks for it again. It becomes the owner only of an
-   * event without one: a transferred owner stays.
+   * event without one: a transferred owner stays. As after a transfer, the
+   * new owner keeps no own Manage grant.
    */
   let linkedCreator = false;
   if (existingEvent.createdById === null) {
@@ -268,21 +273,31 @@ const reconcileDiscordEvent = async (
     );
 
     if (createdById) {
-      /**
-       * The condition on the owner keeps an owner that a transfer set after
-       * the load of the event
-       */
-      await context.prisma.$transaction([
-        context.prisma.event.update({
+      const item = {
+        kind: AccessItemKind.Event,
+        id: existingEvent.id,
+      } as const;
+
+      await context.prisma.$transaction(async (transaction) => {
+        await transaction.event.update({
           where: { id: existingEvent.id },
           data: { createdById },
           select: { id: true },
-        }),
-        context.prisma.event.updateMany({
+        });
+        /**
+         * The condition on the owner keeps an owner that a transfer set after
+         * the load of the event
+         */
+        const { count } = await transaction.event.updateMany({
           where: { id: existingEvent.id, ownerId: null },
           data: { ownerId: createdById },
-        }),
-      ]);
+        });
+        if (
+          count > 0 &&
+          (await deleteOwnerManageGrant(transaction, item, createdById))
+        )
+          await writeLegacyOwner(transaction, item, createdById);
+      });
       linkedCreator = true;
     }
   }

@@ -1,8 +1,16 @@
 import { prisma } from "@sam-monorepo/database";
 import { EventSource } from "@sam-monorepo/database/browser";
-import { AuditEventType, EventParticipationChange } from "@sam-monorepo/domain";
+import {
+  AccessGranteeKind,
+  AccessItemKind,
+  AccessLevel,
+  AuditEventType,
+  EventParticipationChange,
+  getAccessManagers,
+} from "@sam-monorepo/domain";
 import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, test } from "vitest";
+import { createAccessGrants, findAccessGrants } from "../../test/accessData.js";
 import {
   createTestApplicationContext,
   TEST_NOW,
@@ -168,6 +176,68 @@ describe("syncDiscordEvents", () => {
       { citizenId: lateAttendee.id, isCancelled: false },
       { citizenId: withdrawnAttendee.id, isCancelled: true },
     ]);
+  });
+
+  test("the citizen of the Discord creator becomes the owner of an event without one and keeps no own Manage grant", async () => {
+    const creator = await createCitizen(CREATOR_DISCORD_ID);
+    const manager = await createCitizen("manager-discord-id");
+    const transferredOwner = await createCitizen("owner-discord-id");
+    const createEvent = (scheduledEvent: DiscordScheduledEvent) =>
+      prisma.event.create({
+        data: {
+          source: EventSource.DISCORD,
+          discordId: scheduledEvent.id,
+          discordCreatorId: CREATOR_DISCORD_ID,
+          name: scheduledEvent.name,
+          startTime: scheduledEvent.startTime,
+        },
+      });
+    const ownerlessScheduledEvent = createScheduledEvent();
+    const ownerlessEvent = await createEvent(ownerlessScheduledEvent);
+    const transferredScheduledEvent = createScheduledEvent();
+    const transferredEvent = await createEvent(transferredScheduledEvent);
+    await prisma.event.update({
+      where: { id: transferredEvent.id },
+      data: { ownerId: transferredOwner.id },
+    });
+    for (const { id } of [ownerlessEvent, transferredEvent])
+      await createAccessGrants({ kind: AccessItemKind.Event, id }, [
+        {
+          grantee: { kind: AccessGranteeKind.Citizen, citizenId: creator.id },
+          level: AccessLevel.Manage,
+        },
+        {
+          grantee: { kind: AccessGranteeKind.Citizen, citizenId: manager.id },
+          level: AccessLevel.Manage,
+        },
+      ]);
+
+    const { context } = createTestApplicationContext({
+      discord: createTestDiscordGateway({
+        scheduledEvents: [ownerlessScheduledEvent, transferredScheduledEvent],
+      }),
+    });
+    await syncDiscordEvents(context);
+
+    const findOwnerAndManagers = async (eventId: string) => {
+      const { ownerId } = await prisma.event.findUniqueOrThrow({
+        where: { id: eventId },
+        select: { ownerId: true },
+      });
+      const { citizenIds } = getAccessManagers(
+        await findAccessGrants({ kind: AccessItemKind.Event, id: eventId }),
+      );
+
+      return { ownerId, managerIds: citizenIds.toSorted() };
+    };
+    expect(await findOwnerAndManagers(ownerlessEvent.id)).toEqual({
+      ownerId: creator.id,
+      managerIds: [manager.id],
+    });
+    expect(await findOwnerAndManagers(transferredEvent.id)).toEqual({
+      ownerId: transferredOwner.id,
+      managerIds: [creator.id, manager.id].toSorted(),
+    });
   });
 
   test("a withdrawal cancels the sign-up, and a new RSVP adds a new row", async () => {

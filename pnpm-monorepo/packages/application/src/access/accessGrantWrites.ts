@@ -1,4 +1,8 @@
-import type { Prisma } from "@sam-monorepo/database/client";
+import {
+  AccessGrantGranteeKind,
+  AccessGrantLevel,
+  type Prisma,
+} from "@sam-monorepo/database/client";
 import type { AccessGrant } from "@sam-monorepo/domain";
 import {
   buildAccessGrantItemWhere,
@@ -33,4 +37,27 @@ export const replaceAccessGrantsInTransaction = async (
     });
 
   await writeLegacyAccessGrants(transaction, item, grants);
+};
+
+/**
+ * The owner manages already, thus a new owner keeps no own citizen Manage
+ * grant on the item. Call it in the transaction of the owner write.
+ *
+ * @returns Whether a grant was removed
+ */
+export const deleteOwnerManageGrant = async (
+  transaction: Prisma.TransactionClient,
+  item: AccessGrantItem,
+  ownerId: string,
+): Promise<boolean> => {
+  const { count } = await transaction.accessGrant.deleteMany({
+    where: {
+      ...buildAccessGrantItemWhere(item),
+      granteeKind: AccessGrantGranteeKind.citizen,
+      granteeCitizenId: ownerId,
+      level: AccessGrantLevel.manage,
+    },
+  });
+
+  return count > 0;
 };

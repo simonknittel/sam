@@ -1,8 +1,4 @@
 import {
-  AccessGrantGranteeKind,
-  AccessGrantLevel,
-} from "@sam-monorepo/database/client";
-import {
   AccessGranteeKind,
   AccessItemKind,
   AccessLevel,
@@ -19,7 +15,7 @@ import { idSchema } from "../pagination.js";
 import { requireActiveCitizens } from "../spynet/requireActiveCitizens.js";
 import { withSpan } from "../withSpan.js";
 import { AccessErrorMessage } from "./accessErrors.js";
-import { buildAccessGrantItemWhere } from "./accessGrantRows.js";
+import { deleteOwnerManageGrant } from "./accessGrantWrites.js";
 import { lockAccessItem } from "./accessItemLock.js";
 import { loadAccessTarget } from "./accessTargets.js";
 
@@ -95,14 +91,7 @@ export const transferAccessOwner = (
         if (current.ownerId !== target.ownerId)
           throw new ConflictError(AccessErrorMessage.OwnerChanged);
 
-        await transaction.accessGrant.deleteMany({
-          where: {
-            ...buildAccessGrantItemWhere(item),
-            granteeKind: AccessGrantGranteeKind.citizen,
-            granteeCitizenId: input.new_owner_id,
-            level: AccessGrantLevel.manage,
-          },
-        });
+        await deleteOwnerManageGrant(transaction, item, input.new_owner_id);
         await target.writeOwner(
           transaction,
           current.ownerId,
