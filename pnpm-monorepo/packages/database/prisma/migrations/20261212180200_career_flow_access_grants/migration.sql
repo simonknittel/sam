@@ -4,7 +4,7 @@
 -- The contract migration of the access grants removes it.
 --
 -- Each statement can run again: a second run after a failure changes nothing
--- that the first run wrote (see docs/changing-database-schema.md).
+-- that the first run wrote (see docs/development/changing-database-schema.md).
 --
 -- The ids are 25 characters, start with "c" and have only lowercase letters
 -- and digits, like the ids of access_grants_backfill.
