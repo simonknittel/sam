@@ -7,6 +7,7 @@ The documents of the systems:
 | Document | Content |
 | - | - |
 | [Permissions](./permissions.md) | The rules of the permission model that are not easy to see in the code. |
+| [Access](./access.md) | The owner, the managers and the grants of single items: events, event templates, wiki pages, briefing pages and tasks. |
 | [MCP Server](./mcp-server.md) | The remote MCP server: the OAuth design, the configuration, the rules for tools and the files for AI agents. |
 | [Embedded App Authentication](./embedded-app-authentication.md) | The signed token for the external apps under `/app/external/<app>`: the contract for the teams of these apps. |
 | [Remote Control Program](./remote-control-program/README.md) | The connection between the game client and SAM: the runtimes, the relay, the access layers and the consumers. |

@@ -55,7 +55,7 @@ export const buildViewerAccessGrantWhere = (
 /**
  * The citizens who hold one of the roles directly or through a role that
  * inherits it. A superset: a Prisma where cannot compare the level of a role
- * assignment with the maximum level of the role (see `docs/permissions.md`),
+ * assignment with the maximum level of the role (see `docs/architecture/permissions.md`),
  * thus the callers decide with the effective roles.
  */
 export const buildRoleHolderWhere = (
