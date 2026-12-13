@@ -59,10 +59,11 @@ const editModeToggle = (page: Page) =>
   page.locator("article button[aria-pressed]");
 
 /** The grants of a page as `level:kind:grantee`, sorted */
+/** Without the owner grant */
 const findPageGrants = async (prisma: PrismaClient, pageId: string) =>
   (
     await prisma.accessGrant.findMany({
-      where: { wikiPageId: pageId },
+      where: { wikiPageId: pageId, level: { not: AccessGrantLevel.owner } },
       select: {
         granteeKind: true,
         granteeCitizenId: true,
@@ -709,9 +710,11 @@ test("a page manager sees the owner but cannot transfer it", async ({
       `${AccessGrantLevel.manage}:${AccessGrantGranteeKind.citizen}:${manager.entity.id}`,
     ]);
   expect(
-    (await prisma.wikiPage.findUniqueOrThrow({ where: { id: wikiPage.id } }))
-      .ownerId,
-  ).toBe(owner.entity.id);
+    await prisma.accessGrant.findFirst({
+      where: { wikiPageId: wikiPage.id, level: AccessGrantLevel.owner },
+      select: { granteeCitizenId: true },
+    }),
+  ).toEqual({ granteeCitizenId: owner.entity.id });
 
   await switchUser(owner.user);
   await page.goto(href);

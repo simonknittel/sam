@@ -6,6 +6,7 @@ import {
   createCitizen,
   createRole,
   createRoleTag,
+  ownerGrantRows,
 } from "../fixtures/factories";
 import {
   clickUntilVisible,
@@ -291,7 +292,7 @@ test("in the edit dialog of a task, Escape closes only the role picker, and a ro
       rewardType: TaskRewardType.TEXT,
       rewardTypeTextValue: "Ruhm und Ehre",
       createdById: creator.entity.id,
-      ownerId: creator.entity.id,
+      accessGrants: { create: ownerGrantRows(creator.entity.id) },
       requiredRoles: { connect: [{ id: pilot.id }, { id: secretRole.id }] },
     },
   });

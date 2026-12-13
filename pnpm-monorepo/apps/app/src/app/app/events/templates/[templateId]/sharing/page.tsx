@@ -96,7 +96,7 @@ const EventTemplateSharing = async ({ templateId }: Props) => {
           <TransferOwnership
             action={transferEventTemplateOwnership}
             itemId={template.id}
-            currentOwnerId={template.ownerId}
+            currentOwnerId={context.ownerId}
             buttonLabel="Besitz übertragen"
             heading="Besitz übertragen"
             description="Der ausgewählte Citizen wird Besitzer dieser Vorlage. Er kann sie löschen und den Besitz weitergeben."

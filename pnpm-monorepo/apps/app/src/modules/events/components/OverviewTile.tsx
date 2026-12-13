@@ -5,7 +5,7 @@ import { DiscordMarkdown } from "@/modules/common/components/DiscordMarkdown";
 import { ImageUpload } from "@/modules/common/components/ImageUpload";
 import { formatDate } from "@/modules/common/utils/formatDate";
 import { getPublicUploadUrl } from "@/modules/common/utils/getPublicUploadUrl";
-import type { EventDetails } from "@sam-monorepo/application";
+import { getAccessOwner, type EventDetails } from "@sam-monorepo/application";
 import { EventSource } from "@sam-monorepo/database/client";
 import { getGuildScheduledEventPath } from "@sam-monorepo/domain";
 import clsx from "clsx";
@@ -20,6 +20,7 @@ interface Props {
 
 export const OverviewTile = ({ className, event, showCoverUpload }: Props) => {
   const showActions = event.startTime > new Date();
+  const owner = getAccessOwner(event.accessGrants);
 
   return (
     <section
@@ -107,7 +108,7 @@ export const OverviewTile = ({ className, event, showCoverUpload }: Props) => {
           <dt className="mt-4 font-mono text-xs text-neutral-500 uppercase">
             Organisator
           </dt>
-          <dd>{event.owner ? <CitizenLink citizen={event.owner} /> : "-"}</dd>
+          <dd>{owner ? <CitizenLink citizen={owner} /> : "-"}</dd>
 
           <dt className="mt-4 font-mono text-xs text-neutral-500 uppercase">
             Erstellt am

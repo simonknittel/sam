@@ -1,4 +1,7 @@
-import { WikiPageNamespace } from "@sam-monorepo/database/client";
+import {
+  AccessGrantLevel,
+  WikiPageNamespace,
+} from "@sam-monorepo/database/client";
 import { expectAuditEvents } from "../fixtures/audit";
 import {
   createAppEvent,
@@ -70,15 +73,18 @@ test.describe("the wiki write tool of the MCP server", () => {
         select: {
           namespace: true,
           visibility: true,
-          ownerId: true,
           createdById: true,
+          accessGrants: {
+            where: { level: AccessGrantLevel.owner },
+            select: { granteeCitizenId: true },
+          },
         },
       }),
     ).toEqual({
       namespace: WikiPageNamespace.WIKI,
       visibility: WikiPageVisibility.RESTRICTED,
-      ownerId: author.entity.id,
       createdById: author.entity.id,
+      accessGrants: [{ granteeCitizenId: author.entity.id }],
     });
 
     // The content writes the event of an editor session
@@ -147,8 +153,13 @@ test.describe("the wiki write tool of the MCP server", () => {
       namespace: WikiPageNamespace.EVENT,
       eventId: event.id,
       parentId: rootPage?.id,
-      ownerId: null,
     });
+    /** A page of a briefing has no owner */
+    expect(
+      await prisma.accessGrant.count({
+        where: { wikiPageId: page.id, level: AccessGrantLevel.owner },
+      }),
+    ).toBe(0);
 
     expect(
       await callForError(client, "create_wiki_page", {

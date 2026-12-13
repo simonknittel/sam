@@ -17,6 +17,7 @@ import {
   createWikiPage,
   futureEvent,
   LINEUP_PERMISSIONS,
+  ownerGrantRows,
   redactedEmailOf,
   roleGrant,
   wikiDocument,
@@ -492,7 +493,7 @@ test.describe("the read tools of the MCP server", () => {
         rewardType: TaskRewardType.NEW_SILC,
         rewardSilcValue: 50,
         createdById: creator.entity.id,
-        ownerId: creator.entity.id,
+        accessGrants: { create: ownerGrantRows(creator.entity.id) },
       },
     });
     const hiddenTask = await prisma.task.create({
@@ -502,7 +503,7 @@ test.describe("the read tools of the MCP server", () => {
         rewardType: TaskRewardType.TEXT,
         rewardTypeTextValue: "Ruhm und Ehre",
         createdById: creator.entity.id,
-        ownerId: creator.entity.id,
+        accessGrants: { create: ownerGrantRows(creator.entity.id) },
         hiddenForOtherRoles: true,
         requiredRoles: { connect: { id: secretRole.id } },
       },

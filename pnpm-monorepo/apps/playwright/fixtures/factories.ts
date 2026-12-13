@@ -321,7 +321,19 @@ const ACCESS_GRANT_LEVELS: Record<AccessLevel, AccessGrantLevel> = {
   [AccessLevel.View]: AccessGrantLevel.view,
   [AccessLevel.Edit]: AccessGrantLevel.edit,
   [AccessLevel.Manage]: AccessGrantLevel.manage,
+  [AccessLevel.Owner]: AccessGrantLevel.owner,
 };
+
+/** The owner grant of an item, for `toAccessGrantRows()`. Null: no owner. */
+const ownerGrants = (ownerId: string | null | undefined): AccessGrant[] =>
+  ownerId
+    ? [
+        {
+          grantee: { kind: AccessGranteeKind.Citizen, citizenId: ownerId },
+          level: AccessLevel.Owner,
+        },
+      ]
+    : [];
 
 /**
  * The rows of the grants for a nested `accessGrants: { create }`, as the
@@ -397,9 +409,10 @@ export const createWikiPage = (
       sidebarMode,
       content: content ? JSON.parse(JSON.stringify(content)) : undefined,
       searchText: content ? extractText(content) : "",
-      ownerId,
       sortOrder,
-      accessGrants: { create: toAccessGrantRows(grants) },
+      accessGrants: {
+        create: toAccessGrantRows([...ownerGrants(ownerId), ...grants]),
+      },
     },
   });
 
@@ -578,6 +591,10 @@ const managerGrants = ({
 export const managerGrantRows = (options: ManagerGrantsOptions) =>
   toAccessGrantRows(managerGrants(options));
 
+/** The owner grant of an item for a nested `accessGrants: { create }` */
+export const ownerGrantRows = (ownerId: string | null | undefined) =>
+  toAccessGrantRows(ownerGrants(ownerId));
+
 /**
  * discordImage stays unset on purpose: it would make the page fetch from the
  * Discord CDN.
@@ -609,11 +626,11 @@ export const createEvent = async (
       location,
       discordGuildId: "playwright-guild",
       createdById: creator?.id ?? null,
-      ownerId: creator?.id ?? null,
       accessGrants: {
-        create: toAccessGrantRows(
-          mapEventVisibilityToGrants(EventVisibility.PUBLIC, []),
-        ),
+        create: toAccessGrantRows([
+          ...ownerGrants(creator?.id),
+          ...mapEventVisibilityToGrants(EventVisibility.PUBLIC, []),
+        ]),
       },
     },
   });
@@ -663,7 +680,6 @@ export const createAppEvent = (
       lineupEnabled,
       visibility,
       createdById,
-      ownerId: createdById,
       visibilityRoles: {
         create: visibilityRoleIds.map((roleId) => ({ roleId })),
       },
@@ -672,6 +688,7 @@ export const createAppEvent = (
       },
       accessGrants: {
         create: toAccessGrantRows([
+          ...ownerGrants(createdById),
           ...mapEventVisibilityToGrants(visibility, visibilityRoleIds),
           ...managerGrants({
             citizenIds: managerCitizenIds,
@@ -1077,7 +1094,6 @@ export const createEventTemplate = async (
       createdById: ownedById,
       updatedById: ownedById,
       ownedById,
-      ownerId: ownedById,
       visibilityRoles: {
         create: visibilityRoleIds.map((roleId) => ({ roleId })),
       },
@@ -1085,12 +1101,13 @@ export const createEventTemplate = async (
         create: roleAccess.map(({ roleId, type }) => ({ roleId, type })),
       },
       accessGrants: {
-        create: toAccessGrantRows(
-          mergeAccessGrants([
+        create: toAccessGrantRows([
+          ...ownerGrants(ownedById),
+          ...mergeAccessGrants([
             ...mapEventTemplateRoleAccessToGrants(roleAccess),
             ...managerGrants({ roleIds: managerRoleIds }),
           ]),
-        ),
+        ]),
       },
       wikiPages: { create: buildBriefingRootPageSeed(ownedById) },
     },

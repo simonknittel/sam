@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import {
+  AccessGrantLevel,
   WikiPageSnapshotKind,
   WikiPageUploadKind,
 } from "@sam-monorepo/database/client";
@@ -124,7 +125,12 @@ test("copy'n'paste inserts a page with its readable children under another page"
   });
   expect(rootCopy.parentId).toBe(target.id);
   expect(rootCopy.visibility).toBe(WikiPageVisibility.INHERIT);
-  expect(rootCopy.ownerId).toBeNull();
+  /** No owner grant: the copy inherits the owner of its parent */
+  expect(
+    await prisma.accessGrant.count({
+      where: { wikiPageId: rootCopy.id, level: AccessGrantLevel.owner },
+    }),
+  ).toBe(0);
 
   const chapterCopy = await prisma.wikiPage.findFirstOrThrow({
     where: { title: "Kapitel", parentId: rootCopy.id },

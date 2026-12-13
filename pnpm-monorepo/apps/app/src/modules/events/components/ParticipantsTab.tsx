@@ -9,6 +9,7 @@ import { Tile } from "@/modules/common/components/Tile";
 import { TransferOwnership } from "@/modules/common/components/TransferOwnership";
 import { CreateOrUpdateSilcTransaction } from "@/modules/silc/components/CreateOrUpdateSilcTransaction";
 import {
+  getAccessOwner,
   toAccessManagerRows,
   type EventDetails,
 } from "@sam-monorepo/application";
@@ -60,6 +61,7 @@ export const ParticipantsTab = async ({
 
   const access = await getEventAccess(event);
   const isUpdatable = isEventUpdatable(event);
+  const owner = getAccessOwner(event.accessGrants);
   const canTransferOwner =
     access.canTransferOwner && isUpdatable && (await canChooseCitizens());
 
@@ -84,7 +86,7 @@ export const ParticipantsTab = async ({
               <TransferOwnership
                 action={transferEventOwnership}
                 itemId={event.id}
-                currentOwnerId={event.ownerId}
+                currentOwnerId={owner?.id ?? null}
                 buttonLabel="Organisator übertragen"
                 buttonVariant={Button2Variant.Secondary}
                 /* The heading and a label are wider than the column */
@@ -95,7 +97,7 @@ export const ParticipantsTab = async ({
             ) : null
           }
         >
-          {event.owner ? <CitizenLink citizen={event.owner} /> : "-"}
+          {owner ? <CitizenLink citizen={owner} /> : "-"}
         </Tile>
 
         <Tile
@@ -108,7 +110,7 @@ export const ParticipantsTab = async ({
         >
           <ManagerList
             itemId={event.id}
-            {...toAccessManagerRows(event.accessGrants, event.ownerId)}
+            {...toAccessManagerRows(event.accessGrants)}
             removeAction={
               access.canChangeAccess && isUpdatable
                 ? removeEventManager

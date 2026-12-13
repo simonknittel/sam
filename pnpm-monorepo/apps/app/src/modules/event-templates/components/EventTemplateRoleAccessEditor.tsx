@@ -36,6 +36,9 @@ const toAccessChoice = (level: AccessLevel): AccessChoice => {
       return AccessChoice.Edit;
     case AccessLevel.Manage:
       return AccessChoice.Manage;
+    /** Only a citizen can be the owner */
+    case AccessLevel.Owner:
+      throw new Error("A role grant cannot have the level Owner");
     default:
       throw new Error(`Unknown access level: ${level satisfies never}`);
   }

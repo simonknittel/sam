@@ -14,6 +14,7 @@ import {
   ONE_DAY_MS,
   ONE_HOUR_MS,
   ONE_MINUTE_MS,
+  ownerGrantRows,
   type TestCitizen,
 } from "../fixtures/factories";
 import {
@@ -40,7 +41,7 @@ const createTask = (
       rewardType: TaskRewardType.TEXT,
       rewardTypeTextValue: "Ruhm und Ehre",
       createdById: creator.entity.id,
-      ownerId: creator.entity.id,
+      accessGrants: { create: ownerGrantRows(creator.entity.id) },
       /**
        * Set by the test instead of the database, thus it is later than the
        * email confirmation of the citizens created before

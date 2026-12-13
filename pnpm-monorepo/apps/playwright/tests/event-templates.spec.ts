@@ -340,7 +340,10 @@ test("a share at Manage lets the members of a role change and delete the templat
   await expect
     .poll(() =>
       prisma.accessGrant.findMany({
-        where: { eventTemplateId: template.id },
+        where: {
+          eventTemplateId: template.id,
+          level: { not: AccessGrantLevel.owner },
+        },
         select: { granteeRoleId: true, level: true },
       }),
     )

@@ -1,6 +1,10 @@
 import type { Locator, Page } from "@playwright/test";
 import type { Prisma, PrismaClient } from "@sam-monorepo/database/client";
-import { TaskRewardType, TaskVisibility } from "@sam-monorepo/database/client";
+import {
+  AccessGrantLevel,
+  TaskRewardType,
+  TaskVisibility,
+} from "@sam-monorepo/database/client";
 import { expectAuditEvents } from "../fixtures/audit";
 import { startParallelChange } from "../fixtures/database";
 import {
@@ -8,6 +12,7 @@ import {
   createCitizen,
   createRole,
   managerGrantRows,
+  ownerGrantRows,
   type TestCitizen,
 } from "../fixtures/factories";
 import {
@@ -69,7 +74,7 @@ const createNewSilcTask = (
       rewardType: TaskRewardType.NEW_SILC,
       rewardSilcValue: 50,
       createdById: creator.entity.id,
-      ownerId: creator.entity.id,
+      accessGrants: { create: ownerGrantRows(creator.entity.id) },
       assignments: {
         create: {
           citizenId: worker.entity.id,
@@ -293,11 +298,9 @@ test("a citizen manager changes a task but cannot transfer it, and only the owne
     handle: "task-managerin",
     permissionStrings: ["task;read", "citizen;read"],
   });
-  const task = await createTextTask(prisma, owner, "Konvoi sichern", {
-    accessGrants: {
-      create: managerGrantRows({ citizenIds: [manager.entity.id] }),
-    },
-  });
+  const task = await createTextTask(prisma, owner, "Konvoi sichern", {}, [
+    manager.entity.id,
+  ]);
 
   await signIn(manager.user);
   await page.goto(`/app/tasks/${task.id}`);
@@ -334,8 +337,13 @@ test("a citizen manager changes a task but cannot transfer it, and only the owne
   await transferDialog.getByRole("button", { name: "Übertragen" }).click();
   await expect(page.getByText(SAVED_TEXT)).toBeVisible();
   await expect
-    .poll(() => prisma.task.findUniqueOrThrow({ where: { id: task.id } }))
-    .toMatchObject({ ownerId: manager.entity.id });
+    .poll(() =>
+      prisma.accessGrant.findFirst({
+        where: { taskId: task.id, level: AccessGrantLevel.owner },
+        select: { granteeCitizenId: true },
+      }),
+    )
+    .toEqual({ granteeCitizenId: manager.entity.id });
 
   /** Without a Manage grant or `task;manage`, the previous owner only reads */
   await expect(transferButton(page)).toHaveCount(0);
@@ -346,9 +354,11 @@ test("a citizen manager changes a task but cannot transfer it, and only the owne
       name: "task-managerin",
     }),
   ).toHaveCount(0);
-  expect(await prisma.accessGrant.count({ where: { taskId: task.id } })).toBe(
-    0,
-  );
+  expect(
+    await prisma.accessGrant.count({
+      where: { taskId: task.id, level: { not: AccessGrantLevel.owner } },
+    }),
+  ).toBe(0);
   await expectAuditEvents(prisma, [
     "TASK_TITLE_UPDATED",
     "ACCESS_OWNER_TRANSFERRED",
@@ -500,7 +510,7 @@ test("a repeatable task stays open after a completion, lists it, and its creator
       rewardTypeTextValue: "Ruhm",
       repeatable: 2,
       createdById: manager.entity.id,
-      ownerId: manager.entity.id,
+      accessGrants: { create: ownerGrantRows(manager.entity.id) },
       assignments: {
         create: {
           citizenId: worker.entity.id,
@@ -761,7 +771,7 @@ test("a citizen takes a task on, gives it up, and a manager cancels and deletes 
       rewardType: TaskRewardType.NEW_SILC,
       rewardSilcValue: 100,
       createdById: manager.entity.id,
-      ownerId: manager.entity.id,
+      accessGrants: { create: ownerGrantRows(manager.entity.id) },
     },
   });
 
@@ -844,7 +854,8 @@ const createTextTask = (
   prisma: PrismaClient,
   creator: TestCitizen,
   title: string,
-  data: Partial<Prisma.TaskUncheckedCreateInput> = {},
+  data: Omit<Partial<Prisma.TaskUncheckedCreateInput>, "accessGrants"> = {},
+  managerCitizenIds: readonly string[] = [],
 ) =>
   prisma.task.create({
     data: {
@@ -853,8 +864,13 @@ const createTextTask = (
       rewardType: TaskRewardType.TEXT,
       rewardTypeTextValue: "Ruhm und Ehre",
       createdById: creator.entity.id,
-      ownerId: creator.entity.id,
       ...data,
+      accessGrants: {
+        create: [
+          ...ownerGrantRows(creator.entity.id),
+          ...managerGrantRows({ citizenIds: managerCitizenIds }),
+        ],
+      },
     },
   });
 
@@ -1119,11 +1135,9 @@ test("the filter of the managed tasks lists the own and the managed tasks", asyn
     permissionStrings: ["task;read"],
   });
   await createTextTask(prisma, viewer, "Eigene Wartung");
-  await createTextTask(prisma, creator, "Verwaltete Bergung", {
-    accessGrants: {
-      create: managerGrantRows({ citizenIds: [viewer.entity.id] }),
-    },
-  });
+  await createTextTask(prisma, creator, "Verwaltete Bergung", {}, [
+    viewer.entity.id,
+  ]);
   await createTextTask(prisma, creator, "Fremde Lieferung");
 
   await signIn(viewer.user);
