@@ -1,4 +1,3 @@
-import { CursorPaginationControls } from "@/modules/common/CursorPagination/CursorPaginationControls";
 import {
   TableTile,
   type TableColumn,
@@ -22,8 +21,8 @@ interface Props {
 }
 
 export const ShipChangesTile = async ({ className, searchParams }: Props) => {
-  const { changeType, cursor, direction } =
-    await shipChangeListFilters.load(searchParams);
+  const filters = await shipChangeListFilters.load(searchParams);
+  const { changeType, cursor, direction } = filters;
 
   const { changes, nextCursor, prevCursor } = await getShipChanges({
     changeType,
@@ -36,13 +35,10 @@ export const ShipChangesTile = async ({ className, searchParams }: Props) => {
       className={className}
       columns={COLUMNS}
       isEmpty={changes.length === 0}
-      emptyMessage="Keine Änderungen gefunden"
-      footer={
-        <CursorPaginationControls
-          nextCursor={nextCursor}
-          prevCursor={prevCursor}
-        />
-      }
+      emptyMessage="Keine Änderungen vorhanden."
+      activeFilters={shipChangeListFilters.getActiveFilters(filters)}
+      filteredEmptyMessage="Keine Änderungen für diese Filter."
+      pagination={{ nextCursor, prevCursor }}
     >
       {changes.map((change, index) => (
         <ShipChangeRow

@@ -7,6 +7,7 @@ import {
   TableTile,
   type TableColumn,
 } from "@/modules/common/components/TableTile";
+import type { ActiveListFilters } from "@/modules/common/utils/listFilters";
 import type { EventTemplateListEntry } from "@sam-monorepo/application";
 import { FaPlus } from "react-icons/fa";
 import { EventTemplateRow } from "./EventTemplateRow";
@@ -39,14 +40,14 @@ interface Props {
    * creating, using and duplicating a template all end in.
    */
   readonly canCreate: boolean;
-  readonly emptyMessage: string;
+  readonly activeFilters: ActiveListFilters | null;
 }
 
 export const EventTemplatesTableClient = ({
   entries,
   showOwner,
   canCreate,
-  emptyMessage,
+  activeFilters,
 }: Props) => {
   const openCreateForm = useOpenCreateForm(CreateFormId.EventTemplate);
 
@@ -67,7 +68,9 @@ export const EventTemplatesTableClient = ({
       }
       columns={columns}
       isEmpty={entries.length === 0}
-      emptyMessage={emptyMessage}
+      emptyMessage="Es gibt noch keine Event-Vorlage."
+      activeFilters={activeFilters}
+      filteredEmptyMessage="Keine Event-Vorlagen für diese Filter."
     >
       {entries.map((entry) => (
         <EventTemplateRow

@@ -7,7 +7,6 @@ import {
 import {
   activityListFilters,
   getActivityFilters,
-  hasActiveActivityFilters,
 } from "@/modules/activity/utils/activityListFilters";
 import type { EventDetails } from "@sam-monorepo/application";
 import { EventActivityType } from "@sam-monorepo/database/client";
@@ -61,11 +60,8 @@ export const EventActivityTable = async ({
       heading="Aktivität"
       entries={entries}
       columns={[ActivityColumn.Actor, ActivityColumn.Target]}
-      emptyMessage={
-        hasActiveActivityFilters(filters)
-          ? "Keine Aktivität für diese Filter."
-          : "Bisher gibt es keine Aktivität."
-      }
+      emptyMessage="Bisher gibt es keine Aktivität."
+      activeFilters={activityListFilters.getActiveFilters(searchParameters)}
       nextCursor={nextCursor}
       prevCursor={prevCursor}
     />

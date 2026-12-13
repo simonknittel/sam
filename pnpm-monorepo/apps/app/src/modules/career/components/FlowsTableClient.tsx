@@ -8,6 +8,7 @@ import {
   TableTile,
   type TableColumn,
 } from "@/modules/common/components/TableTile";
+import type { ActiveListFilters } from "@/modules/common/utils/listFilters";
 import { useSortableList } from "@/modules/common/utils/useSortableList";
 import {
   DndContext,
@@ -54,13 +55,13 @@ const COLUMNS: TableColumn[] = [
 interface Props {
   readonly flows: readonly ManageableFlowRow[];
   readonly canReorder: boolean;
-  readonly emptyMessage: string;
+  readonly activeFilters: ActiveListFilters | null;
 }
 
 export const FlowsTableClient = ({
   flows,
   canReorder,
-  emptyMessage,
+  activeFilters,
 }: Props) => {
   /**
    * A drop shows the new order immediately. When the action ends, the list
@@ -132,7 +133,9 @@ export const FlowsTableClient = ({
           }
           columns={columns}
           isEmpty={optimisticFlows.length === 0}
-          emptyMessage={emptyMessage}
+          emptyMessage="Es gibt noch keinen Karrierebaum."
+          activeFilters={activeFilters}
+          filteredEmptyMessage="Keine Karrierebäume für diese Filter."
         >
           <SortableContext
             items={optimisticFlows.map((flow) => flow.id)}

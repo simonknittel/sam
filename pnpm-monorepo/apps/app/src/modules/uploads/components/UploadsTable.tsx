@@ -1,4 +1,3 @@
-import { CursorPaginationControls } from "@/modules/common/CursorPagination/CursorPaginationControls";
 import {
   TableTile,
   type TableColumn,
@@ -58,6 +57,7 @@ interface Props {
 }
 
 export const UploadsTable = async ({ className, searchParams }: Props) => {
+  const filters = await uploadListFilters.load(searchParams);
   const {
     usage,
     period: { from, to },
@@ -65,7 +65,7 @@ export const UploadsTable = async ({ className, searchParams }: Props) => {
     createdById,
     cursor,
     direction,
-  } = await uploadListFilters.load(searchParams);
+  } = filters;
 
   const { uploads, canManage, nextCursor, prevCursor } = await getUploads(
     usage,
@@ -77,29 +77,20 @@ export const UploadsTable = async ({ className, searchParams }: Props) => {
     direction,
   );
 
-  const hasActiveFilters = Boolean(
-    usage.length > 0 || createdById.length > 0 || from || to || query,
-  );
-
   return (
     <TableTile
       className={className}
       columns={canManage ? [...COLUMNS, ...MANAGER_COLUMNS] : COLUMNS}
       isEmpty={uploads.length === 0}
       emptyMessage={
-        hasActiveFilters
-          ? "Keine Uploads für diese Filter."
-          : canManage
-            ? "Es wurden bisher keine Dateien hochgeladen."
-            : "Du hast bisher keine Dateien hochgeladen."
+        canManage
+          ? "Es wurden bisher keine Dateien hochgeladen."
+          : "Du hast bisher keine Dateien hochgeladen."
       }
+      activeFilters={uploadListFilters.getActiveFilters(filters)}
+      filteredEmptyMessage="Keine Uploads für diese Filter."
+      pagination={{ nextCursor, prevCursor }}
       bodyClassName="text-sm"
-      footer={
-        <CursorPaginationControls
-          nextCursor={nextCursor}
-          prevCursor={prevCursor}
-        />
-      }
     >
       {uploads.map((upload) => (
         <UploadRow key={upload.id} upload={upload} canManage={canManage} />

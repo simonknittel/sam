@@ -11,7 +11,6 @@ import {
   TableTile,
   type TableColumn,
 } from "@/modules/common/components/TableTile";
-import { CursorPaginationControls } from "@/modules/common/CursorPagination/CursorPaginationControls";
 import {
   findIdentityLogTablePage,
   UnknownCursorBehavior,
@@ -40,8 +39,8 @@ interface Props {
 }
 
 export const OtherTableTile = async ({ className, searchParams }: Props) => {
-  const { type, confirmation, sort, cursor, direction } =
-    await citizenLogTableFilters.load(searchParams);
+  const filters = await citizenLogTableFilters.load(searchParams);
+  const { type, confirmation, sort, cursor, direction } = filters;
 
   const { rows, nextCursor, prevCursor } = await findIdentityLogTablePage(
     getApplicationContext(),
@@ -66,14 +65,10 @@ export const OtherTableTile = async ({ className, searchParams }: Props) => {
       className={className}
       columns={COLUMNS}
       isEmpty={rows.length === 0}
-      emptyMessage="Keine Einträge gefunden."
+      emptyMessage="Keine Einträge vorhanden."
+      activeFilters={citizenLogTableFilters.getActiveFilters(filters)}
+      pagination={{ nextCursor, prevCursor }}
       bodyClassName="text-sm"
-      footer={
-        <CursorPaginationControls
-          nextCursor={nextCursor}
-          prevCursor={prevCursor}
-        />
-      }
     >
       {rows.map((log) => (
         <OtherTableRow key={log.id} log={log} />

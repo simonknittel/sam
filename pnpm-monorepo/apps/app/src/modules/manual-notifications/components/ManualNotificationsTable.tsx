@@ -1,4 +1,3 @@
-import { CursorPaginationControls } from "@/modules/common/CursorPagination/CursorPaginationControls";
 import { CitizenAvatarSize } from "@/modules/common/components/CitizenAvatarSize";
 import { CitizenLink } from "@/modules/common/components/CitizenLink";
 import { TableRowAlignment, TRow } from "@/modules/common/components/Table";
@@ -34,12 +33,13 @@ export const ManualNotificationsTable = async ({
   className,
   searchParams,
 }: Props) => {
+  const filters = await manualNotificationListFilters.load(searchParams);
   const {
     search,
     period: { from, to },
     cursor,
     direction,
-  } = await manualNotificationListFilters.load(searchParams);
+  } = filters;
 
   const { notifications, nextCursor, prevCursor } =
     await getManualNotifications(search, cursor, direction, from, to);
@@ -49,14 +49,11 @@ export const ManualNotificationsTable = async ({
       className={className}
       columns={COLUMNS}
       isEmpty={notifications.length === 0}
-      emptyMessage="Keine Benachrichtigungen gefunden."
+      emptyMessage="Es wurden bisher keine Benachrichtigungen gesendet."
+      activeFilters={manualNotificationListFilters.getActiveFilters(filters)}
+      filteredEmptyMessage="Keine Benachrichtigungen für diese Filter."
+      pagination={{ nextCursor, prevCursor }}
       bodyClassName="text-sm"
-      footer={
-        <CursorPaginationControls
-          nextCursor={nextCursor}
-          prevCursor={prevCursor}
-        />
-      }
     >
       {notifications.map((notification) => (
         <TRow key={notification.id} alignment={TableRowAlignment.Top}>

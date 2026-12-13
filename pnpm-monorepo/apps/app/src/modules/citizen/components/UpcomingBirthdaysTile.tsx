@@ -23,21 +23,19 @@ export const UpcomingBirthdaysTile = async ({
   className,
   searchParams,
 }: Props) => {
-  const { q } = await birthdayListFilters.load(searchParams);
-  const birthdays = await getUpcomingBirthdays(q);
+  const filters = await birthdayListFilters.load(searchParams);
+  const birthdays = await getUpcomingBirthdays(filters.q);
 
   return (
     <TableTile
       className={className}
       columns={COLUMNS}
       isEmpty={birthdays.length === 0}
-      emptyMessage={
-        q
-          ? "Kein Citizen mit diesem Handle hat einen Geburtstag angegeben."
-          : "Kein Citizen hat bisher einen Geburtstag angegeben."
-      }
+      emptyMessage="Kein Citizen hat bisher einen Geburtstag angegeben."
+      activeFilters={birthdayListFilters.getActiveFilters(filters)}
+      filteredEmptyMessage="Kein Citizen mit diesem Handle hat einen Geburtstag angegeben."
       footer={
-        <p className="px-4 text-xs text-neutral-500">
+        <p className="text-xs text-neutral-500">
           Du kannst deinen Geburtstag unter{" "}
           <Link
             href="/app/account/profile"

@@ -1,8 +1,8 @@
-import { CursorPaginationControls } from "@/modules/common/CursorPagination/CursorPaginationControls";
 import {
   TableTile,
   type TableColumn,
 } from "@/modules/common/components/TableTile";
+import type { ActiveListFilters } from "@/modules/common/utils/listFilters";
 import type { ReactNode } from "react";
 import { ActivityColumn, type ActivityEntry } from "../utils/activityEntry";
 import { ActivityRow } from "./ActivityRow";
@@ -49,6 +49,7 @@ interface Props {
   readonly columns: readonly ActivityColumn[];
   readonly targetLabel?: string;
   readonly emptyMessage: string;
+  readonly activeFilters?: ActiveListFilters | null;
   readonly nextCursor: string | null;
   readonly prevCursor: string | null;
 }
@@ -60,6 +61,7 @@ export const ActivityTable = ({
   columns,
   targetLabel = "Betroffen",
   emptyMessage,
+  activeFilters,
   nextCursor,
   prevCursor,
 }: Props) => {
@@ -90,13 +92,10 @@ export const ActivityTable = ({
       columns={tableColumns}
       isEmpty={entries.length === 0}
       emptyMessage={emptyMessage}
+      activeFilters={activeFilters}
+      filteredEmptyMessage="Keine Aktivität für diese Filter."
+      pagination={{ nextCursor, prevCursor }}
       bodyClassName="text-sm"
-      footer={
-        <CursorPaginationControls
-          nextCursor={nextCursor}
-          prevCursor={prevCursor}
-        />
-      }
     >
       {entries.map((entry) => (
         <ActivityRow

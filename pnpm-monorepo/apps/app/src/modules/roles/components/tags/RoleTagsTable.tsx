@@ -32,7 +32,7 @@ interface Props {
 }
 
 export const RoleTagsTable = async ({ className, searchParams }: Props) => {
-  const { q } = await roleTagListFilters.load(searchParams);
+  const filters = await roleTagListFilters.load(searchParams);
 
   const [tags, roles] = await Promise.all([getManagedRoleTags(), getRoles()]);
 
@@ -44,7 +44,7 @@ export const RoleTagsTable = async ({ className, searchParams }: Props) => {
   );
 
   const filteredTags = searchAndSortList(tags, {
-    search: { query: q, getTexts: (tag) => [tag.name] },
+    search: { query: filters.q, getTexts: (tag) => [tag.name] },
   });
 
   return (
@@ -54,9 +54,11 @@ export const RoleTagsTable = async ({ className, searchParams }: Props) => {
       cta={<CreateRoleTagButton />}
       columns={COLUMNS}
       isEmpty={filteredTags.length === 0}
-      emptyMessage={
-        q?.trim() ? "Kein Tag passt zu dieser Suche." : "Keine Tags vorhanden"
+      emptyMessage="Keine Tags vorhanden"
+      activeFilters={
+        tags.length > 0 ? roleTagListFilters.getActiveFilters(filters) : null
       }
+      filteredEmptyMessage="Kein Tag passt zu dieser Suche."
     >
       {filteredTags.map((tag) => (
         <RoleTagRow

@@ -11,7 +11,6 @@ import {
   TableTile,
   type TableColumn,
 } from "@/modules/common/components/TableTile";
-import { CursorPaginationControls } from "@/modules/common/CursorPagination/CursorPaginationControls";
 import {
   CitizenListSort,
   listCitizens,
@@ -102,8 +101,8 @@ interface Props {
 export const CitizenTableTile = async ({ className, searchParams }: Props) => {
   const actor = await getRequestActor();
 
-  const { unknown, role, sort, cursor, direction } =
-    await citizenListFilters.load(searchParams);
+  const filters = await citizenListFilters.load(searchParams);
+  const { unknown, role, sort, cursor, direction } = filters;
 
   const showLastSeenAtColumn = actor.authorize("lastSeen", "read");
   const showTeamspeakIdColumn = actor.authorize("teamspeak-id", "read");
@@ -138,14 +137,14 @@ export const CitizenTableTile = async ({ className, searchParams }: Props) => {
       className={className}
       columns={columns}
       isEmpty={result.citizens.length === 0}
-      emptyMessage="Keine Citizen gefunden."
+      emptyMessage="Keine Citizen vorhanden."
+      activeFilters={citizenListFilters.getActiveFilters(filters)}
+      filteredEmptyMessage="Keine Citizen für diese Filter."
+      pagination={{
+        nextCursor: result.next_cursor,
+        prevCursor: result.previous_cursor,
+      }}
       bodyClassName="text-sm"
-      footer={
-        <CursorPaginationControls
-          nextCursor={result.next_cursor}
-          prevCursor={result.previous_cursor}
-        />
-      }
     >
       {result.citizens.map((citizen) => (
         <CitizenTableRow

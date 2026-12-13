@@ -128,13 +128,16 @@ export const EventInvitationsTableTile = async ({
   canManageParticipants,
   searchParams,
 }: Props) => {
-  const [
-    { invitation_status: status, invitation_role: role, invitation_sort: sort },
-    visibleRoles,
-  ] = await Promise.all([
+  const [filters, visibleRoles] = await Promise.all([
     invitationListFilters.load(searchParams),
     getVisibleRoles(),
   ]);
+  const {
+    invitation_status: status,
+    invitation_role: role,
+    invitation_sort: sort,
+  } = filters;
+  const activeFilters = invitationListFilters.getActiveFilters(filters);
 
   /**
    * Only the roles that the viewer can see match, like in the participants
@@ -145,7 +148,6 @@ export const EventInvitationsTableTile = async ({
   );
   const selectedRoleIds = new Set(role);
   const hasRoleFilter = selectedRoleIds.size > 0;
-  const isFiltered = hasRoleFilter || status !== InvitationsTableStatus.All;
 
   const shownInvitations = searchAndSortList(invitations, {
     filter: (invitation) =>
@@ -173,13 +175,15 @@ export const EventInvitationsTableTile = async ({
     <TableTile
       className={className}
       heading={
-        isFiltered
+        activeFilters
           ? `Einladungen (${shownInvitations.length} von ${invitations.length})`
           : `Einladungen (${invitations.length})`
       }
       columns={columns}
       isEmpty={shownInvitations.length === 0}
-      emptyMessage="Keine Einladungen für diese Filter."
+      emptyMessage="Bisher wurde niemand eingeladen."
+      activeFilters={activeFilters}
+      filteredEmptyMessage="Keine Einladungen für diese Filter."
     >
       {shownInvitations.map((invitation) => (
         <EventInvitationsTableRow

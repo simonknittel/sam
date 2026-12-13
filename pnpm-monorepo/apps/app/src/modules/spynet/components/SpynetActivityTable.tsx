@@ -7,7 +7,6 @@ import {
 import {
   activityListFilters,
   getActivityFilters,
-  hasActiveActivityFilters,
   type ActivityFilters,
 } from "@/modules/activity/utils/activityListFilters";
 import {
@@ -88,11 +87,8 @@ export const SpynetActivityTable = async ({
         ActivityColumn.Type,
         ActivityColumn.Actor,
       ]}
-      emptyMessage={
-        hasActiveActivityFilters(filters)
-          ? "Keine Aktivität für diese Filter."
-          : "Keine Aktivität vorhanden."
-      }
+      emptyMessage="Keine Aktivität vorhanden."
+      activeFilters={activityListFilters.getActiveFilters(searchParameters)}
       nextCursor={nextCursor}
       prevCursor={prevCursor}
     />

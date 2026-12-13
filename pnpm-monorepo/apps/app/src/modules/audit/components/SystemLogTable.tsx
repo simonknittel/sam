@@ -1,16 +1,14 @@
-import { CursorPaginationControls } from "@/modules/common/CursorPagination/CursorPaginationControls";
 import { TRow } from "@/modules/common/components/Table";
 import {
   TableTile,
   type TableColumn,
 } from "@/modules/common/components/TableTile";
 import { formatDate } from "@/modules/common/utils/formatDate";
-import { AuditEventAccess } from "@sam-monorepo/application";
 import { type SearchParams } from "nuqs/server";
 import { FaCheck } from "react-icons/fa";
 import { getAuditEvents } from "../queries/getAuditEvents";
 import { getAuditEventMessage } from "../utils/getAuditEventMessage";
-import { SystemLogOrigin, systemLogFilters } from "../utils/systemLogFilters";
+import { systemLogFilters } from "../utils/systemLogFilters";
 
 const COLUMNS: TableColumn[] = [
   { key: "date", label: "Date", track: "150px", minWidth: 150 },
@@ -26,6 +24,7 @@ interface Props {
 }
 
 export const SystemLogTable = async ({ className, searchParams }: Props) => {
+  const filters = await systemLogFilters.load(searchParams);
   const {
     type,
     createdById,
@@ -35,7 +34,7 @@ export const SystemLogTable = async ({ className, searchParams }: Props) => {
     origin,
     access,
     period,
-  } = await systemLogFilters.load(searchParams);
+  } = filters;
   const { from, to } = period;
 
   const { events, nextCursor, prevCursor } = await getAuditEvents(
@@ -51,39 +50,24 @@ export const SystemLogTable = async ({ className, searchParams }: Props) => {
   );
 
   const isLastPage = !nextCursor;
-  const hasActiveFilters = Boolean(
-    type.length > 0 ||
-    createdById.length > 0 ||
-    origin !== SystemLogOrigin.All ||
-    access === AuditEventAccess.Read ||
-    from ||
-    to,
-  );
 
   return (
     <TableTile
       className={className}
       columns={COLUMNS}
       isEmpty={events.length === 0}
-      emptyMessage={
-        hasActiveFilters
-          ? "Keine Ereignisse für diese Filter."
-          : "Bisher wurden keine Ereignisse aufgezeichnet."
-      }
+      emptyMessage="Bisher wurden keine Ereignisse aufgezeichnet."
+      activeFilters={systemLogFilters.getActiveFilters(filters)}
+      filteredEmptyMessage="Keine Ereignisse für diese Filter."
+      pagination={{ nextCursor, prevCursor }}
       bodyClassName="text-sm"
       footer={
-        <>
-          <CursorPaginationControls
-            nextCursor={nextCursor}
-            prevCursor={prevCursor}
-          />
-
-          {isLastPage && events.length > 0 && (
-            <p className="text-center text-sm text-neutral-500">
-              Es werden nur Ereignisse ab dem 22. März 2026 angezeigt.
-            </p>
-          )}
-        </>
+        isLastPage &&
+        events.length > 0 && (
+          <p className="text-center text-sm text-neutral-500">
+            Es werden nur Ereignisse ab dem 22. März 2026 angezeigt.
+          </p>
+        )
       }
     >
       {events.map((event) => {

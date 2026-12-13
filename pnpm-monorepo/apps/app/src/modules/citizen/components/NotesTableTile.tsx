@@ -11,7 +11,6 @@ import {
   TableTile,
   type TableColumn,
 } from "@/modules/common/components/TableTile";
-import { CursorPaginationControls } from "@/modules/common/CursorPagination/CursorPaginationControls";
 import {
   findNoteTablePage,
   UnknownCursorBehavior,
@@ -51,6 +50,7 @@ interface Props {
 }
 
 export const NotesTableTile = async ({ className, searchParams }: Props) => {
+  const filters = await citizenLogTableFilters.load(searchParams);
   const {
     note_type,
     classification_level,
@@ -58,7 +58,7 @@ export const NotesTableTile = async ({ className, searchParams }: Props) => {
     sort,
     cursor,
     direction,
-  } = await citizenLogTableFilters.load(searchParams);
+  } = filters;
 
   const { rows, nextCursor, prevCursor } = await findNoteTablePage(
     getApplicationContext(),
@@ -84,14 +84,11 @@ export const NotesTableTile = async ({ className, searchParams }: Props) => {
       className={className}
       columns={COLUMNS}
       isEmpty={rows.length === 0}
-      emptyMessage="Keine Notizen gefunden."
+      emptyMessage="Keine Notizen vorhanden."
+      activeFilters={citizenLogTableFilters.getActiveFilters(filters)}
+      filteredEmptyMessage="Keine Notizen für diese Filter."
+      pagination={{ nextCursor, prevCursor }}
       bodyClassName="text-sm"
-      footer={
-        <CursorPaginationControls
-          nextCursor={nextCursor}
-          prevCursor={prevCursor}
-        />
-      }
     >
       {rows.map((note) => (
         <NotesTableRow key={note.id} note={note} />

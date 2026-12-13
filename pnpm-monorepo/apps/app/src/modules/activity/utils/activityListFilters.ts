@@ -45,11 +45,3 @@ export const getActivityFilters = (values: {
   actorIds: limitFilterValues(values.actor),
   createdAt: getDateRangeFilter(values.period.from, values.period.to),
 });
-
-export const hasActiveActivityFilters = (filters: ActivityFilters) =>
-  Boolean(
-    filters.types ||
-    filters.actorIds ||
-    filters.createdAt.gte ||
-    filters.createdAt.lt,
-  );

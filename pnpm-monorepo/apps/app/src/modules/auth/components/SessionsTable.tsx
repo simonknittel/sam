@@ -5,7 +5,6 @@ import {
 } from "@/modules/common/components/TableTile";
 import { UserAgentCell } from "@/modules/common/components/UserAgentCell";
 import { formatDate } from "@/modules/common/utils/formatDate";
-import { SessionStatus } from "@sam-monorepo/application";
 import clsx from "clsx";
 import { type SearchParams } from "nuqs/server";
 import { getMySessions } from "../queries/getMySessions";
@@ -28,19 +27,14 @@ const COLUMNS: TableColumn[] = [
 ];
 const UNKNOWN = "Unbekannt";
 
-const EMPTY_MESSAGE_BY_STATUS: Record<SessionStatus, string> = {
-  [SessionStatus.Active]: "Du hast keine aktiven Sitzungen.",
-  [SessionStatus.Expired]: "Du hast keine abgelaufenen Sitzungen.",
-  [SessionStatus.All]: "Für dich sind keine Sitzungen gespeichert.",
-};
-
 interface Props {
   readonly className?: string;
   readonly searchParams: Promise<SearchParams>;
 }
 
 export const SessionsTable = async ({ className, searchParams }: Props) => {
-  const { status, sort } = await sessionListFilters.load(searchParams);
+  const filters = await sessionListFilters.load(searchParams);
+  const { status, sort } = filters;
 
   const sessions = await getMySessions(status, sort);
 
@@ -49,7 +43,9 @@ export const SessionsTable = async ({ className, searchParams }: Props) => {
       className={className}
       columns={COLUMNS}
       isEmpty={sessions.length === 0}
-      emptyMessage={EMPTY_MESSAGE_BY_STATUS[status]}
+      emptyMessage="Du hast keine aktiven Sitzungen."
+      activeFilters={sessionListFilters.getActiveFilters(filters)}
+      filteredEmptyMessage="Keine Sitzungen für diese Filter."
       bodyClassName="text-sm"
       footer={
         <p className="text-center text-sm text-neutral-500">

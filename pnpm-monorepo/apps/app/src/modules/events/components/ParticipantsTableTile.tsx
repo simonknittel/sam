@@ -99,14 +99,6 @@ const COMPARATORS: SortComparators<
   ),
 };
 
-const getEmptyMessage = (isAppEvent: boolean, hasParticipants: boolean) => {
-  if (hasParticipants) return "Keine Teilnehmer für diese Filter.";
-
-  return isAppEvent
-    ? "Bisher hat sich niemand angemeldet."
-    : "Zu den gemeldeten Teilnehmern gibt es keine Spynet-Einträge.";
-};
-
 interface Props {
   readonly className?: string;
   readonly event: Pick<EventDetails, "id">;
@@ -124,10 +116,11 @@ export const ParticipantsTableTile = async ({
   canManageParticipants,
   searchParams,
 }: Props) => {
-  const [{ role, sort }, visibleRoles] = await Promise.all([
+  const [filters, visibleRoles] = await Promise.all([
     participantListFilters.load(searchParams),
     getVisibleRoles(),
   ]);
+  const { role, sort } = filters;
 
   /**
    * Only the roles that the row shows match, thus a role that the viewer
@@ -181,7 +174,17 @@ export const ParticipantsTableTile = async ({
       }
       columns={columns}
       isEmpty={shownParticipants.length === 0}
-      emptyMessage={getEmptyMessage(isAppEvent, participants.length > 0)}
+      emptyMessage={
+        isAppEvent
+          ? "Bisher hat sich niemand angemeldet."
+          : "Zu den gemeldeten Teilnehmern gibt es keine Spynet-Einträge."
+      }
+      activeFilters={
+        participants.length > 0
+          ? participantListFilters.getActiveFilters(filters)
+          : null
+      }
+      filteredEmptyMessage="Keine Teilnehmer für diese Filter."
     >
       {shownParticipants.map((resolvedParticipant) => (
         <ParticipantsTableRow
