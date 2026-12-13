@@ -133,7 +133,7 @@ export const FlowsTableClient = ({
           }
           columns={columns}
           isEmpty={optimisticFlows.length === 0}
-          emptyMessage="Es gibt noch keinen Karrierebaum."
+          emptyMessage="Noch keine Karrierebäume."
           activeFilters={activeFilters}
           filteredEmptyMessage="Keine Karrierebäume für diese Filter."
         >

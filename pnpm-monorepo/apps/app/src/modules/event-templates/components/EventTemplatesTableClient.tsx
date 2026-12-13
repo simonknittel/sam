@@ -68,7 +68,7 @@ export const EventTemplatesTableClient = ({
       }
       columns={columns}
       isEmpty={entries.length === 0}
-      emptyMessage="Es gibt noch keine Event-Vorlage."
+      emptyMessage="Noch keine Event-Vorlagen."
       activeFilters={activeFilters}
       filteredEmptyMessage="Keine Event-Vorlagen für diese Filter."
     >

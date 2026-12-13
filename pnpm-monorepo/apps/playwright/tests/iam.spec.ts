@@ -116,7 +116,7 @@ test("a role created and assigned through the UI grants its permission", async (
 
   await switchUser(member.user);
   await page.goto("/app/tasks");
-  await expect(page.getByText("Keine Tasks gefunden")).toBeVisible();
+  await expect(page.getByText("Noch keine Tasks.")).toBeVisible();
   await expect(page.getByText(FORBIDDEN_TEXT)).not.toBeVisible();
 });
 
@@ -431,7 +431,7 @@ test("deleting a role takes its permissions away from its members", async ({
 
   await signIn(member.user);
   await page.goto("/app/tasks");
-  await expect(page.getByText("Keine Tasks gefunden")).toBeVisible();
+  await expect(page.getByText("Noch keine Tasks.")).toBeVisible();
 
   await switchUser(admin.user);
   await page.goto(`/app/roles/${member.role.id}`);
@@ -504,7 +504,7 @@ test("an inherited role hands its permissions down to the inheriting one", async
 
   await switchUser(member.user);
   await page.goto("/app/tasks");
-  await expect(page.getByText("Keine Tasks gefunden")).toBeVisible();
+  await expect(page.getByText("Noch keine Tasks.")).toBeVisible();
 
   await expectAuditEvents(prisma, ["ROLE_INHERITANCE_UPDATED"]);
 });
@@ -588,7 +588,7 @@ test("the permission matrix grants and revokes a permission with a single checkb
 
   await switchUser(member.user);
   await page.goto("/app/tasks");
-  await expect(page.getByText("Keine Tasks gefunden")).toBeVisible();
+  await expect(page.getByText("Noch keine Tasks.")).toBeVisible();
 
   await switchUser(admin.user);
   await page.goto("/app/iam/permission-matrix");

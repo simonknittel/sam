@@ -17,7 +17,7 @@ export const FleetTab = async ({ className, event }: Props) => {
       heading="Flotte"
       columns={FLEET_COLUMNS}
       isEmpty={eventFleet.length === 0}
-      emptyMessage="Keine Teilnehmer oder Teilnehmer ohne flight ready Schiffe."
+      emptyMessage="Noch keine Teilnehmer mit flight ready Schiffen."
     >
       {eventFleet.map((row) => (
         <FleetRow key={row.variant.id} row={row} />

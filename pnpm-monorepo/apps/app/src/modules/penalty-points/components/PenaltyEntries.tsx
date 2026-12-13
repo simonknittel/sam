@@ -34,7 +34,7 @@ export const PenaltyEntries = async ({ className, searchParams }: Props) => {
       cta={showCreate ? <CreatePenaltyEntryButton /> : null}
       columns={getPenaltyEntryColumns(true)}
       isEmpty={entries.length === 0}
-      emptyMessage="Keine Strafpunkte vorhanden."
+      emptyMessage="Noch keine Strafpunkte."
       activeFilters={penaltyEntryListFilters.getActiveFilters(filters)}
       filteredEmptyMessage="Keine Strafpunkte für diese Filter."
       pagination={{ nextCursor, prevCursor }}

@@ -64,7 +64,7 @@ export const ActivityTile = async ({ className, id, searchParams }: Props) => {
           : [ActivityColumn.Target]
       }
       targetLabel="Citizen"
-      emptyMessage="Keine Aktivität vorhanden."
+      emptyMessage="Noch keine Aktivität."
       nextCursor={nextCursor}
       prevCursor={prevCursor}
     />

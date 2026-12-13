@@ -811,7 +811,7 @@ test("a citizen takes a task on, gives it up, and a manager cancels and deletes 
     .toMatchObject({ cancelledAt: expect.any(Date) });
 
   await page.goto("/app/tasks");
-  await expect(page.getByText("Keine Tasks gefunden")).toBeVisible();
+  await expect(page.getByText("Noch keine Tasks.")).toBeVisible();
   await page.goto("/app/tasks?status=closed");
   await expect(
     page.getByRole("link", { name: /Frachter eskortieren/ }),
@@ -824,7 +824,7 @@ test("a citizen takes a task on, gives it up, and a manager cancels and deletes 
     deleteDialog,
   );
   await deleteDialog.getByRole("button", { name: "Löschen" }).click();
-  await expect(page.getByText("Keine Tasks gefunden")).toBeVisible();
+  await expect(page.getByText("Noch keine Tasks.")).toBeVisible();
   await expect(page).toHaveURL(/\/app\/tasks$/);
 
   await expect

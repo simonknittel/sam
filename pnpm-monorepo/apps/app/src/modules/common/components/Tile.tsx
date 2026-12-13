@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 
 export enum TileVariant {
   Default = "default",
@@ -10,9 +10,8 @@ export enum TileVariant {
 interface Props {
   readonly className?: string;
   readonly id?: string;
+  /** Also the accessible name of the section */
   readonly heading?: ReactNode;
-  /** Names the section by its heading */
-  readonly headingId?: string;
   readonly subheading?: ReactNode;
   readonly cta?: ReactNode;
   readonly children: ReactNode;
@@ -25,12 +24,13 @@ export const Tile = ({
   id,
   cta,
   heading,
-  headingId,
   subheading,
   children,
   childrenClassName,
   variant = TileVariant.Default,
 }: Props) => {
+  const headingId = useId();
+
   return (
     <section
       id={id}

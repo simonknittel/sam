@@ -1,3 +1,4 @@
+import { EmptyState } from "@/modules/common/components/EmptyState";
 import { Tile } from "@/modules/common/components/Tile";
 import { SingleRoleBadge } from "@/modules/roles/components/SingleRoleBadge";
 import {
@@ -44,7 +45,7 @@ export const Roles = async ({ className, entity }: Props) => {
           ))}
         </div>
       ) : (
-        <p className="text-neutral-500 italic">Keine Rollen</p>
+        <EmptyState>Noch keine Rollen.</EmptyState>
       )}
 
       {canUpdateAnyRoleAssignment && (

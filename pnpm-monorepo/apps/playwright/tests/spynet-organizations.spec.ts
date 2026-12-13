@@ -109,7 +109,7 @@ test("an organization is created, staffed and cleared out again", async ({
     page.getByRole("heading", { name: "Testorganisation" }),
   ).toBeVisible();
   await expect(
-    membershipsTile(page).getByText("Keine Mitglieder"),
+    membershipsTile(page).getByText("Noch keine Mitglieder."),
   ).toBeVisible();
 
   const membershipDialog = modal(page, "Citizen hinzufügen");
@@ -150,7 +150,7 @@ test("an organization is created, staffed and cleared out again", async ({
 
   await expect(page.getByText(REMOVED_TEXT)).toBeVisible();
   await expect(
-    membershipsTile(page).getByText("Keine Mitglieder"),
+    membershipsTile(page).getByText("Noch keine Mitglieder."),
   ).toBeVisible();
   expect(
     await prisma.activeOrganizationMembership.count({
@@ -253,7 +253,7 @@ test("a membership reported on the page of a citizen waits for its confirmation"
   await signIn(reporter.user);
   await page.goto(`/app/spynet/citizen/${member.entity.id}/organizations`);
   const noOrganizations = page
-    .getByText("Keine Organisationen")
+    .getByText("Noch keine Organisationen.")
     .filter({ visible: true });
   await expect(noOrganizations).toBeVisible();
 
@@ -352,7 +352,7 @@ test("a confirmed report becomes an active membership, a false report does not",
   await signIn(admin.user);
   await page.goto(`/app/spynet/organization/${organization.id}`);
   await expect(
-    membershipsTile(page).getByText("Keine Mitglieder"),
+    membershipsTile(page).getByText("Noch keine Mitglieder."),
   ).toBeVisible();
 
   await waitForAppShellHydration(page);
@@ -448,7 +448,7 @@ test("two confirmations of a reported membership at the same time: one wins, the
     for (const currentPage of pages) {
       await currentPage.goto(`/app/spynet/organization/${organization.id}`);
       await expect(
-        membershipsTile(currentPage).getByText("Keine Mitglieder"),
+        membershipsTile(currentPage).getByText("Noch keine Mitglieder."),
       ).toBeVisible();
       await waitForAppShellHydration(currentPage);
     }
@@ -699,7 +699,7 @@ test("a membership that a different tab removed before is not removed again", as
   await removeMembership(otherTab);
   await expect(otherTab.getByText(REMOVED_TEXT)).toBeVisible();
   await expect(
-    membershipsTile(otherTab).getByText("Keine Mitglieder"),
+    membershipsTile(otherTab).getByText("Noch keine Mitglieder."),
   ).toBeVisible();
 
   await expect(membersHeading(page, 1)).toBeVisible();
@@ -711,7 +711,7 @@ test("a membership that a different tab removed before is not removed again", as
 
   await expect(page.getByText(RESOURCE_NOT_FOUND_TEXT)).toBeVisible();
   await expect(
-    membershipsTile(page).getByText("Keine Mitglieder"),
+    membershipsTile(page).getByText("Noch keine Mitglieder."),
   ).toBeVisible();
   expect(await getActiveMembershipWriters(prisma, member.entity.id)).toEqual(
     writersBefore,
@@ -848,7 +848,7 @@ test("a citizen deleted while the page was open gets no removal and no decision"
   await removeMembership(page);
   await expect(page.getByText(RESOURCE_NOT_FOUND_TEXT)).toBeVisible();
   await expect(
-    membershipsTile(page).getByText("Keine Mitglieder"),
+    membershipsTile(page).getByText("Noch keine Mitglieder."),
   ).toBeVisible();
 
   await unconfirmedRow(decisionTab, "org-geruecht")

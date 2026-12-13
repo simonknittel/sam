@@ -1,5 +1,6 @@
 "use client";
 
+import { EmptyState } from "@/modules/common/components/EmptyState";
 import { api } from "@/trpc/react";
 import type { GenericCitizenLogType } from "@/types";
 import { type Citizen } from "@sam-monorepo/database/browser";
@@ -45,7 +46,7 @@ export const ModalContent = ({
     );
   } else {
     entries = (
-      <p className="mt-8 text-neutral-500 italic">Keine Einträge vorhanden</p>
+      <EmptyState className="mt-8">Noch keine Einträge.</EmptyState>
     );
   }
 

@@ -66,8 +66,9 @@ export const OtherTableTile = async ({ className, searchParams }: Props) => {
       className={className}
       columns={COLUMNS}
       isEmpty={rows.length === 0}
-      emptyMessage="Keine Einträge vorhanden."
+      emptyMessage="Noch keine Einträge."
       activeFilters={citizenLogTableFilters.getActiveFilters(filters)}
+      filteredEmptyMessage="Keine Einträge für diese Filter."
       pagination={{ nextCursor, prevCursor }}
       bodyClassName="text-sm"
     >

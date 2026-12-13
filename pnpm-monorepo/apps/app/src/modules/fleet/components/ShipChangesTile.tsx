@@ -35,7 +35,7 @@ export const ShipChangesTile = async ({ className, searchParams }: Props) => {
       className={className}
       columns={COLUMNS}
       isEmpty={changes.length === 0}
-      emptyMessage="Keine Änderungen vorhanden."
+      emptyMessage="Noch keine Änderungen."
       activeFilters={shipChangeListFilters.getActiveFilters(filters)}
       filteredEmptyMessage="Keine Änderungen für diese Filter."
       pagination={{ nextCursor, prevCursor }}

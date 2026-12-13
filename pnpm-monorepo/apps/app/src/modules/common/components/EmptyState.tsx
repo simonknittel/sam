@@ -23,7 +23,7 @@ export const EmptyState = ({
   activeFilters,
   filteredMessage = "Keine Einträge für diese Filter.",
 }: Props) => (
-  <p className={clsx("text-neutral-500", className)}>
+  <p className={clsx("text-neutral-400", className)}>
     {activeFilters ? (
       <>
         {filteredMessage} <ResetFiltersLink names={activeFilters.names} />

@@ -54,7 +54,7 @@ export const RoleTagsTable = async ({ className, searchParams }: Props) => {
       cta={<CreateRoleTagButton />}
       columns={COLUMNS}
       isEmpty={filteredTags.length === 0}
-      emptyMessage="Keine Tags vorhanden"
+      emptyMessage="Noch keine Tags."
       activeFilters={
         tags.length > 0 ? roleTagListFilters.getActiveFilters(filters) : null
       }

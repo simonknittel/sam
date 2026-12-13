@@ -90,7 +90,7 @@ export const WikiTrashTable = async ({
       description="Gelöschte Seiten werden nach 30 Tagen endgültig entfernt."
       columns={COLUMNS}
       isEmpty={sortedPages.length === 0}
-      emptyMessage="Der Papierkorb ist leer"
+      emptyMessage="Der Papierkorb ist leer."
       activeFilters={
         trashedPages.length > 0
           ? wikiTrashFilters.getActiveFilters(filters)

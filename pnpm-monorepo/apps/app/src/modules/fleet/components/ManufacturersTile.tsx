@@ -33,7 +33,7 @@ export const ManufacturersTile = async () => {
       cta={<CreateManufacturereButton />}
       columns={COLUMNS}
       isEmpty={manufacturers.length === 0}
-      emptyMessage="Keine Hersteller vorhanden"
+      emptyMessage="Noch keine Hersteller."
     >
       {manufacturers.map((manufacturer) => (
         <ManufacturerRow key={manufacturer.id} manufacturer={manufacturer} />

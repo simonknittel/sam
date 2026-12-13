@@ -1,5 +1,6 @@
 "use client";
 
+import { EmptyState } from "@/modules/common/components/EmptyState";
 import type { WikiTreeNode } from "@sam-monorepo/wiki-editor/helpers";
 import clsx from "clsx";
 import { usePathname } from "next/navigation";
@@ -123,7 +124,7 @@ export const WikiSidebarTree = ({
           canCreateTopLevel={canCreateTopLevel}
         />
       ) : (
-        <p className="text-sm text-neutral-400">Keine Seiten vorhanden.</p>
+        <EmptyState className="text-sm">Noch keine Seiten.</EmptyState>
       )}
     </WikiPageTreeCollapseProvider>
   );

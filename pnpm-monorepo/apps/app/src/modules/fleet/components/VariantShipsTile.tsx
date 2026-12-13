@@ -30,7 +30,7 @@ export const VariantShipsTile = async ({
       heading="Einzelschiffe"
       columns={VARIANT_SHIP_COLUMNS}
       isEmpty={ships.length === 0}
-      emptyMessage="Keine Schiffe vorhanden."
+      emptyMessage="Noch keine Schiffe."
       pagination={{ nextCursor, prevCursor }}
     >
       {ships.map((ship) => (

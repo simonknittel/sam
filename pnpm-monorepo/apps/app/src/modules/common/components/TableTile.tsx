@@ -15,7 +15,7 @@ export interface TableColumn {
   readonly headerClassName?: string;
 }
 
-export interface TablePagination {
+interface TablePagination {
   readonly nextCursor: string | null;
   readonly prevCursor: string | null;
 }
@@ -25,9 +25,8 @@ const COLUMN_GAP = 8;
 
 interface Props {
   readonly className?: string;
-  readonly heading?: ReactNode;
   /** See `Tile` */
-  readonly headingId?: string;
+  readonly heading?: ReactNode;
   readonly subheading?: ReactNode;
   readonly cta?: ReactNode;
   /** A note above the table */
@@ -52,7 +51,6 @@ interface Props {
 export const TableTile = ({
   className,
   heading,
-  headingId,
   subheading,
   cta,
   description,
@@ -75,7 +73,6 @@ export const TableTile = ({
     <Tile
       className={className}
       heading={heading}
-      headingId={headingId}
       subheading={subheading}
       cta={cta}
       childrenClassName="flex flex-col gap-4"

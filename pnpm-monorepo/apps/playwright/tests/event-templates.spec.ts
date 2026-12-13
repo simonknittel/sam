@@ -131,9 +131,7 @@ test("an owner creates a template, edits it, deletes it and restores it", async 
 
   await page.goto("/app/events/templates");
   /** The empty state proves the list rendered before its absence is judged */
-  await expect(
-    page.getByText("Es gibt noch keine Event-Vorlage"),
-  ).toBeVisible();
+  await expect(page.getByText("Noch keine Event-Vorlagen.")).toBeVisible();
   await expect(page.getByRole("link", { name: "Patrouille" })).toBeHidden();
 
   await page.goto("/app/events/templates?status=deleted");
@@ -221,9 +219,7 @@ test("a template is invisible to everyone it is not shared with", async ({
   await signIn(stranger.user);
 
   await page.goto("/app/events/templates");
-  await expect(
-    page.getByText("Es gibt noch keine Event-Vorlage"),
-  ).toBeVisible();
+  await expect(page.getByText("Noch keine Event-Vorlagen.")).toBeVisible();
 
   await page.goto(`/app/events/templates/${template.id}`);
   await expect(page.getByText(NOT_FOUND_TEXT)).toBeVisible();

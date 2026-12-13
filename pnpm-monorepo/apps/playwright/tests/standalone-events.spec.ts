@@ -341,7 +341,7 @@ test("deleting an event removes it from the list, and its page answers with 404"
     .click();
 
   await expect(page).toHaveURL("/app/events");
-  await expect(page.getByText("Keine Events gefunden")).toBeVisible();
+  await expect(page.getByText("Noch keine Events.")).toBeVisible();
 
   const deletedEvent = await prisma.event.findUnique({
     where: { id: event.id },
@@ -443,7 +443,7 @@ test("a restricted event is invisible to non-eligible users", async ({
   await signIn(outsider.user);
   await page.goto("/app/events");
   await expect(
-    page.getByText("Keine Events gefunden").filter({ visible: true }),
+    page.getByText("Noch keine Events.").filter({ visible: true }),
   ).toBeVisible();
   await page.goto(`/app/events/${event.id}`);
   await expect(page.getByText(NOT_FOUND_TEXT)).toBeVisible();

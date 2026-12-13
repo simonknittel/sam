@@ -405,7 +405,7 @@ test("deleting a settings record that a different user deleted shows the error a
   await deleteDialog.getByRole("button", { name: "Löschen" }).click();
 
   await expect(page.getByText(RESOURCE_NOT_FOUND_TEXT)).toBeVisible();
-  await expect(tile.getByText("Keine Notizarten vorhanden")).toBeVisible();
+  await expect(tile.getByText("Noch keine Notizarten.")).toBeVisible();
   expect(
     await prisma.auditEvent.count({ where: { type: "NOTE_TYPE_DELETED" } }),
   ).toBe(0);

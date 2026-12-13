@@ -43,7 +43,7 @@ export const SeriesTile = async ({ className, manufacturer }: Props) => {
       }
       columns={COLUMNS}
       isEmpty={series.length === 0}
-      emptyMessage="Keine Serien vorhanden"
+      emptyMessage="Noch keine Serien."
     >
       {series.map((row) => (
         <SeriesRow key={row.id} series={row} />

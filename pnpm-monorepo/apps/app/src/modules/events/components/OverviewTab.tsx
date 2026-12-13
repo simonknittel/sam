@@ -134,7 +134,6 @@ const FleetSummary = async ({ className, event, sort }: FleetSummaryProps) => {
     <EventSummaryTable
       className={className}
       heading="Flotte der Teilnehmer"
-      headingId="event-fleet-summary-heading"
       subheading="Summe aller Tags. Nur flight ready."
       nameHeading="Tag"
       rows={sortEventSummary([...countedTags.values()], sort).map(
@@ -195,7 +194,6 @@ const ParticipantsSummary = async ({
     <EventSummaryTable
       className={className}
       heading="Rollen/Zertifikate der Teilnehmer"
-      headingId="event-role-summary-heading"
       subheading="Summe aller Rollen/Zertifikate"
       nameHeading="Rolle"
       rows={sortEventSummary([...countedRoles.values()], sort).map(

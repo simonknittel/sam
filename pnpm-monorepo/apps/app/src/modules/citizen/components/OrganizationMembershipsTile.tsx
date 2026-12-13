@@ -1,3 +1,4 @@
+import { EmptyState } from "@/modules/common/components/EmptyState";
 import {
   getApplicationContext,
   getRequestActor,
@@ -89,7 +90,7 @@ export const OrganizationMembershipsTile = async ({ className, id }: Props) => {
           ))}
         </ul>
       ) : (
-        <p className="text-neutral-500">Keine Organisationen</p>
+        <EmptyState>Noch keine Organisationen.</EmptyState>
       )}
     </Tile>
   );

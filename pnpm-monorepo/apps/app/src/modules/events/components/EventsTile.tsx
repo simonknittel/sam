@@ -31,7 +31,7 @@ export const EventsTile = async ({ className, searchParams }: Props) => {
           activeFilters={eventListFilters.getActiveFilters(filters)}
           filteredMessage="Keine Events für diese Filter."
         >
-          Keine Events gefunden
+          Noch keine Events.
         </EmptyState>
       </Tile>
     );

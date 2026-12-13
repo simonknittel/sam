@@ -71,7 +71,7 @@ test("a manager creates a tag, and a name that a tag has in a different case sho
   await signIn(admin.user);
   await page.goto("/app/iam/tags");
   await expect(
-    page.getByText("Keine Tags vorhanden").filter({ visible: true }),
+    page.getByText("Noch keine Tags.").filter({ visible: true }),
   ).toBeVisible();
   await expect(tagsNavigationLink(page)).toBeVisible();
 

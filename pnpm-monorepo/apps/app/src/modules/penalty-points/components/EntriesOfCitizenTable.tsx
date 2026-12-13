@@ -34,7 +34,7 @@ export const EntriesOfCitizenTable = async ({
       cta={showCreate ? <CreatePenaltyEntryButton /> : null}
       columns={getPenaltyEntryColumns(false)}
       isEmpty={entries.length === 0}
-      emptyMessage="Keine Strafpunkte vorhanden."
+      emptyMessage="Noch keine Strafpunkte."
       activeFilters={citizenPenaltyEntryFilters.getActiveFilters(filters)}
       filteredEmptyMessage="Keine Strafpunkte für diese Filter."
     >

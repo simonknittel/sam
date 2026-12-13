@@ -86,8 +86,8 @@ export const NotificationList = ({ tab, onNavigate }: Props) => {
     return (
       <EmptyState className={clsx(statusMessageClassName, "text-sm")}>
         {tab === OnSiteNotificationTab.Inbox
-          ? "Keine Benachrichtigungen"
-          : "Keine archivierten Benachrichtigungen"}
+          ? "Keine Benachrichtigungen."
+          : "Keine archivierten Benachrichtigungen."}
       </EmptyState>
     );
 

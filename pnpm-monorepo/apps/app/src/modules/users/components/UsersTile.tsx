@@ -34,7 +34,7 @@ export const UsersTile = async ({ className, searchParams }: Props) => {
       columns={USER_COLUMNS}
       tableClassName={USER_TABLE_CLASS_NAME}
       isEmpty={users.length === 0}
-      emptyMessage="Keine User vorhanden."
+      emptyMessage="Noch keine User."
       activeFilters={userListFilters.getActiveFilters(filters)}
       filteredEmptyMessage="Keine User für diese Filter."
       pagination={{ nextCursor, prevCursor }}

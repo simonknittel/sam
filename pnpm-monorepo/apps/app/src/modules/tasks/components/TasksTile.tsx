@@ -31,7 +31,7 @@ export const TasksTile = async ({ className, searchParams }: Props) => {
           activeFilters={taskListFilters.getActiveFilters(filters)}
           filteredMessage="Keine Tasks für diese Filter."
         >
-          Keine Tasks gefunden
+          Noch keine Tasks.
         </EmptyState>
       </Tile>
     );

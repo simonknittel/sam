@@ -65,7 +65,7 @@ export const VariantsTile = async ({
       }
       columns={COLUMNS}
       isEmpty={variants.length === 0}
-      emptyMessage="Keine Varianten vorhanden"
+      emptyMessage="Noch keine Varianten."
     >
       {variants.map((variant) => (
         <VariantRow key={variant.id} variant={variant} />

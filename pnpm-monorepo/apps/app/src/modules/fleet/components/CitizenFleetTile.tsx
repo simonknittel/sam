@@ -41,7 +41,7 @@ export const CitizenFleetTile = async ({
         className="mt-0.5"
         columns={getShipColumns(false)}
         isEmpty={ships.length === 0}
-        emptyMessage="Keine Schiffe vorhanden."
+        emptyMessage="Noch keine Schiffe."
         activeFilters={shipListFilters.getActiveFilters(filters)}
         filteredEmptyMessage="Keine Schiffe für diese Filter."
         pagination={{ nextCursor, prevCursor }}

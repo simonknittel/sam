@@ -1,3 +1,4 @@
+import { EmptyState } from "@/modules/common/components/EmptyState";
 import { requireAuthenticationPage } from "@/modules/auth/server";
 import TabPanel from "@/modules/common/components/tabs/TabPanel";
 import { getCreatableClassificationLevels } from "@/modules/spynet/queries/getCreatableClassificationLevels";
@@ -42,7 +43,7 @@ export const NoteTypePanel = async ({ noteType, notes, entityId }: Props) => {
       })}
 
       {notes.length <= 0 && (
-        <p className="mt-8 text-neutral-500 italic">Keine Einträge vorhanden</p>
+        <EmptyState className="mt-8">Noch keine Einträge.</EmptyState>
       )}
     </TabPanel>
   );

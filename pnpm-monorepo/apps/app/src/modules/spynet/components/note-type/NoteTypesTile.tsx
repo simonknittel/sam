@@ -16,7 +16,7 @@ const NoteTypesTile = async ({ className }: Props) => {
       className={className}
       heading="Notizarten"
       description="Jeder Notiz kann eine Art zugewiesen werden. Anhand dieser können Berechtigungen vergeben werden."
-      emptyLabel="Keine Notizarten vorhanden"
+      emptyLabel="Noch keine Notizarten."
       actions={{
         create: createNoteType,
         update: updateNoteType,

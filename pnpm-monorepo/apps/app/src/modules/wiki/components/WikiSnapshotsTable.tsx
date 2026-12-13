@@ -67,7 +67,7 @@ export const WikiSnapshotsTable = async ({
         description="Snapshots entstehen automatisch, während die Seite bearbeitet wird (höchstens alle 5 Minuten); die letzten 50 werden aufbewahrt. Vor dem Wiederherstellen und Importieren wird der aktuelle Stand zusätzlich als dauerhafte Sicherung festgehalten."
         columns={COLUMNS}
         isEmpty={snapshots.length === 0}
-        emptyMessage="Noch keine Snapshots"
+        emptyMessage="Noch keine Snapshots."
       >
         {snapshots.map((snapshot) => (
           <SnapshotRow

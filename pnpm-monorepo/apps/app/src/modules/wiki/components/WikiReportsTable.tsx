@@ -91,7 +91,7 @@ export const WikiReportsTable = async ({ className, searchParams }: Props) => {
       className={className}
       columns={COLUMNS}
       isEmpty={sortedReports.length === 0}
-      emptyMessage="Keine Meldungen vorhanden"
+      emptyMessage="Noch keine Meldungen."
       activeFilters={
         reports.length > 0 ? wikiReportFilters.getActiveFilters(filters) : null
       }

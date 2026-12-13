@@ -85,7 +85,7 @@ export const NotesTableTile = async ({ className, searchParams }: Props) => {
       className={className}
       columns={COLUMNS}
       isEmpty={rows.length === 0}
-      emptyMessage="Keine Notizen vorhanden."
+      emptyMessage="Noch keine Notizen."
       activeFilters={citizenLogTableFilters.getActiveFilters(filters)}
       filteredEmptyMessage="Keine Notizen für diese Filter."
       pagination={{ nextCursor, prevCursor }}

@@ -36,7 +36,7 @@ export const ProfitDistributionCycleExcerptList = async ({
             activeFilters={cycleListFilters.getActiveFilters(filters)}
             filteredMessage="Keine SINcome-Zeiträume für diese Filter."
           >
-            Keine SINcome-Zeiträume gefunden
+            Noch keine SINcome-Zeiträume.
           </EmptyState>
         </Tile>
       )}

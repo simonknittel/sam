@@ -379,7 +379,7 @@ test("an archived notification is read with its announced event and can be resto
     .click();
 
   await expect(
-    popover(page).getByText("Keine Benachrichtigungen", { exact: true }),
+    popover(page).getByText("Keine Benachrichtigungen.", { exact: true }),
   ).toBeVisible();
   await expect(page).toHaveTitle(/^[^(]/);
   await expect.poll(findState).toEqual({ read: true, archived: true });
@@ -399,7 +399,7 @@ test("an archived notification is read with its announced event and can be resto
     .click();
 
   await expect(
-    popover(page).getByText("Keine archivierten Benachrichtigungen"),
+    popover(page).getByText("Keine archivierten Benachrichtigungen."),
   ).toBeVisible();
 
   await popover(page).getByRole("tab", { name: "Inbox", exact: true }).click();
@@ -462,7 +462,7 @@ test("the bulk actions mark everything read with the announced events and archiv
     .click();
 
   await expect(
-    popover(page).getByText("Keine Benachrichtigungen", { exact: true }),
+    popover(page).getByText("Keine Benachrichtigungen.", { exact: true }),
   ).toBeVisible();
 
   await popover(page).getByRole("tab", { name: "Archiv", exact: true }).click();
@@ -703,7 +703,7 @@ test.describe("mobile", () => {
     await swipeAcross(row, SwipeDirection.Left);
 
     await expect(
-      popover(page).getByText("Keine Benachrichtigungen", { exact: true }),
+      popover(page).getByText("Keine Benachrichtigungen.", { exact: true }),
     ).toBeVisible();
     await expect
       .poll(async () => {

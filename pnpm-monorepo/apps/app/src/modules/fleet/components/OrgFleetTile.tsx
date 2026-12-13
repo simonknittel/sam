@@ -49,7 +49,7 @@ export const OrgFleetTile = async ({ className, searchParams }: Props) => {
       <TableTile
         columns={FLEET_COLUMNS}
         isEmpty={fleet.length === 0}
-        emptyMessage="Keine Schiffe vorhanden."
+        emptyMessage="Noch keine Schiffe."
         activeFilters={orgFleetFilters.getActiveFilters(filters)}
         filteredEmptyMessage="Keine Schiffe für diese Filter."
         pagination={{ nextCursor, prevCursor }}

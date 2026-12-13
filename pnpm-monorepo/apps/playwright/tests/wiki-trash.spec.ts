@@ -106,7 +106,7 @@ test("a page travels to the trash, back out of it and finally out of existence",
     .click();
 
   await expect(page.getByText("Endgültig gelöscht.")).toBeVisible();
-  await expect(page.getByText("Der Papierkorb ist leer")).toBeVisible();
+  await expect(page.getByText("Der Papierkorb ist leer.")).toBeVisible();
 
   await expect
     .poll(() =>
@@ -157,7 +157,7 @@ test("a reader sees no trashed page and no snapshots, and the owner sees the own
   await signIn(reader.user);
   await page.goto("/app/wiki/trash");
   await expect(
-    page.getByText("Der Papierkorb ist leer").filter({ visible: true }),
+    page.getByText("Der Papierkorb ist leer.").filter({ visible: true }),
   ).toBeVisible();
   await expect(page.getByText("Geheimes Protokoll")).toHaveCount(0);
 
@@ -203,7 +203,7 @@ test("a page that a different manager restored first leaves the trash", async ({
 
   await trashRow.getByRole("button", { name: "Wiederherstellen" }).click();
   await expect(page.getByText(RESOURCE_NOT_FOUND_TEXT)).toBeVisible();
-  await expect(page.getByText("Der Papierkorb ist leer")).toBeVisible();
+  await expect(page.getByText("Der Papierkorb ist leer.")).toBeVisible();
 });
 
 test("a page that a different manager restores during the permanent delete stays", async ({
@@ -258,7 +258,7 @@ test("a page that a different manager restores during the permanent delete stays
       "Der Papierkorb war veraltet. Er ist jetzt aktuell, bitte versuche es erneut.",
     ),
   ).toBeVisible();
-  await expect(page.getByText("Der Papierkorb ist leer")).toBeVisible();
+  await expect(page.getByText("Der Papierkorb ist leer.")).toBeVisible();
   expect(
     await prisma.wikiPage.findUniqueOrThrow({
       where: { id: wikiPage.id },

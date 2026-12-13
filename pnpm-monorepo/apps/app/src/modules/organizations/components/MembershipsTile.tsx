@@ -1,3 +1,4 @@
+import { EmptyState } from "@/modules/common/components/EmptyState";
 import { requireAuthenticationPage } from "@/modules/auth/server";
 import { CitizenLink } from "@/modules/common/components/CitizenLink";
 import { DeleteOrganizationMembership } from "@/modules/spynet/components/DeleteOrganizationMembership";
@@ -64,7 +65,7 @@ export const MembershipsTile = async ({ className, id }: Props) => {
           ))}
         </ul>
       ) : (
-        <p className="mt-4 text-neutral-500">Keine Mitglieder</p>
+        <EmptyState className="mt-4">Noch keine Mitglieder.</EmptyState>
       )}
 
       {showCreateButton && (

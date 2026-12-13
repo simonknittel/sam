@@ -140,7 +140,7 @@ export const CitizenTableTile = async ({ className, searchParams }: Props) => {
       className={className}
       columns={columns}
       isEmpty={result.citizens.length === 0}
-      emptyMessage="Keine Citizen vorhanden."
+      emptyMessage="Noch keine Citizen."
       activeFilters={citizenListFilters.getActiveFilters(filters)}
       filteredEmptyMessage="Keine Citizen für diese Filter."
       pagination={{

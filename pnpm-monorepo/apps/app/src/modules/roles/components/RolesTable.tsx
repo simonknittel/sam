@@ -168,7 +168,7 @@ export const RolesTable = async ({ className, searchParams }: Props) => {
       className={className}
       columns={COLUMNS}
       isEmpty={sortedRoles.length === 0}
-      emptyMessage="Keine Rollen vorhanden"
+      emptyMessage="Noch keine Rollen."
       activeFilters={
         roles.length > 0 ? roleListFilters.getActiveFilters(filters) : null
       }

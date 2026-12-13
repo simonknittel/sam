@@ -11,8 +11,6 @@ export interface EventSummaryTableRow {
 interface Props {
   readonly className?: string;
   readonly heading: string;
-  /** Names the tile by its heading. Unique on the page. */
-  readonly headingId: string;
   readonly subheading: string;
   /** The heading of the first column, for example "Rolle" */
   readonly nameHeading: string;
@@ -23,7 +21,6 @@ interface Props {
 export const EventSummaryTable = ({
   className,
   heading,
-  headingId,
   subheading,
   nameHeading,
   rows,
@@ -33,7 +30,6 @@ export const EventSummaryTable = ({
     <TableTile
       className={className}
       heading={heading}
-      headingId={headingId}
       subheading={subheading}
       columns={[
         { key: "name", label: nameHeading, track: "256px", minWidth: 256 },

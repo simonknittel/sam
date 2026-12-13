@@ -10,7 +10,6 @@ import { SharingPopoverLink } from "@/modules/remote-control-program/components/
 import { BROWSER_RUNTIME_LOCATION } from "@/modules/remote-control-program/components/sharing-popover/SharingPopoverTab";
 import { toRelayLogFeedEntry } from "@/modules/remote-control-program/consumer/logFeedEntry";
 import { api, type RouterInputs } from "@/trpc/react";
-import { useId } from "react";
 import { QueryErrorNote } from "./QueryErrorNote";
 import { WalletLogEntryRow } from "./WalletLogEntryRow";
 
@@ -38,8 +37,6 @@ export const WalletLogList = ({
   isOwnWallet,
   hasLogEntriesAccess,
 }: Props) => {
-  const headingId = useId();
-
   const query = api.auecWallet.readLogEntries.useInfiniteQuery(input, {
     getNextPageParam: (page) => page.nextPageCursor ?? undefined,
     enabled: hasLogEntriesAccess,
@@ -48,7 +45,7 @@ export const WalletLogList = ({
 
   if (query.isError && !query.data)
     return (
-      <Tile heading={HEADING} headingId={headingId}>
+      <Tile heading={HEADING}>
         <QueryErrorNote
           error={query.error}
           fallbackText={ERROR_TEXT}
@@ -68,7 +65,6 @@ export const WalletLogList = ({
   return (
     <TableTile
       heading={HEADING}
-      headingId={headingId}
       columns={COLUMNS}
       isEmpty={
         !hasLogEntriesAccess ||

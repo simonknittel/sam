@@ -133,7 +133,7 @@ test("a reader reports a page and its attachment, an admin resolves both", async
 
   await page.goto("/app/wiki/reports");
   await expect(
-    page.getByText("Keine Meldungen vorhanden").filter({ visible: true }),
+    page.getByText("Noch keine Meldungen.").filter({ visible: true }),
   ).toBeVisible();
   await page.goto("/app/wiki/reports?status=resolved");
   await expect(

@@ -16,7 +16,7 @@ const ClassificationLevelsTile = async ({ className }: Props) => {
       className={className}
       heading="Geheimhaltungsstufen"
       description="Jeder Notiz kann eine Geheimhaltungsstufe zugewiesen werden. Anhand dieser können Berechtigungen vergeben werden."
-      emptyLabel="Keine Geheimhaltungsstufen vorhanden"
+      emptyLabel="Noch keine Geheimhaltungsstufen."
       actions={{
         create: createClassificationLevel,
         update: updateClassificationLevel,

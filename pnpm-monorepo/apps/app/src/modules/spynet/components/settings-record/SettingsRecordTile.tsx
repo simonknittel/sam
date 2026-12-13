@@ -1,3 +1,4 @@
+import { EmptyState } from "@/modules/common/components/EmptyState";
 import type { ActionResponse } from "@/modules/actions/utils/createAction";
 import { Actions } from "@/modules/common/components/Actions";
 import { Tile } from "@/modules/common/components/Tile";
@@ -64,7 +65,7 @@ export const SettingsRecordTile = ({
       </ul>
 
       {sortedRecords.length <= 0 && (
-        <p className="text-neutral-500 italic">{emptyLabel}</p>
+        <EmptyState>{emptyLabel}</EmptyState>
       )}
     </Tile>
   );

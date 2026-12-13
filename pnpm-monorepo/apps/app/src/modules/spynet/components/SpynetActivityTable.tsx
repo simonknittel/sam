@@ -91,7 +91,7 @@ export const SpynetActivityTable = async ({
         ActivityColumn.Type,
         ActivityColumn.Actor,
       ]}
-      emptyMessage="Keine Aktivität vorhanden."
+      emptyMessage="Noch keine Aktivität."
       activeFilters={activityListFilters.getActiveFilters(searchParameters)}
       nextCursor={nextCursor}
       prevCursor={prevCursor}

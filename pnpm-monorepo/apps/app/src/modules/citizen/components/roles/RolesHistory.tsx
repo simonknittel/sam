@@ -47,7 +47,7 @@ export const RolesHistory = async ({
       heading="Verlauf"
       entries={entries}
       columns={[ActivityColumn.Actor]}
-      emptyMessage="Keine Aktivität vorhanden."
+      emptyMessage="Noch keine Aktivität."
       nextCursor={nextCursor}
       prevCursor={prevCursor}
     />
