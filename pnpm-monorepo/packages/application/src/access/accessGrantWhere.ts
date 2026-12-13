@@ -51,3 +51,19 @@ export const buildViewerAccessGrantWhere = (
     OR: granteeConditions,
   };
 };
+
+/**
+ * The citizens who hold one of the roles directly or through a role that
+ * inherits it. A superset: a Prisma where cannot compare the level of a role
+ * assignment with the maximum level of the role (see `docs/permissions.md`),
+ * thus the callers decide with the effective roles.
+ */
+export const buildRoleHolderWhere = (
+  roleWhere: Prisma.RoleWhereInput,
+): Prisma.CitizenWhereInput => ({
+  roleAssignments: {
+    some: {
+      role: { OR: [roleWhere, { inherits: { some: roleWhere } }] },
+    },
+  },
+});

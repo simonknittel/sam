@@ -1,9 +1,7 @@
 import type { ApplicationContext } from "../../context.js";
+import { TASK_ACCESS_SELECT } from "../../tasks/taskRules.js";
 import type { Recipient } from "./recipient.js";
-import {
-  findTaskManagerReceivers,
-  TASK_MANAGER_RECEIVER_SELECT,
-} from "./taskRecipients.js";
+import { findTaskManagerReceivers } from "./taskRecipients.js";
 
 export interface FindTaskCompletedRecipientsInput {
   readonly taskId: string;
@@ -44,7 +42,7 @@ export const findTaskCompletedRecipients = async (
           id: true,
           title: true,
           repeatable: true,
-          ...TASK_MANAGER_RECEIVER_SELECT,
+          ...TASK_ACCESS_SELECT,
         },
       },
     },

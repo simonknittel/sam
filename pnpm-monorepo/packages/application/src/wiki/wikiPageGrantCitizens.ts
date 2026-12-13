@@ -1,8 +1,9 @@
 import {
   AccessGranteeKind,
-  comparePermissionSets,
+  WIKI_PAGE_ACCESS,
   type WikiPageAccessViewer,
 } from "@sam-monorepo/domain";
+import { toAccessViewerOfCitizen } from "../access/accessViewer.js";
 import { loadEffectivePermissionsOfCitizens } from "../auth/effectivePermissionsOfCitizens.js";
 import { CITIZEN_REFERENCE_SELECT } from "../citizenReference.js";
 import type { ApplicationContext } from "../context.js";
@@ -55,21 +56,12 @@ export const findWikiPageGrantCitizens = async (
     loadEffectivePermissionsOfCitizens(context, where),
   ]);
 
-  return citizens.map((citizen) => {
-    const permissions = permissionsByCitizenId.get(citizen.id);
-
-    return {
-      citizen,
-      viewer: {
-        citizenId: citizen.id,
-        roleIds: permissions?.roleIds ?? new Set(),
-        hasOverridePermission: permissions
-          ? comparePermissionSets(
-              { resource: "wiki", operation: "manage" },
-              permissions.permissionSets,
-            )
-          : false,
-      },
-    };
-  });
+  return citizens.map((citizen) => ({
+    citizen,
+    viewer: toAccessViewerOfCitizen(
+      citizen.id,
+      permissionsByCitizenId.get(citizen.id),
+      WIKI_PAGE_ACCESS,
+    ),
+  }));
 };

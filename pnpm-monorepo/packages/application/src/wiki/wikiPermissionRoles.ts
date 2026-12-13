@@ -1,9 +1,11 @@
 import {
   comparePermissionSets,
   getPermissionSetsByRoles,
+  WIKI_PAGE_ACCESS,
   type WikiPageAccessRole,
   type WikiPageAccessViewer,
 } from "@sam-monorepo/domain";
+import { toAccessViewerOfCitizen } from "../access/accessViewer.js";
 import { getEffectiveRolesOfCitizen } from "../auth/getEffectiveRolesOfCitizen.js";
 import type { ApplicationContext } from "../context.js";
 
@@ -41,7 +43,7 @@ export const findWikiPermissionRoles = async (
        */
       effectiveRoleIds: [role.id, ...role.inherits.map(({ id }) => id)],
       hasOverridePermission: comparePermissionSets(
-        { resource: "wiki", operation: "manage" },
+        WIKI_PAGE_ACCESS.overridePermission,
         getPermissionSetsByRoles([role, ...role.inherits]),
       ),
     }))
@@ -55,18 +57,9 @@ export const findWikiPermissionRoles = async (
 export const toWikiPageViewerOfCitizen = async (
   context: Pick<ApplicationContext, "prisma">,
   citizenId: string,
-): Promise<WikiPageAccessViewer> => {
-  const { roleIds, permissionSets } = await getEffectiveRolesOfCitizen(
-    context.prisma,
+): Promise<WikiPageAccessViewer> =>
+  toAccessViewerOfCitizen(
     citizenId,
+    await getEffectiveRolesOfCitizen(context.prisma, citizenId),
+    WIKI_PAGE_ACCESS,
   );
-
-  return {
-    citizenId,
-    roleIds,
-    hasOverridePermission: comparePermissionSets(
-      { resource: "wiki", operation: "manage" },
-      permissionSets,
-    ),
-  };
-};

@@ -24,7 +24,10 @@ import {
   getAccessGrantLevelsFrom,
   toAccessGrants,
 } from "../access/accessGrantRows.js";
-import { buildViewerAccessGrantWhere } from "../access/accessGrantWhere.js";
+import {
+  buildRoleHolderWhere,
+  buildViewerAccessGrantWhere,
+} from "../access/accessGrantWhere.js";
 import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
 
@@ -329,17 +332,6 @@ export const buildManagedEventsWhere = (actor: Actor): Prisma.EventWhereInput =>
     [EventMembershipSet.Managers],
     toEventMemberIdentity(actor),
   );
-
-/** The roles that hold the permission directly or by an inherited role */
-const buildRoleHolderWhere = (
-  roleWhere: Prisma.RoleWhereInput,
-): Prisma.CitizenWhereInput => ({
-  roleAssignments: {
-    some: {
-      role: { OR: [roleWhere, { inherits: { some: roleWhere } }] },
-    },
-  },
-});
 
 const EVENT_MANAGE_ROLE_WHERE: Prisma.RoleWhereInput = {
   permissionStrings: { some: { permissionString: "event;manage" } },
