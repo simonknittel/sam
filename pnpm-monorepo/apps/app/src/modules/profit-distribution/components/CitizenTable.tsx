@@ -43,6 +43,11 @@ const COLUMNS = "256px 64px 128px 256px 128px 128px 128px";
 
 const getDisplayName = (row: Row) => row.displayName;
 const getSilc = (row: Row) => row.silc;
+const getRowPayoutState = (row: Row) => row.payoutState;
+/** A checked box comes first in the descending order */
+const isCeded = (row: Row) => Number(row.cededAt !== null);
+const isAccepted = (row: Row) => Number(row.acceptedAt !== null);
+const isDisbursed = (row: Row) => Number(row.disbursedAt !== null);
 const byMemberAscending = compareBy(getDisplayName, SortOrder.Ascending);
 
 const COMPARATORS: SortComparators<Row, CycleParticipantSort> = {
@@ -58,6 +63,46 @@ const COMPARATORS: SortComparators<Row, CycleParticipantSort> = {
   ),
   [CycleParticipantSort.SilcAscending]: compareBy(
     getSilc,
+    SortOrder.Ascending,
+    byMemberAscending,
+  ),
+  [CycleParticipantSort.StatusAscending]: compareBy(
+    getRowPayoutState,
+    SortOrder.Ascending,
+    byMemberAscending,
+  ),
+  [CycleParticipantSort.StatusDescending]: compareBy(
+    getRowPayoutState,
+    SortOrder.Descending,
+    byMemberAscending,
+  ),
+  [CycleParticipantSort.CededDescending]: compareBy(
+    isCeded,
+    SortOrder.Descending,
+    byMemberAscending,
+  ),
+  [CycleParticipantSort.CededAscending]: compareBy(
+    isCeded,
+    SortOrder.Ascending,
+    byMemberAscending,
+  ),
+  [CycleParticipantSort.AcceptedDescending]: compareBy(
+    isAccepted,
+    SortOrder.Descending,
+    byMemberAscending,
+  ),
+  [CycleParticipantSort.AcceptedAscending]: compareBy(
+    isAccepted,
+    SortOrder.Ascending,
+    byMemberAscending,
+  ),
+  [CycleParticipantSort.DisbursedDescending]: compareBy(
+    isDisbursed,
+    SortOrder.Descending,
+    byMemberAscending,
+  ),
+  [CycleParticipantSort.DisbursedAscending]: compareBy(
+    isDisbursed,
     SortOrder.Ascending,
     byMemberAscending,
   ),

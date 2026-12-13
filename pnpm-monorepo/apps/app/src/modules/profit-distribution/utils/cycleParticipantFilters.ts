@@ -8,6 +8,14 @@ export enum CycleParticipantSort {
   MemberDescending = "member-desc",
   SilcDescending = "silc-desc",
   SilcAscending = "silc-asc",
+  StatusAscending = "status-asc",
+  StatusDescending = "status-desc",
+  CededDescending = "ceded-desc",
+  CededAscending = "ceded-asc",
+  AcceptedDescending = "accepted-desc",
+  AcceptedAscending = "accepted-asc",
+  DisbursedDescending = "disbursed-desc",
+  DisbursedAscending = "disbursed-asc",
 }
 
 /**
@@ -21,6 +29,23 @@ export const cycleParticipantFilters = defineListFilters({
       { value: CycleParticipantSort.MemberDescending, label: "Member Z - A" },
       { value: CycleParticipantSort.SilcDescending, label: "SILC ↓" },
       { value: CycleParticipantSort.SilcAscending, label: "SILC ↑" },
+      { value: CycleParticipantSort.StatusAscending, label: "Status ↑" },
+      { value: CycleParticipantSort.StatusDescending, label: "Status ↓" },
+      { value: CycleParticipantSort.CededDescending, label: "Abgetreten ↓" },
+      { value: CycleParticipantSort.CededAscending, label: "Abgetreten ↑" },
+      {
+        value: CycleParticipantSort.AcceptedDescending,
+        label: "Zugestimmt ↓",
+      },
+      { value: CycleParticipantSort.AcceptedAscending, label: "Zugestimmt ↑" },
+      {
+        value: CycleParticipantSort.DisbursedDescending,
+        label: "Ausgezahlt ↓",
+      },
+      {
+        value: CycleParticipantSort.DisbursedAscending,
+        label: "Ausgezahlt ↑",
+      },
     ],
     defaultValue: CycleParticipantSort.MemberAscending,
   }),
