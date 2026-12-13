@@ -1,10 +1,5 @@
 export { AccessErrorMessage } from "./accessErrors.js";
 export {
-  accessGrantInputSchema,
-  accessItemGrantsInputSchema,
-  type AccessGrantOutput,
-} from "./accessGrantInput.js";
-export {
   ACCESS_GRANT_SELECT,
   toAccessGrants,
   type AccessGrantItem,
@@ -15,14 +10,11 @@ export {
   type AccessGrantRowWithCitizen,
   type AccessManagerRows,
 } from "./accessManagerRows.js";
+export { type AccessTargetItem } from "./accessTarget.js";
 export {
   changeAccessGrants,
-  replaceAccessGrants,
-  replaceAccessGrantsInputSchema,
   type CurrentAccess,
-  type ReplaceAccessGrantsInput,
-  type ReplaceAccessGrantsOutput,
-} from "./replaceAccessGrants.js";
+} from "./changeAccessGrants.js";
 export {
   transferAccessOwner,
   transferAccessOwnerInputSchema,

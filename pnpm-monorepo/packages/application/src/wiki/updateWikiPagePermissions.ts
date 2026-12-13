@@ -21,8 +21,7 @@ import {
   AccessErrorMessage,
   getAccessGrantsProblemMessage,
 } from "../access/accessErrors.js";
-import type { AccessTarget } from "../access/accessTarget.js";
-import { requireValidGrantees } from "../access/replaceAccessGrants.js";
+import { requireValidGrantees } from "../access/changeAccessGrants.js";
 import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
 import { ForbiddenError, NotFoundError, ValidationError } from "../errors.js";
@@ -31,7 +30,10 @@ import { withSpan } from "../withSpan.js";
 import { WikiPageAccessTier } from "./getAccessibleWikiPage.js";
 import type { WikiContext, WikiContextPage } from "./wikiContext.js";
 import { WikiErrorMessage } from "./wikiErrors.js";
-import { toWikiPageAccessTarget } from "./wikiPageAccessTargets.js";
+import {
+  requireWikiPageGranteesReadParent,
+  requireWikiPageOwnerReadsParent,
+} from "./wikiPageGranteeRules.js";
 import {
   buildWikiPagePermissionsAuditEvents,
   runWikiPagePermissionsWrite,
@@ -39,6 +41,7 @@ import {
 } from "./wikiPagePermissionsWrite.js";
 import {
   getWikiPageGrantsWithEveryone,
+  isEveryoneGrant,
   toStoredWikiPageAccess,
 } from "./wikiPagePublicVisibility.js";
 import { collectWikiPageRolePrunes } from "./wikiPageRolePrunes.js";
@@ -146,28 +149,51 @@ const findNewOwnerId = async (
 };
 
 /**
- * The checks of the grants of `replaceAccessGrants()`: the limits and the
- * grantees of the kind, the roles that the actor may see, the citizens that
- * exist, and the rules of the page tree (see `toWikiPageAccessTarget()`)
+ * The checks of the grants of `changeAccessGrants()`, plus the rules of the
+ * page tree: only a top-level page can have an "everyone" grant, only at
+ * View (the visibility PUBLIC, see `toStoredWikiPageAccess()`), and the
+ * grantees must read the parent page. The grants of the descendants stay:
+ * the resolver gives nothing to a grantee who cannot read the parent page.
  */
 const requireValidWikiPageGrants = async (
   context: ApplicationContext,
   actor: Actor,
-  target: AccessTarget,
+  scope: WikiContext,
+  page: WikiContextPage,
   grants: readonly AccessGrant[],
 ) => {
-  const problem = findAccessGrantsProblem(target.configuration, grants);
+  const problem = findAccessGrantsProblem(WIKI_PAGE_ACCESS, grants);
   if (problem !== null)
     throw new ValidationError(getAccessGrantsProblemMessage(problem));
 
-  await requireValidGrantees(context, actor, target, grants);
-  await target.validateGrants(grants);
+  await requireValidGrantees(
+    context,
+    actor,
+    { grants: getWikiPageGrantsWithEveryone(page) },
+    grants,
+  );
+
+  const everyoneGrant = grants.find(isEveryoneGrant);
+  if (
+    everyoneGrant &&
+    (page.parentId !== null || everyoneGrant.level !== AccessLevel.View)
+  )
+    throw new ValidationError(WikiErrorMessage.PublicOnlyOnTopLevelPage);
+
+  if (page.parentId)
+    await requireWikiPageGranteesReadParent(
+      context,
+      scope.allPages,
+      page.parentId,
+      grants,
+      await findWikiPermissionRoles(context),
+    );
 };
 
 /**
  * The permission dialog of a page of the global wiki: the settings, the
  * grants of the roles and citizens, the owner and the cascades in one
- * transaction. The generic `replaceAccessGrants()` and
+ * transaction. The generic `changeAccessGrants()` and
  * `transferAccessOwner()` do not fit: the dialog also changes the settings,
  * resets the descendants and prunes their dead role grants, and all of this
  * must be one write. The grants pass the same checks.
@@ -178,7 +204,7 @@ export const updateWikiPagePermissions = (
   input: UpdateWikiPagePermissionsInput,
 ): Promise<UpdateWikiPagePermissionsOutput> =>
   withSpan(context, "updateWikiPagePermissions", async () => {
-    const { scope, page } = await requireWikiPageOfScope(
+    const { scope, page: scopePage } = await requireWikiPageOfScope(
       context,
       actor,
       input.page_id,
@@ -187,11 +213,14 @@ export const updateWikiPagePermissions = (
     /** A page of a briefing has its own use case */
     if (scope.kind !== WikiScopeKind.Wiki)
       throw new NotFoundError(WikiErrorMessage.PageNotFound);
-    const target = toWikiPageAccessTarget(context, actor, scope, page.id);
+    const page = scope.pagesById.get(scopePage.id);
+    const permissions = scope.permissions.get(scopePage.id);
+    if (!page || !permissions)
+      throw new NotFoundError(WikiErrorMessage.PageNotFound);
 
     /**
      * A top-level page cannot inherit: there is nothing to inherit from. A
-     * child page cannot be public (see `toWikiPageAccessTarget()`).
+     * child page cannot be public (see `requireValidWikiPageGrants()`).
      */
     if (
       !page.parentId &&
@@ -202,7 +231,7 @@ export const updateWikiPagePermissions = (
     )
       throw new ValidationError("A top-level page cannot inherit a tier");
 
-    const previousOwnerId = target.ownerId;
+    const previousOwnerId = page.ownerId;
     const newOwnerId = await findNewOwnerId(
       context,
       input,
@@ -210,9 +239,16 @@ export const updateWikiPagePermissions = (
       previousOwnerId,
     );
     if (newOwnerId !== previousOwnerId) {
-      if (!target.canTransferOwner)
+      if (!permissions.canTransferOwner)
         throw new ForbiddenError(WikiErrorMessage.OwnerTransferForbidden);
-      if (newOwnerId) await target.validateOwner(newOwnerId);
+      /** Else the owner would manage a page that they cannot reach */
+      if (newOwnerId && page.parentId)
+        await requireWikiPageOwnerReadsParent(
+          context,
+          scope.allPages,
+          page.parentId,
+          newOwnerId,
+        );
     }
 
     /**
@@ -231,7 +267,8 @@ export const updateWikiPagePermissions = (
     await requireValidWikiPageGrants(
       context,
       actor,
-      target,
+      scope,
+      page,
       getWikiPageGrantsWithEveryone(stored),
     );
 

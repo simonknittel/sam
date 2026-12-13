@@ -41,7 +41,7 @@ export interface UpdateEventWikiPagePermissionsOutput {
 /**
  * The audiences of the dialog as the settings and the grants of the event
  * groups of the page (see `writeBriefingPageAccess()`). The generic
- * `replaceAccessGrants()` does not fit: the dialog also changes the settings
+ * `changeAccessGrants()` does not fit: the dialog also changes the settings
  * of the page (inherit and the uploads) and publishes the briefing. The
  * system log keeps the audiences.
  */

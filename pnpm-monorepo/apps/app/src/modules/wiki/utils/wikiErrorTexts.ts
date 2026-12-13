@@ -43,8 +43,6 @@ export const WIKI_ERROR_TEXTS = {
     "Mindestens eine ausgewählte Person darf die übergeordnete Seite nicht lesen und hätte deshalb keinen Zugriff auf diese Seite.",
   [WikiErrorMessage.PublicOnlyOnTopLevelPage]:
     "Nur Seiten der obersten Ebene können für alle sichtbar sein.",
-  [WikiErrorMessage.BriefingGrantsNotAudiences]:
-    "Diese Kombination aus Lesen und Bearbeiten ist für eine Briefing-Seite nicht möglich.",
   [WikiErrorMessage.OwnerTransferForbidden]:
     "Nur der Besitzer und die Wiki-Manager können den Besitzer ändern.",
   [WikiErrorMessage.TooManyOpenReports]:

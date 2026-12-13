@@ -10,7 +10,7 @@ import * as z from "zod";
 import {
   changeAccessGrants,
   type CurrentAccess,
-} from "../access/replaceAccessGrants.js";
+} from "../access/changeAccessGrants.js";
 import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
 import { ConflictError, ValidationError } from "../errors.js";

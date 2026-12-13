@@ -31,8 +31,6 @@ export enum WikiErrorMessage {
    * visibility PUBLIC, which only a top-level page can have
    */
   PublicOnlyOnTopLevelPage = "Only a top-level page can be public, with an everyone View grant",
-  /** See `toBriefingPageAccessFields()` */
-  BriefingGrantsNotAudiences = "The grants of a briefing page must name one audience for viewing and one for editing that fit its settings",
   /** Only the effective owner and `wiki;manage` hold the transfer */
   OwnerTransferForbidden = "The user cannot transfer the owner of the page",
   TooManyOpenReports = "The citizen has too many open reports",

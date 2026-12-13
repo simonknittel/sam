@@ -9,7 +9,6 @@ export enum AccessErrorMessage {
   TooManyCitizenGrants = "The item has too many grants of citizens",
   UnknownRole = "A role does not exist or is not visible",
   UnknownCitizen = "A citizen does not exist",
-  UnknownPosition = "A position is not a position of the event",
   OwnerNotFound = "The new owner does not exist",
 }
 

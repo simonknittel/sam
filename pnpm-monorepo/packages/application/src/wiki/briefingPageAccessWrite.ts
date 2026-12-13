@@ -78,7 +78,7 @@ const requirePosition = (scope: EventWikiContext, positionId: string) => {
  * @throws ValidationError for an audience that the page cannot have
  * @throws NotFoundError for a position that does not exist
  */
-export const requireValidBriefingPageAccess = (
+const requireValidBriefingPageAccess = (
   scope: EventWikiContext,
   page: EventWikiContextPage,
   change: BriefingPageAccessChange,

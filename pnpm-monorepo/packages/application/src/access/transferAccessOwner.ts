@@ -22,11 +22,10 @@ import { AccessErrorMessage } from "./accessErrors.js";
 import { buildAccessGrantItemWhere } from "./accessGrantRows.js";
 import { loadAccessTarget } from "./accessTargets.js";
 
-/** The briefing pages have no owner: the managers of the event manage them */
+/** The permission dialog of a wiki page changes its owner */
 export const transferAccessOwnerInputSchema = z.object({
   item_kind: z.enum([
     AccessItemKind.EventTemplate,
-    AccessItemKind.WikiPage,
     AccessItemKind.Event,
     AccessItemKind.Task,
   ]),
@@ -56,8 +55,8 @@ const isManageGrantOfCitizen = (
 
 /**
  * Only the owner and the holders of the override permission of the kind
- * transfer the owner (`event;manage` for events and templates, `wiki;manage`
- * for wiki pages, `task;manage` for tasks). The managers cannot. The new
+ * transfer the owner (`event;manage` for events and templates, `task;manage`
+ * for tasks). The managers cannot. The new
  * owner must be a citizen that is not deleted. The grants stay, except the
  * Manage grant of the new owner: the owner manages already.
  */

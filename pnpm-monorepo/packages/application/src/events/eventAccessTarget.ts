@@ -119,12 +119,10 @@ export const loadEventAccessTarget = async (
   return {
     configuration: EVENT_ACCESS,
     grants: previousGrants,
-    hasOwner: true,
     ownerId: event.ownerId,
     canChangeAccess: permissions.canChangeAccess,
     canTransferOwner: permissions.canTransferOwner,
     auditScope: { eventId: event.id },
-    positionIds: new Set(),
     validateGrants: requireUpdatable,
     validateOwner: requireUpdatable,
     /**

@@ -40,12 +40,10 @@ export const loadEventTemplateAccessTarget = async (
   return {
     configuration: EVENT_TEMPLATE_ACCESS,
     grants,
-    hasOwner: true,
     ownerId: template.ownerId,
     canChangeAccess: permissions.canChangeAccess,
     canTransferOwner: permissions.canTransferOwner,
     auditScope: {},
-    positionIds: new Set(),
     validateGrants: requireNotDeleted,
     validateOwner: requireNotDeleted,
     /**

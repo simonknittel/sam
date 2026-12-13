@@ -3,14 +3,8 @@ import {
   EventActivityType,
   EventSource,
   EventTemplateAccessType,
-  EventVisibility,
   TaskRewardType,
   TaskVisibility,
-  WikiPageEditability,
-  WikiPageEventScope,
-  WikiPageNamespace,
-  WikiPageUploadability,
-  WikiPageVisibility,
 } from "@sam-monorepo/database/client";
 import {
   AccessGranteeKind,
@@ -29,8 +23,7 @@ import {
 } from "../../test/applicationContext.js";
 import { truncateAllTables } from "../../test/database.js";
 import type { Actor } from "../actor.js";
-import { ForbiddenError, ValidationError } from "../errors.js";
-import { WikiErrorMessage } from "../wiki/wikiErrors.js";
+import { ForbiddenError } from "../errors.js";
 import { AccessErrorMessage } from "./accessErrors.js";
 import {
   ACCESS_GRANT_SELECT,
@@ -39,10 +32,7 @@ import {
   toAccessGrants,
   type AccessGrantItem,
 } from "./accessGrantRows.js";
-import {
-  changeAccessGrants,
-  replaceAccessGrants,
-} from "./replaceAccessGrants.js";
+import { changeAccessGrants } from "./changeAccessGrants.js";
 import { transferAccessOwner } from "./transferAccessOwner.js";
 
 const HOUR_IN_MILLISECONDS = 60 * 60 * 1000;
@@ -99,370 +89,6 @@ const createFutureEvent = (data: {
     select: { id: true },
   });
 
-describe("replaceAccessGrants", () => {
-  test("the owner of a template with the share permission replaces its grants, also in the old storage", async () => {
-    const owner = await createCitizen("owner");
-    const role = await prisma.role.create({ data: { name: "Logistik" } });
-    const template = await prisma.eventTemplate.create({
-      data: { name: "Vorlage", ownerId: owner.id },
-      select: { id: true },
-    });
-    const actor = actorOf(
-      owner,
-      ["event;read", "eventTemplateShare;manage", "otherRole;read;roleId=*"],
-      [],
-    );
-    const { context, auditEvents } = createTestApplicationContext();
-
-    await replaceAccessGrants(context, actor, {
-      item_kind: AccessItemKind.EventTemplate,
-      item_id: template.id,
-      grants: [
-        {
-          grantee_kind: AccessGranteeKind.Role,
-          role_id: role.id,
-          level: AccessLevel.Edit,
-        },
-      ],
-    });
-
-    expect(
-      await findGrants({ kind: AccessItemKind.EventTemplate, id: template.id }),
-    ).toEqual([
-      {
-        grantee: { kind: AccessGranteeKind.Role, roleId: role.id },
-        level: AccessLevel.Edit,
-      },
-    ]);
-    expect(
-      await prisma.eventTemplateRoleAccess.findMany({
-        where: { templateId: template.id },
-        select: { roleId: true, type: true },
-      }),
-    ).toEqual([{ roleId: role.id, type: EventTemplateAccessType.EDIT }]);
-    expect(auditEvents).toEqual([
-      {
-        type: AuditEventType.ACCESS_GRANTS_REPLACED,
-        data: {
-          itemKind: AccessItemKind.EventTemplate,
-          itemId: template.id,
-          previousGrants: [],
-          grants: [
-            {
-              granteeKind: AccessGranteeKind.Role,
-              citizenId: null,
-              roleId: role.id,
-              positionId: null,
-              level: AccessLevel.Edit,
-            },
-          ],
-        },
-        createdById: actor.userId,
-      },
-    ]);
-  });
-
-  test("the owner of a template without the share permission cannot share it", async () => {
-    const owner = await createCitizen("owner");
-    const template = await prisma.eventTemplate.create({
-      data: { name: "Vorlage", ownerId: owner.id },
-      select: { id: true },
-    });
-    const { context } = createTestApplicationContext();
-
-    await expect(
-      replaceAccessGrants(context, actorOf(owner, ["event;read"]), {
-        item_kind: AccessItemKind.EventTemplate,
-        item_id: template.id,
-        grants: [],
-      }),
-    ).rejects.toThrow(ForbiddenError);
-  });
-
-  test("a manager of an event replaces its grants; the old storage keeps the owner as a manager", async () => {
-    const [creator, owner, manager, newManager] = await Promise.all([
-      createCitizen("creator"),
-      createCitizen("owner"),
-      createCitizen("manager"),
-      createCitizen("new-manager"),
-    ]);
-    const role = await prisma.role.create({ data: { name: "Mitglied" } });
-    const event = await createFutureEvent({
-      ownerId: owner.id,
-      createdById: creator.id,
-    });
-    const item = { kind: AccessItemKind.Event, id: event.id } as const;
-    await createGrants(item, [
-      {
-        grantee: { kind: AccessGranteeKind.Citizen, citizenId: manager.id },
-        level: AccessLevel.Manage,
-      },
-    ]);
-    const { context, auditEvents } = createTestApplicationContext();
-
-    await replaceAccessGrants(
-      context,
-      actorOf(manager, ["event;read", "otherRole;read;roleId=*"]),
-      {
-        item_kind: AccessItemKind.Event,
-        item_id: event.id,
-        grants: [
-          { grantee_kind: AccessGranteeKind.Everyone, level: AccessLevel.View },
-          {
-            grantee_kind: AccessGranteeKind.Role,
-            role_id: role.id,
-            level: AccessLevel.View,
-          },
-          {
-            grantee_kind: AccessGranteeKind.Citizen,
-            citizen_id: manager.id,
-            level: AccessLevel.Manage,
-          },
-          {
-            grantee_kind: AccessGranteeKind.Citizen,
-            citizen_id: newManager.id,
-            level: AccessLevel.Manage,
-          },
-        ],
-      },
-    );
-
-    expect(await findGrants(item)).toHaveLength(4);
-    const legacy = await prisma.event.findUniqueOrThrow({
-      where: { id: event.id },
-      select: {
-        visibility: true,
-        visibilityRoles: { select: { roleId: true } },
-        managers: { select: { id: true } },
-      },
-    });
-    expect(legacy.visibility).toBe(EventVisibility.PUBLIC);
-    expect(legacy.visibilityRoles).toEqual([{ roleId: role.id }]);
-    expect(legacy.managers.map(({ id }) => id).toSorted()).toEqual(
-      [owner.id, manager.id, newManager.id].toSorted(),
-    );
-    expect(auditEvents).toMatchObject([
-      {
-        type: AuditEventType.ACCESS_GRANTS_REPLACED,
-        data: {
-          itemKind: AccessItemKind.Event,
-          itemId: event.id,
-          eventId: event.id,
-        },
-      },
-    ]);
-  });
-
-  test("a task allows only Manage grants", async () => {
-    const owner = await createCitizen("owner");
-    const task = await prisma.task.create({
-      data: {
-        title: "Frachter eskortieren",
-        visibility: TaskVisibility.GROUP,
-        rewardType: TaskRewardType.TEXT,
-        rewardTypeTextValue: "Ruhm",
-        ownerId: owner.id,
-      },
-      select: { id: true },
-    });
-    const { context } = createTestApplicationContext();
-
-    await expect(
-      replaceAccessGrants(context, actorOf(owner, ["task;read"]), {
-        item_kind: AccessItemKind.Task,
-        item_id: task.id,
-        grants: [
-          {
-            grantee_kind: AccessGranteeKind.Citizen,
-            citizen_id: owner.id,
-            level: AccessLevel.View,
-          },
-        ],
-      }),
-    ).rejects.toThrow(AccessErrorMessage.LevelNotAllowed);
-  });
-
-  test("an everyone grant of a top-level wiki page is the visibility PUBLIC until the contract migration", async () => {
-    const owner = await createCitizen("owner");
-    const page = await prisma.wikiPage.create({
-      data: {
-        title: "Handbuch",
-        slug: "handbuch",
-        visibility: WikiPageVisibility.RESTRICTED,
-        editability: WikiPageEditability.RESTRICTED,
-        ownerId: owner.id,
-      },
-      select: { id: true },
-    });
-    const actor = actorOf(owner, []);
-    const { context } = createTestApplicationContext();
-    const item = { kind: AccessItemKind.WikiPage, id: page.id } as const;
-
-    await replaceAccessGrants(context, actor, {
-      item_kind: AccessItemKind.WikiPage,
-      item_id: page.id,
-      grants: [
-        { grantee_kind: AccessGranteeKind.Everyone, level: AccessLevel.View },
-      ],
-    });
-    expect(
-      await prisma.wikiPage.findUniqueOrThrow({
-        where: { id: page.id },
-        select: { visibility: true },
-      }),
-    ).toEqual({ visibility: WikiPageVisibility.PUBLIC });
-    expect(await findGrants(item)).toEqual([]);
-
-    await replaceAccessGrants(context, actor, {
-      item_kind: AccessItemKind.WikiPage,
-      item_id: page.id,
-      grants: [],
-    });
-    expect(
-      await prisma.wikiPage.findUniqueOrThrow({
-        where: { id: page.id },
-        select: { visibility: true },
-      }),
-    ).toEqual({ visibility: WikiPageVisibility.RESTRICTED });
-  });
-
-  test("a child wiki page cannot be public, and a role must be visible for the actor", async () => {
-    const owner = await createCitizen("owner");
-    const role = await prisma.role.create({ data: { name: "Geheim" } });
-    const parent = await prisma.wikiPage.create({
-      data: {
-        title: "Handbuch",
-        slug: "handbuch",
-        visibility: WikiPageVisibility.RESTRICTED,
-        editability: WikiPageEditability.RESTRICTED,
-        ownerId: owner.id,
-      },
-      select: { id: true },
-    });
-    const child = await prisma.wikiPage.create({
-      data: { title: "Kapitel", slug: "kapitel", parentId: parent.id },
-      select: { id: true },
-    });
-    const { context } = createTestApplicationContext();
-
-    await expect(
-      replaceAccessGrants(context, actorOf(owner, []), {
-        item_kind: AccessItemKind.WikiPage,
-        item_id: child.id,
-        grants: [
-          { grantee_kind: AccessGranteeKind.Everyone, level: AccessLevel.View },
-        ],
-      }),
-    ).rejects.toThrow(WikiErrorMessage.PublicOnlyOnTopLevelPage);
-    await expect(
-      replaceAccessGrants(context, actorOf(owner, []), {
-        item_kind: AccessItemKind.WikiPage,
-        item_id: child.id,
-        grants: [
-          {
-            grantee_kind: AccessGranteeKind.Role,
-            role_id: role.id,
-            level: AccessLevel.View,
-          },
-        ],
-      }),
-    ).rejects.toThrow(AccessErrorMessage.UnknownRole);
-  });
-
-  test("the grants of a briefing page name its audiences and publish the briefing", async () => {
-    const owner = await createCitizen("owner");
-    const event = await createFutureEvent({ ownerId: owner.id });
-    const position = await prisma.eventPosition.create({
-      data: { eventId: event.id, name: "Marine" },
-      select: { id: true },
-    });
-    const rootPage = await prisma.wikiPage.create({
-      data: {
-        namespace: WikiPageNamespace.EVENT,
-        title: "BRIEFING",
-        slug: "briefing",
-        eventId: event.id,
-        visibility: WikiPageVisibility.RESTRICTED,
-        editability: WikiPageEditability.RESTRICTED,
-        imageUploadability: WikiPageUploadability.RESTRICTED,
-        attachmentUploadability: WikiPageUploadability.RESTRICTED,
-      },
-      select: { id: true },
-    });
-    const actor = actorOf(owner, ["event;read"]);
-    const { context, notifications } = createTestApplicationContext();
-
-    await replaceAccessGrants(context, actor, {
-      item_kind: AccessItemKind.BriefingPage,
-      item_id: rootPage.id,
-      grants: [
-        {
-          grantee_kind: AccessGranteeKind.EventParticipants,
-          level: AccessLevel.View,
-        },
-        {
-          grantee_kind: AccessGranteeKind.Position,
-          position_id: position.id,
-          level: AccessLevel.Edit,
-        },
-      ],
-    });
-
-    expect(
-      await prisma.wikiPage.findUniqueOrThrow({
-        where: { id: rootPage.id },
-        select: {
-          eventReadScope: true,
-          eventEditScope: true,
-          eventEditScopePositionId: true,
-        },
-      }),
-    ).toEqual({
-      eventReadScope: WikiPageEventScope.PARTICIPANTS,
-      eventEditScope: WikiPageEventScope.POSITION,
-      eventEditScopePositionId: position.id,
-    });
-    expect(notifications).toEqual([
-      {
-        type: "EventBriefingPublished",
-        payload: { eventId: event.id, actorCitizenId: owner.id },
-      },
-    ]);
-
-    /** Two viewing audiences are not one audience */
-    await expect(
-      replaceAccessGrants(context, actor, {
-        item_kind: AccessItemKind.BriefingPage,
-        item_id: rootPage.id,
-        grants: [
-          {
-            grantee_kind: AccessGranteeKind.EventParticipants,
-            level: AccessLevel.View,
-          },
-          {
-            grantee_kind: AccessGranteeKind.Position,
-            position_id: position.id,
-            level: AccessLevel.View,
-          },
-        ],
-      }),
-    ).rejects.toThrow(WikiErrorMessage.BriefingGrantsNotAudiences);
-    await expect(
-      replaceAccessGrants(context, actor, {
-        item_kind: AccessItemKind.BriefingPage,
-        item_id: rootPage.id,
-        grants: [
-          {
-            grantee_kind: AccessGranteeKind.Position,
-            position_id: "unknown-position",
-            level: AccessLevel.View,
-          },
-        ],
-      }),
-    ).rejects.toThrow(AccessErrorMessage.UnknownPosition);
-  });
-});
-
 describe("changeAccessGrants", () => {
   test("a member of a role with a Manage grant changes the role grants of a template and keeps the other grants", async () => {
     const [owner, manager, sharedCitizen] = await Promise.all([
@@ -478,7 +104,10 @@ describe("changeAccessGrants", () => {
       data: { name: "Vorlage", ownerId: owner.id },
       select: { id: true },
     });
-    const item = { kind: AccessItemKind.EventTemplate, id: template.id };
+    const item = {
+      kind: AccessItemKind.EventTemplate,
+      id: template.id,
+    } as const;
     const citizenGrant = {
       grantee: {
         kind: AccessGranteeKind.Citizen,
@@ -512,6 +141,12 @@ describe("changeAccessGrants", () => {
       expect.arrayContaining([citizenGrant, managerRoleGrant, viewRoleGrant]),
     );
     expect(await findGrants(item)).toHaveLength(3);
+    expect(
+      await prisma.eventTemplateRoleAccess.findMany({
+        where: { templateId: template.id },
+        select: { roleId: true, type: true },
+      }),
+    ).toEqual([{ roleId: viewRole.id, type: EventTemplateAccessType.READ }]);
     expect(auditEvents).toMatchObject([
       { type: AuditEventType.ACCESS_GRANTS_REPLACED },
     ]);
@@ -780,35 +415,5 @@ describe("transferAccessOwner", () => {
         select: { ownerId: true, ownedById: true },
       }),
     ).toEqual({ ownerId: newOwner.id, ownedById: newOwner.id });
-  });
-
-  test("the owner of a child wiki page must read the parent page", async () => {
-    const [owner, outsider] = await Promise.all([
-      createCitizen("owner"),
-      createCitizen("outsider"),
-    ]);
-    const parent = await prisma.wikiPage.create({
-      data: {
-        title: "Handbuch",
-        slug: "handbuch",
-        visibility: WikiPageVisibility.RESTRICTED,
-        editability: WikiPageEditability.RESTRICTED,
-        ownerId: owner.id,
-      },
-      select: { id: true },
-    });
-    const child = await prisma.wikiPage.create({
-      data: { title: "Kapitel", slug: "kapitel", parentId: parent.id },
-      select: { id: true },
-    });
-    const { context } = createTestApplicationContext();
-
-    await expect(
-      transferAccessOwner(context, actorOf(owner, []), {
-        item_kind: AccessItemKind.WikiPage,
-        item_id: child.id,
-        new_owner_id: outsider.id,
-      }),
-    ).rejects.toThrow(ValidationError);
   });
 });

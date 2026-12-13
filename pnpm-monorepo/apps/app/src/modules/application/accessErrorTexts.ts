@@ -18,7 +18,5 @@ export const ACCESS_ERROR_TEXTS = {
   [AccessErrorMessage.UnknownRole]: "Mindestens eine Rolle gibt es nicht mehr.",
   [AccessErrorMessage.UnknownCitizen]:
     "Mindestens eine ausgewählte Person gibt es nicht mehr.",
-  [AccessErrorMessage.UnknownPosition]:
-    "Mindestens eine Position gibt es nicht mehr.",
   [AccessErrorMessage.OwnerNotFound]: "Citizen nicht gefunden",
 } satisfies ApplicationErrorTexts;

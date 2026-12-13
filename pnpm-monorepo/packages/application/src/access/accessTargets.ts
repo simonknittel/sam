@@ -4,9 +4,7 @@ import type { ApplicationContext } from "../context.js";
 import { loadEventTemplateAccessTarget } from "../eventTemplates/eventTemplateAccessTarget.js";
 import { loadEventAccessTarget } from "../events/eventAccessTarget.js";
 import { loadTaskAccessTarget } from "../tasks/taskAccessTarget.js";
-import { loadWikiPageAccessTarget } from "../wiki/wikiPageAccessTargets.js";
-import type { AccessGrantItem } from "./accessGrantRows.js";
-import type { AccessTarget } from "./accessTarget.js";
+import type { AccessTarget, AccessTargetItem } from "./accessTarget.js";
 
 /**
  * The item with the access of the actor and the rules of its kind. Each kind
@@ -18,15 +16,11 @@ import type { AccessTarget } from "./accessTarget.js";
 export const loadAccessTarget = (
   context: ApplicationContext,
   actor: Actor,
-  item: AccessGrantItem,
+  item: AccessTargetItem,
 ): Promise<AccessTarget> => {
   switch (item.kind) {
     case AccessItemKind.EventTemplate:
       return loadEventTemplateAccessTarget(context, actor, item.id);
-
-    case AccessItemKind.WikiPage:
-    case AccessItemKind.BriefingPage:
-      return loadWikiPageAccessTarget(context, actor, item.kind, item.id);
 
     case AccessItemKind.Event:
       return loadEventAccessTarget(context, actor, item.id);

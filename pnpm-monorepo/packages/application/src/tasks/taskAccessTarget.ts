@@ -35,12 +35,10 @@ export const loadTaskAccessTarget = async (
   return {
     configuration: TASK_ACCESS,
     grants: toAccessGrants(task.accessGrants),
-    hasOwner: true,
     ownerId: task.ownerId,
     canChangeAccess: permissions.canChangeAccess,
     canTransferOwner: permissions.canTransferOwner,
     auditScope: {},
-    positionIds: new Set(),
     validateGrants: requireOpen,
     validateOwner: requireOpen,
     writeGrants: (grants) =>
