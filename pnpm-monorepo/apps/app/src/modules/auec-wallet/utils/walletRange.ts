@@ -1,34 +1,19 @@
 import type { DateRange } from "@/modules/common/components/form/DateRangeInputs";
+import { TIME_RANGE_PRESET_LABELS } from "@/modules/common/components/form/TimeRangePresetButtons";
 import { formatDate, formatDay } from "@/modules/common/utils/formatDate";
 import { getDateRangeFilter } from "@/modules/common/utils/getDateRangeFilter";
 import {
-  AuecWalletRangePreset,
   DEFAULT_AUEC_WALLET_RANGE_PRESET,
   getAuecWalletCurrentPatchRange,
   getAuecWalletCustomRange,
   getAuecWalletPresetRange,
+  TimeRangePreset,
   type AuecWalletRange,
   type AuecWalletTimeRange,
 } from "@sam-monorepo/domain";
 
 /** The patches and "Aktueller Patch" are only for this game environment */
 export const LIVE_GAME_ENVIRONMENT = "LIVE";
-
-export const RANGE_PRESET_LABELS: Readonly<
-  Record<AuecWalletRangePreset, string>
-> = {
-  [AuecWalletRangePreset.Last24Hours]: "24 Stunden",
-  [AuecWalletRangePreset.Last7Days]: "7 Tage",
-  [AuecWalletRangePreset.Last30Days]: "30 Tage",
-  [AuecWalletRangePreset.Last90Days]: "90 Tage",
-  [AuecWalletRangePreset.LastYear]: "1 Jahr",
-  [AuecWalletRangePreset.ThisMonth]: "Dieser Monat",
-  [AuecWalletRangePreset.PreviousMonth]: "Letzter Monat",
-  [AuecWalletRangePreset.ThisYear]: "Dieses Jahr",
-  [AuecWalletRangePreset.PreviousYear]: "Letztes Jahr",
-  [AuecWalletRangePreset.CurrentPatch]: "Aktueller Patch",
-  [AuecWalletRangePreset.All]: "Gesamt",
-};
 
 export enum WalletRangeKind {
   Preset = "preset",
@@ -43,7 +28,7 @@ export type WalletRange = AuecWalletRange &
   (
     | {
         readonly kind: WalletRangeKind.Preset;
-        readonly preset: AuecWalletRangePreset;
+        readonly preset: TimeRangePreset;
       }
     | {
         readonly kind: WalletRangeKind.Days;
@@ -54,7 +39,7 @@ export type WalletRange = AuecWalletRange &
 
 interface WalletRangeSelection {
   /** Null: the default preset */
-  readonly preset: AuecWalletRangePreset | null;
+  readonly preset: TimeRangePreset | null;
   readonly days: DateRange;
   readonly zoom: Partial<AuecWalletTimeRange>;
 }
@@ -88,18 +73,18 @@ export const resolveWalletRange = (
     };
 
   const currentPatchRange =
-    preset === AuecWalletRangePreset.CurrentPatch
+    preset === TimeRangePreset.CurrentPatch
       ? getAuecWalletCurrentPatchRange(patches, now)
       : null;
   if (currentPatchRange)
     return {
       ...currentPatchRange,
       kind: WalletRangeKind.Preset,
-      preset: AuecWalletRangePreset.CurrentPatch,
+      preset: TimeRangePreset.CurrentPatch,
     };
 
   const otherPreset =
-    preset === null || preset === AuecWalletRangePreset.CurrentPatch
+    preset === null || preset === TimeRangePreset.CurrentPatch
       ? DEFAULT_AUEC_WALLET_RANGE_PRESET
       : preset;
 
@@ -114,7 +99,7 @@ export const resolveWalletRange = (
 export const getWalletRangeLabel = (range: WalletRange) => {
   switch (range.kind) {
     case WalletRangeKind.Preset:
-      return RANGE_PRESET_LABELS[range.preset];
+      return TIME_RANGE_PRESET_LABELS[range.preset];
 
     case WalletRangeKind.Days:
       return `${formatDay(range.days.from)} – ${formatDay(range.days.to)}`;

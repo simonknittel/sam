@@ -4,7 +4,7 @@ import { Button2, Button2Variant } from "@/modules/common/components/Button2";
 import { RadioGroup } from "@/modules/common/components/form/RadioGroup";
 import YesNoCheckbox from "@/modules/common/components/form/YesNoCheckbox";
 import type { RouterOutputs } from "@/trpc/react";
-import type { AuecWalletRangePreset } from "@sam-monorepo/domain";
+import type { TimeRangePreset } from "@sam-monorepo/domain";
 import { FaRotate } from "react-icons/fa6";
 import type { WalletRange } from "../utils/walletRange";
 import { toGameEnvironmentParameter } from "../utils/walletSearchParams";
@@ -21,7 +21,7 @@ interface Props {
   readonly onGameEnvironmentChange: (parameter: string) => void;
   readonly range: WalletRange;
   readonly isCurrentPatchAvailable: boolean;
-  readonly onPreset: (preset: AuecWalletRangePreset) => void;
+  readonly onPreset: (preset: TimeRangePreset) => void;
   readonly onDays: (days: { from: string; to: string }) => void;
   /** Null: the game environment has no patches */
   readonly isPatchesVisible: boolean | null;

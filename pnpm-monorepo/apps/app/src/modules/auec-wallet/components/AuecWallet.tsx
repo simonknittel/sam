@@ -2,7 +2,7 @@
 
 import { SkeletonTile } from "@/modules/common/components/SkeletonTile";
 import { api } from "@/trpc/react";
-import { AuecWalletRangePreset } from "@sam-monorepo/domain";
+import { TimeRangePreset } from "@sam-monorepo/domain";
 import { useQueryStates } from "nuqs";
 import { walletSearchParams } from "../utils/walletSearchParams";
 import { QueryErrorNote } from "./QueryErrorNote";
@@ -23,7 +23,7 @@ export const AuecWallet = () => {
   const patchesQuery = api.auecWallet.listPatches.useQuery(undefined, {
     retry: false,
   });
-  const isCurrentPatch = rangePreset === AuecWalletRangePreset.CurrentPatch;
+  const isCurrentPatch = rangePreset === TimeRangePreset.CurrentPatch;
 
   if (ownersQuery.isPending || (isCurrentPatch && patchesQuery.isPending))
     return (

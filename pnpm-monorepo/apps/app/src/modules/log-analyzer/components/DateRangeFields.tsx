@@ -1,12 +1,36 @@
 "use client";
 
-import { Button2, Button2Variant } from "@/modules/common/components/Button2";
 import {
   DateRangeInputs,
   type DateRange,
 } from "@/modules/common/components/form/DateRangeInputs";
-import { getLocalDateKey, ORGANIZATION_TIMEZONE } from "@sam-monorepo/domain";
-import { getDateRangePresets } from "../utils/dateRangePresets";
+import { TimeRangePresetButtons } from "@/modules/common/components/form/TimeRangePresetButtons";
+import {
+  getLocalDateKey,
+  getTimeRangePresetDays,
+  ORGANIZATION_TIMEZONE,
+  TimeRangePreset,
+  type CalendarDayTimeRangePreset,
+} from "@sam-monorepo/domain";
+
+/**
+ * The inputs give calendar days, thus the log analyzer offers only the presets
+ * of calendar days, and "Gesamt" from the oldest log file
+ */
+const CALENDAR_DAY_PRESETS: readonly CalendarDayTimeRangePreset[] = [
+  TimeRangePreset.Last7Days,
+  TimeRangePreset.Last30Days,
+  TimeRangePreset.Last90Days,
+  TimeRangePreset.ThisMonth,
+  TimeRangePreset.PreviousMonth,
+  TimeRangePreset.ThisYear,
+  TimeRangePreset.PreviousYear,
+];
+
+const isCalendarDayPreset = (
+  preset: TimeRangePreset,
+): preset is CalendarDayTimeRangePreset =>
+  CALENDAR_DAY_PRESETS.some((candidate) => candidate === preset);
 
 interface Props {
   readonly value: DateRange;
@@ -41,18 +65,20 @@ export const DateRangeFields = ({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-        {getDateRangePresets(today, oldestLogDay).map((preset) => (
-          <Button2
-            key={preset.label}
-            type="button"
-            variant={Button2Variant.Secondary}
-            onClick={() => onPreset({ from: preset.from, to: preset.to })}
-          >
-            {preset.label}
-          </Button2>
-        ))}
-      </div>
+      <TimeRangePresetButtons
+        presets={
+          oldestLogDay
+            ? [...CALENDAR_DAY_PRESETS, TimeRangePreset.All]
+            : CALENDAR_DAY_PRESETS
+        }
+        onSelect={(preset) =>
+          onPreset(
+            isCalendarDayPreset(preset)
+              ? getTimeRangePresetDays(preset, today)
+              : { from: oldestLogDay, to: today },
+          )
+        }
+      />
 
       <DateRangeInputs value={value} onChange={onChange} max={today} />
     </div>

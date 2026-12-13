@@ -2,7 +2,7 @@
 
 import { Button2, Button2Variant } from "@/modules/common/components/Button2";
 import Modal from "@/modules/common/components/Modal";
-import type { AuecWalletRangePreset } from "@sam-monorepo/domain";
+import type { TimeRangePreset } from "@sam-monorepo/domain";
 import { useState } from "react";
 import { FaCalendarDays } from "react-icons/fa6";
 import { getWalletRangeLabel, type WalletRange } from "../utils/walletRange";
@@ -11,7 +11,7 @@ import { RangeForm } from "./RangeForm";
 interface Props {
   readonly range: WalletRange;
   readonly isCurrentPatchAvailable: boolean;
-  readonly onPreset: (preset: AuecWalletRangePreset) => void;
+  readonly onPreset: (preset: TimeRangePreset) => void;
   readonly onDays: (days: { from: string; to: string }) => void;
 }
 

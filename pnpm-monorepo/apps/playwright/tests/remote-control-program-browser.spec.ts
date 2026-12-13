@@ -304,7 +304,7 @@ test("the sharing popover and the upload of older entries work with the keyboard
   await expect(thisBrowser).toBeVisible();
   await expectLogFileConnectorShown(thisBrowser);
   const form = await openOlderEntriesUpload(page);
-  await tabTo(page, form.getByRole("button", { name: "Letzte 7 Tage" }));
+  await tabTo(page, form.getByRole("button", { name: "7 Tage" }));
   await page.keyboard.press("Enter");
   const uploadButton = form.getByRole("button", {
     name: "Hochladen",

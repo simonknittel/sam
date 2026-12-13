@@ -232,9 +232,7 @@ test("a preset with one click and a date range show the entries of their log fil
   await expect(tableRows(page)).toHaveCount(HEADER_ROWS + 1);
 
   await openDateRange(page);
-  await dateRangeDialog(page)
-    .getByRole("button", { name: "Letzte 30 Tage" })
-    .click();
+  await dateRangeDialog(page).getByRole("button", { name: "30 Tage" }).click();
 
   await expect(dateRangeDialog(page)).toHaveCount(0);
   await expect(rowOf(page, "Shard-Beitritt")).toBeVisible();

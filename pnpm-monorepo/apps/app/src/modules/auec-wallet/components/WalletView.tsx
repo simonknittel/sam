@@ -9,7 +9,7 @@ import { api, type RouterOutputs } from "@/trpc/react";
 import {
   DEFAULT_AUEC_WALLET_RANGE_PRESET,
   getLiveWindowStart,
-  type AuecWalletRangePreset,
+  type TimeRangePreset,
 } from "@sam-monorepo/domain";
 import { useQueryStates } from "nuqs";
 import { useEffect, useState } from "react";
@@ -260,7 +260,7 @@ export const WalletView = ({ owners, patches }: Props) => {
         isCurrentPatchAvailable={livePatches.some(
           ({ releasedAt }) => releasedAt <= readAt,
         )}
-        onPreset={(preset: AuecWalletRangePreset) =>
+        onPreset={(preset: TimeRangePreset) =>
           changeSelection({
             range: preset === DEFAULT_AUEC_WALLET_RANGE_PRESET ? null : preset,
             from: null,

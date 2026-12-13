@@ -1,4 +1,4 @@
-import { AuecWalletRangePreset } from "@sam-monorepo/domain";
+import { TimeRangePreset } from "@sam-monorepo/domain";
 import {
   parseAsIsoDateTime,
   parseAsString,
@@ -25,7 +25,7 @@ export const walletSearchParams = {
    */
   citizen: parseAsString,
   environment: parseAsString,
-  range: parseAsStringEnum(Object.values(AuecWalletRangePreset)),
+  range: parseAsStringEnum(Object.values(TimeRangePreset)),
   /** `YYYY-MM-DD` in the time zone of the organization */
   from: parseAsString,
   /** `YYYY-MM-DD` in the time zone of the organization, inclusive */
