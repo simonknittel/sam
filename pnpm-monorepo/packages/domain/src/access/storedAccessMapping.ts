@@ -1,6 +1,7 @@
 import {
   EventTemplateAccessType,
   EventVisibility,
+  FlowRoleAccessType,
   WikiPageAccessType,
   WikiPageEditability,
   WikiPageEventScope,
@@ -47,6 +48,29 @@ const getLevelOfEventTemplateAccessType = (type: EventTemplateAccessType) => {
       return AccessLevel.Edit;
     default:
       throw new Error(`Unknown template access type: ${type satisfies never}`);
+  }
+};
+
+/** A flow has one row for each role: READ becomes View, UPDATE becomes Edit */
+export const mapFlowRoleAccessToGrants = (
+  roleAccess: readonly {
+    readonly roleId: string;
+    readonly type: FlowRoleAccessType;
+  }[],
+): AccessGrant[] =>
+  roleAccess.map(({ roleId, type }) => ({
+    grantee: { kind: AccessGranteeKind.Role, roleId },
+    level: getLevelOfFlowRoleAccessType(type),
+  }));
+
+const getLevelOfFlowRoleAccessType = (type: FlowRoleAccessType) => {
+  switch (type) {
+    case FlowRoleAccessType.READ:
+      return AccessLevel.View;
+    case FlowRoleAccessType.UPDATE:
+      return AccessLevel.Edit;
+    default:
+      throw new Error(`Unknown flow access type: ${type satisfies never}`);
   }
 };
 

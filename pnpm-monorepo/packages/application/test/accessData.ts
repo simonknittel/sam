@@ -122,7 +122,10 @@ export const briefingPageAccessData = (
  * (events: see `eventAccessData()`)
  */
 export const accessOwnerData = (
-  kind: Exclude<AccessItemKind, AccessItemKind.BriefingPage>,
+  kind: Exclude<
+    AccessItemKind,
+    AccessItemKind.BriefingPage | AccessItemKind.Flow
+  >,
   ownerId: string | null,
 ) =>
   ownerId === null

@@ -1,5 +1,6 @@
 import { AuditEventType } from "@sam-monorepo/domain";
 import * as z from "zod";
+import { ACCESS_GRANT_SELECT } from "../access/accessGrantRows.js";
 import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
 import { ForbiddenError, NotFoundError, ValidationError } from "../errors.js";
@@ -48,7 +49,7 @@ export const updateFlow = (
       select: {
         id: true,
         deletedAt: true,
-        roleAccess: { select: { roleId: true, type: true } },
+        accessGrants: { select: ACCESS_GRANT_SELECT },
       },
     });
     const permissions = flow && resolveFlowPermissionsOfActor(actor, flow);

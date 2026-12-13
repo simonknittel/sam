@@ -16,6 +16,8 @@ export enum AccessItemKind {
   BriefingPage = "briefing_page",
   Event = "event",
   Task = "task",
+  /** A career flow */
+  Flow = "flow",
 }
 
 export enum DeletedItemAccess {
@@ -93,6 +95,12 @@ export const DEFAULT_MAXIMUM_ROLE_GRANTS = 50;
 
 /** The limit of the citizen grants of each item kind */
 export const DEFAULT_MAXIMUM_CITIZEN_GRANTS = 100;
+
+/**
+ * The limit of the role grants of a career flow. More than the default: a
+ * flow can have more than 50 role grants, and it must stay savable.
+ */
+const MAXIMUM_FLOW_ROLE_GRANTS = 250;
 
 /**
  * The grants share a template for viewing and using, for editing, or for
@@ -215,6 +223,24 @@ export const TASK_ACCESS: AccessItemKindConfiguration = {
   deletedItemAccess: DeletedItemAccess.Nobody,
 };
 
+/**
+ * Roles view or edit a career flow. `career;manage` gives Manage on all flows
+ * and is the only way to change the access: the flows have no owner and no
+ * managers. A deleted flow is invisible to everyone; the restore and the
+ * deletion check `career;manage` itself.
+ */
+export const FLOW_ACCESS: AccessItemKindConfiguration = {
+  kind: AccessItemKind.Flow,
+  overridePermission: { resource: "career", operation: "manage" },
+  sharePermission: null,
+  allowedLevels: [AccessLevel.View, AccessLevel.Edit],
+  allowedGranteeKinds: [AccessGranteeKind.Role],
+  grantsPerGrantee: AccessGrantsPerGrantee.One,
+  maximumRoleGrants: MAXIMUM_FLOW_ROLE_GRANTS,
+  maximumCitizenGrants: DEFAULT_MAXIMUM_CITIZEN_GRANTS,
+  deletedItemAccess: DeletedItemAccess.Nobody,
+};
+
 export const getAccessItemKindConfiguration = (
   kind: AccessItemKind,
 ): AccessItemKindConfiguration => {
@@ -229,6 +255,8 @@ export const getAccessItemKindConfiguration = (
       return EVENT_ACCESS;
     case AccessItemKind.Task:
       return TASK_ACCESS;
+    case AccessItemKind.Flow:
+      return FLOW_ACCESS;
     default:
       throw new Error(`Unknown access item kind: ${kind satisfies never}`);
   }

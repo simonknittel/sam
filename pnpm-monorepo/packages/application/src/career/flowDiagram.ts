@@ -1,4 +1,5 @@
 import type { Prisma } from "@sam-monorepo/database/client";
+import { ACCESS_GRANT_SELECT } from "../access/accessGrantRows.js";
 import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
 import { resolveFlowPermissionsOfActor } from "./flowContext.js";
@@ -55,14 +56,14 @@ export const findReadableFlowDiagram = async (
     select: {
       id: true,
       deletedAt: true,
-      roleAccess: { select: { roleId: true, type: true } },
+      accessGrants: { select: ACCESS_GRANT_SELECT },
       nodes: { select: FLOW_DIAGRAM_NODE_SELECT },
     },
   });
   if (!flow) return null;
 
   /** A deleted flow grants nothing, thus it is not readable */
-  if (!resolveFlowPermissionsOfActor(actor, flow)?.canRead) return null;
+  if (!resolveFlowPermissionsOfActor(actor, flow).canRead) return null;
 
   return { id: flow.id, nodes: flow.nodes };
 };

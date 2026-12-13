@@ -20,6 +20,7 @@ export {
   AccessItemKind,
   EVENT_ACCESS,
   EVENT_TEMPLATE_ACCESS,
+  FLOW_ACCESS,
   TASK_ACCESS,
   WIKI_PAGE_ACCESS,
   getAccessItemKindConfiguration,
@@ -69,6 +70,7 @@ export {
   mapEventTemplateRoleAccessToGrants,
   mapEventVisibilityToGrants,
   mapEventWikiScopesToFields,
+  mapFlowRoleAccessToGrants,
   mapWikiPageAccessToFields,
 } from "./access/storedAccessMapping.js";
 export {
@@ -361,13 +363,6 @@ export {
   hasReachedMaxLevel,
   resolveEffectiveRoles,
 } from "./permissions/resolveEffectiveRoles.js";
-export {
-  createFlowPermissionResolver,
-  resolveFlowPermissions,
-  type FlowPermissionSource,
-  type FlowViewer,
-  type ResolvedFlowPermissions,
-} from "./permissions/resolveFlowPermissions.js";
 export { EFFECTIVE_ROLE_PERMISSIONS_SELECT } from "./permissions/roleAssignmentSelects.js";
 export { transformPermissionSetToPermissionString } from "./permissions/transformPermissionSetToPermissionString.js";
 export { transformPermissionStringToPermissionSet } from "./permissions/transformPermissionStringToPermissionSet.js";

@@ -4,6 +4,7 @@ import {
   EventSource,
   EventTemplateAccessType,
   EventVisibility,
+  FlowRoleAccessType,
   TaskRewardType,
   TaskVisibility,
   WikiPageAccessType,
@@ -24,6 +25,7 @@ import {
   mapEventTemplateRoleAccessToGrants,
   mapEventVisibilityToGrants,
   mapEventWikiScopesToFields,
+  mapFlowRoleAccessToGrants,
   mapWikiPageAccessToFields,
   type AccessGrant,
   type WikiPageAccessFields,
@@ -32,7 +34,9 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, test } from "vitest";
+import { createTestActor } from "../../test/applicationContext.js";
 import { truncateAllTables } from "../../test/database.js";
+import { resolveFlowPermissionsOfActor } from "../career/flowContext.js";
 import {
   ACCESS_GRANT_SELECT,
   getAccessOwnerId,
@@ -45,15 +49,21 @@ import {
  * backfill again, two times: the second run must change nothing. Then it
  * compares the owner grants and the grants with the mapping of the old rows
  * by the domain (`storedAccessMapping.ts`): the SQL must give the same
- * grants.
+ * grants. The migration career_flow_access_grants runs again as a whole:
+ * its schema statements change nothing on the second run.
  */
 
 const MONOREPO_ROOT = fileURLToPath(new URL("../../../..", import.meta.url));
 
-const BACKFILL_MIGRATION_PATH = fileURLToPath(
-  new URL(
-    "../../../database/prisma/migrations/20261212180100_access_grants_backfill/migration.sql",
-    import.meta.url,
+const BACKFILL_MIGRATION_PATHS = [
+  "20261212180100_access_grants_backfill",
+  "20261212180200_career_flow_access_grants",
+].map((migration) =>
+  fileURLToPath(
+    new URL(
+      `../../../database/prisma/migrations/${migration}/migration.sql`,
+      import.meta.url,
+    ),
   ),
 );
 
@@ -63,23 +73,26 @@ const DISCORD_CREATOR_ID = "discord-creator";
 const UNKNOWN_DISCORD_CREATOR_ID = "unknown-discord-creator";
 
 const runBackfill = async () => {
-  const child = spawn(
-    "pnpm",
-    [
-      "--filter",
-      "@sam-monorepo/database",
-      "exec",
-      "prisma",
-      "db",
-      "execute",
-      "--file",
-      BACKFILL_MIGRATION_PATH,
-    ],
-    { cwd: MONOREPO_ROOT, env: process.env, stdio: "inherit" },
-  );
+  for (const migrationPath of BACKFILL_MIGRATION_PATHS) {
+    const child = spawn(
+      "pnpm",
+      [
+        "--filter",
+        "@sam-monorepo/database",
+        "exec",
+        "prisma",
+        "db",
+        "execute",
+        "--file",
+        migrationPath,
+      ],
+      { cwd: MONOREPO_ROOT, env: process.env, stdio: "inherit" },
+    );
 
-  const [code] = await once(child, "exit");
-  if (code !== 0) throw new Error(`prisma db execute exited with code ${code}`);
+    const [code] = await once(child, "exit");
+    if (code !== 0)
+      throw new Error(`prisma db execute exited with code ${code}`);
+  }
 };
 
 /** The order of the grants of an item has no meaning */
@@ -113,12 +126,14 @@ const readBackfillResult = async () => ({
       wikiPageId: true,
       eventId: true,
       taskId: true,
+      flowId: true,
     },
     orderBy: [
       { eventTemplateId: "asc" },
       { wikiPageId: "asc" },
       { eventId: "asc" },
       { taskId: "asc" },
+      { flowId: "asc" },
       { granteeKind: "asc" },
       { granteeCitizenId: "asc" },
       { granteeRoleId: "asc" },
@@ -451,6 +466,30 @@ const createTasks = async ({ creatorId }: Fixtures) => {
     });
 };
 
+/** Each set of role rows, also on a deleted flow */
+const createFlows = async ({ roleId, otherRoleId }: Fixtures) => {
+  const roleAccessSets = [
+    [],
+    [{ roleId, type: FlowRoleAccessType.READ }],
+    [{ roleId, type: FlowRoleAccessType.UPDATE }],
+    [
+      { roleId, type: FlowRoleAccessType.READ },
+      { roleId: otherRoleId, type: FlowRoleAccessType.UPDATE },
+    ],
+  ];
+
+  for (const [index, roleAccess] of roleAccessSets.entries())
+    for (const deletedAt of [null, new Date()])
+      await prisma.flow.create({
+        data: {
+          name: `Karrierebaum ${index}`,
+          slug: `karrierebaum-${index}-${deletedAt ? "geloescht" : "aktiv"}`,
+          deletedAt,
+          roleAccess: { create: roleAccess },
+        },
+      });
+};
+
 const createFixtures = async (): Promise<Fixtures> => {
   const [owner, creator, manager, discordCreator] = await Promise.all([
     createCitizen("owner"),
@@ -499,6 +538,7 @@ const createFixtures = async (): Promise<Fixtures> => {
   await createBriefings(fixtures);
   await createEvents(fixtures);
   await createTasks(fixtures);
+  await createFlows(fixtures);
 
   return fixtures;
 };
@@ -776,5 +816,68 @@ describe("tasks", () => {
     expect(tasks.length).toBeGreaterThan(0);
     for (const task of tasks)
       expect(getAccessOwnerId(task.accessGrants)).toBe(task.createdById);
+  });
+});
+
+describe("career flows", () => {
+  const loadFlows = () =>
+    prisma.flow.findMany({
+      select: {
+        id: true,
+        deletedAt: true,
+        roleAccess: { select: { roleId: true, type: true } },
+        accessGrants: { select: ACCESS_GRANT_SELECT },
+      },
+    });
+
+  /**
+   * The rule of the role rows: a deleted flow gives nothing, `career;manage`
+   * gives read and update, UPDATE gives update and read, READ gives read
+   */
+  const resolveFromRoleRows = (
+    flow: Awaited<ReturnType<typeof loadFlows>>[number],
+    roleIds: readonly string[],
+    hasCareerManage: boolean,
+  ) => {
+    if (flow.deletedAt !== null) return { canRead: false, canUpdate: false };
+    if (hasCareerManage) return { canRead: true, canUpdate: true };
+
+    const types = flow.roleAccess
+      .filter((access) => roleIds.includes(access.roleId))
+      .map(({ type }) => type);
+    const canUpdate = types.includes(FlowRoleAccessType.UPDATE);
+
+    return {
+      canRead: canUpdate || types.includes(FlowRoleAccessType.READ),
+      canUpdate,
+    };
+  };
+
+  test("the grants are the mapping of the role rows", async () => {
+    const flows = await loadFlows();
+    expect(flows.some(({ roleAccess }) => roleAccess.length > 0)).toBe(true);
+
+    for (const flow of flows) {
+      expect(getAccessOwnerId(flow.accessGrants)).toBeNull();
+      expect(sortGrants(toAccessGrants(flow.accessGrants))).toEqual(
+        sortGrants(mapFlowRoleAccessToGrants(flow.roleAccess)),
+      );
+    }
+  });
+
+  test("the grants give each viewer the access of the role rows", async () => {
+    for (const flow of await loadFlows())
+      for (const roleIds of getSubsets([fixtures.roleId, fixtures.otherRoleId]))
+        for (const hasCareerManage of [false, true]) {
+          const actor = createTestActor({
+            userId: "viewer",
+            roleIds,
+            permissionStrings: hasCareerManage ? ["career;manage"] : [],
+          });
+
+          expect(resolveFlowPermissionsOfActor(actor, flow)).toEqual(
+            resolveFromRoleRows(flow, roleIds, hasCareerManage),
+          );
+        }
   });
 });

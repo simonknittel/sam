@@ -5,9 +5,12 @@ import {
   FlowNodeRoleCitizensAlignment,
   FlowNodeRoleImage,
   FlowNodeType,
-  FlowRoleAccessType,
 } from "@sam-monorepo/database/client";
-import { AuditEventType } from "@sam-monorepo/domain";
+import {
+  AccessGranteeKind,
+  AccessLevel,
+  AuditEventType,
+} from "@sam-monorepo/domain";
 import { randomUUID } from "node:crypto";
 import { beforeEach, expect, test } from "vitest";
 import {
@@ -15,6 +18,10 @@ import {
   createTestApplicationContext,
 } from "../../test/applicationContext.js";
 import { truncateAllTables } from "../../test/database.js";
+import {
+  toAccessGrantGranteeColumns,
+  toAccessGrantLevel,
+} from "../access/accessGrantRows.js";
 import { ForbiddenError, ValidationError } from "../errors.js";
 import { CareerErrorMessage } from "./careerErrors.js";
 import { updateFlow, updateFlowInputSchema } from "./updateFlow.js";
@@ -24,7 +31,7 @@ beforeEach(async () => {
 });
 
 const createFlowWithAccess = async (
-  type: FlowRoleAccessType,
+  level: AccessLevel,
   { flowId }: { readonly flowId?: string } = {},
 ) => {
   const role = await prisma.role.create({ data: { name: "Academy" } });
@@ -33,7 +40,15 @@ const createFlowWithAccess = async (
       id: flowId,
       name: "Academy",
       slug: "academy",
-      roleAccess: { create: { roleId: role.id, type } },
+      accessGrants: {
+        create: {
+          ...toAccessGrantGranteeColumns({
+            kind: AccessGranteeKind.Role,
+            roleId: role.id,
+          }),
+          level: toAccessGrantLevel(level),
+        },
+      },
     },
   });
   const actor = createTestActor({ userId: "member", roleIds: [role.id] });
@@ -59,7 +74,7 @@ const findAllNodes = () =>
   prisma.flowNode.findMany({ orderBy: { markdown: "asc" } });
 
 test("refuses an edge to a node of a different flow and changes no flow", async () => {
-  const { flow, actor } = await createFlowWithAccess(FlowRoleAccessType.UPDATE);
+  const { flow, actor } = await createFlowWithAccess(AccessLevel.Edit);
   const otherFlow = await prisma.flow.create({
     data: { name: "Other", slug: "other" },
   });
@@ -102,7 +117,7 @@ test("refuses an edge to a node of a different flow and changes no flow", async 
 });
 
 test("refuses a save of an actor whose role can only read the flow", async () => {
-  const { flow, actor } = await createFlowWithAccess(FlowRoleAccessType.READ);
+  const { flow, actor } = await createFlowWithAccess(AccessLevel.View);
   await createMarkdownNode(flow.id, "Own");
   const nodesBefore = await findAllNodes();
   const { context, auditEvents } = createTestApplicationContext();
@@ -115,10 +130,9 @@ test("refuses a save of an actor whose role can only read the flow", async () =>
 });
 
 test("saves a flow that keeps the UUID of the migration of 2026-08-21", async () => {
-  const { flow, actor } = await createFlowWithAccess(
-    FlowRoleAccessType.UPDATE,
-    { flowId: randomUUID() },
-  );
+  const { flow, actor } = await createFlowWithAccess(AccessLevel.Edit, {
+    flowId: randomUUID(),
+  });
   const { context, auditEvents } = createTestApplicationContext();
 
   const input = updateFlowInputSchema.parse({
@@ -136,9 +150,7 @@ test("saves a flow that keeps the UUID of the migration of 2026-08-21", async ()
 });
 
 test("replaces the diagram with one node of each type and one edge", async () => {
-  const { role, flow, actor } = await createFlowWithAccess(
-    FlowRoleAccessType.UPDATE,
-  );
+  const { role, flow, actor } = await createFlowWithAccess(AccessLevel.Edit);
   await createMarkdownNode(flow.id, "Removed by the save");
   const markdownNodeId = createId();
   const roleNodeId = createId();

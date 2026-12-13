@@ -4,6 +4,7 @@ import {
   BRIEFING_PAGE_ACCESS,
   EVENT_ACCESS,
   EVENT_TEMPLATE_ACCESS,
+  FLOW_ACCESS,
   TASK_ACCESS,
   WIKI_PAGE_ACCESS,
   type AccessPermission,
@@ -20,6 +21,7 @@ describe("access item kind configurations", () => {
       BRIEFING_PAGE_ACCESS,
       EVENT_ACCESS,
       TASK_ACCESS,
+      FLOW_ACCESS,
     ]) {
       expect(
         isCatalogPermissionString(toPermissionString(overridePermission)),

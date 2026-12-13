@@ -1,12 +1,12 @@
 import type { Prisma } from "@sam-monorepo/database/client";
-import {
-  createFlowPermissionResolver,
-  resolveFlowPermissions,
-  type FlowPermissionSource,
-  type FlowViewer,
-  type ResolvedFlowPermissions,
-} from "@sam-monorepo/domain";
+import { FLOW_ACCESS, resolveAccess } from "@sam-monorepo/domain";
 import * as z from "zod";
+import {
+  ACCESS_GRANT_SELECT,
+  toAccessGrants,
+  type AccessGrantRow,
+} from "../access/accessGrantRows.js";
+import { toAccessViewer } from "../access/accessViewer.js";
 import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
 import { idSchema } from "../pagination.js";
@@ -28,8 +28,13 @@ const FLOW_CONTEXT_SELECT = {
   updatedById: true,
   deletedAt: true,
   deletedById: true,
-  roleAccess: { select: { roleId: true, type: true } },
+  accessGrants: { select: ACCESS_GRANT_SELECT },
 } as const satisfies Prisma.FlowSelect;
+
+export interface ResolvedFlowPermissions {
+  readonly canRead: boolean;
+  readonly canUpdate: boolean;
+}
 
 export type FlowContextFlow = Prisma.FlowGetPayload<{
   select: typeof FLOW_CONTEXT_SELECT;
@@ -47,15 +52,26 @@ export interface FlowContext {
   permissions: Map<string, ResolvedFlowPermissions>;
 }
 
-const toFlowViewer = (actor: Actor): FlowViewer => ({
-  roleIds: actor.roleIds,
-  hasCareerManage: actor.authorize("career", "manage"),
-});
-
+/** The access of the actor to one flow (see `FLOW_ACCESS`) */
 export const resolveFlowPermissionsOfActor = (
   actor: Actor,
-  flow: FlowPermissionSource,
-) => createFlowPermissionResolver([flow], toFlowViewer(actor)).get(flow.id);
+  flow: {
+    readonly deletedAt: Date | null;
+    readonly accessGrants: readonly AccessGrantRow[];
+  },
+): ResolvedFlowPermissions => {
+  const { canView, canEdit } = resolveAccess({
+    configuration: FLOW_ACCESS,
+    item: {
+      ownerId: null,
+      deletedAt: flow.deletedAt,
+      grants: toAccessGrants(flow.accessGrants),
+    },
+    viewer: toAccessViewer(actor, FLOW_ACCESS),
+  });
+
+  return { canRead: canView, canUpdate: canEdit };
+};
 
 /**
  * No permission check: gives all flows with the effective permissions of the
@@ -76,7 +92,12 @@ export const loadFlowContext = async (
   return {
     flows,
     flowsBySlug: new Map(flows.map((flow) => [flow.slug, flow])),
-    permissions: resolveFlowPermissions(allFlows, toFlowViewer(actor)),
+    permissions: new Map(
+      allFlows.map((flow) => [
+        flow.id,
+        resolveFlowPermissionsOfActor(actor, flow),
+      ]),
+    ),
   };
 };
 

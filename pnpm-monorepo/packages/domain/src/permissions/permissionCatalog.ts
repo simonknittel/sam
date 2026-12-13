@@ -12,8 +12,8 @@ export interface CatalogPermission {
  * Every permission that the role page offers as a checkbox: the rows of the
  * permission matrix and the catalog of the MCP server. The role page offers
  * two more kinds of permission strings, the rules of `isPermissionRule()`.
- * Per-flow career access is not among them: it lives in `FlowRoleAccess` and
- * is granted under Karriere → Einstellungen.
+ * Per-flow career access is not among them: it is item access (see
+ * `FLOW_ACCESS`) and is granted under Karriere → Einstellungen.
  */
 export const PERMISSION_CATALOG = [
   {

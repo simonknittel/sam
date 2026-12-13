@@ -1,6 +1,14 @@
-import { FlowRoleAccessType } from "@sam-monorepo/database/client";
-import { AuditEventType } from "@sam-monorepo/domain";
+import {
+  AccessItemKind,
+  AccessLevel,
+  AuditEventType,
+  FLOW_ACCESS,
+  findAccessGrantsProblem,
+  toRoleAccessGrants,
+} from "@sam-monorepo/domain";
 import * as z from "zod";
+import { getAccessGrantsProblemMessage } from "../access/accessErrors.js";
+import { replaceAccessGrantsInTransaction } from "../access/accessGrantWrites.js";
 import { requirePermission, type Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
 import { NotFoundError, ValidationError } from "../errors.js";
@@ -9,10 +17,7 @@ import { withSpan } from "../withSpan.js";
 import { CareerErrorMessage } from "./careerErrors.js";
 import { flowIdSchema } from "./flowContext.js";
 
-/** The limit of each tier against a crafted payload */
-const MAXIMUM_FLOW_ACCESS_ROLES = 250;
-
-const roleIdsSchema = z.array(idSchema).max(MAXIMUM_FLOW_ACCESS_ROLES);
+const roleIdsSchema = z.array(idSchema).max(FLOW_ACCESS.maximumRoleGrants);
 
 export const updateFlowRoleAccessInputSchema = z.object({
   flow_id: flowIdSchema,
@@ -31,6 +36,11 @@ export interface UpdateFlowRoleAccessOutput {
   readonly update_role_ids: readonly string[];
 }
 
+/**
+ * Replaces the role grants of a flow: the read tier gives View, the edit
+ * tier gives Edit. Only `career;manage` changes the access (see
+ * `FLOW_ACCESS`).
+ */
 export const updateFlowRoleAccess = (
   context: ApplicationContext,
   actor: Actor,
@@ -46,8 +56,8 @@ export const updateFlowRoleAccess = (
     if (!flow) throw new NotFoundError(CareerErrorMessage.FlowNotFound);
 
     /**
-     * UPDATE includes READ, thus a role in both tiers gets exactly one row
-     * with the higher tier
+     * Edit includes View, thus a role in both tiers gets exactly one grant
+     * with the higher level
      */
     const updateRoleIds = [...new Set(input.update_role_ids)];
     const readRoleIds = [
@@ -55,6 +65,14 @@ export const updateFlowRoleAccess = (
         input.read_role_ids.filter((roleId) => !updateRoleIds.includes(roleId)),
       ),
     ];
+    const grants = [
+      ...toRoleAccessGrants(readRoleIds, AccessLevel.View),
+      ...toRoleAccessGrants(updateRoleIds, AccessLevel.Edit),
+    ];
+
+    const problem = findAccessGrantsProblem(FLOW_ACCESS, grants);
+    if (problem !== null)
+      throw new ValidationError(getAccessGrantsProblemMessage(problem));
 
     const roleIds = [...readRoleIds, ...updateRoleIds];
     const existingRoles = await context.prisma.role.count({
@@ -63,29 +81,22 @@ export const updateFlowRoleAccess = (
     if (existingRoles !== roleIds.length)
       throw new ValidationError(CareerErrorMessage.UnknownRole);
 
-    await context.prisma.$transaction([
-      context.prisma.flowRoleAccess.deleteMany({ where: { flowId: flow.id } }),
+    const citizenId = actor.citizen?.id ?? null;
 
-      context.prisma.flowRoleAccess.createMany({
-        data: [
-          ...readRoleIds.map((roleId) => ({
-            flowId: flow.id,
-            roleId,
-            type: FlowRoleAccessType.READ,
-          })),
-          ...updateRoleIds.map((roleId) => ({
-            flowId: flow.id,
-            roleId,
-            type: FlowRoleAccessType.UPDATE,
-          })),
-        ],
-      }),
+    await context.prisma.$transaction(async (transaction) => {
+      await replaceAccessGrantsInTransaction(
+        transaction,
+        { kind: AccessItemKind.Flow, id: flow.id },
+        grants,
+        citizenId,
+      );
 
-      context.prisma.flow.update({
+      await transaction.flow.update({
         where: { id: flow.id },
-        data: { updatedById: actor.citizen?.id ?? null },
-      }),
-    ]);
+        data: { updatedById: citizenId },
+        select: { id: true },
+      });
+    });
 
     await context.audit.create([
       {

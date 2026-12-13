@@ -1,6 +1,7 @@
 import {
   EventTemplateAccessType,
   EventVisibility,
+  FlowRoleAccessType,
   WikiPageAccessType,
   type Prisma,
 } from "@sam-monorepo/database/client";
@@ -38,6 +39,11 @@ const toEventTemplateAccessType = (level: AccessLevel) =>
   level === AccessLevel.View
     ? EventTemplateAccessType.READ
     : EventTemplateAccessType.EDIT;
+
+const toFlowRoleAccessType = (level: AccessLevel) =>
+  level === AccessLevel.View
+    ? FlowRoleAccessType.READ
+    : FlowRoleAccessType.UPDATE;
 
 const toWikiPageAccessType = (level: AccessLevel) => {
   switch (level) {
@@ -130,6 +136,19 @@ export const writeLegacyAccessGrants = async (
     case AccessItemKind.Task:
       return;
 
+    case AccessItemKind.Flow:
+      await transaction.flowRoleAccess.deleteMany({
+        where: { flowId: item.id },
+      });
+      await transaction.flowRoleAccess.createMany({
+        data: getRoleGrants(grants).map(({ roleId, level }) => ({
+          flowId: item.id,
+          roleId,
+          type: toFlowRoleAccessType(level),
+        })),
+      });
+      return;
+
     default:
       throw new Error(`Unknown access item kind: ${item.kind satisfies never}`);
   }
@@ -189,8 +208,8 @@ const writeLegacyEventAccess = async (
 /**
  * Call it after the write of the owner grant. The templates and the pages of
  * the global wiki had an owner column; the owner of an event is a manager in
- * the old storage (see `writeLegacyEventAccess()`). The briefing pages and
- * the tasks had no owner.
+ * the old storage (see `writeLegacyEventAccess()`). The briefing pages, the
+ * tasks and the career flows had no owner.
  */
 export const writeLegacyOwner = async (
   transaction: Prisma.TransactionClient,
@@ -229,6 +248,7 @@ export const writeLegacyOwner = async (
 
     case AccessItemKind.BriefingPage:
     case AccessItemKind.Task:
+    case AccessItemKind.Flow:
       return;
 
     default:
