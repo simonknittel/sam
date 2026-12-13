@@ -69,7 +69,7 @@ The pages of the wiki and of the briefings are trees. Their access settings add 
 | - | - |
 | Wiki pages, event briefing pages | The same users as before the deletion. |
 | Event templates | Only the owner and the holders of the override permission. The grants take effect again after the restore. |
-| Events, tasks | Nobody. |
+| Events, tasks, career flows | Nobody. |
 
 ## Items managed by this system
 
@@ -80,3 +80,4 @@ The pages of the wiki and of the briefings are trees. Their access settings add 
 | Wiki page | Yes | View, Edit, Manage | Citizen, Role, Everyone | `wiki;manage` | A page tree. |
 | Event briefing page | None | View, Edit | Event group | `event;manage` | A page tree. The managers of the event have full access to all pages. |
 | Task | Yes | Manage | Citizen, Role | `task;manage` | The audience of a task is a separate system (see [Access](./access.md)). |
+| Career flow | None | View, Edit | Role | `career;manage` | Only the holders of the override permission change the access. |

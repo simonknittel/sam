@@ -5,7 +5,7 @@ SAM has several permission systems. Each system controls a different part of the
 | System | What it controls | Who changes it (in the UI) | Attached to |
 | - | - | - | - |
 | [Role permissions](./permissions.md) | Which apps and actions a user can use. | The holders of `role;manage` change the permission strings and the inheritance of the roles in the app IAM. The holders of `otherRole;assign` and `otherRole;dismiss` change the roles of a citizen on the profile of the citizen. | The roles. A citizen gets the permissions of the own roles. |
-| [Item access](./item-access.md) | Who can view, edit and manage a single item: an event, an event template, a wiki page, a briefing page or a task. | The owner, the managers and the holders of the override permission, on the pages of the item. | The item. |
+| [Item access](./item-access.md) | Who can view, edit and manage a single item: an event, an event template, a wiki page, a briefing page, a task or a career flow. | The owner, the managers and the holders of the override permission, on the pages of the item. | The item. |
 | [Grants of the Remote Control Program](./remote-control-program/README.md#remote-access-layer) | Who can read the game data of a citizen. | The citizen of the data, in the sharing popover. | The citizen of the data. |
 | [AI clients](./mcp-server.md#connect-a-client) | Which tools of the MCP server a connected AI client can use. | The user of the client, on the consent page and in the app KI-Agenten. | The OAuth grant of one user and one client. |
 | Task audience | Who sees an open task and can accept it: the target group, the required roles and the assignees. | The creator of the task, and later its owner and its managers. | The task. |

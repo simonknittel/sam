@@ -12,4 +12,4 @@ The permission logic is in [packages/domain/src/permissions](../../pnpm-monorepo
 
 ## Owner, managers and grants
 
-Event templates, wiki pages, briefing pages, events and tasks also give access per item. See [Item access](./item-access.md).
+Event templates, wiki pages, briefing pages, events, tasks and career flows also give access per item. See [Item access](./item-access.md).

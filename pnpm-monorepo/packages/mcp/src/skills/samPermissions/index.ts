@@ -59,14 +59,14 @@ The role page has two kinds of rules in addition to the catalog:
 
 ## Owners, managers and shares
 
-Event templates, wiki pages, events and tasks also give access per item, in addition to the permissions:
+Event templates, wiki pages, events, tasks and career flows also give access per item, in addition to the permissions:
 
 - **Owner (Besitzer; for an event: Organisator)**: one citizen. The owner manages the item. Only the owner and the override permission of the kind can transfer the owner: \`event;manage\` for events and templates, \`wiki;manage\` for wiki pages, \`task;manage\` for tasks. A wiki page without an own owner has the owner of its parent page.
 - **Shares (grants)**: a share gives one level to a citizen, to a role (its members, with the inheritance and the levels of the role) or to everyone. The levels: view (Lesen; for a template also the use for new events), edit (Bearbeiten) and manage (Verwalten or Manager: the settings, the access and the deletion). A higher level includes the lower ones. The managers of an item are the citizens and the roles with the level manage.
-- **Per kind**: an event has view (the visibility roles, or everyone for a public event) and manage (the managers). A template has view, edit and manage; to change its shares, the owner and the managers also need \`eventTemplateShare;manage\`. A wiki page has view, edit and manage, and the settings of the page tree apply (see the wiki reference of the skill \`sam-overview\`). A task has only managers; its target group decides who can accept it.
+- **Per kind**: an event has view (the visibility roles, or everyone for a public event) and manage (the managers). A template has view, edit and manage; to change its shares, the owner and the managers also need \`eventTemplateShare;manage\`. A wiki page has view, edit and manage, and the settings of the page tree apply (see the wiki reference of the skill \`sam-overview\`). A task has only managers; its target group decides who can accept it. A career flow has view and edit for roles, no owner and no managers: only \`career;manage\` changes its shares (Karriere → Einstellungen).
 - **Briefing pages**: the managers of the event manage them. A page gives view and edit to the groups of the event: the participants, a lineup branch, or all who can see the event.
 - **Who changes the shares**: the owner, the managers and the override permission.
-- **Override**: the override permission gives all levels on all items of the kind. A deleted event or task gives nobody access, and a deleted template gives access only to its owner and \`event;manage\`.
+- **Override**: the override permission gives all levels on all items of the kind. A deleted event, task or career flow gives nobody access, and a deleted template gives access only to its owner and \`event;manage\`.
 
 ## Role tags
 
