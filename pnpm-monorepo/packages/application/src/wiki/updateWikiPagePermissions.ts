@@ -7,7 +7,6 @@ import {
   AccessGranteeKind,
   AccessLevel,
   collectWikiPageDescendants,
-  isSameAccessGrants,
   mergeAccessGrants,
   WIKI_PAGE_ACCESS,
   WikiPageOwnerMode,
@@ -30,6 +29,12 @@ import {
   requireWikiPageGranteesReadParent,
   requireWikiPageOwnerReadsParent,
 } from "./wikiPageGranteeRules.js";
+import {
+  applyWikiPageGrantsPlan,
+  hasWikiPageGrantCascade,
+  type WikiPageGrantCascades,
+  type WikiPageGrantsPlan,
+} from "./wikiPageGrantsPlan.js";
 import {
   buildWikiPagePermissionsAuditEvents,
   runWikiPagePermissionsWrite,
@@ -68,12 +73,12 @@ export const updateWikiPagePermissionsInputSchema = z.object({
   edit_citizen_ids: citizenIdsSchema,
   admin_citizen_ids: citizenIdsSchema,
   /**
-   * Each cascade resets the tier of all descendants to INHERIT and removes
-   * their grants of that tier
+   * Each cascade resets the tier of all descendants to INHERIT and lowers
+   * their grants of that tier (see `lowerCascadedWikiPageGrants()`)
    */
   cascade_visibility: z.boolean(),
   cascade_editability: z.boolean(),
-  /** Removes the Manage grants of all descendants (there is no tier) */
+  /** Lowers the Manage grants of all descendants (there is no tier) */
   cascade_admin_roles: z.boolean(),
   cascade_image_uploadability: z.boolean(),
   cascade_attachment_uploadability: z.boolean(),
@@ -279,15 +284,28 @@ export const updateWikiPagePermissions = (
     )
       throw new ForbiddenError(WikiErrorMessage.OwnerTransferForbidden);
 
-    const updatedPages = applyWikiPagePermissionsUpdate(scope, {
-      input,
+    const cascades: WikiPageGrantCascades = {
+      visibility: input.cascade_visibility,
+      editability: input.cascade_editability,
+      admin: input.cascade_admin_roles,
+    };
+    const plannedGrants: WikiPageGrantsPlan = {
       pageId: page.id,
-      visibility: stored.visibility,
-      grants: stored.grants,
-      newOwnerId,
-      cascadedIds: new Set(descendantIds),
-      ownerCascadeIds: new Set(ownerCascadeIds),
-    });
+      pageGrants: stored.grants,
+      cascades,
+      cascadedEditabilities: new Map(
+        hasWikiPageGrantCascade(cascades)
+          ? descendantIds.map((id) => [
+              id,
+              input.cascade_editability
+                ? WikiPageEditability.INHERIT
+                : (scope.pagesById.get(id)?.editability ??
+                  WikiPageEditability.INHERIT),
+            ])
+          : [],
+      ),
+      prunedRoleIds: new Map(),
+    };
 
     /**
      * The descendants whose role grants give nothing after the update,
@@ -297,32 +315,56 @@ export const updateWikiPagePermissions = (
      * citizen grants stay: the resolver gives nothing to a citizen who
      * cannot read the parent page, and the dialog shows them.
      */
-    const prunes = collectWikiPageRolePrunes(
-      updatedPages,
-      await findWikiPermissionRoles(context),
-      collectWikiPageDescendants(scope.allPages, page.id),
+    const allDescendantIds = collectWikiPageDescendants(
+      scope.allPages,
+      page.id,
     );
-    const prunedPages = applyWikiPageRolePrunes(updatedPages, prunes);
+    const prunes = collectWikiPageRolePrunes(
+      applyWikiPagePermissionsUpdate(scope, {
+        input,
+        visibility: stored.visibility,
+        newOwnerId,
+        cascadedIds: new Set(descendantIds),
+        ownerCascadeIds: new Set(ownerCascadeIds),
+        grantsPlan: plannedGrants,
+      }),
+      await findWikiPermissionRoles(context),
+      allDescendantIds,
+    );
 
     const write: WikiPagePermissionsWrite = {
       input,
       pageId: page.id,
       visibility: stored.visibility,
-      pagesById: scope.pagesById,
-      pagesAfterById: new Map(prunedPages.map((entry) => [entry.id, entry])),
-      grantsByPageId: collectChangedGrants(scope, prunedPages, page.id),
+      previousOwnerId,
       newOwnerId,
       descendantIds,
-      ownerCascadeIds,
+      allDescendantIds,
+      ownerCascade: new Map(
+        ownerCascadeIds.map((id) => [
+          id,
+          scope.pagesById.get(id)?.ownerId ?? null,
+        ]),
+      ),
+      grantsPlan: {
+        ...plannedGrants,
+        prunedRoleIds: new Map(
+          prunes.map(({ pageId, roleIds }) => [pageId, new Set(roleIds)]),
+        ),
+      },
       prunes,
     };
-    await runWikiPagePermissionsWrite(
+    const grantsAfterByPageId = await runWikiPagePermissionsWrite(
       context,
       write,
       actor.citizen?.id ?? null,
     );
     await context.audit.create(
-      buildWikiPagePermissionsAuditEvents(write, actor.userId),
+      buildWikiPagePermissionsAuditEvents(
+        write,
+        grantsAfterByPageId,
+        actor.userId,
+      ),
     );
 
     return { page_id: page.id, pruned_page_count: prunes.length };
@@ -365,13 +407,12 @@ const toWikiPageGrants = (
 
 interface WikiPagePermissionsUpdate {
   readonly input: UpdateWikiPagePermissionsInput;
-  readonly pageId: string;
   /** The stored visibility (see `toStoredWikiPageAccess()`) */
   readonly visibility: WikiPageVisibility;
-  readonly grants: AccessGrant[];
   readonly newOwnerId: string | null;
   readonly cascadedIds: ReadonlySet<string>;
   readonly ownerCascadeIds: ReadonlySet<string>;
+  readonly grantsPlan: WikiPageGrantsPlan;
 }
 
 /** The pages of the global wiki as they are after the update */
@@ -379,23 +420,15 @@ const applyWikiPagePermissionsUpdate = (
   scope: WikiContext,
   {
     input,
-    pageId,
     visibility,
-    grants,
     newOwnerId,
     cascadedIds,
     ownerCascadeIds,
+    grantsPlan,
   }: WikiPagePermissionsUpdate,
-): WikiContextPage[] => {
-  /** A cascade removes the grants of the level of its tier */
-  const removedLevels = new Set([
-    ...(input.cascade_visibility ? [AccessLevel.View] : []),
-    ...(input.cascade_editability ? [AccessLevel.Edit] : []),
-    ...(input.cascade_admin_roles ? [AccessLevel.Manage] : []),
-  ]);
-
-  return scope.allPages.map((entry) => {
-    if (entry.id === pageId)
+): WikiContextPage[] =>
+  scope.allPages.map((entry) => {
+    if (entry.id === grantsPlan.pageId)
       return {
         ...entry,
         visibility,
@@ -403,7 +436,7 @@ const applyWikiPagePermissionsUpdate = (
         imageUploadability: input.image_uploadability,
         attachmentUploadability: input.attachment_uploadability,
         ownerId: newOwnerId,
-        grants,
+        grants: applyWikiPageGrantsPlan(grantsPlan, entry.id, entry.grants),
       };
 
     if (!cascadedIds.has(entry.id)) return entry;
@@ -423,49 +456,6 @@ const applyWikiPagePermissionsUpdate = (
         ? WikiPageUploadability.INHERIT
         : entry.attachmentUploadability,
       ownerId: ownerCascadeIds.has(entry.id) ? null : entry.ownerId,
-      grants: entry.grants.filter(({ level }) => !removedLevels.has(level)),
+      grants: applyWikiPageGrantsPlan(grantsPlan, entry.id, entry.grants),
     };
   });
-};
-
-const applyWikiPageRolePrunes = (
-  pages: readonly WikiContextPage[],
-  prunes: readonly { readonly pageId: string; readonly roleIds: string[] }[],
-): WikiContextPage[] => {
-  const prunedRoleIdsByPageId = new Map(
-    prunes.map(({ pageId, roleIds }) => [pageId, new Set(roleIds)]),
-  );
-
-  return pages.map((entry) => {
-    const prunedRoleIds = prunedRoleIdsByPageId.get(entry.id);
-    if (!prunedRoleIds) return entry;
-
-    return {
-      ...entry,
-      grants: entry.grants.filter(
-        ({ grantee }) =>
-          grantee.kind !== AccessGranteeKind.Role ||
-          !prunedRoleIds.has(grantee.roleId),
-      ),
-    };
-  });
-};
-
-/** The page itself, and each other page whose grants the update changes */
-const collectChangedGrants = (
-  scope: WikiContext,
-  updatedPages: readonly WikiContextPage[],
-  pageId: string,
-): Map<string, readonly AccessGrant[]> =>
-  new Map(
-    updatedPages
-      .filter(
-        (entry) =>
-          entry.id === pageId ||
-          !isSameAccessGrants(
-            entry.grants,
-            scope.pagesById.get(entry.id)?.grants ?? [],
-          ),
-      )
-      .map((entry) => [entry.id, entry.grants]),
-  );

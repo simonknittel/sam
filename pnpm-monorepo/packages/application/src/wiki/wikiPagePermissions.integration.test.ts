@@ -281,6 +281,86 @@ describe("updateWikiPagePermissions", () => {
       ),
     ).rejects.toThrow(AccessErrorMessage.UnknownCitizen);
   });
+
+  test("a cascade lowers the grants of its tier on the descendants and removes a grant below View", async () => {
+    const [owner, editor] = await Promise.all([
+      createCitizen("owner"),
+      createCitizen("editor"),
+    ]);
+    const [managerRole, readerRole] = await Promise.all([
+      prisma.role.create({ data: { name: "Leitung" } }),
+      prisma.role.create({ data: { name: "Mitglied" } }),
+    ]);
+    const roleGrant = (roleId: string, level: AccessLevel): AccessGrant => ({
+      grantee: { kind: AccessGranteeKind.Role, roleId },
+      level,
+    });
+    const editorGrant = (level: AccessLevel): AccessGrant => ({
+      grantee: { kind: AccessGranteeKind.Citizen, citizenId: editor.id },
+      level,
+    });
+    const page = await createWikiPage({
+      title: "Handbuch",
+      ownerId: owner.id,
+      grants: [
+        roleGrant(managerRole.id, AccessLevel.View),
+        roleGrant(readerRole.id, AccessLevel.View),
+        editorGrant(AccessLevel.View),
+      ],
+    });
+    const child = await createWikiPage({
+      title: "Kapitel",
+      parentId: page.id,
+      grants: [
+        roleGrant(managerRole.id, AccessLevel.Manage),
+        roleGrant(readerRole.id, AccessLevel.View),
+        editorGrant(AccessLevel.Edit),
+      ],
+    });
+    await prisma.wikiPage.update({
+      where: { id: child.id },
+      data: {
+        visibility: WikiPageVisibility.RESTRICTED,
+        editability: WikiPageEditability.RESTRICTED,
+      },
+    });
+    const { context } = createTestApplicationContext();
+    const input = dialogInput(page.id, {
+      read_role_ids: [managerRole.id, readerRole.id],
+      read_citizen_ids: [editor.id],
+    });
+
+    await updateWikiPagePermissions(context, actorOf(owner), {
+      ...input,
+      cascade_admin_roles: true,
+    });
+    expect(await findGrants(child.id)).toEqual(
+      expect.arrayContaining([
+        roleGrant(managerRole.id, AccessLevel.Edit),
+        roleGrant(readerRole.id, AccessLevel.View),
+        editorGrant(AccessLevel.Edit),
+      ]),
+    );
+
+    await updateWikiPagePermissions(context, actorOf(owner), {
+      ...input,
+      cascade_editability: true,
+    });
+    expect(await findGrants(child.id)).toEqual(
+      expect.arrayContaining([
+        roleGrant(managerRole.id, AccessLevel.View),
+        roleGrant(readerRole.id, AccessLevel.View),
+        editorGrant(AccessLevel.View),
+      ]),
+    );
+    expect(await findGrants(child.id)).toHaveLength(3);
+
+    await updateWikiPagePermissions(context, actorOf(owner), {
+      ...input,
+      cascade_visibility: true,
+    });
+    expect(await findGrants(child.id)).toEqual([]);
+  });
 });
 
 describe("updateEventWikiPagePermissions", () => {

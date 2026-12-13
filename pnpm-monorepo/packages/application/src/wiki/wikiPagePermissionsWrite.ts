@@ -2,20 +2,35 @@ import {
   WikiPageEditability,
   WikiPageUploadability,
   WikiPageVisibility,
+  type Prisma,
 } from "@sam-monorepo/database/client";
 import {
   AccessItemKind,
   AuditEventType,
+  isSameAccessGrants,
   toAuditAccessGrants,
   type AccessGrant,
   type AuditEventInput,
 } from "@sam-monorepo/domain";
+import { AccessErrorMessage } from "../access/accessErrors.js";
+import {
+  ACCESS_GRANT_SELECT,
+  toAccessGrants,
+} from "../access/accessGrantRows.js";
 import { replaceAccessGrantsInTransaction } from "../access/accessGrantWrites.js";
 import type { ApplicationContext } from "../context.js";
-import { rethrowRecordNotFound } from "../errors.js";
+import {
+  ConflictError,
+  NotFoundError,
+  rethrowRecordNotFound,
+} from "../errors.js";
 import type { UpdateWikiPagePermissionsInput } from "./updateWikiPagePermissions.js";
-import type { WikiContextPage } from "./wikiContext.js";
 import { WikiErrorMessage } from "./wikiErrors.js";
+import {
+  applyWikiPageGrantsPlan,
+  hasWikiPageGrantCascade,
+  type WikiPageGrantsPlan,
+} from "./wikiPageGrantsPlan.js";
 import type { WikiPageRolePrune } from "./wikiPageRolePrunes.js";
 
 /** The audit value of a tier that a cascade does not change */
@@ -26,25 +41,66 @@ export interface WikiPagePermissionsWrite {
   readonly pageId: string;
   /** The stored visibility of the page (see `toStoredWikiPageAccess()`) */
   readonly visibility: WikiPageVisibility;
-  /** The pages of the global wiki before the write, for the previous owners */
-  readonly pagesById: ReadonlyMap<string, WikiContextPage>;
-  /** The pages of the global wiki after the write, for the system log */
-  readonly pagesAfterById: ReadonlyMap<string, WikiContextPage>;
-  /**
-   * The grants after the write of each page whose grants change: the page,
-   * the descendants of a cascade and the pages of the prunes
-   */
-  readonly grantsByPageId: ReadonlyMap<string, readonly AccessGrant[]>;
+  /** The owner of the page at the load */
+  readonly previousOwnerId: string | null;
   readonly newOwnerId: string | null;
   /** The descendants that are not in the trash */
   readonly descendantIds: string[];
-  readonly ownerCascadeIds: string[];
+  /**
+   * All descendants, also the pages in the trash: the prunes can change
+   * their grants
+   */
+  readonly allDescendantIds: string[];
+  /** The descendants that lose their own owner, with that owner */
+  readonly ownerCascade: ReadonlyMap<string, string | null>;
+  readonly grantsPlan: WikiPageGrantsPlan;
   readonly prunes: WikiPageRolePrune[];
 }
 
+interface LockedWikiPageRow {
+  readonly id: string;
+  readonly ownerId: string | null;
+  readonly deletedAt: Date | null;
+}
+
 /**
- * One transaction: the settings first, then the grants, because the grants
- * of a page also write the old role rows of the transition
+ * Locks the rows of the page and of its descendants until the end of the
+ * transaction. The order of the ids is the order of the locks, thus two
+ * dialogs on overlapping subtrees cannot lock each other.
+ */
+const lockWikiPages = (
+  transaction: Prisma.TransactionClient,
+  pageIds: readonly string[],
+) =>
+  transaction.$queryRaw<
+    LockedWikiPageRow[]
+  >`SELECT "id", "ownerId", "deletedAt" FROM "WikiPage" WHERE "id" = ANY(${pageIds}) ORDER BY "id" FOR UPDATE`;
+
+const findGrantsByPageId = async (
+  transaction: Prisma.TransactionClient,
+  pageIds: readonly string[],
+) => {
+  const rows = await transaction.accessGrant.findMany({
+    where: { wikiPageId: { in: [...pageIds] } },
+    select: { wikiPageId: true, ...ACCESS_GRANT_SELECT },
+  });
+  const grantsByPageId = new Map<string, AccessGrant[]>(
+    pageIds.map((pageId) => [pageId, []]),
+  );
+  for (const row of rows)
+    if (row.wikiPageId)
+      grantsByPageId.get(row.wikiPageId)?.push(...toAccessGrants([row]));
+
+  return grantsByPageId;
+};
+
+/**
+ * One transaction. It locks the page and its descendants, reads their grants
+ * again and applies the plan to them, thus a parallel change of the grants
+ * of a descendant stays. The owner of the page changes only when the dialog
+ * changes it, and only from the owner that the dialog showed.
+ *
+ * @returns The grants after the write of the page and of each descendant
  */
 export const runWikiPagePermissionsWrite = async (
   { prisma }: Pick<ApplicationContext, "prisma">,
@@ -52,14 +108,16 @@ export const runWikiPagePermissionsWrite = async (
     input,
     pageId,
     visibility,
-    grantsByPageId,
+    previousOwnerId,
     newOwnerId,
     descendantIds,
-    ownerCascadeIds,
+    allDescendantIds,
+    ownerCascade,
+    grantsPlan,
   }: WikiPagePermissionsWrite,
   updatedById: string | null,
-): Promise<void> => {
-  const hasDescendants = descendantIds.length > 0;
+): Promise<ReadonlyMap<string, readonly AccessGrant[]>> => {
+  const lockedPageIds = [pageId, ...allDescendantIds];
   const descendantSettings = {
     ...(input.cascade_visibility
       ? { visibility: WikiPageVisibility.INHERIT }
@@ -74,10 +132,18 @@ export const runWikiPagePermissionsWrite = async (
       ? { attachmentUploadability: WikiPageUploadability.INHERIT }
       : {}),
   };
+  const changesOwner = newOwnerId !== previousOwnerId;
 
-  await rethrowRecordNotFound(
+  return rethrowRecordNotFound(
     () =>
       prisma.$transaction(async (transaction) => {
+        const lockedPages = await lockWikiPages(transaction, lockedPageIds);
+        const lockedPage = lockedPages.find(({ id }) => id === pageId);
+        if (!lockedPage || lockedPage.deletedAt !== null)
+          throw new NotFoundError(WikiErrorMessage.PageNotFound);
+        if (changesOwner && lockedPage.ownerId !== previousOwnerId)
+          throw new ConflictError(AccessErrorMessage.OwnerChanged);
+
         await transaction.wikiPage.update({
           where: { id: pageId },
           data: {
@@ -85,31 +151,52 @@ export const runWikiPagePermissionsWrite = async (
             editability: input.editability,
             imageUploadability: input.image_uploadability,
             attachmentUploadability: input.attachment_uploadability,
-            ownerId: newOwnerId,
+            ...(changesOwner ? { ownerId: newOwnerId } : {}),
             updatedById,
           },
           select: { id: true },
         });
 
-        if (ownerCascadeIds.length > 0)
+        if (ownerCascade.size > 0)
           await transaction.wikiPage.updateMany({
-            where: { id: { in: ownerCascadeIds } },
+            where: { id: { in: [...ownerCascade.keys()] } },
             data: { ownerId: null },
           });
 
-        if (hasDescendants && Object.keys(descendantSettings).length > 0)
+        if (
+          descendantIds.length > 0 &&
+          Object.keys(descendantSettings).length > 0
+        )
           await transaction.wikiPage.updateMany({
             where: { id: { in: descendantIds } },
             data: descendantSettings,
           });
 
-        for (const [grantPageId, grants] of grantsByPageId)
-          await replaceAccessGrantsInTransaction(
-            transaction,
-            { kind: AccessItemKind.WikiPage, id: grantPageId },
+        /** The settings come first: the grants also write the old role rows */
+        const grantsAfterByPageId = new Map<string, readonly AccessGrant[]>();
+        for (const [grantPageId, grants] of await findGrantsByPageId(
+          transaction,
+          lockedPageIds,
+        )) {
+          const grantsAfter = applyWikiPageGrantsPlan(
+            grantsPlan,
+            grantPageId,
             grants,
-            updatedById,
           );
+          grantsAfterByPageId.set(grantPageId, grantsAfter);
+          if (
+            grantPageId === pageId ||
+            !isSameAccessGrants(grants, grantsAfter)
+          )
+            await replaceAccessGrantsInTransaction(
+              transaction,
+              { kind: AccessItemKind.WikiPage, id: grantPageId },
+              grantsAfter,
+              updatedById,
+            );
+        }
+
+        return grantsAfterByPageId;
       }),
     WikiErrorMessage.PageNotFound,
   );
@@ -120,24 +207,22 @@ export const buildWikiPagePermissionsAuditEvents = (
     input,
     pageId,
     visibility,
-    pagesById,
-    pagesAfterById,
+    previousOwnerId,
     newOwnerId,
     descendantIds,
-    ownerCascadeIds,
+    ownerCascade,
+    grantsPlan,
     prunes,
   }: WikiPagePermissionsWrite,
+  grantsAfterByPageId: ReadonlyMap<string, readonly AccessGrant[]>,
   createdById: string,
 ): AuditEventInput[] => {
   const hasCascade =
-    input.cascade_visibility ||
-    input.cascade_editability ||
-    input.cascade_admin_roles ||
+    hasWikiPageGrantCascade(grantsPlan.cascades) ||
     input.cascade_image_uploadability ||
     input.cascade_attachment_uploadability;
-  const previousOwnerId = pagesById.get(pageId)?.ownerId ?? null;
   const grantsAfter = (id: string) =>
-    toAuditAccessGrants(pagesAfterById.get(id)?.grants ?? []);
+    toAuditAccessGrants(grantsAfterByPageId.get(id) ?? []);
 
   return [
     {
@@ -194,15 +279,17 @@ export const buildWikiPagePermissionsAuditEvents = (
           } satisfies AuditEventInput,
         ]
       : []),
-    ...ownerCascadeIds.map((id): AuditEventInput => ({
-      type: AuditEventType.WIKI_PAGE_OWNERSHIP_TRANSFERRED,
-      data: {
-        pageId: id,
-        previousOwnerId: pagesById.get(id)?.ownerId ?? null,
-        newOwnerId: null,
-        cascaded: true,
-      },
-      createdById,
-    })),
+    ...[...ownerCascade].map(
+      ([id, cascadedPreviousOwnerId]): AuditEventInput => ({
+        type: AuditEventType.WIKI_PAGE_OWNERSHIP_TRANSFERRED,
+        data: {
+          pageId: id,
+          previousOwnerId: cascadedPreviousOwnerId,
+          newOwnerId: null,
+          cascaded: true,
+        },
+        createdById,
+      }),
+    ),
   ];
 };
