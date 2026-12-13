@@ -11,7 +11,7 @@ import {
 } from "./eventOrganizers.js";
 import { findEventParticipantRecipients } from "./eventParticipants.js";
 import {
-  findEventAddresseeRecipients,
+  findRelatedEventRecipients,
   type EventNotificationRecipients,
 } from "./eventRecipients.js";
 import type { Recipient } from "./recipient.js";
@@ -120,11 +120,11 @@ export const findEventPositionAssignedRecipient = async (
   return {
     event: { id: position.event.id, name: position.event.name },
     positionName: position.name,
-    recipients: await findEventAddresseeRecipients(
+    recipients: await findRelatedEventRecipients(
       context,
       position.event,
-      input.citizenId,
-      LINEUP_PERMISSION_SETS,
+      { id: input.citizenId },
+      { additionalPermissionSets: LINEUP_PERMISSION_SETS },
     ),
   };
 };
@@ -160,11 +160,11 @@ export const findEventPositionUnassignedRecipient = async (
 
   return {
     event: { id: event.id, name: event.name },
-    recipients: await findEventAddresseeRecipients(
+    recipients: await findRelatedEventRecipients(
       context,
       event,
-      input.citizenId,
-      LINEUP_PERMISSION_SETS,
+      { id: input.citizenId },
+      { additionalPermissionSets: LINEUP_PERMISSION_SETS },
     ),
   };
 };

@@ -57,9 +57,9 @@ export const WITH_EVENT_MANAGE_PERMISSION: EventMembershipOptions = {
 
 /**
  * For the event membership of the Remote Control Program, the notifications
- * of the organizers and the broadcasts to the viewers of an event. A
- * notification to one citizen (for example an invitation) uses
- * `WITH_EVENT_MANAGE_PERMISSION`.
+ * of the organizers and the broadcasts to all viewers of an event. A
+ * notification to a citizen with a direct relation to the event (for example
+ * a participant or an invitee) uses `WITH_EVENT_MANAGE_PERMISSION`.
  */
 export const WITHOUT_EVENT_MANAGE_PERMISSION: EventMembershipOptions = {
   includeEventManagePermission: false,

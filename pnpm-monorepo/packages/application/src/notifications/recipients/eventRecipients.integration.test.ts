@@ -108,6 +108,42 @@ test("a restricted event reaches the citizens who can see it through its grants 
   );
 });
 
+test("a broadcast to the participants reaches a participant who sees the event only through event;manage, the broadcast to all viewers does not", async () => {
+  const { event } = await createRestrictedEvent();
+  const [eventManageParticipant, hiddenParticipant] = await Promise.all([
+    createCitizenWithPermissions("event-manage-participant", [
+      ...NOTIFIABLE_PERMISSION_STRINGS,
+      "event;manage",
+    ]),
+    createCitizenWithPermissions(
+      "hidden-participant",
+      NOTIFIABLE_PERMISSION_STRINGS,
+    ),
+  ]);
+  await prisma.eventParticipant.createMany({
+    data: [eventManageParticipant.id, hiddenParticipant.id].map(
+      (citizenId) => ({
+        eventId: event.id,
+        source: EventSource.APP,
+        citizenId,
+      }),
+    ),
+  });
+  const { context } = createTestApplicationContext();
+
+  const participants = await findEventParticipantRecipients(context, {
+    eventId: event.id,
+  });
+  const viewers = await findEventCreatedRecipients(context, {
+    eventId: event.id,
+  });
+
+  expect(participants?.recipients).toEqual([
+    { citizenId: eventManageParticipant.id },
+  ]);
+  expect(viewers?.recipients).toEqual([]);
+});
+
 test("the deletion reaches the participants without the actor, other notifications of a deleted event reach nobody", async () => {
   const [participant, actor] = await Promise.all(
     ["participant", "actor"].map((handle) =>

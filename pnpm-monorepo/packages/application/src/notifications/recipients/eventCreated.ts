@@ -1,7 +1,7 @@
 import type { ApplicationContext } from "../../context.js";
 import { EVENT_MEMBERSHIP_SELECT } from "../../events/eventMembership.js";
 import {
-  findEventRecipients,
+  findEventViewerRecipients,
   type EventNotificationRecipients,
 } from "./eventRecipients.js";
 
@@ -28,11 +28,8 @@ export const findEventCreatedRecipients = async (
 
   return {
     event: { id: event.id, name: event.name },
-    recipients: await findEventRecipients(
-      context,
-      event,
-      {},
-      { excludedCitizenId: input.excludedCitizenId },
-    ),
+    recipients: await findEventViewerRecipients(context, event, {
+      excludedCitizenId: input.excludedCitizenId,
+    }),
   };
 };

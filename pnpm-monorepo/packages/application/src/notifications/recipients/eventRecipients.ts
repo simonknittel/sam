@@ -74,12 +74,31 @@ export const findEventMemberRecipients = async (
 };
 
 /**
- * A broadcast to the citizens of `where` who see the event: the rule of the
- * event page of the app, but without `event;manage`. A holder who sees a
- * restricted event only through this permission does not get every
- * notification of the event.
+ * A broadcast to every citizen who can see the event, also without a direct
+ * relation to it (for example a new event): the rule of the event page of the
+ * app, but without `event;manage`. A holder who sees a restricted event only
+ * through this permission does not get these notifications.
  */
-export const findEventRecipients = (
+export const findEventViewerRecipients = (
+  context: ApplicationContext,
+  event: EventMembershipRow,
+  options: EventRecipientOptions = {},
+): Promise<Recipient[]> =>
+  findEventMemberRecipients(
+    context,
+    event,
+    EventMembershipSet.Viewers,
+    WITHOUT_EVENT_MANAGE_PERMISSION,
+    {},
+    options,
+  );
+
+/**
+ * The citizens of `where` with a direct relation to the event (for example
+ * the participants, the holders of a position or an invitee) who can see it:
+ * the rule of the event page of the app, with `event;manage`
+ */
+export const findRelatedEventRecipients = (
   context: ApplicationContext,
   event: EventMembershipRow,
   where: Prisma.CitizenWhereInput,
@@ -89,27 +108,7 @@ export const findEventRecipients = (
     context,
     event,
     EventMembershipSet.Viewers,
-    WITHOUT_EVENT_MANAGE_PERMISSION,
+    WITH_EVENT_MANAGE_PERMISSION,
     where,
     options,
-  );
-
-/**
- * A notification that a manager sends to one citizen on purpose (for
- * example an invitation or a position): the rule of the event page of the
- * app, with `event;manage`. Empty when the citizen cannot see the event.
- */
-export const findEventAddresseeRecipients = (
-  context: ApplicationContext,
-  event: EventMembershipRow,
-  citizenId: string,
-  additionalPermissionSets: readonly PermissionSet[] = [],
-): Promise<Recipient[]> =>
-  findEventMemberRecipients(
-    context,
-    event,
-    EventMembershipSet.Viewers,
-    WITH_EVENT_MANAGE_PERMISSION,
-    { id: citizenId },
-    { additionalPermissionSets },
   );

@@ -2,7 +2,7 @@ import type { PermissionSet } from "@sam-monorepo/domain";
 import type { ApplicationContext } from "../../context.js";
 import { EVENT_MEMBERSHIP_SELECT } from "../../events/eventMembership.js";
 import {
-  findEventRecipients,
+  findRelatedEventRecipients,
   type EventNotificationRecipients,
 } from "./eventRecipients.js";
 
@@ -55,7 +55,7 @@ const findParticipantRecipients = async (
     .map((participant) => participant.citizenId)
     .filter((citizenId): citizenId is string => citizenId !== null);
 
-  const recipients = await findEventRecipients(
+  const recipients = await findRelatedEventRecipients(
     context,
     ignoresDeletion ? { ...event, deletedAt: null } : event,
     {

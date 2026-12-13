@@ -16,7 +16,7 @@ import { findEventCreatedRecipients } from "./eventCreated.js";
 import { findEventOrganizers } from "./eventOrganizers.js";
 import { findEventParticipantRecipients } from "./eventParticipants.js";
 import {
-  findEventRecipients,
+  findRelatedEventRecipients,
   type EventNotificationRecipients,
 } from "./eventRecipients.js";
 
@@ -64,7 +64,7 @@ const findPositionScopeRecipients = async (
 
   return {
     event: { id: event.id, name: event.name },
-    recipients: await findEventRecipients(
+    recipients: await findRelatedEventRecipients(
       context,
       event,
       { id: { in: citizenIds } },

@@ -131,23 +131,22 @@ Where `event;manage` counts:
 | The open decisions about applications | Yes |
 | The realtime channel of an event | Yes |
 | The citizens that a manager can add or invite as participants | Yes |
-| A notification that a manager sends to one citizen: an invitation, an added or removed participation, an answered application, a new manager role of the citizen, a position that the citizen gets or loses | Yes |
-| A mention on a briefing page | Yes |
-| The notifications of the organizers (see below) | No |
-| The broadcasts to all viewers or all participants of an event (see below) | No |
+| The notification recipients | Only for the citizens with a direct relation to the event (see below) |
 | The event membership of the Remote Control Program | No |
 
 The notification rules:
 
-| Notifications | Recipients |
-| - | - |
-| Organizer notifications: the answers to invitations, the sign-ups and cancellations, the applications, the position applications, the vacated positions, the briefing updates | The owner and the managers. |
-| Broadcasts: a new event, a change, a cancellation, the deletion, the published lineup, the reminders, the start, the published or changed briefing | The viewers, or the viewers in the group of the notification (the participants, the audience of the briefing). |
-| Notifications to one citizen | The citizen, while the citizen is a viewer. |
-| Mentions on a briefing page | The citizen, while the citizen is a viewer and can read the page. |
+| Notifications | Recipients | `event;manage` counts |
+| - | - | - |
+| Organizer notifications: the answers to invitations, the sign-ups and cancellations, the applications, the position applications, the vacated positions, the briefing updates | The owner and the managers. | No |
+| Broadcasts to all viewers: a new event, the published or changed briefing with the view audience "Alle" | The viewers. | No |
+| Notifications to the participants: a change, a cancellation, the deletion, the published lineup, the reminders, the start, the published or changed briefing with the view audience "Teilnehmer" | The active participants, while they are viewers. | Yes |
+| The published or changed briefing with the view audience "Aufstellung" | The citizens on the position or on one of its sub-positions, while they are viewers. | Yes |
+| Notifications to one citizen: an invitation, an added or removed participation, an answered application, the citizen becomes a manager, a position that the citizen gets or loses | The citizen, while the citizen is a viewer. | Yes |
+| Mentions on a briefing page | The citizen, while the citizen is a viewer and can read the page. | Yes |
 
 - Each recipient also needs `login;manage` and `event;read`.
-- A citizen who sees a restricted event only through `event;manage` gets only the notifications to one citizen and the mentions.
+- `event;manage` is left out only where it would be the only reason for a notification. A citizen who sees a restricted event only through `event;manage` gets the notifications of a direct relation to the event: as a participant, on a position, as the citizen of a notification to one citizen, or through a mention.
 
 ## Changes to an item
 
