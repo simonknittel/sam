@@ -4,9 +4,12 @@ import {
   throwApplicationErrorForPage,
 } from "@/modules/application";
 import { withTrace } from "@/modules/tracing/utils/withTrace";
-import { listOwnSessions } from "@sam-monorepo/application";
+import {
+  listOwnSessions,
+  type SessionSort,
+  type SessionStatus,
+} from "@sam-monorepo/application";
 import { cache } from "react";
-import type { SessionSort, SessionStatus } from "../utils/sessionFilterParams";
 import { getCurrentSessionId } from "./getCurrentSessionId";
 
 export const getMySessions = cache(

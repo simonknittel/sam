@@ -1,33 +1,15 @@
 import { RadioFilter } from "@/modules/common/components/layouts/SidebarLayout/Filters/RadioFilter";
 import { SingleSelectComboboxFilter } from "@/modules/common/components/layouts/SidebarLayout/Filters/SingleSelectComboboxFilter";
-import {
-  SESSION_SORT_PARAM,
-  SESSION_STATUS_PARAM,
-  SessionSort,
-  SessionStatus,
-} from "../utils/sessionFilterParams";
+import { sessionListFilters } from "../utils/sessionListFilters";
 
 export const SessionsFilters = () => {
+  const { fields } = sessionListFilters;
+
   return (
     <>
-      <RadioFilter
-        name={SESSION_STATUS_PARAM}
-        label="Status"
-        items={[
-          { value: SessionStatus.Active, label: "Aktiv", default: true },
-          { value: SessionStatus.Expired, label: "Abgelaufen" },
-          { value: SessionStatus.All, label: "Alle" },
-        ]}
-      />
+      <RadioFilter filter={fields.status} />
 
-      <SingleSelectComboboxFilter
-        name={SESSION_SORT_PARAM}
-        label="Sortierung"
-        items={[
-          { value: SessionSort.NewestFirst, label: "Neueste zuerst" },
-          { value: SessionSort.OldestFirst, label: "Älteste zuerst" },
-        ]}
-      />
+      <SingleSelectComboboxFilter filter={fields.sort} />
     </>
   );
 };

@@ -1,21 +1,12 @@
 import { requireAuthenticationPage } from "@/modules/auth/server";
 import { Tile } from "@/modules/common/components/Tile";
-import { createCursorPaginationLoader } from "@/modules/common/CursorPagination/createCursorPaginationLoader";
 import { CursorPaginationControls } from "@/modules/common/CursorPagination/CursorPaginationControls";
-import { PenaltyEntryStatus } from "@sam-monorepo/application";
 import clsx from "clsx";
-import { parseAsStringEnum, type SearchParams } from "nuqs/server";
+import { type SearchParams } from "nuqs/server";
 import { getPenaltyEntriesPaginated } from "../queries/getPenaltyEntriesPaginated";
+import { penaltyEntryListFilters } from "../utils/penaltyEntryListFilters";
 import { CreatePenaltyEntryButton } from "./CreatePenaltyEntry/CreatePenaltyEntryButton";
 import { PenaltyEntriesTable } from "./PenaltyEntriesTable";
-
-const loadSearchParams = createCursorPaginationLoader({
-  status: parseAsStringEnum([
-    PenaltyEntryStatus.Active,
-    PenaltyEntryStatus.Inactive,
-    PenaltyEntryStatus.Deleted,
-  ]).withDefault(PenaltyEntryStatus.Active),
-});
 
 interface Props {
   readonly className?: string;
@@ -24,7 +15,7 @@ interface Props {
 
 export const PenaltyEntries = async ({ className, searchParams }: Props) => {
   const authentication = await requireAuthenticationPage();
-  const { status, cursor, direction } = await loadSearchParams(searchParams);
+  const { status, cursor, direction } = await penaltyEntryListFilters.load(searchParams);
 
   const { entries, nextCursor, prevCursor } = await getPenaltyEntriesPaginated(
     status,

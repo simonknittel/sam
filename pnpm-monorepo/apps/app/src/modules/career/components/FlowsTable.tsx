@@ -1,14 +1,8 @@
 import { FlowStatus } from "@sam-monorepo/application";
-import { createLoader, type SearchParams } from "nuqs/server";
+import { type SearchParams } from "nuqs/server";
 import { getManageableFlows } from "../queries/getManageableFlows";
-import {
-  FLOW_QUERY_PARAM,
-  FLOW_STATUS_PARAM,
-  flowFilterParsers,
-} from "../utils/flowFilterParams";
+import { flowListFilters } from "../utils/flowListFilters";
 import { FlowsTableClient } from "./FlowsTableClient";
-
-const loadSearchParams = createLoader(flowFilterParsers);
 
 const EMPTY_MESSAGE_BY_STATUS: Record<FlowStatus, string> = {
   [FlowStatus.Active]: "Es gibt noch keinen Karrierebaum.",
@@ -21,9 +15,7 @@ interface Props {
 }
 
 export const FlowsTable = async ({ searchParams }: Props) => {
-  const searchParameters = await loadSearchParams(searchParams);
-  const status = searchParameters[FLOW_STATUS_PARAM];
-  const query = searchParameters[FLOW_QUERY_PARAM];
+  const { status, q: query } = await flowListFilters.load(searchParams);
 
   const flows = await getManageableFlows(status, query);
 

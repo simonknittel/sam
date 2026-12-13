@@ -3,6 +3,7 @@ import {
   getRequestActor,
   throwApplicationErrorForPage,
 } from "@/modules/application";
+import { RecordStatus } from "@/modules/common/utils/statusFilter";
 import { withTrace } from "@/modules/tracing/utils/withTrace";
 import {
   listPenaltyEntries,
@@ -15,7 +16,10 @@ import { type Citizen } from "@sam-monorepo/database/client";
 /** All pages: the tab of the citizen has no pagination */
 export const getEntriesOfCitizen = withTrace(
   "getEntriesOfCitizen",
-  async (citizenId: Citizen["id"], expired: "active" | "all" = "active") => {
+  async (
+    citizenId: Citizen["id"],
+    status: RecordStatus.Active | RecordStatus.All,
+  ) => {
     const context = getApplicationContext();
     const actor = await getRequestActor();
 
@@ -26,7 +30,7 @@ export const getEntriesOfCitizen = withTrace(
       do {
         const page = await listPenaltyEntries(context, actor, {
           status:
-            expired === "active"
+            status === RecordStatus.Active
               ? PenaltyEntryStatus.Active
               : PenaltyEntryStatus.NotDeleted,
           citizen_id: citizenId,

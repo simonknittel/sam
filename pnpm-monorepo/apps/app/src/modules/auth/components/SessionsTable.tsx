@@ -5,16 +5,11 @@ import {
 } from "@/modules/common/components/TableTile";
 import { UserAgentCell } from "@/modules/common/components/UserAgentCell";
 import { formatDate } from "@/modules/common/utils/formatDate";
+import { SessionStatus } from "@sam-monorepo/application";
 import clsx from "clsx";
-import { createLoader, type SearchParams } from "nuqs/server";
+import { type SearchParams } from "nuqs/server";
 import { getMySessions } from "../queries/getMySessions";
-import {
-  SESSION_SORT_PARAM,
-  SESSION_STATUS_PARAM,
-  sessionSortParser,
-  SessionStatus,
-  sessionStatusParser,
-} from "../utils/sessionFilterParams";
+import { sessionListFilters } from "../utils/sessionListFilters";
 import { DeleteSessionButton } from "./DeleteSessionButton";
 
 const COLUMNS: TableColumn[] = [
@@ -33,11 +28,6 @@ const COLUMNS: TableColumn[] = [
 ];
 const UNKNOWN = "Unbekannt";
 
-const loadSearchParams = createLoader({
-  [SESSION_STATUS_PARAM]: sessionStatusParser,
-  [SESSION_SORT_PARAM]: sessionSortParser,
-});
-
 const EMPTY_MESSAGE_BY_STATUS: Record<SessionStatus, string> = {
   [SessionStatus.Active]: "Du hast keine aktiven Sitzungen.",
   [SessionStatus.Expired]: "Du hast keine abgelaufenen Sitzungen.",
@@ -50,7 +40,7 @@ interface Props {
 }
 
 export const SessionsTable = async ({ className, searchParams }: Props) => {
-  const { status, sort } = await loadSearchParams(searchParams);
+  const { status, sort } = await sessionListFilters.load(searchParams);
 
   const sessions = await getMySessions(status, sort);
 

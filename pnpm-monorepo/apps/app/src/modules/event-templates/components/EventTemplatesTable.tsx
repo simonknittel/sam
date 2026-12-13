@@ -1,18 +1,10 @@
 import { requireAuthenticationPage } from "@/modules/auth/server";
 import { EventTemplateStatus } from "@sam-monorepo/application";
-import { createLoader, type SearchParams } from "nuqs/server";
+import { type SearchParams } from "nuqs/server";
 import { getEventTemplates } from "../queries/getEventTemplates";
 import { getEventTemplateViewer } from "../queries/getEventTemplateViewer";
-import {
-  EVENT_TEMPLATE_OWNER_PARAM,
-  EVENT_TEMPLATE_QUERY_PARAM,
-  EVENT_TEMPLATE_SHARING_PARAM,
-  EVENT_TEMPLATE_STATUS_PARAM,
-  eventTemplateFilterParsers,
-} from "../utils/eventTemplateFilterParams";
+import { eventTemplateListFilters } from "../utils/eventTemplateListFilters";
 import { EventTemplatesTableClient } from "./EventTemplatesTableClient";
-
-const loadSearchParams = createLoader(eventTemplateFilterParsers);
 
 const EMPTY_MESSAGE_BY_STATUS: Record<EventTemplateStatus, string> = {
   [EventTemplateStatus.Active]: "Es gibt noch keine Event-Vorlage.",
@@ -25,16 +17,22 @@ interface Props {
 }
 
 export const EventTemplatesTable = async ({ searchParams }: Props) => {
-  const searchParameters = await loadSearchParams(searchParams);
-  const status = searchParameters[EVENT_TEMPLATE_STATUS_PARAM];
-  const sharing = searchParameters[EVENT_TEMPLATE_SHARING_PARAM];
-  const ownerId = searchParameters[EVENT_TEMPLATE_OWNER_PARAM];
-  const query = searchParameters[EVENT_TEMPLATE_QUERY_PARAM];
+  const {
+    status,
+    sharing,
+    owner,
+    q: query,
+  } = await eventTemplateListFilters.load(searchParams);
 
   const authentication = await requireAuthenticationPage();
   const [viewer, entries, canCreate] = await Promise.all([
     getEventTemplateViewer(),
-    getEventTemplates({ status, sharing, ownerId, query }),
+    getEventTemplates({
+      status,
+      sharing,
+      ownerId: owner || null,
+      query,
+    }),
     authentication.authorize("event", "create"),
   ]);
 

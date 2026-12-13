@@ -1,26 +1,15 @@
 import { RadioFilter } from "@/modules/common/components/layouts/SidebarLayout/Filters/RadioFilter";
 import { TextSearchFilter } from "@/modules/common/components/layouts/SidebarLayout/Filters/TextSearchFilter";
-import { FlowStatus } from "@sam-monorepo/application";
-import { FLOW_QUERY_PARAM, FLOW_STATUS_PARAM } from "../utils/flowFilterParams";
+import { flowListFilters } from "../utils/flowListFilters";
 
 export const FlowsFilters = () => {
+  const { fields } = flowListFilters;
+
   return (
     <>
-      <TextSearchFilter
-        name={FLOW_QUERY_PARAM}
-        label="Name oder Slug"
-        placeholder="Suche..."
-      />
+      <TextSearchFilter filter={fields.q} />
 
-      <RadioFilter
-        name={FLOW_STATUS_PARAM}
-        label="Status"
-        items={[
-          { value: FlowStatus.Active, label: "Aktiv", default: true },
-          { value: FlowStatus.Deleted, label: "Gelöscht" },
-          { value: FlowStatus.All, label: "Alle" },
-        ]}
-      />
+      <RadioFilter filter={fields.status} />
     </>
   );
 };
