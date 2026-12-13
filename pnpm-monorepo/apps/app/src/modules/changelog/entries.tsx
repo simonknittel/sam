@@ -69,6 +69,34 @@ import { FaCopy } from "react-icons/fa";
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    key: "2026-12-13-event-vorlagen-favoriten",
+    date: "2026-12-13",
+    title: "Event-Vorlagen als Favoriten",
+    tags: ["Neu", "Events"],
+    isTracked: true,
+    body: () => (
+      <>
+        <p>
+          Unter{" "}
+          <Link
+            href="/app/events/templates"
+            className="text-interaction-500 hover:underline focus-visible:underline active:text-interaction-300"
+          >
+            Events › Vorlagen
+          </Link>{" "}
+          kannst du Vorlagen jetzt mit dem Stern als Favorit speichern, direkt
+          in der Liste oder oben auf der Seite einer Vorlage.
+        </p>
+
+        <p>
+          Deine Favoriten stehen in der Liste ganz oben. Wenn du ein neues Event
+          erstellst, findest du sie auch bei der Auswahl der Vorlage zuerst.
+        </p>
+      </>
+    ),
+  },
+
+  {
     key: "2026-12-13-manager-fuer-event-vorlagen",
     date: "2026-12-13",
     title: "Manager für Event-Vorlagen",
