@@ -13,6 +13,11 @@ interface Props {
    * citizens of the tier stay as they are.
    */
   readonly canPick: boolean;
+  /**
+   * The own owner of the page has full access and keeps no own grant (see
+   * `removeOwnerGrants()`), thus the picker does not offer the owner
+   */
+  readonly ownerId: string | null;
 }
 
 /** The citizens of a tier of the wiki permission dialog */
@@ -21,6 +26,7 @@ export const WikiPageCitizenGrantsField = ({
   label,
   defaultValue,
   canPick,
+  ownerId,
 }: Props) => {
   if (canPick)
     return (
@@ -29,6 +35,7 @@ export const WikiPageCitizenGrantsField = ({
         label={label}
         multiple
         defaultValue={[...defaultValue]}
+        excludedCitizenIds={ownerId ? [ownerId] : []}
         className="mt-3"
       />
     );

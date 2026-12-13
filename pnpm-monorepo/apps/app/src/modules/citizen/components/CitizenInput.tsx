@@ -38,6 +38,11 @@ interface BaseProps {
   /** Also narrows the role shortcuts. Omit to offer every citizen. */
   readonly selectableCitizenIds?: readonly Citizen["id"][];
   /**
+   * The input does not offer these citizens and leaves them out of the
+   * selection, also when they change after the first render
+   */
+  readonly excludedCitizenIds?: readonly Citizen["id"][];
+  /**
    * The visible label and the accessible name of the input. Give it when a
    * form has more than one citizen input.
    */
@@ -47,6 +52,7 @@ interface BaseProps {
 interface SingleProps extends BaseProps {
   readonly multiple?: false;
   readonly defaultValue?: Citizen["id"];
+  readonly onChange?: (citizenId: Citizen["id"] | null) => void;
 }
 
 interface MultipleProps extends BaseProps {
@@ -64,7 +70,9 @@ export const CitizenInput = ({
   defaultValue,
   autoFocus,
   selectableCitizenIds,
+  excludedCitizenIds = [],
   label,
+  ...props
 }: Props) => {
   const [query, setQuery] = useState("");
   const inputId = useId();
@@ -85,9 +93,13 @@ export const CitizenInput = ({
   const selectableIds = selectableCitizenIds
     ? new Set(selectableCitizenIds)
     : null;
-  const selectableCitizens = selectableIds
-    ? dataAllCitizens.filter((citizen) => selectableIds.has(citizen.id))
-    : dataAllCitizens;
+  const excludedIds = new Set(excludedCitizenIds);
+  const isSelectable = (citizenId: Citizen["id"]) =>
+    (!selectableIds || selectableIds.has(citizenId)) &&
+    !excludedIds.has(citizenId);
+  const selectableCitizens = dataAllCitizens.filter((citizen) =>
+    isSelectable(citizen.id),
+  );
 
   const fuse = new Fuse(selectableCitizens, {
     keys: ["handle"],
@@ -125,7 +137,7 @@ export const CitizenInput = ({
                   .filter(Boolean) as CitizenOption[])
               : undefined
           }
-          selectableIds={selectableIds}
+          isSelectable={isSelectable}
           autoFocus={autoFocus}
           inputLabel={inputLabel}
         />
@@ -135,6 +147,7 @@ export const CitizenInput = ({
           setQuery={setQuery}
           filterResult={filteredCitizens}
           disabled={disabled}
+          onChange={"onChange" in props ? props.onChange : undefined}
           defaultValue={
             defaultValue
               ? selectableCitizens.find(
@@ -181,6 +194,7 @@ type SingleComponentProps = Readonly<{
   defaultValue?: CitizenOption;
   disabled?: boolean;
   autoFocus?: boolean;
+  onChange?: (citizenId: Citizen["id"] | null) => void;
 }>;
 
 const Single = ({
@@ -191,6 +205,7 @@ const Single = ({
   defaultValue,
   disabled,
   autoFocus,
+  onChange,
 }: SingleComponentProps) => {
   const [selectedCitizen, setSelectedCitizen] = useState<CitizenOption | null>(
     defaultValue || null,
@@ -202,6 +217,7 @@ const Single = ({
         value={selectedCitizen}
         onChange={(citizen) => {
           setSelectedCitizen(citizen);
+          onChange?.(citizen?.id ?? null);
         }}
         onClose={() => setQuery("")}
       >
@@ -244,7 +260,7 @@ type MultipleComponentProps = Readonly<{
   setQuery: (query: string) => void;
   filterResult: FuseResult<CitizenOption>[];
   defaultValue?: CitizenOption[];
-  selectableIds: ReadonlySet<Citizen["id"]> | null;
+  isSelectable: (citizenId: Citizen["id"]) => boolean;
   autoFocus?: boolean;
 }>;
 
@@ -255,14 +271,18 @@ const Multiple = ({
   setQuery,
   filterResult,
   defaultValue,
-  selectableIds,
+  isSelectable,
   autoFocus,
 }: MultipleComponentProps) => {
   const { isPending, data: dataCitizensGroupedByVisibleRoles } =
     api.citizens.getCitizensGroupedByVisibleRoles.useQuery(undefined);
 
-  const [selectedCitizens, setSelectedCitizens] = useState<CitizenOption[]>(
+  const [chosenCitizens, setChosenCitizens] = useState<CitizenOption[]>(
     defaultValue || [],
+  );
+  /** `excludedCitizenIds` can change after the citizens were chosen */
+  const selectedCitizens = chosenCitizens.filter((citizen) =>
+    isSelectable(citizen.id),
   );
 
   const [isRolePickerOpen, setIsRolePickerOpen] = useState(false);
@@ -275,11 +295,10 @@ const Multiple = ({
       roleGroups.find((group) => group.roleId === roleId)?.citizenIds,
     );
 
-    setSelectedCitizens(
+    setChosenCitizens(
       citizens.filter(
         (citizen) =>
-          citizenIdsOfRole.has(citizen.id) &&
-          (!selectableIds || selectableIds.has(citizen.id)),
+          citizenIdsOfRole.has(citizen.id) && isSelectable(citizen.id),
       ),
     );
     setIsRolePickerOpen(false);
@@ -292,7 +311,7 @@ const Multiple = ({
           multiple
           value={selectedCitizens}
           onChange={(citizens) => {
-            setSelectedCitizens(citizens);
+            setChosenCitizens(citizens);
             setQuery("");
           }}
           onClose={() => setQuery("")}
@@ -358,7 +377,7 @@ const Multiple = ({
               <button
                 type="button"
                 onClick={() =>
-                  setSelectedCitizens((prev) =>
+                  setChosenCitizens((prev) =>
                     prev.filter((c) => c.id !== citizen.id),
                   )
                 }

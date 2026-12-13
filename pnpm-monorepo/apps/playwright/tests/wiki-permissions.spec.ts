@@ -614,7 +614,7 @@ test("the role picker of a child page offers the read roles of the parent, and a
   ).toBe(WikiPageVisibility.RESTRICTED);
 });
 
-test("the owner gives a citizen without a role Edit on a restricted page, and the citizen can edit it", async ({
+test("the owner gives a citizen without a role Edit on a restricted page, and the citizen can edit it, the pickers do not offer the owner", async ({
   page,
   prisma,
   signIn,
@@ -624,7 +624,7 @@ test("the owner gives a citizen without a role Edit on a restricted page, and th
     handle: "seitenbesitzer",
     permissionStrings: ["citizen;read"],
   });
-  const editor = await createCitizen(prisma, { handle: "redakteurin" });
+  const editor = await createCitizen(prisma, { handle: "seitenredakteurin" });
   const wikiPage = await createWikiPage(prisma, {
     title: "Einsatzjournal",
     visibility: WikiPageVisibility.RESTRICTED,
@@ -637,13 +637,19 @@ test("the owner gives a citizen without a role Edit on a restricted page, and th
   await page.goto(href);
   const permissionsDialog = modal(page, "Berechtigungen");
   await clickUntilVisible(permissionsButton(page), permissionsDialog);
-  await pickFromSearch(
-    page,
-    sectionByHeading(page, "Bearbeiten").getByRole("combobox", {
-      name: "Citizens",
-    }),
-    "redakteurin",
+  const editCitizens = sectionByHeading(page, "Bearbeiten").getByRole(
+    "combobox",
+    { name: "Citizens" },
   );
+  await expect(editCitizens).toBeVisible();
+  await editCitizens.fill("seiten");
+  await expect(
+    page.getByRole("option", { name: "seitenredakteurin" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("option", { name: "seitenbesitzer" }),
+  ).toHaveCount(0);
+  await pickFromSearch(page, editCitizens, "seitenredakteurin");
   await permissionsDialog.getByRole("button", { name: "Speichern" }).click();
   await expect(page.getByText(SAVED_TEXT)).toBeVisible();
   await expect

@@ -140,6 +140,13 @@ export const WikiPagePermissionsProvider = ({
   const [ownerMode, setOwnerMode] = useState<WikiPageOwnerMode>(
     page.ownerId ? WikiPageOwnerMode.Explicit : WikiPageOwnerMode.Inherit,
   );
+  const [newOwnerId, setNewOwnerId] = useState(page.ownerId);
+  /** The own owner after the save. An inherited owner keeps the grants. */
+  const ownOwnerId = !canTransferOwner
+    ? page.ownerId
+    : isRoot || ownerMode === WikiPageOwnerMode.Explicit
+      ? newOwnerId
+      : null;
 
   const { formAction } = useAction(updateWikiPagePermissions, {
     onSuccess: () => setIsOpen(false),
@@ -212,7 +219,8 @@ export const WikiPagePermissionsProvider = ({
               {(isRoot || ownerMode === WikiPageOwnerMode.Explicit) && (
                 <CitizenInput
                   name="newOwnerId"
-                  defaultValue={page.ownerId ?? undefined}
+                  defaultValue={newOwnerId ?? undefined}
+                  onChange={setNewOwnerId}
                 />
               )}
 
@@ -247,6 +255,7 @@ export const WikiPagePermissionsProvider = ({
             label="Citizens als Manager"
             defaultValue={adminCitizenIds}
             canPick={canPickCitizens}
+            ownerId={ownOwnerId}
           />
 
           {hasDescendants && (
@@ -313,6 +322,7 @@ export const WikiPagePermissionsProvider = ({
                 label="Citizens, die lesen dürfen"
                 defaultValue={readCitizenIds}
                 canPick={canPickCitizens}
+                ownerId={ownOwnerId}
               />
             </>
           )}
@@ -373,6 +383,7 @@ export const WikiPagePermissionsProvider = ({
                 label="Citizens, die bearbeiten dürfen"
                 defaultValue={editCitizenIds}
                 canPick={canPickCitizens}
+                ownerId={ownOwnerId}
               />
             </>
           )}

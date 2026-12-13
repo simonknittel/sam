@@ -188,7 +188,7 @@ The notification rules:
 
 - The owner has no own citizen grant on the item:
   - The transfer and the Discord sync delete all citizen grants of the new owner (`deleteOwnerGrants()`).
-  - The permission dialog of a wiki page leaves out the citizen grants of the own owner of the page (`removeOwnerGrants()`). An inherited owner keeps the grants: the dialog of the page shows them.
+  - The permission dialog of a wiki page leaves out the citizen grants of the own owner of the page (`removeOwnerGrants()`), and its citizen pickers do not offer this owner. An inherited owner keeps the grants: the dialog of the page shows them.
   - An add of managers skips the owner, also in the form of a new task.
 - The visibility field and the managers field of an event are separate levels. The removal of a manager removes only its Manage grant. The citizen keeps nothing, and the role keeps only its View grant from the visibility field.
 - A cascade of the wiki dialog ("Auch auf Unterseiten anwenden", "Zusätzliche Manager der Unterseiten entfernen") lowers the grants of its tier on all descendants. A grant below View goes.
