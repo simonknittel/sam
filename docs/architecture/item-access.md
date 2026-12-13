@@ -7,8 +7,11 @@ Item access is one model for who can view, edit and manage the single items of s
 ### Owner
 
 - The owner is a grant with the level Owner. An item has at most one owner, and only a citizen can be the owner.
-- Only the creation of the item and a transfer of the owner set the owner. A change of the grants or of the managers keeps it.
-- An item without an owner gives access only through its grants and the override permission. When the citizen of the owner is deleted, the item has no owner.
+- The creation of the item and a transfer of the owner set the owner. A change of the grants or of the managers keeps it. Two system cases also set the owner:
+  - A wiki page without an own owner that moves to the top level gets the citizen who moves it as its owner.
+  - The Discord sync makes the creator of a Discord event its owner when the citizen of the creator appears in SAM and the event has no owner.
+- An item without an owner gives access only through its grants and the override permission.
+- A deleted citizen stays the owner of its items, but no login acts as this citizen. The holders of the override permission can transfer the owner. Only the removal of the citizen from the database removes its owner grants. Then its items have no owner.
 
 ### Grants
 
