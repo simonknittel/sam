@@ -1,13 +1,11 @@
 "use client";
 
 import type { ActionResponse } from "@/modules/actions/utils/createAction";
-import { useAction } from "@/modules/actions/utils/useAction";
 import { CitizenInput } from "@/modules/citizen/components/CitizenInput";
-import { useState, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import { FaExchangeAlt } from "react-icons/fa";
 import { Button2, Button2Variant } from "./Button2";
-import Modal from "./Modal";
-import { SubmitButton } from "./SubmitButton";
+import { DialogForm } from "./DialogForm";
 
 interface Props {
   readonly className?: string;
@@ -25,9 +23,10 @@ interface Props {
 }
 
 /**
- * The transfer of the owner of an event template, an event or a task. A plain
- * modal rather than a confirm dialog: the citizen picker opens its option list
- * in a portal, which an alert dialog's overlay would swallow the clicks of.
+ * The transfer of the owner of an event template, an event or a task. A
+ * dialog form rather than a confirm dialog: the citizen picker opens its
+ * option list in a portal, which an alert dialog's overlay would swallow the
+ * clicks of.
  */
 export const TransferOwnership = ({
   className,
@@ -39,72 +38,30 @@ export const TransferOwnership = ({
   showsButtonLabel = true,
   heading,
   description,
-}: Props) => {
-  const [isOpen, setIsOpen] = useState(false);
-
-  return (
-    <>
+}: Props) => (
+  <DialogForm
+    trigger={
       <Button2
         type="button"
         variant={buttonVariant}
         className={className}
-        onClick={() => setIsOpen(true)}
         tooltip={showsButtonLabel ? undefined : buttonLabel}
       >
         <FaExchangeAlt />
         {showsButtonLabel && buttonLabel}
       </Button2>
+    }
+    heading={heading}
+    action={action}
+    hiddenFields={[{ name: "itemId", value: itemId }]}
+    submitLabel="Übertragen"
+    submitIcon={<FaExchangeAlt />}
+  >
+    <div className="mb-4 text-sm text-neutral-400">{description}</div>
 
-      {isOpen && (
-        <Modal
-          isOpen={true}
-          onRequestClose={() => setIsOpen(false)}
-          className="w-120"
-          heading={<h2>{heading}</h2>}
-        >
-          <TransferForm
-            action={action}
-            itemId={itemId}
-            currentOwnerId={currentOwnerId}
-            description={description}
-            onSuccess={() => setIsOpen(false)}
-          />
-        </Modal>
-      )}
-    </>
-  );
-};
-
-interface FormProps extends Pick<
-  Props,
-  "action" | "itemId" | "currentOwnerId" | "description"
-> {
-  readonly onSuccess: () => void;
-}
-
-const TransferForm = ({
-  action,
-  itemId,
-  currentOwnerId,
-  description,
-  onSuccess,
-}: FormProps) => {
-  const { formAction } = useAction(action, { onSuccess });
-
-  return (
-    <form action={formAction}>
-      <input type="hidden" name="itemId" value={itemId} />
-
-      <div className="mb-4 text-sm text-neutral-400">{description}</div>
-
-      <CitizenInput
-        name="newOwnerId"
-        defaultValue={currentOwnerId ?? undefined}
-      />
-
-      <div className="mt-8 flex justify-end">
-        <SubmitButton icon={<FaExchangeAlt />}>Übertragen</SubmitButton>
-      </div>
-    </form>
-  );
-};
+    <CitizenInput
+      name="newOwnerId"
+      defaultValue={currentOwnerId ?? undefined}
+    />
+  </DialogForm>
+);

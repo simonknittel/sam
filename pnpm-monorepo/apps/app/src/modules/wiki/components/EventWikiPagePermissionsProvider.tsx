@@ -1,6 +1,5 @@
 "use client";
 
-import { useAction } from "@/modules/actions/utils/useAction";
 import Note from "@/modules/common/components/Note";
 import { RadioGroup } from "@/modules/common/components/form/RadioGroup";
 import { WikiPageUploadability } from "@sam-monorepo/database/browser";
@@ -34,8 +33,7 @@ interface FlatPosition {
   readonly parentPositionId: string | null;
 }
 
-interface Props {
-  readonly children: ReactNode;
+interface FieldsProps {
   readonly pageId: string;
   readonly isRootPage: boolean;
   /**
@@ -63,6 +61,10 @@ interface Props {
   readonly accessGroups: readonly WikiPageAccessGroup[];
 }
 
+interface Props extends FieldsProps {
+  readonly children: ReactNode;
+}
+
 const MANAGERS_ONLY_LABEL = "Nur die Manager des Events.";
 
 const MANAGERS_ONLY: BriefingAudience = {
@@ -80,7 +82,27 @@ const MANAGERS_ONLY: BriefingAudience = {
  */
 export const EventWikiPagePermissionsProvider = ({
   children,
-  pageId,
+  ...fieldsProps
+}: Props) => (
+  <WikiPagePermissionsOpenerProvider
+    renderDialog={(trigger) => (
+      <WikiPagePermissionsDialog
+        trigger={trigger}
+        action={updateEventWikiPagePermissions}
+        pageId={fieldsProps.pageId}
+        accessGroups={fieldsProps.accessGroups}
+        emptyLabel={MANAGERS_ONLY_LABEL}
+      >
+        <EventWikiPagePermissionsFields {...fieldsProps} />
+      </WikiPagePermissionsDialog>
+    )}
+  >
+    {children}
+  </WikiPagePermissionsOpenerProvider>
+);
+
+/** Mounts at each open of the dialog, thus each open starts with the saved settings */
+const EventWikiPagePermissionsFields = ({
   isRootPage,
   participationEnabled,
   viewAudience: initialViewAudience,
@@ -92,10 +114,7 @@ export const EventWikiPagePermissionsProvider = ({
   inheritedFrom,
   parentViewAudience,
   parentEditAudience,
-  accessGroups,
-}: Props) => {
-  const [isOpen, setIsOpen] = useState(false);
-  const openPermissions = () => setIsOpen(true);
+}: FieldsProps) => {
   /**
    * A stored audience that the dialog does not offer shows as its effective
    * meaning: the managers. The root page has nothing to inherit from: its
@@ -132,10 +151,6 @@ export const EventWikiPagePermissionsProvider = ({
     useState<WikiPageUploadability>(
       initialUploadability(initialAttachmentUploadability),
     );
-  const { formAction } = useAction(updateEventWikiPagePermissions, {
-    onSuccess: () => setIsOpen(false),
-  });
-
   const effectiveView = (
     kind: BriefingAudienceKind,
     positionId: string,
@@ -179,98 +194,87 @@ export const EventWikiPagePermissionsProvider = ({
   };
 
   return (
-    <WikiPagePermissionsOpenerProvider onOpen={openPermissions}>
-      {children}
+    <>
+      <WikiPagePermissionsSection heading="Manager">
+        <p className="text-sm text-neutral-400">
+          Der Event-Organisator, die Event-Manager und Rollen mit der
+          &quot;Events verwalten&quot;-Berechtigung haben immer vollen Zugriff
+          auf alle Seiten dieses Briefings.
+        </p>
+      </WikiPagePermissionsSection>
 
-      <WikiPagePermissionsDialog
-        isOpen={isOpen}
-        onRequestClose={() => setIsOpen(false)}
-        formAction={formAction}
-        pageId={pageId}
-        accessGroups={accessGroups}
-        emptyLabel={MANAGERS_ONLY_LABEL}
+      <AudienceSection
+        legend="Lesen"
+        name="viewAudience"
+        audience={viewKind}
+        onAudienceChange={(next) => handleViewChange(next, viewPositionId)}
+        inheritedFrom={inheritedFrom.read}
+        positionHint={
+          positionOptions.length > 0
+            ? "Alle, die einer Position innerhalb der gewählten Aufstellungs-Gruppe zugewiesen sind."
+            : "Das Event hat noch keine passende Aufstellungs-Gruppe."
+        }
+        isOptionAllowed={isAudienceOffered}
+        positionSelect={{
+          name: "viewPositionId",
+          value: viewPositionId,
+          onChange: (next) => handleViewChange(viewKind, next),
+          options: positionOptions,
+        }}
       >
-        <WikiPagePermissionsSection heading="Manager">
+        {isRootPage && (
           <p className="text-sm text-neutral-400">
-            Der Event-Organisator, die Event-Manager und Rollen mit der
-            &quot;Events verwalten&quot;-Berechtigung haben immer vollen Zugriff
-            auf alle Seiten dieses Briefings.
+            Wer die Startseite lesen darf, sieht den Briefing-Tab des Events.
           </p>
-        </WikiPagePermissionsSection>
+        )}
 
-        <AudienceSection
-          legend="Lesen"
-          name="viewAudience"
-          audience={viewKind}
-          onAudienceChange={(next) => handleViewChange(next, viewPositionId)}
-          inheritedFrom={inheritedFrom.read}
-          positionHint={
-            positionOptions.length > 0
-              ? "Alle, die einer Position innerhalb der gewählten Aufstellungs-Gruppe zugewiesen sind."
-              : "Das Event hat noch keine passende Aufstellungs-Gruppe."
-          }
-          isOptionAllowed={isAudienceOffered}
-          positionSelect={{
-            name: "viewPositionId",
-            value: viewPositionId,
-            onChange: (next) => handleViewChange(viewKind, next),
-            options: positionOptions,
-          }}
-        >
-          {isRootPage && (
-            <p className="text-sm text-neutral-400">
-              Wer die Startseite lesen darf, sieht den Briefing-Tab des Events.
-            </p>
-          )}
+        {!participationEnabled && (
+          <Note
+            type="info"
+            message="Die Teilnahme an diesem Event ist abgeschaltet. Deshalb stehen „Aufstellung“ und „Teilnehmer“ nicht zur Auswahl, und Seiten, die nur für sie freigegeben sind, können nur die Manager lesen."
+          />
+        )}
+      </AudienceSection>
 
-          {!participationEnabled && (
-            <Note
-              type="info"
-              message="Die Teilnahme an diesem Event ist abgeschaltet. Deshalb stehen „Aufstellung“ und „Teilnehmer“ nicht zur Auswahl, und Seiten, die nur für sie freigegeben sind, können nur die Manager lesen."
-            />
-          )}
-        </AudienceSection>
+      <AudienceSection
+        legend="Bearbeiten"
+        name="editAudience"
+        audience={editKind}
+        onAudienceChange={setEditKind}
+        inheritedFrom={inheritedFrom.edit}
+        positionHint="Alle aus der für Lesen gewählten Aufstellungs-Gruppe."
+        isOptionAllowed={(kind) =>
+          isAudienceOffered(kind) &&
+          isEditChoiceAllowed(kind, currentEffectiveView)
+        }
+      />
 
-        <AudienceSection
-          legend="Bearbeiten"
-          name="editAudience"
-          audience={editKind}
-          onAudienceChange={setEditKind}
-          inheritedFrom={inheritedFrom.edit}
-          positionHint="Alle aus der für Lesen gewählten Aufstellungs-Gruppe."
-          isOptionAllowed={(kind) =>
-            isAudienceOffered(kind) &&
-            isEditChoiceAllowed(kind, currentEffectiveView)
-          }
+      <WikiPagePermissionsSection heading="Hochladen">
+        <p className="text-sm text-neutral-400">
+          Wer darf beim Bearbeiten Bilder bzw. Dateianhänge hochladen?
+        </p>
+
+        <h4 className="font-bold">Bilder</h4>
+        <UploadabilityRadioGroup
+          name="imageUploadability"
+          label="Bilder hochladen"
+          value={imageUploadability}
+          onChange={setImageUploadability}
+          allowInherit={!isRootPage}
+          inheritedFrom={inheritedFrom.imageUploadability}
         />
 
-        <WikiPagePermissionsSection heading="Hochladen">
-          <p className="text-sm text-neutral-400">
-            Wer darf beim Bearbeiten Bilder bzw. Dateianhänge hochladen?
-          </p>
-
-          <h4 className="font-bold">Bilder</h4>
-          <UploadabilityRadioGroup
-            name="imageUploadability"
-            label="Bilder hochladen"
-            value={imageUploadability}
-            onChange={setImageUploadability}
-            allowInherit={!isRootPage}
-            inheritedFrom={inheritedFrom.imageUploadability}
-          />
-
-          <h4 className="mt-3 font-bold">Dateianhänge</h4>
-          <UploadabilityRadioGroup
-            name="attachmentUploadability"
-            label="Dateianhänge hochladen"
-            value={attachmentUploadability}
-            onChange={setAttachmentUploadability}
-            allowInherit={!isRootPage}
-            inheritedFrom={inheritedFrom.attachmentUploadability}
-          />
-        </WikiPagePermissionsSection>
-      </WikiPagePermissionsDialog>
-    </WikiPagePermissionsOpenerProvider>
+        <h4 className="mt-3 font-bold">Dateianhänge</h4>
+        <UploadabilityRadioGroup
+          name="attachmentUploadability"
+          label="Dateianhänge hochladen"
+          value={attachmentUploadability}
+          onChange={setAttachmentUploadability}
+          allowInherit={!isRootPage}
+          inheritedFrom={inheritedFrom.attachmentUploadability}
+        />
+      </WikiPagePermissionsSection>
+    </>
   );
 };
 

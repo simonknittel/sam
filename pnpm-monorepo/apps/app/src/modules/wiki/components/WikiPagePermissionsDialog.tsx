@@ -1,20 +1,22 @@
 "use client";
 
+import type { ActionResponse } from "@/modules/actions/utils/createAction";
 import {
   Collapsible,
   CollapsibleVariant,
 } from "@/modules/common/components/Collapsible";
-import Modal, { ModalFooter } from "@/modules/common/components/Modal";
-import { SubmitButton } from "@/modules/common/components/SubmitButton";
-import type { ReactNode } from "react";
-import { FaSave } from "react-icons/fa";
+import {
+  DialogForm,
+  DialogFormWidth,
+} from "@/modules/common/components/DialogForm";
+import type { ReactElement, ReactNode } from "react";
 import type { WikiPageAccessGroup } from "../utils/resolveWikiPageEffectivePermissions";
 import { WikiPageAccessTable } from "./WikiPageAccessTable";
 
 interface Props {
-  readonly isOpen: boolean;
-  readonly onRequestClose: () => void;
-  readonly formAction: (formData: FormData) => void;
+  readonly trigger: ReactElement;
+  /** Gets the field `id` with the id of the page */
+  readonly action: (formData: FormData) => Promise<ActionResponse>;
   readonly pageId: string;
   readonly accessGroups: readonly WikiPageAccessGroup[];
   readonly emptyLabel: string;
@@ -27,37 +29,29 @@ interface Props {
  * briefings, so that both keep the same layout
  */
 export const WikiPagePermissionsDialog = ({
-  isOpen,
-  onRequestClose,
-  formAction,
+  trigger,
+  action,
   pageId,
   accessGroups,
   emptyLabel,
   children,
 }: Props) => (
-  <Modal
-    isOpen={isOpen}
-    onRequestClose={onRequestClose}
-    className="w-160"
-    heading={<h2>Berechtigungen</h2>}
+  <DialogForm
+    trigger={trigger}
+    heading="Berechtigungen"
+    width={DialogFormWidth.Wide}
+    action={action}
+    hiddenFields={[{ name: "id", value: pageId }]}
   >
-    <form action={formAction}>
-      <input type="hidden" name="id" value={pageId} />
+    <Collapsible
+      variant={CollapsibleVariant.Section}
+      heading="Wer hat Zugriff?"
+    >
+      <WikiPageAccessTable groups={accessGroups} emptyLabel={emptyLabel} />
+    </Collapsible>
 
-      <Collapsible
-        variant={CollapsibleVariant.Section}
-        heading="Wer hat Zugriff?"
-      >
-        <WikiPageAccessTable groups={accessGroups} emptyLabel={emptyLabel} />
-      </Collapsible>
-
-      {children}
-
-      <ModalFooter>
-        <SubmitButton icon={<FaSave />}>Speichern</SubmitButton>
-      </ModalFooter>
-    </form>
-  </Modal>
+    {children}
+  </DialogForm>
 );
 
 interface SectionProps {

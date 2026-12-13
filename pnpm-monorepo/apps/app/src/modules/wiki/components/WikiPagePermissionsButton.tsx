@@ -2,20 +2,19 @@
 
 import { Button2, Button2Variant } from "@/modules/common/components/Button2";
 import { FaLock } from "react-icons/fa";
-import { useWikiPagePermissionsOpener } from "./WikiPagePermissionsOpener";
+import { useWikiPagePermissionsDialog } from "./WikiPagePermissionsOpener";
 
 export const WikiPagePermissionsButton = () => {
-  const openPermissions = useWikiPagePermissionsOpener();
-  if (!openPermissions) return null;
+  const renderDialog = useWikiPagePermissionsDialog();
+  if (!renderDialog) return null;
 
-  return (
+  return renderDialog(
     <Button2
       type="button"
-      onClick={openPermissions}
       variant={Button2Variant.IconOnly}
       tooltip="Berechtigungen"
     >
       <FaLock />
-    </Button2>
+    </Button2>,
   );
 };
