@@ -1,4 +1,5 @@
 import {
+  AccessGrantLevel,
   EventActivityType,
   EventSource,
   EventVisibility,
@@ -845,7 +846,9 @@ test.describe("the event write tools of the MCP server", () => {
     expect(
       await prisma.event.findUniqueOrThrow({
         where: { id: event.id },
-        include: { accessGrants: true },
+        include: {
+          accessGrants: { where: { level: { not: AccessGrantLevel.owner } } },
+        },
       }),
     ).toMatchObject({
       name: "Geschlossene Runde",
