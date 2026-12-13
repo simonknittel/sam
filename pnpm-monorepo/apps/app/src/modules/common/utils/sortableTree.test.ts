@@ -116,8 +116,10 @@ describe("getPointerTreeDropSlot", () => {
     expect(slotAt(100, 98)).toEqual({ parentId: null, index: 2 });
   });
 
-  test("the bottom half of a row with visible children puts the node before its first child", () => {
-    expect(slotAt(100, 15)).toEqual({ parentId: "A", index: 0 });
+  test("a row with visible children puts the node into it everywhere below its top edge", () => {
+    expect(slotAt(100, 4)).toEqual({ parentId: null, index: 0 });
+    expect(slotAt(100, 7)).toEqual({ parentId: "A", index: 0 });
+    expect(slotAt(100, 19)).toEqual({ parentId: "A", index: 0 });
   });
 
   test("below the last row of a block the indentation of the pointer chooses the level", () => {
@@ -152,7 +154,15 @@ describe("getPointerTreeDropSlot", () => {
   });
 });
 
-test("toTreeDropTarget shows a place inside a collapsed or empty parent, else before the following sibling or after the last sibling", () => {
+test("toTreeDropTarget shows the first place and each place of a collapsed parent inside the parent, else before the following sibling or after the last sibling", () => {
+  expect(toTreeDropTarget(model, "C", { parentId: "A", index: 0 })).toEqual({
+    id: "A",
+    position: TreeDropPosition.Inside,
+  });
+  expect(toTreeDropTarget(model, "C", { parentId: "A", index: 1 })).toEqual({
+    id: "A2",
+    position: TreeDropPosition.Before,
+  });
   expect(toTreeDropTarget(model, "C", { parentId: null, index: 1 })).toEqual({
     id: "B",
     position: TreeDropPosition.Before,

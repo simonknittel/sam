@@ -25,11 +25,20 @@ export enum TreeMoveKey {
 /** The share of the height of a row from its edge, inside the edge zone */
 const EDGE_OFFSET = 0.1;
 
+/**
+ * A person rarely hits the center of a row. This share is in the upper part
+ * of the zone "inside", thus the whole zone must work.
+ */
+const INSIDE_OFFSET = 0.35;
+
 const ZONE_OFFSETS: Readonly<Record<TreeDropZone, number>> = {
   [TreeDropZone.Before]: EDGE_OFFSET,
-  [TreeDropZone.Inside]: 0.5,
+  [TreeDropZone.Inside]: INSIDE_OFFSET,
   [TreeDropZone.After]: 1 - EDGE_OFFSET,
 };
+
+/** Small steps, like the hand of a person, go over the rows on the way */
+const PIXELS_PER_STEP = 5;
 
 /**
  * Drags the node of the handle onto a zone of the target row. The rows do not
@@ -51,11 +60,15 @@ export const dragInTreeByMouse = async (
   await page.mouse.move(startX + ACTIVATION_MOVE, startY, { steps: 5 });
   await expectDragging(handle);
 
-  await page.mouse.move(
-    targetBox.x + targetBox.width / 2,
-    targetBox.y + targetBox.height * ZONE_OFFSETS[zone],
-    { steps: 10 },
+  const targetX = targetBox.x + targetBox.width / 2;
+  const targetY = targetBox.y + targetBox.height * ZONE_OFFSETS[zone];
+  const distance = Math.hypot(
+    targetX - startX - ACTIVATION_MOVE,
+    targetY - startY,
   );
+  await page.mouse.move(targetX, targetY, {
+    steps: Math.max(1, Math.ceil(distance / PIXELS_PER_STEP)),
+  });
   await page.mouse.up();
   await expectDropped(handle);
 };

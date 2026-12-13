@@ -253,7 +253,7 @@ const lineupOf = async (prisma: PrismaClient, eventId: string) => {
 const positionHandle = (page: Page, name: string) =>
   page.getByRole("button", { name: `"${name}" verschieben` });
 
-test("a manager reorders the positions and puts one into a group with the mouse", async ({
+test("a manager reorders the positions and puts them into a position with and without children with the mouse", async ({
   page,
   prisma,
   signIn,
@@ -273,6 +273,9 @@ test("a manager reorders the positions and puts one into a group with the mouse"
   const second = await prisma.eventPosition.create({
     data: { eventId: event.id, name: "Zweiter Posten", order: 1 },
   });
+  const third = await prisma.eventPosition.create({
+    data: { eventId: event.id, name: "Dritter Posten", order: 2 },
+  });
 
   await signIn(manager.user);
   await page.goto(`/app/events/${event.id}/lineup`);
@@ -287,7 +290,7 @@ test("a manager reorders the positions and puts one into a group with the mouse"
 
   await expect
     .poll(() => lineupOf(prisma, event.id))
-    .toEqual(["Zweiter Posten", "Erster Posten"]);
+    .toEqual(["Zweiter Posten", "Erster Posten", "Dritter Posten"]);
   /**
    * The rows show the order from the server, without a local copy. Thus the
    * new order shows that the action refreshed the page.
@@ -295,6 +298,7 @@ test("a manager reorders the positions and puts one into a group with the mouse"
   await expect(inlineEditorTrigger(page)).toHaveText([
     "Zweiter Posten",
     "Erster Posten",
+    "Dritter Posten",
   ]);
 
   await dragInTreeByMouse(
@@ -311,6 +315,28 @@ test("a manager reorders the positions and puts one into a group with the mouse"
       }),
     )
     .toEqual({ parentPositionId: second.id });
+  // The handles work again when the page shows the new order
+  await expect(positionHandle(page, "Dritter Posten")).toHaveAttribute(
+    "aria-disabled",
+    "false",
+  );
+
+  // A drop into a position that shows its children makes the first child
+  await dragInTreeByMouse(
+    positionHandle(page, "Dritter Posten"),
+    positionHandle(page, "Zweiter Posten"),
+    TreeDropZone.Inside,
+  );
+
+  await expect
+    .poll(() =>
+      prisma.eventPosition.findMany({
+        where: { parentPositionId: second.id },
+        orderBy: { order: "asc" },
+        select: { id: true },
+      }),
+    )
+    .toEqual([{ id: third.id }, { id: first.id }]);
   await expectAuditEvents(prisma, ["EVENT_LINEUP_ORDER_CHANGED"]);
 });
 
