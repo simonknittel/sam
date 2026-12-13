@@ -273,7 +273,7 @@ test("an edit of a transaction recomputes the balance, and a delete soft deletes
   await clickUntilUrl(
     page,
     page.getByText("Gelöscht", { exact: true }),
-    /showDeleted=deleted/,
+    /status=deleted/,
   );
   await expect(
     page.getByRole("row").filter({ hasText: "Fehlbuchung" }),
