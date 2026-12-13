@@ -234,9 +234,8 @@ export function defineListFilters<Inputs extends ListFilterInputs>(
     ]),
   ) as Record<string, ListFilterField>;
 
-  const parsers: ParserMap = Object.assign(
-    {},
-    ...Object.values(fields).map(getParsers),
+  const parsers: ParserMap = Object.fromEntries(
+    Object.values(fields).flatMap((field) => Object.entries(getParsers(field))),
   );
 
   const loader = cursorPagination

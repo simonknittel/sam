@@ -19,6 +19,11 @@ type ValueByStatus<Value extends string> = Readonly<
   Partial<Record<RecordStatus, Value>>
 > & { readonly [RecordStatus.Active]: Value };
 
+const isStatusList = (
+  statusesOrValues: readonly RecordStatus[] | ValueByStatus<string>,
+): statusesOrValues is readonly RecordStatus[] =>
+  Array.isArray(statusesOrValues);
+
 /**
  * The filter "Status" of a list. The choices have the order of
  * `RecordStatus`, and the active entries are the default. A list gives the
@@ -36,7 +41,7 @@ export function statusFilter<Value extends string>(
 export function statusFilter(
   statusesOrValues: readonly RecordStatus[] | ValueByStatus<string>,
 ) {
-  const valueByStatus: Partial<Record<RecordStatus, string>> = Array.isArray(
+  const valueByStatus: Partial<Record<RecordStatus, string>> = isStatusList(
     statusesOrValues,
   )
     ? Object.fromEntries(statusesOrValues.map((status) => [status, status]))
