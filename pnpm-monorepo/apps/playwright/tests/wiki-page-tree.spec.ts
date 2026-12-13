@@ -6,7 +6,7 @@ import {
   WikiPageVisibility,
 } from "../fixtures/factories";
 import { waitForAppShellHydration } from "../fixtures/interactions";
-import { dragNarration } from "../fixtures/sortable-list";
+import { dragNarration, expectDropped } from "../fixtures/sortable-list";
 import {
   dragInTreeByMouse,
   dropByKeyboard,
@@ -97,4 +97,48 @@ test("a manager reorders the pages of the sidebar tree with the mouse and moves 
     .toEqual(["Kapitel B"]);
   await expect(treeRow(page, "Kapitel B")).toBeVisible();
   await expect(handle).toBeFocused();
+});
+
+test("the keyboard move of a page skips the places inside pages that the user does not manage", async ({
+  page,
+  prisma,
+  signIn,
+}) => {
+  const owner = await createCitizen(prisma, { handle: "kapitel-besitzer" });
+  const otherOwner = await createCitizen(prisma, {
+    handle: "fremde-besitzerin",
+  });
+  const root = await createWikiPage(prisma, {
+    title: "Baumwurzel",
+    visibility: WikiPageVisibility.PUBLIC,
+  });
+  await createWikiPage(prisma, {
+    title: "Kapitel A",
+    parentId: root.id,
+    sortOrder: 0,
+    ownerId: otherOwner.entity.id,
+  });
+  const chapterB = await createWikiPage(prisma, {
+    title: "Kapitel B",
+    parentId: root.id,
+    sortOrder: 1,
+    ownerId: owner.entity.id,
+  });
+
+  await signIn(owner.user);
+  await page.goto(`/app/wiki/${chapterB.id}/${chapterB.slug}`);
+  await waitForAppShellHydration(page);
+
+  /** For a manager of "Kapitel A", one place up is inside "Kapitel A" */
+  const handle = pageHandle(page, "Kapitel B");
+  const narrations = await moveInTreeByKeyboard(handle, [TreeMoveKey.Up]);
+  expect(narrations).toEqual([
+    expect.stringContaining(
+      '"Kapitel B" ist jetzt am Anfang von "Baumwurzel".',
+    ),
+  ]);
+
+  await page.keyboard.press("Escape");
+  await expectDropped(handle);
+  expect(await childrenOf(prisma, root.id)).toEqual(["Kapitel A", "Kapitel B"]);
 });

@@ -224,7 +224,10 @@ test("the icon of a tag is uploaded on the tag page and shows in the tag list", 
   await page.goto(`/app/iam/tags/${tag.id}`);
   await waitForAppShellHydration(page);
 
-  await page.getByLabel("Icon", { exact: true }).setInputFiles(imagePath);
+  await page
+    .getByRole("region", { name: "Icon" })
+    .locator('input[type="file"]')
+    .setInputFiles(imagePath);
   await expect(page.getByText("Erfolgreich hochgeladen")).toBeVisible();
   await expect
     .poll(

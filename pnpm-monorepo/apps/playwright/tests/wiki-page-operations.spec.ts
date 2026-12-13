@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { LockType, startParallelChange } from "../fixtures/database";
 import {
   createCitizen,
@@ -331,4 +332,82 @@ test("a page that a different tab saved as a favorite stays a favorite", async (
   expect(
     await prisma.auditEvent.count({ where: { type: "FAVORITE_UPDATED" } }),
   ).toBe(0);
+});
+
+test("the content of a page is exported and imported into a different page", async ({
+  page,
+  prisma,
+  signIn,
+}) => {
+  const manager = await createCitizen(prisma, {
+    handle: "wiki-verwalter",
+    permissionStrings: ["wiki;manage"],
+  });
+  const source = await createWikiPage(prisma, {
+    title: "Vorlage",
+    visibility: WikiPageVisibility.PUBLIC,
+    content: wikiDocument(wikiParagraph("Aus der Vorlage.")),
+  });
+  const target = await createWikiPage(prisma, {
+    title: "Zielseite",
+    visibility: WikiPageVisibility.PUBLIC,
+    content: wikiDocument(wikiParagraph("Alter Inhalt.")),
+  });
+
+  const dialog = modal(page, "Exportieren / Importieren");
+  const openDialog = () =>
+    clickUntilVisible(
+      page.getByRole("button", {
+        name: "Exportieren / Importieren",
+        exact: true,
+      }),
+      dialog,
+    );
+
+  await signIn(manager.user);
+  await page.goto(`/app/wiki/${source.id}/${source.slug}`);
+  await openDialog();
+  const downloadEvent = page.waitForEvent("download");
+  await dialog.getByRole("link", { name: "Exportieren" }).click();
+  const download = await downloadEvent;
+  expect(download.suggestedFilename()).toBe("vorlage.json");
+  const exportedContent = await readFile(await download.path());
+  expect(exportedContent.toString()).toContain("Aus der Vorlage.");
+
+  await page.goto(`/app/wiki/${target.id}/${target.slug}`);
+  await openDialog();
+  await dialog.getByLabel("Datei").setInputFiles({
+    name: download.suggestedFilename(),
+    mimeType: "application/json",
+    buffer: exportedContent,
+  });
+  await dialog.getByRole("button", { name: "Importieren" }).click();
+  await expect(page.getByText("Inhalt importiert.")).toBeVisible();
+
+  await expect
+    .poll(async () =>
+      JSON.stringify(
+        (
+          await prisma.wikiPage.findUniqueOrThrow({
+            where: { id: target.id },
+            select: { content: true },
+          })
+        ).content,
+      ),
+    )
+    .toContain("Aus der Vorlage.");
+  await expect(
+    page.getByText("Aus der Vorlage.").filter({ visible: true }),
+  ).toBeVisible();
+  await expect(page.getByText("Alter Inhalt.")).toHaveCount(0);
+  await expect
+    .poll(() =>
+      prisma.wikiPageSnapshot.count({
+        where: {
+          pageId: target.id,
+          name: "Automatische Sicherung vor Import",
+        },
+      }),
+    )
+    .toBe(1);
 });

@@ -102,21 +102,35 @@ test("the spynet activity table paginates and filters", async ({
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText("Rollen-Zuweisung");
 
-  await page.goto(`/app/spynet/activity?actor=${target.entity.id}`);
+  const fiveDaysAgo = dateParam(new Date(Date.now() - 5 * ONE_DAY_MS));
+  await page.goto(
+    `/app/spynet/activity?type=role-assignment&to=${fiveDaysAgo}`,
+  );
   await expect(
     page
       .locator("#main-content")
       .getByText("Keine Aktivität für diese Filter."),
   ).toBeVisible();
 
+  /** A citizen without activity is no actor to choose, thus the list ignores the value */
+  await page.goto(`/app/spynet/activity?actor=${target.entity.id}`);
+  await expect(rows).toHaveCount(ACTIVITY_PAGE_SIZE);
+
+  /** A changed filter starts the list on the first page again */
   await page.goto("/app/spynet/activity");
-  const fromDate = dateParam(new Date(Date.now() - 5 * ONE_DAY_MS));
+  await clickUntilUrl(
+    page,
+    page.getByRole("button", { name: "Weiter" }),
+    /cursor=/,
+  );
   await fillUntilUrl(
     page,
     page.getByLabel("Von"),
-    fromDate,
-    new RegExp(`from=${fromDate}`),
+    fiveDaysAgo,
+    new RegExp(`from=${fiveDaysAgo}`),
   );
+  await expect(page).not.toHaveURL(/cursor=|direction=/);
+  await expect(page.getByRole("button", { name: "Zurück" })).toBeDisabled();
   await expect(rows.first()).toContainText("Rolle");
   /** Without the filter, the organization of 10 days ago is the third row of page 2 */
   await clickUntilUrl(

@@ -224,9 +224,18 @@ test("a manager sees every upload with its author and can filter them", async ({
     page.getByRole("row").filter({ hasText: "Verwaiste Notiz.txt" }),
   ).toHaveCount(0);
 
-  await page.goto(`/app/uploads?createdById=${manager.entity.id}`);
+  await page.goto(
+    `/app/uploads?createdById=${stranger.entity.id}&usage=unused&q=Fremdes`,
+  );
   await expect(
     mainContentText(page, "Keine Uploads für diese Filter."),
+  ).toBeVisible();
+
+  /** A citizen without uploads is no author to choose, thus the list ignores the value */
+  await page.goto(`/app/uploads?createdById=${manager.entity.id}`);
+  await expect(usedRow).toBeVisible();
+  await expect(
+    page.getByRole("row").filter({ hasText: "Verwaiste Notiz.txt" }),
   ).toBeVisible();
 });
 

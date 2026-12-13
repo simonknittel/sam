@@ -893,9 +893,8 @@ test("the role filter of the participant list shows only the participants with a
   await expect(rows).toHaveText([/pilotin/, /sanitaeter/]);
   await expect(mainContent.getByText("Teilnehmer (2 von 3)")).toBeVisible();
 
+  /** A role that the viewer cannot see is no choice, thus the list ignores it */
   await page.goto(`/app/events/${event.id}/participants?role=${secretRole.id}`);
-  await expect(
-    mainContent.getByText("Keine Teilnehmer für diese Filter."),
-  ).toBeVisible();
-  await expect(mainContent.getByText("Teilnehmer (0 von 3)")).toBeVisible();
+  await expect(mainContent.getByText("Teilnehmer (3)")).toBeVisible();
+  await expect(rows).toHaveCount(3);
 });
