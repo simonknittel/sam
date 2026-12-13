@@ -48,9 +48,8 @@ export const getEventVisibility = (event: EventGrantsInput): EventVisibility =>
     : EventVisibility.RESTRICTED;
 
 /**
- * The roles of the View grants: the visibility roles of the form. A manager
- * role is a visibility role only with a View grant of its own (see
- * `EVENT_ACCESS`).
+ * The roles of the View grants: the visibility roles of the form (see
+ * `AccessGrantsPerGrantee.OnePerLevel`)
  */
 export const getVisibilityRoleIdsOfGrants = (
   grants: readonly AccessGrant[],
@@ -65,9 +64,8 @@ export const getEventVisibilityRoleIds = (event: EventGrantsInput): string[] =>
   getVisibilityRoleIdsOfGrants(toAccessGrants(event.accessGrants));
 
 /**
- * The grants of the visibility of the form, with the Manage grants of the
- * event: a change of the visibility keeps the managers, and a manager role
- * can also be a visibility role (see `EVENT_ACCESS`)
+ * The View grants of the form in place of the View grants of the event. The
+ * Manage grants stay (see `AccessGrantsPerGrantee.OnePerLevel`).
  */
 export const replaceEventViewGrants = (
   grants: readonly AccessGrant[],

@@ -47,11 +47,11 @@ enum AccessGrantGranteeKind {
 ///   application checks it, and the engine ignores the grantee kinds that
 ///   the item kind does not allow.
 /// - The unique indexes `AccessGrant_<item column>_grantee_key`: one grant
-///   for each grantee of an item. On an event one grant for each grantee and
-///   level: the visibility (View) and the managers (Manage) are separate
-///   fields. The key of the grantee is an expression:
-///   the id of the citizen, role or position, an empty text for the groups,
-///   and NULL for a position grant without a position. NULLs are distinct,
+///   for each grantee of an item, on an event for each grantee and level
+///   (see `AccessGrantsPerGrantee.OnePerLevel` of the domain package). The
+///   key of the grantee is an expression: the id of the citizen, role or
+///   position, an empty text for the groups, and NULL for a position grant
+///   without a position. NULLs are distinct,
 ///   thus the grants of a deleted lineup subtree do not collide. The item
 ///   column comes first, thus the same indexes serve the lookups by item and
 ///   the cascade delete of an item.

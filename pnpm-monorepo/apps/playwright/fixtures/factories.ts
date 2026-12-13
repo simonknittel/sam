@@ -671,7 +671,6 @@ export const createAppEvent = (
       managers: {
         connect: managerCitizenIds.map((citizenId) => ({ id: citizenId })),
       },
-      /** The visibility and the managers are separate grants of an event */
       accessGrants: {
         create: toAccessGrantRows([
           ...mapEventVisibilityToGrants(visibility, visibilityRoleIds),

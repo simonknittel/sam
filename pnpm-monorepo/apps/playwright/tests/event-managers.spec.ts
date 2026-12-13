@@ -269,7 +269,6 @@ test("a role as manager gets an activity entry, stays a visibility role, lets it
   await addModal.getByRole("button", { name: "Speichern" }).click();
   await expect(page.getByText(SAVED_TEXT)).toBeVisible();
   await expect(managerTile(page)).toContainText(managerRole.name);
-  /** The visibility and the managers are separate grants of an event */
   await expect
     .poll(() =>
       prisma.accessGrant.findMany({

@@ -20,22 +20,13 @@ export interface AccessManagerRows {
 export const toAccessManagerRows = (
   accessGrants: readonly AccessGrantRowWithCitizen[],
   ownerId: string | null,
-): AccessManagerRows => {
-  const { roleIds, citizenIds } = getAccessManagers(
-    toAccessGrants(accessGrants),
-  );
-  const managerIds = new Set(citizenIds);
-  if (ownerId !== null) managerIds.delete(ownerId);
-
-  return {
-    roleIds: [...roleIds],
-    /** On an event, a citizen can also have a View grant */
-    citizens: accessGrants.flatMap(({ granteeCitizen, level }) =>
-      granteeCitizen &&
-      level === AccessGrantLevel.manage &&
-      managerIds.has(granteeCitizen.id)
-        ? [granteeCitizen]
-        : [],
-    ),
-  };
-};
+): AccessManagerRows => ({
+  roleIds: [...getAccessManagers(toAccessGrants(accessGrants)).roleIds],
+  citizens: accessGrants.flatMap(({ granteeCitizen, level }) =>
+    granteeCitizen &&
+    level === AccessGrantLevel.manage &&
+    granteeCitizen.id !== ownerId
+      ? [granteeCitizen]
+      : [],
+  ),
+});

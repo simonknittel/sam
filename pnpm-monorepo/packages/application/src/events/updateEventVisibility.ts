@@ -33,8 +33,8 @@ export type UpdateEventVisibilityInput = z.infer<
 >;
 
 /**
- * The visibility replaces the View grants of the event. The Manage grants
- * stay: the managers field changes them. A restricted event needs a
+ * The visibility replaces the View grants of the event (see
+ * `AccessGrantsPerGrantee.OnePerLevel`). A restricted event needs a
  * visibility role.
  *
  * @param roleIds Undefined keeps the visibility roles of the event

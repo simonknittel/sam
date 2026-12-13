@@ -49,9 +49,7 @@ export type UpdateAccessManagersInput = z.output<
 
 /**
  * Each citizen and role must be a manager: else a repeated removal looks like
- * a change. The owner stays: the transfer of the owner changes it. Only the
- * Manage grants go: a role keeps its View grant of the visibility of an
- * event.
+ * a change. The owner stays: the transfer of the owner changes it.
  */
 const removeManagers = (
   { grants, ownerId }: CurrentAccess,

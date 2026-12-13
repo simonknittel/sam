@@ -118,9 +118,8 @@ ALTER TABLE "AccessGrant" ADD CONSTRAINT "AccessGrant_event_grantee_check" CHECK
 -- NULL in several grants of one page. Prisma does not know expression
 -- indexes, thus they are only here.
 --
--- An event has one grant for each grantee and level: the View grants are its
--- visibility and the Manage grants its managers, two separate fields. Thus a
--- role can have both, and the removal of a manager keeps its View grant.
+-- An event has one grant for each grantee and level (see
+-- AccessGrantsPerGrantee.OnePerLevel of the domain package).
 CREATE UNIQUE INDEX "AccessGrant_eventTemplateId_grantee_key" ON "AccessGrant" (
   "eventTemplateId",
   "granteeKind",

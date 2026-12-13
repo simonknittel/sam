@@ -67,7 +67,7 @@ export const addAccessManagers = (
 
 /**
  * Removes the Manage grants of the citizens and the roles. Their other grants
- * stay, thus a role keeps exactly the access of the visibility of an event.
+ * stay (see `AccessGrantsPerGrantee.OnePerLevel`).
  */
 export const removeAccessManagers = (
   grants: readonly AccessGrant[],
