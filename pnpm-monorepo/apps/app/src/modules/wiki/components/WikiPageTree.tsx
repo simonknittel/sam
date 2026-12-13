@@ -7,7 +7,6 @@ import {
   useSortableTreeItem,
   useSortableTreeStatus,
 } from "@/modules/common/components/SortableTree";
-import { TreeDropPosition } from "@/modules/common/utils/sortableTree";
 import type { WikiTreeNode } from "@sam-monorepo/wiki-editor/helpers";
 import clsx from "clsx";
 import { usePathname } from "next/navigation";
@@ -20,15 +19,28 @@ import { WikiPageIcon } from "./WikiPageIcon";
 import { useWikiPageTreeCollapse } from "./WikiPageTreeCollapseProvider";
 import { WikiPageTreeDragAndDrop } from "./WikiPageTreeDragAndDrop";
 
-interface Props {
+interface RootListProps {
   readonly className?: string;
   readonly nodes: WikiTreeNode[];
   readonly dimmedPageIds?: readonly string[];
 }
 
-export const WikiPageTree = ({ className, nodes, dimmedPageIds }: Props) => {
+interface Props extends RootListProps {
+  /** A drag can put a page on the top level */
+  readonly canCreateTopLevel: boolean;
+}
+
+export const WikiPageTree = ({
+  className,
+  nodes,
+  dimmedPageIds,
+  canCreateTopLevel,
+}: Props) => {
   return (
-    <WikiPageTreeDragAndDrop nodes={nodes}>
+    <WikiPageTreeDragAndDrop
+      nodes={nodes}
+      canCreateTopLevel={canCreateTopLevel}
+    >
       <RootList
         className={className}
         nodes={nodes}
@@ -77,7 +89,7 @@ const revealInScrollContainer = (container: HTMLElement, row: HTMLElement) => {
     (container.clientHeight - rowRect.height) / 2;
 };
 
-const RootList = ({ className, nodes, dimmedPageIds }: Props) => {
+const RootList = ({ className, nodes, dimmedPageIds }: RootListProps) => {
   const { isPending, isDragging } = useSortableTreeStatus();
   const dimmedIds = new Set(dimmedPageIds ?? []);
   const pathname = usePathname();
@@ -216,10 +228,7 @@ const TreeItem = ({ node, isRoot = false, dimmedIds }: TreeItemProps) => {
       })}
     >
       <span ref={rowRef} className="relative flex items-center gap-1">
-        {(dropPosition === TreeDropPosition.Before ||
-          dropPosition === TreeDropPosition.Inside) && (
-          <TreeDropIndicator position={dropPosition} />
-        )}
+        <TreeDropIndicator position={dropPosition} />
 
         <span
           className={clsx(
@@ -301,9 +310,7 @@ const TreeItem = ({ node, isRoot = false, dimmedIds }: TreeItemProps) => {
         </ul>
       )}
 
-      {dropPosition === TreeDropPosition.After && (
-        <TreeDropIndicator position={dropPosition} />
-      )}
+      <TreeDropIndicator position={dropPosition} atBlockEnd />
     </li>
   );
 };

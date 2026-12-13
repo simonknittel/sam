@@ -29,6 +29,8 @@ const collectPages = (
 
 interface Props {
   readonly nodes: readonly WikiTreeNode[];
+  /** See `canCreateTopLevelWikiPage` */
+  readonly canCreateTopLevel: boolean;
   readonly children: ReactNode;
 }
 
@@ -36,18 +38,23 @@ interface Props {
  * Drag and drop of the sidebar tree. The server checks the move again: a page
  * cannot go below itself or out of its container.
  */
-export const WikiPageTreeDragAndDrop = ({ nodes, children }: Props) => {
+export const WikiPageTreeDragAndDrop = ({
+  nodes,
+  canCreateTopLevel,
+  children,
+}: Props) => {
   const { rootPageId } = useWikiPageHrefMode();
   const { isExpanded, expand } = useWikiPageTreeCollapse();
   const pagesById = new Map(collectPages(nodes));
 
   /**
-   * A new parent needs a page that the user manages. In a briefing and in a
-   * variant embed the top level belongs to the locked root page alone.
+   * A new parent needs a page that the user manages, the top level needs the
+   * permission to create pages there. In a briefing and in a variant embed
+   * the top level belongs to the locked root page alone.
    */
   const canDrop: TreeDropRules["canDrop"] = ({ parentId }, active) => {
     if (parentId === active.parentId) return true;
-    if (parentId === null) return rootPageId === null;
+    if (parentId === null) return rootPageId === null && canCreateTopLevel;
     return pagesById.get(parentId)?.canAdmin === true;
   };
 

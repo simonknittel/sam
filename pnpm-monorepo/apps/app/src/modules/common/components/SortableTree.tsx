@@ -33,7 +33,7 @@ import {
   getKeyboardTreeDropSlots,
   getLastVisibleRowId,
   getPointerTreeDropSlot,
-  getTreeSlotSiblingIds,
+  getSiblingIdsWithout,
   hasHiddenChildren,
   isSameTreeDropSlot,
   toTreeDropTarget,
@@ -304,11 +304,18 @@ export const SortableTreeProvider = ({
       : [];
   };
 
+  /**
+   * The same place can get a different target, for example a frame inside a
+   * collapsed row and a line after its opened children
+   */
   const setCurrentDrop = (nextDrop: TreeDrop | null) => {
+    const currentDrop = dropRef.current;
     const isSame =
-      nextDrop && dropRef.current
-        ? isSameTreeDropSlot(nextDrop.slot, dropRef.current.slot)
-        : nextDrop === dropRef.current;
+      nextDrop && currentDrop
+        ? isSameTreeDropSlot(nextDrop.slot, currentDrop.slot) &&
+          nextDrop.target.id === currentDrop.target.id &&
+          nextDrop.target.position === currentDrop.target.position
+        : nextDrop === currentDrop;
     if (isSame) return;
 
     dropRef.current = nextDrop;
@@ -365,9 +372,9 @@ export const SortableTreeProvider = ({
   };
 
   const describeSlot = (draggedId: string, slot: TreeDropSlot) => {
-    const siblingIds = getTreeSlotSiblingIds(model, draggedId, slot);
+    const siblingIds = getSiblingIdsWithout(model, slot.parentId, draggedId);
     const previousId = siblingIds[slot.index - 1];
-    if (previousId !== undefined) return `nach "${getName(previousId)}"`;
+    if (previousId !== undefined) return `hinter "${getName(previousId)}"`;
     if (slot.parentId === null) return "ganz oben";
     if (siblingIds.length > 0)
       return `am Anfang von "${getName(slot.parentId)}"`;
@@ -383,13 +390,7 @@ export const SortableTreeProvider = ({
       onDragMove: ({ active }) => {
         const draggedId = String(active.id);
         const slot = dropRef.current?.slot ?? null;
-        const announcedSlot = announcedSlotRef.current;
-        if (
-          slot && announcedSlot
-            ? isSameTreeDropSlot(slot, announcedSlot)
-            : slot === announcedSlot
-        )
-          return undefined;
+        if (isSameTreeDropSlot(slot, announcedSlotRef.current)) return undefined;
         announcedSlotRef.current = slot;
 
         const name = getName(draggedId);
@@ -481,29 +482,35 @@ export const useSortableTreeItem = (id: string) => {
 };
 
 interface IndicatorProps {
-  readonly position: TreeDropPosition;
-  readonly className?: string;
+  /** `dropPosition` of `useSortableTreeItem` */
+  readonly position: TreeDropPosition | null;
+  /**
+   * Put one indicator into the row (for "before" and "inside") and one with
+   * `atBlockEnd` at the end of the block of the row, after its children (for
+   * "after")
+   */
+  readonly atBlockEnd?: boolean;
 }
 
-/**
- * The place of a drop. Put it into the row for "before" and "inside", and at
- * the end of the block of the row (the row and its children) for "after".
- * The parent needs `relative`.
- */
-export const TreeDropIndicator = ({ position, className }: IndicatorProps) => (
-  <span
-    aria-hidden
-    className={clsx(
-      "pointer-events-none absolute z-10",
-      {
+/** The place of a drop. The parent needs `relative`. */
+export const TreeDropIndicator = ({
+  position,
+  atBlockEnd = false,
+}: IndicatorProps) => {
+  if (position === null || (position === TreeDropPosition.After) !== atBlockEnd)
+    return null;
+
+  return (
+    <span
+      aria-hidden
+      className={clsx("pointer-events-none absolute z-10", {
         "inset-x-0 top-0 h-0.5 -translate-y-1/2 rounded-full bg-green-500":
           position === TreeDropPosition.Before,
         "inset-x-0 bottom-0 h-0.5 translate-y-1/2 rounded-full bg-green-500":
           position === TreeDropPosition.After,
         "inset-0 rounded-secondary bg-green-500/15 ring-2 ring-green-500 ring-inset":
           position === TreeDropPosition.Inside,
-      },
-      className,
-    )}
-  />
-);
+      })}
+    />
+  );
+};

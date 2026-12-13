@@ -8,7 +8,6 @@ import {
   TreeDropIndicator,
   useSortableTreeItem,
 } from "@/modules/common/components/SortableTree";
-import { TreeDropPosition } from "@/modules/common/utils/sortableTree";
 import { VariantWithLogo } from "@/modules/fleet/components/VariantWithLogo";
 import type { VariantCatalog } from "@/modules/fleet/queries/getVariantCatalog";
 import type {
@@ -131,10 +130,7 @@ export const Position = ({
     >
       {/* The row and its details, without the child positions */}
       <div ref={rowRef} className="relative">
-        {(dropPosition === TreeDropPosition.Before ||
-          dropPosition === TreeDropPosition.Inside) && (
-          <TreeDropIndicator position={dropPosition} />
-        )}
+        <TreeDropIndicator position={dropPosition} />
 
         <div
           className={clsx("flex items-stretch gap-2", {
@@ -403,9 +399,7 @@ export const Position = ({
         </div>
       )}
 
-      {dropPosition === TreeDropPosition.After && (
-        <TreeDropIndicator position={dropPosition} />
-      )}
+      <TreeDropIndicator position={dropPosition} atBlockEnd />
     </div>
   );
 };

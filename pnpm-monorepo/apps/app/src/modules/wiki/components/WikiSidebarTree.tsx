@@ -34,6 +34,8 @@ interface Props {
   readonly hiddenPageIds: readonly string[];
   readonly initialShowHidden: boolean;
   readonly expandedPagesCookie: string | undefined;
+  /** See `WikiPageTree` */
+  readonly canCreateTopLevel: boolean;
 }
 
 /**
@@ -50,6 +52,7 @@ export const WikiSidebarTree = ({
   hiddenPageIds,
   initialShowHidden,
   expandedPagesCookie,
+  canCreateTopLevel,
 }: Props) => {
   const hrefMode = useWikiPageHrefMode();
   const pathname = usePathname();
@@ -117,6 +120,7 @@ export const WikiSidebarTree = ({
         <WikiPageTree
           nodes={nodes}
           dimmedPageIds={showHidden ? hiddenPageIds : revealedPageIds}
+          canCreateTopLevel={canCreateTopLevel}
         />
       ) : (
         <p className="text-sm text-neutral-400">Keine Seiten vorhanden.</p>

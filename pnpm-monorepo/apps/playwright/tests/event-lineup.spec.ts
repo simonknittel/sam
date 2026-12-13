@@ -372,9 +372,9 @@ test("a manager moves a group with the keyboard, and the lineup offers no place 
   expect(narrations.slice(0, 5)).toEqual([
     expect.stringContaining('"Gruppe" ist jetzt am Anfang von "Ebene 1".'),
     expect.stringContaining('"Gruppe" ist jetzt am Anfang von "Ebene 2".'),
-    expect.stringContaining('"Gruppe" ist jetzt nach "Ebene 3".'),
-    expect.stringContaining('"Gruppe" ist jetzt nach "Ebene 2".'),
-    expect.stringContaining('"Gruppe" ist jetzt nach "Ebene 1".'),
+    expect.stringContaining('"Gruppe" ist jetzt hinter "Ebene 3".'),
+    expect.stringContaining('"Gruppe" ist jetzt hinter "Ebene 2".'),
+    expect.stringContaining('"Gruppe" ist jetzt hinter "Ebene 1".'),
   ]);
   await dropByKeyboard(handle);
 

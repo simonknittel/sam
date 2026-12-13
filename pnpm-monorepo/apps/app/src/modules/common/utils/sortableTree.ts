@@ -70,11 +70,11 @@ export interface TreeRowRect {
 }
 
 /** The rectangles of the rows that the page shows */
-export interface TreeRowRects {
+interface TreeRowRects {
   get(id: string): TreeRowRect | undefined;
 }
 
-export interface TreePoint {
+interface TreePoint {
   readonly x: number;
   readonly y: number;
 }
@@ -130,7 +130,8 @@ const getNode = (model: TreeModel, id: string) => {
 const getChildIds = (model: TreeModel, parentId: string | null) =>
   parentId === null ? model.rootIds : getNode(model, parentId).childIds;
 
-const getSiblingIdsWithout = (
+/** The children of a parent, without the moved node */
+export const getSiblingIdsWithout = (
   model: TreeModel,
   parentId: string | null,
   activeId: string,
@@ -163,7 +164,7 @@ export const getCurrentTreeDropSlot = (
 };
 
 /** "Before" and "after" the moved node itself give its current place */
-export const toTreeDropSlot = (
+const toTreeDropSlot = (
   model: TreeModel,
   activeId: string,
   { id, position }: TreeDropTarget,
@@ -206,10 +207,17 @@ export const toTreeDropTarget = (
   return { id: parentId, position: TreeDropPosition.Inside };
 };
 
-export const isSameTreeDropSlot = (first: TreeDropSlot, second: TreeDropSlot) =>
-  first.parentId === second.parentId && first.index === second.index;
+export const isSameTreeDropSlot = (
+  first: TreeDropSlot | null,
+  second: TreeDropSlot | null,
+) =>
+  first === second ||
+  (first !== null &&
+    second !== null &&
+    first.parentId === second.parentId &&
+    first.index === second.index);
 
-export const isTreeDropSlotAllowed = (
+const isTreeDropSlotAllowed = (
   model: TreeModel,
   activeId: string,
   slot: TreeDropSlot,
@@ -459,13 +467,6 @@ export const getLastVisibleRowId = (model: TreeModel, id: string): string => {
   if (!node.showsChildren || lastChildId === undefined) return id;
   return getLastVisibleRowId(model, lastChildId);
 };
-
-/** The siblings of a place, without the moved node */
-export const getTreeSlotSiblingIds = (
-  model: TreeModel,
-  activeId: string,
-  { parentId }: TreeDropSlot,
-) => getSiblingIdsWithout(model, parentId, activeId);
 
 const findTreeNode = (
   nodes: readonly SortableTreeNode[],

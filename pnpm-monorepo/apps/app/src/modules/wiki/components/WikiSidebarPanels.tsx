@@ -4,6 +4,7 @@ import { FavoriteSubject } from "@sam-monorepo/domain";
 import { buildVisibleWikiTree } from "@sam-monorepo/wiki-editor/helpers";
 import { cookies } from "next/headers";
 import type { ReactNode } from "react";
+import { canCreateTopLevelWikiPage } from "../queries/canCreateTopLevelWikiPage";
 import type { WikiSharedContextPage } from "../queries/getWikiContext";
 import { filterWikiPagesBySidebarMode } from "../utils/filterWikiPagesBySidebarMode";
 import { getWikiExpandedPagesCookieName } from "../utils/wikiExpandedPagesCookie";
@@ -29,7 +30,10 @@ export const WikiSidebarPanels = async ({
   hrefMode,
   footer,
 }: Props) => {
-  const favoriteIds = await getFavoriteSubjectIds(FavoriteSubject.WikiPage);
+  const [favoriteIds, canCreateTopLevel] = await Promise.all([
+    getFavoriteSubjectIds(FavoriteSubject.WikiPage),
+    canCreateTopLevelWikiPage(hrefMode),
+  ]);
   const favorites = pages
     .filter(
       (page) => favoriteIds.has(page.id) && permissions.get(page.id)?.canRead,
@@ -77,6 +81,7 @@ export const WikiSidebarPanels = async ({
           hiddenPageIds={sidebarHiddenPageIds}
           initialShowHidden={showHidden}
           expandedPagesCookie={expandedPages}
+          canCreateTopLevel={canCreateTopLevel}
         />
       </div>
 

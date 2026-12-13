@@ -1,4 +1,3 @@
-import { requireAuthenticationPage } from "@/modules/auth/server";
 import { canChooseCitizens } from "@/modules/citizen/utils/canChooseCitizens";
 import { Button2, Button2Variant } from "@/modules/common/components/Button2";
 import { CitizenAvatarSize } from "@/modules/common/components/CitizenAvatarSize";
@@ -21,6 +20,7 @@ import {
 } from "@sam-monorepo/domain";
 import type { ReactNode } from "react";
 import { FaExternalLinkAlt, FaHistory } from "react-icons/fa";
+import { canCreateTopLevelWikiPage } from "../queries/canCreateTopLevelWikiPage";
 import type {
   WikiContext,
   WikiContextPage,
@@ -127,8 +127,6 @@ export const WikiPageContent = async ({
     (id) => context.permissions.get(id)?.canRead === true,
   ).length;
 
-  const authentication = await requireAuthenticationPage();
-
   const sourceTitle = (sourceId: string) =>
     sourceId === page.id ? undefined : context.pagesById.get(sourceId)?.title;
 
@@ -221,9 +219,7 @@ export const WikiPageContent = async ({
         ]
       : [];
 
-  const canCreateTopLevel = Boolean(
-    !isVariantScope && (await authentication.authorize("wiki", "create")),
-  );
+  const canCreateTopLevel = await canCreateTopLevelWikiPage(hrefMode);
 
   const collabUrl = getWikiCollabUrl();
 
