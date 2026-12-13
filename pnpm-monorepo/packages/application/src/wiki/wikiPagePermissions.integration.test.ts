@@ -33,7 +33,7 @@ import {
 import { truncateAllTables } from "../../test/database.js";
 import { AccessErrorMessage } from "../access/accessErrors.js";
 import type { Actor } from "../actor.js";
-import { ForbiddenError } from "../errors.js";
+import { ConflictError, ForbiddenError } from "../errors.js";
 import {
   updateEventWikiPagePermissions,
   type UpdateEventWikiPagePermissionsInput,
@@ -47,6 +47,10 @@ import {
   WikiCitizensCannotReadParentError,
   WikiErrorMessage,
 } from "./wikiErrors.js";
+import {
+  runWikiPagePermissionsWrite,
+  type WikiPagePermissionsWrite,
+} from "./wikiPagePermissionsWrite.js";
 
 const HOUR_IN_MILLISECONDS = 60 * 60 * 1000;
 
@@ -280,6 +284,57 @@ describe("updateWikiPagePermissions", () => {
       canAdmin: true,
       canTransferOwner: true,
     });
+  });
+
+  test("a save that loaded the owner before a transfer fails as a conflict and writes nothing", async () => {
+    const [owner, editor] = await Promise.all([
+      createCitizen("owner"),
+      createCitizen("editor"),
+    ]);
+    const editorGrant: AccessGrant = {
+      grantee: { kind: AccessGranteeKind.Citizen, citizenId: editor.id },
+      level: AccessLevel.Edit,
+    };
+    const page = await createWikiPage({
+      title: "Einsatzplan",
+      ownerId: owner.id,
+      grants: [editorGrant],
+    });
+    const { context } = createTestApplicationContext();
+    /** The write of a dialog that loaded the page before the transfer */
+    const staleWrite: WikiPagePermissionsWrite = {
+      input: dialogInput(page.id, { edit_citizen_ids: [editor.id] }),
+      pageId: page.id,
+      visibility: WikiPageVisibility.RESTRICTED,
+      previousOwnerId: owner.id,
+      newOwnerId: owner.id,
+      descendantIds: [],
+      allDescendantIds: [],
+      ownerCascade: new Map(),
+      grantsPlan: {
+        pageId: page.id,
+        pageGrants: [editorGrant],
+        cascades: { visibility: false, editability: false, admin: false },
+        cascadedEditabilities: new Map(),
+        prunedRoleIds: new Map(),
+      },
+      prunes: [],
+    };
+
+    await updateWikiPagePermissions(
+      context,
+      actorOf(owner),
+      dialogInput(page.id, {
+        owner_mode: WikiPageOwnerMode.Explicit,
+        new_owner_id: editor.id,
+      }),
+    );
+
+    await expect(
+      runWikiPagePermissionsWrite(context, staleWrite, owner.id),
+    ).rejects.toThrow(new ConflictError(AccessErrorMessage.OwnerChanged));
+    expect(await findOwnerId(page.id)).toBe(editor.id);
+    expect(await findGrants(page.id)).toEqual([]);
   });
 
   test("the owner makes a top-level page public, and a child page can neither be public nor get a deleted citizen", async () => {

@@ -12,14 +12,22 @@ import {
   type AccessGrant,
   type AuditEventInput,
 } from "@sam-monorepo/domain";
+import { AccessErrorMessage } from "../access/accessErrors.js";
 import {
   ACCESS_GRANT_SELECT,
   toAccessGrants,
 } from "../access/accessGrantRows.js";
 import { replaceAccessGrantsInTransaction } from "../access/accessGrantWrites.js";
-import { writeAccessOwnerInTransaction } from "../access/accessOwner.js";
+import {
+  ACCESS_OWNER_GRANT_WHERE,
+  writeAccessOwnerInTransaction,
+} from "../access/accessOwner.js";
 import type { ApplicationContext } from "../context.js";
-import { NotFoundError, rethrowRecordNotFound } from "../errors.js";
+import {
+  ConflictError,
+  NotFoundError,
+  rethrowRecordNotFound,
+} from "../errors.js";
 import type { UpdateWikiPagePermissionsInput } from "./updateWikiPagePermissions.js";
 import { WikiErrorMessage } from "./wikiErrors.js";
 import {
@@ -71,6 +79,19 @@ const lockWikiPages = (
     LockedWikiPageRow[]
   >`SELECT "id", "deletedAt" FROM "WikiPage" WHERE "id" = ANY(${pageIds}) ORDER BY "id" FOR UPDATE`;
 
+/** The own owner of the page. Null: the page has no own owner. */
+const findOwnerId = async (
+  transaction: Prisma.TransactionClient,
+  pageId: string,
+) => {
+  const ownerGrant = await transaction.accessGrant.findFirst({
+    where: { wikiPageId: pageId, ...ACCESS_OWNER_GRANT_WHERE },
+    select: { granteeCitizenId: true },
+  });
+
+  return ownerGrant?.granteeCitizenId ?? null;
+};
+
 /** The grants of each page, without the owner grants */
 const findGrantsByPageId = async (
   transaction: Prisma.TransactionClient,
@@ -94,10 +115,11 @@ const findGrantsByPageId = async (
  * One transaction. It locks the page and its descendants, reads their grants
  * again and applies the plan to them, thus a parallel change of the grants
  * of a descendant stays. The owner of the page changes only when the dialog
- * changes it, and only from the owner that the dialog showed. The same for
- * the own owners that the owner cascade removes.
+ * changes it. The same for the own owners that the owner cascade removes.
  *
  * @returns The grants after the write of the page and of each descendant
+ * @throws ConflictError when the owner of the page or of a page of the owner
+ * cascade is no longer the owner that the dialog showed
  */
 export const runWikiPagePermissionsWrite = async (
   { prisma }: Pick<ApplicationContext, "prisma">,
@@ -138,6 +160,15 @@ export const runWikiPagePermissionsWrite = async (
         const lockedPage = lockedPages.find(({ id }) => id === pageId);
         if (!lockedPage || lockedPage.deletedAt !== null)
           throw new NotFoundError(WikiErrorMessage.PageNotFound);
+        /**
+         * Also when the dialog keeps the owner: the dialog removed the
+         * citizen grants of the owner that it showed (see
+         * `removeOwnerGrants()`), not the grants of a different owner. A
+         * citizen grant of a different owner would break the rule of one
+         * grant for each grantee.
+         */
+        if ((await findOwnerId(transaction, pageId)) !== previousOwnerId)
+          throw new ConflictError(AccessErrorMessage.OwnerChanged);
 
         await transaction.wikiPage.update({
           where: { id: pageId },
