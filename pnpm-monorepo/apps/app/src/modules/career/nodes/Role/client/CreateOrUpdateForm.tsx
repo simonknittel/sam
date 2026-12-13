@@ -121,7 +121,6 @@ export const CreateOrUpdateForm = ({ initialData, onDone }: Props) => {
           },
         ]}
         value={roleImage}
-        // @ts-expect-error Don't know how to fix this
         onChange={setRoleImage}
         className="mt-2"
       />

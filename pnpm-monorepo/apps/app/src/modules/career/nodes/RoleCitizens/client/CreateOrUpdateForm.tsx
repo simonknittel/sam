@@ -127,7 +127,6 @@ export const CreateOrUpdateForm = ({ initialData, onDone }: Props) => {
           },
         ]}
         value={alignment}
-        // @ts-expect-error Don't know how to fix this
         onChange={setAlignment}
         className="mt-2"
       />

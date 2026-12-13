@@ -191,8 +191,7 @@ export const WikiPagePermissionsProvider = ({
                   name="ownerMode"
                   equalWidth
                   value={ownerMode}
-                  /** RadioGroup is string-typed; the items carry enum values */
-                  onChange={(next) => setOwnerMode(next as WikiPageOwnerMode)}
+                  onChange={setOwnerMode}
                   items={[
                     {
                       value: WikiPageOwnerMode.Inherit,

@@ -1,23 +1,23 @@
 import clsx from "clsx";
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 
-interface Props {
+interface Props<Value extends string> {
   readonly className?: string;
   readonly name: string;
   /** If the group has a visible heading, use the text of the heading. */
   readonly label: string;
   readonly items: {
-    value: string;
+    value: Value;
     label: string;
     icon?: ReactNode;
     hint?: ReactNode;
   }[];
-  readonly value: string;
-  readonly onChange: (value: string) => void;
+  readonly value: Value;
+  readonly onChange: (value: Value) => void;
   readonly equalWidth?: boolean;
 }
 
-export const RadioGroup = ({
+export const RadioGroup = <Value extends string>({
   className,
   name,
   label,
@@ -25,7 +25,7 @@ export const RadioGroup = ({
   value,
   onChange,
   equalWidth = false,
-}: Props) => {
+}: Props<Value>) => {
   const hint = items.find((item) => item.value === value)?.hint;
   const groupRef = useRef<HTMLDivElement>(null);
 

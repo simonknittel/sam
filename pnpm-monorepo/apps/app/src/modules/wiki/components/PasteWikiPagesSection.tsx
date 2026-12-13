@@ -93,7 +93,7 @@ export const PasteWikiPagesSection = ({
           className="mt-4"
           name="mode"
           value={mode}
-          onChange={(value) => setMode(value as WikiPasteMode)}
+          onChange={setMode}
           equalWidth
           items={[
             { value: WikiPasteMode.Child, label: "Als Unterseite" },

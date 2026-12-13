@@ -119,7 +119,7 @@ export const GranteeFields = ({
           label={label}
           items={items}
           value={granteeKind}
-          onChange={(value) => onGranteeKindChange(value as GranteeKind)}
+          onChange={onGranteeKindChange}
           equalWidth
           className="flex-wrap"
         />

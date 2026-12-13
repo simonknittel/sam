@@ -355,8 +355,7 @@ const AudienceSection = ({
         name={name}
         equalWidth
         value={audience}
-        /** RadioGroup is string-typed; the items only carry enum values */
-        onChange={(next) => onAudienceChange(next as BriefingAudienceKind)}
+        onChange={onAudienceChange}
         items={items}
       />
 
@@ -398,7 +397,7 @@ const UploadabilityRadioGroup = ({
       name={name}
       equalWidth
       value={value}
-      onChange={(next) => onChange(next as WikiPageUploadability)}
+      onChange={onChange}
       items={[
         ...(allowInherit
           ? [

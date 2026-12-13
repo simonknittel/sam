@@ -115,9 +115,7 @@ export const ValidityFields = ({ isEventGrantee }: Props) => {
           label={VALIDITY_LABEL}
           items={items}
           value={choice}
-          onChange={(nextChoice) =>
-            changeChoice(nextChoice as ShareGrantValidityChoice)
-          }
+          onChange={changeChoice}
           className="flex-wrap"
         />
       </div>

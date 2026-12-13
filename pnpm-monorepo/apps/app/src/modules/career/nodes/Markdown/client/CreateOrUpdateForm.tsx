@@ -97,7 +97,6 @@ export const CreateOrUpdateForm = ({ initialData, onDone }: Props) => {
           },
         ]}
         value={markdownPosition}
-        // @ts-expect-error Don't know how to fix this
         onChange={setMarkdownPosition}
         className="mt-2"
       />
