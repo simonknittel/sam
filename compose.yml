@@ -75,7 +75,7 @@ services:
   # uploaded files can be displayed without signed URLs, mirroring the public
   # bucket used in deployments.
   rustfs:
-    image: rustfs/rustfs:1.0.0-rc.2@sha256:7d6d361c49c08d427250fb59aae5d78df83d644c3405d9ccf4b21cda0b0692d0
+    image: rustfs/rustfs:1.0.7@sha256:69bd3c4d8d79b74723bfd68c9fbd9085155d4d4b44a5a136d87502f3075cc68c
     restart: no
     # Local-only credentials; must match the S3_* variables in
     # pnpm-monorepo/apps/app/.env.example
@@ -94,7 +94,7 @@ services:
   # the anonymous-read policy and the CORS rules (the browser PUTs to
   # presigned URLs cross-origin). Safe to re-run.
   rustfs-bootstrap:
-    image: amazon/aws-cli:2.42.1@sha256:b0102d2269f87d8531d931c1a59e248101ace586886e6c077058d94c1c37b846
+    image: amazon/aws-cli:2.43.6@sha256:79f6b42c51f4a3666db5f387a68c997e68910d2f1224183381cf6f39e947bbb9
     restart: no
     depends_on:
       rustfs:
@@ -121,7 +121,7 @@ services:
   # `unleash` database of the psql service (see the psql-create-unleash-db
   # config).
   unleash:
-    image: unleashorg/unleash-server:8.3.1@sha256:025cd8b003a70cceb88427ca393c377ca6503a210d95fdee54d21610d51f7ed0
+    image: unleashorg/unleash-server:8.4.0@sha256:f618b247ef7d85ba7fc3ea93ae0dd34ef44bf6cb574c7e3e7e58c6c975781b5e
     restart: no
     depends_on:
       psql:
@@ -153,7 +153,7 @@ services:
   # startup so they can be toggled in the Unleash admin UI right away. Safe
   # to re-run.
   unleash-bootstrap:
-    image: unleashorg/unleash-server:8.3.1@sha256:025cd8b003a70cceb88427ca393c377ca6503a210d95fdee54d21610d51f7ed0
+    image: unleashorg/unleash-server:8.4.0@sha256:f618b247ef7d85ba7fc3ea93ae0dd34ef44bf6cb574c7e3e7e58c6c975781b5e
     restart: no
     depends_on:
       unleash:
@@ -224,7 +224,7 @@ services:
   # docs/development/setup-local-machine.md). Without the OTEL_* variables of the app and
   # of the relay service, it receives nothing and idles.
   otel-collector:
-    image: otel/opentelemetry-collector-contrib:0.165.0@sha256:e40d61f10c9a617cca1ffd1be4d7e2b3a4b0f0001798ff07e58cabe82e618cea
+    image: otel/opentelemetry-collector-contrib:0.166.0@sha256:3e18fe04181de50bdd72e23ad4a4d6214b54351e63d496f1c58127cc4541ad7f
     restart: no
     # The image runs as uid 10001, which cannot write to the volume below: a
     # named volume of a path that the image does not contain belongs to root.
@@ -245,7 +245,7 @@ services:
   # change of a different file under grafana/, do
   # `docker compose restart grafana`.
   grafana:
-    image: grafana/grafana:13.3.1@sha256:0615ec4fbd4072004b7d86b46ded63013a74b7d6eb1119273dd89e8fa25c13cf
+    image: grafana/grafana:13.3.3@sha256:0446304a3080a17bd1a795e37471547791d04ca3a72f40279013202e04a61e64
     restart: no
     depends_on:
       grafana-bootstrap:
@@ -296,7 +296,7 @@ services:
   # It runs before the migrations. Thus it makes the schema and the extension
   # timescaledb itself (the migrations then find them).
   grafana-bootstrap:
-    image: postgres:18.7-alpine3.23@sha256:f3ee138d5fce80ffaeb315b8bea7610f0c4f2304fb2aceb4ec8e457b92fc41a0
+    image: postgres:18.7-alpine3.23@sha256:339a86bf416979bb4d3d2e30a1f9e096e7302564faff4151b804cf53463059d5
     restart: no
     depends_on:
       psql:

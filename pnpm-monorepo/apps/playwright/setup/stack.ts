@@ -35,7 +35,7 @@ export const postgresEnvironment = { NO_TS_TUNE: "true" } as const;
 
 /** Same pinned image as compose.yml (S3-compatible upload storage). */
 export const rustfsImage =
-  "rustfs/rustfs:1.0.0-rc.2@sha256:7d6d361c49c08d427250fb59aae5d78df83d644c3405d9ccf4b21cda0b0692d0";
+  "rustfs/rustfs:1.0.7@sha256:69bd3c4d8d79b74723bfd68c9fbd9085155d4d4b44a5a136d87502f3075cc68c";
 
 export const s3AccessKeyId = "playwright-s3-access-key";
 export const s3SecretAccessKey = "playwright-insecure-s3-secret";
@@ -87,7 +87,7 @@ export const s3Environment = (s3Port: number) =>
 
 /** Same pinned image as compose.yml (feature flag server). */
 export const unleashImage =
-  "unleashorg/unleash-server:8.3.1@sha256:025cd8b003a70cceb88427ca393c377ca6503a210d95fdee54d21610d51f7ed0";
+  "unleashorg/unleash-server:8.4.0@sha256:f618b247ef7d85ba7fc3ea93ae0dd34ef44bf6cb574c7e3e7e58c6c975781b5e";
 
 export const unleashContainerPort = 4242;
 /** Network alias of the Unleash container, resolvable by the relay containers. */
