@@ -65,6 +65,14 @@ const sdk = new NodeSDK({
 
 sdk.start();
 
+/**
+ * Only sends the waiting telemetry. Next.js also handles the signal: it
+ * completes the running requests with their `after()` work and then ends the
+ * process, thus an exit here would stop this work. The telemetry of this last
+ * work is lost.
+ */
 process.on("SIGTERM", () => {
-  void sdk.shutdown().then(() => process.exit(0));
+  void sdk.shutdown().catch((error: unknown) => {
+    diag.warn(`The shutdown of the telemetry failed: ${String(error)}`);
+  });
 });
