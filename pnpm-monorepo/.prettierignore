@@ -1,5 +1,5 @@
 pnpm-lock.yaml
-# pnpm and Renovate write to this file (for example to minimumReleaseAgeExclude)
+# pnpm writes to this file (for example to minimumReleaseAgeExclude)
 # in a YAML format that is different from the format of Prettier
 pnpm-workspace.yaml
 apps/playwright/playwright-report/

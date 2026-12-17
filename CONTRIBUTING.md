@@ -65,7 +65,6 @@ Commit messages must follow [Conventional Commits](https://www.conventionalcommi
 - **CodeQL**: static security analysis
 - **Build collab server**: builds and pushes the collab server image on pushes to `main` (see [docs/development/releasing.md](./docs/development/releasing.md))
 - **terraform validate / plan / apply**: infrastructure changes (see [docs/development/setup-test-and-production.md](./docs/development/setup-test-and-production.md))
-- **Renovate**: automated dependency updates
 - **Release**, **Deploy Lambda functions**: production deployments (see [docs/development/releasing.md](./docs/development/releasing.md))
 - **Production database migrations**: applies the migrations of the selected branch to the production database; started manually (see [docs/development/changing-database-schema.md](./docs/development/changing-database-schema.md))
 - **Build Lambda functions**, **Send release event**: reusable helper workflows; Deploy Lambda functions and Release call them

@@ -35,7 +35,7 @@ overrides:
 
 preferFrozenLockfile: true
 saveExact: true
-# 7 days, in minutes. Renovate mirrors this with `minimumReleaseAge`.
+# 7 days, in minutes.
 # Non-strict: like npm, existing lockfile entries install fine; immature
 # versions are auto-collected into minimumReleaseAgeExclude and show up in
 # diffs instead of hard-failing CI.
@@ -75,7 +75,7 @@ audit:
 # `minimumReleaseAge`. pnpm appends to this list on its own.
 minimumReleaseAgeExclude:
   [
-    # Renovate security update: fast-xml-parser@5.12.0
+    # Security update: fast-xml-parser@5.12.0
     fast-xml-parser@5.12.0,
     # Security update GHSA-ghv9-86vm-4v8m (critical): no fixed version is 7 days old
     cross-spawn@7.1.2,

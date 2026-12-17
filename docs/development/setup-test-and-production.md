@@ -24,7 +24,7 @@ Create a database for each environment. The server must have:
 
    | Environment             | Variables                                                                                                                         | Secrets                             |
    | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
-   | (repository)            | `DOCKERHUB_USERNAME`                                                                                                              | `DOCKERHUB_TOKEN`, `RENOVATE_TOKEN` |
+   | (repository)            | `DOCKERHUB_USERNAME`                                                                                                              | `DOCKERHUB_TOKEN`                   |
    | `terraform-test`        | `IAM_ROLE_ARN`, `TFVARS`                                                                                                          |                                     |
    | `lambda-functions-test` | `IAM_ROLE_ARN`                                                                                                                    |                                     |
    | `Production`            | `SOKETI_APP_ID`, `SOKETI_APP_KEY`, `SOKETI_HOST`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` (see [7. Set up Vercel](#7-set-up-vercel)) | `DATABASE_URL`, `SOKETI_APP_SECRET` |

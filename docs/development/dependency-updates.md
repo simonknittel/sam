@@ -1,23 +1,34 @@
 # Dependency updates
 
-Renovate opens the update pull requests (see [renovate.json](../../renovate.json)). pnpm installs a version only when it is 7 days old or older (see the comments in [pnpm-workspace.yaml](../../pnpm-monorepo/pnpm-workspace.yaml)).
+Update the dependencies manually. Use only versions that are 7 days old or older, except for a security update. pnpm examines the age of the npm packages (see the comments in [pnpm-workspace.yaml](../../pnpm-monorepo/pnpm-workspace.yaml)). For the container images, the GitHub Actions and Terraform, examine the release date yourself.
 
-## Repair a failed Renovate pull request
+For a major update of Node.js, see [Node.js major update](./releasing.md#nodejs-major-update).
 
-1. Check out the Renovate branch in a worktree.
-2. Push the fix commits to the same branch. Renovate does not change a branch that has a commit from a different author.
-3. Merge the pull request when CI passes.
+## Held versions
+
+Do not update these dependencies without the related work:
+
+- **OpenTelemetry: SDK 2.x.** Keep the `@opentelemetry/*` packages with a `2.x` version below `3.0.0`, the packages with a `0.x` version below `0.300.0`, `@opentelemetry/instrumentation-aws-sdk` below `0.79.0`, `@opentelemetry/instrumentation-undici` below `0.34.0`, and `@opentelemetry/api` below `1.10.0`. The newer versions belong to the SDK 3.x. Migrate all packages together, because a part of the packages mixes the SDK 2.x and 3.x. Do not use `0.300.0`: its ESM build of `@opentelemetry/instrumentation-http` [breaks the app on Vercel](https://github.com/open-telemetry/opentelemetry-js/issues/7229).
+- **TimescaleDB: the version of the deployed databases.** The local and test databases must not run a newer version. Update the image only together with the deployed servers.
+
+## Versions in more than one file
+
+No check finds a difference between these files. Update them together:
+
+- **Container images of [compose.yml](../../compose.yml):** `pnpm-monorepo/apps/playwright/setup/stack.ts`, `pnpm-monorepo/packages/application/test/postgres.ts` and `scripts/mirror-database-production-to-stage.sh` pin some of the same images.
+- **Node.js:** `pnpm-monorepo/.nvmrc`, `pnpm-monorepo/apps/app/.vscode/launch.json` and the Dockerfiles of the collab server and the relay service.
+- **pnpm:** `packageManager` in `package.json` and in `pnpm-monorepo/package.json`.
 
 ## Known problems
 
 - **The `pnpm audit guard` step fails.** This step runs before all other steps of a job. Thus it can hide other failures. After you repair it, look for more failures. The step is also part of the Lambda job of the Release workflow: a new critical advisory blocks each release (the level is `audit.level` in `pnpm-workspace.yaml`).
 - **Two versions of `@tiptap/core`.** The tiptap packages require exact versions of each other. Update all `@tiptap/*` packages to the same version. Otherwise the postinstall script of `packages/wiki-editor` fails with "Two different types with this name exist".
 - **Two versions of `prosemirror-view` after a tiptap update.** The postinstall script of `packages/wiki-editor` fails with `TS2322` for `DecorationSet`. Run `pnpm dedupe` in `pnpm-monorepo`.
-- **An update passes CI, but the app fails on Vercel with `Cannot find module`.** The Playwright stack runs `next start` with the full `node_modules`. A function on Vercel has only the files that the build traced. Thus the tests cannot find a server package that loads a dependency in a manner that the build cannot trace. Example: an ESM build that loads a package through `createRequire`. When the release notes of a server package tell about a new build or module format, push the update to a `feature/*` branch and open the preview deployment before the release. If the package has the defect, hold its version with a rule in `renovate.json` until a release corrects it.
+- **An update passes CI, but the app fails on Vercel with `Cannot find module`.** The Playwright stack runs `next start` with the full `node_modules`. A function on Vercel has only the files that the build traced. Thus the tests cannot find a server package that loads a dependency in a manner that the build cannot trace. Example: an ESM build that loads a package through `createRequire`. When the release notes of a server package tell about a new build or module format, push the update to a `feature/*` branch and open the preview deployment before the release. If the package has the defect, hold its version until a release corrects it, and add it to [Held versions](#held-versions).
 - **Each Playwright test fails with `Executable doesn't exist` after an update of `@playwright/test`.** Install the browser of the new version: run `pnpm --filter @sam-monorepo/playwright exec playwright install chromium` in `pnpm-monorepo`.
 
 `pnpm why -r <package>` shows all versions of a package.
 
 ## Manual steps
 
-- pnpm and Renovate add entries to `minimumReleaseAgeExclude` in `pnpm-workspace.yaml`, but they do not remove them. Remove an entry when its version is older than 7 days.
+- pnpm adds entries to `minimumReleaseAgeExclude` in `pnpm-workspace.yaml`, but it does not remove them. Remove an entry when its version is older than 7 days.
