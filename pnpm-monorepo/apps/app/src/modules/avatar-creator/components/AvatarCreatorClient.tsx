@@ -179,6 +179,7 @@ export const AvatarCreatorClient = ({ className }: Props) => {
     }
 
     ctx.clearRect(0, 0, width, height);
+    // eslint-disable-next-line react-you-might-not-need-an-effect/no-event-handler -- See above: a part of the same drawing.
     if (backgroundColor) {
       const { centerX, centerY, radius } = getFrameCircle(width, height);
       ctx.save();

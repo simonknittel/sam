@@ -55,6 +55,7 @@ export const ScrambleIn = ({
       }, duration);
     };
 
+    // eslint-disable-next-line react-you-might-not-need-an-effect/no-external-store-subscription -- The timers are an animation, not a store with a snapshot that `useSyncExternalStore` can read.
     animate();
 
     return () => {

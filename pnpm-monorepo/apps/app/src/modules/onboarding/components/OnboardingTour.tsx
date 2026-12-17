@@ -54,6 +54,7 @@ const OnboardingTourView = ({ tour }: OnboardingTourViewProps) => {
   const step = steps.at(tour.stepIndex);
 
   useEffect(() => {
+    // eslint-disable-next-line react-you-might-not-need-an-effect/no-event-handler -- There is no user event: the eligible steps can change during the tour.
     if (!step) exitTour();
   }, [step, exitTour]);
 
@@ -61,6 +62,7 @@ const OnboardingTourView = ({ tour }: OnboardingTourViewProps) => {
   const isOnRequiredRoute = !requiredRoute || pathname === requiredRoute;
 
   useEffect(() => {
+    // eslint-disable-next-line react-you-might-not-need-an-effect/no-event-handler -- The navigation belongs to the step, not to one event: a tour can also start on a different page.
     if (!requiredRoute || pathname === requiredRoute) return;
     router.push(requiredRoute);
   }, [requiredRoute, pathname, router]);
@@ -205,7 +207,7 @@ const OnboardingStepCard = ({
     whileElementsMounted: autoUpdate,
   });
 
-  /* eslint-disable react-you-might-not-need-an-effect/no-event-handler, react-you-might-not-need-an-effect/no-pass-data-to-parent -- Scrolling the found target into view is imperative DOM work on an external system, not an event handler and not data passed to a parent. */
+  /* eslint-disable react-you-might-not-need-an-effect/no-event-handler -- Scrolling the found target into view is imperative DOM work on an external system, not an event handler. */
   useEffect(() => {
     if (!targetElement) return;
 
@@ -231,7 +233,7 @@ const OnboardingStepCard = ({
 
     targetElement.scrollIntoView({ block: "center", behavior });
   }, [targetElement]);
-  /* eslint-enable react-you-might-not-need-an-effect/no-event-handler, react-you-might-not-need-an-effect/no-pass-data-to-parent */
+  /* eslint-enable react-you-might-not-need-an-effect/no-event-handler */
 
   useEffect(() => {
     cardRef.current?.focus();
