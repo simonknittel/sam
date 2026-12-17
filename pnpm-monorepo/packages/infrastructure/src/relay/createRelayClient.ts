@@ -21,11 +21,13 @@ import {
 const LIVE_FRAME_TIMEOUT_MILLISECONDS = 1_500;
 
 export interface RelayClientOptions {
-  /**
-   * The public WebSocket URL of the relay service (`ws:` or `wss:`). The
-   * internal endpoints have the same host, with HTTP or HTTPS.
-   */
+  /** The public WebSocket URL of the relay service (`ws:` or `wss:`) */
   readonly url: string;
+  /**
+   * The URL for the requests to the internal endpoints. The default is the
+   * host of `url`, with HTTP or HTTPS.
+   */
+  readonly internalUrl?: string;
   /** The signing key of the app. Without a key, each request throws. */
   readonly signingKey: ApplicationContext["signingKey"];
   /** The issuer of the tokens: `urls.issuer` of the application context */
@@ -52,6 +54,7 @@ export interface RelayClientOptions {
  */
 export const createRelayClient = ({
   url,
+  internalUrl = url,
   signingKey,
   issuer,
   requestTimeoutMilliseconds,
@@ -81,9 +84,9 @@ export const createRelayClient = ({
     });
     const endpointUrl = new URL(
       RELAY_INTERNAL_PATHS[request.operation],
-      webSocketUrl,
+      internalUrl,
     );
-    endpointUrl.protocol = endpointUrl.protocol === "ws:" ? "http:" : "https:";
+    endpointUrl.protocol = endpointUrl.protocol.replace("ws", "http");
 
     const response = await fetch(endpointUrl, {
       method: "POST",

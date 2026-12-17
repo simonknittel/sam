@@ -31,7 +31,7 @@ const TOKEN_ALGORITHM = "HS256";
 const DISCONNECT_TIMEOUT_MILLISECONDS = 5_000;
 
 export interface CollabClientOptions {
-  /** `ws:` or `wss:` */
+  /** `ws:`, `wss:`, `http:` or `https:` */
   readonly url: string;
   readonly jwtSecret: string;
   readonly replaceTimeoutMilliseconds: number;
@@ -62,7 +62,7 @@ export const createCollabClient = ({
     return token.sign(key);
   };
 
-  /** The HTTP endpoints have the host of the WebSocket URL */
+  /** The HTTP endpoints have the host of `url` */
   const post = async (
     path: string,
     token: string,
@@ -70,7 +70,7 @@ export const createCollabClient = ({
     jsonBody?: string,
   ) => {
     const endpointUrl = new URL(path, url);
-    endpointUrl.protocol = endpointUrl.protocol === "ws:" ? "http:" : "https:";
+    endpointUrl.protocol = endpointUrl.protocol.replace("ws", "http");
 
     const response = await fetch(endpointUrl, {
       method: "POST",

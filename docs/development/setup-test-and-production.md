@@ -227,7 +227,8 @@ works only on the machine.
    WebSocket connection without a valid token.
 5. Set `RELAY_URL` (for example `wss://sam-relay.example.com`) in the
    Production environment of Vercel, not in the Preview environment. The
-   app sends the internal requests to the same host with HTTPS.
+   app sends the internal requests to the same host with HTTPS, or to
+   `RELAY_INTERNAL_URL` if you set it.
 
 ## 11. Set up the search index
 
@@ -266,4 +267,6 @@ find nothing.
    many requests with a wrong key. Then set `MEILISEARCH_URL` and
    `MEILISEARCH_SEARCH_KEY` (the key of the app) in the Production environment
    of Vercel, not in the Preview environment. The next deployment of the app
-   uses them.
+   uses them. An app in the same network as Meilisearch can use an internal
+   address (see [env.ts](../../pnpm-monorepo/apps/app/src/env.ts)). The function
+   needs the public address.

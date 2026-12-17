@@ -100,7 +100,7 @@ const createApplicationContext = (): ApplicationContext => ({
   collab:
     env.COLLAB_URL && env.COLLAB_JWT_SECRET
       ? createCollabClient({
-          url: env.COLLAB_URL,
+          url: env.COLLAB_INTERNAL_URL ?? env.COLLAB_URL,
           jwtSecret: env.COLLAB_JWT_SECRET,
           // A replace runs in an interactive request, thus a hanging collab
           // server must not hold the request open for long
@@ -151,6 +151,7 @@ const createApplicationContext = (): ApplicationContext => ({
   relay: env.RELAY_URL
     ? createRelayClient({
         url: env.RELAY_URL,
+        internalUrl: env.RELAY_INTERNAL_URL,
         signingKey: getSigningKey,
         issuer: getApplicationUrls().issuer,
         // A ban runs in an interactive request, thus a hanging relay service

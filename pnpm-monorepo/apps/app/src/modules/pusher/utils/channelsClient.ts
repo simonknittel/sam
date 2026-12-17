@@ -8,6 +8,15 @@ import {
 const REQUEST_TIMEOUT_MILLISECONDS = 5_000;
 
 const getServerAddress = () => {
+  if (env.PUSHER_CHANNELS_INTERNAL_URL) {
+    const { hostname, port, protocol } = new URL(
+      env.PUSHER_CHANNELS_INTERNAL_URL,
+    );
+    const useTls = protocol === "https:";
+    const defaultPort = useTls ? 443 : 80;
+    return { host: hostname, port: Number(port) || defaultPort, useTls };
+  }
+
   return {
     host: env.PUSHER_CHANNELS_HOST,
     port: env.PUSHER_CHANNELS_SECURE_PORT || env.PUSHER_CHANNELS_PORT,

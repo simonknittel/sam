@@ -5,14 +5,42 @@ import * as z from "zod/mini";
 
 const LOOPBACK_HOSTNAMES: readonly string[] = ["localhost", "127.0.0.1", "::1"];
 
+const isLoopbackHostname = (hostname: string) =>
+  LOOPBACK_HOSTNAMES.includes(hostname.replace(/^\[|\]$/g, ""));
+
 /** For endpoints that the app sends credentials to */
 const isEncryptedOrLoopbackUrl = (value: string) => {
   const { protocol, hostname } = new URL(value);
+  return protocol === "https:" || isLoopbackHostname(hostname);
+};
+
+/**
+ * One DNS label, for example the name of a service in a Docker network. No
+ * host on the internet has such a name. Excludes IP addresses.
+ */
+const SINGLE_LABEL_HOSTNAME = /^[a-z0-9-]+$/;
+
+/**
+ * For endpoints that the app sends credentials or protected content to, also
+ * on a private network
+ */
+const isEncryptedOrInternalUrl = (value: string) => {
+  const { protocol, hostname } = new URL(value);
   return (
     protocol === "https:" ||
-    LOOPBACK_HOSTNAMES.includes(hostname.replace(/^\[|\]$/g, ""))
+    isLoopbackHostname(hostname) ||
+    SINGLE_LABEL_HOSTNAME.test(hostname)
   );
 };
+
+const internalUrlSchema = z
+  .url({ protocol: /^https?$/ })
+  .check(
+    z.refine(
+      isEncryptedOrInternalUrl,
+      "must use https unless it is loopback or a host name without a dot",
+    ),
+  );
 
 /**
  * No default in production: the emails, the logins and the tokens would
@@ -134,6 +162,13 @@ export const env = createEnv({
     PUSHER_CHANNELS_PORT: z._default(z.coerce.number(), 6001),
     PUSHER_CHANNELS_SECURE_PORT: z.optional(z.coerce.number()),
     /**
+     * Address for the requests of the server, for example on a private
+     * network. If unset, the server uses the address of the browser. Plain
+     * HTTP only to the local machine or to a host name without a dot, for
+     * example a service in a Docker network.
+     */
+    PUSHER_CHANNELS_INTERNAL_URL: z.optional(internalUrlSchema),
+    /**
      * Public base of the uploads bucket: either a bare host (e.g. an R2
      * public bucket domain — https is implied and the upload id is the sole
      * path segment) or a full base URL incl. scheme, port and bucket path
@@ -151,6 +186,8 @@ export const env = createEnv({
      * read-only if unset.
      */
     COLLAB_URL: z.optional(z.url({ protocol: /^wss?$/ })),
+    /** See PUSHER_CHANNELS_INTERNAL_URL */
+    COLLAB_INTERNAL_URL: z.optional(internalUrlSchema),
     /**
      * WebSocket URL of the relay service of the Remote Control Program
      * (apps/relay), for example wss://sam-relay.example.com. The browser
@@ -160,21 +197,14 @@ export const env = createEnv({
      * docs/development/setup-local-machine.md#embedded-app-authentication for the key).
      */
     RELAY_URL: z.optional(z.url({ protocol: /^wss?$/ })),
+    /** See PUSHER_CHANNELS_INTERNAL_URL */
+    RELAY_INTERNAL_URL: z.optional(internalUrlSchema),
     /**
      * The search index (Meilisearch). The searches of the app show an error if
-     * the URL or the key is unset. Plain HTTP is refused unless it points at
-     * the local machine: the answers contain content with permissions.
+     * the URL or the key is unset. Plain HTTP only to the local machine or to
+     * a host name without a dot: the answers contain content with permissions.
      */
-    MEILISEARCH_URL: z.optional(
-      z
-        .url({ protocol: /^https?$/ })
-        .check(
-          z.refine(
-            isEncryptedOrLoopbackUrl,
-            "must use https unless it is loopback",
-          ),
-        ),
-    ),
+    MEILISEARCH_URL: z.optional(internalUrlSchema),
     /** An API key that can only search */
     MEILISEARCH_SEARCH_KEY: z.optional(z.string()),
     /** Several databases can share one Meilisearch, each with its own prefix */

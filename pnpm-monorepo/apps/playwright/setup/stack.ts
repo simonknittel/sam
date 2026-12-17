@@ -200,6 +200,7 @@ export const soketiEnvironment = (soketiPort: number) =>
     PUSHER_CHANNELS_HOST: "localhost",
     PUSHER_CHANNELS_PORT: soketiPort.toString(),
     PUSHER_CHANNELS_SECURE_PORT: "",
+    PUSHER_CHANNELS_INTERNAL_URL: "",
   }) as const;
 
 export const relayImageTag = `sam-relay-playwright:${checkoutId}`;
