@@ -6,8 +6,6 @@ import Note from "@/modules/common/components/Note";
 import type { FlowDiagram } from "@sam-monorepo/application";
 import {
   addEdge,
-  applyEdgeChanges,
-  applyNodeChanges,
   Background,
   BackgroundVariant,
   ControlButton,
@@ -21,7 +19,7 @@ import {
   type OnEdgesChange,
   type OnNodesChange,
 } from "@xyflow/react";
-import "@xyflow/react/dist/style.css";
+import "@xyflow/react/style.css";
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type MouseEventHandler } from "react";
 import { FaPen, FaSave } from "react-icons/fa";
@@ -72,18 +70,19 @@ export const Flow = ({
 
   const onNodesChange: OnNodesChange = (changes) => {
     if (
-      changes.some((change) => {
+      changes.toArray().some((change) => {
         if (change.type === "select") return false;
         if (change.type === "dimensions" && !change.resizing) return false;
         return true;
       })
     )
       setUnsaved(true);
-    return setNodes((nds) => applyNodeChanges(changes, nds));
+    return setNodes((nds) => changes.applyTo(nds));
   };
   const onEdgesChange: OnEdgesChange = (changes) => {
-    if (changes.some((change) => change.type !== "select")) setUnsaved(true);
-    return setEdges((eds) => applyEdgeChanges(changes, eds));
+    if (changes.toArray().some((change) => change.type !== "select"))
+      setUnsaved(true);
+    return setEdges((eds) => changes.applyTo(eds));
   };
   const onConnect: OnConnect = (params) => {
     setUnsaved(true);
@@ -137,7 +136,7 @@ export const Flow = ({
         nodesConnectable={isUpdating}
         nodesFocusable={isUpdating}
         edgesFocusable={isUpdating}
-        colorMode="dark"
+        forceColorMode="dark"
         minZoom={0.25}
       >
         <Background color="#444" variant={BackgroundVariant.Dots} />

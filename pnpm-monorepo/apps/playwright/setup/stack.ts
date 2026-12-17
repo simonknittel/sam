@@ -19,7 +19,7 @@ const checkoutId = createHash("sha256")
  * the dev stack and production use: PostgreSQL with TimescaleDB.
  */
 export const postgresImage =
-  "timescale/timescaledb:2.32.1-pg18@sha256:70e6526ad8e31e3f4833f2c5863b50b92d7a6bee4d432ad1f660e2c6dd956d94";
+  "timescale/timescaledb:2.32.2-pg18@sha256:6b38681d5832254df944b5af2afaaacbe624fe51d6a3027d0a6413da4240eedf";
 
 /** The command line of the psql service of compose.yml (see there). */
 export const postgresCommand = [
