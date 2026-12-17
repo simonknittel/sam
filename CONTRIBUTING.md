@@ -49,6 +49,10 @@ cd pnpm-monorepo/apps/playwright
 pnpm test
 ```
 
+## Code conventions
+
+See [Code conventions](./docs/development/code-conventions.md)
+
 ## Format the code
 
 Prettier formats the `pnpm-monorepo` directory. Run `pnpm run format` from `pnpm-monorepo` before you commit. CI checks only `apps/app`.

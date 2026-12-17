@@ -1,0 +1,51 @@
+# Code conventions
+
+For the format of the code and the commit messages, see [CONTRIBUTING.md](../../CONTRIBUTING.md#format-the-code). For the location of new code, see [How to add a piece of logic](../architecture/README.md#how-to-add-a-piece-of-logic).
+
+## Common module
+
+Reuse the code of [`modules/common`](../../pnpm-monorepo/apps/app/src/modules/common) of the app when possible, especially the components.
+
+## Server actions
+
+- Write a server action with [`createUseCaseAction()`](../../pnpm-monorepo/apps/app/src/modules/application/createUseCaseAction.ts) when possible. It calls one use case, maps the typed errors, refreshes, and gives the success text or a redirect.
+- An action that needs more (for example a cookie, an app-only option or its own `catch`) uses [`createAuthenticatedAction()`](../../pnpm-monorepo/apps/app/src/modules/actions/utils/createAction.tsx).
+- A client component calls an action with `useAction()` or `runAction()` of [`modules/actions`](../../pnpm-monorepo/apps/app/src/modules/actions/utils).
+
+## Immutable definitions
+
+Stored data refers to these definitions. Do not change or delete an existing definition: add a new version.
+
+### Audit event types
+
+The system log is immutable, and its old entries must stay valid.
+
+- To change an [`AuditEventType`](../../pnpm-monorepo/packages/domain/src/AuditEventTypes.ts), add a new version of the type (for example `SHIP_CREATED_V2`) and use it in the code. A new event gets a type with a new name.
+- Mark a type that is no longer necessary with `@deprecated`, and keep it.
+
+### Patterns of the Log Analyzer
+
+The Log Analyzer must be able to read old log files and the shared entries in the database. A pattern is a value of `LogAnalyzerEntryType` together with its entry in `LOG_ANALYZER_ENTRY_PATTERNS` ([`logAnalyzerEntries.ts`](../../pnpm-monorepo/packages/domain/src/logAnalyzer/logAnalyzerEntries.ts)).
+
+- Do not change the value, `marker`, `regex` or `takesTimeOfPrecedingLine` of a pattern. Only the maintainer can decide on an exception.
+- To change a pattern, add a pattern with a new version of the type (for example `JoinPuV2 = "joinPuV2"`) and set its `supersedes` to the old type.
+- Add a type that is no longer necessary to `RETIRED_LOG_ANALYZER_ENTRY_TYPES`, and keep its pattern.
+- The presentation of a type in `PATTERNS` of the app (title, icon, category and message) can change.
+
+## Guides of the apps
+
+The guides of the apps (`<App>Guide.tsx`, with the screenshots in `assets/guide/` of the module) name tiles, labels and buttons. When you change the layout or the labels of a page, update the texts and the screenshots of the guide of its app. No test finds an outdated guide.
+
+## Changelog entries
+
+A change that modifies user-facing behavior, adds a feature, fixes a bug or removes functionality can get a changelog entry. The maintainer decides if an entry is necessary. Formatting, refactoring without a change in behavior, and dependency updates without an effect on the API get no entry.
+
+An entry is one Markdown file (GitHub Flavored Markdown) with a YAML header block in [`changelog/entries/`](../../pnpm-monorepo/apps/app/src/modules/changelog/entries). Use an existing entry as the template. Put images into `changelog/assets/`.
+
+The `key` in the header is the file name without `.md`. Do not change the key of an existing entry, because the read markers and the system log store it.
+
+To check the entries, run this command in `pnpm-monorepo`:
+
+```sh
+pnpm --filter @sam-monorepo/app exec vitest run src/modules/changelog
+```
