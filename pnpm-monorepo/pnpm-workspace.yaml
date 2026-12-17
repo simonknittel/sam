@@ -75,8 +75,18 @@ audit:
 # `minimumReleaseAge`. pnpm appends to this list on its own.
 minimumReleaseAgeExclude:
   [
-    # Security update: fast-xml-parser@5.12.0
-    fast-xml-parser@5.12.0,
-    # Security update GHSA-ghv9-86vm-4v8m (critical): no fixed version is 7 days old
-    cross-spawn@7.1.2,
+    # Security update of Next.js: no fixed version is 7 days old
+    # (https://nextjs.org/blog/december-2026-security-release)
+    "@next/env@16.5.2",
+    "@next/eslint-plugin-next@16.5.2",
+    "@next/swc-darwin-arm64@16.5.2",
+    "@next/swc-darwin-x64@16.5.2",
+    "@next/swc-linux-arm64-gnu@16.5.2",
+    "@next/swc-linux-arm64-musl@16.5.2",
+    "@next/swc-linux-x64-gnu@16.5.2",
+    "@next/swc-linux-x64-musl@16.5.2",
+    "@next/swc-win32-arm64-msvc@16.5.2",
+    "@next/swc-win32-x64-msvc@16.5.2",
+    eslint-config-next@16.5.2,
+    next@16.5.2,
   ]
