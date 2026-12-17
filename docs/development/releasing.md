@@ -2,7 +2,7 @@
 
 There is a single branch (`main`). A push to `main` alone never deploys to production:
 
-- Vercel only creates _preview_ deployments for pushes, and only for `feature/*` branches (see the [ignored build step](../../.vercel/ignore-step.sh)). The Production Branch of the project points to `production-gate`, a frozen branch with a ruleset that blocks all pushes. Vercel requires that the Production Branch exists in the repository.
+- Vercel builds nothing for pushes (see the [ignored build step](../../.vercel/ignore-step.sh)). The Production Branch of the project points to `production-gate`, a frozen branch with a ruleset that blocks all pushes. Vercel requires that the Production Branch exists in the repository.
 - Only the [Release workflow](../../.github/workflows/release.yml) deploys the Lambda functions. As an alternative, start the [Deploy Lambda functions workflow](../../.github/workflows/deploy-lambda-functions.yml) manually.
 
 ## Release workflow
@@ -82,7 +82,7 @@ By default, the Prisma client names all columns of a model in its queries. Thus 
 
 Update to a new major version only after the start of its long-term support (LTS). Put these changes into one pull request: `pnpm-monorepo/.nvmrc`, the launch configuration of VS Code, `engines` of the app, the runtime of the Lambda functions (`terraform/*.tf`), the base images of the collab server and the relay service, and `@types/node`. The build script of the Lambda functions reads its esbuild target from `.nvmrc`.
 
-1. Start the update when AWS Lambda has the runtime (see [Lambda runtimes](https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtimes.html)) and Vercel supports the version (see [Node.js versions on Vercel](https://vercel.com/docs/functions/runtimes/node-js/node-js-versions)). Only `feature/*` branches get a preview deployment. From a different branch, the release is the first build on Vercel with the new version.
+1. Start the update when AWS Lambda has the runtime (see [Lambda runtimes](https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtimes.html)) and Vercel supports the version (see [Node.js versions on Vercel](https://vercel.com/docs/functions/runtimes/node-js/node-js-versions)). The release is the first build on Vercel with the new version.
 2. Build the images of the collab server and the relay service locally: the build workflows run only on `main`. The tags of the base images contain the Alpine version, which can be different for the new major version.
 3. Make sure that the [terraform plan workflow](../../.github/workflows/terraform-plan.yml) of the pull request shows only the changes of the runtime, because the apply in step 5 applies everything on `main`. If the workflow does not accept the new runtime, update the AWS provider in the same pull request.
 4. Merge the pull request.

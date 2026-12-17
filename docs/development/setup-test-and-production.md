@@ -233,10 +233,9 @@ works only on the machine.
 ## 11. Set up the search index
 
 The searches of the app need a Meilisearch (see
-[Search](../architecture/search.md)). Without it, they show an error. The
-preview deployments have no search index. Do the steps in this order, and
-release the app only after the last step: else the searches show an error or
-find nothing.
+[Search](../architecture/search.md)). Without it, they show an error. Do the
+steps in this order, and release the app only after the last step: else the
+searches show an error or find nothing.
 
 1. Run the image of [compose.yml](../../compose.yml) with a master key and with
    a public host name with TLS. The language model of the hits by meaning needs
