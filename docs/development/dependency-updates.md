@@ -9,6 +9,7 @@ For a major update of Node.js, see [Node.js major update](./releasing.md#nodejs-
 Do not update these dependencies without the related work:
 
 - **OpenTelemetry: SDK 2.x.** Keep the `@opentelemetry/*` packages with a `2.x` version below `3.0.0`, the packages with a `0.x` version below `0.300.0`, `@opentelemetry/instrumentation-aws-sdk` below `0.79.0`, `@opentelemetry/instrumentation-undici` below `0.34.0`, and `@opentelemetry/api` below `1.10.0`. The newer versions belong to the SDK 3.x. Migrate all packages together, because a part of the packages mixes the SDK 2.x and 3.x. Do not use `0.300.0`: its ESM build of `@opentelemetry/instrumentation-http` [breaks the app on Vercel](https://github.com/open-telemetry/opentelemetry-js/issues/7229).
+- **marked: the major version of `@tiptap/markdown`.** `packages/wiki-editor` gives its own instance of marked to `@tiptap/markdown`. `pnpm why -r marked` shows the version of `@tiptap/markdown`.
 - **TimescaleDB: the version of the deployed databases.** The local and test databases must not run a newer version. Update the image only together with the deployed servers.
 
 ## Versions in more than one file
