@@ -1,3 +1,4 @@
+import { env } from "@/env";
 import { authOptions } from "@/modules/auth/server";
 import { getLoginErrorPath, LoginError } from "@/modules/auth/utils/loginError";
 import { log } from "@/modules/logging";
@@ -31,7 +32,8 @@ const handleGet = async (
   if (isCancelledLogin) {
     log.info("Login cancelled at Discord");
     return NextResponse.redirect(
-      new URL(getLoginErrorPath(LoginError.LoginCancelled), request.url),
+      // `request.url` has the internal address of the server
+      new URL(getLoginErrorPath(LoginError.LoginCancelled), env.APP_BASE_URL),
     );
   }
 

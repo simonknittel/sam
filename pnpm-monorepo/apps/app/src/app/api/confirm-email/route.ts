@@ -1,3 +1,4 @@
+import { env } from "@/env";
 import { getApplicationContext } from "@/modules/application";
 import apiErrorHandler from "@/modules/common/utils/apiErrorHandler";
 import {
@@ -25,10 +26,14 @@ export async function GET(request: NextRequest) {
       getApplicationContext(),
       input,
     );
-    if (!confirmed)
-      return NextResponse.redirect(new URL("/email-confirmation", request.url));
 
-    return NextResponse.redirect(new URL("/clearance", request.url));
+    // `request.url` has the internal address of the server
+    return NextResponse.redirect(
+      new URL(
+        confirmed ? "/clearance" : "/email-confirmation",
+        env.APP_BASE_URL,
+      ),
+    );
   } catch (error) {
     return apiErrorHandler(error);
   }
