@@ -177,6 +177,7 @@ export const WebPushBrowserProvider = ({ subscriptions, children }: Props) => {
       });
     };
 
+    // eslint-disable-next-line react-you-might-not-need-an-effect/no-external-store-subscription -- The browser gives the state only asynchronously, thus `useSyncExternalStore` cannot read a snapshot.
     update();
 
     /**
