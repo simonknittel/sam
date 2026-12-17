@@ -19,7 +19,8 @@ export default async function Page() {
   if (!(await getUnleashFlag(UNLEASH_FLAG.EnableCareBearShooter)))
     redirect("/");
 
-  if (!env.NEXT_PUBLIC_CARE_BEAR_SHOOTER_BUILD_URL) {
+  const buildUrl = env.CARE_BEAR_SHOOTER_BUILD_URL;
+  if (!buildUrl) {
     log.info("Missing environment variables for Care Bear Shooter");
     notFound();
   }
@@ -27,7 +28,7 @@ export default async function Page() {
   return (
     <main className="relative flex min-h-dvh items-center justify-center background-primary">
       <Suspense fallback={<>Loading ...</>}>
-        <GameLoader />
+        <GameLoader buildUrl={buildUrl} />
       </Suspense>
     </main>
   );

@@ -15,7 +15,7 @@ import { createHash, createPrivateKey, createPublicKey } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { parseEnv } from "node:util";
 
-// The default of NEXT_PUBLIC_BASE_URL in pnpm-monorepo/apps/app/src/env.ts
+// The default of APP_BASE_URL in pnpm-monorepo/apps/app/src/env.ts
 const DEFAULT_APP_BASE_URL = "http://localhost:3000";
 
 const createJsonWebKeySet = (base64EncodedPrivateKeyPem) => {
@@ -51,7 +51,7 @@ const jsonWebKeySet = createJsonWebKeySet(appEnv.EMBED_JWT_PRIVATE_KEY);
 process.stdout.write(
   [
     `SAM_APP_JWK_SET_VALUE=${Buffer.from(JSON.stringify(jsonWebKeySet)).toString("base64")}`,
-    `SAM_APP_BASE_URL=${appEnv.NEXT_PUBLIC_BASE_URL || DEFAULT_APP_BASE_URL}`,
+    `SAM_APP_BASE_URL=${appEnv.APP_BASE_URL || DEFAULT_APP_BASE_URL}`,
     "",
   ].join("\n"),
 );

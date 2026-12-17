@@ -12,16 +12,16 @@ database for each test case.
   flags) container, one Soketi (realtime) container and one Meilisearch
   (search) container, builds the collab
   image from `apps/collab/Dockerfile` and the relay image from
-  `apps/relay/Dockerfile`, and runs `next build` for the app. The values of
-  `appDummyEnvironment` and `soketiEnvironment` (`setup/stack.ts`) win over
-  the developer `.env`, for example the pinned `NEXT_PUBLIC_BASE_URL` and
-  the Soketi settings, which the build inlines. Thus Soketi has a fixed host
-  port for each checkout (`soketiHostPort`).
+  `apps/relay/Dockerfile`, and runs `next build` for the app. The build gets
+  no settings of the stack, because the app reads its settings when it
+  starts.
 - **Per worker** (`fixtures/test.ts`): each Playwright worker clones its own
   database from the template. It also starts its own collab container, its
   own relay container (the relay service of the Remote Control Program), its
   own Discord mock, its own server for the client documents of the MCP test
-  client (`fixtures/cimd-server.ts`) and its own `next start` instance.
+  client (`fixtures/cimd-server.ts`) and its own `next start` instance. The
+  environment of this instance (`setup/stack.ts`) wins over the developer
+  `.env`.
   Tests of different workers can never interfere with each other — except
   through the shared Unleash server, the shared Soketi app and the shared
   RustFS container with its `uploads` bucket. The channels of Soketi contain

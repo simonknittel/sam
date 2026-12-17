@@ -264,9 +264,10 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
             // Also overrides any UNLEASH_* variables of the dev shell — the
             // suite must never talk to a live flag provider
             ...unleashEnvironment(state.unleashPort, appName),
-            ...soketiEnvironment,
+            ...soketiEnvironment(state.soketiPort),
             ...meilisearchEnvironment(state, workerInfo.workerIndex),
             DATABASE_URL: workerDatabaseUrl,
+            APP_BASE_URL: baseURL,
             NEXTAUTH_URL: baseURL,
             COLLAB_URL: `ws://localhost:${collabContainer.getMappedPort(collabPort)}`,
             COLLAB_JWT_SECRET: collabJwtSecret,

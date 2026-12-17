@@ -281,11 +281,10 @@ services:
     # uses the same SAM_APP_* variables.
     environment:
       SAM_GRAFANA_ROOT_URL: http://127.0.0.1:${SAM_GRAFANA_PORT:-3100}/
-      # The issuer of the embed tokens: NEXT_PUBLIC_BASE_URL of the app
+      # The issuer of the embed tokens: APP_BASE_URL of the app
       SAM_GRAFANA_APP_BASE_URL: ${SAM_APP_BASE_URL:-http://localhost:3000}
       # The origin of the app in the browser, the only origin that can show
-      # Grafana in a frame. It is different from the issuer in a worktree,
-      # because NEXT_PUBLIC_BASE_URL does not change with the port.
+      # Grafana in a frame
       SAM_GRAFANA_APP_ORIGIN: ${SAM_APP_ORIGIN:-http://localhost:3000}
       # The base64 of the JSON Web Key Set of the EMBED_JWT_PRIVATE_KEY of
       # the app. The default is an empty key set: Grafana then refuses each

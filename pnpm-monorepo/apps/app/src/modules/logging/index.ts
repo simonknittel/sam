@@ -28,7 +28,7 @@ const createLogLevel =
       timestamp: new Date().toISOString(),
       level,
       message,
-      host: env.NEXT_PUBLIC_HOST,
+      host: new URL(env.APP_BASE_URL).host,
       stack: new Error().stack,
       ...(env.COMMIT_SHA && { commitSha: env.COMMIT_SHA }),
     };

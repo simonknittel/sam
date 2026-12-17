@@ -1,22 +1,12 @@
 import type { APIRequestContext } from "@playwright/test";
 import { createHash } from "node:crypto";
-import { readMcpServerMetadata } from "../fixtures/oauth";
 import { expect, test } from "../fixtures/test";
 
 const sha256 = (bytes: Buffer) =>
   createHash("sha256").update(bytes).digest("hex");
 
-/**
- * The URLs in the files come from NEXT_PUBLIC_BASE_URL (see setup/stack.ts).
- * Thus the test requests only the path of a URL from the worker.
- */
-const getFromIssuer = async (
-  request: APIRequestContext,
-  url: string,
-  issuer: string,
-) => {
-  expect(new URL(url).origin).toBe(new URL(issuer).origin);
-  const response = await request.get(new URL(url).pathname);
+const getArchive = async (request: APIRequestContext, url: string) => {
+  const response = await request.get(url);
   expect(response.status()).toBe(200);
 
   return response;
@@ -47,7 +37,6 @@ test.describe("the files for AI agents", () => {
   test("the Claude marketplace is public and gives the digest of the plugin archive", async ({
     request,
   }) => {
-    const { issuer } = await readMcpServerMetadata(request);
     const marketplaceResponse = await request.get(
       "/api/ai-agents/claude/marketplace.json",
     );
@@ -58,11 +47,7 @@ test.describe("the files for AI agents", () => {
     if (!plugin) throw new Error("The marketplace has no plugin");
     expect(plugin.source.source).toBe("archive");
 
-    const archiveResponse = await getFromIssuer(
-      request,
-      plugin.source.url,
-      issuer,
-    );
+    const archiveResponse = await getArchive(request, plugin.source.url);
     expect(archiveResponse.headers()["content-type"]).toBe("application/zip");
     expect(sha256(await archiveResponse.body())).toBe(plugin.source.sha256);
   });
@@ -70,7 +55,6 @@ test.describe("the files for AI agents", () => {
   test("the skill index is public and gives the digest of each skill archive", async ({
     request,
   }) => {
-    const { issuer } = await readMcpServerMetadata(request);
     const indexResponse = await request.get(
       "/.well-known/agent-skills/index.json",
     );
@@ -83,7 +67,7 @@ test.describe("the files for AI agents", () => {
 
     for (const entry of index.skills) {
       expect(entry.type).toBe("archive");
-      const archiveResponse = await getFromIssuer(request, entry.url, issuer);
+      const archiveResponse = await getArchive(request, entry.url);
       expect(`sha256:${sha256(await archiveResponse.body())}`).toBe(
         entry.digest,
       );

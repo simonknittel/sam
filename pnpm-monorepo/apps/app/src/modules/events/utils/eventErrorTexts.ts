@@ -9,7 +9,7 @@ import {
   LINEUP_MAX_POSITIONS,
   LINEUP_MAX_POSITIONS_PER_LEVEL,
 } from "@sam-monorepo/domain";
-import { DESCRIPTION_TOO_LONG_TEXT } from "./discordEventDescription";
+import { getDescriptionTooLongText } from "./discordEventDescription";
 import { PASTE_TOO_DEEP_TEXT } from "./lineupTexts";
 
 const EVENT_NOT_FOUND_TEXT = "Event nicht gefunden";
@@ -55,7 +55,10 @@ export const EVENT_ERROR_TEXTS = {
   [EventErrorMessage.CitizenNotApplied]:
     "Der Citizen hat keine offene Teilnahmeanfrage für dieses Event.",
   [EventErrorMessage.EndBeforeStart]: "Das Ende muss nach dem Start liegen.",
-  [EventErrorMessage.DescriptionTooLong]: DESCRIPTION_TOO_LONG_TEXT,
+  /** The limit depends on the address of the app, which the build does not know */
+  get [EventErrorMessage.DescriptionTooLong]() {
+    return getDescriptionTooLongText();
+  },
   [EventErrorMessage.NoVisibilityRole]: "Wähle mindestens eine Rolle aus.",
   [EventErrorMessage.InvalidCoverImage]: "Ungültiges Titelbild",
   [EventErrorMessage.NoCitizenSelected]:

@@ -3,17 +3,19 @@ import {
   DISCORD_EVENT_DESCRIPTION_MAX_LENGTH,
 } from "@sam-monorepo/domain";
 import { describe, expect, test, vi } from "vitest";
-import { EVENT_DESCRIPTION_MAX_LENGTH } from "./discordEventDescription";
+import { getEventDescriptionLimit } from "./discordEventDescription";
 
 const { BASE_URL } = vi.hoisted(() => ({
   BASE_URL: "https://sam.example.com",
 }));
 
-vi.mock("@/env", () => ({ env: { NEXT_PUBLIC_BASE_URL: BASE_URL } }));
+vi.mock("@/modules/common/utils/getBrowserSettings", () => ({
+  getBrowserSettings: () => ({ appBaseUrl: BASE_URL }),
+}));
 
-describe("EVENT_DESCRIPTION_MAX_LENGTH", () => {
+describe("getEventDescriptionLimit", () => {
   test("leaves room for the note inside Discord's cap", () => {
-    const description = "a".repeat(EVENT_DESCRIPTION_MAX_LENGTH);
+    const description = "a".repeat(getEventDescriptionLimit());
 
     expect(
       buildDiscordEventDescription(

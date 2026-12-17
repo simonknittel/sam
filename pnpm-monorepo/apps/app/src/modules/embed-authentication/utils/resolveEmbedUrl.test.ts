@@ -56,7 +56,7 @@ const importModule = async (base64EncodedPrivateKeyPem?: string) => {
   vi.doMock("server-only", () => ({}));
   vi.doMock("@/env", () => ({
     env: {
-      NEXT_PUBLIC_BASE_URL: ISSUER,
+      APP_BASE_URL: ISSUER,
       EMBED_JWT_PRIVATE_KEY: base64EncodedPrivateKeyPem,
     },
   }));

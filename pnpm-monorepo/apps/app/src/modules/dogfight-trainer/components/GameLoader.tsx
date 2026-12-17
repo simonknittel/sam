@@ -2,10 +2,6 @@
 
 import dynamic from "next/dynamic";
 
-const Game = dynamic(() => import("./Game"), {
+export const GameLoader = dynamic(() => import("./Game"), {
   ssr: false,
 });
-
-export const GameLoader = () => {
-  return <Game />;
-};

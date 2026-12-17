@@ -33,20 +33,19 @@ import { expect, test } from "../fixtures/test";
 
 const SIGN_UP_NOTE = "Anmeldung nur über SAM, nicht über Discord:";
 
-/**
- * Only the path is asserted, because the origin comes from NEXT_PUBLIC_BASE_URL
- * (see setup/stack.ts).
- */
-const signUpNotePattern = (eventId: string, text?: string) =>
-  new RegExp(
-    `^${text ? `${text}\n\n` : ""}${SIGN_UP_NOTE}\nhttps?://[^/]+/app/events/${eventId}$`,
-  );
+const getSignUpNote = (
+  baseURL: string | undefined,
+  eventId: string,
+  text?: string,
+) =>
+  `${text ? `${text}\n\n` : ""}${SIGN_UP_NOTE}\n${baseURL}/app/events/${eventId}`;
 
 const VOICE_ENTITY_TYPE = 2;
 const STAGE_ENTITY_TYPE = 1;
 const EXTERNAL_ENTITY_TYPE = 3;
 
 test("the organizer publishes the event into a stage channel and unpublishes it again", async ({
+  baseURL,
   page,
   prisma,
   signIn,
@@ -95,8 +94,10 @@ test("the organizer publishes the event into a stage channel and unpublishes it 
   );
   expect(scheduledEvent).toMatchObject({
     name: "Operation Kanalfunk",
-    description: expect.stringMatching(
-      signUpNotePattern(event.id, "Wir treffen uns im Einsatzraum."),
+    description: getSignUpNote(
+      baseURL,
+      event.id,
+      "Wir treffen uns im Einsatzraum.",
     ),
     entity_type: STAGE_ENTITY_TYPE,
     channel_id: MOCK_STAGE_CHANNEL.id,
@@ -196,6 +197,7 @@ test("publishing to an external location defaults to the event's own URL", async
 });
 
 test("editing a published event updates it on Discord, a restriction keeps it there with a warning, and deleting it removes it", async ({
+  baseURL,
   page,
   prisma,
   signIn,
@@ -228,7 +230,7 @@ test("editing a published event updates it on Discord, a restriction keeps it th
   const scheduledEventId = published!.discordPublishedId!;
 
   expect(discordMock.scheduledEvents.get(scheduledEventId)).toMatchObject({
-    description: expect.stringMatching(signUpNotePattern(event.id)),
+    description: getSignUpNote(baseURL, event.id),
   });
 
   await page.getByLabel("Titel").fill("Operation Zweitfassung");
@@ -240,9 +242,7 @@ test("editing a published event updates it on Discord, a restriction keeps it th
 
   expect(discordMock.scheduledEvents.get(scheduledEventId)).toMatchObject({
     name: "Operation Zweitfassung",
-    description: expect.stringMatching(
-      signUpNotePattern(event.id, "Jetzt mit Beschreibung."),
-    ),
+    description: getSignUpNote(baseURL, event.id, "Jetzt mit Beschreibung."),
   });
   expect(
     discordMock.requests.some(

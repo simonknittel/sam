@@ -53,7 +53,7 @@ export const authenticateEmbedUrl = withTrace(
 
     const { token, expiresAt } = await signEmbedToken({
       signingKey,
-      issuer: env.NEXT_PUBLIC_BASE_URL,
+      issuer: env.APP_BASE_URL,
       audience: embedAuthentication.audience,
       subject: entity.id,
       handle: entity.handle,

@@ -10,7 +10,7 @@ import {
   DISCORD_EVENT_NAME_MAX_LENGTH,
   GuildScheduledEventContentProblem,
 } from "@sam-monorepo/domain";
-import { EVENT_DESCRIPTION_MAX_LENGTH } from "./discordEventDescription";
+import { getEventDescriptionLimit } from "./discordEventDescription";
 import { EVENT_ERROR_TEXTS } from "./eventErrorTexts";
 
 const getProblemMessage = (problem: GuildScheduledEventContentProblem) => {
@@ -22,7 +22,7 @@ const getProblemMessage = (problem: GuildScheduledEventContentProblem) => {
       return `Der Titel ist länger als die ${DISCORD_EVENT_NAME_MAX_LENGTH} Zeichen, die Discord erlaubt. Kürze ihn, um das Event auf Discord zu veröffentlichen.`;
 
     case GuildScheduledEventContentProblem.DescriptionTooLong:
-      return `Die Kurzbeschreibung ist länger als die ${EVENT_DESCRIPTION_MAX_LENGTH.toLocaleString("de-DE")} Zeichen, die zusammen mit dem Hinweis zur Anmeldung auf Discord passen. Kürze sie, um das Event auf Discord zu veröffentlichen.`;
+      return `Die Kurzbeschreibung ist länger als die ${getEventDescriptionLimit().toLocaleString("de-DE")} Zeichen, die zusammen mit dem Hinweis zur Anmeldung auf Discord passen. Kürze sie, um das Event auf Discord zu veröffentlichen.`;
 
     case GuildScheduledEventContentProblem.LocationTooLong:
       return `Der Ort ist länger als die ${DISCORD_EVENT_LOCATION_MAX_LENGTH} Zeichen, die Discord erlaubt.`;

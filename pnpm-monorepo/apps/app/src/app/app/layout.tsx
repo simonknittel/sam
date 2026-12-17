@@ -1,3 +1,4 @@
+import { env } from "@/env";
 import { AdminToolbar } from "@/modules/admin-toolbar/components/AdminToolbar";
 import { getRequestActor } from "@/modules/application";
 import { AppsContextProvider } from "@/modules/apps/components/AppsContext";
@@ -97,12 +98,23 @@ export default async function AppLayout({ children }: LayoutProps<"/app">) {
     >
       <NuqsAdapter>
         <TRPCReactProvider>
-          <ChannelsProvider userId={authentication.session.user.id}>
+          <ChannelsProvider
+            userId={authentication.session.user.id}
+            appKey={env.PUSHER_CHANNELS_APP_KEY}
+            host={env.PUSHER_CHANNELS_HOST}
+            port={env.PUSHER_CHANNELS_PORT}
+            securePort={env.PUSHER_CHANNELS_SECURE_PORT}
+          >
             <NextIntlClientProvider>
               <RolesContextProvider roles={visibleRoles} tags={visibleRoleTags}>
                 <BirthdayCitizensProvider citizenIds={birthdayCitizenIds}>
                   <CitizenAvatarsProvider avatarUrls={citizenAvatarUrls}>
-                    <BrowserRuntimeProvider citizenId={runtimeCitizenId}>
+                    <BrowserRuntimeProvider
+                      citizenId={runtimeCitizenId}
+                      runtimeVersion={String(
+                        env.RELEASE_NUMBER ?? "development",
+                      )}
+                    >
                       <div {...seasonalThemeRootProps}>
                         <SkipToContentLink />
 

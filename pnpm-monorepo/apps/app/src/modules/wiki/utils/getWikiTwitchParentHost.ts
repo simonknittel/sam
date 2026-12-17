@@ -1,4 +1,4 @@
-import { env } from "@/env";
+import { getBrowserSettings } from "@/modules/common/utils/getBrowserSettings";
 
 /**
  * Twitch's player requires the embedding site's hostname (without port) as
@@ -6,4 +6,4 @@ import { env } from "@/env";
  * documents stay host-independent.
  */
 export const getWikiTwitchParentHost = () =>
-  new URL(`https://${env.NEXT_PUBLIC_HOST}`).hostname;
+  new URL(getBrowserSettings().appBaseUrl).hostname;

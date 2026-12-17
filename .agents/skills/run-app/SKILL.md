@@ -224,9 +224,8 @@ mode. Without `EMBED_JWT_PRIVATE_KEY`, the statistics page shows a note.
 See `docs/development/setup-local-machine.md` for the details and for a change of the
 dashboard.
 
-The issuer is the `NEXT_PUBLIC_BASE_URL` of the app, which is not set
-locally. Thus it is `http://localhost:3000` also in a worktree, and only the
-origin has the port of the slot. In the main checkout, the script starts the
+The issuer is the `APP_BASE_URL` of the app. In a worktree, the script sets
+it to the port of the slot. In the main checkout, the script starts the
 two Grafana containers with `docker compose up --no-deps`: this makes them
 if they are missing, and it never recreates `psql`.
 
@@ -302,8 +301,6 @@ typegen` in `apps/app`, or
 - **`Cannot read properties of undefined (reading 'findMany')` after a schema
   change** — the dev server keeps the old Prisma client, also after the
   build of `packages/database`. Kill the dev server and run `up.sh` again.
-- **An event URL has port 3000 in a worktree** — `NEXT_PUBLIC_BASE_URL` is
-  not set locally, thus the app uses `http://localhost:3000` in each slot.
 - **Queries fail on columns that exist in the Prisma schema** — the
   migrations are behind. `up.sh` applies them on every run in the checkout
   that it runs from, also in the main checkout, whose dev DB otherwise stays

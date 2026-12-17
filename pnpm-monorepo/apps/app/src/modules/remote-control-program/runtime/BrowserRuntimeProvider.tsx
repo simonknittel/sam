@@ -1,12 +1,8 @@
 "use client";
 
-import { env } from "@/env";
 import { createContext, useEffect, useMemo, type ReactNode } from "react";
 import { SharingPopoverProvider } from "../components/sharing-popover/SharingPopoverProvider";
 import { BrowserRuntimeController } from "./BrowserRuntimeController";
-
-/** The version in the `hello` of the relay protocol */
-const RUNTIME_VERSION = String(env.NEXT_PUBLIC_RELEASE_NUMBER ?? "development");
 
 /** Null when the user cannot use the Remote Control Program */
 export const BrowserRuntimeContext =
@@ -19,6 +15,8 @@ interface Props {
    * runtime. Each citizen has an own runtime in the browser.
    */
   readonly citizenId: string | null;
+  /** The version in the `hello` of the relay protocol */
+  readonly runtimeVersion: string;
   readonly children: ReactNode;
 }
 
@@ -27,16 +25,20 @@ interface Props {
  * `README.md`), and the open state of the sharing popover, which the control
  * UIs share with the items of the shell
  */
-export const BrowserRuntimeProvider = ({ citizenId, children }: Props) => {
+export const BrowserRuntimeProvider = ({
+  citizenId,
+  runtimeVersion,
+  children,
+}: Props) => {
   const controller = useMemo(
     () =>
       citizenId === null
         ? null
         : new BrowserRuntimeController({
-            runtimeVersion: RUNTIME_VERSION,
+            runtimeVersion,
             citizenId,
           }),
-    [citizenId],
+    [citizenId, runtimeVersion],
   );
 
   useEffect(() => {

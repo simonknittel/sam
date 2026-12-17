@@ -1,29 +1,31 @@
 "use client";
 
-import { env } from "@/env";
 import Script from "next/script";
 import { useRef } from "react";
 
 // @refresh reset
 
-const buildUrl = `${env.NEXT_PUBLIC_CARE_BEAR_SHOOTER_BUILD_URL}/Build`;
-
-const config = {
-  dataUrl: buildUrl + "/Build.data.br",
-  frameworkUrl: buildUrl + "/Build.framework.js.br",
-  codeUrl: buildUrl + "/Build.wasm.br",
+const createConfig = (buildUrl: string) => ({
+  dataUrl: `${buildUrl}/Build/Build.data.br`,
+  frameworkUrl: `${buildUrl}/Build/Build.framework.js.br`,
+  codeUrl: `${buildUrl}/Build/Build.wasm.br`,
   streamingAssetsUrl: "StreamingAssets",
   companyName: "Simon Knittel",
   productName: "Dogfight Trainer",
   productVersion: "3",
   showBanner: () => {},
-};
+});
 
-const Game = () => {
+interface Props {
+  readonly buildUrl: string;
+}
+
+const Game = ({ buildUrl }: Props) => {
   const canvasId = "unity-canvas";
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   const handleLoad = () => {
+    const config = createConfig(buildUrl);
     // @ts-expect-error createUnityInstance is injected globally by the Unity loader script
     // eslint-disable-next-line @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
     window.createUnityInstance(canvasRef.current, config).catch((message) => {
@@ -45,7 +47,7 @@ const Game = () => {
         className="absolute inset-0 hidden size-full xl:block"
       />
 
-      <Script src={`${buildUrl}/Build.loader.js`} onLoad={handleLoad} />
+      <Script src={`${buildUrl}/Build/Build.loader.js`} onLoad={handleLoad} />
     </>
   );
 };

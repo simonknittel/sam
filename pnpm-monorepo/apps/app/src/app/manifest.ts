@@ -9,6 +9,9 @@ import screenshotAppsSrc from "../assets/screenshots/screenshot-apps.avif";
 import screenshotDashboardMobileSrc from "../assets/screenshots/screenshot-dashboard-mobile.avif";
 import screenshotDashboardSrc from "../assets/screenshots/screenshot-dashboard.avif";
 
+/** The manifest contains the address of the app, which the build does not know */
+export const dynamic = "force-dynamic";
+
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "SAM - Sinister Incorporated",
@@ -16,8 +19,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description:
       "Sinister Administration Module (SAM) of our Star Citizen organization",
     categories: ["entertainment", "games"], // https://github.com/w3c/manifest/wiki/Categories
-    scope: env.NEXT_PUBLIC_BASE_URL,
-    start_url: `${env.NEXT_PUBLIC_BASE_URL}/app`,
+    scope: env.APP_BASE_URL,
+    start_url: `${env.APP_BASE_URL}/app`,
     shortcuts: [
       // Can't be individualized based on permissions
       {

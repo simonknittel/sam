@@ -58,11 +58,7 @@ export interface McpServerMetadata {
   readonly resource: string;
 }
 
-/**
- * The issuer and the resource come from NEXT_PUBLIC_BASE_URL (see
- * setup/stack.ts). Thus the tests take both values from the metadata (RFC
- * 9728), and send their requests to the URL of the worker.
- */
+/** The tests take both values from the metadata (RFC 9728), like a client */
 export const readMcpServerMetadata = (request: APIRequestContext) =>
   readProtectedResourceMetadata(
     request,

@@ -1,6 +1,5 @@
 "use client";
 
-import { env } from "@/env";
 import type { User } from "@sam-monorepo/database/browser";
 import Pusher from "pusher-js";
 import type { ReactNode } from "react";
@@ -15,32 +14,34 @@ const ChannelsContext = createContext<ChannelsContext | undefined>(undefined);
 interface Props {
   readonly children: ReactNode;
   readonly userId: User["id"];
+  readonly appKey: string;
+  readonly host: string;
+  readonly port: number;
+  /** With TLS. Without it, the browser connects to `port` without TLS. */
+  readonly securePort: number | undefined;
 }
 
-export const ChannelsProvider = ({ children, userId }: Props) => {
+export const ChannelsProvider = ({
+  children,
+  userId,
+  appKey,
+  host,
+  port,
+  securePort,
+}: Props) => {
   const [client, setClient] = useState<Pusher | null>(null);
 
   useEffect(() => {
     if (!client) {
-      if (
-        !env.NEXT_PUBLIC_PUSHER_CHANNELS_APP_ID ||
-        !env.NEXT_PUBLIC_PUSHER_CHANNELS_APP_KEY
-      ) {
-        console.info(
-          "[Pusher] Channels client not initialized, missing environment variables.",
-        );
-        return;
-      }
-
-      const pusher = new Pusher(env.NEXT_PUBLIC_PUSHER_CHANNELS_APP_KEY, {
+      const pusher = new Pusher(appKey, {
         cluster: "eu",
-        wsHost: env.NEXT_PUBLIC_PUSHER_CHANNELS_HOST,
-        wsPort: env.NEXT_PUBLIC_PUSHER_CHANNELS_PORT,
-        wssPort: env.NEXT_PUBLIC_PUSHER_CHANNELS_SECURE_PORT,
-        httpHost: env.NEXT_PUBLIC_PUSHER_CHANNELS_HOST,
-        httpPort: env.NEXT_PUBLIC_PUSHER_CHANNELS_PORT,
-        httpsPort: env.NEXT_PUBLIC_PUSHER_CHANNELS_SECURE_PORT,
-        forceTLS: env.NEXT_PUBLIC_PUSHER_CHANNELS_SECURE_PORT ? true : false,
+        wsHost: host,
+        wsPort: port,
+        wssPort: securePort,
+        httpHost: host,
+        httpPort: port,
+        httpsPort: securePort,
+        forceTLS: Boolean(securePort),
         userAuthentication: {
           endpoint: "/api/pusher/user-auth",
           transport: "ajax",
@@ -65,7 +66,7 @@ export const ChannelsProvider = ({ children, userId }: Props) => {
         console.info("[Pusher] Channels client disconnected.");
       }
     };
-  }, [userId, client]);
+  }, [userId, client, appKey, host, port, securePort]);
 
   const value = { client };
 

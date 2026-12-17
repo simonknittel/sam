@@ -3,7 +3,7 @@ import "server-only";
 import { env } from "@/env";
 import { listChangelogEntriesAsMarkdown } from "@/modules/changelog/utils/listChangelogEntriesAsMarkdown";
 import { listTrackedChangelogEntries } from "@/modules/changelog/utils/listTrackedChangelogEntries";
-import { getPublicUploadBaseUrl } from "@/modules/common/utils/getPublicUploadUrl";
+import { getBrowserSettings } from "@/modules/common/utils/getBrowserSettings";
 import { EMBED_TOKEN_ALGORITHM } from "@/modules/embed-authentication/utils/constants";
 import { getEmbedSigningKey } from "@/modules/embed-authentication/utils/getEmbedSigningKey";
 import { emitEvents } from "@/modules/eventbridge/utils";
@@ -58,14 +58,11 @@ const createStorage = (): ApplicationContext["storage"] => {
   });
 };
 
-/**
- * A static route handler that needs only the URLs uses this function, thus the
- * build does not make the other ports.
- */
+/** For a route handler that needs only the URLs, not the other ports */
 export const getApplicationUrls = (): ApplicationContext["urls"] =>
   createApplicationUrls({
-    baseUrl: env.NEXT_PUBLIC_BASE_URL,
-    publicUploadBaseUrl: getPublicUploadBaseUrl(),
+    baseUrl: env.APP_BASE_URL,
+    publicUploadBaseUrl: getBrowserSettings().publicUploadBaseUrl,
   });
 
 /**
@@ -117,7 +114,7 @@ const createApplicationContext = (): ApplicationContext => ({
     apiBaseUrl: env.DISCORD_API_BASE_URL,
     botToken: env.DISCORD_TOKEN,
     guildId: env.DISCORD_GUILD_ID,
-    userAgent: `DiscordBot (${env.NEXT_PUBLIC_BASE_URL}, ${env.COMMIT_SHA ?? "0.0.0"})`,
+    userAgent: `DiscordBot (${env.APP_BASE_URL}, ${env.COMMIT_SHA ?? "0.0.0"})`,
     // A publish runs in an interactive request, thus a hanging Discord must
     // not hold the request open for long
     requestTimeoutMilliseconds: 10_000,

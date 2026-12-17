@@ -26,7 +26,7 @@ vi.mock("next/server", () => ({
 vi.mock("@/env", () => ({
   env: {
     NODE_ENV: "production",
-    NEXT_PUBLIC_HOST: "sam.example.com",
+    APP_BASE_URL: "https://sam.example.com",
   },
 }));
 

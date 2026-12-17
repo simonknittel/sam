@@ -2,7 +2,7 @@ import { DiscordMarkdown } from "@/modules/common/components/DiscordMarkdown";
 import { getDiscordEventDescriptionFooter } from "@sam-monorepo/domain";
 import clsx from "clsx";
 import { useId } from "react";
-import { PLACEHOLDER_EVENT_URL } from "../utils/discordEventDescription";
+import { getPlaceholderEventUrl } from "../utils/discordEventDescription";
 import { getEventUrl } from "../utils/eventConstraints";
 
 interface Props {
@@ -50,7 +50,7 @@ export const EventDescriptionPreview = ({
 
           <p className="mt-1 wrap-anywhere whitespace-pre-line text-white/60">
             {getDiscordEventDescriptionFooter(
-              eventId ? getEventUrl(eventId) : PLACEHOLDER_EVENT_URL,
+              eventId ? getEventUrl(eventId) : getPlaceholderEventUrl(),
             )}
           </p>
         </div>

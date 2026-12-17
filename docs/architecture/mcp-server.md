@@ -119,7 +119,7 @@ Endpoints:
 | Variable                                   | Effect                                                                                                                                                                                                |
 | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `EMBED_JWT_PRIVATE_KEY`                    | Necessary for the tokens. Without it, the consent page refuses the access and the token endpoint answers `503`. See [Set up the local machine](../development/setup-local-machine.md#embedded-app-authentication). |
-| `NEXT_PUBLIC_BASE_URL`                     | The issuer of the tokens. The URLs of the resources and the client id of the desktop companion start with this URL. Each environment is its own issuer.                                               |
+| `APP_BASE_URL`                             | The issuer of the tokens. The URLs of the resources and the client id of the desktop companion start with this URL. Each environment is its own issuer.                                               |
 | `OAUTH_ALLOW_INSECURE_LOOPBACK_CLIENT_IDS` | `1` permits client ids with plain HTTP on a loopback host. Only the Playwright stack sets it. Never set it in a deployment: it weakens the SSRF protection of the document fetch.                     |
 
 Each resource has a kill switch (see [Resources](#resources)). While it
@@ -204,8 +204,7 @@ Thus the app also serves the skills and the MCP server as files.
 | `/.well-known/agent-skills/<skill>.zip`  | One skill with `SKILL.md` at the root of the archive.                                                                                                        |
 
 - The files are public: Claude Code cannot send credentials to a
-  marketplace, and the content comes from the public repository. The build
-  makes them as static files.
+  marketplace, and the content comes from the public repository.
 - The archives must be deterministic (a fixed file order and a fixed
   timestamp). The plugin has no version, thus Claude Code uses the SHA-256
   digest of the archive as the version. The marketplace and the index give

@@ -5,10 +5,8 @@ import { getDesktopCompanionClientMetadataDocument } from "@sam-monorepo/applica
 /**
  * The Client ID Metadata Document of the desktop companion, on its client id.
  * The authorization server of the app knows the same document without a
- * fetch. Public and static.
+ * fetch. Public.
  */
-export const dynamic = "force-static";
-
 export const GET = () =>
   metadataResponse(
     getDesktopCompanionClientMetadataDocument({ urls: getApplicationUrls() }),

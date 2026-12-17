@@ -6,8 +6,7 @@ export const appDirectory = path.join(monorepoRoot, "apps", "app");
 
 /**
  * Unique per checkout, thus parallel worktrees do not overwrite each other's
- * images between the build and the start of the containers, and do not use
- * the same host port.
+ * images between the build and the start of the containers.
  */
 const checkoutId = createHash("sha256")
   .update(monorepoRoot)
@@ -165,16 +164,6 @@ export const soketiContainerPort = 6001;
 export const soketiNetworkAlias = "soketi";
 
 /**
- * The host port of Soketi. The build of the app inlines the port of the
- * browser client (NEXT_PUBLIC_PUSHER_CHANNELS_PORT), thus a random port does
- * not work with PLAYWRIGHT_SKIP_BUILD=1. The port is fixed for each checkout.
- * The range 20000 to 29999 is below the ephemeral ports of Linux and macOS,
- * and the dev stack (compose.yml) uses no port in it.
- */
-export const soketiHostPort =
-  20_000 + (Number.parseInt(checkoutId.slice(0, 8), 16) % 10_000);
-
-/**
  * The largest event that Soketi accepts, in kilobytes. The default of the
  * Soketi version, set explicitly like in compose.yml. The relay containers
  * get the same value.
@@ -182,8 +171,7 @@ export const soketiHostPort =
 export const soketiMaximumEventPayloadKilobytes = 100;
 
 /**
- * One Soketi app for all workers: the build of the app inlines the app key,
- * and all workers use one build. The workers do not get the events of other
+ * One Soketi app for all workers. The workers do not get the events of other
  * workers, because the channel names contain the random ids of the rows of
  * the worker database (for example `private-citizen-<citizen id>`).
  */
@@ -200,20 +188,19 @@ export const soketiContainerEnvironment = {
 } as const;
 
 /**
- * Pusher environment of the app, for the build and for each worker. The
- * build inlines the NEXT_PUBLIC_ variables (also into the server code), thus
- * the app must never take them from the developer `.env`: that file points
- * at the Soketi of the dev stack. The empty secure port wins over a value of
- * the file (see appDummyEnvironment).
+ * Pusher environment of the app. The empty values win over the developer
+ * `.env` (see appDummyEnvironment), which points at the Soketi of the dev
+ * stack.
  */
-export const soketiEnvironment = {
-  NEXT_PUBLIC_PUSHER_CHANNELS_APP_ID: soketiAppId,
-  NEXT_PUBLIC_PUSHER_CHANNELS_APP_KEY: soketiAppKey,
-  NEXT_PUBLIC_PUSHER_CHANNELS_HOST: "localhost",
-  NEXT_PUBLIC_PUSHER_CHANNELS_PORT: soketiHostPort.toString(),
-  NEXT_PUBLIC_PUSHER_CHANNELS_SECURE_PORT: "",
-  PUSHER_CHANNELS_APP_SECRET: soketiAppSecret,
-} as const;
+export const soketiEnvironment = (soketiPort: number) =>
+  ({
+    PUSHER_CHANNELS_APP_ID: soketiAppId,
+    PUSHER_CHANNELS_APP_KEY: soketiAppKey,
+    PUSHER_CHANNELS_APP_SECRET: soketiAppSecret,
+    PUSHER_CHANNELS_HOST: "localhost",
+    PUSHER_CHANNELS_PORT: soketiPort.toString(),
+    PUSHER_CHANNELS_SECURE_PORT: "",
+  }) as const;
 
 export const relayImageTag = `sam-relay-playwright:${checkoutId}`;
 export const relayPort = 5220;
@@ -230,6 +217,7 @@ export interface StackState {
   readonly s3Port: number;
   readonly unleashPort: number;
   readonly meilisearchPort: number;
+  readonly soketiPort: number;
 }
 
 /**
@@ -263,9 +251,8 @@ export const containerDatabaseUrl = (database: string) =>
  * test stack doesn't provide (Discord OAuth). Tests must not depend on them.
  * The requests with the bot token go to the Discord mock of the worker.
  *
- * The Care Bear Shooter build URL is a NEXT_PUBLIC_ variable, so it must be
- * present at build time for the flag-released page to render at all; the Unity
- * build behind it never loads in tests.
+ * Without the Care Bear Shooter build URL, the flag-released page does not
+ * render at all; the Unity build behind it never loads in tests.
  *
  * RSI_BASE_URL points the organization logo scrape at a dead port: creating an
  * organization must never reach out to the real website from a test.
@@ -287,18 +274,11 @@ export const appDummyEnvironment = {
   AWS_SECRET_ACCESS_KEY: "",
   AWS_EVENT_BUS_ARN: "",
   RSI_BASE_URL: "http://localhost:9",
-  /**
-   * The issuer and the resource of the OAuth server come from this URL, and
-   * the build inlines it. Without this value, the build takes the value of
-   * the developer `.env`. The workers listen on other ports, but the host
-   * check of the MCP endpoint ignores the port.
-   */
-  NEXT_PUBLIC_BASE_URL: "http://localhost:3000",
   DISCORD_CLIENT_ID: "playwright-dummy",
   DISCORD_CLIENT_SECRET: "playwright-dummy",
   DISCORD_GUILD_ID: "playwright-dummy",
   DISCORD_TOKEN: "playwright-dummy",
-  NEXT_PUBLIC_CARE_BEAR_SHOOTER_BUILD_URL:
+  CARE_BEAR_SHOOTER_BUILD_URL:
     "http://localhost:9/playwright-dummy-care-bear-shooter",
   NEXTAUTH_SECRET: "playwright-insecure-auth-secret",
   /**
@@ -367,8 +347,7 @@ export const relayEnvironment = ({
 }: RelayEnvironmentOptions) =>
   ({
     DATABASE_URL: containerDatabaseUrl(databaseName),
-    APP_BASE_URL: appDummyEnvironment.NEXT_PUBLIC_BASE_URL,
-    APP_ORIGIN: new URL(appBaseUrl).origin,
+    APP_BASE_URL: appBaseUrl,
     APP_JWKS_BASE64: createJsonWebKeySetBase64(
       appDummyEnvironment.EMBED_JWT_PRIVATE_KEY,
     ),

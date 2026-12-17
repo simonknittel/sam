@@ -1,3 +1,4 @@
+import { env } from "@/env";
 import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { InboxAutoOpenSetting } from "@/modules/notifications/components/InboxAutoOpenSetting";
 import { NotificationSettings } from "@/modules/notifications/components/NotificationSettings";
@@ -37,6 +38,7 @@ export default async function Page() {
           id,
           endpoint,
         }))}
+        publicVapidKey={env.PUBLIC_VAPID_KEY}
       >
         <WebPushSubscriberClient />
 

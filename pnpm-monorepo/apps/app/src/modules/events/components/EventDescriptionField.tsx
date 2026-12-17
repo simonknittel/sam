@@ -5,7 +5,7 @@ import { Textarea } from "@/modules/common/components/form/Textarea";
 import clsx from "clsx";
 import { useId, type ReactNode, type Ref } from "react";
 import { useEventDescription } from "../hooks/useEventDescription";
-import { EVENT_DESCRIPTION_MAX_LENGTH } from "../utils/discordEventDescription";
+import { getEventDescriptionLimit } from "../utils/discordEventDescription";
 import { EventDescriptionPreview } from "./EventDescriptionPreview";
 
 interface TextareaProps {
@@ -30,7 +30,8 @@ export const EventDescriptionTextarea = ({
   ref,
 }: TextareaProps) => {
   const counterId = useId();
-  const isOverLimit = description.length > EVENT_DESCRIPTION_MAX_LENGTH;
+  const limit = getEventDescriptionLimit();
+  const isOverLimit = description.length > limit;
 
   return (
     <div className={clsx(className)}>
@@ -40,10 +41,9 @@ export const EventDescriptionTextarea = ({
         hint={
           <span className="flex flex-wrap items-baseline gap-x-4">
             <span>
-              optional, max.{" "}
-              {EVENT_DESCRIPTION_MAX_LENGTH.toLocaleString("de-DE")} Zeichen
-              &ndash; der Rest ist für den Hinweis zur Anmeldung reserviert, den
-              Discord automatisch erhält. <DiscordFormattingHint /> {hint}
+              optional, max. {limit.toLocaleString("de-DE")} Zeichen &ndash; der
+              Rest ist für den Hinweis zur Anmeldung reserviert, den Discord
+              automatisch erhält. <DiscordFormattingHint /> {hint}
             </span>
 
             <span
@@ -54,14 +54,14 @@ export const EventDescriptionTextarea = ({
               )}
             >
               {description.length.toLocaleString("de-DE")} /{" "}
-              {EVENT_DESCRIPTION_MAX_LENGTH.toLocaleString("de-DE")}
+              {limit.toLocaleString("de-DE")}
               {/* Never the colour alone — it says what is wrong as well */}
               {isOverLimit && " – zu lang"}
             </span>
           </span>
         }
         aria-describedby={counterId}
-        maxLength={EVENT_DESCRIPTION_MAX_LENGTH}
+        maxLength={limit}
         ref={ref}
         defaultValue={defaultValue}
         onChange={(event) => onDescriptionChange(event.target.value)}

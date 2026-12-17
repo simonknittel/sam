@@ -8,7 +8,7 @@ Create a database for each environment. The server must have:
 2. `timescaledb` in `shared_preload_libraries` (a change needs a restart of the server), and `timescaledb.telemetry_level = off`.
 3. The extension in each database of SAM, before the first `prisma migrate deploy`. Only a superuser can create it: `CREATE EXTENSION IF NOT EXISTS timescaledb;`.
 4. The user of the app as the owner of the database. With this user, the migrations create the extensions `pg_trgm` and `citext`.
-5. A connection limit of the user of the app that is much higher than the normal use. Each function instance of Vercel and the collab server keep a pool of up to 10 connections (the default of `pg`). During a deployment, the instances of the old and of the new deployment hold their pools at the same time, because a frozen instance does not close its idle connections.
+5. A connection limit of the user of the app that is much higher than the normal use. Each function instance of Vercel and the collab server keep a pool of up to 10 connections (the default of `DATABASE_POOL_SIZE`). During a deployment, the instances of the old and of the new deployment hold their pools at the same time, because a frozen instance does not close its idle connections.
 
 ## 2. Set up Cloudflare R2
 
@@ -87,18 +87,19 @@ Create a database for each environment. The server must have:
 
 1. Set `Root Directory` to `pnpm-monorepo/apps/app`. Keep "Include source files outside of the Root Directory in the Build Step" enabled. The build needs the workspace lockfile and `pnpm-workspace.yaml` at the `pnpm-monorepo` root.
 2. Add the environment variable `ENABLE_EXPERIMENTAL_COREPACK=1`, so that Vercel uses the pinned pnpm version. Vercel reads the `packageManager` field from the package.json at the repository root, not from the Root Directory. Thus the pin is in `/package.json`. Keep it identical to the pin in `pnpm-monorepo/package.json`.
-3. The file `pnpm-monorepo/apps/app/vercel.json` configures the `Ignored Build Step` in code. It runs `.vercel/ignore-step.sh` from the repository root. Remove each `Ignored Build Step` override from the dashboard.
-4. Create the frozen `production-gate` branch. Create a ruleset that blocks all pushes to this branch, with no bypass actors. Vercel requires that the Production Branch exists in the repository, but this branch must never move: an accidental push to it would start a git-driven production deployment.
-5. Set `Production Branch` (Settings > Environments > Production) to `production-gate`. Then only the [Release workflow](./releasing.md) creates production deployments.
-6. Create a Vercel CLI policy for the Release workflow (Team Settings > Build and Deployment > OIDC Policies > Vercel CLI Policies).
+3. Add the settings of the app to the Production environment. [env.ts](../../pnpm-monorepo/apps/app/src/env.ts) describes each variable and its default. `APP_BASE_URL` and `NEXTAUTH_URL` have the same value, the public address of the app.
+4. The file `pnpm-monorepo/apps/app/vercel.json` configures the `Ignored Build Step` in code. It runs `.vercel/ignore-step.sh` from the repository root. Remove each `Ignored Build Step` override from the dashboard.
+5. Create the frozen `production-gate` branch. Create a ruleset that blocks all pushes to this branch, with no bypass actors. Vercel requires that the Production Branch exists in the repository, but this branch must never move: an accidental push to it would start a git-driven production deployment.
+6. Set `Production Branch` (Settings > Environments > Production) to `production-gate`. Then only the [Release workflow](./releasing.md) creates production deployments.
+7. Create a Vercel CLI policy for the Release workflow (Team Settings > Build and Deployment > OIDC Policies > Vercel CLI Policies).
    - Provider: GitHub Actions (issuer `https://token.actions.githubusercontent.com`)
    - Claims: `aud=https://github.com/simonknittel`, `repository=simonknittel/sam`, `ref=refs/heads/main`. The `ref` claim makes sure that only workflow runs on `main` get a token.
    - Command: `deploy`
    - Project: only this project
-7. Store the team ID and the project ID as the `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID` variables of the `Production` GitHub environment.
-8. Generate a **separate** `EMBED_JWT_PRIVATE_KEY` for the Production environment and for the Preview environment (see [Embedded App Authentication](../architecture/embedded-app-authentication.md) and the generation command in [Set up the local machine](./setup-local-machine.md#embedded-app-authentication)). With one shared key, a token from a preview deployment can verify as a production token. If the variable is not set, the feature is disabled for that environment.
-9. Set the Node.js version (Settings > Build and Deployment) to the major version of `engines.node` in `pnpm-monorepo/apps/app/package.json`. Vercel uses `engines.node`. When the settings show a different version, the build log shows a warning.
-10. If the Bot Protection of the firewall is active, it answers each request without a browser with the status 429. Add each path that a machine calls to a firewall rule with the action `Bypass`, for example `/api/mcp`, `/api/oauth/` and `/api/changelog/tracked-entries`. Do this before the release that adds such a path. Do not test it only from an address that the rule also contains.
+8. Store the team ID and the project ID as the `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID` variables of the `Production` GitHub environment.
+9. Generate a **separate** `EMBED_JWT_PRIVATE_KEY` for the Production environment, not the key of the local machine (see [Embedded App Authentication](../architecture/embedded-app-authentication.md) and the generation command in [Set up the local machine](./setup-local-machine.md#embedded-app-authentication)). With one shared key, a local token can verify as a production token. If the variable is not set, the feature is disabled for that environment.
+10. Set the Node.js version (Settings > Build and Deployment) to the major version of `engines.node` in `pnpm-monorepo/apps/app/package.json`. Vercel uses `engines.node`. When the settings show a different version, the build log shows a warning.
+11. If the Bot Protection of the firewall is active, it answers each request without a browser with the status 429. Add each path that a machine calls to a firewall rule with the action `Bypass`, for example `/api/mcp`, `/api/oauth/` and `/api/changelog/tracked-entries`. Do this before the release that adds such a path. Do not test it only from an address that the rule also contains.
 
 ## 8. Remaining manual steps
 
@@ -117,7 +118,7 @@ the page shows a note. A Grafana that shows the dashboard must have:
    Grafana version of the `grafana` service in [compose.yml](../../compose.yml).
    Replace the `$__env{...}` values: `root_url` is the public HTTPS URL of
    the Grafana, `SAM_GRAFANA_APP_ORIGIN` is the origin of SAM, and
-   `SAM_GRAFANA_APP_BASE_URL` is the base URL of SAM (`NEXT_PUBLIC_BASE_URL`,
+   `SAM_GRAFANA_APP_BASE_URL` is the base URL of SAM (`APP_BASE_URL`,
    the issuer of the tokens). Replace `jwk_set_value` with
    `jwk_set_url = <base URL of SAM>/.well-known/jwks.json`: Grafana then
    loads the public key from SAM over HTTPS. The Grafana has no admin, no
@@ -172,7 +173,7 @@ or password. The page also needs `EMBED_JWT_PRIVATE_KEY` (see
 The browser runtime of the
 [Remote Control Program](../architecture/remote-control-program/README.md) uploads its
 data to the relay service. Without a relay service, the browser runtime
-works only on the machine. The preview deployments have no relay service.
+works only on the machine.
 
 1. Run the image `ghcr.io/simonknittel/sam-relay` (see
    [Releases](./releasing.md#relay-service)) as **one** container: the
@@ -200,13 +201,12 @@ works only on the machine. The preview deployments have no relay service.
    and its default. In production:
    - `DATABASE_URL`: the database of the app. Apply each migration before
      you deploy an image that needs it.
-   - `APP_BASE_URL`: the `NEXT_PUBLIC_BASE_URL` of the app, the issuer of
+   - `APP_BASE_URL`: the `APP_BASE_URL` of the app, the issuer of
      the tokens. The relay service reads the public key set at
      `<APP_BASE_URL>/.well-known/jwks.json`. The key of the app is in
      [7. Set up Vercel](#7-set-up-vercel).
    - `PUSHER_CHANNELS_*`: the Soketi app of the app, thus the values of
-     `NEXT_PUBLIC_PUSHER_CHANNELS_*` and `PUSHER_CHANNELS_APP_SECRET` of the
-     app. `PUSHER_CHANNELS_HOST` is a host name without a scheme. For a
+     `PUSHER_CHANNELS_*` of the app. `PUSHER_CHANNELS_HOST` is a host name without a scheme. For a
      host with TLS, set `PUSHER_CHANNELS_USE_TLS=true` and the port with
      TLS.
    - `PUSHER_CHANNELS_MAXIMUM_EVENT_PAYLOAD_KILOBYTES`: the largest event

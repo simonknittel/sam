@@ -132,7 +132,7 @@ jobs:
           COMMIT_SHA: ${{ needs.create_release.outputs.sha }}
         run: |
           vercel deploy --prod --yes --token="$VERCEL_TOKEN" \
-            --build-env NEXT_PUBLIC_RELEASE_NUMBER="$RELEASE_NUMBER" \
+            --env RELEASE_NUMBER="$RELEASE_NUMBER" \
             --env COMMIT_SHA="$COMMIT_SHA"
 
   announce:

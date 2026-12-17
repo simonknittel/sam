@@ -1,6 +1,5 @@
 "use client";
 
-import { env } from "@/env";
 import { runAction } from "@/modules/actions/utils/runAction";
 import {
   createContext,
@@ -130,10 +129,11 @@ const deactivateWebPush = async (subscriptionId: string) => {
 const getStatus = (
   browserState: BrowserState | null,
   currentSubscriptionId: string | null,
+  publicVapidKey: string | undefined,
 ) => {
   if (!browserState) return WebPushBrowserStatus.Checking;
   if (!browserState.isSupported) return WebPushBrowserStatus.Unsupported;
-  if (!env.NEXT_PUBLIC_VAPID_KEY) return WebPushBrowserStatus.Unavailable;
+  if (!publicVapidKey) return WebPushBrowserStatus.Unavailable;
   if (browserState.permission === "denied") return WebPushBrowserStatus.Blocked;
   if (browserState.permission === "default")
     return WebPushBrowserStatus.PermissionRequired;
@@ -160,10 +160,15 @@ interface StoredSubscription {
 
 interface Props {
   readonly subscriptions: readonly StoredSubscription[];
+  readonly publicVapidKey: string | undefined;
   readonly children: ReactNode;
 }
 
-export const WebPushBrowserProvider = ({ subscriptions, children }: Props) => {
+export const WebPushBrowserProvider = ({
+  subscriptions,
+  publicVapidKey,
+  children,
+}: Props) => {
   const [browserState, setBrowserState] = useState<BrowserState | null>(null);
   const [isPending, setIsPending] = useState(false);
 
@@ -211,10 +216,10 @@ export const WebPushBrowserProvider = ({ subscriptions, children }: Props) => {
     setBrowserState((state) => state && { ...state, endpoint: null });
 
   const subscribe = async () => {
-    if (!env.NEXT_PUBLIC_VAPID_KEY) return;
+    if (!publicVapidKey) return;
 
     setIsPending(true);
-    setBrowserState(await activateWebPush(env.NEXT_PUBLIC_VAPID_KEY));
+    setBrowserState(await activateWebPush(publicVapidKey));
     setIsPending(false);
   };
 
@@ -234,7 +239,7 @@ export const WebPushBrowserProvider = ({ subscriptions, children }: Props) => {
   return (
     <WebPushBrowserContext
       value={{
-        status: getStatus(browserState, currentSubscriptionId),
+        status: getStatus(browserState, currentSubscriptionId, publicVapidKey),
         currentSubscriptionId,
         isPending,
         subscribe,

@@ -4,11 +4,11 @@ import { env } from "@/env";
 const SHORT_COMMIT_SHA_LENGTH = 7;
 
 export const DashboardFooter = () => {
-  if (!env.NEXT_PUBLIC_RELEASE_NUMBER) return null;
+  if (!env.RELEASE_NUMBER) return null;
 
   return (
     <footer className="text-center text-xs text-neutral-500">
-      Release {env.NEXT_PUBLIC_RELEASE_NUMBER}
+      Release {env.RELEASE_NUMBER}
       {env.COMMIT_SHA &&
         ` (${env.COMMIT_SHA.slice(0, SHORT_COMMIT_SHA_LENGTH)})`}
     </footer>

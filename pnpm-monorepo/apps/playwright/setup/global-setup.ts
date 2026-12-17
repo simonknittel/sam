@@ -14,7 +14,6 @@ import { GenericContainer, Network, Wait } from "testcontainers";
 import { runCommand } from "./processes";
 import {
   appDirectory,
-  appDummyEnvironment,
   collabImageTag,
   meilisearchContainerPort,
   meilisearchImage,
@@ -33,12 +32,9 @@ import {
   s3BucketName,
   s3ContainerPort,
   s3CorsConfiguration,
-  s3Environment,
   s3SecretAccessKey,
   soketiContainerEnvironment,
   soketiContainerPort,
-  soketiEnvironment,
-  soketiHostPort,
   soketiImage,
   soketiNetworkAlias,
   templateDatabase,
@@ -81,15 +77,14 @@ const buildImage = (hostDirectory: string, imageTag: string) =>
     { cwd: monorepoRoot, label: `${hostDirectory} image build` },
   );
 
-const buildApp = (templateDatabaseUrl: string, s3Port: number) =>
+/**
+ * Without the settings of the stack, thus the tests fail when the build fixes
+ * a setting that the app must read at its start
+ */
+const buildApp = () =>
   runCommand("pnpm", ["--filter", "@sam-monorepo/app", "run", "build"], {
     cwd: monorepoRoot,
-    env: {
-      ...appDummyEnvironment,
-      ...s3Environment(s3Port),
-      ...soketiEnvironment,
-      DATABASE_URL: templateDatabaseUrl,
-    },
+    env: { SKIP_VALIDATION: "1" },
     label: "app build",
   });
 
@@ -230,7 +225,7 @@ const globalSetup = async () => {
       "[stack] Building the app, the collab image and the relay image…",
     );
     builds.push(
-      buildApp(templateDatabaseUrl, s3Port),
+      buildApp(),
       buildImage("collab", collabImageTag),
       buildImage("relay", relayImageTag),
     );
@@ -252,14 +247,14 @@ const globalSetup = async () => {
     .withStartupTimeout(120_000)
     .start();
 
-  // The browser connects to the host port that the build inlines (see
-  // soketiHostPort), and the relay containers to the network alias
+  // The browser and the app connect to the host port, and the relay
+  // containers to the network alias
   console.log("[stack] Starting Soketi…");
   const soketiStart = new GenericContainer(soketiImage)
     .withNetwork(network)
     .withNetworkAliases(soketiNetworkAlias)
     .withEnvironment(soketiContainerEnvironment)
-    .withExposedPorts({ container: soketiContainerPort, host: soketiHostPort })
+    .withExposedPorts(soketiContainerPort)
     .withWaitStrategy(Wait.forHttp("/ready", soketiContainerPort))
     .start();
 
@@ -287,6 +282,7 @@ const globalSetup = async () => {
     s3Port,
     unleashPort: unleash.getMappedPort(unleashContainerPort),
     meilisearchPort: meilisearch.getMappedPort(meilisearchContainerPort),
+    soketiPort: soketi.getMappedPort(soketiContainerPort),
   });
 
   console.log("[stack] Ready");

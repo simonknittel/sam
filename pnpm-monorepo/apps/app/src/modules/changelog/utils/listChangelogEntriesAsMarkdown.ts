@@ -7,7 +7,7 @@ import { resolveChangelogMarkdown } from "./resolveChangelogMarkdown";
 import { toChangelogRequiresAuth } from "./toChangelogRequiresAuth";
 
 const resolveEntries = () => {
-  const baseUrl = new URL(env.NEXT_PUBLIC_BASE_URL);
+  const baseUrl = new URL(env.APP_BASE_URL);
 
   return CHANGELOG_ENTRIES.map((entry): ChangelogEntrySource => ({
     key: entry.key,
