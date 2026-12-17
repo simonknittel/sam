@@ -11,6 +11,11 @@ const schema = z.object({
   DATABASE_URL: z
     .string()
     .default("postgresql://postgres:admin@localhost:5432/db"),
+  /** Maximum number of connections of one process */
+  DATABASE_POOL_SIZE: z.preprocess(
+    (value) => value || undefined,
+    z.coerce.number().int().positive().default(10),
+  ),
 });
 
 export const env =

@@ -4,6 +4,12 @@ import { PrismaClient } from "./generated/prisma/client.js";
 
 const adapter = new PrismaPg({
   connectionString: env.DATABASE_URL,
+  max: env.DATABASE_POOL_SIZE,
+  /**
+   * Without a limit, a request waits forever for a free connection, for
+   * example while a migration locks a table
+   */
+  connectionTimeoutMillis: 10_000,
   /**
    * The adapter writes dates as UTC text without an offset and reads a
    * timestamptz without a conversion, thus each connection must use UTC
@@ -56,9 +62,13 @@ const globalForPrisma = globalThis as unknown as {
   prisma: ReturnType<typeof createPrismaClient> | undefined;
 };
 
-export const prisma = globalForPrisma.prisma ?? createPrismaClient();
+/**
+ * One client, and thus one pool, for each process. The production build of
+ * the app loads this module more than one time (the pages and the route
+ * handlers have separate module caches), and `next dev` loads it again after
+ * a change.
+ */
+export const prisma = (globalForPrisma.prisma ??= createPrismaClient());
 export type PrismaClientType = typeof prisma;
-
-if (env.NODE_ENV !== "production") globalForPrisma.prisma = prisma;
 
 export * from "./generated/prisma/client.js";
