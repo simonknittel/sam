@@ -13,9 +13,9 @@
  * value of this enum verbatim, thus a new type needs no migration.
  *
  * Do not change or delete an existing value or its pattern. A changed pattern
- * is a new value with a version, for example `JoinPuV2` (see `AGENTS.md`). A
- * type that is no longer necessary goes into
- * `RETIRED_LOG_ANALYZER_ENTRY_TYPES`.
+ * is a new value with a version, for example `JoinPuV2` (see
+ * `docs/development/code-conventions.md`). A type that is no longer
+ * necessary goes into `RETIRED_LOG_ANALYZER_ENTRY_TYPES`.
  */
 export enum LogAnalyzerEntryType {
   JoinPu = "joinPu",
@@ -141,8 +141,9 @@ interface LogAnalyzerEntryPattern {
    */
   readonly takesTimeOfPrecedingLine?: true;
   /**
-   * The older version of this pattern (see `AGENTS.md`). Both versions stay
-   * active, so that old log files keep their entries. For one line, only the
+   * The older version of this pattern (see
+   * `docs/development/code-conventions.md`). Both versions stay active, so
+   * that old log files keep their entries. For one line, only the
    * newest version that matches gives an entry: the local parsing skips an
    * older version when a newer version matches the same line, and a shared
    * entry of an older version shows as the newest version that matches its

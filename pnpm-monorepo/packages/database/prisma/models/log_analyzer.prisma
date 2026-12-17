@@ -8,7 +8,8 @@
 /// The capture groups and the rendered message are not stored. Every viewer
 /// runs the type's regex on `rawLine` again, so a change of the presentation
 /// applies to the whole history at once. The patterns themselves do not change
-/// (see `AGENTS.md`), so that the old rows stay readable.
+/// (see `docs/development/code-conventions.md`), so that the old rows stay
+/// readable.
 model LogAnalyzerEntry {
   id         String   @id @default(cuid(2))
   /// A value of the `LogAnalyzerEntryType` enum of the domain package, for
