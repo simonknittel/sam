@@ -175,8 +175,7 @@ export default function Page() {
             <h2>2. Hosting</h2>
 
             <p>
-              Wir hosten die Inhalte unserer Website bei folgendem
-              Anbieter:{" "}
+              Für den Betrieb unserer Website nutzen wir die folgenden Anbieter:
             </p>
 
             <h3>Hetzner</h3>
@@ -209,15 +208,58 @@ export default function Page() {
               TTDSG umfasst. Die Einwilligung ist jederzeit widerrufbar.
             </p>
 
+            <h3>Cloudflare</h3>
+
+            <p>
+              Für die Auslieferung und den Schutz unserer Website nutzen wir
+              Dienste der Cloudflare, Inc., 101 Townsend St., San Francisco, CA
+              94107, USA (nachfolgend Cloudflare).
+            </p>
+
+            <p>
+              Alle Aufrufe unserer Website laufen über das weltweite Netzwerk
+              von Cloudflare. Cloudflare entschlüsselt sie, prüft sie auf
+              Angriffe und unerwünschte automatisierte Zugriffe und leitet sie
+              verschlüsselt an unseren Server bei Hetzner weiter. Dabei
+              verarbeitet Cloudflare insbesondere Ihre IP-Adresse, das daraus
+              abgeleitete Land, Angaben zu Ihrem Browser und Betriebssystem, die
+              aufgerufene Adresse, den Zeitpunkt des Aufrufs und die
+              übertragenen Inhalte.
+            </p>
+
+            <p>
+              Die Verwendung von Cloudflare erfolgt auf Grundlage von Art. 6
+              Abs. 1 lit. f DSGVO. Wir haben ein berechtigtes Interesse an einer
+              sicheren und zuverlässigen Bereitstellung unserer Website.
+            </p>
+
+            <p>
+              Cloudflare kann personenbezogene Daten auch in den USA
+              verarbeiten. Cloudflare ist nach dem EU-US Data Privacy Framework
+              zertifiziert. Sollte diese Zertifizierung entfallen, gelten die
+              Standardvertragsklauseln der EU-Kommission.
+            </p>
+
+            <p>
+              Details entnehmen Sie der Datenschutzerklärung von Cloudflare:{" "}
+              <Link
+                href="https://www.cloudflare.com/privacypolicy/"
+                rel="noreferrer"
+              >
+                https://www.cloudflare.com/privacypolicy/
+              </Link>
+              .
+            </p>
+
             <h3>Auftragsverarbeitung</h3>
 
             <p>
-              Wir haben einen Vertrag über Auftragsverarbeitung (AVV) zur
-              Nutzung des oben genannten Dienstes geschlossen. Hierbei handelt
-              es sich um einen datenschutzrechtlich vorgeschriebenen Vertrag,
-              der gewährleistet, dass dieser die personenbezogenen Daten unserer
+              Wir haben Verträge über Auftragsverarbeitung (AVV) zur Nutzung der
+              oben genannten Dienste geschlossen. Hierbei handelt es sich um
+              datenschutzrechtlich vorgeschriebene Verträge, die gewährleisten,
+              dass die Anbieter die personenbezogenen Daten unserer
               Websitebesucher nur nach unseren Weisungen und unter Einhaltung
-              der DSGVO verarbeitet.
+              der DSGVO verarbeiten.
             </p>
 
             <h2>3. Allgemeine Hinweise und Pflichtinformationen</h2>
