@@ -33,7 +33,7 @@ fi
 # again. See docs/development/mirror-database.md.
 docker container run -it --rm --env SOURCE_CONNECTION_STRING --env TARGET_CONNECTION_STRING \
 	--volume "$SCRIPT_DIRECTORY:/scripts:ro" \
-	"timescale/timescaledb:2.32.1-pg18@sha256:70e6526ad8e31e3f4833f2c5863b50b92d7a6bee4d432ad1f660e2c6dd956d94" bash -c '
+	"timescale/timescaledb:2.32.2-pg18@sha256:6b38681d5832254df944b5af2afaaacbe624fe51d6a3027d0a6413da4240eedf" bash -c '
 	set -e
 	SERVER_QUERY="SELECT current_database(), inet_server_addr(), inet_server_port()"
 	SOURCE_SERVER=$(PGSSLROOTCERT=system psql --dbname="$SOURCE_CONNECTION_STRING" --no-psqlrc --tuples-only --no-align --set ON_ERROR_STOP=1 --command="$SERVER_QUERY")
