@@ -98,7 +98,8 @@ const BUCKET_BOOTSTRAP_ATTEMPTS = 5;
  */
 const bootstrapUploadsBucket = async (s3Port: number) => {
   const client = new S3Client({
-    region: "auto",
+    // The default region of RustFS. It creates a bucket only in its own region.
+    region: "us-east-1",
     endpoint: `http://localhost:${s3Port}`,
     forcePathStyle: true,
     requestChecksumCalculation: "WHEN_REQUIRED",
