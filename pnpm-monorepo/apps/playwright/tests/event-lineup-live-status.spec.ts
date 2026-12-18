@@ -4,12 +4,14 @@ import {
   CONNECTOR_CATALOG,
   ConnectorId,
   findGrpcFrameMapping,
-  GameDoors,
-  GameLandingGear,
+  GameDeploymentState,
+  GameEventType,
   GameLocomotion,
   GameMasterMode,
   GameQuantumTravelState,
+  GameVehicleType,
   PLAYER_STATUS_CAPABILITY,
+  type LifeEvent,
   type PlayerVitals,
   type VehicleStatus,
 } from "@sam-monorepo/domain";
@@ -45,7 +47,7 @@ type PrismaClient = Parameters<typeof createCitizen>[0];
 
 const ONE_HOUR_MS = 60 * 60 * 1000;
 
-/** A grenade took the health below 30 % of the maximum */
+/** A grenade took the health below 25 */
 const WOUNDED_VITALS: PlayerVitals = {
   health: { current: 20, maximum: 100 },
   oxygen: { current: 1, maximum: 1 },
@@ -55,13 +57,16 @@ const WOUNDED_VITALS: PlayerVitals = {
   heart_rate: 153.3,
   gravity: 1,
   pressure: 1,
+  intoxication_level: 0,
   locomotion: GameLocomotion.Seated,
   crew_role: 1,
   seat_name: "RSI_Apollo_SCItem_SeatDashboard_Pilot_100000000002",
   outside_temperature: 21,
   has_breathable_air: true,
+  ambient_radiation_rate: 0,
   player_name: "TestPilot",
   operator_mode: null,
+  crime_stat: 0,
 };
 
 /** The pilot has used up the decoys */
@@ -69,28 +74,58 @@ const FLYING_SHIP: VehicleStatus = {
   name: "RSI Apollo Medivac",
   class_name: "RSI_Apollo_Medivac",
   manufacturer: "Roberts Space Industries",
+  type: GameVehicleType.Spaceship,
   speed: 212,
+  vertical_speed: 0,
+  heading: 90,
   hydrogen_fuel: 0.94,
-  boost_capacity: 0.5,
+  quantum_fuel: 0.4,
+  boost: { is_engaged: false, output: 0, reserves: 0.5, is_critical: false },
   g_load: 1.2,
+  g_load_peak: 2.4,
   altitude_above_ground: null,
+  altitude_above_sea_level: null,
+  atmospheric_density: 0,
   countermeasures: { decoys: 0, noise: 24 },
-  power: { main: true, thrusters: true, weapons: true, shields: false },
+  power: {
+    main: true,
+    thrusters: true,
+    weapons: true,
+    shields: false,
+    coolers: true,
+    life_support: true,
+    gravity_generators: true,
+    sensors: true,
+  },
   has_lights_on: true,
   is_landed: false,
-  landing_gear: GameLandingGear.Up,
-  doors: GameDoors.Closed,
-  master_mode: GameMasterMode.Scm,
+  landing_gear: GameDeploymentState.Retracted,
+  vtol: null,
+  transformation: null,
+  doors: null,
+  annunciators: null,
+  master_mode: { mode: GameMasterMode.Scm, is_spooled: true },
   shields: { total: 0, faces: [0] },
   hull_health: 1,
   flight_settings: {
-    is_coupled: true,
-    has_gravity_compensation: true,
-    has_g_safe: true,
-    has_sticky_throttle: false,
-    has_speed_limiter: true,
-    has_advanced_hud: true,
-    has_wind_compensation: true,
+    coupled: { is_enabled: true, is_active: true },
+    esp: { is_enabled: true, is_active: true },
+    gravity_compensation: { is_enabled: true, is_active: true },
+    g_safe: { is_enabled: true, is_active: true },
+    cruise_control: { is_enabled: false, is_active: false },
+    speed_limiter: { is_enabled: true, is_active: true },
+    proximity_assist: { is_enabled: false, is_active: false },
+    landing_proximity_assist: { is_enabled: true, is_active: false },
+    stability_assist: { is_enabled: true, is_active: true },
+    ifcs_core: { is_enabled: true, is_active: true },
+    wind_compensation: { is_enabled: true, is_active: true },
+    command_behaviour: { is_enabled: true, is_active: true },
+    has_spacebrake_boost: true,
+    has_g_safe_off_while_boosting: true,
+    has_advanced_hud_scm: true,
+    has_advanced_hud_nav: false,
+    has_advanced_hud_labels: false,
+    has_course_prediction: true,
     has_light_amplification: false,
   },
   quantum_travel: {
@@ -118,6 +153,12 @@ const DEAD_ON_EVA_VITALS: PlayerVitals = {
 
 const NO_VEHICLE = null;
 
+/** The game sends the death only as an event: a health of 0 alone is not a death */
+const DEATH: LifeEvent = {
+  type: GameEventType.ActorDead,
+  occurred_at: "2026-12-18T18:00:00.000Z",
+};
+
 /** The game version of the frames, with a mapping */
 const GAME_VERSION = "5.0.202.10025";
 
@@ -127,6 +168,7 @@ const createCurrentStates = (
   owner: TestCitizen,
   vitals: PlayerVitals | null = WOUNDED_VITALS,
   vehicle: VehicleStatus | null = FLYING_SHIP,
+  lastLifeEvent: LifeEvent | null = null,
 ) => {
   const now = new Date();
 
@@ -142,7 +184,13 @@ const createCurrentStates = (
       receivedAt: now,
       capabilityId: CapabilityId.PlayerStatus,
       capabilityVersion: PLAYER_STATUS_CAPABILITY.version,
-      value: { vitals, vehicle, weapons: null, tracked_contract: null },
+      value: {
+        vitals,
+        vehicle,
+        weapons: null,
+        tracked_contract: null,
+        last_life_event: lastLifeEvent,
+      },
     },
   });
 };
@@ -251,7 +299,13 @@ test("the lineup of an event shows the live status of each citizen that the view
   // The gunner shares nothing, thus the value of the gunner stays hidden
   await createCurrentStates(prisma, pilot);
   await createCurrentStates(prisma, gunner);
-  await createCurrentStates(prisma, engineer, DEAD_ON_EVA_VITALS, NO_VEHICLE);
+  await createCurrentStates(
+    prisma,
+    engineer,
+    DEAD_ON_EVA_VITALS,
+    NO_VEHICLE,
+    DEATH,
+  );
 
   await signIn(viewer.user);
   await page.goto(`/app/events/${event.id}/lineup`);
@@ -272,7 +326,7 @@ test("the lineup of an event shows the live status of each citizen that the view
   }
   await expect(liveStatusTrigger(page, "Escort")).toHaveCount(0);
 
-  // A health of 0 gives a red skull, and no vehicle gives no ship icon
+  // The death gives a red skull, and no vehicle gives no ship icon
   const engineerStatus = liveStatusTrigger(page, "Engineer");
   await expect(engineerStatus).toHaveAccessibleName("Tot");
   await expect(liveStatusIcons(engineerStatus)).toHaveCount(1);
@@ -308,7 +362,13 @@ test("the popover of the live status shows the vitals and the ship values", asyn
     ],
   });
   await createCurrentStates(prisma, pilot);
-  await createCurrentStates(prisma, engineer, DEAD_ON_EVA_VITALS, NO_VEHICLE);
+  await createCurrentStates(
+    prisma,
+    engineer,
+    DEAD_ON_EVA_VITALS,
+    NO_VEHICLE,
+    DEATH,
+  );
 
   await signIn(viewer.user);
   await page.goto(`/app/events/${event.id}/lineup`);
@@ -326,6 +386,8 @@ test("the popover of the live status shows the vitals and the ship values", asyn
     ["Atembare Luft", "Ja (in Ordnung)", "text-green-500"],
     ["Decoys", "0 (sehr kritisch)", "text-red-500"],
     ["Noise", "24 (in Ordnung)", "text-green-500"],
+    ["Hydrogen", "94 % (in Ordnung)", "text-green-500"],
+    ["Quantum Fuel", "40 % (auffällig)", "text-yellow-500"],
     ["Hull", "100 % (in Ordnung)", "text-green-500"],
     // Shields without power make the ship icon at most yellow
     ["Schilde", "aus (auffällig)", "text-yellow-500"],
@@ -340,7 +402,6 @@ test("the popover of the live status shows the vitals and the ship values", asyn
     "SitzRSI_Apollo_SCItem_SeatDashboard_Pilot_100000000002",
   );
   await expect(popover).toContainText("ModellRSI Apollo Medivac");
-  await expect(popover).toContainText("Hydrogen94");
   await expect(popover).toContainText("G-Force1,2");
   await expect(popover).toContainText("Höhe–");
   await expect(popover).toContainText("ModeSCM");
@@ -354,6 +415,9 @@ test("the popover of the live status shows the vitals and the ship values", asyn
     name: "Live-Status von live-status-engineer",
   });
   await hoverUntilVisible(liveStatusTrigger(page, "Engineer"), engineerPopover);
+  await expect(liveStatusValue(engineerPopover, "Zustand")).toHaveText(
+    "Tot (sehr kritisch)",
+  );
   await expect(liveStatusValue(engineerPopover, "Gesundheit")).toHaveText(
     "0 / 100 (sehr kritisch)",
   );
