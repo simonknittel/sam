@@ -99,6 +99,7 @@ test("gives the newest own raw frame of all runtimes with its fields and the pac
     expect.arrayContaining([
       {
         path: "3.2.1",
+        name: "vehicle.state.name",
         kind: RawFrameFieldKind.Text,
         value: "RSI Apollo Medivac",
         label: {
@@ -108,9 +109,11 @@ test("gives the newest own raw frame of all runtimes with its fields and the pac
       },
       {
         path: "3.2.10.2",
+        name: "vehicle.state.shields.faces",
         kind: RawFrameFieldKind.PackedFloats,
         value:
-          CHANGED_SETTINGS_FRAME.expected.player_status!.vehicle!.shields.faces,
+          CHANGED_SETTINGS_FRAME.expected.player_status!.vehicle!.shields!
+            .faces,
         label: {
           capabilityId: CapabilityId.PlayerStatus,
           path: "vehicle.shields.faces",
@@ -118,12 +121,14 @@ test("gives the newest own raw frame of all runtimes with its fields and the pac
       },
       {
         path: "6.2.4",
+        name: "actor.state.uec_balance",
         kind: RawFrameFieldKind.Varint,
         value: "123456",
         label: { capabilityId: CapabilityId.WalletBalance, path: "balance" },
       },
       {
         path: "4.4[0].1",
+        name: "weapons.weapons[0].name",
         kind: RawFrameFieldKind.Text,
         value: "GATS_BallisticGatling_S3_100000000011",
         label: {
@@ -149,9 +154,10 @@ test("gives the fields without a mapping, and the reason of a frame that does no
   );
   const { frame } = await readAs(owner);
   expect(frame).toMatchObject({ mappingVersion: null, decodeError: null });
-  // Without a mapping, no field has a label
+  // Without a mapping, no field has a name or a label
   expect(frame?.fields).toContainEqual({
     path: "3.2.10.2",
+    name: null,
     kind: RawFrameFieldKind.Bytes,
     value: "AACAPw==",
     label: null,

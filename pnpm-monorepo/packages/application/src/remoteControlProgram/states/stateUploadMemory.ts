@@ -1,8 +1,13 @@
-import type {
+import {
+  CapabilityId,
   ConnectorId,
-  StateCapabilityId,
-  TrackedContract,
+  lifeEventSchema,
+  PLAYER_STATUS_CAPABILITY,
+  type LifeEvent,
+  type StateCapabilityId,
+  type TrackedContract,
 } from "@sam-monorepo/domain";
+import * as z from "zod";
 import type { ApplicationContext } from "../../context.js";
 
 /**
@@ -70,6 +75,11 @@ const toStateKey = ({ connectorId, capabilityId }: StateUploadKey) =>
  * the game sends them only in one frame (decision 66). Unlike the times, the
  * database cannot give them again: after a restart or a new connection, the
  * frames give no details until the player tracks a contract again.
+ *
+ * The memory also keeps the last life event of each runtime: the game sends
+ * each event only in one frame (decision 70). Like the times, the first
+ * upload of a runtime reads it from the current state of `player_status`
+ * (see `loadLastLifeEvent()`).
  */
 export class StateUploadMemory {
   /** By `toHistoryKey()` */
@@ -78,6 +88,8 @@ export class StateUploadMemory {
   readonly #observedAtByRuntime = new Map<string, Map<string, Date | null>>();
   /** By `toRuntimeKey()` */
   readonly #trackedContractByRuntime = new Map<string, TrackedContract>();
+  /** By `toRuntimeKey()`. Null: the runtime has no life event. */
+  readonly #lastLifeEventByRuntime = new Map<string, LifeEvent | null>();
 
   get(key: StateUploadKey): StateUploadTimes | undefined {
     const historyRecordedAt = this.#historyRecordedAtByKey.get(
@@ -159,13 +171,77 @@ export class StateUploadMemory {
     else this.#trackedContractByRuntime.set(runtimeKey, trackedContract);
   }
 
+  /**
+   * The last life event of the runtime. Undefined: the memory does not know
+   * it, thus the upload reads it from the database.
+   */
+  getLastLifeEvent(ownerId: string, runtimeId: string) {
+    return this.#lastLifeEventByRuntime.get(
+      toRuntimeKey({ ownerId, runtimeId }),
+    );
+  }
+
+  setLastLifeEvent(
+    ownerId: string,
+    runtimeId: string,
+    lifeEvent: LifeEvent | null,
+  ) {
+    this.#lastLifeEventByRuntime.set(
+      toRuntimeKey({ ownerId, runtimeId }),
+      lifeEvent,
+    );
+  }
+
   /** When the connection of the runtime closes */
   forgetRuntime(ownerId: string, runtimeId: string) {
     const runtimeKey = toRuntimeKey({ ownerId, runtimeId });
     this.#observedAtByRuntime.delete(runtimeKey);
     this.#trackedContractByRuntime.delete(runtimeKey);
+    this.#lastLifeEventByRuntime.delete(runtimeKey);
   }
 }
+
+/** The part of the value of `player_status` with the last life event */
+const lastLifeEventValueSchema = z.object({
+  last_life_event: lifeEventSchema.nullable(),
+});
+
+/**
+ * Puts the last life event of the runtime into the memory. When the memory
+ * does not know it, the upload reads it from the current state of
+ * `player_status` of the runtime. A current state of an older capability
+ * version has no life event.
+ */
+export const loadLastLifeEvent = async (
+  context: Pick<ApplicationContext, "prisma">,
+  memory: StateUploadMemory,
+  {
+    ownerId,
+    runtimeId,
+  }: { readonly ownerId: string; readonly runtimeId: string },
+) => {
+  if (memory.getLastLifeEvent(ownerId, runtimeId) !== undefined) return;
+
+  const row = await context.prisma.remoteControlProgramCurrentState.findFirst({
+    where: {
+      ownerId,
+      runtimeId,
+      connectorId: ConnectorId.Grpc,
+      capabilityId: CapabilityId.PlayerStatus,
+      capabilityVersion: PLAYER_STATUS_CAPABILITY.version,
+    },
+    select: { value: true },
+  });
+  const parsedValue = lastLifeEventValueSchema.safeParse(row?.value);
+
+  // A different upload can have changed the memory in the meantime
+  if (memory.getLastLifeEvent(ownerId, runtimeId) === undefined)
+    memory.setLastLifeEvent(
+      ownerId,
+      runtimeId,
+      parsedValue.success ? parsedValue.data.last_life_event : null,
+    );
+};
 
 /**
  * The times of each capability for the upload of one runtime. Reads the

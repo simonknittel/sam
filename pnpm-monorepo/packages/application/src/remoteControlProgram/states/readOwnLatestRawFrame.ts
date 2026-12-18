@@ -43,8 +43,9 @@ export interface OwnLatestRawFrame {
   readonly mappingVersion: number | null;
   /**
    * Each value of the frame with its path of field numbers (for example
-   * `3.2.10.1`), in the order of the frame. Empty when the frame does not
-   * decode.
+   * `3.2.10.1`) and its official name (for example
+   * `vehicle.state.shields.level`), in the order of the frame. Empty when the
+   * frame does not decode.
    */
   readonly fields: LabeledRawFrameField[];
   /** The reason why the frame does not decode. Null when it decodes. */
@@ -62,11 +63,11 @@ const decodeRawFrame = (
 ): Pick<OwnLatestRawFrame, "fields" | "decodeError"> => {
   try {
     return {
-      fields: readRawFrameFields(bytes, mapping?.packedFloatPaths ?? []).map(
+      fields: readRawFrameFields(bytes, mapping?.frameDefinition ?? null).map(
         (field) => ({
           ...field,
           label: mapping
-            ? findRawFrameFieldLabel(mapping.fieldLabels, field.path)
+            ? findRawFrameFieldLabel(mapping.fieldLabels, field)
             : null,
         }),
       ),
@@ -82,10 +83,11 @@ const decodeRawFrame = (
 
 /**
  * The newest raw frame of the actor (the owner) of all runtimes, decoded
- * into a flat list of fields without the definitions of a mapping: the
- * owner sees what the game sends, also the fields whose meaning is not
- * clear. The fields of the packed floats of the mapping of the game version
- * are numbers. Only the own frames: no grant gives the raw frames of a
+ * into a flat list of fields: the owner sees what the game sends, also the
+ * fields that the mapping does not use. The official definitions of the
+ * mapping of the game version give the names and the types of the fields.
+ * Without a mapping, or for a field that the definitions do not know, the
+ * kind of a value is a guess. Only the own frames: no grant gives the raw frames of a
  * different owner. The relay keeps at most one frame each second for each
  * runtime (see `publishGrpcFrames()`).
  *

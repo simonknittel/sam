@@ -40,13 +40,16 @@ const PLAYER_VITALS: PlayerVitals = {
   heart_rate: 70,
   gravity: 1,
   pressure: 1,
+  intoxication_level: 0,
   locomotion: GameLocomotion.OnFoot,
   crew_role: 0,
   seat_name: null,
   outside_temperature: 21,
   has_breathable_air: true,
+  ambient_radiation_rate: 0,
   player_name: "TestPilot",
   operator_mode: null,
+  crime_stat: 0,
 };
 
 const createPlayerStatus = (
@@ -61,6 +64,7 @@ const createPlayerStatus = (
     vehicle: null,
     weapons: null,
     tracked_contract: null,
+    last_life_event: null,
   },
   owner_id: ownerId,
   connector_id: ConnectorId.Grpc,
