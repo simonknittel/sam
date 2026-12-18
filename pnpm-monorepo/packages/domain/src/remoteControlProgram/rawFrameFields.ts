@@ -1,4 +1,5 @@
 import { base64Encode, BinaryReader, WireType } from "@bufbuild/protobuf/wire";
+import type { GrpcFrameFieldLabel } from "./grpcFrameMapping.js";
 import { readPackedFloats } from "./protobufWireFormat.js";
 
 /**
@@ -138,6 +139,33 @@ const tryReadWireEntries = (bytes: Uint8Array) => {
 
 /** The path without the indexes of the occurrences, for example `4.4.1` */
 const toFieldMapPath = (path: string) => path.replaceAll(/\[\d+\]/g, "");
+
+const OCCURRENCE_INDEX = /\[(\d+)\]/g;
+const LABEL_INDEX_PLACEHOLDER = "[]";
+
+/**
+ * The place of a raw field in the values of the states, with the indexes of
+ * the occurrences, for example `weapons.weapons[1].name` for `4.4[1].1`. A
+ * repeated field with one occurrence has no index in its path: it is the
+ * first. Null for a field without a known place.
+ */
+export const findRawFrameFieldLabel = (
+  fieldLabels: Readonly<Record<string, GrpcFrameFieldLabel>>,
+  path: string,
+): GrpcFrameFieldLabel | null => {
+  const label = fieldLabels[toFieldMapPath(path)];
+  if (!label) return null;
+
+  const indexes = [...path.matchAll(OCCURRENCE_INDEX)].map((match) => match[1]);
+  let indexPosition = 0;
+  const labelPath = label.path.replaceAll(LABEL_INDEX_PLACEHOLDER, () => {
+    const index = indexes[indexPosition] ?? "0";
+    indexPosition += 1;
+    return `[${index}]`;
+  });
+
+  return { capabilityId: label.capabilityId, path: labelPath };
+};
 
 const appendFields = (
   entries: readonly WireEntry[],

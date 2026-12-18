@@ -19,6 +19,7 @@ import { useFormatter } from "next-intl";
 import type { ReactNode } from "react";
 import {
   getCountermeasureSeverities,
+  getShipValueSeverities,
   getVitalSeverities,
   HEART_RATE_DECIMALS,
   STAT_DECIMALS,
@@ -321,6 +322,7 @@ const ShipValues = ({ vehicle, isStale }: ShipValuesProps) => {
     countermeasures === null || isStale
       ? null
       : getCountermeasureSeverities(countermeasures);
+  const shipSeverities = isStale ? null : getShipValueSeverities(vehicle);
 
   return (
     <ValueList>
@@ -370,8 +372,20 @@ const ShipValues = ({ vehicle, isStale }: ShipValuesProps) => {
       <ValueRow field={LiveStatusField.WeaponPower}>
         {formatOnOff(vehicle.power.weapons)}
       </ValueRow>
-      <ValueRow field={LiveStatusField.ShieldPower}>
-        {formatOnOff(vehicle.power.shields)}
+      <ValueRow
+        field={LiveStatusField.HullHealth}
+        severity={shipSeverities?.hullHealth}
+      >
+        {formatRatio(format, vehicle.hull_health)}
+      </ValueRow>
+      {/* The strength of the shields while they have power, else "aus" */}
+      <ValueRow
+        field={LiveStatusField.ShieldPower}
+        severity={shipSeverities?.shields}
+      >
+        {vehicle.power.shields
+          ? formatRatio(format, vehicle.shields.total)
+          : formatOnOff(false)}
       </ValueRow>
       <ValueRow field={LiveStatusField.Lights}>
         {formatOnOff(vehicle.has_lights_on)}

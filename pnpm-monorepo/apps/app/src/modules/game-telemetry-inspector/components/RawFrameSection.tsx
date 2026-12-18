@@ -1,8 +1,10 @@
 "use client";
 
 import { QueryErrorNote } from "@/modules/auec-wallet/components/QueryErrorNote";
+import { BreakableName } from "@/modules/common/components/BreakableName";
 import Note from "@/modules/common/components/Note";
 import { Tile } from "@/modules/common/components/Tile";
+import { CAPABILITY_LABELS } from "@/modules/remote-control-program/components/sharing-popover/catalogTexts";
 import { api, type RouterOutputs } from "@/trpc/react";
 import { RawFrameFieldKind } from "@sam-monorepo/domain";
 import { formatTimeWithSeconds } from "../utils/formatTimeWithSeconds";
@@ -123,10 +125,13 @@ const RawFrameContent = ({ query }: RawFrameContentProps) => {
                 >
                   <thead>
                     <tr className="text-left text-xs text-neutral-500">
-                      <th scope="col" className="w-2/5 pb-1 font-normal">
+                      <th scope="col" className="w-28 pb-1 font-normal">
                         Pfad
                       </th>
-                      <th scope="col" className="w-24 pb-1 font-normal">
+                      <th scope="col" className="w-1/3 pb-1 font-normal">
+                        Label
+                      </th>
+                      <th scope="col" className="w-20 pb-1 font-normal">
                         Typ
                       </th>
                       <th scope="col" className="pb-1 font-normal">
@@ -141,11 +146,24 @@ const RawFrameContent = ({ query }: RawFrameContentProps) => {
                         <td className="py-0.5 pr-4 align-top break-all text-neutral-400">
                           {field.path}
                         </td>
+                        {/* The place in the values of the states, as "Daten" shows it */}
+                        <td
+                          className="py-0.5 pr-4 align-top wrap-break-word text-neutral-500"
+                          title={
+                            field.label
+                              ? CAPABILITY_LABELS[field.label.capabilityId]
+                              : undefined
+                          }
+                        >
+                          {field.label && (
+                            <BreakableName name={field.label.path} />
+                          )}
+                        </td>
                         <td className="py-0.5 pr-4 align-top text-neutral-500">
                           {field.kind}
                         </td>
-                        <td className="py-0.5 align-top break-all">
-                          {formatFieldValue(field)}
+                        <td className="py-0.5 align-top wrap-break-word">
+                          <BreakableName name={formatFieldValue(field)} />
                         </td>
                       </tr>
                     ))}

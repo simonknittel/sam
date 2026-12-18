@@ -120,8 +120,7 @@ const OpenDesktopCompanionLink = () => (
       Desktop Companion öffnen
     </Button2>
     <p className="text-xs text-neutral-500">
-      Öffnet den SAM Desktop Companion auf diesem Rechner. Dein Browser fragt
-      beim ersten Mal, ob er es öffnen darf.
+      Öffnet den SAM Desktop Companion auf diesem Rechner.
     </p>
   </div>
 );

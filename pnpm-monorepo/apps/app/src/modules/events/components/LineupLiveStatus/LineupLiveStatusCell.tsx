@@ -31,25 +31,14 @@ import {
 /** Without readable live data, or with a stale value */
 const GREY_ICON_CLASS_NAME = "text-neutral-600";
 
-/** A ship without a severity, for example in a seat without countermeasures */
-const NEUTRAL_ICON_CLASS_NAME = "text-neutral-300";
-
-/**
- * The ship icon shows only while the state has a vehicle. The
- * countermeasures give its color, and a stale vehicle is grey. Null: no
- * icon.
- */
 const getShipIcon = (vehicle: PlayerStatusPartView<VehicleStatus>) => {
   switch (vehicle.status) {
     case CurrentStateStatus.Current: {
       const severity = getShipSeverity(vehicle.value);
-      const shipText = `im Schiff: ${vehicle.value.name}`;
-      return severity === null
-        ? { className: NEUTRAL_ICON_CLASS_NAME, text: shipText }
-        : {
-            className: LIVE_STATUS_SEVERITY_CLASS_NAMES[severity],
-            text: `${shipText}, ${SHIP_SEVERITY_TEXTS[severity]}`,
-          };
+      return {
+        className: LIVE_STATUS_SEVERITY_CLASS_NAMES[severity],
+        text: `im Schiff: ${vehicle.value.name}, ${SHIP_SEVERITY_TEXTS[severity]}`,
+      };
     }
 
     case CurrentStateStatus.Stale:

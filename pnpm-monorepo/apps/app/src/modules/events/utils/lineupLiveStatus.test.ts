@@ -18,6 +18,7 @@ import {
   getPersonSeverity,
   getPlayerStatusParts,
   getShipSeverity,
+  getShipValueSeverities,
   getVitalSeverities,
   isDead,
   LiveStatusSeverity,
@@ -415,10 +416,80 @@ describe("the severities of the countermeasures", () => {
     expect(getShipSeverity({ ...FLYING_VEHICLE, countermeasures })).toBe(ship);
   });
 
-  test("a seat without countermeasures gives a neutral ship icon", () => {
+  test("a seat without countermeasures gives the ship icon of the hull and the shields", () => {
     expect(
       getShipSeverity({ ...FLYING_VEHICLE, countermeasures: null }),
-    ).toBeNull();
+    ).toBe(LiveStatusSeverity.None);
+  });
+});
+
+describe("the severities of the hull and of the shields", () => {
+  test.each([
+    { ratio: 1, severity: LiveStatusSeverity.None },
+    { ratio: 0.696, severity: LiveStatusSeverity.None },
+    { ratio: 0.69, severity: LiveStatusSeverity.Low },
+    { ratio: 0.3, severity: LiveStatusSeverity.Low },
+    { ratio: 0.29, severity: LiveStatusSeverity.Medium },
+    { ratio: 0.004, severity: LiveStatusSeverity.High },
+    { ratio: 0, severity: LiveStatusSeverity.High },
+  ])("a ratio of $ratio", ({ ratio, severity }) => {
+    const vehicle = {
+      ...FLYING_VEHICLE,
+      hull_health: ratio,
+      shields: { total: ratio, faces: [ratio] },
+    };
+
+    expect(getShipValueSeverities(vehicle)).toEqual({
+      hullHealth: severity,
+      shields: severity,
+    });
+    // The hull gives the icon its severity
+    expect(getShipSeverity({ ...FLYING_VEHICLE, hull_health: ratio })).toBe(
+      severity,
+    );
+  });
+
+  test.each([
+    { ratio: 1, ship: LiveStatusSeverity.None },
+    { ratio: 0.69, ship: LiveStatusSeverity.Low },
+    { ratio: 0.29, ship: LiveStatusSeverity.Low },
+    { ratio: 0, ship: LiveStatusSeverity.Low },
+  ])("shields of $ratio make the ship icon at most yellow", ({ ratio, ship }) => {
+    expect(
+      getShipSeverity({
+        ...FLYING_VEHICLE,
+        shields: { total: ratio, faces: [ratio] },
+      }),
+    ).toBe(ship);
+  });
+
+  test("shields without power are yellow, for example in NAV mode", () => {
+    const vehicle = {
+      ...FLYING_VEHICLE,
+      power: { ...FLYING_VEHICLE.power, shields: false },
+      shields: { total: 0, faces: [] },
+    };
+
+    expect(getShipValueSeverities(vehicle).shields).toBe(LiveStatusSeverity.Low);
+    expect(getShipSeverity(vehicle)).toBe(LiveStatusSeverity.Low);
+  });
+
+  test("the ship icon has the worst severity", () => {
+    expect(
+      getShipSeverity({
+        ...FLYING_VEHICLE,
+        hull_health: 0.5,
+        countermeasures: { decoys: 0, noise: 0 },
+      }),
+    ).toBe(LiveStatusSeverity.Low);
+    expect(
+      getShipSeverity({
+        ...FLYING_VEHICLE,
+        hull_health: 0.1,
+        shields: { total: 0, faces: [0] },
+        countermeasures: { decoys: 0, noise: 0 },
+      }),
+    ).toBe(LiveStatusSeverity.Medium);
   });
 });
 

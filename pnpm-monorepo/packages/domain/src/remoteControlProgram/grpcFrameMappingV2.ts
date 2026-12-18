@@ -3,6 +3,7 @@ import {
   checkStatePart,
   TrackedContractInFrame,
   type DerivedStateValues,
+  type GrpcFrameFieldLabel,
   type GrpcFrameMapping,
   type RefusedStateField,
 } from "./grpcFrameMapping.js";
@@ -384,6 +385,357 @@ const TELEMETRY_FRAME = {
   game: messageField(9, GAME),
 };
 
+/**
+ * The place of each field in the values of the states. The two flags of the
+ * shields (3.2.9.8 and 3.2.9.9) give one value. The type of a countermeasure
+ * (4.5.1) tells whether its count (4.5.2) is `decoys` or `noise`.
+ */
+const FIELD_LABELS: Readonly<Record<string, GrpcFrameFieldLabel>> = {
+  "6.1.1.1": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "vitals.health.current",
+  },
+  "6.1.1.2": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "vitals.health.maximum",
+  },
+  "6.1.2.1": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "vitals.oxygen.current",
+  },
+  "6.1.2.2": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "vitals.oxygen.maximum",
+  },
+  "6.1.3.1": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "vitals.hunger.current",
+  },
+  "6.1.3.2": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "vitals.hunger.maximum",
+  },
+  "6.1.4.1": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "vitals.thirst.current",
+  },
+  "6.1.4.2": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "vitals.thirst.maximum",
+  },
+  "6.1.5.1": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "vitals.body_temperature",
+  },
+  "6.1.7": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "vitals.heart_rate",
+  },
+  "6.1.8": { capabilityId: CapabilityId.PlayerStatus, path: "vitals.gravity" },
+  "6.1.9": { capabilityId: CapabilityId.PlayerStatus, path: "vitals.pressure" },
+  "6.2.1": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "vitals.locomotion",
+  },
+  "6.2.2": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "vitals.crew_role",
+  },
+  "6.2.3": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "vitals.seat_name",
+  },
+  "6.2.5": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "vitals.operator_mode",
+  },
+  "6.2.9": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "vitals.player_name",
+  },
+  "6.3.1": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "vitals.outside_temperature",
+  },
+  "6.3.3": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "vitals.has_breathable_air",
+  },
+  "6.2.7.2.1": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "tracked_contract.id",
+  },
+  "6.2.7.2.2": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "tracked_contract.title",
+  },
+  "6.2.7.2.3": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "tracked_contract.giver",
+  },
+  "6.2.7.2.4.1": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "tracked_contract.objective",
+  },
+  "3.2.1": { capabilityId: CapabilityId.PlayerStatus, path: "vehicle.name" },
+  "3.2.2": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "vehicle.class_name",
+  },
+  "3.2.3": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "vehicle.manufacturer",
+  },
+  "3.2.5": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "vehicle.has_lights_on",
+  },
+  "3.2.6.1": { capabilityId: CapabilityId.PlayerStatus, path: "vehicle.doors" },
+  "3.2.8.1.1": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "vehicle.is_landed",
+  },
+  "3.2.8.1.2": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "vehicle.landing_gear",
+  },
+  // An empty message of a flight setting: the setting is off
+  "3.2.8.2.1": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "vehicle.flight_settings.is_coupled",
+  },
+  "3.2.8.2.3": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "vehicle.flight_settings.has_gravity_compensation",
+  },
+  "3.2.8.2.4": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "vehicle.flight_settings.has_g_safe",
+  },
+  "3.2.8.2.5": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "vehicle.flight_settings.has_sticky_throttle",
+  },
+  "3.2.8.2.7": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "vehicle.flight_settings.has_speed_limiter",
+  },
+  "3.2.8.2.16": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "vehicle.flight_settings.has_wind_compensation",
+  },
+  // An empty message of flags: all flags are off
+  "3.2.9": { capabilityId: CapabilityId.PlayerStatus, path: "vehicle.power" },
+  "4.1": { capabilityId: CapabilityId.PlayerStatus, path: "weapons.settings" },
+  "3.2.8.2.1.1": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "vehicle.flight_settings.is_coupled",
+  },
+  "3.2.8.2.3.1": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "vehicle.flight_settings.has_gravity_compensation",
+  },
+  "3.2.8.2.4.1": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "vehicle.flight_settings.has_g_safe",
+  },
+  "3.2.8.2.5.1": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "vehicle.flight_settings.has_sticky_throttle",
+  },
+  "3.2.8.2.7.1": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "vehicle.flight_settings.has_speed_limiter",
+  },
+  "3.2.8.2.12": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "vehicle.flight_settings.has_advanced_hud",
+  },
+  "3.2.8.2.16.1": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "vehicle.flight_settings.has_wind_compensation",
+  },
+  "3.2.8.2.19": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "vehicle.flight_settings.has_light_amplification",
+  },
+  "3.2.8.3.1": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "vehicle.speed",
+  },
+  "3.2.8.3.2": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "vehicle.hydrogen_fuel",
+  },
+  "3.2.8.3.4.1": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "vehicle.g_load",
+  },
+  "3.2.8.3.5.3": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "vehicle.boost_capacity",
+  },
+  "3.2.8.3.7": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "vehicle.altitude_above_ground",
+  },
+  "3.2.9.1": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "vehicle.power.main",
+  },
+  "3.2.9.2": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "vehicle.power.thrusters",
+  },
+  "3.2.9.3": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "vehicle.power.weapons",
+  },
+  "3.2.9.8": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "vehicle.power.shields",
+  },
+  "3.2.9.9": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "vehicle.power.shields",
+  },
+  "3.2.10.1": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "vehicle.shields.total",
+  },
+  "3.2.10.2": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "vehicle.shields.faces",
+  },
+  "3.2.11": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "vehicle.hull_health",
+  },
+  "3.2.12.1": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "vehicle.master_mode",
+  },
+  "3.2.13.1": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "vehicle.quantum_travel.state",
+  },
+  "3.2.13.2": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "vehicle.quantum_travel.spool",
+  },
+  "3.2.13.3": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "vehicle.quantum_travel.calibration",
+  },
+  "3.2.13.4.1": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "vehicle.quantum_travel.destination.id",
+  },
+  "3.2.13.4.2": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "vehicle.quantum_travel.destination.name",
+  },
+  "3.2.13.5": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "vehicle.quantum_travel.time_to_arrival_seconds",
+  },
+  "3.2.13.6": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "vehicle.quantum_travel.distance_meters",
+  },
+  "4.1.2": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "weapons.settings.has_ui_scale",
+  },
+  "4.1.3": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "weapons.settings.has_precision_lines",
+  },
+  "4.1.4": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "weapons.settings.has_staggered_fire",
+  },
+  "4.1.5": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "weapons.settings.has_pip_lag",
+  },
+  "4.1.6": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "weapons.settings.has_pip_single",
+  },
+  "4.1.7": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "weapons.settings.has_pip_fade",
+  },
+  "4.1.8": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "weapons.settings.is_gimbal_locked",
+  },
+  "4.4.1": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "weapons.weapons[].name",
+  },
+  "4.4.2": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "weapons.weapons[].is_powered",
+  },
+  "4.4.3": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "weapons.weapons[].is_ready",
+  },
+  "4.5.1": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "vehicle.countermeasures",
+  },
+  "4.5.2": {
+    capabilityId: CapabilityId.PlayerStatus,
+    path: "vehicle.countermeasures",
+  },
+  "6.2.4": { capabilityId: CapabilityId.WalletBalance, path: "balance" },
+  "6.2.6.1.1": { capabilityId: CapabilityId.Location, path: "locations[].id" },
+  "6.2.6.1.2": {
+    capabilityId: CapabilityId.Location,
+    path: "locations[].name",
+  },
+  "6.2.6.2.1": { capabilityId: CapabilityId.Location, path: "jurisdiction.id" },
+  "6.2.6.2.2": {
+    capabilityId: CapabilityId.Location,
+    path: "jurisdiction.name",
+  },
+  "6.2.6.3": { capabilityId: CapabilityId.Location, path: "is_armistice_zone" },
+  "9.1": { capabilityId: CapabilityId.GameSession, path: "state" },
+  "9.3": { capabilityId: CapabilityId.GameSession, path: "game_mode" },
+  "9.5.1": {
+    capabilityId: CapabilityId.GameSession,
+    path: "debug.frames_per_second",
+  },
+  "9.5.2": {
+    capabilityId: CapabilityId.GameSession,
+    path: "debug.frame_time_milliseconds",
+  },
+  "9.5.6.1": {
+    capabilityId: CapabilityId.GameSession,
+    path: "debug.video_memory_used",
+  },
+  "9.5.6.2": {
+    capabilityId: CapabilityId.GameSession,
+    path: "debug.video_memory_budget",
+  },
+  "9.5.7.1": {
+    capabilityId: CapabilityId.GameSession,
+    path: "debug.ping_milliseconds",
+  },
+  "9.5.8.1": {
+    capabilityId: CapabilityId.GameSession,
+    path: "debug.server_frames_per_second",
+  },
+  "9.5.9": {
+    capabilityId: CapabilityId.GameSession,
+    path: "debug.universe_time",
+  },
+  "9.5.10": { capabilityId: CapabilityId.GameSession, path: "debug.shard" },
+};
+
 /** The paths of the packed floats of the definitions */
 const PACKED_FLOAT_PATHS = ["3.2.10.2"];
 
@@ -750,5 +1102,6 @@ const deriveStateValues = (frame: Uint8Array): DerivedStateValues => {
 export const GRPC_FRAME_MAPPING_V2: GrpcFrameMapping = {
   version: 2,
   packedFloatPaths: PACKED_FLOAT_PATHS,
+  fieldLabels: FIELD_LABELS,
   deriveStateValues,
 };

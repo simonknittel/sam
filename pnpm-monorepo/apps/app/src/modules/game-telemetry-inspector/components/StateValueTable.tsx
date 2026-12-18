@@ -1,5 +1,9 @@
 import { BreakableName } from "@/modules/common/components/BreakableName";
+import { LIVE_STATUS_SEVERITY_CLASS_NAMES } from "@/modules/events/components/LineupLiveStatus/liveStatusSeverityClassNames";
+import { VALUE_SEVERITY_TEXTS } from "@/modules/events/components/LineupLiveStatus/liveStatusTexts";
+import type { LiveStatusSeverity } from "@/modules/events/utils/lineupLiveStatus";
 import type { StateCapabilityId } from "@sam-monorepo/domain";
+import clsx from "clsx";
 import {
   getStateValueRows,
   StateValueKind,
@@ -9,13 +13,22 @@ import {
 interface Props {
   readonly capabilityId: StateCapabilityId;
   readonly value: unknown;
+  /**
+   * The colors of the values with limits, by their path (see
+   * `getValueSeverities()`). Empty for a stale state, like in the lineup.
+   */
+  readonly severities: ReadonlyMap<string, LiveStatusSeverity>;
 }
 
 /**
  * Each field of the value of a state with its JSON path. A wide screen shows
  * the first half of the rows on the left and the second half on the right.
  */
-export const StateValueTable = ({ capabilityId, value }: Props) => {
+export const StateValueTable = ({
+  capabilityId,
+  value,
+  severities,
+}: Props) => {
   const rows = getStateValueRows(capabilityId, value);
   const half = Math.ceil(rows.length / 2);
 
@@ -48,7 +61,10 @@ export const StateValueTable = ({ capabilityId, value }: Props) => {
                       <BreakableName name={row.path} />
                     </th>
                     <td className="py-0.5 align-top break-all">
-                      <ValueCell value={row.value} />
+                      <ValueCell
+                        value={row.value}
+                        severity={severities.get(row.path)}
+                      />
                     </td>
                   </tr>
                 ))}
@@ -62,9 +78,10 @@ export const StateValueTable = ({ capabilityId, value }: Props) => {
 
 interface ValueCellProps {
   readonly value: StateValueCell;
+  readonly severity: LiveStatusSeverity | undefined;
 }
 
-const ValueCell = ({ value }: ValueCellProps) => {
+const ValueCell = ({ value, severity }: ValueCellProps) => {
   switch (value.kind) {
     case StateValueKind.Null:
       return <span className="text-neutral-500">Keine Daten</span>;
@@ -75,9 +92,20 @@ const ValueCell = ({ value }: ValueCellProps) => {
     case StateValueKind.Scalar:
       return (
         <>
-          <span className="font-mono">{value.text}</span>
+          <span
+            className={clsx(
+              "font-mono",
+              severity && LIVE_STATUS_SEVERITY_CLASS_NAMES[severity],
+            )}
+          >
+            {value.text}
+          </span>
           {value.meaning !== null && (
             <span className="text-neutral-400"> ({value.meaning})</span>
+          )}
+          {/* The color is not the only sign of the severity */}
+          {severity && (
+            <span className="sr-only"> ({VALUE_SEVERITY_TEXTS[severity]})</span>
           )}
         </>
       );

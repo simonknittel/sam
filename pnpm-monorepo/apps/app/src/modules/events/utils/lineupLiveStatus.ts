@@ -225,20 +225,56 @@ export const getCountermeasureSeverities = ({
   noise: getCountermeasureSeverity(noise),
 });
 
-/** The ship icon is yellow when one kind of countermeasures is used up */
-export type ShipSeverity = LiveStatusSeverity.None | LiveStatusSeverity.Low;
+/**
+ * The hull and the shields are ratios from 0 to 1. Like the health of the
+ * player: below 70 % yellow, below 30 % orange, at 0 red. The limits compare
+ * the shown percent, thus 69.6 % ("70 %") is green.
+ */
+const IMPAIRED_SHIP_PERCENT = 70;
+const CRITICAL_SHIP_PERCENT = 30;
+
+const getShipRatioSeverity = (ratio: number) => {
+  const shownPercent = round(ratio * 100, 0);
+  if (shownPercent <= 0) return LiveStatusSeverity.High;
+  if (shownPercent < CRITICAL_SHIP_PERCENT) return LiveStatusSeverity.Medium;
+  if (shownPercent < IMPAIRED_SHIP_PERCENT) return LiveStatusSeverity.Low;
+  return LiveStatusSeverity.None;
+};
+
+/** The severities of the hull and of the shields, for the popover */
+export interface ShipValueSeverities {
+  readonly hullHealth: LiveStatusSeverity;
+  /** Shields without power (for example in NAV mode) are yellow */
+  readonly shields: LiveStatusSeverity;
+}
+
+export const getShipValueSeverities = (
+  vehicle: VehicleStatus,
+): ShipValueSeverities => ({
+  hullHealth: getShipRatioSeverity(vehicle.hull_health),
+  shields: vehicle.power.shields
+    ? getShipRatioSeverity(vehicle.shields.total)
+    : LiveStatusSeverity.Low,
+});
 
 /**
- * The severity of the ship icon. Null without countermeasures (a seat that
- * does not control them, for example a turret): then the icon is neutral.
+ * The severity of the ship icon: the worst of the hull, of the shields, and
+ * of the countermeasures. Only the hull makes it orange or red. Weak, empty
+ * or unpowered shields make it yellow, and the countermeasures when one kind
+ * is used up. A seat without countermeasures (for example a turret) has only
+ * the hull and the shields.
  */
-export const getShipSeverity = (
-  vehicle: VehicleStatus,
-): ShipSeverity | null => {
-  if (vehicle.countermeasures === null) return null;
+export const getShipSeverity = (vehicle: VehicleStatus): LiveStatusSeverity => {
+  const { hullHealth, shields } = getShipValueSeverities(vehicle);
+  const countermeasures = vehicle.countermeasures;
 
-  const { decoys, noise } = vehicle.countermeasures;
-  return getLimitSeverity(decoys <= 0 || noise <= 0);
+  return getWorstSeverity([
+    hullHealth,
+    getLimitSeverity(shields !== LiveStatusSeverity.None),
+    countermeasures === null
+      ? LiveStatusSeverity.None
+      : getLimitSeverity(countermeasures.decoys <= 0 || countermeasures.noise <= 0),
+  ]);
 };
 
 /** The statuses of a state without a value */

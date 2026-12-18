@@ -1,6 +1,9 @@
 import {
   findGrpcFrameMapping,
+  findRawFrameFieldLabel,
   readRawFrameFields,
+  type GrpcFrameFieldLabel,
+  type GrpcFrameMapping,
   type RawFrameField,
 } from "@sam-monorepo/domain";
 import type { Actor } from "../../actor.js";
@@ -9,6 +12,15 @@ import { ForbiddenError } from "../../errors.js";
 import { withSpan } from "../../withSpan.js";
 import { RemoteControlProgramErrorMessage } from "../access/remoteControlProgramErrors.js";
 import { requireRemoteControlProgramUse } from "../access/remoteControlProgramPermissions.js";
+
+/**
+ * A field of the raw frame with its place in the values of the states. Null:
+ * the mapping of the game version names no place for it, or no mapping
+ * applies.
+ */
+export type LabeledRawFrameField = RawFrameField & {
+  readonly label: GrpcFrameFieldLabel | null;
+};
 
 /** The newest raw frame of the owner with its decoded fields */
 export interface OwnLatestRawFrame {
@@ -34,7 +46,7 @@ export interface OwnLatestRawFrame {
    * `3.2.10.1`), in the order of the frame. Empty when the frame does not
    * decode.
    */
-  readonly fields: RawFrameField[];
+  readonly fields: LabeledRawFrameField[];
   /** The reason why the frame does not decode. Null when it decodes. */
   readonly decodeError: string | null;
 }
@@ -46,11 +58,18 @@ export interface ReadOwnLatestRawFrameOutput {
 
 const decodeRawFrame = (
   bytes: Uint8Array,
-  packedFloatPaths: readonly string[],
+  mapping: GrpcFrameMapping | null,
 ): Pick<OwnLatestRawFrame, "fields" | "decodeError"> => {
   try {
     return {
-      fields: readRawFrameFields(bytes, packedFloatPaths),
+      fields: readRawFrameFields(bytes, mapping?.packedFloatPaths ?? []).map(
+        (field) => ({
+          ...field,
+          label: mapping
+            ? findRawFrameFieldLabel(mapping.fieldLabels, field.path)
+            : null,
+        }),
+      ),
       decodeError: null,
     };
   } catch (error) {
@@ -105,7 +124,7 @@ export const readOwnLatestRawFrame = (
 
     const mapping = findGrpcFrameMapping(row.gameVersion);
     const { bytes, ...frameContext } = row;
-    const decoded = decodeRawFrame(bytes, mapping?.packedFloatPaths ?? []);
+    const decoded = decodeRawFrame(bytes, mapping);
     span.setAttributes({
       "remote_control_program.mapping_version": mapping?.version ?? "none",
       "remote_control_program.raw_frame_field_count": decoded.fields.length,

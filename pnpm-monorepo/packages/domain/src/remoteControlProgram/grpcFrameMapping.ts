@@ -54,6 +54,20 @@ export interface DerivedStateValues {
   readonly trackedContract: TrackedContractInFrame;
 }
 
+/**
+ * The place of a field of the field map in the value of a state, for example
+ * `vehicle.name` of `player_status` for `3.2.1`
+ */
+export interface GrpcFrameFieldLabel {
+  readonly capabilityId: StateCapabilityId;
+  /**
+   * The JSON path in the value, as the Game Telemetry Inspector shows it.
+   * `[]` stands for the index of a repeated field, for example
+   * `weapons.weapons[].name`.
+   */
+  readonly path: string;
+}
+
 export interface GrpcFrameMapping {
   /**
    * Each derived value records it. A released version does not change: a
@@ -66,6 +80,11 @@ export interface GrpcFrameMapping {
    * a message (see `readRawFrameFields()`).
    */
   readonly packedFloatPaths: readonly string[];
+  /**
+   * The fields of the field map (paths without the indexes, for example
+   * `4.4.1`) that a state contains. The other fields have no known place.
+   */
+  readonly fieldLabels: Readonly<Record<string, GrpcFrameFieldLabel>>;
   /**
    * The values of the states of one frame. Throws an error when the frame
    * does not decode. The message of the error contains no value of the frame.

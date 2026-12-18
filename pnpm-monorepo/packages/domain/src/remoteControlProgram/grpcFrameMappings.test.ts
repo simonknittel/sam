@@ -12,6 +12,7 @@ import { gameVersionSchema } from "./logFileHeader.js";
 const createMapping = (version: number): GrpcFrameMapping => ({
   version,
   packedFloatPaths: [],
+  fieldLabels: {},
   deriveStateValues: () => ({
     values: [],
     refusedFields: [],

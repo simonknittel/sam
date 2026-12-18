@@ -24,6 +24,7 @@ import {
 } from "@sam-monorepo/domain";
 import { useMemo, type ComponentProps, type ReactNode } from "react";
 import { formatTimeWithSeconds } from "../utils/formatTimeWithSeconds";
+import { getValueSeverities } from "../utils/valueSeverities";
 import {
   getStateSectionId,
   INSPECTOR_SECTION_IDS,
@@ -129,6 +130,9 @@ const getNewestView = (
           : newest,
       null,
     );
+
+/** A stale value has no color, like in the lineup */
+const NO_SEVERITIES: ReadonlyMap<string, never> = new Map<string, never>();
 
 /** States from one frame differ in their time by a few milliseconds */
 const SAME_FRAME_MILLISECONDS = 1_000;
@@ -251,6 +255,7 @@ const StateBlockContent = ({ view, newestView }: StateBlockContentProps) => {
           <StateValueTable
             capabilityId={state.capability_id}
             value={state.value}
+            severities={isStale ? NO_SEVERITIES : getValueSeverities(state)}
           />
         </>
       );
