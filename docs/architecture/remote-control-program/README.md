@@ -5,7 +5,7 @@
 
 The Remote Control Program connects the Star Citizen game client on the machine of a user with SAM. It moves the state of the game client (for example the health, the location or the log entries) to SAM. It moves actions from SAM to the game client, for example "open the doors of my ship". The user decides what leaves the machine, who in SAM can read it, and which actions the game client applies.
 
-The control UIs are the [Log Analyzer](#log-analyzer), the [lineup status](#lineup-status), the [aUEC Wallet](#auec-wallet) and the [Game Telemetry Inspector](#game-telemetry-inspector).
+The control UIs are the [Log Analyzer](#log-analyzer), the [lineup status](#lineup-status), the [aUEC Wallet](#auec-wallet), the [Game Telemetry Inspector](#game-telemetry-inspector) and the [friend list](#friend-list).
 
 Documents in this folder:
 
@@ -85,6 +85,7 @@ flowchart LR
       lineupStatus["Lineup status (control UI)"]
       auecWallet["aUEC Wallet (control UI)"]
       gameTelemetryInspector["Game Telemetry Inspector (control UI)"]
+      friendList["Friend list (control UI)"]
       mcpTools["MCP tools (AI agents)"]
     end
   end
@@ -635,6 +636,17 @@ The Game Telemetry Inspector (`/app/game-telemetry-inspector`) shows all states 
 - A sidebar lists the sections that the page shows for the selected citizen. It has no entry for each category of the actions: a sidebar that is taller than the window takes the scrolling of the page.
 - The Inspector shows a note when the Remote Control Program is off (then it reads nothing), when the viewer cannot see the selected citizen, when a read failed, and for the problems of the consumer client.
 
+### Friend list
+
+The friend list ("Freundesliste") is an entry of the top bar. It shows the citizens who share the live data of their game with the viewer, and what they do now. It has the access rule of the aUEC Wallet: `remoteControlProgram;use` or admin mode, and no permission of its own. The grants decide who is in the list.
+
+- The list has the owners with a valid live grant for the viewer on `player_status`, `location` or `game_session` (`listLiveSharingOwners`). The friend list does not read `wallet_balance`, thus a grant on the balance alone does not list an owner. The viewer is not in the list.
+- A citizen is active ("Online") while at least one of these states is not stale. The badge of the icon shows the number of the active citizens. The other citizens are below them as "Offline", with the age of their newest value when the viewer can read one. "Offline" also includes a citizen who plays without a runtime.
+- An active citizen shows the state of the game session, the game environment, the frames per second of its server, the location, the powered vehicle or the locomotion, and the tracked contract. The active citizens are grouped by their shard, with the short name of the Log Analyzer. The citizens without a known shard are in the last group ("Ohne Shard"), and without any known shard the list has no groups. The frames per second belong to the server to which the game is connected, thus the citizens of one shard can have different values. The shard and the frames per second of the server need the setting "Game Telemetry Debug Info" of the game. A server value of 0 does not show, because the mapping also gives 0 when the game does not tell the value. In the main menu and while the game loads, only the session and the game environment show: the last values of the universe are not stale yet.
+- A value that the owner does not share and a value that the game does not give both show no row. Thus the viewer cannot tell them apart, like in the lineup status.
+- The trigger is on each page. Thus it only reads the list with the active citizens at an interval (`friendList.listFriends`), and a hidden tab reads nothing. The consumer client of the states (`friendList.watchCurrentStates`) runs only while the popover is open. A watch lease on each page would send all states of all these owners to each open tab, only for the badge.
+- The game gives no vehicle to a player who walks around in a ship, thus such a player shows as "Zu Fuß". The friend list does not group the players of one ship, because no field identifies the vehicle (see [Field map of 5.0](./grpc-interface.md#field-map-of-50)).
+
 ### AI agents
 
 The MCP server is stateless and has no subscriptions (see [MCP Server](../mcp-server.md)). Issue [#2293](https://github.com/simonknittel/sam/issues/2293) adds the MCP tools of the Remote Control Program.
@@ -666,13 +678,14 @@ The paths of the pnpm monorepo are relative to `pnpm-monorepo/`. Update this tab
 | `packages/domain/src/remoteControlProgram/` | The catalog of the capabilities, the values of the states (`stateValues.ts`), the protocol of the relay service, the pure rules of the grants with the live window, the rule of the header of the log files and the rule of the game version (`logFileHeader.ts`), the rule for the IP addresses and the hash of the feed entries. The mappings of the gRPC frames: the registry (`grpcFrameMappings.ts`), the contract of a mapping (`grpcFrameMapping.ts`), one file for each mapping version that is not retired (for example `grpcFrameMappingV3.ts`), the official definitions of the messages (`gameTelemetryDefinitions.ts`), the reader of the wire format of protobuf (`protobufWireFormat.ts`), and the decoder of a raw frame (`rawFrameFields.ts`). The patterns of the Log Analyzer are in `packages/domain/src/logAnalyzer/`. |
 | `remote-control-program-definitions/` next to `pnpm-monorepo/` | The export of the shared definitions for Rust (decision 5): the JSON Schema of the protocol and the catalog, the patterns of the log file, the rule of the header of the log files with the rule of the game version, the IP rule, the values of the login of the desktop companion, and the German labels of the log entry types for the UI of the desktop companion. A script of SAM makes it, and a test makes sure that it is current (decision 32). Its folder `game-telemetry-proto/` has the official `.proto` files of the game with their licence (decision 68). |
 | `packages/application/src/remoteControlProgram/` | The use cases of the relay. Only this module touches the tables of the Remote Control Program (decision 45). |
-| `packages/application/src/logAnalyzer/`, `packages/application/src/lineup/`, `packages/application/src/auecWallet/` and `packages/application/src/gameTelemetryInspector/` | The use cases of the consumers (see [Control UIs](#control-uis)): of the Log Analyzer, of the lineup status next to the other use cases of the lineups, of the aUEC Wallet and of the Game Telemetry Inspector. |
+| `packages/application/src/logAnalyzer/`, `packages/application/src/lineup/`, `packages/application/src/auecWallet/`, `packages/application/src/gameTelemetryInspector/` and `packages/application/src/friendList/` | The use cases of the consumers (see [Control UIs](#control-uis)): of the Log Analyzer, of the lineup status next to the other use cases of the lineups, of the aUEC Wallet, of the Game Telemetry Inspector and of the friend list. |
 | `packages/domain/src/auecWallet/` | The pure rules of the aUEC Wallet: the sums, the presets with their comparison ranges, the reduction of the series and the aUEC types of the log entries. |
 | `packages/remote-control-program-runtime` | The core of the browser runtime: the TypeScript connectors (only the log file connector, thus no shared base types of the connectors), the local access layer, the channel client, and their orchestration (`BrowserRuntime`) with the store of the own entries. No `next` and no `react`. |
 | `apps/app/src/modules/remote-control-program/` | The parts of the browser runtime that need the browser or the app: the election of the tab with the Web Locks API, the BroadcastChannel between the tabs, the handle of the log folder and the token source. Also the consumer clients and the sharing popover. |
 | `apps/app/src/modules/events/components/LineupLiveStatus/` | The lineup status: the column "Live-Status" of the lineup of an event. |
 | `apps/app/src/modules/auec-wallet/` and `apps/app/src/server/api/routers/auecWallet/` | The aUEC Wallet: the page, and its tRPC router `auecWallet`. |
 | `apps/app/src/modules/game-telemetry-inspector/` and `apps/app/src/server/api/routers/gameTelemetryInspector/` | The Game Telemetry Inspector: the page, and its tRPC router `gameTelemetryInspector`. The list of the action log and the German texts of the results are in `apps/app/src/modules/remote-control-program/`, because the sharing popover shows them too. |
+| `apps/app/src/modules/friend-list/` and `apps/app/src/server/api/routers/friendList/` | The friend list: the popover of the top bar, and its tRPC router `friendList`. |
 | `packages/mcp/src/tools/remoteControlProgram/` | The MCP tools. |
 | `apps/relay` | The relay service: a Node.js container, like `apps/collab`. |
 | The repository `sam-desktop-companion` | The desktop companion (decision 32). |
