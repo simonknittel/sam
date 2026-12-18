@@ -74,9 +74,9 @@ const CONNECTORS: readonly ConnectorPart[] = [
     },
   },
   {
-    name: "gRPC",
+    name: "Game Telemetry",
     description:
-      "Liest Live-Daten wie Gesundheit direkt aus dem laufenden Spiel",
+      "Liest Live-Daten wie Gesundheit und Standort direkt aus dem laufenden Spiel",
     support: {
       [SharingPopoverRuntimeTab.Browser]: ConnectorSupport.NotPossible,
       [SharingPopoverRuntimeTab.DesktopCompanion]: ConnectorSupport.Beta,
