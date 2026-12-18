@@ -10,6 +10,7 @@ import {
 } from "@/modules/common/components/Button2";
 import Note from "@/modules/common/components/Note";
 import {
+  CapabilityId,
   GranteeKind,
   GrantOperation,
   LIVE_WINDOW_HOURS,
@@ -143,7 +144,11 @@ export const ShareGrantForm = ({
         onGranteeChange={() => setProblem(null)}
       />
 
-      <CapabilityFields />
+      {operation === GrantOperation.Request ? (
+        <ActionFields />
+      ) : (
+        <CapabilityFields />
+      )}
 
       <KindFields operation={operation} granteeKind={granteeKind} />
 
@@ -173,6 +178,25 @@ export const ShareGrantForm = ({
     </form>
   );
 };
+
+/**
+ * A grant for actions gives all actions of the game (decision of the owner
+ * of 2026-12-18), thus the owner chooses no actions
+ */
+const ActionFields = () => (
+  <>
+    <input
+      type="hidden"
+      name={ShareGrantFormField.CapabilityIds}
+      value={CapabilityId.GameActions}
+    />
+
+    <Note
+      type="warning"
+      message="Wer diese Freigabe hat, kann alle Aktionen in deinem Spiel auslösen, auch die Selbstzerstörung deines Schiffs."
+    />
+  </>
+);
 
 interface KindFieldsProps {
   readonly operation: GrantOperation;

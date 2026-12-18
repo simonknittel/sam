@@ -103,6 +103,12 @@ const CONSUMERS: readonly ConsumerPart[] = [
     href: "/app/events",
     isBeta: true,
   },
+  {
+    name: "Game Telemetry Inspector",
+    description: "zeigt alle Daten der Game Telemetry und löst Aktionen aus",
+    href: "/app/game-telemetry-inspector",
+    isBeta: true,
+  },
 ];
 
 interface Props {
@@ -163,7 +169,8 @@ export const StartSection = ({ onOpenLocation }: Props) => {
             oder alle, die das Remote Control Program nutzen. Unter{" "}
             {renderTabLink({ tab: SharingPopoverTab.Grants })} kannst du sie
             erstellen und jederzeit widerrufen. {GRANT_KINDS_TEXT} Eine
-            Live-Freigabe kannst du auch zeitlich begrenzen.
+            Live-Freigabe und eine Aktionsfreigabe kannst du auch zeitlich
+            begrenzen.
           </p>
         </SharingPopoverTopic>
 

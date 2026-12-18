@@ -1,0 +1,70 @@
+import type { StateCapabilityId } from "@sam-monorepo/domain";
+import {
+  getStateValueRows,
+  StateValueKind,
+  type StateValueCell,
+} from "../utils/stateValueRows";
+
+interface Props {
+  readonly capabilityId: StateCapabilityId;
+  readonly value: unknown;
+}
+
+/** Each field of the value of a state with its JSON path */
+export const StateValueTable = ({ capabilityId, value }: Props) => {
+  const rows = getStateValueRows(capabilityId, value);
+
+  return (
+    <table className="w-full table-fixed text-sm">
+      <thead className="sr-only">
+        <tr>
+          <th scope="col">Pfad</th>
+          <th scope="col">Wert</th>
+        </tr>
+      </thead>
+
+      <tbody>
+        {rows.map((row) => (
+          <tr key={row.path} className="border-t border-white/5">
+            <th
+              scope="row"
+              className="py-1 pr-4 text-left align-top font-mono font-normal break-all text-neutral-400"
+            >
+              {row.path}
+            </th>
+            <td className="py-1 align-top break-all">
+              <ValueCell value={row.value} />
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+};
+
+interface ValueCellProps {
+  readonly value: StateValueCell;
+}
+
+const ValueCell = ({ value }: ValueCellProps) => {
+  switch (value.kind) {
+    case StateValueKind.Null:
+      return <span className="text-neutral-500">Keine Daten</span>;
+
+    case StateValueKind.Empty:
+      return <span className="text-neutral-500">Keine Einträge</span>;
+
+    case StateValueKind.Scalar:
+      return (
+        <>
+          <span className="font-mono">{value.text}</span>
+          {value.meaning !== null && (
+            <span className="text-neutral-400"> ({value.meaning})</span>
+          )}
+        </>
+      );
+
+    default:
+      throw new Error(`Unknown state value kind: ${value satisfies never}`);
+  }
+};

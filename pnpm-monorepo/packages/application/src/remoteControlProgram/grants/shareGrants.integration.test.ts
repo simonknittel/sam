@@ -51,6 +51,7 @@ import {
   type CreateShareGrantInput,
 } from "./createShareGrant.js";
 import { listOwnShareGrants } from "./listOwnShareGrants.js";
+import { listRequestableOwners } from "./listRequestableOwners.js";
 import { listShareableEvents } from "./listShareableEvents.js";
 import { listSharingOwners } from "./listSharingOwners.js";
 import { MAXIMUM_ACTIVE_SHARE_GRANTS_PER_OWNER } from "./ownShareGrant.js";
@@ -733,6 +734,167 @@ test("lists the other owners that share with the viewer now, with their grants",
     listSharingOwners(context, withoutRemoteControlProgramUse, input),
   ).rejects.toThrow(
     new ForbiddenError(RemoteControlProgramErrorMessage.PermissionMissing),
+  );
+});
+
+test("lists the other owners whose actions the viewer can request now", async () => {
+  const role = await prisma.role.create({ data: { name: "Pilots" } });
+  const viewer = await createCitizenActor("viewer", VIEWER_PERMISSIONS, [
+    role.id,
+  ]);
+  const otherCitizen = await createCitizenActor("otherCitizen");
+  const owners = await Promise.all(
+    [
+      "citizenOwner",
+      "roleOwner",
+      "everyoneOwner",
+      "liveOwner",
+      "otherGranteeOwner",
+      "revokedOwner",
+      "endedOwner",
+      "futureOwner",
+      "deletedOwner",
+    ].map((handle) => createCitizenActor(handle)),
+  );
+  const [
+    citizenOwner,
+    roleOwner,
+    everyoneOwner,
+    liveOwner,
+    otherGranteeOwner,
+    revokedOwner,
+    endedOwner,
+    futureOwner,
+    deletedOwner,
+  ] = owners.map((owner) => owner.citizen!.id);
+  const createRequestGrantRow = (
+    ownerId: string,
+    grantee: ShareGrantRowGrantee,
+    validity: Parameters<typeof createShareGrantRow>[2] = {
+      startsAt: ONE_HOUR_AGO,
+    },
+  ) =>
+    createShareGrantRow(
+      ownerId,
+      grantee,
+      validity,
+      [CapabilityId.GameActions],
+      GrantOperation.Request,
+    );
+
+  await createRequestGrantRow(
+    citizenOwner!,
+    toCitizenGrantee(viewer.citizen!.id),
+    { startsAt: TWO_HOURS_AGO, endsAt: IN_ONE_HOUR },
+  );
+  await createRequestGrantRow(roleOwner!, {
+    granteeKind: GranteeKind.role,
+    granteeRoleIds: [role.id],
+  });
+  await createRequestGrantRow(everyoneOwner!, EVERYONE_GRANTEE);
+  // A live grant gives the data, not the actions
+  await createShareGrantRow(
+    liveOwner!,
+    toCitizenGrantee(viewer.citizen!.id),
+    { startsAt: ONE_HOUR_AGO },
+    [CapabilityId.PlayerStatus],
+  );
+  await createRequestGrantRow(
+    otherGranteeOwner!,
+    toCitizenGrantee(otherCitizen.citizen!.id),
+  );
+  await createRequestGrantRow(
+    revokedOwner!,
+    toCitizenGrantee(viewer.citizen!.id),
+    { startsAt: ONE_HOUR_AGO, revokedAt: TEST_NOW },
+  );
+  await createRequestGrantRow(
+    endedOwner!,
+    toCitizenGrantee(viewer.citizen!.id),
+    { startsAt: TWO_HOURS_AGO, endsAt: ONE_HOUR_AGO },
+  );
+  await createRequestGrantRow(
+    futureOwner!,
+    toCitizenGrantee(viewer.citizen!.id),
+    { startsAt: IN_ONE_HOUR },
+  );
+  await createRequestGrantRow(
+    deletedOwner!,
+    toCitizenGrantee(viewer.citizen!.id),
+  );
+  // A deleted citizen keeps no login
+  await prisma.citizen.update({
+    where: { id: deletedOwner },
+    data: { deletedAt: TEST_NOW, userId: null },
+  });
+  const { context } = createTestApplicationContext();
+  const input = { capability_id: CapabilityId.GameActions } as const;
+
+  await expect(listRequestableOwners(context, viewer, input)).resolves.toEqual({
+    owners: [
+      { citizen: { id: citizenOwner, handle: "citizenOwner" } },
+      { citizen: { id: everyoneOwner, handle: "everyoneOwner" } },
+      { citizen: { id: roleOwner, handle: "roleOwner" } },
+    ],
+    hasMoreOwners: false,
+  });
+  // The grant to everyone also names the owner of the grant to a different citizen
+  await expect(
+    listRequestableOwners(context, otherCitizen, input),
+  ).resolves.toEqual({
+    owners: [
+      { citizen: { id: everyoneOwner, handle: "everyoneOwner" } },
+      { citizen: { id: otherGranteeOwner, handle: "otherGranteeOwner" } },
+    ],
+    hasMoreOwners: false,
+  });
+  // A grant for actions gives no data
+  await expect(
+    listSharingOwners(context, viewer, {
+      capability_id: CapabilityId.PlayerStatus,
+    }),
+  ).resolves.toMatchObject({
+    owners: [{ citizen: { id: liveOwner, handle: "liveOwner" } }],
+  });
+
+  const withoutRemoteControlProgramUse = createTestActor({
+    userId: viewer.userId,
+    citizen: viewer.citizen,
+    permissionStrings: ["login;manage"],
+    roleIds: [role.id],
+  });
+  await expect(
+    listRequestableOwners(context, withoutRemoteControlProgramUse, input),
+  ).rejects.toThrow(
+    new ForbiddenError(RemoteControlProgramErrorMessage.PermissionMissing),
+  );
+  // Admin mode replaces the permission, but not a grant (decision 4)
+  await expect(
+    listRequestableOwners(
+      context,
+      createTestActor({
+        userId: otherCitizen.userId,
+        citizen: otherCitizen.citizen,
+        permissionStrings: ["login;manage"],
+        adminMode: true,
+      }),
+      input,
+    ),
+  ).resolves.toEqual({
+    owners: [
+      { citizen: { id: everyoneOwner, handle: "everyoneOwner" } },
+      { citizen: { id: otherGranteeOwner, handle: "otherGranteeOwner" } },
+    ],
+    hasMoreOwners: false,
+  });
+
+  const { context: turnedOffContext } = createTestApplicationContext({
+    isRemoteControlProgramTurnedOff: async () => true,
+  });
+  await expect(
+    listRequestableOwners(turnedOffContext, viewer, input),
+  ).rejects.toThrow(
+    new ForbiddenError(RemoteControlProgramErrorMessage.ProgramTurnedOff),
   );
 });
 

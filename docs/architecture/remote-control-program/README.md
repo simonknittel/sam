@@ -5,7 +5,7 @@
 
 The Remote Control Program connects the Star Citizen game client on the machine of a user with SAM. It moves the state of the game client (for example the health, the location or the log entries) to SAM. It moves actions from SAM to the game client, for example "open the doors of my ship". The user decides what leaves the machine, who in SAM can read it, and which actions the game client applies.
 
-The control UIs are the [Log Analyzer](#log-analyzer), the [lineup status](#lineup-status) and the [aUEC Wallet](#auec-wallet).
+The control UIs are the [Log Analyzer](#log-analyzer), the [lineup status](#lineup-status), the [aUEC Wallet](#auec-wallet) and the [Game Telemetry Inspector](#game-telemetry-inspector).
 
 Documents in this folder:
 
@@ -84,6 +84,7 @@ flowchart LR
       logAnalyzer["Log Analyzer (control UI)"]
       lineupStatus["Lineup status (control UI)"]
       auecWallet["aUEC Wallet (control UI)"]
+      gameTelemetryInspector["Game Telemetry Inspector (control UI)"]
       mcpTools["MCP tools (AI agents)"]
     end
   end
@@ -476,6 +477,7 @@ A viewer can request an action of an owner only when the conditions 1 and 2 are 
 4. A runtime of the owner is online with protocol 6, and its switch of the actions is on (see [Local access layer](#local-access-layer)).
 
 - `getEffectiveRequestAccess()` in [grantAccess.ts](../../../pnpm-monorepo/packages/domain/src/remoteControlProgram/grantAccess.ts) checks the conditions 1 to 3. A refusal is the result `refused` of the request, not an error.
+- The read use case `listRequestableOwners` describes this access like `listSharingOwners`: for one action capability, it gives each other owner whose valid grant with the operation `request` names the viewer now. It does not replace the check of each request (decision 45).
 
 ### Local access layer
 
@@ -527,11 +529,11 @@ The grantee kinds:
 - An item in the top bar (`apps/app/src/modules/shell/components/TopBar/`) and, on a mobile device, in the flyout of the action bar, where it opens a bottom sheet. In both places, it is left of the support button. It follows the notifications popover.
 - It has a tab for each of these sections. Without a log folder, the popover opens with the start. Else it opens with the sub-tab of the browser. When a control UI opens the popover, it shows the tab that the control UI names, for example the sub-tab of the game logs in the sub-tab of the browser for the log folder.
   1. **Start:** what the Remote Control Program is, and what the runtimes, the connectors, the consumer apps (also the ones in beta), the grants and the stored data are, from the view of the owner. A matrix shows which runtime supports which connector. Links open the other tabs.
-  2. **Grants:** a short text about the two kinds of grants, then two lists, each with a form for a new grant of its kind: the live grants with their remaining time, and the history grants. The form of the history grants has no validity. Below the lists, the open access requests (planned, [#2288](https://github.com/simonknittel/sam/issues/2288)).
+  2. **Grants:** a short text about the three kinds of grants, then three lists, each with a form for a new grant of its kind: the live grants with their remaining time, the history grants, and the grants for actions with their remaining time. The form of the history grants has no validity. The form of the grants for actions has the validity of a live grant, no choice of the capabilities (it always gives `game_actions`, decision 64), and a warning that the grantee can request each action, also the self-destruct. Below the lists, the open access requests (planned, [#2288](https://github.com/simonknittel/sam/issues/2288)).
   3. **Runtimes:** one sub-tab for each runtime. The popover shows no other browser of the owner.
      - **Browser:** the settings of the browser runtime in this browser (its state, the start and the stop, the autostart), and, below the heading "Connectors", one sub-tab for each connector with its rules of the local access layer (for the game logs: a part with the instructions, the log folder, a part with the types, and a part for the upload of the older entries of a date range). The sub-tab shows the content of its connector directly, thus a problem (for example the browser needs the permission for the log folder again, or the runtime has an error) is visible without a click. A note when the browser runtime needs a click (for example to give the file access again).
      - **Desktop Companion:** one list of the sign-ins of the desktop companion of the owner. Each sign-in shows the device, the time of the sign-in, whether a desktop companion of the sign-in is online (from the [presence](#presence)), and a sign-out. When an active connector of an online desktop companion has an older version, the sign-in asks for an update (a connector is active when at least one of its capabilities leaves the machine, and the gRPC connector when its switch is on). The sub-tab also has a link that opens the program when the owner has a sign-in (decision 37). During the soft launch, only selected citizens see the download of the Windows program, and the other citizens see a text that announces the program (decision 59). The UI does not name the Linux program (decision 3). SAM has no settings of the desktop companion: the owner changes them in the desktop companion (decision 23).
-  4. **Action log** (planned, [#2292](https://github.com/simonknittel/sam/issues/2292)): the action requests to the runtimes of the owner, with their results (see [Action log](#action-log)). This includes the requests that the relay refused.
+  4. **Action log** (the tab "Protokoll"): the action requests to the runtimes of the owner, the newest first, with the requester, the action, the hold time, the result with its reason and the time (see [Action log](#action-log)). This includes the requests that the relay refused. The tab reads the log only while it is open.
 - A hover opens the popover, like the other popovers of the top bar. After an interaction in the popover (a press or a focus, for example in a form), a pointer that leaves does not close it. Then only Escape, a press outside of the popover or a press of the item closes it.
 - The item of the popover, and the item "Apps" of the action bar, have a mark when the browser runtime needs a click. Thus the owner sees it also while the popover is closed. Without this mark, the item shows a green dot while a runtime of the owner is connected: the browser runtime of this browser, or a desktop companion with a valid lease of the presence.
 - A control UI never has its own UI for access. When it needs an access, it opens the sharing popover with a prepared request. Examples:
@@ -545,7 +547,7 @@ The grantee kinds:
 - It also writes one audit event for each request (`REMOTE_CONTROL_PROGRAM_ACTION_REQUEST_COMPLETED`). The actor of the event is the user of the requester.
 - The read use case `listActionRequests` gives the action log in pages, the newest requests first: to the owner all requests to the own runtimes, to a different citizen only the own requests to this owner.
 - The deletion of the owner deletes the rows. The deletion of a requester keeps the rows without the requester.
-- The sharing popover shows the action log of the owner (see [Sharing popover](#sharing-popover)).
+- The sharing popover shows the action log of the owner (see [Sharing popover](#sharing-popover)). The [Game Telemetry Inspector](#game-telemetry-inspector) shows it next to the actions.
 - The browser runtime keeps no log of its own.
 - The desktop companion also writes a local file of the action log (planned, [#2292](https://github.com/simonknittel/sam/issues/2292)). This file is the record of the machine, also when the SAM deployment is compromised.
 
@@ -619,6 +621,17 @@ The aUEC Wallet (`/app/auec-wallet`) shows the history of the state `wallet_bala
 - The aUEC Wallet shows a note when the Remote Control Program is off (then it reads nothing), when the viewer cannot read the balance or the log entries of the selected citizen, when there is no data, when a range has too many changes, and when a read failed. Without an own balance, a link opens the sub-tab of the desktop companion in the sharing popover. Without own log entries, a link opens the types of the game logs in the sharing popover, because each type is off by default (principle 2).
 - The aUEC Wallet only reads. It requests no actions.
 
+### Game Telemetry Inspector
+
+The Game Telemetry Inspector (`/app/game-telemetry-inspector`) shows all states of the Game Telemetry of one citizen as they arrive, and lets the viewer request each game action. It is a plain list for the inspection of the data and the actions, not a dashboard. It has the access rule of the aUEC Wallet: it shows when the Unleash flag permits the Remote Control Program and the viewer can use it (`remoteControlProgram;use` or admin mode). It has no permission of its own. The grants decide whose data the viewer sees and whose actions the viewer requests.
+
+- The viewer selects a citizen. The URL keeps the selection (see [inspectorSearchParams.ts](../../../pnpm-monorepo/apps/app/src/modules/game-telemetry-inspector/utils/inspectorSearchParams.ts)). The citizens are the viewer and the owners that `listGameTelemetryInspectorOwners` gives: an owner with a valid live grant on a state of the Game Telemetry (`listSharingOwners` for each state), or with a valid grant for actions that names the viewer (`listRequestableOwners`). A history grant alone does not list an owner, because the Inspector shows only live data.
+- **Data:** the current value of each state (`player_status`, `wallet_balance`, `location`, `game_session`), live through the consumer client of the states with its own procedure `gameTelemetryInspector.watchCurrentStates` (one owner at a time). The Inspector walks the value and shows each field with its JSON path, for example `vehicle.quantum_travel.state`. It knows no field: only the meanings of the raw values of the game are a map (for example `2 (SCM)`). A null part shows "Keine Daten". Each state shows the time of the observation, the age, the game environment and the build. The current states have no game version, thus the Inspector does not show it.
+- **Raw data:** only for the own citizen, the newest raw frame (`readOwnLatestRawFrame`) as a table of the path, the kind and the value of each field, with the time, the game environment, the build and the game version, and a button that reads it again. It shows also the fields that no mapping names yet.
+- **Actions:** only for the own citizen and for an owner whose grant for actions names the viewer. All actions of `GAME_ACTIONS` in the order of the game, grouped by their category, with their names of the game, a search field, and a hold time (1 to 10,000 ms) for the holdable actions. The self-destruct, the eject, the emergency exit and the jettison of volatile cargo ask first. Next to each action, the result of its last request: of a running request of the page, else of the loaded part of the action log.
+- **Last actions:** the action log of the selected citizen (`listActionRequests`): for the own citizen all requests to the own runtimes, for a different citizen only the own requests to this owner.
+- The Inspector shows a note when the Remote Control Program is off (then it reads nothing), when the viewer cannot see the selected citizen, when a read failed, and for the problems of the consumer client.
+
 ### AI agents
 
 The MCP server is stateless and has no subscriptions (see [MCP Server](../mcp-server.md)). Issue [#2293](https://github.com/simonknittel/sam/issues/2293) adds the MCP tools of the Remote Control Program.
@@ -650,12 +663,13 @@ The paths of the pnpm monorepo are relative to `pnpm-monorepo/`. Update this tab
 | `packages/domain/src/remoteControlProgram/` | The catalog of the capabilities, the values of the states (`stateValues.ts`), the protocol of the relay service, the pure rules of the grants with the live window, the rule of the header of the log files and the rule of the game version (`logFileHeader.ts`), the rule for the IP addresses and the hash of the feed entries. The mappings of the gRPC frames: the registry (`grpcFrameMappings.ts`), the contract of a mapping (`grpcFrameMapping.ts`), one file for each mapping version that is not retired (for example `grpcFrameMappingV2.ts`), the reader of the wire format of protobuf (`protobufWireFormat.ts`), and the decoder of a raw frame without definitions (`rawFrameFields.ts`). The patterns of the Log Analyzer are in `packages/domain/src/logAnalyzer/`. |
 | `remote-control-program-definitions/` next to `pnpm-monorepo/` | The export of the shared definitions for Rust (decision 5): the JSON Schema of the protocol and the catalog, the patterns of the log file, the rule of the header of the log files with the rule of the game version, the IP rule, the values of the login of the desktop companion, and the German labels of the log entry types for the UI of the desktop companion. A script of SAM makes it, and a test makes sure that it is current (decision 32). |
 | `packages/application/src/remoteControlProgram/` | The use cases of the relay. Only this module touches the tables of the Remote Control Program (decision 45). |
-| `packages/application/src/logAnalyzer/`, `packages/application/src/lineup/` and `packages/application/src/auecWallet/` | The use cases of the consumers (see [Control UIs](#control-uis)): of the Log Analyzer, of the lineup status next to the other use cases of the lineups, and of the aUEC Wallet. |
+| `packages/application/src/logAnalyzer/`, `packages/application/src/lineup/`, `packages/application/src/auecWallet/` and `packages/application/src/gameTelemetryInspector/` | The use cases of the consumers (see [Control UIs](#control-uis)): of the Log Analyzer, of the lineup status next to the other use cases of the lineups, of the aUEC Wallet and of the Game Telemetry Inspector. |
 | `packages/domain/src/auecWallet/` | The pure rules of the aUEC Wallet: the sums, the presets with their comparison ranges, the reduction of the series and the aUEC types of the log entries. |
 | `packages/remote-control-program-runtime` | The core of the browser runtime: the TypeScript connectors (only the log file connector, thus no shared base types of the connectors), the local access layer, the channel client, and their orchestration (`BrowserRuntime`) with the store of the own entries. No `next` and no `react`. |
 | `apps/app/src/modules/remote-control-program/` | The parts of the browser runtime that need the browser or the app: the election of the tab with the Web Locks API, the BroadcastChannel between the tabs, the handle of the log folder and the token source. Also the consumer clients and the sharing popover. |
 | `apps/app/src/modules/events/components/LineupLiveStatus/` | The lineup status: the column "Live-Status" of the lineup of an event. |
 | `apps/app/src/modules/auec-wallet/` and `apps/app/src/server/api/routers/auecWallet/` | The aUEC Wallet: the page, and its tRPC router `auecWallet`. |
+| `apps/app/src/modules/game-telemetry-inspector/` and `apps/app/src/server/api/routers/gameTelemetryInspector/` | The Game Telemetry Inspector: the page, and its tRPC router `gameTelemetryInspector`. The list of the action log and the German texts of the results are in `apps/app/src/modules/remote-control-program/`, because the sharing popover shows them too. |
 | `packages/mcp/src/tools/remoteControlProgram/` | The MCP tools. |
 | `apps/relay` | The relay service: a Node.js container, like `apps/collab`. |
 | The repository `sam-desktop-companion` | The desktop companion (decision 32). |

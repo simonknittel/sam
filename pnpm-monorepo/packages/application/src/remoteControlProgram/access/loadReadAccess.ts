@@ -135,6 +135,76 @@ export const loadRequestAccessOfViewer = (
     });
   });
 
+export interface ViewerRequestAccessToOwners {
+  readonly viewer: RemoteControlProgramViewer;
+  /**
+   * The access of the viewer to the actions of the capability of the viewer
+   * and of each owner with a valid grant for actions that names the viewer
+   * now. A refused access tells the reason.
+   */
+  readonly accessByOwnerCitizenId: ReadonlyMap<string, EffectiveRequestAccess>;
+}
+
+/**
+ * Like `loadRequestAccessOfViewer()`, but for all owners: the viewer, and
+ * each owner whose grant for actions of the capability names the viewer now.
+ * One query for the grants of all owners and all grantee kinds.
+ *
+ * @throws ForbiddenError for the errors of
+ * `requireRemoteControlProgramCitizen()`: no citizen, or an admin who assumes
+ * the user
+ */
+export const loadRequestAccessOfViewerToOwners = (
+  context: ApplicationContext,
+  actor: Actor,
+  { capabilityId }: { readonly capabilityId: ActionCapabilityId },
+): Promise<ViewerRequestAccessToOwners> =>
+  withSpan(context, "loadRequestAccessOfViewerToOwners", async () => {
+    const citizen = requireRemoteControlProgramCitizen(actor);
+    const now = context.now();
+
+    const [isProgramTurnedOff, grantRows] = await Promise.all([
+      context.isRemoteControlProgramTurnedOff(),
+      context.prisma.shareGrant.findMany({
+        where: {
+          AND: [
+            createRequestableGrantWhere(null, capabilityId, now),
+            createGrantOfViewerWhere(citizen.id, actor),
+          ],
+        },
+        select: SHARE_GRANT_SOURCE_SELECT,
+      }),
+    ]);
+
+    // The query gives only the grants of the events of the viewer
+    const viewer = toViewer(citizen.id, actor, getGranteeEventIds(grantRows));
+    const grantsByOwnerCitizenId = Map.groupBy(
+      grantRows,
+      (grant) => grant.ownerId,
+    );
+    const owners = new Set([
+      viewer.citizenId,
+      ...grantsByOwnerCitizenId.keys(),
+    ]);
+
+    return {
+      viewer,
+      accessByOwnerCitizenId: new Map(
+        Array.from(owners, (ownerCitizenId) => [
+          ownerCitizenId,
+          getEffectiveRequestAccess({
+            isProgramTurnedOff,
+            viewer,
+            ownerCitizenId,
+            capabilityId,
+            grants: grantsByOwnerCitizenId.get(ownerCitizenId) ?? [],
+            now,
+          }),
+        ]),
+      ),
+    };
+  });
+
 export interface ViewerReadAccessInput {
   readonly capabilityIds: readonly CapabilityId[];
   /**
