@@ -4,7 +4,6 @@ import { QueryErrorNote } from "@/modules/auec-wallet/components/QueryErrorNote"
 import { BreakableName } from "@/modules/common/components/BreakableName";
 import Note from "@/modules/common/components/Note";
 import { Tile } from "@/modules/common/components/Tile";
-import { CAPABILITY_LABELS } from "@/modules/remote-control-program/components/sharing-popover/catalogTexts";
 import { api, type RouterOutputs } from "@/trpc/react";
 import { RawFrameFieldKind } from "@sam-monorepo/domain";
 import { formatTimeWithSeconds } from "../utils/formatTimeWithSeconds";
@@ -125,13 +124,20 @@ const RawFrameContent = ({ query }: RawFrameContentProps) => {
                 >
                   <thead>
                     <tr className="text-left text-xs text-neutral-500">
-                      <th scope="col" className="w-[36%] pb-1 font-normal">
+                      <th scope="col" className="w-20 pb-1 font-normal sm:w-24">
+                        Pfad
+                      </th>
+                      <th
+                        scope="col"
+                        className="w-2/5 pb-1 font-normal sm:w-[45%]"
+                      >
                         Feld
                       </th>
-                      <th scope="col" className="w-[28%] pb-1 font-normal">
-                        Label
-                      </th>
-                      <th scope="col" className="w-20 pb-1 font-normal">
+                      {/* A phone has no space for the type */}
+                      <th
+                        scope="col"
+                        className="hidden w-20 pb-1 font-normal sm:table-cell"
+                      >
                         Typ
                       </th>
                       <th scope="col" className="pb-1 font-normal">
@@ -143,23 +149,13 @@ const RawFrameContent = ({ query }: RawFrameContentProps) => {
                   <tbody className="font-mono">
                     {fields.map((field) => (
                       <tr key={field.path} className="border-t border-white/5">
+                        <td className="py-0.5 pr-4 align-top wrap-break-word text-neutral-500">
+                          <BreakableName name={field.path} />
+                        </td>
                         <td className="py-0.5 pr-4 align-top wrap-break-word text-neutral-400">
-                          <RawFieldName name={field.name} path={field.path} />
+                          {field.name && <BreakableName name={field.name} />}
                         </td>
-                        {/* The place in the values of the states, as "Daten" shows it */}
-                        <td
-                          className="py-0.5 pr-4 align-top wrap-break-word text-neutral-500"
-                          title={
-                            field.label
-                              ? CAPABILITY_LABELS[field.label.capabilityId]
-                              : undefined
-                          }
-                        >
-                          {field.label && (
-                            <BreakableName name={field.label.path} />
-                          )}
-                        </td>
-                        <td className="py-0.5 pr-4 align-top text-neutral-500">
+                        <td className="hidden py-0.5 pr-4 align-top text-neutral-500 sm:table-cell">
                           <BreakableName name={field.kind} />
                         </td>
                         <td className="py-0.5 align-top wrap-break-word">
@@ -180,24 +176,6 @@ const RawFrameContent = ({ query }: RawFrameContentProps) => {
     </>
   );
 };
-
-interface RawFieldNameProps {
-  /** Null for a field that the official definitions do not know */
-  readonly name: string | null;
-  /** The field numbers, for example `3.2.10.1` */
-  readonly path: string;
-}
-
-/** The official name of the field, then its field numbers */
-const RawFieldName = ({ name, path }: RawFieldNameProps) =>
-  name === null ? (
-    path
-  ) : (
-    <>
-      <BreakableName name={name} />{" "}
-      <span className="text-xs whitespace-nowrap text-neutral-600">{path}</span>
-    </>
-  );
 
 /** A wide screen shows the first half on the left, the second on the right */
 const splitInHalves = <Item,>(items: readonly Item[]) => {

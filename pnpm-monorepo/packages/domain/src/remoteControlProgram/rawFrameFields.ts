@@ -1,5 +1,4 @@
 import { base64Encode, BinaryReader, WireType } from "@bufbuild/protobuf/wire";
-import type { GrpcFrameFieldLabel } from "./grpcFrameMapping.js";
 import {
   findProtobufField,
   ProtobufFieldType,
@@ -150,40 +149,6 @@ const tryReadWireEntries = (bytes: Uint8Array) => {
   } catch {
     return null;
   }
-};
-
-/** The name without the indexes of the occurrences, for example `weapons.weapons.name` */
-const toFieldName = (name: string) => name.replaceAll(/\[\d+\]/g, "");
-
-const OCCURRENCE_INDEX = /\[(\d+)\]/g;
-const LABEL_INDEX_PLACEHOLDER = "[]";
-
-/**
- * The place of a raw field in the values of the states, with the indexes of
- * the occurrences, for example `weapons.weapons[1].name` for
- * `weapons.weapons[1].name` (4.4[1].1). A repeated field with one occurrence
- * has no index in its name: it is the first. Null for a field without a
- * known place.
- */
-export const findRawFrameFieldLabel = (
-  fieldLabels: Readonly<Record<string, GrpcFrameFieldLabel>>,
-  field: Pick<RawFrameField, "name">,
-): GrpcFrameFieldLabel | null => {
-  if (field.name === null) return null;
-  const label = fieldLabels[toFieldName(field.name)];
-  if (!label) return null;
-
-  const indexes = [...field.name.matchAll(OCCURRENCE_INDEX)].map(
-    (match) => match[1],
-  );
-  let indexPosition = 0;
-  const labelPath = label.path.replaceAll(LABEL_INDEX_PLACEHOLDER, () => {
-    const index = indexes[indexPosition] ?? "0";
-    indexPosition += 1;
-    return `[${index}]`;
-  });
-
-  return { capabilityId: label.capabilityId, path: labelPath };
 };
 
 /** The place of a field in the frame */

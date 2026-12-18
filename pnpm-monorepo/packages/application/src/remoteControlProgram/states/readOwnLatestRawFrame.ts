@@ -1,8 +1,6 @@
 import {
   findGrpcFrameMapping,
-  findRawFrameFieldLabel,
   readRawFrameFields,
-  type GrpcFrameFieldLabel,
   type GrpcFrameMapping,
   type RawFrameField,
 } from "@sam-monorepo/domain";
@@ -12,15 +10,6 @@ import { ForbiddenError } from "../../errors.js";
 import { withSpan } from "../../withSpan.js";
 import { RemoteControlProgramErrorMessage } from "../access/remoteControlProgramErrors.js";
 import { requireRemoteControlProgramUse } from "../access/remoteControlProgramPermissions.js";
-
-/**
- * A field of the raw frame with its place in the values of the states. Null:
- * the mapping of the game version names no place for it, or no mapping
- * applies.
- */
-export type LabeledRawFrameField = RawFrameField & {
-  readonly label: GrpcFrameFieldLabel | null;
-};
 
 /** The newest raw frame of the owner with its decoded fields */
 export interface OwnLatestRawFrame {
@@ -47,7 +36,7 @@ export interface OwnLatestRawFrame {
    * `vehicle.state.shields.level`), in the order of the frame. Empty when the
    * frame does not decode.
    */
-  readonly fields: LabeledRawFrameField[];
+  readonly fields: RawFrameField[];
   /** The reason why the frame does not decode. Null when it decodes. */
   readonly decodeError: string | null;
 }
@@ -63,14 +52,7 @@ const decodeRawFrame = (
 ): Pick<OwnLatestRawFrame, "fields" | "decodeError"> => {
   try {
     return {
-      fields: readRawFrameFields(bytes, mapping?.frameDefinition ?? null).map(
-        (field) => ({
-          ...field,
-          label: mapping
-            ? findRawFrameFieldLabel(mapping.fieldLabels, field)
-            : null,
-        }),
-      ),
+      fields: readRawFrameFields(bytes, mapping?.frameDefinition ?? null),
       decodeError: null,
     };
   } catch (error) {

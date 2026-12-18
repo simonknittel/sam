@@ -1,13 +1,7 @@
 import { BinaryWriter, WireType } from "@bufbuild/protobuf/wire";
 import { expect, test } from "vitest";
-import { CapabilityId } from "./catalog.js";
 import { TELEMETRY_STREAM_RESPONSE } from "./gameTelemetryDefinitions.js";
-import type { GrpcFrameFieldLabel } from "./grpcFrameMapping.js";
-import {
-  findRawFrameFieldLabel,
-  RawFrameFieldKind,
-  readRawFrameFields,
-} from "./rawFrameFields.js";
+import { RawFrameFieldKind, readRawFrameFields } from "./rawFrameFields.js";
 
 const SHIELD_FACES = new Uint8Array([0, 0, 128, 63, 0, 0, 0, 63]);
 
@@ -148,29 +142,6 @@ test("without the definition, no field has a name, and packed floats are bytes",
     kind: RawFrameFieldKind.Bytes,
     value: "AACAPwAAAD8=",
   });
-});
-
-test("the label of a repeated field gets the index of the occurrence", () => {
-  const labels: Readonly<Record<string, GrpcFrameFieldLabel>> = {
-    "weapons.weapons.name": {
-      capabilityId: CapabilityId.PlayerStatus,
-      path: "weapons.weapons[].name",
-    },
-  };
-
-  expect(
-    findRawFrameFieldLabel(labels, { name: "weapons.weapons[1].name" }),
-  ).toEqual({
-    capabilityId: CapabilityId.PlayerStatus,
-    path: "weapons.weapons[1].name",
-  });
-  expect(
-    findRawFrameFieldLabel(labels, { name: "weapons.weapons.name" }),
-  ).toEqual({
-    capabilityId: CapabilityId.PlayerStatus,
-    path: "weapons.weapons[0].name",
-  });
-  expect(findRawFrameFieldLabel(labels, { name: null })).toBeNull();
 });
 
 test("a frame that is not a message gives an error", () => {

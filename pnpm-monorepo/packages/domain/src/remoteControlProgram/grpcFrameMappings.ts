@@ -12,7 +12,6 @@ import { type StateValue, stateValueSchema } from "./stateValues.js";
 export {
   TrackedContractInFrame,
   type DerivedStateValues,
-  type GrpcFrameFieldLabel,
   type GrpcFrameMapping,
   type RefusedStateField,
 } from "./grpcFrameMapping.js";

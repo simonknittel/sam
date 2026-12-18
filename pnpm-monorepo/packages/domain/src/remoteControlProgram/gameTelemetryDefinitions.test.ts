@@ -433,13 +433,8 @@ const listFieldNames = (
       : [fieldName];
   });
 
-test("the mapping of 5.0 reads the official definitions, and its labels name official fields", () => {
-  const mapping = findGrpcFrameMapping("5.0.0");
-  if (!mapping) throw new Error("No mapping of the game version");
-
-  expect(mapping.frameDefinition).toBe(TELEMETRY_STREAM_RESPONSE);
-  const fieldNames = new Set(listFieldNames(mapping.frameDefinition));
-  expect(
-    Object.keys(mapping.fieldLabels).filter((name) => !fieldNames.has(name)),
-  ).toEqual([]);
+test("the mapping of 5.0 reads the official definitions", () => {
+  expect(findGrpcFrameMapping("5.0.0")?.frameDefinition).toBe(
+    TELEMETRY_STREAM_RESPONSE,
+  );
 });
