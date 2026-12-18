@@ -40,6 +40,7 @@ const GATED_ROUTES = [
   "/app/fleet/my-ships",
   "/app/fleet/org",
   "/app/fleet/settings/manufacturer",
+  "/app/game-telemetry-inspector",
   "/app/iam",
   "/app/iam/inheritance-matrix",
   "/app/iam/permission-matrix",
