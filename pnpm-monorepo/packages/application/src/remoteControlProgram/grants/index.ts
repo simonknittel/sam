@@ -21,6 +21,12 @@ export {
   type WatchingViewers,
 } from "./findWatchingViewers.js";
 export {
+  listLiveSharingOwners,
+  type ListLiveSharingOwnersInput,
+  type LiveSharingOwner,
+  type LiveSharingOwners,
+} from "./listLiveSharingOwners.js";
+export {
   listOwnShareGrants,
   type OwnShareGrants,
 } from "./listOwnShareGrants.js";
