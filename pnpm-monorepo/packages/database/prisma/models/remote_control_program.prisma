@@ -166,6 +166,61 @@ model RemoteControlProgramRuntime {
   @@index([oauthGrantId])
 }
 
+/// One action request of a requester to the runtimes of an owner, with its
+/// result: the action log (see "Action log" of the concept). The use case
+/// `requestGameAction()` writes one row for each request when the request
+/// completes, also for a request that the relay refused or that reached no
+/// runtime. The rows are never changed. The owner reads all requests to the
+/// own runtimes, and a requester reads the own requests
+/// (`listActionRequests()`).
+model RemoteControlProgramActionRequest {
+  id                String   @id @default(cuid(2))
+  /// The `request_id` of the `action_request` of the protocol: a new UUID
+  /// for each request. The relay service refuses a second request with the
+  /// same id.
+  requestId         String   @unique @db.Uuid
+  /// The citizen whose runtimes get the request. The deletion of the owner
+  /// deletes the requests, like the grants.
+  ownerId           String
+  owner             Citizen  @relation("receivedActionRequests", fields: [ownerId], references: [id], onDelete: Cascade)
+  /// The citizen who sent the request: the owner, or a citizen with a grant
+  /// of the owner. NULL after the deletion of the citizen: the owner keeps
+  /// the record.
+  requesterId       String?
+  requester         Citizen? @relation("sentActionRequests", fields: [requesterId], references: [id], onDelete: SetNull)
+  /// A value of `ActionRequesterKind` of the domain: "person" or "ai_agent".
+  /// Text for the same reason as `ShareGrant.capabilityIds`.
+  requesterKind     String
+  /// The `runtimeId` of the `RemoteControlProgramRuntime` of the owner that
+  /// got the request. NULL when the request reached no runtime. No foreign
+  /// key, like `RemoteControlProgramCurrentState.runtimeId`.
+  runtimeId         String?  @db.Uuid
+  /// A value of `CapabilityId` of the domain with the kind "action", for
+  /// example "game_actions"
+  capabilityId      String
+  capabilityVersion Int
+  /// One name of `GAME_ACTIONS` of the domain, for example "v_lights_on"
+  actionName        String
+  /// NULL: no hold time
+  holdMilliseconds  Int?
+  /// The time of the app when the request started
+  requestedAt       DateTime @db.Timestamptz(3)
+  /// The time of the app when the result arrived
+  completedAt       DateTime @db.Timestamptz(3)
+  /// A value of `ActionResult` of the protocol, for example "applied"
+  result            String
+  /// NULL for "applied". Else usually a value of `ActionResultReason` of the
+  /// domain, for example "rate_limited". A runtime can send other reasons of
+  /// at most 64 characters.
+  reason            String?
+  createdAt         DateTime @default(now()) @db.Timestamptz(3)
+
+  /// The action log of an owner, the newest first
+  @@index([ownerId, requestedAt])
+  /// The own requests of a requester to an owner, the newest first
+  @@index([requesterId, ownerId, requestedAt])
+}
+
 /// A viewer watches the new entries of a capability, for example while the
 /// Log Analyzer is open (see "Delivery to the consumers" of the concept). The
 /// relay sends new entries only to the viewers with a valid lease, and checks
