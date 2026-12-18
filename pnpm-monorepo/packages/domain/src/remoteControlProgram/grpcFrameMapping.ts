@@ -17,6 +17,32 @@ export interface RefusedStateField {
   readonly field: string;
 }
 
+/**
+ * What a frame tells about the tracked contract of `player_status`. The game
+ * sends the details of a tracked contract in one frame only: the next frames
+ * tell only that the player tracks a contract. Thus the relay keeps the last
+ * details of each runtime, and fills them into the values of the next frames
+ * (see `publishGrpcFrames()` of the application package).
+ */
+export enum TrackedContractInFrame {
+  /**
+   * The player tracks no contract, or the frame has no part of the player
+   * (for example in the main menu): the relay forgets the details
+   */
+  None = "none",
+  /**
+   * The frame has the details. `tracked_contract` of `player_status` has
+   * them, or is null when its schema refused them.
+   */
+  Details = "details",
+  /**
+   * The player tracks a contract, but the frame has no details.
+   * `tracked_contract` of `player_status` is null: the relay fills in the
+   * last details of the runtime.
+   */
+  WithoutDetails = "without_details",
+}
+
 export interface DerivedStateValues {
   /**
    * A maximum of one value for each capability, before the check of the
@@ -25,6 +51,7 @@ export interface DerivedStateValues {
   readonly values: readonly StateValue[];
   /** The fields of the parts that the mapping removed (see `checkStatePart`) */
   readonly refusedFields: readonly RefusedStateField[];
+  readonly trackedContract: TrackedContractInFrame;
 }
 
 export interface GrpcFrameMapping {
@@ -33,6 +60,12 @@ export interface GrpcFrameMapping {
    * change of the fields or of the rules is a new version.
    */
   readonly version: number;
+  /**
+   * The paths of the field map whose bytes are packed floats, for example
+   * `3.2.10.2`. A reader without definitions cannot tell them from a text or
+   * a message (see `readRawFrameFields()`).
+   */
+  readonly packedFloatPaths: readonly string[];
   /**
    * The values of the states of one frame. Throws an error when the frame
    * does not decode. The message of the error contains no value of the frame.

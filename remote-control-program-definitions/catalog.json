@@ -11,7 +11,7 @@
     },
     {
       "id": "player_status",
-      "version": 1,
+      "version": 2,
       "kind": "state",
       "history_interval_milliseconds": 30000,
       "stale_after_milliseconds": 30000,
@@ -32,6 +32,22 @@
       "risk": "high",
       "time_to_live_milliseconds": 10000,
       "maximum_hold_milliseconds": 10000
+    },
+    {
+      "id": "location",
+      "version": 1,
+      "kind": "state",
+      "history_interval_milliseconds": 30000,
+      "stale_after_milliseconds": 30000,
+      "sensitivity": "high"
+    },
+    {
+      "id": "game_session",
+      "version": 1,
+      "kind": "state",
+      "history_interval_milliseconds": 30000,
+      "stale_after_milliseconds": 30000,
+      "sensitivity": "normal"
     }
   ],
   "connectors": [
@@ -47,7 +63,9 @@
       "version": 3,
       "capability_ids": [
         "player_status",
-        "wallet_balance"
+        "wallet_balance",
+        "location",
+        "game_session"
       ],
       "action_capability_ids": [
         "game_actions"

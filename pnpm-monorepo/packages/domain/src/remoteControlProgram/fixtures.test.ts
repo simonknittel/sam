@@ -108,22 +108,30 @@ interface GrpcFrameCase {
   /** The protobuf message in Base64 */
   readonly frame: string;
   readonly expected: Readonly<Record<string, unknown>>;
+  /** What the frame tells about the tracked contract (only in `cases-5.0.json`) */
+  readonly tracked_contract_in_frame?: string;
 }
 
-const {
-  game_version: grpcFrameGameVersion,
-  mapping_version: grpcFrameMappingVersion,
-  capability_versions: grpcFrameCapabilityVersions,
-  cases: grpcFrameCases,
-} = await readJson<{
-  /** The game version of the recordings */
+interface GrpcFrameCasesFile {
+  /** The game version of the frames */
   readonly game_version: string;
   /** The version of the mapping of the expected values */
   readonly mapping_version: number;
   /** The capability versions of the expected values */
   readonly capability_versions: Readonly<Record<string, number>>;
   readonly cases: GrpcFrameCase[];
-}>("grpc-frames/cases.json");
+}
+
+/** The frames of LIVE 4.10.3 with the values of the retired mapping version 1 */
+const { game_version: live4103GameVersion } =
+  await readJson<GrpcFrameCasesFile>("grpc-frames/cases.json");
+
+const {
+  game_version: grpcFrameGameVersion,
+  mapping_version: grpcFrameMappingVersion,
+  capability_versions: grpcFrameCapabilityVersions,
+  cases: grpcFrameCases,
+} = await readJson<GrpcFrameCasesFile>("grpc-frames/cases-5.0.json");
 
 const { cases: protocolMessageCases } = await readJson<{
   readonly cases: readonly ProtocolMessageCase[];
@@ -250,7 +258,11 @@ describe("the answers of the connection token route", () => {
   });
 });
 
-describe("the mapping of the gRPC frames", () => {
+test("no mapping applies to the frames of LIVE 4.10.3: mapping version 1 is retired", () => {
+  expect(findGrpcFrameMapping(live4103GameVersion)).toBeNull();
+});
+
+describe("the mapping of the gRPC frames of 5.0", () => {
   const mapping = findGrpcFrameMapping(grpcFrameGameVersion);
 
   test("of the game version of the recordings has the version of the expected values", () => {
@@ -268,17 +280,21 @@ describe("the mapping of the gRPC frames", () => {
     );
   });
 
-  test.each(grpcFrameCases)("$description", ({ frame, expected }) => {
-    if (!mapping) throw new Error("No mapping of the game version");
+  test.each(grpcFrameCases)(
+    "$description",
+    ({ frame, expected, tracked_contract_in_frame }) => {
+      if (!mapping) throw new Error("No mapping of the game version");
 
-    expect(mapGrpcFrame(mapping, Buffer.from(frame, "base64"))).toEqual({
-      success: true,
-      values: Object.entries(expected).map(([capabilityId, value]) => ({
-        capability_id: capabilityId,
-        capability_version: grpcFrameCapabilityVersions[capabilityId],
-        value,
-      })),
-      refusedFields: [],
-    });
-  });
+      expect(mapGrpcFrame(mapping, Buffer.from(frame, "base64"))).toEqual({
+        success: true,
+        values: Object.entries(expected).map(([capabilityId, value]) => ({
+          capability_id: capabilityId,
+          capability_version: grpcFrameCapabilityVersions[capabilityId],
+          value,
+        })),
+        refusedFields: [],
+        trackedContract: tracked_contract_in_frame,
+      });
+    },
+  );
 });
