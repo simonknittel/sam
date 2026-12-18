@@ -3,7 +3,7 @@
 # The base images are Docker Hardened Images (see the requirements in
 # docs/development/setup-local-machine.md). The runtime image has no shell and no package
 # manager and runs as the user node.
-FROM dhi.io/node:26.15.0-alpine3.23-dev@sha256:62f5d47399f3f45a28c73cabf33194f06ccf90a983c8e2f0d09be949fafc4ea4 AS build
+FROM dhi.io/node:26.15.1-alpine3.23-dev@sha256:3b3b06d51f73a931a02c37d678034a7508fe79b3fb2a49d8d817277e032cfd51 AS build
 WORKDIR /monorepo
 
 # Node.js does not contain Corepack. Thus npm installs the pnpm version of the
@@ -35,7 +35,7 @@ RUN pnpm --filter "@sam-monorepo/relay..." run build
 # See apps/collab/Dockerfile for the reason of --ignore-scripts
 RUN pnpm --filter "@sam-monorepo/relay" deploy --prod --ignore-scripts /deploy
 
-FROM dhi.io/node:26.15.0-alpine3.23@sha256:51c6ced92dfc71298e54593cc51c455fbfda3240dc0a893ef5de141353ce0470
+FROM dhi.io/node:26.15.1-alpine3.23@sha256:dc8d37d3f29c0fde8df18d01d2301d9d9af15bc67b37a19efdbd3260286d109d
 ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=build /deploy ./
