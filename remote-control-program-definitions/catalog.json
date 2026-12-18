@@ -319,6 +319,16 @@
       "holdable": false
     },
     {
+      "name": "foip_pushtotalk",
+      "category": "player_input_optical_tracking",
+      "holdable": true
+    },
+    {
+      "name": "foip_pushtotalk_proximity",
+      "category": "player_input_optical_tracking",
+      "holdable": true
+    },
+    {
       "name": "foip_viewownplayer",
       "category": "player_input_optical_tracking",
       "holdable": true

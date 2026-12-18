@@ -2,19 +2,22 @@ import * as z from "zod";
 
 /**
  * The game actions that the Game Telemetry of the game client lists
- * (`ListTriggerableActions`), in the order of the game. Source: our own call
- * of the PTU 5.0 (build 13459838) on 2026-12-18, see
- * `docs/architecture/remote-control-program/grpc-interface.md`. The game
- * gave 191 actions in 18 categories.
+ * (`ListTriggerableActions`), in the order of the game: 193 actions in 17
+ * categories. Source: the action list of StarDeck in the official SDK of the
+ * game (`cig-oss/starcitizen-sdk`, tag `sc-5.0.4`), which agrees with our own
+ * call of the PTU 5.0 (build 13459838) on 2026-12-18. That call did not give
+ * `foip_pushtotalk` and `foip_pushtotalk_proximity`.
  *
  * The capability `game_actions` offers all of them (decision of the owner of
  * 2026-12-18), also `v_self_destruct` and `v_eject`. The desktop companion
  * compiles this list in (`catalog.json` of the shared definitions) and
  * applies no other action.
  *
- * A name or a category is immutable data: the action log stores it. A game
- * build that adds an action needs a new entry here and a new release of the
- * desktop companion.
+ * The list is data of SAM, not a part of the capability: a new action needs
+ * no new version of `game_actions` (decision 71 of the concept). A name or a
+ * category is immutable data: the action log stores it. A game build that
+ * adds an action needs a new entry here and a new release of the desktop
+ * companion.
  */
 
 /** The categories of the game, in the order of the game */
@@ -96,6 +99,16 @@ export const GAME_ACTIONS = [
     name: "foip_cyclechannel",
     category: "player_input_optical_tracking",
     holdable: false,
+  },
+  {
+    name: "foip_pushtotalk",
+    category: "player_input_optical_tracking",
+    holdable: true,
+  },
+  {
+    name: "foip_pushtotalk_proximity",
+    category: "player_input_optical_tracking",
+    holdable: true,
   },
   {
     name: "foip_viewownplayer",
