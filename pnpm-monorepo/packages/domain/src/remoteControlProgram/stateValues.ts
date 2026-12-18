@@ -495,9 +495,10 @@ export const STATE_DELIVERY_EVENT_NAME = "remote_control_program_states";
 
 /**
  * Above the states of 100 owners with all 4 states. One state is a few
- * hundred bytes of JSON, thus the size limit of the realtime server for one
- * event usually gives fewer states. The relay service splits by this number
- * and by the size.
+ * hundred bytes of JSON (`player_status` with a vehicle and weapons up to a
+ * few kilobytes), thus the size limit of the realtime server for one event
+ * usually gives fewer states. The relay service splits by this number and by
+ * the size.
  */
 export const MAXIMUM_STATE_DELIVERY_EVENT_STATES = 500;
 
