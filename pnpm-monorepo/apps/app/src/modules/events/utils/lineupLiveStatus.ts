@@ -273,7 +273,9 @@ export const getShipSeverity = (vehicle: VehicleStatus): LiveStatusSeverity => {
     getLimitSeverity(shields !== LiveStatusSeverity.None),
     countermeasures === null
       ? LiveStatusSeverity.None
-      : getLimitSeverity(countermeasures.decoys <= 0 || countermeasures.noise <= 0),
+      : getLimitSeverity(
+          countermeasures.decoys <= 0 || countermeasures.noise <= 0,
+        ),
   ]);
 };
 

@@ -24,11 +24,7 @@ interface Props {
  * Each field of the value of a state with its JSON path. A wide screen shows
  * the first half of the rows on the left and the second half on the right.
  */
-export const StateValueTable = ({
-  capabilityId,
-  value,
-  severities,
-}: Props) => {
+export const StateValueTable = ({ capabilityId, value, severities }: Props) => {
   const rows = getStateValueRows(capabilityId, value);
   const half = Math.ceil(rows.length / 2);
 
@@ -37,7 +33,10 @@ export const StateValueTable = ({
       {[rows.slice(0, half), rows.slice(half)].map(
         (columnRows, index) =>
           columnRows.length > 0 && (
-            <table key={index} className="w-full table-fixed self-start text-sm">
+            <table
+              key={index}
+              className="w-full table-fixed self-start text-sm"
+            >
               {/* The paths are longer than most values */}
               <colgroup>
                 <col className="w-3/5" />

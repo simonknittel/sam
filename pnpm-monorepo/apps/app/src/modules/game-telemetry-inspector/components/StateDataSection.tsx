@@ -24,11 +24,11 @@ import {
 } from "@sam-monorepo/domain";
 import { useMemo, type ComponentProps, type ReactNode } from "react";
 import { formatTimeWithSeconds } from "../utils/formatTimeWithSeconds";
-import { getValueSeverities } from "../utils/valueSeverities";
 import {
   getStateSectionId,
   INSPECTOR_SECTION_IDS,
 } from "../utils/inspectorSections";
+import { getValueSeverities } from "../utils/valueSeverities";
 import { StateValueTable } from "./StateValueTable";
 
 const PROBLEM_TEXTS: Readonly<Record<ConsumerProblem, string>> = {
@@ -117,9 +117,7 @@ const hasState = (
   view.status === CurrentStateStatus.Stale;
 
 /** The view with the newest observation. Its frame gives the shared line. */
-const getNewestView = (
-  views: readonly CurrentStateView<StateCapabilityId>[],
-) =>
+const getNewestView = (views: readonly CurrentStateView<StateCapabilityId>[]) =>
   views
     .filter(hasState)
     .reduce<ViewWithState | null>(
@@ -220,8 +218,7 @@ const StateBlockContent = ({ view, newestView }: StateBlockContentProps) => {
         newestView !== null &&
         state.game_environment !== newestView.state.game_environment;
       const isOtherBuild =
-        newestView !== null &&
-        state.game_build !== newestView.state.game_build;
+        newestView !== null && state.game_build !== newestView.state.game_build;
       const isStale = view.status === CurrentStateStatus.Stale;
 
       return (

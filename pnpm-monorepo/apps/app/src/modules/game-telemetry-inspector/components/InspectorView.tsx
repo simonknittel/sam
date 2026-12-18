@@ -13,18 +13,18 @@ import {
   getCitizenDisplayName,
   STATE_CAPABILITY_IDS,
 } from "@sam-monorepo/domain";
-import { FaListUl } from "react-icons/fa";
 import { useQueryStates } from "nuqs";
 import { useEffect } from "react";
+import { FaListUl } from "react-icons/fa";
 import {
   findListedOwner,
   type InspectorOwners,
 } from "../utils/inspectorOwners";
+import { inspectorSearchParams } from "../utils/inspectorSearchParams";
 import {
   getStateSectionId,
   INSPECTOR_SECTION_IDS,
 } from "../utils/inspectorSections";
-import { inspectorSearchParams } from "../utils/inspectorSearchParams";
 import { ActionsSection } from "./ActionsSection";
 import { CitizenSelect } from "./CitizenSelect";
 import { RawFrameSection } from "./RawFrameSection";

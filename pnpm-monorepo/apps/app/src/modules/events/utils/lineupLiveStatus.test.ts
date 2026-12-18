@@ -417,9 +417,9 @@ describe("the severities of the countermeasures", () => {
   });
 
   test("a seat without countermeasures gives the ship icon of the hull and the shields", () => {
-    expect(
-      getShipSeverity({ ...FLYING_VEHICLE, countermeasures: null }),
-    ).toBe(LiveStatusSeverity.None);
+    expect(getShipSeverity({ ...FLYING_VEHICLE, countermeasures: null })).toBe(
+      LiveStatusSeverity.None,
+    );
   });
 });
 
@@ -454,14 +454,17 @@ describe("the severities of the hull and of the shields", () => {
     { ratio: 0.69, ship: LiveStatusSeverity.Low },
     { ratio: 0.29, ship: LiveStatusSeverity.Low },
     { ratio: 0, ship: LiveStatusSeverity.Low },
-  ])("shields of $ratio make the ship icon at most yellow", ({ ratio, ship }) => {
-    expect(
-      getShipSeverity({
-        ...FLYING_VEHICLE,
-        shields: { total: ratio, faces: [ratio] },
-      }),
-    ).toBe(ship);
-  });
+  ])(
+    "shields of $ratio make the ship icon at most yellow",
+    ({ ratio, ship }) => {
+      expect(
+        getShipSeverity({
+          ...FLYING_VEHICLE,
+          shields: { total: ratio, faces: [ratio] },
+        }),
+      ).toBe(ship);
+    },
+  );
 
   test("shields without power are yellow, for example in NAV mode", () => {
     const vehicle = {
@@ -470,7 +473,9 @@ describe("the severities of the hull and of the shields", () => {
       shields: { total: 0, faces: [] },
     };
 
-    expect(getShipValueSeverities(vehicle).shields).toBe(LiveStatusSeverity.Low);
+    expect(getShipValueSeverities(vehicle).shields).toBe(
+      LiveStatusSeverity.Low,
+    );
     expect(getShipSeverity(vehicle)).toBe(LiveStatusSeverity.Low);
   });
 

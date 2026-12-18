@@ -77,8 +77,8 @@ export const GameTelemetryInspectorGuide = ({ className }: Props) => {
 
           <p>
             Wer welche Aktion in deinem Spiel ausgelöst hat, siehst du unter{" "}
-            <UiLabel>Protokoll</UiLabel>, hier und im Remote Control Program. Freigaben kannst du jederzeit
-            widerrufen.
+            <UiLabel>Protokoll</UiLabel>, hier und im Remote Control Program.
+            Freigaben kannst du jederzeit widerrufen.
           </p>
         </div>
       </GuideSection>
