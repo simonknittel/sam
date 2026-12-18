@@ -15,6 +15,7 @@ import {
   AuditEventType,
   CapabilityId,
   FavoriteSubject,
+  GAME_ACTIONS,
   GranteeKind,
   GrantOperation,
   isAppId,
@@ -114,6 +115,12 @@ const formatShareGrantOperation = (operation: GrantOperation) => {
 
 const formatShareGrantOperations = (operations: readonly GrantOperation[]) =>
   operations.map(formatShareGrantOperation).join(", ");
+
+/** Only a grant for actions names actions (decision 67) */
+const formatShareGrantActionCount = (actionNames: readonly string[]) =>
+  actionNames.length > 0
+    ? `, ${actionNames.length} of ${GAME_ACTIONS.length} actions`
+    : "";
 
 const formatSettingOwner = ({
   citizenId,
@@ -3502,6 +3509,26 @@ export const AuditEventDefinitions: {
     },
     message: (data) =>
       `Citizen ${data.ownerCitizenId} shared ${data.capabilityIds.join(", ")} (${formatShareGrantOperations(data.operations)}) with ${formatShareGrantGrantee(data)} (grant ${data.grantId})`,
+  },
+
+  [AuditEventType.REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V4]: {
+    type: AuditEventType.REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V4,
+    app: SystemLogArea.RemoteControlProgram,
+    data: {
+      grantId: "string",
+      ownerCitizenId: "string",
+      granteeKind: GranteeKind.citizen,
+      granteeCitizenId: "string",
+      granteeRoleIds: [],
+      granteeEventId: null,
+      capabilityIds: [CapabilityId.GameActions],
+      operations: [GrantOperation.Request],
+      actionNames: ["v_lights_on"],
+      startsAt: new Date(),
+      endsAt: new Date(),
+    },
+    message: (data) =>
+      `Citizen ${data.ownerCitizenId} shared ${data.capabilityIds.join(", ")} (${formatShareGrantOperations(data.operations)}${formatShareGrantActionCount(data.actionNames)}) with ${formatShareGrantGrantee(data)} (grant ${data.grantId})`,
   },
 
   [AuditEventType.REMOTE_CONTROL_PROGRAM_ACTION_REQUEST_COMPLETED]: {

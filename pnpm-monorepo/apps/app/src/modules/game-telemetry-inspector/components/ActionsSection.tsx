@@ -57,14 +57,21 @@ const ACTIONS_BY_CATEGORY = Map.groupBy(
 
 interface Props {
   readonly ownerCitizenId: string;
+  /**
+   * The actions that the viewer can request: all of the own citizen, else
+   * the actions of the grants for actions (decision 67). The section hides
+   * the other actions.
+   */
+  readonly actionNames: readonly string[];
 }
 
 /**
- * All actions of the Game Telemetry in the order of the game, each with the
- * result of its last request. Give a new `key` for a new citizen: the
- * results of the running requests belong to one citizen.
+ * The actions of the Game Telemetry that the viewer can request, in the
+ * order of the game, each with the result of its last request. Give a new
+ * `key` for a new citizen: the results of the running requests belong to one
+ * citizen.
  */
-export const ActionsSection = ({ ownerCitizenId }: Props) => {
+export const ActionsSection = ({ ownerCitizenId, actionNames }: Props) => {
   const utils = api.useUtils();
   const log = useActionRequestLog(ownerCitizenId);
   const [runs, setRuns] = useState<ReadonlyMap<string, ActionRun>>(
@@ -85,8 +92,9 @@ export const ActionsSection = ({ ownerCitizenId }: Props) => {
     (category: GameActionCategory) => {
       const actions = (ACTIONS_BY_CATEGORY.get(category) ?? []).filter(
         (action) =>
-          action.name.toLowerCase().includes(normalizedSearch) ||
-          category.includes(normalizedSearch),
+          actionNames.includes(action.name) &&
+          (action.name.toLowerCase().includes(normalizedSearch) ||
+            category.includes(normalizedSearch)),
       );
       return actions.length > 0 ? [{ category, actions }] : [];
     },
@@ -130,7 +138,11 @@ export const ActionsSection = ({ ownerCitizenId }: Props) => {
   return (
     <Tile
       heading="Aktionen"
-      subheading={`Alle ${GAME_ACTIONS.length} Aktionen, die das Spiel über die Game Telemetry anbietet`}
+      subheading={
+        actionNames.length < GAME_ACTIONS.length
+          ? `${actionNames.length} von ${GAME_ACTIONS.length} Aktionen, die du bei diesem Citizen auslösen darfst`
+          : `Alle ${GAME_ACTIONS.length} Aktionen, die das Spiel über die Game Telemetry anbietet`
+      }
       childrenClassName="flex flex-col gap-6"
     >
       <div className="max-w-sm">

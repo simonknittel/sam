@@ -1,5 +1,5 @@
 import type { RouterOutputs } from "@/trpc/react";
-import { STATE_CAPABILITY_IDS } from "@sam-monorepo/domain";
+import { GAME_ACTION_NAMES, STATE_CAPABILITY_IDS } from "@sam-monorepo/domain";
 
 export type InspectorOwners =
   RouterOutputs["gameTelemetryInspector"]["listOwners"];
@@ -20,7 +20,7 @@ export const findListedOwner = (
     return {
       citizen: owners.viewer,
       liveCapabilityIds: [...STATE_CAPABILITY_IDS],
-      canRequestActions: true,
+      actionNames: [...GAME_ACTION_NAMES],
     };
 
   return owners.owners.find(({ citizen }) => citizen.id === citizenId);
