@@ -19,7 +19,8 @@ export enum ActionRequesterKind {
  * The known reasons of a result other than `applied` (`reason` of the action
  * log and of `action_result`). A runtime can send other reasons that match
  * `actionResultReasonSchema`, for example `status_<n>` for a status of the
- * game without a name. The values are immutable data: the action log stores
+ * game without a name, or `grpc_status_<n>` for a gRPC status of the call of
+ * the desktop companion. The values are immutable data: the action log stores
  * them.
  */
 export enum ActionResultReason {
@@ -33,7 +34,10 @@ export enum ActionResultReason {
    * owner with the operation `request` names the requester
    */
   NoValidGrant = "no_valid_grant",
-  /** `refused`: the requester sent too many requests to the owner */
+  /**
+   * `refused`: the requester sent too many requests to the owner. The
+   * desktop companion also sends it when too many requests wait for the game.
+   */
   TooManyRequests = "too_many_requests",
   /**
    * `unavailable`: no runtime of the owner is online with protocol 6 or
@@ -56,6 +60,14 @@ export enum ActionResultReason {
   PassphraseWrong = "passphrase_wrong",
   /** `failed`: the Game Telemetry or its actions are off in the game */
   GameTelemetryOff = "game_telemetry_off",
+  /** `failed`: the desktop companion has no passphrase of the game */
+  PassphraseMissing = "passphrase_missing",
+  /** `expired`: the time to live ended before the runtime could apply it */
+  TimeToLiveEnded = "time_to_live_ended",
+  /** `failed`: the game did not answer the call in time */
+  GameNotAnswered = "game_not_answered",
+  /** `failed`: the answer of the game was not valid */
+  ResponseNotValid = "response_not_valid",
 
   // The status of `TriggerGameAction` (see `grpc-interface.md`)
   /** `failed`: status 2 */

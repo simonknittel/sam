@@ -384,10 +384,10 @@ The result of a request is one of these. The reasons are `ActionResultReason` in
 | Result | Meaning |
 | - | - |
 | `applied` | The connector applied the action. |
-| `refused` | The app, the relay service or the runtime refused the request. The reason tells why: the Unleash flag (`program_turned_off`), the permission (`permission_missing`), the remote access layer (`no_valid_grant`), the rate limit (`too_many_requests`), or the local access layer (`actions_off`). |
+| `refused` | The app, the relay service or the runtime refused the request. The reason tells why: the Unleash flag (`program_turned_off`), the permission (`permission_missing`), the remote access layer (`no_valid_grant`), the rate limit (`too_many_requests`, also when too many requests wait for the game in the desktop companion), the local access layer (`actions_off`), or an action that the runtime does not know (`not_in_catalog`). |
 | `unavailable` | No runtime of the owner is online with protocol 6 and the switch of the actions on (`no_runtime`), or the app has no relay service or cannot reach it (`relay_unavailable`). Only the app and the relay service give it. |
-| `expired` | The time to live ended before the runtime could apply the action, or the relay service got no result in time (`no_result`). |
-| `failed` | The connector tried to apply the action, but the game client did not accept it. The reason is the status of the game (for example `rate_limited` or `action_map_inactive`, see [TriggerGameAction](./grpc-interface.md#triggergameaction)), or a problem of the runtime (for example `game_not_connected`). |
+| `expired` | The time to live ended before the runtime could apply the action (`time_to_live_ended`), or the relay service got no result in time (`no_result`). |
+| `failed` | The connector tried to apply the action, but the game client did not accept it. The reason is the status of the game (for example `rate_limited` or `action_map_inactive`, see [TriggerGameAction](./grpc-interface.md#triggergameaction)), or a problem of the runtime: no connection to the game (`game_not_connected`), no passphrase (`passphrase_missing`) or a wrong one (`passphrase_wrong`), no answer of the game in time (`game_not_answered`), an answer that is not valid (`response_not_valid`), or another gRPC status of the call (`grpc_status_<n>`). |
 
 ### Protocol
 
