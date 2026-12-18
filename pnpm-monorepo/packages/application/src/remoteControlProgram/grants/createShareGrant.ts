@@ -1,7 +1,7 @@
 import {
+  ACTION_CAPABILITY_IDS,
+  actionCapabilityIdSchema,
   AuditEventType,
-  CATALOG_CAPABILITY_IDS,
-  catalogCapabilityIdSchema,
   findGrantValidityProblem,
   getEventEndTime,
   getGrantValidityOfPreset,
@@ -13,6 +13,8 @@ import {
   LIVE_WINDOW_HOURS,
   lockCitizen,
   MAXIMUM_GRANTEE_ROLES,
+  READABLE_CAPABILITY_IDS,
+  readableCapabilityIdSchema,
   type GrantEventTimes,
   type GrantValidity,
 } from "@sam-monorepo/domain";
@@ -68,34 +70,42 @@ const validitySchema = z.discriminatedUnion("kind", [
   }),
 ]);
 
-const grantShape = {
-  grantee: z
-    .discriminatedUnion("kind", [
-      z.object({ kind: z.literal(GranteeKind.citizen), citizen_id: idSchema }),
-      z.object({
-        kind: z.literal(GranteeKind.role),
-        role_ids: z.array(idSchema).min(1).max(MAXIMUM_GRANTEE_ROLES),
-      }),
-      z.object({ kind: z.literal(GranteeKind.everyone) }),
-      z.object({
-        kind: z.literal(GranteeKind.event_participants),
-        event_id: idSchema,
-      }),
-    ])
-    .describe(
-      "citizen: one citizen. role: all citizens with at least one of the roles at the time of each access. everyone: all citizens who can use the Remote Control Program. event_participants: the active participants and the managers (the owner of the event and the holders of a Manage grant) of one event of the owner that did not end, at the time of each access. Only for a live grant.",
-    ),
-  /** The deprecated capabilities are not in the catalog any more */
-  capability_ids: z
-    .array(catalogCapabilityIdSchema)
-    .min(1)
-    .max(CATALOG_CAPABILITY_IDS.length),
-};
+const granteeSchema = z
+  .discriminatedUnion("kind", [
+    z.object({ kind: z.literal(GranteeKind.citizen), citizen_id: idSchema }),
+    z.object({
+      kind: z.literal(GranteeKind.role),
+      role_ids: z.array(idSchema).min(1).max(MAXIMUM_GRANTEE_ROLES),
+    }),
+    z.object({ kind: z.literal(GranteeKind.everyone) }),
+    z.object({
+      kind: z.literal(GranteeKind.event_participants),
+      event_id: idSchema,
+    }),
+  ])
+  .describe(
+    "citizen: one citizen. role: all citizens with at least one of the roles at the time of each access. everyone: all citizens who can use the Remote Control Program. event_participants: the active participants and the managers (the owner of the event and the holders of a Manage grant) of one event of the owner that did not end, at the time of each access. Only for a live grant and a grant for actions.",
+  );
 
-/** The operation tells the kind of the grant (decision 30) */
+/**
+ * The states and the feeds of the catalog. The deprecated capabilities are
+ * not in the catalog any more.
+ */
+const readableCapabilityIdsSchema = z
+  .array(readableCapabilityIdSchema)
+  .min(1)
+  .max(READABLE_CAPABILITY_IDS.length)
+  .describe("The states and the feeds that the grant shares");
+
+/**
+ * The operation tells the kind of the grant (decision 30). A live grant and
+ * a history grant share states and feeds, and a grant for actions shares
+ * actions.
+ */
 export const createShareGrantInputSchema = z.discriminatedUnion("operation", [
   z.object({
-    ...grantShape,
+    grantee: granteeSchema,
+    capability_ids: readableCapabilityIdsSchema,
     operation: z
       .literal(GrantOperation.Read)
       .describe(
@@ -104,12 +114,27 @@ export const createShareGrantInputSchema = z.discriminatedUnion("operation", [
     validity: validitySchema,
   }),
   z.object({
-    ...grantShape,
+    grantee: granteeSchema,
+    capability_ids: readableCapabilityIdsSchema,
     operation: z
       .literal(GrantOperation.ReadHistory)
       .describe(
         `A history grant: all data that is older than ${LIVE_WINDOW_HOURS} hours, until the owner revokes the grant`,
       ),
+  }),
+  z.object({
+    grantee: granteeSchema,
+    capability_ids: z
+      .array(actionCapabilityIdSchema)
+      .min(1)
+      .max(ACTION_CAPABILITY_IDS.length)
+      .describe("The actions that the grantee can request"),
+    operation: z
+      .literal(GrantOperation.Request)
+      .describe(
+        "A grant for actions: the grantee can request the actions in the game of the owner in its validity period",
+      ),
+    validity: validitySchema,
   }),
 ]);
 
@@ -252,7 +277,10 @@ const toGrantee = async (
   }
 };
 
-/** A history grant is valid from its creation until the owner revokes it */
+/**
+ * A history grant is valid from its creation until the owner revokes it. A
+ * grant for actions has the validity of a live grant.
+ */
 const toGrantValidity = (
   input: CreateShareGrantInput,
   now: Date,
@@ -260,6 +288,7 @@ const toGrantValidity = (
 ): GrantValidity => {
   switch (input.operation) {
     case GrantOperation.Read:
+    case GrantOperation.Request:
       return toLiveGrantValidity(input.validity, now, granteeEvent);
 
     case GrantOperation.ReadHistory:
@@ -273,7 +302,8 @@ const toGrantValidity = (
 /**
  * The owner (the actor) shares capabilities with a grantee (see "Remote
  * access layer" of `docs/architecture/remote-control-program/README.md`): a live grant or
- * a history grant (decision 30). A preset starts now. A custom validity of a
+ * a history grant of states and feeds (decision 30), or a grant for actions
+ * with the fields of a live grant. A preset starts now. A custom validity of a
  * live grant can start in the past, inside the live window (decision 8). The
  * event of the grantee kind "event_participants" is an event of
  * `createShareableEventWhere()` that did not end, and the end of the preset

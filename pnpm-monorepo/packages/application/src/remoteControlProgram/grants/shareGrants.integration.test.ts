@@ -10,7 +10,7 @@ import {
   GrantOperation,
   GrantValidityPreset,
   LIVE_WINDOW_HOURS,
-  type CatalogCapabilityId,
+  type ReadableCapabilityId,
 } from "@sam-monorepo/domain";
 import { beforeEach, expect, test, vi } from "vitest";
 import { eventAccessData } from "../../../test/accessData.js";
@@ -71,7 +71,7 @@ test("creates live grants to a citizen, to roles and to everyone, a history gran
     ["Pilots", "Medics"].map((name) => prisma.role.create({ data: { name } })),
   );
   const { context, auditEvents } = createTestApplicationContext();
-  const capabilityIds: CatalogCapabilityId[] = [CapabilityId.LogEntries];
+  const capabilityIds: ReadableCapabilityId[] = [CapabilityId.LogEntries];
 
   const citizenGrant = await createShareGrant(context, owner, {
     grantee: { kind: GranteeKind.citizen, citizen_id: grantee.citizen!.id },
@@ -235,6 +235,71 @@ test("creates live grants to a citizen, to roles and to everyone, a history gran
       GrantOperation.ReadHistory,
     ),
   ]);
+});
+
+test("creates a grant for actions with the validity of a live grant, and refuses actions in a grant of states and states in a grant for actions", async () => {
+  const owner = await createCitizenActor("owner");
+  const grantee = await createCitizenActor("grantee");
+  const { context, auditEvents } = createTestApplicationContext();
+  const granteeInput = {
+    kind: GranteeKind.citizen,
+    citizen_id: grantee.citizen!.id,
+  } as const;
+
+  const actionGrant = await createShareGrant(context, owner, {
+    grantee: granteeInput,
+    capability_ids: [CapabilityId.GameActions],
+    operation: GrantOperation.Request,
+    validity: {
+      kind: ShareGrantValidityKind.Preset,
+      preset: GrantValidityPreset.OneHour,
+    },
+  });
+
+  expect(actionGrant).toEqual({
+    id: expect.any(String),
+    grantee: {
+      kind: GranteeKind.citizen,
+      citizen: { id: grantee.citizen!.id, handle: "grantee" },
+    },
+    capabilityIds: [CapabilityId.GameActions],
+    operation: GrantOperation.Request,
+    startsAt: TEST_NOW,
+    endsAt: IN_ONE_HOUR,
+    createdAt: expect.any(Date),
+  });
+  expect(auditEvents).toEqual([
+    expect.objectContaining({
+      type: AuditEventType.REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V3,
+      data: expect.objectContaining({
+        grantId: actionGrant.id,
+        capabilityIds: [CapabilityId.GameActions],
+        operations: [GrantOperation.Request],
+        startsAt: TEST_NOW,
+        endsAt: IN_ONE_HOUR,
+      }),
+    }),
+  ]);
+  await expect(listOwnShareGrants(context, owner)).resolves.toEqual({
+    grants: [actionGrant],
+  });
+
+  const parse = (operation: GrantOperation, capabilityId: CapabilityId) =>
+    createShareGrantInputSchema.safeParse({
+      grantee: granteeInput,
+      capability_ids: [capabilityId],
+      operation,
+      validity: {
+        kind: ShareGrantValidityKind.Preset,
+        preset: GrantValidityPreset.OneHour,
+      },
+    }).success;
+  expect(parse(GrantOperation.Request, CapabilityId.GameActions)).toBe(true);
+  expect(parse(GrantOperation.Request, CapabilityId.PlayerStatus)).toBe(false);
+  expect(parse(GrantOperation.Read, CapabilityId.GameActions)).toBe(false);
+  expect(parse(GrantOperation.ReadHistory, CapabilityId.GameActions)).toBe(
+    false,
+  );
 });
 
 test("refuses a grant to the owner, a grant to a role that the owner cannot see, a grant without the permission, an ended validity, a start before the live window and more active grants than the limit", async () => {

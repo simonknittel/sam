@@ -57,9 +57,9 @@ export interface OwnShareGrant {
   readonly id: string;
   readonly grantee: ShareGrantGrantee;
   readonly capabilityIds: CapabilityId[];
-  /** The kind of the grant (decision 30) */
+  /** The kind of the grant (decision 30): a live grant, a history grant or a grant for actions */
   readonly operation: GrantOperation;
-  /** A live grant can start in the past, inside the live window (decision 8), and in the future. A history grant starts at its creation. */
+  /** A live grant and a grant for actions can start in the past, inside the live window (decision 8), and in the future. A history grant starts at its creation. */
   readonly startsAt: Date;
   /** Null: no end. The caller shows the remaining time until this time. */
   readonly endsAt: Date | null;
@@ -144,9 +144,9 @@ export const toOwnShareGrant = (row: OwnShareGrantRow): OwnShareGrant => ({
     row.capabilityIds,
   ),
   // A grant has exactly one operation (see the CHECK constraint of `ShareGrant`)
-  operation: row.operations.includes(GrantOperation.ReadHistory)
-    ? GrantOperation.ReadHistory
-    : GrantOperation.Read,
+  operation:
+    keepKnownValues(Object.values(GrantOperation), row.operations)[0] ??
+    GrantOperation.Read,
   startsAt: row.startsAt,
   endsAt: row.endsAt,
   createdAt: row.createdAt,

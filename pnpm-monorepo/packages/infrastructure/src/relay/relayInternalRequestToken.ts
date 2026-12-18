@@ -2,8 +2,17 @@ import {
   isKeySetFetchError,
   KeySetUnavailableError,
   SIGNING_KEY_ALGORITHM,
+  type RelayActionRequest,
   type SigningKey,
 } from "@sam-monorepo/application";
+import {
+  actionRequestContentSchema,
+  ActionResult,
+  actionResultReasonSchema,
+  gameActionNameSchema,
+  RECORD_ID_PATTERN,
+  runtimeIdSchema,
+} from "@sam-monorepo/domain";
 import { errors, jwtVerify, SignJWT, type JWTVerifyGetKey } from "jose";
 import * as z from "zod";
 
@@ -19,35 +28,90 @@ import * as z from "zod";
  *   the runtimes have a different audience
  *   (`RUNTIME_CONNECTION_TOKEN_AUDIENCE` of `application`), thus one token
  *   kind never works as the other one.
- * - `operation` and its target (`user_id`): a token is valid only for one
- *   endpoint and one target. The requests have no body.
+ * - `operation` and its target: a token is valid only for one endpoint and
+ *   one target. The requests have no body. `disconnect_user`: the user
+ *   (`user_id`). `request_action`: one action request (`request_id`, the
+ *   owner, the requester and the action). The relay service accepts each
+ *   `request_id` only once, thus a copy of the token cannot repeat the
+ *   action.
  * - `iat` and `exp`: a lifetime of `TOKEN_LIFETIME_SECONDS`.
  */
 
 const RELAY_INTERNAL_REQUEST_TOKEN_AUDIENCE = "sam_relay_internal";
 
+/** The ids of the citizens */
+const idSchema = z.string().regex(RECORD_ID_PATTERN);
+
 export enum RelayInternalOperation {
   /** Closes all runtime connections of a user, after a ban */
   DisconnectUser = "disconnect_user",
+  /**
+   * Sends an action request to one runtime of the owner, and answers with
+   * the result (`relayActionAnswerSchema`)
+   */
+  RequestAction = "request_action",
 }
 
 /** The path of each internal endpoint of the relay service */
 export const RELAY_INTERNAL_PATHS = {
   [RelayInternalOperation.DisconnectUser]: "/internal/disconnect-user",
+  [RelayInternalOperation.RequestAction]: "/internal/request-action",
 } as const satisfies Record<RelayInternalOperation, string>;
 
-export interface RelayInternalRequest {
-  readonly operation: RelayInternalOperation.DisconnectUser;
-  readonly userId: string;
-}
+export type RelayInternalRequest =
+  | {
+      readonly operation: RelayInternalOperation.DisconnectUser;
+      readonly userId: string;
+    }
+  | ({
+      readonly operation: RelayInternalOperation.RequestAction;
+    } & RelayActionRequest);
 
 /** The app sends the request at once after it signs the token */
 const TOKEN_LIFETIME_SECONDS = 60;
 
-const toClaims = ({ operation, userId }: RelayInternalRequest) => ({
-  operation,
-  user_id: userId,
+/**
+ * The relay service keeps the id of each action request for this time, thus
+ * it refuses a second request with the same token
+ */
+export const RELAY_INTERNAL_REQUEST_TOKEN_LIFETIME_MILLISECONDS =
+  TOKEN_LIFETIME_SECONDS * 1_000;
+
+const toClaims = (request: RelayInternalRequest) => {
+  switch (request.operation) {
+    case RelayInternalOperation.DisconnectUser:
+      return { operation: request.operation, user_id: request.userId };
+
+    case RelayInternalOperation.RequestAction:
+      return {
+        operation: request.operation,
+        request_id: request.requestId,
+        owner_citizen_id: request.ownerCitizenId,
+        requester_citizen_id: request.requesterCitizenId,
+        action_name: request.actionName,
+        hold_milliseconds: request.holdMilliseconds,
+      };
+
+    default:
+      throw new Error(
+        `Unknown relay operation: ${JSON.stringify(request satisfies never)}`,
+      );
+  }
+};
+
+/**
+ * The answer of `request_action` (status 200). A result of the relay
+ * service itself (for example `unavailable`) has no runtime.
+ */
+export const relayActionAnswerSchema = z.object({
+  result: z.enum(ActionResult),
+  /** Null for `applied` */
+  reason: actionResultReasonSchema.nullable(),
+  /** The runtime that got the request. Null when no runtime got it. */
+  runtime_id: runtimeIdSchema.nullable(),
 });
+
+export type RelayActionAnswerBody = z.infer<typeof relayActionAnswerSchema>;
 
 /** Never log the token */
 export const signRelayInternalRequestToken = ({
@@ -67,10 +131,44 @@ export const signRelayInternalRequestToken = ({
     .setExpirationTime(`${TOKEN_LIFETIME_SECONDS}s`)
     .sign(signingKey.privateKey);
 
-const claimsSchema = z.object({
-  operation: z.enum(RelayInternalOperation),
-  user_id: z.string().min(1),
-});
+const claimsSchema = z.discriminatedUnion("operation", [
+  z.object({
+    operation: z.literal(RelayInternalOperation.DisconnectUser),
+    user_id: z.string().min(1),
+  }),
+  z.object({
+    operation: z.literal(RelayInternalOperation.RequestAction),
+    request_id: z.uuid(),
+    owner_citizen_id: idSchema,
+    requester_citizen_id: idSchema,
+    action_name: gameActionNameSchema,
+    hold_milliseconds: actionRequestContentSchema.shape.hold_milliseconds,
+  }),
+]);
+
+const toRequest = (
+  claims: z.infer<typeof claimsSchema>,
+): RelayInternalRequest => {
+  switch (claims.operation) {
+    case RelayInternalOperation.DisconnectUser:
+      return { operation: claims.operation, userId: claims.user_id };
+
+    case RelayInternalOperation.RequestAction:
+      return {
+        operation: claims.operation,
+        requestId: claims.request_id,
+        ownerCitizenId: claims.owner_citizen_id,
+        requesterCitizenId: claims.requester_citizen_id,
+        actionName: claims.action_name,
+        holdMilliseconds: claims.hold_milliseconds,
+      };
+
+    default:
+      throw new Error(
+        `Unknown relay operation: ${JSON.stringify(claims satisfies never)}`,
+      );
+  }
+};
 
 /** The token of an internal request is not valid. The endpoint answers 401. */
 export class RelayInternalRequestTokenError extends Error {
@@ -129,5 +227,5 @@ export const verifyRelayInternalRequestToken = async ({
   if (!claims.success || claims.data.operation !== operation)
     throw new RelayInternalRequestTokenError();
 
-  return { operation: claims.data.operation, userId: claims.data.user_id };
+  return toRequest(claims.data);
 };

@@ -55,3 +55,41 @@ test("a token is valid only with the key of the app, and a key set that cannot b
     }),
   ).rejects.toThrow(KeySetUnavailableError);
 });
+
+test("a token of an action request carries the request, and is valid only for its endpoint", async () => {
+  const { privateKey, publicKey } = generateKeyPairSync("ec", {
+    namedCurve: "P-256",
+  });
+  const request = {
+    operation: RelayInternalOperation.RequestAction,
+    requestId: "0b6f4f2e-3c1d-4a5b-8e7f-9a0b1c2d3e4f",
+    ownerCitizenId: "owner1",
+    requesterCitizenId: "requester1",
+    actionName: "v_invoke_ping",
+    holdMilliseconds: 500,
+  } as const;
+  const token = await signRelayInternalRequestToken({
+    signingKey: {
+      privateKey,
+      publicJwk: await exportJWK(publicKey),
+      keyId: "test-key",
+      algorithm: SIGNING_KEY_ALGORITHM,
+    },
+    issuer: ISSUER,
+    request,
+  });
+  const verify = (operation: RelayInternalOperation) =>
+    verifyRelayInternalRequestToken({
+      token,
+      key: async () => publicKey,
+      issuer: ISSUER,
+      operation,
+    });
+
+  await expect(verify(RelayInternalOperation.RequestAction)).resolves.toEqual(
+    request,
+  );
+  await expect(verify(RelayInternalOperation.DisconnectUser)).rejects.toThrow(
+    RelayInternalRequestTokenError,
+  );
+});
