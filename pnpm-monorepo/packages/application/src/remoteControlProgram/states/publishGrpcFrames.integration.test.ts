@@ -5,6 +5,7 @@ import {
   CapabilityId,
   ConnectorId,
   GAME_SESSION_CAPABILITY,
+  GameEventType,
   GRPC_CONNECTOR,
   LOCATION_CAPABILITY,
   PLAYER_STATUS_CAPABILITY,
@@ -22,6 +23,7 @@ import {
   countStateHistoryRows,
   createCitizenActor,
   createGrpcFramesContent,
+  DOWNED_FRAME,
   getTimeAfterNow,
   getTimeBeforeNow,
   GRPC_ANNOUNCEMENT,
@@ -33,6 +35,7 @@ import {
   ON_FOOT_FRAME,
   PILOT_FRAME,
   QUANTUM_FRAME,
+  SPAWN_FRAME,
   toExpectedStateValues,
 } from "../../../test/remoteControlProgram.js";
 import type { Actor } from "../../actor.js";
@@ -228,54 +231,71 @@ test("a batch of the shared test data gives the current states, the first histor
       vitalsHeartRate: vitals.heart_rate,
       vitalsGravity: vitals.gravity,
       vitalsPressure: vitals.pressure,
+      vitalsIntoxicationLevel: vitals.intoxication_level,
       vitalsLocomotion: vitals.locomotion,
       vitalsCrewRole: vitals.crew_role,
       vitalsSeatName: vitals.seat_name,
       vitalsOutsideTemperature: vitals.outside_temperature,
       vitalsHasBreathableAir: vitals.has_breathable_air,
+      vitalsAmbientRadiationRate: vitals.ambient_radiation_rate,
       vitalsPlayerName: vitals.player_name,
       vitalsOperatorMode: vitals.operator_mode,
+      vitalsCrimeStat: vitals.crime_stat,
       vehicleName: vehicle.name,
       vehicleClassName: vehicle.class_name,
+      vehicleType: vehicle.type,
       vehicleSpeed: vehicle.speed,
+      vehicleVerticalSpeed: vehicle.vertical_speed,
+      vehicleHeading: vehicle.heading,
       vehicleHydrogenFuel: vehicle.hydrogen_fuel,
-      vehicleBoostCapacity: vehicle.boost_capacity,
+      vehicleQuantumFuel: vehicle.quantum_fuel,
+      vehicleBoostIsEngaged: vehicle.boost.is_engaged,
+      vehicleBoostOutput: vehicle.boost.output,
+      vehicleBoostCapacity: vehicle.boost.reserves,
+      vehicleBoostIsCritical: vehicle.boost.is_critical,
       vehicleGLoad: vehicle.g_load,
+      vehicleGLoadPeak: vehicle.g_load_peak,
       vehicleAltitudeAboveGround: vehicle.altitude_above_ground,
+      vehicleAltitudeAboveSeaLevel: vehicle.altitude_above_sea_level,
+      vehicleAtmosphericDensity: vehicle.atmospheric_density,
       vehicleCountermeasureDecoys: vehicle.countermeasures?.decoys ?? null,
       vehicleCountermeasureNoise: vehicle.countermeasures?.noise ?? null,
-      vehiclePowerMain: vehicle.power.main,
-      vehiclePowerThrusters: vehicle.power.thrusters,
-      vehiclePowerWeapons: vehicle.power.weapons,
-      vehiclePowerShields: vehicle.power.shields,
+      vehiclePowerMain: vehicle.power!.main,
+      vehiclePowerThrusters: vehicle.power!.thrusters,
+      vehiclePowerWeapons: vehicle.power!.weapons,
+      vehiclePowerShields: vehicle.power!.shields,
+      vehiclePowerCoolers: vehicle.power!.coolers,
+      vehiclePowerLifeSupport: vehicle.power!.life_support,
+      vehiclePowerGravityGenerators: vehicle.power!.gravity_generators,
+      vehiclePowerSensors: vehicle.power!.sensors,
       vehicleHasLightsOn: vehicle.has_lights_on,
       vehicleIsDecoupled: null,
       vehicleMasterModeLamp: null,
       vehicleManufacturer: vehicle.manufacturer,
       vehicleIsLanded: vehicle.is_landed,
       vehicleLandingGear: vehicle.landing_gear,
-      vehicleDoors: vehicle.doors,
-      vehicleMasterMode: vehicle.master_mode,
-      vehicleShieldsTotal: vehicle.shields.total,
-      vehicleShieldsFaces: vehicle.shields.faces,
+      vehicleVtol: null,
+      vehicleTransformation: null,
+      vehicleDoors: vehicle.doors!.open_state,
+      vehicleDoorsLockState: vehicle.doors!.lock_state,
+      vehicleAnnunciators: vehicle.annunciators,
+      vehicleMasterMode: vehicle.master_mode!.mode,
+      vehicleMasterModeIsSpooled: vehicle.master_mode!.is_spooled,
+      vehicleShieldsTotal: vehicle.shields!.total,
+      vehicleShieldsFaces: vehicle.shields!.faces,
       vehicleHullHealth: vehicle.hull_health,
-      vehicleFlightSettingsIsCoupled: vehicle.flight_settings.is_coupled,
-      vehicleFlightSettingsHasGravityCompensation:
-        vehicle.flight_settings.has_gravity_compensation,
-      vehicleFlightSettingsHasGSafe: vehicle.flight_settings.has_g_safe,
-      vehicleFlightSettingsHasStickyThrottle:
-        vehicle.flight_settings.has_sticky_throttle,
-      vehicleFlightSettingsHasSpeedLimiter:
-        vehicle.flight_settings.has_speed_limiter,
-      vehicleFlightSettingsHasAdvancedHud:
-        vehicle.flight_settings.has_advanced_hud,
-      vehicleFlightSettingsHasWindCompensation:
-        vehicle.flight_settings.has_wind_compensation,
-      vehicleFlightSettingsHasLightAmplification:
-        vehicle.flight_settings.has_light_amplification,
-      vehicleQuantumTravelState: vehicle.quantum_travel.state,
-      vehicleQuantumTravelSpool: vehicle.quantum_travel.spool,
-      vehicleQuantumTravelCalibration: vehicle.quantum_travel.calibration,
+      vehicleFlightSettings: vehicle.flight_settings,
+      vehicleFlightSettingsIsCoupled: null,
+      vehicleFlightSettingsHasGravityCompensation: null,
+      vehicleFlightSettingsHasGSafe: null,
+      vehicleFlightSettingsHasStickyThrottle: null,
+      vehicleFlightSettingsHasSpeedLimiter: null,
+      vehicleFlightSettingsHasAdvancedHud: null,
+      vehicleFlightSettingsHasWindCompensation: null,
+      vehicleFlightSettingsHasLightAmplification: null,
+      vehicleQuantumTravelState: vehicle.quantum_travel!.state,
+      vehicleQuantumTravelSpool: vehicle.quantum_travel!.spool,
+      vehicleQuantumTravelCalibration: vehicle.quantum_travel!.calibration,
       vehicleQuantumTravelDestinationId: null,
       vehicleQuantumTravelDestinationName: null,
       vehicleQuantumTravelTimeToArrivalSeconds: null,
@@ -286,12 +306,21 @@ test("a batch of the shared test data gives the current states, the first histor
       weaponsSettingsHasPipSingle: weapons.settings.has_pip_single,
       weaponsSettingsHasPipFade: weapons.settings.has_pip_fade,
       weaponsSettingsHasPrecisionLines: weapons.settings.has_precision_lines,
-      weaponsSettingsHasUiScale: weapons.settings.has_ui_scale,
+      weaponsSettingsHasUiScale: weapons.settings.has_magnified_ui,
+      weaponsSettingsHasFallbackConvergenceDistance:
+        weapons.settings.has_fallback_convergence_distance,
+      weaponsPresetIndex: weapons.preset_index,
+      weaponsPresetName: weapons.preset_name,
       weaponsWeapons: weapons.weapons,
       trackedContractId: null,
       trackedContractTitle: null,
       trackedContractGiver: null,
       trackedContractObjective: null,
+      trackedContractObjectivesCompleted: null,
+      trackedContractObjectivesTotal: null,
+      trackedContractEndsAt: null,
+      lastLifeEventType: null,
+      lastLifeEventAt: null,
     },
   ]);
   expect(
@@ -925,6 +954,116 @@ test("without the memory of the relay service, only the frames of the same batch
   await expect(publish([QUANTUM_FRAME.frame], 1)).resolves.toEqual(
     withoutDetails,
   );
+});
+
+test("the last life event of the runtime stays in player_status until the next life event, also after a new connection", async () => {
+  const owner = await createOwner();
+  const ownerId = owner.citizen!.id;
+  const memory = new StateUploadMemory();
+  const publishAt = async (
+    secondsAfterNow: number,
+    frames: readonly string[],
+    runtimeId = RUNTIME_ID,
+  ) =>
+    findPlayerStatusValue(
+      await publishGrpcFrames(
+        createContextAt(secondsAfterNow * 1_000, { stateUploadMemory: memory }),
+        owner,
+        createInput(
+          createGrpcFramesContent(
+            frames.map((frame, index) => ({
+              bytes: frame,
+              observedAt: getTimeAfterNow(secondsAfterNow * 1_000 + index),
+            })),
+          ),
+          { runtimeId },
+        ),
+      ),
+    );
+  const downed = {
+    type: GameEventType.ActorDowned,
+    occurred_at: getTimeAfterNow(0).toISOString(),
+  };
+
+  // The frame after the event in the same batch, and the next batch
+  await expect(
+    publishAt(0, [DOWNED_FRAME.frame, ON_FOOT_FRAME.frame]),
+  ).resolves.toMatchObject({ last_life_event: downed });
+  await expect(publishAt(1, [QUANTUM_FRAME.frame])).resolves.toMatchObject({
+    last_life_event: downed,
+  });
+  expect(
+    await prisma.remoteControlProgramPlayerStatusHistory.findMany({
+      where: { ownerId },
+      select: { lastLifeEventType: true, lastLifeEventAt: true },
+    }),
+  ).toEqual([
+    {
+      lastLifeEventType: GameEventType.ActorDowned,
+      lastLifeEventAt: new Date(downed.occurred_at),
+    },
+  ]);
+
+  // A new connection reads it from the current state of the runtime
+  memory.forgetRuntime(ownerId, RUNTIME_ID);
+  await expect(publishAt(2, [QUANTUM_FRAME.frame])).resolves.toMatchObject({
+    last_life_event: downed,
+  });
+
+  // A different runtime of the owner has no life event
+  await expect(
+    publishAt(3, [QUANTUM_FRAME.frame], OTHER_RUNTIME_ID),
+  ).resolves.toMatchObject({ last_life_event: null });
+
+  // The next life event replaces it
+  await expect(publishAt(4, [SPAWN_FRAME.frame])).resolves.toMatchObject({
+    last_life_event: {
+      type: GameEventType.ActorSpawn,
+      occurred_at: getTimeAfterNow(4_000).toISOString(),
+    },
+  });
+});
+
+test("the last life event does not apply to the next session of the game", async () => {
+  const owner = await createOwner();
+  const ownerId = owner.citizen!.id;
+  const memory = new StateUploadMemory();
+  const publishAt = async (
+    secondsAfterNow: number,
+    frames: readonly string[],
+  ) =>
+    findPlayerStatusValue(
+      await publishGrpcFrames(
+        createContextAt(secondsAfterNow * 1_000, { stateUploadMemory: memory }),
+        owner,
+        createInput(
+          createGrpcFramesContent(
+            frames.map((frame, index) => ({
+              bytes: frame,
+              observedAt: getTimeAfterNow(secondsAfterNow * 1_000 + index),
+            })),
+          ),
+        ),
+      ),
+    );
+
+  // The player leaves to the main menu and joins again: the game gives no
+  // spawn event
+  await expect(publishAt(0, [DOWNED_FRAME.frame])).resolves.toMatchObject({
+    last_life_event: { type: GameEventType.ActorDowned },
+  });
+  await expect(
+    publishAt(1, [MAIN_MENU_FRAME.frame, ON_FOOT_FRAME.frame]),
+  ).resolves.toMatchObject({ last_life_event: null });
+
+  // A new connection after a long time, without a frame of the main menu
+  await expect(publishAt(2, [DOWNED_FRAME.frame])).resolves.toMatchObject({
+    last_life_event: { type: GameEventType.ActorDowned },
+  });
+  memory.forgetRuntime(ownerId, RUNTIME_ID);
+  await expect(
+    publishAt(11 * 60, [ON_FOOT_FRAME.frame]),
+  ).resolves.toMatchObject({ last_life_event: null });
 });
 
 test("refuses a content that the protocol does not accept and a connector that the runtime did not announce", async () => {

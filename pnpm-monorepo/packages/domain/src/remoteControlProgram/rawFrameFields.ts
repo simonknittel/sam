@@ -1,23 +1,27 @@
 import { base64Encode, BinaryReader, WireType } from "@bufbuild/protobuf/wire";
-import type { GrpcFrameFieldLabel } from "./grpcFrameMapping.js";
-import { readPackedFloats } from "./protobufWireFormat.js";
+import {
+  findProtobufField,
+  ProtobufFieldType,
+  readPackedFloats,
+  type ProtobufFieldDefinition,
+  type ProtobufMessageDefinition,
+} from "./protobufWireFormat.js";
 
 /**
- * A reader of a raw frame of the gRPC interface without definitions: it
- * gives each value of the frame with its path, for example for the Game
- * Telemetry Inspector. The field map of
- * `docs/architecture/remote-control-program/grpc-interface.md` tells the
- * meaning of the paths. Unlike the mappings (`grpcFrameMappings.ts`), it
- * knows no field, thus it guesses the kind of a length-delimited field:
+ * A reader of a raw frame of the gRPC interface: it gives each value of the
+ * frame with its path, for example for the Game Telemetry Inspector. With
+ * the definition of the frames (`frameDefinition` of the mapping of the game
+ * version), each known field has its official name and its type tells the
+ * kind of a length-delimited field. Without a definition, and for a field
+ * that the definition does not know (for example a field of a newer game
+ * version), it guesses the kind:
  *
- * 1. Packed floats at a path of `packedFloatPaths` (the field map of the
- *    mapping of the game version names them).
- * 2. No bytes: `empty` (an empty message or an empty text).
- * 3. Valid UTF-8 without control characters: a text. The texts of the game
+ * 1. No bytes: `empty` (an empty message or an empty text).
+ * 2. Valid UTF-8 without control characters: a text. The texts of the game
  *    have no control characters, and the bytes of a message almost always
  *    have one (for example the length of a short field).
- * 4. Bytes that decode as a message: the values of the message.
- * 5. Else: the bytes.
+ * 3. Bytes that decode as a message: the values of the message.
+ * 4. Else: the bytes.
  */
 
 export enum RawFrameFieldKind {
@@ -43,6 +47,12 @@ export type RawFrameField = {
    * weapon.
    */
   readonly path: string;
+  /**
+   * The official name of the field with the indexes of the occurrences, for
+   * example `weapons.weapons[1].name`. Null for a field that the definition
+   * does not know.
+   */
+  readonly name: string | null;
 } & (
   | {
       readonly kind: RawFrameFieldKind.Varint;
@@ -120,10 +130,14 @@ const readWireEntries = (bytes: Uint8Array) => {
   return entries;
 };
 
-const toText = (bytes: Uint8Array) => {
+/**
+ * Null for bytes that are not valid UTF-8. For a guess, also null for a text
+ * with control characters.
+ */
+const toText = (bytes: Uint8Array, isGuess = true) => {
   try {
     const text = textDecoder.decode(bytes);
-    return CONTROL_CHARACTER.test(text) ? null : text;
+    return isGuess && CONTROL_CHARACTER.test(text) ? null : text;
   } catch {
     return null;
   }
@@ -137,40 +151,112 @@ const tryReadWireEntries = (bytes: Uint8Array) => {
   }
 };
 
-/** The path without the indexes of the occurrences, for example `4.4.1` */
-const toFieldMapPath = (path: string) => path.replaceAll(/\[\d+\]/g, "");
+/** The place of a field in the frame */
+interface FieldPlace {
+  readonly path: string;
+  /** Null for a field that the definition does not know */
+  readonly name: string | null;
+}
 
-const OCCURRENCE_INDEX = /\[(\d+)\]/g;
-const LABEL_INDEX_PLACEHOLDER = "[]";
+/** The place of a message and the definition of its fields */
+interface MessagePlace extends FieldPlace {
+  readonly definition: ProtobufMessageDefinition | null;
+}
+
+const joinSegment = (parent: string, segment: string) =>
+  parent === "" ? segment : `${parent}.${segment}`;
+
+/** The kind of the bytes of a field without a known type */
+const appendGuessedField = (
+  bytes: Uint8Array,
+  place: FieldPlace,
+  depth: number,
+  fields: RawFrameField[],
+) => {
+  if (bytes.length === 0) {
+    fields.push({ ...place, kind: RawFrameFieldKind.Empty, value: null });
+    return;
+  }
+
+  const text = toText(bytes);
+  if (text !== null) {
+    fields.push({ ...place, kind: RawFrameFieldKind.Text, value: text });
+    return;
+  }
+
+  const childEntries = depth < MAXIMUM_DEPTH ? tryReadWireEntries(bytes) : null;
+  if (childEntries !== null) {
+    // The definition does not know the fields of an unknown message
+    appendFields(
+      childEntries,
+      { ...place, definition: null },
+      depth + 1,
+      fields,
+    );
+    return;
+  }
+
+  fields.push({
+    ...place,
+    kind: RawFrameFieldKind.Bytes,
+    value: base64Encode(bytes),
+  });
+};
 
 /**
- * The place of a raw field in the values of the states, with the indexes of
- * the occurrences, for example `weapons.weapons[1].name` for `4.4[1].1`. A
- * repeated field with one occurrence has no index in its path: it is the
- * first. Null for a field without a known place.
+ * The kind of the bytes of a field from its definition. False when the
+ * bytes do not match the type: then the kind is a guess.
  */
-export const findRawFrameFieldLabel = (
-  fieldLabels: Readonly<Record<string, GrpcFrameFieldLabel>>,
-  path: string,
-): GrpcFrameFieldLabel | null => {
-  const label = fieldLabels[toFieldMapPath(path)];
-  if (!label) return null;
+const appendDefinedField = (
+  bytes: Uint8Array,
+  place: FieldPlace,
+  field: ProtobufFieldDefinition,
+  depth: number,
+  fields: RawFrameField[],
+) => {
+  switch (field.type) {
+    case ProtobufFieldType.String: {
+      const text = toText(bytes, false);
+      if (text === null) return false;
+      fields.push({ ...place, kind: RawFrameFieldKind.Text, value: text });
+      return true;
+    }
 
-  const indexes = [...path.matchAll(OCCURRENCE_INDEX)].map((match) => match[1]);
-  let indexPosition = 0;
-  const labelPath = label.path.replaceAll(LABEL_INDEX_PLACEHOLDER, () => {
-    const index = indexes[indexPosition] ?? "0";
-    indexPosition += 1;
-    return `[${index}]`;
-  });
+    case ProtobufFieldType.RepeatedFloat:
+      if (bytes.length % 4 !== 0) return false;
+      fields.push({
+        ...place,
+        kind: RawFrameFieldKind.PackedFloats,
+        value: readPackedFloats(bytes, place.path),
+      });
+      return true;
 
-  return { capabilityId: label.capabilityId, path: labelPath };
+    case ProtobufFieldType.Message:
+    case ProtobufFieldType.RepeatedMessage: {
+      if (bytes.length === 0) {
+        fields.push({ ...place, kind: RawFrameFieldKind.Empty, value: null });
+        return true;
+      }
+      const childEntries =
+        depth < MAXIMUM_DEPTH ? tryReadWireEntries(bytes) : null;
+      if (childEntries === null) return false;
+      appendFields(
+        childEntries,
+        { ...place, definition: field.message },
+        depth + 1,
+        fields,
+      );
+      return true;
+    }
+
+    default:
+      return false;
+  }
 };
 
 const appendFields = (
   entries: readonly WireEntry[],
-  parentPath: string,
-  packedFloatPaths: ReadonlySet<string>,
+  parent: MessagePlace,
   depth: number,
   fields: RawFrameField[],
 ) => {
@@ -182,16 +268,24 @@ const appendFields = (
   for (const entry of entries) {
     const occurrence = occurrences.get(entry.fieldNumber) ?? 0;
     occurrences.set(entry.fieldNumber, occurrence + 1);
-    const segment =
-      (counts.get(entry.fieldNumber) ?? 0) > 1
-        ? `${entry.fieldNumber}[${occurrence}]`
-        : `${entry.fieldNumber}`;
-    const path = parentPath === "" ? segment : `${parentPath}.${segment}`;
+    const index =
+      (counts.get(entry.fieldNumber) ?? 0) > 1 ? `[${occurrence}]` : "";
+    const definedField =
+      parent.definition === null || parent.name === null
+        ? undefined
+        : findProtobufField(parent.definition, entry.fieldNumber);
+    const place: FieldPlace = {
+      path: joinSegment(parent.path, `${entry.fieldNumber}${index}`),
+      name:
+        definedField === undefined || parent.name === null
+          ? null
+          : joinSegment(parent.name, `${definedField[0]}${index}`),
+    };
 
     switch (entry.wireType) {
       case WireType.Varint:
         fields.push({
-          path,
+          ...place,
           kind: RawFrameFieldKind.Varint,
           value: entry.varint ?? "0",
         });
@@ -199,7 +293,7 @@ const appendFields = (
 
       case WireType.Bit32:
         fields.push({
-          path,
+          ...place,
           kind: RawFrameFieldKind.Float,
           value: entry.float ?? 0,
         });
@@ -207,7 +301,7 @@ const appendFields = (
 
       case WireType.Bit64:
         fields.push({
-          path,
+          ...place,
           kind: RawFrameFieldKind.Double,
           value: entry.float ?? 0,
         });
@@ -218,38 +312,11 @@ const appendFields = (
     }
 
     const bytes = entry.bytes ?? new Uint8Array();
-    if (packedFloatPaths.has(toFieldMapPath(path)) && bytes.length % 4 === 0) {
-      fields.push({
-        path,
-        kind: RawFrameFieldKind.PackedFloats,
-        value: readPackedFloats(bytes, path),
-      });
-      continue;
-    }
-
-    if (bytes.length === 0) {
-      fields.push({ path, kind: RawFrameFieldKind.Empty, value: null });
-      continue;
-    }
-
-    const text = toText(bytes);
-    if (text !== null) {
-      fields.push({ path, kind: RawFrameFieldKind.Text, value: text });
-      continue;
-    }
-
-    const childEntries =
-      depth < MAXIMUM_DEPTH ? tryReadWireEntries(bytes) : null;
-    if (childEntries !== null) {
-      appendFields(childEntries, path, packedFloatPaths, depth + 1, fields);
-      continue;
-    }
-
-    fields.push({
-      path,
-      kind: RawFrameFieldKind.Bytes,
-      value: base64Encode(bytes),
-    });
+    if (
+      definedField === undefined ||
+      !appendDefinedField(bytes, place, definedField[1], depth, fields)
+    )
+      appendGuessedField(bytes, place, depth, fields);
   }
 };
 
@@ -258,18 +325,17 @@ const appendFields = (
  * the frame is not a protobuf message. The message of the error contains no
  * value of the frame.
  *
- * @param packedFloatPaths The paths of the field map (without the indexes of
- *   the occurrences) whose bytes are packed floats, for example `3.2.10.2`
+ * @param frameDefinition The definition of the frames of the game version.
+ *   Without it, no field has a name, and the kinds are guesses.
  */
 export const readRawFrameFields = (
   frame: Uint8Array,
-  packedFloatPaths: readonly string[] = [],
+  frameDefinition: ProtobufMessageDefinition | null = null,
 ): RawFrameField[] => {
   const fields: RawFrameField[] = [];
   appendFields(
     readWireEntries(frame),
-    "",
-    new Set(packedFloatPaths),
+    { path: "", name: "", definition: frameDefinition },
     1,
     fields,
   );

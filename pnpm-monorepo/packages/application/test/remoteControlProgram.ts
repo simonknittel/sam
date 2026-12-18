@@ -5,13 +5,18 @@ import {
   ConnectorId,
   createLogEntryHash,
   GAME_ACTION_NAMES,
-  GameDoors,
-  GameLandingGear,
+  GameAnnunciatorState,
+  GameCrewRole,
+  GameDeploymentState,
+  GameDoorLockState,
+  GameDoorOpenState,
+  GameEventType,
   GameLocomotion,
   GameMasterMode,
   GameOperatorMode,
   GameQuantumTravelState,
   GameSessionState,
+  GameVehicleType,
   GranteeKind,
   GrantOperation,
   IP_ADDRESS_MARKER,
@@ -287,47 +292,102 @@ export const PLAYER_VITALS: PlayerVitals = {
   heart_rate: 72,
   gravity: 1,
   pressure: 1,
+  intoxication_level: 0,
   locomotion: GameLocomotion.Seated,
-  crew_role: 1,
+  crew_role: GameCrewRole.Pilot,
   seat_name: "RSI_Apollo_SCItem_SeatDashboard_Pilot_100000000002",
   outside_temperature: 21,
   has_breathable_air: true,
+  ambient_radiation_rate: 0,
   player_name: "TestPilot",
-  operator_mode: GameOperatorMode.Quantum,
+  operator_mode: GameOperatorMode.QuantumNavigation,
+  crime_stat: 0,
+};
+
+const FLIGHT_SETTING_ON = { is_enabled: true, is_active: true };
+const FLIGHT_SETTING_OFF = { is_enabled: false, is_active: false };
+
+/** The flight settings of a pilot in coupled mode */
+const FLIGHT_SETTINGS: VehicleStatus["flight_settings"] = {
+  coupled: FLIGHT_SETTING_ON,
+  esp: FLIGHT_SETTING_ON,
+  gravity_compensation: FLIGHT_SETTING_ON,
+  g_safe: FLIGHT_SETTING_ON,
+  cruise_control: FLIGHT_SETTING_OFF,
+  speed_limiter: FLIGHT_SETTING_ON,
+  proximity_assist: FLIGHT_SETTING_OFF,
+  landing_proximity_assist: { is_enabled: true, is_active: false },
+  stability_assist: FLIGHT_SETTING_ON,
+  ifcs_core: FLIGHT_SETTING_ON,
+  wind_compensation: FLIGHT_SETTING_ON,
+  command_behaviour: FLIGHT_SETTING_ON,
+  has_spacebrake_boost: true,
+  has_g_safe_off_while_boosting: true,
+  has_advanced_hud_scm: true,
+  has_advanced_hud_nav: false,
+  has_advanced_hud_labels: false,
+  has_course_prediction: true,
+  has_light_amplification: false,
+};
+
+const ANNUNCIATORS: VehicleStatus["annunciators"] = {
+  power: GameAnnunciatorState.Nominal,
+  weapons: GameAnnunciatorState.Nominal,
+  thrusters: GameAnnunciatorState.Nominal,
+  shields: GameAnnunciatorState.MinorOn,
+  coolers: GameAnnunciatorState.Off,
+  quantum_drive: GameAnnunciatorState.Nominal,
+  radar: GameAnnunciatorState.Nominal,
+  proximity: GameAnnunciatorState.Nominal,
+  hit: GameAnnunciatorState.Nominal,
+  missile: GameAnnunciatorState.Nominal,
 };
 
 /**
  * The pilot seat during a quantum jump in space with the shields off: no
- * altitude above the ground
+ * altitude, and decoupled
  */
 export const FLYING_VEHICLE: VehicleStatus = {
   name: "RSI Apollo Medivac",
   class_name: "RSI_Apollo_Medivac",
   manufacturer: "Roberts Space Industries",
+  type: GameVehicleType.Spaceship,
   speed: 975,
+  vertical_speed: -1.5,
+  heading: 271.25,
   hydrogen_fuel: 0.94,
-  boost_capacity: 0.5,
+  quantum_fuel: 0.62,
+  boost: { is_engaged: false, output: 0, reserves: 0.5, is_critical: false },
   g_load: 1.2,
+  g_load_peak: 3.75,
   altitude_above_ground: null,
+  altitude_above_sea_level: null,
+  atmospheric_density: 0,
   countermeasures: { decoys: 38, noise: 18 },
-  power: { main: true, thrusters: true, weapons: true, shields: false },
+  power: {
+    main: true,
+    thrusters: true,
+    weapons: true,
+    shields: false,
+    coolers: true,
+    life_support: true,
+    gravity_generators: true,
+    sensors: true,
+  },
   has_lights_on: false,
   is_landed: false,
-  landing_gear: GameLandingGear.Up,
-  doors: GameDoors.Closed,
-  master_mode: GameMasterMode.Nav,
+  landing_gear: GameDeploymentState.Retracted,
+  vtol: null,
+  transformation: null,
+  doors: {
+    open_state: GameDoorOpenState.Closed,
+    lock_state: GameDoorLockState.Unlocked,
+  },
+  annunciators: ANNUNCIATORS,
+  master_mode: { mode: GameMasterMode.Navigation, is_spooled: true },
   shields: { total: 0, faces: [0] },
   hull_health: 1,
-  flight_settings: {
-    is_coupled: false,
-    has_gravity_compensation: true,
-    has_g_safe: false,
-    has_sticky_throttle: false,
-    has_speed_limiter: true,
-    has_advanced_hud: false,
-    has_wind_compensation: true,
-    has_light_amplification: false,
-  },
+  flight_settings: { ...FLIGHT_SETTINGS, coupled: FLIGHT_SETTING_OFF },
   quantum_travel: {
     state: GameQuantumTravelState.Traveling,
     spool: 1,
@@ -338,43 +398,50 @@ export const FLYING_VEHICLE: VehicleStatus = {
   },
 };
 
-/** A turret seat in the hangar: the seat does not control the countermeasures */
+/**
+ * A turret seat in the hangar: the seat does not control the
+ * countermeasures, and the game gives no doors, no annunciators and no
+ * quantum drive
+ */
 export const TURRET_VEHICLE: VehicleStatus = {
   name: "RSI Apollo Medivac",
   class_name: "RSI_Apollo_Medivac",
   manufacturer: null,
+  type: GameVehicleType.Spaceship,
   speed: 0,
-  hydrogen_fuel: 0,
-  boost_capacity: 1,
+  vertical_speed: null,
+  heading: 0,
+  hydrogen_fuel: null,
+  quantum_fuel: null,
+  boost: { is_engaged: false, output: 0, reserves: 1, is_critical: false },
   g_load: 0,
+  g_load_peak: null,
   altitude_above_ground: 8.45,
+  altitude_above_sea_level: 2_140.5,
+  atmospheric_density: 1.2,
   countermeasures: null,
-  power: { main: true, thrusters: false, weapons: true, shields: true },
+  power: {
+    main: true,
+    thrusters: false,
+    weapons: true,
+    shields: true,
+    coolers: true,
+    life_support: true,
+    gravity_generators: false,
+    sensors: true,
+  },
   has_lights_on: true,
   is_landed: true,
-  landing_gear: GameLandingGear.Down,
-  doors: GameDoors.Open,
-  master_mode: GameMasterMode.Scm,
+  landing_gear: GameDeploymentState.Deployed,
+  vtol: null,
+  transformation: null,
+  doors: null,
+  annunciators: null,
+  master_mode: { mode: GameMasterMode.Scm, is_spooled: false },
   shields: { total: 1, faces: [1, 0.5] },
   hull_health: 0.875,
-  flight_settings: {
-    is_coupled: true,
-    has_gravity_compensation: true,
-    has_g_safe: true,
-    has_sticky_throttle: false,
-    has_speed_limiter: true,
-    has_advanced_hud: true,
-    has_wind_compensation: true,
-    has_light_amplification: false,
-  },
-  quantum_travel: {
-    state: GameQuantumTravelState.Idle,
-    spool: 0,
-    calibration: 0,
-    destination: null,
-    time_to_arrival_seconds: null,
-    distance_meters: null,
-  },
+  flight_settings: FLIGHT_SETTINGS,
+  quantum_travel: null,
 };
 
 export const WEAPONS_STATUS: WeaponsStatus = {
@@ -385,18 +452,23 @@ export const WEAPONS_STATUS: WeaponsStatus = {
     has_pip_single: false,
     has_pip_fade: false,
     has_precision_lines: false,
-    has_ui_scale: false,
+    has_magnified_ui: false,
+    has_fallback_convergence_distance: false,
   },
+  preset_index: 0,
+  preset_name: null,
   weapons: [
     {
       name: "KLWE_LaserRepeater_S4_100000000013",
       is_powered: true,
       is_ready: true,
+      is_in_preset: true,
     },
     {
       name: "KLWE_LaserRepeater_S4_100000000014",
       is_powered: true,
       is_ready: false,
+      is_in_preset: true,
     },
   ],
 };
@@ -406,14 +478,21 @@ export const TRACKED_CONTRACT: TrackedContract = {
   title: "Example Delivery Contract",
   giver: "Example Shipping Company",
   objective: "Go to Example Station",
+  objectives_completed: 0,
+  objectives_total: 1,
+  ends_at: null,
 };
 
-/** The pilot of a ship in space with a tracked contract */
+/** The pilot of a ship in space with a tracked contract, after the spawn */
 export const PLAYER_STATUS_VALUE: PlayerStatusValue = {
   vitals: PLAYER_VITALS,
   vehicle: FLYING_VEHICLE,
   weapons: WEAPONS_STATUS,
   tracked_contract: TRACKED_CONTRACT,
+  last_life_event: {
+    type: GameEventType.ActorSpawn,
+    occurred_at: "2026-12-18T19:00:00.000Z",
+  },
 };
 
 /** Above the limit of a 32-bit integer */
@@ -433,7 +512,7 @@ export const LOCATION_VALUE: LocationValue = {
 
 /** With the debug info. The universe time is above the 32-bit limit. */
 export const GAME_SESSION_VALUE: GameSessionValue = {
-  state: GameSessionState.Universe,
+  state: GameSessionState.InGame,
   game_mode: "SC_Default",
   debug: {
     frames_per_second: 50.25,
@@ -458,7 +537,7 @@ export interface GrpcFrameExpectedValues {
 /**
  * The shared test data of the gRPC frames of 5.0
  * (`remote-control-program-fixtures/grpc-frames/cases-5.0.json`): synthetic
- * frames with the values that mapping version 2 derives from them
+ * frames with the values that mapping version 3 derives from them
  */
 export const GRPC_FRAME_FIXTURES = JSON.parse(
   readFileSync(
@@ -521,7 +600,15 @@ export const QUANTUM_FRAME = findGrpcFrameFixture(
 );
 /** No tracked contract, and different values than `PILOT_FRAME` */
 export const CHANGED_SETTINGS_FRAME = findGrpcFrameFixture(
-  "Pilot seat with changed settings: lights on, decoupled, sticky throttle, light amplification, the landing gear moving, several shield faces, and all weapon settings on in the scanning mode",
+  "Pilot seat with changed settings: lights on, decoupled, cruise mode, light amplification, the landing gear retracting, several shield faces, and the weapon settings on in the scanning mode",
+);
+/** The downed event */
+export const DOWNED_FRAME = findGrpcFrameFixture(
+  "Downed on foot in Levski: the frame with the downed event",
+);
+/** The spawn event, without the balance and the location */
+export const SPAWN_FRAME = findGrpcFrameFixture(
+  "On foot after the spawn: the frame with the spawn event, and the game does not know the balance and the location yet",
 );
 /** Only the game session */
 export const MAIN_MENU_FRAME = findGrpcFrameFixture(

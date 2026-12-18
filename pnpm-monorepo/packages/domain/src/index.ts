@@ -367,6 +367,7 @@ export * from "./remoteControlProgram/connectionTokenAnswer.js";
 export * from "./remoteControlProgram/desktopCompanionLogin.js";
 export * from "./remoteControlProgram/feedDeliveryEvent.js";
 export * from "./remoteControlProgram/gameActions.js";
+export * from "./remoteControlProgram/gameTelemetryDefinitions.js";
 export * from "./remoteControlProgram/grantAccess.js";
 export * from "./remoteControlProgram/grpcFrameMappings.js";
 export * from "./remoteControlProgram/ipAddressMarker.js";

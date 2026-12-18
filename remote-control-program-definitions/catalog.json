@@ -11,7 +11,7 @@
     },
     {
       "id": "player_status",
-      "version": 2,
+      "version": 3,
       "kind": "state",
       "history_interval_milliseconds": 30000,
       "stale_after_milliseconds": 30000,
@@ -317,6 +317,16 @@
       "name": "foip_cyclechannel",
       "category": "player_input_optical_tracking",
       "holdable": false
+    },
+    {
+      "name": "foip_pushtotalk",
+      "category": "player_input_optical_tracking",
+      "holdable": true
+    },
+    {
+      "name": "foip_pushtotalk_proximity",
+      "category": "player_input_optical_tracking",
+      "holdable": true
     },
     {
       "name": "foip_viewownplayer",

@@ -1,8 +1,8 @@
 {
   "game_version": "5.0.202.10025",
-  "mapping_version": 2,
+  "mapping_version": 3,
   "capability_versions": {
-    "player_status": 2,
+    "player_status": 3,
     "wallet_balance": 1,
     "location": 1,
     "game_session": 1
@@ -34,23 +34,38 @@
             "heart_rate": 62.5,
             "gravity": 1.0003000497817993,
             "pressure": 1,
+            "intoxication_level": 0,
             "locomotion": 3,
             "crew_role": 1,
             "seat_name": "RSI_Apollo_SCItem_SeatDashboard_Pilot_100000000002",
             "outside_temperature": 21.5,
             "has_breathable_air": true,
+            "ambient_radiation_rate": 0,
             "player_name": "TestPilot",
-            "operator_mode": 3
+            "operator_mode": 3,
+            "crime_stat": 0
           },
           "vehicle": {
             "name": "RSI Apollo Medivac",
             "class_name": "RSI_Apollo_Medivac",
             "manufacturer": "Roberts Space Industries",
+            "type": 1,
             "speed": 2.499999993688107e-7,
+            "vertical_speed": 0.125,
+            "heading": 15.5,
             "hydrogen_fuel": 1,
-            "boost_capacity": 1,
+            "quantum_fuel": 1,
+            "boost": {
+              "is_engaged": false,
+              "output": 0,
+              "reserves": 1,
+              "is_critical": false
+            },
             "g_load": 0,
+            "g_load_peak": 1.25,
             "altitude_above_ground": 6.75,
+            "altitude_above_sea_level": null,
+            "atmospheric_density": 1.2000000476837158,
             "countermeasures": {
               "decoys": 46,
               "noise": 6
@@ -59,26 +74,97 @@
               "main": true,
               "thrusters": true,
               "weapons": true,
-              "shields": true
+              "shields": true,
+              "coolers": true,
+              "life_support": true,
+              "gravity_generators": false,
+              "sensors": true
             },
             "has_lights_on": false,
             "is_landed": true,
             "landing_gear": 3,
-            "doors": 2,
-            "master_mode": 2,
+            "vtol": null,
+            "transformation": null,
+            "doors": {
+              "open_state": 2,
+              "lock_state": 1
+            },
+            "annunciators": {
+              "power": 1,
+              "weapons": 4,
+              "thrusters": 1,
+              "shields": 4,
+              "coolers": 2,
+              "quantum_drive": 2,
+              "radar": 1,
+              "proximity": 1,
+              "hit": 1,
+              "missile": 1
+            },
+            "master_mode": {
+              "mode": 2,
+              "is_spooled": true
+            },
             "shields": {
               "total": 1,
               "faces": [1]
             },
             "hull_health": 1,
             "flight_settings": {
-              "is_coupled": false,
-              "has_gravity_compensation": true,
-              "has_g_safe": true,
-              "has_sticky_throttle": false,
-              "has_speed_limiter": true,
-              "has_advanced_hud": true,
-              "has_wind_compensation": true,
+              "coupled": {
+                "is_enabled": false,
+                "is_active": false
+              },
+              "esp": {
+                "is_enabled": true,
+                "is_active": true
+              },
+              "gravity_compensation": {
+                "is_enabled": true,
+                "is_active": true
+              },
+              "g_safe": {
+                "is_enabled": true,
+                "is_active": true
+              },
+              "cruise_control": {
+                "is_enabled": false,
+                "is_active": false
+              },
+              "speed_limiter": {
+                "is_enabled": true,
+                "is_active": true
+              },
+              "proximity_assist": {
+                "is_enabled": false,
+                "is_active": false
+              },
+              "landing_proximity_assist": {
+                "is_enabled": true,
+                "is_active": false
+              },
+              "stability_assist": {
+                "is_enabled": true,
+                "is_active": true
+              },
+              "ifcs_core": {
+                "is_enabled": true,
+                "is_active": true
+              },
+              "wind_compensation": {
+                "is_enabled": true,
+                "is_active": true
+              },
+              "command_behaviour": {
+                "is_enabled": true,
+                "is_active": true
+              },
+              "has_spacebrake_boost": true,
+              "has_g_safe_off_while_boosting": true,
+              "has_advanced_hud_scm": true,
+              "has_advanced_hud_nav": false,
+              "has_advanced_hud_labels": false,
+              "has_course_prediction": true,
               "has_light_amplification": false
             },
             "quantum_travel": {
@@ -98,32 +184,40 @@
               "has_pip_single": false,
               "has_pip_fade": false,
               "has_precision_lines": false,
-              "has_ui_scale": false
+              "has_magnified_ui": false,
+              "has_fallback_convergence_distance": false
             },
+            "preset_index": 0,
+            "preset_name": null,
             "weapons": [
               {
                 "name": "GATS_BallisticGatling_S3_100000000011",
                 "is_powered": true,
-                "is_ready": true
+                "is_ready": true,
+                "is_in_preset": true
               },
               {
                 "name": "GATS_BallisticGatling_S3_100000000012",
                 "is_powered": true,
-                "is_ready": true
+                "is_ready": true,
+                "is_in_preset": true
               },
               {
                 "name": "KLWE_LaserRepeater_S4_100000000013",
                 "is_powered": true,
-                "is_ready": true
+                "is_ready": true,
+                "is_in_preset": true
               },
               {
                 "name": "KLWE_LaserRepeater_S4_100000000014",
                 "is_powered": true,
-                "is_ready": true
+                "is_ready": true,
+                "is_in_preset": true
               }
             ]
           },
-          "tracked_contract": null
+          "tracked_contract": null,
+          "last_life_event": null
         },
         "wallet_balance": {
           "balance": 123456
@@ -164,7 +258,8 @@
           }
         }
       },
-      "tracked_contract_in_frame": "none"
+      "tracked_contract_in_frame": "none",
+      "life_event_in_frame": null
     },
     {
       "description": "On foot in Levski without the debug info, in the one frame with the details of the contract that the player tracked",
@@ -192,13 +287,16 @@
             "heart_rate": 64.25,
             "gravity": 1.0003000497817993,
             "pressure": 1,
+            "intoxication_level": 0,
             "locomotion": 1,
             "crew_role": 0,
             "seat_name": null,
             "outside_temperature": 21.5,
             "has_breathable_air": true,
+            "ambient_radiation_rate": 0,
             "player_name": "TestPilot",
-            "operator_mode": null
+            "operator_mode": null,
+            "crime_stat": 0
           },
           "vehicle": null,
           "weapons": null,
@@ -206,8 +304,12 @@
             "id": "6f1c2b8e-3d4a-4e5f-9a0b-1c2d3e4f5a6b",
             "title": "Example Delivery Contract",
             "giver": "Example Shipping Company",
-            "objective": "Go to Example Station"
-          }
+            "objective": "Go to Example Station",
+            "objectives_completed": 0,
+            "objectives_total": 1,
+            "ends_at": null
+          },
+          "last_life_event": null
         },
         "wallet_balance": {
           "balance": 123456
@@ -239,7 +341,8 @@
           "debug": null
         }
       },
-      "tracked_contract_in_frame": "details"
+      "tracked_contract_in_frame": "details",
+      "life_event_in_frame": null
     },
     {
       "description": "Seated in NAV mode during a quantum jump in space, with a tracked contract without its details",
@@ -267,23 +370,38 @@
             "heart_rate": 61.75,
             "gravity": 1.0003000497817993,
             "pressure": 1,
+            "intoxication_level": 0,
             "locomotion": 3,
             "crew_role": 1,
             "seat_name": "RSI_Apollo_SCItem_SeatDashboard_Pilot_100000000002",
             "outside_temperature": 21.5,
             "has_breathable_air": true,
+            "ambient_radiation_rate": 0,
             "player_name": "TestPilot",
-            "operator_mode": 8
+            "operator_mode": 8,
+            "crime_stat": 0
           },
           "vehicle": {
             "name": "RSI Apollo Medivac",
             "class_name": "RSI_Apollo_Medivac",
             "manufacturer": "Roberts Space Industries",
+            "type": 1,
             "speed": 180.75,
+            "vertical_speed": 0,
+            "heading": 15.5,
             "hydrogen_fuel": 0.9950000047683716,
-            "boost_capacity": 1,
+            "quantum_fuel": 1,
+            "boost": {
+              "is_engaged": false,
+              "output": 0,
+              "reserves": 1,
+              "is_critical": false
+            },
             "g_load": 0,
+            "g_load_peak": 1.25,
             "altitude_above_ground": null,
+            "altitude_above_sea_level": null,
+            "atmospheric_density": 7.550000009359792e-5,
             "countermeasures": {
               "decoys": 46,
               "noise": 6
@@ -292,26 +410,97 @@
               "main": true,
               "thrusters": true,
               "weapons": true,
-              "shields": false
+              "shields": false,
+              "coolers": true,
+              "life_support": true,
+              "gravity_generators": false,
+              "sensors": true
             },
             "has_lights_on": false,
             "is_landed": false,
             "landing_gear": 1,
-            "doors": 2,
-            "master_mode": 1,
+            "vtol": null,
+            "transformation": null,
+            "doors": {
+              "open_state": 2,
+              "lock_state": 1
+            },
+            "annunciators": {
+              "power": 1,
+              "weapons": 4,
+              "thrusters": 1,
+              "shields": 2,
+              "coolers": 2,
+              "quantum_drive": 1,
+              "radar": 1,
+              "proximity": 1,
+              "hit": 1,
+              "missile": 1
+            },
+            "master_mode": {
+              "mode": 1,
+              "is_spooled": true
+            },
             "shields": {
               "total": 0,
               "faces": [0]
             },
             "hull_health": 1,
             "flight_settings": {
-              "is_coupled": true,
-              "has_gravity_compensation": true,
-              "has_g_safe": false,
-              "has_sticky_throttle": false,
-              "has_speed_limiter": true,
-              "has_advanced_hud": false,
-              "has_wind_compensation": true,
+              "coupled": {
+                "is_enabled": true,
+                "is_active": true
+              },
+              "esp": {
+                "is_enabled": true,
+                "is_active": true
+              },
+              "gravity_compensation": {
+                "is_enabled": true,
+                "is_active": true
+              },
+              "g_safe": {
+                "is_enabled": false,
+                "is_active": false
+              },
+              "cruise_control": {
+                "is_enabled": false,
+                "is_active": false
+              },
+              "speed_limiter": {
+                "is_enabled": true,
+                "is_active": true
+              },
+              "proximity_assist": {
+                "is_enabled": false,
+                "is_active": false
+              },
+              "landing_proximity_assist": {
+                "is_enabled": true,
+                "is_active": false
+              },
+              "stability_assist": {
+                "is_enabled": true,
+                "is_active": true
+              },
+              "ifcs_core": {
+                "is_enabled": true,
+                "is_active": true
+              },
+              "wind_compensation": {
+                "is_enabled": true,
+                "is_active": true
+              },
+              "command_behaviour": {
+                "is_enabled": true,
+                "is_active": true
+              },
+              "has_spacebrake_boost": true,
+              "has_g_safe_off_while_boosting": true,
+              "has_advanced_hud_scm": false,
+              "has_advanced_hud_nav": false,
+              "has_advanced_hud_labels": false,
+              "has_course_prediction": true,
               "has_light_amplification": false
             },
             "quantum_travel": {
@@ -334,32 +523,40 @@
               "has_pip_single": false,
               "has_pip_fade": false,
               "has_precision_lines": false,
-              "has_ui_scale": false
+              "has_magnified_ui": false,
+              "has_fallback_convergence_distance": false
             },
+            "preset_index": 0,
+            "preset_name": null,
             "weapons": [
               {
                 "name": "GATS_BallisticGatling_S3_100000000011",
                 "is_powered": true,
-                "is_ready": true
+                "is_ready": true,
+                "is_in_preset": true
               },
               {
                 "name": "GATS_BallisticGatling_S3_100000000012",
                 "is_powered": true,
-                "is_ready": true
+                "is_ready": true,
+                "is_in_preset": true
               },
               {
                 "name": "KLWE_LaserRepeater_S4_100000000013",
                 "is_powered": true,
-                "is_ready": true
+                "is_ready": true,
+                "is_in_preset": true
               },
               {
                 "name": "KLWE_LaserRepeater_S4_100000000014",
                 "is_powered": true,
-                "is_ready": true
+                "is_ready": true,
+                "is_in_preset": true
               }
             ]
           },
-          "tracked_contract": null
+          "tracked_contract": null,
+          "last_life_event": null
         },
         "wallet_balance": {
           "balance": 123456
@@ -392,7 +589,8 @@
           }
         }
       },
-      "tracked_contract_in_frame": "without_details"
+      "tracked_contract_in_frame": "without_details",
+      "life_event_in_frame": null
     },
     {
       "description": "Flight in the armistice zone of the People's Alliance in NAV mode with the doors open",
@@ -420,23 +618,38 @@
             "heart_rate": 60.5,
             "gravity": 1.0003000497817993,
             "pressure": 1,
+            "intoxication_level": 0,
             "locomotion": 3,
             "crew_role": 1,
             "seat_name": "RSI_Apollo_SCItem_SeatDashboard_Pilot_100000000002",
             "outside_temperature": 21.5,
             "has_breathable_air": true,
+            "ambient_radiation_rate": 0,
             "player_name": "TestPilot",
-            "operator_mode": 8
+            "operator_mode": 8,
+            "crime_stat": 0
           },
           "vehicle": {
             "name": "RSI Apollo Medivac",
             "class_name": "RSI_Apollo_Medivac",
             "manufacturer": "Roberts Space Industries",
+            "type": 1,
             "speed": 112.5,
+            "vertical_speed": 0,
+            "heading": 15.5,
             "hydrogen_fuel": 0.9984999895095825,
-            "boost_capacity": 1,
+            "quantum_fuel": 1,
+            "boost": {
+              "is_engaged": false,
+              "output": 0,
+              "reserves": 1,
+              "is_critical": false
+            },
             "g_load": 2.5,
+            "g_load_peak": 1.25,
             "altitude_above_ground": null,
+            "altitude_above_sea_level": null,
+            "atmospheric_density": 7.550000009359792e-5,
             "countermeasures": {
               "decoys": 46,
               "noise": 6
@@ -445,26 +658,97 @@
               "main": true,
               "thrusters": true,
               "weapons": true,
-              "shields": false
+              "shields": false,
+              "coolers": true,
+              "life_support": true,
+              "gravity_generators": false,
+              "sensors": true
             },
             "has_lights_on": false,
             "is_landed": false,
             "landing_gear": 1,
-            "doors": 1,
-            "master_mode": 1,
+            "vtol": null,
+            "transformation": null,
+            "doors": {
+              "open_state": 1,
+              "lock_state": 1
+            },
+            "annunciators": {
+              "power": 1,
+              "weapons": 4,
+              "thrusters": 1,
+              "shields": 2,
+              "coolers": 2,
+              "quantum_drive": 1,
+              "radar": 1,
+              "proximity": 1,
+              "hit": 1,
+              "missile": 1
+            },
+            "master_mode": {
+              "mode": 1,
+              "is_spooled": true
+            },
             "shields": {
               "total": 0,
               "faces": [0]
             },
             "hull_health": 1,
             "flight_settings": {
-              "is_coupled": true,
-              "has_gravity_compensation": true,
-              "has_g_safe": true,
-              "has_sticky_throttle": false,
-              "has_speed_limiter": true,
-              "has_advanced_hud": false,
-              "has_wind_compensation": true,
+              "coupled": {
+                "is_enabled": true,
+                "is_active": true
+              },
+              "esp": {
+                "is_enabled": true,
+                "is_active": true
+              },
+              "gravity_compensation": {
+                "is_enabled": true,
+                "is_active": true
+              },
+              "g_safe": {
+                "is_enabled": true,
+                "is_active": true
+              },
+              "cruise_control": {
+                "is_enabled": false,
+                "is_active": false
+              },
+              "speed_limiter": {
+                "is_enabled": true,
+                "is_active": true
+              },
+              "proximity_assist": {
+                "is_enabled": false,
+                "is_active": false
+              },
+              "landing_proximity_assist": {
+                "is_enabled": true,
+                "is_active": false
+              },
+              "stability_assist": {
+                "is_enabled": true,
+                "is_active": true
+              },
+              "ifcs_core": {
+                "is_enabled": true,
+                "is_active": true
+              },
+              "wind_compensation": {
+                "is_enabled": true,
+                "is_active": true
+              },
+              "command_behaviour": {
+                "is_enabled": true,
+                "is_active": true
+              },
+              "has_spacebrake_boost": true,
+              "has_g_safe_off_while_boosting": true,
+              "has_advanced_hud_scm": false,
+              "has_advanced_hud_nav": false,
+              "has_advanced_hud_labels": false,
+              "has_course_prediction": true,
               "has_light_amplification": false
             },
             "quantum_travel": {
@@ -484,32 +768,40 @@
               "has_pip_single": false,
               "has_pip_fade": false,
               "has_precision_lines": false,
-              "has_ui_scale": false
+              "has_magnified_ui": false,
+              "has_fallback_convergence_distance": false
             },
+            "preset_index": 0,
+            "preset_name": null,
             "weapons": [
               {
                 "name": "GATS_BallisticGatling_S3_100000000011",
                 "is_powered": true,
-                "is_ready": true
+                "is_ready": true,
+                "is_in_preset": true
               },
               {
                 "name": "GATS_BallisticGatling_S3_100000000012",
                 "is_powered": true,
-                "is_ready": true
+                "is_ready": true,
+                "is_in_preset": true
               },
               {
                 "name": "KLWE_LaserRepeater_S4_100000000013",
                 "is_powered": true,
-                "is_ready": true
+                "is_ready": true,
+                "is_in_preset": true
               },
               {
                 "name": "KLWE_LaserRepeater_S4_100000000014",
                 "is_powered": true,
-                "is_ready": true
+                "is_ready": true,
+                "is_in_preset": true
               }
             ]
           },
-          "tracked_contract": null
+          "tracked_contract": null,
+          "last_life_event": null
         },
         "wallet_balance": {
           "balance": 123456
@@ -550,10 +842,11 @@
           }
         }
       },
-      "tracked_contract_in_frame": "without_details"
+      "tracked_contract_in_frame": "without_details",
+      "life_event_in_frame": null
     },
     {
-      "description": "Pilot seat with changed settings: lights on, decoupled, sticky throttle, light amplification, the landing gear moving, several shield faces, and all weapon settings on in the scanning mode",
+      "description": "Pilot seat with changed settings: lights on, decoupled, cruise mode, light amplification, the landing gear retracting, several shield faces, and the weapon settings on in the scanning mode",
       "frame": "CgsIoJkCELDH3aymNBqdAhKaAgoSUlNJIEFwb2xsbyBNZWRpdmFjEhJSU0lfQXBvbGxvX01lZGl2YWMaGFJvYmVydHMgU3BhY2UgSW5kdXN0cmllcyABKAEyBAgCEAE6FAgBEAQYASAEKAIwAjgBQAFIAVABQnwKAhAEEj4KABIECAEQARoAIgQIARABKgQIARABMAE6AEIASgIIAVIECAEQAVoECAEQAXgBggEAiAEBkgEECAEQAZgBARo2DQAASEEVAABAPx0AAIA/IgoNAACQPxUAAKA/KgUdAAAAPz0AAA5CRQAAAD5NmpmZP1UAAHhBShAIARABGAEgASgBOAFAAUgBUhcNAAAgPxIQAAAAPwAAgD4AAEA/AACAP10AAGA/YgQIAhABagIIASLIAQoOEAEYASABKAEwATgBQAEiKwolR0FUU19CYWxsaXN0aWNHYXRsaW5nX1MzXzEwMDAwMDAwMDAxMRABIAEiKwolR0FUU19CYWxsaXN0aWNHYXRsaW5nX1MzXzEwMDAwMDAwMDAxMhABIAEiKAoiS0xXRV9MYXNlclJlcGVhdGVyX1M0XzEwMDAwMDAwMDAxMxABIAEiKAoiS0xXRV9MYXNlclJlcGVhdGVyX1M0XzEwMDAwMDAwMDAxNBABIAEqAggBKgQIAhADMoYCCksKCg0AAMhCFQAAyEISCg0AAIA/FQAAgD8aCg0AAMVCFQAAyEIiCg0AgK5CFQAAyEIqCg0AABJCFQAAyEI9AACNQkXVCYA/TQAAgD8SrQEIAxABGjJSU0lfQXBvbGxvX1NDSXRlbV9TZWF0RGFzaGJvYXJkX1BpbG90XzEwMDAwMDAwMDAwMiDAxAcoBjJiChwKDk55eFNvbGFyU3lzdGVtEgpOeXggU3lzdGVtCg4KB055eFN0YXISA055eAoUCgpOeXhfTGV2c2tpEgZMZXZza2kSHAoOVW5jbGFpbWVkU3BhY2USClVuZ292ZXJuZWRKCVRlc3RQaWxvdBoHDQAArEEYAUoOCAMaClNDX0RlZmF1bHQ=",
       "expected": {
         "player_status": {
@@ -578,23 +871,38 @@
             "heart_rate": 70.5,
             "gravity": 1.0003000497817993,
             "pressure": 1,
+            "intoxication_level": 0,
             "locomotion": 3,
             "crew_role": 1,
             "seat_name": "RSI_Apollo_SCItem_SeatDashboard_Pilot_100000000002",
             "outside_temperature": 21.5,
             "has_breathable_air": true,
+            "ambient_radiation_rate": 0,
             "player_name": "TestPilot",
-            "operator_mode": 6
+            "operator_mode": 6,
+            "crime_stat": 0
           },
           "vehicle": {
             "name": "RSI Apollo Medivac",
             "class_name": "RSI_Apollo_Medivac",
             "manufacturer": "Roberts Space Industries",
+            "type": 1,
             "speed": 12.5,
+            "vertical_speed": 0.125,
+            "heading": 15.5,
             "hydrogen_fuel": 0.75,
-            "boost_capacity": 0.5,
+            "quantum_fuel": 1,
+            "boost": {
+              "is_engaged": false,
+              "output": 0,
+              "reserves": 0.5,
+              "is_critical": false
+            },
             "g_load": 1.125,
+            "g_load_peak": 1.25,
             "altitude_above_ground": 35.5,
+            "altitude_above_sea_level": null,
+            "atmospheric_density": 1.2000000476837158,
             "countermeasures": {
               "decoys": 0,
               "noise": 3
@@ -603,26 +911,97 @@
               "main": true,
               "thrusters": true,
               "weapons": true,
-              "shields": true
+              "shields": true,
+              "coolers": true,
+              "life_support": true,
+              "gravity_generators": false,
+              "sensors": true
             },
             "has_lights_on": true,
             "is_landed": false,
             "landing_gear": 4,
-            "doors": 2,
-            "master_mode": 2,
+            "vtol": null,
+            "transformation": null,
+            "doors": {
+              "open_state": 2,
+              "lock_state": 1
+            },
+            "annunciators": {
+              "power": 1,
+              "weapons": 4,
+              "thrusters": 1,
+              "shields": 4,
+              "coolers": 2,
+              "quantum_drive": 2,
+              "radar": 1,
+              "proximity": 1,
+              "hit": 1,
+              "missile": 1
+            },
+            "master_mode": {
+              "mode": 2,
+              "is_spooled": true
+            },
             "shields": {
               "total": 0.625,
               "faces": [0.5, 0.25, 0.75, 1]
             },
             "hull_health": 0.875,
             "flight_settings": {
-              "is_coupled": false,
-              "has_gravity_compensation": false,
-              "has_g_safe": true,
-              "has_sticky_throttle": true,
-              "has_speed_limiter": false,
-              "has_advanced_hud": false,
-              "has_wind_compensation": false,
+              "coupled": {
+                "is_enabled": false,
+                "is_active": false
+              },
+              "esp": {
+                "is_enabled": true,
+                "is_active": true
+              },
+              "gravity_compensation": {
+                "is_enabled": false,
+                "is_active": false
+              },
+              "g_safe": {
+                "is_enabled": true,
+                "is_active": true
+              },
+              "cruise_control": {
+                "is_enabled": true,
+                "is_active": true
+              },
+              "speed_limiter": {
+                "is_enabled": false,
+                "is_active": false
+              },
+              "proximity_assist": {
+                "is_enabled": false,
+                "is_active": false
+              },
+              "landing_proximity_assist": {
+                "is_enabled": true,
+                "is_active": false
+              },
+              "stability_assist": {
+                "is_enabled": true,
+                "is_active": true
+              },
+              "ifcs_core": {
+                "is_enabled": true,
+                "is_active": true
+              },
+              "wind_compensation": {
+                "is_enabled": false,
+                "is_active": false
+              },
+              "command_behaviour": {
+                "is_enabled": true,
+                "is_active": true
+              },
+              "has_spacebrake_boost": true,
+              "has_g_safe_off_while_boosting": true,
+              "has_advanced_hud_scm": false,
+              "has_advanced_hud_nav": false,
+              "has_advanced_hud_labels": false,
+              "has_course_prediction": true,
               "has_light_amplification": true
             },
             "quantum_travel": {
@@ -642,32 +1021,40 @@
               "has_pip_single": true,
               "has_pip_fade": true,
               "has_precision_lines": true,
-              "has_ui_scale": true
+              "has_magnified_ui": true,
+              "has_fallback_convergence_distance": false
             },
+            "preset_index": 0,
+            "preset_name": null,
             "weapons": [
               {
                 "name": "GATS_BallisticGatling_S3_100000000011",
                 "is_powered": true,
-                "is_ready": false
+                "is_ready": false,
+                "is_in_preset": true
               },
               {
                 "name": "GATS_BallisticGatling_S3_100000000012",
                 "is_powered": true,
-                "is_ready": false
+                "is_ready": false,
+                "is_in_preset": true
               },
               {
                 "name": "KLWE_LaserRepeater_S4_100000000013",
                 "is_powered": true,
-                "is_ready": false
+                "is_ready": false,
+                "is_in_preset": true
               },
               {
                 "name": "KLWE_LaserRepeater_S4_100000000014",
                 "is_powered": true,
-                "is_ready": false
+                "is_ready": false,
+                "is_in_preset": true
               }
             ]
           },
-          "tracked_contract": null
+          "tracked_contract": null,
+          "last_life_event": null
         },
         "wallet_balance": {
           "balance": 123456
@@ -699,7 +1086,8 @@
           "debug": null
         }
       },
-      "tracked_contract_in_frame": "none"
+      "tracked_contract_in_frame": "none",
+      "life_event_in_frame": null
     },
     {
       "description": "The main menu: only the game session",
@@ -720,7 +1108,8 @@
           }
         }
       },
-      "tracked_contract_in_frame": "none"
+      "tracked_contract_in_frame": "none",
+      "life_event_in_frame": null
     },
     {
       "description": "Loading into the universe: the game session without a game mode",
@@ -741,7 +1130,632 @@
           }
         }
       },
-      "tracked_contract_in_frame": "none"
+      "tracked_contract_in_frame": "none",
+      "life_event_in_frame": null
+    },
+    {
+      "description": "Seated as the pilot of a vehicle without shields and without hull health",
+      "frame": "CgoIsAkQgOSvrKY0GoICEv8BChJSU0kgQXBvbGxvIE1lZGl2YWMSElJTSV9BcG9sbG9fTWVkaXZhYxoYUm9iZXJ0cyBTcGFjZSBJbmR1c3RyaWVzIAEyBAgCEAE6FAgBEAQYASAEKAIwAjgBQAFIAVABQoABCgQIARADEkUKABIECAEQARoECAEQASIECAEQASoAMAE6BAgBEAFCAEoCCAFSBAgBEAFaBAgBEAFgAXgBggEECAEQAYgBAZIBBAgBEAEaMQ29N4Y0FQAAgD8dAACAPyIFFQAAoD8qBR0AAIA/PQAA2EBFAAAAPk2amZk/VQAAeEFKEAgBEAEYASABKAE4AUABSAFiBAgCEAFqAggCIsYBCgJAASItCiVHQVRTX0JhbGxpc3RpY0dhdGxpbmdfUzNfMTAwMDAwMDAwMDExEAEYASABIi0KJUdBVFNfQmFsbGlzdGljR2F0bGluZ19TM18xMDAwMDAwMDAwMTIQARgBIAEiKgoiS0xXRV9MYXNlclJlcGVhdGVyX1M0XzEwMDAwMDAwMDAxMxABGAEgASIqCiJLTFdFX0xhc2VyUmVwZWF0ZXJfUzRfMTAwMDAwMDAwMDE0EAEYASABKgQIARAuKgQIAhAGMoYCCksKCg0AAMhCFQAAyEISCg0AAIA/FQAAgD8aCg0AAMVCFQAAyEIiCg0AgK5CFQAAyEIqCg0AABJCFQAAyEI9AAB6QkXVCYA/TQAAgD8SrQEIAxABGjJSU0lfQXBvbGxvX1NDSXRlbV9TZWF0RGFzaGJvYXJkX1BpbG90XzEwMDAwMDAwMDAwMiDAxAcoAzJiChwKDk55eFNvbGFyU3lzdGVtEgpOeXggU3lzdGVtCg4KB055eFN0YXISA055eAoUCgpOeXhfTGV2c2tpEgZMZXZza2kSHAoOVW5jbGFpbWVkU3BhY2USClVuZ292ZXJuZWRKCVRlc3RQaWxvdBoHDQAArEEYAUpyCAMaClNDX0RlZmF1bHQqYg0AAElCFTMzn0EdSOFeQSU9Cr9ALa5HD0EyBwiQThDAuwE6DQ0AAMVCGODGWyDAqQdCDw0AAEhBFQAAl0IdAIC0QkiAgIilqaMHUhZwdHVfdXNlMWJfMTAwMDAwMDBfMDAx",
+      "expected": {
+        "player_status": {
+          "vitals": {
+            "health": {
+              "current": 100,
+              "maximum": 100
+            },
+            "oxygen": {
+              "current": 1,
+              "maximum": 1
+            },
+            "hunger": {
+              "current": 98.5,
+              "maximum": 100
+            },
+            "thirst": {
+              "current": 87.25,
+              "maximum": 100
+            },
+            "body_temperature": 36.5,
+            "heart_rate": 62.5,
+            "gravity": 1.0003000497817993,
+            "pressure": 1,
+            "intoxication_level": 0,
+            "locomotion": 3,
+            "crew_role": 1,
+            "seat_name": "RSI_Apollo_SCItem_SeatDashboard_Pilot_100000000002",
+            "outside_temperature": 21.5,
+            "has_breathable_air": true,
+            "ambient_radiation_rate": 0,
+            "player_name": "TestPilot",
+            "operator_mode": 3,
+            "crime_stat": 0
+          },
+          "vehicle": {
+            "name": "RSI Apollo Medivac",
+            "class_name": "RSI_Apollo_Medivac",
+            "manufacturer": "Roberts Space Industries",
+            "type": 1,
+            "speed": 2.499999993688107e-7,
+            "vertical_speed": 0.125,
+            "heading": 15.5,
+            "hydrogen_fuel": 1,
+            "quantum_fuel": 1,
+            "boost": {
+              "is_engaged": false,
+              "output": 0,
+              "reserves": 1,
+              "is_critical": false
+            },
+            "g_load": 0,
+            "g_load_peak": 1.25,
+            "altitude_above_ground": 6.75,
+            "altitude_above_sea_level": null,
+            "atmospheric_density": 1.2000000476837158,
+            "countermeasures": {
+              "decoys": 46,
+              "noise": 6
+            },
+            "power": {
+              "main": true,
+              "thrusters": true,
+              "weapons": true,
+              "shields": true,
+              "coolers": true,
+              "life_support": true,
+              "gravity_generators": false,
+              "sensors": true
+            },
+            "has_lights_on": false,
+            "is_landed": true,
+            "landing_gear": 3,
+            "vtol": null,
+            "transformation": null,
+            "doors": {
+              "open_state": 2,
+              "lock_state": 1
+            },
+            "annunciators": {
+              "power": 1,
+              "weapons": 4,
+              "thrusters": 1,
+              "shields": 4,
+              "coolers": 2,
+              "quantum_drive": 2,
+              "radar": 1,
+              "proximity": 1,
+              "hit": 1,
+              "missile": 1
+            },
+            "master_mode": {
+              "mode": 2,
+              "is_spooled": true
+            },
+            "shields": null,
+            "hull_health": null,
+            "flight_settings": {
+              "coupled": {
+                "is_enabled": false,
+                "is_active": false
+              },
+              "esp": {
+                "is_enabled": true,
+                "is_active": true
+              },
+              "gravity_compensation": {
+                "is_enabled": true,
+                "is_active": true
+              },
+              "g_safe": {
+                "is_enabled": true,
+                "is_active": true
+              },
+              "cruise_control": {
+                "is_enabled": false,
+                "is_active": false
+              },
+              "speed_limiter": {
+                "is_enabled": true,
+                "is_active": true
+              },
+              "proximity_assist": {
+                "is_enabled": false,
+                "is_active": false
+              },
+              "landing_proximity_assist": {
+                "is_enabled": true,
+                "is_active": false
+              },
+              "stability_assist": {
+                "is_enabled": true,
+                "is_active": true
+              },
+              "ifcs_core": {
+                "is_enabled": true,
+                "is_active": true
+              },
+              "wind_compensation": {
+                "is_enabled": true,
+                "is_active": true
+              },
+              "command_behaviour": {
+                "is_enabled": true,
+                "is_active": true
+              },
+              "has_spacebrake_boost": true,
+              "has_g_safe_off_while_boosting": true,
+              "has_advanced_hud_scm": true,
+              "has_advanced_hud_nav": false,
+              "has_advanced_hud_labels": false,
+              "has_course_prediction": true,
+              "has_light_amplification": false
+            },
+            "quantum_travel": {
+              "state": 2,
+              "spool": 0,
+              "calibration": 0,
+              "destination": null,
+              "time_to_arrival_seconds": null,
+              "distance_meters": null
+            }
+          },
+          "weapons": {
+            "settings": {
+              "is_gimbal_locked": true,
+              "has_staggered_fire": false,
+              "has_pip_lag": false,
+              "has_pip_single": false,
+              "has_pip_fade": false,
+              "has_precision_lines": false,
+              "has_magnified_ui": false,
+              "has_fallback_convergence_distance": false
+            },
+            "preset_index": 0,
+            "preset_name": null,
+            "weapons": [
+              {
+                "name": "GATS_BallisticGatling_S3_100000000011",
+                "is_powered": true,
+                "is_ready": true,
+                "is_in_preset": true
+              },
+              {
+                "name": "GATS_BallisticGatling_S3_100000000012",
+                "is_powered": true,
+                "is_ready": true,
+                "is_in_preset": true
+              },
+              {
+                "name": "KLWE_LaserRepeater_S4_100000000013",
+                "is_powered": true,
+                "is_ready": true,
+                "is_in_preset": true
+              },
+              {
+                "name": "KLWE_LaserRepeater_S4_100000000014",
+                "is_powered": true,
+                "is_ready": true,
+                "is_in_preset": true
+              }
+            ]
+          },
+          "tracked_contract": null,
+          "last_life_event": null
+        },
+        "wallet_balance": {
+          "balance": 123456
+        },
+        "location": {
+          "locations": [
+            {
+              "id": "NyxSolarSystem",
+              "name": "Nyx System"
+            },
+            {
+              "id": "NyxStar",
+              "name": "Nyx"
+            },
+            {
+              "id": "Nyx_Levski",
+              "name": "Levski"
+            }
+          ],
+          "jurisdiction": {
+            "id": "UnclaimedSpace",
+            "name": "Ungoverned"
+          },
+          "is_armistice_zone": false
+        },
+        "game_session": {
+          "state": 3,
+          "game_mode": "SC_Default",
+          "debug": {
+            "frames_per_second": 50.25,
+            "frame_time_milliseconds": 19.899999618530273,
+            "video_memory_used": 10000,
+            "video_memory_budget": 24000,
+            "ping_milliseconds": 98.5,
+            "server_frames_per_second": 12.5,
+            "universe_time": 32000000000000,
+            "shard": "ptu_use1b_10000000_001"
+          }
+        }
+      },
+      "tracked_contract_in_frame": "none",
+      "life_event_in_frame": null
+    },
+    {
+      "description": "Seated in NAV mode during a quantum jump in space, with a tracked contract in its revision 2 without its details",
+      "frame": "CgsI8I8CEODA2qymNBrIAhLFAgoSUlNJIEFwb2xsbyBNZWRpdmFjEhJSU0lfQXBvbGxvX01lZGl2YWMaGFJvYmVydHMgU3BhY2UgSW5kdXN0cmllcyABMgQIAhABOhQIARAEGAEgAigCMAE4AUABSAFQAUJ3CgIQARJDCgQIARABEgQIARABGgQIARABIgAqADABOgQIARABQgBKAggBUgQIARABWgQIARABeAGCAQQIARABiAEBkgEECAEQARosDQDANEMVUrh+Px0AAIA/IgUVAACgPyoFHQAAgD89//9/f03BVZ44VQAAeEFKDAgBEAEYASABKAE4AVIGEgQAAAAAXQAAgD9iBAgBEAFqSQgEFQAAgD8dAACAPyItChhSZXN0U3RvcF9OeXhfRXhhbXBsZV8wMDESEUV4YW1wbGUgUmVzdCBTdG9wLQDAj0MxAICAnP3eLEIixgEKAkABIi0KJUdBVFNfQmFsbGlzdGljR2F0bGluZ19TM18xMDAwMDAwMDAwMTEQARgBIAEiLQolR0FUU19CYWxsaXN0aWNHYXRsaW5nX1MzXzEwMDAwMDAwMDAxMhABGAEgASIqCiJLTFdFX0xhc2VyUmVwZWF0ZXJfUzRfMTAwMDAwMDAwMDEzEAEYASABIioKIktMV0VfTGFzZXJSZXBlYXRlcl9TNF8xMDAwMDAwMDAwMTQQARgBIAEqBAgBEC4qBAgCEAYy5AEKSwoKDQAAyEIVAADIQhIKDQAAgD8VAACAPxoKDQAAxUIVAADIQiIKDQCArkIVAADIQioKDQAAEkIVAADIQj0AAHdCRdUJgD9NAACAPxKLAQgDEAEaMlJTSV9BcG9sbG9fU0NJdGVtX1NlYXREYXNoYm9hcmRfUGlsb3RfMTAwMDAwMDAwMDAyIMDEBygIMjwKHAoOTnl4U29sYXJTeXN0ZW0SCk55eCBTeXN0ZW0SHAoOVW5jbGFpbWVkU3BhY2USClVuZ292ZXJuZWQ6AggCSglUZXN0UGlsb3QaBw0AAKxBGAFKcggDGgpTQ19EZWZhdWx0KmINAABeQhUAAJBBHZqZSUElzcysQC2amQFBMgcIhFIQwLsBOg0NAIDSQhjgxlsgwKkHQg8NAABYQRUAAJdCHQCAtEJIoMKmpamjB1IWcHR1X3VzZTFiXzEwMDAwMDAwXzAwMQ==",
+      "expected": {
+        "player_status": {
+          "vitals": {
+            "health": {
+              "current": 100,
+              "maximum": 100
+            },
+            "oxygen": {
+              "current": 1,
+              "maximum": 1
+            },
+            "hunger": {
+              "current": 98.5,
+              "maximum": 100
+            },
+            "thirst": {
+              "current": 87.25,
+              "maximum": 100
+            },
+            "body_temperature": 36.5,
+            "heart_rate": 61.75,
+            "gravity": 1.0003000497817993,
+            "pressure": 1,
+            "intoxication_level": 0,
+            "locomotion": 3,
+            "crew_role": 1,
+            "seat_name": "RSI_Apollo_SCItem_SeatDashboard_Pilot_100000000002",
+            "outside_temperature": 21.5,
+            "has_breathable_air": true,
+            "ambient_radiation_rate": 0,
+            "player_name": "TestPilot",
+            "operator_mode": 8,
+            "crime_stat": 0
+          },
+          "vehicle": {
+            "name": "RSI Apollo Medivac",
+            "class_name": "RSI_Apollo_Medivac",
+            "manufacturer": "Roberts Space Industries",
+            "type": 1,
+            "speed": 180.75,
+            "vertical_speed": 0,
+            "heading": 15.5,
+            "hydrogen_fuel": 0.9950000047683716,
+            "quantum_fuel": 1,
+            "boost": {
+              "is_engaged": false,
+              "output": 0,
+              "reserves": 1,
+              "is_critical": false
+            },
+            "g_load": 0,
+            "g_load_peak": 1.25,
+            "altitude_above_ground": null,
+            "altitude_above_sea_level": null,
+            "atmospheric_density": 7.550000009359792e-5,
+            "countermeasures": {
+              "decoys": 46,
+              "noise": 6
+            },
+            "power": {
+              "main": true,
+              "thrusters": true,
+              "weapons": true,
+              "shields": false,
+              "coolers": true,
+              "life_support": true,
+              "gravity_generators": false,
+              "sensors": true
+            },
+            "has_lights_on": false,
+            "is_landed": false,
+            "landing_gear": 1,
+            "vtol": null,
+            "transformation": null,
+            "doors": {
+              "open_state": 2,
+              "lock_state": 1
+            },
+            "annunciators": {
+              "power": 1,
+              "weapons": 4,
+              "thrusters": 1,
+              "shields": 2,
+              "coolers": 2,
+              "quantum_drive": 1,
+              "radar": 1,
+              "proximity": 1,
+              "hit": 1,
+              "missile": 1
+            },
+            "master_mode": {
+              "mode": 1,
+              "is_spooled": true
+            },
+            "shields": {
+              "total": 0,
+              "faces": [0]
+            },
+            "hull_health": 1,
+            "flight_settings": {
+              "coupled": {
+                "is_enabled": true,
+                "is_active": true
+              },
+              "esp": {
+                "is_enabled": true,
+                "is_active": true
+              },
+              "gravity_compensation": {
+                "is_enabled": true,
+                "is_active": true
+              },
+              "g_safe": {
+                "is_enabled": false,
+                "is_active": false
+              },
+              "cruise_control": {
+                "is_enabled": false,
+                "is_active": false
+              },
+              "speed_limiter": {
+                "is_enabled": true,
+                "is_active": true
+              },
+              "proximity_assist": {
+                "is_enabled": false,
+                "is_active": false
+              },
+              "landing_proximity_assist": {
+                "is_enabled": true,
+                "is_active": false
+              },
+              "stability_assist": {
+                "is_enabled": true,
+                "is_active": true
+              },
+              "ifcs_core": {
+                "is_enabled": true,
+                "is_active": true
+              },
+              "wind_compensation": {
+                "is_enabled": true,
+                "is_active": true
+              },
+              "command_behaviour": {
+                "is_enabled": true,
+                "is_active": true
+              },
+              "has_spacebrake_boost": true,
+              "has_g_safe_off_while_boosting": true,
+              "has_advanced_hud_scm": false,
+              "has_advanced_hud_nav": false,
+              "has_advanced_hud_labels": false,
+              "has_course_prediction": true,
+              "has_light_amplification": false
+            },
+            "quantum_travel": {
+              "state": 4,
+              "spool": 1,
+              "calibration": 1,
+              "destination": {
+                "id": "RestStop_Nyx_Example_001",
+                "name": "Example Rest Stop"
+              },
+              "time_to_arrival_seconds": 287.5,
+              "distance_meters": 62000123456.25
+            }
+          },
+          "weapons": {
+            "settings": {
+              "is_gimbal_locked": true,
+              "has_staggered_fire": false,
+              "has_pip_lag": false,
+              "has_pip_single": false,
+              "has_pip_fade": false,
+              "has_precision_lines": false,
+              "has_magnified_ui": false,
+              "has_fallback_convergence_distance": false
+            },
+            "preset_index": 0,
+            "preset_name": null,
+            "weapons": [
+              {
+                "name": "GATS_BallisticGatling_S3_100000000011",
+                "is_powered": true,
+                "is_ready": true,
+                "is_in_preset": true
+              },
+              {
+                "name": "GATS_BallisticGatling_S3_100000000012",
+                "is_powered": true,
+                "is_ready": true,
+                "is_in_preset": true
+              },
+              {
+                "name": "KLWE_LaserRepeater_S4_100000000013",
+                "is_powered": true,
+                "is_ready": true,
+                "is_in_preset": true
+              },
+              {
+                "name": "KLWE_LaserRepeater_S4_100000000014",
+                "is_powered": true,
+                "is_ready": true,
+                "is_in_preset": true
+              }
+            ]
+          },
+          "tracked_contract": null,
+          "last_life_event": null
+        },
+        "wallet_balance": {
+          "balance": 123456
+        },
+        "location": {
+          "locations": [
+            {
+              "id": "NyxSolarSystem",
+              "name": "Nyx System"
+            }
+          ],
+          "jurisdiction": {
+            "id": "UnclaimedSpace",
+            "name": "Ungoverned"
+          },
+          "is_armistice_zone": false
+        },
+        "game_session": {
+          "state": 3,
+          "game_mode": "SC_Default",
+          "debug": {
+            "frames_per_second": 55.5,
+            "frame_time_milliseconds": 18,
+            "video_memory_used": 10500,
+            "video_memory_budget": 24000,
+            "ping_milliseconds": 105.25,
+            "server_frames_per_second": 13.5,
+            "universe_time": 32000000500000,
+            "shard": "ptu_use1b_10000000_001"
+          }
+        }
+      },
+      "tracked_contract_in_frame": "without_details",
+      "life_event_in_frame": null
+    },
+    {
+      "description": "Downed on foot in Levski: the frame with the downed event",
+      "frame": "CgsImPIBEMCz1KymNCoECgIIBjLNAQpLCgoNAABIQRUAAMhCEgoNAACAPxUAAIA/GgoNAADFQhUAAMhCIgoNAICuQhUAAMhCKgoNAAASQhUAAMhCPQCAgEJF1QmAP00AAIA/EnUIASDAxAcyYgocCg5OeXhTb2xhclN5c3RlbRIKTnl4IFN5c3RlbQoOCgdOeXhTdGFyEgNOeXgKFAoKTnl4X0xldnNraRIGTGV2c2tpEhwKDlVuY2xhaW1lZFNwYWNlEgpVbmdvdmVybmVkSglUZXN0UGlsb3QaBw0AAKxBGAFKDggDGgpTQ19EZWZhdWx0",
+      "expected": {
+        "player_status": {
+          "vitals": {
+            "health": {
+              "current": 12.5,
+              "maximum": 100
+            },
+            "oxygen": {
+              "current": 1,
+              "maximum": 1
+            },
+            "hunger": {
+              "current": 98.5,
+              "maximum": 100
+            },
+            "thirst": {
+              "current": 87.25,
+              "maximum": 100
+            },
+            "body_temperature": 36.5,
+            "heart_rate": 64.25,
+            "gravity": 1.0003000497817993,
+            "pressure": 1,
+            "intoxication_level": 0,
+            "locomotion": 1,
+            "crew_role": 0,
+            "seat_name": null,
+            "outside_temperature": 21.5,
+            "has_breathable_air": true,
+            "ambient_radiation_rate": 0,
+            "player_name": "TestPilot",
+            "operator_mode": null,
+            "crime_stat": 0
+          },
+          "vehicle": null,
+          "weapons": null,
+          "tracked_contract": null,
+          "last_life_event": null
+        },
+        "wallet_balance": {
+          "balance": 123456
+        },
+        "location": {
+          "locations": [
+            {
+              "id": "NyxSolarSystem",
+              "name": "Nyx System"
+            },
+            {
+              "id": "NyxStar",
+              "name": "Nyx"
+            },
+            {
+              "id": "Nyx_Levski",
+              "name": "Levski"
+            }
+          ],
+          "jurisdiction": {
+            "id": "UnclaimedSpace",
+            "name": "Ungoverned"
+          },
+          "is_armistice_zone": false
+        },
+        "game_session": {
+          "state": 3,
+          "game_mode": "SC_Default",
+          "debug": null
+        }
+      },
+      "tracked_contract_in_frame": "none",
+      "life_event_in_frame": 6
+    },
+    {
+      "description": "On foot after the spawn: the frame with the spawn event, and the game does not know the balance and the location yet",
+      "frame": "CgsImPIBEMCz1KymNCoECgIIATJnCksKCg0AAMhCFQAAyEISCg0AAIA/FQAAgD8aCg0AAMVCFQAAyEIiCg0AgK5CFQAAyEIqCg0AABJCFQAAyEI9AICAQkXVCYA/TQAAgD8SDwgBMgBKCVRlc3RQaWxvdBoHDQAArEEYAUoOCAMaClNDX0RlZmF1bHQ=",
+      "expected": {
+        "player_status": {
+          "vitals": {
+            "health": {
+              "current": 100,
+              "maximum": 100
+            },
+            "oxygen": {
+              "current": 1,
+              "maximum": 1
+            },
+            "hunger": {
+              "current": 98.5,
+              "maximum": 100
+            },
+            "thirst": {
+              "current": 87.25,
+              "maximum": 100
+            },
+            "body_temperature": 36.5,
+            "heart_rate": 64.25,
+            "gravity": 1.0003000497817993,
+            "pressure": 1,
+            "intoxication_level": 0,
+            "locomotion": 1,
+            "crew_role": 0,
+            "seat_name": null,
+            "outside_temperature": 21.5,
+            "has_breathable_air": true,
+            "ambient_radiation_rate": 0,
+            "player_name": "TestPilot",
+            "operator_mode": null,
+            "crime_stat": 0
+          },
+          "vehicle": null,
+          "weapons": null,
+          "tracked_contract": null,
+          "last_life_event": null
+        },
+        "game_session": {
+          "state": 3,
+          "game_mode": "SC_Default",
+          "debug": null
+        }
+      },
+      "tracked_contract_in_frame": "none",
+      "life_event_in_frame": 1
     }
   ]
 }

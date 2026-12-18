@@ -32,7 +32,7 @@ import {
   type DerivedStateValue,
   type PublishedStateValues,
 } from "./publishStateValues.js";
-import { StateUploadMemory } from "./stateUploadMemory.js";
+import { loadLastLifeEvent, StateUploadMemory } from "./stateUploadMemory.js";
 
 export const publishGrpcFramesInputSchema = z.object({
   /** The runtime of the connection (`RuntimeConnection.runtimeId`) */
@@ -201,6 +201,44 @@ const applyTrackedContract = (
 };
 
 /**
+ * The game sends each life event only in the one frame where it happened
+ * (decision 70). The memory keeps the last life event of the runtime (see
+ * `loadLastLifeEvent()`), and `player_status` of each frame gets it. Each
+ * frame of a batch changes the memory in the order of the frames.
+ *
+ * A frame without the player (the main menu, or a game that loads) clears
+ * it: the game gives no spawn event when the player joins a server, thus a
+ * player who left the game while dead would stay dead in the next session.
+ */
+const applyLifeEvent = (
+  memory: StateUploadMemory,
+  { ownerId, runtimeId }: RuntimeOwner,
+  values: readonly StateValue[],
+  {
+    lifeEvent,
+    hasPlayer,
+  }: { readonly lifeEvent: number | null; readonly hasPlayer: boolean },
+  observedAt: Date,
+): StateValue[] => {
+  if (lifeEvent !== null)
+    memory.setLastLifeEvent(ownerId, runtimeId, {
+      type: lifeEvent,
+      occurred_at: observedAt.toISOString(),
+    });
+  else if (!hasPlayer) memory.setLastLifeEvent(ownerId, runtimeId, null);
+  const lastLifeEvent = memory.getLastLifeEvent(ownerId, runtimeId) ?? null;
+
+  return values.map((stateValue) =>
+    stateValue.capability_id === CapabilityId.PlayerStatus
+      ? {
+          ...stateValue,
+          value: { ...stateValue.value, last_life_event: lastLifeEvent },
+        }
+      : stateValue,
+  );
+};
+
+/**
  * The newest value of each capability in the frames (in the order of their
  * arrival), the frames that did not decode and the refused fields
  */
@@ -222,11 +260,17 @@ const deriveNewestValues = (
     }
 
     refusedFields.push(...result.refusedFields);
-    const values = applyTrackedContract(
+    const values = applyLifeEvent(
       memory,
       owner,
-      result.values,
-      result.trackedContract,
+      applyTrackedContract(
+        memory,
+        owner,
+        result.values,
+        result.trackedContract,
+      ),
+      result,
+      frame.observedAt,
     );
     for (const stateValue of values)
       newestValues.set(stateValue.capability_id, {
@@ -280,7 +324,8 @@ const toUniqueRefusedFields = (refusedFields: readonly RefusedStateField[]) =>
  * refused fields of a batch, without the frames and without values. The
  * memory of the relay service (`context.stateUploadMemory`) gives the
  * details of the tracked contract to the frames without them (see
- * `applyTrackedContract()`).
+ * `applyTrackedContract()`), and the last life event to `player_status` of
+ * each frame (see `applyLifeEvent()`).
  *
  * The use case also stores the newest frame of the batch as a raw frame, also
  * when the batch gives no values. The raw frame commits together with the
@@ -326,6 +371,7 @@ export const publishGrpcFrames = (
     }));
     const mapping = findGrpcFrameMapping(content.game_version);
     const memory = context.stateUploadMemory ?? new StateUploadMemory();
+    if (mapping) await loadLastLifeEvent(context, memory, owner, now);
     const { values, notDecodedReasons, refusedFields } = mapping
       ? deriveNewestValues(mapping, frames, memory, owner)
       : { values: [], notDecodedReasons: [], refusedFields: [] };

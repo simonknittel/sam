@@ -32,9 +32,9 @@ import {
 } from "./stateHistoryQueries.js";
 
 /**
- * The upper limit of one page. A row of `player_status` version 2 has
- * approximately 80 columns and the list of the weapons, thus 1,000 rows give
- * a response of approximately 2 to 3 MB. The rows of the other states are
+ * The upper limit of one page. A row of `player_status` version 3 has
+ * approximately 130 columns, the flight settings and the list of the
+ * weapons, thus 1,000 rows give a response of approximately 4 to 5 MB. The rows of the other states are
  * smaller. A session of 4 hours gives approximately 480 rows for each
  * capability and owner.
  */

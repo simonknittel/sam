@@ -341,6 +341,7 @@ test("compares all value columns of each state capability", async () => {
     vehicle: null,
     weapons: null,
     tracked_contract: null,
+    last_life_event: null,
   };
   const inTurret = { ...PLAYER_STATUS_VALUE, vehicle: TURRET_VEHICLE };
   const withOneWeapon = {
@@ -392,7 +393,7 @@ test("compares all value columns of each state capability", async () => {
       GAME_SESSION_VALUE,
       GAME_SESSION_VALUE,
       { ...GAME_SESSION_VALUE, debug: null },
-      { state: GameSessionState.MainMenu, game_mode: null, debug: null },
+      { state: GameSessionState.FrontEnd, game_mode: null, debug: null },
     ].map((value) => ({
       capability_id: CapabilityId.GameSession,
       capability_version: GAME_SESSION_CAPABILITY.version,
@@ -413,7 +414,12 @@ test("compares all value columns of each state capability", async () => {
         weaponsWeapons: WEAPONS_STATUS.weapons,
         trackedContractId: TRACKED_CONTRACT.id,
       },
-      { vitalsHeartRate: 72, vehicleSpeed: 0, vehicleShieldsFaces: [1, 0.5] },
+      {
+        vitalsHeartRate: 72,
+        vehicleSpeed: 0,
+        vehicleShieldsFaces: [1, 0.5],
+        vehicleFlightSettings: TURRET_VEHICLE.flight_settings,
+      },
       { vitalsHeartRate: 73, vehicleSpeed: 0 },
       { weaponsWeapons: WEAPONS_STATUS.weapons.slice(0, 1) },
       { trackedContractId: null, trackedContractTitle: null },
@@ -434,11 +440,11 @@ test("compares all value columns of each state capability", async () => {
   ).resolves.toMatchObject({
     rows: [
       {
-        state: GameSessionState.Universe,
+        state: GameSessionState.InGame,
         debugUniverseTime: 32_000_000_000_000n,
       },
-      { state: GameSessionState.Universe, debugUniverseTime: null },
-      { state: GameSessionState.MainMenu, gameMode: null },
+      { state: GameSessionState.InGame, debugUniverseTime: null },
+      { state: GameSessionState.FrontEnd, gameMode: null },
     ],
   });
   await expect(

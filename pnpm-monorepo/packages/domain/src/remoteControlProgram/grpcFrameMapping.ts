@@ -1,5 +1,6 @@
 import type * as z from "zod";
 import type { StateCapabilityId } from "./catalog.js";
+import type { ProtobufMessageDefinition } from "./protobufWireFormat.js";
 import type { StateValue } from "./stateValues.js";
 
 /**
@@ -19,15 +20,18 @@ export interface RefusedStateField {
 
 /**
  * What a frame tells about the tracked contract of `player_status`. The game
- * sends the details of a tracked contract in one frame only: the next frames
- * tell only that the player tracks a contract. Thus the relay keeps the last
- * details of each runtime, and fills them into the values of the next frames
- * (see `publishGrpcFrames()` of the application package).
+ * sends the details of a tracked contract once for each revision of the
+ * contract: the next frames tell only that the player tracks a contract, and
+ * its revision. Thus the relay keeps the last details of each runtime, and
+ * fills them into the values of the next frames (see `publishGrpcFrames()`
+ * of the application package). The details of an older revision stay until
+ * the details of the new revision arrive, like in the SDK of the game.
  */
 export enum TrackedContractInFrame {
   /**
-   * The player tracks no contract, or the frame has no part of the player
-   * (for example in the main menu): the relay forgets the details
+   * The player tracks no contract (no tracked contract, or the revision 0),
+   * or the frame has no part of the player (for example in the main menu):
+   * the relay forgets the details
    */
   None = "none",
   /**
@@ -52,20 +56,19 @@ export interface DerivedStateValues {
   /** The fields of the parts that the mapping removed (see `checkStatePart`) */
   readonly refusedFields: readonly RefusedStateField[];
   readonly trackedContract: TrackedContractInFrame;
-}
-
-/**
- * The place of a field of the field map in the value of a state, for example
- * `vehicle.name` of `player_status` for `3.2.1`
- */
-export interface GrpcFrameFieldLabel {
-  readonly capabilityId: StateCapabilityId;
   /**
-   * The JSON path in the value, as the Game Telemetry Inspector shows it.
-   * `[]` stands for the index of a repeated field, for example
-   * `weapons.weapons[].name`.
+   * The last life event of the frame (a value of `LIFE_EVENT_TYPES`), or
+   * null. The game sends each event in one frame only, thus the relay keeps
+   * the last one of each runtime, and fills it into `last_life_event` of
+   * `player_status` (see `publishGrpcFrames()` of the application package).
+   * The mapping always gives null in `last_life_event`.
    */
-  readonly path: string;
+  readonly lifeEvent: number | null;
+  /**
+   * The frame has the part of the player. False in the main menu and while
+   * the game loads: the relay forgets the last life event.
+   */
+  readonly hasPlayer: boolean;
 }
 
 export interface GrpcFrameMapping {
@@ -75,16 +78,11 @@ export interface GrpcFrameMapping {
    */
   readonly version: number;
   /**
-   * The paths of the field map whose bytes are packed floats, for example
-   * `3.2.10.2`. A reader without definitions cannot tell them from a text or
-   * a message (see `readRawFrameFields()`).
+   * The definition of the frames of the game version, with the official
+   * names of the fields. The raw frames use it for the names and the types
+   * of the fields (see `readRawFrameFields()`).
    */
-  readonly packedFloatPaths: readonly string[];
-  /**
-   * The fields of the field map (paths without the indexes, for example
-   * `4.4.1`) that a state contains. The other fields have no known place.
-   */
-  readonly fieldLabels: Readonly<Record<string, GrpcFrameFieldLabel>>;
+  readonly frameDefinition: ProtobufMessageDefinition;
   /**
    * The values of the states of one frame. Throws an error when the frame
    * does not decode. The message of the error contains no value of the frame.

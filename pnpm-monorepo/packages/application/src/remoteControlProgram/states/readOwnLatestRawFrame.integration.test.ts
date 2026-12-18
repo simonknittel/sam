@@ -1,9 +1,5 @@
 import { prisma } from "@sam-monorepo/database";
-import {
-  CapabilityId,
-  GRPC_CONNECTOR,
-  RawFrameFieldKind,
-} from "@sam-monorepo/domain";
+import { GRPC_CONNECTOR, RawFrameFieldKind } from "@sam-monorepo/domain";
 import { beforeEach, expect, test } from "vitest";
 import {
   createTestActor,
@@ -99,37 +95,29 @@ test("gives the newest own raw frame of all runtimes with its fields and the pac
     expect.arrayContaining([
       {
         path: "3.2.1",
+        name: "vehicle.state.name",
         kind: RawFrameFieldKind.Text,
         value: "RSI Apollo Medivac",
-        label: {
-          capabilityId: CapabilityId.PlayerStatus,
-          path: "vehicle.name",
-        },
       },
       {
         path: "3.2.10.2",
+        name: "vehicle.state.shields.faces",
         kind: RawFrameFieldKind.PackedFloats,
         value:
-          CHANGED_SETTINGS_FRAME.expected.player_status!.vehicle!.shields.faces,
-        label: {
-          capabilityId: CapabilityId.PlayerStatus,
-          path: "vehicle.shields.faces",
-        },
+          CHANGED_SETTINGS_FRAME.expected.player_status!.vehicle!.shields!
+            .faces,
       },
       {
         path: "6.2.4",
+        name: "actor.state.uec_balance",
         kind: RawFrameFieldKind.Varint,
         value: "123456",
-        label: { capabilityId: CapabilityId.WalletBalance, path: "balance" },
       },
       {
         path: "4.4[0].1",
+        name: "weapons.weapons[0].name",
         kind: RawFrameFieldKind.Text,
         value: "GATS_BallisticGatling_S3_100000000011",
-        label: {
-          capabilityId: CapabilityId.PlayerStatus,
-          path: "weapons.weapons[0].name",
-        },
       },
     ]),
   );
@@ -149,12 +137,12 @@ test("gives the fields without a mapping, and the reason of a frame that does no
   );
   const { frame } = await readAs(owner);
   expect(frame).toMatchObject({ mappingVersion: null, decodeError: null });
-  // Without a mapping, no field has a label
+  // Without a mapping, no field has a name
   expect(frame?.fields).toContainEqual({
     path: "3.2.10.2",
+    name: null,
     kind: RawFrameFieldKind.Bytes,
     value: "AACAPw==",
-    label: null,
   });
 
   await createRawFrameRow(

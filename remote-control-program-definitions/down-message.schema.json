@@ -347,6 +347,8 @@
                 "emote_wave",
                 "emote_whistle",
                 "foip_cyclechannel",
+                "foip_pushtotalk",
+                "foip_pushtotalk_proximity",
                 "foip_viewownplayer",
                 "headtrack_enabled",
                 "headtrack_recenter_device",

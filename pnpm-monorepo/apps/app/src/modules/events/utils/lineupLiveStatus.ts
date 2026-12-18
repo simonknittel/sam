@@ -2,17 +2,23 @@ import {
   CurrentStateStatus,
   type CurrentStateView,
 } from "@/modules/remote-control-program/consumer/currentStates";
-import type {
-  CapabilityId,
-  PlayerVitals,
-  StatValue,
-  VehicleStatus,
+import {
+  GameEventType,
+  type CapabilityId,
+  type LifeEvent,
+  type PlayerVitals,
+  type StatValue,
+  type VehicleStatus,
 } from "@sam-monorepo/domain";
 
 /**
  * The derivations of the lineup status (see "Lineup status" of
  * `docs/architecture/remote-control-program/README.md`). The connector uploads raw
- * values (principle 15), thus the limits stay in the app.
+ * values (principle 15), thus the limits stay in the app. The limits of the
+ * health, the oxygen, the body temperature, the fuel, the outside
+ * temperature and the radiation are the limits of the official display of
+ * the game (`fields.toml` of the SDK `cig-oss/starcitizen-sdk`, tag
+ * `sc-5.0.4`). The SDK has no limits for the other values.
  */
 
 /**
@@ -34,29 +40,68 @@ export enum LiveStatusSeverity {
 const SEVERITY_ORDER = Object.values(LiveStatusSeverity);
 
 /**
- * The full health of the player: the maximum at full health in the
- * recordings of LIVE 4.10.3. An injury reduces the maximum, thus the
- * severity compares the current health with this value and not with the
- * maximum (50 of 50 is not good).
+ * The limits of a value for the severities. A level without a limit is
+ * absent. The limits are inclusive: a value at the limit has the severity.
  */
-const FULL_HEALTH = 100;
+interface SeverityLimits {
+  readonly low?: number;
+  readonly medium?: number;
+  readonly high?: number;
+}
 
-/** Below this ratio of the full health, the health is orange */
-const CRITICAL_HEALTH_RATIO = 0.3;
+/** For a value that is bad when it is low, for example the health */
+const getLowValueSeverity = (
+  value: number,
+  { low, medium, high }: SeverityLimits,
+) => {
+  if (high !== undefined && value <= high) return LiveStatusSeverity.High;
+  if (medium !== undefined && value <= medium) return LiveStatusSeverity.Medium;
+  if (low !== undefined && value <= low) return LiveStatusSeverity.Low;
+  return LiveStatusSeverity.None;
+};
 
-/** Below this ratio of the full health, the health is yellow */
-const IMPAIRED_HEALTH_RATIO = 0.7;
+/** For a value that is bad when it is high, for example the body temperature */
+const getHighValueSeverity = (
+  value: number,
+  { low, medium, high }: SeverityLimits,
+) => {
+  if (high !== undefined && value >= high) return LiveStatusSeverity.High;
+  if (medium !== undefined && value >= medium) return LiveStatusSeverity.Medium;
+  if (low !== undefined && value >= low) return LiveStatusSeverity.Low;
+  return LiveStatusSeverity.None;
+};
 
-/** Below this ratio of the maximum oxygen, the oxygen is yellow */
-const IMPAIRED_OXYGEN_RATIO = 0.3;
+/**
+ * The official limits of the health and of the oxygen in percent. The
+ * maximum of the health falls with an injury, thus the limits compare the
+ * current health and not the ratio (50 of 50 is not good).
+ */
+const VITALS_LIMITS: SeverityLimits = { low: 50, medium: 25, high: 10 };
 
-/** Outside of this range in °C, the body temperature is yellow */
-const MINIMUM_NORMAL_BODY_TEMPERATURE = 35;
-const MAXIMUM_NORMAL_BODY_TEMPERATURE = 39;
+/** The official limits of the body temperature in °C */
+const LOW_BODY_TEMPERATURE_LIMITS: SeverityLimits = {
+  low: 35.5,
+  medium: 35,
+  high: 34,
+};
+const HIGH_BODY_TEMPERATURE_LIMITS: SeverityLimits = {
+  low: 38,
+  medium: 39,
+  high: 40,
+};
+
+/** The official limits of the outside temperature in °C */
+const LOW_OUTSIDE_TEMPERATURE_LIMITS: SeverityLimits = { low: -20 };
+const HIGH_OUTSIDE_TEMPERATURE_LIMITS: SeverityLimits = { low: 40 };
+
+/** The official limits of the radiation dose rate */
+const RADIATION_LIMITS: SeverityLimits = { low: 0.3, medium: 0.7, high: 1.5 };
+
+/** The official limits of the hydrogen and of the quantum fuel in percent */
+const FUEL_LIMITS: SeverityLimits = { low: 50, medium: 20 };
 
 /** In beats each minute: from this pulse yellow, and from the second red */
-const ELEVATED_HEART_RATE = 90;
-const DANGEROUS_HEART_RATE = 170;
+const HEART_RATE_LIMITS: SeverityLimits = { low: 90, high: 170 };
 
 /**
  * The limits of the hunger and of the thirst (100 is full) in the popover:
@@ -71,26 +116,24 @@ const EMPTY_SUPPLY = 10;
 const LOW_COUNTERMEASURE_COUNT = 3;
 
 /**
- * The popover shows the pulse with no decimal and a value with a maximum
- * with one decimal. The limits compare the shown value, thus a pulse of 89.6
- * ("90") is yellow.
+ * The decimals of the values in the popover. The limits compare the shown
+ * value, thus a pulse of 89.6 ("90") is yellow.
  */
 export const HEART_RATE_DECIMALS = 0;
 export const STAT_DECIMALS = 1;
+export const TEMPERATURE_DECIMALS = 1;
+export const RADIATION_DECIMALS = 3;
+
+/** A percent in the popover has no decimals */
+const PERCENT_DECIMALS = 0;
 
 const round = (value: number, decimals: number) => {
   const factor = 10 ** decimals;
   return Math.round(value * factor) / factor;
 };
 
-/** Null when the maximum is 0, because then the ratio has no meaning */
-const getRatio = ({ current, maximum }: StatValue) =>
-  maximum > 0 ? current / maximum : null;
-
-const isBelowRatio = (stat: StatValue, limit: number) => {
-  const ratio = getRatio(stat);
-  return ratio !== null && ratio < limit;
-};
+/** The shown percent of a ratio from 0 to 1 */
+const getShownPercent = (ratio: number) => round(ratio * 100, PERCENT_DECIMALS);
 
 /** For a value with one limit */
 const getLimitSeverity = (isOutsideOfLimit: boolean) =>
@@ -105,26 +148,52 @@ const getWorstSeverity = (severities: readonly LiveStatusSeverity[]) =>
     LiveStatusSeverity.None,
   );
 
+/** The current health from 0 to 100 (see `VITALS_LIMITS`) */
+const getHealthSeverity = ({ current }: StatValue) =>
+  getLowValueSeverity(round(current, STAT_DECIMALS), VITALS_LIMITS);
+
 /**
- * The same severity in the popover and on the person icon. A health of 0
- * (dead) is the only value that gives the severity High to the person icon.
- * The game interface gives no "downed" yet, thus a health of 0 includes it.
+ * The blood oxygen has the maximum 1. Null without a maximum: proto3 omits a
+ * missing value, which then has the maximum 0.
  */
-const getHealthSeverity = ({ current }: StatValue) => {
-  if (current <= 0) return LiveStatusSeverity.High;
-  if (current < CRITICAL_HEALTH_RATIO * FULL_HEALTH)
-    return LiveStatusSeverity.Medium;
-  if (current < IMPAIRED_HEALTH_RATIO * FULL_HEALTH)
-    return LiveStatusSeverity.Low;
-  return LiveStatusSeverity.None;
+const getOxygenSeverity = ({ current, maximum }: StatValue) =>
+  maximum > 0
+    ? getLowValueSeverity(getShownPercent(current / maximum), VITALS_LIMITS)
+    : LiveStatusSeverity.None;
+
+const getBodyTemperatureSeverity = (bodyTemperature: number) => {
+  const shownTemperature = round(bodyTemperature, TEMPERATURE_DECIMALS);
+  return getWorstSeverity([
+    getLowValueSeverity(shownTemperature, LOW_BODY_TEMPERATURE_LIMITS),
+    getHighValueSeverity(shownTemperature, HIGH_BODY_TEMPERATURE_LIMITS),
+  ]);
 };
 
-const getHeartRateSeverity = (heartRate: number) => {
-  const shownHeartRate = round(heartRate, HEART_RATE_DECIMALS);
-  if (shownHeartRate >= DANGEROUS_HEART_RATE) return LiveStatusSeverity.High;
-  if (shownHeartRate >= ELEVATED_HEART_RATE) return LiveStatusSeverity.Low;
-  return LiveStatusSeverity.None;
+const getOutsideTemperatureSeverity = (outsideTemperature: number) => {
+  const shownTemperature = round(outsideTemperature, TEMPERATURE_DECIMALS);
+  return getWorstSeverity([
+    getLowValueSeverity(shownTemperature, LOW_OUTSIDE_TEMPERATURE_LIMITS),
+    getHighValueSeverity(shownTemperature, HIGH_OUTSIDE_TEMPERATURE_LIMITS),
+  ]);
 };
+
+const getHeartRateSeverity = (heartRate: number) =>
+  getHighValueSeverity(
+    round(heartRate, HEART_RATE_DECIMALS),
+    HEART_RATE_LIMITS,
+  );
+
+const getRadiationSeverity = (radiationRate: number) =>
+  getHighValueSeverity(
+    round(radiationRate, RADIATION_DECIMALS),
+    RADIATION_LIMITS,
+  );
+
+/** The hydrogen fuel or the quantum fuel, a ratio from 0 to 1. Null: the game gives none. */
+const getFuelSeverity = (fuel: number | null) =>
+  fuel === null
+    ? LiveStatusSeverity.None
+    : getLowValueSeverity(getShownPercent(fuel), FUEL_LIMITS);
 
 /**
  * The shown hunger or thirst. Null without a maximum: proto3 omits a missing
@@ -164,32 +233,52 @@ export interface VitalSeverities {
   readonly thirst: LiveStatusSeverity;
   readonly bodyTemperature: LiveStatusSeverity;
   readonly heartRate: LiveStatusSeverity;
+  readonly outsideTemperature: LiveStatusSeverity;
+  readonly radiation: LiveStatusSeverity;
   readonly breathableAir: LiveStatusSeverity;
 }
 
 export const getVitalSeverities = (vitals: PlayerVitals): VitalSeverities => ({
   health: getHealthSeverity(vitals.health),
-  oxygen: getLimitSeverity(isBelowRatio(vitals.oxygen, IMPAIRED_OXYGEN_RATIO)),
+  oxygen: getOxygenSeverity(vitals.oxygen),
   hunger: getSupplySeverity(vitals.hunger),
   thirst: getSupplySeverity(vitals.thirst),
-  bodyTemperature: getLimitSeverity(
-    vitals.body_temperature < MINIMUM_NORMAL_BODY_TEMPERATURE ||
-      vitals.body_temperature > MAXIMUM_NORMAL_BODY_TEMPERATURE,
-  ),
+  bodyTemperature: getBodyTemperatureSeverity(vitals.body_temperature),
   heartRate: getHeartRateSeverity(vitals.heart_rate),
+  outsideTemperature: getOutsideTemperatureSeverity(vitals.outside_temperature),
+  radiation: getRadiationSeverity(vitals.ambient_radiation_rate),
   breathableAir: getBreathableAirSeverity(vitals.has_breathable_air),
 });
 
 /**
- * A health of 0. The game interface gives no "downed" yet, thus it includes
- * it. The person icon is then a skull.
+ * Whether the player lives, from the last life event (decision 70). The
+ * game gives no event when a medic revives a downed player, thus the player
+ * stays downed until the next life event, for example the respawn.
  */
-export const isDead = (vitals: PlayerVitals) => vitals.health.current <= 0;
+export enum LifeState {
+  /** Also without a life event, for example before the first spawn */
+  Alive = "alive",
+  Downed = "downed",
+  Dead = "dead",
+}
+
+export const getLifeState = (lastLifeEvent: LifeEvent | null): LifeState => {
+  switch (lastLifeEvent?.type) {
+    case GameEventType.ActorDead:
+      return LifeState.Dead;
+    case GameEventType.ActorDowned:
+      return LifeState.Downed;
+    // Spawn, respawn, no event, and an unknown value of the game
+    default:
+      return LifeState.Alive;
+  }
+};
 
 /**
  * The person icon has the worst severity of the effects of the values. The
- * hunger and the thirst have their own limits for the icon, and the pulse
- * and the breathable air have no effect. Only a health of 0 gives High.
+ * hunger and the thirst have their own limits for the icon. The pulse, the
+ * breathable air, the outside temperature and the radiation have no effect.
+ * A downed or dead player has its own icon (see `getLifeState()`).
  */
 export const getPersonSeverity = (vitals: PlayerVitals): LiveStatusSeverity => {
   const { health, oxygen, bodyTemperature } = getVitalSeverities(vitals);
@@ -226,35 +315,50 @@ export const getCountermeasureSeverities = ({
 });
 
 /**
- * The hull and the shields are ratios from 0 to 1. Like the health of the
- * player: below 70 % yellow, below 30 % orange, at 0 red. The limits compare
- * the shown percent, thus 69.6 % ("70 %") is green.
+ * The hull and the shields are ratios from 0 to 1. The SDK of the game has
+ * no limits for them: below 70 % yellow, below 30 % orange, at 0 red. The
+ * limits compare the shown percent, thus 69.6 % ("70 %") is green.
  */
 const IMPAIRED_SHIP_PERCENT = 70;
 const CRITICAL_SHIP_PERCENT = 30;
 
 const getShipRatioSeverity = (ratio: number) => {
-  const shownPercent = round(ratio * 100, 0);
+  const shownPercent = getShownPercent(ratio);
   if (shownPercent <= 0) return LiveStatusSeverity.High;
   if (shownPercent < CRITICAL_SHIP_PERCENT) return LiveStatusSeverity.Medium;
   if (shownPercent < IMPAIRED_SHIP_PERCENT) return LiveStatusSeverity.Low;
   return LiveStatusSeverity.None;
 };
 
-/** The severities of the hull and of the shields, for the popover */
+/**
+ * The severities of the hull, of the shields and of the fuel, for the
+ * popover. A value that the game does not give (for example the shields of a
+ * vehicle without shields) has the severity None.
+ */
 export interface ShipValueSeverities {
   readonly hullHealth: LiveStatusSeverity;
   /** Shields without power (for example in NAV mode) are yellow */
   readonly shields: LiveStatusSeverity;
+  readonly hydrogenFuel: LiveStatusSeverity;
+  readonly quantumFuel: LiveStatusSeverity;
 }
+
+const getShieldSeverity = ({ shields, power }: VehicleStatus) => {
+  if (shields === null) return LiveStatusSeverity.None;
+  if (power !== null && !power.shields) return LiveStatusSeverity.Low;
+  return getShipRatioSeverity(shields.total);
+};
 
 export const getShipValueSeverities = (
   vehicle: VehicleStatus,
 ): ShipValueSeverities => ({
-  hullHealth: getShipRatioSeverity(vehicle.hull_health),
-  shields: vehicle.power.shields
-    ? getShipRatioSeverity(vehicle.shields.total)
-    : LiveStatusSeverity.Low,
+  hullHealth:
+    vehicle.hull_health === null
+      ? LiveStatusSeverity.None
+      : getShipRatioSeverity(vehicle.hull_health),
+  shields: getShieldSeverity(vehicle),
+  hydrogenFuel: getFuelSeverity(vehicle.hydrogen_fuel),
+  quantumFuel: getFuelSeverity(vehicle.quantum_fuel),
 });
 
 /**
@@ -262,7 +366,7 @@ export const getShipValueSeverities = (
  * of the countermeasures. Only the hull makes it orange or red. Weak, empty
  * or unpowered shields make it yellow, and the countermeasures when one kind
  * is used up. A seat without countermeasures (for example a turret) has only
- * the hull and the shields.
+ * the hull and the shields. The fuel has no effect.
  */
 export const getShipSeverity = (vehicle: VehicleStatus): LiveStatusSeverity => {
   const { hullHealth, shields } = getShipValueSeverities(vehicle);
@@ -299,6 +403,8 @@ export type PlayerStatusPartView<Part> =
 export interface PlayerStatusParts {
   readonly vitals: PlayerStatusPartView<PlayerVitals>;
   readonly vehicle: PlayerStatusPartView<VehicleStatus>;
+  /** Null without a state */
+  readonly lifeState: LifeState | null;
 }
 
 const getPartView = <Part>(
@@ -319,12 +425,13 @@ export const getPlayerStatusParts = (
 ): PlayerStatusParts => {
   if (view.state === null) {
     const partView = { status: view.status, value: null };
-    return { vitals: partView, vehicle: partView };
+    return { vitals: partView, vehicle: partView, lifeState: null };
   }
 
-  const { vitals, vehicle } = view.state.value;
+  const { vitals, vehicle, last_life_event } = view.state.value;
   return {
     vitals: getPartView(view.status, vitals),
     vehicle: getPartView(view.status, vehicle),
+    lifeState: getLifeState(last_life_event),
   };
 };

@@ -37,7 +37,13 @@ const createPlayerStatus = (
 ): CurrentState => ({
   capability_id: CapabilityId.PlayerStatus,
   capability_version: PLAYER_STATUS_CAPABILITY.version,
-  value: { vitals: null, vehicle: null, weapons: null, tracked_contract: null },
+  value: {
+    vitals: null,
+    vehicle: null,
+    weapons: null,
+    tracked_contract: null,
+    last_life_event: null,
+  },
   observed_at: receivedAt.toISOString(),
   game_environment: "LIVE",
   game_build: null,
