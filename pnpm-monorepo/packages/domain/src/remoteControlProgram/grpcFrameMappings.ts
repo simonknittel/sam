@@ -5,7 +5,7 @@ import {
   type RefusedStateField,
   type TrackedContractInFrame,
 } from "./grpcFrameMapping.js";
-import { GRPC_FRAME_MAPPING_V2 } from "./grpcFrameMappingV2.js";
+import { GRPC_FRAME_MAPPING_V3 } from "./grpcFrameMappingV3.js";
 import { gameVersionSchema } from "./logFileHeader.js";
 import { type StateValue, stateValueSchema } from "./stateValues.js";
 
@@ -35,11 +35,13 @@ export interface GrpcFrameMappingEntry {
  * `4.10`, the field map of LIVE 4.10.3) is retired: it derived
  * `player_status` version 1, which the relay no longer accepts (decision
  * 56). Its entry is "none", thus the frames of LIVE 4.10.3 give no values of
- * the states. Its code is in the Git history.
+ * the states. Mapping version 3 replaced version 2 for the start version
+ * `5.0`: version 2 derived `player_status` version 2. The code of both
+ * retired mappings is in the Git history.
  */
 export const GRPC_FRAME_MAPPING_REGISTRY: readonly GrpcFrameMappingEntry[] = [
   { startVersion: "4.10", mapping: null },
-  { startVersion: "5.0", mapping: GRPC_FRAME_MAPPING_V2 },
+  { startVersion: "5.0", mapping: GRPC_FRAME_MAPPING_V3 },
 ];
 
 /**
@@ -91,6 +93,8 @@ export type GrpcFrameMappingResult =
       readonly refusedFields: RefusedStateField[];
       /** What the frame tells about the tracked contract of `player_status` */
       readonly trackedContract: TrackedContractInFrame;
+      /** The last life event of the frame (see `DerivedStateValues`) */
+      readonly lifeEvent: number | null;
     }
   | {
       readonly success: false;
@@ -132,5 +136,6 @@ export const mapGrpcFrame = (
     values,
     refusedFields,
     trackedContract: derived.trackedContract,
+    lifeEvent: derived.lifeEvent,
   };
 };

@@ -8,6 +8,7 @@ import {
   type StateCapabilityId,
   WALLET_BALANCE_CAPABILITY,
 } from "./catalog.js";
+import { GameEventType } from "./gameTelemetryDefinitions.js";
 import { gameBuildSchema, gameEnvironmentSchema } from "./logFileHeader.js";
 
 /**
@@ -17,11 +18,12 @@ import { gameBuildSchema, gameEnvironmentSchema } from "./logFileHeader.js";
  * `grpcFrameMappings.ts` and the field map in
  * `docs/architecture/remote-control-program/grpc-interface.md`). The interface omits a
  * field with its default value, thus a mapping gives 0 or false for an absent
- * number or flag.
+ * number or flag. A field with `optional` in the official schema, and a
+ * message whose absence has a meaning, give null when absent.
  *
  * The ranges refuse implausible values. They are far above the values of the
  * recordings. A field outside of the ranges empties only its part of the
- * value (see `grpcFrameMappingV2.ts`), or gives no value when the value has
+ * value (see `grpcFrameMappingV3.ts`), or gives no value when the value has
  * no parts.
  */
 
@@ -45,7 +47,10 @@ const statSchema = z.object({
 
 export type StatValue = z.infer<typeof statSchema>;
 
-/** A raw enum value of the game. The meaning of most values is not known yet. */
+/**
+ * A raw enum value of the game. The enums of `gameTelemetryDefinitions.ts`
+ * name the values. The game can send a value of a newer schema.
+ */
 const gameEnumSchema = z.int32().min(0).max(1_000);
 
 const gameTextSchema = z.string().min(1).max(MAXIMUM_GAME_TEXT_LENGTH);
@@ -63,88 +68,16 @@ export const gameNamedIdSchema = z.object({
 
 export type GameNamedId = z.infer<typeof gameNamedIdSchema>;
 
-/**
- * The values of the gRPC interface for the locomotion of the player. The
- * recordings show only these values. The schema accepts each value.
- */
-export enum GameLocomotion {
-  OnFoot = 1,
-  Eva = 2,
-  Seated = 3,
-}
-
-/**
- * The values of the operator mode of the seat (6.2.5). The recordings show
- * only these values. The schema accepts each value.
- */
-export enum GameOperatorMode {
-  Guns = 3,
-  Missiles = 4,
-  Scanning = 6,
-  /** In NAV mode */
-  Quantum = 8,
-}
-
-/**
- * The values of the master mode of the vehicle (3.2.12.1). The recordings
- * show only these values. The schema accepts each value.
- */
-export enum GameMasterMode {
-  Nav = 1,
-  Scm = 2,
-}
-
-/**
- * The values of the landing gear (3.2.8.1.2). The recordings show only these
- * values. The schema accepts each value.
- */
-export enum GameLandingGear {
-  Up = 1,
-  Down = 3,
-  /** While it moves up or down */
-  Moving = 4,
-}
-
-/**
- * The values of the doors of the vehicle (3.2.6.1). The recordings show only
- * these values. The schema accepts each value.
- */
-export enum GameDoors {
-  Open = 1,
-  Closed = 2,
-}
-
-/**
- * The values of the quantum travel (3.2.13.1). The recordings show only
- * these values. The schema accepts each value.
- */
-export enum GameQuantumTravelState {
-  /** The quantum drive has no power */
-  Off = 1,
-  Idle = 2,
-  Aligning = 3,
-  Traveling = 4,
-  Cooldown = 5,
-}
-
-/**
- * The values of the game state (9.1). The recordings show only these values.
- * The schema accepts each value.
- */
-export enum GameSessionState {
-  MainMenu = 1,
-  Loading = 2,
-  /** In the universe */
-  Universe = 3,
-}
-
 /** The number of countermeasures that are left. The recordings show 50 decoys and 24 noise. */
 const countermeasureCountSchema = z.int32().min(0).max(10_000);
+
+/** A non-negative whole number of the game, for example the CrimeStat */
+const gameCountSchema = z.int().min(0).max(1_000_000);
 
 /** The vitals, the seat and the surroundings of the player */
 export const playerVitalsSchema = z.object({
   health: statSchema,
-  /** The oxygen of the suit, a ratio of the maximum 1 */
+  /** The blood oxygen saturation, a ratio of the maximum 1 */
   oxygen: statSchema,
   /** 100 is full */
   hunger: statSchema,
@@ -156,11 +89,16 @@ export const playerVitalsSchema = z.object({
   heart_rate: z.number().min(0).max(1_000),
   /** In g */
   gravity: z.number().min(0).max(1_000),
-  /** A ratio of the normal pressure */
+  /** In atmospheres */
   pressure: z.number().min(0).max(1_000),
+  /**
+   * 0 sober, 1 mildly intoxicated, 2 intoxicated, 3 overdosed. A raw value
+   * of the game.
+   */
+  intoxication_level: z.int32().min(0).max(1_000),
   /** A raw value (see `GameLocomotion`) */
   locomotion: gameEnumSchema,
-  /** A raw value. 1 in the pilot seat of a powered ship. */
+  /** A raw value (see `GameCrewRole`). 0 without a seat. */
   crew_role: gameEnumSchema,
   /**
    * The seat as the gRPC interface gives it, with the entity id of the game,
@@ -168,9 +106,12 @@ export const playerVitalsSchema = z.object({
    * without a seat.
    */
   seat_name: gameTextSchema.nullable(),
-  /** In °C */
+  /** The apparent temperature outside the suit, in °C */
   outside_temperature: z.number().min(-1_000).max(100_000),
+  /** The atmosphere is safe to breathe without a helmet */
   has_breathable_air: z.boolean(),
+  /** The radiation exposure rate at the position of the player */
+  ambient_radiation_rate: z.number().min(0).max(1_000_000),
   /** The handle of the player in the game. Null when the game gives none. */
   player_name: gameTextSchema.nullable(),
   /**
@@ -178,12 +119,34 @@ export const playerVitalsSchema = z.object({
    * example on foot.
    */
   operator_mode: gameEnumSchema.nullable(),
+  /**
+   * The CrimeStat in the jurisdiction of the player, as the HUD shows it. 0
+   * without a CrimeStat.
+   */
+  crime_stat: gameCountSchema,
 });
 
 export type PlayerVitals = z.infer<typeof playerVitalsSchema>;
 
-/** The most shield faces of a vehicle. The recordings show one face. */
+/** The most shield faces of a vehicle: the game gives 1, 2 or 4 */
 export const MAXIMUM_SHIELD_FACES = 16;
+
+/**
+ * A setting of the flight with the two flags of the game. The official
+ * schema: `is_enabled` tells that the pilot can switch it, and `is_active`
+ * that it is in effect (for example not while the IFCS core is off). The
+ * recordings of 5.0: `is_enabled` follows the switch of the pilot (for
+ * example both flags go off with `v_ifcs_gsafe_off`, and in decoupled mode),
+ * and `is_active` can stay off while it is on (for example the G-Safe
+ * without power of the thrusters).
+ */
+const flightSettingSchema = z.object({
+  is_enabled: z.boolean(),
+  is_active: z.boolean(),
+});
+
+/** A lamp of the warning panel: a raw value (see `GameAnnunciatorState`) */
+const annunciatorSchema = gameEnumSchema;
 
 /** The powered vehicle in which the player sits */
 export const vehicleStatusSchema = z.object({
@@ -198,14 +161,54 @@ export const vehicleStatusSchema = z.object({
    * For example `Roberts Space Industries`. Null when the game gives none.
    */
   manufacturer: gameTextSchema.nullable(),
+  /** A raw value (see `GameVehicleType`) */
+  type: gameEnumSchema,
   /** In m/s */
   speed: z.number().min(0).max(1_000_000_000),
+  /**
+   * In m/s. Negative while the vehicle descends. Null when the game gives no
+   * finite value.
+   */
+  vertical_speed: z.number().min(-1_000_000_000).max(1_000_000_000).nullable(),
+  /** The compass heading in degrees from 0 to 360 */
+  heading: z.number().min(-1_000).max(1_000),
   hydrogen_fuel: ratioSchema,
-  boost_capacity: ratioSchema,
-  /** In g */
-  g_load: z.number().min(0).max(100_000),
-  /** In m. Null in space, where the game gives no ground. */
-  altitude_above_ground: z.number().min(0).max(1_000_000_000).nullable(),
+  /** Null when the vehicle has no quantum fuel */
+  quantum_fuel: ratioSchema.nullable(),
+  /** The afterburner */
+  boost: z.object({
+    /** The pilot boosts */
+    is_engaged: z.boolean(),
+    /** The thrust of the boost */
+    output: ratioSchema,
+    reserves: ratioSchema,
+    /** The reserves are too low: the boost stops and cannot start again yet */
+    is_critical: z.boolean(),
+  }),
+  /** In g. Null when the game gives none. */
+  g_load: z.number().min(0).max(100_000).nullable(),
+  /**
+   * The highest G-force since the last reset (the action
+   * `v_ifcs_reset_gmeter_max`), in g. Null when the game gives none.
+   */
+  g_load_peak: z.number().min(0).max(100_000).nullable(),
+  /**
+   * The radar altitude above the terrain below, in m. Null in space, where
+   * the game gives no ground.
+   */
+  altitude_above_ground: z
+    .number()
+    .min(-1_000_000_000)
+    .max(1_000_000_000)
+    .nullable(),
+  /** In m. Null when the game gives none: it gives one only near a planet. */
+  altitude_above_sea_level: z
+    .number()
+    .min(-1_000_000_000)
+    .max(1_000_000_000)
+    .nullable(),
+  /** In kg/m³ */
+  atmospheric_density: z.number().min(0).max(1_000_000),
   /**
    * The countermeasures that are left. Null when the seat of the player
    * does not control them: the gRPC interface gives no count in such a
@@ -217,59 +220,148 @@ export const vehicleStatusSchema = z.object({
       noise: countermeasureCountSchema,
     })
     .nullable(),
-  /** The power of the vehicle and of its systems */
-  power: z.object({
-    main: z.boolean(),
-    thrusters: z.boolean(),
-    weapons: z.boolean(),
-    shields: z.boolean(),
-  }),
+  /**
+   * The power switches of the systems. Null when the game gives none. The
+   * shields have power only while the shield generators and the shield
+   * emitters both have power.
+   */
+  power: z
+    .object({
+      /** The power plants */
+      main: z.boolean(),
+      /** The main engines */
+      thrusters: z.boolean(),
+      weapons: z.boolean(),
+      shields: z.boolean(),
+      coolers: z.boolean(),
+      life_support: z.boolean(),
+      gravity_generators: z.boolean(),
+      /** The radar and the sensors */
+      sensors: z.boolean(),
+    })
+    .nullable(),
   has_lights_on: z.boolean(),
   is_landed: z.boolean(),
-  /** A raw value (see `GameLandingGear`) */
-  landing_gear: gameEnumSchema,
-  /** A raw value (see `GameDoors`) */
-  doors: gameEnumSchema,
-  /** A raw value (see `GameMasterMode`) */
-  master_mode: gameEnumSchema,
-  shields: z.object({
-    /** The ratio of all shields */
-    total: ratioSchema,
-    /** The ratio of each shield face */
-    faces: z.array(ratioSchema).max(MAXIMUM_SHIELD_FACES),
-  }),
-  /** A ratio */
-  hull_health: ratioSchema,
+  /** A raw value (see `GameDeploymentState`). Null when the game gives none. */
+  landing_gear: gameEnumSchema.nullable(),
+  /** A raw value (see `GameDeploymentState`). Null when the game gives none. */
+  vtol: gameEnumSchema.nullable(),
+  /**
+   * The transformation, for example between two ship modes. A raw value (see
+   * `GameDeploymentState`). Null when the game gives none.
+   */
+  transformation: gameEnumSchema.nullable(),
+  /** Null when the vehicle has no doors */
+  doors: z
+    .object({
+      /** A raw value (see `GameDoorOpenState`) */
+      open_state: gameEnumSchema,
+      /** A raw value (see `GameDoorLockState`) */
+      lock_state: gameEnumSchema,
+    })
+    .nullable(),
+  /** The lamps of the warning panel. Null when the game gives none. */
+  annunciators: z
+    .object({
+      power: annunciatorSchema,
+      weapons: annunciatorSchema,
+      thrusters: annunciatorSchema,
+      shields: annunciatorSchema,
+      coolers: annunciatorSchema,
+      quantum_drive: annunciatorSchema,
+      /** The radar and the sensors */
+      radar: annunciatorSchema,
+      /** A warning of a collision */
+      proximity: annunciatorSchema,
+      /** An incoming hit */
+      hit: annunciatorSchema,
+      /** An incoming missile */
+      missile: annunciatorSchema,
+    })
+    .nullable(),
+  /** Null when the vehicle has no master modes */
+  master_mode: z
+    .object({
+      /**
+       * A raw value (see `GameMasterMode`). `Unspecified` (0): the master
+       * mode SMP.
+       */
+      mode: gameEnumSchema,
+      /** False while the vehicle still changes into the mode */
+      is_spooled: z.boolean(),
+    })
+    .nullable(),
+  /** Null when the vehicle has no shields */
+  shields: z
+    .object({
+      /** The ratio of all shields */
+      total: ratioSchema,
+      /**
+       * The ratio of each shield face, in the order front, back, left and
+       * right: 1, 2 or 4 faces
+       */
+      faces: z.array(ratioSchema).max(MAXIMUM_SHIELD_FACES),
+    })
+    .nullable(),
+  /**
+   * The health of all items of the vehicle, a ratio (1 is undamaged). Null
+   * when the game has no health of the vehicle.
+   */
+  hull_health: ratioSchema.nullable(),
   /** The settings of the flight */
   flight_settings: z.object({
-    /** False in decoupled mode */
-    is_coupled: z.boolean(),
-    has_gravity_compensation: z.boolean(),
-    has_g_safe: z.boolean(),
-    /** False with the normal throttle */
-    has_sticky_throttle: z.boolean(),
-    has_speed_limiter: z.boolean(),
-    has_advanced_hud: z.boolean(),
-    has_wind_compensation: z.boolean(),
+    /** Not active: the decoupled mode */
+    coupled: flightSettingSchema,
+    /** Enhanced Stick Precision */
+    esp: flightSettingSchema,
+    gravity_compensation: flightSettingSchema,
+    g_safe: flightSettingSchema,
+    cruise_control: flightSettingSchema,
+    speed_limiter: flightSettingSchema,
+    proximity_assist: flightSettingSchema,
+    /** The proximity assist only with the landing gear down */
+    landing_proximity_assist: flightSettingSchema,
+    stability_assist: flightSettingSchema,
+    /** The core functions of the IFCS, for example the stabilization of the rotation */
+    ifcs_core: flightSettingSchema,
+    wind_compensation: flightSettingSchema,
+    /** The control surfaces keep the attitude */
+    command_behaviour: flightSettingSchema,
+    /** The space brake also starts the boost */
+    has_spacebrake_boost: z.boolean(),
+    /** The G-Safe turns off while the boost is engaged */
+    has_g_safe_off_while_boosting: z.boolean(),
+    /** The advanced HUD in SCM mode */
+    has_advanced_hud_scm: z.boolean(),
+    /** The advanced HUD in NAV mode */
+    has_advanced_hud_nav: z.boolean(),
+    /** More labels of targets and waypoints on the HUD */
+    has_advanced_hud_labels: z.boolean(),
+    has_course_prediction: z.boolean(),
+    /** The night vision of the canopy */
     has_light_amplification: z.boolean(),
   }),
-  quantum_travel: z.object({
-    /** A raw value (see `GameQuantumTravelState`) */
-    state: gameEnumSchema,
-    /** The spool of the quantum drive, a ratio. Only in NAV mode. */
-    spool: ratioSchema,
-    /** A ratio. From the selection of a destination. */
-    calibration: ratioSchema,
-    /**
-     * For example `AsteroidClusterBase_Nyx_Social_Keeger_004` and
-     * `People's Service Station Lambda`. Null without a destination.
-     */
-    destination: gameNamedIdSchema.nullable(),
-    /** Null when the game gives none */
-    time_to_arrival_seconds: z.number().min(0).max(1_000_000_000).nullable(),
-    /** Null when the game gives none */
-    distance_meters: z.number().min(0).max(1e18).nullable(),
-  }),
+  /** Null when the vehicle has no quantum drive */
+  quantum_travel: z
+    .object({
+      /** A raw value (see `GameQuantumTravelState`) */
+      state: gameEnumSchema,
+      /** The spool of the quantum drive, a ratio */
+      spool: ratioSchema,
+      /** The calibration to the destination, a ratio */
+      calibration: ratioSchema,
+      /**
+       * For example `AsteroidClusterBase_Nyx_Social_Keeger_004` and
+       * `People's Service Station Lambda`. Null without a destination: the
+       * game gives one only while the drive aligns or travels.
+       */
+      destination: gameNamedIdSchema.nullable(),
+      /** Null when the game gives none: it gives one only during the travel */
+      time_to_arrival_seconds: z.number().min(0).max(1_000_000_000).nullable(),
+      /** Null like `time_to_arrival_seconds` */
+      distance_meters: z.number().min(0).max(1e18).nullable(),
+    })
+    .nullable(),
 });
 
 export type VehicleStatus = z.infer<typeof vehicleStatusSchema>;
@@ -282,15 +374,24 @@ export const weaponsStatusSchema = z.object({
   /** The settings of the weapons of the seat */
   settings: z.object({
     is_gimbal_locked: z.boolean(),
+    /** The weapons of a group fire one after the other */
     has_staggered_fire: z.boolean(),
-    /** False: the PIP mode "lead" */
+    /** The lead indicators include the speed of the target */
     has_pip_lag: z.boolean(),
-    /** False: the PIP of the combined weapon group */
+    /** One combined lead indicator for all weapons */
     has_pip_single: z.boolean(),
+    /** The lead indicators fade with the chance of a hit */
     has_pip_fade: z.boolean(),
     has_precision_lines: z.boolean(),
-    has_ui_scale: z.boolean(),
+    /** The magnified weapon UI */
+    has_magnified_ui: z.boolean(),
+    /** The weapons use a fallback convergence distance without a target */
+    has_fallback_convergence_distance: z.boolean(),
   }),
+  /** The active weapon preset, from 0 */
+  preset_index: gameCountSchema,
+  /** For example `All Weapons`. Null when the game gives none. */
+  preset_name: gameTextSchema.nullable(),
   weapons: z
     .array(
       z.object({
@@ -300,8 +401,10 @@ export const weaponsStatusSchema = z.object({
          */
         name: gameTextSchema,
         is_powered: z.boolean(),
-        /** False in the operator mode "scanning" */
+        /** False for example in the operator mode "scanning" */
         is_ready: z.boolean(),
+        /** The weapon is in the active preset */
+        is_in_preset: z.boolean(),
       }),
     )
     .max(MAXIMUM_WEAPONS),
@@ -311,16 +414,49 @@ export type WeaponsStatus = z.infer<typeof weaponsStatusSchema>;
 
 /** The contract that the player tracks in the mobiGlas */
 export const trackedContractSchema = z.object({
-  /** A UUID of the game */
-  id: gameTextSchema,
+  /**
+   * The id of the definition of the contract, the same for each accept of
+   * the same contract. Null when the contract has none.
+   */
+  id: gameTextSchema.nullable(),
   title: gameSentenceSchema,
-  /** The contract giver, for example `Bounty Hunters Guild` */
-  giver: gameSentenceSchema,
+  /** The contract giver, for example `Bounty Hunters Guild`. Null when the contract has none. */
+  giver: gameSentenceSchema.nullable(),
   /** The current objective. Null when the game gives none. */
   objective: gameSentenceSchema.nullable(),
+  /** The visible objectives that are completed */
+  objectives_completed: gameCountSchema,
+  /** The visible objectives that are active or completed */
+  objectives_total: gameCountSchema,
+  /**
+   * The end of the time limit, in milliseconds since the Unix epoch. Null
+   * without a time limit. The maximum is the last time of a JavaScript date.
+   */
+  ends_at: z.int().min(0).max(8_640_000_000_000_000).nullable(),
 });
 
 export type TrackedContract = z.infer<typeof trackedContractSchema>;
+
+/**
+ * The events of the game that change the life of the player. The game has no
+ * event of a revive by a medic, and no continuous state of a downed player.
+ */
+export const LIFE_EVENT_TYPES: readonly GameEventType[] = [
+  GameEventType.ActorSpawn,
+  GameEventType.ActorDead,
+  GameEventType.ActorRespawn,
+  GameEventType.ActorDowned,
+];
+
+/** The last life event of the player (see `LIFE_EVENT_TYPES`) */
+export const lifeEventSchema = z.object({
+  /** A raw value (see `GameEventType`) */
+  type: gameEnumSchema,
+  /** The time of the observation of the frame with the event */
+  occurred_at: z.iso.datetime(),
+});
+
+export type LifeEvent = z.infer<typeof lifeEventSchema>;
 
 export const playerStatusValueSchema = z.object({
   /**
@@ -337,6 +473,13 @@ export const playerStatusValueSchema = z.object({
    * details of it (see `TrackedContractInFrame`)
    */
   tracked_contract: trackedContractSchema.nullable(),
+  /**
+   * The last spawn, death, respawn or downing of the player. The game sends
+   * each event in one frame only, thus the relay keeps the last one (see
+   * `publishGrpcFrames()` of the application package). Null before the
+   * first one.
+   */
+  last_life_event: lifeEventSchema.nullable(),
 });
 
 export type PlayerStatusValue = z.infer<typeof playerStatusValueSchema>;
@@ -375,18 +518,18 @@ export type LocationValue = z.infer<typeof locationValueSchema>;
 export const gameDebugInfoSchema = z.object({
   frames_per_second: z.number().min(0).max(100_000),
   frame_time_milliseconds: z.number().min(0).max(1_000_000),
-  /** Probably in MB */
+  /** In MiB */
   video_memory_used: z.int().min(0).max(100_000_000),
-  /** Probably in MB */
+  /** In MiB */
   video_memory_budget: z.int().min(0).max(100_000_000),
   ping_milliseconds: z.number().min(0).max(1_000_000),
   server_frames_per_second: z.number().min(0).max(100_000),
   /**
-   * The universe time of the game as it gives it. It increases approximately
-   * 5,500 each second. The unit is not known.
+   * The clock of the universe of the game, in milliseconds since the Unix
+   * epoch. It runs faster than the real time.
    */
   universe_time: z.int().min(0),
-  /** For example `ptu_use1b_13459838_010`. Null when the game gives none. */
+  /** The id of the shard, for example `ptu_use1b_13459838_010`. Null when the game gives none. */
   shard: gameTextSchema.nullable(),
 });
 
@@ -458,8 +601,8 @@ const MAXIMUM_ID_LENGTH = 64;
 /** The context of a current value (principle 13) */
 const CURRENT_STATE_CONTEXT = {
   /**
-   * The time when the runtime received the frame of the value. The gRPC
-   * frames contain no time.
+   * The time when the runtime received the frame of the value. The game
+   * clock of the frames is not reliable enough (see "Time" of the concept).
    */
   observed_at: z.iso.datetime(),
   /** For example `LIVE`. Null when the runtime does not know it. */

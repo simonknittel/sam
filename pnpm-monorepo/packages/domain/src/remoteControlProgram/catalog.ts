@@ -230,19 +230,21 @@ const GRPC_STATE_TIMING = {
 
 /**
  * The vitals, the seat and the surroundings of the player, the powered
- * vehicle in which the player sits, the weapons of the seat and the tracked
- * contract (see `stateValues.ts`)
+ * vehicle in which the player sits, the weapons of the seat, the tracked
+ * contract and the last life event (see `stateValues.ts`)
  */
 export const PLAYER_STATUS_CAPABILITY = {
   id: CapabilityId.PlayerStatus,
   /**
-   * Version 2 has the data of Star Citizen 5.0 (mapping version 2): the
-   * name of the player, the operator mode, more values of the vehicle
-   * (for example the shields, the hull, the flight settings and the quantum
-   * travel), the weapons and the tracked contract. The vehicle name is the
-   * display name. The relay accepts only version 2 (decision 56).
+   * Version 3 follows the official schema of Star Citizen 5.0 (mapping
+   * version 3, decision 69): null for the values that the game does not
+   * give (for example the hull and the shields of a vehicle without them),
+   * the corrected flight settings and boost, more values (for example the
+   * CrimeStat, the radiation, the warning lamps and the weapon preset), and
+   * the last life event (decision 70). The relay accepts only version 3
+   * (decision 56).
    */
-  version: 2,
+  version: 3,
   kind: CapabilityKind.State,
   ...GRPC_STATE_TIMING,
   sensitivity: CapabilitySensitivity.Normal,

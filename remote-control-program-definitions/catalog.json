@@ -11,7 +11,7 @@
     },
     {
       "id": "player_status",
-      "version": 2,
+      "version": 3,
       "kind": "state",
       "history_interval_milliseconds": 30000,
       "stale_after_milliseconds": 30000,

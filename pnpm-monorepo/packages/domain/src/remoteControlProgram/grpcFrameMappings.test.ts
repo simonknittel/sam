@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { GRPC_FRAME_MAPPING_V2 } from "./grpcFrameMappingV2.js";
+import { GRPC_FRAME_MAPPING_V3 } from "./grpcFrameMappingV3.js";
 import {
   compareGameVersions,
   findGrpcFrameMapping,
@@ -11,12 +11,13 @@ import { gameVersionSchema } from "./logFileHeader.js";
 
 const createMapping = (version: number): GrpcFrameMapping => ({
   version,
-  packedFloatPaths: [],
+  frameDefinition: {},
   fieldLabels: {},
   deriveStateValues: () => ({
     values: [],
     refusedFields: [],
     trackedContract: TrackedContractInFrame.None,
+    lifeEvent: null,
   }),
 });
 
@@ -83,14 +84,14 @@ test.each([
     mapping: null,
   },
   {
-    description: "the PTU 5.0 uses mapping version 2",
+    description: "the PTU 5.0 uses mapping version 3",
     gameVersion: "5.0.202.10025",
-    mapping: GRPC_FRAME_MAPPING_V2,
+    mapping: GRPC_FRAME_MAPPING_V3,
   },
   {
-    description: "a later version uses mapping version 2",
+    description: "a later version uses mapping version 3",
     gameVersion: "5.1.0.1",
-    mapping: GRPC_FRAME_MAPPING_V2,
+    mapping: GRPC_FRAME_MAPPING_V3,
   },
 ])("the registry: $description", ({ gameVersion, mapping }) => {
   expect(findGrpcFrameMapping(gameVersion)).toBe(mapping);

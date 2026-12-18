@@ -16,7 +16,7 @@ Tests that use this data:
 Frames of `TelemetryStream` of the gRPC interface of the game client (see [The gRPC interface of the game client](https://github.com/simonknittel/sam/blob/main/docs/architecture/remote-control-program/grpc-interface.md)), in two files:
 
 - `cases.json`: frames recorded on LIVE 4.10.3 (build 13220821) on 2026-11-29, with the values of mapping version 1. Mapping version 1 is retired (it derived `player_status` version 1, which the relay no longer accepts), so SAM derives no values from these frames: its test only checks that no mapping applies to `game_version`. The expected values stay as they are for the desktop companion, which uses the frames of this file.
-- `cases-5.0.json`: synthetic frames of the PTU 5.0, with the values of mapping version 2. The structure of each frame is the structure of the recordings of 2026-12-18 (build 13459838), with the fields whose meaning is not clear. The values are made up: the handle `TestPilot`, the balance 123456, the entity ids, the contract, the shard and the times. A script encoded them, so the frames are not byte for byte the frames of the game.
+- `cases-5.0.json`: synthetic frames of the PTU 5.0, with the values of mapping version 3. The structure of each frame is the structure of the recordings of 2026-12-18 (build 13459838). The official `.proto` files of the game (`remote-control-program-definitions/game-telemetry-proto/`) give the meaning of each field. The values are made up: the handle `TestPilot`, the balance 123456, the entity ids, the contract, the shard and the times. A script encoded them, so the frames are not byte for byte the frames of the game. The frames of the cases for situations that the recordings do not have (for example a life event, a contract in its revision 2, a vehicle without shields, or a frame before the game knows the balance and the location) are changed frames of other cases.
 
 Each file has:
 
@@ -30,9 +30,16 @@ Each case has:
 - `description`: the situation in the game.
 - `frame`: one protobuf message of the stream in Base64, without the 5 bytes of the gRPC framing.
 - `expected`: the values of the states that the mapping derives from the frame, in this order: `player_status`, `wallet_balance`, `location` and `game_session` (`cases.json`: only `player_status` and `wallet_balance`). A state without a value is not in `expected`. A number is the exact value of the 32-bit float of the frame as a 64-bit float (a 64-bit float of the frame, such as the distance of the quantum travel, stays as it is). A name is the text of the frame without a change, also with the entity id of the game (for example `AEGS_Tiburon_SeatDashboard_Pilot_942389233278`).
-- `tracked_contract_in_frame` (only `cases-5.0.json`): what the frame tells about the tracked contract. `none`: no contract is tracked. `details`: the frame has the details of the contract, in `tracked_contract` of `player_status`. `without_details`: a contract is tracked, but the frame has no details (the game sends them only in one frame). The relay then gives the last details of the same runtime (see `TrackedContractInFrame` in `grpcFrameMapping.ts`).
+- `tracked_contract_in_frame` (only `cases-5.0.json`): what the frame tells about the tracked contract. `none`: no contract is tracked (no contract or the revision 0). `details`: the frame has the details of the contract, in `tracked_contract` of `player_status`. `without_details`: a contract is tracked, but the frame has no details (the game sends them once for each revision of the contract). The relay then gives the last details of the same runtime (see `TrackedContractInFrame` in `grpcFrameMapping.ts`).
+- `life_event_in_frame` (only `cases-5.0.json`): the type of the last life event of the frame (`GameEventType` of `gameTelemetryDefinitions.ts`: spawn, death, respawn or downed), or null. The relay keeps it in `last_life_event` of `player_status`. Thus `last_life_event` of `expected` is always null.
 
 The test of SAM selects the mapping with `game_version`, derives the values of each frame, and compares them with the expected values. It also checks that the capability versions are the current versions of the catalog.
+
+The desktop companion uses only `description` and `frame` of the cases. It finds these cases of `cases-5.0.json` by their description. Do not change the description or the frame of these cases:
+
+- "Seated as the pilot of a powered RSI Apollo Medivac, landed in a hangar of Levski in SCM, guns mode, with the debug info"
+- "Flight in the armistice zone of the People's Alliance in NAV mode with the doors open"
+- "On foot in Levski without the debug info, in the one frame with the details of the contract that the player tracked"
 
 ## `ip-address-marker/`
 

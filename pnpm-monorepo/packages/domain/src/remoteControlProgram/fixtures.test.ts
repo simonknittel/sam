@@ -114,6 +114,8 @@ interface GrpcFrameCase {
   readonly expected: Readonly<Record<string, unknown>>;
   /** What the frame tells about the tracked contract (only in `cases-5.0.json`) */
   readonly tracked_contract_in_frame?: string;
+  /** The last life event of the frame, or null (only in `cases-5.0.json`) */
+  readonly life_event_in_frame?: number | null;
 }
 
 interface GrpcFrameCasesFile {
@@ -286,7 +288,7 @@ describe("the mapping of the gRPC frames of 5.0", () => {
 
   test.each(grpcFrameCases)(
     "$description",
-    ({ frame, expected, tracked_contract_in_frame }) => {
+    ({ frame, expected, tracked_contract_in_frame, life_event_in_frame }) => {
       if (!mapping) throw new Error("No mapping of the game version");
 
       expect(mapGrpcFrame(mapping, Buffer.from(frame, "base64"))).toEqual({
@@ -298,6 +300,7 @@ describe("the mapping of the gRPC frames of 5.0", () => {
         })),
         refusedFields: [],
         trackedContract: tracked_contract_in_frame,
+        lifeEvent: life_event_in_frame,
       });
     },
   );
@@ -314,13 +317,13 @@ describe("the mapping of the gRPC frames of 5.0", () => {
 
       const fields = readRawFrameFields(
         Buffer.from(frame, "base64"),
-        mapping.packedFloatPaths,
+        mapping.frameDefinition,
       );
       for (const field of fields) {
-        const label = findRawFrameFieldLabel(mapping.fieldLabels, field.path);
+        const label = findRawFrameFieldLabel(mapping.fieldLabels, field);
         if (!label) continue;
 
-        const place = `${field.path} → ${label.capabilityId} ${label.path}`;
+        const place = `${field.name} → ${label.capabilityId} ${label.path}`;
         const value = readJsonPath(expected[label.capabilityId], label.path);
         expect(value, place).not.toBe(undefined);
 
@@ -339,12 +342,10 @@ describe("the mapping of the gRPC frames of 5.0", () => {
       grpcFrameCases.flatMap(({ frame }) =>
         readRawFrameFields(
           Buffer.from(frame, "base64"),
-          mapping.packedFloatPaths,
+          mapping.frameDefinition,
         )
-          .filter((field) =>
-            findRawFrameFieldLabel(mapping.fieldLabels, field.path),
-          )
-          .map((field) => field.path.replaceAll(/\[\d+\]/g, "")),
+          .filter((field) => findRawFrameFieldLabel(mapping.fieldLabels, field))
+          .map((field) => field.name?.replaceAll(/\[\d+\]/g, "")),
       ),
     );
 
