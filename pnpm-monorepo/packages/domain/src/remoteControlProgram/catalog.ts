@@ -287,6 +287,30 @@ export const ACTION_CAPABILITY_IDS = [
 
 export type ActionCapabilityId = (typeof ACTION_CAPABILITY_IDS)[number];
 
+/** The capabilities of the kinds "state" and "feed": the data of the catalog */
+export type ReadableCapabilityId = Exclude<
+  CatalogCapabilityId,
+  ActionCapabilityId
+>;
+
+const isReadableCapabilityId = (
+  capabilityId: CatalogCapabilityId,
+): capabilityId is ReadableCapabilityId =>
+  CAPABILITY_CATALOG[capabilityId].kind !== CapabilityKind.Action;
+
+/**
+ * The capabilities that a live grant and a history grant give, in the order
+ * of `CapabilityId`. A grant for actions (the operation `request`) gives only
+ * the capabilities of `ACTION_CAPABILITY_IDS`.
+ */
+export const READABLE_CAPABILITY_IDS = CATALOG_CAPABILITY_IDS.filter(
+  isReadableCapabilityId,
+);
+
+export const readableCapabilityIdSchema = z.enum(READABLE_CAPABILITY_IDS);
+
+export const actionCapabilityIdSchema = z.enum(ACTION_CAPABILITY_IDS);
+
 export interface ConnectorDefinition {
   readonly id: ConnectorId;
   /**

@@ -1,6 +1,8 @@
 import {
   AcknowledgementErrorCode,
   AcknowledgementResult,
+  ActionResult,
+  ActionResultReason,
   CAPABILITY_CATALOG,
   CapabilityId,
   DownMessageType,
@@ -528,6 +530,21 @@ export class ChannelClient {
 
       case DownMessageType.FeedEntryKeys:
         this.#handleOwnEntryKeys(message.content);
+        break;
+
+      // The browser runtime applies no actions: its announcement has no
+      // action rule, thus the relay sends it no request. It refuses a
+      // request at once, thus the requester does not wait for the end of
+      // the time to live.
+      case DownMessageType.ActionRequest:
+        this.#send(
+          connection,
+          createUpMessage(UpMessageType.ActionResult, {
+            request_id: message.content.request_id,
+            result: ActionResult.Refused,
+            reason: ActionResultReason.ActionsOff,
+          }),
+        );
         break;
 
       default:

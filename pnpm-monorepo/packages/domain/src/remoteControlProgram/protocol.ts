@@ -13,6 +13,7 @@ import {
   LOG_ENTRIES_CAPABILITY,
   RELAY_LIMITS,
   RuntimeKind,
+  type ActionCapabilityId,
 } from "./catalog.js";
 import { gameActionNameSchema } from "./gameActions.js";
 import {
@@ -546,6 +547,20 @@ export const isConnectorAnnounced = (
   announcement.connectors.some(
     (connector) =>
       connector.id === connectorId && connector.version === connectorVersion,
+  );
+
+/**
+ * The runtime of the announcement applies the requests of the action
+ * capability: its action rule is on. The relay sends an `action_request`
+ * only to such a runtime, and only on a connection of the protocol version
+ * `ACTIONS_PROTOCOL_VERSION` or higher.
+ */
+export const isActionRuleOn = (
+  announcement: AnnounceContent,
+  capabilityId: ActionCapabilityId,
+) =>
+  announcement.local_access_layer.action_rules.some(
+    (rule) => rule.capability_id === capabilityId && rule.is_on,
   );
 
 /**
