@@ -47,6 +47,10 @@ jobs:
           STRING_TO_SIGN=$'POST\n/apps/'"${APP_ID}"$'/events\n'"${QUERY_BASE}"
           SIGNATURE=$(printf '%s' "$STRING_TO_SIGN" | openssl dgst -sha256 -hmac "$APP_SECRET" -binary | xxd -p -c 256)
 
-          curl -X POST "${HOST}/apps/${APP_ID}/events?${QUERY_BASE}&auth_signature=${SIGNATURE}" \
+          # Soketi can also refuse an event with the status 200 and an error in
+          # the body, thus the status alone does not confirm the event
+          curl --fail-with-body -X POST "${HOST}/apps/${APP_ID}/events?${QUERY_BASE}&auth_signature=${SIGNATURE}" \
             -H "Content-Type: application/json" \
-            -d "$BODY"
+            -d "$BODY" \
+            | tee /dev/stderr \
+            | jq --exit-status '.ok == true' > /dev/null

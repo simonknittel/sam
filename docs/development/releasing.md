@@ -15,7 +15,7 @@ The [Release workflow](../../.github/workflows/release.yml) is the only procedur
 
 When the two deployments are complete, the workflow sends the `new` event to the `releases` channel of Soketi.
 
-The two deployments do not depend on each other. If the Lambda job fails, the app deployment can still succeed. Thus examine each job, not only the status of the run.
+The two deployments do not depend on each other. If the Lambda job fails, the app deployment can still succeed. If Soketi does not confirm an event, the job of this event fails, but the deployments continue. Thus examine each job, not only the status of the run.
 
 The workflow deploys the Lambda functions to the **test** AWS environment. A production AWS account does not exist yet, thus the test environment intentionally also operates as production (see [setup-test-and-production.md](./setup-test-and-production.md)).
 
