@@ -4,11 +4,7 @@ import { Tile } from "@/modules/common/components/Tile";
 import { formatActionResult } from "@/modules/remote-control-program/utils/actionResultTexts";
 import { SESSION_EXPIRED_TEXT } from "@/modules/remote-control-program/utils/remoteControlProgramTexts";
 import { api } from "@/trpc/react";
-import {
-  ActionResult,
-  GAME_ACTIONS,
-  type GameActionName,
-} from "@sam-monorepo/domain";
+import { ActionResult, type GameActionName } from "@sam-monorepo/domain";
 import { TRPCClientError } from "@trpc/client";
 import { useState } from "react";
 import toast from "react-hot-toast";
@@ -113,11 +109,6 @@ export const ActionsSection = ({ ownerCitizenId, actionNames }: Props) => {
     <Tile
       id={INSPECTOR_SECTION_IDS.actions}
       heading="Aktionen"
-      subheading={
-        actionNames.length < GAME_ACTIONS.length
-          ? `${actionNames.length} von ${GAME_ACTIONS.length} Aktionen, die du bei diesem Citizen auslösen darfst`
-          : `Alle ${GAME_ACTIONS.length} Aktionen, die das Spiel über die Game Telemetry anbietet`
-      }
       childrenClassName="flex flex-col gap-4"
     >
       {categories.map(({ category, actions }) => (

@@ -78,15 +78,7 @@ export const InspectorView = ({ owners }: Props) => {
               actionNames={owner.actionNames}
             />
 
-            <Tile
-              id={INSPECTOR_SECTION_IDS.actionLog}
-              heading="Protokoll"
-              subheading={
-                isOwn
-                  ? "In deinem Spiel, von dir und anderen"
-                  : "Nur deine Aktionen bei diesem Citizen"
-              }
-            >
+            <Tile id={INSPECTOR_SECTION_IDS.actionLog} heading="Protokoll">
               <ActionRequestList
                 key={ownerCitizenId}
                 ownerCitizenId={ownerCitizenId}

@@ -63,7 +63,6 @@ export const RawFrameSection = () => {
     <Tile
       id={INSPECTOR_SECTION_IDS.rawFrame}
       heading="Rohdaten"
-      subheading="Live aus der Game Telemetry"
       childrenClassName="flex flex-col gap-4"
     >
       <RawFrameContent query={query} />

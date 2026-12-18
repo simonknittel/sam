@@ -81,7 +81,6 @@ export const StateDataSection = ({ ownerCitizenId }: Props) => {
     <Tile
       id={INSPECTOR_SECTION_IDS.data}
       heading="Daten"
-      subheading="Live aus der Game Telemetry"
       childrenClassName="flex flex-col gap-6"
     >
       {problem && (
