@@ -19,8 +19,7 @@ export const ActionLogSection = () => {
   return (
     <SharingPopoverSection heading="Aktionsprotokoll">
       <p className="text-sm text-neutral-400">
-        Hier siehst du, wer zuletzt Aktionen in deinem Spiel ausgelöst hat und
-        was daraus wurde.
+        Hier siehst du, wer zuletzt Aktionen in deinem Spiel ausgelöst hat.
       </p>
 
       {ownCitizenId && activeTab === SharingPopoverTab.ActionLog && (

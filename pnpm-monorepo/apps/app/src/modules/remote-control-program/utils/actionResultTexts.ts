@@ -43,7 +43,7 @@ export const ACTION_RESULT_REASON_TEXTS: Readonly<
   [ActionResultReason.ActionMapInactive]: "Im Spiel gerade nicht möglich",
   [ActionResultReason.RateLimited]: "Zu schnell hintereinander",
   [ActionResultReason.Failed]: "Vom Spiel abgelehnt",
-  [ActionResultReason.HoldNotAllowed]: "Aktion kann nicht gehalten werden",
+  [ActionResultReason.HoldNotAllowed]: "Aktion unterstützt kein Hold",
   [ActionResultReason.Filtered]: "Vom Spiel gefiltert",
 };
 

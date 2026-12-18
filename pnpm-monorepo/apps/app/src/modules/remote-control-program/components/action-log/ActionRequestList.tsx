@@ -57,16 +57,35 @@ export const ActionRequestList = ({
 
   return (
     <div className="flex flex-col gap-3">
-      <ul className="-my-2 divide-y divide-white/10">
-        {requests.map((request) => (
-          <ActionRequestListItem
-            key={request.id}
-            request={request}
-            viewerCitizenId={viewerCitizenId}
-            now={now}
-          />
-        ))}
-      </ul>
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="text-left text-xs text-neutral-500">
+            <th scope="col" className="pr-3 pb-1 font-normal">
+              Aktion
+            </th>
+            <th scope="col" className="pr-3 pb-1 font-normal">
+              Ergebnis
+            </th>
+            <th scope="col" className="pr-3 pb-1 font-normal">
+              Von
+            </th>
+            <th scope="col" className="pb-1 text-right font-normal">
+              Wann
+            </th>
+          </tr>
+        </thead>
+
+        <tbody>
+          {requests.map((request) => (
+            <ActionRequestRow
+              key={request.id}
+              request={request}
+              viewerCitizenId={viewerCitizenId}
+              now={now}
+            />
+          ))}
+        </tbody>
+      </table>
 
       {query.isFetchNextPageError ? (
         <ErrorNote onRetry={() => void query.fetchNextPage()} />
@@ -104,33 +123,46 @@ const ErrorNote = ({ onRetry }: ErrorNoteProps) => (
   />
 );
 
-interface ActionRequestListItemProps {
+interface ActionRequestRowProps {
   readonly request: ActionRequestEntry;
   readonly viewerCitizenId: string;
   /** One clock for all entries */
   readonly now: Date;
 }
 
-const ActionRequestListItem = ({
+const ActionRequestRow = ({
   request,
   viewerCitizenId,
   now,
-}: ActionRequestListItemProps) => {
+}: ActionRequestRowProps) => {
   const isApplied = request.result === ActionResult.Applied;
 
   return (
-    <li className="flex flex-col gap-0.5 py-2 text-sm">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-        <span className="font-mono break-all">
-          {request.actionName}
-          {request.holdMilliseconds !== null && (
-            <span className="text-neutral-400">
-              {" "}
-              · {request.holdMilliseconds} ms gehalten
-            </span>
-          )}
-        </span>
+    <tr className="border-t border-white/10 align-top">
+      <td className="py-1 pr-3 font-mono break-all">
+        {request.actionName}
+        {request.holdMilliseconds !== null && (
+          <span className="block text-xs text-neutral-400">
+            Hold {request.holdMilliseconds} ms
+          </span>
+        )}
+      </td>
 
+      <td
+        className={clsx(
+          "py-1 pr-3",
+          isApplied ? "text-green-500" : "text-yellow-500",
+        )}
+      >
+        {formatActionResult(request.result, request.reason)}
+      </td>
+
+      <td className="py-1 pr-3 text-neutral-400">
+        <Requester request={request} viewerCitizenId={viewerCitizenId} />
+        {request.requesterKind === ActionRequesterKind.AiAgent && " (KI-Agent)"}
+      </td>
+
+      <td className="py-1 text-right whitespace-nowrap">
         <RelativeDate
           date={request.requestedAt}
           // The clock ticks every 10 seconds: a newer request is "jetzt", not in the future
@@ -141,17 +173,8 @@ const ActionRequestListItem = ({
           }
           className="text-xs text-neutral-500"
         />
-      </div>
-
-      <p className={clsx(isApplied ? "text-green-500" : "text-yellow-500")}>
-        {formatActionResult(request.result, request.reason)}
-      </p>
-
-      <p className="text-xs text-neutral-500">
-        <Requester request={request} viewerCitizenId={viewerCitizenId} />
-        {request.requesterKind === ActionRequesterKind.AiAgent && " (KI-Agent)"}
-      </p>
-    </li>
+      </td>
+    </tr>
   );
 };
 
@@ -161,12 +184,8 @@ interface RequesterProps {
 }
 
 const Requester = ({ request, viewerCitizenId }: RequesterProps) => {
-  if (!request.requester) return "Von einem gelöschten Citizen";
-  if (request.requester.id === viewerCitizenId) return "Von dir";
+  if (!request.requester) return "Gelöschter Citizen";
+  if (request.requester.id === viewerCitizenId) return "Du";
 
-  return (
-    <>
-      Von <CitizenLink citizen={request.requester} />
-    </>
-  );
+  return <CitizenLink citizen={request.requester} />;
 };

@@ -10,35 +10,46 @@ interface Props {
   readonly value: unknown;
 }
 
-/** Each field of the value of a state with its JSON path */
+/**
+ * Each field of the value of a state with its JSON path. A wide screen shows
+ * the first half of the rows on the left and the second half on the right.
+ */
 export const StateValueTable = ({ capabilityId, value }: Props) => {
   const rows = getStateValueRows(capabilityId, value);
+  const half = Math.ceil(rows.length / 2);
 
   return (
-    <table className="w-full table-fixed text-sm">
-      <thead className="sr-only">
-        <tr>
-          <th scope="col">Pfad</th>
-          <th scope="col">Wert</th>
-        </tr>
-      </thead>
+    <div className="grid gap-x-8 lg:grid-cols-2">
+      {[rows.slice(0, half), rows.slice(half)].map(
+        (columnRows, index) =>
+          columnRows.length > 0 && (
+            <table key={index} className="w-full table-fixed self-start text-sm">
+              <thead className="sr-only">
+                <tr>
+                  <th scope="col">Pfad</th>
+                  <th scope="col">Wert</th>
+                </tr>
+              </thead>
 
-      <tbody>
-        {rows.map((row) => (
-          <tr key={row.path} className="border-t border-white/5">
-            <th
-              scope="row"
-              className="py-1 pr-4 text-left align-top font-mono font-normal break-all text-neutral-400"
-            >
-              {row.path}
-            </th>
-            <td className="py-1 align-top break-all">
-              <ValueCell value={row.value} />
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+              <tbody>
+                {columnRows.map((row) => (
+                  <tr key={row.path} className="border-t border-white/5">
+                    <th
+                      scope="row"
+                      className="py-0.5 pr-4 text-left align-top font-mono font-normal break-all text-neutral-400"
+                    >
+                      {row.path}
+                    </th>
+                    <td className="py-0.5 align-top break-all">
+                      <ValueCell value={row.value} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ),
+      )}
+    </div>
   );
 };
 

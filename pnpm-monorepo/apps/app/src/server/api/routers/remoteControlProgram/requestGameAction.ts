@@ -42,7 +42,7 @@ export const requestGameAction = protectedProcedure
       if (error instanceof ValidationError)
         throw new TRPCError({
           code: "BAD_REQUEST",
-          message: "Diese Aktion kann man nicht gedrückt halten.",
+          message: "Diese Aktion unterstützt kein Hold.",
         });
 
       throw toRemoteControlProgramTrpcError(

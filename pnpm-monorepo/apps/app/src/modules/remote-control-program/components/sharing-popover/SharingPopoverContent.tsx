@@ -68,7 +68,7 @@ export const SharingPopoverContent = ({ locationOfControlUi }: Props) => {
   const [runtimeTab, setRuntimeTab] = useState(
     initialLocation.tab === SharingPopoverTab.Runtimes
       ? initialLocation.runtimeTab
-      : SharingPopoverRuntimeTab.Browser,
+      : SharingPopoverRuntimeTab.DesktopCompanion,
   );
 
   const serverState = (

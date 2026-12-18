@@ -55,12 +55,12 @@ interface ConnectorPart extends Part {
 
 const RUNTIMES: readonly RuntimePart[] = [
   {
-    tab: SharingPopoverRuntimeTab.Browser,
-    description: "Läuft, solange ein Tab mit SAM geöffnet ist",
-  },
-  {
     tab: SharingPopoverRuntimeTab.DesktopCompanion,
     description: "Eine Desktop-App für Windows",
+  },
+  {
+    tab: SharingPopoverRuntimeTab.Browser,
+    description: "Läuft, solange ein Tab mit SAM geöffnet ist",
   },
 ];
 
@@ -69,8 +69,8 @@ const CONNECTORS: readonly ConnectorPart[] = [
     name: "Game Logs",
     description: "Liest die Log-Dateien von Star Citizen",
     support: {
-      [SharingPopoverRuntimeTab.Browser]: ConnectorSupport.Available,
       [SharingPopoverRuntimeTab.DesktopCompanion]: ConnectorSupport.Beta,
+      [SharingPopoverRuntimeTab.Browser]: ConnectorSupport.Available,
     },
   },
   {
@@ -78,8 +78,8 @@ const CONNECTORS: readonly ConnectorPart[] = [
     description:
       "Liest Live-Daten wie Gesundheit und Standort direkt aus dem laufenden Spiel",
     support: {
-      [SharingPopoverRuntimeTab.Browser]: ConnectorSupport.NotPossible,
       [SharingPopoverRuntimeTab.DesktopCompanion]: ConnectorSupport.Beta,
+      [SharingPopoverRuntimeTab.Browser]: ConnectorSupport.NotPossible,
     },
   },
 ];

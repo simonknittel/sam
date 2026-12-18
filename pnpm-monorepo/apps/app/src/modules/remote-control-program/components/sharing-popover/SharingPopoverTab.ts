@@ -7,9 +7,10 @@ export enum SharingPopoverTab {
   ActionLog = "action_log",
 }
 
+/** The order of the values is the order of the sub-tabs */
 export enum SharingPopoverRuntimeTab {
-  Browser = "browser",
   DesktopCompanion = "desktop_companion",
+  Browser = "browser",
 }
 
 /** A sub-tab of the tab of the runtimes */
@@ -39,8 +40,8 @@ export const SHARING_POPOVER_TAB_LABELS: Readonly<
 export const SHARING_POPOVER_RUNTIME_TAB_LABELS: Readonly<
   Record<SharingPopoverRuntimeTab, string>
 > = {
-  [SharingPopoverRuntimeTab.Browser]: "Browser",
   [SharingPopoverRuntimeTab.DesktopCompanion]: "Desktop Companion",
+  [SharingPopoverRuntimeTab.Browser]: "Browser",
 };
 
 /** For example "Runtimes › Browser" */

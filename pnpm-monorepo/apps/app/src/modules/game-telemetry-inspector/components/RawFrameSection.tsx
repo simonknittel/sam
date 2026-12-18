@@ -67,11 +67,6 @@ export const RawFrameSection = () => {
       }
       childrenClassName="flex flex-col gap-4"
     >
-      <p className="text-sm text-neutral-400">
-        Das sind alle Felder, die das Spiel über die Game Telemetry sendet, auch
-        die, die SAM noch nicht benennt. Nur du siehst sie.
-      </p>
-
       <RawFrameContent query={query} />
     </Tile>
   );
@@ -120,40 +115,56 @@ const RawFrameContent = ({ query }: RawFrameContentProps) => {
       )}
 
       {frame.fields.length > 0 && (
-        <table className="w-full table-fixed text-sm">
-          <thead>
-            <tr className="text-left text-xs text-neutral-500">
-              <th scope="col" className="w-1/3 pb-1 font-normal">
-                Pfad
-              </th>
-              <th scope="col" className="w-28 pb-1 font-normal">
-                Typ
-              </th>
-              <th scope="col" className="pb-1 font-normal">
-                Wert
-              </th>
-            </tr>
-          </thead>
+        <div className="grid gap-x-8 lg:grid-cols-2">
+          {splitInHalves(frame.fields).map(
+            (fields, index) =>
+              fields.length > 0 && (
+                <table
+                  key={index}
+                  className="w-full table-fixed self-start text-sm"
+                >
+                  <thead>
+                    <tr className="text-left text-xs text-neutral-500">
+                      <th scope="col" className="w-2/5 pb-1 font-normal">
+                        Pfad
+                      </th>
+                      <th scope="col" className="w-24 pb-1 font-normal">
+                        Typ
+                      </th>
+                      <th scope="col" className="pb-1 font-normal">
+                        Wert
+                      </th>
+                    </tr>
+                  </thead>
 
-          <tbody className="font-mono">
-            {frame.fields.map((field) => (
-              <tr key={field.path} className="border-t border-white/5">
-                <td className="py-1 pr-4 align-top break-all text-neutral-400">
-                  {field.path}
-                </td>
-                <td className="py-1 pr-4 align-top text-neutral-500">
-                  {field.kind}
-                </td>
-                <td className="py-1 align-top break-all">
-                  {formatFieldValue(field)}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+                  <tbody className="font-mono">
+                    {fields.map((field) => (
+                      <tr key={field.path} className="border-t border-white/5">
+                        <td className="py-0.5 pr-4 align-top break-all text-neutral-400">
+                          {field.path}
+                        </td>
+                        <td className="py-0.5 pr-4 align-top text-neutral-500">
+                          {field.kind}
+                        </td>
+                        <td className="py-0.5 align-top break-all">
+                          {formatFieldValue(field)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              ),
+          )}
+        </div>
       )}
     </>
   );
+};
+
+/** A wide screen shows the first half on the left, the second on the right */
+const splitInHalves = <Item,>(items: readonly Item[]) => {
+  const half = Math.ceil(items.length / 2);
+  return [items.slice(0, half), items.slice(half)];
 };
 
 interface MetaItemProps {
