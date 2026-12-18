@@ -23,7 +23,11 @@ import {
 /** The remaining times of the grants change each minute */
 const CLOCK_INTERVAL_MILLISECONDS = 60_000;
 
-const GRANT_OPERATIONS = [GrantOperation.Read, GrantOperation.ReadHistory];
+const GRANT_OPERATIONS = [
+  GrantOperation.Read,
+  GrantOperation.ReadHistory,
+  GrantOperation.Request,
+];
 
 interface Props extends Omit<GranteeKindOptions, "operation"> {
   /** The active grants of both kinds, the newest first */

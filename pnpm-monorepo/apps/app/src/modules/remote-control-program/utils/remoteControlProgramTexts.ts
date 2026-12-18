@@ -35,11 +35,11 @@ export const SESSION_EXPIRED_TEXT =
   "Deine Anmeldung bei SAM ist abgelaufen. Melde dich neu an.";
 
 /**
- * The two kinds of grants (see "Remote access layer" of
+ * The three kinds of grants (see "Remote access layer" of
  * `docs/architecture/remote-control-program/README.md`). Admin mode does not replace a
  * grant.
  */
-export const GRANT_KINDS_TEXT = `Deine Daten der letzten ${LIVE_WINDOW_HOURS} Stunden sieht nur, wem du eine Live-Freigabe gibst. Ältere Daten sieht nur, wem du eine Verlaufsfreigabe gibst. Ohne Freigabe siehst nur du deine Daten.`;
+export const GRANT_KINDS_TEXT = `Deine Daten der letzten ${LIVE_WINDOW_HOURS} Stunden sieht nur, wem du eine Live-Freigabe gibst. Ältere Daten sieht nur, wem du eine Verlaufsfreigabe gibst. Ohne Freigabe siehst nur du deine Daten. Aktionen in deinem Spiel darf nur auslösen, wem du eine Aktionsfreigabe gibst.`;
 
 /** The history is private by default */
 export const PRIVATE_HISTORY_TEXT = `Ohne Verlaufsfreigabe sieht niemand außer dir deine Daten, die älter als ${LIVE_WINDOW_HOURS} Stunden sind.`;
@@ -50,4 +50,4 @@ export const PRIVATE_HISTORY_TEXT = `Ohne Verlaufsfreigabe sieht niemand außer 
  * starts with "Sie", thus it follows a sentence about a history grant.
  */
 export const HISTORY_UPLOADED_DATA_TEXT =
-  "Sie zeigt aber nur Daten, die hochgeladen wurden, während eine Runtime lief. Ältere Game Logs kannst du unter „Ältere Game Logs hochladen“ nachträglich hochladen, den Spieler- und Schiffsstatus und den Kontostand nicht.";
+  "Sie zeigt aber nur Daten, die hochgeladen wurden, während eine Runtime lief. Ältere Game Logs kannst du unter „Ältere Game Logs hochladen“ nachträglich hochladen, die Daten der Game Telemetry nicht.";

@@ -18,6 +18,7 @@ const SHARING_POPOVER_LOCATIONS: ReadonlyMap<string, SharingPopoverLocation> =
     ["grants", { tab: SharingPopoverTab.Grants }],
     ["runtimes/browser", BROWSER_RUNTIME_LOCATION],
     ["runtimes/desktop_companion", DESKTOP_COMPANION_LOCATION],
+    ["action_log", { tab: SharingPopoverTab.ActionLog }],
   ]);
 
 export const isSharingPopoverUrl = (url: string) =>
