@@ -15,7 +15,10 @@ import {
   LOG_ANALYZER_PAGE_PATH,
   LOG_ANALYZER_PERMISSIONS,
 } from "../fixtures/log-analyzer";
-import { sharingPopoverTrigger } from "../fixtures/remote-control-program";
+import {
+  friendListTrigger,
+  sharingPopoverTrigger,
+} from "../fixtures/remote-control-program";
 import { expect, test } from "../fixtures/test";
 
 /**
@@ -159,6 +162,7 @@ const expectLogAnalyzerAccess = async (
   /** The shortcut listener is only available after the hydration */
   await waitForAppShellHydration(page);
   await expect(sharingPopoverTrigger(page)).toHaveCount(isOpen ? 1 : 0);
+  await expect(friendListTrigger(page)).toHaveCount(isOpen ? 1 : 0);
 
   const cmdK = page.getByRole("dialog", { name: "Navigation" });
   await page.keyboard.press("ControlOrMeta+k");
@@ -211,6 +215,7 @@ test("the Log Analyzer and the sharing popover need remoteControlProgram;use", a
   await expect(page.getByText(FORBIDDEN_TEXT)).toBeVisible();
   await waitForAppShellHydration(page);
   await expect(sharingPopoverTrigger(page)).toHaveCount(0);
+  await expect(friendListTrigger(page)).toHaveCount(0);
 });
 
 /** The settings need a permission of their own, also for a reader of the Spynet */

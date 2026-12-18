@@ -21,13 +21,24 @@ const checkoutId = createHash("sha256")
 export const postgresImage =
   "timescale/timescaledb:2.32.2-pg18@sha256:6b38681d5832254df944b5af2afaaacbe624fe51d6a3027d0a6413da4240eedf";
 
-/** The command line of the psql service of compose.yml (see there). */
+/**
+ * The command line of the psql service of compose.yml (see there), with a
+ * higher limit of connections
+ */
 export const postgresCommand = [
   "postgres",
   "-c",
   "shared_preload_libraries=timescaledb",
   "-c",
   "timescaledb.telemetry_level=off",
+  /**
+   * Each worker has 4 connection pools with a maximum of 10 connections: the
+   * app, the relay service, the collab service and the fixtures. With many
+   * workers, the default of 100 is not sufficient: Postgres then refuses
+   * connections, and tests fail at random.
+   */
+  "-c",
+  "max_connections=500",
 ];
 
 /** The environment of the psql service of compose.yml (see there). */
