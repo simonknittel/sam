@@ -4,6 +4,7 @@ import {
   AcknowledgementResult,
   announceContentSchema,
   CAPABILITY_CATALOG,
+  CapabilityId,
   ConnectorId,
   findGrpcFrameMapping,
   GRPC_CONNECTOR,
@@ -12,10 +13,12 @@ import {
   mapGrpcFrame,
   runtimeIdSchema,
   STATE_CAPABILITY_IDS,
+  TrackedContractInFrame,
   type GrpcFrameMapping,
   type GrpcFramesContent,
   type RefusedStateField,
   type StateCapabilityId,
+  type StateValue,
 } from "@sam-monorepo/domain";
 import * as z from "zod";
 import type { Actor } from "../../actor.js";
@@ -137,6 +140,66 @@ interface DecodedFrame {
   readonly observedAt: Date;
 }
 
+interface RuntimeOwner {
+  readonly ownerId: string;
+  readonly runtimeId: string;
+}
+
+/**
+ * The game sends the details of a tracked contract only in the one frame
+ * where the player started to track it (see `TrackedContractInFrame`). The
+ * memory keeps the last details of the runtime, and a frame of the same
+ * tracked contract without details gets them (decision 66). Without details
+ * in the memory, `tracked_contract` stays null. Each frame of a batch
+ * changes the memory in the order of the frames.
+ */
+const applyTrackedContract = (
+  memory: StateUploadMemory,
+  { ownerId, runtimeId }: RuntimeOwner,
+  values: readonly StateValue[],
+  trackedContract: TrackedContractInFrame,
+): StateValue[] => {
+  const playerStatus = values.find(
+    (stateValue) => stateValue.capability_id === CapabilityId.PlayerStatus,
+  );
+
+  switch (trackedContract) {
+    case TrackedContractInFrame.None:
+      memory.setTrackedContract(ownerId, runtimeId, null);
+      return [...values];
+
+    case TrackedContractInFrame.Details:
+      memory.setTrackedContract(
+        ownerId,
+        runtimeId,
+        playerStatus?.capability_id === CapabilityId.PlayerStatus
+          ? playerStatus.value.tracked_contract
+          : null,
+      );
+      return [...values];
+
+    case TrackedContractInFrame.WithoutDetails: {
+      const rememberedContract = memory.getTrackedContract(ownerId, runtimeId);
+      return values.map((stateValue) =>
+        stateValue.capability_id === CapabilityId.PlayerStatus
+          ? {
+              ...stateValue,
+              value: {
+                ...stateValue.value,
+                tracked_contract: rememberedContract,
+              },
+            }
+          : stateValue,
+      );
+    }
+
+    default:
+      throw new Error(
+        `Unknown tracked contract: ${trackedContract satisfies never}`,
+      );
+  }
+};
+
 /**
  * The newest value of each capability in the frames (in the order of their
  * arrival), the frames that did not decode and the refused fields
@@ -144,6 +207,8 @@ interface DecodedFrame {
 const deriveNewestValues = (
   mapping: GrpcFrameMapping,
   frames: readonly DecodedFrame[],
+  memory: StateUploadMemory,
+  owner: RuntimeOwner,
 ) => {
   const newestValues = new Map<StateCapabilityId, DerivedStateValue>();
   const notDecodedReasons: string[] = [];
@@ -157,7 +222,13 @@ const deriveNewestValues = (
     }
 
     refusedFields.push(...result.refusedFields);
-    for (const stateValue of result.values)
+    const values = applyTrackedContract(
+      memory,
+      owner,
+      result.values,
+      result.trackedContract,
+    );
+    for (const stateValue of values)
       newestValues.set(stateValue.capability_id, {
         stateValue,
         observedAt: frame.observedAt,
@@ -206,7 +277,10 @@ const toUniqueRefusedFields = (refusedFields: readonly RefusedStateField[]) =>
  * values, and a field that the schema of its capability refuses removes its
  * part or its value. A batch without a game version, or without a mapping of
  * its game version, gives no values. The log gets the reasons and the
- * refused fields of a batch, without the frames and without values.
+ * refused fields of a batch, without the frames and without values. The
+ * memory of the relay service (`context.stateUploadMemory`) gives the
+ * details of the tracked contract to the frames without them (see
+ * `applyTrackedContract()`).
  *
  * The use case also stores the newest frame of the batch as a raw frame, also
  * when the batch gives no values. The raw frame commits together with the
@@ -251,8 +325,9 @@ export const publishGrpcFrames = (
       observedAt: getObservedAt(new Date(frame.observed_at), now),
     }));
     const mapping = findGrpcFrameMapping(content.game_version);
+    const memory = context.stateUploadMemory ?? new StateUploadMemory();
     const { values, notDecodedReasons, refusedFields } = mapping
-      ? deriveNewestValues(mapping, frames)
+      ? deriveNewestValues(mapping, frames, memory, owner)
       : { values: [], notDecodedReasons: [], refusedFields: [] };
     span.setAttributes({
       "remote_control_program.mapping_version": mapping?.version ?? "none",
@@ -316,7 +391,7 @@ export const publishGrpcFrames = (
             },
             values,
             now,
-            memory: context.stateUploadMemory ?? new StateUploadMemory(),
+            memory,
             additionalWrites: rawFrameWrites,
           });
 

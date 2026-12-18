@@ -1,4 +1,6 @@
 import type {
+  RemoteControlProgramGameSessionHistory,
+  RemoteControlProgramLocationHistory,
   RemoteControlProgramPlayerStatusHistory,
   RemoteControlProgramWalletBalanceHistory,
 } from "@sam-monorepo/database/client";
@@ -30,9 +32,11 @@ import {
 } from "./stateHistoryQueries.js";
 
 /**
- * The upper limit of one page. A history row has approximately 20 columns,
- * thus 1,000 rows keep a response below 1 MB. A session of 4 hours gives
- * approximately 480 rows for each capability and owner.
+ * The upper limit of one page. A row of `player_status` version 2 has
+ * approximately 80 columns and the list of the weapons, thus 1,000 rows give
+ * a response of approximately 2 to 3 MB. The rows of the other states are
+ * smaller. A session of 4 hours gives approximately 480 rows for each
+ * capability and owner.
  */
 export const MAXIMUM_STATE_HISTORY_ROWS_PER_READ = 1_000;
 
@@ -81,6 +85,14 @@ export type StateHistoryRows =
   | {
       readonly capabilityId: typeof CapabilityId.WalletBalance;
       readonly rows: RemoteControlProgramWalletBalanceHistory[];
+    }
+  | {
+      readonly capabilityId: typeof CapabilityId.Location;
+      readonly rows: RemoteControlProgramLocationHistory[];
+    }
+  | {
+      readonly capabilityId: typeof CapabilityId.GameSession;
+      readonly rows: RemoteControlProgramGameSessionHistory[];
     };
 
 export type ReadStateHistoryOutput = StateHistoryRows & {
@@ -233,6 +245,26 @@ export const readStateHistory = (
           capabilityId: input.capability_id,
           ...toPage(
             await context.prisma.remoteControlProgramWalletBalanceHistory.findMany(
+              query,
+            ),
+          ),
+        };
+
+      case CapabilityId.Location:
+        return {
+          capabilityId: input.capability_id,
+          ...toPage(
+            await context.prisma.remoteControlProgramLocationHistory.findMany(
+              query,
+            ),
+          ),
+        };
+
+      case CapabilityId.GameSession:
+        return {
+          capabilityId: input.capability_id,
+          ...toPage(
+            await context.prisma.remoteControlProgramGameSessionHistory.findMany(
               query,
             ),
           ),

@@ -1,4 +1,8 @@
-import type { ConnectorId, StateCapabilityId } from "@sam-monorepo/domain";
+import type {
+  ConnectorId,
+  StateCapabilityId,
+  TrackedContract,
+} from "@sam-monorepo/domain";
 import type { ApplicationContext } from "../../context.js";
 
 /**
@@ -61,12 +65,19 @@ const toStateKey = ({ connectorId, capabilityId }: StateUploadKey) =>
  * connection closes, thus the open connections bound the times of the
  * runtimes. The citizens with an upload bound the history times: one for
  * each owner, capability and connector.
+ *
+ * The memory also keeps the details of the tracked contract of each runtime:
+ * the game sends them only in one frame (decision 66). Unlike the times, the
+ * database cannot give them again: after a restart or a new connection, the
+ * frames give no details until the player tracks a contract again.
  */
 export class StateUploadMemory {
   /** By `toHistoryKey()` */
   readonly #historyRecordedAtByKey = new Map<string, Date | null>();
   /** By `toRuntimeKey()`, then by `toStateKey()` */
   readonly #observedAtByRuntime = new Map<string, Map<string, Date | null>>();
+  /** By `toRuntimeKey()` */
+  readonly #trackedContractByRuntime = new Map<string, TrackedContract>();
 
   get(key: StateUploadKey): StateUploadTimes | undefined {
     const historyRecordedAt = this.#historyRecordedAtByKey.get(
@@ -127,9 +138,32 @@ export class StateUploadMemory {
     this.#observedAtByRuntime.get(toRuntimeKey(key))?.delete(toStateKey(key));
   }
 
+  /** The last details of the tracked contract of the runtime */
+  getTrackedContract(ownerId: string, runtimeId: string) {
+    return (
+      this.#trackedContractByRuntime.get(
+        toRuntimeKey({ ownerId, runtimeId }),
+      ) ?? null
+    );
+  }
+
+  /** Null forgets the details: the player tracks no contract */
+  setTrackedContract(
+    ownerId: string,
+    runtimeId: string,
+    trackedContract: TrackedContract | null,
+  ) {
+    const runtimeKey = toRuntimeKey({ ownerId, runtimeId });
+    if (trackedContract === null)
+      this.#trackedContractByRuntime.delete(runtimeKey);
+    else this.#trackedContractByRuntime.set(runtimeKey, trackedContract);
+  }
+
   /** When the connection of the runtime closes */
   forgetRuntime(ownerId: string, runtimeId: string) {
-    this.#observedAtByRuntime.delete(toRuntimeKey({ ownerId, runtimeId }));
+    const runtimeKey = toRuntimeKey({ ownerId, runtimeId });
+    this.#observedAtByRuntime.delete(runtimeKey);
+    this.#trackedContractByRuntime.delete(runtimeKey);
   }
 }
 
