@@ -3,7 +3,7 @@
 > [!NOTE]
 > This document describes the architecture of the Remote Control Program. The open work is in the [issues with the label `RCP`](https://github.com/simonknittel/sam/issues?q=is%3Aissue%20state%3Aopen%20label%3ARCP). When a plan or the code changes a decision, update this document.
 
-The Remote Control Program connects the Star Citizen game client on the machine of a user with SAM. It moves the state of the game client (for example the health, the location or the log entries) to SAM. It moves actions from SAM to the game client, for example "open the doors of my ship" (planned, [#2292](https://github.com/simonknittel/sam/issues/2292)). The user decides what leaves the machine, who in SAM can read it, and which actions the game client applies.
+The Remote Control Program connects the Star Citizen game client on the machine of a user with SAM. It moves the state of the game client (for example the health, the location or the log entries) to SAM. It moves actions from SAM to the game client, for example "open the doors of my ship". The user decides what leaves the machine, who in SAM can read it, and which actions the game client applies.
 
 The control UIs are the [Log Analyzer](#log-analyzer), the [lineup status](#lineup-status) and the [aUEC Wallet](#auec-wallet).
 
@@ -44,7 +44,7 @@ Documents in this folder:
 | Game version | `Version` of `build_manifest.id` of an environment folder, for example `4.10.201.48085` (see [Game build](./grpc-interface.md#game-build)). |
 | Mapping | The definitions of the fields and the rules that give the values of the states from the frames of a range of game versions (see [Field mappings of the gRPC frames](#field-mappings-of-the-grpc-frames)). |
 | Raw frame | A frame that the relay stores without a change (see [History](#history)). |
-| Capability | A typed and versioned contract for one type of data or one action. All parts share one catalog of capabilities. There are three kinds: state, feed and action (planned, [#2292](https://github.com/simonknittel/sam/issues/2292)). |
+| Capability | A typed and versioned contract for one type of data or one action. All parts share one catalog of capabilities. There are three kinds: state, feed and action. |
 | Channel | The transport of a capability between a runtime and the relay, or between the relay and a consumer. It has a direction and a timing: realtime, or periodic (planned). |
 | Relay | The part of SAM that receives the data of the runtimes, stores it, applies the remote access layer, gives the data to the consumers and sends the action requests to the runtimes. |
 | Local access layer | The rules in a runtime: which data leaves the machine, and which actions the runtime applies. |
@@ -105,21 +105,21 @@ flowchart LR
   popover -.-> remoteAccess
 ```
 
-The diagram shows the logical flow. The [Channels](#channels) section tells which transports carry the messages. The actions are planned ([#2292](https://github.com/simonknittel/sam/issues/2292)): the action requests, the action results and the local action log.
+The diagram shows the logical flow. The [Channels](#channels) section tells which transports carry the messages. The local action log of the desktop companion is planned ([#2292](https://github.com/simonknittel/sam/issues/2292)).
 
 ## Principles
 
 Each part of the Remote Control Program obeys these rules.
 
 1. **Capabilities decouple the parts.** A connector knows only the capabilities that it supplies. The gRPC connector knows none: it uploads frames, and the relay derives its capabilities (decision 47). A consumer knows only the capabilities that it uses. A connector and a consumer never know each other.
-2. **All is off by default.** Data leaves the machine only after the owner turns it on in the local access layer: a capability of the log file connector, or the switch of the gRPC connector. A different citizen reads the live data of a capability only with a live grant, and its older data only with a history grant (decision 30).
+2. **All is off by default.** Data leaves the machine only after the owner turns it on in the local access layer: a capability of the log file connector, or the switch of the gRPC connector. A runtime applies actions only after the owner turns on the switch of the actions. A different citizen reads the live data of a capability only with a live grant, and its older data only with a history grant (decision 30).
 3. **The local access layer is the upper limit.** SAM cannot change the rules of a local access layer. A grant cannot give access to data that does not leave the machine, or to an action that the runtime refuses.
 4. **The access is the intersection of all layers.** See [Effective access](#effective-access). A consumer can limit the access more with its own permission (decision 24).
 5. **The remote access layer applies at each delivery and at each read.** A subscription does not keep an access. Each delivery and each read applies the grants again, with the current live window. When a live grant expires or the owner revokes it, the live data stops within seconds. When the owner revokes a history grant, the next read gives no older data.
 6. **The use cases enforce the remote access layer.** The relay is a set of use cases in `application`, like the permission checks (see [Architecture](../README.md#the-layers)). Only these use cases touch the tables of the Remote Control Program (decision 45). Thus a new consumer cannot forget a check. Only the relay sends messages to the realtime service. A runtime never publishes to it directly.
-7. **Actions are named and typed** (planned, [#2292](https://github.com/simonknittel/sam/issues/2292)). An action is an entry in the catalog with a schema for its parameters. A connector never applies free-form input from SAM. A game action that the catalog does not contain cannot be requested.
-8. **Actions expire** (planned, [#2292](https://github.com/simonknittel/sam/issues/2292)). Each action request has a time to live. A runtime does not apply a request after its time to live (result `expired`). When no runtime of the owner can apply a request, the relay answers immediately (result `unavailable`).
-9. **Each action request goes into the action log** (planned, [#2292](https://github.com/simonknittel/sam/issues/2292)). The relay stores each action request with its result in the database and writes audit events (see [Action log](#action-log)).
+7. **Actions are named and typed.** An action is an entry in the catalog with a schema for its parameters. A connector never applies free-form input from SAM. A game action that the catalog does not contain cannot be requested.
+8. **Actions expire.** Each action request has a time to live. A runtime does not apply a request after its time to live (result `expired`). When no runtime of the owner can apply a request, the relay answers immediately (result `unavailable`).
+9. **Each action request goes into the action log.** The relay stores each action request with its result in the database and writes an audit event (see [Action log](#action-log)).
 10. **A released capability version does not change.** To change a capability, release a new version. This is the same rule as for the audit event types and the patterns of the Log Analyzer (see [Immutable definitions](../../development/code-conventions.md#immutable-definitions)).
 11. **One definition for all languages.** The browser runtime and the relay use TypeScript. The desktop companion uses Rust (decision 2). Thus a connector can have two implementations, for example the log file connector. The catalog, the patterns of the log file, the rule of the header of the log files and the rule of the game version (decision 17), the rule for the IP addresses (decision 22) and the protocol of the relay service (see [Protocol](#protocol)) have one definition, and both languages use it. Shared test data (for example log lines and gRPC messages with the expected results) makes sure that each implementation gives the same result.
 12. **The log file connector parses on the machine.** Only its matched entries leave the machine, never a full log file. The gRPC connector does not parse: it uploads the frames without a change, and the relay decodes them (decision 47).
@@ -159,7 +159,7 @@ Each part of the Remote Control Program obeys these rules.
 - The owner selects the Star Citizen folder once, in the onboarding after the sign-in. Each folder inside it is also correct: the program finds the Star Citizen folder (see [The log file connector](#the-log-file-connector)).
 - The program checks the `USER.cfg` of each environment folder for the lines of the server (see [Enable the server](./grpc-interface.md#enable-game-telemetry)), and shows the result of each folder. After a confirmation of the owner, it makes a backup copy of the file and turns the lines on or off. The game reads them at its next start. A browser cannot do this: Chromium does not give access to `.cfg` files on Windows.
 - It looks for a new release, and installs it only after the owner confirms it, never automatically (decisions 20, 57 and 58). [Updates](https://github.com/simonknittel/sam-desktop-companion/blob/main/docs/updates.md) of the desktop companion tells the times of the checks, the release files, the checks of the release manifest and the installation.
-- Its UI controls the local access layer. It asks the questions of "ask each time" (planned, [#2292](https://github.com/simonknittel/sam/issues/2292)). It shows no data of the game: the control UIs in SAM show the data.
+- Its UI controls the local access layer, also the switch of the actions (decision 63, planned, [#2292](https://github.com/simonknittel/sam/issues/2292)). It shows no data of the game: the control UIs in SAM show the data.
 
 ### Announcement
 
@@ -167,7 +167,7 @@ The owner can use more than one runtime at the same time. Each runtime has an id
 
 - its id and its kind,
 - its connectors that can read their interface, and the capabilities and versions that they can supply,
-- a summary of its local access layer: the rule of each announced capability (`capability_rules`), and the switch of each connector that announces no capabilities (`connector_rules`).
+- a summary of its local access layer: the rule of each announced capability (`capability_rules`), the switch of each connector that announces no capabilities (`connector_rules`), and, from protocol 6, the switch of each action capability (`action_rules`). An announcement of protocol 5 has no action rules: the relay service stores it without them.
 
 The gRPC connector names no capabilities in the announcement. Its capabilities are the capabilities of the gRPC connector in the catalog, because the relay derives them (decision 47).
 
@@ -180,9 +180,9 @@ The relay keeps the announcement while the runtime is online (see [Presence](#pr
 | Connector | Interface of the game client | Capabilities (examples) | Runtimes |
 | - | - | - | - |
 | Log file | `Game.log` and the old log files | `log_entries` | Browser runtime, desktop companion |
-| gRPC | The gRPC interface | `player_status`, `wallet_balance`, the named game actions (planned, [#2292](https://github.com/simonknittel/sam/issues/2292)) | Desktop companion |
+| gRPC | The gRPC interface | `player_status`, `wallet_balance`, `game_actions` | Desktop companion |
 
-- A connector supplies capabilities and applies actions (planned, [#2292](https://github.com/simonknittel/sam/issues/2292)). It does not know the channels, the relay or the consumers.
+- A connector supplies capabilities and applies actions. It does not know the channels, the relay or the consumers.
 - A connector reads its interface at its own rate, for example the log file each 10 seconds. This rate is internal. It is not the timing of a channel.
 
 ### The log file connector
@@ -201,7 +201,7 @@ The browser runtime and the desktop companion have one implementation each, in T
 The [gRPC interface of the game client](./grpc-interface.md) has these results for the architecture:
 
 - No browser can use the interface (see [Browser access](./grpc-interface.md#browser-access)). Thus the gRPC connector runs only in the desktop companion.
-- The game client supplies named actions (for example `v_open_all_doors`) and applies them itself. Thus the actions of the Remote Control Program need no simulated input. The catalog maps an action capability to the names of the game actions (planned, [#2292](https://github.com/simonknittel/sam/issues/2292)). Actions such as `v_self_destruct` and `v_eject` stay out of the catalog.
+- The game client supplies named actions (for example `v_open_all_doors`) and applies them itself. Thus the actions of the Remote Control Program need no simulated input. The capability `game_actions` contains all 191 game actions of the interface (`GAME_ACTIONS` in [gameActions.ts](../../../pnpm-monorepo/packages/domain/src/remoteControlProgram/gameActions.ts)), also `v_self_destruct`, `v_eject` and the emergency exit (decision 64). A game action that is not in this list cannot be requested.
 - The gRPC interface is the source of truth for the state of the game client. `Game.log` does not always show the actual state. Thus the states come from the gRPC connector. The log file connector supplies only the feed of the log entries.
 - The connector is a pass-through (decision 47): it uploads the frames without a change, and the relay derives the values of the states (see [Field mappings of the gRPC frames](#field-mappings-of-the-grpc-frames)).
 - The connector leaves out each frame that is byte-identical to the frame before it. Each second, it uploads the other frames as one batch (`grpc_frames`, see [Protocol](#protocol)): each frame with the time when the connector received it, and the game environment, the build number and the game version of the batch (decision 39). It also uploads a batch without a game version (decision 51).
@@ -216,22 +216,22 @@ All parts share one catalog of capabilities: the runtimes, the relay and the con
 | - | - |
 | Id | A name in lowercase snake_case, for example `player_status`. All versions have the same id. |
 | Version | An integer. A released version does not change. |
-| Kind | State, feed or action (planned, [#2292](https://github.com/simonknittel/sam/issues/2292)). |
-| Schema | The Zod schema of the value or of the parameters of the action, with a limit for each array and each string. For an action, also the schema of the result (planned, [#2292](https://github.com/simonknittel/sam/issues/2292)). |
+| Kind | State, feed or action. |
+| Schema | The Zod schema of the value or of the parameters of the action, with a limit for each array and each string. For an action, the parameters are the name of the game action and an optional hold time. All actions have the same results (see [Action lifecycle](#action-lifecycle)). |
 | Upload interval | For a feed: the minimum interval between two batches of a runtime. |
 | Timing (planned) | For a state or a feed: realtime or periodic (see [Channels](#channels)). |
 | History interval | For a state: the minimum time between two rows of the history (see [History](#history)). |
 | Stale time | For a state: the age after which a consumer shows the value as stale. |
 | Sensitivity | Normal or high (for example the location or the wallet balance). It is a fact for the choice of the defaults. The sharing popover shows no warning for it. |
-| Risk | For an action (planned, [#2292](https://github.com/simonknittel/sam/issues/2292)): low or high. For an action with high risk, the default rule of the local access layer is "ask each time". |
-| Time to live | For an action (planned, [#2292](https://github.com/simonknittel/sam/issues/2292)): the time after which a runtime does not apply the request (result `expired`, see [Time](#time)). |
-| Game actions | For an action of the gRPC connector (planned, [#2292](https://github.com/simonknittel/sam/issues/2292)): the names of the game actions that it uses. |
+| Risk | For an action: low or high. It is a fact for the choice of the defaults. The switch of the actions is off by default for each risk (principle 2). `game_actions` has the risk high. |
+| Time to live | For an action: the time after which a runtime does not apply the request (result `expired`, see [Time](#time)). |
+| Game actions | For an action of the gRPC connector: the names of the game actions that it uses, whether each one accepts a hold time, and the maximum hold time. |
 
 The kinds:
 
 - **State:** a value that changes, for example the health. The latest value is the current state. The relay keeps the history of the values.
 - **Feed:** entries that the relay appends, for example the log entries. Each entry has a time and a unique key. The relay uses the key to remove duplicates (for `log_entries`, see [Log Analyzer](#log-analyzer)).
-- **Action** (planned, [#2292](https://github.com/simonknittel/sam/issues/2292)): a request from a consumer to the game client, and a result from the runtime.
+- **Action:** a request from a consumer to the game client, and a result from the runtime.
 
 When more than one runtime or connector supplies the same state, one rule decides which value applies:
 
@@ -246,8 +246,7 @@ Examples:
 | `log_entries` | Feed | Log file |
 | `player_status` | State | gRPC |
 | `wallet_balance` | State, high sensitivity | gRPC |
-| `ship_doors` | Action (planned, [#2292](https://github.com/simonknittel/sam/issues/2292)) | gRPC (`v_open_all_doors`, `v_close_all_doors`) |
-| `emote` | Action (planned, [#2292](https://github.com/simonknittel/sam/issues/2292)) | gRPC (the `emote_*` game actions) |
+| `game_actions` | Action, high risk | gRPC (all 191 game actions, for example `v_open_all_doors` and the `emote_*` actions) |
 
 - `player_status` (label "Spieler- und Schiffsstatus") contains the vitals, the seat and the surroundings of the player (`vitals`), and the powered vehicle in which the player sits (`vehicle`). Each part can be empty. `wallet_balance` is a separate state (decision 53).
 - A capability that leaves the catalog keeps its id and its label as a deprecated id (`DEPRECATED_CAPABILITY_IDS` in [catalog.ts](../../../pnpm-monorepo/packages/domain/src/remoteControlProgram/catalog.ts)). Thus old audit events and revoked grants show it. The relay accepts no value of it and no announcement that names it, and the forms of the grants do not offer it. The deprecated ids are `player_vitals` and `ship_status`, whose data `player_status` contains (decision 53).
@@ -295,10 +294,10 @@ A channel is the transport of a capability. All capabilities are realtime. The t
 | Direction | Realtime | Periodic (planned) |
 | - | - | - |
 | Up: runtime to relay | Frames and feed entries within seconds. The runtime sends a maximum of one batch of each feed capability, and one batch of frames, in the minimum interval of the catalog. | A batch at a fixed interval, for example each minute. |
-| Down: relay to runtime | Action requests (planned, [#2292](https://github.com/simonknittel/sam/issues/2292)). | Not for actions: an action that waits for the next interval is stale. |
-| Out: relay to consumer | New values, new entries and action results (planned, [#2292](https://github.com/simonknittel/sam/issues/2292)) within seconds. | Polling, for example each 60 seconds. |
+| Down: relay to runtime | Action requests. | Not for actions: an action that waits for the next interval is stale. |
+| Out: relay to consumer | New values and new entries within seconds. The action result is the answer of the request (decision 62). | Polling, for example each 60 seconds. |
 
-- An action is a pair of messages: the request goes down, and the result goes up (planned, [#2292](https://github.com/simonknittel/sam/issues/2292)).
+- An action is a pair of messages: the request goes down, and the result goes up.
 - Up and down: each runtime keeps one WebSocket connection open to the relay service (see decision 14). The connection carries both directions, for the browser runtime and for the desktop companion.
 - Out: the relay service sends the messages to the consumers through Soketi with the Pusher protocol (`apps/app/src/modules/pusher`). Each viewer has a private channel of the Remote Control Program (`private-remote-control-program-<citizen id>`). The relay checks the grants for each message and sends one copy to each viewer with access. The use case of the revocation of a grant also sends an event without data to this channel (see [Delivery to the consumers](#delivery-to-the-consumers)).
 - The channel of the Remote Control Program is separate from the channel of the notifications (`private-citizen-<citizen id>`). An admin who assumes a user gets the notifications of the user, but must not get the data of the Remote Control Program (decision 4). Thus the app refuses the subscription of the channel of the Remote Control Program in such a session.
@@ -323,9 +322,9 @@ A channel is the transport of a capability. All capabilities are realtime. The t
 
 ## Relay
 
-- The relay is a set of use cases in `application`: accept a frame batch, publish state, append feed entries, read the current state, the history and the feeds, describe the access of a viewer, announce a runtime, request an action and report an action result (planned, [#2292](https://github.com/simonknittel/sam/issues/2292)), manage grants, manage access requests (planned, [#2288](https://github.com/simonknittel/sam/issues/2288)).
+- The relay is a set of use cases in `application`: accept a frame batch, publish state, append feed entries, read the current state, the history and the feeds, describe the access of a viewer, announce a runtime, request an action and report an action result, manage grants, manage access requests (planned, [#2288](https://github.com/simonknittel/sam/issues/2288)).
 - The relay service is a separate host, outside of the Next.js app and Vercel (see decision 14). It keeps the WebSocket connections of the runtimes and calls the use cases. It builds its own application context, like each host (see [Architecture](../README.md#the-layers)).
-- The app and the MCP server call the grant use cases directly. They call the read use cases through the use cases of the consumers (decision 24). They send an action request to the relay service through an internal HTTP endpoint (planned, [#2292](https://github.com/simonknittel/sam/issues/2292)). The endpoint answers immediately with the id of the request. The result arrives through Soketi in the private channel of the requester, and it is in the action log. The endpoint accepts only requests with a secret or a signed token of the app, like the collab server.
+- The app and the MCP server call the grant use cases directly. They call the read use cases through the use cases of the consumers (decision 24). They send an action request to the relay service through an internal HTTP endpoint (`POST /internal/request-action`, decision 62). The endpoint waits for the result of the runtime and answers with it, after a maximum of `ACTION_RESULT_WAIT_MILLISECONDS`: the time to live and 2 seconds. The endpoint accepts only requests with a short-lived ES256 token of the app for this one request, like the internal endpoint of a ban, and only once for each request id.
 - Each use case validates its input with the schema of the catalog.
 - The use case of a frame batch (`publishGrpcFrames()`) checks the batch, selects the mapping with the game version, and derives the values of the states (see [Field mappings of the gRPC frames](#field-mappings-of-the-grpc-frames)). It gives the newest value of each capability of the batch, with the connector version and the mapping version, to the pipeline of the states (`publishStateValues()`): the current state, the history interval, the delivery to the viewers and the grants. It stores the raw frame (see [History](#history)).
 - The relay accepts a derived value whose observation is newer than the current state of the runtime (see [Protocol](#protocol)). It does not limit the values of a state further: the rate limit of the frame batches limits the uploads (see [Limits](#limits)), and the delivery sends a maximum of one message to each viewer in 2 seconds (see [Channels](#channels)). While the player is in the game, the frames change almost each second (for example the heart rate), thus each batch gives values with a new observation. In the main menu, the desktop companion uploads no frames (see [Requirements for the gRPC connector](./grpc-interface.md#requirements-for-the-grpc-connector)). Thus the relay gets no new observation, and the values become stale.
@@ -333,43 +332,49 @@ A channel is the transport of a capability. All capabilities are realtime. The t
 - Each use case applies the Unleash flag of the Remote Control Program and the remote access layer (see [Effective access](#effective-access)).
 - The read use cases give the raw data in pages (decision 44).
 - The read of the feed entries has optional filters: a list of owners (like the read of the history), the log entry types and the game environment (a value, or null for the entries without a game environment). The filters apply to the snapshot and to the changes. The inputs of the read of the history are in [History](#history).
-- The relay sends an action request to one runtime of the owner that is online and supplies the action (planned, [#2292](https://github.com/simonknittel/sam/issues/2292)). When more than one runtime supplies it, the priority of the connectors decides. The relay sends the request only through the connection of this runtime.
+- The relay sends an action request to one runtime of the owner: an open connection of protocol 6 or higher whose last announcement has the switch of the actions on. When more than one runtime qualifies, the runtime with the newest presence gets the request. The relay sends the request only through the connection of this runtime. Only the gRPC connector applies actions, thus the priority of the connectors does not apply.
 - The relay applies limits (see [Limits](#limits)).
-- The relay writes audit events for the grants, the access requests (planned, [#2288](https://github.com/simonknittel/sam/issues/2288)), the action requests and the action results (planned, [#2292](https://github.com/simonknittel/sam/issues/2292)). It writes no audit event for each upload. For the uploads of the feed entries, it writes counts for each runtime connection, not for each batch. For the frame batches and the values of the states, it writes no audit events: the metrics of the relay service count them. Thus the realtime uploads do not make `AuditEvent` large (see decision 7). New audit event types obey the [code conventions](../../development/code-conventions.md#audit-event-types).
+- The relay writes audit events for the grants, the access requests (planned, [#2288](https://github.com/simonknittel/sam/issues/2288)) and the action requests: one event for each request with its result (`REMOTE_CONTROL_PROGRAM_ACTION_REQUEST_COMPLETED`). It writes no audit event for each upload. For the uploads of the feed entries, it writes counts for each runtime connection, not for each batch. For the frame batches and the values of the states, it writes no audit events: the metrics of the relay service count them. Thus the realtime uploads do not make `AuditEvent` large (see decision 7). New audit event types obey the [code conventions](../../development/code-conventions.md#audit-event-types).
 
 ### Action lifecycle
 
-Issue [#2292](https://github.com/simonknittel/sam/issues/2292) adds the actions.
+The use case `requestGameAction` (in `packages/application/src/remoteControlProgram/actions/`) requests one game action. The app and the MCP server call it.
 
 ```mermaid
 sequenceDiagram
   participant requester as Requester (control UI or AI agent)
-  participant relay as Relay
+  participant app as App (use case)
+  participant relay as Relay service
   participant runtime as Runtime of the owner
   participant game as Game client
 
-  requester->>relay: Request the action, with parameters
-  relay->>relay: Check the Unleash flag, the grant and the rate limit
-  relay->>runtime: Action request with its time to live
-  runtime->>runtime: Check the time to live and the local access layer
-  opt Rule "ask each time"
-    runtime->>runtime: Ask the owner
-  end
+  requester->>app: Request the action, with the hold time
+  app->>app: Check the Unleash flag, the permission, the grant, the hold time and the presence
+  app->>relay: Internal request, which waits for the result
+  relay->>relay: Check the Unleash flag and the rate limit, and select the runtime
+  relay->>runtime: action_request with its time to live
+  runtime->>runtime: Check the time to live and the switch of the actions
   runtime->>game: Apply the action through the connector
-  runtime->>relay: Result
-  relay->>relay: Store the request and the result in the action log
-  relay->>requester: Result
+  runtime->>relay: action_result
+  relay->>app: Result
+  app->>app: Store the request and the result in the action log, and write the audit event
+  app->>requester: Result
 ```
 
-The result of a request is one of these:
+- The checks of the app and of the relay service give a result, not an error. Thus each request gets a row in the action log, also a refused request.
+- Without a runtime of the owner that is online with protocol 6 and the switch of the actions on, the app answers `unavailable` at once, without a call of the relay service (see [Presence](#presence)).
+- A hold time is only for a holdable game action, and a maximum of 10 seconds. The use case refuses a different hold time with an error.
+- The relay service waits a maximum of `ACTION_RESULT_WAIT_MILLISECONDS` (the time to live of 10 seconds and 2 seconds) for the result, then the result is `expired` (decision 62).
+
+The result of a request is one of these. The reasons are `ActionResultReason` in [actionRequests.ts](../../../pnpm-monorepo/packages/domain/src/remoteControlProgram/actionRequests.ts):
 
 | Result | Meaning |
 | - | - |
 | `applied` | The connector applied the action. |
-| `refused` | The relay or the runtime refused the request. The result gives the reason: the Unleash flag, the remote access layer, a rate limit, the local access layer or the owner. |
-| `unavailable` | No runtime of the owner is online and supplies the action. |
-| `expired` | The time to live ended before the runtime could apply the action. This includes "ask each time" without an answer. |
-| `failed` | The connector tried to apply the action, but the game client did not accept it. The result contains the reason of the game client. |
+| `refused` | The app, the relay service or the runtime refused the request. The reason tells why: the Unleash flag (`program_turned_off`), the permission (`permission_missing`), the remote access layer (`no_valid_grant`), the rate limit (`too_many_requests`), or the local access layer (`actions_off`). |
+| `unavailable` | No runtime of the owner is online with protocol 6 and the switch of the actions on (`no_runtime`), or the app has no relay service or cannot reach it (`relay_unavailable`). Only the app and the relay service give it. |
+| `expired` | The time to live ended before the runtime could apply the action, or the relay service got no result in time (`no_result`). |
+| `failed` | The connector tried to apply the action, but the game client did not accept it. The reason is the status of the game (for example `rate_limited` or `action_map_inactive`, see [TriggerGameAction](./grpc-interface.md#triggergameaction)), or a problem of the runtime (for example `game_not_connected`). |
 
 ### Protocol
 
@@ -380,8 +385,9 @@ The runtimes and the relay service use one protocol over the WebSocket connectio
 - The relay service accepts the versions from the minimum version to the current version (decision 41). A runtime of a version below the minimum gets `update_necessary`, and then tells the owner to update. A runtime of a version above the current version gets `protocol_version_too_new`. On a connection of an older version, the relay service does not read or send the message types of a newer version.
 - The relay service accepts only the current version of each feed capability (`CAPABILITY_CATALOG` in [catalog.ts](../../../pnpm-monorepo/packages/domain/src/remoteControlProgram/catalog.ts)). No runtime uploads a value of a state: the relay derives the current version (decision 56). The relay service accepts a frame batch only with the current version of the gRPC connector (`GRPC_CONNECTOR`).
 - The relay service acknowledges each upload. The runtime sends an upload again until it gets the acknowledgement.
-- A resend is a new message with a new id. Thus the relay cannot remove duplicates with the id of a message. Each feed entry has a unique key (for `log_entries`, the hash of the entry, see [Log Analyzer](#log-analyzer)), and the relay stores an entry with a key that it already has only once. Each action request has a unique key too (planned, [#2292](https://github.com/simonknittel/sam/issues/2292)), and the relay ignores a second request with the same key. Thus a resend after a reconnect makes no duplicate. The relay ignores a value of a state whose time of the observation is not newer than the time of the current state of the runtime. Thus a resend of a frame batch does not change the time of the arrival of a value, and the consumers do not show an old value as current.
-- The runtime keeps the results of its last action requests and sends them again after a reconnect (planned, [#2292](https://github.com/simonknittel/sam/issues/2292)). A late result replaces an `expired` in the action log. Thus an applied action does not stay `expired`.
+- A resend is a new message with a new id. Thus the relay cannot remove duplicates with the id of a message. Each feed entry has a unique key (for `log_entries`, the hash of the entry, see [Log Analyzer](#log-analyzer)), and the relay stores an entry with a key that it already has only once. Each action request has a unique id (`request_id`): the relay service refuses a second request with the same id. Thus a resend after a reconnect makes no duplicate. The relay ignores a value of a state whose time of the observation is not newer than the time of the current state of the runtime. Thus a resend of a frame batch does not change the time of the arrival of a value, and the consumers do not show an old value as current.
+- Protocol 6 adds the action rules of `announce`, the message `action_request` (down) and the message `action_result` (up). The relay service answers an `action_result` with an `ack`. It sends no `action_request` on a connection of protocol 5, and refuses an `action_result` there.
+- A runtime can send a result again on a new connection after a reconnect: the relay service accepts it while the request waits. The relay service ignores a result after the end of the wait, and the action log keeps `expired` (decision 65).
 
 ### Connection and tokens
 
@@ -401,7 +407,7 @@ The runtimes and the relay service use one protocol over the WebSocket connectio
 
 - The relay service stores the announcement of each connected runtime in the database, with a lease. The runtime sends a heartbeat (for example each 15 seconds), and the relay service renews the lease. A runtime without a valid lease is offline.
 - The presence of a desktop companion also keeps the OAuth grant of its connection token. Thus the sharing popover shows which sign-in is online.
-- The app and the MCP server read the presence from the database. Thus they answer `unavailable` immediately (planned, [#2292](https://github.com/simonknittel/sam/issues/2292)).
+- The app and the MCP server read the presence from the database. Thus they answer an action request with `unavailable` immediately when no runtime of the owner is online with the switch of the actions on.
 - A runtime connects again after a random delay that grows with each failed attempt.
 - A restart of the relay service closes the connections in a controlled way, and the runtimes connect again.
 
@@ -413,7 +419,7 @@ The runtimes and the relay service use one protocol over the WebSocket connectio
 - The gRPC frames contain no time. Thus the gRPC connector uploads each frame with the time when it received the frame, and the relay gives this time to the derived values and to the raw frame.
 - The live window, the validity periods of the grants, the stale time and the history interval use the time of the relay.
 - The consumer client of the states gets the time of the app with each snapshot. It adds the difference to the clock of the browser, and compares the time of the arrival with the result. Thus a wrong clock of the browser does not change the ages and the stale state.
-- An action request has a relative time to live (for example 10 seconds), not an absolute time (planned, [#2292](https://github.com/simonknittel/sam/issues/2292)). Thus a wrong clock on the machine does not change it.
+- An action request has a relative time to live (10 seconds), not an absolute time. Thus a wrong clock on the machine does not change it.
 
 ### Limits
 
@@ -428,7 +434,7 @@ The relay service limits:
 - the number of runtimes for each owner,
 - the connections that wait for their `welcome` (the proxy limits the connections for each address),
 - the number of access requests for each citizen (planned, [#2288](https://github.com/simonknittel/sam/issues/2288)),
-- the action requests for each requester and action (planned, [#2292](https://github.com/simonknittel/sam/issues/2292)).
+- the action requests of each requester to each owner: 5 at once, then 2 in each second. The app runs serverless, thus the limit is in the memory of the one instance of the relay service ([actionRequests.ts](../../../pnpm-monorepo/apps/relay/src/actionRequests.ts)). It counts each request that reaches the relay service, also a request without a runtime. A request that the app answers itself (for example without a grant) does not count.
 
 A runtime that breaks a limit gets an error. Repeated errors close the connection. A message that is larger than the limit closes the connection at once with the WebSocket code 1009 (message too big), before the relay service reads the message. The values are in `RELAY_LIMITS` in [catalog.ts](../../../pnpm-monorepo/packages/domain/src/remoteControlProgram/catalog.ts). The values of the limits that only the relay service applies are in [rateLimits.ts](../../../pnpm-monorepo/apps/relay/src/rateLimits.ts) and [relayServer.ts](../../../pnpm-monorepo/apps/relay/src/relayServer.ts).
 
@@ -450,10 +456,12 @@ A viewer can read the data of a capability of an owner only when all these condi
 - The use cases of the Remote Control Program check these conditions. Each read filters the rows in its query. The permission of a consumer is not a condition here: the consumer checks it in its own use cases (decision 24).
 - The read use case `listSharingOwners` describes the access: for one capability, it gives each other owner whose data the viewer can read, with the grants of the viewer. A consumer uses it to show the owners, to tell why data is missing, and to compare the access between two reads. It does not replace the check of the reads (decision 45).
 
-A viewer can request an action of an owner (planned, [#2292](https://github.com/simonknittel/sam/issues/2292)) only when the conditions 1 and 2 are true, and:
+A viewer can request an action of an owner only when the conditions 1 and 2 are true, and:
 
-3. The viewer is the owner, or a valid grant of the owner gives the operation `request` on the action to the viewer.
-4. A runtime of the owner is online and supplies the action, and its local access layer accepts the request.
+3. The viewer is the owner, or a grant of the owner with the operation `request` on the action capability gives it to the viewer, and its validity period contains the time of the request. Admin mode does not replace the grant (decision 4).
+4. A runtime of the owner is online with protocol 6, and its switch of the actions is on (see [Local access layer](#local-access-layer)).
+
+- `getEffectiveRequestAccess()` in [grantAccess.ts](../../../pnpm-monorepo/packages/domain/src/remoteControlProgram/grantAccess.ts) checks the conditions 1 to 3. A refusal is the result `refused` of the request, not an error.
 
 ### Local access layer
 
@@ -464,10 +472,10 @@ A viewer can request an action of an owner (planned, [#2292](https://github.com/
   - The runtime keeps the time of its start in memory. It uploads an entry automatically only when the time of the entry is not before this start and not before the time at which the owner turned on the type of the entry.
   - The end of a switch that turned off the Remote Control Program and a change of the selected folder (the Star Citizen folder, or an environment folder in the browser runtime) set this time to the current time.
   - While the runtime runs, the entries that wait for the connection to the relay stay in memory, and go up after the reconnect. A stop, a quit, a crash or a closed tab loses them. The runtime stores nothing about the automatic upload.
-- A rule for an action is "off", "ask each time" or "automatic" (planned, [#2292](https://github.com/simonknittel/sam/issues/2292)). The rule also tells which requesters it accepts: only the owner, or also other citizens with a grant.
+- A rule for an action capability is a switch: on or off, off by default (principle 2). The desktop companion has one switch for `game_actions`, thus for all 191 game actions (decision 63). The switch applies to all requesters: the owner and the citizens with a grant. The announcement gives it in `action_rules`.
 - The owner starts and stops a runtime only where it runs: the browser runtime in the sharing popover of this browser. The runtime of the desktop companion runs while the program runs after the onboarding: the owner stops it with a quit of the program. SAM does not start, stop or configure a runtime (decision 23).
 - The runtime keeps its rules on the machine: in the browser storage, or in a file of the desktop companion. The relay never writes them.
-- "Ask each time" (planned, [#2292](https://github.com/simonknittel/sam/issues/2292)) shows the request to the owner. The browser runtime shows it in the sharing popover. The desktop companion shows it in a small window of the program. When the owner gives no answer before the end of the time to live, the result is `expired`.
+- The browser runtime applies no actions: its announcement has no action rules, thus the relay sends it no request. It refuses an `action_request` at once with `actions_off`.
 
 ### Remote access layer
 
@@ -484,7 +492,7 @@ The two kinds of grants for the data (decision 30):
 
 - A grant has exactly one operation, and a grant with `read_history` has no end. The database refuses a different grant. A grant with an unknown operation gives no access.
 - A history grant gives only the stored data: the data that a runtime uploaded while it ran, and the older entries of `log_entries` that the owner uploaded on request (decision 27). The gRPC interface gives no older data, thus the states have no later upload.
-- A grant for an action has the operation `request` and the fields of a live grant (planned, [#2292](https://github.com/simonknittel/sam/issues/2292)).
+- A grant for actions has the operation `request`, the action capabilities (`game_actions`) and the fields of a live grant: the grantee kinds, the validity and its presets. A grant gives either states and feeds (`read` or `read_history`) or actions (`request`): the use case `createShareGrant` refuses a mix.
 
 The grantee kinds:
 
@@ -519,10 +527,11 @@ The grantee kinds:
 
 ## Action log
 
-Issue [#2292](https://github.com/simonknittel/sam/issues/2292) adds the action log.
-
-- The relay stores each action request with its result in the database: the time, the requester (the name, and the kind: person or AI agent), the action, the parameters, the decision of the remote access layer, the decision of the local access layer and the result. The runtime reports its decision and the result (see [Action lifecycle](#action-lifecycle)).
-- The sharing popover shows the action log of the owner.
+- The use case `requestGameAction` stores each action request with its result in the database (`RemoteControlProgramActionRequest`), also a request that the app or the relay service refused, or that reached no runtime: the owner, the requester and its kind (person or AI agent), the runtime, the capability and its version, the game action, the hold time, the times of the request and of the result, the result and its reason. It writes the row once, when the request completes, and never changes it (decision 65).
+- It also writes one audit event for each request (`REMOTE_CONTROL_PROGRAM_ACTION_REQUEST_COMPLETED`). The actor of the event is the user of the requester.
+- The read use case `listActionRequests` gives the action log in pages, the newest requests first: to the owner all requests to the own runtimes, to a different citizen only the own requests to this owner.
+- The deletion of the owner deletes the rows. The deletion of a requester keeps the rows without the requester.
+- The sharing popover shows the action log of the owner (see [Sharing popover](#sharing-popover)).
 - The browser runtime keeps no log of its own.
 - The desktop companion also writes a local file of the action log (planned, [#2292](https://github.com/simonknittel/sam/issues/2292)). This file is the record of the machine, also when the SAM deployment is compromised.
 
@@ -601,9 +610,9 @@ The aUEC Wallet (`/app/auec-wallet`) shows the history of the state `wallet_bala
 The MCP server is stateless and has no subscriptions (see [MCP Server](../mcp-server.md)). Issue [#2293](https://github.com/simonknittel/sam/issues/2293) adds the MCP tools of the Remote Control Program.
 
 - Read tools give only the data that the viewer can read (see [Effective access](#effective-access)). Each value has its age.
-- An action tool sends a request and waits a short time for the result. When the result is not there yet, the tool gives the id of the request, and a read tool gives the result later.
+- An action tool sends a request and waits for its result (decision 62).
 - The action log and the audit events record that an AI agent sent the request (decision 9).
-- Data from the game can contain text of other players (for example names in the log). This text goes into the model of the client. Thus a different person can try to inject instructions into an agent. This is one more reason why actions with high risk ask each time.
+- Data from the game can contain text of other players (for example names in the log). This text goes into the model of the client. Thus a different person can try to inject instructions into an agent. This is one more reason why the switch of the actions is off by default, and why only the citizens with a grant for actions can request them.
 
 ## Switches
 
@@ -612,9 +621,9 @@ The MCP server is stateless and has no subscriptions (see [MCP Server](../mcp-se
 | Organization | Admins | The Remote Control Program | One Unleash flag (`DisableRemoteControlProgram`) for the full Remote Control Program. The connectors and the capabilities have no flags of their own. The relay refuses and closes the connections of the runtimes, the consumers read no data, and the desktop companion gets no OAuth tokens (see [Resources](../mcp-server.md#resources)). |
 | Organization | Admins | Who can use the Remote Control Program | The permission `remoteControlProgram;use` (decision 24) |
 | Organization | Admins | Who sees the download of the desktop companion | The Unleash flag `EnableDesktopCompanionDownload` of the soft launch (decision 59) |
-| Owner in SAM | Owner | Who can read the live data of a capability, who can read its older data, who can request an action (planned, [#2292](https://github.com/simonknittel/sam/issues/2292)) | Live grants, history grants, grants for actions |
+| Owner in SAM | Owner | Who can read the live data of a capability, who can read its older data, who can request an action | Live grants, history grants, grants for actions |
 | Consumer | Admins | Who can use a consumer, for example the Log Analyzer | The permission of the consumer, if it has one. The consumer checks it (decision 24). |
-| Owner on the machine | Owner | What leaves the machine, which actions the runtime applies (planned, [#2292](https://github.com/simonknittel/sam/issues/2292)) | Local access layer |
+| Owner on the machine | Owner | What leaves the machine, and whether the runtime applies actions | Local access layer: one switch for the game actions in the desktop companion (decision 63) |
 | Code | Developers | Which connectors a runtime contains | Each connector is a separate module |
 | Code | Developers | Which states the relay derives for a game version | The registry of the mappings: an entry "none" stops the states from its start version (decision 50) |
 
@@ -672,7 +681,7 @@ The numbers of the decisions do not change. A removed decision leaves a gap.
 - **6. The log file connector of the desktop companion only uploads.** The desktop companion shows no data of the game: the control UIs in SAM show it (see [Desktop companion](#desktop-companion)). Result: the Rust implementation contains all patterns of the log file (decision 5).
 - **7. TimescaleDB for the history of the states.** The history is time-stamped rows that the relay only appends, and the queries select time ranges. TimescaleDB gives tables that it splits by time (hypertables) and compression for this. Results: the rows are never changed, the history tables are Prisma models that SQL migrations make hypertables (see [History](#history)), and each environment needs the extension: the local Docker Compose stack, the Playwright stack, develop and production (see decision 13). The other tables of SAM are normal tables: they are small, and TimescaleDB gives no advantage for them.
 - **8. Validity period of a live grant.** While a live grant is valid, it gives access to the live data of its validity period. The owner can set a start time in the past, a maximum of 8 hours before the creation, because the older data belongs to the history grants (decision 30). The use case refuses an earlier start. A history grant has no validity period (decision 31).
-- **9. AI agents.** An AI agent acts as the citizen who connected it. A grant to a citizen also applies to the AI agents of this citizen, for `read`, `read_history` and `request` (planned, [#2292](https://github.com/simonknittel/sam/issues/2292)). No layer has a separate setting for AI agents.
+- **9. AI agents.** An AI agent acts as the citizen who connected it. A grant to a citizen also applies to the AI agents of this citizen, for `read`, `read_history` and `request`. No layer has a separate setting for AI agents.
 - **10. No finer grants for feeds.** A grant always covers a full capability. The filter of a feed exists only in the local access layer. When a finer split becomes necessary, the catalog splits the feed into more capabilities.
 - **11. Identity in the game.** The connector reports the in-game handle, and the consumers show a note when it is different from the handle of the owner in SAM (planned, [#2301](https://github.com/simonknittel/sam/issues/2301)). The Remote Control Program does not block the data.
 - **12. No deletion and no withdrawal of the history.** The owner cannot delete or withdraw the own history and the own feed entries. The owner decides with the history grants who reads the older data (decision 31).
@@ -680,7 +689,7 @@ The numbers of the decisions do not change. A removed decision leaves a gap.
   - The image contains the community edition of TimescaleDB, because the Apache 2 edition has no compression and no continuous aggregates. The image and its settings are in [compose.yml](../../../compose.yml).
   - A dump and a restore of a database with hypertables need more steps (see [Mirror the database](../../development/mirror-database.md)).
 - **14. Realtime transport.**
-  - Up and down: a relay service outside of the Next.js app and Vercel, like `sam-collab`. Each runtime keeps one WebSocket connection open to it. The connection carries the uploads, the action requests and the action results (planned, [#2292](https://github.com/simonknittel/sam/issues/2292)). The app on Vercel cannot keep such connections open, and an HTTPS request for each update would cost much.
+  - Up and down: a relay service outside of the Next.js app and Vercel, like `sam-collab`. Each runtime keeps one WebSocket connection open to it. The connection carries the uploads, the action requests and the action results. The app on Vercel cannot keep such connections open, and an HTTPS request for each update would cost much.
   - Out: Soketi, with one private channel for each viewer. The relay checks the grants for each message. Thus an expired or revoked grant stops the data immediately (principle 5). With one channel for each owner, Soketi would check the access only at the subscription, and it cannot remove one subscription.
   - Results: the relay service is a host with its own application context (see [Relay](#relay)). Each runtime connects with a short-lived connection token of the app: the browser runtime gets it with its session, and the desktop companion with its OAuth access token. The connection token is an ES256 token of SAM, thus the relay service verifies it with the public key of SAM (see [Embedded App Authentication](../embedded-app-authentication.md)). The relay service also checks the revocations and the bans (see [Connection and tokens](#connection-and-tokens)). The deployment follows `sam-collab`: an image from the continuous integration.
 - **15. The relay service and `sam-collab` are separate services.** Both keep WebSocket connections in both directions, but the similarity ends at the transport:
@@ -696,14 +705,14 @@ The numbers of the decisions do not change. A removed decision leaves a gap.
 
   A value that the interface does not give, or that is not valid, is empty. The stored entries of `log_entries` version 1 have no values. Each consumer decides how it treats an empty value. Result: a statistic can tell the game builds apart, and can exclude a test environment such as PTU.
 - **18. The browser runtime runs on all SAM pages.** Thus the sharing continues when the owner opens a different page. The details are in [Browser runtime](#browser-runtime).
-- **19. The action log is in the database** (planned, [#2292](https://github.com/simonknittel/sam/issues/2292)). Thus it also contains the requests that never reached a runtime. The details are in [Action log](#action-log).
+- **19. The action log is in the database.** Thus it also contains the requests that never reached a runtime. The details are in [Action log](#action-log).
 - **20. The desktop companion is a portable program.** It needs no installation: a portable `.exe` for Windows and an AppImage for Linux work from each folder. The program does these things itself:
   - the start with the operating system (an entry in the autostart of the user),
   - the updates (the program replaces its own file),
   - the login (the loopback redirect of OAuth needs no registration),
   - the app identity (AppUserModelID) for the notifications of Windows (an entry of the user in the registry). The program shows a notification only without an answer, for example the first time that it runs in the background.
 
-  "Ask each time" (planned, [#2292](https://github.com/simonknittel/sam/issues/2292)) uses a small window of the program, not a notification of the operating system: an answer in a notification of Windows needs a registered handler for the click, which an installation normally makes. Add an installer only when a need appears.
+  The actions have no question for each request (decision 63), thus they need no window and no notification. A question in a notification of Windows would need a registered handler for the click, which an installation normally makes. Add an installer only when a need appears.
 - **21. Consumers derive, connectors upload raw values** (principle 15). Derived values are specific to a consumer. Thus the connectors stay small, and the Rust connector needs no second implementation of a derivation. A derivation that more than one consumer needs goes into `domain` as a shared helper. The mappings of the relay (decision 49) are not such a derivation: they decode the frames into the fields of the states, as the interface gives them.
 - **22. No IP addresses leave the machine.** The log file connector replaces each IP address in a raw line with a fixed marker before the upload. The marker keeps the server check of the patterns valid, because no pattern captures an IP address in a named group. The rule for the marker is a part of the shared definitions (decision 5), thus TypeScript and Rust give the same line and the same hash. The relay refuses a line that contains an IP address.
 - **23. SAM does not control the runtimes.** No "Stop all" and no emergency stop: SAM does not start, stop or configure a runtime, and stores no stop. The owner does this where the runtime runs. From SAM, the owner can revoke a grant, which ends its access at once, and can end the session of a different device in the account: its runtime then gets no new token. The switches of the organization (see [Switches](#switches)) are not a control of a single runtime: they turn off the full Remote Control Program for everyone. The action requests are not a control of the runtime: its local access layer decides on each request.
@@ -756,3 +765,12 @@ The numbers of the decisions do not change. A removed decision leaves a gap.
 - **57. A signed release manifest for each release of the desktop companion.** Each release has one release manifest (`release-manifest.json`) with the version, and the size and the SHA-256 of each program file, and a signature of minisign (Ed25519). The private key is a secret of a protected GitHub environment of the repository of the desktop companion: only the release workflow on `main` gets it, and only after the approval of the owner. The SAM deployment never gets it. The program contains a list of public keys, thus a later release can add a new key before the old key stops. The program refuses a manifest without a valid signature, and a version that is not higher than its own version. Thus nobody can push an older signed release as an update. It then verifies the size and the SHA-256 of the downloaded file. The other checks of the manifest and the change of a key are in [Updates](https://github.com/simonknittel/sam-desktop-companion/blob/main/docs/updates.md) of the desktop companion. Reason: without a code signing certificate (decision 25), this signature makes sure that neither a compromised SAM deployment nor a changed file of a release can deliver a changed program (see [Desktop companion](#desktop-companion)).
 - **58. The desktop companion looks for updates at each start, every 6 hours while it runs, and after `update_necessary`.** The source is the newest published release of the repository of the desktop companion on GitHub, not SAM (decision 57). The times, the address of the release files and the errors are in [Checks](https://github.com/simonknittel/sam-desktop-companion/blob/main/docs/updates.md#checks) of the desktop companion. Reason: the program can run in the tray for days, and the owner gets the offer of a new release without a restart.
 - **59. Soft launch of the download in SAM.** The Unleash flag `EnableDesktopCompanionDownload` (with user ids as targets) shows the download of the Windows program and the label "Aktuell in Beta" in the sub-tab "Desktop Companion" of the sharing popover. The query of the sharing popover evaluates the flag with the user of the request and gives only the result to the client. Without the flag, the sub-tab shows the text that announces the program, after the data of the server is there (thus this text never flashes before the download). The download link is a constant address of the newest release, thus SAM needs no change for a new release. The matrix of the start tab keeps its beta labels, and the changelog gets no entry. Reason: a few selected citizens test the first releases and the update function before all citizens see the download. The official launch removes the flag in a follow-up issue.
+- **62. A synchronous endpoint for the action requests.** The internal endpoint `request_action` of the relay service waits for the result of the runtime and answers the app with it. It does not answer at once with the id of the request, and the result does not go through Soketi. Reasons:
+  - The use case writes the action log and the audit event in one place, once, with the final result.
+  - The requester needs no subscription. The MCP server has no subscriptions (see [AI agents](#ai-agents)), and gets the result in the same call.
+  - A request takes a maximum of the time to live and 2 seconds (`ACTION_RESULT_WAIT_MILLISECONDS`), thus the wait is short.
+
+  Results: the request of the app to the relay service stays open for up to approximately 12 seconds, thus the proxy in front of the relay service and the function of the app must allow it. The relay service keeps the waiting requests in its memory: a restart answers them with `expired`.
+- **63. One switch for the actions in the desktop companion** (decision of the owner on 2026-12-18). The local access layer of the desktop companion has one switch for the capability `game_actions`: on or off, off by default (principle 2). The switch applies to all game actions and to all requesters: the owner and the citizens with a grant. It has no rule for each game action and no question for each request ("ask each time"). Reason: one switch is easy to understand, and the owner decides with the grants for actions who can request them, and can revoke a grant at once. Result: `action_rules` of the announcement has one rule for each action capability.
+- **64. All 191 game actions** (decision of the owner on 2026-12-18). The capability `game_actions` contains all game actions of the gRPC interface, also `v_self_destruct`, `v_eject`, the emergency exit and the jettison of volatile cargo. Reason: the users can try each action of the game in SAM. The risk: a citizen with a grant for actions can destroy the ship of the owner. Thus the capability has the risk high, the switch of the actions is off by default, only the owner and the citizens with a grant for actions can request them, and the action log records each request.
+- **65. A late action result does not change the action log.** The use case writes each row of the action log once, when the request completes (decision 62). The relay service ignores a result after the end of the wait: a metric counts it, and a log with a rate limit records it. Reason: the requester got its answer already, and the rows never change. Result: an action that the game applied after the end of the wait stays `expired` in the action log. This replaces the earlier plan that a late result replaces an `expired`.
