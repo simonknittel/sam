@@ -361,10 +361,12 @@ export {
 export { ReadMarkerSubject } from "./readMarkers/ReadMarkerSubject.js";
 export { RECORD_ID_PATTERN } from "./recordId.js";
 export * from "./remoteControlProgram/accessChangedEvent.js";
+export * from "./remoteControlProgram/actionRequests.js";
 export * from "./remoteControlProgram/catalog.js";
 export * from "./remoteControlProgram/connectionTokenAnswer.js";
 export * from "./remoteControlProgram/desktopCompanionLogin.js";
 export * from "./remoteControlProgram/feedDeliveryEvent.js";
+export * from "./remoteControlProgram/gameActions.js";
 export * from "./remoteControlProgram/grantAccess.js";
 export * from "./remoteControlProgram/grpcFrameMappings.js";
 export * from "./remoteControlProgram/ipAddressMarker.js";
@@ -372,6 +374,7 @@ export * from "./remoteControlProgram/logEntryHash.js";
 export * from "./remoteControlProgram/logFileHeader.js";
 export * from "./remoteControlProgram/protocol.js";
 export * from "./remoteControlProgram/rateLimiter.js";
+export * from "./remoteControlProgram/rawFrameFields.js";
 export * from "./remoteControlProgram/stateValues.js";
 export {
   ROLE_DESCRIPTION_MAXIMUM_LENGTH,

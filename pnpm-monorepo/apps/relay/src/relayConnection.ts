@@ -25,10 +25,13 @@ import {
 import {
   AcknowledgementErrorCode,
   AcknowledgementResult,
+  ACTION_RESULT_WAIT_MILLISECONDS,
+  ACTIONS_PROTOCOL_VERSION,
   ConnectorId,
   createDownMessage,
   DownMessageType,
   getRefusalReasonOfProtocolVersion,
+  isActionRuleOn,
   isCapabilitySourceAnnounced,
   isUpMessageTypeOfProtocolVersion,
   parseUpMessage,
@@ -37,12 +40,15 @@ import {
   RelayCloseReason,
   RuntimeKind,
   UpMessageType,
+  type ActionCapabilityId,
+  type ActionRequestContent,
   type AnnounceContent,
   type DownMessage,
   type UpMessage,
   type UpMessageOfType,
 } from "@sam-monorepo/domain";
 import { WebSocket, type RawData } from "ws";
+import type { ActionRequestBroker } from "./actionRequests.js";
 import type { FeedEntryDelivery, StateDelivery } from "./delivery/index.js";
 import { MessageLane } from "./messageLane.js";
 import {
@@ -81,6 +87,8 @@ export interface RelayTiming {
   readonly uploadCountPeriodMilliseconds: number;
   /** The interval of the check of the times of the open connections */
   readonly connectionCheckIntervalMilliseconds: number;
+  /** The maximum time between an `action_request` and its result */
+  readonly actionResultWaitMilliseconds: number;
 }
 
 export const DEFAULT_RELAY_TIMING: RelayTiming = {
@@ -90,6 +98,7 @@ export const DEFAULT_RELAY_TIMING: RelayTiming = {
   uploadCountPeriodMilliseconds: ONE_HOUR_MILLISECONDS,
   // A close for a time limit comes a maximum of 5 seconds late
   connectionCheckIntervalMilliseconds: 5_000,
+  actionResultWaitMilliseconds: ACTION_RESULT_WAIT_MILLISECONDS,
 };
 
 /** The services of the relay server that each connection uses */
@@ -102,6 +111,8 @@ export interface ConnectionHub {
   readonly timing: RelayTiming;
   /** The limits of the owners and the runtimes, for all connections */
   readonly rateLimits: OwnerRateLimits;
+  /** The waiting action requests of the app */
+  readonly actionRequests: ActionRequestBroker;
   /**
    * The log of the events that clients without a valid token can cause: the
    * refusals, and the sockets without an authenticated runtime
@@ -239,6 +250,9 @@ const toText = (data: RawData) => {
  *   the upload, stores the uploads in the sequence in which the runtime sent
  *   them, and reads the keys after the batches before the request.
  *
+ * An `action_result` needs no lane: the relay service finishes the waiting
+ * action request at once (`ActionRequestBroker`).
+ *
  * The rate limits apply at the arrival of a message: a message above its
  * rate gets its `ack` at once and does not go into a lane. The limits of the
  * uploads are in the hub (`OwnerRateLimits`), thus a new connection does not
@@ -332,6 +346,31 @@ export class RelayConnection {
   /** Null before the authentication of the `hello` */
   get runtimeId() {
     return this.#runtime?.runtimeId ?? null;
+  }
+
+  /** The start of the presence of the connection. Null before the claim of the presence. */
+  get connectedAt() {
+    return this.#connectedAt;
+  }
+
+  /**
+   * True when the connection can get the action requests of the capability:
+   * open, of protocol 6 or higher, and the last announcement has the action
+   * rule of the capability on
+   */
+  canApplyActions(capabilityId: ActionCapabilityId) {
+    return (
+      this.isOpen &&
+      this.#protocolVersion !== null &&
+      this.#protocolVersion >= ACTIONS_PROTOCOL_VERSION &&
+      this.#announcement !== null &&
+      isActionRuleOn(this.#announcement, capabilityId)
+    );
+  }
+
+  /** Never on a connection below protocol 6 (see `canApplyActions()`) */
+  sendActionRequest(content: ActionRequestContent) {
+    this.#send(createDownMessage(DownMessageType.ActionRequest, content));
   }
 
   /**
@@ -681,6 +720,18 @@ export class RelayConnection {
           );
         break;
 
+      // Needs no lane: the relay service finishes the waiting request at once
+      case UpMessageType.ActionResult: {
+        const runtime = this.#requireRuntime();
+        this.#hub.actionRequests.complete(
+          runtime.citizenId,
+          runtime.runtimeId,
+          message.content,
+        );
+        this.#acknowledge(message);
+        break;
+      }
+
       default:
         throw new Error(
           `Unknown message type: ${JSON.stringify(message satisfies never)}`,
@@ -838,19 +889,42 @@ export class RelayConnection {
 
   async #storeAnnouncement(message: UpMessageOfType<UpMessageType.Announce>) {
     const runtime = this.#requireRuntime();
+    const announcement = this.#toAnnouncementOfProtocolVersion(message.content);
 
     try {
       await storeRuntimeAnnouncement(this.#hub.context, runtime.actor, {
         runtime_id: runtime.runtimeId,
-        announcement: message.content,
+        announcement,
       });
     } catch (error) {
       this.#handleUseCaseError(error, message);
       return;
     }
 
-    this.#announcement = message.content;
+    this.#announcement = announcement;
     this.#acknowledge(message);
+  }
+
+  /**
+   * A runtime below protocol 6 applies no actions: its stored announcement
+   * has no action rules, thus the app answers `unavailable` at once
+   */
+  #toAnnouncementOfProtocolVersion(
+    announcement: AnnounceContent,
+  ): AnnounceContent {
+    if (
+      this.#protocolVersion !== null &&
+      this.#protocolVersion >= ACTIONS_PROTOCOL_VERSION
+    )
+      return announcement;
+
+    return {
+      ...announcement,
+      local_access_layer: {
+        ...announcement.local_access_layer,
+        action_rules: [],
+      },
+    };
   }
 
   async #appendFeedEntries(

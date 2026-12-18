@@ -1,11 +1,16 @@
 import {
+  listActionRequests,
+  requestGameAction,
   revokeOwnDesktopCompanionSignIn,
   RUNTIME_CONNECTION_TOKEN_AUDIENCE,
   type CitizenRealtimeEvent,
+  type RelayActionRequest,
 } from "@sam-monorepo/application";
 import {
   AcknowledgementErrorCode,
   AcknowledgementResult,
+  ActionResult,
+  ActionResultReason,
   CapabilityId,
   CONNECTOR_CATALOG,
   ConnectorId,
@@ -22,18 +27,20 @@ import {
   STATE_CAPABILITY_IDS,
   stateDeliveryEventPayloadSchema,
   UpMessageType,
+  type ActionResultContent,
   type FeedEntriesContent,
   type FeedEntryKeysRequestContent,
 } from "@sam-monorepo/domain";
 import { SignJWT } from "jose";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import {
+  CHANGED_SETTINGS_FRAME,
   countStateHistoryRows,
   createGrpcFramesContent,
   createJoinPuLine,
   createShareGrantRow,
   EVERYONE_GRANTEE,
-  GRENADE_FRAME,
+  GRPC_ACTIONS_ANNOUNCEMENT,
   GRPC_ANNOUNCEMENT,
   GRPC_FRAME_FIXTURES,
   LOG_FILE_ANNOUNCEMENT,
@@ -150,11 +157,14 @@ const createGrpcFramesMessage = (
 const connectDesktopCompanion = async (
   { openClient, signInDesktopCompanion }: TestRelay,
   owner: Awaited<ReturnType<typeof createOwner>>,
+  runtimeId = RUNTIME_ID,
+  protocolVersion = RELAY_PROTOCOL_VERSION,
 ) => {
   const { issueToken } = await signInDesktopCompanion(owner);
   const client = await openClient();
-  client.sendHello(await issueToken(RUNTIME_ID), RUNTIME_ID, {
+  client.sendHello(await issueToken(runtimeId), runtimeId, {
     runtimeKind: RuntimeKind.desktop_companion,
+    protocolVersion,
   });
   await client.waitForMessage(DownMessageType.Welcome);
   return client;
@@ -764,6 +774,16 @@ test("a desktop companion uploads frames: the relay stores the states, the histo
   });
   await expect(findCurrentStateRows(owner.citizenId)).resolves.toEqual([
     {
+      capabilityId: CapabilityId.GameSession,
+      runtimeId: RUNTIME_ID,
+      value: PILOT_FRAME.expected.game_session,
+    },
+    {
+      capabilityId: CapabilityId.Location,
+      runtimeId: RUNTIME_ID,
+      value: PILOT_FRAME.expected.location,
+    },
+    {
       capabilityId: CapabilityId.PlayerStatus,
       runtimeId: RUNTIME_ID,
       value: PILOT_FRAME.expected.player_status,
@@ -774,10 +794,15 @@ test("a desktop companion uploads frames: the relay stores the states, the histo
       value: PILOT_FRAME.expected.wallet_balance,
     },
   ]);
-  await expect(countStateHistoryRows(owner.citizenId)).resolves.toEqual({
+  const historyRowCounts = {
     playerStatus: 1,
     walletBalance: 1,
-  });
+    location: 1,
+    gameSession: 1,
+  };
+  await expect(countStateHistoryRows(owner.citizenId)).resolves.toEqual(
+    historyRowCounts,
+  );
   await expect(findRawFrameRows(owner.citizenId)).resolves.toEqual([
     {
       runtimeId: RUNTIME_ID,
@@ -795,6 +820,8 @@ test("a desktop companion uploads frames: the relay stores the states, the histo
           connector_id: ConnectorId.Grpc,
         }),
         expect.objectContaining({ capability_id: CapabilityId.WalletBalance }),
+        expect.objectContaining({ capability_id: CapabilityId.Location }),
+        expect.objectContaining({ capability_id: CapabilityId.GameSession }),
       ],
     },
   ]);
@@ -841,7 +868,7 @@ test("a desktop companion uploads frames: the relay stores the states, the histo
   // The burst of the rate with one batch and its resends, then one message above the rate
   const observedAt = new Date();
   const messages = Array.from({ length: RELAY_LIMITS.uploadBurstBatches }, () =>
-    createGrpcFramesMessage(GRENADE_FRAME.frame, observedAt),
+    createGrpcFramesMessage(CHANGED_SETTINGS_FRAME.frame, observedAt),
   );
   for (const message of messages) client.send(message);
   const acknowledgements = await Promise.all(
@@ -865,15 +892,13 @@ test("a desktop companion uploads frames: the relay stores the states, the histo
   expect(stateDeliveries).toHaveLength(2);
   expect(stateDeliveries[1]).toEqual({
     ownerCitizenId: owner.citizenId,
-    states: [
-      expect.objectContaining({ value: GRENADE_FRAME.expected.player_status }),
-      expect.objectContaining({ value: GRENADE_FRAME.expected.wallet_balance }),
-    ],
+    states: Object.values(CHANGED_SETTINGS_FRAME.expected).map((value) =>
+      expect.objectContaining({ value }),
+    ),
   });
-  await expect(countStateHistoryRows(owner.citizenId)).resolves.toEqual({
-    playerStatus: 1,
-    walletBalance: 1,
-  });
+  await expect(countStateHistoryRows(owner.citizenId)).resolves.toEqual(
+    historyRowCounts,
+  );
   await expect(findRawFrameRows(owner.citizenId)).resolves.toHaveLength(2);
 
   // A browser runtime has no gRPC connector
@@ -898,5 +923,244 @@ test("a desktop companion uploads frames: the relay stores the states, the histo
   await client.close();
   await vi.waitFor(() => {
     expect(memory.get(uploadKey)).toBeUndefined();
+  });
+});
+
+/** The first `action_request` that is not one of the known requests */
+const waitForActionRequest = (
+  client: TestClient,
+  knownRequestIds: readonly string[] = [],
+) =>
+  client.waitForMessage(
+    DownMessageType.ActionRequest,
+    (message) => !knownRequestIds.includes(message.content.request_id),
+  );
+
+const sendActionResult = (
+  client: TestClient,
+  requestId: string,
+  result: ActionResultContent["result"],
+  reason: string | null = null,
+) =>
+  client.request(
+    createUpMessage(UpMessageType.ActionResult, {
+      request_id: requestId,
+      result,
+      reason,
+    }),
+  );
+
+test("an action request of the app reaches the desktop companion of the owner, which answers with the result, and the app records it in the action log", async () => {
+  const testRelay = await start();
+  const { createAppContext, createOwnerActor, logRecords } = testRelay;
+  const owner = await createOwner();
+  const client = await connectDesktopCompanion(testRelay, owner);
+  await announce(client, GRPC_ACTIONS_ANNOUNCEMENT);
+  const actor = createOwnerActor(owner);
+
+  // The clock of an app context stands still: each request gets a new one
+  const applied = requestGameAction(createAppContext(), actor, {
+    owner_citizen_id: owner.citizenId,
+    action_name: "v_invoke_ping",
+    hold_milliseconds: 500,
+  });
+  const appliedRequest = await waitForActionRequest(client);
+  expect(appliedRequest.content).toEqual({
+    request_id: expect.any(String),
+    capability_id: CapabilityId.GameActions,
+    capability_version: 1,
+    action_name: "v_invoke_ping",
+    hold_milliseconds: 500,
+    time_to_live_milliseconds: 10_000,
+  });
+  // A runtime sends no reason for `applied`
+  await expect(
+    sendActionResult(
+      client,
+      appliedRequest.content.request_id,
+      ActionResult.Applied,
+      "ignored",
+    ),
+  ).resolves.toMatchObject({ result: AcknowledgementResult.Accepted });
+  await expect(applied).resolves.toMatchObject({
+    requestId: appliedRequest.content.request_id,
+    runtimeId: RUNTIME_ID,
+    result: ActionResult.Applied,
+    reason: null,
+  });
+
+  const failed = requestGameAction(createAppContext(), actor, {
+    owner_citizen_id: owner.citizenId,
+    action_name: "v_lights_on",
+    hold_milliseconds: null,
+  });
+  const failedRequest = await waitForActionRequest(client, [
+    appliedRequest.content.request_id,
+  ]);
+  await sendActionResult(
+    client,
+    failedRequest.content.request_id,
+    ActionResult.Failed,
+    ActionResultReason.RateLimited,
+  );
+  await expect(failed).resolves.toMatchObject({
+    result: ActionResult.Failed,
+    reason: ActionResultReason.RateLimited,
+  });
+
+  // A second result of a finished request: the relay service ignores it
+  await expect(
+    sendActionResult(
+      client,
+      appliedRequest.content.request_id,
+      ActionResult.Failed,
+    ),
+  ).resolves.toMatchObject({ result: AcknowledgementResult.Accepted });
+  expect(logRecords).toContainEqual(
+    expect.objectContaining({
+      level: "info",
+      message: "Ignored an action result without a waiting request",
+    }),
+  );
+
+  await expect(
+    listActionRequests(createAppContext(), actor, {
+      owner_citizen_id: owner.citizenId,
+      limit: 25,
+    }),
+  ).resolves.toMatchObject({
+    requests: [
+      { actionName: "v_lights_on", result: ActionResult.Failed },
+      { actionName: "v_invoke_ping", result: ActionResult.Applied },
+    ],
+  });
+});
+
+test("the relay service sends an action request only to the newest runtime with protocol 6 and the action rule on, answers expired without a result, refuses a known request id, limits the requests and follows the Unleash flag", async () => {
+  const testRelay = await start({
+    timing: { actionResultWaitMilliseconds: 300 },
+  });
+  const { createAppContext, setProgramTurnedOff, getHttpUrl } = testRelay;
+  const owner = await createOwner();
+  const requester = await createOwner("requester");
+  const { relay } = createAppContext();
+  if (relay === null) throw new Error("The app has no relay service");
+  const createRequest = (
+    ownerCitizenId = owner.citizenId,
+  ): RelayActionRequest => ({
+    requestId: crypto.randomUUID(),
+    ownerCitizenId,
+    requesterCitizenId: requester.citizenId,
+    actionName: "v_lights_on",
+    holdMilliseconds: null,
+  });
+  const noRuntime = {
+    result: ActionResult.Unavailable,
+    reason: ActionResultReason.NoRuntime,
+    runtimeId: null,
+  };
+
+  // Protocol 5: its announcement has no action rules
+  const olderClient = await connectDesktopCompanion(
+    testRelay,
+    owner,
+    RUNTIME_ID,
+    MINIMUM_RELAY_PROTOCOL_VERSION,
+  );
+  await announce(olderClient, GRPC_ACTIONS_ANNOUNCEMENT);
+  await expect(
+    findRuntimePresence(owner.citizenId, RUNTIME_ID),
+  ).resolves.toMatchObject({
+    announcement: {
+      local_access_layer: { action_rules: [] },
+    },
+  });
+  await expect(relay.requestAction(createRequest())).resolves.toEqual(
+    noRuntime,
+  );
+  await expect(
+    olderClient.request(
+      createUpMessage(UpMessageType.ActionResult, {
+        request_id: crypto.randomUUID(),
+        result: ActionResult.Applied,
+        reason: null,
+      }),
+    ),
+  ).resolves.toMatchObject({
+    result: AcknowledgementResult.Refused,
+    error_code: AcknowledgementErrorCode.MessageNotValid,
+  });
+  // The switch of the actions is off
+  const newerClient = await connectDesktopCompanion(
+    testRelay,
+    owner,
+    OTHER_RUNTIME_ID,
+  );
+  await announce(newerClient, GRPC_ANNOUNCEMENT);
+  await expect(relay.requestAction(createRequest())).resolves.toEqual(
+    noRuntime,
+  );
+
+  // Two runtimes with the rule on: the newest presence gets the request
+  await announce(newerClient, GRPC_ACTIONS_ANNOUNCEMENT);
+  const newestClient = await connectDesktopCompanion(
+    testRelay,
+    owner,
+    RUNTIME_ID,
+  );
+  await announce(newestClient, GRPC_ACTIONS_ANNOUNCEMENT);
+  const expiredRequest = createRequest();
+  await expect(relay.requestAction(expiredRequest)).resolves.toEqual({
+    result: ActionResult.Expired,
+    reason: ActionResultReason.NoResult,
+    runtimeId: RUNTIME_ID,
+  });
+  await expect(waitForActionRequest(newestClient)).resolves.toMatchObject({
+    content: { request_id: expiredRequest.requestId },
+  });
+  expect(newerClient.getMessages(DownMessageType.ActionRequest)).toEqual([]);
+  // A result after the end of the wait
+  await expect(
+    sendActionResult(
+      newestClient,
+      expiredRequest.requestId,
+      ActionResult.Applied,
+    ),
+  ).resolves.toMatchObject({ result: AcknowledgementResult.Accepted });
+
+  // A copy of the token of a request
+  await expect(relay.requestAction(expiredRequest)).rejects.toThrow("409");
+  const withoutToken = await fetch(getHttpUrl("/internal/request-action"), {
+    method: "POST",
+    signal: AbortSignal.timeout(5_000),
+  });
+  expect(withoutToken.status).toBe(401);
+
+  // 5 at once, then 2 in each second, for each requester and owner
+  const ownerWithoutRuntime = await createOwner("ownerWithoutRuntime");
+  const answers = [];
+  for (let index = 0; index < 6; index++)
+    answers.push(
+      await relay.requestAction(createRequest(ownerWithoutRuntime.citizenId)),
+    );
+  expect(answers).toEqual([
+    ...Array.from({ length: 5 }, () => noRuntime),
+    {
+      result: ActionResult.Refused,
+      reason: ActionResultReason.TooManyRequests,
+      runtimeId: null,
+    },
+  ]);
+
+  setProgramTurnedOff(true);
+  await expect(
+    relay.requestAction({
+      ...createRequest(),
+      requesterCitizenId: owner.citizenId,
+    }),
+  ).resolves.toEqual({
+    result: ActionResult.Refused,
+    reason: ActionResultReason.ProgramTurnedOff,
+    runtimeId: null,
   });
 });

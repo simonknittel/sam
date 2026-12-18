@@ -12,6 +12,7 @@ The relay service of the [Remote Control Program](../../../docs/architecture/rem
 | `src/relayServer.ts`                                  | The HTTP server: the WebSocket endpoint `/`, the `Origin` check, the limit of the sockets before the `welcome`, the close of all connections when the program turns off, the disconnected users, the controlled close                                                                           |
 | `src/relayConnection.ts`                              | One runtime connection: the handshake, the two lanes of the messages, the limits, the time limits, the upload counts, the keys of the own entries and the frame batches                                                                                                                         |
 | `src/rateLimits.ts`                                   | The limits of each owner for all its connections: the `hello`s, the upload rate of each runtime and feed capability or connector, the hourly budget of entries                                                                                                                                  |
+| `src/actionRequests.ts`                               | The action requests of the app: the rate limit of each requester and owner, the choice of the runtime, the waiting requests and their results                                                                                                                                                   |
 | `src/httpEndpoints.ts`                                | `GET /health` and the internal endpoints of the app                                                                                                                                                                                                                                             |
 | `src/programSwitch.ts`                                | The Unleash flag of the program from the Unleash client, or the program on without Unleash                                                                                                                                                                                                      |
 | `src/metrics.ts`, `src/telemetry.ts`, `src/logger.ts` | The metrics, the OpenTelemetry SDK, the JSON logs without personal data, and a log with a rate limit for the events of clients without a valid token                                                                                                                                            |
@@ -31,6 +32,25 @@ The answers to `feed_entry_keys_request`:
 | Above the rate of `feedEntryKeyRequestIntervalMilliseconds` and `feedEntryKeyRequestBurstSize` of `RELAY_LIMITS` | `ack` with `rate_limit_exceeded`. Counts as an error.                                                                                  |
 | The data lane is full, or a temporary error, for example of the database                                         | `ack` with `internal_error`. The runtime sends the request again.                                                                      |
 | The user has no access any more, or the switch turned off the program                                            | `close` with `access_denied` or `program_turned_off`, like for each message                                                            |
+
+The answers to `action_result` (protocol 6):
+
+| Condition                                                                      | Answer                                                                                                                                         |
+| ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| The result of a waiting request of the runtime, also on a new connection of it | `ack` with `accepted`. The endpoint `request_action` answers the app with the result.                                                          |
+| No waiting request, for example a result after the end of the wait             | `ack` with `accepted`. The relay service ignores the result: `sam.relay.ignored_action_results` counts it, and a log with a rate limit has it. |
+| A connection below protocol 6                                                  | `ack` with `message_not_valid`. Counts as an error.                                                                                            |
+
+The relay service sends an `action_request` only on a connection of protocol 6 or higher whose last `announce` has the action rule of the capability on. It stores the announcement of a connection below protocol 6 without action rules. The endpoint `POST /internal/request-action` answers the app with the result (status 200, `relayActionAnswerSchema` of `@sam-monorepo/infrastructure`):
+
+| Condition                                                                                    | Answer                                   |
+| -------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| The Unleash flag turned the program off                                                      | `refused` with `program_turned_off`      |
+| More than 5 requests at once, or more than 2 in each second, of one requester to one owner   | `refused` with `too_many_requests`       |
+| No suitable connection of the owner                                                          | `unavailable` with `no_runtime`          |
+| The newest suitable connection (the latest presence) sends its result                        | The result and the reason of the runtime |
+| No result within `ACTION_RESULT_WAIT_MILLISECONDS` (12 seconds), or a restart of the service | `expired` with `no_result`               |
+| A second request with the same request id                                                    | Status 409                               |
 
 The answers to `grpc_frames`:
 

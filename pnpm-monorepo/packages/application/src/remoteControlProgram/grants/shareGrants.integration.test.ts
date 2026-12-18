@@ -6,11 +6,13 @@ import {
   AuditEventType,
   CapabilityId,
   CitizenRealtimeChannel,
+  GAME_ACTION_NAMES,
+  GAME_ACTIONS,
   GranteeKind,
   GrantOperation,
   GrantValidityPreset,
   LIVE_WINDOW_HOURS,
-  type CatalogCapabilityId,
+  type ReadableCapabilityId,
 } from "@sam-monorepo/domain";
 import { beforeEach, expect, test, vi } from "vitest";
 import { eventAccessData } from "../../../test/accessData.js";
@@ -51,6 +53,7 @@ import {
   type CreateShareGrantInput,
 } from "./createShareGrant.js";
 import { listOwnShareGrants } from "./listOwnShareGrants.js";
+import { listRequestableOwners } from "./listRequestableOwners.js";
 import { listShareableEvents } from "./listShareableEvents.js";
 import { listSharingOwners } from "./listSharingOwners.js";
 import { MAXIMUM_ACTIVE_SHARE_GRANTS_PER_OWNER } from "./ownShareGrant.js";
@@ -71,7 +74,7 @@ test("creates live grants to a citizen, to roles and to everyone, a history gran
     ["Pilots", "Medics"].map((name) => prisma.role.create({ data: { name } })),
   );
   const { context, auditEvents } = createTestApplicationContext();
-  const capabilityIds: CatalogCapabilityId[] = [CapabilityId.LogEntries];
+  const capabilityIds: ReadableCapabilityId[] = [CapabilityId.LogEntries];
 
   const citizenGrant = await createShareGrant(context, owner, {
     grantee: { kind: GranteeKind.citizen, citizen_id: grantee.citizen!.id },
@@ -124,6 +127,8 @@ test("creates live grants to a citizen, to roles and to everyone, a history gran
   const shared = {
     capabilityIds,
     operation: GrantOperation.Read,
+    // Only a grant for actions names actions
+    actionNames: [],
     createdAt: expect.any(Date),
   };
   expect(citizenGrant).toEqual({
@@ -179,7 +184,7 @@ test("creates live grants to a citizen, to roles and to everyone, a history gran
     endsAt: Date | null,
     operation = GrantOperation.Read,
   ) => ({
-    type: AuditEventType.REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V3,
+    type: AuditEventType.REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V4,
     data: {
       grantId,
       ownerCitizenId: owner.citizen!.id,
@@ -187,6 +192,7 @@ test("creates live grants to a citizen, to roles and to everyone, a history gran
       granteeEventId: null,
       capabilityIds,
       operations: [operation],
+      actionNames: [],
       startsAt,
       endsAt,
     },
@@ -235,6 +241,132 @@ test("creates live grants to a citizen, to roles and to everyone, a history gran
       GrantOperation.ReadHistory,
     ),
   ]);
+});
+
+test("creates a grant for actions of the selected actions with the validity of a live grant, and refuses actions in a grant of states and states in a grant for actions", async () => {
+  const owner = await createCitizenActor("owner");
+  const grantee = await createCitizenActor("grantee");
+  const { context, auditEvents } = createTestApplicationContext();
+  const granteeInput = {
+    kind: GranteeKind.citizen,
+    citizen_id: grantee.citizen!.id,
+  } as const;
+
+  const actionGrant = await createShareGrant(context, owner, {
+    grantee: granteeInput,
+    capability_ids: [CapabilityId.GameActions],
+    action_names: ["v_self_destruct", "v_lights_on", "mobiglas", "v_lights_on"],
+    operation: GrantOperation.Request,
+    validity: {
+      kind: ShareGrantValidityKind.Preset,
+      preset: GrantValidityPreset.OneHour,
+    },
+  });
+  // Each action once, in the order of the game
+  const actionNames = ["v_lights_on", "mobiglas", "v_self_destruct"];
+
+  expect(actionGrant).toEqual({
+    id: expect.any(String),
+    grantee: {
+      kind: GranteeKind.citizen,
+      citizen: { id: grantee.citizen!.id, handle: "grantee" },
+    },
+    capabilityIds: [CapabilityId.GameActions],
+    operation: GrantOperation.Request,
+    actionNames,
+    startsAt: TEST_NOW,
+    endsAt: IN_ONE_HOUR,
+    createdAt: expect.any(Date),
+  });
+  expect(auditEvents).toEqual([
+    expect.objectContaining({
+      type: AuditEventType.REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V4,
+      data: expect.objectContaining({
+        grantId: actionGrant.id,
+        capabilityIds: [CapabilityId.GameActions],
+        operations: [GrantOperation.Request],
+        actionNames,
+        startsAt: TEST_NOW,
+        endsAt: IN_ONE_HOUR,
+      }),
+    }),
+  ]);
+  await expect(listOwnShareGrants(context, owner)).resolves.toEqual({
+    grants: [actionGrant],
+  });
+
+  const parse = (
+    operation: GrantOperation,
+    capabilityId: CapabilityId,
+    actionNames: readonly string[] = ["v_lights_on"],
+  ) =>
+    createShareGrantInputSchema.safeParse({
+      grantee: granteeInput,
+      capability_ids: [capabilityId],
+      action_names: actionNames,
+      operation,
+      validity: {
+        kind: ShareGrantValidityKind.Preset,
+        preset: GrantValidityPreset.OneHour,
+      },
+    }).success;
+  expect(parse(GrantOperation.Request, CapabilityId.GameActions)).toBe(true);
+  expect(parse(GrantOperation.Request, CapabilityId.PlayerStatus)).toBe(false);
+  expect(parse(GrantOperation.Read, CapabilityId.GameActions)).toBe(false);
+  expect(parse(GrantOperation.ReadHistory, CapabilityId.GameActions)).toBe(
+    false,
+  );
+  // A grant for actions names at least one action of the game, and at most all
+  expect(
+    parse(GrantOperation.Request, CapabilityId.GameActions, GAME_ACTION_NAMES),
+  ).toBe(true);
+  expect(parse(GrantOperation.Request, CapabilityId.GameActions, [])).toBe(
+    false,
+  );
+  expect(
+    parse(GrantOperation.Request, CapabilityId.GameActions, ["unknown"]),
+  ).toBe(false);
+  expect(
+    parse(GrantOperation.Request, CapabilityId.GameActions, [
+      ...GAME_ACTION_NAMES,
+      "v_lights_on",
+    ]),
+  ).toBe(false);
+  expect(GAME_ACTION_NAMES).toHaveLength(GAME_ACTIONS.length);
+  // A live grant names no actions: the schema drops them
+  expect(
+    createShareGrantInputSchema.parse({
+      grantee: granteeInput,
+      capability_ids: [CapabilityId.PlayerStatus],
+      action_names: ["v_lights_on"],
+      operation: GrantOperation.Read,
+      validity: {
+        kind: ShareGrantValidityKind.Preset,
+        preset: GrantValidityPreset.OneHour,
+      },
+    }),
+  ).not.toHaveProperty("action_names");
+  // The database refuses a grant for actions without an action, and a live grant with one
+  await expect(
+    createShareGrantRow(
+      owner.citizen!.id,
+      toCitizenGrantee(grantee.citizen!.id),
+      { startsAt: ONE_HOUR_AGO },
+      [CapabilityId.GameActions],
+      GrantOperation.Request,
+      [],
+    ),
+  ).rejects.toThrow(/ShareGrant_action_names_check/);
+  await expect(
+    createShareGrantRow(
+      owner.citizen!.id,
+      toCitizenGrantee(grantee.citizen!.id),
+      { startsAt: ONE_HOUR_AGO },
+      [CapabilityId.PlayerStatus],
+      GrantOperation.Read,
+      ["v_lights_on"],
+    ),
+  ).rejects.toThrow(/ShareGrant_action_names_check/);
 });
 
 test("refuses a grant to the owner, a grant to a role that the owner cannot see, a grant without the permission, an ended validity, a start before the live window and more active grants than the limit", async () => {
@@ -671,6 +803,193 @@ test("lists the other owners that share with the viewer now, with their grants",
   );
 });
 
+test("lists the other owners whose actions the viewer can request now, with the actions of their grants", async () => {
+  const role = await prisma.role.create({ data: { name: "Pilots" } });
+  const viewer = await createCitizenActor("viewer", VIEWER_PERMISSIONS, [
+    role.id,
+  ]);
+  const otherCitizen = await createCitizenActor("otherCitizen");
+  const owners = await Promise.all(
+    [
+      "citizenOwner",
+      "roleOwner",
+      "everyoneOwner",
+      "liveOwner",
+      "otherGranteeOwner",
+      "revokedOwner",
+      "endedOwner",
+      "futureOwner",
+      "deletedOwner",
+    ].map((handle) => createCitizenActor(handle)),
+  );
+  const [
+    citizenOwner,
+    roleOwner,
+    everyoneOwner,
+    liveOwner,
+    otherGranteeOwner,
+    revokedOwner,
+    endedOwner,
+    futureOwner,
+    deletedOwner,
+  ] = owners.map((owner) => owner.citizen!.id);
+  const createRequestGrantRow = (
+    ownerId: string,
+    grantee: ShareGrantRowGrantee,
+    validity: Parameters<typeof createShareGrantRow>[2] = {
+      startsAt: ONE_HOUR_AGO,
+    },
+    actionNames?: Parameters<typeof createShareGrantRow>[5],
+  ) =>
+    createShareGrantRow(
+      ownerId,
+      grantee,
+      validity,
+      [CapabilityId.GameActions],
+      GrantOperation.Request,
+      actionNames,
+    );
+
+  // The two grants of one owner give their actions together
+  await createRequestGrantRow(
+    citizenOwner!,
+    toCitizenGrantee(viewer.citizen!.id),
+    { startsAt: TWO_HOURS_AGO, endsAt: IN_ONE_HOUR },
+    ["v_self_destruct", "mobiglas"],
+  );
+  await createRequestGrantRow(
+    citizenOwner!,
+    { granteeKind: GranteeKind.role, granteeRoleIds: [role.id] },
+    { startsAt: ONE_HOUR_AGO },
+    ["v_lights_on", "mobiglas"],
+  );
+  await createRequestGrantRow(roleOwner!, {
+    granteeKind: GranteeKind.role,
+    granteeRoleIds: [role.id],
+  });
+  await createRequestGrantRow(everyoneOwner!, EVERYONE_GRANTEE);
+  // A live grant gives the data, not the actions
+  await createShareGrantRow(
+    liveOwner!,
+    toCitizenGrantee(viewer.citizen!.id),
+    { startsAt: ONE_HOUR_AGO },
+    [CapabilityId.PlayerStatus],
+  );
+  await createRequestGrantRow(
+    otherGranteeOwner!,
+    toCitizenGrantee(otherCitizen.citizen!.id),
+  );
+  await createRequestGrantRow(
+    revokedOwner!,
+    toCitizenGrantee(viewer.citizen!.id),
+    { startsAt: ONE_HOUR_AGO, revokedAt: TEST_NOW },
+  );
+  await createRequestGrantRow(
+    endedOwner!,
+    toCitizenGrantee(viewer.citizen!.id),
+    { startsAt: TWO_HOURS_AGO, endsAt: ONE_HOUR_AGO },
+  );
+  await createRequestGrantRow(
+    futureOwner!,
+    toCitizenGrantee(viewer.citizen!.id),
+    { startsAt: IN_ONE_HOUR },
+  );
+  await createRequestGrantRow(
+    deletedOwner!,
+    toCitizenGrantee(viewer.citizen!.id),
+  );
+  // A deleted citizen keeps no login
+  await prisma.citizen.update({
+    where: { id: deletedOwner },
+    data: { deletedAt: TEST_NOW, userId: null },
+  });
+  const { context } = createTestApplicationContext();
+  const input = { capability_id: CapabilityId.GameActions } as const;
+
+  await expect(listRequestableOwners(context, viewer, input)).resolves.toEqual({
+    owners: [
+      {
+        citizen: { id: citizenOwner, handle: "citizenOwner" },
+        // In the order of the game
+        actionNames: ["v_lights_on", "mobiglas", "v_self_destruct"],
+      },
+      {
+        citizen: { id: everyoneOwner, handle: "everyoneOwner" },
+        actionNames: GAME_ACTION_NAMES,
+      },
+      {
+        citizen: { id: roleOwner, handle: "roleOwner" },
+        actionNames: GAME_ACTION_NAMES,
+      },
+    ],
+    hasMoreOwners: false,
+  });
+  // The grant to everyone also names the owner of the grant to a different citizen
+  await expect(
+    listRequestableOwners(context, otherCitizen, input),
+  ).resolves.toEqual({
+    owners: [
+      {
+        citizen: { id: everyoneOwner, handle: "everyoneOwner" },
+        actionNames: GAME_ACTION_NAMES,
+      },
+      {
+        citizen: { id: otherGranteeOwner, handle: "otherGranteeOwner" },
+        actionNames: GAME_ACTION_NAMES,
+      },
+    ],
+    hasMoreOwners: false,
+  });
+  // A grant for actions gives no data
+  await expect(
+    listSharingOwners(context, viewer, {
+      capability_id: CapabilityId.PlayerStatus,
+    }),
+  ).resolves.toMatchObject({
+    owners: [{ citizen: { id: liveOwner, handle: "liveOwner" } }],
+  });
+
+  const withoutRemoteControlProgramUse = createTestActor({
+    userId: viewer.userId,
+    citizen: viewer.citizen,
+    permissionStrings: ["login;manage"],
+    roleIds: [role.id],
+  });
+  await expect(
+    listRequestableOwners(context, withoutRemoteControlProgramUse, input),
+  ).rejects.toThrow(
+    new ForbiddenError(RemoteControlProgramErrorMessage.PermissionMissing),
+  );
+  // Admin mode replaces the permission, but not a grant (decision 4)
+  await expect(
+    listRequestableOwners(
+      context,
+      createTestActor({
+        userId: otherCitizen.userId,
+        citizen: otherCitizen.citizen,
+        permissionStrings: ["login;manage"],
+        adminMode: true,
+      }),
+      input,
+    ),
+  ).resolves.toMatchObject({
+    owners: [
+      { citizen: { id: everyoneOwner, handle: "everyoneOwner" } },
+      { citizen: { id: otherGranteeOwner, handle: "otherGranteeOwner" } },
+    ],
+    hasMoreOwners: false,
+  });
+
+  const { context: turnedOffContext } = createTestApplicationContext({
+    isRemoteControlProgramTurnedOff: async () => true,
+  });
+  await expect(
+    listRequestableOwners(turnedOffContext, viewer, input),
+  ).rejects.toThrow(
+    new ForbiddenError(RemoteControlProgramErrorMessage.ProgramTurnedOff),
+  );
+});
+
 test("creates a live grant to the members of an own event until its end, and lists the events of the owner", async () => {
   const owner = await createCitizenActor("owner", [
     ...VIEWER_PERMISSIONS,
@@ -789,7 +1108,7 @@ test("creates a live grant to the members of an own event until its end, and lis
     ),
   ).resolves.toMatchObject({ startsAt: TEST_NOW, endsAt: IN_ONE_HOUR });
   expect(auditEvents[0]).toEqual({
-    type: AuditEventType.REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V3,
+    type: AuditEventType.REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V4,
     data: {
       grantId: grant.id,
       ownerCitizenId: ownerId,
@@ -799,6 +1118,7 @@ test("creates a live grant to the members of an own event until its end, and lis
       granteeEventId: organizedEvent.id,
       capabilityIds: [CapabilityId.PlayerStatus],
       operations: [GrantOperation.Read],
+      actionNames: [],
       startsAt: TEST_NOW,
       endsAt: organizedEvent.endTime,
     },

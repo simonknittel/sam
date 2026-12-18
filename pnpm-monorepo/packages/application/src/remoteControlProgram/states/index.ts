@@ -21,6 +21,11 @@ export {
   type IgnoredStateValue,
 } from "./publishStateValues.js";
 export {
+  readOwnLatestRawFrame,
+  type OwnLatestRawFrame,
+  type ReadOwnLatestRawFrameOutput,
+} from "./readOwnLatestRawFrame.js";
+export {
   MAXIMUM_STATE_HISTORY_ROWS_PER_READ,
   readStateHistory,
   readStateHistoryInputSchema,

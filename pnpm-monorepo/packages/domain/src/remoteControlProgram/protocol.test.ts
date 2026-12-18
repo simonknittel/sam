@@ -62,7 +62,7 @@ test("refuses an unknown message type", () => {
   const heartbeat = createUpMessage(UpMessageType.Heartbeat, {});
 
   expect(
-    parseUpMessage(JSON.stringify({ ...heartbeat, type: "action_result" })),
+    parseUpMessage(JSON.stringify({ ...heartbeat, type: "screen_frames" })),
   ).toEqual({
     success: false,
     problem: RelayMessageParseProblem.UnknownType,

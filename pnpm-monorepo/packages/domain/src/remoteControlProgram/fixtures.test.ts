@@ -12,6 +12,10 @@ import { containsIpAddress, replaceIpAddresses } from "./ipAddressMarker.js";
 import { createLogEntryHash } from "./logEntryHash.js";
 import { readLogFileHeader } from "./logFileHeader.js";
 import { downMessageSchema, upMessageSchema } from "./protocol.js";
+import {
+  findRawFrameFieldLabel,
+  readRawFrameFields,
+} from "./rawFrameFields.js";
 
 /**
  * The shared test data of the TypeScript and the Rust implementations, in the
@@ -108,22 +112,30 @@ interface GrpcFrameCase {
   /** The protobuf message in Base64 */
   readonly frame: string;
   readonly expected: Readonly<Record<string, unknown>>;
+  /** What the frame tells about the tracked contract (only in `cases-5.0.json`) */
+  readonly tracked_contract_in_frame?: string;
 }
 
-const {
-  game_version: grpcFrameGameVersion,
-  mapping_version: grpcFrameMappingVersion,
-  capability_versions: grpcFrameCapabilityVersions,
-  cases: grpcFrameCases,
-} = await readJson<{
-  /** The game version of the recordings */
+interface GrpcFrameCasesFile {
+  /** The game version of the frames */
   readonly game_version: string;
   /** The version of the mapping of the expected values */
   readonly mapping_version: number;
   /** The capability versions of the expected values */
   readonly capability_versions: Readonly<Record<string, number>>;
   readonly cases: GrpcFrameCase[];
-}>("grpc-frames/cases.json");
+}
+
+/** The frames of LIVE 4.10.3 with the values of the retired mapping version 1 */
+const { game_version: live4103GameVersion } =
+  await readJson<GrpcFrameCasesFile>("grpc-frames/cases.json");
+
+const {
+  game_version: grpcFrameGameVersion,
+  mapping_version: grpcFrameMappingVersion,
+  capability_versions: grpcFrameCapabilityVersions,
+  cases: grpcFrameCases,
+} = await readJson<GrpcFrameCasesFile>("grpc-frames/cases-5.0.json");
 
 const { cases: protocolMessageCases } = await readJson<{
   readonly cases: readonly ProtocolMessageCase[];
@@ -250,7 +262,11 @@ describe("the answers of the connection token route", () => {
   });
 });
 
-describe("the mapping of the gRPC frames", () => {
+test("no mapping applies to the frames of LIVE 4.10.3: mapping version 1 is retired", () => {
+  expect(findGrpcFrameMapping(live4103GameVersion)).toBeNull();
+});
+
+describe("the mapping of the gRPC frames of 5.0", () => {
   const mapping = findGrpcFrameMapping(grpcFrameGameVersion);
 
   test("of the game version of the recordings has the version of the expected values", () => {
@@ -268,17 +284,95 @@ describe("the mapping of the gRPC frames", () => {
     );
   });
 
-  test.each(grpcFrameCases)("$description", ({ frame, expected }) => {
+  test.each(grpcFrameCases)(
+    "$description",
+    ({ frame, expected, tracked_contract_in_frame }) => {
+      if (!mapping) throw new Error("No mapping of the game version");
+
+      expect(mapGrpcFrame(mapping, Buffer.from(frame, "base64"))).toEqual({
+        success: true,
+        values: Object.entries(expected).map(([capabilityId, value]) => ({
+          capability_id: capabilityId,
+          capability_version: grpcFrameCapabilityVersions[capabilityId],
+          value,
+        })),
+        refusedFields: [],
+        trackedContract: tracked_contract_in_frame,
+      });
+    },
+  );
+
+  /**
+   * Each labeled field of the frame has its place in the expected values. A
+   * text and a number have the value of the field. A flag (a boolean) and an
+   * empty value (null) come from a rule of the mapping, thus only the place.
+   */
+  test.each(grpcFrameCases)(
+    "the labels of the fields: $description",
+    ({ frame, expected }) => {
+      if (!mapping) throw new Error("No mapping of the game version");
+
+      const fields = readRawFrameFields(
+        Buffer.from(frame, "base64"),
+        mapping.packedFloatPaths,
+      );
+      for (const field of fields) {
+        const label = findRawFrameFieldLabel(mapping.fieldLabels, field.path);
+        if (!label) continue;
+
+        const place = `${field.path} → ${label.capabilityId} ${label.path}`;
+        const value = readJsonPath(expected[label.capabilityId], label.path);
+        expect(value, place).not.toBe(undefined);
+
+        if (typeof value === "string") expect(field.value, place).toBe(value);
+        if (typeof value === "number")
+          expect(Number(field.value), place).toBeCloseTo(value, 5);
+        if (Array.isArray(value)) expect(field.value, place).toEqual(value);
+      }
+    },
+  );
+
+  test("the labels name only fields of the expected values", () => {
     if (!mapping) throw new Error("No mapping of the game version");
 
-    expect(mapGrpcFrame(mapping, Buffer.from(frame, "base64"))).toEqual({
-      success: true,
-      values: Object.entries(expected).map(([capabilityId, value]) => ({
-        capability_id: capabilityId,
-        capability_version: grpcFrameCapabilityVersions[capabilityId],
-        value,
-      })),
-      refusedFields: [],
-    });
+    const labeledPaths = new Set(
+      grpcFrameCases.flatMap(({ frame }) =>
+        readRawFrameFields(
+          Buffer.from(frame, "base64"),
+          mapping.packedFloatPaths,
+        )
+          .filter((field) =>
+            findRawFrameFieldLabel(mapping.fieldLabels, field.path),
+          )
+          .map((field) => field.path.replaceAll(/\[\d+\]/g, "")),
+      ),
+    );
+
+    // The test data have most of the labeled fields, thus the test above
+    // checks them
+    expect(labeledPaths.size).toBeGreaterThan(
+      Object.keys(mapping.fieldLabels).length / 2,
+    );
   });
 });
+
+/** The value at a JSON path, for example `weapons.weapons[1].name` */
+const readJsonPath = (value: unknown, path: string): unknown =>
+  path
+    .split(".")
+    .flatMap((segment) => {
+      const [, key, indexPart] = /^(\w+)((?:\[\d+\])*)$/.exec(segment) ?? [];
+      if (key === undefined || indexPart === undefined)
+        throw new Error(`Not a JSON path: ${path}`);
+      const indexes = [...indexPart.matchAll(/\[(\d+)\]/g)].map((index) =>
+        Number(index[1]),
+      );
+      return [key, ...indexes];
+    })
+    .reduce<unknown>(
+      (current, key) =>
+        current !== null && typeof current === "object"
+          ? (current as Record<string | number, unknown>)[key]
+          : undefined,
+      value,
+    );

@@ -1,9 +1,12 @@
 import type {
   ApplicationContext,
+  RelayActionAnswer,
   RelayService,
 } from "@sam-monorepo/application";
+import { ACTION_RESULT_WAIT_MILLISECONDS } from "@sam-monorepo/domain";
 import {
   RELAY_INTERNAL_PATHS,
+  relayActionAnswerSchema,
   RelayInternalOperation,
   signRelayInternalRequestToken,
   type RelayInternalRequest,
@@ -21,7 +24,8 @@ export interface RelayClientOptions {
   readonly issuer: string;
   /**
    * The maximum time of one request. A ban waits for it, and a failure does
-   * not undo the ban.
+   * not undo the ban. An action request waits this time longer than the
+   * relay service waits for the result (`ACTION_RESULT_WAIT_MILLISECONDS`).
    */
   readonly requestTimeoutMilliseconds: number;
 }
@@ -39,8 +43,14 @@ export const createRelayClient = ({
 }: RelayClientOptions): RelayService => {
   const webSocketUrl = new URL(url);
 
-  /** Throws when the relay service does not accept the request */
-  const post = async (request: RelayInternalRequest) => {
+  /**
+   * Gives the response of a status 2xx. Throws when the relay service does
+   * not accept the request.
+   */
+  const post = async (
+    request: RelayInternalRequest,
+    timeoutMilliseconds: number,
+  ) => {
     const key = await signingKey();
     if (!key)
       throw new Error(
@@ -61,22 +71,41 @@ export const createRelayClient = ({
     const response = await fetch(endpointUrl, {
       method: "POST",
       headers: { authorization: `Bearer ${token}` },
-      signal: AbortSignal.timeout(requestTimeoutMilliseconds),
+      signal: AbortSignal.timeout(timeoutMilliseconds),
     });
-    /**
-     * The client uses only the status. It cancels the body, thus the
-     * connection does not wait for a read of the body.
-     */
-    await response.body?.cancel();
-    if (!response.ok)
+    if (!response.ok) {
+      // The connection does not wait for a read of the body
+      await response.body?.cancel();
       throw new Error(
         `The relay request ${request.operation} failed with status ${response.status}`,
       );
+    }
+
+    return response;
   };
 
   return {
     webSocketUrl,
-    disconnectUser: (userId) =>
-      post({ operation: RelayInternalOperation.DisconnectUser, userId }),
+    disconnectUser: async (userId) => {
+      const response = await post(
+        { operation: RelayInternalOperation.DisconnectUser, userId },
+        requestTimeoutMilliseconds,
+      );
+      // The answer has no body
+      await response.body?.cancel();
+    },
+    requestAction: async (request): Promise<RelayActionAnswer> => {
+      const response = await post(
+        { operation: RelayInternalOperation.RequestAction, ...request },
+        ACTION_RESULT_WAIT_MILLISECONDS + requestTimeoutMilliseconds,
+      );
+      const answer = relayActionAnswerSchema.parse(await response.json());
+
+      return {
+        result: answer.result,
+        reason: answer.reason,
+        runtimeId: answer.runtime_id,
+      };
+    },
   };
 };

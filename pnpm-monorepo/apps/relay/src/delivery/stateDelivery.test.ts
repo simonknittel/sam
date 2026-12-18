@@ -45,6 +45,8 @@ const PLAYER_VITALS: PlayerVitals = {
   seat_name: null,
   outside_temperature: 21,
   has_breathable_air: true,
+  player_name: "TestPilot",
+  operator_mode: null,
 };
 
 const createPlayerStatus = (
@@ -57,6 +59,8 @@ const createPlayerStatus = (
   value: {
     vitals: { ...PLAYER_VITALS, heart_rate: heartRate },
     vehicle: null,
+    weapons: null,
+    tracked_contract: null,
   },
   owner_id: ownerId,
   connector_id: ConnectorId.Grpc,

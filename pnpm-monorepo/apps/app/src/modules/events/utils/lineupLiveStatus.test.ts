@@ -2,8 +2,11 @@ import { CurrentStateStatus } from "@/modules/remote-control-program/consumer/cu
 import {
   CapabilityId,
   ConnectorId,
+  GameDoors,
+  GameLandingGear,
   GameLocomotion,
-  GameMasterModeLamp,
+  GameMasterMode,
+  GameQuantumTravelState,
   PLAYER_STATUS_CAPABILITY,
   type PlayerStatusValue,
   type PlayerVitals,
@@ -15,13 +18,14 @@ import {
   getPersonSeverity,
   getPlayerStatusParts,
   getShipSeverity,
+  getShipValueSeverities,
   getVitalSeverities,
   isDead,
   LiveStatusSeverity,
   type VitalSeverities,
 } from "./lineupLiveStatus";
 
-/** The values of the owner on foot in a hangar (recordings of 2026-11-29) */
+/** The values of a player on foot in a hangar (made-up values) */
 const HEALTHY_VITALS: PlayerVitals = {
   health: { current: 99.85, maximum: 100 },
   oxygen: { current: 1, maximum: 1 },
@@ -36,6 +40,8 @@ const HEALTHY_VITALS: PlayerVitals = {
   seat_name: null,
   outside_temperature: 21,
   has_breathable_air: true,
+  player_name: "TestPilot",
+  operator_mode: null,
 };
 
 const HEALTHY_SEVERITIES: VitalSeverities = {
@@ -338,10 +344,11 @@ describe("the person icon", () => {
   });
 });
 
-/** The pilot seat of an Aegis Tiburon in flight (recordings of 2026-11-29) */
+/** The pilot seat of an RSI Apollo Medivac in flight (made-up values) */
 const FLYING_VEHICLE: VehicleStatus = {
-  name: "AEGS_Tiburon_942389233209",
-  class_name: "AEGS_Tiburon",
+  name: "RSI Apollo Medivac",
+  class_name: "RSI_Apollo_Medivac",
+  manufacturer: "Roberts Space Industries",
   speed: 212,
   hydrogen_fuel: 0.94,
   boost_capacity: 0.5,
@@ -350,8 +357,30 @@ const FLYING_VEHICLE: VehicleStatus = {
   countermeasures: { decoys: 50, noise: 24 },
   power: { main: true, thrusters: true, weapons: true, shields: true },
   has_lights_on: false,
-  is_decoupled: false,
-  master_mode_lamp: GameMasterModeLamp.Scm,
+  is_landed: false,
+  landing_gear: GameLandingGear.Up,
+  doors: GameDoors.Closed,
+  master_mode: GameMasterMode.Scm,
+  shields: { total: 1, faces: [1] },
+  hull_health: 1,
+  flight_settings: {
+    is_coupled: true,
+    has_gravity_compensation: true,
+    has_g_safe: true,
+    has_sticky_throttle: false,
+    has_speed_limiter: true,
+    has_advanced_hud: true,
+    has_wind_compensation: true,
+    has_light_amplification: false,
+  },
+  quantum_travel: {
+    state: GameQuantumTravelState.Idle,
+    spool: 0,
+    calibration: 0,
+    destination: null,
+    time_to_arrival_seconds: null,
+    distance_meters: null,
+  },
 };
 
 describe("the severities of the countermeasures", () => {
@@ -387,10 +416,85 @@ describe("the severities of the countermeasures", () => {
     expect(getShipSeverity({ ...FLYING_VEHICLE, countermeasures })).toBe(ship);
   });
 
-  test("a seat without countermeasures gives a neutral ship icon", () => {
+  test("a seat without countermeasures gives the ship icon of the hull and the shields", () => {
+    expect(getShipSeverity({ ...FLYING_VEHICLE, countermeasures: null })).toBe(
+      LiveStatusSeverity.None,
+    );
+  });
+});
+
+describe("the severities of the hull and of the shields", () => {
+  test.each([
+    { ratio: 1, severity: LiveStatusSeverity.None },
+    { ratio: 0.696, severity: LiveStatusSeverity.None },
+    { ratio: 0.69, severity: LiveStatusSeverity.Low },
+    { ratio: 0.3, severity: LiveStatusSeverity.Low },
+    { ratio: 0.29, severity: LiveStatusSeverity.Medium },
+    { ratio: 0.004, severity: LiveStatusSeverity.High },
+    { ratio: 0, severity: LiveStatusSeverity.High },
+  ])("a ratio of $ratio", ({ ratio, severity }) => {
+    const vehicle = {
+      ...FLYING_VEHICLE,
+      hull_health: ratio,
+      shields: { total: ratio, faces: [ratio] },
+    };
+
+    expect(getShipValueSeverities(vehicle)).toEqual({
+      hullHealth: severity,
+      shields: severity,
+    });
+    // The hull gives the icon its severity
+    expect(getShipSeverity({ ...FLYING_VEHICLE, hull_health: ratio })).toBe(
+      severity,
+    );
+  });
+
+  test.each([
+    { ratio: 1, ship: LiveStatusSeverity.None },
+    { ratio: 0.69, ship: LiveStatusSeverity.Low },
+    { ratio: 0.29, ship: LiveStatusSeverity.Low },
+    { ratio: 0, ship: LiveStatusSeverity.Low },
+  ])(
+    "shields of $ratio make the ship icon at most yellow",
+    ({ ratio, ship }) => {
+      expect(
+        getShipSeverity({
+          ...FLYING_VEHICLE,
+          shields: { total: ratio, faces: [ratio] },
+        }),
+      ).toBe(ship);
+    },
+  );
+
+  test("shields without power are yellow, for example in NAV mode", () => {
+    const vehicle = {
+      ...FLYING_VEHICLE,
+      power: { ...FLYING_VEHICLE.power, shields: false },
+      shields: { total: 0, faces: [] },
+    };
+
+    expect(getShipValueSeverities(vehicle).shields).toBe(
+      LiveStatusSeverity.Low,
+    );
+    expect(getShipSeverity(vehicle)).toBe(LiveStatusSeverity.Low);
+  });
+
+  test("the ship icon has the worst severity", () => {
     expect(
-      getShipSeverity({ ...FLYING_VEHICLE, countermeasures: null }),
-    ).toBeNull();
+      getShipSeverity({
+        ...FLYING_VEHICLE,
+        hull_health: 0.5,
+        countermeasures: { decoys: 0, noise: 0 },
+      }),
+    ).toBe(LiveStatusSeverity.Low);
+    expect(
+      getShipSeverity({
+        ...FLYING_VEHICLE,
+        hull_health: 0.1,
+        shields: { total: 0, faces: [0] },
+        countermeasures: { decoys: 0, noise: 0 },
+      }),
+    ).toBe(LiveStatusSeverity.Medium);
   });
 });
 
@@ -424,6 +528,8 @@ describe("the person and the ship of one player_status", () => {
         createView(CurrentStateStatus.Current, {
           vitals: HEALTHY_VITALS,
           vehicle: null,
+          weapons: null,
+          tracked_contract: null,
         }),
       ),
     ).toEqual({
@@ -435,6 +541,8 @@ describe("the person and the ship of one player_status", () => {
         createView(CurrentStateStatus.Stale, {
           vitals: null,
           vehicle: FLYING_VEHICLE,
+          weapons: null,
+          tracked_contract: null,
         }),
       ),
     ).toEqual({

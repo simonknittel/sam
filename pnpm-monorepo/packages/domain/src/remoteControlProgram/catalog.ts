@@ -50,6 +50,12 @@ export enum CapabilityId {
   ShipStatus = "ship_status",
   PlayerStatus = "player_status",
   WalletBalance = "wallet_balance",
+  /** The actions of the game (see `GAME_ACTIONS_CAPABILITY`) */
+  GameActions = "game_actions",
+  /** See `LOCATION_CAPABILITY` */
+  Location = "location",
+  /** See `GAME_SESSION_CAPABILITY` */
+  GameSession = "game_session",
 }
 
 /**
@@ -83,7 +89,6 @@ export const CATALOG_CAPABILITY_IDS = Object.values(CapabilityId).filter(
 /** For example for the capabilities of a new grant */
 export const catalogCapabilityIdSchema = z.enum(CATALOG_CAPABILITY_IDS);
 
-/** The actions (issue #2292) add the kind "action" */
 export enum CapabilityKind {
   /** Entries that the relay appends. Each entry has a time and a unique key. */
   Feed = "feed",
@@ -92,6 +97,11 @@ export enum CapabilityKind {
    * relay keeps the history of the values.
    */
   State = "state",
+  /**
+   * A request of a consumer to the game client, and a result from the
+   * runtime (see "Action lifecycle" of the concept)
+   */
+  Action = "action",
 }
 
 export enum CapabilitySensitivity {
@@ -152,8 +162,35 @@ export interface StateCapabilityDefinition {
   readonly sensitivity: CapabilitySensitivity;
 }
 
+export enum CapabilityRisk {
+  Low = "low",
+  /** An action that can harm the owner in the game, for example a self-destruct */
+  High = "high",
+}
+
+/**
+ * A request to the game client. The relay sends it to one runtime of the
+ * owner, and the runtime answers with the result (see "Action lifecycle" of
+ * the concept).
+ */
+export interface ActionCapabilityDefinition {
+  readonly id: CatalogCapabilityId;
+  /** The current version. A released version does not change. */
+  readonly version: number;
+  readonly kind: CapabilityKind.Action;
+  readonly risk: CapabilityRisk;
+  /**
+   * A runtime does not apply a request after this time from its arrival
+   * (result `expired`). A relative time, thus a wrong clock of the machine
+   * does not change it.
+   */
+  readonly timeToLiveMilliseconds: number;
+}
+
 export type CapabilityDefinition =
-  FeedCapabilityDefinition | StateCapabilityDefinition;
+  | FeedCapabilityDefinition
+  | StateCapabilityDefinition
+  | ActionCapabilityDefinition;
 
 /** The matched lines of `Game.log` (see "Log Analyzer" of the concept) */
 export const LOG_ENTRIES_CAPABILITY = {
@@ -192,12 +229,20 @@ const GRPC_STATE_TIMING = {
 } as const;
 
 /**
- * The vitals, the seat and the surroundings of the player, and the powered
- * vehicle in which the player sits (see `stateValues.ts`)
+ * The vitals, the seat and the surroundings of the player, the powered
+ * vehicle in which the player sits, the weapons of the seat and the tracked
+ * contract (see `stateValues.ts`)
  */
 export const PLAYER_STATUS_CAPABILITY = {
   id: CapabilityId.PlayerStatus,
-  version: 1,
+  /**
+   * Version 2 has the data of Star Citizen 5.0 (mapping version 2): the
+   * name of the player, the operator mode, more values of the vehicle
+   * (for example the shields, the hull, the flight settings and the quantum
+   * travel), the weapons and the tracked contract. The vehicle name is the
+   * display name. The relay accepts only version 2 (decision 56).
+   */
+  version: 2,
   kind: CapabilityKind.State,
   ...GRPC_STATE_TIMING,
   sensitivity: CapabilitySensitivity.Normal,
@@ -212,10 +257,56 @@ export const WALLET_BALANCE_CAPABILITY = {
   sensitivity: CapabilitySensitivity.High,
 } as const satisfies StateCapabilityDefinition;
 
+/**
+ * Where the player is: the location from the system down to the area, the
+ * jurisdiction and the armistice zone (see `stateValues.ts`). High
+ * sensitivity, like the wallet balance.
+ */
+export const LOCATION_CAPABILITY = {
+  id: CapabilityId.Location,
+  version: 1,
+  kind: CapabilityKind.State,
+  ...GRPC_STATE_TIMING,
+  sensitivity: CapabilitySensitivity.High,
+} as const satisfies StateCapabilityDefinition;
+
+/**
+ * The state of the game client: the main menu, the loading or the universe,
+ * the game mode and the debug info (see `stateValues.ts`)
+ */
+export const GAME_SESSION_CAPABILITY = {
+  id: CapabilityId.GameSession,
+  version: 1,
+  kind: CapabilityKind.State,
+  ...GRPC_STATE_TIMING,
+  sensitivity: CapabilitySensitivity.Normal,
+} as const satisfies StateCapabilityDefinition;
+
+/**
+ * The actions of the game client that its Game Telemetry lists
+ * (`GAME_ACTIONS` of `gameActions.ts`). A request names one action and an
+ * optional hold time. The owner decided on 2026-12-18 to offer all actions of
+ * the game, also the self-destruct, thus the risk is high.
+ */
+export const GAME_ACTIONS_CAPABILITY = {
+  id: CapabilityId.GameActions,
+  version: 1,
+  kind: CapabilityKind.Action,
+  risk: CapabilityRisk.High,
+  timeToLiveMilliseconds: 10_000,
+  /** The longest hold time of a holdable action */
+  maximumHoldMilliseconds: 10_000,
+} as const satisfies ActionCapabilityDefinition & {
+  readonly maximumHoldMilliseconds: number;
+};
+
 export const CAPABILITY_CATALOG = {
   [CapabilityId.LogEntries]: LOG_ENTRIES_CAPABILITY,
   [CapabilityId.PlayerStatus]: PLAYER_STATUS_CAPABILITY,
   [CapabilityId.WalletBalance]: WALLET_BALANCE_CAPABILITY,
+  [CapabilityId.GameActions]: GAME_ACTIONS_CAPABILITY,
+  [CapabilityId.Location]: LOCATION_CAPABILITY,
+  [CapabilityId.GameSession]: GAME_SESSION_CAPABILITY,
 } as const satisfies Readonly<
   Record<CatalogCapabilityId, CapabilityDefinition>
 >;
@@ -224,9 +315,42 @@ export const CAPABILITY_CATALOG = {
 export const STATE_CAPABILITY_IDS = [
   CapabilityId.PlayerStatus,
   CapabilityId.WalletBalance,
+  CapabilityId.Location,
+  CapabilityId.GameSession,
 ] as const satisfies readonly CatalogCapabilityId[];
 
 export type StateCapabilityId = (typeof STATE_CAPABILITY_IDS)[number];
+
+/** The capabilities of the kind "action", in the order of the catalog */
+export const ACTION_CAPABILITY_IDS = [
+  CapabilityId.GameActions,
+] as const satisfies readonly CatalogCapabilityId[];
+
+export type ActionCapabilityId = (typeof ACTION_CAPABILITY_IDS)[number];
+
+/** The capabilities of the kinds "state" and "feed": the data of the catalog */
+export type ReadableCapabilityId = Exclude<
+  CatalogCapabilityId,
+  ActionCapabilityId
+>;
+
+const isReadableCapabilityId = (
+  capabilityId: CatalogCapabilityId,
+): capabilityId is ReadableCapabilityId =>
+  CAPABILITY_CATALOG[capabilityId].kind !== CapabilityKind.Action;
+
+/**
+ * The capabilities that a live grant and a history grant give, in the order
+ * of `CapabilityId`. A grant for actions (the operation `request`) gives only
+ * the capabilities of `ACTION_CAPABILITY_IDS`.
+ */
+export const READABLE_CAPABILITY_IDS = CATALOG_CAPABILITY_IDS.filter(
+  isReadableCapabilityId,
+);
+
+export const readableCapabilityIdSchema = z.enum(READABLE_CAPABILITY_IDS);
+
+export const actionCapabilityIdSchema = z.enum(ACTION_CAPABILITY_IDS);
 
 export interface ConnectorDefinition {
   readonly id: ConnectorId;
@@ -253,7 +377,15 @@ export const GRPC_CONNECTOR = {
    * that is byte-identical to the frame before it
    */
   version: 3,
-  capabilityIds: [CapabilityId.PlayerStatus, CapabilityId.WalletBalance],
+  /** The states that the relay derives from the frames */
+  capabilityIds: [
+    CapabilityId.PlayerStatus,
+    CapabilityId.WalletBalance,
+    CapabilityId.Location,
+    CapabilityId.GameSession,
+  ],
+  /** The actions that the connector applies through the game client */
+  actionCapabilityIds: [CapabilityId.GameActions],
   /**
    * A runtime sends a maximum of one batch of frames in this interval. The
    * relay refuses the batches above this rate (see
@@ -276,6 +408,7 @@ export const GRPC_CONNECTOR = {
    */
   maximumFrameBytes: 6_144,
 } as const satisfies ConnectorDefinition & {
+  readonly actionCapabilityIds: readonly CatalogCapabilityId[];
   readonly minimumUploadIntervalMilliseconds: number;
   readonly maximumFramesPerBatch: number;
   readonly maximumFrameBytes: number;

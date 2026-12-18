@@ -130,7 +130,9 @@ test("only the module of the Remote Control Program uses its tables", async () =
 
   // Makes sure that the patterns still find the models and the relations
   expect(modelNames).toContain("ShareGrant");
+  expect(modelNames).toContain("RemoteControlProgramActionRequest");
   expect(relationFields).toContain("ownedShareGrants");
+  expect(relationFields).toContain("sentActionRequests");
 
   const delegateNames = modelNames.map(
     (modelName) => `${modelName.charAt(0).toLowerCase()}${modelName.slice(1)}`,

@@ -1,9 +1,4 @@
-import {
-  ACTIVE_CITIZEN_WHERE,
-  CapabilityId,
-  MAXIMUM_WATCHED_OWNERS,
-  type ReadAccessGrants,
-} from "@sam-monorepo/domain";
+import { CapabilityId, type ReadAccessGrants } from "@sam-monorepo/domain";
 import * as z from "zod";
 import type { Actor } from "../../actor.js";
 import type { CitizenReference } from "../../citizenReference.js";
@@ -11,13 +6,7 @@ import type { ApplicationContext } from "../../context.js";
 import { withSpan } from "../../withSpan.js";
 import { loadReadAccessOfViewerToCapability } from "../access/loadReadAccess.js";
 import { requireViewerReadAccess } from "../access/requireViewerReadAccess.js";
-
-/**
- * The owners with a grant to "everyone" share with each viewer, thus the list
- * grows with the owners who use the Remote Control Program. A consumer can
- * watch each owner of the list.
- */
-const MAXIMUM_LISTED_SHARING_OWNERS = MAXIMUM_WATCHED_OWNERS;
+import { loadListedOwnerCitizens } from "./listedOwnerCitizens.js";
 
 export const listSharingOwnersInputSchema = z.object({
   capability_id: z.enum(CapabilityId),
@@ -80,27 +69,16 @@ export const listSharingOwners = (
           : [],
       ),
     );
-    if (grantsByOwnerCitizenId.size === 0)
-      return { owners: [], hasMoreOwners: false };
-
-    const citizens = await context.prisma.citizen.findMany({
-      where: {
-        id: { in: [...grantsByOwnerCitizenId.keys()] },
-        ...ACTIVE_CITIZEN_WHERE,
-      },
-      orderBy: [{ handle: { sort: "asc", nulls: "last" } }, { id: "asc" }],
-      take: MAXIMUM_LISTED_SHARING_OWNERS + 1,
-      select: { id: true, handle: true },
-    });
+    const { citizens, hasMoreOwners } = await loadListedOwnerCitizens(context, [
+      ...grantsByOwnerCitizenId.keys(),
+    ]);
 
     return {
-      owners: citizens
-        .slice(0, MAXIMUM_LISTED_SHARING_OWNERS)
-        .flatMap(({ id, handle }) => {
-          const grants = grantsByOwnerCitizenId.get(id);
+      owners: citizens.flatMap((citizen) => {
+        const grants = grantsByOwnerCitizenId.get(citizen.id);
 
-          return grants ? [{ citizen: { id, handle }, ...grants }] : [];
-        }),
-      hasMoreOwners: citizens.length > MAXIMUM_LISTED_SHARING_OWNERS,
+        return grants ? [{ citizen, ...grants }] : [];
+      }),
+      hasMoreOwners,
     };
   });

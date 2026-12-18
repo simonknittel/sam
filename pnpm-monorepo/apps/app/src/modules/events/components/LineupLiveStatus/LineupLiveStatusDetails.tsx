@@ -19,6 +19,7 @@ import { useFormatter } from "next-intl";
 import type { ReactNode } from "react";
 import {
   getCountermeasureSeverities,
+  getShipValueSeverities,
   getVitalSeverities,
   HEART_RATE_DECIMALS,
   STAT_DECIMALS,
@@ -230,7 +231,10 @@ interface GameNameProps {
   readonly name: string;
 }
 
-/** A name of the game interface as uploaded, for example `AEGS_Tiburon` */
+/**
+ * A name of the game interface as uploaded, for example `RSI Apollo Medivac`
+ * or `RSI_Apollo_SCItem_SeatDashboard_Pilot_100000000002`
+ */
 const GameName = ({ name }: GameNameProps) => (
   <span className="block truncate" title={name}>
     {name}
@@ -318,11 +322,12 @@ const ShipValues = ({ vehicle, isStale }: ShipValuesProps) => {
     countermeasures === null || isStale
       ? null
       : getCountermeasureSeverities(countermeasures);
+  const shipSeverities = isStale ? null : getShipValueSeverities(vehicle);
 
   return (
     <ValueList>
-      <ValueRow field={LiveStatusField.VehicleClass}>
-        <GameName name={vehicle.class_name} />
+      <ValueRow field={LiveStatusField.VehicleName}>
+        <GameName name={vehicle.name} />
       </ValueRow>
       <ValueRow field={LiveStatusField.Speed}>
         {formatNumber(format, vehicle.speed, 0)} m/s
@@ -367,17 +372,29 @@ const ShipValues = ({ vehicle, isStale }: ShipValuesProps) => {
       <ValueRow field={LiveStatusField.WeaponPower}>
         {formatOnOff(vehicle.power.weapons)}
       </ValueRow>
-      <ValueRow field={LiveStatusField.ShieldPower}>
-        {formatOnOff(vehicle.power.shields)}
+      <ValueRow
+        field={LiveStatusField.HullHealth}
+        severity={shipSeverities?.hullHealth}
+      >
+        {formatRatio(format, vehicle.hull_health)}
+      </ValueRow>
+      {/* The strength of the shields while they have power, else "aus" */}
+      <ValueRow
+        field={LiveStatusField.ShieldPower}
+        severity={shipSeverities?.shields}
+      >
+        {vehicle.power.shields
+          ? formatRatio(format, vehicle.shields.total)
+          : formatOnOff(false)}
       </ValueRow>
       <ValueRow field={LiveStatusField.Lights}>
         {formatOnOff(vehicle.has_lights_on)}
       </ValueRow>
       <ValueRow field={LiveStatusField.Decoupled}>
-        {vehicle.is_decoupled ? "ja" : "nein"}
+        {vehicle.flight_settings.is_coupled ? "nein" : "ja"}
       </ValueRow>
       <ValueRow field={LiveStatusField.MasterMode}>
-        {formatMasterMode(vehicle.master_mode_lamp)}
+        {formatMasterMode(vehicle.master_mode)}
       </ValueRow>
     </ValueList>
   );

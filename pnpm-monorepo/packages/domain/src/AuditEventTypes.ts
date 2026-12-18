@@ -6,11 +6,14 @@ import type { FavoriteSubject } from "./favorites/FavoriteSubject.js";
 import type { WebPushPruneReason } from "./notifications/webPushPruneReason.js";
 import type { ReadAuditEventType } from "./readAuditEventTypes.js";
 import type { ReadMarkerSubject } from "./readMarkers/ReadMarkerSubject.js";
+import type { ActionRequesterKind } from "./remoteControlProgram/actionRequests.js";
 import type { CapabilityId } from "./remoteControlProgram/catalog.js";
+import type { GameActionName } from "./remoteControlProgram/gameActions.js";
 import type {
   GranteeKind,
   GrantOperation,
 } from "./remoteControlProgram/grantAccess.js";
+import type { ActionResult } from "./remoteControlProgram/protocol.js";
 import type { SettingScope, SettingValue } from "./settings/settingTypes.js";
 
 /**
@@ -339,7 +342,10 @@ export enum AuditEventType {
   REMOTE_CONTROL_PROGRAM_FEED_ENTRIES_UPLOADED = "REMOTE_CONTROL_PROGRAM_FEED_ENTRIES_UPLOADED",
   /** @deprecated Superseded by REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V3 (adds the event of the grantee kind "event_participants") */
   REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V2 = "REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V2",
+  /** @deprecated Superseded by REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V4 (adds the actions of a grant for actions) */
   REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V3 = "REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V3",
+  REMOTE_CONTROL_PROGRAM_ACTION_REQUEST_COMPLETED = "REMOTE_CONTROL_PROGRAM_ACTION_REQUEST_COMPLETED",
+  REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V4 = "REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V4",
   /** @deprecated Superseded by SETTING_UPDATED (the inbox switch moved to the Setting table) */
   INBOX_AUTO_OPEN_SETTING_UPDATED = "INBOX_AUTO_OPEN_SETTING_UPDATED",
   GAME_PATCH_CREATED = "GAME_PATCH_CREATED",
@@ -2306,6 +2312,9 @@ export interface AuditEventDataByType {
    * and `granteeEventId` is set only for the grantee kind
    * "event_participants". The end of the preset "until the end of the event"
    * is the end of the event at the creation.
+   *
+   * Deprecated: `REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V4` also holds
+   * the actions of a grant for actions.
    */
   [AuditEventType.REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V3]: {
     grantId: string;
@@ -2316,6 +2325,31 @@ export interface AuditEventDataByType {
     granteeEventId: string | null;
     capabilityIds: CapabilityId[];
     operations: GrantOperation[];
+    startsAt: Date;
+    /** Null: no end */
+    endsAt: Date | null;
+  };
+
+  /**
+   * The owner made a grant. The actor is the owner. The times are the times
+   * of the relay. `granteeCitizenId` is set only for the grantee kind
+   * "citizen", `granteeRoleIds` has values only for the grantee kind "role",
+   * and `granteeEventId` is set only for the grantee kind
+   * "event_participants". The end of the preset "until the end of the event"
+   * is the end of the event at the creation. `actionNames` has values only
+   * for a grant for actions (the operation `request`): the game actions that
+   * the grantee can request (decision 67).
+   */
+  [AuditEventType.REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V4]: {
+    grantId: string;
+    ownerCitizenId: string;
+    granteeKind: GranteeKind;
+    granteeCitizenId: string | null;
+    granteeRoleIds: string[];
+    granteeEventId: string | null;
+    capabilityIds: CapabilityId[];
+    operations: GrantOperation[];
+    actionNames: GameActionName[];
     startsAt: Date;
     /** Null: no end */
     endsAt: Date | null;
@@ -2351,6 +2385,33 @@ export interface AuditEventDataByType {
     /** The times of the relay. The period starts at the connection or at the end of the previous event of the connection. */
     periodStartedAt: Date;
     periodEndedAt: Date;
+  };
+
+  /**
+   * One action request of the Remote Control Program with its result (see
+   * "Action log" of `docs/architecture/remote-control-program/README.md`),
+   * also a request that the relay refused or that reached no runtime. The
+   * actor is the user of the requester. The times are the times of the app.
+   * `runtimeId` is null when the request reached no runtime. `result` is a
+   * value of `ActionResult`. `reason` is null for `applied`, else usually a
+   * value of `ActionResultReason` (a runtime can send others).
+   */
+  [AuditEventType.REMOTE_CONTROL_PROGRAM_ACTION_REQUEST_COMPLETED]: {
+    actionRequestId: string;
+    requestId: string;
+    ownerCitizenId: string;
+    requesterCitizenId: string;
+    requesterKind: ActionRequesterKind;
+    runtimeId: string | null;
+    capabilityId: CapabilityId;
+    capabilityVersion: number;
+    actionName: string;
+    /** Null: no hold time */
+    holdMilliseconds: number | null;
+    result: ActionResult;
+    reason: string | null;
+    requestedAt: Date;
+    completedAt: Date;
   };
 
   [AuditEventType.GAME_PATCH_CREATED]: {

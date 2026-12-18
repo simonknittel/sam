@@ -45,9 +45,12 @@ export {
 } from "./relay/createRelayClient.js";
 export {
   RELAY_INTERNAL_PATHS,
+  RELAY_INTERNAL_REQUEST_TOKEN_LIFETIME_MILLISECONDS,
   RelayInternalOperation,
   RelayInternalRequestTokenError,
+  relayActionAnswerSchema,
   verifyRelayInternalRequestToken,
+  type RelayActionAnswerBody,
   type RelayInternalRequest,
 } from "./relay/relayInternalRequestToken.js";
 export {

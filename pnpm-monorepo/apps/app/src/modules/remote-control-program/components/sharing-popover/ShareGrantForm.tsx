@@ -20,6 +20,7 @@ import { createShareGrant } from "../../actions/createShareGrant";
 import { HISTORY_UPLOADED_DATA_TEXT } from "../../utils/remoteControlProgramTexts";
 import { ShareGrantFormField } from "../../utils/shareGrantFormFields";
 import { SHARE_GRANT_KIND_TEXTS } from "../../utils/shareGrantKinds";
+import { ActionNameFields } from "./ActionNameFields";
 import { CapabilityFields } from "./CapabilityFields";
 import {
   getDefaultGranteeKind,
@@ -65,6 +66,15 @@ const findFormProblem = (formData: FormData): FormProblem | null => {
       message: "Wähle ein Event aus.",
     };
 
+  if (
+    formData.get(ShareGrantFormField.Operation) === GrantOperation.Request &&
+    formData.getAll(ShareGrantFormField.ActionNames).length <= 0
+  )
+    return {
+      field: ShareGrantFormField.ActionNames,
+      message: "Wähle mindestens eine Aktion aus.",
+    };
+
   if (formData.getAll(ShareGrantFormField.CapabilityIds).length <= 0)
     return {
       field: ShareGrantFormField.CapabilityIds,
@@ -102,9 +112,9 @@ export const ShareGrantForm = ({
   );
   const getProblemMessage = (field: ShareGrantFormField) =>
     problem?.field === field ? problem.message : null;
-  const capabilitiesError = getProblemMessage(
-    ShareGrantFormField.CapabilityIds,
-  );
+  const selectionError =
+    getProblemMessage(ShareGrantFormField.CapabilityIds) ??
+    getProblemMessage(ShareGrantFormField.ActionNames);
   const texts = SHARE_GRANT_KIND_TEXTS[operation];
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -143,13 +153,17 @@ export const ShareGrantForm = ({
         onGranteeChange={() => setProblem(null)}
       />
 
-      <CapabilityFields />
+      {operation === GrantOperation.Request ? (
+        <ActionNameFields />
+      ) : (
+        <CapabilityFields />
+      )}
 
       <KindFields operation={operation} granteeKind={granteeKind} />
 
-      {capabilitiesError && (
+      {selectionError && (
         <div role="alert">
-          <Note type="error" message={capabilitiesError} />
+          <Note type="error" message={selectionError} />
         </div>
       )}
 
@@ -179,10 +193,14 @@ interface KindFieldsProps {
   readonly granteeKind: GranteeKind;
 }
 
-/** A history grant has no validity: it is valid until the owner revokes it */
+/**
+ * A history grant has no validity: it is valid until the owner revokes it.
+ * A grant for actions has the validity of a live grant.
+ */
 const KindFields = ({ operation, granteeKind }: KindFieldsProps) => {
   switch (operation) {
-    case GrantOperation.Read: {
+    case GrantOperation.Read:
+    case GrantOperation.Request: {
       const isEventGrantee = granteeKind === GranteeKind.event_participants;
 
       return (

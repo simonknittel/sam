@@ -1,13 +1,19 @@
-import { KeySetUnavailableError, type Logger } from "@sam-monorepo/application";
+import {
+  KeySetUnavailableError,
+  type Logger,
+  type RelayActionRequest,
+} from "@sam-monorepo/application";
 import { connectionTokenSchema } from "@sam-monorepo/domain";
 import {
   RELAY_INTERNAL_PATHS,
   RelayInternalOperation,
   RelayInternalRequestTokenError,
   verifyRelayInternalRequestToken,
+  type RelayActionAnswerBody,
 } from "@sam-monorepo/infrastructure";
 import type { JWTVerifyGetKey } from "jose";
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { DuplicateActionRequestError } from "./actionRequests.js";
 
 const HEALTH_PATH = "/health";
 
@@ -27,6 +33,7 @@ enum HttpStatus {
   Unauthorized = 401,
   NotFound = 404,
   MethodNotAllowed = 405,
+  Conflict = 409,
   ContentTooLarge = 413,
   InternalServerError = 500,
   ServiceUnavailable = 503,
@@ -44,6 +51,14 @@ export interface HttpEndpointOptions {
   readonly isHealthy: () => Promise<boolean>;
   /** Closes the runtime connections of the user with `access_denied` */
   readonly disconnectUser: (userId: string) => void;
+  /**
+   * Sends the action request to a runtime of the owner and waits for the
+   * result (`ActionRequestBroker`). Throws `DuplicateActionRequestError`
+   * for a second request with the same id.
+   */
+  readonly requestAction: (
+    request: RelayActionRequest,
+  ) => Promise<RelayActionAnswerBody>;
 }
 
 const respond = (
@@ -86,7 +101,10 @@ const readBearerToken = (request: IncomingMessage) => {
  *   with a short-lived ES256 token of the app for the operation of the
  *   endpoint (`verifyRelayInternalRequestToken()`) and without a body. 401
  *   without a valid token, 503 when the key set of the app cannot be read,
- *   413 with a body, 204 after the operation.
+ *   413 with a body. `disconnect_user`: 204 after the operation.
+ *   `request_action`: 200 with the result (`relayActionAnswerSchema`) after
+ *   the result of the runtime or the end of the wait, 409 for a second
+ *   request with the same id.
  */
 export const createHttpRequestHandler = ({
   log,
@@ -95,6 +113,7 @@ export const createHttpRequestHandler = ({
   issuer,
   isHealthy,
   disconnectUser,
+  requestAction,
 }: HttpEndpointOptions) => {
   const handleInternalRequest = async (
     request: IncomingMessage,
@@ -147,15 +166,38 @@ export const createHttpRequestHandler = ({
     switch (internalRequest.operation) {
       case RelayInternalOperation.DisconnectUser:
         disconnectUser(internalRequest.userId);
+        respond(response, HttpStatus.NoContent);
         break;
+
+      case RelayInternalOperation.RequestAction: {
+        let answer: RelayActionAnswerBody;
+        try {
+          answer = await requestAction(internalRequest);
+        } catch (error) {
+          if (!(error instanceof DuplicateActionRequestError)) throw error;
+
+          throttledLog.warn("Refused an action request with a known id", {
+            operation,
+            requestId: internalRequest.requestId,
+          });
+          respond(response, HttpStatus.Conflict);
+          return;
+        }
+
+        respond(
+          response,
+          HttpStatus.Ok,
+          { "cache-control": "no-store" },
+          answer,
+        );
+        break;
+      }
 
       default:
         throw new Error(
-          `Unknown relay operation: ${internalRequest.operation satisfies never}`,
+          `Unknown relay operation: ${JSON.stringify(internalRequest satisfies never)}`,
         );
     }
-
-    respond(response, HttpStatus.NoContent);
   };
 
   const routeRequest = async (

@@ -1,11 +1,15 @@
+import type { Prisma } from "@sam-monorepo/database/client";
 import {
   ACTIVE_CITIZEN_WHERE,
   getEffectiveReadAccess,
+  getEffectiveRequestAccess,
   GranteeKind,
   isGrantee,
   ReadAccessRefusal,
+  type ActionCapabilityId,
   type CapabilityId,
   type EffectiveReadAccess,
+  type EffectiveRequestAccess,
   type RemoteControlProgramViewer,
   type ShareGrantSource,
 } from "@sam-monorepo/domain";
@@ -26,6 +30,7 @@ import {
 } from "./remoteControlProgramPermissions.js";
 import {
   createReadableGrantWhere,
+  createRequestableGrantWhere,
   SHARE_GRANT_SOURCE_SELECT,
 } from "./shareGrantSource.js";
 
@@ -52,6 +57,153 @@ const toViewer = (
   eventIds,
   hasRemoteControlProgramUse: hasRemoteControlProgramUse(actor),
 });
+
+/**
+ * The grants that name the viewer as a grantee now: the citizen, a role or
+ * an event of the viewer, or everyone. A relation filter matches the grants
+ * to the members of an event.
+ */
+const createGrantOfViewerWhere = (
+  citizenId: string,
+  actor: Actor,
+): Prisma.ShareGrantWhereInput => ({
+  OR: [
+    { granteeKind: GranteeKind.citizen, granteeCitizenId: citizenId },
+    {
+      granteeKind: GranteeKind.role,
+      granteeRoles: { some: { roleId: { in: [...actor.roleIds] } } },
+    },
+    { granteeKind: GranteeKind.everyone },
+    {
+      granteeKind: GranteeKind.event_participants,
+      granteeEvent: {
+        is: createEventOfMemberWhere(toEventMember(citizenId, actor)),
+      },
+    },
+  ],
+});
+
+export interface ViewerRequestAccessInput {
+  readonly ownerCitizenId: string;
+  readonly capabilityId: ActionCapabilityId;
+}
+
+/**
+ * Whether the viewer (the actor) can request the actions of the capability
+ * of the owner now (`getEffectiveRequestAccess()` of the domain). Admin mode
+ * replaces the permission, but not a grant. One query for the grants of the
+ * owner that name the viewer. The local access layer of the runtime of the
+ * owner decides later.
+ *
+ * @throws ForbiddenError for the errors of
+ * `requireRemoteControlProgramCitizen()`: no citizen, or an admin who assumes
+ * the user
+ */
+export const loadRequestAccessOfViewer = (
+  context: ApplicationContext,
+  actor: Actor,
+  { ownerCitizenId, capabilityId }: ViewerRequestAccessInput,
+): Promise<EffectiveRequestAccess> =>
+  withSpan(context, "loadRequestAccessOfViewer", async () => {
+    const citizen = requireRemoteControlProgramCitizen(actor);
+    const now = context.now();
+
+    const [isProgramTurnedOff, grants] = await Promise.all([
+      context.isRemoteControlProgramTurnedOff(),
+      // The owner needs no grant
+      citizen.id === ownerCitizenId
+        ? []
+        : context.prisma.shareGrant.findMany({
+            where: {
+              AND: [
+                createRequestableGrantWhere(ownerCitizenId, capabilityId, now),
+                createGrantOfViewerWhere(citizen.id, actor),
+              ],
+            },
+            select: SHARE_GRANT_SOURCE_SELECT,
+          }),
+    ]);
+
+    return getEffectiveRequestAccess({
+      isProgramTurnedOff,
+      // The query gives only the grants of the events of the viewer
+      viewer: toViewer(citizen.id, actor, getGranteeEventIds(grants)),
+      ownerCitizenId,
+      capabilityId,
+      grants,
+      now,
+    });
+  });
+
+export interface ViewerRequestAccessToOwners {
+  readonly viewer: RemoteControlProgramViewer;
+  /**
+   * The access of the viewer to the actions of the capability of the viewer
+   * and of each owner with a valid grant for actions that names the viewer
+   * now. A refused access tells the reason.
+   */
+  readonly accessByOwnerCitizenId: ReadonlyMap<string, EffectiveRequestAccess>;
+}
+
+/**
+ * Like `loadRequestAccessOfViewer()`, but for all owners: the viewer, and
+ * each owner whose grant for actions of the capability names the viewer now.
+ * One query for the grants of all owners and all grantee kinds.
+ *
+ * @throws ForbiddenError for the errors of
+ * `requireRemoteControlProgramCitizen()`: no citizen, or an admin who assumes
+ * the user
+ */
+export const loadRequestAccessOfViewerToOwners = (
+  context: ApplicationContext,
+  actor: Actor,
+  { capabilityId }: { readonly capabilityId: ActionCapabilityId },
+): Promise<ViewerRequestAccessToOwners> =>
+  withSpan(context, "loadRequestAccessOfViewerToOwners", async () => {
+    const citizen = requireRemoteControlProgramCitizen(actor);
+    const now = context.now();
+
+    const [isProgramTurnedOff, grantRows] = await Promise.all([
+      context.isRemoteControlProgramTurnedOff(),
+      context.prisma.shareGrant.findMany({
+        where: {
+          AND: [
+            createRequestableGrantWhere(null, capabilityId, now),
+            createGrantOfViewerWhere(citizen.id, actor),
+          ],
+        },
+        select: SHARE_GRANT_SOURCE_SELECT,
+      }),
+    ]);
+
+    // The query gives only the grants of the events of the viewer
+    const viewer = toViewer(citizen.id, actor, getGranteeEventIds(grantRows));
+    const grantsByOwnerCitizenId = Map.groupBy(
+      grantRows,
+      (grant) => grant.ownerId,
+    );
+    const owners = new Set([
+      viewer.citizenId,
+      ...grantsByOwnerCitizenId.keys(),
+    ]);
+
+    return {
+      viewer,
+      accessByOwnerCitizenId: new Map(
+        Array.from(owners, (ownerCitizenId) => [
+          ownerCitizenId,
+          getEffectiveRequestAccess({
+            isProgramTurnedOff,
+            viewer,
+            ownerCitizenId,
+            capabilityId,
+            grants: grantsByOwnerCitizenId.get(ownerCitizenId) ?? [],
+            now,
+          }),
+        ]),
+      ),
+    };
+  });
 
 export interface ViewerReadAccessInput {
   readonly capabilityIds: readonly CapabilityId[];
@@ -105,29 +257,7 @@ export const loadReadAccessOfViewer = (
           AND: [
             createReadableGrantWhere(capabilityIds, now),
             ownerCitizenIds ? { ownerId: { in: [...ownerCitizenIds] } } : {},
-            {
-              OR: [
-                {
-                  granteeKind: GranteeKind.citizen,
-                  granteeCitizenId: citizen.id,
-                },
-                {
-                  granteeKind: GranteeKind.role,
-                  granteeRoles: {
-                    some: { roleId: { in: [...actor.roleIds] } },
-                  },
-                },
-                { granteeKind: GranteeKind.everyone },
-                {
-                  granteeKind: GranteeKind.event_participants,
-                  granteeEvent: {
-                    is: createEventOfMemberWhere(
-                      toEventMember(citizen.id, actor),
-                    ),
-                  },
-                },
-              ],
-            },
+            createGrantOfViewerWhere(citizen.id, actor),
           ],
         },
         select: SHARE_GRANT_SOURCE_SELECT,

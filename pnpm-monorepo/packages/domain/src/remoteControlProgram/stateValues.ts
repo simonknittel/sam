@@ -2,6 +2,8 @@ import * as z from "zod";
 import {
   CapabilityId,
   ConnectorId,
+  GAME_SESSION_CAPABILITY,
+  LOCATION_CAPABILITY,
   PLAYER_STATUS_CAPABILITY,
   type StateCapabilityId,
   WALLET_BALANCE_CAPABILITY,
@@ -19,7 +21,7 @@ import { gameBuildSchema, gameEnvironmentSchema } from "./logFileHeader.js";
  *
  * The ranges refuse implausible values. They are far above the values of the
  * recordings. A field outside of the ranges empties only its part of the
- * value (see `grpcFrameMappingV1.ts`), or gives no value when the value has
+ * value (see `grpcFrameMappingV2.ts`), or gives no value when the value has
  * no parts.
  */
 
@@ -27,6 +29,13 @@ const MAXIMUM_STAT_VALUE = 100_000;
 
 /** A text of the game, for example a class name. The recordings have a maximum of 51 characters. */
 const MAXIMUM_GAME_TEXT_LENGTH = 128;
+
+/**
+ * A sentence of the game, for example the title or the objective of a
+ * contract. The recordings have a maximum of 37 characters, but a translation
+ * or a long name of a location can make it much longer.
+ */
+const MAXIMUM_GAME_SENTENCE_LENGTH = 512;
 
 /** A value with its maximum, for example the health (99.85 of 100) */
 const statSchema = z.object({
@@ -41,8 +50,18 @@ const gameEnumSchema = z.int32().min(0).max(1_000);
 
 const gameTextSchema = z.string().min(1).max(MAXIMUM_GAME_TEXT_LENGTH);
 
+const gameSentenceSchema = z.string().min(1).max(MAXIMUM_GAME_SENTENCE_LENGTH);
+
 /** A ratio from 0 to 1, for example of the hydrogen fuel */
 const ratioSchema = z.number().min(0).max(1);
+
+/** An id of the game with its name, for example `Nyx_Levski` and `Levski` */
+export const gameNamedIdSchema = z.object({
+  id: gameTextSchema,
+  name: gameTextSchema,
+});
+
+export type GameNamedId = z.infer<typeof gameNamedIdSchema>;
 
 /**
  * The values of the gRPC interface for the locomotion of the player. The
@@ -55,13 +74,68 @@ export enum GameLocomotion {
 }
 
 /**
- * The values of the lamp of the master mode of the vehicle. The gRPC
- * interface has no field for the master mode: the lamp follows it. The
- * recordings show only these two values. The schema accepts each value.
+ * The values of the operator mode of the seat (6.2.5). The recordings show
+ * only these values. The schema accepts each value.
  */
-export enum GameMasterModeLamp {
+export enum GameOperatorMode {
+  Guns = 3,
+  Missiles = 4,
+  Scanning = 6,
+  /** In NAV mode */
+  Quantum = 8,
+}
+
+/**
+ * The values of the master mode of the vehicle (3.2.12.1). The recordings
+ * show only these values. The schema accepts each value.
+ */
+export enum GameMasterMode {
   Nav = 1,
   Scm = 2,
+}
+
+/**
+ * The values of the landing gear (3.2.8.1.2). The recordings show only these
+ * values. The schema accepts each value.
+ */
+export enum GameLandingGear {
+  Up = 1,
+  Down = 3,
+  /** While it moves up or down */
+  Moving = 4,
+}
+
+/**
+ * The values of the doors of the vehicle (3.2.6.1). The recordings show only
+ * these values. The schema accepts each value.
+ */
+export enum GameDoors {
+  Open = 1,
+  Closed = 2,
+}
+
+/**
+ * The values of the quantum travel (3.2.13.1). The recordings show only
+ * these values. The schema accepts each value.
+ */
+export enum GameQuantumTravelState {
+  /** The quantum drive has no power */
+  Off = 1,
+  Idle = 2,
+  Aligning = 3,
+  Traveling = 4,
+  Cooldown = 5,
+}
+
+/**
+ * The values of the game state (9.1). The recordings show only these values.
+ * The schema accepts each value.
+ */
+export enum GameSessionState {
+  MainMenu = 1,
+  Loading = 2,
+  /** In the universe */
+  Universe = 3,
 }
 
 /** The number of countermeasures that are left. The recordings show 50 decoys and 24 noise. */
@@ -90,31 +164,40 @@ export const playerVitalsSchema = z.object({
   crew_role: gameEnumSchema,
   /**
    * The seat as the gRPC interface gives it, with the entity id of the game,
-   * for example `AEGS_Tiburon_SeatDashboard_Pilot_942389233278`. Null
+   * for example `RSI_Apollo_SCItem_SeatDashboard_Pilot_100000000002`. Null
    * without a seat.
    */
   seat_name: gameTextSchema.nullable(),
   /** In °C */
   outside_temperature: z.number().min(-1_000).max(100_000),
   has_breathable_air: z.boolean(),
+  /** The handle of the player in the game. Null when the game gives none. */
+  player_name: gameTextSchema.nullable(),
+  /**
+   * A raw value (see `GameOperatorMode`). Null when the game gives none, for
+   * example on foot.
+   */
+  operator_mode: gameEnumSchema.nullable(),
 });
 
 export type PlayerVitals = z.infer<typeof playerVitalsSchema>;
 
+/** The most shield faces of a vehicle. The recordings show one face. */
+export const MAXIMUM_SHIELD_FACES = 16;
+
 /** The powered vehicle in which the player sits */
 export const vehicleStatusSchema = z.object({
   /**
-   * The vehicle entity with its entity id of the game, as the gRPC
-   * interface gives it, for example `AEGS_Tiburon_942389233209`. It
-   * identifies the vehicle. In the recordings, each frame with a vehicle
-   * has it.
+   * The display name of the vehicle as the gRPC interface gives it, for
+   * example `RSI Apollo Medivac`. It has no entity id of the game.
    */
   name: gameTextSchema,
-  /**
-   * As the gRPC interface gives it, for example `AEGS_Tiburon`. The
-   * recordings show no entity id of the game in it.
-   */
+  /** As the gRPC interface gives it, for example `RSI_Apollo_Medivac` */
   class_name: gameTextSchema,
+  /**
+   * For example `Roberts Space Industries`. Null when the game gives none.
+   */
+  manufacturer: gameTextSchema.nullable(),
   /** In m/s */
   speed: z.number().min(0).max(1_000_000_000),
   hydrogen_fuel: ratioSchema,
@@ -142,12 +225,102 @@ export const vehicleStatusSchema = z.object({
     shields: z.boolean(),
   }),
   has_lights_on: z.boolean(),
-  is_decoupled: z.boolean(),
-  /** A raw value (see `GameMasterModeLamp`) */
-  master_mode_lamp: gameEnumSchema,
+  is_landed: z.boolean(),
+  /** A raw value (see `GameLandingGear`) */
+  landing_gear: gameEnumSchema,
+  /** A raw value (see `GameDoors`) */
+  doors: gameEnumSchema,
+  /** A raw value (see `GameMasterMode`) */
+  master_mode: gameEnumSchema,
+  shields: z.object({
+    /** The ratio of all shields */
+    total: ratioSchema,
+    /** The ratio of each shield face */
+    faces: z.array(ratioSchema).max(MAXIMUM_SHIELD_FACES),
+  }),
+  /** A ratio */
+  hull_health: ratioSchema,
+  /** The settings of the flight */
+  flight_settings: z.object({
+    /** False in decoupled mode */
+    is_coupled: z.boolean(),
+    has_gravity_compensation: z.boolean(),
+    has_g_safe: z.boolean(),
+    /** False with the normal throttle */
+    has_sticky_throttle: z.boolean(),
+    has_speed_limiter: z.boolean(),
+    has_advanced_hud: z.boolean(),
+    has_wind_compensation: z.boolean(),
+    has_light_amplification: z.boolean(),
+  }),
+  quantum_travel: z.object({
+    /** A raw value (see `GameQuantumTravelState`) */
+    state: gameEnumSchema,
+    /** The spool of the quantum drive, a ratio. Only in NAV mode. */
+    spool: ratioSchema,
+    /** A ratio. From the selection of a destination. */
+    calibration: ratioSchema,
+    /**
+     * For example `AsteroidClusterBase_Nyx_Social_Keeger_004` and
+     * `People's Service Station Lambda`. Null without a destination.
+     */
+    destination: gameNamedIdSchema.nullable(),
+    /** Null when the game gives none */
+    time_to_arrival_seconds: z.number().min(0).max(1_000_000_000).nullable(),
+    /** Null when the game gives none */
+    distance_meters: z.number().min(0).max(1e18).nullable(),
+  }),
 });
 
 export type VehicleStatus = z.infer<typeof vehicleStatusSchema>;
+
+/** The most weapons of a seat. The recordings show six in the pilot seat of a Hornet. */
+export const MAXIMUM_WEAPONS = 64;
+
+/** The weapons of the seat of the player */
+export const weaponsStatusSchema = z.object({
+  /** The settings of the weapons of the seat */
+  settings: z.object({
+    is_gimbal_locked: z.boolean(),
+    has_staggered_fire: z.boolean(),
+    /** False: the PIP mode "lead" */
+    has_pip_lag: z.boolean(),
+    /** False: the PIP of the combined weapon group */
+    has_pip_single: z.boolean(),
+    has_pip_fade: z.boolean(),
+    has_precision_lines: z.boolean(),
+    has_ui_scale: z.boolean(),
+  }),
+  weapons: z
+    .array(
+      z.object({
+        /**
+         * With the entity id of the game, as the gRPC interface gives it, for
+         * example `KLWE_LaserRepeater_S4_100000000013`
+         */
+        name: gameTextSchema,
+        is_powered: z.boolean(),
+        /** False in the operator mode "scanning" */
+        is_ready: z.boolean(),
+      }),
+    )
+    .max(MAXIMUM_WEAPONS),
+});
+
+export type WeaponsStatus = z.infer<typeof weaponsStatusSchema>;
+
+/** The contract that the player tracks in the mobiGlas */
+export const trackedContractSchema = z.object({
+  /** A UUID of the game */
+  id: gameTextSchema,
+  title: gameSentenceSchema,
+  /** The contract giver, for example `Bounty Hunters Guild` */
+  giver: gameSentenceSchema,
+  /** The current objective. Null when the game gives none. */
+  objective: gameSentenceSchema.nullable(),
+});
+
+export type TrackedContract = z.infer<typeof trackedContractSchema>;
 
 export const playerStatusValueSchema = z.object({
   /**
@@ -157,6 +330,13 @@ export const playerStatusValueSchema = z.object({
   vitals: playerVitalsSchema.nullable(),
   /** Null when the player sits in no vehicle, or the vehicle has no power */
   vehicle: vehicleStatusSchema.nullable(),
+  /** Null when the game gives no weapons, for example on foot */
+  weapons: weaponsStatusSchema.nullable(),
+  /**
+   * Null when the player tracks no contract, or when the relay has no
+   * details of it (see `TrackedContractInFrame`)
+   */
+  tracked_contract: trackedContractSchema.nullable(),
 });
 
 export type PlayerStatusValue = z.infer<typeof playerStatusValueSchema>;
@@ -167,6 +347,65 @@ export const walletBalanceValueSchema = z.object({
 });
 
 export type WalletBalanceValue = z.infer<typeof walletBalanceValueSchema>;
+
+/** The most levels of a location. The recordings show three. */
+export const MAXIMUM_LOCATION_LEVELS = 16;
+
+/** Where the player is in the universe */
+export const locationValueSchema = z.object({
+  /**
+   * From the system down to the area, for example `Nyx System`, `Nyx` and
+   * `Levski`. In space only the system.
+   */
+  locations: z.array(gameNamedIdSchema).min(1).max(MAXIMUM_LOCATION_LEVELS),
+  /**
+   * For example `PeoplesAlliance` and `People's Alliance`. Null when the
+   * game gives none.
+   */
+  jurisdiction: gameNamedIdSchema.nullable(),
+  is_armistice_zone: z.boolean(),
+});
+
+export type LocationValue = z.infer<typeof locationValueSchema>;
+
+/**
+ * The debug info of the game (the setting "Game Telemetry Debug Info"). The
+ * game gives it approximately once each second.
+ */
+export const gameDebugInfoSchema = z.object({
+  frames_per_second: z.number().min(0).max(100_000),
+  frame_time_milliseconds: z.number().min(0).max(1_000_000),
+  /** Probably in MB */
+  video_memory_used: z.int().min(0).max(100_000_000),
+  /** Probably in MB */
+  video_memory_budget: z.int().min(0).max(100_000_000),
+  ping_milliseconds: z.number().min(0).max(1_000_000),
+  server_frames_per_second: z.number().min(0).max(100_000),
+  /**
+   * The universe time of the game as it gives it. It increases approximately
+   * 5,500 each second. The unit is not known.
+   */
+  universe_time: z.int().min(0),
+  /** For example `ptu_use1b_13459838_010`. Null when the game gives none. */
+  shard: gameTextSchema.nullable(),
+});
+
+export type GameDebugInfo = z.infer<typeof gameDebugInfoSchema>;
+
+/** The state of the game client */
+export const gameSessionValueSchema = z.object({
+  /** A raw value (see `GameSessionState`) */
+  state: gameEnumSchema,
+  /**
+   * For example `SC_Default` in the universe and `SC_Frontend` in the main
+   * menu. Null when the game gives none, for example while it loads.
+   */
+  game_mode: gameTextSchema.nullable(),
+  /** Null without the debug info */
+  debug: gameDebugInfoSchema.nullable(),
+});
+
+export type GameSessionValue = z.infer<typeof gameSessionValueSchema>;
 
 const createStateValueSchema = <
   Id extends CapabilityId,
@@ -195,10 +434,20 @@ const WALLET_BALANCE_VALUE = createStateValueSchema(
   WALLET_BALANCE_CAPABILITY,
   walletBalanceValueSchema,
 );
+const LOCATION_VALUE = createStateValueSchema(
+  LOCATION_CAPABILITY,
+  locationValueSchema,
+);
+const GAME_SESSION_VALUE = createStateValueSchema(
+  GAME_SESSION_CAPABILITY,
+  gameSessionValueSchema,
+);
 
 export const stateValueSchema = z.discriminatedUnion("capability_id", [
   PLAYER_STATUS_VALUE,
   WALLET_BALANCE_VALUE,
+  LOCATION_VALUE,
+  GAME_SESSION_VALUE,
 ]);
 
 export type StateValue = z.infer<typeof stateValueSchema>;
@@ -230,6 +479,8 @@ const CURRENT_STATE_CONTEXT = {
 export const currentStateSchema = z.discriminatedUnion("capability_id", [
   PLAYER_STATUS_VALUE.extend(CURRENT_STATE_CONTEXT),
   WALLET_BALANCE_VALUE.extend(CURRENT_STATE_CONTEXT),
+  LOCATION_VALUE.extend(CURRENT_STATE_CONTEXT),
+  GAME_SESSION_VALUE.extend(CURRENT_STATE_CONTEXT),
 ]);
 
 export type CurrentState = z.infer<typeof currentStateSchema>;
@@ -243,12 +494,13 @@ export type CurrentState = z.infer<typeof currentStateSchema>;
 export const STATE_DELIVERY_EVENT_NAME = "remote_control_program_states";
 
 /**
- * Above the states of a lineup with 100 positions (2 states for each
- * citizen). One state is a few hundred bytes of JSON, thus the size limit of
- * the realtime server for one event usually gives fewer states. The relay
- * service splits by this number and by the size.
+ * Above the states of 100 owners with all 4 states. One state is a few
+ * hundred bytes of JSON (`player_status` with a vehicle and weapons up to a
+ * few kilobytes), thus the size limit of the realtime server for one event
+ * usually gives fewer states. The relay service splits by this number and by
+ * the size.
  */
-export const MAXIMUM_STATE_DELIVERY_EVENT_STATES = 300;
+export const MAXIMUM_STATE_DELIVERY_EVENT_STATES = 500;
 
 export const stateDeliveryEventPayloadSchema = z.object({
   /** The newest value of each owner and capability since the last event */

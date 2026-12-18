@@ -1,9 +1,14 @@
 import { prisma } from "@sam-monorepo/database";
 import {
   CapabilityId,
+  GAME_SESSION_CAPABILITY,
+  GameSessionState,
   LIVE_WINDOW_HOURS,
+  LOCATION_CAPABILITY,
   PLAYER_STATUS_CAPABILITY,
   WALLET_BALANCE_CAPABILITY,
+  type PlayerStatusValue,
+  type StateValue,
 } from "@sam-monorepo/domain";
 import { beforeEach, expect, test } from "vitest";
 import {
@@ -20,14 +25,18 @@ import {
   createWalletBalanceHistoryRow,
   createWalletBalanceHistoryRowData,
   DAY_MILLISECONDS,
-  FLYING_VEHICLE,
+  GAME_SESSION_VALUE,
   getTimeBeforeNow,
   HOUR_MILLISECONDS,
+  LOCATION_VALUE,
   MINUTE_MILLISECONDS,
+  PLAYER_STATUS_VALUE,
   PLAYER_VITALS,
   toCitizenGrantee,
+  TRACKED_CONTRACT,
   TURRET_VEHICLE,
   TWO_HOURS_AGO,
+  WEAPONS_STATUS,
 } from "../../../test/remoteControlProgram.js";
 import { ForbiddenError } from "../../errors.js";
 import { RemoteControlProgramErrorMessage } from "../access/remoteControlProgramErrors.js";
@@ -312,51 +321,124 @@ test("compares all value columns of each state capability", async () => {
       }),
     );
 
-  // A first row without vitals and without a vehicle has no value in the value columns, like the missing previous row
-  const playerStatusValues = [
-    { vitals: null, vehicle: null },
-    { vitals: null, vehicle: null },
-    { vitals: PLAYER_VITALS, vehicle: FLYING_VEHICLE },
-    { vitals: PLAYER_VITALS, vehicle: FLYING_VEHICLE },
-    { vitals: PLAYER_VITALS, vehicle: TURRET_VEHICLE },
-    { vitals: { ...PLAYER_VITALS, heart_rate: 73 }, vehicle: TURRET_VEHICLE },
-  ];
-  for (const [index, value] of playerStatusValues.entries())
-    await createStateHistoryRow(
-      prisma,
-      {
-        capability_id: CapabilityId.PlayerStatus,
-        capability_version: PLAYER_STATUS_CAPABILITY.version,
-        value,
-      },
-      createStateHistoryRowContext(
-        ownerId,
-        getTimeBeforeNow((10 - index) * MINUTE_MILLISECONDS),
+  const createRows = (values: readonly StateValue[]) =>
+    Promise.all(
+      values.map((stateValue, index) =>
+        createStateHistoryRow(
+          prisma,
+          stateValue,
+          createStateHistoryRowContext(
+            ownerId,
+            getTimeBeforeNow((20 - index) * MINUTE_MILLISECONDS),
+          ),
+        ),
       ),
     );
+
+  // A first row without parts has no value in the value columns, like the missing previous row
+  const withoutParts: PlayerStatusValue = {
+    vitals: null,
+    vehicle: null,
+    weapons: null,
+    tracked_contract: null,
+  };
+  const inTurret = { ...PLAYER_STATUS_VALUE, vehicle: TURRET_VEHICLE };
+  const withOneWeapon = {
+    ...inTurret,
+    weapons: { ...WEAPONS_STATUS, weapons: WEAPONS_STATUS.weapons.slice(0, 1) },
+  };
+  await createRows(
+    [
+      withoutParts,
+      withoutParts,
+      PLAYER_STATUS_VALUE,
+      PLAYER_STATUS_VALUE,
+      inTurret,
+      { ...inTurret, vitals: { ...PLAYER_VITALS, heart_rate: 73 } },
+      // A change of a list in a JSON column
+      withOneWeapon,
+      withOneWeapon,
+      { ...withOneWeapon, tracked_contract: null },
+    ].map((value) => ({
+      capability_id: CapabilityId.PlayerStatus,
+      capability_version: PLAYER_STATUS_CAPABILITY.version,
+      value,
+    })),
+  );
   for (const [index, balance] of [1_000, 1_000, 2_000].entries())
     await createWalletBalanceHistoryRow(
       ownerId,
       getTimeBeforeNow((10 - index) * MINUTE_MILLISECONDS),
       { balance },
     );
+  await createRows(
+    [
+      LOCATION_VALUE,
+      LOCATION_VALUE,
+      { ...LOCATION_VALUE, locations: LOCATION_VALUE.locations.slice(0, 1) },
+      {
+        ...LOCATION_VALUE,
+        locations: LOCATION_VALUE.locations.slice(0, 1),
+        jurisdiction: null,
+      },
+    ].map((value) => ({
+      capability_id: CapabilityId.Location,
+      capability_version: LOCATION_CAPABILITY.version,
+      value,
+    })),
+  );
+  await createRows(
+    [
+      GAME_SESSION_VALUE,
+      GAME_SESSION_VALUE,
+      { ...GAME_SESSION_VALUE, debug: null },
+      { state: GameSessionState.MainMenu, game_mode: null, debug: null },
+    ].map((value) => ({
+      capability_id: CapabilityId.GameSession,
+      capability_version: GAME_SESSION_CAPABILITY.version,
+      value,
+    })),
+  );
 
   await expect(
     readChangedRows(CapabilityId.PlayerStatus),
   ).resolves.toMatchObject({
     rows: [
-      { vitalsHeartRate: null, vehicleClassName: null, vehicleSpeed: null },
+      { vitalsHeartRate: null, vehicleSpeed: null, trackedContractId: null },
       {
         vitalsHeartRate: 72,
-        vehicleClassName: "AEGS_Tiburon",
+        vitalsPlayerName: "TestPilot",
         vehicleSpeed: 975,
+        vehicleQuantumTravelDistanceMeters: 62_000_123_456.25,
+        weaponsWeapons: WEAPONS_STATUS.weapons,
+        trackedContractId: TRACKED_CONTRACT.id,
       },
-      {
-        vitalsHeartRate: 72,
-        vehicleClassName: "AEGS_Tiburon",
-        vehicleSpeed: 0,
-      },
+      { vitalsHeartRate: 72, vehicleSpeed: 0, vehicleShieldsFaces: [1, 0.5] },
       { vitalsHeartRate: 73, vehicleSpeed: 0 },
+      { weaponsWeapons: WEAPONS_STATUS.weapons.slice(0, 1) },
+      { trackedContractId: null, trackedContractTitle: null },
+    ],
+  });
+  await expect(readChangedRows(CapabilityId.Location)).resolves.toMatchObject({
+    rows: [
+      {
+        locations: LOCATION_VALUE.locations,
+        jurisdictionId: "PeoplesAlliance",
+      },
+      { locations: LOCATION_VALUE.locations.slice(0, 1) },
+      { jurisdictionId: null, jurisdictionName: null },
+    ],
+  });
+  await expect(
+    readChangedRows(CapabilityId.GameSession),
+  ).resolves.toMatchObject({
+    rows: [
+      {
+        state: GameSessionState.Universe,
+        debugUniverseTime: 32_000_000_000_000n,
+      },
+      { state: GameSessionState.Universe, debugUniverseTime: null },
+      { state: GameSessionState.MainMenu, gameMode: null },
     ],
   });
   await expect(

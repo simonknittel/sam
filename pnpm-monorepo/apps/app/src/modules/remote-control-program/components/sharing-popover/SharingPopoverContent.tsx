@@ -13,10 +13,11 @@ import { flushSync } from "react-dom";
 import { LogFolderState } from "../../runtime/types";
 import { useBrowserRuntime } from "../../runtime/useBrowserRuntime";
 import { SESSION_EXPIRED_TEXT } from "../../utils/remoteControlProgramTexts";
+import { ActionLogSection } from "./ActionLogSection";
 import { RuntimesSection } from "./RuntimesSection";
 import { SharedWithOthersSection } from "./SharedWithOthersSection";
 import {
-  BROWSER_RUNTIME_LOCATION,
+  DESKTOP_COMPANION_LOCATION,
   SHARING_POPOVER_TAB_LABELS,
   SharingPopoverRuntimeTab,
   SharingPopoverTab,
@@ -62,12 +63,12 @@ export const SharingPopoverContent = ({ locationOfControlUi }: Props) => {
     return folderState === LogFolderState.NotSelected ||
       folderState === LogFolderState.NotSupported
       ? { tab: SharingPopoverTab.Start }
-      : BROWSER_RUNTIME_LOCATION;
+      : DESKTOP_COMPANION_LOCATION;
   });
   const [runtimeTab, setRuntimeTab] = useState(
     initialLocation.tab === SharingPopoverTab.Runtimes
       ? initialLocation.runtimeTab
-      : SharingPopoverRuntimeTab.Browser,
+      : SharingPopoverRuntimeTab.DesktopCompanion,
   );
 
   const serverState = (
@@ -98,6 +99,9 @@ export const SharingPopoverContent = ({ locationOfControlUi }: Props) => {
           </Tab>
           <Tab id={SharingPopoverTab.Runtimes}>
             {SHARING_POPOVER_TAB_LABELS[SharingPopoverTab.Runtimes]}
+          </Tab>
+          <Tab id={SharingPopoverTab.ActionLog}>
+            {SHARING_POPOVER_TAB_LABELS[SharingPopoverTab.ActionLog]}
           </Tab>
         </div>
       </SharingPopoverTabList>
@@ -135,6 +139,10 @@ export const SharingPopoverContent = ({ locationOfControlUi }: Props) => {
           desktopCompanionSignIns={data?.desktopCompanionSignIns}
           canDownloadDesktopCompanion={data?.canDownloadDesktopCompanion}
         />
+      </TabPanel>
+
+      <TabPanel id={SharingPopoverTab.ActionLog}>
+        <ActionLogSection />
       </TabPanel>
     </TabsProvider>
   );

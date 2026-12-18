@@ -2,8 +2,10 @@ import type { Tracer } from "@opentelemetry/api";
 import type { PrismaClientType } from "@sam-monorepo/database";
 import {
   REMOTE_CONTROL_PROGRAM_RESOURCE_PATH,
+  type ActionResult,
   type AuditEventInput,
   type CitizenRealtimeChannel,
+  type GameActionName,
   type GuildScheduledEventChange,
   type GuildScheduledEventContent,
   type GuildScheduledEventTarget,
@@ -102,6 +104,27 @@ export interface RealtimeServer {
   ) => Promise<void>;
 }
 
+/** One action request for the relay service (see `requestGameAction()`) */
+export interface RelayActionRequest {
+  /** A new UUID for each request: the `request_id` of the protocol */
+  readonly requestId: string;
+  readonly ownerCitizenId: string;
+  /** The relay service limits the requests of each requester to each owner */
+  readonly requesterCitizenId: string;
+  readonly actionName: GameActionName;
+  /** Null: no hold time */
+  readonly holdMilliseconds: number | null;
+}
+
+/** The answer of the relay service to an action request */
+export interface RelayActionAnswer {
+  readonly result: ActionResult;
+  /** Null for `applied` */
+  readonly reason: string | null;
+  /** The runtime that got the request. Null when no runtime got it. */
+  readonly runtimeId: string | null;
+}
+
 /**
  * The internal endpoints of the relay service of the Remote Control Program
  * (`apps/relay`). Each request carries a short-lived token that the
@@ -116,6 +139,17 @@ export interface RelayService {
    * service refuses the request or cannot be reached.
    */
   readonly disconnectUser: (userId: string) => Promise<void>;
+  /**
+   * Sends the action request to one runtime of the owner, and waits for its
+   * result: a maximum of `ACTION_RESULT_WAIT_MILLISECONDS`, then the relay
+   * service answers `expired`. The relay service refuses the requests above
+   * its rate limit, and answers `unavailable` without a suitable runtime.
+   * Throws when the relay service refuses the request (for example a second
+   * request with the same id) or cannot be reached.
+   */
+  readonly requestAction: (
+    request: RelayActionRequest,
+  ) => Promise<RelayActionAnswer>;
 }
 
 /**

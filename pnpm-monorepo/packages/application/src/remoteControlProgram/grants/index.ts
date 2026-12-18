@@ -25,6 +25,13 @@ export {
   type OwnShareGrants,
 } from "./listOwnShareGrants.js";
 export {
+  listRequestableOwners,
+  listRequestableOwnersInputSchema,
+  type ListRequestableOwnersInput,
+  type RequestableOwner,
+  type RequestableOwners,
+} from "./listRequestableOwners.js";
+export {
   listShareableEvents,
   type ShareableEvents,
 } from "./listShareableEvents.js";

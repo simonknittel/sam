@@ -40,6 +40,8 @@ export {
   type Logger,
   type Notification,
   type RealtimeServer,
+  type RelayActionAnswer,
+  type RelayActionRequest,
   type RelayService,
   type SigningKey,
   type StorageDeleteFailure,
@@ -62,6 +64,7 @@ export * from "./eventTemplates/index.js";
 export * from "./favorites/index.js";
 export * from "./fleet/index.js";
 export * from "./gamePatches/index.js";
+export * from "./gameTelemetryInspector/index.js";
 export * from "./greetings/index.js";
 export * from "./iam/index.js";
 export * from "./lineup/index.js";

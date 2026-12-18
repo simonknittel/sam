@@ -45,6 +45,7 @@ const ANNOUNCEMENT: AnnounceContent = {
       },
     ],
     connector_rules: [],
+    action_rules: [],
   },
 };
 

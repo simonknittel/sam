@@ -13,6 +13,8 @@ import { getAllEvents } from "./routers/events/getAllEvents";
 import { getOwnInvitationState } from "./routers/events/getOwnInvitationState";
 import { getPublishableDiscordChannels } from "./routers/events/getPublishableDiscordChannels";
 import { getUsableEventTemplates } from "./routers/events/getUsableEventTemplates";
+import { listOwners as listGameTelemetryInspectorOwners } from "./routers/gameTelemetryInspector/listOwners";
+import { watchCurrentStates as watchGameTelemetryInspectorCurrentStates } from "./routers/gameTelemetryInspector/watchCurrentStates";
 import { watchCurrentStates as watchLineupCurrentStates } from "./routers/lineupLiveStatus/watchCurrentStates";
 import { listSharingOwners as listLogAnalyzerSharingOwners } from "./routers/logAnalyzer/listSharingOwners";
 import { readEntries as readLogAnalyzerEntries } from "./routers/logAnalyzer/readEntries";
@@ -23,8 +25,11 @@ import { list as listOnSiteNotifications } from "./routers/onSiteNotifications/l
 import { unreadCount as countUnreadOnSiteNotifications } from "./routers/onSiteNotifications/unreadCount";
 import { endWatchLease } from "./routers/remoteControlProgram/endWatchLease";
 import { getSharingPopover } from "./routers/remoteControlProgram/getSharingPopover";
+import { listActionRequests } from "./routers/remoteControlProgram/listActionRequests";
 import { listOwnRuntimes } from "./routers/remoteControlProgram/listOwnRuntimes";
 import { listShareableEvents } from "./routers/remoteControlProgram/listShareableEvents";
+import { readOwnLatestRawFrame } from "./routers/remoteControlProgram/readOwnLatestRawFrame";
+import { requestGameAction } from "./routers/remoteControlProgram/requestGameAction";
 import { getAssignableRoles } from "./routers/roles/getAssignableRoles";
 import { getRolesForSalaries } from "./routers/silc/getRolesForSalaries";
 import { search as searchSpynet } from "./routers/spynet/search";
@@ -67,6 +72,10 @@ export const appRouter = createTRPCRouter({
     getPublishableDiscordChannels,
     getUsableEventTemplates,
   }),
+  gameTelemetryInspector: createTRPCRouter({
+    listOwners: listGameTelemetryInspectorOwners,
+    watchCurrentStates: watchGameTelemetryInspectorCurrentStates,
+  }),
   lineupLiveStatus: createTRPCRouter({
     watchCurrentStates: watchLineupCurrentStates,
   }),
@@ -86,8 +95,11 @@ export const appRouter = createTRPCRouter({
   remoteControlProgram: createTRPCRouter({
     endWatchLease,
     getSharingPopover,
+    listActionRequests,
     listOwnRuntimes,
     listShareableEvents,
+    readOwnLatestRawFrame,
+    requestGameAction,
   }),
   roles: createTRPCRouter({
     getAssignableRoles,

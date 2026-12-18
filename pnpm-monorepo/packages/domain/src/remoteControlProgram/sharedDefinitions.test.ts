@@ -22,6 +22,7 @@ import {
   REMOTE_CONTROL_PROGRAM_SCOPE,
   RUNTIME_CONNECTION_TOKEN_PATH,
 } from "./desktopCompanionLogin.js";
+import { GAME_ACTIONS } from "./gameActions.js";
 import {
   IP_ADDRESS_MARKER,
   IP_ADDRESS_PATTERNS,
@@ -110,6 +111,7 @@ describe("the export of the shared definitions", () => {
         relay_limits: toSnakeCaseKeys(RELAY_LIMITS),
         desktop_companion_url_scheme: DESKTOP_COMPANION_URL_SCHEME,
         desktop_companion_open_url: DESKTOP_COMPANION_OPEN_URL,
+        game_actions: GAME_ACTIONS,
       }),
     ).toMatchFileSnapshot(`${DEFINITIONS}catalog.json`);
   });

@@ -3,11 +3,14 @@ export enum SharingPopoverTab {
   Grants = "grants",
   /** One sub-tab for each runtime (`SharingPopoverRuntimeTab`) */
   Runtimes = "runtimes",
+  /** The action log of the own game */
+  ActionLog = "action_log",
 }
 
+/** The order of the values is the order of the sub-tabs */
 export enum SharingPopoverRuntimeTab {
-  Browser = "browser",
   DesktopCompanion = "desktop_companion",
+  Browser = "browser",
 }
 
 /** A sub-tab of the tab of the runtimes */
@@ -30,13 +33,15 @@ export const SHARING_POPOVER_TAB_LABELS: Readonly<
   [SharingPopoverTab.Start]: "Start",
   [SharingPopoverTab.Grants]: "Freigaben",
   [SharingPopoverTab.Runtimes]: "Runtimes",
+  // "Aktionsprotokoll" is too long: on a phone, all tabs must fit into one row
+  [SharingPopoverTab.ActionLog]: "Protokoll",
 };
 
 export const SHARING_POPOVER_RUNTIME_TAB_LABELS: Readonly<
   Record<SharingPopoverRuntimeTab, string>
 > = {
-  [SharingPopoverRuntimeTab.Browser]: "Browser",
   [SharingPopoverRuntimeTab.DesktopCompanion]: "Desktop Companion",
+  [SharingPopoverRuntimeTab.Browser]: "Browser",
 };
 
 /** For example "Runtimes › Browser" */

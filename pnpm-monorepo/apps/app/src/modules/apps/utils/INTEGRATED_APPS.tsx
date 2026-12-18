@@ -18,6 +18,7 @@ import { hasEventTemplatesAccess } from "@/modules/event-templates/queries/hasEv
 import { EVENT_TEMPLATES_PATH } from "@/modules/event-templates/utils/eventTemplateConstraints";
 import eventsScreenshot from "@/modules/events/assets/screenshot.png";
 import fleetScreenshot from "@/modules/fleet/assets/screenshot.png";
+import gameTelemetryInspectorScreenshot from "@/modules/game-telemetry-inspector/assets/screenshot.png";
 import iamScreenshot from "@/modules/iam/assets/screenshot.png";
 import logAnalyzerScreenshot from "@/modules/log-analyzer/assets/screenshot.png";
 import penaltyPointsScreenshot from "@/modules/penalty-points/assets/screenshot.png";
@@ -54,6 +55,7 @@ import {
   FaBarsProgress,
   FaCodePullRequest,
   FaFileArrowUp,
+  FaSatelliteDish,
   FaScaleBalanced,
   FaTableList,
   FaWallet,
@@ -92,8 +94,8 @@ import {
 const hasCitizen = (actor: Actor) => actor.citizen !== null;
 
 /**
- * The aUEC Wallet and the Log Analyzer are consumer apps of the Remote
- * Control Program (decision 24 of the program)
+ * The aUEC Wallet, the Game Telemetry Inspector and the Log Analyzer are
+ * consumer apps of the Remote Control Program (decision 24 of the program)
  */
 const REMOTE_CONTROL_PROGRAM_ACCESS: AppAccessRule = {
   check: canUseRemoteControlProgram,
@@ -419,6 +421,25 @@ export const INTEGRATED_APPS: IntegratedApps = {
         form: CreateShipForm,
       },
     ],
+    badgeSources: [],
+  },
+  [AppId.GameTelemetryInspector]: {
+    id: AppId.GameTelemetryInspector,
+    href: "/app/game-telemetry-inspector",
+    // A placeholder: the screenshot of the aUEC Wallet
+    imageSrc: gameTelemetryInspectorScreenshot,
+    icon: <FaSatelliteDish />,
+    description:
+      "Alle Daten der Game Telemetry live ansehen und Aktionen im Spiel auslösen",
+    tags: [],
+    featured: false,
+    access: REMOTE_CONTROL_PROGRAM_ACCESS,
+    commandMenu: {
+      keywords: ["Game Telemetry", "Live-Daten", "Aktionen", "Rohdaten"],
+      subEntries: null,
+    },
+    navigation: [],
+    createForms: [],
     badgeSources: [],
   },
   [AppId.ProfitDistribution]: {

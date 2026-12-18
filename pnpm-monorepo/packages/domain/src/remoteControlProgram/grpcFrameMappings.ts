@@ -3,15 +3,18 @@ import {
   type DerivedStateValues,
   type GrpcFrameMapping,
   type RefusedStateField,
+  type TrackedContractInFrame,
 } from "./grpcFrameMapping.js";
-import { GRPC_FRAME_MAPPING_V1 } from "./grpcFrameMappingV1.js";
+import { GRPC_FRAME_MAPPING_V2 } from "./grpcFrameMappingV2.js";
 import { gameVersionSchema } from "./logFileHeader.js";
 import { type StateValue, stateValueSchema } from "./stateValues.js";
 
-export type {
-  DerivedStateValues,
-  GrpcFrameMapping,
-  RefusedStateField,
+export {
+  TrackedContractInFrame,
+  type DerivedStateValues,
+  type GrpcFrameFieldLabel,
+  type GrpcFrameMapping,
+  type RefusedStateField,
 } from "./grpcFrameMapping.js";
 
 /**
@@ -27,9 +30,16 @@ export interface GrpcFrameMappingEntry {
   readonly mapping: GrpcFrameMapping | null;
 }
 
-/** In the order of the start versions */
+/**
+ * In the order of the start versions. Mapping version 1 (start version
+ * `4.10`, the field map of LIVE 4.10.3) is retired: it derived
+ * `player_status` version 1, which the relay no longer accepts (decision
+ * 56). Its entry is "none", thus the frames of LIVE 4.10.3 give no values of
+ * the states. Its code is in the Git history.
+ */
 export const GRPC_FRAME_MAPPING_REGISTRY: readonly GrpcFrameMappingEntry[] = [
-  { startVersion: "4.10", mapping: GRPC_FRAME_MAPPING_V1 },
+  { startVersion: "4.10", mapping: null },
+  { startVersion: "5.0", mapping: GRPC_FRAME_MAPPING_V2 },
 ];
 
 /**
@@ -79,6 +89,8 @@ export type GrpcFrameMappingResult =
        * field is not in `values`.
        */
       readonly refusedFields: RefusedStateField[];
+      /** What the frame tells about the tracked contract of `player_status` */
+      readonly trackedContract: TrackedContractInFrame;
     }
   | {
       readonly success: false;
@@ -115,5 +127,10 @@ export const mapGrpcFrame = (
     );
     return value === null ? [] : [value];
   });
-  return { success: true, values, refusedFields };
+  return {
+    success: true,
+    values,
+    refusedFields,
+    trackedContract: derived.trackedContract,
+  };
 };

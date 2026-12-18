@@ -451,6 +451,8 @@ test("gives the viewers of a state with one lease for each capability, without a
   expect(await findViewerIdsOfStates()).toEqual({
     [CapabilityId.PlayerStatus]: [viewer.id],
     [CapabilityId.WalletBalance]: [],
+    [CapabilityId.Location]: [],
+    [CapabilityId.GameSession]: [],
   });
 
   await endWatchLease(context, viewerActor, {
@@ -460,5 +462,7 @@ test("gives the viewers of a state with one lease for each capability, without a
   expect(await findViewerIdsOfStates()).toEqual({
     [CapabilityId.PlayerStatus]: [],
     [CapabilityId.WalletBalance]: [],
+    [CapabilityId.Location]: [],
+    [CapabilityId.GameSession]: [],
   });
 });

@@ -4,14 +4,18 @@ import {
   LogAnalyzerEntryType,
 } from "../logAnalyzer/logAnalyzerEntries.js";
 import {
+  ACTION_CAPABILITY_IDS,
   CapabilityId,
   catalogCapabilityIdSchema,
   ConnectorId,
+  GAME_ACTIONS_CAPABILITY,
   GRPC_CONNECTOR,
   LOG_ENTRIES_CAPABILITY,
   RELAY_LIMITS,
   RuntimeKind,
+  type ActionCapabilityId,
 } from "./catalog.js";
+import { gameActionNameSchema } from "./gameActions.js";
 import {
   gameBuildSchema,
   gameEnvironmentSchema,
@@ -35,6 +39,9 @@ import {
  *    relay answers an accepted `feed_entry_keys_request` with
  *    `feed_entry_keys`, and a refused one with an `ack`.
  * 4. The relay sends `close` before it closes the connection.
+ * 5. Protocol 6: the relay sends `action_request` to a runtime whose
+ *    announcement has the action rule of the capability on. The runtime
+ *    answers with `action_result`, and the relay answers it with an `ack`.
  *
  * Compatibility: the relay accepts a `hello` of the protocol versions from
  * `MINIMUM_RELAY_PROTOCOL_VERSION` to `RELAY_PROTOCOL_VERSION`. The schemas
@@ -49,9 +56,13 @@ import {
 /**
  * The version of this code. The browser runtime always sends it. Version 5
  * announces the switch of a connector in `connector_rules`, and accepts only
- * the capabilities of the catalog in `announce`.
+ * the capabilities of the catalog in `announce`. Version 6 adds the actions:
+ * `action_rules` in `announce`, `action_request` and `action_result`.
  */
-export const RELAY_PROTOCOL_VERSION = 5;
+export const RELAY_PROTOCOL_VERSION = 6;
+
+/** The first protocol version with the actions */
+export const ACTIONS_PROTOCOL_VERSION = 6;
 
 /**
  * The version of the oldest supported release of the desktop companion. A
@@ -71,6 +82,8 @@ export enum UpMessageType {
   FeedEntries = "feed_entries",
   FeedEntryKeysRequest = "feed_entry_keys_request",
   GrpcFrames = "grpc_frames",
+  /** The answer of the runtime to an `action_request` */
+  ActionResult = "action_result",
 }
 
 interface ProtocolVersionRange {
@@ -88,6 +101,7 @@ const UP_MESSAGE_TYPE_PROTOCOL_VERSIONS = {
   [UpMessageType.FeedEntries]: { first: 1, last: null },
   [UpMessageType.FeedEntryKeysRequest]: { first: 2, last: null },
   [UpMessageType.GrpcFrames]: { first: 4, last: null },
+  [UpMessageType.ActionResult]: { first: ACTIONS_PROTOCOL_VERSION, last: null },
 } as const satisfies Record<UpMessageType, ProtocolVersionRange>;
 
 /**
@@ -110,6 +124,11 @@ export enum DownMessageType {
   Acknowledgement = "ack",
   Close = "close",
   FeedEntryKeys = "feed_entry_keys",
+  /**
+   * A request of a consumer to apply an action. Only on a connection of the
+   * protocol version `ACTIONS_PROTOCOL_VERSION` or higher.
+   */
+  ActionRequest = "action_request",
 }
 
 /**
@@ -405,6 +424,21 @@ export const announceContentSchema = z.object({
         }),
       )
       .max(MAXIMUM_ANNOUNCED_CONNECTORS),
+    /**
+     * Protocol 6: the switches of the action capabilities. The runtime
+     * applies the requests of a capability only while its rule is on. An
+     * announcement of protocol 5 has no rules: then no action is on.
+     */
+    action_rules: z
+      .array(
+        z.object({
+          capability_id: z.enum(ACTION_CAPABILITY_IDS),
+          /** The runtime applies the requests of the capability */
+          is_on: z.boolean(),
+        }),
+      )
+      .max(MAXIMUM_ANNOUNCED_CAPABILITIES)
+      .default([]),
   }),
 });
 
@@ -516,6 +550,20 @@ export const isConnectorAnnounced = (
   );
 
 /**
+ * The runtime of the announcement applies the requests of the action
+ * capability: its action rule is on. The relay sends an `action_request`
+ * only to such a runtime, and only on a connection of the protocol version
+ * `ACTIONS_PROTOCOL_VERSION` or higher.
+ */
+export const isActionRuleOn = (
+  announcement: AnnounceContent,
+  capabilityId: ActionCapabilityId,
+) =>
+  announcement.local_access_layer.action_rules.some(
+    (rule) => rule.capability_id === capabilityId && rule.is_on,
+  );
+
+/**
  * The Base64 text of the longest frame. `GRPC_CONNECTOR.maximumFrameBytes`
  * is a multiple of 3, thus this limit gives exactly the limit of the bytes.
  */
@@ -586,6 +634,71 @@ const feedEntryKeysRequestContentSchema = z.object({
   page_cursor: feedEntryKeySchema.optional(),
 });
 
+/** The results of an action request (see "Action lifecycle" of the concept) */
+export enum ActionResult {
+  /** The connector applied the action */
+  Applied = "applied",
+  /** The relay or the runtime refused the request, for example the local access layer */
+  Refused = "refused",
+  /** No runtime of the owner is online and applies the action. Only the relay gives it. */
+  Unavailable = "unavailable",
+  /** The time to live ended before the runtime could apply the action */
+  Expired = "expired",
+  /** The connector tried to apply the action, but the game client did not accept it */
+  Failed = "failed",
+}
+
+/** The results that a runtime sends. `unavailable` comes only from the relay. */
+export const RUNTIME_ACTION_RESULTS = [
+  ActionResult.Applied,
+  ActionResult.Refused,
+  ActionResult.Expired,
+  ActionResult.Failed,
+] as const;
+
+/**
+ * The reason of a result other than `applied`, in snake_case, for example
+ * `rate_limited` (a status of the game) or `actions_off` (the local access
+ * layer). The list of the reasons is in
+ * `docs/architecture/remote-control-program/README.md#action-lifecycle`.
+ */
+export const actionResultReasonSchema = z.string().regex(/^[a-z0-9_]{1,64}$/);
+
+export const actionRequestContentSchema = z.object({
+  /** A new id for each request. The result names it. */
+  request_id: messageIdSchema,
+  capability_id: z.literal(CapabilityId.GameActions),
+  capability_version: z.literal(GAME_ACTIONS_CAPABILITY.version),
+  /** One name of `GAME_ACTIONS` */
+  action_name: gameActionNameSchema,
+  /** Null, or the hold time of a holdable action */
+  hold_milliseconds: z
+    .int32()
+    .min(1)
+    .max(GAME_ACTIONS_CAPABILITY.maximumHoldMilliseconds)
+    .nullable(),
+  /**
+   * The runtime does not apply the request after this time from its arrival
+   * (result `expired`)
+   */
+  time_to_live_milliseconds: z
+    .int32()
+    .min(1)
+    .max(GAME_ACTIONS_CAPABILITY.timeToLiveMilliseconds),
+});
+
+export type ActionRequestContent = z.infer<typeof actionRequestContentSchema>;
+
+export const actionResultContentSchema = z.object({
+  /** The `request_id` of the `action_request` */
+  request_id: messageIdSchema,
+  result: z.enum(RUNTIME_ACTION_RESULTS),
+  /** Null for `applied` */
+  reason: actionResultReasonSchema.nullable(),
+});
+
+export type ActionResultContent = z.infer<typeof actionResultContentSchema>;
+
 export type FeedEntryKeysRequestContent = z.infer<
   typeof feedEntryKeysRequestContentSchema
 >;
@@ -609,6 +722,7 @@ export const upMessageSchema = z.discriminatedUnion("type", [
     feedEntryKeysRequestContentSchema,
   ),
   createMessageSchema(UpMessageType.GrpcFrames, grpcFramesContentSchema),
+  createMessageSchema(UpMessageType.ActionResult, actionResultContentSchema),
 ]);
 
 export const downMessageSchema = z.discriminatedUnion("type", [
@@ -650,6 +764,10 @@ export const downMessageSchema = z.discriminatedUnion("type", [
       /** The `page_cursor` of the next page. Null: the last page. */
       next_page_cursor: feedEntryKeySchema.nullable(),
     }),
+  ),
+  createMessageSchema(
+    DownMessageType.ActionRequest,
+    actionRequestContentSchema,
   ),
 ]);
 

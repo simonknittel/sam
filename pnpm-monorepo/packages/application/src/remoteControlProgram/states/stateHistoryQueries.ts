@@ -58,6 +58,14 @@ const HISTORY_TABLES: Readonly<Record<StateCapabilityId, HistoryTable>> = {
     Prisma.ModelName.RemoteControlProgramWalletBalanceHistory,
     Prisma.RemoteControlProgramWalletBalanceHistoryScalarFieldEnum,
   ),
+  [CapabilityId.Location]: toHistoryTable(
+    Prisma.ModelName.RemoteControlProgramLocationHistory,
+    Prisma.RemoteControlProgramLocationHistoryScalarFieldEnum,
+  ),
+  [CapabilityId.GameSession]: toHistoryTable(
+    Prisma.ModelName.RemoteControlProgramGameSessionHistory,
+    Prisma.RemoteControlProgramGameSessionHistoryScalarFieldEnum,
+  ),
 };
 
 const toIdentifier = (name: string) => `"${name}"`;

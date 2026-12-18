@@ -55,12 +55,12 @@ interface ConnectorPart extends Part {
 
 const RUNTIMES: readonly RuntimePart[] = [
   {
-    tab: SharingPopoverRuntimeTab.Browser,
-    description: "Läuft, solange ein Tab mit SAM geöffnet ist",
-  },
-  {
     tab: SharingPopoverRuntimeTab.DesktopCompanion,
     description: "Eine Desktop-App für Windows",
+  },
+  {
+    tab: SharingPopoverRuntimeTab.Browser,
+    description: "Läuft, solange ein Tab mit SAM geöffnet ist",
   },
 ];
 
@@ -69,17 +69,17 @@ const CONNECTORS: readonly ConnectorPart[] = [
     name: "Game Logs",
     description: "Liest die Log-Dateien von Star Citizen",
     support: {
-      [SharingPopoverRuntimeTab.Browser]: ConnectorSupport.Available,
       [SharingPopoverRuntimeTab.DesktopCompanion]: ConnectorSupport.Beta,
+      [SharingPopoverRuntimeTab.Browser]: ConnectorSupport.Available,
     },
   },
   {
-    name: "gRPC",
+    name: "Game Telemetry",
     description:
-      "Liest Live-Daten wie Gesundheit direkt aus dem laufenden Spiel",
+      "Liest Live-Daten wie Gesundheit und Standort direkt aus dem laufenden Spiel",
     support: {
-      [SharingPopoverRuntimeTab.Browser]: ConnectorSupport.NotPossible,
       [SharingPopoverRuntimeTab.DesktopCompanion]: ConnectorSupport.Beta,
+      [SharingPopoverRuntimeTab.Browser]: ConnectorSupport.NotPossible,
     },
   },
 ];
@@ -101,6 +101,12 @@ const CONSUMERS: readonly ConsumerPart[] = [
     name: "Event-Aufstellung",
     description: "zeigt den Live-Status der Teilnehmer",
     href: "/app/events",
+    isBeta: true,
+  },
+  {
+    name: "Game Telemetry Inspector",
+    description: "zeigt alle Daten der Game Telemetry und löst Aktionen aus",
+    href: "/app/game-telemetry-inspector",
     isBeta: true,
   },
 ];
@@ -163,7 +169,8 @@ export const StartSection = ({ onOpenLocation }: Props) => {
             oder alle, die das Remote Control Program nutzen. Unter{" "}
             {renderTabLink({ tab: SharingPopoverTab.Grants })} kannst du sie
             erstellen und jederzeit widerrufen. {GRANT_KINDS_TEXT} Eine
-            Live-Freigabe kannst du auch zeitlich begrenzen.
+            Live-Freigabe und eine Aktionsfreigabe kannst du auch zeitlich
+            begrenzen.
           </p>
         </SharingPopoverTopic>
 

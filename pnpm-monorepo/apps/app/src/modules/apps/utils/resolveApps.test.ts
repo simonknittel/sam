@@ -107,6 +107,7 @@ describe("the rules of the manifest", () => {
       AppId.AuecWallet,
       AppId.Career,
       AppId.Fleet,
+      AppId.GameTelemetryInspector,
       AppId.Iam,
       AppId.PenaltyPoints,
       AppId.SystemLog,
@@ -236,7 +237,7 @@ describe("no lockout", () => {
     expect(await isAllowedByRule(access, createTestActor([]))).toBe(false);
   });
 
-  test("the aUEC Wallet and the Log Analyzer open with the Remote Control Program", async () => {
+  test("the aUEC Wallet, the Game Telemetry Inspector and the Log Analyzer open with the Remote Control Program", async () => {
     const remoteControlProgramUse = "remoteControlProgram;use";
 
     expect(
@@ -245,6 +246,18 @@ describe("no lockout", () => {
         createTestActor([remoteControlProgramUse]),
       ),
     ).toBe(true);
+    expect(
+      await isAllowedByRule(
+        INTEGRATED_APPS[AppId.GameTelemetryInspector].access,
+        createTestActor([remoteControlProgramUse]),
+      ),
+    ).toBe(true);
+    expect(
+      await isAllowedByRule(
+        INTEGRATED_APPS[AppId.GameTelemetryInspector].access,
+        createTestActor([]),
+      ),
+    ).toBe(false);
     expect(
       await isAllowedByRule(
         INTEGRATED_APPS[AppId.LogAnalyzer].access,

@@ -26,7 +26,7 @@ const parseValidity = (formData: FormData) =>
         preset: formData.get(ShareGrantFormField.Validity),
       };
 
-/** The use case reads only the grantee field of the kind */
+/** The use case reads only the grantee field of the kind, and only the fields of the operation */
 const parseShareGrantFormData = (formData: FormData) => {
   const operation = formData.get(ShareGrantFormField.Operation);
 
@@ -38,9 +38,12 @@ const parseShareGrantFormData = (formData: FormData) => {
       event_id: formData.get(ShareGrantFormField.EventId) ?? undefined,
     },
     capability_ids: formData.getAll(ShareGrantFormField.CapabilityIds),
+    // Only a grant for actions reads them
+    action_names: formData.getAll(ShareGrantFormField.ActionNames),
     operation,
     // A history grant has no validity
-    ...(operation === GrantOperation.Read && {
+    ...((operation === GrantOperation.Read ||
+      operation === GrantOperation.Request) && {
       validity: parseValidity(formData),
     }),
   };

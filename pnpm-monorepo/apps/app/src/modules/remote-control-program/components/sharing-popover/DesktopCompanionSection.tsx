@@ -64,11 +64,11 @@ export const DesktopCompanionSection = ({
 
       {canDownload === false && (
         <p className="text-sm text-neutral-400">
-          Geplant ist die Entwicklung einer Desktop-App, die direkt auf deinem
+          Es befindet sich eine Desktop-App in der Beta, die direkt auf deinem
           Rechner läuft anstatt im Browser. Dies ist technisch notwendig, um die
-          neue Schnittstelle vom Star-Citizen-Game-Client mit dem SAM verbinden
-          zu können. Zudem wird hierüber nun ermöglicht, die Game Logs für jene
-          auszuwerten, die die Funktion im SAM bisher nicht nutzen konnten.
+          Game Telemetry von Star Citizen mit dem SAM verbinden zu können. Zudem
+          wird hierüber nun ermöglicht, die Game Logs für jene auszuwerten, die
+          die Funktion im SAM bisher nicht nutzen konnten.
         </p>
       )}
 
@@ -93,8 +93,8 @@ const Download = () => (
   <>
     <p className="text-sm text-neutral-400">
       Der Desktop Companion läuft direkt auf deinem Rechner statt im Browser. Er
-      liest nicht nur deine Game Logs, sondern auch Live-Daten aus dem laufenden
-      Spiel.
+      liest nicht nur deine Game Logs, sondern über die Game Telemetry auch
+      Live-Daten aus dem laufenden Spiel.
     </p>
 
     <div className="flex flex-wrap items-center gap-2">
@@ -121,8 +121,7 @@ const OpenDesktopCompanionLink = () => (
       Desktop Companion öffnen
     </Button2>
     <p className="text-xs text-neutral-500">
-      Öffnet den SAM Desktop Companion auf diesem Rechner. Dein Browser fragt
-      beim ersten Mal, ob er es öffnen darf.
+      Öffnet den SAM Desktop Companion auf diesem Rechner.
     </p>
   </div>
 );

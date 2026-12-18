@@ -5,7 +5,12 @@ import {
   type ShareGrantGranteeRole,
 } from "@sam-monorepo/database/browser";
 import { getEventEndTime } from "../events/eventEndTime.js";
-import type { CapabilityId } from "./catalog.js";
+import type { ActionCapabilityId, CapabilityId } from "./catalog.js";
+import {
+  GAME_ACTION_NAMES,
+  toKnownGameActionNames,
+  type GameActionName,
+} from "./gameActions.js";
 
 /**
  * The rules of the remote access layer (see "Access layers" of
@@ -38,14 +43,21 @@ export const MAXIMUM_WATCHED_OWNERS = 100;
 
 /**
  * The operation of a grant tells its kind. A grant has exactly one operation
- * (a CHECK constraint of the database). The actions (issue #2292) add the
- * operation "request".
+ * (a CHECK constraint of the database). `read` and `read_history` are only
+ * for the states and the feeds, `request` only for the actions (see
+ * `READABLE_CAPABILITY_IDS` and `ACTION_CAPABILITY_IDS` of the catalog).
  */
 export enum GrantOperation {
   /** A live grant: the data of its validity period inside the live window */
   Read = "read",
   /** A history grant: all data before the live window. It has no end. */
   ReadHistory = "read_history",
+  /**
+   * A grant for actions: the grantee can request the actions that it names
+   * (`actionNames`, decision 67) in its validity period. It has the fields of
+   * a live grant.
+   */
+  Request = "request",
 }
 
 /**
@@ -64,7 +76,7 @@ export const getLiveWindowStart = (now: Date) =>
 
 /**
  * The columns of a grant that the rule reads. An unknown value of
- * `capabilityIds` or `operations` gives no access.
+ * `capabilityIds`, `operations` or `actionNames` gives no access.
  */
 export type ShareGrantSource = Readonly<
   Pick<
@@ -76,6 +88,7 @@ export type ShareGrantSource = Readonly<
     | "granteeEventId"
     | "capabilityIds"
     | "operations"
+    | "actionNames"
     | "startsAt"
     | "endsAt"
     | "revokedAt"
@@ -292,6 +305,93 @@ export const getEffectiveReadAccess = ({
 
   return { isGranted: true, liveTimeRange, hasHistory };
 };
+
+export type EffectiveRequestAccess =
+  | {
+      readonly isGranted: true;
+      /**
+       * The game actions that the viewer can request, in the order of
+       * `GAME_ACTIONS`, at least one: all for the owner, else the actions of
+       * the valid grants for actions together (decision 67).
+       * `game_actions` is the only action capability, thus these are its
+       * actions.
+       */
+      readonly actionNames: readonly GameActionName[];
+    }
+  | { readonly isGranted: false; readonly refusal: ReadAccessRefusal };
+
+export interface RequestAccessInput {
+  /** The Unleash flag of the organization (`DisableRemoteControlProgram`) */
+  readonly isProgramTurnedOff: boolean;
+  readonly viewer: RemoteControlProgramViewer;
+  readonly ownerCitizenId: string;
+  readonly capabilityId: ActionCapabilityId;
+  /** The grants of the owner. The rule ignores the grants of other owners. */
+  readonly grants: readonly ShareGrantSource[];
+  /** The time of the request */
+  readonly now: Date;
+}
+
+/**
+ * Whether a viewer can request an action of one capability of an owner now
+ * (see "Effective access" of
+ * `docs/architecture/remote-control-program/README.md`). The refusals are the
+ * refusals of a read. The local access layer of the runtime decides later,
+ * on the machine of the owner. Admin mode replaces
+ * `remoteControlProgram;use`, but never a grant (decision 4).
+ *
+ * The owner requests all own actions without a grant. A different viewer
+ * needs a valid grant with the operation `request` on the capability whose
+ * validity period contains the time of the request, and can request only
+ * the actions that the valid grants name (decision 67). A grant with `read`
+ * or `read_history` gives no actions. Check each action with
+ * `canRequestGameAction()`.
+ */
+export const getEffectiveRequestAccess = ({
+  isProgramTurnedOff,
+  viewer,
+  ownerCitizenId,
+  capabilityId,
+  grants,
+  now,
+}: RequestAccessInput): EffectiveRequestAccess => {
+  if (isProgramTurnedOff)
+    return { isGranted: false, refusal: ReadAccessRefusal.ProgramTurnedOff };
+  if (!viewer.hasRemoteControlProgramUse)
+    return {
+      isGranted: false,
+      refusal: ReadAccessRefusal.RemoteControlProgramPermissionMissing,
+    };
+
+  if (viewer.citizenId === ownerCitizenId)
+    return { isGranted: true, actionNames: GAME_ACTION_NAMES };
+
+  const validGrants = grants.filter(
+    (grant) =>
+      grant.ownerId === ownerCitizenId &&
+      grant.capabilityIds.includes(capabilityId) &&
+      grant.operations.includes(GrantOperation.Request) &&
+      isValidAt(grant, now) &&
+      isGrantee(grant, viewer),
+  );
+  // A grant without a known action gives nothing
+  const actionNames = toKnownGameActionNames(
+    validGrants.flatMap((grant) => grant.actionNames),
+  );
+  if (actionNames.length <= 0)
+    return { isGranted: false, refusal: ReadAccessRefusal.NoValidGrant };
+
+  return { isGranted: true, actionNames };
+};
+
+/**
+ * Whether the access of `getEffectiveRequestAccess()` gives the request of
+ * the game action
+ */
+export const canRequestGameAction = (
+  access: EffectiveRequestAccess,
+  actionName: GameActionName,
+) => access.isGranted && access.actionNames.includes(actionName);
 
 /**
  * The data that the grants give at the time: one or two ranges, sorted and

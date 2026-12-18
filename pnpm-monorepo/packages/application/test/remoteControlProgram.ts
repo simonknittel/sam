@@ -4,8 +4,14 @@ import {
   CONNECTOR_CATALOG,
   ConnectorId,
   createLogEntryHash,
+  GAME_ACTION_NAMES,
+  GameDoors,
+  GameLandingGear,
   GameLocomotion,
-  GameMasterModeLamp,
+  GameMasterMode,
+  GameOperatorMode,
+  GameQuantumTravelState,
+  GameSessionState,
   GranteeKind,
   GrantOperation,
   IP_ADDRESS_MARKER,
@@ -13,11 +19,16 @@ import {
   LogAnalyzerEntryType,
   WALLET_BALANCE_CAPABILITY,
   type AnnounceContent,
+  type GameActionName,
+  type GameSessionValue,
   type GrpcFramesContent,
+  type LocationValue,
   type PlayerStatusValue,
   type PlayerVitals,
+  type TrackedContract,
   type VehicleStatus,
   type WalletBalanceValue,
+  type WeaponsStatus,
 } from "@sam-monorepo/domain";
 import { readFileSync } from "node:fs";
 import { createTestActor, TEST_NOW } from "./applicationContext.js";
@@ -119,7 +130,8 @@ export const EVERYONE_GRANTEE: ShareGrantRowGrantee = {
 
 /**
  * A live grant on the capabilities (by default `log_entries`), without the
- * use case. A history grant has the operation `read_history` and no end.
+ * use case. A history grant has the operation `read_history` and no end. A
+ * grant for actions (the operation `request`) gives by default all actions.
  */
 export const createShareGrantRow = (
   ownerId: string,
@@ -127,6 +139,9 @@ export const createShareGrantRow = (
   validity: ShareGrantRowValidity = { startsAt: ONE_HOUR_AGO },
   capabilityIds: readonly CapabilityId[] = [CapabilityId.LogEntries],
   operation: GrantOperation = GrantOperation.Read,
+  actionNames: readonly GameActionName[] = operation === GrantOperation.Request
+    ? GAME_ACTION_NAMES
+    : [],
 ) => {
   const granteeRoleIds =
     grantee.granteeKind === GranteeKind.role ? grantee.granteeRoleIds : [];
@@ -146,6 +161,7 @@ export const createShareGrantRow = (
           : null,
       capabilityIds: [...capabilityIds],
       operations: [operation],
+      actionNames: [...actionNames],
       ...validity,
     },
   });
@@ -221,6 +237,7 @@ export const LOG_FILE_ANNOUNCEMENT: AnnounceContent = {
       },
     ],
     connector_rules: [],
+    action_rules: [],
   },
 };
 
@@ -241,10 +258,26 @@ export const GRPC_ANNOUNCEMENT: AnnounceContent = {
   local_access_layer: {
     capability_rules: [],
     connector_rules: [{ connector_id: ConnectorId.Grpc, is_on: true }],
+    action_rules: [],
   },
 };
 
-/** The values of the recordings of LIVE 4.10.3: the pilot seat of a powered ship */
+/**
+ * The `announce` of a desktop companion of protocol 6 with the gRPC
+ * connector, and the switches of the frames and of the actions on
+ */
+export const GRPC_ACTIONS_ANNOUNCEMENT: AnnounceContent = {
+  ...GRPC_ANNOUNCEMENT,
+  local_access_layer: {
+    ...GRPC_ANNOUNCEMENT.local_access_layer,
+    action_rules: [{ capability_id: CapabilityId.GameActions, is_on: true }],
+  },
+};
+
+/**
+ * The values of the PTU 5.0: the pilot seat of a powered ship. The values
+ * are made up, like the shared test data of the gRPC frames.
+ */
 export const PLAYER_VITALS: PlayerVitals = {
   health: { current: 99.85, maximum: 100 },
   oxygen: { current: 1, maximum: 1 },
@@ -256,15 +289,21 @@ export const PLAYER_VITALS: PlayerVitals = {
   pressure: 1,
   locomotion: GameLocomotion.Seated,
   crew_role: 1,
-  seat_name: "AEGS_Tiburon_SeatDashboard_Pilot_942389233278",
+  seat_name: "RSI_Apollo_SCItem_SeatDashboard_Pilot_100000000002",
   outside_temperature: 21,
   has_breathable_air: true,
+  player_name: "TestPilot",
+  operator_mode: GameOperatorMode.Quantum,
 };
 
-/** The pilot seat in space with the shields off: no altitude above the ground */
+/**
+ * The pilot seat during a quantum jump in space with the shields off: no
+ * altitude above the ground
+ */
 export const FLYING_VEHICLE: VehicleStatus = {
-  name: "AEGS_Tiburon_942389233209",
-  class_name: "AEGS_Tiburon",
+  name: "RSI Apollo Medivac",
+  class_name: "RSI_Apollo_Medivac",
+  manufacturer: "Roberts Space Industries",
   speed: 975,
   hydrogen_fuel: 0.94,
   boost_capacity: 0.5,
@@ -273,14 +312,37 @@ export const FLYING_VEHICLE: VehicleStatus = {
   countermeasures: { decoys: 38, noise: 18 },
   power: { main: true, thrusters: true, weapons: true, shields: false },
   has_lights_on: false,
-  is_decoupled: true,
-  master_mode_lamp: GameMasterModeLamp.Nav,
+  is_landed: false,
+  landing_gear: GameLandingGear.Up,
+  doors: GameDoors.Closed,
+  master_mode: GameMasterMode.Nav,
+  shields: { total: 0, faces: [0] },
+  hull_health: 1,
+  flight_settings: {
+    is_coupled: false,
+    has_gravity_compensation: true,
+    has_g_safe: false,
+    has_sticky_throttle: false,
+    has_speed_limiter: true,
+    has_advanced_hud: false,
+    has_wind_compensation: true,
+    has_light_amplification: false,
+  },
+  quantum_travel: {
+    state: GameQuantumTravelState.Traveling,
+    spool: 1,
+    calibration: 1,
+    destination: { id: "RestStop_Nyx_Example_001", name: "Example Rest Stop" },
+    time_to_arrival_seconds: 287.5,
+    distance_meters: 62_000_123_456.25,
+  },
 };
 
 /** A turret seat in the hangar: the seat does not control the countermeasures */
 export const TURRET_VEHICLE: VehicleStatus = {
-  name: "AEGS_Tiburon_942389233209",
-  class_name: "AEGS_Tiburon",
+  name: "RSI Apollo Medivac",
+  class_name: "RSI_Apollo_Medivac",
+  manufacturer: null,
   speed: 0,
   hydrogen_fuel: 0,
   boost_capacity: 1,
@@ -289,14 +351,69 @@ export const TURRET_VEHICLE: VehicleStatus = {
   countermeasures: null,
   power: { main: true, thrusters: false, weapons: true, shields: true },
   has_lights_on: true,
-  is_decoupled: false,
-  master_mode_lamp: GameMasterModeLamp.Scm,
+  is_landed: true,
+  landing_gear: GameLandingGear.Down,
+  doors: GameDoors.Open,
+  master_mode: GameMasterMode.Scm,
+  shields: { total: 1, faces: [1, 0.5] },
+  hull_health: 0.875,
+  flight_settings: {
+    is_coupled: true,
+    has_gravity_compensation: true,
+    has_g_safe: true,
+    has_sticky_throttle: false,
+    has_speed_limiter: true,
+    has_advanced_hud: true,
+    has_wind_compensation: true,
+    has_light_amplification: false,
+  },
+  quantum_travel: {
+    state: GameQuantumTravelState.Idle,
+    spool: 0,
+    calibration: 0,
+    destination: null,
+    time_to_arrival_seconds: null,
+    distance_meters: null,
+  },
 };
 
-/** The pilot of a ship in space */
+export const WEAPONS_STATUS: WeaponsStatus = {
+  settings: {
+    is_gimbal_locked: true,
+    has_staggered_fire: false,
+    has_pip_lag: false,
+    has_pip_single: false,
+    has_pip_fade: false,
+    has_precision_lines: false,
+    has_ui_scale: false,
+  },
+  weapons: [
+    {
+      name: "KLWE_LaserRepeater_S4_100000000013",
+      is_powered: true,
+      is_ready: true,
+    },
+    {
+      name: "KLWE_LaserRepeater_S4_100000000014",
+      is_powered: true,
+      is_ready: false,
+    },
+  ],
+};
+
+export const TRACKED_CONTRACT: TrackedContract = {
+  id: "6f1c2b8e-3d4a-4e5f-9a0b-1c2d3e4f5a6b",
+  title: "Example Delivery Contract",
+  giver: "Example Shipping Company",
+  objective: "Go to Example Station",
+};
+
+/** The pilot of a ship in space with a tracked contract */
 export const PLAYER_STATUS_VALUE: PlayerStatusValue = {
   vitals: PLAYER_VITALS,
   vehicle: FLYING_VEHICLE,
+  weapons: WEAPONS_STATUS,
+  tracked_contract: TRACKED_CONTRACT,
 };
 
 /** Above the limit of a 32-bit integer */
@@ -304,15 +421,49 @@ export const WALLET_BALANCE_VALUE: WalletBalanceValue = {
   balance: 3_000_000_000,
 };
 
+export const LOCATION_VALUE: LocationValue = {
+  locations: [
+    { id: "NyxSolarSystem", name: "Nyx System" },
+    { id: "NyxStar", name: "Nyx" },
+    { id: "Nyx_Levski", name: "Levski" },
+  ],
+  jurisdiction: { id: "PeoplesAlliance", name: "People's Alliance" },
+  is_armistice_zone: true,
+};
+
+/** With the debug info. The universe time is above the 32-bit limit. */
+export const GAME_SESSION_VALUE: GameSessionValue = {
+  state: GameSessionState.Universe,
+  game_mode: "SC_Default",
+  debug: {
+    frames_per_second: 50.25,
+    frame_time_milliseconds: 19.9,
+    video_memory_used: 10_000,
+    video_memory_budget: 24_000,
+    ping_milliseconds: 98.5,
+    server_frames_per_second: 12.5,
+    universe_time: 32_000_000_000_000,
+    shard: "ptu_use1b_10000000_001",
+  },
+};
+
+/** The values of the states of a frame of the shared test data */
+export interface GrpcFrameExpectedValues {
+  readonly player_status?: PlayerStatusValue;
+  readonly wallet_balance?: WalletBalanceValue;
+  readonly location?: LocationValue;
+  readonly game_session?: GameSessionValue;
+}
+
 /**
- * The shared test data of the gRPC frames
- * (`remote-control-program-fixtures/grpc-frames/cases.json`): frames of
- * LIVE 4.10.3 with the values that the mapping derives from them
+ * The shared test data of the gRPC frames of 5.0
+ * (`remote-control-program-fixtures/grpc-frames/cases-5.0.json`): synthetic
+ * frames with the values that mapping version 2 derives from them
  */
 export const GRPC_FRAME_FIXTURES = JSON.parse(
   readFileSync(
     new URL(
-      "../../../../remote-control-program-fixtures/grpc-frames/cases.json",
+      "../../../../remote-control-program-fixtures/grpc-frames/cases-5.0.json",
       import.meta.url,
     ),
     { encoding: "utf8" },
@@ -324,12 +475,16 @@ export const GRPC_FRAME_FIXTURES = JSON.parse(
     readonly description: string;
     /** In Base64 */
     readonly frame: string;
-    readonly expected: {
-      readonly player_status: PlayerStatusValue;
-      readonly wallet_balance: WalletBalanceValue;
-    };
+    readonly expected: GrpcFrameExpectedValues;
   }[];
 };
+
+/**
+ * The game version of the frames of LIVE 4.10.3
+ * (`remote-control-program-fixtures/grpc-frames/cases.json`). Mapping
+ * version 1 of these frames is retired: no mapping applies.
+ */
+export const LIVE_4_10_3_GAME_VERSION = "4.10.201.48085";
 
 /** The case of the shared test data with the description */
 export const findGrpcFrameFixture = (description: string) => {
@@ -341,15 +496,36 @@ export const findGrpcFrameFixture = (description: string) => {
   return fixture;
 };
 
-/** The frames of the recordings that the tests use */
-export const ON_FOOT_FRAME = findGrpcFrameFixture(
-  "On foot in the hangar, without a vehicle",
-);
+/** The values of the states of a frame in the order of the catalog */
+export const toExpectedStateValues = ({
+  expected,
+}: {
+  readonly expected: GrpcFrameExpectedValues;
+}) =>
+  Object.entries(expected).map(([capabilityId, value]) => ({
+    capability_id: capabilityId as CapabilityId,
+    value,
+  }));
+
+/** The frames of the shared test data that the tests use */
 export const PILOT_FRAME = findGrpcFrameFixture(
-  "Seated as the pilot of a powered Aegis Tiburon, landed in the hangar",
+  "Seated as the pilot of a powered RSI Apollo Medivac, landed in a hangar of Levski in SCM, guns mode, with the debug info",
 );
-export const GRENADE_FRAME = findGrpcFrameFixture(
-  "After a grenade: the lowest health",
+/** The one frame with the details of the tracked contract */
+export const ON_FOOT_FRAME = findGrpcFrameFixture(
+  "On foot in Levski without the debug info, in the one frame with the details of the contract that the player tracked",
+);
+/** A tracked contract without its details */
+export const QUANTUM_FRAME = findGrpcFrameFixture(
+  "Seated in NAV mode during a quantum jump in space, with a tracked contract without its details",
+);
+/** No tracked contract, and different values than `PILOT_FRAME` */
+export const CHANGED_SETTINGS_FRAME = findGrpcFrameFixture(
+  "Pilot seat with changed settings: lights on, decoupled, sticky throttle, light amplification, the landing gear moving, several shield faces, and all weapon settings on in the scanning mode",
+);
+/** Only the game session */
+export const MAIN_MENU_FRAME = findGrpcFrameFixture(
+  "The main menu: only the game session",
 );
 
 /** Bytes that do not decode as a protobuf message: a field number 0 */
@@ -363,7 +539,7 @@ interface GrpcFrame {
   readonly observedAt: Date;
 }
 
-/** A frame batch of the gRPC connector of LIVE 4.10.3 */
+/** A frame batch of the gRPC connector of 5.0 */
 export const createGrpcFramesContent = (
   frames: readonly GrpcFrame[],
   gameVersion: string | null = GRPC_FRAME_FIXTURES.game_version,
@@ -385,6 +561,12 @@ export const countStateHistoryRows = async (ownerId: string) => ({
     where: { ownerId },
   }),
   walletBalance: await prisma.remoteControlProgramWalletBalanceHistory.count({
+    where: { ownerId },
+  }),
+  location: await prisma.remoteControlProgramLocationHistory.count({
+    where: { ownerId },
+  }),
+  gameSession: await prisma.remoteControlProgramGameSessionHistory.count({
     where: { ownerId },
   }),
 });

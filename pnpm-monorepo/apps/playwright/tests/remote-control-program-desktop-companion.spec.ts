@@ -155,7 +155,7 @@ const DOWNLOAD_URL =
   "https://github.com/simonknittel/sam-desktop-companion/releases/latest/download/sam-desktop-companion.exe";
 
 /** The text of the sub-tab without the flag of the soft launch */
-const PLANNED_TEXT = /Geplant ist die Entwicklung/;
+const WITHOUT_FLAG_TEXT = /Es befindet sich eine Desktop-App in der Beta/;
 
 /** The list of the sign-ins in the sub-tab of the desktop companion */
 const signInItems = (section: Locator) =>
@@ -344,7 +344,7 @@ test.describe("the sub-tab of the desktop companion", () => {
       page,
       SharingPopoverSection.DesktopCompanion,
     );
-    await expect(section.getByText(PLANNED_TEXT)).toBeVisible();
+    await expect(section.getByText(WITHOUT_FLAG_TEXT)).toBeVisible();
     await expect(
       sharingPopoverTab(page, SharingPopoverSection.DesktopCompanion),
     ).toBeFocused();
@@ -412,7 +412,9 @@ test.describe("the sub-tab of the desktop companion", () => {
     );
     await page.goto("/app/dashboard");
     const section = await showDesktopCompanionSection(page);
-    await expectFlagPropagation(section.getByText(PLANNED_TEXT)).toBeVisible();
+    await expectFlagPropagation(
+      section.getByText(WITHOUT_FLAG_TEXT),
+    ).toBeVisible();
     await expect(downloadLink(section)).toHaveCount(0);
     await expect(section.getByText("Aktuell in Beta")).toHaveCount(0);
 
@@ -425,7 +427,7 @@ test.describe("the sub-tab of the desktop companion", () => {
       "href",
       DOWNLOAD_URL,
     );
-    await expect(section.getByText(PLANNED_TEXT)).toHaveCount(0);
+    await expect(section.getByText(WITHOUT_FLAG_TEXT)).toHaveCount(0);
     await expect(
       section.getByText("Aktuell in Beta", { exact: true }),
     ).toBeVisible();

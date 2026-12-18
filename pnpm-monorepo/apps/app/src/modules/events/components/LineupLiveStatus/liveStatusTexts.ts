@@ -1,5 +1,5 @@
 import { CurrentStateStatus } from "@/modules/remote-control-program/consumer/currentStates";
-import { GameLocomotion, GameMasterModeLamp } from "@sam-monorepo/domain";
+import { GameLocomotion, GameMasterMode } from "@sam-monorepo/domain";
 import type { IconType } from "react-icons";
 import {
   FaArrowsUpDownLeftRight,
@@ -29,10 +29,10 @@ import {
   FaWaveSquare,
   FaWeightHanging,
   FaWind,
+  FaWrench,
 } from "react-icons/fa6";
 import {
   LiveStatusSeverity,
-  type ShipSeverity,
   type StatusWithoutValue,
 } from "../../utils/lineupLiveStatus";
 
@@ -56,7 +56,7 @@ export enum LiveStatusField {
   Seat = "seat",
   OutsideTemperature = "outside_temperature",
   BreathableAir = "breathable_air",
-  VehicleClass = "vehicle_class",
+  VehicleName = "vehicle_name",
   Speed = "speed",
   HydrogenFuel = "hydrogen_fuel",
   Boost = "boost",
@@ -68,6 +68,7 @@ export enum LiveStatusField {
   ThrusterPower = "thruster_power",
   WeaponPower = "weapon_power",
   ShieldPower = "shield_power",
+  HullHealth = "hull_health",
   Lights = "lights",
   Decoupled = "decoupled",
   MasterMode = "master_mode",
@@ -103,7 +104,7 @@ export const LIVE_STATUS_FIELD_LABELS: Readonly<
     icon: FaCloudSun,
   },
   [LiveStatusField.BreathableAir]: { label: "Atembare Luft", icon: FaLungs },
-  [LiveStatusField.VehicleClass]: { label: "Modell", icon: LINEUP_SHIP_ICON },
+  [LiveStatusField.VehicleName]: { label: "Modell", icon: LINEUP_SHIP_ICON },
   [LiveStatusField.Speed]: { label: "Geschwindigkeit", icon: FaGaugeHigh },
   [LiveStatusField.HydrogenFuel]: { label: "Hydrogen", icon: FaGasPump },
   [LiveStatusField.Boost]: { label: "Boost", icon: FaBolt },
@@ -121,6 +122,7 @@ export const LIVE_STATUS_FIELD_LABELS: Readonly<
   },
   [LiveStatusField.WeaponPower]: { label: "Waffen", icon: FaCrosshairs },
   [LiveStatusField.ShieldPower]: { label: "Schilde", icon: FaShieldHalved },
+  [LiveStatusField.HullHealth]: { label: "Hull", icon: FaWrench },
   [LiveStatusField.Lights]: { label: "Beleuchtung", icon: FaLightbulb },
   [LiveStatusField.Decoupled]: { label: "Decoupled", icon: FaLinkSlash },
   [LiveStatusField.MasterMode]: { label: "Mode", icon: FaSliders },
@@ -177,20 +179,26 @@ export const NO_VEHICLE_TEXT = `${NO_DATA_TEXT}, oder in keinem Sitz`;
 
 export const STALE_SHIP_TEXT = "Schiff veraltet";
 
-/** The texts for screen readers of the color of the ship icon */
-export const SHIP_SEVERITY_TEXTS: Readonly<Record<ShipSeverity, string>> = {
-  [LiveStatusSeverity.None]: "Countermeasures vorhanden",
-  [LiveStatusSeverity.Low]: "Countermeasures leer",
-};
+/**
+ * The texts for screen readers of the color of the ship icon: the hull, the
+ * shields and the countermeasures
+ */
+export const SHIP_SEVERITY_TEXTS: Readonly<Record<LiveStatusSeverity, string>> =
+  {
+    [LiveStatusSeverity.None]: "Schiff in Ordnung",
+    [LiveStatusSeverity.Low]: "Schiff auffällig",
+    [LiveStatusSeverity.Medium]: "Schiff kritisch",
+    [LiveStatusSeverity.High]: "Schiff sehr kritisch",
+  };
 
 /** The values of the game that the recordings show. Each other value shows as a number. */
 const MASTER_MODE_TEXTS: ReadonlyMap<number, string> = new Map([
-  [GameMasterModeLamp.Scm, "SCM"],
-  [GameMasterModeLamp.Nav, "NAV"],
+  [GameMasterMode.Scm, "SCM"],
+  [GameMasterMode.Nav, "NAV"],
 ]);
 
-export const formatMasterMode = (masterModeLamp: number) =>
-  MASTER_MODE_TEXTS.get(masterModeLamp) ?? `Unbekannt (${masterModeLamp})`;
+export const formatMasterMode = (masterMode: number) =>
+  MASTER_MODE_TEXTS.get(masterMode) ?? `Unbekannt (${masterMode})`;
 
 /**
  * The values of the game that the recordings show. The schema accepts each
