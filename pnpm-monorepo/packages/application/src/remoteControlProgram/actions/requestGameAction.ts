@@ -15,7 +15,7 @@ import {
 import * as z from "zod";
 import type { Actor } from "../../actor.js";
 import type { ApplicationContext, RelayActionAnswer } from "../../context.js";
-import { NotFoundError, ValidationError } from "../../errors.js";
+import { ConflictError, NotFoundError, ValidationError } from "../../errors.js";
 import { idSchema } from "../../pagination.js";
 import { withSpan } from "../../withSpan.js";
 import { loadRequestAccessOfViewer } from "../access/loadReadAccess.js";
@@ -61,6 +61,38 @@ const REFUSAL_REASONS: Readonly<Record<ReadAccessRefusal, ActionResultReason>> =
       ActionResultReason.PermissionMissing,
     [ReadAccessRefusal.NoValidGrant]: ActionResultReason.NoValidGrant,
   };
+
+/**
+ * The limit of the rows of the action log for each requester and owner. The
+ * relay service has its own rate limit (2 each second, a burst of 5), but
+ * the app refuses some requests before the relay service, for example
+ * without a grant, and writes a row and an audit event for each. This limit
+ * keeps a requester from filling the action log and the audit log of an
+ * owner: a request over it gets an error, and no row.
+ */
+export const ACTION_LOG_RATE_LIMIT = {
+  windowMilliseconds: 10_000,
+  maximumRequests: 20,
+} as const;
+
+const isOverActionLogRateLimit = async (
+  context: ApplicationContext,
+  requesterCitizenId: string,
+  ownerCitizenId: string,
+) => {
+  const count = await context.prisma.remoteControlProgramActionRequest.count({
+    where: {
+      requesterId: requesterCitizenId,
+      ownerId: ownerCitizenId,
+      requestedAt: {
+        gt: new Date(
+          context.now().getTime() - ACTION_LOG_RATE_LIMIT.windowMilliseconds,
+        ),
+      },
+    },
+  });
+  return count >= ACTION_LOG_RATE_LIMIT.maximumRequests;
+};
 
 const toRelayAnswer = (
   result: ActionResult,
@@ -166,6 +198,8 @@ const getRelayAnswer = async (
  * holdable (`ActionRequestErrorMessage.HoldTimeNotAllowed`)
  * @throws NotFoundError when the owner does not exist or is deleted
  * (`ActionRequestErrorMessage.OwnerNotFound`)
+ * @throws ConflictError when the requester is over `ACTION_LOG_RATE_LIMIT`
+ * (`ActionRequestErrorMessage.TooManyRequests`)
  */
 export const requestGameAction = (
   context: ApplicationContext,
@@ -184,6 +218,8 @@ export const requestGameAction = (
     });
     if (!owner)
       throw new NotFoundError(ActionRequestErrorMessage.OwnerNotFound);
+    if (await isOverActionLogRateLimit(context, requester.id, owner.id))
+      throw new ConflictError(ActionRequestErrorMessage.TooManyRequests);
 
     const requestId = crypto.randomUUID();
     const requestedAt = context.now();

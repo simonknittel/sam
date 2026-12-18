@@ -34,13 +34,17 @@ import {
   TWO_HOURS_AGO,
 } from "../../../test/remoteControlProgram.js";
 import {
+  ConflictError,
   ForbiddenError,
   NotFoundError,
   ValidationError,
 } from "../../errors.js";
 import { ActionRequestErrorMessage } from "./actionRequestErrors.js";
 import { listActionRequests } from "./listActionRequests.js";
-import { requestGameAction } from "./requestGameAction.js";
+import {
+  ACTION_LOG_RATE_LIMIT,
+  requestGameAction,
+} from "./requestGameAction.js";
 
 beforeEach(async () => {
   await truncateAllTables();
@@ -502,5 +506,53 @@ test("lists all requests to the own runtimes for the owner, and only the own req
       { id: second.id, requester: null },
       { id: first.id },
     ],
+  });
+});
+
+test("refuses a request over the limit of the action log with an error and without a row", async () => {
+  const owner = await createCitizenActor("owner");
+  const withoutGrant = await createCitizenActor("withoutGrant");
+  const otherRequester = await createCitizenActor("otherRequester");
+  const { relay } = createTestRelayService();
+  const { context, auditEvents } = createTestApplicationContext({ relay });
+  const request = (
+    actor: typeof owner,
+    requestContext: typeof context = context,
+  ) =>
+    requestGameAction(requestContext, actor, {
+      owner_citizen_id: owner.citizen!.id,
+      ...LIGHTS_ON,
+    });
+
+  // The app refuses these requests itself: the relay service never sees them
+  for (let index = 0; index < ACTION_LOG_RATE_LIMIT.maximumRequests; index++)
+    await expect(request(withoutGrant)).resolves.toMatchObject({
+      result: ActionResult.Refused,
+      reason: ActionResultReason.NoValidGrant,
+    });
+  await expect(request(withoutGrant)).rejects.toEqual(
+    new ConflictError(ActionRequestErrorMessage.TooManyRequests),
+  );
+  expect(auditEvents).toHaveLength(ACTION_LOG_RATE_LIMIT.maximumRequests);
+  await expect(
+    prisma.remoteControlProgramActionRequest.count({
+      where: { requesterId: withoutGrant.citizen!.id },
+    }),
+  ).resolves.toBe(ACTION_LOG_RATE_LIMIT.maximumRequests);
+
+  // The limit is for each requester and owner
+  await expect(request(otherRequester)).resolves.toMatchObject({
+    result: ActionResult.Refused,
+  });
+
+  // After the window
+  const { context: laterContext } = createTestApplicationContext({
+    relay,
+    now: new Date(
+      TEST_NOW.getTime() + ACTION_LOG_RATE_LIMIT.windowMilliseconds + 1,
+    ),
+  });
+  await expect(request(withoutGrant, laterContext)).resolves.toMatchObject({
+    result: ActionResult.Refused,
   });
 });

@@ -1,5 +1,6 @@
 import { getApplicationContext, toActor } from "@/modules/application";
 import {
+  ConflictError,
   NotFoundError,
   requestGameActionInputSchema,
   requestGameAction as requestGameActionUseCase,
@@ -30,6 +31,12 @@ export const requestGameAction = protectedProcedure
         throw new TRPCError({
           code: "NOT_FOUND",
           message: "Diesen Citizen gibt es nicht.",
+        });
+
+      if (error instanceof ConflictError)
+        throw new TRPCError({
+          code: "TOO_MANY_REQUESTS",
+          message: "Zu viele Aktionen in kurzer Zeit. Warte einen Moment.",
         });
 
       if (error instanceof ValidationError)

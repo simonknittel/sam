@@ -9,4 +9,9 @@ export enum ActionRequestErrorMessage {
   OwnerNotFound = "The owner of the action request does not exist",
   /** A `ValidationError`: a hold time for an action that is not holdable */
   HoldTimeNotAllowed = "The action does not accept a hold time",
+  /**
+   * A `ConflictError`: the requester sent too many requests to the owner in
+   * the window of `ACTION_LOG_RATE_LIMIT`
+   */
+  TooManyRequests = "Too many action requests to this owner",
 }
