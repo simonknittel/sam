@@ -5,6 +5,7 @@ import {
   ActionResultReason,
   ACTIVE_CITIZEN_WHERE,
   AuditEventType,
+  canRequestGameAction,
   CapabilityId,
   GAME_ACTIONS_CAPABILITY,
   gameActionNameSchema,
@@ -33,7 +34,7 @@ export const requestGameActionInputSchema = z.object({
     "The citizen whose game applies the action: the own citizen, or a citizen whose grant for actions names the requester",
   ),
   action_name: gameActionNameSchema.describe(
-    "One action of the Game Telemetry of the game, for example v_lights_on",
+    "One action of the Game Telemetry of the game, for example v_lights_on. A citizen with a grant for actions can request only the actions that the grant names.",
   ),
   hold_milliseconds: actionRequestContentSchema.shape.hold_milliseconds
     .default(null)
@@ -141,6 +142,9 @@ const getRelayAnswer = async (
   });
   if (!access.isGranted)
     return toRelayAnswer(ActionResult.Refused, REFUSAL_REASONS[access.refusal]);
+  // The grants for actions of the owner name the actions (decision 67)
+  if (!canRequestGameAction(access, input.action_name))
+    return toRelayAnswer(ActionResult.Refused, ActionResultReason.NoValidGrant);
 
   // For example a preview deployment
   const { relay } = context;
@@ -180,11 +184,13 @@ const getRelayAnswer = async (
  * Requests one game action of the Game Telemetry of the owner (see "Action
  * lifecycle" of `docs/architecture/remote-control-program/README.md`). The
  * actor is the requester: the owner, or a citizen with a valid grant of the
- * owner with the operation `request` on `game_actions`. Admin mode replaces
- * `remoteControlProgram;use`, but never a grant (decision 4).
+ * owner with the operation `request` on `game_actions` that names the action
+ * (decision 67). Admin mode replaces `remoteControlProgram;use`, but never a
+ * grant (decision 4).
  *
  * The checks give a result instead of an error: the Unleash flag, the
- * permission and the grant give `refused`, no relay service or no runtime of
+ * permission and the grant (also a grant without the action) give
+ * `refused`, no relay service or no runtime of
  * the owner with protocol 6 and the action rule on gives `unavailable`. Else
  * the relay service applies its rate limit for each requester and owner,
  * sends the request to one runtime of the owner and waits for the result (a

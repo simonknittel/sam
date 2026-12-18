@@ -71,9 +71,8 @@ export const GameTelemetryInspectorGuide = ({ className }: Props) => {
           <p>
             Andere sehen deine Daten nur mit einer{" "}
             <UiLabel>Live-Freigabe</UiLabel>. Aktionen in deinem Spiel lösen sie
-            nur mit einer <UiLabel>Aktionsfreigabe</UiLabel> aus. Damit können
-            sie alle Aktionen auslösen, auch die Selbstzerstörung deines
-            Schiffs.
+            nur mit einer <UiLabel>Aktionsfreigabe</UiLabel> aus. Darin wählst
+            du aus, welche Aktionen sie auslösen dürfen.
           </p>
 
           <p>

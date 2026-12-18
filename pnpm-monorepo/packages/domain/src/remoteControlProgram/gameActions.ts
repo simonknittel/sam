@@ -721,3 +721,15 @@ const GAME_ACTIONS_BY_NAME: ReadonlyMap<string, GameActionDefinition> = new Map(
 
 /** Undefined for a name that is not in the list */
 export const getGameAction = (name: string) => GAME_ACTIONS_BY_NAME.get(name);
+
+/**
+ * The names of the list among the names, each once, in the order of
+ * `GAME_ACTIONS`. It leaves out an unknown name: for example a name of a
+ * grant for actions gives no access when the list does not have it.
+ */
+export const toKnownGameActionNames = (
+  names: Iterable<string>,
+): GameActionName[] => {
+  const nameSet = new Set(names);
+  return GAME_ACTION_NAMES.filter((name) => nameSet.has(name));
+};

@@ -17,6 +17,7 @@ import type {
 } from "@sam-monorepo/application";
 import {
   DELETED_CITIZEN_LABEL,
+  GAME_ACTIONS,
   GranteeKind,
   GrantOperation,
 } from "@sam-monorepo/domain";
@@ -39,9 +40,13 @@ export const ShareGrantListItem = ({ grant, now }: Props) => {
       <div className="flex min-w-0 flex-1 flex-col gap-0.5 text-sm">
         <GranteeLabel grantee={grant.grantee} />
 
-        <p className="text-neutral-400">
-          {formatCapabilityLabels(grant.capabilityIds) || "Keine Daten"}
-        </p>
+        {grant.operation === GrantOperation.Request ? (
+          <ActionNamesText actionNames={grant.actionNames} />
+        ) : (
+          <p className="text-neutral-400">
+            {formatCapabilityLabels(grant.capabilityIds) || "Keine Daten"}
+          </p>
+        )}
 
         <p className="text-xs text-neutral-500">
           <TimeText grant={grant} now={now} />
@@ -115,6 +120,34 @@ const GranteeLabel = ({ grantee }: GranteeLabelProps) => {
     default:
       throw new Error(`Unknown grantee kind: ${grantee satisfies never}`);
   }
+};
+
+interface ActionNamesTextProps {
+  readonly actionNames: readonly string[];
+}
+
+/** The actions of a grant for actions (decision 67), their names on demand */
+const ActionNamesText = ({ actionNames }: ActionNamesTextProps) => {
+  if (actionNames.length >= GAME_ACTIONS.length)
+    return <p className="text-neutral-400">Alle Aktionen</p>;
+
+  if (actionNames.length <= 0)
+    return <p className="text-neutral-400">Keine Aktionen</p>;
+
+  return (
+    <details className="group text-neutral-400">
+      <summary className="cursor-pointer list-none hover:text-white focus-visible:text-white active:text-neutral-300">
+        <span className="mr-1 inline-block transition-transform group-open:rotate-90 motion-reduce:transition-none">
+          &rsaquo;
+        </span>
+        {actionNames.length} von {GAME_ACTIONS.length} Aktionen
+      </summary>
+
+      <p className="mt-1 font-mono text-xs break-words text-neutral-500">
+        {actionNames.join(", ")}
+      </p>
+    </details>
+  );
 };
 
 interface TimeTextProps {

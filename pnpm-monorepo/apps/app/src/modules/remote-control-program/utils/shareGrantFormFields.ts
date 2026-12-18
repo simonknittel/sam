@@ -13,6 +13,8 @@ export enum ShareGrantFormField {
   RoleIds = "role_ids",
   EventId = "event_id",
   CapabilityIds = "capability_ids",
+  /** The game actions of a grant for actions, one value for each action */
+  ActionNames = "action_names",
   /** A `ShareGrantValidityChoice`. Only for a live grant. */
   Validity = "validity",
   /** A wall time in the time zone of the organization */

@@ -10,7 +10,6 @@ import {
 } from "@/modules/common/components/Button2";
 import Note from "@/modules/common/components/Note";
 import {
-  CapabilityId,
   GranteeKind,
   GrantOperation,
   LIVE_WINDOW_HOURS,
@@ -21,6 +20,7 @@ import { createShareGrant } from "../../actions/createShareGrant";
 import { HISTORY_UPLOADED_DATA_TEXT } from "../../utils/remoteControlProgramTexts";
 import { ShareGrantFormField } from "../../utils/shareGrantFormFields";
 import { SHARE_GRANT_KIND_TEXTS } from "../../utils/shareGrantKinds";
+import { ActionNameFields } from "./ActionNameFields";
 import { CapabilityFields } from "./CapabilityFields";
 import {
   getDefaultGranteeKind,
@@ -66,6 +66,15 @@ const findFormProblem = (formData: FormData): FormProblem | null => {
       message: "Wähle ein Event aus.",
     };
 
+  if (
+    formData.get(ShareGrantFormField.Operation) === GrantOperation.Request &&
+    formData.getAll(ShareGrantFormField.ActionNames).length <= 0
+  )
+    return {
+      field: ShareGrantFormField.ActionNames,
+      message: "Wähle mindestens eine Aktion aus.",
+    };
+
   if (formData.getAll(ShareGrantFormField.CapabilityIds).length <= 0)
     return {
       field: ShareGrantFormField.CapabilityIds,
@@ -103,9 +112,9 @@ export const ShareGrantForm = ({
   );
   const getProblemMessage = (field: ShareGrantFormField) =>
     problem?.field === field ? problem.message : null;
-  const capabilitiesError = getProblemMessage(
-    ShareGrantFormField.CapabilityIds,
-  );
+  const selectionError =
+    getProblemMessage(ShareGrantFormField.CapabilityIds) ??
+    getProblemMessage(ShareGrantFormField.ActionNames);
   const texts = SHARE_GRANT_KIND_TEXTS[operation];
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -145,16 +154,16 @@ export const ShareGrantForm = ({
       />
 
       {operation === GrantOperation.Request ? (
-        <ActionFields />
+        <ActionNameFields />
       ) : (
         <CapabilityFields />
       )}
 
       <KindFields operation={operation} granteeKind={granteeKind} />
 
-      {capabilitiesError && (
+      {selectionError && (
         <div role="alert">
-          <Note type="error" message={capabilitiesError} />
+          <Note type="error" message={selectionError} />
         </div>
       )}
 
@@ -178,25 +187,6 @@ export const ShareGrantForm = ({
     </form>
   );
 };
-
-/**
- * A grant for actions gives all actions of the game (decision of the owner
- * of 2026-12-18), thus the owner chooses no actions
- */
-const ActionFields = () => (
-  <>
-    <input
-      type="hidden"
-      name={ShareGrantFormField.CapabilityIds}
-      value={CapabilityId.GameActions}
-    />
-
-    <Note
-      type="warning"
-      message="Wer diese Freigabe hat, kann alle Aktionen in deinem Spiel auslösen, auch die Selbstzerstörung deines Schiffs."
-    />
-  </>
-);
 
 interface KindFieldsProps {
   readonly operation: GrantOperation;

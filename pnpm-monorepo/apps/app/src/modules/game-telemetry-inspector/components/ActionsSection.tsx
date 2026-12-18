@@ -42,19 +42,34 @@ const getRequestErrorText = (error: unknown) => {
 
 interface Props {
   readonly ownerCitizenId: string;
+  /**
+   * The actions that the viewer can request: all of the own citizen, else
+   * the actions of the grants for actions (decision 67). The section hides
+   * the other actions.
+   */
+  readonly actionNames: readonly string[];
 }
 
 /**
- * All actions of the Game Telemetry in the order of the game. A toast shows
- * the result of each request, and the list of the last actions shows it
- * too. Give a new `key` for a new citizen: the running requests belong to
- * one citizen.
+ * The actions of the Game Telemetry that the viewer can request, in the
+ * order of the game. A toast shows the result of each request, and the
+ * action log shows it too. Give a new `key` for a new citizen: the running
+ * requests belong to one citizen.
  */
-export const ActionsSection = ({ ownerCitizenId }: Props) => {
+export const ActionsSection = ({ ownerCitizenId, actionNames }: Props) => {
   const utils = api.useUtils();
   const [pendingActionNames, setPendingActionNames] = useState<
     ReadonlySet<string>
   >(() => new Set());
+
+  const categories = ACTION_CATEGORIES.flatMap(({ category, actions }) => {
+    const requestableActions = actions.filter((action) =>
+      actionNames.includes(action.name),
+    );
+    return requestableActions.length > 0
+      ? [{ category, actions: requestableActions }]
+      : [];
+  });
 
   const setPending = (actionName: string, isPending: boolean) =>
     setPendingActionNames((current) => {
@@ -98,10 +113,14 @@ export const ActionsSection = ({ ownerCitizenId }: Props) => {
     <Tile
       id={INSPECTOR_SECTION_IDS.actions}
       heading="Aktionen"
-      subheading={`Alle ${GAME_ACTIONS.length} Aktionen, die das Spiel über die Game Telemetry anbietet`}
+      subheading={
+        actionNames.length < GAME_ACTIONS.length
+          ? `${actionNames.length} von ${GAME_ACTIONS.length} Aktionen, die du bei diesem Citizen auslösen darfst`
+          : `Alle ${GAME_ACTIONS.length} Aktionen, die das Spiel über die Game Telemetry anbietet`
+      }
       childrenClassName="flex flex-col gap-4"
     >
-      {ACTION_CATEGORIES.map(({ category, actions }) => (
+      {categories.map(({ category, actions }) => (
         <section key={category} className="flex flex-col gap-2">
           <h3 className="font-mono text-sm font-bold">{category}</h3>
 

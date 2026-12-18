@@ -1,4 +1,8 @@
-import { CapabilityId, GrantOperation } from "@sam-monorepo/domain";
+import {
+  CapabilityId,
+  GAME_ACTION_NAMES,
+  GrantOperation,
+} from "@sam-monorepo/domain";
 import { beforeEach, expect, test } from "vitest";
 import {
   createTestActor,
@@ -24,7 +28,7 @@ beforeEach(async () => {
   await truncateAllTables();
 });
 
-test("lists the owners who share a state live or give their actions to the viewer", async () => {
+test("lists the owners who share a state live or give actions to the viewer, with these actions", async () => {
   const viewer = await createCitizenActor("viewer", INSPECTOR_PERMISSIONS);
   const [statesOwner, actionsOwner, bothOwner, historyOwner, logEntriesOwner] =
     (
@@ -51,6 +55,7 @@ test("lists the owners who share a state live or give their actions to the viewe
     validity,
     [CapabilityId.GameActions],
     GrantOperation.Request,
+    ["v_eject", "v_lights_on"],
   );
   await createShareGrantRow(bothOwner!, viewerGrantee, validity, [
     CapabilityId.GameSession,
@@ -78,18 +83,19 @@ test("lists the owners who share a state live or give their actions to the viewe
       {
         citizen: { id: actionsOwner, handle: "actionsOwner" },
         liveCapabilityIds: [],
-        canRequestActions: true,
+        // In the order of the game
+        actionNames: ["v_lights_on", "v_eject"],
       },
       {
         citizen: { id: bothOwner, handle: "bothOwner" },
         liveCapabilityIds: [CapabilityId.GameSession],
-        canRequestActions: true,
+        actionNames: GAME_ACTION_NAMES,
       },
       {
         citizen: { id: statesOwner, handle: "statesOwner" },
         // In the order of the catalog
         liveCapabilityIds: [CapabilityId.PlayerStatus, CapabilityId.Location],
-        canRequestActions: false,
+        actionNames: [],
       },
     ],
     hasMoreOwners: false,

@@ -1,6 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { CapabilityId } from "./catalog.js";
+import { GAME_ACTION_NAMES } from "./gameActions.js";
 import {
+  canRequestGameAction,
   findGrantValidityProblem,
   getEffectiveReadAccess,
   getEffectiveRequestAccess,
@@ -36,6 +38,7 @@ const createGrant = (
   granteeRoles: [],
   capabilityIds: [CapabilityId.LogEntries],
   operations: [GrantOperation.Read],
+  actionNames: [],
   startsAt: ONE_HOUR_AGO,
   endsAt: IN_ONE_HOUR,
   revokedAt: null,
@@ -229,13 +232,14 @@ describe("getEffectiveReadAccess", () => {
   });
 });
 
-/** A grant for actions on `game_actions` to the viewer */
+/** A grant for actions on `game_actions` to the viewer, for two actions */
 const createRequestGrant = (
   overrides: Partial<ShareGrantSource> = {},
 ): ShareGrantSource =>
   createGrant({
     capabilityIds: [CapabilityId.GameActions],
     operations: [GrantOperation.Request],
+    actionNames: ["v_lights_on", "v_lights_off"],
     ...overrides,
   });
 
@@ -252,12 +256,12 @@ const createRequestInput = (
 });
 
 describe("getEffectiveRequestAccess", () => {
-  test("the owner requests the own actions without a grant", () => {
+  test("the owner requests all own actions without a grant", () => {
     expect(
       getEffectiveRequestAccess(
         createRequestInput({ ownerCitizenId: "viewer", grants: [] }),
       ),
-    ).toEqual({ isGranted: true });
+    ).toEqual({ isGranted: true, actionNames: GAME_ACTION_NAMES });
   });
 
   test.each([
@@ -305,10 +309,57 @@ describe("getEffectiveRequestAccess", () => {
       }),
     ],
     ["a grant without an end", createRequestGrant({ endsAt: null })],
-  ])("%s gives the actions", (_, grant) => {
+  ])("%s gives its actions", (_, grant) => {
     expect(
       getEffectiveRequestAccess(createRequestInput({ grants: [grant] })),
-    ).toEqual({ isGranted: true });
+    ).toEqual({
+      isGranted: true,
+      // In the order of the game
+      actionNames: ["v_lights_off", "v_lights_on"],
+    });
+  });
+
+  test("the valid grants together give their actions, each once, without the unknown names", () => {
+    const access = getEffectiveRequestAccess(
+      createRequestInput({
+        grants: [
+          createRequestGrant({ actionNames: ["v_lights_on", "v_eject"] }),
+          createRequestGrant({
+            granteeKind: GranteeKind.everyone,
+            granteeCitizenId: null,
+            actionNames: ["v_lights_on", "mobiglas", "removed_action"],
+          }),
+          // Not valid now
+          createRequestGrant({
+            actionNames: ["v_self_destruct"],
+            revokedAt: ONE_HOUR_AGO,
+          }),
+        ],
+      }),
+    );
+
+    expect(access).toEqual({
+      isGranted: true,
+      actionNames: ["v_lights_on", "mobiglas", "v_eject"],
+    });
+    expect(canRequestGameAction(access, "v_eject")).toBe(true);
+    expect(canRequestGameAction(access, "v_self_destruct")).toBe(false);
+  });
+
+  test("the owner can request each own action, a refused viewer none", () => {
+    const ownerAccess = getEffectiveRequestAccess(
+      createRequestInput({ ownerCitizenId: "viewer", grants: [] }),
+    );
+    const refusedAccess = getEffectiveRequestAccess(
+      createRequestInput({ grants: [] }),
+    );
+
+    expect(
+      GAME_ACTION_NAMES.every((actionName) =>
+        canRequestGameAction(ownerAccess, actionName),
+      ),
+    ).toBe(true);
+    expect(canRequestGameAction(refusedAccess, "v_lights_on")).toBe(false);
   });
 
   test.each([
@@ -351,6 +402,10 @@ describe("getEffectiveRequestAccess", () => {
     [
       "a history grant",
       [createHistoryGrant({ capabilityIds: [CapabilityId.GameActions] })],
+    ],
+    [
+      "a grant whose actions the game does not have",
+      [createRequestGrant({ actionNames: ["removed_action"] })],
     ],
   ])("refuses the request with %s", (_, grants) => {
     expect(getEffectiveRequestAccess(createRequestInput({ grants }))).toEqual({

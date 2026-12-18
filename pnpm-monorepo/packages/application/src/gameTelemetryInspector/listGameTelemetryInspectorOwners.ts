@@ -2,6 +2,7 @@ import {
   CapabilityId,
   MAXIMUM_WATCHED_OWNERS,
   STATE_CAPABILITY_IDS,
+  type GameActionName,
   type StateCapabilityId,
 } from "@sam-monorepo/domain";
 import type { Actor } from "../actor.js";
@@ -27,8 +28,12 @@ export interface GameTelemetryInspectorOwner {
    * the order of the catalog. Empty when the owner gives only actions.
    */
   readonly liveCapabilityIds: StateCapabilityId[];
-  /** A valid grant for actions (`game_actions`) names the viewer */
-  readonly canRequestActions: boolean;
+  /**
+   * The game actions that the valid grants for actions (`game_actions`) that
+   * name the viewer give together, in the order of `GAME_ACTIONS` (decision
+   * 67). Empty when the owner gives only data.
+   */
+  readonly actionNames: GameActionName[];
 }
 
 export interface GameTelemetryInspectorOwners {
@@ -59,8 +64,9 @@ const compareByHandle = (
  * The viewer and the other owners whose Game Telemetry the viewer can
  * inspect now: an owner who shares the live data of a state of the Game
  * Telemetry with the viewer (`listSharingOwners()`), or whose grant for
- * actions names the viewer (`listRequestableOwners()`). The Inspector shows
- * only live data, thus a history grant alone does not list an owner.
+ * actions names the viewer (`listRequestableOwners()`), with the actions of
+ * these grants. The Inspector shows only live data, thus a history grant
+ * alone does not list an owner.
  *
  * @throws ForbiddenError the errors of `listSharingOwners()` and
  * `listRequestableOwners()`
@@ -85,7 +91,7 @@ export const listGameTelemetryInspectorOwners = async (
   const getOwner = (citizen: CitizenReference) => {
     let owner = ownersByCitizenId.get(citizen.id);
     if (!owner) {
-      owner = { citizen, liveCapabilityIds: [], canRequestActions: false };
+      owner = { citizen, liveCapabilityIds: [], actionNames: [] };
       ownersByCitizenId.set(citizen.id, owner);
     }
     return owner;
@@ -97,11 +103,8 @@ export const listGameTelemetryInspectorOwners = async (
       if (liveTimeRange !== null)
         getOwner(citizen).liveCapabilityIds.push(capabilityId);
   });
-  for (const { citizen } of requestableOwners.owners)
-    ownersByCitizenId.set(citizen.id, {
-      ...getOwner(citizen),
-      canRequestActions: true,
-    });
+  for (const { citizen, actionNames } of requestableOwners.owners)
+    ownersByCitizenId.set(citizen.id, { ...getOwner(citizen), actionNames });
 
   const owners = Array.from(ownersByCitizenId.values()).sort(compareByHandle);
 
