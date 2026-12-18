@@ -133,7 +133,12 @@ const ActionRequestListItem = ({
 
         <RelativeDate
           date={request.requestedAt}
-          now={now}
+          // The clock ticks every 10 seconds: a newer request is "jetzt", not in the future
+          now={
+            new Date(request.requestedAt) > now
+              ? new Date(request.requestedAt)
+              : now
+          }
           className="text-xs text-neutral-500"
         />
       </div>
