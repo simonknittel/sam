@@ -50,6 +50,8 @@ export enum CapabilityId {
   ShipStatus = "ship_status",
   PlayerStatus = "player_status",
   WalletBalance = "wallet_balance",
+  /** The actions of the game (see `GAME_ACTIONS_CAPABILITY`) */
+  GameActions = "game_actions",
 }
 
 /**
@@ -83,7 +85,6 @@ export const CATALOG_CAPABILITY_IDS = Object.values(CapabilityId).filter(
 /** For example for the capabilities of a new grant */
 export const catalogCapabilityIdSchema = z.enum(CATALOG_CAPABILITY_IDS);
 
-/** The actions (issue #2292) add the kind "action" */
 export enum CapabilityKind {
   /** Entries that the relay appends. Each entry has a time and a unique key. */
   Feed = "feed",
@@ -92,6 +93,11 @@ export enum CapabilityKind {
    * relay keeps the history of the values.
    */
   State = "state",
+  /**
+   * A request of a consumer to the game client, and a result from the
+   * runtime (see "Action lifecycle" of the concept)
+   */
+  Action = "action",
 }
 
 export enum CapabilitySensitivity {
@@ -152,8 +158,35 @@ export interface StateCapabilityDefinition {
   readonly sensitivity: CapabilitySensitivity;
 }
 
+export enum CapabilityRisk {
+  Low = "low",
+  /** An action that can harm the owner in the game, for example a self-destruct */
+  High = "high",
+}
+
+/**
+ * A request to the game client. The relay sends it to one runtime of the
+ * owner, and the runtime answers with the result (see "Action lifecycle" of
+ * the concept).
+ */
+export interface ActionCapabilityDefinition {
+  readonly id: CatalogCapabilityId;
+  /** The current version. A released version does not change. */
+  readonly version: number;
+  readonly kind: CapabilityKind.Action;
+  readonly risk: CapabilityRisk;
+  /**
+   * A runtime does not apply a request after this time from its arrival
+   * (result `expired`). A relative time, thus a wrong clock of the machine
+   * does not change it.
+   */
+  readonly timeToLiveMilliseconds: number;
+}
+
 export type CapabilityDefinition =
-  FeedCapabilityDefinition | StateCapabilityDefinition;
+  | FeedCapabilityDefinition
+  | StateCapabilityDefinition
+  | ActionCapabilityDefinition;
 
 /** The matched lines of `Game.log` (see "Log Analyzer" of the concept) */
 export const LOG_ENTRIES_CAPABILITY = {
@@ -212,10 +245,29 @@ export const WALLET_BALANCE_CAPABILITY = {
   sensitivity: CapabilitySensitivity.High,
 } as const satisfies StateCapabilityDefinition;
 
+/**
+ * The actions of the game client that its Game Telemetry lists
+ * (`GAME_ACTIONS` of `gameActions.ts`). A request names one action and an
+ * optional hold time. The owner decided on 2026-12-18 to offer all actions of
+ * the game, also the self-destruct, thus the risk is high.
+ */
+export const GAME_ACTIONS_CAPABILITY = {
+  id: CapabilityId.GameActions,
+  version: 1,
+  kind: CapabilityKind.Action,
+  risk: CapabilityRisk.High,
+  timeToLiveMilliseconds: 10_000,
+  /** The longest hold time of a holdable action */
+  maximumHoldMilliseconds: 10_000,
+} as const satisfies ActionCapabilityDefinition & {
+  readonly maximumHoldMilliseconds: number;
+};
+
 export const CAPABILITY_CATALOG = {
   [CapabilityId.LogEntries]: LOG_ENTRIES_CAPABILITY,
   [CapabilityId.PlayerStatus]: PLAYER_STATUS_CAPABILITY,
   [CapabilityId.WalletBalance]: WALLET_BALANCE_CAPABILITY,
+  [CapabilityId.GameActions]: GAME_ACTIONS_CAPABILITY,
 } as const satisfies Readonly<
   Record<CatalogCapabilityId, CapabilityDefinition>
 >;
@@ -227,6 +279,13 @@ export const STATE_CAPABILITY_IDS = [
 ] as const satisfies readonly CatalogCapabilityId[];
 
 export type StateCapabilityId = (typeof STATE_CAPABILITY_IDS)[number];
+
+/** The capabilities of the kind "action", in the order of the catalog */
+export const ACTION_CAPABILITY_IDS = [
+  CapabilityId.GameActions,
+] as const satisfies readonly CatalogCapabilityId[];
+
+export type ActionCapabilityId = (typeof ACTION_CAPABILITY_IDS)[number];
 
 export interface ConnectorDefinition {
   readonly id: ConnectorId;
@@ -253,7 +312,10 @@ export const GRPC_CONNECTOR = {
    * that is byte-identical to the frame before it
    */
   version: 3,
+  /** The states that the relay derives from the frames */
   capabilityIds: [CapabilityId.PlayerStatus, CapabilityId.WalletBalance],
+  /** The actions that the connector applies through the game client */
+  actionCapabilityIds: [CapabilityId.GameActions],
   /**
    * A runtime sends a maximum of one batch of frames in this interval. The
    * relay refuses the batches above this rate (see
@@ -276,6 +338,7 @@ export const GRPC_CONNECTOR = {
    */
   maximumFrameBytes: 6_144,
 } as const satisfies ConnectorDefinition & {
+  readonly actionCapabilityIds: readonly CatalogCapabilityId[];
   readonly minimumUploadIntervalMilliseconds: number;
   readonly maximumFramesPerBatch: number;
   readonly maximumFrameBytes: number;

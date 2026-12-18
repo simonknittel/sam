@@ -108,7 +108,8 @@
                           "enum": [
                             "log_entries",
                             "player_status",
-                            "wallet_balance"
+                            "wallet_balance",
+                            "game_actions"
                           ]
                         },
                         "version": {
@@ -145,7 +146,8 @@
                         "enum": [
                           "log_entries",
                           "player_status",
-                          "wallet_balance"
+                          "wallet_balance",
+                          "game_actions"
                         ]
                       },
                       "is_on": {
@@ -181,6 +183,29 @@
                     },
                     "required": [
                       "connector_id",
+                      "is_on"
+                    ]
+                  }
+                },
+                "action_rules": {
+                  "default": [],
+                  "maxItems": 64,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "capability_id": {
+                        "type": "string",
+                        "enum": [
+                          "game_actions"
+                        ]
+                      },
+                      "is_on": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "capability_id",
                       "is_on"
                     ]
                   }
@@ -608,6 +633,66 @@
             "game_build",
             "game_version",
             "frames"
+          ]
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "protocol_version",
+        "content"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "action_result"
+        },
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "protocol_version": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "content": {
+          "type": "object",
+          "properties": {
+            "request_id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "result": {
+              "type": "string",
+              "enum": [
+                "applied",
+                "refused",
+                "expired",
+                "failed"
+              ]
+            },
+            "reason": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[a-z0-9_]{1,64}$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "request_id",
+            "result",
+            "reason"
           ]
         }
       },
