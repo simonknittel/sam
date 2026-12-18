@@ -28,12 +28,12 @@ import {
 import { SignJWT } from "jose";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import {
+  CHANGED_SETTINGS_FRAME,
   countStateHistoryRows,
   createGrpcFramesContent,
   createJoinPuLine,
   createShareGrantRow,
   EVERYONE_GRANTEE,
-  GRENADE_FRAME,
   GRPC_ANNOUNCEMENT,
   GRPC_FRAME_FIXTURES,
   LOG_FILE_ANNOUNCEMENT,
@@ -764,6 +764,16 @@ test("a desktop companion uploads frames: the relay stores the states, the histo
   });
   await expect(findCurrentStateRows(owner.citizenId)).resolves.toEqual([
     {
+      capabilityId: CapabilityId.GameSession,
+      runtimeId: RUNTIME_ID,
+      value: PILOT_FRAME.expected.game_session,
+    },
+    {
+      capabilityId: CapabilityId.Location,
+      runtimeId: RUNTIME_ID,
+      value: PILOT_FRAME.expected.location,
+    },
+    {
       capabilityId: CapabilityId.PlayerStatus,
       runtimeId: RUNTIME_ID,
       value: PILOT_FRAME.expected.player_status,
@@ -774,10 +784,15 @@ test("a desktop companion uploads frames: the relay stores the states, the histo
       value: PILOT_FRAME.expected.wallet_balance,
     },
   ]);
-  await expect(countStateHistoryRows(owner.citizenId)).resolves.toEqual({
+  const historyRowCounts = {
     playerStatus: 1,
     walletBalance: 1,
-  });
+    location: 1,
+    gameSession: 1,
+  };
+  await expect(countStateHistoryRows(owner.citizenId)).resolves.toEqual(
+    historyRowCounts,
+  );
   await expect(findRawFrameRows(owner.citizenId)).resolves.toEqual([
     {
       runtimeId: RUNTIME_ID,
@@ -795,6 +810,8 @@ test("a desktop companion uploads frames: the relay stores the states, the histo
           connector_id: ConnectorId.Grpc,
         }),
         expect.objectContaining({ capability_id: CapabilityId.WalletBalance }),
+        expect.objectContaining({ capability_id: CapabilityId.Location }),
+        expect.objectContaining({ capability_id: CapabilityId.GameSession }),
       ],
     },
   ]);
@@ -841,7 +858,7 @@ test("a desktop companion uploads frames: the relay stores the states, the histo
   // The burst of the rate with one batch and its resends, then one message above the rate
   const observedAt = new Date();
   const messages = Array.from({ length: RELAY_LIMITS.uploadBurstBatches }, () =>
-    createGrpcFramesMessage(GRENADE_FRAME.frame, observedAt),
+    createGrpcFramesMessage(CHANGED_SETTINGS_FRAME.frame, observedAt),
   );
   for (const message of messages) client.send(message);
   const acknowledgements = await Promise.all(
@@ -865,15 +882,13 @@ test("a desktop companion uploads frames: the relay stores the states, the histo
   expect(stateDeliveries).toHaveLength(2);
   expect(stateDeliveries[1]).toEqual({
     ownerCitizenId: owner.citizenId,
-    states: [
-      expect.objectContaining({ value: GRENADE_FRAME.expected.player_status }),
-      expect.objectContaining({ value: GRENADE_FRAME.expected.wallet_balance }),
-    ],
+    states: Object.values(CHANGED_SETTINGS_FRAME.expected).map((value) =>
+      expect.objectContaining({ value }),
+    ),
   });
-  await expect(countStateHistoryRows(owner.citizenId)).resolves.toEqual({
-    playerStatus: 1,
-    walletBalance: 1,
-  });
+  await expect(countStateHistoryRows(owner.citizenId)).resolves.toEqual(
+    historyRowCounts,
+  );
   await expect(findRawFrameRows(owner.citizenId)).resolves.toHaveLength(2);
 
   // A browser runtime has no gRPC connector
