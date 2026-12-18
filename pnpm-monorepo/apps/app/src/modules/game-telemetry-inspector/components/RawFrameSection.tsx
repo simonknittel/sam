@@ -53,8 +53,9 @@ const useRawFrameQuery = () =>
 
 /**
  * The newest raw frame of the own Game Telemetry: each field that the game
- * sends, also the fields that the states do not name yet. Only for the own
- * data (see `readOwnLatestRawFrame()` of the application package).
+ * sends with its official name, also the fields that the states do not use.
+ * Only for the own data (see `readOwnLatestRawFrame()` of the application
+ * package).
  */
 export const RawFrameSection = () => {
   const query = useRawFrameQuery();
@@ -124,13 +125,13 @@ const RawFrameContent = ({ query }: RawFrameContentProps) => {
                 >
                   <thead>
                     <tr className="text-left text-xs text-neutral-500">
-                      <th scope="col" className="w-28 pb-1 font-normal">
-                        Pfad
+                      <th scope="col" className="w-2/5 pb-1 font-normal">
+                        Feld
                       </th>
-                      <th scope="col" className="w-1/3 pb-1 font-normal">
+                      <th scope="col" className="w-1/4 pb-1 font-normal">
                         Label
                       </th>
-                      <th scope="col" className="w-20 pb-1 font-normal">
+                      <th scope="col" className="w-16 pb-1 font-normal">
                         Typ
                       </th>
                       <th scope="col" className="pb-1 font-normal">
@@ -142,8 +143,8 @@ const RawFrameContent = ({ query }: RawFrameContentProps) => {
                   <tbody className="font-mono">
                     {fields.map((field) => (
                       <tr key={field.path} className="border-t border-white/5">
-                        <td className="py-0.5 pr-4 align-top break-all text-neutral-400">
-                          {field.path}
+                        <td className="py-0.5 pr-4 align-top wrap-break-word text-neutral-400">
+                          <RawFieldName name={field.name} path={field.path} />
                         </td>
                         {/* The place in the values of the states, as "Daten" shows it */}
                         <td
@@ -175,6 +176,24 @@ const RawFrameContent = ({ query }: RawFrameContentProps) => {
     </>
   );
 };
+
+interface RawFieldNameProps {
+  /** Null for a field that the official definitions do not know */
+  readonly name: string | null;
+  /** The field numbers, for example `3.2.10.1` */
+  readonly path: string;
+}
+
+/** The official name of the field, then its field numbers */
+const RawFieldName = ({ name, path }: RawFieldNameProps) =>
+  name === null ? (
+    path
+  ) : (
+    <>
+      <BreakableName name={name} />{" "}
+      <span className="text-xs whitespace-nowrap text-neutral-600">{path}</span>
+    </>
+  );
 
 /** A wide screen shows the first half on the left, the second on the right */
 const splitInHalves = <Item,>(items: readonly Item[]) => {

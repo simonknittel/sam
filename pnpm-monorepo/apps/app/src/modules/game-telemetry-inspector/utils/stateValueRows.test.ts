@@ -50,7 +50,7 @@ describe("getStateValueRows", () => {
     const rows = getStateValueRows(CapabilityId.PlayerStatus, {
       vitals: null,
       vehicle: {
-        master_mode: GameMasterMode.Scm,
+        master_mode: { mode: GameMasterMode.Scm, is_spooled: true },
         hydrogen_fuel: 0.25,
         shields: { total: 1, faces: [] },
         quantum_travel: { state: 99 },
@@ -60,8 +60,12 @@ describe("getStateValueRows", () => {
     expect(rows).toEqual([
       { path: "vitals", value: { kind: StateValueKind.Null } },
       {
-        path: "vehicle.master_mode",
+        path: "vehicle.master_mode.mode",
         value: { kind: StateValueKind.Scalar, text: "2", meaning: "SCM" },
+      },
+      {
+        path: "vehicle.master_mode.is_spooled",
+        value: { kind: StateValueKind.Scalar, text: "true", meaning: null },
       },
       // A ratio shows as it is
       {
@@ -73,7 +77,7 @@ describe("getStateValueRows", () => {
         value: { kind: StateValueKind.Scalar, text: "1", meaning: null },
       },
       { path: "vehicle.shields.faces", value: { kind: StateValueKind.Empty } },
-      // A value that the recordings do not show has no meaning
+      // A value that the official enum does not know has no meaning
       {
         path: "vehicle.quantum_travel.state",
         value: { kind: StateValueKind.Scalar, text: "99", meaning: null },
@@ -84,7 +88,7 @@ describe("getStateValueRows", () => {
   test("gives the meanings only for the field of their state", () => {
     expect(
       getStateValueRows(CapabilityId.GameSession, {
-        state: GameSessionState.Universe,
+        state: GameSessionState.InGame,
         game_mode: "",
       }),
     ).toEqual([

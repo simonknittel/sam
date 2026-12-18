@@ -1,49 +1,108 @@
 import {
   CapabilityId,
-  GameDoors,
-  GameLandingGear,
+  GameAnnunciatorState,
+  GameCrewRole,
+  GameDeploymentState,
+  GameDoorLockState,
+  GameDoorOpenState,
+  GameEventType,
   GameLocomotion,
   GameMasterMode,
   GameOperatorMode,
   GameQuantumTravelState,
   GameSessionState,
+  GameVehicleType,
   type StateCapabilityId,
 } from "@sam-monorepo/domain";
 
 type EnumMeanings = Readonly<Record<number, string>>;
 
+const DEPLOYMENT_MEANINGS: EnumMeanings = {
+  [GameDeploymentState.Retracted]: "Eingefahren",
+  [GameDeploymentState.Deploying]: "Fährt aus",
+  [GameDeploymentState.Deployed]: "Ausgefahren",
+  [GameDeploymentState.Retracting]: "Fährt ein",
+};
+
+const ANNUNCIATOR_MEANINGS: EnumMeanings = {
+  [GameAnnunciatorState.Nominal]: "OK",
+  [GameAnnunciatorState.Off]: "Aus",
+  [GameAnnunciatorState.MinorFlashing]: "Warnung, blinkt",
+  [GameAnnunciatorState.MinorOn]: "Warnung",
+  [GameAnnunciatorState.MajorFlashing]: "Alarm, blinkt",
+  [GameAnnunciatorState.MajorOn]: "Alarm",
+};
+
 /**
- * The meanings of the raw values of the game that the recordings show (see
- * `stateValues.ts`). Only these fields have a map: all other values show as
- * they are. The game can send other values, which show without a meaning.
+ * The meanings of the raw values of the game: the official enums of the
+ * definitions (`gameTelemetryDefinitions.ts` of the domain). Only these
+ * fields have a map: all other values show as they are. The game can send
+ * other values, which show without a meaning.
  */
 const ENUM_MEANINGS: Readonly<
   Record<StateCapabilityId, Readonly<Record<string, EnumMeanings>>>
 > = {
   [CapabilityId.PlayerStatus]: {
+    "vitals.intoxication_level": {
+      0: "Nüchtern",
+      1: "Leicht berauscht",
+      2: "Berauscht",
+      3: "Überdosis",
+    },
     "vitals.locomotion": {
       [GameLocomotion.OnFoot]: "Zu Fuß",
       [GameLocomotion.Eva]: "EVA",
       [GameLocomotion.Seated]: "Sitzt",
     },
+    "vitals.crew_role": {
+      [GameCrewRole.Pilot]: "Pilot",
+      [GameCrewRole.Gunner]: "Gunner",
+      [GameCrewRole.Crew]: "Crew",
+    },
     "vitals.operator_mode": {
-      [GameOperatorMode.Guns]: "Guns",
-      [GameOperatorMode.Missiles]: "Missiles",
+      [GameOperatorMode.Inactive]: "Inaktiv",
+      [GameOperatorMode.Flight]: "Flight",
+      [GameOperatorMode.Combat]: "Combat",
+      [GameOperatorMode.Turret]: "Turret",
+      [GameOperatorMode.Missile]: "Missile",
       [GameOperatorMode.Scanning]: "Scanning",
-      [GameOperatorMode.Quantum]: "Quantum",
+      [GameOperatorMode.Mining]: "Mining",
+      [GameOperatorMode.QuantumNavigation]: "Quantum",
+      [GameOperatorMode.Refuel]: "Refuel",
+      [GameOperatorMode.Salvage]: "Salvage",
     },
-    "vehicle.landing_gear": {
-      [GameLandingGear.Up]: "Eingefahren",
-      [GameLandingGear.Down]: "Ausgefahren",
-      [GameLandingGear.Moving]: "In Bewegung",
+    "vehicle.type": {
+      [GameVehicleType.Spaceship]: "Raumschiff",
+      [GameVehicleType.Ground]: "Bodenfahrzeug",
+      [GameVehicleType.Gravlev]: "Gravlev",
+      [GameVehicleType.Boat]: "Boot",
     },
-    "vehicle.doors": {
-      [GameDoors.Open]: "Offen",
-      [GameDoors.Closed]: "Geschlossen",
+    "vehicle.landing_gear": DEPLOYMENT_MEANINGS,
+    "vehicle.vtol": DEPLOYMENT_MEANINGS,
+    "vehicle.transformation": DEPLOYMENT_MEANINGS,
+    "vehicle.doors.open_state": {
+      [GameDoorOpenState.Opened]: "Offen",
+      [GameDoorOpenState.Closed]: "Geschlossen",
     },
-    "vehicle.master_mode": {
-      [GameMasterMode.Nav]: "NAV",
+    "vehicle.doors.lock_state": {
+      [GameDoorLockState.Unlocked]: "Entriegelt",
+      [GameDoorLockState.Locked]: "Verriegelt",
+    },
+    "vehicle.annunciators.power": ANNUNCIATOR_MEANINGS,
+    "vehicle.annunciators.weapons": ANNUNCIATOR_MEANINGS,
+    "vehicle.annunciators.thrusters": ANNUNCIATOR_MEANINGS,
+    "vehicle.annunciators.shields": ANNUNCIATOR_MEANINGS,
+    "vehicle.annunciators.coolers": ANNUNCIATOR_MEANINGS,
+    "vehicle.annunciators.quantum_drive": ANNUNCIATOR_MEANINGS,
+    "vehicle.annunciators.radar": ANNUNCIATOR_MEANINGS,
+    "vehicle.annunciators.proximity": ANNUNCIATOR_MEANINGS,
+    "vehicle.annunciators.hit": ANNUNCIATOR_MEANINGS,
+    "vehicle.annunciators.missile": ANNUNCIATOR_MEANINGS,
+    "vehicle.master_mode.mode": {
+      [GameMasterMode.Unspecified]: "SMP",
+      [GameMasterMode.Navigation]: "NAV",
       [GameMasterMode.Scm]: "SCM",
+      [GameMasterMode.Stealth]: "Stealth",
     },
     "vehicle.quantum_travel.state": {
       [GameQuantumTravelState.Off]: "Aus",
@@ -52,14 +111,20 @@ const ENUM_MEANINGS: Readonly<
       [GameQuantumTravelState.Traveling]: "Im Sprung",
       [GameQuantumTravelState.Cooldown]: "Abkühlen",
     },
+    "last_life_event.type": {
+      [GameEventType.ActorSpawn]: "Spawn",
+      [GameEventType.ActorDead]: "Tot",
+      [GameEventType.ActorRespawn]: "Respawn",
+      [GameEventType.ActorDowned]: "Außer Gefecht",
+    },
   },
   [CapabilityId.WalletBalance]: {},
   [CapabilityId.Location]: {},
   [CapabilityId.GameSession]: {
     state: {
-      [GameSessionState.MainMenu]: "Hauptmenü",
+      [GameSessionState.FrontEnd]: "Hauptmenü",
       [GameSessionState.Loading]: "Lädt",
-      [GameSessionState.Universe]: "Im Universum",
+      [GameSessionState.InGame]: "Im Universum",
     },
   },
 };

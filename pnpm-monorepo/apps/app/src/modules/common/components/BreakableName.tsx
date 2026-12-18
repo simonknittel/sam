@@ -8,7 +8,7 @@ interface Props {
 }
 
 /**
- * A technical name, for example `vehicle.flight_settings.has_g_safe`: a long
+ * A technical name, for example `vehicle.flight_settings.g_safe.is_active`: a long
  * name breaks only after a dot or an underscore, not inside a word
  */
 export const BreakableName = ({ name }: Props) =>
