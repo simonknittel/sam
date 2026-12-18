@@ -1,3 +1,4 @@
+import { BreakableName } from "@/modules/common/components/BreakableName";
 import type { StateCapabilityId } from "@sam-monorepo/domain";
 import {
   getStateValueRows,
@@ -42,9 +43,9 @@ export const StateValueTable = ({ capabilityId, value }: Props) => {
                   <tr key={row.path} className="border-t border-white/5">
                     <th
                       scope="row"
-                      className="py-0.5 pr-4 text-left align-top font-mono font-normal break-all text-neutral-400"
+                      className="py-0.5 pr-4 text-left align-top font-mono font-normal wrap-break-word text-neutral-400"
                     >
-                      {row.path}
+                      <BreakableName name={row.path} />
                     </th>
                     <td className="py-0.5 align-top break-all">
                       <ValueCell value={row.value} />

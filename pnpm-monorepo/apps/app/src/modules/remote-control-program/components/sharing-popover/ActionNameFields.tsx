@@ -54,7 +54,9 @@ export const ActionNameFields = () => {
   };
 
   return (
-    <fieldset className="flex flex-col gap-2">
+    // A fieldset is at least as wide as its content: without `min-w-0` the
+    // columns grow past the popover
+    <fieldset className="flex min-w-0 flex-col gap-2">
       <legend className="mb-1">Welche Aktionen gibst du frei?</legend>
 
       {/* A grant for actions always gives the actions of the game */}
