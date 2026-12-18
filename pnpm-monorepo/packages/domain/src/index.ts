@@ -373,6 +373,7 @@ export * from "./remoteControlProgram/logEntryHash.js";
 export * from "./remoteControlProgram/logFileHeader.js";
 export * from "./remoteControlProgram/protocol.js";
 export * from "./remoteControlProgram/rateLimiter.js";
+export * from "./remoteControlProgram/rawFrameFields.js";
 export * from "./remoteControlProgram/stateValues.js";
 export {
   ROLE_DESCRIPTION_MAXIMUM_LENGTH,

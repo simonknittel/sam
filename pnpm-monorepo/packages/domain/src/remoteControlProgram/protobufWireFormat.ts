@@ -12,13 +12,16 @@ import { BinaryReader, WireType } from "@bufbuild/protobuf/wire";
  * - A field of the definition with a different wire type is an error.
  * - A text that is not valid UTF-8 is an error.
  * - An absent field has its default value: 0, false, an empty text, null for
- *   a message and an empty list for a repeated message.
+ *   a message and an empty list for a repeated message or packed floats.
  * - When a field occurs more than once, the last value applies. A message
- *   merges with the earlier value, and a repeated message adds an item.
+ *   merges with the earlier value, a repeated message adds an item, and
+ *   packed floats add their values.
  */
 
 export enum ProtobufFieldType {
   Float = "float",
+  /** A 64-bit float (wire type 1) */
+  Double = "double",
   Int32 = "int32",
   /** A `bigint`, because the values can be above `Number.MAX_SAFE_INTEGER` */
   Int64 = "int64",
@@ -26,6 +29,11 @@ export enum ProtobufFieldType {
   String = "string",
   Message = "message",
   RepeatedMessage = "repeated_message",
+  /**
+   * A repeated float in the packed encoding: one length-delimited field with
+   * 4 bytes (a little-endian 32-bit float) for each value
+   */
+  PackedFloats = "packed_floats",
 }
 
 type MessageFieldType =
@@ -59,6 +67,16 @@ export interface ProtobufMessageDefinition {
 export const floatField = (fieldNumber: number) => ({
   fieldNumber,
   type: ProtobufFieldType.Float as const,
+});
+
+export const doubleField = (fieldNumber: number) => ({
+  fieldNumber,
+  type: ProtobufFieldType.Double as const,
+});
+
+export const packedFloatsField = (fieldNumber: number) => ({
+  fieldNumber,
+  type: ProtobufFieldType.PackedFloats as const,
 });
 
 export const int32Field = (fieldNumber: number) => ({
@@ -114,7 +132,9 @@ type DecodedField<Field extends ProtobufFieldDefinition> =
           ? boolean
           : Field extends ScalarFieldDefinition<ProtobufFieldType.String>
             ? string
-            : number;
+            : Field extends ScalarFieldDefinition<ProtobufFieldType.PackedFloats>
+              ? number[]
+              : number;
 
 export type DecodedProtobufMessage<
   Definition extends ProtobufMessageDefinition,
@@ -124,17 +144,20 @@ export type DecodedProtobufMessage<
 
 const WIRE_TYPES = {
   [ProtobufFieldType.Float]: WireType.Bit32,
+  [ProtobufFieldType.Double]: WireType.Bit64,
   [ProtobufFieldType.Int32]: WireType.Varint,
   [ProtobufFieldType.Int64]: WireType.Varint,
   [ProtobufFieldType.Bool]: WireType.Varint,
   [ProtobufFieldType.String]: WireType.LengthDelimited,
   [ProtobufFieldType.Message]: WireType.LengthDelimited,
   [ProtobufFieldType.RepeatedMessage]: WireType.LengthDelimited,
+  [ProtobufFieldType.PackedFloats]: WireType.LengthDelimited,
 } as const satisfies Record<ProtobufFieldType, WireType>;
 
 const getDefaultValue = (field: ProtobufFieldDefinition) => {
   switch (field.type) {
     case ProtobufFieldType.Float:
+    case ProtobufFieldType.Double:
     case ProtobufFieldType.Int32:
       return 0;
     case ProtobufFieldType.Int64:
@@ -146,6 +169,7 @@ const getDefaultValue = (field: ProtobufFieldDefinition) => {
     case ProtobufFieldType.Message:
       return null;
     case ProtobufFieldType.RepeatedMessage:
+    case ProtobufFieldType.PackedFloats:
       return [];
     default:
       throw new Error(
@@ -174,6 +198,25 @@ const findField = (
   Object.entries(definition).find(
     ([, field]) => field.fieldNumber === fieldNumber,
   );
+
+/** The bytes of one value of packed floats */
+const FLOAT_BYTES = 4;
+
+/**
+ * The values of packed floats. Throws an error when the length is not a
+ * multiple of 4.
+ */
+export const readPackedFloats = (bytes: Uint8Array, path: string) => {
+  if (bytes.length % FLOAT_BYTES !== 0)
+    throw new Error(
+      `The packed floats of the field ${path} have ${bytes.length} bytes, not a multiple of ${FLOAT_BYTES}`,
+    );
+
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  return Array.from({ length: bytes.length / FLOAT_BYTES }, (_, index) =>
+    view.getFloat32(index * FLOAT_BYTES, true),
+  );
+};
 
 /**
  * Merges the fields of the bytes into the message. The path is the path of
@@ -205,6 +248,10 @@ const mergeMessage = (
     switch (field.type) {
       case ProtobufFieldType.Float:
         message[name] = reader.float();
+        break;
+
+      case ProtobufFieldType.Double:
+        message[name] = reader.double();
         break;
 
       case ProtobufFieldType.Int32:
@@ -241,6 +288,12 @@ const mergeMessage = (
             createDefaultProtobufMessage(field.message),
             fieldPath,
           ),
+        );
+        break;
+
+      case ProtobufFieldType.PackedFloats:
+        (message[name] as number[]).push(
+          ...readPackedFloats(reader.bytes(), fieldPath),
         );
         break;
 
