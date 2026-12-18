@@ -493,8 +493,8 @@ const createSessions = (
   ];
 };
 
-/** The version of the mapping of the gRPC frames of the game version 4.10 */
-const GRPC_FRAME_MAPPING_VERSION = findGrpcFrameMapping("4.10")!.version;
+/** The version of the mapping of the gRPC frames of the game version 5.0 */
+const GRPC_FRAME_MAPPING_VERSION = findGrpcFrameMapping("5.0")!.version;
 
 const seedWallet = async (
   ownerId: string,

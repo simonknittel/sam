@@ -260,7 +260,7 @@ test("the lineup of an event shows the live status of each citizen that the view
   // person icon only yellow, thus the health makes it orange.
   const pilotStatus = liveStatusTrigger(page, "Pilot");
   await expect(pilotStatus).toHaveAccessibleName(
-    "Vitalwerte kritisch, im Schiff: RSI Apollo Medivac, Countermeasures leer",
+    "Vitalwerte kritisch, im Schiff: RSI Apollo Medivac, Schiff auffällig",
   );
   await expect(liveStatusIcons(pilotStatus)).toHaveCount(2);
   // The ship icon shows only with a vehicle. The lineup does not tell a
@@ -326,6 +326,9 @@ test("the popover of the live status shows the vitals and the ship values", asyn
     ["Atembare Luft", "Ja (in Ordnung)", "text-green-500"],
     ["Decoys", "0 (sehr kritisch)", "text-red-500"],
     ["Noise", "24 (in Ordnung)", "text-green-500"],
+    ["Hull", "100 % (in Ordnung)", "text-green-500"],
+    // Shields without power make the ship icon at most yellow
+    ["Schilde", "aus (auffällig)", "text-yellow-500"],
   ] as const) {
     const value = liveStatusValue(popover, label);
     await expect(value).toHaveText(text);
@@ -340,7 +343,6 @@ test("the popover of the live status shows the vitals and the ship values", asyn
   await expect(popover).toContainText("Hydrogen94");
   await expect(popover).toContainText("G-Force1,2");
   await expect(popover).toContainText("Höhe–");
-  await expect(popover).toContainText("Schildeaus");
   await expect(popover).toContainText("ModeSCM");
   // One footer with the game environment and the age of the oldest state
   await expect(popover.locator("footer")).toContainText(
@@ -424,7 +426,7 @@ test("the owner shares the vitals and the ship status in the sharing popover, an
   const viewerPage = await openSignedInBrowser(viewer.user);
   await viewerPage.goto(`/app/events/${event.id}/lineup`);
   await expect(liveStatusTrigger(viewerPage, "Pilot")).toHaveAccessibleName(
-    "Vitalwerte kritisch, im Schiff: RSI Apollo Medivac, Countermeasures leer",
+    "Vitalwerte kritisch, im Schiff: RSI Apollo Medivac, Schiff auffällig",
   );
 });
 
@@ -460,7 +462,7 @@ test("a wrong clock of the browser does not make the values stale", async ({
 
   const pilotStatus = liveStatusTrigger(page, "Pilot");
   await expect(pilotStatus).toHaveAccessibleName(
-    "Vitalwerte kritisch, im Schiff: RSI Apollo Medivac, Countermeasures leer",
+    "Vitalwerte kritisch, im Schiff: RSI Apollo Medivac, Schiff auffällig",
   );
   const popover = page.getByRole("dialog", {
     name: "Live-Status von clock-pilot",
