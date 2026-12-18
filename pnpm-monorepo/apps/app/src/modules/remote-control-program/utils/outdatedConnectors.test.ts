@@ -21,6 +21,7 @@ const createAnnouncement = (
   local_access_layer: {
     capability_rules: [],
     connector_rules: [{ connector_id: ConnectorId.Grpc, is_on: isOn }],
+    action_rules: [],
   },
 });
 

@@ -3,9 +3,9 @@
 import { YesNoCheckbox } from "@/modules/common/components/form/YesNoCheckbox";
 import {
   CAPABILITY_CATALOG,
-  CATALOG_CAPABILITY_IDS,
   CapabilitySensitivity,
-  type CatalogCapabilityId,
+  READABLE_CAPABILITY_IDS,
+  type ReadableCapabilityId,
 } from "@sam-monorepo/domain";
 import { useId, useState } from "react";
 import { ShareGrantFormField } from "../../utils/shareGrantFormFields";
@@ -16,23 +16,23 @@ import { CAPABILITY_LABELS } from "./catalogTexts";
  * log entries or the wallet balance) explicitly. Thus a grant to "Everyone"
  * does not share it by accident.
  */
-const DEFAULT_CAPABILITY_IDS = CATALOG_CAPABILITY_IDS.filter(
+const DEFAULT_CAPABILITY_IDS = READABLE_CAPABILITY_IDS.filter(
   (capabilityId) =>
     CAPABILITY_CATALOG[capabilityId].sensitivity ===
     CapabilitySensitivity.Normal,
 );
 
 /**
- * The capabilities of a new grant. A grant always covers a full capability
- * (decision 10).
+ * The states and the feeds of a new live grant or history grant. A grant
+ * always covers a full capability (decision 10).
  */
 export const CapabilityFields = () => {
   const [selectedCapabilityIds, setSelectedCapabilityIds] = useState<
-    readonly CatalogCapabilityId[]
+    readonly ReadableCapabilityId[]
   >(DEFAULT_CAPABILITY_IDS);
 
   const toggleCapability = (
-    capabilityId: CatalogCapabilityId,
+    capabilityId: ReadableCapabilityId,
     isChecked: boolean,
   ) => {
     setSelectedCapabilityIds((capabilityIds) =>
@@ -47,7 +47,7 @@ export const CapabilityFields = () => {
       <legend className="mb-1">Welche Daten möchtest du teilen?</legend>
 
       <ul className="flex flex-col gap-1">
-        {CATALOG_CAPABILITY_IDS.map((capabilityId) => (
+        {READABLE_CAPABILITY_IDS.map((capabilityId) => (
           <CapabilityOption
             key={capabilityId}
             capabilityId={capabilityId}
@@ -61,10 +61,10 @@ export const CapabilityFields = () => {
 };
 
 interface CapabilityOptionProps {
-  readonly capabilityId: CatalogCapabilityId;
+  readonly capabilityId: ReadableCapabilityId;
   readonly isChecked: boolean;
   readonly onChange: (
-    capabilityId: CatalogCapabilityId,
+    capabilityId: ReadableCapabilityId,
     isChecked: boolean,
   ) => void;
 }

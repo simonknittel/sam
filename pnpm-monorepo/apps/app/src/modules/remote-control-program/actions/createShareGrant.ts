@@ -40,7 +40,8 @@ const parseShareGrantFormData = (formData: FormData) => {
     capability_ids: formData.getAll(ShareGrantFormField.CapabilityIds),
     operation,
     // A history grant has no validity
-    ...(operation === GrantOperation.Read && {
+    ...((operation === GrantOperation.Read ||
+      operation === GrantOperation.Request) && {
       validity: parseValidity(formData),
     }),
   };
