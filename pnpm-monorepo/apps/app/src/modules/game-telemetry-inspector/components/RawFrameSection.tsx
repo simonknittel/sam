@@ -125,13 +125,13 @@ const RawFrameContent = ({ query }: RawFrameContentProps) => {
                 >
                   <thead>
                     <tr className="text-left text-xs text-neutral-500">
-                      <th scope="col" className="w-2/5 pb-1 font-normal">
+                      <th scope="col" className="w-[36%] pb-1 font-normal">
                         Feld
                       </th>
-                      <th scope="col" className="w-1/4 pb-1 font-normal">
+                      <th scope="col" className="w-[28%] pb-1 font-normal">
                         Label
                       </th>
-                      <th scope="col" className="w-16 pb-1 font-normal">
+                      <th scope="col" className="w-20 pb-1 font-normal">
                         Typ
                       </th>
                       <th scope="col" className="pb-1 font-normal">
@@ -160,10 +160,14 @@ const RawFrameContent = ({ query }: RawFrameContentProps) => {
                           )}
                         </td>
                         <td className="py-0.5 pr-4 align-top text-neutral-500">
-                          {field.kind}
+                          <BreakableName name={field.kind} />
                         </td>
                         <td className="py-0.5 align-top wrap-break-word">
-                          <BreakableName name={formatFieldValue(field)} />
+                          {field.kind === RawFrameFieldKind.Text ? (
+                            <BreakableName name={field.value} />
+                          ) : (
+                            formatFieldValue(field)
+                          )}
                         </td>
                       </tr>
                     ))}
