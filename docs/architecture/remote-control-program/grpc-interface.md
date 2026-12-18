@@ -1,9 +1,9 @@
 # The gRPC interface of the game client
 
-The Star Citizen game client can start a local gRPC server. The [gRPC connector](./README.md#the-grpc-connector) of the Remote Control Program uses it. Cloud Imperium Games (CIG) has not documented the interface. This document collects all that we learn about it.
+The Star Citizen game client can start a local gRPC server. Since Star Citizen 5.0, the game calls it "Game Telemetry", and the UIs of SAM and of the desktop companion use this name. The [gRPC connector](./README.md#the-grpc-connector) of the Remote Control Program uses it. Cloud Imperium Games (CIG) has not documented the interface. This document collects all that we learn about it.
 
 > [!IMPORTANT]
-> In 2026-11, the gRPC server is in LIVE 4.10.3 without the triggerable actions, and in the PTU 5.0 with them. CIG has not spoken openly about the interface. Thus each finding in this document describes the status quo of one build at the date of its test (see [Test log](#test-log)). CIG can change or remove the interface with each build.
+> In 2026-12, the PTU 5.0 has Game Telemetry with its own settings in the game, a passphrase, more data and 191 triggerable actions (build 13459838, see [Field map of the PTU 5.0](#field-map-of-the-ptu-50)). LIVE 4.10.3 has the older server without a passphrase and without the actions. The desktop companion supports only 5.0: the owner accepted on 2026-12-18 that LIVE 4.10.3 stops working. CIG has not spoken openly about the interface. Thus each finding in this document describes the status quo of one build at the date of its test (see [Test log](#test-log)). CIG can change or remove the interface with each build.
 
 Rules for this document:
 
@@ -15,20 +15,45 @@ Rules for this document:
 
 | Topic | Finding |
 | - | - |
-| Endpoint | `127.0.0.1:2942`, only on the loopback address |
-| Transport | gRPC over HTTP/2 without TLS (prior knowledge), no authentication |
-| Discovery | No server reflection, no health service, no metadata |
+| Endpoint | `127.0.0.1:2942`, only on the loopback address. 5.0: the setting "Local Services Access" of the game can also open it to the network (not tested). |
+| Transport | gRPC over HTTP/2 without TLS (prior knowledge). 5.0: each call needs the passphrase of the game (see [Passphrase](#passphrase)). LIVE 4.10.3: no authentication. |
+| Enable | 5.0: the settings of the game (see [Enable Game Telemetry](#enable-game-telemetry)). LIVE 4.10.3: lines in `USER.cfg`. |
+| Discovery | No server reflection, no health service, no metadata (also on 5.0 on 2026-12-18) |
 | Service | `sc.game.telemetry.v1.GameTelemetryService` |
-| Calls | `TelemetryStream` (server-streaming, approximately 16 frames each second on LIVE and 19 on the PTU). On the PTU also `ListTriggerableActions` (112 actions) and `TriggerGameAction`. |
-| Actions | LIVE 4.10.3: none (`ListTriggerableActions` gives `UNIMPLEMENTED`). PTU 5.0: they work. `emote_wave` gave the status `OK`, and the character waved in the game. |
+| Calls | `TelemetryStream` (server-streaming, approximately 16 frames each second on LIVE and 19 on the PTU). On the PTU also `ListTriggerableActions` (191 actions in build 13459838) and `TriggerGameAction`. |
+| Actions | LIVE 4.10.3: none (`ListTriggerableActions` gives `UNIMPLEMENTED`). PTU 5.0: they work (see [TriggerGameAction](#triggergameaction)). |
 | Clients | More than one client gets the full stream at the same time. |
-| Main menu, stop | In the main menu, the stream repeats the last frame of the universe. When the game stops, the connection resets without a gRPC status (see [Main menu and stop of the game](#main-menu-and-stop-of-the-game)). |
+| Main menu, stop | LIVE 4.10.3: in the main menu, the stream repeats the last frame of the universe. 5.0: the frames in the main menu have no parts of the universe. When the game stops, the connection resets without a gRPC status (see [Main menu and stop of the game](#main-menu-and-stop-of-the-game)). |
 | Game build | Not in the interface. The desktop companion finds the build of the running game itself (see [Game build](#game-build)). |
 | Browser | No access. A native program on the machine is necessary. |
 
-## Enable the server
+## Enable Game Telemetry
 
-Tested on LIVE and on the PTU: these lines in `USER.cfg` in the folder of the game environment (for example `StarCitizen/PTU/USER.cfg`). Spaces around `=` also work. The desktop companion checks these lines in each environment folder, and can add them (see [Desktop companion](./README.md#desktop-companion)).
+Star Citizen 5.0 (PTU build 13459838, 2026-12-18) has its own settings: Options → "Comms, FOIP, VR & Head Tracking", at the bottom of the list:
+
+| Setting | Values | Meaning |
+| - | - | - |
+| Local Services Access | Local Only, External | "External" lets each computer of the network read the data and trigger actions (not tested). |
+| Game Telemetry | Yes, No | The game sends its data to local programs. |
+| Game Telemetry Actions | Yes, No | Local programs can trigger the actions of the game. |
+| Game Telemetry Debug Info | Yes, No | The frames contain the debug part (field `9.5`, see [Field map of the PTU 5.0](#field-map-of-the-ptu-50)). |
+| Game Telemetry Passphrase | A button with the passphrase | A click copies the passphrase. |
+| New Game Telemetry Passphrase | Regenerate | Makes a new passphrase. The connected programs need the new passphrase. |
+
+The desktop companion does not change `USER.cfg` any more: the owner turns on Game Telemetry in the settings of the game, and gives the passphrase to the desktop companion (decision 60 of the [architecture](./README.md#decisions)).
+
+### Passphrase
+
+Tested on the PTU 5.0 (build 13459838) on 2026-12-18:
+
+- Each call (`TelemetryStream`, `ListTriggerableActions`, `TriggerGameAction`) needs the metadata `authorization: Bearer <passphrase>`.
+- Without the metadata, with a wrong passphrase, or with the passphrase without `Bearer `, the game answers `UNAUTHENTICATED` (status 16) with the details `Missing or wrong telemetry passphrase. Send 'authorization: Bearer <passphrase>'.`
+- The passphrase of the test had three English words with `-` between them. Community source (not tested): the game makes it when the owner turns on Game Telemetry the first time, keeps it in the profile, and accepts an own passphrase of up to 128 characters.
+- Not tested: whether a new passphrase ends the open streams at once.
+
+### LIVE 4.10.3
+
+Tested on LIVE and on the PTU before build 13459838: these lines in `USER.cfg` in the folder of the game environment (for example `StarCitizen/PTU/USER.cfg`). Spaces around `=` also work. Until release 0.2, the desktop companion could add them. Later releases only read the port (decision 60).
 
 ```ini
 grpc.client.server.enabled=true
@@ -69,7 +94,7 @@ Not tested (community sources):
 ## Transport
 
 - The server listens only on `127.0.0.1`. `Game.log` says `Secured: False`: no TLS.
-- There is no authentication. Each local program can connect.
+- LIVE 4.10.3 has no authentication: each local program can connect. 5.0 needs the passphrase (see [Passphrase](#passphrase)).
 - The server accepts only HTTP/2 with prior knowledge (cleartext HTTP/2). A request with HTTP/1.1 gets HTTP/2 frames back.
 - The server has no server reflection (`grpc.reflection.v1` and `grpc.reflection.v1alpha` give `UNIMPLEMENTED`) and no health service (`grpc.health.v1.Health` gives `UNIMPLEMENTED`). Thus a client that decodes the messages must contain the message definitions. In the Remote Control Program, only the relay decodes them (see [Requirements for the gRPC connector](#requirements-for-the-grpc-connector)).
 - The responses have no initial metadata and no trailing metadata.
@@ -183,13 +208,104 @@ LIVE 4.10.3 gives no hull health, no health of the components, no shield values,
 
 The community definitions of the PTU test (see [Service and calls](#service-and-calls)) name the quantum fuel. It is probably `3.2.8.3.3`: in the order of these definitions, it comes after the hydrogen fuel (`3.2.8.3.2`) and before the g-load (`3.2.8.3.4`). This guess comes from these definitions, not from the recordings. No recording contains `3.2.8.3.3`, also not the quantum jumps of the Tiburon, the Prospector and the 325a. The recordings also show no crime stat, no shard, no state of the in-game party and no mining data. During the mining in the Prospector, no new field occurred.
 
-#### Values of the PTU 5.0
+#### Field map of the PTU 5.0
 
-Values of the test, on foot: health 100 of 100, oxygen 1 of 1, hunger 100 of 100, thirst 100 of 100, body temperature 36.5 (maximum 100), heart rate approximately 60 and increasing, gravity 1.0, pressure 1.0, external temperature 21.0, breathable atmosphere, locomotion "on foot". The wallet balance was in the frame. Its value is not in this document.
+The decode of our own recordings of 2026-12-18 (PTU 5.0, build 13459838, shard `ptu_use1b_13459838_010`) without definitions, like the [field map of LIVE 4.10.3](#field-map-of-live-4103). The recordings: the pilot seat of an RSI Apollo Medivac in a hangar of Levski (Nyx), with triggers of the actions of the power, the lights, the doors, the master modes, the operator modes, the flight settings and the weapon settings one by one; then approximately 10 minutes of the owner: the seat left, on foot, a contract tracked in the mobiGlas, the take-off, a quantum jump in NAV mode, the main menu, and back into the universe. This field map is the source of mapping version 2 of the relay (start version `5.0`, see [Field mappings of the gRPC frames](./README.md#field-mappings-of-the-grpc-frames)). "Test" tells how we know the meaning. The fields that are "not clear" are not in the states (decision 40), but they are in the raw frames.
+
+A frame has the fields 1, 3, 4, 5, 6 and 9. In the hangar with the debug info, a frame has approximately 830 bytes. Changes against LIVE 4.10.3: the vehicle name `3.2.1` is the display name without an entity id, `3.2.8.2.7` is the speed limiter (on LIVE 4.10.3 it was on only during quantum jumps), the master mode has its own field `3.2.12.1`, and in the main menu the frames have no parts of the universe (the stream does not repeat the last frame).
+
+| Path | Type | Meaning | Test |
+| - | - | - | - |
+| `1.1` | integer | A frame counter of the game: it increases with the frames per second of the game (48 each second at 48 FPS) | Compared with `9.5.1` |
+| `1.2` | integer | The time of the frame, Unix time in milliseconds (the clock of the machine) | Compared with the clock |
+| `3.2.1` | text | The display name of the vehicle, for example `RSI Apollo Medivac`. No entity id. | Seen |
+| `3.2.2` | text | The class name, for example `RSI_Apollo_Medivac` | Seen |
+| `3.2.3` | text | The manufacturer, for example `Roberts Space Industries` | Seen |
+| `3.2.4` | enum | Always 1. Not clear. | — |
+| `3.2.5` | flag | Lights on | `v_lights_on`, `v_lights_off` |
+| `3.2.6.1` | enum | The doors: 1 open, 2 closed | `v_open_all_doors`, `v_close_all_doors` |
+| `3.2.6.2` | enum | Always 1. `v_lock_all_doors` and `v_unlock_all_doors` gave no change. Not clear. | — |
+| `3.2.7.1` to `3.2.7.10` | enums | Lamps. `3.2.7.2` weapons, `3.2.7.3` thrusters, `3.2.7.4` shields (2 off, 6 while it changes, 1 or 4 on), `3.2.7.6` master mode (1 NAV, 2 SCM). The others are not clear. | `v_flightready`, the power actions |
+| `3.2.8.1.1` | flag | Landed. Off after the take-off. | Take-off |
+| `3.2.8.1.2` | enum | The landing gear: 3 down, 4 while it moves, 1 up | Take-off |
+| `3.2.8.2.1.1`, `.2` | flags | Coupled flight (probably `.1` the setting and `.2` active). Both off in decoupled mode. | `v_ifcs_vector_decoupling_toggle` |
+| `3.2.8.2.3.1`, `.2` | flags | Gravity compensation | `v_ifcs_gravity_compensation_off`, `_on` |
+| `3.2.8.2.4.1`, `.2` | flags | G-safe (`.2` only with power of the thrusters) | `v_ifcs_gsafe_off`, `_on` |
+| `3.2.8.2.5.1`, `.2` | flags | Sticky throttle (both off: the normal throttle) | `v_ifcs_throttle_set_sticky`, `_normal` |
+| `3.2.8.2.7.1`, `.2` | flags | Speed limiter | `v_ifcs_speed_limiter_off`, `_on` |
+| `3.2.8.2.8.1` | flag | Probably the proximity assist: it went off 60 ms after `v_ifcs_proximity_assist_toggle`, but the next toggles and `_on` gave no change. Not clear. | One change only |
+| `3.2.8.2.12` | flag | Advanced HUD | `v_flight_advanced_hud_on`, `_toggle` |
+| `3.2.8.2.16.1`, `.2` | flags | Wind compensation | `v_ifcs_wind_compensation_off`, `_on` |
+| `3.2.8.2.19` | flag | Light amplification | `v_light_amplification_on`, `_off` |
+| `3.2.8.2.2`, `.6`, `.9`, `.10`, `.11`, `.15`, `.17`, `.18` | flags | Not clear. The actions of the stability, the command mode, the core and the ESP gave no change. | — |
+| `3.2.8.3.1` | float | Speed in m/s | As on LIVE 4.10.3 |
+| `3.2.8.3.2` | float | Hydrogen fuel, a ratio. Only with power of the thrusters. | As on LIVE 4.10.3 |
+| `3.2.8.3.3` | float | Comes with the hydrogen fuel. 1.0 in all frames, also during a quantum jump. Probably the quantum fuel, not clear. | — |
+| `3.2.8.3.4.1` | float | G-load. Only with power of the thrusters. | As on LIVE 4.10.3 |
+| `3.2.8.3.5.3` | float | Boost capacity, a ratio | As on LIVE 4.10.3 |
+| `3.2.8.3.7` | float | Altitude above the ground in m | As on LIVE 4.10.3 |
+| `3.2.8.3.4.2`, `3.2.8.3.8`, `3.2.8.3.9`, `3.2.8.3.10` | floats | As on LIVE 4.10.3: not clear (probably the vertical speed, the air density and the heading) | — |
+| `3.2.9.1`, `.2`, `.3` | flags | Power: main, thrusters, weapons | The power actions |
+| `3.2.9.8`, `.9` | flags | Power of the shields (both) | `v_power_set_shields_off`, NAV mode |
+| `3.2.9.4`, `.5`, `.7` | flags | Not clear. `.7` went on with `v_flightready` and stayed on. | — |
+| `3.2.10.1` | float | Shields, a ratio of all shields. Absent at 0. It rose from 0 to 1 in approximately 30 seconds after the power-up, and fell in NAV mode. | `v_flightready`, master modes |
+| `3.2.10.2` | packed floats | Shields, a ratio for each shield face: a length-delimited field with 4 bytes (a little-endian float) for each face. The Apollo has one face. A decoder without definitions can read these 4 bytes as text or as a message by mistake. | Like `3.2.10.1` |
+| `3.2.11` | float | Hull health, a ratio (1.0; not tested with damage) | Seen |
+| `3.2.12.1` | enum | The master mode: 1 NAV, 2 SCM | `v_master_mode_set_nav`, `_scm` |
+| `3.2.12.2` | flag | Off for 0.2 to 8 seconds after a change of the master mode, then on. Not clear. | — |
+| `3.2.13.1` | enum | Quantum travel: 1 off (no power of the quantum drive), 2 idle, 3 aligning, 4 traveling, 5 cooldown | Quantum jump |
+| `3.2.13.2` | float | The spool of the quantum drive, a ratio. Only in NAV mode. | Quantum jump |
+| `3.2.13.3` | float | The calibration, a ratio. From the selection of a destination. | Quantum jump |
+| `3.2.13.4.1`, `.2` | texts | The destination: an id, for example `AsteroidClusterBase_Nyx_Social_Keeger_004`, and its name, for example `People's Service Station Lambda` | Quantum jump |
+| `3.2.13.5` | float | The time to the arrival in seconds. It falls approximately 1 each second. | Quantum jump |
+| `3.2.13.6` | double | The distance to the destination in m (62 million km in the test). Wire type 1 (8 bytes). | Quantum jump |
+| `4.1.2` | flag | Weapon UI scale | `v_weapon_ui_scale_on`, `_off` |
+| `4.1.3` | flag | Precision lines of the PIP | `v_weapon_pip_prec_line_on`, `_off` |
+| `4.1.4` | flag | Staggered fire | `v_weapon_staggered_fire_on`, `_off` |
+| `4.1.5` | flag | PIP mode lag (off: lead) | `v_weapon_pip_set_lag`, `_lead` |
+| `4.1.6` | flag | PIP single (off: combined weapon group) | `v_weapon_pip_combination_type_set_single`, `_combined_weapon_group` |
+| `4.1.7` | flag | PIP fade | `v_weapon_pip_fade_on`, `_off` |
+| `4.1.8` | flag | Gimbals locked | `v_weapon_gimbals_state_set_locked`, `_unlocked` |
+| `4.4[n].1` | text | A weapon with its entity id, for example `KLWE_LaserRepeater_S4_902047002432` | As on LIVE 4.10.3 |
+| `4.4[n].2` | flag | The weapon has power | Power of the weapons |
+| `4.4[n].3` | flag | Ready to fire: off in the operator mode "scanning", on in "guns" | `v_set_scan_mode`, `v_operator_mode_cycle_forward` |
+| `4.4[n].4` | flag | Always on. Not clear. | — |
+| `4.5[n].1`, `.2` | enum, integer | Countermeasures: the type (1 decoys, 2 noise) and the count | As on LIVE 4.10.3 |
+| `5.1.1` | enum | An event: 3 in the frame where the player sat down in the pilot seat | Seen once |
+| `6.1.*` | | The vitals, as on LIVE 4.10.3 | Seen |
+| `6.2.1` to `6.2.4` | | Locomotion, crew role, seat name, wallet balance, as on LIVE 4.10.3. The crew role is absent on foot. | Seen |
+| `6.2.5` | enum | The operator mode: 3 guns, 4 missiles, 6 scanning, 8 quantum (in NAV mode). Absent on foot. `v_set_mining_mode`, `v_set_salvage_mode`, `v_set_refuel_mode` and `v_set_flight_mode` gave no change in the Apollo. | `v_set_scan_mode`, `v_operator_mode_cycle_forward`, master modes |
+| `6.2.6.1[n].1`, `.2` | texts | The location, from the system down to the area: an id and a name, for example `Nyx_Levski` and `Levski`. In space only the system. | Hangar, flight |
+| `6.2.6.2.1`, `.2` | texts | The jurisdiction: an id and a name, for example `UnclaimedSpace` and `Ungoverned`, or `PeoplesAlliance` and `People's Alliance` | Flight |
+| `6.2.6.3` | flag | In an armistice zone. On after the take-off near Levski, off with a short flicker at the edge of the zone. Off in the hangar. | Flight |
+| `6.2.7.1` | integer | 1 while a contract is tracked. Absent after the return from the main menu. | mobiGlas |
+| `6.2.7.2.1` to `.3` | texts | The tracked contract: an id (a UUID), the title and the contract giver. Only in the one frame where the contract became tracked (see below). | mobiGlas |
+| `6.2.7.2.4.1` | text | The current objective, for example `Go to Glaciem Ring Cluster` | mobiGlas |
+| `6.2.7.2.6` | integer | 1. Probably the count of the objectives. Not clear. | — |
+| `6.2.9` | text | The handle of the player | Seen |
+| `6.3.*` | | The environment, as on LIVE 4.10.3 | Seen |
+| `9.1` | enum | The game state: 1 main menu, 2 loading, 3 in the universe | Main menu and back |
+| `9.3` | text | The game mode: `SC_Default` in the universe, `SC_Frontend` in the main menu. Absent while loading. | Main menu and back |
+| `9.5.1` | float | Frames per second | Debug info |
+| `9.5.2` | float | Frame time in ms (1000 / FPS) | Debug info |
+| `9.5.3`, `9.5.4`, `9.5.5` | floats | Probably the time of the main thread, the render thread and the GPU in ms (18, 5 and 9 at a frame time of 21 ms). The names come from the community post that the owner gave. | Debug info |
+| `9.5.6.1`, `.2` | integers | Video memory: used and budget, probably in MB (10,241 of 23,374) | Debug info |
+| `9.5.7.1` | float | Ping in ms | Debug info |
+| `9.5.7.3`, `.4` | integers | Probably the bandwidth in and out. Unit not clear. | Debug info |
+| `9.5.8.1` | float | Frames per second of the server | Debug info |
+| `9.5.8.2`, `.3` | floats | Not clear (76 to 101 at 12 server FPS) | — |
+| `9.5.9` | integer | The universe time of the game. It increases approximately 5,500 each second. Unit not clear. | Debug info |
+| `9.5.10` | text | The shard, for example `ptu_use1b_13459838_010` | Debug info |
+
+The debug part `9.5` changes approximately once each second, and only the setting "Game Telemetry Debug Info" gives it. Not seen yet: a crime stat, the field "menu open" (the mobiGlas gave no change in `9`), the end time of a contract, the downed state and the death.
+
+The tracked contract is a special case: `6.2.7.2` came in one single frame, and the next frames had only `6.2.7.1`. A new connection while a contract is tracked does not get the details. Thus the relay keeps the last details of each runtime while `6.2.7.1` stays (see [Field mappings of the gRPC frames](./README.md#field-mappings-of-the-grpc-frames)).
 
 ### ListTriggerableActions
 
-The request is empty. The response gives the actions of the action map of the game. Each action has a name, a category and the flag `holdable`. The test build gave 112 actions in 11 categories:
+The request is empty. The response gives the actions of the action map of the game: the repeated field 1, each with the name (1), the category (2) and the flag `holdable` (3). Our test of 2026-12-18 (build 13459838, in the pilot seat) gave 191 actions in 18 categories. They are `GAME_ACTIONS` in [gameActions.ts](../../../pnpm-monorepo/packages/domain/src/remoteControlProgram/gameActions.ts). Five actions are holdable: `foip_viewownplayer`, `v_ifcs_speed_limiter_down`, `v_ifcs_speed_limiter_up`, `v_invoke_ping` and `v_scanning_trigger_scan`. `push_to_talk` is not in the list, and a trigger of it gives "unknown action".
+
+The test of 2026-11-21 (build 13248297) gave 112 actions in 11 categories:
 
 | Category | Count | Actions |
 | - | - | - |
@@ -210,19 +326,23 @@ The request is empty. The response gives the actions of the action map of the ga
 - The request has the name of the action (`action_name`) and an optional hold time in milliseconds (`hold_ms`).
 - The response has a status and a message.
 
-| Status | Meaning (from the name, not tested except `OK`) |
-| - | - |
-| `TRIGGER_GAME_ACTION_STATUS_OK` | The game applied the action. |
-| `TRIGGER_GAME_ACTION_STATUS_UNKNOWN_ACTION` | The game does not know the name. |
-| `TRIGGER_GAME_ACTION_STATUS_MAP_INACTIVE` | The action map of the action is not active (for example a ship action on foot). |
-| `TRIGGER_GAME_ACTION_STATUS_RATE_LIMITED` | Too many triggers in a short time. |
-| `TRIGGER_GAME_ACTION_STATUS_FAILED` | The game could not apply the action. |
-| `TRIGGER_GAME_ACTION_STATUS_HOLD_NOT_ALLOWED` | A hold time for an action that cannot be held. |
-| `TRIGGER_GAME_ACTION_STATUS_FILTERED` | The game filtered the action. |
+The wire format (our test of 2026-12-18): the request has the name in field 1 and the hold time in milliseconds in field 2. The response has the status in field 1. No response of the test had a message.
+
+| Value | Status | Test of 2026-12-18 (build 13459838) | Reason in the action result |
+| - | - | - | - |
+| 1 | OK | Each applied action, for example `v_lights_on` | (`applied`) |
+| 2 | Unknown action | `does_not_exist`, `push_to_talk` | `unknown_action` |
+| 3 | Action map not active | `emote_wave` in the pilot seat | `action_map_inactive` |
+| 4 | Rate limited | The same action again within approximately 200 ms (9 of 11 calls of `v_lights_off` in 230 ms) | `rate_limited` |
+| 5 | Probably "failed" (only the community definitions of 2026-11 name it) | Not seen | `failed` |
+| 6 | Hold not allowed | `v_lights_on` with a hold time | `hold_not_allowed` |
+| 7 | Probably "filtered" (only the community definitions of 2026-11 name it) | Not seen | `filtered` |
+
+A different value gives the reason `status_<value>`.
 
 Test of 2026-11-21: `emote_wave` without a hold time gave `OK` with an empty message, and the character waved in the game. `Game.log` showed no line for the trigger.
 
-`USER.cfg` did not contain `server.game.telemetry.trigger.actions.enabled`. Thus, in the test build, each local program can trigger each listed action as soon as the server is on, also `v_self_destruct`.
+`USER.cfg` did not contain `server.game.telemetry.trigger.actions.enabled`. Thus, in the test build, each local program can trigger each listed action as soon as the server is on, also `v_self_destruct`. On 5.0, the setting "Game Telemetry Actions" of the game turns the actions on and off, and each call needs the passphrase. Each program with the passphrase can trigger each listed action, also `v_self_destruct`.
 
 ## Game build
 
@@ -246,7 +366,8 @@ Decision 17 of the [architecture](./README.md#decisions) tells how each connecto
 ## Requirements for the gRPC connector
 
 - It runs in the desktop companion (see [Browser access](#browser-access)). It is written in Rust and supports Windows and Linux (see [Decisions](./README.md#decisions)).
-- It connects to `127.0.0.1` on the port of `USER.cfg` of the environment folder of the running game (decision 39 in [Decisions](./README.md#decisions)), else on the port 2942. The desktop companion has no setting for the port. The connector does not read the port from `Game.log` (see principle 14 in [Principles](./README.md#principles)).
+- It connects to `127.0.0.1` on the port of `USER.cfg` of the environment folder of the running game (decision 39 in [Decisions](./README.md#decisions)), else on the port 2942. It only reads `USER.cfg` (decision 60).
+- It sends the passphrase of the owner with each call (see [Passphrase](#passphrase)). The desktop companion keeps the passphrase in the credential store of the operating system, like the refresh token (decision 36). After `UNAUTHENTICATED`, it asks the owner for the passphrase again, and does not try again with the same passphrase. The desktop companion has no setting for the port. The connector does not read the port from `Game.log` (see principle 14 in [Principles](./README.md#principles)).
 - It is a pass-through (decision 47 in [Decisions](./README.md#decisions)): it does not decode the messages. It reads each message of `TelemetryStream` with the framing of gRPC (5 bytes before each message), with a limit of the size of a message, and uploads the message without the 5 bytes. The relay decodes the messages with the mapping of the game version (see [Field mappings of the gRPC frames](./README.md#field-mappings-of-the-grpc-frames)).
 - While its switch is on (see [Local access layer](./README.md#local-access-layer)), it uploads the frames in batches (see [The gRPC connector](./README.md#the-grpc-connector)). A batch obeys the limits of the gRPC connector in `catalog.json` of the [shared definitions](../../../remote-control-program-definitions/README.md).
 - It triggers only the game actions of the catalog (planned, [#2292](https://github.com/simonknittel/sam/issues/2292)). It maps the status of the game to the result of the Remote Control Program: `OK` is `applied`, each other status is `failed` with the status as the reason.
@@ -289,6 +410,10 @@ Only CIG can answer these questions:
 | 2026-11-29 | LIVE 4.10.201.48085, build 13220821 | `TelemetryStream` inside the ship without a seat, in the turret, while firing and launching countermeasures, and with each system off and on | No location, no ammunition. The countermeasures, the power of the systems, the lights, the decoupled mode and the lamp of the master mode are in the frames. |
 | 2026-11-29 | LIVE 4.10.201.48085, build 13220821 | `TelemetryStream` for 1.5 minutes | Only on foot: frames of 97 bytes with only `actor`. The file has only 602 frames (less than 40 seconds) and stops in the middle of a frame. |
 | 2026-11-29 | LIVE 4.10.201.48085, build 13220821 | `TelemetryStream` for approximately 60 minutes: on foot, the pilot seat of an Anvil Hornet F7C-M Mk2, an EVA, and approximately 30 minutes of mining in the seat of a MISC Prospector in space (see the [field map](#field-map-of-live-4103)) | 62,289 frames. More than one weapon in the repeated field `4.4`. The EVA gave the locomotion 2 and no event. No quantum fuel, no crime stat, no shard, no party state and no mining data. |
+| 2026-12-18 | PTU 5.0, build 13459838 | Calls without the passphrase, with a wrong one, and with `authorization: Bearer <passphrase>`; reflection and health service | `UNAUTHENTICATED` without a correct passphrase. Reflection and health: `UNIMPLEMENTED`. |
+| 2026-12-18 | PTU 5.0, build 13459838 | `ListTriggerableActions` in the pilot seat | 191 actions in 18 categories |
+| 2026-12-18 | PTU 5.0, build 13459838 | `TriggerGameAction` for the power, the lights, the doors, the master modes, the operator modes, the flight settings and the weapon settings, while `TelemetryStream` recorded (see the [field map](#field-map-of-the-ptu-50)) | Statuses 1, 2, 3, 4 and 6 (see [TriggerGameAction](#triggergameaction)) |
+| 2026-12-18 | PTU 5.0, build 13459838 | `TelemetryStream` for approximately 10 minutes: the seat, on foot, a tracked contract, the take-off, a quantum jump, the main menu and back | 19 frames each second. Location, jurisdiction, armistice zone, quantum travel, game state. The details of the contract came in one frame only. In the main menu, no parts of the universe. |
 | 2026-12-01 | LIVE 4.10.201.48085, build 13220821 | `TelemetryStream` for 9 minutes: a quantum jump in the pilot seat of an Origin 325a, approximately 2 minutes in the main menu, and the stop of the game (see [Main menu and stop of the game](#main-menu-and-stop-of-the-game)) | 9,048 frames. `3.2.8.2.7.2` was on for the 308.5 seconds of the jump. In the main menu, the same frame 15 times each second. At the stop, a reset of the connection (`UNAVAILABLE`, no gRPC status). |
 
-The tests used Python with `grpcio` 1.71.0 and raw calls: the client sent and decoded the bytes of the protobuf wire format without generated code, because the server has no reflection. The tests of 2026-11-29 and 2026-12-01 used no definitions of other sources: the recorder of the repository of the desktop companion wrote each message, and a decoder of the wire format read them.
+The tests of 2026-12-18 used the same method with the passphrase. The tests used Python with `grpcio` 1.71.0 and raw calls: the client sent and decoded the bytes of the protobuf wire format without generated code, because the server has no reflection. The tests of 2026-11-29 and 2026-12-01 used no definitions of other sources: the recorder of the repository of the desktop companion wrote each message, and a decoder of the wire format read them.
