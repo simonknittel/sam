@@ -76,7 +76,6 @@ export { triggerNotificationsAfterSave } from "./notifications.js";
 export * from "./notifications/index.js";
 export * from "./oauth/index.js";
 export * from "./onboarding/index.js";
-export * from "./openDecisions/index.js";
 export * from "./organizations/index.js";
 export {
   DEFAULT_PAGE_LIMIT,
