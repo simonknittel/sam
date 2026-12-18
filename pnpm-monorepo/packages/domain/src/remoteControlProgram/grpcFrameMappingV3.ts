@@ -834,6 +834,7 @@ const deriveStateValues = (frame: Uint8Array): DerivedStateValues => {
     refusedFields,
     trackedContract,
     lifeEvent: findLifeEvent(events),
+    hasPlayer: actor !== null,
   };
 };
 

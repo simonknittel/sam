@@ -153,7 +153,7 @@ The game sends an event only in one frame: the events since the frame before it.
 
 - The interface has no continuous state of a downed or dead player, and no event of a revive. Thus a client cannot see that a medic revived the player.
 - A client that does not get the one frame loses the event. The relay keeps the last life event (decision 70 of the [architecture](./README.md#decisions)).
-- Our recordings of 5.0 have one event ("enter seat") and no life event.
+- Our recordings of 5.0 have one event ("enter seat") and no life event. One recording has the change from the main menu to a server: the game gives no spawn event there.
 
 #### The time of a frame
 
@@ -369,7 +369,7 @@ Decision 17 of the [architecture](./README.md#decisions) tells how each connecto
 - It sends the passphrase of the owner with each call (see [Passphrase](#passphrase)). The desktop companion keeps the passphrase in the credential store of the operating system, like the refresh token (decision 36). After `UNAUTHENTICATED`, it asks the owner for the passphrase again, and does not try again with the same passphrase. The desktop companion has no setting for the port. The connector does not read the port from `Game.log` (see principle 14 in [Principles](./README.md#principles)).
 - It is a pass-through (decision 47 in [Decisions](./README.md#decisions)): it does not decode the messages. It reads each message of `TelemetryStream` with the framing of gRPC (5 bytes before each message), with a limit of the size of a message, and uploads the message without the 5 bytes. The relay decodes the messages with the mapping of the game version (see [Field mappings of the gRPC frames](./README.md#field-mappings-of-the-grpc-frames)).
 - While its switch is on (see [Local access layer](./README.md#local-access-layer)), it uploads the frames in batches (see [The gRPC connector](./README.md#the-grpc-connector)). A batch obeys the limits of the gRPC connector in `catalog.json` of the [shared definitions](../../../remote-control-program-definitions/README.md).
-- It triggers only the game actions of the catalog that its release contains. It refuses a different name with `not_in_catalog`. It maps the status of the game to the result of the Remote Control Program: `OK` is `applied`, each other status is `failed` with the status as the reason.
+- It passes each name of a game action from SAM to the game: the list of the actions belongs to SAM (decision 71). The game refuses an unknown name with `UNKNOWN_ACTION`. Only the release 0.3.0 has its own list and refuses a different name with `not_in_catalog`. It maps the status of the game to the result of the Remote Control Program: `OK` is `applied`, each other status is `failed` with the status as the reason.
 - It connects again like the client of the SDK: after 1 second, then with the double delay each time up to 30 seconds, with a random difference of up to 20 %. After a refused passphrase and after `RESOURCE_EXHAUSTED`, it waits 1 second before the next call. The releases up to 0.3.0 try after 1 minute, after 2 more minutes, and then every 3 minutes.
 - It tells the owner the reason when it gets no stream:
 

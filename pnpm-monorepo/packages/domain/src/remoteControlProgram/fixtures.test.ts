@@ -5,7 +5,7 @@ import {
   getOldestLogAnalyzerEntryVersion,
   toLogAnalyzerEntryType,
 } from "../logAnalyzer/logAnalyzerEntries.js";
-import { CAPABILITY_CATALOG, GRPC_CONNECTOR } from "./catalog.js";
+import { CAPABILITY_CATALOG, CapabilityId, GRPC_CONNECTOR } from "./catalog.js";
 import { connectionTokenAnswerSchema } from "./connectionTokenAnswer.js";
 import { findGrpcFrameMapping, mapGrpcFrame } from "./grpcFrameMappings.js";
 import { containsIpAddress, replaceIpAddresses } from "./ipAddressMarker.js";
@@ -301,6 +301,7 @@ describe("the mapping of the gRPC frames of 5.0", () => {
         refusedFields: [],
         trackedContract: tracked_contract_in_frame,
         lifeEvent: life_event_in_frame,
+        hasPlayer: CapabilityId.PlayerStatus in expected,
       });
     },
   );

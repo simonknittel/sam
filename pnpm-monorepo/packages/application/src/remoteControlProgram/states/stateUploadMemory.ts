@@ -201,6 +201,13 @@ export class StateUploadMemory {
   }
 }
 
+/**
+ * A current state with an older observation is from an earlier session of the
+ * game: its life event does not apply to the new session. The time covers a
+ * restart of the relay service and a new connection.
+ */
+const LIFE_EVENT_REUSE_MILLISECONDS = 10 * 60 * 1_000;
+
 /** The part of the value of `player_status` with the last life event */
 const lastLifeEventValueSchema = z.object({
   last_life_event: lifeEventSchema.nullable(),
@@ -209,7 +216,8 @@ const lastLifeEventValueSchema = z.object({
 /**
  * Puts the last life event of the runtime into the memory. When the memory
  * does not know it, the upload reads it from the current state of
- * `player_status` of the runtime. A current state of an older capability
+ * `player_status` of the runtime, when its observation is recent (see
+ * `LIFE_EVENT_REUSE_MILLISECONDS`). A current state of an older capability
  * version has no life event.
  */
 export const loadLastLifeEvent = async (
@@ -219,6 +227,7 @@ export const loadLastLifeEvent = async (
     ownerId,
     runtimeId,
   }: { readonly ownerId: string; readonly runtimeId: string },
+  now: Date,
 ) => {
   if (memory.getLastLifeEvent(ownerId, runtimeId) !== undefined) return;
 
@@ -229,6 +238,9 @@ export const loadLastLifeEvent = async (
       connectorId: ConnectorId.Grpc,
       capabilityId: CapabilityId.PlayerStatus,
       capabilityVersion: PLAYER_STATUS_CAPABILITY.version,
+      observedAt: {
+        gte: new Date(now.getTime() - LIFE_EVENT_REUSE_MILLISECONDS),
+      },
     },
     select: { value: true },
   });

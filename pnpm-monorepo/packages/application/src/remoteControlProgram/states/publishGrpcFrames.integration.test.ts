@@ -1024,6 +1024,48 @@ test("the last life event of the runtime stays in player_status until the next l
   });
 });
 
+test("the last life event does not apply to the next session of the game", async () => {
+  const owner = await createOwner();
+  const ownerId = owner.citizen!.id;
+  const memory = new StateUploadMemory();
+  const publishAt = async (
+    secondsAfterNow: number,
+    frames: readonly string[],
+  ) =>
+    findPlayerStatusValue(
+      await publishGrpcFrames(
+        createContextAt(secondsAfterNow * 1_000, { stateUploadMemory: memory }),
+        owner,
+        createInput(
+          createGrpcFramesContent(
+            frames.map((frame, index) => ({
+              bytes: frame,
+              observedAt: getTimeAfterNow(secondsAfterNow * 1_000 + index),
+            })),
+          ),
+        ),
+      ),
+    );
+
+  // The player leaves to the main menu and joins again: the game gives no
+  // spawn event
+  await expect(publishAt(0, [DOWNED_FRAME.frame])).resolves.toMatchObject({
+    last_life_event: { type: GameEventType.ActorDowned },
+  });
+  await expect(
+    publishAt(1, [MAIN_MENU_FRAME.frame, ON_FOOT_FRAME.frame]),
+  ).resolves.toMatchObject({ last_life_event: null });
+
+  // A new connection after a long time, without a frame of the main menu
+  await expect(publishAt(2, [DOWNED_FRAME.frame])).resolves.toMatchObject({
+    last_life_event: { type: GameEventType.ActorDowned },
+  });
+  memory.forgetRuntime(ownerId, RUNTIME_ID);
+  await expect(
+    publishAt(11 * 60, [ON_FOOT_FRAME.frame]),
+  ).resolves.toMatchObject({ last_life_event: null });
+});
+
 test("refuses a content that the protocol does not accept and a connector that the runtime did not announce", async () => {
   const owner = await createOwner();
   const { context } = createTestApplicationContext();

@@ -18,6 +18,7 @@ const createMapping = (version: number): GrpcFrameMapping => ({
     refusedFields: [],
     trackedContract: TrackedContractInFrame.None,
     lifeEvent: null,
+    hasPlayer: false,
   }),
 });
 

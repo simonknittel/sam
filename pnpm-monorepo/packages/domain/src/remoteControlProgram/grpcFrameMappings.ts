@@ -95,6 +95,8 @@ export type GrpcFrameMappingResult =
       readonly trackedContract: TrackedContractInFrame;
       /** The last life event of the frame (see `DerivedStateValues`) */
       readonly lifeEvent: number | null;
+      /** The frame has the part of the player (see `DerivedStateValues`) */
+      readonly hasPlayer: boolean;
     }
   | {
       readonly success: false;
@@ -137,5 +139,6 @@ export const mapGrpcFrame = (
     refusedFields,
     trackedContract: derived.trackedContract,
     lifeEvent: derived.lifeEvent,
+    hasPlayer: derived.hasPlayer,
   };
 };

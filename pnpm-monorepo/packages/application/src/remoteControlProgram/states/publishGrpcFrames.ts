@@ -205,12 +205,19 @@ const applyTrackedContract = (
  * (decision 70). The memory keeps the last life event of the runtime (see
  * `loadLastLifeEvent()`), and `player_status` of each frame gets it. Each
  * frame of a batch changes the memory in the order of the frames.
+ *
+ * A frame without the player (the main menu, or a game that loads) clears
+ * it: the game gives no spawn event when the player joins a server, thus a
+ * player who left the game while dead would stay dead in the next session.
  */
 const applyLifeEvent = (
   memory: StateUploadMemory,
   { ownerId, runtimeId }: RuntimeOwner,
   values: readonly StateValue[],
-  lifeEvent: number | null,
+  {
+    lifeEvent,
+    hasPlayer,
+  }: { readonly lifeEvent: number | null; readonly hasPlayer: boolean },
   observedAt: Date,
 ): StateValue[] => {
   if (lifeEvent !== null)
@@ -218,6 +225,7 @@ const applyLifeEvent = (
       type: lifeEvent,
       occurred_at: observedAt.toISOString(),
     });
+  else if (!hasPlayer) memory.setLastLifeEvent(ownerId, runtimeId, null);
   const lastLifeEvent = memory.getLastLifeEvent(ownerId, runtimeId) ?? null;
 
   return values.map((stateValue) =>
@@ -261,7 +269,7 @@ const deriveNewestValues = (
         result.values,
         result.trackedContract,
       ),
-      result.lifeEvent,
+      result,
       frame.observedAt,
     );
     for (const stateValue of values)
@@ -363,7 +371,7 @@ export const publishGrpcFrames = (
     }));
     const mapping = findGrpcFrameMapping(content.game_version);
     const memory = context.stateUploadMemory ?? new StateUploadMemory();
-    if (mapping) await loadLastLifeEvent(context, memory, owner);
+    if (mapping) await loadLastLifeEvent(context, memory, owner, now);
     const { values, notDecodedReasons, refusedFields } = mapping
       ? deriveNewestValues(mapping, frames, memory, owner)
       : { values: [], notDecodedReasons: [], refusedFields: [] };

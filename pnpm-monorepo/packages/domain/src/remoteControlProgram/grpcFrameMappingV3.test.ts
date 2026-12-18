@@ -168,10 +168,11 @@ const RESULT = {
   refusedFields: [],
   trackedContract: TrackedContractInFrame.None,
   lifeEvent: null,
+  hasPlayer: true,
 };
 
 test("a frame without parts gives no values", () => {
-  expect(map()).toEqual({ ...RESULT, values: [] });
+  expect(map()).toEqual({ ...RESULT, values: [], hasPlayer: false });
 });
 
 test("a part of the actor without the state gives only player_status", () => {
@@ -461,13 +462,18 @@ describe("the life events", () => {
         GameEventType.ActorDead,
         GameEventType.ActorLeaveSeat,
       ),
-    ).toEqual({ ...RESULT, values: [], lifeEvent: GameEventType.ActorDead });
+    ).toEqual({
+      ...RESULT,
+      values: [],
+      lifeEvent: GameEventType.ActorDead,
+      hasPlayer: false,
+    });
   });
 
   test("the seat events are no life events", () => {
     expect(
       withEvents(GameEventType.ActorEnterSeat, GameEventType.ActorLeaveSeat),
-    ).toEqual({ ...RESULT, values: [] });
+    ).toEqual({ ...RESULT, values: [], hasPlayer: false });
   });
 });
 
@@ -476,6 +482,7 @@ test("a debug info outside of its schema makes only the debug info null", () => 
     map(message(9, varint(1, 3), message(5, varint(9, 2n ** 53n + 2n)))),
   ).toEqual({
     ...RESULT,
+    hasPlayer: false,
     values: [
       {
         capability_id: CapabilityId.GameSession,

@@ -64,6 +64,11 @@ export interface DerivedStateValues {
    * The mapping always gives null in `last_life_event`.
    */
   readonly lifeEvent: number | null;
+  /**
+   * The frame has the part of the player. False in the main menu and while
+   * the game loads: the relay forgets the last life event.
+   */
+  readonly hasPlayer: boolean;
 }
 
 /**
