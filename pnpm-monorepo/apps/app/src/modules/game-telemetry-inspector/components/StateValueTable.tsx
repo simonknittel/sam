@@ -24,6 +24,12 @@ export const StateValueTable = ({ capabilityId, value }: Props) => {
         (columnRows, index) =>
           columnRows.length > 0 && (
             <table key={index} className="w-full table-fixed self-start text-sm">
+              {/* The paths are longer than most values */}
+              <colgroup>
+                <col className="w-3/5" />
+                <col />
+              </colgroup>
+
               <thead className="sr-only">
                 <tr>
                   <th scope="col">Pfad</th>
