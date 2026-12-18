@@ -30,7 +30,12 @@ const getRequestErrorText = (error: unknown) => {
 
   const code: unknown = (error.data as { code?: unknown } | undefined)?.code;
   if (code === "UNAUTHORIZED") return SESSION_EXPIRED_TEXT;
-  if (code === "FORBIDDEN" || code === "NOT_FOUND" || code === "BAD_REQUEST")
+  if (
+    code === "FORBIDDEN" ||
+    code === "NOT_FOUND" ||
+    code === "BAD_REQUEST" ||
+    code === "TOO_MANY_REQUESTS"
+  )
     return error.message;
   return REQUEST_ERROR_TEXT;
 };

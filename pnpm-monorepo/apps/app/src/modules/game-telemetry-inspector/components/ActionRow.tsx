@@ -40,8 +40,8 @@ export type ActionRun =
  */
 const DESTRUCTIVE_ACTION_TEXTS: Readonly<Record<string, string>> = {
   v_self_destruct: "Damit startet die Selbstzerstörung des Schiffs.",
-  v_eject: "Damit wird der Spieler aus dem Schiff katapultiert.",
-  v_emergency_exit: "Damit verlässt der Spieler seinen Sitz im Notfall.",
+  v_eject: "Damit wird der Spieler mit dem Schleudersitz aus dem Schiff katapultiert.",
+  v_emergency_exit: "Damit verlässt der Spieler sofort seinen Sitz (Notausstieg).",
   v_jettison_volatile_cargo: "Damit wird die instabile Fracht abgeworfen.",
 };
 

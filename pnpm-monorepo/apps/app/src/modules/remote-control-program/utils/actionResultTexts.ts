@@ -36,7 +36,7 @@ export const ACTION_RESULT_REASON_TEXTS: Readonly<
   [ActionResultReason.GameTelemetryOff]: "Game Telemetry im Spiel aus",
   [ActionResultReason.PassphraseMissing]:
     "Keine Passphrase im Desktop Companion",
-  [ActionResultReason.TimeToLiveEnded]: "Zu spät beim Desktop Companion",
+  [ActionResultReason.TimeToLiveEnded]: "Kam zu spät beim Desktop Companion an",
   [ActionResultReason.GameNotAnswered]: "Keine Antwort vom Spiel",
   [ActionResultReason.ResponseNotValid]: "Ungültige Antwort vom Spiel",
   [ActionResultReason.UnknownAction]: "Spiel kennt die Aktion nicht",
