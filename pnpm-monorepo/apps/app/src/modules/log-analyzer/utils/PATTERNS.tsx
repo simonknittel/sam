@@ -67,9 +67,9 @@ import {
   FaUserSlash,
   FaUsersSlash,
 } from "react-icons/fa6";
-import { formatShard } from "./formatShard";
 import { AbandonedContractName } from "../components/ContractNames";
 import { muted, TruncatedText } from "../components/TruncatedText";
+import { formatShard } from "./formatShard";
 import {
   createLatestMessageSignal,
   LiveStatusKind,
