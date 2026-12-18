@@ -171,6 +171,19 @@ export const createRelayMetrics = () => {
       description:
         "The frames of the accepted grpc_frames messages, with the attributes mapping_version and result",
     }),
+    actionRequests: meter.createCounter("sam.relay.action_requests", {
+      unit: "{request}",
+      description:
+        "The action requests of the app, with the attribute result (applied, refused, unavailable, expired or failed)",
+    }),
+    ignoredActionResults: meter.createCounter(
+      "sam.relay.ignored_action_results",
+      {
+        unit: "{message}",
+        description:
+          "The action_result messages without a waiting request, for example after the end of the wait",
+      },
+    ),
     refusedStateFields: meter.createCounter(
       "sam.relay.upload.refused_state_fields",
       {
