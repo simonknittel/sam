@@ -1,5 +1,6 @@
 import * as z from "zod";
 import {
+  CAPABILITY_CATALOG,
   CapabilityId,
   ConnectorId,
   GAME_SESSION_CAPABILITY,
@@ -628,6 +629,25 @@ export const currentStateSchema = z.discriminatedUnion("capability_id", [
 ]);
 
 export type CurrentState = z.infer<typeof currentStateSchema>;
+
+/**
+ * The age of the value at `now` (the time of SAM), never below 0. It uses the
+ * time of the arrival at the relay (see "Time" of
+ * `docs/architecture/remote-control-program/README.md`), thus a wrong clock on the
+ * machine of the owner does not make a value stale.
+ */
+export const getCurrentStateAgeMilliseconds = (
+  state: Pick<CurrentState, "received_at">,
+  now: Date,
+) => Math.max(0, now.getTime() - new Date(state.received_at).getTime());
+
+/** A stale value is older than the stale time of its capability */
+export const isCurrentStateStale = (
+  state: Pick<CurrentState, "capability_id" | "received_at">,
+  now: Date,
+) =>
+  getCurrentStateAgeMilliseconds(state, now) >
+  CAPABILITY_CATALOG[state.capability_id].staleAfterMilliseconds;
 
 /**
  * The realtime event with the changed states for one viewer (see "Delivery

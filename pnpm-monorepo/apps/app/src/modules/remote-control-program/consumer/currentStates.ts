@@ -1,5 +1,5 @@
 import {
-  CAPABILITY_CATALOG,
+  isCurrentStateStale,
   StateReadAccess,
   type CurrentState,
   type OwnerStateSnapshot,
@@ -45,11 +45,7 @@ const isInScope = (
   scope.ownerCitizenIds.includes(ownerId) &&
   scope.capabilityIds.includes(capabilityId);
 
-/**
- * The time of the arrival at the relay. The stale time uses the time of the
- * relay (see "Time" of `docs/architecture/remote-control-program/README.md`), thus a
- * wrong clock on the machine of the owner does not make a value stale.
- */
+/** The time of the arrival at the relay */
 const getArrivalTime = (state: CurrentState) =>
   new Date(state.received_at).getTime();
 
@@ -252,17 +248,6 @@ export const getServerClockOffsetMilliseconds = (
   answeredAtMilliseconds: number,
 ) =>
   serverTime.getTime() - (requestedAtMilliseconds + answeredAtMilliseconds) / 2;
-
-/** The age of the value at `now` (the time of SAM), never below 0 */
-export const getCurrentStateAgeMilliseconds = (
-  state: CurrentState,
-  now: Date,
-) => Math.max(0, now.getTime() - getArrivalTime(state));
-
-/** A stale value is older than the stale time of its capability */
-export const isCurrentStateStale = (state: CurrentState, now: Date) =>
-  getCurrentStateAgeMilliseconds(state, now) >
-  CAPABILITY_CATALOG[state.capability_id].staleAfterMilliseconds;
 
 /** What a control UI shows for one state of one owner */
 export enum CurrentStateStatus {

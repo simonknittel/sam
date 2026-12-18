@@ -20,6 +20,7 @@ export {
   IgnoredStateValueReason,
   type IgnoredStateValue,
 } from "./publishStateValues.js";
+export { readCurrentStates } from "./readCurrentStates.js";
 export {
   readOwnLatestRawFrame,
   type OwnLatestRawFrame,

@@ -4,6 +4,7 @@ import { CmdKLoader } from "../CmdK/CmdKLoader";
 import { Account } from "./Account";
 import { Apps } from "./Apps";
 import { Create } from "./Create";
+import { FriendList } from "./FriendList";
 import { Notifications } from "./Notifications";
 import { Onboarding } from "./Onboarding";
 import { RemoteControlProgram } from "./RemoteControlProgram";
@@ -30,6 +31,7 @@ export const TopBar = ({ className }: Props) => {
         <CmdKLoader className="w-96 flex-initial" />
 
         <div className="flex flex-1 justify-end">
+          <FriendList />
           <RemoteControlProgram />
           <Support />
           <Onboarding />

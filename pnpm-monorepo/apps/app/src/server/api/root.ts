@@ -13,6 +13,8 @@ import { getAllEvents } from "./routers/events/getAllEvents";
 import { getOwnInvitationState } from "./routers/events/getOwnInvitationState";
 import { getPublishableDiscordChannels } from "./routers/events/getPublishableDiscordChannels";
 import { getUsableEventTemplates } from "./routers/events/getUsableEventTemplates";
+import { listFriends } from "./routers/friendList/listFriends";
+import { watchCurrentStates as watchFriendListCurrentStates } from "./routers/friendList/watchCurrentStates";
 import { listOwners as listGameTelemetryInspectorOwners } from "./routers/gameTelemetryInspector/listOwners";
 import { watchCurrentStates as watchGameTelemetryInspectorCurrentStates } from "./routers/gameTelemetryInspector/watchCurrentStates";
 import { watchCurrentStates as watchLineupCurrentStates } from "./routers/lineupLiveStatus/watchCurrentStates";
@@ -71,6 +73,10 @@ export const appRouter = createTRPCRouter({
     getOwnInvitationState,
     getPublishableDiscordChannels,
     getUsableEventTemplates,
+  }),
+  friendList: createTRPCRouter({
+    listFriends,
+    watchCurrentStates: watchFriendListCurrentStates,
   }),
   gameTelemetryInspector: createTRPCRouter({
     listOwners: listGameTelemetryInspectorOwners,

@@ -63,6 +63,7 @@ export * from "./events/index.js";
 export * from "./eventTemplates/index.js";
 export * from "./favorites/index.js";
 export * from "./fleet/index.js";
+export * from "./friendList/index.js";
 export * from "./gamePatches/index.js";
 export * from "./gameTelemetryInspector/index.js";
 export * from "./greetings/index.js";

@@ -296,6 +296,7 @@ Changes against LIVE 4.10.3: the vehicle name `3.2.1` is the display name withou
 | `9.5` | `game.debug` | Only with the setting "Game Telemetry Debug Info". It changes approximately once each second. |
 
 - **`enabled` and `active`:** a flight setting has two flags (`Availability`). The comments of the SDK contradict each other: `enabled` is "the system is installed and can be toggled" or "the pilot can toggle this setting". In the recordings, `enabled` follows the switch of the pilot, and `active` is on while the setting has an effect. Examples: decoupled mode turns both flags of `ifcs_coupled` off. Without power of the thrusters, `ifcs_g_safe` and `ifcs_esp` stay enabled, but they are not active.
+- **No id of the vehicle:** no field of the official schema and of the recordings identifies the vehicle. `3.2.1` and `3.2.2` are the names of the model. The entity ids in the names of the seat (`6.2.3`) and of the weapons (`4.4[n].1`) are the ids of these items, thus each player in the same ship has different ids.
 - **The altitude:** the game gives a value from 1,000,000 m when it has no altitude. The formatter of the SDK uses the same limit.
 - **The tracked contract:** the game sends `details` (`6.2.7.2`) once for each `revision` (`6.2.7.1`). A new connection while a contract is tracked gets them once too (from the SDK, not tested). The recordings have one revision, with its details in one single frame. The relay keeps the last details (see [Field mappings of the gRPC frames](./README.md#field-mappings-of-the-grpc-frames)).
 

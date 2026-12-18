@@ -69,6 +69,7 @@ import {
 } from "react-icons/fa6";
 import { AbandonedContractName } from "../components/ContractNames";
 import { muted, TruncatedText } from "../components/TruncatedText";
+import { formatShard } from "./formatShard";
 import {
   createLatestMessageSignal,
   LiveStatusKind,
@@ -129,27 +130,6 @@ export interface IEntry {
   /** The build number of the log file, for example `13220821`, or null */
   readonly gameBuild: string | null;
 }
-
-const shardRegex = /^pub_(?<region>[a-z0-9]+)_\w+_(?<number>\d+)$/m;
-
-/**
- * The short name of a shard, for example `EU 100` for
- * `pub_euw1b_9873572_100`. Null when the name has an unknown form.
- */
-export const formatShard = (shard: string) => {
-  const match = shardRegex.exec(shard);
-  if (!match?.groups) return null;
-
-  let region = match.groups.region;
-  if (region.startsWith("eu")) region = "EU";
-  if (region.startsWith("us")) region = "USA";
-  if (region.startsWith("ape")) region = "ASIA";
-  if (region.startsWith("apse")) region = "AUS";
-
-  const number = match.groups.number.replace(/^0+/, "");
-
-  return `${region} ${number}`;
-};
 
 /** The game wraps parts of a notification text in markup such as `<EM4>` */
 const stripMarkup = (text: string) => text.replaceAll(/<.+?>/g, "").trim();

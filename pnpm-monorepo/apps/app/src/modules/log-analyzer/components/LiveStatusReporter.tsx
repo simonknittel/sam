@@ -2,11 +2,11 @@ import { CitizenLink } from "@/modules/common/components/CitizenLink";
 import { getCitizenDisplayName } from "@sam-monorepo/domain";
 import clsx from "clsx";
 import { FaServer } from "react-icons/fa6";
+import { formatShard } from "../utils/formatShard";
 import {
   LiveStatusPresence,
   type LiveStatusReporter as Reporter,
 } from "../utils/liveStatus";
-import { formatShard } from "../utils/PATTERNS";
 import { LiveStatusRow } from "./LiveStatusRow";
 import { LiveStatusSince } from "./LiveStatusSince";
 import { LiveStatusStateRow } from "./LiveStatusStateRow";

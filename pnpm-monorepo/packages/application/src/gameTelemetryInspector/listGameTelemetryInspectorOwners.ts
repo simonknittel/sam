@@ -10,8 +10,8 @@ import type { CitizenReference } from "../citizenReference.js";
 import type { ApplicationContext } from "../context.js";
 import { ForbiddenError } from "../errors.js";
 import {
+  listLiveSharingOwners,
   listRequestableOwners,
-  listSharingOwners,
   RemoteControlProgramErrorMessage,
 } from "../remoteControlProgram/index.js";
 
@@ -51,7 +51,7 @@ const compareByHandle = (
   const firstHandle = first.citizen.handle;
   const secondHandle = second.citizen.handle;
   if (firstHandle !== secondHandle) {
-    // Like the order of `listSharingOwners()`: the citizens without a handle last
+    // Like the order of `listLiveSharingOwners()`: the citizens without a handle last
     if (firstHandle === null) return 1;
     if (secondHandle === null) return -1;
     return firstHandle.localeCompare(secondHandle);
@@ -63,48 +63,43 @@ const compareByHandle = (
 /**
  * The viewer and the other owners whose Game Telemetry the viewer can
  * inspect now: an owner who shares the live data of a state of the Game
- * Telemetry with the viewer (`listSharingOwners()`), or whose grant for
+ * Telemetry with the viewer (`listLiveSharingOwners()`), or whose grant for
  * actions names the viewer (`listRequestableOwners()`), with the actions of
  * these grants. The Inspector shows only live data, thus a history grant
  * alone does not list an owner.
  *
- * @throws ForbiddenError the errors of `listSharingOwners()` and
+ * @throws ForbiddenError the errors of `listLiveSharingOwners()` and
  * `listRequestableOwners()`
  */
 export const listGameTelemetryInspectorOwners = async (
   context: ApplicationContext,
   actor: Actor,
 ): Promise<GameTelemetryInspectorOwners> => {
-  const [requestableOwners, ...sharingOwnersOfStates] = await Promise.all([
+  const [requestableOwners, sharingOwners] = await Promise.all([
     listRequestableOwners(context, actor, {
       capability_id: CapabilityId.GameActions,
     }),
-    ...STATE_CAPABILITY_IDS.map((capabilityId) =>
-      listSharingOwners(context, actor, { capability_id: capabilityId }),
-    ),
+    listLiveSharingOwners(context, actor, {
+      capabilityIds: STATE_CAPABILITY_IDS,
+    }),
   ]);
   // The use cases refuse an actor without a citizen
   if (!actor.citizen)
     throw new ForbiddenError(RemoteControlProgramErrorMessage.CitizenMissing);
 
-  const ownersByCitizenId = new Map<string, GameTelemetryInspectorOwner>();
-  const getOwner = (citizen: CitizenReference) => {
-    let owner = ownersByCitizenId.get(citizen.id);
-    if (!owner) {
-      owner = { citizen, liveCapabilityIds: [], actionNames: [] };
-      ownersByCitizenId.set(citizen.id, owner);
-    }
-    return owner;
-  };
-
-  STATE_CAPABILITY_IDS.forEach((capabilityId, index) => {
-    for (const { citizen, liveTimeRange } of sharingOwnersOfStates[index]
-      ?.owners ?? [])
-      if (liveTimeRange !== null)
-        getOwner(citizen).liveCapabilityIds.push(capabilityId);
-  });
+  const ownersByCitizenId = new Map<string, GameTelemetryInspectorOwner>(
+    sharingOwners.owners.map(({ citizen, liveCapabilityIds }) => [
+      citizen.id,
+      { citizen, liveCapabilityIds, actionNames: [] },
+    ]),
+  );
   for (const { citizen, actionNames } of requestableOwners.owners)
-    ownersByCitizenId.set(citizen.id, { ...getOwner(citizen), actionNames });
+    ownersByCitizenId.set(citizen.id, {
+      citizen,
+      liveCapabilityIds:
+        ownersByCitizenId.get(citizen.id)?.liveCapabilityIds ?? [],
+      actionNames,
+    });
 
   const owners = Array.from(ownersByCitizenId.values()).sort(compareByHandle);
 
@@ -114,6 +109,6 @@ export const listGameTelemetryInspectorOwners = async (
     hasMoreOwners:
       owners.length > MAXIMUM_WATCHED_OWNERS ||
       requestableOwners.hasMoreOwners ||
-      sharingOwnersOfStates.some(({ hasMoreOwners }) => hasMoreOwners),
+      sharingOwners.hasMoreOwners,
   };
 };
