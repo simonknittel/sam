@@ -10,6 +10,7 @@ export const CAPABILITY_LABELS: Readonly<Record<CapabilityId, string>> = {
   [CapabilityId.ShipStatus]: "Schiffsstatus",
   [CapabilityId.PlayerStatus]: "Spieler- und Schiffsstatus",
   [CapabilityId.WalletBalance]: "Kontostand",
+  [CapabilityId.GameActions]: "Aktionen im Spiel",
 };
 
 /** The German name of the log file connector */

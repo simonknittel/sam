@@ -128,6 +128,7 @@ const TimeText = ({ grant, now }: TimeTextProps) => {
 
   switch (operation) {
     case GrantOperation.Read:
+    case GrantOperation.Request:
       return <ValidityText grant={grant} now={now} />;
 
     case GrantOperation.ReadHistory:

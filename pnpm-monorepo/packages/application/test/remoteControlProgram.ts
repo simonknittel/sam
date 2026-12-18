@@ -221,6 +221,7 @@ export const LOG_FILE_ANNOUNCEMENT: AnnounceContent = {
       },
     ],
     connector_rules: [],
+    action_rules: [],
   },
 };
 
@@ -241,6 +242,19 @@ export const GRPC_ANNOUNCEMENT: AnnounceContent = {
   local_access_layer: {
     capability_rules: [],
     connector_rules: [{ connector_id: ConnectorId.Grpc, is_on: true }],
+    action_rules: [],
+  },
+};
+
+/**
+ * The `announce` of a desktop companion of protocol 6 with the gRPC
+ * connector, and the switches of the frames and of the actions on
+ */
+export const GRPC_ACTIONS_ANNOUNCEMENT: AnnounceContent = {
+  ...GRPC_ANNOUNCEMENT,
+  local_access_layer: {
+    ...GRPC_ANNOUNCEMENT.local_access_layer,
+    action_rules: [{ capability_id: CapabilityId.GameActions, is_on: true }],
   },
 };
 

@@ -179,10 +179,14 @@ interface KindFieldsProps {
   readonly granteeKind: GranteeKind;
 }
 
-/** A history grant has no validity: it is valid until the owner revokes it */
+/**
+ * A history grant has no validity: it is valid until the owner revokes it.
+ * A grant for actions has the validity of a live grant.
+ */
 const KindFields = ({ operation, granteeKind }: KindFieldsProps) => {
   switch (operation) {
-    case GrantOperation.Read: {
+    case GrantOperation.Read:
+    case GrantOperation.Request: {
       const isEventGrantee = granteeKind === GranteeKind.event_participants;
 
       return (

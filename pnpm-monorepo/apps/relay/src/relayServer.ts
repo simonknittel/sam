@@ -11,6 +11,7 @@ import {
 import type { AddressInfo } from "node:net";
 import type { Duplex } from "node:stream";
 import { WebSocketServer } from "ws";
+import { ActionRequestBroker } from "./actionRequests.js";
 import type { FeedEntryDelivery, StateDelivery } from "./delivery/index.js";
 import { createHttpRequestHandler, getRequestPath } from "./httpEndpoints.js";
 import { createThrottledLogger } from "./logger.js";
@@ -149,6 +150,31 @@ export const createRelayServer = ({
   const getRuntimeKey = (connection: RelayConnection) =>
     JSON.stringify([connection.ownerCitizenId, connection.runtimeId]);
 
+  const actionRequests = new ActionRequestBroker({
+    log,
+    throttledLog,
+    metrics,
+    programSwitch,
+    resultWaitMilliseconds: timing.actionResultWaitMilliseconds,
+    findActionRuntimes: (ownerCitizenId, capabilityId) =>
+      [...openConnectionsByRuntime.values()].flatMap((connection) => {
+        const { runtimeId, connectedAt } = connection;
+        return connection.ownerCitizenId === ownerCitizenId &&
+          runtimeId !== null &&
+          connectedAt !== null &&
+          connection.canApplyActions(capabilityId)
+          ? [
+              {
+                runtimeId,
+                connectedAt,
+                sendActionRequest: (content) =>
+                  connection.sendActionRequest(content),
+              },
+            ]
+          : [];
+      }),
+  });
+
   const isUserDisconnected = (userId: string) =>
     (disconnectedUsers.get(userId) ?? 0) > Date.now();
 
@@ -160,6 +186,7 @@ export const createRelayServer = ({
     programSwitch,
     timing,
     rateLimits,
+    actionRequests,
     throttledLog,
     isUserDisconnected,
     registerOpenConnection: (connection) => {
@@ -240,6 +267,7 @@ export const createRelayServer = ({
       issuer: context.urls.issuer,
       isHealthy: async () => !isClosing && (await isDatabaseAvailableCached()),
       disconnectUser,
+      requestAction: (request) => actionRequests.request(request),
     }),
   );
 
@@ -306,6 +334,8 @@ export const createRelayServer = ({
     isClosing = true;
     clearInterval(checkInterval);
     unsubscribeFromProgramSwitch?.();
+    // The app gets the answers before the close of the HTTP connections
+    actionRequests.close();
 
     const httpServerClosed = httpServer.listening
       ? new Promise<void>((resolve) => httpServer.close(() => resolve()))
@@ -337,6 +367,7 @@ export const createRelayServer = ({
         const now = Date.now();
         for (const connection of [...liveConnections]) connection.check(now);
         rateLimits.removeIdle(now);
+        actionRequests.removeIdle(now);
         for (const [userId, expiresAt] of disconnectedUsers)
           if (expiresAt <= now) disconnectedUsers.delete(userId);
       }, timing.connectionCheckIntervalMilliseconds);

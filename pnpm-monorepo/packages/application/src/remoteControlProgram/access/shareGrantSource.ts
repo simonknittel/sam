@@ -3,6 +3,7 @@ import {
   ACTIVE_CITIZEN_WHERE,
   GranteeKind,
   GrantOperation,
+  type ActionCapabilityId,
   type CapabilityId,
   type ShareGrantSource,
 } from "@sam-monorepo/domain";
@@ -51,6 +52,27 @@ export const createReadableGrantWhere = (
   owner: ACTIVE_CITIZEN_WHERE,
   capabilityIds: { hasSome: [...capabilityIds] },
   operations: { hasSome: [GrantOperation.Read, GrantOperation.ReadHistory] },
+  revokedAt: null,
+  startsAt: { lte: now },
+  OR: [{ endsAt: null }, { endsAt: { gt: now } }],
+  ...GRANT_WITH_GRANTEE_WHERE,
+});
+
+/**
+ * The grants for actions of the owner, if the owner is not deleted, which
+ * give the capability and are valid at the time. The filter only makes the
+ * query small: `getEffectiveRequestAccess()` of the domain applies the full
+ * rule again.
+ */
+export const createRequestableGrantWhere = (
+  ownerCitizenId: string,
+  capabilityId: ActionCapabilityId,
+  now: Date,
+): Prisma.ShareGrantWhereInput => ({
+  ownerId: ownerCitizenId,
+  owner: ACTIVE_CITIZEN_WHERE,
+  capabilityIds: { has: capabilityId },
+  operations: { has: GrantOperation.Request },
   revokedAt: null,
   startsAt: { lte: now },
   OR: [{ endsAt: null }, { endsAt: { gt: now } }],

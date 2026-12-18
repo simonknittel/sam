@@ -112,6 +112,8 @@ model Citizen {
   remoteControlProgramRuntimes                 RemoteControlProgramRuntime[]
   remoteControlProgramWatchLeases              RemoteControlProgramWatchLease[]
   remoteControlProgramCurrentStates            RemoteControlProgramCurrentState[]
+  receivedActionRequests                       RemoteControlProgramActionRequest[]  @relation("receivedActionRequests")
+  sentActionRequests                           RemoteControlProgramActionRequest[]  @relation("sentActionRequests")
 
   /// The login of the citizen: the user whose Discord account has the
   /// Discord ID of the citizen. Set at each sign-in and when the Discord ID

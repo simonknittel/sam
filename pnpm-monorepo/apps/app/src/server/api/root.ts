@@ -23,8 +23,10 @@ import { list as listOnSiteNotifications } from "./routers/onSiteNotifications/l
 import { unreadCount as countUnreadOnSiteNotifications } from "./routers/onSiteNotifications/unreadCount";
 import { endWatchLease } from "./routers/remoteControlProgram/endWatchLease";
 import { getSharingPopover } from "./routers/remoteControlProgram/getSharingPopover";
+import { listActionRequests } from "./routers/remoteControlProgram/listActionRequests";
 import { listOwnRuntimes } from "./routers/remoteControlProgram/listOwnRuntimes";
 import { listShareableEvents } from "./routers/remoteControlProgram/listShareableEvents";
+import { requestGameAction } from "./routers/remoteControlProgram/requestGameAction";
 import { getAssignableRoles } from "./routers/roles/getAssignableRoles";
 import { getRolesForSalaries } from "./routers/silc/getRolesForSalaries";
 import { search as searchSpynet } from "./routers/spynet/search";
@@ -86,8 +88,10 @@ export const appRouter = createTRPCRouter({
   remoteControlProgram: createTRPCRouter({
     endWatchLease,
     getSharingPopover,
+    listActionRequests,
     listOwnRuntimes,
     listShareableEvents,
+    requestGameAction,
   }),
   roles: createTRPCRouter({
     getAssignableRoles,

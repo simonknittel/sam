@@ -361,6 +361,7 @@ export {
 export { ReadMarkerSubject } from "./readMarkers/ReadMarkerSubject.js";
 export { RECORD_ID_PATTERN } from "./recordId.js";
 export * from "./remoteControlProgram/accessChangedEvent.js";
+export * from "./remoteControlProgram/actionRequests.js";
 export * from "./remoteControlProgram/catalog.js";
 export * from "./remoteControlProgram/connectionTokenAnswer.js";
 export * from "./remoteControlProgram/desktopCompanionLogin.js";

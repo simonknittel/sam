@@ -40,6 +40,8 @@ export {
   type Logger,
   type Notification,
   type RealtimeServer,
+  type RelayActionAnswer,
+  type RelayActionRequest,
   type RelayService,
   type SigningKey,
   type StorageDeleteFailure,

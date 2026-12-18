@@ -6,11 +6,13 @@ import type { FavoriteSubject } from "./favorites/FavoriteSubject.js";
 import type { WebPushPruneReason } from "./notifications/webPushPruneReason.js";
 import type { ReadAuditEventType } from "./readAuditEventTypes.js";
 import type { ReadMarkerSubject } from "./readMarkers/ReadMarkerSubject.js";
+import type { ActionRequesterKind } from "./remoteControlProgram/actionRequests.js";
 import type { CapabilityId } from "./remoteControlProgram/catalog.js";
 import type {
   GranteeKind,
   GrantOperation,
 } from "./remoteControlProgram/grantAccess.js";
+import type { ActionResult } from "./remoteControlProgram/protocol.js";
 import type { SettingScope, SettingValue } from "./settings/settingTypes.js";
 
 /**
@@ -340,6 +342,7 @@ export enum AuditEventType {
   /** @deprecated Superseded by REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V3 (adds the event of the grantee kind "event_participants") */
   REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V2 = "REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V2",
   REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V3 = "REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V3",
+  REMOTE_CONTROL_PROGRAM_ACTION_REQUEST_COMPLETED = "REMOTE_CONTROL_PROGRAM_ACTION_REQUEST_COMPLETED",
   /** @deprecated Superseded by SETTING_UPDATED (the inbox switch moved to the Setting table) */
   INBOX_AUTO_OPEN_SETTING_UPDATED = "INBOX_AUTO_OPEN_SETTING_UPDATED",
   GAME_PATCH_CREATED = "GAME_PATCH_CREATED",
@@ -2351,6 +2354,33 @@ export interface AuditEventDataByType {
     /** The times of the relay. The period starts at the connection or at the end of the previous event of the connection. */
     periodStartedAt: Date;
     periodEndedAt: Date;
+  };
+
+  /**
+   * One action request of the Remote Control Program with its result (see
+   * "Action log" of `docs/architecture/remote-control-program/README.md`),
+   * also a request that the relay refused or that reached no runtime. The
+   * actor is the user of the requester. The times are the times of the app.
+   * `runtimeId` is null when the request reached no runtime. `result` is a
+   * value of `ActionResult`. `reason` is null for `applied`, else usually a
+   * value of `ActionResultReason` (a runtime can send others).
+   */
+  [AuditEventType.REMOTE_CONTROL_PROGRAM_ACTION_REQUEST_COMPLETED]: {
+    actionRequestId: string;
+    requestId: string;
+    ownerCitizenId: string;
+    requesterCitizenId: string;
+    requesterKind: ActionRequesterKind;
+    runtimeId: string | null;
+    capabilityId: CapabilityId;
+    capabilityVersion: number;
+    actionName: string;
+    /** Null: no hold time */
+    holdMilliseconds: number | null;
+    result: ActionResult;
+    reason: string | null;
+    requestedAt: Date;
+    completedAt: Date;
   };
 
   [AuditEventType.GAME_PATCH_CREATED]: {

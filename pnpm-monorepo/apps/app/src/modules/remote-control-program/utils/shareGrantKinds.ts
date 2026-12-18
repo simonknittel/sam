@@ -1,7 +1,7 @@
 import { GrantOperation } from "@sam-monorepo/domain";
 
 /**
- * The texts of the two kinds of grants (see "Remote access layer" of
+ * The texts of the kinds of grants (see "Remote access layer" of
  * `docs/architecture/remote-control-program/README.md`)
  */
 interface ShareGrantKindTexts {
@@ -31,5 +31,12 @@ export const SHARE_GRANT_KIND_TEXTS: Readonly<
     newGrantLabel: "Neue Verlaufsfreigabe",
     granteeQuestion: "Mit wem möchtest du deine älteren Daten teilen?",
     createdText: "Verlaufsfreigabe erstellt",
+  },
+  [GrantOperation.Request]: {
+    listHeading: "Aktionsfreigaben",
+    emptyListText: "Du hast gerade keine Aktionsfreigaben.",
+    newGrantLabel: "Neue Aktionsfreigabe",
+    granteeQuestion: "Wer darf Aktionen in deinem Spiel auslösen?",
+    createdText: "Aktionsfreigabe erstellt",
   },
 };

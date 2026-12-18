@@ -3,6 +3,7 @@ import { CapabilityId } from "./catalog.js";
 import {
   findGrantValidityProblem,
   getEffectiveReadAccess,
+  getEffectiveRequestAccess,
   getGrantValidityOfPreset,
   getVisibleTimeRanges,
   GranteeKind,
@@ -12,6 +13,7 @@ import {
   isInVisibleTimeRanges,
   ReadAccessRefusal,
   type ReadAccessInput,
+  type RequestAccessInput,
   type ShareGrantSource,
 } from "./grantAccess.js";
 
@@ -180,7 +182,10 @@ describe("getEffectiveReadAccess", () => {
     ["an expired grant", [createGrant({ startsAt: YESTERDAY, endsAt: NOW })]],
     ["a grant that starts later", [createGrant({ startsAt: IN_ONE_HOUR })]],
     ["a grant of a different capability", [createGrant({ capabilityIds: [] })]],
-    ["a grant without read", [createGrant({ operations: ["request"] })]],
+    [
+      "a grant for actions",
+      [createGrant({ operations: [GrantOperation.Request] })],
+    ],
   ])("refuses the access with %s", (_, grants) => {
     expect(getEffectiveReadAccess(createInput({ grants }))).toEqual({
       isGranted: false,
@@ -221,6 +226,137 @@ describe("getEffectiveReadAccess", () => {
         }),
       ),
     ).toEqual({ isGranted: false, refusal: ReadAccessRefusal.NoValidGrant });
+  });
+});
+
+/** A grant for actions on `game_actions` to the viewer */
+const createRequestGrant = (
+  overrides: Partial<ShareGrantSource> = {},
+): ShareGrantSource =>
+  createGrant({
+    capabilityIds: [CapabilityId.GameActions],
+    operations: [GrantOperation.Request],
+    ...overrides,
+  });
+
+const createRequestInput = (
+  overrides: Partial<RequestAccessInput> = {},
+): RequestAccessInput => ({
+  isProgramTurnedOff: false,
+  viewer,
+  ownerCitizenId: "owner",
+  capabilityId: CapabilityId.GameActions,
+  grants: [createRequestGrant()],
+  now: NOW,
+  ...overrides,
+});
+
+describe("getEffectiveRequestAccess", () => {
+  test("the owner requests the own actions without a grant", () => {
+    expect(
+      getEffectiveRequestAccess(
+        createRequestInput({ ownerCitizenId: "viewer", grants: [] }),
+      ),
+    ).toEqual({ isGranted: true });
+  });
+
+  test.each([
+    [
+      "the program is off",
+      { isProgramTurnedOff: true },
+      ReadAccessRefusal.ProgramTurnedOff,
+    ],
+    [
+      "remoteControlProgram;use is missing",
+      { viewer: { ...viewer, hasRemoteControlProgramUse: false } },
+      ReadAccessRefusal.RemoteControlProgramPermissionMissing,
+    ],
+  ])("refuses the owner too when %s", (_, overrides, refusal) => {
+    expect(
+      getEffectiveRequestAccess(
+        createRequestInput({ ...overrides, ownerCitizenId: "viewer" }),
+      ),
+    ).toEqual({ isGranted: false, refusal });
+  });
+
+  test.each([
+    ["a citizen grant", createRequestGrant()],
+    [
+      "a grant to one of the roles of the viewer",
+      createRequestGrant({
+        granteeKind: GranteeKind.role,
+        granteeCitizenId: null,
+        granteeRoles: [{ roleId: "pilot" }],
+      }),
+    ],
+    [
+      "a grant to everyone",
+      createRequestGrant({
+        granteeKind: GranteeKind.everyone,
+        granteeCitizenId: null,
+      }),
+    ],
+    [
+      "a grant to the members of an event of the viewer",
+      createRequestGrant({
+        granteeKind: GranteeKind.event_participants,
+        granteeCitizenId: null,
+        granteeEventId: "operation",
+      }),
+    ],
+    ["a grant without an end", createRequestGrant({ endsAt: null })],
+  ])("%s gives the actions", (_, grant) => {
+    expect(
+      getEffectiveRequestAccess(createRequestInput({ grants: [grant] })),
+    ).toEqual({ isGranted: true });
+  });
+
+  test.each([
+    ["no grant", []],
+    [
+      "a grant to a different citizen",
+      [createRequestGrant({ granteeCitizenId: "x" })],
+    ],
+    [
+      "a grant to the members of a different event",
+      [
+        createRequestGrant({
+          granteeKind: GranteeKind.event_participants,
+          granteeCitizenId: null,
+          granteeEventId: "training",
+        }),
+      ],
+    ],
+    [
+      "a grant of a different owner",
+      [createRequestGrant({ ownerId: "other" })],
+    ],
+    ["a revoked grant", [createRequestGrant({ revokedAt: ONE_HOUR_AGO })]],
+    [
+      "an expired grant",
+      [createRequestGrant({ startsAt: YESTERDAY, endsAt: NOW })],
+    ],
+    [
+      "a grant that starts later",
+      [createRequestGrant({ startsAt: IN_ONE_HOUR })],
+    ],
+    [
+      "a grant of a different capability",
+      [createRequestGrant({ capabilityIds: [CapabilityId.PlayerStatus] })],
+    ],
+    [
+      "a live grant",
+      [createGrant({ capabilityIds: [CapabilityId.GameActions] })],
+    ],
+    [
+      "a history grant",
+      [createHistoryGrant({ capabilityIds: [CapabilityId.GameActions] })],
+    ],
+  ])("refuses the request with %s", (_, grants) => {
+    expect(getEffectiveRequestAccess(createRequestInput({ grants }))).toEqual({
+      isGranted: false,
+      refusal: ReadAccessRefusal.NoValidGrant,
+    });
   });
 });
 

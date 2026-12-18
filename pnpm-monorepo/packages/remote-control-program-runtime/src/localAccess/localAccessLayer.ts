@@ -198,6 +198,8 @@ export const createLocalAccessLayer = ({
         ],
         // The log file connector announces its capability
         connector_rules: [],
+        // The browser runtime applies no actions
+        action_rules: [],
       };
     },
 
