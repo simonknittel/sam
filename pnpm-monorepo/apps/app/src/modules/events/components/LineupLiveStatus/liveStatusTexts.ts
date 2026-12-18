@@ -3,6 +3,7 @@ import { GameLocomotion, GameMasterMode } from "@sam-monorepo/domain";
 import type { IconType } from "react-icons";
 import {
   FaArrowsUpDownLeftRight,
+  FaAtom,
   FaBolt,
   FaBurst,
   FaChair,
@@ -13,7 +14,9 @@ import {
   FaGasPump,
   FaGaugeHigh,
   FaGaugeSimple,
+  FaHandcuffs,
   FaHeart,
+  FaHeartCrack,
   FaHeartPulse,
   FaLightbulb,
   FaLinkSlash,
@@ -21,6 +24,7 @@ import {
   FaMountain,
   FaPersonWalking,
   FaPowerOff,
+  FaRadiation,
   FaRocket,
   FaShieldHalved,
   FaSliders,
@@ -32,6 +36,7 @@ import {
   FaWrench,
 } from "react-icons/fa6";
 import {
+  LifeState,
   LiveStatusSeverity,
   type StatusWithoutValue,
 } from "../../utils/lineupLiveStatus";
@@ -44,6 +49,8 @@ export const LINEUP_SHIP_ICON: IconType = FaRocket;
 
 /** The rows of the popover */
 export enum LiveStatusField {
+  /** Only for a downed or dead player */
+  LifeState = "life_state",
   Health = "health",
   Oxygen = "oxygen",
   Hunger = "hunger",
@@ -55,10 +62,16 @@ export enum LiveStatusField {
   Locomotion = "locomotion",
   Seat = "seat",
   OutsideTemperature = "outside_temperature",
+  /** Only with radiation */
+  Radiation = "radiation",
   BreathableAir = "breathable_air",
+  /** Only with a CrimeStat */
+  CrimeStat = "crime_stat",
   VehicleName = "vehicle_name",
   Speed = "speed",
   HydrogenFuel = "hydrogen_fuel",
+  /** Only with a quantum drive */
+  QuantumFuel = "quantum_fuel",
   Boost = "boost",
   GLoad = "g_load",
   AltitudeAboveGround = "altitude_above_ground",
@@ -83,6 +96,7 @@ interface LiveStatusFieldLabel {
 export const LIVE_STATUS_FIELD_LABELS: Readonly<
   Record<LiveStatusField, LiveStatusFieldLabel>
 > = {
+  [LiveStatusField.LifeState]: { label: "Zustand", icon: FaHeartCrack },
   [LiveStatusField.Health]: { label: "Gesundheit", icon: FaHeart },
   [LiveStatusField.Oxygen]: { label: "Sauerstoff", icon: FaWind },
   [LiveStatusField.Hunger]: { label: "Hunger", icon: FaUtensils },
@@ -103,10 +117,13 @@ export const LIVE_STATUS_FIELD_LABELS: Readonly<
     label: "Außentemperatur",
     icon: FaCloudSun,
   },
+  [LiveStatusField.Radiation]: { label: "Strahlung", icon: FaRadiation },
   [LiveStatusField.BreathableAir]: { label: "Atembare Luft", icon: FaLungs },
+  [LiveStatusField.CrimeStat]: { label: "CrimeStat", icon: FaHandcuffs },
   [LiveStatusField.VehicleName]: { label: "Modell", icon: LINEUP_SHIP_ICON },
   [LiveStatusField.Speed]: { label: "Geschwindigkeit", icon: FaGaugeHigh },
   [LiveStatusField.HydrogenFuel]: { label: "Hydrogen", icon: FaGasPump },
+  [LiveStatusField.QuantumFuel]: { label: "Quantum Fuel", icon: FaAtom },
   [LiveStatusField.Boost]: { label: "Boost", icon: FaBolt },
   [LiveStatusField.GLoad]: {
     label: "G-Force",
@@ -146,8 +163,8 @@ export const STATUS_WITHOUT_VALUE_TEXTS: Readonly<
 };
 
 /**
- * The texts for screen readers of the person icon. Only a health of 0 gives
- * the severity High.
+ * The texts for screen readers of the person icon of a living player. A
+ * downed or dead player has the text of the life state.
  */
 export const PERSON_SEVERITY_TEXTS: Readonly<
   Record<LiveStatusSeverity, string>
@@ -155,7 +172,15 @@ export const PERSON_SEVERITY_TEXTS: Readonly<
   [LiveStatusSeverity.None]: "Vitalwerte in Ordnung",
   [LiveStatusSeverity.Low]: "Vitalwerte auffällig",
   [LiveStatusSeverity.Medium]: "Vitalwerte kritisch",
-  [LiveStatusSeverity.High]: "Tot",
+  [LiveStatusSeverity.High]: "Vitalwerte sehr kritisch",
+};
+
+/** The icon of a downed or dead player and its row in the popover */
+export const LIFE_STATE_TEXTS: Readonly<
+  Record<Exclude<LifeState, LifeState.Alive>, string>
+> = {
+  [LifeState.Downed]: "Außer Gefecht",
+  [LifeState.Dead]: "Tot",
 };
 
 /** The texts for screen readers of a colored value of the popover */
@@ -191,19 +216,21 @@ export const SHIP_SEVERITY_TEXTS: Readonly<Record<LiveStatusSeverity, string>> =
     [LiveStatusSeverity.High]: "Schiff sehr kritisch",
   };
 
-/** The values of the game that the recordings show. Each other value shows as a number. */
+/**
+ * The texts of the official display of the game. Each other value shows as a
+ * number.
+ */
 const MASTER_MODE_TEXTS: ReadonlyMap<number, string> = new Map([
+  [GameMasterMode.Unspecified, "SMP"],
+  [GameMasterMode.Navigation, "NAV"],
   [GameMasterMode.Scm, "SCM"],
-  [GameMasterMode.Nav, "NAV"],
+  [GameMasterMode.Stealth, "Stealth"],
 ]);
 
 export const formatMasterMode = (masterMode: number) =>
   MASTER_MODE_TEXTS.get(masterMode) ?? `Unbekannt (${masterMode})`;
 
-/**
- * The values of the game that the recordings show. The schema accepts each
- * value, thus an other value shows as a number.
- */
+/** The schema accepts each value, thus an other value shows as a number. */
 const LOCOMOTION_TEXTS: ReadonlyMap<number, string> = new Map([
   [GameLocomotion.OnFoot, "Zu Fuß"],
   [GameLocomotion.Eva, "EVA"],

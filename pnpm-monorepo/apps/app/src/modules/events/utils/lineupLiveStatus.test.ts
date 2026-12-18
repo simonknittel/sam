@@ -2,12 +2,14 @@ import { CurrentStateStatus } from "@/modules/remote-control-program/consumer/cu
 import {
   CapabilityId,
   ConnectorId,
-  GameDoors,
-  GameLandingGear,
+  GameDeploymentState,
+  GameEventType,
   GameLocomotion,
   GameMasterMode,
   GameQuantumTravelState,
+  GameVehicleType,
   PLAYER_STATUS_CAPABILITY,
+  type LifeEvent,
   type PlayerStatusValue,
   type PlayerVitals,
   type VehicleStatus,
@@ -15,12 +17,13 @@ import {
 import { describe, expect, test } from "vitest";
 import {
   getCountermeasureSeverities,
+  getLifeState,
   getPersonSeverity,
   getPlayerStatusParts,
   getShipSeverity,
   getShipValueSeverities,
   getVitalSeverities,
-  isDead,
+  LifeState,
   LiveStatusSeverity,
   type VitalSeverities,
 } from "./lineupLiveStatus";
@@ -35,13 +38,16 @@ const HEALTHY_VITALS: PlayerVitals = {
   heart_rate: 72,
   gravity: 1,
   pressure: 1,
+  intoxication_level: 0,
   locomotion: GameLocomotion.OnFoot,
   crew_role: 0,
   seat_name: null,
   outside_temperature: 21,
   has_breathable_air: true,
+  ambient_radiation_rate: 0,
   player_name: "TestPilot",
   operator_mode: null,
+  crime_stat: 0,
 };
 
 const HEALTHY_SEVERITIES: VitalSeverities = {
@@ -51,6 +57,8 @@ const HEALTHY_SEVERITIES: VitalSeverities = {
   thirst: LiveStatusSeverity.None,
   bodyTemperature: LiveStatusSeverity.None,
   heartRate: LiveStatusSeverity.None,
+  outsideTemperature: LiveStatusSeverity.None,
+  radiation: LiveStatusSeverity.None,
   breathableAir: LiveStatusSeverity.None,
 };
 
@@ -102,6 +110,45 @@ const SUPPLY_CASES = SUPPLY_LIMITS.flatMap(
   },
 );
 
+/**
+ * The official limits of the health and of the oxygen (in percent): at 50
+ * yellow, at 25 orange, at 10 red. The limits compare the shown value.
+ */
+const VITALS_LIMITS: readonly (readonly [
+  percent: number,
+  severity: LiveStatusSeverity,
+])[] = [
+  [50.1, LiveStatusSeverity.None],
+  [50, LiveStatusSeverity.Low],
+  [25.1, LiveStatusSeverity.Low],
+  [25, LiveStatusSeverity.Medium],
+  [10.1, LiveStatusSeverity.Medium],
+  [10, LiveStatusSeverity.High],
+  [0, LiveStatusSeverity.High],
+];
+
+const HEALTH_AND_OXYGEN_CASES = VITALS_LIMITS.flatMap(
+  ([percent, severity]): VitalsCase[] => [
+    {
+      name: `health ${percent}`,
+      change: { health: { current: percent, maximum: 100 } },
+      severities: { health: severity },
+      person: severity,
+    },
+    // The popover shows the oxygen without decimals
+    ...(Number.isInteger(percent)
+      ? [
+          {
+            name: `oxygen ${percent} %`,
+            change: { oxygen: { current: percent / 100, maximum: 1 } },
+            severities: { oxygen: severity },
+            person: severity,
+          },
+        ]
+      : []),
+  ],
+);
+
 /** Each limit of each value, with the severity of the value and of the person icon */
 describe("the severities of the vitals", () => {
   test.each<VitalsCase>([
@@ -111,71 +158,12 @@ describe("the severities of the vitals", () => {
       severities: {},
       person: LiveStatusSeverity.None,
     },
-    {
-      name: "health 70",
-      change: { health: { current: 70, maximum: 100 } },
-      severities: {},
-      person: LiveStatusSeverity.None,
-    },
-    {
-      name: "health below 70",
-      change: { health: { current: 69.9, maximum: 100 } },
-      severities: { health: LiveStatusSeverity.Low },
-      person: LiveStatusSeverity.Low,
-    },
-    {
-      name: "health 30",
-      change: { health: { current: 30, maximum: 100 } },
-      severities: { health: LiveStatusSeverity.Low },
-      person: LiveStatusSeverity.Low,
-    },
-    {
-      name: "health below 30",
-      change: { health: { current: 29.9, maximum: 100 } },
-      severities: { health: LiveStatusSeverity.Medium },
-      person: LiveStatusSeverity.Medium,
-    },
-    {
-      name: "health just above 0",
-      change: { health: { current: 0.1, maximum: 100 } },
-      severities: { health: LiveStatusSeverity.Medium },
-      person: LiveStatusSeverity.Medium,
-    },
-    {
-      name: "health 0 without a maximum",
-      change: { health: { current: 0, maximum: 0 } },
-      severities: { health: LiveStatusSeverity.High },
-      person: LiveStatusSeverity.High,
-    },
-    {
-      name: "health 80 without a maximum",
-      change: { health: { current: 80, maximum: 0 } },
-      severities: {},
-      person: LiveStatusSeverity.None,
-    },
-    // An injury reduces the maximum: the severity uses the full health of 100
+    ...HEALTH_AND_OXYGEN_CASES,
+    // An injury reduces the maximum: the severity uses the current health
     {
       name: "health 50 of a maximum of 50",
       change: { health: { current: 50, maximum: 50 } },
       severities: { health: LiveStatusSeverity.Low },
-      person: LiveStatusSeverity.Low,
-    },
-    {
-      name: "health 20 of a maximum of 50",
-      change: { health: { current: 20, maximum: 50 } },
-      severities: { health: LiveStatusSeverity.Medium },
-      person: LiveStatusSeverity.Medium,
-    },
-    {
-      name: "oxygen at 30 %",
-      change: { oxygen: { current: 0.3, maximum: 1 } },
-      severities: {},
-      person: LiveStatusSeverity.None,
-    },
-    {
-      name: "oxygen below 30 %",
-      change: { oxygen: { current: 0.29, maximum: 1 } },
-      severities: { oxygen: LiveStatusSeverity.Low },
       person: LiveStatusSeverity.Low,
     },
     {
@@ -185,28 +173,52 @@ describe("the severities of the vitals", () => {
       person: LiveStatusSeverity.None,
     },
     {
-      name: "body temperature at 35 °C",
+      name: "body temperature 35.6 °C",
+      change: { body_temperature: 35.6 },
+      severities: {},
+      person: LiveStatusSeverity.None,
+    },
+    {
+      name: "body temperature 35.5 °C",
+      change: { body_temperature: 35.5 },
+      severities: { bodyTemperature: LiveStatusSeverity.Low },
+      person: LiveStatusSeverity.Low,
+    },
+    {
+      name: "body temperature 35 °C",
       change: { body_temperature: 35 },
+      severities: { bodyTemperature: LiveStatusSeverity.Medium },
+      person: LiveStatusSeverity.Medium,
+    },
+    {
+      name: "body temperature 34 °C",
+      change: { body_temperature: 34 },
+      severities: { bodyTemperature: LiveStatusSeverity.High },
+      person: LiveStatusSeverity.High,
+    },
+    {
+      name: "body temperature 37.9 °C",
+      change: { body_temperature: 37.9 },
       severities: {},
       person: LiveStatusSeverity.None,
     },
     {
-      name: "body temperature below 35 °C",
-      change: { body_temperature: 34.9 },
+      name: "body temperature 38 °C",
+      change: { body_temperature: 38 },
       severities: { bodyTemperature: LiveStatusSeverity.Low },
       person: LiveStatusSeverity.Low,
     },
     {
-      name: "body temperature at 39 °C",
+      name: "body temperature 39 °C",
       change: { body_temperature: 39 },
-      severities: {},
-      person: LiveStatusSeverity.None,
+      severities: { bodyTemperature: LiveStatusSeverity.Medium },
+      person: LiveStatusSeverity.Medium,
     },
     {
-      name: "body temperature above 39 °C",
-      change: { body_temperature: 39.1 },
-      severities: { bodyTemperature: LiveStatusSeverity.Low },
-      person: LiveStatusSeverity.Low,
+      name: "body temperature 40 °C",
+      change: { body_temperature: 40 },
+      severities: { bodyTemperature: LiveStatusSeverity.High },
+      person: LiveStatusSeverity.High,
     },
     // The pulse has no effect on the person icon. The popover shows it
     // without decimals, and the limits compare the shown value.
@@ -223,18 +235,42 @@ describe("the severities of the vitals", () => {
       person: LiveStatusSeverity.None,
     },
     {
-      name: "pulse 169.4 (shown as 169)",
-      change: { heart_rate: 169.4 },
-      severities: { heartRate: LiveStatusSeverity.Low },
-      person: LiveStatusSeverity.None,
-    },
-    {
       name: "pulse 169.5 (shown as 170)",
       change: { heart_rate: 169.5 },
       severities: { heartRate: LiveStatusSeverity.High },
       person: LiveStatusSeverity.None,
     },
-    // The breathable air has no effect on the person icon
+    // The outside temperature, the radiation and the breathable air have no effect on the person icon
+    {
+      name: "outside temperature -20 °C",
+      change: { outside_temperature: -20 },
+      severities: { outsideTemperature: LiveStatusSeverity.Low },
+      person: LiveStatusSeverity.None,
+    },
+    {
+      name: "outside temperature 40 °C",
+      change: { outside_temperature: 40 },
+      severities: { outsideTemperature: LiveStatusSeverity.Low },
+      person: LiveStatusSeverity.None,
+    },
+    {
+      name: "radiation 0.3",
+      change: { ambient_radiation_rate: 0.3 },
+      severities: { radiation: LiveStatusSeverity.Low },
+      person: LiveStatusSeverity.None,
+    },
+    {
+      name: "radiation 0.7",
+      change: { ambient_radiation_rate: 0.7 },
+      severities: { radiation: LiveStatusSeverity.Medium },
+      person: LiveStatusSeverity.None,
+    },
+    {
+      name: "radiation 1.5",
+      change: { ambient_radiation_rate: 1.5 },
+      severities: { radiation: LiveStatusSeverity.High },
+      person: LiveStatusSeverity.None,
+    },
     {
       name: "no breathable air",
       change: { has_breathable_air: false },
@@ -257,26 +293,14 @@ describe("the severities of the vitals", () => {
       person: LiveStatusSeverity.None,
     },
     {
-      name: "critical health with low oxygen",
+      name: "low health with critical oxygen",
       change: {
-        health: { current: 10, maximum: 100 },
+        health: { current: 40, maximum: 100 },
         oxygen: { current: 0.1, maximum: 1 },
       },
       severities: {
-        health: LiveStatusSeverity.Medium,
-        oxygen: LiveStatusSeverity.Low,
-      },
-      person: LiveStatusSeverity.Medium,
-    },
-    {
-      name: "dead with low oxygen",
-      change: {
-        health: { current: 0, maximum: 100 },
-        oxygen: { current: 0, maximum: 1 },
-      },
-      severities: {
-        health: LiveStatusSeverity.High,
-        oxygen: LiveStatusSeverity.Low,
+        health: LiveStatusSeverity.Low,
+        oxygen: LiveStatusSeverity.High,
       },
       person: LiveStatusSeverity.High,
     },
@@ -309,11 +333,6 @@ describe("the person icon", () => {
       change: { thirst: { current: 30, maximum: 100 } },
       person: LiveStatusSeverity.None,
     },
-    {
-      name: "health 0 gives dead",
-      change: { health: { current: 0, maximum: 100 } },
-      person: LiveStatusSeverity.High,
-    },
   ] satisfies Omit<VitalsCase, "severities">[])(
     "$name",
     ({ change, person }) => {
@@ -326,21 +345,44 @@ describe("the person icon", () => {
       expect(getPersonSeverity(vitals)).toBe(person);
     },
   );
+});
 
-  test("only a health of 0 is dead", () => {
-    expect(
-      isDead({ ...HEALTHY_VITALS, health: { current: 0, maximum: 100 } }),
-    ).toBe(true);
-    expect(
-      isDead({ ...HEALTHY_VITALS, health: { current: 0.1, maximum: 100 } }),
-    ).toBe(false);
-    expect(
-      isDead({
-        ...HEALTHY_VITALS,
-        health: { current: 100, maximum: 100 },
-        hunger: { current: 0, maximum: 100 },
-      }),
-    ).toBe(false);
+/** The last life event stays until the next one: the game has no event of a revive */
+describe("the life state", () => {
+  const createLifeEvent = (type: number): LifeEvent => ({
+    type,
+    occurred_at: "2026-12-18T19:00:00.000Z",
+  });
+
+  test.each([
+    { name: "no event", event: null, lifeState: LifeState.Alive },
+    {
+      name: "the spawn",
+      event: createLifeEvent(GameEventType.ActorSpawn),
+      lifeState: LifeState.Alive,
+    },
+    {
+      name: "the death",
+      event: createLifeEvent(GameEventType.ActorDead),
+      lifeState: LifeState.Dead,
+    },
+    {
+      name: "the respawn",
+      event: createLifeEvent(GameEventType.ActorRespawn),
+      lifeState: LifeState.Alive,
+    },
+    {
+      name: "the downed event",
+      event: createLifeEvent(GameEventType.ActorDowned),
+      lifeState: LifeState.Downed,
+    },
+    {
+      name: "an unknown value of the game",
+      event: createLifeEvent(99),
+      lifeState: LifeState.Alive,
+    },
+  ])("$name gives $lifeState", ({ event, lifeState }) => {
+    expect(getLifeState(event)).toBe(lifeState);
   });
 });
 
@@ -349,28 +391,58 @@ const FLYING_VEHICLE: VehicleStatus = {
   name: "RSI Apollo Medivac",
   class_name: "RSI_Apollo_Medivac",
   manufacturer: "Roberts Space Industries",
+  type: GameVehicleType.Spaceship,
   speed: 212,
+  vertical_speed: 0,
+  heading: 0,
   hydrogen_fuel: 0.94,
-  boost_capacity: 0.5,
+  quantum_fuel: 0.8,
+  boost: { is_engaged: false, output: 0, reserves: 1, is_critical: false },
   g_load: 1.2,
+  g_load_peak: 2,
   altitude_above_ground: null,
+  altitude_above_sea_level: null,
+  atmospheric_density: 0,
   countermeasures: { decoys: 50, noise: 24 },
-  power: { main: true, thrusters: true, weapons: true, shields: true },
+  power: {
+    main: true,
+    thrusters: true,
+    weapons: true,
+    shields: true,
+    coolers: true,
+    life_support: true,
+    gravity_generators: true,
+    sensors: true,
+  },
   has_lights_on: false,
   is_landed: false,
-  landing_gear: GameLandingGear.Up,
-  doors: GameDoors.Closed,
-  master_mode: GameMasterMode.Scm,
+  landing_gear: GameDeploymentState.Retracted,
+  vtol: null,
+  transformation: null,
+  doors: null,
+  annunciators: null,
+  master_mode: { mode: GameMasterMode.Scm, is_spooled: true },
   shields: { total: 1, faces: [1] },
   hull_health: 1,
   flight_settings: {
-    is_coupled: true,
-    has_gravity_compensation: true,
-    has_g_safe: true,
-    has_sticky_throttle: false,
-    has_speed_limiter: true,
-    has_advanced_hud: true,
-    has_wind_compensation: true,
+    coupled: { is_enabled: true, is_active: true },
+    esp: { is_enabled: true, is_active: true },
+    gravity_compensation: { is_enabled: true, is_active: true },
+    g_safe: { is_enabled: true, is_active: true },
+    cruise_control: { is_enabled: false, is_active: false },
+    speed_limiter: { is_enabled: true, is_active: true },
+    proximity_assist: { is_enabled: false, is_active: false },
+    landing_proximity_assist: { is_enabled: true, is_active: false },
+    stability_assist: { is_enabled: true, is_active: true },
+    ifcs_core: { is_enabled: true, is_active: true },
+    wind_compensation: { is_enabled: true, is_active: true },
+    command_behaviour: { is_enabled: true, is_active: true },
+    has_spacebrake_boost: true,
+    has_g_safe_off_while_boosting: true,
+    has_advanced_hud_scm: true,
+    has_advanced_hud_nav: false,
+    has_advanced_hud_labels: false,
+    has_course_prediction: true,
     has_light_amplification: false,
   },
   quantum_travel: {
@@ -442,6 +514,8 @@ describe("the severities of the hull and of the shields", () => {
     expect(getShipValueSeverities(vehicle)).toEqual({
       hullHealth: severity,
       shields: severity,
+      hydrogenFuel: LiveStatusSeverity.None,
+      quantumFuel: LiveStatusSeverity.None,
     });
     // The hull gives the icon its severity
     expect(getShipSeverity({ ...FLYING_VEHICLE, hull_health: ratio })).toBe(
@@ -467,9 +541,9 @@ describe("the severities of the hull and of the shields", () => {
   );
 
   test("shields without power are yellow, for example in NAV mode", () => {
-    const vehicle = {
+    const vehicle: VehicleStatus = {
       ...FLYING_VEHICLE,
-      power: { ...FLYING_VEHICLE.power, shields: false },
+      power: { ...FLYING_VEHICLE.power!, shields: false },
       shields: { total: 0, faces: [] },
     };
 
@@ -477,6 +551,38 @@ describe("the severities of the hull and of the shields", () => {
       LiveStatusSeverity.Low,
     );
     expect(getShipSeverity(vehicle)).toBe(LiveStatusSeverity.Low);
+  });
+
+  test("a vehicle without shields and without a hull health has no severity for them", () => {
+    const vehicle = { ...FLYING_VEHICLE, shields: null, hull_health: null };
+
+    expect(getShipValueSeverities(vehicle)).toEqual({
+      hullHealth: LiveStatusSeverity.None,
+      shields: LiveStatusSeverity.None,
+      hydrogenFuel: LiveStatusSeverity.None,
+      quantumFuel: LiveStatusSeverity.None,
+    });
+    expect(getShipSeverity(vehicle)).toBe(LiveStatusSeverity.None);
+  });
+
+  // The official limits of the fuel: at 50 % yellow, at 20 % orange
+  test.each([
+    { fuel: 0.51, severity: LiveStatusSeverity.None },
+    { fuel: 0.5, severity: LiveStatusSeverity.Low },
+    { fuel: 0.2, severity: LiveStatusSeverity.Medium },
+    { fuel: 0, severity: LiveStatusSeverity.Medium },
+  ])("a fuel of $fuel does not change the ship icon", ({ fuel, severity }) => {
+    const vehicle = {
+      ...FLYING_VEHICLE,
+      hydrogen_fuel: fuel,
+      quantum_fuel: fuel,
+    };
+
+    expect(getShipValueSeverities(vehicle)).toMatchObject({
+      hydrogenFuel: severity,
+      quantumFuel: severity,
+    });
+    expect(getShipSeverity(vehicle)).toBe(LiveStatusSeverity.None);
   });
 
   test("the ship icon has the worst severity", () => {
@@ -530,11 +636,13 @@ describe("the person and the ship of one player_status", () => {
           vehicle: null,
           weapons: null,
           tracked_contract: null,
+          last_life_event: null,
         }),
       ),
     ).toEqual({
       vitals: { status: CurrentStateStatus.Current, value: HEALTHY_VITALS },
       vehicle: { status: CurrentStateStatus.NoValue, value: null },
+      lifeState: LifeState.Alive,
     });
     expect(
       getPlayerStatusParts(
@@ -543,11 +651,16 @@ describe("the person and the ship of one player_status", () => {
           vehicle: FLYING_VEHICLE,
           weapons: null,
           tracked_contract: null,
+          last_life_event: {
+            type: GameEventType.ActorDead,
+            occurred_at: RECEIVED_AT.toISOString(),
+          },
         }),
       ),
     ).toEqual({
       vitals: { status: CurrentStateStatus.NoValue, value: null },
       vehicle: { status: CurrentStateStatus.Stale, value: FLYING_VEHICLE },
+      lifeState: LifeState.Dead,
     });
   });
 
@@ -559,6 +672,6 @@ describe("the person and the ship of one player_status", () => {
         status: CurrentStateStatus.NotShared,
         state: null,
       }),
-    ).toEqual({ vitals: part, vehicle: part });
+    ).toEqual({ vitals: part, vehicle: part, lifeState: null });
   });
 });

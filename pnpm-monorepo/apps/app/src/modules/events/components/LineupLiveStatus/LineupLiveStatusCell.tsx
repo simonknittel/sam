@@ -8,18 +8,22 @@ import {
   type VehicleStatus,
 } from "@sam-monorepo/domain";
 import clsx from "clsx";
-import { FaSkull, FaUser } from "react-icons/fa6";
+import type { IconType } from "react-icons";
+import { FaSkull, FaUser, FaUserInjured } from "react-icons/fa6";
 import {
   getPersonSeverity,
   getPlayerStatusParts,
   getShipSeverity,
-  isDead,
+  LifeState,
+  LiveStatusSeverity,
+  type PlayerStatusParts,
   type PlayerStatusPartView,
 } from "../../utils/lineupLiveStatus";
 import { LineupLiveStatusDetails } from "./LineupLiveStatusDetails";
 import { useLineupLiveStatus } from "./LineupLiveStatusProvider";
 import { LIVE_STATUS_SEVERITY_CLASS_NAMES } from "./liveStatusSeverityClassNames";
 import {
+  LIFE_STATE_TEXTS,
   LINEUP_SHIP_ICON,
   PERSON_SEVERITY_TEXTS,
   SHIP_SEVERITY_TEXTS,
@@ -55,13 +59,42 @@ const getShipIcon = (vehicle: PlayerStatusPartView<VehicleStatus>) => {
   }
 };
 
-const getPersonIcon = (vitals: PlayerStatusPartView<PlayerVitals>) => {
+const LIFE_STATE_ICONS: Readonly<
+  Record<Exclude<LifeState, LifeState.Alive>, IconType>
+> = {
+  [LifeState.Downed]: FaUserInjured,
+  [LifeState.Dead]: FaSkull,
+};
+
+/**
+ * A downed or dead player has its own red icon, also without vitals (see
+ * `getLifeState()`)
+ */
+const getPersonIcon = (
+  playerStatus: CurrentStateStatus,
+  { vitals, lifeState }: PlayerStatusParts,
+) => {
+  if (
+    playerStatus === CurrentStateStatus.Current &&
+    lifeState !== null &&
+    lifeState !== LifeState.Alive
+  )
+    return {
+      icon: LIFE_STATE_ICONS[lifeState],
+      className: LIVE_STATUS_SEVERITY_CLASS_NAMES[LiveStatusSeverity.High],
+      text: LIFE_STATE_TEXTS[lifeState],
+    };
+
+  return getVitalsIcon(vitals);
+};
+
+const getVitalsIcon = (vitals: PlayerStatusPartView<PlayerVitals>) => {
   switch (vitals.status) {
     case CurrentStateStatus.Current: {
       const severity = getPersonSeverity(vitals.value);
 
       return {
-        icon: isDead(vitals.value) ? FaSkull : FaUser,
+        icon: FaUser,
         className: LIVE_STATUS_SEVERITY_CLASS_NAMES[severity],
         text: PERSON_SEVERITY_TEXTS[severity],
       };
@@ -95,7 +128,8 @@ interface Props {
 
 /**
  * The live status of the citizen of a position: the person icon with the
- * color of the vitals, and the ship icon with the color of the
+ * color of the vitals (a different icon for a downed or dead player), and
+ * the ship icon with the color of the hull, of the shields and of the
  * countermeasures. Without readable current vitals, the person icon is
  * grey. The ship icon shows only with a vehicle. The popover shows the
  * values.
@@ -105,7 +139,7 @@ export const LineupLiveStatusCell = ({ citizen }: Props) => {
   const playerStatus = getState(citizen.id, CapabilityId.PlayerStatus);
   const parts = getPlayerStatusParts(playerStatus);
 
-  const personIcon = getPersonIcon(parts.vitals);
+  const personIcon = getPersonIcon(playerStatus.status, parts);
   const shipIcon = getShipIcon(parts.vehicle);
   const PersonIcon = personIcon.icon;
 

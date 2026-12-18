@@ -22,8 +22,11 @@ import {
   getShipValueSeverities,
   getVitalSeverities,
   HEART_RATE_DECIMALS,
+  LifeState,
+  LiveStatusSeverity,
+  RADIATION_DECIMALS,
   STAT_DECIMALS,
-  type LiveStatusSeverity,
+  TEMPERATURE_DECIMALS,
   type PlayerStatusParts,
   type StatusWithoutValue,
 } from "../../utils/lineupLiveStatus";
@@ -31,6 +34,7 @@ import { LIVE_STATUS_SEVERITY_CLASS_NAMES } from "./liveStatusSeverityClassNames
 import {
   formatLocomotion,
   formatMasterMode,
+  LIFE_STATE_TEXTS,
   LIVE_STATUS_FIELD_LABELS,
   LiveStatusField,
   NO_VEHICLE_TEXT,
@@ -68,20 +72,38 @@ interface Props {
 
 /**
  * The values of the popover of the lineup status in the groups "Person" and
- * "Schiff". Without a value, a group shows the reason. The values with
- * limits have the color of their severity. While a group has values, the
- * footer shows the game environment and the age of the state.
+ * "Schiff". A downed or dead player has the row "Zustand" first. Without a
+ * value, a group shows the reason. The values with limits have the color of
+ * their severity. While a group has values, the footer shows the game
+ * environment and the age of the state.
  */
 export const LineupLiveStatusDetails = ({
   playerStatus,
-  parts: { vitals, vehicle },
+  parts: { vitals, vehicle, lifeState },
   now,
 }: Props) => {
+  const shownLifeState =
+    lifeState === null || lifeState === LifeState.Alive ? null : lifeState;
+
   return (
     // The groups show next to each other when the popover has the space, for example not on a phone
     <div className="@container w-[34rem] max-w-[calc(100vw-4rem)]">
       <div className="grid gap-4 @lg:grid-cols-2 @lg:gap-6">
         <StateGroup heading="Person" status={vitals.status}>
+          {shownLifeState && (
+            <ValueList>
+              <ValueRow
+                field={LiveStatusField.LifeState}
+                severity={
+                  playerStatus.status === CurrentStateStatus.Current
+                    ? LiveStatusSeverity.High
+                    : undefined
+                }
+              >
+                {LIFE_STATE_TEXTS[shownLifeState]}
+              </ValueRow>
+            </ValueList>
+          )}
           {vitals.value ? (
             <PersonValues
               vitals={vitals.value}
@@ -104,9 +126,10 @@ export const LineupLiveStatusDetails = ({
         </StateGroup>
       </div>
 
-      {playerStatus.state && (vitals.value || vehicle.value) && (
-        <StateFooter view={playerStatus} now={now} />
-      )}
+      {playerStatus.state &&
+        (vitals.value || vehicle.value || shownLifeState) && (
+          <StateFooter view={playerStatus} now={now} />
+        )}
     </div>
   );
 };
@@ -269,7 +292,7 @@ const PersonValues = ({ vitals, isStale }: PersonValuesProps) => {
         field={LiveStatusField.BodyTemperature}
         severity={severities?.bodyTemperature}
       >
-        {formatNumber(format, vitals.body_temperature, 1)} °C
+        {formatNumber(format, vitals.body_temperature, TEMPERATURE_DECIMALS)} °C
       </ValueRow>
       <ValueRow
         field={LiveStatusField.HeartRate}
@@ -294,15 +317,36 @@ const PersonValues = ({ vitals, isStale }: PersonValuesProps) => {
           <GameName name={vitals.seat_name} />
         )}
       </ValueRow>
-      <ValueRow field={LiveStatusField.OutsideTemperature}>
-        {formatNumber(format, vitals.outside_temperature, 1)} °C
+      <ValueRow
+        field={LiveStatusField.OutsideTemperature}
+        severity={severities?.outsideTemperature}
+      >
+        {formatNumber(format, vitals.outside_temperature, TEMPERATURE_DECIMALS)}{" "}
+        °C
       </ValueRow>
+      {vitals.ambient_radiation_rate > 0 && (
+        <ValueRow
+          field={LiveStatusField.Radiation}
+          severity={severities?.radiation}
+        >
+          {formatNumber(
+            format,
+            vitals.ambient_radiation_rate,
+            RADIATION_DECIMALS,
+          )}
+        </ValueRow>
+      )}
       <ValueRow
         field={LiveStatusField.BreathableAir}
         severity={severities?.breathableAir}
       >
         {vitals.has_breathable_air ? "Ja" : "Nein"}
       </ValueRow>
+      {vitals.crime_stat > 0 && (
+        <ValueRow field={LiveStatusField.CrimeStat}>
+          {formatNumber(format, vitals.crime_stat, 0)}
+        </ValueRow>
+      )}
     </ValueList>
   );
 };
@@ -314,6 +358,21 @@ interface ShipValuesProps {
 }
 
 const formatOnOff = (isOn: boolean) => (isOn ? "an" : "aus");
+
+/** Undefined: the game gives no power state of the vehicle */
+const formatPower = (isOn: boolean | undefined) =>
+  isOn === undefined ? NO_VALUE_TEXT : formatOnOff(isOn);
+
+/** The strength of the shields while they have power, else "aus" */
+const formatShields = (
+  format: Formatter,
+  { shields, power }: VehicleStatus,
+) => {
+  if (shields === null) return NO_VALUE_TEXT;
+  return power?.shields === false
+    ? formatOnOff(false)
+    : formatRatio(format, shields.total);
+};
 
 const ShipValues = ({ vehicle, isStale }: ShipValuesProps) => {
   const format = useFormatter();
@@ -332,14 +391,28 @@ const ShipValues = ({ vehicle, isStale }: ShipValuesProps) => {
       <ValueRow field={LiveStatusField.Speed}>
         {formatNumber(format, vehicle.speed, 0)} m/s
       </ValueRow>
-      <ValueRow field={LiveStatusField.HydrogenFuel}>
+      <ValueRow
+        field={LiveStatusField.HydrogenFuel}
+        severity={shipSeverities?.hydrogenFuel}
+      >
         {formatRatio(format, vehicle.hydrogen_fuel)}
       </ValueRow>
+      {/* Null without a quantum drive */}
+      {vehicle.quantum_fuel !== null && (
+        <ValueRow
+          field={LiveStatusField.QuantumFuel}
+          severity={shipSeverities?.quantumFuel}
+        >
+          {formatRatio(format, vehicle.quantum_fuel)}
+        </ValueRow>
+      )}
       <ValueRow field={LiveStatusField.Boost}>
-        {formatRatio(format, vehicle.boost_capacity)}
+        {formatRatio(format, vehicle.boost.reserves)}
       </ValueRow>
       <ValueRow field={LiveStatusField.GLoad}>
-        {formatNumber(format, vehicle.g_load, 1)} g
+        {vehicle.g_load === null
+          ? NO_VALUE_TEXT
+          : `${formatNumber(format, vehicle.g_load, 1)} g`}
       </ValueRow>
       <ValueRow field={LiveStatusField.AltitudeAboveGround}>
         {vehicle.altitude_above_ground === null
@@ -364,37 +437,38 @@ const ShipValues = ({ vehicle, isStale }: ShipValuesProps) => {
         </>
       )}
       <ValueRow field={LiveStatusField.MainPower}>
-        {formatOnOff(vehicle.power.main)}
+        {formatPower(vehicle.power?.main)}
       </ValueRow>
       <ValueRow field={LiveStatusField.ThrusterPower}>
-        {formatOnOff(vehicle.power.thrusters)}
+        {formatPower(vehicle.power?.thrusters)}
       </ValueRow>
       <ValueRow field={LiveStatusField.WeaponPower}>
-        {formatOnOff(vehicle.power.weapons)}
+        {formatPower(vehicle.power?.weapons)}
       </ValueRow>
       <ValueRow
         field={LiveStatusField.HullHealth}
         severity={shipSeverities?.hullHealth}
       >
-        {formatRatio(format, vehicle.hull_health)}
+        {vehicle.hull_health === null
+          ? NO_VALUE_TEXT
+          : formatRatio(format, vehicle.hull_health)}
       </ValueRow>
-      {/* The strength of the shields while they have power, else "aus" */}
       <ValueRow
         field={LiveStatusField.ShieldPower}
         severity={shipSeverities?.shields}
       >
-        {vehicle.power.shields
-          ? formatRatio(format, vehicle.shields.total)
-          : formatOnOff(false)}
+        {formatShields(format, vehicle)}
       </ValueRow>
       <ValueRow field={LiveStatusField.Lights}>
         {formatOnOff(vehicle.has_lights_on)}
       </ValueRow>
       <ValueRow field={LiveStatusField.Decoupled}>
-        {vehicle.flight_settings.is_coupled ? "nein" : "ja"}
+        {vehicle.flight_settings.coupled.is_enabled ? "nein" : "ja"}
       </ValueRow>
       <ValueRow field={LiveStatusField.MasterMode}>
-        {formatMasterMode(vehicle.master_mode)}
+        {vehicle.master_mode === null
+          ? NO_VALUE_TEXT
+          : formatMasterMode(vehicle.master_mode.mode)}
       </ValueRow>
     </ValueList>
   );
