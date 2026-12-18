@@ -128,7 +128,7 @@ const PLAYER_STATE = {
   locomotion: int32Field(1),
   /** 1 in the pilot seat of a powered ship. Absent on foot. */
   crewRole: int32Field(2),
-  /** For example `RSI_Apollo_SCItem_SeatDashboard_Pilot_902047002420` */
+  /** For example `RSI_Apollo_SCItem_SeatDashboard_Pilot_100000000002` */
   seatName: stringField(3),
   /** In aUEC */
   walletBalance: int64Field(4),
@@ -171,7 +171,7 @@ const WEAPON_SETTINGS = {
 
 /** 4.4[n]. Field 4 (always on) is not clear. */
 const WEAPON = {
-  /** With the entity id, for example `KLWE_LaserRepeater_S4_902047002432` */
+  /** With the entity id, for example `KLWE_LaserRepeater_S4_100000000013` */
   name: stringField(1),
   /** A flag: the weapon has power */
   isPowered: int32Field(2),

@@ -232,7 +232,7 @@ interface GameNameProps {
 
 /**
  * A name of the game interface as uploaded, for example `RSI Apollo Medivac`
- * or `RSI_Apollo_SCItem_SeatDashboard_Pilot_902047002420`
+ * or `RSI_Apollo_SCItem_SeatDashboard_Pilot_100000000002`
  */
 const GameName = ({ name }: GameNameProps) => (
   <span className="block truncate" title={name}>

@@ -164,7 +164,7 @@ export const playerVitalsSchema = z.object({
   crew_role: gameEnumSchema,
   /**
    * The seat as the gRPC interface gives it, with the entity id of the game,
-   * for example `RSI_Apollo_SCItem_SeatDashboard_Pilot_902047002420`. Null
+   * for example `RSI_Apollo_SCItem_SeatDashboard_Pilot_100000000002`. Null
    * without a seat.
    */
   seat_name: gameTextSchema.nullable(),
@@ -296,7 +296,7 @@ export const weaponsStatusSchema = z.object({
       z.object({
         /**
          * With the entity id of the game, as the gRPC interface gives it, for
-         * example `KLWE_LaserRepeater_S4_902047002432`
+         * example `KLWE_LaserRepeater_S4_100000000013`
          */
         name: gameTextSchema,
         is_powered: z.boolean(),
