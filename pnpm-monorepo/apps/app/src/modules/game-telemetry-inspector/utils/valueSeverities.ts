@@ -41,7 +41,8 @@ export const getValueSeverities = (
 
   if (vehicle) {
     const shipSeverities = getShipValueSeverities(vehicle);
-    severities.set("vehicle.hydrogen_fuel", shipSeverities.hydrogenFuel);
+    if (vehicle.hydrogen_fuel !== null)
+      severities.set("vehicle.hydrogen_fuel", shipSeverities.hydrogenFuel);
     if (vehicle.quantum_fuel !== null)
       severities.set("vehicle.quantum_fuel", shipSeverities.quantumFuel);
     if (vehicle.hull_health !== null)

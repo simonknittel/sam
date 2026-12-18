@@ -553,8 +553,14 @@ describe("the severities of the hull and of the shields", () => {
     expect(getShipSeverity(vehicle)).toBe(LiveStatusSeverity.Low);
   });
 
-  test("a vehicle without shields and without a hull health has no severity for them", () => {
-    const vehicle = { ...FLYING_VEHICLE, shields: null, hull_health: null };
+  test("a vehicle without shields, hull health and fuel has no severity for them", () => {
+    const vehicle = {
+      ...FLYING_VEHICLE,
+      shields: null,
+      hull_health: null,
+      hydrogen_fuel: null,
+      quantum_fuel: null,
+    };
 
     expect(getShipValueSeverities(vehicle)).toEqual({
       hullHealth: LiveStatusSeverity.None,

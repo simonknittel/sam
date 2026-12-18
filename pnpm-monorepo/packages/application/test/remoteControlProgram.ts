@@ -411,7 +411,7 @@ export const TURRET_VEHICLE: VehicleStatus = {
   speed: 0,
   vertical_speed: null,
   heading: 0,
-  hydrogen_fuel: 0,
+  hydrogen_fuel: null,
   quantum_fuel: null,
   boost: { is_engaged: false, output: 0, reserves: 1, is_critical: false },
   g_load: 0,

@@ -84,8 +84,8 @@ ALTER TABLE "RemoteControlProgramPlayerStatusHistory" ADD CONSTRAINT "RemoteCont
 
 -- Replaces the vehicle check of version 2 with a branch for version 3. A
 -- row of version 3 with a vehicle can have no power state, no landing gear,
--- no doors, no master mode, no shields, no hull health, no g-load and no
--- quantum drive. The values of a part are all NULL or all set. The vehicle
+-- no doors, no master mode, no shields, no hull health, no hydrogen fuel, no
+-- g-load and no quantum drive. The values of a part are all NULL or all set. The vehicle
 -- check of version 3 checks the new columns.
 
 ALTER TABLE "RemoteControlProgramPlayerStatusHistory" DROP CONSTRAINT IF EXISTS "RemoteControlProgramPlayerStatusHistory_vehicle_check";
@@ -213,7 +213,6 @@ ALTER TABLE "RemoteControlProgramPlayerStatusHistory" ADD CONSTRAINT "RemoteCont
     AND "vehicleName" IS NOT NULL
     AND "vehicleClassName" IS NOT NULL
     AND "vehicleSpeed" IS NOT NULL
-    AND "vehicleHydrogenFuel" IS NOT NULL
     AND "vehicleBoostCapacity" IS NOT NULL
     AND "vehicleHasLightsOn" IS NOT NULL
     AND "vehicleIsLanded" IS NOT NULL

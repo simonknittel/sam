@@ -189,9 +189,11 @@ const getRadiationSeverity = (radiationRate: number) =>
     RADIATION_LIMITS,
   );
 
-/** The hydrogen fuel or the quantum fuel, a ratio from 0 to 1 */
-const getFuelSeverity = (fuel: number) =>
-  getLowValueSeverity(getShownPercent(fuel), FUEL_LIMITS);
+/** The hydrogen fuel or the quantum fuel, a ratio from 0 to 1. Null: the game gives none. */
+const getFuelSeverity = (fuel: number | null) =>
+  fuel === null
+    ? LiveStatusSeverity.None
+    : getLowValueSeverity(getShownPercent(fuel), FUEL_LIMITS);
 
 /**
  * The shown hunger or thirst. Null without a maximum: proto3 omits a missing
@@ -356,10 +358,7 @@ export const getShipValueSeverities = (
       : getShipRatioSeverity(vehicle.hull_health),
   shields: getShieldSeverity(vehicle),
   hydrogenFuel: getFuelSeverity(vehicle.hydrogen_fuel),
-  quantumFuel:
-    vehicle.quantum_fuel === null
-      ? LiveStatusSeverity.None
-      : getFuelSeverity(vehicle.quantum_fuel),
+  quantumFuel: getFuelSeverity(vehicle.quantum_fuel),
 });
 
 /**

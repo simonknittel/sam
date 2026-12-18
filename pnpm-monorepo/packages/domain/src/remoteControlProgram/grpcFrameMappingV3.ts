@@ -509,6 +509,18 @@ const mapQuantumTravel = (
   distance_meters: quantumTravel.remaining_distance_m,
 });
 
+/**
+ * Without power of the thrusters, the game gives no hydrogen fuel. Proto3
+ * reads the absent field as 0, thus 0 is an empty tank only with power.
+ */
+const mapHydrogenFuel = (
+  instruments: VehicleFlight["instruments"],
+  power: VehicleState["power"],
+) => {
+  const hydrogenFuel = instruments?.hydrogen_fuel ?? 0;
+  return hydrogenFuel === 0 && !power?.engines ? null : hydrogenFuel;
+};
+
 const mapVehicle = (
   vehicle: VehicleState,
   weapons: WeaponsFrame | null,
@@ -527,7 +539,7 @@ const mapVehicle = (
     speed: instruments?.speed ?? 0,
     vertical_speed: toFiniteNumber(instruments?.vertical_speed_indicator ?? 0),
     heading: instruments?.heading ?? 0,
-    hydrogen_fuel: instruments?.hydrogen_fuel ?? 0,
+    hydrogen_fuel: mapHydrogenFuel(instruments, power),
     quantum_fuel: instruments?.quantum_fuel ?? null,
     boost: {
       is_engaged: boost?.engaged ?? false,

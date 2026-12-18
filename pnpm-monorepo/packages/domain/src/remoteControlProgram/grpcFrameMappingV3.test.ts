@@ -111,7 +111,7 @@ const VEHICLE = {
   speed: 0,
   vertical_speed: 0,
   heading: 0,
-  hydrogen_fuel: 0,
+  hydrogen_fuel: null,
   quantum_fuel: null,
   boost: { is_engaged: false, output: 0, reserves: 0, is_critical: false },
   g_load: null,
@@ -206,6 +206,18 @@ describe("the vehicle", () => {
     expect(withVehicle()).toEqual({
       ...RESULT,
       values: [toPlayerStatus({ vitals: VITALS, vehicle: VEHICLE })],
+    });
+  });
+
+  // The instruments are 3.2.8.3, and the power of the thrusters is 3.2.9.2
+  test.each([
+    { name: "without power of the thrusters", hasPower: false, fuel: null },
+    { name: "with power of the thrusters", hasPower: true, fuel: 0 },
+  ])("without a hydrogen fuel $name", ({ hasPower, fuel }) => {
+    const power = [varint(1, 1), ...(hasPower ? [varint(2, 1)] : [])];
+
+    expect(withVehicle(message(9, ...power))).toMatchObject({
+      values: [{ value: { vehicle: { hydrogen_fuel: fuel } } }],
     });
   });
 

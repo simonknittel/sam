@@ -137,8 +137,8 @@ export const MAXIMUM_SHIELD_FACES = 16;
  * that it is in effect (for example not while the IFCS core is off). The
  * recordings of 5.0: `is_enabled` follows the switch of the pilot (for
  * example both flags go off with `v_ifcs_gsafe_off`, and in decoupled mode),
- * and `is_active` can stay off while it is on (for example the G-Safe
- * without power of the thrusters).
+ * and `is_active` can stay off while it is on (for example the G-Safe and
+ * the ESP without power of the thrusters).
  */
 const flightSettingSchema = z.object({
   is_enabled: z.boolean(),
@@ -172,7 +172,8 @@ export const vehicleStatusSchema = z.object({
   vertical_speed: z.number().min(-1_000_000_000).max(1_000_000_000).nullable(),
   /** The compass heading in degrees from 0 to 360 */
   heading: z.number().min(-1_000).max(1_000),
-  hydrogen_fuel: ratioSchema,
+  /** Null when the game gives none: it gives one only with power of the thrusters */
+  hydrogen_fuel: ratioSchema.nullable(),
   /** Null when the vehicle has no quantum fuel */
   quantum_fuel: ratioSchema.nullable(),
   /** The afterburner */
