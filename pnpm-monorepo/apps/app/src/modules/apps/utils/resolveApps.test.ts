@@ -1,8 +1,4 @@
-import {
-  createActor,
-  OpenDecisionKind,
-  type Actor,
-} from "@sam-monorepo/application";
+import { createActor, type Actor } from "@sam-monorepo/application";
 import { UserRole } from "@sam-monorepo/database/browser";
 import {
   AppId,
@@ -29,15 +25,16 @@ vi.mock("@/modules/event-templates/queries/hasEventTemplatesAccess", () => ({
   hasEventTemplatesAccess: vi.fn(),
 }));
 
-vi.mock("./queries/getOpenDecisionCount", () => ({
-  getOpenDecisionCount: vi.fn(),
+vi.mock("@/modules/wiki/queries/getOpenWikiPageReportCount", () => ({
+  getOpenWikiPageReportCount: vi.fn(),
 }));
 
 const { getMyReadableFlows, hasAnyReadableFlow } =
   await import("@/modules/career/queries/getMyReadableFlows");
 const { hasEventTemplatesAccess } =
   await import("@/modules/event-templates/queries/hasEventTemplatesAccess");
-const { getOpenDecisionCount } = await import("./queries/getOpenDecisionCount");
+const { getOpenWikiPageReportCount } =
+  await import("@/modules/wiki/queries/getOpenWikiPageReportCount");
 
 const createTestActor = (
   permissionStrings: readonly string[],
@@ -76,7 +73,7 @@ const mockDataAccess = (hasAccess: boolean) => {
 };
 
 beforeEach(() => {
-  vi.mocked(getOpenDecisionCount).mockResolvedValue(2);
+  vi.mocked(getOpenWikiPageReportCount).mockResolvedValue(2);
 });
 
 const tabsOf = async (appId: AppId, actor: Actor) =>
@@ -326,30 +323,16 @@ describe("no lockout", () => {
 });
 
 describe("the badge sources", () => {
-  const countFrom =
-    (counts: Partial<Record<OpenDecisionKind, number>>) =>
-    (kind: OpenDecisionKind) =>
-      Promise.resolve(counts[kind] ?? 0);
-
-  test("the new items and the open decisions add up to the dot of an app", async () => {
-    const newItemCounts = {
-      [ReadMarkerSubject.Task]: 0,
-      [ReadMarkerSubject.Event]: 2,
-      [ReadMarkerSubject.ChangelogEntry]: 0,
-    };
-
+  test("only the apps with new items have a dot", () => {
     expect(
-      await resolveAppDotBadgeCounts(
-        newItemCounts,
-        countFrom({
-          [OpenDecisionKind.EventApplication]: 3,
-          [OpenDecisionKind.LineupPositionApplication]: 1,
-          [OpenDecisionKind.WikiReport]: 4,
-        }),
-      ),
+      resolveAppDotBadgeCounts({
+        [ReadMarkerSubject.Task]: 0,
+        [ReadMarkerSubject.Event]: 2,
+        [ReadMarkerSubject.ChangelogEntry]: 1,
+      }),
     ).toEqual({
-      [AppId.Events]: 6,
-      [AppId.Wiki]: 4,
+      [AppId.Events]: 2,
+      [AppId.Changelog]: 1,
     });
   });
 });

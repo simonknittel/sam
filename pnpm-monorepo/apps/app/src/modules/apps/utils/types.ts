@@ -1,6 +1,6 @@
 import type { Page } from "@/modules/common/components/layouts/DefaultLayout/Navigation";
 import type { EmbedAuthentication } from "@/modules/embed-authentication/utils/types";
-import type { Actor, OpenDecisionKind } from "@sam-monorepo/application";
+import type { Actor } from "@sam-monorepo/application";
 import type { AppId, ReadMarkerSubject } from "@sam-monorepo/domain";
 import type { StaticImageData } from "next/image";
 import type { ComponentType, ReactElement, ReactNode } from "react";
@@ -127,25 +127,6 @@ export interface CreateFormDefinition {
   readonly form: ComponentType<CreateFormProps>;
 }
 
-export enum BadgeSourceType {
-  ReadMarker = "read_marker",
-  OpenDecision = "open_decision",
-}
-
-interface ReadMarkerBadgeSource {
-  readonly type: BadgeSourceType.ReadMarker;
-  /** The new items of the subject type add to the dot of the app */
-  readonly subject: ReadMarkerSubject;
-}
-
-interface OpenDecisionBadgeSource {
-  readonly type: BadgeSourceType.OpenDecision;
-  /** The open decisions of the kind add to the dot of the app */
-  readonly kind: OpenDecisionKind;
-}
-
-export type BadgeSource = ReadMarkerBadgeSource | OpenDecisionBadgeSource;
-
 interface AppDefinitionBase {
   readonly description: string;
   readonly imageSrc: StaticImageData | null;
@@ -176,7 +157,12 @@ export interface IntegratedAppDefinition<
   /** The tabs of the layout of the app, in this order */
   readonly navigation: readonly AppNavigationEntry[];
   readonly createForms: readonly CreateFormDefinition[];
-  readonly badgeSources: readonly BadgeSource[];
+  /**
+   * The new items of these subject types add up to the dot of the app. Only
+   * items with a "Neu" marker on the start page of the app can raise the dot,
+   * thus the user finds the reason for it there.
+   */
+  readonly badgeSources: readonly ReadMarkerSubject[];
 }
 
 /** Exactly one entry for each app, with the id of its key */

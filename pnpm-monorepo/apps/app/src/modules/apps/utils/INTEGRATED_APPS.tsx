@@ -28,9 +28,9 @@ import spynetScreenshot from "@/modules/spynet/assets/screenshot.png";
 import tasksScreenshot from "@/modules/tasks/assets/screenshot.png";
 import timezonesScreenshot from "@/modules/timezones/assets/screenshot.png";
 import wikiScreenshot from "@/modules/wiki/assets/screenshot.png";
+import { getOpenWikiPageReportCount } from "@/modules/wiki/queries/getOpenWikiPageReportCount";
 import {
   canUseRemoteControlProgram,
-  OpenDecisionKind,
   type Actor,
 } from "@sam-monorepo/application";
 import { AppId, ReadMarkerSubject } from "@sam-monorepo/domain";
@@ -79,10 +79,8 @@ import {
   CreateTaskForm,
   CreateWikiPageGlobalForm,
 } from "./createFormComponents";
-import { getOpenDecisionCount } from "./queries/getOpenDecisionCount";
 import {
   AppTag,
-  BadgeSourceType,
   CommandMenuPage,
   CreateFormId,
   CreateFormWidth,
@@ -212,12 +210,7 @@ export const INTEGRATED_APPS: IntegratedApps = {
     commandMenu: { keywords: ["Changelog", "Updates"], subEntries: null },
     navigation: [],
     createForms: [],
-    badgeSources: [
-      {
-        type: BadgeSourceType.ReadMarker,
-        subject: ReadMarkerSubject.ChangelogEntry,
-      },
-    ],
+    badgeSources: [ReadMarkerSubject.ChangelogEntry],
   },
   [AppId.CornerstoneImageBrowser]: {
     id: AppId.CornerstoneImageBrowser,
@@ -354,17 +347,7 @@ export const INTEGRATED_APPS: IntegratedApps = {
         form: CreateEventTemplateForm,
       },
     ],
-    badgeSources: [
-      { type: BadgeSourceType.ReadMarker, subject: ReadMarkerSubject.Event },
-      {
-        type: BadgeSourceType.OpenDecision,
-        kind: OpenDecisionKind.EventApplication,
-      },
-      {
-        type: BadgeSourceType.OpenDecision,
-        kind: OpenDecisionKind.LineupPositionApplication,
-      },
-    ],
+    badgeSources: [ReadMarkerSubject.Event],
   },
   [AppId.Fleet]: {
     id: AppId.Fleet,
@@ -914,9 +897,7 @@ export const INTEGRATED_APPS: IntegratedApps = {
         form: CreateTaskForm,
       },
     ],
-    badgeSources: [
-      { type: BadgeSourceType.ReadMarker, subject: ReadMarkerSubject.Task },
-    ],
+    badgeSources: [ReadMarkerSubject.Task],
   },
   [AppId.Timezones]: {
     id: AppId.Timezones,
@@ -973,7 +954,7 @@ export const INTEGRATED_APPS: IntegratedApps = {
         title: "Meldungen",
         url: "/app/wiki/reports",
         access: WIKI_MANAGE_ACCESS,
-        count: () => getOpenDecisionCount(OpenDecisionKind.WikiReport),
+        count: getOpenWikiPageReportCount,
       },
       {
         title: "Einstellungen",
@@ -991,12 +972,7 @@ export const INTEGRATED_APPS: IntegratedApps = {
         form: CreateWikiPageGlobalForm,
       },
     ],
-    badgeSources: [
-      {
-        type: BadgeSourceType.OpenDecision,
-        kind: OpenDecisionKind.WikiReport,
-      },
-    ],
+    badgeSources: [],
   },
 };
 
