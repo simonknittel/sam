@@ -2,8 +2,11 @@ import { CurrentStateStatus } from "@/modules/remote-control-program/consumer/cu
 import {
   CapabilityId,
   ConnectorId,
+  GameDoors,
+  GameLandingGear,
   GameLocomotion,
-  GameMasterModeLamp,
+  GameMasterMode,
+  GameQuantumTravelState,
   PLAYER_STATUS_CAPABILITY,
   type PlayerStatusValue,
   type PlayerVitals,
@@ -21,7 +24,7 @@ import {
   type VitalSeverities,
 } from "./lineupLiveStatus";
 
-/** The values of the owner on foot in a hangar (recordings of 2026-11-29) */
+/** The values of a player on foot in a hangar (made-up values) */
 const HEALTHY_VITALS: PlayerVitals = {
   health: { current: 99.85, maximum: 100 },
   oxygen: { current: 1, maximum: 1 },
@@ -36,6 +39,8 @@ const HEALTHY_VITALS: PlayerVitals = {
   seat_name: null,
   outside_temperature: 21,
   has_breathable_air: true,
+  player_name: "TestPilot",
+  operator_mode: null,
 };
 
 const HEALTHY_SEVERITIES: VitalSeverities = {
@@ -338,10 +343,11 @@ describe("the person icon", () => {
   });
 });
 
-/** The pilot seat of an Aegis Tiburon in flight (recordings of 2026-11-29) */
+/** The pilot seat of an RSI Apollo Medivac in flight (made-up values) */
 const FLYING_VEHICLE: VehicleStatus = {
-  name: "AEGS_Tiburon_942389233209",
-  class_name: "AEGS_Tiburon",
+  name: "RSI Apollo Medivac",
+  class_name: "RSI_Apollo_Medivac",
+  manufacturer: "Roberts Space Industries",
   speed: 212,
   hydrogen_fuel: 0.94,
   boost_capacity: 0.5,
@@ -350,8 +356,30 @@ const FLYING_VEHICLE: VehicleStatus = {
   countermeasures: { decoys: 50, noise: 24 },
   power: { main: true, thrusters: true, weapons: true, shields: true },
   has_lights_on: false,
-  is_decoupled: false,
-  master_mode_lamp: GameMasterModeLamp.Scm,
+  is_landed: false,
+  landing_gear: GameLandingGear.Up,
+  doors: GameDoors.Closed,
+  master_mode: GameMasterMode.Scm,
+  shields: { total: 1, faces: [1] },
+  hull_health: 1,
+  flight_settings: {
+    is_coupled: true,
+    has_gravity_compensation: true,
+    has_g_safe: true,
+    has_sticky_throttle: false,
+    has_speed_limiter: true,
+    has_advanced_hud: true,
+    has_wind_compensation: true,
+    has_light_amplification: false,
+  },
+  quantum_travel: {
+    state: GameQuantumTravelState.Idle,
+    spool: 0,
+    calibration: 0,
+    destination: null,
+    time_to_arrival_seconds: null,
+    distance_meters: null,
+  },
 };
 
 describe("the severities of the countermeasures", () => {
@@ -424,6 +452,8 @@ describe("the person and the ship of one player_status", () => {
         createView(CurrentStateStatus.Current, {
           vitals: HEALTHY_VITALS,
           vehicle: null,
+          weapons: null,
+          tracked_contract: null,
         }),
       ),
     ).toEqual({
@@ -435,6 +465,8 @@ describe("the person and the ship of one player_status", () => {
         createView(CurrentStateStatus.Stale, {
           vitals: null,
           vehicle: FLYING_VEHICLE,
+          weapons: null,
+          tracked_contract: null,
         }),
       ),
     ).toEqual({

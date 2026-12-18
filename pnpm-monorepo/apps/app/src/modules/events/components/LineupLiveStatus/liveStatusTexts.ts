@@ -1,5 +1,5 @@
 import { CurrentStateStatus } from "@/modules/remote-control-program/consumer/currentStates";
-import { GameLocomotion, GameMasterModeLamp } from "@sam-monorepo/domain";
+import { GameLocomotion, GameMasterMode } from "@sam-monorepo/domain";
 import type { IconType } from "react-icons";
 import {
   FaArrowsUpDownLeftRight,
@@ -56,7 +56,7 @@ export enum LiveStatusField {
   Seat = "seat",
   OutsideTemperature = "outside_temperature",
   BreathableAir = "breathable_air",
-  VehicleClass = "vehicle_class",
+  VehicleName = "vehicle_name",
   Speed = "speed",
   HydrogenFuel = "hydrogen_fuel",
   Boost = "boost",
@@ -103,7 +103,7 @@ export const LIVE_STATUS_FIELD_LABELS: Readonly<
     icon: FaCloudSun,
   },
   [LiveStatusField.BreathableAir]: { label: "Atembare Luft", icon: FaLungs },
-  [LiveStatusField.VehicleClass]: { label: "Modell", icon: LINEUP_SHIP_ICON },
+  [LiveStatusField.VehicleName]: { label: "Modell", icon: LINEUP_SHIP_ICON },
   [LiveStatusField.Speed]: { label: "Geschwindigkeit", icon: FaGaugeHigh },
   [LiveStatusField.HydrogenFuel]: { label: "Hydrogen", icon: FaGasPump },
   [LiveStatusField.Boost]: { label: "Boost", icon: FaBolt },
@@ -185,12 +185,12 @@ export const SHIP_SEVERITY_TEXTS: Readonly<Record<ShipSeverity, string>> = {
 
 /** The values of the game that the recordings show. Each other value shows as a number. */
 const MASTER_MODE_TEXTS: ReadonlyMap<number, string> = new Map([
-  [GameMasterModeLamp.Scm, "SCM"],
-  [GameMasterModeLamp.Nav, "NAV"],
+  [GameMasterMode.Scm, "SCM"],
+  [GameMasterMode.Nav, "NAV"],
 ]);
 
-export const formatMasterMode = (masterModeLamp: number) =>
-  MASTER_MODE_TEXTS.get(masterModeLamp) ?? `Unbekannt (${masterModeLamp})`;
+export const formatMasterMode = (masterMode: number) =>
+  MASTER_MODE_TEXTS.get(masterMode) ?? `Unbekannt (${masterMode})`;
 
 /**
  * The values of the game that the recordings show. The schema accepts each

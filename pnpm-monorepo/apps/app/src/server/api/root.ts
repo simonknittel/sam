@@ -26,6 +26,7 @@ import { getSharingPopover } from "./routers/remoteControlProgram/getSharingPopo
 import { listActionRequests } from "./routers/remoteControlProgram/listActionRequests";
 import { listOwnRuntimes } from "./routers/remoteControlProgram/listOwnRuntimes";
 import { listShareableEvents } from "./routers/remoteControlProgram/listShareableEvents";
+import { readOwnLatestRawFrame } from "./routers/remoteControlProgram/readOwnLatestRawFrame";
 import { requestGameAction } from "./routers/remoteControlProgram/requestGameAction";
 import { getAssignableRoles } from "./routers/roles/getAssignableRoles";
 import { getRolesForSalaries } from "./routers/silc/getRolesForSalaries";
@@ -91,6 +92,7 @@ export const appRouter = createTRPCRouter({
     listActionRequests,
     listOwnRuntimes,
     listShareableEvents,
+    readOwnLatestRawFrame,
     requestGameAction,
   }),
   roles: createTRPCRouter({

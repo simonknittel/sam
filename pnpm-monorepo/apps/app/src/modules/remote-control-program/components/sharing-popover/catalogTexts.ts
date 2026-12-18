@@ -10,6 +10,8 @@ export const CAPABILITY_LABELS: Readonly<Record<CapabilityId, string>> = {
   [CapabilityId.ShipStatus]: "Schiffsstatus",
   [CapabilityId.PlayerStatus]: "Spieler- und Schiffsstatus",
   [CapabilityId.WalletBalance]: "Kontostand",
+  [CapabilityId.Location]: "Standort",
+  [CapabilityId.GameSession]: "Spielsitzung",
   [CapabilityId.GameActions]: "Aktionen im Spiel",
 };
 

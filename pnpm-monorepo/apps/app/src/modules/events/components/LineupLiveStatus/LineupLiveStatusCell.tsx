@@ -43,7 +43,7 @@ const getShipIcon = (vehicle: PlayerStatusPartView<VehicleStatus>) => {
   switch (vehicle.status) {
     case CurrentStateStatus.Current: {
       const severity = getShipSeverity(vehicle.value);
-      const shipText = `im Schiff: ${vehicle.value.class_name}`;
+      const shipText = `im Schiff: ${vehicle.value.name}`;
       return severity === null
         ? { className: NEUTRAL_ICON_CLASS_NAME, text: shipText }
         : {

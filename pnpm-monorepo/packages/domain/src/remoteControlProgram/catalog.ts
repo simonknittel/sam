@@ -52,6 +52,10 @@ export enum CapabilityId {
   WalletBalance = "wallet_balance",
   /** The actions of the game (see `GAME_ACTIONS_CAPABILITY`) */
   GameActions = "game_actions",
+  /** See `LOCATION_CAPABILITY` */
+  Location = "location",
+  /** See `GAME_SESSION_CAPABILITY` */
+  GameSession = "game_session",
 }
 
 /**
@@ -225,12 +229,20 @@ const GRPC_STATE_TIMING = {
 } as const;
 
 /**
- * The vitals, the seat and the surroundings of the player, and the powered
- * vehicle in which the player sits (see `stateValues.ts`)
+ * The vitals, the seat and the surroundings of the player, the powered
+ * vehicle in which the player sits, the weapons of the seat and the tracked
+ * contract (see `stateValues.ts`)
  */
 export const PLAYER_STATUS_CAPABILITY = {
   id: CapabilityId.PlayerStatus,
-  version: 1,
+  /**
+   * Version 2 has the data of Star Citizen 5.0 (mapping version 2): the
+   * name of the player, the operator mode, more values of the vehicle
+   * (for example the shields, the hull, the flight settings and the quantum
+   * travel), the weapons and the tracked contract. The vehicle name is the
+   * display name. The relay accepts only version 2 (decision 56).
+   */
+  version: 2,
   kind: CapabilityKind.State,
   ...GRPC_STATE_TIMING,
   sensitivity: CapabilitySensitivity.Normal,
@@ -243,6 +255,31 @@ export const WALLET_BALANCE_CAPABILITY = {
   kind: CapabilityKind.State,
   ...GRPC_STATE_TIMING,
   sensitivity: CapabilitySensitivity.High,
+} as const satisfies StateCapabilityDefinition;
+
+/**
+ * Where the player is: the location from the system down to the area, the
+ * jurisdiction and the armistice zone (see `stateValues.ts`). High
+ * sensitivity, like the wallet balance.
+ */
+export const LOCATION_CAPABILITY = {
+  id: CapabilityId.Location,
+  version: 1,
+  kind: CapabilityKind.State,
+  ...GRPC_STATE_TIMING,
+  sensitivity: CapabilitySensitivity.High,
+} as const satisfies StateCapabilityDefinition;
+
+/**
+ * The state of the game client: the main menu, the loading or the universe,
+ * the game mode and the debug info (see `stateValues.ts`)
+ */
+export const GAME_SESSION_CAPABILITY = {
+  id: CapabilityId.GameSession,
+  version: 1,
+  kind: CapabilityKind.State,
+  ...GRPC_STATE_TIMING,
+  sensitivity: CapabilitySensitivity.Normal,
 } as const satisfies StateCapabilityDefinition;
 
 /**
@@ -268,6 +305,8 @@ export const CAPABILITY_CATALOG = {
   [CapabilityId.PlayerStatus]: PLAYER_STATUS_CAPABILITY,
   [CapabilityId.WalletBalance]: WALLET_BALANCE_CAPABILITY,
   [CapabilityId.GameActions]: GAME_ACTIONS_CAPABILITY,
+  [CapabilityId.Location]: LOCATION_CAPABILITY,
+  [CapabilityId.GameSession]: GAME_SESSION_CAPABILITY,
 } as const satisfies Readonly<
   Record<CatalogCapabilityId, CapabilityDefinition>
 >;
@@ -276,6 +315,8 @@ export const CAPABILITY_CATALOG = {
 export const STATE_CAPABILITY_IDS = [
   CapabilityId.PlayerStatus,
   CapabilityId.WalletBalance,
+  CapabilityId.Location,
+  CapabilityId.GameSession,
 ] as const satisfies readonly CatalogCapabilityId[];
 
 export type StateCapabilityId = (typeof STATE_CAPABILITY_IDS)[number];
@@ -337,7 +378,12 @@ export const GRPC_CONNECTOR = {
    */
   version: 3,
   /** The states that the relay derives from the frames */
-  capabilityIds: [CapabilityId.PlayerStatus, CapabilityId.WalletBalance],
+  capabilityIds: [
+    CapabilityId.PlayerStatus,
+    CapabilityId.WalletBalance,
+    CapabilityId.Location,
+    CapabilityId.GameSession,
+  ],
   /** The actions that the connector applies through the game client */
   actionCapabilityIds: [CapabilityId.GameActions],
   /**

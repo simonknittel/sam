@@ -1,15 +1,22 @@
 import { describe, expect, test } from "vitest";
+import { GRPC_FRAME_MAPPING_V2 } from "./grpcFrameMappingV2.js";
 import {
   compareGameVersions,
   findGrpcFrameMapping,
   GRPC_FRAME_MAPPING_REGISTRY,
+  TrackedContractInFrame,
   type GrpcFrameMapping,
 } from "./grpcFrameMappings.js";
 import { gameVersionSchema } from "./logFileHeader.js";
 
 const createMapping = (version: number): GrpcFrameMapping => ({
   version,
-  deriveStateValues: () => ({ values: [], refusedFields: [] }),
+  packedFloatPaths: [],
+  deriveStateValues: () => ({
+    values: [],
+    refusedFields: [],
+    trackedContract: TrackedContractInFrame.None,
+  }),
 });
 
 describe("findGrpcFrameMapping", () => {
@@ -65,6 +72,27 @@ describe("findGrpcFrameMapping", () => {
   ])("$description", ({ gameVersion, mapping }) => {
     expect(findGrpcFrameMapping(gameVersion, registry)).toBe(mapping);
   });
+});
+
+test.each([
+  {
+    description:
+      "LIVE 4.10.3 uses the entry without a mapping (version 1 is retired)",
+    gameVersion: "4.10.201.48085",
+    mapping: null,
+  },
+  {
+    description: "the PTU 5.0 uses mapping version 2",
+    gameVersion: "5.0.202.10025",
+    mapping: GRPC_FRAME_MAPPING_V2,
+  },
+  {
+    description: "a later version uses mapping version 2",
+    gameVersion: "5.1.0.1",
+    mapping: GRPC_FRAME_MAPPING_V2,
+  },
+])("the registry: $description", ({ gameVersion, mapping }) => {
+  expect(findGrpcFrameMapping(gameVersion)).toBe(mapping);
 });
 
 test("compareGameVersions compares the parts as numbers, and an absent part is 0", () => {

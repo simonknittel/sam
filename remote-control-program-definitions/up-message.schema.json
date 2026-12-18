@@ -109,7 +109,9 @@
                             "log_entries",
                             "player_status",
                             "wallet_balance",
-                            "game_actions"
+                            "game_actions",
+                            "location",
+                            "game_session"
                           ]
                         },
                         "version": {
@@ -147,7 +149,9 @@
                           "log_entries",
                           "player_status",
                           "wallet_balance",
-                          "game_actions"
+                          "game_actions",
+                          "location",
+                          "game_session"
                         ]
                       },
                       "is_on": {
