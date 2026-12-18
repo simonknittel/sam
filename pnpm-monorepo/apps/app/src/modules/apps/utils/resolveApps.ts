@@ -2,16 +2,13 @@ import type { Page } from "@/modules/common/components/layouts/DefaultLayout/Nav
 import {
   satisfiesAnyPermissionString,
   type Actor,
-  type OpenDecisionKind,
 } from "@sam-monorepo/application";
 import { APP_NAMES, type ReadMarkerSubject } from "@sam-monorepo/domain";
 import { EXTERNAL_APPS, INTEGRATED_APPS } from "./INTEGRATED_APPS";
 import {
   AppKind,
-  BadgeSourceType,
   type AppAccessRule,
   type AppLink,
-  type BadgeSource,
   type CommandMenuAppEntry,
   type CommandMenuSubEntry,
   type CreateFormEntry,
@@ -245,35 +242,22 @@ export const resolveCreateEntries = async (
   return { forms, links };
 };
 
-/** The number of the open decisions of a kind for the actor of the request */
-export type CountOpenDecisions = (kind: OpenDecisionKind) => Promise<number>;
-
 /**
  * The sum of the badge sources of each app, by the slug of the app. An app
  * without a count above 0 is not in the result.
  */
-export const resolveAppDotBadgeCounts = async (
+export const resolveAppDotBadgeCounts = (
   newItemCounts: Readonly<Record<ReadMarkerSubject, number>>,
-  countOpenDecisions: CountOpenDecisions,
-): Promise<Record<string, number>> => {
-  const countBadgeSource = async (source: BadgeSource) => {
-    switch (source.type) {
-      case BadgeSourceType.ReadMarker:
-        return newItemCounts[source.subject];
-
-      case BadgeSourceType.OpenDecision:
-        return countOpenDecisions(source.kind);
-
-      default:
-        throw new Error(`Unknown badge source type: ${source satisfies never}`);
-    }
-  };
-
-  const countsByApp = await Promise.all(
-    Object.values(INTEGRATED_APPS).map(async (app) => {
-      const counts = await Promise.all(app.badgeSources.map(countBadgeSource));
-      return [app.id, counts.reduce((sum, count) => sum + count, 0)] as const;
-    }),
+): Record<string, number> => {
+  const countsByApp = Object.values(INTEGRATED_APPS).map(
+    (app) =>
+      [
+        app.id,
+        app.badgeSources.reduce(
+          (sum, subject) => sum + newItemCounts[subject],
+          0,
+        ),
+      ] as const,
   );
 
   return Object.fromEntries(countsByApp.filter(([, count]) => count > 0));

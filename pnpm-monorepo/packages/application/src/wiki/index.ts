@@ -232,6 +232,7 @@ export {
   type WikiPageIndexEntry,
 } from "./wikiPageIndex.js";
 export {
+  countOpenWikiPageReports,
   findWikiPageReport,
   findWikiPageReportRows,
   type WikiPageReportRow,

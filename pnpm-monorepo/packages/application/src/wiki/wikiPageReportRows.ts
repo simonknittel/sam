@@ -60,6 +60,11 @@ export const findWikiPageReport = (
 };
 
 /** Like the reports page, also the reports of a page in the trash */
-export const OPEN_WIKI_REPORT_WHERE = {
-  resolvedAt: null,
-} as const satisfies Prisma.WikiPageReportWhereInput;
+export const countOpenWikiPageReports = (
+  context: Pick<ApplicationContext, "prisma">,
+  actor: Actor,
+): Promise<number> => {
+  requirePermission(actor, "wiki", "manage");
+
+  return context.prisma.wikiPageReport.count({ where: { resolvedAt: null } });
+};
