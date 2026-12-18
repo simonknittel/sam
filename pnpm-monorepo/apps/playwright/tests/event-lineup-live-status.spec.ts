@@ -4,8 +4,11 @@ import {
   CONNECTOR_CATALOG,
   ConnectorId,
   findGrpcFrameMapping,
+  GameDoors,
+  GameLandingGear,
   GameLocomotion,
-  GameMasterModeLamp,
+  GameMasterMode,
+  GameQuantumTravelState,
   PLAYER_STATUS_CAPABILITY,
   type PlayerVitals,
   type VehicleStatus,
@@ -54,15 +57,18 @@ const WOUNDED_VITALS: PlayerVitals = {
   pressure: 1,
   locomotion: GameLocomotion.Seated,
   crew_role: 1,
-  seat_name: "AEGS_Tiburon_SeatDashboard_Pilot_942389233278",
+  seat_name: "RSI_Apollo_SCItem_SeatDashboard_Pilot_100000000002",
   outside_temperature: 21,
   has_breathable_air: true,
+  player_name: "TestPilot",
+  operator_mode: null,
 };
 
 /** The pilot has used up the decoys */
 const FLYING_SHIP: VehicleStatus = {
-  name: "AEGS_Tiburon_942389233209",
-  class_name: "AEGS_Tiburon",
+  name: "RSI Apollo Medivac",
+  class_name: "RSI_Apollo_Medivac",
+  manufacturer: "Roberts Space Industries",
   speed: 212,
   hydrogen_fuel: 0.94,
   boost_capacity: 0.5,
@@ -71,8 +77,30 @@ const FLYING_SHIP: VehicleStatus = {
   countermeasures: { decoys: 0, noise: 24 },
   power: { main: true, thrusters: true, weapons: true, shields: false },
   has_lights_on: true,
-  is_decoupled: false,
-  master_mode_lamp: GameMasterModeLamp.Scm,
+  is_landed: false,
+  landing_gear: GameLandingGear.Up,
+  doors: GameDoors.Closed,
+  master_mode: GameMasterMode.Scm,
+  shields: { total: 0, faces: [0] },
+  hull_health: 1,
+  flight_settings: {
+    is_coupled: true,
+    has_gravity_compensation: true,
+    has_g_safe: true,
+    has_sticky_throttle: false,
+    has_speed_limiter: true,
+    has_advanced_hud: true,
+    has_wind_compensation: true,
+    has_light_amplification: false,
+  },
+  quantum_travel: {
+    state: GameQuantumTravelState.Idle,
+    spool: 0,
+    calibration: 0,
+    destination: null,
+    time_to_arrival_seconds: null,
+    distance_meters: null,
+  },
 };
 
 /** Dead during an EVA: the player sits in no vehicle */
@@ -91,7 +119,7 @@ const DEAD_ON_EVA_VITALS: PlayerVitals = {
 const NO_VEHICLE = null;
 
 /** The game version of the frames, with a mapping */
-const GAME_VERSION = "4.10.201.48085";
+const GAME_VERSION = "5.0.202.10025";
 
 /** The current state as the relay service writes it for a `grpc_frames` upload */
 const createCurrentStates = (
@@ -114,7 +142,7 @@ const createCurrentStates = (
       receivedAt: now,
       capabilityId: CapabilityId.PlayerStatus,
       capabilityVersion: PLAYER_STATUS_CAPABILITY.version,
-      value: { vitals, vehicle },
+      value: { vitals, vehicle, weapons: null, tracked_contract: null },
     },
   });
 };
@@ -232,7 +260,7 @@ test("the lineup of an event shows the live status of each citizen that the view
   // person icon only yellow, thus the health makes it orange.
   const pilotStatus = liveStatusTrigger(page, "Pilot");
   await expect(pilotStatus).toHaveAccessibleName(
-    "Vitalwerte kritisch, im Schiff: AEGS_Tiburon, Countermeasures leer",
+    "Vitalwerte kritisch, im Schiff: RSI Apollo Medivac, Countermeasures leer",
   );
   await expect(liveStatusIcons(pilotStatus)).toHaveCount(2);
   // The ship icon shows only with a vehicle. The lineup does not tell a
@@ -306,9 +334,9 @@ test("the popover of the live status shows the vitals and the ship values", asyn
   await expect(popover).toContainText("FortbewegungSitzt");
   // The names of the game as the gRPC interface gives them, with the entity id
   await expect(popover).toContainText(
-    "SitzAEGS_Tiburon_SeatDashboard_Pilot_942389233278",
+    "SitzRSI_Apollo_SCItem_SeatDashboard_Pilot_100000000002",
   );
-  await expect(popover).toContainText("ModellAEGS_Tiburon");
+  await expect(popover).toContainText("ModellRSI Apollo Medivac");
   await expect(popover).toContainText("Hydrogen94");
   await expect(popover).toContainText("G-Force1,2");
   await expect(popover).toContainText("Höhe–");
@@ -396,7 +424,7 @@ test("the owner shares the vitals and the ship status in the sharing popover, an
   const viewerPage = await openSignedInBrowser(viewer.user);
   await viewerPage.goto(`/app/events/${event.id}/lineup`);
   await expect(liveStatusTrigger(viewerPage, "Pilot")).toHaveAccessibleName(
-    "Vitalwerte kritisch, im Schiff: AEGS_Tiburon, Countermeasures leer",
+    "Vitalwerte kritisch, im Schiff: RSI Apollo Medivac, Countermeasures leer",
   );
 });
 
@@ -432,7 +460,7 @@ test("a wrong clock of the browser does not make the values stale", async ({
 
   const pilotStatus = liveStatusTrigger(page, "Pilot");
   await expect(pilotStatus).toHaveAccessibleName(
-    "Vitalwerte kritisch, im Schiff: AEGS_Tiburon, Countermeasures leer",
+    "Vitalwerte kritisch, im Schiff: RSI Apollo Medivac, Countermeasures leer",
   );
   const popover = page.getByRole("dialog", {
     name: "Live-Status von clock-pilot",

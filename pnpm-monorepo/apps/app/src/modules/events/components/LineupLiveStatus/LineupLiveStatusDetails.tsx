@@ -230,7 +230,10 @@ interface GameNameProps {
   readonly name: string;
 }
 
-/** A name of the game interface as uploaded, for example `AEGS_Tiburon` */
+/**
+ * A name of the game interface as uploaded, for example `RSI Apollo Medivac`
+ * or `RSI_Apollo_SCItem_SeatDashboard_Pilot_902047002420`
+ */
 const GameName = ({ name }: GameNameProps) => (
   <span className="block truncate" title={name}>
     {name}
@@ -321,8 +324,8 @@ const ShipValues = ({ vehicle, isStale }: ShipValuesProps) => {
 
   return (
     <ValueList>
-      <ValueRow field={LiveStatusField.VehicleClass}>
-        <GameName name={vehicle.class_name} />
+      <ValueRow field={LiveStatusField.VehicleName}>
+        <GameName name={vehicle.name} />
       </ValueRow>
       <ValueRow field={LiveStatusField.Speed}>
         {formatNumber(format, vehicle.speed, 0)} m/s
@@ -374,10 +377,10 @@ const ShipValues = ({ vehicle, isStale }: ShipValuesProps) => {
         {formatOnOff(vehicle.has_lights_on)}
       </ValueRow>
       <ValueRow field={LiveStatusField.Decoupled}>
-        {vehicle.is_decoupled ? "ja" : "nein"}
+        {vehicle.flight_settings.is_coupled ? "nein" : "ja"}
       </ValueRow>
       <ValueRow field={LiveStatusField.MasterMode}>
-        {formatMasterMode(vehicle.master_mode_lamp)}
+        {formatMasterMode(vehicle.master_mode)}
       </ValueRow>
     </ValueList>
   );
