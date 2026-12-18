@@ -175,6 +175,8 @@ test("an entry shows its kind, its apps, its image and its link to the sharing p
 
   const image = entry.locator("img");
   await expect(image).toBeVisible();
+  // The image loads lazily: newer entries can push it below the viewport
+  await image.scrollIntoViewIfNeeded();
   await expect
     .poll(() =>
       image.evaluate(

@@ -297,9 +297,17 @@ test("the sharing popover and the upload of older entries work with the keyboard
   await expect(trigger).toBeFocused();
 
   /**
-   * The trigger shows the game logs, with the parts closed again. The preset
-   * counts at once, and the end of the upload moves the focus.
+   * The trigger shows the desktop companion. Its sub-tab is the first, thus
+   * the arrow key moves to the game logs of this browser, with the parts
+   * closed again. The preset counts at once, and the end of the upload moves
+   * the focus.
    */
+  await page.keyboard.press("Enter");
+  await expect(
+    sharingPopoverSection(page, SharingPopoverSection.DesktopCompanion),
+  ).toBeVisible();
+  await sharingPopoverTab(page, SharingPopoverSection.DesktopCompanion).focus();
+  await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Enter");
   await expect(thisBrowser).toBeVisible();
   await expectLogFileConnectorShown(thisBrowser);

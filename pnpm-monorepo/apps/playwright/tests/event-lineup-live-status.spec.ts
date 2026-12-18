@@ -405,6 +405,8 @@ test("the owner shares the vitals and the ship status in the sharing popover, an
     ["Game Logs", false],
     ["Spieler- und Schiffsstatus", true],
     ["Kontostand", false],
+    ["Standort", false],
+    ["Spielsitzung", true],
   ] as const)
     await expect(form.getByRole("checkbox", { name })).toBeChecked({
       checked: isChecked,
@@ -418,7 +420,9 @@ test("the owner shares the vitals and the ship status in the sharing popover, an
       where: { ownerId: pilot.entity.id },
       select: { capabilityIds: true },
     }),
-  ).toEqual({ capabilityIds: [...STATE_CAPABILITY_IDS] });
+  ).toEqual({
+    capabilityIds: [CapabilityId.PlayerStatus, CapabilityId.GameSession],
+  });
 
   // A grant gives only the values that the owner observed after its start
   await createCurrentStates(prisma, pilot);
