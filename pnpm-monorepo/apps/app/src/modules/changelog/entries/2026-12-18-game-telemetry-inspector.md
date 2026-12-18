@@ -6,9 +6,6 @@ kind: new
 apps:
   - game-telemetry-inspector
 tracked: true
-requires_permission:
-  resource: remoteControlProgram
-  action: use
 ---
 
 Der Desktop Companion ist jetzt mit Star Citizen 5.0 kompatibel. Mit 5.0 wurde die Game Telemetry erweitert: Schalte sie in den Einstellungen des Spiels ein und gib die Passphrase im Desktop Companion ein.
