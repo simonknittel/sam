@@ -3,6 +3,8 @@ import {
   actionCapabilityIdSchema,
   AuditEventType,
   findGrantValidityProblem,
+  GAME_ACTIONS,
+  gameActionNameSchema,
   getEventEndTime,
   getGrantValidityOfPreset,
   GranteeKind,
@@ -15,6 +17,8 @@ import {
   MAXIMUM_GRANTEE_ROLES,
   READABLE_CAPABILITY_IDS,
   readableCapabilityIdSchema,
+  toKnownGameActionNames,
+  type GameActionName,
   type GrantEventTimes,
   type GrantValidity,
 } from "@sam-monorepo/domain";
@@ -129,10 +133,17 @@ export const createShareGrantInputSchema = z.discriminatedUnion("operation", [
       .min(1)
       .max(ACTION_CAPABILITY_IDS.length)
       .describe("The actions that the grantee can request"),
+    action_names: z
+      .array(gameActionNameSchema)
+      .min(1)
+      .max(GAME_ACTIONS.length)
+      .describe(
+        "The game actions that the grantee can request, by their names of the game, for example v_lights_on. The grantee cannot request the other actions.",
+      ),
     operation: z
       .literal(GrantOperation.Request)
       .describe(
-        "A grant for actions: the grantee can request the actions in the game of the owner in its validity period",
+        "A grant for actions: the grantee can request the selected actions in the game of the owner in its validity period",
       ),
     validity: validitySchema,
   }),
@@ -300,15 +311,26 @@ const toGrantValidity = (
 };
 
 /**
+ * A grant for actions names its actions, each once, in the order of the game
+ * (decision 67). The other grants name none (see the CHECK constraint of
+ * `ShareGrant`).
+ */
+const toActionNames = (input: CreateShareGrantInput): GameActionName[] =>
+  input.operation === GrantOperation.Request
+    ? toKnownGameActionNames(input.action_names)
+    : [];
+
+/**
  * The owner (the actor) shares capabilities with a grantee (see "Remote
  * access layer" of `docs/architecture/remote-control-program/README.md`): a live grant or
  * a history grant of states and feeds (decision 30), or a grant for actions
- * with the fields of a live grant. A preset starts now. A custom validity of a
+ * of the selected game actions (decision 67) with the fields of a live
+ * grant. A preset starts now. A custom validity of a
  * live grant can start in the past, inside the live window (decision 8). The
  * event of the grantee kind "event_participants" is an event of
  * `createShareableEventWhere()` that did not end, and the end of the preset
  * until the end of the event is a copy of the end of the event. Writes
- * `REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V3`.
+ * `REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V4`.
  *
  * @throws ForbiddenError without `remoteControlProgram;use` or a citizen, or
  * for an admin who assumes the user (`RemoteControlProgramErrorMessage`)
@@ -348,6 +370,7 @@ export const createShareGrant = (
     const validity = toGrantValidity(input, now, granteeEvent);
     const capabilityIds = [...new Set(input.capability_ids)];
     const operations = [input.operation];
+    const actionNames = toActionNames(input);
 
     const grant = await context.prisma.$transaction(async (transaction) => {
       // Two parallel creations of one owner wait for each other, thus they cannot both pass the limit
@@ -370,6 +393,7 @@ export const createShareGrant = (
           granteeEventId,
           capabilityIds,
           operations,
+          actionNames,
           startsAt: validity.startsAt,
           endsAt: validity.endsAt,
         },
@@ -379,7 +403,7 @@ export const createShareGrant = (
 
     await context.audit.create([
       {
-        type: AuditEventType.REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V3,
+        type: AuditEventType.REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V4,
         data: {
           grantId: grant.id,
           ownerCitizenId: citizen.id,
@@ -389,6 +413,7 @@ export const createShareGrant = (
           granteeEventId,
           capabilityIds,
           operations,
+          actionNames,
           startsAt: validity.startsAt,
           endsAt: validity.endsAt,
         },

@@ -4,6 +4,7 @@ import {
   CONNECTOR_CATALOG,
   ConnectorId,
   createLogEntryHash,
+  GAME_ACTION_NAMES,
   GameDoors,
   GameLandingGear,
   GameLocomotion,
@@ -18,6 +19,7 @@ import {
   LogAnalyzerEntryType,
   WALLET_BALANCE_CAPABILITY,
   type AnnounceContent,
+  type GameActionName,
   type GameSessionValue,
   type GrpcFramesContent,
   type LocationValue,
@@ -128,7 +130,8 @@ export const EVERYONE_GRANTEE: ShareGrantRowGrantee = {
 
 /**
  * A live grant on the capabilities (by default `log_entries`), without the
- * use case. A history grant has the operation `read_history` and no end.
+ * use case. A history grant has the operation `read_history` and no end. A
+ * grant for actions (the operation `request`) gives by default all actions.
  */
 export const createShareGrantRow = (
   ownerId: string,
@@ -136,6 +139,9 @@ export const createShareGrantRow = (
   validity: ShareGrantRowValidity = { startsAt: ONE_HOUR_AGO },
   capabilityIds: readonly CapabilityId[] = [CapabilityId.LogEntries],
   operation: GrantOperation = GrantOperation.Read,
+  actionNames: readonly GameActionName[] = operation === GrantOperation.Request
+    ? GAME_ACTION_NAMES
+    : [],
 ) => {
   const granteeRoleIds =
     grantee.granteeKind === GranteeKind.role ? grantee.granteeRoleIds : [];
@@ -155,6 +161,7 @@ export const createShareGrantRow = (
           : null,
       capabilityIds: [...capabilityIds],
       operations: [operation],
+      actionNames: [...actionNames],
       ...validity,
     },
   });

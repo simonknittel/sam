@@ -18,6 +18,7 @@ export const SHARE_GRANT_SOURCE_SELECT = {
   granteeRoles: { select: { roleId: true } },
   capabilityIds: true,
   operations: true,
+  actionNames: true,
   startsAt: true,
   endsAt: true,
   revokedAt: true,

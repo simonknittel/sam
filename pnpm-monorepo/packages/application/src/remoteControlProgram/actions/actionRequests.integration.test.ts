@@ -9,6 +9,7 @@ import {
   GAME_ACTIONS_CAPABILITY,
   GrantOperation,
   type AnnounceContent,
+  type GameActionName,
 } from "@sam-monorepo/domain";
 import { beforeEach, expect, test } from "vitest";
 import {
@@ -72,10 +73,12 @@ const createRuntimeRow = (
     },
   });
 
+/** By default for all actions */
 const createActionGrantRow = (
   ownerId: string,
   granteeCitizenId: string,
   validity: { startsAt: Date; endsAt?: Date } = { startsAt: ONE_HOUR_AGO },
+  actionNames?: readonly GameActionName[],
 ) =>
   createShareGrantRow(
     ownerId,
@@ -83,6 +86,7 @@ const createActionGrantRow = (
     validity,
     [CapabilityId.GameActions],
     GrantOperation.Request,
+    actionNames,
   );
 
 test("sends the request of the owner and of a grantee through the relay service, and records each request in the action log and the audit log", async () => {
@@ -267,6 +271,70 @@ test("refuses a request without the flag, the permission or a valid grant, and r
       where: { ownerId: owner.citizen!.id, result: ActionResult.Refused },
     }),
   ).resolves.toBe(7);
+});
+
+test("refuses an action that no valid grant of the requester names, and lets the owner request each action", async () => {
+  const owner = await createCitizenActor("owner");
+  const grantee = await createCitizenActor("grantee");
+  await createRuntimeRow(owner.citizen!.id);
+  await createActionGrantRow(
+    owner.citizen!.id,
+    grantee.citizen!.id,
+    { startsAt: ONE_HOUR_AGO },
+    ["v_lights_off"],
+  );
+  await createActionGrantRow(
+    owner.citizen!.id,
+    grantee.citizen!.id,
+    { startsAt: ONE_HOUR_AGO },
+    ["mobiglas"],
+  );
+  // A grant that ended gives its actions no more
+  await createActionGrantRow(
+    owner.citizen!.id,
+    grantee.citizen!.id,
+    { startsAt: TWO_HOURS_AGO, endsAt: ONE_HOUR_AGO },
+    ["v_self_destruct"],
+  );
+  const { relay, actionRequests } = createTestRelayService();
+  const { context, auditEvents } = createTestApplicationContext({ relay });
+  const request = (actor: typeof owner, actionName: GameActionName) =>
+    requestGameAction(context, actor, {
+      owner_citizen_id: owner.citizen!.id,
+      action_name: actionName,
+      hold_milliseconds: null,
+    });
+
+  for (const actionName of ["v_lights_on", "v_self_destruct"] as const)
+    await expect(request(grantee, actionName)).resolves.toMatchObject({
+      actionName,
+      result: ActionResult.Refused,
+      reason: ActionResultReason.NoValidGrant,
+      runtimeId: null,
+    });
+  // The two valid grants give their actions together
+  for (const actionName of ["v_lights_off", "mobiglas"] as const)
+    await expect(request(grantee, actionName)).resolves.toMatchObject({
+      actionName,
+      result: ActionResult.Applied,
+    });
+  // The owner needs no grant
+  await expect(request(owner, "v_self_destruct")).resolves.toMatchObject({
+    result: ActionResult.Applied,
+  });
+
+  expect(actionRequests.map(({ actionName }) => actionName)).toEqual([
+    "v_lights_off",
+    "mobiglas",
+    "v_self_destruct",
+  ]);
+  // Each request, also a refused one, is in the action log and the audit log
+  expect(auditEvents).toHaveLength(5);
+  await expect(
+    prisma.remoteControlProgramActionRequest.count({
+      where: { ownerId: owner.citizen!.id, result: ActionResult.Refused },
+    }),
+  ).resolves.toBe(2);
 });
 
 test("lets admin mode replace the permission, but never a grant", async () => {
