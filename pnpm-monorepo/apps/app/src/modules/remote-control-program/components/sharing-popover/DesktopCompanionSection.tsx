@@ -64,7 +64,7 @@ export const DesktopCompanionSection = ({
 
       {canDownload === false && (
         <p className="text-sm text-neutral-400">
-          Geplant ist die Entwicklung einer Desktop-App, die direkt auf deinem
+          Es befindet sich eine Desktop-App in der Beta, die direkt auf deinem
           Rechner läuft anstatt im Browser. Dies ist technisch notwendig, um die
           Game Telemetry von Star Citizen mit dem SAM verbinden zu können. Zudem wird hierüber nun ermöglicht, die Game Logs für jene
           auszuwerten, die die Funktion im SAM bisher nicht nutzen konnten.

@@ -1,15 +1,29 @@
 "use client";
 
+import { SidebarLayout } from "@/modules/common/components/layouts/SidebarLayout";
+import {
+  TableOfContents,
+  type TableOfContentsItem,
+} from "@/modules/common/components/layouts/SidebarLayout/TableOfContents";
 import Note from "@/modules/common/components/Note";
 import { Tile } from "@/modules/common/components/Tile";
 import { ActionRequestList } from "@/modules/remote-control-program/components/action-log/ActionRequestList";
-import { getCitizenDisplayName } from "@sam-monorepo/domain";
+import { CAPABILITY_LABELS } from "@/modules/remote-control-program/components/sharing-popover/catalogTexts";
+import {
+  getCitizenDisplayName,
+  STATE_CAPABILITY_IDS,
+} from "@sam-monorepo/domain";
+import { FaListUl } from "react-icons/fa";
 import { useQueryStates } from "nuqs";
 import { useEffect } from "react";
 import {
   findListedOwner,
   type InspectorOwners,
 } from "../utils/inspectorOwners";
+import {
+  getStateSectionId,
+  INSPECTOR_SECTION_IDS,
+} from "../utils/inspectorSections";
 import { inspectorSearchParams } from "../utils/inspectorSearchParams";
 import { ActionsSection } from "./ActionsSection";
 import { CitizenSelect } from "./CitizenSelect";
@@ -64,7 +78,8 @@ export const InspectorView = ({ owners }: Props) => {
             />
 
             <Tile
-              heading="Letzte Aktionen"
+              id={INSPECTOR_SECTION_IDS.actionLog}
+              heading="Protokoll"
               subheading={
                 isOwn
                   ? "In deinem Spiel, von dir und anderen"
@@ -88,7 +103,7 @@ export const InspectorView = ({ owners }: Props) => {
     );
   };
 
-  return (
+  const content = (
     <div className="flex flex-col gap-0.5">
       <div className="flex flex-wrap items-end gap-4 rounded-primary bg-secondary p-2">
         <CitizenSelect
@@ -101,4 +116,53 @@ export const InspectorView = ({ owners }: Props) => {
       {renderContent()}
     </div>
   );
+
+  if (!owner) return content;
+
+  return (
+    <SidebarLayout
+      sidebar={
+        <TableOfContents
+          items={getTableOfContentsItems({
+            isOwn,
+            canRequestActions: owner.canRequestActions,
+          })}
+        />
+      }
+      mobileToggleLabel="Inhalt"
+      mobileToggleIcon={<FaListUl />}
+      isSticky
+    >
+      {content}
+    </SidebarLayout>
+  );
 };
+
+interface TableOfContentsOptions {
+  readonly isOwn: boolean;
+  readonly canRequestActions: boolean;
+}
+
+/** The sections that the page shows for the selected citizen */
+const getTableOfContentsItems = ({
+  isOwn,
+  canRequestActions,
+}: TableOfContentsOptions): TableOfContentsItem[] => [
+  {
+    id: INSPECTOR_SECTION_IDS.data,
+    label: "Daten",
+    items: STATE_CAPABILITY_IDS.map((capabilityId) => ({
+      id: getStateSectionId(capabilityId),
+      label: CAPABILITY_LABELS[capabilityId],
+    })),
+  },
+  ...(isOwn ? [{ id: INSPECTOR_SECTION_IDS.rawFrame, label: "Rohdaten" }] : []),
+  ...(canRequestActions
+    ? [
+        // Without the categories: a sidebar that is taller than the window
+        // would take the scrolling of the page (see `SidebarLayout`)
+        { id: INSPECTOR_SECTION_IDS.actions, label: "Aktionen" },
+        { id: INSPECTOR_SECTION_IDS.actionLog, label: "Protokoll" },
+      ]
+    : []),
+];

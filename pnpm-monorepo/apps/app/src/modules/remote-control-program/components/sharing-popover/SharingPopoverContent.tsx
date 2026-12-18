@@ -17,7 +17,7 @@ import { ActionLogSection } from "./ActionLogSection";
 import { RuntimesSection } from "./RuntimesSection";
 import { SharedWithOthersSection } from "./SharedWithOthersSection";
 import {
-  BROWSER_RUNTIME_LOCATION,
+  DESKTOP_COMPANION_LOCATION,
   SHARING_POPOVER_TAB_LABELS,
   SharingPopoverRuntimeTab,
   SharingPopoverTab,
@@ -63,7 +63,7 @@ export const SharingPopoverContent = ({ locationOfControlUi }: Props) => {
     return folderState === LogFolderState.NotSelected ||
       folderState === LogFolderState.NotSupported
       ? { tab: SharingPopoverTab.Start }
-      : BROWSER_RUNTIME_LOCATION;
+      : DESKTOP_COMPANION_LOCATION;
   });
   const [runtimeTab, setRuntimeTab] = useState(
     initialLocation.tab === SharingPopoverTab.Runtimes

@@ -639,4 +639,7 @@ model RemoteControlProgramRawFrame {
   /// has the same time of the observation, thus the relay skips the
   /// duplicate frame.
   @@unique([ownerId, runtimeId, observedAt])
+  /// The newest frame of an owner (`readOwnLatestRawFrame`), which the Game
+  /// Telemetry Inspector reads every few seconds
+  @@index([ownerId, observedAt(sort: Desc)])
 }

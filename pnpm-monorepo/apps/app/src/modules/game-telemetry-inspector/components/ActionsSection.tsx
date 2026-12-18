@@ -6,14 +6,16 @@ import { SESSION_EXPIRED_TEXT } from "@/modules/remote-control-program/utils/rem
 import { api } from "@/trpc/react";
 import {
   ActionResult,
-  GAME_ACTION_CATEGORIES,
   GAME_ACTIONS,
-  type GameActionCategory,
   type GameActionName,
 } from "@sam-monorepo/domain";
 import { TRPCClientError } from "@trpc/client";
 import { useState } from "react";
 import toast from "react-hot-toast";
+import {
+  ACTION_CATEGORIES,
+  INSPECTOR_SECTION_IDS,
+} from "../utils/inspectorSections";
 import { ActionButton } from "./ActionButton";
 
 const REQUEST_ERROR_TEXT = "Die Aktion konnte nicht gesendet werden.";
@@ -38,11 +40,6 @@ const getRequestErrorText = (error: unknown) => {
   return REQUEST_ERROR_TEXT;
 };
 
-const ACTIONS_BY_CATEGORY = Map.groupBy(
-  GAME_ACTIONS,
-  (action): GameActionCategory => action.category,
-);
-
 interface Props {
   readonly ownerCitizenId: string;
 }
@@ -58,13 +55,6 @@ export const ActionsSection = ({ ownerCitizenId }: Props) => {
   const [pendingActionNames, setPendingActionNames] = useState<
     ReadonlySet<string>
   >(() => new Set());
-
-  const categories = GAME_ACTION_CATEGORIES.flatMap(
-    (category: GameActionCategory) => {
-      const actions = ACTIONS_BY_CATEGORY.get(category) ?? [];
-      return actions.length > 0 ? [{ category, actions }] : [];
-    },
-  );
 
   const setPending = (actionName: string, isPending: boolean) =>
     setPendingActionNames((current) => {
@@ -106,11 +96,12 @@ export const ActionsSection = ({ ownerCitizenId }: Props) => {
 
   return (
     <Tile
+      id={INSPECTOR_SECTION_IDS.actions}
       heading="Aktionen"
       subheading={`Alle ${GAME_ACTIONS.length} Aktionen, die das Spiel über die Game Telemetry anbietet`}
       childrenClassName="flex flex-col gap-4"
     >
-      {categories.map(({ category, actions }) => (
+      {ACTION_CATEGORIES.map(({ category, actions }) => (
         <section key={category} className="flex flex-col gap-2">
           <h3 className="font-mono text-sm font-bold">{category}</h3>
 

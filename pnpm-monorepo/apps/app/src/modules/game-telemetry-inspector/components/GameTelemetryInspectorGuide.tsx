@@ -26,14 +26,12 @@ export const GameTelemetryInspectorGuide = ({ className }: Props) => {
             Der Game Telemetry Inspector zeigt alle Daten, die Star Citizen über
             die Game Telemetry an SAM sendet, so wie sie ankommen. Unter{" "}
             <UiLabel>Aktionen</UiLabel> kannst du jede Aktion auslösen, die das
-            Spiel anbietet, und siehst gleich das Ergebnis.
+            Spiel anbietet.
           </p>
 
           <p>
-            Unter <UiLabel>Citizen</UiLabel> wählst du auch Citizens aus, die
-            ihre Daten oder ihre Aktionen mit dir teilen. Die{" "}
-            <UiLabel>Rohdaten</UiLabel> siehst nur du, und zwar nur deine
-            eigenen.
+            Unter <UiLabel>Citizen</UiLabel> kannst du andere Citizen auswählen,
+            wenn die ihre Daten oder Aktionen dir freigegeben haben.
           </p>
         </div>
       </GuideSection>
@@ -80,8 +78,7 @@ export const GameTelemetryInspectorGuide = ({ className }: Props) => {
 
           <p>
             Wer welche Aktion in deinem Spiel ausgelöst hat, siehst du unter{" "}
-            <UiLabel>Letzte Aktionen</UiLabel> und im Remote Control Program im
-            Tab <UiLabel>Protokoll</UiLabel>. Freigaben kannst du jederzeit
+            <UiLabel>Protokoll</UiLabel>, hier und im Remote Control Program. Freigaben kannst du jederzeit
             widerrufen.
           </p>
         </div>

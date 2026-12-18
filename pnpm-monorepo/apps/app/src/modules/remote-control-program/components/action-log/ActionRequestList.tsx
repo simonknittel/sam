@@ -8,6 +8,7 @@ import { RelativeDate } from "@/modules/common/components/RelativeDate";
 import { ActionRequesterKind, ActionResult } from "@sam-monorepo/domain";
 import clsx from "clsx";
 import { useNow } from "next-intl";
+import { Fragment } from "react";
 import { formatActionResult } from "../../utils/actionResultTexts";
 import {
   useActionRequestLog,
@@ -139,8 +140,8 @@ const ActionRequestRow = ({
 
   return (
     <tr className="border-t border-white/10 align-top">
-      <td className="py-1 pr-3 font-mono break-all">
-        {request.actionName}
+      <td className="py-1 pr-3 font-mono">
+        <ActionName name={request.actionName} />
         {request.holdMilliseconds !== null && (
           <span className="block text-xs text-neutral-400">
             Hold {request.holdMilliseconds} ms
@@ -177,6 +178,23 @@ const ActionRequestRow = ({
     </tr>
   );
 };
+
+interface ActionNameProps {
+  readonly name: string;
+}
+
+/** A long name breaks only after an underscore, not inside a word */
+const ActionName = ({ name }: ActionNameProps) =>
+  name.split("_").map((part, index, parts) => (
+    <Fragment key={index}>
+      {part}
+      {index < parts.length - 1 && (
+        <>
+          _<wbr />
+        </>
+      )}
+    </Fragment>
+  ));
 
 interface RequesterProps {
   readonly request: ActionRequestEntry;

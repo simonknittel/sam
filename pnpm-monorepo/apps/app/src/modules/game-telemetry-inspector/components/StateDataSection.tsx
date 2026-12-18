@@ -24,6 +24,10 @@ import {
 } from "@sam-monorepo/domain";
 import { useMemo, type ComponentProps, type ReactNode } from "react";
 import { formatTimeWithSeconds } from "../utils/formatTimeWithSeconds";
+import {
+  getStateSectionId,
+  INSPECTOR_SECTION_IDS,
+} from "../utils/inspectorSections";
 import { StateValueTable } from "./StateValueTable";
 
 const PROBLEM_TEXTS: Readonly<Record<ConsumerProblem, string>> = {
@@ -66,8 +70,15 @@ export const StateDataSection = ({ ownerCitizenId }: Props) => {
     createInspectorProcedure,
   );
 
+  const views = STATE_CAPABILITY_IDS.map((capabilityId) => ({
+    capabilityId,
+    view: getState(ownerCitizenId, capabilityId),
+  }));
+  const newestView = getNewestView(views.map(({ view }) => view));
+
   return (
     <Tile
+      id={INSPECTOR_SECTION_IDS.data}
       heading="Daten"
       subheading="Live aus der Game Telemetry"
       childrenClassName="flex flex-col gap-6"
@@ -79,28 +90,87 @@ export const StateDataSection = ({ ownerCitizenId }: Props) => {
         />
       )}
 
-      {STATE_CAPABILITY_IDS.map((capabilityId) => (
+      {newestView && <SharedMeta view={newestView} now={now} />}
+
+      {views.map(({ capabilityId, view }) => (
         <StateBlock
           key={capabilityId}
           capabilityId={capabilityId}
-          view={getState(ownerCitizenId, capabilityId)}
-          now={now}
+          view={view}
+          newestView={newestView}
         />
       ))}
     </Tile>
   );
 };
 
-interface StateBlockProps {
-  readonly capabilityId: StateCapabilityId;
-  readonly view: CurrentStateView<StateCapabilityId>;
+type ViewWithState = Extract<
+  CurrentStateView<StateCapabilityId>,
+  { readonly status: CurrentStateStatus.Current | CurrentStateStatus.Stale }
+>;
+
+const hasState = (
+  view: CurrentStateView<StateCapabilityId>,
+): view is ViewWithState =>
+  view.status === CurrentStateStatus.Current ||
+  view.status === CurrentStateStatus.Stale;
+
+/** The view with the newest observation. Its frame gives the shared line. */
+const getNewestView = (
+  views: readonly CurrentStateView<StateCapabilityId>[],
+) =>
+  views
+    .filter(hasState)
+    .reduce<ViewWithState | null>(
+      (newest, view) =>
+        !newest ||
+        new Date(view.state.observed_at) > new Date(newest.state.observed_at)
+          ? view
+          : newest,
+      null,
+    );
+
+/** States from one frame differ in their time by a few milliseconds */
+const SAME_FRAME_MILLISECONDS = 1_000;
+
+interface SharedMetaProps {
+  readonly view: ViewWithState;
   /** The time of SAM */
   readonly now: Date;
 }
 
-const StateBlock = ({ capabilityId, view, now }: StateBlockProps) => {
+/** The line of the newest frame. All states of one frame share it. */
+const SharedMeta = ({ view, now }: SharedMetaProps) => (
+  <dl className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-neutral-400">
+    <MetaItem label="Beobachtet">
+      {formatTimeWithSeconds(new Date(view.state.observed_at))}
+    </MetaItem>
+    <MetaItem label="Empfangen">
+      <RelativeDate
+        date={view.receivedAt}
+        now={now}
+        variant={RelativeDateVariant.Age}
+      />
+    </MetaItem>
+    <MetaItem label="Environment">
+      {view.state.game_environment ?? "Unbekannt"}
+    </MetaItem>
+    <MetaItem label="Build">{view.state.game_build ?? "Unbekannt"}</MetaItem>
+  </dl>
+);
+
+interface StateBlockProps {
+  readonly capabilityId: StateCapabilityId;
+  readonly view: CurrentStateView<StateCapabilityId>;
+  readonly newestView: ViewWithState | null;
+}
+
+const StateBlock = ({ capabilityId, view, newestView }: StateBlockProps) => {
   return (
-    <section className="flex flex-col gap-2 border-t border-white/10 pt-4 first-of-type:border-t-0 first-of-type:pt-0">
+    <section
+      id={getStateSectionId(capabilityId)}
+      className="flex scroll-mt-16 flex-col gap-2 border-t border-white/10 pt-4 lg:scroll-mt-32"
+    >
       <h3 className="flex flex-wrap items-baseline gap-x-3 font-bold">
         {CAPABILITY_LABELS[capabilityId]}
         <span className="font-mono text-sm font-normal text-neutral-500">
@@ -108,17 +178,17 @@ const StateBlock = ({ capabilityId, view, now }: StateBlockProps) => {
         </span>
       </h3>
 
-      <StateBlockContent view={view} now={now} />
+      <StateBlockContent view={view} newestView={newestView} />
     </section>
   );
 };
 
 interface StateBlockContentProps {
   readonly view: CurrentStateView<StateCapabilityId>;
-  readonly now: Date;
+  readonly newestView: ViewWithState | null;
 }
 
-const StateBlockContent = ({ view, now }: StateBlockContentProps) => {
+const StateBlockContent = ({ view, newestView }: StateBlockContentProps) => {
   switch (view.status) {
     case CurrentStateStatus.Loading:
       return (
@@ -137,30 +207,46 @@ const StateBlockContent = ({ view, now }: StateBlockContentProps) => {
     case CurrentStateStatus.Stale:
     case CurrentStateStatus.Current: {
       const { state } = view;
+      const isOlder =
+        newestView !== null &&
+        new Date(newestView.state.observed_at).getTime() -
+          new Date(state.observed_at).getTime() >
+          SAME_FRAME_MILLISECONDS;
+      const isOtherEnvironment =
+        newestView !== null &&
+        state.game_environment !== newestView.state.game_environment;
+      const isOtherBuild =
+        newestView !== null &&
+        state.game_build !== newestView.state.game_build;
+      const isStale = view.status === CurrentStateStatus.Stale;
 
       return (
         <>
-          <dl className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-neutral-400">
-            <MetaItem label="Beobachtet">
-              {formatTimeWithSeconds(new Date(state.observed_at))}
-            </MetaItem>
-            <MetaItem label="Empfangen">
-              <RelativeDate
-                date={view.receivedAt}
-                now={now}
-                variant={RelativeDateVariant.Age}
-              />
-            </MetaItem>
-            <MetaItem label="Environment">
-              {state.game_environment ?? "Unbekannt"}
-            </MetaItem>
-            <MetaItem label="Build">{state.game_build ?? "Unbekannt"}</MetaItem>
-            {view.status === CurrentStateStatus.Stale && (
-              <MetaItem label="Status">
-                <span className="text-yellow-500">Veraltet</span>
-              </MetaItem>
-            )}
-          </dl>
+          {/* Only what differs from the shared line */}
+          {(isOlder || isOtherEnvironment || isOtherBuild || isStale) && (
+            <dl className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-neutral-400">
+              {isOlder && (
+                <MetaItem label="Beobachtet">
+                  {formatTimeWithSeconds(new Date(state.observed_at))}
+                </MetaItem>
+              )}
+              {isOtherEnvironment && (
+                <MetaItem label="Environment">
+                  {state.game_environment ?? "Unbekannt"}
+                </MetaItem>
+              )}
+              {isOtherBuild && (
+                <MetaItem label="Build">
+                  {state.game_build ?? "Unbekannt"}
+                </MetaItem>
+              )}
+              {isStale && (
+                <MetaItem label="Status">
+                  <span className="text-yellow-500">Veraltet</span>
+                </MetaItem>
+              )}
+            </dl>
+          )}
 
           <StateValueTable
             capabilityId={state.capability_id}

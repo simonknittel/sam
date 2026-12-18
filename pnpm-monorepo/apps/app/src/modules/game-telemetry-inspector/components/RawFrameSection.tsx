@@ -1,14 +1,12 @@
 "use client";
 
 import { QueryErrorNote } from "@/modules/auec-wallet/components/QueryErrorNote";
-import { AsciiSpinner } from "@/modules/common/components/AsciiSpinner";
-import { Button2, Button2Variant } from "@/modules/common/components/Button2";
 import Note from "@/modules/common/components/Note";
 import { Tile } from "@/modules/common/components/Tile";
 import { api, type RouterOutputs } from "@/trpc/react";
 import { RawFrameFieldKind } from "@sam-monorepo/domain";
-import { FaRotate } from "react-icons/fa6";
 import { formatTimeWithSeconds } from "../utils/formatTimeWithSeconds";
+import { INSPECTOR_SECTION_IDS } from "../utils/inspectorSections";
 
 type RawFrame = NonNullable<
   RouterOutputs["remoteControlProgram"]["readOwnLatestRawFrame"]["frame"]
@@ -38,9 +36,17 @@ const formatFieldValue = (field: RawFrameField) => {
   }
 };
 
+/**
+ * The relay stores about one raw frame each second. The query reads the
+ * newest one through an index (see `RemoteControlProgramRawFrame`).
+ */
+const REFRESH_INTERVAL_MILLISECONDS = 2_000;
+
 const useRawFrameQuery = () =>
   api.remoteControlProgram.readOwnLatestRawFrame.useQuery(undefined, {
     retry: false,
+    // Only while the tab is visible
+    refetchInterval: REFRESH_INTERVAL_MILLISECONDS,
   });
 
 /**
@@ -53,18 +59,9 @@ export const RawFrameSection = () => {
 
   return (
     <Tile
+      id={INSPECTOR_SECTION_IDS.rawFrame}
       heading="Rohdaten"
-      cta={
-        <Button2
-          type="button"
-          variant={Button2Variant.Secondary}
-          onClick={() => void query.refetch()}
-          disabled={query.isFetching}
-        >
-          {query.isFetching ? <AsciiSpinner /> : <FaRotate />}
-          Aktualisieren
-        </Button2>
-      }
+      subheading="Live aus der Game Telemetry"
       childrenClassName="flex flex-col gap-4"
     >
       <RawFrameContent query={query} />
@@ -82,7 +79,8 @@ const RawFrameContent = ({ query }: RawFrameContentProps) => {
       <p className="animate-pulse text-sm text-neutral-500">Wird geladen …</p>
     );
 
-  if (query.isError)
+  // A failed refresh keeps the last frame, the next one tries again
+  if (query.isError && !query.data)
     return (
       <QueryErrorNote
         error={query.error}
