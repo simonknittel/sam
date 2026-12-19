@@ -18,8 +18,6 @@ interface Props {
   readonly isStale?: boolean;
   /** `HudTile` elements */
   readonly children?: ReactNode;
-  /** Above the panel, for example a banner */
-  readonly overlay?: ReactNode;
 }
 
 /**
@@ -35,7 +33,6 @@ export const HudPanel = ({
   spacing,
   isStale = false,
   children,
-  overlay,
 }: Props) => {
   const { hue, chroma, lightness } = ACCENT_COLORS[accentColor];
 
@@ -60,8 +57,6 @@ export const HudPanel = ({
       <div className={clsx(styles.panel, { [styles.stale]: isStale })}>
         {children}
       </div>
-
-      {overlay}
     </div>
   );
 };

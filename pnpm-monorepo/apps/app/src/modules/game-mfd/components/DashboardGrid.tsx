@@ -5,7 +5,6 @@ import type {
   DashboardPage,
   DashboardSpacing,
 } from "@sam-monorepo/domain";
-import type { ReactNode } from "react";
 import { WidgetHost } from "../widgets/WidgetHost";
 import { HudPanel } from "./hud/HudPanel";
 
@@ -14,7 +13,6 @@ interface Props {
   readonly accentColor: DashboardAccentColor;
   readonly spacing: DashboardSpacing;
   readonly isStale?: boolean;
-  readonly overlay?: ReactNode;
 }
 
 /**
@@ -26,7 +24,6 @@ export const DashboardGrid = ({
   accentColor,
   spacing,
   isStale,
-  overlay,
 }: Props) => (
   <HudPanel
     columns={page.columns}
@@ -34,7 +31,6 @@ export const DashboardGrid = ({
     accentColor={accentColor}
     spacing={spacing}
     isStale={isStale}
-    overlay={overlay}
   >
     {page.widgets.map((widget) => (
       <WidgetHost key={widget.id} widget={widget} />

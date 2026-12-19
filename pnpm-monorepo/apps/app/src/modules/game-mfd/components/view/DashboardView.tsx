@@ -20,7 +20,7 @@ import {
 import { GAME_MFD_DASHBOARDS_PATH } from "../../utils/gameMfdPaths";
 import { LAST_DASHBOARD_STORAGE_KEY } from "../../utils/lastDashboard";
 import { DashboardGrid } from "../DashboardGrid";
-import { ConnectionBanner } from "./ConnectionBanner";
+import { ConnectionBanner, getBannerText } from "./ConnectionBanner";
 import { DashboardToolbarActions } from "./DashboardToolbarActions";
 import { ExitFullscreenButton } from "./ExitFullscreenButton";
 
@@ -28,8 +28,8 @@ import { ExitFullscreenButton } from "./ExitFullscreenButton";
 const AUTOMATIC_PAGE_STORAGE_KEY = "game_mfd_is_page_automatic";
 
 /**
- * After an automatic switch, the finger of the user is possibly on its way to
- * a key of the previous page
+ * After an automatic switch or a change of the size of the panel, the finger
+ * of the user is possibly on its way to a key that was there before
  */
 const PRESS_BLOCK_MILLISECONDS = 500;
 
@@ -57,13 +57,12 @@ export const DashboardView = ({
   const fullscreen = useFullscreen();
   useWakeLock(fullscreen.isFullscreen);
 
-  const automaticSwitchAtRef = useRef(-Infinity);
+  const keysMovedAtRef = useRef(-Infinity);
   const connection = useLiveDashboardRuntime({
     ownCitizenId,
     document: dashboard.document,
     isPressBlocked: () =>
-      performance.now() - automaticSwitchAtRef.current <
-      PRESS_BLOCK_MILLISECONDS,
+      performance.now() - keysMovedAtRef.current < PRESS_BLOCK_MILLISECONDS,
   });
   const automaticPage = useAutomaticPage({
     runtime: connection.runtime,
@@ -72,10 +71,15 @@ export const DashboardView = ({
     onOpenPage: (newPageId) => {
       if (newPageId === page?.id) return;
 
-      automaticSwitchAtRef.current = performance.now();
+      keysMovedAtRef.current = performance.now();
       void setPageId(newPageId);
     },
   });
+
+  const hasBanner = getBannerText(connection) !== null;
+  useEffect(() => {
+    keysMovedAtRef.current = performance.now();
+  }, [hasBanner]);
 
   // `/app/game-mfd` opens this dashboard the next time
   useEffect(() => {
@@ -130,6 +134,11 @@ export const DashboardView = ({
         </div>
       )}
 
+      <ConnectionBanner
+        connection={connection}
+        onBeforeOpenSharingPopover={fullscreen.exit}
+      />
+
       <div className="min-h-0 flex-1">
         <DashboardRuntimeProvider value={connection.runtime}>
           <DashboardPagesProvider
@@ -149,12 +158,6 @@ export const DashboardView = ({
               accentColor={dashboard.accentColor}
               spacing={dashboard.spacing}
               isStale={connection.status === GameConnectionStatus.Stale}
-              overlay={
-                <ConnectionBanner
-                  connection={connection}
-                  onBeforeOpenSharingPopover={fullscreen.exit}
-                />
-              }
             />
           </DashboardPagesProvider>
         </DashboardRuntimeProvider>

@@ -38,6 +38,8 @@ const getConnectionText = ({
     case GameConnectionStatus.Loading:
     case GameConnectionStatus.Live:
       return null;
+    case GameConnectionStatus.NotInUniverse:
+      return "Sobald du im Spiel bist, siehst du hier deine Daten.";
     case GameConnectionStatus.NoData:
       return "Es kommen noch keine Daten aus dem Spiel an.";
     case GameConnectionStatus.Stale:
@@ -49,33 +51,43 @@ const getConnectionText = ({
   }
 };
 
+/** Null while the data arrives */
+export const getBannerText = (connection: LiveDashboardRuntime) =>
+  connection.problem
+    ? PROBLEM_TEXTS[connection.problem]
+    : getConnectionText(connection);
+
 interface Props {
   readonly connection: LiveDashboardRuntime;
   /** The sharing popover is below a view in fullscreen */
   readonly onBeforeOpenSharingPopover: () => void;
 }
 
-/** The one message above the dashboard while no live data arrives */
+/**
+ * The one message above the dashboard while no live data arrives. The panel
+ * gets smaller for it, thus it covers no key and no warning.
+ */
 export const ConnectionBanner = ({
   connection,
   onBeforeOpenSharingPopover,
 }: Props) => {
   const opener = useSharingPopoverOpener();
 
-  const connectionText = getConnectionText(connection);
-  const text = connection.problem
-    ? PROBLEM_TEXTS[connection.problem]
-    : connectionText;
+  const text = getBannerText(connection);
   if (text === null) return null;
+
+  const hasConnectionCheck =
+    !connection.problem &&
+    connection.status !== GameConnectionStatus.NotInUniverse;
 
   return (
     <div
       role="status"
-      className="absolute top-3 left-1/2 z-10 flex w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-3 bg-amber-400 py-2 pr-2 pl-4 text-sm font-semibold text-neutral-950"
+      className="flex min-h-13 flex-none items-center justify-center gap-3 bg-amber-400 px-4 py-2 text-sm font-semibold text-neutral-950"
     >
       <p>{text}</p>
 
-      {opener && !connection.problem && (
+      {opener && hasConnectionCheck && (
         <button
           type="button"
           className="min-h-9 shrink-0 cursor-pointer bg-neutral-950 px-3 text-neutral-50 outline-offset-2 outline-neutral-950 hover:bg-neutral-800 focus-visible:outline-2 active:bg-neutral-700"
