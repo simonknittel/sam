@@ -5,6 +5,7 @@ import { useAction } from "@/modules/actions/utils/useAction";
 import { AsciiSpinner } from "@/modules/common/components/AsciiSpinner";
 import { Button2 } from "@/modules/common/components/Button2";
 import { TextInput } from "@/modules/common/components/form/TextInput";
+import { useMediaQuery } from "@base-ui/react/unstable-use-media-query";
 import {
   DASHBOARD_NAME_MAXIMUM_LENGTH,
   DashboardTemplateId,
@@ -21,6 +22,9 @@ const TemplatePreview = dynamic(
   { ssr: false },
 );
 
+/** Below the `sm` breakpoint of Tailwind */
+const PHONE_QUERY = "(width < 40rem)";
+
 /** In the dialog of the create menu, and on the list without own dashboards */
 export const CreateDashboardForm = () => {
   /** No success hook: the action opens the new dashboard */
@@ -28,7 +32,12 @@ export const CreateDashboardForm = () => {
     createGameMfdDashboard,
     { errorToast: false },
   );
-  const [templateId, setTemplateId] = useState(DashboardTemplateId.Pilot);
+  const isPhone = useMediaQuery(PHONE_QUERY, {});
+  const [selectedTemplateId, setSelectedTemplateId] =
+    useState<DashboardTemplateId | null>(null);
+  const templateId =
+    selectedTemplateId ??
+    (isPhone ? DashboardTemplateId.Phone : DashboardTemplateId.Pilot);
   /** Null: the name follows the template until the user changes it */
   const [name, setName] = useState<string | null>(null);
 
@@ -43,7 +52,7 @@ export const CreateDashboardForm = () => {
               key={id}
               templateId={id}
               isSelected={id === templateId}
-              onSelect={() => setTemplateId(id)}
+              onSelect={() => setSelectedTemplateId(id)}
             />
           ))}
         </div>
