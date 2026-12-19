@@ -33,7 +33,7 @@ export const ControlKey = ({
   hasIconBeside = false,
   children,
 }: Props) => {
-  const { control, reading, positionText, isPending, canPress, press } =
+  const { control, reading, positionText, isPending, actionName, press } =
     useGameControl(controlId);
   const shownLabel = label ?? control.label;
 
@@ -49,13 +49,15 @@ export const ControlKey = ({
   return (
     <HudKey
       label={shownLabel}
+      // The label of the owner can tell anything, thus this shows the action
+      title={actionName === null ? undefined : `${shownLabel} (${actionName})`}
       icon={children === undefined ? control.icon : undefined}
       iconClassName={iconClassName}
       isOn={getLight(reading?.position ?? null)}
       isInEffect={reading?.isInEffect ?? null}
       isPending={isPending}
       isInactive={(reading?.position ?? null) === null}
-      isMomentarilyFixed={!canPress}
+      isMomentarilyFixed={actionName === null}
       className={hasIconBeside ? "gap-3" : undefined}
       secondLabel={
         hasPositionText ? (positionText ?? NO_VALUE_TEXT) : undefined

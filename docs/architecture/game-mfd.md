@@ -16,7 +16,7 @@ This document tells how the parts of the system work together, and how to extend
 
 ## Principles
 
-1. **A dashboard contains only the configuration.** It never contains data of the game. A viewer of a shared dashboard sees the own data, and the actions go to the own game. The server takes the citizen from the session, thus no request can name a different citizen.
+1. **A dashboard contains only the configuration.** It never contains data of the game. A viewer of a shared dashboard sees the own data, and the actions go to the own game. For the live data, the server takes the citizen from the session. For an action, the page names its citizen, and the server checks the access as for each other action of the Remote Control Program.
 2. **One definition for each thing.** Values, controls, actions and types of widgets are entries of catalogs. Each catalog is a record over an enum, thus the type check finds a missing entry.
 3. **A widget only arranges.** It does not read the live data, send a request, or handle a missing or old value. The shared parts do this for all widgets.
 4. **Stored values are immutable data.** The type of a widget, the id of a value, the accent color, the spacing and the situation are in the stored documents. Never change or reuse such a value.

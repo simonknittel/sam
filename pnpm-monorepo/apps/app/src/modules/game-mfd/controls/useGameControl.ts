@@ -59,10 +59,15 @@ export const useGameControl = (controlId: GameControlId) => {
     if (actionName === null || position === null) return;
 
     setAppliedPress(null);
+    const pressedAt = performance.now();
     if (await requestAction(actionName, null))
       setAppliedPress({
         previousPosition: position,
-        endsAt: now.getTime() + STATE_CHANGE_TIMEOUT_MILLISECONDS,
+        // `now` is the time of the press, and the answer can take seconds
+        endsAt:
+          now.getTime() +
+          (performance.now() - pressedAt) +
+          STATE_CHANGE_TIMEOUT_MILLISECONDS,
       });
   };
 
@@ -71,8 +76,8 @@ export const useGameControl = (controlId: GameControlId) => {
     reading,
     positionText: position === null ? null : control.positionTexts[position],
     isPending: isRequestPending || isChangePending,
-    /** False for example while the landing gear moves */
-    canPress: actionName !== null,
+    /** The action of a press. Null for example while the landing gear moves. */
+    actionName,
     press,
   };
 };

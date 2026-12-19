@@ -60,6 +60,7 @@ export const ActionWidget = ({ widget }: Props) => {
     return (
       <HudHoldKey
         label={label}
+        actionName={actionName}
         icon={icon}
         isPending={isPending}
         isInactive={isInactive}

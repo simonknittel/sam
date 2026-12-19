@@ -12,6 +12,8 @@ const HOLD_MILLISECONDS = 1_500;
 
 interface Props {
   readonly label: string;
+  /** The real name of the action, for the details of the key */
+  readonly actionName: string;
   readonly icon: HudIconName;
   readonly isPending?: boolean;
   readonly isInactive?: boolean;
@@ -23,6 +25,7 @@ interface Props {
 /** A key for a destructive action. A short press does nothing. */
 export const HudHoldKey = ({
   label,
+  actionName,
   icon,
   isPending = false,
   isInactive = false,
@@ -47,7 +50,7 @@ export const HudHoldKey = ({
       )}
       aria-label={`${label}, press and hold`}
       aria-disabled={isInactive || isPending}
-      title={`${label} (press and hold)`}
+      title={`${label} (${actionName}, press and hold)`}
       {...handlers}
     >
       <span
