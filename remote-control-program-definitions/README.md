@@ -10,10 +10,10 @@ The repository of the desktop companion copies this folder and the [shared test 
 
 | File | Content | Source |
 | - | - | - |
-| `up-message.schema.json` | The JSON Schema of the messages from a runtime to the relay service. See below for `announce` and `grpc_frames`. | `upMessageSchema` of `protocol.ts` in `packages/domain/src/remoteControlProgram/` |
+| `up-message.schema.json` | The JSON Schema of the messages from a runtime to the relay service. See below for `announce` and `grpc_frame_block`. | `upMessageSchema` of `protocol.ts` in `packages/domain/src/remoteControlProgram/` |
 | `down-message.schema.json` | The JSON Schema of the messages from the relay service to a runtime | `downMessageSchema` of `protocol.ts` |
 | `protocol.json` | The protocol versions that the relay service accepts, the close codes of the reasons, and which reasons make a runtime connect again | `protocol.ts` |
-| `catalog.json` | The capabilities, the connectors with their versions, the limits of the frame batches of the gRPC connector, the runtime kinds, the limits of the relay service, and the URL scheme of the desktop companion | `catalog.ts` |
+| `catalog.json` | The capabilities, the connectors with their versions, the limits of the frame blocks of the gRPC connector, the runtime kinds, the limits of the relay service, and the URL scheme of the desktop companion | `catalog.ts` |
 | `log-entry-patterns.json` | The patterns of the log file: the type, the oldest type of the pattern chain, the marker, the source and the flags of the JavaScript expression, and `takes_time_of_preceding_line` | `logAnalyzerEntries.ts` in `packages/domain/src/logAnalyzer/` |
 | `log-file-header.json` | The rule of the header of a log file (decision 17): the number of the header lines (`line_count`), and for each field of an entry (`game_environment`, `game_build`) the source and the flags of the JavaScript expression of its header line, and the check of its value (`value_source`, `maximum_value_length`). See below for how to apply the rule. Also the check of the game version (`game_version`: `value_source`, `maximum_value_length`), which the gRPC connector applies to `Version` of `build_manifest.id`. | `logFileHeader.ts` |
 | `ip-address-rule.json` | The IP rule (decision 22): the marker, the expressions (`name`, `source`) in the order of their application, the passes of each expression, and the replacement in the syntax of the `regex` crate of Rust. The [shared test data](https://github.com/simonknittel/sam/blob/main/remote-control-program-fixtures/README.md#ip-address-marker) tells how to apply the rule. | `ipAddressMarker.ts` |
@@ -34,12 +34,17 @@ A read in parts gives the same values when it keeps the values of the lines that
 
 In `announce`, `capability_rules` has the switches of the capabilities that a connector announces (`log_entries`). The gRPC connector announces no capabilities: its one switch is in `connector_rules`, and applies to all capabilities of the connector in `catalog.json`.
 
-The gRPC connector sends the frames of `TelemetryStream` with `grpc_frames` (see [The gRPC connector](https://github.com/simonknittel/sam/blob/main/docs/architecture/remote-control-program/README.md#the-grpc-connector)). The limits of `grpc_frames` are the keys of the gRPC connector in `catalog.json`:
+From protocol 7, the gRPC connector sends the frames of `TelemetryStream` with `grpc_frame_block` (see [The gRPC connector](https://github.com/simonknittel/sam/blob/main/docs/architecture/remote-control-program/README.md#the-grpc-connector)). The format of a block is in [`grpcFrameBlock.ts`](https://github.com/simonknittel/sam/blob/main/pnpm-monorepo/packages/domain/src/remoteControlProgram/grpcFrameBlock.ts), and the [shared test data](https://github.com/simonknittel/sam/blob/main/remote-control-program-fixtures/README.md#grpc-frame-blocks) has examples. The limits are the keys of the gRPC connector in `catalog.json`:
 
-- `minimum_upload_interval_milliseconds`: the minimum time between two batches.
-- `maximum_frames_per_batch`: the maximum of frames in one batch.
-- `maximum_frame_bytes`: the maximum of bytes of one frame, before Base64.
+- `minimum_upload_interval_milliseconds`: the minimum time between two blocks.
+- `maximum_frames_per_block`: the maximum of frames in one block.
+- `maximum_block_bytes`: the maximum of bytes of one block, after the compression and before Base64.
+- `maximum_frame_bytes`: the maximum of bytes of one frame.
+- `unchanged_interval_milliseconds`: the time between two blocks without frames, while the game sends only the same frame.
+- `buffer_milliseconds`: the maximum age of a frame that waits for a connection.
 
-`connector_version` is the version of the gRPC connector in `catalog.json`: the relay refuses a batch with a different version. Each frame has the time when the connector received it (`observed_at`), and the message in Base64 without the 5 bytes of the gRPC framing (`bytes`). The frames are in the order of their arrival. The game environment, the build number and the game version of a batch are null when the connector does not know them or when they do not pass their check. A batch without a game version is valid.
+`connector_version` is the version of the gRPC connector in `catalog.json`: the relay refuses a block with a different version. A frame has no 5 bytes of the gRPC framing. The game environment, the build number and the game version of a block are null when the connector does not know them or when they do not pass their check. A block without a game version is valid.
+
+Up to protocol 6, the connector sends the frames with `grpc_frames`: a maximum of `maximum_frames_per_batch` frames, each with the time when the connector received it (`observed_at`) and the message in Base64 (`bytes`).
 
 All keys are in snake_case. The values of the enums are the values of the TypeScript enums.

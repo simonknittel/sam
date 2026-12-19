@@ -398,8 +398,7 @@ model RemoteControlProgramFieldHistory {
 /// domain).
 ///
 /// A hypertable of TimescaleDB without a compression policy, because the
-/// blocks are compressed. No foreign keys, like the field history. A
-/// hand-written partial index finds the blocks without `mergedAt`.
+/// blocks are compressed. No foreign keys, like the field history.
 model RemoteControlProgramFrameBlock {
   id               String    @default(cuid(2))
   /// The citizen id of the owner
