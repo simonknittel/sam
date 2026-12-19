@@ -2,6 +2,7 @@ import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { SuspenseWithErrorBoundaryTile } from "@/modules/common/components/SuspenseWithErrorBoundaryTile";
 import { generateMetadataWithTryCatch } from "@/modules/common/utils/generateMetadataWithTryCatch";
 import { DashboardEditorLoader } from "@/modules/game-mfd/components/editor/DashboardEditorLoader";
+import { ProgramSwitch } from "@/modules/game-mfd/components/ProgramSwitch";
 import { getGameMfdDashboardById } from "@/modules/game-mfd/queries/getGameMfdDashboardById";
 import { AppId } from "@sam-monorepo/domain";
 import { notFound } from "next/navigation";
@@ -24,7 +25,9 @@ export default async function Page({ params }: PageProps<typeof PAGE_PATH>) {
 
   return (
     <SuspenseWithErrorBoundaryTile className="lg:h-[calc(100dvh-112px)]">
-      <Editor dashboardId={dashboardId} />
+      <ProgramSwitch>
+        <Editor dashboardId={dashboardId} />
+      </ProgramSwitch>
     </SuspenseWithErrorBoundaryTile>
   );
 }
