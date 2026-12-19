@@ -131,8 +131,8 @@ const WidgetFields = ({ widget, pages, onChange }: WidgetFieldsProps) => {
   if (hasDashboardWidgetSettings(widget, DashboardWidgetSettings.Control))
     return (
       <CheckboxField
-        label="Nur anzeigen"
-        hint="Ohne Tasten, zum Beispiel gegen Fehldrücke"
+        label="Read-only"
+        hint="Aktionen sind deaktiviert"
         isChecked={widget.is_display_only}
         onChange={(isDisplayOnly) =>
           onChange({ ...widget, is_display_only: isDisplayOnly })
