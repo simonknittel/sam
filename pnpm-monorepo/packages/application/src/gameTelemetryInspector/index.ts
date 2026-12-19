@@ -12,6 +12,12 @@ export {
   type GameTelemetryInspectorOwners,
 } from "./listGameTelemetryInspectorOwners.js";
 export {
+  readGameTelemetryFieldHistory,
+  readGameTelemetryFieldHistoryInputSchema,
+  type GameTelemetryFieldHistory,
+  type ReadGameTelemetryFieldHistoryInput,
+} from "./readGameTelemetryFieldHistory.js";
+export {
   watchGameTelemetryInspectorStates,
   watchGameTelemetryInspectorStatesInputSchema,
   type WatchGameTelemetryInspectorStatesInput,

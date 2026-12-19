@@ -8,9 +8,9 @@ import {
 import { truncateAllTables } from "../../../test/database.js";
 import {
   createCitizenActor,
+  createFieldHistoryPeriod,
   createHistoryGrantRow,
   createShareGrantRow,
-  createWalletBalanceHistoryRow,
   EVERYONE_GRANTEE,
   getTimeBeforeNow,
   HOUR_MILLISECONDS,
@@ -22,9 +22,9 @@ import type { Actor } from "../../actor.js";
 import { ForbiddenError } from "../../errors.js";
 import { RemoteControlProgramErrorMessage } from "../access/remoteControlProgramErrors.js";
 import {
-  listStateHistoryGameEnvironments,
-  listStateHistoryGameEnvironmentsInputSchema,
-} from "./listStateHistoryGameEnvironments.js";
+  listStateFieldGameEnvironments,
+  listStateFieldGameEnvironmentsInputSchema,
+} from "./listStateFieldGameEnvironments.js";
 
 const STATE_PERMISSIONS = ["login;manage", "remoteControlProgram;use"];
 
@@ -37,23 +37,24 @@ const createWalletBalanceRow = (
   hoursAgo: number,
   gameEnvironment: string | null,
 ) =>
-  createWalletBalanceHistoryRow(
+  createFieldHistoryPeriod(
     ownerId,
-    getTimeBeforeNow(hoursAgo * HOUR_MILLISECONDS),
+    [[getTimeBeforeNow(hoursAgo * HOUR_MILLISECONDS), 1_000]],
     { gameEnvironment },
   );
 
 const listGameEnvironments = (viewer: Actor, ownerCitizenId: string) =>
-  listStateHistoryGameEnvironments(
+  listStateFieldGameEnvironments(
     createTestApplicationContext().context,
     viewer,
-    listStateHistoryGameEnvironmentsInputSchema.parse({
+    listStateFieldGameEnvironmentsInputSchema.parse({
       capability_id: CapabilityId.WalletBalance,
+      field_path: "balance",
       owner_citizen_id: ownerCitizenId,
     }),
   );
 
-test("gives the game environments of the rows of the owner that the viewer can read", async () => {
+test("gives the game environments of the history of the owner that the viewer can read", async () => {
   const [owner, otherOwner, historyViewer, liveViewer, viewerWithoutGrant] =
     await Promise.all(
       [

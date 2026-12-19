@@ -240,6 +240,7 @@ export { getExpiredWhere, getNotExpiredWhere, isExpired } from "./expiry.js";
 export { FavoriteSubject } from "./favorites/FavoriteSubject.js";
 export { ExternalService } from "./fleet/externalService.js";
 export * from "./gamePatches/index.js";
+export * from "./gameTelemetryInspector/fieldHistoryRange.js";
 export { HIGH_VOLUME_AUDIT_EVENT_TYPES } from "./highVolumeAuditEventTypes.js";
 export { MAX_HUMAN_RESOURCES_ROLES } from "./iam/humanResourcesRoles.js";
 export { isAllowedWebPushEndpointUrl } from "./isAllowedWebPushEndpointUrl.js";
@@ -379,6 +380,7 @@ export * from "./remoteControlProgram/rateLimiter.js";
 export * from "./remoteControlProgram/rawFrameFields.js";
 export * from "./remoteControlProgram/stateFieldRecorder.js";
 export * from "./remoteControlProgram/stateFields.js";
+export * from "./remoteControlProgram/stateFieldSteps.js";
 export * from "./remoteControlProgram/stateValues.js";
 export {
   ROLE_DESCRIPTION_MAXIMUM_LENGTH,

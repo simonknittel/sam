@@ -4,11 +4,11 @@
  */
 export { MAXIMUM_BUFFERED_FRAME_AGE_MILLISECONDS } from "./grpcFrameUpload.js";
 export {
-  listStateHistoryGameEnvironments,
-  listStateHistoryGameEnvironmentsInputSchema,
-  type ListStateHistoryGameEnvironmentsInput,
-  type StateHistoryGameEnvironments,
-} from "./listStateHistoryGameEnvironments.js";
+  listStateFieldGameEnvironments,
+  listStateFieldGameEnvironmentsInputSchema,
+  type ListStateFieldGameEnvironmentsInput,
+  type StateFieldGameEnvironments,
+} from "./listStateFieldGameEnvironments.js";
 export { mergeGrpcFrameBlocks } from "./mergeGrpcFrameBlocks.js";
 export {
   publishGrpcFrames,
@@ -25,13 +25,14 @@ export {
   type ReadOwnLatestRawFrameOutput,
 } from "./readOwnLatestRawFrame.js";
 export {
-  MAXIMUM_STATE_HISTORY_ROWS_PER_READ,
-  readStateHistory,
-  readStateHistoryInputSchema,
-  type ReadStateHistoryInput,
-  type ReadStateHistoryOutput,
-  type StateHistoryRows,
-} from "./readStateHistory.js";
+  StateFieldHistorySelection,
+  readStateFieldHistory,
+  stateFieldHistoryFieldSchema,
+  type ReadStateFieldHistoryOutput,
+  type StateFieldHistoryField,
+  type StateFieldHistoryRange,
+  type StateFieldHistoryRowSelection,
+} from "./readStateFieldHistory.js";
 export { StateUploadMemory } from "./stateUploadMemory.js";
 export {
   watchCurrentStates,

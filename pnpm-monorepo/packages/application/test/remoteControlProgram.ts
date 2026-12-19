@@ -24,7 +24,6 @@ import {
   LogAnalyzerEntryType,
   packGrpcFrames,
   unpackGrpcFrames,
-  WALLET_BALANCE_CAPABILITY,
   type AnnounceContent,
   type GameActionName,
   type GameSessionValue,
@@ -33,6 +32,8 @@ import {
   type LocationValue,
   type PlayerStatusValue,
   type PlayerVitals,
+  type StateCapabilityId,
+  type StateFieldScalar,
   type TrackedContract,
   type VehicleStatus,
   type WalletBalanceValue,
@@ -715,65 +716,65 @@ export const findStoredGrpcFrames = async () => {
   );
 };
 
-/** The history rows of the states of the owner */
-export const countStateHistoryRows = async (ownerId: string) => ({
-  playerStatus: await prisma.remoteControlProgramPlayerStatusHistory.count({
-    where: { ownerId },
-  }),
-  walletBalance: await prisma.remoteControlProgramWalletBalanceHistory.count({
-    where: { ownerId },
-  }),
-  location: await prisma.remoteControlProgramLocationHistory.count({
-    where: { ownerId },
-  }),
-  gameSession: await prisma.remoteControlProgramGameSessionHistory.count({
-    where: { ownerId },
-  }),
-});
-
-/** The runtime of the history rows of the tests. It needs no row. */
+/** The runtime of the periods of the tests. It needs no row. */
 const HISTORY_RUNTIME_ID = "3f2b1c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
 
-/** The columns of a history row of a state, without the value columns */
-export const createStateHistoryRowContext = (
-  ownerId: string,
-  observedAt: Date,
-  gameEnvironment: string | null = "LIVE",
-) => ({
-  ownerId,
-  runtimeId: HISTORY_RUNTIME_ID,
-  connectorId: ConnectorId.Grpc,
-  connectorVersion: CONNECTOR_CATALOG[ConnectorId.Grpc].version,
-  mappingVersion: GRPC_FRAME_FIXTURES.mapping_version,
-  gameEnvironment,
-  gameBuild: null,
-  observedAt,
-  receivedAt: observedAt,
-});
-
-interface WalletBalanceHistoryRowOptions {
-  readonly balance?: number;
+interface FieldHistoryPeriodOptions {
+  readonly capabilityId?: StateCapabilityId;
+  readonly fieldPath?: string;
   readonly gameEnvironment?: string | null;
+  /** Default: the time of the first row */
+  readonly startedAt?: Date;
+  /** Default: the time of the last row */
+  readonly endedAt?: Date;
 }
 
-/** The data of a history row of `wallet_balance`, also for `createMany()` */
-export const createWalletBalanceHistoryRowData = (
+/**
+ * A period with the history of one field, without the use case. The default
+ * field is the wallet balance. The oldest row first.
+ */
+export const createFieldHistoryPeriod = async (
   ownerId: string,
-  observedAt: Date,
+  rows: readonly (readonly [
+    observedAt: Date,
+    value: StateFieldScalar | null,
+  ])[],
   {
-    balance = WALLET_BALANCE_VALUE.balance,
+    capabilityId = CapabilityId.WalletBalance,
+    fieldPath = "balance",
     gameEnvironment = "LIVE",
-  }: WalletBalanceHistoryRowOptions = {},
-) => ({
-  ...createStateHistoryRowContext(ownerId, observedAt, gameEnvironment),
-  capabilityVersion: WALLET_BALANCE_CAPABILITY.version,
-  balance: BigInt(balance),
-});
+    startedAt = rows[0]?.[0],
+    endedAt = rows.at(-1)?.[0],
+  }: FieldHistoryPeriodOptions = {},
+) => {
+  if (!startedAt || !endedAt) throw new Error("The period has no time");
 
-/** A history row of `wallet_balance`, without the use case */
-export const createWalletBalanceHistoryRow = (
-  ...parameters: Parameters<typeof createWalletBalanceHistoryRowData>
-) =>
-  prisma.remoteControlProgramWalletBalanceHistory.create({
-    data: createWalletBalanceHistoryRowData(...parameters),
+  const { id: periodId } =
+    await prisma.remoteControlProgramObservationPeriod.create({
+      data: {
+        ownerId,
+        runtimeId: HISTORY_RUNTIME_ID,
+        connectorId: ConnectorId.Grpc,
+        connectorVersion: CONNECTOR_CATALOG[ConnectorId.Grpc].version,
+        mappingVersion: GRPC_FRAME_FIXTURES.mapping_version,
+        gameEnvironment,
+        gameBuild: null,
+        startedAt,
+        endedAt,
+      },
+      select: { id: true },
+    });
+  await prisma.remoteControlProgramFieldHistory.createMany({
+    data: rows.map(([observedAt, value]) => ({
+      periodId,
+      ownerId,
+      capabilityId,
+      fieldPath,
+      observedAt,
+      isPeriodStart: observedAt.getTime() === startedAt.getTime(),
+      numberValue: typeof value === "number" ? value : null,
+      textValue: typeof value === "string" ? value : null,
+      booleanValue: typeof value === "boolean" ? value : null,
+    })),
   });
+};

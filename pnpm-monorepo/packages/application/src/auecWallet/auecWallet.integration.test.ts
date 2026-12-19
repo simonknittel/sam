@@ -14,10 +14,10 @@ import {
 import { truncateAllTables } from "../../test/database.js";
 import {
   createCitizenActor,
+  createFieldHistoryPeriod,
   createHistoryGrantRow,
   createLogEntryRowData,
   createShareGrantRow,
-  createWalletBalanceHistoryRowData,
   getTimeBeforeNow,
   HOUR_MILLISECONDS,
   MINUTE_MILLISECONDS,
@@ -42,34 +42,32 @@ beforeEach(async () => {
   await truncateAllTables();
 });
 
-const createWalletBalanceRows = (
+/** Each balance is a short session of the game */
+const createWalletBalances = async (
   ownerId: string,
   rows: readonly (readonly [
     observedAt: Date,
     balance: number,
     gameEnvironment: string | null,
   ])[],
-) =>
-  prisma.remoteControlProgramWalletBalanceHistory.createMany({
-    data: rows.map(([observedAt, balance, gameEnvironment]) =>
-      createWalletBalanceHistoryRowData(ownerId, observedAt, {
-        balance,
-        gameEnvironment,
-      }),
-    ),
-  });
+) => {
+  for (const [observedAt, balance, gameEnvironment] of rows)
+    await createFieldHistoryPeriod(ownerId, [[observedAt, balance]], {
+      gameEnvironment,
+    });
+};
 
 const hoursAgo = (hours: number) => getTimeBeforeNow(hours * HOUR_MILLISECONDS);
 
 /**
  * The wallet of the owner. The comparison range of `LAST_DAY` has 1,000 →
  * 1,500 → 1,200 in LIVE. The range has 1,300 (twice) → 2,000 → 0 (a wipe)
- * → 500 in LIVE, and rows in PTU and without a game environment between
- * them. The rows of the last 8 hours are live data.
+ * → 500 in LIVE, and balances in PTU and without a game environment between
+ * them. The balances of the last 8 hours are live data.
  */
 const createOwnerWallet = async () => {
   const owner = await createCitizenActor("owner", WALLET_PERMISSIONS);
-  await createWalletBalanceRows(owner.citizen!.id, [
+  await createWalletBalances(owner.citizen!.id, [
     [hoursAgo(40), 1_000, "LIVE"],
     [hoursAgo(36), 1_500, "LIVE"],
     [hoursAgo(30), 1_200, "LIVE"],
@@ -90,13 +88,13 @@ const readLiveBalance = (
   viewer: Actor,
   ownerId: string,
   range = LAST_DAY,
-  maximumPagesPerRange?: number,
+  maximumChangesPerRange?: number,
 ) =>
   readAuecWalletBalance(
     createTestApplicationContext().context,
     viewer,
     { owner_citizen_id: ownerId, game_environment: "LIVE", ...range },
-    maximumPagesPerRange,
+    maximumChangesPerRange,
   );
 
 test("the owner reads the balance, the sums and the comparison of one game environment", async () => {
@@ -104,7 +102,7 @@ test("the owner reads the balance, the sums and the comparison of one game envir
   const ownerId = owner.citizen!.id;
 
   await expect(readLiveBalance(owner, ownerId)).resolves.toEqual({
-    // The second row of 1,300 is no change
+    // The second session with 1,300 is no change
     points: [
       { time: hoursAgo(20), balance: 1_300 },
       { time: hoursAgo(10), balance: 2_000 },
@@ -165,7 +163,29 @@ test("the owner reads the balance, the sums and the comparison of one game envir
   });
 });
 
-test("a viewer reads only the rows and the sums that the grants give", async () => {
+test("a session that covers the start of the range gives its balance at the start, and an unknown balance gives no change", async () => {
+  const owner = await createCitizenActor("owner", WALLET_PERMISSIONS);
+  const ownerId = owner.citizen!.id;
+  await createFieldHistoryPeriod(ownerId, [
+    [hoursAgo(26), 1_000],
+    [hoursAgo(25), 1_500],
+    [hoursAgo(23), 1_700],
+    [hoursAgo(22.5), null],
+    [hoursAgo(22), 1_600],
+  ]);
+
+  await expect(readLiveBalance(owner, ownerId)).resolves.toMatchObject({
+    points: [
+      { time: hoursAgo(24), balance: 1_500 },
+      { time: hoursAgo(23), balance: 1_700 },
+      { time: hoursAgo(22), balance: 1_600 },
+    ],
+    sums: { revenue: 200n, expenses: 100n, lastBalance: 1_600n },
+    comparisonSums: { revenue: 500n, expenses: 0n, lastBalance: 1_500n },
+  });
+});
+
+test("a viewer reads only the balances and the sums that the grants give", async () => {
   const owner = await createOwnerWallet();
   const ownerId = owner.citizen!.id;
   const [liveViewer, historyViewer, viewerWithoutGrant] = await Promise.all(
@@ -192,7 +212,7 @@ test("a viewer reads only the rows and the sums that the grants give", async () 
     ),
   );
 
-  // Only a live grant: only the last 8 hours, with their first row as the baseline
+  // Only a live grant: only the last 8 hours, with their first balance as the baseline
   expect(owners[0]).toEqual([
     {
       citizen: { id: ownerId, handle: "owner" },
@@ -217,7 +237,7 @@ test("a viewer reads only the rows and the sums that the grants give", async () 
     isComparisonIncomplete: false,
   });
 
-  // Only a history grant: all rows except the last 8 hours
+  // Only a history grant: all balances except the last 8 hours
   expect(owners[1]).toEqual([
     {
       citizen: { id: ownerId, handle: "owner" },
@@ -247,7 +267,7 @@ test("a viewer reads only the rows and the sums that the grants give", async () 
     isComparisonIncomplete: false,
   });
 
-  // Without a grant, the owner is not listed, and a direct read gives no rows
+  // Without a grant, the owner is not listed, and a direct read gives no balance
   expect(owners[2]).toEqual([]);
   await expect(readLiveBalance(viewerWithoutGrant!, ownerId)).resolves.toEqual({
     points: [],
@@ -347,18 +367,17 @@ test("the log entries need a grant on log_entries, and give only the aUEC types 
   expect(logViewerOwners).toMatchObject([{ hasLogEntriesAccess: true }]);
 });
 
-test("stops at the maximum of pages, marks the range or the comparison range as incomplete and reduces a long series", async () => {
+test("stops at the maximum of changes, marks the range or the comparison range as incomplete and reduces a long series", async () => {
   const owner = await createCitizenActor("owner", WALLET_PERMISSIONS);
   const ownerId = owner.citizen!.id;
   // A change each 30 seconds
   const rowCount = 2_500;
   const firstObservedAt = hoursAgo(23);
-  await createWalletBalanceRows(
+  await createFieldHistoryPeriod(
     ownerId,
     Array.from({ length: rowCount }, (_, index) => [
       new Date(firstObservedAt.getTime() + index * 30 * 1000),
       (index % 2) * 1_000 + index,
-      "LIVE",
     ]),
   );
   const lastBalance = BigInt(((rowCount - 1) % 2) * 1_000 + rowCount - 1);
@@ -372,8 +391,7 @@ test("stops at the maximum of pages, marks the range or the comparison range as 
   expect(complete.points.length).toBeLessThanOrEqual(2_000);
   expect(complete.points.at(-1)?.balance).toBe(Number(lastBalance));
 
-  // The first page has 1,000 rows
-  const incomplete = await readLiveBalance(owner, ownerId, LAST_DAY, 1);
+  const incomplete = await readLiveBalance(owner, ownerId, LAST_DAY, 1_000);
   expect(incomplete).toMatchObject({
     sums: { lastBalance: 1_999n },
     isIncomplete: true,
@@ -381,7 +399,7 @@ test("stops at the maximum of pages, marks the range or the comparison range as 
   });
   expect(incomplete.points).toHaveLength(1_000);
 
-  // Only the comparison range has more than one page
+  // Only the comparison range has more changes than the maximum
   await expect(
     readLiveBalance(
       owner,
@@ -391,7 +409,7 @@ test("stops at the maximum of pages, marks the range or the comparison range as 
         end: TEST_NOW,
         comparison: { start: hoursAgo(24), end: hoursAgo(1) },
       },
-      1,
+      1_000,
     ),
   ).resolves.toMatchObject({
     sums: null,
