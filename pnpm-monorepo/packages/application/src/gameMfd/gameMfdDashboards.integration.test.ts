@@ -6,9 +6,11 @@ import {
   AccessLevel,
   AuditEventType,
   CapabilityId,
+  createDashboardTemplateDocument,
   DASHBOARD_DOCUMENT_VERSION,
   DashboardAccentColor,
   DashboardSpacing,
+  DashboardTemplateId,
   DashboardWidgetType,
   DEFAULT_DASHBOARD_ACCENT_COLOR,
   DEFAULT_DASHBOARD_SPACING,
@@ -620,6 +622,52 @@ describe("save", () => {
     const saved = await read(owner, id);
     expect(saved.document.pages[0]!.widgets).toEqual([movedWidget]);
   });
+});
+
+test("a template gives a new document, and a create needs exactly one of a template and a document", async () => {
+  const owner = await createCitizenActor("owner", USE_PERMISSIONS);
+  const { context } = createTestApplicationContext();
+  const createFromTemplate = async () => {
+    const { id } = await createGameMfdDashboard(
+      context,
+      owner,
+      createGameMfdDashboardInputSchema.parse({
+        name: "Zu Fuß",
+        template_id: DashboardTemplateId.OnFoot,
+      }),
+    );
+
+    return (await read(owner, id)).document;
+  };
+
+  const [first, second] = [
+    await createFromTemplate(),
+    await createFromTemplate(),
+  ];
+  const expected = createDashboardTemplateDocument(DashboardTemplateId.OnFoot);
+  for (const document of [first, second])
+    expect(
+      document.pages.map(({ name, widgets }) => [
+        name,
+        widgets.map(({ type }) => type),
+      ]),
+    ).toEqual(
+      expected.pages.map(({ name, widgets }) => [
+        name,
+        widgets.map(({ type }) => type),
+      ]),
+    );
+  expect(first.pages[0]!.id).not.toBe(second.pages[0]!.id);
+
+  for (const fields of [
+    {},
+    { template_id: DashboardTemplateId.Empty, document: createDocument() },
+  ])
+    expect(
+      createGameMfdDashboardInputSchema
+        .safeParse({ name: "Pilot", ...fields })
+        .error?.issues.map(({ message }) => message),
+    ).toEqual(["Give exactly one of template_id and document"]);
 });
 
 test("a viewer duplicates the configuration, and the copy is private", async () => {

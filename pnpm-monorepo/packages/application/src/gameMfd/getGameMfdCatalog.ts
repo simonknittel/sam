@@ -1,10 +1,12 @@
 import {
   DASHBOARD_DOCUMENT_VERSION,
   DASHBOARD_PAGE_LIMITS,
+  DASHBOARD_TEMPLATES,
   DASHBOARD_WIDGETS,
   DashboardAccentColor,
   DashboardSituation,
   DashboardSpacing,
+  DashboardTemplateId,
   DashboardWidgetSettings,
   DashboardWidgetType,
   DEFAULT_DASHBOARD_ACCENT_COLOR,
@@ -35,6 +37,16 @@ import { requireGameMfdUse } from "./gameMfdDashboardAccess.js";
 export const getGameMfdCatalogInputSchema = z.strictObject({});
 
 export interface GetGameMfdCatalogOutput {
+  readonly templates: {
+    readonly id: DashboardTemplateId;
+    readonly name: string;
+    readonly description: string;
+    readonly pages: {
+      readonly name: string;
+      readonly columns: number;
+      readonly rows: number;
+    }[];
+  }[];
   readonly widget_types: {
     readonly type: DashboardWidgetType;
     readonly name: string;
@@ -108,6 +120,16 @@ const WIDGET_SETTINGS_FIELDS: Readonly<
 };
 
 const CATALOG: GetGameMfdCatalogOutput = {
+  templates: Object.values(DashboardTemplateId).map((id) => {
+    const { name, description, pages } = DASHBOARD_TEMPLATES[id];
+
+    return {
+      id,
+      name,
+      description,
+      pages: pages.map(({ name, columns, rows }) => ({ name, columns, rows })),
+    };
+  }),
   widget_types: Object.values(DashboardWidgetType).map((type) => {
     const { name, description, group, sizes, settings } =
       DASHBOARD_WIDGETS[type];
