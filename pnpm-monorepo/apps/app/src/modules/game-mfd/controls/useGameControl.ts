@@ -1,7 +1,6 @@
-import { CurrentStateStatus } from "@/modules/remote-control-program/consumer/currentStates";
-import { CapabilityId, type PlayerStatusValue } from "@sam-monorepo/domain";
 import { useState } from "react";
 import { useDashboardRuntime } from "../runtime/DashboardRuntimeContext";
+import { usePlayerStatusState } from "../runtime/usePlayerStatusState";
 import {
   GAME_CONTROLS,
   getControlAction,
@@ -21,16 +20,6 @@ interface AppliedPress {
   readonly endsAt: number;
 }
 
-/** The status of the player, also a stale one. Null without a value. */
-export const usePlayerStatus = (): PlayerStatusValue | null => {
-  const view = useDashboardRuntime().getState(CapabilityId.PlayerStatus);
-
-  return view.status === CurrentStateStatus.Current ||
-    view.status === CurrentStateStatus.Stale
-    ? view.state.value
-    : null;
-};
-
 /**
  * One control with its state, its press and its pending state: from the press
  * until the state changes. `reading` is null when the vehicle or the seat
@@ -38,11 +27,11 @@ export const usePlayerStatus = (): PlayerStatusValue | null => {
  */
 export const useGameControl = (controlId: GameControlId) => {
   const { now, pendingActionNames, requestAction } = useDashboardRuntime();
-  const status = usePlayerStatus();
+  const state = usePlayerStatusState();
   const [appliedPress, setAppliedPress] = useState<AppliedPress | null>(null);
 
   const control = GAME_CONTROLS[controlId];
-  const reading = status ? control.read(status) : null;
+  const reading = state ? control.read(state) : null;
   const position = reading?.position ?? null;
   const actionName = getControlAction(control, position);
 

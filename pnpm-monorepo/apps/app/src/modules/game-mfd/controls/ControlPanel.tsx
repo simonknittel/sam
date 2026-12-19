@@ -1,8 +1,9 @@
 "use client";
 
+import clsx from "clsx";
+import { usePlayerStatusState } from "../runtime/usePlayerStatusState";
 import { ControlKey } from "./ControlKey";
 import { GAME_CONTROLS, type GameControlId } from "./gameControls";
-import { usePlayerStatus } from "./useGameControl";
 
 /** The title of a tile and its padding, in cells */
 export const TITLE_HEIGHT = 0.45;
@@ -38,7 +39,7 @@ export const ControlPanel = ({
   hasPositionTexts = false,
   hasIconsBeside = false,
 }: Props) => {
-  const status = usePlayerStatus();
+  const state = usePlayerStatusState();
   const keyHeight = height / rows;
   const showsPositionTexts =
     hasPositionTexts && keyHeight >= MINIMUM_HEIGHT_WITH_POSITION_TEXT;
@@ -46,7 +47,7 @@ export const ControlPanel = ({
   const shownControlIds = controlIds
     .filter(
       (controlId) =>
-        !status?.vehicle || GAME_CONTROLS[controlId].read(status) !== null,
+        !state?.value.vehicle || GAME_CONTROLS[controlId].read(state) !== null,
     )
     .slice(0, columns * rows);
 
@@ -63,7 +64,10 @@ export const ControlPanel = ({
           <ControlKey
             controlId={controlId}
             isDisplayOnly={isDisplayOnly}
-            iconClassName={showsPositionTexts ? "size-9" : "size-7"}
+            iconClassName={clsx({
+              "size-9": showsPositionTexts,
+              "size-7": !showsPositionTexts,
+            })}
             hasPositionText={showsPositionTexts}
             hasReadoutIcon={keyHeight >= MINIMUM_HEIGHT_WITH_READOUT_ICON}
             hasIconBeside={hasIconsBeside}

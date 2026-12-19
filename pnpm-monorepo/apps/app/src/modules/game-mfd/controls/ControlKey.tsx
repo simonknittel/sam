@@ -58,7 +58,7 @@ export const ControlKey = ({
       isPending={isPending}
       isInactive={(reading?.position ?? null) === null}
       isMomentarilyFixed={actionName === null}
-      className={hasIconBeside ? "gap-3" : undefined}
+      hasIconBeside={hasIconBeside}
       secondLabel={
         hasPositionText ? (positionText ?? NO_VALUE_TEXT) : undefined
       }

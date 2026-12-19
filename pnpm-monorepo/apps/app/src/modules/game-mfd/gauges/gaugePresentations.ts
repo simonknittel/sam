@@ -1,4 +1,13 @@
-import { GaugeFieldId } from "@sam-monorepo/domain";
+import {
+  getCountermeasureSeverities,
+  getShipValueSeverities,
+  getVitalSeverities,
+  LiveStatusSeverity,
+  type CountermeasureSeverities,
+  type ShipValueSeverities,
+  type VitalSeverities,
+} from "@/modules/events/utils/lineupLiveStatus";
+import { GaugeFieldId, type PlayerStatusValue } from "@sam-monorepo/domain";
 import { HudIconName } from "../utils/hudIcons";
 
 export interface GaugePresentation {
@@ -6,24 +15,90 @@ export interface GaugePresentation {
   readonly label: string;
   readonly icon?: HudIconName;
   readonly fractionDigits?: number;
+  /**
+   * For a value with limits, which give the color. The limits are those of the
+   * lineup status, thus SAM has one rule. Null: the game gives no value.
+   */
+  readonly getSeverity?: (
+    status: PlayerStatusValue,
+  ) => LiveStatusSeverity | null;
 }
+
+type SeverityReader = NonNullable<GaugePresentation["getSeverity"]>;
+
+const getVitalSeverity =
+  (name: keyof VitalSeverities): SeverityReader =>
+  ({ vitals }) =>
+    vitals && getVitalSeverities(vitals)[name];
+
+const getShipValueSeverity =
+  (name: keyof ShipValueSeverities): SeverityReader =>
+  ({ vehicle }) =>
+    vehicle && getShipValueSeverities(vehicle)[name];
+
+const getCountermeasureSeverity =
+  (name: keyof CountermeasureSeverities): SeverityReader =>
+  ({ vehicle }) =>
+    vehicle?.countermeasures
+      ? getCountermeasureSeverities(vehicle.countermeasures)[name]
+      : null;
+
+const getBoostSeverity: SeverityReader = ({ vehicle }) =>
+  vehicle?.boost.is_critical ? LiveStatusSeverity.High : null;
 
 /** The look of each value of the game */
 export const GAUGE_PRESENTATIONS: Readonly<
   Record<GaugeFieldId, GaugePresentation>
 > = {
-  [GaugeFieldId.Health]: { label: "HEALTH", icon: HudIconName.Health },
-  [GaugeFieldId.Oxygen]: { label: "OXYGEN", icon: HudIconName.Oxygen },
-  [GaugeFieldId.Hunger]: { label: "HUNGER", icon: HudIconName.Hunger },
-  [GaugeFieldId.Thirst]: { label: "THIRST", icon: HudIconName.Thirst },
-  [GaugeFieldId.BodyTemperature]: { label: "BODY", fractionDigits: 1 },
-  [GaugeFieldId.HeartRate]: { label: "PULSE" },
+  [GaugeFieldId.Health]: {
+    label: "HEALTH",
+    icon: HudIconName.Health,
+    getSeverity: getVitalSeverity("health"),
+  },
+  [GaugeFieldId.Oxygen]: {
+    label: "OXYGEN",
+    icon: HudIconName.Oxygen,
+    getSeverity: getVitalSeverity("oxygen"),
+  },
+  [GaugeFieldId.Hunger]: {
+    label: "HUNGER",
+    icon: HudIconName.Hunger,
+    getSeverity: getVitalSeverity("hunger"),
+  },
+  [GaugeFieldId.Thirst]: {
+    label: "THIRST",
+    icon: HudIconName.Thirst,
+    getSeverity: getVitalSeverity("thirst"),
+  },
+  [GaugeFieldId.BodyTemperature]: {
+    label: "BODY",
+    fractionDigits: 1,
+    getSeverity: getVitalSeverity("bodyTemperature"),
+  },
+  [GaugeFieldId.HeartRate]: {
+    label: "PULSE",
+    getSeverity: getVitalSeverity("heartRate"),
+  },
   [GaugeFieldId.Gravity]: { label: "GRAVITY", fractionDigits: 2 },
   [GaugeFieldId.Pressure]: { label: "PRESSURE" },
-  [GaugeFieldId.OutsideTemperature]: { label: "OUTSIDE" },
-  [GaugeFieldId.Radiation]: { label: "RAD", fractionDigits: 2 },
-  [GaugeFieldId.BreathableAir]: { label: "AIR" },
-  [GaugeFieldId.CrimeStat]: { label: "CRIMESTAT" },
+  [GaugeFieldId.OutsideTemperature]: {
+    label: "OUTSIDE",
+    getSeverity: getVitalSeverity("outsideTemperature"),
+  },
+  [GaugeFieldId.Radiation]: {
+    label: "RAD",
+    fractionDigits: 2,
+    getSeverity: getVitalSeverity("radiation"),
+  },
+  [GaugeFieldId.BreathableAir]: {
+    label: "AIR",
+    getSeverity: getVitalSeverity("breathableAir"),
+  },
+  [GaugeFieldId.CrimeStat]: {
+    label: "CRIMESTAT",
+    getSeverity: ({ vitals }) =>
+      vitals && vitals.crime_stat > 0 ? LiveStatusSeverity.High : null,
+  },
 
   [GaugeFieldId.Speed]: { label: "SPEED" },
   [GaugeFieldId.VerticalSpeed]: { label: "VS" },
@@ -36,19 +111,41 @@ export const GAUGE_PRESENTATIONS: Readonly<
   [GaugeFieldId.HydrogenFuel]: {
     label: "HYDROGEN",
     icon: HudIconName.Hydrogen,
+    getSeverity: getShipValueSeverity("hydrogenFuel"),
   },
   [GaugeFieldId.QuantumFuel]: {
     label: "QUANTUM",
     icon: HudIconName.QuantumTravel,
+    getSeverity: getShipValueSeverity("quantumFuel"),
   },
   [GaugeFieldId.BoostOutput]: { label: "BOOST OUT" },
-  [GaugeFieldId.BoostReserves]: { label: "BOOST" },
+  [GaugeFieldId.BoostReserves]: {
+    label: "BOOST",
+    getSeverity: getBoostSeverity,
+  },
   [GaugeFieldId.BoostEngaged]: { label: "BOOST ON" },
-  [GaugeFieldId.BoostCritical]: { label: "BOOST LOW" },
-  [GaugeFieldId.Hull]: { label: "HULL", icon: HudIconName.Ship },
-  [GaugeFieldId.Shields]: { label: "SHIELDS", icon: HudIconName.Shield },
-  [GaugeFieldId.Decoys]: { label: "DECOY" },
-  [GaugeFieldId.Noise]: { label: "NOISE" },
+  [GaugeFieldId.BoostCritical]: {
+    label: "BOOST LOW",
+    getSeverity: getBoostSeverity,
+  },
+  [GaugeFieldId.Hull]: {
+    label: "HULL",
+    icon: HudIconName.Ship,
+    getSeverity: getShipValueSeverity("hullHealth"),
+  },
+  [GaugeFieldId.Shields]: {
+    label: "SHIELDS",
+    icon: HudIconName.Shield,
+    getSeverity: getShipValueSeverity("shields"),
+  },
+  [GaugeFieldId.Decoys]: {
+    label: "DECOY",
+    getSeverity: getCountermeasureSeverity("decoys"),
+  },
+  [GaugeFieldId.Noise]: {
+    label: "NOISE",
+    getSeverity: getCountermeasureSeverity("noise"),
+  },
   [GaugeFieldId.Landed]: { label: "LANDED" },
   [GaugeFieldId.Lights]: { label: "LIGHTS" },
   [GaugeFieldId.LightAmplification]: { label: "LAMP" },
