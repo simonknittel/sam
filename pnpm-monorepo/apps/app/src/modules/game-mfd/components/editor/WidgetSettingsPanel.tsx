@@ -1,12 +1,10 @@
 import { Button2, Button2Variant } from "@/modules/common/components/Button2";
-import { RadioGroup } from "@/modules/common/components/form/RadioGroup";
 import { TextInput } from "@/modules/common/components/form/TextInput";
 import {
   DASHBOARD_WIDGET_LABEL_MAXIMUM_LENGTH,
+  DashboardWidgetSettings,
   DashboardWidgetType,
-  GAUGE_FIELDS,
-  GaugeFieldId,
-  getGaugeDisplays,
+  hasDashboardWidgetSettings,
   parseDashboardWidget,
   type DashboardPage,
   type DashboardWidget,
@@ -15,14 +13,9 @@ import {
 import { FaArrowLeft, FaCopy, FaTrash } from "react-icons/fa6";
 import { ActionSettings } from "./ActionSettings";
 import { CheckboxField } from "./CheckboxField";
-import { GAUGE_DISPLAY_LABELS } from "./editorTexts";
-import { SettingsPicker } from "./SettingsPicker";
+import { GaugeSettings } from "./GaugeSettings";
+import { PageSwitcherSettings } from "./PageSwitcherSettings";
 import { getWidgetName } from "./widgetNames";
-
-const GAUGE_ITEMS = Object.values(GaugeFieldId).map((id) => ({
-  id,
-  name: GAUGE_FIELDS[id].name,
-}));
 
 interface Props {
   readonly widget: StoredDashboardWidget;
@@ -132,89 +125,10 @@ interface WidgetFieldsProps {
 
 /** The settings that only some types have */
 const WidgetFields = ({ widget, pages, onChange }: WidgetFieldsProps) => {
-  if (widget.type === DashboardWidgetType.Gauge) {
-    const displays = getGaugeDisplays(widget.field_id);
+  if (hasDashboardWidgetSettings(widget, DashboardWidgetSettings.None))
+    return null;
 
-    return (
-      <>
-        <SettingsPicker
-          label="Wert"
-          searchPlaceholder="Wert suchen"
-          items={GAUGE_ITEMS}
-          value={widget.field_id}
-          onChange={(fieldId) => {
-            const newDisplays = getGaugeDisplays(fieldId);
-            onChange({
-              ...widget,
-              field_id: fieldId,
-              display: newDisplays.includes(widget.display)
-                ? widget.display
-                : newDisplays[0],
-            });
-          }}
-        />
-
-        {displays.length > 1 && (
-          <div>
-            <p className="mb-2 text-white/90">Anzeige</p>
-            <RadioGroup
-              name="display"
-              label="Anzeige"
-              items={displays.map((display) => ({
-                value: display,
-                label: GAUGE_DISPLAY_LABELS[display],
-              }))}
-              value={widget.display}
-              onChange={(display) => onChange({ ...widget, display })}
-            />
-          </div>
-        )}
-      </>
-    );
-  }
-
-  if (widget.type === DashboardWidgetType.Action)
-    return <ActionSettings widget={widget} onChange={onChange} />;
-
-  if (widget.type === DashboardWidgetType.PageSwitcher)
-    return (
-      <fieldset className="flex flex-col gap-2">
-        <legend className="mb-2 text-white/90">Seiten</legend>
-        {pages.map(({ id, name }) => {
-          const isChecked = widget.page_ids.includes(id);
-          // At least one tab stays
-          if (isChecked && widget.page_ids.length <= 1)
-            return (
-              <p key={id} className="flex h-8 items-center">
-                {name}
-              </p>
-            );
-
-          return (
-            <CheckboxField
-              key={id}
-              label={name}
-              isChecked={isChecked}
-              onChange={(isSelected) =>
-                onChange({
-                  ...widget,
-                  // In the order of the pages
-                  page_ids: pages
-                    .map((page) => page.id)
-                    .filter((pageId) =>
-                      pageId === id
-                        ? isSelected
-                        : widget.page_ids.includes(pageId),
-                    ),
-                })
-              }
-            />
-          );
-        })}
-      </fieldset>
-    );
-
-  if ("is_display_only" in widget)
+  if (hasDashboardWidgetSettings(widget, DashboardWidgetSettings.Control))
     return (
       <CheckboxField
         label="Nur anzeigen"
@@ -226,5 +140,16 @@ const WidgetFields = ({ widget, pages, onChange }: WidgetFieldsProps) => {
       />
     );
 
-  return null;
+  if (hasDashboardWidgetSettings(widget, DashboardWidgetSettings.Gauge))
+    return <GaugeSettings widget={widget} onChange={onChange} />;
+
+  if (hasDashboardWidgetSettings(widget, DashboardWidgetSettings.Action))
+    return <ActionSettings widget={widget} onChange={onChange} />;
+
+  if (hasDashboardWidgetSettings(widget, DashboardWidgetSettings.PageSwitcher))
+    return (
+      <PageSwitcherSettings widget={widget} pages={pages} onChange={onChange} />
+    );
+
+  throw new Error(`Unknown widget settings: ${widget satisfies never}`);
 };

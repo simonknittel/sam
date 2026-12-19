@@ -3,8 +3,8 @@ import {
   GAME_ACTION_CATEGORIES,
   GAME_ACTIONS,
   getGameAction,
-  type DashboardWidget,
-  type DashboardWidgetType,
+  type DashboardWidgetSettings,
+  type DashboardWidgetWithSettings,
 } from "@sam-monorepo/domain";
 import { useId } from "react";
 import { GAME_ACTION_PRESENTATIONS } from "../../utils/gameActionPresentations";
@@ -32,10 +32,8 @@ const HOLD_SECONDS = [0.5, 1, 2, 3, 5, 10];
 const formatSeconds = (seconds: number) =>
   `${seconds.toLocaleString("de-DE")} ${seconds === 1 ? "Sekunde" : "Sekunden"}`;
 
-type ActionDashboardWidget = Extract<
-  DashboardWidget,
-  { type: DashboardWidgetType.Action }
->;
+type ActionDashboardWidget =
+  DashboardWidgetWithSettings<DashboardWidgetSettings.Action>;
 
 interface Props {
   readonly widget: ActionDashboardWidget;

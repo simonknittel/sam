@@ -31,7 +31,7 @@ export const WIDGET_DESCRIPTIONS: Readonly<
   [DashboardWidgetType.Configuration]: "Fahrwerk, VTOL und Umbau des Schiffs",
   [DashboardWidgetType.DoorsAndLights]: "Türen, Schlösser und Lichter",
   [DashboardWidgetType.FlightAssists]: "Flughilfen an- und ausschalten",
-  [DashboardWidgetType.Weapons]: "Waffen, Munition und Raketen",
+  [DashboardWidgetType.Weapons]: "Deine Waffen und ihre Einstellungen",
   [DashboardWidgetType.Countermeasures]: "Verbleibende Decoys und Noise",
   [DashboardWidgetType.Modes]: "Zwischen SCM, NAV und den Modi wechseln",
   [DashboardWidgetType.QuantumTravel]:
