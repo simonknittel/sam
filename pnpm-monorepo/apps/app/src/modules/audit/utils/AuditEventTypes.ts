@@ -3807,6 +3807,55 @@ export const AuditEventDefinitions: {
     message: (data) => toReadMessage("Statistic read", data),
   },
 
+  [AuditEventType.GAME_MFD_DASHBOARD_CREATED]: {
+    type: AuditEventType.GAME_MFD_DASHBOARD_CREATED,
+    app: AppId.GameMfd,
+    data: {
+      dashboardId: "string",
+      name: "string",
+    },
+    message: (data) =>
+      `Game MFD dashboard "${data.name}" created (${data.dashboardId})`,
+  },
+
+  [AuditEventType.GAME_MFD_DASHBOARD_UPDATED]: {
+    type: AuditEventType.GAME_MFD_DASHBOARD_UPDATED,
+    app: AppId.GameMfd,
+    data: {
+      dashboardId: "string",
+      previousName: "string",
+      name: "string",
+    },
+    message: (data) =>
+      data.name === data.previousName
+        ? `Game MFD dashboard "${data.name}" updated (${data.dashboardId})`
+        : `Game MFD dashboard "${data.previousName}" updated and renamed to "${data.name}" (${data.dashboardId})`,
+  },
+
+  [AuditEventType.GAME_MFD_DASHBOARD_DUPLICATED]: {
+    type: AuditEventType.GAME_MFD_DASHBOARD_DUPLICATED,
+    app: AppId.GameMfd,
+    data: {
+      dashboardId: "string",
+      name: "string",
+      sourceDashboardId: "string",
+      sourceName: "string",
+    },
+    message: (data) =>
+      `Game MFD dashboard "${data.sourceName}" (${data.sourceDashboardId}) duplicated as "${data.name}" (${data.dashboardId})`,
+  },
+
+  [AuditEventType.GAME_MFD_DASHBOARD_DELETED]: {
+    type: AuditEventType.GAME_MFD_DASHBOARD_DELETED,
+    app: AppId.GameMfd,
+    data: {
+      dashboardId: "string",
+      name: "string",
+    },
+    message: (data) =>
+      `Game MFD dashboard "${data.name}" deleted (${data.dashboardId})`,
+  },
+
   [AuditEventType.GAME_PATCH_CREATED]: {
     type: AuditEventType.GAME_PATCH_CREATED,
     app: SystemLogArea.Other,

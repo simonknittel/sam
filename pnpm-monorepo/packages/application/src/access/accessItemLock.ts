@@ -28,6 +28,11 @@ const lockItemRow = (
         unknown[]
       >`SELECT 1 FROM "Task" WHERE "id" = ${id} AND "deletedAt" IS NULL FOR UPDATE`;
 
+    case AccessItemKind.GameMfdDashboard:
+      return transaction.$queryRaw<
+        unknown[]
+      >`SELECT 1 FROM "GameMfdDashboard" WHERE "id" = ${id} AND "deletedAt" IS NULL FOR UPDATE`;
+
     default:
       throw new Error(`Unknown access item kind: ${kind satisfies never}`);
   }

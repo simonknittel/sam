@@ -36,8 +36,8 @@ export const ACCESS_GRANTS_WITHOUT_OWNER_WHERE = {
 
 /**
  * The items whose owner is the citizen, in the where of an event, an event
- * template, a task or a wiki page. The index on the citizen and the level of
- * `AccessGrant` serves it.
+ * template, a task, a wiki page or a Game MFD dashboard. The index on the
+ * citizen and the level of `AccessGrant` serves it.
  */
 export const buildOwnedAccessItemWhere = (citizenId: string) => ({
   accessGrants: {

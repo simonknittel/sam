@@ -5,6 +5,7 @@ import {
   EVENT_ACCESS,
   EVENT_TEMPLATE_ACCESS,
   FLOW_ACCESS,
+  GAME_MFD_DASHBOARD_ACCESS,
   TASK_ACCESS,
   WIKI_PAGE_ACCESS,
   type AccessPermission,
@@ -22,6 +23,7 @@ describe("access item kind configurations", () => {
       EVENT_ACCESS,
       TASK_ACCESS,
       FLOW_ACCESS,
+      GAME_MFD_DASHBOARD_ACCESS,
     ]) {
       expect(
         isCatalogPermissionString(toPermissionString(overridePermission)),

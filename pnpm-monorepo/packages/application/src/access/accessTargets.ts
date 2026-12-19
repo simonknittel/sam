@@ -3,6 +3,7 @@ import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
 import { loadEventTemplateAccessTarget } from "../eventTemplates/eventTemplateAccessTarget.js";
 import { loadEventAccessTarget } from "../events/eventAccessTarget.js";
+import { loadGameMfdDashboardAccessTarget } from "../gameMfd/gameMfdDashboardAccessTarget.js";
 import { loadTaskAccessTarget } from "../tasks/taskAccessTarget.js";
 import type { AccessTarget, AccessTargetItem } from "./accessTarget.js";
 
@@ -27,6 +28,9 @@ export const loadAccessTarget = (
 
     case AccessItemKind.Task:
       return loadTaskAccessTarget(context, actor, item.id);
+
+    case AccessItemKind.GameMfdDashboard:
+      return loadGameMfdDashboardAccessTarget(context, actor, item.id);
 
     default:
       throw new Error(`Unknown access item kind: ${item.kind satisfies never}`);

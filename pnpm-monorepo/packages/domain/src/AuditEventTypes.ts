@@ -353,6 +353,10 @@ export enum AuditEventType {
   GAME_PATCH_DELETED = "GAME_PATCH_DELETED",
   SETTING_UPDATED = "SETTING_UPDATED",
   FAVORITE_UPDATED = "FAVORITE_UPDATED",
+  GAME_MFD_DASHBOARD_CREATED = "GAME_MFD_DASHBOARD_CREATED",
+  GAME_MFD_DASHBOARD_UPDATED = "GAME_MFD_DASHBOARD_UPDATED",
+  GAME_MFD_DASHBOARD_DUPLICATED = "GAME_MFD_DASHBOARD_DUPLICATED",
+  GAME_MFD_DASHBOARD_DELETED = "GAME_MFD_DASHBOARD_DELETED",
   // The read accesses, see `READ_AUDIT_EVENT_TYPES`
   /** @deprecated Superseded by USER_READ (the tool get_user replaced get_current_user) */
   CURRENT_USER_READ = "CURRENT_USER_READ",
@@ -2469,6 +2473,29 @@ export interface AuditEventDataByType {
     subject: FavoriteSubject;
     subjectId: string;
     isFavorite: boolean;
+  };
+
+  [AuditEventType.GAME_MFD_DASHBOARD_CREATED]: {
+    dashboardId: string;
+    name: string;
+  };
+
+  [AuditEventType.GAME_MFD_DASHBOARD_UPDATED]: {
+    dashboardId: string;
+    previousName: string;
+    name: string;
+  };
+
+  [AuditEventType.GAME_MFD_DASHBOARD_DUPLICATED]: {
+    dashboardId: string;
+    name: string;
+    sourceDashboardId: string;
+    sourceName: string;
+  };
+
+  [AuditEventType.GAME_MFD_DASHBOARD_DELETED]: {
+    dashboardId: string;
+    name: string;
   };
 
   [AuditEventType.CURRENT_USER_READ]: ReadAuditEventData;

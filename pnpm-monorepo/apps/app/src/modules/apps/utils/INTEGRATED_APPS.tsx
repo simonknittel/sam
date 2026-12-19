@@ -55,6 +55,7 @@ import {
   FaBarsProgress,
   FaCodePullRequest,
   FaFileArrowUp,
+  FaGaugeHigh,
   FaSatelliteDish,
   FaScaleBalanced,
   FaTableList,
@@ -404,6 +405,22 @@ export const INTEGRATED_APPS: IntegratedApps = {
         form: CreateShipForm,
       },
     ],
+    badgeSources: [],
+  },
+  [AppId.GameMfd]: {
+    id: AppId.GameMfd,
+    href: "/app/game-mfd",
+    // A placeholder: the screenshot of the Game Telemetry Inspector
+    imageSrc: gameTelemetryInspectorScreenshot,
+    icon: <FaGaugeHigh />,
+    description:
+      "Stell dir eigene Cockpit-Anzeigen mit Live-Daten und Aktionen aus dem Spiel zusammen",
+    tags: [],
+    featured: false,
+    access: REMOTE_CONTROL_PROGRAM_ACCESS,
+    commandMenu: { keywords: [], subEntries: null },
+    navigation: [],
+    createForms: [],
     badgeSources: [],
   },
   [AppId.GameTelemetryInspector]: {

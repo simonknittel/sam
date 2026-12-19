@@ -1,0 +1,98 @@
+import type { Prisma } from "@sam-monorepo/database/client";
+import { AuditEventType } from "@sam-monorepo/domain";
+import * as z from "zod";
+import type { Actor } from "../actor.js";
+import type { ApplicationContext } from "../context.js";
+import { ConflictError } from "../errors.js";
+import { idSchema } from "../pagination.js";
+import { withSpan } from "../withSpan.js";
+import { requireManageableGameMfdDashboard } from "./gameMfdDashboardAccess.js";
+import {
+  gameMfdDashboardConfigurationInputSchema,
+  parseStoredGameMfdDashboard,
+  toSavedDashboardDocument,
+} from "./gameMfdDashboardConfiguration.js";
+import { GameMfdErrorMessage } from "./gameMfdErrors.js";
+
+export const updateGameMfdDashboardInputSchema =
+  gameMfdDashboardConfigurationInputSchema.extend({
+    dashboard_id: idSchema,
+    /** `GameMfdDashboardDetails.updatedAt` of the read of the editor */
+    expected_updated_at: z.iso.datetime(),
+  });
+
+export type UpdateGameMfdDashboardInput = z.output<
+  typeof updateGameMfdDashboardInputSchema
+>;
+
+export interface UpdateGameMfdDashboardOutput {
+  readonly id: string;
+  /** For the next save of the same editor */
+  readonly updatedAt: Date;
+}
+
+/**
+ * Saves the full configuration. A dashboard that changed after the read of
+ * the editor gives a conflict, thus two open tabs do not overwrite each
+ * other.
+ *
+ * @throws ForbiddenError and NotFoundError the errors of
+ * `requireManageableGameMfdDashboard()`
+ * @throws ConflictError when the dashboard changed in the meantime
+ * @throws ValidationError with a new or changed widget that is not allowed
+ */
+export const updateGameMfdDashboard = (
+  context: ApplicationContext,
+  actor: Actor,
+  input: UpdateGameMfdDashboardInput,
+): Promise<UpdateGameMfdDashboardOutput> =>
+  withSpan(context, "updateGameMfdDashboard", async () => {
+    const { dashboard } = await requireManageableGameMfdDashboard(
+      context,
+      actor,
+      input.dashboard_id,
+    );
+    const expectedUpdatedAt = new Date(input.expected_updated_at);
+    // Before the check of the widgets, which compares them with this document
+    if (dashboard.updatedAt.getTime() !== expectedUpdatedAt.getTime())
+      throw new ConflictError(GameMfdErrorMessage.DashboardChanged);
+
+    const document = toSavedDashboardDocument(
+      input.document,
+      parseStoredGameMfdDashboard(dashboard).document,
+    );
+
+    // Only one of two parallel saves finds the time
+    const [updatedDashboard] =
+      await context.prisma.gameMfdDashboard.updateManyAndReturn({
+        where: {
+          id: dashboard.id,
+          deletedAt: null,
+          updatedAt: expectedUpdatedAt,
+        },
+        data: {
+          name: input.name,
+          accentColor: input.accent_color,
+          spacing: input.spacing,
+          document: document as Prisma.InputJsonObject,
+          updatedById: actor.citizen?.id ?? null,
+        },
+        select: { id: true, updatedAt: true },
+      });
+    if (!updatedDashboard)
+      throw new ConflictError(GameMfdErrorMessage.DashboardChanged);
+
+    await context.audit.create([
+      {
+        type: AuditEventType.GAME_MFD_DASHBOARD_UPDATED,
+        data: {
+          dashboardId: dashboard.id,
+          previousName: dashboard.name,
+          name: input.name,
+        },
+        createdById: actor.userId,
+      },
+    ]);
+
+    return updatedDashboard;
+  });

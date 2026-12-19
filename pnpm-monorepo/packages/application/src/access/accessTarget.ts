@@ -12,7 +12,10 @@ import type { Notification } from "../context.js";
  * grants and the owner of a page together.
  */
 export type AccessTargetKind =
-  AccessItemKind.EventTemplate | AccessItemKind.Event | AccessItemKind.Task;
+  | AccessItemKind.EventTemplate
+  | AccessItemKind.Event
+  | AccessItemKind.Task
+  | AccessItemKind.GameMfdDashboard;
 
 export interface AccessTargetItem {
   readonly kind: AccessTargetKind;
@@ -63,7 +66,10 @@ export interface AccessTarget {
   /**
    * Writes the update columns of the item on the transaction of the
    * transfer, after the write of the owner grant (see
-   * `writeAccessOwnerInTransaction()`)
+   * `writeAccessOwnerInTransaction()`). An error reverts the transfer.
    */
-  readonly writeOwner: (transaction: Prisma.TransactionClient) => Promise<void>;
+  readonly writeOwner: (
+    transaction: Prisma.TransactionClient,
+    ownerId: string,
+  ) => Promise<void>;
 }

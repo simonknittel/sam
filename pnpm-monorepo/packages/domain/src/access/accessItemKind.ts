@@ -18,6 +18,7 @@ export enum AccessItemKind {
   Task = "task",
   /** A career flow */
   Flow = "flow",
+  GameMfdDashboard = "game_mfd_dashboard",
 }
 
 export enum DeletedItemAccess {
@@ -241,6 +242,31 @@ export const FLOW_ACCESS: AccessItemKindConfiguration = {
   deletedItemAccess: DeletedItemAccess.Nobody,
 };
 
+/**
+ * The grants share the configuration of a dashboard for viewing and
+ * duplicating, never the data of the game: each viewer sees the own data in
+ * it. Only the owner changes a dashboard, and each user of the app shares the
+ * own dashboards without a share permission. There is no trash.
+ */
+export const GAME_MFD_DASHBOARD_ACCESS: AccessItemKindConfiguration = {
+  kind: AccessItemKind.GameMfdDashboard,
+  overridePermission: {
+    resource: "gameMfd",
+    operation: "manage",
+  },
+  sharePermission: null,
+  allowedLevels: [AccessLevel.View, AccessLevel.Owner],
+  allowedGranteeKinds: [
+    AccessGranteeKind.Citizen,
+    AccessGranteeKind.Role,
+    AccessGranteeKind.Everyone,
+  ],
+  grantsPerGrantee: AccessGrantsPerGrantee.One,
+  maximumRoleGrants: DEFAULT_MAXIMUM_ROLE_GRANTS,
+  maximumCitizenGrants: DEFAULT_MAXIMUM_CITIZEN_GRANTS,
+  deletedItemAccess: DeletedItemAccess.Nobody,
+};
+
 export const getAccessItemKindConfiguration = (
   kind: AccessItemKind,
 ): AccessItemKindConfiguration => {
@@ -257,6 +283,8 @@ export const getAccessItemKindConfiguration = (
       return TASK_ACCESS;
     case AccessItemKind.Flow:
       return FLOW_ACCESS;
+    case AccessItemKind.GameMfdDashboard:
+      return GAME_MFD_DASHBOARD_ACCESS;
     default:
       throw new Error(`Unknown access item kind: ${kind satisfies never}`);
   }

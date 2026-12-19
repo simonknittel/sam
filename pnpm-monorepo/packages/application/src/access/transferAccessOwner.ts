@@ -23,6 +23,7 @@ export const transferAccessOwnerInputSchema = z.object({
     AccessItemKind.EventTemplate,
     AccessItemKind.Event,
     AccessItemKind.Task,
+    AccessItemKind.GameMfdDashboard,
   ]),
   item_id: idSchema,
   new_owner_id: idSchema.describe(
@@ -43,10 +44,11 @@ export interface TransferAccessOwnerOutput {
 /**
  * Only the owner and the holders of the override permission of the kind
  * transfer the owner (`event;manage` for events and templates, `task;manage`
- * for tasks). The managers cannot. The new owner must be a citizen that is
- * not deleted. The grants stay, except the citizen grants of the new owner
- * (see `removeOwnerGrants()`). A transfer that started from an owner who is
- * no longer the owner fails as a conflict.
+ * for tasks, `gameMfd;manage` for Game MFD dashboards). The managers cannot.
+ * The new owner must be a citizen that is not deleted. The grants stay,
+ * except the citizen grants of the new owner (see `removeOwnerGrants()`). A
+ * transfer that started from an owner who is no longer the owner fails as a
+ * conflict.
  */
 export const transferAccessOwner = (
   context: ApplicationContext,
@@ -86,7 +88,7 @@ export const transferAccessOwner = (
           ownerId: input.new_owner_id,
           createdById: actor.citizen?.id ?? null,
         });
-        await target.writeOwner(transaction);
+        await target.writeOwner(transaction, input.new_owner_id);
 
         return {
           previousGrants: current.grants,

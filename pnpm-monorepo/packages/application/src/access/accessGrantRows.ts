@@ -175,7 +175,12 @@ export const toAccessGrantGranteeColumns = (grantee: AccessGrantee) => ({
 
 /** One nullable column of `AccessGrant` for each item kind */
 export type AccessGrantItemColumn =
-  "eventTemplateId" | "wikiPageId" | "eventId" | "taskId" | "flowId";
+  | "eventTemplateId"
+  | "wikiPageId"
+  | "eventId"
+  | "taskId"
+  | "flowId"
+  | "gameMfdDashboardId";
 
 /** The briefing pages share the column of the wiki pages */
 export const getAccessGrantItemColumn = (
@@ -193,6 +198,8 @@ export const getAccessGrantItemColumn = (
       return "taskId";
     case AccessItemKind.Flow:
       return "flowId";
+    case AccessItemKind.GameMfdDashboard:
+      return "gameMfdDashboardId";
     default:
       throw new Error(`Unknown access item kind: ${kind satisfies never}`);
   }
