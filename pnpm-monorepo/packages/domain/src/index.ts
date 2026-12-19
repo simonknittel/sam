@@ -239,6 +239,10 @@ export {
 export { getExpiredWhere, getNotExpiredWhere, isExpired } from "./expiry.js";
 export { FavoriteSubject } from "./favorites/FavoriteSubject.js";
 export { ExternalService } from "./fleet/externalService.js";
+export * from "./gameMfd/dashboardDocument.js";
+export * from "./gameMfd/dashboardSituations.js";
+export * from "./gameMfd/gaugeFields.js";
+export * from "./gameMfd/widgetCatalog.js";
 export * from "./gamePatches/index.js";
 export * from "./gameTelemetryInspector/fieldHistoryRange.js";
 export { HIGH_VOLUME_AUDIT_EVENT_TYPES } from "./highVolumeAuditEventTypes.js";
