@@ -2,6 +2,7 @@
 
 import {
   createDashboardTemplateDocument,
+  DashboardSituation,
   DashboardTemplateId,
   DEFAULT_DASHBOARD_ACCENT_COLOR,
   DEFAULT_DASHBOARD_SPACING,
@@ -17,14 +18,25 @@ const TEMPLATE_DOCUMENTS = new Map<DashboardTemplateId, DashboardDocument>(
   ]),
 );
 
+/** For the templates whose first page is also in a different template */
+const PREVIEW_SITUATIONS: Partial<
+  Readonly<Record<DashboardTemplateId, DashboardSituation>>
+> = {
+  [DashboardTemplateId.Industry]: DashboardSituation.Mining,
+};
+
 interface Props {
   readonly templateId: DashboardTemplateId;
 }
 
-/** The first page of the template with invented values. It fills its parent. */
+/** One page of the template with invented values. It fills its parent. */
 export const TemplatePreview = ({ templateId }: Props) => {
   const pages = TEMPLATE_DOCUMENTS.get(templateId)?.pages ?? [];
-  const [page] = pages;
+  const situation = PREVIEW_SITUATIONS[templateId];
+  const page =
+    pages.find(({ situations }) =>
+      situations.some((value) => value === situation),
+    ) ?? pages[0];
   if (!page) return null;
 
   return (
