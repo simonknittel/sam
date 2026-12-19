@@ -19,7 +19,7 @@ import {
 import clsx from "clsx";
 import { useRouter } from "next/navigation";
 import { parseAsString, useQueryState } from "nuqs";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { FaFloppyDisk, FaPlus } from "react-icons/fa6";
 import { updateGameMfdDashboard } from "../../actions/updateGameMfdDashboard";
@@ -86,6 +86,7 @@ export const DashboardEditor = ({ dashboard }: DashboardEditorProps) => {
     ({ id }) => id === selectedWidgetId,
   );
 
+  const gridRef = useRef<HTMLDivElement>(null);
   const [isSaved, setIsSaved] = useState(false);
   const [leavePath, setLeavePath] = useState<string | null>(null);
   const hasChanges =
@@ -156,6 +157,8 @@ export const DashboardEditor = ({ dashboard }: DashboardEditorProps) => {
   };
 
   const handleRemoveWidget = (widgetId: string) => {
+    // The focused element goes away with the widget
+    gridRef.current?.focus();
     changeDocument((document) => removeWidget(document, page.id, widgetId));
     setSelectedWidgetId(null);
   };
@@ -172,7 +175,7 @@ export const DashboardEditor = ({ dashboard }: DashboardEditorProps) => {
 
   return (
     <div className="flex flex-col bg-black lg:h-[calc(100dvh-112px)]">
-      <div className="flex items-center gap-2 border-b border-neutral-800 p-2">
+      <div className="flex items-center gap-2 border-b border-neutral-800 bg-black p-2 max-lg:sticky max-lg:top-0 max-lg:z-10">
         <h1
           className="min-w-0 flex-1 truncate font-mono text-base font-bold uppercase"
           title={draft.name}
@@ -258,7 +261,9 @@ export const DashboardEditor = ({ dashboard }: DashboardEditorProps) => {
 
           <SampleDashboardProvider pages={pages} currentPageId={page.id}>
             <div
-              className="max-h-[60dvh] w-full lg:aspect-auto! lg:max-h-none lg:min-h-0 lg:flex-1"
+              ref={gridRef}
+              tabIndex={-1}
+              className="max-h-[60dvh] w-full outline-hidden lg:aspect-auto! lg:max-h-none lg:min-h-0 lg:flex-1"
               style={{ aspectRatio: `${page.columns} / ${page.rows}` }}
             >
               <EditorGrid

@@ -69,6 +69,8 @@ export const EditorWidget = ({
 
       <button
         type="button"
+        // Only a new widget is selected at its first render
+        autoFocus={isSelected}
         aria-label={getWidgetName(widget)}
         aria-pressed={isSelected}
         // A touch gives no click, because react-grid-layout handles it

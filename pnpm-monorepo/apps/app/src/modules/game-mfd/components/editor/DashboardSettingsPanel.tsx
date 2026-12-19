@@ -53,6 +53,7 @@ export const DashboardSettingsPanel = ({ draft, onChange }: Props) => (
       <RadioGroup
         name="accentColor"
         label="Farbe"
+        className="flex-wrap"
         items={ACCENT_COLOR_ITEMS}
         value={draft.accentColor}
         onChange={(accentColor) =>
