@@ -22,7 +22,7 @@ import {
 
 const createWidget = (fields: Readonly<Record<string, unknown>> = {}) => ({
   id: crypto.randomUUID() as string,
-  type: DashboardWidgetType.Fuel as string,
+  type: DashboardWidgetType.CrimeStat as string,
   x: 0,
   y: 0,
   width: 2,
@@ -244,7 +244,7 @@ describe("document", () => {
 });
 
 test("each problem tells the position in the document, the page, the widget and the rule", () => {
-  const [fuel, wallet, outside] = [
+  const [crimeStat, wallet, outside] = [
     createWidget(),
     createWidget({ type: DashboardWidgetType.Wallet, x: 1 }),
     createWidget({ x: 11 }),
@@ -254,7 +254,7 @@ test("each problem tells the position in the document, the page, the widget and 
   const result = dashboardDocumentInputSchema.safeParse({
     version: 1,
     pages: [
-      createPage({ situations, widgets: [fuel, wallet, outside] }),
+      createPage({ situations, widgets: [crimeStat, wallet, outside] }),
       createPage({ name: "Cargo", situations, widgets: [switcher] }),
     ],
   });
@@ -264,11 +264,11 @@ test("each problem tells the position in the document, the page, the widget and 
   ).toEqual([
     [
       "pages.0.widgets.1",
-      `The wallet widget ${wallet!.id} on the page "Pilot" overlaps the fuel widget ${fuel!.id}`,
+      `The wallet widget ${wallet!.id} on the page "Pilot" overlaps the crime_stat widget ${crimeStat!.id}`,
     ],
     [
       "pages.0.widgets.2",
-      `The fuel widget ${outside!.id} on the page "Pilot" ends at column 13 and row 2, but the page has 12 columns and 8 rows`,
+      `The crime_stat widget ${outside!.id} on the page "Pilot" ends at column 13 and row 2, but the page has 12 columns and 8 rows`,
     ],
     [
       "pages.1.situations.0",
@@ -298,8 +298,8 @@ test("each problem tells the position in the document, the page, the widget and 
     listWidgetProblems(createGauge(GaugeFieldId.Speed, GaugeDisplay.Ring)),
   ).toEqual([["display", "The field speed has only these displays: number"]]);
   expect(listWidgetProblems(createWidget({ width: 1, height: 7 }))).toEqual([
-    ["width", "The type fuel has a width of 2 to 8 columns"],
-    ["height", "The type fuel has a height of 1 to 6 rows"],
+    ["width", "The type crime_stat has a width of 2 to 8 columns"],
+    ["height", "The type crime_stat has a height of 1 to 4 rows"],
   ]);
 });
 

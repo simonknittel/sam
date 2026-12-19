@@ -60,12 +60,12 @@ describe("the changes of the editor", () => {
     )!;
     const pageWithGap = removeWidget(document, page.id, boost.id).pages[0];
 
-    expect(findFreePlace(pageWithGap, DashboardWidgetType.Fuel)).toEqual({
+    expect(findFreePlace(pageWithGap, DashboardWidgetType.WarningPanel)).toEqual({
       x: boost.x,
       y: boost.y,
       // The smallest size, because the gap has no space for the usual one
       width: 2,
-      height: 1,
+      height: 2,
     });
   });
 
