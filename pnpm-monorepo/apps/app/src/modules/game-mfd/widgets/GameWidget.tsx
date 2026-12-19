@@ -3,6 +3,7 @@
 import {
   GameSessionState,
   GaugeFieldId,
+  isOutsideOfUniverse,
   type DashboardWidgetType,
   type GameSessionValue,
 } from "@sam-monorepo/domain";
@@ -30,12 +31,16 @@ const getSessionText = (state: GameSessionState) => {
   }
 };
 
-/** Without the debug info of the game, only the state of the game */
+/**
+ * Without the debug info of the game, only the state of the game. Also outside
+ * of the universe: the game has no shard there.
+ */
 export const GameWidget = ({
   widget,
-  data: { state, debug },
+  data,
 }: StateWidgetProps<DashboardWidgetType.Game, GameSessionValue>) => {
-  const sessionText = getSessionText(state);
+  const sessionText = getSessionText(data.state);
+  const debug = isOutsideOfUniverse(data.state) ? null : data.debug;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col justify-center gap-3">

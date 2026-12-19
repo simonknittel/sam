@@ -10,6 +10,8 @@ import type {
 import { useCurrentStates } from "@/modules/remote-control-program/consumer/useCurrentStates";
 import { useGameActionRequests } from "@/modules/remote-control-program/hooks/useGameActionRequests";
 import {
+  CapabilityId,
+  isOutsideOfUniverse,
   listDashboardCapabilityIds,
   type DashboardDocument,
   type StateCapabilityId,
@@ -24,9 +26,27 @@ export enum GameConnectionStatus {
   Live = "live",
   /** All values are old: the game or the desktop companion stopped */
   Stale = "stale",
+  /** The game runs, but the player is in the main menu or in a loading screen */
+  NotInUniverse = "not_in_universe",
   /** The relay has no values */
   NoData = "no_data",
 }
+
+/** The states whose values are wrong outside of the universe */
+const UNIVERSE_CAPABILITY_IDS: ReadonlySet<StateCapabilityId> = new Set([
+  CapabilityId.PlayerStatus,
+  CapabilityId.Location,
+]);
+
+const NO_VALUE = { status: CurrentStateStatus.NoValue, state: null } as const;
+
+/** The reasons why the runtime does not send an action */
+const REFUSED_ACTION_TEXTS: Partial<Record<GameConnectionStatus, string>> = {
+  [GameConnectionStatus.Stale]:
+    "Keine Verbindung zum Spiel. Die Aktion wurde nicht gesendet.",
+  [GameConnectionStatus.NotInUniverse]:
+    "Du bist gerade nicht im Spiel. Die Aktion wurde nicht gesendet.",
+};
 
 /** The server reads the citizen from the session */
 const createGameMfdProcedure =
@@ -79,21 +99,28 @@ export const useLiveDashboardRuntime = ({
   const views = capabilityIds.map((capabilityId) =>
     getState(ownCitizenId, capabilityId),
   );
-  const status = getConnectionStatus(views);
+  const gameSession = getState(ownCitizenId, CapabilityId.GameSession);
+  const isInUniverse = !(
+    gameSession.status === CurrentStateStatus.Current &&
+    isOutsideOfUniverse(gameSession.state.value.state)
+  );
+  const status = getConnectionStatus(views, isInUniverse);
 
   return {
     runtime: {
-      getState: (capabilityId) => getState(ownCitizenId, capabilityId),
+      getState: (capabilityId) =>
+        !isInUniverse && UNIVERSE_CAPABILITY_IDS.has(capabilityId)
+          ? NO_VALUE
+          : getState(ownCitizenId, capabilityId),
       now,
       pendingActionNames,
       requestAction: async (actionName, holdMilliseconds) => {
         if (isPressBlocked()) return false;
-        if (status === GameConnectionStatus.Stale) {
-          toast.error(
-            "Keine Verbindung zum Spiel. Die Aktion wurde nicht gesendet.",
-            // Each press replaces the toast of the press before
-            { id: "game_mfd_not_connected" },
-          );
+
+        const refusedActionText = REFUSED_ACTION_TEXTS[status];
+        if (refusedActionText) {
+          // Each press replaces the toast of the press before
+          toast.error(refusedActionText, { id: "game_mfd_refused_action" });
           return false;
         }
 
@@ -108,10 +135,14 @@ export const useLiveDashboardRuntime = ({
 
 type StateView = CurrentStateView<StateCapabilityId>;
 
-const getConnectionStatus = (views: readonly StateView[]) => {
+const getConnectionStatus = (
+  views: readonly StateView[],
+  isInUniverse: boolean,
+) => {
   const hasStatus = (status: CurrentStateStatus) =>
     views.some((view) => view.status === status);
 
+  if (!isInUniverse) return GameConnectionStatus.NotInUniverse;
   if (hasStatus(CurrentStateStatus.Current)) return GameConnectionStatus.Live;
   if (hasStatus(CurrentStateStatus.Stale)) return GameConnectionStatus.Stale;
   if (hasStatus(CurrentStateStatus.Loading))
