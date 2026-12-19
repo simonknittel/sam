@@ -109,6 +109,13 @@ const CONSUMERS: readonly ConsumerPart[] = [
     href: "/app/game-telemetry-inspector",
     isBeta: true,
   },
+  {
+    name: "Game MFD",
+    description:
+      "zeigt deine eigenen Live-Daten wie in einem Cockpit und löst Aktionen aus",
+    href: "/app/game-mfd",
+    isBeta: true,
+  },
 ];
 
 interface Props {
