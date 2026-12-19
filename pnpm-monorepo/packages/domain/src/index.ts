@@ -242,6 +242,7 @@ export { FavoriteSubject } from "./favorites/FavoriteSubject.js";
 export { ExternalService } from "./fleet/externalService.js";
 export * from "./gameMfd/dashboardDocument.js";
 export * from "./gameMfd/dashboardSituations.js";
+export * from "./gameMfd/dashboardTemplates.js";
 export * from "./gameMfd/gaugeFields.js";
 export * from "./gameMfd/widgetCatalog.js";
 export * from "./gamePatches/index.js";
