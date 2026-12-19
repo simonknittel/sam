@@ -1,13 +1,12 @@
 "use client";
 
 import { Button2, Button2Variant } from "@/modules/common/components/Button2";
-import { Link } from "@/modules/common/components/Link";
 import { useStoredValue } from "@/modules/common/utils/useStoredValue";
 import type { GameMfdDashboardDetails } from "@sam-monorepo/application";
 import clsx from "clsx";
 import { parseAsString, useQueryState } from "nuqs";
 import { useEffect, useRef } from "react";
-import { FaExpand, FaTableList } from "react-icons/fa6";
+import { FaExpand } from "react-icons/fa6";
 import { useAutomaticPage } from "../../hooks/useAutomaticPage";
 import { useFullscreen } from "../../hooks/useFullscreen";
 import { useWakeLock } from "../../hooks/useWakeLock";
@@ -17,7 +16,6 @@ import {
   GameConnectionStatus,
   useLiveDashboardRuntime,
 } from "../../runtime/useLiveDashboardRuntime";
-import { GAME_MFD_DASHBOARDS_PATH } from "../../utils/gameMfdPaths";
 import { LAST_DASHBOARD_STORAGE_KEY } from "../../utils/lastDashboard";
 import { DashboardGrid } from "../DashboardGrid";
 import { ConnectionBanner, getBannerText } from "./ConnectionBanner";
@@ -105,15 +103,6 @@ export const DashboardView = ({
         <ExitFullscreenButton onExit={fullscreen.exit} />
       ) : (
         <div className="flex items-center gap-2 border-b border-neutral-800 p-2">
-          <Button2
-            as={Link}
-            href={GAME_MFD_DASHBOARDS_PATH}
-            variant={Button2Variant.IconOnly}
-            tooltip="Alle Dashboards"
-          >
-            <FaTableList />
-          </Button2>
-
           <h1
             className="min-w-0 flex-1 truncate font-mono text-base font-bold uppercase"
             title={dashboard.name}

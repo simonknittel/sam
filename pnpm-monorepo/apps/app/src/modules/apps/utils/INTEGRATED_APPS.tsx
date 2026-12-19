@@ -432,7 +432,7 @@ export const INTEGRATED_APPS: IntegratedApps = {
       ],
       subEntries: null,
     },
-    navigation: [],
+    navigation: [{ title: "Alle Dashboards", url: "/app/game-mfd/dashboards" }],
     createForms: [
       {
         id: CreateFormId.GameMfdDashboard,
