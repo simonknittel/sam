@@ -159,10 +159,10 @@ test("the friend list shows the viewer, who shares live data with them and what 
   await signIn(viewer.user);
   await page.goto("/app");
 
-  // The badge does not count the viewer
+  // The badge also counts the viewer
   const trigger = friendListTrigger(page);
-  await expect(trigger).toHaveAccessibleName("Freundesliste: 3 online");
-  await expect(trigger).toHaveText("3");
+  await expect(trigger).toHaveAccessibleName("Freundesliste: 4 online");
+  await expect(trigger).toHaveText("4");
   // The badge needs no watch lease: the trigger is on each page
   const countWatchLeases = () =>
     prisma.remoteControlProgramWatchLease.count({

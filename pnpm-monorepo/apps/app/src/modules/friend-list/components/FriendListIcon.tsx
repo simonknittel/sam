@@ -5,7 +5,7 @@ interface Props {
   readonly activeCount: number;
 }
 
-/** The icon of the trigger with the number of the active citizens, without the viewer */
+/** The icon of the trigger with the number of the active citizens, including the viewer */
 export const FriendListIcon = ({ activeCount }: Props) => (
   <span className="relative flex" aria-hidden>
     <FaUserGroup />
