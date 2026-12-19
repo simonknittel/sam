@@ -79,18 +79,20 @@ export const FieldHistory = ({ field, range, onRangeChange }: Props) => {
         <BreakableName name={field.fieldPath} />
       </p>
 
-      {query.isPending ? (
-        // The history tells which ranges the viewer can read
-        <div className="min-h-8" />
-      ) : (
+      {/* The history tells which ranges the viewer can read. Until then, the buttons only keep their space. */}
+      <div className={clsx(query.isPending && "invisible")}>
         <FieldHistoryRangeButtons
-          ranges={query.data?.ranges ?? RANGES_WITHOUT_OLDER_ACCESS}
+          ranges={
+            query.isPending
+              ? Object.values(FieldHistoryRange)
+              : (query.data?.ranges ?? RANGES_WITHOUT_OLDER_ACCESS)
+          }
           value={
             query.data && !query.isPlaceholderData ? query.data.range : range
           }
           onChange={onRangeChange}
         />
-      )}
+      </div>
 
       {/* The same height for each content, thus the popover does not move */}
       <div
