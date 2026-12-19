@@ -14,11 +14,10 @@ import {
   getGaugeDisplays,
 } from "./gaugeFields.js";
 import {
-  CONTROL_DASHBOARD_WIDGET_TYPES,
-  DASHBOARD_WIDGET_CAPABILITY_IDS,
-  DASHBOARD_WIDGET_SIZES,
+  DASHBOARD_WIDGETS,
+  DashboardWidgetSettings,
   DashboardWidgetType,
-  DISPLAY_DASHBOARD_WIDGET_TYPES,
+  listDashboardWidgetTypes,
 } from "./widgetCatalog.js";
 
 /**
@@ -117,14 +116,14 @@ const WIDGET_BASE = {
 
 const controlWidgetSchema = z.strictObject({
   ...WIDGET_BASE,
-  type: z.enum(CONTROL_DASHBOARD_WIDGET_TYPES),
+  type: z.enum(listDashboardWidgetTypes(DashboardWidgetSettings.Control)),
   /** The widget shows the state, but has no controls */
   is_display_only: z.boolean(),
 });
 
 const displayWidgetSchema = z.strictObject({
   ...WIDGET_BASE,
-  type: z.enum(DISPLAY_DASHBOARD_WIDGET_TYPES),
+  type: z.enum(listDashboardWidgetTypes(DashboardWidgetSettings.None)),
 });
 
 const gaugeWidgetSchema = z
@@ -197,7 +196,7 @@ export const parseDashboardWidget = (
 };
 
 const isSizeAllowed = ({ type, width, height }: DashboardWidget) => {
-  const { minimum, maximum } = DASHBOARD_WIDGET_SIZES[type];
+  const { minimum, maximum } = DASHBOARD_WIDGETS[type].sizes;
 
   return (
     width >= minimum.width &&
@@ -326,8 +325,12 @@ export const dashboardDocumentInputSchema = dashboardDocumentSchema.superRefine(
   },
 );
 
-/** The states that the situation needs (see `getDashboardSituation()`) */
-const SITUATION_CAPABILITY_IDS: readonly StateCapabilityId[] = [
+/**
+ * Each dashboard needs these states, also without a widget that shows them:
+ * they tell whether the game is connected, and they give the situation (see
+ * `getDashboardSituation()`).
+ */
+const REQUIRED_CAPABILITY_IDS: readonly StateCapabilityId[] = [
   CapabilityId.PlayerStatus,
   CapabilityId.GameSession,
 ];
@@ -337,25 +340,21 @@ const getWidgetCapabilityIds = (
 ): readonly StateCapabilityId[] =>
   widget.type === DashboardWidgetType.Gauge
     ? [GAUGE_FIELDS[widget.field_id].capabilityId]
-    : DASHBOARD_WIDGET_CAPABILITY_IDS[widget.type];
+    : DASHBOARD_WIDGETS[widget.type].capabilityIds;
 
-/**
- * The states that the widgets and the automatic switching of the dashboard
- * need, in the order of the catalog. Empty for a dashboard with only actions
- * and page switchers.
- */
+/** The states that the dashboard needs, in the order of the catalog */
 export const listDashboardCapabilityIds = ({
   pages,
 }: DashboardDocument): StateCapabilityId[] => {
-  const capabilityIds = new Set(
-    pages.flatMap((page) => [
-      ...(page.situations.length > 0 ? SITUATION_CAPABILITY_IDS : []),
-      ...page.widgets.flatMap((widget) => {
+  const capabilityIds = new Set([
+    ...REQUIRED_CAPABILITY_IDS,
+    ...pages.flatMap((page) =>
+      page.widgets.flatMap((widget) => {
         const parsedWidget = parseDashboardWidget(widget);
         return parsedWidget ? getWidgetCapabilityIds(parsedWidget) : [];
       }),
-    ]),
-  );
+    ),
+  ]);
 
   return STATE_CAPABILITY_IDS.filter((capabilityId) =>
     capabilityIds.has(capabilityId),

@@ -13,10 +13,10 @@ import {
 import { DashboardSituation } from "./dashboardSituations.js";
 import { GaugeDisplay, GaugeFieldId } from "./gaugeFields.js";
 import {
-  CONTROL_DASHBOARD_WIDGET_TYPES,
-  DASHBOARD_WIDGET_SIZES,
+  DASHBOARD_WIDGETS,
+  DashboardWidgetSettings,
   DashboardWidgetType,
-  DISPLAY_DASHBOARD_WIDGET_TYPES,
+  listDashboardWidgetTypes,
 } from "./widgetCatalog.js";
 
 const createWidget = (fields: Readonly<Record<string, unknown>> = {}) => ({
@@ -61,7 +61,7 @@ const createSwitcher = (...page_ids: readonly string[]) =>
 
 describe("widget catalog", () => {
   test("the sizes of each type are in order and fit on the largest page", () => {
-    for (const [type, sizes] of Object.entries(DASHBOARD_WIDGET_SIZES))
+    for (const [type, { sizes }] of Object.entries(DASHBOARD_WIDGETS))
       for (const [side, largestPage] of [
         ["width", DASHBOARD_PAGE_LIMITS.maximumColumns],
         ["height", DASHBOARD_PAGE_LIMITS.maximumRows],
@@ -81,10 +81,12 @@ describe("widget catalog", () => {
 
   test("each type has a schema", () => {
     const widgets = [
-      ...CONTROL_DASHBOARD_WIDGET_TYPES.map((type) =>
+      ...listDashboardWidgetTypes(DashboardWidgetSettings.Control).map((type) =>
         createWidget({ type, is_display_only: true }),
       ),
-      ...DISPLAY_DASHBOARD_WIDGET_TYPES.map((type) => createWidget({ type })),
+      ...listDashboardWidgetTypes(DashboardWidgetSettings.None).map((type) =>
+        createWidget({ type }),
+      ),
       createGauge(GaugeFieldId.Speed, GaugeDisplay.Number),
       createAction("v_lights_on", null),
       createSwitcher(crypto.randomUUID()),
@@ -125,7 +127,7 @@ describe("widgets", () => {
 
   test("a size outside of the limits of the type is not allowed, but the app still shows it", () => {
     const { minimum, maximum } =
-      DASHBOARD_WIDGET_SIZES[DashboardWidgetType.Vitals];
+      DASHBOARD_WIDGETS[DashboardWidgetType.Vitals].sizes;
     const type = DashboardWidgetType.Vitals;
 
     expect(isDashboardWidgetAllowed(createWidget({ type, ...minimum }))).toBe(
@@ -240,7 +242,7 @@ describe("document", () => {
   });
 });
 
-test("the dashboard needs the states of its widgets and of the automatic switching", () => {
+test("the dashboard needs the states of its widgets and of the connection", () => {
   const listCapabilityIds = (...pages: readonly unknown[]) =>
     listDashboardCapabilityIds(
       dashboardDocumentSchema.parse({ version: 1, pages }),
@@ -248,14 +250,9 @@ test("the dashboard needs the states of its widgets and of the automatic switchi
 
   expect(
     listCapabilityIds(
-      createPage({
-        widgets: [
-          createAction("v_lights_on", null),
-          createWidget({ type: "hologram" }),
-        ],
-      }),
+      createPage({ widgets: [createWidget({ type: "hologram" })] }),
     ),
-  ).toEqual([]);
+  ).toEqual([CapabilityId.PlayerStatus, CapabilityId.GameSession]);
   expect(
     listCapabilityIds(
       createPage({
@@ -264,14 +261,12 @@ test("the dashboard needs the states of its widgets and of the automatic switchi
           createWidget({ type: DashboardWidgetType.Wallet }),
         ],
       }),
-      createPage({ widgets: [createWidget()] }),
+      createPage(),
     ),
   ).toEqual([
     CapabilityId.PlayerStatus,
     CapabilityId.WalletBalance,
     CapabilityId.Location,
+    CapabilityId.GameSession,
   ]);
-  expect(
-    listCapabilityIds(createPage({ situations: [DashboardSituation.Eva] })),
-  ).toEqual([CapabilityId.PlayerStatus, CapabilityId.GameSession]);
 });

@@ -41,6 +41,27 @@ export enum DashboardWidgetType {
   PageSwitcher = "page_switcher",
 }
 
+export enum DashboardWidgetGroup {
+  Ship = "ship",
+  Player = "player",
+  Session = "session",
+  General = "general",
+}
+
+/**
+ * The settings of a widget besides its position and its label. Each kind has
+ * its own schema in `dashboardDocument.ts`.
+ */
+export enum DashboardWidgetSettings {
+  /** The widget only shows a state */
+  None = "none",
+  /** The widget also controls its state, and has the setting "display only" */
+  Control = "control",
+  Gauge = "gauge",
+  Action = "action",
+  PageSwitcher = "page_switcher",
+}
+
 /** In cells of the grid of a page */
 export interface DashboardWidgetSize {
   readonly width: number;
@@ -54,6 +75,24 @@ export interface DashboardWidgetSizes {
   readonly maximum: DashboardWidgetSize;
 }
 
+export interface DashboardWidgetDefinition {
+  /** English, like the terms of the game. The title without an own label. */
+  readonly name: string;
+  readonly description: string;
+  readonly group: DashboardWidgetGroup;
+  /**
+   * The minimum and the maximum size can change: a stored widget stays when
+   * its size is no longer allowed (see `isDashboardWidgetAllowed()`).
+   */
+  readonly sizes: DashboardWidgetSizes;
+  /**
+   * The states that the widget shows. A gauge shows the state of its field
+   * (see `listDashboardCapabilityIds()`).
+   */
+  readonly capabilityIds: readonly StateCapabilityId[];
+  readonly settings: DashboardWidgetSettings;
+}
+
 const createSizes = (
   minimum: readonly [width: number, height: number],
   defaultSize: readonly [width: number, height: number],
@@ -65,108 +104,246 @@ const createSizes = (
 });
 
 /**
- * The default sizes are the sizes of the approved design. The minimum and the
- * maximum sizes can still change: a stored widget stays when its size is no
- * longer allowed (see `isDashboardWidgetAllowed()`).
+ * One definition for each type of widget. The schema of the document, the
+ * states to watch, the editor of the app and the MCP server use it, thus a
+ * new type needs one entry here and its component in the app (see
+ * `docs/architecture/game-mfd.md`).
  */
-export const DASHBOARD_WIDGET_SIZES: Readonly<
-  Record<DashboardWidgetType, DashboardWidgetSizes>
-> = {
-  [DashboardWidgetType.ShieldsAndHull]: createSizes([4, 4], [6, 5], [12, 12]),
-  [DashboardWidgetType.Power]: createSizes([2, 2], [4, 3], [8, 6]),
-  [DashboardWidgetType.Fuel]: createSizes([2, 1], [4, 2], [8, 6]),
-  [DashboardWidgetType.Boost]: createSizes([2, 1], [2, 2], [8, 6]),
-  [DashboardWidgetType.FlightInstruments]: createSizes([3, 2], [4, 3], [12, 8]),
-  [DashboardWidgetType.Compass]: createSizes([4, 1], [8, 1], [24, 3]),
-  [DashboardWidgetType.GMeter]: createSizes([1, 1], [2, 2], [6, 6]),
-  [DashboardWidgetType.WarningPanel]: createSizes([2, 2], [4, 2], [12, 6]),
-  [DashboardWidgetType.Configuration]: createSizes([2, 1], [2, 2], [8, 4]),
-  [DashboardWidgetType.DoorsAndLights]: createSizes([2, 1], [4, 2], [8, 4]),
-  [DashboardWidgetType.FlightAssists]: createSizes([3, 2], [4, 2], [12, 8]),
-  [DashboardWidgetType.Weapons]: createSizes([3, 2], [4, 3], [12, 8]),
-  [DashboardWidgetType.Countermeasures]: createSizes([1, 1], [2, 2], [6, 4]),
-  [DashboardWidgetType.Modes]: createSizes([2, 1], [4, 1], [12, 4]),
-  [DashboardWidgetType.QuantumTravel]: createSizes([3, 2], [4, 3], [12, 8]),
-  [DashboardWidgetType.ShipData]: createSizes([2, 1], [4, 1], [12, 4]),
-  [DashboardWidgetType.Vitals]: createSizes([3, 3], [5, 5], [12, 12]),
-  [DashboardWidgetType.Environment]: createSizes([2, 2], [4, 3], [12, 6]),
-  [DashboardWidgetType.CrimeStat]: createSizes([2, 1], [3, 1], [8, 4]),
-  [DashboardWidgetType.Location]: createSizes([2, 1], [4, 2], [12, 4]),
-  [DashboardWidgetType.Contract]: createSizes([2, 2], [3, 3], [12, 6]),
-  [DashboardWidgetType.Wallet]: createSizes([2, 1], [3, 1], [8, 4]),
-  [DashboardWidgetType.Game]: createSizes([3, 1], [5, 1], [12, 6]),
-  [DashboardWidgetType.Gauge]: createSizes([1, 1], [2, 1], [12, 8]),
-  [DashboardWidgetType.Action]: createSizes([1, 1], [1, 1], [8, 8]),
-  [DashboardWidgetType.PageSwitcher]: createSizes([1, 1], [4, 1], [24, 16]),
-};
+export const DASHBOARD_WIDGETS = {
+  [DashboardWidgetType.ShieldsAndHull]: {
+    name: "SHIELDS AND HULL",
+    description: "The ship from above with each shield face and the hull",
+    group: DashboardWidgetGroup.Ship,
+    sizes: createSizes([4, 4], [6, 5], [12, 12]),
+    capabilityIds: [CapabilityId.PlayerStatus],
+    settings: DashboardWidgetSettings.Control,
+  },
+  [DashboardWidgetType.Power]: {
+    name: "POWER",
+    description:
+      "The power of the main systems, as switches, and of the support systems",
+    group: DashboardWidgetGroup.Ship,
+    sizes: createSizes([2, 2], [4, 3], [8, 6]),
+    capabilityIds: [CapabilityId.PlayerStatus],
+    settings: DashboardWidgetSettings.Control,
+  },
+  [DashboardWidgetType.Fuel]: {
+    name: "FUEL",
+    description: "The hydrogen and the quantum fuel",
+    group: DashboardWidgetGroup.Ship,
+    sizes: createSizes([2, 1], [4, 2], [8, 6]),
+    capabilityIds: [CapabilityId.PlayerStatus],
+    settings: DashboardWidgetSettings.None,
+  },
+  [DashboardWidgetType.Boost]: {
+    name: "BOOST",
+    description: "The reserves, the output and the phase of the boost",
+    group: DashboardWidgetGroup.Ship,
+    sizes: createSizes([2, 1], [2, 2], [8, 6]),
+    capabilityIds: [CapabilityId.PlayerStatus],
+    settings: DashboardWidgetSettings.None,
+  },
+  [DashboardWidgetType.FlightInstruments]: {
+    name: "FLIGHT",
+    description: "The speed, the vertical speed and the altitudes",
+    group: DashboardWidgetGroup.Ship,
+    sizes: createSizes([3, 2], [4, 3], [12, 8]),
+    capabilityIds: [CapabilityId.PlayerStatus],
+    settings: DashboardWidgetSettings.None,
+  },
+  [DashboardWidgetType.Compass]: {
+    name: "COMPASS",
+    description: "The heading as a tape",
+    group: DashboardWidgetGroup.Ship,
+    sizes: createSizes([4, 1], [8, 1], [24, 3]),
+    capabilityIds: [CapabilityId.PlayerStatus],
+    settings: DashboardWidgetSettings.None,
+  },
+  [DashboardWidgetType.GMeter]: {
+    name: "G-FORCE",
+    description: "The G-force with its peak, and the reset of the peak",
+    group: DashboardWidgetGroup.Ship,
+    sizes: createSizes([1, 1], [2, 2], [6, 6]),
+    capabilityIds: [CapabilityId.PlayerStatus],
+    settings: DashboardWidgetSettings.Control,
+  },
+  [DashboardWidgetType.WarningPanel]: {
+    name: "WARNINGS",
+    description: "The 10 warning lamps of the ship",
+    group: DashboardWidgetGroup.Ship,
+    sizes: createSizes([2, 2], [4, 2], [12, 6]),
+    capabilityIds: [CapabilityId.PlayerStatus],
+    settings: DashboardWidgetSettings.None,
+  },
+  [DashboardWidgetType.Configuration]: {
+    name: "CONFIGURATION",
+    description: "The landing gear, the VTOL and the transformation",
+    group: DashboardWidgetGroup.Ship,
+    sizes: createSizes([2, 1], [2, 2], [8, 4]),
+    capabilityIds: [CapabilityId.PlayerStatus],
+    settings: DashboardWidgetSettings.Control,
+  },
+  [DashboardWidgetType.DoorsAndLights]: {
+    name: "DOORS AND LIGHTS",
+    description:
+      "The doors, their locks, the lights and the light amplification",
+    group: DashboardWidgetGroup.Ship,
+    sizes: createSizes([2, 1], [4, 2], [8, 4]),
+    capabilityIds: [CapabilityId.PlayerStatus],
+    settings: DashboardWidgetSettings.Control,
+  },
+  [DashboardWidgetType.FlightAssists]: {
+    name: "FLIGHT ASSISTS",
+    description:
+      "The settings of the flight control, for example G-Safe and ESP",
+    group: DashboardWidgetGroup.Ship,
+    sizes: createSizes([3, 2], [4, 2], [12, 8]),
+    capabilityIds: [CapabilityId.PlayerStatus],
+    settings: DashboardWidgetSettings.Control,
+  },
+  [DashboardWidgetType.Weapons]: {
+    name: "WEAPONS",
+    description: "The weapons of the seat and their settings",
+    group: DashboardWidgetGroup.Ship,
+    sizes: createSizes([3, 2], [4, 3], [12, 8]),
+    capabilityIds: [CapabilityId.PlayerStatus],
+    settings: DashboardWidgetSettings.Control,
+  },
+  [DashboardWidgetType.Countermeasures]: {
+    name: "COUNTERMEASURES",
+    description: "The decoys and the noise that are left",
+    group: DashboardWidgetGroup.Ship,
+    sizes: createSizes([1, 1], [2, 2], [6, 4]),
+    capabilityIds: [CapabilityId.PlayerStatus],
+    settings: DashboardWidgetSettings.None,
+  },
+  [DashboardWidgetType.Modes]: {
+    name: "MODES",
+    description: "The master mode, and with more space also the operator mode",
+    group: DashboardWidgetGroup.Ship,
+    sizes: createSizes([2, 1], [4, 1], [12, 4]),
+    capabilityIds: [CapabilityId.PlayerStatus],
+    settings: DashboardWidgetSettings.Control,
+  },
+  [DashboardWidgetType.QuantumTravel]: {
+    name: "QUANTUM TRAVEL",
+    description:
+      "The phase, the destination and the progress of the quantum travel",
+    group: DashboardWidgetGroup.Ship,
+    sizes: createSizes([3, 2], [4, 3], [12, 8]),
+    capabilityIds: [CapabilityId.PlayerStatus],
+    settings: DashboardWidgetSettings.Control,
+  },
+  [DashboardWidgetType.ShipData]: {
+    name: "SHIP",
+    description: "The name and the manufacturer of the ship",
+    group: DashboardWidgetGroup.Ship,
+    sizes: createSizes([2, 1], [4, 1], [12, 4]),
+    capabilityIds: [CapabilityId.PlayerStatus],
+    settings: DashboardWidgetSettings.None,
+  },
+  [DashboardWidgetType.Vitals]: {
+    name: "VITALS",
+    description:
+      "The health, oxygen, hunger, thirst, pulse and body temperature",
+    group: DashboardWidgetGroup.Player,
+    sizes: createSizes([3, 3], [5, 5], [12, 12]),
+    capabilityIds: [CapabilityId.PlayerStatus],
+    settings: DashboardWidgetSettings.None,
+  },
+  [DashboardWidgetType.Environment]: {
+    name: "ENVIRONMENT",
+    description:
+      "The outside temperature, pressure, gravity, radiation and air",
+    group: DashboardWidgetGroup.Player,
+    sizes: createSizes([2, 2], [4, 3], [12, 6]),
+    capabilityIds: [CapabilityId.PlayerStatus],
+    settings: DashboardWidgetSettings.None,
+  },
+  [DashboardWidgetType.CrimeStat]: {
+    name: "CRIMESTAT",
+    description: "The CrimeStat from 0 to 5",
+    group: DashboardWidgetGroup.Player,
+    sizes: createSizes([2, 1], [3, 1], [8, 4]),
+    capabilityIds: [CapabilityId.PlayerStatus],
+    settings: DashboardWidgetSettings.None,
+  },
+  [DashboardWidgetType.Location]: {
+    name: "LOCATION",
+    description: "The location, the jurisdiction and the armistice zone",
+    group: DashboardWidgetGroup.Session,
+    sizes: createSizes([2, 1], [4, 2], [12, 4]),
+    capabilityIds: [CapabilityId.Location],
+    settings: DashboardWidgetSettings.None,
+  },
+  [DashboardWidgetType.Contract]: {
+    name: "CONTRACT",
+    description: "The tracked contract with its objective and its progress",
+    group: DashboardWidgetGroup.Session,
+    sizes: createSizes([2, 2], [3, 3], [12, 6]),
+    capabilityIds: [CapabilityId.PlayerStatus],
+    settings: DashboardWidgetSettings.None,
+  },
+  [DashboardWidgetType.Wallet]: {
+    name: "WALLET",
+    description: "The balance in aUEC",
+    group: DashboardWidgetGroup.Session,
+    sizes: createSizes([2, 1], [3, 1], [8, 4]),
+    capabilityIds: [CapabilityId.WalletBalance],
+    settings: DashboardWidgetSettings.None,
+  },
+  [DashboardWidgetType.Game]: {
+    name: "SESSION",
+    description: "The frame rates, the ping and the state of the game",
+    group: DashboardWidgetGroup.Session,
+    sizes: createSizes([3, 1], [5, 1], [12, 6]),
+    capabilityIds: [CapabilityId.GameSession],
+    settings: DashboardWidgetSettings.None,
+  },
+  [DashboardWidgetType.Gauge]: {
+    name: "GAUGE",
+    description: "One selected value as a number, a bar, a ring or a lamp",
+    group: DashboardWidgetGroup.General,
+    sizes: createSizes([1, 1], [2, 1], [12, 8]),
+    capabilityIds: [],
+    settings: DashboardWidgetSettings.Gauge,
+  },
+  [DashboardWidgetType.Action]: {
+    name: "ACTION",
+    description: "A key for one selected action of the game",
+    group: DashboardWidgetGroup.General,
+    sizes: createSizes([1, 1], [1, 1], [8, 8]),
+    capabilityIds: [CapabilityId.PlayerStatus],
+    settings: DashboardWidgetSettings.Action,
+  },
+  [DashboardWidgetType.PageSwitcher]: {
+    name: "PAGES",
+    description:
+      "Tabs for selected pages, and the switch of the automatic switching",
+    group: DashboardWidgetGroup.General,
+    sizes: createSizes([1, 1], [4, 1], [24, 16]),
+    capabilityIds: [],
+    settings: DashboardWidgetSettings.PageSwitcher,
+  },
+} as const satisfies Readonly<
+  Record<DashboardWidgetType, DashboardWidgetDefinition>
+>;
 
-/**
- * The states that a widget of the type shows. A gauge shows the state of its
- * field (see `listDashboardCapabilityIds()`).
- */
-export const DASHBOARD_WIDGET_CAPABILITY_IDS: Readonly<
-  Record<
-    Exclude<DashboardWidgetType, DashboardWidgetType.Gauge>,
-    readonly StateCapabilityId[]
-  >
-> = {
-  [DashboardWidgetType.ShieldsAndHull]: [CapabilityId.PlayerStatus],
-  [DashboardWidgetType.Power]: [CapabilityId.PlayerStatus],
-  [DashboardWidgetType.Fuel]: [CapabilityId.PlayerStatus],
-  [DashboardWidgetType.Boost]: [CapabilityId.PlayerStatus],
-  [DashboardWidgetType.FlightInstruments]: [CapabilityId.PlayerStatus],
-  [DashboardWidgetType.Compass]: [CapabilityId.PlayerStatus],
-  [DashboardWidgetType.GMeter]: [CapabilityId.PlayerStatus],
-  [DashboardWidgetType.WarningPanel]: [CapabilityId.PlayerStatus],
-  [DashboardWidgetType.Configuration]: [CapabilityId.PlayerStatus],
-  [DashboardWidgetType.DoorsAndLights]: [CapabilityId.PlayerStatus],
-  [DashboardWidgetType.FlightAssists]: [CapabilityId.PlayerStatus],
-  [DashboardWidgetType.Weapons]: [CapabilityId.PlayerStatus],
-  [DashboardWidgetType.Countermeasures]: [CapabilityId.PlayerStatus],
-  [DashboardWidgetType.Modes]: [CapabilityId.PlayerStatus],
-  [DashboardWidgetType.QuantumTravel]: [CapabilityId.PlayerStatus],
-  [DashboardWidgetType.ShipData]: [CapabilityId.PlayerStatus],
-  [DashboardWidgetType.Vitals]: [CapabilityId.PlayerStatus],
-  [DashboardWidgetType.Environment]: [CapabilityId.PlayerStatus],
-  [DashboardWidgetType.CrimeStat]: [CapabilityId.PlayerStatus],
-  [DashboardWidgetType.Location]: [CapabilityId.Location],
-  [DashboardWidgetType.Contract]: [CapabilityId.PlayerStatus],
-  [DashboardWidgetType.Wallet]: [CapabilityId.WalletBalance],
-  [DashboardWidgetType.Game]: [CapabilityId.GameSession],
-  [DashboardWidgetType.Action]: [],
-  [DashboardWidgetType.PageSwitcher]: [],
-};
+type DashboardWidgetTypeWithSettings<Settings extends DashboardWidgetSettings> =
+  {
+    [
+      Type in DashboardWidgetType
+    ]: (typeof DASHBOARD_WIDGETS)[Type]["settings"] extends Settings
+      ? Type
+      : never;
+  }[DashboardWidgetType];
 
-/**
- * The types that show a state and also control it. Only these types have the
- * setting "display only".
- */
-export const CONTROL_DASHBOARD_WIDGET_TYPES = [
-  DashboardWidgetType.ShieldsAndHull,
-  DashboardWidgetType.Power,
-  DashboardWidgetType.GMeter,
-  DashboardWidgetType.Configuration,
-  DashboardWidgetType.DoorsAndLights,
-  DashboardWidgetType.FlightAssists,
-  DashboardWidgetType.Weapons,
-  DashboardWidgetType.Modes,
-  DashboardWidgetType.QuantumTravel,
-] as const satisfies readonly DashboardWidgetType[];
-
-/** The types that only show a state and have no settings of their own */
-export const DISPLAY_DASHBOARD_WIDGET_TYPES = [
-  DashboardWidgetType.Fuel,
-  DashboardWidgetType.Boost,
-  DashboardWidgetType.FlightInstruments,
-  DashboardWidgetType.Compass,
-  DashboardWidgetType.WarningPanel,
-  DashboardWidgetType.Countermeasures,
-  DashboardWidgetType.ShipData,
-  DashboardWidgetType.Vitals,
-  DashboardWidgetType.Environment,
-  DashboardWidgetType.CrimeStat,
-  DashboardWidgetType.Location,
-  DashboardWidgetType.Contract,
-  DashboardWidgetType.Wallet,
-  DashboardWidgetType.Game,
-] as const satisfies readonly DashboardWidgetType[];
+export const listDashboardWidgetTypes = <
+  Settings extends DashboardWidgetSettings,
+>(
+  settings: Settings,
+) =>
+  Object.values(DashboardWidgetType).filter(
+    (type): type is DashboardWidgetTypeWithSettings<Settings> =>
+      DASHBOARD_WIDGETS[type].settings === settings,
+  );
