@@ -1,3 +1,4 @@
+import { EmptyState } from "@/modules/common/components/EmptyState";
 import Note from "@/modules/common/components/Note";
 import type {
   TrpcClient,
@@ -30,12 +31,16 @@ interface Props {
   readonly friendList: RouterOutputs["friendList"]["listFriends"];
 }
 
-/** The active citizens with their live data, then the others */
+/**
+ * The active citizens with their live data, then the others. The viewer is
+ * the first one of their section or shard.
+ */
 export const Friends = ({ friendList }: Props) => {
-  const { friends, hasMoreFriends } = friendList;
+  const { viewer, friends, hasMoreFriends } = friendList;
+  const listedCitizens = useMemo(() => [viewer, ...friends], [viewer, friends]);
   const citizenIds = useMemo(
-    () => friends.map(({ citizen }) => citizen.id),
-    [friends],
+    () => listedCitizens.map(({ citizen }) => citizen.id),
+    [listedCitizens],
   );
   const { getState, now, problem } = useCurrentStates(
     citizenIds,
@@ -43,7 +48,7 @@ export const Friends = ({ friendList }: Props) => {
     createFriendListProcedure,
   );
 
-  const friendsWithStatus = friends.map(({ citizen, isActive }) => {
+  const citizensWithStatus = listedCitizens.map(({ citizen, isActive }) => {
     const views = {
       playerStatus: getState(citizen.id, CapabilityId.PlayerStatus),
       location: getState(citizen.id, CapabilityId.Location),
@@ -60,24 +65,26 @@ export const Friends = ({ friendList }: Props) => {
         : status.activity !== null,
     };
   });
-  const activeFriends = friendsWithStatus.filter(({ isActive }) => isActive);
-  const inactiveFriends = friendsWithStatus.filter(({ isActive }) => !isActive);
+  const activeCitizens = citizensWithStatus.filter(({ isActive }) => isActive);
+  const inactiveCitizens = citizensWithStatus.filter(
+    ({ isActive }) => !isActive,
+  );
   const problemText = problem === null ? null : PROBLEM_TEXTS[problem];
 
   return (
     <div className="flex flex-col gap-4">
       {problemText && <Note type="error" message={problemText} />}
 
-      {activeFriends.length > 0 && (
-        <FriendSection title="Online" count={activeFriends.length}>
-          <ActiveFriends friends={activeFriends} />
+      {activeCitizens.length > 0 && (
+        <FriendSection title="Online" count={activeCitizens.length}>
+          <ActiveFriends friends={activeCitizens} />
         </FriendSection>
       )}
 
-      {inactiveFriends.length > 0 && (
-        <FriendSection title="Offline" count={inactiveFriends.length}>
+      {inactiveCitizens.length > 0 && (
+        <FriendSection title="Offline" count={inactiveCitizens.length}>
           <FriendItems>
-            {inactiveFriends.map(({ citizen, lastSeenAt }) => (
+            {inactiveCitizens.map(({ citizen, lastSeenAt }) => (
               <InactiveFriend
                 key={citizen.id}
                 citizen={citizen}
@@ -87,6 +94,12 @@ export const Friends = ({ friendList }: Props) => {
             ))}
           </FriendItems>
         </FriendSection>
+      )}
+
+      {friends.length === 0 && (
+        <EmptyState className="text-sm">
+          Aktuell teilt niemand seine Live-Daten mit dir.
+        </EmptyState>
       )}
 
       {hasMoreFriends && (

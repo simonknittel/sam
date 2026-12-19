@@ -6,7 +6,7 @@ import { api } from "@/trpc/react";
  */
 const READ_INTERVAL_MILLISECONDS = 30_000;
 
-/** The citizens who share live data with the viewer, and who of them is active */
+/** The viewer and the citizens who share live data with the viewer, and who of them is active */
 export const useFriendListQuery = (isEnabled: boolean) =>
   api.friendList.listFriends.useQuery(undefined, {
     enabled: isEnabled,
