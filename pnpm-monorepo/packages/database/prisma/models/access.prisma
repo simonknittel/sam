@@ -28,8 +28,8 @@ enum AccessGrantGranteeKind {
 }
 
 /// A grant of the access system of event templates, wiki pages (the global
-/// wiki and the briefings), events, tasks and career flows: a grantee gets a
-/// level on one item. The rules are in `packages/domain/src/access/`. The use
+/// wiki and the briefings), events, tasks, career flows and Game MFD
+/// dashboards: a grantee gets a level on one item. The rules are in `packages/domain/src/access/`. The use
 /// cases replace the grants of an item, thus a grant has no update columns.
 ///
 /// The owner of an item is its grant of the level `owner`. Only the use cases
@@ -73,6 +73,9 @@ enum AccessGrantGranteeKind {
 /// `AccessGrant_flowId_grantee_key`. A career flow has no owner, thus it has
 /// no owner index.
 ///
+/// The migration game_mfd_dashboards adds `gameMfdDashboardId` to
+/// `AccessGrant_item_check` and both unique indexes of its column.
+///
 /// To add an item kind: add a nullable column with its relation named
 /// `accessGrants`, extend `AccessGrant_item_check` and add a unique index of
 /// each form in a new migration (the owner index only for a kind with an
@@ -90,6 +93,9 @@ model AccessGrant {
   task            Task?          @relation(fields: [taskId], references: [id], onDelete: Cascade)
   flowId          String?
   flow            Flow?          @relation(fields: [flowId], references: [id], onDelete: Cascade)
+
+  gameMfdDashboardId String?
+  gameMfdDashboard   GameMfdDashboard? @relation(fields: [gameMfdDashboardId], references: [id], onDelete: Cascade)
 
   granteeKind       AccessGrantGranteeKind
   /// Only for the grantee kind "citizen". The deletion of the citizen deletes
@@ -117,6 +123,7 @@ model AccessGrant {
   @@unique([wikiPageId], map: "AccessGrant_wikiPageId_owner_key", where: { wikiPageId: { not: null }, level: "owner" })
   @@unique([eventId], map: "AccessGrant_eventId_owner_key", where: { eventId: { not: null }, level: "owner" })
   @@unique([taskId], map: "AccessGrant_taskId_owner_key", where: { taskId: { not: null }, level: "owner" })
+  @@unique([gameMfdDashboardId], map: "AccessGrant_gameMfdDashboardId_owner_key", where: { gameMfdDashboardId: { not: null }, level: "owner" })
   /// The grants that name a citizen or a role, for the lists of the visible
   /// items. The level serves the items of an owner.
   @@index([granteeCitizenId, level])

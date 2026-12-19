@@ -1,0 +1,30 @@
+/// A dashboard of the app "Game MFD": only its configuration, never data of
+/// the game. The owner and the viewers are in `AccessGrant`.
+/// A deleted dashboard gives access to nobody, and there is no restore.
+model GameMfdDashboard {
+  id String @id @default(cuid(2))
+
+  name        String
+  /// A value of `DashboardAccentColor` of the domain package
+  accentColor String
+  /// A value of `DashboardSpacing` of the domain package
+  spacing     String
+  /// The pages with their widgets and the version of the format (see
+  /// `dashboardDocumentSchema` of the domain package). The app always reads
+  /// and writes them together.
+  document    Json
+
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  createdById String?
+  createdBy   Citizen?  @relation("createdGameMfdDashboards", fields: [createdById], references: [id], onDelete: SetNull)
+  /// The time of the last change of the configuration. A save compares it,
+  /// thus a change of the access does not write it.
+  updatedAt   DateTime  @updatedAt @db.Timestamptz(3)
+  updatedById String?
+  updatedBy   Citizen?  @relation("updatedGameMfdDashboards", fields: [updatedById], references: [id], onDelete: SetNull)
+  deletedAt   DateTime? @db.Timestamptz(3)
+  deletedById String?
+  deletedBy   Citizen?  @relation("deletedGameMfdDashboards", fields: [deletedById], references: [id], onDelete: SetNull)
+
+  accessGrants AccessGrant[]
+}
