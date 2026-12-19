@@ -16,23 +16,28 @@ interface Props {
   readonly widget: StoredDashboardWidget;
 }
 
+/** One widget of the document on its place in the grid */
+export const WidgetHost = ({ widget }: Props) => (
+  <HudTile {...widget}>
+    <WidgetBody widget={widget} />
+  </HudTile>
+);
+
 /**
- * One widget of the document on its place in the grid. An unknown widget or
- * an error in one widget does not stop the other widgets.
+ * The widget without its place. An unknown widget or an error in one widget
+ * does not stop the other widgets.
  */
-export const WidgetHost = ({ widget }: Props) => {
+export const WidgetBody = ({ widget }: Props) => {
   const parsedWidget = parseDashboardWidget(widget);
 
   return (
-    <HudTile {...widget}>
-      <WidgetErrorBoundary>
-        {parsedWidget ? (
-          <WidgetContent widget={parsedWidget} />
-        ) : (
-          <HudDisplay emptyText="NOT SUPPORTED" />
-        )}
-      </WidgetErrorBoundary>
-    </HudTile>
+    <WidgetErrorBoundary>
+      {parsedWidget ? (
+        <WidgetContent widget={parsedWidget} />
+      ) : (
+        <HudDisplay emptyText="NOT SUPPORTED" />
+      )}
+    </WidgetErrorBoundary>
   );
 };
 

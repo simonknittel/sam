@@ -1,0 +1,133 @@
+"use client";
+
+import {
+  DASHBOARD_WIDGETS,
+  parseDashboardWidget,
+  type DashboardAccentColor,
+  type DashboardPage,
+  type DashboardSpacing,
+  type StoredDashboardWidget,
+} from "@sam-monorepo/domain";
+import clsx from "clsx";
+import {
+  getCompactor,
+  GridLayout,
+  useContainerWidth,
+  type LayoutItem,
+} from "react-grid-layout";
+import "react-grid-layout/css/styles.css";
+import { HudPanel } from "../hud/HudPanel";
+import styles from "./editor.module.css";
+import { EditorWidget } from "./EditorWidget";
+
+/** The widgets stay on their places, and do not move onto another widget */
+const COMPACTOR = getCompactor(null, false, true);
+
+const NO_DISTANCE = [0, 0] as const;
+
+const toLayoutItem = (widget: StoredDashboardWidget): LayoutItem => {
+  const { id, x, y, width, height } = widget;
+  const base = { i: id, x, y, w: width, h: height };
+
+  // This release does not know the sizes of an unknown widget
+  const parsedWidget = parseDashboardWidget(widget);
+  if (!parsedWidget) return { ...base, isResizable: false };
+
+  const { minimum, maximum } = DASHBOARD_WIDGETS[parsedWidget.type].sizes;
+  return {
+    ...base,
+    minW: minimum.width,
+    minH: minimum.height,
+    maxW: maximum.width,
+    maxH: maximum.height,
+  };
+};
+
+interface Props {
+  readonly page: DashboardPage;
+  readonly accentColor: DashboardAccentColor;
+  readonly spacing: DashboardSpacing;
+  readonly selectedWidgetId: string | null;
+  readonly onSelect: (widgetId: string | null) => void;
+  readonly onChange: (widget: StoredDashboardWidget) => void;
+  readonly onRemove: (widgetId: string) => void;
+}
+
+/** The page of a dashboard, with widgets that the user moves and resizes */
+export const EditorGrid = ({
+  page,
+  accentColor,
+  spacing,
+  selectedWidgetId,
+  onSelect,
+  onChange,
+  onRemove,
+}: Props) => {
+  const { columns, rows, widgets } = page;
+  const { width, containerRef, mounted } = useContainerWidth();
+
+  const handleChangeEnd = (_layout: unknown, _old: unknown, item: unknown) => {
+    const { i, x, y, w, h } = item as LayoutItem;
+    const widget = widgets.find(({ id }) => id === i);
+    if (widget) onChange({ ...widget, x, y, width: w, height: h });
+  };
+
+  return (
+    <HudPanel
+      columns={columns}
+      rows={rows}
+      accentColor={accentColor}
+      spacing={spacing}
+    >
+      <div
+        ref={containerRef}
+        className="col-span-full row-span-full outline outline-(--hud-faint)"
+        onPointerDown={(event) => {
+          const isWidget =
+            event.target instanceof Element &&
+            event.target.closest(".react-grid-item");
+          if (!isWidget) onSelect(null);
+        }}
+      >
+        {mounted && width > 0 && (
+          <GridLayout
+            className={clsx(styles.grid, "h-full!")}
+            width={width}
+            autoSize={false}
+            layout={widgets.map(toLayoutItem)}
+            compactor={COMPACTOR}
+            gridConfig={{
+              cols: columns,
+              maxRows: rows,
+              rowHeight: width / columns,
+              margin: NO_DISTANCE,
+              containerPadding: NO_DISTANCE,
+            }}
+            dragConfig={{ bounded: true }}
+            onDragStop={handleChangeEnd}
+            onResizeStop={handleChangeEnd}
+          >
+            {widgets.map((widget) => (
+              // react-grid-layout adds its handles and its styles to this element
+              <div
+                key={widget.id}
+                className={clsx("grid grid-cols-1 grid-rows-1", {
+                  [styles.selected]: widget.id === selectedWidgetId,
+                })}
+              >
+                <EditorWidget
+                  page={page}
+                  widget={widget}
+                  isSelected={widget.id === selectedWidgetId}
+                  onSelect={onSelect}
+                  onChange={onChange}
+                  onRemove={onRemove}
+                />
+              </div>
+            ))}
+          </GridLayout>
+        )}
+      </div>
+    </HudPanel>
+  );
+};

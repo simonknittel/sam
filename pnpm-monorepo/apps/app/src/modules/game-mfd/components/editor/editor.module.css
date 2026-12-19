@@ -1,0 +1,35 @@
+/* Three classes: more specific than the styles of react-grid-layout */
+.grid :global(.react-grid-item.react-grid-placeholder) {
+  background: var(--hud-accent);
+  opacity: 0.25;
+}
+
+.grid :global(.react-grid-item) {
+  touch-action: none;
+}
+
+.grid :global(.react-grid-item > .react-resizable-handle) {
+  z-index: 1;
+  width: max(24px, calc(var(--hud-cell) * 0.3));
+  height: max(24px, calc(var(--hud-cell) * 0.3));
+}
+
+/* A finger has no hover, thus the selected widget also shows its handle */
+.grid .selected > :global(.react-resizable-handle) {
+  opacity: 1;
+}
+
+.grid :global(.react-grid-item > .react-resizable-handle)::after {
+  right: 5px;
+  bottom: 5px;
+  width: 10px;
+  height: 10px;
+  border-color: var(--hud-ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .grid,
+  .grid :global(.react-grid-item) {
+    transition: none;
+  }
+}

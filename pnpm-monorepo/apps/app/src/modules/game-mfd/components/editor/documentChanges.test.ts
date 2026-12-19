@@ -1,0 +1,145 @@
+import {
+  createDashboardTemplateDocument,
+  dashboardDocumentInputSchema,
+  DashboardSituation,
+  DashboardTemplateId,
+  DashboardWidgetType,
+  listDashboardWidgetProblems,
+  type DashboardDocument,
+} from "@sam-monorepo/domain";
+import { describe, expect, test } from "vitest";
+import {
+  addPage,
+  addWidget,
+  changePageSettings,
+  changeWidget,
+  createWidget,
+  findFreePlace,
+  getMinimumGrid,
+  movePage,
+  removePage,
+  removeWidget,
+  setPageSituation,
+} from "./documentChanges";
+
+const expectValid = (document: DashboardDocument) => {
+  const { error } = dashboardDocumentInputSchema.safeParse(document);
+  expect(error?.issues ?? []).toEqual([]);
+  expect(
+    document.pages.flatMap(({ widgets }) =>
+      widgets.flatMap(listDashboardWidgetProblems),
+    ),
+  ).toEqual([]);
+};
+
+const createPilotDocument = () =>
+  createDashboardTemplateDocument(DashboardTemplateId.Pilot);
+
+describe("the changes of the editor", () => {
+  test("each type of widget fits into an empty page with valid settings", () => {
+    for (const type of Object.values(DashboardWidgetType)) {
+      const document = createDashboardTemplateDocument(
+        DashboardTemplateId.Empty,
+      );
+      const page = document.pages[0];
+      const place = findFreePlace(page, type);
+
+      expectValid(
+        addWidget(document, page.id, createWidget(type, place!, [page.id])),
+      );
+    }
+  });
+
+  test("a new widget uses a gap, and a full page has no place", () => {
+    const document = createPilotDocument();
+    const page = document.pages[0];
+    expect(findFreePlace(page, DashboardWidgetType.Action)).toBeNull();
+
+    const boost = page.widgets.find(
+      ({ type }) => type === (DashboardWidgetType.Boost as string),
+    )!;
+    const pageWithGap = removeWidget(document, page.id, boost.id).pages[0];
+
+    expect(findFreePlace(pageWithGap, DashboardWidgetType.Fuel)).toEqual({
+      x: boost.x,
+      y: boost.y,
+      // The smallest size, because the gap has no space for the usual one
+      width: 2,
+      height: 1,
+    });
+  });
+
+  test("a widget does not move onto another one or out of the page", () => {
+    const document = createPilotDocument();
+    const page = document.pages[0];
+    const widget = page.widgets[0];
+
+    for (const place of [{ x: 1 }, { x: -1 }, { y: page.rows }])
+      expect(changeWidget(document, page.id, { ...widget, ...place })).toEqual(
+        document,
+      );
+  });
+
+  test("a removed page leaves no tab and no empty page switcher", () => {
+    const { document, pageId } = addPage(createPilotDocument(), "NEW");
+    expectValid(document);
+
+    const place = { x: 0, y: 0, width: 1, height: 1 };
+    const withSwitcher = addWidget(
+      document,
+      pageId,
+      createWidget(DashboardWidgetType.PageSwitcher, place, [
+        document.pages[0].id,
+      ]),
+    );
+    const changedDocument = removePage(withSwitcher, document.pages[0].id);
+
+    expectValid(changedDocument);
+    expect(changedDocument.pages.map(({ name }) => name)).toEqual([
+      "ON FOOT",
+      "NEW",
+    ]);
+    expect(changedDocument.pages[1].widgets).toEqual([]);
+  });
+
+  test("a situation moves to the other page", () => {
+    const document = createPilotDocument();
+    const [flightPage, footPage] = document.pages;
+    const changedDocument = setPageSituation(
+      document,
+      footPage.id,
+      DashboardSituation.PilotSeat,
+      true,
+    );
+
+    expectValid(changedDocument);
+    expect(changedDocument.pages[0].situations).toEqual([
+      DashboardSituation.CrewSeat,
+    ]);
+    expect(changedDocument.pages[1].situations).toContain(
+      DashboardSituation.PilotSeat,
+    );
+    expect(
+      setPageSituation(
+        changedDocument,
+        flightPage.id,
+        DashboardSituation.CrewSeat,
+        false,
+      ).pages[0].situations,
+    ).toEqual([]);
+  });
+
+  test("the pages move, and the grid keeps its widgets", () => {
+    const document = createPilotDocument();
+    const [flightPage, footPage] = document.pages;
+
+    expect(
+      movePage(document, footPage.id, -1).pages.map(({ id }) => id),
+    ).toEqual([footPage.id, flightPage.id]);
+    expect(movePage(document, footPage.id, 1)).toEqual(document);
+
+    const minimumGrid = getMinimumGrid(flightPage);
+    expect(minimumGrid).toEqual({ columns: 16, rows: 9 });
+    expectValid(changePageSettings(document, flightPage.id, minimumGrid));
+  });
+});
