@@ -48,6 +48,7 @@ const createFromTemplate = async (page: Page, templateName: string) => {
 const PILOT_STATES = getGrpcFrameStates(
   "Seated as the pilot of a powered RSI Apollo",
 );
+/** On foot with a health of 12.5 of 100 */
 const DOWNED_STATES = getGrpcFrameStates("Downed on foot in Levski");
 const SHIP_NAME = "RSI Apollo Medivac";
 
@@ -89,7 +90,7 @@ test("a citizen creates a dashboard from a template and shares it, and a second 
     .getByRole("navigation", { name: "Pages" })
     .getByRole("button", { name: "On foot" })
     .click();
-  await expect(page.getByText("DOWNED")).toBeVisible();
+  await expect(page.getByText("13%", { exact: true })).toBeVisible();
   await expect(page.getByText(SHIP_NAME)).toBeHidden();
   await expect(page.getByRole("link", { name: "Bearbeiten" })).toBeHidden();
 
