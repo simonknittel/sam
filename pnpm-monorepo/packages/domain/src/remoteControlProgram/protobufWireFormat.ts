@@ -242,6 +242,27 @@ export const findProtobufField = (
     ([, field]) => field.fieldNumber === fieldNumber,
   );
 
+/**
+ * The entries of one repeated field of a message. The game has a maximum of 64
+ * (the weapons). An empty entry has only 2 bytes, thus a small frame can
+ * contain thousands of them.
+ */
+const MAXIMUM_REPEATED_ENTRIES = 256;
+
+const addRepeatedEntries = <Entry>(
+  entries: unknown,
+  newEntries: readonly Entry[],
+  path: string,
+) => {
+  const list = entries as Entry[];
+  if (list.length + newEntries.length > MAXIMUM_REPEATED_ENTRIES)
+    throw new Error(
+      `The repeated field ${path} has more than ${MAXIMUM_REPEATED_ENTRIES} entries`,
+    );
+
+  list.push(...newEntries);
+};
+
 /** The bytes of one value of packed floats */
 const FLOAT_BYTES = 4;
 
@@ -328,23 +349,28 @@ const mergeMessage = (
         break;
 
       case ProtobufFieldType.RepeatedMessage:
-        (message[name] as unknown[]).push(
-          mergeMessage(
-            field.message,
-            reader.bytes(),
-            createDefaultProtobufMessage(field.message),
-            fieldPath,
-          ),
+        addRepeatedEntries(
+          message[name],
+          [
+            mergeMessage(
+              field.message,
+              reader.bytes(),
+              createDefaultProtobufMessage(field.message),
+              fieldPath,
+            ),
+          ],
+          fieldPath,
         );
         break;
 
       case ProtobufFieldType.RepeatedFloat:
-        if (wireType === WireType.Bit32)
-          (message[name] as number[]).push(reader.float());
-        else
-          (message[name] as number[]).push(
-            ...readPackedFloats(reader.bytes(), fieldPath),
-          );
+        addRepeatedEntries(
+          message[name],
+          wireType === WireType.Bit32
+            ? [reader.float()]
+            : readPackedFloats(reader.bytes(), fieldPath),
+          fieldPath,
+        );
         break;
 
       default:
@@ -358,7 +384,7 @@ const mergeMessage = (
 
 /**
  * Decodes one message. Throws an error when the bytes do not match the
- * definition. The message of the error contains no value of the bytes.
+ * definition, or have too many entries of a repeated field. The message of the error contains no value of the bytes.
  */
 export const decodeProtobufMessage = <
   Definition extends ProtobufMessageDefinition,

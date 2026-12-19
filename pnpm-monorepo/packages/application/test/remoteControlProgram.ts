@@ -705,8 +705,8 @@ export const findStoredGrpcFrames = async () => {
     orderBy: [{ receivedAt: "asc" }, { startedAt: "asc" }],
   });
 
-  return blocks.flatMap(({ runtimeId, startedAt, block }) =>
-    unpackGrpcFrames(zstdDecompressSync(block)).map(
+  return blocks.flatMap(({ runtimeId, startedAt, frameCount, block }) =>
+    unpackGrpcFrames(zstdDecompressSync(block), frameCount).map(
       ({ bytes, offsetMilliseconds }) => ({
         runtimeId,
         observedAt: new Date(startedAt.getTime() + offsetMilliseconds),

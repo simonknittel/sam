@@ -45,8 +45,15 @@ export const packGrpcFrames = (frames: readonly GrpcBlockFrame[]) => {
   return packed;
 };
 
-/** @throws Error when the bytes are not complete frames */
-export const unpackGrpcFrames = (packed: Uint8Array): GrpcBlockFrame[] => {
+/**
+ * @param maximumFrames The limit of the frames. An empty frame has only its
+ * header, thus the limit of the bytes permits a very large number of frames.
+ * @throws Error when the bytes are not complete frames, or above the limit
+ */
+export const unpackGrpcFrames = (
+  packed: Uint8Array,
+  maximumFrames: number,
+): GrpcBlockFrame[] => {
   const view = new DataView(
     packed.buffer,
     packed.byteOffset,
@@ -56,6 +63,8 @@ export const unpackGrpcFrames = (packed: Uint8Array): GrpcBlockFrame[] => {
 
   let position = 0;
   while (position < packed.length) {
+    if (frames.length === maximumFrames)
+      throw new Error("The block has too many frames");
     if (position + GRPC_FRAME_HEADER_BYTES > packed.length)
       throw new Error("The block ends in the header of a frame");
     const offsetMilliseconds = view.getUint32(position, true);

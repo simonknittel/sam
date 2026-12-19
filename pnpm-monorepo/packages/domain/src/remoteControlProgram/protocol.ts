@@ -684,8 +684,8 @@ export const grpcFrameBlockContentSchema = grpcFrameContextSchema
      */
     observed_until: timeSchema,
     /**
-     * The time of the upload on the clock of the machine. The relay corrects
-     * the other times with it when the clock is wrong.
+     * The time of the upload on the clock of the machine. The relay moves the
+     * other times to its own clock with it.
      */
     sent_at: timeSchema,
     /** The block in Base64. An empty text without frames. */

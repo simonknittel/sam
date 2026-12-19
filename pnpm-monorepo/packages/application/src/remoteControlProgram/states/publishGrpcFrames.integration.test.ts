@@ -223,6 +223,17 @@ const findPlayerStatusValue = (output: PublishGrpcFramesOutput) =>
       )?.value
     : undefined;
 
+/** The frame with a null character in the class name of the vehicle */
+const withNullCharacter = (frame: typeof PILOT_FRAME) => {
+  const bytes = Buffer.from(frame.frame, "base64");
+  const className = frame.expected.player_status!.vehicle!.class_name;
+  const index = bytes.indexOf(className);
+  if (index < 0) throw new Error("The frame has no such class name");
+
+  bytes[index] = 0;
+  return bytes.toString("base64");
+};
+
 /** The frame with a heart rate above the range of the schema */
 const withHeartRateOutOfRange = (frame: string, heartRate: number) => {
   const bytes = Buffer.from(frame, "base64");
@@ -468,11 +479,13 @@ test("a block without frames keeps the values current and the period open, also 
     Array.from({ length: 4 }, () => ({ observedAt: getTimeAfterNow(19_900) })),
   );
 
-  // The relay service does not have the frame before this block
-  await expect(publishUnchanged(30_000, 5)).resolves.toMatchObject({
-    result: AcknowledgementResult.Accepted,
-  });
-  expect(await findPeriods()).toHaveLength(3);
+  // The relay service does not have the frame before these blocks, thus it does not know the values
+  for (const now of [30_000, 40_000])
+    await expect(publishUnchanged(now, 5)).resolves.toMatchObject({
+      result: AcknowledgementResult.Accepted,
+      states: [],
+    });
+  expect(await findPeriods()).toHaveLength(2);
 });
 
 test("the frames from a time without a connection go into the history, and never become the current states", async () => {
@@ -550,39 +563,91 @@ test("a gap, a new stream and missing frames start a period with all values", as
   );
 });
 
-test("corrects a wrong clock of the machine, and the times of a runtime never go back", async () => {
+test("the times of the frames count back from the arrival of the block, also after a wrong clock and a late delivery", async () => {
   const owner = await createOwner();
   const stream = createStream(owner, {
     stateUploadMemory: new StateUploadMemory(),
   });
   const hour = 60 * MINUTE_MILLISECONDS;
+  /** The machine sends two frames, 900 and 400 ms after it received them */
+  const publish = (now: number, sentAt: number) =>
+    stream.publish(
+      now,
+      [
+        [PILOT_FRAME.frame, sentAt - 900],
+        [CHANGED_SETTINGS_FRAME.frame, sentAt - 400],
+      ],
+      { sentAt },
+    );
 
-  // The clock is one hour early: the times between the frames stay
-  await stream.publish(
-    10_000,
-    [
-      [PILOT_FRAME.frame, hour + 9_000],
-      [CHANGED_SETTINGS_FRAME.frame, hour + 9_500],
-    ],
-    { sentAt: hour + 10_000 },
-  );
-  // The clock is some seconds early, then some seconds late
-  await stream.publish(11_000, [[PILOT_FRAME.frame, 13_000]], {
-    sentAt: 13_000,
-  });
-  await stream.publish(12_000, [[CHANGED_SETTINGS_FRAME.frame, 8_000]], {
-    sentAt: 8_000,
-  });
-  // Older than the buffer of the desktop companion
-  await stream.publish(13_000, [[PILOT_FRAME.frame, -hour]], {
-    runtimeId: OTHER_RUNTIME_ID,
-  });
+  // The clock is one hour early, then correct
+  await publish(10_000, hour + 10_000);
+  await publish(12_000, hour + 12_000);
+  await publish(14_000, 14_000);
+  await publish(16_000, 16_000);
+  // The network needs 40 seconds for the block, then it is fast again
+  await publish(60_000, 20_000);
+  await publish(61_000, 61_000);
 
   expect(
     (await findStoredGrpcFrames()).map(
       ({ observedAt }) => observedAt.getTime() - TEST_NOW.getTime(),
     ),
-  ).toEqual([9_000, 9_500, 11_000, 11_000, 13_000 - 11 * MINUTE_MILLISECONDS]);
+  ).toEqual([
+    9_100, 9_600, 11_100, 11_600,
+    // The first block after the change of the clock looks like a late delivery
+    11_600, 11_600, 15_100, 15_600, 19_100, 19_600, 60_100, 60_600,
+  ]);
+});
+
+test("moves a frame that is older than the buffer of the desktop companion", async () => {
+  const owner = await createOwner();
+  await createStream(owner).publish(0, [
+    [PILOT_FRAME.frame, -60 * MINUTE_MILLISECONDS],
+  ]);
+
+  expect(await findStoredGrpcFrames()).toMatchObject([
+    { observedAt: getTimeBeforeNow(11 * MINUTE_MILLISECONDS) },
+  ]);
+});
+
+test("a crafted block cannot fill the database, and the next block gets its history again", async () => {
+  const owner = await createOwner();
+  const { log, warnings } = createLog();
+  const stream = createStream(owner, {
+    log,
+    stateUploadMemory: new StateUploadMemory(),
+  });
+  // Each frame changes all fields of the vehicle
+  await expect(
+    stream.publish(
+      0,
+      Array.from({ length: 300 }, (_, index) => [
+        index % 2 === 0 ? ON_FOOT_FRAME.frame : PILOT_FRAME.frame,
+        index - 300,
+      ]),
+    ),
+  ).resolves.toMatchObject({ states: toExpectedStateValues(PILOT_FRAME) });
+
+  expect(await findStoredGrpcFrames()).toHaveLength(300);
+  expect(await findPeriods()).toMatchObject([
+    { startedAt: getTimeBeforeNow(1), endedAt: getTimeBeforeNow(1) },
+  ]);
+  expect(
+    (await findFieldHistory()).map(({ capabilityId, fieldPath, value }) => ({
+      capabilityId,
+      fieldPath,
+      value,
+    })),
+  ).toEqual(listExpectedFields(PILOT_FRAME));
+  expect(warnings).toHaveLength(1);
+
+  await stream.publish(1_000, [[CHANGED_SETTINGS_FRAME.frame, 900]]);
+  expect(await findFieldValues("vehicle.has_lights_on")).toEqual([
+    [-1, false],
+    [900, true],
+  ]);
+  expect(await findPeriods()).toHaveLength(1);
 });
 
 test("a failed write stores nothing, and the resend stores the block with a new period", async () => {
@@ -614,6 +679,18 @@ test("a failed write stores nothing, and the resend stores the block with a new 
   });
   expect(await findStoredGrpcFrames()).toHaveLength(2);
   expect(await findPeriods()).toHaveLength(2);
+});
+
+test("refuses a text that the database does not accept, and stores the frame", async () => {
+  const owner = await createOwner();
+
+  await expect(
+    createStream(owner).publish(0, [[withNullCharacter(PILOT_FRAME), 0]]),
+  ).resolves.toMatchObject({
+    result: AcknowledgementResult.Accepted,
+    frames: { frameCount: 1, refusedFields: [{}] },
+  });
+  expect(await findFieldValues("vehicle.class_name")).toEqual([]);
 });
 
 test("two uploads of one runtime at the same time give one period", async () => {
@@ -671,19 +748,25 @@ test("protocol 6: stores all frames, skips a resend, and accepts a clock that go
   await publish(40_000, [
     [CHANGED_SETTINGS_FRAME.frame, -60 * MINUTE_MILLISECONDS],
   ]);
+  // The clock went back between two frames of one message
+  await publish(41_000, [
+    [PILOT_FRAME.frame, 40_900],
+    [CHANGED_SETTINGS_FRAME.frame, 20_000],
+  ]);
 
   expect(
     (await findStoredGrpcFrames()).map(
       ({ observedAt }) => observedAt.getTime() - TEST_NOW.getTime(),
     ),
-  ).toEqual([-100, -50, 900, 10_000]);
+  ).toEqual([-100, -50, 900, 10_000, 40_900, 40_900]);
   expect(await findFieldValues("vehicle.has_lights_on")).toEqual([
     [-100, false],
     [-50, true],
     [900, false],
     [10_000, true],
+    [40_900, false],
+    [40_900, true],
   ]);
-  expect(await findPeriods()).toHaveLength(1);
 });
 
 test("selects the mapping by the game version: a later version inherits it, and a block without a mapping gives only its frames", async () => {

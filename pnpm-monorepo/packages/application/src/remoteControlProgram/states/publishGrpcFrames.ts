@@ -28,10 +28,8 @@ import {
   deriveStoredFrameValues,
   type StateObservation,
 } from "./deriveStateValues.js";
-import {
-  createGrpcFrameBlock,
-  MAXIMUM_STORED_BLOCK_BYTES,
-} from "./grpcFrameBlocks.js";
+import { createEventLoopPause } from "./eventLoopPause.js";
+import { createGrpcFrameBlock } from "./grpcFrameBlocks.js";
 import {
   GRPC_STALE_AFTER_MILLISECONDS,
   grpcFrameMessageSchema,
@@ -53,6 +51,12 @@ import {
   getNewestValues,
   type StateValueContext,
 } from "./stateUploadWrites.js";
+
+/**
+ * The rows of the history of one upload. The first frame of a session gives
+ * approximately 200 rows, each other frame of the game some rows.
+ */
+const MAXIMUM_HISTORY_ROWS_PER_UPLOAD = 5_000;
 
 export const publishGrpcFramesInputSchema = z.object({
   /** The runtime of the connection (`RuntimeConnection.runtimeId`) */
@@ -183,10 +187,11 @@ const observeUpload = async (
       derived.observations.length > 0 && derived.notDecodedReasons.length === 0
         ? (derived.observations.at(-1)?.values ?? null)
         : null;
+  else if (!upload.followsStoredFrame) lastValues = null;
   else if (previous.lastValues !== null) lastValues = previous.lastValues;
   else
     lastValues =
-      upload.isSameStream && previous.lastFrameBytes !== null
+      previous.lastFrameBytes !== null
         ? deriveStoredFrameValues(mapping, previous.lastFrameBytes, details)
         : null;
 
@@ -204,8 +209,24 @@ const observeUpload = async (
   return { ...derived, observations, lastValues };
 };
 
+/** Null when the observations give too many rows */
+const recordChanges = async (
+  recorder: StateFieldRecorder,
+  observations: readonly StateObservation[],
+) => {
+  const changes: StateFieldChange[] = [];
+  const pauseIfNecessary = createEventLoopPause();
+  for (const { values, observedAt } of observations) {
+    await pauseIfNecessary();
+    changes.push(...recorder.observe(values, observedAt));
+    if (changes.length > MAXIMUM_HISTORY_ROWS_PER_UPLOAD) return null;
+  }
+
+  return changes;
+};
+
 /** The period of the observations, and the rows of the history of the fields */
-const recordObservations = (
+const recordObservations = async (
   { prisma }: ApplicationContext,
   runtime: RuntimeOwner,
   valueContext: StateValueContext,
@@ -218,9 +239,12 @@ const recordObservations = (
   if (!firstObservation || !lastObservation)
     return {
       period:
-        upload.isContinuous && upload.isSameStream ? previous.period : null,
+        upload.isContinuous && upload.followsStoredFrame
+          ? previous.period
+          : null,
       changes: [],
       writes: [],
+      hasTooManyChanges: false,
     };
 
   const contextKey = JSON.stringify([
@@ -229,16 +253,23 @@ const recordObservations = (
     valueContext.gameEnvironment,
     valueContext.gameBuild,
   ]);
-  const openPeriod =
+  const previousPeriod =
     upload.isContinuous &&
-    upload.isSameStream &&
+    upload.followsStoredFrame &&
     previous.period?.contextKey === contextKey
       ? previous.period
       : null;
-  const recorder = openPeriod?.recorder.copy() ?? new StateFieldRecorder();
-  const changes = observations.flatMap(({ values, observedAt }) =>
-    recorder.observe(values, observedAt),
-  );
+  let recorder = previousPeriod?.recorder.copy() ?? new StateFieldRecorder();
+  let changes = await recordChanges(recorder, observations);
+  const hasTooManyChanges = changes === null;
+  if (changes === null) {
+    recorder = new StateFieldRecorder();
+    changes = recorder.observe(
+      lastObservation.values,
+      lastObservation.observedAt,
+    );
+  }
+  const openPeriod = hasTooManyChanges ? null : previousPeriod;
 
   const periodId = openPeriod?.id ?? randomUUID();
   const endedAt = lastObservation.observedAt;
@@ -253,7 +284,7 @@ const recordObservations = (
           ...runtime,
           ...valueContext,
           connectorId: ConnectorId.Grpc,
-          startedAt: firstObservation.observedAt,
+          startedAt: hasTooManyChanges ? endedAt : firstObservation.observedAt,
           endedAt,
         },
       });
@@ -261,6 +292,7 @@ const recordObservations = (
   return {
     period: { id: periodId, contextKey, recorder },
     changes,
+    hasTooManyChanges,
     writes: [
       periodWrite,
       ...(changes.length > 0
@@ -325,7 +357,8 @@ const createFrameBlockWrites = async (
  *   after a lost `ack` gives no new frames (see `readGrpcFrameUpload()`).
  * - The changes of the fields of the states, and their period. A period
  *   continues over the uploads of one stream without a gap (see "History" of
- *   `docs/architecture/remote-control-program/README.md`).
+ *   `docs/architecture/remote-control-program/README.md`). An upload with
+ *   too many changes gives only a new period with its last values.
  * - The newest value of each state as the current state, when it is not
  *   older than the stale time. An older value waited for the connection.
  *
@@ -378,7 +411,6 @@ export const publishGrpcFrames = (
         memory,
         runtime,
         new Date(now.getTime() - MAXIMUM_BUFFERED_FRAME_AGE_MILLISECONDS),
-        MAXIMUM_STORED_BLOCK_BYTES,
       );
       const upload = await readGrpcFrameUpload(message, previous, now);
       if (upload === null)
@@ -441,7 +473,7 @@ export const publishGrpcFrames = (
           gameEnvironment: content.game_environment,
           gameBuild: content.game_build,
         };
-        const recorded = recordObservations(
+        const { hasTooManyChanges, ...recorded } = await recordObservations(
           context,
           runtime,
           valueContext,
@@ -451,6 +483,11 @@ export const publishGrpcFrames = (
         );
         ({ period, changes } = recorded);
         writes.push(...recorded.writes);
+        if (hasTooManyChanges)
+          context.log.warn(
+            "The history has only the last values of an upload with too many changes",
+            logContext,
+          );
 
         for (const value of getNewestValues(observations)) {
           if (
@@ -502,10 +539,13 @@ export const publishGrpcFrames = (
                 nextSequence: upload.stream.nextSequence,
               },
               lastObservedAt: upload.observedUntil,
+              clockDifferenceMilliseconds: upload.clockDifferenceMilliseconds,
               lastReportedAt: upload.lastReportedAt,
               ...details,
               lastValues,
-              lastFrameBytes: frames.at(-1)?.bytes ?? previous.lastFrameBytes,
+              lastFrameBytes:
+                frames.at(-1)?.bytes ??
+                (upload.followsStoredFrame ? previous.lastFrameBytes : null),
               period,
             }
           : previous,

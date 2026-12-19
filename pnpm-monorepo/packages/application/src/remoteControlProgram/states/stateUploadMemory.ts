@@ -35,6 +35,11 @@ export interface RuntimeUploadState {
   } | null;
   readonly lastObservedAt: Date | null;
   /**
+   * The clock of the relay minus the clock of the machine (`sent_at`) at the
+   * last block. Null for a runtime of protocol 6 or lower.
+   */
+  readonly clockDifferenceMilliseconds: number | null;
+  /**
    * The time of the last frame on the clock of the machine, to find a resend
    * of protocol 6 or lower
    */
@@ -184,7 +189,11 @@ const findLastFrameBlock = (
 ) =>
   prisma.remoteControlProgramFrameBlock.findFirst({
     where: { ownerId, runtimeId, startedAt: { gte: observedSince } },
-    orderBy: [{ startedAt: "desc" }, { endedAt: "desc" }],
+    orderBy: [
+      { startedAt: "desc" },
+      { endedAt: "desc" },
+      { receivedAt: "desc" },
+    ],
     select: {
       streamId: true,
       firstSequence: true,
@@ -200,14 +209,12 @@ const findLastFrameBlock = (
  *
  * @param observedSince An older upload is from an earlier session of the
  * game. Its state does not apply.
- * @param maximumBlockBytes See `readGrpcFrameBlock()`
  */
 export const loadRuntimeUploadState = async (
   context: Pick<ApplicationContext, "prisma">,
   memory: StateUploadMemory,
   runtime: RuntimeOwner,
   observedSince: Date,
-  maximumBlockBytes: number,
 ): Promise<RuntimeUploadState> => {
   const known = memory.get(runtime);
   if (known?.isPositionKnown) return known.state;
@@ -218,9 +225,7 @@ export const loadRuntimeUploadState = async (
       ? known.state.lastLifeEvent
       : findLastLifeEvent(context, runtime, observedSince),
   ]);
-  const lastFrames = lastBlock
-    ? await readGrpcFrameBlock(lastBlock.block, maximumBlockBytes)
-    : [];
+  const lastFrames = lastBlock ? await readGrpcFrameBlock(lastBlock.block) : [];
 
   return {
     position:
@@ -234,6 +239,8 @@ export const loadRuntimeUploadState = async (
           }
         : null,
     lastObservedAt: lastBlock?.endedAt ?? null,
+    clockDifferenceMilliseconds:
+      known?.state.clockDifferenceMilliseconds ?? null,
     lastReportedAt: known?.state.lastReportedAt ?? null,
     trackedContract: known?.state.trackedContract ?? null,
     lastLifeEvent,

@@ -1,7 +1,6 @@
 import {
   CAPABILITY_CATALOG,
   GRPC_CONNECTOR,
-  GRPC_FRAME_HEADER_BYTES,
   grpcFrameBlockContentSchema,
   grpcFramesContentSchema,
   STATE_CAPABILITY_IDS,
@@ -43,19 +42,11 @@ export const GRPC_STALE_AFTER_MILLISECONDS = Math.min(
 export const MAXIMUM_BUFFERED_FRAME_AGE_MILLISECONDS =
   GRPC_CONNECTOR.bufferMilliseconds + 60_000;
 
-/** A difference of the clocks above this time is a wrong clock of the machine */
-const MAXIMUM_CLOCK_DIFFERENCE_MILLISECONDS = 30_000;
-
 /**
  * Up to protocol 6, a frame with a time that is this much before the last
  * frame of the runtime is not a resend: the clock of the machine changed
  */
 const MAXIMUM_RESEND_AGE_MILLISECONDS = 60_000;
-
-/** The bytes of the frames of the largest block that a runtime can upload */
-const MAXIMUM_UNPACKED_BLOCK_BYTES =
-  (GRPC_FRAME_HEADER_BYTES + GRPC_CONNECTOR.maximumFrameBytes) *
-  GRPC_CONNECTOR.maximumFramesPerBlock;
 
 export interface UploadedFrame {
   readonly bytes: Uint8Array<ArrayBuffer>;
@@ -84,46 +75,57 @@ export interface GrpcFrameUpload {
    * the runtime
    */
   readonly isContinuous: boolean;
-  /** False for a new call of `TelemetryStream` */
-  readonly isSameStream: boolean;
+  /**
+   * True when the relay has the frame before this message. False for a new
+   * call of `TelemetryStream`, and after missing frames.
+   */
+  readonly followsStoredFrame: boolean;
+  /** For the next message (see `RuntimeUploadState`) */
+  readonly clockDifferenceMilliseconds: number | null;
   /** For the next message of protocol 6 or lower (see `RuntimeUploadState`) */
   readonly lastReportedAt: Date | null;
 }
 
 type PreviousUpload = Pick<
   RuntimeUploadState,
-  "position" | "lastObservedAt" | "lastReportedAt"
+  | "position"
+  | "lastObservedAt"
+  | "clockDifferenceMilliseconds"
+  | "lastReportedAt"
 >;
 
 /**
- * The time of an observation on the clock of the relay (see "Time" of
- * `docs/architecture/remote-control-program/README.md`): not in the future,
- * not older than the maximum age of the message, and not before the last
- * observation of the runtime. Thus the times of a runtime never go back.
+ * Gives the times of the observations of a message on the clock of the relay
+ * (see "Time" of `docs/architecture/remote-control-program/README.md`): not in
+ * the future, not older than the maximum age of the message, and not before
+ * the observation before it. Thus the times of a runtime never go back. Call
+ * it in the order of the observations.
  */
-const createObservedAtReader =
-  ({
-    now,
-    maximumAgeMilliseconds,
-    clockCorrectionMilliseconds,
-    lastObservedAt,
-  }: {
-    readonly now: Date;
-    readonly maximumAgeMilliseconds: number;
-    readonly clockCorrectionMilliseconds: number;
-    readonly lastObservedAt: Date | null;
-  }) =>
-  (reportedTime: number) =>
-    new Date(
-      Math.min(
-        now.getTime(),
-        Math.max(
-          reportedTime + clockCorrectionMilliseconds,
-          now.getTime() - maximumAgeMilliseconds,
-          lastObservedAt?.getTime() ?? Number.NEGATIVE_INFINITY,
-        ),
+const createObservedAtReader = ({
+  now,
+  maximumAgeMilliseconds,
+  clockCorrectionMilliseconds,
+  lastObservedAt,
+}: {
+  readonly now: Date;
+  readonly maximumAgeMilliseconds: number;
+  readonly clockCorrectionMilliseconds: number;
+  readonly lastObservedAt: Date | null;
+}) => {
+  let lastTime = lastObservedAt?.getTime() ?? Number.NEGATIVE_INFINITY;
+
+  return (reportedTime: number) => {
+    lastTime = Math.min(
+      now.getTime(),
+      Math.max(
+        reportedTime + clockCorrectionMilliseconds,
+        now.getTime() - maximumAgeMilliseconds,
+        lastTime,
       ),
     );
+    return new Date(lastTime);
+  };
+};
 
 const isWithinStaleTime = (lastObservedAt: Date | null, nextTime: Date) =>
   lastObservedAt !== null &&
@@ -171,7 +173,8 @@ const readFrames = (
     isContinuous:
       firstFrame !== undefined &&
       isWithinStaleTime(lastObservedAt, firstFrame.observedAt),
-    isSameStream: true,
+    followsStoredFrame: true,
+    clockDifferenceMilliseconds: null,
     lastReportedAt: lastFrame
       ? new Date(lastFrame.reportedTime)
       : lastReportedAt,
@@ -187,7 +190,7 @@ const unpackBlock = async (
   try {
     frames = await readGrpcFrameBlock(
       Buffer.from(content.frames, "base64"),
-      MAXIMUM_UNPACKED_BLOCK_BYTES,
+      content.frame_count,
     );
   } catch {
     return null;
@@ -205,20 +208,24 @@ const unpackBlock = async (
 
 const readBlock = async (
   content: GrpcFrameBlockContent,
-  { position, lastObservedAt }: PreviousUpload,
+  { position, lastObservedAt, ...previous }: PreviousUpload,
   now: Date,
 ): Promise<GrpcFrameUpload | null> => {
   const blockFrames = await unpackBlock(content);
   if (blockFrames === null) return null;
 
-  const clockDifference = now.getTime() - Date.parse(content.sent_at);
+  // Contains the time of the delivery. A late delivery is a single event: the
+  // next block only follows after the `ack`. Thus the block before it gives the
+  // better difference.
+  const clockDifferenceMilliseconds =
+    now.getTime() - Date.parse(content.sent_at);
   const getObservedAt = createObservedAtReader({
     now,
     maximumAgeMilliseconds: MAXIMUM_BUFFERED_FRAME_AGE_MILLISECONDS,
-    clockCorrectionMilliseconds:
-      Math.abs(clockDifference) > MAXIMUM_CLOCK_DIFFERENCE_MILLISECONDS
-        ? clockDifference
-        : 0,
+    clockCorrectionMilliseconds: Math.min(
+      clockDifferenceMilliseconds,
+      previous.clockDifferenceMilliseconds ?? clockDifferenceMilliseconds,
+    ),
     lastObservedAt,
   });
 
@@ -231,6 +238,7 @@ const readBlock = async (
     blockFrames.length,
   );
   const startedTime = Date.parse(content.started_at);
+  const startedAt = getObservedAt(startedTime);
   const frames = blockFrames
     .slice(storedFrameCount)
     .map(({ bytes, offsetMilliseconds }): UploadedFrame => ({
@@ -242,6 +250,7 @@ const readBlock = async (
   const nextSequence = firstSequence + frames.length;
   const isResend = frames.length === 0 && nextSequence < expectedSequence;
   const isOldFrames = blockFrames.length > 0 && frames.length === 0;
+  const hasMissingFrames = content.first_sequence > expectedSequence;
 
   return {
     stream: {
@@ -255,12 +264,10 @@ const readBlock = async (
         ? null
         : getObservedAt(Date.parse(content.observed_until)),
     isContinuous:
-      content.first_sequence <= expectedSequence &&
-      isWithinStaleTime(
-        lastObservedAt,
-        frames[0]?.observedAt ?? getObservedAt(startedTime),
-      ),
-    isSameStream,
+      !hasMissingFrames &&
+      isWithinStaleTime(lastObservedAt, frames[0]?.observedAt ?? startedAt),
+    followsStoredFrame: isSameStream && !hasMissingFrames,
+    clockDifferenceMilliseconds,
     lastReportedAt: null,
   };
 };

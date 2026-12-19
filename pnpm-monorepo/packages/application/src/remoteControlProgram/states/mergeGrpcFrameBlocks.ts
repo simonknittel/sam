@@ -5,7 +5,6 @@ import { withSpan } from "../../withSpan.js";
 import {
   createGrpcFrameBlock,
   MAXIMUM_FRAMES_PER_STORED_BLOCK,
-  MAXIMUM_STORED_BLOCK_BYTES,
   readGrpcFrameBlock,
 } from "./grpcFrameBlocks.js";
 
@@ -105,10 +104,7 @@ const mergeGroup = async (
     const bytes = bytesById.get(id);
     if (!bytes) return;
     const offset = startedAt.getTime() - first.startedAt.getTime();
-    for (const frame of await readGrpcFrameBlock(
-      bytes,
-      MAXIMUM_STORED_BLOCK_BYTES,
-    ))
+    for (const frame of await readGrpcFrameBlock(bytes))
       frames.push({
         ...frame,
         offsetMilliseconds: frame.offsetMilliseconds + offset,
@@ -173,6 +169,7 @@ export const mergeGrpcFrameBlocks = (context: ApplicationContext) =>
           { runtimeId: "asc" },
           { startedAt: "asc" },
           { firstSequence: "asc" },
+          { receivedAt: "asc" },
         ],
         take: MAXIMUM_BLOCKS_PER_RUN,
         omit: { block: true, mergedAt: true },

@@ -18,11 +18,6 @@ const decompress = promisify(zstdDecompress);
  */
 export const MAXIMUM_FRAMES_PER_STORED_BLOCK = 3_000;
 
-/** The bytes of the frames of the largest block in the database */
-export const MAXIMUM_STORED_BLOCK_BYTES =
-  (GRPC_FRAME_HEADER_BYTES + GRPC_CONNECTOR.maximumFrameBytes) *
-  MAXIMUM_FRAMES_PER_STORED_BLOCK;
-
 /** The compressed block of the frames (see `grpcFrameBlock.ts` of the domain) */
 export const createGrpcFrameBlock = async (
   frames: readonly GrpcBlockFrame[],
@@ -32,12 +27,20 @@ export const createGrpcFrameBlock = async (
 /**
  * The frames of a compressed block
  *
- * @param maximumBytes The limit of the bytes after the decompression. A small
- * block of a client can contain a very large number of bytes.
+ * @param maximumFrames The limit of the frames, and thus of the bytes after
+ * the decompression. A small block of a client can contain a very large number
+ * of bytes.
  * @throws Error when the block is not valid, or above the limit
  */
 export const readGrpcFrameBlock = async (
   block: Uint8Array,
-  maximumBytes: number,
+  maximumFrames: number = MAXIMUM_FRAMES_PER_STORED_BLOCK,
 ) =>
-  unpackGrpcFrames(await decompress(block, { maxOutputLength: maximumBytes }));
+  unpackGrpcFrames(
+    await decompress(block, {
+      maxOutputLength:
+        (GRPC_FRAME_HEADER_BYTES + GRPC_CONNECTOR.maximumFrameBytes) *
+        maximumFrames,
+    }),
+    maximumFrames,
+  );

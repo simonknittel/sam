@@ -280,18 +280,24 @@ describe("the blocks of gRPC frames", () => {
         packed,
       );
       expect(
-        unpackGrpcFrames(zstdDecompressSync(Buffer.from(block, "base64"))),
+        unpackGrpcFrames(
+          zstdDecompressSync(Buffer.from(block, "base64")),
+          frames.length,
+        ),
       ).toEqual(blockFrames);
     },
   );
 
-  test("refuses a block that ends inside of a frame", () => {
+  test("refuses a block that ends inside of a frame or has too many frames", () => {
     const packed = packGrpcFrames([
       { offsetMilliseconds: 0, bytes: Uint8Array.from([1, 2, 3]) },
     ]);
 
-    expect(() => unpackGrpcFrames(packed.subarray(0, 5))).toThrow("header");
-    expect(() => unpackGrpcFrames(packed.subarray(0, 10))).toThrow("message");
+    expect(() => unpackGrpcFrames(packed.subarray(0, 5), 1)).toThrow("header");
+    expect(() => unpackGrpcFrames(packed.subarray(0, 10), 1)).toThrow(
+      "message",
+    );
+    expect(() => unpackGrpcFrames(packed, 0)).toThrow("too many");
   });
 });
 

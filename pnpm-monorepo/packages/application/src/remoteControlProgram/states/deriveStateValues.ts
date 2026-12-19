@@ -8,7 +8,7 @@ import {
   type StateValue,
   type TrackedContract,
 } from "@sam-monorepo/domain";
-import { setImmediate } from "node:timers/promises";
+import { createEventLoopPause } from "./eventLoopPause.js";
 import type { UploadedFrame } from "./grpcFrameUpload.js";
 import type { RuntimeUploadState } from "./stateUploadMemory.js";
 
@@ -23,12 +23,6 @@ export interface StateObservation {
   readonly values: readonly StateValue[];
   readonly observedAt: Date;
 }
-
-/**
- * The mapping of one frame needs approximately 0.25 ms. After this number of
- * frames, the relay handles its other connections.
- */
-const FRAMES_WITHOUT_PAUSE = 50;
 
 /**
  * The details of the tracked contract after a frame. The game sends them
@@ -118,8 +112,9 @@ export const deriveStateObservations = async (
   const notDecodedReasons: string[] = [];
   const refusedFields: RefusedStateField[] = [];
 
-  for (const [index, { bytes, observedAt }] of frames.entries()) {
-    if (index > 0 && index % FRAMES_WITHOUT_PAUSE === 0) await setImmediate();
+  const pauseIfNecessary = createEventLoopPause();
+  for (const { bytes, observedAt } of frames) {
+    await pauseIfNecessary();
 
     const result = mapGrpcFrame(mapping, bytes);
     if (!result.success) {

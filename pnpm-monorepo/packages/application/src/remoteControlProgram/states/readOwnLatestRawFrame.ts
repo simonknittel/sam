@@ -10,10 +10,7 @@ import { ForbiddenError } from "../../errors.js";
 import { withSpan } from "../../withSpan.js";
 import { RemoteControlProgramErrorMessage } from "../access/remoteControlProgramErrors.js";
 import { requireRemoteControlProgramUse } from "../access/remoteControlProgramPermissions.js";
-import {
-  MAXIMUM_STORED_BLOCK_BYTES,
-  readGrpcFrameBlock,
-} from "./grpcFrameBlocks.js";
+import { readGrpcFrameBlock } from "./grpcFrameBlocks.js";
 
 /** The newest frame of the owner with its decoded fields */
 export interface OwnLatestRawFrame {
@@ -110,7 +107,7 @@ export const readOwnLatestRawFrame = (
     if (!row) return { frame: null };
 
     const { block, endedAt, ...frameContext } = row;
-    const frames = await readGrpcFrameBlock(block, MAXIMUM_STORED_BLOCK_BYTES);
+    const frames = await readGrpcFrameBlock(block);
     const lastFrame = frames.at(-1);
     if (!lastFrame) throw new Error("A block has no frame");
 
