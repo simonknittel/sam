@@ -1,8 +1,7 @@
 "use client";
 
 import {
-  DASHBOARD_WIDGETS,
-  parseDashboardWidget,
+  isDashboardWidgetAllowed,
   type DashboardPage,
   type StoredDashboardWidget,
 } from "@sam-monorepo/domain";
@@ -18,19 +17,6 @@ const KEY_OFFSETS: Readonly<Record<string, readonly [x: number, y: number]>> = {
   ArrowRight: [1, 0],
   ArrowUp: [0, -1],
   ArrowDown: [0, 1],
-};
-
-const hasAllowedSize = (widget: StoredDashboardWidget) => {
-  const parsedWidget = parseDashboardWidget(widget);
-  if (!parsedWidget) return false;
-
-  const { minimum, maximum } = DASHBOARD_WIDGETS[parsedWidget.type].sizes;
-  return (
-    widget.width >= minimum.width &&
-    widget.width <= maximum.width &&
-    widget.height >= minimum.height &&
-    widget.height <= maximum.height
-  );
 };
 
 interface Props {
@@ -71,7 +57,7 @@ export const EditorWidget = ({
       ? { ...widget, width: widget.width + x, height: widget.height + y }
       : { ...widget, x: widget.x + x, y: widget.y + y };
 
-    if (event.shiftKey && !hasAllowedSize(changedWidget)) return;
+    if (event.shiftKey && !isDashboardWidgetAllowed(changedWidget)) return;
     if (isPlaceFree(page, changedWidget, widget.id)) onChange(changedWidget);
   };
 
@@ -91,9 +77,11 @@ export const EditorWidget = ({
         onKeyDown={handleKeyDown}
         className={clsx(
           "absolute inset-0 cursor-grab outline-offset-1 focus-visible:outline-2 focus-visible:outline-(--hud-ink) active:cursor-grabbing",
-          isSelected
-            ? "bg-(--hud-accent)/10 outline-2 outline-(--hud-ink)"
-            : "hover:bg-(--hud-accent)/10 hover:outline hover:outline-(--hud-accent)",
+          {
+            "bg-(--hud-accent)/10 outline-2 outline-(--hud-ink)": isSelected,
+            "hover:bg-(--hud-accent)/10 hover:outline hover:outline-(--hud-accent)":
+              !isSelected,
+          },
         )}
       />
     </HudTile>

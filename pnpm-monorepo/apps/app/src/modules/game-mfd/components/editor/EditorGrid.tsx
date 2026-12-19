@@ -13,6 +13,7 @@ import {
   getCompactor,
   GridLayout,
   useContainerWidth,
+  type EventCallback,
   type LayoutItem,
 } from "react-grid-layout";
 import "react-grid-layout/css/styles.css";
@@ -66,10 +67,17 @@ export const EditorGrid = ({
   const { columns, rows, widgets } = page;
   const { width, containerRef, mounted } = useContainerWidth();
 
-  const handleChangeEnd = (_layout: unknown, _old: unknown, item: unknown) => {
-    const { i, x, y, w, h } = item as LayoutItem;
-    const widget = widgets.find(({ id }) => id === i);
-    if (widget) onChange({ ...widget, x, y, width: w, height: h });
+  const handleChangeEnd: EventCallback = (_layout, _oldItem, item) => {
+    const widget = widgets.find(({ id }) => id === item?.i);
+    if (!item || !widget) return;
+
+    onChange({
+      ...widget,
+      x: item.x,
+      y: item.y,
+      width: item.w,
+      height: item.h,
+    });
   };
 
   return (

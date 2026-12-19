@@ -1,14 +1,13 @@
 import {
   DASHBOARD_PAGE_LIMITS,
   DASHBOARD_WIDGETS,
-  DashboardWidgetSettings,
   DashboardWidgetType,
-  GaugeDisplay,
-  GaugeFieldId,
+  isDashboardWidgetOverlapping,
+  isInsideDashboardPage,
   type DashboardDocument,
   type DashboardPage,
   type DashboardSituation,
-  type DashboardWidget,
+  type DashboardWidgetPlace,
   type DashboardWidgetSize,
   type StoredDashboardWidget,
 } from "@sam-monorepo/domain";
@@ -18,32 +17,17 @@ import {
  * rules of a save (see `dashboardDocumentInputSchema`).
  */
 
-export interface DashboardWidgetPlace extends DashboardWidgetSize {
-  readonly x: number;
-  readonly y: number;
-}
-
-const isOverlapping = (
-  first: DashboardWidgetPlace,
-  second: DashboardWidgetPlace,
-) =>
-  first.x < second.x + second.width &&
-  second.x < first.x + first.width &&
-  first.y < second.y + second.height &&
-  second.y < first.y + first.height;
-
 /** `ignoredWidgetId`: the widget that gets the place */
 export const isPlaceFree = (
   page: DashboardPage,
   place: DashboardWidgetPlace,
   ignoredWidgetId?: string,
 ) =>
-  place.x >= 0 &&
-  place.y >= 0 &&
-  place.x + place.width <= page.columns &&
-  place.y + place.height <= page.rows &&
+  isInsideDashboardPage(page, place) &&
   page.widgets.every(
-    (widget) => widget.id === ignoredWidgetId || !isOverlapping(widget, place),
+    (widget) =>
+      widget.id === ignoredWidgetId ||
+      !isDashboardWidgetOverlapping(widget, place),
   );
 
 const findPlaceOfSize = (
@@ -70,40 +54,6 @@ export const findFreePlace = (
 ) =>
   findPlaceOfSize(page, size) ??
   findPlaceOfSize(page, DASHBOARD_WIDGETS[type].sizes.minimum);
-
-/** A new widget with the settings that the user can change afterwards */
-export const createWidget = (
-  type: DashboardWidgetType,
-  place: DashboardWidgetPlace,
-  pageIds: readonly string[],
-): DashboardWidget => {
-  const base = { id: crypto.randomUUID(), ...place, label: null };
-
-  switch (type) {
-    case DashboardWidgetType.Gauge:
-      return {
-        ...base,
-        type,
-        field_id: GaugeFieldId.Speed,
-        display: GaugeDisplay.Number,
-      };
-    case DashboardWidgetType.Action:
-      return {
-        ...base,
-        type,
-        action_name: "v_lights",
-        hold_milliseconds: null,
-      };
-    case DashboardWidgetType.PageSwitcher:
-      return { ...base, type, page_ids: [...pageIds] };
-    default:
-      return (
-        DASHBOARD_WIDGETS[type].settings === DashboardWidgetSettings.Control
-          ? { ...base, type, is_display_only: false }
-          : { ...base, type }
-      ) as DashboardWidget;
-  }
-};
 
 const changePage = (
   document: DashboardDocument,

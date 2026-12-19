@@ -7,10 +7,14 @@ import { HiddenFields } from "@/modules/common/components/form/HiddenFields";
 import { RadioGroup } from "@/modules/common/components/form/RadioGroup";
 import type { GameMfdDashboardDetails } from "@sam-monorepo/application";
 import {
+  createDefaultWidget,
   MAXIMUM_DASHBOARD_PAGE_WIDGETS,
   MAXIMUM_DASHBOARD_PAGES,
   type DashboardDocument,
+  type DashboardWidgetPlace,
+  type DashboardWidgetSize,
   type DashboardWidgetType,
+  type StoredDashboardWidget,
 } from "@sam-monorepo/domain";
 import clsx from "clsx";
 import { useRouter } from "next/navigation";
@@ -22,17 +26,12 @@ import { updateGameMfdDashboard } from "../../actions/updateGameMfdDashboard";
 import { SampleDashboardProvider } from "../../runtime/SampleDashboardProvider";
 import { getGameMfdDashboardPath } from "../../utils/gameMfdPaths";
 import { ConfirmDialog } from "./ConfirmDialog";
-import {
-  getDraftProblem,
-  type ChangeDraft,
-  type DashboardDraft,
-} from "./dashboardDraft";
+import { getDraftProblem, type DashboardDraft } from "./dashboardDraft";
 import { DashboardSettingsPanel } from "./DashboardSettingsPanel";
 import {
   addPage,
   addWidget,
   changeWidget,
-  createWidget,
   findFreePlace,
   removePage,
   removeWidget,
@@ -108,8 +107,6 @@ export const DashboardEditor = ({ dashboard }: DashboardEditorProps) => {
   // The schema needs at least one page
   if (!page) return null;
 
-  const changeDraft: ChangeDraft = (change) => setDraft(change);
-
   const changeDocument = (
     change: (document: DashboardDocument) => DashboardDocument,
   ) =>
@@ -120,38 +117,42 @@ export const DashboardEditor = ({ dashboard }: DashboardEditorProps) => {
     setSelectedWidgetId(null);
   };
 
-  const handleAddWidget = (type: DashboardWidgetType) => {
-    const place = findFreePlace(page, type);
+  /** `size`: the wanted size, else the default size of the type */
+  const addNewWidget = (
+    type: DashboardWidgetType,
+    createWidget: (
+      position: DashboardWidgetPlace & { readonly id: string },
+    ) => StoredDashboardWidget,
+    size?: DashboardWidgetSize,
+  ) => {
+    const place = findFreePlace(page, type, size);
     if (!place || page.widgets.length >= MAXIMUM_DASHBOARD_PAGE_WIDGETS) {
       toast.error(NO_SPACE_TEXT);
       return;
     }
 
-    const widget = createWidget(
-      type,
-      place,
-      pages.map(({ id }) => id),
-    );
+    const widget = createWidget({ ...place, id: crypto.randomUUID() });
     changeDocument((document) => addWidget(document, page.id, widget));
     setSelectedWidgetId(widget.id);
   };
 
+  const handleAddWidget = (type: DashboardWidgetType) =>
+    addNewWidget(type, (position) =>
+      createDefaultWidget(
+        type,
+        position,
+        pages.map(({ id }) => id),
+      ),
+    );
+
   const handleDuplicateWidget = () => {
     if (!selectedWidget) return;
 
-    const place = findFreePlace(
-      page,
+    addNewWidget(
       selectedWidget.type as DashboardWidgetType,
+      (position) => ({ ...selectedWidget, ...position }),
       selectedWidget,
     );
-    if (!place || page.widgets.length >= MAXIMUM_DASHBOARD_PAGE_WIDGETS) {
-      toast.error(NO_SPACE_TEXT);
-      return;
-    }
-
-    const widget = { ...selectedWidget, ...place, id: crypto.randomUUID() };
-    changeDocument((document) => addWidget(document, page.id, widget));
-    setSelectedWidgetId(widget.id);
   };
 
   const handleRemoveWidget = (widgetId: string) => {
@@ -333,7 +334,7 @@ export const DashboardEditor = ({ dashboard }: DashboardEditorProps) => {
                 />
               )}
               {panel === EditorPanel.Dashboard && (
-                <DashboardSettingsPanel draft={draft} onChange={changeDraft} />
+                <DashboardSettingsPanel draft={draft} onChange={setDraft} />
               )}
             </>
           )}

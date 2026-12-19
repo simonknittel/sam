@@ -19,6 +19,8 @@ import {
   DashboardWidgetSettings,
   DashboardWidgetType,
   listDashboardWidgetTypes,
+  type DashboardWidgetSize,
+  type DashboardWidgetTypeWithSettings,
 } from "./widgetCatalog.js";
 
 /**
@@ -164,7 +166,7 @@ const pageSwitcherWidgetSchema = z.strictObject({
   page_ids: z.array(elementIdSchema).min(1).max(MAXIMUM_DASHBOARD_PAGES),
 });
 
-const dashboardWidgetSchema = z.discriminatedUnion(
+export const dashboardWidgetSchema = z.discriminatedUnion(
   "type",
   [
     controlWidgetSchema,
@@ -178,6 +180,22 @@ const dashboardWidgetSchema = z.discriminatedUnion(
 
 /** A widget that this release of SAM knows */
 export type DashboardWidget = z.infer<typeof dashboardWidgetSchema>;
+
+/** The widgets with one kind of settings */
+export type DashboardWidgetWithSettings<
+  Settings extends DashboardWidgetSettings,
+> = Extract<
+  DashboardWidget,
+  { readonly type: DashboardWidgetTypeWithSettings<Settings> }
+>;
+
+export const hasDashboardWidgetSettings = <
+  Settings extends DashboardWidgetSettings,
+>(
+  widget: DashboardWidget,
+  settings: Settings,
+): widget is DashboardWidgetWithSettings<Settings> =>
+  DASHBOARD_WIDGETS[widget.type].settings === settings;
 
 const MAXIMUM_WIDGET_TYPE_LENGTH = 64;
 
@@ -302,14 +320,20 @@ const listRepeatedItems = <Item>(
   });
 };
 
-const isInsidePage = (
-  { columns, rows }: DashboardPage,
-  { x, y, width, height }: StoredDashboardWidget,
-) => x + width <= columns && y + height <= rows;
+/** The cells of a widget: `x` and `y` are its upper left corner, from 0 */
+export interface DashboardWidgetPlace extends DashboardWidgetSize {
+  readonly x: number;
+  readonly y: number;
+}
 
-const isOverlapping = (
-  first: StoredDashboardWidget,
-  second: StoredDashboardWidget,
+export const isInsideDashboardPage = (
+  { columns, rows }: DashboardPage,
+  { x, y, width, height }: DashboardWidgetPlace,
+) => x >= 0 && y >= 0 && x + width <= columns && y + height <= rows;
+
+export const isDashboardWidgetOverlapping = (
+  first: DashboardWidgetPlace,
+  second: DashboardWidgetPlace,
 ) =>
   first.x < second.x + second.width &&
   second.x < first.x + first.width &&
@@ -327,12 +351,12 @@ const getPositionProblem = (
   widgetIndex: number,
 ): string | null => {
   const widget = page.widgets[widgetIndex]!;
-  if (!isInsidePage(page, widget))
+  if (!isInsideDashboardPage(page, widget))
     return `The ${describeDashboardWidget(widget, page)} ends at column ${widget.x + widget.width} and row ${widget.y + widget.height}, but the page has ${page.columns} columns and ${page.rows} rows`;
 
   const overlappedWidget = page.widgets
     .slice(0, widgetIndex)
-    .find((other) => isOverlapping(widget, other));
+    .find((other) => isDashboardWidgetOverlapping(widget, other));
 
   return overlappedWidget
     ? `The ${describeDashboardWidget(widget, page)} overlaps the ${overlappedWidget.type} widget ${overlappedWidget.id}`

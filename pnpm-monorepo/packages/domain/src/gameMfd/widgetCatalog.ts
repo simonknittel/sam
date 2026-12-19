@@ -329,14 +329,24 @@ export const DASHBOARD_WIDGETS = {
   Record<DashboardWidgetType, DashboardWidgetDefinition>
 >;
 
-type DashboardWidgetTypeWithSettings<Settings extends DashboardWidgetSettings> =
-  {
-    [
-      Type in DashboardWidgetType
-    ]: (typeof DASHBOARD_WIDGETS)[Type]["settings"] extends Settings
-      ? Type
-      : never;
-  }[DashboardWidgetType];
+export type DashboardWidgetTypeWithSettings<
+  Settings extends DashboardWidgetSettings,
+> = {
+  [
+    Type in DashboardWidgetType
+  ]: (typeof DASHBOARD_WIDGETS)[Type]["settings"] extends Settings
+    ? Type
+    : never;
+}[DashboardWidgetType];
+
+/** The types that show the state (see `capabilityIds` of the catalog) */
+export type DashboardWidgetTypeWithCapability<Id extends StateCapabilityId> = {
+  [
+    Type in DashboardWidgetType
+  ]: Id extends (typeof DASHBOARD_WIDGETS)[Type]["capabilityIds"][number]
+    ? Type
+    : never;
+}[DashboardWidgetType];
 
 export const listDashboardWidgetTypes = <
   Settings extends DashboardWidgetSettings,

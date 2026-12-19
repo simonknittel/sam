@@ -1,5 +1,6 @@
 import {
   createDashboardTemplateDocument,
+  createDefaultWidget,
   dashboardDocumentInputSchema,
   DashboardSituation,
   DashboardTemplateId,
@@ -13,7 +14,6 @@ import {
   addWidget,
   changePageSettings,
   changeWidget,
-  createWidget,
   findFreePlace,
   getMinimumGrid,
   movePage,
@@ -45,7 +45,13 @@ describe("the changes of the editor", () => {
       const place = findFreePlace(page, type);
 
       expectValid(
-        addWidget(document, page.id, createWidget(type, place!, [page.id])),
+        addWidget(
+          document,
+          page.id,
+          createDefaultWidget(type, { id: crypto.randomUUID(), ...place! }, [
+            page.id,
+          ]),
+        ),
       );
     }
   });
@@ -86,11 +92,17 @@ describe("the changes of the editor", () => {
     const { document, pageId } = addPage(createPilotDocument(), "NEW");
     expectValid(document);
 
-    const place = { x: 0, y: 0, width: 1, height: 1 };
+    const position = {
+      id: crypto.randomUUID(),
+      x: 0,
+      y: 0,
+      width: 1,
+      height: 1,
+    };
     const withSwitcher = addWidget(
       document,
       pageId,
-      createWidget(DashboardWidgetType.PageSwitcher, place, [
+      createDefaultWidget(DashboardWidgetType.PageSwitcher, position, [
         document.pages[0].id,
       ]),
     );

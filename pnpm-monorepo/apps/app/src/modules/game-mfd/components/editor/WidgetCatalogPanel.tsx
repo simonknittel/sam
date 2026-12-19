@@ -2,10 +2,10 @@ import {
   DASHBOARD_WIDGETS,
   DashboardWidgetGroup,
   DashboardWidgetType,
+  createDefaultWidget,
   type DashboardAccentColor,
 } from "@sam-monorepo/domain";
 import { useId } from "react";
-import { createWidget } from "./documentChanges";
 import { WIDGET_DESCRIPTIONS, WIDGET_GROUP_LABELS } from "./editorTexts";
 import { WidgetPreview } from "./WidgetPreview";
 
@@ -15,6 +15,9 @@ const GROUPS = Object.values(DashboardWidgetGroup).map((group) => ({
     (type) => DASHBOARD_WIDGETS[type].group === group,
   ),
 }));
+
+/** No document contains the widget of a preview */
+const PREVIEW_WIDGET_ID = "00000000-0000-4000-8000-000000000000";
 
 interface Props {
   readonly accentColor: DashboardAccentColor;
@@ -59,14 +62,16 @@ const CatalogEntry = ({
 }: CatalogEntryProps) => {
   const { name, sizes } = DASHBOARD_WIDGETS[type];
   const descriptionId = useId();
+  const previewWidget = createDefaultWidget(
+    type,
+    { id: PREVIEW_WIDGET_ID, x: 0, y: 0, ...sizes.default },
+    pageIds,
+  );
 
   return (
     <div className="relative flex size-full flex-col gap-2 rounded-secondary bg-neutral-900 p-2 transition-colors hover:bg-neutral-800 active:bg-neutral-700">
       <div className="h-24 w-full rounded-secondary bg-black p-2">
-        <WidgetPreview
-          widget={createWidget(type, { x: 0, y: 0, ...sizes.default }, pageIds)}
-          accentColor={accentColor}
-        />
+        <WidgetPreview widget={previewWidget} accentColor={accentColor} />
       </div>
 
       <p className="font-mono text-sm uppercase">{name}</p>

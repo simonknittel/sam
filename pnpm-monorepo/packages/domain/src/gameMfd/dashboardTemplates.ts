@@ -1,4 +1,5 @@
 import type { GameActionName } from "../remoteControlProgram/gameActions.js";
+import { createDefaultWidget } from "./createDefaultWidget.js";
 import {
   DASHBOARD_DOCUMENT_VERSION,
   type DashboardDocument,
@@ -7,11 +8,7 @@ import {
 } from "./dashboardDocument.js";
 import { DashboardSituation } from "./dashboardSituations.js";
 import { GaugeDisplay, GaugeFieldId } from "./gaugeFields.js";
-import {
-  DASHBOARD_WIDGETS,
-  DashboardWidgetSettings,
-  DashboardWidgetType,
-} from "./widgetCatalog.js";
+import { DashboardWidgetType } from "./widgetCatalog.js";
 
 /**
  * The start of a new dashboard. A template is only a document: a change of it
@@ -47,27 +44,19 @@ export interface DashboardTemplate {
   readonly pages: readonly TemplatePage[];
 }
 
-const toBase = (
-  createId: () => string,
-  [x, y, width, height]: Position,
-  label: string | null = null,
-) => ({ id: createId(), x, y, width, height, label });
-
-type StateWidgetType = {
-  [
-    Type in DashboardWidgetType
-  ]: (typeof DASHBOARD_WIDGETS)[Type]["settings"] extends
-    DashboardWidgetSettings.None | DashboardWidgetSettings.Control
-    ? Type
-    : never;
-}[DashboardWidgetType];
+const toBase = (createId: () => string, [x, y, width, height]: Position) => ({
+  id: createId(),
+  x,
+  y,
+  width,
+  height,
+  label: null,
+});
 
 const widget =
-  (type: StateWidgetType, position: Position): TemplateWidget =>
-  (createId) =>
-    (DASHBOARD_WIDGETS[type].settings === DashboardWidgetSettings.Control
-      ? { ...toBase(createId, position), type, is_display_only: false }
-      : { ...toBase(createId, position), type }) as DashboardWidget;
+  (type: DashboardWidgetType, position: Position): TemplateWidget =>
+  (createId, pageIds) =>
+    createDefaultWidget(type, toBase(createId, position), pageIds);
 
 const gauge =
   (
@@ -103,13 +92,8 @@ const actionRow = (
 ) => actionNames.map((name, index) => action(name, [x + index, y, 1, 1]));
 
 /** Tabs for all pages of the template */
-const tabs =
-  (position: Position): TemplateWidget =>
-  (createId, pageIds) => ({
-    ...toBase(createId, position),
-    type: DashboardWidgetType.PageSwitcher,
-    page_ids: [...pageIds],
-  });
+const tabs = (position: Position) =>
+  widget(DashboardWidgetType.PageSwitcher, position);
 
 const FLIGHT_PAGE: TemplatePage = {
   name: "FLIGHT",
