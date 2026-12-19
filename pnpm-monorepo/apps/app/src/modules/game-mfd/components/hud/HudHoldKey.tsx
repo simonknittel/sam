@@ -81,7 +81,7 @@ export const HudHoldKey = ({
           "items-start": isWide,
         })}
       >
-        <HudKeyLabel className={isWide ? "text-base" : "text-xs"}>
+        <HudKeyLabel className={isWide ? "text-base" : "text-[length:calc(var(--hud-cell)*0.115)]"}>
           {label}
         </HudKeyLabel>
         {isWide && (

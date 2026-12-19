@@ -7,6 +7,9 @@ import { GameControlId } from "../../controls/gameControls";
 import type { StateWidgetProps } from "../widgetDefinition";
 import { formatWeaponName } from "./formatWeaponName";
 
+/** In cells */
+const CONTROL_ROW_HEIGHT = 0.82;
+
 const CONTROL_IDS = [
   GameControlId.FreeGimbals,
   GameControlId.StaggeredFire,
@@ -66,13 +69,16 @@ export const WeaponsWidget = ({
 
       <div
         className="flex shrink-0"
-        style={{ height: `calc(var(--hud-cell) * 0.82 * ${controlRows})` }}
+        style={{
+          height: `calc(var(--hud-cell) * ${CONTROL_ROW_HEIGHT * controlRows})`,
+        }}
       >
         <ControlPanel
           controlIds={CONTROL_IDS}
           isDisplayOnly={widget.is_display_only}
           columns={widget.width}
           rows={controlRows}
+          height={CONTROL_ROW_HEIGHT * controlRows}
         />
       </div>
     </div>

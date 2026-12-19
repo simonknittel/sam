@@ -19,6 +19,9 @@ import { HudIconName } from "../utils/hudIcons";
 import type { VitalsData } from "./defineVitalsWidget";
 import type { StateWidgetProps } from "./widgetDefinition";
 
+/** A smaller widget has no space for the body next to the values */
+const MINIMUM_WIDTH_WITH_BODY = 4;
+
 /** A smaller widget has no space for the line next to the numbers */
 const MINIMUM_WIDTH_WITH_PULSE_LINE = 5;
 
@@ -27,22 +30,22 @@ export const VitalsWidget = ({
   data: { vitals, status },
 }: StateWidgetProps<DashboardWidgetType.Vitals, VitalsData>) => {
   const lifeState = getLifeState(status.last_life_event);
+  const hasBody = widget.width >= MINIMUM_WIDTH_WITH_BODY;
 
   return (
     <div className="flex min-h-0 flex-1 gap-6">
-      <div className="relative flex w-[36%] shrink-0">
-        <BodyFigure />
-        {lifeState !== LifeState.Alive && (
-          <HudLamp
-            level={HudLampLevel.Warning}
+      {hasBody && (
+        <div className="relative flex w-[36%] shrink-0">
+          <BodyFigure />
+          <LifeStateLamp
+            lifeState={lifeState}
             className="absolute inset-x-0 bottom-0 py-1 text-base"
-          >
-            {lifeState === LifeState.Dead ? "DEAD" : "DOWNED"}
-          </HudLamp>
-        )}
-      </div>
+          />
+        </div>
+      )}
 
       <div className="flex min-w-0 flex-1 flex-col justify-between">
+        {!hasBody && <LifeStateLamp lifeState={lifeState} className="text-sm" />}
         <GaugeBarRow fieldId={GaugeFieldId.Health} />
         <GaugeBarRow fieldId={GaugeFieldId.Oxygen} />
         <GaugeBarRow fieldId={GaugeFieldId.Hunger} />
@@ -64,6 +67,19 @@ export const VitalsWidget = ({
     </div>
   );
 };
+
+interface LifeStateLampProps {
+  readonly lifeState: LifeState;
+  readonly className: string;
+}
+
+/** Only a warning: a living player has no lamp */
+const LifeStateLamp = ({ lifeState, className }: LifeStateLampProps) =>
+  lifeState === LifeState.Alive ? null : (
+    <HudLamp level={HudLampLevel.Warning} className={className}>
+      {lifeState === LifeState.Dead ? "DEAD" : "DOWNED"}
+    </HudLamp>
+  );
 
 const FIGURE_HEIGHT = 250;
 const SCAN_LINES = Array.from({ length: 22 }, (_, index) => 6 + index * 11.4);

@@ -21,6 +21,9 @@ const OTHER_CONTROL_IDS = [GameControlId.Vtol, GameControlId.Transformation];
 
 const MINIMUM_WIDTH_SIDE_BY_SIDE = 4;
 
+/** The other controls below the landing gear get this part of the height */
+const OTHER_CONTROLS_HEIGHT = 0.38;
+
 interface Props {
   readonly widget: WidgetOfType<DashboardWidgetType.Configuration>;
 }
@@ -68,6 +71,7 @@ export const ConfigurationWidget = ({ widget }: Props) => {
           isDisplayOnly={widget.is_display_only}
           columns={otherControlIds.length}
           rows={1}
+          height={widget.height * (isSideBySide ? 1 : OTHER_CONTROLS_HEIGHT)}
         />
       )}
     </div>

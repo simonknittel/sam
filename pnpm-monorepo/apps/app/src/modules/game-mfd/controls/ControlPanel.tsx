@@ -4,6 +4,12 @@ import { ControlKey } from "./ControlKey";
 import { GAME_CONTROLS, type GameControlId } from "./gameControls";
 import { usePlayerStatus } from "./useGameControl";
 
+/** The title of a tile and its padding, in cells */
+export const TITLE_HEIGHT = 0.45;
+
+const MINIMUM_HEIGHT_WITH_POSITION_TEXT = 1.1;
+const MINIMUM_HEIGHT_WITH_READOUT_ICON = 0.9;
+
 interface Props {
   /** In the order of their importance: without space, the last ones are away */
   readonly controlIds: readonly GameControlId[];
@@ -11,7 +17,9 @@ interface Props {
   /** How many keys fit into one row */
   readonly columns: number;
   readonly rows: number;
-  /** A second line with the position, for example "ON" */
+  /** The space for all rows, in cells. Low keys show less. */
+  readonly height: number;
+  /** A second line with the position, for example "ON", when it fits */
   readonly hasPositionTexts?: boolean;
   /** The icon next to the label, for keys that are wider than high */
   readonly hasIconsBeside?: boolean;
@@ -26,10 +34,14 @@ export const ControlPanel = ({
   isDisplayOnly,
   columns,
   rows,
+  height,
   hasPositionTexts = false,
   hasIconsBeside = false,
 }: Props) => {
   const status = usePlayerStatus();
+  const keyHeight = height / rows;
+  const showsPositionTexts =
+    hasPositionTexts && keyHeight >= MINIMUM_HEIGHT_WITH_POSITION_TEXT;
 
   const shownControlIds = controlIds
     .filter(
@@ -51,8 +63,9 @@ export const ControlPanel = ({
           <ControlKey
             controlId={controlId}
             isDisplayOnly={isDisplayOnly}
-            iconClassName={hasPositionTexts ? "size-9" : "size-7"}
-            hasPositionText={hasPositionTexts}
+            iconClassName={showsPositionTexts ? "size-9" : "size-7"}
+            hasPositionText={showsPositionTexts}
+            hasReadoutIcon={keyHeight >= MINIMUM_HEIGHT_WITH_READOUT_ICON}
             hasIconBeside={hasIconsBeside}
           />
         </div>

@@ -15,6 +15,8 @@ interface Props {
   readonly label?: string | null;
   readonly iconClassName?: string;
   readonly hasPositionText?: boolean;
+  /** False for a low key with "display only": the texts need the space */
+  readonly hasReadoutIcon?: boolean;
   readonly hasIconBeside?: boolean;
   /** Replaces the icon and the label, for example with a drawing */
   readonly children?: ReactNode;
@@ -27,6 +29,7 @@ export const ControlKey = ({
   label,
   iconClassName,
   hasPositionText = false,
+  hasReadoutIcon = true,
   hasIconBeside = false,
   children,
 }: Props) => {
@@ -38,7 +41,7 @@ export const ControlKey = ({
     return (
       <HudReadout
         label={shownLabel}
-        icon={control.icon}
+        icon={hasReadoutIcon ? control.icon : undefined}
         stateText={positionText ?? NO_VALUE_TEXT}
       />
     );

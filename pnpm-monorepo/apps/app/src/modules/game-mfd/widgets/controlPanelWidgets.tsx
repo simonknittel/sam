@@ -1,7 +1,7 @@
 "use client";
 
 import type { DashboardWidgetType } from "@sam-monorepo/domain";
-import { ControlPanel } from "../controls/ControlPanel";
+import { ControlPanel, TITLE_HEIGHT } from "../controls/ControlPanel";
 import { GameControlId } from "../controls/gameControls";
 import type { VehicleData } from "./defineVehicleWidget";
 import type { StateWidgetProps, WidgetOfType } from "./widgetDefinition";
@@ -30,6 +30,7 @@ export const FlightAssistsWidget = ({
     isDisplayOnly={widget.is_display_only}
     columns={widget.width}
     rows={widget.height}
+    height={widget.height - TITLE_HEIGHT}
   />
 );
 
@@ -54,7 +55,8 @@ export const DoorsAndLightsWidget = ({
         widget.height,
         Math.ceil(DOOR_AND_LIGHT_CONTROL_IDS.length / columns),
       )}
-      hasPositionTexts={widget.height > 1}
+      height={widget.height - TITLE_HEIGHT}
+      hasPositionTexts
     />
   );
 };
@@ -91,6 +93,7 @@ export const ModesWidget = ({ widget }: ModesWidgetProps) => {
       isDisplayOnly={widget.is_display_only}
       columns={hasOnlyMasterModes ? 2 : widget.width}
       rows={hasOnlyMasterModes ? 1 : widget.height}
+      height={widget.height}
       hasIconsBeside={hasOnlyMasterModes}
     />
   );

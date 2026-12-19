@@ -19,7 +19,6 @@ const ARC_DEGREES = 130;
 const MAXIMUM_G = 10;
 
 const RESET_ACTION = "v_ifcs_reset_gmeter_max";
-const MINIMUM_WIDTH_WITH_RESET = 2;
 
 /** The G-force as an arc with a mark for the peak */
 export const GMeterWidget = ({
@@ -81,7 +80,7 @@ export const GMeterWidget = ({
         </text>
       </svg>
 
-      {!widget.is_display_only && widget.width >= MINIMUM_WIDTH_WITH_RESET && (
+      {!widget.is_display_only && (
         <div className="absolute right-1.5 bottom-1.5 flex h-9 w-10">
           <HudKey
             label="Reset the peak"
