@@ -9,15 +9,13 @@ import * as z from "zod";
  * `foip_pushtotalk` and `foip_pushtotalk_proximity`.
  *
  * The capability `game_actions` offers all of them (decision of the owner of
- * 2026-12-18), also `v_self_destruct` and `v_eject`. The desktop companion
- * compiles this list in (`catalog.json` of the shared definitions) and
- * applies no other action.
+ * 2026-12-18), also `v_self_destruct` and `v_eject`.
  *
  * The list is data of SAM, not a part of the capability: a new action needs
  * no new version of `game_actions` (decision 71 of the concept). A name or a
  * category is immutable data: the action log stores it. A game build that
- * adds an action needs a new entry here and a new release of the desktop
- * companion.
+ * adds an action needs a new entry here, but no new release of the desktop
+ * companion: it passes each name to the game.
  */
 
 /** The categories of the game, in the order of the game */
