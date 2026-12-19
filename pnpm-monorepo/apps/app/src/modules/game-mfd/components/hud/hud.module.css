@@ -1,0 +1,435 @@
+/*
+ * The look of the HUD. All lengths come from the size of one cell of the grid,
+ * thus a dashboard looks the same on each screen.
+ */
+
+/* Registered, so that the size resolves on the panel and not in each child */
+@property --hud-cell {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+@property --hud-pending-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+/* `HudPanel` sets `--hud-hue`, `--hud-chroma`, `--hud-lightness`, `--hud-columns`, `--hud-rows` and `--hud-margin` */
+.stage {
+  container-type: size;
+  background: radial-gradient(
+      90% 75% at 50% 42%,
+      oklch(0.225 calc(var(--hud-chroma) * 0.3) var(--hud-hue)),
+      transparent 75%
+    )
+    var(--hud-background);
+
+  --hud-background: oklch(0.15 calc(var(--hud-chroma) * 0.16) var(--hud-hue));
+}
+
+.panel {
+  --hud-cell: min(100cqw / var(--hud-columns), 100cqh / var(--hud-rows));
+  --hud-gap: calc(var(--hud-cell) * var(--hud-margin));
+
+  --hud-accent: oklch(var(--hud-lightness) var(--hud-chroma) var(--hud-hue));
+  --hud-dim: oklch(0.7 calc(var(--hud-chroma) * 0.55) var(--hud-hue));
+  --hud-line: oklch(0.5 calc(var(--hud-chroma) * 0.6) var(--hud-hue));
+  --hud-faint: oklch(0.36 calc(var(--hud-chroma) * 0.45) var(--hud-hue));
+  --hud-track: oklch(0.29 calc(var(--hud-chroma) * 0.35) var(--hud-hue));
+  --hud-lit: oklch(0.41 calc(var(--hud-chroma) * 0.72) var(--hud-hue));
+  --hud-key: oklch(0.255 calc(var(--hud-chroma) * 0.33) var(--hud-hue));
+  --hud-surface: oklch(0.205 calc(var(--hud-chroma) * 0.22) var(--hud-hue));
+  --hud-ink: oklch(0.965 0.012 var(--hud-hue));
+  /* The same for each accent color, so that a warning is always clear */
+  --hud-caution: oklch(0.86 0.17 92);
+  --hud-warning: oklch(0.66 0.235 25);
+  --hud-on-caution: #0c0d0f;
+
+  /*
+   * The Tailwind utilities inside of the panel scale with the cell. A cell of
+   * 100 pixels has the usual sizes.
+   */
+  --spacing: calc(var(--hud-cell) / 25);
+  --text-xs: calc(var(--hud-cell) * 0.135);
+  --text-sm: calc(var(--hud-cell) * 0.15);
+  --text-base: calc(var(--hud-cell) * 0.17);
+  --text-lg: calc(var(--hud-cell) * 0.2);
+  --text-xl: calc(var(--hud-cell) * 0.24);
+  --text-2xl: calc(var(--hud-cell) * 0.3);
+  --text-3xl: calc(var(--hud-cell) * 0.36);
+  --text-4xl: calc(var(--hud-cell) * 0.42);
+  --text-5xl: calc(var(--hud-cell) * 0.5);
+  --text-6xl: calc(var(--hud-cell) * 0.62);
+
+  --hud-stroke: max(1.5px, calc(var(--hud-cell) * 0.018));
+
+  display: grid;
+  grid-template-columns: repeat(var(--hud-columns), var(--hud-cell));
+  grid-template-rows: repeat(var(--hud-rows), var(--hud-cell));
+  background-image: radial-gradient(
+    circle,
+    var(--hud-faint) 1px,
+    transparent 1.4px
+  );
+  background-size: var(--hud-cell) var(--hud-cell);
+  background-position: calc(var(--hud-cell) / -2) calc(var(--hud-cell) / -2);
+  color: var(--hud-ink);
+  font-family: var(--font-hud), sans-serif;
+  font-size: var(--text-sm);
+  line-height: 1.1;
+  user-select: none;
+  transition: filter 0.4s;
+}
+
+/* Old values must not look like live values */
+.stale {
+  filter: grayscale(0.85) brightness(0.72);
+}
+
+.stale * {
+  animation: none !important;
+}
+
+.tile {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  margin: var(--hud-gap);
+}
+
+.panel text {
+  fill: currentColor;
+}
+
+.number {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.label {
+  color: var(--hud-dim);
+  font-stretch: 88%;
+  white-space: nowrap;
+}
+
+/* A display has open corners, a control has a closed frame (see `.key`) */
+.display {
+  --corner: calc(var(--hud-cell) * 0.17);
+  --line: linear-gradient(var(--hud-line), var(--hud-line));
+
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: calc(var(--hud-cell) * 0.12);
+  background:
+    var(--line) 0 0 / var(--corner) var(--hud-stroke),
+    var(--line) 0 0 / var(--hud-stroke) var(--corner),
+    var(--line) 100% 0 / var(--corner) var(--hud-stroke),
+    var(--line) 100% 0 / var(--hud-stroke) var(--corner),
+    var(--line) 0 100% / var(--corner) var(--hud-stroke),
+    var(--line) 0 100% / var(--hud-stroke) var(--corner),
+    var(--line) 100% 100% / var(--corner) var(--hud-stroke),
+    var(--line) 100% 100% / var(--hud-stroke) var(--corner),
+    linear-gradient(
+      color-mix(in oklab, var(--hud-surface) 88%, transparent),
+      color-mix(in oklab, var(--hud-surface) 45%, transparent)
+    );
+  background-repeat: no-repeat;
+}
+
+.empty {
+  background: repeating-linear-gradient(
+    -45deg,
+    transparent 0 calc(var(--hud-cell) * 0.07),
+    color-mix(in oklab, var(--hud-track) 22%, transparent) 0
+      calc(var(--hud-cell) * 0.14)
+  );
+}
+
+.key {
+  --cut: calc(var(--hud-cell) * 0.13);
+  --shape: polygon(
+    0 0,
+    calc(100% - var(--cut)) 0,
+    100% var(--cut),
+    100% 100%,
+    var(--cut) 100%,
+    0 calc(100% - var(--cut))
+  );
+  --frame: var(--hud-stroke);
+
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+  clip-path: var(--shape);
+  background: var(--hud-line);
+  color: var(--hud-dim);
+  text-align: center;
+  touch-action: manipulation;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* The face of the key. The background of the key itself is its frame. */
+.key::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: var(--frame);
+  clip-path: var(--shape);
+  background: linear-gradient(var(--hud-key), var(--hud-surface));
+}
+
+.key:hover {
+  background: var(--hud-accent);
+  color: var(--hud-ink);
+}
+
+.key:active::before {
+  background: var(--hud-lit);
+}
+
+/* The clip path would cut an outline */
+.key:focus-visible {
+  --frame: max(3px, calc(var(--hud-cell) * 0.035));
+
+  outline: none;
+  background: var(--hud-ink);
+}
+
+/* The light bar of a key with a state */
+.stateful::after {
+  content: "";
+  position: absolute;
+  top: calc(var(--hud-cell) * 0.06);
+  right: 22%;
+  left: 22%;
+  height: calc(var(--hud-cell) * 0.04);
+  background: var(--hud-track);
+}
+
+.on {
+  background: var(--hud-accent);
+  color: var(--hud-ink);
+}
+
+.on::before {
+  background: linear-gradient(var(--hud-lit), var(--hud-key));
+}
+
+.on::after {
+  background: var(--hud-accent);
+  box-shadow: 0 0 calc(var(--hud-cell) * 0.12) var(--hud-accent);
+}
+
+/* "In effect now", next to the light bar of the setting */
+.effectLamp {
+  position: absolute;
+  top: calc(var(--hud-cell) * 0.045);
+  right: calc(var(--hud-cell) * 0.15);
+  width: calc(var(--hud-cell) * 0.07);
+  height: calc(var(--hud-cell) * 0.07);
+  border: 1px solid var(--hud-line);
+  border-radius: 50%;
+}
+
+.effectLampOn {
+  border-color: var(--hud-accent);
+  background: var(--hud-accent);
+}
+
+.unknown {
+  opacity: 0.42;
+  cursor: default;
+}
+
+.unknown:hover {
+  background: var(--hud-line);
+  color: var(--hud-dim);
+}
+
+.pending {
+  --frame: max(2px, calc(var(--hud-cell) * 0.03));
+
+  background: conic-gradient(
+    from var(--hud-pending-angle),
+    var(--hud-ink) 0 12%,
+    var(--hud-faint) 12% 50%,
+    var(--hud-ink) 50% 62%,
+    var(--hud-faint) 62%
+  );
+  animation: pending 1.6s linear infinite;
+}
+
+@keyframes pending {
+  to {
+    --hud-pending-angle: 360deg;
+  }
+}
+
+/* A setting of the dashboard must never remove the stripes */
+.hold {
+  --frame: calc(var(--hud-cell) * 0.085);
+
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--hud-caution) 0 calc(var(--hud-cell) * 0.09),
+    var(--hud-on-caution) calc(var(--hud-cell) * 0.09)
+      calc(var(--hud-cell) * 0.18)
+  );
+  color: var(--hud-ink);
+  touch-action: none;
+}
+
+.hold:hover,
+.hold:focus-visible {
+  --frame: calc(var(--hud-cell) * 0.085);
+
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--hud-caution) 0 calc(var(--hud-cell) * 0.09),
+    var(--hud-on-caution) calc(var(--hud-cell) * 0.09)
+      calc(var(--hud-cell) * 0.18)
+  );
+}
+
+.hold:focus-visible::before {
+  box-shadow: inset 0 0 0 3px var(--hud-ink);
+}
+
+.lamp {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+  border: 1px solid var(--hud-faint);
+  color: var(--hud-line);
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.lampOn {
+  border-color: var(--hud-line);
+  color: var(--hud-accent);
+}
+
+.lampCaution {
+  border-color: var(--hud-caution);
+  background: var(--hud-caution);
+  color: var(--hud-on-caution);
+  font-weight: 700;
+}
+
+.lampWarning {
+  border-color: var(--hud-warning);
+  background: var(--hud-warning);
+  color: white;
+  font-weight: 700;
+}
+
+.flashing {
+  animation: flash 0.7s steps(2, jump-none) infinite;
+}
+
+@keyframes flash {
+  to {
+    opacity: 0.28;
+  }
+}
+
+.toneAccent {
+  --tone: var(--hud-accent);
+  --tone-ink: var(--hud-ink);
+}
+
+.toneCaution {
+  --tone: var(--hud-caution);
+  --tone-ink: var(--hud-caution);
+}
+
+.toneWarning {
+  --tone: var(--hud-warning);
+  --tone-ink: var(--hud-warning);
+}
+
+.bar {
+  --segment: calc(100% / var(--segments));
+
+  position: relative;
+  background: var(--hud-track);
+  mask: repeating-linear-gradient(
+    90deg,
+    #000 0 calc(var(--segment) - var(--hud-cell) * 0.025),
+    transparent 0 var(--segment)
+  );
+}
+
+.barFill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--tone);
+}
+
+.slanted {
+  transform: skewX(-18deg);
+}
+
+/* One update of the live data each 2 seconds, thus the motion never stops */
+.animated {
+  transition:
+    width 1.9s linear,
+    height 1.9s linear,
+    transform 1.9s linear,
+    stroke-dasharray 1.9s linear;
+}
+
+.streak {
+  stroke-dasharray: 10 34;
+  animation: streak 0.9s linear infinite;
+}
+
+@keyframes streak {
+  from {
+    stroke-dashoffset: 44;
+  }
+}
+
+/* The duration comes from the heart rate */
+.pulse {
+  stroke-dasharray: 22 78;
+  animation: pulse 2s linear infinite;
+}
+
+@keyframes pulse {
+  from {
+    stroke-dashoffset: 100;
+  }
+}
+
+/* `globals.css` ends all transitions at once */
+@media (prefers-reduced-motion: reduce) {
+  .pending,
+  .flashing,
+  .streak,
+  .pulse {
+    animation: none;
+  }
+
+  .pulse {
+    stroke-dasharray: none;
+  }
+}
