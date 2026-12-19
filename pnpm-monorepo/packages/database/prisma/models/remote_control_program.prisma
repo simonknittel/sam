@@ -439,6 +439,8 @@ model RemoteControlProgramFrameBlock {
   /// The newest block of an owner, which the Game Telemetry Inspector reads
   /// every few seconds
   @@index([ownerId, startedAt(sort: Desc)])
+  /// The blocks that the relay did not merge yet
+  @@index([startedAt], map: "RemoteControlProgramFrameBlock_not_merged_idx", where: { mergedAt: null })
 }
 
 // The tables of the history before the field history, and the single frames.

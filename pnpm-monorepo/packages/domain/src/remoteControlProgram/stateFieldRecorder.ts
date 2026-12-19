@@ -47,6 +47,16 @@ const getDefinition = (capabilityId: StateCapabilityId, path: string) => {
   return definitions.get(path);
 };
 
+/** The scalar values of the fields of a state, by their paths */
+const getFieldValues = (stateValue: StateValue["value"] | null) => {
+  const values = new Map<string, StateFieldScalar>();
+  for (const { path, content } of listStateFieldEntries(stateValue))
+    if (content.kind === StateFieldContentKind.Scalar)
+      values.set(path, content.value);
+
+  return values;
+};
+
 /**
  * Finds the rows of the history of the fields in the observations of one
  * period (see "History" of
@@ -88,28 +98,27 @@ export class StateFieldRecorder {
     capabilityIds: readonly StateCapabilityId[] = STATE_CAPABILITY_IDS,
   ): StateFieldChange[] {
     return capabilityIds.flatMap((capabilityId) =>
-      this.#observeState(
+      this.observeFields(
         capabilityId,
-        stateValues.find(
-          (stateValue) => stateValue.capability_id === capabilityId,
-        )?.value ?? null,
+        getFieldValues(
+          stateValues.find(
+            (stateValue) => stateValue.capability_id === capabilityId,
+          )?.value ?? null,
+        ),
         observedAt,
       ),
     );
   }
 
-  #observeState(
+  /** Like `observe()`, for the values of the fields of one state by their paths */
+  observeFields(
     capabilityId: StateCapabilityId,
-    stateValue: StateValue["value"] | null,
+    values: ReadonlyMap<string, StateFieldScalar>,
     observedAt: Date,
-  ) {
+  ): StateFieldChange[] {
     const recordedFields = this.#fieldsByCapability.get(capabilityId);
     const isPeriodStart = recordedFields === undefined;
     const fields = recordedFields ?? new Map<string, RecordedField>();
-    const values = new Map<string, StateFieldScalar>();
-    for (const { path, content } of listStateFieldEntries(stateValue))
-      if (content.kind === StateFieldContentKind.Scalar)
-        values.set(path, content.value);
 
     const changes: StateFieldChange[] = [];
     const addChange = (fieldPath: string, value: StateFieldScalar | null) =>
