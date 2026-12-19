@@ -137,8 +137,9 @@ interface PopoverBaseUIContextProviderProps {
    */
   readonly openDelay?: number;
   /**
-   * An interaction inside the popover (a press or a focus) pins it: then it
-   * ignores the hover close, as after an open through a press. For a popover
+   * An interaction inside the popover (a press or a focus), or a press of the
+   * trigger after an open through hover, pins it: then it ignores the hover
+   * close, as after an open through a press. For a popover
    * with forms that opens on hover: a pointer that leaves it must not close
    * it after the user started to fill in a form.
    */
@@ -246,6 +247,7 @@ export const PopoverBaseUI = ({
       eventDetails.reason === "trigger-press"
     ) {
       wasOpenedByHoverRef.current = false;
+      if (pinOnInteraction) setIsPinned(true);
       return;
     }
 

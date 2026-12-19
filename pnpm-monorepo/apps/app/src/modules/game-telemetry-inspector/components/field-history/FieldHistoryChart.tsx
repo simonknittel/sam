@@ -28,8 +28,9 @@ const axisFormat = new Intl.NumberFormat("de-DE", {
   maximumSignificantDigits: 4,
 });
 
+/** Without the noise of the floats of the game, for example 2.7e-7 */
 const valueFormat = new Intl.NumberFormat("de-DE", {
-  maximumSignificantDigits: 6,
+  maximumFractionDigits: 4,
 });
 
 interface Props {
@@ -122,10 +123,7 @@ export const FieldHistoryChart = ({ history, title }: Props) => {
   );
 };
 
-type FieldHistoryTooltipProps = Pick<
-  TooltipContentProps,
-  "active" | "payload"
->;
+type FieldHistoryTooltipProps = Pick<TooltipContentProps, "active" | "payload">;
 
 const FieldHistoryTooltip = ({ active, payload }: FieldHistoryTooltipProps) => {
   const point = payload?.at(0)?.payload as FieldHistoryPoint | undefined;

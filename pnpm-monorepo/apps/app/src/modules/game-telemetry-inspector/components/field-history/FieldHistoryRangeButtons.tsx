@@ -1,5 +1,8 @@
 import { Button2, Button2Variant } from "@/modules/common/components/Button2";
-import { FieldHistoryRange, listFieldHistoryRanges } from "@sam-monorepo/domain";
+import {
+  FieldHistoryRange,
+  listFieldHistoryRanges,
+} from "@sam-monorepo/domain";
 
 const RANGE_LABELS: Readonly<Record<FieldHistoryRange, string>> = {
   [FieldHistoryRange.OneHour]: "1 Stunde",
