@@ -4,6 +4,7 @@ import {
   CONNECTOR_CATALOG,
   ConnectorId,
   GAME_SESSION_CAPABILITY,
+  MAXIMUM_WATCHED_OWNERS,
 } from "@sam-monorepo/domain";
 import { beforeEach, expect, test } from "vitest";
 import {
@@ -15,6 +16,7 @@ import {
   createCitizenActor,
   createHistoryGrantRow,
   createShareGrantRow,
+  EVERYONE_GRANTEE,
   GAME_SESSION_VALUE,
   getTimeBeforeNow,
   GRPC_FRAME_FIXTURES,
@@ -51,7 +53,7 @@ beforeEach(async () => {
   await truncateAllTables();
 });
 
-test("lists the citizens who share a state of the friend list live, and who of them is active", async () => {
+test("lists the viewer and the citizens who share a state of the friend list live, and who of them is active", async () => {
   const viewer = await createCitizenActor("viewer", FRIEND_LIST_PERMISSIONS);
   const handles = [
     "active",
@@ -100,8 +102,14 @@ test("lists the citizens who share a state of the friend list live, and who of t
         ? getTimeBeforeNow(MINUTE_MILLISECONDS)
         : context.now(),
     );
+  // The own data needs no grant
+  await createGameSessionRow(viewer.citizen!.id, context.now());
 
   await expect(listFriends(context, viewer)).resolves.toEqual({
+    viewer: {
+      citizen: { id: viewer.citizen!.id, handle: "viewer" },
+      isActive: true,
+    },
     friends: [
       {
         citizen: { id: getOwnerId("active"), handle: "active" },
@@ -131,6 +139,30 @@ test("lists the citizens who share a state of the friend list live, and who of t
   ).rejects.toThrow(
     new ForbiddenError(RemoteControlProgramErrorMessage.PermissionMissing),
   );
+});
+
+test("the open friend list can watch the viewer and all listed friends", async () => {
+  const viewer = await createCitizenActor("viewer", FRIEND_LIST_PERMISSIONS);
+  const owners = await prisma.citizen.createManyAndReturn({
+    data: Array.from({ length: MAXIMUM_WATCHED_OWNERS }, (_, index) => ({
+      handle: `owner${index}`,
+    })),
+    select: { id: true },
+  });
+  await Promise.all(
+    owners.map(({ id }) =>
+      createShareGrantRow(id, EVERYONE_GRANTEE, undefined, [
+        CapabilityId.GameSession,
+      ]),
+    ),
+  );
+
+  const { context } = createTestApplicationContext();
+  const friendList = await listFriends(context, viewer);
+
+  expect(friendList.viewer.isActive).toBe(false);
+  expect(friendList.friends).toHaveLength(MAXIMUM_WATCHED_OWNERS - 1);
+  expect(friendList.hasMoreFriends).toBe(true);
 });
 
 test("the friend list does not read the wallet balance", () => {

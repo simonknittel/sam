@@ -1,5 +1,5 @@
 /**
- * The friend list of the topbar: a consumer of the states of the Remote
+ * The friend list of the shell: a consumer of the states of the Remote
  * Control Program. It has no permission of its own: the use cases of the
  * Remote Control Program apply its switch, its permission and the grants.
  */
