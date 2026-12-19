@@ -4,6 +4,7 @@ import { useSharingPopoverOpener } from "@/modules/remote-control-program/compon
 import { DESKTOP_COMPANION_LOCATION } from "@/modules/remote-control-program/components/sharing-popover/SharingPopoverTab";
 import { ConsumerProblem } from "@/modules/remote-control-program/consumer/consumerProblem";
 import { SESSION_EXPIRED_TEXT } from "@/modules/remote-control-program/utils/remoteControlProgramTexts";
+import clsx from "clsx";
 import {
   GameConnectionStatus,
   type LiveDashboardRuntime,
@@ -76,18 +77,25 @@ export const ConnectionBanner = ({
   const text = getBannerText(connection);
   if (text === null) return null;
 
-  const hasConnectionCheck =
+  // The main menu is not a problem
+  const isHint =
     !connection.problem &&
-    connection.status !== GameConnectionStatus.NotInUniverse;
+    connection.status === GameConnectionStatus.NotInUniverse;
 
   return (
     <div
       role="status"
-      className="flex min-h-13 flex-none items-center justify-center gap-3 bg-amber-400 px-4 py-2 text-sm font-semibold text-neutral-950"
+      className={clsx(
+        "flex min-h-13 flex-none items-center justify-center gap-3 px-4 py-2 text-sm",
+        {
+          "bg-neutral-800 text-neutral-200": isHint,
+          "bg-amber-400 font-semibold text-neutral-950": !isHint,
+        },
+      )}
     >
       <p>{text}</p>
 
-      {opener && hasConnectionCheck && (
+      {opener && !isHint && !connection.problem && (
         <button
           type="button"
           className="min-h-9 shrink-0 cursor-pointer bg-neutral-950 px-3 text-neutral-50 outline-offset-2 outline-neutral-950 hover:bg-neutral-800 focus-visible:outline-2 active:bg-neutral-700"
