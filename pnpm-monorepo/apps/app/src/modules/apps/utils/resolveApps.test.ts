@@ -104,6 +104,7 @@ describe("the rules of the manifest", () => {
       AppId.AuecWallet,
       AppId.Career,
       AppId.Fleet,
+      AppId.GameMfd,
       AppId.GameTelemetryInspector,
       AppId.Iam,
       AppId.PenaltyPoints,
@@ -234,27 +235,26 @@ describe("no lockout", () => {
     expect(await isAllowedByRule(access, createTestActor([]))).toBe(false);
   });
 
-  test("the aUEC Wallet, the Game Telemetry Inspector and the Log Analyzer open with the Remote Control Program", async () => {
+  test("the aUEC Wallet, the Game MFD, the Game Telemetry Inspector and the Log Analyzer open with the Remote Control Program", async () => {
     const remoteControlProgramUse = "remoteControlProgram;use";
 
-    expect(
-      await isAllowedByRule(
-        INTEGRATED_APPS[AppId.AuecWallet].access,
-        createTestActor([remoteControlProgramUse]),
-      ),
-    ).toBe(true);
-    expect(
-      await isAllowedByRule(
-        INTEGRATED_APPS[AppId.GameTelemetryInspector].access,
-        createTestActor([remoteControlProgramUse]),
-      ),
-    ).toBe(true);
-    expect(
-      await isAllowedByRule(
-        INTEGRATED_APPS[AppId.GameTelemetryInspector].access,
-        createTestActor([]),
-      ),
-    ).toBe(false);
+    for (const appId of [
+      AppId.AuecWallet,
+      AppId.GameMfd,
+      AppId.GameTelemetryInspector,
+    ]) {
+      const { access } = INTEGRATED_APPS[appId];
+      expect(
+        await isAllowedByRule(
+          access,
+          createTestActor([remoteControlProgramUse]),
+        ),
+        appId,
+      ).toBe(true);
+      expect(await isAllowedByRule(access, createTestActor([])), appId).toBe(
+        false,
+      );
+    }
     expect(
       await isAllowedByRule(
         INTEGRATED_APPS[AppId.LogAnalyzer].access,

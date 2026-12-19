@@ -75,6 +75,12 @@ export const CreateEventTemplateForm = dynamic<CreateFormProps>(() =>
   ),
 );
 
+export const CreateGameMfdDashboardForm = dynamic<CreateFormProps>(() =>
+  import("@/modules/game-mfd/components/create/CreateDashboardForm").then(
+    (mod) => mod.CreateDashboardForm,
+  ),
+);
+
 export const CreateManualNotificationForm = dynamic<CreateFormProps>(() =>
   import("@/modules/manual-notifications/components/CreateManualNotification/CreateManualNotificationForm").then(
     (mod) => mod.CreateManualNotificationForm,

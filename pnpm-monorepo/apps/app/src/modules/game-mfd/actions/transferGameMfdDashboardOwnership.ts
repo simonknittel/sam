@@ -1,12 +1,13 @@
 "use server";
 
-import { ActionRefresh, createUseCaseAction } from "@/modules/application";
+import { createUseCaseAction } from "@/modules/application";
 import {
   transferAccessOwner,
   transferAccessOwnerInputSchema,
 } from "@sam-monorepo/application";
 import { AccessItemKind } from "@sam-monorepo/domain";
 import { GAME_MFD_ERROR_TEXTS } from "../utils/gameMfdErrorTexts";
+import { GAME_MFD_DASHBOARDS_PATH } from "../utils/gameMfdPaths";
 
 export const transferGameMfdDashboardOwnership = createUseCaseAction({
   name: "transferGameMfdDashboardOwnership",
@@ -18,10 +19,6 @@ export const transferGameMfdDashboardOwnership = createUseCaseAction({
     new_owner_id: formData.get("newOwnerId"),
   }),
   texts: GAME_MFD_ERROR_TEXTS,
-  /**
-   * Also without a change: possibly a different tab or user transferred
-   * the dashboard before, and the page must show it.
-   */
-  refresh: ActionRefresh.Always,
-  success: (t) => t("Common.successfullySaved"),
+  /** The previous owner possibly cannot see the dashboard any more */
+  redirect: () => GAME_MFD_DASHBOARDS_PATH,
 });

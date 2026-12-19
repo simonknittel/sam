@@ -1,0 +1,20 @@
+import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
+import { MaxWidthContent } from "@/modules/common/components/layouts/MaxWidthContent";
+import { SuspenseWithErrorBoundaryTile } from "@/modules/common/components/SuspenseWithErrorBoundaryTile";
+import { DashboardList } from "@/modules/game-mfd/components/list/DashboardList";
+import { ProgramSwitch } from "@/modules/game-mfd/components/ProgramSwitch";
+import { AppId } from "@sam-monorepo/domain";
+
+export default async function Page() {
+  await authorizeAppPage(AppId.GameMfd, "/app/game-mfd/dashboards");
+
+  return (
+    <MaxWidthContent>
+      <SuspenseWithErrorBoundaryTile>
+        <ProgramSwitch>
+          <DashboardList />
+        </ProgramSwitch>
+      </SuspenseWithErrorBoundaryTile>
+    </MaxWidthContent>
+  );
+}

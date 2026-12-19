@@ -1,4 +1,4 @@
-/** The fields of a full configuration, for a create and a save */
+/** The fields of a full configuration, for a save */
 export const parseGameMfdDashboardFormData = (formData: FormData) => ({
   name: formData.get("name"),
   accent_color: formData.get("accentColor"),

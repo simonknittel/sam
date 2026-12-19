@@ -1,12 +1,13 @@
 "use client";
 
 import { Button2, Button2Variant } from "@/modules/common/components/Button2";
+import { Link } from "@/modules/common/components/Link";
 import { useStoredValue } from "@/modules/common/utils/useStoredValue";
 import type { GameMfdDashboardDetails } from "@sam-monorepo/application";
 import clsx from "clsx";
 import { parseAsString, useQueryState } from "nuqs";
-import { useEffect, useRef, type ReactNode } from "react";
-import { FaExpand } from "react-icons/fa6";
+import { useEffect, useRef } from "react";
+import { FaExpand, FaTableList } from "react-icons/fa6";
 import { useAutomaticPage } from "../../hooks/useAutomaticPage";
 import { useFullscreen } from "../../hooks/useFullscreen";
 import { useWakeLock } from "../../hooks/useWakeLock";
@@ -16,9 +17,11 @@ import {
   GameConnectionStatus,
   useLiveDashboardRuntime,
 } from "../../runtime/useLiveDashboardRuntime";
+import { GAME_MFD_DASHBOARDS_PATH } from "../../utils/gameMfdPaths";
 import { LAST_DASHBOARD_STORAGE_KEY } from "../../utils/lastDashboard";
 import { DashboardGrid } from "../DashboardGrid";
 import { ConnectionBanner } from "./ConnectionBanner";
+import { DashboardToolbarActions } from "./DashboardToolbarActions";
 import { ExitFullscreenButton } from "./ExitFullscreenButton";
 
 /** One setting of the browser for all dashboards */
@@ -33,15 +36,12 @@ const PRESS_BLOCK_MILLISECONDS = 500;
 export interface DashboardViewProps {
   readonly dashboard: GameMfdDashboardDetails;
   readonly ownCitizenId: string;
-  /** The buttons next to the name, for example "Bearbeiten" */
-  readonly actions?: ReactNode;
 }
 
 /** A dashboard with the live data of the viewer */
 export const DashboardView = ({
   dashboard,
   ownCitizenId,
-  actions,
 }: DashboardViewProps) => {
   const { pages } = dashboard.document;
 
@@ -101,6 +101,15 @@ export const DashboardView = ({
         <ExitFullscreenButton onExit={fullscreen.exit} />
       ) : (
         <div className="flex items-center gap-2 border-b border-neutral-800 p-2">
+          <Button2
+            as={Link}
+            href={GAME_MFD_DASHBOARDS_PATH}
+            variant={Button2Variant.IconOnly}
+            tooltip="Alle Dashboards"
+          >
+            <FaTableList />
+          </Button2>
+
           <h1
             className="min-w-0 flex-1 truncate font-mono text-base font-bold uppercase"
             title={dashboard.name}
@@ -108,7 +117,7 @@ export const DashboardView = ({
             {dashboard.name}
           </h1>
 
-          {actions}
+          <DashboardToolbarActions dashboard={dashboard} />
 
           <Button2
             type="button"
@@ -116,7 +125,7 @@ export const DashboardView = ({
             onClick={fullscreen.enter}
           >
             <FaExpand />
-            Vollbild
+            <span className="max-md:sr-only">Vollbild</span>
           </Button2>
         </div>
       )}

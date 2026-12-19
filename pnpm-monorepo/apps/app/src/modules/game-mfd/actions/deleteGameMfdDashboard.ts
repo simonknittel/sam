@@ -6,7 +6,7 @@ import {
   deleteGameMfdDashboard as deleteGameMfdDashboardUseCase,
 } from "@sam-monorepo/application";
 import { GAME_MFD_ERROR_TEXTS } from "../utils/gameMfdErrorTexts";
-import { GAME_MFD_PATH } from "../utils/gameMfdPaths";
+import { GAME_MFD_DASHBOARDS_PATH } from "../utils/gameMfdPaths";
 
 export const deleteGameMfdDashboard = createUseCaseAction({
   name: "deleteGameMfdDashboard",
@@ -17,5 +17,5 @@ export const deleteGameMfdDashboard = createUseCaseAction({
   }),
   texts: GAME_MFD_ERROR_TEXTS,
   /** The page of the deleted dashboard no longer exists */
-  redirect: () => GAME_MFD_PATH,
+  redirect: () => GAME_MFD_DASHBOARDS_PATH,
 });

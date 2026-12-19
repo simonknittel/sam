@@ -70,6 +70,7 @@ import {
   CreateEventForm,
   CreateEventTemplateForm,
   CreateFlowForm,
+  CreateGameMfdDashboardForm,
   CreateManualNotificationForm,
   CreateOrganizationForm,
   CreatePenaltyEntryForm,
@@ -93,8 +94,9 @@ import {
 const hasCitizen = (actor: Actor) => actor.citizen !== null;
 
 /**
- * The aUEC Wallet, the Game Telemetry Inspector and the Log Analyzer are
- * consumer apps of the Remote Control Program (decision 24 of the program)
+ * The aUEC Wallet, the Game MFD, the Game Telemetry Inspector and the Log
+ * Analyzer are consumer apps of the Remote Control Program (decision 24 of
+ * the program)
  */
 const REMOTE_CONTROL_PROGRAM_ACCESS: AppAccessRule = {
   check: canUseRemoteControlProgram,
@@ -418,9 +420,29 @@ export const INTEGRATED_APPS: IntegratedApps = {
     tags: [],
     featured: false,
     access: REMOTE_CONTROL_PROGRAM_ACCESS,
-    commandMenu: { keywords: [], subEntries: null },
+    commandMenu: {
+      keywords: [
+        "MFD",
+        "HUD",
+        "Dashboard",
+        "Cockpit",
+        "Anzeigen",
+        "Instrumente",
+        "Stream Deck",
+      ],
+      subEntries: null,
+    },
     navigation: [],
-    createForms: [],
+    createForms: [
+      {
+        id: CreateFormId.GameMfdDashboard,
+        label: "Game MFD Dashboard",
+        heading: "Neues Dashboard",
+        width: CreateFormWidth.Wide,
+        access: REMOTE_CONTROL_PROGRAM_ACCESS,
+        form: CreateGameMfdDashboardForm,
+      },
+    ],
     badgeSources: [],
   },
   [AppId.GameTelemetryInspector]: {

@@ -83,6 +83,7 @@ export enum CreateFormId {
   Event = "event",
   EventTemplate = "eventTemplate",
   Flow = "flow",
+  GameMfdDashboard = "gameMfdDashboard",
   ManualNotification = "manualNotification",
   Organization = "organization",
   PenaltyEntry = "penaltyEntry",
