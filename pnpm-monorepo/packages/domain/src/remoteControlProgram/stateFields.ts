@@ -31,6 +31,12 @@ export interface StateFieldDefinition {
    * always stored.
    */
   readonly historyIntervalMilliseconds: number | null;
+  /**
+   * The field with the time of the event that this field describes. A
+   * different time is a new event, thus the history gets a row also when the
+   * value is the same (for example the player died two times).
+   */
+  readonly eventTimeFieldPath?: string;
 }
 
 const MEASUREMENT: StateFieldDefinition = {
@@ -252,7 +258,10 @@ export const STATE_FIELD_DEFINITIONS: Readonly<
     "tracked_contract.objectives_total": COUNT,
     "tracked_contract.ends_at": TIME,
 
-    "last_life_event.type": CODE,
+    "last_life_event.type": {
+      ...CODE,
+      eventTimeFieldPath: "last_life_event.occurred_at",
+    },
     "last_life_event.occurred_at": TIME,
   },
   [CapabilityId.WalletBalance]: { balance: COUNT },

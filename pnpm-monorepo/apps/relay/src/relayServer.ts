@@ -1,4 +1,8 @@
-import { type ApplicationContext } from "@sam-monorepo/application";
+import {
+  MAXIMUM_BUFFERED_FRAME_AGE_MILLISECONDS,
+  mergeGrpcFrameBlocks,
+  type ApplicationContext,
+} from "@sam-monorepo/application";
 import { RELAY_LIMITS, RelayCloseReason } from "@sam-monorepo/domain";
 import type { JWTVerifyGetKey } from "jose";
 import { once } from "node:events";
@@ -145,6 +149,9 @@ export const createRelayServer = ({
   const rateLimits = new OwnerRateLimits();
   let isClosing = false;
   let checkInterval: ReturnType<typeof setInterval> | undefined;
+  let frameBlockMergeInterval: ReturnType<typeof setInterval> | undefined;
+  /** The running merge of the blocks. Null while no merge runs. */
+  let frameBlockMerge: Promise<void> | null = null;
   let unsubscribeFromProgramSwitch: (() => void) | undefined;
 
   const getRuntimeKey = (connection: RelayConnection) =>
@@ -174,6 +181,16 @@ export const createRelayServer = ({
           : [];
       }),
   });
+
+  const startFrameBlockMerge = () => {
+    frameBlockMerge ??= mergeGrpcFrameBlocks(context)
+      .catch((error: unknown) => {
+        log.error("Failed to merge the blocks of gRPC frames", { error });
+      })
+      .finally(() => {
+        frameBlockMerge = null;
+      });
+  };
 
   const isUserDisconnected = (userId: string) =>
     (disconnectedUsers.get(userId) ?? 0) > Date.now();
@@ -333,6 +350,7 @@ export const createRelayServer = ({
   const closeServer = async () => {
     isClosing = true;
     clearInterval(checkInterval);
+    clearInterval(frameBlockMergeInterval);
     unsubscribeFromProgramSwitch?.();
     // The app gets the answers before the close of the HTTP connections
     actionRequests.close();
@@ -352,7 +370,7 @@ export const createRelayServer = ({
     for (const webSocket of webSocketServer.clients) webSocket.terminate();
     webSocketServer.close();
     httpServer.closeAllConnections();
-    await httpServerClosed;
+    await Promise.all([httpServerClosed, frameBlockMerge]);
   };
 
   return {
@@ -368,9 +386,16 @@ export const createRelayServer = ({
         for (const connection of [...liveConnections]) connection.check(now);
         rateLimits.removeIdle(now);
         actionRequests.removeIdle(now);
+        context.stateUploadMemory?.removeIdle(
+          new Date(now - MAXIMUM_BUFFERED_FRAME_AGE_MILLISECONDS),
+        );
         for (const [userId, expiresAt] of disconnectedUsers)
           if (expiresAt <= now) disconnectedUsers.delete(userId);
       }, timing.connectionCheckIntervalMilliseconds);
+      frameBlockMergeInterval = setInterval(
+        startFrameBlockMerge,
+        timing.frameBlockMergeIntervalMilliseconds,
+      );
 
       return (httpServer.address() as AddressInfo).port;
     },

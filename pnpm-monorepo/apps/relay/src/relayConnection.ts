@@ -31,6 +31,7 @@ import {
   createDownMessage,
   DownMessageType,
   getRefusalReasonOfProtocolVersion,
+  GRPC_FRAME_BLOCK_PROTOCOL_VERSION,
   isActionRuleOn,
   isCapabilitySourceAnnounced,
   isUpMessageTypeOfProtocolVersion,
@@ -53,7 +54,6 @@ import type { FeedEntryDelivery, StateDelivery } from "./delivery/index.js";
 import { MessageLane } from "./messageLane.js";
 import {
   FeedEntryResult,
-  getResultOfIgnoredValue,
   GrpcFrameResult,
   StateValueResult,
   toMappingVersionAttribute,
@@ -75,6 +75,10 @@ import {
 import { STATE_UPLOAD_SPAN_NAME } from "./traceSampler.js";
 import { UploadCounts } from "./uploadCounts.js";
 
+type GrpcFrameUploadMessage = UpMessageOfType<
+  UpMessageType.GrpcFrames | UpMessageType.GrpcFrameBlock
+>;
+
 /** The times of the relay service. The tests make them shorter. */
 export interface RelayTiming {
   /** The time from the start of the socket to the `welcome` */
@@ -87,6 +91,8 @@ export interface RelayTiming {
   readonly uploadCountPeriodMilliseconds: number;
   /** The interval of the check of the times of the open connections */
   readonly connectionCheckIntervalMilliseconds: number;
+  /** The interval of the merge of the stored blocks of frames */
+  readonly frameBlockMergeIntervalMilliseconds: number;
   /** The maximum time between an `action_request` and its result */
   readonly actionResultWaitMilliseconds: number;
 }
@@ -98,6 +104,7 @@ export const DEFAULT_RELAY_TIMING: RelayTiming = {
   uploadCountPeriodMilliseconds: ONE_HOUR_MILLISECONDS,
   // A close for a time limit comes a maximum of 5 seconds late
   connectionCheckIntervalMilliseconds: 5_000,
+  frameBlockMergeIntervalMilliseconds: ONE_MINUTE_MILLISECONDS,
   actionResultWaitMilliseconds: ACTION_RESULT_WAIT_MILLISECONDS,
 };
 
@@ -704,6 +711,7 @@ export class RelayConnection {
         break;
 
       case UpMessageType.GrpcFrames:
+      case UpMessageType.GrpcFrameBlock:
         if (this.#isGrpcFrameUploadPermitted(message, now))
           this.#enqueue(this.#dataLane, message, () =>
             withSpan(
@@ -797,13 +805,10 @@ export class RelayConnection {
   }
 
   /**
-   * Only the desktop companion has the gRPC connector, and the frame batches
-   * of a runtime have a rate
+   * Only the desktop companion has the gRPC connector, and the uploads of
+   * the frames of a runtime have a rate
    */
-  #isGrpcFrameUploadPermitted(
-    message: UpMessageOfType<UpMessageType.GrpcFrames>,
-    now: number,
-  ) {
+  #isGrpcFrameUploadPermitted(message: GrpcFrameUploadMessage, now: number) {
     const runtime = this.#requireRuntime();
     if (runtime.runtimeKind !== RuntimeKind.desktop_companion) {
       this.#refuseMessage(message, AcknowledgementErrorCode.MessageNotValid);
@@ -1000,7 +1005,7 @@ export class RelayConnection {
   }
 
   /** The use case checks the announcement, the catalog and the schema */
-  async #publishGrpcFrames(message: UpMessageOfType<UpMessageType.GrpcFrames>) {
+  async #publishGrpcFrames(message: GrpcFrameUploadMessage) {
     const { context, metrics, stateDelivery } = this.#hub;
     const runtime = this.#requireRuntime();
 
@@ -1016,7 +1021,7 @@ export class RelayConnection {
       output = await publishGrpcFrames(context, runtime.actor, {
         runtime_id: runtime.runtimeId,
         announcement: this.#announcement,
-        content: message.content,
+        message,
       });
     } catch (error) {
       recordDuration(UploadResult.Failed);
@@ -1060,13 +1065,13 @@ export class RelayConnection {
         capability_id: state.capability_id,
         result: StateValueResult.Stored,
       });
-    for (const { capabilityId, reason } of output.ignoredValues)
+    for (const capabilityId of output.staleCapabilityIds)
       metrics.uploadedStateValues.add(1, {
         capability_id: capabilityId,
-        result: getResultOfIgnoredValue(reason),
+        result: StateValueResult.Stale,
       });
-    for (const capabilityId of output.historyCapabilityIds)
-      metrics.stateHistoryRows.add(1, { capability_id: capabilityId });
+    for (const [capabilityId, rowCount] of output.historyRowCounts)
+      metrics.stateHistoryRows.add(rowCount, { capability_id: capabilityId });
 
     this.#acknowledge(message);
     // Also after a close in the meantime: the states are stored
@@ -1299,20 +1304,23 @@ export class RelayConnection {
   }
 
   /**
-   * Forgets the upload times of the runtime, writes the upload counts and ends
-   * the lease, after the running messages
+   * Writes the upload counts and ends the lease, after the running messages
    */
   async #cleanUp(wasOpen: boolean) {
     await this.#handshake;
     await Promise.all([this.#controlLane.stop(), this.#dataLane.stop()]);
 
     const runtime = this.#runtime;
-    // A new connection of the runtime reads the times again
-    if (runtime !== null)
-      this.#hub.context.stateUploadMemory?.forgetRuntime(
-        runtime.citizenId,
-        runtime.runtimeId,
-      );
+    // A desktop companion of a lower protocol loses its frames without a connection
+    if (
+      runtime !== null &&
+      this.#protocolVersion !== null &&
+      this.#protocolVersion < GRPC_FRAME_BLOCK_PROTOCOL_VERSION
+    )
+      this.#hub.context.stateUploadMemory?.forgetRuntime({
+        ownerId: runtime.citizenId,
+        runtimeId: runtime.runtimeId,
+      });
 
     const connectedAt = this.#connectedAt;
     if (runtime !== null && connectedAt !== null) {

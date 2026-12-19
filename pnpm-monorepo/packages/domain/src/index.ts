@@ -377,6 +377,7 @@ export * from "./remoteControlProgram/logFileHeader.js";
 export * from "./remoteControlProgram/protocol.js";
 export * from "./remoteControlProgram/rateLimiter.js";
 export * from "./remoteControlProgram/rawFrameFields.js";
+export * from "./remoteControlProgram/stateFieldRecorder.js";
 export * from "./remoteControlProgram/stateFields.js";
 export * from "./remoteControlProgram/stateValues.js";
 export {

@@ -22,10 +22,13 @@ import {
   IP_ADDRESS_MARKER,
   LOG_ENTRIES_CAPABILITY,
   LogAnalyzerEntryType,
+  packGrpcFrames,
+  unpackGrpcFrames,
   WALLET_BALANCE_CAPABILITY,
   type AnnounceContent,
   type GameActionName,
   type GameSessionValue,
+  type GrpcFrameBlockContent,
   type GrpcFramesContent,
   type LocationValue,
   type PlayerStatusValue,
@@ -36,6 +39,7 @@ import {
   type WeaponsStatus,
 } from "@sam-monorepo/domain";
 import { readFileSync } from "node:fs";
+import { zstdCompressSync, zstdDecompressSync } from "node:zlib";
 import { createTestActor, TEST_NOW } from "./applicationContext.js";
 import {
   CLEARED_USER,
@@ -641,6 +645,75 @@ export const createGrpcFramesContent = (
     bytes,
   })),
 });
+
+/** The stream of the blocks of the tests */
+export const GRPC_STREAM_ID = "0b9c2f4e-6d1a-4c3b-9e8f-7a6b5c4d3e21";
+
+interface GrpcFrameBlockOptions {
+  /** The time of the upload on the clock of the machine */
+  readonly sentAt: Date;
+  readonly firstSequence: number;
+  /** Default: the time of the last frame, or `sentAt` without frames */
+  readonly observedUntil?: Date;
+  readonly streamId?: string;
+  readonly gameVersion?: string | null;
+}
+
+/** A block of frames of the gRPC connector of 5.0 */
+export const createGrpcFrameBlockContent = (
+  frames: readonly GrpcFrame[],
+  {
+    sentAt,
+    firstSequence,
+    observedUntil = frames.at(-1)?.observedAt ?? sentAt,
+    streamId = GRPC_STREAM_ID,
+    gameVersion = GRPC_FRAME_FIXTURES.game_version,
+  }: GrpcFrameBlockOptions,
+): GrpcFrameBlockContent => {
+  const startedAt = frames[0]?.observedAt ?? observedUntil;
+
+  return {
+    connector_id: ConnectorId.Grpc,
+    connector_version: CONNECTOR_CATALOG[ConnectorId.Grpc].version,
+    game_environment: "LIVE",
+    game_build: "13220821",
+    game_version: gameVersion,
+    stream_id: streamId,
+    first_sequence: firstSequence,
+    frame_count: frames.length,
+    started_at: startedAt.toISOString(),
+    observed_until: observedUntil.toISOString(),
+    sent_at: sentAt.toISOString(),
+    frames:
+      frames.length === 0
+        ? ""
+        : zstdCompressSync(
+            packGrpcFrames(
+              frames.map(({ bytes, observedAt }) => ({
+                offsetMilliseconds: observedAt.getTime() - startedAt.getTime(),
+                bytes: Uint8Array.from(Buffer.from(bytes, "base64")),
+              })),
+            ),
+          ).toString("base64"),
+  };
+};
+
+/** The stored frames of the owners, in the order of their blocks */
+export const findStoredGrpcFrames = async () => {
+  const blocks = await prisma.remoteControlProgramFrameBlock.findMany({
+    orderBy: [{ receivedAt: "asc" }, { startedAt: "asc" }],
+  });
+
+  return blocks.flatMap(({ runtimeId, startedAt, block }) =>
+    unpackGrpcFrames(zstdDecompressSync(block)).map(
+      ({ bytes, offsetMilliseconds }) => ({
+        runtimeId,
+        observedAt: new Date(startedAt.getTime() + offsetMilliseconds),
+        bytes: Buffer.from(bytes).toString("base64"),
+      }),
+    ),
+  );
+};
 
 /** The history rows of the states of the owner */
 export const countStateHistoryRows = async (ownerId: string) => ({

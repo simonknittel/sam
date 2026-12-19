@@ -650,7 +650,9 @@ const MAXIMUM_GRPC_FRAME_BLOCK_BASE64_LENGTH =
  * `grpc_frames`. The connector leaves out each frame that is the same as the
  * frame before it. While it receives only such frames, it sends a block
  * without frames after `GRPC_CONNECTOR.unchangedIntervalMilliseconds`. Thus
- * the relay can tell an unchanged game from a closed game.
+ * the relay can tell an unchanged game from a closed game: the connector
+ * received frames without a pause from `started_at` to `observed_until`. A
+ * pause above the stale time of the states starts a new block.
  *
  * Without a connection, the connector keeps the blocks of the last
  * `GRPC_CONNECTOR.bufferMilliseconds` in its memory, and sends them after the
@@ -671,7 +673,10 @@ export const grpcFrameBlockContentSchema = grpcFrameContextSchema
      */
     first_sequence: z.int().min(0),
     frame_count: z.int32().min(0).max(GRPC_CONNECTOR.maximumFramesPerBlock),
-    /** The time of the arrival of the first frame at the connector. Without frames, `observed_until`. */
+    /**
+     * The time of the arrival of the first frame at the connector. Without
+     * frames, the time of the first repeated frame after the last block.
+     */
     started_at: timeSchema,
     /**
      * The time of the arrival of the last frame, also of a frame that is the

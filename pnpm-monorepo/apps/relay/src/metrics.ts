@@ -1,5 +1,4 @@
 import { metrics } from "@opentelemetry/api";
-import { IgnoredStateValueReason } from "@sam-monorepo/application";
 
 /**
  * The value of the attribute `reason` of `sam.relay.closes` for a close
@@ -30,23 +29,12 @@ export enum FeedEntryResult {
 export enum StateValueResult {
   /** Replaced the current state */
   Stored = "stored",
-  /** Not newer than the current state of the runtime, thus ignored */
-  Outdated = "outdated",
+  /**
+   * Older than the stale time: the frame waited at the desktop companion for
+   * the connection. The value is only in the history.
+   */
+  Stale = "stale",
 }
-
-export const getResultOfIgnoredValue = (
-  reason: IgnoredStateValueReason,
-): StateValueResult => {
-  switch (reason) {
-    case IgnoredStateValueReason.Outdated:
-      return StateValueResult.Outdated;
-
-    default:
-      throw new Error(
-        `Unknown reason of an ignored value: ${reason satisfies never}`,
-      );
-  }
-};
 
 /** The value of the attribute `result` of `sam.relay.upload.grpc_frames` */
 export enum GrpcFrameResult {
@@ -54,7 +42,7 @@ export enum GrpcFrameResult {
   Decoded = "decoded",
   /** The frame did not decode with the mapping of its game version */
   NotDecoded = "not_decoded",
-  /** No mapping applies to the batch, for example without a game version */
+  /** No mapping applies to the upload, for example without a game version */
   WithoutMapping = "without_mapping",
 }
 
@@ -145,14 +133,14 @@ export const createRelayMetrics = () => {
     uploadedStateValues: meter.createCounter("sam.relay.upload.state_values", {
       unit: "{value}",
       description:
-        "The values that the relay service derived from the grpc_frames messages, with the attributes capability_id and result",
+        "The newest values of the states of each upload of frames, with the attributes capability_id and result",
     }),
     stateHistoryRows: meter.createCounter(
       "sam.relay.upload.state_history_rows",
       {
         unit: "{row}",
         description:
-          "The history rows of the accepted state values, with the attribute capability_id",
+          "The rows of the history of the fields, with the attribute capability_id",
       },
     ),
     stateUploadDuration: meter.createHistogram(
@@ -160,7 +148,7 @@ export const createRelayMetrics = () => {
       {
         unit: "s",
         description:
-          "The time of publishGrpcFrames for one grpc_frames message, with the attribute result",
+          "The time of publishGrpcFrames for one upload of frames, with the attribute result",
         advice: {
           explicitBucketBoundaries: UPLOAD_DURATION_BUCKET_BOUNDARIES_SECONDS,
         },
@@ -169,7 +157,7 @@ export const createRelayMetrics = () => {
     uploadedGrpcFrames: meter.createCounter("sam.relay.upload.grpc_frames", {
       unit: "{frame}",
       description:
-        "The frames of the accepted grpc_frames messages, with the attributes mapping_version and result",
+        "The new frames of the accepted uploads, with the attributes mapping_version and result",
     }),
     actionRequests: meter.createCounter("sam.relay.action_requests", {
       unit: "{request}",

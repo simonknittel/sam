@@ -15,7 +15,8 @@
  * package.
  */
 
-const FRAME_HEADER_BYTES = 8;
+/** The time and the number of the bytes of one frame */
+export const GRPC_FRAME_HEADER_BYTES = 8;
 
 export interface GrpcBlockFrame {
   /** After the start of the block */
@@ -27,7 +28,7 @@ export interface GrpcBlockFrame {
 export const packGrpcFrames = (frames: readonly GrpcBlockFrame[]) => {
   const packed = new Uint8Array(
     frames.reduce(
-      (length, { bytes }) => length + FRAME_HEADER_BYTES + bytes.length,
+      (length, { bytes }) => length + GRPC_FRAME_HEADER_BYTES + bytes.length,
       0,
     ),
   );
@@ -37,8 +38,8 @@ export const packGrpcFrames = (frames: readonly GrpcBlockFrame[]) => {
   for (const { offsetMilliseconds, bytes } of frames) {
     view.setUint32(position, offsetMilliseconds, true);
     view.setUint32(position + 4, bytes.length, true);
-    packed.set(bytes, position + FRAME_HEADER_BYTES);
-    position += FRAME_HEADER_BYTES + bytes.length;
+    packed.set(bytes, position + GRPC_FRAME_HEADER_BYTES);
+    position += GRPC_FRAME_HEADER_BYTES + bytes.length;
   }
 
   return packed;
@@ -55,10 +56,10 @@ export const unpackGrpcFrames = (packed: Uint8Array): GrpcBlockFrame[] => {
 
   let position = 0;
   while (position < packed.length) {
-    if (position + FRAME_HEADER_BYTES > packed.length)
+    if (position + GRPC_FRAME_HEADER_BYTES > packed.length)
       throw new Error("The block ends in the header of a frame");
     const offsetMilliseconds = view.getUint32(position, true);
-    const start = position + FRAME_HEADER_BYTES;
+    const start = position + GRPC_FRAME_HEADER_BYTES;
     const end = start + view.getUint32(position + 4, true);
     if (end > packed.length)
       throw new Error("The block ends in the message of a frame");

@@ -100,13 +100,18 @@ export const findCurrentStateRows = (ownerCitizenId: string) =>
     select: { capabilityId: true, runtimeId: true, value: true },
   });
 
-/** The raw frames of the owner, the oldest first */
-export const findRawFrameRows = (ownerCitizenId: string) =>
-  prisma.remoteControlProgramRawFrame.findMany({
-    where: { ownerId: ownerCitizenId },
-    orderBy: { receivedAt: "asc" },
-    select: { runtimeId: true, gameVersion: true, bytes: true },
-  });
+/** The values of one field in its history, the oldest first */
+export const findNumberFieldValues = async (
+  ownerCitizenId: string,
+  fieldPath: string,
+) =>
+  (
+    await prisma.remoteControlProgramFieldHistory.findMany({
+      where: { ownerId: ownerCitizenId, fieldPath },
+      orderBy: [{ observedAt: "asc" }, { id: "asc" }],
+      select: { numberValue: true },
+    })
+  ).map(({ numberValue }) => numberValue);
 
 /** A watch lease of the viewer for the states of the owners, for one hour */
 export const createWatchLease = (

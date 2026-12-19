@@ -7,7 +7,7 @@ import {
   type SamplingResult,
 } from "@opentelemetry/sdk-trace";
 
-/** The root span of one `grpc_frames` message of a runtime */
+/** The root span of one upload of frames of a runtime */
 export const STATE_UPLOAD_SPAN_NAME = "handleRuntimeGrpcFrames";
 
 /** The root span of one publication of the states to one viewer */

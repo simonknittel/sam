@@ -1015,7 +1015,7 @@
           "stream_id": "0b9c2f4e-6d1a-4c3b-9e8f-7a6b5c4d3e21",
           "first_sequence": 123,
           "frame_count": 0,
-          "started_at": "2026-12-19T10:15:41.100Z",
+          "started_at": "2026-12-19T10:15:31.150Z",
           "observed_until": "2026-12-19T10:15:41.100Z",
           "sent_at": "2026-12-19T10:15:41.180Z",
           "frames": ""

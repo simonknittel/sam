@@ -1,25 +1,23 @@
 /**
- * The states of the Remote Control Program: the frame batches of the relay
- * service and the snapshot of the consumers
+ * The states of the Remote Control Program: the frames of the relay service,
+ * and the reads of the consumers
  */
+export { MAXIMUM_BUFFERED_FRAME_AGE_MILLISECONDS } from "./grpcFrameUpload.js";
 export {
   listStateHistoryGameEnvironments,
   listStateHistoryGameEnvironmentsInputSchema,
   type ListStateHistoryGameEnvironmentsInput,
   type StateHistoryGameEnvironments,
 } from "./listStateHistoryGameEnvironments.js";
+export { mergeGrpcFrameBlocks } from "./mergeGrpcFrameBlocks.js";
 export {
   publishGrpcFrames,
   publishGrpcFramesInputSchema,
-  type GrpcFrameBatchResult,
+  type GrpcFrameUploadResult,
   type GrpcFramesRefusal,
   type PublishGrpcFramesInput,
   type PublishGrpcFramesOutput,
 } from "./publishGrpcFrames.js";
-export {
-  IgnoredStateValueReason,
-  type IgnoredStateValue,
-} from "./publishStateValues.js";
 export { readCurrentStates } from "./readCurrentStates.js";
 export {
   readOwnLatestRawFrame,
@@ -34,10 +32,7 @@ export {
   type ReadStateHistoryOutput,
   type StateHistoryRows,
 } from "./readStateHistory.js";
-export {
-  StateUploadMemory,
-  type StateUploadWrite,
-} from "./stateUploadMemory.js";
+export { StateUploadMemory } from "./stateUploadMemory.js";
 export {
   watchCurrentStates,
   watchCurrentStatesInputSchema,

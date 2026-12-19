@@ -3,23 +3,19 @@ import {
   AcknowledgementErrorCode,
   AcknowledgementResult,
   announceContentSchema,
-  CAPABILITY_CATALOG,
-  CapabilityId,
   ConnectorId,
   findGrpcFrameMapping,
   GRPC_CONNECTOR,
-  grpcFramesContentSchema,
   isConnectorAnnounced,
-  mapGrpcFrame,
   runtimeIdSchema,
-  STATE_CAPABILITY_IDS,
-  TrackedContractInFrame,
+  StateFieldRecorder,
+  type CurrentState,
   type GrpcFrameMapping,
-  type GrpcFramesContent,
   type RefusedStateField,
   type StateCapabilityId,
-  type StateValue,
+  type StateFieldChange,
 } from "@sam-monorepo/domain";
+import { randomUUID } from "node:crypto";
 import * as z from "zod";
 import type { Actor } from "../../actor.js";
 import type { ApplicationContext } from "../../context.js";
@@ -28,19 +24,43 @@ import { withSpan } from "../../withSpan.js";
 import { RemoteControlProgramErrorMessage } from "../access/remoteControlProgramErrors.js";
 import { requireRemoteControlProgramUse } from "../access/remoteControlProgramPermissions.js";
 import {
-  publishStateValues,
-  type DerivedStateValue,
-  type PublishedStateValues,
-} from "./publishStateValues.js";
-import { loadLastLifeEvent, StateUploadMemory } from "./stateUploadMemory.js";
+  deriveStateObservations,
+  deriveStoredFrameValues,
+  type StateObservation,
+} from "./deriveStateValues.js";
+import {
+  createGrpcFrameBlock,
+  MAXIMUM_STORED_BLOCK_BYTES,
+} from "./grpcFrameBlocks.js";
+import {
+  GRPC_STALE_AFTER_MILLISECONDS,
+  grpcFrameMessageSchema,
+  MAXIMUM_BUFFERED_FRAME_AGE_MILLISECONDS,
+  readGrpcFrameUpload,
+  type GrpcFrameMessage,
+  type GrpcFrameUpload,
+} from "./grpcFrameUpload.js";
+import {
+  loadRuntimeUploadState,
+  StateUploadMemory,
+  type RuntimeOwner,
+  type RuntimeUploadState,
+} from "./stateUploadMemory.js";
+import {
+  createCurrentState,
+  createCurrentStateWrite,
+  createFieldHistoryRows,
+  getNewestValues,
+  type StateValueContext,
+} from "./stateUploadWrites.js";
 
 export const publishGrpcFramesInputSchema = z.object({
   /** The runtime of the connection (`RuntimeConnection.runtimeId`) */
   runtime_id: runtimeIdSchema,
   /** The last announcement of the connection. Null before the first `announce`. */
   announcement: announceContentSchema.nullable(),
-  /** The content of one `grpc_frames` message */
-  content: grpcFramesContentSchema,
+  /** The type and the content of one `grpc_frames` or `grpc_frame_block` message */
+  message: grpcFrameMessageSchema,
 });
 
 export type PublishGrpcFramesInput = z.output<
@@ -49,22 +69,24 @@ export type PublishGrpcFramesInput = z.output<
 
 /**
  * The error codes of the `ack` of a refused message. `message_not_valid`:
- * the content does not match the schema of the protocol, or the version of
- * the connector is not the version of the catalog. `capability_not_announced`:
- * the announcement does not contain the gRPC connector with the version.
+ * the content does not match the schema of the protocol, the block is not
+ * valid, or the version of the connector is not the version of the catalog.
+ * `capability_not_announced`: the announcement does not contain the gRPC
+ * connector with the version.
  */
 export type GrpcFramesRefusal =
   | AcknowledgementErrorCode.MessageNotValid
   | AcknowledgementErrorCode.CapabilityNotAnnounced;
 
 /** What the relay did with the frames of an accepted message */
-export interface GrpcFrameBatchResult {
+export interface GrpcFrameUploadResult {
   /**
    * The version of the mapping of the game version. Null: the frames gave no
-   * values, because the batch has no game version, or no mapping applies to
+   * values, because the message has no game version, or no mapping applies to
    * it.
    */
   readonly mappingVersion: number | null;
+  /** The frames that the relay did not store before */
   readonly frameCount: number;
   /** The frames that did not decode with the mapping. They gave no values. */
   readonly notDecodedFrameCount: number;
@@ -72,49 +94,35 @@ export interface GrpcFrameBatchResult {
    * The fields that the schemas of the capabilities refused, one entry for
    * each frame. A refused field removes its part or its value.
    */
-  readonly refusedFields: RefusedStateField[];
+  readonly refusedFields: readonly RefusedStateField[];
+}
+
+export interface PublishedStates {
+  /** The new current states, for the delivery to the viewers */
+  readonly states: readonly CurrentState[];
+  /**
+   * The states whose newest value did not become the current state, because
+   * it is older than the stale time: the frames waited at the desktop
+   * companion for the connection
+   */
+  readonly staleCapabilityIds: readonly StateCapabilityId[];
+  /** The new rows of the history of the fields, by their state */
+  readonly historyRowCounts: ReadonlyMap<StateCapabilityId, number>;
 }
 
 export type PublishGrpcFramesOutput =
-  | (PublishedStateValues & {
+  | (PublishedStates & {
       readonly result: AcknowledgementResult.Accepted;
-      readonly frames: GrpcFrameBatchResult;
+      readonly frames: GrpcFrameUploadResult;
     })
   | {
       readonly result: AcknowledgementResult.Refused;
       readonly errorCode: GrpcFramesRefusal;
     };
 
-/** The shortest stale time of the states (see `getObservedAt()`) */
-const MAXIMUM_FRAME_AGE_MILLISECONDS = Math.min(
-  ...STATE_CAPABILITY_IDS.map(
-    (capabilityId) => CAPABILITY_CATALOG[capabilityId].staleAfterMilliseconds,
-  ),
-);
-
-/**
- * The time of the observation of a frame, for its values and its raw frame
- * (see "Time" of `docs/architecture/remote-control-program/README.md`). The desktop
- * companion sends each frame within seconds of its arrival. A time in the
- * future or older than `MAXIMUM_FRAME_AGE_MILLISECONDS` thus comes from a
- * wrong clock of the machine. The time goes into the range from this age to
- * the arrival. A time in the range does not move, thus a resend of the same
- * frames gives outdated values and the same raw frame.
- */
-const getObservedAt = (reportedObservedAt: Date, now: Date) =>
-  new Date(
-    Math.min(
-      now.getTime(),
-      Math.max(
-        reportedObservedAt.getTime(),
-        now.getTime() - MAXIMUM_FRAME_AGE_MILLISECONDS,
-      ),
-    ),
-  );
-
-/** Null when the catalog and the announcement accept the batch */
+/** Null when the catalog and the announcement accept the message */
 const findContentProblem = (
-  content: GrpcFramesContent,
+  { content }: GrpcFrameMessage,
   announcement: PublishGrpcFramesInput["announcement"],
 ): GrpcFramesRefusal | null => {
   if (content.connector_version !== GRPC_CONNECTOR.version)
@@ -135,166 +143,6 @@ const refuse = (errorCode: GrpcFramesRefusal): PublishGrpcFramesOutput => ({
   errorCode,
 });
 
-interface DecodedFrame {
-  readonly bytes: Uint8Array<ArrayBuffer>;
-  readonly observedAt: Date;
-}
-
-interface RuntimeOwner {
-  readonly ownerId: string;
-  readonly runtimeId: string;
-}
-
-/**
- * The game sends the details of a tracked contract only in the one frame
- * where the player started to track it (see `TrackedContractInFrame`). The
- * memory keeps the last details of the runtime, and a frame of the same
- * tracked contract without details gets them (decision 66). Without details
- * in the memory, `tracked_contract` stays null. Each frame of a batch
- * changes the memory in the order of the frames.
- */
-const applyTrackedContract = (
-  memory: StateUploadMemory,
-  { ownerId, runtimeId }: RuntimeOwner,
-  values: readonly StateValue[],
-  trackedContract: TrackedContractInFrame,
-): StateValue[] => {
-  const playerStatus = values.find(
-    (stateValue) => stateValue.capability_id === CapabilityId.PlayerStatus,
-  );
-
-  switch (trackedContract) {
-    case TrackedContractInFrame.None:
-      memory.setTrackedContract(ownerId, runtimeId, null);
-      return [...values];
-
-    case TrackedContractInFrame.Details:
-      memory.setTrackedContract(
-        ownerId,
-        runtimeId,
-        playerStatus?.capability_id === CapabilityId.PlayerStatus
-          ? playerStatus.value.tracked_contract
-          : null,
-      );
-      return [...values];
-
-    case TrackedContractInFrame.WithoutDetails: {
-      const rememberedContract = memory.getTrackedContract(ownerId, runtimeId);
-      return values.map((stateValue) =>
-        stateValue.capability_id === CapabilityId.PlayerStatus
-          ? {
-              ...stateValue,
-              value: {
-                ...stateValue.value,
-                tracked_contract: rememberedContract,
-              },
-            }
-          : stateValue,
-      );
-    }
-
-    default:
-      throw new Error(
-        `Unknown tracked contract: ${trackedContract satisfies never}`,
-      );
-  }
-};
-
-/**
- * The game sends each life event only in the one frame where it happened
- * (decision 70). The memory keeps the last life event of the runtime (see
- * `loadLastLifeEvent()`), and `player_status` of each frame gets it. Each
- * frame of a batch changes the memory in the order of the frames.
- *
- * A frame without the player (the main menu, or a game that loads) clears
- * it: the game gives no spawn event when the player joins a server, thus a
- * player who left the game while dead would stay dead in the next session.
- */
-const applyLifeEvent = (
-  memory: StateUploadMemory,
-  { ownerId, runtimeId }: RuntimeOwner,
-  values: readonly StateValue[],
-  {
-    lifeEvent,
-    hasPlayer,
-  }: { readonly lifeEvent: number | null; readonly hasPlayer: boolean },
-  observedAt: Date,
-): StateValue[] => {
-  if (lifeEvent !== null)
-    memory.setLastLifeEvent(ownerId, runtimeId, {
-      type: lifeEvent,
-      occurred_at: observedAt.toISOString(),
-    });
-  else if (!hasPlayer) memory.setLastLifeEvent(ownerId, runtimeId, null);
-  const lastLifeEvent = memory.getLastLifeEvent(ownerId, runtimeId) ?? null;
-
-  return values.map((stateValue) =>
-    stateValue.capability_id === CapabilityId.PlayerStatus
-      ? {
-          ...stateValue,
-          value: { ...stateValue.value, last_life_event: lastLifeEvent },
-        }
-      : stateValue,
-  );
-};
-
-/**
- * The newest value of each capability in the frames (in the order of their
- * arrival), the frames that did not decode and the refused fields
- */
-const deriveNewestValues = (
-  mapping: GrpcFrameMapping,
-  frames: readonly DecodedFrame[],
-  memory: StateUploadMemory,
-  owner: RuntimeOwner,
-) => {
-  const newestValues = new Map<StateCapabilityId, DerivedStateValue>();
-  const notDecodedReasons: string[] = [];
-  const refusedFields: RefusedStateField[] = [];
-
-  for (const frame of frames) {
-    const result = mapGrpcFrame(mapping, frame.bytes);
-    if (!result.success) {
-      notDecodedReasons.push(result.reason);
-      continue;
-    }
-
-    refusedFields.push(...result.refusedFields);
-    const values = applyLifeEvent(
-      memory,
-      owner,
-      applyTrackedContract(
-        memory,
-        owner,
-        result.values,
-        result.trackedContract,
-      ),
-      result,
-      frame.observedAt,
-    );
-    for (const stateValue of values)
-      newestValues.set(stateValue.capability_id, {
-        stateValue,
-        observedAt: frame.observedAt,
-      });
-  }
-
-  return {
-    values: Array.from(newestValues.values()),
-    notDecodedReasons,
-    refusedFields,
-  };
-};
-
-/** A batch without a mapping gives no values of the states */
-const storeRawFramesOnly = async (
-  context: ApplicationContext,
-  rawFrameWrites: readonly Prisma.PrismaPromise<unknown>[],
-): Promise<PublishedStateValues> => {
-  await context.prisma.$transaction([...rawFrameWrites]);
-  return { states: [], historyCapabilityIds: [], ignoredValues: [] };
-};
-
 const toUniqueRefusedFields = (refusedFields: readonly RefusedStateField[]) =>
   Array.from(
     new Map(
@@ -305,34 +153,191 @@ const toUniqueRefusedFields = (refusedFields: readonly RefusedStateField[]) =>
     ).values(),
   );
 
+const countByCapabilityId = (changes: readonly StateFieldChange[]) => {
+  const counts = new Map<StateCapabilityId, number>();
+  for (const { capabilityId } of changes)
+    counts.set(capabilityId, (counts.get(capabilityId) ?? 0) + 1);
+  return counts;
+};
+
 /**
- * Stores the frames of one `grpc_frames` message of a runtime of the actor
- * (the owner): the relay service calls it with the actor of the
- * `RuntimeConnection`. It checks the permission, the schema of the protocol,
- * the version of the connector, the announcement and the Unleash flag. The
- * relay service applies the rate limit of the frame batches
+ * The observations of an upload: the values of each new frame, and the
+ * values of the last frame again at the end of the upload. The game repeated
+ * this frame until then, thus its values are still the current values.
+ */
+const observeUpload = async (
+  mapping: GrpcFrameMapping,
+  upload: GrpcFrameUpload,
+  previous: RuntimeUploadState,
+) => {
+  const derived = await deriveStateObservations(mapping, upload.frames, {
+    // The player can have changed the contract in a frame that is missing
+    trackedContract: upload.isContinuous ? previous.trackedContract : null,
+    lastLifeEvent: previous.lastLifeEvent,
+  });
+  const { details } = derived;
+
+  let lastValues: StateObservation["values"] | null;
+  if (upload.frames.length > 0)
+    lastValues =
+      derived.observations.length > 0 && derived.notDecodedReasons.length === 0
+        ? (derived.observations.at(-1)?.values ?? null)
+        : null;
+  else if (previous.lastValues !== null) lastValues = previous.lastValues;
+  else
+    lastValues =
+      upload.isSameStream && previous.lastFrameBytes !== null
+        ? deriveStoredFrameValues(mapping, previous.lastFrameBytes, details)
+        : null;
+
+  const lastFrameAt = upload.frames.at(-1)?.observedAt;
+  const observations =
+    lastValues !== null &&
+    upload.observedUntil !== null &&
+    (lastFrameAt === undefined || upload.observedUntil > lastFrameAt)
+      ? [
+          ...derived.observations,
+          { values: lastValues, observedAt: upload.observedUntil },
+        ]
+      : derived.observations;
+
+  return { ...derived, observations, lastValues };
+};
+
+/** The period of the observations, and the rows of the history of the fields */
+const recordObservations = (
+  { prisma }: ApplicationContext,
+  runtime: RuntimeOwner,
+  valueContext: StateValueContext,
+  upload: GrpcFrameUpload,
+  previous: RuntimeUploadState,
+  observations: readonly StateObservation[],
+) => {
+  const firstObservation = observations[0];
+  const lastObservation = observations.at(-1);
+  if (!firstObservation || !lastObservation)
+    return {
+      period:
+        upload.isContinuous && upload.isSameStream ? previous.period : null,
+      changes: [],
+      writes: [],
+    };
+
+  const contextKey = JSON.stringify([
+    valueContext.connectorVersion,
+    valueContext.mappingVersion,
+    valueContext.gameEnvironment,
+    valueContext.gameBuild,
+  ]);
+  const openPeriod =
+    upload.isContinuous &&
+    upload.isSameStream &&
+    previous.period?.contextKey === contextKey
+      ? previous.period
+      : null;
+  const recorder = openPeriod?.recorder.copy() ?? new StateFieldRecorder();
+  const changes = observations.flatMap(({ values, observedAt }) =>
+    recorder.observe(values, observedAt),
+  );
+
+  const periodId = openPeriod?.id ?? randomUUID();
+  const endedAt = lastObservation.observedAt;
+  const periodWrite = openPeriod
+    ? prisma.remoteControlProgramObservationPeriod.updateMany({
+        where: { id: periodId },
+        data: { endedAt },
+      })
+    : prisma.remoteControlProgramObservationPeriod.createMany({
+        data: {
+          id: periodId,
+          ...runtime,
+          ...valueContext,
+          connectorId: ConnectorId.Grpc,
+          startedAt: firstObservation.observedAt,
+          endedAt,
+        },
+      });
+
+  return {
+    period: { id: periodId, contextKey, recorder },
+    changes,
+    writes: [
+      periodWrite,
+      ...(changes.length > 0
+        ? [
+            prisma.remoteControlProgramFieldHistory.createMany({
+              data: createFieldHistoryRows(runtime.ownerId, periodId, changes),
+            }),
+          ]
+        : []),
+    ],
+  };
+};
+
+const createFrameBlockWrites = async (
+  { prisma }: ApplicationContext,
+  runtime: RuntimeOwner,
+  { content }: GrpcFrameMessage,
+  { stream, frames }: GrpcFrameUpload,
+  receivedAt: Date,
+) => {
+  const startedAt = frames[0]?.observedAt;
+  const endedAt = frames.at(-1)?.observedAt;
+  if (!startedAt || !endedAt) return [];
+
+  return [
+    prisma.remoteControlProgramFrameBlock.createMany({
+      data: {
+        ...runtime,
+        connectorVersion: content.connector_version,
+        gameEnvironment: content.game_environment,
+        gameBuild: content.game_build,
+        gameVersion: content.game_version,
+        streamId: stream?.id ?? null,
+        firstSequence: stream?.firstSequence ?? null,
+        frameCount: frames.length,
+        startedAt,
+        endedAt,
+        receivedAt,
+        block: await createGrpcFrameBlock(
+          frames.map(({ bytes, observedAt }) => ({
+            offsetMilliseconds: observedAt.getTime() - startedAt.getTime(),
+            bytes,
+          })),
+        ),
+      },
+    }),
+  ];
+};
+
+/**
+ * Stores the frames of one message of a runtime of the actor (the owner):
+ * the relay service calls it with the actor of the `RuntimeConnection`. It
+ * checks the permission, the schema of the protocol, the version of the
+ * connector, the announcement and the Unleash flag. The relay service applies
+ * the rate limit of the uploads
  * (`GRPC_CONNECTOR.minimumUploadIntervalMilliseconds`) and the runtime kind
  * before the call.
  *
- * The use case selects the mapping of the game version of the batch
- * (`findGrpcFrameMapping()`), derives the values of the states of each frame
- * and gives the newest value of each capability to the pipeline of the
- * states (`publishStateValues()`). A frame that does not decode gives no
- * values, and a field that the schema of its capability refuses removes its
- * part or its value. A batch without a game version, or without a mapping of
- * its game version, gives no values. The log gets the reasons and the
- * refused fields of a batch, without the frames and without values. The
- * memory of the relay service (`context.stateUploadMemory`) gives the
- * details of the tracked contract to the frames without them (see
- * `applyTrackedContract()`), and the last life event to `player_status` of
- * each frame (see `applyLifeEvent()`).
+ * One transaction writes:
  *
- * The use case also stores the newest frame of the batch as a raw frame, also
- * when the batch gives no values. The raw frame commits together with the
- * values. A raw frame with the time of the observation of a stored raw frame
- * of the runtime (a resend) is not stored again.
+ * - The new frames, as one block, also when they give no values. A resend
+ *   after a lost `ack` gives no new frames (see `readGrpcFrameUpload()`).
+ * - The changes of the fields of the states, and their period. A period
+ *   continues over the uploads of one stream without a gap (see "History" of
+ *   `docs/architecture/remote-control-program/README.md`).
+ * - The newest value of each state as the current state, when it is not
+ *   older than the stale time. An older value waited for the connection.
  *
- * The time of the arrival is `context.now()`, the time of the relay.
+ * The use case selects the mapping of the game version of the message
+ * (`findGrpcFrameMapping()`), and derives the values of the states of each
+ * frame. Without a mapping, the frames give no values. The log gets the
+ * reasons of the frames that did not decode and the refused fields, without
+ * the frames and without values.
+ *
+ * The memory of the relay service (`context.stateUploadMemory`) keeps the
+ * state of the runtime for its next upload. The time of the arrival is
+ * `context.now()`, the time of the relay.
  *
  * @throws ForbiddenError without `remoteControlProgram;use` or a citizen
  * (the relay service closes with `access_denied`), or when the switch of the
@@ -350,12 +355,12 @@ export const publishGrpcFrames = (
   withSpan(context, "publishGrpcFrames", async (span) => {
     const citizen = requireRemoteControlProgramUse(actor);
 
-    const parsedContent = grpcFramesContentSchema.safeParse(input.content);
-    if (!parsedContent.success)
+    const parsedMessage = grpcFrameMessageSchema.safeParse(input.message);
+    if (!parsedMessage.success)
       return refuse(AcknowledgementErrorCode.MessageNotValid);
-    const content = parsedContent.data;
+    const message = parsedMessage.data;
 
-    const contentProblem = findContentProblem(content, input.announcement);
+    const contentProblem = findContentProblem(message, input.announcement);
     if (contentProblem) return refuse(contentProblem);
 
     if (await context.isRemoteControlProgramTurnedOff())
@@ -363,99 +368,167 @@ export const publishGrpcFrames = (
         RemoteControlProgramErrorMessage.ProgramTurnedOff,
       );
 
-    const now = context.now();
-    const owner = { ownerId: citizen.id, runtimeId: input.runtime_id };
-    const frames = content.frames.map((frame): DecodedFrame => ({
-      bytes: Uint8Array.from(Buffer.from(frame.bytes, "base64")),
-      observedAt: getObservedAt(new Date(frame.observed_at), now),
-    }));
-    const mapping = findGrpcFrameMapping(content.game_version);
+    const runtime = { ownerId: citizen.id, runtimeId: input.runtime_id };
     const memory = context.stateUploadMemory ?? new StateUploadMemory();
-    if (mapping) await loadLastLifeEvent(context, memory, owner, now);
-    const { values, notDecodedReasons, refusedFields } = mapping
-      ? deriveNewestValues(mapping, frames, memory, owner)
-      : { values: [], notDecodedReasons: [], refusedFields: [] };
-    span.setAttributes({
-      "remote_control_program.mapping_version": mapping?.version ?? "none",
-      "remote_control_program.frame_count": frames.length,
-      "remote_control_program.not_decoded_frame_count":
-        notDecodedReasons.length,
-      "remote_control_program.refused_field_count": refusedFields.length,
-    });
 
-    const logContext = {
-      ownerCitizenId: citizen.id,
-      runtimeId: input.runtime_id,
-      gameVersion: content.game_version,
-      mappingVersion: mapping?.version ?? null,
-    };
-    if (notDecodedReasons.length > 0)
-      context.log.warn("Frames of an upload did not decode", {
-        ...logContext,
-        notDecodedFrameCount: notDecodedReasons.length,
-        frameCount: frames.length,
-        reasons: Array.from(new Set(notDecodedReasons)),
+    return memory.runExclusive(runtime, async () => {
+      const now = context.now();
+      const previous = await loadRuntimeUploadState(
+        context,
+        memory,
+        runtime,
+        new Date(now.getTime() - MAXIMUM_BUFFERED_FRAME_AGE_MILLISECONDS),
+        MAXIMUM_STORED_BLOCK_BYTES,
+      );
+      const upload = await readGrpcFrameUpload(message, previous, now);
+      if (upload === null)
+        return refuse(AcknowledgementErrorCode.MessageNotValid);
+
+      const { content } = message;
+      const { frames } = upload;
+      const mapping = findGrpcFrameMapping(content.game_version);
+      const { observations, details, notDecodedReasons, ...observed } = mapping
+        ? await observeUpload(mapping, upload, previous)
+        : {
+            observations: [],
+            details: { trackedContract: null, lastLifeEvent: null },
+            notDecodedReasons: [],
+            refusedFields: [],
+            lastValues: null,
+          };
+      const { refusedFields, lastValues } = observed;
+      span.setAttributes({
+        "remote_control_program.mapping_version": mapping?.version ?? "none",
+        "remote_control_program.frame_count": frames.length,
+        "remote_control_program.not_decoded_frame_count":
+          notDecodedReasons.length,
+        "remote_control_program.refused_field_count": refusedFields.length,
       });
-    if (refusedFields.length > 0)
-      context.log.warn(
-        "The schemas refused fields of the frames of an upload",
-        {
+
+      const logContext = {
+        ownerCitizenId: citizen.id,
+        runtimeId: input.runtime_id,
+        gameVersion: content.game_version,
+        mappingVersion: mapping?.version ?? null,
+      };
+      if (notDecodedReasons.length > 0)
+        context.log.warn("Frames of an upload did not decode", {
           ...logContext,
-          refusedFields: toUniqueRefusedFields(refusedFields),
-        },
+          notDecodedFrameCount: notDecodedReasons.length,
+          frameCount: frames.length,
+          reasons: Array.from(new Set(notDecodedReasons)),
+        });
+      if (refusedFields.length > 0)
+        context.log.warn(
+          "The schemas refused fields of the frames of an upload",
+          {
+            ...logContext,
+            refusedFields: toUniqueRefusedFields(refusedFields),
+          },
+        );
+
+      const writes: Prisma.PrismaPromise<unknown>[] =
+        await createFrameBlockWrites(context, runtime, message, upload, now);
+      const states: CurrentState[] = [];
+      const staleCapabilityIds: StateCapabilityId[] = [];
+      let period = null;
+      let changes: readonly StateFieldChange[] = [];
+
+      if (mapping) {
+        const valueContext: StateValueContext = {
+          connectorVersion: content.connector_version,
+          mappingVersion: mapping.version,
+          gameEnvironment: content.game_environment,
+          gameBuild: content.game_build,
+        };
+        const recorded = recordObservations(
+          context,
+          runtime,
+          valueContext,
+          upload,
+          previous,
+          observations,
+        );
+        ({ period, changes } = recorded);
+        writes.push(...recorded.writes);
+
+        for (const value of getNewestValues(observations)) {
+          if (
+            now.getTime() - value.observedAt.getTime() >
+            GRPC_STALE_AFTER_MILLISECONDS
+          ) {
+            staleCapabilityIds.push(value.stateValue.capability_id);
+            continue;
+          }
+
+          states.push(
+            createCurrentState(
+              runtime,
+              ConnectorId.Grpc,
+              valueContext,
+              value,
+              now,
+            ),
+          );
+          writes.push(
+            createCurrentStateWrite(
+              context.prisma,
+              runtime,
+              ConnectorId.Grpc,
+              valueContext,
+              value,
+              now,
+            ),
+          );
+        }
+      }
+
+      if (writes.length > 0)
+        try {
+          await context.prisma.$transaction(writes);
+        } catch (error) {
+          memory.setAfterFailedWrite(runtime, previous, now);
+          throw error;
+        }
+
+      // A resend changes nothing
+      const isNewObservation = upload.observedUntil !== null;
+      memory.set(
+        runtime,
+        isNewObservation
+          ? {
+              position: upload.stream && {
+                streamId: upload.stream.id,
+                nextSequence: upload.stream.nextSequence,
+              },
+              lastObservedAt: upload.observedUntil,
+              lastReportedAt: upload.lastReportedAt,
+              ...details,
+              lastValues,
+              lastFrameBytes: frames.at(-1)?.bytes ?? previous.lastFrameBytes,
+              period,
+            }
+          : previous,
+        now,
       );
 
-    const newestFrame = frames.at(-1);
-    const rawFrameWrites = newestFrame
-      ? [
-          context.prisma.remoteControlProgramRawFrame.createMany({
-            data: {
-              ...owner,
-              connectorVersion: content.connector_version,
-              gameEnvironment: content.game_environment,
-              gameBuild: content.game_build,
-              gameVersion: content.game_version,
-              observedAt: newestFrame.observedAt,
-              receivedAt: now,
-              bytes: newestFrame.bytes,
-            },
-            skipDuplicates: true,
-          }),
-        ]
-      : [];
-    const published =
-      mapping === null
-        ? await storeRawFramesOnly(context, rawFrameWrites)
-        : await publishStateValues(context, {
-            ...owner,
-            connectorId: ConnectorId.Grpc,
-            valueContext: {
-              connectorVersion: content.connector_version,
-              mappingVersion: mapping.version,
-              gameEnvironment: content.game_environment,
-              gameBuild: content.game_build,
-            },
-            values,
-            now,
-            memory,
-            additionalWrites: rawFrameWrites,
-          });
+      const historyRowCounts = countByCapabilityId(changes);
+      span.setAttributes({
+        "remote_control_program.history_row_count": changes.length,
+        "remote_control_program.stale_state_count": staleCapabilityIds.length,
+      });
 
-    span.setAttributes({
-      "remote_control_program.history_row_count":
-        published.historyCapabilityIds.length,
-      "remote_control_program.ignored_value_reasons":
-        published.ignoredValues.map((ignoredValue) => ignoredValue.reason),
+      return {
+        result: AcknowledgementResult.Accepted,
+        states,
+        staleCapabilityIds,
+        historyRowCounts,
+        frames: {
+          mappingVersion: mapping?.version ?? null,
+          frameCount: frames.length,
+          notDecodedFrameCount: notDecodedReasons.length,
+          refusedFields,
+        },
+      };
     });
-
-    return {
-      result: AcknowledgementResult.Accepted,
-      ...published,
-      frames: {
-        mappingVersion: mapping?.version ?? null,
-        frameCount: frames.length,
-        notDecodedFrameCount: notDecodedReasons.length,
-        refusedFields,
-      },
-    };
   });

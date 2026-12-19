@@ -303,11 +303,7 @@ model RemoteControlProgramCurrentState {
   observedAt        DateTime  @db.Timestamptz(3)
   /// The time of the arrival at the relay
   receivedAt        DateTime  @db.Timestamptz(3)
-  /// The arrival time of the last history row that an upload of this row
-  /// wrote. NULL before the first history row. The relay writes the next
-  /// history row of the owner, capability and connector when
-  /// `historyIntervalMilliseconds` of the capability passed since the latest
-  /// value of this column in the rows of all runtimes.
+  /// Not used any more
   historyRecordedAt DateTime? @db.Timestamptz(3)
   createdAt         DateTime  @default(now()) @db.Timestamptz(3)
   updatedAt         DateTime  @updatedAt @db.Timestamptz(3)
@@ -317,6 +313,138 @@ model RemoteControlProgramCurrentState {
   @@unique([ownerId, capabilityId, connectorId, runtimeId])
 }
 
+/// A period in which a runtime observed the game without a gap (see "History"
+/// of the concept). It starts with the first frame, and ends with the last
+/// observation. The relay starts a new period after a gap, for a different
+/// game context or mapping, and when it does not know the last values of the
+/// fields (for example after its restart). The rows of the field history
+/// refer to their period for the context (principle 13). Without the periods,
+/// the history cannot tell an unchanged value from a closed game.
+///
+/// No foreign keys, like `LogAnalyzerEntry.runtimeId`: the period stays when
+/// the owner or the runtime goes.
+model RemoteControlProgramObservationPeriod {
+  id               String   @id @default(cuid(2))
+  /// The citizen id of the owner
+  ownerId          String
+  runtimeId        String   @db.Uuid
+  /// A value of `ConnectorId` of the domain, for example "grpc"
+  connectorId      String
+  connectorVersion Int
+  /// The version of the mapping that derived the values from the frames. It
+  /// also tells the versions of the capabilities.
+  mappingVersion   Int
+  /// For example "LIVE". NULL when the connector does not know it.
+  gameEnvironment  String?
+  /// For example "13220821". NULL when the connector does not know it.
+  gameBuild        String?
+  /// The time of the observation of the first frame
+  startedAt        DateTime @db.Timestamptz(3)
+  /// The time of the last observation, also of an unchanged frame. The relay
+  /// moves it with each upload.
+  endedAt          DateTime @db.Timestamptz(3)
+  createdAt        DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime @updatedAt @db.Timestamptz(3)
+
+  /// The periods of one owner in a time range
+  @@index([ownerId, startedAt])
+}
+
+/// The history of the fields of the states: one row for each change of one
+/// field (see `STATE_FIELD_DEFINITIONS` of the domain for the fields and for
+/// the minimum time between two rows of a field). A row without a value tells
+/// that the game gave no value any more. A field without a row since the
+/// start of its period has no value.
+///
+/// A hypertable of TimescaleDB with a compression policy (see the migration
+/// remote_control_program_field_history). TimescaleDB requires the time
+/// column in each unique index, thus the primary key contains `observedAt`.
+/// The rows are immutable: the relay only inserts. No foreign keys: the rows
+/// stay when the owner goes, and an insert does not check other tables.
+///
+/// A hand-written CHECK constraint (`value_check`) makes sure that a row has
+/// a maximum of one value.
+model RemoteControlProgramFieldHistory {
+  /// A number, because a random text in each row would be the largest part of
+  /// the compressed rows
+  id            BigInt   @default(autoincrement())
+  /// The `RemoteControlProgramObservationPeriod` of the row
+  periodId      String
+  /// The citizen id of the owner, for the filters of the grants
+  ownerId       String
+  /// A value of `CapabilityId` of the domain with the kind "state"
+  capabilityId  String
+  /// The JSON path in the value of the state, for example
+  /// "vehicle.quantum_travel.state" or "locations[0].id"
+  fieldPath     String
+  /// The time of the observation, the partition column of the hypertable
+  observedAt    DateTime @db.Timestamptz(3)
+  /// The value at the start of the period. It is a change only when the last
+  /// value of the period before it is different.
+  isPeriodStart Boolean
+  numberValue   Float?
+  textValue     String?
+  booleanValue  Boolean?
+
+  @@id([id, observedAt])
+  /// The history of one field of one owner in a time range
+  @@index([ownerId, capabilityId, fieldPath, observedAt])
+}
+
+/// The frames of the gRPC connector: the messages of the gRPC interface of
+/// the game, as the desktop companion received them. The relay derives the
+/// states from the frames. One row has all frames of one upload, and later
+/// of one minute, as one compressed block (see `grpcFrameBlock.ts` of the
+/// domain).
+///
+/// A hypertable of TimescaleDB without a compression policy, because the
+/// blocks are compressed. No foreign keys, like the field history. A
+/// hand-written partial index finds the blocks without `mergedAt`.
+model RemoteControlProgramFrameBlock {
+  id               String    @default(cuid(2))
+  /// The citizen id of the owner
+  ownerId          String
+  runtimeId        String    @db.Uuid
+  /// The version of the gRPC connector
+  connectorVersion Int
+  /// For example "LIVE". NULL when the connector does not know it.
+  gameEnvironment  String?
+  /// For example "13220821". NULL when the connector does not know it.
+  gameBuild        String?
+  /// `Version` of `build_manifest.id` of the environment folder, for
+  /// example "4.10.201.48085". The relay selects the mapping with it. NULL
+  /// when the connector does not know it: the relay then derives no states.
+  gameVersion      String?
+  /// `stream_id` of the protocol. NULL for a runtime of protocol 6 or lower.
+  streamId         String?   @db.Uuid
+  /// The number of the first frame in its stream. NULL like `streamId`.
+  firstSequence    BigInt?
+  frameCount       Int
+  /// The time of the observation of the first frame, the partition column of
+  /// the hypertable
+  startedAt        DateTime  @db.Timestamptz(3)
+  /// The time of the observation of the last frame
+  endedAt          DateTime  @db.Timestamptz(3)
+  /// The time of the arrival at the relay
+  receivedAt       DateTime  @db.Timestamptz(3)
+  /// The zstd compression of the frames
+  block            Bytes
+  /// The time when the relay merged the blocks of the minute of the block.
+  /// NULL before it.
+  mergedAt         DateTime? @db.Timestamptz(3)
+
+  @@id([id, startedAt])
+  /// The last block of a runtime
+  @@index([ownerId, runtimeId, startedAt(sort: Desc)])
+  /// The newest block of an owner, which the Game Telemetry Inspector reads
+  /// every few seconds
+  @@index([ownerId, startedAt(sort: Desc)])
+}
+
+// The tables of the history before the field history, and the single frames.
+// Only the script that copies them into the field history and into the frame
+// blocks reads them.
+//
 // The history of the states (see "History" of the concept). Each model is a
 // hypertable of TimescaleDB with a compression policy (see the migrations
 // remote_control_program_states and
@@ -329,9 +457,8 @@ model RemoteControlProgramCurrentState {
 // The columns of the context (principle 13) are the same in each model. Each
 // value column is one field of the value of the capability version.
 
-/// The history of `player_status`, one row each
-/// `historyIntervalMilliseconds` at most for each owner and connector. The
-/// rows of the capability versions 1 and 2 are in the same table:
+/// The history of `player_status`, at most one row each 30 seconds for each
+/// owner and connector. The rows of the capability versions 1 and 2 are in the same table:
 /// `capabilityVersion` tells which columns a row has. Each part of the value
 /// (the vitals, the vehicle, the weapons and the tracked contract) is
 /// complete or empty: a row without a part has NULL in all columns of the
