@@ -731,13 +731,20 @@ export const GAME_ACTION_NAMES = GAME_ACTIONS.map(({ name }) => name) as [
  * ship. The control UIs protect them against an accidental press. StarDeck
  * protects the same actions.
  */
-export const DESTRUCTIVE_GAME_ACTION_NAMES: ReadonlySet<GameActionName> =
-  new Set([
-    "v_self_destruct",
-    "v_eject",
-    "v_emergency_exit",
-    "v_jettison_volatile_cargo",
-  ]);
+export const DESTRUCTIVE_GAME_ACTION_NAMES = [
+  "v_self_destruct",
+  "v_eject",
+  "v_emergency_exit",
+  "v_jettison_volatile_cargo",
+] as const satisfies readonly GameActionName[];
+
+export type DestructiveGameActionName =
+  (typeof DESTRUCTIVE_GAME_ACTION_NAMES)[number];
+
+export const isDestructiveGameAction = (
+  actionName: string,
+): actionName is DestructiveGameActionName =>
+  DESTRUCTIVE_GAME_ACTION_NAMES.some((name) => name === actionName);
 
 export const gameActionNameSchema = z.enum(GAME_ACTION_NAMES);
 

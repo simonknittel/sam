@@ -1,8 +1,8 @@
 "use client";
 
-import { getDestructiveActionText } from "@/modules/remote-control-program/utils/destructiveActions";
 import {
   GAME_ACTIONS,
+  isDestructiveGameAction,
   type DashboardWidgetType,
   type GameActionCategory,
 } from "@sam-monorepo/domain";
@@ -56,7 +56,7 @@ export const ActionWidget = ({ widget }: Props) => {
     widget.width >= MINIMUM_WIDTH_OF_WIDE_KEY && widget.width > widget.height;
   const request = () => void requestAction(actionName, holdMilliseconds);
 
-  if (getDestructiveActionText(actionName) !== undefined)
+  if (isDestructiveGameAction(actionName))
     return (
       <HudHoldKey
         label={label}
