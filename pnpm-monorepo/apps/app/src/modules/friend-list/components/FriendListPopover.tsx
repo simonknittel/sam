@@ -30,8 +30,11 @@ export const FriendListPopover = ({
 }: Props) => {
   const [isOpen, setIsOpen] = useState(false);
   const query = useFriendListQuery(isTriggerVisible);
-  const activeCount =
-    query.data?.friends.filter(({ isActive }) => isActive).length ?? 0;
+  const activeCount = query.data
+    ? [query.data.viewer, ...query.data.friends].filter(
+        ({ isActive }) => isActive,
+      ).length
+    : 0;
 
   const changeOpen = (open: boolean) => {
     setIsOpen(open);

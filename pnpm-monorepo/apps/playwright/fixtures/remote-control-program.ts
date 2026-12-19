@@ -79,8 +79,8 @@ export const sharingPopoverTrigger = (page: Page) =>
 
 /**
  * The trigger of the friend list in the top bar, or on a small viewport in the
- * flyout of the mobile action bar. Its name tells the number of the other
- * active citizens.
+ * flyout of the mobile action bar. Its name tells the number of the
+ * active citizens, including the viewer.
  */
 export const friendListTrigger = (page: Page) =>
   page.getByRole("button", { name: /^Freundesliste(: \d+ online)?$/ });
