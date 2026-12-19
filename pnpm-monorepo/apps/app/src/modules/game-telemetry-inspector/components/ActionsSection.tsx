@@ -1,40 +1,12 @@
 "use client";
 
 import { Tile } from "@/modules/common/components/Tile";
-import { formatActionResult } from "@/modules/remote-control-program/utils/actionResultTexts";
-import { SESSION_EXPIRED_TEXT } from "@/modules/remote-control-program/utils/remoteControlProgramTexts";
-import { api } from "@/trpc/react";
-import { ActionResult, type GameActionName } from "@sam-monorepo/domain";
-import { TRPCClientError } from "@trpc/client";
-import { useState } from "react";
-import toast from "react-hot-toast";
+import { useGameActionRequests } from "@/modules/remote-control-program/hooks/useGameActionRequests";
 import {
   ACTION_CATEGORIES,
   INSPECTOR_SECTION_IDS,
 } from "../utils/inspectorSections";
 import { ActionButton } from "./ActionButton";
-
-const REQUEST_ERROR_TEXT = "Die Aktion konnte nicht gesendet werden.";
-
-/**
- * The procedure gives a German text for its refusals (see
- * `requestGameAction` of the tRPC router). A refusal of the remote access
- * layer or of the runtime is a result, not an error.
- */
-const getRequestErrorText = (error: unknown) => {
-  if (!(error instanceof TRPCClientError)) return REQUEST_ERROR_TEXT;
-
-  const code: unknown = (error.data as { code?: unknown } | undefined)?.code;
-  if (code === "UNAUTHORIZED") return SESSION_EXPIRED_TEXT;
-  if (
-    code === "FORBIDDEN" ||
-    code === "NOT_FOUND" ||
-    code === "BAD_REQUEST" ||
-    code === "TOO_MANY_REQUESTS"
-  )
-    return error.message;
-  return REQUEST_ERROR_TEXT;
-};
 
 interface Props {
   readonly ownerCitizenId: string;
@@ -53,10 +25,10 @@ interface Props {
  * requests belong to one citizen.
  */
 export const ActionsSection = ({ ownerCitizenId, actionNames }: Props) => {
-  const utils = api.useUtils();
-  const [pendingActionNames, setPendingActionNames] = useState<
-    ReadonlySet<string>
-  >(() => new Set());
+  const { pendingActionNames, requestAction } = useGameActionRequests({
+    ownerCitizenId,
+    hasSuccessToast: true,
+  });
 
   const categories = ACTION_CATEGORIES.flatMap(({ category, actions }) => {
     const requestableActions = actions.filter((action) =>
@@ -66,44 +38,6 @@ export const ActionsSection = ({ ownerCitizenId, actionNames }: Props) => {
       ? [{ category, actions: requestableActions }]
       : [];
   });
-
-  const setPending = (actionName: string, isPending: boolean) =>
-    setPendingActionNames((current) => {
-      const next = new Set(current);
-      if (isPending) next.add(actionName);
-      else next.delete(actionName);
-      return next;
-    });
-
-  const requestAction = async (
-    actionName: GameActionName,
-    holdMilliseconds: number | null,
-  ) => {
-    setPending(actionName, true);
-
-    const outcome = await utils.client.remoteControlProgram.requestGameAction
-      .mutate({
-        owner_citizen_id: ownerCitizenId,
-        action_name: actionName,
-        hold_milliseconds: holdMilliseconds,
-      })
-      .then(
-        (request) => ({
-          isApplied: request.result === ActionResult.Applied,
-          text: formatActionResult(request.result, request.reason),
-        }),
-        (error: unknown) => ({
-          isApplied: false,
-          text: getRequestErrorText(error),
-        }),
-      );
-
-    if (outcome.isApplied) toast.success(`${actionName}: ${outcome.text}`);
-    else toast.error(`${actionName}: ${outcome.text}`);
-    setPending(actionName, false);
-    // The log has the request, also after an error of the answer
-    void utils.remoteControlProgram.listActionRequests.invalidate();
-  };
 
   return (
     <Tile

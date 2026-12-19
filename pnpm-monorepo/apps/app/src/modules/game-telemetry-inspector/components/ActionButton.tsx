@@ -10,25 +10,13 @@ import {
   PopoverBaseUI,
   useOptionalPopoverBaseUI,
 } from "@/modules/common/components/PopoverBaseUI";
+import { getDestructiveActionText } from "@/modules/remote-control-program/utils/destructiveActions";
 import {
   GAME_ACTIONS_CAPABILITY,
   type GameActionDefinition,
 } from "@sam-monorepo/domain";
 import clsx from "clsx";
 import { useState, type FormEvent, type ReactNode } from "react";
-
-/**
- * The actions that the owner cannot undo, or that harm the player or the
- * ship. A request asks first.
- */
-const DESTRUCTIVE_ACTION_TEXTS: Readonly<Record<string, string>> = {
-  v_self_destruct: "Damit startet die Selbstzerstörung des Schiffs.",
-  v_eject:
-    "Damit wird der Spieler mit dem Schleudersitz aus dem Schiff katapultiert.",
-  v_emergency_exit:
-    "Damit verlässt der Spieler sofort seinen Sitz (Notausstieg).",
-  v_jettison_volatile_cargo: "Damit wird die instabile Fracht abgeworfen.",
-};
 
 /** The look of `Button2` (secondary), for the trigger of the popover */
 const BUTTON_CLASS_NAME =
@@ -103,7 +91,7 @@ interface ActionFormProps {
  * `<form action>`: React resets the hold time after an action.
  */
 const ActionForm = ({ action, onRequest, children }: ActionFormProps) => {
-  const destructiveText = DESTRUCTIVE_ACTION_TEXTS[action.name];
+  const destructiveText = getDestructiveActionText(action.name);
   const confirmation = useSubmitConfirmation(destructiveText !== undefined);
   const popover = useOptionalPopoverBaseUI();
   const [holdMilliseconds, setHoldMilliseconds] = useState("");
