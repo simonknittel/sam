@@ -322,7 +322,7 @@ export const getCountermeasureSeverities = ({
 const IMPAIRED_SHIP_PERCENT = 70;
 const CRITICAL_SHIP_PERCENT = 30;
 
-const getShipRatioSeverity = (ratio: number) => {
+export const getShipRatioSeverity = (ratio: number) => {
   const shownPercent = getShownPercent(ratio);
   if (shownPercent <= 0) return LiveStatusSeverity.High;
   if (shownPercent < CRITICAL_SHIP_PERCENT) return LiveStatusSeverity.Medium;
