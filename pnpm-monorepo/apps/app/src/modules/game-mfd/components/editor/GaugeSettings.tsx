@@ -1,18 +1,29 @@
 import { RadioGroup } from "@/modules/common/components/form/RadioGroup";
 import {
-  GAUGE_FIELDS,
   GaugeFieldId,
   getGaugeDisplays,
   type DashboardWidgetSettings,
   type DashboardWidgetWithSettings,
 } from "@sam-monorepo/domain";
+import { GAUGE_PRESENTATIONS } from "../../gauges/gaugePresentations";
 import { GAUGE_DISPLAY_LABELS } from "./editorTexts";
+import {
+  GAUGE_FIELD_GROUP_TEXTS,
+  GAUGE_FIELD_TEXTS,
+  GaugeFieldGroup,
+} from "./gaugeFieldTexts";
 import { SettingsPicker } from "./SettingsPicker";
 
-const GAUGE_ITEMS = Object.values(GaugeFieldId).map((id) => ({
-  id,
-  name: GAUGE_FIELDS[id].name,
-}));
+const GAUGE_ITEMS = Object.values(GaugeFieldGroup).flatMap((group) =>
+  Object.values(GaugeFieldId)
+    .filter((id) => GAUGE_FIELD_TEXTS[id].group === group)
+    .map((id) => ({
+      id,
+      name: GAUGE_FIELD_TEXTS[id].name,
+      label: GAUGE_PRESENTATIONS[id].label,
+      group: { id: group, name: GAUGE_FIELD_GROUP_TEXTS[group] },
+    })),
+);
 
 type GaugeDashboardWidget =
   DashboardWidgetWithSettings<DashboardWidgetSettings.Gauge>;

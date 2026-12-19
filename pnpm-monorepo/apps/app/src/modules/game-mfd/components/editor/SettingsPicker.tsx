@@ -8,10 +8,16 @@ import { searchItems } from "@/modules/common/components/ItemPicker/searchItems"
 import { useId, useState } from "react";
 import { FaChevronDown } from "react-icons/fa";
 
+export interface SettingsPickerItem<Id extends string> extends ItemPickerItem {
+  readonly id: Id;
+  /** The English label of the widget, which the search also finds */
+  readonly label: string;
+}
+
 interface Props<Id extends string> {
   readonly label: string;
   readonly searchPlaceholder: string;
-  readonly items: readonly (ItemPickerItem & { readonly id: Id })[];
+  readonly items: readonly SettingsPickerItem<Id>[];
   readonly value: Id;
   readonly onChange: (id: Id) => void;
 }
@@ -32,6 +38,7 @@ export const SettingsPicker = <Id extends string>({
   const selectedItem = items.find(({ id }) => id === value);
   const { matchedIds, isListed, getNameContent } = searchItems(items, query, [
     "name",
+    "label",
     "id",
   ]);
 

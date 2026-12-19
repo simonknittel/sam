@@ -9,20 +9,25 @@ import {
 import { useId } from "react";
 import { GAME_ACTION_PRESENTATIONS } from "../../utils/gameActionPresentations";
 import { HudIcon } from "../hud/HudIcon";
+import {
+  GAME_ACTION_CATEGORY_TEXTS,
+  GAME_ACTION_TEXTS,
+} from "./gameActionTexts";
 import { SettingsPicker } from "./SettingsPicker";
 
 const ACTION_ITEMS = GAME_ACTION_CATEGORIES.flatMap((category) =>
   GAME_ACTIONS.filter((action) => action.category === category).map(
     ({ name }) => ({
       id: name,
-      name: `${GAME_ACTION_PRESENTATIONS[name].label} (${name})`,
+      name: GAME_ACTION_TEXTS[name],
+      label: GAME_ACTION_PRESENTATIONS[name].label,
       icon: (
         <HudIcon
           name={GAME_ACTION_PRESENTATIONS[name].icon}
           className="size-5"
         />
       ),
-      group: { id: category, name: category },
+      group: { id: category, name: GAME_ACTION_CATEGORY_TEXTS[category] },
     }),
   ),
 );
@@ -50,21 +55,27 @@ export const ActionSettings = ({ widget, onChange }: Props) => {
 
   return (
     <>
-      <SettingsPicker
-        label="Aktion"
-        searchPlaceholder="Aktion suchen"
-        items={ACTION_ITEMS}
-        value={action_name}
-        onChange={(newActionName) =>
-          onChange({
-            ...widget,
-            action_name: newActionName,
-            hold_milliseconds: getGameAction(newActionName)?.holdable
-              ? hold_milliseconds
-              : null,
-          })
-        }
-      />
+      <div>
+        <SettingsPicker
+          label="Aktion"
+          searchPlaceholder="Aktion suchen"
+          items={ACTION_ITEMS}
+          value={action_name}
+          onChange={(newActionName) =>
+            onChange({
+              ...widget,
+              action_name: newActionName,
+              hold_milliseconds: getGameAction(newActionName)?.holdable
+                ? hold_milliseconds
+                : null,
+            })
+          }
+        />
+
+        <p className="mt-1 text-xs text-white/40">
+          Name im Spiel: <span className="font-mono">{action_name}</span>
+        </p>
+      </div>
 
       {getGameAction(action_name)?.holdable && (
         <div>
