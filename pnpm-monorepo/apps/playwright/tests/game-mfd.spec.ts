@@ -68,9 +68,10 @@ test("a citizen creates a dashboard from a template and shares it, and a second 
   const dashboardUrl = page.url();
   await expect(page.getByText(SHIP_NAME)).toBeVisible();
 
+  await page.getByRole("link", { name: "Bearbeiten" }).click();
   const shareLink = page.getByRole("link", { name: "Teilen", exact: true });
   await clickUntilVisible(
-    page.getByRole("button", { name: "Aktionen" }),
+    page.getByText("Einstellungen", { exact: true }),
     shareLink,
   );
   await shareLink.click();
@@ -94,17 +95,12 @@ test("a citizen creates a dashboard from a template and shares it, and a second 
   await expect(page.getByText(SHIP_NAME)).toBeHidden();
   await expect(page.getByRole("link", { name: "Bearbeiten" })).toBeHidden();
 
-  const duplicateButton = page.getByRole("button", { name: "Duplizieren" });
+  const duplicateDialog = modal(page, "Dashboard duplizieren");
   await clickUntilVisible(
-    page.getByRole("button", { name: "Aktionen" }),
-    duplicateButton,
+    page.getByRole("button", { name: "Duplizieren" }),
+    duplicateDialog,
   );
-  await expect(shareLink).toBeHidden();
-  await expect(page.getByRole("button", { name: "Löschen" })).toBeHidden();
-  await duplicateButton.click();
-  await modal(page, "Dashboard duplizieren")
-    .getByRole("button", { name: "Duplizieren" })
-    .click();
+  await duplicateDialog.getByRole("button", { name: "Duplizieren" }).click();
   await expect(
     page.getByRole("heading", { name: "Pilot (Kopie)" }),
   ).toBeVisible();

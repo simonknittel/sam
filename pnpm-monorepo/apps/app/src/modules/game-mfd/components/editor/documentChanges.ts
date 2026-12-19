@@ -1,3 +1,4 @@
+import { arrayMove } from "@dnd-kit/sortable";
 import {
   createDefaultWidget,
   DASHBOARD_PAGE_LIMITS,
@@ -227,21 +228,38 @@ export const removePage = (
     })),
 });
 
-/** `offset`: -1 moves the page to the left, 1 to the right */
+/**
+ * The page goes to the place of the other page. The tabs of the page switchers
+ * follow the order of the pages.
+ */
 export const movePage = (
   document: DashboardDocument,
   pageId: string,
-  offset: -1 | 1,
+  otherPageId: string,
 ): DashboardDocument => {
-  const index = document.pages.findIndex(({ id }) => id === pageId);
-  const otherPage = document.pages[index + offset];
-  if (!otherPage) return document;
+  const pageIds = document.pages.map(({ id }) => id);
+  const pages = arrayMove(
+    [...document.pages],
+    pageIds.indexOf(pageId),
+    pageIds.indexOf(otherPageId),
+  );
 
-  const pages = [...document.pages];
-  pages[index + offset] = pages[index]!;
-  pages[index] = otherPage;
-
-  return { ...document, pages };
+  return {
+    ...document,
+    pages: pages.map((page) => ({
+      ...page,
+      widgets: page.widgets.map((widget) =>
+        hasPageIds(widget)
+          ? {
+              ...widget,
+              page_ids: pages
+                .map(({ id }) => id)
+                .filter((id) => widget.page_ids.includes(id)),
+            }
+          : widget,
+      ),
+    })),
+  };
 };
 
 export const changePageSettings = (

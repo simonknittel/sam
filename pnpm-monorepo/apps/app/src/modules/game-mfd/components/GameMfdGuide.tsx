@@ -120,8 +120,9 @@ export const GameMfdGuide = ({ className }: Props) => (
             content: (
               <>
                 Über <UiLabel icon={FaPen}>Bearbeiten</UiLabel> fügst du Widgets
-                hinzu, verschiebst sie und änderst ihre Größe. Auch Farbe und
-                Abstände bestimmst du selbst.
+                hinzu, verschiebst sie und änderst ihre Größe. Unter{" "}
+                <UiLabel>Einstellungen</UiLabel> bestimmst du Farbe und Abstände
+                und teilst dein Dashboard.
               </>
             ),
           },

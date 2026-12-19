@@ -9,14 +9,13 @@ import {
   type DashboardPage,
 } from "@sam-monorepo/domain";
 import { useState } from "react";
-import { FaArrowLeft, FaArrowRight, FaTrash } from "react-icons/fa6";
+import { FaTrash } from "react-icons/fa6";
 import { CheckboxField } from "./CheckboxField";
 import { ConfirmDialog } from "./ConfirmDialog";
 import {
   changePageSettings,
   getMinimumGrid,
   isPageReachable,
-  movePage,
   setPageSituation,
 } from "./documentChanges";
 import { SITUATION_LABELS } from "./editorTexts";
@@ -36,7 +35,6 @@ export const PageSettingsPanel = ({
 }: Props) => {
   const [isRemoveOpen, setIsRemoveOpen] = useState(false);
   const { pages } = document;
-  const index = pages.findIndex(({ id }) => id === page.id);
   const minimumGrid = getMinimumGrid(page);
 
   return (
@@ -119,25 +117,7 @@ export const PageSettingsPanel = ({
       </fieldset>
 
       {pages.length > 1 && (
-        <div className="flex flex-wrap gap-2">
-          {index > 0 && (
-            <Button2
-              type="button"
-              variant={Button2Variant.Secondary}
-              onClick={() => onChange(movePage(document, page.id, -1))}
-            >
-              <FaArrowLeft /> Nach links
-            </Button2>
-          )}
-          {index < pages.length - 1 && (
-            <Button2
-              type="button"
-              variant={Button2Variant.Secondary}
-              onClick={() => onChange(movePage(document, page.id, 1))}
-            >
-              Nach rechts <FaArrowRight />
-            </Button2>
-          )}
+        <div className="flex">
           <Button2
             type="button"
             variant={Button2Variant.Secondary}

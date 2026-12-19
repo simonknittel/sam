@@ -9,23 +9,22 @@ import type { GameMfdDashboardDetails } from "@sam-monorepo/application";
 import {
   createDefaultWidget,
   MAXIMUM_DASHBOARD_PAGE_WIDGETS,
-  MAXIMUM_DASHBOARD_PAGES,
   type DashboardDocument,
   type DashboardWidgetPlace,
   type DashboardWidgetSize,
   type DashboardWidgetType,
   type StoredDashboardWidget,
 } from "@sam-monorepo/domain";
-import clsx from "clsx";
 import { useRouter } from "next/navigation";
 import { parseAsString, useQueryState } from "nuqs";
 import { useRef, useState } from "react";
 import toast from "react-hot-toast";
-import { FaFloppyDisk, FaPlus } from "react-icons/fa6";
+import { FaFloppyDisk } from "react-icons/fa6";
 import { updateGameMfdDashboard } from "../../actions/updateGameMfdDashboard";
 import { SampleDashboardProvider } from "../../runtime/SampleDashboardProvider";
 import { getGameMfdDashboardPath } from "../../utils/gameMfdPaths";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { DashboardActions } from "./DashboardActions";
 import { getDraftProblem, type DashboardDraft } from "./dashboardDraft";
 import { DashboardSettingsPanel } from "./DashboardSettingsPanel";
 import {
@@ -33,11 +32,13 @@ import {
   addWidget,
   changeWidget,
   findFreePlace,
+  movePage,
   removePage,
   removeWidget,
 } from "./documentChanges";
 import { EditorGrid } from "./EditorGrid";
 import { PageSettingsPanel } from "./PageSettingsPanel";
+import { PageTabs } from "./PageTabs";
 import { useUnsavedChangesGuard } from "./useUnsavedChangesGuard";
 import { WidgetCatalogPanel } from "./WidgetCatalogPanel";
 import { WidgetSettingsPanel } from "./WidgetSettingsPanel";
@@ -45,13 +46,13 @@ import { WidgetSettingsPanel } from "./WidgetSettingsPanel";
 enum EditorPanel {
   Widgets = "widgets",
   Page = "page",
-  Dashboard = "dashboard",
+  Settings = "settings",
 }
 
 const PANEL_ITEMS = [
   { value: EditorPanel.Widgets, label: "Widgets" },
   { value: EditorPanel.Page, label: "Seite" },
-  { value: EditorPanel.Dashboard, label: "Dashboard" },
+  { value: EditorPanel.Settings, label: "Einstellungen" },
 ];
 
 const NO_SPACE_TEXT =
@@ -226,38 +227,17 @@ export const DashboardEditor = ({ dashboard }: DashboardEditorProps) => {
 
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         <div className="flex min-w-0 flex-1 flex-col gap-2 p-2">
-          <div
-            role="group"
-            aria-label="Seiten"
-            className="flex flex-none gap-1 overflow-x-auto p-1"
-          >
-            {pages.map(({ id, name }) => (
-              <button
-                key={id}
-                type="button"
-                aria-current={id === page.id ? "page" : undefined}
-                onClick={() => openPage(id)}
-                className={clsx(
-                  "min-h-8 flex-none cursor-pointer rounded-secondary px-3 font-mono text-sm uppercase outline-offset-2 outline-interaction-700 transition-colors focus-visible:outline-2 active:bg-neutral-700",
-                  id === page.id
-                    ? "bg-neutral-700"
-                    : "bg-neutral-900 text-neutral-400 hover:bg-neutral-800",
-                )}
-              >
-                {name || "Ohne Namen"}
-              </button>
-            ))}
-            {pages.length < MAXIMUM_DASHBOARD_PAGES && (
-              <Button2
-                type="button"
-                variant={Button2Variant.IconOnly}
-                tooltip="Seite hinzufügen"
-                onClick={handleAddPage}
-              >
-                <FaPlus />
-              </Button2>
-            )}
-          </div>
+          <PageTabs
+            pages={pages}
+            currentPageId={page.id}
+            onOpen={openPage}
+            onMove={(movedPageId, otherPageId) =>
+              changeDocument((document) =>
+                movePage(document, movedPageId, otherPageId),
+              )
+            }
+            onAdd={handleAddPage}
+          />
 
           <SampleDashboardProvider pages={pages} currentPageId={page.id}>
             <div
@@ -338,8 +318,11 @@ export const DashboardEditor = ({ dashboard }: DashboardEditorProps) => {
                   }}
                 />
               )}
-              {panel === EditorPanel.Dashboard && (
-                <DashboardSettingsPanel draft={draft} onChange={setDraft} />
+              {panel === EditorPanel.Settings && (
+                <>
+                  <DashboardSettingsPanel draft={draft} onChange={setDraft} />
+                  <DashboardActions dashboard={base} hasChanges={hasChanges} />
+                </>
               )}
             </>
           )}

@@ -192,14 +192,24 @@ describe("the changes of the editor", () => {
     ).toEqual([]);
   });
 
-  test("the pages move, and the grid keeps its widgets", () => {
-    const document = createPilotDocument();
-    const [flightPage, footPage] = document.pages;
+  test("a page moves to the place of another page, and the tabs follow", () => {
+    const { document } = addPage(createPilotDocument(), "NEW");
+    const [flightId, footId, newId] = document.pages.map(({ id }) => id);
+    const changedDocument = movePage(document, newId, flightId);
 
-    expect(
-      movePage(document, footPage.id, -1).pages.map(({ id }) => id),
-    ).toEqual([footPage.id, flightPage.id]);
-    expect(movePage(document, footPage.id, 1)).toEqual(document);
+    expectValid(changedDocument);
+    const pageIds = changedDocument.pages.map(({ id }) => id);
+    expect(pageIds).toEqual([newId, flightId, footId]);
+    expect(listTabs(changedDocument)).toEqual([
+      [pageIds],
+      [pageIds],
+      [pageIds],
+    ]);
+  });
+
+  test("the grid keeps its widgets", () => {
+    const document = createPilotDocument();
+    const [flightPage] = document.pages;
 
     const minimumGrid = getMinimumGrid(flightPage);
     expect(minimumGrid).toEqual({ columns: 16, rows: 9 });
