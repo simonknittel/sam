@@ -726,6 +726,19 @@ export const GAME_ACTION_NAMES = GAME_ACTIONS.map(({ name }) => name) as [
   ...GameActionName[],
 ];
 
+/**
+ * The actions that the player cannot undo, or that harm the player or the
+ * ship. The control UIs protect them against an accidental press. StarDeck
+ * protects the same actions.
+ */
+export const DESTRUCTIVE_GAME_ACTION_NAMES: ReadonlySet<GameActionName> =
+  new Set([
+    "v_self_destruct",
+    "v_eject",
+    "v_emergency_exit",
+    "v_jettison_volatile_cargo",
+  ]);
+
 export const gameActionNameSchema = z.enum(GAME_ACTION_NAMES);
 
 const GAME_ACTIONS_BY_NAME: ReadonlyMap<string, GameActionDefinition> = new Map(

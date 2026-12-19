@@ -5,6 +5,7 @@ import {
   STATE_CAPABILITY_IDS,
   type StateCapabilityId,
 } from "../remoteControlProgram/catalog.js";
+import { GAME_ACTION_NAMES } from "../remoteControlProgram/gameActions.js";
 import { actionRequestContentSchema } from "../remoteControlProgram/protocol.js";
 import { DashboardSituation } from "./dashboardSituations.js";
 import {
@@ -130,19 +131,24 @@ const gaugeWidgetSchema = z
   .strictObject({
     ...WIDGET_BASE,
     type: z.literal(DashboardWidgetType.Gauge),
-    field_id: z.enum(GaugeFieldId),
+    field_id: z.enum(GaugeFieldId, "The gauge field does not exist"),
     display: z.enum(GaugeDisplay),
   })
-  .refine(
-    ({ field_id, display }) => getGaugeDisplays(field_id).includes(display),
-    { path: ["display"], error: "The display cannot show the field" },
-  );
+  .superRefine(({ field_id, display }, refinement) => {
+    const displays = getGaugeDisplays(field_id);
+    if (!displays.includes(display))
+      refinement.addIssue({
+        code: "custom",
+        path: ["display"],
+        message: `The field ${field_id} has only these displays: ${displays.join(", ")}`,
+      });
+  });
 
 const actionWidgetSchema = z
   .strictObject({
     ...WIDGET_BASE,
     type: z.literal(DashboardWidgetType.Action),
-    action_name: actionRequestContentSchema.shape.action_name,
+    action_name: z.enum(GAME_ACTION_NAMES, "The action does not exist"),
     hold_milliseconds: actionRequestContentSchema.shape.hold_milliseconds,
   })
   .refine(
@@ -158,13 +164,17 @@ const pageSwitcherWidgetSchema = z.strictObject({
   page_ids: z.array(elementIdSchema).min(1).max(MAXIMUM_DASHBOARD_PAGES),
 });
 
-const dashboardWidgetSchema = z.discriminatedUnion("type", [
-  controlWidgetSchema,
-  displayWidgetSchema,
-  gaugeWidgetSchema,
-  actionWidgetSchema,
-  pageSwitcherWidgetSchema,
-]);
+const dashboardWidgetSchema = z.discriminatedUnion(
+  "type",
+  [
+    controlWidgetSchema,
+    displayWidgetSchema,
+    gaugeWidgetSchema,
+    actionWidgetSchema,
+    pageSwitcherWidgetSchema,
+  ],
+  "The type of the widget does not exist",
+);
 
 /** A widget that this release of SAM knows */
 export type DashboardWidget = z.infer<typeof dashboardWidgetSchema>;
@@ -195,26 +205,56 @@ export const parseDashboardWidget = (
   return result.success ? result.data : null;
 };
 
-const isSizeAllowed = ({ type, width, height }: DashboardWidget) => {
-  const { minimum, maximum } = DASHBOARD_WIDGETS[type].sizes;
+/**
+ * A rule that a document breaks. The text is English and tells what is
+ * allowed, so that an AI agent can correct the document.
+ */
+export interface DashboardDocumentProblem {
+  /** The position in the checked value, for example `pages`, 0, `widgets`, 2 */
+  readonly path: readonly PropertyKey[];
+  readonly message: string;
+}
 
-  return (
-    width >= minimum.width &&
-    width <= maximum.width &&
-    height >= minimum.height &&
-    height <= maximum.height
-  );
+const listSizeProblems = ({
+  type,
+  width,
+  height,
+}: DashboardWidget): DashboardDocumentProblem[] => {
+  const { minimum, maximum } = DASHBOARD_WIDGETS[type].sizes;
+  const problems: DashboardDocumentProblem[] = [];
+
+  if (width < minimum.width || width > maximum.width)
+    problems.push({
+      path: ["width"],
+      message: `The type ${type} has a width of ${minimum.width} to ${maximum.width} columns`,
+    });
+  if (height < minimum.height || height > maximum.height)
+    problems.push({
+      path: ["height"],
+      message: `The type ${type} has a height of ${minimum.height} to ${maximum.height} rows`,
+    });
+
+  return problems;
 };
 
 /**
- * Whether a user can add the widget or change it to this state. The read does
- * not check the size, thus a stored widget stays when the sizes of its type
- * change.
+ * Why a user cannot add the widget or change it to this state: its type, its
+ * settings or its size. The read does not check the size, thus a stored
+ * widget stays when the sizes of its type change.
  */
-export const isDashboardWidgetAllowed = (widget: StoredDashboardWidget) => {
-  const parsedWidget = parseDashboardWidget(widget);
-  return parsedWidget !== null && isSizeAllowed(parsedWidget);
+export const listDashboardWidgetProblems = (
+  widget: StoredDashboardWidget,
+): DashboardDocumentProblem[] => {
+  const result = dashboardWidgetSchema.safeParse(widget);
+
+  return result.success
+    ? listSizeProblems(result.data)
+    : result.error.issues.map(({ path, message }) => ({ path, message }));
 };
+
+/** See `listDashboardWidgetProblems()` */
+export const isDashboardWidgetAllowed = (widget: StoredDashboardWidget) =>
+  listDashboardWidgetProblems(widget).length <= 0;
 
 const dashboardPageSchema = z.strictObject({
   id: elementIdSchema,
@@ -246,8 +286,21 @@ export const dashboardDocumentSchema = z.strictObject({
 
 export type DashboardDocument = z.infer<typeof dashboardDocumentSchema>;
 
-const hasDuplicates = (values: readonly unknown[]) =>
-  new Set(values).size !== values.length;
+/** The items with the key of an item before them */
+const listRepeatedItems = <Item>(
+  items: readonly Item[],
+  getKey: (item: Item) => string,
+): Item[] => {
+  const keys = new Set<string>();
+
+  return items.filter((item) => {
+    const key = getKey(item);
+    if (keys.has(key)) return true;
+
+    keys.add(key);
+    return false;
+  });
+};
 
 const isInsidePage = (
   { columns, rows }: DashboardPage,
@@ -263,65 +316,113 @@ const isOverlapping = (
   first.y < second.y + second.height &&
   second.y < first.y + first.height;
 
-const getPageProblem = (page: DashboardPage): string | null => {
-  if (!page.widgets.every((widget) => isInsidePage(page, widget)))
-    return "A widget is outside of the grid";
+/** Names the widget in the text of a problem */
+export const describeDashboardWidget = (
+  { type, id }: StoredDashboardWidget,
+  page: DashboardPage,
+) => `${type} widget ${id} on the page "${page.name}"`;
 
-  return page.widgets.some((widget, index) =>
-    page.widgets.slice(index + 1).some((other) => isOverlapping(widget, other)),
-  )
-    ? "The widgets overlap"
+const getPositionProblem = (
+  page: DashboardPage,
+  widgetIndex: number,
+): string | null => {
+  const widget = page.widgets[widgetIndex]!;
+  if (!isInsidePage(page, widget))
+    return `The ${describeDashboardWidget(widget, page)} ends at column ${widget.x + widget.width} and row ${widget.y + widget.height}, but the page has ${page.columns} columns and ${page.rows} rows`;
+
+  const overlappedWidget = page.widgets
+    .slice(0, widgetIndex)
+    .find((other) => isOverlapping(widget, other));
+
+  return overlappedWidget
+    ? `The ${describeDashboardWidget(widget, page)} overlaps the ${overlappedWidget.type} widget ${overlappedWidget.id}`
     : null;
 };
 
 /** The rules between the elements of the document */
-const getDocumentProblem = ({ pages }: DashboardDocument): string | null => {
-  const pageIds = pages.map((page) => page.id);
-  const widgets = pages.flatMap((page) => page.widgets);
-
-  if (hasDuplicates(pageIds)) return "Two pages have the same id";
-  if (hasDuplicates(widgets.map((widget) => widget.id)))
-    return "Two widgets have the same id";
-  if (hasDuplicates(pages.flatMap((page) => page.situations)))
-    return "A situation opens more than one page";
-
-  for (const widget of widgets) {
+const listDocumentProblems = ({
+  pages,
+}: DashboardDocument): DashboardDocumentProblem[] => {
+  const pageEntries = pages.map((page, index) => ({
+    page,
+    path: ["pages", index],
+  }));
+  const widgetEntries = pageEntries.flatMap(({ page, path }) =>
+    page.widgets.map((widget, index) => ({
+      widget,
+      page,
+      index,
+      path: [...path, "widgets", index],
+    })),
+  );
+  const situationEntries = pageEntries.flatMap(({ page, path }) =>
+    page.situations.map((situation, index) => ({
+      situation,
+      path: [...path, "situations", index],
+    })),
+  );
+  const tabEntries = widgetEntries.flatMap(({ widget, page, path }) => {
     const parsedWidget = parseDashboardWidget(widget);
-    if (parsedWidget?.type !== DashboardWidgetType.PageSwitcher) continue;
 
-    if (hasDuplicates(parsedWidget.page_ids))
-      return "A page switcher has two tabs of the same page";
-    if (!parsedWidget.page_ids.every((pageId) => pageIds.includes(pageId)))
-      return "A page switcher has a tab of a page that does not exist";
-  }
+    return parsedWidget?.type === DashboardWidgetType.PageSwitcher
+      ? parsedWidget.page_ids.map((pageId, index) => ({
+          pageId,
+          widget,
+          page,
+          path: [...path, "page_ids", index],
+        }))
+      : [];
+  });
+  const pageIds = new Set(pages.map((page) => page.id));
 
-  return null;
+  return [
+    ...widgetEntries.flatMap(({ page, index, path }) => {
+      const message = getPositionProblem(page, index);
+      return message === null ? [] : [{ path, message }];
+    }),
+    ...listRepeatedItems(pageEntries, ({ page }) => page.id).map(
+      ({ page, path }) => ({
+        path: [...path, "id"],
+        message: `The page "${page.name}" has the id of a page before it`,
+      }),
+    ),
+    ...listRepeatedItems(widgetEntries, ({ widget }) => widget.id).map(
+      ({ widget, page, path }) => ({
+        path: [...path, "id"],
+        message: `The ${describeDashboardWidget(widget, page)} has the id of a widget before it`,
+      }),
+    ),
+    ...listRepeatedItems(situationEntries, ({ situation }) => situation).map(
+      ({ situation, path }) => ({
+        path,
+        message: `The situation ${situation} already opens a page before this page`,
+      }),
+    ),
+    ...listRepeatedItems(
+      tabEntries,
+      ({ widget, pageId }) => `${widget.id} ${pageId}`,
+    ).map(({ widget, page, path }) => ({
+      path,
+      message: `The ${describeDashboardWidget(widget, page)} already has a tab of this page`,
+    })),
+    ...tabEntries
+      .filter(({ pageId }) => !pageIds.has(pageId))
+      .map(({ widget, page, path }) => ({
+        path,
+        message: `The ${describeDashboardWidget(widget, page)} has a tab of a page that does not exist`,
+      })),
+  ];
 };
 
 /**
- * The document of a create or a save. `isDashboardWidgetAllowed()` checks the
- * settings and the size of each widget, because a save can keep a stored
+ * The document of a create or a save. `listDashboardWidgetProblems()` checks
+ * the settings and the size of each widget, because a save can keep a stored
  * widget that this release does not know.
  */
 export const dashboardDocumentInputSchema = dashboardDocumentSchema.superRefine(
   (document, refinement) => {
-    document.pages.forEach((page, index) => {
-      const problem = getPageProblem(page);
-      if (problem !== null)
-        refinement.addIssue({
-          code: "custom",
-          path: ["pages", index, "widgets"],
-          message: problem,
-        });
-    });
-
-    const problem = getDocumentProblem(document);
-    if (problem !== null)
-      refinement.addIssue({
-        code: "custom",
-        path: ["pages"],
-        message: problem,
-      });
+    for (const { path, message } of listDocumentProblems(document))
+      refinement.addIssue({ code: "custom", path: [...path], message });
   },
 );
 

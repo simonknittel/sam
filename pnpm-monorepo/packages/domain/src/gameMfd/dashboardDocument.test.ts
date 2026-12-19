@@ -6,6 +6,7 @@ import {
   dashboardDocumentSchema,
   isDashboardWidgetAllowed,
   listDashboardCapabilityIds,
+  listDashboardWidgetProblems,
   MAXIMUM_DASHBOARD_PAGE_WIDGETS,
   MAXIMUM_DASHBOARD_PAGES,
   parseDashboardWidget,
@@ -240,6 +241,66 @@ describe("document", () => {
     expect(isSwitcherAllowed(otherPage.id, otherPage.id)).toBe(false);
     expect(isSwitcherAllowed(crypto.randomUUID())).toBe(false);
   });
+});
+
+test("each problem tells the position in the document, the page, the widget and the rule", () => {
+  const [fuel, wallet, outside] = [
+    createWidget(),
+    createWidget({ type: DashboardWidgetType.Wallet, x: 1 }),
+    createWidget({ x: 11 }),
+  ];
+  const switcher = createSwitcher(crypto.randomUUID());
+  const situations = [DashboardSituation.Mining];
+  const result = dashboardDocumentInputSchema.safeParse({
+    version: 1,
+    pages: [
+      createPage({ situations, widgets: [fuel, wallet, outside] }),
+      createPage({ name: "Cargo", situations, widgets: [switcher] }),
+    ],
+  });
+
+  expect(
+    result.error?.issues.map(({ path, message }) => [path.join("."), message]),
+  ).toEqual([
+    [
+      "pages.0.widgets.1",
+      `The wallet widget ${wallet!.id} on the page "Pilot" overlaps the fuel widget ${fuel!.id}`,
+    ],
+    [
+      "pages.0.widgets.2",
+      `The fuel widget ${outside!.id} on the page "Pilot" ends at column 13 and row 2, but the page has 12 columns and 8 rows`,
+    ],
+    [
+      "pages.1.situations.0",
+      "The situation mining already opens a page before this page",
+    ],
+    [
+      "pages.1.widgets.0.page_ids.0",
+      `The page_switcher widget ${switcher.id} on the page "Cargo" has a tab of a page that does not exist`,
+    ],
+  ]);
+
+  const listWidgetProblems = (
+    widget: Parameters<typeof listDashboardWidgetProblems>[0],
+  ) =>
+    listDashboardWidgetProblems(widget).map(({ path, message }) => [
+      path.join("."),
+      message,
+    ]);
+  expect(listWidgetProblems(createWidget({ type: "hologram" }))).toEqual([
+    ["type", "The type of the widget does not exist"],
+  ]);
+  // The text does not list the 193 actions of the game
+  expect(listWidgetProblems(createAction("unknown", null))).toEqual([
+    ["action_name", "The action does not exist"],
+  ]);
+  expect(
+    listWidgetProblems(createGauge(GaugeFieldId.Speed, GaugeDisplay.Ring)),
+  ).toEqual([["display", "The field speed has only these displays: number"]]);
+  expect(listWidgetProblems(createWidget({ width: 1, height: 7 }))).toEqual([
+    ["width", "The type fuel has a width of 2 to 8 columns"],
+    ["height", "The type fuel has a height of 1 to 6 rows"],
+  ]);
 });
 
 test("the dashboard needs the states of its widgets and of the connection", () => {
