@@ -22,8 +22,8 @@ export const DASHBOARD_TEMPLATE_TEXTS: Readonly<
     description: "Gesundheit, Umgebung und Emotes",
   },
   [DashboardTemplateId.Industry]: {
-    name: "Bergbau und Bergung",
-    description: "Je eine Seite für Flug, Bergbau und Bergung",
+    name: "Mining und Salvage",
+    description: "Je eine Seite für Flug, Mining und Salvage",
   },
   [DashboardTemplateId.Phone]: {
     name: "Handy",
