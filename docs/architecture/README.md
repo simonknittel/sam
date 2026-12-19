@@ -8,10 +8,11 @@ The documents of the systems:
 | - | - |
 | [Access](./access.md) | The overview of the permission systems and how they work together. |
 | [Permissions](./permissions.md) | The rules of the permission model that are not easy to see in the code. |
-| [Item access](./item-access.md) | The owner, the managers and the grants of single items: events, event templates, wiki pages, briefing pages, tasks and career flows. |
+| [Item access](./item-access.md) | The owner, the managers and the grants of single items: events, event templates, wiki pages, briefing pages, tasks, career flows and dashboards. |
 | [MCP Server](./mcp-server.md) | The remote MCP server: the OAuth design, the configuration, the rules for tools and the files for AI agents. |
 | [Embedded App Authentication](./embedded-app-authentication.md) | The signed token for the external apps under `/app/external/<app>`: the contract for the teams of these apps. |
 | [Remote Control Program](./remote-control-program/README.md) | The connection between the game client and SAM: the runtimes, the relay, the access layers and the consumers. |
+| [Game MFD](./game-mfd.md) | The dashboards with the live data of the own game: the layers, the flow of the data, and how to add a value, a control or a widget. |
 
 The guides for the work on the repository are in [docs/development](../development/README.md).
 

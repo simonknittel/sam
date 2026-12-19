@@ -1,0 +1,136 @@
+# Game MFD
+
+The Game MFD (`/app/game-mfd`) shows the live data of the own game as the instruments of a spaceship, and sends actions to the game. A user builds dashboards from widgets, saves more than one, and shares them. It is a control UI of the [Remote Control Program](./remote-control-program/README.md), which gives the data and applies the actions.
+
+This document tells how the parts of the system work together, and how to extend it. The details are in the comments of the code.
+
+## Terms
+
+| Term | Meaning |
+| - | - |
+| Dashboard | A name, a look (accent color, spacing) and one or more pages. The unit that a user saves, shares and duplicates. |
+| Page | A grid of square cells with widgets. The grid scales to the screen, thus a page never scrolls. |
+| Widget | One instrument or key on a page. It covers one or more cells. |
+| Document | The pages of a dashboard with all their widgets, as one JSON value with a version. |
+| Situation | What the player does, for example the pilot seat or on foot. A page can open automatically for it. |
+
+## Principles
+
+1. **A dashboard contains only the configuration.** It never contains data of the game. A viewer of a shared dashboard sees the own data, and the actions go to the own game. The server takes the citizen from the session, thus no request can name a different citizen.
+2. **One definition for each thing.** Values, controls, actions and types of widgets are entries of catalogs. Each catalog is a record over an enum, thus the type check finds a missing entry.
+3. **A widget only arranges.** It does not read the live data, send a request, or handle a missing or old value. The shared parts do this for all widgets.
+4. **Stored values are immutable data.** The type of a widget, the id of a value, the accent color, the spacing and the situation are in the stored documents. Never change or reuse such a value.
+
+## Layers
+
+```mermaid
+flowchart TB
+  subgraph domain ["packages/domain (src/gameMfd)"]
+    values["Values: name, unit, limits, reader"]
+    catalog["Widget catalog: sizes, states, settings"]
+    document["Document: schema and rules"]
+    templates["Templates"]
+  end
+
+  subgraph application ["packages/application (src/gameMfd)"]
+    useCases["Use cases: list, read, create, save, duplicate, delete, access, watch"]
+  end
+
+  subgraph app ["apps/app (modules/game-mfd)"]
+    runtime["Runtime: live data or sample data"]
+    hud["HUD components: panel, tile, key, bar, ring, number"]
+    gauges["Gauges: one value with its look"]
+    controls["Controls: one state with its actions"]
+    widgets["Widgets"]
+    view["View"]
+    editor["Editor"]
+  end
+
+  mcp["packages/mcp: tools for AI agents"]
+
+  values --> catalog --> document --> templates
+  document --> useCases
+  useCases --> mcp
+  useCases --> view & editor
+  values --> gauges
+  hud --> gauges & controls --> widgets
+  runtime --> gauges & controls
+  widgets --> view & editor
+```
+
+| Part | Responsibility |
+| - | - |
+| Values | Each value that a widget can show: its name, its unit, its maximum and how to read it from a state. The names and units follow the official SDK. |
+| Widget catalog | For each type of widget: its sizes, the states that it needs and the kind of its settings. The schema of the document, the states to watch, the editor and the MCP tools use it. |
+| Document | The schema and the rules between the elements, for example no overlap. A problem names its position and tells what is allowed, thus an AI agent can correct a document. |
+| Use cases | The access rules, the limits, the conflict check and the system log. The app and the MCP server call the same use cases. |
+| Runtime | The one interface between the widgets and the data: the states, the time and the request of an action. The view gives the live data, the editor and the previews give sample data. |
+| HUD components | The whole look. All sizes follow the size of one cell, and all tones follow the accent color. |
+| Gauges and controls | A gauge connects a value with its look and its warning color. A control connects a state with the actions that change it, the label and the icon. |
+| Widgets | The arrangement of gauges and controls for one use. A registry connects each type with its component. |
+
+## Flow of the data
+
+1. The view collects the states that the widgets of the dashboard need, and watches only these. The lease, the delivery and the end of the access are those of the [Remote Control Program](./remote-control-program/README.md#delivery-to-the-consumers).
+2. The runtime gives each state with its age. The values are up to a few seconds old, thus the gauges move between two values.
+3. A press goes through the runtime to the relay, and the relay checks the access and sends the action to the runtime of the citizen. A key shows the state of the game, not the press: it changes when the next value arrives.
+4. With old data, the panel loses its colors, the widgets show the age, and no action leaves the browser.
+
+The actions that destroy something (`isDestructiveGameAction()`) need a long press in the view.
+
+### Automatic pages
+
+With the automatic switching, the dashboard opens the page for the situation of the player. The most specific situation that has a page wins: the mode of the ship, then the seat, then the movement. A situation must last for two updates, and a page opens only when the situation changes. Thus a page that the user opens by hand stays open. Each browser has its own switch, thus two screens can show different pages of one dashboard.
+
+## Document
+
+- The read is tolerant, the save is strict. A widget that this release does not know stays in the document and shows a placeholder, for example after a rollback.
+- A save sends the time of the last change that the editor read. When the dashboard changed in the meantime, the save fails, and the editor keeps its changes.
+- A template is only a document. A change of a template does not change the dashboards that users made from it.
+- A change that the schema cannot read needs a new version of the document and a migration of the stored documents.
+
+## Access
+
+The Game MFD has no permission for its use: each citizen who can use the Remote Control Program can use it. The dashboards use the [item access](./item-access.md): the owner changes and shares a dashboard, the others use and duplicate it. The holders of `gameMfd;manage` manage all dashboards.
+
+## How to extend it
+
+The type check leads through each step: after a new enum member, it reports each catalog without an entry.
+
+### A new value
+
+1. Make sure that the state of the Remote Control Program contains the value (see [Capabilities](./remote-control-program/README.md#capabilities)). The meaning of a value comes from the official documentation and the SDK, not from recordings alone.
+2. Add the entry to `GAUGE_FIELDS` in the domain package, and its look to `GAUGE_PRESENTATIONS` in the app.
+
+The free gauge, the editor and the MCP catalog then offer the value. Each widget can use it.
+
+### A new control
+
+Add the entry to `GAME_CONTROLS` in the app: the reader of its state, its actions, its label and its icon. A control panel and the action key then show its state.
+
+### A new action of the game
+
+Add the action to `GAME_ACTIONS` in the domain package, and its label and its icon to `GAME_ACTION_PRESENTATIONS` in the app. When the action destroys something, add it to `DESTRUCTIVE_GAME_ACTION_NAMES`.
+
+### A new widget
+
+1. Add the type and its entry to `DASHBOARD_WIDGETS` in the domain package. Use one of the kinds of settings, or add a kind with its schema.
+2. Write the component from gauges, controls and HUD components. Use the helper that fits its data (`defineVehicleWidget()`, `defineVitalsWidget()`, `defineStateWidget()`), thus the component never sees a missing value.
+3. Register it in `WIDGETS` in the app, and add its description for the editor.
+4. Examine it in the smallest size, with each spacing, without data and with old data. The editor shows it with sample data, thus no game is necessary.
+
+### A new source of data
+
+Implement the interface `DashboardRuntime`, for example for the replay of a flight. The widgets need no change.
+
+## Location in the repository
+
+The paths are relative to `pnpm-monorepo/`.
+
+| Location | Content |
+| - | - |
+| `packages/domain/src/gameMfd/` | The values, the widget catalog, the document, the situations and the templates |
+| `packages/application/src/gameMfd/` | The use cases |
+| `packages/mcp/src/tools/gameMfd/` | The MCP tools (see [MCP Server](./mcp-server.md)) |
+| `apps/app/src/modules/game-mfd/` | The runtime, the HUD components, the gauges, the controls, the widgets, the view and the editor |
+| `apps/app/src/modules/game-mfd/assets/hud-icons/` | The icons of the game with their license, which must stay with the files |

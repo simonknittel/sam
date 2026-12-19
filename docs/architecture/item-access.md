@@ -83,4 +83,5 @@ The pages of the wiki and of the briefings are trees. Their access settings add 
 | Wiki page | Yes | View, Edit, Manage | Citizen, Role, Everyone | `wiki;manage` | A page tree. |
 | Event briefing page | None | View, Edit | Event group | `event;manage` | A page tree. The managers of the event have full access to all pages. |
 | Task | Yes | Manage | Citizen, Role | `task;manage` | The audience of a task is a separate system (see [Access](./access.md)). |
+| Game MFD dashboard | Yes | View | Citizen, Role, Everyone | `gameMfd;manage` | The grants share only the configuration (see [Game MFD](./game-mfd.md#access)). |
 | Career flow | None | View, Edit | Role | `career;manage` | Only the holders of the override permission change the access. |
