@@ -35,7 +35,7 @@ interface EditorProps {
 
 const Editor = async ({ dashboardId }: EditorProps) => {
   const dashboard = await getGameMfdDashboardById(dashboardId);
-  if (!dashboard?.permissions.canEdit) notFound();
+  if (!dashboard?.permissions.canManage) notFound();
 
   return <DashboardEditorLoader dashboard={dashboard} />;
 };
