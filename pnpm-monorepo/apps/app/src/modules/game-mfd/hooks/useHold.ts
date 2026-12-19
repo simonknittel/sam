@@ -34,19 +34,24 @@ export const useHold = ({
     setProgress(0);
   };
 
+  /**
+   * Gives false when the hold ended. The next frame can come before the render
+   * with the new state, thus it must not complete the hold a second time.
+   */
   const handleFrame = useEffectEvent((elapsedMilliseconds: number) => {
     if (isDisabled) {
       stop();
-      return;
+      return false;
     }
 
     if (elapsedMilliseconds < durationMilliseconds) {
       setProgress(Math.max(elapsedMilliseconds / durationMilliseconds, 0));
-      return;
+      return true;
     }
 
     stop();
     onComplete();
+    return false;
   });
 
   useEffect(() => {
@@ -54,8 +59,7 @@ export const useHold = ({
 
     const startTime = performance.now();
     const step = (time: number) => {
-      frame = requestAnimationFrame(step);
-      handleFrame(time - startTime);
+      if (handleFrame(time - startTime)) frame = requestAnimationFrame(step);
     };
     let frame = requestAnimationFrame(step);
 
