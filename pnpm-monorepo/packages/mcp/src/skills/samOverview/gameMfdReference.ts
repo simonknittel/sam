@@ -21,12 +21,13 @@ The tools manage only the dashboards. No tool reads the live data of the game or
 
 ## Build a dashboard
 
-1. Read the catalog. Select the widget types and the actions from it. Never invent an id of a field or the name of an action.
-2. Use approximately 12 columns and 8 rows for a page on a monitor or a tablet in landscape, and more rows than columns for a phone in portrait.
-3. Start with the default sizes. Put the most important widgets in the middle and the buttons together at the edge. Let no widgets overlap.
-4. With more than one page, put a page switcher with the same tabs on each page, else the user cannot leave the page by hand.
-5. Create the dashboard. An error lists all problems with their positions: correct all of them and send the full document again.
-6. Tell the user the pages, the destructive actions and the path \`/app/game-mfd/<id>\`.
+1. Read the catalog. When one of its templates fits, create the dashboard from it, and change it only if the user wants more.
+2. Else select the widget types and the actions from the catalog. Never invent an id of a field or the name of an action.
+3. Use approximately 12 columns and 8 rows for a page on a monitor or a tablet in landscape, and more rows than columns for a phone in portrait.
+4. Start with the default sizes. Put the most important widgets in the middle and the buttons together at the edge. Let no widgets overlap.
+5. With more than one page, put a page switcher with the same tabs on each page, else the user cannot leave the page by hand.
+6. Create the dashboard. An error lists all problems with their positions: correct all of them and send the full document again.
+7. Tell the user the pages, the destructive actions and the path \`/app/game-mfd/<id>\`.
 
 To change a dashboard, read it first and keep everything that the user did not ask to change. A dashboard of another citizen is only yours to change after you duplicate it.
 

@@ -15,7 +15,7 @@ export const createGameMfdDashboardTool = defineTool({
   group: ToolGroup.GameMfd,
   title: "Create a Game MFD dashboard",
   description:
-    "Creates a dashboard of the Game MFD with the user as the owner. At first, only the owner sees it; share it with update_game_mfd_dashboard_shares. Read get_game_mfd_catalog first. A wrong document gives an error with the page, the widget and the rule of each problem, and creates nothing. To start from a dashboard that exists, use duplicate_game_mfd_dashboard.",
+    "Creates a dashboard of the Game MFD with the user as the owner. At first, only the owner sees it; share it with update_game_mfd_dashboard_shares. Give either template_id or document, not both. Read get_game_mfd_catalog first: it has the templates, and all that a document can contain. A wrong document gives an error with the page, the widget and the rule of each problem, and creates nothing. To start from a dashboard that exists, use duplicate_game_mfd_dashboard.",
   annotations: {
     readOnlyHint: false,
     destructiveHint: false,

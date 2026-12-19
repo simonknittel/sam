@@ -7,6 +7,7 @@ import {
   DashboardAccentColor,
   DashboardSituation,
   DashboardSpacing,
+  DashboardTemplateId,
   DashboardWidgetGroup,
   DashboardWidgetSettings,
   DashboardWidgetType,
@@ -31,11 +32,27 @@ export const getGameMfdCatalogTool = defineTool({
   group: ToolGroup.GameMfd,
   title: "Get the Game MFD catalog",
   description:
-    "Gives all that a dashboard of the Game MFD can contain: the widget types with their sizes and their settings, the fields of the gauges, the actions of the game, the accent colors, the spacings, the situations that open a page, and the limits. Read it before create_game_mfd_dashboard and before you add or change a widget. It is the same for all users and contains no data of the game.",
+    "Gives all that a dashboard of the Game MFD can contain: the templates, the widget types with their sizes and their settings, the fields of the gauges, the actions of the game, the accent colors, the spacings, the situations that open a page, and the limits. Read it before create_game_mfd_dashboard and before you add or change a widget. It is the same for all users and contains no data of the game.",
   annotations: READ_ONLY_TOOL_ANNOTATIONS,
   readAuditEventType: AuditEventType.GAME_MFD_CATALOG_READ,
   inputSchema: getGameMfdCatalogInputSchema,
   outputSchema: z.strictObject({
+    templates: z
+      .array(
+        z.strictObject({
+          id: z.enum(DashboardTemplateId),
+          name: z.string(),
+          description: z.string(),
+          pages: z.array(
+            z.strictObject({
+              name: z.string(),
+              columns: z.int(),
+              rows: z.int(),
+            }),
+          ),
+        }),
+      )
+      .describe("The values for template_id of create_game_mfd_dashboard."),
     widget_types: z.array(
       z.strictObject({
         type: z.enum(DashboardWidgetType),
