@@ -20,6 +20,8 @@ interface PopoverBaseUIContext {
    * that ends this hold.
    */
   keepOpen: () => () => void;
+  /** A popover inside this popover uses it too, else it opens below it */
+  positionerClassName?: string;
 }
 
 const PopoverBaseUIContext = createContext<PopoverBaseUIContext | undefined>(
@@ -140,7 +142,8 @@ interface PopoverBaseUIContextProviderProps {
   readonly align?: "start" | "center" | "end";
   /**
    * Replaces the positioner's default `z-30` — for popovers which must
-   * stack above higher surfaces, e.g. the mobile flyout (`z-50`).
+   * stack above higher surfaces, e.g. the mobile flyout (`z-50`). The
+   * popovers inside this popover inherit it.
    */
   readonly positionerClassName?: string;
 }
@@ -164,6 +167,10 @@ export const PopoverBaseUI = ({
   align = "center",
   positionerClassName,
 }: PopoverBaseUIContextProviderProps) => {
+  const parentPopover = useOptionalPopoverBaseUI();
+  const layerClassName =
+    positionerClassName ?? parentPopover?.positionerClassName;
+
   const [uncontrolledIsOpen, setUncontrolledIsOpen] = useState(false);
   const isControlled = open !== undefined;
   const isOpen = isControlled ? open : uncontrolledIsOpen;
@@ -249,6 +256,7 @@ export const PopoverBaseUI = ({
   const value = {
     closePopover,
     keepOpen,
+    positionerClassName: layerClassName,
   };
 
   return (
@@ -272,7 +280,7 @@ export const PopoverBaseUI = ({
             collisionPadding={{ left: 8, right: 8 }}
             side={side}
             align={align}
-            className={positionerClassName ?? "z-30"}
+            className={layerClassName ?? "z-30"}
           >
             <Popover.Popup
               className="z-30 outline-hidden"

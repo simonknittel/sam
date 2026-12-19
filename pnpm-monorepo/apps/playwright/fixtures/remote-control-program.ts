@@ -77,7 +77,11 @@ export const sharingPopoverTrigger = (page: Page) =>
     .getByRole("button", { name: /^Remote Control Program(: .+)?$/ })
     .filter({ visible: true });
 
-/** The trigger of the friend list in the top bar. Its name tells the number of the active citizens. */
+/**
+ * The trigger of the friend list in the top bar, or on a small viewport in the
+ * flyout of the mobile action bar. Its name tells the number of the other
+ * active citizens.
+ */
 export const friendListTrigger = (page: Page) =>
   page.getByRole("button", { name: /^Freundesliste(: \d+ online)?$/ });
 

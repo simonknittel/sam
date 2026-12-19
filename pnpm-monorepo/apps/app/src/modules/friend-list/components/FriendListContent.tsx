@@ -1,7 +1,6 @@
 "use client";
 
 import { QueryErrorNote } from "@/modules/auec-wallet/components/QueryErrorNote";
-import { EmptyState } from "@/modules/common/components/EmptyState";
 import type { FriendListQuery } from "../hooks/useFriendListQuery";
 import { FriendListLoading } from "./FriendListLoading";
 import { Friends } from "./Friends";
@@ -25,13 +24,6 @@ export const FriendListContent = ({ query }: Props) => {
         fallbackText="Die Freundesliste konnte nicht geladen werden."
         onRetry={() => void query.refetch()}
       />
-    );
-
-  if (query.data.friends.length === 0)
-    return (
-      <EmptyState className="text-sm">
-        Aktuell teilt niemand seine Live-Daten mit dir.
-      </EmptyState>
     );
 
   return <Friends friendList={query.data} />;

@@ -4,6 +4,7 @@ import { Button2, Button2Variant } from "@/modules/common/components/Button2";
 import { Link } from "@/modules/common/components/Link";
 import { FaQuestionCircle } from "react-icons/fa";
 import { LogoutButton } from "../LogoutButton";
+import { FriendList } from "./FriendList";
 import { Onboarding } from "./Onboarding";
 import { RemoteControlProgram } from "./RemoteControlProgram";
 
@@ -46,6 +47,8 @@ export const Account = ({ supportHref }: Props) => {
       </Link>
 
       <div className="flex flex-none gap-1">
+        <FriendList />
+
         <RemoteControlProgram />
 
         {supportHref && (

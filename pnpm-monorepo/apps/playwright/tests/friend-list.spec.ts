@@ -14,7 +14,7 @@ import {
   createShareGrant,
   type TestCitizen,
 } from "../fixtures/factories";
-import { hoverUntilVisible } from "../fixtures/interactions";
+import { clickUntilVisible, hoverUntilVisible } from "../fixtures/interactions";
 import {
   friendListTrigger,
   REMOTE_CONTROL_PROGRAM_PERMISSION,
@@ -23,7 +23,7 @@ import { expect, test } from "../fixtures/test";
 import { monorepoRoot } from "../setup/stack";
 
 /**
- * The friend list of the top bar (see "Friend list" of
+ * The friend list of the shell (see "Friend list" of
  * docs/architecture/remote-control-program/README.md). The current states come from the
  * database: the relay service writes them for a `grpc_frames` upload of the
  * desktop companion, which the tests do not run.
@@ -111,7 +111,7 @@ const friendListItem = (page: Page, handle: string) =>
     .getByRole("listitem")
     .filter({ has: page.getByRole("link", { name: handle }) });
 
-test("the friend list shows who shares live data with the viewer and what they do in the game", async ({
+test("the friend list shows the viewer, who shares live data with them and what they do in the game", async ({
   page,
   prisma,
   signIn,
@@ -143,6 +143,8 @@ test("the friend list shows who shares live data with the viewer and what they d
       capabilityIds,
     });
 
+  // The viewer is on the shard of the pilot and needs no grant
+  await createCurrentStates(prisma, viewer, PILOT_STATES);
   await createCurrentStates(prisma, pilot!, PILOT_STATES);
   await createCurrentStates(prisma, traveler!, QUANTUM_TRAVEL_STATES);
   await createCurrentStates(prisma, walker!, ON_FOOT_STATES);
@@ -157,6 +159,7 @@ test("the friend list shows who shares live data with the viewer and what they d
   await signIn(viewer.user);
   await page.goto("/app");
 
+  // The badge does not count the viewer
   const trigger = friendListTrigger(page);
   await expect(trigger).toHaveAccessibleName("Freundesliste: 3 online");
   await expect(trigger).toHaveText("3");
@@ -179,7 +182,10 @@ test("the friend list shows who shares live data with the viewer and what they d
   ])
     await expect(pilotItem.getByText(text)).toBeVisible();
 
-  const shardGroup = popover.getByRole("region", { name: "USA 1 (2)" });
+  const shardGroup = popover.getByRole("region", { name: "USA 1 (3)" });
+  await expect(shardGroup.getByRole("link").first()).toHaveText(
+    "friends-viewer",
+  );
   await expect(shardGroup).toContainText("friends-pilot");
   await expect(shardGroup).toContainText("friends-traveler");
   await expect(friendListItem(page, "friends-traveler")).toContainText(
@@ -227,5 +233,61 @@ test("the friend list tells when nobody shares live data", async ({
   await expect(popover).toContainText(
     "Aktuell teilt niemand seine Live-Daten mit dir.",
   );
+  await expect(
+    popover.getByRole("region", { name: "Offline (1)" }),
+  ).toContainText("friends-alone");
   await expect(trigger).toHaveAccessibleName("Freundesliste");
+});
+
+test.describe("mobile", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("the flyout opens the friend list", async ({ page, prisma, signIn }) => {
+    const viewer = await createCitizen(prisma, {
+      handle: "friends-mobile",
+      permissionStrings: [REMOTE_CONTROL_PROGRAM_PERMISSION, "citizen;read"],
+    });
+    const pilot = await createCitizen(prisma, { handle: "friends-pilot" });
+    await createShareGrant(prisma, {
+      ownerId: pilot.entity.id,
+      granteeCitizenId: viewer.entity.id,
+      startsAt: new Date(Date.now() - 60 * MINUTE_MS),
+      capabilityIds: FRIEND_LIST_CAPABILITY_IDS,
+    });
+    await createCurrentStates(prisma, pilot, PILOT_STATES);
+    await signIn(viewer.user);
+    await page.goto("/app/dashboard");
+
+    const flyoutToggle = page.getByRole("button", { name: "Apps" });
+    await clickUntilVisible(
+      flyoutToggle,
+      page.getByRole("button", { name: "Apps", expanded: true }),
+    );
+    const trigger = friendListTrigger(page);
+    await expect(trigger).toHaveCount(1);
+    await expect(trigger).toHaveAccessibleName("Freundesliste: 1 online");
+
+    const popover = page.getByRole("dialog", { name: "Freundesliste" });
+    await trigger.click();
+    await expect(friendListItem(page, "friends-pilot")).toContainText(
+      "Schiff: RSI Apollo Medivac",
+    );
+    await expect(
+      popover.getByRole("region", { name: "Offline (1)" }),
+    ).toContainText("friends-mobile");
+
+    /** Escape closes only the popover */
+    await page.keyboard.press("Escape");
+    await expect(popover).toBeHidden();
+    await expect(flyoutToggle).toHaveAttribute("aria-expanded", "true");
+
+    /** The link leaves the page, thus the popover and the flyout close */
+    await trigger.click();
+    await friendListItem(page, "friends-pilot")
+      .getByRole("link", { name: "friends-pilot" })
+      .click();
+    await expect(page).toHaveURL(`/app/spynet/citizen/${pilot.entity.id}`);
+    await expect(popover).toBeHidden();
+    await expect(flyoutToggle).toHaveAttribute("aria-expanded", "false");
+  });
 });
