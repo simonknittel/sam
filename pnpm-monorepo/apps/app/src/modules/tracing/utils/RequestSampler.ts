@@ -17,14 +17,16 @@ const TRPC_PATH_PREFIX = "/api/trpc/";
  * The procedures that the consumers of the Remote Control Program call in
  * the background: the request of the lineup status (each minute for each
  * viewer, and every 5 seconds without the realtime delivery), the same
- * request of the open friend list, the list for its badge (every 30 seconds
- * for each visible tab), and the renewal of the watch lease of the Log
- * Analyzer. They are the most frequent requests. Their errors go to the logs
+ * request of the open friend list and of an open dashboard of the Game MFD,
+ * the list for the badge of the friend list (every 30 seconds for each
+ * visible tab), and the renewal of the watch lease of the Log Analyzer. They
+ * are the most frequent requests. Their errors go to the logs
  * (`toTrpcError()`), thus 1 of 10 traces is sufficient.
  */
 const POLLING_PROCEDURES: ReadonlySet<string> = new Set([
   "friendList.listFriends",
   "friendList.watchCurrentStates",
+  "gameMfd.watchCurrentStates",
   "lineupLiveStatus.watchCurrentStates",
   "logAnalyzer.renewWatchLease",
 ]);
