@@ -1,32 +1,20 @@
 import type { Page } from "@playwright/test";
+import { CapabilityId } from "@sam-monorepo/domain";
 import {
-  CAPABILITY_CATALOG,
-  CapabilityId,
-  CONNECTOR_CATALOG,
-  ConnectorId,
-  type StateCapabilityId,
-} from "@sam-monorepo/domain";
-import { randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
-import path from "node:path";
-import {
-  createCitizen,
-  createShareGrant,
-  type TestCitizen,
-} from "../fixtures/factories";
+  createCurrentStates,
+  getGrpcFrameStates,
+} from "../fixtures/current-states";
+import { createCitizen, createShareGrant } from "../fixtures/factories";
 import { clickUntilVisible, hoverUntilVisible } from "../fixtures/interactions";
 import {
   friendListTrigger,
   REMOTE_CONTROL_PROGRAM_PERMISSION,
 } from "../fixtures/remote-control-program";
 import { expect, test } from "../fixtures/test";
-import { monorepoRoot } from "../setup/stack";
 
 /**
  * The friend list of the shell (see "Friend list" of
- * docs/architecture/remote-control-program/README.md). The current states come from the
- * database: the relay service writes them for a `grpc_frames` upload of the
- * desktop companion, which the tests do not run.
+ * docs/architecture/remote-control-program/README.md)
  */
 
 type PrismaClient = Parameters<typeof createCitizen>[0];
@@ -39,71 +27,16 @@ const FRIEND_LIST_CAPABILITY_IDS = [
   CapabilityId.GameSession,
 ] as const;
 
-/** The shared test data: frames of the game with the values of their states */
-const GRPC_FRAME_FIXTURES = JSON.parse(
-  readFileSync(
-    path.join(
-      monorepoRoot,
-      "..",
-      "remote-control-program-fixtures",
-      "grpc-frames",
-      "cases-5.0.json",
-    ),
-    { encoding: "utf8" },
-  ),
-) as {
-  readonly mapping_version: number;
-  readonly cases: readonly {
-    readonly description: string;
-    readonly expected: Partial<Record<StateCapabilityId, object>>;
-  }[];
-};
-
-/** The states of the first frame whose description starts with the text */
-const getStates = (descriptionStart: string) => {
-  const frameCase = GRPC_FRAME_FIXTURES.cases.find(({ description }) =>
-    description.startsWith(descriptionStart),
-  );
-  if (!frameCase) throw new Error(`No gRPC frame case: ${descriptionStart}`);
-
-  return frameCase.expected;
-};
-
-const PILOT_STATES = getStates("Seated as the pilot of a powered RSI Apollo");
+const PILOT_STATES = getGrpcFrameStates(
+  "Seated as the pilot of a powered RSI Apollo",
+);
 /** On the shard of `PILOT_STATES`, with a different value of the server */
-const QUANTUM_TRAVEL_STATES = getStates(
+const QUANTUM_TRAVEL_STATES = getGrpcFrameStates(
   "Seated in NAV mode during a quantum jump",
 );
-const ON_FOOT_STATES = getStates("On foot in Levski without the debug info");
-
-const createCurrentStates = (
-  prisma: PrismaClient,
-  owner: TestCitizen,
-  states: Partial<Record<StateCapabilityId, object>>,
-  receivedAt = new Date(),
-) =>
-  prisma.remoteControlProgramCurrentState.createMany({
-    data: FRIEND_LIST_CAPABILITY_IDS.flatMap((capabilityId) => {
-      const value = states[capabilityId];
-      return value
-        ? [
-            {
-              ownerId: owner.entity.id,
-              connectorId: ConnectorId.Grpc,
-              runtimeId: randomUUID(),
-              connectorVersion: CONNECTOR_CATALOG[ConnectorId.Grpc].version,
-              mappingVersion: GRPC_FRAME_FIXTURES.mapping_version,
-              gameEnvironment: "PTU",
-              observedAt: receivedAt,
-              receivedAt,
-              capabilityId,
-              capabilityVersion: CAPABILITY_CATALOG[capabilityId].version,
-              value,
-            },
-          ]
-        : [];
-    }),
-  });
+const ON_FOOT_STATES = getGrpcFrameStates(
+  "On foot in Levski without the debug info",
+);
 
 const friendListItem = (page: Page, handle: string) =>
   page
