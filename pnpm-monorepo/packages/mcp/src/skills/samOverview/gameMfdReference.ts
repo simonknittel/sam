@@ -23,8 +23,8 @@ The tools manage only the dashboards. No tool reads the live data of the game or
 
 1. Read the catalog. When one of its templates fits, create the dashboard from it, and change it only if the user wants more.
 2. Else select the widget types and the actions from the catalog. Never invent an id of a field or the name of an action.
-3. Use approximately 12 columns and 8 rows for a page on a monitor or a tablet in landscape, and more rows than columns for a phone in portrait.
-4. Start with the default sizes. Put the most important widgets in the middle and the buttons together at the edge. Let no widgets overlap.
+3. Use approximately 12 columns and 8 rows for a page on a monitor or a tablet in landscape, and 4 columns and 8 rows for a phone in portrait.
+4. Start with the default sizes. When a default size does not fit, for example on a phone, use a smaller size, but not less than the minimum size. Put the most important widgets in the middle and the buttons together at the edge. Let no widgets overlap.
 5. With more than one page, put a page switcher with the same tabs on each page, else the user cannot leave the page by hand.
 6. Create the dashboard. An error lists all problems with their positions: correct all of them and send the full document again.
 7. Tell the user the pages, the destructive actions and the path \`/app/game-mfd/<id>\`.

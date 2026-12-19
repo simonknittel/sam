@@ -113,7 +113,7 @@ const WIDGET_SETTINGS_FIELDS: {
   [DashboardWidgetSettings.None]: {},
   [DashboardWidgetSettings.Control]: {
     is_display_only:
-      "true: the widget shows its state, but has no controls. false: the user also controls the ship with it.",
+      "true: the widget shows its state, but has no controls. false: the user also controls the ship with it. A small widget can have no space for all controls.",
   },
   [DashboardWidgetSettings.Gauge]: {
     field_id: "The id of a gauge field.",
