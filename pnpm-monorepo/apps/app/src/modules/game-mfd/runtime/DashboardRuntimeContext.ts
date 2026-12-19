@@ -5,8 +5,8 @@ import { createContext, useContext } from "react";
 /**
  * The source of the data of a dashboard, and the target of its actions. The
  * widgets know only this interface, thus they work the same with the live
- * data (`LiveDashboardRuntime`) and with the sample data of the editor
- * (`SampleDashboardRuntime`).
+ * data (`useLiveDashboardRuntime()`) and with the sample data of the editor
+ * (`SampleDashboardProvider`).
  */
 export interface DashboardRuntime {
   readonly getState: <Id extends StateCapabilityId>(
