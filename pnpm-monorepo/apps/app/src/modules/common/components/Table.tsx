@@ -30,7 +30,9 @@ export const Table = ({
 }: TableProps) => {
   return (
     <div
-      className={clsx("w-full overflow-x-auto", className)}
+      // Positioned: without it, the `sr-only` titles of the columns on the right
+      // are outside of the scroll area, and the page scrolls sideways
+      className={clsx("relative w-full overflow-x-auto", className)}
       style={{ "--table-columns": columns } satisfies CSSProperties}
     >
       <table
