@@ -1,6 +1,5 @@
 import { clampPercent } from "@/modules/game-mfd/utils/hudGeometry";
 import { HudTone } from "@/modules/game-mfd/utils/hudTones";
-import clsx from "clsx";
 import styles from "./hud.module.css";
 import { TONE_CLASS_NAMES } from "./toneClassNames";
 
@@ -27,7 +26,7 @@ export const HudRing = ({
   >
     <circle cx="100" cy="100" r={radius} stroke="var(--hud-track)" />
     <circle
-      className={clsx(styles.animated)}
+      className={styles.animated}
       cx="100"
       cy="100"
       r={radius}

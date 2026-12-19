@@ -21,12 +21,8 @@ const TemplatePreview = dynamic(
   { ssr: false },
 );
 
-interface Props {
-  readonly className?: string;
-}
-
 /** In the dialog of the create menu, and on the list without own dashboards */
-export const CreateDashboardForm = ({ className }: Props) => {
+export const CreateDashboardForm = () => {
   /** No success hook: the action opens the new dashboard */
   const { state, isPending, submitWithoutReset } = useAction(
     createGameMfdDashboard,
@@ -37,7 +33,7 @@ export const CreateDashboardForm = ({ className }: Props) => {
   const [name, setName] = useState<string | null>(null);
 
   return (
-    <form onSubmit={submitWithoutReset} className={className}>
+    <form onSubmit={submitWithoutReset}>
       <fieldset>
         <legend className="mb-2 text-white/90">Vorlage</legend>
 

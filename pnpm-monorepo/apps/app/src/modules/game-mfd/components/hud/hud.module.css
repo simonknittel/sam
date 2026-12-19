@@ -61,7 +61,6 @@
   --text-3xl: calc(var(--hud-cell) * 0.36);
   --text-4xl: calc(var(--hud-cell) * 0.42);
   --text-5xl: calc(var(--hud-cell) * 0.5);
-  --text-6xl: calc(var(--hud-cell) * 0.62);
 
   --hud-stroke: max(1.5px, calc(var(--hud-cell) * 0.018));
 
@@ -302,19 +301,7 @@
 }
 
 /* A setting of the dashboard must never remove the stripes */
-.hold {
-  --frame: calc(var(--hud-cell) * 0.085);
-
-  background: repeating-linear-gradient(
-    -45deg,
-    var(--hud-caution) 0 calc(var(--hud-cell) * 0.09),
-    var(--hud-on-caution) calc(var(--hud-cell) * 0.09)
-      calc(var(--hud-cell) * 0.18)
-  );
-  color: var(--hud-ink);
-  touch-action: none;
-}
-
+.hold,
 .hold:hover,
 .hold:focus-visible {
   --frame: calc(var(--hud-cell) * 0.085);
@@ -325,6 +312,8 @@
     var(--hud-on-caution) calc(var(--hud-cell) * 0.09)
       calc(var(--hud-cell) * 0.18)
   );
+  color: var(--hud-ink);
+  touch-action: none;
 }
 
 .hold:focus-visible::before {
@@ -405,7 +394,10 @@
   transform: skewX(-18deg);
 }
 
-/* One update of the live data each 2 seconds, thus the motion never stops */
+/*
+ * One update of the live data each 2 seconds, thus the motion never stops. The
+ * numbers move in the same time (see `useAnimatedNumber()`).
+ */
 .animated {
   transition:
     width 1.9s linear,

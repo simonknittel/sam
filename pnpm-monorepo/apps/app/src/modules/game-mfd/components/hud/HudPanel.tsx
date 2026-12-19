@@ -16,7 +16,6 @@ interface Props {
   readonly spacing: DashboardSpacing;
   /** The values are old: the whole panel loses its colors */
   readonly isStale?: boolean;
-  readonly className?: string;
   /** `HudTile` elements */
   readonly children?: ReactNode;
   /** Above the panel, for example a banner */
@@ -35,7 +34,6 @@ export const HudPanel = ({
   accentColor,
   spacing,
   isStale = false,
-  className,
   children,
   overlay,
 }: Props) => {
@@ -56,7 +54,6 @@ export const HudPanel = ({
         styles.stage,
         HUD_FONT_CLASS_NAME,
         "relative grid size-full place-items-center overflow-hidden",
-        className,
       )}
       style={variables}
     >

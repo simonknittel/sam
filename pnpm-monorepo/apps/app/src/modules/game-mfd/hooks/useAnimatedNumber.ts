@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 
 /**
  * A little less than the time between two updates of the live data (the relay
- * sends one each 2 seconds)
+ * sends one each 2 seconds). The class `animated` of the HUD has the same time.
  */
 const ANIMATION_MILLISECONDS = 1_900;
 

@@ -42,22 +42,22 @@ export const HudHoldKey = ({
   return (
     <button
       type="button"
-      className={clsx(
-        styles.key,
-        styles.hold,
-        { [styles.unknown]: isInactive, [styles.pending]: isPending },
-        isWide ? "gap-2.5" : "flex-col gap-1",
-      )}
+      className={clsx(styles.key, styles.hold, {
+        [styles.unknown]: isInactive,
+        [styles.pending]: isPending,
+        "gap-2.5": isWide,
+        "flex-col gap-1": !isWide,
+      })}
       aria-label={`${label}, press and hold`}
       aria-disabled={isInactive || isPending}
       title={`${label} (${actionName}, press and hold)`}
       {...handlers}
     >
       <span
-        className={clsx(
-          "relative grid shrink-0 place-items-center",
-          isWide ? "size-14" : "size-10",
-        )}
+        className={clsx("relative grid shrink-0 place-items-center", {
+          "size-14": isWide,
+          "size-10": !isWide,
+        })}
       >
         <svg
           viewBox="0 0 64 64"
@@ -76,7 +76,10 @@ export const HudHoldKey = ({
             strokeDasharray={`${progress * 100} 100`}
           />
         </svg>
-        <HudIcon name={icon} className={isWide ? "size-8" : "size-6"} />
+        <HudIcon
+          name={icon}
+          className={clsx({ "size-8": isWide, "size-6": !isWide })}
+        />
       </span>
 
       <span
@@ -85,9 +88,10 @@ export const HudHoldKey = ({
         })}
       >
         <HudKeyLabel
-          className={
-            isWide ? "text-base" : "text-[length:calc(var(--hud-cell)*0.115)]"
-          }
+          className={clsx({
+            "text-base": isWide,
+            "text-[length:calc(var(--hud-cell)*0.115)]": !isWide,
+          })}
         >
           {label}
         </HudKeyLabel>

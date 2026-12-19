@@ -11,18 +11,11 @@ interface Props {
    * the look of the whole panel tells it.
    */
   readonly ageText?: string | null;
-  readonly className?: string;
   readonly children?: ReactNode;
 }
 
 /** A tile that shows values. Its open corners differ from the frame of a key. */
-export const HudDisplay = ({
-  title,
-  emptyText,
-  ageText,
-  className,
-  children,
-}: Props) => (
+export const HudDisplay = ({ title, emptyText, ageText, children }: Props) => (
   <section className={styles.display}>
     {title && (
       <div className="mb-1.5 flex items-center justify-between gap-1.5">
@@ -54,9 +47,7 @@ export const HudDisplay = ({
         {emptyText}
       </p>
     ) : (
-      <div className={clsx("flex min-h-0 flex-1 flex-col", className)}>
-        {children}
-      </div>
+      <div className="flex min-h-0 flex-1 flex-col">{children}</div>
     )}
   </section>
 );
