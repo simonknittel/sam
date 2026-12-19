@@ -16,6 +16,7 @@ import { getUsableEventTemplates } from "./routers/events/getUsableEventTemplate
 import { listFriends } from "./routers/friendList/listFriends";
 import { watchCurrentStates as watchFriendListCurrentStates } from "./routers/friendList/watchCurrentStates";
 import { listOwners as listGameTelemetryInspectorOwners } from "./routers/gameTelemetryInspector/listOwners";
+import { readFieldHistory } from "./routers/gameTelemetryInspector/readFieldHistory";
 import { watchCurrentStates as watchGameTelemetryInspectorCurrentStates } from "./routers/gameTelemetryInspector/watchCurrentStates";
 import { watchCurrentStates as watchLineupCurrentStates } from "./routers/lineupLiveStatus/watchCurrentStates";
 import { listSharingOwners as listLogAnalyzerSharingOwners } from "./routers/logAnalyzer/listSharingOwners";
@@ -80,6 +81,7 @@ export const appRouter = createTRPCRouter({
   }),
   gameTelemetryInspector: createTRPCRouter({
     listOwners: listGameTelemetryInspectorOwners,
+    readFieldHistory,
     watchCurrentStates: watchGameTelemetryInspectorCurrentStates,
   }),
   lineupLiveStatus: createTRPCRouter({

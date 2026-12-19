@@ -2,29 +2,47 @@ import { BreakableName } from "@/modules/common/components/BreakableName";
 import { LIVE_STATUS_SEVERITY_CLASS_NAMES } from "@/modules/events/components/LineupLiveStatus/liveStatusSeverityClassNames";
 import { VALUE_SEVERITY_TEXTS } from "@/modules/events/components/LineupLiveStatus/liveStatusTexts";
 import type { LiveStatusSeverity } from "@/modules/events/utils/lineupLiveStatus";
-import type { StateCapabilityId } from "@sam-monorepo/domain";
+import {
+  hasStateFieldHistory,
+  StateFieldContentKind,
+  type FieldHistoryRange,
+  type StateCapabilityId,
+} from "@sam-monorepo/domain";
 import clsx from "clsx";
 import {
   getStateValueRows,
-  StateValueKind,
   type StateValueCell,
 } from "../utils/stateValueRows";
+import { FieldHistoryPopover } from "./field-history/FieldHistoryPopover";
 
 interface Props {
+  readonly ownerCitizenId: string;
   readonly capabilityId: StateCapabilityId;
+  readonly gameEnvironment: string | null;
   readonly value: unknown;
   /**
    * The colors of the values with limits, by their path (see
    * `getValueSeverities()`). Empty for a stale state, like in the lineup.
    */
   readonly severities: ReadonlyMap<string, LiveStatusSeverity>;
+  readonly historyRange: FieldHistoryRange;
+  readonly onHistoryRangeChange: (range: FieldHistoryRange) => void;
 }
 
 /**
- * Each field of the value of a state with its JSON path. A wide screen shows
- * the first half of the rows on the left and the second half on the right.
+ * Each field of the value of a state with its JSON path and the popover with
+ * its history. A wide screen shows the first half of the rows on the left and
+ * the second half on the right.
  */
-export const StateValueTable = ({ capabilityId, value, severities }: Props) => {
+export const StateValueTable = ({
+  ownerCitizenId,
+  capabilityId,
+  gameEnvironment,
+  value,
+  severities,
+  historyRange,
+  onHistoryRangeChange,
+}: Props) => {
   const rows = getStateValueRows(capabilityId, value);
   const half = Math.ceil(rows.length / 2);
 
@@ -51,7 +69,15 @@ export const StateValueTable = ({ capabilityId, value, severities }: Props) => {
               </thead>
 
               <tbody>
-                {columnRows.map((row) => (
+                {columnRows.map((row) => {
+                  const valueCell = (
+                    <ValueCell
+                      value={row.value}
+                      severity={severities.get(row.path)}
+                    />
+                  );
+
+                  return (
                   <tr key={row.path} className="border-t border-white/5">
                     <th
                       scope="row"
@@ -60,13 +86,27 @@ export const StateValueTable = ({ capabilityId, value, severities }: Props) => {
                       <BreakableName name={row.path} />
                     </th>
                     <td className="py-0.5 align-top break-all">
-                      <ValueCell
-                        value={row.value}
-                        severity={severities.get(row.path)}
-                      />
+                      {hasStateFieldHistory(capabilityId, row.path) ? (
+                        <FieldHistoryPopover
+                          field={{
+                            ownerCitizenId,
+                            capabilityId,
+                            fieldPath: row.path,
+                            gameEnvironment,
+                          }}
+                          range={historyRange}
+                          onRangeChange={onHistoryRangeChange}
+                        >
+                          {valueCell}
+                        </FieldHistoryPopover>
+                      ) : (
+                        // The same inset as the values with a history
+                        <div className="px-1">{valueCell}</div>
+                      )}
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           ),
@@ -82,13 +122,13 @@ interface ValueCellProps {
 
 const ValueCell = ({ value, severity }: ValueCellProps) => {
   switch (value.kind) {
-    case StateValueKind.Null:
+    case StateFieldContentKind.Null:
       return <span className="text-neutral-500">Keine Daten</span>;
 
-    case StateValueKind.Empty:
+    case StateFieldContentKind.Empty:
       return <span className="text-neutral-500">Keine Einträge</span>;
 
-    case StateValueKind.Scalar:
+    case StateFieldContentKind.Scalar:
       return (
         <>
           <span

@@ -41,7 +41,6 @@ import {
   SettingKey,
   toBriefingPageAccessFields,
   toWikiPageAccessOfChoice,
-  WALLET_BALANCE_CAPABILITY,
   WikiPageVisibilityChoice,
   type AccessGrant,
   type LogAnalyzerEntryType,
@@ -1225,28 +1224,43 @@ interface WalletBalanceRow {
 
 /**
  * The history of `wallet_balance`, as the relay stores the uploads of the
- * desktop companion, which the tests do not run
+ * desktop companion, which the tests do not run. Each row is a short session
+ * of the game.
  */
-export const createWalletBalanceRows = (
+export const createWalletBalanceRows = async (
   prisma: PrismaClient,
   ownerId: string,
   rows: readonly WalletBalanceRow[],
-) =>
-  prisma.remoteControlProgramWalletBalanceHistory.createMany({
-    data: rows.map(({ observedAt, balance, gameEnvironment }) => ({
-      ownerId,
-      runtimeId: randomUUID(),
-      connectorId: ConnectorId.Grpc,
-      connectorVersion: CONNECTOR_CATALOG[ConnectorId.Grpc].version,
-      capabilityVersion: WALLET_BALANCE_CAPABILITY.version,
-      mappingVersion: GRPC_FRAME_MAPPING_VERSION,
-      gameEnvironment,
-      gameBuild: null,
-      observedAt,
-      receivedAt: observedAt,
-      balance: BigInt(balance),
-    })),
-  });
+) => {
+  for (const { observedAt, balance, gameEnvironment } of rows) {
+    const { id: periodId } =
+      await prisma.remoteControlProgramObservationPeriod.create({
+        data: {
+          ownerId,
+          runtimeId: randomUUID(),
+          connectorId: ConnectorId.Grpc,
+          connectorVersion: CONNECTOR_CATALOG[ConnectorId.Grpc].version,
+          mappingVersion: GRPC_FRAME_MAPPING_VERSION,
+          gameEnvironment,
+          gameBuild: null,
+          startedAt: observedAt,
+          endedAt: observedAt,
+        },
+        select: { id: true },
+      });
+    await prisma.remoteControlProgramFieldHistory.create({
+      data: {
+        periodId,
+        ownerId,
+        capabilityId: CapabilityId.WalletBalance,
+        fieldPath: "balance",
+        observedAt,
+        isPeriodStart: true,
+        numberValue: balance,
+      },
+    });
+  }
+};
 
 export {
   AccessLevel,

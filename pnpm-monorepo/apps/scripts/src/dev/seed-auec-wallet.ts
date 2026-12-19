@@ -15,7 +15,6 @@ import {
   GrantOperation,
   LogAnalyzerEntryType,
   prepareLogEntryLine,
-  WALLET_BALANCE_CAPABILITY,
 } from "@sam-monorepo/domain";
 
 const MINUTE = 60 * 1000;
@@ -176,11 +175,16 @@ const upsertRole = async (citizenIds: readonly string[]) => {
   }
 };
 
-interface BalanceRow {
-  readonly observedAt: Date;
-  readonly balance: number;
+/** The balance of one session: the start, and each change */
+interface BalancePeriod {
+  readonly startedAt: Date;
+  readonly endedAt: Date;
   readonly gameEnvironment: string;
   readonly gameBuild: string;
+  readonly rows: readonly {
+    readonly observedAt: Date;
+    readonly balance: number;
+  }[];
 }
 
 interface LogEntry {
@@ -378,11 +382,7 @@ interface SimulationOptions {
   readonly logEntriesSince: number;
 }
 
-/**
- * The rows of the balance of the sessions: one row at the start, one row at
- * each change and one row at the end. The game writes a row every 30
- * seconds, but the reads of the wallet use only the changes.
- */
+/** The balances of the sessions, like the relay stores them, and the log entries */
 const simulateSessions = ({
   random,
   now,
@@ -390,7 +390,7 @@ const simulateSessions = ({
   startBalance,
   logEntriesSince,
 }: SimulationOptions) => {
-  const rows: BalanceRow[] = [];
+  const periods: BalancePeriod[] = [];
   const logEntries: LogEntry[] = [];
   const balanceByEnvironment = new Map<string, number>();
   const wipeTimes = PATCHES.filter(({ isWipe }) => isWipe).map(
@@ -413,15 +413,7 @@ const simulateSessions = ({
       balance = WIPE_BALANCE;
 
     const gameBuild = isLive ? getLiveBuild(session.start, now) : PTU_BUILD;
-    const pushRow = (time: number) =>
-      rows.push({
-        observedAt: new Date(time),
-        balance,
-        gameEnvironment: session.gameEnvironment,
-        gameBuild,
-      });
-
-    pushRow(session.start);
+    const rows = [{ observedAt: new Date(session.start), balance }];
     for (
       let time = session.start + between(random, 5, 20) * MINUTE;
       time < session.end;
@@ -432,7 +424,7 @@ const simulateSessions = ({
       if (balance + amount < 0) continue;
 
       balance += amount;
-      pushRow(time);
+      rows.push({ observedAt: new Date(time), balance });
       if (time >= logEntriesSince)
         for (const line of createLogLines(
           random,
@@ -446,13 +438,19 @@ const simulateSessions = ({
             gameBuild,
           });
     }
-    pushRow(session.end);
+    periods.push({
+      startedAt: new Date(session.start),
+      endedAt: new Date(session.end),
+      gameEnvironment: session.gameEnvironment,
+      gameBuild,
+      rows,
+    });
 
     balanceByEnvironment.set(session.gameEnvironment, balance);
     if (isLive) lastLiveSessionEnd = session.end;
   }
 
-  return { rows, logEntries };
+  return { periods, logEntries };
 };
 
 /**
@@ -500,21 +498,31 @@ const seedWallet = async (
   ownerId: string,
   simulation: ReturnType<typeof simulateSessions>,
 ) => {
-  await prisma.remoteControlProgramWalletBalanceHistory.createMany({
-    data: simulation.rows.map((row) => ({
-      ownerId,
-      runtimeId: RUNTIME_ID,
-      connectorId: ConnectorId.Grpc,
-      connectorVersion: CONNECTOR_CATALOG[ConnectorId.Grpc].version,
-      capabilityVersion: WALLET_BALANCE_CAPABILITY.version,
-      mappingVersion: GRPC_FRAME_MAPPING_VERSION,
-      gameEnvironment: row.gameEnvironment,
-      gameBuild: row.gameBuild,
-      observedAt: row.observedAt,
-      receivedAt: row.observedAt,
-      balance: BigInt(row.balance),
-    })),
-  });
+  for (const { rows, ...period } of simulation.periods) {
+    const { id: periodId } =
+      await prisma.remoteControlProgramObservationPeriod.create({
+        data: {
+          ownerId,
+          runtimeId: RUNTIME_ID,
+          connectorId: ConnectorId.Grpc,
+          connectorVersion: CONNECTOR_CATALOG[ConnectorId.Grpc].version,
+          mappingVersion: GRPC_FRAME_MAPPING_VERSION,
+          ...period,
+        },
+        select: { id: true },
+      });
+    await prisma.remoteControlProgramFieldHistory.createMany({
+      data: rows.map(({ observedAt, balance }, index) => ({
+        periodId,
+        ownerId,
+        capabilityId: CapabilityId.WalletBalance,
+        fieldPath: "balance",
+        observedAt,
+        isPeriodStart: index === 0,
+        numberValue: balance,
+      })),
+    });
+  }
 
   const preparedEntries = await Promise.all(
     simulation.logEntries.map(async (entry, index) => {
@@ -571,7 +579,10 @@ const main = async () => {
   ];
   await upsertRole(citizenIds);
 
-  await prisma.remoteControlProgramWalletBalanceHistory.deleteMany({
+  await prisma.remoteControlProgramFieldHistory.deleteMany({
+    where: { ownerId: { in: citizenIds } },
+  });
+  await prisma.remoteControlProgramObservationPeriod.deleteMany({
     where: { ownerId: { in: citizenIds } },
   });
   await prisma.logAnalyzerEntry.deleteMany({
@@ -643,7 +654,10 @@ const main = async () => {
     startBalance: 300_000,
     logEntriesSince: now - 20 * DAY,
   });
-  await seedWallet(newcomer.id, { rows: [], logEntries: newcomerLogEntries });
+  await seedWallet(newcomer.id, {
+    periods: [],
+    logEntries: newcomerLogEntries,
+  });
 
   await prisma.shareGrant.createMany({
     data: [

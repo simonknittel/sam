@@ -35,12 +35,20 @@ export type ReadGameTelemetryFieldHistoryInput = z.output<
   typeof readGameTelemetryFieldHistoryInputSchema
 >;
 
+export interface GameTelemetryFieldHistoryStep extends StateFieldStep {
+  /**
+   * True for a value from before the time that the viewer can read: the time
+   * of its change is not known
+   */
+  readonly isContinued: boolean;
+}
+
 export interface GameTelemetryFieldHistory {
   readonly start: Date;
   /** The time of the read */
   readonly end: Date;
   /** The oldest step first. Empty without data in the range. */
-  readonly steps: readonly StateFieldStep[];
+  readonly steps: readonly GameTelemetryFieldHistoryStep[];
   /** True when the list has only the newest changes of the range */
   readonly isIncomplete: boolean;
   /** True when the viewer can read data from before the live window */
@@ -87,11 +95,22 @@ export const readGameTelemetryFieldHistory = (
             },
       );
     const liveWindowStart = getLiveWindowStart(end);
+    const visibleStarts = new Set(
+      [start, ...visibleTimes.map(({ gte }) => gte)].map((time) =>
+        time?.getTime(),
+      ),
+    );
 
     return {
       start,
       end,
-      steps: createStateFieldSteps(observedTimeRanges, rows, end),
+      steps: createStateFieldSteps(observedTimeRanges, rows, end).map(
+        (step) => ({
+          ...step,
+          isContinued:
+            step.value !== null && visibleStarts.has(step.time.getTime()),
+        }),
+      ),
       isIncomplete,
       hasOlderAccess: visibleTimes.some(
         ({ gte }) => gte === undefined || gte < liveWindowStart,

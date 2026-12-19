@@ -1,5 +1,5 @@
 import { usePlotArea, type LabelProps } from "recharts";
-import { CHART_COLORS } from "./chartColors";
+import { CHART_COLORS } from "@/modules/common/components/chart/chartColors";
 
 /** The space between the line and its label, in pixels */
 const LABEL_OFFSET = 4;

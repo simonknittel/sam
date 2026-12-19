@@ -207,8 +207,8 @@ test("gives the steps of a number for a graph and the newest changes of the othe
     start: minutesAgo(480),
     end: TEST_NOW,
     steps: [
-      { time: minutesAgo(40), value: "Cargo run" },
-      { time: minutesAgo(20), value: null },
+      { time: minutesAgo(40), value: "Cargo run", isContinued: false },
+      { time: minutesAgo(20), value: null, isContinued: false },
     ],
     isIncomplete: false,
     hasOlderAccess: true,
@@ -221,21 +221,25 @@ test("gives the steps of a number for a graph and the newest changes of the othe
   expect(health.start).toEqual(minutesAgo(24 * 60));
   expect(health.steps).toEqual(
     expect.arrayContaining([
-      { time: minutesAgo(600), value: 100 },
-      { time: minutesAgo(50), value: 80 },
-      { time: minutesAgo(10), value: 90 },
+      { time: minutesAgo(600), value: 100, isContinued: false },
+      { time: minutesAgo(50), value: 80, isContinued: false },
+      { time: minutesAgo(10), value: 90, isContinued: false },
     ]),
   );
 
   // The value at the start of the grant, without the time of its change
   const liveHealth = await read(liveViewer!, "vitals.health.current");
   expect(liveHealth.hasOlderAccess).toBe(false);
-  expect(liveHealth.steps[0]).toEqual({ time: minutesAgo(30), value: 80 });
+  expect(liveHealth.steps[0]).toEqual({
+    time: minutesAgo(30),
+    value: 80,
+    isContinued: true,
+  });
   await expect(
     read(liveViewer!, "tracked_contract.title", FieldHistoryRange.SevenDays),
   ).resolves.toMatchObject({
     steps: [
-      { time: minutesAgo(30), value: "Cargo run" },
+      { time: minutesAgo(30), value: "Cargo run", isContinued: true },
       { time: minutesAgo(20), value: null },
     ],
     hasOlderAccess: false,

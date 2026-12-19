@@ -131,6 +131,12 @@ interface PopoverBaseUIContextProviderProps {
   readonly hoverOnly?: boolean;
   readonly openOnHover?: boolean;
   /**
+   * The time that the pointer must stay on the trigger, in milliseconds. Set
+   * a longer time for triggers side by side whose popovers load data: a
+   * pointer that only moves across them then opens none.
+   */
+  readonly openDelay?: number;
+  /**
    * An interaction inside the popover (a press or a focus) pins it: then it
    * ignores the hover close, as after an open through a press. For a popover
    * with forms that opens on hover: a pointer that leaves it must not close
@@ -161,6 +167,7 @@ export const PopoverBaseUI = ({
   moveFocusIntoPopup,
   hoverOnly = false,
   openOnHover = true,
+  openDelay = 50,
   pinOnInteraction = false,
   disabled = false,
   side = "top",
@@ -266,7 +273,7 @@ export const PopoverBaseUI = ({
           render={triggerRender}
           openOnHover={openOnHover}
           className={clsx("text-left", triggerClassName)}
-          delay={50}
+          delay={openDelay}
           disabled={disabled}
           title={triggerTitle}
           aria-label={triggerTitle}

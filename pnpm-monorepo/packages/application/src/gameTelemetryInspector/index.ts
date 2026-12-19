@@ -15,6 +15,7 @@ export {
   readGameTelemetryFieldHistory,
   readGameTelemetryFieldHistoryInputSchema,
   type GameTelemetryFieldHistory,
+  type GameTelemetryFieldHistoryStep,
   type ReadGameTelemetryFieldHistoryInput,
 } from "./readGameTelemetryFieldHistory.js";
 export {
