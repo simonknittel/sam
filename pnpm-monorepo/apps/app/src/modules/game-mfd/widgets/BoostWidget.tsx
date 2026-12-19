@@ -84,7 +84,7 @@ export const BoostWidget = ({ data: { vehicle } }: Props) => {
       <div className="flex min-w-0 flex-col gap-1.5">
         <GaugeNumber
           fieldId={GaugeFieldId.BoostReserves}
-          className="text-4xl"
+          className="text-3xl"
         />
         <HudLabel
           className={clsx("text-base font-medium", {

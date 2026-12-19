@@ -5,6 +5,6 @@ import { GaugeNumber } from "../gauges/GaugeNumber";
 
 export const WalletWidget = () => (
   <div className="flex min-h-0 flex-1 items-center">
-    <GaugeNumber fieldId={GaugeFieldId.Balance} className="text-4xl" />
+    <GaugeNumber fieldId={GaugeFieldId.Balance} isFitted className="text-4xl" />
   </div>
 );

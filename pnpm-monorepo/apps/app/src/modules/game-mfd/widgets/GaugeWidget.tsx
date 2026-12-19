@@ -69,12 +69,13 @@ const GaugeContent = ({
           <GaugeNumber
             fieldId={fieldId}
             hasUnit={!isSmall}
+            isFitted
             className={isSmall ? "text-2xl" : "text-4xl"}
           />
         </div>
       );
     case GaugeDisplay.Bar:
-      return <GaugeBar fieldId={fieldId} isSmall={isSmall} />;
+      return <GaugeBar fieldId={fieldId} />;
     case GaugeDisplay.Ring:
       return <GaugeRing fieldId={fieldId} label={label} />;
     case GaugeDisplay.Lamp:
@@ -92,21 +93,15 @@ const GaugeContent = ({
 
 interface GaugeBarProps {
   readonly fieldId: GaugeFieldId;
-  readonly isSmall: boolean;
 }
 
-const GaugeBar = ({ fieldId, isSmall }: GaugeBarProps) => {
+const GaugeBar = ({ fieldId }: GaugeBarProps) => {
   const { percent, tone } = useNumberGauge(fieldId);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col justify-center gap-2">
-      <GaugeNumber fieldId={fieldId} className="text-2xl" />
-      <HudBar
-        percent={percent}
-        tone={tone}
-        segments={isSmall ? 8 : 20}
-        className="h-3.5"
-      />
+      <GaugeNumber fieldId={fieldId} isFitted className="text-2xl" />
+      <HudBar percent={percent} tone={tone} className="h-3.5" />
     </div>
   );
 };

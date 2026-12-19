@@ -11,6 +11,8 @@ import {
 } from "./controlPanelWidgets";
 import { CountermeasuresWidget } from "./CountermeasuresWidget";
 import { CrimeStatWidget } from "./CrimeStatWidget";
+import { defineVehicleWidget } from "./defineVehicleWidget";
+import { defineVitalsWidget } from "./defineVitalsWidget";
 import { EnvironmentWidget } from "./EnvironmentWidget";
 import { FlightInstrumentsWidget } from "./FlightInstrumentsWidget";
 import { FuelWidget } from "./FuelWidget";
@@ -23,8 +25,6 @@ import { PowerWidget } from "./PowerWidget";
 import { QuantumTravelWidget } from "./quantum-travel/QuantumTravelWidget";
 import { ShieldsAndHullWidget } from "./shields-and-hull/ShieldsAndHullWidget";
 import { ShipDataWidget } from "./ShipDataWidget";
-import { defineVehicleWidget } from "./defineVehicleWidget";
-import { defineVitalsWidget } from "./defineVitalsWidget";
 import { VitalsWidget } from "./VitalsWidget";
 import { WalletWidget } from "./WalletWidget";
 import { WarningPanelWidget } from "./WarningPanelWidget";

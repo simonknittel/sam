@@ -21,7 +21,7 @@ export const GAUGE_PRESENTATIONS: Readonly<
   [GaugeFieldId.Gravity]: { label: "GRAVITY", fractionDigits: 2 },
   [GaugeFieldId.Pressure]: { label: "PRESSURE" },
   [GaugeFieldId.OutsideTemperature]: { label: "OUTSIDE" },
-  [GaugeFieldId.Radiation]: { label: "RAD", fractionDigits: 3 },
+  [GaugeFieldId.Radiation]: { label: "RAD", fractionDigits: 2 },
   [GaugeFieldId.BreathableAir]: { label: "AIR" },
   [GaugeFieldId.CrimeStat]: { label: "CRIMESTAT" },
 

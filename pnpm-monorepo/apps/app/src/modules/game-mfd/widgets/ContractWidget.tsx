@@ -1,22 +1,30 @@
 "use client";
 
-import type { TrackedContract } from "@sam-monorepo/domain";
+import type {
+  DashboardWidgetType,
+  TrackedContract,
+} from "@sam-monorepo/domain";
+import clsx from "clsx";
 import { HudBar } from "../components/hud/HudBar";
 import { HudNumber } from "../components/hud/HudNumber";
 import { formatClock } from "../gauges/formatGaugeNumber";
 import { useDashboardRuntime } from "../runtime/DashboardRuntimeContext";
 import { formatHudNumber } from "../utils/formatHudNumber";
+import type { StateWidgetProps } from "./widgetDefinition";
 
 const MILLISECONDS_PER_SECOND = 1_000;
 
 /** More segments are too narrow */
 const MAXIMUM_SEGMENTS = 20;
 
-interface Props {
-  readonly data: TrackedContract;
-}
+/** A lower widget has one line for the title and one for the objective */
+const MINIMUM_HEIGHT_WITH_LINES = 3;
 
-export const ContractWidget = ({ data: contract }: Props) => {
+export const ContractWidget = ({
+  widget,
+  data: contract,
+}: StateWidgetProps<DashboardWidgetType.Contract, TrackedContract>) => {
+  const hasLines = widget.height >= MINIMUM_HEIGHT_WITH_LINES;
   const { now } = useDashboardRuntime();
   const {
     title,
@@ -29,12 +37,21 @@ export const ContractWidget = ({ data: contract }: Props) => {
   return (
     <div className="flex min-h-0 flex-1 flex-col justify-between gap-2">
       <div className="flex min-h-0 flex-col gap-2">
-        <span className="line-clamp-2 text-2xl font-medium" title={title}>
+        <span
+          className={clsx("font-medium", {
+            "line-clamp-2 text-2xl": hasLines,
+            "truncate text-xl": !hasLines,
+          })}
+          title={title}
+        >
           {title}
         </span>
         {objective && (
           <p
-            className="line-clamp-3 text-base leading-snug text-(--hud-dim)"
+            className={clsx("text-base leading-snug text-(--hud-dim)", {
+              "line-clamp-3": hasLines,
+              truncate: !hasLines,
+            })}
             title={objective}
           >
             {objective}

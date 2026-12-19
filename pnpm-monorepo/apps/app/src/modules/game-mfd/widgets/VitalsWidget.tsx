@@ -4,7 +4,7 @@ import {
   getLifeState,
   LifeState,
 } from "@/modules/events/utils/lineupLiveStatus";
-import { GaugeFieldId } from "@sam-monorepo/domain";
+import { GaugeFieldId, type DashboardWidgetType } from "@sam-monorepo/domain";
 import clsx from "clsx";
 import { useId, type CSSProperties } from "react";
 import { HudIcon } from "../components/hud/HudIcon";
@@ -17,12 +17,15 @@ import { useNumberGauge } from "../gauges/useGauge";
 import { clampPercent } from "../utils/hudGeometry";
 import { HudIconName } from "../utils/hudIcons";
 import type { VitalsData } from "./defineVitalsWidget";
+import type { StateWidgetProps } from "./widgetDefinition";
 
-interface Props {
-  readonly data: VitalsData;
-}
+/** A smaller widget has no space for the line next to the numbers */
+const MINIMUM_WIDTH_WITH_PULSE_LINE = 5;
 
-export const VitalsWidget = ({ data: { vitals, status } }: Props) => {
+export const VitalsWidget = ({
+  widget,
+  data: { vitals, status },
+}: StateWidgetProps<DashboardWidgetType.Vitals, VitalsData>) => {
   const lifeState = getLifeState(status.last_life_event);
 
   return (
@@ -47,7 +50,9 @@ export const VitalsWidget = ({ data: { vitals, status } }: Props) => {
 
         <div className="flex items-center justify-between border-t border-(--hud-track) pt-3">
           <div className="flex min-w-0 items-center gap-2.5">
-            <PulseLine beatsPerMinute={vitals.heart_rate} />
+            {widget.width >= MINIMUM_WIDTH_WITH_PULSE_LINE && (
+              <PulseLine beatsPerMinute={vitals.heart_rate} />
+            )}
             <GaugeReadout fieldId={GaugeFieldId.HeartRate} />
           </div>
           <GaugeReadout
@@ -129,7 +134,7 @@ const PulseLine = ({ beatsPerMinute }: PulseLineProps) => {
   return (
     <svg
       viewBox="0 0 120 50"
-      className="w-28 min-w-0 shrink"
+      className="w-20 min-w-0 shrink"
       fill="none"
       aria-hidden
     >

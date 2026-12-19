@@ -76,7 +76,10 @@ export const HudKey = ({
       }}
     >
       {icon && (
-        <HudIcon name={icon} className={clsx("shrink-0", iconClassName)} />
+        <HudIcon
+          name={icon}
+          className={clsx("max-h-[44cqh] shrink-0", iconClassName)}
+        />
       )}
       {children === undefined ? <HudKeyLabel>{label}</HudKeyLabel> : children}
       {secondLabel !== undefined && (

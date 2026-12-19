@@ -8,6 +8,7 @@ interface Props {
   /** Null: the game does not give the value */
   readonly percent: number | null;
   readonly tone?: HudTone;
+  /** Without it, as many as the width allows */
   readonly segments?: number;
   readonly isSlanted?: boolean;
   /** Needs a height */
@@ -18,7 +19,7 @@ interface Props {
 export const HudBar = ({
   percent,
   tone = HudTone.Accent,
-  segments = 20,
+  segments,
   isSlanted = false,
   className,
 }: Props) => (
@@ -29,7 +30,7 @@ export const HudBar = ({
       { [styles.slanted]: isSlanted },
       className,
     )}
-    style={{ "--segments": segments }}
+    style={segments ? { "--segment": `${100 / segments}%` } : undefined}
     aria-hidden
   >
     <div

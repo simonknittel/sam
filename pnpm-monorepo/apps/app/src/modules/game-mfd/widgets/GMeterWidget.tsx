@@ -82,7 +82,7 @@ export const GMeterWidget = ({
       </svg>
 
       {!widget.is_display_only && widget.width >= MINIMUM_WIDTH_WITH_RESET && (
-        <div className="absolute top-1.5 right-1.5 flex h-9 w-10">
+        <div className="absolute right-1.5 bottom-1.5 flex h-9 w-10">
           <HudKey
             label="Reset the peak"
             icon={HudIconName.Reset}

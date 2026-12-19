@@ -6,7 +6,10 @@ interface Props {
   readonly title?: string | null;
   /** Replaces the content, for example "NO VEHICLE" */
   readonly emptyText?: string | null;
-  /** For example "45 S" for an old value */
+  /**
+   * For example "45 S" for an old value, next to the title. Without a title,
+   * the look of the whole panel tells it.
+   */
   readonly ageText?: string | null;
   readonly className?: string;
   readonly children?: ReactNode;
@@ -22,15 +25,23 @@ export const HudDisplay = ({
 }: Props) => (
   <section className={styles.display}>
     {title && (
-      <h2
-        className={clsx(
-          styles.label,
-          "mb-1.5 truncate text-xs font-medium tracking-wider",
+      <div className="mb-1.5 flex items-center justify-between gap-1.5">
+        <h2
+          className={clsx(
+            styles.label,
+            "min-w-0 truncate text-xs font-medium tracking-wider",
+          )}
+          title={title}
+        >
+          {title}
+        </h2>
+
+        {ageText && (
+          <span className="shrink-0 bg-(--hud-ink) px-1 text-xs font-semibold text-(--hud-on-caution)">
+            {ageText}
+          </span>
         )}
-        title={title}
-      >
-        {title}
-      </h2>
+      </div>
     )}
 
     {emptyText ? (
@@ -46,12 +57,6 @@ export const HudDisplay = ({
       <div className={clsx("flex min-h-0 flex-1 flex-col", className)}>
         {children}
       </div>
-    )}
-
-    {ageText && (
-      <span className="absolute top-2.5 right-2.5 bg-(--hud-ink) px-1 py-0.5 text-xs font-semibold text-(--hud-on-caution)">
-        {ageText}
-      </span>
     )}
   </section>
 );

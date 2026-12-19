@@ -7,8 +7,8 @@ export interface ShieldFace {
   readonly textY: number;
 }
 
-const FRONT_TEXT = { textX: 200, textY: 70 } as const;
-const BACK_TEXT = { textX: 200, textY: 346 } as const;
+const FRONT_TEXT = { textX: 200, textY: 76 } as const;
+const BACK_TEXT = { textX: 200, textY: 340 } as const;
 
 const BUBBLE: readonly ShieldFace[] = [
   { name: "all", startDegrees: -176, endDegrees: 176, ...FRONT_TEXT },

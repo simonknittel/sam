@@ -22,20 +22,24 @@ export const WeaponsWidget = ({
   widget,
   data: { weapons, preset_name },
 }: StateWidgetProps<DashboardWidgetType.Weapons, WeaponsStatus>) => {
-  // A large widget has a second row of keys
-  const controlRows = Math.max(1, Math.floor(widget.height / 3));
+  const controlRows = Math.min(
+    Math.max(1, Math.floor((widget.height - 1) / 2)),
+    Math.ceil(CONTROL_IDS.length / widget.width),
+  );
   const readyCount = weapons.filter((weapon) => weapon.is_ready).length;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2">
       <div className="flex items-baseline justify-between gap-2">
-        <span className="truncate text-lg font-medium">
-          {preset_name ?? "WEAPONS"}
-        </span>
         <span className="shrink-0 text-lg font-medium tabular-nums">
           {readyCount}
           <span className="text-(--hud-dim)">/{weapons.length} READY</span>
         </span>
+        {preset_name && (
+          <span className="truncate text-base" title={preset_name}>
+            {preset_name}
+          </span>
+        )}
       </div>
 
       <ul className="flex min-h-0 flex-1 flex-col gap-1 overflow-hidden">

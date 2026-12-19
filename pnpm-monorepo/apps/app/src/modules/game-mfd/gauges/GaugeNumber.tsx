@@ -9,6 +9,8 @@ interface Props {
   readonly fieldId: GaugeFieldId;
   readonly hasUnit?: boolean;
   readonly hasSign?: boolean;
+  /** See `HudNumber` */
+  readonly isFitted?: boolean;
   readonly className?: string;
 }
 
@@ -17,6 +19,7 @@ export const GaugeNumber = ({
   fieldId,
   hasUnit = true,
   hasSign,
+  isFitted,
   className,
 }: Props) => {
   const { field, presentation, value, tone } = useNumberGauge(fieldId);
@@ -34,6 +37,7 @@ export const GaugeNumber = ({
         return { text, unit: hasUnit ? unit : null };
       }}
       hasSign={hasSign}
+      isFitted={isFitted}
       tone={tone}
       className={className}
     />

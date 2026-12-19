@@ -129,6 +129,8 @@
   min-width: 0;
   min-height: 0;
   padding: calc(var(--hud-cell) * 0.12);
+  /* `HudNumber` fits its text into the width of the display */
+  container-type: size;
   background:
     var(--line) 0 0 / var(--corner) var(--hud-stroke),
     var(--line) 0 0 / var(--hud-stroke) var(--corner),
@@ -174,9 +176,11 @@
   justify-content: center;
   min-width: 0;
   min-height: 0;
+  /* The icon follows the height of the key */
+  container-type: size;
   clip-path: var(--shape);
   background: var(--hud-line);
-  color: var(--hud-dim);
+  color: color-mix(in oklab, var(--hud-ink) 60%, var(--hud-dim));
   text-align: center;
   touch-action: manipulation;
   cursor: pointer;
@@ -210,7 +214,16 @@
   background: var(--hud-ink);
 }
 
-/* The light bar of a key with a state */
+/* A key with a state is darker while it is off, and has a light bar */
+.stateful {
+  padding-top: calc(var(--hud-cell) * 0.1);
+  color: var(--hud-dim);
+}
+
+.stateful:hover {
+  color: var(--hud-ink);
+}
+
 .stateful::after {
   content: "";
   position: absolute;
@@ -366,16 +379,12 @@
   --tone-ink: var(--hud-warning);
 }
 
+/* `round` fits a whole number of segments into the bar */
 .bar {
-  --segment: calc(100% / var(--segments));
-
   position: relative;
   background: var(--hud-track);
-  mask: repeating-linear-gradient(
-    90deg,
-    #000 0 calc(var(--segment) - var(--hud-cell) * 0.025),
-    transparent 0 var(--segment)
-  );
+  mask: linear-gradient(90deg, #000 72%, transparent 0) 0 0 /
+    var(--segment, calc(var(--hud-cell) * 0.085)) 100% round;
 }
 
 .barFill {
