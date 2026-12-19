@@ -21,11 +21,19 @@ describe("getStateValueRows", () => {
     ).toEqual([
       {
         path: "locations[0].id",
-        value: { kind: StateFieldContentKind.Scalar, text: "Stanton", meaning: null },
+        value: {
+          kind: StateFieldContentKind.Scalar,
+          text: "Stanton",
+          meaning: null,
+        },
       },
       {
         path: "locations[0].name",
-        value: { kind: StateFieldContentKind.Scalar, text: "Stanton", meaning: null },
+        value: {
+          kind: StateFieldContentKind.Scalar,
+          text: "Stanton",
+          meaning: null,
+        },
       },
       {
         path: "locations[1].id",
@@ -37,14 +45,25 @@ describe("getStateValueRows", () => {
       },
       {
         path: "locations[1].name",
-        value: { kind: StateFieldContentKind.Scalar, text: "Levski", meaning: null },
+        value: {
+          kind: StateFieldContentKind.Scalar,
+          text: "Levski",
+          meaning: null,
+        },
       },
       // A part without data gives its fields
       { path: "jurisdiction.id", value: { kind: StateFieldContentKind.Null } },
-      { path: "jurisdiction.name", value: { kind: StateFieldContentKind.Null } },
+      {
+        path: "jurisdiction.name",
+        value: { kind: StateFieldContentKind.Null },
+      },
       {
         path: "is_armistice_zone",
-        value: { kind: StateFieldContentKind.Scalar, text: "true", meaning: null },
+        value: {
+          kind: StateFieldContentKind.Scalar,
+          text: "true",
+          meaning: null,
+        },
       },
     ]);
   });
@@ -76,26 +95,45 @@ describe("getStateValueRows", () => {
     expect(rows.filter(({ path }) => path.startsWith("vehicle."))).toEqual([
       {
         path: "vehicle.master_mode.mode",
-        value: { kind: StateFieldContentKind.Scalar, text: "2", meaning: "SCM" },
+        value: {
+          kind: StateFieldContentKind.Scalar,
+          text: "2",
+          meaning: "SCM",
+        },
       },
       {
         path: "vehicle.master_mode.is_spooled",
-        value: { kind: StateFieldContentKind.Scalar, text: "true", meaning: null },
+        value: {
+          kind: StateFieldContentKind.Scalar,
+          text: "true",
+          meaning: null,
+        },
       },
       // A ratio shows as it is
       {
         path: "vehicle.hydrogen_fuel",
-        value: { kind: StateFieldContentKind.Scalar, text: "0.25", meaning: null },
+        value: {
+          kind: StateFieldContentKind.Scalar,
+          text: "0.25",
+          meaning: null,
+        },
       },
       {
         path: "vehicle.shields.total",
         value: { kind: StateFieldContentKind.Scalar, text: "1", meaning: null },
       },
-      { path: "vehicle.shields.faces", value: { kind: StateFieldContentKind.Empty } },
+      {
+        path: "vehicle.shields.faces",
+        value: { kind: StateFieldContentKind.Empty },
+      },
       // A value that the official enum does not know has no meaning
       {
         path: "vehicle.quantum_travel.state",
-        value: { kind: StateFieldContentKind.Scalar, text: "99", meaning: null },
+        value: {
+          kind: StateFieldContentKind.Scalar,
+          text: "99",
+          meaning: null,
+        },
       },
     ]);
   });
@@ -117,14 +155,22 @@ describe("getStateValueRows", () => {
       },
       {
         path: "game_mode",
-        value: { kind: StateFieldContentKind.Scalar, text: '""', meaning: null },
+        value: {
+          kind: StateFieldContentKind.Scalar,
+          text: '""',
+          meaning: null,
+        },
       },
     ]);
     expect(getStateValueRows(CapabilityId.WalletBalance, { state: 3 })).toEqual(
       [
         {
           path: "state",
-          value: { kind: StateFieldContentKind.Scalar, text: "3", meaning: null },
+          value: {
+            kind: StateFieldContentKind.Scalar,
+            text: "3",
+            meaning: null,
+          },
         },
       ],
     );

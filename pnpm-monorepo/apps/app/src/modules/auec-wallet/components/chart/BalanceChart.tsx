@@ -1,5 +1,7 @@
 "use client";
 
+import { CHART_COLORS } from "@/modules/common/components/chart/chartColors";
+import { getTimeTicks } from "@/modules/common/utils/timeTicks";
 import type { AuecWalletTimeRange } from "@sam-monorepo/domain";
 import clsx from "clsx";
 import { useState } from "react";
@@ -13,14 +15,12 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { getTimeTicks } from "@/modules/common/utils/timeTicks";
 import {
   getPatchLineLabel,
   type BalanceChartPatch,
 } from "./balanceChartPatches";
 import type { BalanceChartPoint } from "./balanceChartPoints";
 import { BalanceChartTooltip } from "./BalanceChartTooltip";
-import { CHART_COLORS } from "@/modules/common/components/chart/chartColors";
 import { DragZoom } from "./DragZoom";
 import { PatchLabel } from "./PatchLabel";
 
