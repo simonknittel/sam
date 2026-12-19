@@ -82,6 +82,7 @@
     "pusher-js": "8.6.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "react-grid-layout": "2.4.0",
     "react-hot-toast": "2.6.1",
     "react-hotkeys-hook": "5.4.0",
     "react-icons": "5.7.0",
