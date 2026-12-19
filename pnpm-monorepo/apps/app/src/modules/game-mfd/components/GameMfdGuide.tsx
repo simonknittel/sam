@@ -78,7 +78,8 @@ export const GameMfdGuide = ({ className }: Props) => (
         </GuideStep>
 
         <GuideStep number={2} icon={FaKey} title="Passphrase">
-          Trage die Passphrase aus dem Spiel im SAM Desktop Companion ein.
+          Trage die Passphrase aus dem Spiel im SAM Desktop Companion ein und
+          schalte dort <UiLabel>Live-Daten hochladen</UiLabel> ein.
         </GuideStep>
 
         <GuideStep number={3} icon={FaDesktop} title="Aktionen">
