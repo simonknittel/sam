@@ -127,7 +127,7 @@ const FLIGHT_PAGE: TemplatePage = {
     widget(DashboardWidgetType.ShieldsAndHull, [4, 1, 7, 5]),
     action("v_lights", [11, 1, 1, 1]),
     action("v_toggle_all_doors", [11, 2, 1, 1]),
-    action("v_vtol_toggle", [11, 3, 1, 1]),
+    action("v_light_amplification_toggle", [11, 3, 1, 1]),
     action("v_invoke_ping", [11, 4, 1, 1]),
     action("v_atc_request", [11, 5, 1, 1]),
     widget(DashboardWidgetType.QuantumTravel, [12, 1, 4, 3]),

@@ -77,18 +77,22 @@ const getSituationOfLocomotion = (
 export interface DashboardSituationInput {
   readonly playerStatus: PlayerStatusValue | null;
   readonly gameSession: GameSessionValue | null;
+  /** The situations of the pages of the dashboard */
+  readonly pageSituations: ReadonlySet<DashboardSituation>;
 }
 
 /**
- * The situation of the player: the operator mode wins over the seat, and the
- * seat wins over the locomotion. Null when the values tell no situation: in
- * the main menu, in a loading screen, after the death of the player, or with
- * unknown values. A downed player keeps a situation, because the game sends
- * no event of a revive.
+ * The situation of the player that has a page: the operator mode wins over the
+ * seat, and the seat wins over the locomotion. For example, a pilot who scans
+ * is in the pilot seat when no page is for the scanning. Null when the values
+ * tell no situation: in the main menu, in a loading screen, after the death of
+ * the player, or with unknown values. A downed player keeps a situation,
+ * because the game sends no event of a revive.
  */
 export const getDashboardSituation = ({
   playerStatus,
   gameSession,
+  pageSituations,
 }: DashboardSituationInput): DashboardSituation | null => {
   if (
     gameSession?.state === GameSessionState.FrontEnd ||
@@ -105,9 +109,13 @@ export const getDashboardSituation = ({
   const { operator_mode, crew_role, locomotion } = playerStatus.vitals;
 
   return (
-    getSituationOfOperatorMode(operator_mode) ??
-    getSituationOfSeat(crew_role) ??
-    getSituationOfLocomotion(locomotion)
+    [
+      getSituationOfOperatorMode(operator_mode),
+      getSituationOfSeat(crew_role),
+      getSituationOfLocomotion(locomotion),
+    ].find(
+      (situation) => situation !== null && pageSituations.has(situation),
+    ) ?? null
   );
 };
 

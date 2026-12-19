@@ -54,6 +54,9 @@ const createPlayerStatus = (
 const getSituation = (
   playerStatus: PlayerStatusValue | null,
   sessionState: GameSessionState | null = GameSessionState.InGame,
+  pageSituations: readonly DashboardSituation[] = Object.values(
+    DashboardSituation,
+  ),
 ) =>
   getDashboardSituation({
     playerStatus,
@@ -61,6 +64,7 @@ const getSituation = (
       sessionState === null
         ? null
         : { state: sessionState, game_mode: null, debug: null },
+    pageSituations: new Set(pageSituations),
   });
 
 const PILOT = {
@@ -96,6 +100,23 @@ describe("situation of the player", () => {
       [{ locomotion: 99, crew_role: 99, operator_mode: 99 }, null],
     ] as const)
       expect(getSituation(createPlayerStatus(vitals))).toBe(situation);
+  });
+
+  test("a situation without a page falls back to the seat", () => {
+    const scanningPilot = createPlayerStatus({
+      ...PILOT,
+      operator_mode: GameOperatorMode.Scanning,
+    });
+    const getSituationFor = (pageSituations: readonly DashboardSituation[]) =>
+      getSituation(scanningPilot, GameSessionState.InGame, pageSituations);
+
+    expect(
+      getSituationFor([
+        DashboardSituation.PilotSeat,
+        DashboardSituation.OnFoot,
+      ]),
+    ).toBe(DashboardSituation.PilotSeat);
+    expect(getSituationFor([DashboardSituation.OnFoot])).toBeNull();
   });
 
   test("the menu, a loading screen, the death and missing values tell no situation", () => {
