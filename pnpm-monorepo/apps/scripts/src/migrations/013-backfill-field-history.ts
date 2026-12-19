@@ -12,7 +12,6 @@ import {
   ConnectorId,
   listStateFieldEntries,
   packGrpcFrames,
-  STATE_CAPABILITY_IDS,
   StateFieldContentKind,
   StateFieldRecorder,
   type StateCapabilityId,
@@ -56,6 +55,7 @@ const READ_WINDOW_MILLISECONDS = 24 * 60 * 60 * 1_000;
 const MINUTE_MILLISECONDS = 60_000;
 const ROWS_PER_INSERT = 5_000;
 const FRAMES_PER_READ = 2_000;
+const DELETE_TIMEOUT_MILLISECONDS = 10 * MINUTE_MILLISECONDS;
 
 const compress = promisify(zstdCompress);
 
@@ -166,6 +166,10 @@ const PLAYER_STATUS_PATHS: FieldPaths<RemoteControlProgramPlayerStatusHistory> =
     lastLifeEventType: "last_life_event.type",
     lastLifeEventAt: "last_life_event.occurred_at",
   };
+
+/** The vehicle name of version 1 is an entity id of the game, not a name */
+const PLAYER_STATUS_1_PATHS: FieldPaths<RemoteControlProgramPlayerStatusHistory> =
+  { ...PLAYER_STATUS_PATHS, vehicleName: undefined };
 
 const WALLET_BALANCE_PATHS: FieldPaths<RemoteControlProgramWalletBalanceHistory> =
   { balance: "balance" };
@@ -281,7 +285,13 @@ const readObservations = async (
 
   return [
     ...playerStatus.map((row) =>
-      toObservation(CapabilityId.PlayerStatus, row, PLAYER_STATUS_PATHS),
+      toObservation(
+        CapabilityId.PlayerStatus,
+        row,
+        row.capabilityVersion === 1
+          ? PLAYER_STATUS_1_PATHS
+          : PLAYER_STATUS_PATHS,
+      ),
     ),
     ...walletBalance.map((row) =>
       toObservation(CapabilityId.WalletBalance, row, WALLET_BALANCE_PATHS),
@@ -596,18 +606,23 @@ const backfillFrames = async () => {
 
 const deleteEarlierRun = async () => {
   const isCopy = { startsWith: ID_PREFIX };
-  await prisma.remoteControlProgramFieldHistory.deleteMany({
-    where: {
-      periodId: isCopy,
-      capabilityId: { in: [...STATE_CAPABILITY_IDS] },
+  await prisma.$transaction(
+    async (transaction) => {
+      // TimescaleDB decompresses the rows of the compressed chunks for this
+      // delete, and refuses it above 100,000 rows. 0 removes the limit.
+      await transaction.$executeRaw`SET LOCAL timescaledb.max_tuples_decompressed_per_dml_transaction = 0`;
+      await transaction.remoteControlProgramFieldHistory.deleteMany({
+        where: { periodId: isCopy },
+      });
+      await transaction.remoteControlProgramObservationPeriod.deleteMany({
+        where: { id: isCopy },
+      });
+      await transaction.remoteControlProgramFrameBlock.deleteMany({
+        where: { id: isCopy },
+      });
     },
-  });
-  await prisma.remoteControlProgramObservationPeriod.deleteMany({
-    where: { id: isCopy },
-  });
-  await prisma.remoteControlProgramFrameBlock.deleteMany({
-    where: { id: isCopy },
-  });
+    { timeout: DELETE_TIMEOUT_MILLISECONDS },
+  );
 };
 
 await deleteEarlierRun();

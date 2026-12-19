@@ -1,5 +1,7 @@
 -- The history of each field of the states, the periods of the observation,
--- and all frames of the gRPC connector as compressed blocks
+-- and all frames of the gRPC connector as compressed blocks. One transaction,
+-- thus the migration can run again after a failure.
+BEGIN;
 
 -- CreateTable
 CREATE TABLE "RemoteControlProgramObservationPeriod" (
@@ -108,3 +110,5 @@ SELECT create_hypertable(
   by_range('startedAt', INTERVAL '7 days'),
   create_default_indexes => false
 );
+
+COMMIT;
