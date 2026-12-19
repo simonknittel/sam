@@ -45,7 +45,9 @@ export const VitalsWidget = ({
       )}
 
       <div className="flex min-w-0 flex-1 flex-col justify-between">
-        {!hasBody && <LifeStateLamp lifeState={lifeState} className="text-sm" />}
+        {!hasBody && (
+          <LifeStateLamp lifeState={lifeState} className="text-sm" />
+        )}
         <GaugeBarRow fieldId={GaugeFieldId.Health} />
         <GaugeBarRow fieldId={GaugeFieldId.Oxygen} />
         <GaugeBarRow fieldId={GaugeFieldId.Hunger} />

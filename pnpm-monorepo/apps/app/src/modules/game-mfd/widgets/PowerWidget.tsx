@@ -39,9 +39,7 @@ export const PowerWidget = ({
         isDisplayOnly={widget.is_display_only}
         columns={columns}
         rows={Math.ceil(CONTROL_IDS.length / columns)}
-        height={
-          widget.height - TITLE_HEIGHT - (hasLamps ? LAMPS_HEIGHT : 0)
-        }
+        height={widget.height - TITLE_HEIGHT - (hasLamps ? LAMPS_HEIGHT : 0)}
         hasPositionTexts
       />
 

@@ -60,7 +60,9 @@ describe("the changes of the editor", () => {
     )!;
     const pageWithGap = removeWidget(document, page.id, boost.id).pages[0];
 
-    expect(findFreePlace(pageWithGap, DashboardWidgetType.WarningPanel)).toEqual({
+    expect(
+      findFreePlace(pageWithGap, DashboardWidgetType.WarningPanel),
+    ).toEqual({
       x: boost.x,
       y: boost.y,
       // The smallest size, because the gap has no space for the usual one
