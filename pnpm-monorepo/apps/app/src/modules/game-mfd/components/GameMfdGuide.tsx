@@ -156,6 +156,12 @@ export const GameMfdGuide = ({ className }: Props) => (
           Anzeige grau, und du siehst, wie alt die Werte sind.
         </GuideNote>
 
+        <GuideNote variant={GuideNoteVariant.Warning}>
+          Neue Werte kommen nur alle paar Sekunden an. Ein kurzes Signal, zum
+          Beispiel für einen Treffer oder eine Rakete, kann deshalb fehlen.
+          Achte in einer gefährlichen Lage auf die Warnungen im Spiel.
+        </GuideNote>
+
         <GuideNote>
           Ein Dashboard, das jemand mit dir teilt, kannst du benutzen, aber
           nicht ändern. Dupliziere es, wenn du etwas anpassen möchtest.
