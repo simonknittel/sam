@@ -1,9 +1,8 @@
-import { isRemoteControlProgramTurnedOff } from "@/modules/application/isRemoteControlProgramTurnedOff";
 import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
-import Note from "@/modules/common/components/Note";
 import { SuspenseWithErrorBoundaryTile } from "@/modules/common/components/SuspenseWithErrorBoundaryTile";
 import { GameTelemetryInspector } from "@/modules/game-telemetry-inspector/components/GameTelemetryInspector";
 import { GameTelemetryInspectorGuide } from "@/modules/game-telemetry-inspector/components/GameTelemetryInspectorGuide";
+import { ProgramSwitch } from "@/modules/remote-control-program/components/ProgramSwitch";
 import { AppId } from "@sam-monorepo/domain";
 
 /**
@@ -23,16 +22,11 @@ export default async function Page() {
           while the inspector fails */}
       <GameTelemetryInspectorGuide className="mb-4" />
 
-      {(await isRemoteControlProgramTurnedOff()) ? (
-        <Note
-          type="info"
-          message="Das Remote Control Program ist derzeit abgeschaltet."
-        />
-      ) : (
+      <ProgramSwitch>
         <SuspenseWithErrorBoundaryTile>
           <GameTelemetryInspector />
         </SuspenseWithErrorBoundaryTile>
-      )}
+      </ProgramSwitch>
     </>
   );
 }

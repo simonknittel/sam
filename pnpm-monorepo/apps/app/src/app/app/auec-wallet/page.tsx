@@ -1,9 +1,8 @@
-import { isRemoteControlProgramTurnedOff } from "@/modules/application/isRemoteControlProgramTurnedOff";
 import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { AuecWalletGuide } from "@/modules/auec-wallet/components/AuecWalletGuide";
 import { BundleLoader } from "@/modules/auec-wallet/components/BundleLoader";
-import Note from "@/modules/common/components/Note";
 import { SuspenseWithErrorBoundaryTile } from "@/modules/common/components/SuspenseWithErrorBoundaryTile";
+import { ProgramSwitch } from "@/modules/remote-control-program/components/ProgramSwitch";
 import { AppId } from "@sam-monorepo/domain";
 
 /**
@@ -20,16 +19,11 @@ export default async function Page() {
           while the wallet fails */}
       <AuecWalletGuide className="mb-4" />
 
-      {(await isRemoteControlProgramTurnedOff()) ? (
-        <Note
-          type="info"
-          message="Das Remote Control Program ist derzeit abgeschaltet."
-        />
-      ) : (
+      <ProgramSwitch>
         <SuspenseWithErrorBoundaryTile>
           <BundleLoader />
         </SuspenseWithErrorBoundaryTile>
-      )}
+      </ProgramSwitch>
     </>
   );
 }

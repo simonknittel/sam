@@ -3,7 +3,7 @@ import { MaxWidthContent } from "@/modules/common/components/layouts/MaxWidthCon
 import { SuspenseWithErrorBoundaryTile } from "@/modules/common/components/SuspenseWithErrorBoundaryTile";
 import { GameMfdGuide } from "@/modules/game-mfd/components/GameMfdGuide";
 import { DashboardList } from "@/modules/game-mfd/components/list/DashboardList";
-import { ProgramSwitch } from "@/modules/game-mfd/components/ProgramSwitch";
+import { ProgramSwitch } from "@/modules/remote-control-program/components/ProgramSwitch";
 import { AppId } from "@sam-monorepo/domain";
 
 export default async function Page() {

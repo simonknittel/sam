@@ -2,8 +2,8 @@ import { authorizeAppPage } from "@/modules/apps/utils/authorizeAppPage";
 import { SuspenseWithErrorBoundaryTile } from "@/modules/common/components/SuspenseWithErrorBoundaryTile";
 import { generateMetadataWithTryCatch } from "@/modules/common/utils/generateMetadataWithTryCatch";
 import { DashboardEditorLoader } from "@/modules/game-mfd/components/editor/DashboardEditorLoader";
-import { ProgramSwitch } from "@/modules/game-mfd/components/ProgramSwitch";
 import { getGameMfdDashboardById } from "@/modules/game-mfd/queries/getGameMfdDashboardById";
+import { ProgramSwitch } from "@/modules/remote-control-program/components/ProgramSwitch";
 import { AppId } from "@sam-monorepo/domain";
 import { notFound } from "next/navigation";
 

@@ -7,10 +7,10 @@ import { SuspenseWithErrorBoundaryTile } from "@/modules/common/components/Suspe
 import { Tile } from "@/modules/common/components/Tile";
 import { TransferOwnership } from "@/modules/common/components/TransferOwnership";
 import { transferGameMfdDashboardOwnership } from "@/modules/game-mfd/actions/transferGameMfdDashboardOwnership";
-import { ProgramSwitch } from "@/modules/game-mfd/components/ProgramSwitch";
 import { DashboardSharingForm } from "@/modules/game-mfd/components/sharing/DashboardSharingForm";
 import { getGameMfdDashboardById } from "@/modules/game-mfd/queries/getGameMfdDashboardById";
 import { getGameMfdDashboardPath } from "@/modules/game-mfd/utils/gameMfdPaths";
+import { ProgramSwitch } from "@/modules/remote-control-program/components/ProgramSwitch";
 import {
   AccessGranteeKind,
   AppId,
