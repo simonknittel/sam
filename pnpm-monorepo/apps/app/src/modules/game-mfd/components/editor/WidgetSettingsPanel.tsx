@@ -80,7 +80,8 @@ export const WidgetSettingsPanel = ({
                 onChange={(event) =>
                   onChange({
                     ...knownWidget,
-                    label: event.target.value || null,
+                    // The schema refuses a label without a visible character
+                    label: event.target.value.trimStart() || null,
                   })
                 }
                 onBlur={() =>
