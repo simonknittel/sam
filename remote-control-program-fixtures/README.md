@@ -41,6 +41,15 @@ The desktop companion uses only `description` and `frame` of the cases. It finds
 - "Flight in the armistice zone of the People's Alliance in NAV mode with the doors open"
 - "On foot in Levski without the debug info, in the one frame with the details of the contract that the player tracked"
 
+## `grpc-frame-blocks/`
+
+Blocks of frames of the gRPC connector, as the message `grpc_frame_block` has them. The format is in `pnpm-monorepo/packages/domain/src/remoteControlProgram/grpcFrameBlock.ts`. A Python script and the `zstd` program made them. Each case has:
+
+- `description`
+- `frames`: the time after the start of the block (`offset_milliseconds`) and the message in Base64 (`bytes`) of each frame.
+- `packed`: the frames before the compression, in Base64. Each implementation gives exactly these bytes.
+- `block`: the zstd compression of `packed`, in Base64. Each implementation can decompress it. The bytes of a compression depend on the implementation, thus do not compare them.
+
 ## `ip-address-marker/`
 
 A program reads the IP rule from `ip-address-rule.json` of the [export of the shared definitions](https://github.com/simonknittel/sam/blob/main/remote-control-program-definitions/README.md):

@@ -369,6 +369,7 @@ export * from "./remoteControlProgram/feedDeliveryEvent.js";
 export * from "./remoteControlProgram/gameActions.js";
 export * from "./remoteControlProgram/gameTelemetryDefinitions.js";
 export * from "./remoteControlProgram/grantAccess.js";
+export * from "./remoteControlProgram/grpcFrameBlock.js";
 export * from "./remoteControlProgram/grpcFrameMappings.js";
 export * from "./remoteControlProgram/ipAddressMarker.js";
 export * from "./remoteControlProgram/logEntryHash.js";
@@ -376,6 +377,7 @@ export * from "./remoteControlProgram/logFileHeader.js";
 export * from "./remoteControlProgram/protocol.js";
 export * from "./remoteControlProgram/rateLimiter.js";
 export * from "./remoteControlProgram/rawFrameFields.js";
+export * from "./remoteControlProgram/stateFields.js";
 export * from "./remoteControlProgram/stateValues.js";
 export {
   ROLE_DESCRIPTION_MAXIMUM_LENGTH,

@@ -57,12 +57,16 @@ import {
  * The version of this code. The browser runtime always sends it. Version 5
  * announces the switch of a connector in `connector_rules`, and accepts only
  * the capabilities of the catalog in `announce`. Version 6 adds the actions:
- * `action_rules` in `announce`, `action_request` and `action_result`.
+ * `action_rules` in `announce`, `action_request` and `action_result`. In
+ * version 7, `grpc_frame_block` replaces `grpc_frames`.
  */
-export const RELAY_PROTOCOL_VERSION = 6;
+export const RELAY_PROTOCOL_VERSION = 7;
 
 /** The first protocol version with the actions */
 export const ACTIONS_PROTOCOL_VERSION = 6;
+
+/** The first protocol version with `grpc_frame_block`, and without `grpc_frames` */
+export const GRPC_FRAME_BLOCK_PROTOCOL_VERSION = 7;
 
 /**
  * The version of the oldest supported release of the desktop companion. A
@@ -81,7 +85,10 @@ export enum UpMessageType {
   TokenRenewal = "token_renewal",
   FeedEntries = "feed_entries",
   FeedEntryKeysRequest = "feed_entry_keys_request",
+  /** Up to protocol 6 */
   GrpcFrames = "grpc_frames",
+  /** From protocol 7 */
+  GrpcFrameBlock = "grpc_frame_block",
   /** The answer of the runtime to an `action_request` */
   ActionResult = "action_result",
 }
@@ -100,7 +107,14 @@ const UP_MESSAGE_TYPE_PROTOCOL_VERSIONS = {
   [UpMessageType.TokenRenewal]: { first: 1, last: null },
   [UpMessageType.FeedEntries]: { first: 1, last: null },
   [UpMessageType.FeedEntryKeysRequest]: { first: 2, last: null },
-  [UpMessageType.GrpcFrames]: { first: 4, last: null },
+  [UpMessageType.GrpcFrames]: {
+    first: 4,
+    last: GRPC_FRAME_BLOCK_PROTOCOL_VERSION - 1,
+  },
+  [UpMessageType.GrpcFrameBlock]: {
+    first: GRPC_FRAME_BLOCK_PROTOCOL_VERSION,
+    last: null,
+  },
   [UpMessageType.ActionResult]: { first: ACTIONS_PROTOCOL_VERSION, last: null },
 } as const satisfies Record<UpMessageType, ProtocolVersionRange>;
 
@@ -570,15 +584,8 @@ export const isActionRuleOn = (
 const MAXIMUM_GRPC_FRAME_BASE64_LENGTH =
   (GRPC_CONNECTOR.maximumFrameBytes / 3) * 4;
 
-/**
- * The frames of `TelemetryStream` of the gRPC interface that the gRPC
- * connector received in approximately one second, and the game context of
- * the frames. The relay selects the mapping of the frames with the game
- * version (see `grpcFrameMappings.ts`). Without a mapping (for example
- * without a game version), a batch gives no values of the states: the relay
- * only stores the newest frame.
- */
-export const grpcFramesContentSchema = z.object({
+/** The source and the game context of the frames of one message */
+const grpcFrameContextSchema = z.object({
   connector_id: z.literal(ConnectorId.Grpc),
   connector_version: versionSchema,
   /**
@@ -596,6 +603,17 @@ export const grpcFramesContentSchema = z.object({
    * the connector does not know it.
    */
   game_version: gameVersionSchema.nullable(),
+});
+
+/**
+ * Up to protocol 6: the frames of `TelemetryStream` of the gRPC interface
+ * that the gRPC connector received in approximately one second, and the game
+ * context of the frames. The relay selects the mapping of the frames with
+ * the game version (see `grpcFrameMappings.ts`). Without a mapping (for
+ * example without a game version), a batch gives no values of the states:
+ * the relay only stores the frames.
+ */
+export const grpcFramesContentSchema = grpcFrameContextSchema.extend({
   /** In the order of their arrival */
   frames: z
     .array(
@@ -617,6 +635,63 @@ export const grpcFramesContentSchema = z.object({
 });
 
 export type GrpcFramesContent = z.infer<typeof grpcFramesContentSchema>;
+
+/**
+ * The Base64 text of the largest block.
+ * `GRPC_CONNECTOR.maximumBlockBytes` is a multiple of 3, thus this limit
+ * gives exactly the limit of the bytes.
+ */
+const MAXIMUM_GRPC_FRAME_BLOCK_BASE64_LENGTH =
+  (GRPC_CONNECTOR.maximumBlockBytes / 3) * 4;
+
+/**
+ * From protocol 7: the frames of `TelemetryStream` since the last block, as
+ * one compressed block (see `grpcFrameBlock.ts`), in the same way as
+ * `grpc_frames`. The connector leaves out each frame that is the same as the
+ * frame before it. While it receives only such frames, it sends a block
+ * without frames after `GRPC_CONNECTOR.unchangedIntervalMilliseconds`. Thus
+ * the relay can tell an unchanged game from a closed game.
+ *
+ * Without a connection, the connector keeps the blocks of the last
+ * `GRPC_CONNECTOR.bufferMilliseconds` in its memory, and sends them after the
+ * reconnect, the oldest first.
+ */
+export const grpcFrameBlockContentSchema = grpcFrameContextSchema
+  .extend({
+    /**
+     * The connector makes a new id for each call of `TelemetryStream`, and
+     * when it removes frames that the owner did not permit to upload
+     */
+    stream_id: z.uuid(),
+    /**
+     * The number of the first frame of the block in its stream, from 0. The
+     * number of the next frame for a block without frames. A resend has the
+     * same number, thus the relay stores each frame once. A block after a gap
+     * in the numbers tells that the connector dropped frames.
+     */
+    first_sequence: z.int().min(0),
+    frame_count: z.int32().min(0).max(GRPC_CONNECTOR.maximumFramesPerBlock),
+    /** The time of the arrival of the first frame at the connector. Without frames, `observed_until`. */
+    started_at: timeSchema,
+    /**
+     * The time of the arrival of the last frame, also of a frame that is the
+     * same as the frame before it
+     */
+    observed_until: timeSchema,
+    /**
+     * The time of the upload on the clock of the machine. The relay corrects
+     * the other times with it when the clock is wrong.
+     */
+    sent_at: timeSchema,
+    /** The block in Base64. An empty text without frames. */
+    frames: z.base64().max(MAXIMUM_GRPC_FRAME_BLOCK_BASE64_LENGTH),
+  })
+  .refine(
+    ({ frame_count, frames }) => (frame_count === 0) === (frames === ""),
+    { error: "A block has bytes exactly when it has frames" },
+  );
+
+export type GrpcFrameBlockContent = z.infer<typeof grpcFrameBlockContentSchema>;
 
 /**
  * The keys of the own entries of a feed capability whose time of the
@@ -722,6 +797,10 @@ export const upMessageSchema = z.discriminatedUnion("type", [
     feedEntryKeysRequestContentSchema,
   ),
   createMessageSchema(UpMessageType.GrpcFrames, grpcFramesContentSchema),
+  createMessageSchema(
+    UpMessageType.GrpcFrameBlock,
+    grpcFrameBlockContentSchema,
+  ),
   createMessageSchema(UpMessageType.ActionResult, actionResultContentSchema),
 ]);
 
