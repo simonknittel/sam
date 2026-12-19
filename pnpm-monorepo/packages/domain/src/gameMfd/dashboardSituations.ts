@@ -1,9 +1,9 @@
+import { isOutsideOfUniverse } from "../remoteControlProgram/gameSession.js";
 import {
   GameCrewRole,
   GameEventType,
   GameLocomotion,
   GameOperatorMode,
-  GameSessionState,
 } from "../remoteControlProgram/gameTelemetryDefinitions.js";
 import type {
   GameSessionValue,
@@ -95,12 +95,7 @@ export const getDashboardSituation = ({
   pageSituations,
 }: DashboardSituationInput): DashboardSituation | null => {
   if (
-    gameSession?.state === GameSessionState.FrontEnd ||
-    gameSession?.state === GameSessionState.Loading
-  )
-    return null;
-
-  if (
+    isOutsideOfUniverse(gameSession?.state ?? null) ||
     !playerStatus?.vitals ||
     playerStatus.last_life_event?.type === GameEventType.ActorDead
   )

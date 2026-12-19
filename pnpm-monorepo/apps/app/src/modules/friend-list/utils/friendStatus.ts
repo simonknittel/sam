@@ -3,7 +3,7 @@ import {
   type CurrentStateView,
 } from "@/modules/remote-control-program/consumer/currentStates";
 import {
-  GameSessionState,
+  isOutsideOfUniverse,
   type CapabilityId,
   type GameDebugInfo,
   type LocationValue,
@@ -62,11 +62,6 @@ const getCurrentValue = <Id extends FriendCapabilityId>(
 
 type FriendCapabilityId =
   CapabilityId.PlayerStatus | CapabilityId.Location | CapabilityId.GameSession;
-
-/** The last values of the universe stay current for a short time in the main menu */
-const isOutsideOfUniverse = (sessionState: number | null) =>
-  sessionState === GameSessionState.FrontEnd ||
-  sessionState === GameSessionState.Loading;
 
 const getLastSeenAt = (
   views: readonly CurrentStateView<FriendCapabilityId>[],
