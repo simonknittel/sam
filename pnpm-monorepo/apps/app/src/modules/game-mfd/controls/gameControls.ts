@@ -572,21 +572,52 @@ export const getControlAction = (
   }
 };
 
-/**
- * Whether the state that the action sets is the current state, for the light
- * of an action key. Undefined: no state belongs to the action. Null: unknown.
- */
-export const isActionInEffect = (
+/** What a state of the game tells about an action key */
+export interface ActionReading {
+  /** Null: unknown */
+  readonly position: ControlPosition | null;
+  /**
+   * Whether the state that the action sets is the current state, for the light
+   * of the key. Null: unknown.
+   */
+  readonly isInEffect: boolean | null;
+  /** The action changes the position at each press */
+  readonly isToggle: boolean;
+  /**
+   * The action for a press. For a toggle, it is the action for the wanted
+   * position, because the shown position can be old.
+   */
+  readonly requestedActionName: GameActionName;
+}
+
+/** Null: no state belongs to the action */
+export const readAction = (
   actionName: GameActionName,
   state: PlayerStatusState | null,
-): boolean | null | undefined => {
+): ActionReading | null => {
   const control = CONTROLS_BY_ACTION.get(actionName);
-  if (!control) return undefined;
+  if (!control) return null;
 
   const position = state ? (control.read(state)?.position ?? null) : null;
+  const isToggle = control.actions.toggle === actionName;
+
+  return {
+    position,
+    isInEffect: isPositionOfAction(control, actionName, position),
+    isToggle,
+    requestedActionName:
+      (isToggle ? getControlAction(control, position) : null) ?? actionName,
+  };
+};
+
+const isPositionOfAction = (
+  { actions }: GameControl,
+  actionName: GameActionName,
+  position: ControlPosition | null,
+) => {
   if (position === null || position === ControlPosition.Moving) return null;
 
-  return control.actions.off === actionName
+  return actions.off === actionName
     ? position === ControlPosition.Off
     : position === ControlPosition.On;
 };

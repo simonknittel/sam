@@ -12,7 +12,8 @@ import { HudKey } from "../components/hud/HudKey";
 import { useDashboardRuntime } from "../runtime/DashboardRuntimeContext";
 import { usePlayerStatusState } from "../runtime/usePlayerStatusState";
 import { GAME_ACTION_PRESENTATIONS } from "../utils/gameActionPresentations";
-import { isActionInEffect } from "./gameControls";
+import { readAction } from "./gameControls";
+import { usePendingPress } from "./usePendingPress";
 
 /** These actions also work on foot */
 const PLAYER_ACTION_CATEGORIES: ReadonlySet<GameActionCategory> = new Set([
@@ -54,17 +55,31 @@ export const ActionKey = ({
   isWide = false,
   children,
 }: Props) => {
-  const { pendingActionNames, requestAction } = useDashboardRuntime();
+  const { pendingActionNames } = useDashboardRuntime();
   const state = usePlayerStatusState();
+  const reading = readAction(actionName, state);
+  const { isChangePending, press } = usePendingPress(reading?.position ?? null);
 
   const presentation = GAME_ACTION_PRESENTATIONS[actionName];
-  const isPending = pendingActionNames.has(actionName);
+  // The hold time belongs to the action that the user selected
+  const requestedActionName =
+    holdMilliseconds === null && reading
+      ? reading.requestedActionName
+      : actionName;
+  const isPending =
+    pendingActionNames.has(requestedActionName) || isChangePending;
   // Without a state, the game decides
   const isInactive =
     state !== null &&
     state.value.vehicle === null &&
     VEHICLE_ACTION_NAMES.has(actionName);
-  const request = () => void requestAction(actionName, holdMilliseconds);
+  const request = () =>
+    void press({
+      actionName: requestedActionName,
+      holdMilliseconds,
+      isChangeExpected:
+        reading !== null && (reading.isToggle || reading.isInEffect === false),
+    });
 
   if (isDestructiveGameAction(actionName))
     return (
@@ -85,10 +100,10 @@ export const ActionKey = ({
     <HudKey
       label={shownLabel}
       // The label of the owner can tell anything, thus this shows the action
-      title={`${shownLabel} (${actionName})`}
+      title={`${shownLabel} (${requestedActionName})`}
       icon={presentation.icon}
       iconClassName={iconClassName}
-      isOn={isActionInEffect(actionName, state)}
+      isOn={reading?.isInEffect}
       isPending={isPending}
       isInactive={isInactive}
       hasIconBeside={isWide}
