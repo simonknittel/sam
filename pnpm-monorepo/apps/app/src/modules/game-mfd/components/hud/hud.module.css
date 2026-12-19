@@ -103,6 +103,11 @@
   margin: var(--hud-gap);
 }
 
+/* Browsers reset it for buttons */
+.panel button {
+  text-rendering: inherit;
+}
+
 .panel text {
   fill: currentColor;
 }
