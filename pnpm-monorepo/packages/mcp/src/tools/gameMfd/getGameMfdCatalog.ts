@@ -56,7 +56,11 @@ export const getGameMfdCatalogTool = defineTool({
     widget_types: z.array(
       z.strictObject({
         type: z.enum(DashboardWidgetType),
-        name: z.string().describe("The label of a widget with label null."),
+        name: z
+          .string()
+          .describe(
+            "The title of most widgets with label null. A gauge shows the name of its value and an action the name of its action. The flight instruments, the compass, the ship, the configuration, the modes and the pages show no title.",
+          ),
         description: z.string(),
         group: z.enum(DashboardWidgetGroup),
         minimum_size: sizeOutputSchema,

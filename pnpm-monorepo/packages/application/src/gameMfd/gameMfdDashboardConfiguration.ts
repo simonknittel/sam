@@ -25,7 +25,7 @@ export const gameMfdDashboardConfigurationInputSchema = z.object({
     "The spacing between the tiles on all pages.",
   ),
   document: dashboardDocumentInputSchema.describe(
-    "All pages with all their widgets. A page is a grid of square cells: x and y count from 0 from the upper left corner, and the widgets must not overlap. The id of each page and of each widget is a random UUID. Each widget also needs label (null: the name of its type) and the settings of its type, see get_game_mfd_catalog.",
+    "All pages with all their widgets. A page is a grid of square cells: x and y count from 0 from the upper left corner, and the widgets must not overlap. The id of each page and of each widget is a random UUID. Each widget also needs label (null: the widget keeps its own title) and the settings of its type, see get_game_mfd_catalog.",
   ),
 });
 

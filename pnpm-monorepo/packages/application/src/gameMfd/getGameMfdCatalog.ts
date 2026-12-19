@@ -21,8 +21,10 @@ import {
   MAXIMUM_DASHBOARD_PAGE_WIDGETS,
   MAXIMUM_DASHBOARD_PAGES,
   MAXIMUM_OWNED_DASHBOARDS,
+  type DashboardWidget,
   type DashboardWidgetGroup,
   type DashboardWidgetSize,
+  type DashboardWidgetWithSettings,
   type GameActionCategory,
   type GameActionName,
   type GaugeDisplay,
@@ -96,10 +98,18 @@ export interface GetGameMfdCatalogOutput {
   };
 }
 
-/** The fields that a widget has besides its position and its label */
-const WIDGET_SETTINGS_FIELDS: Readonly<
-  Record<DashboardWidgetSettings, Readonly<Record<string, string>>>
-> = {
+/** The fields that each widget has: its type, its position and its label */
+type WidgetBaseField = keyof DashboardWidget;
+
+/** The other fields */
+const WIDGET_SETTINGS_FIELDS: {
+  readonly [Settings in DashboardWidgetSettings]: Readonly<
+    Record<
+      Exclude<keyof DashboardWidgetWithSettings<Settings>, WidgetBaseField>,
+      string
+    >
+  >;
+} = {
   [DashboardWidgetSettings.None]: {},
   [DashboardWidgetSettings.Control]: {
     is_display_only:
@@ -147,7 +157,7 @@ const CATALOG: GetGameMfdCatalogOutput = {
   }),
   widget_settings: Object.values(DashboardWidgetSettings).map((settings) => ({
     settings,
-    fields: Object.entries(WIDGET_SETTINGS_FIELDS[settings]).map(
+    fields: Object.entries<string>(WIDGET_SETTINGS_FIELDS[settings]).map(
       ([name, description]) => ({ name, description }),
     ),
   })),
