@@ -79,6 +79,9 @@
   font-family: var(--font-hud), sans-serif;
   font-size: var(--text-sm);
   line-height: 1.1;
+  /* Without it, Chrome on Linux rounds the width of each letter: the small
+     labels get gaps in their words, and the long ones do not fit */
+  text-rendering: geometricPrecision;
   user-select: none;
   transition: filter 0.4s;
 }
