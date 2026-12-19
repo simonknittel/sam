@@ -127,6 +127,45 @@ test("a citizen creates a dashboard from a template and shares it, and a second 
   ).toBeVisible();
 });
 
+test("the owner adds a widget to a dashboard, changes its place and size, and sees it with live data after the save", async ({
+  page,
+  prisma,
+  signIn,
+}) => {
+  const owner = await createPlayer(prisma, "mfd-owner");
+  await createCurrentStates(prisma, owner, PILOT_STATES);
+  await signIn(owner.user);
+  await createFromTemplate(page, "Leeres Dashboard");
+  const dashboardUrl = page.url();
+  await expect(page.getByText(SHIP_NAME)).toBeHidden();
+
+  await page.getByRole("link", { name: "Bearbeiten" }).click();
+  const widget = page.getByRole("button", { name: "SHIP", exact: true });
+  await clickUntilVisible(
+    page.getByRole("button", { name: "SHIP hinzufügen" }),
+    widget,
+  );
+  await expect(widget).toHaveAttribute("aria-pressed", "true");
+  const firstBox = await widget.boundingBox();
+
+  await widget.press("ArrowRight");
+  await widget.press("ArrowDown");
+  await widget.press("Shift+ArrowRight");
+  await expect
+    .poll(async () => (await widget.boundingBox())?.width)
+    .toBeGreaterThan(firstBox!.width);
+  await page.getByRole("button", { name: "Speichern" }).click();
+
+  await expect(page.getByText(SHIP_NAME)).toBeVisible();
+  await expect(page).toHaveURL(
+    (url) => url.origin + url.pathname === dashboardUrl,
+  );
+  const { document } = await prisma.gameMfdDashboard.findFirstOrThrow();
+  expect(document).toMatchObject({
+    pages: [{ widgets: [{ type: "ship_data", x: 1, y: 1, width: 5 }] }],
+  });
+});
+
 test("the app opens the last dashboard, and the list when the dashboard is no longer shared", async ({
   page,
   prisma,
