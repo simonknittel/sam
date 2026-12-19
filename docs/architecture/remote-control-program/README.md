@@ -660,10 +660,9 @@ The friend list ("Freundesliste") is an entry of the top bar, and on a small vie
 
 ### Game MFD
 
-The Game MFD (`/app/game-mfd`) shows the live data of the own game on dashboards that the user builds, and requests the game actions. See [Game MFD](../game-mfd.md) for its design. It has the access rule of the aUEC Wallet. Its permission `gameMfd;manage` is only for the dashboards of other citizens, and gives no access to their data.
+The Game MFD (`/app/game-mfd`) shows the live data of the own game on dashboards that the user builds, and requests the game actions. [Game MFD](../game-mfd.md) tells its design, the flow of its data and its access rules.
 
-- It watches only the states of the own citizen (`gameMfd.watchCurrentStates`), and only the states that the widgets of the dashboard need. The server takes the citizen from the session, thus a shared dashboard shows each viewer the own data.
-- It requests actions only from the own runtimes. The destructive actions need a long press. With stale values, it sends no action.
+It watches only the states of the own citizen (`gameMfd.watchCurrentStates`) and requests actions only from the own runtimes, also on a dashboard of a different citizen. Thus it needs no grant.
 
 ### AI agents
 
