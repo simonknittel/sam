@@ -1,13 +1,10 @@
 import {
-  AccessGranteeKind,
   AccessItemKind,
-  AccessLevel,
   GAME_MFD_DASHBOARD_ACCESS,
   getAccessGranteeKey,
   mergeAccessGrants,
   removeOwnerGrants,
-  toCitizenAccessGrants,
-  toRoleAccessGrants,
+  toViewAccessGrants,
   type AccessGrant,
 } from "@sam-monorepo/domain";
 import * as z from "zod";
@@ -52,28 +49,15 @@ export type UpdateGameMfdDashboardSharesInput = z.output<
   typeof updateGameMfdDashboardSharesInputSchema
 >;
 
-const toShares = ({
-  everyone,
-  citizen_ids,
-  role_ids,
-}: UpdateGameMfdDashboardSharesInput): AccessGrant[] => [
-  ...(everyone
-    ? [
-        {
-          grantee: { kind: AccessGranteeKind.Everyone } as const,
-          level: AccessLevel.View,
-        },
-      ]
-    : []),
-  ...toCitizenAccessGrants(citizen_ids, AccessLevel.View),
-  ...toRoleAccessGrants(role_ids, AccessLevel.View),
-];
-
 const changeShares = (
   { grants, ownerId }: CurrentAccess,
   input: UpdateGameMfdDashboardSharesInput,
 ): AccessGrant[] => {
-  const shares = toShares(input);
+  const shares = toViewAccessGrants({
+    isEveryone: input.everyone,
+    roleIds: input.role_ids,
+    citizenIds: input.citizen_ids,
+  });
 
   switch (input.action) {
     case GameMfdSharesAction.Add:

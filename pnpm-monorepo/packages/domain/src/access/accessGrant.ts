@@ -4,7 +4,7 @@ import {
   getAccessGranteeKey,
   type AccessGrantee,
 } from "./accessGrantee.js";
-import { getHighestAccessLevel, type AccessLevel } from "./accessLevel.js";
+import { AccessLevel, getHighestAccessLevel } from "./accessLevel.js";
 
 export interface AccessGrant {
   readonly grantee: AccessGrantee;
@@ -117,3 +117,27 @@ export const toCitizenAccessGrants = (
       level,
     })),
   );
+
+interface ViewGrantees {
+  readonly isEveryone: boolean;
+  readonly roleIds: readonly string[];
+  readonly citizenIds: readonly string[];
+}
+
+/** The View grants for an item that the others only use */
+export const toViewAccessGrants = ({
+  isEveryone,
+  roleIds,
+  citizenIds,
+}: ViewGrantees): AccessGrant[] => [
+  ...(isEveryone
+    ? [
+        {
+          grantee: { kind: AccessGranteeKind.Everyone } as const,
+          level: AccessLevel.View,
+        },
+      ]
+    : []),
+  ...toRoleAccessGrants(roleIds, AccessLevel.View),
+  ...toCitizenAccessGrants(citizenIds, AccessLevel.View),
+];

@@ -3,13 +3,10 @@
 import { createUseCaseAction } from "@/modules/application";
 import { changeAccessGrants, idSchema } from "@sam-monorepo/application";
 import {
-  AccessGranteeKind,
   AccessItemKind,
-  AccessLevel,
   GAME_MFD_DASHBOARD_ACCESS,
   removeOwnerGrants,
-  toCitizenAccessGrants,
-  toRoleAccessGrants,
+  toViewAccessGrants,
 } from "@sam-monorepo/domain";
 import * as z from "zod";
 import { GAME_MFD_ERROR_TEXTS } from "../utils/gameMfdErrorTexts";
@@ -34,18 +31,11 @@ export const updateGameMfdDashboardAccess = createUseCaseAction({
       { kind: AccessItemKind.GameMfdDashboard, id: input.dashboard_id },
       ({ ownerId }) =>
         removeOwnerGrants(
-          [
-            ...(input.is_shared_with_everyone
-              ? [
-                  {
-                    grantee: { kind: AccessGranteeKind.Everyone } as const,
-                    level: AccessLevel.View,
-                  },
-                ]
-              : []),
-            ...toRoleAccessGrants(input.role_ids, AccessLevel.View),
-            ...toCitizenAccessGrants(input.citizen_ids, AccessLevel.View),
-          ],
+          toViewAccessGrants({
+            isEveryone: input.is_shared_with_everyone,
+            roleIds: input.role_ids,
+            citizenIds: input.citizen_ids,
+          }),
           ownerId,
         ),
     ),

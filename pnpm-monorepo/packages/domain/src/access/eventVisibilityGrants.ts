@@ -1,11 +1,5 @@
 import { EventVisibility } from "@sam-monorepo/database/browser";
-import {
-  mergeAccessGrants,
-  toRoleAccessGrants,
-  type AccessGrant,
-} from "./accessGrant.js";
-import { AccessGranteeKind } from "./accessGrantee.js";
-import { AccessLevel } from "./accessLevel.js";
+import { toViewAccessGrants, type AccessGrant } from "./accessGrant.js";
 
 /**
  * PUBLIC becomes an "everyone" View grant, each role a View grant: the
@@ -17,14 +11,8 @@ export const mapEventVisibilityToGrants = (
   visibility: EventVisibility,
   visibilityRoleIds: readonly string[],
 ): AccessGrant[] =>
-  mergeAccessGrants([
-    ...(visibility === EventVisibility.PUBLIC
-      ? [
-          {
-            grantee: { kind: AccessGranteeKind.Everyone },
-            level: AccessLevel.View,
-          } as const,
-        ]
-      : []),
-    ...toRoleAccessGrants(visibilityRoleIds, AccessLevel.View),
-  ]);
+  toViewAccessGrants({
+    isEveryone: visibility === EventVisibility.PUBLIC,
+    roleIds: visibilityRoleIds,
+    citizenIds: [],
+  });

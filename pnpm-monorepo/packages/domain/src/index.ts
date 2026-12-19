@@ -6,6 +6,7 @@ export {
   toAuditAccessGrants,
   toCitizenAccessGrants,
   toRoleAccessGrants,
+  toViewAccessGrants,
   type AccessGrant,
   type RoleAccessGrant,
 } from "./access/accessGrant.js";
