@@ -103,7 +103,14 @@ const toErrorResult = (
     error instanceof ConflictError ||
     error instanceof ValidationError
   )
-    return createErrorResult(`${error.name}: ${error.message}`);
+    return createErrorResult(
+      [
+        `${error.name}: ${error.message}`,
+        ...(error instanceof ValidationError
+          ? error.details.map((detail) => `- ${detail}`)
+          : []),
+      ].join("\n"),
+    );
 
   // Also an output that does not agree with the output schema
   context.log.error("The MCP tool failed", {

@@ -34,6 +34,9 @@ const READ_AUDIT_EVENT_TYPE_LIST = [
   AuditEventType.STATISTICS_LISTED,
   AuditEventType.STATISTIC_READ,
   AuditEventType.GAME_PATCHES_LISTED,
+  AuditEventType.GAME_MFD_DASHBOARDS_LISTED,
+  AuditEventType.GAME_MFD_DASHBOARD_READ,
+  AuditEventType.GAME_MFD_CATALOG_READ,
 ] as const;
 
 export type ReadAuditEventType = (typeof READ_AUDIT_EVENT_TYPE_LIST)[number];

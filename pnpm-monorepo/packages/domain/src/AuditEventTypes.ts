@@ -392,6 +392,9 @@ export enum AuditEventType {
   STATISTICS_LISTED = "STATISTICS_LISTED",
   STATISTIC_READ = "STATISTIC_READ",
   GAME_PATCHES_LISTED = "GAME_PATCHES_LISTED",
+  GAME_MFD_DASHBOARDS_LISTED = "GAME_MFD_DASHBOARDS_LISTED",
+  GAME_MFD_DASHBOARD_READ = "GAME_MFD_DASHBOARD_READ",
+  GAME_MFD_CATALOG_READ = "GAME_MFD_CATALOG_READ",
 }
 
 /** A type alias for the same reason as `WikiPageAuditScope` */
@@ -2531,6 +2534,9 @@ export interface AuditEventDataByType {
   [AuditEventType.STATISTICS_LISTED]: ReadAuditEventData;
   [AuditEventType.STATISTIC_READ]: ReadAuditEventData;
   [AuditEventType.GAME_PATCHES_LISTED]: ReadAuditEventData;
+  [AuditEventType.GAME_MFD_DASHBOARDS_LISTED]: ReadAuditEventData;
+  [AuditEventType.GAME_MFD_DASHBOARD_READ]: ReadAuditEventData;
+  [AuditEventType.GAME_MFD_CATALOG_READ]: ReadAuditEventData;
 }
 
 /**

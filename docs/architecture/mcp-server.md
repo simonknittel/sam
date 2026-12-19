@@ -160,6 +160,12 @@ The tests of `packages/mcp` do not check these rules:
 - **The audit event type of a read tool has no "MCP" in its name**
   (example: `CITIZENS_LISTED`). The web app can write the same type for the
   same read.
+- **An error tells how to correct the input.** A wrong input changes
+  nothing, and its error gives all problems at once. For a large input (for
+  example the document of a Game MFD dashboard), give each problem with its
+  position in the `details` of the `ValidationError` of the use case. The
+  server adds them to the error of the tool. The web app shows only the
+  message.
 
 ## Skills
 

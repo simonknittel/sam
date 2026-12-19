@@ -19,6 +19,7 @@ export enum ToolGroup {
   Changelog = "changelog",
   SystemLog = "system_log",
   Statistics = "statistics",
+  GameMfd = "game_mfd",
   GamePatches = "game_patches",
 }
 
@@ -41,6 +42,7 @@ export const TOOL_GROUP_TITLES: Readonly<Record<ToolGroup, string>> = {
   [ToolGroup.Changelog]: APP_NAMES[AppId.Changelog],
   [ToolGroup.SystemLog]: APP_NAMES[AppId.SystemLog],
   [ToolGroup.Statistics]: APP_NAMES[AppId.Statistics],
+  [ToolGroup.GameMfd]: APP_NAMES[AppId.GameMfd],
   [ToolGroup.GamePatches]: "Patches",
 };
 

@@ -3939,4 +3939,25 @@ export const AuditEventDefinitions: {
     data: { arguments: {} },
     message: (data) => toReadMessage("Game patches listed", data),
   },
+
+  [AuditEventType.GAME_MFD_DASHBOARDS_LISTED]: {
+    type: AuditEventType.GAME_MFD_DASHBOARDS_LISTED,
+    app: AppId.GameMfd,
+    data: { arguments: {} },
+    message: (data) => toReadMessage("Game MFD dashboards listed", data),
+  },
+
+  [AuditEventType.GAME_MFD_DASHBOARD_READ]: {
+    type: AuditEventType.GAME_MFD_DASHBOARD_READ,
+    app: AppId.GameMfd,
+    data: { arguments: {} },
+    message: (data) => toReadMessage("Game MFD dashboard read", data),
+  },
+
+  [AuditEventType.GAME_MFD_CATALOG_READ]: {
+    type: AuditEventType.GAME_MFD_CATALOG_READ,
+    app: AppId.GameMfd,
+    data: { arguments: {} },
+    message: (data) => toReadMessage("Game MFD catalog read", data),
+  },
 };
