@@ -175,7 +175,7 @@ export const DashboardEditor = ({ dashboard }: DashboardEditorProps) => {
 
   return (
     <div className="flex flex-col bg-black lg:h-[calc(100dvh-112px)]">
-      <div className="flex items-center gap-2 border-b border-neutral-800 bg-black p-2 max-lg:sticky max-lg:top-0 max-lg:z-10">
+      <div className="flex items-center gap-2 border-b border-neutral-800 bg-black p-2 max-lg:sticky max-lg:top-12 max-lg:z-10">
         <h1
           className="min-w-0 flex-1 truncate font-mono text-base font-bold uppercase"
           title={draft.name}
