@@ -15,6 +15,7 @@ import { ConfirmDialog } from "./ConfirmDialog";
 import {
   changePageSettings,
   getMinimumGrid,
+  isPageReachable,
   movePage,
   setPageSituation,
 } from "./documentChanges";
@@ -40,6 +41,13 @@ export const PageSettingsPanel = ({
 
   return (
     <div className="flex flex-col gap-4">
+      {!isPageReachable(document, page) && (
+        <p className="text-sm text-amber-400">
+          Zu dieser Seite führt noch kein Tab. Wähle sie auf einer anderen Seite
+          im Widget PAGES aus.
+        </p>
+      )}
+
       <div>
         <TextInput
           label="Name der Seite"

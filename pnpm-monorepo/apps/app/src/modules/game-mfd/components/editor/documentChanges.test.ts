@@ -16,6 +16,7 @@ import {
   changeWidget,
   findFreePlace,
   getMinimumGrid,
+  isPageReachable,
   movePage,
   removePage,
   removeWidget,
@@ -88,6 +89,53 @@ describe("the changes of the editor", () => {
       );
   });
 
+  const listTabs = ({ pages }: DashboardDocument) =>
+    pages.map(({ widgets }) =>
+      widgets.flatMap((widget) =>
+        widget.type === (DashboardWidgetType.PageSwitcher as string)
+          ? [widget.page_ids]
+          : [],
+      ),
+    );
+
+  test("a new page and the other pages get tabs for all pages", () => {
+    const { document } = addPage(createPilotDocument(), "NEW");
+    const pageIds = document.pages.map(({ id }) => id);
+
+    expectValid(document);
+    expect(listTabs(document)).toEqual([[pageIds], [pageIds], [pageIds]]);
+  });
+
+  test("the second page also gives tabs to the first one", () => {
+    const { document } = addPage(
+      createDashboardTemplateDocument(DashboardTemplateId.Empty),
+      "NEW",
+    );
+    const pageIds = document.pages.map(({ id }) => id);
+
+    expectValid(document);
+    expect(listTabs(document)).toEqual([[pageIds], [pageIds]]);
+  });
+
+  test("a page without a tab is not reachable", () => {
+    const { document, pageId } = addPage(createPilotDocument(), "NEW");
+    const getNewPage = ({ pages }: DashboardDocument) =>
+      pages.find(({ id }) => id === pageId)!;
+    const withoutTabs = {
+      ...document,
+      pages: document.pages.map((page) => ({
+        ...page,
+        widgets: page.widgets.filter(
+          ({ type }) => type !== (DashboardWidgetType.PageSwitcher as string),
+        ),
+      })),
+    };
+
+    expect(isPageReachable(document, getNewPage(document))).toBe(true);
+    expect(isPageReachable(withoutTabs, getNewPage(withoutTabs))).toBe(false);
+    expect(isPageReachable(withoutTabs, withoutTabs.pages[0])).toBe(true);
+  });
+
   test("a removed page leaves no tab and no empty page switcher", () => {
     const { document, pageId } = addPage(createPilotDocument(), "NEW");
     expectValid(document);
@@ -95,7 +143,7 @@ describe("the changes of the editor", () => {
     const position = {
       id: crypto.randomUUID(),
       x: 0,
-      y: 0,
+      y: 5,
       width: 1,
       height: 1,
     };
@@ -113,7 +161,8 @@ describe("the changes of the editor", () => {
       "ON FOOT",
       "NEW",
     ]);
-    expect(changedDocument.pages[1].widgets).toEqual([]);
+    const pageIds = changedDocument.pages.map(({ id }) => id);
+    expect(listTabs(changedDocument)).toEqual([[pageIds], [pageIds]]);
   });
 
   test("a situation moves to the other page", () => {

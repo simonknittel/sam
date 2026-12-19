@@ -1,9 +1,11 @@
 import {
+  createDefaultWidget,
   DASHBOARD_PAGE_LIMITS,
   DASHBOARD_WIDGETS,
   DashboardWidgetType,
   isDashboardWidgetOverlapping,
   isInsideDashboardPage,
+  MAXIMUM_DASHBOARD_PAGE_WIDGETS,
   type DashboardDocument,
   type DashboardPage,
   type DashboardSituation,
@@ -103,32 +105,105 @@ export const removeWidget = (
     widgets: page.widgets.filter(({ id }) => id !== widgetId),
   }));
 
-/** With the grid of the page before it */
-export const addPage = (
-  document: DashboardDocument,
-  name: string,
-): { readonly document: DashboardDocument; readonly pageId: string } => {
-  const { columns, rows } = document.pages.at(-1)!;
-  const page: DashboardPage = {
-    id: crypto.randomUUID(),
-    name,
-    columns,
-    rows,
-    situations: [],
-    widgets: [],
-  };
-
-  return {
-    document: { ...document, pages: [...document.pages, page] },
-    pageId: page.id,
-  };
-};
-
 const hasPageIds = (
   widget: StoredDashboardWidget,
 ): widget is StoredDashboardWidget & { page_ids: string[] } =>
   widget.type === (DashboardWidgetType.PageSwitcher as string) &&
   Array.isArray(widget.page_ids);
+
+/** Changes nothing when the page has no space */
+const addPageSwitcher = (
+  page: DashboardPage,
+  pageIds: readonly string[],
+  place: DashboardWidgetPlace | null = findFreePlace(
+    page,
+    DashboardWidgetType.PageSwitcher,
+  ),
+): DashboardPage =>
+  place && page.widgets.length < MAXIMUM_DASHBOARD_PAGE_WIDGETS
+    ? {
+        ...page,
+        widgets: [
+          ...page.widgets,
+          createDefaultWidget(
+            DashboardWidgetType.PageSwitcher,
+            {
+              id: crypto.randomUUID(),
+              x: place.x,
+              y: place.y,
+              width: place.width,
+              height: place.height,
+            },
+            pageIds,
+          ),
+        ],
+      }
+    : page;
+
+/**
+ * With the grid of the page before it, and with tabs, else nobody can open or
+ * leave the page. A page switcher that has all pages also gets the new one.
+ * One that has only some pages stays: the user selected them.
+ */
+export const addPage = (
+  document: DashboardDocument,
+  name: string,
+): { readonly document: DashboardDocument; readonly pageId: string } => {
+  const previousPage = document.pages.at(-1)!;
+  const previousPageIds = document.pages.map(({ id }) => id);
+  const pageId = crypto.randomUUID();
+  const pageIds = [...previousPageIds, pageId];
+
+  const pages = document.pages.map((page) => {
+    const hadTabs = page.widgets.some(hasPageIds);
+    const changedPage = {
+      ...page,
+      widgets: page.widgets.map((widget) =>
+        hasPageIds(widget) &&
+        previousPageIds.every((id) => widget.page_ids.includes(id))
+          ? { ...widget, page_ids: pageIds }
+          : widget,
+      ),
+    };
+
+    // A single page needs no tabs until now
+    return document.pages.length === 1 && !hadTabs
+      ? addPageSwitcher(changedPage, pageIds)
+      : changedPage;
+  });
+  const newPage = addPageSwitcher(
+    {
+      id: pageId,
+      name,
+      columns: previousPage.columns,
+      rows: previousPage.rows,
+      situations: [],
+      widgets: [],
+    },
+    pageIds,
+    previousPage.widgets.find(hasPageIds),
+  );
+
+  return { document: { ...document, pages: [...pages, newPage] }, pageId };
+};
+
+/**
+ * Whether the user can open the page: it is the first one, another page has a
+ * tab for it, or it opens automatically
+ */
+export const isPageReachable = (
+  { pages }: DashboardDocument,
+  { id: pageId, situations }: DashboardPage,
+) =>
+  pages[0]?.id === pageId ||
+  situations.length > 0 ||
+  pages.some(
+    ({ id, widgets }) =>
+      id !== pageId &&
+      widgets.some(
+        (widget) => hasPageIds(widget) && widget.page_ids.includes(pageId),
+      ),
+  );
 
 /**
  * Also removes the tabs of the page. A page switcher without another tab goes
