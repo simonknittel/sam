@@ -1,4 +1,8 @@
-import { AuditEventType } from "@sam-monorepo/domain";
+import {
+  AuditEventType,
+  DEFAULT_DASHBOARD_ACCENT_COLOR,
+  DEFAULT_DASHBOARD_SPACING,
+} from "@sam-monorepo/domain";
 import type * as z from "zod";
 import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
@@ -10,11 +14,17 @@ import {
 } from "./gameMfdDashboardConfiguration.js";
 import {
   createOwnedGameMfdDashboard,
-  type CreatedGameMfdDashboard,
+  type SavedGameMfdDashboard,
 } from "./ownedGameMfdDashboards.js";
 
+const { accent_color, spacing } =
+  gameMfdDashboardConfigurationInputSchema.shape;
+
 export const createGameMfdDashboardInputSchema =
-  gameMfdDashboardConfigurationInputSchema;
+  gameMfdDashboardConfigurationInputSchema.extend({
+    accent_color: accent_color.default(DEFAULT_DASHBOARD_ACCENT_COLOR),
+    spacing: spacing.default(DEFAULT_DASHBOARD_SPACING),
+  });
 
 export type CreateGameMfdDashboardInput = z.output<
   typeof createGameMfdDashboardInputSchema
@@ -31,7 +41,7 @@ export const createGameMfdDashboard = (
   context: ApplicationContext,
   actor: Actor,
   input: CreateGameMfdDashboardInput,
-): Promise<CreatedGameMfdDashboard> =>
+): Promise<SavedGameMfdDashboard> =>
   withSpan(context, "createGameMfdDashboard", async () => {
     const citizen = await requireGameMfdUse(context, actor);
 

@@ -29,12 +29,27 @@ export class ConflictError extends Error {
   }
 }
 
+export interface ValidationErrorOptions extends ErrorOptions {
+  readonly details?: readonly string[];
+}
+
 /** The input is valid for the schema, but not for the current data */
 export class ValidationError extends Error {
   override readonly name = "ValidationError";
 
-  constructor(message: string, options?: ErrorOptions) {
+  /**
+   * English: each problem of a large input with its position. The MCP server
+   * gives them to the AI agent, which corrects its input with them. The web
+   * app shows only the text of the message.
+   */
+  readonly details: readonly string[];
+
+  constructor(
+    message: string,
+    { details = [], ...options }: ValidationErrorOptions = {},
+  ) {
     super(message, options);
+    this.details = details;
   }
 }
 

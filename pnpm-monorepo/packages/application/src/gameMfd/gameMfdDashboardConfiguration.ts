@@ -6,7 +6,8 @@ import {
   dashboardSpacingSchema,
   DEFAULT_DASHBOARD_ACCENT_COLOR,
   DEFAULT_DASHBOARD_SPACING,
-  isDashboardWidgetAllowed,
+  describeDashboardWidget,
+  listDashboardWidgetProblems,
   parseDashboardWidget,
   type DashboardDocument,
   type StoredDashboardWidget,
@@ -16,12 +17,16 @@ import * as z from "zod";
 import { ValidationError } from "../errors.js";
 import { GameMfdErrorMessage } from "./gameMfdErrors.js";
 
-/** The input of a create and of a save: the full configuration */
+/** The fields of a create and of a save */
 export const gameMfdDashboardConfigurationInputSchema = z.object({
   name: dashboardNameSchema,
   accent_color: dashboardAccentColorSchema,
-  spacing: dashboardSpacingSchema,
-  document: dashboardDocumentInputSchema,
+  spacing: dashboardSpacingSchema.describe(
+    "The spacing between the tiles on all pages.",
+  ),
+  document: dashboardDocumentInputSchema.describe(
+    "All pages with all their widgets. A page is a grid of square cells: x and y count from 0 from the upper left corner, and the widgets must not overlap. The id of each page and of each widget is a random UUID. Each widget also needs label (null: the name of its type) and the settings of its type, see get_game_mfd_catalog.",
+  ),
 });
 
 /**
@@ -56,7 +61,8 @@ const withoutPosition = (widget: StoredDashboardWidget) => ({
  * possibly does not know it (see `StoredDashboardWidget`), or the sizes of
  * its type changed.
  *
- * @throws ValidationError (`GameMfdErrorMessage.WidgetNotAllowed`)
+ * @throws ValidationError (`GameMfdErrorMessage.WidgetNotAllowed`) with all
+ * problems as its details
  */
 export const toSavedDashboardDocument = (
   document: DashboardDocument,
@@ -80,16 +86,28 @@ export const toSavedDashboardDocument = (
     );
   };
 
+  const details = document.pages.flatMap((page, pageIndex) =>
+    page.widgets.flatMap((widget, widgetIndex) =>
+      isStoredWidget(widget)
+        ? []
+        : listDashboardWidgetProblems(widget).map(
+            ({ path, message }) =>
+              `${["document", "pages", pageIndex, "widgets", widgetIndex, ...path].join(".")} (${describeDashboardWidget(widget, page)}): ${message}`,
+          ),
+    ),
+  );
+  if (details.length > 0)
+    throw new ValidationError(GameMfdErrorMessage.WidgetNotAllowed, {
+      details,
+    });
+
   return {
     ...document,
     pages: document.pages.map((page) => ({
       ...page,
-      widgets: page.widgets.map((widget) => {
-        if (!isDashboardWidgetAllowed(widget) && !isStoredWidget(widget))
-          throw new ValidationError(GameMfdErrorMessage.WidgetNotAllowed);
-
-        return parseDashboardWidget(widget) ?? widget;
-      }),
+      widgets: page.widgets.map(
+        (widget) => parseDashboardWidget(widget) ?? widget,
+      ),
     })),
   };
 };

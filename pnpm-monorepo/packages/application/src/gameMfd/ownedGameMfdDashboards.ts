@@ -26,10 +26,19 @@ export const lockAndCountOwnedGameMfdDashboards = async (
   });
 };
 
-export interface CreatedGameMfdDashboard {
+/** The output of each use case that writes a configuration */
+export interface SavedGameMfdDashboard {
   readonly id: string;
   readonly name: string;
+  /** For the next save (`expected_updated_at`) */
+  readonly updatedAt: Date;
 }
+
+export const SAVED_DASHBOARD_SELECT = {
+  id: true,
+  name: true,
+  updatedAt: true,
+} as const satisfies Prisma.GameMfdDashboardSelect;
 
 /**
  * Creates a dashboard of the citizen without other grants
@@ -41,7 +50,7 @@ export const createOwnedGameMfdDashboard = (
   citizenId: string,
   name: string,
   { accentColor, spacing, document }: GameMfdDashboardConfiguration,
-): Promise<CreatedGameMfdDashboard> =>
+): Promise<SavedGameMfdDashboard> =>
   context.prisma.$transaction(async (transaction) => {
     const ownedCount = await lockAndCountOwnedGameMfdDashboards(
       transaction,
@@ -66,6 +75,6 @@ export const createOwnedGameMfdDashboard = (
           ),
         },
       },
-      select: { id: true, name: true },
+      select: SAVED_DASHBOARD_SELECT,
     });
   });

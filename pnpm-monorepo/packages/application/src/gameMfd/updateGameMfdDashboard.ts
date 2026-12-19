@@ -13,28 +13,29 @@ import {
   toSavedDashboardDocument,
 } from "./gameMfdDashboardConfiguration.js";
 import { GameMfdErrorMessage } from "./gameMfdErrors.js";
+import {
+  SAVED_DASHBOARD_SELECT,
+  type SavedGameMfdDashboard,
+} from "./ownedGameMfdDashboards.js";
 
 export const updateGameMfdDashboardInputSchema =
-  gameMfdDashboardConfigurationInputSchema.extend({
+  gameMfdDashboardConfigurationInputSchema.partial().extend({
     dashboard_id: idSchema,
-    /** `GameMfdDashboardDetails.updatedAt` of the read of the editor */
-    expected_updated_at: z.iso.datetime(),
+    expected_updated_at: z.iso
+      .datetime()
+      .describe(
+        "The updated_at of the dashboard from the read or the write before this change. A different time gives a conflict: read the dashboard again.",
+      ),
   });
 
 export type UpdateGameMfdDashboardInput = z.output<
   typeof updateGameMfdDashboardInputSchema
 >;
 
-export interface UpdateGameMfdDashboardOutput {
-  readonly id: string;
-  /** For the next save of the same editor */
-  readonly updatedAt: Date;
-}
-
 /**
- * Saves the full configuration. A dashboard that changed after the read of
- * the editor gives a conflict, thus two open tabs do not overwrite each
- * other.
+ * Changes the given fields. The document is always the full document. A
+ * dashboard that changed after the read of the editor gives a conflict, thus
+ * two open tabs do not overwrite each other.
  *
  * @throws ForbiddenError and NotFoundError the errors of
  * `requireManageableGameMfdDashboard()`
@@ -45,7 +46,7 @@ export const updateGameMfdDashboard = (
   context: ApplicationContext,
   actor: Actor,
   input: UpdateGameMfdDashboardInput,
-): Promise<UpdateGameMfdDashboardOutput> =>
+): Promise<SavedGameMfdDashboard> =>
   withSpan(context, "updateGameMfdDashboard", async () => {
     const { dashboard } = await requireManageableGameMfdDashboard(
       context,
@@ -57,10 +58,12 @@ export const updateGameMfdDashboard = (
     if (dashboard.updatedAt.getTime() !== expectedUpdatedAt.getTime())
       throw new ConflictError(GameMfdErrorMessage.DashboardChanged);
 
-    const document = toSavedDashboardDocument(
-      input.document,
-      parseStoredGameMfdDashboard(dashboard).document,
-    );
+    const document =
+      input.document &&
+      toSavedDashboardDocument(
+        input.document,
+        parseStoredGameMfdDashboard(dashboard).document,
+      );
 
     // Only one of two parallel saves finds the time
     const [updatedDashboard] =
@@ -74,10 +77,10 @@ export const updateGameMfdDashboard = (
           name: input.name,
           accentColor: input.accent_color,
           spacing: input.spacing,
-          document: document as Prisma.InputJsonObject,
+          document: document as Prisma.InputJsonObject | undefined,
           updatedById: actor.citizen?.id ?? null,
         },
-        select: { id: true, updatedAt: true },
+        select: SAVED_DASHBOARD_SELECT,
       });
     if (!updatedDashboard)
       throw new ConflictError(GameMfdErrorMessage.DashboardChanged);
@@ -88,7 +91,7 @@ export const updateGameMfdDashboard = (
         data: {
           dashboardId: dashboard.id,
           previousName: dashboard.name,
-          name: input.name,
+          name: updatedDashboard.name,
         },
         createdById: actor.userId,
       },

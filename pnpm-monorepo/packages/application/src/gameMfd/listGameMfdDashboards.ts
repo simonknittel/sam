@@ -1,4 +1,5 @@
 import type { AccessCapabilities } from "@sam-monorepo/domain";
+import * as z from "zod";
 import { getAccessOwner, toAccessGrants } from "../access/accessGrantRows.js";
 import type { Actor } from "../actor.js";
 import {
@@ -6,6 +7,11 @@ import {
   type CitizenReference,
 } from "../citizenReference.js";
 import type { ApplicationContext } from "../context.js";
+import {
+  cursorSchema,
+  pageLimitSchema,
+  paginateByCursor,
+} from "../pagination.js";
 import { withSpan } from "../withSpan.js";
 import {
   buildVisibleGameMfdDashboardsWhere,
@@ -89,3 +95,36 @@ export const listGameMfdDashboards = (
       ];
     });
   });
+
+export const listGameMfdDashboardPageInputSchema = z.object({
+  limit: pageLimitSchema,
+  cursor: cursorSchema.optional(),
+});
+
+export type ListGameMfdDashboardPageInput = z.output<
+  typeof listGameMfdDashboardPageInputSchema
+>;
+
+export interface GameMfdDashboardPage {
+  readonly dashboards: GameMfdDashboardListEntry[];
+  readonly nextCursor: string | null;
+}
+
+/**
+ * One page of `listGameMfdDashboards()`. The app shows all dashboards.
+ *
+ * @throws ForbiddenError the errors of `listGameMfdDashboards()`
+ * @throws ValidationError with an unknown cursor
+ */
+export const listGameMfdDashboardPage = async (
+  context: ApplicationContext,
+  actor: Actor,
+  { limit, cursor }: ListGameMfdDashboardPageInput,
+): Promise<GameMfdDashboardPage> => {
+  const { items, nextCursor } = paginateByCursor(
+    await listGameMfdDashboards(context, actor),
+    { cursor, pageSize: limit, getCursor: ({ id }) => id },
+  );
+
+  return { dashboards: items, nextCursor };
+};

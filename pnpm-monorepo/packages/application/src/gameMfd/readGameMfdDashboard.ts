@@ -1,9 +1,11 @@
+import { AccessGrantLevel } from "@sam-monorepo/database/client";
 import type { AccessCapabilities, AccessGrant } from "@sam-monorepo/domain";
 import * as z from "zod";
 import { getAccessOwner, toAccessGrants } from "../access/accessGrantRows.js";
 import type { Actor } from "../actor.js";
 import {
   toCitizenReference,
+  toCitizenReferences,
   type CitizenReference,
 } from "../citizenReference.js";
 import type { ApplicationContext } from "../context.js";
@@ -30,6 +32,8 @@ export interface GameMfdDashboardDetails extends GameMfdDashboardConfiguration {
   readonly owner: CitizenReference | null;
   /** Without the owner grant */
   readonly grants: AccessGrant[];
+  /** The citizens of the grants, without the deleted citizens */
+  readonly grantedCitizens: CitizenReference[];
   readonly permissions: AccessCapabilities;
   /** The editor sends it back with the save (`expected_updated_at`) */
   readonly updatedAt: Date;
@@ -60,6 +64,13 @@ export const readGameMfdDashboard = (
       name: dashboard.name,
       owner: toCitizenReference(getAccessOwner(dashboard.accessGrants)),
       grants: toAccessGrants(dashboard.accessGrants),
+      grantedCitizens: toCitizenReferences(
+        dashboard.accessGrants.flatMap(({ level, granteeCitizen }) =>
+          granteeCitizen && level !== AccessGrantLevel.owner
+            ? [granteeCitizen]
+            : [],
+        ),
+      ),
       permissions,
       updatedAt: dashboard.updatedAt,
     };

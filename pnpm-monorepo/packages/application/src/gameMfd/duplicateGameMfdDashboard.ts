@@ -8,7 +8,7 @@ import { requireReadableGameMfdDashboard } from "./gameMfdDashboardAccess.js";
 import { parseStoredGameMfdDashboard } from "./gameMfdDashboardConfiguration.js";
 import {
   createOwnedGameMfdDashboard,
-  type CreatedGameMfdDashboard,
+  type SavedGameMfdDashboard,
 } from "./ownedGameMfdDashboards.js";
 
 export const duplicateGameMfdDashboardInputSchema = z.object({
@@ -32,7 +32,7 @@ export const duplicateGameMfdDashboard = (
   context: ApplicationContext,
   actor: Actor,
   input: DuplicateGameMfdDashboardInput,
-): Promise<CreatedGameMfdDashboard> =>
+): Promise<SavedGameMfdDashboard> =>
   withSpan(context, "duplicateGameMfdDashboard", async () => {
     const { dashboard: source } = await requireReadableGameMfdDashboard(
       context,

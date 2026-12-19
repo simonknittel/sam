@@ -10,6 +10,9 @@ import {
   DashboardAccentColor,
   DashboardSpacing,
   DashboardWidgetType,
+  DEFAULT_DASHBOARD_ACCENT_COLOR,
+  DEFAULT_DASHBOARD_SPACING,
+  isSameAccessGrants,
   MAXIMUM_OWNED_DASHBOARDS,
   type AccessGrant,
 } from "@sam-monorepo/domain";
@@ -30,12 +33,7 @@ import { createCitizenActor } from "../../test/remoteControlProgram.js";
 import { changeAccessGrants } from "../access/changeAccessGrants.js";
 import { transferAccessOwner } from "../access/transferAccessOwner.js";
 import type { Actor } from "../actor.js";
-import {
-  ConflictError,
-  ForbiddenError,
-  NotFoundError,
-  ValidationError,
-} from "../errors.js";
+import { ConflictError, ForbiddenError, NotFoundError } from "../errors.js";
 import { RemoteControlProgramErrorMessage } from "../remoteControlProgram/index.js";
 import {
   createGameMfdDashboard,
@@ -46,6 +44,7 @@ import { duplicateGameMfdDashboard } from "./duplicateGameMfdDashboard.js";
 import { GameMfdErrorMessage } from "./gameMfdErrors.js";
 import {
   GameMfdDashboardRelation,
+  listGameMfdDashboardPage,
   listGameMfdDashboards,
 } from "./listGameMfdDashboards.js";
 import { lockAndCountOwnedGameMfdDashboards } from "./ownedGameMfdDashboards.js";
@@ -54,6 +53,11 @@ import {
   updateGameMfdDashboard,
   updateGameMfdDashboardInputSchema,
 } from "./updateGameMfdDashboard.js";
+import {
+  GameMfdSharesAction,
+  updateGameMfdDashboardShares,
+  updateGameMfdDashboardSharesInputSchema,
+} from "./updateGameMfdDashboardShares.js";
 import {
   watchGameMfdStates,
   watchGameMfdStatesInputSchema,
@@ -316,6 +320,90 @@ describe("access", () => {
     await expect(save(owner, id, updatedAt)).resolves.toBeDefined();
   });
 
+  test("a change of the shares adds and removes only the given ones", async () => {
+    const role = await prisma.role.create({ data: { name: "Piloten" } });
+    const [owner, first, second] = await Promise.all([
+      createCitizenActor("owner", [
+        ...USE_PERMISSIONS,
+        "otherRole;read;roleId=*",
+      ]),
+      createCitizenActor("first", USE_PERMISSIONS),
+      createCitizenActor("second", USE_PERMISSIONS),
+    ]);
+    const id = await createDashboard(owner);
+    const { context, auditEvents } = createTestApplicationContext();
+    const change = (
+      actor: Actor,
+      action: GameMfdSharesAction,
+      shares: Readonly<Record<string, unknown>>,
+    ) =>
+      updateGameMfdDashboardShares(
+        context,
+        actor,
+        updateGameMfdDashboardSharesInputSchema.parse({
+          dashboard_id: id,
+          action,
+          ...shares,
+        }),
+      );
+    const { Add, Remove } = GameMfdSharesAction;
+    const citizenIds = [owner, first, second].map(({ citizen }) => citizen!.id);
+
+    await change(owner, Add, { everyone: true, role_ids: [role.id] });
+    await change(owner, Add, { citizen_ids: citizenIds });
+    await change(owner, Add, { citizen_ids: citizenIds });
+    await change(owner, Remove, {
+      everyone: true,
+      citizen_ids: [owner.citizen!.id, first.citizen!.id],
+    });
+
+    await expect(read(owner, id)).resolves.toMatchObject({
+      owner: { id: owner.citizen!.id },
+      grants: expect.toSatisfy((grants: readonly AccessGrant[]) =>
+        isSameAccessGrants(grants, [
+          viewGrantOf({ kind: AccessGranteeKind.Role, roleId: role.id }),
+          viewGrantOf({
+            kind: AccessGranteeKind.Citizen,
+            citizenId: second.citizen!.id,
+          }),
+        ]),
+      ),
+      grantedCitizens: [{ id: second.citizen!.id, handle: "second" }],
+    });
+    // The repeated change writes nothing
+    expect(auditEvents.map(({ type }) => type)).toEqual(
+      Array.from({ length: 3 }, () => AuditEventType.ACCESS_GRANTS_REPLACED),
+    );
+    await expect(change(second, Remove, { everyone: true })).rejects.toThrow(
+      ForbiddenError,
+    );
+    await expect(change(first, Add, { everyone: true })).rejects.toThrow(
+      NOT_FOUND,
+    );
+  });
+
+  test("the pages of the list give each dashboard once", async () => {
+    const owner = await createCitizenActor("owner", USE_PERMISSIONS);
+    const rows = await createOwnedRows(owner, 3);
+    const { context } = createTestApplicationContext();
+
+    const first = await listGameMfdDashboardPage(context, owner, { limit: 2 });
+    const second = await listGameMfdDashboardPage(context, owner, {
+      limit: 2,
+      cursor: first.nextCursor!,
+    });
+
+    expect([first, second].map(({ dashboards }) => dashboards.length)).toEqual([
+      2, 1,
+    ]);
+    expect(
+      [first, second].flatMap(({ dashboards }) =>
+        dashboards.map((dashboard) => dashboard.id),
+      ),
+    ).toEqual(rows.map((row) => row.id));
+    expect(second.nextCursor).toBeNull();
+  });
+
   test("a deleted dashboard exists for nobody, not even for the owner and the managers", async () => {
     const [owner, manager] = await Promise.all([
       createCitizenActor("owner", USE_PERMISSIONS),
@@ -436,6 +524,68 @@ describe("save", () => {
     });
   });
 
+  test("a create has the default look, and a save changes only the given fields", async () => {
+    const owner = await createCitizenActor("owner", USE_PERMISSIONS);
+    const { context } = createTestApplicationContext();
+    const document = createDocument(createWidget());
+    const { id, updatedAt } = await createGameMfdDashboard(
+      context,
+      owner,
+      createGameMfdDashboardInputSchema.parse({ name: "Pilot", document }),
+    );
+
+    await updateGameMfdDashboard(
+      context,
+      owner,
+      updateGameMfdDashboardInputSchema.parse({
+        dashboard_id: id,
+        expected_updated_at: updatedAt.toISOString(),
+        name: "Kampf",
+      }),
+    );
+
+    await expect(read(owner, id)).resolves.toMatchObject({
+      name: "Kampf",
+      accentColor: DEFAULT_DASHBOARD_ACCENT_COLOR,
+      spacing: DEFAULT_DASHBOARD_SPACING,
+      document,
+    });
+  });
+
+  test("the error of a wrong document tells the page, the widget and the rule of each problem", async () => {
+    const owner = await createCitizenActor("owner", USE_PERMISSIONS);
+    const [narrow, unknown] = [
+      createWidget({ width: 1 }),
+      createWidget({ type: "radar", x: 6 }),
+    ];
+
+    await expect(
+      createGameMfdDashboard(
+        createTestApplicationContext().context,
+        owner,
+        createInput({
+          document: createDocument(
+            narrow,
+            createWidget({ type: DashboardWidgetType.Action, y: 4 }),
+            unknown,
+          ),
+        }),
+      ),
+    ).rejects.toMatchObject({
+      message: GameMfdErrorMessage.WidgetNotAllowed,
+      details: [
+        `document.pages.0.widgets.0.width (fuel widget ${narrow!.id} on the page "Pilot"): The type fuel has a width of 2 to 8 columns`,
+        expect.stringMatching(
+          /^document\.pages\.0\.widgets\.1\.action_name \(action widget /,
+        ),
+        expect.stringMatching(
+          /^document\.pages\.0\.widgets\.1\.hold_milliseconds \(action widget /,
+        ),
+        `document.pages.0.widgets.2.type (radar widget ${unknown!.id} on the page "Pilot"): The type of the widget does not exist`,
+      ],
+    });
+  });
+
   test("a save keeps and moves a widget of a newer release, but does not change or add one", async () => {
     const owner = await createCitizenActor("owner", USE_PERMISSIONS);
     const id = await createDashboard(owner);
@@ -460,9 +610,10 @@ describe("save", () => {
     ])
       await expect(
         save(owner, id, updatedAt, { document: createDocument(...widgets) }),
-      ).rejects.toThrow(
-        new ValidationError(GameMfdErrorMessage.WidgetNotAllowed),
-      );
+      ).rejects.toMatchObject({
+        name: "ValidationError",
+        message: GameMfdErrorMessage.WidgetNotAllowed,
+      });
 
     const movedWidget = { ...unknownWidget, x: 3 };
     await save(owner, id, updatedAt, { document: createDocument(movedWidget) });

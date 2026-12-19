@@ -21,11 +21,20 @@ export {
 } from "./duplicateGameMfdDashboard.js";
 export { GameMfdErrorMessage } from "./gameMfdErrors.js";
 export {
+  getGameMfdCatalog,
+  getGameMfdCatalogInputSchema,
+  type GetGameMfdCatalogOutput,
+} from "./getGameMfdCatalog.js";
+export {
   GameMfdDashboardRelation,
+  listGameMfdDashboardPage,
+  listGameMfdDashboardPageInputSchema,
   listGameMfdDashboards,
   type GameMfdDashboardListEntry,
+  type GameMfdDashboardPage,
+  type ListGameMfdDashboardPageInput,
 } from "./listGameMfdDashboards.js";
-export { type CreatedGameMfdDashboard } from "./ownedGameMfdDashboards.js";
+export { type SavedGameMfdDashboard } from "./ownedGameMfdDashboards.js";
 export {
   readGameMfdDashboard,
   readGameMfdDashboardInputSchema,
@@ -36,8 +45,13 @@ export {
   updateGameMfdDashboard,
   updateGameMfdDashboardInputSchema,
   type UpdateGameMfdDashboardInput,
-  type UpdateGameMfdDashboardOutput,
 } from "./updateGameMfdDashboard.js";
+export {
+  GameMfdSharesAction,
+  updateGameMfdDashboardShares,
+  updateGameMfdDashboardSharesInputSchema,
+  type UpdateGameMfdDashboardSharesInput,
+} from "./updateGameMfdDashboardShares.js";
 export {
   watchGameMfdStates,
   watchGameMfdStatesInputSchema,
