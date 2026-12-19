@@ -32,7 +32,7 @@ const DESTRUCTIVE_ACTION_TEXTS: Readonly<Record<string, string>> = {
 
 /** The look of `Button2` (secondary), for the trigger of the popover */
 const BUTTON_CLASS_NAME =
-  "flex h-8 items-center justify-center gap-1 rounded-secondary border border-solid border-interaction-500 bg-transparent px-2 font-mono text-sm text-interaction-500 outline-offset-4 outline-interaction-700 transition-colors not-disabled:cursor-pointer not-disabled:hover:border-interaction-300 not-disabled:hover:text-interaction-300 not-disabled:focus-visible:outline-2 not-disabled:active:scale-95 disabled:opacity-50";
+  "flex min-h-8 items-center justify-center gap-1 rounded-secondary border border-solid border-interaction-500 bg-transparent px-2 py-1 font-mono text-sm wrap-anywhere text-interaction-500 outline-offset-4 outline-interaction-700 transition-colors not-disabled:cursor-pointer not-disabled:hover:border-interaction-300 not-disabled:hover:text-interaction-300 not-disabled:focus-visible:outline-2 not-disabled:active:scale-95 disabled:opacity-50";
 
 interface Props {
   readonly action: GameActionDefinition;
@@ -82,7 +82,7 @@ export const ActionButton = ({ action, isPending, onRequest }: Props) => {
           type="submit"
           variant={Button2Variant.Secondary}
           disabled={isPending}
-          className="h-8! normal-case!"
+          className="wrap-anywhere normal-case!"
         >
           {label}
         </Button2>
