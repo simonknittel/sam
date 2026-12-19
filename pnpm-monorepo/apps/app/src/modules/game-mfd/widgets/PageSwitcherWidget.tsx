@@ -1,6 +1,7 @@
 "use client";
 
 import type { DashboardWidgetType } from "@sam-monorepo/domain";
+import clsx from "clsx";
 import { HudKey } from "../components/hud/HudKey";
 import { useDashboardPages } from "../runtime/DashboardPagesContext";
 import type { WidgetOfType } from "./widgetDefinition";
@@ -23,7 +24,7 @@ export const PageSwitcherWidget = ({ widget }: Props) => {
   return (
     <nav
       aria-label="Pages"
-      className={isVertical ? "flex flex-1 flex-col" : "flex min-w-0 flex-1"}
+      className={clsx("flex min-w-0 flex-1", { "flex-col": isVertical })}
       // The same distance as between two tiles
       style={{ gap: "calc(var(--hud-gap) * 2)" }}
     >

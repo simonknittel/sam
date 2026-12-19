@@ -1,16 +1,17 @@
 "use client";
 
-import { GaugeFieldId, type DashboardWidgetType } from "@sam-monorepo/domain";
+import {
+  GaugeFieldId,
+  type DashboardWidgetType,
+  type VehicleStatus,
+} from "@sam-monorepo/domain";
 import { HudArc } from "../components/hud/HudArc";
-import { HudKey } from "../components/hud/HudKey";
 import { HudSvgNumber } from "../components/hud/HudSvgNumber";
 import styles from "../components/hud/hud.module.css";
+import { ActionKey } from "../controls/ActionKey";
 import { useNumberGauge } from "../gauges/useGauge";
-import { useDashboardRuntime } from "../runtime/DashboardRuntimeContext";
 import { formatHudNumber } from "../utils/formatHudNumber";
 import { clampPercent } from "../utils/hudGeometry";
-import { HudIconName } from "../utils/hudIcons";
-import type { VehicleData } from "./defineVehicleWidget";
 import type { StateWidgetProps } from "./widgetDefinition";
 
 const ARC_DEGREES = 130;
@@ -18,13 +19,10 @@ const ARC_DEGREES = 130;
 /** The end of the scale. The arc stays full above it. */
 const MAXIMUM_G = 10;
 
-const RESET_ACTION = "v_ifcs_reset_gmeter_max";
-
 /** The G-force as an arc with a mark for the peak */
 export const GMeterWidget = ({
   widget,
-}: StateWidgetProps<DashboardWidgetType.GMeter, VehicleData>) => {
-  const { pendingActionNames, requestAction } = useDashboardRuntime();
+}: StateWidgetProps<DashboardWidgetType.GMeter, VehicleStatus>) => {
   const force = useNumberGauge(GaugeFieldId.GForce);
   const peak = useNumberGauge(GaugeFieldId.GForcePeak);
 
@@ -82,15 +80,13 @@ export const GMeterWidget = ({
 
       {!widget.is_display_only && (
         <div className="absolute right-1.5 bottom-1.5 flex h-9 w-10">
-          <HudKey
+          <ActionKey
+            actionName="v_ifcs_reset_gmeter_max"
             label="Reset the peak"
-            icon={HudIconName.Reset}
             iconClassName="size-5"
-            isPending={pendingActionNames.has(RESET_ACTION)}
-            onPress={() => void requestAction(RESET_ACTION, null)}
           >
             {null}
-          </HudKey>
+          </ActionKey>
         </div>
       )}
     </>

@@ -44,17 +44,14 @@ export const StateDisplay = <Id extends StateCapabilityId, Data>({
   const { getState, now } = useDashboardRuntime();
   const view = getState(capabilityId);
 
-  const hasValue =
-    view.status === CurrentStateStatus.Current ||
-    view.status === CurrentStateStatus.Stale;
-  const data = hasValue ? select(view.state) : null;
+  const data = view.state === null ? null : select(view.state);
   const hasSpaceForText = size.width * size.height >= MINIMUM_CELLS_FOR_TEXT;
 
   const getEmptyText = () => {
     if (data !== null) return null;
     if (!hasSpaceForText) return NO_VALUE_TEXT;
     if (view.status === CurrentStateStatus.Loading) return "LOADING";
-    return hasValue ? emptyText : "NO DATA";
+    return view.state === null ? "NO DATA" : emptyText;
   };
 
   return (

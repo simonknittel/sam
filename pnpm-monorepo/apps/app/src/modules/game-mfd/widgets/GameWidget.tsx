@@ -55,7 +55,9 @@ export const GameWidget = ({
       )}
 
       {widget.height > 1 && debug?.shard && (
-        <HudLabel className="truncate text-sm">{debug.shard}</HudLabel>
+        <HudLabel className="truncate text-sm" title={debug.shard}>
+          {debug.shard}
+        </HudLabel>
       )}
     </div>
   );

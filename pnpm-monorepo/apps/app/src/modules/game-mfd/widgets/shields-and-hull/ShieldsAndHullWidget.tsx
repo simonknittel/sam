@@ -18,7 +18,6 @@ import { GameControlId } from "../../controls/gameControls";
 import { GaugeReadout } from "../../gauges/GaugeReadout";
 import { getSeverityTone } from "../../gauges/gaugeTones";
 import { useNumberGauge } from "../../gauges/useGauge";
-import type { VehicleData } from "../defineVehicleWidget";
 import type { StateWidgetProps } from "../widgetDefinition";
 import { getShieldFaces } from "./shieldFaces";
 import { ShipOutline } from "./ShipOutline";
@@ -32,8 +31,8 @@ const NO_FACES = [null, null, null, null] as const;
 /** The ship from above, one arc for each shield face, and both totals */
 export const ShieldsAndHullWidget = ({
   widget,
-  data: { vehicle },
-}: StateWidgetProps<DashboardWidgetType.ShieldsAndHull, VehicleData>) => {
+  data: vehicle,
+}: StateWidgetProps<DashboardWidgetType.ShieldsAndHull, VehicleStatus>) => {
   const hasColumns =
     widget.width >= MINIMUM_WIDTH_WITH_COLUMNS && widget.width > widget.height;
   const shieldProblem = getShieldProblem(vehicle);

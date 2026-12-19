@@ -11,8 +11,9 @@ import {
   GAME_CONTROLS,
   GameControlId,
 } from "../controls/gameControls";
-import { useGameControl, usePlayerStatus } from "../controls/useGameControl";
+import { useGameControl } from "../controls/useGameControl";
 import { useGauge } from "../gauges/useGauge";
+import { usePlayerStatusState } from "../runtime/usePlayerStatusState";
 import { NO_VALUE_TEXT } from "../utils/formatHudNumber";
 import type { WidgetOfType } from "./widgetDefinition";
 
@@ -30,12 +31,12 @@ interface Props {
 
 /** The landing gear as a drawing with moving legs, and the other moving parts */
 export const ConfigurationWidget = ({ widget }: Props) => {
-  const status = usePlayerStatus();
-  const { positionText } = useGameControl(GameControlId.LandingGear);
+  const state = usePlayerStatusState();
+  const { control, positionText } = useGameControl(GameControlId.LandingGear);
   const isLanded = useGauge(GaugeFieldId.Landed).value === true;
 
   const otherControlIds = OTHER_CONTROL_IDS.filter(
-    (controlId) => status && GAME_CONTROLS[controlId].read(status) !== null,
+    (controlId) => state && GAME_CONTROLS[controlId].read(state) !== null,
   );
   const isSideBySide = widget.width >= MINIMUM_WIDTH_SIDE_BY_SIDE;
   const hasSpaceForOthers = isSideBySide || widget.height > 1;
@@ -55,7 +56,7 @@ export const ConfigurationWidget = ({ widget }: Props) => {
           <span className="flex size-full min-h-0 flex-col items-center justify-center gap-1 px-3 pt-4 pb-2">
             <GearDrawing />
             <HudKeyLabel className="text-base">
-              {widget.label ?? "GEAR"}{" "}
+              {widget.label ?? control.label}{" "}
               <span className="text-(--hud-dim)">
                 {positionText ?? NO_VALUE_TEXT}
                 {isLanded && " · LANDED"}

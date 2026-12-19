@@ -1,5 +1,6 @@
 "use client";
 
+import clsx from "clsx";
 import { HudIcon } from "../components/hud/HudIcon";
 import { HudIconName } from "../utils/hudIcons";
 import type { VitalsData } from "./defineVitalsWidget";
@@ -20,11 +21,10 @@ export const CrimeStatWidget = ({ data: { vitals } }: Props) => (
       <HudIcon
         key={level}
         name={HudIconName.CrimeStat}
-        className={
-          level <= vitals.crime_stat
-            ? "h-full max-h-11 min-w-0 text-(--hud-warning)"
-            : "h-full max-h-11 min-w-0 text-(--hud-track)"
-        }
+        className={clsx("h-full max-h-11 min-w-0", {
+          "text-(--hud-warning)": level <= vitals.crime_stat,
+          "text-(--hud-track)": level > vitals.crime_stat,
+        })}
       />
     ))}
   </div>

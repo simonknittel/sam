@@ -4,6 +4,7 @@ import { GaugeFieldId } from "@sam-monorepo/domain";
 import { HudLabel } from "../components/hud/HudLabel";
 import { HudTape, HudTapeSide } from "../components/hud/HudTape";
 import { GaugeNumber } from "../gauges/GaugeNumber";
+import { GaugeReadout } from "../gauges/GaugeReadout";
 import { useNumberGauge } from "../gauges/useGauge";
 
 /** A smaller vertical speed shows no direction, in m/s */
@@ -47,13 +48,11 @@ export const FlightInstrumentsWidget = () => {
           />
           <HudLabel>VS M/S</HudLabel>
         </div>
-        <div className="flex flex-col items-center gap-1">
-          <GaugeNumber
-            fieldId={GaugeFieldId.AltitudeAboveGround}
-            className="text-xl"
-          />
-          <HudLabel>GROUND</HudLabel>
-        </div>
+        <GaugeReadout
+          fieldId={GaugeFieldId.AltitudeAboveGround}
+          className="items-center"
+          numberClassName="text-xl"
+        />
       </div>
 
       <div className="flex min-w-0 flex-[1.15] flex-col text-right">

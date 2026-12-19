@@ -59,7 +59,9 @@ export const WeaponsWidget = ({
                 "border-(--hud-line)": !weapon.is_ready,
               })}
             />
-            <span className="truncate">{formatWeaponName(weapon.name)}</span>
+            <span className="truncate" title={formatWeaponName(weapon.name)}>
+              {formatWeaponName(weapon.name)}
+            </span>
             {!weapon.is_powered && (
               <span className="ml-auto text-(--hud-caution)">NO POWER</span>
             )}

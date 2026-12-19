@@ -1,9 +1,8 @@
 "use client";
 
-import type { DashboardWidgetType } from "@sam-monorepo/domain";
+import type { DashboardWidgetType, VehicleStatus } from "@sam-monorepo/domain";
 import { ControlPanel, TITLE_HEIGHT } from "../controls/ControlPanel";
 import { GameControlId } from "../controls/gameControls";
-import type { VehicleData } from "./defineVehicleWidget";
 import type { StateWidgetProps, WidgetOfType } from "./widgetDefinition";
 
 /** The widgets that are only a list of controls */
@@ -24,7 +23,7 @@ const FLIGHT_ASSIST_CONTROL_IDS = [
 
 export const FlightAssistsWidget = ({
   widget,
-}: StateWidgetProps<DashboardWidgetType.FlightAssists, VehicleData>) => (
+}: StateWidgetProps<DashboardWidgetType.FlightAssists, VehicleStatus>) => (
   <ControlPanel
     controlIds={FLIGHT_ASSIST_CONTROL_IDS}
     isDisplayOnly={widget.is_display_only}
@@ -43,7 +42,7 @@ const DOOR_AND_LIGHT_CONTROL_IDS = [
 
 export const DoorsAndLightsWidget = ({
   widget,
-}: StateWidgetProps<DashboardWidgetType.DoorsAndLights, VehicleData>) => {
+}: StateWidgetProps<DashboardWidgetType.DoorsAndLights, VehicleStatus>) => {
   const columns = Math.min(widget.width, DOOR_AND_LIGHT_CONTROL_IDS.length);
 
   return (

@@ -8,7 +8,6 @@ import { TONE_CLASS_NAMES } from "../components/hud/toneClassNames";
 import { GaugeNumber } from "../gauges/GaugeNumber";
 import { useNumberGauge } from "../gauges/useGauge";
 import { clampPercent } from "../utils/hudGeometry";
-import type { VehicleData } from "./defineVehicleWidget";
 
 const CHEVRONS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
 
@@ -32,11 +31,11 @@ const getBoostPhase = ({
 };
 
 interface Props {
-  readonly data: VehicleData;
+  readonly data: VehicleStatus;
 }
 
 /** The reserves as chevrons, and the thrust as the bar next to them */
-export const BoostWidget = ({ data: { vehicle } }: Props) => {
+export const BoostWidget = ({ data: { boost } }: Props) => {
   const reserves = useNumberGauge(GaugeFieldId.BoostReserves);
 
   return (
@@ -76,7 +75,7 @@ export const BoostWidget = ({ data: { vehicle } }: Props) => {
           fill="var(--hud-ink)"
           style={{
             transformOrigin: "84px 118px",
-            transform: `scaleY(${clampPercent(vehicle.boost.output * 100) / 100})`,
+            transform: `scaleY(${clampPercent(boost.output * 100) / 100})`,
           }}
         />
       </svg>
@@ -88,10 +87,10 @@ export const BoostWidget = ({ data: { vehicle } }: Props) => {
         />
         <HudLabel
           className={clsx("text-base font-medium", {
-            "text-(--tone)": vehicle.boost.is_critical,
+            "text-(--tone)": boost.is_critical,
           })}
         >
-          {getBoostPhase(vehicle.boost)}
+          {getBoostPhase(boost)}
         </HudLabel>
       </div>
     </div>

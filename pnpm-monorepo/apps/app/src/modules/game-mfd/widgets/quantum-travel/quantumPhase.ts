@@ -4,7 +4,7 @@ import {
   type VehicleStatus,
 } from "@sam-monorepo/domain";
 
-type QuantumTravel = NonNullable<VehicleStatus["quantum_travel"]>;
+export type QuantumTravel = NonNullable<VehicleStatus["quantum_travel"]>;
 
 /** The time and the distance at the start of the travel */
 export interface QuantumTripStart {

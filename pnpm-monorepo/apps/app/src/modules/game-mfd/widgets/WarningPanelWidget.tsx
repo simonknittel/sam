@@ -1,8 +1,11 @@
 "use client";
 
-import { GaugeFieldId, type DashboardWidgetType } from "@sam-monorepo/domain";
+import {
+  GaugeFieldId,
+  type DashboardWidgetType,
+  type VehicleStatus,
+} from "@sam-monorepo/domain";
 import { GaugeLamp } from "../gauges/GaugeLamp";
-import type { VehicleData } from "./defineVehicleWidget";
 import type { StateWidgetProps } from "./widgetDefinition";
 
 /** The order of the panel in the game */
@@ -27,7 +30,7 @@ const getColumns = (width: number, height: number) => {
 
 export const WarningPanelWidget = ({
   widget,
-}: StateWidgetProps<DashboardWidgetType.WarningPanel, VehicleData>) => (
+}: StateWidgetProps<DashboardWidgetType.WarningPanel, VehicleStatus>) => (
   <div
     className="grid min-h-0 flex-1 auto-rows-fr gap-1.5"
     style={{

@@ -2,6 +2,7 @@
 
 import type { DashboardWidgetType } from "@sam-monorepo/domain";
 import { GaugeFieldId, type LocationValue } from "@sam-monorepo/domain";
+import clsx from "clsx";
 import { HudLabel } from "../components/hud/HudLabel";
 import { GaugeLamp } from "../gauges/GaugeLamp";
 import type { StateWidgetProps } from "./widgetDefinition";
@@ -12,23 +13,26 @@ export const LocationWidget = ({
   data: { locations, jurisdiction, is_armistice_zone },
 }: StateWidgetProps<DashboardWidgetType.Location, LocationValue>) => {
   const place = locations.at(-1)?.name;
-  const parents = locations.slice(0, -1).map(({ name }) => name);
+  const parents = locations
+    .slice(0, -1)
+    .map(({ name }) => name)
+    .join(" / ");
+  const jurisdictionText = jurisdiction && `Jurisdiction: ${jurisdiction.name}`;
   const hasDetails = widget.height > 1;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col justify-between">
       <div className="flex min-h-0 flex-1 flex-col justify-center gap-1.5">
-        {hasDetails && parents.length > 0 && (
-          <HudLabel className="truncate text-sm">
-            {parents.join(" / ")}
+        {hasDetails && parents && (
+          <HudLabel className="truncate text-sm" title={parents}>
+            {parents}
           </HudLabel>
         )}
         <span
-          className={
-            hasDetails
-              ? "truncate text-3xl font-medium"
-              : "truncate text-2xl font-medium"
-          }
+          className={clsx("truncate font-medium", {
+            "text-3xl": hasDetails,
+            "text-2xl": !hasDetails,
+          })}
           title={place}
         >
           {place}
@@ -37,8 +41,11 @@ export const LocationWidget = ({
 
       {hasDetails && (
         <div className="flex items-end justify-between gap-3">
-          <HudLabel className="min-w-0 truncate text-sm">
-            {jurisdiction && `Jurisdiction: ${jurisdiction.name}`}
+          <HudLabel
+            className="min-w-0 truncate text-sm"
+            title={jurisdictionText ?? undefined}
+          >
+            {jurisdictionText}
           </HudLabel>
           {is_armistice_zone && (
             <GaugeLamp

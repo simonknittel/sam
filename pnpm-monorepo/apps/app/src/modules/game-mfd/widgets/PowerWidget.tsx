@@ -1,10 +1,13 @@
 "use client";
 
-import { GaugeFieldId, type DashboardWidgetType } from "@sam-monorepo/domain";
+import {
+  GaugeFieldId,
+  type DashboardWidgetType,
+  type VehicleStatus,
+} from "@sam-monorepo/domain";
 import { ControlPanel, TITLE_HEIGHT } from "../controls/ControlPanel";
 import { GameControlId } from "../controls/gameControls";
 import { GaugeLamp } from "../gauges/GaugeLamp";
-import type { VehicleData } from "./defineVehicleWidget";
 import type { StateWidgetProps } from "./widgetDefinition";
 
 const CONTROL_IDS = [
@@ -28,7 +31,7 @@ const LAMPS_HEIGHT = 0.46;
 
 export const PowerWidget = ({
   widget,
-}: StateWidgetProps<DashboardWidgetType.Power, VehicleData>) => {
+}: StateWidgetProps<DashboardWidgetType.Power, VehicleStatus>) => {
   const columns = Math.min(widget.width, CONTROL_IDS.length);
   const hasLamps = widget.height >= MINIMUM_HEIGHT_WITH_LAMPS;
 

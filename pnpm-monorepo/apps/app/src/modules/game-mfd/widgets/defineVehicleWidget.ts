@@ -1,27 +1,22 @@
 import {
   CapabilityId,
-  type DashboardWidgetType,
-  type PlayerStatusValue,
+  type DashboardWidgetTypeWithCapability,
   type VehicleStatus,
 } from "@sam-monorepo/domain";
 import type { ComponentType } from "react";
 import { defineStateWidget, type StateWidgetProps } from "./widgetDefinition";
 
-export interface VehicleData {
-  readonly vehicle: VehicleStatus;
-  readonly status: PlayerStatusValue;
-}
-
 /** For a widget of the ship. On foot, it shows "NO VEHICLE". */
-export const defineVehicleWidget = <Type extends DashboardWidgetType>(
-  title: string | null,
-  Component: ComponentType<StateWidgetProps<Type, VehicleData>>,
+export const defineVehicleWidget = <
+  Type extends DashboardWidgetTypeWithCapability<CapabilityId.PlayerStatus>,
+>(
+  Component: ComponentType<StateWidgetProps<Type, VehicleStatus>>,
+  { hasTitle }: { readonly hasTitle?: boolean } = {},
 ) =>
   defineStateWidget({
     capabilityId: CapabilityId.PlayerStatus,
-    title,
-    select: ({ value: status }): VehicleData | null =>
-      status.vehicle ? { vehicle: status.vehicle, status } : null,
+    hasTitle,
+    select: ({ value }) => value.vehicle,
     emptyText: "NO VEHICLE",
     Component,
   });

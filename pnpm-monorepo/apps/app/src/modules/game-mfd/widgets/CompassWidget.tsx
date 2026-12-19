@@ -1,10 +1,14 @@
 "use client";
 
-import { GaugeFieldId, type DashboardWidgetType } from "@sam-monorepo/domain";
+import {
+  GaugeFieldId,
+  type DashboardWidgetType,
+  type VehicleStatus,
+} from "@sam-monorepo/domain";
+import clsx from "clsx";
 import { useNumberGauge } from "../gauges/useGauge";
 import { useAnimatedNumber } from "../hooks/useAnimatedNumber";
 import { NO_VALUE_TEXT } from "../utils/formatHudNumber";
-import type { VehicleData } from "./defineVehicleWidget";
 import type { StateWidgetProps } from "./widgetDefinition";
 
 const FULL_TURN = 360;
@@ -33,7 +37,7 @@ const formatHeading = (degrees: number) =>
 
 export const CompassWidget = ({
   widget,
-}: StateWidgetProps<DashboardWidgetType.Compass, VehicleData>) => {
+}: StateWidgetProps<DashboardWidgetType.Compass, VehicleStatus>) => {
   const { value } = useNumberGauge(GaugeFieldId.Heading);
   const heading = useAnimatedNumber(value, {
     fractionDigits: 1,
@@ -83,7 +87,7 @@ export const CompassWidget = ({
                   y="36"
                   fontSize={cardinalPoint ? 25 : 19}
                   textAnchor="middle"
-                  className={cardinalPoint ? undefined : "text-(--hud-dim)"}
+                  className={clsx({ "text-(--hud-dim)": !cardinalPoint })}
                 >
                   {cardinalPoint ?? formatHeading(degrees)}
                 </text>

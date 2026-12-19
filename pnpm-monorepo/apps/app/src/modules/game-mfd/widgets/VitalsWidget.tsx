@@ -27,9 +27,9 @@ const MINIMUM_WIDTH_WITH_PULSE_LINE = 5;
 
 export const VitalsWidget = ({
   widget,
-  data: { vitals, status },
+  data: { vitals, lastLifeEvent },
 }: StateWidgetProps<DashboardWidgetType.Vitals, VitalsData>) => {
-  const lifeState = getLifeState(status.last_life_event);
+  const lifeState = getLifeState(lastLifeEvent);
   const hasBody = widget.width >= MINIMUM_WIDTH_WITH_BODY;
 
   return (

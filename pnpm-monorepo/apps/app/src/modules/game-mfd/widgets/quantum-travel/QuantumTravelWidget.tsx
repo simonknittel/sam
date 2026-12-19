@@ -4,6 +4,7 @@ import {
   GameQuantumTravelState,
   GaugeFieldId,
   type DashboardWidgetType,
+  type VehicleStatus,
 } from "@sam-monorepo/domain";
 import { useState } from "react";
 import { HudKeyLabel } from "../../components/hud/HudKey";
@@ -13,16 +14,22 @@ import styles from "../../components/hud/hud.module.css";
 import { ControlKey } from "../../controls/ControlKey";
 import { GameControlId } from "../../controls/gameControls";
 import { GaugeNumber } from "../../gauges/GaugeNumber";
+import { GAUGE_PRESENTATIONS } from "../../gauges/gaugePresentations";
 import { useNumberGauge } from "../../gauges/useGauge";
 import { NO_VALUE_TEXT } from "../../utils/formatHudNumber";
 import { getPointOnCircle } from "../../utils/hudGeometry";
-import type { VehicleData } from "../defineVehicleWidget";
 import type { StateWidgetProps } from "../widgetDefinition";
 import {
   getQuantumPhase,
   getTripProgress,
+  type QuantumTravel,
   type QuantumTripStart,
 } from "./quantumPhase";
+
+export interface QuantumTravelData {
+  readonly travel: QuantumTravel;
+  readonly masterMode: VehicleStatus["master_mode"];
+}
 
 /**
  * The outer ring shows the spool, and the inner ring the calibration. During
@@ -30,15 +37,15 @@ import {
  */
 export const QuantumTravelWidget = ({
   widget,
-  data: { vehicle },
-}: StateWidgetProps<DashboardWidgetType.QuantumTravel, VehicleData>) => {
-  const travel = vehicle.quantum_travel;
+  data: { travel, masterMode },
+}: StateWidgetProps<DashboardWidgetType.QuantumTravel, QuantumTravelData>) => {
   const spool = useNumberGauge(GaugeFieldId.QuantumSpool);
   const calibration = useNumberGauge(GaugeFieldId.QuantumCalibration);
 
   /** The game does not give the length of the trip: the first value counts */
   const [tripStart, setTripStart] = useState<QuantumTripStart | null>(null);
-  const isTraveling = travel?.state === GameQuantumTravelState.Traveling;
+  const state: GameQuantumTravelState = travel.state;
+  const isTraveling = state === GameQuantumTravelState.Traveling;
   if (isTraveling && tripStart === null && travel.distance_meters !== null)
     setTripStart({
       seconds: travel.time_to_arrival_seconds,
@@ -46,15 +53,7 @@ export const QuantumTravelWidget = ({
     });
   if (!isTraveling && tripStart !== null) setTripStart(null);
 
-  if (!travel)
-    return (
-      <p className="grid min-h-0 flex-1 place-items-center text-center text-lg tracking-widest text-(--hud-dim)">
-        NO QUANTUM DRIVE
-      </p>
-    );
-
-  const phase =
-    getQuantumPhase(travel, vehicle.master_mode, tripStart) ?? NO_VALUE_TEXT;
+  const phase = getQuantumPhase(travel, masterMode, tripStart) ?? NO_VALUE_TEXT;
   const isCalibrated = travel.calibration >= 1;
 
   return (
@@ -93,14 +92,18 @@ export const QuantumTravelWidget = ({
 
         <div className="flex justify-between gap-2">
           <div className="flex flex-col gap-1">
-            <HudLabel>ETA</HudLabel>
+            <HudLabel>
+              {GAUGE_PRESENTATIONS[GaugeFieldId.QuantumTimeToArrival].label}
+            </HudLabel>
             <GaugeNumber
               fieldId={GaugeFieldId.QuantumTimeToArrival}
               className="text-xl"
             />
           </div>
           <div className="flex flex-col items-end gap-1">
-            <HudLabel>DISTANCE</HudLabel>
+            <HudLabel>
+              {GAUGE_PRESENTATIONS[GaugeFieldId.QuantumDistance].label}
+            </HudLabel>
             <GaugeNumber
               fieldId={GaugeFieldId.QuantumDistance}
               className="text-xl"

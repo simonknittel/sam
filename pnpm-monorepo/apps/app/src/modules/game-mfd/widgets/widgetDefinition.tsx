@@ -1,8 +1,10 @@
 import type { StateOfCapability } from "@/modules/remote-control-program/consumer/currentStates";
-import type {
-  DashboardWidget,
-  DashboardWidgetType,
-  StateCapabilityId,
+import {
+  DASHBOARD_WIDGETS,
+  type DashboardWidget,
+  type DashboardWidgetType,
+  type DashboardWidgetTypeWithCapability,
+  type StateCapabilityId,
 } from "@sam-monorepo/domain";
 import type { ComponentType } from "react";
 import { StateDisplay } from "./StateDisplay";
@@ -37,13 +39,17 @@ export interface StateWidgetProps<
 }
 
 interface StateWidgetOptions<
-  Type extends DashboardWidgetType,
   Id extends StateCapabilityId,
+  Type extends DashboardWidgetTypeWithCapability<Id>,
   Data,
 > {
+  /** One of the states of the catalog, because the dashboard watches these */
   readonly capabilityId: Id;
-  /** The title without a label of the user. Null: the content tells it. */
-  readonly title: string | null;
+  /**
+   * The name of the type is the title without a label of the user. False: the
+   * content tells it.
+   */
+  readonly hasTitle?: boolean;
   /** The part of the state that the widget shows. Null: the game gives none. */
   readonly select: (state: StateOfCapability<Id>) => Data | null;
   /** When `select` gives null, for example "NO VEHICLE" */
@@ -57,20 +63,22 @@ interface StateWidgetOptions<
  * and the texts without data come from `StateDisplay`.
  */
 export const defineStateWidget = <
-  Type extends DashboardWidgetType,
   Id extends StateCapabilityId,
+  Type extends DashboardWidgetTypeWithCapability<Id>,
   Data,
 >({
   capabilityId,
-  title,
+  hasTitle = true,
   select,
   emptyText,
   Component,
-}: StateWidgetOptions<Type, Id, Data>): WidgetDefinition<Type> => {
+}: StateWidgetOptions<Id, Type, Data>): WidgetDefinition<Type> => {
   const StateWidget = ({ widget }: WidgetProps<Type>) => (
     <StateDisplay
       capabilityId={capabilityId}
-      title={widget.label ?? title}
+      title={
+        widget.label ?? (hasTitle ? DASHBOARD_WIDGETS[widget.type].name : null)
+      }
       select={select}
       emptyText={emptyText}
       size={widget}

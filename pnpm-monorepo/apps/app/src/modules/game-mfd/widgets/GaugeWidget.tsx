@@ -7,6 +7,7 @@ import {
   type DashboardWidgetType,
   type GaugeFieldId,
 } from "@sam-monorepo/domain";
+import clsx from "clsx";
 import { HudBar } from "../components/hud/HudBar";
 import { HudRing } from "../components/hud/HudRing";
 import { HudSvgNumber } from "../components/hud/HudSvgNumber";
@@ -70,7 +71,7 @@ const GaugeContent = ({
             fieldId={fieldId}
             hasUnit={!isSmall}
             isFitted
-            className={isSmall ? "text-2xl" : "text-4xl"}
+            className={clsx({ "text-2xl": isSmall, "text-4xl": !isSmall })}
           />
         </div>
       );
