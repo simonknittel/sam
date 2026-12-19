@@ -21,7 +21,9 @@ const SECONDS_PER_MINUTE = 60;
 
 interface Props<Id extends StateCapabilityId, Data> {
   readonly capabilityId: Id;
-  readonly title: string | null;
+  readonly title: string;
+  /** False: only without data, because the data tells what it is */
+  readonly hasTitle?: boolean;
   /** Null: the game does not give the data */
   readonly select: (state: StateOfCapability<Id>) => Data | null;
   readonly emptyText: string;
@@ -36,6 +38,7 @@ interface Props<Id extends StateCapabilityId, Data> {
 export const StateDisplay = <Id extends StateCapabilityId, Data>({
   capabilityId,
   title,
+  hasTitle = true,
   select,
   emptyText,
   size,
@@ -56,7 +59,7 @@ export const StateDisplay = <Id extends StateCapabilityId, Data>({
 
   return (
     <HudDisplay
-      title={title}
+      title={hasTitle || data === null ? title : null}
       emptyText={getEmptyText()}
       ageText={
         view.status === CurrentStateStatus.Stale

@@ -33,7 +33,8 @@ export const GaugeWidget = ({ widget }: Props) => {
   return (
     <StateDisplay
       capabilityId={GAUGE_FIELDS[fieldId].capabilityId}
-      title={hasTitle ? label : null}
+      title={label}
+      hasTitle={hasTitle}
       select={(state) => readGaugeField(fieldId, state)}
       emptyText="NO DATA"
       size={widget}

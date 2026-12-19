@@ -47,7 +47,7 @@ interface StateWidgetOptions<
   readonly capabilityId: Id;
   /**
    * The name of the type is the title without a label of the user. False: the
-   * content tells it.
+   * content tells it, thus only a widget without data has the title.
    */
   readonly hasTitle?: boolean;
   /** The part of the state that the widget shows. Null: the game gives none. */
@@ -76,9 +76,8 @@ export const defineStateWidget = <
   const StateWidget = ({ widget }: WidgetProps<Type>) => (
     <StateDisplay
       capabilityId={capabilityId}
-      title={
-        widget.label ?? (hasTitle ? DASHBOARD_WIDGETS[widget.type].name : null)
-      }
+      title={widget.label ?? DASHBOARD_WIDGETS[widget.type].name}
+      hasTitle={hasTitle || widget.label !== null}
       select={select}
       emptyText={emptyText}
       size={widget}

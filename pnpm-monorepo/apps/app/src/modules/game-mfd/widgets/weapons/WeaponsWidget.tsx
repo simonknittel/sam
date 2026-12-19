@@ -10,6 +10,9 @@ import { formatWeaponName } from "./formatWeaponName";
 /** In cells */
 const CONTROL_ROW_HEIGHT = 0.82;
 
+/** A lower widget has space only for the number of weapons and the controls */
+const MINIMUM_HEIGHT_OF_LIST = 3;
+
 const CONTROL_IDS = [
   GameControlId.FreeGimbals,
   GameControlId.StaggeredFire,
@@ -29,6 +32,7 @@ export const WeaponsWidget = ({
     Math.max(1, Math.floor((widget.height - 1) / 2)),
     Math.ceil(CONTROL_IDS.length / widget.width),
   );
+  const shownWeapons = widget.height >= MINIMUM_HEIGHT_OF_LIST ? weapons : [];
   const readyCount = weapons.filter((weapon) => weapon.is_ready).length;
 
   return (
@@ -45,11 +49,12 @@ export const WeaponsWidget = ({
         )}
       </div>
 
-      <ul className="flex min-h-0 flex-1 flex-col gap-1 overflow-hidden">
-        {weapons.map((weapon) => (
+      {/* A weapon without space goes into the next column, which is outside: no weapon is cut */}
+      <ul className="flex min-h-0 flex-1 flex-col flex-wrap gap-1 overflow-hidden">
+        {shownWeapons.map((weapon) => (
           <li
             key={weapon.name}
-            className={clsx("flex items-center gap-2 text-sm", {
+            className={clsx("flex w-full items-center gap-2 text-sm", {
               "text-(--hud-dim)": !weapon.is_in_preset,
             })}
           >
