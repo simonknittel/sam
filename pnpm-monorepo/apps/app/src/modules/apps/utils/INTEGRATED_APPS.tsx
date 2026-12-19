@@ -18,6 +18,7 @@ import { hasEventTemplatesAccess } from "@/modules/event-templates/queries/hasEv
 import { EVENT_TEMPLATES_PATH } from "@/modules/event-templates/utils/eventTemplateConstraints";
 import eventsScreenshot from "@/modules/events/assets/screenshot.png";
 import fleetScreenshot from "@/modules/fleet/assets/screenshot.png";
+import gameMfdScreenshot from "@/modules/game-mfd/assets/screenshot.png";
 import gameTelemetryInspectorScreenshot from "@/modules/game-telemetry-inspector/assets/screenshot.png";
 import iamScreenshot from "@/modules/iam/assets/screenshot.png";
 import logAnalyzerScreenshot from "@/modules/log-analyzer/assets/screenshot.png";
@@ -412,8 +413,7 @@ export const INTEGRATED_APPS: IntegratedApps = {
   [AppId.GameMfd]: {
     id: AppId.GameMfd,
     href: "/app/game-mfd",
-    // A placeholder: the screenshot of the Game Telemetry Inspector
-    imageSrc: gameTelemetryInspectorScreenshot,
+    imageSrc: gameMfdScreenshot,
     icon: <FaGaugeHigh />,
     description:
       "Stell dir eigene Cockpit-Anzeigen mit Live-Daten und Aktionen aus dem Spiel zusammen",

@@ -1,9 +1,35 @@
 import { Guide } from "@/modules/common/components/Guide/Guide";
+import {
+  GuideFeatureColumns,
+  GuideFeatureList,
+} from "@/modules/common/components/Guide/GuideFeatureList";
+import { GuideHighlight } from "@/modules/common/components/Guide/GuideHighlight";
+import { GuideIntro } from "@/modules/common/components/Guide/GuideIntro";
+import {
+  GuideNote,
+  GuideNoteVariant,
+} from "@/modules/common/components/Guide/GuideNote";
+import { GuideNoteList } from "@/modules/common/components/Guide/GuideNoteList";
 import { GuideSection } from "@/modules/common/components/Guide/GuideSection";
 import { GuideStep } from "@/modules/common/components/Guide/GuideStep";
 import { GuideStepList } from "@/modules/common/components/Guide/GuideStepList";
 import { UiLabel } from "@/modules/common/components/Guide/UiLabel";
-import { FaDesktop, FaGamepad, FaKey, FaTowerBroadcast } from "react-icons/fa6";
+import {
+  FaDesktop,
+  FaGamepad,
+  FaGaugeHigh,
+  FaKey,
+  FaLayerGroup,
+  FaPen,
+  FaShareNodes,
+  FaTableCellsLarge,
+  FaTabletScreenButton,
+  FaTowerBroadcast,
+} from "react-icons/fa6";
+import editorScreenshot from "../assets/guide/editor.webp";
+import overviewScreenshot from "../assets/guide/overview.webp";
+import phoneScreenshot from "../assets/guide/phone.webp";
+import templatesScreenshot from "../assets/guide/templates.webp";
 
 interface Props {
   readonly className?: string;
@@ -15,21 +41,32 @@ export const GameMfdGuide = ({ className }: Props) => (
     subtitle="Wie du dir dein eigenes Cockpit baust und benutzt"
     className={className}
   >
-    <GuideSection heading="Was du hier siehst">
-      <div className="ml-4 flex flex-col gap-3 text-white/80">
-        <p>
-          Das Game MFD zeigt die Daten aus deinem laufenden Spiel wie die
-          Anzeigen in einem Cockpit: Schilde, Treibstoff, Waffen, deinen
-          Charakter und vieles mehr. Mit den Tasten steuerst du dein Schiff
-          direkt aus SAM.
-        </p>
+    <GuideIntro
+      heading="Dein eigenes Cockpit"
+      lead="Das Game MFD zeigt die Daten aus deinem laufenden Spiel wie die Anzeigen in einem Cockpit. Mit den Tasten steuerst du dein Schiff direkt aus SAM."
+      highlights={
+        <>
+          <GuideHighlight icon={FaGaugeHigh} title="Live aus dem Spiel">
+            Schilde, Treibstoff, Waffen, dein Charakter und vieles mehr.
+          </GuideHighlight>
 
-        <p>
-          Am besten öffnest du es auf einem Tablet, einem Handy oder einem
-          zweiten Bildschirm und schaltest auf <UiLabel>Vollbild</UiLabel>.
-        </p>
-      </div>
-    </GuideSection>
+          <GuideHighlight
+            icon={FaTabletScreenButton}
+            title="Für den zweiten Bildschirm"
+          >
+            Am besten öffnest du es auf einem Tablet, einem Handy oder einem
+            zweiten Monitor und schaltest auf <UiLabel>Vollbild</UiLabel>.
+          </GuideHighlight>
+
+          <GuideHighlight icon={FaShareNodes} title="Zum Teilen">
+            Andere bekommen nur den Aufbau und sehen darin die Daten aus ihrem
+            eigenen Spiel, nie deine.
+          </GuideHighlight>
+        </>
+      }
+      screenshot={overviewScreenshot}
+      screenshotAlt="Ein Dashboard für Piloten mit Schilden, Geschwindigkeit, Treibstoff, Warnungen und Tasten für das Schiff"
+    />
 
     <GuideSection
       heading="So startest du"
@@ -57,39 +94,73 @@ export const GameMfdGuide = ({ className }: Props) => (
       </p>
     </GuideSection>
 
-    <GuideSection heading="Dein eigenes Dashboard">
-      <div className="ml-4 flex flex-col gap-3 text-white/80">
-        <p>
-          Such dir eine Vorlage aus und passe sie mit{" "}
-          <UiLabel>Bearbeiten</UiLabel> an. Du kannst Widgets hinzufügen,
-          verschieben und in der Größe ändern. Auch Farbe und Abstände bestimmst
-          du selbst.
-        </p>
-
-        <p>
-          Ein Dashboard kann mehrere Seiten haben, zum Beispiel eine fürs
-          Fliegen und eine für zu Fuß. Zwischen ihnen wechselst du mit dem
-          Widget <UiLabel>PAGES</UiLabel>. Schaltest du dort{" "}
-          <UiLabel>AUTO</UiLabel> ein, öffnet sich die passende Seite von
-          selbst.
-        </p>
-      </div>
+    <GuideSection
+      heading="Dein Dashboard einrichten"
+      lead="Ein Klick auf einen Screenshot zeigt ihn in voller Größe."
+    >
+      <GuideFeatureList
+        columns={GuideFeatureColumns.Three}
+        features={[
+          {
+            icon: FaTableCellsLarge,
+            title: "Vorlagen",
+            screenshot: templatesScreenshot,
+            screenshotAlt:
+              "Der Dialog für ein neues Dashboard mit sechs Vorlagen und einem Namen",
+            content:
+              "Such dir beim Anlegen eine Vorlage aus. Du kannst sie sofort benutzen und später alles daran ändern.",
+          },
+          {
+            icon: FaPen,
+            title: "Bearbeiten",
+            screenshot: editorScreenshot,
+            screenshotAlt:
+              "Ein Dashboard beim Bearbeiten, daneben die Einstellungen des ausgewählten Widgets",
+            content: (
+              <>
+                Über <UiLabel icon={FaPen}>Bearbeiten</UiLabel> fügst du Widgets
+                hinzu, verschiebst sie und änderst ihre Größe. Auch Farbe und
+                Abstände bestimmst du selbst.
+              </>
+            ),
+          },
+          {
+            icon: FaLayerGroup,
+            title: "Seiten",
+            screenshot: phoneScreenshot,
+            screenshotAlt:
+              "Ein schmales Dashboard fürs Handy mit Tasten für zwei Seiten und für den automatischen Wechsel",
+            content: (
+              <>
+                Ein Dashboard kann mehrere Seiten haben, zum Beispiel eine fürs
+                Fliegen und eine für zu Fuß. Schaltest du im Widget{" "}
+                <UiLabel>PAGES</UiLabel> die Taste <UiLabel>AUTO</UiLabel> ein,
+                öffnet sich die passende Seite von selbst.
+              </>
+            ),
+          },
+        ]}
+      />
     </GuideSection>
 
-    <GuideSection heading="Gefährliche Tasten">
-      <p className="ml-4 text-white/80">
-        Tasten mit gelb-schwarzem Rand, zum Beispiel für den Schleudersitz oder
-        die Selbstzerstörung, musst du gedrückt halten, bis der Ring voll ist.
-        Lässt du vorher los, passiert nichts.
-      </p>
-    </GuideSection>
+    <GuideSection heading="Gut zu wissen">
+      <GuideNoteList>
+        <GuideNote variant={GuideNoteVariant.Warning}>
+          Tasten mit gelb-schwarzem Rand, zum Beispiel für den Schleudersitz
+          oder die Selbstzerstörung, musst du gedrückt halten, bis der Ring voll
+          ist. Lässt du vorher los, passiert nichts.
+        </GuideNote>
 
-    <GuideSection heading="Dashboards teilen">
-      <p className="ml-4 text-white/80">
-        Du kannst deine Dashboards mit anderen teilen. Sie bekommen nur den
-        Aufbau und sehen darin die Daten aus ihrem eigenen Spiel, nie deine. Wer
-        etwas ändern möchte, dupliziert das Dashboard.
-      </p>
+        <GuideNote>
+          Wenn gerade keine neuen Daten aus deinem Spiel ankommen, wird die
+          Anzeige grau, und du siehst, wie alt die Werte sind.
+        </GuideNote>
+
+        <GuideNote>
+          Ein Dashboard, das jemand mit dir teilt, kannst du benutzen, aber
+          nicht ändern. Dupliziere es, wenn du etwas anpassen möchtest.
+        </GuideNote>
+      </GuideNoteList>
     </GuideSection>
   </Guide>
 );
