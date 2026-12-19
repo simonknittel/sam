@@ -4,10 +4,12 @@ import {
   ORGANIZATION_TIMEZONE,
 } from "@sam-monorepo/domain";
 
-const HOUR_MILLISECONDS = 60 * 60 * 1000;
+const MINUTE_MILLISECONDS = 60 * 1000;
+const HOUR_MILLISECONDS = 60 * MINUTE_MILLISECONDS;
 const DAY_MILLISECONDS = 24 * HOUR_MILLISECONDS;
 
 enum TickUnit {
+  Minute = "minute",
   Hour = "hour",
   Day = "day",
   Month = "month",
@@ -20,6 +22,7 @@ interface TickInterval {
 }
 
 const APPROXIMATE_UNIT_MILLISECONDS: Readonly<Record<TickUnit, number>> = {
+  [TickUnit.Minute]: MINUTE_MILLISECONDS,
   [TickUnit.Hour]: HOUR_MILLISECONDS,
   [TickUnit.Day]: DAY_MILLISECONDS,
   [TickUnit.Month]: 30 * DAY_MILLISECONDS,
@@ -28,6 +31,8 @@ const APPROXIMATE_UNIT_MILLISECONDS: Readonly<Record<TickUnit, number>> = {
 
 /** From the shortest to the longest interval */
 const TICK_INTERVALS: readonly TickInterval[] = [
+  { unit: TickUnit.Minute, count: 15 },
+  { unit: TickUnit.Minute, count: 30 },
   { unit: TickUnit.Hour, count: 1 },
   { unit: TickUnit.Hour, count: 3 },
   { unit: TickUnit.Hour, count: 6 },
@@ -86,6 +91,7 @@ const getCandidateTicks = (
 
   const ticks: number[] = [];
   switch (unit) {
+    case TickUnit.Minute:
     case TickUnit.Hour: {
       // A day with a daylight saving change moves the later ticks of the day
       // by one hour. Each tick still shows its own time.
@@ -93,7 +99,7 @@ const getCandidateTicks = (
       for (
         let tick = firstDayStart;
         tick <= end;
-        tick += count * HOUR_MILLISECONDS
+        tick += count * APPROXIMATE_UNIT_MILLISECONDS[unit]
       )
         ticks.push(tick);
       break;
@@ -169,6 +175,7 @@ const isStartOfLocalDay = (tick: number) =>
 
 const formatTick = (tick: number, unit: TickUnit) => {
   switch (unit) {
+    case TickUnit.Minute:
     case TickUnit.Hour:
       // The tick of a new day shows the day, for example "02.12."
       return isStartOfLocalDay(tick)

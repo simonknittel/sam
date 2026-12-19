@@ -22,20 +22,25 @@ import {
   IP_ADDRESS_MARKER,
   LOG_ENTRIES_CAPABILITY,
   LogAnalyzerEntryType,
-  WALLET_BALANCE_CAPABILITY,
+  packGrpcFrames,
+  unpackGrpcFrames,
   type AnnounceContent,
   type GameActionName,
   type GameSessionValue,
+  type GrpcFrameBlockContent,
   type GrpcFramesContent,
   type LocationValue,
   type PlayerStatusValue,
   type PlayerVitals,
+  type StateCapabilityId,
+  type StateFieldScalar,
   type TrackedContract,
   type VehicleStatus,
   type WalletBalanceValue,
   type WeaponsStatus,
 } from "@sam-monorepo/domain";
 import { readFileSync } from "node:fs";
+import { zstdCompressSync, zstdDecompressSync } from "node:zlib";
 import { createTestActor, TEST_NOW } from "./applicationContext.js";
 import {
   CLEARED_USER,
@@ -642,65 +647,134 @@ export const createGrpcFramesContent = (
   })),
 });
 
-/** The history rows of the states of the owner */
-export const countStateHistoryRows = async (ownerId: string) => ({
-  playerStatus: await prisma.remoteControlProgramPlayerStatusHistory.count({
-    where: { ownerId },
-  }),
-  walletBalance: await prisma.remoteControlProgramWalletBalanceHistory.count({
-    where: { ownerId },
-  }),
-  location: await prisma.remoteControlProgramLocationHistory.count({
-    where: { ownerId },
-  }),
-  gameSession: await prisma.remoteControlProgramGameSessionHistory.count({
-    where: { ownerId },
-  }),
-});
+/** The stream of the blocks of the tests */
+export const GRPC_STREAM_ID = "0b9c2f4e-6d1a-4c3b-9e8f-7a6b5c4d3e21";
 
-/** The runtime of the history rows of the tests. It needs no row. */
-const HISTORY_RUNTIME_ID = "3f2b1c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
-
-/** The columns of a history row of a state, without the value columns */
-export const createStateHistoryRowContext = (
-  ownerId: string,
-  observedAt: Date,
-  gameEnvironment: string | null = "LIVE",
-) => ({
-  ownerId,
-  runtimeId: HISTORY_RUNTIME_ID,
-  connectorId: ConnectorId.Grpc,
-  connectorVersion: CONNECTOR_CATALOG[ConnectorId.Grpc].version,
-  mappingVersion: GRPC_FRAME_FIXTURES.mapping_version,
-  gameEnvironment,
-  gameBuild: null,
-  observedAt,
-  receivedAt: observedAt,
-});
-
-interface WalletBalanceHistoryRowOptions {
-  readonly balance?: number;
-  readonly gameEnvironment?: string | null;
+interface GrpcFrameBlockOptions {
+  /** The time of the upload on the clock of the machine */
+  readonly sentAt: Date;
+  readonly firstSequence: number;
+  /** Default: the time of the last frame, or `sentAt` without frames */
+  readonly observedUntil?: Date;
+  readonly streamId?: string;
+  readonly gameVersion?: string | null;
 }
 
-/** The data of a history row of `wallet_balance`, also for `createMany()` */
-export const createWalletBalanceHistoryRowData = (
-  ownerId: string,
-  observedAt: Date,
+/** A block of frames of the gRPC connector of 5.0 */
+export const createGrpcFrameBlockContent = (
+  frames: readonly GrpcFrame[],
   {
-    balance = WALLET_BALANCE_VALUE.balance,
-    gameEnvironment = "LIVE",
-  }: WalletBalanceHistoryRowOptions = {},
-) => ({
-  ...createStateHistoryRowContext(ownerId, observedAt, gameEnvironment),
-  capabilityVersion: WALLET_BALANCE_CAPABILITY.version,
-  balance: BigInt(balance),
-});
+    sentAt,
+    firstSequence,
+    observedUntil = frames.at(-1)?.observedAt ?? sentAt,
+    streamId = GRPC_STREAM_ID,
+    gameVersion = GRPC_FRAME_FIXTURES.game_version,
+  }: GrpcFrameBlockOptions,
+): GrpcFrameBlockContent => {
+  const startedAt = frames[0]?.observedAt ?? observedUntil;
 
-/** A history row of `wallet_balance`, without the use case */
-export const createWalletBalanceHistoryRow = (
-  ...parameters: Parameters<typeof createWalletBalanceHistoryRowData>
-) =>
-  prisma.remoteControlProgramWalletBalanceHistory.create({
-    data: createWalletBalanceHistoryRowData(...parameters),
+  return {
+    connector_id: ConnectorId.Grpc,
+    connector_version: CONNECTOR_CATALOG[ConnectorId.Grpc].version,
+    game_environment: "LIVE",
+    game_build: "13220821",
+    game_version: gameVersion,
+    stream_id: streamId,
+    first_sequence: firstSequence,
+    frame_count: frames.length,
+    started_at: startedAt.toISOString(),
+    observed_until: observedUntil.toISOString(),
+    sent_at: sentAt.toISOString(),
+    frames:
+      frames.length === 0
+        ? ""
+        : zstdCompressSync(
+            packGrpcFrames(
+              frames.map(({ bytes, observedAt }) => ({
+                offsetMilliseconds: observedAt.getTime() - startedAt.getTime(),
+                bytes: Uint8Array.from(Buffer.from(bytes, "base64")),
+              })),
+            ),
+          ).toString("base64"),
+  };
+};
+
+/** The stored frames of the owners, in the order of their blocks */
+export const findStoredGrpcFrames = async () => {
+  const blocks = await prisma.remoteControlProgramFrameBlock.findMany({
+    orderBy: [{ receivedAt: "asc" }, { startedAt: "asc" }],
   });
+
+  return blocks.flatMap(({ runtimeId, startedAt, frameCount, block }) =>
+    unpackGrpcFrames(zstdDecompressSync(block), frameCount).map(
+      ({ bytes, offsetMilliseconds }) => ({
+        runtimeId,
+        observedAt: new Date(startedAt.getTime() + offsetMilliseconds),
+        bytes: Buffer.from(bytes).toString("base64"),
+      }),
+    ),
+  );
+};
+
+/** The runtime of the periods of the tests. It needs no row. */
+const HISTORY_RUNTIME_ID = "3f2b1c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
+
+interface FieldHistoryPeriodOptions {
+  readonly capabilityId?: StateCapabilityId;
+  readonly fieldPath?: string;
+  readonly gameEnvironment?: string | null;
+  /** Default: the time of the first row */
+  readonly startedAt?: Date;
+  /** Default: the time of the last row */
+  readonly endedAt?: Date;
+}
+
+/**
+ * A period with the history of one field, without the use case. The default
+ * field is the wallet balance. The oldest row first.
+ */
+export const createFieldHistoryPeriod = async (
+  ownerId: string,
+  rows: readonly (readonly [
+    observedAt: Date,
+    value: StateFieldScalar | null,
+  ])[],
+  {
+    capabilityId = CapabilityId.WalletBalance,
+    fieldPath = "balance",
+    gameEnvironment = "LIVE",
+    startedAt = rows[0]?.[0],
+    endedAt = rows.at(-1)?.[0],
+  }: FieldHistoryPeriodOptions = {},
+) => {
+  if (!startedAt || !endedAt) throw new Error("The period has no time");
+
+  const { id: periodId } =
+    await prisma.remoteControlProgramObservationPeriod.create({
+      data: {
+        ownerId,
+        runtimeId: HISTORY_RUNTIME_ID,
+        connectorId: ConnectorId.Grpc,
+        connectorVersion: CONNECTOR_CATALOG[ConnectorId.Grpc].version,
+        mappingVersion: GRPC_FRAME_FIXTURES.mapping_version,
+        gameEnvironment,
+        gameBuild: null,
+        startedAt,
+        endedAt,
+      },
+      select: { id: true },
+    });
+  await prisma.remoteControlProgramFieldHistory.createMany({
+    data: rows.map(([observedAt, value]) => ({
+      periodId,
+      ownerId,
+      capabilityId,
+      fieldPath,
+      observedAt,
+      isPeriodStart: observedAt.getTime() === startedAt.getTime(),
+      numberValue: typeof value === "number" ? value : null,
+      textValue: typeof value === "string" ? value : null,
+      booleanValue: typeof value === "boolean" ? value : null,
+    })),
+  });
+};

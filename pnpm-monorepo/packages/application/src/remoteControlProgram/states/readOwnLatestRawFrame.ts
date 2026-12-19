@@ -10,8 +10,9 @@ import { ForbiddenError } from "../../errors.js";
 import { withSpan } from "../../withSpan.js";
 import { RemoteControlProgramErrorMessage } from "../access/remoteControlProgramErrors.js";
 import { requireRemoteControlProgramUse } from "../access/remoteControlProgramPermissions.js";
+import { readGrpcFrameBlock } from "./grpcFrameBlocks.js";
 
-/** The newest raw frame of the owner with its decoded fields */
+/** The newest frame of the owner with its decoded fields */
 export interface OwnLatestRawFrame {
   readonly runtimeId: string;
   /** The time when the desktop companion received the frame */
@@ -42,7 +43,7 @@ export interface OwnLatestRawFrame {
 }
 
 export interface ReadOwnLatestRawFrameOutput {
-  /** Null when the owner has no raw frame */
+  /** Null when the owner has no frame */
   readonly frame: OwnLatestRawFrame | null;
 }
 
@@ -64,14 +65,13 @@ const decodeRawFrame = (
 };
 
 /**
- * The newest raw frame of the actor (the owner) of all runtimes, decoded
+ * The newest frame of the actor (the owner) of all runtimes, decoded
  * into a flat list of fields: the owner sees what the game sends, also the
  * fields that the mapping does not use. The official definitions of the
  * mapping of the game version give the names and the types of the fields.
  * Without a mapping, or for a field that the definitions do not know, the
  * kind of a value is a guess. Only the own frames: no grant gives the raw frames of a
- * different owner. The relay keeps at most one frame each second for each
- * runtime (see `publishGrpcFrames()`).
+ * different owner.
  *
  * @throws ForbiddenError without `remoteControlProgram;use` or a citizen, for
  * an admin who assumes the user, or when the switch turned off the Remote
@@ -89,26 +89,30 @@ export const readOwnLatestRawFrame = (
         RemoteControlProgramErrorMessage.ProgramTurnedOff,
       );
 
-    // The newest chunk of the hypertable first, thus the read stops at the first frame
-    const row = await context.prisma.remoteControlProgramRawFrame.findFirst({
+    // The newest chunk of the hypertable first, thus the read stops at the first block
+    const row = await context.prisma.remoteControlProgramFrameBlock.findFirst({
       where: { ownerId: citizen.id },
-      orderBy: [{ observedAt: "desc" }, { receivedAt: "desc" }],
+      orderBy: [{ startedAt: "desc" }, { endedAt: "desc" }],
       select: {
         runtimeId: true,
         connectorVersion: true,
         gameEnvironment: true,
         gameBuild: true,
         gameVersion: true,
-        observedAt: true,
+        endedAt: true,
         receivedAt: true,
-        bytes: true,
+        block: true,
       },
     });
     if (!row) return { frame: null };
 
+    const { block, endedAt, ...frameContext } = row;
+    const frames = await readGrpcFrameBlock(block);
+    const lastFrame = frames.at(-1);
+    if (!lastFrame) throw new Error("A block has no frame");
+
     const mapping = findGrpcFrameMapping(row.gameVersion);
-    const { bytes, ...frameContext } = row;
-    const decoded = decodeRawFrame(bytes, mapping);
+    const decoded = decodeRawFrame(lastFrame.bytes, mapping);
     span.setAttributes({
       "remote_control_program.mapping_version": mapping?.version ?? "none",
       "remote_control_program.raw_frame_field_count": decoded.fields.length,
@@ -117,6 +121,7 @@ export const readOwnLatestRawFrame = (
     return {
       frame: {
         ...frameContext,
+        observedAt: endedAt,
         mappingVersion: mapping?.version ?? null,
         ...decoded,
       },

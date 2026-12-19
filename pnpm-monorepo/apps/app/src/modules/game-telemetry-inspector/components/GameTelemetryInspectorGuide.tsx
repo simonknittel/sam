@@ -30,6 +30,11 @@ export const GameTelemetryInspectorGuide = ({ className }: Props) => {
           </p>
 
           <p>
+            Fahre mit der Maus über einen Wert, um seinen Verlauf zu sehen. Mit
+            einem Klick bleibt der Verlauf offen.
+          </p>
+
+          <p>
             Unter <UiLabel>Citizen</UiLabel> kannst du andere Citizen auswählen,
             wenn die ihre Daten oder Aktionen dir freigegeben haben.
           </p>

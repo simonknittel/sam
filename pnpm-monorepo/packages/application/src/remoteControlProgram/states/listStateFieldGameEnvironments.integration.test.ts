@@ -8,9 +8,9 @@ import {
 import { truncateAllTables } from "../../../test/database.js";
 import {
   createCitizenActor,
+  createFieldHistoryPeriod,
   createHistoryGrantRow,
   createShareGrantRow,
-  createWalletBalanceHistoryRow,
   EVERYONE_GRANTEE,
   getTimeBeforeNow,
   HOUR_MILLISECONDS,
@@ -22,9 +22,9 @@ import type { Actor } from "../../actor.js";
 import { ForbiddenError } from "../../errors.js";
 import { RemoteControlProgramErrorMessage } from "../access/remoteControlProgramErrors.js";
 import {
-  listStateHistoryGameEnvironments,
-  listStateHistoryGameEnvironmentsInputSchema,
-} from "./listStateHistoryGameEnvironments.js";
+  listStateFieldGameEnvironments,
+  listStateFieldGameEnvironmentsInputSchema,
+} from "./listStateFieldGameEnvironments.js";
 
 const STATE_PERMISSIONS = ["login;manage", "remoteControlProgram;use"];
 
@@ -37,23 +37,24 @@ const createWalletBalanceRow = (
   hoursAgo: number,
   gameEnvironment: string | null,
 ) =>
-  createWalletBalanceHistoryRow(
+  createFieldHistoryPeriod(
     ownerId,
-    getTimeBeforeNow(hoursAgo * HOUR_MILLISECONDS),
+    [[getTimeBeforeNow(hoursAgo * HOUR_MILLISECONDS), 1_000]],
     { gameEnvironment },
   );
 
 const listGameEnvironments = (viewer: Actor, ownerCitizenId: string) =>
-  listStateHistoryGameEnvironments(
+  listStateFieldGameEnvironments(
     createTestApplicationContext().context,
     viewer,
-    listStateHistoryGameEnvironmentsInputSchema.parse({
+    listStateFieldGameEnvironmentsInputSchema.parse({
       capability_id: CapabilityId.WalletBalance,
+      field_path: "balance",
       owner_citizen_id: ownerCitizenId,
     }),
   );
 
-test("gives the game environments of the rows of the owner that the viewer can read", async () => {
+test("gives the game environments of the history of the owner that the viewer can read", async () => {
   const [owner, otherOwner, historyViewer, liveViewer, viewerWithoutGrant] =
     await Promise.all(
       [
@@ -90,9 +91,31 @@ test("gives the game environments of the rows of the owner that the viewer can r
   await createWalletBalanceRow(ownerId, 5, "EPTU");
   await createWalletBalanceRow(ownerId, 1, "PTU");
   await createWalletBalanceRow(otherOwner!.citizen!.id, 12, "HOTFIX");
+  // The first balance of this period is after the history that a history grant gives
+  await createFieldHistoryPeriod(
+    ownerId,
+    [
+      [getTimeBeforeNow(5 * HOUR_MILLISECONDS), 1_000],
+      [getTimeBeforeNow(4 * HOUR_MILLISECONDS), null],
+    ],
+    {
+      gameEnvironment: "TECH-PREVIEW",
+      startedAt: getTimeBeforeNow(9 * HOUR_MILLISECONDS),
+      endedAt: getTimeBeforeNow(HOUR_MILLISECONDS),
+    },
+  );
+  // This balance continues into the time of the live grant
+  await createFieldHistoryPeriod(
+    ownerId,
+    [[getTimeBeforeNow(6 * HOUR_MILLISECONDS), 1_000]],
+    {
+      gameEnvironment: "WAVE-1",
+      endedAt: getTimeBeforeNow(HOUR_MILLISECONDS),
+    },
+  );
 
   await expect(listGameEnvironments(owner!, ownerId)).resolves.toEqual({
-    gameEnvironments: ["EPTU", "LIVE", "PTU", null],
+    gameEnvironments: ["EPTU", "LIVE", "PTU", "TECH-PREVIEW", "WAVE-1", null],
     hasMoreGameEnvironments: false,
   });
   await expect(
@@ -100,7 +123,7 @@ test("gives the game environments of the rows of the owner that the viewer can r
   ).resolves.toMatchObject({ gameEnvironments: ["LIVE", null] });
   await expect(
     listGameEnvironments(liveViewer!, ownerId),
-  ).resolves.toMatchObject({ gameEnvironments: ["PTU"] });
+  ).resolves.toMatchObject({ gameEnvironments: ["PTU", "WAVE-1"] });
   await expect(
     listGameEnvironments(viewerWithoutGrant!, ownerId),
   ).resolves.toMatchObject({ gameEnvironments: [] });

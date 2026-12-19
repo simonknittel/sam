@@ -38,8 +38,8 @@ const formatFieldValue = (field: RawFrameField) => {
 };
 
 /**
- * The relay stores about one raw frame each second. The query reads the
- * newest one through an index (see `RemoteControlProgramRawFrame`).
+ * The relay stores the frames about each second. The query reads the newest
+ * one through an index (see `RemoteControlProgramFrameBlock`).
  */
 const REFRESH_INTERVAL_MILLISECONDS = 2_000;
 

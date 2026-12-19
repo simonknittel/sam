@@ -1,5 +1,10 @@
 import { prisma } from "@sam-monorepo/database";
-import { GRPC_CONNECTOR, RawFrameFieldKind } from "@sam-monorepo/domain";
+import {
+  GRPC_CONNECTOR,
+  packGrpcFrames,
+  RawFrameFieldKind,
+} from "@sam-monorepo/domain";
+import { zstdCompressSync } from "node:zlib";
 import { beforeEach, expect, test } from "vitest";
 import {
   createTestActor,
@@ -14,6 +19,7 @@ import {
   GRPC_FRAME_FIXTURES,
   LIVE_4_10_3_GAME_VERSION,
   NOT_DECODABLE_FRAME_BYTES,
+  ON_FOOT_FRAME,
   PILOT_FRAME,
 } from "../../../test/remoteControlProgram.js";
 import type { Actor } from "../../actor.js";
@@ -30,14 +36,18 @@ beforeEach(async () => {
   await truncateAllTables();
 });
 
-const createRawFrameRow = (
+/** A block with a frame of a different observation before the frame */
+const createFrameBlock = (
   ownerId: string,
   runtimeId: string,
   frame: string,
   millisecondsAgo: number,
   gameVersion: string | null = GRPC_FRAME_FIXTURES.game_version,
-) =>
-  prisma.remoteControlProgramRawFrame.create({
+) => {
+  const offsetMilliseconds = 400;
+  const endedAt = getTimeBeforeNow(millisecondsAgo);
+
+  return prisma.remoteControlProgramFrameBlock.create({
     data: {
       ownerId,
       runtimeId,
@@ -45,16 +55,28 @@ const createRawFrameRow = (
       gameEnvironment: "PTU",
       gameBuild: "13459838",
       gameVersion,
-      observedAt: getTimeBeforeNow(millisecondsAgo),
+      frameCount: 2,
+      startedAt: new Date(endedAt.getTime() - offsetMilliseconds),
+      endedAt,
       receivedAt: TEST_NOW,
-      bytes: Uint8Array.from(Buffer.from(frame, "base64")),
+      block: Uint8Array.from(
+        zstdCompressSync(
+          packGrpcFrames(
+            [ON_FOOT_FRAME.frame, frame].map((bytes, index) => ({
+              offsetMilliseconds: index * offsetMilliseconds,
+              bytes: Uint8Array.from(Buffer.from(bytes, "base64")),
+            })),
+          ),
+        ),
+      ),
     },
   });
+};
 
 const readAs = (actor: Actor) =>
   readOwnLatestRawFrame(createTestApplicationContext().context, actor);
 
-test("gives the newest own raw frame of all runtimes with its fields and the packed floats of the mapping", async () => {
+test("gives the newest own frame of all runtimes with its fields and the packed floats of the mapping", async () => {
   const [owner, otherOwner] = await Promise.all(
     ["owner", "other"].map((handle) =>
       createCitizenActor(handle, STATE_PERMISSIONS),
@@ -64,15 +86,15 @@ test("gives the newest own raw frame of all runtimes with its fields and the pac
 
   await expect(readAs(owner!)).resolves.toEqual({ frame: null });
 
-  await createRawFrameRow(ownerId, RUNTIME_ID, PILOT_FRAME.frame, 3_000);
-  await createRawFrameRow(
+  await createFrameBlock(ownerId, RUNTIME_ID, PILOT_FRAME.frame, 3_000);
+  await createFrameBlock(
     ownerId,
     OTHER_RUNTIME_ID,
     CHANGED_SETTINGS_FRAME.frame,
     2_000,
   );
   // The newer frame of a different owner stays private
-  await createRawFrameRow(
+  await createFrameBlock(
     otherOwner!.citizen!.id,
     RUNTIME_ID,
     PILOT_FRAME.frame,
@@ -128,7 +150,7 @@ test("gives the fields without a mapping, and the reason of a frame that does no
   const ownerId = owner.citizen!.id;
 
   // No mapping applies to LIVE 4.10.3: the packed floats stay bytes
-  await createRawFrameRow(
+  await createFrameBlock(
     ownerId,
     RUNTIME_ID,
     PILOT_FRAME.frame,
@@ -145,12 +167,7 @@ test("gives the fields without a mapping, and the reason of a frame that does no
     value: "AACAPw==",
   });
 
-  await createRawFrameRow(
-    ownerId,
-    RUNTIME_ID,
-    NOT_DECODABLE_FRAME_BYTES,
-    1_000,
-  );
+  await createFrameBlock(ownerId, RUNTIME_ID, NOT_DECODABLE_FRAME_BYTES, 1_000);
   await expect(readAs(owner)).resolves.toMatchObject({
     frame: {
       mappingVersion: GRPC_FRAME_FIXTURES.mapping_version,

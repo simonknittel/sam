@@ -1,4 +1,7 @@
-import { STATE_CAPABILITY_IDS } from "@sam-monorepo/domain";
+import {
+  STATE_CAPABILITY_IDS,
+  stateFieldPathSchema,
+} from "@sam-monorepo/domain";
 import * as z from "zod";
 import type { Actor } from "../../actor.js";
 import type { ApplicationContext } from "../../context.js";
@@ -7,7 +10,7 @@ import { withSpan } from "../../withSpan.js";
 import { loadReadAccessOfViewerToCapability } from "../access/loadReadAccess.js";
 import { requireViewerReadAccess } from "../access/requireViewerReadAccess.js";
 import { createVisibleTimeFilters } from "../access/visibleTimeFilters.js";
-import { findHistoryGameEnvironments } from "./stateHistoryQueries.js";
+import { findFieldGameEnvironments } from "./fieldHistoryQueries.js";
 
 /**
  * The launcher has approximately 5 game environments (for example LIVE,
@@ -16,30 +19,30 @@ import { findHistoryGameEnvironments } from "./stateHistoryQueries.js";
  */
 const MAXIMUM_GAME_ENVIRONMENTS = 50;
 
-export const listStateHistoryGameEnvironmentsInputSchema = z.object({
+export const listStateFieldGameEnvironmentsInputSchema = z.object({
   capability_id: z.enum(STATE_CAPABILITY_IDS),
+  field_path: stateFieldPathSchema,
   owner_citizen_id: idSchema,
 });
 
-export type ListStateHistoryGameEnvironmentsInput = z.output<
-  typeof listStateHistoryGameEnvironmentsInputSchema
+export type ListStateFieldGameEnvironmentsInput = z.output<
+  typeof listStateFieldGameEnvironmentsInputSchema
 >;
 
-export interface StateHistoryGameEnvironments {
+export interface StateFieldGameEnvironments {
   /**
-   * Sorted by the name. Null is the rows without a game environment, and
+   * Sorted by the name. Null is the history without a game environment, and
    * comes last.
    */
   readonly gameEnvironments: (string | null)[];
-  /** True when the rows have more game environments than the list contains */
+  /** True when the history has more game environments than the list contains */
   readonly hasMoreGameEnvironments: boolean;
 }
 
 /**
- * The game environments of the history of one state capability of one
- * owner, in the rows that the viewer can read now (the same rows as
- * `readStateHistory()` without a time window). A consumer uses it to show the
- * game environments that a read can select. Like `listSharingOwners()`, it
+ * The game environments of the history of one field of a state of one owner, in
+ * the times that the viewer can read now (see `readStateFieldHistory()`). A consumer uses it to show the game
+ * environments that a read can select. Like `listSharingOwners()`, it
  * describes the data and gives no values (decision 46). Empty when the
  * viewer cannot read the history of the owner.
  *
@@ -48,12 +51,12 @@ export interface StateHistoryGameEnvironments {
  * switch turned off the Remote Control Program (the message of
  * `RemoteControlProgramErrorMessage`)
  */
-export const listStateHistoryGameEnvironments = (
+export const listStateFieldGameEnvironments = (
   context: ApplicationContext,
   actor: Actor,
-  input: ListStateHistoryGameEnvironmentsInput,
-): Promise<StateHistoryGameEnvironments> =>
-  withSpan(context, "listStateHistoryGameEnvironments", async () => {
+  input: ListStateFieldGameEnvironmentsInput,
+): Promise<StateFieldGameEnvironments> =>
+  withSpan(context, "listStateFieldGameEnvironments", async () => {
     const { accessByOwnerCitizenId } = await loadReadAccessOfViewerToCapability(
       context,
       actor,
@@ -72,11 +75,16 @@ export const listStateHistoryGameEnvironments = (
     if (filters.length === 0)
       return { gameEnvironments: [], hasMoreGameEnvironments: false };
 
-    const gameEnvironments = await findHistoryGameEnvironments(context.prisma, {
-      capabilityId: input.capability_id,
-      filters,
-      limit: MAXIMUM_GAME_ENVIRONMENTS + 1,
-    });
+    const gameEnvironments = await findFieldGameEnvironments(
+      context.prisma,
+      {
+        ownerCitizenId: input.owner_citizen_id,
+        capabilityId: input.capability_id,
+        fieldPath: input.field_path,
+        times: filters.map(({ time }) => time),
+      },
+      MAXIMUM_GAME_ENVIRONMENTS + 1,
+    );
 
     return {
       gameEnvironments: gameEnvironments.slice(0, MAXIMUM_GAME_ENVIRONMENTS),

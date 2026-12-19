@@ -19,17 +19,19 @@ import type {
 import { useCurrentStates } from "@/modules/remote-control-program/consumer/useCurrentStates";
 import { SESSION_EXPIRED_TEXT } from "@/modules/remote-control-program/utils/remoteControlProgramTexts";
 import {
+  DEFAULT_FIELD_HISTORY_RANGE,
   STATE_CAPABILITY_IDS,
+  type FieldHistoryRange,
   type StateCapabilityId,
 } from "@sam-monorepo/domain";
-import { useMemo, type ComponentProps, type ReactNode } from "react";
+import { useMemo, useState, type ComponentProps, type ReactNode } from "react";
 import { formatTimeWithSeconds } from "../utils/formatTimeWithSeconds";
 import {
   getStateSectionId,
   INSPECTOR_SECTION_IDS,
 } from "../utils/inspectorSections";
 import { getValueSeverities } from "../utils/valueSeverities";
-import { StateValueTable } from "./StateValueTable";
+import { StateValueList } from "./StateValueList";
 
 const PROBLEM_TEXTS: Readonly<Record<ConsumerProblem, string>> = {
   [ConsumerProblem.RequestFailed]:
@@ -61,10 +63,12 @@ interface Props {
 
 /**
  * The current value of each state of the Game Telemetry of the citizen,
- * live: each field with its path
+ * live: each field with its path and its history
  */
 export const StateDataSection = ({ ownerCitizenId }: Props) => {
   const ownerCitizenIds = useMemo(() => [ownerCitizenId], [ownerCitizenId]);
+  /** The same range for all fields, thus a user selects it only one time */
+  const [historyRange, setHistoryRange] = useState(DEFAULT_FIELD_HISTORY_RANGE);
   const { getState, now, problem } = useCurrentStates(
     ownerCitizenIds,
     STATE_CAPABILITY_IDS,
@@ -95,9 +99,12 @@ export const StateDataSection = ({ ownerCitizenId }: Props) => {
       {views.map(({ capabilityId, view }) => (
         <StateBlock
           key={capabilityId}
+          ownerCitizenId={ownerCitizenId}
           capabilityId={capabilityId}
           view={view}
           newestView={newestView}
+          historyRange={historyRange}
+          onHistoryRangeChange={setHistoryRange}
         />
       ))}
     </Tile>
@@ -160,13 +167,19 @@ const SharedMeta = ({ view, now }: SharedMetaProps) => (
   </dl>
 );
 
-interface StateBlockProps {
-  readonly capabilityId: StateCapabilityId;
+interface StateBlockContentProps {
+  readonly ownerCitizenId: string;
   readonly view: CurrentStateView<StateCapabilityId>;
   readonly newestView: ViewWithState | null;
+  readonly historyRange: FieldHistoryRange;
+  readonly onHistoryRangeChange: (range: FieldHistoryRange) => void;
 }
 
-const StateBlock = ({ capabilityId, view, newestView }: StateBlockProps) => {
+interface StateBlockProps extends StateBlockContentProps {
+  readonly capabilityId: StateCapabilityId;
+}
+
+const StateBlock = ({ capabilityId, ...contentProps }: StateBlockProps) => {
   return (
     <section
       id={getStateSectionId(capabilityId)}
@@ -179,17 +192,18 @@ const StateBlock = ({ capabilityId, view, newestView }: StateBlockProps) => {
         </span>
       </h3>
 
-      <StateBlockContent view={view} newestView={newestView} />
+      <StateBlockContent {...contentProps} />
     </section>
   );
 };
 
-interface StateBlockContentProps {
-  readonly view: CurrentStateView<StateCapabilityId>;
-  readonly newestView: ViewWithState | null;
-}
-
-const StateBlockContent = ({ view, newestView }: StateBlockContentProps) => {
+const StateBlockContent = ({
+  ownerCitizenId,
+  view,
+  newestView,
+  historyRange,
+  onHistoryRangeChange,
+}: StateBlockContentProps) => {
   switch (view.status) {
     case CurrentStateStatus.Loading:
       return (
@@ -248,10 +262,14 @@ const StateBlockContent = ({ view, newestView }: StateBlockContentProps) => {
             </dl>
           )}
 
-          <StateValueTable
+          <StateValueList
+            ownerCitizenId={ownerCitizenId}
             capabilityId={state.capability_id}
+            gameEnvironment={state.game_environment}
             value={state.value}
             severities={isStale ? NO_SEVERITIES : getValueSeverities(state)}
+            historyRange={historyRange}
+            onHistoryRangeChange={onHistoryRangeChange}
           />
         </>
       );

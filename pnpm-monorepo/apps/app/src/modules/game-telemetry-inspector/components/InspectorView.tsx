@@ -71,7 +71,7 @@ export const InspectorView = ({ owners }: Props) => {
         {isOwn && <RawFrameSection />}
 
         {owner.actionNames.length > 0 && (
-          <div className="grid items-start gap-0.5 xl:grid-cols-[3fr_2fr]">
+          <div className="grid grid-cols-1 items-start gap-0.5 xl:grid-cols-[3fr_2fr]">
             <ActionsSection
               key={ownerCitizenId}
               ownerCitizenId={ownerCitizenId}

@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { zstdDecompressSync } from "node:zlib";
 import { describe, expect, test } from "vitest";
 import {
   getOldestLogAnalyzerEntryVersion,
@@ -7,6 +8,7 @@ import {
 } from "../logAnalyzer/logAnalyzerEntries.js";
 import { CAPABILITY_CATALOG, CapabilityId, GRPC_CONNECTOR } from "./catalog.js";
 import { connectionTokenAnswerSchema } from "./connectionTokenAnswer.js";
+import { packGrpcFrames, unpackGrpcFrames } from "./grpcFrameBlock.js";
 import { findGrpcFrameMapping, mapGrpcFrame } from "./grpcFrameMappings.js";
 import { containsIpAddress, replaceIpAddresses } from "./ipAddressMarker.js";
 import { createLogEntryHash } from "./logEntryHash.js";
@@ -146,6 +148,18 @@ const { cases: connectionTokenAnswerCases } = await readJson<{
   }[];
 }>("connection-token-answers/cases.json");
 
+const { cases: grpcFrameBlockCases } = await readJson<{
+  readonly cases: readonly {
+    readonly description: string;
+    readonly frames: readonly {
+      readonly offset_milliseconds: number;
+      readonly bytes: string;
+    }[];
+    readonly packed: string;
+    readonly block: string;
+  }[];
+}>("grpc-frame-blocks/cases.json");
+
 /**
  * The replacement of the IP rule in the syntax of JavaScript. The export has
  * only the replacement for Rust.
@@ -251,6 +265,40 @@ describe("the protocol messages", () => {
       expect(schema.safeParse(message).success).toBe(valid);
     },
   );
+});
+
+describe("the blocks of gRPC frames", () => {
+  test.each(grpcFrameBlockCases)(
+    "$description",
+    ({ frames, packed, block }) => {
+      const blockFrames = frames.map(({ offset_milliseconds, bytes }) => ({
+        offsetMilliseconds: offset_milliseconds,
+        bytes: Uint8Array.from(Buffer.from(bytes, "base64")),
+      }));
+
+      expect(Buffer.from(packGrpcFrames(blockFrames)).toString("base64")).toBe(
+        packed,
+      );
+      expect(
+        unpackGrpcFrames(
+          zstdDecompressSync(Buffer.from(block, "base64")),
+          frames.length,
+        ),
+      ).toEqual(blockFrames);
+    },
+  );
+
+  test("refuses a block that ends inside of a frame or has too many frames", () => {
+    const packed = packGrpcFrames([
+      { offsetMilliseconds: 0, bytes: Uint8Array.from([1, 2, 3]) },
+    ]);
+
+    expect(() => unpackGrpcFrames(packed.subarray(0, 5), 1)).toThrow("header");
+    expect(() => unpackGrpcFrames(packed.subarray(0, 10), 1)).toThrow(
+      "message",
+    );
+    expect(() => unpackGrpcFrames(packed, 0)).toThrow("too many");
+  });
 });
 
 describe("the answers of the connection token route", () => {

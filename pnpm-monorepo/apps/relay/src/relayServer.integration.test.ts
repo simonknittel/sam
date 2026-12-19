@@ -16,6 +16,7 @@ import {
   ConnectorId,
   createUpMessage,
   DownMessageType,
+  GRPC_CONNECTOR,
   LOG_ENTRIES_CAPABILITY,
   LogAnalyzerEntryType,
   MINIMUM_RELAY_PROTOCOL_VERSION,
@@ -35,14 +36,14 @@ import { SignJWT } from "jose";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import {
   CHANGED_SETTINGS_FRAME,
-  countStateHistoryRows,
+  createGrpcFrameBlockContent,
   createGrpcFramesContent,
   createJoinPuLine,
   createShareGrantRow,
   EVERYONE_GRANTEE,
+  findStoredGrpcFrames,
   GRPC_ACTIONS_ANNOUNCEMENT,
   GRPC_ANNOUNCEMENT,
-  GRPC_FRAME_FIXTURES,
   LOG_FILE_ANNOUNCEMENT,
   PILOT_FRAME,
 } from "../../../packages/application/test/remoteControlProgram.js";
@@ -52,7 +53,7 @@ import {
   createWatchLease,
   findCurrentStateRows,
   findLogEntryRows,
-  findRawFrameRows,
+  findNumberFieldValues,
   findRuntimePresence,
   findUploadCountEvents,
   truncateAllTables,
@@ -143,15 +144,20 @@ const announce = async (
   expect(acknowledgement.result).toBe(AcknowledgementResult.Accepted);
 };
 
-/** A `grpc_frames` message with one frame of the shared test data */
-const createGrpcFramesMessage = (
+/** A `grpc_frame_block` message with one frame of the shared test data */
+const createGrpcFrameBlockMessage = (
   frame = PILOT_FRAME.frame,
-  observedAt = new Date(),
-) =>
-  createUpMessage(
-    UpMessageType.GrpcFrames,
-    createGrpcFramesContent([{ bytes: frame, observedAt }]),
+  firstSequence = 0,
+) => {
+  const now = new Date();
+  return createUpMessage(
+    UpMessageType.GrpcFrameBlock,
+    createGrpcFrameBlockContent([{ bytes: frame, observedAt: now }], {
+      sentAt: now,
+      firstSequence,
+    }),
   );
+};
 
 /** Opens a connection of a desktop companion, and waits for the `welcome` */
 const connectDesktopCompanion = async (
@@ -762,13 +768,13 @@ test("limits the key requests of a connection", async () => {
   ).resolves.toMatchObject({ content: { keys: [], next_page_cursor: null } });
 });
 
-test("a desktop companion uploads frames: the relay stores the states, the history rows and the raw frame, delivers the states to a viewer with a grant, and limits the rate of the batches", async () => {
+test("a desktop companion uploads frames: the relay stores the states, the history and the frames, delivers the states to a viewer with a grant, and limits the rate of the uploads", async () => {
   const testRelay = await start();
   const { stateDeliveries, connect, context } = testRelay;
   const owner = await createOwner();
   const client = await connectDesktopCompanion(testRelay, owner);
   await announce(client, GRPC_ANNOUNCEMENT);
-  await expect(client.request(createGrpcFramesMessage())).resolves.toEqual({
+  await expect(client.request(createGrpcFrameBlockMessage())).resolves.toEqual({
     message_id: expect.any(String),
     result: AcknowledgementResult.Accepted,
   });
@@ -794,21 +800,13 @@ test("a desktop companion uploads frames: the relay stores the states, the histo
       value: PILOT_FRAME.expected.wallet_balance,
     },
   ]);
-  const historyRowCounts = {
-    playerStatus: 1,
-    walletBalance: 1,
-    location: 1,
-    gameSession: 1,
-  };
-  await expect(countStateHistoryRows(owner.citizenId)).resolves.toEqual(
-    historyRowCounts,
-  );
-  await expect(findRawFrameRows(owner.citizenId)).resolves.toEqual([
-    {
-      runtimeId: RUNTIME_ID,
-      gameVersion: GRPC_FRAME_FIXTURES.game_version,
-      bytes: Uint8Array.from(Buffer.from(PILOT_FRAME.frame, "base64")),
-    },
+  const healthPath = "vitals.health.current";
+  const { health } = PILOT_FRAME.expected.player_status!.vitals!;
+  await expect(
+    findNumberFieldValues(owner.citizenId, healthPath),
+  ).resolves.toEqual([health.current]);
+  await expect(findStoredGrpcFrames()).resolves.toMatchObject([
+    { runtimeId: RUNTIME_ID, bytes: PILOT_FRAME.frame },
   ]);
   expect(stateDeliveries).toEqual([
     {
@@ -865,10 +863,9 @@ test("a desktop companion uploads frames: the relay stores the states, the histo
     },
   ]);
 
-  // The burst of the rate with one batch and its resends, then one message above the rate
-  const observedAt = new Date();
+  // The burst of the rate with one block and its resends, then one message above the rate
   const messages = Array.from({ length: RELAY_LIMITS.uploadBurstBatches }, () =>
-    createGrpcFramesMessage(CHANGED_SETTINGS_FRAME.frame, observedAt),
+    createGrpcFrameBlockMessage(CHANGED_SETTINGS_FRAME.frame, 1),
   );
   for (const message of messages) client.send(message);
   const acknowledgements = await Promise.all(
@@ -896,33 +893,63 @@ test("a desktop companion uploads frames: the relay stores the states, the histo
       expect.objectContaining({ value }),
     ),
   });
-  await expect(countStateHistoryRows(owner.citizenId)).resolves.toEqual(
-    historyRowCounts,
-  );
-  await expect(findRawFrameRows(owner.citizenId)).resolves.toHaveLength(2);
+  await expect(findStoredGrpcFrames()).resolves.toHaveLength(2);
 
   // A browser runtime has no gRPC connector
   const { client: browserClient } = await connect(owner, OTHER_RUNTIME_ID);
   await announce(browserClient, GRPC_ANNOUNCEMENT);
   await expect(
-    browserClient.request(createGrpcFramesMessage()),
+    browserClient.request(createGrpcFrameBlockMessage()),
   ).resolves.toMatchObject({
     result: AcknowledgementResult.Refused,
     error_code: AcknowledgementErrorCode.MessageNotValid,
   });
 
-  // The close forgets the upload times of the runtime
-  const uploadKey = {
-    ownerId: owner.citizenId,
-    connectorId: ConnectorId.Grpc,
-    capabilityId: CapabilityId.PlayerStatus as const,
-    runtimeId: RUNTIME_ID,
-  };
-  const memory = context.stateUploadMemory!;
-  expect(memory.get(uploadKey)).toBeDefined();
+  // The stream continues after a reconnect, also with a resend
+  await client.close();
+  const nextClient = await connectDesktopCompanion(testRelay, owner);
+  await announce(nextClient, GRPC_ANNOUNCEMENT);
+  // The rate of the runtime also applies to its next connection
+  await vi.waitFor(
+    () =>
+      expect(
+        nextClient.request(
+          createGrpcFrameBlockMessage(CHANGED_SETTINGS_FRAME.frame, 1),
+        ),
+      ).resolves.toMatchObject({ result: AcknowledgementResult.Accepted }),
+    {
+      timeout: 5 * GRPC_CONNECTOR.minimumUploadIntervalMilliseconds,
+      interval: 250,
+    },
+  );
+  await expect(findStoredGrpcFrames()).resolves.toHaveLength(2);
+});
+
+test("a desktop companion of protocol 6 uploads frames, and the relay forgets its upload state at the close", async () => {
+  const testRelay = await start();
+  const owner = await createOwner();
+  const client = await connectDesktopCompanion(testRelay, owner, RUNTIME_ID, 6);
+  await announce(client, GRPC_ANNOUNCEMENT);
+  const message = createUpMessage(
+    UpMessageType.GrpcFrames,
+    createGrpcFramesContent([
+      { bytes: PILOT_FRAME.frame, observedAt: new Date() },
+    ]),
+  );
+
+  await expect(client.request(message)).resolves.toMatchObject({
+    result: AcknowledgementResult.Accepted,
+  });
+  await expect(findStoredGrpcFrames()).resolves.toMatchObject([
+    { runtimeId: RUNTIME_ID, bytes: PILOT_FRAME.frame },
+  ]);
+
+  const memory = testRelay.context.stateUploadMemory!;
+  const runtime = { ownerId: owner.citizenId, runtimeId: RUNTIME_ID };
+  expect(memory.get(runtime)).toBeDefined();
   await client.close();
   await vi.waitFor(() => {
-    expect(memory.get(uploadKey)).toBeUndefined();
+    expect(memory.get(runtime)).toBeUndefined();
   });
 });
 

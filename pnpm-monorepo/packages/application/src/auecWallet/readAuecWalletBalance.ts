@@ -1,6 +1,7 @@
 import {
   CapabilityId,
   computeWalletSums,
+  dropRepeatedPeriodStarts,
   gameEnvironmentSchema,
   reduceWalletBalancePoints,
   type WalletBalancePoint,
@@ -11,23 +12,21 @@ import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
 import { idSchema } from "../pagination.js";
 import {
-  feedEntryPositionSchema,
-  readStateHistory,
+  readStateFieldHistory,
+  StateFieldHistorySelection,
 } from "../remoteControlProgram/index.js";
 import { withSpan } from "../withSpan.js";
 
 /**
- * The pages of changes that one read gives for each range, with
- * `MAXIMUM_STATE_HISTORY_ROWS_PER_READ` rows each. A session of 4 hours gives
- * approximately 20 to 50 changes, thus a year with a session each day gives
- * approximately 7 to 18 pages. A page over a long range takes up to
- * approximately 300 ms, thus the limit also bounds the time of a read.
+ * The changes of the balance that one read gives for each range. A session of
+ * 4 hours gives approximately 20 to 50 changes, thus a year with a session
+ * each day gives approximately 7,000 to 18,000 changes.
  */
-const MAXIMUM_WALLET_BALANCE_PAGES_PER_RANGE = 50;
+const MAXIMUM_WALLET_BALANCE_CHANGES_PER_RANGE = 50_000;
 
 export const readAuecWalletBalanceInputSchema = z.object({
   owner_citizen_id: idSchema,
-  /** Null: the rows without a game environment */
+  /** Null: the history without a game environment */
   game_environment: gameEnvironmentSchema.nullable(),
   /** The time of the observation. Without it: no limit. */
   start: z.date().optional(),
@@ -45,20 +44,19 @@ export interface AuecWalletBalance {
   /**
    * The balance at each change in the range, oldest first, reduced for the
    * graph (`reduceWalletBalancePoints()`). A number: the relay accepts only
-   * the safe integers of a number as a balance (`walletBalanceValueSchema`),
-   * thus the conversion of the stored `BigInt` is exact.
+   * the safe integers of a number as a balance (`walletBalanceValueSchema`).
    */
   readonly points: WalletBalancePoint[];
-  /** The sums of the changes in the range. Null without a row in the range. */
+  /** The sums of the changes in the range. Null without a balance in the range. */
   readonly sums: WalletSums | null;
   /**
    * The sums of the changes in the comparison range. Null without a
-   * comparison range or without a row in it.
+   * comparison range or without a balance in it.
    */
   readonly comparisonSums: WalletSums | null;
   /**
-   * True when the range has more pages than
-   * `MAXIMUM_WALLET_BALANCE_PAGES_PER_RANGE`. Then the points and the sums
+   * True when the range has more changes than
+   * `MAXIMUM_WALLET_BALANCE_CHANGES_PER_RANGE`. Then the points and the sums
    * contain only the older part of the range.
    */
   readonly isIncomplete: boolean;
@@ -71,102 +69,87 @@ interface BalanceRange {
   readonly end: Date;
 }
 
-interface BalanceRow {
-  readonly observedAt: Date;
-  readonly balance: bigint;
-}
+/** The path of the field of `wallet_balance` */
+export const WALLET_BALANCE_FIELD_PATH = "balance";
 
-/**
- * The changes of the balance in the range, oldest first, one page after the
- * other, up to the maximum of pages
- */
+/** The changes of the balance in the range, oldest first, up to the maximum */
 const readBalanceChanges = async (
   context: ApplicationContext,
   actor: Actor,
   input: ReadAuecWalletBalanceInput,
-  { start, end }: BalanceRange,
-  maximumPages: number,
+  range: BalanceRange,
+  maximumRows: number,
 ) => {
-  const rows: BalanceRow[] = [];
-  let pageCursor: string | null = null;
-  for (let pageCount = 0; pageCount < maximumPages; pageCount++) {
-    const page = await readStateHistory(context, actor, {
+  const { rows, isIncomplete } = await readStateFieldHistory(
+    context,
+    actor,
+    {
+      owner_citizen_id: input.owner_citizen_id,
       capability_id: CapabilityId.WalletBalance,
-      owner_citizen_ids: [input.owner_citizen_id],
+      field_path: WALLET_BALANCE_FIELD_PATH,
       game_environment: input.game_environment,
-      changes_only: true,
-      start,
-      end,
-      page_cursor:
-        pageCursor === null
-          ? undefined
-          : feedEntryPositionSchema.parse(pageCursor),
-    });
-    if (page.capabilityId !== CapabilityId.WalletBalance)
-      throw new Error(`Unexpected state capability: ${page.capabilityId}`);
+    },
+    range,
+    { kind: StateFieldHistorySelection.Oldest, maximumRows },
+  );
+  // The balance is unknown, for example in the main menu
+  const balances = rows.flatMap(({ observedAt, value, isPeriodStart }) =>
+    typeof value === "number" ? [{ observedAt, value, isPeriodStart }] : [],
+  );
 
-    rows.push(...page.rows);
-    if (page.nextPageCursor === null) return { rows, isComplete: true };
-    pageCursor = page.nextPageCursor;
-  }
-
-  return { rows, isComplete: false };
+  return { changes: dropRepeatedPeriodStarts(balances), isIncomplete };
 };
+
+const computeSums = (changes: readonly { readonly value: number }[]) =>
+  computeWalletSums(changes.map(({ value }) => ({ balance: BigInt(value) })));
 
 /**
  * The wallet balance of one owner in one game environment: the points of the
  * graph and the sums of the range, and the sums of the comparison range. The
- * read gives only the rows that change the balance (`changes_only` of
- * `readStateHistory()`), and only the rows that the grants give to the
- * viewer. Each range counts only the changes between its own rows: the first
- * row of a range is its baseline (`computeWalletSums()`).
+ * read gives only the balances that the grants give to the viewer. Each range
+ * counts only its own changes: the first balance of a range is its baseline
+ * (`computeWalletSums()`).
  *
- * @param maximumPagesPerRange The tests lower it
- * @throws ForbiddenError the errors of `readStateHistory()`
+ * @param maximumChangesPerRange The tests lower it
+ * @throws ForbiddenError the errors of `readStateFieldHistory()`
  */
 export const readAuecWalletBalance = (
   context: ApplicationContext,
   actor: Actor,
   input: ReadAuecWalletBalanceInput,
-  maximumPagesPerRange = MAXIMUM_WALLET_BALANCE_PAGES_PER_RANGE,
+  maximumChangesPerRange = MAXIMUM_WALLET_BALANCE_CHANGES_PER_RANGE,
 ): Promise<AuecWalletBalance> =>
   withSpan(context, "readAuecWalletBalance", async (span) => {
     const [range, comparison] = await Promise.all([
-      readBalanceChanges(context, actor, input, input, maximumPagesPerRange),
+      readBalanceChanges(context, actor, input, input, maximumChangesPerRange),
       input.comparison
         ? readBalanceChanges(
             context,
             actor,
             input,
             input.comparison,
-            maximumPagesPerRange,
+            maximumChangesPerRange,
           )
         : null,
     ]);
-    const isIncomplete = !range.isComplete;
-    const isComparisonIncomplete =
-      comparison !== null && !comparison.isComplete;
-    span.setAttribute("auec_wallet.row_count", range.rows.length);
-    span.setAttribute(
-      "auec_wallet.comparison_row_count",
-      comparison?.rows.length ?? 0,
-    );
-    span.setAttribute("auec_wallet.is_incomplete", isIncomplete);
-    span.setAttribute(
-      "auec_wallet.is_comparison_incomplete",
-      isComparisonIncomplete,
-    );
+    const isComparisonIncomplete = comparison?.isIncomplete ?? false;
+    span.setAttributes({
+      "auec_wallet.change_count": range.changes.length,
+      "auec_wallet.comparison_change_count": comparison?.changes.length ?? 0,
+      "auec_wallet.is_incomplete": range.isIncomplete,
+      "auec_wallet.is_comparison_incomplete": isComparisonIncomplete,
+    });
 
     return {
       points: reduceWalletBalancePoints(
-        range.rows.map(({ observedAt, balance }) => ({
+        range.changes.map(({ observedAt, value }) => ({
           time: observedAt,
-          balance: Number(balance),
+          balance: value,
         })),
       ),
-      sums: computeWalletSums(range.rows),
-      comparisonSums: comparison && computeWalletSums(comparison.rows),
-      isIncomplete,
+      sums: computeSums(range.changes),
+      comparisonSums: comparison && computeSums(comparison.changes),
+      isIncomplete: range.isIncomplete,
       isComparisonIncomplete,
     };
   });

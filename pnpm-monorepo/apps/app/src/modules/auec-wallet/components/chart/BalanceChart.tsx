@@ -1,5 +1,7 @@
 "use client";
 
+import { CHART_COLORS } from "@/modules/common/components/chart/chartColors";
+import { getTimeTicks } from "@/modules/common/utils/timeTicks";
 import type { AuecWalletTimeRange } from "@sam-monorepo/domain";
 import clsx from "clsx";
 import { useState } from "react";
@@ -13,14 +15,12 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { getTimeTicks } from "../../utils/timeTicks";
 import {
   getPatchLineLabel,
   type BalanceChartPatch,
 } from "./balanceChartPatches";
 import type { BalanceChartPoint } from "./balanceChartPoints";
 import { BalanceChartTooltip } from "./BalanceChartTooltip";
-import { CHART_COLORS } from "./chartColors";
 import { DragZoom } from "./DragZoom";
 import { PatchLabel } from "./PatchLabel";
 
@@ -131,14 +131,14 @@ export const BalanceChart = ({
           <Line
             dataKey="balance"
             type="stepAfter"
-            stroke={CHART_COLORS.balanceLine}
+            stroke={CHART_COLORS.line}
             strokeWidth={2}
             strokeLinejoin="round"
             strokeLinecap="round"
             dot={false}
             activeDot={{
               r: 4,
-              fill: CHART_COLORS.balanceLine,
+              fill: CHART_COLORS.line,
               stroke: CHART_COLORS.surface,
               strokeWidth: 2,
             }}

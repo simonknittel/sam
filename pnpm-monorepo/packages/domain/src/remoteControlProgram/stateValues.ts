@@ -54,9 +54,20 @@ export type StatValue = z.infer<typeof statSchema>;
  */
 const gameEnumSchema = z.int32().min(0).max(1_000);
 
-const gameTextSchema = z.string().min(1).max(MAXIMUM_GAME_TEXT_LENGTH);
+/** PostgreSQL refuses a text with this character */
+const hasNoNullCharacter = (text: string) => !text.includes("\0");
 
-const gameSentenceSchema = z.string().min(1).max(MAXIMUM_GAME_SENTENCE_LENGTH);
+const gameTextSchema = z
+  .string()
+  .min(1)
+  .max(MAXIMUM_GAME_TEXT_LENGTH)
+  .refine(hasNoNullCharacter);
+
+const gameSentenceSchema = z
+  .string()
+  .min(1)
+  .max(MAXIMUM_GAME_SENTENCE_LENGTH)
+  .refine(hasNoNullCharacter);
 
 /** A ratio from 0 to 1, for example of the hydrogen fuel */
 const ratioSchema = z.number().min(0).max(1);

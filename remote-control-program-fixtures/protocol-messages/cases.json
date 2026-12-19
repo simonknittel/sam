@@ -973,6 +973,221 @@
           ]
         }
       }
+    },
+    {
+      "description": "grpc_frame_block with three frames and the game context",
+      "direction": "up",
+      "valid": true,
+      "message": {
+        "type": "grpc_frame_block",
+        "id": "5e3f9a72-4c8b-4dae-9f20-6b7c8d9e0f01",
+        "protocol_version": 7,
+        "content": {
+          "connector_id": "grpc",
+          "connector_version": 3,
+          "game_environment": "LIVE",
+          "game_build": "13459838",
+          "game_version": "5.0.202.10025",
+          "stream_id": "0b9c2f4e-6d1a-4c3b-9e8f-7a6b5c4d3e21",
+          "first_sequence": 120,
+          "frame_count": 3,
+          "started_at": "2026-12-19T10:15:30.250Z",
+          "observed_until": "2026-12-19T10:15:31.100Z",
+          "sent_at": "2026-12-19T10:15:31.180Z",
+          "frames": "KLUv/QBYlR8AJrjMS7BWsQ584df7g0o4d9Dh4jwmwtMXYmEjDqrgsecZ8yYoOC49ibGCWRVTAV4cclllD/E0SQxdAFcOotUI5+s9HPZ94VzMckXJVLtlCrEAswC/ABpY838Xsub/L4CqY/SoTxrUHqiD1v57WEVFL3gk/P9NTZN/GgAp1ox/EwAUa/5/Yc3/prPEgx9fKa7Q2oQeoWuaAwZVe5zOpzOa/BRK1KD2uvD3TUgCtddtPaeags7RNVqGI7mYbtSnDtRegRkNcl5n6lHmbtzlIdnMNfJYS1tHucccBqsnkWVdqxqGsZbIlXGeEX5fmIaOrlUNN6ci5FiIp9FRDikz2KLD2/uf5P7/B6+9C+ya7UUK47avNdurtF32WLO9dijEu2xb4/aF15rt5bITbJhJiikNuY0m2eHXpcDK4haGAcmtTW/5ygrx7mqtpqhBkqdv8LDmFiY36Yd/mvD/2ykc838bReT/2+IOUyP/ptTI/7f3hM2VMFlAzutSDEDtdalzda5szHvLaVyNudzusDcWdiagdsosS7JkVyv7M3Pf3uLE3C6779um7FoBxYHZKpSu4bYuguI8LgjGmv8DPidfycxYqYKRLQSVTwN+qtpTtlJxGZgZK30cKNhEofY+zJSG3EbtaSrzfMQ8jY6W7LiBuooLL8D+10H/f5YkycJKLg+xQ51mQC3RsFHDxDznpDzmf0lb/JvQnP9vQFqycRszFIFy+ma0jxv4SuGVTHQADg5VDZBNA4NuiJLzgspYrUyp6/+Dpfo71PpwG7a1bpHkxTr6hB79fyWxy7xCi46Mz2JOBP/MenYo40Ju+8ZmPS47AUvodpCJ+A5bswVGQmZcUDKrJHTRC1XNEZIkMKir6MULmuLflG6IPW4mgumd8KClpAueWIExz1+2UNxeRYP7OnaZqwTCkiRZtmZ7sTS4r13m6mmrOs8VpEH9/9+FLKoAmRg9QXhEiLhyJUQP1dQ6b/8teN0KNchtD5rkYjgiIWdEPI2OnNyggByKKSQQ/w/koskZ7Pa2j3AfYRzTPoCyzVqaENwaf2YujeYCrSexx9q4z+DWaIs5kftym5G/NKG2doMghDloGwRFqGE0ZohhSBERiURGxMRtsAKpEaHSARJgQJoUxQSMGibcKBM3QcVMMBkL29gC9iIbrfKxws0dad/1dIHbXnwaKPe4URXykgk2IeJSbalRIK2bVtOP4iiTnBBGh4edEdif4xyWdbBhIBv9sxydxMFo6PJi8V0ZYrO+/Y/gr1DTH3mOkUgnPjJHBwgTxtgx9X0tfh8FnE/v2F+L9+HJPbTLw3Q+XNjUyGtoyjHiqAWuptEbMDFLmJxBHB0E/gE="
+        }
+      }
+    },
+    {
+      "description": "grpc_frame_block without frames: the game sends only the same frame",
+      "direction": "up",
+      "valid": true,
+      "message": {
+        "type": "grpc_frame_block",
+        "id": "5e3f9a72-4c8b-4dae-9f20-6b7c8d9e0f02",
+        "protocol_version": 7,
+        "content": {
+          "connector_id": "grpc",
+          "connector_version": 3,
+          "game_environment": "LIVE",
+          "game_build": "13459838",
+          "game_version": "5.0.202.10025",
+          "stream_id": "0b9c2f4e-6d1a-4c3b-9e8f-7a6b5c4d3e21",
+          "first_sequence": 123,
+          "frame_count": 0,
+          "started_at": "2026-12-19T10:15:31.150Z",
+          "observed_until": "2026-12-19T10:15:41.100Z",
+          "sent_at": "2026-12-19T10:15:41.180Z",
+          "frames": ""
+        }
+      }
+    },
+    {
+      "description": "grpc_frame_block without a game environment, a game build and a game version",
+      "direction": "up",
+      "valid": true,
+      "message": {
+        "type": "grpc_frame_block",
+        "id": "5e3f9a72-4c8b-4dae-9f20-6b7c8d9e0f03",
+        "protocol_version": 7,
+        "content": {
+          "connector_id": "grpc",
+          "connector_version": 3,
+          "game_environment": null,
+          "game_build": null,
+          "game_version": null,
+          "stream_id": "0b9c2f4e-6d1a-4c3b-9e8f-7a6b5c4d3e21",
+          "first_sequence": 120,
+          "frame_count": 3,
+          "started_at": "2026-12-19T10:15:30.250Z",
+          "observed_until": "2026-12-19T10:15:31.100Z",
+          "sent_at": "2026-12-19T10:15:31.180Z",
+          "frames": "KLUv/QBYlR8AJrjMS7BWsQ584df7g0o4d9Dh4jwmwtMXYmEjDqrgsecZ8yYoOC49ibGCWRVTAV4cclllD/E0SQxdAFcOotUI5+s9HPZ94VzMckXJVLtlCrEAswC/ABpY838Xsub/L4CqY/SoTxrUHqiD1v57WEVFL3gk/P9NTZN/GgAp1ox/EwAUa/5/Yc3/prPEgx9fKa7Q2oQeoWuaAwZVe5zOpzOa/BRK1KD2uvD3TUgCtddtPaeags7RNVqGI7mYbtSnDtRegRkNcl5n6lHmbtzlIdnMNfJYS1tHucccBqsnkWVdqxqGsZbIlXGeEX5fmIaOrlUNN6ci5FiIp9FRDikz2KLD2/uf5P7/B6+9C+ya7UUK47avNdurtF32WLO9dijEu2xb4/aF15rt5bITbJhJiikNuY0m2eHXpcDK4haGAcmtTW/5ygrx7mqtpqhBkqdv8LDmFiY36Yd/mvD/2ykc838bReT/2+IOUyP/ptTI/7f3hM2VMFlAzutSDEDtdalzda5szHvLaVyNudzusDcWdiagdsosS7JkVyv7M3Pf3uLE3C6779um7FoBxYHZKpSu4bYuguI8LgjGmv8DPidfycxYqYKRLQSVTwN+qtpTtlJxGZgZK30cKNhEofY+zJSG3EbtaSrzfMQ8jY6W7LiBuooLL8D+10H/f5YkycJKLg+xQ51mQC3RsFHDxDznpDzmf0lb/JvQnP9vQFqycRszFIFy+ma0jxv4SuGVTHQADg5VDZBNA4NuiJLzgspYrUyp6/+Dpfo71PpwG7a1bpHkxTr6hB79fyWxy7xCi46Mz2JOBP/MenYo40Ju+8ZmPS47AUvodpCJ+A5bswVGQmZcUDKrJHTRC1XNEZIkMKir6MULmuLflG6IPW4mgumd8KClpAueWIExz1+2UNxeRYP7OnaZqwTCkiRZtmZ7sTS4r13m6mmrOs8VpEH9/9+FLKoAmRg9QXhEiLhyJUQP1dQ6b/8teN0KNchtD5rkYjgiIWdEPI2OnNyggByKKSQQ/w/koskZ7Pa2j3AfYRzTPoCyzVqaENwaf2YujeYCrSexx9q4z+DWaIs5kftym5G/NKG2doMghDloGwRFqGE0ZohhSBERiURGxMRtsAKpEaHSARJgQJoUxQSMGibcKBM3QcVMMBkL29gC9iIbrfKxws0dad/1dIHbXnwaKPe4URXykgk2IeJSbalRIK2bVtOP4iiTnBBGh4edEdif4xyWdbBhIBv9sxydxMFo6PJi8V0ZYrO+/Y/gr1DTH3mOkUgnPjJHBwgTxtgx9X0tfh8FnE/v2F+L9+HJPbTLw3Q+XNjUyGtoyjHiqAWuptEbMDFLmJxBHB0E/gE="
+        }
+      }
+    },
+    {
+      "description": "grpc_frame_block with frames and without bytes",
+      "direction": "up",
+      "valid": false,
+      "message": {
+        "type": "grpc_frame_block",
+        "id": "5e3f9a72-4c8b-4dae-9f20-6b7c8d9e0f04",
+        "protocol_version": 7,
+        "content": {
+          "connector_id": "grpc",
+          "connector_version": 3,
+          "game_environment": "LIVE",
+          "game_build": "13459838",
+          "game_version": "5.0.202.10025",
+          "stream_id": "0b9c2f4e-6d1a-4c3b-9e8f-7a6b5c4d3e21",
+          "first_sequence": 120,
+          "frame_count": 3,
+          "started_at": "2026-12-19T10:15:30.250Z",
+          "observed_until": "2026-12-19T10:15:31.100Z",
+          "sent_at": "2026-12-19T10:15:31.180Z",
+          "frames": ""
+        }
+      }
+    },
+    {
+      "description": "grpc_frame_block without frames and with bytes",
+      "direction": "up",
+      "valid": false,
+      "message": {
+        "type": "grpc_frame_block",
+        "id": "5e3f9a72-4c8b-4dae-9f20-6b7c8d9e0f05",
+        "protocol_version": 7,
+        "content": {
+          "connector_id": "grpc",
+          "connector_version": 3,
+          "game_environment": "LIVE",
+          "game_build": "13459838",
+          "game_version": "5.0.202.10025",
+          "stream_id": "0b9c2f4e-6d1a-4c3b-9e8f-7a6b5c4d3e21",
+          "first_sequence": 120,
+          "frame_count": 0,
+          "started_at": "2026-12-19T10:15:30.250Z",
+          "observed_until": "2026-12-19T10:15:31.100Z",
+          "sent_at": "2026-12-19T10:15:31.180Z",
+          "frames": "KLUv/QBYlR8AJrjMS7BWsQ584df7g0o4d9Dh4jwmwtMXYmEjDqrgsecZ8yYoOC49ibGCWRVTAV4cclllD/E0SQxdAFcOotUI5+s9HPZ94VzMckXJVLtlCrEAswC/ABpY838Xsub/L4CqY/SoTxrUHqiD1v57WEVFL3gk/P9NTZN/GgAp1ox/EwAUa/5/Yc3/prPEgx9fKa7Q2oQeoWuaAwZVe5zOpzOa/BRK1KD2uvD3TUgCtddtPaeags7RNVqGI7mYbtSnDtRegRkNcl5n6lHmbtzlIdnMNfJYS1tHucccBqsnkWVdqxqGsZbIlXGeEX5fmIaOrlUNN6ci5FiIp9FRDikz2KLD2/uf5P7/B6+9C+ya7UUK47avNdurtF32WLO9dijEu2xb4/aF15rt5bITbJhJiikNuY0m2eHXpcDK4haGAcmtTW/5ygrx7mqtpqhBkqdv8LDmFiY36Yd/mvD/2ykc838bReT/2+IOUyP/ptTI/7f3hM2VMFlAzutSDEDtdalzda5szHvLaVyNudzusDcWdiagdsosS7JkVyv7M3Pf3uLE3C6779um7FoBxYHZKpSu4bYuguI8LgjGmv8DPidfycxYqYKRLQSVTwN+qtpTtlJxGZgZK30cKNhEofY+zJSG3EbtaSrzfMQ8jY6W7LiBuooLL8D+10H/f5YkycJKLg+xQ51mQC3RsFHDxDznpDzmf0lb/JvQnP9vQFqycRszFIFy+ma0jxv4SuGVTHQADg5VDZBNA4NuiJLzgspYrUyp6/+Dpfo71PpwG7a1bpHkxTr6hB79fyWxy7xCi46Mz2JOBP/MenYo40Ju+8ZmPS47AUvodpCJ+A5bswVGQmZcUDKrJHTRC1XNEZIkMKir6MULmuLflG6IPW4mgumd8KClpAueWIExz1+2UNxeRYP7OnaZqwTCkiRZtmZ7sTS4r13m6mmrOs8VpEH9/9+FLKoAmRg9QXhEiLhyJUQP1dQ6b/8teN0KNchtD5rkYjgiIWdEPI2OnNyggByKKSQQ/w/koskZ7Pa2j3AfYRzTPoCyzVqaENwaf2YujeYCrSexx9q4z+DWaIs5kftym5G/NKG2doMghDloGwRFqGE0ZohhSBERiURGxMRtsAKpEaHSARJgQJoUxQSMGibcKBM3QcVMMBkL29gC9iIbrfKxws0dad/1dIHbXnwaKPe4URXykgk2IeJSbalRIK2bVtOP4iiTnBBGh4edEdif4xyWdbBhIBv9sxydxMFo6PJi8V0ZYrO+/Y/gr1DTH3mOkUgnPjJHBwgTxtgx9X0tfh8FnE/v2F+L9+HJPbTLw3Q+XNjUyGtoyjHiqAWuptEbMDFLmJxBHB0E/gE="
+        }
+      }
+    },
+    {
+      "description": "grpc_frame_block with a negative sequence",
+      "direction": "up",
+      "valid": false,
+      "message": {
+        "type": "grpc_frame_block",
+        "id": "5e3f9a72-4c8b-4dae-9f20-6b7c8d9e0f06",
+        "protocol_version": 7,
+        "content": {
+          "connector_id": "grpc",
+          "connector_version": 3,
+          "game_environment": "LIVE",
+          "game_build": "13459838",
+          "game_version": "5.0.202.10025",
+          "stream_id": "0b9c2f4e-6d1a-4c3b-9e8f-7a6b5c4d3e21",
+          "first_sequence": -1,
+          "frame_count": 3,
+          "started_at": "2026-12-19T10:15:30.250Z",
+          "observed_until": "2026-12-19T10:15:31.100Z",
+          "sent_at": "2026-12-19T10:15:31.180Z",
+          "frames": "KLUv/QBYlR8AJrjMS7BWsQ584df7g0o4d9Dh4jwmwtMXYmEjDqrgsecZ8yYoOC49ibGCWRVTAV4cclllD/E0SQxdAFcOotUI5+s9HPZ94VzMckXJVLtlCrEAswC/ABpY838Xsub/L4CqY/SoTxrUHqiD1v57WEVFL3gk/P9NTZN/GgAp1ox/EwAUa/5/Yc3/prPEgx9fKa7Q2oQeoWuaAwZVe5zOpzOa/BRK1KD2uvD3TUgCtddtPaeags7RNVqGI7mYbtSnDtRegRkNcl5n6lHmbtzlIdnMNfJYS1tHucccBqsnkWVdqxqGsZbIlXGeEX5fmIaOrlUNN6ci5FiIp9FRDikz2KLD2/uf5P7/B6+9C+ya7UUK47avNdurtF32WLO9dijEu2xb4/aF15rt5bITbJhJiikNuY0m2eHXpcDK4haGAcmtTW/5ygrx7mqtpqhBkqdv8LDmFiY36Yd/mvD/2ykc838bReT/2+IOUyP/ptTI/7f3hM2VMFlAzutSDEDtdalzda5szHvLaVyNudzusDcWdiagdsosS7JkVyv7M3Pf3uLE3C6779um7FoBxYHZKpSu4bYuguI8LgjGmv8DPidfycxYqYKRLQSVTwN+qtpTtlJxGZgZK30cKNhEofY+zJSG3EbtaSrzfMQ8jY6W7LiBuooLL8D+10H/f5YkycJKLg+xQ51mQC3RsFHDxDznpDzmf0lb/JvQnP9vQFqycRszFIFy+ma0jxv4SuGVTHQADg5VDZBNA4NuiJLzgspYrUyp6/+Dpfo71PpwG7a1bpHkxTr6hB79fyWxy7xCi46Mz2JOBP/MenYo40Ju+8ZmPS47AUvodpCJ+A5bswVGQmZcUDKrJHTRC1XNEZIkMKir6MULmuLflG6IPW4mgumd8KClpAueWIExz1+2UNxeRYP7OnaZqwTCkiRZtmZ7sTS4r13m6mmrOs8VpEH9/9+FLKoAmRg9QXhEiLhyJUQP1dQ6b/8teN0KNchtD5rkYjgiIWdEPI2OnNyggByKKSQQ/w/koskZ7Pa2j3AfYRzTPoCyzVqaENwaf2YujeYCrSexx9q4z+DWaIs5kftym5G/NKG2doMghDloGwRFqGE0ZohhSBERiURGxMRtsAKpEaHSARJgQJoUxQSMGibcKBM3QcVMMBkL29gC9iIbrfKxws0dad/1dIHbXnwaKPe4URXykgk2IeJSbalRIK2bVtOP4iiTnBBGh4edEdif4xyWdbBhIBv9sxydxMFo6PJi8V0ZYrO+/Y/gr1DTH3mOkUgnPjJHBwgTxtgx9X0tfh8FnE/v2F+L9+HJPbTLw3Q+XNjUyGtoyjHiqAWuptEbMDFLmJxBHB0E/gE="
+        }
+      }
+    },
+    {
+      "description": "grpc_frame_block with more frames than the limit",
+      "direction": "up",
+      "valid": false,
+      "message": {
+        "type": "grpc_frame_block",
+        "id": "5e3f9a72-4c8b-4dae-9f20-6b7c8d9e0f07",
+        "protocol_version": 7,
+        "content": {
+          "connector_id": "grpc",
+          "connector_version": 3,
+          "game_environment": "LIVE",
+          "game_build": "13459838",
+          "game_version": "5.0.202.10025",
+          "stream_id": "0b9c2f4e-6d1a-4c3b-9e8f-7a6b5c4d3e21",
+          "first_sequence": 120,
+          "frame_count": 301,
+          "started_at": "2026-12-19T10:15:30.250Z",
+          "observed_until": "2026-12-19T10:15:31.100Z",
+          "sent_at": "2026-12-19T10:15:31.180Z",
+          "frames": "KLUv/QBYlR8AJrjMS7BWsQ584df7g0o4d9Dh4jwmwtMXYmEjDqrgsecZ8yYoOC49ibGCWRVTAV4cclllD/E0SQxdAFcOotUI5+s9HPZ94VzMckXJVLtlCrEAswC/ABpY838Xsub/L4CqY/SoTxrUHqiD1v57WEVFL3gk/P9NTZN/GgAp1ox/EwAUa/5/Yc3/prPEgx9fKa7Q2oQeoWuaAwZVe5zOpzOa/BRK1KD2uvD3TUgCtddtPaeags7RNVqGI7mYbtSnDtRegRkNcl5n6lHmbtzlIdnMNfJYS1tHucccBqsnkWVdqxqGsZbIlXGeEX5fmIaOrlUNN6ci5FiIp9FRDikz2KLD2/uf5P7/B6+9C+ya7UUK47avNdurtF32WLO9dijEu2xb4/aF15rt5bITbJhJiikNuY0m2eHXpcDK4haGAcmtTW/5ygrx7mqtpqhBkqdv8LDmFiY36Yd/mvD/2ykc838bReT/2+IOUyP/ptTI/7f3hM2VMFlAzutSDEDtdalzda5szHvLaVyNudzusDcWdiagdsosS7JkVyv7M3Pf3uLE3C6779um7FoBxYHZKpSu4bYuguI8LgjGmv8DPidfycxYqYKRLQSVTwN+qtpTtlJxGZgZK30cKNhEofY+zJSG3EbtaSrzfMQ8jY6W7LiBuooLL8D+10H/f5YkycJKLg+xQ51mQC3RsFHDxDznpDzmf0lb/JvQnP9vQFqycRszFIFy+ma0jxv4SuGVTHQADg5VDZBNA4NuiJLzgspYrUyp6/+Dpfo71PpwG7a1bpHkxTr6hB79fyWxy7xCi46Mz2JOBP/MenYo40Ju+8ZmPS47AUvodpCJ+A5bswVGQmZcUDKrJHTRC1XNEZIkMKir6MULmuLflG6IPW4mgumd8KClpAueWIExz1+2UNxeRYP7OnaZqwTCkiRZtmZ7sTS4r13m6mmrOs8VpEH9/9+FLKoAmRg9QXhEiLhyJUQP1dQ6b/8teN0KNchtD5rkYjgiIWdEPI2OnNyggByKKSQQ/w/koskZ7Pa2j3AfYRzTPoCyzVqaENwaf2YujeYCrSexx9q4z+DWaIs5kftym5G/NKG2doMghDloGwRFqGE0ZohhSBERiURGxMRtsAKpEaHSARJgQJoUxQSMGibcKBM3QcVMMBkL29gC9iIbrfKxws0dad/1dIHbXnwaKPe4URXykgk2IeJSbalRIK2bVtOP4iiTnBBGh4edEdif4xyWdbBhIBv9sxydxMFo6PJi8V0ZYrO+/Y/gr1DTH3mOkUgnPjJHBwgTxtgx9X0tfh8FnE/v2F+L9+HJPbTLw3Q+XNjUyGtoyjHiqAWuptEbMDFLmJxBHB0E/gE="
+        }
+      }
+    },
+    {
+      "description": "grpc_frame_block without the field sent_at",
+      "direction": "up",
+      "valid": false,
+      "message": {
+        "type": "grpc_frame_block",
+        "id": "5e3f9a72-4c8b-4dae-9f20-6b7c8d9e0f08",
+        "protocol_version": 7,
+        "content": {
+          "connector_id": "grpc",
+          "connector_version": 3,
+          "game_environment": "LIVE",
+          "game_build": "13459838",
+          "game_version": "5.0.202.10025",
+          "stream_id": "0b9c2f4e-6d1a-4c3b-9e8f-7a6b5c4d3e21",
+          "first_sequence": 120,
+          "frame_count": 3,
+          "started_at": "2026-12-19T10:15:30.250Z",
+          "observed_until": "2026-12-19T10:15:31.100Z",
+          "frames": "KLUv/QBYlR8AJrjMS7BWsQ584df7g0o4d9Dh4jwmwtMXYmEjDqrgsecZ8yYoOC49ibGCWRVTAV4cclllD/E0SQxdAFcOotUI5+s9HPZ94VzMckXJVLtlCrEAswC/ABpY838Xsub/L4CqY/SoTxrUHqiD1v57WEVFL3gk/P9NTZN/GgAp1ox/EwAUa/5/Yc3/prPEgx9fKa7Q2oQeoWuaAwZVe5zOpzOa/BRK1KD2uvD3TUgCtddtPaeags7RNVqGI7mYbtSnDtRegRkNcl5n6lHmbtzlIdnMNfJYS1tHucccBqsnkWVdqxqGsZbIlXGeEX5fmIaOrlUNN6ci5FiIp9FRDikz2KLD2/uf5P7/B6+9C+ya7UUK47avNdurtF32WLO9dijEu2xb4/aF15rt5bITbJhJiikNuY0m2eHXpcDK4haGAcmtTW/5ygrx7mqtpqhBkqdv8LDmFiY36Yd/mvD/2ykc838bReT/2+IOUyP/ptTI/7f3hM2VMFlAzutSDEDtdalzda5szHvLaVyNudzusDcWdiagdsosS7JkVyv7M3Pf3uLE3C6779um7FoBxYHZKpSu4bYuguI8LgjGmv8DPidfycxYqYKRLQSVTwN+qtpTtlJxGZgZK30cKNhEofY+zJSG3EbtaSrzfMQ8jY6W7LiBuooLL8D+10H/f5YkycJKLg+xQ51mQC3RsFHDxDznpDzmf0lb/JvQnP9vQFqycRszFIFy+ma0jxv4SuGVTHQADg5VDZBNA4NuiJLzgspYrUyp6/+Dpfo71PpwG7a1bpHkxTr6hB79fyWxy7xCi46Mz2JOBP/MenYo40Ju+8ZmPS47AUvodpCJ+A5bswVGQmZcUDKrJHTRC1XNEZIkMKir6MULmuLflG6IPW4mgumd8KClpAueWIExz1+2UNxeRYP7OnaZqwTCkiRZtmZ7sTS4r13m6mmrOs8VpEH9/9+FLKoAmRg9QXhEiLhyJUQP1dQ6b/8teN0KNchtD5rkYjgiIWdEPI2OnNyggByKKSQQ/w/koskZ7Pa2j3AfYRzTPoCyzVqaENwaf2YujeYCrSexx9q4z+DWaIs5kftym5G/NKG2doMghDloGwRFqGE0ZohhSBERiURGxMRtsAKpEaHSARJgQJoUxQSMGibcKBM3QcVMMBkL29gC9iIbrfKxws0dad/1dIHbXnwaKPe4URXykgk2IeJSbalRIK2bVtOP4iiTnBBGh4edEdif4xyWdbBhIBv9sxydxMFo6PJi8V0ZYrO+/Y/gr1DTH3mOkUgnPjJHBwgTxtgx9X0tfh8FnE/v2F+L9+HJPbTLw3Q+XNjUyGtoyjHiqAWuptEbMDFLmJxBHB0E/gE="
+        }
+      }
+    },
+    {
+      "description": "grpc_frame_block with bytes that are not Base64",
+      "direction": "up",
+      "valid": false,
+      "message": {
+        "type": "grpc_frame_block",
+        "id": "5e3f9a72-4c8b-4dae-9f20-6b7c8d9e0f09",
+        "protocol_version": 7,
+        "content": {
+          "connector_id": "grpc",
+          "connector_version": 3,
+          "game_environment": "LIVE",
+          "game_build": "13459838",
+          "game_version": "5.0.202.10025",
+          "stream_id": "0b9c2f4e-6d1a-4c3b-9e8f-7a6b5c4d3e21",
+          "first_sequence": 120,
+          "frame_count": 3,
+          "started_at": "2026-12-19T10:15:30.250Z",
+          "observed_until": "2026-12-19T10:15:31.100Z",
+          "sent_at": "2026-12-19T10:15:31.180Z",
+          "frames": "not base64"
+        }
+      }
     }
   ]
 }

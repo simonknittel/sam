@@ -12,7 +12,11 @@ import {
   GameQuantumTravelState,
   GameSessionState,
   GameVehicleType,
+  listStateFieldEntries,
+  listStateFieldPathsBelow,
+  StateFieldContentKind,
   type StateCapabilityId,
+  type StateFieldScalar,
 } from "@sam-monorepo/domain";
 
 type EnumMeanings = Readonly<Record<number, string>>;
@@ -129,23 +133,31 @@ const ENUM_MEANINGS: Readonly<
   },
 };
 
-export enum StateValueKind {
-  /** The game sends no data for the field */
-  Null = "null",
-  /** A list or an object without entries */
-  Empty = "empty",
-  Scalar = "scalar",
+/** A value of a field as text */
+export interface StateValueText {
+  /** The value as it is, for example `0.25`, `true` or `Levski` */
+  readonly text: string;
+  /** The meaning of a raw value of the game, for example `SCM` */
+  readonly meaning: string | null;
 }
 
+export const formatStateFieldValue = (
+  capabilityId: StateCapabilityId,
+  path: string,
+  value: StateFieldScalar,
+): StateValueText => ({
+  text: value === "" ? '""' : String(value),
+  meaning:
+    typeof value === "number"
+      ? (ENUM_MEANINGS[capabilityId][path]?.[value] ?? null)
+      : null,
+});
+
 export type StateValueCell =
-  | { readonly kind: StateValueKind.Null | StateValueKind.Empty }
   | {
-      readonly kind: StateValueKind.Scalar;
-      /** The value as it is, for example `0.25`, `true` or `Levski` */
-      readonly text: string;
-      /** The meaning of a raw value of the game, for example `SCM` */
-      readonly meaning: string | null;
-    };
+      readonly kind: StateFieldContentKind.Null | StateFieldContentKind.Empty;
+    }
+  | (StateValueText & { readonly kind: StateFieldContentKind.Scalar });
 
 /** One field of the value of a state */
 export interface StateValueRow {
@@ -154,59 +166,35 @@ export interface StateValueRow {
   readonly value: StateValueCell;
 }
 
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-
-const formatScalar = (value: unknown) => {
-  if (typeof value === "string") return value === "" ? '""' : value;
-  return String(value);
-};
-
 /**
- * The fields of the value of a state as rows, in the order of the value. It
- * walks the value and knows no field: a new field of the game shows without
- * a change here. Only the meanings of the raw values are a map.
+ * The fields of the value of a state as rows, in the order of the value. A
+ * new field of the game shows without a change here: only the meanings of
+ * the raw values are a map. A part that the game does not give, for example
+ * `vehicle` outside of a vehicle, gives all its fields without data, thus
+ * their history stays reachable.
  */
 export const getStateValueRows = (
   capabilityId: StateCapabilityId,
   value: unknown,
-): StateValueRow[] => {
-  const meanings = ENUM_MEANINGS[capabilityId];
-  const rows: StateValueRow[] = [];
+): StateValueRow[] =>
+  listStateFieldEntries(value).flatMap(({ path, content }): StateValueRow[] => {
+    if (content.kind === StateFieldContentKind.Scalar)
+      return [
+        {
+          path,
+          value: {
+            kind: content.kind,
+            ...formatStateFieldValue(capabilityId, path, content.value),
+          },
+        },
+      ];
 
-  const walk = (path: string, part: unknown) => {
-    if (part === null || part === undefined) {
-      rows.push({ path, value: { kind: StateValueKind.Null } });
-      return;
-    }
-
-    if (Array.isArray(part)) {
-      if (part.length <= 0)
-        rows.push({ path, value: { kind: StateValueKind.Empty } });
-      part.forEach((item, index) => walk(`${path}[${index}]`, item));
-      return;
-    }
-
-    if (isRecord(part)) {
-      const entries = Object.entries(part);
-      if (entries.length <= 0)
-        rows.push({ path, value: { kind: StateValueKind.Empty } });
-      for (const [key, item] of entries)
-        walk(path === "" ? key : `${path}.${key}`, item);
-      return;
-    }
-
-    rows.push({
-      path,
-      value: {
-        kind: StateValueKind.Scalar,
-        text: formatScalar(part),
-        meaning:
-          typeof part === "number" ? (meanings[path]?.[part] ?? null) : null,
-      },
-    });
-  };
-
-  walk("", value);
-  return rows;
-};
+    const paths =
+      content.kind === StateFieldContentKind.Null
+        ? listStateFieldPathsBelow(capabilityId, path)
+        : [];
+    return (paths.length > 0 ? paths : [path]).map((fieldPath) => ({
+      path: fieldPath,
+      value: { kind: content.kind },
+    }));
+  });

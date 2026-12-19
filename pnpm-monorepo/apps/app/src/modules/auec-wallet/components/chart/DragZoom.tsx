@@ -1,9 +1,9 @@
 "use client";
 
+import { CHART_COLORS } from "@/modules/common/components/chart/chartColors";
 import type { AuecWalletTimeRange } from "@sam-monorepo/domain";
 import { useState, type PointerEvent } from "react";
 import { ReferenceArea, usePlotArea, useXAxisInverseScale } from "recharts";
-import { CHART_COLORS } from "./chartColors";
 
 /** A shorter drag is a click */
 const MINIMUM_SELECTION_PIXELS = 8;

@@ -155,8 +155,6 @@ export interface StateCapabilityDefinition {
   /** The current version. A released version does not change. */
   readonly version: number;
   readonly kind: CapabilityKind.State;
-  /** The minimum time between two rows of the history of one owner */
-  readonly historyIntervalMilliseconds: number;
   /** A consumer shows a value as stale after this age */
   readonly staleAfterMilliseconds: number;
   readonly sensitivity: CapabilitySensitivity;
@@ -218,15 +216,8 @@ export const LOG_ENTRIES_CAPABILITY = {
   readonly maximumRawLineLength: number;
 };
 
-/**
- * The timing of the states of the gRPC connector. With one history row each
- * 30 seconds, a session of 4 hours gives approximately 480 rows for each
- * capability and player.
- */
-const GRPC_STATE_TIMING = {
-  historyIntervalMilliseconds: 30_000,
-  staleAfterMilliseconds: 30_000,
-} as const;
+/** The stale time of the states of the gRPC connector */
+const GRPC_STALE_AFTER_MILLISECONDS = 30_000;
 
 /**
  * The vitals, the seat and the surroundings of the player, the powered
@@ -246,7 +237,7 @@ export const PLAYER_STATUS_CAPABILITY = {
    */
   version: 3,
   kind: CapabilityKind.State,
-  ...GRPC_STATE_TIMING,
+  staleAfterMilliseconds: GRPC_STALE_AFTER_MILLISECONDS,
   sensitivity: CapabilitySensitivity.Normal,
 } as const satisfies StateCapabilityDefinition;
 
@@ -255,7 +246,7 @@ export const WALLET_BALANCE_CAPABILITY = {
   id: CapabilityId.WalletBalance,
   version: 1,
   kind: CapabilityKind.State,
-  ...GRPC_STATE_TIMING,
+  staleAfterMilliseconds: GRPC_STALE_AFTER_MILLISECONDS,
   sensitivity: CapabilitySensitivity.High,
 } as const satisfies StateCapabilityDefinition;
 
@@ -268,7 +259,7 @@ export const LOCATION_CAPABILITY = {
   id: CapabilityId.Location,
   version: 1,
   kind: CapabilityKind.State,
-  ...GRPC_STATE_TIMING,
+  staleAfterMilliseconds: GRPC_STALE_AFTER_MILLISECONDS,
   sensitivity: CapabilitySensitivity.High,
 } as const satisfies StateCapabilityDefinition;
 
@@ -280,7 +271,7 @@ export const GAME_SESSION_CAPABILITY = {
   id: CapabilityId.GameSession,
   version: 1,
   kind: CapabilityKind.State,
-  ...GRPC_STATE_TIMING,
+  staleAfterMilliseconds: GRPC_STALE_AFTER_MILLISECONDS,
   sensitivity: CapabilitySensitivity.Normal,
 } as const satisfies StateCapabilityDefinition;
 
@@ -389,10 +380,9 @@ export const GRPC_CONNECTOR = {
   /** The actions that the connector applies through the game client */
   actionCapabilityIds: [CapabilityId.GameActions],
   /**
-   * A runtime sends a maximum of one batch of frames in this interval. The
-   * relay refuses the batches above this rate (see
-   * `RELAY_LIMITS.uploadBurstBatches`). The rate also limits the raw frames:
-   * the relay stores the newest frame of each accepted batch.
+   * A runtime sends a maximum of one batch or one block of frames in this
+   * interval. The relay refuses the uploads above this rate (see
+   * `RELAY_LIMITS.uploadBurstBatches`).
    */
   minimumUploadIntervalMilliseconds: 1_000,
   /**
@@ -409,11 +399,37 @@ export const GRPC_CONNECTOR = {
    * Base64 text gives exactly this limit of the bytes.
    */
   maximumFrameBytes: 6_144,
+  /**
+   * The frames of one block (`grpc_frame_block`): approximately 15 seconds of
+   * the stream. A live block has the frames of one second. Only the blocks
+   * after a lost connection are larger: the frames of `bufferMilliseconds`
+   * need approximately 40 blocks, thus 40 seconds. The relay needs
+   * approximately 75 ms for the mapping of 300 frames.
+   */
+  maximumFramesPerBlock: 300,
+  /**
+   * The bytes of one block after the compression. A block of 300 frames of
+   * Star Citizen 5.0 has approximately 10 KB. The Base64 text of a block
+   * stays below `RELAY_LIMITS.maximumMessageBytes`. A multiple of 3 for the
+   * same reason as `maximumFrameBytes`.
+   */
+  maximumBlockBytes: 307_200,
+  /** The time between two blocks while the game sends only the same frame */
+  unchangedIntervalMilliseconds: 10_000,
+  /**
+   * The age of the oldest frame that the connector keeps in its memory
+   * without a connection to the relay, and that the relay accepts
+   */
+  bufferMilliseconds: 600_000,
 } as const satisfies ConnectorDefinition & {
   readonly actionCapabilityIds: readonly CatalogCapabilityId[];
   readonly minimumUploadIntervalMilliseconds: number;
   readonly maximumFramesPerBatch: number;
   readonly maximumFrameBytes: number;
+  readonly maximumFramesPerBlock: number;
+  readonly maximumBlockBytes: number;
+  readonly unchangedIntervalMilliseconds: number;
+  readonly bufferMilliseconds: number;
 };
 
 /**
