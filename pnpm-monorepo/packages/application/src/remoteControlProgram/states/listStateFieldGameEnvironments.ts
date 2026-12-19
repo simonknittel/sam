@@ -40,8 +40,8 @@ export interface StateFieldGameEnvironments {
 }
 
 /**
- * The game environments of the history of one field of a state of one owner, in the times that the viewer can read now (see
- * `readStateFieldHistory()`). A consumer uses it to show the game
+ * The game environments of the history of one field of a state of one owner, in
+ * the times that the viewer can read now (see `readStateFieldHistory()`). A consumer uses it to show the game
  * environments that a read can select. Like `listSharingOwners()`, it
  * describes the data and gives no values (decision 46). Empty when the
  * viewer cannot read the history of the owner.

@@ -1,10 +1,12 @@
 import {
   createStateFieldSteps,
+  DEFAULT_FIELD_HISTORY_RANGE,
   FieldHistoryRange,
   getFieldHistoryRangeStart,
   getLiveWindowStart,
   getStateFieldDefinition,
   isGraphFieldKind,
+  listFieldHistoryRanges,
   type StateFieldStep,
 } from "@sam-monorepo/domain";
 import * as z from "zod";
@@ -44,6 +46,13 @@ export interface GameTelemetryFieldHistoryStep extends StateFieldStep {
 }
 
 export interface GameTelemetryFieldHistory {
+  /**
+   * The range of the steps: the default range when the viewer has no data in
+   * the requested range
+   */
+  readonly range: FieldHistoryRange;
+  /** The ranges in which the viewer can read data */
+  readonly ranges: readonly FieldHistoryRange[];
   readonly start: Date;
   /** The time of the read */
   readonly end: Date;
@@ -51,8 +60,6 @@ export interface GameTelemetryFieldHistory {
   readonly steps: readonly GameTelemetryFieldHistoryStep[];
   /** True when the list has only the newest changes of the range */
   readonly isIncomplete: boolean;
-  /** True when the viewer can read data from before the live window */
-  readonly hasOlderAccess: boolean;
 }
 
 /**
@@ -95,6 +102,17 @@ export const readGameTelemetryFieldHistory = (
             },
       );
     const liveWindowStart = getLiveWindowStart(end);
+    const ranges = listFieldHistoryRanges(
+      visibleTimes.some(
+        ({ gte }) => gte === undefined || gte < liveWindowStart,
+      ),
+    );
+    if (!ranges.includes(range))
+      return readGameTelemetryFieldHistory(context, actor, {
+        field,
+        range: DEFAULT_FIELD_HISTORY_RANGE,
+      });
+
     const visibleStarts = new Set(
       [start, ...visibleTimes.map(({ gte }) => gte)].map((time) =>
         time?.getTime(),
@@ -102,6 +120,8 @@ export const readGameTelemetryFieldHistory = (
     );
 
     return {
+      range,
+      ranges,
       start,
       end,
       steps: createStateFieldSteps(observedTimeRanges, rows, end).map(
@@ -112,8 +132,5 @@ export const readGameTelemetryFieldHistory = (
         }),
       ),
       isIncomplete,
-      hasOlderAccess: visibleTimes.some(
-        ({ gte }) => gte === undefined || gte < liveWindowStart,
-      ),
     };
   });

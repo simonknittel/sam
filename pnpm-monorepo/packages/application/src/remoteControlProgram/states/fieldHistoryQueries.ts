@@ -134,9 +134,10 @@ export const findFieldHistoryRows = async (
 
 /**
  * The rows that a graph needs: the first, the last, the lowest and the
- * highest row of each part of the range, and the rows without a value. Thus
- * the graph keeps each peak and each low. It only selects rows, and changes
- * no value. The oldest row first.
+ * highest row of each part of the range, the rows without a value, and the
+ * rows before and after them. Thus the graph keeps each peak and each low, and
+ * a time without a value keeps its value before and after. It only selects
+ * rows, and changes no value. The oldest row first.
  */
 export const findFieldHistoryGraphRows = async (
   prisma: DatabaseClient,
@@ -163,7 +164,9 @@ export const findFieldHistoryGraphRows = async (
         row_number() OVER (PARTITION BY part ORDER BY "observedAt", "id") AS first_rank,
         row_number() OVER (PARTITION BY part ORDER BY "observedAt" DESC, "id" DESC) AS last_rank,
         row_number() OVER (PARTITION BY part ORDER BY "numberValue" NULLS LAST, "id") AS lowest_rank,
-        row_number() OVER (PARTITION BY part ORDER BY "numberValue" DESC NULLS LAST, "id") AS highest_rank
+        row_number() OVER (PARTITION BY part ORDER BY "numberValue" DESC NULLS LAST, "id") AS highest_rank,
+        lag("numberValue") OVER (ORDER BY "observedAt", "id") AS previous_value,
+        lead("numberValue") OVER (ORDER BY "observedAt", "id") AS next_value
       FROM parts
     )
     SELECT "observedAt", "isPeriodStart", "numberValue", "textValue", "booleanValue"
@@ -171,6 +174,8 @@ export const findFieldHistoryGraphRows = async (
     WHERE 1 IN (first_rank, last_rank, lowest_rank, highest_rank)
       OR "isPeriodStart"
       OR "numberValue" IS NULL
+      OR previous_value IS NULL
+      OR next_value IS NULL
     ORDER BY "observedAt", "id"
     LIMIT ${limit}
   `;
@@ -258,25 +263,38 @@ export const findObservedTimeRanges = async (
 };
 
 /**
- * The game environments of the periods that overlap with the times and have a
- * value of the field, null last
+ * The game environments with a value of the field in the times, null last. A
+ * period can start before a time: the value continues into the time, or the
+ * time has rows of its own.
  */
 export const findFieldGameEnvironments = async (
   prisma: DatabaseClient,
   history: Omit<VisibleFieldHistory, "gameEnvironment">,
   limit: number,
 ) => {
-  const overlaps = history.times.map(({ gte, lt }) =>
-    Prisma.join(
-      [
-        Prisma.sql`TRUE`,
-        ...(gte ? [Prisma.sql`period."endedAt" >= ${gte}::timestamptz`] : []),
-        ...(lt ? [Prisma.sql`period."startedAt" < ${lt}::timestamptz`] : []),
-      ],
-      " AND ",
-      "(",
-      ")",
-    ),
+  const periodRows = Prisma.sql`
+    FROM "RemoteControlProgramFieldHistory" AS history
+    WHERE ${createFieldCondition(history)}
+      AND history."periodId" = period."id"
+      AND history."observedAt" >= period."startedAt"
+      AND history."observedAt" <= period."endedAt"
+  `;
+  const continuesInto = history.times.flatMap(({ gte: start }) =>
+    start
+      ? [
+          Prisma.sql`(
+            period."startedAt" < ${start}::timestamptz
+            AND period."endedAt" >= ${start}::timestamptz
+            AND (
+              SELECT num_nonnulls(history."numberValue", history."textValue", history."booleanValue")
+              ${periodRows}
+                AND history."observedAt" < ${start}::timestamptz
+              ORDER BY history."observedAt" DESC, history."id" DESC
+              LIMIT 1
+            ) > 0
+          )`,
+        ]
+      : [],
   );
   const rows = await prisma.$queryRaw<
     { readonly gameEnvironment: string | null }[]
@@ -284,15 +302,15 @@ export const findFieldGameEnvironments = async (
     SELECT DISTINCT period."gameEnvironment"
     FROM "RemoteControlProgramObservationPeriod" AS period
     WHERE period."ownerId" = ${history.ownerCitizenId}
-      AND ${Prisma.join(overlaps, " OR ", "(", ")")}
-      AND EXISTS (
-        SELECT 1
-        FROM "RemoteControlProgramFieldHistory" AS history
-        WHERE ${createFieldCondition(history)}
-          AND history."periodId" = period."id"
-          AND history."observedAt" >= period."startedAt"
-          AND history."observedAt" <= period."endedAt"
-      )
+      AND ${Prisma.join(
+        [
+          Prisma.sql`EXISTS (SELECT 1 ${periodRows} AND ${createTimesCondition(history.times)})`,
+          ...continuesInto,
+        ],
+        " OR ",
+        "(",
+        ")",
+      )}
     ORDER BY period."gameEnvironment" NULLS LAST
     LIMIT ${limit}
   `;

@@ -204,6 +204,8 @@ test("gives the steps of a number for a graph and the newest changes of the othe
 
   // The test data has two periods at the same time, each with one field
   await expect(read(owner!, "tracked_contract.title")).resolves.toEqual({
+    range: FieldHistoryRange.EightHours,
+    ranges: Object.values(FieldHistoryRange),
     start: minutesAgo(480),
     end: TEST_NOW,
     steps: [
@@ -211,7 +213,6 @@ test("gives the steps of a number for a graph and the newest changes of the othe
       { time: minutesAgo(20), value: null, isContinued: false },
     ],
     isIncomplete: false,
-    hasOlderAccess: true,
   });
   const health = await read(
     owner!,
@@ -229,24 +230,26 @@ test("gives the steps of a number for a graph and the newest changes of the othe
 
   // The value at the start of the grant, without the time of its change
   const liveHealth = await read(liveViewer!, "vitals.health.current");
-  expect(liveHealth.hasOlderAccess).toBe(false);
   expect(liveHealth.steps[0]).toEqual({
     time: minutesAgo(30),
     value: 80,
     isContinued: true,
   });
+  // The viewer has no data in this range
   await expect(
     read(liveViewer!, "tracked_contract.title", FieldHistoryRange.SevenDays),
   ).resolves.toMatchObject({
+    range: FieldHistoryRange.EightHours,
+    ranges: [FieldHistoryRange.OneHour, FieldHistoryRange.EightHours],
+    start: minutesAgo(480),
     steps: [
       { time: minutesAgo(30), value: "Cargo run", isContinued: true },
       { time: minutesAgo(20), value: null },
     ],
-    hasOlderAccess: false,
   });
 
   await expect(read(stranger!, "vitals.health.current")).resolves.toMatchObject(
-    { steps: [], hasOlderAccess: false },
+    { steps: [] },
   );
 });
 

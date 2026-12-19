@@ -31,7 +31,7 @@ import {
   INSPECTOR_SECTION_IDS,
 } from "../utils/inspectorSections";
 import { getValueSeverities } from "../utils/valueSeverities";
-import { StateValueTable } from "./StateValueTable";
+import { StateValueList } from "./StateValueList";
 
 const PROBLEM_TEXTS: Readonly<Record<ConsumerProblem, string>> = {
   [ConsumerProblem.RequestFailed]:
@@ -262,7 +262,7 @@ const StateBlockContent = ({
             </dl>
           )}
 
-          <StateValueTable
+          <StateValueList
             ownerCitizenId={ownerCitizenId}
             capabilityId={state.capability_id}
             gameEnvironment={state.game_environment}

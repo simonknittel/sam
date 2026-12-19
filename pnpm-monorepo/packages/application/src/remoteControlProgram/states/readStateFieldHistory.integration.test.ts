@@ -231,10 +231,10 @@ test("a limit keeps the oldest or the newest rows, and a graph keeps each peak, 
     selection: { kind: StateFieldHistorySelection.Graph, start, partCount: 20 },
   });
   expect(graph.isIncomplete).toBe(false);
-  expect(graph.rows.length).toBeLessThanOrEqual(20 * 4 + 1);
+  expect(graph.rows.length).toBeLessThanOrEqual(20 * 4 + 3);
   expect(graph.rows).toEqual(
     expect.arrayContaining(
-      [0, 700, 1_500, 2_000, 2_999].map((second) =>
+      [0, 700, 1_500, 1_999, 2_000, 2_001, 2_999].map((second) =>
         expect.objectContaining({
           observedAt: at(second),
           value: getValue(second),

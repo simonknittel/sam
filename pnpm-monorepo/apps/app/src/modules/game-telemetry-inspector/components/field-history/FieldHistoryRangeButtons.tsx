@@ -1,8 +1,5 @@
 import { Button2, Button2Variant } from "@/modules/common/components/Button2";
-import {
-  FieldHistoryRange,
-  listFieldHistoryRanges,
-} from "@sam-monorepo/domain";
+import { FieldHistoryRange } from "@sam-monorepo/domain";
 
 const RANGE_LABELS: Readonly<Record<FieldHistoryRange, string>> = {
   [FieldHistoryRange.OneHour]: "1 Stunde",
@@ -12,19 +9,18 @@ const RANGE_LABELS: Readonly<Record<FieldHistoryRange, string>> = {
 };
 
 interface Props {
-  /** A viewer without it has no data in the longer ranges */
-  readonly hasOlderAccess: boolean;
+  readonly ranges: readonly FieldHistoryRange[];
   readonly value: FieldHistoryRange;
   readonly onChange: (range: FieldHistoryRange) => void;
 }
 
 export const FieldHistoryRangeButtons = ({
-  hasOlderAccess,
+  ranges,
   value,
   onChange,
 }: Props) => (
   <div role="group" aria-label="Zeitraum" className="flex flex-wrap gap-2">
-    {listFieldHistoryRanges(hasOlderAccess).map((range) => (
+    {ranges.map((range) => (
       <Button2
         key={range}
         type="button"

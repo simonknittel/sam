@@ -4,9 +4,10 @@ import { QueryErrorNote } from "@/modules/auec-wallet/components/QueryErrorNote"
 import { BreakableName } from "@/modules/common/components/BreakableName";
 import { api, type RouterOutputs } from "@/trpc/react";
 import {
+  FieldHistoryRange,
   getStateFieldDefinition,
   isGraphFieldKind,
-  type FieldHistoryRange,
+  listFieldHistoryRanges,
   type StateCapabilityId,
 } from "@sam-monorepo/domain";
 import { keepPreviousData } from "@tanstack/react-query";
@@ -21,8 +22,21 @@ const FieldHistoryChart = dynamic(
   { ssr: false, loading: () => <LoadingText /> },
 );
 
-/** The history grows while the popover is open */
-const REFRESH_INTERVAL_MILLISECONDS = 5_000;
+/**
+ * The history grows while the popover is open. One pixel of the graph of a
+ * longer range is more than 2 minutes.
+ */
+const REFRESH_INTERVALS_MILLISECONDS: Readonly<
+  Record<FieldHistoryRange, number>
+> = {
+  [FieldHistoryRange.OneHour]: 5_000,
+  [FieldHistoryRange.EightHours]: 5_000,
+  [FieldHistoryRange.OneDay]: 60_000,
+  [FieldHistoryRange.SevenDays]: 60_000,
+};
+
+/** A viewer can read these ranges also without a history grant */
+const RANGES_WITHOUT_OLDER_ACCESS = listFieldHistoryRanges(false);
 
 /** One field of a state of one citizen */
 export interface HistoryField {
@@ -53,7 +67,7 @@ export const FieldHistory = ({ field, range, onRangeChange }: Props) => {
     },
     {
       retry: false,
-      refetchInterval: REFRESH_INTERVAL_MILLISECONDS,
+      refetchInterval: REFRESH_INTERVALS_MILLISECONDS[range],
       // A new range keeps the old graph until its data is there
       placeholderData: keepPreviousData,
     },
@@ -65,11 +79,18 @@ export const FieldHistory = ({ field, range, onRangeChange }: Props) => {
         <BreakableName name={field.fieldPath} />
       </p>
 
-      <FieldHistoryRangeButtons
-        hasOlderAccess={query.data?.hasOlderAccess ?? false}
-        value={range}
-        onChange={onRangeChange}
-      />
+      {query.isPending ? (
+        // The history tells which ranges the viewer can read
+        <div className="min-h-8" />
+      ) : (
+        <FieldHistoryRangeButtons
+          ranges={query.data?.ranges ?? RANGES_WITHOUT_OLDER_ACCESS}
+          value={
+            query.data && !query.isPlaceholderData ? query.data.range : range
+          }
+          onChange={onRangeChange}
+        />
+      )}
 
       {/* The same height for each content, thus the popover does not move */}
       <div
