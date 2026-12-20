@@ -74,7 +74,7 @@ flowchart TB
 ## Flow of the data
 
 1. The view collects the states that the widgets of the dashboard need, and watches only these. The lease, the delivery and the end of the access are those of the [Remote Control Program](./remote-control-program/README.md#delivery-to-the-consumers).
-2. The runtime gives each state with its age. The values are up to a few seconds old, thus the gauges move between two values.
+2. The runtime gives each state with its age. A number shows a new value at once. A gauge moves to it in a very short time, because a movement must not delay a value (see [Data flow](./remote-control-program/data-flow.md)).
 3. A press goes through the runtime to the relay, and the relay checks the access and sends the action to the runtime of the citizen. A key shows the state of the game, not the press: it waits until the next value arrives. A key that switches a known state sends the action for the wanted position, not the toggle, because the shown position can be old.
 4. With old data, the panel loses its colors, the widgets show the age, and no action leaves the browser.
 5. In the main menu and in a loading screen, the last values of the player and the ship are still current for the relay, but no longer correct. The runtime gives the widgets no value then, and no action leaves the browser.
@@ -85,7 +85,7 @@ The actions that destroy something (`isDestructiveGameAction()`) need a long pre
 
 A page has tabs only when it has the page switcher widget. The editor adds it to each new page.
 
-With the automatic switching, the dashboard opens the page for the situation of the player. The most specific situation that has a page wins: the mode of the ship, then the seat, then the movement. A situation must last for two updates, and a page opens only when the situation changes. Thus a page that the user opens by hand stays open. Each browser has its own switch, thus two screens can show different pages of one dashboard.
+With the automatic switching, the dashboard opens the page for the situation of the player. The most specific situation that has a page wins: the mode of the ship, then the seat, then the movement. A situation must last for one second, and a page opens only when the situation changes. Thus a page that the user opens by hand stays open. Each browser has its own switch, thus two screens can show different pages of one dashboard.
 
 ## Document
 
