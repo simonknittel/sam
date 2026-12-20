@@ -34,5 +34,4 @@ export enum ValidityChoice {
 }
 
 /** A value of `ShareGrantFormField.Validity` */
-export type ShareGrantValidityChoice =
-  GrantValidityPreset | ValidityChoice;
+export type ShareGrantValidityChoice = GrantValidityPreset | ValidityChoice;
