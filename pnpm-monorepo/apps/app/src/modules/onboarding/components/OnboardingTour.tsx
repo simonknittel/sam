@@ -202,7 +202,11 @@ const OnboardingStepCard = ({
     middleware: [
       offset(CUTOUT_PADDING_PIXELS * 2),
       flip(),
-      shift({ padding: CUTOUT_PADDING_PIXELS }),
+      /**
+       * `crossAxis`: the card covers a part of the target when it has no
+       * space above and below it. Else its buttons are off-screen.
+       */
+      shift({ padding: CUTOUT_PADDING_PIXELS, crossAxis: true }),
     ],
     whileElementsMounted: autoUpdate,
   });
