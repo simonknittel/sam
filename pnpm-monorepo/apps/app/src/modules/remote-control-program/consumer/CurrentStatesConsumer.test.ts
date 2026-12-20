@@ -3,6 +3,7 @@ import {
   ACCESS_CHANGED_EVENT_NAME,
   CapabilityId,
   ConnectorId,
+  createCurrentStateChange,
   GameLocomotion,
   PLAYER_STATUS_CAPABILITY,
   STATE_DELIVERY_EVENT_NAME,
@@ -23,6 +24,7 @@ import {
   type TrpcClient,
   type WatchCurrentStatesProcedure,
 } from "./CurrentStatesConsumer";
+import type { RealtimeChannelHandlers } from "./realtimeChannel";
 
 const OWNER_ID = "owner";
 
@@ -34,6 +36,9 @@ const SCOPE: CurrentStateScope = {
 const RENEWAL_INTERVAL_MILLISECONDS = 60_000;
 
 const SHORT_INTERVAL_MILLISECONDS = 5_000;
+
+/** A hidden tab pauses the consumer after this time */
+const PAUSE_DELAY_MILLISECONDS = 5_000;
 
 /** The browser and SAM have different clocks */
 const SERVER_CLOCK_OFFSET_MILLISECONDS = -3_000;
@@ -91,7 +96,13 @@ const watchCurrentStates =
       options?: RequestOptions,
     ) => Promise<WatchCurrentStatesOutput>
   >();
-const endWatchLease = vi.fn<() => Promise<unknown>>();
+const endWatchLease =
+  vi.fn<
+    (input: {
+      consumer_id: string;
+      capability_id: StateCapabilityId;
+    }) => Promise<unknown>
+  >();
 
 const client = {
   remoteControlProgram: { endWatchLease: { mutate: endWatchLease } },
@@ -180,37 +191,80 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-/** Starts a consumer with a subscribed realtime channel, and waits for its first requests */
+/** The channel of the viewer in the realtime service */
+class FakeChannel {
+  #handlers: RealtimeChannelHandlers | null = null;
+
+  readonly subscribe = (handlers: RealtimeChannelHandlers) => {
+    this.#handlers = handlers;
+    return () => {
+      this.#handlers = null;
+      handlers.onUnsubscribed();
+    };
+  };
+
+  get isWatched() {
+    return this.#handlers !== null;
+  }
+
+  /** The realtime service accepted the subscription */
+  succeed() {
+    this.#handlers?.onSubscribed();
+  }
+
+  loseConnection() {
+    this.#handlers?.onUnsubscribed();
+  }
+
+  send(eventName: string, data: unknown) {
+    this.#handlers?.events[eventName]?.(data);
+  }
+}
+
+let channel: FakeChannel;
+
+beforeEach(() => {
+  channel = new FakeChannel();
+});
+
+/** Starts a consumer, and waits for its requests before and after the subscription of the channel */
 const startConsumer = async () => {
   const consumer = createConsumer();
+  consumer.connectChannel(channel.subscribe);
   consumer.start();
-  consumer.realtimeHandlers.onSubscribed();
+  channel.succeed();
   await vi.advanceTimersByTimeAsync(0);
   return consumer;
 };
 
-const getStatus = (consumer: CurrentStatesConsumer) =>
+const getView = (consumer: CurrentStatesConsumer) =>
   getCurrentStateView(
     consumer.getSnapshot().store,
     OWNER_ID,
     CapabilityId.PlayerStatus,
     { now: new Date(), hasProblem: false },
-  ).status;
+  );
+
+const getStatus = (consumer: CurrentStatesConsumer) => getView(consumer).status;
 
 const getRenewals = () =>
   watchCurrentStates.mock.calls.map(([input]) => input.renew_lease);
 
-const getEndedCapabilityIds = () =>
-  endWatchLease.mock.calls.map(
-    (call) =>
-      (call as unknown as [{ capability_id: StateCapabilityId }])[0]
-        .capability_id,
+/** The ids of the leases of each request that renewed them */
+const getRenewalConsumerIds = () =>
+  watchCurrentStates.mock.calls.flatMap(([input]) =>
+    input.renew_lease ? [input.consumer_id] : [],
   );
+
+const getEndedLeases = () => endWatchLease.mock.calls.map(([input]) => input);
+
+const getEndedCapabilityIds = () =>
+  getEndedLeases().map((lease) => lease.capability_id);
 
 test("sends one request each minute while the realtime delivery works, else every 5 seconds", async () => {
   const consumer = await startConsumer();
-  // The first request renews the leases. The subscription reads again, because the events before it are lost.
-  expect(getRenewals()).toEqual([true, false]);
+  // The relay sends the full states at once after a new lease, thus the leases start with the subscription
+  expect(getRenewals()).toEqual([false, true]);
   expect(getStatus(consumer)).toBe(CurrentStateStatus.Current);
   expect(consumer.getSnapshot().serverClockOffsetMilliseconds).toBe(
     SERVER_CLOCK_OFFSET_MILLISECONDS,
@@ -219,11 +273,11 @@ test("sends one request each minute while the realtime delivery works, else ever
   await vi.advanceTimersByTimeAsync(RENEWAL_INTERVAL_MILLISECONDS - 1);
   expect(watchCurrentStates).toHaveBeenCalledTimes(2);
   await vi.advanceTimersByTimeAsync(1);
-  expect(getRenewals()).toEqual([true, false, true]);
+  expect(getRenewals()).toEqual([false, true, true]);
 
-  consumer.realtimeHandlers.onUnsubscribed();
+  channel.loseConnection();
   await vi.advanceTimersByTimeAsync(SHORT_INTERVAL_MILLISECONDS);
-  expect(getRenewals()).toEqual([true, false, true, false]);
+  expect(getRenewals()).toEqual([false, true, true, false]);
 
   consumer.stop();
   await vi.advanceTimersByTimeAsync(RENEWAL_INTERVAL_MILLISECONDS);
@@ -249,13 +303,13 @@ test.each([
       }),
     );
     const consumer = await startConsumer();
-    expect(getRenewals()).toEqual([true, false]);
+    expect(getRenewals()).toEqual([false, true]);
     expect(consumer.getSnapshot().problem).toBe(problem);
 
     await vi.advanceTimersByTimeAsync(SHORT_INTERVAL_MILLISECONDS - 1);
     expect(watchCurrentStates).toHaveBeenCalledTimes(2);
     await vi.advanceTimersByTimeAsync(1);
-    expect(getRenewals()).toEqual([true, false, false]);
+    expect(getRenewals()).toEqual([false, true, false]);
 
     // The renewal made no lease
     consumer.stop();
@@ -269,7 +323,7 @@ test("sends the request every 5 seconds after a failed request, until a renewal 
   watchCurrentStates.mockRejectedValueOnce(new Error("Failed to fetch"));
 
   // A request without a renewal fails
-  consumer.realtimeHandlers.events[ACCESS_CHANGED_EVENT_NAME]({});
+  channel.send(ACCESS_CHANGED_EVENT_NAME, {});
   await vi.advanceTimersByTimeAsync(0);
   expect(getRenewals()).toEqual([false]);
   expect(consumer.getSnapshot().problem).toBe(ConsumerProblem.RequestFailed);
@@ -287,17 +341,18 @@ test("sends the request every 5 seconds after a failed request, until a renewal 
 });
 
 test("ends only the leases of a renewal that made them", async () => {
-  // The first renewal fails, thus no lease of the session exists for sure
-  watchCurrentStates.mockRejectedValueOnce(new Error("Failed to fetch"));
-  const consumer = createConsumer();
-  consumer.start();
-  await vi.advanceTimersByTimeAsync(0);
+  // The renewals fail, thus no lease of the session exists for sure
+  watchCurrentStates
+    .mockRejectedValueOnce(new Error("Failed to fetch"))
+    .mockRejectedValueOnce(new Error("Failed to fetch"));
+  const consumer = await startConsumer();
+  expect(getRenewals()).toEqual([false, true]);
   consumer.stop();
   expect(endWatchLease).not.toHaveBeenCalled();
 
   // A renewal of a capability that leaves the scope ends its lease
   consumer.start();
-  consumer.realtimeHandlers.onSubscribed();
+  channel.succeed();
   await vi.advanceTimersByTimeAsync(0);
   consumer.setScope({
     ownerCitizenIds: [OWNER_ID],
@@ -326,7 +381,7 @@ test("aborts the running request on a change of the scope, and renews the leases
       }),
   );
 
-  consumer.realtimeHandlers.events[ACCESS_CHANGED_EVENT_NAME]({});
+  channel.send(ACCESS_CHANGED_EVENT_NAME, {});
   await vi.advanceTimersByTimeAsync(0);
   consumer.setScope({
     ownerCitizenIds: [OWNER_ID, "other owner"],
@@ -400,7 +455,7 @@ test("keeps the value out after the end of the access, also when a request from 
         };
       }),
   );
-  consumer.realtimeHandlers.events[ACCESS_CHANGED_EVENT_NAME]({});
+  channel.send(ACCESS_CHANGED_EVENT_NAME, {});
   await vi.advanceTimersByTimeAsync(0);
   watchCurrentStates.mockImplementation(() => new Promise(() => undefined));
   await vi.advanceTimersByTimeAsync(2_000);
@@ -422,13 +477,13 @@ test("reads at once after the event of a changed access, and keeps a late delive
     Promise.resolve(answerWithoutAccess()),
   );
 
-  consumer.realtimeHandlers.events[ACCESS_CHANGED_EVENT_NAME]({});
+  channel.send(ACCESS_CHANGED_EVENT_NAME, {});
   await vi.advanceTimersByTimeAsync(0);
   expect(watchCurrentStates).toHaveBeenCalledTimes(1);
   expect(getStatus(consumer)).toBe(CurrentStateStatus.NotShared);
 
   // The relay checked this value before the revocation. A new snapshot tells, not at once.
-  consumer.realtimeHandlers.events[STATE_DELIVERY_EVENT_NAME]({
+  channel.send(STATE_DELIVERY_EVENT_NAME, {
     states: [createPlayerStatus()],
   });
   await vi.advanceTimersByTimeAsync(0);
@@ -441,26 +496,180 @@ test("reads at once after the event of a changed access, and keeps a late delive
   consumer.stop();
 });
 
-test("sends no request while the tab is hidden, and reads at once when it is visible", async () => {
+test("a new subscription of the channel starts new leases with a new id, and ends the old ones", async () => {
+  const consumer = await startConsumer();
+  const [oldId] = getRenewalConsumerIds();
+  channel.loseConnection();
+  await vi.advanceTimersByTimeAsync(SHORT_INTERVAL_MILLISECONDS);
+
+  channel.succeed();
+  await vi.advanceTimersByTimeAsync(0);
+  const [, newId, ...otherIds] = getRenewalConsumerIds();
+  expect(newId).not.toBe(oldId);
+  expect(otherIds).toEqual([]);
+  expect(getEndedLeases()).toEqual([
+    { consumer_id: oldId, capability_id: CapabilityId.PlayerStatus },
+  ]);
+
+  consumer.stop();
+  expect(getEndedLeases().at(-1)?.consumer_id).toBe(newId);
+});
+
+test("a short look at a different tab changes nothing", async () => {
   const consumer = await startConsumer();
   watchCurrentStates.mockClear();
 
   fakeDocument.setVisibility("hidden");
-  consumer.realtimeHandlers.events[ACCESS_CHANGED_EVENT_NAME]({});
-  consumer.realtimeHandlers.onUnsubscribed();
-  consumer.realtimeHandlers.onSubscribed();
-  await vi.advanceTimersByTimeAsync(5 * RENEWAL_INTERVAL_MILLISECONDS);
-  expect(watchCurrentStates).not.toHaveBeenCalled();
-
+  await vi.advanceTimersByTimeAsync(PAUSE_DELAY_MILLISECONDS - 1);
   fakeDocument.setVisibility("visible");
-  await vi.advanceTimersByTimeAsync(0);
-  // The lease expired in the meantime
-  expect(getRenewals()).toEqual([true]);
+  await vi.advanceTimersByTimeAsync(PAUSE_DELAY_MILLISECONDS);
+
+  expect(channel.isWatched).toBe(true);
+  expect(watchCurrentStates).not.toHaveBeenCalled();
+  expect(endWatchLease).not.toHaveBeenCalled();
 
   consumer.stop();
 });
 
-test("a snapshot keeps only a value that the relay delivered during its request", async () => {
+test("a hidden tab ends its leases and leaves the channel, and keeps the last values until it reads again", async () => {
+  const consumer = await startConsumer();
+  const [oldId] = getRenewalConsumerIds();
+  watchCurrentStates.mockClear();
+
+  fakeDocument.setVisibility("hidden");
+  await vi.advanceTimersByTimeAsync(PAUSE_DELAY_MILLISECONDS);
+  expect(channel.isWatched).toBe(false);
+  expect(getEndedLeases()).toEqual([
+    { consumer_id: oldId, capability_id: CapabilityId.PlayerStatus },
+  ]);
+  await vi.advanceTimersByTimeAsync(5 * RENEWAL_INTERVAL_MILLISECONDS);
+  expect(watchCurrentStates).not.toHaveBeenCalled();
+
+  // Without an answer, the last value shows
+  watchCurrentStates.mockImplementationOnce(() => new Promise(() => undefined));
+  fakeDocument.setVisibility("visible");
+  expect(channel.isWatched).toBe(true);
+  expect(watchCurrentStates).toHaveBeenCalledTimes(1);
+  expect(getStatus(consumer)).toBe(CurrentStateStatus.Stale);
+
+  consumer.stop();
+});
+
+test("the end of the pause makes new leases with the new subscription", async () => {
+  const consumer = await startConsumer();
+  const [oldId] = getRenewalConsumerIds();
+
+  fakeDocument.setVisibility("hidden");
+  await vi.advanceTimersByTimeAsync(PAUSE_DELAY_MILLISECONDS);
+  watchCurrentStates.mockClear();
+  fakeDocument.setVisibility("visible");
+  channel.succeed();
+  await vi.advanceTimersByTimeAsync(0);
+
+  expect(getRenewals()).toEqual([false, true]);
+  expect(getRenewalConsumerIds()).not.toContain(oldId);
+
+  consumer.stop();
+});
+
+test("removes a value whose access ended while the tab was hidden, before the answer of the request", async () => {
+  watchCurrentStates.mockImplementation((input) =>
+    Promise.resolve(
+      answerWithAccess(input, new Date(getServerTime().getTime() + 20_000)),
+    ),
+  );
+  const consumer = await startConsumer();
+
+  fakeDocument.setVisibility("hidden");
+  await vi.advanceTimersByTimeAsync(RENEWAL_INTERVAL_MILLISECONDS);
+  watchCurrentStates.mockImplementation(() => new Promise(() => undefined));
+  fakeDocument.setVisibility("visible");
+  expect(getStatus(consumer)).toBe(CurrentStateStatus.NotShared);
+
+  consumer.stop();
+});
+
+test("ends a lease whose renewal answers after the tab was hidden", async () => {
+  let answerRenewal = () => undefined;
+  watchCurrentStates.mockImplementation(
+    (input) =>
+      new Promise((resolve) => {
+        const answer = () => {
+          resolve(answerWithAccess(input));
+        };
+        if (input.renew_lease)
+          answerRenewal = () => {
+            answer();
+          };
+        else answer();
+      }),
+  );
+  const consumer = await startConsumer();
+  fakeDocument.setVisibility("hidden");
+  await vi.advanceTimersByTimeAsync(PAUSE_DELAY_MILLISECONDS);
+  expect(endWatchLease).not.toHaveBeenCalled();
+
+  answerRenewal();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(getEndedLeases().map((lease) => lease.consumer_id)).toEqual(
+    getRenewalConsumerIds(),
+  );
+
+  consumer.stop();
+});
+
+test("a page that opens in a hidden tab sends its first request when it is visible", async () => {
+  fakeDocument.visibilityState = "hidden";
+  const consumer = await startConsumer();
+  expect(watchCurrentStates).not.toHaveBeenCalled();
+  expect(channel.isWatched).toBe(false);
+
+  fakeDocument.setVisibility("visible");
+  expect(watchCurrentStates).toHaveBeenCalledTimes(1);
+
+  consumer.stop();
+});
+
+test("applies the changes of the relay, and waits for the next full state after a lost event", async () => {
+  const consumer = await startConsumer();
+  watchCurrentStates.mockClear();
+  const first = createPlayerStatus();
+  const [second, third] = [250, 500].map((milliseconds) => ({
+    ...first,
+    observed_at: new Date(
+      Date.parse(first.observed_at) + milliseconds,
+    ).toISOString(),
+  })) as [CurrentState, CurrentState];
+  const getObservedAt = () =>
+    getView(consumer).state?.observed_at ?? "no value";
+
+  channel.send(STATE_DELIVERY_EVENT_NAME, { states: [first], changes: [] });
+  channel.send(STATE_DELIVERY_EVENT_NAME, {
+    states: [],
+    changes: [createCurrentStateChange(first, second)],
+  });
+  expect(getObservedAt()).toBe(second.observed_at);
+
+  // The event with the change from `second` to this state did not arrive
+  const last = {
+    ...third,
+    observed_at: new Date(Date.parse(third.observed_at) + 250).toISOString(),
+  };
+  channel.send(STATE_DELIVERY_EVENT_NAME, {
+    states: [],
+    changes: [createCurrentStateChange(third, last)],
+  });
+  expect(getObservedAt()).toBe(second.observed_at);
+  await vi.advanceTimersByTimeAsync(SHORT_INTERVAL_MILLISECONDS);
+  expect(watchCurrentStates).not.toHaveBeenCalled();
+
+  channel.send(STATE_DELIVERY_EVENT_NAME, { states: [last], changes: [] });
+  expect(getObservedAt()).toBe(last.observed_at);
+
+  consumer.stop();
+});
+
+test("a snapshot without a value keeps only a value that the relay delivered during its request, and the consumer reads again soon", async () => {
   const consumer = await startConsumer();
   // The access stays, but the snapshot has no value, for example after the revocation of a live grant next to a history grant
   let answerRequest = () => undefined;
@@ -477,16 +686,19 @@ test("a snapshot keeps only a value that the relay delivered during its request"
       }),
   );
 
-  consumer.realtimeHandlers.events[ACCESS_CHANGED_EVENT_NAME]({});
+  channel.send(ACCESS_CHANGED_EVENT_NAME, {});
   await vi.advanceTimersByTimeAsync(1_000);
-  consumer.realtimeHandlers.events[STATE_DELIVERY_EVENT_NAME]({
+  channel.send(STATE_DELIVERY_EVENT_NAME, {
     states: [createPlayerStatus()],
   });
   answerRequest();
   await vi.advanceTimersByTimeAsync(0);
   expect(getStatus(consumer)).toBe(CurrentStateStatus.Current);
 
-  consumer.realtimeHandlers.events[ACCESS_CHANGED_EVENT_NAME]({});
+  // After one block of the history lane
+  watchCurrentStates.mockClear();
+  await vi.advanceTimersByTimeAsync(12_000);
+  expect(watchCurrentStates).toHaveBeenCalledTimes(1);
   answerRequest();
   await vi.advanceTimersByTimeAsync(0);
   expect(getStatus(consumer)).toBe(CurrentStateStatus.NoValue);

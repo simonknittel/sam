@@ -1,9 +1,12 @@
 import {
   CapabilityId,
   ConnectorId,
+  createCurrentStateChange,
+  GameLocomotion,
   PLAYER_STATUS_CAPABILITY,
   StateReadAccess,
   type CurrentState,
+  type CurrentStateChange,
 } from "@sam-monorepo/domain";
 import { describe, expect, test } from "vitest";
 import {
@@ -52,6 +55,27 @@ const createPlayerStatus = (
   received_at: receivedAt.toISOString(),
 });
 
+const createVitals = (heartRate: number) => ({
+  health: { current: 100, maximum: 100 },
+  oxygen: { current: 1, maximum: 1 },
+  hunger: { current: 100, maximum: 100 },
+  thirst: { current: 100, maximum: 100 },
+  body_temperature: 36.5,
+  heart_rate: heartRate,
+  gravity: 1,
+  pressure: 1,
+  intoxication_level: 0,
+  locomotion: GameLocomotion.Seated,
+  crew_role: 1,
+  seat_name: null,
+  outside_temperature: 21,
+  has_breathable_air: true,
+  ambient_radiation_rate: 0,
+  player_name: "TestPilot",
+  operator_mode: null,
+  crime_stat: 0,
+});
+
 const millisecondsAfter = (date: Date, milliseconds: number) =>
   new Date(date.getTime() + milliseconds);
 
@@ -60,7 +84,13 @@ const deliver = (
   store: CurrentStateStore,
   states: CurrentState[],
   scope = SCOPE,
-) => applyDeliveredCurrentStates(store, states, scope).store;
+) => applyDeliveredCurrentStates(store, { states, changes: [] }, scope).store;
+
+/** The store after the changes of the relay */
+const deliverChanges = (
+  store: CurrentStateStore,
+  changes: CurrentStateChange[],
+) => applyDeliveredCurrentStates(store, { states: [], changes }, SCOPE).store;
 
 const KEY = getCurrentStateKey(OWNER_ID, CapabilityId.PlayerStatus);
 
@@ -80,11 +110,11 @@ const viewOf = (
     hasProblem,
   });
 
-/** The store after a snapshot with access to the ship status of the owner */
-const applyGranted = (
+/** A snapshot with access to the ship status of the owner */
+const readGranted = (
   store: CurrentStateStore,
   state: CurrentState | null,
-  request: SnapshotRequest,
+  request: SnapshotRequest = REQUEST,
 ) =>
   applyCurrentStateSnapshot(
     store,
@@ -100,6 +130,11 @@ const applyGranted = (
     SCOPE,
     request,
   );
+
+/** The store after the snapshot */
+const applyGranted = (
+  ...parameters: Parameters<typeof readGranted>
+): CurrentStateStore => readGranted(...parameters).store;
 
 describe("the stale state", () => {
   const store = deliver(EMPTY_CURRENT_STATE_STORE, [
@@ -166,7 +201,7 @@ describe("the status without a value", () => {
   });
 
   test("a snapshot with access and without a state gives no value", () => {
-    const store = applyGranted(EMPTY_CURRENT_STATE_STORE, null, REQUEST);
+    const store = applyGranted(EMPTY_CURRENT_STATE_STORE, null);
 
     expect(viewOf(store, RECEIVED_AT).status).toBe(CurrentStateStatus.NoValue);
   });
@@ -179,21 +214,34 @@ describe("the merge of the snapshots and the deliveries", () => {
   test("a snapshot with access and without a value removes the old value", () => {
     // For example a revoked live grant next to a history grant, or a value outside of the live window
     const delivered = deliver(EMPTY_CURRENT_STATE_STORE, [newerState]);
-    const store = applyGranted(delivered, null, REQUEST);
+    const { store, hasUnconfirmedState } = readGranted(delivered, null);
 
     expect(viewOf(store, RECEIVED_AT).status).toBe(CurrentStateStatus.NoValue);
+    expect(hasUnconfirmedState).toBe(false);
   });
 
-  test("a value delivered during the request stays when it is newer", () => {
+  test("a value delivered during the request stays also without a value in the snapshot, until the next one", () => {
     const delivered = deliver(EMPTY_CURRENT_STATE_STORE, [newerState]);
-    const request = { ...REQUEST, changedKeys: new Set([KEY]) };
+    const { store, hasUnconfirmedState } = readGranted(delivered, null, {
+      ...REQUEST,
+      changedKeys: new Set([KEY]),
+    });
 
-    expect(
-      viewOf(applyGranted(delivered, null, request), RECEIVED_AT).state,
-    ).toBe(newerState);
-    expect(
-      viewOf(applyGranted(delivered, olderState, request), RECEIVED_AT).state,
-    ).toBe(newerState);
+    expect(viewOf(store, RECEIVED_AT).state).toBe(newerState);
+    expect(hasUnconfirmedState).toBe(true);
+  });
+
+  test("a snapshot does not replace a value with a newer observation, also when its value arrived later", () => {
+    const store = deliver(EMPTY_CURRENT_STATE_STORE, [newerState]);
+    // The history lane brings the older observation after the live lane
+    const lateState: CurrentState = {
+      ...olderState,
+      received_at: millisecondsAfter(RECEIVED_AT, 10_000).toISOString(),
+    };
+
+    expect(viewOf(applyGranted(store, lateState), RECEIVED_AT).state).toBe(
+      newerState,
+    );
   });
 
   test("a snapshot without access removes the value, and a later delivery stays out", () => {
@@ -211,7 +259,7 @@ describe("the merge of the snapshots and the deliveries", () => {
       ],
       SCOPE,
       REQUEST,
-    );
+    ).store;
 
     expect(viewOf(store, RECEIVED_AT)).toEqual({
       status: CurrentStateStatus.NotShared,
@@ -219,10 +267,15 @@ describe("the merge of the snapshots and the deliveries", () => {
     });
 
     // A late delivery stays out until a snapshot gives the access again
-    expect(applyDeliveredCurrentStates(store, [newerState], SCOPE)).toEqual({
-      store,
-      isSnapshotNecessary: true,
-    });
+    const lateChange = createCurrentStateChange(olderState, newerState)!;
+    for (const delivery of [
+      { states: [newerState], changes: [] },
+      { states: [], changes: [lateChange] },
+    ])
+      expect(applyDeliveredCurrentStates(store, delivery, SCOPE)).toEqual({
+        store,
+        isSnapshotNecessary: true,
+      });
   });
 
   test("an older delivery changes nothing", () => {
@@ -242,6 +295,115 @@ describe("the merge of the snapshots and the deliveries", () => {
     );
 
     expect(store).toBe(EMPTY_CURRENT_STATE_STORE);
+  });
+});
+
+describe("the changes of the relay", () => {
+  /** The same player over the time, with a different heart rate */
+  const createState = (
+    heartRate: number,
+    milliseconds: number,
+  ): CurrentState => {
+    const observedAt = millisecondsAfter(RECEIVED_AT, milliseconds);
+
+    return {
+      ...createPlayerStatus(observedAt),
+      capability_id: CapabilityId.PlayerStatus,
+      capability_version: PLAYER_STATUS_CAPABILITY.version,
+      value: {
+        vitals: createVitals(heartRate),
+        vehicle: null,
+        weapons: null,
+        tracked_contract: null,
+        last_life_event: null,
+      },
+    };
+  };
+
+  const first = createState(70, 0);
+  const second = createState(80, 250);
+  const third = createState(90, 500);
+  const last = createState(100, 750);
+  const getChange = (base: CurrentState, next: CurrentState) =>
+    createCurrentStateChange(base, next)!;
+  const start = deliver(EMPTY_CURRENT_STATE_STORE, [first]);
+  const getState = (store: CurrentStateStore) =>
+    viewOf(store, RECEIVED_AT).state;
+  /** A part of the value that is the same in all states */
+  const getHealth = (store: CurrentStateStore) =>
+    getState(store)?.value.vitals?.health;
+
+  test("a change gives the new value and keeps the objects of the unchanged parts and owners", () => {
+    const otherKey = getCurrentStateKey(
+      OTHER_OWNER_ID,
+      CapabilityId.PlayerStatus,
+    );
+    const store = deliver(start, [
+      createPlayerStatus(RECEIVED_AT, OTHER_OWNER_ID),
+    ]);
+    const nextStore = deliverChanges(store, [getChange(first, second)]);
+
+    expect(getState(nextStore)).toEqual(second);
+    expect(getHealth(nextStore)).toBe(getHealth(store));
+    expect(nextStore.get(otherKey)).toBe(store.get(otherKey));
+  });
+
+  test("a full state with the same parts keeps their objects", () => {
+    const store = deliver(start, [structuredClone(second)]);
+
+    expect(getState(store)).toEqual(second);
+    expect(getHealth(store)).toBe(getHealth(start));
+  });
+
+  test("after a lost change, the last value stays until the next full state", () => {
+    const afterLoss = deliverChanges(start, [getChange(second, third)]);
+    expect(afterLoss).toBe(start);
+
+    const corrected = deliver(afterLoss, [third]);
+    expect(
+      getState(deliverChanges(corrected, [getChange(third, last)])),
+    ).toEqual(last);
+  });
+
+  test("a repeated change and a late change or state change nothing", () => {
+    const store = deliverChanges(start, [
+      getChange(first, second),
+      getChange(second, third),
+    ]);
+
+    expect(
+      deliverChanges(store, [
+        getChange(second, third),
+        getChange(first, second),
+      ]),
+    ).toBe(store);
+    expect(deliver(store, [second, third])).toBe(store);
+  });
+
+  test("a change before the first full state changes nothing, also after a snapshot", () => {
+    const store = applyGranted(EMPTY_CURRENT_STATE_STORE, first);
+
+    expect(deliverChanges(store, [getChange(second, third)])).toBe(store);
+  });
+
+  test("a change still applies after a snapshot with a newer or with an older value", () => {
+    for (const snapshotState of [third, first]) {
+      const store = applyGranted(
+        deliver(EMPTY_CURRENT_STATE_STORE, [second]),
+        snapshotState,
+      );
+
+      expect(
+        getState(deliverChanges(store, [getChange(second, last)])),
+      ).toEqual(last);
+    }
+  });
+
+  test("no change applies after a snapshot without a value", () => {
+    // For example a late delivery from before the revocation of a live grant next to a history grant
+    const store = applyGranted(start, null);
+
+    expect(deliverChanges(store, [getChange(first, second)])).toBe(store);
   });
 });
 
@@ -269,7 +431,7 @@ test("the end of the access moves to the clock of the browser, and removes the v
     ],
     SCOPE,
     { ...REQUEST, accessEndOffsetMilliseconds },
-  );
+  ).store;
   // A delivery keeps the end
   const store = deliver(snapshotStore, [
     createPlayerStatus(millisecondsAfter(RECEIVED_AT, 1_000)),

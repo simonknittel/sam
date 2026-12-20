@@ -85,6 +85,19 @@ export const useCurrentStates = (
     consumer.setScope({ ownerCitizenIds, capabilityIds });
   }, [consumer, ownerCitizenIds, capabilityIds]);
 
+  // Before the start: when the channel is already subscribed, the first request makes the leases
+  useEffect(() => {
+    if (realtimeClient === null || ownCitizenId === null) return;
+
+    return consumer.connectChannel((handlers) =>
+      watchRealtimeChannel(
+        realtimeClient,
+        getRemoteControlProgramChannelName(ownCitizenId),
+        handlers,
+      ),
+    );
+  }, [consumer, realtimeClient, ownCitizenId]);
+
   useEffect(() => {
     if (ownCitizenId === null) return;
 
@@ -93,16 +106,6 @@ export const useCurrentStates = (
       consumer.stop();
     };
   }, [consumer, ownCitizenId]);
-
-  useEffect(() => {
-    if (realtimeClient === null || ownCitizenId === null) return;
-
-    return watchRealtimeChannel(
-      realtimeClient,
-      getRemoteControlProgramChannelName(ownCitizenId),
-      consumer.realtimeHandlers,
-    );
-  }, [consumer, realtimeClient, ownCitizenId]);
 
   // The use cases refuse each read without a citizen
   const problem =

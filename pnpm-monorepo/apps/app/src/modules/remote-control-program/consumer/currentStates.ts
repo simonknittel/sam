@@ -1,10 +1,13 @@
 import {
+  applyCurrentStateChange,
   isCurrentStateStale,
   StateReadAccess,
   type CurrentState,
   type OwnerStateSnapshot,
   type StateCapabilityId,
+  type StateDeliveryEventPayload,
 } from "@sam-monorepo/domain";
+import { replaceEqualDeep } from "@tanstack/react-query";
 
 /** What a consumer knows about one state of one owner */
 export interface OwnerCapabilityState {
@@ -14,6 +17,12 @@ export interface OwnerCapabilityState {
    * value
    */
   readonly state: CurrentState | null;
+  /**
+   * The last value of the relay: its next change applies only to this value.
+   * `state` is a different value when a snapshot was newer. Null before the
+   * first delivery, and when `state` is null.
+   */
+  readonly deliveredState: CurrentState | null;
   /**
    * The end of the live access on the clock of the browser (`Date.now()`).
    * Null without an end, and without access.
@@ -45,24 +54,32 @@ const isInScope = (
   scope.ownerCitizenIds.includes(ownerId) &&
   scope.capabilityIds.includes(capabilityId);
 
-/** The time of the arrival at the relay */
-const getArrivalTime = (state: CurrentState) =>
-  new Date(state.received_at).getTime();
-
-/** Inside the same connector, the newest value applies */
+/**
+ * The value with the newest observation. The time of the arrival cannot tell
+ * it: the live lane is faster than the history lane, thus a value of the
+ * database can arrive at the relay after a newer value of the live lane. For
+ * the same observation, the last arrival wins, for example a full state with
+ * a different context.
+ *
+ * The parts of the value that did not change stay the same objects, thus
+ * their components do not render again.
+ */
 const getNewerState = (
-  first: CurrentState | null,
-  second: CurrentState | null,
+  previous: CurrentState | null,
+  next: CurrentState | null,
 ) => {
-  if (first === null) return second;
-  if (second === null) return first;
+  if (previous === null || next === null) return previous ?? next;
 
-  return getArrivalTime(second) >= getArrivalTime(first) ? second : first;
+  const ageDifference =
+    Date.parse(next.observed_at) - Date.parse(previous.observed_at) ||
+    Date.parse(next.received_at) - Date.parse(previous.received_at);
+  return ageDifference >= 0 ? replaceEqualDeep(previous, next) : previous;
 };
 
 const NOT_SHARED: OwnerCapabilityState = {
   access: StateReadAccess.NotShared,
   state: null,
+  deliveredState: null,
   accessEndsAt: null,
 };
 
@@ -82,23 +99,37 @@ export interface SnapshotRequest {
   readonly accessEndOffsetMilliseconds: number;
 }
 
+export interface CurrentStateSnapshotResult {
+  readonly store: CurrentStateStore;
+  /**
+   * A value that the relay delivered during the request stays, but the
+   * snapshot has no value: the consumer reads again when the database has the
+   * value, or when the relay checked the access again
+   */
+  readonly hasUnconfirmedState: boolean;
+}
+
 /**
- * Applies a snapshot of the app. The snapshot replaces each value, thus a
- * value leaves also when the access stays, but no longer covers the value
- * (principle 5). Examples: a revoked live grant next to a history grant, a
- * remaining grant with a later start, or a value outside of the live window.
- * Only a change during the request stays: a delivered value stays when it is
- * newer, and an ended access stays without access, because the read can be
- * from before the end (the end requests a new snapshot). Without access, the
- * value of the owner leaves at once.
+ * Applies a snapshot of the app. A snapshot with a value keeps a newer value
+ * of the relay, because the database is some seconds behind the live lane.
+ * The access that covers the older value also covers the newer one.
+ *
+ * A snapshot without a value removes the value, also when the access stays,
+ * because the access possibly no longer covers the value (principle 5).
+ * Examples: a revoked live grant next to a history grant, a remaining grant
+ * with a later start, or a value outside of the live window. Only a change
+ * during the request stays: a delivered value, and the end of an access,
+ * because the read can be from before the end (the end requests a new
+ * snapshot). Without access, the value of the owner leaves at once.
  */
 export const applyCurrentStateSnapshot = (
   store: CurrentStateStore,
   snapshots: readonly OwnerStateSnapshot[],
   scope: CurrentStateScope,
   { changedKeys, accessEndOffsetMilliseconds }: SnapshotRequest,
-): CurrentStateStore => {
+): CurrentStateSnapshotResult => {
   const nextStore = new Map<string, OwnerCapabilityState>();
+  let hasUnconfirmedState = false;
 
   for (const snapshot of snapshots) {
     if (!isInScope(scope, snapshot.ownerId, snapshot.capabilityId)) continue;
@@ -111,16 +142,23 @@ export const applyCurrentStateSnapshot = (
         break;
 
       case StateReadAccess.Granted: {
-        const changed = changedKeys.has(key) ? store.get(key) : undefined;
+        const isChanged = changedKeys.has(key);
+        const previous =
+          isChanged || snapshot.state !== null ? store.get(key) : undefined;
         // A delivery never removes the access, thus the access ended
-        if (changed?.access === StateReadAccess.NotShared) {
+        if (isChanged && previous?.access === StateReadAccess.NotShared) {
           nextStore.set(key, NOT_SHARED);
           break;
         }
 
+        const state = getNewerState(previous?.state ?? null, snapshot.state);
+        if (state !== null && snapshot.state === null)
+          hasUnconfirmedState = true;
+
         nextStore.set(key, {
           access: StateReadAccess.Granted,
-          state: getNewerState(changed?.state ?? null, snapshot.state),
+          state,
+          deliveredState: previous?.deliveredState ?? null,
           accessEndsAt:
             snapshot.accessEndsAt === null
               ? null
@@ -136,7 +174,7 @@ export const applyCurrentStateSnapshot = (
     }
   }
 
-  return nextStore;
+  return { store: nextStore, hasUnconfirmedState };
 };
 
 /** Keeps the values of the owners and the capabilities of the scope */
@@ -165,37 +203,58 @@ export interface DeliveredCurrentStatesResult {
 }
 
 /**
- * Applies the states of a delivery of the relay. The relay checks the access
- * at each delivery. A value of an owner and a capability without access in
- * the store stays out: it can come from a new grant, but also from a
- * delivery that the relay checked before the end of the access (principle
+ * Applies a delivery of the relay: full states and changes. The relay checks
+ * the access at each delivery. A value of an owner and a capability without
+ * access in the store stays out: it can come from a new grant, but also from
+ * a delivery that the relay checked before the end of the access (principle
  * 5). Only a new snapshot tells.
+ *
+ * A change that does not apply to the last value of the relay (for example
+ * after a lost event) changes nothing: the next full state corrects the
+ * value.
  */
 export const applyDeliveredCurrentStates = (
   store: CurrentStateStore,
-  states: readonly CurrentState[],
+  { states, changes }: StateDeliveryEventPayload,
   scope: CurrentStateScope,
 ): DeliveredCurrentStatesResult => {
+  /** Each gives the new value of the relay, or null when it does not apply */
+  const updates = [
+    ...states.map((state) => ({
+      ownerId: state.owner_id,
+      capabilityId: state.capability_id,
+      apply: (base: CurrentState | null) => getNewerState(base, state),
+    })),
+    ...changes.map((change) => ({
+      ownerId: change.owner_id,
+      capabilityId: change.capability_id,
+      apply: (base: CurrentState | null) =>
+        base && applyCurrentStateChange(base, change),
+    })),
+  ];
+
   let nextStore: Map<string, OwnerCapabilityState> | null = null;
   let isSnapshotNecessary = false;
 
-  for (const state of states) {
-    if (!isInScope(scope, state.owner_id, state.capability_id)) continue;
+  for (const { ownerId, capabilityId, apply } of updates) {
+    if (!isInScope(scope, ownerId, capabilityId)) continue;
 
-    const key = getCurrentStateKey(state.owner_id, state.capability_id);
+    const key = getCurrentStateKey(ownerId, capabilityId);
     const previous = (nextStore ?? store).get(key);
     if (previous?.access === StateReadAccess.NotShared) {
       isSnapshotNecessary = true;
       continue;
     }
 
-    const newerState = getNewerState(previous?.state ?? null, state);
-    if (previous?.state === newerState) continue;
+    const base = previous?.deliveredState ?? null;
+    const deliveredState = apply(base);
+    if (deliveredState === null || deliveredState === base) continue;
 
     nextStore ??= new Map(store);
     nextStore.set(key, {
       access: StateReadAccess.Granted,
-      state: newerState,
+      state: getNewerState(previous?.state ?? null, deliveredState),
+      deliveredState,
       accessEndsAt: previous?.accessEndsAt ?? null,
     });
   }
