@@ -331,7 +331,7 @@ export const countOlderEntries = async (
 };
 
 /** A grant in the list, by the handle of its citizen */
-const shareGrantItem = (page: Page, granteeHandle: string) =>
+export const shareGrantItem = (page: Page, granteeHandle: string) =>
   sharingPopoverSection(page, SharingPopoverSection.Grants)
     .getByRole("listitem")
     .filter({

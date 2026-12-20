@@ -1,6 +1,11 @@
 import type { Page } from "@playwright/test";
+import { CapabilityId } from "@sam-monorepo/domain";
 import { createCitizen, createShareGrant } from "../fixtures/factories";
-import { FORBIDDEN_TEXT } from "../fixtures/interactions";
+import {
+  clickUntilVisible,
+  FORBIDDEN_TEXT,
+  pickFromSearch,
+} from "../fixtures/interactions";
 import {
   appendLogLines,
   applyDateRange,
@@ -22,9 +27,13 @@ import {
   expectUploadedLines,
   LIVE_UPLOAD_TIMEOUT,
   openOlderEntriesUpload,
+  openSharingPopover,
   relayConnectionState,
   revokeShareGrantInPopover,
+  shareGrantItem,
   ShareGrantKind,
+  SharingPopoverSection,
+  showSharingPopoverSection,
   startBrowserRuntime,
   turnOnLogEntryTypes,
   uploadedLines,
@@ -250,6 +259,73 @@ test("a grant shows the new entries of the owner in realtime, and a revocation s
   await expect(rowOf(granteePage, "Zweite Freigabe")).toBeVisible();
   /** The header row and the entry of the new grant */
   await expect(tableRows(granteePage)).toHaveCount(2);
+});
+
+test("the owner changes the grantee and the data of a grant, and the grant keeps its validity", async ({
+  page,
+  prisma,
+  signIn,
+}) => {
+  const owner = await createCitizen(prisma, {
+    handle: "rcp-eigentuemer",
+    permissionStrings: OWNER_PERMISSIONS,
+  });
+  const [previousGrantee, newGrantee] = [
+    await createCitizen(prisma, { handle: "rcp-bisher" }),
+    await createCitizen(prisma, { handle: "rcp-neu" }),
+  ];
+  // Before the live window
+  const startsAt = daysAgo(3);
+  const { id } = await createShareGrant(prisma, {
+    ownerId: owner.entity.id,
+    granteeCitizenId: previousGrantee.entity.id,
+    startsAt,
+    capabilityIds: [CapabilityId.LogEntries, CapabilityId.PlayerStatus],
+  });
+  await signIn(owner.user);
+  await page.goto(LOG_ANALYZER_PAGE_PATH);
+  await openSharingPopover(page);
+  const section = await showSharingPopoverSection(
+    page,
+    SharingPopoverSection.Grants,
+  );
+  const form = section.getByRole("form", { name: "Live-Freigabe bearbeiten" });
+
+  await clickUntilVisible(
+    shareGrantItem(page, "rcp-bisher").getByRole("button", {
+      name: "Bearbeiten",
+    }),
+    form,
+  );
+  const gameLogs = form.getByRole("checkbox", { name: "Game Logs" });
+  await expect(gameLogs).toBeChecked();
+  await expect(
+    form.getByRole("checkbox", { name: "Kontostand" }),
+  ).not.toBeChecked();
+  await expect(form.getByRole("radio", { name: "Unverändert" })).toBeChecked();
+
+  await form.getByText("Game Logs", { exact: true }).click();
+  await expect(gameLogs).not.toBeChecked();
+  await pickFromSearch(
+    page,
+    form.getByRole("combobox", { name: "Citizen", exact: true }),
+    "rcp-neu",
+  );
+  await form.getByRole("button", { name: "Speichern" }).click();
+
+  await expect(form).toHaveCount(0);
+  await expect(shareGrantItem(page, "rcp-neu")).toBeVisible();
+  await expect(shareGrantItem(page, "rcp-bisher")).toHaveCount(0);
+  await expect(prisma.shareGrant.findMany()).resolves.toEqual([
+    expect.objectContaining({
+      id,
+      granteeCitizenId: newGrantee.entity.id,
+      capabilityIds: [CapabilityId.PlayerStatus],
+      startsAt,
+      endsAt: null,
+      revokedAt: null,
+    }),
+  ]);
 });
 
 test("admin mode replaces the permissions of an admin, but not a grant", async ({
