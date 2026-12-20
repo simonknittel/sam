@@ -154,7 +154,7 @@ export const Position = ({
 
           <div
             className={clsx("flex flex-1 flex-col gap-2 @3xl:grid", {
-              "@3xl:grid-cols-[1fr_96px_256px_256px]": isLiveStatusColumnShown,
+              "@3xl:grid-cols-[1fr_160px_224px_224px]": isLiveStatusColumnShown,
               "@3xl:grid-cols-[1fr_256px_256px]":
                 supportsStaffing && !isLiveStatusColumnShown,
               "@3xl:grid-cols-[1fr_256px]": !supportsStaffing,

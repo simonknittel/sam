@@ -2,14 +2,18 @@ import { CurrentStateStatus } from "@/modules/remote-control-program/consumer/cu
 import {
   CapabilityId,
   ConnectorId,
+  GAME_SESSION_CAPABILITY,
   GameDeploymentState,
   GameEventType,
   GameLocomotion,
   GameMasterMode,
   GameQuantumTravelState,
+  GameSessionState,
   GameVehicleType,
+  LOCATION_CAPABILITY,
   PLAYER_STATUS_CAPABILITY,
   type LifeEvent,
+  type LocationValue,
   type PlayerStatusValue,
   type PlayerVitals,
   type VehicleStatus,
@@ -18,13 +22,15 @@ import { describe, expect, test } from "vitest";
 import {
   getCountermeasureSeverities,
   getLifeState,
+  getLineupStatus,
+  getNewestStateView,
   getPersonSeverity,
-  getPlayerStatusParts,
   getShipSeverity,
   getShipValueSeverities,
   getVitalSeverities,
   LifeState,
   LiveStatusSeverity,
+  type LineupStateViews,
   type VitalSeverities,
 } from "./lineupLiveStatus";
 
@@ -610,74 +616,164 @@ describe("the severities of the hull and of the shields", () => {
   });
 });
 
-describe("the person and the ship of one player_status", () => {
+describe("the parts of the lineup status", () => {
   const RECEIVED_AT = new Date("2026-11-29T18:00:00.000Z");
+  const SHARD = "pub_euw1b_10000000_100";
+  const LOCATION: LocationValue = {
+    locations: [
+      { id: "NyxSolarSystem", name: "Nyx System" },
+      { id: "Nyx_Levski", name: "Levski" },
+    ],
+    jurisdiction: null,
+    is_armistice_zone: false,
+  };
+  const PLAYER_STATUS: PlayerStatusValue = {
+    vitals: HEALTHY_VITALS,
+    vehicle: FLYING_VEHICLE,
+    weapons: null,
+    tracked_contract: null,
+    last_life_event: null,
+  };
+  const NO_VALUE = { status: CurrentStateStatus.NoValue, value: null };
+  const NOT_SHARED = {
+    status: CurrentStateStatus.NotShared,
+    state: null,
+  } as const;
 
-  const createView = (
-    status: CurrentStateStatus.Stale | CurrentStateStatus.Current,
-    value: PlayerStatusValue,
-  ) =>
-    ({
+  const CONTEXT = {
+    observed_at: RECEIVED_AT.toISOString(),
+    game_environment: "LIVE",
+    game_build: null,
+    owner_id: "owner",
+    connector_id: ConnectorId.Grpc,
+    received_at: RECEIVED_AT.toISOString(),
+  };
+
+  type StatusWithValue = CurrentStateStatus.Stale | CurrentStateStatus.Current;
+
+  const createViews = (
+    status: StatusWithValue,
+    playerStatus: PlayerStatusValue,
+    sessionState = GameSessionState.InGame,
+  ): LineupStateViews => ({
+    playerStatus: {
       status,
+      receivedAt: RECEIVED_AT,
       state: {
+        ...CONTEXT,
         capability_id: CapabilityId.PlayerStatus,
         capability_version: PLAYER_STATUS_CAPABILITY.version,
-        value,
-        observed_at: RECEIVED_AT.toISOString(),
-        game_environment: "LIVE",
-        game_build: null,
-        owner_id: "owner",
-        connector_id: ConnectorId.Grpc,
-        received_at: RECEIVED_AT.toISOString(),
+        value: playerStatus,
       },
+    },
+    location: {
+      status,
       receivedAt: RECEIVED_AT,
-    }) as const;
+      state: {
+        ...CONTEXT,
+        capability_id: CapabilityId.Location,
+        capability_version: LOCATION_CAPABILITY.version,
+        value: LOCATION,
+      },
+    },
+    gameSession: {
+      status,
+      receivedAt: RECEIVED_AT,
+      state: {
+        ...CONTEXT,
+        capability_id: CapabilityId.GameSession,
+        capability_version: GAME_SESSION_CAPABILITY.version,
+        value: {
+          state: sessionState,
+          game_mode: "SC_Default",
+          debug: {
+            frames_per_second: 60,
+            frame_time_milliseconds: 16,
+            video_memory_used: 1,
+            video_memory_budget: 2,
+            ping_milliseconds: 30,
+            server_frames_per_second: 20,
+            universe_time: 0,
+            shard: SHARD,
+          },
+        },
+      },
+    },
+  });
 
-  // An empty part shows like a state without a value
-  test("an empty part has no value", () => {
+  test("a player in the universe has all parts, and an empty part has no value", () => {
     expect(
-      getPlayerStatusParts(
-        createView(CurrentStateStatus.Current, {
-          vitals: HEALTHY_VITALS,
+      getLineupStatus(
+        createViews(CurrentStateStatus.Current, {
+          ...PLAYER_STATUS,
           vehicle: null,
-          weapons: null,
-          tracked_contract: null,
-          last_life_event: null,
         }),
       ),
     ).toEqual({
       vitals: { status: CurrentStateStatus.Current, value: HEALTHY_VITALS },
-      vehicle: { status: CurrentStateStatus.NoValue, value: null },
+      vehicle: NO_VALUE,
+      location: { status: CurrentStateStatus.Current, value: LOCATION },
       lifeState: LifeState.Alive,
-    });
-    expect(
-      getPlayerStatusParts(
-        createView(CurrentStateStatus.Stale, {
-          vitals: null,
-          vehicle: FLYING_VEHICLE,
-          weapons: null,
-          tracked_contract: null,
-          last_life_event: {
-            type: GameEventType.ActorDead,
-            occurred_at: RECEIVED_AT.toISOString(),
-          },
-        }),
-      ),
-    ).toEqual({
-      vitals: { status: CurrentStateStatus.NoValue, value: null },
-      vehicle: { status: CurrentStateStatus.Stale, value: FLYING_VEHICLE },
-      lifeState: LifeState.Dead,
+      contract: null,
+      shard: SHARD,
+      sessionStateOutsideOfUniverse: null,
     });
   });
 
-  test("a state without a value gives its status to both parts", () => {
+  // The last values of the universe are not stale yet, but no longer correct
+  test.each([GameSessionState.FrontEnd, GameSessionState.Loading])(
+    "the session state %s hides the values of the universe",
+    (sessionState) => {
+      expect(
+        getLineupStatus(
+          createViews(CurrentStateStatus.Current, PLAYER_STATUS, sessionState),
+        ),
+      ).toEqual({
+        vitals: NO_VALUE,
+        vehicle: NO_VALUE,
+        location: NO_VALUE,
+        lifeState: null,
+        contract: null,
+        shard: null,
+        sessionStateOutsideOfUniverse: sessionState,
+      });
+    },
+  );
+
+  test("stale values stay, also from before the main menu", () => {
+    expect(
+      getLineupStatus(
+        createViews(
+          CurrentStateStatus.Stale,
+          PLAYER_STATUS,
+          GameSessionState.FrontEnd,
+        ),
+      ),
+    ).toMatchObject({
+      vehicle: { status: CurrentStateStatus.Stale, value: FLYING_VEHICLE },
+      location: { status: CurrentStateStatus.Stale, value: LOCATION },
+      sessionStateOutsideOfUniverse: null,
+    });
+  });
+
+  // Each state has its own grant
+  test("a location without a shared player status shows alone", () => {
+    const views: LineupStateViews = {
+      ...createViews(CurrentStateStatus.Current, PLAYER_STATUS),
+      playerStatus: NOT_SHARED,
+      gameSession: NOT_SHARED,
+    };
     const part = { status: CurrentStateStatus.NotShared, value: null };
 
-    expect(
-      getPlayerStatusParts({
-        status: CurrentStateStatus.NotShared,
-        state: null,
-      }),
-    ).toEqual({ vitals: part, vehicle: part, lifeState: null });
+    expect(getLineupStatus(views)).toEqual({
+      vitals: part,
+      vehicle: part,
+      location: { status: CurrentStateStatus.Current, value: LOCATION },
+      lifeState: null,
+      contract: null,
+      shard: null,
+      sessionStateOutsideOfUniverse: null,
+    });
+    expect(getNewestStateView(views)).toBe(views.location);
   });
 });

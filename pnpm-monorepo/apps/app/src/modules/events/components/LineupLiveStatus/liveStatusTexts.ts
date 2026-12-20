@@ -1,37 +1,37 @@
 import { CurrentStateStatus } from "@/modules/remote-control-program/consumer/currentStates";
-import { GameLocomotion, GameMasterMode } from "@sam-monorepo/domain";
+import {
+  GameCrewRole,
+  GameLocomotion,
+  GameMasterMode,
+} from "@sam-monorepo/domain";
 import type { IconType } from "react-icons";
 import {
-  FaArrowsUpDownLeftRight,
   FaAtom,
-  FaBolt,
+  FaBullseye,
   FaBurst,
   FaChair,
-  FaCloudSun,
+  FaClock,
   FaCrosshairs,
   FaDroplet,
-  FaFireFlameSimple,
+  FaFileSignature,
+  FaGamepad,
   FaGasPump,
-  FaGaugeHigh,
-  FaGaugeSimple,
   FaHandcuffs,
+  FaHandshake,
   FaHeart,
   FaHeartCrack,
-  FaHeartPulse,
-  FaLightbulb,
-  FaLinkSlash,
-  FaLungs,
-  FaMountain,
+  FaLocationDot,
   FaPersonWalking,
-  FaPowerOff,
+  FaPlaneArrival,
   FaRadiation,
   FaRocket,
+  FaRoute,
+  FaServer,
   FaShieldHalved,
   FaSliders,
   FaTemperatureHalf,
   FaUtensils,
   FaWaveSquare,
-  FaWeightHanging,
   FaWind,
   FaWrench,
 } from "react-icons/fa6";
@@ -49,42 +49,45 @@ export const LINEUP_SHIP_ICON: IconType = FaRocket;
 
 /** The rows of the popover */
 export enum LiveStatusField {
+  Location = "location",
+  /** Only in an armistice zone */
+  ArmisticeZone = "armistice_zone",
+  /** Only in the main menu and in a loading screen */
+  SessionState = "session_state",
+  Shard = "shard",
+  /** Only with a tracked contract */
+  Contract = "contract",
+  Objective = "objective",
   /** Only for a downed or dead player */
   LifeState = "life_state",
   Health = "health",
   Oxygen = "oxygen",
   Hunger = "hunger",
   Thirst = "thirst",
+  /** Only outside of the normal range, because it changes the color of the icon */
   BodyTemperature = "body_temperature",
-  HeartRate = "heart_rate",
-  Gravity = "gravity",
-  Pressure = "pressure",
   Locomotion = "locomotion",
-  Seat = "seat",
-  OutsideTemperature = "outside_temperature",
+  /** Only in a seat with a role */
+  CrewRole = "crew_role",
   /** Only with radiation */
   Radiation = "radiation",
-  BreathableAir = "breathable_air",
   /** Only with a CrimeStat */
   CrimeStat = "crime_stat",
   VehicleName = "vehicle_name",
-  Speed = "speed",
   HydrogenFuel = "hydrogen_fuel",
   /** Only with a quantum drive */
   QuantumFuel = "quantum_fuel",
-  Boost = "boost",
-  GLoad = "g_load",
-  AltitudeAboveGround = "altitude_above_ground",
   Decoys = "decoys",
   Noise = "noise",
-  MainPower = "main_power",
-  ThrusterPower = "thruster_power",
   WeaponPower = "weapon_power",
   ShieldPower = "shield_power",
   HullHealth = "hull_health",
-  Lights = "lights",
-  Decoupled = "decoupled",
   MasterMode = "master_mode",
+  /** Only with a destination: the drive aligns or travels */
+  QuantumTravel = "quantum_travel",
+  TimeToArrival = "time_to_arrival",
+  /** Only for a landed ship */
+  Landed = "landed",
 }
 
 interface LiveStatusFieldLabel {
@@ -96,6 +99,15 @@ interface LiveStatusFieldLabel {
 export const LIVE_STATUS_FIELD_LABELS: Readonly<
   Record<LiveStatusField, LiveStatusFieldLabel>
 > = {
+  [LiveStatusField.Location]: { label: "Standort", icon: FaLocationDot },
+  [LiveStatusField.ArmisticeZone]: {
+    label: "Armistice Zone",
+    icon: FaHandshake,
+  },
+  [LiveStatusField.SessionState]: { label: "Spiel", icon: FaGamepad },
+  [LiveStatusField.Shard]: { label: "Shard", icon: FaServer },
+  [LiveStatusField.Contract]: { label: "Contract", icon: FaFileSignature },
+  [LiveStatusField.Objective]: { label: "Ziel", icon: FaBullseye },
   [LiveStatusField.LifeState]: { label: "Zustand", icon: FaHeartCrack },
   [LiveStatusField.Health]: { label: "Gesundheit", icon: FaHeart },
   [LiveStatusField.Oxygen]: { label: "Sauerstoff", icon: FaWind },
@@ -105,44 +117,25 @@ export const LIVE_STATUS_FIELD_LABELS: Readonly<
     label: "Körpertemperatur",
     icon: FaTemperatureHalf,
   },
-  [LiveStatusField.HeartRate]: { label: "Puls", icon: FaHeartPulse },
-  [LiveStatusField.Gravity]: { label: "Schwerkraft", icon: FaWeightHanging },
-  [LiveStatusField.Pressure]: { label: "Druck", icon: FaGaugeSimple },
   [LiveStatusField.Locomotion]: {
     label: "Fortbewegung",
     icon: FaPersonWalking,
   },
-  [LiveStatusField.Seat]: { label: "Sitz", icon: FaChair },
-  [LiveStatusField.OutsideTemperature]: {
-    label: "Außentemperatur",
-    icon: FaCloudSun,
-  },
+  [LiveStatusField.CrewRole]: { label: "Rolle", icon: FaChair },
   [LiveStatusField.Radiation]: { label: "Strahlung", icon: FaRadiation },
-  [LiveStatusField.BreathableAir]: { label: "Atembare Luft", icon: FaLungs },
   [LiveStatusField.CrimeStat]: { label: "CrimeStat", icon: FaHandcuffs },
   [LiveStatusField.VehicleName]: { label: "Modell", icon: LINEUP_SHIP_ICON },
-  [LiveStatusField.Speed]: { label: "Geschwindigkeit", icon: FaGaugeHigh },
   [LiveStatusField.HydrogenFuel]: { label: "Hydrogen", icon: FaGasPump },
   [LiveStatusField.QuantumFuel]: { label: "Quantum Fuel", icon: FaAtom },
-  [LiveStatusField.Boost]: { label: "Boost", icon: FaBolt },
-  [LiveStatusField.GLoad]: {
-    label: "G-Force",
-    icon: FaArrowsUpDownLeftRight,
-  },
-  [LiveStatusField.AltitudeAboveGround]: { label: "Höhe", icon: FaMountain },
   [LiveStatusField.Decoys]: { label: "Decoys", icon: FaBurst },
   [LiveStatusField.Noise]: { label: "Noise", icon: FaWaveSquare },
-  [LiveStatusField.MainPower]: { label: "Energie", icon: FaPowerOff },
-  [LiveStatusField.ThrusterPower]: {
-    label: "Triebwerke",
-    icon: FaFireFlameSimple,
-  },
   [LiveStatusField.WeaponPower]: { label: "Waffen", icon: FaCrosshairs },
   [LiveStatusField.ShieldPower]: { label: "Schilde", icon: FaShieldHalved },
   [LiveStatusField.HullHealth]: { label: "Hull", icon: FaWrench },
-  [LiveStatusField.Lights]: { label: "Beleuchtung", icon: FaLightbulb },
-  [LiveStatusField.Decoupled]: { label: "Decoupled", icon: FaLinkSlash },
   [LiveStatusField.MasterMode]: { label: "Mode", icon: FaSliders },
+  [LiveStatusField.QuantumTravel]: { label: "Quantum Travel", icon: FaRoute },
+  [LiveStatusField.TimeToArrival]: { label: "Ankunft", icon: FaClock },
+  [LiveStatusField.Landed]: { label: "Gelandet", icon: FaPlaneArrival },
 };
 
 /** The text of the lineup when the viewer has no grant and when the owner has no value */
@@ -239,3 +232,13 @@ const LOCOMOTION_TEXTS: ReadonlyMap<number, string> = new Map([
 
 export const formatLocomotion = (locomotion: number) =>
   LOCOMOTION_TEXTS.get(locomotion) ?? `Unbekannt (${locomotion})`;
+
+const CREW_ROLE_TEXTS: ReadonlyMap<number, string> = new Map([
+  [GameCrewRole.Pilot, "Pilot"],
+  [GameCrewRole.Gunner, "Gunner"],
+  [GameCrewRole.Crew, "Crew"],
+]);
+
+/** Null without a seat, in a seat without a role, and for an unknown value of the game */
+export const formatCrewRole = (crewRole: number) =>
+  CREW_ROLE_TEXTS.get(crewRole) ?? null;

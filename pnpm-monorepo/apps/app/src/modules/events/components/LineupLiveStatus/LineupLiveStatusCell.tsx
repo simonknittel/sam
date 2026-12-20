@@ -1,6 +1,7 @@
 "use client";
 
 import { PopoverBaseUI } from "@/modules/common/components/PopoverBaseUI";
+import { formatSessionState } from "@/modules/friend-list/utils/friendListTexts";
 import { CurrentStateStatus } from "@/modules/remote-control-program/consumer/currentStates";
 import {
   CapabilityId,
@@ -11,13 +12,13 @@ import clsx from "clsx";
 import type { IconType } from "react-icons";
 import { FaSkull, FaUser, FaUserInjured } from "react-icons/fa6";
 import {
+  getLineupStatus,
   getPersonSeverity,
-  getPlayerStatusParts,
   getShipSeverity,
   LifeState,
   LiveStatusSeverity,
-  type PlayerStatusParts,
-  type PlayerStatusPartView,
+  type LineupStatus,
+  type LineupStatusPartView,
 } from "../../utils/lineupLiveStatus";
 import { LineupLiveStatusDetails } from "./LineupLiveStatusDetails";
 import { useLineupLiveStatus } from "./LineupLiveStatusProvider";
@@ -35,7 +36,7 @@ import {
 /** Without readable live data, or with a stale value */
 const GREY_ICON_CLASS_NAME = "text-neutral-600";
 
-const getShipIcon = (vehicle: PlayerStatusPartView<VehicleStatus>) => {
+const getShipIcon = (vehicle: LineupStatusPartView<VehicleStatus>) => {
   switch (vehicle.status) {
     case CurrentStateStatus.Current: {
       const severity = getShipSeverity(vehicle.value);
@@ -72,7 +73,7 @@ const LIFE_STATE_ICONS: Readonly<
  */
 const getPersonIcon = (
   playerStatus: CurrentStateStatus,
-  { vitals, lifeState }: PlayerStatusParts,
+  { vitals, lifeState }: Pick<LineupStatus, "vitals" | "lifeState">,
 ) => {
   if (
     playerStatus === CurrentStateStatus.Current &&
@@ -88,7 +89,7 @@ const getPersonIcon = (
   return getVitalsIcon(vitals);
 };
 
-const getVitalsIcon = (vitals: PlayerStatusPartView<PlayerVitals>) => {
+const getVitalsIcon = (vitals: LineupStatusPartView<PlayerVitals>) => {
   switch (vitals.status) {
     case CurrentStateStatus.Current: {
       const severity = getPersonSeverity(vitals.value);
@@ -122,6 +123,28 @@ const getVitalsIcon = (vitals: PlayerStatusPartView<PlayerVitals>) => {
   }
 };
 
+/** The smallest area, for example `Levski`. Null without a location. */
+const getLocationLabel = ({
+  location,
+  sessionStateOutsideOfUniverse,
+}: LineupStatus) => {
+  if (sessionStateOutsideOfUniverse !== null)
+    return {
+      name: "Spiel",
+      value: formatSessionState(sessionStateOutsideOfUniverse),
+      isStale: false,
+    };
+
+  const area = location.value?.locations.at(-1);
+  return area
+    ? {
+        name: "Standort",
+        value: area.name,
+        isStale: location.status === CurrentStateStatus.Stale,
+      }
+    : null;
+};
+
 interface Props {
   readonly citizen: { readonly id: string; readonly handle: string | null };
 }
@@ -131,52 +154,74 @@ interface Props {
  * color of the vitals (a different icon for a downed or dead player), and
  * the ship icon with the color of the hull, of the shields and of the
  * countermeasures. Without readable current vitals, the person icon is
- * grey. The ship icon shows only with a vehicle. The popover shows the
- * values.
+ * grey. The ship icon shows only with a vehicle. The location shows next to
+ * the icons, or the main menu and the loading screen in its place. The popover
+ * shows the values.
  */
 export const LineupLiveStatusCell = ({ citizen }: Props) => {
   const { getState, now } = useLineupLiveStatus();
-  const playerStatus = getState(citizen.id, CapabilityId.PlayerStatus);
-  const parts = getPlayerStatusParts(playerStatus);
+  const views = {
+    playerStatus: getState(citizen.id, CapabilityId.PlayerStatus),
+    location: getState(citizen.id, CapabilityId.Location),
+    gameSession: getState(citizen.id, CapabilityId.GameSession),
+  };
+  const status = getLineupStatus(views);
 
-  const personIcon = getPersonIcon(playerStatus.status, parts);
-  const shipIcon = getShipIcon(parts.vehicle);
+  const personIcon = getPersonIcon(views.playerStatus.status, status);
+  const shipIcon = getShipIcon(status.vehicle);
+  const locationLabel = getLocationLabel(status);
   const PersonIcon = personIcon.icon;
 
   return (
     <PopoverBaseUI
       title={`Live-Status von ${citizen.handle ?? "Unbekannt"}`}
-      triggerClassName="-mx-1 flex w-fit cursor-help items-center gap-1.5 rounded-secondary p-1 hover:bg-white/10 focus-visible:bg-white/10 active:bg-white/20"
+      triggerClassName="-mx-1 flex w-fit max-w-full cursor-help items-center gap-1.5 rounded-secondary p-1 hover:bg-white/10 focus-visible:bg-white/10 active:bg-white/20"
       // The content sets the width: one or two columns. On a phone, the popover with one column can be taller than the space on each side of the cell.
       childrenClassName="max-h-(--available-height) overflow-y-auto overscroll-contain text-sm"
       trigger={
         <>
           {/* One text, because the browser adds a space between the items of a flex container */}
           <span className="sr-only">
-            {shipIcon
-              ? `${personIcon.text}, ${shipIcon.text}`
-              : personIcon.text}
+            {[
+              personIcon.text,
+              shipIcon?.text,
+              locationLabel && `${locationLabel.name}: ${locationLabel.value}`,
+            ]
+              .filter(Boolean)
+              .join(", ")}
           </span>
 
           <PersonIcon
             aria-hidden
-            className={clsx("size-5", personIcon.className)}
+            className={clsx("size-5 flex-none", personIcon.className)}
           />
 
           {shipIcon && (
             <LINEUP_SHIP_ICON
               aria-hidden
-              className={clsx("size-5", shipIcon.className)}
+              className={clsx("size-5 flex-none", shipIcon.className)}
             />
+          )}
+
+          {locationLabel && (
+            <span
+              aria-hidden
+              title={locationLabel.value}
+              className={clsx(
+                "line-clamp-2 min-w-0 text-left text-xs leading-tight break-words",
+                {
+                  "text-neutral-500": locationLabel.isStale,
+                  "text-neutral-300": !locationLabel.isStale,
+                },
+              )}
+            >
+              {locationLabel.value}
+            </span>
           )}
         </>
       }
     >
-      <LineupLiveStatusDetails
-        playerStatus={playerStatus}
-        parts={parts}
-        now={now}
-      />
+      <LineupLiveStatusDetails views={views} status={status} now={now} />
     </PopoverBaseUI>
   );
 };

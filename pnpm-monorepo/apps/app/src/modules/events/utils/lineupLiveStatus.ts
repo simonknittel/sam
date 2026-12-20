@@ -4,10 +4,13 @@ import {
 } from "@/modules/remote-control-program/consumer/currentStates";
 import {
   GameEventType,
+  isOutsideOfUniverse,
   type CapabilityId,
   type LifeEvent,
+  type LocationValue,
   type PlayerVitals,
   type StatValue,
+  type TrackedContract,
   type VehicleStatus,
 } from "@sam-monorepo/domain";
 
@@ -119,7 +122,7 @@ const LOW_COUNTERMEASURE_COUNT = 3;
  * The decimals of the values in the popover. The limits compare the shown
  * value, thus a pulse of 89.6 ("90") is yellow.
  */
-export const HEART_RATE_DECIMALS = 0;
+const HEART_RATE_DECIMALS = 0;
 export const STAT_DECIMALS = 1;
 export const TEMPERATURE_DECIMALS = 1;
 export const RADIATION_DECIMALS = 3;
@@ -390,48 +393,128 @@ export type StatusWithoutValue = Extract<
 >["status"];
 
 /**
- * A part of `player_status` with the status of the state: the vitals for
- * the person, or the vehicle for the ship
+ * A part of the lineup status with the status of its state, for example the
+ * vitals for the person or the vehicle for the ship
  */
-export type PlayerStatusPartView<Part> =
+export type LineupStatusPartView<Part> =
   | { readonly status: StatusWithoutValue; readonly value: null }
   | {
       readonly status: CurrentStateStatus.Stale | CurrentStateStatus.Current;
       readonly value: Part;
     };
 
-export interface PlayerStatusParts {
-  readonly vitals: PlayerStatusPartView<PlayerVitals>;
-  readonly vehicle: PlayerStatusPartView<VehicleStatus>;
-  /** Null without a state */
-  readonly lifeState: LifeState | null;
+/** The states of one citizen, as the consumer client gives them */
+export interface LineupStateViews {
+  readonly playerStatus: CurrentStateView<CapabilityId.PlayerStatus>;
+  readonly location: CurrentStateView<CapabilityId.Location>;
+  readonly gameSession: CurrentStateView<CapabilityId.GameSession>;
 }
+
+export interface LineupStatus {
+  readonly vitals: LineupStatusPartView<PlayerVitals>;
+  readonly vehicle: LineupStatusPartView<VehicleStatus>;
+  readonly location: LineupStatusPartView<LocationValue>;
+  /** Null without a `player_status` */
+  readonly lifeState: LifeState | null;
+  readonly contract: TrackedContract | null;
+  /** The name of the game, for example `pub_euw1b_9873572_100` */
+  readonly shard: string | null;
+  /**
+   * A raw value (see `GameSessionState`), only in the main menu and in a
+   * loading screen. Else null.
+   */
+  readonly sessionStateOutsideOfUniverse: number | null;
+}
+
+const NO_VALUE = { status: CurrentStateStatus.NoValue, value: null } as const;
 
 const getPartView = <Part>(
   status: CurrentStateStatus.Stale | CurrentStateStatus.Current,
   value: Part | null,
-): PlayerStatusPartView<Part> =>
-  value === null
-    ? { status: CurrentStateStatus.NoValue, value: null }
-    : { status, value };
+): LineupStatusPartView<Part> =>
+  value === null ? NO_VALUE : { status, value };
 
-/**
- * The person and the ship of the lineup status come from one `player_status`.
- * An empty part shows like a state without a value: the game gives no vitals,
- * or the player sits in no powered vehicle.
- */
-export const getPlayerStatusParts = (
+const getPlayerParts = (
   view: CurrentStateView<CapabilityId.PlayerStatus>,
-): PlayerStatusParts => {
+): Pick<LineupStatus, "vitals" | "vehicle" | "lifeState" | "contract"> => {
   if (view.state === null) {
     const partView = { status: view.status, value: null };
-    return { vitals: partView, vehicle: partView, lifeState: null };
+    return {
+      vitals: partView,
+      vehicle: partView,
+      lifeState: null,
+      contract: null,
+    };
   }
 
-  const { vitals, vehicle, last_life_event } = view.state.value;
+  const { vitals, vehicle, last_life_event, tracked_contract } =
+    view.state.value;
   return {
     vitals: getPartView(view.status, vitals),
     vehicle: getPartView(view.status, vehicle),
     lifeState: getLifeState(last_life_event),
+    contract: tracked_contract,
   };
 };
+
+/**
+ * The parts of the lineup status of one citizen. An empty part shows like a
+ * state without a value: the game gives no vitals, or the player sits in no
+ * powered vehicle. In the main menu and in a loading screen, the last values
+ * of the universe are not stale yet, but no longer correct: the parts have no
+ * value then.
+ */
+export const getLineupStatus = ({
+  playerStatus,
+  location,
+  gameSession,
+}: LineupStateViews): LineupStatus => {
+  const sessionState =
+    gameSession.status === CurrentStateStatus.Current
+      ? gameSession.state.value.state
+      : null;
+
+  if (isOutsideOfUniverse(sessionState))
+    return {
+      vitals: NO_VALUE,
+      vehicle: NO_VALUE,
+      location: NO_VALUE,
+      lifeState: null,
+      contract: null,
+      shard: null,
+      sessionStateOutsideOfUniverse: sessionState,
+    };
+
+  return {
+    ...getPlayerParts(playerStatus),
+    location:
+      location.state === null
+        ? { status: location.status, value: null }
+        : { status: location.status, value: location.state.value },
+    shard: gameSession.state?.value.debug?.shard ?? null,
+    sessionStateOutsideOfUniverse: null,
+  };
+};
+
+type LineupStateView = LineupStateViews[keyof LineupStateViews];
+
+/** A view with a value */
+export type LineupStateViewWithValue = Extract<
+  LineupStateView,
+  { readonly receivedAt: Date }
+>;
+
+/** For the age of the lineup status. Null when no state has a value. */
+export const getNewestStateView = ({
+  playerStatus,
+  location,
+  gameSession,
+}: LineupStateViews) =>
+  [playerStatus, location, gameSession].reduce<LineupStateViewWithValue | null>(
+    (newest, view) =>
+      view.state !== null &&
+      (newest === null || view.receivedAt > newest.receivedAt)
+        ? view
+        : newest,
+    null,
+  );

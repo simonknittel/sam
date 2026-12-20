@@ -16,6 +16,8 @@ import type { PositionType } from "../Position";
 /** The lineup shows no wallet balance. The procedure accepts only these. */
 const LINEUP_CAPABILITY_IDS: readonly StateCapabilityId[] = [
   CapabilityId.PlayerStatus,
+  CapabilityId.Location,
+  CapabilityId.GameSession,
 ];
 
 /** The procedure of the lineup status (`lineupLiveStatus` of the app router) */

@@ -3,6 +3,7 @@ import {
   CapabilityId,
   CONNECTOR_CATALOG,
   ConnectorId,
+  LOCATION_CAPABILITY,
   PLAYER_STATUS_CAPABILITY,
   StateReadAccess,
   WatchLeaseRenewal,
@@ -19,6 +20,7 @@ import {
   createShareGrantRow,
   EVERYONE_GRANTEE,
   GRPC_FRAME_FIXTURES,
+  LOCATION_VALUE,
   PLAYER_STATUS_VALUE,
 } from "../../test/remoteControlProgram.js";
 import {
@@ -42,7 +44,7 @@ const parseInput = (ownerCitizenIds: string[], capabilityIds: CapabilityId[]) =>
     renew_lease: false,
   });
 
-test("the lineup status reads only player_status, with the grants of the owners", async () => {
+test("the lineup status reads only its own states, with the grants of the owners", async () => {
   const viewer = await createCitizenActor("viewer", STATE_PERMISSIONS);
   const [sharingOwner, otherOwner] = await Promise.all(
     ["sharingOwner", "otherOwner"].map((handle) =>
@@ -52,22 +54,27 @@ test("the lineup status reads only player_status, with the grants of the owners"
   await createShareGrantRow(sharingOwner!.id, EVERYONE_GRANTEE, undefined, [
     CapabilityId.PlayerStatus,
   ]);
-  for (const owner of [sharingOwner!, otherOwner!])
-    await prisma.remoteControlProgramCurrentState.create({
-      data: {
+  const states = [
+    { capability: PLAYER_STATUS_CAPABILITY, value: PLAYER_STATUS_VALUE },
+    { capability: LOCATION_CAPABILITY, value: LOCATION_VALUE },
+  ];
+  await prisma.remoteControlProgramCurrentState.createMany({
+    data: [sharingOwner!, otherOwner!].flatMap((owner) =>
+      states.map(({ capability, value }) => ({
         ownerId: owner.id,
-        capabilityId: CapabilityId.PlayerStatus,
+        capabilityId: capability.id,
         connectorId: ConnectorId.Grpc,
         runtimeId: RUNTIME_ID,
         connectorVersion: CONNECTOR_CATALOG[ConnectorId.Grpc].version,
-        capabilityVersion: PLAYER_STATUS_CAPABILITY.version,
+        capabilityVersion: capability.version,
         mappingVersion: GRPC_FRAME_FIXTURES.mapping_version,
-        value: PLAYER_STATUS_VALUE,
+        value,
         gameEnvironment: "LIVE",
         observedAt: TEST_NOW,
         receivedAt: TEST_NOW,
-      },
-    });
+      })),
+    ),
+  });
   const ownerCitizenIds = [sharingOwner!.id, otherOwner!.id];
 
   // The deprecated states and the states of other consumers are not a part of the lineup status
@@ -78,7 +85,10 @@ test("the lineup status reads only player_status, with the grants of the owners"
   ])
     expect(parseInput(ownerCitizenIds, [capabilityId]).success).toBe(false);
 
-  const input = parseInput(ownerCitizenIds, [CapabilityId.PlayerStatus]);
+  const input = parseInput(ownerCitizenIds, [
+    CapabilityId.PlayerStatus,
+    CapabilityId.Location,
+  ]);
   expect(input.success).toBe(true);
   const snapshot = await watchLineupLiveStatus(
     createTestApplicationContext().context,
@@ -86,21 +96,17 @@ test("the lineup status reads only player_status, with the grants of the owners"
     input.data!,
   );
 
-  expect(snapshot).toMatchObject({
-    renewal: { status: WatchLeaseRenewal.NotRequested },
-    states: [
-      {
-        ownerId: sharingOwner!.id,
-        capabilityId: CapabilityId.PlayerStatus,
-        access: StateReadAccess.Granted,
-        state: { value: PLAYER_STATUS_VALUE, game_environment: "LIVE" },
-      },
-      {
-        ownerId: otherOwner!.id,
-        capabilityId: CapabilityId.PlayerStatus,
-        access: StateReadAccess.NotShared,
-        state: null,
-      },
-    ],
-  });
+  expect(snapshot.renewal.status).toBe(WatchLeaseRenewal.NotRequested);
+  // The owner shares the player status, but not the location
+  expect(snapshot.states).toHaveLength(4);
+  for (const state of snapshot.states)
+    expect(state).toMatchObject(
+      state.ownerId === sharingOwner!.id &&
+        state.capabilityId === CapabilityId.PlayerStatus
+        ? {
+            access: StateReadAccess.Granted,
+            state: { value: PLAYER_STATUS_VALUE, game_environment: "LIVE" },
+          }
+        : { access: StateReadAccess.NotShared, state: null },
+    );
 });

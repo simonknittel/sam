@@ -22,6 +22,8 @@ import {
 
 const LINEUP_LIVE_STATUS_CAPABILITY_IDS: readonly StateCapabilityId[] = [
   CapabilityId.PlayerStatus,
+  CapabilityId.Location,
+  CapabilityId.GameSession,
 ];
 
 const lineupCapabilityIdSchema = z

@@ -4,12 +4,11 @@ import {
   RelativeDate,
   RelativeDateVariant,
 } from "@/modules/common/components/RelativeDate";
-import {
-  CurrentStateStatus,
-  type CurrentStateView,
-} from "@/modules/remote-control-program/consumer/currentStates";
+import { formatSessionState } from "@/modules/friend-list/utils/friendListTexts";
+import { formatClock } from "@/modules/game-mfd/gauges/formatGaugeNumber";
+import { formatShard } from "@/modules/log-analyzer/utils/formatShard";
+import { CurrentStateStatus } from "@/modules/remote-control-program/consumer/currentStates";
 import type {
-  CapabilityId,
   PlayerVitals,
   StatValue,
   VehicleStatus,
@@ -19,19 +18,22 @@ import { useFormatter } from "next-intl";
 import type { ReactNode } from "react";
 import {
   getCountermeasureSeverities,
+  getNewestStateView,
   getShipValueSeverities,
   getVitalSeverities,
-  HEART_RATE_DECIMALS,
   LifeState,
   LiveStatusSeverity,
   RADIATION_DECIMALS,
   STAT_DECIMALS,
   TEMPERATURE_DECIMALS,
-  type PlayerStatusParts,
+  type LineupStateViews,
+  type LineupStateViewWithValue,
+  type LineupStatus,
   type StatusWithoutValue,
 } from "../../utils/lineupLiveStatus";
 import { LIVE_STATUS_SEVERITY_CLASS_NAMES } from "./liveStatusSeverityClassNames";
 import {
+  formatCrewRole,
   formatLocomotion,
   formatMasterMode,
   LIFE_STATE_TEXTS,
@@ -42,7 +44,7 @@ import {
   VALUE_SEVERITY_TEXTS,
 } from "./liveStatusTexts";
 
-/** For a value that the game does not give, for example the altitude in space */
+/** For a value that the game does not give, for example the hull of some vehicles */
 const NO_VALUE_TEXT = "–";
 
 type Formatter = ReturnType<typeof useFormatter>;
@@ -64,24 +66,27 @@ const formatStatRatio = (format: Formatter, { current, maximum }: StatValue) =>
   maximum > 0 ? formatRatio(format, current / maximum) : NO_VALUE_TEXT;
 
 interface Props {
-  readonly playerStatus: CurrentStateView<CapabilityId.PlayerStatus>;
-  /** See `getPlayerStatusParts()` */
-  readonly parts: PlayerStatusParts;
+  readonly views: LineupStateViews;
+  /** See `getLineupStatus()` */
+  readonly status: LineupStatus;
   readonly now: Date;
 }
 
 /**
- * The values of the popover of the lineup status in the groups "Person" and
- * "Schiff". A downed or dead player has the row "Zustand" first. Without a
- * value, a group shows the reason. The values with limits have the color of
- * their severity. While a group has values, the footer shows the game
- * environment and the age of the state.
+ * The values of the popover of the lineup status, for the leader of a squad
+ * or a squadron and for the organizer of the event: where the citizen is,
+ * whether they can fight, and what they miss. The Game Telemetry Inspector
+ * shows all other values.
+ *
+ * The group "Einsatz" shows only values that exist. Without a value, the
+ * groups "Person" and "Schiff" show the reason. A downed or dead player has
+ * the row "Zustand" first. The values with limits have the color of their
+ * severity. The footer shows the game environment and the age of the newest
+ * state.
  */
-export const LineupLiveStatusDetails = ({
-  playerStatus,
-  parts: { vitals, vehicle, lifeState },
-  now,
-}: Props) => {
+export const LineupLiveStatusDetails = ({ views, status, now }: Props) => {
+  const { vitals, vehicle, lifeState } = status;
+  const newestView = getNewestStateView(views);
   const shownLifeState =
     lifeState === null || lifeState === LifeState.Alive ? null : lifeState;
 
@@ -89,13 +94,17 @@ export const LineupLiveStatusDetails = ({
     // The groups show next to each other when the popover has the space, for example not on a phone
     <div className="@container w-[34rem] max-w-[calc(100vw-4rem)]">
       <div className="grid gap-4 @lg:grid-cols-2 @lg:gap-6">
+        {newestView && (
+          <MissionGroup status={status} viewStatus={newestView.status} />
+        )}
+
         <StateGroup heading="Person" status={vitals.status}>
           {shownLifeState && (
             <ValueList>
               <ValueRow
                 field={LiveStatusField.LifeState}
                 severity={
-                  playerStatus.status === CurrentStateStatus.Current
+                  views.playerStatus.status === CurrentStateStatus.Current
                     ? LiveStatusSeverity.High
                     : undefined
                 }
@@ -126,10 +135,7 @@ export const LineupLiveStatusDetails = ({
         </StateGroup>
       </div>
 
-      {playerStatus.state &&
-        (vitals.value || vehicle.value || shownLifeState) && (
-          <StateFooter view={playerStatus} now={now} />
-        )}
+      {newestView && <StateFooter view={newestView} now={now} />}
     </div>
   );
 };
@@ -152,15 +158,21 @@ const getShipReason = (status: StatusWithoutValue) => {
 };
 
 interface StateGroupProps {
+  readonly className?: string;
   readonly heading: string;
   readonly status: CurrentStateStatus;
   readonly children: ReactNode;
 }
 
-const StateGroup = ({ heading, status, children }: StateGroupProps) => {
+const StateGroup = ({
+  className,
+  heading,
+  status,
+  children,
+}: StateGroupProps) => {
   return (
     <section
-      className={clsx("flex flex-col gap-1", {
+      className={clsx("flex flex-col gap-1", className, {
         // The values of a stale state are grey, like the icons
         "text-neutral-500": status === CurrentStateStatus.Stale,
       })}
@@ -172,10 +184,7 @@ const StateGroup = ({ heading, status, children }: StateGroupProps) => {
 };
 
 interface StateFooterProps {
-  readonly view: Extract<
-    CurrentStateView<CapabilityId.PlayerStatus>,
-    { readonly receivedAt: Date }
-  >;
+  readonly view: LineupStateViewWithValue;
   readonly now: Date;
 }
 
@@ -254,15 +263,76 @@ interface GameNameProps {
   readonly name: string;
 }
 
-/**
- * A name of the game interface as uploaded, for example `RSI Apollo Medivac`
- * or `RSI_Apollo_SCItem_SeatDashboard_Pilot_100000000002`
- */
+/** A name of the game interface as uploaded, for example `RSI Apollo Medivac` */
 const GameName = ({ name }: GameNameProps) => (
   <span className="block truncate" title={name}>
     {name}
   </span>
 );
+
+interface MissionGroupProps {
+  readonly status: LineupStatus;
+  readonly viewStatus: CurrentStateStatus;
+}
+
+/** Where the citizen is and what they do. Nothing without a value. */
+const MissionGroup = ({
+  status: { location, contract, shard, sessionStateOutsideOfUniverse },
+  viewStatus,
+}: MissionGroupProps) => {
+  if (
+    !location.value &&
+    !contract &&
+    shard === null &&
+    sessionStateOutsideOfUniverse === null
+  )
+    return null;
+
+  return (
+    <StateGroup
+      heading="Einsatz"
+      status={viewStatus}
+      className="@lg:col-span-2"
+    >
+      <ValueList>
+        {sessionStateOutsideOfUniverse !== null && (
+          <ValueRow field={LiveStatusField.SessionState}>
+            {formatSessionState(sessionStateOutsideOfUniverse)}
+          </ValueRow>
+        )}
+        {location.value && (
+          <ValueRow field={LiveStatusField.Location}>
+            {/* The area is more important than the system, thus it comes first */}
+            <GameName
+              name={location.value.locations
+                .map(({ name }) => name)
+                .toReversed()
+                .join(", ")}
+            />
+          </ValueRow>
+        )}
+        {location.value?.is_armistice_zone && (
+          <ValueRow field={LiveStatusField.ArmisticeZone}>Ja</ValueRow>
+        )}
+        {shard !== null && (
+          <ValueRow field={LiveStatusField.Shard}>
+            {formatShard(shard) ?? shard}
+          </ValueRow>
+        )}
+        {contract && (
+          <ValueRow field={LiveStatusField.Contract}>
+            <GameName name={contract.title} />
+          </ValueRow>
+        )}
+        {contract?.objective && (
+          <ValueRow field={LiveStatusField.Objective}>
+            <GameName name={contract.objective} />
+          </ValueRow>
+        )}
+      </ValueList>
+    </StateGroup>
+  );
+};
 
 interface PersonValuesProps {
   readonly vitals: PlayerVitals;
@@ -272,7 +342,9 @@ interface PersonValuesProps {
 
 const PersonValues = ({ vitals, isStale }: PersonValuesProps) => {
   const format = useFormatter();
-  const severities = isStale ? null : getVitalSeverities(vitals);
+  const vitalSeverities = getVitalSeverities(vitals);
+  const severities = isStale ? null : vitalSeverities;
+  const crewRole = formatCrewRole(vitals.crew_role);
 
   return (
     <ValueList>
@@ -288,42 +360,15 @@ const PersonValues = ({ vitals, isStale }: PersonValuesProps) => {
       <ValueRow field={LiveStatusField.Thirst} severity={severities?.thirst}>
         {formatStat(format, vitals.thirst)}
       </ValueRow>
-      <ValueRow
-        field={LiveStatusField.BodyTemperature}
-        severity={severities?.bodyTemperature}
-      >
-        {formatNumber(format, vitals.body_temperature, TEMPERATURE_DECIMALS)} °C
-      </ValueRow>
-      <ValueRow
-        field={LiveStatusField.HeartRate}
-        severity={severities?.heartRate}
-      >
-        {formatNumber(format, vitals.heart_rate, HEART_RATE_DECIMALS)} bpm
-      </ValueRow>
-      <ValueRow field={LiveStatusField.Gravity}>
-        {formatNumber(format, vitals.gravity, 2)} g
-      </ValueRow>
-      {/* A ratio of the normal pressure */}
-      <ValueRow field={LiveStatusField.Pressure}>
-        {formatRatio(format, vitals.pressure)}
-      </ValueRow>
-      <ValueRow field={LiveStatusField.Locomotion}>
-        {formatLocomotion(vitals.locomotion)}
-      </ValueRow>
-      <ValueRow field={LiveStatusField.Seat}>
-        {vitals.seat_name === null ? (
-          NO_VALUE_TEXT
-        ) : (
-          <GameName name={vitals.seat_name} />
-        )}
-      </ValueRow>
-      <ValueRow
-        field={LiveStatusField.OutsideTemperature}
-        severity={severities?.outsideTemperature}
-      >
-        {formatNumber(format, vitals.outside_temperature, TEMPERATURE_DECIMALS)}{" "}
-        °C
-      </ValueRow>
+      {vitalSeverities.bodyTemperature !== LiveStatusSeverity.None && (
+        <ValueRow
+          field={LiveStatusField.BodyTemperature}
+          severity={severities?.bodyTemperature}
+        >
+          {formatNumber(format, vitals.body_temperature, TEMPERATURE_DECIMALS)}{" "}
+          °C
+        </ValueRow>
+      )}
       {vitals.ambient_radiation_rate > 0 && (
         <ValueRow
           field={LiveStatusField.Radiation}
@@ -336,12 +381,12 @@ const PersonValues = ({ vitals, isStale }: PersonValuesProps) => {
           )}
         </ValueRow>
       )}
-      <ValueRow
-        field={LiveStatusField.BreathableAir}
-        severity={severities?.breathableAir}
-      >
-        {vitals.has_breathable_air ? "Ja" : "Nein"}
+      <ValueRow field={LiveStatusField.Locomotion}>
+        {formatLocomotion(vitals.locomotion)}
       </ValueRow>
+      {crewRole && (
+        <ValueRow field={LiveStatusField.CrewRole}>{crewRole}</ValueRow>
+      )}
       {vitals.crime_stat > 0 && (
         <ValueRow field={LiveStatusField.CrimeStat}>
           {formatNumber(format, vitals.crime_stat, 0)}
@@ -376,7 +421,7 @@ const formatShields = (
 
 const ShipValues = ({ vehicle, isStale }: ShipValuesProps) => {
   const format = useFormatter();
-  const { countermeasures } = vehicle;
+  const { countermeasures, quantum_travel } = vehicle;
   const countermeasureSeverities =
     countermeasures === null || isStale
       ? null
@@ -388,9 +433,40 @@ const ShipValues = ({ vehicle, isStale }: ShipValuesProps) => {
       <ValueRow field={LiveStatusField.VehicleName}>
         <GameName name={vehicle.name} />
       </ValueRow>
-      <ValueRow field={LiveStatusField.Speed}>
-        {formatNumber(format, vehicle.speed, 0)} m/s
+      <ValueRow
+        field={LiveStatusField.HullHealth}
+        severity={shipSeverities?.hullHealth}
+      >
+        {vehicle.hull_health === null
+          ? NO_VALUE_TEXT
+          : formatRatio(format, vehicle.hull_health)}
       </ValueRow>
+      <ValueRow
+        field={LiveStatusField.ShieldPower}
+        severity={shipSeverities?.shields}
+      >
+        {formatShields(format, vehicle)}
+      </ValueRow>
+      <ValueRow field={LiveStatusField.WeaponPower}>
+        {formatPower(vehicle.power?.weapons)}
+      </ValueRow>
+      {/* A seat without countermeasures, for example a turret, gives no count */}
+      {countermeasures && (
+        <>
+          <ValueRow
+            field={LiveStatusField.Decoys}
+            severity={countermeasureSeverities?.decoys}
+          >
+            {formatNumber(format, countermeasures.decoys, 0)}
+          </ValueRow>
+          <ValueRow
+            field={LiveStatusField.Noise}
+            severity={countermeasureSeverities?.noise}
+          >
+            {formatNumber(format, countermeasures.noise, 0)}
+          </ValueRow>
+        </>
+      )}
       <ValueRow
         field={LiveStatusField.HydrogenFuel}
         severity={
@@ -412,70 +488,24 @@ const ShipValues = ({ vehicle, isStale }: ShipValuesProps) => {
           {formatRatio(format, vehicle.quantum_fuel)}
         </ValueRow>
       )}
-      <ValueRow field={LiveStatusField.Boost}>
-        {formatRatio(format, vehicle.boost.reserves)}
-      </ValueRow>
-      <ValueRow field={LiveStatusField.GLoad}>
-        {vehicle.g_load === null
-          ? NO_VALUE_TEXT
-          : `${formatNumber(format, vehicle.g_load, 1)} g`}
-      </ValueRow>
-      <ValueRow field={LiveStatusField.AltitudeAboveGround}>
-        {vehicle.altitude_above_ground === null
-          ? NO_VALUE_TEXT
-          : `${formatNumber(format, vehicle.altitude_above_ground, 0)} m`}
-      </ValueRow>
-      {/* A seat without countermeasures, for example a turret, gives no count */}
-      {countermeasures && (
-        <>
-          <ValueRow
-            field={LiveStatusField.Decoys}
-            severity={countermeasureSeverities?.decoys}
-          >
-            {formatNumber(format, countermeasures.decoys, 0)}
-          </ValueRow>
-          <ValueRow
-            field={LiveStatusField.Noise}
-            severity={countermeasureSeverities?.noise}
-          >
-            {formatNumber(format, countermeasures.noise, 0)}
-          </ValueRow>
-        </>
-      )}
-      <ValueRow field={LiveStatusField.MainPower}>
-        {formatPower(vehicle.power?.main)}
-      </ValueRow>
-      <ValueRow field={LiveStatusField.ThrusterPower}>
-        {formatPower(vehicle.power?.thrusters)}
-      </ValueRow>
-      <ValueRow field={LiveStatusField.WeaponPower}>
-        {formatPower(vehicle.power?.weapons)}
-      </ValueRow>
-      <ValueRow
-        field={LiveStatusField.HullHealth}
-        severity={shipSeverities?.hullHealth}
-      >
-        {vehicle.hull_health === null
-          ? NO_VALUE_TEXT
-          : formatRatio(format, vehicle.hull_health)}
-      </ValueRow>
-      <ValueRow
-        field={LiveStatusField.ShieldPower}
-        severity={shipSeverities?.shields}
-      >
-        {formatShields(format, vehicle)}
-      </ValueRow>
-      <ValueRow field={LiveStatusField.Lights}>
-        {formatOnOff(vehicle.has_lights_on)}
-      </ValueRow>
-      <ValueRow field={LiveStatusField.Decoupled}>
-        {vehicle.flight_settings.coupled.is_enabled ? "nein" : "ja"}
-      </ValueRow>
       <ValueRow field={LiveStatusField.MasterMode}>
         {vehicle.master_mode === null
           ? NO_VALUE_TEXT
           : formatMasterMode(vehicle.master_mode.mode)}
       </ValueRow>
+      {quantum_travel?.destination && (
+        <ValueRow field={LiveStatusField.QuantumTravel}>
+          <GameName name={quantum_travel.destination.name} />
+        </ValueRow>
+      )}
+      {typeof quantum_travel?.time_to_arrival_seconds === "number" && (
+        <ValueRow field={LiveStatusField.TimeToArrival}>
+          in {formatClock(quantum_travel.time_to_arrival_seconds)}
+        </ValueRow>
+      )}
+      {vehicle.is_landed && (
+        <ValueRow field={LiveStatusField.Landed}>Ja</ValueRow>
+      )}
     </ValueList>
   );
 };

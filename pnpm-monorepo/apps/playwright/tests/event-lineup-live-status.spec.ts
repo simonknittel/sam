@@ -9,13 +9,17 @@ import {
   GameLocomotion,
   GameMasterMode,
   GameQuantumTravelState,
+  GameSessionState,
   GameVehicleType,
   PLAYER_STATUS_CAPABILITY,
+  type GameSessionValue,
   type LifeEvent,
+  type LocationValue,
   type PlayerVitals,
   type VehicleStatus,
 } from "@sam-monorepo/domain";
 import { randomUUID } from "node:crypto";
+import { createCurrentStates as createOtherCurrentStates } from "../fixtures/current-states";
 import {
   createAppEvent,
   createCitizen,
@@ -162,6 +166,31 @@ const DEATH: LifeEvent = {
 /** The game version of the frames, with a mapping */
 const GAME_VERSION = "5.0.202.10025";
 
+const LOCATION: LocationValue = {
+  locations: [
+    { id: "NyxSolarSystem", name: "Nyx System" },
+    { id: "NyxStar", name: "Nyx" },
+    { id: "Nyx_Levski", name: "Levski" },
+  ],
+  jurisdiction: { id: "PeoplesAlliance", name: "People's Alliance" },
+  is_armistice_zone: true,
+};
+
+const createGameSession = (state: GameSessionState): GameSessionValue => ({
+  state,
+  game_mode: "SC_Default",
+  debug: {
+    frames_per_second: 60,
+    frame_time_milliseconds: 16,
+    video_memory_used: 10_000,
+    video_memory_budget: 24_000,
+    ping_milliseconds: 30,
+    server_frames_per_second: 20,
+    universe_time: 32_000_000_000_000,
+    shard: "pub_euw1b_10000000_100",
+  },
+});
+
 /** The current state as the relay service writes it for a `grpc_frames` upload */
 const createCurrentStates = (
   prisma: PrismaClient,
@@ -195,7 +224,11 @@ const createCurrentStates = (
   });
 };
 
-const STATE_CAPABILITY_IDS = [CapabilityId.PlayerStatus] as const;
+const STATE_CAPABILITY_IDS = [
+  CapabilityId.PlayerStatus,
+  CapabilityId.Location,
+  CapabilityId.GameSession,
+] as const;
 
 /**
  * The trigger of the popover of the live status in the row of the position.
@@ -298,7 +331,19 @@ test("the lineup of an event shows the live status of each citizen that the view
 
   // The gunner shares nothing, thus the value of the gunner stays hidden
   await createCurrentStates(prisma, pilot);
+  await createOtherCurrentStates(prisma, pilot, {
+    [CapabilityId.Location]: LOCATION,
+  });
   await createCurrentStates(prisma, gunner);
+  await createOtherCurrentStates(prisma, gunner, {
+    [CapabilityId.Location]: LOCATION,
+  });
+  // The values of the universe are not correct in the main menu
+  await createCurrentStates(prisma, scout);
+  await createOtherCurrentStates(prisma, scout, {
+    [CapabilityId.Location]: LOCATION,
+    [CapabilityId.GameSession]: createGameSession(GameSessionState.FrontEnd),
+  });
   await createCurrentStates(
     prisma,
     engineer,
@@ -314,14 +359,17 @@ test("the lineup of an event shows the live status of each citizen that the view
   // person icon only yellow, thus the health makes it orange.
   const pilotStatus = liveStatusTrigger(page, "Pilot");
   await expect(pilotStatus).toHaveAccessibleName(
-    "Vitalwerte kritisch, im Schiff: RSI Apollo Medivac, Schiff auffällig",
+    "Vitalwerte kritisch, im Schiff: RSI Apollo Medivac, Schiff auffällig, Standort: Levski",
   );
   await expect(liveStatusIcons(pilotStatus)).toHaveCount(2);
   // The ship icon shows only with a vehicle. The lineup does not tell a
   // missing grant from a missing value.
-  for (const positionName of ["Gunner", "Scout"]) {
+  for (const [positionName, accessibleName] of [
+    ["Gunner", "Vitalwerte: Keine Live-Daten"],
+    ["Scout", "Vitalwerte: Keine Live-Daten, Spiel: Hauptmenü"],
+  ] as const) {
     const status = liveStatusTrigger(page, positionName);
-    await expect(status).toHaveAccessibleName("Vitalwerte: Keine Live-Daten");
+    await expect(status).toHaveAccessibleName(accessibleName);
     await expect(liveStatusIcons(status)).toHaveCount(1);
   }
   await expect(liveStatusTrigger(page, "Escort")).toHaveCount(0);
@@ -362,6 +410,10 @@ test("the popover of the live status shows the vitals and the ship values", asyn
     ],
   });
   await createCurrentStates(prisma, pilot);
+  await createOtherCurrentStates(prisma, pilot, {
+    [CapabilityId.Location]: LOCATION,
+    [CapabilityId.GameSession]: createGameSession(GameSessionState.InGame),
+  });
   await createCurrentStates(
     prisma,
     engineer,
@@ -382,8 +434,6 @@ test("the popover of the live status shows the vitals and the ship values", asyn
     ["Gesundheit", "20 / 100 (kritisch)", "text-orange-500"],
     ["Durst", "15 / 100 (kritisch)", "text-orange-500"],
     ["Hunger", "100 / 100 (in Ordnung)", "text-green-500"],
-    ["Puls", "153 bpm (auffällig)", "text-yellow-500"],
-    ["Atembare Luft", "Ja (in Ordnung)", "text-green-500"],
     ["Decoys", "0 (sehr kritisch)", "text-red-500"],
     ["Noise", "24 (in Ordnung)", "text-green-500"],
     ["Hydrogen", "94 % (in Ordnung)", "text-green-500"],
@@ -396,18 +446,20 @@ test("the popover of the live status shows the vitals and the ship values", asyn
     await expect(value).toHaveText(text);
     await expect(value).toHaveClass(new RegExp(colorClassName));
   }
-  await expect(popover).toContainText("FortbewegungSitzt");
-  // The names of the game as the gRPC interface gives them, with the entity id
-  await expect(popover).toContainText(
-    "SitzRSI_Apollo_SCItem_SeatDashboard_Pilot_100000000002",
-  );
-  await expect(popover).toContainText("ModellRSI Apollo Medivac");
-  await expect(popover).toContainText("G-Force1,2");
-  await expect(popover).toContainText("Höhe–");
-  await expect(popover).toContainText("ModeSCM");
-  // One footer with the game environment and the age of the oldest state
+  for (const [label, text] of [
+    ["Standort", "Levski, Nyx, Nyx System"],
+    ["Armistice Zone", "Ja"],
+    ["Shard", "EU 100"],
+    ["Fortbewegung", "Sitzt"],
+    ["Rolle", "Pilot"],
+    ["Modell", "RSI Apollo Medivac"],
+    ["Waffen", "an"],
+    ["Mode", "SCM"],
+  ] as const)
+    await expect(liveStatusValue(popover, label)).toHaveText(text);
+  // The footer has the game environment and the age of the newest state
   await expect(popover.locator("footer")).toContainText(
-    /^LIVEvor \d+ Sekunde\(n\)$/,
+    /^(LIVE|PTU)vor \d+ Sekunde\(n\)$/,
   );
 
   // Without a vehicle, the group "Schiff" of the popover tells why
@@ -421,9 +473,6 @@ test("the popover of the live status shows the vitals and the ship values", asyn
   await expect(liveStatusValue(engineerPopover, "Gesundheit")).toHaveText(
     "0 / 100 (sehr kritisch)",
   );
-  const breathableAir = liveStatusValue(engineerPopover, "Atembare Luft");
-  await expect(breathableAir).toHaveText("Nein (sehr kritisch)");
-  await expect(breathableAir).toHaveClass(/text-red-500/);
   await expect(engineerPopover).toContainText("FortbewegungEVA");
   await expect(engineerPopover).toContainText(
     "SchiffKeine Live-Daten, oder in keinem Sitz",
