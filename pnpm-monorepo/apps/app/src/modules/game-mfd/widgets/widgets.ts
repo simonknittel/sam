@@ -92,7 +92,9 @@ export const WIDGETS: {
 
   [DashboardWidgetType.Vitals]: defineVitalsWidget(VitalsWidget),
   [DashboardWidgetType.Environment]: defineVitalsWidget(EnvironmentWidget),
-  [DashboardWidgetType.CrimeStat]: defineVitalsWidget(CrimeStatWidget),
+  [DashboardWidgetType.CrimeStat]: defineVitalsWidget(CrimeStatWidget, {
+    hasTitle: false,
+  }),
 
   [DashboardWidgetType.Location]: defineStateWidget({
     capabilityId: CapabilityId.Location,

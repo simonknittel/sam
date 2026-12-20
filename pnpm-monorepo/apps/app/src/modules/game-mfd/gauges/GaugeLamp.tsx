@@ -34,9 +34,11 @@ const getFlagLevel = (value: GaugeValue, tone: HudTone) => {
   switch (tone) {
     case HudTone.Caution:
       return HudLampLevel.Caution;
+    case HudTone.Alert:
     case HudTone.Warning:
       return HudLampLevel.Warning;
     case HudTone.Accent:
+    case HudTone.Safe:
       return value ? HudLampLevel.On : HudLampLevel.Off;
     default:
       throw new Error(`Unknown tone: ${tone satisfies never}`);

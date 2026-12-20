@@ -17,9 +17,11 @@ export const defineVitalsWidget = <
   Type extends DashboardWidgetTypeWithCapability<CapabilityId.PlayerStatus>,
 >(
   Component: ComponentType<StateWidgetProps<Type, VitalsData>>,
+  { hasTitle }: { readonly hasTitle?: boolean } = {},
 ) =>
   defineStateWidget({
     capabilityId: CapabilityId.PlayerStatus,
+    hasTitle,
     select: ({ value: { vitals, last_life_event } }): VitalsData | null =>
       vitals ? { vitals, lastLifeEvent: last_life_event } : null,
     emptyText: "NO PLAYER",

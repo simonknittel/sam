@@ -45,7 +45,9 @@
   --hud-surface: oklch(0.205 calc(var(--hud-chroma) * 0.22) var(--hud-hue));
   --hud-ink: oklch(0.965 0.012 var(--hud-hue));
   /* The same for each accent color, so that a warning is always clear */
+  --hud-safe: oklch(0.76 0.2 148);
   --hud-caution: oklch(0.86 0.17 92);
+  --hud-alert: oklch(0.74 0.18 55);
   --hud-warning: oklch(0.66 0.235 25);
   --hud-on-caution: #0c0d0f;
 
@@ -368,9 +370,19 @@
   --tone-ink: var(--hud-ink);
 }
 
+.toneSafe {
+  --tone: var(--hud-safe);
+  --tone-ink: var(--hud-safe);
+}
+
 .toneCaution {
   --tone: var(--hud-caution);
   --tone-ink: var(--hud-caution);
+}
+
+.toneAlert {
+  --tone: var(--hud-alert);
+  --tone-ink: var(--hud-alert);
 }
 
 .toneWarning {

@@ -22,6 +22,8 @@ export interface GaugePresentation {
   readonly getSeverity?: (
     status: PlayerStatusValue,
   ) => LiveStatusSeverity | null;
+  /** The value itself tells how bad something is. It also has the colors green and orange. */
+  readonly isRating?: boolean;
 }
 
 type SeverityReader = NonNullable<GaugePresentation["getSeverity"]>;
@@ -45,6 +47,15 @@ const getCountermeasureSeverity =
 
 const getBoostSeverity: SeverityReader = ({ vehicle }) =>
   vehicle?.boost.is_critical ? LiveStatusSeverity.High : null;
+
+const getCrimeStatSeverity: SeverityReader = ({ vitals }) => {
+  if (!vitals) return null;
+
+  if (vitals.crime_stat >= 4) return LiveStatusSeverity.High;
+  if (vitals.crime_stat >= 3) return LiveStatusSeverity.Medium;
+  if (vitals.crime_stat >= 1) return LiveStatusSeverity.Low;
+  return LiveStatusSeverity.None;
+};
 
 /** The look of each value of the game */
 export const GAUGE_PRESENTATIONS: Readonly<
@@ -96,8 +107,8 @@ export const GAUGE_PRESENTATIONS: Readonly<
   },
   [GaugeFieldId.CrimeStat]: {
     label: "CRIMESTAT",
-    getSeverity: ({ vitals }) =>
-      vitals && vitals.crime_stat > 0 ? LiveStatusSeverity.High : null,
+    getSeverity: getCrimeStatSeverity,
+    isRating: true,
   },
 
   [GaugeFieldId.Speed]: { label: "SPEED" },
