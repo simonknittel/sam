@@ -52,6 +52,7 @@ export const DASHBOARD_PAGE_LIMITS = {
  * colors themselves belong to the design of the app.
  */
 export enum DashboardAccentColor {
+  Sinister = "sinister",
   Ice = "ice",
   Ion = "ion",
   Phosphor = "phosphor",
@@ -60,7 +61,7 @@ export enum DashboardAccentColor {
   Violet = "violet",
 }
 
-export const DEFAULT_DASHBOARD_ACCENT_COLOR = DashboardAccentColor.Ion;
+export const DEFAULT_DASHBOARD_ACCENT_COLOR = DashboardAccentColor.Sinister;
 
 /**
  * The spacing between the tiles on all pages of a dashboard. The values are

@@ -603,7 +603,7 @@ describe("save", () => {
     });
     await expect(read(owner, id)).resolves.toMatchObject({
       document,
-      accentColor: DashboardAccentColor.Ion,
+      accentColor: DEFAULT_DASHBOARD_ACCENT_COLOR,
     });
 
     for (const widgets of [

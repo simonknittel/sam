@@ -34,12 +34,14 @@ export const HudPanel = ({
   isStale = false,
   children,
 }: Props) => {
-  const { hue, chroma, lightness } = ACCENT_COLORS[accentColor];
+  const accent = ACCENT_COLORS[accentColor];
+  const valueTone = accent.valueTone ?? accent;
 
   const variables: Readonly<Record<`--hud-${string}`, number>> = {
-    "--hud-hue": hue,
-    "--hud-chroma": chroma,
-    "--hud-lightness": lightness,
+    "--hud-hue": accent.hue,
+    "--hud-chroma": accent.chroma,
+    "--hud-value-chroma": valueTone.chroma,
+    "--hud-value-lightness": valueTone.lightness,
     "--hud-columns": columns,
     "--hud-rows": rows,
     "--hud-margin": TILE_MARGINS[spacing],

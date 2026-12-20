@@ -134,7 +134,7 @@ A new kind of settings also needs its schema in the document, its start values i
 
 ### A new look, situation or template
 
-- **Accent color or spacing**: a member of the enum, and its entry in `ACCENT_COLORS` or `TILE_MARGINS`. The database needs no migration.
+- **Accent color or spacing**: a member of the enum, and its entry in `ACCENT_COLORS` or `TILE_MARGINS`. The database needs no migration. An accent color can give the values a tone of their own (`valueTone`): red values look like a warning.
 - **Situation**: a member of the enum, its rule in `getDashboardSituation()` (no type check), and its label for the editor.
 - **Template**: an entry in `DASHBOARD_TEMPLATES`, and its German texts in the app. The guide of the app shows the templates in a picture (no type check).
 

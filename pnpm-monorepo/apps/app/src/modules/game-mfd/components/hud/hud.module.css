@@ -16,7 +16,7 @@
   initial-value: 0deg;
 }
 
-/* `HudPanel` sets `--hud-hue`, `--hud-chroma`, `--hud-lightness`, `--hud-columns`, `--hud-rows` and `--hud-margin` */
+/* `HudPanel` sets `--hud-hue`, `--hud-chroma`, `--hud-value-chroma`, `--hud-value-lightness`, `--hud-columns`, `--hud-rows` and `--hud-margin` */
 .stage {
   container-type: size;
   background: radial-gradient(
@@ -33,7 +33,9 @@
   --hud-cell: min(100cqw / var(--hud-columns), 100cqh / var(--hud-rows));
   --hud-gap: calc(var(--hud-cell) * var(--hud-margin));
 
-  --hud-accent: oklch(var(--hud-lightness) var(--hud-chroma) var(--hud-hue));
+  --hud-accent: oklch(
+    var(--hud-value-lightness) var(--hud-value-chroma) var(--hud-hue)
+  );
   --hud-dim: oklch(0.7 calc(var(--hud-chroma) * 0.55) var(--hud-hue));
   --hud-line: oklch(0.5 calc(var(--hud-chroma) * 0.6) var(--hud-hue));
   --hud-faint: oklch(0.36 calc(var(--hud-chroma) * 0.45) var(--hud-hue));
