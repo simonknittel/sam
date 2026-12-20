@@ -203,7 +203,7 @@ export const LogAnalyzerGuide = ({ className }: Props) => {
             Wunsch nur für eine bestimmte Zeit.{" "}
             <UiLabel>Verlaufsfreigaben</UiLabel> gelten für alle älteren
             Einträge, auch für die von vor der Freigabe. Freigaben kannst du
-            jederzeit widerrufen.
+            jederzeit bearbeiten und widerrufen.
           </p>
 
           <p>

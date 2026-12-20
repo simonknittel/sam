@@ -196,7 +196,7 @@ export const AuecWalletGuide = ({ className }: Props) => {
 
           <p>
             Hochgeladene Daten können nicht gelöscht werden. Freigaben kannst du
-            jederzeit widerrufen.
+            jederzeit bearbeiten und widerrufen.
           </p>
         </div>
       </GuideSection>
