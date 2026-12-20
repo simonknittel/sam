@@ -526,7 +526,11 @@ test("gives the rows of the snapshot tables for the days of the statistics with 
   ]);
 });
 
-describe("the reader role", () => {
+/**
+ * `executeSqlFile()` starts pnpm and the Prisma CLI. On a development machine,
+ * this takes approximately 5 seconds, the default limit of a test.
+ */
+describe("the reader role", { timeout: 30_000 }, () => {
   const READER_PASSWORD = "reader-password";
   let serverAddress: string;
   let readerConnection: string;
