@@ -136,21 +136,42 @@ describe("situation of the player", () => {
   });
 });
 
-test("a situation counts after two updates in sequence, and stays without a new one", () => {
+test("a situation counts after one second without a change, and stays without a new one", () => {
   const { PilotSeat, OnFoot, Eva } = DashboardSituation;
-  const observe = (observations: readonly (DashboardSituation | null)[]) =>
+  /** Each observation with its time in milliseconds */
+  const observe = (
+    observations: readonly (readonly [number, DashboardSituation | null])[],
+  ) =>
     observations.reduce(
-      updateDashboardSituation,
+      (tracker, [now, observed]) =>
+        updateDashboardSituation(tracker, observed, now),
       INITIAL_DASHBOARD_SITUATION_TRACKER,
     ).situation;
+  const start = [
+    [0, PilotSeat],
+    [1_000, PilotSeat],
+  ] as const;
 
-  expect(observe([PilotSeat])).toBeNull();
-  expect(observe([PilotSeat, PilotSeat])).toBe(PilotSeat);
-  expect(observe([PilotSeat, PilotSeat, null, null])).toBe(PilotSeat);
-  expect(observe([PilotSeat, PilotSeat, OnFoot, PilotSeat, OnFoot])).toBe(
-    PilotSeat,
-  );
-  expect(observe([PilotSeat, PilotSeat, OnFoot, Eva])).toBe(PilotSeat);
-  expect(observe([PilotSeat, PilotSeat, OnFoot, null, OnFoot])).toBe(PilotSeat);
-  expect(observe([PilotSeat, PilotSeat, OnFoot, OnFoot])).toBe(OnFoot);
+  expect(observe([[0, PilotSeat]])).toBeNull();
+  expect(
+    observe([
+      [0, PilotSeat],
+      [250, PilotSeat],
+      [999, PilotSeat],
+    ]),
+  ).toBeNull();
+  expect(observe(start)).toBe(PilotSeat);
+  expect(observe([...start, [2_000, null], [9_000, null]])).toBe(PilotSeat);
+  expect(observe([...start, [2_000, OnFoot], [3_000, OnFoot]])).toBe(OnFoot);
+  // Each interruption starts the second again
+  for (const interruption of [PilotSeat, Eva, null])
+    expect(
+      observe([
+        ...start,
+        [2_000, OnFoot],
+        [2_500, interruption],
+        [2_750, OnFoot],
+        [3_500, OnFoot],
+      ]),
+    ).toBe(PilotSeat);
 });

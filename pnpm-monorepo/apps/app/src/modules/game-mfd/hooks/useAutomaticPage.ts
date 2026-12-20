@@ -43,7 +43,7 @@ export const useAutomaticPage = ({
     if (page) onOpenPage(page.id);
   };
 
-  const handleUpdate = useEffectEvent(() => {
+  const handleUpdate = useEffectEvent((now: number) => {
     if (playerStatus.status !== CurrentStateStatus.Current) return;
 
     const previousSituation = trackerRef.current.situation;
@@ -57,6 +57,7 @@ export const useAutomaticPage = ({
             : null,
         pageSituations: new Set(pages.flatMap(({ situations }) => situations)),
       }),
+      now,
     );
 
     const { situation } = trackerRef.current;
@@ -64,7 +65,19 @@ export const useAutomaticPage = ({
   });
 
   useEffect(() => {
-    if (updatedAt !== null) handleUpdate();
+    if (updatedAt === null) return;
+
+    const now = performance.now();
+    handleUpdate(now);
+
+    // A new situation must also count when no further value arrives
+    const { candidate } = trackerRef.current;
+    if (!candidate) return;
+
+    const timeout = window.setTimeout(() => {
+      handleUpdate(candidate.countsFrom);
+    }, candidate.countsFrom - now);
+    return () => window.clearTimeout(timeout);
   }, [updatedAt]);
 
   /** For the moment when the user turns on the automatic switching */

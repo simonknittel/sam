@@ -118,8 +118,12 @@ export const getDashboardSituation = ({
 export interface DashboardSituationTracker {
   /** Null before the first situation */
   readonly situation: DashboardSituation | null;
-  /** A new situation that only the last update showed */
-  readonly candidate: DashboardSituation | null;
+  /** A new situation that the last update showed, but that does not count yet */
+  readonly candidate: {
+    readonly situation: DashboardSituation;
+    /** The time from which it counts, in milliseconds */
+    readonly countsFrom: number;
+  } | null;
 }
 
 export const INITIAL_DASHBOARD_SITUATION_TRACKER: DashboardSituationTracker = {
@@ -127,21 +131,36 @@ export const INITIAL_DASHBOARD_SITUATION_TRACKER: DashboardSituationTracker = {
   candidate: null,
 };
 
+/** A shorter change of the values does not switch the page */
+const STABLE_SITUATION_MILLISECONDS = 1_000;
+
 /**
- * The tracker after one update of the states. A new situation counts when two
- * updates in sequence show it, thus a short change of the values does not
- * switch the page. Without a situation (null), the last one stays.
+ * The tracker after an update of the states at the time `now` (milliseconds of
+ * a clock that never goes back). A new situation counts when it stays for
+ * `STABLE_SITUATION_MILLISECONDS`. Without a situation (null), the last one
+ * stays.
  *
- * Call it once for each new value, and not for a stale value.
+ * Call it for each new value, and not for a stale value. Also call it with the
+ * last value at the time `candidate.countsFrom`, because the next value can
+ * come much later.
  */
 export const updateDashboardSituation = (
-  tracker: DashboardSituationTracker,
+  { situation, candidate }: DashboardSituationTracker,
   observed: DashboardSituation | null,
+  now: number,
 ): DashboardSituationTracker => {
-  if (observed === null || observed === tracker.situation)
-    return { situation: tracker.situation, candidate: null };
+  if (observed === null || observed === situation)
+    return { situation, candidate: null };
+  if (observed !== candidate?.situation)
+    return {
+      situation,
+      candidate: {
+        situation: observed,
+        countsFrom: now + STABLE_SITUATION_MILLISECONDS,
+      },
+    };
 
-  return observed === tracker.candidate
+  return now >= candidate.countsFrom
     ? { situation: observed, candidate: null }
-    : { situation: tracker.situation, candidate: observed };
+    : { situation, candidate };
 };
