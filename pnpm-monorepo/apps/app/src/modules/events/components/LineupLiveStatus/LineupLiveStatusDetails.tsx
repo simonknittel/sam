@@ -491,15 +491,18 @@ const ShipValues = ({ vehicle, isStale }: ShipValuesProps) => {
           ? NO_VALUE_TEXT
           : formatRatio(format, vehicle.hydrogen_fuel)}
       </ValueRow>
-      {/* Null without a quantum drive */}
-      {vehicle.quantum_fuel !== null && (
-        <ValueRow
-          field={LiveStatusField.QuantumFuel}
-          severity={shipSeverities?.quantumFuel}
-        >
-          {formatRatio(format, vehicle.quantum_fuel)}
-        </ValueRow>
-      )}
+      <ValueRow
+        field={LiveStatusField.QuantumFuel}
+        severity={
+          vehicle.quantum_fuel === null
+            ? undefined
+            : shipSeverities?.quantumFuel
+        }
+      >
+        {vehicle.quantum_fuel === null
+          ? NO_VALUE_TEXT
+          : formatRatio(format, vehicle.quantum_fuel)}
+      </ValueRow>
       <ValueRow field={LiveStatusField.MasterMode}>
         {vehicle.master_mode === null
           ? NO_VALUE_TEXT
