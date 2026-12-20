@@ -1,6 +1,5 @@
 "use client";
 
-import { PopoverBaseUI } from "@/modules/common/components/PopoverBaseUI";
 import { formatSessionState } from "@/modules/friend-list/utils/friendListTexts";
 import { CurrentStateStatus } from "@/modules/remote-control-program/consumer/currentStates";
 import {
@@ -20,8 +19,8 @@ import {
   type LineupStatus,
   type LineupStatusPartView,
 } from "../../utils/lineupLiveStatus";
-import { LineupLiveStatusDetails } from "./LineupLiveStatusDetails";
 import { useLineupLiveStatus } from "./LineupLiveStatusProvider";
+import { LiveStatusPopover } from "./LiveStatusPopover";
 import { LIVE_STATUS_SEVERITY_CLASS_NAMES } from "./liveStatusSeverityClassNames";
 import {
   LIFE_STATE_TEXTS,
@@ -173,11 +172,11 @@ export const LineupLiveStatusCell = ({ citizen }: Props) => {
   const PersonIcon = personIcon.icon;
 
   return (
-    <PopoverBaseUI
-      title={`Live-Status von ${citizen.handle ?? "Unbekannt"}`}
+    <LiveStatusPopover
+      citizen={citizen}
+      views={views}
+      now={now}
       triggerClassName="-mx-1 flex w-fit max-w-full cursor-help items-center gap-1.5 rounded-secondary p-1 hover:bg-white/10 focus-visible:bg-white/10 active:bg-white/20"
-      // The content sets the width: one or two columns. On a phone, the popover with one column can be taller than the space on each side of the cell.
-      childrenClassName="max-h-(--available-height) overflow-y-auto overscroll-contain text-sm"
       trigger={
         <>
           {/* One text, because the browser adds a space between the items of a flex container */}
@@ -220,8 +219,6 @@ export const LineupLiveStatusCell = ({ citizen }: Props) => {
           )}
         </>
       }
-    >
-      <LineupLiveStatusDetails views={views} status={status} now={now} />
-    </PopoverBaseUI>
+    />
   );
 };

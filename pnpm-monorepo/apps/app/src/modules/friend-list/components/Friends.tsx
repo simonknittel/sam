@@ -58,6 +58,7 @@ export const Friends = ({ friendList }: Props) => {
 
     return {
       citizen,
+      views,
       ...status,
       // Until the first snapshot, the list keeps its sections
       isActive: isFriendStatusLoading(views)
@@ -77,7 +78,7 @@ export const Friends = ({ friendList }: Props) => {
 
       {activeCitizens.length > 0 && (
         <FriendSection title="Online" count={activeCitizens.length}>
-          <ActiveFriends friends={activeCitizens} />
+          <ActiveFriends friends={activeCitizens} now={now} />
         </FriendSection>
       )}
 

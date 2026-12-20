@@ -145,6 +145,8 @@ interface PopoverBaseUIContextProviderProps {
    */
   readonly pinOnInteraction?: boolean;
   readonly disabled?: boolean;
+  /** The element next to which the popover opens. Default: the trigger. */
+  readonly anchor?: ComponentProps<typeof Popover.Positioner>["anchor"];
   readonly side?: "top" | "bottom" | "left" | "right";
   readonly align?: "start" | "center" | "end";
   /**
@@ -171,6 +173,7 @@ export const PopoverBaseUI = ({
   openDelay = 50,
   pinOnInteraction = false,
   disabled = false,
+  anchor,
   side = "top",
   align = "center",
   positionerClassName,
@@ -285,6 +288,7 @@ export const PopoverBaseUI = ({
 
         <Popover.Portal>
           <Popover.Positioner
+            anchor={anchor}
             sideOffset={8}
             collisionPadding={{ left: 8, right: 8 }}
             side={side}

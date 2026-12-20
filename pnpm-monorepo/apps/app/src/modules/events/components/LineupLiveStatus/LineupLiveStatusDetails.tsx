@@ -18,6 +18,7 @@ import { useFormatter } from "next-intl";
 import type { ReactNode } from "react";
 import {
   getCountermeasureSeverities,
+  getLineupStatus,
   getNewestStateView,
   getShipValueSeverities,
   getVitalSeverities,
@@ -67,8 +68,6 @@ const formatStatRatio = (format: Formatter, { current, maximum }: StatValue) =>
 
 interface Props {
   readonly views: LineupStateViews;
-  /** See `getLineupStatus()` */
-  readonly status: LineupStatus;
   readonly now: Date;
 }
 
@@ -84,7 +83,8 @@ interface Props {
  * severity. The footer shows the game environment and the age of the newest
  * state.
  */
-export const LineupLiveStatusDetails = ({ views, status, now }: Props) => {
+export const LineupLiveStatusDetails = ({ views, now }: Props) => {
+  const status = getLineupStatus(views);
   const { vitals, vehicle, lifeState } = status;
   const newestView = getNewestStateView(views);
   const shownLifeState =

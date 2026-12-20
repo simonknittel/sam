@@ -141,6 +141,20 @@ test("the friend list shows the viewer, who shares live data with them and what 
   await expect(offlineSection).toContainText("vor 5 Minuten");
   await expect(popover).not.toContainText("friends-stranger");
 
+  // The popover of the lineup status opens next to the list, and the list stays open
+  const details = page.getByRole("dialog", {
+    name: "Live-Status von friends-pilot",
+  });
+  await pilotItem
+    .getByRole("button", { name: "Weitere Details zu friends-pilot" })
+    .click();
+  await details.getByText("Gesundheit").hover();
+  await expect(details).toContainText("RSI Apollo Medivac");
+  await expect(popover).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(details).toBeHidden();
+  await expect(popover).toBeVisible();
+
   // The link leaves the page, thus the popover closes
   await pilotItem.getByRole("link", { name: "friends-pilot" }).click();
   await expect(page).toHaveURL(`/app/spynet/citizen/${pilot!.entity.id}`);
