@@ -4,15 +4,12 @@ import {
   ConnectorId,
   GRPC_CONNECTOR,
   grpcFrameBlockDescriptionSchema,
-  grpcFramesContentSchema,
   grpcLiveFramesDescriptionSchema,
   isConnectorAnnounced,
   STATE_CAPABILITY_IDS,
-  UpMessageType,
   type AnnounceContent,
   type GrpcBlockFrame,
   type GrpcFrameBlockDescription,
-  type GrpcFramesContent,
   type GrpcLiveFramesDescription,
 } from "@sam-monorepo/domain";
 import * as z from "zod";
@@ -24,35 +21,22 @@ import {
 } from "./runtimeClock.js";
 import type { RuntimeUploadState } from "./stateUploadMemory.js";
 
-/**
- * The compressed frames of a message. In protocol 8, they are bytes. In
- * protocol 7, the caller decodes the Base64 text of the block.
- */
+/** The compressed frames of a message */
 const packedFramesSchema = z.custom<Uint8Array>(
   (value) =>
     value instanceof Uint8Array &&
     value.length <= GRPC_CONNECTOR.maximumBlockBytes,
 );
 
-/** The messages of the history lane with the frames of the gRPC connector */
-export const grpcFrameMessageSchema = z.discriminatedUnion("type", [
-  z.object({
-    type: z.literal(UpMessageType.GrpcFrames),
-    content: grpcFramesContentSchema,
-  }),
-  z.object({
-    type: z.literal(UpMessageType.GrpcFrameBlock),
-    content: grpcFrameBlockDescriptionSchema,
-    /** Empty for a block without frames */
-    frames: packedFramesSchema,
-  }),
-]);
+/** The message of the history lane with the frames of the gRPC connector */
+export const grpcFrameBlockMessageSchema = z.object({
+  content: grpcFrameBlockDescriptionSchema,
+  /** Empty for a block without frames */
+  frames: packedFramesSchema,
+});
 
-export type GrpcFrameMessage = z.output<typeof grpcFrameMessageSchema>;
-
-type GrpcFrameBlockMessage = Extract<
-  GrpcFrameMessage,
-  { readonly type: UpMessageType.GrpcFrameBlock }
+export type GrpcFrameBlockMessage = z.output<
+  typeof grpcFrameBlockMessageSchema
 >;
 
 /** The message of the live lane with the frames of the gRPC connector */
@@ -105,12 +89,6 @@ export const GRPC_STALE_AFTER_MILLISECONDS = Math.min(
 export const MAXIMUM_BUFFERED_FRAME_AGE_MILLISECONDS =
   GRPC_CONNECTOR.bufferMilliseconds + 60_000;
 
-/**
- * Up to protocol 6, a frame with a time that is this much before the last
- * frame of the runtime is not a resend: the clock of the machine changed
- */
-const MAXIMUM_RESEND_AGE_MILLISECONDS = 60_000;
-
 export interface UploadedFrame {
   readonly bytes: Uint8Array<ArrayBuffer>;
   /** The time of the arrival at the desktop companion, on the clock of the relay */
@@ -120,13 +98,12 @@ export interface UploadedFrame {
 
 /** The new frames of one message. The relay did not store them yet. */
 export interface GrpcFrameUpload {
-  /** Null for a message of protocol 6 or lower */
   readonly stream: {
     readonly id: string;
     /** The number of the first frame of `frames` */
     readonly firstSequence: number;
     readonly nextSequence: number;
-  } | null;
+  };
   readonly frames: readonly UploadedFrame[];
   /**
    * The last observation, also of a frame that is the same as the frame
@@ -144,30 +121,21 @@ export interface GrpcFrameUpload {
    * call of `TelemetryStream`, and after missing frames.
    */
   readonly followsStoredFrame: boolean;
-  /** For the next message of protocol 6 or lower (see `RuntimeUploadState`) */
-  readonly lastReportedAt: Date | null;
 }
-
-type PreviousUpload = Pick<
-  RuntimeUploadState,
-  "position" | "lastObservedAt" | "lastReportedAt"
->;
 
 /**
  * Gives the times of the observations of a message on the clock of the relay
  * (see "Time" of `docs/architecture/remote-control-program/README.md`): not in
- * the future, not older than the maximum age of the message, and not before
- * the observation before it. Thus the times of a runtime never go back. Call
+ * the future, not older than `MAXIMUM_BUFFERED_FRAME_AGE_MILLISECONDS`, and
+ * not before the observation before it. Thus the times of a runtime never go back. Call
  * it in the order of the observations.
  */
 const createObservedAtReader = ({
   now,
-  maximumAgeMilliseconds,
   clockCorrectionMilliseconds,
   lastObservedAt,
 }: {
   readonly now: Date;
-  readonly maximumAgeMilliseconds: number;
   readonly clockCorrectionMilliseconds: number;
   readonly lastObservedAt: Date | null;
 }) => {
@@ -178,7 +146,7 @@ const createObservedAtReader = ({
       now.getTime(),
       Math.max(
         reportedTime + clockCorrectionMilliseconds,
-        now.getTime() - maximumAgeMilliseconds,
+        now.getTime() - MAXIMUM_BUFFERED_FRAME_AGE_MILLISECONDS,
         lastTime,
       ),
     );
@@ -190,60 +158,6 @@ const isWithinStaleTime = (lastObservedAt: Date | null, nextTime: Date) =>
   lastObservedAt !== null &&
   nextTime.getTime() - lastObservedAt.getTime() <=
     GRPC_STALE_AFTER_MILLISECONDS;
-
-/**
- * Up to protocol 6, the message has no numbers of the frames: a resend has
- * the same times. The desktop companion sends each frame within seconds, thus
- * an older time is a wrong clock.
- */
-const readFrames = (
-  content: GrpcFramesContent,
-  { lastObservedAt, lastReportedAt }: PreviousUpload,
-  clock: RuntimeClock,
-  now: Date,
-): GrpcFrameUpload => {
-  const getObservedAt = createObservedAtReader({
-    now,
-    maximumAgeMilliseconds: GRPC_STALE_AFTER_MILLISECONDS,
-    clockCorrectionMilliseconds: 0,
-    lastObservedAt,
-  });
-  const isResend = (reportedTime: number) =>
-    lastReportedAt !== null &&
-    reportedTime <= lastReportedAt.getTime() &&
-    reportedTime > lastReportedAt.getTime() - MAXIMUM_RESEND_AGE_MILLISECONDS;
-
-  const newFrames = content.frames
-    .map(({ bytes, observed_at }) => ({
-      bytes: Uint8Array.from(Buffer.from(bytes, "base64")),
-      reportedTime: Date.parse(observed_at),
-    }))
-    .filter(({ reportedTime }) => !isResend(reportedTime));
-  const lastFrame = newFrames.at(-1);
-  // The message has no `sent_at`, thus its times get no correction
-  const epoch = lastFrame
-    ? clock.observe(FrameLane.History, lastFrame.reportedTime, now).epoch
-    : 0;
-  const frames = newFrames.map(({ bytes, reportedTime }): UploadedFrame => ({
-    bytes,
-    observedAt: getObservedAt(reportedTime),
-    frameTime: { epoch, milliseconds: reportedTime },
-  }));
-  const firstFrame = frames[0];
-
-  return {
-    stream: null,
-    frames,
-    observedUntil: frames.at(-1)?.observedAt ?? null,
-    isContinuous:
-      firstFrame !== undefined &&
-      isWithinStaleTime(lastObservedAt, firstFrame.observedAt),
-    followsStoredFrame: true,
-    lastReportedAt: lastFrame
-      ? new Date(lastFrame.reportedTime)
-      : lastReportedAt,
-  };
-};
 
 /** Null when the bytes are not the number of frames of the message */
 const unpackFrames = async (
@@ -287,9 +201,16 @@ const createFrameReader = (
   };
 };
 
-const readBlock = async (
+/**
+ * The new frames of a message, with the times of the relay. Null when the
+ * block of the message is not valid.
+ */
+export const readGrpcFrameUpload = async (
   { content, frames: packedFrames }: GrpcFrameBlockMessage,
-  { position, lastObservedAt }: PreviousUpload,
+  {
+    position,
+    lastObservedAt,
+  }: Pick<RuntimeUploadState, "position" | "lastObservedAt">,
   clock: RuntimeClock,
   now: Date,
 ): Promise<GrpcFrameUpload | null> => {
@@ -303,7 +224,6 @@ const readBlock = async (
   );
   const getObservedAt = createObservedAtReader({
     now,
-    maximumAgeMilliseconds: MAXIMUM_BUFFERED_FRAME_AGE_MILLISECONDS,
     clockCorrectionMilliseconds: differenceMilliseconds,
     lastObservedAt,
   });
@@ -342,30 +262,7 @@ const readBlock = async (
       !hasMissingFrames &&
       isWithinStaleTime(lastObservedAt, frames[0]?.observedAt ?? startedAt),
     followsStoredFrame: isSameStream && !hasMissingFrames,
-    lastReportedAt: null,
   };
-};
-
-/**
- * The new frames of a message, with the times of the relay. Null when the
- * block of the message is not valid.
- */
-export const readGrpcFrameUpload = async (
-  message: GrpcFrameMessage,
-  previous: PreviousUpload,
-  clock: RuntimeClock,
-  now: Date,
-): Promise<GrpcFrameUpload | null> => {
-  switch (message.type) {
-    case UpMessageType.GrpcFrames:
-      return readFrames(message.content, previous, clock, now);
-    case UpMessageType.GrpcFrameBlock:
-      return readBlock(message, previous, clock, now);
-    default:
-      throw new Error(
-        `Unknown message: ${JSON.stringify(message satisfies never)}`,
-      );
-  }
 };
 
 export interface GrpcLiveUpload {
@@ -395,7 +292,6 @@ export const readGrpcLiveUpload = async (
   );
   const getObservedAt = createObservedAtReader({
     now,
-    maximumAgeMilliseconds: MAXIMUM_BUFFERED_FRAME_AGE_MILLISECONDS,
     clockCorrectionMilliseconds: differenceMilliseconds,
     lastObservedAt: null,
   });

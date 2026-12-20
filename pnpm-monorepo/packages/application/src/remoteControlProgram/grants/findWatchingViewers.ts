@@ -27,14 +27,9 @@ export interface WatchingViewer {
   /**
    * The smallest interval of the updates of the valid leases
    * (`LIVE_UPDATE_INTERVALS`): all consumers of a viewer share one channel.
-   * Null when no lease has an interval.
+   * Null for a feed.
    */
   readonly updateIntervalMilliseconds: number | null;
-  /**
-   * A valid lease has no interval: its consumer is of an app release that does
-   * not know the changes of the states. The lease of a feed never has one.
-   */
-  readonly hasLeaseWithoutInterval: boolean;
 }
 
 /** One list for each capability of the input. Each viewer is in a list once. */
@@ -141,7 +136,6 @@ export const findWatchingViewers = (
                 visibleTimeRanges: getVisibleTimeRanges(access, now),
                 updateIntervalMilliseconds:
                   intervals.length > 0 ? Math.min(...intervals) : null,
-                hasLeaseWithoutInterval: intervals.length < viewerLeases.length,
               },
             ];
           },

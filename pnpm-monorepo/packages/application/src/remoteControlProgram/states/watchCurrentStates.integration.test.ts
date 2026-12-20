@@ -291,10 +291,7 @@ test("the smallest interval of the consumers of a viewer counts, and the relay s
   await watchCurrentStates(context, viewer, lineup, SLOW);
   await watchCurrentStates(context, viewer, lineup, SLOW);
   expect(changedViewerCitizenIds).toEqual([viewerId]);
-  await expect(findViewer()).resolves.toMatchObject({
-    ...SLOW,
-    hasLeaseWithoutInterval: false,
-  });
+  await expect(findViewer()).resolves.toMatchObject(SLOW);
 
   await watchCurrentStates(context, viewer, gameMfd, SLOW);
   // The same lease with a different interval
@@ -308,15 +305,6 @@ test("the smallest interval of the consumers of a viewer counts, and the relay s
   });
   expect(changedViewerCitizenIds).toHaveLength(4);
   await expect(findViewer()).resolves.toMatchObject(SLOW);
-
-  // A lease without an interval does not start the live lane
-  await prisma.remoteControlProgramWatchLease.updateMany({
-    data: { updateIntervalMilliseconds: null },
-  });
-  await expect(findViewer()).resolves.toMatchObject({
-    updateIntervalMilliseconds: null,
-    hasLeaseWithoutInterval: true,
-  });
 
   // A feed has no live lane
   await renewWatchLease(context, viewer, {

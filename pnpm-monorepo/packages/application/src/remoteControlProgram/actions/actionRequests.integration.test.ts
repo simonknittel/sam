@@ -381,7 +381,7 @@ test("answers unavailable without a relay service, without a runtime with the ac
     "ownerWithoutAnnouncement",
   );
   await createRuntimeRow(owner.citizen!.id);
-  // A desktop companion of protocol 5, or with the switch of the actions off
+  // The switch of the actions is off
   await createRuntimeRow(ownerWithoutRule.citizen!.id, GRPC_ANNOUNCEMENT);
   await createRuntimeRow(
     ownerWithExpiredLease.citizen!.id,

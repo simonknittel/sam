@@ -1,5 +1,4 @@
 import { prisma } from "@sam-monorepo/database";
-import { UpMessageType } from "@sam-monorepo/domain";
 import { beforeEach, expect, test } from "vitest";
 import { createTestApplicationContext } from "../../../test/applicationContext.js";
 import { truncateAllTables } from "../../../test/database.js";
@@ -40,7 +39,7 @@ test("merges the blocks of each completed minute of a stream without a change of
     "login;manage",
     "remoteControlProgram;use",
   ]);
-  const stateUploadMemory = new StateUploadMemory();
+  let stateUploadMemory = new StateUploadMemory();
   const publishAt = (
     seconds: number,
     firstSequence: number,
@@ -53,16 +52,13 @@ test("merges the blocks of each completed minute of a stream without a change of
       {
         runtime_id: runtimeId,
         announcement: GRPC_ANNOUNCEMENT,
-        message: {
-          type: UpMessageType.GrpcFrameBlock,
-          ...createGrpcFrameBlock(
-            [PILOT_FRAME, CHANGED_SETTINGS_FRAME].map(({ frame }, index) => ({
-              bytes: frame,
-              observedAt: new Date(now.getTime() - 100 + index * 50),
-            })),
-            { sentAt: now, firstSequence },
-          ),
-        },
+        message: createGrpcFrameBlock(
+          [PILOT_FRAME, CHANGED_SETTINGS_FRAME].map(({ frame }, index) => ({
+            bytes: frame,
+            observedAt: new Date(now.getTime() - 100 + index * 50),
+          })),
+          { sentAt: now, firstSequence },
+        ),
       },
     );
   };
@@ -123,10 +119,7 @@ test("merges the blocks of each completed minute of a stream without a change of
   expect(sortFrames(await findStoredGrpcFrames())).toEqual(sortFrames(frames));
 
   // A restart of the relay service finds the position of the stream in a merged block
-  stateUploadMemory.forgetRuntime({
-    ownerId: owner.citizen!.id,
-    runtimeId: OTHER_RUNTIME_ID,
-  });
+  stateUploadMemory = new StateUploadMemory();
   await publishAt(6, 0, OTHER_RUNTIME_ID);
   expect(await findStoredGrpcFrames()).toHaveLength(frames.length);
 });

@@ -12,7 +12,6 @@ import {
   LOCATION_CAPABILITY,
   PLAYER_STATUS_CAPABILITY,
   StateFieldContentKind,
-  UpMessageType,
   WALLET_BALANCE_CAPABILITY,
   type StateCapabilityId,
 } from "@sam-monorepo/domain";
@@ -26,7 +25,6 @@ import {
   CHANGED_SETTINGS_FRAME,
   createCitizenActor,
   createGrpcFrameBlock,
-  createGrpcFramesContent,
   DOWNED_FRAME,
   findStoredGrpcFrames,
   getTimeAfterNow,
@@ -49,7 +47,7 @@ import type { Actor } from "../../actor.js";
 import type { ApplicationContext, LogArguments } from "../../context.js";
 import { ForbiddenError } from "../../errors.js";
 import { RemoteControlProgramErrorMessage } from "../access/remoteControlProgramErrors.js";
-import type { GrpcFrameMessage } from "./grpcFrameUpload.js";
+import type { GrpcFrameBlockMessage } from "./grpcFrameUpload.js";
 import {
   publishGrpcFrames,
   type PublishGrpcFramesInput,
@@ -73,7 +71,7 @@ const createOwner = () =>
   createCitizenActor("owner", ["login;manage", "remoteControlProgram;use"]);
 
 const createInput = (
-  message: GrpcFrameMessage,
+  message: GrpcFrameBlockMessage,
   {
     runtimeId = RUNTIME_ID,
     announcement = GRPC_ANNOUNCEMENT,
@@ -85,13 +83,6 @@ const createInput = (
   runtime_id: runtimeId,
   announcement,
   message,
-});
-
-const createBlockMessage = (
-  ...parameters: Parameters<typeof createGrpcFrameBlock>
-) => ({
-  type: UpMessageType.GrpcFrameBlock as const,
-  ...createGrpcFrameBlock(...parameters),
 });
 
 /** The context of the tests at a time after `TEST_NOW` */
@@ -133,7 +124,7 @@ const createStream = (
         createContextAt(now, overrides),
         owner,
         createInput(
-          createBlockMessage(
+          createGrpcFrameBlock(
             frames.map(([bytes, observedAt]) => ({
               bytes,
               observedAt: getTimeAfterNow(observedAt),
@@ -717,62 +708,6 @@ test("two uploads of one runtime at the same time give one period", async () => 
   ]);
 });
 
-test("protocol 6: stores all frames, skips a resend, and accepts a clock that goes back", async () => {
-  const owner = await createOwner();
-  const memory = new StateUploadMemory();
-  const publish = (
-    now: number,
-    frames: readonly (readonly [frame: string, observedAt: number])[],
-  ) =>
-    publishGrpcFrames(
-      createContextAt(now, { stateUploadMemory: memory }),
-      owner,
-      createInput({
-        type: UpMessageType.GrpcFrames,
-        content: createGrpcFramesContent(
-          frames.map(([bytes, observedAt]) => ({
-            bytes,
-            observedAt: getTimeAfterNow(observedAt),
-          })),
-        ),
-      }),
-    );
-  const firstFrames = [
-    [PILOT_FRAME.frame, -100],
-    [CHANGED_SETTINGS_FRAME.frame, -50],
-  ] as const;
-
-  await publish(0, firstFrames);
-  await expect(publish(500, firstFrames)).resolves.toMatchObject({
-    states: [],
-    frames: { frameCount: 0 },
-  });
-  await publish(1_000, [[PILOT_FRAME.frame, 900]]);
-  // Older than the stale time: the clock of the machine went back
-  await publish(40_000, [
-    [CHANGED_SETTINGS_FRAME.frame, -60 * MINUTE_MILLISECONDS],
-  ]);
-  // The clock went back between two frames of one message
-  await publish(41_000, [
-    [PILOT_FRAME.frame, 40_900],
-    [CHANGED_SETTINGS_FRAME.frame, 20_000],
-  ]);
-
-  expect(
-    (await findStoredGrpcFrames()).map(
-      ({ observedAt }) => observedAt.getTime() - TEST_NOW.getTime(),
-    ),
-  ).toEqual([-100, -50, 900, 10_000, 40_900, 40_900]);
-  expect(await findFieldValues("vehicle.has_lights_on")).toEqual([
-    [-100, false],
-    [-50, true],
-    [900, false],
-    [10_000, true],
-    [40_900, false],
-    [40_900, true],
-  ]);
-});
-
 test("selects the mapping by the game version: a later version inherits it, and a block without a mapping gives only its frames", async () => {
   const owner = await createOwner();
   const publish = (runtimeId: string, gameVersion: string | null) =>
@@ -780,7 +715,7 @@ test("selects the mapping by the game version: a later version inherits it, and 
       createContextAt(0),
       owner,
       createInput(
-        createBlockMessage(
+        createGrpcFrameBlock(
           [{ bytes: PILOT_FRAME.frame, observedAt: TEST_NOW }],
           { sentAt: TEST_NOW, firstSequence: 0, gameVersion },
         ),
@@ -1019,7 +954,7 @@ test("the last life event stays in player_status until the next life event, the 
 
 test("refuses a content that is not valid and a connector that the runtime did not announce", async () => {
   const owner = await createOwner();
-  const message = createBlockMessage(
+  const message = createGrpcFrameBlock(
     [{ bytes: PILOT_FRAME.frame, observedAt: TEST_NOW }],
     { sentAt: TEST_NOW, firstSequence: 0 },
   );
@@ -1033,6 +968,14 @@ test("refuses a content that is not valid and a connector that the runtime did n
       frames,
     });
 
+  const { frames: tooLongFrame } = createGrpcFrameBlock(
+    [GRPC_CONNECTOR.maximumFrameBytes + 1, 0].map((byteCount) => ({
+      bytes: Buffer.alloc(byteCount).toString("base64"),
+      observedAt: TEST_NOW,
+    })),
+    { sentAt: TEST_NOW, firstSequence: 0 },
+  );
+
   const refusals: readonly {
     readonly input: PublishGrpcFramesInput;
     readonly errorCode: AcknowledgementErrorCode;
@@ -1045,6 +988,8 @@ test("refuses a content that is not valid and a connector that the runtime did n
       // Not a block
       { frames: Uint8Array.from(Buffer.from("not a block")) },
       { frames: new Uint8Array(GRPC_CONNECTOR.maximumBlockBytes + 1) },
+      // One frame is too long, but the block stays below its limit
+      { frame_count: 2, frames: tooLongFrame },
       // A version of the connector that the catalog does not have
       { connector_version: GRPC_CONNECTOR.version - 1 },
       { connector_version: GRPC_CONNECTOR.version + 1 },
@@ -1088,7 +1033,7 @@ test("refuses a content that is not valid and a connector that the runtime did n
 
 test("refuses the upload when the switch turned off the program, and without the permission", async () => {
   const input = createInput(
-    createBlockMessage([{ bytes: PILOT_FRAME.frame, observedAt: TEST_NOW }], {
+    createGrpcFrameBlock([{ bytes: PILOT_FRAME.frame, observedAt: TEST_NOW }], {
       sentAt: TEST_NOW,
       firstSequence: 0,
     }),

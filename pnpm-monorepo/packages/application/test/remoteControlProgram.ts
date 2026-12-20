@@ -28,7 +28,6 @@ import {
   type GameActionName,
   type GameSessionValue,
   type GrpcFrameBlockDescription,
-  type GrpcFramesContent,
   type GrpcLiveFramesDescription,
   type LocationValue,
   type PlayerStatusValue,
@@ -274,8 +273,8 @@ export const GRPC_ANNOUNCEMENT: AnnounceContent = {
 };
 
 /**
- * The `announce` of a desktop companion of protocol 6 with the gRPC
- * connector, and the switches of the frames and of the actions on
+ * The `announce` of a desktop companion with the gRPC connector, and the
+ * switches of the frames and of the actions on
  */
 export const GRPC_ACTIONS_ANNOUNCEMENT: AnnounceContent = {
   ...GRPC_ANNOUNCEMENT,
@@ -631,22 +630,6 @@ interface GrpcFrame {
   readonly bytes: string;
   readonly observedAt: Date;
 }
-
-/** A frame batch of the gRPC connector of 5.0 */
-export const createGrpcFramesContent = (
-  frames: readonly GrpcFrame[],
-  gameVersion: string | null = GRPC_FRAME_FIXTURES.game_version,
-): GrpcFramesContent => ({
-  connector_id: ConnectorId.Grpc,
-  connector_version: CONNECTOR_CATALOG[ConnectorId.Grpc].version,
-  game_environment: "LIVE",
-  game_build: "13220821",
-  game_version: gameVersion,
-  frames: frames.map(({ bytes, observedAt }) => ({
-    observed_at: observedAt.toISOString(),
-    bytes,
-  })),
-});
 
 /** The stream of the blocks of the tests */
 export const GRPC_STREAM_ID = "0b9c2f4e-6d1a-4c3b-9e8f-7a6b5c4d3e21";

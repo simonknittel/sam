@@ -102,9 +102,8 @@ const toRelayAnswer = (
 
 /**
  * The fast answer `unavailable` of the app: no runtime of the owner is online
- * with its action rule on. The stored announcement of a runtime of protocol 5
- * has no action rules (see `RelayConnection`). The relay service checks the
- * open connections again.
+ * with its action rule on. The relay service checks the open connections
+ * again.
  */
 const hasRuntimeWithActionRuleOn = async (
   context: ApplicationContext,
@@ -190,9 +189,8 @@ const getRelayAnswer = async (
  *
  * The checks give a result instead of an error: the Unleash flag, the
  * permission and the grant (also a grant without the action) give
- * `refused`, no relay service or no runtime of
- * the owner with protocol 6 and the action rule on gives `unavailable`. Else
- * the relay service applies its rate limit for each requester and owner,
+ * `refused`, no relay service or no runtime of the owner with the action rule
+ * on gives `unavailable`. Else the relay service applies its rate limit for each requester and owner,
  * sends the request to one runtime of the owner and waits for the result (a
  * maximum of `ACTION_RESULT_WAIT_MILLISECONDS`). Each request, also a refused
  * one, gets one row in the action log and the audit event

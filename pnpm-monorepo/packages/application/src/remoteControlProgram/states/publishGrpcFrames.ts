@@ -31,10 +31,10 @@ import { createEventLoopPause } from "./eventLoopPause.js";
 import { createGrpcFrameBlock } from "./grpcFrameBlocks.js";
 import {
   findGrpcContentProblem,
-  grpcFrameMessageSchema,
+  grpcFrameBlockMessageSchema,
   MAXIMUM_BUFFERED_FRAME_AGE_MILLISECONDS,
   readGrpcFrameUpload,
-  type GrpcFrameMessage,
+  type GrpcFrameBlockMessage,
   type GrpcFramesRefusal,
   type GrpcFrameUpload,
 } from "./grpcFrameUpload.js";
@@ -67,8 +67,8 @@ export const publishGrpcFramesInputSchema = z.object({
   runtime_id: runtimeIdSchema,
   /** The last announcement of the connection. Null before the first `announce`. */
   announcement: announceContentSchema.nullable(),
-  /** The type and the content of one `grpc_frames` or `grpc_frame_block` message */
-  message: grpcFrameMessageSchema,
+  /** The content and the frames of one `grpc_frame_block` message */
+  message: grpcFrameBlockMessageSchema,
 });
 
 export type PublishGrpcFramesInput = z.output<
@@ -300,7 +300,7 @@ const recordObservations = async (
 const createFrameBlockWrites = async (
   { prisma }: ApplicationContext,
   runtime: RuntimeOwner,
-  { content }: GrpcFrameMessage,
+  { content }: GrpcFrameBlockMessage,
   { stream, frames }: GrpcFrameUpload,
   receivedAt: Date,
 ) => {
@@ -316,8 +316,8 @@ const createFrameBlockWrites = async (
         gameEnvironment: content.game_environment,
         gameBuild: content.game_build,
         gameVersion: content.game_version,
-        streamId: stream?.id ?? null,
-        firstSequence: stream?.firstSequence ?? null,
+        streamId: stream.id,
+        firstSequence: stream.firstSequence,
         frameCount: frames.length,
         startedAt,
         endedAt,
@@ -381,7 +381,7 @@ export const publishGrpcFrames = (
   withSpan(context, "publishGrpcFrames", async (span) => {
     const citizen = requireRemoteControlProgramUse(actor);
 
-    const parsedMessage = grpcFrameMessageSchema.safeParse(input.message);
+    const parsedMessage = grpcFrameBlockMessageSchema.safeParse(input.message);
     if (!parsedMessage.success)
       return refuse(AcknowledgementErrorCode.MessageNotValid);
     const message = parsedMessage.data;
@@ -535,12 +535,11 @@ export const publishGrpcFrames = (
         runtime,
         observedUntil !== null
           ? {
-              position: upload.stream && {
+              position: {
                 streamId: upload.stream.id,
                 nextSequence: upload.stream.nextSequence,
               },
               lastObservedAt: observedUntil,
-              lastReportedAt: upload.lastReportedAt,
               ...details,
               lastValues,
               lastFrameBytes:

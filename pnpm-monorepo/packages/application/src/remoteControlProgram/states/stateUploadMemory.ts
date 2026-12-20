@@ -29,18 +29,13 @@ export interface OpenObservationPeriod {
 
 /** What the next upload of a runtime needs from the uploads before it */
 export interface RuntimeUploadState {
-  /** Null before the first block, and for a runtime of protocol 6 or lower */
+  /** Null before the first block, and after a stored block without a stream */
   readonly position: {
     readonly streamId: string;
     /** The number of the next frame that the relay did not store */
     readonly nextSequence: number;
   } | null;
   readonly lastObservedAt: Date | null;
-  /**
-   * The time of the last frame on the clock of the machine, to find a resend
-   * of protocol 6 or lower
-   */
-  readonly lastReportedAt: Date | null;
   /**
    * The details of the tracked contract: the game sends them only in one
    * frame (decision 66). The database cannot give them again: the player can
@@ -178,16 +173,6 @@ export class StateUploadMemory {
     });
   }
 
-  /**
-   * When the connection of a runtime of protocol 6 or lower closes: it does
-   * not send the frames from the time without a connection
-   */
-  forgetRuntime(runtime: RuntimeOwner) {
-    const key = toRuntimeKey(runtime);
-    this.#runtimes.delete(key);
-    this.#shared.delete(key);
-  }
-
   /** Removes the runtimes without an upload since the time */
   removeIdle(usedBefore: Date) {
     for (const entries of [this.#runtimes, this.#shared])
@@ -283,7 +268,6 @@ export const loadRuntimeUploadState = async (
           }
         : null,
     lastObservedAt: lastBlock?.endedAt ?? null,
-    lastReportedAt: known?.state.lastReportedAt ?? null,
     trackedContract: known?.state.trackedContract ?? null,
     lastLifeEvent,
     lastValues: null,

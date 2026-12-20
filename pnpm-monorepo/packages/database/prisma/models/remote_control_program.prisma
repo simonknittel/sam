@@ -259,8 +259,7 @@ model RemoteControlProgramWatchLease {
   renewedWithAdminModeAt     DateTime? @db.Timestamptz(3)
   /// The relay sends the viewer a maximum of one update of a state in this
   /// interval. The use case of the consumer selects it
-  /// (`LIVE_UPDATE_INTERVALS` of the domain). Null: the lease of a feed, or
-  /// of a page of an older release that can read only full states.
+  /// (`LIVE_UPDATE_INTERVALS` of the domain). Null for the lease of a feed.
   updateIntervalMilliseconds Int?
   createdAt                  DateTime  @default(now()) @db.Timestamptz(3)
   updatedAt                  DateTime  @updatedAt @db.Timestamptz(3)
@@ -419,7 +418,7 @@ model RemoteControlProgramFrameBlock {
   /// example "4.10.201.48085". The relay selects the mapping with it. NULL
   /// when the connector does not know it: the relay then derives no states.
   gameVersion      String?
-  /// `stream_id` of the protocol. NULL for a runtime of protocol 6 or lower.
+  /// `stream_id` of the protocol. NULL in the blocks of protocol 6 or lower.
   streamId         String?   @db.Uuid
   /// The number of the first frame in its stream. NULL like `streamId`.
   firstSequence    BigInt?

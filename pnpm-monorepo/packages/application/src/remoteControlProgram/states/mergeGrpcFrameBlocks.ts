@@ -11,7 +11,7 @@ import {
 const ONE_MINUTE_MILLISECONDS = 60_000;
 
 /**
- * The blocks of one run. One runtime gives approximately 60 blocks each
+ * The blocks of one run. One runtime gives approximately 3 blocks each
  * minute. The next run continues with the other blocks.
  */
 const MAXIMUM_BLOCKS_PER_RUN = 2_000;
@@ -144,9 +144,8 @@ const mergeGroup = async (
 /**
  * Merges the blocks of the frames of each runtime of each completed minute
  * into one block. The frames repeat most of their bytes, thus one block for
- * each minute needs less than half of the space of one block for each
- * second. The relay service calls it each minute. It changes no frame and no
- * time.
+ * each minute needs less space than the single blocks. The relay service
+ * calls it each minute. It changes no frame and no time.
  *
  * A group with an error stays as it is, and the next run tries it again.
  */

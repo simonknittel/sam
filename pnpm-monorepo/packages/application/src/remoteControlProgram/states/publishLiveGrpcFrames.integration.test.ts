@@ -4,7 +4,6 @@ import {
   AcknowledgementResult,
   CapabilityId,
   GameEventType,
-  UpMessageType,
   type CurrentState,
 } from "@sam-monorepo/domain";
 import { beforeEach, expect, test } from "vitest";
@@ -78,14 +77,11 @@ const createLanes = (
       const output = await publishGrpcFrames(createContextAt(now), owner, {
         runtime_id: RUNTIME_ID,
         announcement: GRPC_ANNOUNCEMENT,
-        message: {
-          type: UpMessageType.GrpcFrameBlock,
-          ...createGrpcFrameBlock(toMachineFrames(frames), {
-            sentAt: getTimeAfterNow(sentAt + clockErrorMilliseconds),
-            observedUntil: getTimeAfterNow(sentAt + clockErrorMilliseconds),
-            firstSequence,
-          }),
-        },
+        message: createGrpcFrameBlock(toMachineFrames(frames), {
+          sentAt: getTimeAfterNow(sentAt + clockErrorMilliseconds),
+          observedUntil: getTimeAfterNow(sentAt + clockErrorMilliseconds),
+          firstSequence,
+        }),
       });
       if (output.result !== AcknowledgementResult.Accepted)
         throw new Error("The block was refused");
