@@ -12,8 +12,7 @@ import type {
 export const PUBLICATION_INTERVAL_MILLISECONDS = 2_000;
 
 /**
- * The access check is at the acceptance of the data (the state delivery
- * reuses a check for `VIEWER_REUSE_MILLISECONDS`). Data that waits longer,
+ * The access check is at the acceptance of the data. Data that waits longer,
  * for example after failed publications, goes away. Thus a revoked grant
  * stops the data within seconds (principle 5).
  */

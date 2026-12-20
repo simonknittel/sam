@@ -11,6 +11,7 @@ import {
   CitizenRealtimeChannel,
   FEED_DELIVERY_EVENT_NAME,
   feedDeliveryEventPayloadSchema,
+  type VisibleTimeRange,
 } from "@sam-monorepo/domain";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { createFeedEntryDelivery } from "./feedEntryDelivery.js";
@@ -47,14 +48,22 @@ const createEntry = (
 const createEntries = (count: number) =>
   Array.from({ length: count }, () => createEntry());
 
+const createViewer = (
+  viewerCitizenId: string,
+  visibleTimeRange: VisibleTimeRange = UNLIMITED,
+): WatchingViewer => ({
+  viewerCitizenId,
+  visibleTimeRanges: [visibleTimeRange],
+  updateIntervalMilliseconds: null,
+  hasLeaseWithoutInterval: true,
+});
+
 const setUp = ({
   maximumEventPayloadBytes = MAXIMUM_EVENT_PAYLOAD_BYTES,
 }: { readonly maximumEventPayloadBytes?: number } = {}) => {
   const publications: CitizenRealtimeEvent[][] = [];
   let failingPublications = 0;
-  let viewers: WatchingViewer[] = [
-    { viewerCitizenId: VIEWER_ID, visibleTimeRanges: [UNLIMITED] },
-  ];
+  let viewers: WatchingViewer[] = [createViewer(VIEWER_ID)];
 
   const findWatchingViewers = vi.fn(
     async (_context: ApplicationContext, input: FindWatchingViewersInput) =>
@@ -173,11 +182,8 @@ test("sends each viewer only the entries in its visible time range", async () =>
   const { deliver, publications, setViewers } = setUp();
   const grantStart = new Date(START.getTime() - 60_000);
   setViewers([
-    { viewerCitizenId: VIEWER_ID, visibleTimeRanges: [UNLIMITED] },
-    {
-      viewerCitizenId: OTHER_VIEWER_ID,
-      visibleTimeRanges: [{ start: grantStart, end: null }],
-    },
+    createViewer(VIEWER_ID),
+    createViewer(OTHER_VIEWER_ID, { start: grantStart, end: null }),
   ]);
   const olderEntry = createEntry(new Date(grantStart.getTime() - 1));
   const newerEntry = createEntry(grantStart);

@@ -14,6 +14,13 @@ export enum DroppedDataReason {
   Closed = "closed",
 }
 
+/** The form of a delivered state (the attribute `form`) */
+export enum DeliveredStateForm {
+  Full = "full",
+  /** Only the changed fields */
+  Change = "change",
+}
+
 /** The step of the delivery that failed (the attribute `stage`) */
 export enum DeliveryStage {
   /** `findWatchingViewers` and the queue of the data for each viewer */
@@ -24,8 +31,9 @@ export enum DeliveryStage {
 
 /**
  * The bucket boundaries of the delay in seconds. Usually the delay is
- * between 0 and the interval of 2 seconds. The upper buckets show the
- * publications again after a failure (`MAXIMUM_WAITING_MILLISECONDS`).
+ * between 0 and the interval of the publications (a maximum of 2 seconds). The
+ * upper buckets show the publications again after a failure
+ * (`MAXIMUM_WAITING_MILLISECONDS`).
  */
 const DELAY_BUCKET_BOUNDARIES_SECONDS = [
   0.05, 0.1, 0.25, 0.5, 1, 1.5, 2, 2.5, 3, 5, 7.5, 10,
@@ -90,7 +98,16 @@ export const createFeedEntryDeliveryMetrics = () =>
   createMetrics(FEED_ENTRY_METRIC_NAMES);
 
 /** The instruments of the delivery of the states, like `createFeedEntryDeliveryMetrics()` */
-export const createStateDeliveryMetrics = () =>
-  createMetrics(STATE_METRIC_NAMES);
+export const createStateDeliveryMetrics = () => ({
+  ...createMetrics(STATE_METRIC_NAMES),
+  liveDelay: metrics
+    .getMeter("sam-relay")
+    .createHistogram(`${STATE_METRIC_NAMES.prefix}.live_delay`, {
+      unit: "s",
+      description:
+        "The time from the observation of the newest frame of a live message at the desktop companion to the publication of its states",
+      advice: { explicitBucketBoundaries: DELAY_BUCKET_BOUNDARIES_SECONDS },
+    }),
+});
 
 export type DeliveryMetrics = ReturnType<typeof createMetrics>;
