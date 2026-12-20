@@ -62,7 +62,8 @@ export function TRPCReactProvider(props: { children: React.ReactNode }) {
           // No batch: it starts with a timer, and a closing page runs no timer
           true: httpLink({
             ...LINK_OPTIONS,
-            fetch: (url, options) => fetch(url, { ...options, keepalive: true }),
+            fetch: (url, options) =>
+              fetch(url, { ...options, keepalive: true }),
           }),
           false: httpBatchStreamLink(LINK_OPTIONS),
         }),
