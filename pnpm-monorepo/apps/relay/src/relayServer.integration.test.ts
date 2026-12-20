@@ -3,7 +3,6 @@ import {
   requestGameAction,
   revokeOwnDesktopCompanionSignIn,
   RUNTIME_CONNECTION_TOKEN_AUDIENCE,
-  type CitizenRealtimeEvent,
   type RelayActionRequest,
 } from "@sam-monorepo/application";
 import {
@@ -11,12 +10,14 @@ import {
   AcknowledgementResult,
   ActionResult,
   ActionResultReason,
+  BinaryUpMessageType,
   CapabilityId,
   CONNECTOR_CATALOG,
   ConnectorId,
   createUpMessage,
   DownMessageType,
   GRPC_CONNECTOR,
+  LIVE_UPDATE_INTERVALS,
   LOG_ENTRIES_CAPABILITY,
   LogAnalyzerEntryType,
   MINIMUM_RELAY_PROTOCOL_VERSION,
@@ -36,7 +37,6 @@ import { SignJWT } from "jose";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import {
   CHANGED_SETTINGS_FRAME,
-  createGrpcFrameBlockContent,
   createGrpcFramesContent,
   createJoinPuLine,
   createShareGrantRow,
@@ -59,13 +59,18 @@ import {
   truncateAllTables,
 } from "../test/database.js";
 import {
+  announce,
+  connectDesktopCompanion,
+  createBlock,
+  RUNTIME_ID,
+  uploadGrpcFrameBlock,
+} from "../test/desktopCompanion.js";
+import {
   APP_BASE_URL,
   startRelay,
   type TestRelay,
 } from "../test/relayHarness.js";
-import { createStateDelivery } from "./delivery/index.js";
 
-const RUNTIME_ID = "0b6f1d3e-2a4c-4e8f-9a1b-3c5d7e9f1a2b";
 const OTHER_RUNTIME_ID = "7c1e5a90-3b2d-4f6e-8a7b-9c0d1e2f3a4b";
 
 /** The WebSocket close code of `ws` for a message above `maxPayload` */
@@ -134,48 +139,6 @@ afterEach(async () => {
 
 type TestClient = Awaited<ReturnType<TestRelay["connect"]>>["client"];
 
-const announce = async (
-  client: TestClient,
-  content = LOG_FILE_ANNOUNCEMENT,
-) => {
-  const acknowledgement = await client.request(
-    createUpMessage(UpMessageType.Announce, content),
-  );
-  expect(acknowledgement.result).toBe(AcknowledgementResult.Accepted);
-};
-
-/** A `grpc_frame_block` message with one frame of the shared test data */
-const createGrpcFrameBlockMessage = (
-  frame = PILOT_FRAME.frame,
-  firstSequence = 0,
-) => {
-  const now = new Date();
-  return createUpMessage(
-    UpMessageType.GrpcFrameBlock,
-    createGrpcFrameBlockContent([{ bytes: frame, observedAt: now }], {
-      sentAt: now,
-      firstSequence,
-    }),
-  );
-};
-
-/** Opens a connection of a desktop companion, and waits for the `welcome` */
-const connectDesktopCompanion = async (
-  { openClient, signInDesktopCompanion }: TestRelay,
-  owner: Awaited<ReturnType<typeof createOwner>>,
-  runtimeId = RUNTIME_ID,
-  protocolVersion = RELAY_PROTOCOL_VERSION,
-) => {
-  const { issueToken } = await signInDesktopCompanion(owner);
-  const client = await openClient();
-  client.sendHello(await issueToken(runtimeId), runtimeId, {
-    runtimeKind: RuntimeKind.desktop_companion,
-    protocolVersion,
-  });
-  await client.waitForMessage(DownMessageType.Welcome);
-  return client;
-};
-
 const upload = (client: TestClient, batch = BATCH) =>
   client.request(createUpMessage(UpMessageType.FeedEntries, batch));
 
@@ -238,7 +201,7 @@ test("a runtime with a valid token connects, announces and uploads", async () =>
   const { client, welcome } = await connect(owner, RUNTIME_ID);
   expect(welcome.content).toEqual({});
 
-  await announce(client);
+  await announce(client, LOG_FILE_ANNOUNCEMENT);
   expect(client.getMessages().map((message) => message.type)).toEqual([
     DownMessageType.Welcome,
     DownMessageType.Acknowledgement,
@@ -309,14 +272,14 @@ test("a resend after a reconnect makes no duplicate", async () => {
   const owner = await createOwner();
 
   const first = await connect(owner, RUNTIME_ID);
-  await announce(first.client);
+  await announce(first.client, LOG_FILE_ANNOUNCEMENT);
   await expect(upload(first.client)).resolves.toMatchObject({
     new_entry_count: 2,
   });
   await first.client.close();
 
   const second = await connect(owner, RUNTIME_ID);
-  await announce(second.client);
+  await announce(second.client, LOG_FILE_ANNOUNCEMENT);
   await expect(upload(second.client)).resolves.toMatchObject({
     result: AcknowledgementResult.Accepted,
     new_entry_count: 0,
@@ -413,7 +376,7 @@ test("a desktop companion connects with a token of its OAuth grant, its presence
   await expect(
     findRuntimePresence(owner.citizenId, RUNTIME_ID),
   ).resolves.toMatchObject({ oauthGrantId: grantId });
-  await announce(client);
+  await announce(client, LOG_FILE_ANNOUNCEMENT);
   await expect(upload(client)).resolves.toMatchObject({
     result: AcknowledgementResult.Accepted,
     new_entry_count: 2,
@@ -442,7 +405,7 @@ test("limits the uploads of a runtime also across a reconnect, and closes a conn
   const owner = await createOwner();
 
   const first = await connect(owner, RUNTIME_ID);
-  await announce(first.client);
+  await announce(first.client, LOG_FILE_ANNOUNCEMENT);
   // The burst of the rate limit, then one batch above the rate
   const batches = Array.from(
     { length: RELAY_LIMITS.uploadBurstBatches + 1 },
@@ -468,7 +431,7 @@ test("limits the uploads of a runtime also across a reconnect, and closes a conn
   // A new connection of the runtime continues the rate, within one interval of the capability
   await first.client.close();
   const second = await connect(owner, RUNTIME_ID);
-  await announce(second.client);
+  await announce(second.client, LOG_FILE_ANNOUNCEMENT);
   await expect(upload(second.client)).resolves.toMatchObject({
     result: AcknowledgementResult.Refused,
     error_code: AcknowledgementErrorCode.RateLimitExceeded,
@@ -542,7 +505,7 @@ test("limits the hellos of an owner, and a refused hello keeps the presence of t
   const { connect, openClient, issueToken } = await start();
   const owner = await createOwner();
   const open = await connect(owner, RUNTIME_ID);
-  await announce(open.client);
+  await announce(open.client, LOG_FILE_ANNOUNCEMENT);
 
   // The other 9 hellos of the limit of 10 in one minute. Each connection replaces the previous connection of its runtime.
   for (let helloCount = 1; helloCount < 10; helloCount++)
@@ -614,7 +577,7 @@ test("the Unleash flag of the program closes the connections and refuses new one
     await start();
   const owner = await createOwner();
   const { client } = await connect(owner, RUNTIME_ID);
-  await announce(client);
+  await announce(client, LOG_FILE_ANNOUNCEMENT);
 
   setProgramTurnedOff(true);
   await expectClose(client, RelayCloseReason.ProgramTurnedOff);
@@ -635,7 +598,7 @@ test("a ban closes the connections, also in their handshake", async () => {
   } = await start();
   const owner = await createOwner();
   const { client } = await connect(owner, RUNTIME_ID);
-  await announce(client);
+  await announce(client, LOG_FILE_ANNOUNCEMENT);
 
   // An internal request without a valid token changes nothing
   const disconnectUrl = getHttpUrl(DISCONNECT_USER_PATH);
@@ -770,11 +733,20 @@ test("limits the key requests of a connection", async () => {
 
 test("a desktop companion uploads frames: the relay stores the states, the history and the frames, delivers the states to a viewer with a grant, and limits the rate of the uploads", async () => {
   const testRelay = await start();
-  const { stateDeliveries, connect, context } = testRelay;
+  const { stateDeliveries, publishedEvents, connect } = testRelay;
   const owner = await createOwner();
+  // The grant gives only `player_status`
+  const viewer = await createOwner("viewer");
+  await createShareGrantRow(owner.citizenId, EVERYONE_GRANTEE, undefined, [
+    CapabilityId.PlayerStatus,
+  ]);
+  for (const capabilityId of STATE_CAPABILITY_IDS)
+    await createWatchLease(viewer.citizenId, capabilityId, [owner.citizenId]);
   const client = await connectDesktopCompanion(testRelay, owner);
   await announce(client, GRPC_ANNOUNCEMENT);
-  await expect(client.request(createGrpcFrameBlockMessage())).resolves.toEqual({
+  await expect(
+    uploadGrpcFrameBlock(client, PILOT_FRAME.frame, 0),
+  ).resolves.toEqual({
     message_id: expect.any(String),
     result: AcknowledgementResult.Accepted,
   });
@@ -821,31 +793,11 @@ test("a desktop companion uploads frames: the relay stores the states, the histo
         expect.objectContaining({ capability_id: CapabilityId.Location }),
         expect.objectContaining({ capability_id: CapabilityId.GameSession }),
       ],
+      newestFrameAt: null,
     },
   ]);
 
-  // The delivery sends the states to the watching viewers with a grant: the grant gives only `player_status`
-  const viewer = await createOwner("viewer");
-  await createShareGrantRow(owner.citizenId, EVERYONE_GRANTEE, undefined, [
-    CapabilityId.PlayerStatus,
-  ]);
-  for (const capabilityId of STATE_CAPABILITY_IDS)
-    await createWatchLease(viewer.citizenId, capabilityId, [owner.citizenId]);
-  const publishedEvents: CitizenRealtimeEvent[] = [];
-  const stateDelivery = createStateDelivery({
-    context: {
-      ...context,
-      realtime: {
-        terminateUserConnections: async () => undefined,
-        publishToCitizens: async (events) => {
-          publishedEvents.push(...events);
-        },
-      },
-    },
-    maximumEventPayloadBytes: 100 * 1_024,
-  });
-  stateDelivery.deliver(stateDeliveries[0]!);
-  await stateDelivery.close();
+  await vi.waitFor(() => expect(publishedEvents).toHaveLength(1));
   expect(
     publishedEvents.map((event) => ({
       citizenId: event.citizenId,
@@ -864,13 +816,9 @@ test("a desktop companion uploads frames: the relay stores the states, the histo
   ]);
 
   // The burst of the rate with one block and its resends, then one message above the rate
-  const messages = Array.from({ length: RELAY_LIMITS.uploadBurstBatches }, () =>
-    createGrpcFrameBlockMessage(CHANGED_SETTINGS_FRAME.frame, 1),
-  );
-  for (const message of messages) client.send(message);
   const acknowledgements = await Promise.all(
-    messages.map(
-      async (message) => (await client.waitForAcknowledgement(message)).content,
+    Array.from({ length: RELAY_LIMITS.uploadBurstBatches }, () =>
+      uploadGrpcFrameBlock(client, CHANGED_SETTINGS_FRAME.frame, 1),
     ),
   );
   expect(acknowledgements.at(-1)).toMatchObject({
@@ -892,6 +840,7 @@ test("a desktop companion uploads frames: the relay stores the states, the histo
     states: Object.values(CHANGED_SETTINGS_FRAME.expected).map((value) =>
       expect.objectContaining({ value }),
     ),
+    newestFrameAt: null,
   });
   await expect(findStoredGrpcFrames()).resolves.toHaveLength(2);
 
@@ -899,7 +848,7 @@ test("a desktop companion uploads frames: the relay stores the states, the histo
   const { client: browserClient } = await connect(owner, OTHER_RUNTIME_ID);
   await announce(browserClient, GRPC_ANNOUNCEMENT);
   await expect(
-    browserClient.request(createGrpcFrameBlockMessage()),
+    uploadGrpcFrameBlock(browserClient, PILOT_FRAME.frame, 0),
   ).resolves.toMatchObject({
     result: AcknowledgementResult.Refused,
     error_code: AcknowledgementErrorCode.MessageNotValid,
@@ -913,9 +862,7 @@ test("a desktop companion uploads frames: the relay stores the states, the histo
   await vi.waitFor(
     () =>
       expect(
-        nextClient.request(
-          createGrpcFrameBlockMessage(CHANGED_SETTINGS_FRAME.frame, 1),
-        ),
+        uploadGrpcFrameBlock(nextClient, CHANGED_SETTINGS_FRAME.frame, 1),
       ).resolves.toMatchObject({ result: AcknowledgementResult.Accepted }),
     {
       timeout: 5 * GRPC_CONNECTOR.minimumUploadIntervalMilliseconds,
@@ -923,6 +870,52 @@ test("a desktop companion uploads frames: the relay stores the states, the histo
     },
   );
   await expect(findStoredGrpcFrames()).resolves.toHaveLength(2);
+});
+
+test("a desktop companion of protocol 7 uploads text blocks, and cannot use the binary messages and the live lane", async () => {
+  const testRelay = await start();
+  const owner = await createOwner();
+  // The owner watches the own states
+  await createWatchLease(
+    owner.citizenId,
+    CapabilityId.PlayerStatus,
+    [],
+    LIVE_UPDATE_INTERVALS.fastMilliseconds,
+  );
+  const client = await connectDesktopCompanion(testRelay, owner, RUNTIME_ID, 7);
+  await announce(client, GRPC_ANNOUNCEMENT);
+  const { content, frames } = createBlock(PILOT_FRAME.frame, 0);
+
+  await expect(
+    client.request(
+      createUpMessage(UpMessageType.GrpcFrameBlock, {
+        ...content,
+        frames: Buffer.from(frames).toString("base64"),
+      }),
+    ),
+  ).resolves.toMatchObject({ result: AcknowledgementResult.Accepted });
+  await expect(findStoredGrpcFrames()).resolves.toMatchObject([
+    { runtimeId: RUNTIME_ID, bytes: PILOT_FRAME.frame },
+  ]);
+  await vi.waitFor(() => expect(testRelay.publishedEvents).toHaveLength(1));
+  expect(client.getMessages(DownMessageType.LiveLane)).toEqual([]);
+
+  for (
+    let errorCount = 0;
+    errorCount <= RELAY_LIMITS.maximumErrorsPerMinute;
+    errorCount++
+  )
+    client.sendBinary(
+      {
+        type: BinaryUpMessageType.GrpcFrameBlock,
+        id: crypto.randomUUID(),
+        protocol_version: 7,
+        content,
+      },
+      frames,
+    );
+  await expectClose(client, RelayCloseReason.TooManyErrors);
+  await expect(findStoredGrpcFrames()).resolves.toHaveLength(1);
 });
 
 test("a desktop companion of protocol 6 uploads frames, and the relay forgets its upload state at the close", async () => {

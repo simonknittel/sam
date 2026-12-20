@@ -1,10 +1,12 @@
 import {
+  createBinaryUpMessage,
   createUpMessage,
   DownMessageType,
   parseDownMessage,
   RELAY_PROTOCOL_VERSION,
   RuntimeKind,
   UpMessageType,
+  type BinaryUpMessageHeader,
   type DownMessage,
   type DownMessageOfType,
   type UpMessage,
@@ -57,6 +59,10 @@ export class TestRuntimeClient {
       typeof message === "string" ? message : JSON.stringify(message),
     );
     return message;
+  }
+
+  sendBinary(header: BinaryUpMessageHeader, frames: Uint8Array) {
+    this.#socket.send(createBinaryUpMessage(header, frames));
   }
 
   /** By default a browser runtime with the newest protocol version */
@@ -132,9 +138,10 @@ export class TestRuntimeClient {
   }
 
   /** The messages of the type, or all messages, in the order of their arrival */
-  getMessages(type?: DownMessageType) {
+  getMessages<Type extends DownMessageType>(type?: Type) {
     return this.#messages.filter(
-      (message) => type === undefined || message.type === type,
+      (message): message is DownMessageOfType<Type> =>
+        type === undefined || message.type === type,
     );
   }
 

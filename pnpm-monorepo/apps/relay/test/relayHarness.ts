@@ -6,6 +6,7 @@ import {
   issueDesktopCompanionConnectionToken,
   issueRuntimeConnectionToken,
   type ApplicationContext,
+  type CitizenRealtimeEvent,
   type LogArguments,
   type Logger,
   type SigningKey,
@@ -21,14 +22,17 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { createTestSigningKey } from "../../../packages/application/test/signingKey.js";
 import { createRelayApplicationContext } from "../src/applicationContext.js";
-import type {
-  FeedEntryDelivery,
-  StateDelivery,
+import {
+  createStateDelivery,
+  type FeedEntryDelivery,
+  type StateDelivery,
+  type StateDeliveryInput,
 } from "../src/delivery/index.js";
 import { parseRelayEnvironment } from "../src/env.js";
 import { createProgramSwitch } from "../src/programSwitch.js";
 import type { RelayTiming } from "../src/relayConnection.js";
 import { createRelayServer } from "../src/relayServer.js";
+import { StateViewers } from "../src/stateViewers.js";
 import { createOAuthGrant, OWNER_PERMISSION_STRINGS } from "./database.js";
 import { TestRuntimeClient } from "./runtimeClient.js";
 
@@ -36,6 +40,9 @@ import { TestRuntimeClient } from "./runtimeClient.js";
 export const APP_BASE_URL = "https://sam.example.com";
 
 const REQUEST_TIMEOUT_MILLISECONDS = 5_000;
+
+/** The default of `PUSHER_CHANNELS_MAXIMUM_EVENT_PAYLOAD_KILOBYTES` */
+const MAXIMUM_EVENT_PAYLOAD_BYTES = 100 * 1_024;
 
 /**
  * The JSON Web Key Set of the app, like `/.well-known/jwks.json`. A test can
@@ -111,8 +118,9 @@ interface TestRelayOptions {
 
 /**
  * Starts a relay service with its composition root, the database of the
- * testcontainer, a local key set of the app, a program switch that the test sets and
- * a recording delivery
+ * testcontainer, a local key set of the app, a program switch that the test
+ * sets, a recording delivery of the feed entries, and a realtime server that
+ * records the events of the states
  */
 export const startRelay = async ({
   timing,
@@ -123,8 +131,6 @@ export const startRelay = async ({
   const programSwitch = createProgramSwitch();
   const feedEntryDelivery =
     createTestDelivery<Parameters<FeedEntryDelivery["deliver"]>[0]>();
-  const stateDelivery =
-    createTestDelivery<Parameters<StateDelivery["deliver"]>[0]>();
   const logRecords: LogRecord[] = [];
   const log: Logger = {
     info: (message, args) => logRecords.push({ level: "info", message, args }),
@@ -144,11 +150,35 @@ export const startRelay = async ({
     log,
     programSwitch,
   });
-  const { context } = relayContext;
+  const publishedEvents: CitizenRealtimeEvent[] = [];
+  const context: ApplicationContext = {
+    ...relayContext.context,
+    realtime: {
+      terminateUserConnections: async () => undefined,
+      publishToCitizens: async (events) => {
+        publishedEvents.push(...events);
+      },
+    },
+  };
+  const stateViewers = new StateViewers({ context });
+  const stateDeliveries: StateDeliveryInput[] = [];
+  const deliverStates = createStateDelivery({
+    context,
+    viewers: stateViewers,
+    maximumEventPayloadBytes: MAXIMUM_EVENT_PAYLOAD_BYTES,
+  });
+  const stateDelivery: StateDelivery = {
+    ...deliverStates,
+    deliver: (input) => {
+      stateDeliveries.push(input);
+      deliverStates.deliver(input);
+    },
+  };
   const server = createRelayServer({
     context,
     feedEntryDelivery: feedEntryDelivery.delivery,
-    stateDelivery: stateDelivery.delivery,
+    stateDelivery,
+    stateViewers,
     programSwitch,
     keySet: relayContext.keySet,
     isDatabaseAvailable: relayContext.isDatabaseAvailable,
@@ -169,6 +199,7 @@ export const startRelay = async ({
       signingKey: async () => signingKey,
       issuer: context.urls.issuer,
       requestTimeoutMilliseconds: REQUEST_TIMEOUT_MILLISECONDS,
+      log,
     }),
   });
 
@@ -240,7 +271,9 @@ export const startRelay = async ({
     /** The calls of the delivery of the feed entries */
     deliveries: feedEntryDelivery.deliveries,
     /** The calls of the delivery of the states */
-    stateDeliveries: stateDelivery.deliveries,
+    stateDeliveries,
+    /** The events of the states for the browsers of the viewers */
+    publishedEvents,
     /** Sets the Unleash flag `DisableRemoteControlProgram` (the kill switch) */
     setProgramTurnedOff: (isTurnedOff: boolean) => {
       programSwitch.set(isTurnedOff);
@@ -263,6 +296,7 @@ export const startRelay = async ({
     },
     stop: async () => {
       await server.close();
+      await stateDelivery.close();
       keySet.server.close();
     },
   };

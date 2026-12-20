@@ -113,11 +113,15 @@ export const findNumberFieldValues = async (
     })
   ).map(({ numberValue }) => numberValue);
 
-/** A watch lease of the viewer for the states of the owners, for one hour */
+/**
+ * A watch lease of the viewer for the states of the owners, for one hour,
+ * without a message to the relay service
+ */
 export const createWatchLease = (
   viewerCitizenId: string,
   capabilityId: CapabilityId,
   ownerCitizenIds: readonly string[],
+  updateIntervalMilliseconds: number | null = null,
 ) =>
   prisma.remoteControlProgramWatchLease.create({
     data: {
@@ -125,8 +129,15 @@ export const createWatchLease = (
       capabilityId,
       consumerId: crypto.randomUUID(),
       ownerIds: [...ownerCitizenIds],
+      updateIntervalMilliseconds,
       expiresAt: new Date(Date.now() + 60 * 60 * 1000),
     },
+  });
+
+/** The end of all grants of the owner, without a message to the relay service */
+export const deleteShareGrants = (ownerCitizenId: string) =>
+  prisma.shareGrant.deleteMany({
+    where: { ownerId: ownerCitizenId },
   });
 
 export const findUploadCountEvents = () =>
