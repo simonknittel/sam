@@ -400,9 +400,9 @@ export const GRPC_CONNECTOR = {
    */
   maximumFramesPerLiveMessage: 50,
   /**
-   * Up to protocol 6: the frames of one `grpc_frames` message. The game sends approximately 16 frames each second on LIVE 4.10.3, and
-   * approximately 19 on the PTU 5.0. The limit leaves space for a batch that
-   * is late. A full batch of the longest frames is below
+   * Up to protocol 6: the frames of one `grpc_frames` message. The game sends
+   * approximately 16 frames each second on LIVE 4.10.3, and approximately 19
+   * on the PTU 5.0. The limit leaves space for a batch that is late. A full batch of the longest frames is below
    * `RELAY_LIMITS.maximumMessageBytes`.
    */
   maximumFramesPerBatch: 50,
@@ -428,8 +428,6 @@ export const GRPC_CONNECTOR = {
    * of the live lane.
    */
   maximumBlockBytes: 307_200,
-  /** The time between two blocks while the game sends only the same frame */
-  unchangedIntervalMilliseconds: 10_000,
   /**
    * The age of the oldest frame that the connector keeps in its memory
    * without a connection to the relay, and that the relay accepts
@@ -444,7 +442,6 @@ export const GRPC_CONNECTOR = {
   readonly maximumFrameBytes: number;
   readonly maximumFramesPerBlock: number;
   readonly maximumBlockBytes: number;
-  readonly unchangedIntervalMilliseconds: number;
   readonly bufferMilliseconds: number;
 };
 

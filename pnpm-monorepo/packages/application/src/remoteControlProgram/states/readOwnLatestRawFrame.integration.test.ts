@@ -258,23 +258,11 @@ test("gives the newest frame of the live lane without a read of the database, an
     decodeError: null,
   });
 
-  // The relay has only the frame of a different owner, an old frame, or it gives no answer
+  // The relay has only the frame of a different owner, or it gives no answer
   const storedFrame = {
     runtimeId: RUNTIME_ID,
     observedAt: getTimeBeforeNow(15_000),
   };
-  for (const options of [
-    { liveFrames: { other: liveFrame } },
-    {
-      liveFrames: {
-        [ownerId]: {
-          ...liveFrame,
-          observedAt: getTimeBeforeNow(20_000),
-          receivedAt: getTimeBeforeNow(19_900),
-        },
-      },
-    },
-    { fails: true },
-  ])
+  for (const options of [{ liveFrames: { other: liveFrame } }, { fails: true }])
     await expect(readWithRelay(options)).resolves.toMatchObject(storedFrame);
 });

@@ -42,8 +42,8 @@ const formatFieldValue = (field: RawFrameField) => {
 };
 
 /**
- * The states of the same page keep the live lane on. Thus the relay service
- * has a new frame each second, and the query does not read the database.
+ * The states of the same page keep the live lane on. Thus the frame comes from
+ * the memory of the relay service, and the query does not read the database.
  */
 const REFRESH_INTERVAL_MILLISECONDS = 2_000;
 

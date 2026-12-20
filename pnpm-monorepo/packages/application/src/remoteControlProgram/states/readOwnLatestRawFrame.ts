@@ -12,12 +12,6 @@ import { RemoteControlProgramErrorMessage } from "../access/remoteControlProgram
 import { requireRemoteControlProgramUse } from "../access/remoteControlProgramPermissions.js";
 import { readGrpcFrameBlock } from "./grpcFrameBlocks.js";
 
-/**
- * The database cannot have a much newer frame than the live lane of the relay
- * when the relay received its frame within this time
- */
-const FRESH_LIVE_FRAME_MILLISECONDS = 5_000;
-
 /** The newest frame of the owner with its decoded fields */
 export interface OwnLatestRawFrame {
   readonly runtimeId: string;
@@ -100,25 +94,6 @@ const readLastStoredFrame = async (
   return { ...frameContext, bytes: lastFrame.bytes, observedAt: endedAt };
 };
 
-const readNewestFrame = async (
-  context: ApplicationContext,
-  ownerCitizenId: string,
-): Promise<RelayLiveFrame | null> => {
-  const liveFrame = await readNewestLiveFrame(context, ownerCitizenId);
-  if (
-    liveFrame &&
-    context.now().getTime() - liveFrame.receivedAt.getTime() <=
-      FRESH_LIVE_FRAME_MILLISECONDS
-  )
-    return liveFrame;
-
-  const storedFrame = await readLastStoredFrame(context, ownerCitizenId);
-  return liveFrame &&
-    (storedFrame === null || liveFrame.observedAt >= storedFrame.observedAt)
-    ? liveFrame
-    : storedFrame;
-};
-
 const decodeRawFrame = (
   bytes: Uint8Array,
   mapping: GrpcFrameMapping | null,
@@ -164,7 +139,9 @@ export const readOwnLatestRawFrame = (
         RemoteControlProgramErrorMessage.ProgramTurnedOff,
       );
 
-    const newestFrame = await readNewestFrame(context, citizen.id);
+    const newestFrame =
+      (await readNewestLiveFrame(context, citizen.id)) ??
+      (await readLastStoredFrame(context, citizen.id));
     if (!newestFrame) return { frame: null };
 
     const { bytes, ...frameContext } = newestFrame;

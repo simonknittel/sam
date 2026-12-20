@@ -42,13 +42,12 @@ The gRPC connector sends the frames of `TelemetryStream` in two lanes (see [Data
 
 The limits are the keys of the gRPC connector in `catalog.json`:
 
-- `history_block_milliseconds`: the length of a block of the history lane.
+- `history_block_milliseconds`: the length of a block of the history lane, also of a block without frames while the game sends only the same frame.
 - `maximum_frames_per_live_message`: the maximum of frames in one message of the live lane.
 - `minimum_upload_interval_milliseconds`: the minimum time between two blocks, for example of the blocks that waited for a connection.
 - `maximum_frames_per_block`: the maximum of frames in one block.
 - `maximum_block_bytes`: the maximum of bytes of the compressed frames of one message, in both lanes.
 - `maximum_frame_bytes`: the maximum of bytes of one frame.
-- `unchanged_interval_milliseconds`: the time between two blocks without frames, while the game sends only the same frame.
 - `buffer_milliseconds`: the maximum age of a frame that waits for a connection.
 
 `connector_version` is the version of the gRPC connector in `catalog.json`: the relay refuses a block with a different version. A frame has no 5 bytes of the gRPC framing. The game environment, the build number and the game version of a block are null when the connector does not know them or when they do not pass their check. A block without a game version is valid.

@@ -78,9 +78,6 @@ export const binaryUpMessageHeaderSchema = z.discriminatedUnion("type", [
 
 export type BinaryUpMessageHeader = z.infer<typeof binaryUpMessageHeaderSchema>;
 
-export type BinaryUpMessageHeaderOfType<Type extends BinaryUpMessageType> =
-  Extract<BinaryUpMessageHeader, { readonly type: Type }>;
-
 /** A header with the compressed frames */
 export type BinaryUpMessage = BinaryUpMessageHeader & {
   /** Empty for a block without frames */

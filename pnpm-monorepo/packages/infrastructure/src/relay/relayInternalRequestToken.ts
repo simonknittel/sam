@@ -172,9 +172,7 @@ export const relayLiveFrameAnswerSchema = z.object({
     .nullable(),
 });
 
-export type RelayLiveFrameAnswerBody = z.infer<
-  typeof relayLiveFrameAnswerSchema
->;
+type RelayLiveFrameAnswerBody = z.infer<typeof relayLiveFrameAnswerSchema>;
 
 export const createRelayLiveFrameAnswer = (
   frame: RelayLiveFrame | null,

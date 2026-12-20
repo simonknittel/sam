@@ -53,7 +53,6 @@ export {
   verifyRelayInternalRequestToken,
   type RelayActionAnswerBody,
   type RelayInternalRequest,
-  type RelayLiveFrameAnswerBody,
 } from "./relay/relayInternalRequestToken.js";
 export {
   createS3Client,

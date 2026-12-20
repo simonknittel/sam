@@ -665,11 +665,9 @@ const MAXIMUM_GRPC_FRAME_BLOCK_BASE64_LENGTH =
 /**
  * The history lane: the frames of `TelemetryStream` since the last block, as
  * one compressed block (see `grpcFrameBlock.ts`). The connector leaves out
- * each frame that is the same as the
- * frame before it. While it receives only such frames, it sends a block
- * without frames after `GRPC_CONNECTOR.unchangedIntervalMilliseconds`. Thus
- * the relay can tell an unchanged game from a closed game: the connector
- * received frames without a pause from `started_at` to `observed_until`. A
+ * each frame that is the same as the frame before it. While it receives only
+ * such frames, it sends blocks without frames. Thus the relay can tell an
+ * unchanged game from a closed game: the connector received frames without a pause from `started_at` to `observed_until`. A
  * pause above the stale time of the states starts a new block.
  *
  * Without a connection, the connector keeps the blocks of the last
@@ -832,8 +830,6 @@ export const liveLaneContentSchema = z.object({
     .max(MAXIMUM_LIVE_INTERVAL_MILLISECONDS)
     .nullable(),
 });
-
-export type LiveLaneContent = z.infer<typeof liveLaneContentSchema>;
 
 const closeReasonContentSchema = z.object({
   reason: z.enum(RelayCloseReason),

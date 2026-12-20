@@ -73,7 +73,6 @@
       "maximum_frame_bytes": 6144,
       "maximum_frames_per_block": 600,
       "maximum_block_bytes": 307200,
-      "unchanged_interval_milliseconds": 10000,
       "buffer_milliseconds": 600000
     }
   ],
