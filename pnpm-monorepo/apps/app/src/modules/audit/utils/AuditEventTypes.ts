@@ -3554,6 +3554,34 @@ export const AuditEventDefinitions: {
       `Citizen ${data.requesterCitizenId} requested the action ${data.actionName} of citizen ${data.ownerCitizenId}${data.holdMilliseconds === null ? "" : ` (hold ${data.holdMilliseconds} ms)`}: ${data.result}${data.reason === null ? "" : ` (${data.reason})`} (request ${data.requestId})`,
   },
 
+  [AuditEventType.REMOTE_CONTROL_PROGRAM_SHARE_GRANT_UPDATED]: {
+    type: AuditEventType.REMOTE_CONTROL_PROGRAM_SHARE_GRANT_UPDATED,
+    app: SystemLogArea.RemoteControlProgram,
+    data: {
+      grantId: "string",
+      ownerCitizenId: "string",
+      operations: [GrantOperation.Read],
+      previousGranteeKind: GranteeKind.everyone,
+      granteeKind: GranteeKind.citizen,
+      previousGranteeCitizenId: null,
+      granteeCitizenId: "string",
+      previousGranteeRoleIds: [],
+      granteeRoleIds: [],
+      previousGranteeEventId: null,
+      granteeEventId: null,
+      previousCapabilityIds: [CapabilityId.PlayerStatus],
+      capabilityIds: [CapabilityId.PlayerStatus],
+      previousActionNames: [],
+      actionNames: [],
+      previousStartsAt: new Date(),
+      startsAt: new Date(),
+      previousEndsAt: null,
+      endsAt: new Date(),
+    },
+    message: (data) =>
+      `Citizen ${data.ownerCitizenId} changed the grant ${data.grantId}: shares now ${data.capabilityIds.join(", ")} (${formatShareGrantOperations(data.operations)}${formatShareGrantActionCount(data.actionNames)}) with ${formatShareGrantGrantee(data)}`,
+  },
+
   [AuditEventType.REMOTE_CONTROL_PROGRAM_SHARE_GRANT_REVOKED]: {
     type: AuditEventType.REMOTE_CONTROL_PROGRAM_SHARE_GRANT_REVOKED,
     app: SystemLogArea.RemoteControlProgram,

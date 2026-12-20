@@ -506,17 +506,24 @@ export enum GrantValidityProblem {
  * but not before the live window (decision 8), and in the future. There is
  * no maximum length, because the preset "no end" already gives a grant
  * without a limit.
+ *
+ * @param currentStartsAt The start of the grant before a change, else null.
+ * It stays possible, also when it is now before the live window.
  */
 export const findGrantValidityProblem = (
   { startsAt, endsAt }: GrantValidity,
   now: Date,
+  currentStartsAt: Date | null = null,
 ): GrantValidityProblem | null => {
   if (
     Number.isNaN(startsAt.getTime()) ||
     (endsAt !== null && Number.isNaN(endsAt.getTime()))
   )
     return GrantValidityProblem.TimeNotValid;
-  if (startsAt < getLiveWindowStart(now))
+  if (
+    startsAt < getLiveWindowStart(now) &&
+    startsAt.getTime() !== currentStartsAt?.getTime()
+  )
     return GrantValidityProblem.StartBeforeLiveWindow;
   if (endsAt === null) return null;
   if (endsAt <= startsAt) return GrantValidityProblem.EndNotAfterStart;

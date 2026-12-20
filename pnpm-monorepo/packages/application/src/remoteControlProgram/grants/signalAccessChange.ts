@@ -2,6 +2,7 @@ import {
   ACCESS_CHANGED_EVENT_NAME,
   CitizenRealtimeChannel,
   STATE_CAPABILITY_IDS,
+  type ShareGrantSource,
 } from "@sam-monorepo/domain";
 import type { ApplicationContext } from "../../context.js";
 import { findGranteesOfGrant } from "../access/loadReadAccess.js";
@@ -12,15 +13,20 @@ import { SHARE_GRANT_SOURCE_SELECT } from "../access/shareGrantSource.js";
  * states watches the owner (a valid watch lease of the owner for a state
  * capability of the grant) and whom the grant names as a grantee at this time
  * (`findGranteesOfGrant()`). Thus the event tells a viewer only that an owner
- * that the viewer watches created or revoked a grant for the viewer. The
- * consumers of the feeds do not listen to the event. Does not throw: after a
- * failure, the next snapshot of the consumer shows the change.
+ * that the viewer watches created, changed or revoked a grant for the viewer.
+ * The consumers of the feeds do not listen to the event. Does not throw:
+ * after a failure, the next snapshot of the consumer shows the change.
+ *
+ * @param capabilityIds For a change: the capabilities before and after it
+ * @param previousGrant For a change: the grant before it. Its grantees also
+ * get the event, because the change can end their access.
  */
 export const signalAccessChange = async (
   context: ApplicationContext,
   grantId: string,
   ownerCitizenId: string,
   capabilityIds: readonly string[],
+  previousGrant: ShareGrantSource | null = null,
 ) => {
   const { realtime } = context;
   if (realtime === null) return;
@@ -52,11 +58,13 @@ export const signalAccessChange = async (
       where: { id: grantId },
       select: SHARE_GRANT_SOURCE_SELECT,
     });
-    const granteeIds = await findGranteesOfGrant(
-      context,
-      grant,
-      leases.map(({ viewerId }) => viewerId),
+    const viewerIds = leases.map(({ viewerId }) => viewerId);
+    const granteeIdsOfGrants = await Promise.all(
+      (previousGrant ? [previousGrant, grant] : [grant]).map((source) =>
+        findGranteesOfGrant(context, source, viewerIds),
+      ),
     );
+    const granteeIds = [...new Set(granteeIdsOfGrants.flat())];
     if (granteeIds.length === 0) return;
 
     await realtime.publishToCitizens(

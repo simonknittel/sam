@@ -2,12 +2,7 @@
  * The grants of the remote access layer, the watch leases of the consumers
  * and the viewers of new entries for the delivery
  */
-export {
-  ShareGrantValidityKind,
-  createShareGrant,
-  createShareGrantInputSchema,
-  type CreateShareGrantInput,
-} from "./createShareGrant.js";
+export { createShareGrant } from "./createShareGrant.js";
 export {
   endWatchLease,
   endWatchLeaseInputSchema,
@@ -71,6 +66,14 @@ export {
   type RevokeShareGrantOutput,
 } from "./revokeShareGrant.js";
 export { ShareGrantErrorMessage } from "./shareGrantErrors.js";
+export {
+  ShareGrantValidityKind,
+  createShareGrantInputSchema,
+  updateShareGrantInputSchema,
+  type CreateShareGrantInput,
+  type UpdateShareGrantInput,
+} from "./shareGrantFields.js";
+export { updateShareGrant } from "./updateShareGrant.js";
 export {
   MAXIMUM_WATCH_LEASES_PER_VIEWER,
   WATCH_LEASE_MILLISECONDS,

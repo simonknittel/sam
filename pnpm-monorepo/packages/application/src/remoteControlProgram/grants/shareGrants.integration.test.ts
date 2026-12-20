@@ -46,12 +46,7 @@ import {
   ValidationError,
 } from "../../errors.js";
 import { RemoteControlProgramErrorMessage } from "../access/remoteControlProgramErrors.js";
-import {
-  createShareGrant,
-  createShareGrantInputSchema,
-  ShareGrantValidityKind,
-  type CreateShareGrantInput,
-} from "./createShareGrant.js";
+import { createShareGrant } from "./createShareGrant.js";
 import { listOwnShareGrants } from "./listOwnShareGrants.js";
 import { listRequestableOwners } from "./listRequestableOwners.js";
 import { listShareableEvents } from "./listShareableEvents.js";
@@ -59,6 +54,14 @@ import { listSharingOwners } from "./listSharingOwners.js";
 import { MAXIMUM_ACTIVE_SHARE_GRANTS_PER_OWNER } from "./ownShareGrant.js";
 import { revokeShareGrant } from "./revokeShareGrant.js";
 import { ShareGrantErrorMessage } from "./shareGrantErrors.js";
+import {
+  createShareGrantInputSchema,
+  ShareGrantValidityKind,
+  updateShareGrantInputSchema,
+  type CreateShareGrantInput,
+  type UpdateShareGrantInput,
+} from "./shareGrantFields.js";
+import { updateShareGrant } from "./updateShareGrant.js";
 
 /** The owner can see all roles, like the role picker of the sharing popover */
 const OWNER_PERMISSIONS = [...VIEWER_PERMISSIONS, "otherRole;read;roleId=*"];
@@ -495,6 +498,326 @@ const toAccessChangedEvents = (citizenIds: readonly string[]) =>
       data: {},
     })),
   );
+
+test("changes the grantee, the data and the end of an own active grant, keeps its start, and writes the audit event", async () => {
+  const owner = await createCitizenActor("owner");
+  const otherCitizen = await createCitizenActor("otherCitizen");
+  const ownerId = owner.citizen!.id;
+  const granteeId = otherCitizen.citizen!.id;
+  // Before the live window, with seconds that the form does not show
+  const startsAt = getTimeBeforeNow(3 * DAY_MILLISECONDS - 27_123);
+  const grant = await createShareGrantRow(
+    ownerId,
+    EVERYONE_GRANTEE,
+    { startsAt },
+    [CapabilityId.PlayerStatus, CapabilityId.LogEntries],
+  );
+  const { context, auditEvents } = createTestApplicationContext();
+  const toMinute = (time: Date) =>
+    new Date(Math.floor(time.getTime() / 60_000) * 60_000);
+  const input: UpdateShareGrantInput = {
+    grant_id: grant.id,
+    grantee: { kind: GranteeKind.citizen, citizen_id: granteeId },
+    capability_ids: [CapabilityId.PlayerStatus],
+    operation: GrantOperation.Read,
+    validity: {
+      kind: ShareGrantValidityKind.Custom,
+      starts_at: toMinute(startsAt),
+      ends_at: IN_ONE_HOUR,
+    },
+  };
+
+  const changedGrant = await updateShareGrant(context, owner, input);
+
+  expect(changedGrant).toEqual({
+    id: grant.id,
+    grantee: {
+      kind: GranteeKind.citizen,
+      citizen: { id: granteeId, handle: "otherCitizen" },
+    },
+    capabilityIds: [CapabilityId.PlayerStatus],
+    operation: GrantOperation.Read,
+    actionNames: [],
+    startsAt,
+    endsAt: IN_ONE_HOUR,
+    createdAt: grant.createdAt,
+  });
+  await expect(listOwnShareGrants(context, owner)).resolves.toEqual({
+    grants: [changedGrant],
+  });
+  expect(auditEvents).toEqual([
+    {
+      type: AuditEventType.REMOTE_CONTROL_PROGRAM_SHARE_GRANT_UPDATED,
+      data: {
+        grantId: grant.id,
+        ownerCitizenId: ownerId,
+        operations: [GrantOperation.Read],
+        previousGranteeKind: GranteeKind.everyone,
+        granteeKind: GranteeKind.citizen,
+        previousGranteeCitizenId: null,
+        granteeCitizenId: granteeId,
+        previousGranteeRoleIds: [],
+        granteeRoleIds: [],
+        previousGranteeEventId: null,
+        granteeEventId: null,
+        previousCapabilityIds: [
+          CapabilityId.PlayerStatus,
+          CapabilityId.LogEntries,
+        ],
+        capabilityIds: [CapabilityId.PlayerStatus],
+        previousActionNames: [],
+        actionNames: [],
+        previousStartsAt: startsAt,
+        startsAt,
+        previousEndsAt: null,
+        endsAt: IN_ONE_HOUR,
+      },
+      createdById: owner.userId,
+    },
+  ]);
+
+  // Only the start of the grant itself can be before the live window
+  await expect(
+    updateShareGrant(context, owner, {
+      ...input,
+      validity: {
+        kind: ShareGrantValidityKind.Custom,
+        starts_at: getTimeBeforeNow(DAY_MILLISECONDS),
+        ends_at: null,
+      },
+    }),
+  ).rejects.toThrow(
+    new ValidationError(ShareGrantErrorMessage.ValidityStartBeforeLiveWindow),
+  );
+  await expect(
+    updateShareGrant(context, owner, {
+      ...input,
+      grantee: { kind: GranteeKind.citizen, citizen_id: ownerId },
+    }),
+  ).rejects.toThrow(new ValidationError(ShareGrantErrorMessage.GranteeIsOwner));
+  expect(auditEvents).toHaveLength(1);
+});
+
+test("changes the actions of a grant for actions and the data of a history grant, and both keep their validity", async () => {
+  const owner = await createCitizenActor("owner");
+  const ownerId = owner.citizen!.id;
+  const validity = { startsAt: ONE_HOUR_AGO, endsAt: IN_ONE_HOUR };
+  const actionGrant = await createShareGrantRow(
+    ownerId,
+    EVERYONE_GRANTEE,
+    validity,
+    [CapabilityId.GameActions],
+    GrantOperation.Request,
+  );
+  const historyGrant = await createHistoryGrantRow(ownerId, EVERYONE_GRANTEE);
+  const { context } = createTestApplicationContext();
+
+  await expect(
+    updateShareGrant(context, owner, {
+      grant_id: actionGrant.id,
+      grantee: { kind: GranteeKind.everyone },
+      capability_ids: [CapabilityId.GameActions],
+      action_names: ["mobiglas", "v_lights_on"],
+      operation: GrantOperation.Request,
+      validity: { kind: ShareGrantValidityKind.Unchanged },
+    }),
+  ).resolves.toMatchObject({
+    operation: GrantOperation.Request,
+    actionNames: ["v_lights_on", "mobiglas"],
+    ...validity,
+  });
+  await expect(
+    updateShareGrant(context, owner, {
+      grant_id: historyGrant.id,
+      grantee: { kind: GranteeKind.everyone },
+      capability_ids: [CapabilityId.WalletBalance],
+      operation: GrantOperation.ReadHistory,
+    }),
+  ).resolves.toMatchObject({
+    operation: GrantOperation.ReadHistory,
+    capabilityIds: [CapabilityId.WalletBalance],
+    startsAt: ONE_HOUR_AGO,
+    endsAt: null,
+  });
+
+  // A new grant has no validity to keep
+  expect(
+    createShareGrantInputSchema.safeParse({
+      grantee: { kind: GranteeKind.everyone },
+      capability_ids: [CapabilityId.PlayerStatus],
+      operation: GrantOperation.Read,
+      validity: { kind: ShareGrantValidityKind.Unchanged },
+    }).success,
+  ).toBe(false);
+});
+
+test("refuses the change of a grant of a different owner, of a grant that is not active, of the operation, and without the permission", async () => {
+  const owner = await createCitizenActor("owner");
+  const otherCitizen = await createCitizenActor("otherCitizen");
+  const ownerId = owner.citizen!.id;
+  const grant = await createShareGrantRow(ownerId, EVERYONE_GRANTEE);
+  const revokedGrant = await createShareGrantRow(ownerId, EVERYONE_GRANTEE, {
+    startsAt: TWO_HOURS_AGO,
+    revokedAt: ONE_HOUR_AGO,
+  });
+  const endedGrant = await createShareGrantRow(ownerId, EVERYONE_GRANTEE, {
+    startsAt: TWO_HOURS_AGO,
+    endsAt: TEST_NOW,
+  });
+  const { context, auditEvents } = createTestApplicationContext();
+  const toInput = (
+    grantId: string,
+    fields: Readonly<Record<string, unknown>> = {},
+  ) =>
+    updateShareGrantInputSchema.parse({
+      grant_id: grantId,
+      grantee: { kind: GranteeKind.everyone },
+      capability_ids: [CapabilityId.PlayerStatus],
+      operation: GrantOperation.Read,
+      validity: {
+        kind: ShareGrantValidityKind.Preset,
+        preset: GrantValidityPreset.NoEnd,
+      },
+      ...fields,
+    });
+
+  for (const [actor, input] of [
+    [otherCitizen, toInput(grant.id)],
+    [owner, toInput(revokedGrant.id)],
+    [owner, toInput(endedGrant.id)],
+    [owner, toInput(grant.id, { operation: GrantOperation.ReadHistory })],
+  ] as const)
+    await expect(updateShareGrant(context, actor, input)).rejects.toThrow(
+      new NotFoundError(ShareGrantErrorMessage.GrantNotFound),
+    );
+  await expect(
+    updateShareGrant(
+      context,
+      createTestActor({
+        userId: owner.userId,
+        citizen: owner.citizen,
+        permissionStrings: ["login;manage"],
+      }),
+      toInput(grant.id),
+    ),
+  ).rejects.toThrow(
+    new ForbiddenError(RemoteControlProgramErrorMessage.PermissionMissing),
+  );
+
+  expect(auditEvents).toEqual([]);
+  await expect(
+    prisma.shareGrant.findMany({
+      where: { capabilityIds: { has: CapabilityId.PlayerStatus } },
+    }),
+  ).resolves.toEqual([]);
+});
+
+test("a change keeps a role and an event that the owner cannot see any more, but accepts no other ones", async () => {
+  const [currentRole, otherRole] = await Promise.all(
+    ["Pilots", "Medics"].map((name) => prisma.role.create({ data: { name } })),
+  );
+  // The owner can see no role and no event
+  const owner = await createCitizenActor("owner");
+  const ownerId = owner.citizen!.id;
+  const [endedEvent, otherEvent] = await Promise.all(
+    [getTimeBeforeNow(DAY_MILLISECONDS), TEST_NOW].map((startTime) =>
+      prisma.event.create({
+        data: {
+          source: EventSource.APP,
+          name: "Operation",
+          startTime,
+          ...eventAccessData({ ownerId }),
+        },
+      }),
+    ),
+  );
+  const roleGrant = await createShareGrantRow(ownerId, {
+    granteeKind: GranteeKind.role,
+    granteeRoleIds: [currentRole!.id],
+  });
+  const eventGrant = await createShareGrantRow(ownerId, {
+    granteeKind: GranteeKind.event_participants,
+    granteeEventId: endedEvent!.id,
+  });
+  const { context } = createTestApplicationContext();
+  const change = (
+    grantId: string,
+    grantee: UpdateShareGrantInput["grantee"],
+    preset?: GrantValidityPreset,
+  ) =>
+    updateShareGrant(context, owner, {
+      grant_id: grantId,
+      grantee,
+      capability_ids: [CapabilityId.PlayerStatus],
+      operation: GrantOperation.Read,
+      validity: preset
+        ? { kind: ShareGrantValidityKind.Preset, preset }
+        : { kind: ShareGrantValidityKind.Unchanged },
+    });
+  const toRoles = (...roleIds: string[]) =>
+    ({ kind: GranteeKind.role, role_ids: roleIds }) as const;
+  const toEvent = (eventId: string) =>
+    ({ kind: GranteeKind.event_participants, event_id: eventId }) as const;
+
+  await expect(
+    change(roleGrant.id, toRoles(currentRole!.id)),
+  ).resolves.toMatchObject({
+    grantee: { roles: [{ id: currentRole!.id }] },
+    capabilityIds: [CapabilityId.PlayerStatus],
+  });
+  await expect(
+    change(roleGrant.id, toRoles(currentRole!.id, otherRole!.id)),
+  ).rejects.toThrow(
+    new ValidationError(ShareGrantErrorMessage.GranteeRoleNotFound),
+  );
+
+  await expect(
+    change(eventGrant.id, toEvent(endedEvent!.id)),
+  ).resolves.toMatchObject({ grantee: { event: { id: endedEvent!.id } } });
+  await expect(
+    change(
+      eventGrant.id,
+      toEvent(endedEvent!.id),
+      GrantValidityPreset.EventEnd,
+    ),
+  ).rejects.toThrow(
+    new ValidationError(ShareGrantErrorMessage.GranteeEventEnded),
+  );
+  await expect(change(eventGrant.id, toEvent(otherEvent!.id))).rejects.toThrow(
+    new ValidationError(ShareGrantErrorMessage.GranteeEventNotFound),
+  );
+});
+
+test("a change tells the watching grantees before and after it", async () => {
+  const owner = await createCitizenActor("owner");
+  const [previousGrantee, newGrantee, outsider] = await Promise.all(
+    ["previousGrantee", "newGrantee", "outsider"].map((handle) =>
+      createClearedCitizen(handle),
+    ),
+  );
+  const grant = await createShareGrantRow(
+    owner.citizen!.id,
+    toCitizenGrantee(previousGrantee!.id),
+    undefined,
+    [CapabilityId.PlayerStatus],
+  );
+  for (const viewer of [previousGrantee!, newGrantee!, outsider!])
+    await createWatchLease(viewer.id, [owner.citizen!.id]);
+  const { context, publishedRealtimeEvents } = createTestApplicationContext();
+
+  await updateShareGrant(context, owner, {
+    grant_id: grant.id,
+    grantee: { kind: GranteeKind.citizen, citizen_id: newGrantee!.id },
+    // The grant gives no state any more
+    capability_ids: [CapabilityId.LogEntries],
+    operation: GrantOperation.Read,
+    validity: { kind: ShareGrantValidityKind.Unchanged },
+  });
+
+  expect(sortByCitizenId(publishedRealtimeEvents)).toEqual(
+    toAccessChangedEvents([previousGrantee!.id, newGrantee!.id]),
+  );
+});
 
 test("revokes a grant only for its owner, tells the watching grantees, and a second revocation changes nothing", async () => {
   const pilotRole = await prisma.role.create({ data: { name: "Pilots" } });
