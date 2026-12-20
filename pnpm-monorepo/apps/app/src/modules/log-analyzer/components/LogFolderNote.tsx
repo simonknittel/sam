@@ -16,6 +16,7 @@ import { useBrowserRuntime } from "@/modules/remote-control-program/runtime/useB
 import {
   BROWSER_NOT_SUPPORTED_TEXT,
   NO_ENVIRONMENT_FOLDER_TEXT,
+  RUNTIME_TAB_NOT_ANSWERING_TEXT,
   SELECT_LOG_FOLDER_TEXT,
 } from "@/modules/remote-control-program/utils/remoteControlProgramTexts";
 import { CapabilityId } from "@sam-monorepo/domain";
@@ -39,6 +40,20 @@ const getFolderNote = ({
   switch (folder.state) {
     case LogFolderState.Checking:
       return null;
+
+    case LogFolderState.RuntimeTabNotAnswering:
+      return {
+        type: "warning",
+        text: RUNTIME_TAB_NOT_ANSWERING_TEXT,
+        location: null,
+      };
+
+    case LogFolderState.LoadFailed:
+      return {
+        type: "warning",
+        text: "Dein Log-Ordner konnte nicht geladen werden. Wähle ihn im Remote Control Program bitte noch einmal aus.",
+        location: BROWSER_RUNTIME_LOCATION,
+      };
 
     case LogFolderState.NotSupported:
       return {

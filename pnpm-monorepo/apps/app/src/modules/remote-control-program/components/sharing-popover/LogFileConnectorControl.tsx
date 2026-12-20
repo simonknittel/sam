@@ -29,8 +29,14 @@ const getFolderText = ({ folder }: BrowserRuntimeSnapshot) => {
     case LogFolderState.Checking:
       return "Wird geprüft …";
 
+    case LogFolderState.RuntimeTabNotAnswering:
+      return "Nicht erreichbar";
+
     case LogFolderState.NotSupported:
       return "Nicht unterstützt";
+
+    case LogFolderState.LoadFailed:
+      return "Nicht verfügbar";
 
     case LogFolderState.NotSelected:
       return "Nicht ausgewählt";
@@ -97,6 +103,13 @@ export const LogFileConnectorControl = ({ runtime }: Props) => {
         />
       )}
 
+      {state.folder.state === LogFolderState.LoadFailed && (
+        <Note
+          type="error"
+          message="Dein Log-Ordner konnte nicht geladen werden. Wähle ihn bitte noch einmal aus."
+        />
+      )}
+
       <div className="flex flex-wrap items-center justify-between gap-2">
         <dl className="grid min-w-0 grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm text-neutral-400">
           <dt className="text-neutral-500">Ordner</dt>
@@ -157,7 +170,9 @@ const getFolderAction = ({ state, commands }: BrowserRuntimeHandle) => {
       };
 
     case LogFolderState.Checking:
+    case LogFolderState.RuntimeTabNotAnswering:
     case LogFolderState.NotSupported:
+    case LogFolderState.LoadFailed:
     case LogFolderState.NotSelected:
       return {
         label: "Ordner wählen",

@@ -7,7 +7,10 @@ import { TabsProvider } from "@/modules/common/components/tabs/TabsContext";
 import { ConnectorId } from "@sam-monorepo/domain";
 import { LogFolderState } from "../../runtime/types";
 import { useBrowserRuntime } from "../../runtime/useBrowserRuntime";
-import { BROWSER_NOT_SUPPORTED_TEXT } from "../../utils/remoteControlProgramTexts";
+import {
+  BROWSER_NOT_SUPPORTED_TEXT,
+  RUNTIME_TAB_NOT_ANSWERING_TEXT,
+} from "../../utils/remoteControlProgramTexts";
 import { BrowserRuntimeControl } from "./BrowserRuntimeControl";
 import { LOG_FILE_CONNECTOR_LABEL } from "./catalogTexts";
 import { LogFileConnectorControl } from "./LogFileConnectorControl";
@@ -31,14 +34,18 @@ export const BrowserSettingsSection = () => {
 
   if (!runtime) return null;
 
+  const folderState = runtime.state.folder.state;
+
   return (
     <SharingPopoverSection
       heading={
         SHARING_POPOVER_RUNTIME_TAB_LABELS[SharingPopoverRuntimeTab.Browser]
       }
     >
-      {runtime.state.folder.state === LogFolderState.NotSupported ? (
+      {folderState === LogFolderState.NotSupported ? (
         <Note type="info" message={BROWSER_NOT_SUPPORTED_TEXT} />
+      ) : folderState === LogFolderState.RuntimeTabNotAnswering ? (
+        <Note type="warning" message={RUNTIME_TAB_NOT_ANSWERING_TEXT} />
       ) : (
         <>
           <BrowserRuntimeControl runtime={runtime} />

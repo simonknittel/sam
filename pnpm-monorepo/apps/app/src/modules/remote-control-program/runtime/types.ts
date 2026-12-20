@@ -27,8 +27,16 @@ export enum BrowserRuntimeTabRole {
 export enum LogFolderState {
   /** The tab of the runtime did not tell the state yet */
   Checking = "checking",
+  /**
+   * This tab waits for the runtime, but no tab told the state of the runtime
+   * in time: the tab that holds the Web Lock does not answer, for example
+   * because it runs a different version of SAM. Only this tab has this state.
+   */
+  RuntimeTabNotAnswering = "runtime_tab_not_answering",
   /** The browser has no File System Access API (only Chromium browsers have it) */
   NotSupported = "not_supported",
+  /** The browser did not give the stored folder or its permission */
+  LoadFailed = "load_failed",
   NotSelected = "not_selected",
   /**
    * The browser needs a click to give the access again, for example after a

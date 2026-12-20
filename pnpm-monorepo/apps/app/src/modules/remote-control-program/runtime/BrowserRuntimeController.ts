@@ -24,6 +24,7 @@ import {
   loadLogFolder,
   pickLogFolder,
   requestLogFolderPermission,
+  type LoadedLogFolder,
 } from "./logFolder";
 import { requestConnectionToken } from "./serverRequests";
 import { PendingTabCommands, toTabCommandResult } from "./tabCommands";
@@ -46,6 +47,12 @@ import {
   type LeaderState,
   type LogFolderStatus,
 } from "./types";
+
+/**
+ * The tab of the runtime answers in some milliseconds. A late answer still
+ * replaces the state of a tab that stopped waiting.
+ */
+const RUNTIME_TAB_ANSWER_TIMEOUT_MILLISECONDS = 5_000;
 
 const ALL_TYPES_OFF = Object.fromEntries(
   Object.values(LogAnalyzerEntryType).map((type) => [type, false]),
@@ -84,6 +91,8 @@ interface TabConnection {
   /** For the settings in each tab. The runtime has its own layer. */
   readonly layer: LocalAccessLayer;
   readonly pendingCommands: PendingTabCommands;
+  /** Ends the wait for the first state of the runtime */
+  answerTimeout: number | undefined;
   lockRequest: AbortController | null;
   releaseLock: (() => void) | null;
   leadership: Leadership | null;
@@ -224,6 +233,7 @@ export class BrowserRuntimeController {
       ),
       layer: createLocalAccessLayer({ storage: localStorage, citizenId }),
       pendingCommands: new PendingTabCommands(),
+      answerTimeout: undefined,
       lockRequest: null,
       releaseLock: null,
       leadership: null,
@@ -249,6 +259,10 @@ export class BrowserRuntimeController {
       includesEntries: this.#entrySubscriberCount > 0,
     });
     this.#joinElection(connection);
+    connection.answerTimeout = window.setTimeout(
+      () => this.#handleMissingAnswer(),
+      RUNTIME_TAB_ANSWER_TIMEOUT_MILLISECONDS,
+    );
   }
 
   /** A different tab can start a new runtime (see `handOver()`) */
@@ -275,6 +289,7 @@ export class BrowserRuntimeController {
 
     this.#leaveElection(connection, endsSession);
     this.#connection = null;
+    window.clearTimeout(connection.answerTimeout);
 
     connection.broadcastChannel.close();
     window.removeEventListener("storage", this.#handleStorage);
@@ -361,6 +376,23 @@ export class BrowserRuntimeController {
           error,
         );
       });
+  }
+
+  /**
+   * A different tab holds the lock, but did not tell the state of the
+   * runtime. When that tab closes, this tab gets the lock and the state
+   * changes. A tab with a role waits for the folder, not for an answer.
+   */
+  #handleMissingAnswer() {
+    if (
+      this.#snapshot.tabRole !== BrowserRuntimeTabRole.Inactive ||
+      this.#snapshot.folder.state !== LogFolderState.Checking
+    )
+      return;
+
+    this.#update({
+      folder: { state: LogFolderState.RuntimeTabNotAnswering, name: null },
+    });
   }
 
   /**
@@ -496,6 +528,7 @@ export class BrowserRuntimeController {
    *
    * @param shouldStart The runtime must run (the autostart, a start, or the
    * run record of a previous runtime)
+   * @returns False when the browser did not give the stored folder
    */
   async #applyFolder(
     connection: TabConnection,
@@ -504,30 +537,32 @@ export class BrowserRuntimeController {
   ) {
     const { runtime } = leadership;
 
-    let folderHandle: FileSystemDirectoryHandle | null;
-    let folder: LogFolderStatus;
+    let loadedFolder: LoadedLogFolder;
     try {
-      const loadedFolder = await loadLogFolder(this.#options.citizenId);
-      folderHandle = loadedFolder.handle;
-      folder = loadedFolder.status;
-
-      // The same folder keeps its handle object, thus the runtime keeps its entries
-      const previousHandle = leadership.folderHandle;
-      if (
-        folderHandle !== null &&
-        previousHandle !== null &&
-        (await folderHandle.isSameEntry(previousHandle))
-      )
-        folderHandle = previousHandle;
+      loadedFolder = await loadLogFolder(
+        this.#options.citizenId,
+        leadership.folderHandle,
+      );
     } catch (error) {
       console.error(
         "[Remote Control Program] Error loading the folder:",
         error,
       );
-      return;
+      // A folder that the runtime already has stays in use
+      if (
+        connection.leadership === leadership &&
+        leadership.folderHandle === null
+      ) {
+        // A next tab of the runtime keeps the wish to run
+        if (shouldStart) runtime.setWaitingForStart(true);
+        leadership.folder = { state: LogFolderState.LoadFailed, name: null };
+        this.#publishLeaderState(connection, leadership);
+      }
+      return false;
     }
-    if (connection.leadership !== leadership) return;
+    if (connection.leadership !== leadership) return true;
 
+    const { handle: folderHandle, status: folder } = loadedFolder;
     const wantsToRun =
       shouldStart ||
       runtime.getState().isRunning ||
@@ -549,6 +584,7 @@ export class BrowserRuntimeController {
     }
 
     this.#publishLeaderState(connection, leadership);
+    return true;
   }
 
   #handleMessage(connection: TabConnection, data: unknown) {
@@ -658,7 +694,8 @@ export class BrowserRuntimeController {
 
     switch (command.type) {
       case TabCommandType.Start:
-        await this.#applyFolder(connection, leadership, true);
+        if (!(await this.#applyFolder(connection, leadership, true)))
+          throw new BrowserRuntimeError(BrowserRuntimeErrorCode.ReadFailed);
         if (!runtime.getState().isRunning)
           throw new BrowserRuntimeError(
             BrowserRuntimeErrorCode.FolderNotGranted,

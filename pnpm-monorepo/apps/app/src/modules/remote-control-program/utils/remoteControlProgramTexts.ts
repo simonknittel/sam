@@ -19,6 +19,10 @@ export const SELECT_LOG_FOLDER_TEXT =
 /** The selected log folder has no environment folder */
 export const NO_ENVIRONMENT_FOLDER_TEXT = `Im ausgewählten Ordner sind keine Logs von Star Citizen. ${SELECT_LOG_FOLDER_TEXT}`;
 
+/** The tab that runs the browser runtime does not answer this tab */
+export const RUNTIME_TAB_NOT_ANSWERING_TEXT =
+  "Ein anderer SAM-Tab reagiert nicht mehr. Schließe alle anderen SAM-Tabs, damit es hier weitergeht.";
+
 /** The app has no relay service, for example a preview deployment */
 export const NO_RELAY_TEXT =
   "In dieser Umgebung gibt es kein Relay. Es wird nichts hochgeladen oder geteilt, und du siehst nur deine eigenen Einträge aus diesem Browser.";
