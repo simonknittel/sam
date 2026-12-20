@@ -596,6 +596,18 @@ test("tells only the citizen of a grant to a citizen, and only the members of th
     await createWatchLease(viewer.id, [owner.citizen!.id]);
   const { context, publishedRealtimeEvents } = createTestApplicationContext();
 
+  await createShareGrant(context, owner, {
+    grantee: { kind: GranteeKind.citizen, citizen_id: grantee!.id },
+    capability_ids: [CapabilityId.PlayerStatus],
+    operation: GrantOperation.Read,
+    validity: {
+      kind: ShareGrantValidityKind.Preset,
+      preset: GrantValidityPreset.OneHour,
+    },
+  });
+  expect(publishedRealtimeEvents).toEqual(toAccessChangedEvents([grantee!.id]));
+
+  publishedRealtimeEvents.length = 0;
   await revokeShareGrant(context, owner, { grant_id: citizenGrant.id });
   expect(publishedRealtimeEvents).toEqual(toAccessChangedEvents([grantee!.id]));
 
@@ -630,7 +642,7 @@ test("revokes a grant when the event to the watching grantees fails", async () =
   ).resolves.toEqual({ id: grant.id, revokedAt: TEST_NOW, isChanged: true });
   expect(auditEvents).toHaveLength(1);
   expect(logError).toHaveBeenCalledWith(
-    "Failed to signal the revocation of a grant",
+    "Failed to signal the change of a grant",
     { error: new Error("The realtime server is not available") },
   );
 });

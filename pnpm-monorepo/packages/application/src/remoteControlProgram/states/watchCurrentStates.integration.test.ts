@@ -304,7 +304,7 @@ test("the smallest interval of the consumers of a viewer counts, and the relay s
 
   await endWatchLease(context, viewer, {
     consumer_id: gameMfd.consumer_id,
-    capability_id: CapabilityId.PlayerStatus,
+    capability_ids: [CapabilityId.PlayerStatus],
   });
   expect(changedViewerCitizenIds).toHaveLength(4);
   await expect(findViewer()).resolves.toMatchObject(SLOW);

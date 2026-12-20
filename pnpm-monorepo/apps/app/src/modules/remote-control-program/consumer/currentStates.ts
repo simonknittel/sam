@@ -177,6 +177,17 @@ export const applyCurrentStateSnapshot = (
   return { store: nextStore, hasUnconfirmedState };
 };
 
+/** True when a capability of an owner changed from no access to an access */
+export const hasNewAccess = (
+  previousStore: CurrentStateStore,
+  store: CurrentStateStore,
+) =>
+  [...store].some(
+    ([key, { access }]) =>
+      access === StateReadAccess.Granted &&
+      previousStore.get(key)?.access === StateReadAccess.NotShared,
+  );
+
 /** Keeps the values of the owners and the capabilities of the scope */
 export const retainCurrentStatesInScope = (
   store: CurrentStateStore,

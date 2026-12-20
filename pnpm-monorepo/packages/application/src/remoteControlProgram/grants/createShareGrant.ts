@@ -44,6 +44,7 @@ import {
   type OwnShareGrant,
 } from "./ownShareGrant.js";
 import { ShareGrantErrorMessage } from "./shareGrantErrors.js";
+import { signalAccessChange } from "./signalAccessChange.js";
 
 export enum ShareGrantValidityKind {
   /** A preset of the sharing popover. It starts now. */
@@ -330,7 +331,9 @@ const toActionNames = (input: CreateShareGrantInput): GameActionName[] =>
  * event of the grantee kind "event_participants" is an event of
  * `createShareableEventWhere()` that did not end, and the end of the preset
  * until the end of the event is a copy of the end of the event. Writes
- * `REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V4`.
+ * `REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V4`. The grantees of a live
+ * grant who already watch the owner get `ACCESS_CHANGED_EVENT_NAME`, thus their
+ * consumers of the states show the values at once.
  *
  * @throws ForbiddenError without `remoteControlProgram;use` or a citizen, or
  * for an admin who assumes the user (`RemoteControlProgramErrorMessage`)
@@ -420,6 +423,9 @@ export const createShareGrant = (
         createdById: actor.userId,
       },
     ]);
+
+    if (input.operation === GrantOperation.Read)
+      await signalAccessChange(context, grant.id, citizen.id, capabilityIds);
 
     return toOwnShareGrant(grant);
   });

@@ -1,19 +1,13 @@
-import {
-  ACCESS_CHANGED_EVENT_NAME,
-  AuditEventType,
-  CitizenRealtimeChannel,
-  STATE_CAPABILITY_IDS,
-} from "@sam-monorepo/domain";
+import { AuditEventType } from "@sam-monorepo/domain";
 import * as z from "zod";
 import type { Actor } from "../../actor.js";
 import type { ApplicationContext } from "../../context.js";
 import { NotFoundError } from "../../errors.js";
 import { idSchema } from "../../pagination.js";
 import { withSpan } from "../../withSpan.js";
-import { findGranteesOfGrant } from "../access/loadReadAccess.js";
 import { requireRemoteControlProgramCitizen } from "../access/remoteControlProgramPermissions.js";
-import { SHARE_GRANT_SOURCE_SELECT } from "../access/shareGrantSource.js";
 import { ShareGrantErrorMessage } from "./shareGrantErrors.js";
+import { signalAccessChange } from "./signalAccessChange.js";
 
 export const revokeShareGrantInputSchema = z.object({
   grant_id: idSchema,
@@ -29,75 +23,6 @@ export interface RevokeShareGrantOutput {
   /** False when the grant was already revoked: nothing changed */
   readonly isChanged: boolean;
 }
-
-/**
- * Sends `ACCESS_CHANGED_EVENT_NAME` to each viewer whose consumer of the
- * states watches the owner (a valid watch lease of the owner for a state
- * capability of the grant) and whom the grant named as a grantee at the time
- * of the revocation (`findGranteesOfGrant()`). Thus the event tells a viewer
- * only that an owner that the viewer watches revoked a grant to the viewer.
- * The consumers of the feeds do not listen to the event. A failure only
- * delays the removal of the values until the next snapshot of the consumer,
- * thus it does not fail the revocation.
- */
-const signalAccessChange = async (
-  context: ApplicationContext,
-  grantId: string,
-  ownerCitizenId: string,
-  capabilityIds: readonly string[],
-) => {
-  const { realtime } = context;
-  if (realtime === null) return;
-
-  const stateCapabilityIds = STATE_CAPABILITY_IDS.filter((capabilityId) =>
-    capabilityIds.includes(capabilityId),
-  );
-  if (stateCapabilityIds.length === 0) return;
-
-  try {
-    const leases = await context.prisma.remoteControlProgramWatchLease.findMany(
-      {
-        where: {
-          capabilityId: { in: stateCapabilityIds },
-          expiresAt: { gt: context.now() },
-          viewerId: { not: ownerCitizenId },
-          OR: [
-            { ownerIds: { isEmpty: true } },
-            { ownerIds: { has: ownerCitizenId } },
-          ],
-        },
-        select: { viewerId: true },
-        distinct: ["viewerId"],
-      },
-    );
-    if (leases.length === 0) return;
-
-    const grant = await context.prisma.shareGrant.findUniqueOrThrow({
-      where: { id: grantId },
-      select: SHARE_GRANT_SOURCE_SELECT,
-    });
-    const granteeIds = await findGranteesOfGrant(
-      context,
-      grant,
-      leases.map(({ viewerId }) => viewerId),
-    );
-    if (granteeIds.length === 0) return;
-
-    await realtime.publishToCitizens(
-      granteeIds.map((citizenId) => ({
-        channel: CitizenRealtimeChannel.RemoteControlProgram,
-        citizenId,
-        name: ACCESS_CHANGED_EVENT_NAME,
-        data: {},
-      })),
-    );
-  } catch (error) {
-    // No ids of citizens
-    context.log.error("Failed to signal the revocation of a grant", {
-      error,
-    });
-  }
-};
 
 /**
  * The owner (the actor) revokes the own grant. Writes

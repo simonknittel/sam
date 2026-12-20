@@ -633,7 +633,7 @@ export class LogEntriesFeedConsumer {
       .mutate(
         {
           consumer_id: session.consumerId,
-          capability_id: CapabilityId.LogEntries,
+          capability_ids: [CapabilityId.LogEntries],
         },
         {
           context: KEEPALIVE_REQUEST_CONTEXT,

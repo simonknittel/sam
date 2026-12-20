@@ -134,7 +134,7 @@ test("renews and ends the lease of one consumer, tells when the relay can have s
   await expect(
     endWatchLease(context, viewer, {
       consumer_id: consumerId,
-      capability_id: CapabilityId.LogEntries,
+      capability_ids: [CapabilityId.LogEntries],
     }),
   ).resolves.toEqual({ isEnded: true });
   await expect(prisma.remoteControlProgramWatchLease.count()).resolves.toBe(0);
@@ -327,7 +327,7 @@ test("combines the leases of the consumers of one viewer", async () => {
   // The end of one consumer does not stop the delivery through the other lease
   await endWatchLease(context, viewer, {
     consumer_id: secondConsumerId,
-    capability_id: CapabilityId.LogEntries,
+    capability_ids: [CapabilityId.LogEntries],
   });
   await expect(findViewerIds(firstOwner!.id)).resolves.toEqual([citizen.id]);
   await expect(findViewerIds(secondOwner!.id)).resolves.toEqual([]);
@@ -474,7 +474,7 @@ test("gives the viewers of a state with one lease for each capability, without a
 
   await endWatchLease(context, viewerActor, {
     consumer_id: consumerId,
-    capability_id: CapabilityId.PlayerStatus,
+    capability_ids: [CapabilityId.PlayerStatus],
   });
   expect(await findViewerIdsOfStates()).toEqual({
     [CapabilityId.PlayerStatus]: [],

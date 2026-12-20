@@ -1,8 +1,8 @@
 /**
  * The realtime event that tells a viewer that an owner that the viewer
- * watches revoked a grant to the viewer (see "Delivery to the consumers" of
- * `docs/architecture/remote-control-program/README.md`). The use case of the revocation
- * sends it to the private Remote Control Program channel
+ * watches created or revoked a grant for the viewer (see "Delivery to the
+ * consumers" of `docs/architecture/remote-control-program/README.md`). The use
+ * cases of the grants send it to the private Remote Control Program channel
  * (`getRemoteControlProgramChannelName()`) of each grantee whose consumer of
  * the states watches the owner. The consumer client reads a new snapshot at
  * once.

@@ -24,6 +24,7 @@ import {
   EMPTY_CURRENT_STATE_STORE,
   getNextAccessEnd,
   getServerClockOffsetMilliseconds,
+  hasNewAccess,
   removeEndedAccess,
   retainCurrentStatesInScope,
   type CurrentStateScope,
@@ -276,7 +277,7 @@ export class CurrentStatesConsumer {
       if (!session) return;
 
       // The events between the loss and the subscription are lost
-      this.#endLeases(session);
+      this.#replaceLeases(session);
       this.#requestNow(session);
     },
     onUnsubscribed: () => {
@@ -357,14 +358,14 @@ export class CurrentStatesConsumer {
     );
 
     this.#leaveChannel();
-    this.#endLeases(session);
+    this.#replaceLeases(session);
   }
 
   #pause(session: Session) {
     session.isPaused = true;
     this.#clearTimers(session);
     this.#leaveChannel();
-    this.#endLeases(session);
+    this.#replaceLeases(session);
   }
 
   #resume(session: Session) {
@@ -388,9 +389,12 @@ export class CurrentStatesConsumer {
     if (!session) return;
 
     // A lease of a capability outside of the scope ends
-    for (const capabilityId of session.leases.capabilityIds)
-      if (!scope.capabilityIds.includes(capabilityId))
-        this.#endLease(session.leases, capabilityId);
+    this.#endLeases(
+      session.leases,
+      [...session.leases.capabilityIds].filter(
+        (capabilityId) => !scope.capabilityIds.includes(capabilityId),
+      ),
+    );
 
     // The leases contain the owners
     session.leases.renewedAt = null;
@@ -529,7 +533,7 @@ export class CurrentStatesConsumer {
     const { scope } = this.#state;
     // An empty list of owners would watch all owners that the viewer can read
     if (isEmptyScope(scope)) {
-      this.#endLeases(session);
+      this.#replaceLeases(session);
       this.#setProblem(ProblemSource.Lease, null);
       this.#setProblem(ProblemSource.Request, null);
       return;
@@ -562,8 +566,9 @@ export class CurrentStatesConsumer {
       if (requestAbortController.signal.aborted) return;
 
       this.#applyRenewal(session, leases, renewal, scope, requestedAt);
+      const previousStore = this.#state.store;
       const { store, hasUnconfirmedState } = applyCurrentStateSnapshot(
-        this.#state.store,
+        previousStore,
         states,
         scope,
         {
@@ -572,6 +577,11 @@ export class CurrentStatesConsumer {
         },
       );
       session.hasUnconfirmedState = hasUnconfirmedState;
+      if (hasNewAccess(previousStore, store)) {
+        // The relay service knows the new access and sends the full states only with new leases
+        this.#replaceLeases(session);
+        session.isRequestPending = true;
+      }
       this.#setState({
         store,
         serverClockOffsetMilliseconds: getServerClockOffsetMilliseconds(
@@ -610,7 +620,7 @@ export class CurrentStatesConsumer {
           renewal.lease.renewalIntervalMilliseconds;
         this.#setProblem(ProblemSource.Lease, null);
         // The leases ended during the request
-        if (leases !== session.leases) this.#endAllLeases(leases);
+        if (leases !== session.leases) this.#endLeases(leases);
         break;
 
       case WatchLeaseRenewal.NotRequested:
@@ -635,13 +645,18 @@ export class CurrentStatesConsumer {
     }
   }
 
-  #endLease(leases: WatchLeases, capabilityId: StateCapabilityId) {
-    leases.capabilityIds.delete(capabilityId);
+  #endLeases(
+    leases: WatchLeases,
+    capabilityIds: StateCapabilityId[] = [...leases.capabilityIds],
+  ) {
+    if (capabilityIds.length === 0) return;
+    for (const capabilityId of capabilityIds)
+      leases.capabilityIds.delete(capabilityId);
 
-    // Best effort: without the end, the lease expires after some minutes
+    // Best effort: without the end, the leases expire after some minutes
     void this.#client.remoteControlProgram.endWatchLease
       .mutate(
-        { consumer_id: leases.consumerId, capability_id: capabilityId },
+        { consumer_id: leases.consumerId, capability_ids: capabilityIds },
         {
           context: KEEPALIVE_REQUEST_CONTEXT,
           signal: AbortSignal.timeout(REQUEST_TIMEOUT_MILLISECONDS),
@@ -650,14 +665,9 @@ export class CurrentStatesConsumer {
       .catch(() => undefined);
   }
 
-  #endAllLeases(leases: WatchLeases) {
-    for (const capabilityId of leases.capabilityIds)
-      this.#endLease(leases, capabilityId);
-  }
-
   /** The next renewal makes new leases */
-  #endLeases(session: Session) {
-    this.#endAllLeases(session.leases);
+  #replaceLeases(session: Session) {
+    this.#endLeases(session.leases);
     session.leases = createWatchLeases();
   }
 

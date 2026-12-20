@@ -101,7 +101,7 @@ const endWatchLease =
   vi.fn<
     (input: {
       consumer_id: string;
-      capability_id: StateCapabilityId;
+      capability_ids: StateCapabilityId[];
     }) => Promise<unknown>
   >();
 
@@ -260,7 +260,7 @@ const getRenewalConsumerIds = () =>
 const getEndedLeases = () => endWatchLease.mock.calls.map(([input]) => input);
 
 const getEndedCapabilityIds = () =>
-  getEndedLeases().map((lease) => lease.capability_id);
+  getEndedLeases().flatMap((lease) => lease.capability_ids);
 
 test("sends one request each minute while the realtime delivery works, else every 5 seconds", async () => {
   const consumer = await startConsumer();
@@ -497,6 +497,31 @@ test("reads at once after the event of a changed access, and keeps a late delive
   consumer.stop();
 });
 
+test("a new access starts new leases at once, thus the relay sends the full states", async () => {
+  watchCurrentStates.mockImplementation((input) =>
+    Promise.resolve({
+      ...answerWithAccess(input),
+      states: answerWithoutAccess().states,
+    }),
+  );
+  const consumer = await startConsumer();
+  const [oldId] = getRenewalConsumerIds();
+
+  watchCurrentStates.mockImplementation((input) =>
+    Promise.resolve(answerWithAccess(input)),
+  );
+  channel.send(ACCESS_CHANGED_EVENT_NAME, {});
+  await vi.advanceTimersByTimeAsync(0);
+  const [, newId, ...otherIds] = getRenewalConsumerIds();
+  expect(newId).not.toBe(oldId);
+  expect(otherIds).toEqual([]);
+  expect(getEndedLeases()).toEqual([
+    { consumer_id: oldId, capability_ids: [CapabilityId.PlayerStatus] },
+  ]);
+
+  consumer.stop();
+});
+
 test("a new subscription of the channel starts new leases with a new id, and ends the old ones", async () => {
   const consumer = await startConsumer();
   const [oldId] = getRenewalConsumerIds();
@@ -509,7 +534,7 @@ test("a new subscription of the channel starts new leases with a new id, and end
   expect(newId).not.toBe(oldId);
   expect(otherIds).toEqual([]);
   expect(getEndedLeases()).toEqual([
-    { consumer_id: oldId, capability_id: CapabilityId.PlayerStatus },
+    { consumer_id: oldId, capability_ids: [CapabilityId.PlayerStatus] },
   ]);
 
   consumer.stop();
@@ -541,7 +566,7 @@ test("a hidden tab ends its leases and leaves the channel, and keeps the last va
   await vi.advanceTimersByTimeAsync(PAUSE_DELAY_MILLISECONDS);
   expect(channel.isWatched).toBe(false);
   expect(getEndedLeases()).toEqual([
-    { consumer_id: oldId, capability_id: CapabilityId.PlayerStatus },
+    { consumer_id: oldId, capability_ids: [CapabilityId.PlayerStatus] },
   ]);
   await vi.advanceTimersByTimeAsync(5 * RENEWAL_INTERVAL_MILLISECONDS);
   expect(watchCurrentStates).not.toHaveBeenCalled();
