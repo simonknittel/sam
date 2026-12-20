@@ -6,6 +6,10 @@ import { LIVE_WINDOW_HOURS } from "@sam-monorepo/domain";
  * text for each fact, thus the user reads the same words in each place.
  */
 
+/** For the guides of the apps that get their data only from the Game Telemetry */
+export const DESKTOP_COMPANION_REQUIRED_TEXT =
+  "Damit du diese App mit deinen eigenen Daten nutzen kannst, muss der SAM Desktop Companion heruntergeladen und aktiv sein.";
+
 /** The browsers with the File System Access API that SAM supports */
 export const SUPPORTED_BROWSERS_TEXT =
   "Das funktioniert nur am Computer mit Google Chrome, Microsoft Edge oder Opera GX, nicht mit Mozilla Firefox, Safari oder Brave.";

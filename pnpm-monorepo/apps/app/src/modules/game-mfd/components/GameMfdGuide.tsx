@@ -1,23 +1,23 @@
 import { Guide } from "@/modules/common/components/Guide/Guide";
+import { GuideCard } from "@/modules/common/components/Guide/GuideCard";
+import { GuideCardList } from "@/modules/common/components/Guide/GuideCardList";
 import {
   GuideFeatureColumns,
   GuideFeatureList,
 } from "@/modules/common/components/Guide/GuideFeatureList";
 import { GuideHighlight } from "@/modules/common/components/Guide/GuideHighlight";
 import { GuideIntro } from "@/modules/common/components/Guide/GuideIntro";
-import {
-  GuideNote,
-  GuideNoteVariant,
-} from "@/modules/common/components/Guide/GuideNote";
-import { GuideNoteList } from "@/modules/common/components/Guide/GuideNoteList";
 import { GuideSection } from "@/modules/common/components/Guide/GuideSection";
 import { GuideStep } from "@/modules/common/components/Guide/GuideStep";
 import { GuideStepList } from "@/modules/common/components/Guide/GuideStepList";
 import { UiLabel } from "@/modules/common/components/Guide/UiLabel";
+import { DESKTOP_COMPANION_REQUIRED_TEXT } from "@/modules/remote-control-program/utils/remoteControlProgramTexts";
 import {
+  FaClock,
   FaDesktop,
   FaGamepad,
   FaGaugeHigh,
+  FaHandPointer,
   FaKey,
   FaLayerGroup,
   FaPen,
@@ -58,7 +58,7 @@ export const GameMfdGuide = ({ className }: Props) => (
             zweiten Monitor und schaltest auf <UiLabel>Vollbild</UiLabel>.
           </GuideHighlight>
 
-          <GuideHighlight icon={FaShareNodes} title="Zum Teilen">
+          <GuideHighlight icon={FaShareNodes} title="Mit anderen teilen">
             Andere bekommen nur den Aufbau und sehen darin die Daten aus ihrem
             eigenen Spiel, nie deine.
           </GuideHighlight>
@@ -70,11 +70,12 @@ export const GameMfdGuide = ({ className }: Props) => (
 
     <GuideSection
       heading="So startest du"
-      lead="Die Daten kommen über den SAM Desktop Companion aus deinem Spiel."
+      lead={DESKTOP_COMPANION_REQUIRED_TEXT}
     >
       <GuideStepList>
         <GuideStep number={1} icon={FaGamepad} title="Game Telemetry">
-          Schalte in den Einstellungen von Star Citizen die Game Telemetry ein.
+          Stelle in den Einstellungen von Star Citizen{" "}
+          <UiLabel>Game Telemetry</UiLabel> auf <UiLabel>Yes</UiLabel>.
         </GuideStep>
 
         <GuideStep number={2} icon={FaKey} title="Passphrase">
@@ -83,8 +84,10 @@ export const GameMfdGuide = ({ className }: Props) => (
         </GuideStep>
 
         <GuideStep number={3} icon={FaDesktop} title="Aktionen">
-          Damit die Tasten in deinem Spiel ankommen, schalte im SAM Desktop
-          Companion <UiLabel>Aktionen aus SAM erlauben</UiLabel> ein.
+          Damit die Tasten in deinem Spiel ankommen, stelle in Star Citizen auch{" "}
+          <UiLabel>Game Telemetry Actions</UiLabel> auf <UiLabel>Yes</UiLabel>{" "}
+          und schalte im SAM Desktop Companion{" "}
+          <UiLabel>Aktionen aus SAM erlauben</UiLabel> ein.
         </GuideStep>
       </GuideStepList>
 
@@ -146,29 +149,26 @@ export const GameMfdGuide = ({ className }: Props) => (
     </GuideSection>
 
     <GuideSection heading="Gut zu wissen">
-      <GuideNoteList>
-        <GuideNote variant={GuideNoteVariant.Warning}>
+      <GuideCardList>
+        <GuideCard icon={FaHandPointer} title="Tasten zum Halten">
           Tasten mit gelb-schwarzem Rand, zum Beispiel für den Schleudersitz
           oder die Selbstzerstörung, musst du gedrückt halten, bis der Ring voll
           ist. Lässt du vorher los, passiert nichts.
-        </GuideNote>
+        </GuideCard>
 
-        <GuideNote>
-          Wenn gerade keine neuen Daten aus deinem Spiel ankommen, wird die
-          Anzeige grau, und du siehst, wie alt die Werte sind.
-        </GuideNote>
-
-        <GuideNote variant={GuideNoteVariant.Warning}>
+        <GuideCard icon={FaClock} title="Verzögerte Werte">
           Neue Werte kommen nur alle paar Sekunden an. Ein kurzes Signal, zum
           Beispiel für einen Treffer oder eine Rakete, kann deshalb fehlen.
-          Achte in einer gefährlichen Lage auf die Warnungen im Spiel.
-        </GuideNote>
+          Achte in einer gefährlichen Lage auf die Warnungen im Spiel. Kommen
+          gerade keine neuen Daten an, wird die Anzeige grau, und du siehst, wie
+          alt die Werte sind.
+        </GuideCard>
 
-        <GuideNote>
+        <GuideCard icon={FaShareNodes} title="Geteilte Dashboards">
           Ein Dashboard, das jemand mit dir teilt, kannst du benutzen, aber
           nicht ändern. Dupliziere es, wenn du etwas anpassen möchtest.
-        </GuideNote>
-      </GuideNoteList>
+        </GuideCard>
+      </GuideCardList>
     </GuideSection>
   </Guide>
 );

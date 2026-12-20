@@ -3,6 +3,7 @@ import { GuideSection } from "@/modules/common/components/Guide/GuideSection";
 import { GuideStep } from "@/modules/common/components/Guide/GuideStep";
 import { GuideStepList } from "@/modules/common/components/Guide/GuideStepList";
 import { UiLabel } from "@/modules/common/components/Guide/UiLabel";
+import { DESKTOP_COMPANION_REQUIRED_TEXT } from "@/modules/remote-control-program/utils/remoteControlProgramTexts";
 import { FaDesktop, FaGamepad, FaKey, FaTowerBroadcast } from "react-icons/fa6";
 
 interface Props {
@@ -43,12 +44,12 @@ export const GameTelemetryInspectorGuide = ({ className }: Props) => {
 
       <GuideSection
         heading="So startest du"
-        lead="Die Daten kommen über den SAM Desktop Companion aus deinem Spiel."
+        lead={DESKTOP_COMPANION_REQUIRED_TEXT}
       >
         <GuideStepList>
           <GuideStep number={1} icon={FaGamepad} title="Game Telemetry">
-            Schalte in den Einstellungen von Star Citizen die Game Telemetry
-            ein.
+            Stelle in den Einstellungen von Star Citizen{" "}
+            <UiLabel>Game Telemetry</UiLabel> auf <UiLabel>Yes</UiLabel>.
           </GuideStep>
 
           <GuideStep number={2} icon={FaKey} title="Passphrase">

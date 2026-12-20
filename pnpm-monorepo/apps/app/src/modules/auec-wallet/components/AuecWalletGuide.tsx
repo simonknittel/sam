@@ -7,7 +7,10 @@ import { GuideHighlight } from "@/modules/common/components/Guide/GuideHighlight
 import { GuideIntro } from "@/modules/common/components/Guide/GuideIntro";
 import { GuideSection } from "@/modules/common/components/Guide/GuideSection";
 import { UiLabel } from "@/modules/common/components/Guide/UiLabel";
-import { PRIVATE_HISTORY_TEXT } from "@/modules/remote-control-program/utils/remoteControlProgramTexts";
+import {
+  DESKTOP_COMPANION_REQUIRED_TEXT,
+  PRIVATE_HISTORY_TEXT,
+} from "@/modules/remote-control-program/utils/remoteControlProgramTexts";
 import { LIVE_WINDOW_HOURS } from "@sam-monorepo/domain";
 import {
   FaCalendarDays,
@@ -65,10 +68,12 @@ export const AuecWalletGuide = ({ className }: Props) => {
         screenshotAlt="Das aUEC Wallet mit dem Diagramm des Kontostands, den Summen und den Einträgen aus den Game Logs"
       />
 
-      <GuideSection heading="So startest du">
+      <GuideSection
+        heading="So startest du"
+        lead={DESKTOP_COMPANION_REQUIRED_TEXT}
+      >
         <p className="ml-4 text-white/80">
-          Deinen Kontostand überträgt der Desktop Companion. Um ihn
-          einzurichten, öffne das{" "}
+          Um ihn einzurichten, öffne das{" "}
           <UiLabel icon={FaTowerBroadcast}>Remote Control Program</UiLabel> in
           der oberen Leiste und wechsle im Tab <UiLabel>Runtimes</UiLabel> zu{" "}
           <UiLabel>Desktop Companion</UiLabel>. Danach erscheint dein Kontostand

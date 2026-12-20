@@ -164,7 +164,7 @@ test("the friend list tells when nobody shares live data", async ({
   const popover = page.getByRole("dialog", { name: "Freundesliste" });
   await hoverUntilVisible(trigger, popover);
   await expect(popover).toContainText(
-    "Aktuell teilt niemand seine Live-Daten mit dir.",
+    "Aktuell teilt niemand Live-Daten mit dir.",
   );
   await expect(
     popover.getByRole("region", { name: "Offline (1)" }),

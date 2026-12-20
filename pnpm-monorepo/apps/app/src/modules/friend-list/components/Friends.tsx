@@ -98,7 +98,7 @@ export const Friends = ({ friendList }: Props) => {
 
       {friends.length === 0 && (
         <EmptyState className="text-sm">
-          Aktuell teilt niemand seine Live-Daten mit dir.
+          Aktuell teilt niemand Live-Daten mit dir.
         </EmptyState>
       )}
 

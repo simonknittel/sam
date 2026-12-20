@@ -133,8 +133,8 @@ export const StartSection = ({ onOpenLocation }: Props) => {
       heading={SHARING_POPOVER_TAB_LABELS[SharingPopoverTab.Start]}
     >
       <p className="text-sm text-neutral-400">
-        Mit dem Remote Control Program teilst du Daten aus Star Citizen mit
-        anderen.
+        Das Remote Control Program dient als zentrale Schnittstelle, um deine
+        Daten aus Star Citizen mit dem SAM und anderen Membern zu teilen.
       </p>
 
       <div className="flex flex-col gap-2 rounded-secondary border border-white/10 p-3">

@@ -21,7 +21,7 @@ export const WIDGET_DESCRIPTIONS: Readonly<
   [DashboardWidgetType.ShieldsAndHull]:
     "Dein Schiff von oben, mit allen Schildseiten und der Hülle",
   [DashboardWidgetType.Power]: "Schalter für die Systeme deines Schiffs",
-  [DashboardWidgetType.Fuel]: "Wasserstoff und Quantum-Treibstoff",
+  [DashboardWidgetType.Fuel]: "Hydrogen und Quantum Fuel",
   [DashboardWidgetType.Boost]: "Wie viel Boost du noch hast",
   [DashboardWidgetType.FlightInstruments]:
     "Geschwindigkeit, Höhe und Steigrate",
