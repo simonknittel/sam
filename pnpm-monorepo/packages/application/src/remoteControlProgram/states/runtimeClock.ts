@@ -102,7 +102,13 @@ export class RuntimeClock {
       arrivedAt - this.#currentPeriod.startedAt >=
         CLOCK_DIFFERENCE_PERIOD_MILLISECONDS
     ) {
-      this.#previousPeriod = this.#currentPeriod;
+      // After a pause (for example without a connection), the clock of the machine can have a different time
+      this.#previousPeriod =
+        this.#currentPeriod !== null &&
+        arrivedAt - this.#currentPeriod.startedAt <
+          2 * CLOCK_DIFFERENCE_PERIOD_MILLISECONDS
+          ? this.#currentPeriod
+          : null;
       this.#currentPeriod = {
         startedAt: arrivedAt,
         minimumMilliseconds: differenceMilliseconds,

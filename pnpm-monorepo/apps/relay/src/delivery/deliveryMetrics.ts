@@ -6,7 +6,7 @@ export enum DroppedDataReason {
   ViewerLimit = "viewer_limit",
   /** Only the feed entries: all viewers together had `MAXIMUM_WAITING_ENTRIES` waiting entries */
   TotalLimit = "total_limit",
-  /** The data waited longer than `MAXIMUM_WAITING_MILLISECONDS` */
+  /** Only the feed entries: they waited longer than `MAXIMUM_WAITING_MILLISECONDS` */
   Expired = "expired",
   /** One entry or one state alone is larger than the size limit of an event */
   TooLarge = "too_large",
@@ -32,8 +32,7 @@ export enum DeliveryStage {
 /**
  * The bucket boundaries of the delay in seconds. Usually the delay is
  * between 0 and the interval of the publications (a maximum of 2 seconds). The
- * upper buckets show the publications again after a failure
- * (`MAXIMUM_WAITING_MILLISECONDS`).
+ * upper buckets show the publications again after a failure.
  */
 const DELAY_BUCKET_BOUNDARIES_SECONDS = [
   0.05, 0.1, 0.25, 0.5, 1, 1.5, 2, 2.5, 3, 5, 7.5, 10,

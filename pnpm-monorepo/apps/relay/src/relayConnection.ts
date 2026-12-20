@@ -199,6 +199,13 @@ const CONTROL_MESSAGE_RATES = {
 } as const satisfies Record<string, Rate>;
 
 /**
+ * The binary messages of one connection before the relay service reads them,
+ * also while the live lane is off. A correct runtime sends a maximum of 4 live
+ * messages and one block each second.
+ */
+const BINARY_MESSAGE_RATE: Rate = { intervalMilliseconds: 100, burstSize: 20 };
+
+/**
  * A `heartbeat` renews the lease in the database only when the last renewal
  * is older. A correct runtime sends one `heartbeat` each 15 seconds, thus
  * each of its heartbeats renews the lease, and the lease
@@ -315,6 +322,7 @@ export class RelayConnection {
     CONTROL_MESSAGE_RATES.tokenRenewal,
   );
   readonly #announceRate = createRateLimiter(CONTROL_MESSAGE_RATES.announce);
+  readonly #binaryMessageRate = createRateLimiter(BINARY_MESSAGE_RATE);
   readonly #feedEntryKeyRequestRate = createRateLimiter({
     intervalMilliseconds: RELAY_LIMITS.feedEntryKeyRequestIntervalMilliseconds,
     burstSize: RELAY_LIMITS.feedEntryKeyRequestBurstSize,
@@ -458,8 +466,8 @@ export class RelayConnection {
   }
 
   /**
-   * Only with `canUseLiveLane`. Sends `live_lane` only when the interval
-   * changes. Null turns the live lane off.
+   * An interval only with `canUseLiveLane`. Sends `live_lane` only when the
+   * interval changes. Null turns the live lane off.
    */
   setLiveLaneInterval(intervalMilliseconds: number | null) {
     if (intervalMilliseconds === (this.#liveLane?.intervalMilliseconds ?? null))
@@ -747,7 +755,8 @@ export class RelayConnection {
   #handleBinaryMessage(data: Buffer) {
     if (
       this.#protocolVersion === null ||
-      this.#protocolVersion < LIVE_LANE_PROTOCOL_VERSION
+      this.#protocolVersion < LIVE_LANE_PROTOCOL_VERSION ||
+      !this.#binaryMessageRate.tryTake(Date.now())
     ) {
       this.#refuseNotValidMessage(null);
       return;
@@ -1159,8 +1168,8 @@ export class RelayConnection {
 
     this.#announcement = announcement;
     this.#acknowledge(message);
-    // The runtime ends its live lane itself. With the switch on again, it needs the interval again.
-    if (!this.canUseLiveLane) this.#endLiveLane();
+    // Else the runtime continues after the next start of the game, also without a viewer
+    if (!this.canUseLiveLane) this.setLiveLaneInterval(null);
     void this.#hub.liveLanes.recalculate(runtime.citizenId);
   }
 

@@ -235,8 +235,11 @@ export class LiveLanes {
           .map(async (ownerCitizenId) => {
             if (findConnections(ownerCitizenId).length === 0) return;
 
-            // The full states need a lookup that knows the new lease
-            await viewers.find(ownerCitizenId, startedAt);
+            // The full states need a lookup that knows the new lease. After an
+            // error, the next calls start a new lookup, and log its error.
+            await viewers
+              .find(ownerCitizenId, startedAt)
+              .catch(() => undefined);
             await Promise.all([
               this.recalculate(ownerCitizenId),
               stateDelivery.refresh(ownerCitizenId, viewerCitizenId),

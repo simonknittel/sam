@@ -29,7 +29,7 @@ export const getJsonByteLength = (value: unknown) =>
 /**
  * Splits the waiting items of one viewer into the items of events. The JSON
  * of each payload has a maximum of `maximumPayloadBytes` bytes in UTF-8, and
- * a maximum of `maximumItemsPerEvent` items in its one array.
+ * a maximum of `maximumItemsPerEvent` items in all its arrays.
  */
 export const splitIntoEventBatches = <Waiting, Delivered>(
   waitingItems: readonly Waiting[],

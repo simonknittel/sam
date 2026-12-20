@@ -563,6 +563,15 @@ export const createStateDelivery = ({
       watchedOwner.accessCheckedAt = startedAt;
       watchedOwner.newestFrameAt = owner.newestFrameAt;
 
+      // Also states from before a reconnect of the owner, which `newestStates` does not have
+      for (const states of [
+        watchedOwner.visibleStates,
+        watchedOwner.sentStates,
+      ])
+        for (const capabilityId of states.keys())
+          if (!accesses.some((access) => access.capabilityId === capabilityId))
+            states.delete(capabilityId);
+
       for (const [capabilityId, accepted] of owner.newestStates) {
         const access = accesses.find(
           (viewerAccess) => viewerAccess.capabilityId === capabilityId,

@@ -13,6 +13,7 @@ import {
   GranteeKind,
   LIVE_UPDATE_INTERVALS,
   RELAY_LIMITS,
+  RelayCloseReason,
   stateDeliveryEventPayloadSchema,
   UpMessageType,
   type CurrentState,
@@ -103,7 +104,7 @@ const openPage = async (
     close: () =>
       endWatchLease(relay.createAppContext(), actor, {
         consumer_id: consumerId,
-        capability_id: CapabilityId.PlayerStatus,
+        capability_ids: [CapabilityId.PlayerStatus],
       }),
   };
 };
@@ -188,7 +189,7 @@ test("the desktop companion sends live messages only while a viewer with a grant
   );
 });
 
-test("the end of the last page and the switch of the connector stop the live lane, and late live messages are no errors", async () => {
+test("the end of the last page and the switch of the connector stop the live lane, and only a flood of live messages is an error", async () => {
   const { owner, client } = await connectOwner();
   const page = await openPage(owner, owner, slowMilliseconds);
   await waitForLiveLaneIntervals(client, [slowMilliseconds]);
@@ -215,13 +216,26 @@ test("the end of the last page and the switch of the connector stop the live lan
   ).resolves.toMatchObject({ result: AcknowledgementResult.Accepted });
   expect(relay.publishedEvents).toHaveLength(eventCount);
 
-  // The runtime ends its live lane itself with the switch, and needs the interval again after it
-  await announce(client, LOG_FILE_ANNOUNCEMENT);
+  // The end of the game also ends the lane, else the runtime continues it after the next start without a viewer
   await openPage(owner, owner, fastMilliseconds);
-  const intervals = getLiveLaneIntervals(client);
-  expect(intervals.at(-1)).toBeNull();
+  const intervals = [...getLiveLaneIntervals(client), fastMilliseconds];
+  await waitForLiveLaneIntervals(client, intervals);
+  await announce(client, LOG_FILE_ANNOUNCEMENT);
+  await waitForLiveLaneIntervals(client, [...intervals, null]);
   await announce(client, GRPC_ANNOUNCEMENT);
-  await waitForLiveLaneIntervals(client, [...intervals, fastMilliseconds]);
+  await waitForLiveLaneIntervals(client, [
+    ...intervals,
+    null,
+    fastMilliseconds,
+  ]);
+
+  for (let messageCount = 0; messageCount < 50; messageCount++)
+    sendLiveFrames(client, PILOT_FRAME.frame);
+  await expect(
+    client.waitForMessage(DownMessageType.Close),
+  ).resolves.toMatchObject({
+    content: { reason: RelayCloseReason.TooManyErrors },
+  });
 }, 20_000);
 
 test("an ended grant stops the live lane and the data within seconds, also when the app tells nothing", async () => {

@@ -437,6 +437,33 @@ test("checks the access of all states of an upload in one lookup, and splits the
   );
 });
 
+test("a state without access does not go out after a reconnect of the owner without this state", async () => {
+  const {
+    delivery,
+    deliver,
+    deliverHeartRate,
+    publications,
+    setViewers,
+    failNextPublications,
+  } = setUp();
+  failNextPublications(2);
+  deliver([createPlayerStatus("owner", 70), createWalletBalance("owner")]);
+  await advance(0);
+  expect(publications).toEqual([]);
+
+  delivery.removeOwner("owner");
+  setViewers({ [CapabilityId.PlayerStatus]: [createViewer()] });
+  // The next upload needs a new lookup, and the states still wait after two failed publications
+  await advance(VIEWER_REUSE_MILLISECONDS + 100);
+  expect(publications).toEqual([]);
+  deliverHeartRate(80);
+  await advance(FULL_STATE_INTERVAL_MILLISECONDS);
+  expect(
+    publications.flatMap(summarize).flatMap(({ states }) => states),
+  ).not.toContain(`owner ${CapabilityId.WalletBalance}`);
+  expect(publications).not.toEqual([]);
+});
+
 test("an ended grant stops the states after the reuse time of a lookup, also while the realtime server fails, and the end of the connection stops all timers", async () => {
   const {
     delivery,
