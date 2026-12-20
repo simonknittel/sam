@@ -21,7 +21,7 @@ flowchart TB
 
   game --> companion
   companion ==>|"LIVE LANE<br/>several times each second,<br/>only while a viewer watches"| relay
-  companion -->|"HISTORY LANE<br/>every few seconds, always"| relay
+  companion -->|"HISTORY LANE<br/>some times each minute,<br/>also without a viewer"| relay
   relay -->|"history lane"| database
   relay ==>|"live lane"| soketi
   soketi ==>|"live lane"| browser
@@ -35,7 +35,7 @@ Two lanes carry the frames of the game, because the two purposes need different 
 | - | - | - |
 | Purpose | Show a value as soon as possible | Keep each frame |
 | Runs | Only while a viewer watches | Always |
-| Speed | Several updates each second | One large block every few seconds |
+| Speed | Several updates each second | Some large blocks each minute |
 | Stored | No | Yes |
 | A message is lost | No problem, the next one replaces it | The desktop companion sends it again |
 
@@ -68,7 +68,7 @@ sequenceDiagram
   relay->>companion: Stop the live lane
 ```
 
-- **The page decides the rate.** The Game MFD and its widgets for a group are fast. The lineup status, the friend list and the Game Telemetry Inspector are slower, because they show many citizens or need no fast values.
+- **The page decides the rate.** The Game MFD is fast. The lineup status, the friend list and the Game Telemetry Inspector are slower, because they show many citizens or need no fast values.
 - **The existing access applies.** Only a viewer with access to the live data can start the live lane of an owner.
 - **More than one viewer:** the desktop companion sends the data only once, at the rate of the fastest page.
 
@@ -87,6 +87,6 @@ sequenceDiagram
 | Start and stop of the live lane | [`liveLanes.ts`](../../../pnpm-monorepo/apps/relay/src/liveLanes.ts) |
 | Messages to a viewer: the interval, the changed fields, the full state | [`stateDelivery.ts`](../../../pnpm-monorepo/apps/relay/src/delivery/stateDelivery.ts) |
 | Storage of the frames and the history | [`publishGrpcFrames.ts`](../../../pnpm-monorepo/packages/application/src/remoteControlProgram/states/publishGrpcFrames.ts) |
-| Compression in the desktop companion | `grpc_block_queue.rs` in the repository of the desktop companion |
+| Compression in the desktop companion | `packed_frames.rs` in the repository of the desktop companion |
 | Reception in the browser | [`CurrentStatesConsumer.ts`](../../../pnpm-monorepo/apps/app/src/modules/remote-control-program/consumer/CurrentStatesConsumer.ts) |
 | Sampling of the traces | [`traceSampler.ts`](../../../pnpm-monorepo/apps/relay/src/traceSampler.ts) |

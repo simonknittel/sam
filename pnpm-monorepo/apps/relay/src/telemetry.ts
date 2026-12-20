@@ -41,8 +41,8 @@ const createDiagLogger = (log: Logger): DiagLogger => {
  * the headers from the `OTEL_EXPORTER_OTLP_*` variables. Without the SDK,
  * the API of OpenTelemetry records nothing. The logs go to the standard
  * output of the container, not to OpenTelemetry. The sampler records 1 of 10
- * traces of the state uploads and the state publications, and all other
- * traces (`traceSampler.ts`), thus `OTEL_TRACES_SAMPLER` has no effect.
+ * traces of the uploads of the history lane, and all other traces
+ * (`traceSampler.ts`), thus `OTEL_TRACES_SAMPLER` has no effect.
  *
  * Start it before the modules that make meters (see `index.ts`).
  */

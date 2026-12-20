@@ -181,14 +181,19 @@ works only on the machine. The preview deployments have no relay service.
    `sam-relay.example.com`. The proxy in front of the container must pass
    the WebSocket upgrade of the path `/`, must keep an open WebSocket
    connection for longer than the heartbeat interval of the runtimes, and
-   must pass `GET /health`, `POST /internal/disconnect-user` and
-   `POST /internal/request-action`. The app calls the internal endpoints
+   must pass `GET /health`, `POST /internal/disconnect-user`,
+   `POST /internal/request-action`, `POST /internal/watch-leases-changed`
+   and `POST /internal/read-newest-live-frame`. Without the last two, the
+   live data starts up to 20 seconds late. The app calls the internal endpoints
    with a short-lived token that the relay service verifies. The answer of
    `request-action` takes up to 12 seconds: it waits for the result of the
    game action. The
    relay service does not limit the connections for each IP address, thus
    the proxy must limit the open connections and the new connections for
-   each address.
+   each address. All requests of the app can come from one address, and each
+   open Game Telemetry Inspector with raw data makes one every 2 seconds.
+   Thus the internal endpoints need a higher limit than the WebSocket
+   connections.
 3. Set the environment variables of the container.
    [env.ts](../../pnpm-monorepo/apps/relay/src/env.ts) describes each variable
    and its default. In production:
