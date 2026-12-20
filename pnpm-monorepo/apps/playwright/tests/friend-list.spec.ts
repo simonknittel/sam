@@ -128,7 +128,8 @@ test("the friend list shows the viewer, who shares live data with them and what 
     popover.getByRole("region", { name: "Ohne Shard (1)" }),
   ).toContainText("friends-walker");
 
-  expect(await countWatchLeases()).toBe(FRIEND_LIST_CAPABILITY_IDS.length);
+  // The leases start with the subscription of the realtime channel, which can come after the values
+  await expect.poll(countWatchLeases).toBe(FRIEND_LIST_CAPABILITY_IDS.length);
 
   const walkerItem = friendListItem(page, "friends-walker");
   await expect(walkerItem).toContainText("Online · PTU");
