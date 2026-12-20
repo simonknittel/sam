@@ -10,14 +10,12 @@ import {
   AcknowledgementResult,
   ActionResult,
   ActionResultReason,
-  BinaryUpMessageType,
   CapabilityId,
   CONNECTOR_CATALOG,
   ConnectorId,
   createUpMessage,
   DownMessageType,
   GRPC_CONNECTOR,
-  LIVE_UPDATE_INTERVALS,
   LOG_ENTRIES_CAPABILITY,
   LogAnalyzerEntryType,
   MINIMUM_RELAY_PROTOCOL_VERSION,
@@ -37,7 +35,6 @@ import { SignJWT } from "jose";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import {
   CHANGED_SETTINGS_FRAME,
-  createGrpcFramesContent,
   createJoinPuLine,
   createShareGrantRow,
   EVERYONE_GRANTEE,
@@ -61,7 +58,6 @@ import {
 import {
   announce,
   connectDesktopCompanion,
-  createBlock,
   RUNTIME_ID,
   uploadGrpcFrameBlock,
 } from "../test/desktopCompanion.js";
@@ -872,80 +868,6 @@ test("a desktop companion uploads frames: the relay stores the states, the histo
   await expect(findStoredGrpcFrames()).resolves.toHaveLength(2);
 });
 
-test("a desktop companion of protocol 7 uploads text blocks, and cannot use the binary messages and the live lane", async () => {
-  const testRelay = await start();
-  const owner = await createOwner();
-  // The owner watches the own states
-  await createWatchLease(
-    owner.citizenId,
-    CapabilityId.PlayerStatus,
-    [],
-    LIVE_UPDATE_INTERVALS.fastMilliseconds,
-  );
-  const client = await connectDesktopCompanion(testRelay, owner, RUNTIME_ID, 7);
-  await announce(client, GRPC_ANNOUNCEMENT);
-  const { content, frames } = createBlock(PILOT_FRAME.frame, 0);
-
-  await expect(
-    client.request(
-      createUpMessage(UpMessageType.GrpcFrameBlock, {
-        ...content,
-        frames: Buffer.from(frames).toString("base64"),
-      }),
-    ),
-  ).resolves.toMatchObject({ result: AcknowledgementResult.Accepted });
-  await expect(findStoredGrpcFrames()).resolves.toMatchObject([
-    { runtimeId: RUNTIME_ID, bytes: PILOT_FRAME.frame },
-  ]);
-  await vi.waitFor(() => expect(testRelay.publishedEvents).toHaveLength(1));
-  expect(client.getMessages(DownMessageType.LiveLane)).toEqual([]);
-
-  for (
-    let errorCount = 0;
-    errorCount <= RELAY_LIMITS.maximumErrorsPerMinute;
-    errorCount++
-  )
-    client.sendBinary(
-      {
-        type: BinaryUpMessageType.GrpcFrameBlock,
-        id: crypto.randomUUID(),
-        protocol_version: 7,
-        content,
-      },
-      frames,
-    );
-  await expectClose(client, RelayCloseReason.TooManyErrors);
-  await expect(findStoredGrpcFrames()).resolves.toHaveLength(1);
-});
-
-test("a desktop companion of protocol 6 uploads frames, and the relay forgets its upload state at the close", async () => {
-  const testRelay = await start();
-  const owner = await createOwner();
-  const client = await connectDesktopCompanion(testRelay, owner, RUNTIME_ID, 6);
-  await announce(client, GRPC_ANNOUNCEMENT);
-  const message = createUpMessage(
-    UpMessageType.GrpcFrames,
-    createGrpcFramesContent([
-      { bytes: PILOT_FRAME.frame, observedAt: new Date() },
-    ]),
-  );
-
-  await expect(client.request(message)).resolves.toMatchObject({
-    result: AcknowledgementResult.Accepted,
-  });
-  await expect(findStoredGrpcFrames()).resolves.toMatchObject([
-    { runtimeId: RUNTIME_ID, bytes: PILOT_FRAME.frame },
-  ]);
-
-  const memory = testRelay.context.stateUploadMemory!;
-  const runtime = { ownerId: owner.citizenId, runtimeId: RUNTIME_ID };
-  expect(memory.get(runtime)).toBeDefined();
-  await client.close();
-  await vi.waitFor(() => {
-    expect(memory.get(runtime)).toBeUndefined();
-  });
-});
-
 /** The first `action_request` that is not one of the known requests */
 const waitForActionRequest = (
   client: TestClient,
@@ -1056,7 +978,7 @@ test("an action request of the app reaches the desktop companion of the owner, w
   });
 });
 
-test("the relay service sends an action request only to the newest runtime with protocol 6 and the action rule on, answers expired without a result, refuses a known request id, limits the requests and follows the Unleash flag", async () => {
+test("the relay service sends an action request only to the newest runtime with the action rule on, answers expired without a result, refuses a known request id, limits the requests and follows the Unleash flag", async () => {
   const testRelay = await start({
     timing: { actionResultWaitMilliseconds: 300 },
   });
@@ -1080,49 +1002,19 @@ test("the relay service sends an action request only to the newest runtime with 
     runtimeId: null,
   };
 
-  // Protocol 5: its announcement has no action rules
-  const olderClient = await connectDesktopCompanion(
-    testRelay,
-    owner,
-    RUNTIME_ID,
-    MINIMUM_RELAY_PROTOCOL_VERSION,
-  );
-  await announce(olderClient, GRPC_ACTIONS_ANNOUNCEMENT);
-  await expect(
-    findRuntimePresence(owner.citizenId, RUNTIME_ID),
-  ).resolves.toMatchObject({
-    announcement: {
-      local_access_layer: { action_rules: [] },
-    },
-  });
-  await expect(relay.requestAction(createRequest())).resolves.toEqual(
-    noRuntime,
-  );
-  await expect(
-    olderClient.request(
-      createUpMessage(UpMessageType.ActionResult, {
-        request_id: crypto.randomUUID(),
-        result: ActionResult.Applied,
-        reason: null,
-      }),
-    ),
-  ).resolves.toMatchObject({
-    result: AcknowledgementResult.Refused,
-    error_code: AcknowledgementErrorCode.MessageNotValid,
-  });
   // The switch of the actions is off
-  const newerClient = await connectDesktopCompanion(
+  const olderClient = await connectDesktopCompanion(
     testRelay,
     owner,
     OTHER_RUNTIME_ID,
   );
-  await announce(newerClient, GRPC_ANNOUNCEMENT);
+  await announce(olderClient, GRPC_ANNOUNCEMENT);
   await expect(relay.requestAction(createRequest())).resolves.toEqual(
     noRuntime,
   );
 
   // Two runtimes with the rule on: the newest presence gets the request
-  await announce(newerClient, GRPC_ACTIONS_ANNOUNCEMENT);
+  await announce(olderClient, GRPC_ACTIONS_ANNOUNCEMENT);
   const newestClient = await connectDesktopCompanion(
     testRelay,
     owner,
@@ -1138,7 +1030,7 @@ test("the relay service sends an action request only to the newest runtime with 
   await expect(waitForActionRequest(newestClient)).resolves.toMatchObject({
     content: { request_id: expiredRequest.requestId },
   });
-  expect(newerClient.getMessages(DownMessageType.ActionRequest)).toEqual([]);
+  expect(olderClient.getMessages(DownMessageType.ActionRequest)).toEqual([]);
   // A result after the end of the wait
   await expect(
     sendActionResult(

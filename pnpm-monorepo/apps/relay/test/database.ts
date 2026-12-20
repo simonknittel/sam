@@ -1,5 +1,9 @@
 import { prisma } from "@sam-monorepo/database";
-import { AuditEventType, type CapabilityId } from "@sam-monorepo/domain";
+import {
+  AuditEventType,
+  LIVE_UPDATE_INTERVALS,
+  type CapabilityId,
+} from "@sam-monorepo/domain";
 import { createLogEntryRowData } from "../../../packages/application/test/remoteControlProgram.js";
 
 /**
@@ -121,7 +125,6 @@ export const createWatchLease = (
   viewerCitizenId: string,
   capabilityId: CapabilityId,
   ownerCitizenIds: readonly string[],
-  updateIntervalMilliseconds: number | null = null,
 ) =>
   prisma.remoteControlProgramWatchLease.create({
     data: {
@@ -129,7 +132,7 @@ export const createWatchLease = (
       capabilityId,
       consumerId: crypto.randomUUID(),
       ownerIds: [...ownerCitizenIds],
-      updateIntervalMilliseconds,
+      updateIntervalMilliseconds: LIVE_UPDATE_INTERVALS.slowMilliseconds,
       expiresAt: new Date(Date.now() + 60 * 60 * 1000),
     },
   });

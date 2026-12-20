@@ -27,13 +27,11 @@ export const connectDesktopCompanion = async (
   { openClient, signInDesktopCompanion }: TestRelay,
   owner: Awaited<ReturnType<typeof createOwner>>,
   runtimeId = RUNTIME_ID,
-  protocolVersion = RELAY_PROTOCOL_VERSION,
 ) => {
   const { issueToken } = await signInDesktopCompanion(owner);
   const client = await openClient();
   client.sendHello(await issueToken(runtimeId), runtimeId, {
     runtimeKind: RuntimeKind.desktop_companion,
-    protocolVersion,
   });
   await client.waitForMessage(DownMessageType.Welcome);
   return client;
@@ -50,7 +48,7 @@ export const announce = async (
 };
 
 /** A block with one frame of the shared test data */
-export const createBlock = (
+const createBlock = (
   frame: string,
   firstSequence: number,
   ageMilliseconds = 0,

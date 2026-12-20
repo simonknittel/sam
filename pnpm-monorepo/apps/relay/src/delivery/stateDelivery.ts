@@ -8,6 +8,7 @@ import {
   createCurrentStateChange,
   FULL_STATE_INTERVAL_MILLISECONDS,
   isInVisibleTimeRanges,
+  LIVE_UPDATE_INTERVALS,
   MAXIMUM_STATE_DELIVERY_EVENT_STATES,
   STATE_DELIVERY_EVENT_NAME,
   type CurrentState,
@@ -32,11 +33,8 @@ import {
 } from "./eventBatches.js";
 import { getMaximumPayloadBytes } from "./viewerPublications.js";
 
-/**
- * The interval of a viewer whose watch leases have no interval, and the pause
- * after a failed publication
- */
-export const DEFAULT_PUBLICATION_INTERVAL_MILLISECONDS = 2_000;
+/** The pause after a failed publication or access check */
+export const FAILURE_PAUSE_MILLISECONDS = 2_000;
 
 /**
  * A publication needs an access check that is not older. It covers the reuse
@@ -112,8 +110,6 @@ interface SentStates {
 /** What one viewer gets from one owner */
 interface WatchedOwner {
   intervalMilliseconds: number;
-  /** False: a consumer of the viewer does not know the changes */
-  canGetChanges: boolean;
   /** The start of the lookup that gave the access */
   accessCheckedAt: number;
   lastSentAt: number;
@@ -256,11 +252,7 @@ export const createStateDelivery = ({
       return { ...item, change: null, isConfirmation: isUnchanged };
     if (isUnchanged) return null;
 
-    return {
-      ...item,
-      change: owner.canGetChanges ? change : null,
-      isConfirmation: false,
-    };
+    return { ...item, change, isConfirmation: false };
   };
 
   /** The time of the next publication of the states of the owner. Null when the viewer has them all. */
@@ -341,9 +333,7 @@ export const createStateDelivery = ({
       if (now - owner.accessCheckedAt > MAXIMUM_ACCESS_CHECK_AGE_MILLISECONDS) {
         // The states go out after the new check, or stay out without an access. The pause bounds the checks while the database fails.
         owner.lastSentAt =
-          now +
-          DEFAULT_PUBLICATION_INTERVAL_MILLISECONDS -
-          owner.intervalMilliseconds;
+          now + FAILURE_PAUSE_MILLISECONDS - owner.intervalMilliseconds;
         if (isViewer(ownerCitizenId, viewerCitizenId))
           startRefresh(ownerCitizenId);
         else slot.owners.delete(ownerCitizenId);
@@ -468,8 +458,7 @@ export const createStateDelivery = ({
       // Nobody knows which events arrived, thus the next publication sends the full states
       for (const { owner, accepted } of items)
         owner.sentStates.delete(accepted.state.capability_id);
-      slot.nextPublicationAt =
-        Date.now() + DEFAULT_PUBLICATION_INTERVAL_MILLISECONDS;
+      slot.nextPublicationAt = Date.now() + FAILURE_PAUSE_MILLISECONDS;
     }
   };
 
@@ -480,8 +469,7 @@ export const createStateDelivery = ({
         .catch((error: unknown) => {
           metrics.errors.add(1, { stage: DeliveryStage.Publication });
           log.error("Failed to prepare the states of a viewer", { error });
-          slot.nextPublicationAt =
-            Date.now() + DEFAULT_PUBLICATION_INTERVAL_MILLISECONDS;
+          slot.nextPublicationAt = Date.now() + FAILURE_PAUSE_MILLISECONDS;
         })
         .finally(() => {
           slot.publication = null;
@@ -509,8 +497,7 @@ export const createStateDelivery = ({
     let watchedOwner = slot.owners.get(ownerCitizenId);
     if (!watchedOwner) {
       watchedOwner = {
-        intervalMilliseconds: DEFAULT_PUBLICATION_INTERVAL_MILLISECONDS,
-        canGetChanges: false,
+        intervalMilliseconds: LIVE_UPDATE_INTERVALS.slowMilliseconds,
         accessCheckedAt: 0,
         lastSentAt: 0,
         newestFrameAt: null,
@@ -550,15 +537,13 @@ export const createStateDelivery = ({
     for (const [viewerCitizenId, accesses] of viewerAccesses) {
       const slot = getSlot(viewerCitizenId);
       const watchedOwner = getWatchedOwner(slot, ownerCitizenId);
-      const intervals = accesses.flatMap(
-        ({ viewer }) => viewer.updateIntervalMilliseconds ?? [],
-      );
-      watchedOwner.intervalMilliseconds =
-        intervals.length > 0
-          ? Math.min(...intervals)
-          : DEFAULT_PUBLICATION_INTERVAL_MILLISECONDS;
-      watchedOwner.canGetChanges = !accesses.some(
-        ({ viewer }) => viewer.hasLeaseWithoutInterval,
+      watchedOwner.intervalMilliseconds = Math.min(
+        ...accesses.map(
+          ({ viewer }) =>
+            // Only the lease of a feed has no interval
+            viewer.updateIntervalMilliseconds ??
+            LIVE_UPDATE_INTERVALS.slowMilliseconds,
+        ),
       );
       watchedOwner.accessCheckedAt = startedAt;
       watchedOwner.newestFrameAt = owner.newestFrameAt;

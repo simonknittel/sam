@@ -53,7 +53,7 @@ const ENTRY_BUDGET_RATE: Rate = {
 export interface UploadKey {
   readonly ownerCitizenId: string;
   readonly runtimeId: string;
-  /** The capability of a feed batch, or the gRPC connector for a frame batch */
+  /** The capability of a feed batch, or the gRPC connector for a frame block */
   readonly source: CapabilityId.LogEntries | ConnectorId.Grpc;
 }
 

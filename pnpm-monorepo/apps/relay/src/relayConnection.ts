@@ -20,7 +20,6 @@ import {
   type Logger,
   type OwnFeedEntryKeys,
   type OwnRuntime,
-  type PublishGrpcFramesInput,
   type PublishGrpcFramesOutput,
   type PublishLiveGrpcFramesOutput,
   type RelayLiveFrame,
@@ -30,19 +29,15 @@ import {
   AcknowledgementErrorCode,
   AcknowledgementResult,
   ACTION_RESULT_WAIT_MILLISECONDS,
-  ACTIONS_PROTOCOL_VERSION,
   BinaryUpMessageType,
   ConnectorId,
   createDownMessage,
   DownMessageType,
   getRefusalReasonOfProtocolVersion,
   GRPC_CONNECTOR,
-  GRPC_FRAME_BLOCK_PROTOCOL_VERSION,
   isActionRuleOn,
   isCapabilitySourceAnnounced,
   isConnectorAnnounced,
-  isUpMessageTypeOfProtocolVersion,
-  LIVE_LANE_PROTOCOL_VERSION,
   parseBinaryUpMessage,
   parseUpMessage,
   RateLimiter,
@@ -90,12 +85,12 @@ import { UploadCounts } from "./uploadCounts.js";
 /** A message that gets an `ack`: a text message or a binary block */
 interface AcknowledgedMessage {
   readonly id: string;
-  readonly type: UpMessageType;
+  readonly type: UpMessageType | BinaryUpMessageType.GrpcFrameBlock;
 }
 
-/** A message of the history lane, with the frames of a block as bytes */
-type GrpcFrameUploadMessage = AcknowledgedMessage &
-  PublishGrpcFramesInput["message"];
+/** A message of the history lane */
+type GrpcFrameBlockMessage =
+  BinaryUpMessageOfType<BinaryUpMessageType.GrpcFrameBlock>;
 
 /** The live lane of a connection while it is on */
 interface LiveLane {
@@ -265,9 +260,9 @@ const isTokenNotValidError = (error: unknown) =>
 
 /**
  * The reason for a first message that is not a valid `hello`. A runtime of a
- * newer protocol version can send a `hello` that this relay service cannot
- * read: it gets `protocol_version_too_new`. All other runtimes did not send
- * a valid token.
+ * different protocol version can send a `hello` that this relay service
+ * cannot read: it gets the reason of its version. All other runtimes did not
+ * send a valid token.
  */
 const getRefusalReasonOfInvalidHello = (protocolVersion: number | null) =>
   (protocolVersion === null
@@ -294,11 +289,11 @@ const toBuffer = (data: RawData) => {
  *   never delays the `ack` of a `heartbeat`, which the runtime needs within
  *   `RELAY_LIMITS.heartbeatIntervalMilliseconds`.
  * - The data lane: `announce`, `feed_entries`, `feed_entry_keys_request`
- *   and the history lane of the frames (`grpc_frames` or
- *   `grpc_frame_block`), and the hourly upload counts. Thus the relay service
- *   checks each upload against the announcement that the runtime sent before
- *   the upload, stores the uploads in the sequence in which the runtime sent
- *   them, and reads the keys after the batches before the request.
+ *   and the history lane of the frames (`grpc_frame_block`), and the hourly
+ *   upload counts. Thus the relay service checks each upload against the
+ *   announcement that the runtime sent before the upload, stores the uploads
+ *   in the sequence in which the runtime sent them, and reads the keys after
+ *   the batches before the request.
  * - The live lane: `grpc_live_frames`. Thus a slow transaction of the history
  *   lane does not delay the values of the viewers. These messages get no
  *   `ack`, and the relay service can drop them.
@@ -337,8 +332,6 @@ export class RelayConnection {
   #runtime: RuntimeConnection | null = null;
   /** The `connectedAt` of `claimRuntimePresence()`: the lease of this connection */
   #connectedAt: Date | null = null;
-  /** The protocol version of the `hello`. It applies to the full connection. */
-  #protocolVersion: number | null = null;
   /** The last announcement that the relay service stored */
   #announcement: AnnounceContent | null = null;
   /** Null while the live lane is off */
@@ -423,35 +416,30 @@ export class RelayConnection {
 
   /**
    * True when the connection can get the action requests of the capability:
-   * open, of protocol 6 or higher, and the last announcement has the action
-   * rule of the capability on
+   * open, and the last announcement has the action rule of the capability on
    */
   canApplyActions(capabilityId: ActionCapabilityId) {
     return (
       this.isOpen &&
-      this.#protocolVersion !== null &&
-      this.#protocolVersion >= ACTIONS_PROTOCOL_VERSION &&
       this.#announcement !== null &&
       isActionRuleOn(this.#announcement, capabilityId)
     );
   }
 
-  /** Never on a connection below protocol 6 (see `canApplyActions()`) */
+  /** Only with `canApplyActions()` */
   sendActionRequest(content: ActionRequestContent) {
     this.#send(createDownMessage(DownMessageType.ActionRequest, content));
   }
 
   /**
-   * True when the runtime can get `live_lane`: an open connection of protocol
-   * 8 or higher, whose last announcement has the gRPC connector with its
-   * switch on. Without the realtime server, no viewer can get the values.
+   * True when the runtime can get `live_lane`: an open connection whose last
+   * announcement has the gRPC connector with its switch on. Without the
+   * realtime server, no viewer can get the values.
    */
   get canUseLiveLane() {
     return (
       this.isOpen &&
       this.#hub.context.realtime !== null &&
-      this.#protocolVersion !== null &&
-      this.#protocolVersion >= LIVE_LANE_PROTOCOL_VERSION &&
       this.#runtime?.runtimeKind === RuntimeKind.desktop_companion &&
       this.#announcement !== null &&
       isConnectorAnnounced(
@@ -697,7 +685,6 @@ export class RelayConnection {
     const { context, metrics, programSwitch } = this.#hub;
 
     this.#phase = ConnectionPhase.Open;
-    this.#protocolVersion = hello.protocol_version;
     clearTimeout(this.#handshakeTimer);
     const now = Date.now();
     this.#lastHeartbeatAt = now;
@@ -753,11 +740,7 @@ export class RelayConnection {
   }
 
   #handleBinaryMessage(data: Buffer) {
-    if (
-      this.#protocolVersion === null ||
-      this.#protocolVersion < LIVE_LANE_PROTOCOL_VERSION ||
-      !this.#binaryMessageRate.tryTake(Date.now())
-    ) {
+    if (!this.#binaryMessageRate.tryTake(Date.now())) {
       this.#refuseNotValidMessage(null);
       return;
     }
@@ -772,12 +755,7 @@ export class RelayConnection {
     this.#hub.metrics.messages.add(1, { message_type: message.type });
     switch (message.type) {
       case BinaryUpMessageType.GrpcFrameBlock:
-        this.#uploadGrpcFrames({
-          id: message.id,
-          type: UpMessageType.GrpcFrameBlock,
-          content: message.content,
-          frames: message.frames,
-        });
+        this.#uploadGrpcFrames(message);
         break;
 
       case BinaryUpMessageType.GrpcLiveFrames:
@@ -803,14 +781,6 @@ export class RelayConnection {
     const { message } = result;
     metrics.messages.add(1, { message_type: message.type });
     const now = Date.now();
-    if (
-      this.#protocolVersion !== null &&
-      !isUpMessageTypeOfProtocolVersion(message.type, this.#protocolVersion)
-    ) {
-      this.#refuseMessage(message, AcknowledgementErrorCode.MessageNotValid);
-      this.#recordError();
-      return;
-    }
 
     switch (message.type) {
       case UpMessageType.Hello:
@@ -878,22 +848,6 @@ export class RelayConnection {
             ),
           );
         break;
-
-      case UpMessageType.GrpcFrames:
-        this.#uploadGrpcFrames(message);
-        break;
-
-      // Only protocol 7: a later protocol sends the block in a binary message
-      case UpMessageType.GrpcFrameBlock: {
-        const { frames, ...content } = message.content;
-        this.#uploadGrpcFrames({
-          id: message.id,
-          type: message.type,
-          content,
-          frames: Buffer.from(frames, "base64"),
-        });
-        break;
-      }
 
       // Needs no lane: the relay service finishes the waiting request at once
       case UpMessageType.ActionResult: {
@@ -976,7 +930,7 @@ export class RelayConnection {
   }
 
   /** The history lane: the relay service stores the frames */
-  #uploadGrpcFrames(message: GrpcFrameUploadMessage) {
+  #uploadGrpcFrames(message: GrpcFrameBlockMessage) {
     if (!this.#isGrpcFrameUploadPermitted(message, Date.now())) return;
 
     this.#enqueue(this.#dataLane, message, () =>
@@ -1068,7 +1022,7 @@ export class RelayConnection {
    * Only the desktop companion has the gRPC connector, and the uploads of
    * the frames of a runtime have a rate
    */
-  #isGrpcFrameUploadPermitted(message: GrpcFrameUploadMessage, now: number) {
+  #isGrpcFrameUploadPermitted(message: GrpcFrameBlockMessage, now: number) {
     const runtime = this.#requireRuntime();
     if (runtime.runtimeKind !== RuntimeKind.desktop_companion) {
       this.#refuseMessage(message, AcknowledgementErrorCode.MessageNotValid);
@@ -1154,7 +1108,7 @@ export class RelayConnection {
 
   async #storeAnnouncement(message: UpMessageOfType<UpMessageType.Announce>) {
     const runtime = this.#requireRuntime();
-    const announcement = this.#toAnnouncementOfProtocolVersion(message.content);
+    const { content: announcement } = message;
 
     try {
       await storeRuntimeAnnouncement(this.#hub.context, runtime.actor, {
@@ -1171,28 +1125,6 @@ export class RelayConnection {
     // Else the runtime continues after the next start of the game, also without a viewer
     if (!this.canUseLiveLane) this.setLiveLaneInterval(null);
     void this.#hub.liveLanes.recalculate(runtime.citizenId);
-  }
-
-  /**
-   * A runtime below protocol 6 applies no actions: its stored announcement
-   * has no action rules, thus the app answers `unavailable` at once
-   */
-  #toAnnouncementOfProtocolVersion(
-    announcement: AnnounceContent,
-  ): AnnounceContent {
-    if (
-      this.#protocolVersion !== null &&
-      this.#protocolVersion >= ACTIONS_PROTOCOL_VERSION
-    )
-      return announcement;
-
-    return {
-      ...announcement,
-      local_access_layer: {
-        ...announcement.local_access_layer,
-        action_rules: [],
-      },
-    };
   }
 
   async #appendFeedEntries(
@@ -1268,7 +1200,7 @@ export class RelayConnection {
   }
 
   /** The use case checks the announcement, the catalog and the schema */
-  async #publishGrpcFrames(message: GrpcFrameUploadMessage) {
+  async #publishGrpcFrames(message: GrpcFrameBlockMessage) {
     const { context, metrics, stateDelivery, liveLanes } = this.#hub;
     const runtime = this.#requireRuntime();
 
@@ -1583,17 +1515,6 @@ export class RelayConnection {
     ]);
 
     const runtime = this.#runtime;
-    // A desktop companion of a lower protocol loses its frames without a connection
-    if (
-      runtime !== null &&
-      this.#protocolVersion !== null &&
-      this.#protocolVersion < GRPC_FRAME_BLOCK_PROTOCOL_VERSION
-    )
-      this.#hub.context.stateUploadMemory?.forgetRuntime({
-        ownerId: runtime.citizenId,
-        runtimeId: runtime.runtimeId,
-      });
-
     const connectedAt = this.#connectedAt;
     if (runtime !== null && connectedAt !== null) {
       await this.#recordUploadCounts();

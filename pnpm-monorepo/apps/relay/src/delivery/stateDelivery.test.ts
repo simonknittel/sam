@@ -28,7 +28,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { StateViewers, VIEWER_REUSE_MILLISECONDS } from "../stateViewers.js";
 import {
   createStateDelivery,
-  DEFAULT_PUBLICATION_INTERVAL_MILLISECONDS,
+  FAILURE_PAUSE_MILLISECONDS,
 } from "./stateDelivery.js";
 
 const VIEWER_ID = "viewer";
@@ -93,13 +93,11 @@ const createWalletBalance = (ownerId: string): CurrentState => ({
 
 /** A viewer of the owner who can read all states */
 const createViewer = (
-  updateIntervalMilliseconds:
-    number | null = LIVE_UPDATE_INTERVALS.slowMilliseconds,
+  updateIntervalMilliseconds: number = LIVE_UPDATE_INTERVALS.slowMilliseconds,
 ): WatchingViewer => ({
   viewerCitizenId: VIEWER_ID,
   visibleTimeRanges: [UNLIMITED],
   updateIntervalMilliseconds,
-  hasLeaseWithoutInterval: updateIntervalMilliseconds === null,
 });
 
 type ViewersByCapability = Partial<Record<CapabilityId, WatchingViewer[]>>;
@@ -371,13 +369,12 @@ test("the states of a game without changes do not become stale between two block
   }
 });
 
-test("sends the full states again to a viewer with a new watch lease, after a failed publication, and always to a viewer who does not know the changes", async () => {
+test("sends the full states again to a viewer with a new watch lease and after a failed publication", async () => {
   const {
     delivery,
     deliverHeartRate,
     publications,
     failNextPublications,
-    setViewers,
     getVisibleHeartRate,
   } = setUp();
   const fullState = [{ states: ["owner player_status"], changes: [] }];
@@ -394,15 +391,9 @@ test("sends the full states again to a viewer with a new watch lease, after a fa
   deliverHeartRate(80);
   await advance(1_000);
   expect(publications).toHaveLength(2);
-  await advance(DEFAULT_PUBLICATION_INTERVAL_MILLISECONDS);
+  await advance(FAILURE_PAUSE_MILLISECONDS);
   expect(publications.slice(2).map(summarize)).toEqual([fullState]);
   expect(getVisibleHeartRate()).toBe(80);
-
-  setViewers({ [CapabilityId.PlayerStatus]: [createViewer(null)] });
-  await advance(VIEWER_REUSE_MILLISECONDS);
-  deliverHeartRate(90);
-  await advance(DEFAULT_PUBLICATION_INTERVAL_MILLISECONDS);
-  expect(publications.slice(3).map(summarize)).toEqual([fullState]);
 });
 
 test("checks the access of all states of an upload in one lookup, and splits the states by their maximum in one event", async () => {

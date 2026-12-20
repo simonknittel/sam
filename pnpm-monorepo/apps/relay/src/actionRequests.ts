@@ -55,10 +55,7 @@ export interface ActionRequestBrokerOptions {
   readonly programSwitch: ProgramSwitch;
   /** The maximum time between the `action_request` and its result */
   readonly resultWaitMilliseconds: number;
-  /**
-   * The open connections of the owner with protocol 6 or higher and the
-   * action rule of the capability on
-   */
+  /** The open connections of the owner with the action rule of the capability on */
   readonly findActionRuntimes: (
     ownerCitizenId: string,
     capabilityId: CapabilityId.GameActions,

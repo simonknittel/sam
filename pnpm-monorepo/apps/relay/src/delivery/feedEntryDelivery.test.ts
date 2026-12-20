@@ -55,7 +55,6 @@ const createViewer = (
   viewerCitizenId,
   visibleTimeRanges: [visibleTimeRange],
   updateIntervalMilliseconds: null,
-  hasLeaseWithoutInterval: true,
 });
 
 const setUp = ({
