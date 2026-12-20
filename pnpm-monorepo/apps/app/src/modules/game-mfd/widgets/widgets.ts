@@ -116,6 +116,7 @@ export const WIDGETS: {
   }),
   [DashboardWidgetType.Game]: defineStateWidget({
     capabilityId: CapabilityId.GameSession,
+    hasTitle: false,
     select: ({ value }) => value,
     emptyText: "NO SESSION",
     Component: GameWidget,

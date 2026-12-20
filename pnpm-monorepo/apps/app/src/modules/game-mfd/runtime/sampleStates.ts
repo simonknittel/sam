@@ -194,6 +194,6 @@ export const SAMPLE_GAME_SESSION: GameSessionValue = {
     ping_milliseconds: 38,
     server_frames_per_second: 28,
     universe_time: 0,
-    shard: "sample_shard_001",
+    shard: "pub_euw1b_0000000_100",
   },
 };

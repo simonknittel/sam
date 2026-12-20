@@ -294,7 +294,8 @@ export const DASHBOARD_WIDGETS = {
   },
   [DashboardWidgetType.Game]: {
     name: "SESSION",
-    description: "The frame rates, the ping and the state of the game",
+    description:
+      "The frame rates, the ping, the shard and the state of the game",
     group: DashboardWidgetGroup.Session,
     sizes: createSizes([3, 1], [5, 1], [12, 6]),
     capabilityIds: [CapabilityId.GameSession],

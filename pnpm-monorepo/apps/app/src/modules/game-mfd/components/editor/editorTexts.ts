@@ -46,7 +46,7 @@ export const WIDGET_DESCRIPTIONS: Readonly<
   [DashboardWidgetType.Contract]:
     "Dein verfolgter Auftrag mit Ziel und Fortschritt",
   [DashboardWidgetType.Wallet]: "Dein Kontostand",
-  [DashboardWidgetType.Game]: "Bildrate, Ping und Zustand des Spiels",
+  [DashboardWidgetType.Game]: "Bildrate, Ping, Shard und Zustand des Spiels",
   [DashboardWidgetType.Gauge]: "Ein einzelner Wert deiner Wahl",
   [DashboardWidgetType.Action]: "Eine Taste für eine Aktion deiner Wahl",
   [DashboardWidgetType.PageSwitcher]: "Tasten zum Wechseln der Seite",

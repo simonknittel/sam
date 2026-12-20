@@ -1,5 +1,6 @@
 "use client";
 
+import { formatShard } from "@/modules/log-analyzer/utils/formatShard";
 import {
   GameSessionState,
   GaugeFieldId,
@@ -8,8 +9,7 @@ import {
   type GameSessionValue,
 } from "@sam-monorepo/domain";
 import { HudLabel } from "../components/hud/HudLabel";
-import { GaugeNumber } from "../gauges/GaugeNumber";
-import { GAUGE_PRESENTATIONS } from "../gauges/gaugePresentations";
+import { GaugeReadout } from "../gauges/GaugeReadout";
 import type { StateWidgetProps } from "./widgetDefinition";
 
 const FIELD_IDS = [
@@ -36,33 +36,33 @@ const getSessionText = (state: GameSessionState) => {
  * of the universe: the game has no shard there.
  */
 export const GameWidget = ({
-  widget,
   data,
 }: StateWidgetProps<DashboardWidgetType.Game, GameSessionValue>) => {
   const sessionText = getSessionText(data.state);
   const debug = isOutsideOfUniverse(data.state) ? null : data.debug;
 
+  if (!debug)
+    return (
+      <div className="flex min-h-0 flex-1 items-center text-2xl font-medium">
+        {sessionText}
+      </div>
+    );
+
+  const { shard } = debug;
+
   return (
-    <div className="flex min-h-0 flex-1 flex-col justify-center gap-3">
-      {(widget.height > 1 || !debug) && sessionText && (
-        <span className="text-2xl font-medium">{sessionText}</span>
-      )}
+    <div className="flex min-h-0 flex-1 items-center justify-between gap-3">
+      {FIELD_IDS.map((fieldId) => (
+        <GaugeReadout key={fieldId} fieldId={fieldId} className="shrink-0" />
+      ))}
 
-      {debug && (
-        <div className="flex items-baseline justify-between gap-3">
-          {FIELD_IDS.map((fieldId) => (
-            <span key={fieldId} className="flex items-baseline gap-2">
-              <GaugeNumber fieldId={fieldId} className="text-2xl" />
-              <HudLabel>{GAUGE_PRESENTATIONS[fieldId].label}</HudLabel>
-            </span>
-          ))}
+      {shard && (
+        <div className="flex min-w-0 flex-col gap-1" title={shard}>
+          <span className="truncate text-2xl leading-none font-medium">
+            {formatShard(shard) ?? shard}
+          </span>
+          <HudLabel>SHARD</HudLabel>
         </div>
-      )}
-
-      {widget.height > 1 && debug?.shard && (
-        <HudLabel className="truncate text-sm" title={debug.shard}>
-          {debug.shard}
-        </HudLabel>
       )}
     </div>
   );
