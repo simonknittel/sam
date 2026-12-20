@@ -4,6 +4,7 @@ import { log } from "@/modules/logging";
 import { withTrace } from "@/modules/tracing/utils/withTrace";
 import type { RemoteControlProgramUnleashFlag } from "@sam-monorepo/domain";
 import { evaluateFlags, flagsClient, getDefinitions } from "@unleash/nextjs";
+import { unstable_cache } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
 import { cache } from "react";
 import type { UNLEASH_FLAG } from "./UNLEASH_FLAG";
@@ -11,6 +12,30 @@ import type { UNLEASH_FLAG } from "./UNLEASH_FLAG";
 /** Without the configuration, each flag is off */
 export const isUnleashConfigured = () =>
   Boolean(env.UNLEASH_SERVER_API_URL && env.UNLEASH_SERVER_API_TOKEN);
+
+/**
+ * The definitions are the same for all users, thus all requests share them.
+ *
+ * Do not use `next.revalidate` in the `fetchOptions` instead: the SDK sends the
+ * ETag of its last answer. The fetch cache of Next.js has no entry for a
+ * request with this header, and does not store the answer 304. Thus each flag
+ * would cause a request to Unleash.
+ */
+const getCachedDefinitions = unstable_cache(
+  async () => {
+    const definitions = await getDefinitions({
+      fetchOptions: { signal: AbortSignal.timeout(5000) },
+    });
+
+    // The SDK also returns the body of an error answer. The exception keeps it out of the cache.
+    if (!Array.isArray(definitions.features))
+      throw new Error("Unleash sent an answer without flag definitions");
+
+    return definitions;
+  },
+  ["unleash_definitions", env.UNLEASH_SERVER_API_URL ?? ""],
+  { revalidate: env.UNLEASH_REVALIDATE_SECONDS },
+);
 
 /**
  * False without the configuration of Unleash and after an error.
@@ -30,14 +55,9 @@ const evaluateUnleashFlag = async (
 
     const userId = await getUserId();
 
-    const definitions = await getDefinitions({
-      fetchOptions: {
-        signal: AbortSignal.timeout(5000),
-        next: { revalidate: env.UNLEASH_REVALIDATE_SECONDS },
-      },
+    const { toggles } = evaluateFlags(await getCachedDefinitions(), {
+      userId,
     });
-
-    const { toggles } = evaluateFlags(definitions, { userId });
 
     const flags = flagsClient(toggles);
 
