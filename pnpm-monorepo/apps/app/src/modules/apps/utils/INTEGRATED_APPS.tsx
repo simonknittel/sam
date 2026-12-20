@@ -176,7 +176,7 @@ export const INTEGRATED_APPS: IntegratedApps = {
     icon: <FaWallet />,
     description:
       "Verlauf deines Kontostands in Star Citizen mit Einnahmen, Ausgaben und Gewinn",
-    tags: [AppTag.Economics],
+    tags: [AppTag.Economics, AppTag.RemoteControlProgram],
     featured: false,
     access: REMOTE_CONTROL_PROGRAM_ACCESS,
     commandMenu: {
@@ -417,7 +417,7 @@ export const INTEGRATED_APPS: IntegratedApps = {
     icon: <FaGaugeHigh />,
     description:
       "Stell dir eigene Cockpit-Anzeigen mit Live-Daten und Aktionen aus dem Spiel zusammen",
-    tags: [],
+    tags: [AppTag.RemoteControlProgram],
     featured: false,
     access: REMOTE_CONTROL_PROGRAM_ACCESS,
     commandMenu: {
@@ -453,7 +453,7 @@ export const INTEGRATED_APPS: IntegratedApps = {
     icon: <FaSatelliteDish />,
     description:
       "Alle Daten der Game Telemetry live ansehen und Aktionen im Spiel auslösen",
-    tags: [],
+    tags: [AppTag.RemoteControlProgram],
     featured: false,
     access: REMOTE_CONTROL_PROGRAM_ACCESS,
     commandMenu: {
@@ -640,7 +640,7 @@ export const INTEGRATED_APPS: IntegratedApps = {
     icon: <FaTools />,
     description:
       "Wertet die Game Logs von Star Citizen aus um wichtige Ereignisse zu erkennen.",
-    tags: [AppTag.Security],
+    tags: [AppTag.Security, AppTag.RemoteControlProgram],
     featured: false,
     access: {
       ...REMOTE_CONTROL_PROGRAM_ACCESS,
