@@ -138,6 +138,8 @@ const createApplicationContext = (): ApplicationContext => ({
         // A ban runs in an interactive request, thus a hanging relay service
         // must not hold the request open for long
         requestTimeoutMilliseconds: 5_000,
+        log,
+        defer: after,
       })
     : null,
   // The app verifies the connection tokens with its own signing key

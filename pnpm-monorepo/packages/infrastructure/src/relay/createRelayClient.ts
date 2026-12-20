@@ -1,16 +1,24 @@
 import type {
   ApplicationContext,
+  Logger,
   RelayActionAnswer,
   RelayService,
 } from "@sam-monorepo/application";
 import { ACTION_RESULT_WAIT_MILLISECONDS } from "@sam-monorepo/domain";
 import {
+  parseRelayLiveFrameAnswer,
   RELAY_INTERNAL_PATHS,
   relayActionAnswerSchema,
   RelayInternalOperation,
   signRelayInternalRequestToken,
   type RelayInternalRequest,
 } from "./relayInternalRequestToken.js";
+
+/**
+ * A page of the owner waits for the newest live frame, and the database gives
+ * the last stored frame instead
+ */
+const LIVE_FRAME_TIMEOUT_MILLISECONDS = 1_500;
 
 export interface RelayClientOptions {
   /**
@@ -28,6 +36,13 @@ export interface RelayClientOptions {
    * relay service waits for the result (`ACTION_RESULT_WAIT_MILLISECONDS`).
    */
   readonly requestTimeoutMilliseconds: number;
+  readonly log: Logger;
+  /**
+   * Runs the request of `notifyWatchLeaseChange()` later, for example after
+   * the response (`after()` of Next.js). Without it, the call waits for the
+   * request.
+   */
+  readonly defer?: (task: () => Promise<void>) => void;
 }
 
 /**
@@ -40,6 +55,8 @@ export const createRelayClient = ({
   signingKey,
   issuer,
   requestTimeoutMilliseconds,
+  log,
+  defer,
 }: RelayClientOptions): RelayService => {
   const webSocketUrl = new URL(url);
 
@@ -106,6 +123,39 @@ export const createRelayClient = ({
         reason: answer.reason,
         runtimeId: answer.runtime_id,
       };
+    },
+    notifyWatchLeaseChange: async (viewerCitizenId) => {
+      const notify = async () => {
+        try {
+          const response = await post(
+            {
+              operation: RelayInternalOperation.WatchLeasesChanged,
+              viewerCitizenId,
+            },
+            requestTimeoutMilliseconds,
+          );
+          // The answer has no body
+          await response.body?.cancel();
+        } catch (error) {
+          log.warn(
+            "The relay service did not get the change of the watch leases. It finds the change at the next upload of the owner.",
+            { error },
+          );
+        }
+      };
+
+      if (defer) defer(notify);
+      else await notify();
+    },
+    readNewestLiveFrame: async (ownerCitizenId) => {
+      const response = await post(
+        {
+          operation: RelayInternalOperation.ReadNewestLiveFrame,
+          ownerCitizenId,
+        },
+        LIVE_FRAME_TIMEOUT_MILLISECONDS,
+      );
+      return parseRelayLiveFrameAnswer(await response.json());
     },
   };
 };

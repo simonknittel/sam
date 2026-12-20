@@ -48,10 +48,12 @@ export {
   RELAY_INTERNAL_REQUEST_TOKEN_LIFETIME_MILLISECONDS,
   RelayInternalOperation,
   RelayInternalRequestTokenError,
+  createRelayLiveFrameAnswer,
   relayActionAnswerSchema,
   verifyRelayInternalRequestToken,
   type RelayActionAnswerBody,
   type RelayInternalRequest,
+  type RelayLiveFrameAnswerBody,
 } from "./relay/relayInternalRequestToken.js";
 export {
   createS3Client,

@@ -3,6 +3,7 @@ import {
   KeySetUnavailableError,
   SIGNING_KEY_ALGORITHM,
   type RelayActionRequest,
+  type RelayLiveFrame,
   type SigningKey,
 } from "@sam-monorepo/application";
 import {
@@ -10,6 +11,8 @@ import {
   ActionResult,
   actionResultReasonSchema,
   gameActionNameSchema,
+  GRPC_CONNECTOR,
+  grpcLiveFramesDescriptionSchema,
   RECORD_ID_PATTERN,
   runtimeIdSchema,
 } from "@sam-monorepo/domain";
@@ -33,7 +36,8 @@ import * as z from "zod";
  *   (`user_id`). `request_action`: one action request (`request_id`, the
  *   owner, the requester and the action). The relay service accepts each
  *   `request_id` only once, thus a copy of the token cannot repeat the
- *   action.
+ *   action. `watch_leases_changed`: the viewer (`viewer_citizen_id`).
+ *   `read_newest_live_frame`: the owner (`owner_citizen_id`).
  * - `iat` and `exp`: a lifetime of `TOKEN_LIFETIME_SECONDS`.
  */
 
@@ -50,12 +54,25 @@ export enum RelayInternalOperation {
    * the result (`relayActionAnswerSchema`)
    */
   RequestAction = "request_action",
+  /**
+   * The watch leases of a viewer for the states changed: the relay service
+   * starts and stops the live lanes, and sends the full states to the viewer
+   */
+  WatchLeasesChanged = "watch_leases_changed",
+  /**
+   * Answers with the newest frame of the live lane of an owner
+   * (`relayLiveFrameAnswerSchema`)
+   */
+  ReadNewestLiveFrame = "read_newest_live_frame",
 }
 
 /** The path of each internal endpoint of the relay service */
 export const RELAY_INTERNAL_PATHS = {
   [RelayInternalOperation.DisconnectUser]: "/internal/disconnect-user",
   [RelayInternalOperation.RequestAction]: "/internal/request-action",
+  [RelayInternalOperation.WatchLeasesChanged]: "/internal/watch-leases-changed",
+  [RelayInternalOperation.ReadNewestLiveFrame]:
+    "/internal/read-newest-live-frame",
 } as const satisfies Record<RelayInternalOperation, string>;
 
 export type RelayInternalRequest =
@@ -65,7 +82,15 @@ export type RelayInternalRequest =
     }
   | ({
       readonly operation: RelayInternalOperation.RequestAction;
-    } & RelayActionRequest);
+    } & RelayActionRequest)
+  | {
+      readonly operation: RelayInternalOperation.WatchLeasesChanged;
+      readonly viewerCitizenId: string;
+    }
+  | {
+      readonly operation: RelayInternalOperation.ReadNewestLiveFrame;
+      readonly ownerCitizenId: string;
+    };
 
 /** The app sends the request at once after it signs the token */
 const TOKEN_LIFETIME_SECONDS = 60;
@@ -92,6 +117,18 @@ const toClaims = (request: RelayInternalRequest) => {
         hold_milliseconds: request.holdMilliseconds,
       };
 
+    case RelayInternalOperation.WatchLeasesChanged:
+      return {
+        operation: request.operation,
+        viewer_citizen_id: request.viewerCitizenId,
+      };
+
+    case RelayInternalOperation.ReadNewestLiveFrame:
+      return {
+        operation: request.operation,
+        owner_citizen_id: request.ownerCitizenId,
+      };
+
     default:
       throw new Error(
         `Unknown relay operation: ${JSON.stringify(request satisfies never)}`,
@@ -112,6 +149,67 @@ export const relayActionAnswerSchema = z.object({
 });
 
 export type RelayActionAnswerBody = z.infer<typeof relayActionAnswerSchema>;
+
+/** The answer of `read_newest_live_frame` (status 200) */
+export const relayLiveFrameAnswerSchema = z.object({
+  /** Null while the live lane of the owner is off, and before its first frame */
+  frame: grpcLiveFramesDescriptionSchema
+    .pick({
+      connector_version: true,
+      game_environment: true,
+      game_build: true,
+      game_version: true,
+    })
+    .extend({
+      runtime_id: runtimeIdSchema,
+      observed_at: z.iso.datetime(),
+      received_at: z.iso.datetime(),
+      bytes: z
+        .base64()
+        // Four characters for each three bytes
+        .max(Math.ceil(GRPC_CONNECTOR.maximumFrameBytes / 3) * 4),
+    })
+    .nullable(),
+});
+
+export type RelayLiveFrameAnswerBody = z.infer<
+  typeof relayLiveFrameAnswerSchema
+>;
+
+export const createRelayLiveFrameAnswer = (
+  frame: RelayLiveFrame | null,
+): RelayLiveFrameAnswerBody => ({
+  frame: frame && {
+    connector_version: frame.connectorVersion,
+    game_environment: frame.gameEnvironment,
+    game_build: frame.gameBuild,
+    game_version: frame.gameVersion,
+    runtime_id: frame.runtimeId,
+    observed_at: frame.observedAt.toISOString(),
+    received_at: frame.receivedAt.toISOString(),
+    bytes: Buffer.from(frame.bytes).toString("base64"),
+  },
+});
+
+/** @throws ZodError when the answer is not valid */
+export const parseRelayLiveFrameAnswer = (
+  body: unknown,
+): RelayLiveFrame | null => {
+  const { frame } = relayLiveFrameAnswerSchema.parse(body);
+
+  return (
+    frame && {
+      connectorVersion: frame.connector_version,
+      gameEnvironment: frame.game_environment,
+      gameBuild: frame.game_build,
+      gameVersion: frame.game_version,
+      runtimeId: frame.runtime_id,
+      observedAt: new Date(frame.observed_at),
+      receivedAt: new Date(frame.received_at),
+      bytes: Uint8Array.from(Buffer.from(frame.bytes, "base64")),
+    }
+  );
+};
 
 /** Never log the token */
 export const signRelayInternalRequestToken = ({
@@ -144,6 +242,14 @@ const claimsSchema = z.discriminatedUnion("operation", [
     action_name: gameActionNameSchema,
     hold_milliseconds: actionRequestContentSchema.shape.hold_milliseconds,
   }),
+  z.object({
+    operation: z.literal(RelayInternalOperation.WatchLeasesChanged),
+    viewer_citizen_id: idSchema,
+  }),
+  z.object({
+    operation: z.literal(RelayInternalOperation.ReadNewestLiveFrame),
+    owner_citizen_id: idSchema,
+  }),
 ]);
 
 const toRequest = (
@@ -161,6 +267,18 @@ const toRequest = (
         requesterCitizenId: claims.requester_citizen_id,
         actionName: claims.action_name,
         holdMilliseconds: claims.hold_milliseconds,
+      };
+
+    case RelayInternalOperation.WatchLeasesChanged:
+      return {
+        operation: claims.operation,
+        viewerCitizenId: claims.viewer_citizen_id,
+      };
+
+    case RelayInternalOperation.ReadNewestLiveFrame:
+      return {
+        operation: claims.operation,
+        ownerCitizenId: claims.owner_citizen_id,
       };
 
     default:
