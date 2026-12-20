@@ -18,6 +18,7 @@ import { WebSocketServer } from "ws";
 import { ActionRequestBroker } from "./actionRequests.js";
 import type { FeedEntryDelivery, StateDelivery } from "./delivery/index.js";
 import { createHttpRequestHandler, getRequestPath } from "./httpEndpoints.js";
+import { LiveLanes } from "./liveLanes.js";
 import { createThrottledLogger } from "./logger.js";
 import { createRelayMetrics } from "./metrics.js";
 import type { ProgramSwitch } from "./programSwitch.js";
@@ -28,6 +29,7 @@ import {
   type ConnectionHub,
   type RelayTiming,
 } from "./relayConnection.js";
+import type { StateViewers } from "./stateViewers.js";
 
 /** The path of the WebSocket endpoint of the runtimes */
 const WEB_SOCKET_PATH = "/";
@@ -68,6 +70,9 @@ const HEALTH_CHECK_MAXIMUM_AGE_MILLISECONDS = 5_000;
  */
 const THROTTLED_LOG_RATE: Rate = { intervalMilliseconds: 6_000, burstSize: 20 };
 
+/** The errors of the live lanes of all owners: 5 records at once, then 2 in each minute */
+const LIVE_LANE_LOG_RATE: Rate = { intervalMilliseconds: 30_000, burstSize: 5 };
+
 /**
  * The relay service keeps the ids of the disconnected users for this time.
  * The handshake of a connection can read the user before the ban, and
@@ -83,6 +88,8 @@ export interface RelayServerOptions {
   readonly context: ApplicationContext;
   readonly feedEntryDelivery: FeedEntryDelivery;
   readonly stateDelivery: StateDelivery;
+  /** The same as for the state delivery */
+  readonly stateViewers: StateViewers;
   readonly programSwitch: ProgramSwitch;
   /** The JSON Web Key Set of the app, for the tokens of the internal requests */
   readonly keySet: JWTVerifyGetKey;
@@ -125,6 +132,7 @@ export const createRelayServer = ({
   context,
   feedEntryDelivery,
   stateDelivery,
+  stateViewers,
   programSwitch,
   keySet,
   isDatabaseAvailable,
@@ -157,6 +165,11 @@ export const createRelayServer = ({
   const getRuntimeKey = (connection: RelayConnection) =>
     JSON.stringify([connection.ownerCitizenId, connection.runtimeId]);
 
+  const findConnectionsOfOwner = (ownerCitizenId: string) =>
+    [...openConnectionsByRuntime.values()].filter(
+      (connection) => connection.ownerCitizenId === ownerCitizenId,
+    );
+
   const actionRequests = new ActionRequestBroker({
     log,
     throttledLog,
@@ -164,10 +177,9 @@ export const createRelayServer = ({
     programSwitch,
     resultWaitMilliseconds: timing.actionResultWaitMilliseconds,
     findActionRuntimes: (ownerCitizenId, capabilityId) =>
-      [...openConnectionsByRuntime.values()].flatMap((connection) => {
+      findConnectionsOfOwner(ownerCitizenId).flatMap((connection) => {
         const { runtimeId, connectedAt } = connection;
-        return connection.ownerCitizenId === ownerCitizenId &&
-          runtimeId !== null &&
+        return runtimeId !== null &&
           connectedAt !== null &&
           connection.canApplyActions(capabilityId)
           ? [
@@ -180,6 +192,22 @@ export const createRelayServer = ({
             ]
           : [];
       }),
+  });
+
+  const liveLanes = new LiveLanes({
+    viewers: stateViewers,
+    stateDelivery,
+    findConnections: findConnectionsOfOwner,
+    getConnectedOwnerIds: () => [
+      ...new Set(
+        Array.from(
+          openConnectionsByRuntime.values(),
+          (connection) => connection.ownerCitizenId,
+        ).filter((ownerCitizenId) => ownerCitizenId !== null),
+      ),
+    ],
+    metrics,
+    log,
   });
 
   const startFrameBlockMerge = () => {
@@ -205,6 +233,8 @@ export const createRelayServer = ({
     rateLimits,
     actionRequests,
     throttledLog,
+    liveLaneLog: createThrottledLogger(log, LIVE_LANE_LOG_RATE),
+    liveLanes,
     isUserDisconnected,
     registerOpenConnection: (connection) => {
       unauthenticatedConnections.delete(connection);
@@ -217,9 +247,30 @@ export const createRelayServer = ({
       liveConnections.delete(connection);
       unauthenticatedConnections.delete(connection);
       const key = getRuntimeKey(connection);
-      if (openConnectionsByRuntime.get(key) === connection)
-        openConnectionsByRuntime.delete(key);
+      if (openConnectionsByRuntime.get(key) !== connection) return;
+
+      openConnectionsByRuntime.delete(key);
+      const { ownerCitizenId } = connection;
+      if (
+        ownerCitizenId !== null &&
+        findConnectionsOfOwner(ownerCitizenId).length === 0
+      )
+        liveLanes.removeOwner(ownerCitizenId);
     },
+  };
+
+  /** After the cleanup of a connection: its last upload can still give states */
+  const handleFinishedConnection = (connection: RelayConnection) => {
+    unfinishedConnections.delete(connection);
+
+    const { ownerCitizenId } = connection;
+    if (
+      ownerCitizenId === null ||
+      findConnectionsOfOwner(ownerCitizenId).length > 0
+    )
+      return;
+    stateDelivery.removeOwner(ownerCitizenId);
+    stateViewers.removeOwner(ownerCitizenId);
   };
 
   /**
@@ -285,6 +336,16 @@ export const createRelayServer = ({
       isHealthy: async () => !isClosing && (await isDatabaseAvailableCached()),
       disconnectUser,
       requestAction: (request) => actionRequests.request(request),
+      handleWatchLeaseChange: (viewerCitizenId) =>
+        liveLanes.handleLeaseChange(viewerCitizenId),
+      getNewestLiveFrame: (ownerCitizenId) =>
+        findConnectionsOfOwner(ownerCitizenId)
+          .map(({ newestLiveFrame }) => newestLiveFrame)
+          .filter((frame) => frame !== null)
+          .toSorted(
+            (first, second) =>
+              second.observedAt.getTime() - first.observedAt.getTime(),
+          )[0] ?? null,
     }),
   );
 
@@ -337,7 +398,7 @@ export const createRelayServer = ({
         unauthenticatedConnections.add(connection);
         unfinishedConnections.add(connection);
         void connection.finished.then(() =>
-          unfinishedConnections.delete(connection),
+          handleFinishedConnection(connection),
         );
 
         if (isClosing) connection.close(RelayCloseReason.RelayServiceRestart);
@@ -352,6 +413,7 @@ export const createRelayServer = ({
     clearInterval(checkInterval);
     clearInterval(frameBlockMergeInterval);
     unsubscribeFromProgramSwitch?.();
+    liveLanes.close();
     // The app gets the answers before the close of the HTTP connections
     actionRequests.close();
 
@@ -386,6 +448,7 @@ export const createRelayServer = ({
         for (const connection of [...liveConnections]) connection.check(now);
         rateLimits.removeIdle(now);
         actionRequests.removeIdle(now);
+        liveLanes.removeIdle(now);
         context.stateUploadMemory?.removeIdle(
           new Date(now - MAXIMUM_BUFFERED_FRAME_AGE_MILLISECONDS),
         );

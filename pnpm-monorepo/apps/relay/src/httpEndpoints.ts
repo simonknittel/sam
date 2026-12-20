@@ -2,9 +2,11 @@ import {
   KeySetUnavailableError,
   type Logger,
   type RelayActionRequest,
+  type RelayLiveFrame,
 } from "@sam-monorepo/application";
 import { connectionTokenSchema } from "@sam-monorepo/domain";
 import {
+  createRelayLiveFrameAnswer,
   RELAY_INTERNAL_PATHS,
   RelayInternalOperation,
   RelayInternalRequestTokenError,
@@ -59,6 +61,12 @@ export interface HttpEndpointOptions {
   readonly requestAction: (
     request: RelayActionRequest,
   ) => Promise<RelayActionAnswerBody>;
+  /** The watch leases of the viewer changed. Does not wait for the result (`LiveLanes`). */
+  readonly handleWatchLeaseChange: (viewerCitizenId: string) => void;
+  /** Null while the live lane of the owner is off, and before its first frame */
+  readonly getNewestLiveFrame: (
+    ownerCitizenId: string,
+  ) => RelayLiveFrame | null;
 }
 
 const respond = (
@@ -104,7 +112,9 @@ const readBearerToken = (request: IncomingMessage) => {
  *   413 with a body. `disconnect_user`: 204 after the operation.
  *   `request_action`: 200 with the result (`relayActionAnswerSchema`) after
  *   the result of the runtime or the end of the wait, 409 for a second
- *   request with the same id.
+ *   request with the same id. `watch_leases_changed`: 204 at once.
+ *   `read_newest_live_frame`: 200 with the frame of the owner of the token
+ *   (`relayLiveFrameAnswerSchema`).
  */
 export const createHttpRequestHandler = ({
   log,
@@ -114,6 +124,8 @@ export const createHttpRequestHandler = ({
   isHealthy,
   disconnectUser,
   requestAction,
+  handleWatchLeaseChange,
+  getNewestLiveFrame,
 }: HttpEndpointOptions) => {
   const handleInternalRequest = async (
     request: IncomingMessage,
@@ -192,6 +204,22 @@ export const createHttpRequestHandler = ({
         );
         break;
       }
+
+      case RelayInternalOperation.WatchLeasesChanged:
+        handleWatchLeaseChange(internalRequest.viewerCitizenId);
+        respond(response, HttpStatus.NoContent);
+        break;
+
+      case RelayInternalOperation.ReadNewestLiveFrame:
+        respond(
+          response,
+          HttpStatus.Ok,
+          { "cache-control": "no-store" },
+          createRelayLiveFrameAnswer(
+            getNewestLiveFrame(internalRequest.ownerCitizenId),
+          ),
+        );
+        break;
 
       default:
         throw new Error(

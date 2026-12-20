@@ -2,11 +2,7 @@ import { ROOT_CONTEXT, SpanKind } from "@opentelemetry/api";
 import { SamplingDecision } from "@opentelemetry/sdk-trace";
 import { createHash } from "node:crypto";
 import { expect, test } from "vitest";
-import {
-  createRelaySampler,
-  STATE_PUBLICATION_SPAN_NAME,
-  STATE_UPLOAD_SPAN_NAME,
-} from "./traceSampler.js";
+import { createRelaySampler, STATE_UPLOAD_SPAN_NAME } from "./traceSampler.js";
 
 /** Evenly distributed trace ids, the same in each run */
 const TRACE_IDS = Array.from({ length: 2_000 }, (_value, index) =>
@@ -28,15 +24,10 @@ const countSampledTraces = (spanName: string) => {
   ).length;
 };
 
-test("records 1 of 10 traces of the state uploads and the state publications, and all other traces", () => {
-  for (const spanName of [
-    STATE_UPLOAD_SPAN_NAME,
-    STATE_PUBLICATION_SPAN_NAME,
-  ]) {
-    const sampledCount = countSampledTraces(spanName);
-    expect(sampledCount).toBeGreaterThan(TRACE_IDS.length * 0.07);
-    expect(sampledCount).toBeLessThan(TRACE_IDS.length * 0.13);
-  }
+test("records 1 of 10 traces of the state uploads, and all other traces", () => {
+  const sampledCount = countSampledTraces(STATE_UPLOAD_SPAN_NAME);
+  expect(sampledCount).toBeGreaterThan(TRACE_IDS.length * 0.07);
+  expect(sampledCount).toBeLessThan(TRACE_IDS.length * 0.13);
 
   expect(countSampledTraces("handleRuntimeFeedEntries")).toBe(TRACE_IDS.length);
 });

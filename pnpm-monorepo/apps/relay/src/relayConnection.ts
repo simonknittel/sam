@@ -9,6 +9,7 @@ import {
   findOwnFeedEntryKeys,
   ForbiddenError,
   publishGrpcFrames,
+  publishLiveGrpcFrames,
   recordFeedEntryUploadCounts,
   RemoteControlProgramErrorMessage,
   renewRuntimeLease,
@@ -19,7 +20,10 @@ import {
   type Logger,
   type OwnFeedEntryKeys,
   type OwnRuntime,
+  type PublishGrpcFramesInput,
   type PublishGrpcFramesOutput,
+  type PublishLiveGrpcFramesOutput,
+  type RelayLiveFrame,
   type RuntimeConnection,
 } from "@sam-monorepo/application";
 import {
@@ -27,15 +31,21 @@ import {
   AcknowledgementResult,
   ACTION_RESULT_WAIT_MILLISECONDS,
   ACTIONS_PROTOCOL_VERSION,
+  BinaryUpMessageType,
   ConnectorId,
   createDownMessage,
   DownMessageType,
   getRefusalReasonOfProtocolVersion,
+  GRPC_CONNECTOR,
   GRPC_FRAME_BLOCK_PROTOCOL_VERSION,
   isActionRuleOn,
   isCapabilitySourceAnnounced,
+  isConnectorAnnounced,
   isUpMessageTypeOfProtocolVersion,
+  LIVE_LANE_PROTOCOL_VERSION,
+  parseBinaryUpMessage,
   parseUpMessage,
+  RateLimiter,
   RELAY_CLOSE_CODES,
   RELAY_LIMITS,
   RelayCloseReason,
@@ -44,15 +54,17 @@ import {
   type ActionCapabilityId,
   type ActionRequestContent,
   type AnnounceContent,
+  type BinaryUpMessageOfType,
   type DownMessage,
-  type UpMessage,
   type UpMessageOfType,
 } from "@sam-monorepo/domain";
 import { WebSocket, type RawData } from "ws";
 import type { ActionRequestBroker } from "./actionRequests.js";
 import type { FeedEntryDelivery, StateDelivery } from "./delivery/index.js";
+import type { LiveLanes } from "./liveLanes.js";
 import { MessageLane } from "./messageLane.js";
 import {
+  DroppedLiveMessageReason,
   FeedEntryResult,
   GrpcFrameResult,
   StateValueResult,
@@ -75,9 +87,21 @@ import {
 import { STATE_UPLOAD_SPAN_NAME } from "./traceSampler.js";
 import { UploadCounts } from "./uploadCounts.js";
 
-type GrpcFrameUploadMessage = UpMessageOfType<
-  UpMessageType.GrpcFrames | UpMessageType.GrpcFrameBlock
->;
+/** A message that gets an `ack`: a text message or a binary block */
+interface AcknowledgedMessage {
+  readonly id: string;
+  readonly type: UpMessageType;
+}
+
+/** A message of the history lane, with the frames of a block as bytes */
+type GrpcFrameUploadMessage = AcknowledgedMessage &
+  PublishGrpcFramesInput["message"];
+
+/** The live lane of a connection while it is on */
+interface LiveLane {
+  readonly intervalMilliseconds: number;
+  readonly rate: RateLimiter;
+}
 
 /** The times of the relay service. The tests make them shorter. */
 export interface RelayTiming {
@@ -125,6 +149,10 @@ export interface ConnectionHub {
    * refusals, and the sockets without an authenticated runtime
    */
   readonly throttledLog: Logger;
+  /** The log of the errors of the live lane, which can repeat with each message */
+  readonly liveLaneLog: Logger;
+  /** Turns the live lanes of the owners on and off */
+  readonly liveLanes: Pick<LiveLanes, "recalculate">;
   /** True after the request of the app to close the connections of the user */
   readonly isUserDisconnected: (userId: string) => boolean;
   /**
@@ -189,6 +217,13 @@ const RUNTIME_ID_SPAN_ATTRIBUTE = "remote_control_program.runtime_id";
  */
 const MAXIMUM_WAITING_MESSAGES_PER_LANE = 8;
 
+/**
+ * The live messages that wait for the message before them. Above it, the relay
+ * service is too slow for the rate, and the newest values are more important
+ * than each message: the history lane brings all frames again.
+ */
+const MAXIMUM_WAITING_LIVE_MESSAGES = 4;
+
 /** The value of the attribute `message_type` for a message that the relay service cannot read */
 const MESSAGE_TYPE_NOT_VALID = "not_valid";
 
@@ -233,10 +268,10 @@ const getRefusalReasonOfInvalidHello = (protocolVersion: number | null) =>
     : getRefusalReasonOfProtocolVersion(protocolVersion)) ??
   RelayCloseReason.TokenNotValid;
 
-const toText = (data: RawData) => {
-  if (Buffer.isBuffer(data)) return data.toString("utf8");
-  if (Array.isArray(data)) return Buffer.concat(data).toString("utf8");
-  return Buffer.from(data).toString("utf8");
+const toBuffer = (data: RawData) => {
+  if (Buffer.isBuffer(data)) return data;
+  if (Array.isArray(data)) return Buffer.concat(data);
+  return Buffer.from(data);
 };
 
 /**
@@ -244,18 +279,22 @@ const toText = (data: RawData) => {
  * of the domain package and `docs/architecture/remote-control-program/README.md#relay`).
  *
  * The sequence of the messages of one connection: the relay service reads
- * each message at its arrival, and then runs it in one of two lanes. Each
+ * each message at its arrival, and then runs it in one of three lanes. Each
  * lane runs its messages one after the other, in the sequence of their
- * arrival, and the two lanes run in parallel.
+ * arrival, and the lanes run in parallel.
  *
  * - The control lane: `heartbeat` and `token_renewal`. Thus a slow upload
  *   never delays the `ack` of a `heartbeat`, which the runtime needs within
  *   `RELAY_LIMITS.heartbeatIntervalMilliseconds`.
  * - The data lane: `announce`, `feed_entries`, `feed_entry_keys_request`
- *   and `grpc_frames`, and the hourly upload counts. Thus the relay service
+ *   and the history lane of the frames (`grpc_frames` or
+ *   `grpc_frame_block`), and the hourly upload counts. Thus the relay service
  *   checks each upload against the announcement that the runtime sent before
  *   the upload, stores the uploads in the sequence in which the runtime sent
  *   them, and reads the keys after the batches before the request.
+ * - The live lane: `grpc_live_frames`. Thus a slow transaction of the history
+ *   lane does not delay the values of the viewers. These messages get no
+ *   `ack`, and the relay service can drop them.
  *
  * An `action_result` needs no lane: the relay service finishes the waiting
  * action request at once (`ActionRequestBroker`).
@@ -270,6 +309,7 @@ export class RelayConnection {
   readonly #hub: ConnectionHub;
   readonly #controlLane: MessageLane;
   readonly #dataLane: MessageLane;
+  readonly #liveMessageLane: MessageLane;
   readonly #heartbeatRate = createRateLimiter(CONTROL_MESSAGE_RATES.heartbeat);
   readonly #tokenRenewalRate = createRateLimiter(
     CONTROL_MESSAGE_RATES.tokenRenewal,
@@ -293,6 +333,14 @@ export class RelayConnection {
   #protocolVersion: number | null = null;
   /** The last announcement that the relay service stored */
   #announcement: AnnounceContent | null = null;
+  /** Null while the live lane is off */
+  #liveLane: LiveLane | null = null;
+  #newestLiveFrame: RelayLiveFrame | null = null;
+  /** The attributes of the open connection in the metrics. Null before the `welcome`. */
+  #metricAttributes: {
+    readonly protocol_version: string;
+    readonly runtime_kind: RuntimeKind;
+  } | null = null;
   #uploadCounts: UploadCounts | null = null;
   #isUploadCountRecordWaiting = false;
   #lastHeartbeatAt = 0;
@@ -324,8 +372,13 @@ export class RelayConnection {
       logLaneError,
     );
 
+    this.#liveMessageLane = new MessageLane(
+      MAXIMUM_WAITING_LIVE_MESSAGES,
+      logLaneError,
+    );
+
     socket.on("message", (data, isBinary) => {
-      this.#handleData(isBinary ? null : toText(data));
+      this.#handleData(toBuffer(data), isBinary);
     });
     socket.on("error", (error) => this.#handleSocketError(error));
     socket.on("close", (code) => this.#handleSocketClose(code));
@@ -381,6 +434,64 @@ export class RelayConnection {
   }
 
   /**
+   * True when the runtime can get `live_lane`: an open connection of protocol
+   * 8 or higher, whose last announcement has the gRPC connector with its
+   * switch on. Without the realtime server, no viewer can get the values.
+   */
+  get canUseLiveLane() {
+    return (
+      this.isOpen &&
+      this.#hub.context.realtime !== null &&
+      this.#protocolVersion !== null &&
+      this.#protocolVersion >= LIVE_LANE_PROTOCOL_VERSION &&
+      this.#runtime?.runtimeKind === RuntimeKind.desktop_companion &&
+      this.#announcement !== null &&
+      isConnectorAnnounced(
+        this.#announcement,
+        ConnectorId.Grpc,
+        GRPC_CONNECTOR.version,
+      ) &&
+      this.#announcement.local_access_layer.connector_rules.some(
+        (rule) => rule.connector_id === ConnectorId.Grpc && rule.is_on,
+      )
+    );
+  }
+
+  /**
+   * Only with `canUseLiveLane`. Sends `live_lane` only when the interval
+   * changes. Null turns the live lane off.
+   */
+  setLiveLaneInterval(intervalMilliseconds: number | null) {
+    if (intervalMilliseconds === (this.#liveLane?.intervalMilliseconds ?? null))
+      return;
+
+    if (intervalMilliseconds === null) this.#endLiveLane();
+    else
+      this.#liveLane = {
+        intervalMilliseconds,
+        rate: new RateLimiter(
+          intervalMilliseconds,
+          RELAY_LIMITS.uploadBurstBatches,
+        ),
+      };
+    this.#send(
+      createDownMessage(DownMessageType.LiveLane, {
+        interval_milliseconds: intervalMilliseconds,
+      }),
+    );
+  }
+
+  #endLiveLane() {
+    this.#liveLane = null;
+    this.#newestLiveFrame = null;
+  }
+
+  /** Only the owner can read it. Null while the live lane is off, and before its first frame. */
+  get newestLiveFrame() {
+    return this.#newestLiveFrame;
+  }
+
+  /**
    * Sends `close` (or `refusal` in the handshake) with the reason, and closes
    * the socket with the code of the reason
    */
@@ -417,10 +528,10 @@ export class RelayConnection {
       this.#scheduleUploadCountRecord();
   }
 
-  #handleData(text: string | null) {
+  #handleData(data: Buffer, isBinary: boolean) {
     switch (this.#phase) {
       case ConnectionPhase.AwaitingHello:
-        this.#handleFirstMessage(text);
+        this.#handleFirstMessage(isBinary ? null : data.toString("utf8"));
         break;
 
       // The runtime sends its next message after the `welcome`
@@ -432,7 +543,8 @@ export class RelayConnection {
         break;
 
       case ConnectionPhase.Open:
-        this.#handleMessage(text);
+        if (isBinary) this.#handleBinaryMessage(data);
+        else this.#handleMessage(data.toString("utf8"));
         break;
 
       case ConnectionPhase.Closed:
@@ -585,7 +697,11 @@ export class RelayConnection {
     this.#uploadCounts = new UploadCounts(presence.connectedAt);
     this.#hub.registerOpenConnection(this)?.close(RelayCloseReason.Replaced);
     this.#send(createDownMessage(DownMessageType.Welcome, {}));
-    metrics.openConnections.add(1);
+    this.#metricAttributes = {
+      protocol_version: String(hello.protocol_version),
+      runtime_kind: hello.content.runtime_kind,
+    };
+    metrics.openConnections.add(1, this.#metricAttributes);
     context.log.info("Opened a runtime connection", {
       ...this.#getLogIds(),
       runtimeKind: hello.content.runtime_kind,
@@ -616,18 +732,62 @@ export class RelayConnection {
     this.#closeWithInternalError();
   }
 
-  #handleMessage(text: string | null) {
-    const { metrics } = this.#hub;
-    const result = text === null ? null : parseUpMessage(text);
-    if (!result?.success) {
-      metrics.messages.add(1, { message_type: MESSAGE_TYPE_NOT_VALID });
-      if (result?.messageId)
-        this.#refuse(
-          result.messageId,
-          MESSAGE_TYPE_NOT_VALID,
-          AcknowledgementErrorCode.MessageNotValid,
+  /** The message has an id only when its envelope is valid */
+  #refuseNotValidMessage(messageId: string | null) {
+    this.#hub.metrics.messages.add(1, { message_type: MESSAGE_TYPE_NOT_VALID });
+    if (messageId)
+      this.#refuse(
+        messageId,
+        MESSAGE_TYPE_NOT_VALID,
+        AcknowledgementErrorCode.MessageNotValid,
+      );
+    this.#recordError();
+  }
+
+  #handleBinaryMessage(data: Buffer) {
+    if (
+      this.#protocolVersion === null ||
+      this.#protocolVersion < LIVE_LANE_PROTOCOL_VERSION
+    ) {
+      this.#refuseNotValidMessage(null);
+      return;
+    }
+
+    const result = parseBinaryUpMessage(data);
+    if (!result.success) {
+      this.#refuseNotValidMessage(result.messageId);
+      return;
+    }
+
+    const { message } = result;
+    this.#hub.metrics.messages.add(1, { message_type: message.type });
+    switch (message.type) {
+      case BinaryUpMessageType.GrpcFrameBlock:
+        this.#uploadGrpcFrames({
+          id: message.id,
+          type: UpMessageType.GrpcFrameBlock,
+          content: message.content,
+          frames: message.frames,
+        });
+        break;
+
+      case BinaryUpMessageType.GrpcLiveFrames:
+        this.#hub.metrics.liveMessageSize.record(data.length);
+        this.#handleLiveFrames(message);
+        break;
+
+      default:
+        throw new Error(
+          `Unknown message type: ${JSON.stringify(message satisfies never)}`,
         );
-      this.#recordError();
+    }
+  }
+
+  #handleMessage(text: string) {
+    const { metrics } = this.#hub;
+    const result = parseUpMessage(text);
+    if (!result.success) {
+      this.#refuseNotValidMessage(result.messageId);
       return;
     }
 
@@ -711,22 +871,20 @@ export class RelayConnection {
         break;
 
       case UpMessageType.GrpcFrames:
-      case UpMessageType.GrpcFrameBlock:
-        if (this.#isGrpcFrameUploadPermitted(message, now))
-          this.#enqueue(this.#dataLane, message, () =>
-            withSpan(
-              this.#hub.context,
-              STATE_UPLOAD_SPAN_NAME,
-              async (span) => {
-                span.setAttribute(
-                  RUNTIME_ID_SPAN_ATTRIBUTE,
-                  this.#requireRuntime().runtimeId,
-                );
-                await this.#publishGrpcFrames(message);
-              },
-            ),
-          );
+        this.#uploadGrpcFrames(message);
         break;
+
+      // Only protocol 7: a later protocol sends the block in a binary message
+      case UpMessageType.GrpcFrameBlock: {
+        const { frames, ...content } = message.content;
+        this.#uploadGrpcFrames({
+          id: message.id,
+          type: message.type,
+          content,
+          frames: Buffer.from(frames, "base64"),
+        });
+        break;
+      }
 
       // Needs no lane: the relay service finishes the waiting request at once
       case UpMessageType.ActionResult: {
@@ -751,7 +909,11 @@ export class RelayConnection {
    * A full control lane is a defect of the runtime. A full data lane comes
    * from a slow database: the runtime sends the batch again after a pause.
    */
-  #enqueue(lane: MessageLane, message: UpMessage, task: () => Promise<void>) {
+  #enqueue(
+    lane: MessageLane,
+    message: AcknowledgedMessage,
+    task: () => Promise<void>,
+  ) {
     if (lane.enqueue(task)) return;
 
     this.#refuseMessage(message, AcknowledgementErrorCode.InternalError);
@@ -763,7 +925,7 @@ export class RelayConnection {
    * counts as an error: a correct runtime stays below each rate (for the
    * uploads, one batch below the burst of the relay service).
    */
-  #isWithinRate(isAllowed: boolean, message: UpMessage) {
+  #isWithinRate(isAllowed: boolean, message: AcknowledgedMessage) {
     if (isAllowed) return true;
 
     this.#refuseMessage(message, AcknowledgementErrorCode.RateLimitExceeded);
@@ -802,6 +964,95 @@ export class RelayConnection {
     });
     this.#refuseMessage(message, AcknowledgementErrorCode.RateLimitExceeded);
     return false;
+  }
+
+  /** The history lane: the relay service stores the frames */
+  #uploadGrpcFrames(message: GrpcFrameUploadMessage) {
+    if (!this.#isGrpcFrameUploadPermitted(message, Date.now())) return;
+
+    this.#enqueue(this.#dataLane, message, () =>
+      withSpan(this.#hub.context, STATE_UPLOAD_SPAN_NAME, async (span) => {
+        span.setAttribute(
+          RUNTIME_ID_SPAN_ATTRIBUTE,
+          this.#requireRuntime().runtimeId,
+        );
+        await this.#publishGrpcFrames(message);
+      }),
+    );
+  }
+
+  #dropLiveMessage(reason: DroppedLiveMessageReason) {
+    this.#hub.metrics.droppedLiveMessages.add(1, { reason });
+  }
+
+  /**
+   * A message above the rate or after the end of the live lane is not an
+   * error: the runtime can have sent it before it got `live_lane`
+   */
+  #handleLiveFrames(
+    message: BinaryUpMessageOfType<BinaryUpMessageType.GrpcLiveFrames>,
+  ) {
+    if (this.#requireRuntime().runtimeKind !== RuntimeKind.desktop_companion) {
+      this.#dropLiveMessage(DroppedLiveMessageReason.Refused);
+      this.#recordError();
+      return;
+    }
+
+    if (this.#liveLane === null)
+      this.#dropLiveMessage(DroppedLiveMessageReason.TurnedOff);
+    else if (!this.#liveLane.rate.tryTake(Date.now()))
+      this.#dropLiveMessage(DroppedLiveMessageReason.RateLimit);
+    else if (
+      !this.#liveMessageLane.enqueue(() => this.#publishLiveFrames(message))
+    )
+      this.#dropLiveMessage(DroppedLiveMessageReason.Overload);
+  }
+
+  /** Records no trace span: an owner with a viewer sends some messages each second */
+  async #publishLiveFrames(
+    message: BinaryUpMessageOfType<BinaryUpMessageType.GrpcLiveFrames>,
+  ) {
+    const { context, liveLaneLog, stateDelivery } = this.#hub;
+    const runtime = this.#requireRuntime();
+
+    let output: PublishLiveGrpcFramesOutput;
+    try {
+      output = await publishLiveGrpcFrames(context, runtime.actor, {
+        runtime_id: runtime.runtimeId,
+        announcement: this.#announcement,
+        message,
+      });
+    } catch (error) {
+      const reason = getCloseReasonOfError(error);
+      if (reason !== null) {
+        this.close(reason);
+        return;
+      }
+
+      this.#dropLiveMessage(DroppedLiveMessageReason.Failed);
+      // No ids of citizens and no values
+      liveLaneLog.error("A live message of a runtime failed", { error });
+      return;
+    }
+
+    if (output.result === AcknowledgementResult.Refused) {
+      this.#dropLiveMessage(DroppedLiveMessageReason.Refused);
+      if (output.errorCode === AcknowledgementErrorCode.MessageNotValid)
+        this.#recordError();
+      return;
+    }
+    // The live lane can end while the use case runs
+    if (this.#liveLane === null) {
+      this.#dropLiveMessage(DroppedLiveMessageReason.TurnedOff);
+      return;
+    }
+
+    this.#newestLiveFrame = output.newestFrame;
+    stateDelivery.deliver({
+      ownerCitizenId: runtime.citizenId,
+      states: output.states,
+      newestFrameAt: output.newestFrame.observedAt,
+    });
   }
 
   /**
@@ -908,6 +1159,9 @@ export class RelayConnection {
 
     this.#announcement = announcement;
     this.#acknowledge(message);
+    // The runtime ends its live lane itself. With the switch on again, it needs the interval again.
+    if (!this.canUseLiveLane) this.#endLiveLane();
+    void this.#hub.liveLanes.recalculate(runtime.citizenId);
   }
 
   /**
@@ -1006,7 +1260,7 @@ export class RelayConnection {
 
   /** The use case checks the announcement, the catalog and the schema */
   async #publishGrpcFrames(message: GrpcFrameUploadMessage) {
-    const { context, metrics, stateDelivery } = this.#hub;
+    const { context, metrics, stateDelivery, liveLanes } = this.#hub;
     const runtime = this.#requireRuntime();
 
     const startedAt = performance.now();
@@ -1079,7 +1333,9 @@ export class RelayConnection {
       stateDelivery.deliver({
         ownerCitizenId: runtime.citizenId,
         states: output.states,
+        newestFrameAt: null,
       });
+    void liveLanes.recalculate(runtime.citizenId);
   }
 
   /**
@@ -1118,7 +1374,7 @@ export class RelayConnection {
    * `access_denied` after a lost permission. A different error is temporary:
    * the runtime sends the message again.
    */
-  #handleUseCaseError(error: unknown, message: UpMessage) {
+  #handleUseCaseError(error: unknown, message: AcknowledgedMessage) {
     const reason = getCloseReasonOfError(error);
     if (reason !== null) {
       this.close(reason);
@@ -1180,7 +1436,7 @@ export class RelayConnection {
       this.close(RelayCloseReason.TooManyErrors);
   }
 
-  #acknowledge(message: UpMessage, newEntryCount?: number) {
+  #acknowledge(message: AcknowledgedMessage, newEntryCount?: number) {
     this.#send(
       createDownMessage(DownMessageType.Acknowledgement, {
         message_id: message.id,
@@ -1190,7 +1446,10 @@ export class RelayConnection {
     );
   }
 
-  #refuseMessage(message: UpMessage, errorCode: AcknowledgementErrorCode) {
+  #refuseMessage(
+    message: AcknowledgedMessage,
+    errorCode: AcknowledgementErrorCode,
+  ) {
     this.#refuse(message.id, message.type, errorCode);
   }
 
@@ -1285,12 +1544,12 @@ export class RelayConnection {
   }
 
   #end() {
-    const wasOpen = this.#phase === ConnectionPhase.Open;
     this.#phase = ConnectionPhase.Closed;
     clearTimeout(this.#handshakeTimer);
+    this.#endLiveLane();
     this.#hub.removeConnection(this);
 
-    this.#cleanUp(wasOpen)
+    this.#cleanUp()
       .catch((error: unknown) => {
         this.#hub.context.log.error(
           "The cleanup of a runtime connection failed",
@@ -1306,9 +1565,13 @@ export class RelayConnection {
   /**
    * Writes the upload counts and ends the lease, after the running messages
    */
-  async #cleanUp(wasOpen: boolean) {
+  async #cleanUp() {
     await this.#handshake;
-    await Promise.all([this.#controlLane.stop(), this.#dataLane.stop()]);
+    await Promise.all([
+      this.#controlLane.stop(),
+      this.#dataLane.stop(),
+      this.#liveMessageLane.stop(),
+    ]);
 
     const runtime = this.#runtime;
     // A desktop companion of a lower protocol loses its frames without a connection
@@ -1339,7 +1602,8 @@ export class RelayConnection {
       }
     }
 
-    if (wasOpen) this.#hub.metrics.openConnections.add(-1);
+    if (this.#metricAttributes !== null)
+      this.#hub.metrics.openConnections.add(-1, this.#metricAttributes);
   }
 
   /** A method, thus TypeScript does not keep the narrowed phase across an `await` */

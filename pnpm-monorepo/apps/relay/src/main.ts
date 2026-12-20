@@ -11,6 +11,7 @@ import {
   type ProgramSwitch,
 } from "./programSwitch.js";
 import { createRelayServer } from "./relayServer.js";
+import { StateViewers } from "./stateViewers.js";
 import type { Telemetry } from "./telemetry.js";
 import { MILLISECONDS_PER_SECOND } from "./time.js";
 
@@ -76,6 +77,7 @@ export const runRelayService = async ({
   const { context, keySet, isDatabaseAvailable, disconnectDatabase } =
     createRelayApplicationContext({ environment, log, programSwitch });
 
+  const stateViewers = new StateViewers({ context });
   const deliveryOptions = {
     context,
     maximumEventPayloadBytes:
@@ -83,11 +85,15 @@ export const runRelayService = async ({
       BYTES_PER_KILOBYTE,
   };
   const feedEntryDelivery = createFeedEntryDelivery(deliveryOptions);
-  const stateDelivery = createStateDelivery(deliveryOptions);
+  const stateDelivery = createStateDelivery({
+    ...deliveryOptions,
+    viewers: stateViewers,
+  });
   const server = createRelayServer({
     context,
     feedEntryDelivery,
     stateDelivery,
+    stateViewers,
     programSwitch,
     keySet,
     isDatabaseAvailable,

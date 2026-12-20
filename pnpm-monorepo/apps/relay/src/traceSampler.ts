@@ -10,20 +10,17 @@ import {
 /** The root span of one upload of frames of a runtime */
 export const STATE_UPLOAD_SPAN_NAME = "handleRuntimeGrpcFrames";
 
-/** The root span of one publication of the states to one viewer */
-export const STATE_PUBLICATION_SPAN_NAME = "flushStateDelivery";
-
 /**
- * The state uploads and the state publications are the most frequent traces:
- * each owner sends approximately one upload each second, and each watching
- * viewer gets one publication each 2 seconds. The logs and the metrics count
- * all of them and their errors, thus 1 of 10 traces is sufficient.
+ * The uploads of the history lane are the most frequent traces: each owner
+ * sends one at least each `GRPC_CONNECTOR.historyBlockMilliseconds`. The logs
+ * and the metrics count all of them and their errors, thus 1 of 10 traces is
+ * sufficient. The live lane and the delivery of the states record no spans:
+ * they run some times each second.
  */
 const FREQUENT_TRACE_RATIO = 0.1;
 
 const FREQUENT_ROOT_SPAN_NAMES: ReadonlySet<string> = new Set([
   STATE_UPLOAD_SPAN_NAME,
-  STATE_PUBLICATION_SPAN_NAME,
 ]);
 
 /**

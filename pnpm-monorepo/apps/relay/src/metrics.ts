@@ -46,6 +46,20 @@ export enum GrpcFrameResult {
   WithoutMapping = "without_mapping",
 }
 
+/** Why the relay service dropped a live message (the attribute `reason`) */
+export enum DroppedLiveMessageReason {
+  /** The relay service turned the live lane off while the message was on its way */
+  TurnedOff = "turned_off",
+  /** More messages than the interval of the live lane permits */
+  RateLimit = "rate_limit",
+  /** The messages before it wait for a slow relay service */
+  Overload = "overload",
+  /** The message is not valid, or the runtime did not announce the connector */
+  Refused = "refused",
+  /** An error of the relay service */
+  Failed = "failed",
+}
+
 /**
  * The value of the attribute `mapping_version` of the metrics of the frames.
  * Never the game version: the number of the game versions has no limit.
@@ -71,6 +85,11 @@ const UPLOAD_DURATION_BUCKET_BOUNDARIES_SECONDS = [
   0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10,
 ];
 
+/** A live message has usually 1 to 4 KB, and a maximum of `GRPC_CONNECTOR.maximumBlockBytes` */
+const LIVE_MESSAGE_SIZE_BUCKET_BOUNDARIES_BYTES = [
+  512, 1_024, 2_048, 4_096, 8_192, 16_384, 65_536, 307_200,
+];
+
 /**
  * The metrics of the connections of the relay service. The delivery has its
  * own metrics (`delivery/deliveryMetrics.ts`). Call it after the start of the
@@ -82,15 +101,41 @@ export const createRelayMetrics = () => {
 
   const openConnections = meter.createUpDownCounter("sam.relay.connections", {
     unit: "{connection}",
-    description: "The open runtime connections (after the welcome)",
+    description:
+      "The open runtime connections (after the welcome), with the attributes protocol_version and runtime_kind",
   });
   // OpenTelemetry exports only an instrument with a recorded value. With the
   // 0 at the start, the metrics of the relay service exist from the first
   // export, also before the first connection after a restart.
   openConnections.add(0);
+  const activeLiveLanes = meter.createUpDownCounter(
+    "sam.relay.live_lane.owners",
+    {
+      unit: "{owner}",
+      description: "The owners whose live lane is on, because somebody watches",
+    },
+  );
+  activeLiveLanes.add(0);
 
   return {
     openConnections,
+    activeLiveLanes,
+    liveMessageSize: meter.createHistogram("sam.relay.live_lane.message_size", {
+      unit: "By",
+      description:
+        "The size of each live message of a runtime, also of a dropped one",
+      advice: {
+        explicitBucketBoundaries: LIVE_MESSAGE_SIZE_BUCKET_BOUNDARIES_BYTES,
+      },
+    }),
+    droppedLiveMessages: meter.createCounter(
+      "sam.relay.live_lane.dropped_messages",
+      {
+        unit: "{message}",
+        description:
+          "The live messages that gave no states, with the attribute reason",
+      },
+    ),
     messages: meter.createCounter("sam.relay.messages", {
       unit: "{message}",
       description:
