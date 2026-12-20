@@ -37,6 +37,13 @@ const ZONE_OFFSETS: Readonly<Record<TreeDropZone, number>> = {
   [TreeDropZone.After]: 1 - EDGE_OFFSET,
 };
 
+/**
+ * The tree locks its handles until the page shows the result of the previous
+ * move, and ignores a pickup during this time. The database has the new order
+ * earlier, thus a check of the database is not sufficient.
+ */
+const expectUnlocked = (handle: Locator) => expect(handle).toBeEnabled();
+
 /** Small steps, like the hand of a person, go over the rows on the way */
 const PIXELS_PER_STEP = 5;
 
@@ -50,6 +57,7 @@ export const dragInTreeByMouse = async (
   zone: TreeDropZone,
 ) => {
   const page = handle.page();
+  await expectUnlocked(handle);
   const handleBox = await boundingBoxOf(handle);
   const targetBox = await boundingBoxOf(targetRow);
   const startX = handleBox.x + handleBox.width / 2;
@@ -83,6 +91,7 @@ export const moveInTreeByKeyboard = async (
   keys: readonly TreeMoveKey[],
 ) => {
   const page = handle.page();
+  await expectUnlocked(handle);
   await handle.focus();
 
   await page.keyboard.press("Space");
