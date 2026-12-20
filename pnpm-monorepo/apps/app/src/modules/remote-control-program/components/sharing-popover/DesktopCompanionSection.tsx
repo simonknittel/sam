@@ -4,7 +4,7 @@ import { Button2, Button2Variant } from "@/modules/common/components/Button2";
 import type { DesktopCompanionSignIn } from "@sam-monorepo/application";
 import { DESKTOP_COMPANION_OPEN_URL } from "@sam-monorepo/domain";
 import type { ReactNode } from "react";
-import { FaDownload, FaUpRightFromSquare } from "react-icons/fa6";
+import { FaDownload, FaGithub, FaUpRightFromSquare } from "react-icons/fa6";
 import { BetaBadge } from "./BetaBadge";
 import { DesktopCompanionSignInListItem } from "./DesktopCompanionSignInListItem";
 import {
@@ -23,6 +23,8 @@ import {
  */
 const DOWNLOAD_URL =
   "https://github.com/simonknittel/sam-desktop-companion/releases/latest/download/sam-desktop-companion.exe";
+
+const REPOSITORY_URL = "https://github.com/simonknittel/sam-desktop-companion";
 
 interface Props {
   /** The state of the read of the data of the server */
@@ -101,6 +103,17 @@ const Download = () => (
       <Button2 as="a" href={DOWNLOAD_URL}>
         <FaDownload aria-hidden />
         Für Windows herunterladen
+      </Button2>
+
+      <Button2
+        as="a"
+        href={REPOSITORY_URL}
+        target="_blank"
+        rel="noreferrer"
+        variant={Button2Variant.Secondary}
+      >
+        <FaGithub aria-hidden />
+        GitHub
       </Button2>
 
       <BetaBadge />
