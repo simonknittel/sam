@@ -98,6 +98,14 @@ With the automatic switching, the dashboard opens the page for the situation of 
 
 The Game MFD has no permission for its use: each citizen who can use the Remote Control Program can use it. The dashboards use the [item access](./item-access.md): the owner changes and shares a dashboard, the others use and duplicate it. The holders of `gameMfd;manage` manage all dashboards.
 
+## Known limits
+
+- A save or a change of the access can still succeed when it runs at the same time as a transfer of the owner.
+- A key with a label of the owner shows the name of its action only on hover, thus not on a touch screen. A key with a long press always shows the label of the action.
+- The button that ends the fullscreen covers the top right corner for 3 seconds. On a phone, this can be the key AUTO of the page switcher.
+- In the editor, a swipe that starts on a widget does not scroll the page, because it moves the widget.
+- The MCP catalog gives an action only with the name of the game, and a template without its widgets.
+
 ## How to extend it
 
 The catalogs are records over an enum or over the names of the actions. Thus the type check reports each catalog without an entry. It cannot report the steps with the mark (no type check).

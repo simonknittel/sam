@@ -167,6 +167,14 @@ The tests of `packages/mcp` do not check these rules:
   server adds them to the error of the tool. The web app shows only the
   message.
 
+## Changes of the tools
+
+A client can keep the list of the tools from its connection. After a release that
+changes the output schema of a tool, such a client refuses the results of the
+tool ("Structured content does not match the tool's output schema") until it
+connects again. The server works correctly then: connect the client again before
+you examine the release.
+
 ## Skills
 
 The server serves [Agent Skills](https://agentskills.io) with the
