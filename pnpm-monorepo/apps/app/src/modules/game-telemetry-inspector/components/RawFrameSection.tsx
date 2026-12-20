@@ -7,7 +7,6 @@ import { Tile } from "@/modules/common/components/Tile";
 import { api, type RouterOutputs } from "@/trpc/react";
 import {
   getRawFieldDescription,
-  GRPC_CONNECTOR,
   RawFrameFieldKind,
 } from "@sam-monorepo/domain";
 import { formatTimeWithSeconds } from "../utils/formatTimeWithSeconds";
@@ -43,12 +42,10 @@ const formatFieldValue = (field: RawFrameField) => {
 };
 
 /**
- * The relay stores one block of frames in the time of a history block, and the
- * live lane stores none. Half of this time shows a new frame a maximum of 5
- * seconds late.
+ * The states of the same page keep the live lane on. Thus the relay service
+ * has a new frame each second, and the query does not read the database.
  */
-const REFRESH_INTERVAL_MILLISECONDS =
-  GRPC_CONNECTOR.historyBlockMilliseconds / 2;
+const REFRESH_INTERVAL_MILLISECONDS = 2_000;
 
 const useRawFrameQuery = () =>
   api.remoteControlProgram.readOwnLatestRawFrame.useQuery(undefined, {
