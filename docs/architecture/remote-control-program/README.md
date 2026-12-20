@@ -12,6 +12,7 @@ Documents in this folder:
 | Document | Content |
 | - | - |
 | This document | The architecture: the terms, the principles, the parts and the decisions. |
+| [Data flow](./data-flow.md) | An overview with diagrams: what happens where, from the game client to the screen of a viewer. |
 | [The gRPC interface of the game client](./grpc-interface.md) | All that we know about the gRPC server of the game client: the setup, the transport, the calls, the messages, the actions and the test results. |
 
 ## Goals
@@ -311,7 +312,7 @@ The relay keeps all uploaded data permanently: the history of each state, the ra
 
 ## Channels
 
-A channel is the transport of a capability. All capabilities are realtime. The timing "periodic" is planned: then the catalog gives the timing of each capability. The runtime and the relay select the transport.
+A channel is the transport of a capability. All capabilities are realtime. The timing "periodic" is planned: then the catalog gives the timing of each capability. The runtime and the relay select the transport. For an overview with diagrams, see [Data flow](./data-flow.md).
 
 | Direction | Realtime | Periodic (planned) |
 | - | - | - |
@@ -862,3 +863,10 @@ The numbers of the decisions do not change. A removed decision leaves a gap.
 - **71. The list of the game actions is data of SAM, not a part of the capability.** `GAME_ACTIONS` has the 193 actions of the official SDK, with the push-to-talk actions `foip_pushtotalk` and `foip_pushtotalk_proximity`. A new action needs no new version of `game_actions`, because the parameters and the results stay the same. The desktop companion has no list: it passes each name to the game, and the game refuses an unknown name (`unknown_action`). Thus a new action needs only a release of SAM, not of the desktop companion. The release 0.3.0 still has its own list and refuses a different name with `not_in_catalog`. The names stay under the control of SAM (its list and the grants, decision 67), of the switch of the actions in the desktop companion, and of the game. Later, the desktop companion can ask the game for its list (`ListTriggerableActions`) and report it to SAM.
 - **72. SAM does not use the clock of the game.** A frame has the clock of the game, synchronized with the server (`header.game_time_unix_ms`). In our recordings, its difference from the clock of the machine changes between sessions and during a session, and the field is absent or wrong in the main menu and while the game loads (see [The time of a frame](./grpc-interface.md#the-time-of-a-frame)). Thus the time of the observation stays the time when the gRPC connector received the frame (see [Time](#time)).
 - **73. The upload of the frames follows the changes, not a fixed interval** (decision of the owner on 2026-12-19). The gRPC connector uploads each frame that differs from the frame before it, and the relay stores each change. A fixed interval misses values that the game sends only in one frame. The connector keeps the last 10 minutes without a connection, thus a short interruption loses nothing. The buffer is only in the memory of the desktop companion, because the frames contain all data of the game. Result: after a long interruption, the live values pause until the connector uploaded its buffer, a maximum of approximately 40 seconds.
+- **74. A live lane next to the history lane** (decision of the owner on 2026-12-20, planned). The live data needs a short delay, and the history needs each frame. One lane for both makes one of them worse: a shorter interval of the blocks multiplies the transactions of the database for each owner, also without a viewer. Thus the live lane is fast, has no storage and runs only while a viewer watches, and the history lane sends one block every 10 seconds (see [Data flow](./data-flow.md)).
+  - The live lane sends 4 updates each second for the Game MFD and its widgets for a group, and 1 for the lineup status, the friend list and the Game Telemetry Inspector. Each update has all changed frames since the last one, because the game sends some values in one frame only. The viewer gets the changed fields, and the full state every 10 seconds.
+  - The frames of both lanes go up as binary messages, each block compressed alone. Thus a lost block does not break the next one.
+  - An animation in a control UI must not delay a value: a maximum of 100 ms.
+  - The live lane uses the existing live grants. A viewer sees the same data, only more often, and a second setting is difficult to explain to the owners.
+  - No direct connection between the desktop companion and a browser: the Game MFD runs on all types of devices, and the delay through the relay service is sufficient.
+  - Result: the current state in the database is up to 10 seconds old, and a crash of the desktop companion can lose the last 10 seconds of the history.
