@@ -40,8 +40,8 @@ export enum ActionResultReason {
    */
   TooManyRequests = "too_many_requests",
   /**
-   * `unavailable`: no runtime of the owner is online with protocol 6 or
-   * higher and the action rule of the capability on
+   * `unavailable`: no runtime of the owner is online with the action rule of
+   * the capability on
    */
   NoRuntime = "no_runtime",
   /** `unavailable`: the app has no relay service, or cannot reach it */
@@ -52,7 +52,7 @@ export enum ActionResultReason {
   // The runtime
   /** `refused`: the local access layer: the switch of the actions is off */
   ActionsOff = "actions_off",
-  /** `refused`: the action is not in the catalog of the runtime */
+  /** @deprecated No supported runtime sends it. Stored rows of the action log can have it. */
   NotInCatalog = "not_in_catalog",
   /** `failed`: the runtime has no connection to the Game Telemetry */
   GameNotConnected = "game_not_connected",

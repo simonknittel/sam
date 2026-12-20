@@ -1,6 +1,11 @@
 import { expect, test } from "vitest";
 import { LogAnalyzerEntryType } from "../logAnalyzer/logAnalyzerEntries.js";
 import {
+  BinaryUpMessageType,
+  createBinaryUpMessage,
+  parseBinaryUpMessage,
+} from "./binaryUpMessages.js";
+import {
   CapabilityId,
   CONNECTOR_CATALOG,
   ConnectorId,
@@ -19,6 +24,7 @@ import {
   DownMessageType,
   parseDownMessage,
   parseUpMessage,
+  RELAY_PROTOCOL_VERSION,
   RelayMessageParseProblem,
   UpMessageType,
 } from "./protocol.js";
@@ -85,66 +91,38 @@ test("a full batch of the longest log lines and header values fits into one mess
   );
 });
 
-const createGrpcFramesBatch = (frameCount: number, frameBytes: number) =>
-  createUpMessage(UpMessageType.GrpcFrames, {
-    connector_id: ConnectorId.Grpc,
-    connector_version: GRPC_CONNECTOR.version,
-    game_environment: GAME_ENVIRONMENT,
-    game_build: GAME_BUILD,
-    game_version: GAME_VERSION,
-    frames: Array.from({ length: frameCount }, () => ({
-      observed_at: "2026-11-29T09:52:10.250Z",
-      bytes: Buffer.alloc(frameBytes, 0xff).toString("base64"),
-    })),
-  });
-
-test("a full batch of the longest frames fits into one message", () => {
-  const text = JSON.stringify(
-    createGrpcFramesBatch(
-      GRPC_CONNECTOR.maximumFramesPerBatch,
-      GRPC_CONNECTOR.maximumFrameBytes,
-    ),
-  );
-
-  expect(parseUpMessage(text).success).toBe(true);
-  expect(new TextEncoder().encode(text).byteLength).toBeLessThanOrEqual(
-    RELAY_LIMITS.maximumMessageBytes,
-  );
-  expect(
-    parseUpMessage(
-      JSON.stringify(
-        createGrpcFramesBatch(1, GRPC_CONNECTOR.maximumFrameBytes + 1),
-      ),
-    ).success,
-  ).toBe(false);
-});
-
 test("the largest block of frames fits into one message", () => {
   const createBlock = (blockBytes: number) =>
-    JSON.stringify(
-      createUpMessage(UpMessageType.GrpcFrameBlock, {
-        connector_id: ConnectorId.Grpc,
-        connector_version: GRPC_CONNECTOR.version,
-        game_environment: GAME_ENVIRONMENT,
-        game_build: GAME_BUILD,
-        game_version: GAME_VERSION,
-        stream_id: crypto.randomUUID(),
-        first_sequence: Number.MAX_SAFE_INTEGER,
-        frame_count: GRPC_CONNECTOR.maximumFramesPerBlock,
-        started_at: "2026-12-19T10:15:30.250Z",
-        observed_until: "2026-12-19T10:15:45.250Z",
-        sent_at: "2026-12-19T10:15:45.300Z",
-        frames: Buffer.alloc(blockBytes, 0xff).toString("base64"),
-      }),
+    createBinaryUpMessage(
+      {
+        type: BinaryUpMessageType.GrpcFrameBlock,
+        id: crypto.randomUUID(),
+        protocol_version: RELAY_PROTOCOL_VERSION,
+        content: {
+          connector_id: ConnectorId.Grpc,
+          connector_version: GRPC_CONNECTOR.version,
+          game_environment: GAME_ENVIRONMENT,
+          game_build: GAME_BUILD,
+          game_version: GAME_VERSION,
+          stream_id: crypto.randomUUID(),
+          first_sequence: Number.MAX_SAFE_INTEGER,
+          frame_count: GRPC_CONNECTOR.maximumFramesPerBlock,
+          started_at: "2026-12-19T10:15:30.250Z",
+          observed_until: "2026-12-19T10:15:45.250Z",
+          sent_at: "2026-12-19T10:15:45.300Z",
+        },
+      },
+      new Uint8Array(blockBytes),
     );
-  const text = createBlock(GRPC_CONNECTOR.maximumBlockBytes);
+  const message = createBlock(GRPC_CONNECTOR.maximumBlockBytes);
 
-  expect(parseUpMessage(text).success).toBe(true);
-  expect(new TextEncoder().encode(text).byteLength).toBeLessThanOrEqual(
+  expect(parseBinaryUpMessage(message).success).toBe(true);
+  expect(message.byteLength).toBeLessThanOrEqual(
     RELAY_LIMITS.maximumMessageBytes,
   );
   expect(
-    parseUpMessage(createBlock(GRPC_CONNECTOR.maximumBlockBytes + 1)).success,
+    parseBinaryUpMessage(createBlock(GRPC_CONNECTOR.maximumBlockBytes + 1))
+      .success,
   ).toBe(false);
 });
 

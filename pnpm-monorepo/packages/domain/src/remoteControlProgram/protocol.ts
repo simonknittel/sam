@@ -26,9 +26,8 @@ import {
  * The protocol between a runtime and the relay service over one WebSocket
  * connection (see `docs/architecture/remote-control-program/README.md#protocol`). Each
  * message is one JSON object in a text frame, except the messages with the
- * frames of the game from protocol 8 (see `binaryUpMessages.ts`). The desktop
- * companion (Rust) gets its types from the JSON Schema of these schemas
- * (decision 5).
+ * frames of the game (see `binaryUpMessages.ts`). The desktop companion
+ * (Rust) gets its types from the JSON Schema of these schemas (decision 5).
  *
  * The order of the messages:
  *
@@ -41,12 +40,12 @@ import {
  *    relay answers an accepted `feed_entry_keys_request` with
  *    `feed_entry_keys`, and a refused one with an `ack`.
  * 4. The relay sends `close` before it closes the connection.
- * 5. Protocol 6: the relay sends `action_request` to a runtime whose
- *    announcement has the action rule of the capability on. The runtime
- *    answers with `action_result`, and the relay answers it with an `ack`.
- * 6. Protocol 8: the relay sends `live_lane` to turn the live lane of the
- *    gRPC connector on or off. The runtime does not answer it. The relay
- *    does not answer the messages of the live lane.
+ * 5. The relay sends `action_request` to a runtime whose announcement has
+ *    the action rule of the capability on. The runtime answers with
+ *    `action_result`, and the relay answers it with an `ack`.
+ * 6. The relay sends `live_lane` to turn the live lane of the gRPC connector
+ *    on or off. The runtime does not answer it. The relay does not answer
+ *    the messages of the live lane.
  *
  * Compatibility: the relay accepts a `hello` of the protocol versions from
  * `MINIMUM_RELAY_PROTOCOL_VERSION` to `RELAY_PROTOCOL_VERSION`. The schemas
@@ -55,31 +54,11 @@ import {
  * required field, a new enum value in a message to the runtime) needs a new
  * protocol version. A relay that accepts an older version next to a newer one
  * must not read or send the message types of the newer version on a
- * connection of the older version (see `isUpMessageTypeOfProtocolVersion`).
+ * connection of the older version.
  */
 
-/**
- * The version of this code. The browser runtime always sends it. Version 5
- * announces the switch of a connector in `connector_rules`, and accepts only
- * the capabilities of the catalog in `announce`. Version 6 adds the actions:
- * `action_rules` in `announce`, `action_request` and `action_result`. In
- * version 7, `grpc_frame_block` replaces `grpc_frames`. Version 8 adds the
- * live lane, and sends the frames of the game in binary messages (see
- * `binaryUpMessages.ts`).
- */
+/** The version of this code. The browser runtime always sends it. */
 export const RELAY_PROTOCOL_VERSION = 8;
-
-/** The first protocol version with the actions */
-export const ACTIONS_PROTOCOL_VERSION = 6;
-
-/** The first protocol version with `grpc_frame_block`, and without `grpc_frames` */
-export const GRPC_FRAME_BLOCK_PROTOCOL_VERSION = 7;
-
-/**
- * The first protocol version with `live_lane` and with the binary messages,
- * and without the text message `grpc_frame_block`
- */
-export const LIVE_LANE_PROTOCOL_VERSION = 8;
 
 /**
  * The version of the oldest supported release of the desktop companion. A
@@ -88,7 +67,7 @@ export const LIVE_LANE_PROTOCOL_VERSION = 8;
  * `hello` of an older version with `update_necessary`, and the program
  * offers its update.
  */
-export const MINIMUM_RELAY_PROTOCOL_VERSION = 5;
+export const MINIMUM_RELAY_PROTOCOL_VERSION = 8;
 
 /** The messages from the runtime to the relay */
 export enum UpMessageType {
@@ -98,51 +77,9 @@ export enum UpMessageType {
   TokenRenewal = "token_renewal",
   FeedEntries = "feed_entries",
   FeedEntryKeysRequest = "feed_entry_keys_request",
-  /** Up to protocol 6 */
-  GrpcFrames = "grpc_frames",
-  /** Only protocol 7. Protocol 8 has the binary message of the same name. */
-  GrpcFrameBlock = "grpc_frame_block",
   /** The answer of the runtime to an `action_request` */
   ActionResult = "action_result",
 }
-
-interface ProtocolVersionRange {
-  readonly first: number;
-  /** Null: up to the current version */
-  readonly last: number | null;
-}
-
-/** The protocol versions that have each type of the messages to the relay */
-const UP_MESSAGE_TYPE_PROTOCOL_VERSIONS = {
-  [UpMessageType.Hello]: { first: 1, last: null },
-  [UpMessageType.Announce]: { first: 1, last: null },
-  [UpMessageType.Heartbeat]: { first: 1, last: null },
-  [UpMessageType.TokenRenewal]: { first: 1, last: null },
-  [UpMessageType.FeedEntries]: { first: 1, last: null },
-  [UpMessageType.FeedEntryKeysRequest]: { first: 2, last: null },
-  [UpMessageType.GrpcFrames]: {
-    first: 4,
-    last: GRPC_FRAME_BLOCK_PROTOCOL_VERSION - 1,
-  },
-  [UpMessageType.GrpcFrameBlock]: {
-    first: GRPC_FRAME_BLOCK_PROTOCOL_VERSION,
-    last: LIVE_LANE_PROTOCOL_VERSION - 1,
-  },
-  [UpMessageType.ActionResult]: { first: ACTIONS_PROTOCOL_VERSION, last: null },
-} as const satisfies Record<UpMessageType, ProtocolVersionRange>;
-
-/**
- * The relay refuses a message of a type that the protocol version of the
- * connection does not have, with `message_not_valid`
- */
-export const isUpMessageTypeOfProtocolVersion = (
-  type: UpMessageType,
-  protocolVersion: number,
-) => {
-  const { first, last }: ProtocolVersionRange =
-    UP_MESSAGE_TYPE_PROTOCOL_VERSIONS[type];
-  return protocolVersion >= first && (last === null || protocolVersion <= last);
-};
 
 /** The messages from the relay to the runtime */
 export enum DownMessageType {
@@ -151,15 +88,9 @@ export enum DownMessageType {
   Acknowledgement = "ack",
   Close = "close",
   FeedEntryKeys = "feed_entry_keys",
-  /**
-   * A request of a consumer to apply an action. Only on a connection of the
-   * protocol version `ACTIONS_PROTOCOL_VERSION` or higher.
-   */
+  /** A request of a consumer to apply an action */
   ActionRequest = "action_request",
-  /**
-   * Turns the live lane of the gRPC connector on or off. Only on a connection
-   * of the protocol version `LIVE_LANE_PROTOCOL_VERSION` or higher.
-   */
+  /** Turns the live lane of the gRPC connector on or off */
   LiveLane = "live_lane",
 }
 
@@ -277,8 +208,8 @@ export enum AcknowledgementResult {
  */
 export enum AcknowledgementErrorCode {
   /**
-   * The content does not match the schema of its type, or the type is newer
-   * than the protocol version of the connection. Do not send again.
+   * The content does not match the schema of its type, or the protocol does
+   * not have the type. Do not send again.
    */
   MessageNotValid = "message_not_valid",
   /**
@@ -288,7 +219,7 @@ export enum AcknowledgementErrorCode {
   CapabilityNotAnnounced = "capability_not_announced",
   /**
    * The runtime sent above the rate of the message type, for example of the
-   * capability of a batch or of the frame batches (see
+   * capability of a batch or of the frame blocks (see
    * `minimumUploadIntervalMilliseconds`), or of `feed_entry_keys_request`
    * (see `RELAY_LIMITS`). Send again after the interval.
    */
@@ -457,9 +388,8 @@ export const announceContentSchema = z.object({
       )
       .max(MAXIMUM_ANNOUNCED_CONNECTORS),
     /**
-     * Protocol 6: the switches of the action capabilities. The runtime
-     * applies the requests of a capability only while its rule is on. An
-     * announcement of protocol 5 has no rules: then no action is on.
+     * The switches of the action capabilities. The runtime applies the
+     * requests of a capability only while its rule is on.
      */
     action_rules: z
       .array(
@@ -469,8 +399,7 @@ export const announceContentSchema = z.object({
           is_on: z.boolean(),
         }),
       )
-      .max(MAXIMUM_ANNOUNCED_CAPABILITIES)
-      .default([]),
+      .max(MAXIMUM_ANNOUNCED_CAPABILITIES),
   }),
 });
 
@@ -569,7 +498,7 @@ export const isCapabilitySourceAnnounced = (
 
 /**
  * The connector with the version is in the announcement. The relay refuses a
- * frame batch of a connector that the runtime did not announce.
+ * frame block of a connector that the runtime did not announce.
  */
 export const isConnectorAnnounced = (
   announcement: AnnounceContent,
@@ -584,8 +513,7 @@ export const isConnectorAnnounced = (
 /**
  * The runtime of the announcement applies the requests of the action
  * capability: its action rule is on. The relay sends an `action_request`
- * only to such a runtime, and only on a connection of the protocol version
- * `ACTIONS_PROTOCOL_VERSION` or higher.
+ * only to such a runtime.
  */
 export const isActionRuleOn = (
   announcement: AnnounceContent,
@@ -594,13 +522,6 @@ export const isActionRuleOn = (
   announcement.local_access_layer.action_rules.some(
     (rule) => rule.capability_id === capabilityId && rule.is_on,
   );
-
-/**
- * The Base64 text of the longest frame. `GRPC_CONNECTOR.maximumFrameBytes`
- * is a multiple of 3, thus this limit gives exactly the limit of the bytes.
- */
-const MAXIMUM_GRPC_FRAME_BASE64_LENGTH =
-  (GRPC_CONNECTOR.maximumFrameBytes / 3) * 4;
 
 /** The source and the game context of the frames of one message */
 export const grpcFrameContextSchema = z.object({
@@ -617,50 +538,13 @@ export const grpcFrameContextSchema = z.object({
    */
   game_build: gameBuildSchema.nullable(),
   /**
-   * `Version` of `build_manifest.id`, for example `4.10.201.48085`. Null when
-   * the connector does not know it.
+   * `Version` of `build_manifest.id`, for example `4.10.201.48085`. The relay
+   * selects the mapping of the frames with it (see `grpcFrameMappings.ts`).
+   * Null when the connector does not know it: the relay then only stores the
+   * frames.
    */
   game_version: gameVersionSchema.nullable(),
 });
-
-/**
- * Up to protocol 6: the frames of `TelemetryStream` of the gRPC interface
- * that the gRPC connector received in approximately one second, and the game
- * context of the frames. The relay selects the mapping of the frames with
- * the game version (see `grpcFrameMappings.ts`). Without a mapping (for
- * example without a game version), a batch gives no values of the states:
- * the relay only stores the frames.
- */
-export const grpcFramesContentSchema = grpcFrameContextSchema.extend({
-  /** In the order of their arrival */
-  frames: z
-    .array(
-      z.object({
-        /**
-         * The time of the arrival at the connector. The frames contain no
-         * time.
-         */
-        observed_at: timeSchema,
-        /**
-         * The protobuf message in Base64, without the 5 bytes of the gRPC
-         * framing. An empty text is a message without fields.
-         */
-        bytes: z.base64().max(MAXIMUM_GRPC_FRAME_BASE64_LENGTH),
-      }),
-    )
-    .min(1)
-    .max(GRPC_CONNECTOR.maximumFramesPerBatch),
-});
-
-export type GrpcFramesContent = z.infer<typeof grpcFramesContentSchema>;
-
-/**
- * The Base64 text of the largest block.
- * `GRPC_CONNECTOR.maximumBlockBytes` is a multiple of 3, thus this limit
- * gives exactly the limit of the bytes.
- */
-const MAXIMUM_GRPC_FRAME_BLOCK_BASE64_LENGTH =
-  (GRPC_CONNECTOR.maximumBlockBytes / 3) * 4;
 
 /**
  * The history lane: the frames of `TelemetryStream` since the last block, as
@@ -708,19 +592,6 @@ export const grpcFrameBlockDescriptionSchema = grpcFrameContextSchema.extend({
 export type GrpcFrameBlockDescription = z.infer<
   typeof grpcFrameBlockDescriptionSchema
 >;
-
-/** Only protocol 7: the block in the text message */
-export const grpcFrameBlockContentSchema = grpcFrameBlockDescriptionSchema
-  .extend({
-    /** The block in Base64. An empty text without frames. */
-    frames: z.base64().max(MAXIMUM_GRPC_FRAME_BLOCK_BASE64_LENGTH),
-  })
-  .refine(
-    ({ frame_count, frames }) => (frame_count === 0) === (frames === ""),
-    { error: "A block has bytes exactly when it has frames" },
-  );
-
-export type GrpcFrameBlockContent = z.infer<typeof grpcFrameBlockContentSchema>;
 
 /**
  * The keys of the own entries of a feed capability whose time of the
@@ -815,7 +686,7 @@ const MINIMUM_LIVE_INTERVAL_MILLISECONDS = 100;
 const MAXIMUM_LIVE_INTERVAL_MILLISECONDS = 10_000;
 
 /**
- * Protocol 8: the relay needs the live lane of the gRPC connector, because a
+ * The relay needs the live lane of the gRPC connector, because a
  * viewer watches the states of the owner. The live lane is off at the start
  * of each connection.
  */
@@ -848,11 +719,6 @@ export const upMessageSchema = z.discriminatedUnion("type", [
   createMessageSchema(
     UpMessageType.FeedEntryKeysRequest,
     feedEntryKeysRequestContentSchema,
-  ),
-  createMessageSchema(UpMessageType.GrpcFrames, grpcFramesContentSchema),
-  createMessageSchema(
-    UpMessageType.GrpcFrameBlock,
-    grpcFrameBlockContentSchema,
   ),
   createMessageSchema(UpMessageType.ActionResult, actionResultContentSchema),
 ]);

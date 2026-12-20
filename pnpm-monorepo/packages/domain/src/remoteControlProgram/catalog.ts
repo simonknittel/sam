@@ -360,8 +360,9 @@ export interface ConnectorDefinition {
 /**
  * The gRPC interface of the game client. Only the desktop companion has it.
  * The connector uploads the frames of `TelemetryStream` without a change
- * (`grpc_frames` of the protocol). The relay derives the values of the
- * capabilities from the frames (see `grpcFrameMappings.ts`).
+ * (`grpc_frame_block` and `grpc_live_frames` of the protocol). The relay
+ * derives the values of the capabilities from the frames (see
+ * `grpcFrameMappings.ts`).
  */
 export const GRPC_CONNECTOR = {
   id: ConnectorId.Grpc,
@@ -380,10 +381,10 @@ export const GRPC_CONNECTOR = {
   /** The actions that the connector applies through the game client */
   actionCapabilityIds: [CapabilityId.GameActions],
   /**
-   * A runtime sends a maximum of one batch or one block of frames in this
-   * interval, also the blocks of the buffer after a lost connection. The
-   * relay refuses the uploads above this rate (see
-   * `RELAY_LIMITS.uploadBurstBatches`). It does not apply to the live lane.
+   * A runtime sends a maximum of one block of frames in this interval, also
+   * the blocks of the buffer after a lost connection. The relay refuses the
+   * uploads above this rate (see `RELAY_LIMITS.uploadBurstBatches`). It does
+   * not apply to the live lane.
    */
   minimumUploadIntervalMilliseconds: 1_000,
   /**
@@ -400,17 +401,9 @@ export const GRPC_CONNECTOR = {
    */
   maximumFramesPerLiveMessage: 50,
   /**
-   * Up to protocol 6: the frames of one `grpc_frames` message. The game sends
-   * approximately 16 frames each second on LIVE 4.10.3, and approximately 19
-   * on the PTU 5.0. The limit leaves space for a batch that is late. A full batch of the longest frames is below
-   * `RELAY_LIMITS.maximumMessageBytes`.
-   */
-  maximumFramesPerBatch: 50,
-  /**
    * The bytes of one frame, without the 5 bytes of the gRPC framing. The
    * longest frame of LIVE 4.10.3 has 442 bytes. The limit leaves space for
-   * more fields in later builds. It is a multiple of 3, thus the limit of the
-   * Base64 text gives exactly this limit of the bytes.
+   * more fields in later builds.
    */
   maximumFrameBytes: 6_144,
   /**
@@ -422,10 +415,9 @@ export const GRPC_CONNECTOR = {
   maximumFramesPerBlock: 600,
   /**
    * The bytes of one block after the compression. A block of 600 frames of
-   * Star Citizen 5.0 has approximately 16 KB. The Base64 text of a block
-   * stays below `RELAY_LIMITS.maximumMessageBytes`. A multiple of 3 for the
-   * same reason as `maximumFrameBytes`. The limit also applies to a message
-   * of the live lane.
+   * Star Citizen 5.0 has approximately 16 KB. A message with the largest
+   * block stays below `RELAY_LIMITS.maximumMessageBytes`. The limit also
+   * applies to a message of the live lane.
    */
   maximumBlockBytes: 307_200,
   /**
@@ -438,7 +430,6 @@ export const GRPC_CONNECTOR = {
   readonly minimumUploadIntervalMilliseconds: number;
   readonly historyBlockMilliseconds: number;
   readonly maximumFramesPerLiveMessage: number;
-  readonly maximumFramesPerBatch: number;
   readonly maximumFrameBytes: number;
   readonly maximumFramesPerBlock: number;
   readonly maximumBlockBytes: number;
@@ -535,9 +526,9 @@ export const RELAY_LIMITS = {
    */
   presenceLeaseMilliseconds: 90_000,
   /**
-   * The batches of one capability, or of the frames of the gRPC connector,
+   * The batches of one capability, or the frame blocks of the gRPC connector,
    * that a runtime can send faster than their minimum interval. The network
-   * can make two batches arrive closer together than the runtime sent them.
+   * can make two of them arrive closer together than the runtime sent them.
    */
   uploadBurstBatches: 5,
   /**

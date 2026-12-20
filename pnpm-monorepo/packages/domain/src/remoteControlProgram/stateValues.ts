@@ -720,8 +720,7 @@ export const stateDeliveryEventPayloadSchema = z.object({
    */
   changes: z
     .array(currentStateChangeSchema)
-    .max(MAXIMUM_STATE_DELIVERY_EVENT_STATES)
-    .default([]),
+    .max(MAXIMUM_STATE_DELIVERY_EVENT_STATES),
 });
 
 export type StateDeliveryEventPayload = z.infer<

@@ -486,6 +486,7 @@ test("reads at once after the event of a changed access, and keeps a late delive
   // The relay checked this value before the revocation. A new snapshot tells, not at once.
   channel.send(STATE_DELIVERY_EVENT_NAME, {
     states: [createPlayerStatus()],
+    changes: [],
   });
   await vi.advanceTimersByTimeAsync(0);
   expect(getStatus(consumer)).toBe(CurrentStateStatus.NotShared);
@@ -716,6 +717,7 @@ test("a snapshot without a value keeps only a value that the relay delivered dur
   await vi.advanceTimersByTimeAsync(1_000);
   channel.send(STATE_DELIVERY_EVENT_NAME, {
     states: [createPlayerStatus()],
+    changes: [],
   });
   answerRequest();
   await vi.advanceTimersByTimeAsync(0);

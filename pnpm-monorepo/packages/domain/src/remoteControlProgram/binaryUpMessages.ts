@@ -12,7 +12,7 @@ import {
 
 /**
  * The binary messages of the protocol from a runtime to the relay service
- * (protocol 8, see `protocol.ts`). The frames of the game go up in binary
+ * (see `protocol.ts`). The frames of the game go up in binary
  * messages, because Base64 makes them one third larger.
  *
  * A message is:

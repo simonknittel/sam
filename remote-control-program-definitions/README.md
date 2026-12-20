@@ -35,7 +35,7 @@ A read in parts gives the same values when it keeps the values of the lines that
 
 In `announce`, `capability_rules` has the switches of the capabilities that a connector announces (`log_entries`). The gRPC connector announces no capabilities: its one switch is in `connector_rules`, and applies to all capabilities of the connector in `catalog.json`.
 
-The gRPC connector sends the frames of `TelemetryStream` in two lanes (see [Data flow](https://github.com/simonknittel/sam/blob/main/docs/architecture/remote-control-program/data-flow.md)). From protocol 8, both lanes use binary messages. The format of a binary message is in [`binaryUpMessages.ts`](https://github.com/simonknittel/sam/blob/main/pnpm-monorepo/packages/domain/src/remoteControlProgram/binaryUpMessages.ts), and the format of its compressed frames is in [`grpcFrameBlock.ts`](https://github.com/simonknittel/sam/blob/main/pnpm-monorepo/packages/domain/src/remoteControlProgram/grpcFrameBlock.ts). The [shared test data](https://github.com/simonknittel/sam/blob/main/remote-control-program-fixtures/README.md#binary-messages) has examples of both.
+The gRPC connector sends the frames of `TelemetryStream` in two lanes (see [Data flow](https://github.com/simonknittel/sam/blob/main/docs/architecture/remote-control-program/data-flow.md)). Both lanes use binary messages. The format of a binary message is in [`binaryUpMessages.ts`](https://github.com/simonknittel/sam/blob/main/pnpm-monorepo/packages/domain/src/remoteControlProgram/binaryUpMessages.ts), and the format of its compressed frames is in [`grpcFrameBlock.ts`](https://github.com/simonknittel/sam/blob/main/pnpm-monorepo/packages/domain/src/remoteControlProgram/grpcFrameBlock.ts). The [shared test data](https://github.com/simonknittel/sam/blob/main/remote-control-program-fixtures/README.md#binary-messages) has examples of both.
 
 - `grpc_frame_block`, the history lane: one block every `history_block_milliseconds`. The relay service answers with an `ack`, and the connector sends a block again until it gets the `ack`.
 - `grpc_live_frames`, the live lane: only after a `live_lane` message with an interval, and up to a `live_lane` message without one or the end of the connection. The relay service does not answer, and the connector does not send a message again.
@@ -51,7 +51,5 @@ The limits are the keys of the gRPC connector in `catalog.json`:
 - `buffer_milliseconds`: the maximum age of a frame that waits for a connection.
 
 `connector_version` is the version of the gRPC connector in `catalog.json`: the relay refuses a block with a different version. A frame has no 5 bytes of the gRPC framing. The game environment, the build number and the game version of a block are null when the connector does not know them or when they do not pass their check. A block without a game version is valid.
-
-In protocol 7, `grpc_frame_block` is a text message with the block in Base64. Up to protocol 6, the connector sends the frames with `grpc_frames`: a maximum of `maximum_frames_per_batch` frames, each with the time when the connector received it (`observed_at`) and the message in Base64 (`bytes`).
 
 All keys are in snake_case. The values of the enums are the values of the TypeScript enums.

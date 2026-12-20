@@ -135,6 +135,7 @@ const createRuntimePresence = (
           connector_rules: isDesktopCompanion
             ? [{ connector_id: ConnectorId.Grpc, is_on: true }]
             : [],
+          action_rules: [],
         },
       },
     },

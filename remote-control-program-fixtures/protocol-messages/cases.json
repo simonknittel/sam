@@ -7,7 +7,7 @@
       "message": {
         "type": "hello",
         "id": "3f2b8c1e-9d4a-4f6b-8a2c-1e5d7f9b0a3c",
-        "protocol_version": 5,
+        "protocol_version": 8,
         "content": {
           "token": "header.payload.signature",
           "runtime_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
@@ -23,7 +23,7 @@
       "message": {
         "type": "hello",
         "id": "3f2b8c1e-9d4a-4f6b-8a2c-1e5d7f9b0a3c",
-        "protocol_version": 5,
+        "protocol_version": 8,
         "content": {
           "token": "header.payload.signature",
           "runtime_id": "7C9E6679-7425-40DE-944B-E07FC1F90AE7",
@@ -39,7 +39,7 @@
       "message": {
         "type": "hello",
         "id": "3f2b8c1e-9d4a-4f6b-8a2c-1e5d7f9b0a3c",
-        "protocol_version": 5,
+        "protocol_version": 8,
         "content": {
           "token": "header.payload.signature",
           "runtime_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
@@ -55,7 +55,7 @@
       "message": {
         "type": "hello",
         "id": "3f2b8c1e-9d4a-4f6b-8a2c-1e5d7f9b0a3c",
-        "protocol_version": 5,
+        "protocol_version": 8,
         "content": {
           "token": "header.payload.signature",
           "runtime_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
@@ -71,7 +71,7 @@
       "message": {
         "type": "announce",
         "id": "0b8f2e47-6a1d-4c3e-9f5a-2d7b8c9e1f04",
-        "protocol_version": 5,
+        "protocol_version": 8,
         "content": {
           "connectors": [
             {
@@ -93,7 +93,8 @@
                 "is_filtered": true
               }
             ],
-            "connector_rules": []
+            "connector_rules": [],
+            "action_rules": []
           }
         }
       }
@@ -105,24 +106,25 @@
       "message": {
         "type": "announce",
         "id": "0b8f2e47-6a1d-4c3e-9f5a-2d7b8c9e1f04",
-        "protocol_version": 5,
+        "protocol_version": 8,
         "content": {
           "connectors": [],
           "local_access_layer": {
             "capability_rules": [],
-            "connector_rules": []
+            "connector_rules": [],
+            "action_rules": []
           }
         }
       }
     },
     {
-      "description": "announce of a desktop companion with the log file connector and the gRPC connector: the gRPC connector announces no capabilities, and its switch is a rule of the connector",
+      "description": "announce of a desktop companion with the log file connector and the gRPC connector: the gRPC connector announces no capabilities, and its switches are a rule of the connector and a rule of the actions",
       "direction": "up",
       "valid": true,
       "message": {
         "type": "announce",
         "id": "5d2c8e1a-4b7f-4a3d-8e6c-9f0b1a2d3e4f",
-        "protocol_version": 5,
+        "protocol_version": 8,
         "content": {
           "connectors": [
             {
@@ -154,6 +156,12 @@
                 "connector_id": "grpc",
                 "is_on": true
               }
+            ],
+            "action_rules": [
+              {
+                "capability_id": "game_actions",
+                "is_on": true
+              }
             ]
           }
         }
@@ -166,11 +174,29 @@
       "message": {
         "type": "announce",
         "id": "5d2c8e1a-4b7f-4a3d-8e6c-9f0b1a2d3e4f",
-        "protocol_version": 5,
+        "protocol_version": 8,
         "content": {
           "connectors": [],
           "local_access_layer": {
-            "capability_rules": []
+            "capability_rules": [],
+            "action_rules": []
+          }
+        }
+      }
+    },
+    {
+      "description": "announce without action_rules: the field is necessary, also when no action capability has a rule",
+      "direction": "up",
+      "valid": false,
+      "message": {
+        "type": "announce",
+        "id": "5d2c8e1a-4b7f-4a3d-8e6c-9f0b1a2d3e4f",
+        "protocol_version": 8,
+        "content": {
+          "connectors": [],
+          "local_access_layer": {
+            "capability_rules": [],
+            "connector_rules": []
           }
         }
       }
@@ -182,7 +208,7 @@
       "message": {
         "type": "announce",
         "id": "5d2c8e1a-4b7f-4a3d-8e6c-9f0b1a2d3e4f",
-        "protocol_version": 5,
+        "protocol_version": 8,
         "content": {
           "connectors": [],
           "local_access_layer": {
@@ -193,7 +219,8 @@
                 "is_filtered": false
               }
             ],
-            "connector_rules": []
+            "connector_rules": [],
+            "action_rules": []
           }
         }
       }
@@ -205,7 +232,7 @@
       "message": {
         "type": "heartbeat",
         "id": "5e1a9c3b-2f7d-4b8e-a6c4-9d0f3e2b1a75",
-        "protocol_version": 5,
+        "protocol_version": 8,
         "content": {}
       }
     },
@@ -216,7 +243,7 @@
       "message": {
         "type": "token_renewal",
         "id": "5e1a9c3b-2f7d-4b8e-a6c4-9d0f3e2b1a75",
-        "protocol_version": 5,
+        "protocol_version": 8,
         "content": {
           "token": "header.payload.signature"
         }
@@ -229,7 +256,7 @@
       "message": {
         "type": "feed_entries",
         "id": "9a4d7e2c-1b6f-4e3a-8c5d-7f2e9b0a6c13",
-        "protocol_version": 5,
+        "protocol_version": 8,
         "content": {
           "capability_id": "log_entries",
           "capability_version": 2,
@@ -255,7 +282,7 @@
       "message": {
         "type": "feed_entries",
         "id": "9a4d7e2c-1b6f-4e3a-8c5d-7f2e9b0a6c13",
-        "protocol_version": 5,
+        "protocol_version": 8,
         "content": {
           "capability_id": "log_entries",
           "capability_version": 2,
@@ -272,7 +299,7 @@
       "message": {
         "type": "feed_entries",
         "id": "9a4d7e2c-1b6f-4e3a-8c5d-7f2e9b0a6c13",
-        "protocol_version": 5,
+        "protocol_version": 8,
         "content": {
           "capability_id": "log_entries",
           "capability_version": 99,
@@ -298,7 +325,7 @@
       "message": {
         "type": "feed_entries",
         "id": "9a4d7e2c-1b6f-4e3a-8c5d-7f2e9b0a6c13",
-        "protocol_version": 5,
+        "protocol_version": 8,
         "content": {
           "capability_id": "log_entries",
           "capability_version": 2,
@@ -324,7 +351,7 @@
       "message": {
         "type": "feed_entries",
         "id": "9a4d7e2c-1b6f-4e3a-8c5d-7f2e9b0a6c13",
-        "protocol_version": 5,
+        "protocol_version": 8,
         "content": {
           "capability_id": "log_entries",
           "capability_version": 1,
@@ -348,7 +375,7 @@
       "message": {
         "type": "feed_entries",
         "id": "9a4d7e2c-1b6f-4e3a-8c5d-7f2e9b0a6c13",
-        "protocol_version": 5,
+        "protocol_version": 8,
         "content": {
           "capability_id": "log_entries",
           "capability_version": 2,
@@ -374,7 +401,7 @@
       "message": {
         "type": "feed_entries",
         "id": "9a4d7e2c-1b6f-4e3a-8c5d-7f2e9b0a6c13",
-        "protocol_version": 5,
+        "protocol_version": 8,
         "content": {
           "capability_id": "log_entries",
           "capability_version": 2,
@@ -399,7 +426,7 @@
       "message": {
         "type": "feed_entries",
         "id": "9a4d7e2c-1b6f-4e3a-8c5d-7f2e9b0a6c13",
-        "protocol_version": 5,
+        "protocol_version": 8,
         "content": {
           "capability_id": "log_entries",
           "capability_version": 2,
@@ -425,7 +452,7 @@
       "message": {
         "type": "feed_entries",
         "id": "9a4d7e2c-1b6f-4e3a-8c5d-7f2e9b0a6c13",
-        "protocol_version": 5,
+        "protocol_version": 8,
         "content": {
           "capability_id": "log_entries",
           "capability_version": 2,
@@ -451,7 +478,7 @@
       "message": {
         "type": "feed_entries",
         "id": "9a4d7e2c-1b6f-4e3a-8c5d-7f2e9b0a6c13",
-        "protocol_version": 5,
+        "protocol_version": 8,
         "content": {
           "capability_id": "log_entries",
           "capability_version": 2,
@@ -477,7 +504,7 @@
       "message": {
         "type": "feed_entries",
         "id": "9a4d7e2c-1b6f-4e3a-8c5d-7f2e9b0a6c13",
-        "protocol_version": 5,
+        "protocol_version": 8,
         "content": {
           "capability_id": "log_entries",
           "capability_version": 2,
@@ -503,7 +530,7 @@
       "message": {
         "type": "ping",
         "id": "5e1a9c3b-2f7d-4b8e-a6c4-9d0f3e2b1a75",
-        "protocol_version": 5,
+        "protocol_version": 8,
         "content": {}
       }
     },
@@ -514,7 +541,7 @@
       "message": {
         "type": "welcome",
         "id": "c2d4e6f8-1a3b-4c5d-9e7f-0a1b2c3d4e5f",
-        "protocol_version": 5,
+        "protocol_version": 8,
         "content": {}
       }
     },
@@ -525,7 +552,7 @@
       "message": {
         "type": "refusal",
         "id": "c2d4e6f8-1a3b-4c5d-9e7f-0a1b2c3d4e5f",
-        "protocol_version": 5,
+        "protocol_version": 8,
         "content": {
           "reason": "update_necessary"
         }
@@ -538,7 +565,7 @@
       "message": {
         "type": "ack",
         "id": "c2d4e6f8-1a3b-4c5d-9e7f-0a1b2c3d4e5f",
-        "protocol_version": 5,
+        "protocol_version": 8,
         "content": {
           "message_id": "9a4d7e2c-1b6f-4e3a-8c5d-7f2e9b0a6c13",
           "result": "accepted",
@@ -553,7 +580,7 @@
       "message": {
         "type": "ack",
         "id": "c2d4e6f8-1a3b-4c5d-9e7f-0a1b2c3d4e5f",
-        "protocol_version": 5,
+        "protocol_version": 8,
         "content": {
           "message_id": "5e1a9c3b-2f7d-4b8e-a6c4-9d0f3e2b1a75",
           "result": "accepted"
@@ -567,7 +594,7 @@
       "message": {
         "type": "ack",
         "id": "c2d4e6f8-1a3b-4c5d-9e7f-0a1b2c3d4e5f",
-        "protocol_version": 5,
+        "protocol_version": 8,
         "content": {
           "message_id": "5e1a9c3b-2f7d-4b8e-a6c4-9d0f3e2b1a75",
           "result": "accepted",
@@ -582,7 +609,7 @@
       "message": {
         "type": "ack",
         "id": "c2d4e6f8-1a3b-4c5d-9e7f-0a1b2c3d4e5f",
-        "protocol_version": 5,
+        "protocol_version": 8,
         "content": {
           "message_id": "9a4d7e2c-1b6f-4e3a-8c5d-7f2e9b0a6c13",
           "result": "refused",
@@ -597,7 +624,7 @@
       "message": {
         "type": "ack",
         "id": "c2d4e6f8-1a3b-4c5d-9e7f-0a1b2c3d4e5f",
-        "protocol_version": 5,
+        "protocol_version": 8,
         "content": {
           "message_id": "9a4d7e2c-1b6f-4e3a-8c5d-7f2e9b0a6c13",
           "result": "refused"
@@ -611,7 +638,7 @@
       "message": {
         "type": "close",
         "id": "c2d4e6f8-1a3b-4c5d-9e7f-0a1b2c3d4e5f",
-        "protocol_version": 5,
+        "protocol_version": 8,
         "content": {
           "reason": "relay_service_restart"
         }
@@ -624,7 +651,7 @@
       "message": {
         "type": "close",
         "id": "c2d4e6f8-1a3b-4c5d-9e7f-0a1b2c3d4e5f",
-        "protocol_version": 5,
+        "protocol_version": 8,
         "content": {
           "reason": "maintenance"
         }
@@ -648,7 +675,7 @@
       "message": {
         "type": "feed_entry_keys_request",
         "id": "6d3b9f1e-4c2a-4e8b-9a7d-3f5e1c2b8a90",
-        "protocol_version": 5,
+        "protocol_version": 8,
         "content": {
           "capability_id": "log_entries",
           "start": "2026-11-23T00:00:00.000Z",
@@ -663,7 +690,7 @@
       "message": {
         "type": "feed_entry_keys_request",
         "id": "6d3b9f1e-4c2a-4e8b-9a7d-3f5e1c2b8a90",
-        "protocol_version": 5,
+        "protocol_version": 8,
         "content": {
           "capability_id": "log_entries",
           "start": "2026-11-23T00:00:00.000Z",
@@ -679,7 +706,7 @@
       "message": {
         "type": "feed_entry_keys_request",
         "id": "6d3b9f1e-4c2a-4e8b-9a7d-3f5e1c2b8a90",
-        "protocol_version": 5,
+        "protocol_version": 8,
         "content": {
           "capability_id": "log_entries",
           "start": "2026-11-23T00:00:00.000Z"
@@ -693,7 +720,7 @@
       "message": {
         "type": "feed_entry_keys_request",
         "id": "6d3b9f1e-4c2a-4e8b-9a7d-3f5e1c2b8a90",
-        "protocol_version": 5,
+        "protocol_version": 8,
         "content": {
           "capability_id": "log_entries",
           "start": "2026-11-23T00:00:00.000Z",
@@ -709,7 +736,7 @@
       "message": {
         "type": "feed_entry_keys",
         "id": "c2d4e6f8-1a3b-4c5d-9e7f-0a1b2c3d4e5f",
-        "protocol_version": 5,
+        "protocol_version": 8,
         "content": {
           "message_id": "6d3b9f1e-4c2a-4e8b-9a7d-3f5e1c2b8a90",
           "keys": [
@@ -727,7 +754,7 @@
       "message": {
         "type": "feed_entry_keys",
         "id": "c2d4e6f8-1a3b-4c5d-9e7f-0a1b2c3d4e5f",
-        "protocol_version": 5,
+        "protocol_version": 8,
         "content": {
           "message_id": "6d3b9f1e-4c2a-4e8b-9a7d-3f5e1c2b8a90",
           "keys": [],
@@ -742,450 +769,10 @@
       "message": {
         "type": "feed_entry_keys",
         "id": "c2d4e6f8-1a3b-4c5d-9e7f-0a1b2c3d4e5f",
-        "protocol_version": 5,
+        "protocol_version": 8,
         "content": {
           "message_id": "6d3b9f1e-4c2a-4e8b-9a7d-3f5e1c2b8a90",
           "keys": []
-        }
-      }
-    },
-    {
-      "description": "grpc_frames with two frames and the game context",
-      "direction": "up",
-      "valid": true,
-      "message": {
-        "type": "grpc_frames",
-        "id": "4d2e8f61-3b7a-4c9d-8e1f-5a6b7c8d9e01",
-        "protocol_version": 5,
-        "content": {
-          "connector_id": "grpc",
-          "connector_version": 3,
-          "game_environment": "LIVE",
-          "game_build": "13220821",
-          "game_version": "4.10.201.48085",
-          "frames": [
-            {
-              "observed_at": "2026-11-29T09:52:10.250Z",
-              "bytes": "Gt0BEtoBChlBRUdTX1RpYnVyb25fOTQyMzg5MjMzMjA5EgxBRUdTX1RpYnVyb24gASgBOhQIARABGAEgASgCMAI4AUABSAFQAUKEAQoGCAEQAxgDEkcKBAgBEAESBAgBEAEaBAgBEAEiACoAMAE6AEICCAFKAggBUgQIARABWgQIARABYAFoAXABeAGCAQQIARABiAEBkgEECAEQARoxDQepezUVeQFwPyIFFUXxikAqBR0AAIA/Nf//f389FjMHQUUCqXs1TVGZmT9VEzvFOUoOCAEQARgBIAE4AUABSAEiPwoGGAEwAUABIikKI0hSU1RfTGFzZXJCZWFtX1RpYnVyb25fOTQyMzg5MjMzMzgwEAEgASoECAEQMioECAIQGDKQAQpLCgoNAOXHQhUAAMhCEgoNAACAPxUAAIA/GgoNAADIQhUAAMhCIgoNmmKTQhUAAMhCKgoNAAASQhUAAMhCPe2ubEJFMguAP00kAIA/EjgIAxABGi1BRUdTX1RpYnVyb25fU2VhdERhc2hib2FyZF9QaWxvdF85NDIzODkyMzMyNzgg2qyvAhoHDRgAqEEYAQ=="
-            },
-            {
-              "observed_at": "2026-11-29T09:52:10.312Z",
-              "bytes": "GtcBEtQBChlBRUdTX1RpYnVyb25fOTQyMzg5MjMzMjA5EgxBRUdTX1RpYnVyb24gAToUCAEQBBgBIAIoAjABOAFAAUgBUAFChAEKBBABGAMSRwoECAEQARIECAEQARoECAEQASIAKgAwAToAQgIIAUoCCAFSBAgBEAFaBAgBEAFgAWgBcAF4AYIBBAgBEAGIAQGSAQQIARABGjMNIadzRBVN8ms/IgoNvxf5PxX4Xt9AKgcdtocQPiABNf//f389//9/f02gUgQ7VQGc50JKCggBEAEYASABOAEiPwoGGAEwAUABIikKI0hSU1RfTGFzZXJCZWFtX1RpYnVyb25fOTQyMzg5MjMzMzgwEAEgASoECAEQJioECAIQEjKQAQpLCgoNAOXHQhUAAMhCEgoNAACAPxUAAIA/GgoNAADIQhUAAMhCIgoNmmKTQhUAAMhCKgoNAAASQhUAAMhCPWi4bUJFMguAP00kAIA/EjgIAxABGi1BRUdTX1RpYnVyb25fU2VhdERhc2hib2FyZF9QaWxvdF85NDIzODkyMzMyNzgg2qyvAhoHDRgAqEEYAQ=="
-            }
-          ]
-        }
-      }
-    },
-    {
-      "description": "grpc_frames without a game environment, a game build and a game version: the relay stores the newest frame and derives no states",
-      "direction": "up",
-      "valid": true,
-      "message": {
-        "type": "grpc_frames",
-        "id": "4d2e8f61-3b7a-4c9d-8e1f-5a6b7c8d9e02",
-        "protocol_version": 5,
-        "content": {
-          "connector_id": "grpc",
-          "connector_version": 3,
-          "game_environment": null,
-          "game_build": null,
-          "game_version": null,
-          "frames": [
-            {
-              "observed_at": "2026-11-29T09:52:10.250Z",
-              "bytes": "Gt0BEtoBChlBRUdTX1RpYnVyb25fOTQyMzg5MjMzMjA5EgxBRUdTX1RpYnVyb24gASgBOhQIARABGAEgASgCMAI4AUABSAFQAUKEAQoGCAEQAxgDEkcKBAgBEAESBAgBEAEaBAgBEAEiACoAMAE6AEICCAFKAggBUgQIARABWgQIARABYAFoAXABeAGCAQQIARABiAEBkgEECAEQARoxDQepezUVeQFwPyIFFUXxikAqBR0AAIA/Nf//f389FjMHQUUCqXs1TVGZmT9VEzvFOUoOCAEQARgBIAE4AUABSAEiPwoGGAEwAUABIikKI0hSU1RfTGFzZXJCZWFtX1RpYnVyb25fOTQyMzg5MjMzMzgwEAEgASoECAEQMioECAIQGDKQAQpLCgoNAOXHQhUAAMhCEgoNAACAPxUAAIA/GgoNAADIQhUAAMhCIgoNmmKTQhUAAMhCKgoNAAASQhUAAMhCPe2ubEJFMguAP00kAIA/EjgIAxABGi1BRUdTX1RpYnVyb25fU2VhdERhc2hib2FyZF9QaWxvdF85NDIzODkyMzMyNzgg2qyvAhoHDRgAqEEYAQ=="
-            },
-            {
-              "observed_at": "2026-11-29T09:52:10.312Z",
-              "bytes": "GtcBEtQBChlBRUdTX1RpYnVyb25fOTQyMzg5MjMzMjA5EgxBRUdTX1RpYnVyb24gAToUCAEQBBgBIAIoAjABOAFAAUgBUAFChAEKBBABGAMSRwoECAEQARIECAEQARoECAEQASIAKgAwAToAQgIIAUoCCAFSBAgBEAFaBAgBEAFgAWgBcAF4AYIBBAgBEAGIAQGSAQQIARABGjMNIadzRBVN8ms/IgoNvxf5PxX4Xt9AKgcdtocQPiABNf//f389//9/f02gUgQ7VQGc50JKCggBEAEYASABOAEiPwoGGAEwAUABIikKI0hSU1RfTGFzZXJCZWFtX1RpYnVyb25fOTQyMzg5MjMzMzgwEAEgASoECAEQJioECAIQEjKQAQpLCgoNAOXHQhUAAMhCEgoNAACAPxUAAIA/GgoNAADIQhUAAMhCIgoNmmKTQhUAAMhCKgoNAAASQhUAAMhCPWi4bUJFMguAP00kAIA/EjgIAxABGi1BRUdTX1RpYnVyb25fU2VhdERhc2hib2FyZF9QaWxvdF85NDIzODkyMzMyNzgg2qyvAhoHDRgAqEEYAQ=="
-            }
-          ]
-        }
-      }
-    },
-    {
-      "description": "grpc_frames with an empty frame: a protobuf message without fields",
-      "direction": "up",
-      "valid": true,
-      "message": {
-        "type": "grpc_frames",
-        "id": "4d2e8f61-3b7a-4c9d-8e1f-5a6b7c8d9e03",
-        "protocol_version": 5,
-        "content": {
-          "connector_id": "grpc",
-          "connector_version": 3,
-          "game_environment": "LIVE",
-          "game_build": "13220821",
-          "game_version": "4.10.201.48085",
-          "frames": [
-            {
-              "observed_at": "2026-11-29T09:52:10.250Z",
-              "bytes": ""
-            }
-          ]
-        }
-      }
-    },
-    {
-      "description": "grpc_frames without frames",
-      "direction": "up",
-      "valid": false,
-      "message": {
-        "type": "grpc_frames",
-        "id": "4d2e8f61-3b7a-4c9d-8e1f-5a6b7c8d9e04",
-        "protocol_version": 5,
-        "content": {
-          "connector_id": "grpc",
-          "connector_version": 3,
-          "game_environment": "LIVE",
-          "game_build": "13220821",
-          "game_version": "4.10.201.48085",
-          "frames": []
-        }
-      }
-    },
-    {
-      "description": "grpc_frames without the field game_version: the field is necessary, also when its value is null",
-      "direction": "up",
-      "valid": false,
-      "message": {
-        "type": "grpc_frames",
-        "id": "4d2e8f61-3b7a-4c9d-8e1f-5a6b7c8d9e05",
-        "protocol_version": 5,
-        "content": {
-          "connector_id": "grpc",
-          "connector_version": 3,
-          "game_environment": "LIVE",
-          "game_build": "13220821",
-          "frames": [
-            {
-              "observed_at": "2026-11-29T09:52:10.250Z",
-              "bytes": "Gt0BEtoBChlBRUdTX1RpYnVyb25fOTQyMzg5MjMzMjA5EgxBRUdTX1RpYnVyb24gASgBOhQIARABGAEgASgCMAI4AUABSAFQAUKEAQoGCAEQAxgDEkcKBAgBEAESBAgBEAEaBAgBEAEiACoAMAE6AEICCAFKAggBUgQIARABWgQIARABYAFoAXABeAGCAQQIARABiAEBkgEECAEQARoxDQepezUVeQFwPyIFFUXxikAqBR0AAIA/Nf//f389FjMHQUUCqXs1TVGZmT9VEzvFOUoOCAEQARgBIAE4AUABSAEiPwoGGAEwAUABIikKI0hSU1RfTGFzZXJCZWFtX1RpYnVyb25fOTQyMzg5MjMzMzgwEAEgASoECAEQMioECAIQGDKQAQpLCgoNAOXHQhUAAMhCEgoNAACAPxUAAIA/GgoNAADIQhUAAMhCIgoNmmKTQhUAAMhCKgoNAAASQhUAAMhCPe2ubEJFMguAP00kAIA/EjgIAxABGi1BRUdTX1RpYnVyb25fU2VhdERhc2hib2FyZF9QaWxvdF85NDIzODkyMzMyNzgg2qyvAhoHDRgAqEEYAQ=="
-            },
-            {
-              "observed_at": "2026-11-29T09:52:10.312Z",
-              "bytes": "GtcBEtQBChlBRUdTX1RpYnVyb25fOTQyMzg5MjMzMjA5EgxBRUdTX1RpYnVyb24gAToUCAEQBBgBIAIoAjABOAFAAUgBUAFChAEKBBABGAMSRwoECAEQARIECAEQARoECAEQASIAKgAwAToAQgIIAUoCCAFSBAgBEAFaBAgBEAFgAWgBcAF4AYIBBAgBEAGIAQGSAQQIARABGjMNIadzRBVN8ms/IgoNvxf5PxX4Xt9AKgcdtocQPiABNf//f389//9/f02gUgQ7VQGc50JKCggBEAEYASABOAEiPwoGGAEwAUABIikKI0hSU1RfTGFzZXJCZWFtX1RpYnVyb25fOTQyMzg5MjMzMzgwEAEgASoECAEQJioECAIQEjKQAQpLCgoNAOXHQhUAAMhCEgoNAACAPxUAAIA/GgoNAADIQhUAAMhCIgoNmmKTQhUAAMhCKgoNAAASQhUAAMhCPWi4bUJFMguAP00kAIA/EjgIAxABGi1BRUdTX1RpYnVyb25fU2VhdERhc2hib2FyZF9QaWxvdF85NDIzODkyMzMyNzgg2qyvAhoHDRgAqEEYAQ=="
-            }
-          ]
-        }
-      }
-    },
-    {
-      "description": "grpc_frames with a game version of one part",
-      "direction": "up",
-      "valid": false,
-      "message": {
-        "type": "grpc_frames",
-        "id": "4d2e8f61-3b7a-4c9d-8e1f-5a6b7c8d9e06",
-        "protocol_version": 5,
-        "content": {
-          "connector_id": "grpc",
-          "connector_version": 3,
-          "game_environment": "LIVE",
-          "game_build": "13220821",
-          "game_version": "4",
-          "frames": [
-            {
-              "observed_at": "2026-11-29T09:52:10.250Z",
-              "bytes": "Gt0BEtoBChlBRUdTX1RpYnVyb25fOTQyMzg5MjMzMjA5EgxBRUdTX1RpYnVyb24gASgBOhQIARABGAEgASgCMAI4AUABSAFQAUKEAQoGCAEQAxgDEkcKBAgBEAESBAgBEAEaBAgBEAEiACoAMAE6AEICCAFKAggBUgQIARABWgQIARABYAFoAXABeAGCAQQIARABiAEBkgEECAEQARoxDQepezUVeQFwPyIFFUXxikAqBR0AAIA/Nf//f389FjMHQUUCqXs1TVGZmT9VEzvFOUoOCAEQARgBIAE4AUABSAEiPwoGGAEwAUABIikKI0hSU1RfTGFzZXJCZWFtX1RpYnVyb25fOTQyMzg5MjMzMzgwEAEgASoECAEQMioECAIQGDKQAQpLCgoNAOXHQhUAAMhCEgoNAACAPxUAAIA/GgoNAADIQhUAAMhCIgoNmmKTQhUAAMhCKgoNAAASQhUAAMhCPe2ubEJFMguAP00kAIA/EjgIAxABGi1BRUdTX1RpYnVyb25fU2VhdERhc2hib2FyZF9QaWxvdF85NDIzODkyMzMyNzgg2qyvAhoHDRgAqEEYAQ=="
-            },
-            {
-              "observed_at": "2026-11-29T09:52:10.312Z",
-              "bytes": "GtcBEtQBChlBRUdTX1RpYnVyb25fOTQyMzg5MjMzMjA5EgxBRUdTX1RpYnVyb24gAToUCAEQBBgBIAIoAjABOAFAAUgBUAFChAEKBBABGAMSRwoECAEQARIECAEQARoECAEQASIAKgAwAToAQgIIAUoCCAFSBAgBEAFaBAgBEAFgAWgBcAF4AYIBBAgBEAGIAQGSAQQIARABGjMNIadzRBVN8ms/IgoNvxf5PxX4Xt9AKgcdtocQPiABNf//f389//9/f02gUgQ7VQGc50JKCggBEAEYASABOAEiPwoGGAEwAUABIikKI0hSU1RfTGFzZXJCZWFtX1RpYnVyb25fOTQyMzg5MjMzMzgwEAEgASoECAEQJioECAIQEjKQAQpLCgoNAOXHQhUAAMhCEgoNAACAPxUAAIA/GgoNAADIQhUAAMhCIgoNmmKTQhUAAMhCKgoNAAASQhUAAMhCPWi4bUJFMguAP00kAIA/EjgIAxABGi1BRUdTX1RpYnVyb25fU2VhdERhc2hib2FyZF9QaWxvdF85NDIzODkyMzMyNzgg2qyvAhoHDRgAqEEYAQ=="
-            }
-          ]
-        }
-      }
-    },
-    {
-      "description": "grpc_frames with the version of the launcher as the game version: the game version has only digits and dots",
-      "direction": "up",
-      "valid": false,
-      "message": {
-        "type": "grpc_frames",
-        "id": "4d2e8f61-3b7a-4c9d-8e1f-5a6b7c8d9e07",
-        "protocol_version": 5,
-        "content": {
-          "connector_id": "grpc",
-          "connector_version": 3,
-          "game_environment": "LIVE",
-          "game_build": "13220821",
-          "game_version": "4.10.3-live.13220821",
-          "frames": [
-            {
-              "observed_at": "2026-11-29T09:52:10.250Z",
-              "bytes": "Gt0BEtoBChlBRUdTX1RpYnVyb25fOTQyMzg5MjMzMjA5EgxBRUdTX1RpYnVyb24gASgBOhQIARABGAEgASgCMAI4AUABSAFQAUKEAQoGCAEQAxgDEkcKBAgBEAESBAgBEAEaBAgBEAEiACoAMAE6AEICCAFKAggBUgQIARABWgQIARABYAFoAXABeAGCAQQIARABiAEBkgEECAEQARoxDQepezUVeQFwPyIFFUXxikAqBR0AAIA/Nf//f389FjMHQUUCqXs1TVGZmT9VEzvFOUoOCAEQARgBIAE4AUABSAEiPwoGGAEwAUABIikKI0hSU1RfTGFzZXJCZWFtX1RpYnVyb25fOTQyMzg5MjMzMzgwEAEgASoECAEQMioECAIQGDKQAQpLCgoNAOXHQhUAAMhCEgoNAACAPxUAAIA/GgoNAADIQhUAAMhCIgoNmmKTQhUAAMhCKgoNAAASQhUAAMhCPe2ubEJFMguAP00kAIA/EjgIAxABGi1BRUdTX1RpYnVyb25fU2VhdERhc2hib2FyZF9QaWxvdF85NDIzODkyMzMyNzgg2qyvAhoHDRgAqEEYAQ=="
-            },
-            {
-              "observed_at": "2026-11-29T09:52:10.312Z",
-              "bytes": "GtcBEtQBChlBRUdTX1RpYnVyb25fOTQyMzg5MjMzMjA5EgxBRUdTX1RpYnVyb24gAToUCAEQBBgBIAIoAjABOAFAAUgBUAFChAEKBBABGAMSRwoECAEQARIECAEQARoECAEQASIAKgAwAToAQgIIAUoCCAFSBAgBEAFaBAgBEAFgAWgBcAF4AYIBBAgBEAGIAQGSAQQIARABGjMNIadzRBVN8ms/IgoNvxf5PxX4Xt9AKgcdtocQPiABNf//f389//9/f02gUgQ7VQGc50JKCggBEAEYASABOAEiPwoGGAEwAUABIikKI0hSU1RfTGFzZXJCZWFtX1RpYnVyb25fOTQyMzg5MjMzMzgwEAEgASoECAEQJioECAIQEjKQAQpLCgoNAOXHQhUAAMhCEgoNAACAPxUAAIA/GgoNAADIQhUAAMhCIgoNmmKTQhUAAMhCKgoNAAASQhUAAMhCPWi4bUJFMguAP00kAIA/EjgIAxABGi1BRUdTX1RpYnVyb25fU2VhdERhc2hib2FyZF9QaWxvdF85NDIzODkyMzMyNzgg2qyvAhoHDRgAqEEYAQ=="
-            }
-          ]
-        }
-      }
-    },
-    {
-      "description": "grpc_frames with a frame that is not Base64",
-      "direction": "up",
-      "valid": false,
-      "message": {
-        "type": "grpc_frames",
-        "id": "4d2e8f61-3b7a-4c9d-8e1f-5a6b7c8d9e08",
-        "protocol_version": 5,
-        "content": {
-          "connector_id": "grpc",
-          "connector_version": 3,
-          "game_environment": "LIVE",
-          "game_build": "13220821",
-          "game_version": "4.10.201.48085",
-          "frames": [
-            {
-              "observed_at": "2026-11-29T09:52:10.250Z",
-              "bytes": "not base64!"
-            }
-          ]
-        }
-      }
-    },
-    {
-      "description": "grpc_frames of the log file connector",
-      "direction": "up",
-      "valid": false,
-      "message": {
-        "type": "grpc_frames",
-        "id": "4d2e8f61-3b7a-4c9d-8e1f-5a6b7c8d9e09",
-        "protocol_version": 5,
-        "content": {
-          "connector_id": "log_file",
-          "connector_version": 3,
-          "game_environment": "LIVE",
-          "game_build": "13220821",
-          "game_version": "4.10.201.48085",
-          "frames": [
-            {
-              "observed_at": "2026-11-29T09:52:10.250Z",
-              "bytes": "Gt0BEtoBChlBRUdTX1RpYnVyb25fOTQyMzg5MjMzMjA5EgxBRUdTX1RpYnVyb24gASgBOhQIARABGAEgASgCMAI4AUABSAFQAUKEAQoGCAEQAxgDEkcKBAgBEAESBAgBEAEaBAgBEAEiACoAMAE6AEICCAFKAggBUgQIARABWgQIARABYAFoAXABeAGCAQQIARABiAEBkgEECAEQARoxDQepezUVeQFwPyIFFUXxikAqBR0AAIA/Nf//f389FjMHQUUCqXs1TVGZmT9VEzvFOUoOCAEQARgBIAE4AUABSAEiPwoGGAEwAUABIikKI0hSU1RfTGFzZXJCZWFtX1RpYnVyb25fOTQyMzg5MjMzMzgwEAEgASoECAEQMioECAIQGDKQAQpLCgoNAOXHQhUAAMhCEgoNAACAPxUAAIA/GgoNAADIQhUAAMhCIgoNmmKTQhUAAMhCKgoNAAASQhUAAMhCPe2ubEJFMguAP00kAIA/EjgIAxABGi1BRUdTX1RpYnVyb25fU2VhdERhc2hib2FyZF9QaWxvdF85NDIzODkyMzMyNzgg2qyvAhoHDRgAqEEYAQ=="
-            },
-            {
-              "observed_at": "2026-11-29T09:52:10.312Z",
-              "bytes": "GtcBEtQBChlBRUdTX1RpYnVyb25fOTQyMzg5MjMzMjA5EgxBRUdTX1RpYnVyb24gAToUCAEQBBgBIAIoAjABOAFAAUgBUAFChAEKBBABGAMSRwoECAEQARIECAEQARoECAEQASIAKgAwAToAQgIIAUoCCAFSBAgBEAFaBAgBEAFgAWgBcAF4AYIBBAgBEAGIAQGSAQQIARABGjMNIadzRBVN8ms/IgoNvxf5PxX4Xt9AKgcdtocQPiABNf//f389//9/f02gUgQ7VQGc50JKCggBEAEYASABOAEiPwoGGAEwAUABIikKI0hSU1RfTGFzZXJCZWFtX1RpYnVyb25fOTQyMzg5MjMzMzgwEAEgASoECAEQJioECAIQEjKQAQpLCgoNAOXHQhUAAMhCEgoNAACAPxUAAIA/GgoNAADIQhUAAMhCIgoNmmKTQhUAAMhCKgoNAAASQhUAAMhCPWi4bUJFMguAP00kAIA/EjgIAxABGi1BRUdTX1RpYnVyb25fU2VhdERhc2hib2FyZF9QaWxvdF85NDIzODkyMzMyNzgg2qyvAhoHDRgAqEEYAQ=="
-            }
-          ]
-        }
-      }
-    },
-    {
-      "description": "grpc_frame_block with three frames and the game context",
-      "direction": "up",
-      "valid": true,
-      "message": {
-        "type": "grpc_frame_block",
-        "id": "5e3f9a72-4c8b-4dae-9f20-6b7c8d9e0f01",
-        "protocol_version": 7,
-        "content": {
-          "connector_id": "grpc",
-          "connector_version": 3,
-          "game_environment": "LIVE",
-          "game_build": "13459838",
-          "game_version": "5.0.202.10025",
-          "stream_id": "0b9c2f4e-6d1a-4c3b-9e8f-7a6b5c4d3e21",
-          "first_sequence": 120,
-          "frame_count": 3,
-          "started_at": "2026-12-19T10:15:30.250Z",
-          "observed_until": "2026-12-19T10:15:31.100Z",
-          "sent_at": "2026-12-19T10:15:31.180Z",
-          "frames": "KLUv/QBYlR8AJrjMS7BWsQ584df7g0o4d9Dh4jwmwtMXYmEjDqrgsecZ8yYoOC49ibGCWRVTAV4cclllD/E0SQxdAFcOotUI5+s9HPZ94VzMckXJVLtlCrEAswC/ABpY838Xsub/L4CqY/SoTxrUHqiD1v57WEVFL3gk/P9NTZN/GgAp1ox/EwAUa/5/Yc3/prPEgx9fKa7Q2oQeoWuaAwZVe5zOpzOa/BRK1KD2uvD3TUgCtddtPaeags7RNVqGI7mYbtSnDtRegRkNcl5n6lHmbtzlIdnMNfJYS1tHucccBqsnkWVdqxqGsZbIlXGeEX5fmIaOrlUNN6ci5FiIp9FRDikz2KLD2/uf5P7/B6+9C+ya7UUK47avNdurtF32WLO9dijEu2xb4/aF15rt5bITbJhJiikNuY0m2eHXpcDK4haGAcmtTW/5ygrx7mqtpqhBkqdv8LDmFiY36Yd/mvD/2ykc838bReT/2+IOUyP/ptTI/7f3hM2VMFlAzutSDEDtdalzda5szHvLaVyNudzusDcWdiagdsosS7JkVyv7M3Pf3uLE3C6779um7FoBxYHZKpSu4bYuguI8LgjGmv8DPidfycxYqYKRLQSVTwN+qtpTtlJxGZgZK30cKNhEofY+zJSG3EbtaSrzfMQ8jY6W7LiBuooLL8D+10H/f5YkycJKLg+xQ51mQC3RsFHDxDznpDzmf0lb/JvQnP9vQFqycRszFIFy+ma0jxv4SuGVTHQADg5VDZBNA4NuiJLzgspYrUyp6/+Dpfo71PpwG7a1bpHkxTr6hB79fyWxy7xCi46Mz2JOBP/MenYo40Ju+8ZmPS47AUvodpCJ+A5bswVGQmZcUDKrJHTRC1XNEZIkMKir6MULmuLflG6IPW4mgumd8KClpAueWIExz1+2UNxeRYP7OnaZqwTCkiRZtmZ7sTS4r13m6mmrOs8VpEH9/9+FLKoAmRg9QXhEiLhyJUQP1dQ6b/8teN0KNchtD5rkYjgiIWdEPI2OnNyggByKKSQQ/w/koskZ7Pa2j3AfYRzTPoCyzVqaENwaf2YujeYCrSexx9q4z+DWaIs5kftym5G/NKG2doMghDloGwRFqGE0ZohhSBERiURGxMRtsAKpEaHSARJgQJoUxQSMGibcKBM3QcVMMBkL29gC9iIbrfKxws0dad/1dIHbXnwaKPe4URXykgk2IeJSbalRIK2bVtOP4iiTnBBGh4edEdif4xyWdbBhIBv9sxydxMFo6PJi8V0ZYrO+/Y/gr1DTH3mOkUgnPjJHBwgTxtgx9X0tfh8FnE/v2F+L9+HJPbTLw3Q+XNjUyGtoyjHiqAWuptEbMDFLmJxBHB0E/gE="
-        }
-      }
-    },
-    {
-      "description": "grpc_frame_block without frames: the game sends only the same frame",
-      "direction": "up",
-      "valid": true,
-      "message": {
-        "type": "grpc_frame_block",
-        "id": "5e3f9a72-4c8b-4dae-9f20-6b7c8d9e0f02",
-        "protocol_version": 7,
-        "content": {
-          "connector_id": "grpc",
-          "connector_version": 3,
-          "game_environment": "LIVE",
-          "game_build": "13459838",
-          "game_version": "5.0.202.10025",
-          "stream_id": "0b9c2f4e-6d1a-4c3b-9e8f-7a6b5c4d3e21",
-          "first_sequence": 123,
-          "frame_count": 0,
-          "started_at": "2026-12-19T10:15:31.150Z",
-          "observed_until": "2026-12-19T10:15:41.100Z",
-          "sent_at": "2026-12-19T10:15:41.180Z",
-          "frames": ""
-        }
-      }
-    },
-    {
-      "description": "grpc_frame_block without a game environment, a game build and a game version",
-      "direction": "up",
-      "valid": true,
-      "message": {
-        "type": "grpc_frame_block",
-        "id": "5e3f9a72-4c8b-4dae-9f20-6b7c8d9e0f03",
-        "protocol_version": 7,
-        "content": {
-          "connector_id": "grpc",
-          "connector_version": 3,
-          "game_environment": null,
-          "game_build": null,
-          "game_version": null,
-          "stream_id": "0b9c2f4e-6d1a-4c3b-9e8f-7a6b5c4d3e21",
-          "first_sequence": 120,
-          "frame_count": 3,
-          "started_at": "2026-12-19T10:15:30.250Z",
-          "observed_until": "2026-12-19T10:15:31.100Z",
-          "sent_at": "2026-12-19T10:15:31.180Z",
-          "frames": "KLUv/QBYlR8AJrjMS7BWsQ584df7g0o4d9Dh4jwmwtMXYmEjDqrgsecZ8yYoOC49ibGCWRVTAV4cclllD/E0SQxdAFcOotUI5+s9HPZ94VzMckXJVLtlCrEAswC/ABpY838Xsub/L4CqY/SoTxrUHqiD1v57WEVFL3gk/P9NTZN/GgAp1ox/EwAUa/5/Yc3/prPEgx9fKa7Q2oQeoWuaAwZVe5zOpzOa/BRK1KD2uvD3TUgCtddtPaeags7RNVqGI7mYbtSnDtRegRkNcl5n6lHmbtzlIdnMNfJYS1tHucccBqsnkWVdqxqGsZbIlXGeEX5fmIaOrlUNN6ci5FiIp9FRDikz2KLD2/uf5P7/B6+9C+ya7UUK47avNdurtF32WLO9dijEu2xb4/aF15rt5bITbJhJiikNuY0m2eHXpcDK4haGAcmtTW/5ygrx7mqtpqhBkqdv8LDmFiY36Yd/mvD/2ykc838bReT/2+IOUyP/ptTI/7f3hM2VMFlAzutSDEDtdalzda5szHvLaVyNudzusDcWdiagdsosS7JkVyv7M3Pf3uLE3C6779um7FoBxYHZKpSu4bYuguI8LgjGmv8DPidfycxYqYKRLQSVTwN+qtpTtlJxGZgZK30cKNhEofY+zJSG3EbtaSrzfMQ8jY6W7LiBuooLL8D+10H/f5YkycJKLg+xQ51mQC3RsFHDxDznpDzmf0lb/JvQnP9vQFqycRszFIFy+ma0jxv4SuGVTHQADg5VDZBNA4NuiJLzgspYrUyp6/+Dpfo71PpwG7a1bpHkxTr6hB79fyWxy7xCi46Mz2JOBP/MenYo40Ju+8ZmPS47AUvodpCJ+A5bswVGQmZcUDKrJHTRC1XNEZIkMKir6MULmuLflG6IPW4mgumd8KClpAueWIExz1+2UNxeRYP7OnaZqwTCkiRZtmZ7sTS4r13m6mmrOs8VpEH9/9+FLKoAmRg9QXhEiLhyJUQP1dQ6b/8teN0KNchtD5rkYjgiIWdEPI2OnNyggByKKSQQ/w/koskZ7Pa2j3AfYRzTPoCyzVqaENwaf2YujeYCrSexx9q4z+DWaIs5kftym5G/NKG2doMghDloGwRFqGE0ZohhSBERiURGxMRtsAKpEaHSARJgQJoUxQSMGibcKBM3QcVMMBkL29gC9iIbrfKxws0dad/1dIHbXnwaKPe4URXykgk2IeJSbalRIK2bVtOP4iiTnBBGh4edEdif4xyWdbBhIBv9sxydxMFo6PJi8V0ZYrO+/Y/gr1DTH3mOkUgnPjJHBwgTxtgx9X0tfh8FnE/v2F+L9+HJPbTLw3Q+XNjUyGtoyjHiqAWuptEbMDFLmJxBHB0E/gE="
-        }
-      }
-    },
-    {
-      "description": "grpc_frame_block with frames and without bytes",
-      "direction": "up",
-      "valid": false,
-      "message": {
-        "type": "grpc_frame_block",
-        "id": "5e3f9a72-4c8b-4dae-9f20-6b7c8d9e0f04",
-        "protocol_version": 7,
-        "content": {
-          "connector_id": "grpc",
-          "connector_version": 3,
-          "game_environment": "LIVE",
-          "game_build": "13459838",
-          "game_version": "5.0.202.10025",
-          "stream_id": "0b9c2f4e-6d1a-4c3b-9e8f-7a6b5c4d3e21",
-          "first_sequence": 120,
-          "frame_count": 3,
-          "started_at": "2026-12-19T10:15:30.250Z",
-          "observed_until": "2026-12-19T10:15:31.100Z",
-          "sent_at": "2026-12-19T10:15:31.180Z",
-          "frames": ""
-        }
-      }
-    },
-    {
-      "description": "grpc_frame_block without frames and with bytes",
-      "direction": "up",
-      "valid": false,
-      "message": {
-        "type": "grpc_frame_block",
-        "id": "5e3f9a72-4c8b-4dae-9f20-6b7c8d9e0f05",
-        "protocol_version": 7,
-        "content": {
-          "connector_id": "grpc",
-          "connector_version": 3,
-          "game_environment": "LIVE",
-          "game_build": "13459838",
-          "game_version": "5.0.202.10025",
-          "stream_id": "0b9c2f4e-6d1a-4c3b-9e8f-7a6b5c4d3e21",
-          "first_sequence": 120,
-          "frame_count": 0,
-          "started_at": "2026-12-19T10:15:30.250Z",
-          "observed_until": "2026-12-19T10:15:31.100Z",
-          "sent_at": "2026-12-19T10:15:31.180Z",
-          "frames": "KLUv/QBYlR8AJrjMS7BWsQ584df7g0o4d9Dh4jwmwtMXYmEjDqrgsecZ8yYoOC49ibGCWRVTAV4cclllD/E0SQxdAFcOotUI5+s9HPZ94VzMckXJVLtlCrEAswC/ABpY838Xsub/L4CqY/SoTxrUHqiD1v57WEVFL3gk/P9NTZN/GgAp1ox/EwAUa/5/Yc3/prPEgx9fKa7Q2oQeoWuaAwZVe5zOpzOa/BRK1KD2uvD3TUgCtddtPaeags7RNVqGI7mYbtSnDtRegRkNcl5n6lHmbtzlIdnMNfJYS1tHucccBqsnkWVdqxqGsZbIlXGeEX5fmIaOrlUNN6ci5FiIp9FRDikz2KLD2/uf5P7/B6+9C+ya7UUK47avNdurtF32WLO9dijEu2xb4/aF15rt5bITbJhJiikNuY0m2eHXpcDK4haGAcmtTW/5ygrx7mqtpqhBkqdv8LDmFiY36Yd/mvD/2ykc838bReT/2+IOUyP/ptTI/7f3hM2VMFlAzutSDEDtdalzda5szHvLaVyNudzusDcWdiagdsosS7JkVyv7M3Pf3uLE3C6779um7FoBxYHZKpSu4bYuguI8LgjGmv8DPidfycxYqYKRLQSVTwN+qtpTtlJxGZgZK30cKNhEofY+zJSG3EbtaSrzfMQ8jY6W7LiBuooLL8D+10H/f5YkycJKLg+xQ51mQC3RsFHDxDznpDzmf0lb/JvQnP9vQFqycRszFIFy+ma0jxv4SuGVTHQADg5VDZBNA4NuiJLzgspYrUyp6/+Dpfo71PpwG7a1bpHkxTr6hB79fyWxy7xCi46Mz2JOBP/MenYo40Ju+8ZmPS47AUvodpCJ+A5bswVGQmZcUDKrJHTRC1XNEZIkMKir6MULmuLflG6IPW4mgumd8KClpAueWIExz1+2UNxeRYP7OnaZqwTCkiRZtmZ7sTS4r13m6mmrOs8VpEH9/9+FLKoAmRg9QXhEiLhyJUQP1dQ6b/8teN0KNchtD5rkYjgiIWdEPI2OnNyggByKKSQQ/w/koskZ7Pa2j3AfYRzTPoCyzVqaENwaf2YujeYCrSexx9q4z+DWaIs5kftym5G/NKG2doMghDloGwRFqGE0ZohhSBERiURGxMRtsAKpEaHSARJgQJoUxQSMGibcKBM3QcVMMBkL29gC9iIbrfKxws0dad/1dIHbXnwaKPe4URXykgk2IeJSbalRIK2bVtOP4iiTnBBGh4edEdif4xyWdbBhIBv9sxydxMFo6PJi8V0ZYrO+/Y/gr1DTH3mOkUgnPjJHBwgTxtgx9X0tfh8FnE/v2F+L9+HJPbTLw3Q+XNjUyGtoyjHiqAWuptEbMDFLmJxBHB0E/gE="
-        }
-      }
-    },
-    {
-      "description": "grpc_frame_block with a negative sequence",
-      "direction": "up",
-      "valid": false,
-      "message": {
-        "type": "grpc_frame_block",
-        "id": "5e3f9a72-4c8b-4dae-9f20-6b7c8d9e0f06",
-        "protocol_version": 7,
-        "content": {
-          "connector_id": "grpc",
-          "connector_version": 3,
-          "game_environment": "LIVE",
-          "game_build": "13459838",
-          "game_version": "5.0.202.10025",
-          "stream_id": "0b9c2f4e-6d1a-4c3b-9e8f-7a6b5c4d3e21",
-          "first_sequence": -1,
-          "frame_count": 3,
-          "started_at": "2026-12-19T10:15:30.250Z",
-          "observed_until": "2026-12-19T10:15:31.100Z",
-          "sent_at": "2026-12-19T10:15:31.180Z",
-          "frames": "KLUv/QBYlR8AJrjMS7BWsQ584df7g0o4d9Dh4jwmwtMXYmEjDqrgsecZ8yYoOC49ibGCWRVTAV4cclllD/E0SQxdAFcOotUI5+s9HPZ94VzMckXJVLtlCrEAswC/ABpY838Xsub/L4CqY/SoTxrUHqiD1v57WEVFL3gk/P9NTZN/GgAp1ox/EwAUa/5/Yc3/prPEgx9fKa7Q2oQeoWuaAwZVe5zOpzOa/BRK1KD2uvD3TUgCtddtPaeags7RNVqGI7mYbtSnDtRegRkNcl5n6lHmbtzlIdnMNfJYS1tHucccBqsnkWVdqxqGsZbIlXGeEX5fmIaOrlUNN6ci5FiIp9FRDikz2KLD2/uf5P7/B6+9C+ya7UUK47avNdurtF32WLO9dijEu2xb4/aF15rt5bITbJhJiikNuY0m2eHXpcDK4haGAcmtTW/5ygrx7mqtpqhBkqdv8LDmFiY36Yd/mvD/2ykc838bReT/2+IOUyP/ptTI/7f3hM2VMFlAzutSDEDtdalzda5szHvLaVyNudzusDcWdiagdsosS7JkVyv7M3Pf3uLE3C6779um7FoBxYHZKpSu4bYuguI8LgjGmv8DPidfycxYqYKRLQSVTwN+qtpTtlJxGZgZK30cKNhEofY+zJSG3EbtaSrzfMQ8jY6W7LiBuooLL8D+10H/f5YkycJKLg+xQ51mQC3RsFHDxDznpDzmf0lb/JvQnP9vQFqycRszFIFy+ma0jxv4SuGVTHQADg5VDZBNA4NuiJLzgspYrUyp6/+Dpfo71PpwG7a1bpHkxTr6hB79fyWxy7xCi46Mz2JOBP/MenYo40Ju+8ZmPS47AUvodpCJ+A5bswVGQmZcUDKrJHTRC1XNEZIkMKir6MULmuLflG6IPW4mgumd8KClpAueWIExz1+2UNxeRYP7OnaZqwTCkiRZtmZ7sTS4r13m6mmrOs8VpEH9/9+FLKoAmRg9QXhEiLhyJUQP1dQ6b/8teN0KNchtD5rkYjgiIWdEPI2OnNyggByKKSQQ/w/koskZ7Pa2j3AfYRzTPoCyzVqaENwaf2YujeYCrSexx9q4z+DWaIs5kftym5G/NKG2doMghDloGwRFqGE0ZohhSBERiURGxMRtsAKpEaHSARJgQJoUxQSMGibcKBM3QcVMMBkL29gC9iIbrfKxws0dad/1dIHbXnwaKPe4URXykgk2IeJSbalRIK2bVtOP4iiTnBBGh4edEdif4xyWdbBhIBv9sxydxMFo6PJi8V0ZYrO+/Y/gr1DTH3mOkUgnPjJHBwgTxtgx9X0tfh8FnE/v2F+L9+HJPbTLw3Q+XNjUyGtoyjHiqAWuptEbMDFLmJxBHB0E/gE="
-        }
-      }
-    },
-    {
-      "description": "grpc_frame_block with more frames than the limit",
-      "direction": "up",
-      "valid": false,
-      "message": {
-        "type": "grpc_frame_block",
-        "id": "5e3f9a72-4c8b-4dae-9f20-6b7c8d9e0f07",
-        "protocol_version": 7,
-        "content": {
-          "connector_id": "grpc",
-          "connector_version": 3,
-          "game_environment": "LIVE",
-          "game_build": "13459838",
-          "game_version": "5.0.202.10025",
-          "stream_id": "0b9c2f4e-6d1a-4c3b-9e8f-7a6b5c4d3e21",
-          "first_sequence": 120,
-          "frame_count": 601,
-          "started_at": "2026-12-19T10:15:30.250Z",
-          "observed_until": "2026-12-19T10:15:31.100Z",
-          "sent_at": "2026-12-19T10:15:31.180Z",
-          "frames": "KLUv/QBYlR8AJrjMS7BWsQ584df7g0o4d9Dh4jwmwtMXYmEjDqrgsecZ8yYoOC49ibGCWRVTAV4cclllD/E0SQxdAFcOotUI5+s9HPZ94VzMckXJVLtlCrEAswC/ABpY838Xsub/L4CqY/SoTxrUHqiD1v57WEVFL3gk/P9NTZN/GgAp1ox/EwAUa/5/Yc3/prPEgx9fKa7Q2oQeoWuaAwZVe5zOpzOa/BRK1KD2uvD3TUgCtddtPaeags7RNVqGI7mYbtSnDtRegRkNcl5n6lHmbtzlIdnMNfJYS1tHucccBqsnkWVdqxqGsZbIlXGeEX5fmIaOrlUNN6ci5FiIp9FRDikz2KLD2/uf5P7/B6+9C+ya7UUK47avNdurtF32WLO9dijEu2xb4/aF15rt5bITbJhJiikNuY0m2eHXpcDK4haGAcmtTW/5ygrx7mqtpqhBkqdv8LDmFiY36Yd/mvD/2ykc838bReT/2+IOUyP/ptTI/7f3hM2VMFlAzutSDEDtdalzda5szHvLaVyNudzusDcWdiagdsosS7JkVyv7M3Pf3uLE3C6779um7FoBxYHZKpSu4bYuguI8LgjGmv8DPidfycxYqYKRLQSVTwN+qtpTtlJxGZgZK30cKNhEofY+zJSG3EbtaSrzfMQ8jY6W7LiBuooLL8D+10H/f5YkycJKLg+xQ51mQC3RsFHDxDznpDzmf0lb/JvQnP9vQFqycRszFIFy+ma0jxv4SuGVTHQADg5VDZBNA4NuiJLzgspYrUyp6/+Dpfo71PpwG7a1bpHkxTr6hB79fyWxy7xCi46Mz2JOBP/MenYo40Ju+8ZmPS47AUvodpCJ+A5bswVGQmZcUDKrJHTRC1XNEZIkMKir6MULmuLflG6IPW4mgumd8KClpAueWIExz1+2UNxeRYP7OnaZqwTCkiRZtmZ7sTS4r13m6mmrOs8VpEH9/9+FLKoAmRg9QXhEiLhyJUQP1dQ6b/8teN0KNchtD5rkYjgiIWdEPI2OnNyggByKKSQQ/w/koskZ7Pa2j3AfYRzTPoCyzVqaENwaf2YujeYCrSexx9q4z+DWaIs5kftym5G/NKG2doMghDloGwRFqGE0ZohhSBERiURGxMRtsAKpEaHSARJgQJoUxQSMGibcKBM3QcVMMBkL29gC9iIbrfKxws0dad/1dIHbXnwaKPe4URXykgk2IeJSbalRIK2bVtOP4iiTnBBGh4edEdif4xyWdbBhIBv9sxydxMFo6PJi8V0ZYrO+/Y/gr1DTH3mOkUgnPjJHBwgTxtgx9X0tfh8FnE/v2F+L9+HJPbTLw3Q+XNjUyGtoyjHiqAWuptEbMDFLmJxBHB0E/gE="
-        }
-      }
-    },
-    {
-      "description": "grpc_frame_block without the field sent_at",
-      "direction": "up",
-      "valid": false,
-      "message": {
-        "type": "grpc_frame_block",
-        "id": "5e3f9a72-4c8b-4dae-9f20-6b7c8d9e0f08",
-        "protocol_version": 7,
-        "content": {
-          "connector_id": "grpc",
-          "connector_version": 3,
-          "game_environment": "LIVE",
-          "game_build": "13459838",
-          "game_version": "5.0.202.10025",
-          "stream_id": "0b9c2f4e-6d1a-4c3b-9e8f-7a6b5c4d3e21",
-          "first_sequence": 120,
-          "frame_count": 3,
-          "started_at": "2026-12-19T10:15:30.250Z",
-          "observed_until": "2026-12-19T10:15:31.100Z",
-          "frames": "KLUv/QBYlR8AJrjMS7BWsQ584df7g0o4d9Dh4jwmwtMXYmEjDqrgsecZ8yYoOC49ibGCWRVTAV4cclllD/E0SQxdAFcOotUI5+s9HPZ94VzMckXJVLtlCrEAswC/ABpY838Xsub/L4CqY/SoTxrUHqiD1v57WEVFL3gk/P9NTZN/GgAp1ox/EwAUa/5/Yc3/prPEgx9fKa7Q2oQeoWuaAwZVe5zOpzOa/BRK1KD2uvD3TUgCtddtPaeags7RNVqGI7mYbtSnDtRegRkNcl5n6lHmbtzlIdnMNfJYS1tHucccBqsnkWVdqxqGsZbIlXGeEX5fmIaOrlUNN6ci5FiIp9FRDikz2KLD2/uf5P7/B6+9C+ya7UUK47avNdurtF32WLO9dijEu2xb4/aF15rt5bITbJhJiikNuY0m2eHXpcDK4haGAcmtTW/5ygrx7mqtpqhBkqdv8LDmFiY36Yd/mvD/2ykc838bReT/2+IOUyP/ptTI/7f3hM2VMFlAzutSDEDtdalzda5szHvLaVyNudzusDcWdiagdsosS7JkVyv7M3Pf3uLE3C6779um7FoBxYHZKpSu4bYuguI8LgjGmv8DPidfycxYqYKRLQSVTwN+qtpTtlJxGZgZK30cKNhEofY+zJSG3EbtaSrzfMQ8jY6W7LiBuooLL8D+10H/f5YkycJKLg+xQ51mQC3RsFHDxDznpDzmf0lb/JvQnP9vQFqycRszFIFy+ma0jxv4SuGVTHQADg5VDZBNA4NuiJLzgspYrUyp6/+Dpfo71PpwG7a1bpHkxTr6hB79fyWxy7xCi46Mz2JOBP/MenYo40Ju+8ZmPS47AUvodpCJ+A5bswVGQmZcUDKrJHTRC1XNEZIkMKir6MULmuLflG6IPW4mgumd8KClpAueWIExz1+2UNxeRYP7OnaZqwTCkiRZtmZ7sTS4r13m6mmrOs8VpEH9/9+FLKoAmRg9QXhEiLhyJUQP1dQ6b/8teN0KNchtD5rkYjgiIWdEPI2OnNyggByKKSQQ/w/koskZ7Pa2j3AfYRzTPoCyzVqaENwaf2YujeYCrSexx9q4z+DWaIs5kftym5G/NKG2doMghDloGwRFqGE0ZohhSBERiURGxMRtsAKpEaHSARJgQJoUxQSMGibcKBM3QcVMMBkL29gC9iIbrfKxws0dad/1dIHbXnwaKPe4URXykgk2IeJSbalRIK2bVtOP4iiTnBBGh4edEdif4xyWdbBhIBv9sxydxMFo6PJi8V0ZYrO+/Y/gr1DTH3mOkUgnPjJHBwgTxtgx9X0tfh8FnE/v2F+L9+HJPbTLw3Q+XNjUyGtoyjHiqAWuptEbMDFLmJxBHB0E/gE="
-        }
-      }
-    },
-    {
-      "description": "grpc_frame_block with bytes that are not Base64",
-      "direction": "up",
-      "valid": false,
-      "message": {
-        "type": "grpc_frame_block",
-        "id": "5e3f9a72-4c8b-4dae-9f20-6b7c8d9e0f09",
-        "protocol_version": 7,
-        "content": {
-          "connector_id": "grpc",
-          "connector_version": 3,
-          "game_environment": "LIVE",
-          "game_build": "13459838",
-          "game_version": "5.0.202.10025",
-          "stream_id": "0b9c2f4e-6d1a-4c3b-9e8f-7a6b5c4d3e21",
-          "first_sequence": 120,
-          "frame_count": 3,
-          "started_at": "2026-12-19T10:15:30.250Z",
-          "observed_until": "2026-12-19T10:15:31.100Z",
-          "sent_at": "2026-12-19T10:15:31.180Z",
-          "frames": "not base64"
         }
       }
     },
