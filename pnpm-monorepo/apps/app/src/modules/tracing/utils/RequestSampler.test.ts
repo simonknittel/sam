@@ -1,6 +1,7 @@
 import { ROOT_CONTEXT, SpanKind, type Attributes } from "@opentelemetry/api";
 import { SamplingDecision } from "@opentelemetry/sdk-trace-node";
 import { ATTR_URL_PATH } from "@opentelemetry/semantic-conventions";
+import { RUNTIME_CONNECTION_TOKEN_PATH } from "@sam-monorepo/domain";
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { RequestSampler } from "./RequestSampler";
@@ -28,7 +29,7 @@ const countSampledRequests = (attributes: Attributes) => {
 };
 
 describe("RequestSampler", () => {
-  it("records 1 of 10 requests with only the polling procedures of the consumers", () => {
+  it("records 1 of 10 polling requests of the Remote Control Program", () => {
     for (const attributes of [
       { [ATTR_URL_PATH]: POLLING_PATH },
       // The tracer of Next.js gives the target with the query string of a batched request
@@ -36,6 +37,7 @@ describe("RequestSampler", () => {
         "http.target": "/api/trpc/lineupLiveStatus.watchCurrentStates?batch=1",
       },
       { [ATTR_URL_PATH]: POLLING_PATH.replaceAll(",", "%2C") },
+      { "http.target": RUNTIME_CONNECTION_TOKEN_PATH },
     ]) {
       const sampledCount = countSampledRequests(attributes);
       expect(sampledCount).toBeGreaterThan(TRACE_IDS.length * 0.07);
@@ -48,7 +50,7 @@ describe("RequestSampler", () => {
       // A batch with a different procedure
       {
         [ATTR_URL_PATH]:
-          "/api/trpc/lineupLiveStatus.watchCurrentStates,remoteControlProgram.listOwnRuntimes",
+          "/api/trpc/lineupLiveStatus.watchCurrentStates,remoteControlProgram.requestGameAction",
       },
       { [ATTR_URL_PATH]: "/api/trpc/logAnalyzer.readEntries" },
       { "http.target": "/events/123" },

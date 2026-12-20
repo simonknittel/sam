@@ -54,7 +54,7 @@ const sdk = new NodeSDK({
   ],
   // Only the root span of a request carries the path. The wrapper hands the
   // decision of the root to all children, thus a ping creates no span at all,
-  // and 9 of 10 polls of the lineup status send no spans (`RequestSampler`).
+  // and 9 of 10 polls of the Remote Control Program send no spans (`RequestSampler`).
   // A caller which sends a sampled traceparent must not lift the filter,
   // therefore the same sampler also decides for a remote parent.
   sampler: new ParentBasedSampler({

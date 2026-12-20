@@ -714,7 +714,7 @@ The paths of the pnpm monorepo are relative to `pnpm-monorepo/`. Update this tab
 
 ## Operations and tests
 
-- The relay service sends metrics (the connections, the messages, the errors, the delays, the frames that do not decode with their mapping version) and traces (decision 28). It records 1 of 10 traces of the frame blocks and of the state messages to the viewers, and all other traces. The app records 1 of 10 requests that contain only the polling procedures of the consumers (the request of the lineup status and the renewal of the watch lease of the Log Analyzer). The sampling does not apply to the errors: each error goes into the logs, and the relay service also counts it in its metrics.
+- The relay service sends metrics (the connections, the messages, the errors, the delays, the frames that do not decode with their mapping version) and traces (decision 28). It records 1 of 10 traces of the frame blocks and of the state messages to the viewers, and all other traces. The app records 1 of 10 polling requests: the procedures that the pages call again and again in the background, and the connection tokens of the runtimes. The sampling does not apply to the errors: each error goes into the logs, and the relay service also counts it in its metrics.
 - The relay service reads the Unleash flag with its own Unleash client.
 - The preview deployments have no relay service (decision 29). The browser runtime then works only on the machine.
 - A fake gRPC server replays recorded frames. Thus the tests of the gRPC connector need no game. The tests of the mappings use the [shared test data](../../../remote-control-program-fixtures/README.md#grpc-frames).
