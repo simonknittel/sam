@@ -11,7 +11,7 @@ interface Props
       | "trigger"
       | "triggerClassName"
       | "triggerTitle"
-      | "openOnHover"
+      | "pinOnInteraction"
       | "anchor"
       | "side"
     >,

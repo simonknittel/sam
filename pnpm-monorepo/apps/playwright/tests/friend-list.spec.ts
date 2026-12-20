@@ -145,9 +145,13 @@ test("the friend list shows the viewer, who shares live data with them and what 
   const details = page.getByRole("dialog", {
     name: "Live-Status von friends-pilot",
   });
-  await pilotItem
-    .getByRole("button", { name: "Weitere Details zu friends-pilot" })
-    .click();
+  const detailsTrigger = pilotItem.getByRole("button", {
+    name: "Weitere Details zu friends-pilot",
+  });
+  await detailsTrigger.hover();
+  await expect(details).toBeVisible();
+  // The press keeps it open while the pointer moves to it
+  await detailsTrigger.click();
   await details.getByText("Gesundheit").hover();
   await expect(details).toContainText("RSI Apollo Medivac");
   await expect(popover).toBeVisible();
