@@ -1,4 +1,9 @@
-import type { Locator, Page, WebSocket } from "@playwright/test";
+import type {
+  BrowserContext,
+  Locator,
+  Page,
+  WebSocket,
+} from "@playwright/test";
 import type { PrismaClient } from "@sam-monorepo/database/client";
 import type { TestCitizen } from "./factories";
 import {
@@ -174,6 +179,71 @@ export const pickLogFolderInPopover = async (page: Page) => {
     .getByRole("button", { name: "Ordner wählen", exact: true })
     .click();
   await expect(runtimeState(page, "Läuft")).toBeVisible();
+};
+
+/** How the browser fails when the runtime loads the stored log folder */
+export enum LogFolderFailure {
+  Rejects = "rejects",
+  NeverAnswers = "never_answers",
+}
+
+/**
+ * From the next page load on, the browser does not tell the permission of a
+ * folder handle. Returns the function that ends the failure in the open page.
+ */
+export const breakLogFolderAccess = async (
+  page: Page,
+  failure: LogFolderFailure,
+) => {
+  await page.addInitScript((isRejected) => {
+    // The DOM types of TypeScript do not have the method
+    const prototype = FileSystemHandle.prototype as unknown as {
+      queryPermission: () => Promise<PermissionState>;
+    };
+    const { queryPermission } = prototype;
+    prototype.queryPermission = () =>
+      isRejected
+        ? Promise.reject(new DOMException("Broken handle", "UnknownError"))
+        : new Promise(() => undefined);
+    Object.assign(window, {
+      repairLogFolderAccess: () => {
+        prototype.queryPermission = queryPermission;
+      },
+    });
+  }, failure === LogFolderFailure.Rejects);
+
+  return () =>
+    page.evaluate(() =>
+      (
+        window as unknown as { repairLogFolderAccess: () => void }
+      ).repairLogFolderAccess(),
+    );
+};
+
+/**
+ * Opens a tab that holds the Web Lock of the browser runtime of the citizen
+ * (see `getBrowserRuntimeChannelName()` of the app), but answers no message
+ */
+export const openSilentRuntimeTab = async (
+  context: BrowserContext,
+  citizen: TestCitizen,
+) => {
+  const tab = await context.newPage();
+  await tab.route("**/silent-runtime-tab", (route) =>
+    route.fulfill({ contentType: "text/html", body: "<!doctype html>" }),
+  );
+  await tab.goto("/silent-runtime-tab");
+  await tab.evaluate(
+    (lockName) =>
+      new Promise<void>((resolve) => {
+        void navigator.locks.request(lockName, () => {
+          resolve();
+          return new Promise(() => undefined);
+        });
+      }),
+    `remote_control_program_browser_runtime:${citizen.entity.id}`,
+  );
+  return tab;
 };
 
 /** Selects the log folder in the popover. The popover stays open. */

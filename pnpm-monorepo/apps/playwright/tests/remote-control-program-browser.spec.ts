@@ -15,13 +15,16 @@ import {
   stubDirectoryPicker,
 } from "../fixtures/log-analyzer";
 import {
+  breakLogFolderAccess,
   closeSharingPopover,
   expectUploadedLines,
   logEntryTypesToggle,
   logFileConnectorTab,
+  LogFolderFailure,
   logFolderRow,
   openOlderEntriesUpload,
   openSharingPopover,
+  openSilentRuntimeTab,
   pickLogFolderInPopover,
   recordRelayConnections,
   relayConnectionState,
@@ -49,6 +52,13 @@ import { expect, test } from "../fixtures/test";
 
 /** Two tabs and some reads of the folder */
 const RUNTIME_TEST_TIMEOUT = 120_000;
+
+/**
+ * Longer than the timeouts after which the runtime stops to wait for the
+ * browser (`logFolder.ts` of the app) and for a different tab
+ * (`BrowserRuntimeController.ts`)
+ */
+const MISSING_ANSWER_TIMEOUT = 20_000;
 
 /**
  * The popover lists about 50 types of log entries in sections. A Tab moves
@@ -143,6 +153,63 @@ test("a second tab uses the runtime of the first tab, and starts a new runtime w
   const lineAfterTheChange = blueprintLine(new Date(), "Nach dem Tabwechsel");
   await appendLogLines(secondTab, [lineAfterTheChange]);
   await expectUploadedLines(prisma, owner, [lineAfterTheChange]);
+});
+
+for (const failure of Object.values(LogFolderFailure))
+  test(`the owner selects the log folder again when the access to the stored folder fails: ${failure}`, async ({
+    page,
+    prisma,
+    signIn,
+  }) => {
+    const owner = await createCitizen(prisma, {
+      handle: "rcp-folder",
+      permissionStrings: [REMOTE_CONTROL_PROGRAM_PERMISSION],
+    });
+    await signIn(owner.user);
+    await stubDirectoryPicker(page, []);
+    await page.goto("/app/dashboard");
+    await startBrowserRuntime(page);
+
+    const repairLogFolderAccess = await breakLogFolderAccess(page, failure);
+    await page.reload();
+    await openSharingPopover(page);
+    await expect(
+      sharingPopoverSection(page, SharingPopoverSection.ThisBrowser).getByText(
+        "Dein Log-Ordner konnte nicht geladen werden.",
+      ),
+    ).toBeVisible({ timeout: MISSING_ANSWER_TIMEOUT });
+
+    await repairLogFolderAccess();
+    await pickLogFolderInPopover(page);
+  });
+
+test("a tab asks the owner to close the other tabs when the tab of the runtime does not answer", async ({
+  page,
+  context,
+  prisma,
+  signIn,
+}) => {
+  const owner = await createCitizen(prisma, {
+    handle: "rcp-silent",
+    permissionStrings: [REMOTE_CONTROL_PROGRAM_PERMISSION],
+  });
+  await signIn(owner.user);
+  const silentTab = await openSilentRuntimeTab(context, owner);
+
+  await page.goto("/app/dashboard");
+  await openSharingPopover(page);
+  const browserSection = sharingPopoverSection(
+    page,
+    SharingPopoverSection.ThisBrowser,
+  );
+  await expect(
+    browserSection.getByText("Schließe alle anderen SAM-Tabs"),
+  ).toBeVisible({ timeout: MISSING_ANSWER_TIMEOUT });
+
+  await silentTab.close();
+  await expect(
+    browserSection.getByText("Nicht ausgewählt", { exact: true }),
+  ).toBeVisible();
 });
 
 test("a citizen who logs in after a different citizen in the same browser gets neither the folder nor the lines of the other citizen", async ({
