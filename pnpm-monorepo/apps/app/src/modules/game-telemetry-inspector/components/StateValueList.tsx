@@ -1,8 +1,8 @@
-import { BreakableName } from "@/modules/common/components/BreakableName";
 import { LIVE_STATUS_SEVERITY_CLASS_NAMES } from "@/modules/events/components/LineupLiveStatus/liveStatusSeverityClassNames";
 import { VALUE_SEVERITY_TEXTS } from "@/modules/events/components/LineupLiveStatus/liveStatusTexts";
 import type { LiveStatusSeverity } from "@/modules/events/utils/lineupLiveStatus";
 import {
+  getStateFieldDescription,
   hasStateFieldHistory,
   StateFieldContentKind,
   type FieldHistoryRange,
@@ -15,6 +15,7 @@ import {
   type StateValueRow,
 } from "../utils/stateValueRows";
 import { FieldHistoryPopover } from "./field-history/FieldHistoryPopover";
+import { FieldName } from "./FieldName";
 
 interface RowContextProps {
   readonly ownerCitizenId: string;
@@ -34,8 +35,8 @@ interface Props extends RowContextProps {
 }
 
 /**
- * Each field of the value of a state with its JSON path and the popover with
- * its history. A wide screen shows the rows in two columns.
+ * Each field of the value of a state with its JSON path, the popover with its
+ * description and the popover with its history. A wide screen shows the rows in two columns.
  *
  * The columns are CSS columns of one list: when the number of the fields
  * changes, a row can move to the other column and keep its open popover.
@@ -77,7 +78,10 @@ const StateValueListRow = ({
     // The paths are longer than most values
     <div className="grid break-inside-avoid grid-cols-[minmax(0,3fr)_minmax(0,2fr)] border-t border-white/5">
       <dt className="py-0.5 pr-4 font-mono wrap-break-word text-neutral-400">
-        <BreakableName name={path} />
+        <FieldName
+          name={path}
+          description={getStateFieldDescription(capabilityId, path)}
+        />
       </dt>
       <dd className="py-0.5 break-all">
         {hasStateFieldHistory(capabilityId, path) ? (

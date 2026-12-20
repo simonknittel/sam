@@ -5,9 +5,13 @@ import { BreakableName } from "@/modules/common/components/BreakableName";
 import Note from "@/modules/common/components/Note";
 import { Tile } from "@/modules/common/components/Tile";
 import { api, type RouterOutputs } from "@/trpc/react";
-import { RawFrameFieldKind } from "@sam-monorepo/domain";
+import {
+  getRawFieldDescription,
+  RawFrameFieldKind,
+} from "@sam-monorepo/domain";
 import { formatTimeWithSeconds } from "../utils/formatTimeWithSeconds";
 import { INSPECTOR_SECTION_IDS } from "../utils/inspectorSections";
+import { FieldName } from "./FieldName";
 
 type RawFrame = NonNullable<
   RouterOutputs["remoteControlProgram"]["readOwnLatestRawFrame"]["frame"]
@@ -153,7 +157,12 @@ const RawFrameContent = ({ query }: RawFrameContentProps) => {
                           <BreakableName name={field.path} />
                         </td>
                         <td className="py-0.5 pr-4 align-top wrap-break-word text-neutral-400">
-                          {field.name && <BreakableName name={field.name} />}
+                          {field.name && (
+                            <FieldName
+                              name={field.name}
+                              description={getRawFieldDescription(field.name)}
+                            />
+                          )}
                         </td>
                         <td className="hidden py-0.5 pr-4 align-top text-neutral-500 sm:table-cell">
                           <BreakableName name={field.kind} />

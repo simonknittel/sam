@@ -31,8 +31,9 @@ export const GameTelemetryInspectorGuide = ({ className }: Props) => {
           </p>
 
           <p>
-            Fahre mit der Maus über einen Wert, um seinen Verlauf zu sehen. Mit
-            einem Klick bleibt der Verlauf offen.
+            Fahre mit der Maus über einen Wert, um seinen Verlauf zu sehen, oder
+            über den Namen eines Felds, um die offizielle Beschreibung von Cloud
+            Imperium Games zu lesen. Mit einem Klick bleibt beides offen.
           </p>
 
           <p>
