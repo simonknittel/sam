@@ -50,7 +50,9 @@ const PILOT_STATES = getGrpcFrameStates(
 );
 /** On foot with a health of 12.5 of 100 */
 const DOWNED_STATES = getGrpcFrameStates("Downed on foot in Levski");
-const SHIP_NAME = "RSI Apollo Medivac";
+/** The game gives the name "RSI Apollo Medivac" */
+const shipName = (page: Page) =>
+  page.getByText("Apollo Medivac", { exact: true });
 
 test("a citizen creates a dashboard from a template and shares it, and a second citizen sees the own game data in it and duplicates it", async ({
   page,
@@ -66,7 +68,7 @@ test("a citizen creates a dashboard from a template and shares it, and a second 
   await signIn(owner.user);
   await createFromTemplate(page, "Pilot");
   const dashboardUrl = page.url();
-  await expect(page.getByText(SHIP_NAME)).toBeVisible();
+  await expect(shipName(page)).toBeVisible();
 
   await page.getByRole("link", { name: "Bearbeiten" }).click();
   const shareLink = page.getByRole("link", { name: "Teilen", exact: true });
@@ -92,7 +94,7 @@ test("a citizen creates a dashboard from a template and shares it, and a second 
     .getByRole("button", { name: "On foot" })
     .click();
   await expect(page.getByText("13%", { exact: true })).toBeVisible();
-  await expect(page.getByText(SHIP_NAME)).toBeHidden();
+  await expect(shipName(page)).toBeHidden();
   await expect(page.getByRole("link", { name: "Bearbeiten" })).toBeHidden();
 
   const duplicateDialog = modal(page, "Dashboard duplizieren");
@@ -133,7 +135,7 @@ test("the owner adds a widget to a dashboard, changes its place and size, and se
   await signIn(owner.user);
   await createFromTemplate(page, "Leeres Dashboard");
   const dashboardUrl = page.url();
-  await expect(page.getByText(SHIP_NAME)).toBeHidden();
+  await expect(shipName(page)).toBeHidden();
 
   await page.getByRole("link", { name: "Bearbeiten" }).click();
   const widget = page.getByRole("button", { name: "SHIP", exact: true });
@@ -152,7 +154,7 @@ test("the owner adds a widget to a dashboard, changes its place and size, and se
     .toBeGreaterThan(firstBox!.width);
   await page.getByRole("button", { name: "Speichern" }).click();
 
-  await expect(page.getByText(SHIP_NAME)).toBeVisible();
+  await expect(shipName(page)).toBeVisible();
   await expect(page).toHaveURL(
     (url) => url.origin + url.pathname === dashboardUrl,
   );

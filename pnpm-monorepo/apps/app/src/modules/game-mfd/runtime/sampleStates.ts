@@ -43,7 +43,7 @@ export const SAMPLE_PLAYER_STATUS: PlayerStatusValue = {
     crime_stat: 1,
   },
   vehicle: {
-    name: "Gladius",
+    name: "Aegis Gladius",
     class_name: "AEGS_Gladius",
     manufacturer: "Aegis Dynamics",
     type: 1,
