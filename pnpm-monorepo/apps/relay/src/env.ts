@@ -62,8 +62,8 @@ const schema = z.object({
   UNLEASH_SERVER_API_TOKEN: z.optional(z.string().min(1)),
   /** The Playwright stack sets the app name of each worker */
   UNLEASH_APP_NAME: z.string().min(1).default("sam-relay"),
-  /** The refresh interval of the Unleash client (SDK default 15). The Playwright stack sets 1, like the app. */
-  UNLEASH_REVALIDATE_SECONDS: z.coerce.number().int().positive().default(15),
+  /** The refresh interval of the Unleash client, the same as in the app. The Playwright stack sets 1. */
+  UNLEASH_REVALIDATE_SECONDS: z.coerce.number().int().positive().default(30),
   /** Without the endpoint, the relay service exports no metrics and no traces */
   OTEL_EXPORTER_OTLP_ENDPOINT: z.optional(z.url()),
   OTEL_SERVICE_NAME: z.string().min(1).default("sam-relay"),
