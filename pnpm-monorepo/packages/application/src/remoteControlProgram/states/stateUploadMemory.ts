@@ -11,6 +11,8 @@ import {
 import * as z from "zod";
 import type { ApplicationContext } from "../../context.js";
 import { readGrpcFrameBlock } from "./grpcFrameBlocks.js";
+import type { NewestStates } from "./newestStates.js";
+import { RuntimeClock, type FrameTime } from "./runtimeClock.js";
 
 export interface RuntimeOwner {
   readonly ownerId: string;
@@ -35,11 +37,6 @@ export interface RuntimeUploadState {
   } | null;
   readonly lastObservedAt: Date | null;
   /**
-   * The clock of the relay minus the clock of the machine (`sent_at`) at the
-   * last block. Null for a runtime of protocol 6 or lower.
-   */
-  readonly clockDifferenceMilliseconds: number | null;
-  /**
    * The time of the last frame on the clock of the machine, to find a resend
    * of protocol 6 or lower
    */
@@ -56,6 +53,8 @@ export interface RuntimeUploadState {
   readonly lastValues: readonly StateValue[] | null;
   /** The last stored frame, when the memory does not know its values */
   readonly lastFrameBytes: Uint8Array<ArrayBuffer> | null;
+  /** The last stored frame. Null when the memory does not know its time. */
+  readonly lastFrameTime: FrameTime | null;
   /** Null: the next values start a period */
   readonly period: OpenObservationPeriod | null;
 }
@@ -70,13 +69,24 @@ interface RuntimeEntry {
   readonly usedAt: Date;
 }
 
+/** What both lanes of a runtime use (see `FrameLane`) */
+interface SharedEntry {
+  readonly clock: RuntimeClock;
+  newestStates: NewestStates | null;
+  usedAt: Date;
+}
+
 /**
- * The memory of the relay service for `publishGrpcFrames()` (the port
- * `stateUploadMemory` of the context). An upload needs the state of its
- * runtime after the upload before it. The memory is correct only while one
- * process stores the uploads: the relay service runs as one instance. After
- * a restart, the first upload of a runtime reads the state from the
- * database, and starts a new period.
+ * The memory of the relay service for `publishGrpcFrames()` and
+ * `publishLiveGrpcFrames()` (the port `stateUploadMemory` of the context). An
+ * upload needs the state of its runtime after the upload before it. The memory
+ * is correct only while one process stores the uploads: the relay service runs
+ * as one instance. After a restart, the first upload of a runtime reads the
+ * state from the database, and starts a new period.
+ *
+ * The two lanes run in parallel. Only the history lane changes the state of
+ * the uploads (`set()`). Both lanes use the clock of the runtime and the
+ * newest states for the viewers (see `mergeNewestStates()`).
  *
  * The memory keeps a runtime also after the end of its connection, because
  * the desktop companion continues its stream after a reconnect. The relay
@@ -85,6 +95,8 @@ interface RuntimeEntry {
 export class StateUploadMemory {
   /** By `toRuntimeKey()` */
   readonly #runtimes = new Map<string, RuntimeEntry>();
+  /** By `toRuntimeKey()` */
+  readonly #shared = new Map<string, SharedEntry>();
   /** The last task of each runtime, by `toRuntimeKey()` */
   readonly #tasks = new Map<string, Promise<unknown>>();
 
@@ -110,6 +122,35 @@ export class StateUploadMemory {
 
   get(runtime: RuntimeOwner): Omit<RuntimeEntry, "usedAt"> | undefined {
     return this.#runtimes.get(toRuntimeKey(runtime));
+  }
+
+  getClock(runtime: RuntimeOwner, now: Date) {
+    return this.#getShared(runtime, now).clock;
+  }
+
+  /** Null before the first message with values */
+  getNewestStates(runtime: RuntimeOwner) {
+    return this.#shared.get(toRuntimeKey(runtime))?.newestStates ?? null;
+  }
+
+  setNewestStates(
+    runtime: RuntimeOwner,
+    newestStates: NewestStates,
+    now: Date,
+  ) {
+    this.#getShared(runtime, now).newestStates = newestStates;
+  }
+
+  #getShared(runtime: RuntimeOwner, now: Date) {
+    const key = toRuntimeKey(runtime);
+    let shared = this.#shared.get(key);
+    if (!shared) {
+      shared = { clock: new RuntimeClock(), newestStates: null, usedAt: now };
+      this.#shared.set(key, shared);
+    }
+
+    shared.usedAt = now;
+    return shared;
   }
 
   /** After the commit of an upload, or when an upload changed nothing */
@@ -142,13 +183,16 @@ export class StateUploadMemory {
    * not send the frames from the time without a connection
    */
   forgetRuntime(runtime: RuntimeOwner) {
-    this.#runtimes.delete(toRuntimeKey(runtime));
+    const key = toRuntimeKey(runtime);
+    this.#runtimes.delete(key);
+    this.#shared.delete(key);
   }
 
   /** Removes the runtimes without an upload since the time */
   removeIdle(usedBefore: Date) {
-    for (const [key, { usedAt }] of this.#runtimes)
-      if (usedAt < usedBefore) this.#runtimes.delete(key);
+    for (const entries of [this.#runtimes, this.#shared])
+      for (const [key, { usedAt }] of entries)
+        if (usedAt < usedBefore) entries.delete(key);
   }
 }
 
@@ -239,13 +283,12 @@ export const loadRuntimeUploadState = async (
           }
         : null,
     lastObservedAt: lastBlock?.endedAt ?? null,
-    clockDifferenceMilliseconds:
-      known?.state.clockDifferenceMilliseconds ?? null,
     lastReportedAt: known?.state.lastReportedAt ?? null,
     trackedContract: known?.state.trackedContract ?? null,
     lastLifeEvent,
     lastValues: null,
     lastFrameBytes: lastFrames.at(-1)?.bytes ?? null,
+    lastFrameTime: null,
     period: null,
   };
 };

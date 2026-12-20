@@ -27,8 +27,9 @@ import {
   type AnnounceContent,
   type GameActionName,
   type GameSessionValue,
-  type GrpcFrameBlockContent,
+  type GrpcFrameBlockDescription,
   type GrpcFramesContent,
+  type GrpcLiveFramesDescription,
   type LocationValue,
   type PlayerStatusValue,
   type PlayerVitals,
@@ -660,8 +661,33 @@ interface GrpcFrameBlockOptions {
   readonly gameVersion?: string | null;
 }
 
+/** The compressed frames of a block or of a live message */
+const compressGrpcFrames = (frames: readonly GrpcFrame[]) => {
+  const startedAt = frames[0]?.observedAt;
+  if (!startedAt) return new Uint8Array();
+
+  return Uint8Array.from(
+    zstdCompressSync(
+      packGrpcFrames(
+        frames.map(({ bytes, observedAt }) => ({
+          offsetMilliseconds: observedAt.getTime() - startedAt.getTime(),
+          bytes: Uint8Array.from(Buffer.from(bytes, "base64")),
+        })),
+      ),
+    ),
+  );
+};
+
+const createGrpcFrameContext = (gameVersion: string | null) => ({
+  connector_id: ConnectorId.Grpc as const,
+  connector_version: CONNECTOR_CATALOG[ConnectorId.Grpc].version,
+  game_environment: "LIVE",
+  game_build: "13220821",
+  game_version: gameVersion,
+});
+
 /** A block of frames of the gRPC connector of 5.0 */
-export const createGrpcFrameBlockContent = (
+export const createGrpcFrameBlock = (
   frames: readonly GrpcFrame[],
   {
     sentAt,
@@ -670,34 +696,41 @@ export const createGrpcFrameBlockContent = (
     streamId = GRPC_STREAM_ID,
     gameVersion = GRPC_FRAME_FIXTURES.game_version,
   }: GrpcFrameBlockOptions,
-): GrpcFrameBlockContent => {
-  const startedAt = frames[0]?.observedAt ?? observedUntil;
-
-  return {
-    connector_id: ConnectorId.Grpc,
-    connector_version: CONNECTOR_CATALOG[ConnectorId.Grpc].version,
-    game_environment: "LIVE",
-    game_build: "13220821",
-    game_version: gameVersion,
+): {
+  readonly content: GrpcFrameBlockDescription;
+  readonly frames: Uint8Array<ArrayBuffer>;
+} => ({
+  content: {
+    ...createGrpcFrameContext(gameVersion),
     stream_id: streamId,
     first_sequence: firstSequence,
     frame_count: frames.length,
-    started_at: startedAt.toISOString(),
+    started_at: (frames[0]?.observedAt ?? observedUntil).toISOString(),
     observed_until: observedUntil.toISOString(),
     sent_at: sentAt.toISOString(),
-    frames:
-      frames.length === 0
-        ? ""
-        : zstdCompressSync(
-            packGrpcFrames(
-              frames.map(({ bytes, observedAt }) => ({
-                offsetMilliseconds: observedAt.getTime() - startedAt.getTime(),
-                bytes: Uint8Array.from(Buffer.from(bytes, "base64")),
-              })),
-            ),
-          ).toString("base64"),
-  };
-};
+  },
+  frames: compressGrpcFrames(frames),
+});
+
+/** A live message with frames of the gRPC connector of 5.0 */
+export const createGrpcLiveFrames = (
+  frames: readonly GrpcFrame[],
+  {
+    sentAt,
+    gameVersion = GRPC_FRAME_FIXTURES.game_version,
+  }: Pick<GrpcFrameBlockOptions, "sentAt" | "gameVersion">,
+): {
+  readonly content: GrpcLiveFramesDescription;
+  readonly frames: Uint8Array<ArrayBuffer>;
+} => ({
+  content: {
+    ...createGrpcFrameContext(gameVersion),
+    frame_count: frames.length,
+    started_at: (frames[0]?.observedAt ?? sentAt).toISOString(),
+    sent_at: sentAt.toISOString(),
+  },
+  frames: compressGrpcFrames(frames),
+});
 
 /** The stored frames of the owners, in the order of their blocks */
 export const findStoredGrpcFrames = async () => {

@@ -6,7 +6,7 @@ import { truncateAllTables } from "../../../test/database.js";
 import {
   CHANGED_SETTINGS_FRAME,
   createCitizenActor,
-  createGrpcFrameBlockContent,
+  createGrpcFrameBlock,
   findStoredGrpcFrames,
   getTimeAfterNow,
   GRPC_ANNOUNCEMENT,
@@ -55,7 +55,7 @@ test("merges the blocks of each completed minute of a stream without a change of
         announcement: GRPC_ANNOUNCEMENT,
         message: {
           type: UpMessageType.GrpcFrameBlock,
-          content: createGrpcFrameBlockContent(
+          ...createGrpcFrameBlock(
             [PILOT_FRAME, CHANGED_SETTINGS_FRAME].map(({ frame }, index) => ({
               bytes: frame,
               observedAt: new Date(now.getTime() - 100 + index * 50),

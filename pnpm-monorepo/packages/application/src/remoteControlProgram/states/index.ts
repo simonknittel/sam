@@ -3,6 +3,7 @@
  * and the reads of the consumers
  */
 export { MAXIMUM_BUFFERED_FRAME_AGE_MILLISECONDS } from "./grpcFrameUpload.js";
+export type { GrpcFramesRefusal } from "./grpcFrameUpload.js";
 export {
   listStateFieldGameEnvironments,
   listStateFieldGameEnvironmentsInputSchema,
@@ -14,10 +15,15 @@ export {
   publishGrpcFrames,
   publishGrpcFramesInputSchema,
   type GrpcFrameUploadResult,
-  type GrpcFramesRefusal,
   type PublishGrpcFramesInput,
   type PublishGrpcFramesOutput,
 } from "./publishGrpcFrames.js";
+export {
+  publishLiveGrpcFrames,
+  publishLiveGrpcFramesInputSchema,
+  type PublishLiveGrpcFramesInput,
+  type PublishLiveGrpcFramesOutput,
+} from "./publishLiveGrpcFrames.js";
 export { readCurrentStates } from "./readCurrentStates.js";
 export {
   readOwnLatestRawFrame,
@@ -38,6 +44,7 @@ export {
   watchCurrentStates,
   watchCurrentStatesInputSchema,
   type WatchCurrentStatesInput,
+  type WatchCurrentStatesOptions,
   type WatchCurrentStatesOutput,
   type WatchLeaseRenewalResult,
 } from "./watchCurrentStates.js";

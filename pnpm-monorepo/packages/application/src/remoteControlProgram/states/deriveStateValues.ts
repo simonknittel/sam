@@ -10,6 +10,7 @@ import {
 } from "@sam-monorepo/domain";
 import { createEventLoopPause } from "./eventLoopPause.js";
 import type { UploadedFrame } from "./grpcFrameUpload.js";
+import type { FrameTime } from "./runtimeClock.js";
 import type { RuntimeUploadState } from "./stateUploadMemory.js";
 
 /** What the game sends only in one frame, and the relay remembers */
@@ -18,10 +19,24 @@ type RememberedDetails = Pick<
   "trackedContract" | "lastLifeEvent"
 >;
 
+/** A detail with the frame that told it */
+export interface FrameDetail<Value> {
+  readonly value: Value;
+  readonly frameTime: FrameTime;
+}
+
+/** The details that the frames of one message tell. Null: no frame tells it. */
+export interface DeterminedDetails {
+  readonly trackedContract: FrameDetail<TrackedContract | null> | null;
+  readonly lastLifeEvent: FrameDetail<LifeEvent | null> | null;
+}
+
 /** The values of the states at one time */
 export interface StateObservation {
   readonly values: readonly StateValue[];
   readonly observedAt: Date;
+  /** The frame with the values */
+  readonly frameTime: FrameTime;
 }
 
 /**
@@ -79,22 +94,21 @@ const getLifeEventAfterFrame = (
   return hasPlayer ? remembered : null;
 };
 
-const addRememberedDetails = (
-  values: readonly StateValue[],
+/** Only the value of `player_status` has remembered details */
+export const addRememberedDetails = (
+  stateValue: StateValue,
   { trackedContract, lastLifeEvent }: RememberedDetails,
-) =>
-  values.map((stateValue) =>
-    stateValue.capability_id === CapabilityId.PlayerStatus
-      ? {
-          ...stateValue,
-          value: {
-            ...stateValue.value,
-            tracked_contract: trackedContract,
-            last_life_event: lastLifeEvent,
-          },
-        }
-      : stateValue,
-  );
+): StateValue =>
+  stateValue.capability_id === CapabilityId.PlayerStatus
+    ? {
+        ...stateValue,
+        value: {
+          ...stateValue.value,
+          tracked_contract: trackedContract,
+          last_life_event: lastLifeEvent,
+        },
+      }
+    : stateValue;
 
 /**
  * The values of each frame, in the order of the frames. Each frame changes
@@ -108,12 +122,16 @@ export const deriveStateObservations = async (
   remembered: RememberedDetails,
 ) => {
   let details = remembered;
+  let determinedDetails: DeterminedDetails = {
+    trackedContract: null,
+    lastLifeEvent: null,
+  };
   const observations: StateObservation[] = [];
   const notDecodedReasons: string[] = [];
   const refusedFields: RefusedStateField[] = [];
 
   const pauseIfNecessary = createEventLoopPause();
-  for (const { bytes, observedAt } of frames) {
+  for (const { bytes, observedAt, frameTime } of frames) {
     await pauseIfNecessary();
 
     const result = mapGrpcFrame(mapping, bytes);
@@ -135,13 +153,34 @@ export const deriveStateObservations = async (
         details.lastLifeEvent,
       ),
     };
+    determinedDetails = {
+      trackedContract:
+        result.trackedContract === TrackedContractInFrame.WithoutDetails
+          ? determinedDetails.trackedContract
+          : { value: details.trackedContract, frameTime },
+      lastLifeEvent:
+        result.lifeEvent === null && result.hasPlayer
+          ? determinedDetails.lastLifeEvent
+          : { value: details.lastLifeEvent, frameTime },
+    };
+
+    const frameDetails = details;
     observations.push({
-      values: addRememberedDetails(result.values, details),
+      values: result.values.map((stateValue) =>
+        addRememberedDetails(stateValue, frameDetails),
+      ),
       observedAt,
+      frameTime,
     });
   }
 
-  return { observations, details, notDecodedReasons, refusedFields };
+  return {
+    observations,
+    details,
+    determinedDetails,
+    notDecodedReasons,
+    refusedFields,
+  };
 };
 
 /**
@@ -155,5 +194,9 @@ export const deriveStoredFrameValues = (
   details: RememberedDetails,
 ): readonly StateValue[] | null => {
   const result = mapGrpcFrame(mapping, bytes);
-  return result.success ? addRememberedDetails(result.values, details) : null;
+  return result.success
+    ? result.values.map((stateValue) =>
+        addRememberedDetails(stateValue, details),
+      )
+    : null;
 };

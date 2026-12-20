@@ -5,8 +5,6 @@ import {
   announceContentSchema,
   ConnectorId,
   findGrpcFrameMapping,
-  GRPC_CONNECTOR,
-  isConnectorAnnounced,
   runtimeIdSchema,
   StateFieldRecorder,
   type CurrentState,
@@ -26,18 +24,22 @@ import { requireRemoteControlProgramUse } from "../access/remoteControlProgramPe
 import {
   deriveStateObservations,
   deriveStoredFrameValues,
+  type DeterminedDetails,
   type StateObservation,
 } from "./deriveStateValues.js";
 import { createEventLoopPause } from "./eventLoopPause.js";
 import { createGrpcFrameBlock } from "./grpcFrameBlocks.js";
 import {
-  GRPC_STALE_AFTER_MILLISECONDS,
+  findGrpcContentProblem,
   grpcFrameMessageSchema,
   MAXIMUM_BUFFERED_FRAME_AGE_MILLISECONDS,
   readGrpcFrameUpload,
   type GrpcFrameMessage,
+  type GrpcFramesRefusal,
   type GrpcFrameUpload,
 } from "./grpcFrameUpload.js";
+import { mergeNewestStates } from "./newestStates.js";
+import { UNKNOWN_FRAME_TIME } from "./runtimeClock.js";
 import {
   loadRuntimeUploadState,
   StateUploadMemory,
@@ -45,18 +47,20 @@ import {
   type RuntimeUploadState,
 } from "./stateUploadMemory.js";
 import {
-  createCurrentState,
   createCurrentStateWrite,
   createFieldHistoryRows,
   getNewestValues,
+  isStaleValue,
+  type ObservedStateValue,
   type StateValueContext,
 } from "./stateUploadWrites.js";
 
 /**
- * The rows of the history of one upload. The first frame of a session gives
- * approximately 200 rows, each other frame of the game some rows.
+ * The rows of the history of one upload with a maximum of
+ * `GRPC_CONNECTOR.maximumFramesPerBlock` frames. The first frame of a session
+ * gives approximately 200 rows, each other frame of the game some rows.
  */
-const MAXIMUM_HISTORY_ROWS_PER_UPLOAD = 5_000;
+const MAXIMUM_HISTORY_ROWS_PER_UPLOAD = 10_000;
 
 export const publishGrpcFramesInputSchema = z.object({
   /** The runtime of the connection (`RuntimeConnection.runtimeId`) */
@@ -70,17 +74,6 @@ export const publishGrpcFramesInputSchema = z.object({
 export type PublishGrpcFramesInput = z.output<
   typeof publishGrpcFramesInputSchema
 >;
-
-/**
- * The error codes of the `ack` of a refused message. `message_not_valid`:
- * the content does not match the schema of the protocol, the block is not
- * valid, or the version of the connector is not the version of the catalog.
- * `capability_not_announced`: the announcement does not contain the gRPC
- * connector with the version.
- */
-export type GrpcFramesRefusal =
-  | AcknowledgementErrorCode.MessageNotValid
-  | AcknowledgementErrorCode.CapabilityNotAnnounced;
 
 /** What the relay did with the frames of an accepted message */
 export interface GrpcFrameUploadResult {
@@ -124,24 +117,6 @@ export type PublishGrpcFramesOutput =
       readonly errorCode: GrpcFramesRefusal;
     };
 
-/** Null when the catalog and the announcement accept the message */
-const findContentProblem = (
-  { content }: GrpcFrameMessage,
-  announcement: PublishGrpcFramesInput["announcement"],
-): GrpcFramesRefusal | null => {
-  if (content.connector_version !== GRPC_CONNECTOR.version)
-    return AcknowledgementErrorCode.MessageNotValid;
-
-  return announcement !== null &&
-    isConnectorAnnounced(
-      announcement,
-      ConnectorId.Grpc,
-      content.connector_version,
-    )
-    ? null
-    : AcknowledgementErrorCode.CapabilityNotAnnounced;
-};
-
 const refuse = (errorCode: GrpcFramesRefusal): PublishGrpcFramesOutput => ({
   result: AcknowledgementResult.Refused,
   errorCode,
@@ -180,6 +155,15 @@ const observeUpload = async (
     lastLifeEvent: previous.lastLifeEvent,
   });
   const { details } = derived;
+  const firstFrame = upload.frames[0];
+  const determinedDetails: DeterminedDetails = {
+    ...derived.determinedDetails,
+    trackedContract:
+      derived.determinedDetails.trackedContract ??
+      (!upload.isContinuous && firstFrame
+        ? { value: null, frameTime: firstFrame.frameTime }
+        : null),
+  };
 
   let lastValues: StateObservation["values"] | null;
   if (upload.frames.length > 0)
@@ -195,18 +179,25 @@ const observeUpload = async (
         ? deriveStoredFrameValues(mapping, previous.lastFrameBytes, details)
         : null;
 
-  const lastFrameAt = upload.frames.at(-1)?.observedAt;
+  const lastFrame = upload.frames.at(-1);
   const observations =
     lastValues !== null &&
     upload.observedUntil !== null &&
-    (lastFrameAt === undefined || upload.observedUntil > lastFrameAt)
+    (lastFrame === undefined || upload.observedUntil > lastFrame.observedAt)
       ? [
           ...derived.observations,
-          { values: lastValues, observedAt: upload.observedUntil },
+          {
+            values: lastValues,
+            observedAt: upload.observedUntil,
+            frameTime:
+              lastFrame?.frameTime ??
+              previous.lastFrameTime ??
+              UNKNOWN_FRAME_TIME,
+          },
         ]
       : derived.observations;
 
-  return { ...derived, observations, lastValues };
+  return { ...derived, determinedDetails, observations, lastValues };
 };
 
 /** Null when the observations give too many rows */
@@ -370,7 +361,9 @@ const createFrameBlockWrites = async (
  *
  * The memory of the relay service (`context.stateUploadMemory`) keeps the
  * state of the runtime for its next upload. The time of the arrival is
- * `context.now()`, the time of the relay.
+ * `context.now()`, the time of the relay. The viewers get the newest states of
+ * this lane and of the live lane (see `mergeNewestStates()`). The database gets
+ * the values of this message.
  *
  * @throws ForbiddenError without `remoteControlProgram;use` or a citizen
  * (the relay service closes with `access_denied`), or when the switch of the
@@ -393,7 +386,10 @@ export const publishGrpcFrames = (
       return refuse(AcknowledgementErrorCode.MessageNotValid);
     const message = parsedMessage.data;
 
-    const contentProblem = findContentProblem(message, input.announcement);
+    const contentProblem = findGrpcContentProblem(
+      message.content.connector_version,
+      input.announcement,
+    );
     if (contentProblem) return refuse(contentProblem);
 
     if (await context.isRemoteControlProgramTurnedOff())
@@ -412,7 +408,12 @@ export const publishGrpcFrames = (
         runtime,
         new Date(now.getTime() - MAXIMUM_BUFFERED_FRAME_AGE_MILLISECONDS),
       );
-      const upload = await readGrpcFrameUpload(message, previous, now);
+      const upload = await readGrpcFrameUpload(
+        message,
+        previous,
+        memory.getClock(runtime, now),
+        now,
+      );
       if (upload === null)
         return refuse(AcknowledgementErrorCode.MessageNotValid);
 
@@ -424,11 +425,12 @@ export const publishGrpcFrames = (
         : {
             observations: [],
             details: { trackedContract: null, lastLifeEvent: null },
+            determinedDetails: { trackedContract: null, lastLifeEvent: null },
             notDecodedReasons: [],
             refusedFields: [],
             lastValues: null,
           };
-      const { refusedFields, lastValues } = observed;
+      const { determinedDetails, refusedFields, lastValues } = observed;
       span.setAttributes({
         "remote_control_program.mapping_version": mapping?.version ?? "none",
         "remote_control_program.frame_count": frames.length,
@@ -461,18 +463,18 @@ export const publishGrpcFrames = (
 
       const writes: Prisma.PrismaPromise<unknown>[] =
         await createFrameBlockWrites(context, runtime, message, upload, now);
-      const states: CurrentState[] = [];
+      const valueContext: StateValueContext | null = mapping && {
+        connectorVersion: content.connector_version,
+        mappingVersion: mapping.version,
+        gameEnvironment: content.game_environment,
+        gameBuild: content.game_build,
+      };
+      const newestValues: ObservedStateValue[] = [];
       const staleCapabilityIds: StateCapabilityId[] = [];
       let period = null;
       let changes: readonly StateFieldChange[] = [];
 
-      if (mapping) {
-        const valueContext: StateValueContext = {
-          connectorVersion: content.connector_version,
-          mappingVersion: mapping.version,
-          gameEnvironment: content.game_environment,
-          gameBuild: content.game_build,
-        };
+      if (valueContext) {
         const { hasTooManyChanges, ...recorded } = await recordObservations(
           context,
           runtime,
@@ -490,23 +492,12 @@ export const publishGrpcFrames = (
           );
 
         for (const value of getNewestValues(observations)) {
-          if (
-            now.getTime() - value.observedAt.getTime() >
-            GRPC_STALE_AFTER_MILLISECONDS
-          ) {
+          if (isStaleValue(value, now)) {
             staleCapabilityIds.push(value.stateValue.capability_id);
             continue;
           }
 
-          states.push(
-            createCurrentState(
-              runtime,
-              ConnectorId.Grpc,
-              valueContext,
-              value,
-              now,
-            ),
-          );
+          newestValues.push(value);
           writes.push(
             createCurrentStateWrite(
               context.prisma,
@@ -529,23 +520,35 @@ export const publishGrpcFrames = (
         }
 
       // A resend changes nothing
-      const isNewObservation = upload.observedUntil !== null;
+      const { observedUntil } = upload;
+      const states =
+        valueContext && observedUntil !== null
+          ? mergeNewestStates(
+              memory,
+              runtime,
+              previous,
+              { newestValues, determinedDetails, observedUntil, valueContext },
+              now,
+            )
+          : [];
       memory.set(
         runtime,
-        isNewObservation
+        observedUntil !== null
           ? {
               position: upload.stream && {
                 streamId: upload.stream.id,
                 nextSequence: upload.stream.nextSequence,
               },
-              lastObservedAt: upload.observedUntil,
-              clockDifferenceMilliseconds: upload.clockDifferenceMilliseconds,
+              lastObservedAt: observedUntil,
               lastReportedAt: upload.lastReportedAt,
               ...details,
               lastValues,
               lastFrameBytes:
                 frames.at(-1)?.bytes ??
                 (upload.followsStoredFrame ? previous.lastFrameBytes : null),
+              lastFrameTime:
+                frames.at(-1)?.frameTime ??
+                (upload.followsStoredFrame ? previous.lastFrameTime : null),
               period,
             }
           : previous,

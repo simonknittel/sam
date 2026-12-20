@@ -8,6 +8,8 @@ import type {
 } from "@sam-monorepo/domain";
 import type { ApplicationContext } from "../../context.js";
 import type { StateObservation } from "./deriveStateValues.js";
+import { GRPC_STALE_AFTER_MILLISECONDS } from "./grpcFrameUpload.js";
+import type { FrameTime } from "./runtimeClock.js";
 import type { RuntimeOwner } from "./stateUploadMemory.js";
 
 type DatabaseClient = ApplicationContext["prisma"];
@@ -25,6 +27,8 @@ export interface StateValueContext {
 export interface ObservedStateValue {
   readonly stateValue: StateValue;
   readonly observedAt: Date;
+  /** The frame with the value */
+  readonly frameTime: FrameTime;
 }
 
 /** The newest value of each state, in the order of the mapping */
@@ -33,20 +37,29 @@ export const getNewestValues = (
 ): ObservedStateValue[] =>
   Array.from(
     new Map(
-      observations.flatMap(({ values, observedAt }) =>
+      observations.flatMap(({ values, observedAt, frameTime }) =>
         values.map((stateValue) => [
           stateValue.capability_id,
-          { stateValue, observedAt },
+          { stateValue, observedAt, frameTime },
         ]),
       ),
     ).values(),
   );
 
+/** The viewers get no value that is older than the stale time */
+export const isStaleValue = (
+  { observedAt }: Pick<ObservedStateValue, "observedAt">,
+  now: Date,
+) => now.getTime() - observedAt.getTime() > GRPC_STALE_AFTER_MILLISECONDS;
+
 export const createCurrentState = (
   { ownerId }: RuntimeOwner,
   connectorId: ConnectorId,
   valueContext: StateValueContext,
-  { stateValue, observedAt }: ObservedStateValue,
+  {
+    stateValue,
+    observedAt,
+  }: Pick<ObservedStateValue, "stateValue" | "observedAt">,
   receivedAt: Date,
 ): CurrentState => ({
   ...stateValue,

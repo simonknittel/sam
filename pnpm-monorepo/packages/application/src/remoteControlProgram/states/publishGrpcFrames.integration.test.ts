@@ -25,7 +25,7 @@ import { truncateAllTables } from "../../../test/database.js";
 import {
   CHANGED_SETTINGS_FRAME,
   createCitizenActor,
-  createGrpcFrameBlockContent,
+  createGrpcFrameBlock,
   createGrpcFramesContent,
   DOWNED_FRAME,
   findStoredGrpcFrames,
@@ -88,10 +88,10 @@ const createInput = (
 });
 
 const createBlockMessage = (
-  ...parameters: Parameters<typeof createGrpcFrameBlockContent>
-): GrpcFrameMessage => ({
-  type: UpMessageType.GrpcFrameBlock,
-  content: createGrpcFrameBlockContent(...parameters),
+  ...parameters: Parameters<typeof createGrpcFrameBlock>
+) => ({
+  type: UpMessageType.GrpcFrameBlock as const,
+  ...createGrpcFrameBlock(...parameters),
 });
 
 /** The context of the tests at a time after `TEST_NOW` */
@@ -594,9 +594,8 @@ test("the times of the frames count back from the arrival of the block, also aft
       ({ observedAt }) => observedAt.getTime() - TEST_NOW.getTime(),
     ),
   ).toEqual([
-    9_100, 9_600, 11_100, 11_600,
-    // The first block after the change of the clock looks like a late delivery
-    11_600, 11_600, 15_100, 15_600, 19_100, 19_600, 60_100, 60_600,
+    9_100, 9_600, 11_100, 11_600, 13_100, 13_600, 15_100, 15_600, 19_100,
+    19_600, 60_100, 60_600,
   ]);
 });
 
@@ -622,14 +621,19 @@ test("a crafted block cannot fill the database, and the next block gets its hist
   await expect(
     stream.publish(
       0,
-      Array.from({ length: 300 }, (_, index) => [
-        index % 2 === 0 ? ON_FOOT_FRAME.frame : PILOT_FRAME.frame,
-        index - 300,
-      ]),
+      Array.from(
+        { length: GRPC_CONNECTOR.maximumFramesPerBlock },
+        (_, index) => [
+          index % 2 === 0 ? ON_FOOT_FRAME.frame : PILOT_FRAME.frame,
+          index - GRPC_CONNECTOR.maximumFramesPerBlock,
+        ],
+      ),
     ),
   ).resolves.toMatchObject({ states: toExpectedStateValues(PILOT_FRAME) });
 
-  expect(await findStoredGrpcFrames()).toHaveLength(300);
+  expect(await findStoredGrpcFrames()).toHaveLength(
+    GRPC_CONNECTOR.maximumFramesPerBlock,
+  );
   expect(await findPeriods()).toMatchObject([
     { startedAt: getTimeBeforeNow(1), endedAt: getTimeBeforeNow(1) },
   ]);
@@ -1019,12 +1023,14 @@ test("refuses a content that is not valid and a connector that the runtime did n
     [{ bytes: PILOT_FRAME.frame, observedAt: TEST_NOW }],
     { sentAt: TEST_NOW, firstSequence: 0 },
   );
-  const { content } = message;
-  if (!("stream_id" in content)) throw new Error("The message has no block");
-  const withContent = (changes: Partial<typeof content>) =>
+  const withChanges = ({
+    frames = message.frames,
+    ...changes
+  }: Partial<typeof message.content & Pick<typeof message, "frames">>) =>
     createInput({
-      type: UpMessageType.GrpcFrameBlock,
-      content: { ...content, ...changes },
+      ...message,
+      content: { ...message.content, ...changes },
+      frames,
     });
 
   const refusals: readonly {
@@ -1032,17 +1038,18 @@ test("refuses a content that is not valid and a connector that the runtime did n
     readonly errorCode: AcknowledgementErrorCode;
   }[] = [
     ...[
-      // The protocol does not accept the content
-      { frames: "" },
       // The block has a different number of frames
+      { frames: new Uint8Array() },
+      { frame_count: 0 },
       { frame_count: 2 },
       // Not a block
-      { frames: Buffer.from("not a block").toString("base64") },
+      { frames: Uint8Array.from(Buffer.from("not a block")) },
+      { frames: new Uint8Array(GRPC_CONNECTOR.maximumBlockBytes + 1) },
       // A version of the connector that the catalog does not have
       { connector_version: GRPC_CONNECTOR.version - 1 },
       { connector_version: GRPC_CONNECTOR.version + 1 },
     ].map((changes) => ({
-      input: withContent(changes),
+      input: withChanges(changes),
       errorCode: AcknowledgementErrorCode.MessageNotValid,
     })),
     ...[
