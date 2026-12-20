@@ -12,6 +12,7 @@ import {
   TEST_NOW,
 } from "../../../test/applicationContext.js";
 import { truncateAllTables } from "../../../test/database.js";
+import { createTestRelayService } from "../../../test/relayService.js";
 import {
   CHANGED_SETTINGS_FRAME,
   createCitizenActor,
@@ -213,4 +214,67 @@ test("refuses the read without the permission, for an admin who assumes the user
   ).rejects.toThrow(
     new ForbiddenError(RemoteControlProgramErrorMessage.ProgramTurnedOff),
   );
+});
+
+test("gives the newest frame of the live lane without a read of the database, and the last stored frame without an answer of the relay service", async () => {
+  const owner = await createCitizenActor("owner", STATE_PERMISSIONS);
+  const ownerId = owner.citizen!.id;
+  await createFrameBlock(ownerId, RUNTIME_ID, PILOT_FRAME.frame, 15_000);
+  const liveFrame = {
+    bytes: Uint8Array.from(Buffer.from(CHANGED_SETTINGS_FRAME.frame, "base64")),
+    runtimeId: OTHER_RUNTIME_ID,
+    connectorVersion: GRPC_CONNECTOR.version,
+    gameEnvironment: "LIVE",
+    gameBuild: "13459838",
+    gameVersion: GRPC_FRAME_FIXTURES.game_version,
+    observedAt: getTimeBeforeNow(1_100),
+    receivedAt: getTimeBeforeNow(1_000),
+  };
+  const readWithRelay = async (
+    options: Parameters<typeof createTestRelayService>[0],
+    overrides: Parameters<typeof createTestApplicationContext>[0] = {},
+  ) =>
+    (
+      await readOwnLatestRawFrame(
+        createTestApplicationContext({
+          relay: createTestRelayService(options).relay,
+          ...overrides,
+        }).context,
+        owner,
+      )
+    ).frame;
+  const withoutDatabase = {
+    prisma: {} as ReturnType<
+      typeof createTestApplicationContext
+    >["context"]["prisma"],
+  };
+
+  const { bytes, ...liveFrameContext } = liveFrame;
+  await expect(
+    readWithRelay({ liveFrames: { [ownerId]: liveFrame } }, withoutDatabase),
+  ).resolves.toMatchObject({
+    ...liveFrameContext,
+    mappingVersion: GRPC_FRAME_FIXTURES.mapping_version,
+    decodeError: null,
+  });
+
+  // The relay has only the frame of a different owner, an old frame, or it gives no answer
+  const storedFrame = {
+    runtimeId: RUNTIME_ID,
+    observedAt: getTimeBeforeNow(15_000),
+  };
+  for (const options of [
+    { liveFrames: { other: liveFrame } },
+    {
+      liveFrames: {
+        [ownerId]: {
+          ...liveFrame,
+          observedAt: getTimeBeforeNow(20_000),
+          receivedAt: getTimeBeforeNow(19_900),
+        },
+      },
+    },
+    { fails: true },
+  ])
+    await expect(readWithRelay(options)).resolves.toMatchObject(storedFrame);
 });
