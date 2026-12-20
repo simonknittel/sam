@@ -17,6 +17,9 @@ import {
  * `optional` and `repeated`, `reserved` and `service`. It throws on other
  * syntax, thus a new kind of syntax in a new copy of the files fails the
  * test.
+ *
+ * It also writes the comments of the fields into
+ * `gameTelemetryDescriptions.ts`.
  */
 
 const PROTO_FOLDER = join(
@@ -51,13 +54,17 @@ interface ProtoField {
   readonly typeName: string;
   /** The full name of the message of the field, for the scope rules */
   readonly scope: string;
+  /** The comment above the field. Empty without a comment. */
+  readonly comment: string;
 }
 
 interface ProtoMessage {
+  readonly comment: string;
   readonly fields: ProtoField[];
 }
 
 interface ProtoEnum {
+  readonly comment: string;
   readonly values: { readonly name: string; readonly number: number }[];
 }
 
@@ -69,27 +76,38 @@ interface ProtoSchema {
 
 const TOKEN = /\s+|\/\/[^\n]*|\/\*[\s\S]*?\*\/|"[^"]*"|[\w.]+|[{}[\]()<>;=,]/gy;
 
+interface Token {
+  readonly text: string;
+  /** The lines of the comment directly before the token */
+  readonly comment: string;
+}
+
 const tokenize = (source: string) => {
-  const tokens: string[] = [];
+  const tokens: Token[] = [];
+  let commentLines: string[] = [];
   TOKEN.lastIndex = 0;
   while (TOKEN.lastIndex < source.length) {
     const start = TOKEN.lastIndex;
     const match = TOKEN.exec(source);
     if (!match) throw new Error(`Unknown syntax at the character ${start}`);
-    const [token] = match;
-    if (/^\s/.test(token) || token.startsWith("//") || token.startsWith("/*"))
+    const [text] = match;
+    if (/^\s/.test(text) || text.startsWith("/*")) continue;
+    if (text.startsWith("//")) {
+      commentLines.push(text.slice(2).trim());
       continue;
-    tokens.push(token);
+    }
+    tokens.push({ text, comment: commentLines.join("\n") });
+    commentLines = [];
   }
   return tokens;
 };
 
 class ProtoParser {
-  readonly #tokens: readonly string[];
+  readonly #tokens: readonly Token[];
   readonly #schema: ProtoSchema;
   #position = 0;
 
-  constructor(tokens: readonly string[], schema: ProtoSchema) {
+  constructor(tokens: readonly Token[], schema: ProtoSchema) {
     this.#tokens = tokens;
     this.#schema = schema;
   }
@@ -98,11 +116,16 @@ class ProtoParser {
     const token = this.#tokens[this.#position];
     if (token === undefined) throw new Error("Unexpected end of the file");
     this.#position += 1;
-    return token;
+    return token.text;
   }
 
   #peek() {
-    return this.#tokens[this.#position];
+    return this.#tokens[this.#position]?.text;
+  }
+
+  /** The comment before the token that `#next()` gave */
+  #getComment() {
+    return this.#tokens[this.#position - 1]?.comment ?? "";
   }
 
   #expect(expected: string) {
@@ -166,13 +189,15 @@ class ProtoParser {
   }
 
   #parseMessage(scope: string) {
+    const comment = this.#getComment();
     const fullName = `${scope}.${this.#next()}`;
-    const message: ProtoMessage = { fields: [] };
+    const message: ProtoMessage = { comment, fields: [] };
     this.#schema.messages.set(fullName, message);
     this.#expect("{");
 
     for (;;) {
       const token = this.#next();
+      const fieldComment = this.#getComment();
       switch (token) {
         case "}":
           return;
@@ -208,13 +233,21 @@ class ProtoParser {
       const number = Number(this.#next());
       this.#skipOptions();
       this.#expect(";");
-      message.fields.push({ name, number, label, typeName, scope: fullName });
+      message.fields.push({
+        name,
+        number,
+        label,
+        typeName,
+        scope: fullName,
+        comment: fieldComment,
+      });
     }
   }
 
   #parseEnum(scope: string) {
+    const comment = this.#getComment();
     const fullName = `${scope}.${this.#next()}`;
-    const protoEnum: ProtoEnum = { values: [] };
+    const protoEnum: ProtoEnum = { comment, values: [] };
     this.#schema.enums.set(fullName, protoEnum);
     this.#expect("{");
 
@@ -420,18 +453,95 @@ test("the definitions of the frames are the official schema", async () => {
   expect(problems).toEqual([]);
 });
 
-/** The official names of all fields, for example `actor.vitals.health.current` */
-const listFieldNames = (
-  definition: ProtobufMessageDefinition,
-  parentName = "",
-): string[] =>
-  Object.entries(definition).flatMap(([name, field]) => {
-    const fieldName = parentName === "" ? name : `${parentName}.${name}`;
-    return field.type === ProtobufFieldType.Message ||
-      field.type === ProtobufFieldType.RepeatedMessage
-      ? [fieldName, ...listFieldNames(field.message, fieldName)]
-      : [fieldName];
-  });
+/** The names of the message types that more than one field uses, for example `Gauge` */
+const listSharedMessageNames = (schema: ProtoSchema) => {
+  const typeNames = Array.from(schema.messages.values())
+    .flatMap(({ fields }) => fields)
+    .filter(({ typeName }) => !(typeName in SCALAR_TYPES))
+    .map((field) => resolveType(schema, field));
+
+  return new Set(
+    typeNames.filter(
+      (typeName, index) =>
+        schema.messages.has(typeName) && typeNames.indexOf(typeName) !== index,
+    ),
+  );
+};
+
+/**
+ * The descriptions of all fields by their official names, for example
+ * `actor.vitals.heart_rate`: the comment of the field. Without one, the
+ * comment of its type, else of its message. The fields of a shared message
+ * only have general comments, thus the description of the field that uses the
+ * message comes first.
+ */
+const listFieldDescriptions = (schema: ProtoSchema) => {
+  const sharedMessageNames = listSharedMessageNames(schema);
+
+  const listOfMessage = (
+    messageFullName: string,
+    parentName: string,
+    parentParagraphs: readonly string[],
+  ): [name: string, description: string][] => {
+    const message = schema.messages.get(messageFullName);
+    if (!message) throw new Error(`No message ${messageFullName}`);
+
+    return message.fields.flatMap((field) => {
+      const name =
+        parentName === "" ? field.name : `${parentName}.${field.name}`;
+      const typeFullName =
+        field.typeName in SCALAR_TYPES ? null : resolveType(schema, field);
+      const type =
+        typeFullName === null
+          ? undefined
+          : (schema.messages.get(typeFullName) ??
+            schema.enums.get(typeFullName));
+      const comment = field.comment || type?.comment || message.comment;
+      const paragraphs = Array.from(
+        new Set([
+          ...(sharedMessageNames.has(messageFullName) ? parentParagraphs : []),
+          comment,
+        ]),
+      );
+
+      return [
+        [name, paragraphs.join("\n\n")],
+        ...(typeFullName !== null && schema.messages.has(typeFullName)
+          ? listOfMessage(typeFullName, name, paragraphs)
+          : []),
+      ];
+    });
+  };
+
+  return Object.fromEntries(
+    listOfMessage(`${PACKAGE}.TelemetryStreamResponse`, "", []),
+  );
+};
+
+test("the descriptions are the comments of the official schema", async () => {
+  const descriptions = listFieldDescriptions(await readSchema());
+  expect(
+    Object.entries(descriptions).filter(([, description]) => !description),
+  ).toEqual([]);
+
+  await expect(`/*
+ * The descriptions of the fields of the Game Telemetry, from the comments of
+ * the official \`.proto\` files in
+ * \`remote-control-program-definitions/game-telemetry-proto/\`. Generated: the
+ * README of this folder tells how to write this file again.
+ *
+ * Copyright Cloud Imperium Games
+ * SPDX-License-Identifier: LicenseRef-StarCitizen-Developer-Terms
+ *
+ * The file \`LICENSE\` of the same folder applies to the texts. The texts are
+ * unchanged. Only their arrangement by the names of the fields is from SAM.
+ */
+
+/** By the official name, for example \`actor.vitals.heart_rate\` */
+// prettier-ignore
+export const GAME_TELEMETRY_DESCRIPTIONS: Readonly<Record<string, string>> = ${JSON.stringify(descriptions, null, 2)};
+`).toMatchFileSnapshot("./gameTelemetryDescriptions.ts");
+});
 
 test("the mapping of 5.0 reads the official definitions", () => {
   expect(findGrpcFrameMapping("5.0.0")?.frameDefinition).toBe(

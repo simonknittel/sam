@@ -295,6 +295,23 @@ export const STATE_FIELD_DEFINITIONS: Readonly<
 const LIST_INDEX_PATTERN = /\[\d{1,3}\]/g;
 
 /**
+ * The path of a field in `STATE_FIELD_DEFINITIONS`, for example
+ * `locations[].id` for `locations[0].id`. Undefined for a path that is not a
+ * field of the current version.
+ */
+export const getStateFieldDefinitionPath = (
+  capabilityId: StateCapabilityId,
+  path: string,
+): string | undefined => {
+  const pathOfDefinition = path.replaceAll(LIST_INDEX_PATTERN, "[]");
+  // The template of a list item itself is not a field
+  return !path.includes("[]") &&
+    Object.hasOwn(STATE_FIELD_DEFINITIONS[capabilityId], pathOfDefinition)
+    ? pathOfDefinition
+    : undefined;
+};
+
+/**
  * The definition of a field with its path, for example `locations[0].id`.
  * Undefined for a path that is not a field of the current version.
  */
@@ -302,12 +319,10 @@ export const getStateFieldDefinition = (
   capabilityId: StateCapabilityId,
   path: string,
 ): StateFieldDefinition | undefined => {
-  const definitions = STATE_FIELD_DEFINITIONS[capabilityId];
-  const pathOfDefinition = path.replaceAll(LIST_INDEX_PATTERN, "[]");
-  // The template of a list item itself is not a field
-  return !path.includes("[]") && Object.hasOwn(definitions, pathOfDefinition)
-    ? definitions[pathOfDefinition]
-    : undefined;
+  const pathOfDefinition = getStateFieldDefinitionPath(capabilityId, path);
+  return pathOfDefinition === undefined
+    ? undefined
+    : STATE_FIELD_DEFINITIONS[capabilityId][pathOfDefinition];
 };
 
 /** True for a field whose changes the relay stores */

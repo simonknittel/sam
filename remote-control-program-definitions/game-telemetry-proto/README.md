@@ -25,3 +25,11 @@ Copyright Cloud Imperium Games. `SPDX-License-Identifier: LicenseRef-StarCitizen
 The `.proto` files, `LICENSE` and `NOTICE` are unchanged copies. Only the folders are different: the `.proto` files keep their path below `proto/` of the SDK. This README is an addition of SAM.
 
 Do not change the copies. A new tag of the SDK replaces them: copy the files again, update the table above, and correct the definitions of SAM until the test passes.
+
+## Descriptions
+
+The Game Telemetry Inspector of SAM shows the comments of the fields. The same test writes them into `gameTelemetryDescriptions.ts`, next to the test. The licence above also applies to the texts of that file. After a change of the copies, write it again in `pnpm-monorepo/packages/domain`:
+
+```sh
+pnpm exec vitest run src/remoteControlProgram/gameTelemetryDefinitions.test.ts --update
+```
