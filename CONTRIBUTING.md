@@ -42,6 +42,8 @@ pnpm --filter @sam-monorepo/infrastructure run test
 pnpm --filter @sam-monorepo/mcp run test
 ```
 
+Do not set `VITEST_MAX_WORKERS` for `packages/application` and `apps/relay`. The files of their integration tests share one database and must run one after the other. The variable overrides `fileParallelism: false`, and then many tests fail with foreign key errors and write conflicts.
+
 Playwright end-to-end tests (they require Docker and the Playwright browsers, see [pnpm-monorepo/apps/playwright/README.md](./pnpm-monorepo/apps/playwright/README.md)):
 
 ```sh
