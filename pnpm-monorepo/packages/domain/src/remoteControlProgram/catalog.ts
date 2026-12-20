@@ -389,9 +389,11 @@ export const GRPC_CONNECTOR = {
   /**
    * The length of a block of the history lane. A longer block needs fewer
    * bytes and fewer transactions. The end of the program without a warning
-   * loses a maximum of this time of the history.
+   * loses a maximum of this time of the history. Keep it below the stale time
+   * of the states with space for the upload: the friend list reads the stored
+   * states, and a runtime would look inactive between two blocks.
    */
-  historyBlockMilliseconds: 10_000,
+  historyBlockMilliseconds: 20_000,
   /**
    * The frames of one message of the live lane: approximately 2 seconds of
    * the stream. When more frames wait, the connector sends the newest ones.
@@ -412,15 +414,15 @@ export const GRPC_CONNECTOR = {
    */
   maximumFrameBytes: 6_144,
   /**
-   * The frames of one block (`grpc_frame_block`): approximately 15 seconds of
+   * The frames of one block (`grpc_frame_block`): approximately 30 seconds of
    * the stream, thus more than `historyBlockMilliseconds`. The frames of
-   * `bufferMilliseconds` need approximately 60 blocks, thus 60 seconds. The
-   * relay needs approximately 75 ms for the mapping of 300 frames.
+   * `bufferMilliseconds` need approximately 30 blocks, thus 30 seconds. The
+   * relay needs approximately 150 ms for the mapping of 600 frames.
    */
-  maximumFramesPerBlock: 300,
+  maximumFramesPerBlock: 600,
   /**
-   * The bytes of one block after the compression. A block of 300 frames of
-   * Star Citizen 5.0 has approximately 10 KB. The Base64 text of a block
+   * The bytes of one block after the compression. A block of 600 frames of
+   * Star Citizen 5.0 has approximately 16 KB. The Base64 text of a block
    * stays below `RELAY_LIMITS.maximumMessageBytes`. A multiple of 3 for the
    * same reason as `maximumFrameBytes`. The limit also applies to a message
    * of the live lane.

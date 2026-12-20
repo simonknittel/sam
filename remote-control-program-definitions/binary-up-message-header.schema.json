@@ -79,7 +79,7 @@
             "frame_count": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 300
+              "maximum": 600
             },
             "started_at": {
               "type": "string",
