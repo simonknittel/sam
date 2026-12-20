@@ -1,6 +1,3 @@
-"use client";
-
-import { useAnimatedNumber } from "@/modules/game-mfd/hooks/useAnimatedNumber";
 import { formatHudNumber } from "@/modules/game-mfd/utils/formatHudNumber";
 import { HudTone } from "@/modules/game-mfd/utils/hudTones";
 import clsx from "clsx";
@@ -27,22 +24,14 @@ export const HudSvgNumber = ({
   x,
   y,
   fontSize,
-}: Props) => {
-  const shownValue = useAnimatedNumber(value, { fractionDigits });
-
-  return (
-    <text
-      className={clsx(
-        styles.number,
-        TONE_CLASS_NAMES[tone],
-        "text-(--tone-ink)",
-      )}
-      x={x}
-      y={y}
-      fontSize={fontSize}
-      textAnchor="middle"
-    >
-      {formatHudNumber(shownValue, fractionDigits)}
-    </text>
-  );
-};
+}: Props) => (
+  <text
+    className={clsx(styles.number, TONE_CLASS_NAMES[tone], "text-(--tone-ink)")}
+    x={x}
+    y={y}
+    fontSize={fontSize}
+    textAnchor="middle"
+  >
+    {formatHudNumber(value, fractionDigits)}
+  </text>
+);

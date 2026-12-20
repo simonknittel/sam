@@ -1,32 +1,33 @@
 import { useEffect, useRef, useState } from "react";
+import { roundHudNumber } from "../utils/formatHudNumber";
+import { getPositionOfMovement } from "../utils/hudMotion";
 
 /**
- * A little less than the time between two updates of the live data (the relay
- * sends one each 2 seconds). The class `animated` of the HUD has the same time.
+ * Shorter than the time between two updates of the live data, thus a movement
+ * does not delay a value. The class `animated` of the HUD has the same time.
  */
-const ANIMATION_MILLISECONDS = 1_900;
+const MOVEMENT_MILLISECONDS = 100;
 
-interface Options {
-  /** The component renders only when the rounded value changes */
-  readonly fractionDigits: number;
-  /** For a circular value, for example 360 for a heading: the short way */
-  readonly period?: number;
-}
+/** A smaller change is not visible on a scale, thus it starts no movement */
+const FRACTION_DIGITS = 1;
 
 /**
- * The value moves to each new target instead of a jump. It jumps from and to
- * an unknown value, and when the user prefers reduced motion. Use it only in
- * a small component: it renders many times in each animation.
+ * The position of a scale: it moves from its current position to each new
+ * target. It jumps from and to an unknown value, and when the user prefers
+ * reduced motion. Show the value itself as the number, because the position is
+ * late. `period`: for a circular value, for example 360 for a heading.
+ *
+ * Use it only in a small component: it renders in each frame of a movement.
  */
-export const useAnimatedNumber = (
-  target: number | null,
-  { fractionDigits, period }: Options,
-) => {
-  const [value, setValue] = useState(() => round(target, fractionDigits));
-  const currentValue = useRef(target);
+export const useAnimatedNumber = (value: number | null, period?: number) => {
+  const target = value === null ? null : roundHudNumber(value, FRACTION_DIGITS);
+  const [position, setPosition] = useState(target);
+  const currentPosition = useRef(target);
 
   useEffect(() => {
-    const start = currentValue.current;
+    const start = currentPosition.current;
+    if (start === target) return;
+
     const startTime = performance.now();
     const isJump =
       target === null ||
@@ -36,34 +37,19 @@ export const useAnimatedNumber = (
     const step = (time: number) => {
       const progress = isJump
         ? 1
-        : Math.min(Math.max((time - startTime) / ANIMATION_MILLISECONDS, 0), 1);
-      const nextValue =
-        progress === 1 || start === null || target === null
-          ? target
-          : start + getDistance(start, target, period) * progress;
+        : Math.min(Math.max((time - startTime) / MOVEMENT_MILLISECONDS, 0), 1);
+      const nextPosition = isJump
+        ? target
+        : getPositionOfMovement(start, target, progress, period);
 
-      currentValue.current = nextValue;
-      setValue(round(nextValue, fractionDigits));
+      currentPosition.current = nextPosition;
+      setPosition(nextPosition);
       if (progress < 1) frame = requestAnimationFrame(step);
     };
     let frame = requestAnimationFrame(step);
 
     return () => cancelAnimationFrame(frame);
-  }, [target, fractionDigits, period]);
+  }, [target, period]);
 
-  return value;
-};
-
-const round = (value: number | null, fractionDigits: number) => {
-  if (value === null) return null;
-
-  const factor = 10 ** fractionDigits;
-  return Math.round(value * factor) / factor;
-};
-
-const getDistance = (start: number, target: number, period?: number) => {
-  if (period === undefined) return target - start;
-
-  const half = period / 2;
-  return ((((target - start + half) % period) + period) % period) - half;
+  return position;
 };

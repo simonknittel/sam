@@ -37,7 +37,7 @@ export const HudTape = ({
   scale,
   minimum = -Infinity,
 }: Props) => {
-  const shownValue = useAnimatedNumber(value, { fractionDigits: 1 });
+  const position = useAnimatedNumber(value);
   const isLeft = side === HudTapeSide.Left;
 
   return (
@@ -47,9 +47,9 @@ export const HudTape = ({
       className="min-h-0 w-full flex-1"
       aria-hidden
     >
-      {shownValue !== null &&
-        listTicks(shownValue, step, scale, minimum).map((tick) => {
-          const y = CENTER - (tick - shownValue) * scale;
+      {position !== null &&
+        listTicks(position, step, scale, minimum).map((tick) => {
+          const y = CENTER - (tick - position) * scale;
           const isMajor = tick % majorStep === 0;
           const length = isMajor ? 26 : 12;
 
@@ -90,7 +90,7 @@ export const HudTape = ({
         fontSize="28"
         fontWeight="500"
       >
-        {formatTapeNumber(shownValue)}
+        {formatTapeNumber(value)}
       </text>
     </svg>
   );

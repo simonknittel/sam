@@ -1,7 +1,7 @@
-"use client";
-
-import { useAnimatedNumber } from "@/modules/game-mfd/hooks/useAnimatedNumber";
-import { formatHudNumber } from "@/modules/game-mfd/utils/formatHudNumber";
+import {
+  formatHudNumber,
+  roundHudNumber,
+} from "@/modules/game-mfd/utils/formatHudNumber";
 import { HudTone } from "@/modules/game-mfd/utils/hudTones";
 import clsx from "clsx";
 import styles from "./hud.module.css";
@@ -43,7 +43,8 @@ export const HudNumber = ({
   isFitted = false,
   className,
 }: Props) => {
-  const shownValue = useAnimatedNumber(value, { fractionDigits });
+  const shownValue =
+    value === null ? null : roundHudNumber(value, fractionDigits);
   const { text, unit } = format?.(shownValue) ?? {
     text: formatHudNumber(shownValue, fractionDigits),
     unit: null,

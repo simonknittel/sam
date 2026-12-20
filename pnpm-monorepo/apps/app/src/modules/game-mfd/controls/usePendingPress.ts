@@ -4,8 +4,9 @@ import { useDashboardRuntime } from "../runtime/DashboardRuntimeContext";
 import type { ControlPosition } from "./gameControls";
 
 /**
- * The new state arrives up to approximately 3 seconds after the game applied
- * an action. Without it after this time, the game possibly changed nothing.
+ * The new state usually arrives within one second after the game applied an
+ * action, and later when the game needs time for the change. Without it after
+ * this time, the game possibly changed nothing.
  */
 const STATE_CHANGE_TIMEOUT_MILLISECONDS = 5_000;
 

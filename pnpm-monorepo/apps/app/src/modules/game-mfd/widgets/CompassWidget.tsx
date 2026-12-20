@@ -34,10 +34,7 @@ const formatHeading = (degrees: number) =>
 
 export const CompassWidget = () => {
   const { value } = useNumberGauge(GaugeFieldId.Heading);
-  const heading = useAnimatedNumber(value, {
-    fractionDigits: 1,
-    period: FULL_TURN,
-  });
+  const heading = useAnimatedNumber(value, FULL_TURN);
 
   const firstTick =
     heading === null
@@ -105,7 +102,7 @@ export const CompassWidget = () => {
         fontWeight="500"
         textAnchor="middle"
       >
-        {heading === null ? NO_VALUE_TEXT : formatHeading(heading)}
+        {value === null ? NO_VALUE_TEXT : formatHeading(value)}
       </text>
     </svg>
   );

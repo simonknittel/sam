@@ -438,16 +438,12 @@
   transform: skewX(-18deg);
 }
 
-/*
- * One update of the live data each 2 seconds, thus the motion never stops. The
- * numbers move in the same time (see `useAnimatedNumber()`).
- */
+/* Short, because a movement must not delay a value. The scales move in the same time (see `useAnimatedNumber()`). */
 .animated {
   transition:
-    width 1.9s linear,
-    height 1.9s linear,
-    transform 1.9s linear,
-    stroke-dasharray 1.9s linear;
+    width 0.1s linear,
+    transform 0.1s linear,
+    stroke-dasharray 0.1s linear;
 }
 
 .streak {
