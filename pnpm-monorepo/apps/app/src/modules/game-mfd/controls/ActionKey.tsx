@@ -36,8 +36,6 @@ interface Props {
   /** Replaces the label of the action, but not of a destructive one */
   readonly label?: string | null;
   readonly iconClassName?: string;
-  /** The label next to the icon, for a key with two or more columns */
-  readonly isWide?: boolean;
   /** Replaces the shown label. Null: only the icon. */
   readonly children?: ReactNode;
 }
@@ -52,7 +50,6 @@ export const ActionKey = ({
   holdMilliseconds = null,
   label,
   iconClassName,
-  isWide = false,
   children,
 }: Props) => {
   const { pendingActionNames } = useDashboardRuntime();
@@ -89,7 +86,6 @@ export const ActionKey = ({
         icon={presentation.icon}
         isPending={isPending}
         isInactive={isInactive}
-        isWide={isWide}
         onComplete={request}
       />
     );
@@ -106,7 +102,6 @@ export const ActionKey = ({
       isOn={reading?.isInEffect}
       isPending={isPending}
       isInactive={isInactive}
-      hasIconBeside={isWide}
       onPress={request}
     >
       {children}

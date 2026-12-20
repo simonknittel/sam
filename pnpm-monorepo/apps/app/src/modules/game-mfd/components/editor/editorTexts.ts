@@ -33,7 +33,9 @@ export const WIDGET_DESCRIPTIONS: Readonly<
   [DashboardWidgetType.FlightAssists]: "Flughilfen an- und ausschalten",
   [DashboardWidgetType.Weapons]: "Deine Waffen und ihre Einstellungen",
   [DashboardWidgetType.Countermeasures]: "Verbleibende Decoys und Noise",
-  [DashboardWidgetType.Modes]: "Zwischen SCM, NAV und den Modi wechseln",
+  [DashboardWidgetType.Modes]: "Zwischen SCM und NAV wechseln",
+  [DashboardWidgetType.OperatorModes]:
+    "Zwischen den Modi wechseln, zum Beispiel Guns, Scan und Mining",
   [DashboardWidgetType.QuantumTravel]:
     "Ziel und Fortschritt deines Quantum-Sprungs",
   [DashboardWidgetType.ShipData]: "Name und Hersteller deines Schiffs",

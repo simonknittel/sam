@@ -5,7 +5,7 @@ import {
   type DashboardWidgetType,
   type VehicleStatus,
 } from "@sam-monorepo/domain";
-import { ControlPanel, TITLE_HEIGHT } from "../controls/ControlPanel";
+import { ControlPanel } from "../controls/ControlPanel";
 import { GameControlId } from "../controls/gameControls";
 import { GaugeLamp } from "../gauges/GaugeLamp";
 import type { StateWidgetProps } from "./widgetDefinition";
@@ -25,34 +25,21 @@ const LAMP_FIELD_IDS = [
   GaugeFieldId.PowerSensors,
 ];
 
-const MINIMUM_HEIGHT_WITH_LAMPS = 3;
-/** In cells, with the distance to the keys */
-const LAMPS_HEIGHT = 0.46;
-
 export const PowerWidget = ({
   widget,
-}: StateWidgetProps<DashboardWidgetType.Power, VehicleStatus>) => {
-  const columns = Math.min(widget.width, CONTROL_IDS.length);
-  const hasLamps = widget.height >= MINIMUM_HEIGHT_WITH_LAMPS;
+}: StateWidgetProps<DashboardWidgetType.Power, VehicleStatus>) => (
+  <div className="flex min-h-0 flex-1 flex-col gap-2.5">
+    <ControlPanel
+      controlIds={CONTROL_IDS}
+      isDisplayOnly={widget.is_display_only}
+      columns={4}
+      hasPositionTexts
+    />
 
-  return (
-    <div className="flex min-h-0 flex-1 flex-col gap-2.5">
-      <ControlPanel
-        controlIds={CONTROL_IDS}
-        isDisplayOnly={widget.is_display_only}
-        columns={columns}
-        rows={Math.ceil(CONTROL_IDS.length / columns)}
-        height={widget.height - TITLE_HEIGHT - (hasLamps ? LAMPS_HEIGHT : 0)}
-        hasPositionTexts
-      />
-
-      {hasLamps && (
-        <div className="grid h-9 grid-cols-4 gap-1.5">
-          {LAMP_FIELD_IDS.map((fieldId) => (
-            <GaugeLamp key={fieldId} fieldId={fieldId} />
-          ))}
-        </div>
-      )}
+    <div className="grid h-9 shrink-0 grid-cols-4 gap-1.5">
+      {LAMP_FIELD_IDS.map((fieldId) => (
+        <GaugeLamp key={fieldId} fieldId={fieldId} />
+      ))}
     </div>
-  );
-};
+  </div>
+);

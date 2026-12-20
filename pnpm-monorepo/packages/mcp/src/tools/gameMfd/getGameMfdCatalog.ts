@@ -59,7 +59,7 @@ export const getGameMfdCatalogTool = defineTool({
         name: z
           .string()
           .describe(
-            "The title of most widgets with label null. A gauge shows the name of its value and an action the name of its action. The flight instruments, the compass, the ship, the configuration, the modes and the pages show no title.",
+            "The title of most widgets with label null. A gauge shows the name of its value and an action the name of its action. The flight instruments, the compass, the ship, the configuration, both modes, the CrimeStat, the session and the pages show no title.",
           ),
         description: z.string(),
         group: z.enum(DashboardWidgetGroup),

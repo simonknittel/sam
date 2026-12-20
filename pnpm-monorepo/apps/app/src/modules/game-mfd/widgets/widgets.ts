@@ -7,7 +7,9 @@ import { ContractWidget } from "./ContractWidget";
 import {
   DoorsAndLightsWidget,
   FlightAssistsWidget,
+  MODES_DESIGN_SIZE,
   ModesWidget,
+  OperatorModesWidget,
 } from "./controlPanelWidgets";
 import { CountermeasuresWidget } from "./CountermeasuresWidget";
 import { CrimeStatWidget } from "./CrimeStatWidget";
@@ -17,10 +19,13 @@ import { EnvironmentWidget } from "./EnvironmentWidget";
 import { FlightInstrumentsWidget } from "./FlightInstrumentsWidget";
 import { FuelWidget } from "./FuelWidget";
 import { GameWidget } from "./GameWidget";
-import { GaugeWidget } from "./GaugeWidget";
+import { GAUGE_DESIGN_SIZE, GaugeWidget } from "./GaugeWidget";
 import { GMeterWidget } from "./GMeterWidget";
 import { LocationWidget } from "./LocationWidget";
-import { PageSwitcherWidget } from "./PageSwitcherWidget";
+import {
+  getPageSwitcherDesignSize,
+  PageSwitcherWidget,
+} from "./PageSwitcherWidget";
 import { PowerWidget } from "./PowerWidget";
 import {
   QuantumTravelWidget,
@@ -76,7 +81,11 @@ export const WIDGETS: {
     emptyText: "NO COUNTERMEASURES",
     Component: CountermeasuresWidget,
   }),
-  [DashboardWidgetType.Modes]: defineWidget(ModesWidget),
+  [DashboardWidgetType.Modes]: defineWidget(
+    ModesWidget,
+    () => MODES_DESIGN_SIZE,
+  ),
+  [DashboardWidgetType.OperatorModes]: defineWidget(OperatorModesWidget),
   [DashboardWidgetType.QuantumTravel]: defineStateWidget({
     capabilityId: CapabilityId.PlayerStatus,
     select: ({ value: { vehicle } }): QuantumTravelData | null =>
@@ -122,7 +131,13 @@ export const WIDGETS: {
     Component: GameWidget,
   }),
 
-  [DashboardWidgetType.Gauge]: defineWidget(GaugeWidget),
+  [DashboardWidgetType.Gauge]: defineWidget(
+    GaugeWidget,
+    () => GAUGE_DESIGN_SIZE,
+  ),
   [DashboardWidgetType.Action]: defineWidget(ActionWidget),
-  [DashboardWidgetType.PageSwitcher]: defineWidget(PageSwitcherWidget),
+  [DashboardWidgetType.PageSwitcher]: defineWidget(
+    PageSwitcherWidget,
+    getPageSwitcherDesignSize,
+  ),
 };

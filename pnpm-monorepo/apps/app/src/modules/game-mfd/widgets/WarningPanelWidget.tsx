@@ -1,12 +1,7 @@
 "use client";
 
-import {
-  GaugeFieldId,
-  type DashboardWidgetType,
-  type VehicleStatus,
-} from "@sam-monorepo/domain";
+import { GaugeFieldId } from "@sam-monorepo/domain";
 import { GaugeLamp } from "../gauges/GaugeLamp";
-import type { StateWidgetProps } from "./widgetDefinition";
 
 /** The order of the panel in the game */
 const LAMP_FIELD_IDS = [
@@ -22,21 +17,8 @@ const LAMP_FIELD_IDS = [
   GaugeFieldId.WarningMissile,
 ];
 
-/** The number of columns for a wide, a square and a high widget */
-const getColumns = (width: number, height: number) => {
-  if (width >= height * 5) return LAMP_FIELD_IDS.length;
-  return width > height ? LAMP_FIELD_IDS.length / 2 : 2;
-};
-
-export const WarningPanelWidget = ({
-  widget,
-}: StateWidgetProps<DashboardWidgetType.WarningPanel, VehicleStatus>) => (
-  <div
-    className="grid min-h-0 flex-1 auto-rows-fr gap-1.5"
-    style={{
-      gridTemplateColumns: `repeat(${getColumns(widget.width, widget.height)}, minmax(0, 1fr))`,
-    }}
-  >
+export const WarningPanelWidget = () => (
+  <div className="grid min-h-0 flex-1 auto-rows-fr grid-cols-5 gap-1.5">
     {LAMP_FIELD_IDS.map((fieldId) => (
       <GaugeLamp key={fieldId} fieldId={fieldId} />
     ))}

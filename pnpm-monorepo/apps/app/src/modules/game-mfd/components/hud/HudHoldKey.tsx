@@ -17,8 +17,6 @@ interface Props {
   readonly icon: HudIconName;
   readonly isPending?: boolean;
   readonly isInactive?: boolean;
-  /** The label next to the icon, for a key with two or more columns */
-  readonly isWide?: boolean;
   readonly onComplete: () => void;
 }
 
@@ -29,7 +27,6 @@ export const HudHoldKey = ({
   icon,
   isPending = false,
   isInactive = false,
-  isWide = false,
   onComplete,
 }: Props) => {
   const { progress, isHolding, handlers } = useHold({
@@ -42,23 +39,16 @@ export const HudHoldKey = ({
   return (
     <button
       type="button"
-      className={clsx(styles.key, styles.hold, {
+      className={clsx(styles.key, styles.hold, "flex-col gap-0.5", {
         [styles.unknown]: isInactive,
         [styles.pending]: isPending,
-        "gap-2.5": isWide,
-        "flex-col gap-1": !isWide,
       })}
       aria-label={`${label}, press and hold`}
       aria-disabled={isInactive || isPending}
       title={`${label} (${actionName}, press and hold)`}
       {...handlers}
     >
-      <span
-        className={clsx("relative grid shrink-0 place-items-center", {
-          "size-14": isWide,
-          "size-10": !isWide,
-        })}
-      >
+      <span className="relative grid size-10 shrink-0 place-items-center">
         <svg
           viewBox="0 0 64 64"
           className="absolute inset-0 size-full -rotate-90"
@@ -76,30 +66,14 @@ export const HudHoldKey = ({
             strokeDasharray={`${progress * 100} 100`}
           />
         </svg>
-        <HudIcon
-          name={icon}
-          className={clsx({ "size-8": isWide, "size-6": !isWide })}
-        />
+        <HudIcon name={icon} className="size-6" />
       </span>
 
-      <span
-        className={clsx("flex max-w-full min-w-0 flex-col", {
-          "items-start": isWide,
-        })}
-      >
-        <HudKeyLabel
-          className={clsx({
-            "text-base": isWide,
-            "text-[length:calc(var(--hud-cell)*0.115)]": !isWide,
-          })}
-        >
-          {label}
-        </HudKeyLabel>
-        {isWide && (
-          <span className="px-1 text-sm font-medium text-(--hud-caution) tabular-nums">
-            {isHolding ? `${secondsLeft.toFixed(1)} S` : "HOLD"}
-          </span>
-        )}
+      <HudKeyLabel className="text-[length:calc(var(--hud-cell)*0.12)]">
+        {label}
+      </HudKeyLabel>
+      <span className="text-[length:calc(var(--hud-cell)*0.11)] font-medium text-(--hud-caution) tabular-nums">
+        {isHolding ? `${secondsLeft.toFixed(1)} S` : "HOLD"}
       </span>
     </button>
   );

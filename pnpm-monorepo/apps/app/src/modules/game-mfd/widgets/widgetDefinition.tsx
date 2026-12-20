@@ -2,6 +2,7 @@ import type { StateOfCapability } from "@/modules/remote-control-program/consume
 import {
   DASHBOARD_WIDGETS,
   type DashboardWidget,
+  type DashboardWidgetSize,
   type DashboardWidgetType,
   type DashboardWidgetTypeWithCapability,
   type StateCapabilityId,
@@ -23,13 +24,25 @@ interface WidgetProps<Type extends DashboardWidgetType> {
  * the name, the sizes and the settings of the type.
  */
 export interface WidgetDefinition<Type extends DashboardWidgetType> {
+  /**
+   * It has one arrangement for the design size, with all its content. It must
+   * not read the width and the height of the widget: `HudScale` scales it.
+   */
   readonly Component: ComponentType<WidgetProps<Type>>;
+  readonly getDesignSize: (widget: WidgetOfType<Type>) => DashboardWidgetSize;
 }
 
-/** For a widget without a state, or with its own frame, for example a key */
+const getDefaultSize = (widget: DashboardWidget): DashboardWidgetSize =>
+  DASHBOARD_WIDGETS[widget.type].sizes.default;
+
+/**
+ * For a widget without a state, or with its own frame, for example a key. The
+ * design size is the default size, if the widget does not need a different one.
+ */
 export const defineWidget = <Type extends DashboardWidgetType>(
   Component: ComponentType<WidgetProps<Type>>,
-): WidgetDefinition<Type> => ({ Component });
+  getDesignSize: WidgetDefinition<Type>["getDesignSize"] = getDefaultSize,
+): WidgetDefinition<Type> => ({ Component, getDesignSize });
 
 export interface StateWidgetProps<
   Type extends DashboardWidgetType,
@@ -80,11 +93,11 @@ export const defineStateWidget = <
       hasTitle={hasTitle || widget.label !== null}
       select={select}
       emptyText={emptyText}
-      size={widget}
+      designSize={getDefaultSize(widget)}
     >
       {(data) => <Component widget={widget} data={data} />}
     </StateDisplay>
   );
 
-  return { Component: StateWidget };
+  return { Component: StateWidget, getDesignSize: getDefaultSize };
 };

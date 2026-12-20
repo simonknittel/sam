@@ -119,17 +119,16 @@ const FLIGHT_PAGE: TemplatePage = {
 
     widget(DashboardWidgetType.Power, [0, 6, 4, 3]),
     widget(DashboardWidgetType.WarningPanel, [4, 6, 4, 2]),
-    widget(DashboardWidgetType.FlightAssists, [8, 6, 4, 2]),
+    widget(DashboardWidgetType.FlightAssists, [8, 6, 4, 3]),
     widget(DashboardWidgetType.Configuration, [12, 6, 2, 2]),
     widget(DashboardWidgetType.Countermeasures, [14, 6, 2, 2]),
-    widget(DashboardWidgetType.Modes, [4, 8, 4, 1]),
+    widget(DashboardWidgetType.Modes, [4, 8, 2, 1]),
+    ...actionRow(["v_flightready", "v_target_hail"], 6, 8),
     ...actionRow(
-      ["v_flightready", "v_target_hail", "v_starmap", "v_lock_all_doors"],
-      8,
+      ["v_starmap", "v_lock_all_doors", "v_eject", "v_self_destruct"],
+      12,
       8,
     ),
-    action("v_eject", [12, 8, 2, 1]),
-    action("v_self_destruct", [14, 8, 2, 1]),
   ],
 };
 
@@ -322,18 +321,18 @@ const PHONE_SHIP_PAGE: TemplatePage = {
 const PHONE_PLAYER_PAGE: TemplatePage = {
   name: "PLAYER",
   columns: 4,
-  rows: 8,
+  rows: 9,
   situations: [DashboardSituation.OnFoot, DashboardSituation.Eva],
   widgets: [
     tabs([0, 0, 4, 1]),
     widget(DashboardWidgetType.Vitals, [0, 1, 4, 4]),
-    widget(DashboardWidgetType.Location, [0, 5, 4, 1]),
-    widget(DashboardWidgetType.Wallet, [0, 6, 2, 1]),
-    widget(DashboardWidgetType.CrimeStat, [2, 6, 2, 1]),
+    widget(DashboardWidgetType.Location, [0, 5, 4, 2]),
+    widget(DashboardWidgetType.Wallet, [0, 7, 2, 1]),
+    widget(DashboardWidgetType.CrimeStat, [2, 7, 2, 1]),
     ...actionRow(
       ["toggle_flashlight", "visor_wipe", "mobiglas", "emote_wave"],
       0,
-      7,
+      8,
     ),
   ],
 };

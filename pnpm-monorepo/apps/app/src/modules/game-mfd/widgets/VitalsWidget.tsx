@@ -19,66 +19,46 @@ import { HudIconName } from "../utils/hudIcons";
 import type { VitalsData } from "./defineVitalsWidget";
 import type { StateWidgetProps } from "./widgetDefinition";
 
-/** A smaller widget has no space for the body next to the values */
-const MINIMUM_WIDTH_WITH_BODY = 4;
-
-/** A smaller widget has no space for the line next to the numbers */
-const MINIMUM_WIDTH_WITH_PULSE_LINE = 5;
-
 export const VitalsWidget = ({
-  widget,
   data: { vitals, lastLifeEvent },
-}: StateWidgetProps<DashboardWidgetType.Vitals, VitalsData>) => {
-  const lifeState = getLifeState(lastLifeEvent);
-  const hasBody = widget.width >= MINIMUM_WIDTH_WITH_BODY;
+}: StateWidgetProps<DashboardWidgetType.Vitals, VitalsData>) => (
+  <div className="flex min-h-0 flex-1 gap-6">
+    <div className="relative flex w-[36%] shrink-0">
+      <BodyFigure />
+      <LifeStateLamp lifeState={getLifeState(lastLifeEvent)} />
+    </div>
 
-  return (
-    <div className="flex min-h-0 flex-1 gap-6">
-      {hasBody && (
-        <div className="relative flex w-[36%] shrink-0">
-          <BodyFigure />
-          <LifeStateLamp
-            lifeState={lifeState}
-            className="absolute inset-x-0 bottom-0 py-1 text-base"
-          />
+    <div className="flex min-w-0 flex-1 flex-col justify-between">
+      <GaugeBarRow fieldId={GaugeFieldId.Health} />
+      <GaugeBarRow fieldId={GaugeFieldId.Oxygen} />
+      <GaugeBarRow fieldId={GaugeFieldId.Hunger} />
+      <GaugeBarRow fieldId={GaugeFieldId.Thirst} />
+
+      <div className="flex items-center justify-between border-t border-(--hud-track) pt-3">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <PulseLine beatsPerMinute={vitals.heart_rate} />
+          <GaugeReadout fieldId={GaugeFieldId.HeartRate} />
         </div>
-      )}
-
-      <div className="flex min-w-0 flex-1 flex-col justify-between">
-        {!hasBody && (
-          <LifeStateLamp lifeState={lifeState} className="text-sm" />
-        )}
-        <GaugeBarRow fieldId={GaugeFieldId.Health} />
-        <GaugeBarRow fieldId={GaugeFieldId.Oxygen} />
-        <GaugeBarRow fieldId={GaugeFieldId.Hunger} />
-        <GaugeBarRow fieldId={GaugeFieldId.Thirst} />
-
-        <div className="flex items-center justify-between border-t border-(--hud-track) pt-3">
-          <div className="flex min-w-0 items-center gap-2.5">
-            {widget.width >= MINIMUM_WIDTH_WITH_PULSE_LINE && (
-              <PulseLine beatsPerMinute={vitals.heart_rate} />
-            )}
-            <GaugeReadout fieldId={GaugeFieldId.HeartRate} />
-          </div>
-          <GaugeReadout
-            fieldId={GaugeFieldId.BodyTemperature}
-            className="items-end"
-          />
-        </div>
+        <GaugeReadout
+          fieldId={GaugeFieldId.BodyTemperature}
+          className="items-end"
+        />
       </div>
     </div>
-  );
-};
+  </div>
+);
 
 interface LifeStateLampProps {
   readonly lifeState: LifeState;
-  readonly className: string;
 }
 
 /** Only a warning: a living player has no lamp */
-const LifeStateLamp = ({ lifeState, className }: LifeStateLampProps) =>
+const LifeStateLamp = ({ lifeState }: LifeStateLampProps) =>
   lifeState === LifeState.Alive ? null : (
-    <HudLamp level={HudLampLevel.Warning} className={className}>
+    <HudLamp
+      level={HudLampLevel.Warning}
+      className="absolute inset-x-0 bottom-0 py-1 text-base"
+    >
       {lifeState === LifeState.Dead ? "DEAD" : "DOWNED"}
     </HudLamp>
   );

@@ -23,8 +23,9 @@ export enum DashboardWidgetType {
   FlightAssists = "flight_assists",
   Weapons = "weapons",
   Countermeasures = "countermeasures",
-  /** The master mode and the operator mode */
+  /** The master mode */
   Modes = "modes",
+  OperatorModes = "operator_modes",
   QuantumTravel = "quantum_travel",
   ShipData = "ship_data",
   Vitals = "vitals",
@@ -70,7 +71,10 @@ export interface DashboardWidgetSize {
 
 export interface DashboardWidgetSizes {
   readonly minimum: DashboardWidgetSize;
-  /** The size of a new widget */
+  /**
+   * The size of a new widget. The app arranges the content for it and scales
+   * it to each other size, thus a widget has the same content in each size.
+   */
   readonly default: DashboardWidgetSize;
   readonly maximum: DashboardWidgetSize;
 }
@@ -197,7 +201,7 @@ export const DASHBOARD_WIDGETS = {
     description:
       "The settings of the flight control, for example G-Safe and ESP",
     group: DashboardWidgetGroup.Ship,
-    sizes: createSizes([3, 2], [4, 2], [12, 8]),
+    sizes: createSizes([3, 2], [4, 3], [12, 8]),
     capabilityIds: [CapabilityId.PlayerStatus],
     settings: DashboardWidgetSettings.Control,
   },
@@ -205,7 +209,7 @@ export const DASHBOARD_WIDGETS = {
     name: "WEAPONS",
     description: "The weapons of the seat and their settings",
     group: DashboardWidgetGroup.Ship,
-    sizes: createSizes([3, 2], [4, 3], [12, 8]),
+    sizes: createSizes([3, 2], [4, 4], [12, 8]),
     capabilityIds: [CapabilityId.PlayerStatus],
     settings: DashboardWidgetSettings.Control,
   },
@@ -218,10 +222,18 @@ export const DASHBOARD_WIDGETS = {
     settings: DashboardWidgetSettings.None,
   },
   [DashboardWidgetType.Modes]: {
-    name: "MODES",
-    description: "The master mode, and with more space also the operator mode",
+    name: "MASTER MODE",
+    description: "The master mode: SCM or NAV",
     group: DashboardWidgetGroup.Ship,
     sizes: createSizes([2, 1], [4, 1], [12, 4]),
+    capabilityIds: [CapabilityId.PlayerStatus],
+    settings: DashboardWidgetSettings.Control,
+  },
+  [DashboardWidgetType.OperatorModes]: {
+    name: "OPERATOR MODE",
+    description: "The operator mode, for example guns, scanning or mining",
+    group: DashboardWidgetGroup.Ship,
+    sizes: createSizes([2, 1], [4, 2], [12, 8]),
     capabilityIds: [CapabilityId.PlayerStatus],
     settings: DashboardWidgetSettings.Control,
   },

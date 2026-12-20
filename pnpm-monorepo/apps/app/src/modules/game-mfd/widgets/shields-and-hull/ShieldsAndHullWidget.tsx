@@ -22,9 +22,6 @@ import type { StateWidgetProps } from "../widgetDefinition";
 import { getShieldFaces } from "./shieldFaces";
 import { ShipOutline } from "./ShipOutline";
 
-/** With this difference of the sides, there is space next to the drawing */
-const MINIMUM_WIDTH_WITH_COLUMNS = 5;
-
 /** Four sides without a value for a ship whose shields are down */
 const NO_FACES = [null, null, null, null] as const;
 
@@ -33,35 +30,24 @@ export const ShieldsAndHullWidget = ({
   widget,
   data: vehicle,
 }: StateWidgetProps<DashboardWidgetType.ShieldsAndHull, VehicleStatus>) => {
-  const hasColumns =
-    widget.width >= MINIMUM_WIDTH_WITH_COLUMNS && widget.width > widget.height;
   const shieldProblem = getShieldProblem(vehicle);
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
       <ShieldDrawing vehicle={vehicle} />
 
-      {hasColumns ? (
-        <>
-          <GaugeReadout
-            fieldId={GaugeFieldId.Shields}
-            className="absolute top-2 left-0"
-            numberClassName="text-5xl"
-          />
-          <GaugeReadout
-            fieldId={GaugeFieldId.Hull}
-            className="absolute top-2 right-0 items-end"
-            numberClassName="text-5xl"
-          />
-        </>
-      ) : (
-        <div className="flex justify-between">
-          <GaugeReadout fieldId={GaugeFieldId.Shields} />
-          <GaugeReadout fieldId={GaugeFieldId.Hull} className="items-end" />
-        </div>
-      )}
+      <GaugeReadout
+        fieldId={GaugeFieldId.Shields}
+        className="absolute top-2 left-0"
+        numberClassName="text-5xl"
+      />
+      <GaugeReadout
+        fieldId={GaugeFieldId.Hull}
+        className="absolute top-2 right-0 items-end"
+        numberClassName="text-5xl"
+      />
 
-      {hasColumns && !widget.is_display_only && (
+      {!widget.is_display_only && (
         <div className="absolute bottom-0 left-0 flex h-20 w-24">
           <ControlKey
             controlId={GameControlId.PowerShields}

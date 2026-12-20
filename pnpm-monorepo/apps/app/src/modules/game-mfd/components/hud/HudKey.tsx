@@ -33,8 +33,6 @@ interface Props {
   readonly isInactive?: boolean;
   /** The key stays bright, but a press does nothing: the landing gear moves */
   readonly isMomentarilyFixed?: boolean;
-  /** The icon next to the label, for a key that is wider than high */
-  readonly hasIconBeside?: boolean;
   readonly onPress: () => void;
 }
 
@@ -50,7 +48,6 @@ export const HudKey = ({
   isPending = false,
   isInactive = false,
   isMomentarilyFixed = false,
-  hasIconBeside = false,
   onPress,
 }: Props) => {
   const isDisabled = isInactive || isPending || isMomentarilyFixed;
@@ -58,13 +55,11 @@ export const HudKey = ({
   return (
     <button
       type="button"
-      className={clsx(styles.key, {
+      className={clsx(styles.key, "flex-col gap-1.5", {
         [styles.stateful]: isOn !== undefined,
         [styles.on]: isOn === true && !isInactive,
         [styles.unknown]: isInactive,
         [styles.pending]: isPending,
-        "gap-3": hasIconBeside,
-        "flex-col gap-1.5": !hasIconBeside,
       })}
       aria-label={children === undefined ? undefined : label}
       aria-pressed={isOn ?? undefined}

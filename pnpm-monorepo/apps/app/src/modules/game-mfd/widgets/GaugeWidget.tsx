@@ -4,10 +4,10 @@ import {
   GAUGE_FIELDS,
   GaugeDisplay,
   readGaugeField,
+  type DashboardWidgetSize,
   type DashboardWidgetType,
   type GaugeFieldId,
 } from "@sam-monorepo/domain";
-import clsx from "clsx";
 import { HudBar } from "../components/hud/HudBar";
 import { HudRing } from "../components/hud/HudRing";
 import { HudSvgNumber } from "../components/hud/HudSvgNumber";
@@ -21,6 +21,9 @@ import type { WidgetOfType } from "./widgetDefinition";
 interface Props {
   readonly widget: WidgetOfType<DashboardWidgetType.Gauge>;
 }
+
+/** A gauge fills one cell. A wide gauge has more space for a long value. */
+export const GAUGE_DESIGN_SIZE: DashboardWidgetSize = { width: 1, height: 1 };
 
 /** One value that the user selected, as a number, a bar, a ring or a lamp */
 export const GaugeWidget = ({ widget }: Props) => {
@@ -37,16 +40,9 @@ export const GaugeWidget = ({ widget }: Props) => {
       hasTitle={hasTitle}
       select={(state) => readGaugeField(fieldId, state)}
       emptyText="NO DATA"
-      size={widget}
+      designSize={GAUGE_DESIGN_SIZE}
     >
-      {() => (
-        <GaugeContent
-          fieldId={fieldId}
-          display={display}
-          label={label}
-          isSmall={widget.width === 1}
-        />
-      )}
+      {() => <GaugeContent fieldId={fieldId} display={display} label={label} />}
     </StateDisplay>
   );
 };
@@ -55,25 +51,14 @@ interface GaugeContentProps {
   readonly fieldId: GaugeFieldId;
   readonly display: GaugeDisplay;
   readonly label: string;
-  readonly isSmall: boolean;
 }
 
-const GaugeContent = ({
-  fieldId,
-  display,
-  label,
-  isSmall,
-}: GaugeContentProps) => {
+const GaugeContent = ({ fieldId, display, label }: GaugeContentProps) => {
   switch (display) {
     case GaugeDisplay.Number:
       return (
         <div className="flex min-h-0 flex-1 items-center">
-          <GaugeNumber
-            fieldId={fieldId}
-            hasUnit={!isSmall}
-            isFitted
-            className={clsx({ "text-2xl": isSmall, "text-4xl": !isSmall })}
-          />
+          <GaugeNumber fieldId={fieldId} isFitted className="text-4xl" />
         </div>
       );
     case GaugeDisplay.Bar:

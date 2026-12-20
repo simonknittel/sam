@@ -17,7 +17,6 @@ interface Props {
   readonly hasPositionText?: boolean;
   /** False for a low key with "display only": the texts need the space */
   readonly hasReadoutIcon?: boolean;
-  readonly hasIconBeside?: boolean;
   /** Replaces the icon and the label, for example with a drawing */
   readonly children?: ReactNode;
 }
@@ -30,7 +29,6 @@ export const ControlKey = ({
   iconClassName,
   hasPositionText = false,
   hasReadoutIcon = true,
-  hasIconBeside = false,
   children,
 }: Props) => {
   const { control, reading, positionText, isPending, actionName, press } =
@@ -58,7 +56,6 @@ export const ControlKey = ({
       isPending={isPending}
       isInactive={(reading?.position ?? null) === null}
       isMomentarilyFixed={actionName === null}
-      hasIconBeside={hasIconBeside}
       secondLabel={
         hasPositionText ? (positionText ?? NO_VALUE_TEXT) : undefined
       }

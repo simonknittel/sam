@@ -1,9 +1,16 @@
 /*
  * The look of the HUD. All lengths come from the size of one cell of the grid,
- * thus a dashboard looks the same on each screen.
+ * thus a dashboard looks the same on each screen. In a widget, `--hud-cell` is
+ * the scaled cell (see `HudScale`), thus a widget looks the same in each size.
  */
 
 /* Registered, so that the size resolves on the panel and not in each child */
+@property --hud-page-cell {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
 @property --hud-cell {
   syntax: "<length>";
   inherits: true;
@@ -30,8 +37,9 @@
 }
 
 .panel {
-  --hud-cell: min(100cqw / var(--hud-columns), 100cqh / var(--hud-rows));
-  --hud-gap: calc(var(--hud-cell) * var(--hud-margin));
+  --hud-page-cell: min(100cqw / var(--hud-columns), 100cqh / var(--hud-rows));
+  --hud-scale: 1;
+  --hud-gap: calc(var(--hud-page-cell) * var(--hud-margin));
 
   --hud-accent: oklch(
     var(--hud-value-lightness) var(--hud-value-chroma) var(--hud-hue)
@@ -51,6 +59,31 @@
   --hud-warning: oklch(0.66 0.235 25);
   --hud-on-caution: #0c0d0f;
 
+  display: grid;
+  grid-template-columns: repeat(var(--hud-columns), var(--hud-cell));
+  grid-template-rows: repeat(var(--hud-rows), var(--hud-cell));
+  background-image: radial-gradient(
+    circle,
+    var(--hud-faint) 1px,
+    transparent 1.4px
+  );
+  background-size: var(--hud-cell) var(--hud-cell);
+  background-position: calc(var(--hud-cell) / -2) calc(var(--hud-cell) / -2);
+  color: var(--hud-ink);
+  font-family: var(--font-hud), sans-serif;
+  line-height: 1.1;
+  /* Without it, Chrome on Linux rounds the width of each letter: the small
+     labels get gaps in their words, and the long ones do not fit */
+  text-rendering: geometricPrecision;
+  user-select: none;
+  transition: filter 0.4s;
+}
+
+/* Each element with its own scale declares the sizes again, else it inherits the sizes of the page */
+.panel,
+.scaled {
+  --hud-cell: calc(var(--hud-page-cell) * var(--hud-scale));
+
   /*
    * The Tailwind utilities inside of the panel scale with the cell. A cell of
    * 100 pixels has the usual sizes.
@@ -68,25 +101,22 @@
 
   --hud-stroke: max(1.5px, calc(var(--hud-cell) * 0.018));
 
-  display: grid;
-  grid-template-columns: repeat(var(--hud-columns), var(--hud-cell));
-  grid-template-rows: repeat(var(--hud-rows), var(--hud-cell));
-  background-image: radial-gradient(
-    circle,
-    var(--hud-faint) 1px,
-    transparent 1.4px
-  );
-  background-size: var(--hud-cell) var(--hud-cell);
-  background-position: calc(var(--hud-cell) / -2) calc(var(--hud-cell) / -2);
-  color: var(--hud-ink);
-  font-family: var(--font-hud), sans-serif;
   font-size: var(--text-sm);
-  line-height: 1.1;
-  /* Without it, Chrome on Linux rounds the width of each letter: the small
-     labels get gaps in their words, and the long ones do not fit */
-  text-rendering: geometricPrecision;
-  user-select: none;
-  transition: filter 0.4s;
+}
+
+/* The margin of a tile does not scale, thus both sizes are without it */
+.scaled {
+  --hud-scale: min(
+    (var(--hud-width) - 2 * var(--hud-margin)) /
+      (var(--hud-design-width) - 2 * var(--hud-margin)),
+    (var(--hud-height) - 2 * var(--hud-margin)) /
+      (var(--hud-design-height) - 2 * var(--hud-margin))
+  );
+
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
 }
 
 /* Old values must not look like live values */

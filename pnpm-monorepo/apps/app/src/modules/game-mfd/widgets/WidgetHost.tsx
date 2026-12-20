@@ -8,6 +8,7 @@ import {
 } from "@sam-monorepo/domain";
 import { catchError } from "next/error";
 import { HudDisplay } from "../components/hud/HudDisplay";
+import { HudScale } from "../components/hud/HudScale";
 import { HudTile } from "../components/hud/HudTile";
 import type { WidgetDefinition } from "./widgetDefinition";
 import { WIDGETS } from "./widgets";
@@ -47,11 +48,15 @@ interface WidgetContentProps {
 
 const WidgetContent = ({ widget }: WidgetContentProps) => {
   // TypeScript cannot see that the definition and the widget have the same type
-  const { Component } = WIDGETS[
+  const { Component, getDesignSize } = WIDGETS[
     widget.type
   ] as WidgetDefinition<DashboardWidgetType>;
 
-  return <Component widget={widget} />;
+  return (
+    <HudScale size={widget} designSize={getDesignSize(widget)}>
+      <Component widget={widget} />
+    </HudScale>
+  );
 };
 
 const WidgetErrorBoundary = catchError(() => <HudDisplay emptyText="ERROR" />);

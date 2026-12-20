@@ -1,7 +1,11 @@
 "use client";
 
-import type { DashboardWidgetType, VehicleStatus } from "@sam-monorepo/domain";
-import { ControlPanel, TITLE_HEIGHT } from "../controls/ControlPanel";
+import type {
+  DashboardWidgetSize,
+  DashboardWidgetType,
+  VehicleStatus,
+} from "@sam-monorepo/domain";
+import { ControlPanel } from "../controls/ControlPanel";
 import { GameControlId } from "../controls/gameControls";
 import type { StateWidgetProps, WidgetOfType } from "./widgetDefinition";
 
@@ -27,9 +31,8 @@ export const FlightAssistsWidget = ({
   <ControlPanel
     controlIds={FLIGHT_ASSIST_CONTROL_IDS}
     isDisplayOnly={widget.is_display_only}
-    columns={widget.width}
-    rows={widget.height}
-    height={widget.height - TITLE_HEIGHT}
+    columns={4}
+    hasLowKeys
   />
 );
 
@@ -42,58 +45,50 @@ const DOOR_AND_LIGHT_CONTROL_IDS = [
 
 export const DoorsAndLightsWidget = ({
   widget,
-}: StateWidgetProps<DashboardWidgetType.DoorsAndLights, VehicleStatus>) => {
-  const columns = Math.min(widget.width, DOOR_AND_LIGHT_CONTROL_IDS.length);
-
-  return (
-    <ControlPanel
-      controlIds={DOOR_AND_LIGHT_CONTROL_IDS}
-      isDisplayOnly={widget.is_display_only}
-      columns={columns}
-      rows={Math.min(
-        widget.height,
-        Math.ceil(DOOR_AND_LIGHT_CONTROL_IDS.length / columns),
-      )}
-      height={widget.height - TITLE_HEIGHT}
-      hasPositionTexts
-    />
-  );
-};
+}: StateWidgetProps<DashboardWidgetType.DoorsAndLights, VehicleStatus>) => (
+  <ControlPanel
+    controlIds={DOOR_AND_LIGHT_CONTROL_IDS}
+    isDisplayOnly={widget.is_display_only}
+    columns={4}
+    hasPositionTexts
+  />
+);
 
 const MASTER_MODE_CONTROL_IDS = [GameControlId.ScmMode, GameControlId.NavMode];
 
-const MODE_CONTROL_IDS = [
-  ...MASTER_MODE_CONTROL_IDS,
-  GameControlId.FlightMode,
-  GameControlId.GunsMode,
-  GameControlId.ScanningMode,
-  GameControlId.MiningMode,
-  GameControlId.QuantumMode,
-  GameControlId.SalvageMode,
-  GameControlId.RefuelMode,
-];
-
-/** Up to this number of cells, the widget has only the master modes */
-const MAXIMUM_CELLS_OF_MASTER_MODES = 4;
+/** One cell for each of the two keys, like the keys of the actions */
+export const MODES_DESIGN_SIZE: DashboardWidgetSize = { width: 2, height: 1 };
 
 interface ModesWidgetProps {
   readonly widget: WidgetOfType<DashboardWidgetType.Modes>;
 }
 
-export const ModesWidget = ({ widget }: ModesWidgetProps) => {
-  const hasOnlyMasterModes =
-    widget.width * widget.height <= MAXIMUM_CELLS_OF_MASTER_MODES;
+export const ModesWidget = ({ widget }: ModesWidgetProps) => (
+  <ControlPanel
+    controlIds={MASTER_MODE_CONTROL_IDS}
+    isDisplayOnly={widget.is_display_only}
+    columns={2}
+  />
+);
 
-  return (
-    <ControlPanel
-      controlIds={
-        hasOnlyMasterModes ? MASTER_MODE_CONTROL_IDS : MODE_CONTROL_IDS
-      }
-      isDisplayOnly={widget.is_display_only}
-      columns={hasOnlyMasterModes ? 2 : widget.width}
-      rows={hasOnlyMasterModes ? 1 : widget.height}
-      height={widget.height}
-      hasIconsBeside={hasOnlyMasterModes}
-    />
-  );
-};
+const OPERATOR_MODE_CONTROL_IDS = [
+  GameControlId.FlightMode,
+  GameControlId.GunsMode,
+  GameControlId.ScanningMode,
+  GameControlId.QuantumMode,
+  GameControlId.MiningMode,
+  GameControlId.SalvageMode,
+  GameControlId.RefuelMode,
+];
+
+interface OperatorModesWidgetProps {
+  readonly widget: WidgetOfType<DashboardWidgetType.OperatorModes>;
+}
+
+export const OperatorModesWidget = ({ widget }: OperatorModesWidgetProps) => (
+  <ControlPanel
+    controlIds={OPERATOR_MODE_CONTROL_IDS}
+    isDisplayOnly={widget.is_display_only}
+    columns={4}
+  />
+);

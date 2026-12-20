@@ -1,16 +1,34 @@
 "use client";
 
-import type { DashboardWidgetType } from "@sam-monorepo/domain";
+import type {
+  DashboardWidgetSize,
+  DashboardWidgetType,
+} from "@sam-monorepo/domain";
 import clsx from "clsx";
 import { HudKey } from "../components/hud/HudKey";
 import { useDashboardPages } from "../runtime/DashboardPagesContext";
 import type { WidgetOfType } from "./widgetDefinition";
 
+type Widget = WidgetOfType<DashboardWidgetType.PageSwitcher>;
+
+const isVertical = ({ width, height }: DashboardWidgetSize) => height > width;
+
+/** One cell for each tab, in the direction of the tabs */
+export const getPageSwitcherDesignSize = (
+  widget: Widget,
+): DashboardWidgetSize =>
+  isVertical(widget)
+    ? { width: 1, height: widget.page_ids.length }
+    : { width: widget.page_ids.length, height: 1 };
+
 interface Props {
-  readonly widget: WidgetOfType<DashboardWidgetType.PageSwitcher>;
+  readonly widget: Widget;
 }
 
-/** Tabs for the selected pages, and the switch of the automatic switching */
+/**
+ * Tabs for the selected pages, and the switch of the automatic switching. The
+ * only widget with two directions: a high one has its tabs below each other.
+ */
 export const PageSwitcherWidget = ({ widget }: Props) => {
   const { pages, currentPageId, openPage, isAutomatic, setIsAutomatic } =
     useDashboardPages();
@@ -19,12 +37,13 @@ export const PageSwitcherWidget = ({ widget }: Props) => {
     const page = pages.find(({ id }) => id === pageId);
     return page ? [page] : [];
   });
-  const isVertical = widget.height > widget.width;
 
   return (
     <nav
       aria-label="Pages"
-      className={clsx("flex min-w-0 flex-1", { "flex-col": isVertical })}
+      className={clsx("flex min-w-0 flex-1", {
+        "flex-col": isVertical(widget),
+      })}
       // The same distance as between two tiles
       style={{ gap: "calc(var(--hud-gap) * 2)" }}
     >

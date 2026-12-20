@@ -27,7 +27,7 @@ interface Props<Id extends StateCapabilityId, Data> {
   /** Null: the game does not give the data */
   readonly select: (state: StateOfCapability<Id>) => Data | null;
   readonly emptyText: string;
-  readonly size: DashboardWidgetSize;
+  readonly designSize: DashboardWidgetSize;
   readonly children: (data: Data) => ReactNode;
 }
 
@@ -41,14 +41,15 @@ export const StateDisplay = <Id extends StateCapabilityId, Data>({
   hasTitle = true,
   select,
   emptyText,
-  size,
+  designSize,
   children,
 }: Props<Id, Data>) => {
   const { getState, now } = useDashboardRuntime();
   const view = getState(capabilityId);
 
   const data = view.state === null ? null : select(view.state);
-  const hasSpaceForText = size.width * size.height >= MINIMUM_CELLS_FOR_TEXT;
+  const hasSpaceForText =
+    designSize.width * designSize.height >= MINIMUM_CELLS_FOR_TEXT;
 
   const getEmptyText = () => {
     if (data !== null) return null;

@@ -11,6 +11,7 @@ This document tells how the parts of the system work together, and how to extend
 | Dashboard | A name, a look (accent color, spacing) and one or more pages. The unit that a user saves, shares and duplicates. |
 | Page | A grid of square cells with widgets. The grid scales to the screen, thus a page never scrolls. |
 | Widget | One instrument or key on a page. It covers one or more cells. |
+| Design size | The size in cells for which a widget arranges its content. |
 | Document | The pages of a dashboard with all their widgets, as one JSON value with a version. |
 | Situation | What the player does, for example the pilot seat or on foot. A page can open automatically for it. |
 
@@ -19,7 +20,8 @@ This document tells how the parts of the system work together, and how to extend
 1. **A dashboard contains only the configuration.** It never contains data of the game. A viewer of a shared dashboard sees the own data, and the actions go to the own game. For the live data, the server takes the citizen from the session. For an action, the page names its citizen, and the server checks the access as for each other action of the Remote Control Program.
 2. **One definition for each thing.** Values, controls, actions and types of widgets are entries of catalogs. Each catalog is a record over an enum, thus the type check finds a missing entry.
 3. **A widget only arranges.** It does not read the live data, send a request, or handle a missing or old value. The shared parts do this for all widgets.
-4. **Stored values are immutable data.** The type of a widget, the id of a value, the accent color, the spacing and the situation are in the stored documents. Never change or reuse such a value.
+4. **A widget looks the same in each size.** It has one arrangement with all its content, for its design size. A different size only scales it (`HudScale`). With other proportions, the smaller side gives the scale, and the content gets the space that is left. Only the page switcher has two directions.
+5. **Stored values are immutable data.** The type of a widget, the id of a value, the accent color, the spacing and the situation are in the stored documents. Never change or reuse such a value.
 
 ## Layers
 
@@ -65,7 +67,7 @@ flowchart TB
 | Document | The schema and the rules between the elements, for example no overlap. A problem names its position and tells what is allowed, thus an AI agent can correct a document. |
 | Use cases | The access rules, the limits, the conflict check and the system log. The app and the MCP server call the same use cases. |
 | Runtime | The one interface between the widgets and the data: the states, the time and the request of an action. The view gives the live data, the editor and the previews give sample data. |
-| HUD components | The whole look. All sizes follow the size of one cell, and all tones follow the accent color. |
+| HUD components | The whole look. All sizes follow the size of one cell, which a widget scales, and all tones follow the accent color. |
 | Gauges and controls | A gauge connects a value with its look and its warning color. A control connects a state with the actions that change it, the label and the icon. |
 | Widgets | The arrangement of gauges and controls for one use. A registry connects each type with its component. |
 
@@ -126,9 +128,9 @@ An action key with one of its actions then shows the state without a change.
 ### A new widget
 
 1. Add the type and its entry to `DASHBOARD_WIDGETS` in the domain package.
-2. Write the component from gauges, controls and HUD components. Use the helper that fits its data (`defineVehicleWidget()`, `defineVitalsWidget()`, `defineStateWidget()`), thus the component never sees a missing value.
+2. Write the component from gauges, controls and HUD components. Use the helper that fits its data (`defineVehicleWidget()`, `defineVitalsWidget()`, `defineStateWidget()`), thus the component never sees a missing value. Arrange the content for the default size of the catalog, or give a different design size. Do not read the width and the height of the widget (no type check).
 3. Register it in `WIDGETS` in the app, and add its description for the editor.
-4. Examine it in the smallest size, with each spacing, without data and with old data. The editor shows it with sample data, thus no game is necessary.
+4. Examine it in the smallest size, in a size with other proportions, with each spacing, without data and with old data. The editor shows it with sample data, thus no game is necessary.
 
 A new kind of settings also needs its schema in the document, its start values in `createDefaultWidget()`, its fields in the editor and its description in the MCP catalog.
 
