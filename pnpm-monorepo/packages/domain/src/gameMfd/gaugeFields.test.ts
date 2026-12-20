@@ -73,7 +73,7 @@ describe("gauge fields", () => {
       vitals!.oxygen = { current: 0.75, maximum: 1 };
     });
 
-    expect(readField(GaugeFieldId.Speed, values)).toBe(360);
+    expect(readField(GaugeFieldId.Speed, values)).toBe(100);
     expect(readField(GaugeFieldId.Shields, values)).toBe(50);
     expect(readField(GaugeFieldId.Oxygen, values)).toBe(75);
     expect(readField(GaugeFieldId.Thirst, values)).toBe(87.25);

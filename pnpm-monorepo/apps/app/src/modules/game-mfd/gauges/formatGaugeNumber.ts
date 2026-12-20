@@ -13,7 +13,6 @@ const UNIT_TEXTS: Readonly<Record<GaugeUnit, string | null>> = {
   [GaugeUnit.StandardGravity]: "G",
   [GaugeUnit.BeatsPerMinute]: "BPM",
   [GaugeUnit.Hectopascals]: "hPa",
-  [GaugeUnit.KilometersPerHour]: "km/h",
   [GaugeUnit.MetersPerSecond]: "m/s",
   [GaugeUnit.Meters]: "m",
   [GaugeUnit.KilogramsPerCubicMeter]: "kg/m³",

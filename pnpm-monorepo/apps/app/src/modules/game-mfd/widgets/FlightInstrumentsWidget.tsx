@@ -20,13 +20,13 @@ export const FlightInstrumentsWidget = () => {
   return (
     <div className="flex min-h-0 flex-1 gap-1.5">
       <div className="flex min-w-0 flex-[1.15] flex-col">
-        <HudLabel>SPEED KM/H</HudLabel>
+        <HudLabel>SPEED M/S</HudLabel>
         <HudTape
           value={speed}
           side={HudTapeSide.Left}
-          step={20}
-          majorStep={100}
-          scale={0.62}
+          step={10}
+          majorStep={50}
+          scale={1.24}
           minimum={0}
         />
       </div>

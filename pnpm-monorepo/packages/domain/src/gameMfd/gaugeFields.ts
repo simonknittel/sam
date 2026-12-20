@@ -132,7 +132,6 @@ export enum GaugeUnit {
   StandardGravity = "standard_gravity",
   BeatsPerMinute = "beats_per_minute",
   Hectopascals = "hectopascals",
-  KilometersPerHour = "kilometers_per_hour",
   MetersPerSecond = "meters_per_second",
   Meters = "meters",
   KilogramsPerCubicMeter = "kilograms_per_cubic_meter",
@@ -175,7 +174,6 @@ type GaugeFieldDescription = Pick<
 
 const MAXIMUM_PERCENT = 100;
 const MAXIMUM_CRIME_STAT = 5;
-const KILOMETERS_PER_HOUR_PER_METER_PER_SECOND = 3.6;
 const HECTOPASCALS_PER_ATMOSPHERE = 1013.25;
 
 const describeNumber = (
@@ -354,8 +352,8 @@ export const GAUGE_FIELDS: Readonly<Record<GaugeFieldId, GaugeField>> = {
   ),
 
   [GaugeFieldId.Speed]: createVehicleField(
-    describeNumber("Speed", GaugeUnit.KilometersPerHour),
-    ({ speed }) => speed * KILOMETERS_PER_HOUR_PER_METER_PER_SECOND,
+    describeNumber("Speed", GaugeUnit.MetersPerSecond),
+    ({ speed }) => speed,
   ),
   [GaugeFieldId.VerticalSpeed]: createVehicleField(
     describeNumber("Vertical Speed", GaugeUnit.MetersPerSecond),
