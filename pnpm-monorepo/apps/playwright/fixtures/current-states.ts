@@ -13,7 +13,7 @@ import type { TestCitizen } from "./factories";
 
 /**
  * The current states of the game. The relay service writes them for a
- * `grpc_frames` upload of the desktop companion, which the tests do not run.
+ * `grpc_frame_block` upload of the desktop companion, which the tests do not run.
  */
 
 type CurrentStates = Partial<Record<StateCapabilityId, object>>;
