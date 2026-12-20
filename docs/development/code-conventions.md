@@ -32,6 +32,29 @@ The Log Analyzer must be able to read old log files and the shared entries in th
 - Add a type that is no longer necessary to `RETIRED_LOG_ANALYZER_ENTRY_TYPES`, and keep its pattern.
 - The presentation of a type in `PATTERNS` of the app (title, icon, category and message) can change.
 
+## UI texts
+
+The UI is German, and its users are not technical. These rules also apply to the changelog entries, the guides of the apps and the UI of the desktop companion.
+
+- Write only what the user needs to act. Leave out technical details, for example ports, file names, intervals, retries and internal names.
+- Show a state ("Verbunden", "Deaktiviert") and one button, not a sentence about the mechanism.
+- Put a confirmation into a modal that tells in one or two sentences what happens next. Show its errors in the same modal.
+- Do not add a text about the success to the page when the changed state already shows it.
+- Write natural German, not a translation of an English sentence. Tell what the user can do, use connectors ("allerdings", "außerdem", "jeweils"), and do not write chains of sentences with one fact each.
+
+| Not natural | Natural |
+| - | - |
+| LIVE und PTU siehst du getrennt. | Du kannst zwischen LIVE und PTU umschalten. |
+| Patches sind im Diagramm markiert. | Im Diagramm erkennst du, wann ein neuer Patch erschienen ist. |
+
+## Controls that the system does not support
+
+Hide a control that the system of the user cannot support, for example the option for the tray on a desktop without a tray. Show a control as disabled only when it can become usable in the same session, for example while a request runs.
+
+## Old URLs
+
+Do not add a redirect or a mapping for an old URL, an old query parameter or a removed page. Only the maintainer can decide on an exception. This rule is not about the compatibility between the services during a release (see [Notification triggers](./releasing.md#notification-triggers)).
+
 ## Guides of the apps
 
 The guides of the apps (`<App>Guide.tsx`, with the screenshots in `assets/guide/` of the module) name tiles, labels and buttons. When you change the layout or the labels of a page, update the texts and the screenshots of the guide of its app. No test finds an outdated guide.
