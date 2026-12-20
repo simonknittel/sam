@@ -96,7 +96,7 @@ With the automatic switching, the dashboard opens the page for the situation of 
 
 ## Access
 
-The Game MFD has no permission for its use: each citizen who can use the Remote Control Program can use it. The dashboards use the [item access](./item-access.md): the owner changes and shares a dashboard, the others use and duplicate it. The holders of `gameMfd;manage` manage all dashboards.
+The Game MFD has no permission for its use: each citizen who can use the Remote Control Program can use it. The dashboards use the [item access](./item-access.md): the owner changes and shares a dashboard, the others use and duplicate it. No permission gives access to the dashboards of others, also not the admin mode.
 
 ## Known limits
 

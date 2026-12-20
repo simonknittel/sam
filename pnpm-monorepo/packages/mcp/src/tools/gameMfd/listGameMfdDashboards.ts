@@ -18,7 +18,7 @@ export const listGameMfdDashboardsTool = defineTool({
   group: ToolGroup.GameMfd,
   title: "List the Game MFD dashboards",
   description:
-    "Gives the dashboards of the Game MFD that the user can see, sorted by the name: the own dashboards, the dashboards that others shared, and with gameMfd;manage all dashboards. The id is the dashboard_id of the other Game MFD tools. Use get_game_mfd_dashboard for the pages and the widgets.",
+    "Gives the dashboards of the Game MFD that the user can see, sorted by the name: the own dashboards and the dashboards that others shared. The id is the dashboard_id of the other Game MFD tools. Use get_game_mfd_dashboard for the pages and the widgets.",
   annotations: READ_ONLY_TOOL_ANNOTATIONS,
   readAuditEventType: AuditEventType.GAME_MFD_DASHBOARDS_LISTED,
   inputSchema: listGameMfdDashboardPageInputSchema,
@@ -30,7 +30,7 @@ export const listGameMfdDashboardsTool = defineTool({
         relation: z
           .enum(GameMfdDashboardRelation)
           .describe(
-            "own: the user is the owner. shared: a share gives the user access. managed: the user sees it only with gameMfd;manage.",
+            "own: the user is the owner. shared: a share gives the user access.",
           ),
         owner: citizenReferenceSchema.nullable(),
         is_shared: z

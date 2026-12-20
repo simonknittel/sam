@@ -26,8 +26,6 @@ export enum GameMfdDashboardRelation {
   Own = "own",
   /** A grant names the viewer */
   Shared = "shared",
-  /** Only the permission `gameMfd;manage` gives the access */
-  Managed = "managed",
 }
 
 export interface GameMfdDashboardListEntry {
@@ -53,7 +51,7 @@ export const listGameMfdDashboards = (
   actor: Actor,
 ): Promise<GameMfdDashboardListEntry[]> =>
   withSpan(context, "listGameMfdDashboards", async () => {
-    const citizen = await requireGameMfdUse(context, actor);
+    await requireGameMfdUse(context, actor);
     const viewer = toGameMfdDashboardViewer(actor);
 
     const dashboards = await context.prisma.gameMfdDashboard.findMany({
@@ -70,24 +68,14 @@ export const listGameMfdDashboards = (
       const permissions = resolveGameMfdDashboardAccess(dashboard, viewer);
       if (!permissions.canView) return [];
 
-      const owner = getAccessOwner(dashboard.accessGrants);
-      const getRelation = () => {
-        if (owner?.id === citizen.id) return GameMfdDashboardRelation.Own;
-
-        return resolveGameMfdDashboardAccess(dashboard, {
-          ...viewer,
-          hasOverridePermission: false,
-        }).canView
-          ? GameMfdDashboardRelation.Shared
-          : GameMfdDashboardRelation.Managed;
-      };
-
       return [
         {
           id: dashboard.id,
           name: dashboard.name,
-          relation: getRelation(),
-          owner: toCitizenReference(owner),
+          relation: permissions.isOwner
+            ? GameMfdDashboardRelation.Own
+            : GameMfdDashboardRelation.Shared,
+          owner: toCitizenReference(getAccessOwner(dashboard.accessGrants)),
           isShared: toAccessGrants(dashboard.accessGrants).length > 0,
           permissions,
           updatedAt: dashboard.updatedAt,

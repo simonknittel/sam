@@ -1,11 +1,13 @@
 import {
-  comparePermissionSets,
   getPermissionSetsByRoles,
   WIKI_PAGE_ACCESS,
   type WikiPageAccessRole,
   type WikiPageAccessViewer,
 } from "@sam-monorepo/domain";
-import { toAccessViewerOfCitizen } from "../access/accessViewer.js";
+import {
+  hasAccessPermission,
+  toAccessViewerOfCitizen,
+} from "../access/accessViewer.js";
 import { getEffectiveRolesOfCitizen } from "../auth/getEffectiveRolesOfCitizen.js";
 import type { ApplicationContext } from "../context.js";
 
@@ -42,7 +44,7 @@ export const findWikiPermissionRoles = async (
        * depends on the assignment, not on the role.
        */
       effectiveRoleIds: [role.id, ...role.inherits.map(({ id }) => id)],
-      hasOverridePermission: comparePermissionSets(
+      hasOverridePermission: hasAccessPermission(
         WIKI_PAGE_ACCESS.overridePermission,
         getPermissionSetsByRoles([role, ...role.inherits]),
       ),

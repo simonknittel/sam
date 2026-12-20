@@ -5,6 +5,7 @@ import {
 import {
   DashboardWidgetSettings,
   isDashboardWidgetAllowed,
+  type PermissionSet,
 } from "@sam-monorepo/domain";
 import { expect, test } from "vitest";
 import { TOOL_CATALOG } from "../../catalog.js";
@@ -22,7 +23,7 @@ const context = {
 } as unknown as ApplicationContext;
 
 const createTestActor = (
-  resource: "gameMfd" | "remoteControlProgram",
+  resource: PermissionSet["resource"],
   hasCitizen = true,
 ) =>
   createActor({
@@ -33,9 +34,7 @@ const createTestActor = (
     roleIds: new Set(),
     discordUserId: null,
     discordTwoFactorEnabled: null,
-    permissionSets: [
-      { resource, operation: resource === "gameMfd" ? "manage" : "use" },
-    ],
+    permissionSets: [{ resource, operation: "use" }],
     adminMode: false,
   });
 
@@ -107,7 +106,7 @@ test("only a user of the app with a citizen sees the tools", () => {
     tools.filter((tool) => tool.isVisible(actor)).map(({ name }) => name);
 
   expect(listVisibleNames(pilot)).toHaveLength(tools.length);
-  expect(listVisibleNames(createTestActor("gameMfd"))).toEqual([]);
+  expect(listVisibleNames(createTestActor("logAnalyzer"))).toEqual([]);
   expect(
     listVisibleNames(createTestActor("remoteControlProgram", false)),
   ).toEqual([]);

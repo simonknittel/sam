@@ -1,14 +1,16 @@
 import {
   comparePermissionSets,
   type AccessItemKindConfiguration,
+  type AccessPermission,
   type AccessViewer,
+  type PermissionSet,
 } from "@sam-monorepo/domain";
 import type { Actor } from "../actor.js";
 import type { EffectiveRoles } from "../auth/getEffectiveRolesOfCitizen.js";
 
 /**
  * The admin mode is part of `authorize()`, thus it gives the override
- * permission of each kind
+ * permission of each kind that has one
  */
 export const toAccessViewer = (
   actor: Pick<Actor, "citizen" | "roleIds" | "authorize">,
@@ -16,10 +18,12 @@ export const toAccessViewer = (
 ): AccessViewer => ({
   citizenId: actor.citizen?.id ?? null,
   roleIds: actor.roleIds,
-  hasOverridePermission: actor.authorize(
-    configuration.overridePermission.resource,
-    configuration.overridePermission.operation,
-  ),
+  hasOverridePermission:
+    configuration.overridePermission !== null &&
+    actor.authorize(
+      configuration.overridePermission.resource,
+      configuration.overridePermission.operation,
+    ),
   hasSharePermission:
     configuration.sharePermission !== null &&
     actor.authorize(
@@ -27,6 +31,12 @@ export const toAccessViewer = (
       configuration.sharePermission.operation,
     ),
 });
+
+/** Null: the kind does not have the permission, thus nobody has it */
+export const hasAccessPermission = (
+  permission: AccessPermission | null,
+  permissionSets: PermissionSet[],
+) => permission !== null && comparePermissionSets(permission, permissionSets);
 
 /**
  * The viewer of a citizen other than the actor, from the effective roles of
@@ -42,14 +52,13 @@ export const toAccessViewerOfCitizen = (
   roleIds: permissions?.roleIds ?? new Set(),
   hasOverridePermission:
     permissions !== undefined &&
-    comparePermissionSets(
+    hasAccessPermission(
       configuration.overridePermission,
       permissions.permissionSets,
     ),
   hasSharePermission:
     permissions !== undefined &&
-    configuration.sharePermission !== null &&
-    comparePermissionSets(
+    hasAccessPermission(
       configuration.sharePermission,
       permissions.permissionSets,
     ),

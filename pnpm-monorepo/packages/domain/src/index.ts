@@ -31,6 +31,7 @@ export {
   getAccessItemKindConfiguration,
   hasAccessOwner,
   type AccessItemKindConfiguration,
+  type AccessPermission,
 } from "./access/accessItemKind.js";
 export {
   ACCESS_LEVELS,

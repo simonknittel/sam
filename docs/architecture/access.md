@@ -14,7 +14,7 @@ SAM has several permission systems. Each system controls a different part of the
 
 - The override permission and the share permission of an item kind are role permissions. Item access reads them (see [Override permission and share permission](./item-access.md#override-permission-and-share-permission)).
 - An "everyone" grant of item access gives access only to the users with the role permission of the area, for example `event;read` for an event.
-- Admin mode gives all role permissions, thus also the override permissions of all item kinds. It does not replace a grant of the Remote Control Program (decision 4 of the [Remote Control Program](./remote-control-program/README.md#decisions)). For the admin mode of an AI client, see [OAuth design](./mcp-server.md#oauth-design).
+- Admin mode gives all role permissions, thus also the override permissions of the item kinds that have one. It does not replace a grant of the Remote Control Program (decision 4 of the [Remote Control Program](./remote-control-program/README.md#decisions)). For the admin mode of an AI client, see [OAuth design](./mcp-server.md#oauth-design).
 - `event;manage` counts as a manager of each event. But `event;manage` alone never makes its holder a recipient of the notifications of an event: the holder needs a grant or a direct relation to the event, for example as a participant.
 - A grant of the Remote Control Program can name roles and the members of an event. It reads the roles of the citizens and the members of the event at each access, but `event;manage` makes nobody a member.
 - An AI client acts as its user: it has the role permissions and the item access of the user. Its tool settings can only remove tools.

@@ -11,7 +11,6 @@ export const DashboardList = async () => {
 
   const ownDashboards = getDashboards(GameMfdDashboardRelation.Own);
   const sharedDashboards = getDashboards(GameMfdDashboardRelation.Shared);
-  const managedDashboards = getDashboards(GameMfdDashboardRelation.Managed);
 
   return (
     <div className="flex flex-col gap-4">
@@ -33,15 +32,6 @@ export const DashboardList = async () => {
           heading="Mit dir geteilt"
           dashboards={sharedDashboards}
           showsOwner
-        />
-      )}
-
-      {managedDashboards.length > 0 && (
-        <DashboardTable
-          heading="Weitere Dashboards"
-          dashboards={managedDashboards}
-          showsOwner
-          showsSharing
         />
       )}
     </div>

@@ -523,14 +523,6 @@ export const PERMISSION_CATALOG: readonly CatalogPermission[] = [
       "Das eigene Log und die Einträge lesen, die andere mit einer Live-Freigabe oder einer Verlaufsfreigabe teilen. Braucht zusätzlich „Remote Control Program nutzen“.",
     group: PermissionGroup.RemoteControlProgram,
   },
-  {
-    section: "Remote Control Program",
-    title: "Game MFD Dashboards verwalten",
-    permissionString: "gameMfd;manage",
-    description:
-      "Alle Dashboards im Game MFD sehen, bearbeiten, freigeben und löschen. Die Daten aus dem Spiel bleiben dabei privat. Braucht zusätzlich „Remote Control Program nutzen“.",
-    group: PermissionGroup.RemoteControlProgram,
-  },
 
   {
     section: "SILC",

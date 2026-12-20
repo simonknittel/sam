@@ -66,7 +66,6 @@ import {
 } from "./watchGameMfdStates.js";
 
 const USE_PERMISSIONS = ["login;manage", "remoteControlProgram;use"];
-const MANAGE_PERMISSIONS = [...USE_PERMISSIONS, "gameMfd;manage"];
 
 const NOT_FOUND = new NotFoundError(GameMfdErrorMessage.DashboardNotFound);
 const CHANGED = new ConflictError(GameMfdErrorMessage.DashboardChanged);
@@ -177,15 +176,19 @@ const viewGrantOf = (grantee: AccessGrant["grantee"]): AccessGrant => ({
 const EVERYONE_GRANT = viewGrantOf({ kind: AccessGranteeKind.Everyone });
 
 describe("access", () => {
-  test("the owner changes a dashboard, the grantees only see it, and the permission gives all dashboards", async () => {
+  test("the owner changes a dashboard, the grantees only see it, and the admin mode gives no access", async () => {
     const role = await prisma.role.create({ data: { name: "Piloten" } });
-    const [owner, citizen, member, stranger, manager] = await Promise.all([
+    const [owner, citizen, member, stranger] = await Promise.all([
       createCitizenActor("owner", USE_PERMISSIONS),
       createCitizenActor("citizen", USE_PERMISSIONS),
       createCitizenActor("member", USE_PERMISSIONS, [role.id]),
       createCitizenActor("stranger", USE_PERMISSIONS),
-      createCitizenActor("manager", MANAGE_PERMISSIONS),
     ]);
+    const admin = createTestActor({
+      userId: stranger.userId,
+      citizen: stranger.citizen,
+      adminMode: true,
+    });
     const ids = {
       citizen: await createDashboard(
         owner,
@@ -207,7 +210,7 @@ describe("access", () => {
     };
     const { context } = createTestApplicationContext();
 
-    const { Own, Shared, Managed } = GameMfdDashboardRelation;
+    const { Own, Shared } = GameMfdDashboardRelation;
     const viewers = [
       {
         actor: owner,
@@ -230,14 +233,9 @@ describe("access", () => {
         relations: { everyone: Shared },
       },
       {
-        actor: manager,
-        canManage: true,
-        relations: {
-          citizen: Managed,
-          everyone: Shared,
-          private: Managed,
-          role: Managed,
-        },
+        actor: admin,
+        canManage: false,
+        relations: { everyone: Shared },
       },
     ];
 
@@ -406,10 +404,10 @@ describe("access", () => {
     expect(second.nextCursor).toBeNull();
   });
 
-  test("a deleted dashboard exists for nobody, not even for the owner and the managers", async () => {
-    const [owner, manager] = await Promise.all([
+  test("a deleted dashboard exists for nobody, not even for the owner", async () => {
+    const [owner, viewer] = await Promise.all([
       createCitizenActor("owner", USE_PERMISSIONS),
-      createCitizenActor("manager", MANAGE_PERMISSIONS),
+      createCitizenActor("viewer", USE_PERMISSIONS),
     ]);
     const id = await createDashboard(owner, [EVERYONE_GRANT]);
     const { context, auditEvents } = createTestApplicationContext();
@@ -423,7 +421,7 @@ describe("access", () => {
         createdById: owner.userId,
       },
     ]);
-    for (const actor of [owner, manager]) {
+    for (const actor of [owner, viewer]) {
       await expect(read(actor, id)).rejects.toThrow(NOT_FOUND);
       await expect(listGameMfdDashboards(context, actor)).resolves.toEqual([]);
       await expect(
@@ -442,7 +440,7 @@ describe("access", () => {
     const withoutPermission = createTestActor({
       userId: owner.userId,
       citizen: owner.citizen,
-      permissionStrings: ["login;manage", "gameMfd;manage"],
+      permissionStrings: ["login;manage"],
     });
     const turnedOff = createTestApplicationContext({
       isRemoteControlProgramTurnedOff: async () => true,

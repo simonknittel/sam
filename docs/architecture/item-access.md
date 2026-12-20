@@ -11,7 +11,7 @@ Item access is one model for who can view, edit and manage the single items of s
   - A wiki page without an own owner that moves to the top level gets the citizen who moves it as its owner.
   - The Discord sync makes the creator of a Discord event its owner when the citizen of the creator appears in SAM and the event has no owner.
 - An item without an owner gives access only through its grants and the override permission.
-- A deleted citizen stays the owner of its items, but no login acts as this citizen. The holders of the override permission can transfer the owner. Only the removal of the citizen from the database removes its owner grants. Then its items have no owner.
+- A deleted citizen stays the owner of its items, but no login acts as this citizen. The holders of the override permission can transfer the owner. In a kind without an override permission, nobody can. Only the removal of the citizen from the database removes its owner grants. Then its items have no owner.
 
 ### Grants
 
@@ -37,7 +37,7 @@ The managers of an item are the citizens and the roles of its Manage grants. All
 
 ### Override permission and share permission
 
-- Each item kind has one override permission. It gives Manage on all items of the kind.
+- An item kind can have one override permission. It gives Manage on all items of the kind. Without it, no permission and no admin mode gives access to the items: only the owner and the grants do.
 - A kind can have a share permission. Then the owner and the managers also need it to change the access. The holders of the override permission do not need it. The transfer of the owner does not need it.
 
 ## Rules
@@ -83,5 +83,5 @@ The pages of the wiki and of the briefings are trees. Their access settings add 
 | Wiki page | Yes | View, Edit, Manage | Citizen, Role, Everyone | `wiki;manage` | A page tree. |
 | Event briefing page | None | View, Edit | Event group | `event;manage` | A page tree. The managers of the event have full access to all pages. |
 | Task | Yes | Manage | Citizen, Role | `task;manage` | The audience of a task is a separate system (see [Access](./access.md)). |
-| Game MFD dashboard | Yes | View | Citizen, Role, Everyone | `gameMfd;manage` | The grants share only the configuration (see [Game MFD](./game-mfd.md#access)). |
+| Game MFD dashboard | Yes | View | Citizen, Role, Everyone | None | The grants share only the configuration (see [Game MFD](./game-mfd.md#access)). |
 | Career flow | None | View, Edit | Role | `career;manage` | Only the holders of the override permission change the access. |

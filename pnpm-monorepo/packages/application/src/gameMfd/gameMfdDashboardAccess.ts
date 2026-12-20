@@ -44,7 +44,6 @@ export const requireGameMfdUse = async (
   return citizen;
 };
 
-/** The admin mode is part of `authorize()`, thus it gives the override permission */
 export const toGameMfdDashboardViewer = (actor: Actor): AccessViewer =>
   toAccessViewer(actor, GAME_MFD_DASHBOARD_ACCESS);
 
@@ -57,17 +56,13 @@ export const buildVisibleGameMfdDashboardsWhere = (
   viewer: AccessViewer,
 ): Prisma.GameMfdDashboardWhereInput => ({
   deletedAt: null,
-  ...(viewer.hasOverridePermission
-    ? {}
-    : {
-        accessGrants: {
-          some: buildViewerAccessGrantWhere(
-            GAME_MFD_DASHBOARD_ACCESS,
-            viewer,
-            AccessLevel.View,
-          ),
-        },
-      }),
+  accessGrants: {
+    some: buildViewerAccessGrantWhere(
+      GAME_MFD_DASHBOARD_ACCESS,
+      viewer,
+      AccessLevel.View,
+    ),
+  },
 });
 
 /** The owner grant is one of the grants */
@@ -148,8 +143,7 @@ export const requireReadableGameMfdDashboard = async (
 };
 
 /**
- * For the save and the deletion: only the owner and the holders of the
- * override permission
+ * For the save and the deletion: only the owner
  *
  * @throws ForbiddenError when the actor can only see the dashboard, and the
  * errors of `requireReadableGameMfdDashboard()`

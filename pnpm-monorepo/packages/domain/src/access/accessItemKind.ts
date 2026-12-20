@@ -58,9 +58,10 @@ export interface AccessItemKindConfiguration {
   readonly kind: AccessItemKind;
   /**
    * Gives Manage on every item of the kind, the change of the access and the
-   * transfer of the owner
+   * transfer of the owner. Null: no permission gives access to the items,
+   * also not the admin mode.
    */
-  readonly overridePermission: AccessPermission;
+  readonly overridePermission: AccessPermission | null;
   /**
    * The owner and the managers also need this permission to change the
    * access. Null: Manage is enough.
@@ -245,15 +246,13 @@ export const FLOW_ACCESS: AccessItemKindConfiguration = {
 /**
  * The grants share the configuration of a dashboard for viewing and
  * duplicating, never the data of the game: each viewer sees the own data in
- * it. Only the owner changes a dashboard, and each user of the app shares the
- * own dashboards without a share permission. There is no trash.
+ * it. Only the owner changes a dashboard: no permission gives access to the
+ * dashboards of others. Each user of the app shares the own dashboards
+ * without a share permission. There is no trash.
  */
 export const GAME_MFD_DASHBOARD_ACCESS: AccessItemKindConfiguration = {
   kind: AccessItemKind.GameMfdDashboard,
-  overridePermission: {
-    resource: "gameMfd",
-    operation: "manage",
-  },
+  overridePermission: null,
   sharePermission: null,
   allowedLevels: [AccessLevel.View, AccessLevel.Owner],
   allowedGranteeKinds: [

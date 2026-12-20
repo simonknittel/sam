@@ -25,13 +25,11 @@ describe("access item kind configurations", () => {
       FLOW_ACCESS,
       GAME_MFD_DASHBOARD_ACCESS,
     ]) {
-      expect(
-        isCatalogPermissionString(toPermissionString(overridePermission)),
-      ).toBe(true);
-      if (sharePermission)
-        expect(
-          isCatalogPermissionString(toPermissionString(sharePermission)),
-        ).toBe(true);
+      for (const permission of [overridePermission, sharePermission])
+        if (permission)
+          expect(
+            isCatalogPermissionString(toPermissionString(permission)),
+          ).toBe(true);
     }
   });
 });

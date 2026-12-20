@@ -10,7 +10,7 @@ export const gameMfdReference: SkillFile = {
 
 The Game MFD (\`/app/game-mfd\`) shows the live data of Star Citizen on a second screen, like the display of a ship, and controls the ship with buttons. Each user with \`remoteControlProgram;use\` can use it. The desktop companion of the Remote Control Program supplies the data and applies the actions.
 
-- **Dashboard**: a name, an accent color, a spacing between the tiles and one or more pages. The owner, and a user with \`gameMfd;manage\`, changes, shares and deletes it.
+- **Dashboard**: a name, an accent color, a spacing between the tiles and one or more pages. Only the owner changes, shares and deletes it.
 - **Page**: a grid of square cells with a number of columns and rows. It always fits the screen without scrolling, thus a page with many cells has small tiles.
 - **Widget**: a tile that covers one or more cells. A widget shows a state (for example the fuel), controls the ship, shows one value as a gauge, requests one action, or switches the page. It has the same content in each size: a different size only scales it. The labels are the English terms of the game.
 - **Situation**: what the player does, for example the pilot seat or mining. The dashboard opens the page that has the situation when it starts. A page without situations opens only by hand, with the tabs of a page switcher.

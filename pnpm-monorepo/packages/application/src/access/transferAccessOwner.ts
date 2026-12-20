@@ -44,11 +44,10 @@ export interface TransferAccessOwnerOutput {
 /**
  * Only the owner and the holders of the override permission of the kind
  * transfer the owner (`event;manage` for events and templates, `task;manage`
- * for tasks, `gameMfd;manage` for Game MFD dashboards). The managers cannot.
- * The new owner must be a citizen that is not deleted. The grants stay,
- * except the citizen grants of the new owner (see `removeOwnerGrants()`). A
- * transfer that started from an owner who is no longer the owner fails as a
- * conflict.
+ * for tasks, none for Game MFD dashboards). The managers cannot. The new
+ * owner must be a citizen that is not deleted. The grants stay, except the
+ * citizen grants of the new owner (see `removeOwnerGrants()`). A transfer
+ * that started from an owner who is no longer the owner fails as a conflict.
  */
 export const transferAccessOwner = (
   context: ApplicationContext,
