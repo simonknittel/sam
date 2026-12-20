@@ -278,10 +278,12 @@ describe("the merge of the snapshots and the deliveries", () => {
       });
   });
 
-  test("an older delivery changes nothing", () => {
+  test("an older delivery does not replace the shown value", () => {
     const store = deliver(EMPTY_CURRENT_STATE_STORE, [newerState]);
 
-    expect(deliver(store, [olderState])).toBe(store);
+    expect(viewOf(deliver(store, [olderState]), RECEIVED_AT).state).toBe(
+      newerState,
+    );
   });
 
   test("a delivery outside of the scope changes nothing", () => {
@@ -365,7 +367,7 @@ describe("the changes of the relay", () => {
     ).toEqual(last);
   });
 
-  test("a repeated change and a late change or state change nothing", () => {
+  test("a repeated change, a late change and a repeated state change nothing", () => {
     const store = deliverChanges(start, [
       getChange(first, second),
       getChange(second, third),
@@ -377,7 +379,16 @@ describe("the changes of the relay", () => {
         getChange(first, second),
       ]),
     ).toBe(store);
-    expect(deliver(store, [second, third])).toBe(store);
+    expect(deliver(store, [structuredClone(third)])).toBe(store);
+  });
+
+  test("a change applies to the last full state, also when the restarted relay gives it an older time", () => {
+    const store = deliver(deliver(start, [third]), [second]);
+    expect(getState(store)).toEqual(third);
+
+    expect(getState(deliverChanges(store, [getChange(second, last)]))).toEqual(
+      last,
+    );
   });
 
   test("a change before the first full state changes nothing, also after a snapshot", () => {

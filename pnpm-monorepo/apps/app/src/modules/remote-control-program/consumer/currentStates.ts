@@ -223,7 +223,8 @@ export const applyDeliveredCurrentStates = (
     ...states.map((state) => ({
       ownerId: state.owner_id,
       capabilityId: state.capability_id,
-      apply: (base: CurrentState | null) => getNewerState(base, state),
+      // Also a state with an older observation, for example after a restart of the relay: its next change applies to this state
+      apply: (base: CurrentState | null) => replaceEqualDeep(base, state),
     })),
     ...changes.map((change) => ({
       ownerId: change.owner_id,
