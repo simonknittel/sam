@@ -21,39 +21,72 @@ import {
   GranteeKind,
   GrantOperation,
 } from "@sam-monorepo/domain";
-import { FaBan, FaGlobe, FaUsers } from "react-icons/fa";
+import { FaBan, FaGlobe, FaPen, FaUsers } from "react-icons/fa";
 import { MdEvent } from "react-icons/md";
 import { revokeShareGrant } from "../../actions/revokeShareGrant";
 import { formatCapabilityLabels } from "./catalogTexts";
+import { canChooseGranteeKind, type GranteeKindOptions } from "./GranteeFields";
+import { ShareGrantForm } from "./ShareGrantForm";
+import { useShareGrantFormToggle } from "./useShareGrantFormToggle";
 import { useSharingPopoverAction } from "./useSharingPopoverQuery";
 
-interface Props {
+interface Props extends GranteeKindOptions {
   readonly grant: OwnShareGrant;
   /** One clock for all grants of the list */
   readonly now: Date;
 }
 
-/** An active grant of the owner */
-export const ShareGrantListItem = ({ grant, now }: Props) => {
+/** An active grant of the owner, with the form for its change on demand */
+export const ShareGrantListItem = ({
+  grant,
+  now,
+  ...granteeKindOptions
+}: Props) => {
+  const { isOpen, formId, toggleProps, closeForm } = useShareGrantFormToggle();
+
   return (
-    <li className="flex items-start gap-3 py-2">
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5 text-sm">
-        <GranteeLabel grantee={grant.grantee} />
+    <li className="flex flex-col gap-3 py-2">
+      <div className="flex items-start gap-3">
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5 text-sm">
+          <GranteeLabel grantee={grant.grantee} />
 
-        {grant.operation === GrantOperation.Request ? (
-          <ActionNamesText actionNames={grant.actionNames} />
-        ) : (
-          <p className="text-neutral-400">
-            {formatCapabilityLabels(grant.capabilityIds) || "Keine Daten"}
+          {grant.operation === GrantOperation.Request ? (
+            <ActionNamesText actionNames={grant.actionNames} />
+          ) : (
+            <p className="text-neutral-400">
+              {formatCapabilityLabels(grant.capabilityIds) || "Keine Daten"}
+            </p>
+          )}
+
+          <p className="text-xs text-neutral-500">
+            <TimeText grant={grant} now={now} />
           </p>
-        )}
+        </div>
 
-        <p className="text-xs text-neutral-500">
-          <TimeText grant={grant} now={now} />
-        </p>
+        <div className="flex flex-none flex-col items-stretch gap-2 sm:flex-row">
+          {canChooseGranteeKind(granteeKindOptions, grant.grantee.kind) && (
+            <Button2
+              {...toggleProps}
+              variant={Button2Variant.Secondary}
+              colorSchema={Button2ColorSchema.InteractionMuted}
+            >
+              <FaPen />
+              Bearbeiten
+            </Button2>
+          )}
+
+          <RevokeShareGrantButton grant={grant} />
+        </div>
       </div>
 
-      <RevokeShareGrantButton grant={grant} />
+      {isOpen && (
+        <ShareGrantForm
+          {...granteeKindOptions}
+          id={formId}
+          grant={grant}
+          onClose={closeForm}
+        />
+      )}
     </li>
   );
 };
@@ -200,7 +233,6 @@ const RevokeShareGrantButton = ({ grant }: RevokeShareGrantButtonProps) => {
 
   return (
     <ConfirmActionButton
-      className="flex-none"
       action={revoke}
       hiddenFields={[{ name: "grant_id", value: grant.id }]}
       title="Freigabe widerrufen?"

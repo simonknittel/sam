@@ -169,7 +169,7 @@ export const StartSection = ({ onOpenLocation }: Props) => {
             Citizen, alle mit bestimmten Rollen, die Teilnehmer eines Events
             oder alle, die das Remote Control Program nutzen. Unter{" "}
             {renderTabLink({ tab: SharingPopoverTab.Grants })} kannst du sie
-            erstellen und jederzeit widerrufen. {GRANT_KINDS_TEXT} Eine
+            erstellen, bearbeiten und jederzeit widerrufen. {GRANT_KINDS_TEXT} Eine
             Live-Freigabe und eine Aktionsfreigabe kannst du auch zeitlich
             begrenzen.
           </p>

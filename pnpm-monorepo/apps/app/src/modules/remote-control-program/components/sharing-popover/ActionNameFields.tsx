@@ -32,16 +32,21 @@ type ChangeActionNames = (
   isSelected: boolean,
 ) => void;
 
+interface Props {
+  /** The actions of the grant that the owner changes. Empty for a new grant. */
+  readonly currentActionNames: readonly GameActionName[];
+}
+
 /**
- * The game actions of a new grant for actions (decision 67): a checkbox for
- * each action, for each category of the game and for all actions. The game
- * actions have a high risk, thus the owner selects them explicitly: no
- * action is selected at the start (principle 2).
+ * The game actions of a grant for actions (decision 67): a checkbox for each
+ * action, for each category of the game and for all actions. The game
+ * actions have a high risk, thus the owner selects them explicitly: in a new
+ * grant, no action is selected at the start (principle 2).
  */
-export const ActionNameFields = () => {
+export const ActionNameFields = ({ currentActionNames }: Props) => {
   const [selectedNames, setSelectedNames] = useState<
     ReadonlySet<GameActionName>
-  >(() => new Set());
+  >(() => new Set(currentActionNames));
 
   const changeActionNames: ChangeActionNames = (actionNames, isSelected) => {
     setSelectedNames((currentNames) => {

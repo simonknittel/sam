@@ -5,6 +5,7 @@ import {
   CAPABILITY_CATALOG,
   CapabilitySensitivity,
   READABLE_CAPABILITY_IDS,
+  type CapabilityId,
   type ReadableCapabilityId,
 } from "@sam-monorepo/domain";
 import { useId, useState } from "react";
@@ -22,14 +23,25 @@ const DEFAULT_CAPABILITY_IDS = READABLE_CAPABILITY_IDS.filter(
     CapabilitySensitivity.Normal,
 );
 
+interface Props {
+  /** The capabilities of the grant that the owner changes. Null for a new grant. */
+  readonly currentCapabilityIds: readonly CapabilityId[] | null;
+}
+
 /**
- * The states and the feeds of a new live grant or history grant. A grant
+ * The states and the feeds of a live grant or a history grant. A grant
  * always covers a full capability (decision 10).
  */
-export const CapabilityFields = () => {
+export const CapabilityFields = ({ currentCapabilityIds }: Props) => {
   const [selectedCapabilityIds, setSelectedCapabilityIds] = useState<
     readonly ReadableCapabilityId[]
-  >(DEFAULT_CAPABILITY_IDS);
+  >(() =>
+    currentCapabilityIds
+      ? READABLE_CAPABILITY_IDS.filter((capabilityId) =>
+          currentCapabilityIds.includes(capabilityId),
+        )
+      : DEFAULT_CAPABILITY_IDS,
+  );
 
   const toggleCapability = (
     capabilityId: ReadableCapabilityId,

@@ -1,11 +1,13 @@
 import type { GrantValidityPreset } from "@sam-monorepo/domain";
 
 /**
- * The fields of the form for a new grant. The form in the browser writes
- * them, and the action `createShareGrant` maps them to the input of the use
- * case.
+ * The fields of the form for a new or changed grant. The form in the browser
+ * writes them, and `parseShareGrantFormData()` maps them to the input of the
+ * use cases.
  */
 export enum ShareGrantFormField {
+  /** Only for the change of a grant */
+  GrantId = "grant_id",
   /** A `GrantOperation`: the kind of the grant */
   Operation = "operation",
   GranteeKind = "grantee_kind",
@@ -24,11 +26,13 @@ export enum ShareGrantFormField {
 }
 
 /** The value of `ShareGrantFormField.Validity` in addition to the presets */
-export enum CustomValidityChoice {
+export enum ValidityChoice {
   /** A start and an end of the owner */
   Custom = "custom",
+  /** Only for the change of a grant: its start and its end stay */
+  Unchanged = "unchanged",
 }
 
 /** A value of `ShareGrantFormField.Validity` */
 export type ShareGrantValidityChoice =
-  GrantValidityPreset | CustomValidityChoice;
+  GrantValidityPreset | ValidityChoice;

@@ -5,6 +5,7 @@ import Note from "@/modules/common/components/Note";
 import { SkeletonTile } from "@/modules/common/components/SkeletonTile";
 import { formatDate } from "@/modules/common/utils/formatDate";
 import { api } from "@/trpc/react";
+import type { ShareGrantEvent } from "@sam-monorepo/application";
 import { useId } from "react";
 import { ShareGrantFormField } from "../../utils/shareGrantFormFields";
 import { FieldError } from "./FieldError";
@@ -12,6 +13,8 @@ import { FieldError } from "./FieldError";
 const LABEL = "Event";
 
 interface Props {
+  /** The event of the grant that the owner changes */
+  readonly currentEvent: ShareGrantEvent | null;
   /** When the form has no event */
   readonly error: string | null;
   readonly onChange: () => void;
@@ -19,9 +22,10 @@ interface Props {
 
 /**
  * The event of the grantee kind "Event-Teilnehmer": the events of the owner
- * that did not end. The earliest start is the default.
+ * that did not end, and the event of the current grant. This event is the
+ * default, else the earliest start.
  */
-export const GranteeEventField = ({ error, onChange }: Props) => {
+export const GranteeEventField = ({ currentEvent, error, onChange }: Props) => {
   const id = useId();
   const { data, isPending, isError } =
     api.remoteControlProgram.listShareableEvents.useQuery(undefined, {
@@ -47,7 +51,12 @@ export const GranteeEventField = ({ error, onChange }: Props) => {
       </div>
     );
 
-  if (data.events.length <= 0)
+  const events =
+    currentEvent && !data.events.some((event) => event.id === currentEvent.id)
+      ? [currentEvent, ...data.events]
+      : data.events;
+
+  if (events.length <= 0)
     return (
       <div>
         <p className="mb-1">{LABEL}</p>
@@ -66,10 +75,10 @@ export const GranteeEventField = ({ error, onChange }: Props) => {
       <Select
         id={id}
         name={ShareGrantFormField.EventId}
-        defaultValue={data.events[0]?.id}
+        defaultValue={currentEvent?.id ?? events[0]?.id}
         onChange={onChange}
       >
-        {data.events.map((event) => (
+        {events.map((event) => (
           <option key={event.id} value={event.id}>
             {event.name} · {formatDate(event.startTime)}
           </option>

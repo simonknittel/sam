@@ -4,6 +4,7 @@ import { CitizenInput } from "@/modules/citizen/components/CitizenInput";
 import { RadioGroup } from "@/modules/common/components/form/RadioGroup";
 import { ItemPickerMode } from "@/modules/common/components/ItemPicker/ItemPickerMode";
 import { RolePicker } from "@/modules/roles/components/RolePicker/RolePicker";
+import type { ShareGrantGrantee } from "@sam-monorepo/application";
 import {
   GranteeKind,
   GrantOperation,
@@ -53,7 +54,7 @@ const GRANTEE_KIND_ITEMS: GranteeKindItem[] = [
 ];
 
 export interface GranteeKindOptions {
-  /** The kind of the new grant: the members of an event get only live grants */
+  /** The kind of the grant: the members of an event get only live grants */
   readonly operation: GrantOperation;
   /** The citizen picker reads all citizens, which needs `citizen;read` */
   readonly canChooseCitizen: boolean;
@@ -77,6 +78,15 @@ const getGranteeKindItems = ({
       (operation !== GrantOperation.ReadHistory || isHistoryGranteeKind(value)),
   );
 
+/**
+ * The form cannot show a grantee of a kind that the owner cannot choose any
+ * more. It would select a different kind, for example everyone.
+ */
+export const canChooseGranteeKind = (
+  options: GranteeKindOptions,
+  granteeKind: GranteeKind,
+) => getGranteeKindItems(options).some(({ value }) => value === granteeKind);
+
 /** "Everyone" is always in the list. The most narrow kind is the default. */
 export const getDefaultGranteeKind = (options: GranteeKindOptions) =>
   getGranteeKindItems(options)[0]?.value ?? GranteeKind.everyone;
@@ -84,6 +94,8 @@ export const getDefaultGranteeKind = (options: GranteeKindOptions) =>
 interface Props extends GranteeKindOptions {
   /** The question above the grantee kinds */
   readonly label: string;
+  /** The grantee of the grant that the owner changes. Null for a new grant. */
+  readonly currentGrantee: ShareGrantGrantee | null;
   readonly granteeKind: GranteeKind;
   readonly onGranteeKindChange: (granteeKind: GranteeKind) => void;
   /** When the form has no citizen for the kind "citizen" */
@@ -96,9 +108,10 @@ interface Props extends GranteeKindOptions {
   readonly onGranteeChange: () => void;
 }
 
-/** The grantee kind and the grantee of a new grant */
+/** The grantee kind and the grantee of a new or changed grant */
 export const GranteeFields = ({
   label,
+  currentGrantee,
   granteeKind,
   onGranteeKindChange,
   citizenError,
@@ -127,7 +140,14 @@ export const GranteeFields = ({
 
       {granteeKind === GranteeKind.citizen && (
         <div>
-          <CitizenInput name={ShareGrantFormField.CitizenId} />
+          <CitizenInput
+            name={ShareGrantFormField.CitizenId}
+            defaultValue={
+              currentGrantee?.kind === GranteeKind.citizen
+                ? currentGrantee.citizen?.id
+                : undefined
+            }
+          />
           <FieldError message={citizenError} />
         </div>
       )}
@@ -139,6 +159,11 @@ export const GranteeFields = ({
             name={ShareGrantFormField.RoleIds}
             label="Rollen"
             max={MAXIMUM_GRANTEE_ROLES}
+            defaultValue={
+              currentGrantee?.kind === GranteeKind.role
+                ? currentGrantee.roles.map(({ id }) => id)
+                : undefined
+            }
             onChange={onGranteeChange}
           />
           <FieldError message={rolesError} />
@@ -146,7 +171,15 @@ export const GranteeFields = ({
       )}
 
       {granteeKind === GranteeKind.event_participants && (
-        <GranteeEventField error={eventError} onChange={onGranteeChange} />
+        <GranteeEventField
+          currentEvent={
+            currentGrantee?.kind === GranteeKind.event_participants
+              ? currentGrantee.event
+              : null
+          }
+          error={eventError}
+          onChange={onGranteeChange}
+        />
       )}
     </div>
   );

@@ -2,18 +2,20 @@
 
 import { DateTimeInput } from "@/modules/common/components/form/DateTimeInput";
 import { RadioGroup } from "@/modules/common/components/form/RadioGroup";
+import { formatDate } from "@/modules/common/utils/formatDate";
 import {
   getLiveWindowStart,
   GrantValidityPreset,
   instantToWallTime,
   LIVE_WINDOW_HOURS,
   ORGANIZATION_TIMEZONE,
+  type GrantValidity,
 } from "@sam-monorepo/domain";
 import { useNow } from "next-intl";
 import { useState } from "react";
 import {
-  CustomValidityChoice,
   ShareGrantFormField,
+  ValidityChoice,
   type ShareGrantValidityChoice,
 } from "../../utils/shareGrantFormFields";
 
@@ -50,59 +52,97 @@ const OTHER_ITEMS: ValidityItem[] = [
     hint: "Ab jetzt, bis du die Freigabe widerrufst.",
   },
   {
-    value: CustomValidityChoice.Custom,
+    value: ValidityChoice.Custom,
     label: "Zeitraum",
     hint: "Start und Ende selbst festlegen.",
   },
 ];
 
+/** Only for the change of a grant. The other choices replace its validity. */
+const createUnchangedItem = ({
+  startsAt,
+  endsAt,
+}: GrantValidity): ValidityItem => ({
+  value: ValidityChoice.Unchanged,
+  label: "Unverändert",
+  hint: `Start am ${formatDate(startsAt)}, ${endsAt ? `Ende am ${formatDate(endsAt)}` : "ohne Ende"}.`,
+});
+
 const VALIDITY_LABEL = "Wie lange?";
 
 const MINUTE_MILLISECONDS = 60_000;
 
+const toWallTime = (time: Date) =>
+  instantToWallTime(time, ORGANIZATION_TIMEZONE);
+
 /**
  * The earliest custom start, as a wall time. The input has no seconds, thus
  * the time rounds up to the next minute: then the earliest start is inside
- * the live window (see `findGrantValidityProblem()`).
+ * the live window (see `findGrantValidityProblem()`). An earlier start of the
+ * current grant stays possible.
  */
-const getEarliestStart = (now: Date) => {
-  const liveWindowStart = getLiveWindowStart(now).getTime();
+const getEarliestStart = (now: Date, currentStartsAt: Date | undefined) => {
+  const liveWindowStart = new Date(
+    Math.ceil(getLiveWindowStart(now).getTime() / MINUTE_MILLISECONDS) *
+      MINUTE_MILLISECONDS,
+  );
 
-  return instantToWallTime(
-    new Date(
-      Math.ceil(liveWindowStart / MINUTE_MILLISECONDS) * MINUTE_MILLISECONDS,
-    ),
-    ORGANIZATION_TIMEZONE,
+  return toWallTime(
+    currentStartsAt && currentStartsAt < liveWindowStart
+      ? currentStartsAt
+      : liveWindowStart,
   );
 };
 
 interface Props {
+  /** The validity of the grant that the owner changes. Null for a new grant. */
+  readonly currentValidity: GrantValidity | null;
   /**
    * The grantee kind "Event-Teilnehmer": the form offers the end of the
-   * event, and selects it. The form gives the fields a new key when this
+   * event, and selects it for a new grant. The form gives the fields a new key when this
    * changes, thus the choice starts again.
    */
   readonly isEventGrantee: boolean;
 }
 
-/** The validity of a new live grant: a preset, or a custom start and end */
-export const ValidityFields = ({ isEventGrantee }: Props) => {
+/** The end of the event, else the shortest preset is the default of a new grant */
+const getDefaultChoice = ({
+  currentValidity,
+  isEventGrantee,
+}: Props): ShareGrantValidityChoice => {
+  if (currentValidity) return ValidityChoice.Unchanged;
+
+  return isEventGrantee
+    ? GrantValidityPreset.EventEnd
+    : GrantValidityPreset.OneHour;
+};
+
+/**
+ * The validity of a live grant or a grant for actions: a preset, or a custom
+ * start and end
+ */
+export const ValidityFields = (props: Props) => {
+  const { currentValidity, isEventGrantee } = props;
   const now = useNow({ updateInterval: MINUTE_MILLISECONDS });
-  const items = isEventGrantee
-    ? [...SHORT_ITEMS, EVENT_END_ITEM, ...OTHER_ITEMS]
-    : [...SHORT_ITEMS, ...OTHER_ITEMS];
-  // The end of the event, else the shortest preset is the default
-  const [choice, setChoice] = useState<ShareGrantValidityChoice>(
-    isEventGrantee ? GrantValidityPreset.EventEnd : GrantValidityPreset.OneHour,
+  const items = [
+    ...(currentValidity ? [createUnchangedItem(currentValidity)] : []),
+    ...SHORT_ITEMS,
+    ...(isEventGrantee ? [EVENT_END_ITEM] : []),
+    ...OTHER_ITEMS,
+  ];
+  const [choice, setChoice] = useState(() => getDefaultChoice(props));
+  const [startsAt, setStartsAt] = useState(() =>
+    currentValidity ? toWallTime(currentValidity.startsAt) : "",
   );
-  const [startsAt, setStartsAt] = useState("");
-  const [endsAt, setEndsAt] = useState("");
+  const [endsAt, setEndsAt] = useState(() =>
+    currentValidity?.endsAt ? toWallTime(currentValidity.endsAt) : "",
+  );
 
   const changeChoice = (nextChoice: ShareGrantValidityChoice) => {
     setChoice(nextChoice);
 
-    if (nextChoice === CustomValidityChoice.Custom && !startsAt)
-      setStartsAt(instantToWallTime(new Date(), ORGANIZATION_TIMEZONE));
+    if (nextChoice === ValidityChoice.Custom && !startsAt)
+      setStartsAt(toWallTime(new Date()));
   };
 
   return (
@@ -120,7 +160,7 @@ export const ValidityFields = ({ isEventGrantee }: Props) => {
         />
       </div>
 
-      {choice === CustomValidityChoice.Custom && (
+      {choice === ValidityChoice.Custom && (
         <>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="min-w-0">
@@ -129,7 +169,7 @@ export const ValidityFields = ({ isEventGrantee }: Props) => {
                 name={ShareGrantFormField.StartsAt}
                 value={startsAt}
                 onChange={(event) => setStartsAt(event.target.value)}
-                min={getEarliestStart(now)}
+                min={getEarliestStart(now, currentValidity?.startsAt)}
                 hint={`Höchstens ${LIVE_WINDOW_HOURS} Stunden in der Vergangenheit.`}
                 required
               />

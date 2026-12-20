@@ -9,14 +9,16 @@ import {
   Button2Variant,
 } from "@/modules/common/components/Button2";
 import Note from "@/modules/common/components/Note";
+import type { OwnShareGrant } from "@sam-monorepo/application";
 import {
   GranteeKind,
   GrantOperation,
   LIVE_WINDOW_HOURS,
 } from "@sam-monorepo/domain";
 import { useState, type FormEvent } from "react";
-import { FaShareNodes } from "react-icons/fa6";
+import { FaFloppyDisk, FaShareNodes } from "react-icons/fa6";
 import { createShareGrant } from "../../actions/createShareGrant";
+import { updateShareGrant } from "../../actions/updateShareGrant";
 import { HISTORY_UPLOADED_DATA_TEXT } from "../../utils/remoteControlProgramTexts";
 import { ShareGrantFormField } from "../../utils/shareGrantFormFields";
 import { SHARE_GRANT_KIND_TEXTS } from "../../utils/shareGrantKinds";
@@ -86,29 +88,37 @@ const findFormProblem = (formData: FormData): FormProblem | null => {
 
 interface Props extends GranteeKindOptions {
   readonly id: string;
-  /** After a new grant, and after "Abbrechen" */
+  /**
+   * The grant that the owner changes. Null for a new grant. A later value
+   * does not change the fields.
+   */
+  readonly grant: OwnShareGrant | null;
+  /** After the save, and after "Abbrechen" */
   readonly onClose: () => void;
 }
 
 /**
- * The form for a new grant of one kind. The fields keep their values after an
- * error: the form does not use `<form action>`, which React resets after the
- * action.
+ * The form for a new grant of one kind, or for the change of a grant. The
+ * kind of a grant cannot change. The fields keep their values after an error:
+ * the form does not use `<form action>`, which React resets after the action.
  */
 export const ShareGrantForm = ({
   id,
+  grant,
   onClose,
   ...granteeKindOptions
 }: Props) => {
   const { operation } = granteeKindOptions;
-  const createGrant = useSharingPopoverAction(createShareGrant);
-  const { state, isPending, submitWithoutReset } = useAction(createGrant, {
+  const saveGrant = useSharingPopoverAction(
+    grant ? updateShareGrant : createShareGrant,
+  );
+  const { state, isPending, submitWithoutReset } = useAction(saveGrant, {
     errorToast: false,
     onSuccess: onClose,
   });
   const [problem, setProblem] = useState<FormProblem | null>(null);
-  const [granteeKind, setGranteeKind] = useState(() =>
-    getDefaultGranteeKind(granteeKindOptions),
+  const [granteeKind, setGranteeKind] = useState(
+    () => grant?.grantee.kind ?? getDefaultGranteeKind(granteeKindOptions),
   );
   const getProblemMessage = (field: ShareGrantFormField) =>
     problem?.field === field ? problem.message : null;
@@ -133,7 +143,7 @@ export const ShareGrantForm = ({
     <form
       id={id}
       onSubmit={handleSubmit}
-      aria-label={texts.newGrantLabel}
+      aria-label={grant ? texts.editGrantLabel : texts.newGrantLabel}
       className="flex flex-col gap-4 rounded-secondary border border-white/10 p-3"
     >
       <input
@@ -141,10 +151,18 @@ export const ShareGrantForm = ({
         name={ShareGrantFormField.Operation}
         value={operation}
       />
+      {grant && (
+        <input
+          type="hidden"
+          name={ShareGrantFormField.GrantId}
+          value={grant.id}
+        />
+      )}
 
       <GranteeFields
         {...granteeKindOptions}
         label={texts.granteeQuestion}
+        currentGrantee={grant?.grantee ?? null}
         granteeKind={granteeKind}
         onGranteeKindChange={setGranteeKind}
         citizenError={getProblemMessage(ShareGrantFormField.CitizenId)}
@@ -154,12 +172,16 @@ export const ShareGrantForm = ({
       />
 
       {operation === GrantOperation.Request ? (
-        <ActionNameFields />
+        <ActionNameFields currentActionNames={grant?.actionNames ?? []} />
       ) : (
-        <CapabilityFields />
+        <CapabilityFields currentCapabilityIds={grant?.capabilityIds ?? null} />
       )}
 
-      <KindFields operation={operation} granteeKind={granteeKind} />
+      <KindFields
+        operation={operation}
+        grant={grant}
+        granteeKind={granteeKind}
+      />
 
       {selectionError && (
         <div role="alert">
@@ -180,16 +202,32 @@ export const ShareGrantForm = ({
         </Button2>
 
         <Button2 type="submit" disabled={isPending}>
-          {isPending ? <AsciiSpinner /> : <FaShareNodes />}
-          Freigeben
+          <SubmitLabel isPending={isPending} isNew={!grant} />
         </Button2>
       </div>
     </form>
   );
 };
 
+interface SubmitLabelProps {
+  readonly isPending: boolean;
+  readonly isNew: boolean;
+}
+
+const SubmitLabel = ({ isPending, isNew }: SubmitLabelProps) => {
+  const Icon = isNew ? FaShareNodes : FaFloppyDisk;
+
+  return (
+    <>
+      {isPending ? <AsciiSpinner /> : <Icon />}
+      {isNew ? "Freigeben" : "Speichern"}
+    </>
+  );
+};
+
 interface KindFieldsProps {
   readonly operation: GrantOperation;
+  readonly grant: OwnShareGrant | null;
   readonly granteeKind: GranteeKind;
 }
 
@@ -197,7 +235,7 @@ interface KindFieldsProps {
  * A history grant has no validity: it is valid until the owner revokes it.
  * A grant for actions has the validity of a live grant.
  */
-const KindFields = ({ operation, granteeKind }: KindFieldsProps) => {
+const KindFields = ({ operation, grant, granteeKind }: KindFieldsProps) => {
   switch (operation) {
     case GrantOperation.Read:
     case GrantOperation.Request: {
@@ -206,6 +244,7 @@ const KindFields = ({ operation, granteeKind }: KindFieldsProps) => {
       return (
         <ValidityFields
           key={String(isEventGrantee)}
+          currentValidity={grant}
           isEventGrantee={isEventGrantee}
         />
       );
