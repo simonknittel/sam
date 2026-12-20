@@ -24,6 +24,17 @@ export interface WatchingViewer {
    * the time of the lookup.
    */
   readonly visibleTimeRanges: readonly VisibleTimeRange[];
+  /**
+   * The smallest interval of the updates of the valid leases
+   * (`LIVE_UPDATE_INTERVALS`): all consumers of a viewer share one channel.
+   * Null when no lease has an interval.
+   */
+  readonly updateIntervalMilliseconds: number | null;
+  /**
+   * A valid lease has no interval: its consumer is of an app release that does
+   * not know the changes of the states. The lease of a feed never has one.
+   */
+  readonly hasLeaseWithoutInterval: boolean;
 }
 
 /** One list for each capability of the input. Each viewer is in a list once. */
@@ -51,8 +62,8 @@ export type WatchingViewers = ReadonlyMap<
  * The relay service calls it for the accepted uploads of an owner, without
  * a session. The use case keeps no cache (principle 5): one query for the
  * leases of all capabilities, then the queries of the access (see
- * `loadReadAccessToOwner()`). The state delivery of the relay service reuses
- * a result for a short time (see `stateDelivery.ts` of the relay service).
+ * `loadReadAccessToOwner()`). The relay service reuses a result for the
+ * states for a short time (see `stateViewers.ts` of the relay service).
  */
 export const findWatchingViewers = (
   context: ApplicationContext,
@@ -80,18 +91,24 @@ export const findWatchingViewers = (
           viewerId: true,
           capabilityId: true,
           renewedWithAdminModeAt: true,
+          updateIntervalMilliseconds: true,
         },
       },
     );
-
-    const viewersByCapabilityId = new Map(
-      uniqueCapabilityIds.map((capabilityId) => {
-        const leasesByViewerId = Map.groupBy(
+    const leasesByCapabilityId = new Map(
+      uniqueCapabilityIds.map((capabilityId) => [
+        capabilityId,
+        Map.groupBy(
           leases.filter((lease) => lease.capabilityId === capabilityId),
           (lease) => lease.viewerId,
-        );
+        ),
+      ]),
+    );
 
-        return [
+    const accessByCapabilityId = await loadReadAccessToOwner(context, {
+      ownerCitizenId,
+      viewersByCapabilityId: new Map(
+        Array.from(leasesByCapabilityId, ([capabilityId, leasesByViewerId]) => [
           capabilityId,
           Array.from(
             leasesByViewerId,
@@ -102,28 +119,32 @@ export const findWatchingViewers = (
               ),
             }),
           ),
-        ];
-      }),
-    );
-
-    const accessByCapabilityId = await loadReadAccessToOwner(context, {
-      ownerCitizenId,
-      viewersByCapabilityId,
+        ]),
+      ),
     });
 
     return new Map(
-      uniqueCapabilityIds.map((capabilityId) => [
+      Array.from(leasesByCapabilityId, ([capabilityId, leasesByViewerId]) => [
         capabilityId,
         Array.from(accessByCapabilityId.get(capabilityId) ?? []).flatMap(
-          ([viewerCitizenId, access]) =>
-            access.isGranted
-              ? [
-                  {
-                    viewerCitizenId,
-                    visibleTimeRanges: getVisibleTimeRanges(access, now),
-                  },
-                ]
-              : [],
+          ([viewerCitizenId, access]): WatchingViewer[] => {
+            if (!access.isGranted) return [];
+
+            const viewerLeases = leasesByViewerId.get(viewerCitizenId) ?? [];
+            const intervals = viewerLeases.flatMap(
+              ({ updateIntervalMilliseconds }) =>
+                updateIntervalMilliseconds ?? [],
+            );
+            return [
+              {
+                viewerCitizenId,
+                visibleTimeRanges: getVisibleTimeRanges(access, now),
+                updateIntervalMilliseconds:
+                  intervals.length > 0 ? Math.min(...intervals) : null,
+                hasLeaseWithoutInterval: intervals.length < viewerLeases.length,
+              },
+            ];
+          },
         ),
       ]),
     );

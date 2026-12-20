@@ -3,6 +3,7 @@ import {
   CapabilityId,
   getLiveWindowStart,
   GranteeKind,
+  LIVE_UPDATE_INTERVALS,
   STATE_CAPABILITY_IDS,
 } from "@sam-monorepo/domain";
 import { beforeEach, expect, test } from "vitest";
@@ -31,6 +32,7 @@ import { ShareGrantErrorMessage } from "./shareGrantErrors.js";
 import {
   MAXIMUM_WATCH_LEASES_PER_VIEWER,
   WATCH_LEASE_MILLISECONDS,
+  WATCH_LEASE_OVERDUE_MILLISECONDS,
   WATCH_LEASE_RENEWAL_INTERVAL_MILLISECONDS,
 } from "./watchLease.js";
 
@@ -164,8 +166,14 @@ test("renews and ends the lease of one consumer, tells when the relay can have s
   await expect(prisma.remoteControlProgramWatchLease.count()).resolves.toBe(
     MAXIMUM_WATCH_LEASES_PER_VIEWER + 1,
   );
-  await prisma.remoteControlProgramWatchLease.deleteMany({
+  // The consumer closed without an end of its lease
+  await prisma.remoteControlProgramWatchLease.updateMany({
     where: { consumerId: otherConsumerIds[1]! },
+    data: {
+      expiresAt: new Date(
+        LEASE_EXPIRY.getTime() - WATCH_LEASE_OVERDUE_MILLISECONDS - 1,
+      ),
+    },
   });
   await expect(
     renewWatchLease(context, viewer, watchAll),
@@ -188,13 +196,20 @@ test("renews the leases of all capabilities of a consumer with one update, and n
     consumerId,
     capabilityIds: [CapabilityId.PlayerStatus],
     ownerCitizenIds: ["owner1", "owner2"],
+    updateIntervalMilliseconds: LIVE_UPDATE_INTERVALS.slowMilliseconds,
   };
   const findLeases = () =>
     prisma.remoteControlProgramWatchLease.findMany({
       where: { viewerId: citizen.id, consumerId },
-      select: { capabilityId: true, ownerIds: true, expiresAt: true },
+      select: {
+        capabilityId: true,
+        ownerIds: true,
+        updateIntervalMilliseconds: true,
+        expiresAt: true,
+      },
       orderBy: { capabilityId: "asc" },
     });
+  const { updateIntervalMilliseconds } = input;
 
   await expect(
     renewWatchLeases(createTestApplicationContext().context, viewer, input),
@@ -237,6 +252,7 @@ test("renews the leases of all capabilities of a consumer with one update, and n
     input.capabilityIds.map((capabilityId) => ({
       capabilityId,
       ownerIds: ["owner1"],
+      updateIntervalMilliseconds,
       expiresAt: laterExpiry,
     })),
   );
@@ -258,6 +274,7 @@ test("renews the leases of all capabilities of a consumer with one update, and n
       (capabilityId) => ({
         capabilityId,
         ownerIds: ["owner1", "owner2"],
+        updateIntervalMilliseconds,
         expiresAt: laterExpiry,
       }),
     ),

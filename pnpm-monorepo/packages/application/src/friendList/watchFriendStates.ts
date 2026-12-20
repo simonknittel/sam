@@ -1,4 +1,5 @@
 import {
+  LIVE_UPDATE_INTERVALS,
   STATE_CAPABILITY_IDS,
   type StateCapabilityId,
 } from "@sam-monorepo/domain";
@@ -40,4 +41,7 @@ export const watchFriendStates = (
   context: ApplicationContext,
   actor: Actor,
   input: WatchFriendStatesInput,
-) => watchCurrentStates(context, actor, input);
+) =>
+  watchCurrentStates(context, actor, input, {
+    updateIntervalMilliseconds: LIVE_UPDATE_INTERVALS.slowMilliseconds,
+  });

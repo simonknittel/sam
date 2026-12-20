@@ -125,6 +125,20 @@ export interface RelayActionAnswer {
   readonly runtimeId: string | null;
 }
 
+/** The newest frame of the live lane of an owner, as the game sent it */
+export interface RelayLiveFrame {
+  readonly bytes: Uint8Array;
+  readonly runtimeId: string;
+  readonly connectorVersion: number;
+  readonly gameEnvironment: string | null;
+  readonly gameBuild: string | null;
+  readonly gameVersion: string | null;
+  /** The arrival at the desktop companion, on the clock of the relay service */
+  readonly observedAt: Date;
+  /** The arrival at the relay service */
+  readonly receivedAt: Date;
+}
+
 /**
  * The internal endpoints of the relay service of the Remote Control Program
  * (`apps/relay`). Each request carries a short-lived token that the
@@ -150,6 +164,22 @@ export interface RelayService {
   readonly requestAction: (
     request: RelayActionRequest,
   ) => Promise<RelayActionAnswer>;
+  /**
+   * Tells the relay service that the watch leases of the viewer for the
+   * states changed. The implementation never throws: it logs a failure,
+   * because the leases are stored. The implementation of the app sends the
+   * request after the response.
+   */
+  readonly notifyWatchLeaseChange: (viewerCitizenId: string) => Promise<void>;
+  /**
+   * The newest frame of the owner in the memory of the relay service. Null
+   * while the live lane of the owner is off, and before its first frame. Only
+   * for the owner: no grant gives the frames. Throws when the relay service
+   * does not answer correctly in a short time.
+   */
+  readonly readNewestLiveFrame: (
+    ownerCitizenId: string,
+  ) => Promise<RelayLiveFrame | null>;
 }
 
 /**

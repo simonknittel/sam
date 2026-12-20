@@ -34,6 +34,12 @@ export type WatchCurrentStatesInput = z.output<
   typeof watchCurrentStatesInputSchema
 >;
 
+/** Each control UI has its own interval. It is not an input of the browser. */
+export interface WatchCurrentStatesOptions {
+  /** One of `LIVE_UPDATE_INTERVALS` */
+  readonly updateIntervalMilliseconds: number;
+}
+
 export type WatchLeaseRenewalResult =
   | { readonly status: WatchLeaseRenewal.Renewed; readonly lease: WatchLeases }
   | {
@@ -51,6 +57,7 @@ const renewIfRequested = async (
   context: ApplicationContext,
   actor: Actor,
   input: WatchCurrentStatesInput,
+  { updateIntervalMilliseconds }: WatchCurrentStatesOptions,
 ): Promise<WatchLeaseRenewalResult> => {
   if (!input.renew_lease) return { status: WatchLeaseRenewal.NotRequested };
   // No value arrives through the relay, thus a lease has no effect
@@ -63,6 +70,7 @@ const renewIfRequested = async (
         consumerId: input.consumer_id,
         capabilityIds: input.capability_ids,
         ownerCitizenIds: input.owner_citizen_ids,
+        updateIntervalMilliseconds,
       }),
     };
   } catch (error) {
@@ -90,9 +98,10 @@ export const watchCurrentStates = (
   context: ApplicationContext,
   actor: Actor,
   input: WatchCurrentStatesInput,
+  options: WatchCurrentStatesOptions,
 ): Promise<WatchCurrentStatesOutput> =>
   withSpan(context, "watchCurrentStates", async (span) => {
-    const renewal = await renewIfRequested(context, actor, input);
+    const renewal = await renewIfRequested(context, actor, input, options);
     span.setAttribute("remote_control_program.lease_renewal", renewal.status);
 
     return { renewal, ...(await readCurrentStates(context, actor, input)) };

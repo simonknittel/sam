@@ -1,3 +1,4 @@
+import { LIVE_UPDATE_INTERVALS } from "@sam-monorepo/domain";
 import type * as z from "zod";
 import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
@@ -30,7 +31,12 @@ export const watchGameMfdStates = async (
   actor: Actor,
   input: WatchGameMfdStatesInput,
 ): Promise<WatchCurrentStatesOutput> =>
-  watchCurrentStates(context, actor, {
-    ...input,
-    owner_citizen_ids: [requireRemoteControlProgramUse(actor).id],
-  });
+  watchCurrentStates(
+    context,
+    actor,
+    {
+      ...input,
+      owner_citizen_ids: [requireRemoteControlProgramUse(actor).id],
+    },
+    { updateIntervalMilliseconds: LIVE_UPDATE_INTERVALS.fastMilliseconds },
+  );

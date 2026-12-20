@@ -42,6 +42,7 @@ export {
   type RealtimeServer,
   type RelayActionAnswer,
   type RelayActionRequest,
+  type RelayLiveFrame,
   type RelayService,
   type SigningKey,
   type StorageDeleteFailure,

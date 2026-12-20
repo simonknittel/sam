@@ -30,6 +30,14 @@ export const WATCH_LEASE_MILLISECONDS = 3 * 60_000;
  */
 export const MAXIMUM_WATCH_LEASES_PER_VIEWER = 20;
 
+/**
+ * At the limit, a new lease replaces the leases without a renewal for this
+ * time: an open consumer renews its lease in two minutes (see
+ * `WATCH_LEASE_MILLISECONDS`), thus their consumers closed
+ */
+export const WATCH_LEASE_OVERDUE_MILLISECONDS =
+  2 * WATCH_LEASE_RENEWAL_INTERVAL_MILLISECONDS + 5_000;
+
 /** The lease of one consumer of a viewer for one capability */
 export interface WatchLease {
   readonly consumerId: string;
@@ -42,10 +50,11 @@ export interface WatchLease {
   readonly renewalIntervalMilliseconds: number;
   /**
    * True when the lease of this consumer was valid until the renewal and
-   * covered all owners of the renewal (for many capabilities: the lease of
-   * each capability). False when the relay can have skipped new entries for
-   * this consumer: the first lease, an expired lease, or more owners than
-   * before. Then the consumer reads the changes since its cursor.
+   * covered all owners of the renewal with the same interval (for many
+   * capabilities: the lease of each capability). False when the relay can have
+   * skipped new entries for this consumer, for example after the first lease,
+   * an expired lease, or with more owners than before. Then the consumer reads
+   * the changes since its cursor.
    */
   readonly isContinuous: boolean;
 }

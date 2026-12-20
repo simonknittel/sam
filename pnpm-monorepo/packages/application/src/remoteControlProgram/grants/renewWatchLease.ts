@@ -13,9 +13,11 @@ import { idSchema } from "../../pagination.js";
 import { withSpan } from "../../withSpan.js";
 import { requireRemoteControlProgramUse } from "../access/remoteControlProgramPermissions.js";
 import { ShareGrantErrorMessage } from "./shareGrantErrors.js";
+import { signalWatchLeaseChange } from "./signalWatchLeaseChange.js";
 import {
   MAXIMUM_WATCH_LEASES_PER_VIEWER,
   WATCH_LEASE_MILLISECONDS,
+  WATCH_LEASE_OVERDUE_MILLISECONDS,
   WATCH_LEASE_RENEWAL_INTERVAL_MILLISECONDS,
   type WatchLease,
   type WatchLeases,
@@ -44,6 +46,11 @@ export interface RenewWatchLeasesInput {
   readonly capabilityIds: readonly CapabilityId[];
   /** Empty: all owners that the viewer can read */
   readonly ownerCitizenIds: readonly string[];
+  /**
+   * The interval of the updates in the live lane (`LIVE_UPDATE_INTERVALS`).
+   * Null for a feed: it has no live lane. Never an input of the browser.
+   */
+  readonly updateIntervalMilliseconds: number | null;
 }
 
 /**
@@ -72,15 +79,15 @@ const createCoveringLeaseWhere = (
  * whether admin mode was on at the last renewal.
  *
  * The usual renewal is one update: the consumer has a valid lease for each
- * capability, and its owners cover the owners of the renewal. Only a new, an
- * expired or a wider lease needs the transaction with the lock of the
- * viewer, which checks the limit of the leases and deletes the expired
- * leases of the viewer for the capabilities.
+ * capability with the same interval, and its owners cover the owners of the
+ * renewal. Only a new, an expired, a wider or a changed lease needs the
+ * transaction with the lock of the viewer, which checks the limit of the
+ * leases and deletes the expired leases of the viewer for the capabilities.
+ * After it, the use case tells the relay service about the leases of states
+ * (`signalWatchLeaseChange()`).
  *
  * Register the leases before the first read of the snapshot, thus no feed
- * entry falls between the snapshot and the first delivery. The state
- * delivery can use a lookup of the viewers from before the new lease for 2
- * seconds. The next state of the owner replaces such a state.
+ * entry falls between the snapshot and the first delivery.
  *
  * The consumer checks its own permission before the renewal, thus a removed
  * permission of the consumer stops the delivery when the lease expires.
@@ -88,8 +95,8 @@ const createCoveringLeaseWhere = (
  * @throws ForbiddenError without a citizen or `remoteControlProgram;use`, or
  * for an admin who assumes the user (`RemoteControlProgramErrorMessage`)
  * @throws ConflictError for a new lease when the viewer has
- * `MAXIMUM_WATCH_LEASES_PER_VIEWER` other valid leases for its capability
- * (`ShareGrantErrorMessage.TooManyWatchLeases`)
+ * `MAXIMUM_WATCH_LEASES_PER_VIEWER` other leases of open consumers for its
+ * capability (`ShareGrantErrorMessage.TooManyWatchLeases`)
  */
 export const renewWatchLeases = (
   context: ApplicationContext,
@@ -105,6 +112,7 @@ export const renewWatchLeases = (
     const expiresAt = new Date(now.getTime() + WATCH_LEASE_MILLISECONDS);
     const renewedFields = {
       ownerIds: ownerCitizenIds,
+      updateIntervalMilliseconds: input.updateIntervalMilliseconds,
       expiresAt,
       renewedWithAdminModeAt: actor.adminMode ? now : null,
     };
@@ -122,7 +130,10 @@ export const renewWatchLeases = (
         where: {
           AND: [
             consumerLeasesWhere,
-            { expiresAt: { gt: now } },
+            {
+              expiresAt: { gt: now },
+              updateIntervalMilliseconds: input.updateIntervalMilliseconds,
+            },
             createCoveringLeaseWhere(ownerCitizenIds),
           ],
         },
@@ -134,7 +145,7 @@ export const renewWatchLeases = (
       isContinuous,
     );
 
-    if (!isContinuous)
+    if (!isContinuous) {
       await context.prisma.$transaction(async (transaction) => {
         // Two parallel new leases of one viewer wait for each other, thus they cannot both pass the limit
         await lockCitizen(transaction, citizen.id);
@@ -146,7 +157,12 @@ export const renewWatchLeases = (
         const leasesByCapabilityId = Map.groupBy(
           await transaction.remoteControlProgramWatchLease.findMany({
             where: viewerLeasesWhere,
-            select: { capabilityId: true, consumerId: true },
+            select: {
+              id: true,
+              capabilityId: true,
+              consumerId: true,
+              expiresAt: true,
+            },
           }),
           (lease) => lease.capabilityId,
         );
@@ -156,14 +172,22 @@ export const renewWatchLeases = (
               .get(capabilityId)
               ?.some(({ consumerId }) => consumerId === input.consumerId),
         );
-        if (
-          newCapabilityIds.some(
-            (capabilityId) =>
-              (leasesByCapabilityId.get(capabilityId)?.length ?? 0) >=
-              MAXIMUM_WATCH_LEASES_PER_VIEWER,
-          )
-        )
-          throw new ConflictError(ShareGrantErrorMessage.TooManyWatchLeases);
+        const leasesAtLimit = newCapabilityIds
+          .map((capabilityId) => leasesByCapabilityId.get(capabilityId) ?? [])
+          .filter(({ length }) => length >= MAXIMUM_WATCH_LEASES_PER_VIEWER);
+        if (leasesAtLimit.length > 0) {
+          const overdueExpiry =
+            expiresAt.getTime() - WATCH_LEASE_OVERDUE_MILLISECONDS;
+          const overdueLeases = leasesAtLimit.map((leases) =>
+            leases.filter((lease) => lease.expiresAt.getTime() < overdueExpiry),
+          );
+          if (overdueLeases.some(({ length }) => length === 0))
+            throw new ConflictError(ShareGrantErrorMessage.TooManyWatchLeases);
+
+          await transaction.remoteControlProgramWatchLease.deleteMany({
+            where: { id: { in: overdueLeases.flat().map(({ id }) => id) } },
+          });
+        }
 
         await transaction.remoteControlProgramWatchLease.updateMany({
           where: consumerLeasesWhere,
@@ -179,6 +203,8 @@ export const renewWatchLeases = (
             })),
           });
       });
+      await signalWatchLeaseChange(context, citizen.id, capabilityIds);
+    }
 
     return {
       consumerId: input.consumerId,
@@ -205,6 +231,7 @@ export const renewWatchLease = async (
     consumerId: input.consumer_id,
     capabilityIds: [input.capability_id],
     ownerCitizenIds: input.owner_citizen_ids,
+    updateIntervalMilliseconds: null,
   });
 
   return {

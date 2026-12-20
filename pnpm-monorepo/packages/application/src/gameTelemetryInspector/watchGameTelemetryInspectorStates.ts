@@ -1,3 +1,4 @@
+import { LIVE_UPDATE_INTERVALS } from "@sam-monorepo/domain";
 import * as z from "zod";
 import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
@@ -27,4 +28,7 @@ export const watchGameTelemetryInspectorStates = (
   context: ApplicationContext,
   actor: Actor,
   input: WatchGameTelemetryInspectorStatesInput,
-) => watchCurrentStates(context, actor, input);
+) =>
+  watchCurrentStates(context, actor, input, {
+    updateIntervalMilliseconds: LIVE_UPDATE_INTERVALS.slowMilliseconds,
+  });

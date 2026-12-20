@@ -15,6 +15,10 @@ export {
   type EndWatchLeaseOutput,
 } from "./endWatchLease.js";
 export {
+  findWatchedOwners,
+  type FindWatchedOwnersInput,
+} from "./findWatchedOwners.js";
+export {
   findWatchingViewers,
   type FindWatchingViewersInput,
   type WatchingViewer,

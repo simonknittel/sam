@@ -2,6 +2,7 @@ import { prisma } from "@sam-monorepo/database";
 import {
   CapabilityId,
   GranteeKind,
+  LIVE_UPDATE_INTERVALS,
   STATE_CAPABILITY_IDS,
   StateReadAccess,
   WatchLeaseRenewal,
@@ -25,7 +26,10 @@ import {
   ONE_HOUR_AGO,
   toCitizenGrantee,
 } from "../../../test/remoteControlProgram.js";
+import { endWatchLease } from "../grants/endWatchLease.js";
+import { findWatchedOwners } from "../grants/findWatchedOwners.js";
 import { findWatchingViewers } from "../grants/findWatchingViewers.js";
+import { renewWatchLease } from "../grants/renewWatchLease.js";
 import {
   MAXIMUM_WATCH_LEASES_PER_VIEWER,
   WATCH_LEASE_MILLISECONDS,
@@ -43,6 +47,13 @@ const WATCHED_CAPABILITY_IDS = [
   CapabilityId.PlayerStatus,
   CapabilityId.WalletBalance,
 ];
+
+const FAST = {
+  updateIntervalMilliseconds: LIVE_UPDATE_INTERVALS.fastMilliseconds,
+};
+const SLOW = {
+  updateIntervalMilliseconds: LIVE_UPDATE_INTERVALS.slowMilliseconds,
+};
 
 beforeEach(async () => {
   await truncateAllTables();
@@ -111,7 +122,7 @@ test("renews the leases of all capabilities before the snapshot, and gives the e
   ];
   const input = createInput(ownerCitizenIds);
 
-  const output = await watchCurrentStates(context, viewer, input);
+  const output = await watchCurrentStates(context, viewer, input, SLOW);
 
   expect(output.renewal).toEqual({
     status: WatchLeaseRenewal.Renewed,
@@ -177,7 +188,7 @@ test("renews the leases of all capabilities before the snapshot, and gives the e
 
   // The renewal of the next request is one update
   await expect(
-    watchCurrentStates(context, viewer, input),
+    watchCurrentStates(context, viewer, input, SLOW),
   ).resolves.toMatchObject({
     renewal: {
       status: WatchLeaseRenewal.Renewed,
@@ -218,6 +229,7 @@ test("reads the snapshot without a renewal, without a relay service and with too
       createTestApplicationContext({ relay }).context,
       viewer,
       createInput([owner.id], false),
+      SLOW,
     ),
   ).resolves.toEqual({
     renewal: { status: WatchLeaseRenewal.NotRequested },
@@ -228,6 +240,7 @@ test("reads the snapshot without a renewal, without a relay service and with too
       createTestApplicationContext().context,
       viewer,
       createInput([owner.id]),
+      SLOW,
     ),
   ).resolves.toEqual({
     renewal: { status: WatchLeaseRenewal.WithoutRelay },
@@ -248,9 +261,76 @@ test("reads the snapshot without a renewal, without a relay service and with too
       createTestApplicationContext({ relay }).context,
       viewer,
       createInput([owner.id]),
+      SLOW,
     ),
   ).resolves.toEqual({
     renewal: { status: WatchLeaseRenewal.TooManyLeases },
     ...expectedSnapshot,
   });
+});
+
+test("the smallest interval of the consumers of a viewer counts, and the relay service hears about each change of the leases except a normal renewal", async () => {
+  const viewer = await createCitizenActor("viewer", STATE_PERMISSIONS);
+  const viewerId = viewer.citizen!.id;
+  const owner = await createClearedCitizen("owner", STATE_PERMISSIONS);
+  await createShareGrantRow(owner.id, EVERYONE_GRANTEE, undefined, [
+    CapabilityId.PlayerStatus,
+  ]);
+  const { relay, changedViewerCitizenIds } = createTestRelayService();
+  const { context } = createTestApplicationContext({ relay });
+  const findViewer = async () =>
+    (
+      await findWatchingViewers(context, {
+        ownerCitizenId: owner.id,
+        capabilityIds: [CapabilityId.PlayerStatus],
+      })
+    ).get(CapabilityId.PlayerStatus)?.[0];
+  const lineup = createInput([owner.id]);
+  const gameMfd = createInput([owner.id]);
+
+  await watchCurrentStates(context, viewer, lineup, SLOW);
+  await watchCurrentStates(context, viewer, lineup, SLOW);
+  expect(changedViewerCitizenIds).toEqual([viewerId]);
+  await expect(findViewer()).resolves.toMatchObject({
+    ...SLOW,
+    hasLeaseWithoutInterval: false,
+  });
+
+  await watchCurrentStates(context, viewer, gameMfd, SLOW);
+  // The same lease with a different interval
+  await watchCurrentStates(context, viewer, gameMfd, FAST);
+  expect(changedViewerCitizenIds).toHaveLength(3);
+  await expect(findViewer()).resolves.toMatchObject(FAST);
+
+  await endWatchLease(context, viewer, {
+    consumer_id: gameMfd.consumer_id,
+    capability_id: CapabilityId.PlayerStatus,
+  });
+  expect(changedViewerCitizenIds).toHaveLength(4);
+  await expect(findViewer()).resolves.toMatchObject(SLOW);
+
+  // A lease without an interval does not start the live lane
+  await prisma.remoteControlProgramWatchLease.updateMany({
+    data: { updateIntervalMilliseconds: null },
+  });
+  await expect(findViewer()).resolves.toMatchObject({
+    updateIntervalMilliseconds: null,
+    hasLeaseWithoutInterval: true,
+  });
+
+  // A feed has no live lane
+  await renewWatchLease(context, viewer, {
+    consumer_id: crypto.randomUUID(),
+    capability_id: CapabilityId.LogEntries,
+    owner_citizen_ids: [],
+  });
+  expect(changedViewerCitizenIds).toHaveLength(4);
+
+  await expect(
+    findWatchedOwners(context, {
+      viewerCitizenId: viewerId,
+      capabilityIds: STATE_CAPABILITY_IDS,
+      ownerCitizenIds: ["other", owner.id],
+    }),
+  ).resolves.toEqual([owner.id]);
 });
