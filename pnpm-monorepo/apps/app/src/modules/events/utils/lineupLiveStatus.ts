@@ -1,3 +1,4 @@
+import { getServerActivity } from "@/modules/friend-list/utils/friendStatus";
 import {
   CurrentStateStatus,
   type CurrentStateView,
@@ -419,6 +420,8 @@ export interface LineupStatus {
   readonly contract: TrackedContract | null;
   /** The name of the game, for example `pub_euw1b_9873572_100` */
   readonly shard: string | null;
+  /** Of the server to which the game of the citizen is connected */
+  readonly serverFramesPerSecond: number | null;
   /**
    * A raw value (see `GameSessionState`), only in the main menu and in a
    * loading screen. Else null.
@@ -481,7 +484,7 @@ export const getLineupStatus = ({
       location: NO_VALUE,
       lifeState: null,
       contract: null,
-      shard: null,
+      ...getServerActivity(null),
       sessionStateOutsideOfUniverse: sessionState,
     };
 
@@ -491,7 +494,7 @@ export const getLineupStatus = ({
       location.state === null
         ? { status: location.status, value: null }
         : { status: location.status, value: location.state.value },
-    shard: gameSession.state?.value.debug?.shard ?? null,
+    ...getServerActivity(gameSession.state?.value.debug ?? null),
     sessionStateOutsideOfUniverse: null,
   };
 };

@@ -16,6 +16,7 @@ import {
   FaFileSignature,
   FaGamepad,
   FaGasPump,
+  FaGaugeHigh,
   FaHandcuffs,
   FaHandshake,
   FaHeart,
@@ -55,6 +56,7 @@ export enum LiveStatusField {
   /** Only in the main menu and in a loading screen */
   SessionState = "session_state",
   Shard = "shard",
+  ServerFramesPerSecond = "server_frames_per_second",
   /** Only with a tracked contract */
   Contract = "contract",
   Objective = "objective",
@@ -106,6 +108,10 @@ export const LIVE_STATUS_FIELD_LABELS: Readonly<
   },
   [LiveStatusField.SessionState]: { label: "Spiel", icon: FaGamepad },
   [LiveStatusField.Shard]: { label: "Shard", icon: FaServer },
+  [LiveStatusField.ServerFramesPerSecond]: {
+    label: "Server-FPS",
+    icon: FaGaugeHigh,
+  },
   [LiveStatusField.Contract]: { label: "Contract", icon: FaFileSignature },
   [LiveStatusField.Objective]: { label: "Ziel", icon: FaBullseye },
   [LiveStatusField.LifeState]: { label: "Zustand", icon: FaHeartCrack },

@@ -450,6 +450,7 @@ test("the popover of the live status shows the vitals and the ship values", asyn
     ["Standort", "Levski, Nyx, Nyx System"],
     ["Armistice Zone", "Ja"],
     ["Shard", "EU 100"],
+    ["Server-FPS", "20"],
     ["Fortbewegung", "Sitzt"],
     ["Rolle", "Pilot"],
     ["Modell", "RSI Apollo Medivac"],

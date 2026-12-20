@@ -277,13 +277,20 @@ interface MissionGroupProps {
 
 /** Where the citizen is and what they do. Nothing without a value. */
 const MissionGroup = ({
-  status: { location, contract, shard, sessionStateOutsideOfUniverse },
+  status: {
+    location,
+    contract,
+    shard,
+    serverFramesPerSecond,
+    sessionStateOutsideOfUniverse,
+  },
   viewStatus,
 }: MissionGroupProps) => {
   if (
     !location.value &&
     !contract &&
     shard === null &&
+    serverFramesPerSecond === null &&
     sessionStateOutsideOfUniverse === null
   )
     return null;
@@ -317,6 +324,11 @@ const MissionGroup = ({
         {shard !== null && (
           <ValueRow field={LiveStatusField.Shard}>
             {formatShard(shard) ?? shard}
+          </ValueRow>
+        )}
+        {serverFramesPerSecond !== null && (
+          <ValueRow field={LiveStatusField.ServerFramesPerSecond}>
+            {Math.round(serverFramesPerSecond)}
           </ValueRow>
         )}
         {contract && (

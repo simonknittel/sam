@@ -716,6 +716,7 @@ describe("the parts of the lineup status", () => {
       lifeState: LifeState.Alive,
       contract: null,
       shard: SHARD,
+      serverFramesPerSecond: 20,
       sessionStateOutsideOfUniverse: null,
     });
   });
@@ -735,6 +736,7 @@ describe("the parts of the lineup status", () => {
         lifeState: null,
         contract: null,
         shard: null,
+        serverFramesPerSecond: null,
         sessionStateOutsideOfUniverse: sessionState,
       });
     },
@@ -772,6 +774,7 @@ describe("the parts of the lineup status", () => {
       lifeState: null,
       contract: null,
       shard: null,
+      serverFramesPerSecond: null,
       sessionStateOutsideOfUniverse: null,
     });
     expect(getNewestStateView(views)).toBe(views.location);

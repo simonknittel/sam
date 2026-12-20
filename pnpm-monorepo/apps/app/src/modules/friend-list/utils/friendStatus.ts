@@ -86,7 +86,8 @@ const getUniverseActivity = (
   contract: playerStatus?.tracked_contract ?? null,
 });
 
-const getServerActivity = (debugInfo: GameDebugInfo | null) => ({
+/** The shard and the server. Null: without the debug info of the game. */
+export const getServerActivity = (debugInfo: GameDebugInfo | null) => ({
   shard: debugInfo?.shard ?? null,
   // The mapping gives 0 when the game does not tell the value
   serverFramesPerSecond:
