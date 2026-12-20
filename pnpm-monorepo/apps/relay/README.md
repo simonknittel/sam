@@ -54,6 +54,8 @@ The relay service sends an `action_request` only on a connection of protocol 6 o
 | No result within `ACTION_RESULT_WAIT_MILLISECONDS` (12 seconds), or a restart of the service | `expired` with `no_result`               |
 | A second request with the same request id                                                    | Status 409                               |
 
+The relay service does not answer `grpc_live_frames` (protocol 8). `sam.relay.live_lane.dropped_messages` counts each message that gives no states, with the reason (`DroppedLiveMessageReason` in `src/metrics.ts`). A dropped message does not count as an error of the runtime.
+
 The answers to `grpc_frames`:
 
 | Condition                                                                                                                                             | Answer                                                                                                                                                                                                                                                                                                                                                                                                                                 |

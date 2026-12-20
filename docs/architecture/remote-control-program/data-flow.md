@@ -2,9 +2,6 @@
 
 This document is an overview: what happens where, from the game client to the screen of a viewer. The details and the decisions are in the [architecture](./README.md), and the exact values are in the [code](#where-to-change-what).
 
-> [!IMPORTANT]
-> The live lane is planned (decision 74). Now, one lane does the work of both: it sends all frames each second, also without a viewer, and each viewer gets the full state every few seconds.
-
 ## What happens where
 
 ```mermaid
@@ -85,9 +82,10 @@ sequenceDiagram
 
 | What | Where |
 | - | - |
-| Intervals and limits of the upload | [`catalog.ts`](../../../pnpm-monorepo/packages/domain/src/remoteControlProgram/catalog.ts). The desktop companion gets the values with the shared definitions, thus a change needs a release of it. |
-| Interval of the messages to a viewer | [`viewerPublications.ts`](../../../pnpm-monorepo/apps/relay/src/delivery/viewerPublications.ts) |
-| Selection of the viewers and their states | [`stateDelivery.ts`](../../../pnpm-monorepo/apps/relay/src/delivery/stateDelivery.ts) |
+| Intervals of the live lane | `LIVE_UPDATE_INTERVALS` in [`catalog.ts`](../../../pnpm-monorepo/packages/domain/src/remoteControlProgram/catalog.ts). The use case of each page selects one of them, for example [`watchGameMfdStates.ts`](../../../pnpm-monorepo/packages/application/src/gameMfd/watchGameMfdStates.ts). The relay service tells the interval to the desktop companion, thus a change needs no release of it. |
+| Interval of the history lane, limits of the upload | `GRPC_CONNECTOR` in [`catalog.ts`](../../../pnpm-monorepo/packages/domain/src/remoteControlProgram/catalog.ts). The desktop companion gets the values with the shared definitions, thus a change needs a release of it. |
+| Start and stop of the live lane | [`liveLanes.ts`](../../../pnpm-monorepo/apps/relay/src/liveLanes.ts) |
+| Messages to a viewer: the interval, the changed fields, the full state | [`stateDelivery.ts`](../../../pnpm-monorepo/apps/relay/src/delivery/stateDelivery.ts) |
 | Storage of the frames and the history | [`publishGrpcFrames.ts`](../../../pnpm-monorepo/packages/application/src/remoteControlProgram/states/publishGrpcFrames.ts) |
 | Compression in the desktop companion | `grpc_block_queue.rs` in the repository of the desktop companion |
 | Reception in the browser | [`CurrentStatesConsumer.ts`](../../../pnpm-monorepo/apps/app/src/modules/remote-control-program/consumer/CurrentStatesConsumer.ts) |
