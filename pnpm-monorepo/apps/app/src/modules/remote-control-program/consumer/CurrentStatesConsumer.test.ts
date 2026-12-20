@@ -5,6 +5,7 @@ import {
   ConnectorId,
   createCurrentStateChange,
   GameLocomotion,
+  GRPC_CONNECTOR,
   PLAYER_STATUS_CAPABILITY,
   STATE_DELIVERY_EVENT_NAME,
   StateReadAccess,
@@ -695,9 +696,11 @@ test("a snapshot without a value keeps only a value that the relay delivered dur
   await vi.advanceTimersByTimeAsync(0);
   expect(getStatus(consumer)).toBe(CurrentStateStatus.Current);
 
-  // After one block of the history lane
+  // After one block of the history lane and its upload
   watchCurrentStates.mockClear();
-  await vi.advanceTimersByTimeAsync(12_000);
+  await vi.advanceTimersByTimeAsync(GRPC_CONNECTOR.historyBlockMilliseconds);
+  expect(watchCurrentStates).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(2_000);
   expect(watchCurrentStates).toHaveBeenCalledTimes(1);
   answerRequest();
   await vi.advanceTimersByTimeAsync(0);
