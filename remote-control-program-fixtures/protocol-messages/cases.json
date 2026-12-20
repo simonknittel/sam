@@ -1188,6 +1188,69 @@
           "frames": "not base64"
         }
       }
+    },
+    {
+      "description": "live_lane turns the live lane on with the fast interval",
+      "direction": "down",
+      "valid": true,
+      "message": {
+        "type": "live_lane",
+        "id": "5d8f0c1e-7a42-4c1b-9b1e-0f2a6c3d0001",
+        "protocol_version": 8,
+        "content": {
+          "interval_milliseconds": 250
+        }
+      }
+    },
+    {
+      "description": "live_lane turns the live lane off",
+      "direction": "down",
+      "valid": true,
+      "message": {
+        "type": "live_lane",
+        "id": "5d8f0c1e-7a42-4c1b-9b1e-0f2a6c3d0002",
+        "protocol_version": 8,
+        "content": {
+          "interval_milliseconds": null
+        }
+      }
+    },
+    {
+      "description": "live_lane with an interval below the limit",
+      "direction": "down",
+      "valid": false,
+      "message": {
+        "type": "live_lane",
+        "id": "5d8f0c1e-7a42-4c1b-9b1e-0f2a6c3d0003",
+        "protocol_version": 8,
+        "content": {
+          "interval_milliseconds": 99
+        }
+      }
+    },
+    {
+      "description": "live_lane with an interval above the limit",
+      "direction": "down",
+      "valid": false,
+      "message": {
+        "type": "live_lane",
+        "id": "5d8f0c1e-7a42-4c1b-9b1e-0f2a6c3d0004",
+        "protocol_version": 8,
+        "content": {
+          "interval_milliseconds": 10001
+        }
+      }
+    },
+    {
+      "description": "live_lane without an interval",
+      "direction": "down",
+      "valid": false,
+      "message": {
+        "type": "live_lane",
+        "id": "5d8f0c1e-7a42-4c1b-9b1e-0f2a6c3d0005",
+        "protocol_version": 8,
+        "content": {}
+      }
     }
   ]
 }

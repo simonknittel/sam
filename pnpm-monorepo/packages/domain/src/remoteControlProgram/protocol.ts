@@ -25,8 +25,10 @@ import {
 /**
  * The protocol between a runtime and the relay service over one WebSocket
  * connection (see `docs/architecture/remote-control-program/README.md#protocol`). Each
- * message is one JSON object in a text frame. The desktop companion (Rust)
- * gets its types from the JSON Schema of these schemas (decision 5).
+ * message is one JSON object in a text frame, except the messages with the
+ * frames of the game from protocol 8 (see `binaryUpMessages.ts`). The desktop
+ * companion (Rust) gets its types from the JSON Schema of these schemas
+ * (decision 5).
  *
  * The order of the messages:
  *
@@ -42,6 +44,9 @@ import {
  * 5. Protocol 6: the relay sends `action_request` to a runtime whose
  *    announcement has the action rule of the capability on. The runtime
  *    answers with `action_result`, and the relay answers it with an `ack`.
+ * 6. Protocol 8: the relay sends `live_lane` to turn the live lane of the
+ *    gRPC connector on or off. The runtime does not answer it. The relay
+ *    does not answer the messages of the live lane.
  *
  * Compatibility: the relay accepts a `hello` of the protocol versions from
  * `MINIMUM_RELAY_PROTOCOL_VERSION` to `RELAY_PROTOCOL_VERSION`. The schemas
@@ -58,15 +63,23 @@ import {
  * announces the switch of a connector in `connector_rules`, and accepts only
  * the capabilities of the catalog in `announce`. Version 6 adds the actions:
  * `action_rules` in `announce`, `action_request` and `action_result`. In
- * version 7, `grpc_frame_block` replaces `grpc_frames`.
+ * version 7, `grpc_frame_block` replaces `grpc_frames`. Version 8 adds the
+ * live lane, and sends the frames of the game in binary messages (see
+ * `binaryUpMessages.ts`).
  */
-export const RELAY_PROTOCOL_VERSION = 7;
+export const RELAY_PROTOCOL_VERSION = 8;
 
 /** The first protocol version with the actions */
 export const ACTIONS_PROTOCOL_VERSION = 6;
 
 /** The first protocol version with `grpc_frame_block`, and without `grpc_frames` */
 export const GRPC_FRAME_BLOCK_PROTOCOL_VERSION = 7;
+
+/**
+ * The first protocol version with `live_lane` and with the binary messages,
+ * and without the text message `grpc_frame_block`
+ */
+export const LIVE_LANE_PROTOCOL_VERSION = 8;
 
 /**
  * The version of the oldest supported release of the desktop companion. A
@@ -87,7 +100,7 @@ export enum UpMessageType {
   FeedEntryKeysRequest = "feed_entry_keys_request",
   /** Up to protocol 6 */
   GrpcFrames = "grpc_frames",
-  /** From protocol 7 */
+  /** Only protocol 7. Protocol 8 has the binary message of the same name. */
   GrpcFrameBlock = "grpc_frame_block",
   /** The answer of the runtime to an `action_request` */
   ActionResult = "action_result",
@@ -113,7 +126,7 @@ const UP_MESSAGE_TYPE_PROTOCOL_VERSIONS = {
   },
   [UpMessageType.GrpcFrameBlock]: {
     first: GRPC_FRAME_BLOCK_PROTOCOL_VERSION,
-    last: null,
+    last: LIVE_LANE_PROTOCOL_VERSION - 1,
   },
   [UpMessageType.ActionResult]: { first: ACTIONS_PROTOCOL_VERSION, last: null },
 } as const satisfies Record<UpMessageType, ProtocolVersionRange>;
@@ -143,6 +156,11 @@ export enum DownMessageType {
    * protocol version `ACTIONS_PROTOCOL_VERSION` or higher.
    */
   ActionRequest = "action_request",
+  /**
+   * Turns the live lane of the gRPC connector on or off. Only on a connection
+   * of the protocol version `LIVE_LANE_PROTOCOL_VERSION` or higher.
+   */
+  LiveLane = "live_lane",
 }
 
 /**
@@ -338,7 +356,7 @@ export const runtimeVersionSchema = z
 
 export const protocolVersionSchema = z.int32().min(1);
 
-const messageIdSchema = z.uuid();
+export const messageIdSchema = z.uuid();
 const versionSchema = z.int32().min(1);
 
 /**
@@ -348,7 +366,7 @@ const versionSchema = z.int32().min(1);
 const MAXIMUM_TIME_LENGTH = 64;
 
 /** A time in UTC, for example `2026-11-29T09:52:10.250Z` */
-const timeSchema = z.iso.datetime().max(MAXIMUM_TIME_LENGTH);
+export const timeSchema = z.iso.datetime().max(MAXIMUM_TIME_LENGTH);
 
 /** The unique key of a feed entry: for `log_entries`, its hash (`createLogEntryHash`) */
 const feedEntryKeySchema = z.string().regex(LOG_ANALYZER_ENTRY_HASH_PATTERN);
@@ -585,7 +603,7 @@ const MAXIMUM_GRPC_FRAME_BASE64_LENGTH =
   (GRPC_CONNECTOR.maximumFrameBytes / 3) * 4;
 
 /** The source and the game context of the frames of one message */
-const grpcFrameContextSchema = z.object({
+export const grpcFrameContextSchema = z.object({
   connector_id: z.literal(ConnectorId.Grpc),
   connector_version: versionSchema,
   /**
@@ -645,9 +663,9 @@ const MAXIMUM_GRPC_FRAME_BLOCK_BASE64_LENGTH =
   (GRPC_CONNECTOR.maximumBlockBytes / 3) * 4;
 
 /**
- * From protocol 7: the frames of `TelemetryStream` since the last block, as
- * one compressed block (see `grpcFrameBlock.ts`), in the same way as
- * `grpc_frames`. The connector leaves out each frame that is the same as the
+ * The history lane: the frames of `TelemetryStream` since the last block, as
+ * one compressed block (see `grpcFrameBlock.ts`). The connector leaves out
+ * each frame that is the same as the
  * frame before it. While it receives only such frames, it sends a block
  * without frames after `GRPC_CONNECTOR.unchangedIntervalMilliseconds`. Thus
  * the relay can tell an unchanged game from a closed game: the connector
@@ -658,36 +676,44 @@ const MAXIMUM_GRPC_FRAME_BLOCK_BASE64_LENGTH =
  * `GRPC_CONNECTOR.bufferMilliseconds` in its memory, and sends them after the
  * reconnect, the oldest first.
  */
-export const grpcFrameBlockContentSchema = grpcFrameContextSchema
+export const grpcFrameBlockDescriptionSchema = grpcFrameContextSchema.extend({
+  /**
+   * The connector makes a new id for each call of `TelemetryStream`, and
+   * when it removes frames that the owner did not permit to upload
+   */
+  stream_id: z.uuid(),
+  /**
+   * The number of the first frame of the block in its stream, from 0. The
+   * number of the next frame for a block without frames. A resend has the
+   * same number, thus the relay stores each frame once. A block after a gap
+   * in the numbers tells that the connector dropped frames.
+   */
+  first_sequence: z.int().min(0),
+  frame_count: z.int32().min(0).max(GRPC_CONNECTOR.maximumFramesPerBlock),
+  /**
+   * The time of the arrival of the first frame at the connector. Without
+   * frames, the time of the first repeated frame after the last block.
+   */
+  started_at: timeSchema,
+  /**
+   * The time of the arrival of the last frame, also of a frame that is the
+   * same as the frame before it
+   */
+  observed_until: timeSchema,
+  /**
+   * The time of the upload on the clock of the machine. The relay moves the
+   * other times to its own clock with it.
+   */
+  sent_at: timeSchema,
+});
+
+export type GrpcFrameBlockDescription = z.infer<
+  typeof grpcFrameBlockDescriptionSchema
+>;
+
+/** Only protocol 7: the block in the text message */
+export const grpcFrameBlockContentSchema = grpcFrameBlockDescriptionSchema
   .extend({
-    /**
-     * The connector makes a new id for each call of `TelemetryStream`, and
-     * when it removes frames that the owner did not permit to upload
-     */
-    stream_id: z.uuid(),
-    /**
-     * The number of the first frame of the block in its stream, from 0. The
-     * number of the next frame for a block without frames. A resend has the
-     * same number, thus the relay stores each frame once. A block after a gap
-     * in the numbers tells that the connector dropped frames.
-     */
-    first_sequence: z.int().min(0),
-    frame_count: z.int32().min(0).max(GRPC_CONNECTOR.maximumFramesPerBlock),
-    /**
-     * The time of the arrival of the first frame at the connector. Without
-     * frames, the time of the first repeated frame after the last block.
-     */
-    started_at: timeSchema,
-    /**
-     * The time of the arrival of the last frame, also of a frame that is the
-     * same as the frame before it
-     */
-    observed_until: timeSchema,
-    /**
-     * The time of the upload on the clock of the machine. The relay moves the
-     * other times to its own clock with it.
-     */
-    sent_at: timeSchema,
     /** The block in Base64. An empty text without frames. */
     frames: z.base64().max(MAXIMUM_GRPC_FRAME_BLOCK_BASE64_LENGTH),
   })
@@ -783,6 +809,32 @@ export type FeedEntryKeysRequestContent = z.infer<
   typeof feedEntryKeysRequestContentSchema
 >;
 
+/**
+ * The limits of the interval of the live lane. They protect the runtime from
+ * a wrong value.
+ */
+const MINIMUM_LIVE_INTERVAL_MILLISECONDS = 100;
+const MAXIMUM_LIVE_INTERVAL_MILLISECONDS = 10_000;
+
+/**
+ * Protocol 8: the relay needs the live lane of the gRPC connector, because a
+ * viewer watches the states of the owner. The live lane is off at the start
+ * of each connection.
+ */
+export const liveLaneContentSchema = z.object({
+  /**
+   * The runtime sends a maximum of one `grpc_live_frames` message in this
+   * interval. Null: the live lane is off.
+   */
+  interval_milliseconds: z
+    .int32()
+    .min(MINIMUM_LIVE_INTERVAL_MILLISECONDS)
+    .max(MAXIMUM_LIVE_INTERVAL_MILLISECONDS)
+    .nullable(),
+});
+
+export type LiveLaneContent = z.infer<typeof liveLaneContentSchema>;
+
 const closeReasonContentSchema = z.object({
   reason: z.enum(RelayCloseReason),
 });
@@ -853,6 +905,7 @@ export const downMessageSchema = z.discriminatedUnion("type", [
     DownMessageType.ActionRequest,
     actionRequestContentSchema,
   ),
+  createMessageSchema(DownMessageType.LiveLane, liveLaneContentSchema),
 ]);
 
 export type UpMessage = z.infer<typeof upMessageSchema>;
@@ -893,6 +946,8 @@ export const createDownMessage = <Type extends DownMessageType>(
   }) as DownMessageOfType<Type>;
 
 export enum RelayMessageParseProblem {
+  /** A binary message without a complete header */
+  BinaryFormatNotValid = "binary_format_not_valid",
   NotJson = "not_json",
   EnvelopeNotValid = "envelope_not_valid",
   UnknownType = "unknown_type",

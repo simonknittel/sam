@@ -6,6 +6,11 @@ import {
   getOldestLogAnalyzerEntryVersion,
   toLogAnalyzerEntryType,
 } from "../logAnalyzer/logAnalyzerEntries.js";
+import {
+  createBinaryUpMessage,
+  parseBinaryUpMessage,
+  type BinaryUpMessageHeader,
+} from "./binaryUpMessages.js";
 import { CAPABILITY_CATALOG, CapabilityId, GRPC_CONNECTOR } from "./catalog.js";
 import { connectionTokenAnswerSchema } from "./connectionTokenAnswer.js";
 import { packGrpcFrames, unpackGrpcFrames } from "./grpcFrameBlock.js";
@@ -141,6 +146,18 @@ const { cases: protocolMessageCases } = await readJson<{
   readonly cases: readonly ProtocolMessageCase[];
 }>("protocol-messages/cases.json");
 
+const { cases: binaryMessageCases } = await readJson<{
+  readonly cases: readonly {
+    readonly description: string;
+    readonly valid: boolean;
+    /** The full message in Base64 */
+    readonly message: string;
+    /** Null for a message that is not valid */
+    readonly header: BinaryUpMessageHeader | null;
+    readonly frames: string | null;
+  }[];
+}>("binary-messages/cases.json");
+
 const { cases: connectionTokenAnswerCases } = await readJson<{
   readonly cases: readonly {
     readonly description: string;
@@ -263,6 +280,26 @@ describe("the protocol messages", () => {
         direction === MessageDirection.Up ? upMessageSchema : downMessageSchema;
 
       expect(schema.safeParse(message).success).toBe(valid);
+    },
+  );
+});
+
+describe("the binary messages", () => {
+  test.each(binaryMessageCases)(
+    "$description",
+    ({ valid, message, header, frames }) => {
+      const messageBytes = Uint8Array.from(Buffer.from(message, "base64"));
+      const result = parseBinaryUpMessage(messageBytes);
+      expect(result.success).toBe(valid);
+      if (!result.success || header === null || frames === null) return;
+
+      const frameBytes = Uint8Array.from(Buffer.from(frames, "base64"));
+      const { frames: parsedFrames, ...parsedHeader } = result.message;
+      expect(parsedHeader).toEqual(header);
+      expect(parsedFrames).toEqual(frameBytes);
+      expect(
+        parseBinaryUpMessage(createBinaryUpMessage(header, frameBytes)),
+      ).toEqual(result);
     },
   );
 });

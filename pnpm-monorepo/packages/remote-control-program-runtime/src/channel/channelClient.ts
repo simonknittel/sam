@@ -547,6 +547,10 @@ export class ChannelClient {
         );
         break;
 
+      // The browser runtime has no gRPC connector, thus no live lane
+      case DownMessageType.LiveLane:
+        break;
+
       default:
         throw new Error(
           `Unknown message type: ${JSON.stringify(message satisfies never)}`,

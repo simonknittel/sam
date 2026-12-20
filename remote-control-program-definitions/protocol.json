@@ -1,6 +1,7 @@
 {
-  "protocol_version": 7,
+  "protocol_version": 8,
   "minimum_protocol_version": 5,
+  "maximum_binary_header_bytes": 4096,
   "close_reasons": [
     {
       "reason": "token_not_valid",

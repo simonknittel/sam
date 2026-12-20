@@ -6,6 +6,7 @@ import {
   GAME_SESSION_CAPABILITY,
   LOCATION_CAPABILITY,
   PLAYER_STATUS_CAPABILITY,
+  STATE_CAPABILITY_IDS,
   type StateCapabilityId,
   WALLET_BALANCE_CAPABILITY,
 } from "./catalog.js";
@@ -677,17 +678,62 @@ export const STATE_DELIVERY_EVENT_NAME = "remote_control_program_states";
  */
 export const MAXIMUM_STATE_DELIVERY_EVENT_STATES = 500;
 
+/**
+ * The length of a path of a field, for example
+ * `vehicle.quantum_travel.destination.name`
+ */
+const MAXIMUM_CHANGED_FIELD_PATH_LENGTH = 128;
+
+/**
+ * The changed fields between two current states of one owner and capability
+ * (see `stateChanges.ts`). The fields of `currentStateSchema` that are not
+ * here are the same as in the state before it.
+ */
+export const currentStateChangeSchema = z.object({
+  owner_id: CURRENT_STATE_CONTEXT.owner_id,
+  capability_id: z.enum(STATE_CAPABILITY_IDS),
+  /** `observed_at` of the state to which the changes apply */
+  base_observed_at: CURRENT_STATE_CONTEXT.observed_at,
+  observed_at: CURRENT_STATE_CONTEXT.observed_at,
+  received_at: CURRENT_STATE_CONTEXT.received_at,
+  /**
+   * The new values by the path of the field or of the part. Empty when only
+   * the times changed.
+   */
+  changes: z.record(
+    z.string().max(MAXIMUM_CHANGED_FIELD_PATH_LENGTH),
+    z.json(),
+  ),
+});
+
+export type CurrentStateChange = z.infer<typeof currentStateChangeSchema>;
+
 export const stateDeliveryEventPayloadSchema = z.object({
-  /** The newest value of each owner and capability since the last event */
-  states: z
-    .array(currentStateSchema)
-    .min(1)
-    .max(MAXIMUM_STATE_DELIVERY_EVENT_STATES),
+  /**
+   * The newest full state of an owner and capability: for a new viewer, and
+   * in an interval of `FULL_STATE_INTERVAL_MILLISECONDS`
+   */
+  states: z.array(currentStateSchema).max(MAXIMUM_STATE_DELIVERY_EVENT_STATES),
+  /**
+   * The changes against the last state that the viewer got. An owner and
+   * capability is in `states` or in `changes`, not in both.
+   */
+  changes: z
+    .array(currentStateChangeSchema)
+    .max(MAXIMUM_STATE_DELIVERY_EVENT_STATES)
+    .default([]),
 });
 
 export type StateDeliveryEventPayload = z.infer<
   typeof stateDeliveryEventPayloadSchema
 >;
+
+/**
+ * A viewer gets the full state again after this time, although only some
+ * fields changed. Thus a viewer that missed an event shows the correct values
+ * again a maximum of this time later.
+ */
+export const FULL_STATE_INTERVAL_MILLISECONDS = 10_000;
 
 /** Why a consumer has no states of an owner */
 export enum StateReadAccess {

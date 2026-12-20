@@ -371,6 +371,7 @@ export { ReadMarkerSubject } from "./readMarkers/ReadMarkerSubject.js";
 export { RECORD_ID_PATTERN } from "./recordId.js";
 export * from "./remoteControlProgram/accessChangedEvent.js";
 export * from "./remoteControlProgram/actionRequests.js";
+export * from "./remoteControlProgram/binaryUpMessages.js";
 export * from "./remoteControlProgram/catalog.js";
 export * from "./remoteControlProgram/connectionTokenAnswer.js";
 export * from "./remoteControlProgram/desktopCompanionLogin.js";
@@ -387,6 +388,7 @@ export * from "./remoteControlProgram/logFileHeader.js";
 export * from "./remoteControlProgram/protocol.js";
 export * from "./remoteControlProgram/rateLimiter.js";
 export * from "./remoteControlProgram/rawFrameFields.js";
+export * from "./remoteControlProgram/stateChanges.js";
 export * from "./remoteControlProgram/stateFieldRecorder.js";
 export * from "./remoteControlProgram/stateFields.js";
 export {

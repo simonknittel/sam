@@ -381,12 +381,24 @@ export const GRPC_CONNECTOR = {
   actionCapabilityIds: [CapabilityId.GameActions],
   /**
    * A runtime sends a maximum of one batch or one block of frames in this
-   * interval. The relay refuses the uploads above this rate (see
-   * `RELAY_LIMITS.uploadBurstBatches`).
+   * interval, also the blocks of the buffer after a lost connection. The
+   * relay refuses the uploads above this rate (see
+   * `RELAY_LIMITS.uploadBurstBatches`). It does not apply to the live lane.
    */
   minimumUploadIntervalMilliseconds: 1_000,
   /**
-   * The game sends approximately 16 frames each second on LIVE 4.10.3, and
+   * The length of a block of the history lane. A longer block needs fewer
+   * bytes and fewer transactions. The end of the program without a warning
+   * loses a maximum of this time of the history.
+   */
+  historyBlockMilliseconds: 10_000,
+  /**
+   * The frames of one message of the live lane: approximately 2 seconds of
+   * the stream. When more frames wait, the connector sends the newest ones.
+   */
+  maximumFramesPerLiveMessage: 50,
+  /**
+   * Up to protocol 6: the frames of one `grpc_frames` message. The game sends approximately 16 frames each second on LIVE 4.10.3, and
    * approximately 19 on the PTU 5.0. The limit leaves space for a batch that
    * is late. A full batch of the longest frames is below
    * `RELAY_LIMITS.maximumMessageBytes`.
@@ -401,17 +413,17 @@ export const GRPC_CONNECTOR = {
   maximumFrameBytes: 6_144,
   /**
    * The frames of one block (`grpc_frame_block`): approximately 15 seconds of
-   * the stream. A live block has the frames of one second. Only the blocks
-   * after a lost connection are larger: the frames of `bufferMilliseconds`
-   * need approximately 40 blocks, thus 40 seconds. The relay needs
-   * approximately 75 ms for the mapping of 300 frames.
+   * the stream, thus more than `historyBlockMilliseconds`. The frames of
+   * `bufferMilliseconds` need approximately 60 blocks, thus 60 seconds. The
+   * relay needs approximately 75 ms for the mapping of 300 frames.
    */
   maximumFramesPerBlock: 300,
   /**
    * The bytes of one block after the compression. A block of 300 frames of
    * Star Citizen 5.0 has approximately 10 KB. The Base64 text of a block
    * stays below `RELAY_LIMITS.maximumMessageBytes`. A multiple of 3 for the
-   * same reason as `maximumFrameBytes`.
+   * same reason as `maximumFrameBytes`. The limit also applies to a message
+   * of the live lane.
    */
   maximumBlockBytes: 307_200,
   /** The time between two blocks while the game sends only the same frame */
@@ -424,6 +436,8 @@ export const GRPC_CONNECTOR = {
 } as const satisfies ConnectorDefinition & {
   readonly actionCapabilityIds: readonly CatalogCapabilityId[];
   readonly minimumUploadIntervalMilliseconds: number;
+  readonly historyBlockMilliseconds: number;
+  readonly maximumFramesPerLiveMessage: number;
   readonly maximumFramesPerBatch: number;
   readonly maximumFrameBytes: number;
   readonly maximumFramesPerBlock: number;
@@ -431,6 +445,17 @@ export const GRPC_CONNECTOR = {
   readonly unchangedIntervalMilliseconds: number;
   readonly bufferMilliseconds: number;
 };
+
+/**
+ * The intervals of the updates that a viewer gets from the live lane
+ * (decision 74). The use case of each control UI selects one of them.
+ */
+export const LIVE_UPDATE_INTERVALS = {
+  /** For instruments, for example the Game MFD */
+  fastMilliseconds: 250,
+  /** For lists, for example the lineup status */
+  slowMilliseconds: 1_000,
+} as const;
 
 /**
  * The URL scheme of the desktop companion (decision 37). The program

@@ -43,12 +43,22 @@ The desktop companion uses only `description` and `frame` of the cases. It finds
 
 ## `grpc-frame-blocks/`
 
-Blocks of frames of the gRPC connector, as the message `grpc_frame_block` has them. The format is in `pnpm-monorepo/packages/domain/src/remoteControlProgram/grpcFrameBlock.ts`. A Python script and the `zstd` program made them. Each case has:
+Compressed frames of the gRPC connector, as the messages `grpc_frame_block` and `grpc_live_frames` have them. The format is in `pnpm-monorepo/packages/domain/src/remoteControlProgram/grpcFrameBlock.ts`. A Python script and the `zstd` program made them. Each case has:
 
 - `description`
 - `frames`: the time after the start of the block (`offset_milliseconds`) and the message in Base64 (`bytes`) of each frame.
 - `packed`: the frames before the compression, in Base64. Each implementation gives exactly these bytes.
 - `block`: the zstd compression of `packed`, in Base64. Each implementation can decompress it. The bytes of a compression depend on the implementation, thus do not compare them.
+
+## `binary-messages/`
+
+`cases.json` contains `cases`: binary messages of the [protocol](https://github.com/simonknittel/sam/blob/main/docs/architecture/remote-control-program/README.md#protocol) from a runtime to the relay service. The format is in `pnpm-monorepo/packages/domain/src/remoteControlProgram/binaryUpMessages.ts`. A Python script made them. Each case has:
+
+- `description`
+- `valid`: the result of the parser.
+- `message`: the full message in Base64.
+- `header`: the header, or null for a message that is not valid. The order of the keys and the white space of a header are free, thus do not compare the bytes of a header.
+- `frames`: the compressed frames of the message in Base64 (a block of `grpc-frame-blocks/`), or null for a message that is not valid.
 
 ## `ip-address-marker/`
 

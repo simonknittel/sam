@@ -6,6 +6,10 @@ import {
   LOG_ANALYZER_ENTRY_PATTERNS,
 } from "../logAnalyzer/logAnalyzerEntries.js";
 import {
+  binaryUpMessageHeaderSchema,
+  MAXIMUM_BINARY_HEADER_BYTES,
+} from "./binaryUpMessages.js";
+import {
   CAPABILITY_CATALOG,
   CONNECTOR_CATALOG,
   DESKTOP_COMPANION_OPEN_URL,
@@ -89,9 +93,14 @@ describe("the export of the shared definitions", () => {
     ).toMatchFileSnapshot(`${DEFINITIONS}down-message.schema.json`);
 
     await expect(
+      toJson(z.toJSONSchema(binaryUpMessageHeaderSchema, JSON_SCHEMA_OPTIONS)),
+    ).toMatchFileSnapshot(`${DEFINITIONS}binary-up-message-header.schema.json`);
+
+    await expect(
       toJson({
         protocol_version: RELAY_PROTOCOL_VERSION,
         minimum_protocol_version: MINIMUM_RELAY_PROTOCOL_VERSION,
+        maximum_binary_header_bytes: MAXIMUM_BINARY_HEADER_BYTES,
         close_reasons: Object.values(RelayCloseReason).map((reason) => ({
           reason,
           close_code: RELAY_CLOSE_CODES[reason],

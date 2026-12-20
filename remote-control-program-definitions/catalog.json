@@ -67,6 +67,8 @@
         "game_actions"
       ],
       "minimum_upload_interval_milliseconds": 1000,
+      "history_block_milliseconds": 10000,
+      "maximum_frames_per_live_message": 50,
       "maximum_frames_per_batch": 50,
       "maximum_frame_bytes": 6144,
       "maximum_frames_per_block": 300,
