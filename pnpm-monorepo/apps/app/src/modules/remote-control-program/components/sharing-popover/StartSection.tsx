@@ -32,7 +32,6 @@ interface Part {
 
 interface ConsumerPart extends Part {
   readonly href: string;
-  readonly isBeta: boolean;
 }
 
 interface RuntimePart {
@@ -89,32 +88,27 @@ const CONSUMERS: readonly ConsumerPart[] = [
     name: "Log Analyzer",
     description: "zeigt die Game Logs",
     href: "/app/tools/log-analyzer",
-    isBeta: false,
   },
   {
     name: "aUEC Wallet",
     description: "zeigt den Verlauf des Kontostands",
     href: "/app/auec-wallet",
-    isBeta: false,
   },
   {
     name: "Event-Aufstellung",
     description: "zeigt den Live-Status der Teilnehmer",
     href: "/app/events",
-    isBeta: true,
   },
   {
     name: "Game Telemetry Inspector",
     description: "zeigt alle Daten der Game Telemetry und löst Aktionen aus",
     href: "/app/game-telemetry-inspector",
-    isBeta: true,
   },
   {
     name: "Game MFD",
     description:
       "zeigt deine eigenen Live-Daten wie in einem Cockpit und löst Aktionen aus",
     href: "/app/game-mfd",
-    isBeta: true,
   },
 ];
 
@@ -320,7 +314,7 @@ const ConsumerList = ({ consumers }: ConsumerListProps) => {
           >
             {consumer.name}
           </Link>
-          : {consumer.description} {consumer.isBeta && <BetaBadge />}
+          : {consumer.description}
         </li>
       ))}
     </ul>
