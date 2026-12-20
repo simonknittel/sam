@@ -1,12 +1,20 @@
 "use client";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { httpBatchStreamLink, loggerLink } from "@trpc/client";
+import {
+  httpBatchStreamLink,
+  httpLink,
+  loggerLink,
+  splitLink,
+} from "@trpc/client";
 import { createTRPCReact } from "@trpc/react-query";
 import { type inferRouterInputs, type inferRouterOutputs } from "@trpc/server";
 import { useState } from "react";
 import SuperJSON from "superjson";
 import { type AppRouter } from "../server/api/root";
+import { isKeepaliveRequest } from "./keepaliveRequest";
+
+const LINK_OPTIONS = { transformer: SuperJSON, url: "/api/trpc" } as const;
 
 const createQueryClient = () =>
   new QueryClient({
@@ -49,9 +57,14 @@ export function TRPCReactProvider(props: { children: React.ReactNode }) {
             process.env.NODE_ENV === "development" ||
             (op.direction === "down" && op.result instanceof Error),
         }),
-        httpBatchStreamLink({
-          transformer: SuperJSON,
-          url: "/api/trpc",
+        splitLink({
+          condition: isKeepaliveRequest,
+          // No batch: it starts with a timer, and a closing page runs no timer
+          true: httpLink({
+            ...LINK_OPTIONS,
+            fetch: (url, options) => fetch(url, { ...options, keepalive: true }),
+          }),
+          false: httpBatchStreamLink(LINK_OPTIONS),
         }),
       ],
     }),

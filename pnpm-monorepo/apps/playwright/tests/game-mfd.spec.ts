@@ -186,6 +186,25 @@ test("the app opens the last dashboard, and the list when the dashboard is no lo
   await expect(page).toHaveURL(LIST_PATH);
 });
 
+test("the page stops watching the live data when the browser leaves it", async ({
+  page,
+  prisma,
+  signIn,
+}) => {
+  const owner = await createPlayer(prisma, "mfd-owner");
+  const countWatchLeases = () =>
+    prisma.remoteControlProgramWatchLease.count({
+      where: { viewerId: owner.entity.id },
+    });
+  await signIn(owner.user);
+  await createFromTemplate(page, "Pilot");
+  await expect.poll(countWatchLeases).toBeGreaterThan(0);
+
+  // Without its end, a lease stays for two minutes
+  await page.goto("about:blank");
+  await expect.poll(countWatchLeases).toBe(0);
+});
+
 test("a short press of a risky action does nothing, and a long press sends it", async ({
   page,
   prisma,

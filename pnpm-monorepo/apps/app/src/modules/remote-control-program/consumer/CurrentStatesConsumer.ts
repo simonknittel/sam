@@ -1,3 +1,4 @@
+import { KEEPALIVE_REQUEST_CONTEXT } from "@/trpc/keepaliveRequest";
 import type { api } from "@/trpc/react";
 import type {
   WatchCurrentStatesOutput,
@@ -641,7 +642,10 @@ export class CurrentStatesConsumer {
     void this.#client.remoteControlProgram.endWatchLease
       .mutate(
         { consumer_id: leases.consumerId, capability_id: capabilityId },
-        { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MILLISECONDS) },
+        {
+          context: KEEPALIVE_REQUEST_CONTEXT,
+          signal: AbortSignal.timeout(REQUEST_TIMEOUT_MILLISECONDS),
+        },
       )
       .catch(() => undefined);
   }

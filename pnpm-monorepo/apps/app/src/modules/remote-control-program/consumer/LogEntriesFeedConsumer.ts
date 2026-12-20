@@ -1,4 +1,5 @@
 import type { AppRouter } from "@/server/api/root";
+import { KEEPALIVE_REQUEST_CONTEXT } from "@/trpc/keepaliveRequest";
 import type { RouterOutputs } from "@/trpc/react";
 import type { SharingOwner, SharingOwners } from "@sam-monorepo/application";
 import {
@@ -634,7 +635,10 @@ export class LogEntriesFeedConsumer {
           consumer_id: session.consumerId,
           capability_id: CapabilityId.LogEntries,
         },
-        { signal: AbortSignal.timeout(RENEWAL_TIMEOUT_MILLISECONDS) },
+        {
+          context: KEEPALIVE_REQUEST_CONTEXT,
+          signal: AbortSignal.timeout(RENEWAL_TIMEOUT_MILLISECONDS),
+        },
       )
       .catch(() => undefined);
   }
