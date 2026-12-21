@@ -45,6 +45,9 @@ allowBuilds:
   # packages/database generates it).
   "@prisma/client": false
   "@prisma/engines": true
+  # The script only replaces the launcher of `buf` with the binary of the
+  # platform. The launcher also starts the binary without it.
+  "@bufbuild/buf": false
   "@parcel/watcher": true
   "@swc/core": true
   esbuild: true

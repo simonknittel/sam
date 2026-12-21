@@ -1,0 +1,14 @@
+version: v2
+inputs:
+  - directory: game-telemetry-proto/proto
+plugins:
+  - local: protoc-gen-es
+    out: src/remoteControlProgram/gameTelemetryProto
+    opt:
+      - target=ts
+      - import_extension=js
+  - local: ["node", "scripts/protocGenGameTelemetryDescriptions.ts"]
+    out: src/remoteControlProgram/gameTelemetryProto
+    opt:
+      - target=ts
+    strategy: all
