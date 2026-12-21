@@ -108,5 +108,3 @@ export const createStateDeliveryMetrics = () => ({
       advice: { explicitBucketBoundaries: DELAY_BUCKET_BOUNDARIES_SECONDS },
     }),
 });
-
-export type DeliveryMetrics = ReturnType<typeof createMetrics>;

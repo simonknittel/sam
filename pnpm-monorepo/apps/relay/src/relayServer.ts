@@ -23,7 +23,7 @@ import {
 } from "./delivery/index.js";
 import { createHttpRequestHandler, getRequestPath } from "./httpEndpoints.js";
 import { LiveLanes } from "./liveLanes.js";
-import { createThrottledLogger } from "./logger.js";
+import { createThrottledLogger, ERROR_LOG_RATE } from "./logger.js";
 import { createRelayMetrics } from "./metrics.js";
 import type { ProgramSwitch } from "./programSwitch.js";
 import { OwnerRateLimits, type Rate } from "./rateLimits.js";
@@ -73,9 +73,6 @@ const HEALTH_CHECK_MAXIMUM_AGE_MILLISECONDS = 5_000;
  * The metrics count each refused `hello` and each close.
  */
 const THROTTLED_LOG_RATE: Rate = { intervalMilliseconds: 6_000, burstSize: 20 };
-
-/** The errors of the live lanes of all owners: 5 records at once, then 2 in each minute */
-const LIVE_LANE_LOG_RATE: Rate = { intervalMilliseconds: 30_000, burstSize: 5 };
 
 /**
  * The relay service keeps the ids of the disconnected users for this time.
@@ -245,7 +242,7 @@ export const createRelayServer = ({
     stateUploadMemory,
     actionRequests,
     throttledLog,
-    liveLaneLog: createThrottledLogger(log, LIVE_LANE_LOG_RATE),
+    liveLaneLog: createThrottledLogger(log, ERROR_LOG_RATE),
     liveLanes,
     isUserDisconnected,
     registerOpenConnection: (connection) => {

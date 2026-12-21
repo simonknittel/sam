@@ -3,7 +3,6 @@ export {
   createFeedEntryDelivery,
   type FeedEntryDelivery,
   type FeedEntryDeliveryInput,
-  type FeedEntryDeliveryOptions,
 } from "./feedEntryDelivery.js";
 export {
   createStateDelivery,

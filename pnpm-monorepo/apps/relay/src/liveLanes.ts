@@ -1,7 +1,7 @@
 import type { Logger } from "@sam-monorepo/application";
 import { isInVisibleTimeRanges, type RateLimiter } from "@sam-monorepo/domain";
 import type { StateDelivery } from "./delivery/index.js";
-import { createThrottledLogger } from "./logger.js";
+import { createThrottledLogger, ERROR_LOG_RATE } from "./logger.js";
 import type { RelayMetrics } from "./metrics.js";
 import { createRateLimiter, type Rate } from "./rateLimits.js";
 import type { StateViewers, ViewerLookup } from "./stateViewers.js";
@@ -22,9 +22,6 @@ const LEASE_CHANGE_RATE: Rate = { intervalMilliseconds: 1_000, burstSize: 3 };
 
 /** Bounds the parallel lookups for a viewer who watches many owners */
 const OWNERS_PER_BATCH = 5;
-
-/** The errors can repeat with each check: 5 records at once, then 2 in each minute */
-const ERROR_LOG_RATE: Rate = { intervalMilliseconds: 30_000, burstSize: 5 };
 
 /** The connection of a runtime that can have a live lane */
 export interface LiveLaneConnection {

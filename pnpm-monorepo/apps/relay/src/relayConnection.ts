@@ -201,14 +201,6 @@ const CONTROL_MESSAGE_RATES = {
  */
 const BINARY_MESSAGE_RATE: Rate = { intervalMilliseconds: 100, burstSize: 20 };
 
-/**
- * A `heartbeat` renews the lease in the database only when the last renewal
- * is older. A correct runtime sends one `heartbeat` each 15 seconds, thus
- * each of its heartbeats renews the lease, and the lease
- * (`RELAY_LIMITS.presenceLeaseMilliseconds`) stays far longer.
- */
-const MINIMUM_LEASE_RENEWAL_INTERVAL_MILLISECONDS = 10_000;
-
 const RUNTIME_ID_SPAN_ATTRIBUTE = "remote_control_program.runtime_id";
 
 /**
@@ -229,6 +221,9 @@ const MAXIMUM_WAITING_LIVE_MESSAGES = 4;
 
 /** The value of the attribute `message_type` for a message that the relay service cannot read */
 const MESSAGE_TYPE_NOT_VALID = "not_valid";
+
+/** The value of the attribute `message_type` for a binary message above the rate, before the relay service reads it */
+const MESSAGE_TYPE_BINARY = "binary";
 
 /**
  * Null for an error that is not a decision about the connection: a
@@ -346,10 +341,12 @@ export class RelayConnection {
   #uploadCounts: UploadCounts | null = null;
   #isUploadCountRecordWaiting = false;
   #lastHeartbeatAt = 0;
-  /** The time of the last write of the lease */
-  #leaseRenewedAt = 0;
-  /** The times of the errors of the runtime in the last minute */
-  #errorTimes: number[] = [];
+  /** More errors close the connection */
+  readonly #errorRate = createRateLimiter({
+    intervalMilliseconds:
+      ONE_MINUTE_MILLISECONDS / RELAY_LIMITS.maximumErrorsPerMinute,
+    burstSize: RELAY_LIMITS.maximumErrorsPerMinute,
+  });
 
   constructor(socket: WebSocket, hub: ConnectionHub) {
     this.#socket = socket;
@@ -678,7 +675,6 @@ export class RelayConnection {
     clearTimeout(this.#handshakeTimer);
     const now = Date.now();
     this.#lastHeartbeatAt = now;
-    this.#leaseRenewedAt = now;
     this.#uploadCounts = new UploadCounts(presence.connectedAt);
     this.#hub.registerOpenConnection(this)?.close(RelayCloseReason.Replaced);
     this.#send(createDownMessage(DownMessageType.Welcome, {}));
@@ -731,7 +727,12 @@ export class RelayConnection {
 
   #handleBinaryMessage(data: Buffer) {
     if (!this.#binaryMessageRate.tryTake(Date.now())) {
-      this.#refuseNotValidMessage(null);
+      // Before the parse, thus without the message id for an ack
+      this.#hub.metrics.refusedMessages.add(1, {
+        message_type: MESSAGE_TYPE_BINARY,
+        error_code: AcknowledgementErrorCode.RateLimitExceeded,
+      });
+      this.#recordError();
       return;
     }
 
@@ -1041,20 +1042,11 @@ export class RelayConnection {
 
   async #renewLease(message: UpMessageOfType<UpMessageType.Heartbeat>) {
     const runtime = this.#requireRuntime();
-    const now = Date.now();
-    if (
-      now - this.#leaseRenewedAt <
-      MINIMUM_LEASE_RENEWAL_INTERVAL_MILLISECONDS
-    ) {
-      this.#acknowledge(message);
-      return;
-    }
 
     try {
       await renewRuntimeLease(this.#hub.context, runtime.actor, {
         runtime_id: runtime.runtimeId,
       });
-      this.#leaseRenewedAt = now;
       this.#acknowledge(message);
     } catch (error) {
       this.#handleUseCaseError(error, message);
@@ -1358,15 +1350,8 @@ export class RelayConnection {
       }
   }
 
-  /** More than `RELAY_LIMITS.maximumErrorsPerMinute` errors close the connection */
   #recordError() {
-    const now = Date.now();
-    this.#errorTimes = this.#errorTimes.filter(
-      (time) => now - time < ONE_MINUTE_MILLISECONDS,
-    );
-    this.#errorTimes.push(now);
-
-    if (this.#errorTimes.length > RELAY_LIMITS.maximumErrorsPerMinute)
+    if (!this.#errorRate.tryTake(Date.now()))
       this.close(RelayCloseReason.TooManyErrors);
   }
 

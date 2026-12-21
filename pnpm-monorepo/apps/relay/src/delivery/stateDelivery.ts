@@ -16,8 +16,7 @@ import {
   type StateCapabilityId,
   type StateDeliveryEventPayload,
 } from "@sam-monorepo/domain";
-import { createThrottledLogger } from "../logger.js";
-import type { Rate } from "../rateLimits.js";
+import { createThrottledLogger, ERROR_LOG_RATE } from "../logger.js";
 import type { StateViewers, ViewerLookup } from "../stateViewers.js";
 import { MILLISECONDS_PER_SECOND } from "../time.js";
 import {
@@ -42,9 +41,6 @@ export const FAILURE_PAUSE_MILLISECONDS = 2_000;
  * interval. Thus a revoked grant stops the states within seconds (principle 5).
  */
 const MAXIMUM_ACCESS_CHECK_AGE_MILLISECONDS = 5_000;
-
-/** The errors can repeat with each publication: 5 records at once, then 2 in each minute */
-const ERROR_LOG_RATE: Rate = { intervalMilliseconds: 30_000, burstSize: 5 };
 
 export interface StateDeliveryInput {
   readonly ownerCitizenId: string;

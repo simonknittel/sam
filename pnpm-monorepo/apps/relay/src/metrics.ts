@@ -152,7 +152,7 @@ export const createRelayMetrics = () => {
     refusedMessages: meter.createCounter("sam.relay.refused_messages", {
       unit: "{message}",
       description:
-        "The messages that the relay service refused with an ack, with the attributes message_type and error_code",
+        "The messages that the relay service refused with an ack, with the attributes message_type and error_code. A binary message above the rate gets no ack, and has the message_type binary.",
     }),
     uploadedEntries: meter.createCounter("sam.relay.upload.entries", {
       unit: "{entry}",
