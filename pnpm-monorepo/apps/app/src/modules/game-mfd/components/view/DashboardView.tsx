@@ -105,6 +105,8 @@ export const DashboardView = ({
 
   return (
     <div
+      // `DefaultLayout` reads this attribute to hide its header
+      data-fullscreen={fullscreen.isFullscreen || undefined}
       className={clsx("flex flex-col bg-black", {
         // Above the top bar and the mobile bar
         "fixed inset-0 z-50": fullscreen.isFullscreen,
