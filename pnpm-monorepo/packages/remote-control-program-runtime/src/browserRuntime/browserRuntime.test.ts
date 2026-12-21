@@ -3,6 +3,7 @@ import {
   ConnectorId,
   DownMessageType,
   LogAnalyzerEntryType,
+  RUNTIME_LIMITS,
   RelayCloseReason,
   UpMessageType,
   createDownMessage,
@@ -22,7 +23,7 @@ import {
   BrowserRuntimeErrorCode,
 } from "./browserRuntimeState.js";
 import type { LogFolderReader } from "./logFolderReader.js";
-import { MAXIMUM_OWN_ENTRIES, OwnEntryStore } from "./ownEntryStore.js";
+import { OwnEntryStore } from "./ownEntryStore.js";
 import { RUN_RECORD_MAXIMUM_AGE_MILLISECONDS } from "./runRecord.js";
 
 const CITIZEN_ID = "citizen";
@@ -660,7 +661,7 @@ test("a count reads its range completely when a control UI stops its read", asyn
 test("refuses a count whose oldest entries left the memory", async () => {
   const browser = createBrowser();
   browser.turnOnLines();
-  for (let index = 0; index <= MAXIMUM_OWN_ENTRIES; index += 1)
+  for (let index = 0; index <= RUNTIME_LIMITS.maximumOwnEntries; index += 1)
     browser.folder.write(START_TIME - 60 * DAY + index);
   const tab = browser.openTab();
   await tab.start();

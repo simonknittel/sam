@@ -1,8 +1,7 @@
-import { LOG_ENTRIES_CAPABILITY } from "@sam-monorepo/domain";
+import { LOG_ENTRIES_CAPABILITY, RUNTIME_LIMITS } from "@sam-monorepo/domain";
 import type { FeedEntry } from "../channel/channelTypes.js";
 import type { LocalAccessLayer } from "../localAccess/localAccessLayer.js";
 import type { RawMatch } from "../logFile/types.js";
-import { MAXIMUM_OWN_ENTRIES } from "./ownEntryStore.js";
 
 /**
  * The entries that the runtime gives to the channel client at one time: two
@@ -20,7 +19,7 @@ export const OUTBOX_CHANNEL_ENTRY_LIMIT =
  * limit of the store. Above it, the oldest entries stay on the machine, for
  * example after a long time without a connection.
  */
-const MAXIMUM_OUTBOX_ENTRIES = MAXIMUM_OWN_ENTRIES;
+const MAXIMUM_OUTBOX_ENTRIES = RUNTIME_LIMITS.maximumOwnEntries;
 
 interface OutboxEntry {
   readonly entry: RawMatch;

@@ -5,6 +5,7 @@ import type {
   WebSocket,
 } from "@playwright/test";
 import type { PrismaClient } from "@sam-monorepo/database/client";
+import { RUNTIME_LIMITS } from "@sam-monorepo/domain";
 import type { TestCitizen } from "./factories";
 import {
   clickUntilVisible,
@@ -19,18 +20,12 @@ import { expect } from "./test";
 export const REMOTE_CONTROL_PROGRAM_PERMISSION = "remoteControlProgram;use";
 
 /**
- * The browser runtime reads the log folder again at this interval. A copy of
- * `LOG_FOLDER_READ_INTERVAL_MILLISECONDS` in `browserRuntime.ts` of the
- * runtime package, which the package does not export.
- */
-export const LOG_FOLDER_READ_INTERVAL = 10_000;
-
-/**
  * A new line goes up after the next read of the folder, and the relay sends
  * the new entries to a viewer at most once in 2 seconds. The rest is
  * headroom for the load of the suite.
  */
-export const LIVE_UPLOAD_TIMEOUT = LOG_FOLDER_READ_INTERVAL + 15_000;
+export const LIVE_UPLOAD_TIMEOUT =
+  RUNTIME_LIMITS.logFolderReadIntervalMilliseconds + 15_000;
 
 /** The raw lines of the owner in the database, in the order of the log file */
 export const uploadedLines = (prisma: PrismaClient, owner: TestCitizen) =>

@@ -7,6 +7,7 @@ import {
   LogAnalyzerEntryType,
   RELAY_CLOSE_CODES,
   RELAY_LIMITS,
+  RUNTIME_LIMITS,
   RelayCloseReason,
   RuntimeKind,
   UpMessageType,
@@ -18,7 +19,6 @@ import {
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { FakeWebSocket } from "../testing/fakes.js";
 import { ChannelClient } from "./channelClient.js";
-import { CHANNEL_CLIENT_LIMITS } from "./channelLimits.js";
 import { ChannelStatus, type ChannelClientOptions } from "./channelTypes.js";
 
 const RUNTIME_ID = "0b9f8a52-6d3e-4c55-9b7a-2f1c4d8e6a10";
@@ -415,7 +415,7 @@ test("requests the own entry keys after the welcome and again after a lost conne
     client.requestOwnEntryKeys(KEYS_QUERY),
   ).rejects.toThrow("in time");
   await vi.advanceTimersByTimeAsync(
-    CHANNEL_CLIENT_LIMITS.ownEntryKeysTimeoutMilliseconds,
+    RUNTIME_LIMITS.ownEntryKeysTimeoutMilliseconds,
   );
   await unansweredPage;
 });

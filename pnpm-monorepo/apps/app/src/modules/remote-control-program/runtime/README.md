@@ -35,7 +35,7 @@ The browser runtime of the Remote Control Program runs on all SAM pages for a us
 - `useEndBrowserRuntimeSession()` gives the function for the logout.
 - Only `selectFolder()` and `restoreFolderPermission()` need a user gesture. Call them directly in the click handler.
 - A failed command rejects with `BrowserRuntimeError` and its `BrowserRuntimeErrorCode`.
-- Only the settings of the log file connector in the sharing popover call `prepareOlderEntriesRequest()` (`../components/sharing-popover/OlderEntriesUpload.tsx`). They show the count and upload the entries only after the confirmation of the owner. The count needs the connection to the relay, which gives the keys of the entries that it has. After a lost connection, the count waits for a reconnect (`CHANNEL_CLIENT_LIMITS.ownEntryKeysTimeoutMilliseconds`), and then fails with `RelayCheckFailed`.
+- Only the settings of the log file connector in the sharing popover call `prepareOlderEntriesRequest()` (`../components/sharing-popover/OlderEntriesUpload.tsx`). They show the count and upload the entries only after the confirmation of the owner. The count needs the connection to the relay, which gives the keys of the entries that it has. After a lost connection, the count waits for a reconnect (`RUNTIME_LIMITS.ownEntryKeysTimeoutMilliseconds` of the catalog), and then fails with `RelayCheckFailed`.
 
 ## Browser storage
 

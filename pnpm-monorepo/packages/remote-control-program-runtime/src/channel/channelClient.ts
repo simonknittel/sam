@@ -7,6 +7,7 @@ import {
   CapabilityId,
   DownMessageType,
   RELAY_LIMITS,
+  RUNTIME_LIMITS,
   RateLimiter,
   RelayCloseReason,
   UpMessageType,
@@ -241,7 +242,7 @@ export class ChannelClient {
    * connection or a temporary refusal. It rejects while the client does not
    * connect (`Idle` or `Ended`) or the Remote Control Program is off, when
    * the relay refuses it, and after
-   * `CHANNEL_CLIENT_LIMITS.ownEntryKeysTimeoutMilliseconds`.
+   * `RUNTIME_LIMITS.ownEntryKeysTimeoutMilliseconds`.
    */
   requestOwnEntryKeys({ start, end, pageCursor }: OwnEntryKeysQuery) {
     return new Promise<OwnEntryKeysPage>((resolve, reject) => {
@@ -266,7 +267,7 @@ export class ChannelClient {
             "The relay did not answer the request for the keys in time",
           );
           this.#sendWaitingKeyRequests();
-        }, CHANNEL_CLIENT_LIMITS.ownEntryKeysTimeoutMilliseconds),
+        }, RUNTIME_LIMITS.ownEntryKeysTimeoutMilliseconds),
         messageId: null,
       };
       this.#keyRequests.add(request);
@@ -408,7 +409,7 @@ export class ChannelClient {
     connection.tokenRequests.add(controller);
     const cancelTimeout = this.#timers.schedule(
       () => controller.abort(new Error("The token request timed out")),
-      CHANNEL_CLIENT_LIMITS.tokenRequestTimeoutMilliseconds,
+      RUNTIME_LIMITS.tokenRequestTimeoutMilliseconds,
     );
 
     try {
@@ -629,7 +630,7 @@ export class ChannelClient {
     this.#scheduleConnectionTimer(
       connection,
       ConnectionTimer.TokenRenewal,
-      CHANNEL_CLIENT_LIMITS.retryDelayMilliseconds,
+      RUNTIME_LIMITS.retryDelayMilliseconds,
       () => void this.#renewToken(connection),
     );
   }
@@ -720,7 +721,7 @@ export class ChannelClient {
         this.#scheduleConnectionTimer(
           connection,
           ConnectionTimer.AnnounceRetry,
-          CHANNEL_CLIENT_LIMITS.retryDelayMilliseconds,
+          RUNTIME_LIMITS.retryDelayMilliseconds,
           () => this.#sendAnnouncement(connection),
         );
       }
@@ -780,7 +781,7 @@ export class ChannelClient {
         this.#queue.returnToFront(batch);
         this.#getRateLimiter(source.capability_id).pause(
           this.#timers.now(),
-          CHANNEL_CLIENT_LIMITS.retryDelayMilliseconds,
+          RUNTIME_LIMITS.retryDelayMilliseconds,
         );
         this.#sendWaitingBatches();
         break;
@@ -868,7 +869,7 @@ export class ChannelClient {
         request.messageId = null;
         this.#keyRequestRate.pause(
           this.#timers.now(),
-          CHANNEL_CLIENT_LIMITS.retryDelayMilliseconds,
+          RUNTIME_LIMITS.retryDelayMilliseconds,
         );
         this.#sendWaitingKeyRequests();
         break;

@@ -4,6 +4,7 @@ import {
   ConnectorId,
   getOldestLogAnalyzerEntryVersion,
   LOG_ENTRIES_CAPABILITY,
+  RUNTIME_LIMITS,
   RuntimeKind,
   type AnnounceContent,
   type FeedEntriesSource,
@@ -50,16 +51,9 @@ import {
 } from "./runRecord.js";
 
 /**
- * The interval of the reads of the log folder, the same as the live mode of
- * the old Log Analyzer. A read takes only the new lines of `Game.log`. The
- * timers of a hidden tab can run only once each minute.
- */
-export const LOG_FOLDER_READ_INTERVAL_MILLISECONDS = 10_000;
-
-/**
  * A read that takes longer shows in `BrowserRuntimeState.isReading`. A read
  * of the new lines of the game takes less, thus the state does not change
- * each `LOG_FOLDER_READ_INTERVAL_MILLISECONDS`.
+ * each `RUNTIME_LIMITS.logFolderReadIntervalMilliseconds`.
  */
 const SLOW_READ_MILLISECONDS = 500;
 
@@ -180,8 +174,9 @@ const getRelayUploadState = (state: ChannelState): RelayUploadState | null => {
  * It combines the log file connector, the local access layer and the channel
  * client:
  *
- * - It reads the log folder each `LOG_FOLDER_READ_INTERVAL_MILLISECONDS`
- *   while it runs, and keeps the own entries in the entry store.
+ * - It reads the log folder each
+ *   `RUNTIME_LIMITS.logFolderReadIntervalMilliseconds` while it runs, and
+ *   keeps the own entries in the entry store.
  * - It connects to the relay while it runs, when the app has a relay.
  * - An entry goes up automatically only when the local access layer permits
  *   it (decision 27): the runtime read it live, from the start of this run.
@@ -627,7 +622,9 @@ export class BrowserRuntime {
       const isReadDue =
         this.#isReadRequested || generation !== this.#runGeneration;
       this.#isReadRequested = false;
-      this.#scheduleRead(isReadDue ? 0 : LOG_FOLDER_READ_INTERVAL_MILLISECONDS);
+      this.#scheduleRead(
+        isReadDue ? 0 : RUNTIME_LIMITS.logFolderReadIntervalMilliseconds,
+      );
     });
     this.#readInFlight = read;
     return read;

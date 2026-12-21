@@ -158,7 +158,7 @@ export interface ChannelClientOptions {
    * Gives a new connection token and the URL of the relay, for the `hello`
    * and for each renewal. It throws `ConnectionTokenRefusedError` when it
    * refuses the token. The client aborts the signal after
-   * `CHANNEL_CLIENT_LIMITS.tokenRequestTimeoutMilliseconds`.
+   * `RUNTIME_LIMITS.tokenRequestTimeoutMilliseconds`.
    */
   readonly getConnectionToken: (
     signal: AbortSignal,

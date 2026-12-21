@@ -1,4 +1,4 @@
-import { CHANNEL_CLIENT_LIMITS } from "./channelLimits.js";
+import { RUNTIME_LIMITS } from "@sam-monorepo/domain";
 
 /**
  * The delay before the next connection attempt: exponential backoff with
@@ -17,8 +17,8 @@ export const getReconnectDelayMilliseconds = (
   random: () => number,
 ) => {
   const upperLimit = Math.min(
-    CHANNEL_CLIENT_LIMITS.maximumReconnectDelayMilliseconds,
-    CHANNEL_CLIENT_LIMITS.firstReconnectDelayMilliseconds *
+    RUNTIME_LIMITS.maximumReconnectDelayMilliseconds,
+    RUNTIME_LIMITS.firstReconnectDelayMilliseconds *
       2 ** Math.max(0, failedAttemptCount - 1),
   );
 
