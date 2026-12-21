@@ -1,4 +1,6 @@
+import { readFile } from "node:fs/promises";
 import { afterEach, expect, test, vi } from "vitest";
+import { listLogFiles } from "../logFile/listLogFiles.js";
 import { createLogFileReader } from "../logFile/logFileReader.js";
 import { createLogFolderReader } from "./logFolderReader.js";
 import type { LogParser } from "./logParserClient.js";
@@ -90,6 +92,86 @@ class FakeFolder {
   }
 }
 
+/** A tree of folders with the files at the paths, which use `/` */
+const createFolderTree = (
+  name: string,
+  files: Iterable<readonly [path: string, content: string]>,
+) => {
+  const root = new FakeFolder(name);
+  for (const [path, content] of files) {
+    const folderNames = path.split("/");
+    const fileName = folderNames.pop()!;
+    folderNames
+      .reduce(
+        (parent, folderName) => parent.getOrCreateFolder(folderName),
+        root,
+      )
+      .writeFile(fileName, content);
+  }
+  return root;
+};
+
+interface LayoutListing {
+  readonly environment_folders: readonly string[];
+  readonly log_files: readonly string[];
+}
+
+interface LayoutSelection extends LayoutListing {
+  readonly selected_folder: string;
+  readonly browser_runtime?: LayoutListing;
+}
+
+/** The shared test data in the root of the repository (see its `README.md`) */
+const { cases: layoutCases } = JSON.parse(
+  await readFile(
+    new URL(
+      "../../../../../remote-control-program-fixtures/log-folder-layouts/cases.json",
+      import.meta.url,
+    ),
+    { encoding: "utf8" },
+  ),
+) as {
+  readonly cases: readonly {
+    readonly files: readonly string[];
+    readonly selections: readonly LayoutSelection[];
+  }[];
+};
+
+test.each(
+  layoutCases.flatMap(({ files, selections }) =>
+    selections.map((selection) => ({ files, ...selection })),
+  ),
+)(
+  "lists the log files for the selected folder $selected_folder",
+  async ({ files, selected_folder, browser_runtime, ...listing }) => {
+    const expected = browser_runtime ?? listing;
+    const folder = createFolderTree(
+      "",
+      files.map((path) => [path, ""] as const),
+    ).getFolder(selected_folder);
+    /** The paths of the listing start at the selected folder */
+    const parentPath = selected_folder.split("/").slice(0, -1).join("/");
+
+    const { environmentFolderCount, logFiles, failedFileCount } =
+      await listLogFiles(
+        folder as unknown as FileSystemDirectoryHandle,
+        new Map(),
+      );
+
+    expect({
+      environmentFolderCount,
+      failedFileCount,
+      logFiles: logFiles
+        .map(({ path }) => (parentPath ? `${parentPath}/${path}` : path))
+        .toSorted(),
+    }).toEqual({
+      environmentFolderCount: expected.environment_folders.length,
+      failedFileCount: 0,
+      logFiles: expected.log_files.toSorted(),
+    });
+  },
+);
+
 const joinLine = (port: number) =>
   `<2026-11-25T20:00:00.000Z> [Notice] <Join PU> address[35.187.166.216] port[${port}] shard[pub_euw1b_9873572_100] locationId[-281470681677823] [Team_GameServices][GIM][Matchmaking]`;
 
@@ -115,40 +197,20 @@ const OLDER_LIVE_BUILD = "13198765";
 
 const BACKUP_PATH = `StarCitizen/LIVE/logbackups/Game Build(${OLDER_LIVE_BUILD}) 24 Nov 26 (18 48 53).log`;
 
-/**
- * The folder of the launcher (`Roberts Space Industries`) of an owner: LIVE
- * and PTU with log files, EPTU before the first start of the game, and other
- * logs of the game and of the launcher, which the connector does not read
- */
-const createLauncherFolder = () => {
-  const files: Readonly<Record<string, string>> = {
-    "StarCitizen/LIVE/build_manifest.id": "{}",
-    "StarCitizen/LIVE/Game.log": createLogFileContent("LIVE", LIVE_BUILD, 1101),
-    [BACKUP_PATH]: createLogFileContent("LIVE", OLDER_LIVE_BUILD, 1103),
-    "StarCitizen/LIVE/logbackups/notes.txt": joinLine(1901),
-    "StarCitizen/LIVE/USER.cfg": "",
-    "StarCitizen/LIVE/Bin64/crash.log": joinLine(1902),
-    "StarCitizen/LIVE/Data/Logs/shaders.log": joinLine(1903),
-    "StarCitizen/PTU/build_manifest.id": "{}",
-    "StarCitizen/PTU/Game.log": createLogFileContent("PTU", PTU_BUILD, 1102),
-    "StarCitizen/EPTU/build_manifest.id": "{}",
-    "StarCitizen/PSOCacheGen.log": joinLine(1904),
-    "RSI Launcher/logs/log.log": joinLine(1905),
-  };
-
-  const launcherFolder = new FakeFolder("Roberts Space Industries");
-  for (const [path, content] of Object.entries(files)) {
-    const folderNames = path.split("/");
-    const fileName = folderNames.pop()!;
-    folderNames
-      .reduce(
-        (parent, folderName) => parent.getOrCreateFolder(folderName),
-        launcherFolder,
-      )
-      .writeFile(fileName, content);
-  }
-  return launcherFolder;
-};
+/** The folder of the launcher with LIVE and PTU */
+const createLauncherFolder = () =>
+  createFolderTree(
+    "Roberts Space Industries",
+    Object.entries({
+      "StarCitizen/LIVE/Game.log": createLogFileContent(
+        "LIVE",
+        LIVE_BUILD,
+        1101,
+      ),
+      [BACKUP_PATH]: createLogFileContent("LIVE", OLDER_LIVE_BUILD, 1103),
+      "StarCitizen/PTU/Game.log": createLogFileContent("PTU", PTU_BUILD, 1102),
+    }),
+  );
 
 /** The parser of the Web Worker, in the thread of the test */
 const createParser = (): LogParser => {
@@ -186,71 +248,18 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-// The game environment is the name of the folder in the header, not its path
-const LIVE_GAME_LOG_ENTRY = {
-  port: 1101,
-  gameEnvironment: "LIVE",
-  gameBuild: LIVE_BUILD,
-};
-const PTU_GAME_LOG_ENTRY = {
-  port: 1102,
-  gameEnvironment: "PTU",
-  gameBuild: PTU_BUILD,
-};
-const LIVE_BACKUP_ENTRY = {
-  port: 1103,
-  gameEnvironment: "LIVE",
-  gameBuild: OLDER_LIVE_BUILD,
-};
-const ALL_ENVIRONMENT_ENTRIES = [
-  LIVE_GAME_LOG_ENTRY,
-  PTU_GAME_LOG_ENTRY,
-  LIVE_BACKUP_ENTRY,
-];
-
-test.each([
-  { selected: "the launcher", path: null, entries: ALL_ENVIRONMENT_ENTRIES },
-  {
-    selected: "StarCitizen",
-    path: "StarCitizen",
-    entries: ALL_ENVIRONMENT_ENTRIES,
-  },
-  {
-    selected: "LIVE",
-    path: "StarCitizen/LIVE",
-    entries: [LIVE_GAME_LOG_ENTRY, LIVE_BACKUP_ENTRY],
-  },
-])(
-  "the reader of the folder of $selected reads Game.log and the backups of its environment folders, each entry with the header of its own file",
-  async ({ path, entries }) => {
-    const launcherFolder = createLauncherFolder();
-    const folder =
-      path === null ? launcherFolder : launcherFolder.getFolder(path);
-
-    expect(await readFolder(folder)).toEqual({
-      hasEnvironmentFolder: true,
-      failedFileCount: 0,
-      entries,
-    });
-  },
-);
-
-test.each([
-  "StarCitizen/LIVE/logbackups",
-  "StarCitizen/LIVE/Bin64",
-  "RSI Launcher",
-])(
-  "finds no environment folder in %s, because a browser cannot read the parent folders",
-  async (path) => {
-    const folder = createLauncherFolder().getFolder(path);
-
-    expect(await readFolder(folder)).toEqual({
-      hasEnvironmentFolder: false,
-      failedFileCount: 0,
-      entries: [],
-    });
-  },
-);
+test("the reader gives each entry the header of its own file", async () => {
+  expect(await readFolder(createLauncherFolder())).toEqual({
+    hasEnvironmentFolder: true,
+    failedFileCount: 0,
+    // The game environment is the name of the folder in the header, not its path
+    entries: [
+      { port: 1101, gameEnvironment: "LIVE", gameBuild: LIVE_BUILD },
+      { port: 1102, gameEnvironment: "PTU", gameBuild: PTU_BUILD },
+      { port: 1103, gameEnvironment: "LIVE", gameBuild: OLDER_LIVE_BUILD },
+    ],
+  });
+});
 
 test("an unreadable logbackups/ of one environment folder does not stop the read of the others, but an unreadable selected folder does", async () => {
   vi.spyOn(console, "error").mockImplementation(() => undefined);

@@ -11,6 +11,7 @@ Tests that use this data:
 - `pnpm-monorepo/packages/domain/src/remoteControlProgram/fixtures.test.ts`
 - `pnpm-monorepo/packages/domain/src/logAnalyzer/logAnalyzerEntries.test.ts`
 - `pnpm-monorepo/packages/remote-control-program-runtime/src/logFile/logFileReader.fixtures.test.ts`
+- `pnpm-monorepo/packages/remote-control-program-runtime/src/browserRuntime/logFolderReader.test.ts`
 - The tests of the log file reader and of the Log Analyzer that use the sample lines (`logEntrySamples.ts` in `pnpm-monorepo/packages/remote-control-program-runtime/src/testing/` and in `pnpm-monorepo/apps/app/src/modules/log-analyzer/utils/`)
 
 ## `grpc-frames/`
@@ -123,6 +124,21 @@ Each implementation of the patterns (see `log-entry-patterns.json` of the [expor
 - In a file with the lines of all cases, joined with `\r\n`, the pattern finds only its own `line`. The file leaves out the lines of the other versions of the type, because they can match the same lines.
 
 A retired type has a case, but no pattern in the export: skip it.
+
+## `log-folder-layouts/`
+
+`cases.json` contains `cases`: folders of the game and of the launcher, and the log files that the log file connector reads in them. Each case has:
+
+- `description`
+- `files`: the paths of the files, relative to the root of the case, with `/` between the folders. The folders of the paths exist. The content of the files is not important: make empty files.
+- `selections`: the folders that the owner can select.
+
+Each selection has:
+
+- `selected_folder`: the path of the folder, relative to the root of the case.
+- `environment_folders`: the paths of the environment folders that the desktop companion finds, sorted by their path. An empty list: the folder has no environment folder.
+- `log_files`: the paths of the log files that the desktop companion reads. The order is free.
+- `browser_runtime` (optional): `environment_folders` and `log_files` of the browser runtime, when they are different. A browser cannot read the parent folders of the selected folder. Thus the browser runtime reads only the selected folder when it is an environment folder, and a folder in an environment folder (for example `logbackups`) gives no environment folder.
 
 ## `log-files/`
 

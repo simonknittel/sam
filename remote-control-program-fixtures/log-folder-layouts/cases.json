@@ -1,0 +1,148 @@
+{
+  "cases": [
+    {
+      "description": "The folder of the launcher of an owner: LIVE and PTU with log files, TECH-PREVIEW with a Game.log but without build_manifest.id, EPTU before the first start of the game, other files and logs of the game and of the launcher, and a folder outside of the installation",
+      "files": [
+        "Documents/Notes/notes.txt",
+        "Roberts Space Industries/RSI Launcher/logs/log.log",
+        "Roberts Space Industries/StarCitizen/EPTU/build_manifest.id",
+        "Roberts Space Industries/StarCitizen/LIVE/Bin64/crash.log",
+        "Roberts Space Industries/StarCitizen/LIVE/Data/Logs/shaders.log",
+        "Roberts Space Industries/StarCitizen/LIVE/Game.log",
+        "Roberts Space Industries/StarCitizen/LIVE/USER.cfg",
+        "Roberts Space Industries/StarCitizen/LIVE/build_manifest.id",
+        "Roberts Space Industries/StarCitizen/LIVE/logbackups/Game Build(13198765) 24 Nov 26 (18 48 53).log",
+        "Roberts Space Industries/StarCitizen/LIVE/logbackups/notes.txt",
+        "Roberts Space Industries/StarCitizen/PSOCacheGen.log",
+        "Roberts Space Industries/StarCitizen/PTU/Game.log",
+        "Roberts Space Industries/StarCitizen/PTU/build_manifest.id",
+        "Roberts Space Industries/StarCitizen/TECH-PREVIEW/Game.log"
+      ],
+      "selections": [
+        {
+          "selected_folder": "Roberts Space Industries",
+          "environment_folders": [
+            "Roberts Space Industries/StarCitizen/EPTU",
+            "Roberts Space Industries/StarCitizen/LIVE",
+            "Roberts Space Industries/StarCitizen/PTU",
+            "Roberts Space Industries/StarCitizen/TECH-PREVIEW"
+          ],
+          "log_files": [
+            "Roberts Space Industries/StarCitizen/LIVE/Game.log",
+            "Roberts Space Industries/StarCitizen/LIVE/logbackups/Game Build(13198765) 24 Nov 26 (18 48 53).log",
+            "Roberts Space Industries/StarCitizen/PTU/Game.log",
+            "Roberts Space Industries/StarCitizen/TECH-PREVIEW/Game.log"
+          ]
+        },
+        {
+          "selected_folder": "Roberts Space Industries/StarCitizen",
+          "environment_folders": [
+            "Roberts Space Industries/StarCitizen/EPTU",
+            "Roberts Space Industries/StarCitizen/LIVE",
+            "Roberts Space Industries/StarCitizen/PTU",
+            "Roberts Space Industries/StarCitizen/TECH-PREVIEW"
+          ],
+          "log_files": [
+            "Roberts Space Industries/StarCitizen/LIVE/Game.log",
+            "Roberts Space Industries/StarCitizen/LIVE/logbackups/Game Build(13198765) 24 Nov 26 (18 48 53).log",
+            "Roberts Space Industries/StarCitizen/PTU/Game.log",
+            "Roberts Space Industries/StarCitizen/TECH-PREVIEW/Game.log"
+          ]
+        },
+        {
+          "selected_folder": "Roberts Space Industries/StarCitizen/LIVE",
+          "environment_folders": [
+            "Roberts Space Industries/StarCitizen/EPTU",
+            "Roberts Space Industries/StarCitizen/LIVE",
+            "Roberts Space Industries/StarCitizen/PTU",
+            "Roberts Space Industries/StarCitizen/TECH-PREVIEW"
+          ],
+          "log_files": [
+            "Roberts Space Industries/StarCitizen/LIVE/Game.log",
+            "Roberts Space Industries/StarCitizen/LIVE/logbackups/Game Build(13198765) 24 Nov 26 (18 48 53).log",
+            "Roberts Space Industries/StarCitizen/PTU/Game.log",
+            "Roberts Space Industries/StarCitizen/TECH-PREVIEW/Game.log"
+          ],
+          "browser_runtime": {
+            "environment_folders": [
+              "Roberts Space Industries/StarCitizen/LIVE"
+            ],
+            "log_files": [
+              "Roberts Space Industries/StarCitizen/LIVE/Game.log",
+              "Roberts Space Industries/StarCitizen/LIVE/logbackups/Game Build(13198765) 24 Nov 26 (18 48 53).log"
+            ]
+          }
+        },
+        {
+          "selected_folder": "Roberts Space Industries/StarCitizen/EPTU",
+          "environment_folders": [
+            "Roberts Space Industries/StarCitizen/EPTU",
+            "Roberts Space Industries/StarCitizen/LIVE",
+            "Roberts Space Industries/StarCitizen/PTU",
+            "Roberts Space Industries/StarCitizen/TECH-PREVIEW"
+          ],
+          "log_files": [
+            "Roberts Space Industries/StarCitizen/LIVE/Game.log",
+            "Roberts Space Industries/StarCitizen/LIVE/logbackups/Game Build(13198765) 24 Nov 26 (18 48 53).log",
+            "Roberts Space Industries/StarCitizen/PTU/Game.log",
+            "Roberts Space Industries/StarCitizen/TECH-PREVIEW/Game.log"
+          ],
+          "browser_runtime": {
+            "environment_folders": [
+              "Roberts Space Industries/StarCitizen/EPTU"
+            ],
+            "log_files": []
+          }
+        },
+        {
+          "selected_folder": "Roberts Space Industries/StarCitizen/LIVE/logbackups",
+          "environment_folders": [
+            "Roberts Space Industries/StarCitizen/EPTU",
+            "Roberts Space Industries/StarCitizen/LIVE",
+            "Roberts Space Industries/StarCitizen/PTU",
+            "Roberts Space Industries/StarCitizen/TECH-PREVIEW"
+          ],
+          "log_files": [
+            "Roberts Space Industries/StarCitizen/LIVE/Game.log",
+            "Roberts Space Industries/StarCitizen/LIVE/logbackups/Game Build(13198765) 24 Nov 26 (18 48 53).log",
+            "Roberts Space Industries/StarCitizen/PTU/Game.log",
+            "Roberts Space Industries/StarCitizen/TECH-PREVIEW/Game.log"
+          ],
+          "browser_runtime": {
+            "environment_folders": [],
+            "log_files": []
+          }
+        },
+        {
+          "selected_folder": "Roberts Space Industries/StarCitizen/LIVE/Bin64",
+          "environment_folders": [
+            "Roberts Space Industries/StarCitizen/EPTU",
+            "Roberts Space Industries/StarCitizen/LIVE",
+            "Roberts Space Industries/StarCitizen/PTU",
+            "Roberts Space Industries/StarCitizen/TECH-PREVIEW"
+          ],
+          "log_files": [
+            "Roberts Space Industries/StarCitizen/LIVE/Game.log",
+            "Roberts Space Industries/StarCitizen/LIVE/logbackups/Game Build(13198765) 24 Nov 26 (18 48 53).log",
+            "Roberts Space Industries/StarCitizen/PTU/Game.log",
+            "Roberts Space Industries/StarCitizen/TECH-PREVIEW/Game.log"
+          ],
+          "browser_runtime": {
+            "environment_folders": [],
+            "log_files": []
+          }
+        },
+        {
+          "selected_folder": "Roberts Space Industries/RSI Launcher",
+          "environment_folders": [],
+          "log_files": []
+        },
+        {
+          "selected_folder": "Documents/Notes",
+          "environment_folders": [],
+          "log_files": []
+        }
+      ]
+    }
+  ]
+}
