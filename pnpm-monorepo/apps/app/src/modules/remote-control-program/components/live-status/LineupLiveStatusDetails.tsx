@@ -407,7 +407,10 @@ const PersonValues = ({ vitals, isStale }: PersonValuesProps) => {
         <ValueRow field={LiveStatusField.CrewRole}>{crewRole}</ValueRow>
       )}
       {vitals.crime_stat > 0 && (
-        <ValueRow field={LiveStatusField.CrimeStat}>
+        <ValueRow
+          field={LiveStatusField.CrimeStat}
+          severity={severities?.crimeStat}
+        >
           {formatNumber(format, vitals.crime_stat, 0)}
         </ValueRow>
       )}
