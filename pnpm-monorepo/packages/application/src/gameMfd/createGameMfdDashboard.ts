@@ -8,8 +8,8 @@ import {
 import * as z from "zod";
 import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
+import { requireRemoteControlProgramOn } from "../remoteControlProgram/index.js";
 import { withSpan } from "../withSpan.js";
-import { requireGameMfdUse } from "./gameMfdDashboardAccess.js";
 import {
   gameMfdDashboardConfigurationInputSchema,
   toSavedDashboardDocument,
@@ -58,7 +58,7 @@ const createDocument = async (
  * Each user of the app can create dashboards, from a template or with an own
  * document. The creator is the owner.
  *
- * @throws ForbiddenError the errors of `requireGameMfdUse()`
+ * @throws ForbiddenError the errors of `requireRemoteControlProgramOn()`
  * @throws ConflictError with the maximum number of own dashboards
  * @throws ValidationError with a widget that is not allowed, for example
  * with a selected citizen that does not exist
@@ -69,7 +69,7 @@ export const createGameMfdDashboard = (
   input: CreateGameMfdDashboardInput,
 ): Promise<SavedGameMfdDashboard> =>
   withSpan(context, "createGameMfdDashboard", async () => {
-    const citizen = await requireGameMfdUse(context, actor);
+    const citizen = await requireRemoteControlProgramOn(context, actor);
 
     const dashboard = await createOwnedGameMfdDashboard(
       context,

@@ -12,11 +12,11 @@ import {
   pageLimitSchema,
   paginateByCursor,
 } from "../pagination.js";
+import { requireRemoteControlProgramOn } from "../remoteControlProgram/index.js";
 import { withSpan } from "../withSpan.js";
 import {
   buildVisibleGameMfdDashboardsWhere,
   GAME_MFD_DASHBOARD_ACCESS_SELECT,
-  requireGameMfdUse,
   resolveGameMfdDashboardAccess,
   toGameMfdDashboardViewer,
 } from "./gameMfdDashboardAccess.js";
@@ -44,14 +44,14 @@ export interface GameMfdDashboardListEntry {
  * The dashboards that the actor can see, sorted by the name, without their
  * configuration
  *
- * @throws ForbiddenError the errors of `requireGameMfdUse()`
+ * @throws ForbiddenError the errors of `requireRemoteControlProgramOn()`
  */
 export const listGameMfdDashboards = (
   context: ApplicationContext,
   actor: Actor,
 ): Promise<GameMfdDashboardListEntry[]> =>
   withSpan(context, "listGameMfdDashboards", async () => {
-    await requireGameMfdUse(context, actor);
+    await requireRemoteControlProgramOn(context, actor);
     const viewer = toGameMfdDashboardViewer(actor);
 
     const dashboards = await context.prisma.gameMfdDashboard.findMany({

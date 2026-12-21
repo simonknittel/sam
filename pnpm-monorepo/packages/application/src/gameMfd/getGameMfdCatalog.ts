@@ -37,8 +37,8 @@ import {
 import * as z from "zod";
 import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
+import { requireRemoteControlProgramOn } from "../remoteControlProgram/index.js";
 import { withSpan } from "../withSpan.js";
-import { requireGameMfdUse } from "./gameMfdDashboardAccess.js";
 
 export const getGameMfdCatalogInputSchema = z.strictObject({});
 
@@ -241,14 +241,14 @@ const CATALOG: GetGameMfdCatalogOutput = {
  * All that a document of a dashboard can contain, from the same definitions
  * as the app. It contains no data of a user or of the game.
  *
- * @throws ForbiddenError the errors of `requireGameMfdUse()`
+ * @throws ForbiddenError the errors of `requireRemoteControlProgramOn()`
  */
 export const getGameMfdCatalog = (
   context: ApplicationContext,
   actor: Actor,
 ): Promise<GetGameMfdCatalogOutput> =>
   withSpan(context, "getGameMfdCatalog", async () => {
-    await requireGameMfdUse(context, actor);
+    await requireRemoteControlProgramOn(context, actor);
 
     return CATALOG;
   });

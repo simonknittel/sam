@@ -14,35 +14,12 @@ import {
 } from "../access/accessGrantRows.js";
 import { buildViewerAccessGrantWhere } from "../access/accessGrantWhere.js";
 import { toAccessViewer } from "../access/accessViewer.js";
-import type { Actor, ActorCitizen } from "../actor.js";
+import type { Actor } from "../actor.js";
 import { CITIZEN_REFERENCE_SELECT } from "../citizenReference.js";
 import type { ApplicationContext } from "../context.js";
 import { ForbiddenError, NotFoundError } from "../errors.js";
-import {
-  RemoteControlProgramErrorMessage,
-  requireRemoteControlProgramUse,
-} from "../remoteControlProgram/index.js";
+import { requireRemoteControlProgramOn } from "../remoteControlProgram/index.js";
 import { GameMfdErrorMessage } from "./gameMfdErrors.js";
-
-/**
- * The gate of the app, like the gate of the Game Telemetry Inspector. Each
- * use case of the dashboards starts with it.
- *
- * @throws ForbiddenError without `remoteControlProgram;use` or a citizen, for
- * an admin who assumes the user, or when the switch turned off the Remote
- * Control Program (the message of `RemoteControlProgramErrorMessage`)
- */
-export const requireGameMfdUse = async (
-  context: ApplicationContext,
-  actor: Actor,
-): Promise<ActorCitizen> => {
-  const citizen = requireRemoteControlProgramUse(actor);
-
-  if (await context.isRemoteControlProgramTurnedOff())
-    throw new ForbiddenError(RemoteControlProgramErrorMessage.ProgramTurnedOff);
-
-  return citizen;
-};
 
 export const toGameMfdDashboardViewer = (actor: Actor): AccessViewer =>
   toAccessViewer(actor, GAME_MFD_DASHBOARD_ACCESS);
@@ -113,7 +90,7 @@ export interface GameMfdDashboardAccess {
 }
 
 /**
- * @throws ForbiddenError the errors of `requireGameMfdUse()`
+ * @throws ForbiddenError the errors of `requireRemoteControlProgramOn()`
  * @throws NotFoundError when the dashboard does not exist or is deleted, and
  * also when the actor may not see it: deliberately indistinguishable
  */
@@ -122,7 +99,7 @@ export const requireReadableGameMfdDashboard = async (
   actor: Actor,
   dashboardId: string,
 ): Promise<GameMfdDashboardAccess> => {
-  await requireGameMfdUse(context, actor);
+  await requireRemoteControlProgramOn(context, actor);
   const viewer = toGameMfdDashboardViewer(actor);
 
   const dashboard = await context.prisma.gameMfdDashboard.findFirst({
