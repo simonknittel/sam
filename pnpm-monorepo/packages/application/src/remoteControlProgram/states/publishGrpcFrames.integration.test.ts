@@ -152,7 +152,6 @@ const findCurrentStates = () =>
       id: true,
       createdAt: true,
       updatedAt: true,
-      historyRecordedAt: true,
     },
   });
 
