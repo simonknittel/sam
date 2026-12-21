@@ -21,6 +21,8 @@ The relay service of the [Remote Control Program](../../../docs/architecture/rem
 | `src/traceSampler.ts`                                 | The sampler of the traces: 1 of 10 traces of the uploads of the history lane, and all other traces. The live lane and the delivery of the states record no spans.                                                                                                                                                                                          |
 | `src/delivery/`                                       | The delivery to the viewers through the realtime server: the new entries with a maximum of one publication to each viewer in 2 seconds (`feedEntryDelivery.ts`), and the states at the interval of the viewer, with only the changed fields between the full states (`stateDelivery.ts`)                                                                   |
 
+The limits of the protocol are in `RELAY_LIMITS` of `@sam-monorepo/domain`. Each limit that only the relay service applies is in the module that applies it, for example the rates of the messages of one connection in `src/relayConnection.ts`, the rates of each owner in `src/rateLimits.ts`, and the limits of the waiting data in `src/delivery/`.
+
 ## Answers to the messages
 
 For the messages and the accepted versions of the protocol, see [Protocol](../../../docs/architecture/remote-control-program/README.md#protocol).
