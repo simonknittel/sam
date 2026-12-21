@@ -8,6 +8,8 @@ import { SESSION_EXPIRED_TEXT } from "../utils/remoteControlProgramTexts";
 
 const REQUEST_ERROR_TEXT = "Die Aktion konnte nicht gesendet werden.";
 
+const NO_PENDING_ACTION_NAMES: ReadonlySet<string> = new Set();
+
 /**
  * The procedure gives a German text for its refusals (see
  * `requestGameAction` of the tRPC router). A refusal of the remote access
@@ -28,54 +30,66 @@ const getRequestErrorText = (error: unknown) => {
   return REQUEST_ERROR_TEXT;
 };
 
-interface Options {
+export interface GameActionRequest {
   readonly ownerCitizenId: string;
+  readonly actionName: GameActionName;
+  readonly holdMilliseconds: number | null;
+}
+
+interface Options {
   /** Without it, only a failed action shows a toast */
   readonly hasSuccessToast?: boolean;
   /** The name of the action in the toasts. Without it, the name of the game. */
-  readonly getActionLabel?: (actionName: GameActionName) => string;
+  readonly getActionLabel?: (request: GameActionRequest) => string;
 }
 
-/**
- * The requests of the game actions of one citizen. A toast shows the result.
- * Give a new `key` to the component for a new citizen: the running requests
- * belong to one citizen.
- */
+export interface GameActionRequestOptions {
+  /** False: the caller tells the user about the result */
+  readonly hasToast?: boolean;
+}
+
+/** The requests of the game actions. A toast shows the result. */
 export const useGameActionRequests = ({
-  ownerCitizenId,
   hasSuccessToast = false,
   getActionLabel,
-}: Options) => {
+}: Options = {}) => {
   const utils = api.useUtils();
   const [pendingActionNames, setPendingActionNames] = useState<
-    ReadonlySet<string>
-  >(() => new Set());
+    ReadonlyMap<string, ReadonlySet<string>>
+  >(() => new Map());
 
-  const setPending = (actionName: string, isPending: boolean) =>
+  const setPending = (
+    { ownerCitizenId, actionName }: GameActionRequest,
+    isPending: boolean,
+  ) =>
     setPendingActionNames((current) => {
-      const next = new Set(current);
-      if (isPending) next.add(actionName);
-      else next.delete(actionName);
+      const actionNames = new Set(current.get(ownerCitizenId));
+      if (isPending) actionNames.add(actionName);
+      else actionNames.delete(actionName);
+
+      const next = new Map(current);
+      if (actionNames.size > 0) next.set(ownerCitizenId, actionNames);
+      else next.delete(ownerCitizenId);
       return next;
     });
 
   /** Resolves to true when the game applied the action. It never rejects. */
   const requestAction = async (
-    actionName: GameActionName,
-    holdMilliseconds: number | null,
+    request: GameActionRequest,
+    { hasToast = true }: GameActionRequestOptions = {},
   ) => {
-    setPending(actionName, true);
+    setPending(request, true);
 
     const outcome = await utils.client.remoteControlProgram.requestGameAction
       .mutate({
-        owner_citizen_id: ownerCitizenId,
-        action_name: actionName,
-        hold_milliseconds: holdMilliseconds,
+        owner_citizen_id: request.ownerCitizenId,
+        action_name: request.actionName,
+        hold_milliseconds: request.holdMilliseconds,
       })
       .then(
-        (request) => ({
-          isApplied: request.result === ActionResult.Applied,
-          text: formatActionResult(request.result, request.reason),
+        (actionRequest) => ({
+          isApplied: actionRequest.result === ActionResult.Applied,
+          text: formatActionResult(actionRequest.result, actionRequest.reason),
         }),
         (error: unknown) => ({
           isApplied: false,
@@ -83,15 +97,22 @@ export const useGameActionRequests = ({
         }),
       );
 
-    const text = `${getActionLabel?.(actionName) ?? actionName}: ${outcome.text}`;
-    if (!outcome.isApplied) toast.error(text);
-    else if (hasSuccessToast) toast.success(text);
+    if (hasToast) {
+      const text = `${getActionLabel?.(request) ?? request.actionName}: ${outcome.text}`;
+      if (!outcome.isApplied) toast.error(text);
+      else if (hasSuccessToast) toast.success(text);
+    }
 
-    setPending(actionName, false);
+    setPending(request, false);
     // The log has the request, also after an error of the answer
     void utils.remoteControlProgram.listActionRequests.invalidate();
     return outcome.isApplied;
   };
 
-  return { pendingActionNames, requestAction };
+  return {
+    /** The actions of the citizen whose request runs */
+    getPendingActionNames: (ownerCitizenId: string) =>
+      pendingActionNames.get(ownerCitizenId) ?? NO_PENDING_ACTION_NAMES,
+    requestAction,
+  };
 };

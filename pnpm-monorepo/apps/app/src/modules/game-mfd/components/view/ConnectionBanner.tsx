@@ -5,10 +5,8 @@ import { DESKTOP_COMPANION_LOCATION } from "@/modules/remote-control-program/com
 import { ConsumerProblem } from "@/modules/remote-control-program/consumer/consumerProblem";
 import { SESSION_EXPIRED_TEXT } from "@/modules/remote-control-program/utils/remoteControlProgramTexts";
 import clsx from "clsx";
-import {
-  GameConnectionStatus,
-  type LiveDashboardRuntime,
-} from "../../runtime/useLiveDashboardRuntime";
+import { GameConnectionStatus } from "../../runtime/gameConnectionStatus";
+import type { LiveDashboardRuntime } from "../../runtime/useLiveDashboardRuntime";
 
 const PROBLEM_TEXTS: Readonly<Record<ConsumerProblem, string>> = {
   [ConsumerProblem.RequestFailed]:

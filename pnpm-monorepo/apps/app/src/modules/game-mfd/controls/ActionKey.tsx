@@ -1,9 +1,7 @@
 "use client";
 
 import {
-  GAME_ACTIONS,
   isDestructiveGameAction,
-  type GameActionCategory,
   type GameActionName,
 } from "@sam-monorepo/domain";
 import type { ReactNode } from "react";
@@ -14,20 +12,7 @@ import { usePlayerStatusState } from "../runtime/usePlayerStatusState";
 import { GAME_ACTION_PRESENTATIONS } from "../utils/gameActionPresentations";
 import { readAction } from "./gameControls";
 import { usePendingPress } from "./usePendingPress";
-
-/** These actions also work on foot */
-const PLAYER_ACTION_CATEGORIES: ReadonlySet<GameActionCategory> = new Set([
-  "player",
-  "player_choice",
-  "player_emotes",
-  "player_input_optical_tracking",
-]);
-
-const VEHICLE_ACTION_NAMES: ReadonlySet<string> = new Set(
-  GAME_ACTIONS.filter(
-    ({ category }) => !PLAYER_ACTION_CATEGORIES.has(category),
-  ).map(({ name }) => name),
-);
+import { isActionInactive } from "./vehicleActions";
 
 interface Props {
   readonly actionName: GameActionName;
@@ -65,11 +50,7 @@ export const ActionKey = ({
       : actionName;
   const isPending =
     pendingActionNames.has(requestedActionName) || isChangePending;
-  // Without a state, the game decides
-  const isInactive =
-    state !== null &&
-    state.value.vehicle === null &&
-    VEHICLE_ACTION_NAMES.has(actionName);
+  const isInactive = isActionInactive(actionName, state);
   const request = () =>
     void press({
       actionName: requestedActionName,

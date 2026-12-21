@@ -10,12 +10,13 @@ import { FaExpand } from "react-icons/fa6";
 import { useAutomaticPage } from "../../hooks/useAutomaticPage";
 import { useFullscreen } from "../../hooks/useFullscreen";
 import { useWakeLock } from "../../hooks/useWakeLock";
+import { DashboardGroupsProvider } from "../../runtime/DashboardGroupsContext";
 import { DashboardPagesProvider } from "../../runtime/DashboardPagesContext";
 import { DashboardRuntimeProvider } from "../../runtime/DashboardRuntimeContext";
-import {
-  GameConnectionStatus,
-  useLiveDashboardRuntime,
-} from "../../runtime/useLiveDashboardRuntime";
+import { GameConnectionStatus } from "../../runtime/gameConnectionStatus";
+import type { GroupCitizen } from "../../runtime/groupEntries";
+import { useLiveDashboardGroups } from "../../runtime/useLiveDashboardGroups";
+import { useLiveDashboardRuntime } from "../../runtime/useLiveDashboardRuntime";
 import { LAST_DASHBOARD_STORAGE_KEY } from "../../utils/lastDashboard";
 import { DashboardGrid } from "../DashboardGrid";
 import { ConnectionBanner, getBannerText } from "./ConnectionBanner";
@@ -33,13 +34,16 @@ const PRESS_BLOCK_MILLISECONDS = 500;
 
 export interface DashboardViewProps {
   readonly dashboard: GameMfdDashboardDetails;
-  readonly ownCitizenId: string;
+  readonly ownCitizen: GroupCitizen;
 }
 
-/** A dashboard with the live data of the viewer */
+/**
+ * A dashboard with the live data of the viewer, and in its group widgets the
+ * live data of the citizens who share with the viewer
+ */
 export const DashboardView = ({
   dashboard,
-  ownCitizenId,
+  ownCitizen,
 }: DashboardViewProps) => {
   const { pages } = dashboard.document;
 
@@ -56,11 +60,19 @@ export const DashboardView = ({
   useWakeLock(fullscreen.isFullscreen);
 
   const keysMovedAtRef = useRef(-Infinity);
+  const isPressBlocked = () =>
+    performance.now() - keysMovedAtRef.current < PRESS_BLOCK_MILLISECONDS;
   const connection = useLiveDashboardRuntime({
-    ownCitizenId,
+    ownCitizenId: ownCitizen.id,
     document: dashboard.document,
-    isPressBlocked: () =>
-      performance.now() - keysMovedAtRef.current < PRESS_BLOCK_MILLISECONDS,
+    isPressBlocked,
+  });
+  const groups = useLiveDashboardGroups({
+    viewer: ownCitizen,
+    page,
+    selectedCitizens: dashboard.groupCitizens,
+    ownRuntime: connection.runtime,
+    isPressBlocked,
   });
   const automaticPage = useAutomaticPage({
     runtime: connection.runtime,
@@ -130,24 +142,26 @@ export const DashboardView = ({
 
       <div className="min-h-0 flex-1">
         <DashboardRuntimeProvider value={connection.runtime}>
-          <DashboardPagesProvider
-            value={{
-              pages,
-              currentPageId: page.id,
-              openPage: (newPageId) => void setPageId(newPageId),
-              isAutomatic: hasSituations ? isAutomatic : null,
-              setIsAutomatic: (newIsAutomatic) => {
-                setIsAutomatic(newIsAutomatic);
-                if (newIsAutomatic) automaticPage.openCurrentPage();
-              },
-            }}
-          >
-            <DashboardGrid
-              page={page}
-              spacing={dashboard.spacing}
-              isStale={connection.status === GameConnectionStatus.Stale}
-            />
-          </DashboardPagesProvider>
+          <DashboardGroupsProvider value={groups}>
+            <DashboardPagesProvider
+              value={{
+                pages,
+                currentPageId: page.id,
+                openPage: (newPageId) => void setPageId(newPageId),
+                isAutomatic: hasSituations ? isAutomatic : null,
+                setIsAutomatic: (newIsAutomatic) => {
+                  setIsAutomatic(newIsAutomatic);
+                  if (newIsAutomatic) automaticPage.openCurrentPage();
+                },
+              }}
+            >
+              <DashboardGrid
+                page={page}
+                spacing={dashboard.spacing}
+                isStale={connection.status === GameConnectionStatus.Stale}
+              />
+            </DashboardPagesProvider>
+          </DashboardGroupsProvider>
         </DashboardRuntimeProvider>
       </div>
     </div>

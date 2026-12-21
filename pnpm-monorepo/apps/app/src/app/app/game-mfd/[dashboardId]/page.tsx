@@ -44,7 +44,7 @@ const Dashboard = async ({ dashboardId }: DashboardProps) => {
   return (
     <DashboardViewLoader
       dashboard={dashboard}
-      ownCitizenId={session.entity.id}
+      ownCitizen={{ id: session.entity.id, handle: session.entity.handle }}
     />
   );
 };

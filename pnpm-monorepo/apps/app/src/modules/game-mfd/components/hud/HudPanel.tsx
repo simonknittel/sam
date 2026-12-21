@@ -13,8 +13,6 @@ interface Props {
   readonly columns: number;
   readonly rows: number;
   readonly spacing: DashboardSpacing;
-  /** The values are old: the whole panel loses its colors */
-  readonly isStale?: boolean;
   /** `HudTile` elements */
   readonly children?: ReactNode;
 }
@@ -26,13 +24,7 @@ interface Props {
  * `hud.module.css`). The panel has the default color, and each tile has the
  * color of its widget.
  */
-export const HudPanel = ({
-  columns,
-  rows,
-  spacing,
-  isStale = false,
-  children,
-}: Props) => {
+export const HudPanel = ({ columns, rows, spacing, children }: Props) => {
   const variables: Readonly<Record<`--hud-${string}`, number>> = {
     ...getAccentColorVariables(DEFAULT_DASHBOARD_ACCENT_COLOR),
     "--hud-columns": columns,
@@ -49,9 +41,7 @@ export const HudPanel = ({
       )}
       style={variables}
     >
-      <div className={clsx(styles.panel, { [styles.stale]: isStale })}>
-        {children}
-      </div>
+      <div className={styles.panel}>{children}</div>
     </div>
   );
 };

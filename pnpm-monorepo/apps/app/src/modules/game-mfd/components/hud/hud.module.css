@@ -65,7 +65,6 @@
      labels get gaps in their words, and the long ones do not fit */
   text-rendering: geometricPrecision;
   user-select: none;
-  transition: filter 0.4s;
 }
 
 /* A tile with its own accent color declares the tones again, else it inherits the tones of the panel */
@@ -139,6 +138,7 @@
   min-width: 0;
   min-height: 0;
   margin: var(--hud-gap);
+  transition: filter 0.4s;
 }
 
 /* Browsers reset it for buttons */

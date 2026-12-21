@@ -1,9 +1,9 @@
 "use client";
 
 import {
+  DashboardWidgetType,
   parseDashboardWidget,
   type DashboardWidget,
-  type DashboardWidgetType,
   type StoredDashboardWidget,
 } from "@sam-monorepo/domain";
 import { catchError } from "next/error";
@@ -17,12 +17,29 @@ interface Props {
   readonly widget: StoredDashboardWidget;
 }
 
-/** One widget of the document on its place in the grid */
-export const WidgetHost = ({ widget }: Props) => (
-  <HudTile {...widget} accentColor={parseDashboardWidget(widget)?.accent_color}>
-    <WidgetBody widget={widget} />
-  </HudTile>
-);
+interface WidgetHostProps extends Props {
+  /** The own values are old */
+  readonly isStale?: boolean;
+}
+
+/**
+ * One widget of the document on its place in the grid. A group widget shows
+ * the age of the values for each citizen, thus the own old values do not
+ * change its look.
+ */
+export const WidgetHost = ({ widget, isStale = false }: WidgetHostProps) => {
+  const parsedWidget = parseDashboardWidget(widget);
+
+  return (
+    <HudTile
+      {...widget}
+      accentColor={parsedWidget?.accent_color}
+      isStale={isStale && parsedWidget?.type !== DashboardWidgetType.Group}
+    >
+      <WidgetBody widget={widget} />
+    </HudTile>
+  );
+};
 
 /**
  * The widget without its place. An unknown widget or an error in one widget

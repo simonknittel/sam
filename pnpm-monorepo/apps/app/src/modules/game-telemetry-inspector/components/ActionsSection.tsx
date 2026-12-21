@@ -21,14 +21,13 @@ interface Props {
 /**
  * The actions of the Game Telemetry that the viewer can request, in the
  * order of the game. A toast shows the result of each request, and the
- * action log shows it too. Give a new `key` for a new citizen: the running
- * requests belong to one citizen.
+ * action log shows it too.
  */
 export const ActionsSection = ({ ownerCitizenId, actionNames }: Props) => {
-  const { pendingActionNames, requestAction } = useGameActionRequests({
-    ownerCitizenId,
+  const { getPendingActionNames, requestAction } = useGameActionRequests({
     hasSuccessToast: true,
   });
+  const pendingActionNames = getPendingActionNames(ownerCitizenId);
 
   const categories = ACTION_CATEGORIES.flatMap(({ category, actions }) => {
     const requestableActions = actions.filter((action) =>
@@ -56,7 +55,11 @@ export const ActionsSection = ({ ownerCitizenId, actionNames }: Props) => {
                 action={action}
                 isPending={pendingActionNames.has(action.name)}
                 onRequest={(holdMilliseconds) =>
-                  void requestAction(action.name, holdMilliseconds)
+                  void requestAction({
+                    ownerCitizenId,
+                    actionName: action.name,
+                    holdMilliseconds,
+                  })
                 }
               />
             ))}

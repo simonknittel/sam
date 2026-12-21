@@ -10,12 +10,16 @@ import {
   CapabilityId,
   type StateCapabilityId,
 } from "@sam-monorepo/domain";
-import type { ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
+import { DashboardGroupsProvider } from "./DashboardGroupsContext";
 import { DashboardPagesProvider } from "./DashboardPagesContext";
 import {
   DashboardRuntimeProvider,
   type DashboardRuntime,
 } from "./DashboardRuntimeContext";
+import { GameConnectionStatus } from "./gameConnectionStatus";
+import type { GroupCitizen } from "./groupEntries";
+import { createSampleGroups } from "./sampleGroups";
 import {
   SAMPLE_GAME_SESSION,
   SAMPLE_LOCATION,
@@ -51,17 +55,23 @@ const getSampleState = <Id extends StateCapabilityId>(
 
 const SAMPLE_RUNTIME: DashboardRuntime = {
   getState: getSampleState,
+  status: GameConnectionStatus.Live,
   now: SAMPLE_TIME,
   pendingActionNames: new Set(),
+  canRequestAction: () => true,
   // The editor never sends an action
   requestAction: () => Promise.resolve(false),
 };
+
+const NO_CITIZENS: readonly GroupCitizen[] = [];
 
 const ignore = () => undefined;
 
 interface Props {
   readonly pages: readonly { readonly id: string; readonly name: string }[];
   readonly currentPageId: string;
+  /** The citizens that a group widget can select, with their names */
+  readonly groupCitizens?: readonly GroupCitizen[];
   readonly children: ReactNode;
 }
 
@@ -69,19 +79,29 @@ interface Props {
 export const SampleDashboardProvider = ({
   pages,
   currentPageId,
+  groupCitizens = NO_CITIZENS,
   children,
-}: Props) => (
-  <DashboardRuntimeProvider value={SAMPLE_RUNTIME}>
-    <DashboardPagesProvider
-      value={{
-        pages,
-        currentPageId,
-        openPage: ignore,
-        isAutomatic: false,
-        setIsAutomatic: ignore,
-      }}
-    >
-      {children}
-    </DashboardPagesProvider>
-  </DashboardRuntimeProvider>
-);
+}: Props) => {
+  const groups = useMemo(
+    () => createSampleGroups(SAMPLE_RUNTIME, groupCitizens),
+    [groupCitizens],
+  );
+
+  return (
+    <DashboardRuntimeProvider value={SAMPLE_RUNTIME}>
+      <DashboardGroupsProvider value={groups}>
+        <DashboardPagesProvider
+          value={{
+            pages,
+            currentPageId,
+            openPage: ignore,
+            isAutomatic: false,
+            setIsAutomatic: ignore,
+          }}
+        >
+          {children}
+        </DashboardPagesProvider>
+      </DashboardGroupsProvider>
+    </DashboardRuntimeProvider>
+  );
+};
