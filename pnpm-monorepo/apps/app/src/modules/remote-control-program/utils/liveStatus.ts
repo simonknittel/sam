@@ -118,6 +118,9 @@ const LOW_SUPPLY = 40;
 const VERY_LOW_SUPPLY = 25;
 const EMPTY_SUPPLY = 10;
 
+/** The CrimeStat from 0 to 5: from 1 yellow, from 3 orange, from 4 red */
+const CRIME_STAT_LIMITS: SeverityLimits = { low: 1, medium: 3, high: 4 };
+
 /** The decoys or the noise: below this count yellow, at 0 red */
 const LOW_COUNTERMEASURE_COUNT = 3;
 
@@ -231,6 +234,9 @@ const getSupplyPersonSeverity = (supply: StatValue) => {
 const getBreathableAirSeverity = (hasBreathableAir: boolean) =>
   hasBreathableAir ? LiveStatusSeverity.None : LiveStatusSeverity.High;
 
+const getCrimeStatSeverity = (crimeStat: number) =>
+  getHighValueSeverity(crimeStat, CRIME_STAT_LIMITS);
+
 /** The severities of the values of the vitals with limits, for the popover */
 export interface VitalSeverities {
   readonly health: LiveStatusSeverity;
@@ -242,6 +248,7 @@ export interface VitalSeverities {
   readonly outsideTemperature: LiveStatusSeverity;
   readonly radiation: LiveStatusSeverity;
   readonly breathableAir: LiveStatusSeverity;
+  readonly crimeStat: LiveStatusSeverity;
 }
 
 export const getVitalSeverities = (vitals: PlayerVitals): VitalSeverities => ({
@@ -254,6 +261,7 @@ export const getVitalSeverities = (vitals: PlayerVitals): VitalSeverities => ({
   outsideTemperature: getOutsideTemperatureSeverity(vitals.outside_temperature),
   radiation: getRadiationSeverity(vitals.ambient_radiation_rate),
   breathableAir: getBreathableAirSeverity(vitals.has_breathable_air),
+  crimeStat: getCrimeStatSeverity(vitals.crime_stat),
 });
 
 /**
@@ -347,6 +355,8 @@ export interface ShipValueSeverities {
   readonly shields: LiveStatusSeverity;
   readonly hydrogenFuel: LiveStatusSeverity;
   readonly quantumFuel: LiveStatusSeverity;
+  /** Red when the reserves are too low for the boost */
+  readonly boost: LiveStatusSeverity;
 }
 
 const getShieldSeverity = ({ shields, power }: VehicleStatus) => {
@@ -365,6 +375,9 @@ export const getShipValueSeverities = (
   shields: getShieldSeverity(vehicle),
   hydrogenFuel: getFuelSeverity(vehicle.hydrogen_fuel),
   quantumFuel: getFuelSeverity(vehicle.quantum_fuel),
+  boost: vehicle.boost.is_critical
+    ? LiveStatusSeverity.High
+    : LiveStatusSeverity.None,
 });
 
 /**

@@ -59,6 +59,7 @@ describe("getValueSeverities", () => {
       "vitals.outside_temperature": LiveStatusSeverity.None,
       "vitals.ambient_radiation_rate": LiveStatusSeverity.Low,
       "vitals.has_breathable_air": LiveStatusSeverity.None,
+      "vitals.crime_stat": LiveStatusSeverity.None,
     });
   });
 

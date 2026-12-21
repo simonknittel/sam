@@ -66,6 +66,7 @@ const HEALTHY_SEVERITIES: VitalSeverities = {
   outsideTemperature: LiveStatusSeverity.None,
   radiation: LiveStatusSeverity.None,
   breathableAir: LiveStatusSeverity.None,
+  crimeStat: LiveStatusSeverity.None,
 };
 
 interface VitalsCase {
@@ -281,6 +282,13 @@ describe("the severities of the vitals", () => {
       name: "no breathable air",
       change: { has_breathable_air: false },
       severities: { breathableAir: LiveStatusSeverity.High },
+      person: LiveStatusSeverity.None,
+    },
+    // Our own limits: from 1 yellow, from 3 orange, from 4 red
+    {
+      name: "CrimeStat 3",
+      change: { crime_stat: 3 },
+      severities: { crimeStat: LiveStatusSeverity.Medium },
       person: LiveStatusSeverity.None,
     },
     ...SUPPLY_CASES,
@@ -522,6 +530,7 @@ describe("the severities of the hull and of the shields", () => {
       shields: severity,
       hydrogenFuel: LiveStatusSeverity.None,
       quantumFuel: LiveStatusSeverity.None,
+      boost: LiveStatusSeverity.None,
     });
     // The hull gives the icon its severity
     expect(getShipSeverity({ ...FLYING_VEHICLE, hull_health: ratio })).toBe(
@@ -573,6 +582,7 @@ describe("the severities of the hull and of the shields", () => {
       shields: LiveStatusSeverity.None,
       hydrogenFuel: LiveStatusSeverity.None,
       quantumFuel: LiveStatusSeverity.None,
+      boost: LiveStatusSeverity.None,
     });
     expect(getShipSeverity(vehicle)).toBe(LiveStatusSeverity.None);
   });

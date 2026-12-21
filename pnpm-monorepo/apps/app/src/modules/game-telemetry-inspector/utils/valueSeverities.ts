@@ -34,6 +34,7 @@ export const getValueSeverities = (
     );
     severities.set("vitals.ambient_radiation_rate", vitalSeverities.radiation);
     severities.set("vitals.has_breathable_air", vitalSeverities.breathableAir);
+    severities.set("vitals.crime_stat", vitalSeverities.crimeStat);
   }
 
   if (getLifeState(last_life_event) !== LifeState.Alive)
@@ -47,6 +48,8 @@ export const getValueSeverities = (
       severities.set("vehicle.quantum_fuel", shipSeverities.quantumFuel);
     if (vehicle.hull_health !== null)
       severities.set("vehicle.hull_health", shipSeverities.hullHealth);
+    severities.set("vehicle.boost.reserves", shipSeverities.boost);
+    severities.set("vehicle.boost.is_critical", shipSeverities.boost);
     if (vehicle.shields !== null) {
       severities.set("vehicle.shields.total", shipSeverities.shields);
       if (vehicle.power !== null)
