@@ -232,7 +232,7 @@ export const GroupCards = (props: GroupLayoutProps) => {
           <GroupEntryRuntime item={item}>
             <article
               className={clsx(
-                "flex flex-1 flex-col gap-0.5 border p-1",
+                "flex min-h-0 min-w-0 flex-1 flex-col gap-0.5 border p-1",
                 SLOT_LINE_CLASS_NAME,
                 { "border-dashed": item.isAll },
               )}
@@ -240,21 +240,20 @@ export const GroupCards = (props: GroupLayoutProps) => {
               <GroupName item={item} className="shrink-0 text-sm" />
               {hasGroupSlotAccess(item) ? (
                 <>
-                  <div className="flex min-h-0 flex-1 flex-col justify-around">
-                    {gaugeCells.map((cell, index) =>
-                      item.isAll ? (
-                        <div key={index} className="flex-1" />
-                      ) : (
-                        <div
-                          key={index}
-                          className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] items-center gap-1"
-                        >
-                          <GroupCellLabel cell={cell} />
-                          <GroupCell cell={cell} className="h-full" />
-                        </div>
-                      ),
-                    )}
-                  </div>
+                  {/* A taller card keeps the space below its content */}
+                  {gaugeCells.map((cell, index) =>
+                    item.isAll ? (
+                      <div key={index} className="h-8 shrink-0" />
+                    ) : (
+                      <div
+                        key={index}
+                        className="grid h-8 shrink-0 grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] items-center gap-1"
+                      >
+                        <GroupCellLabel cell={cell} />
+                        <GroupCell cell={cell} className="h-full" />
+                      </div>
+                    ),
+                  )}
                   {actionCells.length > 0 && (
                     <div className="flex h-12 shrink-0 gap-1">
                       {actionCells.map((cell, index) => (
@@ -303,20 +302,21 @@ export const GroupTiles = (props: GroupLayoutProps) => {
           <GroupEntryRuntime item={item}>
             <div
               className={clsx(
-                "flex flex-1 flex-col items-center gap-1 border p-1",
+                "flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-1 border p-1",
                 SLOT_LINE_CLASS_NAME,
                 { "border-dashed": item.isAll },
               )}
             >
               {hasGroupSlotAccess(item) ? (
+                // A taller tile keeps the space above and below its content
                 <GroupCellSlot
                   {...props}
                   item={item}
                   cell={cell}
-                  className="w-full flex-1"
+                  className="max-h-19 w-full flex-1"
                 />
               ) : (
-                <GroupNoAccess className="w-full" />
+                <GroupNoAccess className="max-h-19 w-full" />
               )}
               <GroupName item={item} className="max-w-full text-sm" />
             </div>
