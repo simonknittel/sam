@@ -141,6 +141,11 @@ interface Session {
   /** Aborts the running request when a change of the scope replaces it */
   requestAbortController: AbortController | null;
   /**
+   * The capabilities of the running request when it renews the leases. When
+   * the page closes, the answer does not arrive, thus the end includes them.
+   */
+  renewingCapabilityIds: readonly StateCapabilityId[];
+  /**
    * The keys of the store that a delivery or the end of an access changed
    * since the start of the last request. Its snapshot keeps these changes
    * (see `applyCurrentStateSnapshot()`).
@@ -304,6 +309,7 @@ export class CurrentStatesConsumer {
       isRequestRunning: false,
       isRequestPending: false,
       requestAbortController: null,
+      renewingCapabilityIds: [],
       changedKeys: new Set(),
       hasUnconfirmedState: false,
       leases: createWatchLeases(),
@@ -526,6 +532,9 @@ export class CurrentStatesConsumer {
 
     const requestAbortController = new AbortController();
     session.requestAbortController = requestAbortController;
+    session.renewingCapabilityIds = isRenewalDue
+      ? [...scope.capabilityIds]
+      : [];
     session.changedKeys.clear();
 
     try {
@@ -579,6 +588,8 @@ export class CurrentStatesConsumer {
       leases.isValid = false;
       leases.renewedAt = null;
       this.#setProblem(ProblemSource.Request, toConsumerProblem(error));
+    } finally {
+      session.renewingCapabilityIds = [];
     }
   }
 
@@ -706,7 +717,12 @@ export class CurrentStatesConsumer {
 
   /** The page goes into the back-forward cache, or it closes */
   #handlePageHide = () => {
-    if (this.#session) this.#pause(this.#session);
+    const session = this.#session;
+    if (!session) return;
+
+    for (const capabilityId of session.renewingCapabilityIds)
+      session.leases.capabilityIds.add(capabilityId);
+    this.#pause(session);
   };
 
   #handleStateDelivery(data: unknown) {

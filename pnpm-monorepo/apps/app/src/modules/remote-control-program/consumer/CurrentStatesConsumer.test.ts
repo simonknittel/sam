@@ -650,6 +650,26 @@ test("ends a lease whose renewal answers after the tab was hidden", async () => 
   consumer.stop();
 });
 
+test("a page that closes during a renewal ends its leases", async () => {
+  watchCurrentStates.mockImplementation((input) =>
+    input.renew_lease
+      ? new Promise(() => undefined)
+      : Promise.resolve(answerWithAccess(input)),
+  );
+  const consumer = await startConsumer();
+  expect(getRenewals()).toEqual([false, true]);
+
+  window.dispatchEvent(new Event("pagehide"));
+  expect(getEndedLeases()).toEqual([
+    {
+      consumer_id: getRenewalConsumerIds()[0],
+      capability_ids: [CapabilityId.PlayerStatus],
+    },
+  ]);
+
+  consumer.stop();
+});
+
 test("a page that opens in a hidden tab sends its first request when it is visible", async () => {
   fakeDocument.visibilityState = "hidden";
   const consumer = await startConsumer();
