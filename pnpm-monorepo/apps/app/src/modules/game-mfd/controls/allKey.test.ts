@@ -55,17 +55,30 @@ test("the targets are the citizens for whom a single key works", () => {
 });
 
 describe("a switch gets one position for all targets", () => {
-  test("on when one target has it off, and nothing for an unknown position", () => {
+  test("on when one target has it off", () => {
     const citizens = [
       createCitizen("off", LIGHTS_OFF),
       createCitizen("on", LIGHTS_ON),
-      createCitizen("unknown", null),
     ];
 
     expect(listRequests("v_lights", null, citizens)).toEqual([
       "off v_lights_on",
     ]);
     expect(planAllKeyPress("v_lights", null, citizens).isOn).toBe(false);
+  });
+
+  test("a citizen with an unknown position is not a target", () => {
+    const citizens = [
+      createCitizen("on", LIGHTS_ON),
+      createCitizen("unknown", null),
+    ];
+    const press = planAllKeyPress("v_lights", null, citizens);
+
+    expect(press.targetIds).toEqual(["on"]);
+    expect(press.isOn).toBe(true);
+    expect(listRequests("v_lights", null, citizens)).toEqual([
+      "on v_lights_off",
+    ]);
   });
 
   test("a grant for the toggle only gets the toggle", () => {

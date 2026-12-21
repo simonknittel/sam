@@ -38,8 +38,9 @@ interface AppliedPress {
 
 /**
  * The key that sends the action of a cell to each listed citizen for whom the
- * single key works (`planAllKeyPress()`). It is lit when all of them have the
- * position of the action. One message tells how many did not apply it.
+ * single key works (`planAllKeyPress()`). It is lit when all of them with a
+ * known position have the position of the action. One message tells how many
+ * did not apply it.
  */
 export const GroupAllKey = ({
   actionName,
@@ -99,7 +100,7 @@ export const GroupAllKey = ({
       toast.error(
         `${presentation.label} für alle: Bei ${failedCount} von ${results.length} Citizens wurde die Aktion nicht ausgeführt.`,
       );
-    if (plan.isChangeExpected && failedCount < results.length)
+    if (plan.isOn !== null && failedCount < results.length)
       setAppliedPress({
         previousIsOn: plan.isOn,
         // `now` is the time of the press, and the answers can take seconds

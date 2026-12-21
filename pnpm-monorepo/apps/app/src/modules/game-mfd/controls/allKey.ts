@@ -1,7 +1,7 @@
 import type { GameActionName } from "@sam-monorepo/domain";
 import { GameConnectionStatus } from "../runtime/gameConnectionStatus";
 import type { PlayerStatusState } from "../runtime/usePlayerStatusState";
-import { ControlPosition, readAction } from "./gameControls";
+import { readAction } from "./gameControls";
 import { getRequestedActionName } from "./keyAction";
 import { isActionInactive } from "./vehicleActions";
 
@@ -20,12 +20,13 @@ export interface AllKeyRequest {
 }
 
 export interface AllKeyPress {
-  /** The citizens for whom a single key of the action works */
+  /** The citizens for whom the key works */
   readonly targetIds: readonly string[];
-  /** True when all targets have the position of the action. Null without a position. */
+  /**
+   * True when all targets with a known position have the position of the
+   * action. Null without such a target: a press changes no known position.
+   */
   readonly isOn: boolean | null;
-  /** True when the requests change the position of a control */
-  readonly isChangeExpected: boolean;
   readonly requests: readonly AllKeyRequest[];
 }
 
@@ -33,16 +34,16 @@ export interface AllKeyPress {
  * The press of the ALL key of an action: the targets and the requests. A
  * target is a listed citizen for whom a single key of the action works, and
  * gets the action of that key. A key that switches a known state sends one
- * position to all targets: on when at least one target has it off, else off.
- * A target with an unknown position or with the wanted position gets no
- * request.
+ * position to all targets: off when all targets have it on, else on. For this
+ * key, a citizen with an unknown position is not a target, because its toggle
+ * is a guess. A target with the wanted position gets no request.
  */
 export const planAllKeyPress = (
   actionName: GameActionName,
   holdMilliseconds: number | null,
   citizens: readonly AllKeyCitizen[],
 ): AllKeyPress => {
-  const targets = citizens.flatMap(
+  const readings = citizens.flatMap(
     ({ citizenId, status, canRequestAction, playerStatus }) => {
       if (
         status !== GameConnectionStatus.Live ||
@@ -59,61 +60,46 @@ export const planAllKeyPress = (
       });
       return requestedActionName === null
         ? []
-        : [{ citizenId, reading, requestedActionName }];
+        : [
+            {
+              citizenId,
+              isInEffect: reading?.isInEffect ?? null,
+              requestedActionName,
+            },
+          ];
     },
   );
-  const targetIds = targets.map(({ citizenId }) => citizenId);
   const toRequest = ({
     citizenId,
     requestedActionName,
-  }: (typeof targets)[number]): AllKeyRequest => ({
+  }: (typeof readings)[number]): AllKeyRequest => ({
     citizenId,
     actionName: requestedActionName,
   });
 
-  if (holdMilliseconds !== null || readAction(actionName, null) === null)
+  const control = readAction(actionName, null);
+  if (holdMilliseconds !== null || control === null)
     return {
-      targetIds,
+      targetIds: readings.map(({ citizenId }) => citizenId),
       isOn: null,
-      isChangeExpected: false,
-      requests: targets.map(toRequest),
+      requests: readings.map(toRequest),
     };
 
+  const targets = control.isToggle
+    ? readings.filter(({ isInEffect }) => isInEffect !== null)
+    : readings;
+  const knownTargets = targets.filter(({ isInEffect }) => isInEffect !== null);
   const isOn =
-    targets.length > 0 &&
-    targets.every(({ reading }) => reading?.isInEffect === true);
+    knownTargets.length > 0
+      ? knownTargets.every(({ isInEffect }) => isInEffect === true)
+      : null;
+  const isSwitchedOff = control.isToggle && isOn === true;
 
-  if (targets.some(({ reading }) => reading?.isToggle)) {
-    const wantedPosition = targets.some(
-      ({ reading }) => reading?.position === ControlPosition.Off,
-    )
-      ? ControlPosition.On
-      : ControlPosition.Off;
-
-    return {
-      targetIds,
-      isOn,
-      isChangeExpected: true,
-      requests: targets
-        .filter(({ reading }) => {
-          const position = reading?.position;
-          return (
-            (position === ControlPosition.On ||
-              position === ControlPosition.Off) &&
-            position !== wantedPosition
-          );
-        })
-        .map(toRequest),
-    };
-  }
-
-  // The action sets one position: a target that has it needs no request
   return {
-    targetIds,
+    targetIds: targets.map(({ citizenId }) => citizenId),
     isOn,
-    isChangeExpected: true,
     requests: targets
-      .filter(({ reading }) => reading?.isInEffect !== true)
+      .filter(({ isInEffect }) => isSwitchedOff || isInEffect !== true)
       .map(toRequest),
   };
 };
