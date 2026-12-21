@@ -1,7 +1,7 @@
 import * as z from "zod";
 import {
+  ACTIVE_LOG_ANALYZER_ENTRY_TYPES,
   LOG_ANALYZER_ENTRY_HASH_PATTERN,
-  LogAnalyzerEntryType,
 } from "../logAnalyzer/logAnalyzerEntries.js";
 import {
   ACTION_CAPABILITY_IDS,
@@ -412,11 +412,7 @@ export type AnnounceContent = z.infer<typeof announceContentSchema>;
  * example to remove duplicates in its own view.
  */
 const logEntrySchema = z.object({
-  /**
-   * Also a retired type (see `RETIRED_LOG_ANALYZER_ENTRY_TYPES`): a runtime of
-   * an older release still sends it, and a refusal closes its connection.
-   */
-  type: z.enum(LogAnalyzerEntryType),
+  type: z.enum(ACTIVE_LOG_ANALYZER_ENTRY_TYPES),
   /**
    * The full text that the pattern matched, with the IP marker. It can span
    * two lines of the log file.
