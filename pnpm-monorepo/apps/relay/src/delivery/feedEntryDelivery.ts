@@ -22,7 +22,8 @@ import {
 } from "@sam-monorepo/domain";
 import { MILLISECONDS_PER_SECOND } from "../time.js";
 import {
-  createFeedEntryDeliveryMetrics,
+  createDeliveryMetrics,
+  DeliveredData,
   DeliveryStage,
   DroppedDataReason,
 } from "./deliveryMetrics.js";
@@ -188,7 +189,7 @@ export const createFeedEntryDelivery = ({
     return { deliver: () => undefined, close: async () => undefined };
   }
 
-  const metrics = createFeedEntryDeliveryMetrics();
+  const metrics = createDeliveryMetrics(DeliveredData.LogEntries);
   const maximumPayloadBytes = getMaximumPayloadBytes(maximumEventPayloadBytes);
   const slots = new Map<string, ViewerSlot>();
   const pendingCollections = new Set<Promise<void>>();

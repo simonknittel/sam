@@ -67,10 +67,17 @@ export enum DroppedLiveMessageReason {
 export const toMappingVersionAttribute = (mappingVersion: number | null) =>
   mappingVersion === null ? "none" : String(mappingVersion);
 
-/**
- * The value of the attribute `result` of `sam.relay.upload.duration` and
- * `sam.relay.upload.state_duration`
- */
+/** The data of an upload (the attribute `data` of `sam.relay.upload.duration`) */
+export enum UploadedData {
+  /** A batch of the feed `log_entries` */
+  LogEntries = "log_entries",
+  /** A block of frames of the history lane */
+  GrpcFrames = "grpc_frames",
+  /** A message of the live lane */
+  GrpcLiveFrames = "grpc_live_frames",
+}
+
+/** The value of the attribute `result` of `sam.relay.upload.duration` */
 export enum UploadResult {
   Accepted = "accepted",
   Refused = "refused",
@@ -170,7 +177,7 @@ export const createRelayMetrics = () => {
     uploadDuration: meter.createHistogram("sam.relay.upload.duration", {
       unit: "s",
       description:
-        "The time of appendFeedEntries for one batch, with the attributes capability_id and result",
+        "The time of the use case of one upload (appendFeedEntries, publishGrpcFrames or publishLiveGrpcFrames), with the attributes data and result",
       advice: {
         explicitBucketBoundaries: UPLOAD_DURATION_BUCKET_BOUNDARIES_SECONDS,
       },
@@ -186,17 +193,6 @@ export const createRelayMetrics = () => {
         unit: "{row}",
         description:
           "The rows of the history of the fields, with the attribute capability_id",
-      },
-    ),
-    stateUploadDuration: meter.createHistogram(
-      "sam.relay.upload.state_duration",
-      {
-        unit: "s",
-        description:
-          "The time of publishGrpcFrames for one upload of frames, with the attribute result",
-        advice: {
-          explicitBucketBoundaries: UPLOAD_DURATION_BUCKET_BOUNDARIES_SECONDS,
-        },
       },
     ),
     uploadedGrpcFrames: meter.createCounter("sam.relay.upload.grpc_frames", {

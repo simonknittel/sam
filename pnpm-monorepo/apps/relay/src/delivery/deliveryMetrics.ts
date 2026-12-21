@@ -1,4 +1,8 @@
-import { metrics } from "@opentelemetry/api";
+import {
+  metrics,
+  type Attributes,
+  type MetricOptions,
+} from "@opentelemetry/api";
 
 /** Why a delivery dropped data for a viewer (the attribute `reason`) */
 export enum DroppedDataReason {
@@ -38,73 +42,70 @@ const DELAY_BUCKET_BOUNDARIES_SECONDS = [
   0.05, 0.1, 0.25, 0.5, 1, 1.5, 2, 2.5, 3, 5, 7.5, 10,
 ];
 
-/** The names of the instruments of one delivery */
-interface DeliveryMetricNames {
-  /** For example `sam.relay.delivery` */
-  readonly prefix: string;
-  /** The data in the plural, for example `entries` */
-  readonly items: string;
-  /** The unit of one item, for example `entry` */
-  readonly item: string;
+/** The data of a delivery (the attribute `data`) */
+export enum DeliveredData {
+  LogEntries = "log_entries",
+  States = "states",
 }
 
-const FEED_ENTRY_METRIC_NAMES: DeliveryMetricNames = {
-  prefix: "sam.relay.delivery",
-  items: "entries",
-  item: "entry",
-};
-
-const STATE_METRIC_NAMES: DeliveryMetricNames = {
-  prefix: "sam.relay.state_delivery",
-  items: "states",
-  item: "state",
-};
-
-const createMetrics = ({ prefix, items, item }: DeliveryMetricNames) => {
+/**
+ * The instruments of one delivery. They add the attribute `data` to each
+ * value, thus both deliveries share one set of instruments. Call it after
+ * the start of the OpenTelemetry SDK: before the SDK registers its meter
+ * provider, the API gives instruments that record nothing.
+ */
+export const createDeliveryMetrics = (data: DeliveredData) => {
   const meter = metrics.getMeter("sam-relay");
+  const withData = (attributes: Attributes = {}) => ({ ...attributes, data });
+  const createCounter = (name: string, options: MetricOptions) => {
+    const counter = meter.createCounter(name, options);
+    return {
+      add: (value: number, attributes?: Attributes) =>
+        counter.add(value, withData(attributes)),
+    };
+  };
+  const createDelayHistogram = (name: string, options: MetricOptions) => {
+    const histogram = meter.createHistogram(name, {
+      ...options,
+      advice: { explicitBucketBoundaries: DELAY_BUCKET_BOUNDARIES_SECONDS },
+    });
+    return {
+      record: (value: number, attributes?: Attributes) =>
+        histogram.record(value, withData(attributes)),
+    };
+  };
 
   return {
-    delivered: meter.createCounter(`${prefix}.${items}`, {
-      unit: `{${item}}`,
-      description: `The ${items} in the events that the realtime server accepted. One ${item} for two viewers counts two times.`,
+    delivered: createCounter("sam.relay.delivery.items", {
+      unit: "{item}",
+      description:
+        "The entries or the states in the events that the realtime server accepted, with the attribute data, and for the states the attribute form. One item for two viewers counts two times.",
     }),
-    deliveredEvents: meter.createCounter(`${prefix}.events`, {
+    deliveredEvents: createCounter("sam.relay.delivery.events", {
       unit: "{event}",
-      description: "The events that the realtime server accepted",
+      description:
+        "The events that the realtime server accepted, with the attribute data",
     }),
-    delay: meter.createHistogram(`${prefix}.delay`, {
+    delay: createDelayHistogram("sam.relay.delivery.delay", {
       unit: "s",
-      description: `The time from the acceptance of the oldest ${item} of an event to the publication of the event`,
-      advice: { explicitBucketBoundaries: DELAY_BUCKET_BOUNDARIES_SECONDS },
+      description:
+        "The time from the acceptance of the oldest item of an event to the publication of the event, with the attribute data",
     }),
-    dropped: meter.createCounter(`${prefix}.dropped_${items}`, {
-      unit: `{${item}}`,
-      description: `The ${items} that the delivery dropped for a viewer, with the attribute reason`,
+    /** Only the states */
+    liveDelay: createDelayHistogram("sam.relay.delivery.live_delay", {
+      unit: "s",
+      description:
+        "The time from the observation of the newest frame of a live message at the desktop companion to the publication of its states, with the attribute data",
     }),
-    errors: meter.createCounter(`${prefix}.errors`, {
+    dropped: createCounter("sam.relay.delivery.dropped_items", {
+      unit: "{item}",
+      description:
+        "The items that the delivery dropped for a viewer, with the attributes data and reason",
+    }),
+    errors: createCounter("sam.relay.delivery.errors", {
       unit: "{error}",
-      description: "The failed steps of the delivery, with the attribute stage",
+      description:
+        "The failed steps of the delivery, with the attributes data and stage",
     }),
   };
 };
-
-/**
- * The instruments of the delivery of the feed entries. Call it after the
- * start of the OpenTelemetry SDK: before the SDK registers its meter
- * provider, the API gives instruments that record nothing.
- */
-export const createFeedEntryDeliveryMetrics = () =>
-  createMetrics(FEED_ENTRY_METRIC_NAMES);
-
-/** The instruments of the delivery of the states, like `createFeedEntryDeliveryMetrics()` */
-export const createStateDeliveryMetrics = () => ({
-  ...createMetrics(STATE_METRIC_NAMES),
-  liveDelay: metrics
-    .getMeter("sam-relay")
-    .createHistogram(`${STATE_METRIC_NAMES.prefix}.live_delay`, {
-      unit: "s",
-      description:
-        "The time from the observation of the newest frame of a live message at the desktop companion to the publication of its states",
-      advice: { explicitBucketBoundaries: DELAY_BUCKET_BOUNDARIES_SECONDS },
-    }),
-});

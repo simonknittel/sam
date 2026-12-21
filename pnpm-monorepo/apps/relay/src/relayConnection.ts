@@ -64,6 +64,7 @@ import {
   StateValueResult,
   toMappingVersionAttribute,
   UnexplainedCloseReason,
+  UploadedData,
   UploadResult,
   type RelayMetrics,
 } from "./metrics.js";
@@ -969,6 +970,7 @@ export class RelayConnection {
     const { context, liveLaneLog, stateDelivery, stateUploadMemory } =
       this.#hub;
     const runtime = this.#requireRuntime();
+    const recordDuration = this.#startUploadTimer(UploadedData.GrpcLiveFrames);
 
     let output: PublishLiveGrpcFramesOutput;
     try {
@@ -983,6 +985,7 @@ export class RelayConnection {
         stateUploadMemory,
       );
     } catch (error) {
+      recordDuration(UploadResult.Failed);
       const reason = getCloseReasonOfError(error);
       if (reason !== null) {
         this.close(reason);
@@ -996,11 +999,13 @@ export class RelayConnection {
     }
 
     if (output.result === AcknowledgementResult.Refused) {
+      recordDuration(UploadResult.Refused);
       this.#dropLiveMessage(DroppedLiveMessageReason.Refused);
       if (output.errorCode === AcknowledgementErrorCode.MessageNotValid)
         this.#recordError();
       return;
     }
+    recordDuration(UploadResult.Accepted);
     // The live lane can end while the use case runs
     if (this.#liveLane === null) {
       this.#dropLiveMessage(DroppedLiveMessageReason.TurnedOff);
@@ -1121,13 +1126,7 @@ export class RelayConnection {
     const { context, metrics, feedEntryDelivery } = this.#hub;
     const runtime = this.#requireRuntime();
     const batch = message.content;
-
-    const startedAt = performance.now();
-    const recordDuration = (result: UploadResult) =>
-      metrics.uploadDuration.record(
-        (performance.now() - startedAt) / MILLISECONDS_PER_SECOND,
-        { capability_id: batch.capability_id, result },
-      );
+    const recordDuration = this.#startUploadTimer(UploadedData.LogEntries);
 
     let output: AppendFeedEntriesOutput;
     try {
@@ -1182,13 +1181,7 @@ export class RelayConnection {
     const { context, metrics, stateDelivery, liveLanes, stateUploadMemory } =
       this.#hub;
     const runtime = this.#requireRuntime();
-
-    const startedAt = performance.now();
-    const recordDuration = (result: UploadResult) =>
-      metrics.stateUploadDuration.record(
-        (performance.now() - startedAt) / MILLISECONDS_PER_SECOND,
-        { result },
-      );
+    const recordDuration = this.#startUploadTimer(UploadedData.GrpcFrames);
 
     let output: PublishGrpcFramesOutput;
     try {
@@ -1300,6 +1293,16 @@ export class RelayConnection {
    * `access_denied` after a lost permission. A different error is temporary:
    * the runtime sends the message again.
    */
+  /** Call the result once, with the result of the use case of the upload */
+  #startUploadTimer(data: UploadedData) {
+    const startedAt = performance.now();
+    return (result: UploadResult) =>
+      this.#hub.metrics.uploadDuration.record(
+        (performance.now() - startedAt) / MILLISECONDS_PER_SECOND,
+        { data, result },
+      );
+  }
+
   #handleUseCaseError(error: unknown, message: AcknowledgedMessage) {
     const reason = getCloseReasonOfError(error);
     if (reason !== null) {

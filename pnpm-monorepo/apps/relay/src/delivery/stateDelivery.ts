@@ -20,7 +20,8 @@ import { createThrottledLogger, ERROR_LOG_RATE } from "../logger.js";
 import type { StateViewers, ViewerLookup } from "../stateViewers.js";
 import { MILLISECONDS_PER_SECOND } from "../time.js";
 import {
-  createStateDeliveryMetrics,
+  createDeliveryMetrics,
+  DeliveredData,
   DeliveredStateForm,
   DeliveryStage,
   DroppedDataReason,
@@ -212,7 +213,7 @@ export const createStateDelivery = ({
     };
   }
 
-  const metrics = createStateDeliveryMetrics();
+  const metrics = createDeliveryMetrics(DeliveredData.States);
   const log = createThrottledLogger(context.log, ERROR_LOG_RATE);
   const maximumPayloadBytes = getMaximumPayloadBytes(maximumEventPayloadBytes);
   const getChange = createSharedChanges();
