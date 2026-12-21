@@ -1,4 +1,7 @@
 import {
+  DashboardGroupCellKind,
+  DashboardGroupLayout,
+  DashboardGroupSource,
   dashboardWidgetSchema,
   type DashboardWidget,
 } from "./dashboardDocument.js";
@@ -24,6 +27,26 @@ const createDefaultSettings = (
       return { action_name: "v_lights", hold_milliseconds: null };
     case DashboardWidgetSettings.PageSwitcher:
       return { page_ids: [...pageIds] };
+    case DashboardWidgetSettings.Group:
+      return {
+        source: DashboardGroupSource.Everyone,
+        citizen_ids: [],
+        includes_viewer: false,
+        layout: DashboardGroupLayout.Rows,
+        cells: [
+          {
+            kind: DashboardGroupCellKind.Gauge,
+            field_id: GaugeFieldId.Health,
+            display: GaugeDisplay.Bar,
+          },
+          {
+            kind: DashboardGroupCellKind.Action,
+            action_name: "v_lights",
+            hold_milliseconds: null,
+          },
+        ],
+        has_all_keys: false,
+      };
     default:
       throw new Error(`Unknown widget settings: ${settings satisfies never}`);
   }

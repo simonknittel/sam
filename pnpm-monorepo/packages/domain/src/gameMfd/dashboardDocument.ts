@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { RECORD_ID_PATTERN } from "../recordId.js";
 import { isHoldTimeAllowed } from "../remoteControlProgram/actionRequests.js";
 import {
   CapabilityId,
@@ -132,35 +133,61 @@ const displayWidgetSchema = z.strictObject({
   type: z.enum(listDashboardWidgetTypes(DashboardWidgetSettings.None)),
 });
 
+/** The settings of the free gauge and of a gauge cell of a group widget */
+const GAUGE_SETTINGS = {
+  field_id: z.enum(GaugeFieldId, "The gauge field does not exist"),
+  display: z.enum(GaugeDisplay),
+};
+
+const checkGaugeDisplay = (
+  { field_id, display }: { field_id: GaugeFieldId; display: GaugeDisplay },
+  refinement: z.RefinementCtx,
+) => {
+  const displays = getGaugeDisplays(field_id);
+  if (!displays.includes(display))
+    refinement.addIssue({
+      code: "custom",
+      path: ["display"],
+      message: `The field ${field_id} has only these displays: ${displays.join(", ")}`,
+    });
+};
+
+/** The settings of the action key and of an action cell of a group widget */
+const ACTION_SETTINGS = {
+  action_name: z.enum(GAME_ACTION_NAMES, "The action does not exist"),
+  hold_milliseconds: actionRequestContentSchema.shape.hold_milliseconds,
+};
+
+const checkHoldTime = (
+  {
+    action_name,
+    hold_milliseconds,
+  }: { action_name: string; hold_milliseconds: number | null },
+  refinement: z.RefinementCtx,
+) => {
+  if (!isHoldTimeAllowed(action_name, hold_milliseconds))
+    refinement.addIssue({
+      code: "custom",
+      path: ["hold_milliseconds"],
+      message: "The action is not holdable",
+    });
+};
+
 const gaugeWidgetSchema = z
   .strictObject({
     ...WIDGET_BASE,
     type: z.literal(DashboardWidgetType.Gauge),
-    field_id: z.enum(GaugeFieldId, "The gauge field does not exist"),
-    display: z.enum(GaugeDisplay),
+    ...GAUGE_SETTINGS,
   })
-  .superRefine(({ field_id, display }, refinement) => {
-    const displays = getGaugeDisplays(field_id);
-    if (!displays.includes(display))
-      refinement.addIssue({
-        code: "custom",
-        path: ["display"],
-        message: `The field ${field_id} has only these displays: ${displays.join(", ")}`,
-      });
-  });
+  .superRefine(checkGaugeDisplay);
 
 const actionWidgetSchema = z
   .strictObject({
     ...WIDGET_BASE,
     type: z.literal(DashboardWidgetType.Action),
-    action_name: z.enum(GAME_ACTION_NAMES, "The action does not exist"),
-    hold_milliseconds: actionRequestContentSchema.shape.hold_milliseconds,
+    ...ACTION_SETTINGS,
   })
-  .refine(
-    ({ action_name, hold_milliseconds }) =>
-      isHoldTimeAllowed(action_name, hold_milliseconds),
-    { path: ["hold_milliseconds"], error: "The action is not holdable" },
-  );
+  .superRefine(checkHoldTime);
 
 const pageSwitcherWidgetSchema = z.strictObject({
   ...WIDGET_BASE,
@@ -168,6 +195,116 @@ const pageSwitcherWidgetSchema = z.strictObject({
   /** The tabs, in this order */
   page_ids: z.array(elementIdSchema).min(1).max(MAXIMUM_DASHBOARD_PAGES),
 });
+
+/**
+ * Which citizens a group widget lists. The values are immutable data. Each
+ * source lists only the citizens who share with the viewer (see
+ * `docs/architecture/game-mfd.md`).
+ */
+export enum DashboardGroupSource {
+  /** Each citizen who shares the live data with the viewer */
+  Everyone = "everyone",
+  /** Of these, the citizens whose game sends data now */
+  Online = "online",
+  /** Of these, the citizens on the shard of the viewer */
+  SameShard = "same_shard",
+  /** The citizens of `citizen_ids`, in this order */
+  Selection = "selection",
+}
+
+/** How a group widget arranges its citizens. The values are immutable data. */
+export enum DashboardGroupLayout {
+  /** One row per citizen */
+  Rows = "rows",
+  /** One card per citizen, in a grid */
+  Cards = "cards",
+  /** One column per citizen */
+  Columns = "columns",
+  /** One tile with one cell per citizen, in a grid */
+  Tiles = "tiles",
+}
+
+/** What a cell of a group widget shows. The values are immutable data. */
+export enum DashboardGroupCellKind {
+  /** One value, like the free gauge */
+  Gauge = "gauge",
+  /** One action, like the action key */
+  Action = "action",
+}
+
+/** With the viewer. All citizens of a group widget always fit into it. */
+export const MAXIMUM_DASHBOARD_GROUP_ENTRIES = 20;
+export const MAXIMUM_DASHBOARD_GROUP_CELLS = 6;
+
+const groupCellSchema = z.discriminatedUnion(
+  "kind",
+  [
+    z
+      .strictObject({
+        kind: z.literal(DashboardGroupCellKind.Gauge),
+        ...GAUGE_SETTINGS,
+      })
+      .superRefine(checkGaugeDisplay),
+    z
+      .strictObject({
+        kind: z.literal(DashboardGroupCellKind.Action),
+        ...ACTION_SETTINGS,
+      })
+      .superRefine(checkHoldTime),
+  ],
+  "The kind of the cell does not exist",
+);
+
+export type DashboardGroupCell = z.infer<typeof groupCellSchema>;
+
+const groupWidgetSchema = z
+  .strictObject({
+    ...WIDGET_BASE,
+    type: z.literal(DashboardWidgetType.Group),
+    source: z.enum(DashboardGroupSource),
+    /** The selection, in its order. Empty with a different source. */
+    citizen_ids: z
+      .array(z.string().regex(RECORD_ID_PATTERN, "The citizen id is not valid"))
+      .max(MAXIMUM_DASHBOARD_GROUP_ENTRIES),
+    /** The viewer is the first citizen of the list */
+    includes_viewer: z.boolean(),
+    layout: z.enum(DashboardGroupLayout),
+    /** The same cells for each citizen, in this order */
+    cells: z.array(groupCellSchema).min(1).max(MAXIMUM_DASHBOARD_GROUP_CELLS),
+    /** An ALL key for each action cell */
+    has_all_keys: z.boolean(),
+  })
+  .superRefine(
+    ({ source, citizen_ids, includes_viewer, layout, cells }, refinement) => {
+      const addIssue = (path: PropertyKey[], message: string) =>
+        refinement.addIssue({ code: "custom", path, message });
+
+      if (source === DashboardGroupSource.Selection && citizen_ids.length <= 0)
+        addIssue(
+          ["citizen_ids"],
+          "The source selection needs at least one citizen",
+        );
+      if (source !== DashboardGroupSource.Selection && citizen_ids.length > 0)
+        addIssue(["citizen_ids"], "Only the source selection has citizen ids");
+      if (
+        citizen_ids.length + (includes_viewer ? 1 : 0) >
+        MAXIMUM_DASHBOARD_GROUP_ENTRIES
+      )
+        addIssue(
+          ["citizen_ids"],
+          `A group widget lists at most ${MAXIMUM_DASHBOARD_GROUP_ENTRIES} citizens, the viewer included`,
+        );
+      citizen_ids.forEach((citizenId, index) => {
+        if (citizen_ids.indexOf(citizenId) < index)
+          addIssue(
+            ["citizen_ids", index],
+            "The citizen is already in the selection",
+          );
+      });
+      if (layout === DashboardGroupLayout.Tiles && cells.length !== 1)
+        addIssue(["cells"], "The layout tiles has exactly one cell");
+    },
+  );
 
 export const dashboardWidgetSchema = z.discriminatedUnion(
   "type",
@@ -177,6 +314,7 @@ export const dashboardWidgetSchema = z.discriminatedUnion(
     gaugeWidgetSchema,
     actionWidgetSchema,
     pageSwitcherWidgetSchema,
+    groupWidgetSchema,
   ],
   "The type of the widget does not exist",
 );
@@ -463,28 +601,88 @@ const REQUIRED_CAPABILITY_IDS: readonly StateCapabilityId[] = [
   CapabilityId.GameSession,
 ];
 
+/** A cell needs the states of the widget with the same settings */
+const getGroupCellCapabilityIds = (
+  cell: DashboardGroupCell,
+): readonly StateCapabilityId[] => {
+  const { kind } = cell;
+  switch (kind) {
+    case DashboardGroupCellKind.Gauge:
+      return [GAUGE_FIELDS[cell.field_id].capabilityId];
+    case DashboardGroupCellKind.Action:
+      return DASHBOARD_WIDGETS[DashboardWidgetType.Action].capabilityIds;
+    default:
+      throw new Error(`Unknown kind of a cell: ${kind satisfies never}`);
+  }
+};
+
 const getWidgetCapabilityIds = (
   widget: DashboardWidget,
-): readonly StateCapabilityId[] =>
-  widget.type === DashboardWidgetType.Gauge
-    ? [GAUGE_FIELDS[widget.field_id].capabilityId]
-    : DASHBOARD_WIDGETS[widget.type].capabilityIds;
+): readonly StateCapabilityId[] => {
+  if (hasDashboardWidgetSettings(widget, DashboardWidgetSettings.Gauge))
+    return [GAUGE_FIELDS[widget.field_id].capabilityId];
+  if (hasDashboardWidgetSettings(widget, DashboardWidgetSettings.Group))
+    return widget.cells.flatMap(getGroupCellCapabilityIds);
+  return DASHBOARD_WIDGETS[widget.type].capabilityIds;
+};
 
-/** The states that the dashboard needs, in the order of the catalog */
+const sortCapabilityIds = (capabilityIds: Iterable<StateCapabilityId>) => {
+  const set = new Set(capabilityIds);
+  return STATE_CAPABILITY_IDS.filter((capabilityId) => set.has(capabilityId));
+};
+
+const listKnownWidgets = (page: DashboardPage) =>
+  page.widgets.flatMap((widget) => {
+    const parsedWidget = parseDashboardWidget(widget);
+    return parsedWidget ? [parsedWidget] : [];
+  });
+
+/**
+ * The own states that the dashboard needs, in the order of the catalog. A
+ * group widget can list the viewer, thus its cells count too.
+ */
 export const listDashboardCapabilityIds = ({
   pages,
-}: DashboardDocument): StateCapabilityId[] => {
-  const capabilityIds = new Set([
+}: DashboardDocument): StateCapabilityId[] =>
+  sortCapabilityIds([
     ...REQUIRED_CAPABILITY_IDS,
-    ...pages.flatMap((page) =>
-      page.widgets.flatMap((widget) => {
-        const parsedWidget = parseDashboardWidget(widget);
-        return parsedWidget ? getWidgetCapabilityIds(parsedWidget) : [];
-      }),
-    ),
+    ...pages.flatMap(listKnownWidgets).flatMap(getWidgetCapabilityIds),
   ]);
 
-  return STATE_CAPABILITY_IDS.filter((capabilityId) =>
-    capabilityIds.has(capabilityId),
+export type DashboardGroupWidget =
+  DashboardWidgetWithSettings<DashboardWidgetSettings.Group>;
+
+/** The group widgets of a page that this release knows */
+export const listDashboardGroupWidgets = (
+  page: DashboardPage,
+): DashboardGroupWidget[] =>
+  listKnownWidgets(page).filter((widget) =>
+    hasDashboardWidgetSettings(widget, DashboardWidgetSettings.Group),
   );
-};
+
+/**
+ * The states of the other citizens that the group widgets show, in the order
+ * of the catalog. Empty without a group widget. `game_session` tells when the
+ * game of a citizen is in the main menu or in a loading screen: then the last
+ * values of the universe are no longer correct.
+ */
+export const listDashboardGroupCapabilityIds = (
+  widgets: readonly DashboardGroupWidget[],
+): StateCapabilityId[] =>
+  widgets.length <= 0
+    ? []
+    : sortCapabilityIds([
+        CapabilityId.GameSession,
+        ...widgets.flatMap(getWidgetCapabilityIds),
+      ]);
+
+/** The selected citizens of all group widgets of the document, each once */
+export const listDashboardGroupCitizenIds = ({
+  pages,
+}: DashboardDocument): string[] => [
+  ...new Set(
+    pages
+      .flatMap(listDashboardGroupWidgets)
+      .flatMap((widget) => widget.citizen_ids),
+  ),
+];

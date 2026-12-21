@@ -40,6 +40,8 @@ export enum DashboardWidgetType {
   /** One selected action of the game (see `GAME_ACTIONS`) */
   Action = "action",
   PageSwitcher = "page_switcher",
+  /** Selected values and actions for each citizen of a list */
+  Group = "group",
 }
 
 export enum DashboardWidgetGroup {
@@ -61,6 +63,7 @@ export enum DashboardWidgetSettings {
   Gauge = "gauge",
   Action = "action",
   PageSwitcher = "page_switcher",
+  Group = "group",
 }
 
 /** In cells of the grid of a page */
@@ -90,8 +93,8 @@ export interface DashboardWidgetDefinition {
    */
   readonly sizes: DashboardWidgetSizes;
   /**
-   * The states that the widget shows. A gauge shows the state of its field
-   * (see `listDashboardCapabilityIds()`).
+   * The states that the widget shows. A gauge and a group widget show the
+   * states of their settings (see `listDashboardCapabilityIds()`).
    */
   readonly capabilityIds: readonly StateCapabilityId[];
   readonly settings: DashboardWidgetSettings;
@@ -337,6 +340,15 @@ export const DASHBOARD_WIDGETS = {
     sizes: createSizes([1, 1], [4, 1], [24, 16]),
     capabilityIds: [],
     settings: DashboardWidgetSettings.PageSwitcher,
+  },
+  [DashboardWidgetType.Group]: {
+    name: "GROUP",
+    description:
+      "Selected values and actions for each citizen who shares with the viewer",
+    group: DashboardWidgetGroup.General,
+    sizes: createSizes([2, 2], [6, 4], [24, 16]),
+    capabilityIds: [],
+    settings: DashboardWidgetSettings.Group,
   },
 } as const satisfies Readonly<
   Record<DashboardWidgetType, DashboardWidgetDefinition>

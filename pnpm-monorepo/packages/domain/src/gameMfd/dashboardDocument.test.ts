@@ -5,9 +5,16 @@ import {
   DashboardAccentColor,
   dashboardDocumentInputSchema,
   dashboardDocumentSchema,
+  DashboardGroupCellKind,
+  DashboardGroupLayout,
+  DashboardGroupSource,
   isDashboardWidgetAllowed,
   listDashboardCapabilityIds,
+  listDashboardGroupCapabilityIds,
+  listDashboardGroupCitizenIds,
+  listDashboardGroupWidgets,
   listDashboardWidgetProblems,
+  MAXIMUM_DASHBOARD_GROUP_ENTRIES,
   MAXIMUM_DASHBOARD_PAGE_WIDGETS,
   MAXIMUM_DASHBOARD_PAGES,
   parseDashboardWidget,
@@ -61,6 +68,34 @@ const createAction = (action_name: string, hold_milliseconds: number | null) =>
 const createSwitcher = (...page_ids: readonly string[]) =>
   createWidget({ type: DashboardWidgetType.PageSwitcher, page_ids });
 
+const GAUGE_CELL = {
+  kind: DashboardGroupCellKind.Gauge,
+  field_id: GaugeFieldId.Health,
+  display: GaugeDisplay.Bar,
+};
+
+const ACTION_CELL = {
+  kind: DashboardGroupCellKind.Action,
+  action_name: "v_lights",
+  hold_milliseconds: null,
+};
+
+const createGroup = (fields: Readonly<Record<string, unknown>> = {}) =>
+  createWidget({
+    type: DashboardWidgetType.Group,
+    source: DashboardGroupSource.Everyone,
+    citizen_ids: [],
+    includes_viewer: false,
+    layout: DashboardGroupLayout.Rows,
+    cells: [GAUGE_CELL, ACTION_CELL],
+    has_all_keys: true,
+    ...fields,
+  });
+
+/** Valid record ids, like the ids of the citizens */
+const createCitizenIds = (count: number) =>
+  Array.from({ length: count }, (_, index) => `citizen${index}`);
+
 describe("widget catalog", () => {
   test("the sizes of each type are in order and fit on the largest page", () => {
     for (const [type, { sizes }] of Object.entries(DASHBOARD_WIDGETS))
@@ -92,6 +127,7 @@ describe("widget catalog", () => {
       createGauge(GaugeFieldId.Speed, GaugeDisplay.Number),
       createAction("v_lights_on", null),
       createSwitcher(crypto.randomUUID()),
+      createGroup(),
     ];
 
     expect(
@@ -123,6 +159,79 @@ describe("widgets", () => {
       createAction("v_eject", 2_000),
       createAction("v_scanning_trigger_scan", 10_001),
       createSwitcher(),
+    ])
+      expect(isDashboardWidgetAllowed(widget), JSON.stringify(widget)).toBe(
+        false,
+      );
+  });
+
+  test("a group widget lists the citizens of its source with the rules of the gauge and the action key", () => {
+    const selection = {
+      source: DashboardGroupSource.Selection,
+      citizen_ids: createCitizenIds(MAXIMUM_DASHBOARD_GROUP_ENTRIES - 1),
+    };
+
+    for (const widget of [
+      createGroup({ ...selection, includes_viewer: true }),
+      createGroup({ source: DashboardGroupSource.SameShard }),
+      createGroup({ layout: DashboardGroupLayout.Tiles, cells: [ACTION_CELL] }),
+      createGroup({
+        cells: [
+          { ...ACTION_CELL, action_name: "v_scanning_trigger_scan" },
+          { ...ACTION_CELL, hold_milliseconds: null },
+        ],
+      }),
+    ])
+      expect(isDashboardWidgetAllowed(widget), JSON.stringify(widget)).toBe(
+        true,
+      );
+
+    expect(
+      listDashboardWidgetProblems(
+        createGroup({
+          source: DashboardGroupSource.Selection,
+          citizen_ids: [
+            ...createCitizenIds(MAXIMUM_DASHBOARD_GROUP_ENTRIES - 1),
+            "citizen0",
+          ],
+          includes_viewer: true,
+          layout: DashboardGroupLayout.Tiles,
+          cells: [
+            {
+              ...GAUGE_CELL,
+              field_id: GaugeFieldId.Speed,
+              display: GaugeDisplay.Ring,
+            },
+            {
+              ...ACTION_CELL,
+              action_name: "v_eject",
+              hold_milliseconds: 2_000,
+            },
+          ],
+        }),
+      ).map(({ path, message }) => [path.join("."), message]),
+    ).toEqual([
+      ["cells.0.display", "The field speed has only these displays: number"],
+      ["cells.1.hold_milliseconds", "The action is not holdable"],
+      [
+        "citizen_ids",
+        `A group widget lists at most ${MAXIMUM_DASHBOARD_GROUP_ENTRIES} citizens, the viewer included`,
+      ],
+      ["citizen_ids.19", "The citizen is already in the selection"],
+      ["cells", "The layout tiles has exactly one cell"],
+    ]);
+
+    for (const widget of [
+      createGroup({ source: DashboardGroupSource.Selection }),
+      createGroup({ citizen_ids: ["citizen0"] }),
+      createGroup({ ...selection, citizen_ids: ["Not an id"] }),
+      createGroup({ cells: [] }),
+      createGroup({
+        cells: Array.from({ length: 7 }, () => GAUGE_CELL),
+      }),
+      createGroup({ cells: [{ ...GAUGE_CELL, kind: "text" }] }),
+      createGroup({ cells: [{ ...ACTION_CELL, display: GaugeDisplay.Bar }] }),
+      createGroup({ layout: "list" }),
     ])
       expect(isDashboardWidgetAllowed(widget), JSON.stringify(widget)).toBe(
         false,
@@ -332,5 +441,60 @@ test("the dashboard needs the states of its widgets and of the connection", () =
     CapabilityId.WalletBalance,
     CapabilityId.Location,
     CapabilityId.GameSession,
+  ]);
+});
+
+test("the group widgets of a page give the states and the selected citizens", () => {
+  const groupPage = createPage({
+    widgets: [
+      createGroup({
+        cells: [
+          {
+            ...GAUGE_CELL,
+            field_id: GaugeFieldId.ArmisticeZone,
+            display: GaugeDisplay.Lamp,
+          },
+        ],
+      }),
+      createGroup({
+        source: DashboardGroupSource.Selection,
+        citizen_ids: ["citizen1", "citizen0"],
+        cells: [ACTION_CELL],
+      }),
+      createGroup({
+        source: DashboardGroupSource.Selection,
+        citizen_ids: ["citizen0", "citizen2"],
+      }),
+      createGroup({ type: "hologram" }),
+    ],
+  });
+  const document = dashboardDocumentSchema.parse({
+    version: 1,
+    pages: [groupPage, createPage()],
+  });
+
+  expect(listDashboardCapabilityIds(document)).toEqual([
+    CapabilityId.PlayerStatus,
+    CapabilityId.Location,
+    CapabilityId.GameSession,
+  ]);
+  expect(
+    listDashboardGroupCapabilityIds(
+      listDashboardGroupWidgets(document.pages[0]!),
+    ),
+  ).toEqual([
+    CapabilityId.PlayerStatus,
+    CapabilityId.Location,
+    CapabilityId.GameSession,
+  ]);
+  expect(
+    listDashboardGroupCapabilityIds(
+      listDashboardGroupWidgets(document.pages[1]!),
+    ),
+  ).toEqual([]);
+  expect(listDashboardGroupCitizenIds(document)).toEqual([
+    "citizen1",
+    "citizen0",
+    "citizen2",
   ]);
 });
