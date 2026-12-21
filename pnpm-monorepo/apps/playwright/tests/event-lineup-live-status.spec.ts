@@ -1,9 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import {
   CapabilityId,
-  CONNECTOR_CATALOG,
-  ConnectorId,
-  findGrpcFrameMapping,
   GameDeploymentState,
   GameEventType,
   GameLocomotion,
@@ -11,7 +8,6 @@ import {
   GameQuantumTravelState,
   GameSessionState,
   GameVehicleType,
-  PLAYER_STATUS_CAPABILITY,
   PRESENCE_CAPABILITY_IDS,
   type GameSessionValue,
   type LifeEvent,
@@ -19,8 +15,7 @@ import {
   type PlayerVitals,
   type VehicleStatus,
 } from "@sam-monorepo/domain";
-import { randomUUID } from "node:crypto";
-import { createCurrentStates as createOtherCurrentStates } from "../fixtures/current-states";
+import { createCurrentStates } from "../fixtures/current-states";
 import {
   createAppEvent,
   createCitizen,
@@ -164,9 +159,6 @@ const DEATH: LifeEvent = {
   occurred_at: "2026-12-18T18:00:00.000Z",
 };
 
-/** The game version of the frames, with a mapping */
-const GAME_VERSION = "5.0.202.10025";
-
 const LOCATION: LocationValue = {
   locations: [
     { id: "NyxSolarSystem", name: "Nyx System" },
@@ -192,38 +184,20 @@ const createGameSession = (state: GameSessionState): GameSessionValue => ({
   },
 });
 
-/** The current state as the relay service writes it for a `grpc_frame_block` upload */
-const createCurrentStates = (
-  prisma: PrismaClient,
-  owner: TestCitizen,
+/** The `player_status` of the tests */
+const createPlayerStatus = (
   vitals: PlayerVitals | null = WOUNDED_VITALS,
   vehicle: VehicleStatus | null = FLYING_SHIP,
   lastLifeEvent: LifeEvent | null = null,
-) => {
-  const now = new Date();
-
-  return prisma.remoteControlProgramCurrentState.create({
-    data: {
-      ownerId: owner.entity.id,
-      connectorId: ConnectorId.Grpc,
-      runtimeId: randomUUID(),
-      connectorVersion: CONNECTOR_CATALOG[ConnectorId.Grpc].version,
-      mappingVersion: findGrpcFrameMapping(GAME_VERSION)!.version,
-      gameEnvironment: "LIVE",
-      observedAt: now,
-      receivedAt: now,
-      capabilityId: CapabilityId.PlayerStatus,
-      capabilityVersion: PLAYER_STATUS_CAPABILITY.version,
-      value: {
-        vitals,
-        vehicle,
-        weapons: null,
-        tracked_contract: null,
-        last_life_event: lastLifeEvent,
-      },
-    },
-  });
-};
+) => ({
+  [CapabilityId.PlayerStatus]: {
+    vitals,
+    vehicle,
+    weapons: null,
+    tracked_contract: null,
+    last_life_event: lastLifeEvent,
+  },
+});
 
 /**
  * The trigger of the popover of the live status in the row of the position.
@@ -279,7 +253,7 @@ const shareStates = (
     capabilityIds: PRESENCE_CAPABILITY_IDS,
   });
 
-test("the lineup of an event shows the live status of each citizen that the viewer can read", async ({
+test("the lineup of an event shows the live status of each citizen that the viewer can read, and the popover its values", async ({
   page,
   prisma,
   signIn,
@@ -324,29 +298,30 @@ test("the lineup of an event shows the live status of each citizen that the view
     ],
   });
 
-  // The gunner shares nothing, thus the value of the gunner stays hidden
-  await createCurrentStates(prisma, pilot);
-  await createOtherCurrentStates(prisma, pilot, {
+  await createCurrentStates(prisma, pilot, {
+    ...createPlayerStatus(),
     [CapabilityId.Location]: LOCATION,
+    [CapabilityId.GameSession]: createGameSession(GameSessionState.InGame),
   });
-  await createCurrentStates(prisma, gunner);
-  await createOtherCurrentStates(prisma, gunner, {
+  // The gunner shares nothing, thus the value of the gunner stays hidden
+  await createCurrentStates(prisma, gunner, {
+    ...createPlayerStatus(),
     [CapabilityId.Location]: LOCATION,
   });
   // The values of the universe are not correct in the main menu
-  await createCurrentStates(prisma, scout);
-  await createOtherCurrentStates(prisma, scout, {
+  await createCurrentStates(prisma, scout, {
+    ...createPlayerStatus(),
     [CapabilityId.Location]: LOCATION,
     [CapabilityId.GameSession]: createGameSession(GameSessionState.FrontEnd),
   });
   await createCurrentStates(
     prisma,
     engineer,
-    DEAD_ON_EVA_VITALS,
-    NO_VEHICLE,
-    DEATH,
+    createPlayerStatus(DEAD_ON_EVA_VITALS, NO_VEHICLE, DEATH),
   );
 
+  // The clock of the browser is 10 minutes ahead, and it continues to run. The values must not become stale.
+  await page.clock.install({ time: Date.now() + 10 * 60 * 1000 });
   await signIn(viewer.user);
   await page.goto(`/app/events/${event.id}/lineup`);
 
@@ -374,56 +349,11 @@ test("the lineup of an event shows the live status of each citizen that the view
   await expect(engineerStatus).toHaveAccessibleName("Tot");
   await expect(liveStatusIcons(engineerStatus)).toHaveCount(1);
   await expect(liveStatusIcons(engineerStatus)).toHaveClass(/text-red-500/);
-});
-
-test("the popover of the live status shows the vitals and the ship values", async ({
-  page,
-  prisma,
-  signIn,
-}) => {
-  const { viewer, event } = await createLiveStatusEvent(prisma);
-  const pilot = await createCitizen(prisma, { handle: "live-status-pilot" });
-  const engineer = await createCitizen(prisma, {
-    handle: "live-status-engineer",
-  });
-  for (const owner of [pilot, engineer])
-    await shareStates(prisma, owner, viewer);
-  await prisma.eventPosition.createMany({
-    data: [
-      {
-        eventId: event.id,
-        name: "Pilot",
-        citizenId: pilot.entity.id,
-        order: 0,
-      },
-      {
-        eventId: event.id,
-        name: "Engineer",
-        citizenId: engineer.entity.id,
-        order: 1,
-      },
-    ],
-  });
-  await createCurrentStates(prisma, pilot);
-  await createOtherCurrentStates(prisma, pilot, {
-    [CapabilityId.Location]: LOCATION,
-    [CapabilityId.GameSession]: createGameSession(GameSessionState.InGame),
-  });
-  await createCurrentStates(
-    prisma,
-    engineer,
-    DEAD_ON_EVA_VITALS,
-    NO_VEHICLE,
-    DEATH,
-  );
-
-  await signIn(viewer.user);
-  await page.goto(`/app/events/${event.id}/lineup`);
 
   const popover = page.getByRole("dialog", {
     name: "Live-Status von live-status-pilot",
   });
-  await hoverUntilVisible(liveStatusTrigger(page, "Pilot"), popover);
+  await hoverUntilVisible(pilotStatus, popover);
   // Each value with limits has its own limits for its color
   for (const [label, text, colorClassName] of [
     ["Gesundheit", "20 / 100 (kritisch)", "text-orange-500"],
@@ -453,16 +383,16 @@ test("the popover of the live status shows the vitals and the ship values", asyn
     ["Mode", "SCM"],
   ] as const)
     await expect(liveStatusValue(popover, label)).toHaveText(text);
-  // The footer has the game environment and the age of the newest state
+  // The footer has the game environment and the age of the newest state, without "Veraltet"
   await expect(popover.locator("footer")).toContainText(
-    /^(LIVE|PTU)vor \d+ Sekunde\(n\)$/,
+    /^PTUvor \d+ Sekunde\(n\)$/,
   );
 
   // Without a vehicle, the group "Schiff" of the popover tells why
   const engineerPopover = page.getByRole("dialog", {
     name: "Live-Status von live-status-engineer",
   });
-  await hoverUntilVisible(liveStatusTrigger(page, "Engineer"), engineerPopover);
+  await hoverUntilVisible(engineerStatus, engineerPopover);
   await expect(liveStatusValue(engineerPopover, "Zustand")).toHaveText(
     "Tot (sehr kritisch)",
   );
@@ -534,55 +464,12 @@ test("the owner shares the vitals and the ship status in the sharing popover, an
   });
 
   // A grant gives only the values that the owner observed after its start
-  await createCurrentStates(prisma, pilot);
+  await createCurrentStates(prisma, pilot, createPlayerStatus());
 
   const viewerPage = await openSignedInBrowser(viewer.user);
   await viewerPage.goto(`/app/events/${event.id}/lineup`);
   await expect(liveStatusTrigger(viewerPage, "Pilot")).toHaveAccessibleName(
     "Vitalwerte kritisch, im Schiff: RSI Apollo Medivac, Schiff auffällig",
-  );
-});
-
-test("a wrong clock of the browser does not make the values stale", async ({
-  page,
-  prisma,
-  signIn,
-}) => {
-  const organizer = await createCitizen(prisma, { handle: "clock-organizer" });
-  const pilot = await createCitizen(prisma, {
-    handle: "clock-pilot",
-    permissionStrings: [
-      ...LINEUP_PERMISSIONS,
-      REMOTE_CONTROL_PROGRAM_PERMISSION,
-    ],
-  });
-  const event = await createAppEvent(prisma, {
-    name: "Operation Uhrzeit",
-    createdById: organizer.entity.id,
-    lineupEnabled: true,
-    ...futureEvent(),
-  });
-  await prisma.eventPosition.create({
-    data: { eventId: event.id, name: "Pilot", citizenId: pilot.entity.id },
-  });
-  // The own values need no grant
-  await createCurrentStates(prisma, pilot);
-
-  // The clock of the browser is 10 minutes ahead, and it continues to run
-  await page.clock.install({ time: Date.now() + 10 * 60 * 1000 });
-  await signIn(pilot.user);
-  await page.goto(`/app/events/${event.id}/lineup`);
-
-  const pilotStatus = liveStatusTrigger(page, "Pilot");
-  await expect(pilotStatus).toHaveAccessibleName(
-    "Vitalwerte kritisch, im Schiff: RSI Apollo Medivac, Schiff auffällig",
-  );
-  const popover = page.getByRole("dialog", {
-    name: "Live-Status von clock-pilot",
-  });
-  await hoverUntilVisible(pilotStatus, popover);
-  await expect(popover.locator("footer")).toContainText(
-    /^LIVEvor \d+ Sekunde\(n\)$/,
   );
 });
 
