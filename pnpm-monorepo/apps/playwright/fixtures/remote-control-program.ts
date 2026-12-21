@@ -216,6 +216,26 @@ export const breakLogFolderAccess = async (
 };
 
 /**
+ * From the next page load on, the browser needs a click of the owner to give
+ * the read permission for the folder again, as after a restart of the
+ * browser. The request of the permission after the click gives it.
+ */
+export const requireLogFolderPermission = (page: Page) =>
+  page.addInitScript(() => {
+    // The DOM types of TypeScript do not have the methods
+    const prototype = FileSystemHandle.prototype as unknown as {
+      queryPermission: () => Promise<PermissionState>;
+      requestPermission: () => Promise<PermissionState>;
+    };
+    const { queryPermission } = prototype;
+    prototype.queryPermission = () => Promise.resolve("prompt");
+    prototype.requestPermission = () => {
+      prototype.queryPermission = queryPermission;
+      return Promise.resolve("granted");
+    };
+  });
+
+/**
  * Opens a tab that holds the Web Lock of the browser runtime of the citizen
  * (see `getBrowserRuntimeChannelName()` of the app), but answers no message
  */

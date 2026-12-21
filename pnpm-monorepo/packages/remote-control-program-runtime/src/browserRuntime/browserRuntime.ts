@@ -183,12 +183,6 @@ export class BrowserRuntime {
   /** A new layer at each start, thus each start waits for a new `welcome` */
   #layer: LocalAccessLayer;
   #isDisposed = false;
-  /**
-   * The tab wants the runtime to run, but cannot start it yet, for example
-   * because the browser needs a click for the folder (see
-   * `setWaitingForStart()`)
-   */
-  #isWaitingForStart = false;
 
   #folder: FileSystemDirectoryHandle | null = null;
   #reader: LogFolderReader | null = null;
@@ -283,8 +277,7 @@ export class BrowserRuntime {
 
     this.#runGeneration += 1;
     this.#layer = this.#createLayer();
-    this.#isWaitingForStart = false;
-    this.#setState({ isRunning: true, error: null });
+    this.#setState({ isRunning: true, isWaitingForStart: false, error: null });
 
     this.#layer.startReading();
     this.#channel.updateAnnouncement(this.#createAnnouncement());
@@ -305,7 +298,7 @@ export class BrowserRuntime {
   stop() {
     if (this.#isDisposed) return;
 
-    this.#isWaitingForStart = false;
+    this.#endWaitingForStart();
     if (this.#state.isRunning) this.#stopReading();
     this.#writeRunRecord();
   }
@@ -316,9 +309,9 @@ export class BrowserRuntime {
    * of the active tab also wants to run then.
    */
   setWaitingForStart(isWaiting: boolean) {
-    if (this.#isWaitingForStart === isWaiting) return;
+    if (this.#state.isWaitingForStart === isWaiting) return;
 
-    this.#isWaitingForStart = isWaiting;
+    this.#setState({ isWaitingForStart: isWaiting });
     this.#writeRunRecord();
   }
 
@@ -330,7 +323,7 @@ export class BrowserRuntime {
   handOver() {
     if (this.#isDisposed) return;
 
-    const shouldRun = this.#state.isRunning || this.#isWaitingForStart;
+    const shouldRun = this.#state.isRunning || this.#state.isWaitingForStart;
     if (this.#state.isRunning) this.#stopReading();
     this.#writeRunRecord(shouldRun);
     this.#dispose();
@@ -343,7 +336,7 @@ export class BrowserRuntime {
   endSession() {
     if (this.#isDisposed) return;
 
-    this.#isWaitingForStart = false;
+    this.#endWaitingForStart();
     if (this.#state.isRunning) this.#stopReading();
     removeRunRecord(this.#options.storage, this.#options.citizenId);
     this.#dispose();
@@ -489,8 +482,13 @@ export class BrowserRuntime {
       throw new BrowserRuntimeError(BrowserRuntimeErrorCode.RelayNotAvailable);
   }
 
+  #endWaitingForStart() {
+    if (this.#state.isWaitingForStart)
+      this.#setState({ isWaitingForStart: false });
+  }
+
   #writeRunRecord(
-    isRunning = this.#state.isRunning || this.#isWaitingForStart,
+    isRunning = this.#state.isRunning || this.#state.isWaitingForStart,
   ) {
     writeRunRecord(this.#options.storage, this.#options.citizenId, {
       isRunning,

@@ -62,6 +62,12 @@ export interface BrowserRuntimeState {
   /** The runtime reads the log folder */
   readonly isRunning: boolean;
   /**
+   * The tab wants the runtime to run, but cannot start it yet, for example
+   * because the browser needs a click for the folder (see
+   * `BrowserRuntime.setWaitingForStart()`)
+   */
+  readonly isWaitingForStart: boolean;
+  /**
    * The connection to the relay. The status `Ended` with a `closeReason`
    * tells why this browser uploads nothing, for example
    * `ChannelEndReason.NoRelay`: the runtime works only on this machine.
@@ -84,6 +90,7 @@ export interface BrowserRuntimeState {
 
 export const INITIAL_BROWSER_RUNTIME_STATE: BrowserRuntimeState = {
   isRunning: false,
+  isWaitingForStart: false,
   channel: INITIAL_CHANNEL_STATE,
   newestLogLineAt: null,
   oldestSessionStart: null,
