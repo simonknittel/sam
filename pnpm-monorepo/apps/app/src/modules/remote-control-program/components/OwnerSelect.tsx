@@ -1,33 +1,32 @@
 "use client";
 
 import { Select } from "@/modules/common/components/form/Select";
-import { getCitizenDisplayName } from "@sam-monorepo/domain";
 import { useId } from "react";
 import {
-  findListedOwner,
-  type InspectorOwner,
-  type InspectorOwners,
-} from "../utils/inspectorOwners";
+  getListedCitizenName,
+  type ListedOwner,
+  type ListedOwners,
+} from "../utils/listedOwners";
 
-interface Props {
-  readonly owners: InspectorOwners;
+interface Props<Owner extends ListedOwner> {
+  readonly owners: ListedOwners<Owner>;
   readonly value: string;
   readonly onChange: (citizenId: string) => void;
+  /** The text of the option of an owner from its name, for example with its access */
+  readonly getLabel: (owner: Owner, name: string) => string;
 }
 
-const getDisplayName = (citizen: InspectorOwner["citizen"]) =>
-  getCitizenDisplayName({ ...citizen, deletedAt: null });
-
-const getOwnerLabel = (owner: InspectorOwner) => {
-  const name = getDisplayName(owner.citizen);
-  if (owner.liveCapabilityIds.length <= 0) return `${name} (nur Aktionen)`;
-  return name;
-};
-
-/** The viewer first, then the citizens who share their data or actions */
-export const CitizenSelect = ({ owners, value, onChange }: Props) => {
+/** The viewer first, then the other owners of the list */
+export const OwnerSelect = <Owner extends ListedOwner>({
+  owners,
+  value,
+  onChange,
+  getLabel,
+}: Props<Owner>) => {
   const id = useId();
-  const isListed = findListedOwner(owners, value) !== undefined;
+  const isListed =
+    value === owners.viewer.id ||
+    owners.owners.some(({ citizen }) => citizen.id === value);
 
   return (
     <div className="flex min-w-52 flex-col gap-1">
@@ -48,12 +47,12 @@ export const CitizenSelect = ({ owners, value, onChange }: Props) => {
         )}
 
         <option value={owners.viewer.id}>
-          {getDisplayName(owners.viewer)} (du)
+          {getListedCitizenName(owners.viewer)} (du)
         </option>
 
         {owners.owners.map((owner) => (
           <option key={owner.citizen.id} value={owner.citizen.id}>
-            {getOwnerLabel(owner)}
+            {getLabel(owner, getListedCitizenName(owner.citizen))}
           </option>
         ))}
 

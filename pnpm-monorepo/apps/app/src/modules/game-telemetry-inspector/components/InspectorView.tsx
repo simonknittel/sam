@@ -8,16 +8,16 @@ import {
 import Note from "@/modules/common/components/Note";
 import { Tile } from "@/modules/common/components/Tile";
 import { ActionRequestList } from "@/modules/remote-control-program/components/action-log/ActionRequestList";
+import { OwnerSelect } from "@/modules/remote-control-program/components/OwnerSelect";
 import { CAPABILITY_LABELS } from "@/modules/remote-control-program/components/sharing-popover/catalogTexts";
-import {
-  getCitizenDisplayName,
-  STATE_CAPABILITY_IDS,
-} from "@sam-monorepo/domain";
+import { getListedCitizenName } from "@/modules/remote-control-program/utils/listedOwners";
+import { STATE_CAPABILITY_IDS } from "@sam-monorepo/domain";
 import { useQueryStates } from "nuqs";
 import { useEffect } from "react";
 import { FaListUl } from "react-icons/fa";
 import {
-  findListedOwner,
+  findInspectorOwner,
+  getOwnerLabel,
   type InspectorOwners,
 } from "../utils/inspectorOwners";
 import { inspectorSearchParams } from "../utils/inspectorSearchParams";
@@ -26,7 +26,6 @@ import {
   INSPECTOR_SECTION_IDS,
 } from "../utils/inspectorSections";
 import { ActionsSection } from "./ActionsSection";
-import { CitizenSelect } from "./CitizenSelect";
 import { RawFrameSection } from "./RawFrameSection";
 import { StateDataSection } from "./StateDataSection";
 
@@ -42,7 +41,7 @@ export const InspectorView = ({ owners }: Props) => {
   const [searchParams, setSearchParams] = useQueryStates(inspectorSearchParams);
   const ownerCitizenId = searchParams.citizen ?? owners.viewer.id;
   const isOwn = ownerCitizenId === owners.viewer.id;
-  const owner = findListedOwner(owners, ownerCitizenId);
+  const owner = findInspectorOwner(owners, ownerCitizenId);
 
   /** A copy of the URL also shows the own data to a different viewer */
   useEffect(() => {
@@ -59,10 +58,7 @@ export const InspectorView = ({ owners }: Props) => {
         />
       );
 
-    const ownerName = getCitizenDisplayName({
-      ...owner.citizen,
-      deletedAt: null,
-    });
+    const ownerName = getListedCitizenName(owner.citizen);
 
     return (
       <>
@@ -99,10 +95,11 @@ export const InspectorView = ({ owners }: Props) => {
   const content = (
     <div className="flex flex-col gap-0.5">
       <div className="flex flex-wrap items-end gap-4 rounded-primary bg-secondary p-2">
-        <CitizenSelect
+        <OwnerSelect
           owners={owners}
           value={ownerCitizenId}
           onChange={(citizenId) => void setSearchParams({ citizen: citizenId })}
+          getLabel={getOwnerLabel}
         />
       </div>
 

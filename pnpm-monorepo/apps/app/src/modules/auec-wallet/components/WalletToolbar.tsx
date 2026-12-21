@@ -3,12 +3,13 @@
 import { Button2, Button2Variant } from "@/modules/common/components/Button2";
 import { RadioGroup } from "@/modules/common/components/form/RadioGroup";
 import YesNoCheckbox from "@/modules/common/components/form/YesNoCheckbox";
+import { OwnerSelect } from "@/modules/remote-control-program/components/OwnerSelect";
 import type { RouterOutputs } from "@/trpc/react";
 import type { TimeRangePreset } from "@sam-monorepo/domain";
 import { FaRotate } from "react-icons/fa6";
+import { getOwnerLabel } from "../utils/walletOwners";
 import type { WalletRange } from "../utils/walletRange";
 import { toGameEnvironmentParameter } from "../utils/walletSearchParams";
-import { CitizenSelect } from "./CitizenSelect";
 import { RangeSettings } from "./RangeSettings";
 
 interface Props {
@@ -46,10 +47,11 @@ export const WalletToolbar = ({
 }: Props) => {
   return (
     <div className="flex flex-wrap items-end gap-4 rounded-primary bg-secondary p-2">
-      <CitizenSelect
+      <OwnerSelect
         owners={owners}
         value={ownerCitizenId}
         onChange={onOwnerChange}
+        getLabel={getOwnerLabel}
       />
 
       {gameEnvironments.length > 0 && (

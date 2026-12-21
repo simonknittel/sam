@@ -1,5 +1,6 @@
+import { findListedOwner } from "@/modules/remote-control-program/utils/listedOwners";
 import type { RouterOutputs } from "@/trpc/react";
-import { getCitizenDisplayName } from "@sam-monorepo/domain";
+import { LIVE_WINDOW_HOURS } from "@sam-monorepo/domain";
 
 export type WalletOwners = RouterOutputs["auecWallet"]["listOwners"];
 
@@ -27,25 +28,30 @@ export const getOwnerAccess = ({
   return OwnerAccess.Full;
 };
 
-export const getOwnerDisplayName = (citizen: WalletOwner["citizen"]) =>
-  getCitizenDisplayName({ ...citizen, deletedAt: null });
+/** The text of an owner in the selection, with the part of the wallet */
+export const getOwnerLabel = (owner: WalletOwner, name: string) => {
+  const access = getOwnerAccess(owner);
 
-/**
- * The listed owner of the citizen id: the viewer or an owner who shares the
- * balance with the viewer. Undefined for a different citizen, for example
- * from a link to a citizen who does not share any more.
- */
-export const findListedOwner = (
-  owners: WalletOwners,
-  citizenId: string,
-): WalletOwner | undefined => {
-  if (citizenId === owners.viewer.id)
-    return {
-      citizen: owners.viewer,
-      hasLiveAccess: true,
-      hasHistoryAccess: true,
-      hasLogEntriesAccess: true,
-    };
+  switch (access) {
+    case OwnerAccess.Full:
+      return name;
 
-  return owners.owners.find(({ citizen }) => citizen.id === citizenId);
+    case OwnerAccess.LiveOnly:
+      return `${name} (nur die letzten ${LIVE_WINDOW_HOURS} Stunden)`;
+
+    case OwnerAccess.HistoryOnly:
+      return `${name} (ohne die letzten ${LIVE_WINDOW_HOURS} Stunden)`;
+
+    default:
+      throw new Error(`Unknown owner access: ${access satisfies never}`);
+  }
 };
+
+/** The viewer has the full own wallet (see `findListedOwner()`) */
+export const findWalletOwner = (owners: WalletOwners, citizenId: string) =>
+  findListedOwner(owners, citizenId, {
+    citizen: owners.viewer,
+    hasLiveAccess: true,
+    hasHistoryAccess: true,
+    hasLogEntriesAccess: true,
+  });
