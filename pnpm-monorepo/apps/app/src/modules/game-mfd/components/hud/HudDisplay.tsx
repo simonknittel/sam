@@ -38,16 +38,30 @@ export const HudDisplay = ({ title, emptyText, ageText, children }: Props) => (
     )}
 
     {emptyText ? (
-      <p
-        className={clsx(
-          styles.empty,
-          "grid min-h-0 flex-1 place-items-center text-center text-lg font-medium tracking-widest text-(--hud-dim)",
-        )}
-      >
-        {emptyText}
-      </p>
+      <HudEmptyText>{emptyText}</HudEmptyText>
     ) : (
       <div className="flex min-h-0 flex-1 flex-col">{children}</div>
     )}
   </section>
+);
+
+interface HudEmptyTextProps {
+  readonly className?: string;
+  readonly children: ReactNode;
+}
+
+/** For example "NO VEHICLE", in the place of the values */
+export const HudEmptyText = ({
+  className = "text-lg",
+  children,
+}: HudEmptyTextProps) => (
+  <p
+    className={clsx(
+      styles.empty,
+      "grid min-h-0 flex-1 place-items-center text-center font-medium tracking-widest text-(--hud-dim)",
+      className,
+    )}
+  >
+    {children}
+  </p>
 );

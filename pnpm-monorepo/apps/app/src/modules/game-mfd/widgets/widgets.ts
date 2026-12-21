@@ -21,6 +21,8 @@ import { FuelWidget } from "./FuelWidget";
 import { GameWidget } from "./GameWidget";
 import { GAUGE_DESIGN_SIZE, GaugeWidget } from "./GaugeWidget";
 import { GMeterWidget } from "./GMeterWidget";
+import { getGroupDesignSize } from "./group/groupLayout";
+import { GroupWidget } from "./group/GroupWidget";
 import { LocationWidget } from "./LocationWidget";
 import {
   getPageSwitcherDesignSize,
@@ -139,5 +141,8 @@ export const WIDGETS: {
   [DashboardWidgetType.PageSwitcher]: defineWidget(
     PageSwitcherWidget,
     getPageSwitcherDesignSize,
+  ),
+  [DashboardWidgetType.Group]: defineWidget(GroupWidget, ({ layout }) =>
+    getGroupDesignSize(layout),
   ),
 };

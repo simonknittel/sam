@@ -25,7 +25,7 @@ const createCitizen = (
 ): AllKeyCitizen => ({
   citizenId,
   status: GameConnectionStatus.Live,
-  canRequestAction: true,
+  canRequestAction: () => true,
   playerStatus,
   ...fields,
 });
@@ -46,7 +46,9 @@ test("the targets are the citizens for whom a single key works", () => {
       createCitizen("menu", LIGHTS_OFF, {
         status: GameConnectionStatus.NotInUniverse,
       }),
-      createCitizen("without_grant", LIGHTS_OFF, { canRequestAction: false }),
+      createCitizen("without_grant", LIGHTS_OFF, {
+        canRequestAction: () => false,
+      }),
       createCitizen("on_foot", createPlayerStatus(null)),
     ]).targetIds,
   ).toEqual(["live"]);
@@ -64,6 +66,16 @@ describe("a switch gets one position for all targets", () => {
       "off v_lights_on",
     ]);
     expect(planAllKeyPress("v_lights", null, citizens).isOn).toBe(false);
+  });
+
+  test("a grant for the toggle only gets the toggle", () => {
+    expect(
+      listRequests("v_lights", null, [
+        createCitizen("off", LIGHTS_OFF, {
+          canRequestAction: (actionName) => actionName === "v_lights",
+        }),
+      ]),
+    ).toEqual(["off v_lights"]);
   });
 
   test("off when all targets have it on", () => {

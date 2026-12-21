@@ -85,7 +85,8 @@
 
 /* Each element with its own scale declares the sizes again, else it inherits the sizes of the page */
 .panel,
-.scaled {
+.scaled,
+.slotContent {
   --hud-cell: calc(var(--hud-page-cell) * var(--hud-scale));
 
   /*
@@ -115,6 +116,31 @@
       (var(--hud-design-width) - 2 * var(--hud-margin)),
     (var(--hud-height) - 2 * var(--hud-margin)) /
       (var(--hud-design-height) - 2 * var(--hud-margin))
+  );
+
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+/*
+ * A slot of a group widget, for example one row. Its content scales to the
+ * slot like a widget to its tile: the smaller side gives the scale. A
+ * container cannot query its own size, thus the content is a second element.
+ */
+.slot {
+  container-type: size;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* `GroupSlot` sets `--hud-slot-width` and `--hud-slot-height`, in cells */
+.slotContent {
+  --hud-cell: min(
+    100cqw / var(--hud-slot-width),
+    100cqh / var(--hud-slot-height)
   );
 
   display: flex;

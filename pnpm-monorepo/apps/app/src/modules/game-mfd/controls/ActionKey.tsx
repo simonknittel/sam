@@ -5,14 +5,18 @@ import {
   type GameActionName,
 } from "@sam-monorepo/domain";
 import type { ReactNode } from "react";
+import { FaLock } from "react-icons/fa6";
 import { HudHoldKey } from "../components/hud/HudHoldKey";
 import { HudKey } from "../components/hud/HudKey";
 import { useDashboardRuntime } from "../runtime/DashboardRuntimeContext";
 import { usePlayerStatusState } from "../runtime/usePlayerStatusState";
 import { GAME_ACTION_PRESENTATIONS } from "../utils/gameActionPresentations";
 import { readAction } from "./gameControls";
+import { getRequestedActionName } from "./keyAction";
 import { usePendingPress } from "./usePendingPress";
 import { isActionInactive } from "./vehicleActions";
+
+const ignore = () => undefined;
 
 interface Props {
   readonly actionName: GameActionName;
@@ -28,7 +32,8 @@ interface Props {
 /**
  * A key for one action. The key of a destructive action always needs a long
  * press and always shows its real name, thus a shared dashboard cannot
- * deceive its viewers.
+ * deceive its viewers. Without a grant for the action, the key of another
+ * citizen shows a lock.
  */
 export const ActionKey = ({
   actionName,
@@ -37,17 +42,30 @@ export const ActionKey = ({
   iconClassName,
   children,
 }: Props) => {
-  const { pendingActionNames } = useDashboardRuntime();
+  const { pendingActionNames, canRequestAction } = useDashboardRuntime();
   const state = usePlayerStatusState();
   const reading = readAction(actionName, state);
   const { isChangePending, press } = usePendingPress(reading?.position ?? null);
 
   const presentation = GAME_ACTION_PRESENTATIONS[actionName];
-  // The hold time belongs to the action that the user selected
-  const requestedActionName =
-    holdMilliseconds === null && reading
-      ? reading.requestedActionName
-      : actionName;
+  const requestedActionName = getRequestedActionName({
+    actionName,
+    holdMilliseconds,
+    reading,
+    canRequestAction,
+  });
+  if (requestedActionName === null)
+    return (
+      <HudKey
+        label={presentation.label}
+        title={`${presentation.label} (${actionName}, no grant)`}
+        isInactive
+        onPress={ignore}
+      >
+        <FaLock className="size-7 max-h-[44cqh]" aria-hidden />
+      </HudKey>
+    );
+
   const isPending =
     pendingActionNames.has(requestedActionName) || isChangePending;
   const isInactive = isActionInactive(actionName, state);

@@ -8,7 +8,7 @@ import type { ControlPosition } from "./gameControls";
  * action, and later when the game needs time for the change. Without it after
  * this time, the game possibly changed nothing.
  */
-const STATE_CHANGE_TIMEOUT_MILLISECONDS = 5_000;
+export const STATE_CHANGE_TIMEOUT_MILLISECONDS = 5_000;
 
 interface AppliedPress {
   readonly previousPosition: ControlPosition;
