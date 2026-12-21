@@ -1,18 +1,11 @@
 /*
- * The descriptions of the fields of the Game Telemetry, from the comments of
- * the official `.proto` files in
- * `pnpm-monorepo/packages/domain/game-telemetry-proto/`. Generated: the
- * README of this folder tells how to write this file again.
- *
- * Copyright Cloud Imperium Games
- * SPDX-License-Identifier: LicenseRef-StarCitizen-Developer-Terms
- *
- * The file `LICENSE` of the same folder applies to the texts. The texts are
- * unchanged. Only their arrangement by the names of the fields is from SAM.
+ * The descriptions of the fields of the Game Telemetry: the comments of the
+ * official `.proto` files in
+ * `pnpm-monorepo/packages/domain/game-telemetry-proto/`. Generated, see
+ * `README.md` of this folder.
  */
 
 /** By the official name, for example `actor.vitals.heart_rate` */
-// prettier-ignore
 export const GAME_TELEMETRY_DESCRIPTIONS: Readonly<Record<string, string>> = {
   "header": "Sequence number and game time of this frame",
   "header.sequence": "Increases by 1 for each built frame and never resets while the game runs. A repeated value means the same frame was sent again.",

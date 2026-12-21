@@ -1,14 +1,16 @@
 import type { StateCapabilityId } from "./catalog.js";
-import { GAME_TELEMETRY_DESCRIPTIONS } from "./gameTelemetryDescriptions.js";
-import { GRPC_FRAME_MAPPING_REGISTRY } from "./grpcFrameMappings.js";
+import { GAME_TELEMETRY_DESCRIPTIONS } from "./gameTelemetryProto/descriptions.js";
+import { GRPC_FRAME_FIELD_SOURCES_V4 } from "./grpcFrameMappingV4FieldSources.js";
 import { getStateFieldDefinitionPath } from "./stateFields.js";
 
-const LIST_INDEX_PATTERN = /\[\d{1,3}\]/g;
+/**
+ * The field sources of the newest mapping. The descriptions also run in the
+ * browser, thus they do not import the registry with the decoders. A test
+ * compares them with the registry.
+ */
+export const NEWEST_FIELD_SOURCES = GRPC_FRAME_FIELD_SOURCES_V4;
 
-/** The newest mapping. An entry "none" does not remove the descriptions. */
-const NEWEST_MAPPING =
-  GRPC_FRAME_MAPPING_REGISTRY.findLast(({ mapping }) => mapping !== null)
-    ?.mapping ?? null;
+const LIST_INDEX_PATTERN = /\[\d{1,3}\]/g;
 
 /**
  * The official description of a field of a raw frame (see `RawFrameField`),
@@ -33,8 +35,7 @@ export const getStateFieldDescription = (
   const definitionPath = getStateFieldDefinitionPath(capabilityId, path);
   if (definitionPath === undefined) return null;
 
-  const sources =
-    NEWEST_MAPPING?.fieldSources[capabilityId][definitionPath] ?? [];
+  const sources = NEWEST_FIELD_SOURCES[capabilityId][definitionPath] ?? [];
   const descriptions = sources
     .map(getRawFieldDescription)
     .filter((description) => description !== null);

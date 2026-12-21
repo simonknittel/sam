@@ -1,7 +1,7 @@
 import { BinaryWriter, WireType } from "@bufbuild/protobuf/wire";
 import { describe, expect, test } from "vitest";
 import { CapabilityId } from "./catalog.js";
-import { GameEventType } from "./gameTelemetryDefinitions.js";
+import { GameEventType } from "./gameTelemetryEnums.js";
 import { GRPC_FRAME_MAPPING_V4 } from "./grpcFrameMappingV4.js";
 import { mapGrpcFrame, TrackedContractInFrame } from "./grpcFrameMappings.js";
 
@@ -560,5 +560,16 @@ test("a frame that does not decode gives an error without values", () => {
   ).toEqual({
     success: false,
     reason: "The field 3.2.13.6 has the wire type 5, not 1",
+  });
+});
+
+test("a frame with more than 256 entries of a repeated field does not decode", () => {
+  // The two parts of the weapons (4) merge, thus their weapons (4.4) add up
+  const weapons = (count: number) =>
+    message(4, ...Array.from({ length: count }, () => message(4)));
+
+  expect(map(weapons(200), weapons(57))).toEqual({
+    success: false,
+    reason: "The repeated field 4.4 has more than 256 entries",
   });
 });

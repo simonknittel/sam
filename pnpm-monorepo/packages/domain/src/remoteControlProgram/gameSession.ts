@@ -1,5 +1,5 @@
 import { CapabilityId, type StateCapabilityId } from "./catalog.js";
-import { GameSessionState } from "./gameTelemetryDefinitions.js";
+import { GameSessionState } from "./gameTelemetryEnums.js";
 
 /**
  * The states that tell whether and where a citizen plays. The friend list,

@@ -12,6 +12,7 @@
   "scripts": {
     "postinstall": "tsc -p tsconfig.build.json",
     "build": "tsc -p tsconfig.build.json",
+    "generate": "buf generate",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
@@ -22,6 +23,9 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@bufbuild/buf": "1.76.0",
+    "@bufbuild/protoc-gen-es": "2.17.0",
+    "@bufbuild/protoplugin": "2.17.0",
     "@types/node": "26.6.12",
     "@types/slug": "5.0.9",
     "typescript": "7.0.2",

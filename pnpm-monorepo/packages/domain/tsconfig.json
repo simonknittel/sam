@@ -8,5 +8,5 @@
        are Baseline "widely available" (ES2025 is not yet). */
     "lib": ["es2024"]
   },
-  "include": ["src/**/*.ts"]
+  "include": ["src/**/*.ts", "scripts/**/*.ts"]
 }
