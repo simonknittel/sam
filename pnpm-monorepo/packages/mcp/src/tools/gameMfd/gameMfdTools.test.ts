@@ -48,6 +48,15 @@ const SETTINGS_VALUES: Readonly<Record<string, unknown>> = {
   action_name: "v_lights_on",
   hold_milliseconds: null,
   page_ids: [crypto.randomUUID()],
+  source: "everyone",
+  citizen_ids: [],
+  includes_viewer: true,
+  layout: "rows",
+  cells: [
+    { kind: "gauge", field_id: "speed", display: "number" },
+    { kind: "action", action_name: "v_lights_on", hold_milliseconds: null },
+  ],
+  has_all_keys: true,
 };
 
 test("the catalog tells an agent all that it needs to make each widget", async () => {

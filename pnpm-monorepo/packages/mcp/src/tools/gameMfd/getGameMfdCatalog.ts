@@ -5,6 +5,8 @@ import {
 import {
   AuditEventType,
   DashboardAccentColor,
+  DashboardGroupLayout,
+  DashboardGroupSource,
   DashboardSituation,
   DashboardSpacing,
   DashboardTemplateId,
@@ -32,7 +34,7 @@ export const getGameMfdCatalogTool = defineTool({
   group: ToolGroup.GameMfd,
   title: "Get the Game MFD catalog",
   description:
-    "Gives all that a dashboard of the Game MFD can contain: the templates, the widget types with their sizes and their settings, the fields of the gauges, the actions of the game, the accent colors, the spacings, the situations that open a page, and the limits. Read it before create_game_mfd_dashboard and before you add or change a widget. It is the same for all users and contains no data of the game.",
+    "Gives all that a dashboard of the Game MFD can contain: the templates, the widget types with their sizes and their settings, the fields of the gauges, the actions of the game, the accent colors, the spacings, the situations that open a page, the sources and the layouts of a group widget, and the limits. Read it before create_game_mfd_dashboard and before you add or change a widget. It is the same for all users and contains no data of the game.",
   annotations: READ_ONLY_TOOL_ANNOTATIONS,
   readAuditEventType: AuditEventType.GAME_MFD_CATALOG_READ,
   inputSchema: getGameMfdCatalogInputSchema,
@@ -96,7 +98,9 @@ export const getGameMfdCatalogTool = defineTool({
           displays: z.array(z.enum(GaugeDisplay)),
         }),
       )
-      .describe("The values for field_id and display of a gauge."),
+      .describe(
+        "The values for field_id and display of a gauge and of a gauge cell.",
+      ),
     action_categories: z
       .array(
         z.strictObject({
@@ -116,7 +120,9 @@ export const getGameMfdCatalogTool = defineTool({
           ),
         }),
       )
-      .describe("The values for action_name of an action button."),
+      .describe(
+        "The values for action_name of an action button and of an action cell.",
+      ),
     accent_colors: z
       .array(z.enum(DashboardAccentColor))
       .describe("The values for accent_color of a widget."),
@@ -130,6 +136,12 @@ export const getGameMfdCatalogTool = defineTool({
       .describe(
         "When a situation starts, the dashboard opens the page that has it in situations. Only one page can have a situation.",
       ),
+    group_sources: z
+      .array(z.enum(DashboardGroupSource))
+      .describe("The values for source of a group widget."),
+    group_layouts: z
+      .array(z.enum(DashboardGroupLayout))
+      .describe("The values for layout of a group widget."),
     limits: z.strictObject({
       document_version: z.int().describe("The version of a document."),
       maximum_owned_dashboards: z.int().describe("For each citizen."),
@@ -139,6 +151,10 @@ export const getGameMfdCatalogTool = defineTool({
       maximum_columns: z.int(),
       minimum_rows: z.int(),
       maximum_rows: z.int(),
+      maximum_group_citizens: z
+        .int()
+        .describe("For each group widget, the viewer included."),
+      maximum_group_cells: z.int().describe("For each group widget."),
     }),
   }),
   isVisible: isGameMfdToolVisible,

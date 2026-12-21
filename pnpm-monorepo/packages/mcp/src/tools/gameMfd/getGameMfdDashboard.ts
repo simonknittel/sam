@@ -25,7 +25,7 @@ export const getGameMfdDashboardTool = defineTool({
   group: ToolGroup.GameMfd,
   title: "Get a Game MFD dashboard",
   description:
-    "Gives one dashboard of the Game MFD (dashboard_id from list_game_mfd_dashboards): its spacing, its document with all pages and widgets, its owner and its shares. It contains no data of the game: each viewer sees the data of their own game in the web app. get_game_mfd_catalog explains the widgets and their settings.",
+    "Gives one dashboard of the Game MFD (dashboard_id from list_game_mfd_dashboards): its spacing, its document with all pages and widgets, its owner and its shares. It contains no data of the game: in the web app, each viewer sees the data of their own game, and in group widgets only the citizens who share their data with that viewer. get_game_mfd_catalog explains the widgets and their settings.",
   annotations: READ_ONLY_TOOL_ANNOTATIONS,
   readAuditEventType: AuditEventType.GAME_MFD_DASHBOARD_READ,
   inputSchema: readGameMfdDashboardInputSchema,

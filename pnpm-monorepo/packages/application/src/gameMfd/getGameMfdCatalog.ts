@@ -4,6 +4,8 @@ import {
   DASHBOARD_TEMPLATES,
   DASHBOARD_WIDGETS,
   DashboardAccentColor,
+  DashboardGroupLayout,
+  DashboardGroupSource,
   DashboardSituation,
   DashboardSpacing,
   DashboardTemplateId,
@@ -18,6 +20,8 @@ import {
   GaugeFieldId,
   getGaugeDisplays,
   isDestructiveGameAction,
+  MAXIMUM_DASHBOARD_GROUP_CELLS,
+  MAXIMUM_DASHBOARD_GROUP_ENTRIES,
   MAXIMUM_DASHBOARD_PAGE_WIDGETS,
   MAXIMUM_DASHBOARD_PAGES,
   MAXIMUM_OWNED_DASHBOARDS,
@@ -86,6 +90,8 @@ export interface GetGameMfdCatalogOutput {
   readonly spacings: DashboardSpacing[];
   readonly default_spacing: DashboardSpacing;
   readonly situations: DashboardSituation[];
+  readonly group_sources: DashboardGroupSource[];
+  readonly group_layouts: DashboardGroupLayout[];
   readonly limits: {
     readonly document_version: number;
     readonly maximum_owned_dashboards: number;
@@ -95,8 +101,33 @@ export interface GetGameMfdCatalogOutput {
     readonly maximum_columns: number;
     readonly minimum_rows: number;
     readonly maximum_rows: number;
+    readonly maximum_group_citizens: number;
+    readonly maximum_group_cells: number;
   };
 }
+
+const GROUP_SOURCE_TEXTS: Readonly<Record<DashboardGroupSource, string>> = {
+  [DashboardGroupSource.Everyone]: "each citizen who shares with the viewer",
+  [DashboardGroupSource.Online]: "the citizens whose game sends data now",
+  [DashboardGroupSource.SameShard]:
+    'the citizens on the shard of the viewer. The viewer and the citizen need the game setting "Game Telemetry Debug Info"',
+  [DashboardGroupSource.Selection]:
+    "the citizens of citizen_ids, in this order",
+};
+
+const GROUP_LAYOUT_TEXTS: Readonly<Record<DashboardGroupLayout, string>> = {
+  [DashboardGroupLayout.Rows]: "one row for each citizen",
+  [DashboardGroupLayout.Cards]: "one card for each citizen, in a grid",
+  [DashboardGroupLayout.Columns]: "one column for each citizen",
+  [DashboardGroupLayout.Tiles]:
+    "one small tile for each citizen, in a grid. It has exactly one cell",
+};
+
+/** For example `rows: one row for each citizen.` */
+const describeValues = (texts: Readonly<Record<string, string>>) =>
+  Object.entries(texts)
+    .map(([value, text]) => `${value}: ${text}.`)
+    .join(" ");
 
 /** The fields that each widget has: its type, its position and its label */
 type WidgetBaseField = keyof DashboardWidget;
@@ -126,6 +157,15 @@ const WIDGET_SETTINGS_FIELDS: {
   [DashboardWidgetSettings.PageSwitcher]: {
     page_ids:
       "The ids of the pages of the dashboard that are tabs, in this order.",
+  },
+  [DashboardWidgetSettings.Group]: {
+    source: `Which citizens the widget lists, one of group_sources. Besides the viewer (includes_viewer), it lists only the citizens who share their live data with the viewer: a valid live grant on player_status, location or game_session. Thus each viewer of a shared dashboard sees only the citizens who share with that viewer. The sources other than selection sort the citizens by the name. ${describeValues(GROUP_SOURCE_TEXTS)}`,
+    citizen_ids: `With the source selection: 1 to ${MAXIMUM_DASHBOARD_GROUP_ENTRIES} different citizen ids from search_citizens_and_organizations, in the order of the list. With each other source: an empty array. A selected citizen without a valid live grant for the viewer shows NO ACCESS. Thus a viewer of a shared dashboard can see NO ACCESS for a citizen whose data the owner sees.`,
+    includes_viewer: `true: the viewer is the first citizen of the list, with the data and the actions of the own game. The viewer and citizen_ids together are at most ${MAXIMUM_DASHBOARD_GROUP_ENTRIES} citizens.`,
+    layout: `How the widget arranges the citizens, one of group_layouts. ${describeValues(GROUP_LAYOUT_TEXTS)} The size of the widget only scales it: with more citizens, each citizen gets less space, thus all citizens always fit.`,
+    cells: `The same cells for each citizen, in this order: 1 to ${MAXIMUM_DASHBOARD_GROUP_CELLS}, exactly 1 with the layout tiles. A gauge cell has kind "gauge", field_id and display, with the rules of the settings gauge. An action cell has kind "action", action_name and hold_milliseconds, with the rules of the settings action. A value that the citizen does not share with the viewer shows "–". An action cell sends the action to the game of its citizen. A citizen other than the viewer must give the action to the viewer with a grant for actions, else the key shows a lock.`,
+    has_all_keys:
+      "true: the widget also has an entry ALL with a key for each action cell. An ALL key sends the action to each listed citizen whose game is live and who gives the action to the viewer with a grant for actions. The viewer needs no grant. A destructive action also needs the long press there.",
   },
 };
 
@@ -181,6 +221,8 @@ const CATALOG: GetGameMfdCatalogOutput = {
   spacings: Object.values(DashboardSpacing),
   default_spacing: DEFAULT_DASHBOARD_SPACING,
   situations: Object.values(DashboardSituation),
+  group_sources: Object.values(DashboardGroupSource),
+  group_layouts: Object.values(DashboardGroupLayout),
   limits: {
     document_version: DASHBOARD_DOCUMENT_VERSION,
     maximum_owned_dashboards: MAXIMUM_OWNED_DASHBOARDS,
@@ -190,6 +232,8 @@ const CATALOG: GetGameMfdCatalogOutput = {
     maximum_columns: DASHBOARD_PAGE_LIMITS.maximumColumns,
     minimum_rows: DASHBOARD_PAGE_LIMITS.minimumRows,
     maximum_rows: DASHBOARD_PAGE_LIMITS.maximumRows,
+    maximum_group_citizens: MAXIMUM_DASHBOARD_GROUP_ENTRIES,
+    maximum_group_cells: MAXIMUM_DASHBOARD_GROUP_CELLS,
   },
 };
 
