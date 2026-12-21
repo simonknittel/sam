@@ -1,15 +1,14 @@
 "use client";
 
 import { BreakableName } from "@/modules/common/components/BreakableName";
-import { Button2, Button2Variant } from "@/modules/common/components/Button2";
 import { CitizenLink } from "@/modules/common/components/CitizenLink";
 import { LoadMoreFooter } from "@/modules/common/components/LoadMoreFooter";
-import Note from "@/modules/common/components/Note";
 import { RelativeDate } from "@/modules/common/components/RelativeDate";
 import { ActionRequesterKind, ActionResult } from "@sam-monorepo/domain";
 import clsx from "clsx";
 import { useNow } from "next-intl";
 import { formatActionResult } from "../../utils/actionResultTexts";
+import { QueryErrorNote } from "../QueryErrorNote";
 import {
   useActionRequestLog,
   type ActionRequestEntry,
@@ -50,7 +49,13 @@ export const ActionRequestList = ({
     );
 
   if (query.isError && !query.data)
-    return <ErrorNote onRetry={() => void query.refetch()} />;
+    return (
+      <QueryErrorNote
+        error={query.error}
+        fallbackText={ERROR_TEXT}
+        onRetry={() => void query.refetch()}
+      />
+    );
 
   const requests = query.data?.pages.flatMap((page) => page.requests) ?? [];
   if (requests.length <= 0)
@@ -89,7 +94,11 @@ export const ActionRequestList = ({
       </table>
 
       {query.isFetchNextPageError ? (
-        <ErrorNote onRetry={() => void query.fetchNextPage()} />
+        <QueryErrorNote
+          error={query.error}
+          fallbackText={ERROR_TEXT}
+          onRetry={() => void query.fetchNextPage()}
+        />
       ) : (
         query.hasNextPage && (
           <LoadMoreFooter
@@ -101,28 +110,6 @@ export const ActionRequestList = ({
     </div>
   );
 };
-
-interface ErrorNoteProps {
-  readonly onRetry: () => void;
-}
-
-const ErrorNote = ({ onRetry }: ErrorNoteProps) => (
-  <Note
-    type="error"
-    message={
-      <span className="flex flex-wrap items-center gap-2">
-        {ERROR_TEXT}
-        <Button2
-          type="button"
-          variant={Button2Variant.Secondary}
-          onClick={onRetry}
-        >
-          Erneut versuchen
-        </Button2>
-      </span>
-    }
-  />
-);
 
 interface ActionRequestRowProps {
   readonly request: ActionRequestEntry;

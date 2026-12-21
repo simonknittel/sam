@@ -3,6 +3,7 @@
 import Note from "@/modules/common/components/Note";
 import { SkeletonTile } from "@/modules/common/components/SkeletonTile";
 import { useStoredValue } from "@/modules/common/utils/useStoredValue";
+import { QueryErrorNote } from "@/modules/remote-control-program/components/QueryErrorNote";
 import { SharingPopoverLink } from "@/modules/remote-control-program/components/sharing-popover/SharingPopoverLink";
 import { DESKTOP_COMPANION_LOCATION } from "@/modules/remote-control-program/components/sharing-popover/SharingPopoverTab";
 import { api, type RouterOutputs } from "@/trpc/react";
@@ -30,7 +31,6 @@ import {
   walletSearchParams,
   type WalletSearchParams,
 } from "../utils/walletSearchParams";
-import { QueryErrorNote } from "./QueryErrorNote";
 import { WalletLogList } from "./WalletLogList";
 import { WalletOverview } from "./WalletOverview";
 import { WalletToolbar } from "./WalletToolbar";

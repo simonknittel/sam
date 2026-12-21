@@ -3,6 +3,7 @@
 import { Button2, Button2Variant } from "@/modules/common/components/Button2";
 import Note from "@/modules/common/components/Note";
 import { SkeletonTile } from "@/modules/common/components/SkeletonTile";
+import { QueryErrorNote } from "@/modules/remote-control-program/components/QueryErrorNote";
 import { api } from "@/trpc/react";
 import type { AuecWalletTimeRange } from "@sam-monorepo/domain";
 import { keepPreviousData } from "@tanstack/react-query";
@@ -12,7 +13,6 @@ import { WalletRangeKind, type WalletRange } from "../utils/walletRange";
 import { BalanceChart } from "./chart/BalanceChart";
 import type { BalanceChartPatch } from "./chart/balanceChartPatches";
 import { toBalanceChartPoints } from "./chart/balanceChartPoints";
-import { QueryErrorNote } from "./QueryErrorNote";
 import { WalletTiles } from "./WalletTiles";
 
 const MINUTE_MILLISECONDS = 60 * 1000;

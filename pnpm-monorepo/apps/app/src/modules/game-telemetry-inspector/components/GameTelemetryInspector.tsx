@@ -1,7 +1,7 @@
 "use client";
 
-import { QueryErrorNote } from "@/modules/auec-wallet/components/QueryErrorNote";
 import { SkeletonTile } from "@/modules/common/components/SkeletonTile";
+import { QueryErrorNote } from "@/modules/remote-control-program/components/QueryErrorNote";
 import { api } from "@/trpc/react";
 import { InspectorView } from "./InspectorView";
 
