@@ -3,6 +3,7 @@ import {
   DashboardGroupLayout,
   DashboardGroupSource,
   dashboardWidgetSchema,
+  type DashboardGroupCell,
   type DashboardWidget,
 } from "./dashboardDocument.js";
 import { GaugeDisplay, GaugeFieldId } from "./gaugeFields.js";
@@ -11,6 +12,20 @@ import {
   DashboardWidgetSettings,
   type DashboardWidgetType,
 } from "./widgetCatalog.js";
+
+/** The first cell of a new group widget, and the new value of the editor */
+export const DEFAULT_GROUP_GAUGE_CELL: DashboardGroupCell = {
+  kind: DashboardGroupCellKind.Gauge,
+  field_id: GaugeFieldId.Health,
+  display: GaugeDisplay.Bar,
+};
+
+/** The second cell of a new group widget, and the new action of the editor */
+export const DEFAULT_GROUP_ACTION_CELL: DashboardGroupCell = {
+  kind: DashboardGroupCellKind.Action,
+  action_name: "v_lights",
+  hold_milliseconds: null,
+};
 
 const createDefaultSettings = (
   settings: DashboardWidgetSettings,
@@ -33,18 +48,7 @@ const createDefaultSettings = (
         citizen_ids: [],
         includes_viewer: false,
         layout: DashboardGroupLayout.Rows,
-        cells: [
-          {
-            kind: DashboardGroupCellKind.Gauge,
-            field_id: GaugeFieldId.Health,
-            display: GaugeDisplay.Bar,
-          },
-          {
-            kind: DashboardGroupCellKind.Action,
-            action_name: "v_lights",
-            hold_milliseconds: null,
-          },
-        ],
+        cells: [DEFAULT_GROUP_GAUGE_CELL, DEFAULT_GROUP_ACTION_CELL],
         has_all_keys: false,
       };
     default:

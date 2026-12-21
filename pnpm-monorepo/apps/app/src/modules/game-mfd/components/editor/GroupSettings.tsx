@@ -1,17 +1,17 @@
 import { Button2, Button2Variant } from "@/modules/common/components/Button2";
 import { RadioGroup } from "@/modules/common/components/form/RadioGroup";
 import { Select } from "@/modules/common/components/form/Select";
+import { arrayMove } from "@dnd-kit/sortable";
 import {
   DashboardGroupCellKind,
   DashboardGroupLayout,
   DashboardGroupSource,
-  GaugeDisplay,
-  GaugeFieldId,
+  DEFAULT_GROUP_ACTION_CELL,
+  DEFAULT_GROUP_GAUGE_CELL,
   MAXIMUM_DASHBOARD_GROUP_CELLS,
   MAXIMUM_DASHBOARD_GROUP_ENTRIES,
   type DashboardGroupCell,
-  type DashboardWidgetSettings,
-  type DashboardWidgetWithSettings,
+  type DashboardGroupWidget,
 } from "@sam-monorepo/domain";
 import { useId, useState, type ReactNode } from "react";
 import { FaArrowDown, FaArrowUp, FaPlus, FaXmark } from "react-icons/fa6";
@@ -23,9 +23,6 @@ import { GAME_ACTION_TEXTS } from "./gameActionTexts";
 import { GAUGE_FIELD_TEXTS } from "./gaugeFieldTexts";
 import { GaugeSettings } from "./GaugeSettings";
 import type { EditorGroupCitizens } from "./useEditorGroupCitizens";
-
-type GroupDashboardWidget =
-  DashboardWidgetWithSettings<DashboardWidgetSettings.Group>;
 
 const SOURCE_ITEMS = [
   {
@@ -61,18 +58,6 @@ const LAYOUT_ITEMS = [
   },
 ];
 
-const NEW_GAUGE_CELL: DashboardGroupCell = {
-  kind: DashboardGroupCellKind.Gauge,
-  field_id: GaugeFieldId.Health,
-  display: GaugeDisplay.Bar,
-};
-
-const NEW_ACTION_CELL: DashboardGroupCell = {
-  kind: DashboardGroupCellKind.Action,
-  action_name: "v_lights",
-  hold_milliseconds: null,
-};
-
 const getCellText = (cell: DashboardGroupCell) => {
   const { kind } = cell;
   switch (kind) {
@@ -85,24 +70,10 @@ const getCellText = (cell: DashboardGroupCell) => {
   }
 };
 
-const moveItem = <Item,>(
-  items: readonly Item[],
-  index: number,
-  offset: number,
-) => {
-  const newIndex = index + offset;
-  if (newIndex < 0 || newIndex >= items.length) return [...items];
-
-  const newItems = [...items];
-  const [item] = newItems.splice(index, 1);
-  if (item !== undefined) newItems.splice(newIndex, 0, item);
-  return newItems;
-};
-
 interface Props {
-  readonly widget: GroupDashboardWidget;
+  readonly widget: DashboardGroupWidget;
   readonly groupCitizens: EditorGroupCitizens;
-  readonly onChange: (widget: GroupDashboardWidget) => void;
+  readonly onChange: (widget: DashboardGroupWidget) => void;
 }
 
 export const GroupSettings = ({ widget, groupCitizens, onChange }: Props) => (
@@ -190,17 +161,11 @@ export const GroupSettings = ({ widget, groupCitizens, onChange }: Props) => (
   </>
 );
 
-interface CitizenSelectionProps {
-  readonly widget: GroupDashboardWidget;
-  readonly groupCitizens: EditorGroupCitizens;
-  readonly onChange: (widget: GroupDashboardWidget) => void;
-}
-
 const CitizenSelection = ({
   widget,
   groupCitizens: { candidates, isCandidatesError, citizens },
   onChange,
-}: CitizenSelectionProps) => {
+}: Props) => {
   const selectId = useId();
   const citizensById = new Map(
     citizens.map((citizen) => [citizen.id, citizen]),
@@ -229,7 +194,9 @@ const CitizenSelection = ({
               index={index}
               count={widget.citizen_ids.length}
               onMove={(offset) =>
-                setCitizenIds(moveItem(widget.citizen_ids, index, offset))
+                setCitizenIds(
+                  arrayMove(widget.citizen_ids, index, index + offset),
+                )
               }
               onRemove={() =>
                 setCitizenIds(
@@ -293,13 +260,8 @@ const getAddCitizenText = (
   return "Citizen hinzufügen …";
 };
 
-interface CellListProps {
-  readonly widget: GroupDashboardWidget;
-  readonly onChange: (widget: GroupDashboardWidget) => void;
-}
-
 /** The cells of each citizen. One cell at a time shows its settings. */
-const CellList = ({ widget, onChange }: CellListProps) => {
+const CellList = ({ widget, onChange }: Omit<Props, "groupCitizens">) => {
   const [openIndex, setOpenIndex] = useState<number | null>(null);
   const { cells } = widget;
   const maximum =
@@ -331,7 +293,7 @@ const CellList = ({ widget, onChange }: CellListProps) => {
             isOpen={openIndex === index}
             onOpen={() => setOpenIndex(openIndex === index ? null : index)}
             onMove={(offset) => {
-              setCells(moveItem(cells, index, offset));
+              setCells(arrayMove(cells, index, index + offset));
               setOpenIndex(null);
             }}
             // The schema needs at least one cell
@@ -359,14 +321,14 @@ const CellList = ({ widget, onChange }: CellListProps) => {
           <Button2
             type="button"
             variant={Button2Variant.Secondary}
-            onClick={() => addCell(NEW_GAUGE_CELL)}
+            onClick={() => addCell(DEFAULT_GROUP_GAUGE_CELL)}
           >
             <FaPlus /> Wert
           </Button2>
           <Button2
             type="button"
             variant={Button2Variant.Secondary}
-            onClick={() => addCell(NEW_ACTION_CELL)}
+            onClick={() => addCell(DEFAULT_GROUP_ACTION_CELL)}
           >
             <FaPlus /> Aktion
           </Button2>
