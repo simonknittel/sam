@@ -4,7 +4,6 @@ import {
   RUNTIME_CONNECTION_TOKEN_PATH,
 } from "@sam-monorepo/domain";
 import {
-  CHANNEL_CLIENT_LIMITS,
   ChannelEndReason,
   ConnectionTokenRefusedError,
   type ConnectionTokenGrant,
@@ -34,12 +33,9 @@ export const requestConnectionToken = async (
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ runtime_id: runtimeId }),
       cache: "no-store",
-      signal: AbortSignal.any([
-        signal,
-        AbortSignal.timeout(
-          CHANNEL_CLIENT_LIMITS.tokenRequestTimeoutMilliseconds,
-        ),
-      ]),
+      // The channel client aborts the signal after
+      // `RUNTIME_LIMITS.tokenRequestTimeoutMilliseconds`
+      signal,
     },
   );
 
