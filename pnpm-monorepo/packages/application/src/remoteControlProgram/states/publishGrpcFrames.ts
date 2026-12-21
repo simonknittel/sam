@@ -36,7 +36,7 @@ import {
   type GrpcFrameUpload,
 } from "./grpcFrameUpload.js";
 import { mergeNewestStates } from "./newestStates.js";
-import { UNKNOWN_FRAME_TIME } from "./runtimeClock.js";
+import { FrameLane, UNKNOWN_FRAME_TIME } from "./runtimeClock.js";
 import {
   loadRuntimeUploadState,
   type RuntimeOwner,
@@ -385,6 +385,7 @@ export const publishGrpcFrames = (
       actor,
       input,
       grpcFrameBlockMessageSchema,
+      FrameLane.History,
     );
     if ("refusal" in checked) return refuse(checked.refusal);
     const { runtime, message } = checked;

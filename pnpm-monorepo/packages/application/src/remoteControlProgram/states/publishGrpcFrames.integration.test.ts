@@ -944,7 +944,7 @@ test("the last life event stays in player_status until the next life event, the 
   ).resolves.toMatchObject({ last_life_event: null });
 });
 
-test("refuses a content that is not valid and a connector that the runtime did not announce", async () => {
+test("refuses a content that is not valid and a connector that the runtime did not announce or switch on", async () => {
   const owner = await createOwner();
   const message = createGrpcFrameBlock(
     [{ bytes: PILOT_FRAME.frame, observedAt: TEST_NOW }],
@@ -968,6 +968,10 @@ test("refuses a content that is not valid and a connector that the runtime did n
     { sentAt: TEST_NOW, firstSequence: 0 },
   );
 
+  const grpcSwitchOffLayer = {
+    ...GRPC_ANNOUNCEMENT.local_access_layer,
+    connector_rules: [{ connector_id: ConnectorId.Grpc, is_on: false }],
+  };
   const refusals: readonly {
     readonly input: PublishGrpcFramesInput;
     readonly errorCode: AcknowledgementErrorCode;
@@ -993,9 +997,8 @@ test("refuses a content that is not valid and a connector that the runtime did n
       // No `announce` before the upload
       null,
       LOG_FILE_ANNOUNCEMENT,
-      // The runtime announced a different version of the connector
+      // The runtime announced a different version of the connector, and its switch is off
       {
-        ...GRPC_ANNOUNCEMENT,
         connectors: [
           {
             id: ConnectorId.Grpc,
@@ -1003,7 +1006,10 @@ test("refuses a content that is not valid and a connector that the runtime did n
             capabilities: [],
           },
         ],
+        local_access_layer: grpcSwitchOffLayer,
       },
+      // The game stopped, and the switch is off
+      { connectors: [], local_access_layer: grpcSwitchOffLayer },
     ].map((announcement) => ({
       input: createInput(message, { announcement }),
       errorCode: AcknowledgementErrorCode.CapabilityNotAnnounced,
@@ -1026,6 +1032,21 @@ test("refuses a content that is not valid and a connector that the runtime did n
   expect(await findCurrentStates()).toEqual([]);
   expect(await findStoredGrpcFrames()).toEqual([]);
   expect(await findFieldHistory()).toEqual([]);
+
+  // The desktop companion sends the last frames of its buffer after the end of the game
+  await expect(
+    publishGrpcFrames(
+      createContextAt(0),
+      owner,
+      createInput(message, {
+        announcement: { ...GRPC_ANNOUNCEMENT, connectors: [] },
+      }),
+      new StateUploadMemory(),
+    ),
+  ).resolves.toMatchObject({
+    result: AcknowledgementResult.Accepted,
+    frames: { frameCount: 1 },
+  });
 });
 
 test("refuses the upload when the switch turned off the program, and without the permission", async () => {

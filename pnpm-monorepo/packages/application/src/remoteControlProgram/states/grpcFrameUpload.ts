@@ -56,8 +56,8 @@ export type GrpcLiveFramesMessage = z.output<
  * The error codes of a refused message. `message_not_valid`: the content does
  * not match the schema of the protocol, the block is not valid, or the version
  * of the connector is not the version of the catalog.
- * `capability_not_announced`: the announcement does not contain the gRPC
- * connector with the version.
+ * `capability_not_announced`: the announcement does not accept the connector
+ * (see `findGrpcContentProblem()`).
  */
 export type GrpcFramesRefusal =
   | AcknowledgementErrorCode.MessageNotValid
@@ -71,6 +71,11 @@ interface GrpcUploadInput {
   readonly announcement: AnnounceContent | null;
   readonly message: unknown;
 }
+
+const isGrpcSwitchOn = (announcement: AnnounceContent) =>
+  announcement.local_access_layer.connector_rules.some(
+    (rule) => rule.connector_id === ConnectorId.Grpc && rule.is_on,
+  );
 
 /**
  * The checks of both lanes before the frames: the permission, the switch of
@@ -86,6 +91,7 @@ export const checkGrpcUpload = async <
   actor: Actor,
   input: GrpcUploadInput,
   messageSchema: z.ZodType<Message>,
+  lane: FrameLane,
 ): Promise<
   | { readonly runtime: RuntimeOwner; readonly message: Message }
   | { readonly refusal: GrpcFramesRefusal }
@@ -99,6 +105,7 @@ export const checkGrpcUpload = async <
   const contentProblem = findGrpcContentProblem(
     parsedMessage.data.content.connector_version,
     input.announcement,
+    lane,
   );
   if (contentProblem) return { refusal: contentProblem };
 
@@ -108,16 +115,24 @@ export const checkGrpcUpload = async <
   };
 };
 
-/** Null when the catalog and the announcement accept the connector of a message */
+/**
+ * Null when the catalog and the announcement accept the connector of a
+ * message. The live lane needs the connector in the announcement. The history
+ * lane also accepts the frames while the switch of the connector is on: the
+ * desktop companion sends the frames of its buffer also after the end of the
+ * game.
+ */
 const findGrpcContentProblem = (
   connectorVersion: number,
   announcement: AnnounceContent | null,
+  lane: FrameLane,
 ): GrpcFramesRefusal | null => {
   if (connectorVersion !== GRPC_CONNECTOR.version)
     return AcknowledgementErrorCode.MessageNotValid;
 
   return announcement !== null &&
-    isConnectorAnnounced(announcement, ConnectorId.Grpc, connectorVersion)
+    (isConnectorAnnounced(announcement, ConnectorId.Grpc, connectorVersion) ||
+      (lane === FrameLane.History && isGrpcSwitchOn(announcement)))
     ? null
     : AcknowledgementErrorCode.CapabilityNotAnnounced;
 };

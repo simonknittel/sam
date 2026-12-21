@@ -20,6 +20,7 @@ import {
   type GrpcLiveUpload,
 } from "./grpcFrameUpload.js";
 import { mergeNewestStates } from "./newestStates.js";
+import { FrameLane } from "./runtimeClock.js";
 import {
   loadRuntimeUploadState,
   type RuntimeOwner,
@@ -130,6 +131,7 @@ export const publishLiveGrpcFrames = async (
     actor,
     input,
     grpcLiveFramesMessageSchema,
+    FrameLane.Live,
   );
   if ("refusal" in checked)
     return {

@@ -248,6 +248,11 @@ test("refuses a live message that is not valid, and gives no states for a frame 
       announcement: LOG_FILE_ANNOUNCEMENT,
       errorCode: AcknowledgementErrorCode.CapabilityNotAnnounced,
     },
+    // Unlike the history lane, the live lane needs the connector: a running game
+    {
+      announcement: { ...GRPC_ANNOUNCEMENT, connectors: [] },
+      errorCode: AcknowledgementErrorCode.CapabilityNotAnnounced,
+    },
   ])
     await expect(
       publishLiveGrpcFrames(context, owner, { ...input, ...changes }, memory),
