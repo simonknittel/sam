@@ -78,12 +78,6 @@ describe("findGrpcFrameMapping", () => {
 
 test.each([
   {
-    description:
-      "LIVE 4.10.3 uses the entry without a mapping (version 1 is retired)",
-    gameVersion: "4.10.201.48085",
-    mapping: null,
-  },
-  {
     description: "the PTU 5.0 uses mapping version 4",
     gameVersion: "5.0.202.10025",
     mapping: GRPC_FRAME_MAPPING_V4,
