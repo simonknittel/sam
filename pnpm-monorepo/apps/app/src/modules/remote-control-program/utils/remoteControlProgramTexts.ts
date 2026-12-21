@@ -1,4 +1,5 @@
 import { LIVE_WINDOW_HOURS } from "@sam-monorepo/domain";
+import { ConsumerProblem } from "../consumer/consumerProblem";
 
 /**
  * The texts of the Remote Control Program for the facts that the sharing
@@ -41,6 +42,30 @@ export const ACCESS_DENIED_TEXT =
 /** The session of the browser ended, for example after a logout in a different tab */
 export const SESSION_EXPIRED_TEXT =
   "Deine Anmeldung bei SAM ist abgelaufen. Melde dich neu an.";
+
+/**
+ * The text of a problem of a consumer client. `data` is what the control UI
+ * reads from the relay, in the plural, for example "Live-Daten". With too many
+ * consumers, the relay sends nothing to this consumer, thus the new data
+ * arrive later.
+ */
+export const getConsumerProblemText = (
+  problem: ConsumerProblem,
+  data: string,
+) => {
+  switch (problem) {
+    case ConsumerProblem.RequestFailed:
+      return `Die ${data} konnten nicht geladen werden. Es wird gleich erneut versucht.`;
+    case ConsumerProblem.TooManyConsumers:
+      return `SAM ist in zu vielen Tabs geöffnet. In diesem Tab erscheinen neue ${data} deshalb verzögert. Schließe am besten ein paar Tabs.`;
+    case ConsumerProblem.Forbidden:
+      return `Du kannst die ${data} gerade nicht sehen. Entweder fehlt dir eine Berechtigung, oder das Remote Control Program ist derzeit abgeschaltet.`;
+    case ConsumerProblem.SessionExpired:
+      return SESSION_EXPIRED_TEXT;
+    default:
+      throw new Error(`Unknown consumer problem: ${problem satisfies never}`);
+  }
+};
 
 /**
  * The three kinds of grants (see "Remote access layer" of

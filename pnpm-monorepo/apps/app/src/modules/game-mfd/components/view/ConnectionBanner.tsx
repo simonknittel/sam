@@ -2,21 +2,10 @@
 
 import { useSharingPopoverOpener } from "@/modules/remote-control-program/components/sharing-popover/SharingPopoverProvider";
 import { DESKTOP_COMPANION_LOCATION } from "@/modules/remote-control-program/components/sharing-popover/SharingPopoverTab";
-import { ConsumerProblem } from "@/modules/remote-control-program/consumer/consumerProblem";
-import { SESSION_EXPIRED_TEXT } from "@/modules/remote-control-program/utils/remoteControlProgramTexts";
+import { getConsumerProblemText } from "@/modules/remote-control-program/utils/remoteControlProgramTexts";
 import clsx from "clsx";
 import { GameConnectionStatus } from "../../runtime/gameConnectionStatus";
 import type { LiveDashboardRuntime } from "../../runtime/useLiveDashboardRuntime";
-
-const PROBLEM_TEXTS: Readonly<Record<ConsumerProblem, string>> = {
-  [ConsumerProblem.RequestFailed]:
-    "SAM ist gerade nicht erreichbar. Es wird gleich erneut versucht.",
-  [ConsumerProblem.TooManyConsumers]:
-    "Game MFD ist in zu vielen Tabs geöffnet. Hier kommen neue Daten deshalb nur etwa einmal pro Minute an.",
-  [ConsumerProblem.Forbidden]:
-    "Du kannst die Live-Daten gerade nicht sehen. Entweder fehlt dir eine Berechtigung, oder das Remote Control Program ist derzeit abgeschaltet.",
-  [ConsumerProblem.SessionExpired]: SESSION_EXPIRED_TEXT,
-};
 
 const MILLISECONDS_PER_SECOND = 1_000;
 const SECONDS_PER_MINUTE = 60;
@@ -53,7 +42,7 @@ const getConnectionText = ({
 /** Null while the data arrives */
 export const getBannerText = (connection: LiveDashboardRuntime) =>
   connection.problem
-    ? PROBLEM_TEXTS[connection.problem]
+    ? getConsumerProblemText(connection.problem, "Live-Daten")
     : getConnectionText(connection);
 
 interface Props {

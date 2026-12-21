@@ -1,5 +1,5 @@
 import { EmptyState } from "@/modules/common/components/EmptyState";
-import Note from "@/modules/common/components/Note";
+import { ConsumerProblemNote } from "@/modules/remote-control-program/components/ConsumerProblemNote";
 import type {
   TrpcClient,
   WatchCurrentStatesProcedure,
@@ -8,7 +8,6 @@ import { useCurrentStates } from "@/modules/remote-control-program/consumer/useC
 import type { RouterOutputs } from "@/trpc/react";
 import { CapabilityId, type StateCapabilityId } from "@sam-monorepo/domain";
 import { useMemo } from "react";
-import { PROBLEM_TEXTS } from "../utils/friendListTexts";
 import { getFriendStatus, isFriendStatusLoading } from "../utils/friendStatus";
 import { ActiveFriends } from "./ActiveFriends";
 import { FriendItems } from "./FriendItems";
@@ -70,11 +69,10 @@ export const Friends = ({ friendList }: Props) => {
   const inactiveCitizens = citizensWithStatus.filter(
     ({ isActive }) => !isActive,
   );
-  const problemText = problem === null ? null : PROBLEM_TEXTS[problem];
 
   return (
     <div className="flex flex-col gap-4">
-      {problemText && <Note type="error" message={problemText} />}
+      {problem && <ConsumerProblemNote problem={problem} data="Live-Daten" />}
 
       {activeCitizens.length > 0 && (
         <FriendSection title="Online" count={activeCitizens.length}>

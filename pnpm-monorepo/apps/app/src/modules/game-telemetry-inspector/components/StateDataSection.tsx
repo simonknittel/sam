@@ -1,13 +1,12 @@
 "use client";
 
-import Note from "@/modules/common/components/Note";
 import {
   RelativeDate,
   RelativeDateVariant,
 } from "@/modules/common/components/RelativeDate";
 import { Tile } from "@/modules/common/components/Tile";
+import { ConsumerProblemNote } from "@/modules/remote-control-program/components/ConsumerProblemNote";
 import { CAPABILITY_LABELS } from "@/modules/remote-control-program/components/sharing-popover/catalogTexts";
-import { ConsumerProblem } from "@/modules/remote-control-program/consumer/consumerProblem";
 import {
   CurrentStateStatus,
   type CurrentStateView,
@@ -17,14 +16,13 @@ import type {
   WatchCurrentStatesProcedure,
 } from "@/modules/remote-control-program/consumer/CurrentStatesConsumer";
 import { useCurrentStates } from "@/modules/remote-control-program/consumer/useCurrentStates";
-import { SESSION_EXPIRED_TEXT } from "@/modules/remote-control-program/utils/remoteControlProgramTexts";
 import {
   DEFAULT_FIELD_HISTORY_RANGE,
   STATE_CAPABILITY_IDS,
   type FieldHistoryRange,
   type StateCapabilityId,
 } from "@sam-monorepo/domain";
-import { useMemo, useState, type ComponentProps, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { formatTimeWithSeconds } from "../utils/formatTimeWithSeconds";
 import {
   getStateSectionId,
@@ -32,25 +30,6 @@ import {
 } from "../utils/inspectorSections";
 import { getValueSeverities } from "../utils/valueSeverities";
 import { StateValueList } from "./StateValueList";
-
-const PROBLEM_TEXTS: Readonly<Record<ConsumerProblem, string>> = {
-  [ConsumerProblem.RequestFailed]:
-    "Die Live-Daten konnten nicht geladen werden. Es wird gleich erneut versucht.",
-  [ConsumerProblem.TooManyConsumers]:
-    "Der Game Telemetry Inspector ist in zu vielen Tabs geöffnet. In diesem Tab erscheinen neue Daten deshalb nur etwa einmal pro Minute. Schließe am besten ein paar Tabs.",
-  [ConsumerProblem.Forbidden]:
-    "Du kannst die Live-Daten gerade nicht sehen. Entweder fehlt dir eine Berechtigung, oder das Remote Control Program ist derzeit abgeschaltet.",
-  [ConsumerProblem.SessionExpired]: SESSION_EXPIRED_TEXT,
-};
-
-const PROBLEM_NOTE_TYPES: Readonly<
-  Record<ConsumerProblem, NonNullable<ComponentProps<typeof Note>["type"]>>
-> = {
-  [ConsumerProblem.RequestFailed]: "warning",
-  [ConsumerProblem.TooManyConsumers]: "warning",
-  [ConsumerProblem.Forbidden]: "error",
-  [ConsumerProblem.SessionExpired]: "error",
-};
 
 const createInspectorProcedure =
   (client: TrpcClient): WatchCurrentStatesProcedure =>
@@ -87,12 +66,7 @@ export const StateDataSection = ({ ownerCitizenId }: Props) => {
       heading="Daten"
       childrenClassName="flex flex-col gap-6"
     >
-      {problem && (
-        <Note
-          type={PROBLEM_NOTE_TYPES[problem]}
-          message={PROBLEM_TEXTS[problem]}
-        />
-      )}
+      {problem && <ConsumerProblemNote problem={problem} data="Live-Daten" />}
 
       {newestView && <SharedMeta view={newestView} now={now} />}
 

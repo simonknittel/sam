@@ -1,5 +1,3 @@
-import { ConsumerProblem } from "@/modules/remote-control-program/consumer/consumerProblem";
-import { SESSION_EXPIRED_TEXT } from "@/modules/remote-control-program/utils/remoteControlProgramTexts";
 import {
   GameLocomotion,
   GameSessionState,
@@ -40,15 +38,3 @@ export const formatVehicleType = (vehicleType: number) =>
 
 export const formatServerFramesPerSecond = (framesPerSecond: number) =>
   `${Math.round(framesPerSecond)} Server-FPS`;
-
-/**
- * Null: the list still gets new values. With too many open consumers, it
- * reads them at a short interval.
- */
-export const PROBLEM_TEXTS: Readonly<Record<ConsumerProblem, string | null>> = {
-  [ConsumerProblem.RequestFailed]:
-    "Die Live-Daten konnten nicht geladen werden. Es wird gleich erneut versucht.",
-  [ConsumerProblem.TooManyConsumers]: null,
-  [ConsumerProblem.Forbidden]: "Du kannst die Live-Daten gerade nicht sehen.",
-  [ConsumerProblem.SessionExpired]: SESSION_EXPIRED_TEXT,
-};
