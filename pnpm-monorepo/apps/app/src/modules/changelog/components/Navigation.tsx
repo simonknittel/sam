@@ -2,13 +2,15 @@ import { getChangelogQuarters } from "@/modules/changelog/queries/getChangelogQu
 import { formatQuarterLabel } from "@/modules/changelog/utils/quarter";
 import { Link } from "@/modules/common/components/Link";
 import clsx from "clsx";
+import type { Route } from "next";
+import type { ReactNode } from "react";
 
 interface Props {
   readonly className?: string;
-  readonly activeQuarterSlug?: string;
+  readonly activeHref: Route;
 }
 
-export const Navigation = async ({ className, activeQuarterSlug }: Props) => {
+export const Navigation = async ({ className, activeHref }: Props) => {
   const quarters = await getChangelogQuarters();
 
   const quartersByYear = Map.groupBy(quarters, (quarter) => quarter.year);
@@ -25,27 +27,56 @@ export const Navigation = async ({ className, activeQuarterSlug }: Props) => {
           </span>
 
           {quartersOfYear.map((quarter) => (
-            <Link
-              aria-label={`${formatQuarterLabel(quarter.quarter)} ${year}`}
-              className={clsx(
-                "rounded-secondary px-3 py-1.5 font-mono text-sm font-bold transition-colors",
-                activeQuarterSlug === quarter.slug
-                  ? "bg-brand-red-500 text-white"
-                  : "bg-neutral-800/50 text-white/40 hover:bg-neutral-700 hover:text-white focus-visible:bg-neutral-700 focus-visible:text-white active:bg-neutral-600",
-              )}
-              href={`/app/changelog/${quarter.slug}`}
+            <NavigationLink
               key={quarter.slug}
-              /**
-               * The quarters are a flat filter bar: a hover sweep across it
-               * would prefetch every quarter, and each quarter page is large.
-               */
-              prefetch={false}
+              href={`/app/changelog/${quarter.slug}`}
+              activeHref={activeHref}
+              ariaLabel={`${formatQuarterLabel(quarter.quarter)} ${year}`}
             >
               {formatQuarterLabel(quarter.quarter)}
-            </Link>
+            </NavigationLink>
           ))}
         </div>
       ))}
     </nav>
+  );
+};
+
+interface NavigationLinkProps {
+  readonly href: Route;
+  readonly activeHref: Route;
+  readonly ariaLabel: string;
+  readonly children: ReactNode;
+}
+
+const NavigationLink = ({
+  href,
+  activeHref,
+  ariaLabel,
+  children,
+}: NavigationLinkProps) => {
+  const isActive = href === activeHref;
+
+  return (
+    <Link
+      aria-label={ariaLabel}
+      aria-current={isActive ? "page" : undefined}
+      className={clsx(
+        "rounded-secondary px-3 py-1.5 font-mono text-sm font-bold transition-colors",
+        {
+          "bg-brand-red-500 text-white": isActive,
+          "bg-neutral-800/50 text-white/40 hover:bg-neutral-700 hover:text-white focus-visible:bg-neutral-700 focus-visible:text-white active:bg-neutral-600":
+            !isActive,
+        },
+      )}
+      href={href}
+      /**
+       * The links are a flat filter bar: a hover sweep across it would
+       * prefetch every page, and each page is large.
+       */
+      prefetch={false}
+    >
+      {children}
+    </Link>
   );
 };
