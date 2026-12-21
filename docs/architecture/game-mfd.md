@@ -35,7 +35,7 @@ flowchart TB
   end
 
   subgraph application ["packages/application (src/gameMfd)"]
-    useCases["Use cases: list, read, create, save, duplicate, delete, access, watch"]
+    useCases["Use cases: list, read, create, save, duplicate, delete, access"]
   end
 
   subgraph app ["apps/app (modules/game-mfd)"]
@@ -128,7 +128,7 @@ The catalogs are records over an enum or over the names of the actions. Thus the
 
 1. Make sure that the state of the Remote Control Program contains the value (see [Capabilities](./remote-control-program/README.md#capabilities)). The meaning of a value comes from the official documentation and the SDK, not from recordings alone.
 2. Add the entry to `GAUGE_FIELDS` in the domain package. A new unit also needs its text in `formatGaugeNumber.ts`.
-3. Add its label, and its severity when it has limits, to `GAUGE_PRESENTATIONS` in the app. Add its German name and its group for the editor to `GAUGE_FIELD_TEXTS`.
+3. Add its label to `GAUGE_PRESENTATIONS` in the app. When it has limits, add them to `liveStatus.ts` of the module `remote-control-program`, and let `GAUGE_PRESENTATIONS` use them. Add its German name and its group for the editor to `GAUGE_FIELD_TEXTS`.
 4. Give it a value in `sampleStates.ts`, else the editor shows it without data (no type check for an optional value).
 
 The free gauge, the editor and the MCP catalog then offer the value. Each widget can use it.

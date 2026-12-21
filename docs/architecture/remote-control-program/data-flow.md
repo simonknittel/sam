@@ -82,7 +82,7 @@ sequenceDiagram
 
 | What | Where |
 | - | - |
-| Intervals of the live lane | `LIVE_UPDATE_INTERVALS` in [`catalog.ts`](../../../pnpm-monorepo/packages/domain/src/remoteControlProgram/catalog.ts). The use case of each page selects one of them, for example [`watchGameMfdStates.ts`](../../../pnpm-monorepo/packages/application/src/gameMfd/watchGameMfdStates.ts). The relay service tells the interval to the desktop companion, thus a change needs no release of it. |
+| Intervals of the live lane | `LIVE_UPDATE_INTERVALS` in [`catalog.ts`](../../../pnpm-monorepo/packages/domain/src/remoteControlProgram/catalog.ts). Each control UI selects one of them with the input `update_interval` (`LiveUpdateInterval`) of `remoteControlProgram.watchCurrentStates`. The relay service tells the interval to the desktop companion, thus a change needs no release of it. |
 | Interval of the history lane, limits of the upload | `GRPC_CONNECTOR` in [`catalog.ts`](../../../pnpm-monorepo/packages/domain/src/remoteControlProgram/catalog.ts). The desktop companion gets the values with the shared definitions, thus a change needs a release of it. |
 | Start and stop of the live lane | [`liveLanes.ts`](../../../pnpm-monorepo/apps/relay/src/liveLanes.ts) |
 | Messages to a viewer: the interval, the changed fields, the full state | [`stateDelivery.ts`](../../../pnpm-monorepo/apps/relay/src/delivery/stateDelivery.ts) |
