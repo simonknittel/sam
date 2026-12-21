@@ -9,7 +9,6 @@ import {
   type LocalAccessRules,
   type LocalAccessStorage,
   readLocalAccessRules,
-  removeLegacyValues,
   writeLocalAccessRules,
 } from "./localAccessStorage.js";
 
@@ -87,17 +86,12 @@ const isInRange = (time: number, range: OlderEntriesTimeRange) =>
  * the source of truth: each method reads them again. Only the tab with the
  * running runtime (the holder of the Web Lock) calls the methods of the
  * reading (`startReading`, `stopReading`, `setProgramTurnedOff`).
- *
- * The layer removes the share settings of the old Log Analyzer (the sharing
- * starts from zero) and the live periods of an earlier version of the runtime.
  */
 export const createLocalAccessLayer = ({
   storage,
   citizenId,
   now = () => new Date(),
 }: LocalAccessLayerOptions) => {
-  removeLegacyValues(storage, citizenId);
-
   /**
    * In milliseconds since the epoch. Null while the runtime of this tab does
    * not read.

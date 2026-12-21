@@ -14,7 +14,6 @@ The browser runtime of the Remote Control Program runs on all SAM pages for a us
 ## Citizens
 
 - Each citizen has an own runtime in the browser. Each value in the browser storage, the Web Lock and the BroadcastChannel have the citizen id in their name (`toCitizenKey()` of the package). Thus a citizen who logs in after a different citizen in the same browser profile never uploads with the settings or the log folder of the other citizen.
-- The folder handle and the autostart of the old Log Analyzer go to the first citizen whose runtime starts in the browser. Then the old keys go away.
 - The logout (`useEndBrowserRuntimeSession()` before `signOut()`) stops the runtime in all tabs of the citizen. The next runtime of the citizen obeys the autostart.
 - The runtime does not use a connection token of a different citizen: after a login with a different account in a different tab, it ends with `ChannelEndReason.CitizenChanged`.
 

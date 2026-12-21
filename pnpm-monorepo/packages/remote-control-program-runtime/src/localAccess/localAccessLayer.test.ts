@@ -8,8 +8,8 @@ const SECOND = 1_000;
 const CITIZEN_ID = "citizen";
 
 /** One storage and one clock for all tabs of a browser */
-const createBrowser = (initialValues?: Record<string, string>) => {
-  const storage = createMemoryStorage(initialValues);
+const createBrowser = () => {
+  const storage = createMemoryStorage();
   let time = Date.parse("2026-11-23T18:00:00.000Z");
 
   return {
@@ -144,20 +144,5 @@ describe("the request for older entries", () => {
 
     layer.setProgramTurnedOff(true);
     expect(layer.selectPermittedUploads(olderEntries)).toEqual([]);
-  });
-});
-
-describe("the storage", () => {
-  it("removes the share settings of the old Log Analyzer and does not take them over", () => {
-    const browser = createBrowser({
-      log_analyzer_share_types: JSON.stringify({ joinPu: true }),
-    });
-
-    const layer = browser.openTab();
-
-    expect(browser.storage.values.has("log_analyzer_share_types")).toBe(false);
-    expect(layer.getSettings().logEntryTypes[LogAnalyzerEntryType.JoinPu]).toBe(
-      false,
-    );
   });
 });

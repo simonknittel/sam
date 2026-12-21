@@ -12,14 +12,12 @@ import {
   type LocalAccessLayer,
 } from "@sam-monorepo/remote-control-program-runtime";
 import {
-  claimLegacyAutostart,
   getAutostartStorageKey,
   getRuntimeId,
   readAutostart,
   writeAutostart,
 } from "./browserSettings";
 import {
-  claimLegacyLogFolder,
   isBrowserRuntimeSupported,
   loadLogFolder,
   pickLogFolder,
@@ -485,17 +483,6 @@ export class BrowserRuntimeController {
 
     this.#update({ tabRole: BrowserRuntimeTabRole.Leader });
     this.#publishLeaderState(connection, leadership);
-
-    try {
-      claimLegacyAutostart(localStorage, citizenId);
-      await claimLegacyLogFolder(citizenId);
-    } catch (error) {
-      console.error(
-        "[Remote Control Program] Error taking over the settings of the old Log Analyzer:",
-        error,
-      );
-    }
-    if (connection.leadership !== leadership) return;
 
     const isAutostartEnabled = readAutostart(localStorage, citizenId);
     this.#update({ isAutostartEnabled });
