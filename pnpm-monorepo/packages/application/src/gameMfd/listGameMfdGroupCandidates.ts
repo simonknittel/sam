@@ -8,10 +8,7 @@ import type { Actor } from "../actor.js";
 import type { CitizenReference } from "../citizenReference.js";
 import type { ApplicationContext } from "../context.js";
 import { readCurrentFriendStates } from "../friendList/currentFriendStates.js";
-import {
-  listRequestableOwners,
-  requireRemoteControlProgramUse,
-} from "../remoteControlProgram/index.js";
+import { requireRemoteControlProgramUse } from "../remoteControlProgram/index.js";
 import { withSpan } from "../withSpan.js";
 
 /**
@@ -62,7 +59,7 @@ const getUniverseShard = (state: CurrentState): string | null =>
 /**
  * The citizens whom the group widgets of the Game MFD can list: the citizens
  * of the friend list (`readCurrentFriendStates()`), with the actions that
- * their grants give to the viewer (`listRequestableOwners()`), and whether
+ * their grants give to the viewer, and whether
  * their game sends data now and is on the shard of the viewer. The view reads
  * it at an interval. It reads only the stored states and creates no watch
  * lease, thus a citizen whom no widget shows causes no traffic of the live
@@ -80,13 +77,11 @@ export const listGameMfdGroupCandidates = (
   withSpan(context, "listGameMfdGroupCandidates", async () => {
     requireRemoteControlProgramUse(actor);
 
-    const [{ viewer, friends, currentStates }, requestableOwners] =
-      await Promise.all([
-        readCurrentFriendStates(context, actor),
-        listRequestableOwners(context, actor, {
-          capability_id: CapabilityId.GameActions,
-        }),
-      ]);
+    const { viewer, friends, currentStates } = await readCurrentFriendStates(
+      context,
+      actor,
+      { actionCapabilityId: CapabilityId.GameActions },
+    );
 
     const onlineCitizenIds = new Set(
       currentStates.map(({ owner_id }) => owner_id),
@@ -98,17 +93,11 @@ export const listGameMfdGroupCandidates = (
       }),
     );
     const viewerShard = shardsByCitizenId.get(viewer.id) ?? null;
-    const actionNamesByCitizenId = new Map(
-      requestableOwners.owners.map(({ citizen, actionNames }) => [
-        citizen.id,
-        actionNames,
-      ]),
-    );
 
     return {
-      candidates: friends.map((citizen) => ({
+      candidates: friends.map(({ citizen, actionNames }) => ({
         citizen,
-        actionNames: actionNamesByCitizenId.get(citizen.id) ?? [],
+        actionNames,
         isOnline: onlineCitizenIds.has(citizen.id),
         isOnSameShard:
           viewerShard !== null &&

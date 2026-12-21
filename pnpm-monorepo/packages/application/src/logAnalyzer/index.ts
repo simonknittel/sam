@@ -4,5 +4,8 @@ export {
   readLogAnalyzerEntries,
   renewLogAnalyzerWatchLease,
   renewLogAnalyzerWatchLeaseInputSchema,
+  type LogAnalyzerSharingOwner,
+  type LogAnalyzerSharingOwners,
+  type LogAnalyzerWatchLeaseRenewal,
   type RenewLogAnalyzerWatchLeaseInput,
 } from "./logAnalyzerEntries.js";

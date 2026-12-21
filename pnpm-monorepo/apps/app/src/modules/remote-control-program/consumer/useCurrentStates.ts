@@ -3,6 +3,7 @@ import { useChannelsContext } from "@/modules/pusher/components/ChannelsContext"
 import { api } from "@/trpc/react";
 import {
   getRemoteControlProgramChannelName,
+  type LiveUpdateInterval,
   type StateCapabilityId,
 } from "@sam-monorepo/domain";
 import { useNow } from "next-intl";
@@ -13,11 +14,7 @@ import {
   getCurrentStateView,
   type CurrentStateView,
 } from "./currentStates";
-import {
-  CurrentStatesConsumer,
-  type TrpcClient,
-  type WatchCurrentStatesProcedure,
-} from "./CurrentStatesConsumer";
+import { CurrentStatesConsumer } from "./CurrentStatesConsumer";
 import { watchRealtimeChannel } from "./realtimeChannel";
 
 /**
@@ -51,13 +48,12 @@ export interface CurrentStates {
  * Use it in one component of a control UI, and give its value to the other
  * components: each use registers its own watch leases. Give the lists in a
  * stable order: the hook compares them by their items. A maximum of
- * `MAXIMUM_WATCHED_OWNERS` owners. `createProcedure` gives the procedure
- * of the control UI; the hook calls it once.
+ * `MAXIMUM_WATCHED_OWNERS` owners. The hook reads `updateInterval` once.
  */
 export const useCurrentStates = (
   ownerCitizenIds: readonly string[],
   capabilityIds: readonly StateCapabilityId[],
-  createProcedure: (client: TrpcClient) => WatchCurrentStatesProcedure,
+  updateInterval: LiveUpdateInterval,
 ): CurrentStates => {
   const authentication = useAuthentication();
   const ownCitizenId = authentication
@@ -70,10 +66,11 @@ export const useCurrentStates = (
 
   const [consumer] = useState(
     () =>
-      new CurrentStatesConsumer(utils.client, createProcedure(utils.client), {
-        ownerCitizenIds,
-        capabilityIds,
-      }),
+      new CurrentStatesConsumer(
+        utils.client,
+        { ownerCitizenIds, capabilityIds },
+        updateInterval,
+      ),
   );
   const state = useSyncExternalStore(
     consumer.subscribe,

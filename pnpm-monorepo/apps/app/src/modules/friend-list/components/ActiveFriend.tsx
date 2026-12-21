@@ -1,5 +1,7 @@
 import { CitizenLink } from "@/modules/common/components/CitizenLink";
-import { LiveStatusPopover } from "@/modules/events/components/LineupLiveStatus/LiveStatusPopover";
+import { LiveStatusPopover } from "@/modules/remote-control-program/components/live-status/LiveStatusPopover";
+import { formatSessionState } from "@/modules/remote-control-program/components/live-status/liveStatusTexts";
+import type { PresenceStateViews } from "@/modules/remote-control-program/consumer/currentStates";
 import type { CitizenReference } from "@sam-monorepo/application";
 import { useRef, type ComponentProps } from "react";
 import {
@@ -13,17 +15,16 @@ import {
 import {
   formatLocomotion,
   formatServerFramesPerSecond,
-  formatSessionState,
   formatVehicleType,
 } from "../utils/friendListTexts";
-import type { FriendActivity, FriendStateViews } from "../utils/friendStatus";
+import type { FriendActivity } from "../utils/friendStatus";
 import { FriendActivityRow } from "./FriendActivityRow";
 
 interface Props {
   readonly citizen: CitizenReference;
   /** Null until the first snapshot of the states */
   readonly activity: FriendActivity | null;
-  readonly views: FriendStateViews;
+  readonly views: PresenceStateViews;
   readonly now: Date;
 }
 

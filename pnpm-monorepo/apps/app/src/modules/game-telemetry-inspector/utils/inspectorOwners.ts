@@ -1,3 +1,4 @@
+import { findListedOwner } from "@/modules/remote-control-program/utils/listedOwners";
 import type { RouterOutputs } from "@/trpc/react";
 import { GAME_ACTION_NAMES, STATE_CAPABILITY_IDS } from "@sam-monorepo/domain";
 
@@ -6,22 +7,20 @@ export type InspectorOwners =
 
 export type InspectorOwner = InspectorOwners["owners"][number];
 
+/** The text of an owner in the selection */
+export const getOwnerLabel = (owner: InspectorOwner, name: string) =>
+  owner.liveCapabilityIds.length > 0 ? name : `${name} (nur Aktionen)`;
+
 /**
- * The listed owner of the citizen id: the viewer, who sees all own data and
- * requests all own actions, or an owner who shares with the viewer.
- * Undefined for a different citizen, for example from a link to a citizen
- * who does not share any more.
+ * The viewer sees all own data and requests all own actions (see
+ * `findListedOwner()`)
  */
-export const findListedOwner = (
+export const findInspectorOwner = (
   owners: InspectorOwners,
   citizenId: string,
-): InspectorOwner | undefined => {
-  if (citizenId === owners.viewer.id)
-    return {
-      citizen: owners.viewer,
-      liveCapabilityIds: [...STATE_CAPABILITY_IDS],
-      actionNames: [...GAME_ACTION_NAMES],
-    };
-
-  return owners.owners.find(({ citizen }) => citizen.id === citizenId);
-};
+) =>
+  findListedOwner(owners, citizenId, {
+    citizen: owners.viewer,
+    liveCapabilityIds: [...STATE_CAPABILITY_IDS],
+    actionNames: [...GAME_ACTION_NAMES],
+  });

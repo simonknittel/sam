@@ -15,25 +15,19 @@ import {
   type LogFeedEntryOwner,
 } from "./logFeedEntry";
 
-/** The entries that a consumer shows */
+/**
+ * The entries that a consumer shows: the own entries and the entries of all
+ * owners who share with the viewer
+ */
 export interface LogFeedScope {
   /** The time of the observation. `end` is exclusive. */
   readonly entryWindow: EntryWindow;
-  /**
-   * The owners. Null: the own entries and the entries of all owners who
-   * share with the viewer.
-   */
-  readonly ownerCitizenIds: readonly string[] | null;
 }
 
-const createScopeFilter = ({ entryWindow, ownerCitizenIds }: LogFeedScope) => {
-  const ownerCitizenIdSet =
-    ownerCitizenIds === null ? null : new Set(ownerCitizenIds);
-
-  return (entry: LogFeedEntry) =>
-    isInVisibleTimeRange(entryWindow, entry.eventAt) &&
-    (ownerCitizenIdSet === null || ownerCitizenIdSet.has(entry.owner.id));
-};
+const createScopeFilter =
+  ({ entryWindow }: LogFeedScope) =>
+  (entry: LogFeedEntry) =>
+    isInVisibleTimeRange(entryWindow, entry.eventAt);
 
 /** The own entries of the browser runtime. None without an own citizen. */
 export const toLocalLogFeedEntries = (
@@ -186,7 +180,7 @@ export const retainRelayEntries = (
   };
 };
 
-/** An owner of `listSharingOwners()` and its grants (decision 30) */
+/** An owner of `listLogAnalyzerSharingOwners()` and its grants (decision 30) */
 interface SharingOwnerGrants extends ReadAccessGrants {
   readonly citizen: { readonly id: string };
 }
@@ -202,7 +196,7 @@ interface RelayEntryFilterInput {
   /**
    * The other owners outside of `sharingOwners` whose access a read of the
    * app confirmed, when the list of the owners is not complete
-   * (`hasMoreOwners` of `listSharingOwners()`). The filter keeps all their
+   * (`hasMoreOwners` of `listLogAnalyzerSharingOwners()`). The filter keeps all their
    * entries: the read gave only the entries that the viewer can read.
    */
   readonly confirmedOwnerCitizenIds?: ReadonlySet<string>;

@@ -2,11 +2,11 @@ import {
   getCountermeasureSeverities,
   getShipValueSeverities,
   getVitalSeverities,
-  LiveStatusSeverity,
   type CountermeasureSeverities,
+  type LiveStatusSeverity,
   type ShipValueSeverities,
   type VitalSeverities,
-} from "@/modules/events/utils/lineupLiveStatus";
+} from "@/modules/remote-control-program/utils/liveStatus";
 import { GaugeFieldId, type PlayerStatusValue } from "@sam-monorepo/domain";
 import { HudIconName } from "../utils/hudIcons";
 
@@ -44,18 +44,6 @@ const getCountermeasureSeverity =
     vehicle?.countermeasures
       ? getCountermeasureSeverities(vehicle.countermeasures)[name]
       : null;
-
-const getBoostSeverity: SeverityReader = ({ vehicle }) =>
-  vehicle?.boost.is_critical ? LiveStatusSeverity.High : null;
-
-const getCrimeStatSeverity: SeverityReader = ({ vitals }) => {
-  if (!vitals) return null;
-
-  if (vitals.crime_stat >= 4) return LiveStatusSeverity.High;
-  if (vitals.crime_stat >= 3) return LiveStatusSeverity.Medium;
-  if (vitals.crime_stat >= 1) return LiveStatusSeverity.Low;
-  return LiveStatusSeverity.None;
-};
 
 /** The look of each value of the game */
 export const GAUGE_PRESENTATIONS: Readonly<
@@ -107,7 +95,7 @@ export const GAUGE_PRESENTATIONS: Readonly<
   },
   [GaugeFieldId.CrimeStat]: {
     label: "CRIMESTAT",
-    getSeverity: getCrimeStatSeverity,
+    getSeverity: getVitalSeverity("crimeStat"),
     isRating: true,
   },
 
@@ -132,12 +120,12 @@ export const GAUGE_PRESENTATIONS: Readonly<
   [GaugeFieldId.BoostOutput]: { label: "BOOST OUT" },
   [GaugeFieldId.BoostReserves]: {
     label: "BOOST",
-    getSeverity: getBoostSeverity,
+    getSeverity: getShipValueSeverity("boost"),
   },
   [GaugeFieldId.BoostEngaged]: { label: "BOOST ON" },
   [GaugeFieldId.BoostCritical]: {
     label: "BOOST LOW",
-    getSeverity: getBoostSeverity,
+    getSeverity: getShipValueSeverity("boost"),
   },
   [GaugeFieldId.Hull]: {
     label: "HULL",

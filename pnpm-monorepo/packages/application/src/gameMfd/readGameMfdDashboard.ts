@@ -52,8 +52,8 @@ export interface GameMfdDashboardDetails extends GameMfdDashboardConfiguration {
 
 /**
  * The configuration of one dashboard. It contains no data of the game: each
- * viewer reads the own data with `watchGameMfdStates()`, and the data of the
- * citizens of the group widgets with `watchGameMfdGroupStates()`.
+ * viewer reads the own data and the data of the citizens of the group
+ * widgets with `watchCurrentStates()`.
  *
  * @throws ForbiddenError and NotFoundError the errors of
  * `requireReadableGameMfdDashboard()`

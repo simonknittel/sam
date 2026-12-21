@@ -1,13 +1,20 @@
-import { CapabilityId } from "@sam-monorepo/domain";
+import {
+  CapabilityId,
+  WatchLeaseRenewal,
+  type ReadAccessGrants,
+} from "@sam-monorepo/domain";
 import type * as z from "zod";
 import { requirePermission, type Actor } from "../actor.js";
+import type { CitizenReference } from "../citizenReference.js";
 import type { ApplicationContext } from "../context.js";
+import { ConflictError } from "../errors.js";
 import {
-  listSharingOwners,
+  listOwnersOfViewer,
   readFeedEntries,
   renewWatchLease,
   renewWatchLeaseInputSchema,
   type ReadFeedEntriesInput,
+  type WatchLease,
 } from "../remoteControlProgram/index.js";
 
 /**
@@ -38,28 +45,60 @@ export const readLogAnalyzerEntries = async (
 };
 
 /**
+ * An owner and the grants that give the viewer access (decision 30).
+ * `getVisibleTimeRanges()` of the domain gives the entries of a time.
+ */
+export interface LogAnalyzerSharingOwner extends ReadAccessGrants {
+  readonly citizen: CitizenReference;
+}
+
+export interface LogAnalyzerSharingOwners {
+  /** Sorted by the handle */
+  readonly owners: LogAnalyzerSharingOwner[];
+  /** True when more owners share than the list contains */
+  readonly hasMoreOwners: boolean;
+}
+
+/**
  * The other owners whose entries the viewer can read now, with their grants
- * (see `listSharingOwners()`)
+ * (see `listOwnersOfViewer()`)
  *
  * @throws ForbiddenError without `logAnalyzer;read`, and the errors of
- * `listSharingOwners()`
+ * `listOwnersOfViewer()`
  */
 export const listLogAnalyzerSharingOwners = async (
   context: ApplicationContext,
   actor: Actor,
-) => {
+): Promise<LogAnalyzerSharingOwners> => {
   requireLogAnalyzerRead(actor);
-  return listSharingOwners(context, actor, {
-    capability_id: CapabilityId.LogEntries,
+  const { owners, hasMoreOwners } = await listOwnersOfViewer(context, actor, {
+    capabilityIds: [CapabilityId.LogEntries],
   });
+
+  return {
+    owners: owners.flatMap(({ citizen, grantsByCapabilityId }) => {
+      const grants = grantsByCapabilityId.get(CapabilityId.LogEntries);
+      return grants ? [{ citizen, ...grants }] : [];
+    }),
+    hasMoreOwners,
+  };
 };
 
+/** The feed shows the entries of all owners that the viewer can read */
 export const renewLogAnalyzerWatchLeaseInputSchema =
-  renewWatchLeaseInputSchema.omit({ capability_id: true });
+  renewWatchLeaseInputSchema.pick({ consumer_id: true });
 
 export type RenewLogAnalyzerWatchLeaseInput = z.output<
   typeof renewLogAnalyzerWatchLeaseInputSchema
 >;
+
+/** Like the renewal of a consumer of the states (`WatchLeaseRenewalResult`) */
+export type LogAnalyzerWatchLeaseRenewal =
+  | { readonly status: WatchLeaseRenewal.Renewed; readonly lease: WatchLease }
+  | {
+      readonly status:
+        WatchLeaseRenewal.WithoutRelay | WatchLeaseRenewal.TooManyLeases;
+    };
 
 /**
  * The watch lease of `log_entries` (see `renewWatchLease()`). The check of
@@ -67,16 +106,31 @@ export type RenewLogAnalyzerWatchLeaseInput = z.output<
  * after a removal of the permission.
  *
  * @throws ForbiddenError without `logAnalyzer;read`, and the errors of
- * `renewWatchLease()`
+ * `renewWatchLease()` except the `ConflictError`
  */
 export const renewLogAnalyzerWatchLease = async (
   context: ApplicationContext,
   actor: Actor,
   input: RenewLogAnalyzerWatchLeaseInput,
-) => {
+): Promise<LogAnalyzerWatchLeaseRenewal> => {
   requireLogAnalyzerRead(actor);
-  return renewWatchLease(context, actor, {
-    ...input,
-    capability_id: CapabilityId.LogEntries,
-  });
+  // No entry arrives through the relay, thus a lease has no effect
+  if (context.relay === null) return { status: WatchLeaseRenewal.WithoutRelay };
+
+  try {
+    return {
+      status: WatchLeaseRenewal.Renewed,
+      lease: await renewWatchLease(context, actor, {
+        consumer_id: input.consumer_id,
+        capability_id: CapabilityId.LogEntries,
+        owner_citizen_ids: [],
+      }),
+    };
+  } catch (error) {
+    // The reads still work: the consumer reads the new entries at its renewals
+    if (error instanceof ConflictError)
+      return { status: WatchLeaseRenewal.TooManyLeases };
+
+    throw error;
+  }
 };

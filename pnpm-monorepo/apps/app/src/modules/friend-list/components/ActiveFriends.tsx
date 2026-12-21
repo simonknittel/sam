@@ -1,5 +1,6 @@
+import type { PresenceStateViews } from "@/modules/remote-control-program/consumer/currentStates";
 import type { CitizenReference } from "@sam-monorepo/application";
-import type { FriendActivity, FriendStateViews } from "../utils/friendStatus";
+import type { FriendActivity } from "../utils/friendStatus";
 import { groupFriendsByShard } from "../utils/groupFriendsByShard";
 import { ActiveFriend } from "./ActiveFriend";
 import { FriendItems } from "./FriendItems";
@@ -9,7 +10,7 @@ interface Friend {
   readonly citizen: CitizenReference;
   /** Null until the first snapshot of the states */
   readonly activity: FriendActivity | null;
-  readonly views: FriendStateViews;
+  readonly views: PresenceStateViews;
 }
 
 interface Props {

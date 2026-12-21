@@ -1,6 +1,6 @@
 "use client";
 
-import { QueryErrorNote } from "@/modules/auec-wallet/components/QueryErrorNote";
+import { QueryErrorNote } from "@/modules/remote-control-program/components/QueryErrorNote";
 import type { FriendListQuery } from "../hooks/useFriendListQuery";
 import { FriendListLoading } from "./FriendListLoading";
 import { Friends } from "./Friends";

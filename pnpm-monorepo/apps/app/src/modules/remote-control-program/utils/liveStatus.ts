@@ -1,12 +1,8 @@
-import { getServerActivity } from "@/modules/friend-list/utils/friendStatus";
 import {
-  CurrentStateStatus,
-  type CurrentStateView,
-} from "@/modules/remote-control-program/consumer/currentStates";
-import {
+  CapabilityId,
   GameEventType,
   isOutsideOfUniverse,
-  type CapabilityId,
+  type GameDebugInfo,
   type LifeEvent,
   type LocationValue,
   type PlayerVitals,
@@ -14,15 +10,24 @@ import {
   type TrackedContract,
   type VehicleStatus,
 } from "@sam-monorepo/domain";
+import {
+  CurrentStateStatus,
+  getCurrentSessionState,
+  hideOutsideOfUniverse,
+  type CurrentStateView,
+  type PresenceStateViews,
+} from "../consumer/currentStates";
 
 /**
  * The derivations of the lineup status (see "Lineup status" of
- * `docs/architecture/remote-control-program/README.md`). The connector uploads raw
- * values (principle 15), thus the limits stay in the app. The limits of the
- * health, the oxygen, the body temperature, the fuel, the outside
- * temperature and the radiation are the limits of the official display of
- * the game (`fields.toml` of the SDK `cig-oss/starcitizen-sdk`, tag
- * `sc-5.0.4`). The SDK has no limits for the other values.
+ * `docs/architecture/remote-control-program/README.md`). The popover of the
+ * lineup and of the friend list, the Game MFD and the Game Telemetry
+ * Inspector use the same limits. The connector uploads raw values (principle
+ * 15), thus the limits stay in the app. The limits of the health, the
+ * oxygen, the body temperature, the fuel, the outside temperature and the
+ * radiation are the limits of the official display of the game
+ * (`fields.toml` of the SDK `cig-oss/starcitizen-sdk`, tag `sc-5.0.4`). The
+ * SDK has no limits for the other values.
  */
 
 /**
@@ -115,6 +120,9 @@ const HEART_RATE_LIMITS: SeverityLimits = { low: 90, high: 170 };
 const LOW_SUPPLY = 40;
 const VERY_LOW_SUPPLY = 25;
 const EMPTY_SUPPLY = 10;
+
+/** The CrimeStat from 0 to 5: from 1 yellow, from 3 orange, from 4 red */
+const CRIME_STAT_LIMITS: SeverityLimits = { low: 1, medium: 3, high: 4 };
 
 /** The decoys or the noise: below this count yellow, at 0 red */
 const LOW_COUNTERMEASURE_COUNT = 3;
@@ -229,6 +237,9 @@ const getSupplyPersonSeverity = (supply: StatValue) => {
 const getBreathableAirSeverity = (hasBreathableAir: boolean) =>
   hasBreathableAir ? LiveStatusSeverity.None : LiveStatusSeverity.High;
 
+const getCrimeStatSeverity = (crimeStat: number) =>
+  getHighValueSeverity(crimeStat, CRIME_STAT_LIMITS);
+
 /** The severities of the values of the vitals with limits, for the popover */
 export interface VitalSeverities {
   readonly health: LiveStatusSeverity;
@@ -240,6 +251,7 @@ export interface VitalSeverities {
   readonly outsideTemperature: LiveStatusSeverity;
   readonly radiation: LiveStatusSeverity;
   readonly breathableAir: LiveStatusSeverity;
+  readonly crimeStat: LiveStatusSeverity;
 }
 
 export const getVitalSeverities = (vitals: PlayerVitals): VitalSeverities => ({
@@ -252,6 +264,7 @@ export const getVitalSeverities = (vitals: PlayerVitals): VitalSeverities => ({
   outsideTemperature: getOutsideTemperatureSeverity(vitals.outside_temperature),
   radiation: getRadiationSeverity(vitals.ambient_radiation_rate),
   breathableAir: getBreathableAirSeverity(vitals.has_breathable_air),
+  crimeStat: getCrimeStatSeverity(vitals.crime_stat),
 });
 
 /**
@@ -345,6 +358,8 @@ export interface ShipValueSeverities {
   readonly shields: LiveStatusSeverity;
   readonly hydrogenFuel: LiveStatusSeverity;
   readonly quantumFuel: LiveStatusSeverity;
+  /** Red when the reserves are too low for the boost */
+  readonly boost: LiveStatusSeverity;
 }
 
 const getShieldSeverity = ({ shields, power }: VehicleStatus) => {
@@ -363,6 +378,9 @@ export const getShipValueSeverities = (
   shields: getShieldSeverity(vehicle),
   hydrogenFuel: getFuelSeverity(vehicle.hydrogen_fuel),
   quantumFuel: getFuelSeverity(vehicle.quantum_fuel),
+  boost: vehicle.boost.is_critical
+    ? LiveStatusSeverity.High
+    : LiveStatusSeverity.None,
 });
 
 /**
@@ -387,6 +405,16 @@ export const getShipSeverity = (vehicle: VehicleStatus): LiveStatusSeverity => {
   ]);
 };
 
+/** The shard and the server. Null: without the debug info of the game. */
+export const getServerActivity = (debugInfo: GameDebugInfo | null) => ({
+  shard: debugInfo?.shard ?? null,
+  // The mapping gives 0 when the game does not tell the value
+  serverFramesPerSecond:
+    debugInfo && debugInfo.server_frames_per_second > 0
+      ? debugInfo.server_frames_per_second
+      : null,
+});
+
 /** The statuses of a state without a value */
 export type StatusWithoutValue = Extract<
   CurrentStateView<CapabilityId.PlayerStatus>,
@@ -403,13 +431,6 @@ export type LineupStatusPartView<Part> =
       readonly status: CurrentStateStatus.Stale | CurrentStateStatus.Current;
       readonly value: Part;
     };
-
-/** The states of one citizen, as the consumer client gives them */
-export interface LineupStateViews {
-  readonly playerStatus: CurrentStateView<CapabilityId.PlayerStatus>;
-  readonly location: CurrentStateView<CapabilityId.Location>;
-  readonly gameSession: CurrentStateView<CapabilityId.GameSession>;
-}
 
 export interface LineupStatus {
   readonly vitals: LineupStatusPartView<PlayerVitals>;
@@ -429,13 +450,13 @@ export interface LineupStatus {
   readonly sessionStateOutsideOfUniverse: number | null;
 }
 
-const NO_VALUE = { status: CurrentStateStatus.NoValue, value: null } as const;
-
 const getPartView = <Part>(
   status: CurrentStateStatus.Stale | CurrentStateStatus.Current,
   value: Part | null,
 ): LineupStatusPartView<Part> =>
-  value === null ? NO_VALUE : { status, value };
+  value === null
+    ? { status: CurrentStateStatus.NoValue, value: null }
+    : { status, value };
 
 const getPlayerParts = (
   view: CurrentStateView<CapabilityId.PlayerStatus>,
@@ -463,61 +484,37 @@ const getPlayerParts = (
 /**
  * The parts of the lineup status of one citizen. An empty part shows like a
  * state without a value: the game gives no vitals, or the player sits in no
- * powered vehicle. In the main menu and in a loading screen, the last values
- * of the universe are not stale yet, but no longer correct: the parts have no
- * value then.
+ * powered vehicle. Outside of the universe, the parts and the server have
+ * no value (see `hideOutsideOfUniverse()`).
  */
 export const getLineupStatus = ({
   playerStatus,
   location,
   gameSession,
-}: LineupStateViews): LineupStatus => {
-  const sessionState =
-    gameSession.status === CurrentStateStatus.Current
-      ? gameSession.state.value.state
-      : null;
-
-  if (isOutsideOfUniverse(sessionState))
-    return {
-      vitals: NO_VALUE,
-      vehicle: NO_VALUE,
-      location: NO_VALUE,
-      lifeState: null,
-      contract: null,
-      ...getServerActivity(null),
-      sessionStateOutsideOfUniverse: sessionState,
-    };
+}: PresenceStateViews): LineupStatus => {
+  const sessionState = getCurrentSessionState(gameSession);
+  const isInUniverse = !isOutsideOfUniverse(sessionState);
+  const shownLocation = hideOutsideOfUniverse(
+    CapabilityId.Location,
+    location,
+    sessionState,
+  );
 
   return {
-    ...getPlayerParts(playerStatus),
+    ...getPlayerParts(
+      hideOutsideOfUniverse(
+        CapabilityId.PlayerStatus,
+        playerStatus,
+        sessionState,
+      ),
+    ),
     location:
-      location.state === null
-        ? { status: location.status, value: null }
-        : { status: location.status, value: location.state.value },
-    ...getServerActivity(gameSession.state?.value.debug ?? null),
-    sessionStateOutsideOfUniverse: null,
+      shownLocation.state === null
+        ? { status: shownLocation.status, value: null }
+        : { status: shownLocation.status, value: shownLocation.state.value },
+    ...getServerActivity(
+      isInUniverse ? (gameSession.state?.value.debug ?? null) : null,
+    ),
+    sessionStateOutsideOfUniverse: isInUniverse ? null : sessionState,
   };
 };
-
-type LineupStateView = LineupStateViews[keyof LineupStateViews];
-
-/** A view with a value */
-export type LineupStateViewWithValue = Extract<
-  LineupStateView,
-  { readonly receivedAt: Date }
->;
-
-/** For the age of the lineup status. Null when no state has a value. */
-export const getNewestStateView = ({
-  playerStatus,
-  location,
-  gameSession,
-}: LineupStateViews) =>
-  [playerStatus, location, gameSession].reduce<LineupStateViewWithValue | null>(
-    (newest, view) =>
-      view.state !== null &&
-      (newest === null || view.receivedAt > newest.receivedAt)
-        ? view
-        : newest,
-    null,
-  );

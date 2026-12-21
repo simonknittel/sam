@@ -3,8 +3,10 @@
 import Note from "@/modules/common/components/Note";
 import { SkeletonTile } from "@/modules/common/components/SkeletonTile";
 import { useStoredValue } from "@/modules/common/utils/useStoredValue";
+import { QueryErrorNote } from "@/modules/remote-control-program/components/QueryErrorNote";
 import { SharingPopoverLink } from "@/modules/remote-control-program/components/sharing-popover/SharingPopoverLink";
 import { DESKTOP_COMPANION_LOCATION } from "@/modules/remote-control-program/components/sharing-popover/SharingPopoverTab";
+import { getListedCitizenName } from "@/modules/remote-control-program/utils/listedOwners";
 import { api, type RouterOutputs } from "@/trpc/react";
 import {
   DEFAULT_AUEC_WALLET_RANGE_PRESET,
@@ -14,9 +16,8 @@ import {
 import { useQueryStates } from "nuqs";
 import { useEffect, useState } from "react";
 import {
-  findListedOwner,
+  findWalletOwner,
   getOwnerAccess,
-  getOwnerDisplayName,
   OwnerAccess,
   type WalletOwners,
 } from "../utils/walletOwners";
@@ -30,7 +31,6 @@ import {
   walletSearchParams,
   type WalletSearchParams,
 } from "../utils/walletSearchParams";
-import { QueryErrorNote } from "./QueryErrorNote";
 import { WalletLogList } from "./WalletLogList";
 import { WalletOverview } from "./WalletOverview";
 import { WalletToolbar } from "./WalletToolbar";
@@ -91,7 +91,7 @@ export const WalletView = ({ owners, patches }: Props) => {
 
   const ownerCitizenId = searchParams.citizen ?? owners.viewer.id;
   const isOwnWallet = ownerCitizenId === owners.viewer.id;
-  const owner = findListedOwner(owners, ownerCitizenId);
+  const owner = findWalletOwner(owners, ownerCitizenId);
 
   const gameEnvironmentsQuery = api.auecWallet.listGameEnvironments.useQuery(
     { owner_citizen_id: ownerCitizenId },
@@ -217,7 +217,7 @@ export const WalletView = ({ owners, patches }: Props) => {
         />
       );
 
-    const ownerName = getOwnerDisplayName(owner.citizen);
+    const ownerName = getListedCitizenName(owner.citizen);
     const access = getOwnerAccess(owner);
 
     return (

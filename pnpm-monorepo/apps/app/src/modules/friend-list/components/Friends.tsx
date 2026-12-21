@@ -1,31 +1,18 @@
 import { EmptyState } from "@/modules/common/components/EmptyState";
-import Note from "@/modules/common/components/Note";
-import type {
-  TrpcClient,
-  WatchCurrentStatesProcedure,
-} from "@/modules/remote-control-program/consumer/CurrentStatesConsumer";
+import { ConsumerProblemNote } from "@/modules/remote-control-program/components/ConsumerProblemNote";
 import { useCurrentStates } from "@/modules/remote-control-program/consumer/useCurrentStates";
 import type { RouterOutputs } from "@/trpc/react";
-import { CapabilityId, type StateCapabilityId } from "@sam-monorepo/domain";
+import {
+  CapabilityId,
+  LiveUpdateInterval,
+  PRESENCE_CAPABILITY_IDS,
+} from "@sam-monorepo/domain";
 import { useMemo } from "react";
-import { PROBLEM_TEXTS } from "../utils/friendListTexts";
 import { getFriendStatus, isFriendStatusLoading } from "../utils/friendStatus";
 import { ActiveFriends } from "./ActiveFriends";
 import { FriendItems } from "./FriendItems";
 import { FriendSection } from "./FriendSection";
 import { InactiveFriend } from "./InactiveFriend";
-
-/** The procedure accepts only these */
-const FRIEND_LIST_CAPABILITY_IDS: readonly StateCapabilityId[] = [
-  CapabilityId.PlayerStatus,
-  CapabilityId.Location,
-  CapabilityId.GameSession,
-];
-
-const createFriendListProcedure =
-  (client: TrpcClient): WatchCurrentStatesProcedure =>
-  (input, options) =>
-    client.friendList.watchCurrentStates.mutate(input, options);
 
 interface Props {
   readonly friendList: RouterOutputs["friendList"]["listFriends"];
@@ -44,8 +31,8 @@ export const Friends = ({ friendList }: Props) => {
   );
   const { getState, now, problem } = useCurrentStates(
     citizenIds,
-    FRIEND_LIST_CAPABILITY_IDS,
-    createFriendListProcedure,
+    PRESENCE_CAPABILITY_IDS,
+    LiveUpdateInterval.Slow,
   );
 
   const citizensWithStatus = listedCitizens.map(({ citizen, isActive }) => {
@@ -70,11 +57,10 @@ export const Friends = ({ friendList }: Props) => {
   const inactiveCitizens = citizensWithStatus.filter(
     ({ isActive }) => !isActive,
   );
-  const problemText = problem === null ? null : PROBLEM_TEXTS[problem];
 
   return (
     <div className="flex flex-col gap-4">
-      {problemText && <Note type="error" message={problemText} />}
+      {problem && <ConsumerProblemNote problem={problem} data="Live-Daten" />}
 
       {activeCitizens.length > 0 && (
         <FriendSection title="Online" count={activeCitizens.length}>

@@ -1,7 +1,6 @@
 "use client";
 
 import { AsciiSpinner } from "@/modules/common/components/AsciiSpinner";
-import Note from "@/modules/common/components/Note";
 import Tab from "@/modules/common/components/tabs/Tab";
 import TabPanel from "@/modules/common/components/tabs/TabPanel";
 import {
@@ -12,7 +11,7 @@ import { useRef, useState, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { LogFolderState } from "../../runtime/types";
 import { useBrowserRuntime } from "../../runtime/useBrowserRuntime";
-import { SESSION_EXPIRED_TEXT } from "../../utils/remoteControlProgramTexts";
+import { QueryErrorNote } from "../QueryErrorNote";
 import { ActionLogSection } from "./ActionLogSection";
 import { RuntimesSection } from "./RuntimesSection";
 import { SharedWithOthersSection } from "./SharedWithOthersSection";
@@ -32,14 +31,6 @@ import { SHARING_POPOVER_TITLE } from "./useSharingPopoverTrigger";
 type ReadError = NonNullable<
   ReturnType<typeof useSharingPopoverQuery>["error"]
 >;
-
-/** The text of a failed read of the data of the server */
-const getReadErrorText = ({ data, message }: ReadError) => {
-  if (data?.code === "UNAUTHORIZED") return SESSION_EXPIRED_TEXT;
-  // The procedure gives a German text (see `getSharingPopover`)
-  if (data?.code === "FORBIDDEN") return message;
-  return "Die Daten konnten nicht geladen werden.";
-};
 
 interface Props {
   /** For example the Log Analyzer asks for the log folder. Null: the trigger opened the popover. */
@@ -204,16 +195,12 @@ const ServerState = ({ isPending, error, onRetry }: ServerStateProps) => {
   if (!error) return null;
 
   return (
-    <div role="alert" className="mb-4 flex flex-col gap-2">
-      <Note type="error" message={getReadErrorText(error)} />
-
-      <button
-        type="button"
-        onClick={onRetry}
-        className="cursor-pointer self-start font-mono text-sm text-interaction-500 uppercase hover:underline focus-visible:underline active:text-interaction-300"
-      >
-        Erneut versuchen
-      </button>
+    <div role="alert" className="mb-4">
+      <QueryErrorNote
+        error={error}
+        fallbackText="Die Daten konnten nicht geladen werden."
+        onRetry={onRetry}
+      />
     </div>
   );
 };

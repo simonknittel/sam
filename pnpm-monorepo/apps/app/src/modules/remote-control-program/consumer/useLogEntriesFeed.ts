@@ -1,7 +1,7 @@
 import { useAuthentication } from "@/modules/auth/hooks/useAuthentication";
 import { useChannelsContext } from "@/modules/pusher/components/ChannelsContext";
 import { api } from "@/trpc/react";
-import type { SharingOwner } from "@sam-monorepo/application";
+import type { LogAnalyzerSharingOwner } from "@sam-monorepo/application";
 import { getRemoteControlProgramChannelName } from "@sam-monorepo/domain";
 import type { EntryWindow } from "@sam-monorepo/remote-control-program-runtime";
 import { useEffect, useState, useSyncExternalStore } from "react";
@@ -37,17 +37,12 @@ export interface LogEntriesFeedOptions {
    * files of this window.
    */
   readonly entryWindow: EntryWindow;
-  /**
-   * The owners whose entries the consumer shows, a maximum of
-   * `MAXIMUM_WATCHED_OWNERS`. Null: the own entries and the entries of all
-   * owners who share with the viewer.
-   */
-  readonly ownerCitizenIds?: readonly string[] | null;
 }
 
 export interface LogEntriesFeed {
   /**
-   * The entries of the window and the owners, from the oldest to the newest
+   * The own entries of the window and the entries of all owners who share
+   * with the viewer, from the oldest to the newest
    * (`compareLogFeedEntries()`), one entry for each key
    */
   readonly entries: readonly LogFeedEntry[];
@@ -70,7 +65,7 @@ export interface LogEntriesFeed {
    */
   readonly incompleteUntil: Date | null;
   /** The other owners who share with the viewer now, sorted by the handle */
-  readonly sharingOwners: readonly SharingOwner[];
+  readonly sharingOwners: readonly LogAnalyzerSharingOwner[];
   /** More owners share than `sharingOwners` contains */
   readonly hasMoreSharingOwners: boolean;
 }
@@ -98,7 +93,6 @@ const requestWindow = (
  */
 export const useLogEntriesFeed = ({
   entryWindow,
-  ownerCitizenIds = null,
 }: LogEntriesFeedOptions): LogEntriesFeed => {
   const authentication = useAuthentication();
   const ownCitizen = authentication ? authentication.session.entity : null;
@@ -111,11 +105,7 @@ export const useLogEntriesFeed = ({
   const localMatches = useLocalLogEntries();
 
   const [consumer] = useState(
-    () =>
-      new LogEntriesFeedConsumer(utils.client, {
-        entryWindow,
-        ownerCitizenIds,
-      }),
+    () => new LogEntriesFeedConsumer(utils.client, { entryWindow }),
   );
   const state = useSyncExternalStore(
     consumer.subscribe,
@@ -124,8 +114,8 @@ export const useLogEntriesFeed = ({
   );
 
   useEffect(() => {
-    consumer.setScope({ entryWindow, ownerCitizenIds });
-  }, [consumer, entryWindow, ownerCitizenIds]);
+    consumer.setScope({ entryWindow });
+  }, [consumer, entryWindow]);
 
   useEffect(() => {
     if (ownCitizenId === null) return;

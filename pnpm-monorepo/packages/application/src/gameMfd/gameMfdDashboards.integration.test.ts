@@ -5,7 +5,6 @@ import {
   AccessItemKind,
   AccessLevel,
   AuditEventType,
-  CapabilityId,
   createDashboardTemplateDocument,
   createDefaultWidget,
   DASHBOARD_DOCUMENT_VERSION,
@@ -62,10 +61,6 @@ import {
   updateGameMfdDashboardShares,
   updateGameMfdDashboardSharesInputSchema,
 } from "./updateGameMfdDashboardShares.js";
-import {
-  watchGameMfdStates,
-  watchGameMfdStatesInputSchema,
-} from "./watchGameMfdStates.js";
 
 const USE_PERMISSIONS = ["login;manage", "remoteControlProgram;use"];
 
@@ -859,31 +854,4 @@ describe("limit of the own dashboards", () => {
       new ConflictError(GameMfdErrorMessage.TooManyDashboards),
     );
   });
-});
-
-test("the watch reads only the own states, whatever the client sends", async () => {
-  const [viewer, other] = await Promise.all([
-    createCitizenActor("viewer", USE_PERMISSIONS),
-    createCitizenActor("other", USE_PERMISSIONS),
-  ]);
-  const input = watchGameMfdStatesInputSchema.parse({
-    consumer_id: crypto.randomUUID(),
-    owner_citizen_ids: [other.citizen!.id],
-    capability_ids: [CapabilityId.PlayerStatus, CapabilityId.GameSession],
-    renew_lease: false,
-  });
-
-  const { states } = await watchGameMfdStates(
-    createTestApplicationContext().context,
-    viewer,
-    input,
-  );
-
-  expect(
-    states.map(({ ownerId, capabilityId }) => ({ ownerId, capabilityId })),
-  ).toEqual(
-    [CapabilityId.PlayerStatus, CapabilityId.GameSession].map(
-      (capabilityId) => ({ ownerId: viewer.citizen!.id, capabilityId }),
-    ),
-  );
 });

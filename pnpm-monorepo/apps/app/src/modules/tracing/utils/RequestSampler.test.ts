@@ -12,7 +12,7 @@ const TRACE_IDS = Array.from({ length: 2_000 }, (_value, index) =>
 );
 
 const POLLING_PATH =
-  "/api/trpc/lineupLiveStatus.watchCurrentStates,logAnalyzer.renewWatchLease";
+  "/api/trpc/remoteControlProgram.watchCurrentStates,logAnalyzer.renewWatchLease";
 
 const countSampledRequests = (attributes: Attributes) => {
   const sampler = new RequestSampler();
@@ -34,7 +34,8 @@ describe("RequestSampler", () => {
       { [ATTR_URL_PATH]: POLLING_PATH },
       // The tracer of Next.js gives the target with the query string of a batched request
       {
-        "http.target": "/api/trpc/lineupLiveStatus.watchCurrentStates?batch=1",
+        "http.target":
+          "/api/trpc/remoteControlProgram.watchCurrentStates?batch=1",
       },
       { [ATTR_URL_PATH]: POLLING_PATH.replaceAll(",", "%2C") },
       { "http.target": RUNTIME_CONNECTION_TOKEN_PATH },
@@ -50,7 +51,7 @@ describe("RequestSampler", () => {
       // A batch with a different procedure
       {
         [ATTR_URL_PATH]:
-          "/api/trpc/lineupLiveStatus.watchCurrentStates,remoteControlProgram.requestGameAction",
+          "/api/trpc/remoteControlProgram.watchCurrentStates,remoteControlProgram.requestGameAction",
       },
       { [ATTR_URL_PATH]: "/api/trpc/logAnalyzer.readEntries" },
       { "http.target": "/events/123" },

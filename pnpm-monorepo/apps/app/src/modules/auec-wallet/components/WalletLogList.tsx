@@ -6,11 +6,11 @@ import {
   type TableColumn,
 } from "@/modules/common/components/TableTile";
 import { Tile } from "@/modules/common/components/Tile";
+import { QueryErrorNote } from "@/modules/remote-control-program/components/QueryErrorNote";
 import { SharingPopoverLink } from "@/modules/remote-control-program/components/sharing-popover/SharingPopoverLink";
 import { BROWSER_RUNTIME_LOCATION } from "@/modules/remote-control-program/components/sharing-popover/SharingPopoverTab";
 import { toRelayLogFeedEntry } from "@/modules/remote-control-program/consumer/logFeedEntry";
 import { api, type RouterInputs } from "@/trpc/react";
-import { QueryErrorNote } from "./QueryErrorNote";
 import { WalletLogEntryRow } from "./WalletLogEntryRow";
 
 const COLUMNS: TableColumn[] = [

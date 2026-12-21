@@ -1,6 +1,6 @@
-import { LIVE_STATUS_SEVERITY_CLASS_NAMES } from "@/modules/events/components/LineupLiveStatus/liveStatusSeverityClassNames";
-import { VALUE_SEVERITY_TEXTS } from "@/modules/events/components/LineupLiveStatus/liveStatusTexts";
-import type { LiveStatusSeverity } from "@/modules/events/utils/lineupLiveStatus";
+import { LIVE_STATUS_SEVERITY_CLASS_NAMES } from "@/modules/remote-control-program/components/live-status/liveStatusSeverityClassNames";
+import { VALUE_SEVERITY_TEXTS } from "@/modules/remote-control-program/components/live-status/liveStatusTexts";
+import type { LiveStatusSeverity } from "@/modules/remote-control-program/utils/liveStatus";
 import {
   getStateFieldDescription,
   hasStateFieldHistory,

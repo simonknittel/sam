@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { CapabilityId } from "@sam-monorepo/domain";
+import { CapabilityId, PRESENCE_CAPABILITY_IDS } from "@sam-monorepo/domain";
 import {
   createCurrentStates,
   getGrpcFrameStates,
@@ -20,12 +20,6 @@ import { expect, test } from "../fixtures/test";
 type PrismaClient = Parameters<typeof createCitizen>[0];
 
 const MINUTE_MS = 60 * 1000;
-
-const FRIEND_LIST_CAPABILITY_IDS = [
-  CapabilityId.PlayerStatus,
-  CapabilityId.Location,
-  CapabilityId.GameSession,
-] as const;
 
 const PILOT_STATES = getGrpcFrameStates(
   "Seated as the pilot of a powered RSI Apollo",
@@ -63,11 +57,11 @@ test("the friend list shows the viewer, who shares live data with them and what 
     ].map((handle) => createCitizen(prisma, { handle })),
   );
   for (const [owner, capabilityIds] of [
-    [pilot!, FRIEND_LIST_CAPABILITY_IDS],
-    [traveler!, FRIEND_LIST_CAPABILITY_IDS],
+    [pilot!, PRESENCE_CAPABILITY_IDS],
+    [traveler!, PRESENCE_CAPABILITY_IDS],
     // The walker does not share the location and the session
     [walker!, [CapabilityId.PlayerStatus]],
-    [absent!, FRIEND_LIST_CAPABILITY_IDS],
+    [absent!, PRESENCE_CAPABILITY_IDS],
   ] as const)
     await createShareGrant(prisma, {
       ownerId: owner.entity.id,
@@ -129,7 +123,7 @@ test("the friend list shows the viewer, who shares live data with them and what 
   ).toContainText("friends-walker");
 
   // The leases start with the subscription of the realtime channel, which can come after the values
-  await expect.poll(countWatchLeases).toBe(FRIEND_LIST_CAPABILITY_IDS.length);
+  await expect.poll(countWatchLeases).toBe(PRESENCE_CAPABILITY_IDS.length);
 
   const walkerItem = friendListItem(page, "friends-walker");
   await expect(walkerItem).toContainText("Online · PTU");
@@ -204,7 +198,7 @@ test.describe("mobile", () => {
       ownerId: pilot.entity.id,
       granteeCitizenId: viewer.entity.id,
       startsAt: new Date(Date.now() - 60 * MINUTE_MS),
-      capabilityIds: FRIEND_LIST_CAPABILITY_IDS,
+      capabilityIds: PRESENCE_CAPABILITY_IDS,
     });
     await createCurrentStates(prisma, pilot, PILOT_STATES);
     await signIn(viewer.user);

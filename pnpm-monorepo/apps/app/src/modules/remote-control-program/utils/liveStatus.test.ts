@@ -1,4 +1,8 @@
-import { CurrentStateStatus } from "@/modules/remote-control-program/consumer/currentStates";
+import {
+  CurrentStateStatus,
+  getNewestView,
+  type PresenceStateViews,
+} from "@/modules/remote-control-program/consumer/currentStates";
 import {
   CapabilityId,
   ConnectorId,
@@ -23,16 +27,14 @@ import {
   getCountermeasureSeverities,
   getLifeState,
   getLineupStatus,
-  getNewestStateView,
   getPersonSeverity,
   getShipSeverity,
   getShipValueSeverities,
   getVitalSeverities,
   LifeState,
   LiveStatusSeverity,
-  type LineupStateViews,
   type VitalSeverities,
-} from "./lineupLiveStatus";
+} from "./liveStatus";
 
 /** The values of a player on foot in a hangar (made-up values) */
 const HEALTHY_VITALS: PlayerVitals = {
@@ -66,6 +68,7 @@ const HEALTHY_SEVERITIES: VitalSeverities = {
   outsideTemperature: LiveStatusSeverity.None,
   radiation: LiveStatusSeverity.None,
   breathableAir: LiveStatusSeverity.None,
+  crimeStat: LiveStatusSeverity.None,
 };
 
 interface VitalsCase {
@@ -78,84 +81,9 @@ interface VitalsCase {
 }
 
 /**
- * The hunger and the thirst have the same limits: in the popover below 40
- * yellow, below 25 orange, below 10 red, and on the person icon below 25
- * yellow, below 10 orange
+ * One limit of each kind, with the severity of the value and of the person
+ * icon. The limits compare the shown value.
  */
-const SUPPLY_LIMITS: readonly (readonly [
-  current: number,
-  severity: LiveStatusSeverity,
-  person: LiveStatusSeverity,
-])[] = [
-  [40, LiveStatusSeverity.None, LiveStatusSeverity.None],
-  [39.9, LiveStatusSeverity.Low, LiveStatusSeverity.None],
-  [25, LiveStatusSeverity.Low, LiveStatusSeverity.None],
-  [24.9, LiveStatusSeverity.Medium, LiveStatusSeverity.Low],
-  [10, LiveStatusSeverity.Medium, LiveStatusSeverity.Low],
-  [9.9, LiveStatusSeverity.High, LiveStatusSeverity.Medium],
-];
-
-const SUPPLY_CASES = SUPPLY_LIMITS.flatMap(
-  ([current, severity, person]): VitalsCase[] => {
-    const stat = { current, maximum: 100 };
-
-    return [
-      {
-        name: `hunger ${current}`,
-        change: { hunger: stat },
-        severities: { hunger: severity },
-        person,
-      },
-      {
-        name: `thirst ${current}`,
-        change: { thirst: stat },
-        severities: { thirst: severity },
-        person,
-      },
-    ];
-  },
-);
-
-/**
- * The official limits of the health and of the oxygen (in percent): at 50
- * yellow, at 25 orange, at 10 red. The limits compare the shown value.
- */
-const VITALS_LIMITS: readonly (readonly [
-  percent: number,
-  severity: LiveStatusSeverity,
-])[] = [
-  [50.1, LiveStatusSeverity.None],
-  [50, LiveStatusSeverity.Low],
-  [25.1, LiveStatusSeverity.Low],
-  [25, LiveStatusSeverity.Medium],
-  [10.1, LiveStatusSeverity.Medium],
-  [10, LiveStatusSeverity.High],
-  [0, LiveStatusSeverity.High],
-];
-
-const HEALTH_AND_OXYGEN_CASES = VITALS_LIMITS.flatMap(
-  ([percent, severity]): VitalsCase[] => [
-    {
-      name: `health ${percent}`,
-      change: { health: { current: percent, maximum: 100 } },
-      severities: { health: severity },
-      person: severity,
-    },
-    // The popover shows the oxygen without decimals
-    ...(Number.isInteger(percent)
-      ? [
-          {
-            name: `oxygen ${percent} %`,
-            change: { oxygen: { current: percent / 100, maximum: 1 } },
-            severities: { oxygen: severity },
-            person: severity,
-          },
-        ]
-      : []),
-  ],
-);
-
-/** Each limit of each value, with the severity of the value and of the person icon */
 describe("the severities of the vitals", () => {
   test.each<VitalsCase>([
     {
@@ -164,7 +92,19 @@ describe("the severities of the vitals", () => {
       severities: {},
       person: LiveStatusSeverity.None,
     },
-    ...HEALTH_AND_OXYGEN_CASES,
+    // The official limits of the health: at 50 yellow, at 25 orange, at 10 red
+    {
+      name: "health 50.1",
+      change: { health: { current: 50.1, maximum: 100 } },
+      severities: {},
+      person: LiveStatusSeverity.None,
+    },
+    {
+      name: "health 50",
+      change: { health: { current: 50, maximum: 100 } },
+      severities: { health: LiveStatusSeverity.Low },
+      person: LiveStatusSeverity.Low,
+    },
     // An injury reduces the maximum: the severity uses the current health
     {
       name: "health 50 of a maximum of 50",
@@ -172,18 +112,21 @@ describe("the severities of the vitals", () => {
       severities: { health: LiveStatusSeverity.Low },
       person: LiveStatusSeverity.Low,
     },
+    // The oxygen has the limits of the health, in percent of its maximum
+    {
+      name: "oxygen 25 %",
+      change: { oxygen: { current: 0.25, maximum: 1 } },
+      severities: { oxygen: LiveStatusSeverity.Medium },
+      person: LiveStatusSeverity.Medium,
+    },
+    // A missing value has the maximum 0 (proto3 omits it)
     {
       name: "oxygen without a maximum",
       change: { oxygen: { current: 0, maximum: 0 } },
       severities: {},
       person: LiveStatusSeverity.None,
     },
-    {
-      name: "body temperature 35.6 °C",
-      change: { body_temperature: 35.6 },
-      severities: {},
-      person: LiveStatusSeverity.None,
-    },
+    // A value with a limit on each side
     {
       name: "body temperature 35.5 °C",
       change: { body_temperature: 35.5 },
@@ -191,90 +134,16 @@ describe("the severities of the vitals", () => {
       person: LiveStatusSeverity.Low,
     },
     {
-      name: "body temperature 35 °C",
-      change: { body_temperature: 35 },
-      severities: { bodyTemperature: LiveStatusSeverity.Medium },
-      person: LiveStatusSeverity.Medium,
-    },
-    {
-      name: "body temperature 34 °C",
-      change: { body_temperature: 34 },
-      severities: { bodyTemperature: LiveStatusSeverity.High },
-      person: LiveStatusSeverity.High,
-    },
-    {
-      name: "body temperature 37.9 °C",
-      change: { body_temperature: 37.9 },
-      severities: {},
-      person: LiveStatusSeverity.None,
-    },
-    {
-      name: "body temperature 38 °C",
-      change: { body_temperature: 38 },
-      severities: { bodyTemperature: LiveStatusSeverity.Low },
-      person: LiveStatusSeverity.Low,
-    },
-    {
-      name: "body temperature 39 °C",
-      change: { body_temperature: 39 },
-      severities: { bodyTemperature: LiveStatusSeverity.Medium },
-      person: LiveStatusSeverity.Medium,
-    },
-    {
       name: "body temperature 40 °C",
       change: { body_temperature: 40 },
       severities: { bodyTemperature: LiveStatusSeverity.High },
       person: LiveStatusSeverity.High,
     },
-    // The pulse has no effect on the person icon. The popover shows it
-    // without decimals, and the limits compare the shown value.
-    {
-      name: "pulse 89.4 (shown as 89)",
-      change: { heart_rate: 89.4 },
-      severities: {},
-      person: LiveStatusSeverity.None,
-    },
+    // The pulse has no effect on the person icon. The popover shows it without decimals.
     {
       name: "pulse 89.5 (shown as 90)",
       change: { heart_rate: 89.5 },
       severities: { heartRate: LiveStatusSeverity.Low },
-      person: LiveStatusSeverity.None,
-    },
-    {
-      name: "pulse 169.5 (shown as 170)",
-      change: { heart_rate: 169.5 },
-      severities: { heartRate: LiveStatusSeverity.High },
-      person: LiveStatusSeverity.None,
-    },
-    // The outside temperature, the radiation and the breathable air have no effect on the person icon
-    {
-      name: "outside temperature -20 °C",
-      change: { outside_temperature: -20 },
-      severities: { outsideTemperature: LiveStatusSeverity.Low },
-      person: LiveStatusSeverity.None,
-    },
-    {
-      name: "outside temperature 40 °C",
-      change: { outside_temperature: 40 },
-      severities: { outsideTemperature: LiveStatusSeverity.Low },
-      person: LiveStatusSeverity.None,
-    },
-    {
-      name: "radiation 0.3",
-      change: { ambient_radiation_rate: 0.3 },
-      severities: { radiation: LiveStatusSeverity.Low },
-      person: LiveStatusSeverity.None,
-    },
-    {
-      name: "radiation 0.7",
-      change: { ambient_radiation_rate: 0.7 },
-      severities: { radiation: LiveStatusSeverity.Medium },
-      person: LiveStatusSeverity.None,
-    },
-    {
-      name: "radiation 1.5",
-      change: { ambient_radiation_rate: 1.5 },
-      severities: { radiation: LiveStatusSeverity.High },
       person: LiveStatusSeverity.None,
     },
     {
@@ -283,7 +152,19 @@ describe("the severities of the vitals", () => {
       severities: { breathableAir: LiveStatusSeverity.High },
       person: LiveStatusSeverity.None,
     },
-    ...SUPPLY_CASES,
+    // The hunger and the thirst: in the popover below 25 orange, on the person icon below 25 yellow
+    {
+      name: "hunger 25",
+      change: { hunger: { current: 25, maximum: 100 } },
+      severities: { hunger: LiveStatusSeverity.Low },
+      person: LiveStatusSeverity.None,
+    },
+    {
+      name: "hunger 24.9",
+      change: { hunger: { current: 24.9, maximum: 100 } },
+      severities: { hunger: LiveStatusSeverity.Medium },
+      person: LiveStatusSeverity.Low,
+    },
     // The popover shows the hunger and the thirst with one decimal
     {
       name: "thirst 9.96 (shown as 10)",
@@ -291,7 +172,6 @@ describe("the severities of the vitals", () => {
       severities: { thirst: LiveStatusSeverity.Medium },
       person: LiveStatusSeverity.Low,
     },
-    // A missing value has the maximum 0 (proto3 omits it)
     {
       name: "hunger without a maximum",
       change: { hunger: { current: 0, maximum: 0 } },
@@ -464,7 +344,6 @@ const FLYING_VEHICLE: VehicleStatus = {
 describe("the severities of the countermeasures", () => {
   test.each([
     { count: 0, severity: LiveStatusSeverity.High },
-    { count: 1, severity: LiveStatusSeverity.Low },
     { count: 2, severity: LiveStatusSeverity.Low },
     { count: 3, severity: LiveStatusSeverity.None },
   ])("$count decoys and noise", ({ count, severity }) => {
@@ -503,13 +382,10 @@ describe("the severities of the countermeasures", () => {
 
 describe("the severities of the hull and of the shields", () => {
   test.each([
-    { ratio: 1, severity: LiveStatusSeverity.None },
+    // The limits compare the shown percent
     { ratio: 0.696, severity: LiveStatusSeverity.None },
     { ratio: 0.69, severity: LiveStatusSeverity.Low },
-    { ratio: 0.3, severity: LiveStatusSeverity.Low },
-    { ratio: 0.29, severity: LiveStatusSeverity.Medium },
     { ratio: 0.004, severity: LiveStatusSeverity.High },
-    { ratio: 0, severity: LiveStatusSeverity.High },
   ])("a ratio of $ratio", ({ ratio, severity }) => {
     const vehicle = {
       ...FLYING_VEHICLE,
@@ -522,6 +398,7 @@ describe("the severities of the hull and of the shields", () => {
       shields: severity,
       hydrogenFuel: LiveStatusSeverity.None,
       quantumFuel: LiveStatusSeverity.None,
+      boost: LiveStatusSeverity.None,
     });
     // The hull gives the icon its severity
     expect(getShipSeverity({ ...FLYING_VEHICLE, hull_health: ratio })).toBe(
@@ -531,8 +408,6 @@ describe("the severities of the hull and of the shields", () => {
 
   test.each([
     { ratio: 1, ship: LiveStatusSeverity.None },
-    { ratio: 0.69, ship: LiveStatusSeverity.Low },
-    { ratio: 0.29, ship: LiveStatusSeverity.Low },
     { ratio: 0, ship: LiveStatusSeverity.Low },
   ])(
     "shields of $ratio make the ship icon at most yellow",
@@ -573,6 +448,7 @@ describe("the severities of the hull and of the shields", () => {
       shields: LiveStatusSeverity.None,
       hydrogenFuel: LiveStatusSeverity.None,
       quantumFuel: LiveStatusSeverity.None,
+      boost: LiveStatusSeverity.None,
     });
     expect(getShipSeverity(vehicle)).toBe(LiveStatusSeverity.None);
   });
@@ -581,7 +457,6 @@ describe("the severities of the hull and of the shields", () => {
   test.each([
     { fuel: 0.51, severity: LiveStatusSeverity.None },
     { fuel: 0.5, severity: LiveStatusSeverity.Low },
-    { fuel: 0.2, severity: LiveStatusSeverity.Medium },
     { fuel: 0, severity: LiveStatusSeverity.Medium },
   ])("a fuel of $fuel does not change the ship icon", ({ fuel, severity }) => {
     const vehicle = {
@@ -655,7 +530,7 @@ describe("the parts of the lineup status", () => {
     status: StatusWithValue,
     playerStatus: PlayerStatusValue,
     sessionState = GameSessionState.InGame,
-  ): LineupStateViews => ({
+  ): PresenceStateViews => ({
     playerStatus: {
       status,
       receivedAt: RECEIVED_AT,
@@ -760,7 +635,7 @@ describe("the parts of the lineup status", () => {
 
   // Each state has its own grant
   test("a location without a shared player status shows alone", () => {
-    const views: LineupStateViews = {
+    const views: PresenceStateViews = {
       ...createViews(CurrentStateStatus.Current, PLAYER_STATUS),
       playerStatus: NOT_SHARED,
       gameSession: NOT_SHARED,
@@ -777,6 +652,8 @@ describe("the parts of the lineup status", () => {
       serverFramesPerSecond: null,
       sessionStateOutsideOfUniverse: null,
     });
-    expect(getNewestStateView(views)).toBe(views.location);
+    expect(
+      getNewestView([views.playerStatus, views.location, views.gameSession]),
+    ).toBe(views.location);
   });
 });

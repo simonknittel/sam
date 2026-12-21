@@ -4,8 +4,3 @@
  * Remote Control Program apply its switch, its permission and the grants.
  */
 export { listFriends, type Friend, type FriendList } from "./listFriends.js";
-export {
-  watchFriendStates,
-  watchFriendStatesInputSchema,
-  type WatchFriendStatesInput,
-} from "./watchFriendStates.js";

@@ -1,11 +1,11 @@
 "use client";
 
 import { SkeletonTile } from "@/modules/common/components/SkeletonTile";
+import { QueryErrorNote } from "@/modules/remote-control-program/components/QueryErrorNote";
 import { api } from "@/trpc/react";
 import { TimeRangePreset } from "@sam-monorepo/domain";
 import { useQueryStates } from "nuqs";
 import { walletSearchParams } from "../utils/walletSearchParams";
-import { QueryErrorNote } from "./QueryErrorNote";
 import { WalletView } from "./WalletView";
 
 const NO_PATCHES: readonly never[] = [];

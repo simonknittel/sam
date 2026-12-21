@@ -12,6 +12,7 @@ import {
   GameEventType,
   GranteeKind,
   LIVE_UPDATE_INTERVALS,
+  LiveUpdateInterval,
   RELAY_LIMITS,
   RelayCloseReason,
   stateDeliveryEventPayloadSchema,
@@ -84,21 +85,17 @@ const createPlayerStatusGrant = (owner: Citizen, viewer: Citizen) =>
 const openPage = async (
   viewer: Citizen,
   owner: Citizen,
-  updateIntervalMilliseconds: number,
+  updateInterval: LiveUpdateInterval,
 ) => {
   const consumerId = crypto.randomUUID();
   const actor = relay.createOwnerActor(viewer);
-  await watchCurrentStates(
-    relay.createAppContext(),
-    actor,
-    {
-      consumer_id: consumerId,
-      capability_ids: [CapabilityId.PlayerStatus],
-      owner_citizen_ids: [owner.citizenId],
-      renew_lease: true,
-    },
-    { updateIntervalMilliseconds },
-  );
+  await watchCurrentStates(relay.createAppContext(), actor, {
+    consumer_id: consumerId,
+    capability_ids: [CapabilityId.PlayerStatus],
+    owner_citizen_ids: [owner.citizenId],
+    renew_lease: true,
+    update_interval: updateInterval,
+  });
 
   return {
     close: () =>
@@ -149,13 +146,13 @@ const hasLightsOn = ({ expected }: typeof PILOT_FRAME) =>
 test("the desktop companion sends live messages only while a viewer with a grant watches, at the interval of the fastest page, and the viewer gets also a value of one single frame", async () => {
   const { owner, client } = await connectOwner();
   // No grant: the fast interval of this page has no effect
-  await openPage(await createOwner("stranger"), owner, fastMilliseconds);
+  await openPage(await createOwner("stranger"), owner, LiveUpdateInterval.Fast);
 
   const viewer = await createOwner("viewer");
   await createPlayerStatusGrant(owner, viewer);
-  await openPage(viewer, owner, slowMilliseconds);
+  await openPage(viewer, owner, LiveUpdateInterval.Slow);
   await waitForLiveLaneIntervals(client, [slowMilliseconds]);
-  await openPage(viewer, owner, fastMilliseconds);
+  await openPage(viewer, owner, LiveUpdateInterval.Fast);
   await waitForLiveLaneIntervals(client, [slowMilliseconds, fastMilliseconds]);
 
   // The life event is only in the first frame
@@ -175,7 +172,7 @@ test("the desktop companion sends live messages only while a viewer with a grant
   ).resolves.toMatchObject({ result: AcknowledgementResult.Accepted });
   await expect(findStoredGrpcFrames()).resolves.toHaveLength(1);
   const payloadCount = findPayloads(viewer).length;
-  await openPage(viewer, owner, fastMilliseconds);
+  await openPage(viewer, owner, LiveUpdateInterval.Fast);
   await vi.waitFor(() =>
     expect(findPayloads(viewer).length).toBeGreaterThan(payloadCount),
   );
@@ -191,9 +188,9 @@ test("the desktop companion sends live messages only while a viewer with a grant
 
 test("the end of the last page and the switch of the connector stop the live lane, and only a flood of live messages is an error", async () => {
   const { owner, client } = await connectOwner();
-  const page = await openPage(owner, owner, slowMilliseconds);
+  const page = await openPage(owner, owner, LiveUpdateInterval.Slow);
   await waitForLiveLaneIntervals(client, [slowMilliseconds]);
-  const fastPage = await openPage(owner, owner, fastMilliseconds);
+  const fastPage = await openPage(owner, owner, LiveUpdateInterval.Fast);
   await waitForLiveLaneIntervals(client, [slowMilliseconds, fastMilliseconds]);
 
   await fastPage.close();
@@ -217,7 +214,7 @@ test("the end of the last page and the switch of the connector stop the live lan
   expect(relay.publishedEvents).toHaveLength(eventCount);
 
   // The end of the game also ends the lane, else the runtime continues it after the next start without a viewer
-  await openPage(owner, owner, fastMilliseconds);
+  await openPage(owner, owner, LiveUpdateInterval.Fast);
   const intervals = [...getLiveLaneIntervals(client), fastMilliseconds];
   await waitForLiveLaneIntervals(client, intervals);
   await announce(client, LOG_FILE_ANNOUNCEMENT);
@@ -242,7 +239,7 @@ test("an ended grant stops the live lane and the data within seconds, also when 
   const { owner, client } = await connectOwner();
   const viewer = await createOwner("viewer");
   await createPlayerStatusGrant(owner, viewer);
-  await openPage(viewer, owner, slowMilliseconds);
+  await openPage(viewer, owner, LiveUpdateInterval.Slow);
   await waitForLiveLaneIntervals(client, [slowMilliseconds]);
   sendLiveFrames(client, PILOT_FRAME.frame);
   await vi.waitFor(() => expect(getVisiblePlayerStatus(viewer)).toBeDefined());
@@ -258,13 +255,13 @@ test("an ended grant stops the live lane and the data within seconds, also when 
 
 test("a new page of a viewer who already watches the owner gets the full states at once, and two pages get each change once", async () => {
   const { owner, client } = await connectOwner();
-  await openPage(owner, owner, fastMilliseconds);
+  await openPage(owner, owner, LiveUpdateInterval.Fast);
   await waitForLiveLaneIntervals(client, [fastMilliseconds]);
   sendLiveFrames(client, PILOT_FRAME.frame);
   await vi.waitFor(() => expect(findPayloads(owner)).toHaveLength(1));
 
   // A second tab, without a new message of the runtime
-  await openPage(owner, owner, fastMilliseconds);
+  await openPage(owner, owner, LiveUpdateInterval.Fast);
   await vi.waitFor(() => expect(findPayloads(owner)).toHaveLength(2));
   expect(findPayloads(owner)[1]).toMatchObject({
     states: [{ capability_id: CapabilityId.PlayerStatus }],
@@ -290,7 +287,7 @@ test("only the owner reads the newest live frame from the memory of the relay se
   const { owner, client } = await connectOwner();
   const viewer = await createOwner("viewer");
   await createPlayerStatusGrant(owner, viewer);
-  const page = await openPage(viewer, owner, slowMilliseconds);
+  const page = await openPage(viewer, owner, LiveUpdateInterval.Slow);
   await waitForLiveLaneIntervals(client, [slowMilliseconds]);
   const readRawFrame = async (citizen: Citizen) =>
     (

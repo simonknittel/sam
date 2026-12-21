@@ -25,7 +25,6 @@ import {
 import { ForbiddenError } from "../errors.js";
 import { RemoteControlProgramErrorMessage } from "../remoteControlProgram/index.js";
 import { listFriends } from "./listFriends.js";
-import { watchFriendStatesInputSchema } from "./watchFriendStates.js";
 
 /** The friend list has no permission of its own */
 const FRIEND_LIST_PERMISSIONS = ["login;manage", "remoteControlProgram;use"];
@@ -155,23 +154,4 @@ test("the open friend list can watch the viewer and all listed friends", async (
   expect(friendList.viewer.isActive).toBe(false);
   expect(friendList.friends).toHaveLength(MAXIMUM_WATCHED_OWNERS - 1);
   expect(friendList.hasMoreFriends).toBe(true);
-});
-
-test("the friend list does not read the wallet balance", () => {
-  const parseInput = (capabilityIds: CapabilityId[]) =>
-    watchFriendStatesInputSchema.safeParse({
-      consumer_id: crypto.randomUUID(),
-      owner_citizen_ids: ["citizen1", "citizen2"],
-      capability_ids: capabilityIds,
-      renew_lease: true,
-    });
-
-  expect(
-    parseInput([
-      CapabilityId.PlayerStatus,
-      CapabilityId.Location,
-      CapabilityId.GameSession,
-    ]).success,
-  ).toBe(true);
-  expect(parseInput([CapabilityId.WalletBalance]).success).toBe(false);
 });

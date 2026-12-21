@@ -2,11 +2,7 @@ import { CapabilityId } from "@sam-monorepo/domain";
 import type { Actor } from "../actor.js";
 import type { CitizenReference } from "../citizenReference.js";
 import type { ApplicationContext } from "../context.js";
-import { ForbiddenError } from "../errors.js";
-import {
-  listSharingOwners,
-  RemoteControlProgramErrorMessage,
-} from "../remoteControlProgram/index.js";
+import { listOwnersOfViewer } from "../remoteControlProgram/index.js";
 
 /**
  * An owner whose wallet balance the viewer can read now. The flags describe
@@ -35,40 +31,40 @@ export interface AuecWalletOwners {
 
 /**
  * The viewer and the other owners whose wallet balance the viewer can read
- * now (see `listSharingOwners()`)
+ * now (see `listOwnersOfViewer()`)
  *
- * @throws ForbiddenError the errors of `listSharingOwners()`
+ * @throws ForbiddenError the errors of `listOwnersOfViewer()`
  */
 export const listAuecWalletOwners = async (
   context: ApplicationContext,
   actor: Actor,
 ): Promise<AuecWalletOwners> => {
-  const [walletOwners, logEntryOwners] = await Promise.all([
-    listSharingOwners(context, actor, {
-      capability_id: CapabilityId.WalletBalance,
-    }),
-    listSharingOwners(context, actor, {
-      capability_id: CapabilityId.LogEntries,
-    }),
-  ]);
-  // `listSharingOwners()` refuses an actor without a citizen
-  if (!actor.citizen)
-    throw new ForbiddenError(RemoteControlProgramErrorMessage.CitizenMissing);
-
-  const logEntryOwnerIds = new Set(
-    logEntryOwners.owners.map(({ citizen }) => citizen.id),
+  const { viewer, owners, hasMoreOwners } = await listOwnersOfViewer(
+    context,
+    actor,
+    {
+      capabilityIds: [CapabilityId.WalletBalance, CapabilityId.LogEntries],
+      listingCapabilityIds: [CapabilityId.WalletBalance],
+    },
   );
 
   return {
-    viewer: { id: actor.citizen.id, handle: actor.citizen.handle },
-    owners: walletOwners.owners.map(
-      ({ citizen, liveTimeRange, hasHistory }) => ({
-        citizen,
-        hasLiveAccess: liveTimeRange !== null,
-        hasHistoryAccess: hasHistory,
-        hasLogEntriesAccess: logEntryOwnerIds.has(citizen.id),
-      }),
-    ),
-    hasMoreOwners: walletOwners.hasMoreOwners,
+    viewer,
+    owners: owners.flatMap(({ citizen, grantsByCapabilityId }) => {
+      const walletGrants = grantsByCapabilityId.get(CapabilityId.WalletBalance);
+      if (!walletGrants) return [];
+
+      return [
+        {
+          citizen,
+          hasLiveAccess: walletGrants.liveTimeRange !== null,
+          hasHistoryAccess: walletGrants.hasHistory,
+          hasLogEntriesAccess: grantsByCapabilityId.has(
+            CapabilityId.LogEntries,
+          ),
+        },
+      ];
+    }),
+    hasMoreOwners,
   };
 };

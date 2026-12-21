@@ -1,6 +1,5 @@
 import {
   CapabilityId,
-  MAXIMUM_WATCHED_OWNERS,
   STATE_CAPABILITY_IDS,
   type GameActionName,
   type StateCapabilityId,
@@ -8,12 +7,7 @@ import {
 import type { Actor } from "../actor.js";
 import type { CitizenReference } from "../citizenReference.js";
 import type { ApplicationContext } from "../context.js";
-import { ForbiddenError } from "../errors.js";
-import {
-  listLiveSharingOwners,
-  listRequestableOwners,
-  RemoteControlProgramErrorMessage,
-} from "../remoteControlProgram/index.js";
+import { listOwnersOfViewer } from "../remoteControlProgram/index.js";
 
 /**
  * An owner whose Game Telemetry the viewer can inspect now. The fields
@@ -44,71 +38,40 @@ export interface GameTelemetryInspectorOwners {
   readonly hasMoreOwners: boolean;
 }
 
-const compareByHandle = (
-  first: GameTelemetryInspectorOwner,
-  second: GameTelemetryInspectorOwner,
-) => {
-  const firstHandle = first.citizen.handle;
-  const secondHandle = second.citizen.handle;
-  if (firstHandle !== secondHandle) {
-    // Like the order of `listLiveSharingOwners()`: the citizens without a handle last
-    if (firstHandle === null) return 1;
-    if (secondHandle === null) return -1;
-    return firstHandle.localeCompare(secondHandle);
-  }
-
-  return first.citizen.id.localeCompare(second.citizen.id);
-};
-
 /**
  * The viewer and the other owners whose Game Telemetry the viewer can
- * inspect now: an owner who shares the live data of a state of the Game
- * Telemetry with the viewer (`listLiveSharingOwners()`), or whose grant for
- * actions names the viewer (`listRequestableOwners()`), with the actions of
- * these grants. The Inspector shows only live data, thus a history grant
- * alone does not list an owner.
+ * inspect now (see `listOwnersOfViewer()`): an owner who shares the live data
+ * of a state of the Game Telemetry with the viewer, or whose grant for
+ * actions names the viewer, with the actions of these grants. The Inspector
+ * shows only live data, thus a history grant alone does not list an owner.
  *
- * @throws ForbiddenError the errors of `listLiveSharingOwners()` and
- * `listRequestableOwners()`
+ * @throws ForbiddenError the errors of `listOwnersOfViewer()`
  */
 export const listGameTelemetryInspectorOwners = async (
   context: ApplicationContext,
   actor: Actor,
 ): Promise<GameTelemetryInspectorOwners> => {
-  const [requestableOwners, sharingOwners] = await Promise.all([
-    listRequestableOwners(context, actor, {
-      capability_id: CapabilityId.GameActions,
-    }),
-    listLiveSharingOwners(context, actor, {
+  const { viewer, owners, hasMoreOwners } = await listOwnersOfViewer(
+    context,
+    actor,
+    {
       capabilityIds: STATE_CAPABILITY_IDS,
-    }),
-  ]);
-  // The use cases refuse an actor without a citizen
-  if (!actor.citizen)
-    throw new ForbiddenError(RemoteControlProgramErrorMessage.CitizenMissing);
-
-  const ownersByCitizenId = new Map<string, GameTelemetryInspectorOwner>(
-    sharingOwners.owners.map(({ citizen, liveCapabilityIds }) => [
-      citizen.id,
-      { citizen, liveCapabilityIds, actionNames: [] },
-    ]),
+      actionCapabilityId: CapabilityId.GameActions,
+      isLiveOnly: true,
+    },
   );
-  for (const { citizen, actionNames } of requestableOwners.owners)
-    ownersByCitizenId.set(citizen.id, {
-      citizen,
-      liveCapabilityIds:
-        ownersByCitizenId.get(citizen.id)?.liveCapabilityIds ?? [],
-      actionNames,
-    });
-
-  const owners = Array.from(ownersByCitizenId.values()).sort(compareByHandle);
 
   return {
-    viewer: { id: actor.citizen.id, handle: actor.citizen.handle },
-    owners: owners.slice(0, MAXIMUM_WATCHED_OWNERS),
-    hasMoreOwners:
-      owners.length > MAXIMUM_WATCHED_OWNERS ||
-      requestableOwners.hasMoreOwners ||
-      sharingOwners.hasMoreOwners,
+    viewer,
+    owners: owners.map(({ citizen, grantsByCapabilityId, actionNames }) => ({
+      citizen,
+      liveCapabilityIds: STATE_CAPABILITY_IDS.filter(
+        (capabilityId) =>
+          (grantsByCapabilityId.get(capabilityId)?.liveTimeRange ?? null) !==
+          null,
+      ),
+      actionNames,
+    })),
+    hasMoreOwners,
   };
 };

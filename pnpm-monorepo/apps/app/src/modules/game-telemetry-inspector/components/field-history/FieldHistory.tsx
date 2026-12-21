@@ -1,7 +1,7 @@
 "use client";
 
-import { QueryErrorNote } from "@/modules/auec-wallet/components/QueryErrorNote";
 import { BreakableName } from "@/modules/common/components/BreakableName";
+import { QueryErrorNote } from "@/modules/remote-control-program/components/QueryErrorNote";
 import { api, type RouterOutputs } from "@/trpc/react";
 import {
   FieldHistoryRange,

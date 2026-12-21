@@ -1,30 +1,27 @@
 "use client";
 
-import Note from "@/modules/common/components/Note";
 import {
   RelativeDate,
   RelativeDateVariant,
 } from "@/modules/common/components/RelativeDate";
 import { Tile } from "@/modules/common/components/Tile";
+import { ConsumerProblemNote } from "@/modules/remote-control-program/components/ConsumerProblemNote";
 import { CAPABILITY_LABELS } from "@/modules/remote-control-program/components/sharing-popover/catalogTexts";
-import { ConsumerProblem } from "@/modules/remote-control-program/consumer/consumerProblem";
 import {
   CurrentStateStatus,
+  hasValue,
   type CurrentStateView,
+  type CurrentStateViewWithValue,
 } from "@/modules/remote-control-program/consumer/currentStates";
-import type {
-  TrpcClient,
-  WatchCurrentStatesProcedure,
-} from "@/modules/remote-control-program/consumer/CurrentStatesConsumer";
 import { useCurrentStates } from "@/modules/remote-control-program/consumer/useCurrentStates";
-import { SESSION_EXPIRED_TEXT } from "@/modules/remote-control-program/utils/remoteControlProgramTexts";
 import {
   DEFAULT_FIELD_HISTORY_RANGE,
+  LiveUpdateInterval,
   STATE_CAPABILITY_IDS,
   type FieldHistoryRange,
   type StateCapabilityId,
 } from "@sam-monorepo/domain";
-import { useMemo, useState, type ComponentProps, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { formatTimeWithSeconds } from "../utils/formatTimeWithSeconds";
 import {
   getStateSectionId,
@@ -32,30 +29,6 @@ import {
 } from "../utils/inspectorSections";
 import { getValueSeverities } from "../utils/valueSeverities";
 import { StateValueList } from "./StateValueList";
-
-const PROBLEM_TEXTS: Readonly<Record<ConsumerProblem, string>> = {
-  [ConsumerProblem.RequestFailed]:
-    "Die Live-Daten konnten nicht geladen werden. Es wird gleich erneut versucht.",
-  [ConsumerProblem.TooManyConsumers]:
-    "Der Game Telemetry Inspector ist in zu vielen Tabs geöffnet. In diesem Tab erscheinen neue Daten deshalb nur etwa einmal pro Minute. Schließe am besten ein paar Tabs.",
-  [ConsumerProblem.Forbidden]:
-    "Du kannst die Live-Daten gerade nicht sehen. Entweder fehlt dir eine Berechtigung, oder das Remote Control Program ist derzeit abgeschaltet.",
-  [ConsumerProblem.SessionExpired]: SESSION_EXPIRED_TEXT,
-};
-
-const PROBLEM_NOTE_TYPES: Readonly<
-  Record<ConsumerProblem, NonNullable<ComponentProps<typeof Note>["type"]>>
-> = {
-  [ConsumerProblem.RequestFailed]: "warning",
-  [ConsumerProblem.TooManyConsumers]: "warning",
-  [ConsumerProblem.Forbidden]: "error",
-  [ConsumerProblem.SessionExpired]: "error",
-};
-
-const createInspectorProcedure =
-  (client: TrpcClient): WatchCurrentStatesProcedure =>
-  (input, options) =>
-    client.gameTelemetryInspector.watchCurrentStates.mutate(input, options);
 
 interface Props {
   readonly ownerCitizenId: string;
@@ -72,14 +45,14 @@ export const StateDataSection = ({ ownerCitizenId }: Props) => {
   const { getState, now, problem } = useCurrentStates(
     ownerCitizenIds,
     STATE_CAPABILITY_IDS,
-    createInspectorProcedure,
+    LiveUpdateInterval.Slow,
   );
 
   const views = STATE_CAPABILITY_IDS.map((capabilityId) => ({
     capabilityId,
     view: getState(ownerCitizenId, capabilityId),
   }));
-  const newestView = getNewestView(views.map(({ view }) => view));
+  const newestView = getNewestObservedView(views.map(({ view }) => view));
 
   return (
     <Tile
@@ -87,12 +60,7 @@ export const StateDataSection = ({ ownerCitizenId }: Props) => {
       heading="Daten"
       childrenClassName="flex flex-col gap-6"
     >
-      {problem && (
-        <Note
-          type={PROBLEM_NOTE_TYPES[problem]}
-          message={PROBLEM_TEXTS[problem]}
-        />
-      )}
+      {problem && <ConsumerProblemNote problem={problem} data="Live-Daten" />}
 
       {newestView && <SharedMeta view={newestView} now={now} />}
 
@@ -111,21 +79,17 @@ export const StateDataSection = ({ ownerCitizenId }: Props) => {
   );
 };
 
-type ViewWithState = Extract<
-  CurrentStateView<StateCapabilityId>,
-  { readonly status: CurrentStateStatus.Current | CurrentStateStatus.Stale }
->;
+type ViewWithState = CurrentStateViewWithValue<StateCapabilityId>;
 
-const hasState = (
-  view: CurrentStateView<StateCapabilityId>,
-): view is ViewWithState =>
-  view.status === CurrentStateStatus.Current ||
-  view.status === CurrentStateStatus.Stale;
-
-/** The view with the newest observation. Its frame gives the shared line. */
-const getNewestView = (views: readonly CurrentStateView<StateCapabilityId>[]) =>
+/**
+ * The view with the newest observation, and not with the newest arrival
+ * like `getNewestView()`: its frame gives the shared line
+ */
+const getNewestObservedView = (
+  views: readonly CurrentStateView<StateCapabilityId>[],
+) =>
   views
-    .filter(hasState)
+    .filter(hasValue)
     .reduce<ViewWithState | null>(
       (newest, view) =>
         !newest ||

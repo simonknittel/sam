@@ -29,7 +29,6 @@ import {
   readGameTelemetryFieldHistory,
   readGameTelemetryFieldHistoryInputSchema,
 } from "./readGameTelemetryFieldHistory.js";
-import { watchGameTelemetryInspectorStatesInputSchema } from "./watchGameTelemetryInspectorStates.js";
 
 /** The Inspector has no permission of its own */
 const INSPECTOR_PERMISSIONS = ["login;manage", "remoteControlProgram;use"];
@@ -123,27 +122,6 @@ test("lists the owners who share a state live or give actions to the viewer, wit
   ).rejects.toThrow(
     new ForbiddenError(RemoteControlProgramErrorMessage.PermissionMissing),
   );
-});
-
-test("watches the states of one citizen at a time", () => {
-  const input = {
-    consumer_id: crypto.randomUUID(),
-    capability_ids: [CapabilityId.PlayerStatus, CapabilityId.GameSession],
-    renew_lease: true,
-  };
-
-  expect(
-    watchGameTelemetryInspectorStatesInputSchema.safeParse({
-      ...input,
-      owner_citizen_ids: ["citizen1"],
-    }).success,
-  ).toBe(true);
-  expect(
-    watchGameTelemetryInspectorStatesInputSchema.safeParse({
-      ...input,
-      owner_citizen_ids: ["citizen1", "citizen2"],
-    }).success,
-  ).toBe(false);
 });
 
 test("gives the steps of a number for a graph and the newest changes of the other fields, in the range and the grants of the viewer", async () => {

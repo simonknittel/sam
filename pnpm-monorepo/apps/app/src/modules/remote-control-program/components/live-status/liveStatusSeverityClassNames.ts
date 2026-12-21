@@ -1,4 +1,4 @@
-import { LiveStatusSeverity } from "../../utils/lineupLiveStatus";
+import { LiveStatusSeverity } from "../../utils/liveStatus";
 
 /** The colors of the person icon, of the ship icon and of the values of the popover */
 export const LIVE_STATUS_SEVERITY_CLASS_NAMES: Readonly<

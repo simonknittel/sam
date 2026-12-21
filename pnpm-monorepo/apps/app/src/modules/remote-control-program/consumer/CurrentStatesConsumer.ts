@@ -1,15 +1,13 @@
 import { KEEPALIVE_REQUEST_CONTEXT } from "@/trpc/keepaliveRequest";
 import type { api } from "@/trpc/react";
-import type {
-  WatchCurrentStatesOutput,
-  WatchLeaseRenewalResult,
-} from "@sam-monorepo/application";
+import type { WatchLeaseRenewalResult } from "@sam-monorepo/application";
 import {
   ACCESS_CHANGED_EVENT_NAME,
   GRPC_CONNECTOR,
   STATE_DELIVERY_EVENT_NAME,
   stateDeliveryEventPayloadSchema,
   WatchLeaseRenewal,
+  type LiveUpdateInterval,
   type StateCapabilityId,
 } from "@sam-monorepo/domain";
 import {
@@ -33,26 +31,6 @@ import {
 import type { RealtimeChannelHandlers } from "./realtimeChannel";
 
 export type TrpcClient = ReturnType<typeof api.useUtils>["client"];
-
-interface RequestOptions {
-  readonly signal: AbortSignal;
-}
-
-/**
- * The procedure of a control UI that renews its watch leases when the
- * renewal is due and reads its snapshot (see `watchCurrentStates()` of the
- * application package). Each control UI has its own procedure, which checks
- * its own permission (decision 24 of `docs/architecture/remote-control-program/README.md`).
- */
-export type WatchCurrentStatesProcedure = (
-  input: {
-    consumer_id: string;
-    owner_citizen_ids: string[];
-    capability_ids: StateCapabilityId[];
-    renew_lease: boolean;
-  },
-  options: RequestOptions,
-) => Promise<WatchCurrentStatesOutput>;
 
 /**
  * The renewal interval before the first renewal. The answer of a renewal
@@ -223,7 +201,7 @@ const isPageVisible = () => document.visibilityState !== "hidden";
  */
 export class CurrentStatesConsumer {
   readonly #client: TrpcClient;
-  readonly #watchCurrentStates: WatchCurrentStatesProcedure;
+  readonly #updateInterval: LiveUpdateInterval;
   readonly #initialState: CurrentStatesConsumerState;
   #state: CurrentStatesConsumerState;
   readonly #listeners = new Set<() => void>();
@@ -236,11 +214,11 @@ export class CurrentStatesConsumer {
 
   constructor(
     client: TrpcClient,
-    watchCurrentStates: WatchCurrentStatesProcedure,
     scope: CurrentStateScope,
+    updateInterval: LiveUpdateInterval,
   ) {
     this.#client = client;
-    this.#watchCurrentStates = watchCurrentStates;
+    this.#updateInterval = updateInterval;
     this.#initialState = {
       scope,
       store: EMPTY_CURRENT_STATE_STORE,
@@ -551,15 +529,17 @@ export class CurrentStatesConsumer {
     session.changedKeys.clear();
 
     try {
-      const { renewal, serverTime, states } = await this.#watchCurrentStates(
-        {
-          consumer_id: leases.consumerId,
-          owner_citizen_ids: [...scope.ownerCitizenIds],
-          capability_ids: [...scope.capabilityIds],
-          renew_lease: isRenewalDue,
-        },
-        { signal: this.#createSignal(session, requestAbortController) },
-      );
+      const { renewal, serverTime, states } =
+        await this.#client.remoteControlProgram.watchCurrentStates.mutate(
+          {
+            consumer_id: leases.consumerId,
+            owner_citizen_ids: [...scope.ownerCitizenIds],
+            capability_ids: [...scope.capabilityIds],
+            renew_lease: isRenewalDue,
+            update_interval: this.#updateInterval,
+          },
+          { signal: this.#createSignal(session, requestAbortController) },
+        );
       const answeredAt = Date.now();
       if (!this.#isCurrent(session)) return;
       // A change of the scope replaced the request and requested a new one
