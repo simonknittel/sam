@@ -9,15 +9,12 @@ import {
 import clsx from "clsx";
 import type { ReactNode } from "react";
 import styles from "../../components/hud/hud.module.css";
-import { GroupAllKey, type GroupAllKeyCitizen } from "./GroupAllKey";
+import { GroupAllKey } from "./GroupAllKey";
 import { getGroupCellLabel, GroupCell } from "./GroupCells";
 import {
-  getGroupSlotName,
-  GroupEntryRuntime,
   GroupName,
   GroupNoAccess,
   hasGroupSlotAccess,
-  isGroupSlotStale,
   type GroupSlotItem,
 } from "./GroupEntry";
 import {
@@ -32,25 +29,16 @@ import { GroupSlot } from "./GroupSlot";
 export interface GroupLayoutProps {
   readonly widget: DashboardGroupWidget;
   readonly items: readonly GroupSlotItem[];
-  /** The citizens with access, for the ALL keys */
-  readonly allKeyCitizens: readonly GroupAllKeyCitizen[];
-  readonly citizenCount: number;
 }
 
-interface GroupCellSlotProps extends Omit<GroupLayoutProps, "items"> {
+interface GroupCellSlotProps {
   readonly item: GroupSlotItem;
   readonly cell: DashboardGroupCell;
   readonly className?: string;
 }
 
 /** A cell of a citizen, or the ALL key of an action cell */
-const GroupCellSlot = ({
-  item,
-  cell,
-  allKeyCitizens,
-  citizenCount,
-  className,
-}: GroupCellSlotProps) => {
+const GroupCellSlot = ({ item, cell, className }: GroupCellSlotProps) => {
   if (!item.isAll) return <GroupCell cell={cell} className={className} />;
   if (cell.kind !== DashboardGroupCellKind.Action)
     return <div className={className} />;
@@ -60,8 +48,7 @@ const GroupCellSlot = ({
       <GroupAllKey
         actionName={cell.action_name}
         holdMilliseconds={cell.hold_milliseconds}
-        citizens={allKeyCitizens}
-        citizenCount={citizenCount}
+        entries={item.entries}
       />
     </div>
   );
@@ -74,8 +61,7 @@ const SLOT_LINE_CLASS_NAME =
   "border-[color-mix(in_oklab,var(--hud-faint)_60%,transparent)]";
 
 /** A row for each citizen, the cells in columns below their names */
-export const GroupRows = (props: GroupLayoutProps) => {
-  const { widget, items } = props;
+export const GroupRows = ({ widget, items }: GroupLayoutProps) => {
   const slotSize = getSlotSize(DashboardGroupLayout.Rows, widget.cells);
   const tracks = toGridTracks(getRowTracks(widget.cells));
 
@@ -97,37 +83,33 @@ export const GroupRows = (props: GroupLayoutProps) => {
         {items.map((item) => (
           <GroupSlot
             key={getSlotKey(item)}
-            name={getGroupSlotName(item)}
+            item={item}
             size={slotSize}
-            isStale={isGroupSlotStale(item)}
             className={clsx("border-t first:border-t-0", SLOT_LINE_CLASS_NAME, {
               "border-dashed": item.isAll,
             })}
           >
-            <GroupEntryRuntime item={item}>
-              <div
-                className="my-auto grid w-full items-center"
-                style={{
-                  gridTemplateColumns: tracks,
-                  height: `calc(var(--hud-cell) * ${slotSize.height})`,
-                }}
-              >
-                <GroupName item={item} className="text-base" />
-                {hasGroupSlotAccess(item) ? (
-                  widget.cells.map((cell, index) => (
-                    <GroupCellSlot
-                      key={index}
-                      {...props}
-                      item={item}
-                      cell={cell}
-                      className="h-full"
-                    />
-                  ))
-                ) : (
-                  <GroupNoAccess className="col-span-full col-start-2 h-full" />
-                )}
-              </div>
-            </GroupEntryRuntime>
+            <div
+              className="my-auto grid w-full items-center"
+              style={{
+                gridTemplateColumns: tracks,
+                height: `calc(var(--hud-cell) * ${slotSize.height})`,
+              }}
+            >
+              <GroupName item={item} className="text-base" />
+              {hasGroupSlotAccess(item) ? (
+                widget.cells.map((cell, index) => (
+                  <GroupCellSlot
+                    key={index}
+                    item={item}
+                    cell={cell}
+                    className="h-full"
+                  />
+                ))
+              ) : (
+                <GroupNoAccess className="col-span-full col-start-2 h-full" />
+              )}
+            </div>
           </GroupSlot>
         ))}
       </div>
@@ -136,8 +118,7 @@ export const GroupRows = (props: GroupLayoutProps) => {
 };
 
 /** A column for each citizen, the cells in rows next to their names */
-export const GroupColumns = (props: GroupLayoutProps) => {
-  const { widget, items } = props;
+export const GroupColumns = ({ widget, items }: GroupLayoutProps) => {
   const slotSize = getSlotSize(DashboardGroupLayout.Columns, widget.cells);
   const tracks = toGridTracks(getColumnTracks(widget.cells));
 
@@ -166,41 +147,37 @@ export const GroupColumns = (props: GroupLayoutProps) => {
         {items.map((item) => (
           <GroupSlot
             key={getSlotKey(item)}
-            name={getGroupSlotName(item)}
+            item={item}
             size={slotSize}
-            isStale={isGroupSlotStale(item)}
             className={clsx("border-l", SLOT_LINE_CLASS_NAME, {
               "border-dashed": item.isAll,
             })}
           >
-            <GroupEntryRuntime item={item}>
-              <div
-                className="mx-auto grid h-full"
-                style={{
-                  gridTemplateRows: tracks,
-                  width: `calc(var(--hud-cell) * ${slotSize.width})`,
-                }}
-              >
-                <GroupName
-                  item={item}
-                  isVertical
-                  className="justify-self-center pb-1 text-sm"
-                />
-                {hasGroupSlotAccess(item) ? (
-                  widget.cells.map((cell, index) => (
-                    <GroupCellSlot
-                      key={index}
-                      {...props}
-                      item={item}
-                      cell={cell}
-                      className="py-0.5"
-                    />
-                  ))
-                ) : (
-                  <GroupNoAccess className="row-span-full row-start-2 [writing-mode:vertical-rl]" />
-                )}
-              </div>
-            </GroupEntryRuntime>
+            <div
+              className="mx-auto grid h-full"
+              style={{
+                gridTemplateRows: tracks,
+                width: `calc(var(--hud-cell) * ${slotSize.width})`,
+              }}
+            >
+              <GroupName
+                item={item}
+                isVertical
+                className="justify-self-center pb-1 text-sm"
+              />
+              {hasGroupSlotAccess(item) ? (
+                widget.cells.map((cell, index) => (
+                  <GroupCellSlot
+                    key={index}
+                    item={item}
+                    cell={cell}
+                    className="py-0.5"
+                  />
+                ))
+              ) : (
+                <GroupNoAccess className="row-span-full row-start-2 [writing-mode:vertical-rl]" />
+              )}
+            </div>
           </GroupSlot>
         ))}
       </div>
@@ -209,8 +186,7 @@ export const GroupColumns = (props: GroupLayoutProps) => {
 };
 
 /** A card for each citizen with the values above the keys */
-export const GroupCards = (props: GroupLayoutProps) => {
-  const { widget, items } = props;
+export const GroupCards = ({ widget, items }: GroupLayoutProps) => {
   const slotSize = getSlotSize(DashboardGroupLayout.Cards, widget.cells);
   const { columns, rows } = arrangeGroupGrid(
     DashboardGroupLayout.Cards,
@@ -227,56 +203,48 @@ export const GroupCards = (props: GroupLayoutProps) => {
   return (
     <GroupGrid columns={columns} rows={rows}>
       {items.map((item) => (
-        <GroupSlot
-          key={getSlotKey(item)}
-          name={getGroupSlotName(item)}
-          size={slotSize}
-          isStale={isGroupSlotStale(item)}
-        >
-          <GroupEntryRuntime item={item}>
-            <article
-              className={clsx(
-                "flex min-h-0 min-w-0 flex-1 flex-col gap-0.5 border p-1",
-                SLOT_LINE_CLASS_NAME,
-                { "border-dashed": item.isAll },
-              )}
-            >
-              <GroupName item={item} className="shrink-0 text-sm" />
-              {hasGroupSlotAccess(item) ? (
-                <>
-                  {/* A taller card keeps the space below its content */}
-                  {gaugeCells.map((cell, index) =>
-                    item.isAll ? (
-                      <div key={index} className="h-8 shrink-0" />
-                    ) : (
-                      <div
-                        key={index}
-                        className="grid h-8 shrink-0 grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] items-center gap-1"
-                      >
-                        <GroupCellLabel cell={cell} />
-                        <GroupCell cell={cell} className="h-full" />
-                      </div>
-                    ),
-                  )}
-                  {actionCells.length > 0 && (
-                    <div className="flex h-12 shrink-0 gap-1">
-                      {actionCells.map((cell, index) => (
-                        <GroupCellSlot
-                          key={index}
-                          {...props}
-                          item={item}
-                          cell={cell}
-                          className="min-w-0 flex-1"
-                        />
-                      ))}
+        <GroupSlot key={getSlotKey(item)} item={item} size={slotSize}>
+          <article
+            className={clsx(
+              "flex min-h-0 min-w-0 flex-1 flex-col gap-0.5 border p-1",
+              SLOT_LINE_CLASS_NAME,
+              { "border-dashed": item.isAll },
+            )}
+          >
+            <GroupName item={item} className="shrink-0 text-sm" />
+            {hasGroupSlotAccess(item) ? (
+              <>
+                {/* A taller card keeps the space below its content */}
+                {gaugeCells.map((cell, index) =>
+                  item.isAll ? (
+                    <div key={index} className="h-8 shrink-0" />
+                  ) : (
+                    <div
+                      key={index}
+                      className="grid h-8 shrink-0 grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] items-center gap-1"
+                    >
+                      <GroupCellLabel cell={cell} />
+                      <GroupCell cell={cell} className="h-full" />
                     </div>
-                  )}
-                </>
-              ) : (
-                <GroupNoAccess />
-              )}
-            </article>
-          </GroupEntryRuntime>
+                  ),
+                )}
+                {actionCells.length > 0 && (
+                  <div className="flex h-12 shrink-0 gap-1">
+                    {actionCells.map((cell, index) => (
+                      <GroupCellSlot
+                        key={index}
+                        item={item}
+                        cell={cell}
+                        className="min-w-0 flex-1"
+                      />
+                    ))}
+                  </div>
+                )}
+              </>
+            ) : (
+              <GroupNoAccess />
+            )}
+          </article>
         </GroupSlot>
       ))}
     </GroupGrid>
@@ -284,8 +252,7 @@ export const GroupCards = (props: GroupLayoutProps) => {
 };
 
 /** A tile for each citizen with its one cell above the name */
-export const GroupTiles = (props: GroupLayoutProps) => {
-  const { widget, items } = props;
+export const GroupTiles = ({ widget, items }: GroupLayoutProps) => {
   const slotSize = getSlotSize(DashboardGroupLayout.Tiles, widget.cells);
   const { columns, rows } = arrangeGroupGrid(
     DashboardGroupLayout.Tiles,
@@ -298,34 +265,26 @@ export const GroupTiles = (props: GroupLayoutProps) => {
   return (
     <GroupGrid columns={columns} rows={rows}>
       {items.map((item) => (
-        <GroupSlot
-          key={getSlotKey(item)}
-          name={getGroupSlotName(item)}
-          size={slotSize}
-          isStale={isGroupSlotStale(item)}
-        >
-          <GroupEntryRuntime item={item}>
-            <div
-              className={clsx(
-                "flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-1 border p-1",
-                SLOT_LINE_CLASS_NAME,
-                { "border-dashed": item.isAll },
-              )}
-            >
-              {hasGroupSlotAccess(item) ? (
-                // A taller tile keeps the space above and below its content
-                <GroupCellSlot
-                  {...props}
-                  item={item}
-                  cell={cell}
-                  className="max-h-19 w-full flex-1"
-                />
-              ) : (
-                <GroupNoAccess className="max-h-19 w-full" />
-              )}
-              <GroupName item={item} className="max-w-full text-sm" />
-            </div>
-          </GroupEntryRuntime>
+        <GroupSlot key={getSlotKey(item)} item={item} size={slotSize}>
+          <div
+            className={clsx(
+              "flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-1 border p-1",
+              SLOT_LINE_CLASS_NAME,
+              { "border-dashed": item.isAll },
+            )}
+          >
+            {hasGroupSlotAccess(item) ? (
+              // A taller tile keeps the space above and below its content
+              <GroupCellSlot
+                item={item}
+                cell={cell}
+                className="max-h-19 w-full flex-1"
+              />
+            ) : (
+              <GroupNoAccess className="max-h-19 w-full" />
+            )}
+            <GroupName item={item} className="max-w-full text-sm" />
+          </div>
         </GroupSlot>
       ))}
     </GroupGrid>

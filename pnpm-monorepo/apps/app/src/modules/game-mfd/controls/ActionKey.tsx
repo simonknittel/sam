@@ -45,7 +45,8 @@ export const ActionKey = ({
   iconClassName,
   children,
 }: Props) => {
-  const { pendingActionNames, canRequestAction } = useDashboardRuntime();
+  const { pendingActionNames, canRequestAction, requestAction } =
+    useDashboardRuntime();
   const state = usePlayerStatusState();
   const reading = readAction(actionName, state);
   const { isChangePending, press } = usePendingPress(reading?.position ?? null);
@@ -73,12 +74,10 @@ export const ActionKey = ({
     pendingActionNames.has(requestedActionName) || isChangePending;
   const isInactive = isActionInactive(actionName, state);
   const request = () =>
-    void press({
-      actionName: requestedActionName,
-      holdMilliseconds,
-      isChangeExpected:
-        reading !== null && (reading.isToggle || reading.isInEffect === false),
-    });
+    void press(
+      () => requestAction(requestedActionName, holdMilliseconds),
+      reading !== null && (reading.isToggle || reading.isInEffect === false),
+    );
 
   if (isDestructiveGameAction(actionName))
     return (

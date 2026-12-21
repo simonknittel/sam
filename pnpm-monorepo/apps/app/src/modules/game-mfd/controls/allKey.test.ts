@@ -1,4 +1,8 @@
-import { CapabilityId, type VehicleStatus } from "@sam-monorepo/domain";
+import {
+  CapabilityId,
+  type GameActionName,
+  type VehicleStatus,
+} from "@sam-monorepo/domain";
 import { describe, expect, test } from "vitest";
 import { GameConnectionStatus } from "../runtime/gameConnectionStatus";
 import { SAMPLE_PLAYER_STATUS } from "../runtime/sampleStates";
@@ -18,11 +22,15 @@ const createPlayerStatus = (
     },
   }) as unknown as PlayerStatusState;
 
+interface TestCitizen extends AllKeyCitizen {
+  readonly citizenId: string;
+}
+
 const createCitizen = (
   citizenId: string,
   playerStatus: PlayerStatusState | null,
   fields: Partial<AllKeyCitizen> = {},
-): AllKeyCitizen => ({
+): TestCitizen => ({
   citizenId,
   status: GameConnectionStatus.Live,
   canRequestAction: () => true,
@@ -33,24 +41,37 @@ const createCitizen = (
 const LIGHTS_ON = createPlayerStatus({ has_lights_on: true });
 const LIGHTS_OFF = createPlayerStatus({ has_lights_on: false });
 
-const listRequests = (...parameters: Parameters<typeof planAllKeyPress>) =>
-  planAllKeyPress(...parameters).requests.map(
-    ({ citizenId, actionName }) => `${citizenId} ${actionName}`,
+const listRequests = (
+  actionName: GameActionName,
+  holdMilliseconds: number | null,
+  citizens: readonly TestCitizen[],
+) =>
+  planAllKeyPress(actionName, holdMilliseconds, citizens).requests.map(
+    ({ citizen, actionName: requestedActionName }) =>
+      `${citizen.citizenId} ${requestedActionName}`,
   );
+
+const listTargetIds = (
+  press: ReturnType<typeof planAllKeyPress<TestCitizen>>,
+) => press.targets.map(({ citizenId }) => citizenId);
 
 test("the targets are the citizens for whom a single key works", () => {
   expect(
-    planAllKeyPress("v_lights", null, [
-      createCitizen("live", LIGHTS_OFF),
-      createCitizen("old", LIGHTS_OFF, { status: GameConnectionStatus.Stale }),
-      createCitizen("menu", LIGHTS_OFF, {
-        status: GameConnectionStatus.NotInUniverse,
-      }),
-      createCitizen("without_grant", LIGHTS_OFF, {
-        canRequestAction: () => false,
-      }),
-      createCitizen("on_foot", createPlayerStatus(null)),
-    ]).targetIds,
+    listTargetIds(
+      planAllKeyPress("v_lights", null, [
+        createCitizen("live", LIGHTS_OFF),
+        createCitizen("old", LIGHTS_OFF, {
+          status: GameConnectionStatus.Stale,
+        }),
+        createCitizen("menu", LIGHTS_OFF, {
+          status: GameConnectionStatus.NotInUniverse,
+        }),
+        createCitizen("without_grant", LIGHTS_OFF, {
+          canRequestAction: () => false,
+        }),
+        createCitizen("on_foot", createPlayerStatus(null)),
+      ]),
+    ),
   ).toEqual(["live"]);
 });
 
@@ -74,7 +95,7 @@ describe("a switch gets one position for all targets", () => {
     ];
     const press = planAllKeyPress("v_lights", null, citizens);
 
-    expect(press.targetIds).toEqual(["on"]);
+    expect(listTargetIds(press)).toEqual(["on"]);
     expect(press.isOn).toBe(true);
     expect(listRequests("v_lights", null, citizens)).toEqual([
       "on v_lights_off",

@@ -14,7 +14,6 @@ import { HudEmptyText } from "../../components/hud/HudDisplay";
 import { useDashboardGroups } from "../../runtime/DashboardGroupsContext";
 import { GroupListStatus } from "../../runtime/groupEntries";
 import type { WidgetOfType } from "../widgetDefinition";
-import type { GroupAllKeyCitizen } from "./GroupAllKey";
 import { getGroupCellLabel } from "./GroupCells";
 import type { GroupSlotItem } from "./GroupEntry";
 import {
@@ -79,12 +78,8 @@ export const GroupWidget = ({ widget }: Props) => {
     widget.cells.some(({ kind }) => kind === DashboardGroupCellKind.Action);
   const items: GroupSlotItem[] = [
     ...entries.map((entry) => ({ isAll: false, entry }) as const),
-    ...(hasAllSlot ? [{ isAll: true } as const] : []),
+    ...(hasAllSlot ? [{ isAll: true, entries } as const] : []),
   ];
-  const allKeyCitizens = entries.flatMap(
-    ({ citizen, runtime }): GroupAllKeyCitizen[] =>
-      runtime ? [{ citizenId: citizen.id, runtime }] : [],
-  );
   const Layout = LAYOUTS[widget.layout];
 
   return (
@@ -110,12 +105,7 @@ export const GroupWidget = ({ widget }: Props) => {
       </div>
 
       {emptyText === null ? (
-        <Layout
-          widget={widget}
-          items={items}
-          allKeyCitizens={allKeyCitizens}
-          citizenCount={entries.length}
-        />
+        <Layout widget={widget} items={items} />
       ) : (
         <HudEmptyText>{emptyText}</HudEmptyText>
       )}

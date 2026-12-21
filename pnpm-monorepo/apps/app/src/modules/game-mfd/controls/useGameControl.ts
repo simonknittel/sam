@@ -13,7 +13,7 @@ import { usePendingPress } from "./usePendingPress";
  * does not have the control.
  */
 export const useGameControl = (controlId: GameControlId) => {
-  const { pendingActionNames } = useDashboardRuntime();
+  const { pendingActionNames, requestAction } = useDashboardRuntime();
   const state = usePlayerStatusState();
 
   const control = GAME_CONTROLS[controlId];
@@ -37,11 +37,7 @@ export const useGameControl = (controlId: GameControlId) => {
     press: async () => {
       if (actionName === null) return;
 
-      await press({
-        actionName,
-        holdMilliseconds: null,
-        isChangeExpected: true,
-      });
+      await press(() => requestAction(actionName, null), true);
     },
   };
 };

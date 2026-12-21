@@ -7,27 +7,26 @@ import { isActionInactive } from "./vehicleActions";
 
 /** One listed citizen of a group widget, as the ALL key sees it */
 export interface AllKeyCitizen {
-  readonly citizenId: string;
   readonly status: GameConnectionStatus;
   /** A grant for actions of the citizen names the action */
   readonly canRequestAction: (actionName: GameActionName) => boolean;
   readonly playerStatus: PlayerStatusState | null;
 }
 
-export interface AllKeyRequest {
-  readonly citizenId: string;
+export interface AllKeyRequest<Citizen extends AllKeyCitizen> {
+  readonly citizen: Citizen;
   readonly actionName: GameActionName;
 }
 
-export interface AllKeyPress {
+export interface AllKeyPress<Citizen extends AllKeyCitizen> {
   /** The citizens for whom the key works */
-  readonly targetIds: readonly string[];
+  readonly targets: readonly Citizen[];
   /**
    * True when all targets with a known position have the position of the
    * action. Null without such a target: a press changes no known position.
    */
   readonly isOn: boolean | null;
-  readonly requests: readonly AllKeyRequest[];
+  readonly requests: readonly AllKeyRequest<Citizen>[];
 }
 
 /**
@@ -38,49 +37,48 @@ export interface AllKeyPress {
  * key, a citizen with an unknown position is not a target, because its toggle
  * is a guess. A target with the wanted position gets no request.
  */
-export const planAllKeyPress = (
+export const planAllKeyPress = <Citizen extends AllKeyCitizen>(
   actionName: GameActionName,
   holdMilliseconds: number | null,
-  citizens: readonly AllKeyCitizen[],
-): AllKeyPress => {
-  const readings = citizens.flatMap(
-    ({ citizenId, status, canRequestAction, playerStatus }) => {
-      if (
-        status !== GameConnectionStatus.Live ||
-        isActionInactive(actionName, playerStatus)
-      )
-        return [];
+  citizens: readonly Citizen[],
+): AllKeyPress<Citizen> => {
+  const readings = citizens.flatMap((citizen) => {
+    const { status, canRequestAction, playerStatus } = citizen;
+    if (
+      status !== GameConnectionStatus.Live ||
+      isActionInactive(actionName, playerStatus)
+    )
+      return [];
 
-      const reading = readAction(actionName, playerStatus);
-      const requestedActionName = getRequestedActionName({
-        actionName,
-        holdMilliseconds,
-        reading,
-        canRequestAction,
-      });
-      return requestedActionName === null
-        ? []
-        : [
-            {
-              citizenId,
-              isInEffect: reading?.isInEffect ?? null,
-              requestedActionName,
-            },
-          ];
-    },
-  );
+    const reading = readAction(actionName, playerStatus);
+    const requestedActionName = getRequestedActionName({
+      actionName,
+      holdMilliseconds,
+      reading,
+      canRequestAction,
+    });
+    return requestedActionName === null
+      ? []
+      : [
+          {
+            citizen,
+            isInEffect: reading?.isInEffect ?? null,
+            requestedActionName,
+          },
+        ];
+  });
   const toRequest = ({
-    citizenId,
+    citizen,
     requestedActionName,
-  }: (typeof readings)[number]): AllKeyRequest => ({
-    citizenId,
+  }: (typeof readings)[number]): AllKeyRequest<Citizen> => ({
+    citizen,
     actionName: requestedActionName,
   });
 
   const control = readAction(actionName, null);
   if (holdMilliseconds !== null || control === null)
     return {
-      targetIds: readings.map(({ citizenId }) => citizenId),
+      targets: readings.map(({ citizen }) => citizen),
       isOn: null,
       requests: readings.map(toRequest),
     };
@@ -96,7 +94,7 @@ export const planAllKeyPress = (
   const isSwitchedOff = control.isToggle && isOn === true;
 
   return {
-    targetIds: targets.map(({ citizenId }) => citizenId),
+    targets: targets.map(({ citizen }) => citizen),
     isOn,
     requests: targets
       .filter(({ isInEffect }) => isSwitchedOff || isInEffect !== true)

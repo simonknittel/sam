@@ -10,7 +10,11 @@ import { GameConnectionStatus } from "../../runtime/gameConnectionStatus";
 /** A place of a group widget: one citizen, or the ALL keys */
 export type GroupSlotItem =
   | { readonly isAll: false; readonly entry: DashboardGroupEntry }
-  | { readonly isAll: true };
+  | {
+      readonly isAll: true;
+      /** The listed citizens, also without access */
+      readonly entries: readonly DashboardGroupEntry[];
+    };
 
 interface StatusMark {
   readonly className: string;
