@@ -40,8 +40,7 @@ const createGroupProcedure =
     client.gameMfd.watchGroupStates.mutate(input, options);
 
 /** The handle of a citizen, for the messages */
-export const getGroupCitizenName = ({ handle }: GroupCitizen) =>
-  handle ?? "Unbekannt";
+const getGroupCitizenName = ({ handle }: GroupCitizen) => handle ?? "Unbekannt";
 
 interface Options {
   readonly viewer: GroupCitizen;
@@ -160,15 +159,14 @@ export const useLiveDashboardGroups = ({
     const { kind, citizen } = source;
     switch (kind) {
       case GroupEntryKind.Viewer:
-        return { kind, citizen, runtime: ownRuntime };
+        return { citizen, runtime: ownRuntime };
       case GroupEntryKind.Candidate:
         return {
-          kind,
           citizen,
           runtime: createCandidateRuntime(citizen, source.actionNames),
         };
       case GroupEntryKind.NoAccess:
-        return { kind, citizen, runtime: null };
+        return { citizen, runtime: null };
       default:
         throw new Error(`Unknown group entry: ${kind satisfies never}`);
     }

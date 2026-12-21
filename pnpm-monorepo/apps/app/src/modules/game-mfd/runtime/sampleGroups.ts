@@ -212,7 +212,6 @@ export const createSampleGroups = (
       return {
         status,
         entries: entries.map(({ kind, citizen }): DashboardGroupEntry => ({
-          kind,
           citizen,
           runtime:
             kind === GroupEntryKind.Viewer

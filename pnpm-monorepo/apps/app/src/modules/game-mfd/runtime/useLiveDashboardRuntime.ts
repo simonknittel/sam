@@ -13,7 +13,6 @@ import { useMemo } from "react";
 import { GAME_ACTION_PRESENTATIONS } from "../utils/gameActionPresentations";
 import { createCitizenRuntime } from "./citizenRuntime";
 import type { DashboardRuntime } from "./DashboardRuntimeContext";
-import type { GameConnectionStatus } from "./gameConnectionStatus";
 
 /** The server reads the citizen from the session */
 const createGameMfdProcedure =
@@ -35,7 +34,6 @@ interface Options {
 
 export interface LiveDashboardRuntime {
   readonly runtime: DashboardRuntime;
-  readonly status: GameConnectionStatus;
   /** The time of the newest value. Null without a value. */
   readonly newestValueAt: Date | null;
   readonly problem: ConsumerProblem | null;
@@ -80,5 +78,5 @@ export const useLiveDashboardRuntime = ({
     isPressBlocked,
   });
 
-  return { runtime, status: runtime.status, newestValueAt, problem };
+  return { runtime, newestValueAt, problem };
 };

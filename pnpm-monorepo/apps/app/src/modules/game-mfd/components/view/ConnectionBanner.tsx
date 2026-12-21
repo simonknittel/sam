@@ -29,10 +29,10 @@ const formatDuration = (milliseconds: number) => {
 };
 
 const getConnectionText = ({
-  status,
   newestValueAt,
   runtime,
 }: LiveDashboardRuntime) => {
+  const { status } = runtime;
   switch (status) {
     case GameConnectionStatus.Loading:
     case GameConnectionStatus.Live:
@@ -78,7 +78,7 @@ export const ConnectionBanner = ({
   // The main menu is not a problem
   const isHint =
     !connection.problem &&
-    connection.status === GameConnectionStatus.NotInUniverse;
+    connection.runtime.status === GameConnectionStatus.NotInUniverse;
 
   return (
     <div

@@ -159,7 +159,9 @@ export const DashboardView = ({
               <DashboardGrid
                 page={page}
                 spacing={dashboard.spacing}
-                isStale={connection.status === GameConnectionStatus.Stale}
+                isStale={
+                  connection.runtime.status === GameConnectionStatus.Stale
+                }
               />
             </DashboardPagesProvider>
           </DashboardGroupsProvider>

@@ -80,7 +80,6 @@ interface Options {
   readonly now: Date;
   readonly pendingActionNames: ReadonlySet<string>;
   readonly canRequestAction: (actionName: GameActionName) => boolean;
-  /** Sends the action */
   readonly requestAction: (
     actionName: GameActionName,
     holdMilliseconds: number | null,

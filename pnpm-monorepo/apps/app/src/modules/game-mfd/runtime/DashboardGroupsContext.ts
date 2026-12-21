@@ -1,16 +1,11 @@
 import type { DashboardGroupWidget } from "@sam-monorepo/domain";
 import { createContext, useContext } from "react";
 import type { DashboardRuntime } from "./DashboardRuntimeContext";
-import type {
-  GroupCitizen,
-  GroupEntryKind,
-  GroupListStatus,
-} from "./groupEntries";
+import type { GroupCitizen, GroupListStatus } from "./groupEntries";
 
 export interface DashboardGroupEntry {
-  readonly kind: GroupEntryKind;
   readonly citizen: GroupCitizen;
-  /** Null for a citizen without access (`GroupEntryKind.NoAccess`) */
+  /** Null for a selected citizen without access */
   readonly runtime: DashboardRuntime | null;
 }
 
