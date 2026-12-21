@@ -7,12 +7,6 @@ const RUNTIME_ID_STORAGE_KEY = "remote_control_program_runtime_id";
 /** The autostart of the citizen in this browser: a JSON boolean */
 const AUTOSTART_STORAGE_KEY = "remote_control_program_autostart";
 
-/**
- * The autostart of the old Log Analyzer (a JSON boolean of `useLocalStorage`
- * of `@uidotdev/usehooks`), without a citizen
- */
-const LEGACY_AUTOSTART_STORAGE_KEY = "is_autostart_enabled";
-
 /** For the `storage` event of the other tabs */
 export const getAutostartStorageKey = (citizenId: string) =>
   toCitizenKey(AUTOSTART_STORAGE_KEY, citizenId);
@@ -51,19 +45,4 @@ export const writeAutostart = (
   isEnabled: boolean,
 ) => {
   storage.setItem(getAutostartStorageKey(citizenId), JSON.stringify(isEnabled));
-};
-
-/**
- * The autostart of the old Log Analyzer goes to the first citizen whose
- * runtime starts in this browser: it becomes the autostart of the citizen
- * when the citizen has none. Then the old key goes away, thus no other
- * citizen gets it.
- */
-export const claimLegacyAutostart = (storage: Storage, citizenId: string) => {
-  const legacyValue = storage.getItem(LEGACY_AUTOSTART_STORAGE_KEY);
-  if (legacyValue === null) return;
-
-  const key = getAutostartStorageKey(citizenId);
-  if (storage.getItem(key) === null) storage.setItem(key, legacyValue);
-  storage.removeItem(LEGACY_AUTOSTART_STORAGE_KEY);
 };

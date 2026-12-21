@@ -19,7 +19,6 @@ export {
   type AppliedOwnEntriesChange,
   type OwnEntriesChange,
 } from "./browserRuntime/ownEntryStore.js";
-export { CHANNEL_CLIENT_LIMITS } from "./channel/channelLimits.js";
 export {
   ChannelEndReason,
   ChannelStatus,
@@ -37,6 +36,4 @@ export {
   getLocalAccessLayerStorageKey,
   toCitizenKey,
 } from "./localAccess/localAccessStorage.js";
-/** For the tests of the app, which use the same sample lines */
-export { SAMPLE_LINES } from "./logFile/sampleLines.js";
 export type { EntryWindow, RawMatch } from "./logFile/types.js";

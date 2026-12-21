@@ -7,8 +7,9 @@
 /**
  * A new log pattern needs a value here, an entry in
  * `LOG_ANALYZER_ENTRY_PATTERNS` below, its title, icon and category in
- * `PATTERNS` of the app, a sample line in `SAMPLE_LINES` of the runtime
- * package, and a new export of the shared definitions (see
+ * `PATTERNS` of the app, a sample line in
+ * `remote-control-program-fixtures/log-entry-samples/`, and a new export of
+ * the shared definitions (see
  * `remote-control-program-definitions/README.md`). The database keeps the
  * value of this enum verbatim, thus a new type needs no migration.
  *

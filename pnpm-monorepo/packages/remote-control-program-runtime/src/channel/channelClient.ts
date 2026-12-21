@@ -3,12 +3,14 @@ import {
   AcknowledgementResult,
   ActionResult,
   ActionResultReason,
-  CAPABILITY_CATALOG,
   CapabilityId,
   DownMessageType,
+  LOG_ENTRIES_CAPABILITY,
   RELAY_LIMITS,
+  RUNTIME_LIMITS,
   RateLimiter,
   RelayCloseReason,
+  RuntimeKind,
   UpMessageType,
   createUpMessage,
   getRelayCloseReasonOfCode,
@@ -17,8 +19,6 @@ import {
   shouldReconnectAfterClose,
   type AnnounceContent,
   type DownMessageOfType,
-  type FeedEntriesContent,
-  type FeedEntriesSource,
   type FeedEntryKeysRequestContent,
   type UpMessage,
 } from "@sam-monorepo/domain";
@@ -38,12 +38,11 @@ import {
   type ChannelWebSocket,
   type ConnectionTokenGrant,
   type CreateChannelWebSocket,
-  type FeedEntry,
   type OwnEntryKeysPage,
   type OwnEntryKeysQuery,
+  type UploadBatch,
 } from "./channelTypes.js";
 import { getReconnectDelayMilliseconds } from "./reconnectDelay.js";
-import { UploadQueue, type QueuedBatch } from "./uploadQueue.js";
 
 const createBrowserWebSocket: CreateChannelWebSocket = (url, handlers) => {
   const socket = new WebSocket(url);
@@ -69,17 +68,13 @@ const shouldReconnect = (reason: ChannelCloseReason | null) =>
 const isSameAnnouncement = (first: AnnounceContent, second: AnnounceContent) =>
   JSON.stringify(first) === JSON.stringify(second);
 
-const keepAllEntries = (
-  _source: FeedEntriesSource,
-  entries: readonly FeedEntry[],
-) => entries;
-
 enum ConnectionTimer {
   Handshake = "handshake",
   Heartbeat = "heartbeat",
   TokenRenewal = "token_renewal",
   TokenExpiry = "token_expiry",
-  AnnounceRetry = "announce_retry",
+  /** The next `announce`: after the rate of the relay, or after a refusal */
+  Announcement = "announcement",
 }
 
 /** The state of one connection attempt, from the token request to the close */
@@ -102,6 +97,8 @@ interface Connection {
   } | null;
   /** The client sends batches only for the parts of this announcement */
   acknowledgedAnnouncement: AnnounceContent | null;
+  /** The relay limits the `announce` messages of each connection */
+  readonly announcementRate: RateLimiter;
   readonly cancelTimers: Map<ConnectionTimer, () => void>;
   readonly tokenRequests: Set<AbortController>;
 }
@@ -120,23 +117,28 @@ interface OwnEntryKeysRequest {
 }
 
 /**
- * The channel client: the WebSocket client of a runtime for the protocol of
- * the relay service (see `protocol.ts` of the domain package). It does the
- * handshake and the announcement, sends the heartbeats, renews the token,
- * uploads the feed entries until their `ack`, requests the keys of the own
- * entries, connects again after a lost connection, and obeys the switches
- * and the local access layer.
+ * The channel client of the browser runtime: the WebSocket client for the
+ * protocol of the relay service (see `protocol.ts` of the domain package).
+ * It does the handshake and the announcement, sends the heartbeats, renews
+ * the token, uploads the batches of `log_entries` of the runtime until their
+ * `ack`, requests the keys of the own entries, and connects again after a
+ * lost connection.
  */
-export class ChannelClient {
-  readonly #options: ChannelClientOptions;
+export class ChannelClient<Batch extends UploadBatch> {
+  readonly #options: ChannelClientOptions<Batch>;
   readonly #timers: ChannelTimers;
   readonly #random: () => number;
   readonly #createWebSocket: CreateChannelWebSocket;
-  readonly #selectPermittedEntries: NonNullable<
-    ChannelClientOptions["selectPermittedEntries"]
-  >;
-  readonly #queue = new UploadQueue(CHANNEL_CLIENT_LIMITS.maximumQueuedEntries);
-  readonly #rateLimiters = new Map<CapabilityId, RateLimiter>();
+  /**
+   * The batches without an `ack`, by the id of the `feed_entries` message, in
+   * the order of the send
+   */
+  readonly #sentBatches = new Map<string, Batch>();
+  /** The relay limits the batches of each runtime, also across reconnects */
+  readonly #uploadRate = new RateLimiter(
+    LOG_ENTRIES_CAPABILITY.minimumUploadIntervalMilliseconds,
+    CHANNEL_CLIENT_LIMITS.uploadBurstBatches,
+  );
   readonly #listeners = new Set<ChannelStateListener>();
   #announcement: AnnounceContent;
   #state: ChannelState = INITIAL_CHANNEL_STATE;
@@ -152,13 +154,11 @@ export class ChannelClient {
   );
   #cancelKeyRequestTimer: (() => void) | null = null;
 
-  constructor(options: ChannelClientOptions) {
+  constructor(options: ChannelClientOptions<Batch>) {
     this.#options = options;
     this.#timers = options.timers ?? DEFAULT_TIMERS;
     this.#random = options.random ?? Math.random;
     this.#createWebSocket = options.createWebSocket ?? createBrowserWebSocket;
-    this.#selectPermittedEntries =
-      options.selectPermittedEntries ?? keepAllEntries;
     this.#announcement = options.announcement;
   }
 
@@ -183,55 +183,74 @@ export class ChannelClient {
 
     this.#failedAttemptCount = 0;
     this.#setState({ closeReason: null });
-    this.#applyAccessChange();
     this.#startAttempt();
   }
 
   /**
-   * Closes the connection and removes the queue: the entries that wait for
-   * their upload or their `ack` do not go up after a later `connect()`
-   * (decision 27 of the concept). A lost connection keeps the queue for the
-   * reconnect.
+   * Closes the connection. The batches without an `ack` do not go back to
+   * the runtime: they do not go up after a later `connect()` (decision 27 of
+   * the concept). After a lost connection, they go back for the reconnect.
    */
   disconnect() {
     this.#cancelReconnect?.();
     this.#cancelReconnect = null;
+    this.#sentBatches.clear();
     if (this.#connection !== null) this.#closeConnection(this.#connection);
-    this.#queue.clear();
-    this.#setState({
-      status: ChannelStatus.Idle,
-      closeReason: null,
-      queuedEntryCount: this.#queue.entryCount,
-    });
+    this.#setState({ status: ChannelStatus.Idle, closeReason: null });
     this.#rejectUnavailableKeyRequests();
   }
 
   /**
-   * After a change of the local access layer: the client removes the waiting
-   * entries that the local access layer does not permit any more, and sends
-   * the announcement to the relay when its content changed.
+   * After a change of the local access layer: sends the announcement to the
+   * relay when its content changed
    */
   updateAnnouncement(announcement: AnnounceContent) {
     const isChanged = !isSameAnnouncement(announcement, this.#announcement);
     this.#announcement = announcement;
-    this.#applyAccessChange();
 
     const connection = this.#connection;
     if (isChanged && connection?.isWelcomed) this.#sendAnnouncement(connection);
   }
 
   /**
-   * Queues the entries for the upload. The client sends them in batches when
-   * the relay accepted an announcement that contains the connector and the
-   * capability, and keeps each batch until its `ack`.
+   * Sends the next batches of `uploads` while the relay accepted an
+   * announcement that contains their connector and capability, as the rate
+   * of the relay permits, and schedules the next batch. The runtime calls it
+   * after new entries. Only `CHANNEL_CLIENT_LIMITS.maximumSentBatches`
+   * batches wait for their `ack` at a time.
    */
-  sendFeedEntries(content: FeedEntriesContent) {
-    const { entries, ...source } = content;
-    if (entries.length === 0 || !this.#canUpload(source)) return;
+  sendWaitingBatches() {
+    this.#cancelUploadTimer?.();
+    this.#cancelUploadTimer = null;
 
-    this.#queue.add(source, entries);
-    this.#updateQueuedEntryCount();
-    this.#sendWaitingBatches();
+    const connection = this.#connection;
+    const announcement = connection?.acknowledgedAnnouncement;
+    if (!connection || !announcement) return;
+
+    while (this.#sentBatches.size < CHANNEL_CLIENT_LIMITS.maximumSentBatches) {
+      const now = this.#timers.now();
+      const sendAt = this.#uploadRate.getNextAllowedAt();
+      if (sendAt > now) {
+        this.#cancelUploadTimer = this.#timers.schedule(() => {
+          this.#cancelUploadTimer = null;
+          this.sendWaitingBatches();
+        }, sendAt - now);
+        return;
+      }
+
+      const batch = this.#options.uploads.takeBatch();
+      if (batch === null) return;
+      // For example while the runtime cannot read the folder
+      if (!isCapabilitySourceAnnounced(announcement, batch.content)) {
+        this.#options.uploads.returnBatches([batch]);
+        return;
+      }
+
+      this.#uploadRate.record(now);
+      const message = createUpMessage(UpMessageType.FeedEntries, batch.content);
+      this.#sentBatches.set(message.id, batch);
+      this.#send(connection, message);
+    }
   }
 
   /**
@@ -241,7 +260,7 @@ export class ChannelClient {
    * connection or a temporary refusal. It rejects while the client does not
    * connect (`Idle` or `Ended`) or the Remote Control Program is off, when
    * the relay refuses it, and after
-   * `CHANNEL_CLIENT_LIMITS.ownEntryKeysTimeoutMilliseconds`.
+   * `RUNTIME_LIMITS.ownEntryKeysTimeoutMilliseconds`.
    */
   requestOwnEntryKeys({ start, end, pageCursor }: OwnEntryKeysQuery) {
     return new Promise<OwnEntryKeysPage>((resolve, reject) => {
@@ -266,7 +285,7 @@ export class ChannelClient {
             "The relay did not answer the request for the keys in time",
           );
           this.#sendWaitingKeyRequests();
-        }, CHANNEL_CLIENT_LIMITS.ownEntryKeysTimeoutMilliseconds),
+        }, RUNTIME_LIMITS.ownEntryKeysTimeoutMilliseconds),
         messageId: null,
       };
       this.#keyRequests.add(request);
@@ -279,55 +298,6 @@ export class ChannelClient {
     for (const listener of this.#listeners) listener(this.#state);
   }
 
-  #updateQueuedEntryCount() {
-    if (this.#queue.entryCount !== this.#state.queuedEntryCount)
-      this.#setState({ queuedEntryCount: this.#queue.entryCount });
-  }
-
-  /**
-   * The client does not upload while the Remote Control Program is off. It
-   * removes the entries and does not keep them for later: an automatic upload
-   * after the program is on again would send entries of a time in which the
-   * program was off. The lines stay in the log file on the machine, and only
-   * an explicit request of the owner sends older entries (decision 27 and
-   * "Switches" of the concept).
-   */
-  #canUpload(source: FeedEntriesSource) {
-    if (isProgramTurnedOff(this.#state)) return false;
-
-    // All is off by default (principle 2): a capability without a rule does
-    // not upload
-    const { capability_rules: rules } = this.#announcement.local_access_layer;
-    return rules.some(
-      (rule) => rule.capability_id === source.capability_id && rule.is_on,
-    );
-  }
-
-  /**
-   * Removes the entries of the batch that the local access layer does not
-   * permit now (`selectPermittedEntries`). False when no entry stays.
-   */
-  #keepPermittedEntries(batch: QueuedBatch) {
-    const permittedEntries = this.#selectPermittedEntries(
-      batch.source,
-      batch.entries,
-    );
-    if (permittedEntries.length < batch.entries.length)
-      this.#queue.keepEntries(batch, permittedEntries);
-
-    return permittedEntries.length > 0;
-  }
-
-  /** After a change of the connection or of the local access layer */
-  #applyAccessChange() {
-    this.#queue.removeWaiting((batch) => !this.#canUpload(batch.source));
-    for (const batch of [...this.#queue.waitingBatches])
-      this.#keepPermittedEntries(batch);
-
-    this.#updateQueuedEntryCount();
-    this.#sendWaitingBatches();
-  }
-
   #startAttempt() {
     const connection: Connection = {
       socket: null,
@@ -338,6 +308,10 @@ export class ChannelClient {
       renewal: null,
       pendingAnnouncement: null,
       acknowledgedAnnouncement: null,
+      announcementRate: new RateLimiter(
+        RELAY_LIMITS.announceIntervalMilliseconds,
+        CHANNEL_CLIENT_LIMITS.announceBurstSize,
+      ),
       cancelTimers: new Map(),
       tokenRequests: new Set(),
     };
@@ -376,7 +350,7 @@ export class ChannelClient {
             createUpMessage(UpMessageType.Hello, {
               token,
               runtime_id: this.#options.runtimeId,
-              runtime_kind: this.#options.runtimeKind,
+              runtime_kind: RuntimeKind.browser,
               runtime_version: this.#options.runtimeVersion,
             }),
           );
@@ -408,7 +382,7 @@ export class ChannelClient {
     connection.tokenRequests.add(controller);
     const cancelTimeout = this.#timers.schedule(
       () => controller.abort(new Error("The token request timed out")),
-      CHANNEL_CLIENT_LIMITS.tokenRequestTimeoutMilliseconds,
+      RUNTIME_LIMITS.tokenRequestTimeoutMilliseconds,
     );
 
     try {
@@ -466,8 +440,11 @@ export class ChannelClient {
     this.#cancelUploadTimer?.();
     this.#cancelUploadTimer = null;
     // The relay removes the duplicates with the key of each entry, thus a
-    // resend is safe. The local access layer applies again before it.
-    this.#queue.returnSent();
+    // resend is safe
+    if (this.#sentBatches.size > 0) {
+      this.#options.uploads.returnBatches([...this.#sentBatches.values()]);
+      this.#sentBatches.clear();
+    }
 
     this.#cancelKeyRequestTimer?.();
     this.#cancelKeyRequestTimer = null;
@@ -498,7 +475,6 @@ export class ChannelClient {
       this.#setState({ status: ChannelStatus.Ended, closeReason: reason });
     }
 
-    this.#applyAccessChange();
     this.#rejectUnavailableKeyRequests();
   }
 
@@ -572,7 +548,6 @@ export class ChannelClient {
       status: ChannelStatus.Connected,
       closeReason: null,
     });
-    this.#applyAccessChange();
   }
 
   #scheduleHeartbeat(connection: Connection) {
@@ -629,7 +604,7 @@ export class ChannelClient {
     this.#scheduleConnectionTimer(
       connection,
       ConnectionTimer.TokenRenewal,
-      CHANNEL_CLIENT_LIMITS.retryDelayMilliseconds,
+      RUNTIME_LIMITS.retryDelayMilliseconds,
       () => void this.#renewToken(connection),
     );
   }
@@ -655,15 +630,28 @@ export class ChannelClient {
   }
 
   /**
-   * Sends the newest announcement. While an `announce` waits for its `ack`,
-   * the `ack` sends the newest announcement. Thus many quick changes send
-   * few messages, and the relay does not count them as errors of its rate
-   * limit.
+   * Sends the newest announcement. While an `announce` waits for its `ack`
+   * or for the rate of the relay, the `ack` or the timer sends the newest
+   * announcement. Thus many quick changes send few messages, and the relay
+   * does not refuse them.
    */
   #sendAnnouncement(connection: Connection) {
     if (connection.pendingAnnouncement !== null) return;
-    this.#cancelConnectionTimer(connection, ConnectionTimer.AnnounceRetry);
 
+    const now = this.#timers.now();
+    const sendAt = connection.announcementRate.getNextAllowedAt();
+    if (sendAt > now) {
+      this.#scheduleConnectionTimer(
+        connection,
+        ConnectionTimer.Announcement,
+        sendAt - now,
+        () => this.#sendAnnouncement(connection),
+      );
+      return;
+    }
+
+    this.#cancelConnectionTimer(connection, ConnectionTimer.Announcement);
+    connection.announcementRate.record(now);
     const message = createUpMessage(UpMessageType.Announce, this.#announcement);
     connection.pendingAnnouncement = {
       messageId: message.id,
@@ -713,14 +701,14 @@ export class ChannelClient {
           !isSameAnnouncement(pendingAnnouncement.content, this.#announcement)
         )
           this.#sendAnnouncement(connection);
-        this.#sendWaitingBatches();
+        this.sendWaitingBatches();
       } else if (
         content.error_code !== AcknowledgementErrorCode.MessageNotValid
       ) {
         this.#scheduleConnectionTimer(
           connection,
-          ConnectionTimer.AnnounceRetry,
-          CHANNEL_CLIENT_LIMITS.retryDelayMilliseconds,
+          ConnectionTimer.Announcement,
+          RUNTIME_LIMITS.retryDelayMilliseconds,
           () => this.#sendAnnouncement(connection),
         );
       }
@@ -735,23 +723,21 @@ export class ChannelClient {
       return;
     }
 
-    const batch = this.#queue.takeSent(content.message_id);
-    if (batch === null) return;
+    const batch = this.#sentBatches.get(content.message_id);
+    if (batch === undefined) return;
 
+    this.#sentBatches.delete(content.message_id);
     if (content.result === AcknowledgementResult.Refused)
       this.#handleRefusedBatch(connection, batch, content.error_code);
-
-    this.#updateQueuedEntryCount();
+    this.sendWaitingBatches();
   }
 
   /** Follows the "send again" notes of `AcknowledgementErrorCode` */
   #handleRefusedBatch(
     connection: Connection,
-    batch: QueuedBatch,
+    batch: Batch,
     errorCode: AcknowledgementErrorCode,
   ) {
-    const { source } = batch;
-
     switch (errorCode) {
       // The protocol says: do not send again
       case AcknowledgementErrorCode.MessageNotValid:
@@ -760,29 +746,26 @@ export class ChannelClient {
 
       // The uploads wait for the `ack` of a new `announce`
       case AcknowledgementErrorCode.CapabilityNotAnnounced:
-        this.#queue.returnToFront(batch);
+        this.#options.uploads.returnBatches([batch]);
         connection.acknowledgedAnnouncement = null;
         this.#sendAnnouncement(connection);
         break;
 
       case AcknowledgementErrorCode.RateLimitExceeded:
-        this.#queue.returnToFront(batch);
-        this.#getRateLimiter(source.capability_id).pause(
+        this.#options.uploads.returnBatches([batch]);
+        this.#uploadRate.pause(
           this.#timers.now(),
-          CAPABILITY_CATALOG[source.capability_id]
-            .minimumUploadIntervalMilliseconds,
+          LOG_ENTRIES_CAPABILITY.minimumUploadIntervalMilliseconds,
         );
-        this.#sendWaitingBatches();
         break;
 
       case AcknowledgementErrorCode.TokenNotValid:
       case AcknowledgementErrorCode.InternalError:
-        this.#queue.returnToFront(batch);
-        this.#getRateLimiter(source.capability_id).pause(
+        this.#options.uploads.returnBatches([batch]);
+        this.#uploadRate.pause(
           this.#timers.now(),
-          CHANNEL_CLIENT_LIMITS.retryDelayMilliseconds,
+          RUNTIME_LIMITS.retryDelayMilliseconds,
         );
-        this.#sendWaitingBatches();
         break;
 
       default:
@@ -868,7 +851,7 @@ export class ChannelClient {
         request.messageId = null;
         this.#keyRequestRate.pause(
           this.#timers.now(),
-          CHANNEL_CLIENT_LIMITS.retryDelayMilliseconds,
+          RUNTIME_LIMITS.retryDelayMilliseconds,
         );
         this.#sendWaitingKeyRequests();
         break;
@@ -914,69 +897,5 @@ export class ChannelClient {
     );
     request.messageId = message.id;
     this.#send(connection, message);
-  }
-
-  #getRateLimiter(capabilityId: FeedEntriesSource["capability_id"]) {
-    let rateLimiter = this.#rateLimiters.get(capabilityId);
-    if (rateLimiter === undefined) {
-      rateLimiter = new RateLimiter(
-        CAPABILITY_CATALOG[capabilityId].minimumUploadIntervalMilliseconds,
-        CHANNEL_CLIENT_LIMITS.uploadBurstBatches,
-      );
-      this.#rateLimiters.set(capabilityId, rateLimiter);
-    }
-    return rateLimiter;
-  }
-
-  /**
-   * Sends the waiting batches in their order, as the rate of each capability
-   * permits, and schedules the next batch
-   */
-  #sendWaitingBatches() {
-    this.#cancelUploadTimer?.();
-    this.#cancelUploadTimer = null;
-
-    const connection = this.#connection;
-    const announcement = connection?.acknowledgedAnnouncement;
-    if (!connection || !announcement) return;
-
-    const now = this.#timers.now();
-    const blockedCapabilityIds = new Set<CapabilityId>();
-    let nextBatchAt = Number.POSITIVE_INFINITY;
-
-    for (const batch of [...this.#queue.waitingBatches]) {
-      const capabilityId = batch.source.capability_id;
-      if (
-        blockedCapabilityIds.has(capabilityId) ||
-        !isCapabilitySourceAnnounced(announcement, batch.source)
-      )
-        continue;
-
-      const rateLimiter = this.#getRateLimiter(capabilityId);
-      const batchAt = rateLimiter.getNextAllowedAt();
-      if (batchAt > now) {
-        blockedCapabilityIds.add(capabilityId);
-        nextBatchAt = Math.min(nextBatchAt, batchAt);
-        continue;
-      }
-
-      if (!this.#keepPermittedEntries(batch)) continue;
-
-      rateLimiter.record(now);
-      const message = createUpMessage(UpMessageType.FeedEntries, {
-        ...batch.source,
-        entries: batch.entries,
-      });
-      this.#queue.markSent(batch, message.id);
-      this.#send(connection, message);
-    }
-
-    if (Number.isFinite(nextBatchAt))
-      this.#cancelUploadTimer = this.#timers.schedule(() => {
-        this.#cancelUploadTimer = null;
-        this.#sendWaitingBatches();
-      }, nextBatchAt - now);
-    // Last: the listeners can send new entries
-    this.#updateQueuedEntryCount();
   }
 }

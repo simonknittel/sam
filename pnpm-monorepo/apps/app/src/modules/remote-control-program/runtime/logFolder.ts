@@ -1,13 +1,7 @@
 /// <reference types="@types/wicg-file-system-access" />
 
 import { toCitizenKey } from "@sam-monorepo/remote-control-program-runtime";
-import {
-  createStore,
-  get,
-  promisifyRequest,
-  set,
-  type UseStore,
-} from "idb-keyval";
+import { createStore, get, set, type UseStore } from "idb-keyval";
 import { LogFolderState, type LogFolderStatus } from "./types";
 
 /**
@@ -15,9 +9,6 @@ import { LogFolderState, type LogFolderStatus } from "./types";
  * `idb-keyval`
  */
 const FOLDER_HANDLE_KEY = "remote_control_program_log_folder";
-
-/** The folder handle of the old Log Analyzer, without a citizen */
-const LEGACY_FOLDER_HANDLE_KEY = "directory_handle";
 
 /** The database and the store of the default store of `idb-keyval` */
 const DEFAULT_DATABASE_NAME = "keyval-store";
@@ -84,29 +75,6 @@ const readStoredFolder = async (citizenId: string) => {
   );
   return value instanceof FileSystemDirectoryHandle ? value : null;
 };
-
-/**
- * The folder of the old Log Analyzer goes to the first citizen whose runtime
- * starts in this browser: it becomes the folder of the citizen when the
- * citizen has none. Then the old key goes away, thus no other citizen gets
- * it. One transaction, thus two tabs cannot both get it.
- */
-export const claimLegacyLogFolder = (citizenId: string) =>
-  withFolderAccessTimeout(
-    getDefaultStore()("readwrite", async (store) => {
-      const legacyHandle: unknown = await promisifyRequest(
-        store.get(LEGACY_FOLDER_HANDLE_KEY),
-      );
-      if (legacyHandle === undefined) return;
-
-      const key = getFolderHandleKey(citizenId);
-      const handle: unknown = await promisifyRequest(store.get(key));
-      if (handle === undefined) store.put(legacyHandle, key);
-      store.delete(LEGACY_FOLDER_HANDLE_KEY);
-
-      await promisifyRequest(store.transaction);
-    }),
-  );
 
 export interface LoadedLogFolder {
   readonly handle: FileSystemDirectoryHandle | null;

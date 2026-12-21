@@ -7,19 +7,23 @@ import {
   LogAnalyzerEntryType,
   RELAY_CLOSE_CODES,
   RELAY_LIMITS,
+  RUNTIME_LIMITS,
   RelayCloseReason,
-  RuntimeKind,
   UpMessageType,
   createDownMessage,
   type AnnounceContent,
-  type FeedEntriesContent,
+  type FeedEntriesSource,
   type UpMessageOfType,
 } from "@sam-monorepo/domain";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { FakeWebSocket } from "../testing/fakes.js";
 import { ChannelClient } from "./channelClient.js";
-import { CHANNEL_CLIENT_LIMITS } from "./channelLimits.js";
-import { ChannelStatus, type ChannelClientOptions } from "./channelTypes.js";
+import {
+  ChannelStatus,
+  type ChannelClientOptions,
+  type FeedEntry,
+  type UploadBatch,
+} from "./channelTypes.js";
 
 const RUNTIME_ID = "0b9f8a52-6d3e-4c55-9b7a-2f1c4d8e6a10";
 
@@ -59,36 +63,59 @@ const KEYS_QUERY = {
   pageCursor: null,
 };
 
-const createLogEntries = (
-  entryCount: number,
-  firstLineNumber = 1,
-): FeedEntriesContent => ({
+const LOG_ENTRIES_SOURCE: FeedEntriesSource = {
   capability_id: CapabilityId.LogEntries,
   capability_version: LOG_ENTRIES_CAPABILITY.version,
   connector_id: ConnectorId.LogFile,
   connector_version: CONNECTOR_CATALOG[ConnectorId.LogFile].version,
-  entries: Array.from({ length: entryCount }, (_, index) => ({
+};
+
+const createLogEntries = (entryCount: number): FeedEntry[] =>
+  Array.from({ length: entryCount }, (_, index) => ({
     type: LogAnalyzerEntryType.JoinPu,
-    raw_line: `line ${firstLineNumber + index}`,
+    raw_line: `line ${index + 1}`,
     event_at: "2026-11-23T20:00:00.000Z",
-    line_number: firstLineNumber + index,
+    line_number: index + 1,
     game_environment: "LIVE",
     game_build: "13220821",
-  })),
-});
+  }));
 
 const getLineNumbers = (message: UpMessageOfType<UpMessageType.FeedEntries>) =>
   message.content.entries.map((entry) => entry.line_number);
 
-const setUp = (options: Partial<ChannelClientOptions> = {}) => {
+/** The outbox of the runtime, with full batches in the order of the entries */
+const createUploads = () => {
+  const waitingEntries: FeedEntry[] = [];
+
+  return {
+    waitingEntries,
+    takeBatch: (): UploadBatch | null => {
+      const entries = waitingEntries.splice(
+        0,
+        LOG_ENTRIES_CAPABILITY.maximumEntriesPerBatch,
+      );
+      return entries.length === 0
+        ? null
+        : { content: { ...LOG_ENTRIES_SOURCE, entries } };
+    },
+    returnBatches: (batches: readonly UploadBatch[]) => {
+      waitingEntries.unshift(
+        ...batches.flatMap((batch) => batch.content.entries),
+      );
+    },
+  };
+};
+
+const setUp = (options: Partial<ChannelClientOptions<UploadBatch>> = {}) => {
   const sockets: FakeWebSocket[] = [];
+  const uploads = createUploads();
   let tokenCount = 0;
 
   const client = new ChannelClient({
     runtimeId: RUNTIME_ID,
-    runtimeKind: RuntimeKind.browser,
     runtimeVersion: "1.0.0",
     announcement: ANNOUNCEMENT,
+    uploads,
     getConnectionToken: async () => {
       tokenCount += 1;
       return { token: `token-${tokenCount}`, relayUrl: RELAY_URL };
@@ -133,13 +160,27 @@ const setUp = (options: Partial<ChannelClientOptions> = {}) => {
     return socket;
   };
 
+  /** The runtime adds new entries to its outbox */
+  const upload = (entryCount: number) => {
+    uploads.waitingEntries.push(...createLogEntries(entryCount));
+    client.sendWaitingBatches();
+  };
+
   return {
     client,
     sockets,
+    uploads,
     openSocket,
     welcome,
     connect,
+    upload,
   };
+};
+
+/** The relay accepts the batches that wait for their `ack` */
+const acknowledgeBatches = (socket: FakeWebSocket) => {
+  for (const message of socket.getSent(UpMessageType.FeedEntries))
+    socket.acknowledge(message);
 };
 
 beforeEach(() => {
@@ -195,10 +236,11 @@ test("the reason of a close message has priority over the close code of a proxy"
 });
 
 test("sends the batches without an ack again after a reconnect, each one time", async () => {
-  const { client, sockets, openSocket, welcome, connect } = setUp();
+  const { client, sockets, uploads, openSocket, welcome, connect, upload } =
+    setUp();
 
   const firstSocket = await connect();
-  client.sendFeedEntries(createLogEntries(150));
+  upload(150);
 
   const firstBatches = firstSocket.getSent(UpMessageType.FeedEntries);
   expect(firstBatches.map((batch) => batch.content.entries.length)).toEqual([
@@ -214,7 +256,6 @@ test("sends the batches without an ack again after a reconnect, each one time", 
   expect(client.getState()).toMatchObject({
     status: ChannelStatus.WaitingForReconnect,
     closeReason: null,
-    queuedEntryCount: 50,
   });
 
   await vi.advanceTimersByTimeAsync(1_000);
@@ -233,7 +274,7 @@ test("sends the batches without an ack again after a reconnect, each one time", 
   await vi.advanceTimersByTimeAsync(5_000);
 
   expect(secondSocket.getSent(UpMessageType.FeedEntries)).toHaveLength(1);
-  expect(client.getState().queuedEntryCount).toBe(0);
+  expect(uploads.waitingEntries).toEqual([]);
 });
 
 test("renews the token over the open connection", async () => {
@@ -303,15 +344,18 @@ test("a heartbeat without an ack ends the dead connection and reconnects", async
   expect(sockets).toHaveLength(2);
 });
 
-test("sends a burst of 4 batches, then one batch each second", async () => {
-  const { client, connect } = setUp();
+test("sends two batches without an ack at a time, and a burst of 4 batches, then one batch each second", async () => {
+  const { connect, upload } = setUp();
 
   const socket = await connect();
-  client.sendFeedEntries(createLogEntries(600));
+  upload(600);
   const getBatchCount = () => socket.getSent(UpMessageType.FeedEntries).length;
+  expect(getBatchCount()).toBe(2);
 
+  acknowledgeBatches(socket);
   expect(getBatchCount()).toBe(4);
 
+  acknowledgeBatches(socket);
   await vi.advanceTimersByTimeAsync(999);
   expect(getBatchCount()).toBe(4);
 
@@ -320,63 +364,49 @@ test("sends a burst of 4 batches, then one batch each second", async () => {
 
   await vi.advanceTimersByTimeAsync(1_000);
   expect(getBatchCount()).toBe(6);
-  expect(client.getState().queuedEntryCount).toBe(600);
 });
 
-test("removes the entries while the Remote Control Program is turned off", async () => {
-  const { client, sockets, openSocket, welcome, connect } = setUp();
+test("sends the announcements at the rate of the relay, and after a wait only the newest one", async () => {
+  const { client, connect } = setUp();
 
   const socket = await connect();
-  client.sendFeedEntries(createLogEntries(600));
-  expect(socket.getSent(UpMessageType.FeedEntries)).toHaveLength(4);
+  const getAnnouncements = () => socket.getSent(UpMessageType.Announce);
+  /** The owner turns some types on and off, and the relay accepts each `announce` */
+  const changeTypes = (isFiltered: boolean) => {
+    client.updateAnnouncement({
+      ...ANNOUNCEMENT,
+      local_access_layer: {
+        ...ANNOUNCEMENT.local_access_layer,
+        capability_rules: [
+          {
+            capability_id: CapabilityId.LogEntries,
+            is_on: true,
+            is_filtered: isFiltered,
+          },
+        ],
+      },
+    });
+    const announcement = getAnnouncements().at(-1);
+    if (announcement !== undefined) socket.acknowledge(announcement);
+  };
 
-  socket.receive(
-    createDownMessage(DownMessageType.Close, {
-      reason: RelayCloseReason.ProgramTurnedOff,
-    }),
+  for (let changeCount = 1; changeCount <= 6; changeCount += 1)
+    changeTypes(changeCount % 2 === 1);
+  // The burst of the relay less one: the `announce` after the `welcome` and three changes
+  expect(getAnnouncements()).toHaveLength(4);
+
+  await vi.advanceTimersByTimeAsync(RELAY_LIMITS.announceIntervalMilliseconds);
+  expect(
+    getAnnouncements().map(
+      (message) =>
+        message.content.local_access_layer.capability_rules[0]?.is_filtered,
+    ),
+  ).toEqual([false, true, false, true, false]);
+
+  await vi.advanceTimersByTimeAsync(
+    10 * RELAY_LIMITS.announceIntervalMilliseconds,
   );
-  client.sendFeedEntries(createLogEntries(10, 611));
-
-  expect(client.getState()).toMatchObject({
-    status: ChannelStatus.WaitingForReconnect,
-    queuedEntryCount: 0,
-  });
-
-  // The program is on again: the next connection uploads the new entries
-  await vi.advanceTimersByTimeAsync(1_000);
-  welcome(await openSocket());
-  client.sendFeedEntries(createLogEntries(10, 621));
-
-  const batches = sockets.at(-1)?.getSent(UpMessageType.FeedEntries) ?? [];
-  expect(batches.map((batch) => getLineNumbers(batch)[0])).toEqual([621]);
-});
-
-test("sends only the entries that the local access layer permits at the send, also at a resend", async () => {
-  let isPermitted = true;
-  const { client, openSocket, welcome, connect } = setUp({
-    selectPermittedEntries: (_source, entries) => (isPermitted ? entries : []),
-  });
-
-  const firstSocket = await connect();
-  client.sendFeedEntries(createLogEntries(500));
-  // The fifth batch waits for the rate limit
-  expect(firstSocket.getSent(UpMessageType.FeedEntries)).toHaveLength(4);
-
-  // The owner turns off the type in a different tab, and the client did not
-  // get the change yet
-  isPermitted = false;
-  await vi.advanceTimersByTimeAsync(1_000);
-  expect(firstSocket.getSent(UpMessageType.FeedEntries)).toHaveLength(4);
-
-  // The batches without an `ack` do not go again after the reconnect
-  firstSocket.handlers.onClose(1006);
-  await vi.advanceTimersByTimeAsync(1_000);
-  const secondSocket = await openSocket();
-  welcome(secondSocket);
-  await vi.advanceTimersByTimeAsync(5_000);
-
-  expect(secondSocket.getSent(UpMessageType.FeedEntries)).toEqual([]);
-  expect(client.getState().queuedEntryCount).toBe(0);
+  expect(getAnnouncements()).toHaveLength(5);
 });
 
 test("requests the own entry keys after the welcome and again after a lost connection, and rejects a request without an answer", async () => {
@@ -415,7 +445,7 @@ test("requests the own entry keys after the welcome and again after a lost conne
     client.requestOwnEntryKeys(KEYS_QUERY),
   ).rejects.toThrow("in time");
   await vi.advanceTimersByTimeAsync(
-    CHANNEL_CLIENT_LIMITS.ownEntryKeysTimeoutMilliseconds,
+    RUNTIME_LIMITS.ownEntryKeysTimeoutMilliseconds,
   );
   await unansweredPage;
 });

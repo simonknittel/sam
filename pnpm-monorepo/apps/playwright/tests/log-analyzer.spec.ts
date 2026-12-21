@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { LogAnalyzerEntryType } from "@sam-monorepo/domain";
+import { LogAnalyzerEntryType, RUNTIME_LIMITS } from "@sam-monorepo/domain";
 import {
   createCitizen,
   createLogAnalyzerEntry,
@@ -31,7 +31,6 @@ import {
   stubDirectoryPicker,
   tableRows,
 } from "../fixtures/log-analyzer";
-import { LOG_FOLDER_READ_INTERVAL } from "../fixtures/remote-control-program";
 import { expect, test } from "../fixtures/test";
 
 /**
@@ -413,7 +412,9 @@ test("the overlay stays open while the page renders again", async ({
 
   /** The overlay shows the new entries of the next read of the folder */
   await appendLogLines(page, [blueprintLine(new Date())]);
-  await page.clock.fastForward(LOG_FOLDER_READ_INTERVAL);
+  await page.clock.fastForward(
+    RUNTIME_LIMITS.logFolderReadIntervalMilliseconds,
+  );
   await expect
     .poll(async () => (await readOverlayWindow(page)).text)
     .toContain("Blueprint erhalten");
@@ -441,7 +442,9 @@ test("the overlay stays open while the page renders again", async ({
     .toBe(true);
 
   await appendLogLines(page, [disconnectionLine(new Date())]);
-  await page.clock.fastForward(LOG_FOLDER_READ_INTERVAL);
+  await page.clock.fastForward(
+    RUNTIME_LIMITS.logFolderReadIntervalMilliseconds,
+  );
   await expect
     .poll(async () => (await readOverlayWindow(page)).text)
     .toContain("Verbindung getrennt");

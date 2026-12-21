@@ -4,6 +4,7 @@ import {
   GrantOperation,
   LIVE_WINDOW_HOURS,
   LogAnalyzerEntryType,
+  RUNTIME_LIMITS,
 } from "@sam-monorepo/domain";
 import {
   createCitizen,
@@ -34,7 +35,6 @@ import {
   stubDirectoryPicker,
   tableRows,
 } from "../fixtures/log-analyzer";
-import { LOG_FOLDER_READ_INTERVAL } from "../fixtures/remote-control-program";
 import { expect, test } from "../fixtures/test";
 
 /**
@@ -120,7 +120,9 @@ test("the live status shows the open states and closes them with their end lines
     ),
     leavingArmisticeLine(minutesAgo(0)),
   ]);
-  await page.clock.fastForward(LOG_FOLDER_READ_INTERVAL);
+  await page.clock.fastForward(
+    RUNTIME_LIMITS.logFolderReadIntervalMilliseconds,
+  );
 
   await expect(
     panel.getByText("Contract: Wikelo Arrive to System"),
@@ -129,7 +131,9 @@ test("the live status shows the open states and closes them with their end lines
   await expect(panel.getByText("Contract: Bounty Hunt")).toBeVisible();
 
   await appendLogLines(page, [gameQuitLine(minutesAgo(0))]);
-  await page.clock.fastForward(LOG_FOLDER_READ_INTERVAL);
+  await page.clock.fastForward(
+    RUNTIME_LIMITS.logFolderReadIntervalMilliseconds,
+  );
 
   await expect(panel.getByText(/^offline seit/)).toBeVisible();
   await expect(panel.getByText("Shard: EU 100")).toHaveCount(0);

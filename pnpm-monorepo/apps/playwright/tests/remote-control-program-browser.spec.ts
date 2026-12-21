@@ -29,6 +29,7 @@ import {
   recordRelayConnections,
   relayConnectionState,
   REMOTE_CONTROL_PROGRAM_PERMISSION,
+  requireLogFolderPermission,
   runtimeState,
   ShareGrantKind,
   sharingPopover,
@@ -182,6 +183,43 @@ for (const failure of Object.values(LogFolderFailure))
     await repairLogFolderAccess();
     await pickLogFolderInPopover(page);
   });
+
+test("after a restart of the browser, the runtime waits for the permission of the owner for the log folder", async ({
+  page,
+  prisma,
+  signIn,
+}) => {
+  const owner = await createCitizen(prisma, {
+    handle: "rcp-erlaubnis",
+    permissionStrings: [REMOTE_CONTROL_PROGRAM_PERMISSION],
+  });
+  await signIn(owner.user);
+  await stubDirectoryPicker(page, []);
+  await page.goto("/app/dashboard");
+  await startBrowserRuntime(page);
+
+  /** The runtime ran a short time before, thus the next runtime wants to run */
+  await requireLogFolderPermission(page);
+  await page.reload();
+  await expect(sharingPopoverTrigger(page)).toHaveAccessibleName(
+    "Remote Control Program: Ordnerzugriff nötig",
+  );
+  await openSharingPopover(page);
+  await expect(runtimeState(page, "Wartet auf deine Erlaubnis")).toBeVisible();
+
+  const thisBrowser = sharingPopoverSection(
+    page,
+    SharingPopoverSection.ThisBrowser,
+  );
+  await showLogFileConnector(thisBrowser);
+  await thisBrowser
+    .getByRole("button", { name: "Zugriff erlauben", exact: true })
+    .click();
+  await expect(runtimeState(page, "Läuft")).toBeVisible();
+  await expect(sharingPopoverTrigger(page)).not.toHaveAccessibleName(
+    /Ordnerzugriff nötig/,
+  );
+});
 
 test("a tab asks the owner to close the other tabs when the tab of the runtime does not answer", async ({
   page,

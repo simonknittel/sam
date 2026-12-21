@@ -5,6 +5,7 @@ import type {
   WebSocket,
 } from "@playwright/test";
 import type { PrismaClient } from "@sam-monorepo/database/client";
+import { RUNTIME_LIMITS } from "@sam-monorepo/domain";
 import type { TestCitizen } from "./factories";
 import {
   clickUntilVisible,
@@ -19,18 +20,12 @@ import { expect } from "./test";
 export const REMOTE_CONTROL_PROGRAM_PERMISSION = "remoteControlProgram;use";
 
 /**
- * The browser runtime reads the log folder again at this interval. A copy of
- * `LOG_FOLDER_READ_INTERVAL_MILLISECONDS` in `browserRuntime.ts` of the
- * runtime package, which the package does not export.
- */
-export const LOG_FOLDER_READ_INTERVAL = 10_000;
-
-/**
  * A new line goes up after the next read of the folder, and the relay sends
  * the new entries to a viewer at most once in 2 seconds. The rest is
  * headroom for the load of the suite.
  */
-export const LIVE_UPLOAD_TIMEOUT = LOG_FOLDER_READ_INTERVAL + 15_000;
+export const LIVE_UPLOAD_TIMEOUT =
+  RUNTIME_LIMITS.logFolderReadIntervalMilliseconds + 15_000;
 
 /** The raw lines of the owner in the database, in the order of the log file */
 export const uploadedLines = (prisma: PrismaClient, owner: TestCitizen) =>
@@ -219,6 +214,26 @@ export const breakLogFolderAccess = async (
       ).repairLogFolderAccess(),
     );
 };
+
+/**
+ * From the next page load on, the browser needs a click of the owner to give
+ * the read permission for the folder again, as after a restart of the
+ * browser. The request of the permission after the click gives it.
+ */
+export const requireLogFolderPermission = (page: Page) =>
+  page.addInitScript(() => {
+    // The DOM types of TypeScript do not have the methods
+    const prototype = FileSystemHandle.prototype as unknown as {
+      queryPermission: () => Promise<PermissionState>;
+      requestPermission: () => Promise<PermissionState>;
+    };
+    const { queryPermission } = prototype;
+    prototype.queryPermission = () => Promise.resolve("prompt");
+    prototype.requestPermission = () => {
+      prototype.queryPermission = queryPermission;
+      return Promise.resolve("granted");
+    };
+  });
 
 /**
  * Opens a tab that holds the Web Lock of the browser runtime of the citizen

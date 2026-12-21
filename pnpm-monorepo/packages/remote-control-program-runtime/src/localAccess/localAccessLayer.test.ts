@@ -1,18 +1,15 @@
 import { LogAnalyzerEntryType } from "@sam-monorepo/domain";
 import { describe, expect, it } from "vitest";
 import { createMemoryStorage } from "../testing/fakes.js";
-import {
-  createLocalAccessLayer,
-  RelayUploadState,
-} from "./localAccessLayer.js";
+import { createLocalAccessLayer } from "./localAccessLayer.js";
 
 const SECOND = 1_000;
 
 const CITIZEN_ID = "citizen";
 
 /** One storage and one clock for all tabs of a browser */
-const createBrowser = (initialValues?: Record<string, string>) => {
-  const storage = createMemoryStorage(initialValues);
+const createBrowser = () => {
+  const storage = createMemoryStorage();
   let time = Date.parse("2026-11-23T18:00:00.000Z");
 
   return {
@@ -39,7 +36,7 @@ const createEntry = (type: LogAnalyzerEntryType, time: number) => ({
 const startRuntime = (browser: ReturnType<typeof createBrowser>) => {
   const layer = browser.openTab();
   layer.startReading();
-  layer.setRelayState(RelayUploadState.Accepting);
+  layer.setProgramTurnedOff(false);
   return layer;
 };
 
@@ -145,22 +142,7 @@ describe("the request for older entries", () => {
       secondOlderLine,
     ]);
 
-    layer.setRelayState(RelayUploadState.Stopped);
+    layer.setProgramTurnedOff(true);
     expect(layer.selectPermittedUploads(olderEntries)).toEqual([]);
-  });
-});
-
-describe("the storage", () => {
-  it("removes the share settings of the old Log Analyzer and does not take them over", () => {
-    const browser = createBrowser({
-      log_analyzer_share_types: JSON.stringify({ joinPu: true }),
-    });
-
-    const layer = browser.openTab();
-
-    expect(browser.storage.values.has("log_analyzer_share_types")).toBe(false);
-    expect(layer.getSettings().logEntryTypes[LogAnalyzerEntryType.JoinPu]).toBe(
-      false,
-    );
   });
 });

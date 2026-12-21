@@ -1,13 +1,10 @@
 import {
-  getNewerLogAnalyzerEntryVersions,
-  getOldestLogAnalyzerEntryVersion,
-  LOG_ANALYZER_ENTRY_PATTERNS,
   LogAnalyzerEntryType,
   matchLogAnalyzerEntryLine,
   takesTimeOfPrecedingLine,
 } from "@sam-monorepo/domain";
-import { SAMPLE_LINES } from "@sam-monorepo/remote-control-program-runtime";
 import { describe, expect, test } from "vitest";
+import { SAMPLE_LINES } from "./logEntrySamples";
 import { deriveEntryFields, formatVehicleDestructionCause } from "./PATTERNS";
 
 const groupsOf = (type: LogAnalyzerEntryType) => {
@@ -17,66 +14,6 @@ const groupsOf = (type: LogAnalyzerEntryType) => {
 };
 
 describe("PATTERNS", () => {
-  test.each(Object.values(LogAnalyzerEntryType))(
-    "matches the whole %s sample",
-    (type) => {
-      const match = matchLogAnalyzerEntryLine(type, SAMPLE_LINES[type]);
-
-      expect(match?.index).toBe(0);
-      expect(match?.[0]).toBe(SAMPLE_LINES[type]);
-    },
-  );
-
-  test.each(Object.values(LogAnalyzerEntryType))(
-    "the first line of every %s sample holds its marker",
-    (type) => {
-      const [firstLine] = SAMPLE_LINES[type].split("\n");
-
-      expect(firstLine).toContain(LOG_ANALYZER_ENTRY_PATTERNS[type].marker);
-    },
-  );
-
-  test.each(Object.values(LogAnalyzerEntryType))(
-    "finds every %s sample once in a file",
-    (type) => {
-      /**
-       * The other versions of the type can match the same lines (see
-       * `LogAnalyzerEntryPattern.supersedes`), thus their samples stay out.
-       */
-      const sampleTypes = Object.values(LogAnalyzerEntryType).filter(
-        (sampleType) =>
-          sampleType === type ||
-          getOldestLogAnalyzerEntryVersion(sampleType) !==
-            getOldestLogAnalyzerEntryVersion(type),
-      );
-      const fileContent = `${sampleTypes.map((sampleType) => SAMPLE_LINES[sampleType]).join("\r\n")}\r\n`;
-
-      const matches = Array.from(
-        fileContent.matchAll(LOG_ANALYZER_ENTRY_PATTERNS[type].regex),
-      );
-
-      expect(matches).toHaveLength(1);
-      expect(matches[0][0]).toBe(SAMPLE_LINES[type]);
-    },
-  );
-
-  /**
-   * Else a shared entry of the older version cannot move to the newer
-   * version (see `LogAnalyzerEntryPattern.supersedes`).
-   */
-  test.each(
-    Object.values(LogAnalyzerEntryType).flatMap((type) =>
-      getNewerLogAnalyzerEntryVersions(type).map((version) => ({
-        type,
-        version,
-      })),
-    ),
-  )("$version matches the whole $type sample", ({ type, version }) => {
-    const match = matchLogAnalyzerEntryLine(version, SAMPLE_LINES[type]);
-
-    expect(match?.[0]).toBe(SAMPLE_LINES[type]);
-  });
-
   test("only the crash takes its time from the preceding line", () => {
     expect(
       Object.values(LogAnalyzerEntryType).filter(takesTimeOfPrecedingLine),

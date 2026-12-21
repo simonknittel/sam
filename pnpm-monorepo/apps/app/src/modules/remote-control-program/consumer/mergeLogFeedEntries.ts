@@ -86,11 +86,11 @@ export const mergeLogFeedEntries = ({
  * One entry uses approximately 1 KB (the raw line of a maximum of 1,000
  * characters, the capture groups and the hash), thus the limit keeps them
  * below approximately 20 MB, in addition to the own entries of the browser
- * runtime (`MAXIMUM_OWN_ENTRIES`). The snapshot reads a maximum of 10,000
- * entries (see `MAXIMUM_PAGES_PER_READ`), thus 10,000 more entries can
- * arrive while the consumer is open: for example 10 owners with one entry
- * each 30 seconds for more than 8 hours. Above the limit, the oldest
- * entries leave first.
+ * runtime (`RUNTIME_LIMITS.maximumOwnEntries` of the catalog). The snapshot
+ * reads a maximum of 10,000 entries (see `MAXIMUM_PAGES_PER_READ`), thus
+ * 10,000 more entries can arrive while the consumer is open: for example 10
+ * owners with one entry each 30 seconds for more than 8 hours. Above the
+ * limit, the oldest entries leave first.
  */
 const MAXIMUM_RELAY_ENTRIES = 20_000;
 

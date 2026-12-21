@@ -9,7 +9,6 @@ import {
   type LocalAccessRules,
   type LocalAccessStorage,
   readLocalAccessRules,
-  removeLegacyValues,
   writeLocalAccessRules,
 } from "./localAccessStorage.js";
 
@@ -33,22 +32,6 @@ export interface OlderEntriesTimeRange {
 export interface LocalAccessSettings {
   /** Each version of a type has the value of the rule of its oldest version */
   readonly logEntryTypes: Readonly<Record<LogAnalyzerEntryType, boolean>>;
-}
-
-/** What the relay told the runtime of this tab about the uploads */
-export enum RelayUploadState {
-  /**
-   * The runtime did not get the `welcome` of this run yet: the entries wait
-   * in the outbox of the runtime
-   */
-  Unknown = "unknown",
-  /** The relay accepts the uploads */
-  Accepting = "accepting",
-  /**
-   * A switch turned off the capability (`program_turned_off`). No entry goes
-   * up.
-   */
-  Stopped = "stopped",
 }
 
 export interface LocalAccessLayerOptions {
@@ -102,24 +85,20 @@ const isInRange = (time: number, range: OlderEntriesTimeRange) =>
  * Each tab can make a layer on the same storage. The rules in the storage are
  * the source of truth: each method reads them again. Only the tab with the
  * running runtime (the holder of the Web Lock) calls the methods of the
- * reading (`startReading`, `stopReading`, `setRelayState`).
- *
- * The layer removes the share settings of the old Log Analyzer (the sharing
- * starts from zero) and the live periods of an earlier version of the runtime.
+ * reading (`startReading`, `stopReading`, `setProgramTurnedOff`).
  */
 export const createLocalAccessLayer = ({
   storage,
   citizenId,
   now = () => new Date(),
 }: LocalAccessLayerOptions) => {
-  removeLegacyValues(storage, citizenId);
-
   /**
    * In milliseconds since the epoch. Null while the runtime of this tab does
    * not read.
    */
   let readsLiveSince: number | null = null;
-  let relayState = RelayUploadState.Unknown;
+  /** A switch turned off the capability (`program_turned_off`) */
+  let isProgramTurnedOff = false;
 
   const getTime = () => now().getTime();
 
@@ -227,20 +206,16 @@ export const createLocalAccessLayer = ({
     },
 
     /**
-     * What the relay told: the `welcome` of each connection and the switch.
-     * When the uploads start again after a switch, the runtime reads live
+     * What the relay told: the switch, and the `welcome` of each connection.
+     * When the program is on again after a switch, the runtime reads live
      * from this time: the entries of the time before never go up
      * automatically.
      */
-    setRelayState: (state: RelayUploadState) => {
-      if (
-        relayState === RelayUploadState.Stopped &&
-        state === RelayUploadState.Accepting &&
-        readsLiveSince !== null
-      )
+    setProgramTurnedOff: (isTurnedOff: boolean) => {
+      if (isProgramTurnedOff && !isTurnedOff && readsLiveSince !== null)
         readsLiveSince = getTime();
 
-      relayState = state;
+      isProgramTurnedOff = isTurnedOff;
     },
 
     /**
@@ -252,7 +227,7 @@ export const createLocalAccessLayer = ({
     selectAutomaticUploads: <Entry extends LocalAccessEntry>(
       entries: Iterable<Entry>,
     ): Entry[] => {
-      if (relayState === RelayUploadState.Stopped) return [];
+      if (isProgramTurnedOff) return [];
 
       const rules = readRules();
 
@@ -272,7 +247,7 @@ export const createLocalAccessLayer = ({
     >(
       entries: Iterable<Entry>,
     ): Entry[] => {
-      if (relayState === RelayUploadState.Stopped) return [];
+      if (isProgramTurnedOff) return [];
 
       const rules = readRules();
 

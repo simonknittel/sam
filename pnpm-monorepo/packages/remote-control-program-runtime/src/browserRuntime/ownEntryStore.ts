@@ -1,13 +1,5 @@
+import { RUNTIME_LIMITS } from "@sam-monorepo/domain";
 import type { RawMatch } from "../logFile/types.js";
-
-/**
- * The upper limit of the own entries in the memory of one tab. The entries of
- * 14 days of play are usually far below it. One entry uses approximately 1 KB
- * (the raw line, the capture groups and the hash), thus the limit keeps the
- * entries below approximately 50 MB in each tab that holds them: the tab of
- * the runtime and each tab that shows them.
- */
-export const MAXIMUM_OWN_ENTRIES = 50_000;
 
 /**
  * Above the limit, the store removes the oldest entries down to this share of
@@ -150,11 +142,16 @@ export class OwnEntryStore {
     return appliedChange;
   }
 
-  /** Removes the oldest entries above the limit, and returns their keys */
+  /**
+   * Removes the oldest entries above `RUNTIME_LIMITS.maximumOwnEntries`, and
+   * returns their keys. Each tab that holds the entries has this limit: the
+   * tab of the runtime and each tab that shows them.
+   */
   #prune() {
-    if (this.#entries.size <= MAXIMUM_OWN_ENTRIES) return [];
+    const { maximumOwnEntries } = RUNTIME_LIMITS;
+    if (this.#entries.size <= maximumOwnEntries) return [];
 
-    const keptCount = Math.floor(MAXIMUM_OWN_ENTRIES * SHARE_KEPT_AFTER_PRUNE);
+    const keptCount = Math.floor(maximumOwnEntries * SHARE_KEPT_AFTER_PRUNE);
     const prunedEntries = Array.from(this.#entries.values())
       .sort(compareByAge)
       .slice(0, this.#entries.size - keptCount);

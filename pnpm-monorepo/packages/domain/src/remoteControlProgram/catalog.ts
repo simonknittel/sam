@@ -554,8 +554,67 @@ export const RELAY_LIMITS = {
   feedEntryKeyRequestIntervalMilliseconds: 1_000,
   feedEntryKeyRequestBurstSize: MAXIMUM_FEED_ENTRY_KEY_PAGES_PER_CHECK,
   /**
+   * The `announce` messages of one connection: one in each interval, and a
+   * burst of `announceBurstSize` after a pause. A runtime sends one after
+   * each change of the settings of the owner. An `announce` above the rate
+   * gets `rate_limit_exceeded` and counts as an error.
+   */
+  announceIntervalMilliseconds: 1_000,
+  announceBurstSize: 5,
+  /**
    * A correct runtime almost never gets an error. More errors in one minute
    * show a defect or an attack, thus the relay closes the connection.
    */
   maximumErrorsPerMinute: 10,
+} as const;
+
+/** The limits that the browser runtime and the desktop companion share */
+export const RUNTIME_LIMITS = {
+  /**
+   * The time for one request for a connection token. The same time as the
+   * token request of the wiki editor.
+   */
+  tokenRequestTimeoutMilliseconds: 5_000,
+  /**
+   * The delay before the runtime tries again after a failed token renewal, a
+   * refused `announce`, or an upload that the relay refused with a temporary
+   * error. From the renewal (60 seconds after the token) to the end of the
+   * grace time (150 seconds after the token), this gives 9 attempts. The
+   * relay can count a refused upload as an error: with this delay, the
+   * runtime stays below `RELAY_LIMITS.maximumErrorsPerMinute`.
+   */
+  retryDelayMilliseconds: 10_000,
+  /**
+   * The upper limit of the delay before the first new connection attempt.
+   * The upper limit doubles with each failed attempt in sequence, up to
+   * `maximumReconnectDelayMilliseconds`. The delay is a random value from the
+   * half of the upper limit to the upper limit.
+   */
+  firstReconnectDelayMilliseconds: 1_000,
+  /**
+   * After 5 failed attempts (31 seconds), each runtime tries 2 to 4 times in
+   * each minute: one token request and one connection for each attempt.
+   */
+  maximumReconnectDelayMilliseconds: 30_000,
+  /**
+   * The time from the request for one page of the own entry keys to the
+   * answer. It covers the interval of the requests, one query of the
+   * database, and a reconnect after a short loss of the connection: the
+   * delay of the first attempt (1 second), the token request (5 seconds) and
+   * the handshake (10 seconds).
+   */
+  ownEntryKeysTimeoutMilliseconds: 30_000,
+  /**
+   * The own entries in the memory of a runtime. The entries of 14 days of
+   * play are usually far below it. One entry uses approximately 1 KB (the raw
+   * line, the capture groups and the hash), thus the limit keeps the entries
+   * below approximately 50 MB.
+   */
+  maximumOwnEntries: 50_000,
+  /**
+   * The interval of the reads of the log folder. A read takes only the new
+   * lines of `Game.log`. The timers of a hidden browser tab can run only once
+   * each minute.
+   */
+  logFolderReadIntervalMilliseconds: 10_000,
 } as const;

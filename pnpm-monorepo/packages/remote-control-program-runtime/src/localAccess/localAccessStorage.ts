@@ -34,27 +34,6 @@ export const toCitizenKey = (key: string, citizenId: string) =>
 const LOCAL_ACCESS_LAYER_STORAGE_KEY =
   "remote_control_program_local_access_layer";
 
-/**
- * Deprecated: the live periods of an earlier version of the runtime, which
- * the rule for the automatic upload does not use any more
- */
-const LEGACY_LIVE_PERIODS_STORAGE_KEY = "remote_control_program_live_periods";
-
-/**
- * The share settings of the old Log Analyzer. The layer does not take them
- * over: the sharing of the Remote Control Program starts from zero.
- */
-const LEGACY_SHARE_TYPES_STORAGE_KEY = "log_analyzer_share_types";
-
-/** Removes the values of earlier versions, which the layer does not use */
-export const removeLegacyValues = (
-  storage: LocalAccessStorage,
-  citizenId: string,
-) => {
-  storage.removeItem(LEGACY_SHARE_TYPES_STORAGE_KEY);
-  storage.removeItem(toCitizenKey(LEGACY_LIVE_PERIODS_STORAGE_KEY, citizenId));
-};
-
 /** For the `storage` event of the other tabs */
 export const getLocalAccessLayerStorageKey = (citizenId: string) =>
   toCitizenKey(LOCAL_ACCESS_LAYER_STORAGE_KEY, citizenId);

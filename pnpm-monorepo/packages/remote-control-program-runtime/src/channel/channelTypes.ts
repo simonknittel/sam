@@ -2,8 +2,6 @@ import {
   RelayCloseReason,
   type AnnounceContent,
   type FeedEntriesContent,
-  type FeedEntriesSource,
-  type RuntimeKind,
 } from "@sam-monorepo/domain";
 
 /** The types of the channel client (see `channelClient.ts`) */
@@ -56,14 +54,11 @@ export interface ChannelState {
    * succeed within the grace time.
    */
   readonly closeReason: ChannelCloseReason | null;
-  /** The entries that wait for the upload or for their `ack` */
-  readonly queuedEntryCount: number;
 }
 
 export const INITIAL_CHANNEL_STATE: ChannelState = {
   status: ChannelStatus.Idle,
   closeReason: null,
-  queuedEntryCount: 0,
 };
 
 /** The Unleash flag of the organization turned off the Remote Control Program */
@@ -147,10 +142,34 @@ export const DEFAULT_TIMERS: ChannelTimers = {
   },
 };
 
-export interface ChannelClientOptions {
+/** One `feed_entries` message of the waiting entries of the runtime */
+export interface UploadBatch {
+  readonly content: FeedEntriesContent;
+}
+
+/**
+ * The entries of the runtime that wait for the upload (its outbox). The
+ * client takes the next batch only when it can send it. Thus the rules of
+ * the local access layer apply right before each send, also before a send
+ * again.
+ */
+export interface UploadSource<Batch extends UploadBatch> {
+  /**
+   * Removes the next batch from the waiting entries, and returns it. Null
+   * when no entry waits.
+   */
+  readonly takeBatch: () => Batch | null;
+  /**
+   * Puts the batches back in front of the waiting entries, in their order:
+   * the batches without an `ack` after a lost connection, and a batch that
+   * the relay refused for a short time
+   */
+  readonly returnBatches: (batches: readonly Batch[]) => void;
+}
+
+export interface ChannelClientOptions<Batch extends UploadBatch> {
   /** The id that the runtime makes once and keeps (see `runtimeIdSchema`) */
   readonly runtimeId: string;
-  readonly runtimeKind: RuntimeKind;
   readonly runtimeVersion: string;
   /** The first announcement. `updateAnnouncement()` changes it. */
   readonly announcement: AnnounceContent;
@@ -158,22 +177,12 @@ export interface ChannelClientOptions {
    * Gives a new connection token and the URL of the relay, for the `hello`
    * and for each renewal. It throws `ConnectionTokenRefusedError` when it
    * refuses the token. The client aborts the signal after
-   * `CHANNEL_CLIENT_LIMITS.tokenRequestTimeoutMilliseconds`.
+   * `RUNTIME_LIMITS.tokenRequestTimeoutMilliseconds`.
    */
   readonly getConnectionToken: (
     signal: AbortSignal,
   ) => Promise<ConnectionTokenGrant>;
-  /**
-   * The entries of a batch that the local access layer permits now. The
-   * client asks it before each send (also before a resend after a
-   * reconnect) and after each change of the announcement, and removes the
-   * other entries. Without it, the client sends all entries of a capability
-   * that is on.
-   */
-  readonly selectPermittedEntries?: (
-    source: FeedEntriesSource,
-    entries: readonly FeedEntry[],
-  ) => readonly FeedEntry[];
+  readonly uploads: UploadSource<Batch>;
   /** The browser `WebSocket` by default */
   readonly createWebSocket?: CreateChannelWebSocket;
   /** `DEFAULT_TIMERS` by default */

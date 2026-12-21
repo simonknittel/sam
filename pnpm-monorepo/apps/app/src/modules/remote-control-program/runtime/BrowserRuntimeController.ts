@@ -12,14 +12,12 @@ import {
   type LocalAccessLayer,
 } from "@sam-monorepo/remote-control-program-runtime";
 import {
-  claimLegacyAutostart,
   getAutostartStorageKey,
   getRuntimeId,
   readAutostart,
   writeAutostart,
 } from "./browserSettings";
 import {
-  claimLegacyLogFolder,
   isBrowserRuntimeSupported,
   loadLogFolder,
   pickLogFolder,
@@ -80,7 +78,6 @@ interface Leadership {
   /** The same object while the folder stays the same (see `start()`) */
   folderHandle: FileSystemDirectoryHandle | null;
   folder: LogFolderStatus;
-  isWaitingForFolderPermission: boolean;
   readonly unsubscribe: () => void;
 }
 
@@ -470,7 +467,6 @@ export class BrowserRuntimeController {
       runtime,
       folderHandle: null,
       folder: { state: LogFolderState.Checking, name: null },
-      isWaitingForFolderPermission: false,
       unsubscribe: runtime.subscribe((state) => {
         // The browser can take the access to the folder back
         if (
@@ -488,17 +484,6 @@ export class BrowserRuntimeController {
     this.#update({ tabRole: BrowserRuntimeTabRole.Leader });
     this.#publishLeaderState(connection, leadership);
 
-    try {
-      claimLegacyAutostart(localStorage, citizenId);
-      await claimLegacyLogFolder(citizenId);
-    } catch (error) {
-      console.error(
-        "[Remote Control Program] Error taking over the settings of the old Log Analyzer:",
-        error,
-      );
-    }
-    if (connection.leadership !== leadership) return;
-
     const isAutostartEnabled = readAutostart(localStorage, citizenId);
     this.#update({ isAutostartEnabled });
     await this.#applyFolder(
@@ -509,10 +494,13 @@ export class BrowserRuntimeController {
   }
 
   #publishLeaderState(connection: TabConnection, leadership: Leadership) {
+    const runtimeState = leadership.runtime.getState();
     const state: LeaderState = {
-      ...leadership.runtime.getState(),
+      ...runtimeState,
       folder: leadership.folder,
-      isWaitingForFolderPermission: leadership.isWaitingForFolderPermission,
+      isWaitingForFolderPermission:
+        runtimeState.isWaitingForStart &&
+        leadership.folder.state === LogFolderState.PermissionNeeded,
     };
 
     this.#update(state);
@@ -563,24 +551,19 @@ export class BrowserRuntimeController {
     if (connection.leadership !== leadership) return true;
 
     const { handle: folderHandle, status: folder } = loadedFolder;
-    const wantsToRun =
-      shouldStart ||
-      runtime.getState().isRunning ||
-      leadership.isWaitingForFolderPermission;
+    const { isRunning, isWaitingForStart } = runtime.getState();
+    const wantsToRun = shouldStart || isRunning || isWaitingForStart;
 
     leadership.folderHandle = folderHandle;
     leadership.folder = folder;
 
     if (folderHandle !== null && folder.state === LogFolderState.Granted) {
-      leadership.isWaitingForFolderPermission = false;
       if (wantsToRun) runtime.start(folderHandle);
     } else {
       // Without the access, the runtime does not read live
       runtime.stop();
       // A next tab of the runtime keeps the wish to run
       runtime.setWaitingForStart(wantsToRun);
-      leadership.isWaitingForFolderPermission =
-        wantsToRun && folder.state === LogFolderState.PermissionNeeded;
     }
 
     this.#publishLeaderState(connection, leadership);
@@ -703,7 +686,6 @@ export class BrowserRuntimeController {
         return undefined;
 
       case TabCommandType.Stop:
-        leadership.isWaitingForFolderPermission = false;
         runtime.stop();
         this.#publishLeaderState(connection, leadership);
         return undefined;
