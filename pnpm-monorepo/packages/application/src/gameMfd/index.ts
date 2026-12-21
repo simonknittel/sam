@@ -1,7 +1,8 @@
 /**
- * The Game MFD: the configurations of the dashboards with their access, and
- * the own states of the viewer. It is a consumer app of the Remote Control
- * Program and requests the actions through its use cases directly.
+ * The Game MFD: the configurations of the dashboards with their access, the
+ * own states of the viewer, and the candidates and the states of the group
+ * widgets. It is a consumer app of the Remote Control Program and requests
+ * the actions through its use cases directly.
  */
 export {
   createGameMfdDashboard,
@@ -34,6 +35,11 @@ export {
   type GameMfdDashboardPage,
   type ListGameMfdDashboardPageInput,
 } from "./listGameMfdDashboards.js";
+export {
+  listGameMfdGroupCandidates,
+  type GameMfdGroupCandidate,
+  type GameMfdGroupCandidates,
+} from "./listGameMfdGroupCandidates.js";
 export { type SavedGameMfdDashboard } from "./ownedGameMfdDashboards.js";
 export {
   readGameMfdDashboard,
@@ -52,6 +58,11 @@ export {
   updateGameMfdDashboardSharesInputSchema,
   type UpdateGameMfdDashboardSharesInput,
 } from "./updateGameMfdDashboardShares.js";
+export {
+  watchGameMfdGroupStates,
+  watchGameMfdGroupStatesInputSchema,
+  type WatchGameMfdGroupStatesInput,
+} from "./watchGameMfdGroupStates.js";
 export {
   watchGameMfdStates,
   watchGameMfdStatesInputSchema,

@@ -1,20 +1,7 @@
-import {
-  isCurrentStateStale,
-  MAXIMUM_WATCHED_OWNERS,
-} from "@sam-monorepo/domain";
 import type { Actor } from "../actor.js";
 import type { CitizenReference } from "../citizenReference.js";
 import type { ApplicationContext } from "../context.js";
-import { ForbiddenError } from "../errors.js";
-import {
-  listLiveSharingOwners,
-  readCurrentStates,
-  RemoteControlProgramErrorMessage,
-} from "../remoteControlProgram/index.js";
-import { FRIEND_LIST_CAPABILITY_IDS } from "./friendListCapabilities.js";
-
-/** The open friend list watches the states of the viewer together with the friends */
-const MAXIMUM_LISTED_FRIENDS = MAXIMUM_WATCHED_OWNERS - 1;
+import { readCurrentFriendStates } from "./currentFriendStates.js";
 
 /** A citizen who shares live data of the game with the viewer, or the viewer */
 export interface Friend {
@@ -46,30 +33,10 @@ export const listFriends = async (
   context: ApplicationContext,
   actor: Actor,
 ): Promise<FriendList> => {
-  const { owners, hasMoreOwners } = await listLiveSharingOwners(
-    context,
-    actor,
-    { capabilityIds: FRIEND_LIST_CAPABILITY_IDS },
-  );
-  // The use case refuses an actor without a citizen
-  if (!actor.citizen)
-    throw new ForbiddenError(RemoteControlProgramErrorMessage.CitizenMissing);
-
-  const viewer = { id: actor.citizen.id, handle: actor.citizen.handle };
-  const friends = owners
-    .slice(0, MAXIMUM_LISTED_FRIENDS)
-    .map(({ citizen }) => citizen);
-
-  const { states, serverTime } = await readCurrentStates(context, actor, {
-    owner_citizen_ids: [viewer, ...friends].map(({ id }) => id),
-    capability_ids: [...FRIEND_LIST_CAPABILITY_IDS],
-  });
+  const { viewer, friends, hasMoreFriends, currentStates } =
+    await readCurrentFriendStates(context, actor);
   const activeCitizenIds = new Set(
-    states.flatMap(({ ownerId, state }) =>
-      state !== null && !isCurrentStateStale(state, serverTime)
-        ? [ownerId]
-        : [],
-    ),
+    currentStates.map(({ owner_id }) => owner_id),
   );
 
   const toFriend = (citizen: CitizenReference): Friend => ({
@@ -80,6 +47,6 @@ export const listFriends = async (
   return {
     viewer: toFriend(viewer),
     friends: friends.map(toFriend),
-    hasMoreFriends: hasMoreOwners || owners.length > friends.length,
+    hasMoreFriends,
   };
 };

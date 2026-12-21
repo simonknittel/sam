@@ -19,6 +19,7 @@ import { truncateAllTables } from "../../../test/database.js";
 import {
   createCitizenActor,
   createClearedCitizen,
+  createCurrentStateRow,
   createHistoryGrantRow,
   createShareGrantRow,
   EVERYONE_GRANTEE,
@@ -46,30 +47,6 @@ const STATE_PERMISSIONS = ["login;manage", "remoteControlProgram;use"];
 beforeEach(async () => {
   await truncateAllTables();
 });
-
-/** A current state without the use case of the upload */
-const createCurrentStateRow = (
-  ownerId: string,
-  stateValue: StateValue,
-  observedAt: Date,
-  runtimeId = RUNTIME_ID,
-) =>
-  prisma.remoteControlProgramCurrentState.create({
-    data: {
-      ownerId,
-      capabilityId: stateValue.capability_id,
-      connectorId: ConnectorId.Grpc,
-      runtimeId,
-      connectorVersion: CONNECTOR_CATALOG[ConnectorId.Grpc].version,
-      capabilityVersion: stateValue.capability_version,
-      mappingVersion: GRPC_FRAME_FIXTURES.mapping_version,
-      value: stateValue.value,
-      gameEnvironment: "LIVE",
-      gameBuild: null,
-      observedAt,
-      receivedAt: observedAt,
-    },
-  });
 
 const playerStatus = (heartRate: number): StateValue => ({
   capability_id: CapabilityId.PlayerStatus,

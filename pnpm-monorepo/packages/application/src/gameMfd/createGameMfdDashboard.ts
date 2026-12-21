@@ -43,11 +43,11 @@ export type CreateGameMfdDashboardInput = z.output<
   typeof createGameMfdDashboardInputSchema
 >;
 
-const createDocument = ({
-  template_id,
-  document,
-}: CreateGameMfdDashboardInput): DashboardDocument => {
-  if (document) return toSavedDashboardDocument(document, null);
+const createDocument = async (
+  context: ApplicationContext,
+  { template_id, document }: CreateGameMfdDashboardInput,
+): Promise<DashboardDocument> => {
+  if (document) return toSavedDashboardDocument(context, document, null);
   // The schema needs one of both
   if (!template_id) throw new Error(TEMPLATE_OR_DOCUMENT);
 
@@ -60,7 +60,8 @@ const createDocument = ({
  *
  * @throws ForbiddenError the errors of `requireGameMfdUse()`
  * @throws ConflictError with the maximum number of own dashboards
- * @throws ValidationError with a widget that is not allowed
+ * @throws ValidationError with a widget that is not allowed, for example
+ * with a selected citizen that does not exist
  */
 export const createGameMfdDashboard = (
   context: ApplicationContext,
@@ -76,7 +77,7 @@ export const createGameMfdDashboard = (
       input.name,
       {
         spacing: input.spacing,
-        document: createDocument(input),
+        document: await createDocument(context, input),
       },
     );
 

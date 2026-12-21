@@ -40,7 +40,8 @@ export type UpdateGameMfdDashboardInput = z.output<
  * @throws ForbiddenError and NotFoundError the errors of
  * `requireManageableGameMfdDashboard()`
  * @throws ConflictError when the dashboard changed in the meantime
- * @throws ValidationError with a new or changed widget that is not allowed
+ * @throws ValidationError with a new or changed widget that is not allowed,
+ * for example with a new selected citizen that does not exist
  */
 export const updateGameMfdDashboard = (
   context: ApplicationContext,
@@ -60,10 +61,11 @@ export const updateGameMfdDashboard = (
 
     const document =
       input.document &&
-      toSavedDashboardDocument(
+      (await toSavedDashboardDocument(
+        context,
         input.document,
         parseStoredGameMfdDashboard(dashboard).document,
-      );
+      ));
 
     // Only one of two parallel saves finds the time
     const [updatedDashboard] =

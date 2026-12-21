@@ -11,8 +11,9 @@ export enum GameMfdErrorMessage {
   /** A `ConflictError` of the transfer of the owner */
   NewOwnerHasTooManyDashboards = "The new owner owns the maximum number of Game MFD dashboards",
   /**
-   * A `ValidationError`: a new or changed widget has an unknown type, or
-   * settings or a size that its type does not allow
+   * A `ValidationError`: a new or changed widget has an unknown type,
+   * settings or a size that its type does not allow, or a new selected
+   * citizen that does not exist
    */
   WidgetNotAllowed = "A widget of the Game MFD dashboard is not valid",
 }

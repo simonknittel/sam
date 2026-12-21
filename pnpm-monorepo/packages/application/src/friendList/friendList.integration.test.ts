@@ -1,8 +1,6 @@
 import { prisma } from "@sam-monorepo/database";
 import {
   CapabilityId,
-  CONNECTOR_CATALOG,
-  ConnectorId,
   GAME_SESSION_CAPABILITY,
   MAXIMUM_WATCHED_OWNERS,
 } from "@sam-monorepo/domain";
@@ -14,12 +12,12 @@ import {
 import { truncateAllTables } from "../../test/database.js";
 import {
   createCitizenActor,
+  createCurrentStateRow,
   createHistoryGrantRow,
   createShareGrantRow,
   EVERYONE_GRANTEE,
   GAME_SESSION_VALUE,
   getTimeBeforeNow,
-  GRPC_FRAME_FIXTURES,
   MINUTE_MILLISECONDS,
   ONE_HOUR_AGO,
   toCitizenGrantee,
@@ -33,21 +31,15 @@ import { watchFriendStatesInputSchema } from "./watchFriendStates.js";
 const FRIEND_LIST_PERMISSIONS = ["login;manage", "remoteControlProgram;use"];
 
 const createGameSessionRow = (ownerId: string, receivedAt: Date) =>
-  prisma.remoteControlProgramCurrentState.create({
-    data: {
-      ownerId,
-      capabilityId: CapabilityId.GameSession,
-      connectorId: ConnectorId.Grpc,
-      runtimeId: crypto.randomUUID(),
-      connectorVersion: CONNECTOR_CATALOG[ConnectorId.Grpc].version,
-      capabilityVersion: GAME_SESSION_CAPABILITY.version,
-      mappingVersion: GRPC_FRAME_FIXTURES.mapping_version,
+  createCurrentStateRow(
+    ownerId,
+    {
+      capability_id: CapabilityId.GameSession,
+      capability_version: GAME_SESSION_CAPABILITY.version,
       value: GAME_SESSION_VALUE,
-      gameEnvironment: "LIVE",
-      observedAt: receivedAt,
-      receivedAt,
     },
-  });
+    receivedAt,
+  );
 
 beforeEach(async () => {
   await truncateAllTables();

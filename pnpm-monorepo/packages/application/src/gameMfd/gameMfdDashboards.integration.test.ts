@@ -7,8 +7,10 @@ import {
   AuditEventType,
   CapabilityId,
   createDashboardTemplateDocument,
+  createDefaultWidget,
   DASHBOARD_DOCUMENT_VERSION,
   DashboardAccentColor,
+  DashboardGroupSource,
   DashboardSpacing,
   DashboardTemplateId,
   DashboardWidgetType,
@@ -618,6 +620,89 @@ describe("save", () => {
     await save(owner, id, updatedAt, { document: createDocument(movedWidget) });
     const saved = await read(owner, id);
     expect(saved.document.pages[0]!.widgets).toEqual([movedWidget]);
+  });
+
+  test("a save refuses a new selected citizen that does not exist, and the read gives the names of the selected citizens", async () => {
+    const owner = await createCitizenActor("owner", USE_PERMISSIONS);
+    const [first, second, deleted] = await Promise.all(
+      ["first", "second", "deleted"].map((handle) =>
+        prisma.citizen.create({
+          data: { handle },
+          select: { id: true, handle: true },
+        }),
+      ),
+    );
+    await prisma.citizen.update({
+      where: { id: deleted!.id },
+      data: { deletedAt: new Date() },
+    });
+    const unknownCitizenId = "unknowncitizen";
+    const widgetId = crypto.randomUUID();
+    const createGroupDocument = (
+      citizenIds: readonly string[],
+      label: string | null = null,
+    ) =>
+      createDocument(
+        createWidget({
+          ...createDefaultWidget(
+            DashboardWidgetType.Group,
+            { id: widgetId, x: 0, y: 0, width: 6, height: 4 },
+            [],
+          ),
+          source: DashboardGroupSource.Selection,
+          citizen_ids: [...citizenIds],
+          label,
+        }),
+      );
+    const toDetail = (index: number, citizenId: string) =>
+      `document.pages.0.widgets.0.citizen_ids.${index} (group widget ${widgetId} on the page "Pilot"): The citizen ${citizenId} does not exist or is deleted. Use the id of an existing citizen.`;
+    const { context } = createTestApplicationContext();
+
+    await expect(
+      createGameMfdDashboard(
+        context,
+        owner,
+        createInput({
+          document: createGroupDocument([
+            first!.id,
+            unknownCitizenId,
+            deleted!.id,
+          ]),
+        }),
+      ),
+    ).rejects.toMatchObject({
+      message: GameMfdErrorMessage.WidgetNotAllowed,
+      details: [toDetail(1, unknownCitizenId), toDetail(2, deleted!.id)],
+    });
+
+    const { id, updatedAt } = await createGameMfdDashboard(
+      context,
+      owner,
+      createInput({ document: createGroupDocument([second!.id, first!.id]) }),
+    );
+    await expect(read(owner, id)).resolves.toMatchObject({
+      groupCitizens: [second, first],
+    });
+
+    // A deleted citizen of the stored document stays allowed, but leaves the list
+    await prisma.citizen.update({
+      where: { id: second!.id },
+      data: { deletedAt: new Date() },
+    });
+    const saved = await save(owner, id, updatedAt, {
+      document: createGroupDocument([second!.id, first!.id], "Staffel"),
+    });
+    await expect(read(owner, id)).resolves.toMatchObject({
+      groupCitizens: [first],
+    });
+    await expect(
+      save(owner, id, saved.updatedAt, {
+        document: createGroupDocument([first!.id, unknownCitizenId]),
+      }),
+    ).rejects.toMatchObject({
+      message: GameMfdErrorMessage.WidgetNotAllowed,
+      details: [toDetail(1, unknownCitizenId)],
+    });
   });
 });
 

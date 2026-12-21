@@ -34,6 +34,7 @@ import {
   type PlayerVitals,
   type StateCapabilityId,
   type StateFieldScalar,
+  type StateValue,
   type TrackedContract,
   type VehicleStatus,
   type WalletBalanceValue,
@@ -562,6 +563,30 @@ export const GRPC_FRAME_FIXTURES = JSON.parse(
     readonly expected: GrpcFrameExpectedValues;
   }[];
 };
+
+/** A current state without the use case of the upload */
+export const createCurrentStateRow = (
+  ownerId: string,
+  stateValue: StateValue,
+  observedAt: Date,
+  runtimeId: string = crypto.randomUUID(),
+) =>
+  prisma.remoteControlProgramCurrentState.create({
+    data: {
+      ownerId,
+      capabilityId: stateValue.capability_id,
+      connectorId: ConnectorId.Grpc,
+      runtimeId,
+      connectorVersion: CONNECTOR_CATALOG[ConnectorId.Grpc].version,
+      capabilityVersion: stateValue.capability_version,
+      mappingVersion: GRPC_FRAME_FIXTURES.mapping_version,
+      value: stateValue.value,
+      gameEnvironment: "LIVE",
+      gameBuild: null,
+      observedAt,
+      receivedAt: observedAt,
+    },
+  });
 
 /**
  * The game version of the frames of LIVE 4.10.3

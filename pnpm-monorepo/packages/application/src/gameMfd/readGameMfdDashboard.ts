@@ -1,5 +1,9 @@
 import { AccessGrantLevel } from "@sam-monorepo/database/client";
-import type { AccessCapabilities, AccessGrant } from "@sam-monorepo/domain";
+import {
+  listDashboardGroupCitizenIds,
+  type AccessCapabilities,
+  type AccessGrant,
+} from "@sam-monorepo/domain";
 import * as z from "zod";
 import { getAccessOwner, toAccessGrants } from "../access/accessGrantRows.js";
 import type { Actor } from "../actor.js";
@@ -16,6 +20,7 @@ import {
   parseStoredGameMfdDashboard,
   type GameMfdDashboardConfiguration,
 } from "./gameMfdDashboardConfiguration.js";
+import { findGameMfdGroupCitizens } from "./gameMfdGroupCitizens.js";
 
 export const readGameMfdDashboardInputSchema = z.object({
   dashboard_id: idSchema,
@@ -34,6 +39,12 @@ export interface GameMfdDashboardDetails extends GameMfdDashboardConfiguration {
   readonly grants: AccessGrant[];
   /** The citizens of the grants, without the deleted citizens */
   readonly grantedCitizens: CitizenReference[];
+  /**
+   * The selected citizens of all group widgets, in the order of
+   * `listDashboardGroupCitizenIds()`, without the deleted citizens. The view
+   * and the editor show their names, also without a grant of the citizen.
+   */
+  readonly groupCitizens: CitizenReference[];
   readonly permissions: AccessCapabilities;
   /** The editor sends it back with the save (`expected_updated_at`) */
   readonly updatedAt: Date;
@@ -41,7 +52,8 @@ export interface GameMfdDashboardDetails extends GameMfdDashboardConfiguration {
 
 /**
  * The configuration of one dashboard. It contains no data of the game: each
- * viewer reads the own data with `watchGameMfdStates()`.
+ * viewer reads the own data with `watchGameMfdStates()`, and the data of the
+ * citizens of the group widgets with `watchGameMfdGroupStates()`.
  *
  * @throws ForbiddenError and NotFoundError the errors of
  * `requireReadableGameMfdDashboard()`
@@ -57,9 +69,10 @@ export const readGameMfdDashboard = (
       actor,
       input.dashboard_id,
     );
+    const configuration = parseStoredGameMfdDashboard(dashboard);
 
     return {
-      ...parseStoredGameMfdDashboard(dashboard),
+      ...configuration,
       id: dashboard.id,
       name: dashboard.name,
       owner: toCitizenReference(getAccessOwner(dashboard.accessGrants)),
@@ -70,6 +83,10 @@ export const readGameMfdDashboard = (
             ? [granteeCitizen]
             : [],
         ),
+      ),
+      groupCitizens: await findGameMfdGroupCitizens(
+        context,
+        listDashboardGroupCitizenIds(configuration.document),
       ),
       permissions,
       updatedAt: dashboard.updatedAt,

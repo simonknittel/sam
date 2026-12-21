@@ -3,17 +3,23 @@ import {
   dashboardDocumentSchema,
   dashboardNameSchema,
   dashboardSpacingSchema,
+  DashboardWidgetSettings,
   DEFAULT_DASHBOARD_SPACING,
   describeDashboardWidget,
+  hasDashboardWidgetSettings,
+  listDashboardGroupCitizenIds,
   listDashboardWidgetProblems,
   parseDashboardWidget,
   type DashboardDocument,
+  type DashboardDocumentProblem,
   type StoredDashboardWidget,
 } from "@sam-monorepo/domain";
 import { isDeepStrictEqual } from "node:util";
 import * as z from "zod";
+import type { ApplicationContext } from "../context.js";
 import { ValidationError } from "../errors.js";
 import { GameMfdErrorMessage } from "./gameMfdErrors.js";
+import { findGameMfdGroupCitizens } from "./gameMfdGroupCitizens.js";
 
 /** The fields of a create and of a save */
 export const gameMfdDashboardConfigurationInputSchema = z.object({
@@ -52,18 +58,66 @@ const withoutPosition = (widget: StoredDashboardWidget) => ({
 });
 
 /**
+ * The selected citizens that a save can keep: the existing citizens, and
+ * the citizens of the previous document. The account of a stored citizen
+ * can be deleted in the meantime: the read then leaves it out of the list.
+ */
+const findAllowedGroupCitizenIds = async (
+  context: ApplicationContext,
+  document: DashboardDocument,
+  previousDocument: DashboardDocument | null,
+): Promise<ReadonlySet<string>> => {
+  const storedCitizenIds = new Set(
+    previousDocument ? listDashboardGroupCitizenIds(previousDocument) : [],
+  );
+  const existingCitizens = await findGameMfdGroupCitizens(
+    context,
+    listDashboardGroupCitizenIds(document).filter(
+      (citizenId) => !storedCitizenIds.has(citizenId),
+    ),
+  );
+
+  return storedCitizenIds.union(new Set(existingCitizens.map(({ id }) => id)));
+};
+
+const listGroupCitizenProblems = (
+  widget: StoredDashboardWidget,
+  allowedCitizenIds: ReadonlySet<string>,
+): DashboardDocumentProblem[] => {
+  const parsedWidget = parseDashboardWidget(widget);
+  if (
+    !parsedWidget ||
+    !hasDashboardWidgetSettings(parsedWidget, DashboardWidgetSettings.Group)
+  )
+    return [];
+
+  return parsedWidget.citizen_ids.flatMap((citizenId, index) =>
+    allowedCitizenIds.has(citizenId)
+      ? []
+      : [
+          {
+            path: ["citizen_ids", index],
+            message: `The citizen ${citizenId} does not exist or is deleted. Use the id of an existing citizen.`,
+          },
+        ],
+  );
+};
+
+/**
  * The document to store. Each widget must be allowed, apart from a widget of
  * the previous document that stays the same or only moves: this release
  * possibly does not know it (see `StoredDashboardWidget`), or the sizes of
- * its type changed.
+ * its type changed. Each selected citizen of a group widget must exist (see
+ * `findAllowedGroupCitizenIds()`).
  *
  * @throws ValidationError (`GameMfdErrorMessage.WidgetNotAllowed`) with all
  * problems as its details
  */
-export const toSavedDashboardDocument = (
+export const toSavedDashboardDocument = async (
+  context: ApplicationContext,
   document: DashboardDocument,
   previousDocument: DashboardDocument | null,
-): DashboardDocument => {
+): Promise<DashboardDocument> => {
   const previousWidgets = new Map(
     previousDocument?.pages
       .flatMap((page) => page.widgets)
@@ -82,11 +136,20 @@ export const toSavedDashboardDocument = (
     );
   };
 
+  const allowedCitizenIds = await findAllowedGroupCitizenIds(
+    context,
+    document,
+    previousDocument,
+  );
+
   const details = document.pages.flatMap((page, pageIndex) =>
     page.widgets.flatMap((widget, widgetIndex) =>
       isStoredWidget(widget)
         ? []
-        : listDashboardWidgetProblems(widget).map(
+        : [
+            ...listDashboardWidgetProblems(widget),
+            ...listGroupCitizenProblems(widget, allowedCitizenIds),
+          ].map(
             ({ path, message }) =>
               `${["document", "pages", pageIndex, "widgets", widgetIndex, ...path].join(".")} (${describeDashboardWidget(widget, page)}): ${message}`,
           ),
