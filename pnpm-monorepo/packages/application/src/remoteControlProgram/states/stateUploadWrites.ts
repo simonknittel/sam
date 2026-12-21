@@ -1,14 +1,14 @@
 import type { Prisma } from "@sam-monorepo/database/client";
-import type {
-  ConnectorId,
-  CurrentState,
-  StateFieldChange,
-  StateFieldScalar,
-  StateValue,
+import {
+  GRPC_STATE_STALE_AFTER_MILLISECONDS,
+  type ConnectorId,
+  type CurrentState,
+  type StateFieldChange,
+  type StateFieldScalar,
+  type StateValue,
 } from "@sam-monorepo/domain";
 import type { ApplicationContext } from "../../context.js";
 import type { StateObservation } from "./deriveStateValues.js";
-import { GRPC_STALE_AFTER_MILLISECONDS } from "./grpcFrameUpload.js";
 import type { FrameTime } from "./runtimeClock.js";
 import type { RuntimeOwner } from "./stateUploadMemory.js";
 
@@ -50,7 +50,7 @@ export const getNewestValues = (
 export const isStaleValue = (
   { observedAt }: Pick<ObservedStateValue, "observedAt">,
   now: Date,
-) => now.getTime() - observedAt.getTime() > GRPC_STALE_AFTER_MILLISECONDS;
+) => now.getTime() - observedAt.getTime() > GRPC_STATE_STALE_AFTER_MILLISECONDS;
 
 export const createCurrentState = (
   { ownerId }: RuntimeOwner,

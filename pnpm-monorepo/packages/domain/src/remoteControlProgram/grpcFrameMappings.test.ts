@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { CapabilityId } from "./catalog.js";
 import { GRPC_FRAME_MAPPING_V4 } from "./grpcFrameMappingV4.js";
 import {
   compareGameVersions,
@@ -12,6 +13,12 @@ import { gameVersionSchema } from "./logFileHeader.js";
 const createMapping = (version: number): GrpcFrameMapping => ({
   version,
   frameDefinition: {},
+  fieldSources: {
+    [CapabilityId.PlayerStatus]: {},
+    [CapabilityId.WalletBalance]: {},
+    [CapabilityId.Location]: {},
+    [CapabilityId.GameSession]: {},
+  },
   deriveStateValues: () => ({
     values: [],
     refusedFields: [],
@@ -77,12 +84,6 @@ describe("findGrpcFrameMapping", () => {
 });
 
 test.each([
-  {
-    description:
-      "LIVE 4.10.3 uses the entry without a mapping (version 1 is retired)",
-    gameVersion: "4.10.201.48085",
-    mapping: null,
-  },
   {
     description: "the PTU 5.0 uses mapping version 4",
     gameVersion: "5.0.202.10025",

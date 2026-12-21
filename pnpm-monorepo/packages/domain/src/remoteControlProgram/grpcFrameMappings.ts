@@ -23,23 +23,20 @@ export {
  */
 
 export interface GrpcFrameMappingEntry {
-  /** The lowest game version of the entry, for example `4.10` */
+  /** The lowest game version of the entry, for example `5.0` */
   readonly startVersion: string;
-  /** Null: the entry "none", which gives no values of the states */
+  /**
+   * Null: the entry "none", which gives no values of the states. It stops a
+   * build that breaks the mapping (decision 50).
+   */
   readonly mapping: GrpcFrameMapping | null;
 }
 
 /**
- * In the order of the start versions. Mapping version 1 (start version
- * `4.10`, the field map of LIVE 4.10.3) is retired: it derived
- * `player_status` version 1, which the relay no longer accepts (decision
- * 56). Its entry is "none", thus the frames of LIVE 4.10.3 give no values of
- * the states. Mapping version 4 replaced the versions 2 and 3 for the start
- * version `5.0`: they derived the `player_status` versions 2 and 3. The code
- * of the retired mappings is in the Git history.
+ * In the order of the start versions. A game version lower than the first
+ * start version has no mapping.
  */
 export const GRPC_FRAME_MAPPING_REGISTRY: readonly GrpcFrameMappingEntry[] = [
-  { startVersion: "4.10", mapping: null },
   { startVersion: "5.0", mapping: GRPC_FRAME_MAPPING_V4 },
 ];
 

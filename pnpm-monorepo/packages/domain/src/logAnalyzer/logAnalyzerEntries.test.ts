@@ -1,15 +1,9 @@
 import { describe, expect, test } from "vitest";
 import {
   collectLogAnalyzerEntryVersions,
-  createLogAnalyzerEntryHash,
-  LOG_ANALYZER_ENTRY_HASH_PATTERN,
-  LogAnalyzerEntryType,
   RETIRED_LOG_ANALYZER_ENTRY_TYPES,
   toLogAnalyzerEntryType,
 } from "./logAnalyzerEntries.js";
-
-const JOIN_PU_LINE =
-  "<2025-06-22T09:59:12.293Z> [Notice] <Join PU> address[35.187.166.216] port[64336] shard[pub_euw1b_9873572_100] locationId[-281470681677823] [Team_GameServices][GIM][Matchmaking]";
 
 describe("toLogAnalyzerEntryType", () => {
   test("gives nothing for a type which no longer has a pattern", () => {
@@ -66,16 +60,5 @@ describe("collectLogAnalyzerEntryVersions", () => {
         versionTwo: { supersedes: "versionOne" },
       }),
     ).toThrow("cycle");
-  });
-});
-
-describe("createLogAnalyzerEntryHash", () => {
-  test("matches the shape the dedup query accepts", async () => {
-    const hash = await createLogAnalyzerEntryHash(
-      LogAnalyzerEntryType.JoinPu,
-      JOIN_PU_LINE,
-    );
-
-    expect(hash).toMatch(LOG_ANALYZER_ENTRY_HASH_PATTERN);
   });
 });

@@ -1,7 +1,7 @@
 /*
  * The descriptions of the fields of the Game Telemetry, from the comments of
  * the official `.proto` files in
- * `remote-control-program-definitions/game-telemetry-proto/`. Generated: the
+ * `pnpm-monorepo/packages/domain/game-telemetry-proto/`. Generated: the
  * README of this folder tells how to write this file again.
  *
  * Copyright Cloud Imperium Games

@@ -2,7 +2,9 @@ import { describe, expect, test } from "vitest";
 import * as z from "zod";
 import {
   ACTIVE_LOG_ANALYZER_ENTRY_TYPES,
+  getNewerLogAnalyzerEntryVersions,
   getOldestLogAnalyzerEntryVersion,
+  isRetiredLogAnalyzerEntryType,
   LOG_ANALYZER_ENTRY_PATTERNS,
 } from "../logAnalyzer/logAnalyzerEntries.js";
 import {
@@ -26,7 +28,6 @@ import {
   REMOTE_CONTROL_PROGRAM_SCOPE,
   RUNTIME_CONNECTION_TOKEN_PATH,
 } from "./desktopCompanionLogin.js";
-import { GAME_ACTIONS } from "./gameActions.js";
 import {
   IP_ADDRESS_MARKER,
   IP_ADDRESS_PATTERNS,
@@ -120,7 +121,6 @@ describe("the export of the shared definitions", () => {
         relay_limits: toSnakeCaseKeys(RELAY_LIMITS),
         desktop_companion_url_scheme: DESKTOP_COMPANION_URL_SCHEME,
         desktop_companion_open_url: DESKTOP_COMPANION_OPEN_URL,
-        game_actions: GAME_ACTIONS,
       }),
     ).toMatchFileSnapshot(`${DEFINITIONS}catalog.json`);
   });
@@ -135,6 +135,9 @@ describe("the export of the shared definitions", () => {
             type,
             oldest_type: getOldestLogAnalyzerEntryVersion(type),
             supersedes: pattern.supersedes ?? null,
+            newer_types: getNewerLogAnalyzerEntryVersions(type).filter(
+              (newerType) => !isRetiredLogAnalyzerEntryType(newerType),
+            ),
             marker: pattern.marker,
             source: pattern.regex.source,
             flags: pattern.regex.flags,

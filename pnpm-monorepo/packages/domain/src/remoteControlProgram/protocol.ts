@@ -1,7 +1,7 @@
 import * as z from "zod";
 import {
+  ACTIVE_LOG_ANALYZER_ENTRY_TYPES,
   LOG_ANALYZER_ENTRY_HASH_PATTERN,
-  LogAnalyzerEntryType,
 } from "../logAnalyzer/logAnalyzerEntries.js";
 import {
   ACTION_CAPABILITY_IDS,
@@ -412,11 +412,7 @@ export type AnnounceContent = z.infer<typeof announceContentSchema>;
  * example to remove duplicates in its own view.
  */
 const logEntrySchema = z.object({
-  /**
-   * Also a retired type (see `RETIRED_LOG_ANALYZER_ENTRY_TYPES`): a runtime of
-   * an older release still sends it, and a refusal closes its connection.
-   */
-  type: z.enum(LogAnalyzerEntryType),
+  type: z.enum(ACTIVE_LOG_ANALYZER_ENTRY_TYPES),
   /**
    * The full text that the pattern matched, with the IP marker. It can span
    * two lines of the log file.
@@ -468,14 +464,6 @@ export type FeedEntriesContent = z.infer<typeof feedEntriesContentSchema>;
 /** The capability and the connector of a batch, with their versions */
 export type FeedEntriesSource = Omit<FeedEntriesContent, "entries">;
 
-/** The connector and the capability of a feed batch with their versions */
-export interface CapabilitySource {
-  readonly connector_id: ConnectorId;
-  readonly connector_version: number;
-  readonly capability_id: CapabilityId;
-  readonly capability_version: number;
-}
-
 /**
  * The connector, the capability and both versions of the source are in the
  * announcement. The relay refuses an upload of a source that the runtime did
@@ -483,7 +471,7 @@ export interface CapabilitySource {
  */
 export const isCapabilitySourceAnnounced = (
   announcement: AnnounceContent,
-  source: CapabilitySource,
+  source: FeedEntriesSource,
 ) =>
   announcement.connectors.some(
     (connector) =>
@@ -807,20 +795,10 @@ export const createDownMessage = <Type extends DownMessageType>(
     content,
   }) as DownMessageOfType<Type>;
 
-export enum RelayMessageParseProblem {
-  /** A binary message without a complete header */
-  BinaryFormatNotValid = "binary_format_not_valid",
-  NotJson = "not_json",
-  EnvelopeNotValid = "envelope_not_valid",
-  UnknownType = "unknown_type",
-  ContentNotValid = "content_not_valid",
-}
-
 export type RelayMessageParseResult<Message> =
   | { readonly success: true; readonly message: Message }
   | {
       readonly success: false;
-      readonly problem: RelayMessageParseProblem;
       /**
        * The id of a message with a valid envelope, thus the relay can refuse
        * it with an `ack`
@@ -837,42 +815,22 @@ export type RelayMessageParseResult<Message> =
 const parseMessage = <Message>(
   text: string,
   schema: z.ZodType<Message>,
-  messageTypes: ReadonlySet<string>,
 ): RelayMessageParseResult<Message> => {
   let value: unknown;
   try {
     value = JSON.parse(text);
   } catch {
-    return {
-      success: false,
-      problem: RelayMessageParseProblem.NotJson,
-      messageId: null,
-      protocolVersion: null,
-    };
+    return { success: false, messageId: null, protocolVersion: null };
   }
 
   const envelope = envelopeSchema.safeParse(value);
   if (!envelope.success)
-    return {
-      success: false,
-      problem: RelayMessageParseProblem.EnvelopeNotValid,
-      messageId: null,
-      protocolVersion: null,
-    };
-
-  if (!messageTypes.has(envelope.data.type))
-    return {
-      success: false,
-      problem: RelayMessageParseProblem.UnknownType,
-      messageId: envelope.data.id,
-      protocolVersion: envelope.data.protocol_version,
-    };
+    return { success: false, messageId: null, protocolVersion: null };
 
   const message = schema.safeParse(value);
   if (!message.success)
     return {
       success: false,
-      problem: RelayMessageParseProblem.ContentNotValid,
       messageId: envelope.data.id,
       protocolVersion: envelope.data.protocol_version,
     };
@@ -880,21 +838,13 @@ const parseMessage = <Message>(
   return { success: true, message: message.data };
 };
 
-const UP_MESSAGE_TYPES: ReadonlySet<string> = new Set(
-  Object.values(UpMessageType),
-);
-
-const DOWN_MESSAGE_TYPES: ReadonlySet<string> = new Set(
-  Object.values(DownMessageType),
-);
-
 /**
  * Reads the text of one WebSocket message of a runtime. The relay service
  * limits the size of the text before (`RELAY_LIMITS.maximumMessageBytes`).
  */
 export const parseUpMessage = (text: string) =>
-  parseMessage(text, upMessageSchema, UP_MESSAGE_TYPES);
+  parseMessage(text, upMessageSchema);
 
 /** Reads the text of one WebSocket message of the relay */
 export const parseDownMessage = (text: string) =>
-  parseMessage(text, downMessageSchema, DOWN_MESSAGE_TYPES);
+  parseMessage(text, downMessageSchema);

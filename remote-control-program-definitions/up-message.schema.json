@@ -403,11 +403,9 @@
                           "partyDisbandedNotification",
                           "friendAddedNotification",
                           "vehicleDestroyed",
-                          "shopFlowResponse",
                           "transactionCompleteNotification",
                           "refuelRequestNotification",
                           "refineryRequest",
-                          "refineryWorkOrderCompletedNotification",
                           "insuranceClaimRequest",
                           "insuranceExpediteFailed"
                         ]

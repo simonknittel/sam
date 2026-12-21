@@ -87,18 +87,15 @@ export class StateFieldRecorder {
 
   /**
    * The values of one observation give the rows of the fields that changed.
-   * The observations must come in the order of their times.
-   *
-   * @param capabilityIds The states that the observation covers. A state of
-   * them without a value has no value any more.
+   * The observations must come in the order of their times. A state that is
+   * not in `stateValues` has no value any more.
    */
   observe(
     stateValues: readonly StateValue[],
     observedAt: Date,
-    capabilityIds: readonly StateCapabilityId[] = STATE_CAPABILITY_IDS,
   ): StateFieldChange[] {
-    return capabilityIds.flatMap((capabilityId) =>
-      this.observeFields(
+    return STATE_CAPABILITY_IDS.flatMap((capabilityId) =>
+      this.#observeFields(
         capabilityId,
         getFieldValues(
           stateValues.find(
@@ -110,8 +107,8 @@ export class StateFieldRecorder {
     );
   }
 
-  /** Like `observe()`, for the values of the fields of one state by their paths */
-  observeFields(
+  /** The values of the fields of one state by their paths */
+  #observeFields(
     capabilityId: StateCapabilityId,
     values: ReadonlyMap<string, StateFieldScalar>,
     observedAt: Date,

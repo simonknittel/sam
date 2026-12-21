@@ -33,7 +33,6 @@ export const ACTION_RESULT_REASON_TEXTS: Readonly<
     "Desktop Companion nicht mit dem Spiel verbunden",
   [ActionResultReason.PassphraseWrong]:
     "Passphrase im Desktop Companion falsch",
-  [ActionResultReason.GameTelemetryOff]: "Game Telemetry im Spiel aus",
   [ActionResultReason.PassphraseMissing]:
     "Keine Passphrase im Desktop Companion",
   [ActionResultReason.TimeToLiveEnded]: "Kam zu spät beim Desktop Companion an",

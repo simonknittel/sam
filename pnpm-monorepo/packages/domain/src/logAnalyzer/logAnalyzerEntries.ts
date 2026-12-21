@@ -81,18 +81,17 @@ export enum LogAnalyzerEntryType {
 
 /**
  * The types that are no longer necessary. Their values and patterns stay,
- * because the database and older releases of the log file connectors use
- * them. A retired type:
+ * because the stored entries use them. A retired type:
  *
- * - gives no new entry: the log file connectors skip its pattern, and the
- *   export of the shared definitions leaves it out,
+ * - gives no new entry: the log file connectors skip its pattern, the export
+ *   of the shared definitions leaves it out, and the relay refuses an upload
+ *   of it,
  * - is in no list of the types, for example in the settings of the Log
  *   Analyzer and of the sharing popover,
  * - does not show: `toLogAnalyzerEntryType()` gives nothing for it, thus its
  *   stored and shared entries stay in the database without showing.
  *
- * The relay still accepts an upload of a retired type, because a runtime of
- * an older release sends it. Retire all versions of a type together.
+ * Retire all versions of a type together.
  */
 export const RETIRED_LOG_ANALYZER_ENTRY_TYPES = [
   LogAnalyzerEntryType.ShopFlowResponse,
@@ -771,28 +770,6 @@ export const matchNewestLogAnalyzerEntryVersion = (
 
   const match = matchLogAnalyzerEntryLine(type, rawLine);
   return match ? { type, match } : null;
-};
-
-/**
- * No type holds a line break, thus the first line break is always the separator
- * and two different entries cannot collide, even though a raw line can span two
- * log lines.
- *
- * The Web Crypto API serves the server and the browser alike, so that the
- * client compares against the very hashes the server stores.
- */
-export const createLogAnalyzerEntryHash = async (
-  type: LogAnalyzerEntryType,
-  rawLine: string,
-) => {
-  const digest = await crypto.subtle.digest(
-    "SHA-256",
-    new TextEncoder().encode(`${type}\n${rawLine}`),
-  );
-
-  return Array.from(new Uint8Array(digest), (byte) =>
-    byte.toString(16).padStart(2, "0"),
-  ).join("");
 };
 
 export const LOG_ANALYZER_ENTRY_HASH_PATTERN = /^[0-9a-f]{64}$/;

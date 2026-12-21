@@ -729,7 +729,7 @@ test("selects the mapping by the game version: a later version inherits it, and 
     frames: { mappingVersion: MAPPING_VERSION },
   });
 
-  // Without a game version, LIVE 4.10.3 (the retired mapping version 1), and below the start version of the first mapping
+  // Without a game version, and below the start version of the first mapping
   for (const [runtimeId, gameVersion] of [
     [OTHER_RUNTIME_ID, null],
     [THIRD_RUNTIME_ID, LIVE_4_10_3_GAME_VERSION],

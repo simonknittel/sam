@@ -649,7 +649,7 @@ export type CurrentState = z.infer<typeof currentStateSchema>;
  * `docs/architecture/remote-control-program/README.md`), thus a wrong clock on the
  * machine of the owner does not make a value stale.
  */
-export const getCurrentStateAgeMilliseconds = (
+const getCurrentStateAgeMilliseconds = (
   state: Pick<CurrentState, "received_at">,
   now: Date,
 ) => Math.max(0, now.getTime() - new Date(state.received_at).getTime());

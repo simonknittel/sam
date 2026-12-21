@@ -390,12 +390,12 @@ export * from "./remoteControlProgram/protocol.js";
 export * from "./remoteControlProgram/rateLimiter.js";
 export * from "./remoteControlProgram/rawFrameFields.js";
 export * from "./remoteControlProgram/stateChanges.js";
-export * from "./remoteControlProgram/stateFieldRecorder.js";
-export * from "./remoteControlProgram/stateFields.js";
 export {
   getRawFieldDescription,
   getStateFieldDescription,
-} from "./remoteControlProgram/stateFieldSources.js";
+} from "./remoteControlProgram/stateFieldDescriptions.js";
+export * from "./remoteControlProgram/stateFieldRecorder.js";
+export * from "./remoteControlProgram/stateFields.js";
 export * from "./remoteControlProgram/stateFieldSteps.js";
 export * from "./remoteControlProgram/stateValues.js";
 export {

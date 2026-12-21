@@ -58,8 +58,6 @@ export enum ActionResultReason {
   GameNotConnected = "game_not_connected",
   /** `failed`: the game refused the passphrase of the runtime */
   PassphraseWrong = "passphrase_wrong",
-  /** `failed`: the Game Telemetry or its actions are off in the game */
-  GameTelemetryOff = "game_telemetry_off",
   /** `failed`: the desktop companion has no passphrase of the game */
   PassphraseMissing = "passphrase_missing",
   /** `expired`: the time to live ended before the runtime could apply it */
@@ -89,7 +87,7 @@ export enum ActionResultReason {
  * result of the runtime: the network to the runtime and back, and the call
  * of the game. Then the result is `expired` (`no_result`).
  */
-export const ACTION_RESULT_GRACE_MILLISECONDS = 2_000;
+const ACTION_RESULT_GRACE_MILLISECONDS = 2_000;
 
 /**
  * The maximum time between the `action_request` and its result. The relay

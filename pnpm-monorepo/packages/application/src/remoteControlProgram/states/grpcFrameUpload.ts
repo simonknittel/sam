@@ -1,12 +1,11 @@
 import {
   AcknowledgementErrorCode,
-  CAPABILITY_CATALOG,
   ConnectorId,
   GRPC_CONNECTOR,
+  GRPC_STATE_STALE_AFTER_MILLISECONDS,
   grpcFrameBlockDescriptionSchema,
   grpcLiveFramesDescriptionSchema,
   isConnectorAnnounced,
-  STATE_CAPABILITY_IDS,
   type AnnounceContent,
   type GrpcBlockFrame,
   type GrpcFrameBlockDescription,
@@ -73,13 +72,6 @@ export const findGrpcContentProblem = (
     ? null
     : AcknowledgementErrorCode.CapabilityNotAnnounced;
 };
-
-/** The shortest stale time of the states */
-export const GRPC_STALE_AFTER_MILLISECONDS = Math.min(
-  ...STATE_CAPABILITY_IDS.map(
-    (capabilityId) => CAPABILITY_CATALOG[capabilityId].staleAfterMilliseconds,
-  ),
-);
 
 /**
  * A frame from the buffer of the desktop companion has a maximum age of
@@ -157,7 +149,7 @@ const createObservedAtReader = ({
 const isWithinStaleTime = (lastObservedAt: Date | null, nextTime: Date) =>
   lastObservedAt !== null &&
   nextTime.getTime() - lastObservedAt.getTime() <=
-    GRPC_STALE_AFTER_MILLISECONDS;
+    GRPC_STATE_STALE_AFTER_MILLISECONDS;
 
 /** Null when the bytes are not the number of frames of the message */
 const unpackFrames = async (

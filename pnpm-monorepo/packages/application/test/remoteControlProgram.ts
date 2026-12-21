@@ -543,7 +543,7 @@ export interface GrpcFrameExpectedValues {
 /**
  * The shared test data of the gRPC frames of 5.0
  * (`remote-control-program-fixtures/grpc-frames/cases-5.0.json`): synthetic
- * frames with the values that mapping version 3 derives from them
+ * frames with the values that mapping version 4 derives from them
  */
 export const GRPC_FRAME_FIXTURES = JSON.parse(
   readFileSync(
@@ -589,9 +589,8 @@ export const createCurrentStateRow = (
   });
 
 /**
- * The game version of the frames of LIVE 4.10.3
- * (`remote-control-program-fixtures/grpc-frames/cases.json`). Mapping
- * version 1 of these frames is retired: no mapping applies.
+ * The game version of LIVE 4.10.3. It is lower than the start version of the
+ * first mapping, thus no mapping applies.
  */
 export const LIVE_4_10_3_GAME_VERSION = "4.10.201.48085";
 

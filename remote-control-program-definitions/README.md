@@ -2,8 +2,6 @@
 
 The export of the shared definitions for the desktop companion (decisions 5 and 32 of the [concept](https://github.com/simonknittel/sam/blob/main/docs/architecture/remote-control-program/README.md#decisions)). The TypeScript code of SAM is the source. Do not change the files of this folder by hand, except this README.
 
-Exception: `game-telemetry-proto/` contains copies of the official `.proto` files of the Game Telemetry with their licence. They are not an export, and their source is the SDK of Cloud Imperium Games (see [its README](game-telemetry-proto/README.md)).
-
 Tests make sure that the files are current: they fail when a file is different from a new export. To write the files, run `pnpm run export:shared-definitions` in `pnpm-monorepo` of SAM.
 
 The repository of the desktop companion copies this folder and the [shared test data](https://github.com/simonknittel/sam/blob/main/remote-control-program-fixtures/README.md) from the latest release tag of SAM.
@@ -15,13 +13,13 @@ The repository of the desktop companion copies this folder and the [shared test 
 | `down-message.schema.json` | The JSON Schema of the messages from the relay service to a runtime | `downMessageSchema` of `protocol.ts` |
 | `protocol.json` | The protocol versions that the relay service accepts, the limit of the header of a binary message, the close codes of the reasons, and which reasons make a runtime connect again | `protocol.ts` |
 | `catalog.json` | The capabilities, the connectors with their versions, the limits of the frame blocks of the gRPC connector, the runtime kinds, the limits of the relay service, and the URL scheme of the desktop companion | `catalog.ts` |
-| `log-entry-patterns.json` | The patterns of the log file: the type, the oldest type of the pattern chain, the marker, the source and the flags of the JavaScript expression, and `takes_time_of_preceding_line` | `logAnalyzerEntries.ts` in `packages/domain/src/logAnalyzer/` |
+| `log-entry-patterns.json` | The patterns of the log file: the type, the oldest type of the pattern chain, the type that it supersedes, the newer types of the chain (`newer_types`, the newest first: a line that more than one pattern of the chain matches is an entry of the newest of them), the marker, the source and the flags of the JavaScript expression, and `takes_time_of_preceding_line` | `logAnalyzerEntries.ts` in `packages/domain/src/logAnalyzer/` |
 | `log-file-header.json` | The rule of the header of a log file (decision 17): the number of the header lines (`line_count`), and for each field of an entry (`game_environment`, `game_build`) the source and the flags of the JavaScript expression of its header line, and the check of its value (`value_source`, `maximum_value_length`). See below for how to apply the rule. Also the check of the game version (`game_version`: `value_source`, `maximum_value_length`), which the gRPC connector applies to `Version` of `build_manifest.id`. | `logFileHeader.ts` |
 | `ip-address-rule.json` | The IP rule (decision 22): the marker, the expressions (`name`, `source`) in the order of their application, the passes of each expression, and the replacement in the syntax of the `regex` crate of Rust. The [shared test data](https://github.com/simonknittel/sam/blob/main/remote-control-program-fixtures/README.md#ip-address-marker) tells how to apply the rule. | `ipAddressMarker.ts` |
 | `login.json` | The values of the login of the desktop companion (decision 35) and the path of the route of the connection tokens. The paths are relative to the SAM address. The program adds the port of its listener to `redirect_uri` (RFC 8252 section 7.3). | `desktopCompanionLogin.ts` |
 | `labels.json` | The German labels of the sharing popover: the categories and the types of the log entries in the order of the lists. They are presentation, not immutable data. | `PATTERNS.tsx` of the Log Analyzer in the app |
 
-`log-entry-patterns.json` and `labels.json` leave out the retired types (`RETIRED_LOG_ANALYZER_ENTRY_TYPES` in `logAnalyzerEntries.ts`), thus a program does not match or offer them, but `up-message.schema.json` keeps their values for the uploads of older releases.
+`log-entry-patterns.json`, `labels.json` and `up-message.schema.json` leave out the retired types (`RETIRED_LOG_ANALYZER_ENTRY_TYPES` in `logAnalyzerEntries.ts`), thus a program does not match, offer or upload them.
 
 The JavaScript expressions use the semantics of JavaScript: for example, `\d` and `\w` match only ASCII characters, and `.` does not match a line terminator (`\n`, `\r`, U+2028 and U+2029). A different engine must give the same matches for the shared test data (see `log-files/` of the shared test data).
 
