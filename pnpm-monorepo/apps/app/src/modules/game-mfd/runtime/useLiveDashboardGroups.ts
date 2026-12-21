@@ -1,13 +1,10 @@
-import type {
-  TrpcClient,
-  WatchCurrentStatesProcedure,
-} from "@/modules/remote-control-program/consumer/CurrentStatesConsumer";
 import { useCurrentStates } from "@/modules/remote-control-program/consumer/useCurrentStates";
 import { useGameActionRequests } from "@/modules/remote-control-program/hooks/useGameActionRequests";
 import { api } from "@/trpc/react";
 import {
   listDashboardGroupCapabilityIds,
   listDashboardGroupWidgets,
+  LiveUpdateInterval,
   type DashboardPage,
   type GameActionName,
 } from "@sam-monorepo/domain";
@@ -33,11 +30,6 @@ import {
  * comes into the list with the next read
  */
 const CANDIDATES_REFRESH_INTERVAL_MILLISECONDS = 30_000;
-
-const createGroupProcedure =
-  (client: TrpcClient): WatchCurrentStatesProcedure =>
-  (input, options) =>
-    client.gameMfd.watchGroupStates.mutate(input, options);
 
 /** The handle of a citizen, for the messages */
 const getGroupCitizenName = ({ handle }: GroupCitizen) => handle ?? "Unbekannt";
@@ -121,7 +113,8 @@ export const useLiveDashboardGroups = ({
   const { getState, now } = useCurrentStates(
     shownCitizenIds,
     capabilityIds,
-    createGroupProcedure,
+    // Like the own data of the dashboard
+    LiveUpdateInterval.Fast,
   );
   const { getPendingActionNames, requestAction } = useGameActionRequests({
     getActionLabel: ({ ownerCitizenId, actionName }) => {

@@ -31,18 +31,14 @@ const TRPC_PATH_PREFIX = "/api/trpc/";
  */
 const POLLING_PROCEDURES: ReadonlySet<string> = new Set([
   "friendList.listFriends",
-  "friendList.watchCurrentStates",
   "gameMfd.listGroupCandidates",
-  "gameMfd.watchCurrentStates",
-  "gameMfd.watchGroupStates",
   "gameTelemetryInspector.readFieldHistory",
-  "gameTelemetryInspector.watchCurrentStates",
-  "lineupLiveStatus.watchCurrentStates",
   "logAnalyzer.listSharingOwners",
   "logAnalyzer.renewWatchLease",
   "remoteControlProgram.getSharingPopover",
   "remoteControlProgram.listOwnRuntimes",
   "remoteControlProgram.readOwnLatestRawFrame",
+  "remoteControlProgram.watchCurrentStates",
 ]);
 
 const POLLING_TRACE_RATIO = 0.1;
@@ -65,7 +61,7 @@ const getPathname = (target: string) => {
  * polling procedures. The client (`httpBatchStreamLink` in
  * `src/trpc/react.tsx`) puts the names of the batched procedures into the
  * path, separated by commas, for example
- * `/api/trpc/lineupLiveStatus.watchCurrentStates,logAnalyzer.renewWatchLease`.
+ * `/api/trpc/remoteControlProgram.watchCurrentStates,logAnalyzer.renewWatchLease`.
  * A query is a GET with the input in the query string, a mutation is a POST.
  * The client batches the queries and the mutations separately.
  */

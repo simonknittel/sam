@@ -1,12 +1,12 @@
 import { EmptyState } from "@/modules/common/components/EmptyState";
 import { ConsumerProblemNote } from "@/modules/remote-control-program/components/ConsumerProblemNote";
-import type {
-  TrpcClient,
-  WatchCurrentStatesProcedure,
-} from "@/modules/remote-control-program/consumer/CurrentStatesConsumer";
 import { useCurrentStates } from "@/modules/remote-control-program/consumer/useCurrentStates";
 import type { RouterOutputs } from "@/trpc/react";
-import { CapabilityId, type StateCapabilityId } from "@sam-monorepo/domain";
+import {
+  CapabilityId,
+  LiveUpdateInterval,
+  type StateCapabilityId,
+} from "@sam-monorepo/domain";
 import { useMemo } from "react";
 import { getFriendStatus, isFriendStatusLoading } from "../utils/friendStatus";
 import { ActiveFriends } from "./ActiveFriends";
@@ -14,17 +14,12 @@ import { FriendItems } from "./FriendItems";
 import { FriendSection } from "./FriendSection";
 import { InactiveFriend } from "./InactiveFriend";
 
-/** The procedure accepts only these */
+/** The friend list shows no wallet balance, thus it does not read it */
 const FRIEND_LIST_CAPABILITY_IDS: readonly StateCapabilityId[] = [
   CapabilityId.PlayerStatus,
   CapabilityId.Location,
   CapabilityId.GameSession,
 ];
-
-const createFriendListProcedure =
-  (client: TrpcClient): WatchCurrentStatesProcedure =>
-  (input, options) =>
-    client.friendList.watchCurrentStates.mutate(input, options);
 
 interface Props {
   readonly friendList: RouterOutputs["friendList"]["listFriends"];
@@ -44,7 +39,7 @@ export const Friends = ({ friendList }: Props) => {
   const { getState, now, problem } = useCurrentStates(
     citizenIds,
     FRIEND_LIST_CAPABILITY_IDS,
-    createFriendListProcedure,
+    LiveUpdateInterval.Slow,
   );
 
   const citizensWithStatus = listedCitizens.map(({ citizen, isActive }) => {

@@ -3,6 +3,7 @@ import {
   CapabilityId,
   GranteeKind,
   LIVE_UPDATE_INTERVALS,
+  LiveUpdateInterval,
   STATE_CAPABILITY_IDS,
   StateReadAccess,
   WatchLeaseRenewal,
@@ -59,12 +60,17 @@ beforeEach(async () => {
   await truncateAllTables();
 });
 
-const createInput = (ownerCitizenIds: string[], renewLease = true) =>
+const createInput = (
+  ownerCitizenIds: string[],
+  renewLease = true,
+  updateInterval = LiveUpdateInterval.Slow,
+) =>
   watchCurrentStatesInputSchema.parse({
     consumer_id: crypto.randomUUID(),
     owner_citizen_ids: ownerCitizenIds,
     capability_ids: WATCHED_CAPABILITY_IDS,
     renew_lease: renewLease,
+    update_interval: updateInterval,
   });
 
 test("renews the leases of all capabilities before the snapshot, and gives the end of each live access", async () => {
@@ -122,7 +128,7 @@ test("renews the leases of all capabilities before the snapshot, and gives the e
   ];
   const input = createInput(ownerCitizenIds);
 
-  const output = await watchCurrentStates(context, viewer, input, SLOW);
+  const output = await watchCurrentStates(context, viewer, input);
 
   expect(output.renewal).toEqual({
     status: WatchLeaseRenewal.Renewed,
@@ -188,7 +194,7 @@ test("renews the leases of all capabilities before the snapshot, and gives the e
 
   // The renewal of the next request is one update
   await expect(
-    watchCurrentStates(context, viewer, input, SLOW),
+    watchCurrentStates(context, viewer, input),
   ).resolves.toMatchObject({
     renewal: {
       status: WatchLeaseRenewal.Renewed,
@@ -229,7 +235,6 @@ test("reads the snapshot without a renewal, without a relay service and with too
       createTestApplicationContext({ relay }).context,
       viewer,
       createInput([owner.id], false),
-      SLOW,
     ),
   ).resolves.toEqual({
     renewal: { status: WatchLeaseRenewal.NotRequested },
@@ -240,7 +245,6 @@ test("reads the snapshot without a renewal, without a relay service and with too
       createTestApplicationContext().context,
       viewer,
       createInput([owner.id]),
-      SLOW,
     ),
   ).resolves.toEqual({
     renewal: { status: WatchLeaseRenewal.WithoutRelay },
@@ -261,7 +265,6 @@ test("reads the snapshot without a renewal, without a relay service and with too
       createTestApplicationContext({ relay }).context,
       viewer,
       createInput([owner.id]),
-      SLOW,
     ),
   ).resolves.toEqual({
     renewal: { status: WatchLeaseRenewal.TooManyLeases },
@@ -288,14 +291,17 @@ test("the smallest interval of the consumers of a viewer counts, and the relay s
   const lineup = createInput([owner.id]);
   const gameMfd = createInput([owner.id]);
 
-  await watchCurrentStates(context, viewer, lineup, SLOW);
-  await watchCurrentStates(context, viewer, lineup, SLOW);
+  await watchCurrentStates(context, viewer, lineup);
+  await watchCurrentStates(context, viewer, lineup);
   expect(changedViewerCitizenIds).toEqual([viewerId]);
   await expect(findViewer()).resolves.toMatchObject(SLOW);
 
-  await watchCurrentStates(context, viewer, gameMfd, SLOW);
+  await watchCurrentStates(context, viewer, gameMfd);
   // The same lease with a different interval
-  await watchCurrentStates(context, viewer, gameMfd, FAST);
+  await watchCurrentStates(context, viewer, {
+    ...gameMfd,
+    update_interval: LiveUpdateInterval.Fast,
+  });
   expect(changedViewerCitizenIds).toHaveLength(3);
   await expect(findViewer()).resolves.toMatchObject(FAST);
 

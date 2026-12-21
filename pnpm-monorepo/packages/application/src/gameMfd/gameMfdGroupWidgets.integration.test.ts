@@ -4,9 +4,6 @@ import {
   GAME_SESSION_CAPABILITY,
   GameSessionState,
   GrantOperation,
-  LIVE_UPDATE_INTERVALS,
-  StateReadAccess,
-  WatchLeaseRenewal,
   type StateValue,
 } from "@sam-monorepo/domain";
 import { beforeEach, expect, test } from "vitest";
@@ -31,10 +28,6 @@ import {
 import { ForbiddenError } from "../errors.js";
 import { RemoteControlProgramErrorMessage } from "../remoteControlProgram/index.js";
 import { listGameMfdGroupCandidates } from "./listGameMfdGroupCandidates.js";
-import {
-  watchGameMfdGroupStates,
-  watchGameMfdGroupStatesInputSchema,
-} from "./watchGameMfdGroupStates.js";
 
 /** The Game MFD has no permission of its own */
 const USE_PERMISSIONS = ["login;manage", "remoteControlProgram;use"];
@@ -191,82 +184,5 @@ test("the candidates are the citizens who share a state of the friend list live,
     ),
   ).rejects.toThrow(
     new ForbiddenError(RemoteControlProgramErrorMessage.PermissionMissing),
-  );
-});
-
-test("the group watch gives no state of an owner without a grant, and its leases have the fast interval", async () => {
-  const viewer = await createCitizenActor("viewer", USE_PERMISSIONS);
-  const [sharing, notSharing] = await Promise.all(
-    ["sharing", "notSharing"].map((handle) =>
-      createClearedCitizen(handle, USE_PERMISSIONS),
-    ),
-  );
-  const ownerCitizenIds = [sharing!.id, notSharing!.id];
-  await createShareGrantRow(
-    sharing!.id,
-    toCitizenGrantee(viewer.citizen!.id),
-    undefined,
-    [CapabilityId.GameSession],
-  );
-  for (const ownerCitizenId of ownerCitizenIds)
-    await createCurrentStateRow(
-      ownerCitizenId,
-      createGameSession(GameSessionState.InGame, VIEWER_SHARD),
-      TEST_NOW,
-    );
-  const capabilityIds = [CapabilityId.GameSession, CapabilityId.PlayerStatus];
-  const { context } = createTestApplicationContext({
-    relay: createTestRelayService().relay,
-  });
-
-  const { renewal, states } = await watchGameMfdGroupStates(
-    context,
-    viewer,
-    watchGameMfdGroupStatesInputSchema.parse({
-      consumer_id: crypto.randomUUID(),
-      owner_citizen_ids: ownerCitizenIds,
-      capability_ids: capabilityIds,
-      renew_lease: true,
-    }),
-  );
-
-  expect(renewal.status).toBe(WatchLeaseRenewal.Renewed);
-  expect(
-    states.map(({ ownerId, capabilityId, access, state }) => ({
-      ownerId,
-      capabilityId,
-      access,
-      hasState: state !== null,
-    })),
-  ).toEqual([
-    {
-      ownerId: sharing!.id,
-      capabilityId: CapabilityId.GameSession,
-      access: StateReadAccess.Granted,
-      hasState: true,
-    },
-    {
-      ownerId: sharing!.id,
-      capabilityId: CapabilityId.PlayerStatus,
-      access: StateReadAccess.NotShared,
-      hasState: false,
-    },
-    ...capabilityIds.map((capabilityId) => ({
-      ownerId: notSharing!.id,
-      capabilityId,
-      access: StateReadAccess.NotShared,
-      hasState: false,
-    })),
-  ]);
-  await expect(
-    prisma.remoteControlProgramWatchLease.findMany({
-      select: { capabilityId: true, updateIntervalMilliseconds: true },
-      orderBy: { capabilityId: "asc" },
-    }),
-  ).resolves.toEqual(
-    capabilityIds.map((capabilityId) => ({
-      capabilityId,
-      updateIntervalMilliseconds: LIVE_UPDATE_INTERVALS.fastMilliseconds,
-    })),
   );
 });

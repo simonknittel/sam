@@ -1,27 +1,15 @@
 import type { ConsumerProblem } from "@/modules/remote-control-program/consumer/consumerProblem";
-import type {
-  TrpcClient,
-  WatchCurrentStatesProcedure,
-} from "@/modules/remote-control-program/consumer/CurrentStatesConsumer";
 import { useCurrentStates } from "@/modules/remote-control-program/consumer/useCurrentStates";
 import { useGameActionRequests } from "@/modules/remote-control-program/hooks/useGameActionRequests";
 import {
   listDashboardCapabilityIds,
+  LiveUpdateInterval,
   type DashboardDocument,
 } from "@sam-monorepo/domain";
 import { useMemo } from "react";
 import { GAME_ACTION_PRESENTATIONS } from "../utils/gameActionPresentations";
 import { createCitizenRuntime } from "./citizenRuntime";
 import type { DashboardRuntime } from "./DashboardRuntimeContext";
-
-/** The server reads the citizen from the session */
-const createGameMfdProcedure =
-  (client: TrpcClient): WatchCurrentStatesProcedure =>
-  ({ consumer_id, capability_ids, renew_lease }, options) =>
-    client.gameMfd.watchCurrentStates.mutate(
-      { consumer_id, capability_ids, renew_lease },
-      options,
-    );
 
 const canRequestOwnAction = () => true;
 
@@ -56,7 +44,7 @@ export const useLiveDashboardRuntime = ({
   const { getState, now, problem } = useCurrentStates(
     ownerCitizenIds,
     capabilityIds,
-    createGameMfdProcedure,
+    LiveUpdateInterval.Fast,
   );
   const { getPendingActionNames, requestAction } = useGameActionRequests({
     getActionLabel: ({ actionName }) =>

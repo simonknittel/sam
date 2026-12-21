@@ -58,13 +58,3 @@ export {
   updateGameMfdDashboardSharesInputSchema,
   type UpdateGameMfdDashboardSharesInput,
 } from "./updateGameMfdDashboardShares.js";
-export {
-  watchGameMfdGroupStates,
-  watchGameMfdGroupStatesInputSchema,
-  type WatchGameMfdGroupStatesInput,
-} from "./watchGameMfdGroupStates.js";
-export {
-  watchGameMfdStates,
-  watchGameMfdStatesInputSchema,
-  type WatchGameMfdStatesInput,
-} from "./watchGameMfdStates.js";

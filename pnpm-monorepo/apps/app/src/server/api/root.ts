@@ -14,14 +14,9 @@ import { getOwnInvitationState } from "./routers/events/getOwnInvitationState";
 import { getPublishableDiscordChannels } from "./routers/events/getPublishableDiscordChannels";
 import { getUsableEventTemplates } from "./routers/events/getUsableEventTemplates";
 import { listFriends } from "./routers/friendList/listFriends";
-import { watchCurrentStates as watchFriendListCurrentStates } from "./routers/friendList/watchCurrentStates";
 import { listGroupCandidates as listGameMfdGroupCandidates } from "./routers/gameMfd/listGroupCandidates";
-import { watchCurrentStates as watchGameMfdCurrentStates } from "./routers/gameMfd/watchCurrentStates";
-import { watchGroupStates as watchGameMfdGroupStates } from "./routers/gameMfd/watchGroupStates";
 import { listOwners as listGameTelemetryInspectorOwners } from "./routers/gameTelemetryInspector/listOwners";
 import { readFieldHistory } from "./routers/gameTelemetryInspector/readFieldHistory";
-import { watchCurrentStates as watchGameTelemetryInspectorCurrentStates } from "./routers/gameTelemetryInspector/watchCurrentStates";
-import { watchCurrentStates as watchLineupCurrentStates } from "./routers/lineupLiveStatus/watchCurrentStates";
 import { listSharingOwners as listLogAnalyzerSharingOwners } from "./routers/logAnalyzer/listSharingOwners";
 import { readEntries as readLogAnalyzerEntries } from "./routers/logAnalyzer/readEntries";
 import { renewWatchLease as renewLogAnalyzerWatchLease } from "./routers/logAnalyzer/renewWatchLease";
@@ -36,6 +31,7 @@ import { listOwnRuntimes } from "./routers/remoteControlProgram/listOwnRuntimes"
 import { listShareableEvents } from "./routers/remoteControlProgram/listShareableEvents";
 import { readOwnLatestRawFrame } from "./routers/remoteControlProgram/readOwnLatestRawFrame";
 import { requestGameAction } from "./routers/remoteControlProgram/requestGameAction";
+import { watchCurrentStates } from "./routers/remoteControlProgram/watchCurrentStates";
 import { getAssignableRoles } from "./routers/roles/getAssignableRoles";
 import { getRolesForSalaries } from "./routers/silc/getRolesForSalaries";
 import { search as searchSpynet } from "./routers/spynet/search";
@@ -80,20 +76,13 @@ export const appRouter = createTRPCRouter({
   }),
   friendList: createTRPCRouter({
     listFriends,
-    watchCurrentStates: watchFriendListCurrentStates,
   }),
   gameMfd: createTRPCRouter({
     listGroupCandidates: listGameMfdGroupCandidates,
-    watchCurrentStates: watchGameMfdCurrentStates,
-    watchGroupStates: watchGameMfdGroupStates,
   }),
   gameTelemetryInspector: createTRPCRouter({
     listOwners: listGameTelemetryInspectorOwners,
     readFieldHistory,
-    watchCurrentStates: watchGameTelemetryInspectorCurrentStates,
-  }),
-  lineupLiveStatus: createTRPCRouter({
-    watchCurrentStates: watchLineupCurrentStates,
   }),
   logAnalyzer: createTRPCRouter({
     listSharingOwners: listLogAnalyzerSharingOwners,
@@ -116,6 +105,7 @@ export const appRouter = createTRPCRouter({
     listShareableEvents,
     readOwnLatestRawFrame,
     requestGameAction,
+    watchCurrentStates,
   }),
   roles: createTRPCRouter({
     getAssignableRoles,

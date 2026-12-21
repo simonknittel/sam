@@ -439,7 +439,8 @@ export const GRPC_CONNECTOR = {
 
 /**
  * The intervals of the updates that a viewer gets from the live lane
- * (decision 74). The use case of each control UI selects one of them.
+ * (decision 74). Each control UI selects one of them in its watch
+ * (`LiveUpdateInterval`).
  */
 export const LIVE_UPDATE_INTERVALS = {
   /** For instruments, for example the Game MFD */
@@ -447,6 +448,12 @@ export const LIVE_UPDATE_INTERVALS = {
   /** For lists, for example the lineup status */
   slowMilliseconds: 1_000,
 } as const;
+
+/** The selection of a control UI from `LIVE_UPDATE_INTERVALS` */
+export enum LiveUpdateInterval {
+  Fast = "fast",
+  Slow = "slow",
+}
 
 /**
  * The URL scheme of the desktop companion (decision 37). The program

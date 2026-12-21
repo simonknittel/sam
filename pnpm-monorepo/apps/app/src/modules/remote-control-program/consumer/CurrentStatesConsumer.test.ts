@@ -6,6 +6,7 @@ import {
   createCurrentStateChange,
   GameLocomotion,
   GRPC_CONNECTOR,
+  LiveUpdateInterval,
   PLAYER_STATUS_CAPABILITY,
   STATE_DELIVERY_EVENT_NAME,
   StateReadAccess,
@@ -23,7 +24,6 @@ import {
 import {
   CurrentStatesConsumer,
   type TrpcClient,
-  type WatchCurrentStatesProcedure,
 } from "./CurrentStatesConsumer";
 import type { RealtimeChannelHandlers } from "./realtimeChannel";
 
@@ -84,7 +84,9 @@ const createPlayerStatus = (): CurrentState => ({
   received_at: getServerTime().toISOString(),
 });
 
-type WatchInput = Parameters<WatchCurrentStatesProcedure>[0];
+type WatchInput = Parameters<
+  TrpcClient["remoteControlProgram"]["watchCurrentStates"]["mutate"]
+>[0];
 
 interface RequestOptions {
   readonly signal?: AbortSignal;
@@ -106,11 +108,14 @@ const endWatchLease =
   >();
 
 const client = {
-  remoteControlProgram: { endWatchLease: { mutate: endWatchLease } },
+  remoteControlProgram: {
+    endWatchLease: { mutate: endWatchLease },
+    watchCurrentStates: { mutate: watchCurrentStates },
+  },
 } as unknown as TrpcClient;
 
 const createConsumer = () =>
-  new CurrentStatesConsumer(client, watchCurrentStates, SCOPE);
+  new CurrentStatesConsumer(client, SCOPE, LiveUpdateInterval.Slow);
 
 /** An answer with the access to the owner until `accessEndsAt` (the clock of SAM) */
 const answerWithAccess = (

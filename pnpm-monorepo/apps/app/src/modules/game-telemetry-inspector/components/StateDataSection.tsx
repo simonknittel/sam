@@ -11,13 +11,10 @@ import {
   CurrentStateStatus,
   type CurrentStateView,
 } from "@/modules/remote-control-program/consumer/currentStates";
-import type {
-  TrpcClient,
-  WatchCurrentStatesProcedure,
-} from "@/modules/remote-control-program/consumer/CurrentStatesConsumer";
 import { useCurrentStates } from "@/modules/remote-control-program/consumer/useCurrentStates";
 import {
   DEFAULT_FIELD_HISTORY_RANGE,
+  LiveUpdateInterval,
   STATE_CAPABILITY_IDS,
   type FieldHistoryRange,
   type StateCapabilityId,
@@ -30,11 +27,6 @@ import {
 } from "../utils/inspectorSections";
 import { getValueSeverities } from "../utils/valueSeverities";
 import { StateValueList } from "./StateValueList";
-
-const createInspectorProcedure =
-  (client: TrpcClient): WatchCurrentStatesProcedure =>
-  (input, options) =>
-    client.gameTelemetryInspector.watchCurrentStates.mutate(input, options);
 
 interface Props {
   readonly ownerCitizenId: string;
@@ -51,7 +43,7 @@ export const StateDataSection = ({ ownerCitizenId }: Props) => {
   const { getState, now, problem } = useCurrentStates(
     ownerCitizenIds,
     STATE_CAPABILITY_IDS,
-    createInspectorProcedure,
+    LiveUpdateInterval.Slow,
   );
 
   const views = STATE_CAPABILITY_IDS.map((capabilityId) => ({

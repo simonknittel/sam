@@ -44,7 +44,6 @@ export {
   watchCurrentStates,
   watchCurrentStatesInputSchema,
   type WatchCurrentStatesInput,
-  type WatchCurrentStatesOptions,
   type WatchCurrentStatesOutput,
   type WatchLeaseRenewalResult,
 } from "./watchCurrentStates.js";

@@ -18,8 +18,3 @@ export {
   type GameTelemetryFieldHistoryStep,
   type ReadGameTelemetryFieldHistoryInput,
 } from "./readGameTelemetryFieldHistory.js";
-export {
-  watchGameTelemetryInspectorStates,
-  watchGameTelemetryInspectorStatesInputSchema,
-  type WatchGameTelemetryInspectorStatesInput,
-} from "./watchGameTelemetryInspectorStates.js";

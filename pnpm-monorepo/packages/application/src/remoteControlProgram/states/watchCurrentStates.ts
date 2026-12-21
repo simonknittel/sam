@@ -1,4 +1,6 @@
 import {
+  LIVE_UPDATE_INTERVALS,
+  LiveUpdateInterval,
   runtimeIdSchema,
   WatchLeaseRenewal,
   type CurrentStatesSnapshot,
@@ -28,17 +30,24 @@ export const watchCurrentStatesInputSchema =
      * `WatchLeases.renewalIntervalMilliseconds` after the last renewal
      */
     renew_lease: z.boolean(),
+    /**
+     * The interval of the updates in the live lane. The control UI selects
+     * it. The grants protect the data, thus each interval is open to each
+     * consumer.
+     */
+    update_interval: z.enum(LiveUpdateInterval),
   });
 
 export type WatchCurrentStatesInput = z.output<
   typeof watchCurrentStatesInputSchema
 >;
 
-/** Each control UI has its own interval. It is not an input of the browser. */
-export interface WatchCurrentStatesOptions {
-  /** One of `LIVE_UPDATE_INTERVALS` */
-  readonly updateIntervalMilliseconds: number;
-}
+const UPDATE_INTERVAL_MILLISECONDS: Readonly<
+  Record<LiveUpdateInterval, number>
+> = {
+  [LiveUpdateInterval.Fast]: LIVE_UPDATE_INTERVALS.fastMilliseconds,
+  [LiveUpdateInterval.Slow]: LIVE_UPDATE_INTERVALS.slowMilliseconds,
+};
 
 export type WatchLeaseRenewalResult =
   | { readonly status: WatchLeaseRenewal.Renewed; readonly lease: WatchLeases }
@@ -57,7 +66,6 @@ const renewIfRequested = async (
   context: ApplicationContext,
   actor: Actor,
   input: WatchCurrentStatesInput,
-  { updateIntervalMilliseconds }: WatchCurrentStatesOptions,
 ): Promise<WatchLeaseRenewalResult> => {
   if (!input.renew_lease) return { status: WatchLeaseRenewal.NotRequested };
   // No value arrives through the relay, thus a lease has no effect
@@ -70,7 +78,8 @@ const renewIfRequested = async (
         consumerId: input.consumer_id,
         capabilityIds: input.capability_ids,
         ownerCitizenIds: input.owner_citizen_ids,
-        updateIntervalMilliseconds,
+        updateIntervalMilliseconds:
+          UPDATE_INTERVAL_MILLISECONDS[input.update_interval],
       }),
     };
   } catch (error) {
@@ -83,13 +92,15 @@ const renewIfRequested = async (
 };
 
 /**
- * The one request of a consumer client of the states, for example the
+ * The one request of each consumer client of the states, for example the
  * lineup status (see "Delivery to the consumers" of
  * `docs/architecture/remote-control-program/README.md`): it renews the watch leases of
  * the consumer for all capabilities when the consumer asks for it
  * (`renewWatchLeases()`), and then reads the snapshot
  * (`readCurrentStates()`). The leases come first, thus no value falls
- * between the snapshot and the first delivery.
+ * between the snapshot and the first delivery. The consumers have no
+ * permission of their own, thus they have no use case of their own: the
+ * grants select the data.
  *
  * @throws ForbiddenError for the errors of `renewWatchLeases()` and
  * `readCurrentStates()`
@@ -98,10 +109,9 @@ export const watchCurrentStates = (
   context: ApplicationContext,
   actor: Actor,
   input: WatchCurrentStatesInput,
-  options: WatchCurrentStatesOptions,
 ): Promise<WatchCurrentStatesOutput> =>
   withSpan(context, "watchCurrentStates", async (span) => {
-    const renewal = await renewIfRequested(context, actor, input, options);
+    const renewal = await renewIfRequested(context, actor, input);
     span.setAttribute("remote_control_program.lease_renewal", renewal.status);
 
     return { renewal, ...(await readCurrentStates(context, actor, input)) };
