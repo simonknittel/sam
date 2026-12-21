@@ -125,7 +125,7 @@ test("a citizen creates a dashboard from a template and shares it, and a second 
   ).toBeVisible();
 });
 
-test("the owner adds a widget to a dashboard, changes its place and size, and sees it with live data after the save", async ({
+test("the owner adds a widget to a dashboard, changes its place, size and color, and sees it with live data after the save", async ({
   page,
   prisma,
   signIn,
@@ -152,6 +152,7 @@ test("the owner adds a widget to a dashboard, changes its place and size, and se
   await expect
     .poll(async () => (await widget.boundingBox())?.width)
     .toBeGreaterThan(firstBox!.width);
+  await page.getByRole("radio", { name: "Amber" }).check({ force: true });
   await page.getByRole("button", { name: "Speichern" }).click();
 
   await expect(shipName(page)).toBeVisible();
@@ -160,7 +161,13 @@ test("the owner adds a widget to a dashboard, changes its place and size, and se
   );
   const { document } = await prisma.gameMfdDashboard.findFirstOrThrow();
   expect(document).toMatchObject({
-    pages: [{ widgets: [{ type: "ship_data", x: 1, y: 1, width: 5 }] }],
+    pages: [
+      {
+        widgets: [
+          { type: "ship_data", x: 1, y: 1, width: 5, accent_color: "amber" },
+        ],
+      },
+    ],
   });
 });
 

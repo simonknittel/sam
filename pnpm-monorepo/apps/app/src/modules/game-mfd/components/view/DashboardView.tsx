@@ -144,7 +144,6 @@ export const DashboardView = ({
           >
             <DashboardGrid
               page={page}
-              accentColor={dashboard.accentColor}
               spacing={dashboard.spacing}
               isStale={connection.status === GameConnectionStatus.Stale}
             />

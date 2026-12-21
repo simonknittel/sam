@@ -70,3 +70,18 @@ export const ACCENT_COLORS: Readonly<
     lightness: 0.78,
   },
 };
+
+/** The custom properties from which `hud.module.css` makes all tones */
+export const getAccentColorVariables = (
+  accentColor: DashboardAccentColor,
+): Readonly<Record<`--hud-${string}`, number>> => {
+  const accent = ACCENT_COLORS[accentColor];
+  const valueTone = accent.valueTone ?? accent;
+
+  return {
+    "--hud-hue": accent.hue,
+    "--hud-chroma": accent.chroma,
+    "--hud-value-chroma": valueTone.chroma,
+    "--hud-value-lightness": valueTone.lightness,
+  };
+};

@@ -3,7 +3,7 @@ import type { GameMfdDashboardDetails } from "@sam-monorepo/application";
 /** The configuration with the changes that are not saved */
 export type DashboardDraft = Pick<
   GameMfdDashboardDetails,
-  "name" | "accentColor" | "spacing" | "document"
+  "name" | "spacing" | "document"
 >;
 
 export type ChangeDraft = (

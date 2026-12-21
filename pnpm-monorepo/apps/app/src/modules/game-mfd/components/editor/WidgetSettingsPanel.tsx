@@ -11,6 +11,7 @@ import {
   type StoredDashboardWidget,
 } from "@sam-monorepo/domain";
 import { FaArrowLeft, FaCopy, FaTrash } from "react-icons/fa6";
+import { AccentColorField } from "./AccentColorField";
 import { ActionSettings } from "./ActionSettings";
 import { CheckboxField } from "./CheckboxField";
 import { GaugeSettings } from "./GaugeSettings";
@@ -86,6 +87,13 @@ export const WidgetSettingsPanel = ({
               />
             </div>
           )}
+
+          <AccentColorField
+            value={knownWidget.accent_color}
+            onChange={(accentColor) =>
+              onChange({ ...knownWidget, accent_color: accentColor })
+            }
+          />
         </>
       ) : (
         <p>SAM kennt dieses Widget nicht mehr. Du kannst es entfernen.</p>

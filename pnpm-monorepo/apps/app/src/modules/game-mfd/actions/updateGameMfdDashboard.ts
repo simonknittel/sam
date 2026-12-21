@@ -15,7 +15,6 @@ export const updateGameMfdDashboard = createUseCaseAction({
     dashboard_id: formData.get("dashboardId"),
     expected_updated_at: formData.get("expectedUpdatedAt"),
     name: formData.get("name"),
-    accent_color: formData.get("accentColor"),
     spacing: formData.get("spacing"),
     document: JSON.parse(formData.get("document") as string) as unknown,
   }),

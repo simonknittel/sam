@@ -73,7 +73,6 @@ export const DashboardEditor = ({ dashboard }: DashboardEditorProps) => {
   const [base] = useState(dashboard);
   const [draft, setDraft] = useState<DashboardDraft>({
     name: base.name,
-    accentColor: base.accentColor,
     spacing: base.spacing,
     document: base.document,
   });
@@ -92,7 +91,6 @@ export const DashboardEditor = ({ dashboard }: DashboardEditorProps) => {
   const [leavePath, setLeavePath] = useState<string | null>(null);
   const hasChanges =
     draft.name !== base.name ||
-    draft.accentColor !== base.accentColor ||
     draft.spacing !== base.spacing ||
     JSON.stringify(draft.document) !== JSON.stringify(base.document);
   useUnsavedChangesGuard(hasChanges && !isSaved, setLeavePath);
@@ -213,7 +211,6 @@ export const DashboardEditor = ({ dashboard }: DashboardEditorProps) => {
                 value: base.updatedAt.toISOString(),
               },
               { name: "name", value: draft.name },
-              { name: "accentColor", value: draft.accentColor },
               { name: "spacing", value: draft.spacing },
               { name: "document", value: JSON.stringify(draft.document) },
             ]}
@@ -250,7 +247,6 @@ export const DashboardEditor = ({ dashboard }: DashboardEditorProps) => {
                 // react-grid-layout keeps its own layout for each page
                 key={page.id}
                 page={page}
-                accentColor={draft.accentColor}
                 spacing={draft.spacing}
                 selectedWidgetId={selectedWidgetId}
                 onSelect={setSelectedWidgetId}
@@ -297,7 +293,6 @@ export const DashboardEditor = ({ dashboard }: DashboardEditorProps) => {
               {panel === EditorPanel.Widgets && (
                 <SampleDashboardProvider pages={pages} currentPageId={page.id}>
                   <WidgetCatalogPanel
-                    accentColor={draft.accentColor}
                     pageIds={pages.map(({ id }) => id)}
                     onAdd={handleAddWidget}
                   />

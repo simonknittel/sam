@@ -2,6 +2,7 @@
 
 import {
   isDashboardWidgetAllowed,
+  parseDashboardWidget,
   type DashboardPage,
   type StoredDashboardWidget,
 } from "@sam-monorepo/domain";
@@ -62,7 +63,13 @@ export const EditorWidget = ({
   };
 
   return (
-    <HudTile x={0} y={0} width={1} height={1}>
+    <HudTile
+      x={0}
+      y={0}
+      width={1}
+      height={1}
+      accentColor={parseDashboardWidget(widget)?.accent_color}
+    >
       <div className="flex min-h-0 min-w-0 flex-1" inert>
         <WidgetBody widget={widget} />
       </div>

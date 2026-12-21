@@ -3,7 +3,6 @@
 import {
   DASHBOARD_WIDGETS,
   parseDashboardWidget,
-  type DashboardAccentColor,
   type DashboardPage,
   type DashboardSpacing,
   type StoredDashboardWidget,
@@ -46,7 +45,6 @@ const toLayoutItem = (widget: StoredDashboardWidget): LayoutItem => {
 
 interface Props {
   readonly page: DashboardPage;
-  readonly accentColor: DashboardAccentColor;
   readonly spacing: DashboardSpacing;
   readonly selectedWidgetId: string | null;
   readonly onSelect: (widgetId: string | null) => void;
@@ -57,7 +55,6 @@ interface Props {
 /** The page of a dashboard, with widgets that the user moves and resizes */
 export const EditorGrid = ({
   page,
-  accentColor,
   spacing,
   selectedWidgetId,
   onSelect,
@@ -81,12 +78,7 @@ export const EditorGrid = ({
   };
 
   return (
-    <HudPanel
-      columns={columns}
-      rows={rows}
-      accentColor={accentColor}
-      spacing={spacing}
-    >
+    <HudPanel columns={columns} rows={rows} spacing={spacing}>
       <div
         ref={containerRef}
         className="col-span-full row-span-full outline outline-(--hud-faint)"

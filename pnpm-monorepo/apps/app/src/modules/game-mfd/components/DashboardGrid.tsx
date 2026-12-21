@@ -1,16 +1,11 @@
 "use client";
 
-import type {
-  DashboardAccentColor,
-  DashboardPage,
-  DashboardSpacing,
-} from "@sam-monorepo/domain";
+import type { DashboardPage, DashboardSpacing } from "@sam-monorepo/domain";
 import { WidgetHost } from "../widgets/WidgetHost";
 import { HudPanel } from "./hud/HudPanel";
 
 interface Props {
   readonly page: DashboardPage;
-  readonly accentColor: DashboardAccentColor;
   readonly spacing: DashboardSpacing;
   readonly isStale?: boolean;
 }
@@ -19,16 +14,10 @@ interface Props {
  * One page of a dashboard. It needs a `DashboardRuntimeProvider` and a
  * `DashboardPagesProvider` around it.
  */
-export const DashboardGrid = ({
-  page,
-  accentColor,
-  spacing,
-  isStale,
-}: Props) => (
+export const DashboardGrid = ({ page, spacing, isStale }: Props) => (
   <HudPanel
     columns={page.columns}
     rows={page.rows}
-    accentColor={accentColor}
     spacing={spacing}
     isStale={isStale}
   >

@@ -1,9 +1,9 @@
-import { ACCENT_COLORS } from "@/modules/game-mfd/utils/accentColors";
+import { getAccentColorVariables } from "@/modules/game-mfd/utils/accentColors";
 import { HUD_FONT_CLASS_NAME } from "@/modules/game-mfd/utils/hudFont";
 import { TILE_MARGINS } from "@/modules/game-mfd/utils/tileMargins";
-import type {
-  DashboardAccentColor,
-  DashboardSpacing,
+import {
+  DEFAULT_DASHBOARD_ACCENT_COLOR,
+  type DashboardSpacing,
 } from "@sam-monorepo/domain";
 import clsx from "clsx";
 import type { ReactNode } from "react";
@@ -12,7 +12,6 @@ import styles from "./hud.module.css";
 interface Props {
   readonly columns: number;
   readonly rows: number;
-  readonly accentColor: DashboardAccentColor;
   readonly spacing: DashboardSpacing;
   /** The values are old: the whole panel loses its colors */
   readonly isStale?: boolean;
@@ -24,24 +23,18 @@ interface Props {
  * The grid of the HUD. It fills its parent, which needs a size, and scales
  * its square cells so that all columns and rows are visible. All sizes in it
  * follow the size of a cell, also the Tailwind utilities (see
- * `hud.module.css`).
+ * `hud.module.css`). The panel has the default color, and each tile has the
+ * color of its widget.
  */
 export const HudPanel = ({
   columns,
   rows,
-  accentColor,
   spacing,
   isStale = false,
   children,
 }: Props) => {
-  const accent = ACCENT_COLORS[accentColor];
-  const valueTone = accent.valueTone ?? accent;
-
   const variables: Readonly<Record<`--hud-${string}`, number>> = {
-    "--hud-hue": accent.hue,
-    "--hud-chroma": accent.chroma,
-    "--hud-value-chroma": valueTone.chroma,
-    "--hud-value-lightness": valueTone.lightness,
+    ...getAccentColorVariables(DEFAULT_DASHBOARD_ACCENT_COLOR),
     "--hud-columns": columns,
     "--hud-rows": rows,
     "--hud-margin": TILE_MARGINS[spacing],

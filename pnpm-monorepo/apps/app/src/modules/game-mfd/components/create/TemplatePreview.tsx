@@ -4,7 +4,6 @@ import {
   createDashboardTemplateDocument,
   DashboardSituation,
   DashboardTemplateId,
-  DEFAULT_DASHBOARD_ACCENT_COLOR,
   DEFAULT_DASHBOARD_SPACING,
   type DashboardDocument,
 } from "@sam-monorepo/domain";
@@ -41,11 +40,7 @@ export const TemplatePreview = ({ templateId }: Props) => {
 
   return (
     <SampleDashboardProvider pages={pages} currentPageId={page.id}>
-      <DashboardGrid
-        page={page}
-        accentColor={DEFAULT_DASHBOARD_ACCENT_COLOR}
-        spacing={DEFAULT_DASHBOARD_SPACING}
-      />
+      <DashboardGrid page={page} spacing={DEFAULT_DASHBOARD_SPACING} />
     </SampleDashboardProvider>
   );
 };

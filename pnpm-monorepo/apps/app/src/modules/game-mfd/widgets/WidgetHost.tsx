@@ -19,7 +19,7 @@ interface Props {
 
 /** One widget of the document on its place in the grid */
 export const WidgetHost = ({ widget }: Props) => (
-  <HudTile {...widget}>
+  <HudTile {...widget} accentColor={parseDashboardWidget(widget)?.accent_color}>
     <WidgetBody widget={widget} />
   </HudTile>
 );

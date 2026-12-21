@@ -23,7 +23,7 @@
   initial-value: 0deg;
 }
 
-/* `HudPanel` sets `--hud-hue`, `--hud-chroma`, `--hud-value-chroma`, `--hud-value-lightness`, `--hud-columns`, `--hud-rows` and `--hud-margin` */
+/* `HudPanel` sets `--hud-hue`, `--hud-chroma`, `--hud-value-chroma`, `--hud-value-lightness`, `--hud-columns`, `--hud-rows` and `--hud-margin`. `HudTile` can set the first four again. */
 .stage {
   container-type: size;
   background: radial-gradient(
@@ -41,17 +41,6 @@
   --hud-scale: 1;
   --hud-gap: calc(var(--hud-page-cell) * var(--hud-margin));
 
-  --hud-accent: oklch(
-    var(--hud-value-lightness) var(--hud-value-chroma) var(--hud-hue)
-  );
-  --hud-dim: oklch(0.7 calc(var(--hud-chroma) * 0.55) var(--hud-hue));
-  --hud-line: oklch(0.5 calc(var(--hud-chroma) * 0.6) var(--hud-hue));
-  --hud-faint: oklch(0.36 calc(var(--hud-chroma) * 0.45) var(--hud-hue));
-  --hud-track: oklch(0.29 calc(var(--hud-chroma) * 0.35) var(--hud-hue));
-  --hud-lit: oklch(0.41 calc(var(--hud-chroma) * 0.72) var(--hud-hue));
-  --hud-key: oklch(0.255 calc(var(--hud-chroma) * 0.33) var(--hud-hue));
-  --hud-surface: oklch(0.205 calc(var(--hud-chroma) * 0.22) var(--hud-hue));
-  --hud-ink: oklch(0.965 0.012 var(--hud-hue));
   /* The same for each accent color, so that a warning is always clear */
   --hud-safe: oklch(0.76 0.2 148);
   --hud-caution: oklch(0.86 0.17 92);
@@ -77,6 +66,22 @@
   text-rendering: geometricPrecision;
   user-select: none;
   transition: filter 0.4s;
+}
+
+/* A tile with its own accent color declares the tones again, else it inherits the tones of the panel */
+.panel,
+.tile {
+  --hud-accent: oklch(
+    var(--hud-value-lightness) var(--hud-value-chroma) var(--hud-hue)
+  );
+  --hud-dim: oklch(0.7 calc(var(--hud-chroma) * 0.55) var(--hud-hue));
+  --hud-line: oklch(0.5 calc(var(--hud-chroma) * 0.6) var(--hud-hue));
+  --hud-faint: oklch(0.36 calc(var(--hud-chroma) * 0.45) var(--hud-hue));
+  --hud-track: oklch(0.29 calc(var(--hud-chroma) * 0.35) var(--hud-hue));
+  --hud-lit: oklch(0.41 calc(var(--hud-chroma) * 0.72) var(--hud-hue));
+  --hud-key: oklch(0.255 calc(var(--hud-chroma) * 0.33) var(--hud-hue));
+  --hud-surface: oklch(0.205 calc(var(--hud-chroma) * 0.22) var(--hud-hue));
+  --hud-ink: oklch(0.965 0.012 var(--hud-hue));
 }
 
 /* Each element with its own scale declares the sizes again, else it inherits the sizes of the page */

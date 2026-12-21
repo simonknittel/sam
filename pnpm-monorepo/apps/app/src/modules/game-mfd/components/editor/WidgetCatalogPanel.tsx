@@ -3,7 +3,6 @@ import {
   DashboardWidgetGroup,
   DashboardWidgetType,
   createDefaultWidget,
-  type DashboardAccentColor,
 } from "@sam-monorepo/domain";
 import { useId } from "react";
 import { WIDGET_DESCRIPTIONS, WIDGET_GROUP_LABELS } from "./editorTexts";
@@ -20,12 +19,11 @@ const GROUPS = Object.values(DashboardWidgetGroup).map((group) => ({
 const PREVIEW_WIDGET_ID = "00000000-0000-4000-8000-000000000000";
 
 interface Props {
-  readonly accentColor: DashboardAccentColor;
   readonly pageIds: readonly string[];
   readonly onAdd: (type: DashboardWidgetType) => void;
 }
 
-export const WidgetCatalogPanel = ({ accentColor, pageIds, onAdd }: Props) => (
+export const WidgetCatalogPanel = ({ pageIds, onAdd }: Props) => (
   <div className="flex flex-col gap-6">
     {GROUPS.map(({ group, types }) => (
       <section key={group}>
@@ -36,12 +34,7 @@ export const WidgetCatalogPanel = ({ accentColor, pageIds, onAdd }: Props) => (
         <ul className="grid grid-cols-2 gap-2 lg:grid-cols-1">
           {types.map((type) => (
             <li key={type}>
-              <CatalogEntry
-                type={type}
-                accentColor={accentColor}
-                pageIds={pageIds}
-                onAdd={onAdd}
-              />
+              <CatalogEntry type={type} pageIds={pageIds} onAdd={onAdd} />
             </li>
           ))}
         </ul>
@@ -54,12 +47,7 @@ interface CatalogEntryProps extends Props {
   readonly type: DashboardWidgetType;
 }
 
-const CatalogEntry = ({
-  type,
-  accentColor,
-  pageIds,
-  onAdd,
-}: CatalogEntryProps) => {
+const CatalogEntry = ({ type, pageIds, onAdd }: CatalogEntryProps) => {
   const { name, sizes } = DASHBOARD_WIDGETS[type];
   const descriptionId = useId();
   const previewWidget = createDefaultWidget(
@@ -71,7 +59,7 @@ const CatalogEntry = ({
   return (
     <div className="relative flex size-full flex-col gap-2 rounded-secondary bg-neutral-900 p-2 transition-colors hover:bg-neutral-800 active:bg-neutral-700">
       <div className="h-24 w-full rounded-secondary bg-black p-2">
-        <WidgetPreview widget={previewWidget} accentColor={accentColor} />
+        <WidgetPreview widget={previewWidget} />
       </div>
 
       <p className="font-mono text-sm uppercase">{name}</p>
