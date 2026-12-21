@@ -8,9 +8,9 @@ This document tells how the parts of the system work together, and how to extend
 
 | Term | Meaning |
 | - | - |
-| Dashboard | A name, a look (accent color, spacing) and one or more pages. The unit that a user saves, shares and duplicates. |
+| Dashboard | A name, a spacing between the widgets and one or more pages. The unit that a user saves, shares and duplicates. |
 | Page | A grid of square cells with widgets. The grid scales to the screen, thus a page never scrolls. |
-| Widget | One instrument or key on a page. It covers one or more cells. |
+| Widget | One instrument or key on a page. It covers one or more cells and has its own accent color. |
 | Design size | The size in cells for which a widget arranges its content. |
 | Document | The pages of a dashboard with all their widgets, as one JSON value with a version. |
 | Situation | What the player does, for example the pilot seat or on foot. A page can open automatically for it. |
@@ -67,7 +67,7 @@ flowchart TB
 | Document | The schema and the rules between the elements, for example no overlap. A problem names its position and tells what is allowed, thus an AI agent can correct a document. |
 | Use cases | The access rules, the limits, the conflict check and the system log. The app and the MCP server call the same use cases. |
 | Runtime | The one interface between the widgets and the data: the states, the time and the request of an action. The view gives the live data, the editor and the previews give sample data. |
-| HUD components | The whole look. All sizes follow the size of one cell, which a widget scales, and all tones follow the accent color. |
+| HUD components | The whole look. All sizes follow the size of one cell, which a widget scales. All tones of a tile follow the accent color of its widget, and the page has the default color. |
 | Gauges and controls | A gauge connects a value with its look and its warning color. A control connects a state with the actions that change it, the label and the icon. |
 | Widgets | The arrangement of gauges and controls for one use. A registry connects each type with its component. |
 
