@@ -2,8 +2,6 @@
 
 The export of the shared definitions for the desktop companion (decisions 5 and 32 of the [concept](https://github.com/simonknittel/sam/blob/main/docs/architecture/remote-control-program/README.md#decisions)). The TypeScript code of SAM is the source. Do not change the files of this folder by hand, except this README.
 
-Exception: `game-telemetry-proto/` contains copies of the official `.proto` files of the Game Telemetry with their licence. They are not an export, and their source is the SDK of Cloud Imperium Games (see [its README](game-telemetry-proto/README.md)).
-
 Tests make sure that the files are current: they fail when a file is different from a new export. To write the files, run `pnpm run export:shared-definitions` in `pnpm-monorepo` of SAM.
 
 The repository of the desktop companion copies this folder and the [shared test data](https://github.com/simonknittel/sam/blob/main/remote-control-program-fixtures/README.md) from the latest release tag of SAM.

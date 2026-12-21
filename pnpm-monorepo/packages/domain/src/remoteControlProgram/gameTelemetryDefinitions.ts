@@ -18,7 +18,7 @@ import {
  * The messages of `TelemetryStream` of the Game Telemetry of Star Citizen,
  * package `sc.game.telemetry.v1`, as definitions of the wire format: the
  * keys are the names of the fields in the official `.proto` files
- * (`remote-control-program-definitions/game-telemetry-proto/`). The test
+ * (`pnpm-monorepo/packages/domain/game-telemetry-proto/`). The test
  * `gameTelemetryDefinitions.test.ts` checks each field number, type, label
  * and enum value against these files (decision 68). The comments of the
  * `.proto` files tell the meaning and the units of the fields.

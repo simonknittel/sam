@@ -26,10 +26,6 @@ const PROTO_FOLDER = join(
   import.meta.dirname,
   "..",
   "..",
-  "..",
-  "..",
-  "..",
-  "remote-control-program-definitions",
   "game-telemetry-proto",
   "proto",
   "sc",
@@ -527,7 +523,7 @@ test("the descriptions are the comments of the official schema", async () => {
   await expect(`/*
  * The descriptions of the fields of the Game Telemetry, from the comments of
  * the official \`.proto\` files in
- * \`remote-control-program-definitions/game-telemetry-proto/\`. Generated: the
+ * \`pnpm-monorepo/packages/domain/game-telemetry-proto/\`. Generated: the
  * README of this folder tells how to write this file again.
  *
  * Copyright Cloud Imperium Games
