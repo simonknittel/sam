@@ -166,7 +166,6 @@ test("the candidates are the citizens who share a state of the friend list live,
         isOnSameShard: true,
       },
     ],
-    hasMoreCandidates: false,
     hasViewerShard: true,
   });
   await expect(prisma.remoteControlProgramWatchLease.count()).resolves.toBe(0);

@@ -1,3 +1,8 @@
+import type {
+  CitizenReference,
+  GameMfdGroupCandidate,
+  GameMfdGroupCandidates,
+} from "@sam-monorepo/application";
 import {
   DashboardGroupSource,
   MAXIMUM_DASHBOARD_GROUP_ENTRIES,
@@ -5,26 +10,13 @@ import {
   type GameActionName,
 } from "@sam-monorepo/domain";
 
-export interface GroupCitizen {
-  readonly id: string;
-  /** Null: the citizen has no handle */
-  readonly handle: string | null;
-}
+export type GroupCitizen = CitizenReference;
 
 /** A citizen who shares the live data with the viewer */
-export interface GroupCandidate {
-  readonly citizen: GroupCitizen;
-  /** The actions that the grants for actions of the citizen name */
-  readonly actionNames: readonly GameActionName[];
-  readonly isOnline: boolean;
-  readonly isOnSameShard: boolean;
-}
+export type GroupCandidate = GameMfdGroupCandidate;
 
 /** The answer of `gameMfd.listGroupCandidates` */
-export interface GroupCandidates {
-  readonly candidates: readonly GroupCandidate[];
-  readonly hasViewerShard: boolean;
-}
+export type GroupCandidates = GameMfdGroupCandidates;
 
 export enum GroupListStatus {
   Loading = "loading",

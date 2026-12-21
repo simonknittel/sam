@@ -25,7 +25,7 @@ export interface GameMfdGroupCandidate {
    * The actions of the valid grants for actions of the citizen to the
    * viewer, in the order of `GAME_ACTIONS`. Empty without such a grant.
    */
-  readonly actionNames: GameActionName[];
+  readonly actionNames: readonly GameActionName[];
   /**
    * A stored state of the friend list that is not stale (the rule of
    * `listFriends()`)
@@ -40,9 +40,7 @@ export interface GameMfdGroupCandidate {
 
 export interface GameMfdGroupCandidates {
   /** Without the viewer, sorted by the handle */
-  readonly candidates: GameMfdGroupCandidate[];
-  /** True when more citizens share than the list contains */
-  readonly hasMoreCandidates: boolean;
+  readonly candidates: readonly GameMfdGroupCandidate[];
   /**
    * The game of the viewer sends data now and is in the universe, and the
    * stored shard of the viewer is known
@@ -82,15 +80,13 @@ export const listGameMfdGroupCandidates = (
   withSpan(context, "listGameMfdGroupCandidates", async () => {
     requireRemoteControlProgramUse(actor);
 
-    const [
-      { viewer, friends, hasMoreFriends, currentStates },
-      requestableOwners,
-    ] = await Promise.all([
-      readCurrentFriendStates(context, actor),
-      listRequestableOwners(context, actor, {
-        capability_id: CapabilityId.GameActions,
-      }),
-    ]);
+    const [{ viewer, friends, currentStates }, requestableOwners] =
+      await Promise.all([
+        readCurrentFriendStates(context, actor),
+        listRequestableOwners(context, actor, {
+          capability_id: CapabilityId.GameActions,
+        }),
+      ]);
 
     const onlineCitizenIds = new Set(
       currentStates.map(({ owner_id }) => owner_id),
@@ -112,13 +108,12 @@ export const listGameMfdGroupCandidates = (
     return {
       candidates: friends.map((citizen) => ({
         citizen,
-        actionNames: [...(actionNamesByCitizenId.get(citizen.id) ?? [])],
+        actionNames: actionNamesByCitizenId.get(citizen.id) ?? [],
         isOnline: onlineCitizenIds.has(citizen.id),
         isOnSameShard:
           viewerShard !== null &&
           shardsByCitizenId.get(citizen.id) === viewerShard,
       })),
-      hasMoreCandidates: hasMoreFriends,
       hasViewerShard: viewerShard !== null,
     };
   });
