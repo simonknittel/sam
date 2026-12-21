@@ -8,7 +8,7 @@ import type { Actor } from "../actor.js";
 import {
   countNewChangelogEntries,
   findNewChangelogEntryKeys,
-  findTrackedChangelogEntryKeys,
+  findReadableChangelogEntryKeys,
 } from "../changelog/changelogReadMarkers.js";
 import type { ApplicationContext } from "../context.js";
 import { buildVisibleEventsWhere } from "../events/eventMembership.js";
@@ -71,7 +71,8 @@ interface ReadMarkerSubjectRule {
  * Everything the generic read markers need to know about a subject type.
  * Tasks and events are new when they are "open" in the sense of their subject
  * and match `UnreadWhere`. Changelog entries are new when they are tracked,
- * from the confirmation day of the actor on, and without a marker.
+ * readable for the actor, from the confirmation day of the actor on, and
+ * without a marker.
  *
  * To add a subject type:
  * 1. In the database: see the comment of the `ReadMarker` model.
@@ -183,8 +184,8 @@ export const READ_MARKER_SUBJECT_RULES: Record<
     // Each citizen can read the changelog; the app redacts restricted entries
     canReadSubject: () => true,
     markerColumn: "changelogEntryKey",
-    findReadableIds: async (context, _actor, subjectIds) =>
-      findTrackedChangelogEntryKeys(context, subjectIds),
+    findReadableIds: async (context, actor, subjectIds) =>
+      findReadableChangelogEntryKeys(context, actor, subjectIds),
     findNewIds: findNewChangelogEntryKeys,
     countNew: countNewChangelogEntries,
     announcement: null,

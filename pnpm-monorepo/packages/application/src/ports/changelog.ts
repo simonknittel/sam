@@ -22,12 +22,14 @@ export interface ChangelogEntrySource {
   readonly markdown: string;
 }
 
-/** A changelog entry that the app shows as new until the citizen saw it */
-export interface TrackedChangelogEntry {
-  readonly key: string;
-  /** ISO date (`YYYY-MM-DD`) */
-  readonly date: string;
-}
+/**
+ * A changelog entry that the app shows as new until the citizen marks it as
+ * read. It is never new for a citizen who cannot read it.
+ */
+export type TrackedChangelogEntry = Pick<
+  ChangelogEntrySource,
+  "key" | "date" | "requiresAuth"
+>;
 
 /**
  * The changelog entries of the host. The entries are Markdown files that the

@@ -13,12 +13,13 @@ import {
   TEST_NOW,
 } from "../../test/applicationContext.js";
 import { truncateAllTables } from "../../test/database.js";
+import { markAllChangelogEntriesAsRead } from "../changelog/markAllChangelogEntriesAsRead.js";
 import type { ChangelogSource } from "../context.js";
+import { NotFoundError } from "../errors.js";
 import { markAllOnSiteNotificationsRead } from "../notifications/markAllOnSiteNotificationsRead.js";
 import { markOnSiteNotificationRead } from "../notifications/markOnSiteNotificationRead.js";
 import { countNewItemsBySubject } from "./countNewItemsBySubject.js";
 import { markItemAsRead } from "./markItemAsRead.js";
-import { markItemsAsRead } from "./markItemsAsRead.js";
 
 const READER_PERMISSION_STRINGS = ["task;read", "event;read"];
 
@@ -275,13 +276,23 @@ describe("changelog entries", () => {
     list: () => [],
     listTrackedEntries: () => [
       // Before the confirmation day of the test actor (`TEST_NOW`)
-      { key: "2026-06-14-alt", date: "2026-06-14" },
-      { key: "2026-06-15-schiffe-löschen", date: "2026-06-15" },
-      { key: "2026-07-01-flotte", date: "2026-07-01" },
+      { key: "2026-06-14-alt", date: "2026-06-14", requiresAuth: null },
+      {
+        key: "2026-06-15-schiffe-löschen",
+        date: "2026-06-15",
+        requiresAuth: null,
+      },
+      { key: "2026-07-01-flotte", date: "2026-07-01", requiresAuth: null },
+      // The reader does not have the permission
+      {
+        key: "2026-07-02-berechtigungsmatrix",
+        date: "2026-07-02",
+        requiresAuth: { resource: "role", operation: "manage" },
+      },
     ],
   };
 
-  test("only tracked entries from the confirmation day on are new, and a batch read marks only tracked entries", async () => {
+  test("only readable tracked entries from the confirmation day on are new, and mark all marks only them", async () => {
     const { citizen, actor } = await createReader();
     const { context, auditEvents } = createTestApplicationContext({
       changelog,
@@ -292,25 +303,24 @@ describe("changelog entries", () => {
       [ReadMarkerSubject.Event]: 0,
       [ReadMarkerSubject.ChangelogEntry]: 2,
     });
+    await expect(
+      markItemAsRead(context, actor, {
+        subject: ReadMarkerSubject.ChangelogEntry,
+        subject_id: "2026-07-02-berechtigungsmatrix",
+      }),
+    ).rejects.toBeInstanceOf(NotFoundError);
 
     await expect(
-      markItemsAsRead(context, actor, {
-        subject: ReadMarkerSubject.ChangelogEntry,
-        subject_ids: [
-          "2026-06-14-alt",
-          "2026-06-15-schiffe-löschen",
-          "not-tracked",
-        ],
-      }),
-    ).resolves.toEqual({ new_count: 1, notifications_read: 0 });
+      markAllChangelogEntriesAsRead(context, actor),
+    ).resolves.toEqual({ new_count: 2 });
 
     expect(await findMarkerSubjectIds(citizen.id)).toEqual(
-      ["2026-06-14-alt", "2026-06-15-schiffe-löschen"].toSorted(),
+      ["2026-06-15-schiffe-löschen", "2026-07-01-flotte"].toSorted(),
     );
     await expect(countNewItemsBySubject(context, actor)).resolves.toEqual({
       [ReadMarkerSubject.Task]: 0,
       [ReadMarkerSubject.Event]: 0,
-      [ReadMarkerSubject.ChangelogEntry]: 1,
+      [ReadMarkerSubject.ChangelogEntry]: 0,
     });
     expect(auditEvents).toEqual([
       {
@@ -320,11 +330,11 @@ describe("changelog entries", () => {
           markers: [
             {
               subject: ReadMarkerSubject.ChangelogEntry,
-              subjectId: "2026-06-14-alt",
+              subjectId: "2026-06-15-schiffe-löschen",
             },
             {
               subject: ReadMarkerSubject.ChangelogEntry,
-              subjectId: "2026-06-15-schiffe-löschen",
+              subjectId: "2026-07-01-flotte",
             },
           ],
         },

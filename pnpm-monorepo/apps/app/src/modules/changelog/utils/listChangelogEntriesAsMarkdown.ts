@@ -4,6 +4,7 @@ import { env } from "@/env";
 import type { ChangelogEntrySource } from "@sam-monorepo/application";
 import { CHANGELOG_ENTRIES } from "../changelogEntries";
 import { resolveChangelogMarkdown } from "./resolveChangelogMarkdown";
+import { toChangelogRequiresAuth } from "./toChangelogRequiresAuth";
 
 const resolveEntries = () => {
   const baseUrl = new URL(env.NEXT_PUBLIC_BASE_URL);
@@ -15,12 +16,7 @@ const resolveEntries = () => {
     kind: entry.kind,
     apps: entry.apps,
     isTracked: entry.isTracked,
-    requiresAuth: entry.requiresPermission
-      ? {
-          resource: entry.requiresPermission.resource,
-          operation: entry.requiresPermission.action,
-        }
-      : null,
+    requiresAuth: toChangelogRequiresAuth(entry),
     markdown: resolveChangelogMarkdown(entry, baseUrl),
   }));
 };

@@ -1,24 +1,31 @@
 import { getLocalDateKey, ORGANIZATION_TIMEZONE } from "@sam-monorepo/domain";
 import type { Actor } from "../actor.js";
-import type { ApplicationContext, TrackedChangelogEntry } from "../context.js";
+import type { ApplicationContext } from "../context.js";
+import { isChangelogEntryReadable } from "./isChangelogEntryReadable.js";
 
-const listTrackedEntries = (context: ApplicationContext) =>
-  context.changelog?.listTrackedEntries() ?? [];
+const listReadableTrackedEntries = (
+  context: ApplicationContext,
+  actor: Actor,
+) =>
+  (context.changelog?.listTrackedEntries() ?? []).filter((entry) =>
+    isChangelogEntryReadable(actor, entry),
+  );
 
 /**
  * Checks against all tracked entries, without the cutoff of the actor: the
- * changelog page observes fewer entries, thus do not replace the list with the
+ * changelog page shows fewer entries, thus do not replace the list with the
  * list of the page
  */
-export const findTrackedChangelogEntryKeys = (
+export const findReadableChangelogEntryKeys = (
   context: ApplicationContext,
+  actor: Actor,
   keys: readonly string[],
 ): string[] => {
-  const trackedKeys = new Set(
-    listTrackedEntries(context).map((entry) => entry.key),
+  const readableKeys = new Set(
+    listReadableTrackedEntries(context, actor).map((entry) => entry.key),
   );
 
-  return keys.filter((key) => trackedKeys.has(key));
+  return keys.filter((key) => readableKeys.has(key));
 };
 
 /**
@@ -28,14 +35,14 @@ export const findTrackedChangelogEntryKeys = (
  * cutoff and see every tracked entry as new.
  */
 const findTrackedKeysSince = (
-  trackedEntries: readonly TrackedChangelogEntry[],
-  emailConfirmedAt: Date | null,
+  context: ApplicationContext,
+  actor: Actor,
 ): string[] => {
-  const cutoffDate = emailConfirmedAt
-    ? getLocalDateKey(emailConfirmedAt, ORGANIZATION_TIMEZONE)
+  const cutoffDate = actor.emailConfirmedAt
+    ? getLocalDateKey(actor.emailConfirmedAt, ORGANIZATION_TIMEZONE)
     : null;
 
-  return trackedEntries
+  return listReadableTrackedEntries(context, actor)
     .filter((entry) => !cutoffDate || entry.date >= cutoffDate)
     .map((entry) => entry.key);
 };
@@ -49,10 +56,9 @@ const findNewKeys = async (
   if (!citizenId) return [];
 
   const candidateKeys = keys ? new Set(keys) : null;
-  const trackedKeys = findTrackedKeysSince(
-    listTrackedEntries(context),
-    actor.emailConfirmedAt,
-  ).filter((key) => !candidateKeys || candidateKeys.has(key));
+  const trackedKeys = findTrackedKeysSince(context, actor).filter(
+    (key) => !candidateKeys || candidateKeys.has(key),
+  );
   if (trackedKeys.length === 0) return [];
 
   const markers = await context.prisma.readMarker.findMany({
@@ -70,7 +76,12 @@ export const findNewChangelogEntryKeys = (
   keys: readonly string[],
 ) => findNewKeys(context, actor, keys);
 
+export const findAllNewChangelogEntryKeys = (
+  context: ApplicationContext,
+  actor: Actor,
+) => findNewKeys(context, actor, null);
+
 export const countNewChangelogEntries = async (
   context: ApplicationContext,
   actor: Actor,
-) => (await findNewKeys(context, actor, null)).length;
+) => (await findAllNewChangelogEntryKeys(context, actor)).length;
