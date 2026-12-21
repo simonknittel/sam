@@ -838,6 +838,185 @@
         "protocol_version": 8,
         "content": {}
       }
+    },
+    {
+      "description": "action_request of an action without a hold time",
+      "direction": "down",
+      "valid": true,
+      "message": {
+        "type": "action_request",
+        "id": "5a7c3e1f-2b4d-4c6e-8f0a-1b3c5d7e9f20",
+        "protocol_version": 8,
+        "content": {
+          "request_id": "0f1e2d3c-4b5a-4968-8776-a5b4c3d2e1f0",
+          "capability_id": "game_actions",
+          "capability_version": 1,
+          "action_name": "v_lights_on",
+          "hold_milliseconds": null,
+          "time_to_live_milliseconds": 10000
+        }
+      }
+    },
+    {
+      "description": "action_request of a holdable action with the longest hold time",
+      "direction": "down",
+      "valid": true,
+      "message": {
+        "type": "action_request",
+        "id": "5a7c3e1f-2b4d-4c6e-8f0a-1b3c5d7e9f20",
+        "protocol_version": 8,
+        "content": {
+          "request_id": "0f1e2d3c-4b5a-4968-8776-a5b4c3d2e1f0",
+          "capability_id": "game_actions",
+          "capability_version": 1,
+          "action_name": "v_invoke_ping",
+          "hold_milliseconds": 10000,
+          "time_to_live_milliseconds": 5000
+        }
+      }
+    },
+    {
+      "description": "action_request with a hold time above the limit of the catalog",
+      "direction": "down",
+      "valid": false,
+      "message": {
+        "type": "action_request",
+        "id": "5a7c3e1f-2b4d-4c6e-8f0a-1b3c5d7e9f20",
+        "protocol_version": 8,
+        "content": {
+          "request_id": "0f1e2d3c-4b5a-4968-8776-a5b4c3d2e1f0",
+          "capability_id": "game_actions",
+          "capability_version": 1,
+          "action_name": "v_invoke_ping",
+          "hold_milliseconds": 10001,
+          "time_to_live_milliseconds": 10000
+        }
+      }
+    },
+    {
+      "description": "action_request with a time to live of 0",
+      "direction": "down",
+      "valid": false,
+      "message": {
+        "type": "action_request",
+        "id": "5a7c3e1f-2b4d-4c6e-8f0a-1b3c5d7e9f20",
+        "protocol_version": 8,
+        "content": {
+          "request_id": "0f1e2d3c-4b5a-4968-8776-a5b4c3d2e1f0",
+          "capability_id": "game_actions",
+          "capability_version": 1,
+          "action_name": "v_lights_on",
+          "hold_milliseconds": null,
+          "time_to_live_milliseconds": 0
+        }
+      }
+    },
+    {
+      "description": "action_request of a capability that is not an action",
+      "direction": "down",
+      "valid": false,
+      "message": {
+        "type": "action_request",
+        "id": "5a7c3e1f-2b4d-4c6e-8f0a-1b3c5d7e9f20",
+        "protocol_version": 8,
+        "content": {
+          "request_id": "0f1e2d3c-4b5a-4968-8776-a5b4c3d2e1f0",
+          "capability_id": "player_status",
+          "capability_version": 1,
+          "action_name": "v_lights_on",
+          "hold_milliseconds": null,
+          "time_to_live_milliseconds": 10000
+        }
+      }
+    },
+    {
+      "description": "action_result of an applied action",
+      "direction": "up",
+      "valid": true,
+      "message": {
+        "type": "action_result",
+        "id": "9e8d7c6b-5a4f-4e3d-a2c1-b0a9f8e7d6c5",
+        "protocol_version": 8,
+        "content": {
+          "request_id": "0f1e2d3c-4b5a-4968-8776-a5b4c3d2e1f0",
+          "result": "applied",
+          "reason": null
+        }
+      }
+    },
+    {
+      "description": "action_result of a request that the local access layer refused",
+      "direction": "up",
+      "valid": true,
+      "message": {
+        "type": "action_result",
+        "id": "9e8d7c6b-5a4f-4e3d-a2c1-b0a9f8e7d6c5",
+        "protocol_version": 8,
+        "content": {
+          "request_id": "0f1e2d3c-4b5a-4968-8776-a5b4c3d2e1f0",
+          "result": "refused",
+          "reason": "actions_off"
+        }
+      }
+    },
+    {
+      "description": "action_result with a status of the game that has no name",
+      "direction": "up",
+      "valid": true,
+      "message": {
+        "type": "action_result",
+        "id": "9e8d7c6b-5a4f-4e3d-a2c1-b0a9f8e7d6c5",
+        "protocol_version": 8,
+        "content": {
+          "request_id": "0f1e2d3c-4b5a-4968-8776-a5b4c3d2e1f0",
+          "result": "failed",
+          "reason": "status_9"
+        }
+      }
+    },
+    {
+      "description": "action_result with the result unavailable: only the relay service gives it",
+      "direction": "up",
+      "valid": false,
+      "message": {
+        "type": "action_result",
+        "id": "9e8d7c6b-5a4f-4e3d-a2c1-b0a9f8e7d6c5",
+        "protocol_version": 8,
+        "content": {
+          "request_id": "0f1e2d3c-4b5a-4968-8776-a5b4c3d2e1f0",
+          "result": "unavailable",
+          "reason": "no_runtime"
+        }
+      }
+    },
+    {
+      "description": "action_result with a reason in uppercase letters",
+      "direction": "up",
+      "valid": false,
+      "message": {
+        "type": "action_result",
+        "id": "9e8d7c6b-5a4f-4e3d-a2c1-b0a9f8e7d6c5",
+        "protocol_version": 8,
+        "content": {
+          "request_id": "0f1e2d3c-4b5a-4968-8776-a5b4c3d2e1f0",
+          "result": "refused",
+          "reason": "Actions_Off"
+        }
+      }
+    },
+    {
+      "description": "action_result without the reason: the field is necessary, also when its value is null",
+      "direction": "up",
+      "valid": false,
+      "message": {
+        "type": "action_result",
+        "id": "9e8d7c6b-5a4f-4e3d-a2c1-b0a9f8e7d6c5",
+        "protocol_version": 8,
+        "content": {
+          "request_id": "0f1e2d3c-4b5a-4968-8776-a5b4c3d2e1f0",
+          "result": "applied"
+        }
+      }
     }
   ]
 }
