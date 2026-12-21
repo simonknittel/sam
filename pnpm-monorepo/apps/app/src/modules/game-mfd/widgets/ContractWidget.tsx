@@ -31,9 +31,11 @@ export const ContractWidget = ({
   return (
     <div className="flex min-h-0 flex-1 flex-col justify-between gap-2">
       <div className="flex min-h-0 flex-col gap-2">
-        <span className="line-clamp-2 text-2xl font-medium" title={title}>
-          {title}
-        </span>
+        {title && (
+          <span className="line-clamp-2 text-2xl font-medium" title={title}>
+            {title}
+          </span>
+        )}
         {objective && (
           <p
             className="line-clamp-3 text-base leading-snug text-(--hud-dim)"

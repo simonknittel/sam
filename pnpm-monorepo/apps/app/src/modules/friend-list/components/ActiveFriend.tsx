@@ -133,7 +133,7 @@ const getActivityRows = ({
     rows.push({
       icon: FaFileSignature,
       label: "Contract",
-      value: contract.title,
+      value: contract.title ?? "Ohne Titel",
     });
 
   if (serverFramesPerSecond !== null)

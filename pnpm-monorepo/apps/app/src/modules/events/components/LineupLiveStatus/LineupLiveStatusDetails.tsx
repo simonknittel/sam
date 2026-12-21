@@ -333,7 +333,7 @@ const MissionGroup = ({
         )}
         {contract && (
           <ValueRow field={LiveStatusField.Contract}>
-            <GameName name={contract.title} />
+            {contract.title ? <GameName name={contract.title} /> : "Ohne Titel"}
           </ValueRow>
         )}
         {contract?.objective && (
