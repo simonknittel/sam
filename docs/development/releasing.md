@@ -67,7 +67,8 @@ Database migrations are not part of the Release workflow. Apply them with the [P
 By default, the Prisma client names all columns of a model in its queries. Thus a release that knows a column that the database does not have fails on the reads and the writes of that model. Example: with a missing column of `User`, the session callback fails on each request. A missing column of `AuditEvent` gives no error to the user: the audit writer only logs a failed write, thus the audit events are lost.
 
 - **A migration that adds a column or a table:** apply it before the release that deploys the change. The release that is in production continues to operate if the new column is nullable or has a default value.
-- **A migration that removes or renames a column or a table:** the release that is in production fails on that model from the moment of the migration. Start the Release workflow immediately after the migration.
+- **A migration that removes a column that is nullable or has a default value:** first release the app and, if it uses the model, the relay service without the field. Then apply the migration. The releases without the field operate while the column still exists, because their writes do not name it.
+- **Any other migration that removes or renames a column or a table:** the release that is in production fails on that model from the moment of the migration. Start the Release workflow immediately after the migration.
 
 ## Node.js major update
 
