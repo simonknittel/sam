@@ -1,7 +1,7 @@
 import {
+  CapabilityId,
   GameEventType,
   isOutsideOfUniverse,
-  type CapabilityId,
   type GameDebugInfo,
   type LifeEvent,
   type LocationValue,
@@ -12,7 +12,10 @@ import {
 } from "@sam-monorepo/domain";
 import {
   CurrentStateStatus,
+  getCurrentSessionState,
+  hideOutsideOfUniverse,
   type CurrentStateView,
+  type PresenceStateViews,
 } from "../consumer/currentStates";
 
 /**
@@ -429,13 +432,6 @@ export type LineupStatusPartView<Part> =
       readonly value: Part;
     };
 
-/** The states of one citizen, as the consumer client gives them */
-export interface LineupStateViews {
-  readonly playerStatus: CurrentStateView<CapabilityId.PlayerStatus>;
-  readonly location: CurrentStateView<CapabilityId.Location>;
-  readonly gameSession: CurrentStateView<CapabilityId.GameSession>;
-}
-
 export interface LineupStatus {
   readonly vitals: LineupStatusPartView<PlayerVitals>;
   readonly vehicle: LineupStatusPartView<VehicleStatus>;
@@ -454,13 +450,13 @@ export interface LineupStatus {
   readonly sessionStateOutsideOfUniverse: number | null;
 }
 
-const NO_VALUE = { status: CurrentStateStatus.NoValue, value: null } as const;
-
 const getPartView = <Part>(
   status: CurrentStateStatus.Stale | CurrentStateStatus.Current,
   value: Part | null,
 ): LineupStatusPartView<Part> =>
-  value === null ? NO_VALUE : { status, value };
+  value === null
+    ? { status: CurrentStateStatus.NoValue, value: null }
+    : { status, value };
 
 const getPlayerParts = (
   view: CurrentStateView<CapabilityId.PlayerStatus>,
@@ -488,61 +484,37 @@ const getPlayerParts = (
 /**
  * The parts of the lineup status of one citizen. An empty part shows like a
  * state without a value: the game gives no vitals, or the player sits in no
- * powered vehicle. In the main menu and in a loading screen, the last values
- * of the universe are not stale yet, but no longer correct: the parts have no
- * value then.
+ * powered vehicle. Outside of the universe, the parts and the server have
+ * no value (see `hideOutsideOfUniverse()`).
  */
 export const getLineupStatus = ({
   playerStatus,
   location,
   gameSession,
-}: LineupStateViews): LineupStatus => {
-  const sessionState =
-    gameSession.status === CurrentStateStatus.Current
-      ? gameSession.state.value.state
-      : null;
-
-  if (isOutsideOfUniverse(sessionState))
-    return {
-      vitals: NO_VALUE,
-      vehicle: NO_VALUE,
-      location: NO_VALUE,
-      lifeState: null,
-      contract: null,
-      ...getServerActivity(null),
-      sessionStateOutsideOfUniverse: sessionState,
-    };
+}: PresenceStateViews): LineupStatus => {
+  const sessionState = getCurrentSessionState(gameSession);
+  const isInUniverse = !isOutsideOfUniverse(sessionState);
+  const shownLocation = hideOutsideOfUniverse(
+    CapabilityId.Location,
+    location,
+    sessionState,
+  );
 
   return {
-    ...getPlayerParts(playerStatus),
+    ...getPlayerParts(
+      hideOutsideOfUniverse(
+        CapabilityId.PlayerStatus,
+        playerStatus,
+        sessionState,
+      ),
+    ),
     location:
-      location.state === null
-        ? { status: location.status, value: null }
-        : { status: location.status, value: location.state.value },
-    ...getServerActivity(gameSession.state?.value.debug ?? null),
-    sessionStateOutsideOfUniverse: null,
+      shownLocation.state === null
+        ? { status: shownLocation.status, value: null }
+        : { status: shownLocation.status, value: shownLocation.state.value },
+    ...getServerActivity(
+      isInUniverse ? (gameSession.state?.value.debug ?? null) : null,
+    ),
+    sessionStateOutsideOfUniverse: isInUniverse ? null : sessionState,
   };
 };
-
-type LineupStateView = LineupStateViews[keyof LineupStateViews];
-
-/** A view with a value */
-export type LineupStateViewWithValue = Extract<
-  LineupStateView,
-  { readonly receivedAt: Date }
->;
-
-/** For the age of the lineup status. Null when no state has a value. */
-export const getNewestStateView = ({
-  playerStatus,
-  location,
-  gameSession,
-}: LineupStateViews) =>
-  [playerStatus, location, gameSession].reduce<LineupStateViewWithValue | null>(
-    (newest, view) =>
-      view.state !== null &&
-      (newest === null || view.receivedAt > newest.receivedAt)
-        ? view
-        : newest,
-    null,
-  );

@@ -1,4 +1,8 @@
-import { CurrentStateStatus } from "@/modules/remote-control-program/consumer/currentStates";
+import {
+  CurrentStateStatus,
+  getNewestView,
+  type PresenceStateViews,
+} from "@/modules/remote-control-program/consumer/currentStates";
 import {
   CapabilityId,
   ConnectorId,
@@ -23,14 +27,12 @@ import {
   getCountermeasureSeverities,
   getLifeState,
   getLineupStatus,
-  getNewestStateView,
   getPersonSeverity,
   getShipSeverity,
   getShipValueSeverities,
   getVitalSeverities,
   LifeState,
   LiveStatusSeverity,
-  type LineupStateViews,
   type VitalSeverities,
 } from "./liveStatus";
 
@@ -665,7 +667,7 @@ describe("the parts of the lineup status", () => {
     status: StatusWithValue,
     playerStatus: PlayerStatusValue,
     sessionState = GameSessionState.InGame,
-  ): LineupStateViews => ({
+  ): PresenceStateViews => ({
     playerStatus: {
       status,
       receivedAt: RECEIVED_AT,
@@ -770,7 +772,7 @@ describe("the parts of the lineup status", () => {
 
   // Each state has its own grant
   test("a location without a shared player status shows alone", () => {
-    const views: LineupStateViews = {
+    const views: PresenceStateViews = {
       ...createViews(CurrentStateStatus.Current, PLAYER_STATUS),
       playerStatus: NOT_SHARED,
       gameSession: NOT_SHARED,
@@ -787,6 +789,8 @@ describe("the parts of the lineup status", () => {
       serverFramesPerSecond: null,
       sessionStateOutsideOfUniverse: null,
     });
-    expect(getNewestStateView(views)).toBe(views.location);
+    expect(
+      getNewestView([views.playerStatus, views.location, views.gameSession]),
+    ).toBe(views.location);
   });
 });

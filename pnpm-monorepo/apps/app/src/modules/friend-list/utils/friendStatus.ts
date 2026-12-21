@@ -1,23 +1,19 @@
 import {
   CurrentStateStatus,
+  getCurrentSessionState,
+  getNewestView,
   type CurrentStateView,
+  type PresenceStateViews,
 } from "@/modules/remote-control-program/consumer/currentStates";
 import { getServerActivity } from "@/modules/remote-control-program/utils/liveStatus";
 import {
   isOutsideOfUniverse,
-  type CapabilityId,
   type LocationValue,
   type PlayerStatusValue,
+  type StateCapabilityId,
   type TrackedContract,
   type VehicleStatus,
 } from "@sam-monorepo/domain";
-
-/** The states of one citizen, as the consumer client gives them */
-export interface FriendStateViews {
-  readonly playerStatus: CurrentStateView<CapabilityId.PlayerStatus>;
-  readonly location: CurrentStateView<CapabilityId.Location>;
-  readonly gameSession: CurrentStateView<CapabilityId.GameSession>;
-}
 
 /**
  * What an active citizen does now. A value is null when the citizen does not
@@ -56,23 +52,9 @@ export interface FriendStatus {
   readonly lastSeenAt: Date | null;
 }
 
-const getCurrentValue = <Id extends FriendCapabilityId>(
+const getCurrentValue = <Id extends StateCapabilityId>(
   view: CurrentStateView<Id>,
 ) => (view.status === CurrentStateStatus.Current ? view.state : null);
-
-type FriendCapabilityId =
-  CapabilityId.PlayerStatus | CapabilityId.Location | CapabilityId.GameSession;
-
-const getLastSeenAt = (
-  views: readonly CurrentStateView<FriendCapabilityId>[],
-) =>
-  views.reduce<Date | null>(
-    (latest, view) =>
-      view.state !== null && (latest === null || view.receivedAt > latest)
-        ? view.receivedAt
-        : latest,
-    null,
-  );
 
 const getUniverseActivity = (
   playerStatus: PlayerStatusValue | null,
@@ -91,7 +73,7 @@ export const getFriendStatus = ({
   playerStatus,
   location,
   gameSession,
-}: FriendStateViews): FriendStatus => {
+}: PresenceStateViews): FriendStatus => {
   const currentPlayerStatus = getCurrentValue(playerStatus);
   const currentLocation = getCurrentValue(location);
   const currentGameSession = getCurrentValue(gameSession);
@@ -101,10 +83,12 @@ export const getFriendStatus = ({
   if (newestState === null)
     return {
       activity: null,
-      lastSeenAt: getLastSeenAt([playerStatus, location, gameSession]),
+      lastSeenAt:
+        getNewestView([playerStatus, location, gameSession])?.receivedAt ??
+        null,
     };
 
-  const sessionState = currentGameSession?.value.state ?? null;
+  const sessionState = getCurrentSessionState(gameSession);
   const isInUniverse = !isOutsideOfUniverse(sessionState);
 
   return {
@@ -128,7 +112,7 @@ export const isFriendStatusLoading = ({
   playerStatus,
   location,
   gameSession,
-}: FriendStateViews) =>
+}: PresenceStateViews) =>
   [playerStatus, location, gameSession].every(
     ({ status }) => status === CurrentStateStatus.Loading,
   );

@@ -6,9 +6,15 @@ import {
 } from "@/modules/common/components/RelativeDate";
 import { formatClock } from "@/modules/game-mfd/gauges/formatGaugeNumber";
 import { formatShard } from "@/modules/log-analyzer/utils/formatShard";
-import { CurrentStateStatus } from "@/modules/remote-control-program/consumer/currentStates";
+import {
+  CurrentStateStatus,
+  getNewestView,
+  type CurrentStateViewWithValue,
+  type PresenceStateViews,
+} from "@/modules/remote-control-program/consumer/currentStates";
 import type {
   PlayerVitals,
+  StateCapabilityId,
   StatValue,
   VehicleStatus,
 } from "@sam-monorepo/domain";
@@ -18,7 +24,6 @@ import type { ReactNode } from "react";
 import {
   getCountermeasureSeverities,
   getLineupStatus,
-  getNewestStateView,
   getShipValueSeverities,
   getVitalSeverities,
   LifeState,
@@ -26,8 +31,6 @@ import {
   RADIATION_DECIMALS,
   STAT_DECIMALS,
   TEMPERATURE_DECIMALS,
-  type LineupStateViews,
-  type LineupStateViewWithValue,
   type LineupStatus,
   type StatusWithoutValue,
 } from "../../utils/liveStatus";
@@ -67,7 +70,7 @@ const formatStatRatio = (format: Formatter, { current, maximum }: StatValue) =>
   maximum > 0 ? formatRatio(format, current / maximum) : NO_VALUE_TEXT;
 
 interface Props {
-  readonly views: LineupStateViews;
+  readonly views: PresenceStateViews;
   readonly now: Date;
 }
 
@@ -86,7 +89,11 @@ interface Props {
 export const LineupLiveStatusDetails = ({ views, now }: Props) => {
   const status = getLineupStatus(views);
   const { vitals, vehicle, lifeState } = status;
-  const newestView = getNewestStateView(views);
+  const newestView = getNewestView([
+    views.playerStatus,
+    views.location,
+    views.gameSession,
+  ]);
   const shownLifeState =
     lifeState === null || lifeState === LifeState.Alive ? null : lifeState;
 
@@ -184,7 +191,7 @@ const StateGroup = ({
 };
 
 interface StateFooterProps {
-  readonly view: LineupStateViewWithValue;
+  readonly view: CurrentStateViewWithValue<StateCapabilityId>;
   readonly now: Date;
 }
 

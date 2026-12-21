@@ -1,6 +1,7 @@
 import {
   CurrentStateStatus,
   type CurrentStateView,
+  type PresenceStateViews,
   type StateOfCapability,
 } from "@/modules/remote-control-program/consumer/currentStates";
 import {
@@ -11,7 +12,7 @@ import {
   type StateCapabilityId,
 } from "@sam-monorepo/domain";
 import { expect, test } from "vitest";
-import { getFriendStatus, type FriendStateViews } from "./friendStatus";
+import { getFriendStatus } from "./friendStatus";
 
 const RECEIVED_AT = new Date("2026-12-18T20:00:00.000Z");
 
@@ -54,7 +55,7 @@ const createViews = (
   sessionState: GameSessionState,
   vehicle: { name: string; type: number } | null,
   serverFramesPerSecond = 12.5,
-): FriendStateViews => ({
+): PresenceStateViews => ({
   playerStatus: createView(CapabilityId.PlayerStatus, {
     vitals: {
       locomotion: vehicle ? GameLocomotion.Seated : GameLocomotion.OnFoot,

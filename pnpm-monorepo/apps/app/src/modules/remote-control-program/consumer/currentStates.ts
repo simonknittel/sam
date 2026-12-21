@@ -1,6 +1,8 @@
 import {
   applyCurrentStateChange,
+  CapabilityId,
   isCurrentStateStale,
+  isOutsideOfUniverse,
   StateReadAccess,
   type CurrentState,
   type OwnerStateSnapshot,
@@ -396,3 +398,69 @@ export const getCurrentStateView = <Id extends StateCapabilityId>(
     receivedAt: new Date(entry.state.received_at),
   };
 };
+
+/** A view with a value */
+export type CurrentStateViewWithValue<Id extends StateCapabilityId> = Extract<
+  CurrentStateView<Id>,
+  { readonly receivedAt: Date }
+>;
+
+export const hasValue = <Id extends StateCapabilityId>(
+  view: CurrentStateView<Id>,
+): view is CurrentStateViewWithValue<Id> => view.state !== null;
+
+/** The view with the newest arrival. Null when no view has a value. */
+export const getNewestView = <Id extends StateCapabilityId>(
+  views: readonly CurrentStateView<Id>[],
+) =>
+  views
+    .filter(hasValue)
+    .reduce<CurrentStateViewWithValue<Id> | null>(
+      (newest, view) =>
+        newest === null || view.receivedAt > newest.receivedAt ? view : newest,
+      null,
+    );
+
+/**
+ * The states of the presence of one citizen (`PRESENCE_CAPABILITY_IDS`), as
+ * the consumer client gives them
+ */
+export interface PresenceStateViews {
+  readonly playerStatus: CurrentStateView<CapabilityId.PlayerStatus>;
+  readonly location: CurrentStateView<CapabilityId.Location>;
+  readonly gameSession: CurrentStateView<CapabilityId.GameSession>;
+}
+
+/** A raw value of a current `game_session` (see `GameSessionState`). Else null. */
+export const getCurrentSessionState = (
+  gameSession: CurrentStateView<CapabilityId.GameSession>,
+) =>
+  gameSession.status === CurrentStateStatus.Current
+    ? gameSession.state.value.state
+    : null;
+
+/** The states whose values are wrong outside of the universe */
+const UNIVERSE_CAPABILITY_IDS: ReadonlySet<StateCapabilityId> = new Set([
+  CapabilityId.PlayerStatus,
+  CapabilityId.Location,
+]);
+
+const NO_VALUE_VIEW = {
+  status: CurrentStateStatus.NoValue,
+  state: null,
+} as const;
+
+/**
+ * In the main menu and in a loading screen (`isOutsideOfUniverse()`), the
+ * last values of the player and of the location are not stale yet, but no
+ * longer correct: they have no value then. `sessionState`: see
+ * `getCurrentSessionState()`.
+ */
+export const hideOutsideOfUniverse = <Id extends StateCapabilityId>(
+  capabilityId: Id,
+  view: CurrentStateView<Id>,
+  sessionState: number | null,
+): CurrentStateView<Id> =>
+  isOutsideOfUniverse(sessionState) && UNIVERSE_CAPABILITY_IDS.has(capabilityId)
+    ? NO_VALUE_VIEW
+    : view;

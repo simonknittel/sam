@@ -9,7 +9,9 @@ import { ConsumerProblemNote } from "@/modules/remote-control-program/components
 import { CAPABILITY_LABELS } from "@/modules/remote-control-program/components/sharing-popover/catalogTexts";
 import {
   CurrentStateStatus,
+  hasValue,
   type CurrentStateView,
+  type CurrentStateViewWithValue,
 } from "@/modules/remote-control-program/consumer/currentStates";
 import { useCurrentStates } from "@/modules/remote-control-program/consumer/useCurrentStates";
 import {
@@ -50,7 +52,7 @@ export const StateDataSection = ({ ownerCitizenId }: Props) => {
     capabilityId,
     view: getState(ownerCitizenId, capabilityId),
   }));
-  const newestView = getNewestView(views.map(({ view }) => view));
+  const newestView = getNewestObservedView(views.map(({ view }) => view));
 
   return (
     <Tile
@@ -77,21 +79,17 @@ export const StateDataSection = ({ ownerCitizenId }: Props) => {
   );
 };
 
-type ViewWithState = Extract<
-  CurrentStateView<StateCapabilityId>,
-  { readonly status: CurrentStateStatus.Current | CurrentStateStatus.Stale }
->;
+type ViewWithState = CurrentStateViewWithValue<StateCapabilityId>;
 
-const hasState = (
-  view: CurrentStateView<StateCapabilityId>,
-): view is ViewWithState =>
-  view.status === CurrentStateStatus.Current ||
-  view.status === CurrentStateStatus.Stale;
-
-/** The view with the newest observation. Its frame gives the shared line. */
-const getNewestView = (views: readonly CurrentStateView<StateCapabilityId>[]) =>
+/**
+ * The view with the newest observation, and not with the newest arrival
+ * like `getNewestView()`: its frame gives the shared line
+ */
+const getNewestObservedView = (
+  views: readonly CurrentStateView<StateCapabilityId>[],
+) =>
   views
-    .filter(hasState)
+    .filter(hasValue)
     .reduce<ViewWithState | null>(
       (newest, view) =>
         !newest ||

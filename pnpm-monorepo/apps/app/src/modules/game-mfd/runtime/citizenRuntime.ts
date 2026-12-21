@@ -1,5 +1,8 @@
 import {
   CurrentStateStatus,
+  getCurrentSessionState,
+  getNewestView,
+  hideOutsideOfUniverse,
   type CurrentStateView,
 } from "@/modules/remote-control-program/consumer/currentStates";
 import type { GameActionRequestOptions } from "@/modules/remote-control-program/hooks/useGameActionRequests";
@@ -12,14 +15,6 @@ import {
 import toast from "react-hot-toast";
 import type { DashboardRuntime } from "./DashboardRuntimeContext";
 import { GameConnectionStatus } from "./gameConnectionStatus";
-
-/** The states whose values are wrong outside of the universe */
-const UNIVERSE_CAPABILITY_IDS: ReadonlySet<StateCapabilityId> = new Set([
-  CapabilityId.PlayerStatus,
-  CapabilityId.Location,
-]);
-
-const NO_VALUE = { status: CurrentStateStatus.NoValue, state: null } as const;
 
 /** The reasons why the runtime does not send an action */
 const getRefusedActionText = (
@@ -59,14 +54,6 @@ const getConnectionStatus = (
   if (hasStatus(CurrentStateStatus.Loading))
     return GameConnectionStatus.Loading;
   return GameConnectionStatus.NoData;
-};
-
-const getNewestValueAt = (views: readonly StateView[]) => {
-  const times = views.flatMap((view) =>
-    "receivedAt" in view ? [view.receivedAt.getTime()] : [],
-  );
-
-  return times.length > 0 ? new Date(Math.max(...times)) : null;
 };
 
 interface Options {
@@ -110,19 +97,19 @@ export const createCitizenRuntime = ({
   readonly newestValueAt: Date | null;
 } => {
   const views = capabilityIds.map((capabilityId) => getState(capabilityId));
-  const gameSession = getState(CapabilityId.GameSession);
-  const isInUniverse = !(
-    gameSession.status === CurrentStateStatus.Current &&
-    isOutsideOfUniverse(gameSession.state.value.state)
+  const sessionState = getCurrentSessionState(
+    getState(CapabilityId.GameSession),
   );
-  const status = getConnectionStatus(views, isInUniverse);
+  const status = getConnectionStatus(views, !isOutsideOfUniverse(sessionState));
 
   return {
     runtime: {
       getState: (capabilityId) =>
-        !isInUniverse && UNIVERSE_CAPABILITY_IDS.has(capabilityId)
-          ? NO_VALUE
-          : getState(capabilityId),
+        hideOutsideOfUniverse(
+          capabilityId,
+          getState(capabilityId),
+          sessionState,
+        ),
       status,
       now,
       pendingActionNames,
@@ -141,6 +128,6 @@ export const createCitizenRuntime = ({
         return requestAction(actionName, holdMilliseconds, options);
       },
     },
-    newestValueAt: getNewestValueAt(views),
+    newestValueAt: getNewestView(views)?.receivedAt ?? null,
   };
 };
