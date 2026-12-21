@@ -12,6 +12,7 @@ import {
   GameSessionState,
   GameVehicleType,
   PLAYER_STATUS_CAPABILITY,
+  PRESENCE_CAPABILITY_IDS,
   type GameSessionValue,
   type LifeEvent,
   type LocationValue,
@@ -224,12 +225,6 @@ const createCurrentStates = (
   });
 };
 
-const STATE_CAPABILITY_IDS = [
-  CapabilityId.PlayerStatus,
-  CapabilityId.Location,
-  CapabilityId.GameSession,
-] as const;
-
 /**
  * The trigger of the popover of the live status in the row of the position.
  * Its name starts with the text of the person icon.
@@ -281,7 +276,7 @@ const shareStates = (
     ownerId: owner.entity.id,
     granteeCitizenId: grantee.entity.id,
     startsAt: new Date(Date.now() - ONE_HOUR_MS),
-    capabilityIds: STATE_CAPABILITY_IDS,
+    capabilityIds: PRESENCE_CAPABILITY_IDS,
   });
 
 test("the lineup of an event shows the live status of each citizen that the viewer can read", async ({

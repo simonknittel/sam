@@ -1,6 +1,7 @@
 import {
   isCurrentStateStale,
   MAXIMUM_WATCHED_OWNERS,
+  PRESENCE_CAPABILITY_IDS,
   type CurrentState,
 } from "@sam-monorepo/domain";
 import type { Actor } from "../actor.js";
@@ -12,7 +13,6 @@ import {
   type ListOwnersOfViewerInput,
   type OwnerOfViewer,
 } from "../remoteControlProgram/index.js";
-import { FRIEND_LIST_CAPABILITY_IDS } from "./friendListCapabilities.js";
 
 /**
  * The read of the stored states and the open friend list have the viewer
@@ -55,9 +55,9 @@ export const readCurrentFriendStates = async (
     context,
     actor,
     {
-      capabilityIds: FRIEND_LIST_CAPABILITY_IDS,
+      capabilityIds: PRESENCE_CAPABILITY_IDS,
       actionCapabilityId,
-      listingCapabilityIds: FRIEND_LIST_CAPABILITY_IDS,
+      listingCapabilityIds: PRESENCE_CAPABILITY_IDS,
       isLiveOnly: true,
     },
   );
@@ -65,7 +65,7 @@ export const readCurrentFriendStates = async (
 
   const { states, serverTime } = await readCurrentStates(context, actor, {
     owner_citizen_ids: [viewer.id, ...friends.map(({ citizen }) => citizen.id)],
-    capability_ids: [...FRIEND_LIST_CAPABILITY_IDS],
+    capability_ids: [...PRESENCE_CAPABILITY_IDS],
   });
 
   return {

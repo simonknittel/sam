@@ -5,7 +5,7 @@ import type { RouterOutputs } from "@/trpc/react";
 import {
   CapabilityId,
   LiveUpdateInterval,
-  type StateCapabilityId,
+  PRESENCE_CAPABILITY_IDS,
 } from "@sam-monorepo/domain";
 import { useMemo } from "react";
 import { getFriendStatus, isFriendStatusLoading } from "../utils/friendStatus";
@@ -13,13 +13,6 @@ import { ActiveFriends } from "./ActiveFriends";
 import { FriendItems } from "./FriendItems";
 import { FriendSection } from "./FriendSection";
 import { InactiveFriend } from "./InactiveFriend";
-
-/** The friend list shows no wallet balance, thus it does not read it */
-const FRIEND_LIST_CAPABILITY_IDS: readonly StateCapabilityId[] = [
-  CapabilityId.PlayerStatus,
-  CapabilityId.Location,
-  CapabilityId.GameSession,
-];
 
 interface Props {
   readonly friendList: RouterOutputs["friendList"]["listFriends"];
@@ -38,7 +31,7 @@ export const Friends = ({ friendList }: Props) => {
   );
   const { getState, now, problem } = useCurrentStates(
     citizenIds,
-    FRIEND_LIST_CAPABILITY_IDS,
+    PRESENCE_CAPABILITY_IDS,
     LiveUpdateInterval.Slow,
   );
 

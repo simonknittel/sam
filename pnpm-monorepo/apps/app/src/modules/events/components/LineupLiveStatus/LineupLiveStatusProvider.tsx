@@ -5,20 +5,12 @@ import {
   type CurrentStates,
 } from "@/modules/remote-control-program/consumer/useCurrentStates";
 import {
-  CapabilityId,
   LiveUpdateInterval,
-  type StateCapabilityId,
+  PRESENCE_CAPABILITY_IDS,
 } from "@sam-monorepo/domain";
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { getWatchedCitizenIds } from "../../utils/lineupLiveStatusCitizens";
 import type { PositionType } from "../Position";
-
-/** The lineup shows no wallet balance, thus it does not read it */
-const LINEUP_CAPABILITY_IDS: readonly StateCapabilityId[] = [
-  CapabilityId.PlayerStatus,
-  CapabilityId.Location,
-  CapabilityId.GameSession,
-];
 
 /**
  * True in the lineup of an event when the viewer can use the Remote Control
@@ -70,7 +62,7 @@ const ShownLineupLiveStatusProvider = ({
   );
   const currentStates = useCurrentStates(
     ownerCitizenIds,
-    LINEUP_CAPABILITY_IDS,
+    PRESENCE_CAPABILITY_IDS,
     LiveUpdateInterval.Slow,
   );
 
