@@ -402,8 +402,8 @@ export const GRPC_CONNECTOR = {
   maximumFramesPerLiveMessage: 50,
   /**
    * The bytes of one frame, without the 5 bytes of the gRPC framing. The
-   * longest frame of LIVE 4.10.3 has 442 bytes. The limit leaves space for
-   * more fields in later builds.
+   * longest frame of the recordings of the PTU 5.0 has 973 bytes. The limit
+   * leaves space for more fields in later builds.
    */
   maximumFrameBytes: 6_144,
   /**

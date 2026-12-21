@@ -543,7 +543,7 @@ export interface GrpcFrameExpectedValues {
 /**
  * The shared test data of the gRPC frames of 5.0
  * (`remote-control-program-fixtures/grpc-frames/cases-5.0.json`): synthetic
- * frames with the values that mapping version 3 derives from them
+ * frames with the values that mapping version 4 derives from them
  */
 export const GRPC_FRAME_FIXTURES = JSON.parse(
   readFileSync(
