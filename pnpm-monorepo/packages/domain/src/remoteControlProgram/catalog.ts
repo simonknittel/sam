@@ -160,12 +160,6 @@ export interface StateCapabilityDefinition {
   readonly sensitivity: CapabilitySensitivity;
 }
 
-export enum CapabilityRisk {
-  Low = "low",
-  /** An action that can harm the owner in the game, for example a self-destruct */
-  High = "high",
-}
-
 /**
  * A request to the game client. The relay sends it to one runtime of the
  * owner, and the runtime answers with the result (see "Action lifecycle" of
@@ -176,7 +170,6 @@ export interface ActionCapabilityDefinition {
   /** The current version. A released version does not change. */
   readonly version: number;
   readonly kind: CapabilityKind.Action;
-  readonly risk: CapabilityRisk;
   /**
    * A runtime does not apply a request after this time from its arrival
    * (result `expired`). A relative time, thus a wrong clock of the machine
@@ -279,14 +272,12 @@ export const GAME_SESSION_CAPABILITY = {
 /**
  * The actions of the game client that its Game Telemetry lists
  * (`GAME_ACTIONS` of `gameActions.ts`). A request names one action and an
- * optional hold time. The owner decided on 2026-12-18 to offer all actions of
- * the game, also the self-destruct, thus the risk is high.
+ * optional hold time.
  */
 export const GAME_ACTIONS_CAPABILITY = {
   id: CapabilityId.GameActions,
   version: 1,
   kind: CapabilityKind.Action,
-  risk: CapabilityRisk.High,
   timeToLiveMilliseconds: 10_000,
   /** The longest hold time of a holdable action */
   maximumHoldMilliseconds: 10_000,
@@ -379,8 +370,6 @@ export const GRPC_CONNECTOR = {
     CapabilityId.Location,
     CapabilityId.GameSession,
   ],
-  /** The actions that the connector applies through the game client */
-  actionCapabilityIds: [CapabilityId.GameActions],
   /**
    * A runtime sends a maximum of one block of frames in this interval, also
    * the blocks of the buffer after a lost connection. The relay refuses the
@@ -427,7 +416,6 @@ export const GRPC_CONNECTOR = {
    */
   bufferMilliseconds: 600_000,
 } as const satisfies ConnectorDefinition & {
-  readonly actionCapabilityIds: readonly CatalogCapabilityId[];
   readonly minimumUploadIntervalMilliseconds: number;
   readonly historyBlockMilliseconds: number;
   readonly maximumFramesPerLiveMessage: number;
