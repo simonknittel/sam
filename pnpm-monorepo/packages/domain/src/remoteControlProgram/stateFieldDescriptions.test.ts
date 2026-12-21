@@ -5,6 +5,7 @@ import { GRPC_FRAME_MAPPING_REGISTRY } from "./grpcFrameMappings.js";
 import {
   getRawFieldDescription,
   getStateFieldDescription,
+  NEWEST_FIELD_SOURCES,
 } from "./stateFieldDescriptions.js";
 import { STATE_FIELD_DEFINITIONS } from "./stateFields.js";
 
@@ -28,6 +29,13 @@ test.each(
     }
   },
 );
+
+test("the descriptions use the field sources of the newest mapping", () => {
+  expect(NEWEST_FIELD_SOURCES).toBe(
+    GRPC_FRAME_MAPPING_REGISTRY.findLast(({ mapping }) => mapping !== null)
+      ?.mapping?.fieldSources,
+  );
+});
 
 test("the items of a list have the description of their field", () => {
   const description = getRawFieldDescription("weapons.weapons[12].name");
