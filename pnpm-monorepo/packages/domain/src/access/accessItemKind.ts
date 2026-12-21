@@ -246,8 +246,9 @@ export const FLOW_ACCESS: AccessItemKindConfiguration = {
 /**
  * The grants share the configuration of a dashboard for viewing and
  * duplicating, never the data of the game: each viewer sees the own data in
- * it. Only the owner changes a dashboard: no permission gives access to the
- * dashboards of others. Each user of the app shares the own dashboards
+ * it, and in its group widgets the citizens who share their data with this
+ * viewer. Only the owner changes a dashboard: no permission gives access to
+ * the dashboards of others. Each user of the app shares the own dashboards
  * without a share permission. There is no trash.
  */
 export const GAME_MFD_DASHBOARD_ACCESS: AccessItemKindConfiguration = {

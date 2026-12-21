@@ -1,6 +1,6 @@
 # Game MFD
 
-The Game MFD (`/app/game-mfd`) shows the live data of the own game as the instruments of a spaceship, and sends actions to the game. A user builds dashboards from widgets, saves more than one, and shares them. It is a control UI of the [Remote Control Program](./remote-control-program/README.md), which gives the data and applies the actions.
+The Game MFD (`/app/game-mfd`) shows the live data of the own game as the instruments of a spaceship, and sends actions to the game. Its group widgets also show the live data of other citizens who share it with the viewer, and send actions to their games. A user builds dashboards from widgets, saves more than one, and shares them. It is a control UI of the [Remote Control Program](./remote-control-program/README.md), which gives the data and applies the actions.
 
 This document tells how the parts of the system work together, and how to extend it. The details are in the comments of the code.
 
@@ -17,7 +17,7 @@ This document tells how the parts of the system work together, and how to extend
 
 ## Principles
 
-1. **A dashboard contains only the configuration.** It never contains data of the game. A viewer of a shared dashboard sees the own data, and the actions go to the own game. For the live data, the server takes the citizen from the session. For an action, the page names its citizen, and the server checks the access as for each other action of the Remote Control Program.
+1. **A dashboard contains only the configuration.** It never contains data of the game. Each viewer sees the own data, and in the group widgets only the data that other citizens share with this viewer. Thus two viewers of a shared dashboard can see different citizens. The actions go to the own game, or to the game of a citizen whose grant for actions names the action. For the own data, the server takes the citizen from the session. For the data of other citizens and for an action, the page names the citizen, and the server checks the grants as for each other consumer of the Remote Control Program.
 2. **One definition for each thing.** Values, controls, actions and types of widgets are entries of catalogs. Each catalog is a record over an enum, thus the type check finds a missing entry.
 3. **A widget only arranges.** It does not read the live data, send a request, or handle a missing or old value. The shared parts do this for all widgets.
 4. **A widget looks the same in each size.** It has one arrangement with all its content, for its design size. A different size only scales it (`HudScale`). With other proportions, the smaller side gives the scale, and the content gets the space that is left. Only the page switcher has two directions.
@@ -73,11 +73,11 @@ flowchart TB
 
 ## Flow of the data
 
-1. The view collects the states that the widgets of the dashboard need, and watches only these. The lease, the delivery and the end of the access are those of the [Remote Control Program](./remote-control-program/README.md#delivery-to-the-consumers).
+1. The view collects the states that the widgets of the dashboard need, and watches only these states of the own citizen. The group widgets watch other citizens (see [Group widget](#group-widget)). The lease, the delivery and the end of the access are those of the [Remote Control Program](./remote-control-program/README.md#delivery-to-the-consumers).
 2. The runtime gives each state with its age. A number shows a new value at once. A gauge moves to it in a very short time, because a movement must not delay a value (see [Data flow](./remote-control-program/data-flow.md)).
 3. A press goes through the runtime to the relay, and the relay checks the access and sends the action to the runtime of the citizen. A key shows the state of the game, not the press: it waits until the next value arrives. A key that switches a known state sends the action for the wanted position, not the toggle, because the shown position can be old.
-4. With old data, the panel loses its colors, the widgets show the age, and no action leaves the browser.
-5. In the main menu and in a loading screen, the last values of the player and the ship are still current for the relay, but no longer correct. The runtime gives the widgets no value then, and no action leaves the browser.
+4. The rule for old data applies to each citizen alone: no action to a citizen with old data leaves the browser. With old own data, the tiles lose their colors and the widgets show the age. The group widgets do not change with old own data: the slot of each citizen shows the state of this citizen, and loses its colors with old data.
+5. In the main menu and in a loading screen, the last values of the player and the ship are still current for the relay, but no longer correct. The runtime of the citizen gives the widgets no value then, and no action to this citizen leaves the browser.
 
 The actions that destroy something (`isDestructiveGameAction()`) need a long press in the view.
 
@@ -87,9 +87,22 @@ A page has tabs only when it has the page switcher widget. The editor adds it to
 
 With the automatic switching, the dashboard opens the page for the situation of the player. The most specific situation that has a page wins: the mode of the ship, then the seat, then the movement. A situation must last for one second, and a page opens only when the situation changes. Thus a page that the user opens by hand stays open. Each browser has its own switch, thus two screens can show different pages of one dashboard.
 
+## Group widget
+
+The group widget shows the same cells for each citizen of a list. A gauge cell shows a value, and an action cell sends an action. [Decision 76](./remote-control-program/README.md#decisions) of the Remote Control Program gives the rules for the access and the traffic.
+
+- **Sources:** each citizen who shares with the viewer, only the online citizens, only the citizens on the shard of the viewer, or a selection. An option adds the viewer as the first citizen. The sources other than the selection sort by the name, and the selection keeps its order. A widget lists a maximum of `MAXIMUM_DASHBOARD_GROUP_ENTRIES` citizens, the viewer included. One function gives the citizens of a widget for the view and for the editor (`listGroupEntries()`).
+- **Candidates:** the server gives the citizens who share with the viewer (`listGameMfdGroupCandidates()`). The stored states tell who is online and who is on the shard of the viewer. The view reads the list again at an interval. Without a known own shard, the source "same shard" shows NO SHARD.
+- **No access:** a selected citizen without a valid live grant for the viewer shows NO ACCESS. A value without a grant shows like a value that the game does not give. A key without a grant for its action shows a lock and sends nothing.
+- **Watch:** a second consumer client watches only the shown citizens of the open page. The own watch also has the states of the group cells, because a list can contain the viewer.
+- **Runtime of each citizen:** the view gives each group widget its citizens (`DashboardGroups`), and each citizen gets a runtime with the interface of the own runtime (`createCitizenRuntime()`). The editor and the previews give sample citizens. Thus the gauges and the action keys work in a cell without a change, and old data, the main menu and the refused actions apply to each citizen alone (see [Flow of the data](#flow-of-the-data)). The viewer in a list uses the own runtime.
+- **Scaling:** the design size depends only on the layout: rows, cards, columns or tiles. Each citizen and the ALL entry get an equal slot. The grid of the cards and the tiles does not depend on the size of the widget. The content of a slot scales to the slot like a widget to its tile: the smaller side gives the scale. Thus more citizens make each slot smaller, but do not change the layout, and all citizens always fit.
+- **ALL:** an option adds an ALL entry with a key for each action cell. The targets of a key are the listed citizens for whom a single key of the action works: a grant names the action, the game of the citizen is live, and a vehicle action has a vehicle. A press sends one request to each target. A key that toggles a known state sends one position to all targets: on when at least one target has it off, else off. A target with the wanted position or with an unknown position gets no request. The key shows the number of the targets and of the listed citizens. One message tells how many requests did not succeed. A destructive action also needs the long press there.
+
 ## Document
 
 - The read is tolerant, the save is strict. A widget that this release does not know stays in the document and shows a placeholder, for example after a rollback.
+- A save checks that each new selected citizen of a group widget exists. A citizen of the previous document stays allowed, also after the deletion of the account. The read leaves out the deleted citizens.
 - A save sends the time of the last change that the editor read. When the dashboard changed in the meantime, the save fails, and the editor keeps its changes.
 - A template is only a document. A change of a template does not change the dashboards that users made from it.
 - A change that the schema cannot read needs a new version of the document and a migration of the stored documents.
@@ -105,6 +118,7 @@ The Game MFD has no permission for its use: each citizen who can use the Remote 
 - The button that ends the fullscreen covers the top right corner for 3 seconds. On a phone, this can be the key AUTO of the page switcher.
 - In the editor, a swipe that starts on a widget does not scroll the page, because it moves the widget.
 - The MCP catalog gives an action only with the name of the game, and a template without its widgets.
+- The group widgets know only the citizens of the friend list of the viewer: a maximum of `MAXIMUM_WATCHED_OWNERS` minus one, sorted by the handle. With more citizens who share with the viewer, the sources "online" and "same shard" do not find the others, and a selected citizen after them shows NO ACCESS.
 
 ## How to extend it
 
@@ -140,7 +154,7 @@ An action key with one of its actions then shows the state without a change.
 3. Register it in `WIDGETS` in the app, and add its description for the editor.
 4. Examine it in the smallest size, in a size with other proportions, with each spacing, without data and with old data. The editor shows it with sample data, thus no game is necessary.
 
-A new kind of settings also needs its schema in the document, its start values in `createDefaultWidget()`, its fields in the editor and its description in the MCP catalog.
+A new kind of settings also needs its schema in the document, its start values in `createDefaultWidget()`, its fields in the editor and its description in the MCP catalog. When the settings select the states of the widget (like the gauge and the group widget), add the rule to `getWidgetCapabilityIds()` in the document (no type check).
 
 ### A new look, situation or template
 
@@ -150,7 +164,7 @@ A new kind of settings also needs its schema in the document, its start values i
 
 ### A new source of data
 
-Implement the interface `DashboardRuntime`, for example for the replay of a flight. The widgets need no change.
+Implement the interface `DashboardRuntime`, for example for the replay of a flight. Also give the group widgets their citizens (`DashboardGroups`), else they show an error (no type check). The widgets need no change.
 
 ## Location in the repository
 

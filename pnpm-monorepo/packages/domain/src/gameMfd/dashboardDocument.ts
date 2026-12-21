@@ -197,8 +197,9 @@ const pageSwitcherWidgetSchema = z.strictObject({
 });
 
 /**
- * Which citizens a group widget lists. The values are immutable data. Each
- * source lists only the citizens who share with the viewer (see
+ * Which citizens a group widget lists. The values are immutable data. The
+ * sources other than the selection list only the citizens who share with the
+ * viewer. A selected citizen who does not share shows NO ACCESS (see
  * `docs/architecture/game-mfd.md`).
  */
 export enum DashboardGroupSource {

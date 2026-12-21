@@ -12,7 +12,7 @@ The documents of the systems:
 | [MCP Server](./mcp-server.md) | The remote MCP server: the OAuth design, the configuration, the rules for tools and the files for AI agents. |
 | [Embedded App Authentication](./embedded-app-authentication.md) | The signed token for the external apps under `/app/external/<app>`: the contract for the teams of these apps. |
 | [Remote Control Program](./remote-control-program/README.md) | The connection between the game client and SAM: the runtimes, the relay, the access layers and the consumers. |
-| [Game MFD](./game-mfd.md) | The dashboards with the live data of the own game: the layers, the flow of the data, and how to add a value, a control or a widget. |
+| [Game MFD](./game-mfd.md) | The dashboards with the live data of the own game and of the citizens who share it with the viewer: the layers, the flow of the data, and how to add a value, a control or a widget. |
 
 The guides for the work on the repository are in [docs/development](../development/README.md).
 

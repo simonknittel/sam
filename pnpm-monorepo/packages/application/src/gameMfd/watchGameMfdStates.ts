@@ -9,7 +9,10 @@ import {
   type WatchCurrentStatesOutput,
 } from "../remoteControlProgram/index.js";
 
-/** Without an owner: a dashboard shows only the own data of the viewer */
+/**
+ * Without an owner: this watch reads only the own data of the viewer. The
+ * group widgets watch other citizens with `watchGameMfdGroupStates()`.
+ */
 export const watchGameMfdStatesInputSchema = watchCurrentStatesInputSchema.omit(
   { owner_citizen_ids: true },
 );

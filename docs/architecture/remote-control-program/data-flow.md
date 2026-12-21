@@ -68,13 +68,13 @@ sequenceDiagram
   relay->>companion: Stop the live lane
 ```
 
-- **The page decides the rate.** The Game MFD is fast. The lineup status, the friend list and the Game Telemetry Inspector are slower, because they show many citizens or need no fast values.
+- **The page decides the rate.** The Game MFD is fast, also for the other citizens of its group widgets. The lineup status, the friend list and the Game Telemetry Inspector are slower, because they show many citizens or need no fast values.
 - **The existing access applies.** Only a viewer with access to the live data can start the live lane of an owner.
 - **More than one viewer:** the desktop companion sends the data only once, at the rate of the fastest page.
 
 ## How the load stays small
 
-- **On the computer of the owner:** the live lane is off without a viewer. The frames repeat most of their bytes, thus the compression removes most of the data.
+- **On the computer of the owner:** the live lane is off without a viewer. The [friend list](./README.md#friend-list) and the group widgets of the Game MFD ([decision 76](./README.md#decisions)) find the online citizens in the stored data of the history lane, and start the live lane only for the citizens that they show. The frames repeat most of their bytes, thus the compression removes most of the data.
 - **In the relay service and the database:** only the history lane writes to the database, in few large blocks. The live lane makes no traces, only metrics.
 - **At the viewer:** only the changed fields arrive. From time to time, the full state corrects a lost message.
 
