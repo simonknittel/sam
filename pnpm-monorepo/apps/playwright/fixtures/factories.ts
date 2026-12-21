@@ -1179,8 +1179,13 @@ interface CreateShareGrantOptions {
   /** Null: no end. Always null for a history grant. */
   readonly endsAt?: Date | null;
   readonly capabilityIds?: readonly CapabilityId[];
-  /** `read` for a live grant, `read_history` for a history grant */
+  /**
+   * `read` for a live grant, `read_history` for a history grant, `request`
+   * for a grant for actions
+   */
   readonly operation?: GrantOperation;
+  /** The actions of a grant for actions */
+  readonly actionNames?: readonly string[];
 }
 
 /**
@@ -1197,6 +1202,7 @@ export const createShareGrant = (
     endsAt = null,
     capabilityIds = [CapabilityId.LogEntries],
     operation = GrantOperation.Read,
+    actionNames = [],
   }: CreateShareGrantOptions,
 ) =>
   prisma.shareGrant.create({
@@ -1206,6 +1212,7 @@ export const createShareGrant = (
       granteeCitizenId,
       capabilityIds: [...capabilityIds],
       operations: [operation],
+      actionNames: [...actionNames],
       startsAt,
       endsAt,
     },

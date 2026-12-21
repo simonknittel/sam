@@ -1,10 +1,31 @@
 import type { Page } from "@playwright/test";
-import { AccessGrantLevel } from "@sam-monorepo/database/client";
+import {
+  AccessGrantGranteeKind,
+  AccessGrantLevel,
+} from "@sam-monorepo/database/client";
+import {
+  CapabilityId,
+  DASHBOARD_DOCUMENT_VERSION,
+  DashboardAccentColor,
+  DashboardGroupCellKind,
+  DashboardGroupLayout,
+  DashboardGroupSource,
+  DashboardSpacing,
+  DashboardWidgetType,
+  GaugeDisplay,
+  GaugeFieldId,
+  GrantOperation,
+} from "@sam-monorepo/domain";
+import { randomUUID } from "node:crypto";
 import {
   createCurrentStates,
   getGrpcFrameStates,
 } from "../fixtures/current-states";
-import { createCitizen } from "../fixtures/factories";
+import {
+  createCitizen,
+  createShareGrant,
+  ONE_HOUR_MS,
+} from "../fixtures/factories";
 import {
   clickUntilVisible,
   modal,
@@ -240,5 +261,149 @@ test("a short press of a risky action does nothing, and a long press sends it", 
   // With a request of the short press, there are two
   expect(await findRequests()).toEqual([
     { actionName: "v_eject", requesterId: pilot.entity.id },
+  ]);
+});
+
+type TestCitizen = Awaited<ReturnType<typeof createPlayer>>;
+
+/** A dashboard of the owner with one page and one widget, without the editor */
+const createDashboard = async (
+  prisma: PrismaClient,
+  owner: TestCitizen,
+  widget: object,
+) => {
+  const { id } = await prisma.gameMfdDashboard.create({
+    data: {
+      name: "Staffel",
+      spacing: DashboardSpacing.Small,
+      document: {
+        version: DASHBOARD_DOCUMENT_VERSION,
+        pages: [
+          {
+            id: randomUUID(),
+            name: "Staffel",
+            columns: 12,
+            rows: 8,
+            situations: [],
+            widgets: [widget],
+          },
+        ],
+      },
+      createdById: owner.entity.id,
+      accessGrants: {
+        create: {
+          granteeKind: AccessGrantGranteeKind.citizen,
+          granteeCitizenId: owner.entity.id,
+          level: AccessGrantLevel.owner,
+        },
+      },
+    },
+  });
+
+  return id;
+};
+
+/** The place of one citizen in a group widget */
+const groupEntry = (page: Page, handle: string) =>
+  page.getByRole("group", { name: handle, exact: true });
+
+test("a group widget shows a citizen who shares and NO ACCESS for one who does not, and its ALL keys send only to the first", async ({
+  page,
+  prisma,
+  signIn,
+}) => {
+  const leader = await createPlayer(prisma, "mfd-group-leader");
+  const wingman = await createPlayer(prisma, "mfd-group-wingman");
+  const stranger = await createPlayer(prisma, "mfd-group-stranger");
+  const startsAt = new Date(Date.now() - ONE_HOUR_MS);
+  await createShareGrant(prisma, {
+    ownerId: wingman.entity.id,
+    granteeCitizenId: leader.entity.id,
+    startsAt,
+    capabilityIds: [CapabilityId.PlayerStatus, CapabilityId.GameSession],
+  });
+  await createShareGrant(prisma, {
+    ownerId: wingman.entity.id,
+    granteeCitizenId: leader.entity.id,
+    startsAt,
+    capabilityIds: [CapabilityId.GameActions],
+    operation: GrantOperation.Request,
+    actionNames: ["v_lights", "v_eject"],
+  });
+  // The stranger plays too, but shares nothing with the leader
+  await createCurrentStates(prisma, wingman, PILOT_STATES);
+  await createCurrentStates(prisma, stranger, PILOT_STATES);
+  const dashboardId = await createDashboard(prisma, leader, {
+    id: randomUUID(),
+    type: DashboardWidgetType.Group,
+    x: 0,
+    y: 0,
+    width: 12,
+    height: 8,
+    label: null,
+    accent_color: DashboardAccentColor.Ion,
+    source: DashboardGroupSource.Selection,
+    citizen_ids: [wingman.entity.id, stranger.entity.id],
+    includes_viewer: false,
+    layout: DashboardGroupLayout.Rows,
+    cells: [
+      {
+        kind: DashboardGroupCellKind.Gauge,
+        field_id: GaugeFieldId.Hull,
+        display: GaugeDisplay.Number,
+      },
+      {
+        kind: DashboardGroupCellKind.Action,
+        action_name: "v_lights",
+        hold_milliseconds: null,
+      },
+      {
+        kind: DashboardGroupCellKind.Action,
+        action_name: "v_eject",
+        hold_milliseconds: null,
+      },
+    ],
+    has_all_keys: true,
+  });
+  await signIn(leader.user);
+  await page.goto(`/app/game-mfd/${dashboardId}`);
+
+  // The hull of the pilot is 100 %
+  await expect(groupEntry(page, "mfd-group-wingman")).toContainText("100");
+  await expect(groupEntry(page, "mfd-group-stranger")).toContainText(
+    "NO ACCESS",
+  );
+
+  const findRequests = () =>
+    prisma.remoteControlProgramActionRequest.findMany({
+      where: { requesterId: leader.entity.id },
+      orderBy: { createdAt: "asc" },
+      select: { ownerId: true, actionName: true },
+    });
+  // The lights of the pilot are off, and the grant names only the toggle.
+  // The banner of the leader without game data moves the keys, and a press in
+  // the 500 ms after it does nothing.
+  const lightsKey = page.getByRole("button", { name: "LIGHTS for all" });
+  await expect(async () => {
+    await lightsKey.click();
+    await expect
+      .poll(findRequests, { timeout: 2_000 })
+      .toEqual([{ ownerId: wingman.entity.id, actionName: "v_lights" }]);
+  }).toPass();
+
+  // A destructive ALL key needs the long press too
+  const ejectKey = page.getByRole("button", {
+    name: "EJECT 1/2, press and hold",
+  });
+  await ejectKey.click();
+  await ejectKey.hover();
+  await page.mouse.down();
+  await expect.poll(findRequests).toHaveLength(2);
+  await page.mouse.up();
+
+  // With a request of the short press, there are three
+  expect(await findRequests()).toEqual([
+    { ownerId: wingman.entity.id, actionName: "v_lights" },
+    { ownerId: wingman.entity.id, actionName: "v_eject" },
   ]);
 });

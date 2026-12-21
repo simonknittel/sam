@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expectAuditEvents } from "../fixtures/audit";
-import { createMcpCitizen } from "../fixtures/factories";
+import { createCitizen, createMcpCitizen } from "../fixtures/factories";
 import {
   callForContent,
   callForError,
@@ -150,5 +150,60 @@ test.describe("the Game MFD tools of the MCP server", () => {
       "GAME_MFD_DASHBOARD_DELETED",
       "GAME_MFD_DASHBOARDS_LISTED",
     ]);
+  });
+
+  test("an agent creates a dashboard with a group widget, but not with an unknown citizen", async ({
+    prisma,
+    authorizeMcpClient,
+    connectMcpClient,
+  }) => {
+    const owner = await createMcpCitizen(prisma, {
+      handle: "mcp-mfd-staffel",
+      permissionStrings: GAME_MFD_PERMISSIONS,
+    });
+    const wingman = await createCitizen(prisma, { handle: "mcp-mfd-wingman" });
+    const client = await connectMcpClient(
+      (await authorizeMcpClient(owner.user)).accessToken,
+    );
+    const createGroupWidget = (citizenIds: readonly string[]) => ({
+      id: randomUUID(),
+      type: "group",
+      x: 0,
+      y: 0,
+      width: 6,
+      height: 4,
+      label: null,
+      source: "selection",
+      citizen_ids: citizenIds,
+      includes_viewer: true,
+      layout: "cards",
+      cells: [
+        { kind: "gauge", field_id: "health", display: "bar" },
+        { kind: "action", action_name: "v_lights", hold_milliseconds: null },
+      ],
+      has_all_keys: true,
+    });
+
+    const unknownWidget = createGroupWidget(["unknowncitizen"]);
+    const citizenError = await callForError(
+      client,
+      "create_game_mfd_dashboard",
+      { name: "Staffel", document: createDocument(unknownWidget) },
+    );
+    expect(citizenError).toMatch(VALIDATION_RESULT);
+    expect(citizenError).toContain(
+      `document.pages.0.widgets.0.citizen_ids.0 (group widget ${unknownWidget.id} on the page "Pilot")`,
+    );
+
+    const document = createDocument(createGroupWidget([wingman.entity.id]));
+    const created = await callForContent(client, "create_game_mfd_dashboard", {
+      name: "Staffel",
+      document,
+    });
+    expect(
+      await callForContent(client, "get_game_mfd_dashboard", {
+        dashboard_id: created.id,
+      }),
+    ).toMatchObject({ document });
   });
 });
