@@ -24,6 +24,7 @@ import {
   type PublishLiveGrpcFramesOutput,
   type RelayLiveFrame,
   type RuntimeConnection,
+  type StateUploadMemory,
 } from "@sam-monorepo/application";
 import {
   AcknowledgementErrorCode,
@@ -137,6 +138,8 @@ export interface ConnectionHub {
   readonly timing: RelayTiming;
   /** The limits of the owners and the runtimes, for all connections */
   readonly rateLimits: OwnerRateLimits;
+  /** The state of the uploads of the frames of each runtime */
+  readonly stateUploadMemory: StateUploadMemory;
   /** The waiting action requests of the app */
   readonly actionRequests: ActionRequestBroker;
   /**
@@ -975,16 +978,22 @@ export class RelayConnection {
   async #publishLiveFrames(
     message: BinaryUpMessageOfType<BinaryUpMessageType.GrpcLiveFrames>,
   ) {
-    const { context, liveLaneLog, stateDelivery } = this.#hub;
+    const { context, liveLaneLog, stateDelivery, stateUploadMemory } =
+      this.#hub;
     const runtime = this.#requireRuntime();
 
     let output: PublishLiveGrpcFramesOutput;
     try {
-      output = await publishLiveGrpcFrames(context, runtime.actor, {
-        runtime_id: runtime.runtimeId,
-        announcement: this.#announcement,
-        message,
-      });
+      output = await publishLiveGrpcFrames(
+        context,
+        runtime.actor,
+        {
+          runtime_id: runtime.runtimeId,
+          announcement: this.#announcement,
+          message,
+        },
+        stateUploadMemory,
+      );
     } catch (error) {
       const reason = getCloseReasonOfError(error);
       if (reason !== null) {
@@ -1201,7 +1210,8 @@ export class RelayConnection {
 
   /** The use case checks the announcement, the catalog and the schema */
   async #publishGrpcFrames(message: GrpcFrameBlockMessage) {
-    const { context, metrics, stateDelivery, liveLanes } = this.#hub;
+    const { context, metrics, stateDelivery, liveLanes, stateUploadMemory } =
+      this.#hub;
     const runtime = this.#requireRuntime();
 
     const startedAt = performance.now();
@@ -1213,11 +1223,16 @@ export class RelayConnection {
 
     let output: PublishGrpcFramesOutput;
     try {
-      output = await publishGrpcFrames(context, runtime.actor, {
-        runtime_id: runtime.runtimeId,
-        announcement: this.#announcement,
-        message,
-      });
+      output = await publishGrpcFrames(
+        context,
+        runtime.actor,
+        {
+          runtime_id: runtime.runtimeId,
+          announcement: this.#announcement,
+          message,
+        },
+        stateUploadMemory,
+      );
     } catch (error) {
       recordDuration(UploadResult.Failed);
       this.#handleUseCaseError(error, message);

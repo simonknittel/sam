@@ -45,13 +45,10 @@ const createLanes = (
   owner: Actor,
   { clockErrorMilliseconds = 0 }: { clockErrorMilliseconds?: number } = {},
 ) => {
-  const stateUploadMemory = new StateUploadMemory();
+  const memory = new StateUploadMemory();
   let nextSequence = 0;
   const createContextAt = (now: number) =>
-    createTestApplicationContext({
-      now: getTimeAfterNow(now),
-      stateUploadMemory,
-    }).context;
+    createTestApplicationContext({ now: getTimeAfterNow(now) }).context;
   const toMachineFrames = (frames: Frames) =>
     frames.map(([bytes, observedAt]) => ({
       bytes,
@@ -60,13 +57,18 @@ const createLanes = (
 
   return {
     publishLive: async (now: number, frames: Frames, sentAt = now) => {
-      const output = await publishLiveGrpcFrames(createContextAt(now), owner, {
-        runtime_id: RUNTIME_ID,
-        announcement: GRPC_ANNOUNCEMENT,
-        message: createGrpcLiveFrames(toMachineFrames(frames), {
-          sentAt: getTimeAfterNow(sentAt + clockErrorMilliseconds),
-        }),
-      });
+      const output = await publishLiveGrpcFrames(
+        createContextAt(now),
+        owner,
+        {
+          runtime_id: RUNTIME_ID,
+          announcement: GRPC_ANNOUNCEMENT,
+          message: createGrpcLiveFrames(toMachineFrames(frames), {
+            sentAt: getTimeAfterNow(sentAt + clockErrorMilliseconds),
+          }),
+        },
+        memory,
+      );
       if (output.result !== AcknowledgementResult.Accepted)
         throw new Error("The live message was refused");
       return output.states;
@@ -74,15 +76,20 @@ const createLanes = (
     publishHistory: async (now: number, frames: Frames, sentAt = now) => {
       const firstSequence = nextSequence;
       nextSequence += frames.length;
-      const output = await publishGrpcFrames(createContextAt(now), owner, {
-        runtime_id: RUNTIME_ID,
-        announcement: GRPC_ANNOUNCEMENT,
-        message: createGrpcFrameBlock(toMachineFrames(frames), {
-          sentAt: getTimeAfterNow(sentAt + clockErrorMilliseconds),
-          observedUntil: getTimeAfterNow(sentAt + clockErrorMilliseconds),
-          firstSequence,
-        }),
-      });
+      const output = await publishGrpcFrames(
+        createContextAt(now),
+        owner,
+        {
+          runtime_id: RUNTIME_ID,
+          announcement: GRPC_ANNOUNCEMENT,
+          message: createGrpcFrameBlock(toMachineFrames(frames), {
+            sentAt: getTimeAfterNow(sentAt + clockErrorMilliseconds),
+            observedUntil: getTimeAfterNow(sentAt + clockErrorMilliseconds),
+            firstSequence,
+          }),
+        },
+        memory,
+      );
       if (output.result !== AcknowledgementResult.Accepted)
         throw new Error("The block was refused");
       return output.states;
@@ -223,6 +230,7 @@ test("refuses a live message that is not valid, and gives no states for a frame 
     message,
   };
   const { context } = createTestApplicationContext();
+  const memory = new StateUploadMemory();
 
   for (const { errorCode, ...changes } of [
     {
@@ -242,22 +250,27 @@ test("refuses a live message that is not valid, and gives no states for a frame 
     },
   ])
     await expect(
-      publishLiveGrpcFrames(context, owner, { ...input, ...changes }),
+      publishLiveGrpcFrames(context, owner, { ...input, ...changes }, memory),
     ).resolves.toEqual({ result: AcknowledgementResult.Refused, errorCode });
 
   await expect(
-    publishLiveGrpcFrames(context, owner, {
-      ...input,
-      message: createGrpcLiveFrames(
-        [
-          {
-            bytes: NOT_DECODABLE_FRAME_BYTES,
-            observedAt: getTimeAfterNow(-100),
-          },
-        ],
-        { sentAt: getTimeAfterNow(0) },
-      ),
-    }),
+    publishLiveGrpcFrames(
+      context,
+      owner,
+      {
+        ...input,
+        message: createGrpcLiveFrames(
+          [
+            {
+              bytes: NOT_DECODABLE_FRAME_BYTES,
+              observedAt: getTimeAfterNow(-100),
+            },
+          ],
+          { sentAt: getTimeAfterNow(0) },
+        ),
+      },
+      memory,
+    ),
   ).resolves.toMatchObject({
     result: AcknowledgementResult.Accepted,
     states: [],

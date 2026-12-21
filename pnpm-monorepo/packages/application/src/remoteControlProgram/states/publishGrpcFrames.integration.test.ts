@@ -95,10 +95,18 @@ const createContextAt = (
     ...overrides,
   }).context;
 
-/** Publishes blocks of one stream. The times are milliseconds after `TEST_NOW`. */
+/**
+ * Publishes blocks of one stream. The times are milliseconds after `TEST_NOW`.
+ * A new memory is a restart of the relay service.
+ */
 const createStream = (
   owner: Actor,
-  overrides: Partial<Omit<ApplicationContext, "now">> = {},
+  {
+    memory = new StateUploadMemory(),
+    ...overrides
+  }: Partial<Omit<ApplicationContext, "now">> & {
+    readonly memory?: StateUploadMemory;
+  } = {},
 ) => {
   let nextSequence = 0;
   return {
@@ -140,6 +148,7 @@ const createStream = (
           ),
           { runtimeId },
         ),
+        memory,
       );
     },
   };
@@ -375,9 +384,7 @@ test("a block gives the current states, the rows of all fields, the period and a
 
 test("the history gets a value that only one frame had, and one row for each change", async () => {
   const owner = await createOwner();
-  const stream = createStream(owner, {
-    stateUploadMemory: new StateUploadMemory(),
-  });
+  const stream = createStream(owner);
   await stream.publish(0, [[CHANGED_SETTINGS_FRAME.frame, 0]]);
   await stream.publish(1_000, [
     [PILOT_FRAME.frame, 900],
@@ -402,22 +409,20 @@ test("stores each frame of a stream once: after a resend, an overlap and a resta
   const third = [CHANGED_SETTINGS_FRAME.frame, 900] as const;
   const memory = new StateUploadMemory();
 
-  await createStream(owner, { stateUploadMemory: memory }).publish(0, [
-    first,
-    second,
-  ]);
+  await createStream(owner, { memory }).publish(0, [first, second]);
   // The same block again, with the memory and after a restart
-  for (const stateUploadMemory of [memory, new StateUploadMemory()])
+  for (const relayMemory of [memory, new StateUploadMemory()])
     await expect(
-      createStream(owner, { stateUploadMemory }).publish(500, [first, second]),
+      createStream(owner, { memory: relayMemory }).publish(500, [
+        first,
+        second,
+      ]),
     ).resolves.toMatchObject({ states: [], frames: { frameCount: 0 } });
   expect(await findPeriods()).toHaveLength(1);
 
   // The stored frames and one new frame
   await expect(
-    createStream(owner, {
-      stateUploadMemory: new StateUploadMemory(),
-    }).publish(1_000, [first, second, third]),
+    createStream(owner).publish(1_000, [first, second, third]),
   ).resolves.toMatchObject({
     states: toExpectedStateValues(CHANGED_SETTINGS_FRAME),
     frames: { frameCount: 1 },
@@ -441,13 +446,11 @@ test("a block without frames keeps the values current and the period open, also 
   const owner = await createOwner();
   let memory = new StateUploadMemory();
   const publishUnchanged = (now: number, firstSequence: number) =>
-    createStream(owner, { stateUploadMemory: memory }).publish(now, [], {
+    createStream(owner, { memory }).publish(now, [], {
       firstSequence,
       observedUntil: now - 100,
     });
-  await createStream(owner, { stateUploadMemory: memory }).publish(0, [
-    [PILOT_FRAME.frame, 0],
-  ]);
+  await createStream(owner, { memory }).publish(0, [[PILOT_FRAME.frame, 0]]);
 
   await expect(publishUnchanged(10_000, 1)).resolves.toMatchObject({
     states: toExpectedStateValues(PILOT_FRAME),
@@ -480,9 +483,7 @@ test("a block without frames keeps the values current and the period open, also 
 
 test("the frames from a time without a connection go into the history, and never become the current states", async () => {
   const owner = await createOwner();
-  const stream = createStream(owner, {
-    stateUploadMemory: new StateUploadMemory(),
-  });
+  const stream = createStream(owner);
   await stream.publish(0, [[CHANGED_SETTINGS_FRAME.frame, 0]]);
   const reconnectAt = 9 * MINUTE_MILLISECONDS;
 
@@ -518,9 +519,7 @@ test("the frames from a time without a connection go into the history, and never
 
 test("a gap, a new stream and missing frames start a period with all values", async () => {
   const owner = await createOwner();
-  const stream = createStream(owner, {
-    stateUploadMemory: new StateUploadMemory(),
-  });
+  const stream = createStream(owner);
   await stream.publish(0, [[PILOT_FRAME.frame, 0]]);
   await stream.publish(30_000, [[PILOT_FRAME.frame, 30_000]]);
   expect(await findPeriods()).toHaveLength(1);
@@ -555,9 +554,7 @@ test("a gap, a new stream and missing frames start a period with all values", as
 
 test("the times of the frames count back from the arrival of the block, also after a wrong clock and a late delivery", async () => {
   const owner = await createOwner();
-  const stream = createStream(owner, {
-    stateUploadMemory: new StateUploadMemory(),
-  });
+  const stream = createStream(owner);
   const hour = 60 * MINUTE_MILLISECONDS;
   /** The machine sends two frames, 900 and 400 ms after it received them */
   const publish = (now: number, sentAt: number) =>
@@ -605,7 +602,6 @@ test("a crafted block cannot fill the database, and the next block gets its hist
   const { log, warnings } = createLog();
   const stream = createStream(owner, {
     log,
-    stateUploadMemory: new StateUploadMemory(),
   });
   // Each frame changes all fields of the vehicle
   await expect(
@@ -647,7 +643,7 @@ test("a crafted block cannot fill the database, and the next block gets its hist
 test("a failed write stores nothing, and the resend stores the block with a new period", async () => {
   const owner = await createOwner();
   const memory = new StateUploadMemory();
-  const stream = createStream(owner, { stateUploadMemory: memory });
+  const stream = createStream(owner, { memory });
   await stream.publish(0, [[ON_FOOT_FRAME.frame, 0]]);
 
   const failingDatabase = prisma.$extends({
@@ -660,7 +656,7 @@ test("a failed write stores nothing, and the resend stores the block with a new 
   const quantumFrame = [[QUANTUM_FRAME.frame, 900]] as const;
   await expect(
     createStream(owner, {
-      stateUploadMemory: memory,
+      memory,
       prisma: failingDatabase,
     }).publish(1_000, quantumFrame, { firstSequence: 1 }),
   ).rejects.toThrow("The database is not available");
@@ -689,9 +685,7 @@ test("refuses a text that the database does not accept, and stores the frame", a
 
 test("two uploads of one runtime at the same time give one period", async () => {
   const owner = await createOwner();
-  const stream = createStream(owner, {
-    stateUploadMemory: new StateUploadMemory(),
-  });
+  const stream = createStream(owner);
 
   await Promise.all([
     stream.publish(0, [[PILOT_FRAME.frame, 0]]),
@@ -720,6 +714,7 @@ test("selects the mapping by the game version: a later version inherits it, and 
         ),
         { runtimeId },
       ),
+      new StateUploadMemory(),
     );
 
   // A later version of the game uses the newest mapping until a newer mapping exists
@@ -770,7 +765,6 @@ test("a frame that does not decode gives no values, and a refused field gives no
   const { log, warnings } = createLog();
   const stream = createStream(owner, {
     log,
-    stateUploadMemory: new StateUploadMemory(),
   });
 
   await expect(
@@ -837,9 +831,7 @@ test("a frame that does not decode gives no values, and a refused field gives no
 
 test("a frame of a tracked contract without details gets the last details of the runtime, until a frame without a tracked contract or a gap", async () => {
   const owner = await createOwner();
-  const stream = createStream(owner, {
-    stateUploadMemory: new StateUploadMemory(),
-  });
+  const stream = createStream(owner);
   const trackedContract =
     ON_FOOT_FRAME.expected.player_status!.tracked_contract;
   const withoutDetails = QUANTUM_FRAME.expected.player_status!;
@@ -892,7 +884,7 @@ test("the last life event stays in player_status until the next life event, the 
   let nextSequence = 0;
   const publishAt = async (now: number, frames: readonly string[]) => {
     const output = await createStream(owner, {
-      stateUploadMemory: memory,
+      memory,
     }).publish(
       now,
       frames.map((frame, index) => [frame, now - frames.length + index]),
@@ -1020,7 +1012,12 @@ test("refuses a content that is not valid and a connector that the runtime did n
 
   for (const refusal of refusals)
     expect(
-      await publishGrpcFrames(createContextAt(0), owner, refusal.input),
+      await publishGrpcFrames(
+        createContextAt(0),
+        owner,
+        refusal.input,
+        new StateUploadMemory(),
+      ),
     ).toEqual({
       result: AcknowledgementResult.Refused,
       errorCode: refusal.errorCode,
@@ -1043,9 +1040,9 @@ test("refuses the upload when the switch turned off the program, and without the
     context: ApplicationContext,
     message: RemoteControlProgramErrorMessage,
   ) =>
-    expect(publishGrpcFrames(context, actor, input)).rejects.toThrow(
-      new ForbiddenError(message),
-    );
+    expect(
+      publishGrpcFrames(context, actor, input, new StateUploadMemory()),
+    ).rejects.toThrow(new ForbiddenError(message));
 
   await expectRefusal(
     await createOwner(),

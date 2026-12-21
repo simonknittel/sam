@@ -73,10 +73,10 @@ interface SharedEntry {
 
 /**
  * The memory of the relay service for `publishGrpcFrames()` and
- * `publishLiveGrpcFrames()` (the port `stateUploadMemory` of the context). An
- * upload needs the state of its runtime after the upload before it. The memory
- * is correct only while one process stores the uploads: the relay service runs
- * as one instance. After a restart, the first upload of a runtime reads the
+ * `publishLiveGrpcFrames()`. An upload needs the state of its runtime after
+ * the upload before it. The memory is correct only while one process stores
+ * the uploads: the relay service runs as one instance, with one memory. After
+ * a restart, the first upload of a runtime reads the
  * state from the database, and starts a new period.
  *
  * The two lanes run in parallel. Only the history lane changes the state of

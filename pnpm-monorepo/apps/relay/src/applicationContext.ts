@@ -1,7 +1,6 @@
 import { trace } from "@opentelemetry/api";
 import {
   createApplicationUrls,
-  StateUploadMemory,
   type ApplicationContext,
   type Logger,
 } from "@sam-monorepo/application";
@@ -197,8 +196,6 @@ export const createRelayApplicationContext = ({
     // This host is the relay service
     relay: null,
     connectionTokenVerificationKey: keySet,
-    // The relay service runs as one instance (see "Presence" of the concept)
-    stateUploadMemory: new StateUploadMemory(),
   };
 
   return {

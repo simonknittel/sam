@@ -42,9 +42,9 @@ import { mergeNewestStates } from "./newestStates.js";
 import { UNKNOWN_FRAME_TIME } from "./runtimeClock.js";
 import {
   loadRuntimeUploadState,
-  StateUploadMemory,
   type RuntimeOwner,
   type RuntimeUploadState,
+  type StateUploadMemory,
 } from "./stateUploadMemory.js";
 import {
   createCurrentStateWrite,
@@ -363,12 +363,12 @@ const createFrameBlockWrites = async (
  * reasons of the frames that did not decode and the refused fields, without
  * the frames and without values.
  *
- * The memory of the relay service (`context.stateUploadMemory`) keeps the
- * state of the runtime for its next upload. The time of the arrival is
- * `context.now()`, the time of the relay. The viewers get the newest states of
- * this lane and of the live lane (see `mergeNewestStates()`). The database gets
- * the values of this message.
+ * The time of the arrival is `context.now()`, the time of the relay. The
+ * viewers get the newest states of this lane and of the live lane (see
+ * `mergeNewestStates()`). The database gets the values of this message.
  *
+ * @param memory The memory of the relay service. It keeps the state of the
+ * runtime for its next upload.
  * @throws ForbiddenError without `remoteControlProgram;use` or a citizen
  * (the relay service closes with `access_denied`), or when the switch of the
  * full Remote Control Program is off
@@ -381,6 +381,7 @@ export const publishGrpcFrames = (
   context: ApplicationContext,
   actor: Actor,
   input: PublishGrpcFramesInput,
+  memory: StateUploadMemory,
 ): Promise<PublishGrpcFramesOutput> =>
   withSpan(context, "publishGrpcFrames", async (span) => {
     const citizen = requireRemoteControlProgramUse(actor);
@@ -402,7 +403,6 @@ export const publishGrpcFrames = (
       );
 
     const runtime = { ownerId: citizen.id, runtimeId: input.runtime_id };
-    const memory = context.stateUploadMemory ?? new StateUploadMemory();
 
     return memory.runExclusive(runtime, async () => {
       const now = context.now();

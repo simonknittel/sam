@@ -1,6 +1,7 @@
 import {
   MAXIMUM_BUFFERED_FRAME_AGE_MILLISECONDS,
   mergeGrpcFrameBlocks,
+  StateUploadMemory,
   type ApplicationContext,
 } from "@sam-monorepo/application";
 import { RELAY_LIMITS, RelayCloseReason } from "@sam-monorepo/domain";
@@ -155,6 +156,8 @@ export const createRelayServer = ({
   /** The time until which the relay service keeps the id of each disconnected user */
   const disconnectedUsers = new Map<string, number>();
   const rateLimits = new OwnerRateLimits();
+  // The relay service runs as one instance (see "Presence" of the concept)
+  const stateUploadMemory = new StateUploadMemory();
   let isClosing = false;
   let checkInterval: ReturnType<typeof setInterval> | undefined;
   let frameBlockMergeInterval: ReturnType<typeof setInterval> | undefined;
@@ -231,6 +234,7 @@ export const createRelayServer = ({
     programSwitch,
     timing,
     rateLimits,
+    stateUploadMemory,
     actionRequests,
     throttledLog,
     liveLaneLog: createThrottledLogger(log, LIVE_LANE_LOG_RATE),
@@ -449,7 +453,7 @@ export const createRelayServer = ({
         rateLimits.removeIdle(now);
         actionRequests.removeIdle(now);
         liveLanes.removeIdle(now);
-        context.stateUploadMemory?.removeIdle(
+        stateUploadMemory.removeIdle(
           new Date(now - MAXIMUM_BUFFERED_FRAME_AGE_MILLISECONDS),
         );
         for (const [userId, expiresAt] of disconnectedUsers)

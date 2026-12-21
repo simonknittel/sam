@@ -25,8 +25,8 @@ import {
 import { mergeNewestStates } from "./newestStates.js";
 import {
   loadRuntimeUploadState,
-  StateUploadMemory,
   type RuntimeOwner,
+  type StateUploadMemory,
 } from "./stateUploadMemory.js";
 import { getNewestValues, isStaleValue } from "./stateUploadWrites.js";
 
@@ -119,12 +119,14 @@ const deriveNewestStates = async (
  * Thus it has no trace span, and it does not log the frames that did not
  * decode: the history lane logs them.
  *
+ * @param memory The memory of the relay service, like for `publishGrpcFrames()`
  * @throws ForbiddenError like `publishGrpcFrames()`
  */
 export const publishLiveGrpcFrames = async (
   context: ApplicationContext,
   actor: Actor,
   input: PublishLiveGrpcFramesInput,
+  memory: StateUploadMemory,
 ): Promise<PublishLiveGrpcFramesOutput> => {
   const citizen = requireRemoteControlProgramUse(actor);
 
@@ -149,7 +151,6 @@ export const publishLiveGrpcFrames = async (
 
   const now = context.now();
   const runtime = { ownerId: citizen.id, runtimeId: input.runtime_id };
-  const memory = context.stateUploadMemory ?? new StateUploadMemory();
   const upload = await readGrpcLiveUpload(
     message,
     memory.getClock(runtime, now),
