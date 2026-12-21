@@ -20,8 +20,12 @@ export const DefaultLayout = ({ title, pages, cta, children, href }: Props) => {
        * The minimum height is the space that the shell keeps free above the
        * main content (`pt-12 lg:pt-28` minus the bar of the shell). A lower
        * header shows a strip of the background above a full-height frame.
+       *
+       * A part of the page in fullscreen mode (`data-fullscreen`) covers the
+       * header, but some browsers still paint the glitch of the hero above
+       * that part. Thus the header is hidden while the part covers it.
        */}
-      <div className="fixed top-0 right-0 left-0 z-20 flex min-h-12 items-center justify-between gap-2 border-b border-neutral-800 bg-black p-2 lg:top-14 lg:min-h-14 lg:justify-start">
+      <div className="fixed top-0 right-0 left-0 z-20 flex min-h-12 items-center justify-between gap-2 border-b border-neutral-800 bg-black p-2 lg:top-14 lg:min-h-14 lg:justify-start [:root:has([data-fullscreen])_&]:hidden">
         <Link href={href} className="flex self-center">
           <Hero
             text={title}
