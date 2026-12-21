@@ -589,9 +589,8 @@ export const createCurrentStateRow = (
   });
 
 /**
- * The game version of the frames of LIVE 4.10.3
- * (`remote-control-program-fixtures/grpc-frames/cases.json`). Mapping
- * version 1 of these frames is retired: no mapping applies.
+ * The game version of LIVE 4.10.3. It is lower than the start version of the
+ * first mapping, thus no mapping applies.
  */
 export const LIVE_4_10_3_GAME_VERSION = "4.10.201.48085";
 

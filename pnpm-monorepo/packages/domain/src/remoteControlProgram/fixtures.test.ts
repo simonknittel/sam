@@ -115,10 +115,10 @@ interface GrpcFrameCase {
   /** The protobuf message in Base64 */
   readonly frame: string;
   readonly expected: Readonly<Record<string, unknown>>;
-  /** What the frame tells about the tracked contract (only in `cases-5.0.json`) */
-  readonly tracked_contract_in_frame?: string;
-  /** The last life event of the frame, or null (only in `cases-5.0.json`) */
-  readonly life_event_in_frame?: number | null;
+  /** What the frame tells about the tracked contract */
+  readonly tracked_contract_in_frame: string;
+  /** The last life event of the frame, or null */
+  readonly life_event_in_frame: number | null;
 }
 
 interface GrpcFrameCasesFile {
@@ -130,10 +130,6 @@ interface GrpcFrameCasesFile {
   readonly capability_versions: Readonly<Record<string, number>>;
   readonly cases: GrpcFrameCase[];
 }
-
-/** The frames of LIVE 4.10.3 with the values of the retired mapping version 1 */
-const { game_version: live4103GameVersion } =
-  await readJson<GrpcFrameCasesFile>("grpc-frames/cases.json");
 
 const {
   game_version: grpcFrameGameVersion,
@@ -343,10 +339,6 @@ describe("the answers of the connection token route", () => {
   test.each(connectionTokenAnswerCases)("$description", ({ answer }) => {
     expect(connectionTokenAnswerSchema.parse(answer)).toEqual(answer);
   });
-});
-
-test("no mapping applies to the frames of LIVE 4.10.3: mapping version 1 is retired", () => {
-  expect(findGrpcFrameMapping(live4103GameVersion)).toBeNull();
 });
 
 describe("the mapping of the gRPC frames of 5.0", () => {
