@@ -44,6 +44,10 @@ interface GroupNameProps {
   readonly className?: string;
 }
 
+/** The handle of the citizen, or ALL */
+export const getGroupSlotName = (item: GroupSlotItem) =>
+  item.isAll ? "ALL" : (item.entry.citizen.handle ?? "UNKNOWN");
+
 /** The handle of the citizen with the status of the game, or ALL */
 export const GroupName = ({
   item,
@@ -63,8 +67,8 @@ export const GroupName = ({
       </span>
     );
 
-  const { citizen, runtime } = item.entry;
-  const name = citizen.handle ?? "UNKNOWN";
+  const { runtime } = item.entry;
+  const name = getGroupSlotName(item);
   const mark = runtime && STATUS_MARKS[runtime.status];
 
   return (

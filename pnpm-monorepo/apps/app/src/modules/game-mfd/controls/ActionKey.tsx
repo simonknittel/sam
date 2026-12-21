@@ -25,7 +25,10 @@ interface Props {
   /** Replaces the label of the action, but not of a destructive one */
   readonly label?: string | null;
   readonly iconClassName?: string;
-  /** Replaces the shown label. Null: only the icon. */
+  /**
+   * Replaces the shown label. Null: only the icon, and a compact key for a
+   * destructive action.
+   */
   readonly children?: ReactNode;
 }
 
@@ -85,6 +88,7 @@ export const ActionKey = ({
         icon={presentation.icon}
         isPending={isPending}
         isInactive={isInactive}
+        isCompact={children === null}
         onComplete={request}
       />
     );

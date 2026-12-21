@@ -12,6 +12,7 @@ import styles from "../../components/hud/hud.module.css";
 import { GroupAllKey, type GroupAllKeyCitizen } from "./GroupAllKey";
 import { getGroupCellLabel, GroupCell } from "./GroupCells";
 import {
+  getGroupSlotName,
   GroupEntryRuntime,
   GroupName,
   GroupNoAccess,
@@ -96,6 +97,7 @@ export const GroupRows = (props: GroupLayoutProps) => {
         {items.map((item) => (
           <GroupSlot
             key={getSlotKey(item)}
+            name={getGroupSlotName(item)}
             size={slotSize}
             isStale={isGroupSlotStale(item)}
             className={clsx("border-t first:border-t-0", SLOT_LINE_CLASS_NAME, {
@@ -164,6 +166,7 @@ export const GroupColumns = (props: GroupLayoutProps) => {
         {items.map((item) => (
           <GroupSlot
             key={getSlotKey(item)}
+            name={getGroupSlotName(item)}
             size={slotSize}
             isStale={isGroupSlotStale(item)}
             className={clsx("border-l", SLOT_LINE_CLASS_NAME, {
@@ -226,6 +229,7 @@ export const GroupCards = (props: GroupLayoutProps) => {
       {items.map((item) => (
         <GroupSlot
           key={getSlotKey(item)}
+          name={getGroupSlotName(item)}
           size={slotSize}
           isStale={isGroupSlotStale(item)}
         >
@@ -296,6 +300,7 @@ export const GroupTiles = (props: GroupLayoutProps) => {
       {items.map((item) => (
         <GroupSlot
           key={getSlotKey(item)}
+          name={getGroupSlotName(item)}
           size={slotSize}
           isStale={isGroupSlotStale(item)}
         >

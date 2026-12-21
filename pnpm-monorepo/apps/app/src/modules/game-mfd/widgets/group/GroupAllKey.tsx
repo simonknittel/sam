@@ -118,6 +118,7 @@ export const GroupAllKey = ({
         icon={presentation.icon}
         isPending={isPending}
         isInactive={isInactive}
+        isCompact
         onComplete={() => void press()}
       />
     );

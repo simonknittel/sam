@@ -4,6 +4,8 @@ import type { ReactNode } from "react";
 import styles from "../../components/hud/hud.module.css";
 
 interface Props {
+  /** The name of the citizen, or ALL */
+  readonly name: string;
   /** The design of the content, in cells */
   readonly size: DashboardWidgetSize;
   /** The values of the citizen are old */
@@ -18,6 +20,7 @@ interface Props {
  * the same arrangement.
  */
 export const GroupSlot = ({
+  name,
   size,
   isStale = false,
   className,
@@ -29,7 +32,11 @@ export const GroupSlot = ({
   };
 
   return (
-    <div className={clsx(styles.slot, { [styles.stale]: isStale }, className)}>
+    <div
+      role="group"
+      aria-label={name}
+      className={clsx(styles.slot, { [styles.stale]: isStale }, className)}
+    >
       <div className={styles.slotContent} style={variables}>
         {children}
       </div>

@@ -17,6 +17,12 @@ interface Props {
   readonly icon: HudIconName;
   readonly isPending?: boolean;
   readonly isInactive?: boolean;
+  /**
+   * For a small place: a smaller ring next to the label, or above it when
+   * the label does not fit, and no HOLD text. The label stays, because it is
+   * the real name of the action.
+   */
+  readonly isCompact?: boolean;
   readonly onComplete: () => void;
 }
 
@@ -27,6 +33,7 @@ export const HudHoldKey = ({
   icon,
   isPending = false,
   isInactive = false,
+  isCompact = false,
   onComplete,
 }: Props) => {
   const { progress, isHolding, handlers } = useHold({
@@ -39,7 +46,9 @@ export const HudHoldKey = ({
   return (
     <button
       type="button"
-      className={clsx(styles.key, styles.hold, "flex-col gap-0.5", {
+      className={clsx(styles.key, styles.hold, {
+        "flex-col gap-0.5": !isCompact,
+        "flex-row flex-wrap content-center gap-1": isCompact,
         [styles.unknown]: isInactive,
         [styles.pending]: isPending,
       })}
@@ -48,7 +57,12 @@ export const HudHoldKey = ({
       title={`${label} (${actionName}, press and hold)`}
       {...handlers}
     >
-      <span className="relative grid size-10 shrink-0 place-items-center">
+      <span
+        className={clsx("relative grid shrink-0 place-items-center", {
+          "size-10": !isCompact,
+          "size-6": isCompact,
+        })}
+      >
         <svg
           viewBox="0 0 64 64"
           className="absolute inset-0 size-full -rotate-90"
@@ -66,15 +80,20 @@ export const HudHoldKey = ({
             strokeDasharray={`${progress * 100} 100`}
           />
         </svg>
-        <HudIcon name={icon} className="size-6" />
+        <HudIcon
+          name={icon}
+          className={clsx({ "size-6": !isCompact, "size-3.5": isCompact })}
+        />
       </span>
 
       <HudKeyLabel className="text-[length:calc(var(--hud-cell)*0.12)]">
         {label}
       </HudKeyLabel>
-      <span className="text-[length:calc(var(--hud-cell)*0.11)] font-medium text-(--hud-caution) tabular-nums">
-        {isHolding ? `${secondsLeft.toFixed(1)} S` : "HOLD"}
-      </span>
+      {!isCompact && (
+        <span className="text-[length:calc(var(--hud-cell)*0.11)] font-medium text-(--hud-caution) tabular-nums">
+          {isHolding ? `${secondsLeft.toFixed(1)} S` : "HOLD"}
+        </span>
+      )}
     </button>
   );
 };
