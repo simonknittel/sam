@@ -53,8 +53,16 @@ interface Options {
   /** The selected citizens of the dashboard, without the deleted citizens */
   readonly selectedCitizens: readonly GroupCitizen[];
   readonly ownRuntime: DashboardRuntime;
-  /** True for a moment after an automatic switch of the page */
+  /** True for a moment after the keys moved */
   readonly isPressBlocked: () => boolean;
+}
+
+export interface LiveDashboardGroups extends DashboardGroups {
+  /**
+   * The citizens of each group widget in the order of their places. A change
+   * moves the keys.
+   */
+  readonly arrangement: string;
 }
 
 /**
@@ -70,7 +78,7 @@ export const useLiveDashboardGroups = ({
   selectedCitizens,
   ownRuntime,
   isPressBlocked,
-}: Options): DashboardGroups => {
+}: Options): LiveDashboardGroups => {
   const widgets = useMemo(
     () => (page ? listDashboardGroupWidgets(page) : []),
     [page],
@@ -84,12 +92,13 @@ export const useLiveDashboardGroups = ({
     enabled: widgets.length > 0,
     refetchInterval: CANDIDATES_REFRESH_INTERVAL_MILLISECONDS,
   });
+  // After a failed read, the last candidates stay
   const candidates = candidatesQuery.data ?? null;
 
   const lists = new Map<string, GroupList>(
     widgets.map((widget) => [
       widget.id,
-      candidatesQuery.isError
+      candidates === null && candidatesQuery.isError
         ? { status: GroupListStatus.Unavailable, entries: [] }
         : listGroupEntries({
             settings: widget,
@@ -100,7 +109,7 @@ export const useLiveDashboardGroups = ({
     ]),
   );
 
-  const shownCitizenIdsKey = [
+  const shownCitizenIds = [
     ...new Set(
       [...lists.values()].flatMap(({ entries }) =>
         entries.flatMap(({ kind, citizen }) =>
@@ -108,13 +117,7 @@ export const useLiveDashboardGroups = ({
         ),
       ),
     ),
-  ]
-    .toSorted()
-    .join(" ");
-  const shownCitizenIds = useMemo(
-    () => (shownCitizenIdsKey === "" ? [] : shownCitizenIdsKey.split(" ")),
-    [shownCitizenIdsKey],
-  );
+  ].toSorted();
 
   const { getState, now } = useCurrentStates(
     shownCitizenIds,
@@ -172,6 +175,12 @@ export const useLiveDashboardGroups = ({
   };
 
   return {
+    arrangement: [...lists.values()]
+      .map(
+        ({ status, entries }) =>
+          `${status}:${entries.map(({ citizen }) => citizen.id).join(",")}`,
+      )
+      .join(" "),
     isPressBlocked,
     getEntries: (widget) => {
       const list = lists.get(widget.id) ?? {

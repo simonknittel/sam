@@ -26,7 +26,7 @@ export interface DashboardGroupEntries {
  */
 export interface DashboardGroups {
   readonly getEntries: (widget: DashboardGroupWidget) => DashboardGroupEntries;
-  /** True for a moment after an automatic switch of the page */
+  /** True for a moment after the keys moved */
   readonly isPressBlocked: () => boolean;
 }
 

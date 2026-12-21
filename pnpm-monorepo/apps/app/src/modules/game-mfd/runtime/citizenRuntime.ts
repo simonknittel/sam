@@ -86,7 +86,7 @@ interface Options {
     holdMilliseconds: number | null,
     options?: GameActionRequestOptions,
   ) => Promise<boolean>;
-  /** True for a moment after an automatic switch of the page */
+  /** True for a moment after the keys moved */
   readonly isPressBlocked: () => boolean;
 }
 

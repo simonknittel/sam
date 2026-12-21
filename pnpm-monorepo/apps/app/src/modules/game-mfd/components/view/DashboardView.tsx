@@ -27,8 +27,9 @@ import { ExitFullscreenButton } from "./ExitFullscreenButton";
 const AUTOMATIC_PAGE_STORAGE_KEY = "game_mfd_is_page_automatic";
 
 /**
- * After an automatic switch or a change of the size of the panel, the finger
- * of the user is possibly on its way to a key that was there before
+ * After an automatic switch, a change of the size of the panel or a change of
+ * the citizens of a group widget, the finger of the user is possibly on its
+ * way to a key that was there before
  */
 const PRESS_BLOCK_MILLISECONDS = 500;
 
@@ -89,7 +90,7 @@ export const DashboardView = ({
   const hasBanner = getBannerText(connection) !== null;
   useEffect(() => {
     keysMovedAtRef.current = performance.now();
-  }, [hasBanner]);
+  }, [hasBanner, groups.arrangement]);
 
   // `/app/game-mfd` opens this dashboard the next time
   useEffect(() => {
