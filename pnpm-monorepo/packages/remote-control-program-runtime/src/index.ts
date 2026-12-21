@@ -36,6 +36,4 @@ export {
   getLocalAccessLayerStorageKey,
   toCitizenKey,
 } from "./localAccess/localAccessStorage.js";
-/** For the tests of the app, which use the same sample lines */
-export { SAMPLE_LINES } from "./logFile/sampleLines.js";
 export type { EntryWindow, RawMatch } from "./logFile/types.js";

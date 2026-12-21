@@ -9,9 +9,12 @@ import {
   replaceIpAddresses,
 } from "@sam-monorepo/domain";
 import { describe, expect, test, vi } from "vitest";
+import {
+  SAMPLE_CRASH_FILE_END,
+  SAMPLE_LINES,
+} from "../testing/logEntrySamples.js";
 import { findPrecedingIsoDate } from "./findPrecedingIsoDate.js";
 import { createLogFileReader } from "./logFileReader.js";
-import { SAMPLE_CRASH_FILE_END, SAMPLE_LINES } from "./sampleLines.js";
 import type { RawMatch } from "./types.js";
 
 const PATH = "LIVE/Game.log";

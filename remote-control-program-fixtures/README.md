@@ -9,7 +9,9 @@ Exception: a new version of the gRPC connector or of a capability, and a new min
 Tests that use this data:
 
 - `pnpm-monorepo/packages/domain/src/remoteControlProgram/fixtures.test.ts`
+- `pnpm-monorepo/packages/domain/src/logAnalyzer/logAnalyzerEntries.test.ts`
 - `pnpm-monorepo/packages/remote-control-program-runtime/src/logFile/logFileReader.fixtures.test.ts`
+- The tests of the log file reader and of the Log Analyzer that use the sample lines (`logEntrySamples.ts` in `pnpm-monorepo/packages/remote-control-program-runtime/src/testing/` and in `pnpm-monorepo/apps/app/src/modules/log-analyzer/utils/`)
 
 ## `grpc-frames/`
 
@@ -105,6 +107,22 @@ A reader ignores an unknown field. The test of SAM makes sure that the schema of
 ## `log-entry-hash/`
 
 `cases.json` contains `cases`. Each case has `description`, `type`, `oldest_type` (the oldest type of the pattern chain, see `supersedes` of the patterns), `raw_line_with_marker` and `hash`. The hash is SHA-256 (hexadecimal, lowercase) of the UTF-8 text: `oldest_type`, a line feed (`\n`) and `raw_line_with_marker`.
+
+## `log-entry-samples/`
+
+`cases.json` contains `cases`: one sample line for each type of the Log Analyzer, also for each older version of a type and for each retired type. The lines are real lines of the game with the handles, the ids and the addresses replaced. Each case has:
+
+- `type`: the type (see `LogAnalyzerEntryType` in `pnpm-monorepo/packages/domain/src/logAnalyzer/logAnalyzerEntries.ts`).
+- `line`: the text that the pattern of the type matches. A match of two lines contains `\r\n` between the two lines.
+
+Each implementation of the patterns (see `log-entry-patterns.json` of the [export of the shared definitions](https://github.com/simonknittel/sam/blob/main/remote-control-program-definitions/README.md)) checks for each case:
+
+- The pattern of the type matches the whole `line`, from its first character.
+- The first line of `line` holds the marker of the pattern.
+- Each newer version of the type (see `supersedes`) also matches the whole `line`.
+- In a file with the lines of all cases, joined with `\r\n`, the pattern finds only its own `line`. The file leaves out the lines of the other versions of the type, because they can match the same lines.
+
+A retired type has a case, but no pattern in the export: skip it.
 
 ## `log-files/`
 

@@ -8,8 +8,8 @@ import {
 import { readFile } from "node:fs/promises";
 import { basename } from "node:path";
 import { describe, expect, test } from "vitest";
+import { SAMPLE_LINES } from "../testing/logEntrySamples.js";
 import { createLogFileReader } from "./logFileReader.js";
-import { SAMPLE_LINES } from "./sampleLines.js";
 import { getSessionStartFromFileName } from "./selectLogFiles.js";
 
 /**

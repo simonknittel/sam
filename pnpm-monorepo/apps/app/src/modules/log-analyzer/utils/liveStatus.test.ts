@@ -3,7 +3,6 @@ import {
   LogAnalyzerEntryType,
   matchLogAnalyzerEntryLine,
 } from "@sam-monorepo/domain";
-import { SAMPLE_LINES } from "@sam-monorepo/remote-control-program-runtime";
 import { describe, expect, test } from "vitest";
 import {
   evaluateLiveStatus,
@@ -17,6 +16,7 @@ import {
   SESSION_END_SIGNAL,
   type LiveStatusSignal,
 } from "./liveStatusSignals";
+import { SAMPLE_LINES } from "./logEntrySamples";
 import { deriveEntryFields, type IEntry } from "./PATTERNS";
 
 const MILLISECONDS_PER_MINUTE = 60_000;

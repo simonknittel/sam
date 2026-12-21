@@ -1,5 +1,5 @@
+import { SAMPLE_LINES } from "@/modules/log-analyzer/utils/logEntrySamples";
 import { LIVE_WINDOW_HOURS, LogAnalyzerEntryType } from "@sam-monorepo/domain";
-import { SAMPLE_LINES } from "@sam-monorepo/remote-control-program-runtime";
 import { describe, expect, test } from "vitest";
 import {
   toLocalLogFeedEntry,
