@@ -6,6 +6,7 @@ import {
   grpcFrameBlockDescriptionSchema,
   grpcLiveFramesDescriptionSchema,
   isConnectorAnnounced,
+  isConnectorRuleOn,
   type AnnounceContent,
   type GrpcBlockFrame,
   type GrpcFrameBlockDescription,
@@ -71,11 +72,6 @@ interface GrpcUploadInput {
   readonly message: unknown;
 }
 
-const isGrpcSwitchOn = (announcement: AnnounceContent) =>
-  announcement.local_access_layer.connector_rules.some(
-    (rule) => rule.connector_id === ConnectorId.Grpc && rule.is_on,
-  );
-
 /**
  * The checks of both lanes before the frames: the permission, the switch of
  * the full Remote Control Program, the schema of the protocol, the catalog and
@@ -131,7 +127,8 @@ const findGrpcContentProblem = (
 
   return announcement !== null &&
     (isConnectorAnnounced(announcement, ConnectorId.Grpc, connectorVersion) ||
-      (lane === FrameLane.History && isGrpcSwitchOn(announcement)))
+      (lane === FrameLane.History &&
+        isConnectorRuleOn(announcement, ConnectorId.Grpc)))
     ? null
     : AcknowledgementErrorCode.CapabilityNotAnnounced;
 };

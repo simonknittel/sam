@@ -484,10 +484,7 @@ export const isCapabilitySourceAnnounced = (
       ),
   );
 
-/**
- * The connector with the version is in the announcement. The relay refuses a
- * frame block of a connector that the runtime did not announce.
- */
+/** The connector with the version is in the announcement */
 export const isConnectorAnnounced = (
   announcement: AnnounceContent,
   connectorId: ConnectorId,
@@ -496,6 +493,18 @@ export const isConnectorAnnounced = (
   announcement.connectors.some(
     (connector) =>
       connector.id === connectorId && connector.version === connectorVersion,
+  );
+
+/**
+ * The switch of the connector in the local access layer of the announcement
+ * is on (`connector_rules`)
+ */
+export const isConnectorRuleOn = (
+  announcement: AnnounceContent,
+  connectorId: ConnectorId,
+) =>
+  announcement.local_access_layer.connector_rules.some(
+    (rule) => rule.connector_id === connectorId && rule.is_on,
   );
 
 /**
