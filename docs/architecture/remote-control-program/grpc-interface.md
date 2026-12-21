@@ -115,7 +115,7 @@ Thus the gRPC connector needs a native program on the machine: the [desktop comp
 
 ## Service and calls
 
-The official message definitions are in [`game-telemetry-proto/`](../../../remote-control-program-definitions/game-telemetry-proto/README.md): unchanged copies of the `.proto` files of the SDK with their licence (decision 68 of the [architecture](./README.md#decisions)). Their comments tell the meaning and the unit of each field.
+The official message definitions are in [`game-telemetry-proto/`](../../../pnpm-monorepo/packages/domain/game-telemetry-proto/README.md): unchanged copies of the `.proto` files of the SDK with their licence (decision 68 of the [architecture](./README.md#decisions)). Their comments tell the meaning and the unit of each field.
 
 ```proto
 service GameTelemetryService {
@@ -183,7 +183,7 @@ Test of 2026-12-01 (LIVE 4.10.3): a recording of 9 minutes with a quantum jump i
 
 #### Field map of LIVE 4.10.3
 
-The decode of the recordings of 2026-11-29 without definitions, from before the official SDK: the paths are field numbers, and the names are our names. The SDK documents 5.0: the official names of these paths are in the [Field map of 5.0](#field-map-of-50). This field map was the source of mapping version 1 of the relay, which is retired (see [Field mappings of the gRPC frames](./README.md#field-mappings-of-the-grpc-frames)). The recordings are an Aegis Tiburon in a hangar of Checkmate: power, lights, landing gear, take-off, flight with boost, NAV mode and SCM, a quantum jump, the landing, the power off, the leave of the seat, the helmet, on foot, collisions with the shields off, a repair, a restock and a refuel, a grenade, a heal and a drink. The [shared test data](../../../remote-control-program-fixtures/README.md#grpc-frames) contains frames of these situations. A later recording of the same day (approximately 60 minutes) adds the player on foot, the pilot seat of an Anvil Hornet F7C-M Mk2, an EVA, and approximately 30 minutes of mining in the seat of a MISC Prospector in space. The shared test data contains no frames of it. A recording of 2026-12-01 (9 minutes) adds a quantum jump of approximately 5 minutes in the pilot seat of an Origin 325a, the main menu and the stop of the game (see [Main menu and stop of the game](#main-menu-and-stop-of-the-game)).
+The decode of the recordings of 2026-11-29 without definitions, from before the official SDK: the paths are field numbers, and the names are our names. The SDK documents 5.0: the official names of these paths are in the [Field map of 5.0](#field-map-of-50). This field map was the source of mapping version 1 of the relay, which is retired (see [Field mappings of the gRPC frames](./README.md#field-mappings-of-the-grpc-frames)). The recordings are an Aegis Tiburon in a hangar of Checkmate: power, lights, landing gear, take-off, flight with boost, NAV mode and SCM, a quantum jump, the landing, the power off, the leave of the seat, the helmet, on foot, collisions with the shields off, a repair, a restock and a refuel, a grenade, a heal and a drink. A later recording of the same day (approximately 60 minutes) adds the player on foot, the pilot seat of an Anvil Hornet F7C-M Mk2, an EVA, and approximately 30 minutes of mining in the seat of a MISC Prospector in space. A recording of 2026-12-01 (9 minutes) adds a quantum jump of approximately 5 minutes in the pilot seat of an Origin 325a, the main menu and the stop of the game (see [Main menu and stop of the game](#main-menu-and-stop-of-the-game)).
 
 | Path | Type | Meaning |
 | - | - | - |
@@ -235,7 +235,7 @@ The recordings also show no quantum fuel (`3.2.8.3.3` is always absent, also dur
 
 #### Field map of 5.0
 
-The official names of the fields, and what our own recordings of 2026-12-18 show (PTU 5.0, build 13459838). Mapping version 4 of the relay reads these fields (start version `5.0`, see [Field mappings of the gRPC frames](./README.md#field-mappings-of-the-grpc-frames)). The meanings and the units are in the comments of [types.proto](../../../remote-control-program-definitions/game-telemetry-proto/proto/sc/game/telemetry/v1/types.proto). The raw data of the [Game Telemetry Inspector](./README.md#game-telemetry-inspector) shows the name and the path of each field.
+The official names of the fields, and what our own recordings of 2026-12-18 show (PTU 5.0, build 13459838). Mapping version 4 of the relay reads these fields (start version `5.0`, see [Field mappings of the gRPC frames](./README.md#field-mappings-of-the-grpc-frames)). The meanings and the units are in the comments of [types.proto](../../../pnpm-monorepo/packages/domain/game-telemetry-proto/proto/sc/game/telemetry/v1/types.proto). The raw data of the [Game Telemetry Inspector](./README.md#game-telemetry-inspector) shows the name and the path of each field.
 
 The recordings: the pilot seat of an RSI Apollo Medivac in a hangar of Levski (Nyx), with triggers of the actions of the power, the lights, the doors, the master modes, the operator modes, the flight settings and the weapon settings one by one; then approximately 10 minutes of the owner: the seat left, on foot, a contract tracked in the mobiGlas, the take-off, a quantum jump in NAV mode, the main menu, and back into the universe.
 
