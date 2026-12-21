@@ -107,7 +107,7 @@ const CONSUMERS: readonly ConsumerPart[] = [
   {
     name: "Game MFD",
     description:
-      "zeigt deine eigenen Live-Daten wie in einem Cockpit und löst Aktionen aus",
+      "zeigt deine Live-Daten und die deiner Gruppe wie in einem Cockpit und löst Aktionen aus",
     href: "/app/game-mfd",
   },
 ];

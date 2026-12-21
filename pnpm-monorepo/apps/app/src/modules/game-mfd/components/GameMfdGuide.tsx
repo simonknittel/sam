@@ -25,8 +25,10 @@ import {
   FaTableCellsLarge,
   FaTabletScreenButton,
   FaTowerBroadcast,
+  FaUsers,
 } from "react-icons/fa6";
 import editorScreenshot from "../assets/guide/editor.webp";
+import groupScreenshot from "../assets/guide/group.webp";
 import overviewScreenshot from "../assets/guide/overview.webp";
 import phoneScreenshot from "../assets/guide/phone.webp";
 import templatesScreenshot from "../assets/guide/templates.webp";
@@ -60,7 +62,8 @@ export const GameMfdGuide = ({ className }: Props) => (
 
           <GuideHighlight icon={FaShareNodes} title="Mit anderen teilen">
             Andere bekommen nur den Aufbau und sehen darin die Daten aus ihrem
-            eigenen Spiel, nie deine.
+            eigenen Spiel. Deine Daten sehen sie nur in einer Gruppe, und nur
+            wenn du sie ihnen freigibst.
           </GuideHighlight>
         </>
       }
@@ -103,7 +106,7 @@ export const GameMfdGuide = ({ className }: Props) => (
       lead="Ein Klick auf einen Screenshot zeigt ihn in voller Größe."
     >
       <GuideFeatureList
-        columns={GuideFeatureColumns.Three}
+        columns={GuideFeatureColumns.Two}
         features={[
           {
             icon: FaTableCellsLarge,
@@ -141,6 +144,21 @@ export const GameMfdGuide = ({ className }: Props) => (
                 Fliegen und eine für zu Fuß. Schaltest du im Widget{" "}
                 <UiLabel>PAGES</UiLabel> die Taste <UiLabel>AUTO</UiLabel> ein,
                 öffnet sich die passende Seite von selbst.
+              </>
+            ),
+          },
+          {
+            icon: FaUsers,
+            title: "Gruppen",
+            screenshot: groupScreenshot,
+            screenshotAlt:
+              "Drei Widgets GROUP mit den Werten und Tasten von sechs Citizens: als Karten, als Zeilen und als Kacheln",
+            content: (
+              <>
+                Das Widget <UiLabel>GROUP</UiLabel> zeigt dieselben Werte und
+                Tasten für jeden, der seine Live-Daten mit dir teilt. Mit{" "}
+                <UiLabel>ALL</UiLabel> drückst du eine Taste bei allen
+                gleichzeitig, bei denen sie gerade funktioniert.
               </>
             ),
           },

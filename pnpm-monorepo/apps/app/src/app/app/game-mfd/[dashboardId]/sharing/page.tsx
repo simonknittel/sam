@@ -75,6 +75,8 @@ const DashboardSharing = async ({ dashboardId }: DashboardSharingProps) => {
       <Tile heading="Teilen">
         <p className="mb-4 text-sm text-neutral-400">
           Du teilst nur das Dashboard. Alle sehen darin ihre eigenen Spieldaten.
+          In einer Gruppe sieht jeder nur die Live-Daten der Citizens, die sie
+          mit ihm teilen.
         </p>
 
         <DashboardSharingForm
