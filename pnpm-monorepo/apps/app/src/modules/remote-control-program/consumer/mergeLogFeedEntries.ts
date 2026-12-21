@@ -180,7 +180,7 @@ export const retainRelayEntries = (
   };
 };
 
-/** An owner of `listSharingOwners()` and its grants (decision 30) */
+/** An owner of `listLogAnalyzerSharingOwners()` and its grants (decision 30) */
 interface SharingOwnerGrants extends ReadAccessGrants {
   readonly citizen: { readonly id: string };
 }
@@ -196,7 +196,7 @@ interface RelayEntryFilterInput {
   /**
    * The other owners outside of `sharingOwners` whose access a read of the
    * app confirmed, when the list of the owners is not complete
-   * (`hasMoreOwners` of `listSharingOwners()`). The filter keeps all their
+   * (`hasMoreOwners` of `listLogAnalyzerSharingOwners()`). The filter keeps all their
    * entries: the read gave only the entries that the viewer can read.
    */
   readonly confirmedOwnerCitizenIds?: ReadonlySet<string>;

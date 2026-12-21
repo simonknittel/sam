@@ -1,10 +1,15 @@
-import { CapabilityId, WatchLeaseRenewal } from "@sam-monorepo/domain";
+import {
+  CapabilityId,
+  WatchLeaseRenewal,
+  type ReadAccessGrants,
+} from "@sam-monorepo/domain";
 import type * as z from "zod";
 import { requirePermission, type Actor } from "../actor.js";
+import type { CitizenReference } from "../citizenReference.js";
 import type { ApplicationContext } from "../context.js";
 import { ConflictError } from "../errors.js";
 import {
-  listSharingOwners,
+  listOwnersOfViewer,
   readFeedEntries,
   renewWatchLease,
   renewWatchLeaseInputSchema,
@@ -40,20 +45,43 @@ export const readLogAnalyzerEntries = async (
 };
 
 /**
+ * An owner and the grants that give the viewer access (decision 30).
+ * `getVisibleTimeRanges()` of the domain gives the entries of a time.
+ */
+export interface LogAnalyzerSharingOwner extends ReadAccessGrants {
+  readonly citizen: CitizenReference;
+}
+
+export interface LogAnalyzerSharingOwners {
+  /** Sorted by the handle */
+  readonly owners: LogAnalyzerSharingOwner[];
+  /** True when more owners share than the list contains */
+  readonly hasMoreOwners: boolean;
+}
+
+/**
  * The other owners whose entries the viewer can read now, with their grants
- * (see `listSharingOwners()`)
+ * (see `listOwnersOfViewer()`)
  *
  * @throws ForbiddenError without `logAnalyzer;read`, and the errors of
- * `listSharingOwners()`
+ * `listOwnersOfViewer()`
  */
 export const listLogAnalyzerSharingOwners = async (
   context: ApplicationContext,
   actor: Actor,
-) => {
+): Promise<LogAnalyzerSharingOwners> => {
   requireLogAnalyzerRead(actor);
-  return listSharingOwners(context, actor, {
-    capability_id: CapabilityId.LogEntries,
+  const { owners, hasMoreOwners } = await listOwnersOfViewer(context, actor, {
+    capabilityIds: [CapabilityId.LogEntries],
   });
+
+  return {
+    owners: owners.flatMap(({ citizen, grantsByCapabilityId }) => {
+      const grants = grantsByCapabilityId.get(CapabilityId.LogEntries);
+      return grants ? [{ citizen, ...grants }] : [];
+    }),
+    hasMoreOwners,
+  };
 };
 
 /** The feed shows the entries of all owners that the viewer can read */

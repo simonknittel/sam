@@ -27,14 +27,14 @@ export interface FriendList {
  * reads it at an interval for its badge, thus it gives no values of the
  * states: only the open popover watches them (see `watchFriendStates()`).
  *
- * @throws ForbiddenError the errors of `listLiveSharingOwners()`
+ * @throws ForbiddenError the errors of `listOwnersOfViewer()`
  */
 export const listFriends = async (
   context: ApplicationContext,
   actor: Actor,
 ): Promise<FriendList> => {
   const { viewer, friends, hasMoreFriends, currentStates } =
-    await readCurrentFriendStates(context, actor);
+    await readCurrentFriendStates(context, actor, {});
   const activeCitizenIds = new Set(
     currentStates.map(({ owner_id }) => owner_id),
   );
@@ -46,7 +46,7 @@ export const listFriends = async (
 
   return {
     viewer: toFriend(viewer),
-    friends: friends.map(toFriend),
+    friends: friends.map(({ citizen }) => toFriend(citizen)),
     hasMoreFriends,
   };
 };

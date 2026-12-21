@@ -1,7 +1,10 @@
 import type { AppRouter } from "@/server/api/root";
 import { KEEPALIVE_REQUEST_CONTEXT } from "@/trpc/keepaliveRequest";
 import type { RouterOutputs } from "@/trpc/react";
-import type { SharingOwner, SharingOwners } from "@sam-monorepo/application";
+import type {
+  LogAnalyzerSharingOwner,
+  LogAnalyzerSharingOwners,
+} from "@sam-monorepo/application";
 import {
   CapabilityId,
   FEED_DELIVERY_EVENT_NAME,
@@ -124,7 +127,7 @@ export interface LogEntriesFeedConsumerState {
   readonly isCatchingUp: boolean;
   readonly problem: ConsumerProblem | null;
   /** The other owners who share with the viewer now, sorted by the handle */
-  readonly sharingOwners: readonly SharingOwner[];
+  readonly sharingOwners: readonly LogAnalyzerSharingOwner[];
   /** More owners share than `sharingOwners` contains */
   readonly hasMoreSharingOwners: boolean;
 }
@@ -183,7 +186,9 @@ const isSameScope = (first: LogFeedScope, second: LogFeedScope) =>
   first.entryWindow.end?.getTime() === second.entryWindow.end?.getTime();
 
 /** A change of an owner or of its grants needs a new snapshot */
-const createSharingOwnersSignature = (owners: readonly SharingOwner[]) =>
+const createSharingOwnersSignature = (
+  owners: readonly LogAnalyzerSharingOwner[],
+) =>
   owners
     .map(({ citizen, liveTimeRange, hasHistory }) =>
       [
@@ -549,7 +554,7 @@ export class LogEntriesFeedConsumer {
 
   #applySharingOwners(
     session: Session,
-    { owners, hasMoreOwners }: SharingOwners,
+    { owners, hasMoreOwners }: LogAnalyzerSharingOwners,
   ) {
     if (this.#state.relayAvailability === RelayFeedAvailability.NotConfigured)
       return;

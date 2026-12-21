@@ -6,11 +6,11 @@ import {
 import type { Actor } from "../actor.js";
 import type { CitizenReference } from "../citizenReference.js";
 import type { ApplicationContext } from "../context.js";
-import { ForbiddenError } from "../errors.js";
 import {
-  listLiveSharingOwners,
+  listOwnersOfViewer,
   readCurrentStates,
-  RemoteControlProgramErrorMessage,
+  type ListOwnersOfViewerInput,
+  type OwnerOfViewer,
 } from "../remoteControlProgram/index.js";
 import { FRIEND_LIST_CAPABILITY_IDS } from "./friendListCapabilities.js";
 
@@ -22,8 +22,11 @@ const MAXIMUM_LISTED_FRIENDS = MAXIMUM_WATCHED_OWNERS - 1;
 
 export interface CurrentFriendStates {
   readonly viewer: CitizenReference;
-  /** Without the viewer, sorted by the handle */
-  readonly friends: CitizenReference[];
+  /**
+   * Without the viewer, sorted by the handle. Without `actionCapabilityId`,
+   * no friend has an action.
+   */
+  readonly friends: OwnerOfViewer[];
   /** True when more citizens share than the list contains */
   readonly hasMoreFriends: boolean;
   /**
@@ -37,30 +40,31 @@ export interface CurrentFriendStates {
 /**
  * The viewer and the other citizens who share the live data of a state of
  * the friend list with the viewer, with their stored states that are not
- * stale. It reads the stored states only, thus it starts no live lane.
+ * stale. It reads the stored states only, thus it starts no live lane. With
+ * `actionCapabilityId`, it also gives the actions of each friend (see
+ * `listOwnersOfViewer()`).
  *
- * @throws ForbiddenError the errors of `listLiveSharingOwners()`
+ * @throws ForbiddenError the errors of `listOwnersOfViewer()`
  */
 export const readCurrentFriendStates = async (
   context: ApplicationContext,
   actor: Actor,
+  { actionCapabilityId }: Pick<ListOwnersOfViewerInput, "actionCapabilityId">,
 ): Promise<CurrentFriendStates> => {
-  const { owners, hasMoreOwners } = await listLiveSharingOwners(
+  const { viewer, owners, hasMoreOwners } = await listOwnersOfViewer(
     context,
     actor,
-    { capabilityIds: FRIEND_LIST_CAPABILITY_IDS },
+    {
+      capabilityIds: FRIEND_LIST_CAPABILITY_IDS,
+      actionCapabilityId,
+      listingCapabilityIds: FRIEND_LIST_CAPABILITY_IDS,
+      isLiveOnly: true,
+    },
   );
-  // The use case refuses an actor without a citizen
-  if (!actor.citizen)
-    throw new ForbiddenError(RemoteControlProgramErrorMessage.CitizenMissing);
-
-  const viewer = { id: actor.citizen.id, handle: actor.citizen.handle };
-  const friends = owners
-    .slice(0, MAXIMUM_LISTED_FRIENDS)
-    .map(({ citizen }) => citizen);
+  const friends = owners.slice(0, MAXIMUM_LISTED_FRIENDS);
 
   const { states, serverTime } = await readCurrentStates(context, actor, {
-    owner_citizen_ids: [viewer, ...friends].map(({ id }) => id),
+    owner_citizen_ids: [viewer.id, ...friends.map(({ citizen }) => citizen.id)],
     capability_ids: [...FRIEND_LIST_CAPABILITY_IDS],
   });
 

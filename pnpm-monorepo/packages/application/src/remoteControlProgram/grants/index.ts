@@ -20,31 +20,19 @@ export {
   type WatchingViewers,
 } from "./findWatchingViewers.js";
 export {
-  listLiveSharingOwners,
-  type ListLiveSharingOwnersInput,
-  type LiveSharingOwner,
-  type LiveSharingOwners,
-} from "./listLiveSharingOwners.js";
+  listOwnersOfViewer,
+  type ListOwnersOfViewerInput,
+  type OwnerOfViewer,
+  type OwnersOfViewer,
+} from "./listOwnersOfViewer.js";
 export {
   listOwnShareGrants,
   type OwnShareGrants,
 } from "./listOwnShareGrants.js";
 export {
-  listRequestableOwners,
-  listRequestableOwnersInputSchema,
-  type ListRequestableOwnersInput,
-  type RequestableOwner,
-  type RequestableOwners,
-} from "./listRequestableOwners.js";
-export {
   listShareableEvents,
   type ShareableEvents,
 } from "./listShareableEvents.js";
-export {
-  listSharingOwners,
-  type SharingOwner,
-  type SharingOwners,
-} from "./listSharingOwners.js";
 export {
   MAXIMUM_ACTIVE_SHARE_GRANTS_PER_OWNER,
   type OwnShareGrant,

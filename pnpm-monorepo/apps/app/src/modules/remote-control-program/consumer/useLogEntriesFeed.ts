@@ -1,7 +1,7 @@
 import { useAuthentication } from "@/modules/auth/hooks/useAuthentication";
 import { useChannelsContext } from "@/modules/pusher/components/ChannelsContext";
 import { api } from "@/trpc/react";
-import type { SharingOwner } from "@sam-monorepo/application";
+import type { LogAnalyzerSharingOwner } from "@sam-monorepo/application";
 import { getRemoteControlProgramChannelName } from "@sam-monorepo/domain";
 import type { EntryWindow } from "@sam-monorepo/remote-control-program-runtime";
 import { useEffect, useState, useSyncExternalStore } from "react";
@@ -65,7 +65,7 @@ export interface LogEntriesFeed {
    */
   readonly incompleteUntil: Date | null;
   /** The other owners who share with the viewer now, sorted by the handle */
-  readonly sharingOwners: readonly SharingOwner[];
+  readonly sharingOwners: readonly LogAnalyzerSharingOwner[];
   /** More owners share than `sharingOwners` contains */
   readonly hasMoreSharingOwners: boolean;
 }

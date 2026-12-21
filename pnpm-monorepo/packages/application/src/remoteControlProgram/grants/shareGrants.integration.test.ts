@@ -47,10 +47,12 @@ import {
 } from "../../errors.js";
 import { RemoteControlProgramErrorMessage } from "../access/remoteControlProgramErrors.js";
 import { createShareGrant } from "./createShareGrant.js";
+import {
+  listOwnersOfViewer,
+  type OwnersOfViewer,
+} from "./listOwnersOfViewer.js";
 import { listOwnShareGrants } from "./listOwnShareGrants.js";
-import { listRequestableOwners } from "./listRequestableOwners.js";
 import { listShareableEvents } from "./listShareableEvents.js";
-import { listSharingOwners } from "./listSharingOwners.js";
 import { MAXIMUM_ACTIVE_SHARE_GRANTS_PER_OWNER } from "./ownShareGrant.js";
 import { revokeShareGrant } from "./revokeShareGrant.js";
 import { ShareGrantErrorMessage } from "./shareGrantErrors.js";
@@ -1036,8 +1038,8 @@ test("keeps a grant until its last role is deleted", async () => {
   const { context } = createTestApplicationContext();
   const listOwners = async () =>
     (
-      await listSharingOwners(context, viewer, {
-        capability_id: CapabilityId.LogEntries,
+      await listOwnersOfViewer(context, viewer, {
+        capabilityIds: [CapabilityId.LogEntries],
       })
     ).owners.map(({ citizen }) => citizen.handle);
 
@@ -1061,69 +1063,140 @@ test("keeps a grant until its last role is deleted", async () => {
   });
 });
 
-test("lists the other owners that share with the viewer now, with their grants", async () => {
+/** The handle of each listed owner, with its capabilities and actions */
+const summarizeOwners = ({ owners }: OwnersOfViewer) =>
+  owners.map(({ citizen, grantsByCapabilityId, actionNames }) => [
+    citizen.handle,
+    [...grantsByCapabilityId.keys()],
+    actionNames,
+  ]);
+
+test("lists the other owners that share with the viewer now, with the grants of each capability", async () => {
   const role = await prisma.role.create({ data: { name: "Pilots" } });
   const viewer = await createCitizenActor("viewer", VIEWER_PERMISSIONS, [
     role.id,
   ]);
-  const [citizenOwner, roleOwner, everyoneOwner, historyOwner, revokedOwner] =
-    await Promise.all(
-      [
-        "citizenOwner",
-        "roleOwner",
-        "everyoneOwner",
-        "historyOwner",
-        "revokedOwner",
-      ].map((handle) => createCitizenActor(handle)),
-    );
+  const [
+    citizenOwner,
+    roleOwner,
+    everyoneOwner,
+    historyOwner,
+    revokedOwner,
+    walletOwner,
+  ] = await Promise.all(
+    [
+      "citizenOwner",
+      "roleOwner",
+      "everyoneOwner",
+      "historyOwner",
+      "revokedOwner",
+      "walletOwner",
+    ].map(async (handle) => (await createCitizenActor(handle)).citizen!.id),
+  );
+  const viewerGrantee = toCitizenGrantee(viewer.citizen!.id);
+  await createShareGrantRow(citizenOwner!, viewerGrantee, {
+    startsAt: TWO_HOURS_AGO,
+  });
   await createShareGrantRow(
-    citizenOwner!.citizen!.id,
-    toCitizenGrantee(viewer.citizen!.id),
+    citizenOwner!,
+    viewerGrantee,
     { startsAt: TWO_HOURS_AGO },
+    [CapabilityId.WalletBalance],
   );
   await createShareGrantRow(
-    roleOwner!.citizen!.id,
+    roleOwner!,
     { granteeKind: GranteeKind.role, granteeRoleIds: [role.id] },
     { startsAt: ONE_HOUR_AGO, endsAt: IN_ONE_HOUR },
   );
-  await createShareGrantRow(everyoneOwner!.citizen!.id, EVERYONE_GRANTEE);
-  await createHistoryGrantRow(everyoneOwner!.citizen!.id, EVERYONE_GRANTEE);
-  await createHistoryGrantRow(
-    historyOwner!.citizen!.id,
-    toCitizenGrantee(viewer.citizen!.id),
-  );
-  await createShareGrantRow(
-    revokedOwner!.citizen!.id,
-    toCitizenGrantee(viewer.citizen!.id),
-    { startsAt: ONE_HOUR_AGO, revokedAt: TEST_NOW },
-  );
+  await createShareGrantRow(everyoneOwner!, EVERYONE_GRANTEE);
+  await createHistoryGrantRow(everyoneOwner!, EVERYONE_GRANTEE);
+  await createHistoryGrantRow(historyOwner!, viewerGrantee);
+  await createShareGrantRow(revokedOwner!, viewerGrantee, {
+    startsAt: ONE_HOUR_AGO,
+    revokedAt: TEST_NOW,
+  });
+  await createHistoryGrantRow(walletOwner!, viewerGrantee, undefined, [
+    CapabilityId.WalletBalance,
+  ]);
   const { context } = createTestApplicationContext();
-  const input = { capability_id: CapabilityId.LogEntries };
-  await expect(listSharingOwners(context, viewer, input)).resolves.toEqual({
+
+  await expect(
+    listOwnersOfViewer(context, viewer, {
+      capabilityIds: [CapabilityId.LogEntries],
+    }),
+  ).resolves.toEqual({
+    viewer: { id: viewer.citizen!.id, handle: "viewer" },
     owners: [
       {
-        citizen: { id: citizenOwner!.citizen!.id, handle: "citizenOwner" },
-        liveTimeRange: { start: TWO_HOURS_AGO, end: null },
-        hasHistory: false,
+        citizen: { id: citizenOwner, handle: "citizenOwner" },
+        grantsByCapabilityId: new Map([
+          [
+            CapabilityId.LogEntries,
+            {
+              liveTimeRange: { start: TWO_HOURS_AGO, end: null },
+              hasHistory: false,
+            },
+          ],
+        ]),
+        actionNames: [],
       },
       {
-        citizen: { id: everyoneOwner!.citizen!.id, handle: "everyoneOwner" },
-        liveTimeRange: { start: ONE_HOUR_AGO, end: null },
-        hasHistory: true,
+        citizen: { id: everyoneOwner, handle: "everyoneOwner" },
+        grantsByCapabilityId: new Map([
+          [
+            CapabilityId.LogEntries,
+            {
+              liveTimeRange: { start: ONE_HOUR_AGO, end: null },
+              hasHistory: true,
+            },
+          ],
+        ]),
+        actionNames: [],
       },
       {
-        citizen: { id: historyOwner!.citizen!.id, handle: "historyOwner" },
-        liveTimeRange: null,
-        hasHistory: true,
+        citizen: { id: historyOwner, handle: "historyOwner" },
+        grantsByCapabilityId: new Map([
+          [CapabilityId.LogEntries, { liveTimeRange: null, hasHistory: true }],
+        ]),
+        actionNames: [],
       },
       {
-        citizen: { id: roleOwner!.citizen!.id, handle: "roleOwner" },
-        liveTimeRange: { start: ONE_HOUR_AGO, end: IN_ONE_HOUR },
-        hasHistory: false,
+        citizen: { id: roleOwner, handle: "roleOwner" },
+        grantsByCapabilityId: new Map([
+          [
+            CapabilityId.LogEntries,
+            {
+              liveTimeRange: { start: ONE_HOUR_AGO, end: IN_ONE_HOUR },
+              hasHistory: false,
+            },
+          ],
+        ]),
+        actionNames: [],
       },
     ],
     hasMoreOwners: false,
   });
+  // Only a live grant lists an owner, but the data has all grants
+  await expect(
+    listOwnersOfViewer(context, viewer, {
+      capabilityIds: [CapabilityId.LogEntries, CapabilityId.WalletBalance],
+      isLiveOnly: true,
+    }).then(summarizeOwners),
+  ).resolves.toEqual([
+    ["citizenOwner", [CapabilityId.LogEntries, CapabilityId.WalletBalance], []],
+    ["everyoneOwner", [CapabilityId.LogEntries], []],
+    ["roleOwner", [CapabilityId.LogEntries], []],
+  ]);
+  // A grant on a capability that does not list an owner only adds to the data of a listed owner
+  await expect(
+    listOwnersOfViewer(context, viewer, {
+      capabilityIds: [CapabilityId.WalletBalance, CapabilityId.LogEntries],
+      listingCapabilityIds: [CapabilityId.WalletBalance],
+    }).then(summarizeOwners),
+  ).resolves.toEqual([
+    ["citizenOwner", [CapabilityId.WalletBalance, CapabilityId.LogEntries], []],
+    ["walletOwner", [CapabilityId.WalletBalance], []],
+  ]);
 
   const withoutRemoteControlProgramUse = createTestActor({
     userId: viewer.userId,
@@ -1132,7 +1205,9 @@ test("lists the other owners that share with the viewer now, with their grants",
     roleIds: [role.id],
   });
   await expect(
-    listSharingOwners(context, withoutRemoteControlProgramUse, input),
+    listOwnersOfViewer(context, withoutRemoteControlProgramUse, {
+      capabilityIds: [CapabilityId.LogEntries],
+    }),
   ).rejects.toThrow(
     new ForbiddenError(RemoteControlProgramErrorMessage.PermissionMissing),
   );
@@ -1239,50 +1314,27 @@ test("lists the other owners whose actions the viewer can request now, with the 
     data: { deletedAt: TEST_NOW, userId: null },
   });
   const { context } = createTestApplicationContext();
-  const input = { capability_id: CapabilityId.GameActions } as const;
+  const input = {
+    capabilityIds: [CapabilityId.PlayerStatus],
+    actionCapabilityId: CapabilityId.GameActions,
+  } as const;
 
-  await expect(listRequestableOwners(context, viewer, input)).resolves.toEqual({
-    owners: [
-      {
-        citizen: { id: citizenOwner, handle: "citizenOwner" },
-        // In the order of the game
-        actionNames: ["v_lights_on", "mobiglas", "v_self_destruct"],
-      },
-      {
-        citizen: { id: everyoneOwner, handle: "everyoneOwner" },
-        actionNames: GAME_ACTION_NAMES,
-      },
-      {
-        citizen: { id: roleOwner, handle: "roleOwner" },
-        actionNames: GAME_ACTION_NAMES,
-      },
-    ],
-    hasMoreOwners: false,
-  });
+  await expect(
+    listOwnersOfViewer(context, viewer, input).then(summarizeOwners),
+  ).resolves.toEqual([
+    // In the order of the game
+    ["citizenOwner", [], ["v_lights_on", "mobiglas", "v_self_destruct"]],
+    ["everyoneOwner", [], GAME_ACTION_NAMES],
+    ["liveOwner", [CapabilityId.PlayerStatus], []],
+    ["roleOwner", [], GAME_ACTION_NAMES],
+  ]);
   // The grant to everyone also names the owner of the grant to a different citizen
   await expect(
-    listRequestableOwners(context, otherCitizen, input),
-  ).resolves.toEqual({
-    owners: [
-      {
-        citizen: { id: everyoneOwner, handle: "everyoneOwner" },
-        actionNames: GAME_ACTION_NAMES,
-      },
-      {
-        citizen: { id: otherGranteeOwner, handle: "otherGranteeOwner" },
-        actionNames: GAME_ACTION_NAMES,
-      },
-    ],
-    hasMoreOwners: false,
-  });
-  // A grant for actions gives no data
-  await expect(
-    listSharingOwners(context, viewer, {
-      capability_id: CapabilityId.PlayerStatus,
-    }),
-  ).resolves.toMatchObject({
-    owners: [{ citizen: { id: liveOwner, handle: "liveOwner" } }],
-  });
+    listOwnersOfViewer(context, otherCitizen, input).then(summarizeOwners),
+  ).resolves.toEqual([
+    ["everyoneOwner", [], GAME_ACTION_NAMES],
+    ["otherGranteeOwner", [], GAME_ACTION_NAMES],
+  ]);
 
   const withoutRemoteControlProgramUse = createTestActor({
     userId: viewer.userId,
@@ -1291,13 +1343,13 @@ test("lists the other owners whose actions the viewer can request now, with the 
     roleIds: [role.id],
   });
   await expect(
-    listRequestableOwners(context, withoutRemoteControlProgramUse, input),
+    listOwnersOfViewer(context, withoutRemoteControlProgramUse, input),
   ).rejects.toThrow(
     new ForbiddenError(RemoteControlProgramErrorMessage.PermissionMissing),
   );
   // Admin mode replaces the permission, but not a grant (decision 4)
   await expect(
-    listRequestableOwners(
+    listOwnersOfViewer(
       context,
       createTestActor({
         userId: otherCitizen.userId,
@@ -1306,20 +1358,17 @@ test("lists the other owners whose actions the viewer can request now, with the 
         adminMode: true,
       }),
       input,
-    ),
-  ).resolves.toMatchObject({
-    owners: [
-      { citizen: { id: everyoneOwner, handle: "everyoneOwner" } },
-      { citizen: { id: otherGranteeOwner, handle: "otherGranteeOwner" } },
-    ],
-    hasMoreOwners: false,
-  });
+    ).then(summarizeOwners),
+  ).resolves.toEqual([
+    ["everyoneOwner", [], GAME_ACTION_NAMES],
+    ["otherGranteeOwner", [], GAME_ACTION_NAMES],
+  ]);
 
   const { context: turnedOffContext } = createTestApplicationContext({
     isRemoteControlProgramTurnedOff: async () => true,
   });
   await expect(
-    listRequestableOwners(turnedOffContext, viewer, input),
+    listOwnersOfViewer(turnedOffContext, viewer, input),
   ).rejects.toThrow(
     new ForbiddenError(RemoteControlProgramErrorMessage.ProgramTurnedOff),
   );
