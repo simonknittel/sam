@@ -16,6 +16,12 @@ export interface RefusedStateField {
    * `value.vitals.heart_rate`. It contains no value.
    */
   readonly field: string;
+  /**
+   * Why the schema refused the field, without the value: the code of the Zod
+   * issue, for example `too_small` for an empty text, `too_big` for a text
+   * that is too long, and `custom` for a text with a null character
+   */
+  readonly issueCode: z.core.$ZodIssueCode;
 }
 
 /**
@@ -108,11 +114,11 @@ export const checkStatePart = <Value>(
   const result = schema.safeParse(value);
   if (result.success) return result.data;
 
+  const [issue] = result.error.issues;
   refusedFields.push({
     capabilityId,
-    field: [...path, ...(result.error.issues[0]?.path ?? [])]
-      .map(String)
-      .join("."),
+    field: [...path, ...(issue?.path ?? [])].map(String).join("."),
+    issueCode: issue?.code ?? "custom",
   });
   return null;
 };

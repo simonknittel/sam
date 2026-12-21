@@ -295,6 +295,7 @@ test("a field of the vitals outside of its schema makes only the vitals null", (
       {
         capabilityId: CapabilityId.PlayerStatus,
         field: "value.vitals.heart_rate",
+        issueCode: "too_big",
       },
     ],
   });
@@ -306,22 +307,27 @@ describe("a field of the vehicle outside of its schema makes only the vehicle nu
       description: "more shield faces than the limit",
       fields: [message(10, bytes(2, toPackedFloats(Array(17).fill(1))))],
       field: "value.vehicle.shields.faces",
+      issueCode: "too_big",
     },
     {
       description: "a hull health above 1",
       fields: [float(11, 1.5)],
       field: "value.vehicle.hull_health",
+      issueCode: "too_big",
     },
     {
       description: "a destination of the quantum travel without a name",
       fields: [message(13, message(4, text(1, "RestStop_Nyx_Example_001")))],
       field: "value.vehicle.quantum_travel.destination.name",
+      issueCode: "too_small",
     },
-  ])("$description", ({ fields, field }) => {
+  ])("$description", ({ fields, field, issueCode }) => {
     expect(map(vehicle(...fields), message(6, vitals()))).toEqual({
       ...RESULT,
       values: [toPlayerStatus({ vitals: VITALS })],
-      refusedFields: [{ capabilityId: CapabilityId.PlayerStatus, field }],
+      refusedFields: [
+        { capabilityId: CapabilityId.PlayerStatus, field, issueCode },
+      ],
     });
   });
 });
@@ -339,6 +345,7 @@ test("a weapon without a name makes only the weapons null", () => {
       {
         capabilityId: CapabilityId.PlayerStatus,
         field: "value.weapons.weapons.1.name",
+        issueCode: "too_small",
       },
     ],
   });
@@ -388,6 +395,7 @@ describe("the tracked contract", () => {
         {
           capabilityId: CapabilityId.PlayerStatus,
           field: "value.tracked_contract.title",
+          issueCode: "too_small",
         },
       ],
       trackedContract: TrackedContractInFrame.Details,
@@ -445,6 +453,7 @@ describe("the location", () => {
         {
           capabilityId: CapabilityId.Location,
           field: "value.jurisdiction.name",
+          issueCode: "too_small",
         },
       ],
     });
@@ -494,6 +503,7 @@ test("a debug info outside of its schema makes only the debug info null", () => 
       {
         capabilityId: CapabilityId.GameSession,
         field: "value.debug.universe_time",
+        issueCode: "too_big",
       },
     ],
   });

@@ -222,7 +222,7 @@ export const createRelayMetrics = () => {
       {
         unit: "{field}",
         description:
-          "The fields of the decoded frames that the schemas of the states refused, with the attributes capability_id, field and mapping_version",
+          "The fields of the decoded frames that the schemas of the states refused, with the attributes capability_id, field, issue_code (the code of the Zod issue, for example too_small) and mapping_version",
       },
     ),
   };

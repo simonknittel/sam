@@ -682,7 +682,7 @@ test("refuses a text that the database does not accept, and stores the frame", a
     createStream(owner).publish(0, [[withNullCharacter(PILOT_FRAME), 0]]),
   ).resolves.toMatchObject({
     result: AcknowledgementResult.Accepted,
-    frames: { frameCount: 1, refusedFields: [{}] },
+    frames: { frameCount: 1, refusedFields: [{ issueCode: "custom" }] },
   });
   expect(await findFieldValues("vehicle.class_name")).toEqual([]);
 });
@@ -802,7 +802,7 @@ test("a frame that does not decode gives no values, and a refused field gives no
     [1_000, "RSI_Apollo_Medivac"],
   ]);
 
-  // The reasons, the game version and the paths of the fields: no frame and no value
+  // The reasons, the game version, the paths of the fields and the codes of the issues: no frame and no value
   const logContext = {
     ownerCitizenId: owner.citizen!.id,
     runtimeId: RUNTIME_ID,
@@ -827,6 +827,7 @@ test("a frame that does not decode gives no values, and a refused field gives no
           {
             capabilityId: CapabilityId.PlayerStatus,
             field: "value.vitals.heart_rate",
+            issueCode: "too_big",
           },
         ],
       },

@@ -126,7 +126,11 @@ const toUniqueRefusedFields = (refusedFields: readonly RefusedStateField[]) =>
   Array.from(
     new Map(
       refusedFields.map((refusedField) => [
-        JSON.stringify([refusedField.capabilityId, refusedField.field]),
+        JSON.stringify([
+          refusedField.capabilityId,
+          refusedField.field,
+          refusedField.issueCode,
+        ]),
         refusedField,
       ]),
     ).values(),

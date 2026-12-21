@@ -1249,10 +1249,11 @@ export class RelayConnection {
           mapping_version: mappingVersion,
           result,
         });
-    for (const { capabilityId, field } of frames.refusedFields)
+    for (const { capabilityId, field, issueCode } of frames.refusedFields)
       metrics.refusedStateFields.add(1, {
         capability_id: capabilityId,
         field,
+        issue_code: issueCode,
         mapping_version: mappingVersion,
       });
     for (const state of output.states)
