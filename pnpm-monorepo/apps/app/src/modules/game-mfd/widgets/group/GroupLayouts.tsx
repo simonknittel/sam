@@ -192,6 +192,7 @@ export const GroupCards = ({ widget, items }: GroupLayoutProps) => {
     DashboardGroupLayout.Cards,
     items.length,
     slotSize,
+    widget,
   );
   const gaugeCells = widget.cells.filter(
     ({ kind }) => kind === DashboardGroupCellKind.Gauge,
@@ -258,6 +259,7 @@ export const GroupTiles = ({ widget, items }: GroupLayoutProps) => {
     DashboardGroupLayout.Tiles,
     items.length,
     slotSize,
+    widget,
   );
   const [cell] = widget.cells;
   if (!cell) return null;

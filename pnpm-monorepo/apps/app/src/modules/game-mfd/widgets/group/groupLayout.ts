@@ -109,28 +109,58 @@ export interface GridArrangement {
 }
 
 /**
- * The grid of the cards and the tiles with the largest slots. It depends only
- * on the number of slots and on the design size, thus not on the size of the
- * tile.
+ * Grids with slots that are at most this much smaller than the largest slots
+ * count as equal. Of these, the grid with the slot proportions nearest to the
+ * design of the slot wins. Example: a wide widget shows 7 cards as 4 + 3 wide
+ * cards, not as 7 tall cards with a small difference in size.
+ */
+const EQUAL_SCALE_TOLERANCE = 0.05;
+
+/**
+ * The grid of the cards and the tiles with the largest slots, in the
+ * proportions of the widget. It uses the size of the widget in the document,
+ * not a measurement, thus a widget looks the same on each screen.
  */
 export const arrangeGroupGrid = (
   layout: DashboardGroupLayout,
   slotCount: number,
   slotSize: DashboardWidgetSize,
+  widgetSize: DashboardWidgetSize,
 ): GridArrangement => {
   const designSize = DESIGN_SIZES[layout];
-  const areaWidth = designSize.width - SLOT_AREA_INSETS.width;
-  const areaHeight = designSize.height - SLOT_AREA_INSETS.height;
+  // As in `HudScale`: the smaller side gives the scale, and the other side
+  // keeps the space that is left
+  const widgetScale = Math.min(
+    widgetSize.width / designSize.width,
+    widgetSize.height / designSize.height,
+  );
+  const areaWidth = widgetSize.width / widgetScale - SLOT_AREA_INSETS.width;
+  const areaHeight = widgetSize.height / widgetScale - SLOT_AREA_INSETS.height;
+  const slotProportion = slotSize.width / slotSize.height;
+  const count = Math.max(slotCount, 1);
 
-  let best = { columns: 1, rows: Math.max(slotCount, 1), scale: 0 };
-  for (let columns = 1; columns <= slotCount; columns++) {
-    const rows = Math.ceil(slotCount / columns);
-    const scale = Math.min(
-      areaWidth / (columns * slotSize.width),
-      areaHeight / (rows * slotSize.height),
-    );
-    if (scale > best.scale) best = { columns, rows, scale };
+  const arrangements = [];
+  for (let columns = 1; columns <= count; columns++) {
+    const rows = Math.ceil(count / columns);
+    // Fewer columns give the same rows, thus this grid has an empty column
+    if (columns > 1 && Math.ceil(count / (columns - 1)) === rows) continue;
+
+    const cellWidth = areaWidth / columns;
+    const cellHeight = areaHeight / rows;
+    arrangements.push({
+      columns,
+      rows,
+      scale: Math.min(cellWidth / slotSize.width, cellHeight / slotSize.height),
+      distortion: Math.abs(Math.log(cellWidth / cellHeight / slotProportion)),
+    });
   }
+
+  const largestScale = Math.max(...arrangements.map(({ scale }) => scale));
+  const best = arrangements
+    .filter(({ scale }) => scale >= largestScale * (1 - EQUAL_SCALE_TOLERANCE))
+    .reduce((nearest, arrangement) =>
+      arrangement.distortion < nearest.distortion ? arrangement : nearest,
+    );
 
   return { columns: best.columns, rows: best.rows };
 };
