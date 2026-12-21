@@ -37,7 +37,6 @@ import {
   getRefusalReasonOfProtocolVersion,
   GRPC_CONNECTOR,
   isActionRuleOn,
-  isCapabilitySourceAnnounced,
   isConnectorAnnounced,
   parseBinaryUpMessage,
   parseUpMessage,
@@ -1143,17 +1142,6 @@ export class RelayConnection {
     const runtime = this.#requireRuntime();
     const batch = message.content;
 
-    if (
-      this.#announcement === null ||
-      !isCapabilitySourceAnnounced(this.#announcement, batch)
-    ) {
-      this.#refuseMessage(
-        message,
-        AcknowledgementErrorCode.CapabilityNotAnnounced,
-      );
-      return;
-    }
-
     const startedAt = performance.now();
     const recordDuration = (result: UploadResult) =>
       metrics.uploadDuration.record(
@@ -1165,6 +1153,7 @@ export class RelayConnection {
     try {
       output = await appendFeedEntries(context, runtime.actor, {
         runtime_id: runtime.runtimeId,
+        announcement: this.#announcement,
         batch,
       });
     } catch (error) {

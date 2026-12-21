@@ -6,5 +6,6 @@
 export { RemoteControlProgramErrorMessage } from "./remoteControlProgramErrors.js";
 export {
   canUseRemoteControlProgram,
+  requireRemoteControlProgramOn,
   requireRemoteControlProgramUse,
 } from "./remoteControlProgramPermissions.js";

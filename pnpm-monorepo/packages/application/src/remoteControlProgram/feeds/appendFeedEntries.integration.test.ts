@@ -19,7 +19,9 @@ import { truncateAllTables } from "../../../test/database.js";
 import {
   createCitizenActor,
   createJoinPuLine,
+  GRPC_ANNOUNCEMENT,
   HOUR_MILLISECONDS,
+  LOG_FILE_ANNOUNCEMENT,
   ONE_HOUR_AGO,
 } from "../../../test/remoteControlProgram.js";
 import { ForbiddenError } from "../../errors.js";
@@ -80,6 +82,7 @@ const createInput = (
   connectorVersion = CONNECTOR_CATALOG[ConnectorId.LogFile].version,
 ): AppendFeedEntriesInput => ({
   runtime_id: RUNTIME_ID,
+  announcement: LOG_FILE_ANNOUNCEMENT,
   batch: {
     capability_id: CapabilityId.LogEntries,
     capability_version: LOG_ENTRIES_CAPABILITY.version,
@@ -274,7 +277,7 @@ test("refuses each line with an IP address, a different pattern or too much text
   );
 });
 
-test("refuses the batches while the program is off, of an unknown connector version and of a user without the permission", async () => {
+test("refuses the batches while the program is off, of an unknown connector version, without the capability in the announcement and of a user without the permission", async () => {
   const owner = await createOwner();
   const input = createInput([createJoinPuEntry(ONE_HOUR_AGO, 1)]);
   const refusal = (errorCode: AcknowledgementErrorCode) => ({
@@ -305,6 +308,19 @@ test("refuses the batches while the program is off, of an unknown connector vers
       ),
     ),
   ).resolves.toEqual(refusal(AcknowledgementErrorCode.MessageNotValid));
+  // The runtime sends the batch again after its next `announce`, thus no entry counts
+  for (const announcement of [null, GRPC_ANNOUNCEMENT])
+    await expect(
+      appendFeedEntries(context, owner, { ...input, announcement }),
+    ).resolves.toEqual({
+      result: AcknowledgementResult.Refused,
+      errorCode: AcknowledgementErrorCode.CapabilityNotAnnounced,
+      counts: {
+        newEntryCount: 0,
+        duplicateEntryCount: 0,
+        refusedEntryCount: 0,
+      },
+    });
   await expect(
     appendFeedEntries(
       context,

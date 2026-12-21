@@ -1,10 +1,8 @@
 import { RELAY_LIMITS } from "@sam-monorepo/domain";
 import type { Actor } from "../../actor.js";
 import type { ApplicationContext } from "../../context.js";
-import { ForbiddenError } from "../../errors.js";
 import { withSpan } from "../../withSpan.js";
-import { RemoteControlProgramErrorMessage } from "../access/remoteControlProgramErrors.js";
-import { requireRemoteControlProgramUse } from "../access/remoteControlProgramPermissions.js";
+import { requireRemoteControlProgramOn } from "../access/remoteControlProgramPermissions.js";
 
 /**
  * The content of a `feed_entry_keys_request`: the relay service checked it
@@ -46,12 +44,7 @@ export const findOwnFeedEntryKeys = (
   input: FindOwnFeedEntryKeysInput,
 ): Promise<OwnFeedEntryKeys> =>
   withSpan(context, "findOwnFeedEntryKeys", async () => {
-    const citizen = requireRemoteControlProgramUse(actor);
-
-    if (await context.isRemoteControlProgramTurnedOff())
-      throw new ForbiddenError(
-        RemoteControlProgramErrorMessage.ProgramTurnedOff,
-      );
+    const citizen = await requireRemoteControlProgramOn(context, actor);
 
     const rows = await context.prisma.logAnalyzerEntry.findMany({
       where: {

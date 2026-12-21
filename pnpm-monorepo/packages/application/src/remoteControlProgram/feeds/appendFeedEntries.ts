@@ -1,10 +1,12 @@
 import {
   AcknowledgementErrorCode,
   AcknowledgementResult,
+  announceContentSchema,
   CONNECTOR_CATALOG,
   containsIpAddress,
   createLogEntryHash,
   feedEntriesContentSchema,
+  isCapabilitySourceAnnounced,
   LOG_ENTRIES_CAPABILITY,
   matchLogAnalyzerEntryLine,
   runtimeIdSchema,
@@ -14,10 +16,8 @@ import {
 import * as z from "zod";
 import type { Actor } from "../../actor.js";
 import type { ApplicationContext } from "../../context.js";
-import { ForbiddenError } from "../../errors.js";
 import { withSpan } from "../../withSpan.js";
-import { RemoteControlProgramErrorMessage } from "../access/remoteControlProgramErrors.js";
-import { requireRemoteControlProgramUse } from "../access/remoteControlProgramPermissions.js";
+import { requireRemoteControlProgramOn } from "../access/remoteControlProgramPermissions.js";
 import {
   FEED_LOG_ENTRY_SELECT,
   toFeedLogEntry,
@@ -27,6 +27,8 @@ import {
 export const appendFeedEntriesInputSchema = z.object({
   /** The runtime of the connection (`RuntimeConnection.runtimeId`) */
   runtime_id: runtimeIdSchema,
+  /** The last announcement of the connection. Null before the first `announce`. */
+  announcement: announceContentSchema.nullable(),
   /** The content of one `feed_entries` message */
   batch: feedEntriesContentSchema,
 });
@@ -38,11 +40,13 @@ export type AppendFeedEntriesInput = z.output<
 /**
  * The error codes of the `ack` of a refused batch. `message_not_valid`: the
  * connector does not supply the capability, or the relay does not know the
- * version of the connector. `entries_not_valid`: no entry of the batch is
- * valid.
+ * version of the connector. `capability_not_announced`: the announcement does
+ * not contain the capability with the versions of the batch.
+ * `entries_not_valid`: no entry of the batch is valid.
  */
 export type FeedEntriesRefusal =
   | AcknowledgementErrorCode.MessageNotValid
+  | AcknowledgementErrorCode.CapabilityNotAnnounced
   | AcknowledgementErrorCode.EntriesNotValid;
 
 /** The counts of `recordFeedEntryUploadCounts()` */
@@ -137,8 +141,17 @@ const findBatchProblem = (batch: FeedEntriesContent) => {
   return null;
 };
 
+/** The runtime sends the batch again after its next `announce`, thus the batch counts nothing */
+const NOT_ANNOUNCED_REFUSAL: AppendFeedEntriesOutput = {
+  result: AcknowledgementResult.Refused,
+  errorCode: AcknowledgementErrorCode.CapabilityNotAnnounced,
+  counts: { newEntryCount: 0, duplicateEntryCount: 0, refusedEntryCount: 0 },
+};
+
 const toRefusal = (
-  errorCode: FeedEntriesRefusal,
+  errorCode:
+    | AcknowledgementErrorCode.MessageNotValid
+    | AcknowledgementErrorCode.EntriesNotValid,
   batch: FeedEntriesContent,
 ): AppendFeedEntriesOutput => ({
   result: AcknowledgementResult.Refused,
@@ -153,8 +166,8 @@ const toRefusal = (
 /**
  * Stores one batch of a runtime of the actor (the owner): the relay service
  * calls it for each `feed_entries` message, with the actor of the
- * `RuntimeConnection`. It checks the permission, the catalog and the
- * Unleash flag, and then each entry. An entry that is not
+ * `RuntimeConnection`. It checks the permission, the Unleash flag, the
+ * catalog and the announcement, and then each entry. An entry that is not
  * valid does not refuse the batch: the relay stores the valid entries and
  * counts the other entries as refused. Thus one defective line, for example
  * from a difference of the regular expression engines of the runtimes, does
@@ -189,8 +202,8 @@ export const appendFeedEntries = (
   input: AppendFeedEntriesInput,
 ): Promise<AppendFeedEntriesOutput> =>
   withSpan(context, "appendFeedEntries", async (span) => {
-    const citizen = requireRemoteControlProgramUse(actor);
-    const { batch } = input;
+    const citizen = await requireRemoteControlProgramOn(context, actor);
+    const { batch, announcement } = input;
     span.setAttributes({
       "remote_control_program.capability_id": batch.capability_id,
       "remote_control_program.entry_count": batch.entries.length,
@@ -198,11 +211,11 @@ export const appendFeedEntries = (
 
     const batchProblem = findBatchProblem(batch);
     if (batchProblem) return toRefusal(batchProblem, batch);
-
-    if (await context.isRemoteControlProgramTurnedOff())
-      throw new ForbiddenError(
-        RemoteControlProgramErrorMessage.ProgramTurnedOff,
-      );
+    if (
+      announcement === null ||
+      !isCapabilitySourceAnnounced(announcement, batch)
+    )
+      return NOT_ANNOUNCED_REFUSAL;
 
     const now = context.now();
     const checkedEntries = batch.entries.map((entry) => ({
