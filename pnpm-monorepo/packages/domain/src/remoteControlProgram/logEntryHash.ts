@@ -1,5 +1,4 @@
 import {
-  createLogAnalyzerEntryHash,
   getOldestLogAnalyzerEntryVersion,
   type LogAnalyzerEntryType,
 } from "../logAnalyzer/logAnalyzerEntries.js";
@@ -12,18 +11,30 @@ import { replaceIpAddresses } from "./ipAddressMarker.js";
  * and the raw line with the IP marker (see `ipAddressMarker.ts`).
  *
  * With the oldest type, two runtimes with different versions of a pattern
- * give the same hash for the same line. The formula is immutable data, like
- * the IP rule. The shared test data in
+ * give the same hash for the same line. No type has a line break, thus the
+ * first line break is always the separator, and two different entries cannot
+ * give the same text, also when a raw line spans two lines of the log. The
+ * formula is immutable data, like the IP rule. The shared test data in
  * `remote-control-program-fixtures/log-entry-hash/` contains examples.
+ *
+ * The server and the browser both have the Web Crypto API, thus they give the
+ * same hashes.
  */
-export const createLogEntryHash = (
+export const createLogEntryHash = async (
   type: LogAnalyzerEntryType,
   lineWithMarker: string,
-) =>
-  createLogAnalyzerEntryHash(
-    getOldestLogAnalyzerEntryVersion(type),
-    lineWithMarker,
+) => {
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(
+      `${getOldestLogAnalyzerEntryVersion(type)}\n${lineWithMarker}`,
+    ),
   );
+
+  return Array.from(new Uint8Array(digest), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
+};
 
 /** A raw line of the log, ready for the upload */
 export interface PreparedLogEntryLine {

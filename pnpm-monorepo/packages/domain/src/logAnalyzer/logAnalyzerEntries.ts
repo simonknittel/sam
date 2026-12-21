@@ -772,28 +772,6 @@ export const matchNewestLogAnalyzerEntryVersion = (
   return match ? { type, match } : null;
 };
 
-/**
- * No type holds a line break, thus the first line break is always the separator
- * and two different entries cannot collide, even though a raw line can span two
- * log lines.
- *
- * The Web Crypto API serves the server and the browser alike, so that the
- * client compares against the very hashes the server stores.
- */
-export const createLogAnalyzerEntryHash = async (
-  type: LogAnalyzerEntryType,
-  rawLine: string,
-) => {
-  const digest = await crypto.subtle.digest(
-    "SHA-256",
-    new TextEncoder().encode(`${type}\n${rawLine}`),
-  );
-
-  return Array.from(new Uint8Array(digest), (byte) =>
-    byte.toString(16).padStart(2, "0"),
-  ).join("");
-};
-
 export const LOG_ANALYZER_ENTRY_HASH_PATTERN = /^[0-9a-f]{64}$/;
 
 /** The limit of one batch of the capability `log_entries` */
