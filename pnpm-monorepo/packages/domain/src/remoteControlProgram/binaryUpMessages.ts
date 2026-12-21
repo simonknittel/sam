@@ -5,9 +5,7 @@ import {
   grpcFrameContextSchema,
   messageIdSchema,
   protocolVersionSchema,
-  RelayMessageParseProblem,
   timeSchema,
-  type RelayMessageParseResult,
 } from "./protocol.js";
 
 /**
@@ -89,15 +87,21 @@ export type BinaryUpMessageOfType<Type extends BinaryUpMessageType> = Extract<
   { readonly type: Type }
 >;
 
-const BINARY_UP_MESSAGE_TYPES: ReadonlySet<string> = new Set(
-  Object.values(BinaryUpMessageType),
-);
+export type BinaryUpMessageParseResult =
+  | { readonly success: true; readonly message: BinaryUpMessage }
+  | {
+      readonly success: false;
+      /**
+       * The id of a header with a valid envelope, thus the relay can refuse
+       * the message with an `ack`
+       */
+      readonly messageId: string | null;
+    };
 
 /** What the relay needs of a header that does not match its schema */
 const headerEnvelopeSchema = z.object({
   type: z.string(),
   id: messageIdSchema.optional(),
-  protocol_version: protocolVersionSchema.optional(),
 });
 
 export const createBinaryUpMessage = (
@@ -149,29 +153,16 @@ const parseHeaderJson = (header: Uint8Array): unknown => {
  */
 export const parseBinaryUpMessage = (
   message: Uint8Array,
-): RelayMessageParseResult<BinaryUpMessage> => {
-  const fail = (
-    problem: RelayMessageParseProblem,
-    envelope?: z.infer<typeof headerEnvelopeSchema>,
-  ) =>
-    ({
-      success: false,
-      problem,
-      messageId: envelope?.id ?? null,
-      protocolVersion: envelope?.protocol_version ?? null,
-    }) as const;
+): BinaryUpMessageParseResult => {
+  const fail = (messageId: string | null = null) =>
+    ({ success: false, messageId }) as const;
 
   const parts = splitMessage(message);
-  if (parts === null)
-    return fail(RelayMessageParseProblem.BinaryFormatNotValid);
+  if (parts === null) return fail();
 
   const value = parseHeaderJson(parts.header);
-  if (value === undefined) return fail(RelayMessageParseProblem.NotJson);
-
   const envelope = headerEnvelopeSchema.safeParse(value);
-  if (!envelope.success) return fail(RelayMessageParseProblem.EnvelopeNotValid);
-  if (!BINARY_UP_MESSAGE_TYPES.has(envelope.data.type))
-    return fail(RelayMessageParseProblem.UnknownType, envelope.data);
+  if (!envelope.success) return fail();
 
   const header = binaryUpMessageHeaderSchema.safeParse(value);
   const { frames } = parts;
@@ -181,7 +172,7 @@ export const parseBinaryUpMessage = (
     // A message has bytes exactly when it has frames
     (header.data.content.frame_count === 0) !== (frames.length === 0)
   )
-    return fail(RelayMessageParseProblem.ContentNotValid, envelope.data);
+    return fail(envelope.data.id ?? null);
 
   return { success: true, message: { ...header.data, frames } };
 };

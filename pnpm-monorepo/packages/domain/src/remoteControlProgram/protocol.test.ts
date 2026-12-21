@@ -25,7 +25,6 @@ import {
   parseDownMessage,
   parseUpMessage,
   RELAY_PROTOCOL_VERSION,
-  RelayMessageParseProblem,
   UpMessageType,
 } from "./protocol.js";
 
@@ -58,7 +57,6 @@ test("refuses a batch above the limit of the capability, with the id of the mess
 
   expect(parseUpMessage(JSON.stringify(batch))).toEqual({
     success: false,
-    problem: RelayMessageParseProblem.ContentNotValid,
     messageId: batch.id,
     protocolVersion: batch.protocol_version,
   });
@@ -71,7 +69,6 @@ test("refuses an unknown message type", () => {
     parseUpMessage(JSON.stringify({ ...heartbeat, type: "screen_frames" })),
   ).toEqual({
     success: false,
-    problem: RelayMessageParseProblem.UnknownType,
     messageId: heartbeat.id,
     protocolVersion: heartbeat.protocol_version,
   });

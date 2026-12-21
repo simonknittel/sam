@@ -803,20 +803,10 @@ export const createDownMessage = <Type extends DownMessageType>(
     content,
   }) as DownMessageOfType<Type>;
 
-export enum RelayMessageParseProblem {
-  /** A binary message without a complete header */
-  BinaryFormatNotValid = "binary_format_not_valid",
-  NotJson = "not_json",
-  EnvelopeNotValid = "envelope_not_valid",
-  UnknownType = "unknown_type",
-  ContentNotValid = "content_not_valid",
-}
-
 export type RelayMessageParseResult<Message> =
   | { readonly success: true; readonly message: Message }
   | {
       readonly success: false;
-      readonly problem: RelayMessageParseProblem;
       /**
        * The id of a message with a valid envelope, thus the relay can refuse
        * it with an `ack`
@@ -833,42 +823,22 @@ export type RelayMessageParseResult<Message> =
 const parseMessage = <Message>(
   text: string,
   schema: z.ZodType<Message>,
-  messageTypes: ReadonlySet<string>,
 ): RelayMessageParseResult<Message> => {
   let value: unknown;
   try {
     value = JSON.parse(text);
   } catch {
-    return {
-      success: false,
-      problem: RelayMessageParseProblem.NotJson,
-      messageId: null,
-      protocolVersion: null,
-    };
+    return { success: false, messageId: null, protocolVersion: null };
   }
 
   const envelope = envelopeSchema.safeParse(value);
   if (!envelope.success)
-    return {
-      success: false,
-      problem: RelayMessageParseProblem.EnvelopeNotValid,
-      messageId: null,
-      protocolVersion: null,
-    };
-
-  if (!messageTypes.has(envelope.data.type))
-    return {
-      success: false,
-      problem: RelayMessageParseProblem.UnknownType,
-      messageId: envelope.data.id,
-      protocolVersion: envelope.data.protocol_version,
-    };
+    return { success: false, messageId: null, protocolVersion: null };
 
   const message = schema.safeParse(value);
   if (!message.success)
     return {
       success: false,
-      problem: RelayMessageParseProblem.ContentNotValid,
       messageId: envelope.data.id,
       protocolVersion: envelope.data.protocol_version,
     };
@@ -876,21 +846,13 @@ const parseMessage = <Message>(
   return { success: true, message: message.data };
 };
 
-const UP_MESSAGE_TYPES: ReadonlySet<string> = new Set(
-  Object.values(UpMessageType),
-);
-
-const DOWN_MESSAGE_TYPES: ReadonlySet<string> = new Set(
-  Object.values(DownMessageType),
-);
-
 /**
  * Reads the text of one WebSocket message of a runtime. The relay service
  * limits the size of the text before (`RELAY_LIMITS.maximumMessageBytes`).
  */
 export const parseUpMessage = (text: string) =>
-  parseMessage(text, upMessageSchema, UP_MESSAGE_TYPES);
+  parseMessage(text, upMessageSchema);
 
 /** Reads the text of one WebSocket message of the relay */
 export const parseDownMessage = (text: string) =>
-  parseMessage(text, downMessageSchema, DOWN_MESSAGE_TYPES);
+  parseMessage(text, downMessageSchema);
