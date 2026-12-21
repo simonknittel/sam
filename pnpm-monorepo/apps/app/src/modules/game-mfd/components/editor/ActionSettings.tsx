@@ -37,15 +37,21 @@ const HOLD_SECONDS = [0.5, 1, 2, 3, 5, 10];
 const formatSeconds = (seconds: number) =>
   `${seconds.toLocaleString("de-DE")} ${seconds === 1 ? "Sekunde" : "Sekunden"}`;
 
-type ActionDashboardWidget =
-  DashboardWidgetWithSettings<DashboardWidgetSettings.Action>;
+/** An action widget, or an action cell of a group widget */
+type ActionValue = Pick<
+  DashboardWidgetWithSettings<DashboardWidgetSettings.Action>,
+  "action_name" | "hold_milliseconds"
+>;
 
-interface Props {
-  readonly widget: ActionDashboardWidget;
-  readonly onChange: (widget: ActionDashboardWidget) => void;
+interface Props<Value extends ActionValue> {
+  readonly widget: Value;
+  readonly onChange: (widget: Value) => void;
 }
 
-export const ActionSettings = ({ widget, onChange }: Props) => {
+export const ActionSettings = <Value extends ActionValue>({
+  widget,
+  onChange,
+}: Props<Value>) => {
   const holdId = useId();
   const { action_name, hold_milliseconds } = widget;
 

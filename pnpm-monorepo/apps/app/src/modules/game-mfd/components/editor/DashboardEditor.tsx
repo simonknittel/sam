@@ -39,6 +39,7 @@ import {
 import { EditorGrid } from "./EditorGrid";
 import { PageSettingsPanel } from "./PageSettingsPanel";
 import { PageTabs } from "./PageTabs";
+import { useEditorGroupCitizens } from "./useEditorGroupCitizens";
 import { useUnsavedChangesGuard } from "./useUnsavedChangesGuard";
 import { WidgetCatalogPanel } from "./WidgetCatalogPanel";
 import { WidgetSettingsPanel } from "./WidgetSettingsPanel";
@@ -77,6 +78,10 @@ export const DashboardEditor = ({ dashboard }: DashboardEditorProps) => {
     document: base.document,
   });
   const { pages } = draft.document;
+  const groupCitizens = useEditorGroupCitizens(
+    base.groupCitizens,
+    draft.document,
+  );
 
   const [pageId, setPageId] = useQueryState("page", parseAsString);
   const page = pages.find(({ id }) => id === pageId) ?? pages[0];
@@ -236,7 +241,11 @@ export const DashboardEditor = ({ dashboard }: DashboardEditorProps) => {
             onAdd={handleAddPage}
           />
 
-          <SampleDashboardProvider pages={pages} currentPageId={page.id}>
+          <SampleDashboardProvider
+            pages={pages}
+            currentPageId={page.id}
+            groupCitizens={groupCitizens.citizens}
+          >
             <div
               ref={gridRef}
               tabIndex={-1}
@@ -270,6 +279,7 @@ export const DashboardEditor = ({ dashboard }: DashboardEditorProps) => {
               key={selectedWidget.id}
               widget={selectedWidget}
               pages={pages}
+              groupCitizens={groupCitizens}
               onChange={(widget) =>
                 changeDocument((document) =>
                   changeWidget(document, page.id, widget),

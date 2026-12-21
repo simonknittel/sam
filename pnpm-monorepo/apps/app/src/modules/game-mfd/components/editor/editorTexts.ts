@@ -52,6 +52,8 @@ export const WIDGET_DESCRIPTIONS: Readonly<
   [DashboardWidgetType.Gauge]: "Ein einzelner Wert deiner Wahl",
   [DashboardWidgetType.Action]: "Eine Taste für eine Aktion deiner Wahl",
   [DashboardWidgetType.PageSwitcher]: "Tasten zum Wechseln der Seite",
+  [DashboardWidgetType.Group]:
+    "Werte und Aktionen für jeden Citizen, der seine Live-Daten teilt",
 };
 
 export const SITUATION_LABELS: Readonly<Record<DashboardSituation, string>> = {

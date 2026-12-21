@@ -25,15 +25,21 @@ const GAUGE_ITEMS = Object.values(GaugeFieldGroup).flatMap((group) =>
     })),
 );
 
-type GaugeDashboardWidget =
-  DashboardWidgetWithSettings<DashboardWidgetSettings.Gauge>;
+/** A gauge widget, or a gauge cell of a group widget */
+type GaugeValue = Pick<
+  DashboardWidgetWithSettings<DashboardWidgetSettings.Gauge>,
+  "field_id" | "display"
+>;
 
-interface Props {
-  readonly widget: GaugeDashboardWidget;
-  readonly onChange: (widget: GaugeDashboardWidget) => void;
+interface Props<Value extends GaugeValue> {
+  readonly widget: Value;
+  readonly onChange: (widget: Value) => void;
 }
 
-export const GaugeSettings = ({ widget, onChange }: Props) => {
+export const GaugeSettings = <Value extends GaugeValue>({
+  widget,
+  onChange,
+}: Props<Value>) => {
   const displays = getGaugeDisplays(widget.field_id);
 
   return (

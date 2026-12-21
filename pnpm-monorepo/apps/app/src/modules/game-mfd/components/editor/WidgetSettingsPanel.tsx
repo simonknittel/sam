@@ -15,12 +15,15 @@ import { AccentColorField } from "./AccentColorField";
 import { ActionSettings } from "./ActionSettings";
 import { CheckboxField } from "./CheckboxField";
 import { GaugeSettings } from "./GaugeSettings";
+import { GroupSettings } from "./GroupSettings";
 import { PageSwitcherSettings } from "./PageSwitcherSettings";
+import type { EditorGroupCitizens } from "./useEditorGroupCitizens";
 import { getWidgetName } from "./widgetNames";
 
 interface Props {
   readonly widget: StoredDashboardWidget;
   readonly pages: readonly DashboardPage[];
+  readonly groupCitizens: EditorGroupCitizens;
   readonly onChange: (widget: StoredDashboardWidget) => void;
   readonly onDuplicate: () => void;
   readonly onRemove: () => void;
@@ -30,6 +33,7 @@ interface Props {
 export const WidgetSettingsPanel = ({
   widget,
   pages,
+  groupCitizens,
   onChange,
   onDuplicate,
   onRemove,
@@ -61,6 +65,7 @@ export const WidgetSettingsPanel = ({
           <WidgetFields
             widget={knownWidget}
             pages={pages}
+            groupCitizens={groupCitizens}
             onChange={onChange}
           />
 
@@ -128,11 +133,17 @@ export const WidgetSettingsPanel = ({
 interface WidgetFieldsProps {
   readonly widget: DashboardWidget;
   readonly pages: readonly DashboardPage[];
+  readonly groupCitizens: EditorGroupCitizens;
   readonly onChange: (widget: DashboardWidget) => void;
 }
 
 /** The settings that only some types have */
-const WidgetFields = ({ widget, pages, onChange }: WidgetFieldsProps) => {
+const WidgetFields = ({
+  widget,
+  pages,
+  groupCitizens,
+  onChange,
+}: WidgetFieldsProps) => {
   if (hasDashboardWidgetSettings(widget, DashboardWidgetSettings.None))
     return null;
 
@@ -157,6 +168,15 @@ const WidgetFields = ({ widget, pages, onChange }: WidgetFieldsProps) => {
   if (hasDashboardWidgetSettings(widget, DashboardWidgetSettings.PageSwitcher))
     return (
       <PageSwitcherSettings widget={widget} pages={pages} onChange={onChange} />
+    );
+
+  if (hasDashboardWidgetSettings(widget, DashboardWidgetSettings.Group))
+    return (
+      <GroupSettings
+        widget={widget}
+        groupCitizens={groupCitizens}
+        onChange={onChange}
+      />
     );
 
   throw new Error(`Unknown widget settings: ${widget satisfies never}`);
