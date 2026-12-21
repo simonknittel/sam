@@ -2,7 +2,6 @@ import { SpanStatusCode, trace } from "@opentelemetry/api";
 import {
   appendFeedEntries,
   authenticateRuntimeConnection,
-  checkRuntimeHello,
   claimRuntimePresence,
   ConflictError,
   endRuntimeLease,
@@ -653,17 +652,6 @@ export class RelayConnection {
       return;
     }
 
-    try {
-      await checkRuntimeHello(context, runtime.actor, {
-        runtime_id: runtime.runtimeId,
-      });
-    } catch (error) {
-      this.#closeAfterHandshakeError(error, runtime.runtimeId);
-      return;
-    }
-    // Until the claim, the handshake changes nothing of an open connection of the same runtime
-    if (this.#isClosed()) return;
-
     let presence: OwnRuntime;
     try {
       presence = await claimRuntimePresence(context, runtime.actor, {
@@ -706,7 +694,7 @@ export class RelayConnection {
       protocolVersion: hello.protocol_version,
     });
 
-    // A change in the handshake: `checkRuntimeHello()` read the older values
+    // A change in the handshake: `claimRuntimePresence()` read the older value
     if (programSwitch.isTurnedOff())
       this.close(RelayCloseReason.ProgramTurnedOff);
   }

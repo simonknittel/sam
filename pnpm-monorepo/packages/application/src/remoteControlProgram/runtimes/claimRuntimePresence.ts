@@ -11,7 +11,7 @@ import type { Actor } from "../../actor.js";
 import type { ApplicationContext } from "../../context.js";
 import { idSchema } from "../../pagination.js";
 import { withSpan } from "../../withSpan.js";
-import { requireRemoteControlProgramUse } from "../access/remoteControlProgramPermissions.js";
+import { requireRemoteControlProgramOn } from "../access/remoteControlProgramPermissions.js";
 import {
   OWN_RUNTIME_SELECT,
   toOwnRuntime,
@@ -40,15 +40,17 @@ export type ClaimRuntimePresenceInput = z.output<
  * the kind and the version of the runtime from the `hello` and the OAuth grant
  * of the token, removes the announcement of the previous connection, and
  * starts the lease of the presence. The relay service calls it after
- * `checkRuntimeHello()`, when it replaces the open connection of the same
- * runtime with the new connection. `connectedAt` of the result
- * identifies the lease of the connection (see `endRuntimeLease()`).
+ * `authenticateRuntimeConnection()`, and then replaces the open connection of
+ * the same runtime with the new connection. A refusal writes nothing, thus it
+ * does not change the presence of an open connection of the same runtime.
+ * `connectedAt` of the result identifies the lease of the connection (see
+ * `endRuntimeLease()`).
  *
- * @throws ForbiddenError without `remoteControlProgram;use` or a citizen
+ * @throws ForbiddenError without `remoteControlProgram;use` or a citizen, or
+ * when the switch of the full Remote Control Program is off
+ * (`RemoteControlProgramErrorMessage.ProgramTurnedOff`)
  * @throws ConflictError when the owner has `RELAY_LIMITS.maximumRuntimesPerOwner`
- * other runtimes online (`RemoteControlProgramErrorMessage.TooManyRuntimes`).
- * Two parallel connections of one owner can both pass `checkRuntimeHello()`,
- * thus the claim checks the limit again.
+ * other runtimes online (`RemoteControlProgramErrorMessage.TooManyRuntimes`)
  */
 export const claimRuntimePresence = (
   context: ApplicationContext,
@@ -56,7 +58,7 @@ export const claimRuntimePresence = (
   input: ClaimRuntimePresenceInput,
 ): Promise<OwnRuntime> =>
   withSpan(context, "claimRuntimePresence", async () => {
-    const citizen = requireRemoteControlProgramUse(actor);
+    const citizen = await requireRemoteControlProgramOn(context, actor);
     const now = context.now();
     const fields = {
       kind: input.runtime_kind,
