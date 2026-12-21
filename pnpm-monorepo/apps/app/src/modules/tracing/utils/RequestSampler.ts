@@ -32,7 +32,9 @@ const TRPC_PATH_PREFIX = "/api/trpc/";
 const POLLING_PROCEDURES: ReadonlySet<string> = new Set([
   "friendList.listFriends",
   "friendList.watchCurrentStates",
+  "gameMfd.listGroupCandidates",
   "gameMfd.watchCurrentStates",
+  "gameMfd.watchGroupStates",
   "gameTelemetryInspector.readFieldHistory",
   "gameTelemetryInspector.watchCurrentStates",
   "lineupLiveStatus.watchCurrentStates",
