@@ -2,7 +2,9 @@ import { describe, expect, test } from "vitest";
 import * as z from "zod";
 import {
   ACTIVE_LOG_ANALYZER_ENTRY_TYPES,
+  getNewerLogAnalyzerEntryVersions,
   getOldestLogAnalyzerEntryVersion,
+  isRetiredLogAnalyzerEntryType,
   LOG_ANALYZER_ENTRY_PATTERNS,
 } from "../logAnalyzer/logAnalyzerEntries.js";
 import {
@@ -133,6 +135,9 @@ describe("the export of the shared definitions", () => {
             type,
             oldest_type: getOldestLogAnalyzerEntryVersion(type),
             supersedes: pattern.supersedes ?? null,
+            newer_types: getNewerLogAnalyzerEntryVersions(type).filter(
+              (newerType) => !isRetiredLogAnalyzerEntryType(newerType),
+            ),
             marker: pattern.marker,
             source: pattern.regex.source,
             flags: pattern.regex.flags,
