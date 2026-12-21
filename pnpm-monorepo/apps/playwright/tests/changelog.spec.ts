@@ -1,4 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
 import { createCitizen } from "../fixtures/factories";
 import { waitForAppShellHydration } from "../fixtures/interactions";
 import {
@@ -7,6 +9,7 @@ import {
   sharingPopoverSection,
 } from "../fixtures/remote-control-program";
 import { expect, test } from "../fixtures/test";
+import { appDirectory } from "../setup/stack";
 
 /**
  * The entries come from the source (`changelog/entries/`), so the cases below
@@ -29,6 +32,36 @@ const BEFORE_THE_FIRST_ENTRY = new Date("2020-01-01T00:00:00.000Z");
  * not use the redirect of `/app/changelog` to the newest quarter.
  */
 const openChangelog = (page: Page) => page.goto("/app/changelog/2026-q3");
+
+const ENTRIES_DIRECTORY = path.join(
+  appDirectory,
+  "src",
+  "modules",
+  "changelog",
+  "entries",
+);
+
+/** The key of an entry is its file name, see `parseChangelogEntries()` */
+const TRACKED_ENTRIES = readdirSync(ENTRIES_DIRECTORY)
+  .map((fileName) => ({
+    key: path.basename(fileName, ".md"),
+    text: readFileSync(path.join(ENTRIES_DIRECTORY, fileName), {
+      encoding: "utf8",
+    }),
+  }))
+  .filter(({ text }) => /^tracked: true$/m.test(text))
+  .map(({ key, text }) => ({
+    key,
+    isRedactable: /^requires_permission:/m.test(text),
+  }))
+  .toSorted((first, second) => first.key.localeCompare(second.key));
+
+const appsButtonDot = (page: Page) =>
+  page.getByRole("button", { name: "Apps" }).locator("[data-unread-dot]");
+
+/** Not the lists in the text of an entry */
+const listedEntries = (page: Page) =>
+  page.locator("#main-content article > ul > li");
 
 test("only the marker of an entry marks it as read, and its indicator goes at once", async ({
   page,
@@ -157,4 +190,56 @@ test("a viewer without the permission of an entry sees it redacted", async ({
   const entry = grantsEntryDay(page).getByRole("listitem");
   await expect(entry.getByText("Redacted", { exact: true })).toBeVisible();
   await expect(page.getByText(GRANTS_ENTRY_TITLE)).toHaveCount(0);
+});
+
+test("the page Neu lists the new readable entries of all quarters, and its button marks them all as read", async ({
+  page,
+  prisma,
+  signIn,
+}) => {
+  const citizen = await createCitizen(prisma, {
+    handle: "changelog-filter",
+    emailVerified: BEFORE_THE_FIRST_ENTRY,
+  });
+  const readableEntries = TRACKED_ENTRIES.filter(
+    (entry) => !entry.isRedactable,
+  );
+  /**
+   * The oldest and the newest readable entry stay new: their quarters differ.
+   * The entries that need a permission stay unread, but they are never new for
+   * this citizen.
+   */
+  const newKeys = [readableEntries.at(0)?.key, readableEntries.at(-1)?.key];
+  await prisma.readMarker.createMany({
+    data: readableEntries
+      .filter((entry) => !newKeys.includes(entry.key))
+      .map((entry) => ({
+        citizenId: citizen.entity.id,
+        changelogEntryKey: entry.key,
+      })),
+  });
+  await signIn(citizen.user);
+
+  await openChangelog(page);
+  await waitForAppShellHydration(page);
+  await page.getByRole("link", { name: "Neue Einträge", exact: true }).click();
+
+  await expect(newEntryIndicators(page)).toHaveCount(2);
+  await expect(listedEntries(page)).toHaveCount(2);
+  await expect(page).toHaveURL("/app/changelog/neu");
+  await expect(appsButtonDot(page)).toBeVisible();
+
+  await newMarkerButtons(listedEntries(page).first()).click();
+  await expect(listedEntries(page)).toHaveCount(1);
+
+  await page
+    .getByRole("button", { name: "Alle als gelesen markieren" })
+    .click();
+  await expect(
+    page.locator("#main-content").getByText("Keine neuen Einträge."),
+  ).toBeVisible();
+  await expect(appsButtonDot(page)).toHaveCount(0);
+  expect(
+    await prisma.readMarker.count({ where: { citizenId: citizen.entity.id } }),
+  ).toBe(readableEntries.length);
 });

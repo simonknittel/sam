@@ -20,6 +20,18 @@ export const Navigation = async ({ className, activeHref }: Props) => {
       aria-label="Zeitraum"
       className={clsx("flex flex-col gap-2", className)}
     >
+      <div className="flex items-center gap-2">
+        <span className="w-10" />
+
+        <NavigationLink
+          href="/app/changelog/neu"
+          activeHref={activeHref}
+          ariaLabel="Neue Einträge"
+        >
+          Neu
+        </NavigationLink>
+      </div>
+
       {[...quartersByYear].map(([year, quartersOfYear]) => (
         <div className="flex items-center gap-2" key={year}>
           <span className="w-10 font-mono text-sm font-bold text-white/40">
