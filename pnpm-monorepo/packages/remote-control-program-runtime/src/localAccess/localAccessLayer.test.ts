@@ -1,10 +1,7 @@
 import { LogAnalyzerEntryType } from "@sam-monorepo/domain";
 import { describe, expect, it } from "vitest";
 import { createMemoryStorage } from "../testing/fakes.js";
-import {
-  createLocalAccessLayer,
-  RelayUploadState,
-} from "./localAccessLayer.js";
+import { createLocalAccessLayer } from "./localAccessLayer.js";
 
 const SECOND = 1_000;
 
@@ -39,7 +36,7 @@ const createEntry = (type: LogAnalyzerEntryType, time: number) => ({
 const startRuntime = (browser: ReturnType<typeof createBrowser>) => {
   const layer = browser.openTab();
   layer.startReading();
-  layer.setRelayState(RelayUploadState.Accepting);
+  layer.setProgramTurnedOff(false);
   return layer;
 };
 
@@ -145,7 +142,7 @@ describe("the request for older entries", () => {
       secondOlderLine,
     ]);
 
-    layer.setRelayState(RelayUploadState.Stopped);
+    layer.setProgramTurnedOff(true);
     expect(layer.selectPermittedUploads(olderEntries)).toEqual([]);
   });
 });

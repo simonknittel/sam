@@ -5,9 +5,7 @@ import {
   getOldestLogAnalyzerEntryVersion,
   LOG_ENTRIES_CAPABILITY,
   RUNTIME_LIMITS,
-  RuntimeKind,
   type AnnounceContent,
-  type FeedEntriesSource,
   type LogAnalyzerEntryType,
 } from "@sam-monorepo/domain";
 import { ChannelClient } from "../channel/channelClient.js";
@@ -22,7 +20,6 @@ import {
 } from "../channel/channelTypes.js";
 import {
   createLocalAccessLayer,
-  RelayUploadState,
   type LocalAccessLayer,
   type OlderEntriesTimeRange,
 } from "../localAccess/localAccessLayer.js";
@@ -40,7 +37,7 @@ import {
   createLogFolderReader,
   type LogFolderReader,
 } from "./logFolderReader.js";
-import { Outbox, OUTBOX_CHANNEL_ENTRY_LIMIT } from "./outbox.js";
+import { Outbox, type OutboxBatch } from "./outbox.js";
 import { OwnEntriesChangeMode, type OwnEntryStore } from "./ownEntryStore.js";
 import { findRelayKeys, getTimeRange } from "./relayKeys.js";
 import {
@@ -57,18 +54,9 @@ import {
  */
 const SLOW_READ_MILLISECONDS = 500;
 
-const LOG_FILE_CONNECTOR = CONNECTOR_CATALOG[ConnectorId.LogFile];
-
-const LOG_ENTRIES_SOURCE: FeedEntriesSource = {
-  capability_id: CapabilityId.LogEntries,
-  capability_version: LOG_ENTRIES_CAPABILITY.version,
-  connector_id: ConnectorId.LogFile,
-  connector_version: LOG_FILE_CONNECTOR.version,
-};
-
 const ANNOUNCED_LOG_FILE_CONNECTOR: AnnounceContent["connectors"][number] = {
   id: ConnectorId.LogFile,
-  version: LOG_FILE_CONNECTOR.version,
+  version: CONNECTOR_CATALOG[ConnectorId.LogFile].version,
   capabilities: [
     {
       id: CapabilityId.LogEntries,
@@ -152,23 +140,6 @@ const countByRuleType = (entries: readonly RawMatch[]) => {
 };
 
 /**
- * The state of the relay for the local access layer. Null: the channel state
- * does not change it, for example during a reconnect. After the end of the
- * channel, no entry goes up (`#canUpload()`), and only a new start connects
- * again, with a new layer.
- *
- * The Unleash flag of the organization stops the uploads. An automatic upload
- * after the program is on again does not send the entries of the time in
- * which it was off (decision 27 of the concept).
- */
-const getRelayUploadState = (state: ChannelState): RelayUploadState | null => {
-  if (isProgramTurnedOff(state)) return RelayUploadState.Stopped;
-  return state.status === ChannelStatus.Connected
-    ? RelayUploadState.Accepting
-    : null;
-};
-
-/**
  * The browser runtime of the tab that holds the Web Lock of the citizen in
  * this browser (see `docs/architecture/remote-control-program/README.md#browser-runtime`).
  * It combines the log file connector, the local access layer and the channel
@@ -195,7 +166,7 @@ export class BrowserRuntime {
   readonly #timers: ChannelTimers;
   readonly #now: () => Date;
   readonly #entryStore: OwnEntryStore;
-  readonly #channel: ChannelClient;
+  readonly #channel: ChannelClient<OutboxBatch>;
   readonly #listeners = new Set<BrowserRuntimeStateListener>();
   /**
    * The running state of the previous runtime of the citizen in this browser
@@ -231,10 +202,7 @@ export class BrowserRuntime {
   #isReadRequested = false;
   #cancelReadTimer: (() => void) | null = null;
 
-  /** The relay sent the `welcome` in this run */
-  #isRelayWelcomed = false;
   readonly #outbox = new Outbox();
-  #isFlushingOutbox = false;
   #olderEntriesRequest: OlderEntriesRequest | null = null;
   #newestRequestNumber = 0;
 
@@ -247,12 +215,13 @@ export class BrowserRuntime {
 
     this.#channel = new ChannelClient({
       runtimeId: options.runtimeId,
-      runtimeKind: RuntimeKind.browser,
       runtimeVersion: options.runtimeVersion,
       announcement: this.#createAnnouncement(),
       getConnectionToken: options.requestConnectionToken,
-      selectPermittedEntries: (_source, entries) =>
-        this.#layer.selectPermittedUploads(entries),
+      uploads: {
+        takeBatch: () => this.#outbox.takeBatch(this.#layer),
+        returnBatches: (batches) => this.#outbox.returnBatches(batches),
+      },
       createWebSocket: options.createWebSocket,
       timers: options.timers,
       random: options.random,
@@ -314,7 +283,6 @@ export class BrowserRuntime {
 
     this.#runGeneration += 1;
     this.#layer = this.#createLayer();
-    this.#isRelayWelcomed = false;
     this.#isWaitingForStart = false;
     this.#setState({ isRunning: true, error: null });
 
@@ -403,7 +371,6 @@ export class BrowserRuntime {
     if (this.#isDisposed) return;
 
     this.#channel.updateAnnouncement(this.#createAnnouncement());
-    this.#flushOutbox();
   }
 
   /**
@@ -550,10 +517,7 @@ export class BrowserRuntime {
     }
   }
 
-  /**
-   * The entries that wait in the outbox and in the queue of the channel
-   * client are lost
-   */
+  /** The entries that wait in the outbox or for their `ack` are lost */
   #stopReading() {
     this.#runGeneration += 1;
     this.#cancelReadTimer?.();
@@ -731,7 +695,7 @@ export class BrowserRuntime {
 
   /**
    * The new entries that go up automatically wait in the outbox until the
-   * channel has the `welcome` and space
+   * channel client can send them
    */
   #handleReadEntries(addedEntries: readonly RawMatch[]) {
     if (!this.#canUpload()) return;
@@ -755,33 +719,7 @@ export class BrowserRuntime {
     if (entries.length === 0) return;
 
     this.#outbox.add(entries, isConfirmed);
-    this.#flushOutbox();
-  }
-
-  /**
-   * Gives the channel client the next entries of the outbox, until its queue
-   * holds `OUTBOX_CHANNEL_ENTRY_LIMIT` entries. Each `ack` of the relay
-   * changes the channel state and calls it again.
-   */
-  #flushOutbox() {
-    if (this.#isFlushingOutbox || !this.#isRelayWelcomed) return;
-
-    // The channel client calls the state listener during the send
-    this.#isFlushingOutbox = true;
-    try {
-      while (this.#outbox.size > 0) {
-        const space =
-          OUTBOX_CHANNEL_ENTRY_LIMIT -
-          this.#channel.getState().queuedEntryCount;
-        if (space <= 0) break;
-
-        const entries = this.#outbox.takeSendableEntries(space, this.#layer);
-        if (entries.length > 0)
-          this.#channel.sendFeedEntries({ ...LOG_ENTRIES_SOURCE, entries });
-      }
-    } finally {
-      this.#isFlushingOutbox = false;
-    }
+    this.#channel.sendWaitingBatches();
   }
 
   /**
@@ -798,21 +736,25 @@ export class BrowserRuntime {
     };
   }
 
+  /**
+   * The Unleash flag of the organization stops the uploads. The waiting
+   * entries are lost, and an automatic upload after the program is on again
+   * does not send the entries of the time in which it was off (decision 27 of
+   * the concept). After the end of the channel, no entry goes up
+   * (`#canUpload()`), and only a new start connects again, with a new layer.
+   */
   #handleChannelState(state: ChannelState) {
     if (this.#isDisposed) return;
 
-    if (this.#state.isRunning) {
-      if (state.status === ChannelStatus.Connected)
-        this.#isRelayWelcomed = true;
+    if (isProgramTurnedOff(state) || state.status === ChannelStatus.Ended)
+      this.#outbox.clear();
 
-      const relayState = getRelayUploadState(state);
-      if (relayState !== null) this.#layer.setRelayState(relayState);
+    if (this.#state.isRunning) {
+      if (isProgramTurnedOff(state)) this.#layer.setProgramTurnedOff(true);
+      else if (state.status === ChannelStatus.Connected)
+        this.#layer.setProgramTurnedOff(false);
     }
 
-    // No entry goes up: the runtime does not keep them for the upload
-    if (state.status === ChannelStatus.Ended) this.#outbox.clear();
-
     this.#setState({ channel: state });
-    this.#flushOutbox();
   }
 }

@@ -7,14 +7,11 @@ import { RELAY_LIMITS } from "@sam-monorepo/domain";
  */
 export const CHANNEL_CLIENT_LIMITS = {
   /**
-   * The entries that wait for the upload or for their `ack`: 100 full
-   * batches, which the client sends in approximately 100 seconds. This is
-   * sufficient for a request for older entries (for example 5,000 entries)
-   * together with the live entries. 10,000 entries of `log_entries` use some
-   * megabytes, and approximately 20 MB when each line has the maximum length
-   * of 1,000 characters.
+   * The batches that wait for their `ack` at a time. The data lane of the
+   * relay keeps only a few messages, and the relay refuses a message when the
+   * lane is full. The other entries wait in the outbox of the runtime.
    */
-  maximumQueuedEntries: 10_000,
+  maximumSentBatches: 2,
   /**
    * The batches of one capability that the client sends without the minimum
    * interval, for example after a hidden browser tab delayed its timers. One

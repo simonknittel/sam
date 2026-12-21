@@ -169,6 +169,13 @@ const createBrowser = () => {
       true,
     );
 
+  /** Turns off the type of the lines in a different tab */
+  const turnOffLines = () =>
+    createLocalAccessLayer({ storage, citizenId: CITIZEN_ID }).setLogEntryTypes(
+      [LogAnalyzerEntryType.JoinPu],
+      false,
+    );
+
   /** The runtime of the tab that holds the Web Lock of the citizen */
   const openTab = (citizenId = CITIZEN_ID) => {
     const sockets: FakeWebSocket[] = [];
@@ -271,6 +278,7 @@ const createBrowser = () => {
     relayKeys,
     getKeyRequests,
     turnOnLines,
+    turnOffLines,
     openTab,
     acknowledgeUploads,
   };
@@ -400,10 +408,8 @@ test("the entries without an `ack` at a stop do not go up after the next start",
   const entryWithoutAck = browser.folder.write(Date.now());
   await tab.readNow();
   expect(firstSocket.getSentRawLines()).toEqual([entryWithoutAck.rawLine]);
-  expect(tab.runtime.getState().channel.queuedEntryCount).toBe(1);
 
   tab.runtime.stop();
-  expect(tab.runtime.getState().channel.queuedEntryCount).toBe(0);
   await vi.advanceTimersByTimeAsync(5 * SECOND);
 
   const secondSocket = await tab.start();
@@ -435,11 +441,54 @@ test("after the end of a switch, only the entries from then on go up", async () 
   await tab.readNow();
 
   // The switch ended: the next connection gets the `welcome`
-  await tab.handshake();
+  const secondSocket = await tab.handshake();
   const entryAfterSwitch = browser.folder.write(Date.now());
   await vi.advanceTimersByTimeAsync(10 * SECOND);
-
   expect(tab.getSentRawLines()).toEqual([entryAfterSwitch.rawLine]);
+
+  // The relay closes the connection for a new switch before the `ack` of an entry
+  const entryWithoutAck = browser.folder.write(Date.now());
+  await tab.readNow();
+  secondSocket.receive(
+    createDownMessage(DownMessageType.Close, {
+      reason: RelayCloseReason.ProgramTurnedOff,
+    }),
+  );
+  browser.folder.write(Date.now());
+  await tab.readNow();
+
+  await vi.advanceTimersByTimeAsync(5 * SECOND);
+  await tab.handshake();
+  const entryAfterSecondSwitch = browser.folder.write(Date.now());
+  await vi.advanceTimersByTimeAsync(10 * SECOND);
+
+  expect(tab.getSentRawLines()).toEqual([
+    entryAfterSwitch.rawLine,
+    entryWithoutAck.rawLine,
+    entryAfterSecondSwitch.rawLine,
+  ]);
+});
+
+test("sends only the entries whose type is on at the send, also at a send again after a reconnect", async () => {
+  const browser = createBrowser();
+  browser.turnOnLines();
+  const tab = browser.openTab();
+  const firstSocket = await tab.start();
+
+  for (let index = 0; index < 250; index += 1) browser.folder.write(Date.now());
+  await tab.readNow();
+  // Two batches wait for their `ack`, and the other entries wait in the outbox
+  expect(firstSocket.getSentRawLines()).toHaveLength(200);
+
+  // The owner turns the type off in a different tab, and this tab does not
+  // get the `storage` event yet
+  browser.turnOffLines();
+  firstSocket.handlers.onClose(1006);
+  await vi.advanceTimersByTimeAsync(5 * SECOND);
+  const secondSocket = await tab.handshake();
+  await vi.advanceTimersByTimeAsync(5 * SECOND);
+
+  expect(secondSocket.getSentRawLines()).toEqual([]);
 });
 
 test("a request for older entries leaves out the entries that go up automatically and the entries that the relay has", async () => {
