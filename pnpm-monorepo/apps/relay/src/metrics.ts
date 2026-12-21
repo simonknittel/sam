@@ -80,7 +80,9 @@ export enum UploadedData {
 /** The value of the attribute `result` of `sam.relay.upload.duration` */
 export enum UploadResult {
   Accepted = "accepted",
+  /** Also a decision of the use case that closes the connection */
   Refused = "refused",
+  /** A temporary error of the relay service. The error alert counts it. */
   Failed = "failed",
 }
 

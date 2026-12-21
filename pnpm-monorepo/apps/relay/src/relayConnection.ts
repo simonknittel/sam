@@ -37,6 +37,7 @@ import {
   GRPC_CONNECTOR,
   isActionRuleOn,
   isConnectorAnnounced,
+  isConnectorRuleOn,
   parseBinaryUpMessage,
   parseUpMessage,
   RateLimiter,
@@ -192,7 +193,10 @@ const MESSAGE_TOO_LARGE_ERROR_CODE = "WS_ERR_UNSUPPORTED_MESSAGE_LENGTH";
 const CONTROL_MESSAGE_RATES = {
   heartbeat: { intervalMilliseconds: 5_000, burstSize: 3 },
   tokenRenewal: { intervalMilliseconds: 10_000, burstSize: 3 },
-  announce: { intervalMilliseconds: 1_000, burstSize: 5 },
+  announce: {
+    intervalMilliseconds: RELAY_LIMITS.announceIntervalMilliseconds,
+    burstSize: RELAY_LIMITS.announceBurstSize,
+  },
 } as const satisfies Record<string, Rate>;
 
 /**
@@ -250,6 +254,11 @@ const getCloseReasonOfError = (error: unknown): RelayCloseReason | null => {
 
   return null;
 };
+
+const getUploadResultOfError = (error: unknown) =>
+  getCloseReasonOfError(error) === null
+    ? UploadResult.Failed
+    : UploadResult.Refused;
 
 const isTokenNotValidError = (error: unknown) =>
   error instanceof ForbiddenError &&
@@ -446,9 +455,7 @@ export class RelayConnection {
         ConnectorId.Grpc,
         GRPC_CONNECTOR.version,
       ) &&
-      this.#announcement.local_access_layer.connector_rules.some(
-        (rule) => rule.connector_id === ConnectorId.Grpc && rule.is_on,
-      )
+      isConnectorRuleOn(this.#announcement, ConnectorId.Grpc)
     );
   }
 
@@ -985,7 +992,7 @@ export class RelayConnection {
         stateUploadMemory,
       );
     } catch (error) {
-      recordDuration(UploadResult.Failed);
+      recordDuration(getUploadResultOfError(error));
       const reason = getCloseReasonOfError(error);
       if (reason !== null) {
         this.close(reason);
@@ -1136,7 +1143,7 @@ export class RelayConnection {
         batch,
       });
     } catch (error) {
-      recordDuration(UploadResult.Failed);
+      recordDuration(getUploadResultOfError(error));
       this.#handleUseCaseError(error, message);
       return;
     }
@@ -1196,7 +1203,7 @@ export class RelayConnection {
         stateUploadMemory,
       );
     } catch (error) {
-      recordDuration(UploadResult.Failed);
+      recordDuration(getUploadResultOfError(error));
       this.#handleUseCaseError(error, message);
       return;
     }
