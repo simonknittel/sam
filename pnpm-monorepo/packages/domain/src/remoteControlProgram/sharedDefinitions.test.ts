@@ -7,6 +7,7 @@ import {
   isRetiredLogAnalyzerEntryType,
   LOG_ANALYZER_ENTRY_PATTERNS,
 } from "../logAnalyzer/logAnalyzerEntries.js";
+import { ACTION_RESULT_WAIT_MILLISECONDS } from "./actionRequests.js";
 import {
   binaryUpMessageHeaderSchema,
   MAXIMUM_BINARY_HEADER_BYTES,
@@ -121,6 +122,7 @@ describe("the export of the shared definitions", () => {
         runtime_kinds: Object.values(RuntimeKind),
         relay_limits: toSnakeCaseKeys(RELAY_LIMITS),
         runtime_limits: toSnakeCaseKeys(RUNTIME_LIMITS),
+        action_result_wait_milliseconds: ACTION_RESULT_WAIT_MILLISECONDS,
         desktop_companion_url_scheme: DESKTOP_COMPANION_URL_SCHEME,
         desktop_companion_open_url: DESKTOP_COMPANION_OPEN_URL,
       }),
