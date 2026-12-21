@@ -93,5 +93,5 @@ export const claimRuntimePresence = (
       });
     });
 
-    return toOwnRuntime(runtime, now);
+    return toOwnRuntime(runtime);
   });

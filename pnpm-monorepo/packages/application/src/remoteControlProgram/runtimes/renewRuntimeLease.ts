@@ -55,5 +55,5 @@ export const renewRuntimeLease = async (
     RemoteControlProgramErrorMessage.RuntimeNotFound,
   );
 
-  return toOwnRuntime(runtime, now);
+  return toOwnRuntime(runtime);
 };

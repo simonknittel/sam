@@ -33,5 +33,5 @@ export const listOwnRuntimes = async (
     select: OWN_RUNTIME_SELECT,
   });
 
-  return { runtimes: runtimes.map((runtime) => toOwnRuntime(runtime, now)) };
+  return { runtimes: runtimes.map(toOwnRuntime) };
 };

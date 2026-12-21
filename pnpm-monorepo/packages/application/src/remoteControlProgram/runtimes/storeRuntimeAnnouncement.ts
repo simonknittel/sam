@@ -55,5 +55,5 @@ export const storeRuntimeAnnouncement = (
       RemoteControlProgramErrorMessage.RuntimeNotFound,
     );
 
-    return toOwnRuntime(runtime, context.now());
+    return toOwnRuntime(runtime);
   });

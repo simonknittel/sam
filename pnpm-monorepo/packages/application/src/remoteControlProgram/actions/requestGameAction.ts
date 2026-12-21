@@ -116,7 +116,7 @@ const hasRuntimeWithActionRuleOn = async (
   });
 
   return runtimes.some((row) => {
-    const { announcement } = toOwnRuntime(row, now);
+    const { announcement } = toOwnRuntime(row);
     return (
       announcement !== null &&
       isActionRuleOn(announcement, CapabilityId.GameActions)

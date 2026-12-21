@@ -49,7 +49,6 @@ test("claims the presence of a runtime at the open, stores its announcement, and
     runtimeId: RUNTIME_ID,
     kind: RuntimeKind.browser,
     runtimeVersion: "1.0.0",
-    isOnline: true,
     connectedAt: TEST_NOW,
     leaseExpiresAt: addMilliseconds(
       TEST_NOW,
@@ -87,7 +86,6 @@ test("claims the presence of a runtime at the open, stores its announcement, and
   await expect(
     renewRuntimeLease(heartbeatContext, owner, { runtime_id: RUNTIME_ID }),
   ).resolves.toMatchObject({
-    isOnline: true,
     leaseExpiresAt: addMilliseconds(
       heartbeatAt,
       RELAY_LIMITS.presenceLeaseMilliseconds,
@@ -134,7 +132,7 @@ test("refuses a runtime above the limit of the owner until a different runtime g
   // A runtime that is online already connects again
   await expect(
     claimRuntimePresence(context, owner, createHello(onlineRuntimeIds[0]!)),
-  ).resolves.toMatchObject({ isOnline: true });
+  ).resolves.toMatchObject({ runtimeId: onlineRuntimeIds[0] });
 
   const [, offlineRuntimeId] = onlineRuntimeIds;
   await endRuntimeLease(context, owner, {

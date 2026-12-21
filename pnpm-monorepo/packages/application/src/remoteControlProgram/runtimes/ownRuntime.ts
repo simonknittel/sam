@@ -13,8 +13,6 @@ export interface OwnRuntime {
   readonly runtimeId: string;
   readonly kind: RuntimeKind;
   readonly runtimeVersion: string;
-  /** The lease of the presence is valid now */
-  readonly isOnline: boolean;
   /** The open of the current or last connection (`claimRuntimePresence()`) */
   readonly connectedAt: Date;
   readonly leaseExpiresAt: Date;
@@ -52,11 +50,10 @@ const parseAnnouncement = (
   return result.success ? result.data : null;
 };
 
-export const toOwnRuntime = (row: OwnRuntimeRow, now: Date): OwnRuntime => ({
+export const toOwnRuntime = (row: OwnRuntimeRow): OwnRuntime => ({
   runtimeId: row.runtimeId,
   kind: row.kind,
   runtimeVersion: row.runtimeVersion,
-  isOnline: row.leaseExpiresAt > now,
   connectedAt: row.connectedAt,
   leaseExpiresAt: row.leaseExpiresAt,
   announcement: parseAnnouncement(row.announcement),
