@@ -7,7 +7,7 @@ import type { Actor } from "../../actor.js";
 import type { CitizenReference } from "../../citizenReference.js";
 import type { ApplicationContext } from "../../context.js";
 import { withSpan } from "../../withSpan.js";
-import { loadRequestAccessOfViewerToOwners } from "../access/loadReadAccess.js";
+import { loadRequestAccessOfViewer } from "../access/loadReadAccess.js";
 import { requireViewerReadAccess } from "../access/requireViewerReadAccess.js";
 import { loadListedOwnerCitizens } from "./listedOwnerCitizens.js";
 
@@ -57,10 +57,11 @@ export const listRequestableOwners = (
   input: ListRequestableOwnersInput,
 ): Promise<RequestableOwners> =>
   withSpan(context, "listRequestableOwners", async () => {
-    const { viewer, accessByOwnerCitizenId } =
-      await loadRequestAccessOfViewerToOwners(context, actor, {
-        capabilityId: input.capability_id,
-      });
+    const { viewer, accessByOwnerCitizenId } = await loadRequestAccessOfViewer(
+      context,
+      actor,
+      { capabilityId: input.capability_id },
+    );
     requireViewerReadAccess(accessByOwnerCitizenId);
 
     const actionNamesByOwnerCitizenId = new Map(

@@ -135,10 +135,16 @@ const getRelayAnswer = async (
   requestId: string,
   input: RequestGameActionInput,
 ): Promise<RelayActionAnswer> => {
-  const access = await loadRequestAccessOfViewer(context, actor, {
-    ownerCitizenId: input.owner_citizen_id,
-    capabilityId: CapabilityId.GameActions,
-  });
+  const { accessByOwnerCitizenId } = await loadRequestAccessOfViewer(
+    context,
+    actor,
+    {
+      capabilityId: CapabilityId.GameActions,
+      ownerCitizenIds: [input.owner_citizen_id],
+    },
+  );
+  const access = accessByOwnerCitizenId.get(input.owner_citizen_id);
+  if (!access) throw new Error("The access to the owner is missing");
   if (!access.isGranted)
     return toRelayAnswer(ActionResult.Refused, REFUSAL_REASONS[access.refusal]);
   // The grants for actions of the owner name the actions (decision 67)
