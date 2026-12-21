@@ -94,9 +94,8 @@ interface AcceptedState {
 interface OwnerMemory {
   readonly newestStates: Map<StateCapabilityId, AcceptedState>;
   newestFrameAt: number | null;
-  /** The number of the last applied lookup */
-  lookupNumber: number;
-  viewerIds: ReadonlySet<string>;
+  /** The last applied lookup */
+  lookup: ViewerLookup | null;
 }
 
 /** The last states of one capability that a viewer got */
@@ -229,7 +228,7 @@ export const createStateDelivery = ({
 
   /** False after the last lookup without the viewer, and after the last connection of the owner */
   const isViewer = (ownerCitizenId: string, viewerCitizenId: string) =>
-    owners.get(ownerCitizenId)?.viewerIds.has(viewerCitizenId) ?? false;
+    owners.get(ownerCitizenId)?.lookup?.viewerIds.has(viewerCitizenId) ?? false;
 
   /** Null when the viewer has the state, or gets it with the next full state */
   const createItem = (
@@ -514,25 +513,21 @@ export const createStateDelivery = ({
   const applyLookup = (
     ownerCitizenId: string,
     owner: OwnerMemory,
-    { number, startedAt, viewers: viewersByCapabilityId }: ViewerLookup,
+    lookup: ViewerLookup,
   ) => {
-    // A lookup that started later can finish earlier
-    if (number < owner.lookupNumber) return;
-    owner.lookupNumber = number;
-
     const viewerAccesses = Map.groupBy(
-      Array.from(viewersByCapabilityId).flatMap(([capabilityId, viewers]) =>
+      Array.from(lookup.viewers).flatMap(([capabilityId, viewers]) =>
         viewers.map((viewer) => ({ capabilityId, viewer })),
       ),
       ({ viewer }) => viewer.viewerCitizenId,
     );
-    for (const viewerCitizenId of owner.viewerIds)
-      if (!viewerAccesses.has(viewerCitizenId)) {
+    for (const viewerCitizenId of owner.lookup?.viewerIds ?? [])
+      if (!lookup.viewerIds.has(viewerCitizenId)) {
         const slot = slots.get(viewerCitizenId);
         slot?.owners.delete(ownerCitizenId);
         if (slot) schedule(viewerCitizenId, slot);
       }
-    owner.viewerIds = new Set(viewerAccesses.keys());
+    owner.lookup = lookup;
 
     for (const [viewerCitizenId, accesses] of viewerAccesses) {
       const slot = getSlot(viewerCitizenId);
@@ -545,7 +540,7 @@ export const createStateDelivery = ({
             LIVE_UPDATE_INTERVALS.slowMilliseconds,
         ),
       );
-      watchedOwner.accessCheckedAt = startedAt;
+      watchedOwner.accessCheckedAt = lookup.startedAt;
       watchedOwner.newestFrameAt = owner.newestFrameAt;
 
       // Also states from before a reconnect of the owner, which `newestStates` does not have
@@ -644,8 +639,7 @@ export const createStateDelivery = ({
         owner = {
           newestStates: new Map(),
           newestFrameAt: null,
-          lookupNumber: 0,
-          viewerIds: new Set(),
+          lookup: null,
         };
         owners.set(ownerCitizenId, owner);
       }
@@ -668,7 +662,7 @@ export const createStateDelivery = ({
     removeOwner: (ownerCitizenId) => {
       const owner = owners.get(ownerCitizenId);
       owners.delete(ownerCitizenId);
-      for (const viewerCitizenId of owner?.viewerIds ?? []) {
+      for (const viewerCitizenId of owner?.lookup?.viewerIds ?? []) {
         const slot = slots.get(viewerCitizenId);
         if (slot) schedule(viewerCitizenId, slot);
       }

@@ -18,16 +18,28 @@ export const VIEWER_REUSE_MILLISECONDS = 2_000;
 
 /** The viewers of all states of one owner, with their access and their intervals */
 export interface ViewerLookup {
-  /** Increases with each lookup. A newer lookup replaces an older one. */
-  readonly number: number;
   /** `Date.now()` at the start of the lookup */
   readonly startedAt: number;
   readonly viewers: WatchingViewers;
+  /** The viewers of at least one state */
+  readonly viewerIds: ReadonlySet<string>;
+}
+
+interface FinishedLookup extends ViewerLookup {
+  /** Increases with each lookup */
+  readonly number: number;
 }
 
 interface RunningLookup {
   readonly startedAt: number;
   readonly result: Promise<ViewerLookup>;
+}
+
+/** The lookups of one connected owner */
+interface OwnerLookups {
+  /** Null after the failure of the last lookup: the next call starts a new one */
+  last: RunningLookup | null;
+  newest: FinishedLookup | null;
 }
 
 export interface StateViewersOptions {
@@ -47,10 +59,7 @@ export interface StateViewersOptions {
 export class StateViewers {
   readonly #context: ApplicationContext;
   readonly #findWatchingViewers: typeof findWatchingViewers;
-  /** The last lookup of each owner */
-  readonly #lookups = new Map<string, RunningLookup>();
-  /** The viewers of the last finished lookup of each owner */
-  readonly #viewerIds = new Map<string, ReadonlySet<string>>();
+  readonly #owners = new Map<string, OwnerLookups>();
   #lastNumber = 0;
 
   constructor({
@@ -66,6 +75,9 @@ export class StateViewers {
   }
 
   /**
+   * The newest lookup of the owner. A lookup that started later can finish
+   * earlier, thus the result can be newer than the lookup of the call.
+   *
    * @param notBefore A lookup that started before this time (`Date.now()`)
    * does not know a change of the watch leases. By default, a lookup can be
    * `VIEWER_REUSE_MILLISECONDS` old.
@@ -74,55 +86,56 @@ export class StateViewers {
     ownerCitizenId: string,
     notBefore = Date.now() - VIEWER_REUSE_MILLISECONDS + 1,
   ): Promise<ViewerLookup> {
-    const lastLookup = this.#lookups.get(ownerCitizenId);
-    if (lastLookup && lastLookup.startedAt >= notBefore)
-      return lastLookup.result;
+    const owner = this.#owners.get(ownerCitizenId) ?? {
+      last: null,
+      newest: null,
+    };
+    this.#owners.set(ownerCitizenId, owner);
+    if (owner.last && owner.last.startedAt >= notBefore)
+      return owner.last.result;
 
     const lookup: RunningLookup = {
       startedAt: Date.now(),
-      result: this.#startLookup(ownerCitizenId),
+      result: this.#startLookup(ownerCitizenId, owner),
     };
-    this.#lookups.set(ownerCitizenId, lookup);
-    const isLastLookup = () => this.#lookups.get(ownerCitizenId) === lookup;
-    lookup.result.then(
-      ({ viewers }) => {
-        if (isLastLookup())
-          this.#viewerIds.set(
-            ownerCitizenId,
-            new Set(
-              Array.from(viewers.values()).flatMap((stateViewers) =>
-                stateViewers.map(({ viewerCitizenId }) => viewerCitizenId),
-              ),
-            ),
-          );
-      },
-      () => {
-        // The next call starts a new lookup. Each caller handles the error.
-        if (isLastLookup()) this.#lookups.delete(ownerCitizenId);
-      },
-    );
+    owner.last = lookup;
+    lookup.result.catch(() => {
+      // Each caller handles the error
+      if (owner.last === lookup) owner.last = null;
+    });
     return lookup.result;
   }
 
-  async #startLookup(ownerCitizenId: string): Promise<ViewerLookup> {
+  async #startLookup(
+    ownerCitizenId: string,
+    owner: OwnerLookups,
+  ): Promise<ViewerLookup> {
     this.#lastNumber += 1;
     const number = this.#lastNumber;
     const startedAt = Date.now();
+    const viewers = await this.#findWatchingViewers(this.#context, {
+      ownerCitizenId,
+      capabilityIds: STATE_CAPABILITY_IDS,
+    });
+    if (owner.newest && owner.newest.number > number) return owner.newest;
 
-    return {
+    owner.newest = {
       number,
       startedAt,
-      viewers: await this.#findWatchingViewers(this.#context, {
-        ownerCitizenId,
-        capabilityIds: STATE_CAPABILITY_IDS,
-      }),
+      viewers,
+      viewerIds: new Set(
+        Array.from(viewers.values()).flatMap((stateViewers) =>
+          stateViewers.map(({ viewerCitizenId }) => viewerCitizenId),
+        ),
+      ),
     };
+    return owner.newest;
   }
 
   /**
    * The owners of the list that a change of the watch leases of the viewer can
    * concern: the viewer watches them with a valid lease, or watched them at
-   * their last lookup
+   * their newest lookup
    */
   async findOwnersOfViewer(
     viewerCitizenId: string,
@@ -137,15 +150,16 @@ export class StateViewers {
       ...new Set([
         ...watchedOwnerIds,
         ...ownerCitizenIds.filter((ownerCitizenId) =>
-          this.#viewerIds.get(ownerCitizenId)?.has(viewerCitizenId),
+          this.#owners
+            .get(ownerCitizenId)
+            ?.newest?.viewerIds.has(viewerCitizenId),
         ),
       ]),
     ];
   }
 
-  /** When the owner has no connection any more */
+  /** When the owner has no connection any more. A running lookup gives its result only to its callers. */
   removeOwner(ownerCitizenId: string) {
-    this.#lookups.delete(ownerCitizenId);
-    this.#viewerIds.delete(ownerCitizenId);
+    this.#owners.delete(ownerCitizenId);
   }
 }

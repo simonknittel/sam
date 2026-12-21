@@ -17,7 +17,10 @@ import type { AddressInfo } from "node:net";
 import type { Duplex } from "node:stream";
 import { WebSocketServer } from "ws";
 import { ActionRequestBroker } from "./actionRequests.js";
-import type { FeedEntryDelivery, StateDelivery } from "./delivery/index.js";
+import {
+  createStateDelivery,
+  type FeedEntryDelivery,
+} from "./delivery/index.js";
 import { createHttpRequestHandler, getRequestPath } from "./httpEndpoints.js";
 import { LiveLanes } from "./liveLanes.js";
 import { createThrottledLogger } from "./logger.js";
@@ -30,7 +33,7 @@ import {
   type ConnectionHub,
   type RelayTiming,
 } from "./relayConnection.js";
-import type { StateViewers } from "./stateViewers.js";
+import { StateViewers } from "./stateViewers.js";
 
 /** The path of the WebSocket endpoint of the runtimes */
 const WEB_SOCKET_PATH = "/";
@@ -88,9 +91,8 @@ const DISCONNECTED_USER_MEMORY_MILLISECONDS =
 export interface RelayServerOptions {
   readonly context: ApplicationContext;
   readonly feedEntryDelivery: FeedEntryDelivery;
-  readonly stateDelivery: StateDelivery;
-  /** The same as for the state delivery */
-  readonly stateViewers: StateViewers;
+  /** See `DeliveryOptions` */
+  readonly maximumEventPayloadBytes: number;
   readonly programSwitch: ProgramSwitch;
   /** The JSON Web Key Set of the app, for the tokens of the internal requests */
   readonly keySet: JWTVerifyGetKey;
@@ -111,8 +113,9 @@ export interface RelayServer {
   readonly listen: (port: number) => Promise<number>;
   /**
    * The controlled close: stops the new connections, closes each connection
-   * with `relay_service_restart`, and waits until the relay service wrote
-   * the upload counts and ended the leases
+   * with `relay_service_restart`, waits until the relay service wrote the
+   * upload counts and ended the leases, then the deliveries send the waiting
+   * data
    */
   readonly close: () => Promise<void>;
 }
@@ -132,8 +135,7 @@ const refuseUpgrade = (socket: Duplex, status: number) => {
 export const createRelayServer = ({
   context,
   feedEntryDelivery,
-  stateDelivery,
-  stateViewers,
+  maximumEventPayloadBytes,
   programSwitch,
   keySet,
   isDatabaseAvailable,
@@ -158,6 +160,12 @@ export const createRelayServer = ({
   const rateLimits = new OwnerRateLimits();
   // The relay service runs as one instance (see "Presence" of the concept)
   const stateUploadMemory = new StateUploadMemory();
+  const stateViewers = new StateViewers({ context });
+  const stateDelivery = createStateDelivery({
+    context,
+    viewers: stateViewers,
+    maximumEventPayloadBytes,
+  });
   let isClosing = false;
   let checkInterval: ReturnType<typeof setInterval> | undefined;
   let frameBlockMergeInterval: ReturnType<typeof setInterval> | undefined;
@@ -254,12 +262,6 @@ export const createRelayServer = ({
       if (openConnectionsByRuntime.get(key) !== connection) return;
 
       openConnectionsByRuntime.delete(key);
-      const { ownerCitizenId } = connection;
-      if (
-        ownerCitizenId !== null &&
-        findConnectionsOfOwner(ownerCitizenId).length === 0
-      )
-        liveLanes.removeOwner(ownerCitizenId);
     },
   };
 
@@ -273,6 +275,7 @@ export const createRelayServer = ({
       findConnectionsOfOwner(ownerCitizenId).length > 0
     )
       return;
+    liveLanes.removeOwner(ownerCitizenId);
     stateDelivery.removeOwner(ownerCitizenId);
     stateViewers.removeOwner(ownerCitizenId);
   };
@@ -436,7 +439,12 @@ export const createRelayServer = ({
     for (const webSocket of webSocketServer.clients) webSocket.terminate();
     webSocketServer.close();
     httpServer.closeAllConnections();
-    await Promise.all([httpServerClosed, frameBlockMerge]);
+    await Promise.all([
+      httpServerClosed,
+      frameBlockMerge,
+      feedEntryDelivery.close(),
+      stateDelivery.close(),
+    ]);
   };
 
   return {

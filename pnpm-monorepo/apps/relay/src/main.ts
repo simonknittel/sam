@@ -1,9 +1,6 @@
 import type { Logger } from "@sam-monorepo/application";
 import { createRelayApplicationContext } from "./applicationContext.js";
-import {
-  createFeedEntryDelivery,
-  createStateDelivery,
-} from "./delivery/index.js";
+import { createFeedEntryDelivery } from "./delivery/index.js";
 import type { RelayEnvironment } from "./env.js";
 import {
   createProgramSwitch,
@@ -11,7 +8,6 @@ import {
   type ProgramSwitch,
 } from "./programSwitch.js";
 import { createRelayServer } from "./relayServer.js";
-import { StateViewers } from "./stateViewers.js";
 import type { Telemetry } from "./telemetry.js";
 import { MILLISECONDS_PER_SECOND } from "./time.js";
 
@@ -77,23 +73,16 @@ export const runRelayService = async ({
   const { context, keySet, isDatabaseAvailable, disconnectDatabase } =
     createRelayApplicationContext({ environment, log, programSwitch });
 
-  const stateViewers = new StateViewers({ context });
-  const deliveryOptions = {
-    context,
-    maximumEventPayloadBytes:
-      environment.PUSHER_CHANNELS_MAXIMUM_EVENT_PAYLOAD_KILOBYTES *
-      BYTES_PER_KILOBYTE,
-  };
-  const feedEntryDelivery = createFeedEntryDelivery(deliveryOptions);
-  const stateDelivery = createStateDelivery({
-    ...deliveryOptions,
-    viewers: stateViewers,
-  });
+  const maximumEventPayloadBytes =
+    environment.PUSHER_CHANNELS_MAXIMUM_EVENT_PAYLOAD_KILOBYTES *
+    BYTES_PER_KILOBYTE;
   const server = createRelayServer({
     context,
-    feedEntryDelivery,
-    stateDelivery,
-    stateViewers,
+    feedEntryDelivery: createFeedEntryDelivery({
+      context,
+      maximumEventPayloadBytes,
+    }),
+    maximumEventPayloadBytes,
     programSwitch,
     keySet,
     isDatabaseAvailable,
@@ -115,9 +104,7 @@ export const runRelayService = async ({
     }, SHUTDOWN_TIMEOUT_MILLISECONDS).unref();
 
     try {
-      // The uploads stop first, then the deliveries send the waiting data
       await server.close();
-      await Promise.all([feedEntryDelivery.close(), stateDelivery.close()]);
       programSwitch.close();
       await telemetry.shutdown();
       await disconnectDatabase();

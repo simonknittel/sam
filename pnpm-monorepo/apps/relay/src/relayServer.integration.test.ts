@@ -10,6 +10,7 @@ import {
   AcknowledgementResult,
   ActionResult,
   ActionResultReason,
+  applyCurrentStateChange,
   CapabilityId,
   CONNECTOR_CATALOG,
   ConnectorId,
@@ -729,7 +730,7 @@ test("limits the key requests of a connection", async () => {
 
 test("a desktop companion uploads frames: the relay stores the states, the history and the frames, delivers the states to a viewer with a grant, and limits the rate of the uploads", async () => {
   const testRelay = await start();
-  const { stateDeliveries, publishedEvents, connect } = testRelay;
+  const { publishedEvents, connect } = testRelay;
   const owner = await createOwner();
   // The grant gives only `player_status`
   const viewer = await createOwner("viewer");
@@ -776,38 +777,24 @@ test("a desktop companion uploads frames: the relay stores the states, the histo
   await expect(findStoredGrpcFrames()).resolves.toMatchObject([
     { runtimeId: RUNTIME_ID, bytes: PILOT_FRAME.frame },
   ]);
-  expect(stateDeliveries).toEqual([
+  await vi.waitFor(() => expect(publishedEvents).toHaveLength(1));
+  const findPayloads = () =>
+    publishedEvents.map((event) => {
+      expect(event.citizenId).toBe(viewer.citizenId);
+      return stateDeliveryEventPayloadSchema.parse(event.data);
+    });
+  const [pilotState] = findPayloads()[0]?.states ?? [];
+  expect(findPayloads()).toEqual([
     {
-      ownerCitizenId: owner.citizenId,
       states: [
         expect.objectContaining({
           capability_id: CapabilityId.PlayerStatus,
           owner_id: owner.citizenId,
           connector_id: ConnectorId.Grpc,
-        }),
-        expect.objectContaining({ capability_id: CapabilityId.WalletBalance }),
-        expect.objectContaining({ capability_id: CapabilityId.Location }),
-        expect.objectContaining({ capability_id: CapabilityId.GameSession }),
-      ],
-      newestFrameAt: null,
-    },
-  ]);
-
-  await vi.waitFor(() => expect(publishedEvents).toHaveLength(1));
-  expect(
-    publishedEvents.map((event) => ({
-      citizenId: event.citizenId,
-      states: stateDeliveryEventPayloadSchema.parse(event.data).states,
-    })),
-  ).toEqual([
-    {
-      citizenId: viewer.citizenId,
-      states: [
-        expect.objectContaining({
-          capability_id: CapabilityId.PlayerStatus,
           value: PILOT_FRAME.expected.player_status,
         }),
       ],
+      changes: [],
     },
   ]);
 
@@ -829,15 +816,14 @@ test("a desktop companion uploads frames: the relay stores the states, the histo
           acknowledgement.result === AcknowledgementResult.Accepted,
       ),
   ).toBe(true);
-  // The relay delivers the new values at once, and ignores the resends
-  expect(stateDeliveries).toHaveLength(2);
-  expect(stateDeliveries[1]).toEqual({
-    ownerCitizenId: owner.citizenId,
-    states: Object.values(CHANGED_SETTINGS_FRAME.expected).map((value) =>
-      expect.objectContaining({ value }),
-    ),
-    newestFrameAt: null,
+  // The viewer gets the changed fields of the new values
+  await vi.waitFor(() => expect(publishedEvents).toHaveLength(2), {
+    timeout: 2_000,
   });
+  const [change] = findPayloads()[1]?.changes ?? [];
+  expect(applyCurrentStateChange(pilotState!, change!)?.value).toEqual(
+    CHANGED_SETTINGS_FRAME.expected.player_status,
+  );
   await expect(findStoredGrpcFrames()).resolves.toHaveLength(2);
 
   // A browser runtime has no gRPC connector
