@@ -279,11 +279,6 @@ const groupWidgetSchema = z
       const addIssue = (path: PropertyKey[], message: string) =>
         refinement.addIssue({ code: "custom", path, message });
 
-      if (source === DashboardGroupSource.Selection && citizen_ids.length <= 0)
-        addIssue(
-          ["citizen_ids"],
-          "The source selection needs at least one citizen",
-        );
       if (source !== DashboardGroupSource.Selection && citizen_ids.length > 0)
         addIssue(["citizen_ids"], "Only the source selection has citizen ids");
       if (

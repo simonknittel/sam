@@ -222,7 +222,6 @@ describe("widgets", () => {
     ]);
 
     for (const widget of [
-      createGroup({ source: DashboardGroupSource.Selection }),
       createGroup({ citizen_ids: ["citizen0"] }),
       createGroup({ ...selection, citizen_ids: ["Not an id"] }),
       createGroup({ cells: [] }),
