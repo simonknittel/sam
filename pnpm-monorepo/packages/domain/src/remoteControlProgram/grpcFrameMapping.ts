@@ -77,6 +77,15 @@ export interface DerivedStateValues {
   readonly hasPlayer: boolean;
 }
 
+/**
+ * The official names of the fields of the frame from which a mapping takes
+ * each field of the states, by the definition path of the field (see
+ * `getStateFieldDefinitionPath()`). Empty: the value comes from SAM.
+ */
+export type StateFieldSources = Readonly<
+  Record<StateCapabilityId, Readonly<Record<string, readonly string[]>>>
+>;
+
 export interface GrpcFrameMapping {
   /**
    * Each derived value records it. A released version does not change: a
@@ -89,6 +98,11 @@ export interface GrpcFrameMapping {
    * of the fields (see `readRawFrameFields()`).
    */
   readonly frameDefinition: ProtobufMessageDefinition;
+  /**
+   * The sources of each field of the states. The Game Telemetry Inspector
+   * shows their official descriptions.
+   */
+  readonly fieldSources: StateFieldSources;
   /**
    * The values of the states of one frame. Throws an error when the frame
    * does not decode. The message of the error contains no value of the frame.

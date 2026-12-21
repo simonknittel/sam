@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { CapabilityId } from "./catalog.js";
 import { GRPC_FRAME_MAPPING_V4 } from "./grpcFrameMappingV4.js";
 import {
   compareGameVersions,
@@ -12,6 +13,12 @@ import { gameVersionSchema } from "./logFileHeader.js";
 const createMapping = (version: number): GrpcFrameMapping => ({
   version,
   frameDefinition: {},
+  fieldSources: {
+    [CapabilityId.PlayerStatus]: {},
+    [CapabilityId.WalletBalance]: {},
+    [CapabilityId.Location]: {},
+    [CapabilityId.GameSession]: {},
+  },
   deriveStateValues: () => ({
     values: [],
     refusedFields: [],

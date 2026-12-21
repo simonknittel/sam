@@ -1,26 +1,33 @@
 import { expect, test } from "vitest";
 import { CapabilityId, STATE_CAPABILITY_IDS } from "./catalog.js";
 import { GAME_TELEMETRY_DESCRIPTIONS } from "./gameTelemetryDescriptions.js";
-import { STATE_FIELD_DEFINITIONS } from "./stateFields.js";
+import { GRPC_FRAME_MAPPING_REGISTRY } from "./grpcFrameMappings.js";
 import {
   getRawFieldDescription,
   getStateFieldDescription,
-  STATE_FIELD_SOURCES,
-} from "./stateFieldSources.js";
+} from "./stateFieldDescriptions.js";
+import { STATE_FIELD_DEFINITIONS } from "./stateFields.js";
 
-test("each field of the states has its official fields", () => {
-  for (const capabilityId of STATE_CAPABILITY_IDS) {
-    const sources = STATE_FIELD_SOURCES[capabilityId];
-    expect(Object.keys(sources).toSorted()).toEqual(
-      Object.keys(STATE_FIELD_DEFINITIONS[capabilityId]).toSorted(),
-    );
-    expect(
-      Object.values(sources)
-        .flat()
-        .filter((name) => !Object.hasOwn(GAME_TELEMETRY_DESCRIPTIONS, name)),
-    ).toEqual([]);
-  }
-});
+test.each(
+  GRPC_FRAME_MAPPING_REGISTRY.flatMap(({ mapping }) =>
+    mapping ? [mapping] : [],
+  ),
+)(
+  "mapping version $version names the official fields of each field of the states",
+  ({ fieldSources }) => {
+    for (const capabilityId of STATE_CAPABILITY_IDS) {
+      const sources = fieldSources[capabilityId];
+      expect(Object.keys(sources).toSorted()).toEqual(
+        Object.keys(STATE_FIELD_DEFINITIONS[capabilityId]).toSorted(),
+      );
+      expect(
+        Object.values(sources)
+          .flat()
+          .filter((name) => !Object.hasOwn(GAME_TELEMETRY_DESCRIPTIONS, name)),
+      ).toEqual([]);
+    }
+  },
+);
 
 test("the items of a list have the description of their field", () => {
   const description = getRawFieldDescription("weapons.weapons[12].name");
