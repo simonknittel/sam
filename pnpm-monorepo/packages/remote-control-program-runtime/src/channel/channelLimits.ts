@@ -28,4 +28,10 @@ export const CHANNEL_CLIENT_LIMITS = {
    * same reason as `uploadBurstBatches`.
    */
   feedEntryKeyRequestBurstSize: RELAY_LIMITS.feedEntryKeyRequestBurstSize - 1,
+  /**
+   * The `announce` messages that the client sends without the interval of the
+   * relay. One message less than the relay accepts, for the same reason as
+   * `uploadBurstBatches`.
+   */
+  announceBurstSize: RELAY_LIMITS.announceBurstSize - 1,
 } as const;

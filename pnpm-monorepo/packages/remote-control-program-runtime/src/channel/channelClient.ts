@@ -80,7 +80,8 @@ enum ConnectionTimer {
   Heartbeat = "heartbeat",
   TokenRenewal = "token_renewal",
   TokenExpiry = "token_expiry",
-  AnnounceRetry = "announce_retry",
+  /** The next `announce`: after the rate of the relay, or after a refusal */
+  Announcement = "announcement",
 }
 
 /** The state of one connection attempt, from the token request to the close */
@@ -103,6 +104,8 @@ interface Connection {
   } | null;
   /** The client sends batches only for the parts of this announcement */
   acknowledgedAnnouncement: AnnounceContent | null;
+  /** The relay limits the `announce` messages of each connection */
+  readonly announcementRate: RateLimiter;
   readonly cancelTimers: Map<ConnectionTimer, () => void>;
   readonly tokenRequests: Set<AbortController>;
 }
@@ -339,6 +342,10 @@ export class ChannelClient {
       renewal: null,
       pendingAnnouncement: null,
       acknowledgedAnnouncement: null,
+      announcementRate: new RateLimiter(
+        RELAY_LIMITS.announceIntervalMilliseconds,
+        CHANNEL_CLIENT_LIMITS.announceBurstSize,
+      ),
       cancelTimers: new Map(),
       tokenRequests: new Set(),
     };
@@ -656,15 +663,28 @@ export class ChannelClient {
   }
 
   /**
-   * Sends the newest announcement. While an `announce` waits for its `ack`,
-   * the `ack` sends the newest announcement. Thus many quick changes send
-   * few messages, and the relay does not count them as errors of its rate
-   * limit.
+   * Sends the newest announcement. While an `announce` waits for its `ack`
+   * or for the rate of the relay, the `ack` or the timer sends the newest
+   * announcement. Thus many quick changes send few messages, and the relay
+   * does not refuse them.
    */
   #sendAnnouncement(connection: Connection) {
     if (connection.pendingAnnouncement !== null) return;
-    this.#cancelConnectionTimer(connection, ConnectionTimer.AnnounceRetry);
 
+    const now = this.#timers.now();
+    const sendAt = connection.announcementRate.getNextAllowedAt();
+    if (sendAt > now) {
+      this.#scheduleConnectionTimer(
+        connection,
+        ConnectionTimer.Announcement,
+        sendAt - now,
+        () => this.#sendAnnouncement(connection),
+      );
+      return;
+    }
+
+    this.#cancelConnectionTimer(connection, ConnectionTimer.Announcement);
+    connection.announcementRate.record(now);
     const message = createUpMessage(UpMessageType.Announce, this.#announcement);
     connection.pendingAnnouncement = {
       messageId: message.id,
@@ -720,7 +740,7 @@ export class ChannelClient {
       ) {
         this.#scheduleConnectionTimer(
           connection,
-          ConnectionTimer.AnnounceRetry,
+          ConnectionTimer.Announcement,
           RUNTIME_LIMITS.retryDelayMilliseconds,
           () => this.#sendAnnouncement(connection),
         );

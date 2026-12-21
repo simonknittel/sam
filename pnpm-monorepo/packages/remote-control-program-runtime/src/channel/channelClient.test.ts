@@ -323,6 +323,49 @@ test("sends a burst of 4 batches, then one batch each second", async () => {
   expect(client.getState().queuedEntryCount).toBe(600);
 });
 
+test("sends the announcements at the rate of the relay, and after a wait only the newest one", async () => {
+  const { client, connect } = setUp();
+
+  const socket = await connect();
+  const getAnnouncements = () => socket.getSent(UpMessageType.Announce);
+  /** The owner turns some types on and off, and the relay accepts each `announce` */
+  const changeTypes = (isFiltered: boolean) => {
+    client.updateAnnouncement({
+      ...ANNOUNCEMENT,
+      local_access_layer: {
+        ...ANNOUNCEMENT.local_access_layer,
+        capability_rules: [
+          {
+            capability_id: CapabilityId.LogEntries,
+            is_on: true,
+            is_filtered: isFiltered,
+          },
+        ],
+      },
+    });
+    const announcement = getAnnouncements().at(-1);
+    if (announcement !== undefined) socket.acknowledge(announcement);
+  };
+
+  for (let changeCount = 1; changeCount <= 6; changeCount += 1)
+    changeTypes(changeCount % 2 === 1);
+  // The burst of the relay less one: the `announce` after the `welcome` and three changes
+  expect(getAnnouncements()).toHaveLength(4);
+
+  await vi.advanceTimersByTimeAsync(RELAY_LIMITS.announceIntervalMilliseconds);
+  expect(
+    getAnnouncements().map(
+      (message) =>
+        message.content.local_access_layer.capability_rules[0]?.is_filtered,
+    ),
+  ).toEqual([false, true, false, true, false]);
+
+  await vi.advanceTimersByTimeAsync(
+    10 * RELAY_LIMITS.announceIntervalMilliseconds,
+  );
+  expect(getAnnouncements()).toHaveLength(5);
+});
+
 test("removes the entries while the Remote Control Program is turned off", async () => {
   const { client, sockets, openSocket, welcome, connect } = setUp();
 
