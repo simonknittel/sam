@@ -1,6 +1,9 @@
 import { CitizenLink } from "@/modules/common/components/CitizenLink";
 import { LiveStatusPopover } from "@/modules/remote-control-program/components/live-status/LiveStatusPopover";
-import { formatSessionState } from "@/modules/remote-control-program/components/live-status/liveStatusTexts";
+import {
+  findLocomotionText,
+  formatSessionState,
+} from "@/modules/remote-control-program/components/live-status/liveStatusTexts";
 import type { PresenceStateViews } from "@/modules/remote-control-program/consumer/currentStates";
 import type { CitizenReference } from "@sam-monorepo/application";
 import { useRef, type ComponentProps } from "react";
@@ -13,7 +16,6 @@ import {
   FaRocket,
 } from "react-icons/fa6";
 import {
-  formatLocomotion,
   formatServerFramesPerSecond,
   formatVehicleType,
 } from "../utils/friendListTexts";
@@ -122,7 +124,7 @@ const getActivityRows = ({
     });
 
   const locomotionText =
-    locomotion === null ? null : formatLocomotion(locomotion);
+    locomotion === null ? null : findLocomotionText(locomotion);
   if (locomotionText)
     rows.push({
       icon: FaPersonWalking,

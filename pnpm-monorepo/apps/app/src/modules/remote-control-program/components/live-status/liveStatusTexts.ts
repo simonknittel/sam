@@ -249,8 +249,12 @@ const LOCOMOTION_TEXTS: ReadonlyMap<number, string> = new Map([
   [GameLocomotion.Seated, "Sitzt"],
 ]);
 
+/** Null for an unknown value of the game */
+export const findLocomotionText = (locomotion: number) =>
+  LOCOMOTION_TEXTS.get(locomotion) ?? null;
+
 export const formatLocomotion = (locomotion: number) =>
-  LOCOMOTION_TEXTS.get(locomotion) ?? `Unbekannt (${locomotion})`;
+  findLocomotionText(locomotion) ?? `Unbekannt (${locomotion})`;
 
 const CREW_ROLE_TEXTS: ReadonlyMap<number, string> = new Map([
   [GameCrewRole.Pilot, "Pilot"],
