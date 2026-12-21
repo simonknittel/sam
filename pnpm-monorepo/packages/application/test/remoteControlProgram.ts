@@ -289,7 +289,7 @@ export const GRPC_ACTIONS_ANNOUNCEMENT: AnnounceContent = {
  * The values of the PTU 5.0: the pilot seat of a powered ship. The values
  * are made up, like the shared test data of the gRPC frames.
  */
-export const PLAYER_VITALS: PlayerVitals = {
+const PLAYER_VITALS: PlayerVitals = {
   health: { current: 99.85, maximum: 100 },
   oxygen: { current: 1, maximum: 1 },
   hunger: { current: 100, maximum: 100 },
@@ -353,7 +353,7 @@ const ANNUNCIATORS: VehicleStatus["annunciators"] = {
  * The pilot seat during a quantum jump in space with the shields off: no
  * altitude, and decoupled
  */
-export const FLYING_VEHICLE: VehicleStatus = {
+const FLYING_VEHICLE: VehicleStatus = {
   name: "RSI Apollo Medivac",
   class_name: "RSI_Apollo_Medivac",
   manufacturer: "Roberts Space Industries",
@@ -404,53 +404,7 @@ export const FLYING_VEHICLE: VehicleStatus = {
   },
 };
 
-/**
- * A turret seat in the hangar: the seat does not control the
- * countermeasures, and the game gives no doors, no annunciators and no
- * quantum drive
- */
-export const TURRET_VEHICLE: VehicleStatus = {
-  name: "RSI Apollo Medivac",
-  class_name: "RSI_Apollo_Medivac",
-  manufacturer: null,
-  type: GameVehicleType.Spaceship,
-  speed: 0,
-  vertical_speed: null,
-  heading: 0,
-  hydrogen_fuel: null,
-  quantum_fuel: null,
-  boost: { is_engaged: false, output: 0, reserves: 1, is_critical: false },
-  g_load: 0,
-  g_load_peak: null,
-  altitude_above_ground: 8.45,
-  altitude_above_sea_level: 2_140.5,
-  atmospheric_density: 1.2,
-  countermeasures: null,
-  power: {
-    main: true,
-    thrusters: false,
-    weapons: true,
-    shields: true,
-    coolers: true,
-    life_support: true,
-    gravity_generators: false,
-    sensors: true,
-  },
-  has_lights_on: true,
-  is_landed: true,
-  landing_gear: GameDeploymentState.Deployed,
-  vtol: null,
-  transformation: null,
-  doors: null,
-  annunciators: null,
-  master_mode: { mode: GameMasterMode.Scm, is_spooled: false },
-  shields: { total: 1, faces: [1, 0.5] },
-  hull_health: 0.875,
-  flight_settings: FLIGHT_SETTINGS,
-  quantum_travel: null,
-};
-
-export const WEAPONS_STATUS: WeaponsStatus = {
+const WEAPONS_STATUS: WeaponsStatus = {
   settings: {
     is_gimbal_locked: true,
     has_staggered_fire: false,
@@ -479,7 +433,7 @@ export const WEAPONS_STATUS: WeaponsStatus = {
   ],
 };
 
-export const TRACKED_CONTRACT: TrackedContract = {
+const TRACKED_CONTRACT: TrackedContract = {
   id: "6f1c2b8e-3d4a-4e5f-9a0b-1c2d3e4f5a6b",
   title: "Example Delivery Contract",
   giver: "Example Shipping Company",
@@ -533,7 +487,7 @@ export const GAME_SESSION_VALUE: GameSessionValue = {
 };
 
 /** The values of the states of a frame of the shared test data */
-export interface GrpcFrameExpectedValues {
+interface GrpcFrameExpectedValues {
   readonly player_status?: PlayerStatusValue;
   readonly wallet_balance?: WalletBalanceValue;
   readonly location?: LocationValue;
@@ -543,7 +497,8 @@ export interface GrpcFrameExpectedValues {
 /**
  * The shared test data of the gRPC frames of 5.0
  * (`remote-control-program-fixtures/grpc-frames/cases-5.0.json`): synthetic
- * frames with the values that mapping version 3 derives from them
+ * frames with the values that their mapping version (`mapping_version`)
+ * derives from them
  */
 export const GRPC_FRAME_FIXTURES = JSON.parse(
   readFileSync(
@@ -596,7 +551,7 @@ export const createCurrentStateRow = (
 export const LIVE_4_10_3_GAME_VERSION = "4.10.201.48085";
 
 /** The case of the shared test data with the description */
-export const findGrpcFrameFixture = (description: string) => {
+const findGrpcFrameFixture = (description: string) => {
   const fixture = GRPC_FRAME_FIXTURES.cases.find(
     (frameCase) => frameCase.description === description,
   );
