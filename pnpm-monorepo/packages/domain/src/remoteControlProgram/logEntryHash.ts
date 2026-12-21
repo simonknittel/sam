@@ -45,7 +45,8 @@ export interface PreparedLogEntryLine {
 
 /**
  * Replaces the IP addresses of a raw line from the log, then calculates the
- * hash of the result.
+ * hash of the result. Only for the tests and the seed scripts: the log file
+ * connectors check the length of the line between the two steps.
  */
 export const prepareLogEntryLine = async (
   type: LogAnalyzerEntryType,

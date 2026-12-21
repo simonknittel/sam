@@ -87,7 +87,7 @@ export enum ActionResultReason {
  * result of the runtime: the network to the runtime and back, and the call
  * of the game. Then the result is `expired` (`no_result`).
  */
-export const ACTION_RESULT_GRACE_MILLISECONDS = 2_000;
+const ACTION_RESULT_GRACE_MILLISECONDS = 2_000;
 
 /**
  * The maximum time between the `action_request` and its result. The relay

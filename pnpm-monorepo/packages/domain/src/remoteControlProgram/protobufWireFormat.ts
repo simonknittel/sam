@@ -221,7 +221,7 @@ const getDefaultValue = (field: ProtobufFieldDefinition) => {
 };
 
 /** A message with the default value of each field, like an empty message */
-export const createDefaultProtobufMessage = <
+const createDefaultProtobufMessage = <
   Definition extends ProtobufMessageDefinition,
 >(
   definition: Definition,
