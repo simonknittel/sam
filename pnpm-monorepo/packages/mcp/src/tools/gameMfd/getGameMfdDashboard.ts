@@ -4,7 +4,6 @@ import {
 } from "@sam-monorepo/application";
 import {
   AuditEventType,
-  DashboardAccentColor,
   dashboardDocumentSchema,
   DashboardSpacing,
 } from "@sam-monorepo/domain";
@@ -26,14 +25,13 @@ export const getGameMfdDashboardTool = defineTool({
   group: ToolGroup.GameMfd,
   title: "Get a Game MFD dashboard",
   description:
-    "Gives one dashboard of the Game MFD (dashboard_id from list_game_mfd_dashboards): its look, its document with all pages and widgets, its owner and its shares. It contains no data of the game: each viewer sees the data of their own game in the web app. get_game_mfd_catalog explains the widgets and their settings.",
+    "Gives one dashboard of the Game MFD (dashboard_id from list_game_mfd_dashboards): its spacing, its document with all pages and widgets, its owner and its shares. It contains no data of the game: each viewer sees the data of their own game in the web app. get_game_mfd_catalog explains the widgets and their settings.",
   annotations: READ_ONLY_TOOL_ANNOTATIONS,
   readAuditEventType: AuditEventType.GAME_MFD_DASHBOARD_READ,
   inputSchema: readGameMfdDashboardInputSchema,
   outputSchema: z.strictObject({
     id: z.string(),
     name: z.string(),
-    accent_color: z.enum(DashboardAccentColor),
     spacing: z.enum(DashboardSpacing),
     document: dashboardDocumentSchema,
     owner: citizenReferenceSchema.nullable(),
@@ -54,7 +52,6 @@ export const getGameMfdDashboardTool = defineTool({
     return {
       id: dashboard.id,
       name: dashboard.name,
-      accent_color: dashboard.accentColor,
       spacing: dashboard.spacing,
       document: dashboard.document,
       owner: dashboard.owner,

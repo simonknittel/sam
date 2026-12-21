@@ -1,10 +1,8 @@
 import {
-  dashboardAccentColorSchema,
   dashboardDocumentInputSchema,
   dashboardDocumentSchema,
   dashboardNameSchema,
   dashboardSpacingSchema,
-  DEFAULT_DASHBOARD_ACCENT_COLOR,
   DEFAULT_DASHBOARD_SPACING,
   describeDashboardWidget,
   listDashboardWidgetProblems,
@@ -20,22 +18,20 @@ import { GameMfdErrorMessage } from "./gameMfdErrors.js";
 /** The fields of a create and of a save */
 export const gameMfdDashboardConfigurationInputSchema = z.object({
   name: dashboardNameSchema,
-  accent_color: dashboardAccentColorSchema,
   spacing: dashboardSpacingSchema.describe(
     "The spacing between the tiles on all pages.",
   ),
   document: dashboardDocumentInputSchema.describe(
-    "All pages with all their widgets. A page is a grid of square cells: x and y count from 0 from the upper left corner, and the widgets must not overlap. The id of each page and of each widget is a random UUID. Each widget also needs label (null: the widget keeps its own title) and the settings of its type, see get_game_mfd_catalog.",
+    "All pages with all their widgets. A page is a grid of square cells: x and y count from 0 from the upper left corner, and the widgets must not overlap. The id of each page and of each widget is a random UUID. Each widget also needs label (null: the widget keeps its own title) and the settings of its type, and can have accent_color (without it: default_accent_color), see get_game_mfd_catalog.",
   ),
 });
 
 /**
- * The configuration of the database, without the name. A color or a spacing
- * that this release does not know gives the default, for example after a
- * rollback. The document keeps the widgets that this release does not know.
+ * The configuration of the database, without the name. A spacing that this
+ * release does not know gives the default, for example after a rollback. The
+ * document keeps the widgets that this release does not know.
  */
 const storedConfigurationSchema = z.object({
-  accentColor: dashboardAccentColorSchema.catch(DEFAULT_DASHBOARD_ACCENT_COLOR),
   spacing: dashboardSpacingSchema.catch(DEFAULT_DASHBOARD_SPACING),
   document: dashboardDocumentSchema,
 });

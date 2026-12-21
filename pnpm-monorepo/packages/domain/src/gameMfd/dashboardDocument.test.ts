@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { CapabilityId } from "../remoteControlProgram/catalog.js";
 import {
   DASHBOARD_PAGE_LIMITS,
+  DashboardAccentColor,
   dashboardDocumentInputSchema,
   dashboardDocumentSchema,
   isDashboardWidgetAllowed,
@@ -103,6 +104,7 @@ describe("widgets", () => {
   test("the settings belong to the type", () => {
     for (const widget of [
       createWidget({ label: "Tank" }),
+      createWidget({ accent_color: DashboardAccentColor.Amber }),
       createGauge(GaugeFieldId.Hull, GaugeDisplay.Ring),
       createGauge(GaugeFieldId.WarningMissile, GaugeDisplay.Lamp),
       createAction("v_eject", null),
@@ -113,6 +115,7 @@ describe("widgets", () => {
     for (const widget of [
       createWidget({ is_display_only: true }),
       createWidget({ label: " " }),
+      createWidget({ accent_color: "ultraviolet" }),
       createGauge("unknown", GaugeDisplay.Number),
       createGauge(GaugeFieldId.Speed, GaugeDisplay.Ring),
       createGauge(GaugeFieldId.Landed, GaugeDisplay.Number),

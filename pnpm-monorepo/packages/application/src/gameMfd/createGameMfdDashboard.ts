@@ -2,7 +2,6 @@ import {
   AuditEventType,
   createDashboardTemplateDocument,
   DashboardTemplateId,
-  DEFAULT_DASHBOARD_ACCENT_COLOR,
   DEFAULT_DASHBOARD_SPACING,
   type DashboardDocument,
 } from "@sam-monorepo/domain";
@@ -20,15 +19,13 @@ import {
   type SavedGameMfdDashboard,
 } from "./ownedGameMfdDashboards.js";
 
-const { accent_color, spacing, document } =
-  gameMfdDashboardConfigurationInputSchema.shape;
+const { spacing, document } = gameMfdDashboardConfigurationInputSchema.shape;
 
 const TEMPLATE_OR_DOCUMENT = "Give exactly one of template_id and document";
 
 export const createGameMfdDashboardInputSchema =
   gameMfdDashboardConfigurationInputSchema
     .extend({
-      accent_color: accent_color.default(DEFAULT_DASHBOARD_ACCENT_COLOR),
       spacing: spacing.default(DEFAULT_DASHBOARD_SPACING),
       template_id: z
         .enum(DashboardTemplateId)
@@ -78,7 +75,6 @@ export const createGameMfdDashboard = (
       citizen.id,
       input.name,
       {
-        accentColor: input.accent_color,
         spacing: input.spacing,
         document: createDocument(input),
       },

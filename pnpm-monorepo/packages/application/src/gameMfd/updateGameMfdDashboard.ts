@@ -75,7 +75,6 @@ export const updateGameMfdDashboard = (
         },
         data: {
           name: input.name,
-          accentColor: input.accent_color,
           spacing: input.spacing,
           document: document as Prisma.InputJsonObject | undefined,
           updatedById: actor.citizen?.id ?? null,

@@ -2,6 +2,7 @@ import type { GameActionName } from "../remoteControlProgram/gameActions.js";
 import { createDefaultWidget } from "./createDefaultWidget.js";
 import {
   DASHBOARD_DOCUMENT_VERSION,
+  DEFAULT_DASHBOARD_ACCENT_COLOR,
   type DashboardDocument,
   type DashboardPage,
   type DashboardWidget,
@@ -51,6 +52,7 @@ const toBase = (createId: () => string, [x, y, width, height]: Position) => ({
   width,
   height,
   label: null,
+  accent_color: DEFAULT_DASHBOARD_ACCENT_COLOR,
 });
 
 const widget =

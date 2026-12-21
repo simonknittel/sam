@@ -98,7 +98,6 @@ export const resolveGameMfdDashboardAccess = (
 const DASHBOARD_SELECT = {
   ...GAME_MFD_DASHBOARD_ACCESS_SELECT,
   name: true,
-  accentColor: true,
   spacing: true,
   document: true,
   updatedAt: true,

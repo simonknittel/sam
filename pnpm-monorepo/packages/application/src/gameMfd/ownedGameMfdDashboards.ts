@@ -49,7 +49,7 @@ export const createOwnedGameMfdDashboard = (
   context: ApplicationContext,
   citizenId: string,
   name: string,
-  { accentColor, spacing, document }: GameMfdDashboardConfiguration,
+  { spacing, document }: GameMfdDashboardConfiguration,
 ): Promise<SavedGameMfdDashboard> =>
   context.prisma.$transaction(async (transaction) => {
     const ownedCount = await lockAndCountOwnedGameMfdDashboards(
@@ -62,7 +62,6 @@ export const createOwnedGameMfdDashboard = (
     return transaction.gameMfdDashboard.create({
       data: {
         name,
-        accentColor,
         spacing,
         document: document as Prisma.InputJsonObject,
         createdById: citizenId,

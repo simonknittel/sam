@@ -71,7 +71,9 @@ test.describe("the Game MFD tools of the MCP server", () => {
       `document.pages.0.widgets.0.width (fuel widget ${narrowWidget.id} on the page "Pilot")`,
     );
 
-    const document = createDocument(createFuelWidget());
+    const document = createDocument(
+      createFuelWidget({ accent_color: "amber" }),
+    );
     const created = await callForContent(
       ownerClient,
       "create_game_mfd_dashboard",
@@ -84,7 +86,7 @@ test.describe("the Game MFD tools of the MCP server", () => {
       {
         dashboard_id: dashboardId,
         expected_updated_at: created.updated_at,
-        accent_color: "amber",
+        spacing: "small",
       },
     );
     expect(
@@ -111,8 +113,7 @@ test.describe("the Game MFD tools of the MCP server", () => {
       }),
     ).toMatchObject({
       name: "Pilot",
-      accent_color: "amber",
-      spacing: "medium",
+      spacing: "small",
       document,
       owner: { id: owner.entity.id },
       shares: { everyone: true, citizens: [], role_ids: [] },

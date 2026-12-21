@@ -102,9 +102,10 @@ const createDocument = (...widgets: readonly Prisma.InputJsonObject[]) => ({
 const createInput = (fields: Readonly<Record<string, unknown>> = {}) =>
   createGameMfdDashboardInputSchema.parse({
     name: "Pilot",
-    accent_color: DashboardAccentColor.Amber,
     spacing: DashboardSpacing.Small,
-    document: createDocument(createWidget()),
+    document: createDocument(
+      createWidget({ accent_color: DashboardAccentColor.Amber }),
+    ),
     ...fields,
   });
 
@@ -132,7 +133,6 @@ const createOwnedRows = (owner: Actor, count: number) =>
       prisma.gameMfdDashboard.create({
         data: {
           name: `Dashboard ${index}`,
-          accentColor: DashboardAccentColor.Ion,
           spacing: DashboardSpacing.Medium,
           document: createDocument(),
           ...accessOwnerData(
@@ -499,7 +499,6 @@ describe("save", () => {
     await expect(save(owner, id, updatedAt)).rejects.toThrow(CHANGED);
     await expect(read(owner, id)).resolves.toMatchObject({
       name: "Kampf",
-      accentColor: DashboardAccentColor.Amber,
       spacing: DashboardSpacing.None,
       updatedAt: first.updatedAt,
     });
@@ -524,10 +523,11 @@ describe("save", () => {
     });
   });
 
-  test("a create has the default look, and a save changes only the given fields", async () => {
+  test("a create has the default look, also for a widget without a color, and a save changes only the given fields", async () => {
     const owner = await createCitizenActor("owner", USE_PERMISSIONS);
     const { context } = createTestApplicationContext();
-    const document = createDocument(createWidget());
+    const widget = createWidget();
+    const document = createDocument(widget);
     const { id, updatedAt } = await createGameMfdDashboard(
       context,
       owner,
@@ -544,12 +544,14 @@ describe("save", () => {
       }),
     );
 
-    await expect(read(owner, id)).resolves.toMatchObject({
+    const saved = await read(owner, id);
+    expect(saved).toMatchObject({
       name: "Kampf",
-      accentColor: DEFAULT_DASHBOARD_ACCENT_COLOR,
       spacing: DEFAULT_DASHBOARD_SPACING,
-      document,
     });
+    expect(saved.document.pages[0]!.widgets).toEqual([
+      { ...widget, accent_color: DEFAULT_DASHBOARD_ACCENT_COLOR },
+    ]);
   });
 
   test("the error of a wrong document tells the page, the widget and the rule of each problem", async () => {
@@ -596,13 +598,10 @@ describe("save", () => {
     const document = createDocument(unknownWidget);
     const { updatedAt } = await prisma.gameMfdDashboard.update({
       where: { id },
-      data: { document, accentColor: "ultraviolet" },
+      data: { document },
       select: { updatedAt: true },
     });
-    await expect(read(owner, id)).resolves.toMatchObject({
-      document,
-      accentColor: DEFAULT_DASHBOARD_ACCENT_COLOR,
-    });
+    await expect(read(owner, id)).resolves.toMatchObject({ document });
 
     for (const widgets of [
       [{ ...unknownWidget, settings: { range: 10 } }],
@@ -684,7 +683,6 @@ test("a viewer duplicates the configuration, and the copy is private", async () 
 
   await expect(read(viewer, copy.id)).resolves.toMatchObject({
     name: "Kopie",
-    accentColor: source.accentColor,
     spacing: source.spacing,
     document: source.document,
     owner: { id: viewer.citizen!.id },
@@ -758,7 +756,6 @@ describe("limit of the own dashboards", () => {
         await transaction.gameMfdDashboard.create({
           data: {
             name: "Letztes",
-            accentColor: DashboardAccentColor.Ion,
             spacing: DashboardSpacing.Medium,
             document: createDocument(),
             ...accessOwnerData(AccessItemKind.GameMfdDashboard, citizenId),

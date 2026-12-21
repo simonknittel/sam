@@ -117,8 +117,12 @@ export const getGameMfdCatalogTool = defineTool({
         }),
       )
       .describe("The values for action_name of an action button."),
-    accent_colors: z.array(z.enum(DashboardAccentColor)),
-    default_accent_color: z.enum(DashboardAccentColor),
+    accent_colors: z
+      .array(z.enum(DashboardAccentColor))
+      .describe("The values for accent_color of a widget."),
+    default_accent_color: z
+      .enum(DashboardAccentColor)
+      .describe("The color of a widget without accent_color."),
     spacings: z.array(z.enum(DashboardSpacing)),
     default_spacing: z.enum(DashboardSpacing),
     situations: z

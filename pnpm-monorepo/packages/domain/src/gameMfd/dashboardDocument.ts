@@ -48,8 +48,9 @@ export const DASHBOARD_PAGE_LIMITS = {
 } as const;
 
 /**
- * The stored dashboards contain the values, thus they are immutable data. The
- * colors themselves belong to the design of the app.
+ * The accent color of a widget. The stored dashboards contain the values,
+ * thus they are immutable data. The colors themselves belong to the design of
+ * the app.
  */
 export enum DashboardAccentColor {
   Sinister = "sinister",
@@ -81,8 +82,6 @@ export const dashboardNameSchema = z
   .trim()
   .min(1)
   .max(DASHBOARD_NAME_MAXIMUM_LENGTH);
-
-export const dashboardAccentColorSchema = z.enum(DashboardAccentColor);
 
 export const dashboardSpacingSchema = z.enum(DashboardSpacing);
 
@@ -116,6 +115,9 @@ const WIDGET_BASE = {
     .min(1)
     .max(DASHBOARD_WIDGET_LABEL_MAXIMUM_LENGTH)
     .nullable(),
+  accent_color: z
+    .enum(DashboardAccentColor)
+    .default(DEFAULT_DASHBOARD_ACCENT_COLOR),
 };
 
 const controlWidgetSchema = z.strictObject({
