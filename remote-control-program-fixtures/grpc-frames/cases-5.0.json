@@ -1,8 +1,8 @@
 {
   "game_version": "5.0.202.10025",
-  "mapping_version": 3,
+  "mapping_version": 4,
   "capability_versions": {
-    "player_status": 3,
+    "player_status": 4,
     "wallet_balance": 1,
     "location": 1,
     "game_session": 1

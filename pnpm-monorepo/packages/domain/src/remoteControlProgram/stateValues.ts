@@ -25,7 +25,7 @@ import { gameBuildSchema, gameEnvironmentSchema } from "./logFileHeader.js";
  *
  * The ranges refuse implausible values. They are far above the values of the
  * recordings. A field outside of the ranges empties only its part of the
- * value (see `grpcFrameMappingV3.ts`), or gives no value when the value has
+ * value (see `grpcFrameMappingV4.ts`), or gives no value when the value has
  * no parts.
  */
 
@@ -433,7 +433,8 @@ export const trackedContractSchema = z.object({
    * the same contract. Null when the contract has none.
    */
   id: gameTextSchema.nullable(),
-  title: gameSentenceSchema,
+  /** Null when the game gives none */
+  title: gameSentenceSchema.nullable(),
   /** The contract giver, for example `Bounty Hunters Guild`. Null when the contract has none. */
   giver: gameSentenceSchema.nullable(),
   /** The current objective. Null when the game gives none. */

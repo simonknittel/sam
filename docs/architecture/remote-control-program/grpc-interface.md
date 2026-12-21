@@ -235,7 +235,7 @@ The recordings also show no quantum fuel (`3.2.8.3.3` is always absent, also dur
 
 #### Field map of 5.0
 
-The official names of the fields, and what our own recordings of 2026-12-18 show (PTU 5.0, build 13459838). Mapping version 3 of the relay reads these fields (start version `5.0`, see [Field mappings of the gRPC frames](./README.md#field-mappings-of-the-grpc-frames)). The meanings and the units are in the comments of [types.proto](../../../remote-control-program-definitions/game-telemetry-proto/proto/sc/game/telemetry/v1/types.proto). The raw data of the [Game Telemetry Inspector](./README.md#game-telemetry-inspector) shows the name and the path of each field.
+The official names of the fields, and what our own recordings of 2026-12-18 show (PTU 5.0, build 13459838). Mapping version 4 of the relay reads these fields (start version `5.0`, see [Field mappings of the gRPC frames](./README.md#field-mappings-of-the-grpc-frames)). The meanings and the units are in the comments of [types.proto](../../../remote-control-program-definitions/game-telemetry-proto/proto/sc/game/telemetry/v1/types.proto). The raw data of the [Game Telemetry Inspector](./README.md#game-telemetry-inspector) shows the name and the path of each field.
 
 The recordings: the pilot seat of an RSI Apollo Medivac in a hangar of Levski (Nyx), with triggers of the actions of the power, the lights, the doors, the master modes, the operator modes, the flight settings and the weapon settings one by one; then approximately 10 minutes of the owner: the seat left, on foot, a contract tracked in the mobiGlas, the take-off, a quantum jump in NAV mode, the main menu, and back into the universe.
 

@@ -227,15 +227,16 @@ const GRPC_STALE_AFTER_MILLISECONDS = 30_000;
 export const PLAYER_STATUS_CAPABILITY = {
   id: CapabilityId.PlayerStatus,
   /**
-   * Version 3 follows the official schema of Star Citizen 5.0 (mapping
-   * version 3, decision 69): null for the values that the game does not
-   * give (for example the hull and the shields of a vehicle without them),
-   * the corrected flight settings and boost, more values (for example the
-   * CrimeStat, the radiation, the warning lamps and the weapon preset), and
-   * the last life event (decision 70). The relay accepts only version 3
-   * (decision 56).
+   * Version 3 follows the official schema of Star Citizen 5.0 (decision 69):
+   * null for the values that the game does not give (for example the hull
+   * and the shields of a vehicle without them), the corrected flight
+   * settings and boost, more values (for example the CrimeStat, the
+   * radiation, the warning lamps and the weapon preset), and the last life
+   * event (decision 70). Version 4 (mapping version 4, decision 75) gives
+   * null for a tracked contract without a title. The relay accepts only
+   * version 4 (decision 56).
    */
-  version: 3,
+  version: 4,
   kind: CapabilityKind.State,
   staleAfterMilliseconds: GRPC_STALE_AFTER_MILLISECONDS,
   sensitivity: CapabilitySensitivity.Normal,

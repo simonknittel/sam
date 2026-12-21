@@ -36,11 +36,11 @@ import {
 } from "./stateValues.js";
 
 /**
- * Mapping version 3: the frames of `TelemetryStream` of Star Citizen 5.0 to
- * `player_status` version 3, `wallet_balance` version 1, `location` version
- * 1 and `game_session` version 1 (decision 69). It reads the frames with the
- * official definitions (`gameTelemetryDefinitions.ts`), whose comments tell
- * the meaning and the units of the fields. The shared test data of the gRPC
+ * Mapping version 4: the frames of `TelemetryStream` of Star Citizen 5.0 to
+ * `player_status` version 4, `wallet_balance` version 1, `location` version
+ * 1 and `game_session` version 1 (decisions 69 and 75). It reads the frames
+ * with the official definitions (`gameTelemetryDefinitions.ts`), whose
+ * comments tell the meaning and the units of the fields. The shared test data of the gRPC
  * frames (`remote-control-program-fixtures/grpc-frames/cases-5.0.json`)
  * contains the expected values.
  */
@@ -321,7 +321,7 @@ const mapWeapons = (weapons: WeaponsFrame): WeaponsStatus => {
 
 const mapContractDetails = (details: ContractDetails): TrackedContract => ({
   id: toNullableText(details.contract_id),
-  title: details.title,
+  title: toNullableText(details.title),
   giver: toNullableText(details.giver_name),
   objective: toNullableText(details.current_objective?.text ?? null),
   objectives_completed: details.objectives_completed,
@@ -438,7 +438,7 @@ const deriveStateValues = (frame: Uint8Array): DerivedStateValues => {
 
     values.push({
       capability_id: CapabilityId.PlayerStatus,
-      capability_version: 3,
+      capability_version: 4,
       value: {
         vitals:
           vitals === null
@@ -518,8 +518,8 @@ const deriveStateValues = (frame: Uint8Array): DerivedStateValues => {
   };
 };
 
-export const GRPC_FRAME_MAPPING_V3: GrpcFrameMapping = {
-  version: 3,
+export const GRPC_FRAME_MAPPING_V4: GrpcFrameMapping = {
+  version: 4,
   frameDefinition: TELEMETRY_STREAM_RESPONSE,
   deriveStateValues,
 };

@@ -2,7 +2,7 @@ import { BinaryWriter, WireType } from "@bufbuild/protobuf/wire";
 import { describe, expect, test } from "vitest";
 import { CapabilityId } from "./catalog.js";
 import { GameEventType } from "./gameTelemetryDefinitions.js";
-import { GRPC_FRAME_MAPPING_V3 } from "./grpcFrameMappingV3.js";
+import { GRPC_FRAME_MAPPING_V4 } from "./grpcFrameMappingV4.js";
 import { mapGrpcFrame, TrackedContractInFrame } from "./grpcFrameMappings.js";
 
 /**
@@ -47,7 +47,7 @@ const toFrame = (...fields: Writer[]) => {
 };
 
 const map = (...fields: Writer[]) =>
-  mapGrpcFrame(GRPC_FRAME_MAPPING_V3, toFrame(...fields));
+  mapGrpcFrame(GRPC_FRAME_MAPPING_V4, toFrame(...fields));
 
 /** The vitals (6.1) with a maximum health of 100 */
 const vitals = (heartRate = 72) =>
@@ -84,7 +84,7 @@ const PLAYER_STATUS_WITHOUT_PARTS = {
 
 const toPlayerStatus = (value: object) => ({
   capability_id: CapabilityId.PlayerStatus,
-  capability_version: 3,
+  capability_version: 4,
   value: { ...PLAYER_STATUS_WITHOUT_PARTS, ...value },
 });
 
@@ -387,15 +387,46 @@ describe("the tracked contract", () => {
     });
   });
 
+  test("without a title: the contract stays, with the title null", () => {
+    expect(
+      withContract(
+        varint(1, 1),
+        message(
+          2,
+          message(4, text(1, "Deliver 3/5 boxes to Example Station")),
+          varint(6, 3),
+        ),
+      ),
+    ).toEqual({
+      ...RESULT,
+      values: [
+        toPlayerStatus({
+          tracked_contract: {
+            id: null,
+            title: null,
+            giver: null,
+            objective: "Deliver 3/5 boxes to Example Station",
+            objectives_completed: 0,
+            objectives_total: 3,
+            ends_at: null,
+          },
+        }),
+      ],
+      trackedContract: TrackedContractInFrame.Details,
+    });
+  });
+
   test("with details outside of the schema: null, and the frame has the details", () => {
-    expect(withContract(varint(1, 1), message(2, varint(5, 1)))).toEqual({
+    expect(
+      withContract(varint(1, 1), message(2, text(2, "Example\0Contract"))),
+    ).toEqual({
       ...RESULT,
       values: [toPlayerStatus({})],
       refusedFields: [
         {
           capabilityId: CapabilityId.PlayerStatus,
           field: "value.tracked_contract.title",
-          issueCode: "too_small",
+          issueCode: "custom",
         },
       ],
       trackedContract: TrackedContractInFrame.Details,

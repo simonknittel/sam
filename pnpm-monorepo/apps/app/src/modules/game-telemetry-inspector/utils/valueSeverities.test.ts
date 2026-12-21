@@ -3,6 +3,7 @@ import {
   CapabilityId,
   GameEventType,
   GameLocomotion,
+  PLAYER_STATUS_CAPABILITY,
   type PlayerVitals,
 } from "@sam-monorepo/domain";
 import { describe, expect, test } from "vitest";
@@ -34,7 +35,7 @@ describe("getValueSeverities", () => {
   test("gives the severities of the lineup status by the paths of the vitals", () => {
     const severities = getValueSeverities({
       capability_id: CapabilityId.PlayerStatus,
-      capability_version: 3,
+      capability_version: PLAYER_STATUS_CAPABILITY.version,
       value: {
         vitals: THIRSTY_VITALS,
         vehicle: null,

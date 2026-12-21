@@ -33,7 +33,7 @@ const FLIGHT_SETTINGS = {
 };
 
 /**
- * The fields of the game from which the mapping (`grpcFrameMappingV3.ts`)
+ * The fields of the game from which the mapping (`grpcFrameMappingV4.ts`)
  * takes each field of the states
  */
 export const STATE_FIELD_SOURCES: Readonly<
