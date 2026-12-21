@@ -4,7 +4,7 @@ import {
   GameEventType,
   GameLocomotion,
   GameOperatorMode,
-} from "../remoteControlProgram/gameTelemetryDefinitions.js";
+} from "../remoteControlProgram/gameTelemetryEnums.js";
 import type {
   GameSessionValue,
   PlayerStatusValue,

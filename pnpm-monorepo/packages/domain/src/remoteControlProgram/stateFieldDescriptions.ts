@@ -1,5 +1,5 @@
 import type { StateCapabilityId } from "./catalog.js";
-import { GAME_TELEMETRY_DESCRIPTIONS } from "./gameTelemetryDescriptions.js";
+import { GAME_TELEMETRY_DESCRIPTIONS } from "./gameTelemetryProto/descriptions.js";
 import { GRPC_FRAME_FIELD_SOURCES_V4 } from "./grpcFrameMappingV4FieldSources.js";
 import { getStateFieldDefinitionPath } from "./stateFields.js";
 

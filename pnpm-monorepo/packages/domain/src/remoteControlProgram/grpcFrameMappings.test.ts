@@ -12,7 +12,7 @@ import { gameVersionSchema } from "./logFileHeader.js";
 
 const createMapping = (version: number): GrpcFrameMapping => ({
   version,
-  frameDefinition: {},
+  frameDefinition: GRPC_FRAME_MAPPING_V4.frameDefinition,
   fieldSources: {
     [CapabilityId.PlayerStatus]: {},
     [CapabilityId.WalletBalance]: {},

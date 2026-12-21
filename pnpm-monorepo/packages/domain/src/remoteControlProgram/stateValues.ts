@@ -10,7 +10,7 @@ import {
   type StateCapabilityId,
   WALLET_BALANCE_CAPABILITY,
 } from "./catalog.js";
-import { GameEventType } from "./gameTelemetryDefinitions.js";
+import { GameEventType } from "./gameTelemetryEnums.js";
 import { gameBuildSchema, gameEnvironmentSchema } from "./logFileHeader.js";
 
 /**
@@ -50,7 +50,7 @@ const statSchema = z.object({
 export type StatValue = z.infer<typeof statSchema>;
 
 /**
- * A raw enum value of the game. The enums of `gameTelemetryDefinitions.ts`
+ * A raw enum value of the game. The enums of `gameTelemetryEnums.ts`
  * name the values. The game can send a value of a newer schema.
  */
 const gameEnumSchema = z.int32().min(0).max(1_000);

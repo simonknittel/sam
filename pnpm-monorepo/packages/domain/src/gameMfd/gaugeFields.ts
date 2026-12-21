@@ -2,7 +2,7 @@ import {
   CapabilityId,
   type StateCapabilityId,
 } from "../remoteControlProgram/catalog.js";
-import { GameAnnunciatorState } from "../remoteControlProgram/gameTelemetryDefinitions.js";
+import { GameAnnunciatorState } from "../remoteControlProgram/gameTelemetryEnums.js";
 import type {
   GameDebugInfo,
   PlayerStatusValue,

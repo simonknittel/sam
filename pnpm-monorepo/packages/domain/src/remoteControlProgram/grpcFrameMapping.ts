@@ -1,6 +1,6 @@
+import type { DescMessage } from "@bufbuild/protobuf";
 import type * as z from "zod";
 import type { StateCapabilityId } from "./catalog.js";
-import type { ProtobufMessageDefinition } from "./protobufWireFormat.js";
 import type { StateValue } from "./stateValues.js";
 
 /**
@@ -93,11 +93,11 @@ export interface GrpcFrameMapping {
    */
   readonly version: number;
   /**
-   * The definition of the frames of the game version, with the official
-   * names of the fields. The raw frames use it for the names and the types
-   * of the fields (see `readRawFrameFields()`).
+   * The generated schema of the frames of the game version, with the
+   * official names of the fields. The raw frames use it for the names and
+   * the types of the fields (see `readRawFrameFields()`).
    */
-  readonly frameDefinition: ProtobufMessageDefinition;
+  readonly frameDefinition: DescMessage;
   /**
    * The sources of each field of the states. The Game Telemetry Inspector
    * shows their official descriptions.

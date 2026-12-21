@@ -1,9 +1,28 @@
 import { CapabilityId } from "./catalog.js";
 import {
-  GameCountermeasureType,
-  GameCrewRole,
-  TELEMETRY_STREAM_RESPONSE,
-} from "./gameTelemetryDefinitions.js";
+  TelemetryStreamResponseSchema,
+  type TelemetryStreamResponse,
+} from "./gameTelemetryProto/sc/game/telemetry/v1/api_pb.js";
+import {
+  ActorCrewRole,
+  Countermeasures_CountermeasureType,
+  type ActorContract,
+  type ActorFrame,
+  type ActorLocation,
+  type ActorVitals,
+  type Availability,
+  type ContractDetails,
+  type GameDebugInfo as GameDebugInfoFrame,
+  type GameFrame,
+  type Gauge,
+  type LocationName,
+  type VehicleFlightInstruments,
+  type VehicleFlightSettings,
+  type VehiclePowerState,
+  type VehicleQuantumTravel,
+  type VehicleState,
+  type WeaponsFrame,
+} from "./gameTelemetryProto/sc/game/telemetry/v1/types_pb.js";
 import {
   checkStatePart,
   TrackedContractInFrame,
@@ -12,10 +31,7 @@ import {
   type RefusedStateField,
 } from "./grpcFrameMapping.js";
 import { GRPC_FRAME_FIELD_SOURCES_V4 } from "./grpcFrameMappingV4FieldSources.js";
-import {
-  decodeProtobufMessage,
-  type DecodedProtobufMessage,
-} from "./protobufWireFormat.js";
+import { decodeProtobufMessage } from "./protobufWireFormat.js";
 import {
   gameDebugInfoSchema,
   gameNamedIdSchema,
@@ -40,28 +56,12 @@ import {
  * Mapping version 4: the frames of `TelemetryStream` of Star Citizen 5.0 to
  * `player_status` version 4, `wallet_balance` version 1, `location` version
  * 1 and `game_session` version 1 (decisions 69 and 75). It reads the frames
- * with the official definitions (`gameTelemetryDefinitions.ts`), whose
- * comments tell the meaning and the units of the fields. The shared test data of the gRPC
- * frames (`remote-control-program-fixtures/grpc-frames/cases-5.0.json`)
- * contains the expected values.
+ * with the code that `buf generate` generates from the official `.proto`
+ * files (`gameTelemetryProto/`), whose comments tell the meaning and the units
+ * of the fields. The shared test data of the gRPC frames
+ * (`remote-control-program-fixtures/grpc-frames/cases-5.0.json`) contains the
+ * expected values.
  */
-
-type Frame = DecodedProtobufMessage<typeof TELEMETRY_STREAM_RESPONSE>;
-type ActorFrame = NonNullable<Frame["actor"]>;
-type ActorVitals = NonNullable<ActorFrame["vitals"]>;
-type ActorState = NonNullable<ActorFrame["state"]>;
-type ActorLocation = NonNullable<ActorState["location"]>;
-type ActorContract = NonNullable<ActorState["tracked_contract"]>;
-type ContractDetails = NonNullable<ActorContract["details"]>;
-type VehicleState = NonNullable<NonNullable<Frame["vehicle"]>["state"]>;
-type VehicleFlight = NonNullable<VehicleState["flight"]>;
-type FlightSettings = NonNullable<VehicleFlight["settings"]>;
-type Availability = FlightSettings["ifcs_coupled"];
-type WeaponsFrame = NonNullable<Frame["weapons"]>;
-type GameFrame = NonNullable<Frame["game"]>;
-type GameDebugInfoFrame = NonNullable<GameFrame["debug"]>;
-type LocationName = NonNullable<ActorLocation["jurisdiction"]>;
-type Gauge = NonNullable<ActorVitals["health"]>;
 
 /**
  * The game gives an altitude from this absolute value (in space the largest
@@ -72,11 +72,11 @@ type Gauge = NonNullable<ActorVitals["health"]>;
 const NO_ALTITUDE = Math.fround(1_000_000);
 
 /** An absent text of proto3 is empty */
-const toNullableText = (text: string | null) =>
-  text === null || text === "" ? null : text;
+const toNullableText = (text: string | undefined) =>
+  text === undefined || text === "" ? null : text;
 
-const toAltitude = (altitude: number | null) =>
-  altitude === null ||
+const toAltitude = (altitude: number | undefined) =>
+  altitude === undefined ||
   !Number.isFinite(altitude) ||
   Math.abs(altitude) >= NO_ALTITUDE
     ? null
@@ -85,14 +85,14 @@ const toAltitude = (altitude: number | null) =>
 const toFiniteNumber = (value: number) =>
   Number.isFinite(value) ? value : null;
 
-const mapStat = (gauge: Gauge | null): StatValue => ({
+const mapStat = (gauge: Gauge | undefined): StatValue => ({
   current: gauge?.current ?? 0,
   maximum: gauge?.max ?? 0,
 });
 
 const mapLocationName = (locationName: LocationName): GameNamedId => ({
   id: locationName.id,
-  name: locationName.display_name,
+  name: locationName.displayName,
 });
 
 const mapPlayerVitals = (
@@ -107,20 +107,20 @@ const mapPlayerVitals = (
     oxygen: mapStat(vitals.oxygen),
     hunger: mapStat(vitals.hunger),
     thirst: mapStat(vitals.thirst),
-    body_temperature: vitals.body_temperature?.current ?? 0,
-    heart_rate: vitals.heart_rate,
+    body_temperature: vitals.bodyTemperature?.current ?? 0,
+    heart_rate: vitals.heartRate,
     gravity: vitals.gravity,
     pressure: vitals.pressure,
-    intoxication_level: vitals.intoxication_level,
+    intoxication_level: vitals.intoxicationLevel,
     locomotion: state?.locomotion ?? 0,
-    crew_role: state?.crew_role ?? 0,
-    seat_name: toNullableText(state?.seat_name ?? null),
-    outside_temperature: environment?.external_temperature ?? 0,
-    has_breathable_air: environment?.breathable_atmosphere ?? false,
-    ambient_radiation_rate: environment?.ambient_radiation_rate ?? 0,
-    player_name: toNullableText(state?.player_name ?? null),
-    operator_mode: state?.operator_mode ?? null,
-    crime_stat: state?.crime_stat ?? 0,
+    crew_role: state?.crewRole ?? 0,
+    seat_name: toNullableText(state?.seatName),
+    outside_temperature: environment?.externalTemperature ?? 0,
+    has_breathable_air: environment?.breathableAtmosphere ?? false,
+    ambient_radiation_rate: environment?.ambientRadiationRate ?? 0,
+    player_name: toNullableText(state?.playerName),
+    operator_mode: state?.operatorMode ?? null,
+    crime_stat: state?.crimeStat ?? 0,
   };
 };
 
@@ -128,66 +128,66 @@ const mapPlayerVitals = (
  * Only the pilot seat has the counts. In a different seat, the game gives
  * the types without an amount, which is the same as 0: thus no counts.
  */
-const mapCountermeasures = (weapons: WeaponsFrame | null, crewRole: number) => {
-  if (crewRole !== GameCrewRole.Pilot || weapons === null) return null;
+const mapCountermeasures = (
+  weapons: WeaponsFrame | undefined,
+  crewRole: ActorCrewRole,
+) => {
+  if (crewRole !== ActorCrewRole.PILOT || weapons === undefined) return null;
 
   const counts = { decoys: 0, noise: 0 };
   for (const countermeasure of weapons.countermeasures) {
-    if (countermeasure.type === GameCountermeasureType.Decoy)
+    if (countermeasure.type === Countermeasures_CountermeasureType.DECOY)
       counts.decoys = countermeasure.amount;
-    else if (countermeasure.type === GameCountermeasureType.Noise)
+    else if (countermeasure.type === Countermeasures_CountermeasureType.NOISE)
       counts.noise = countermeasure.amount;
   }
   return counts;
 };
 
 /** An absent message of a flight setting has both flags off */
-const mapAvailability = (availability: Availability | null) => ({
+const mapAvailability = (availability: Availability | undefined) => ({
   is_enabled: availability?.enabled ?? false,
   is_active: availability?.active ?? false,
 });
 
 const mapFlightSettings = (
-  settings: FlightSettings | null,
+  settings: VehicleFlightSettings | undefined,
 ): VehicleStatus["flight_settings"] => ({
-  coupled: mapAvailability(settings?.ifcs_coupled ?? null),
-  esp: mapAvailability(settings?.ifcs_esp ?? null),
-  gravity_compensation: mapAvailability(
-    settings?.ifcs_gravity_compensation ?? null,
-  ),
-  g_safe: mapAvailability(settings?.ifcs_g_safe ?? null),
-  cruise_control: mapAvailability(settings?.ifcs_cruise_mode ?? null),
-  speed_limiter: mapAvailability(settings?.ifcs_speed_limiter ?? null),
-  proximity_assist: mapAvailability(settings?.ifcs_proximity_assist ?? null),
+  coupled: mapAvailability(settings?.ifcsCoupled),
+  esp: mapAvailability(settings?.ifcsEsp),
+  gravity_compensation: mapAvailability(settings?.ifcsGravityCompensation),
+  g_safe: mapAvailability(settings?.ifcsGSafe),
+  cruise_control: mapAvailability(settings?.ifcsCruiseMode),
+  speed_limiter: mapAvailability(settings?.ifcsSpeedLimiter),
+  proximity_assist: mapAvailability(settings?.ifcsProximityAssist),
   landing_proximity_assist: mapAvailability(
-    settings?.ifcs_proximity_assist_landing ?? null,
+    settings?.ifcsProximityAssistLanding,
   ),
-  stability_assist: mapAvailability(settings?.ifcs_stability ?? null),
-  ifcs_core: mapAvailability(settings?.ifcs_core ?? null),
-  wind_compensation: mapAvailability(settings?.ifcs_wind_compensation ?? null),
-  command_behaviour: mapAvailability(settings?.ifcs_command_behaviour ?? null),
-  has_spacebrake_boost: settings?.ifcs_spacebreak_enables_boost ?? false,
-  has_g_safe_off_while_boosting:
-    settings?.ifcs_g_safe_disabled_by_boost ?? false,
-  has_advanced_hud_scm: settings?.advanced_hud_enabled_scm ?? false,
-  has_advanced_hud_nav: settings?.advanced_hud_enabled_nav ?? false,
-  has_advanced_hud_labels: settings?.advanced_hud_labels ?? false,
-  has_course_prediction: settings?.course_prediction ?? false,
-  has_light_amplification: settings?.flight_light_amplification ?? false,
+  stability_assist: mapAvailability(settings?.ifcsStability),
+  ifcs_core: mapAvailability(settings?.ifcsCore),
+  wind_compensation: mapAvailability(settings?.ifcsWindCompensation),
+  command_behaviour: mapAvailability(settings?.ifcsCommandBehaviour),
+  has_spacebrake_boost: settings?.ifcsSpacebreakEnablesBoost ?? false,
+  has_g_safe_off_while_boosting: settings?.ifcsGSafeDisabledByBoost ?? false,
+  has_advanced_hud_scm: settings?.advancedHudEnabledScm ?? false,
+  has_advanced_hud_nav: settings?.advancedHudEnabledNav ?? false,
+  has_advanced_hud_labels: settings?.advancedHudLabels ?? false,
+  has_course_prediction: settings?.coursePrediction ?? false,
+  has_light_amplification: settings?.flightLightAmplification ?? false,
 });
 
 const mapQuantumTravel = (
-  quantumTravel: NonNullable<VehicleState["quantum_travel"]>,
+  quantumTravel: VehicleQuantumTravel,
 ): NonNullable<VehicleStatus["quantum_travel"]> => ({
   state: quantumTravel.state,
-  spool: quantumTravel.spool_ratio,
-  calibration: quantumTravel.calibration_ratio,
+  spool: quantumTravel.spoolRatio,
+  calibration: quantumTravel.calibrationRatio,
   destination:
-    quantumTravel.destination === null
+    quantumTravel.destination === undefined
       ? null
       : mapLocationName(quantumTravel.destination),
-  time_to_arrival_seconds: quantumTravel.eta_seconds,
-  distance_meters: quantumTravel.remaining_distance_m,
+  time_to_arrival_seconds: quantumTravel.etaSeconds ?? null,
+  distance_meters: quantumTravel.remainingDistanceM ?? null,
 });
 
 /**
@@ -195,102 +195,95 @@ const mapQuantumTravel = (
  * reads the absent field as 0, thus 0 is an empty tank only with power.
  */
 const mapHydrogenFuel = (
-  instruments: VehicleFlight["instruments"],
-  power: VehicleState["power"],
+  instruments: VehicleFlightInstruments | undefined,
+  power: VehiclePowerState | undefined,
 ) => {
-  const hydrogenFuel = instruments?.hydrogen_fuel ?? 0;
+  const hydrogenFuel = instruments?.hydrogenFuel ?? 0;
   return hydrogenFuel === 0 && !power?.engines ? null : hydrogenFuel;
 };
 
 const mapVehicle = (
   vehicle: VehicleState,
-  weapons: WeaponsFrame | null,
-  crewRole: number,
+  weapons: WeaponsFrame | undefined,
+  crewRole: ActorCrewRole,
 ): VehicleStatus => {
-  const flightState = vehicle.flight?.state ?? null;
-  const instruments = vehicle.flight?.instruments ?? null;
-  const boost = instruments?.boost ?? null;
-  const power = vehicle.power;
+  const flightState = vehicle.flight?.state;
+  const instruments = vehicle.flight?.instruments;
+  const boost = instruments?.boost;
+  const { power, doors, annunciators, masterMode, shields, quantumTravel } =
+    vehicle;
 
   return {
     name: vehicle.name,
-    class_name: vehicle.class_name,
+    class_name: vehicle.className,
     manufacturer: toNullableText(vehicle.manufacturer),
     type: vehicle.type,
     speed: instruments?.speed ?? 0,
-    vertical_speed: toFiniteNumber(instruments?.vertical_speed_indicator ?? 0),
+    vertical_speed: toFiniteNumber(instruments?.verticalSpeedIndicator ?? 0),
     heading: instruments?.heading ?? 0,
     hydrogen_fuel: mapHydrogenFuel(instruments, power),
-    quantum_fuel: instruments?.quantum_fuel ?? null,
+    quantum_fuel: instruments?.quantumFuel ?? null,
     boost: {
       is_engaged: boost?.engaged ?? false,
       output: boost?.output ?? 0,
       reserves: boost?.reserves ?? 0,
       is_critical: boost?.critical ?? false,
     },
-    g_load: instruments?.g_meter?.current ?? null,
-    g_load_peak: instruments?.g_meter?.max ?? null,
-    altitude_above_ground: toAltitude(instruments?.radar_altitude ?? null),
-    altitude_above_sea_level: toAltitude(instruments?.altitude ?? null),
-    atmospheric_density: instruments?.atmospheric_density ?? 0,
+    g_load: instruments?.gMeter?.current ?? null,
+    g_load_peak: instruments?.gMeter?.max ?? null,
+    altitude_above_ground: toAltitude(instruments?.radarAltitude),
+    altitude_above_sea_level: toAltitude(instruments?.altitude),
+    atmospheric_density: instruments?.atmosphericDensity ?? 0,
     countermeasures: mapCountermeasures(weapons, crewRole),
     power:
-      power === null
+      power === undefined
         ? null
         : {
             main: power.powerplants,
             thrusters: power.engines,
             weapons: power.weapons,
-            shields: power.shield_generators && power.shield_emitters,
+            shields: power.shieldGenerators && power.shieldEmitters,
             coolers: power.coolers,
-            life_support: power.life_support,
-            gravity_generators: power.gravity_generators,
+            life_support: power.lifeSupport,
+            gravity_generators: power.gravityGenerators,
             sensors: power.sensors,
           },
-    has_lights_on: vehicle.lights_enabled,
-    is_landed: flightState?.is_landed ?? false,
+    has_lights_on: vehicle.lightsEnabled,
+    is_landed: flightState?.isLanded ?? false,
     landing_gear: flightState?.gear ?? null,
     vtol: flightState?.vtol ?? null,
     transformation: flightState?.transformation ?? null,
     doors:
-      vehicle.doors === null
+      doors === undefined
         ? null
-        : {
-            open_state: vehicle.doors.open_state,
-            lock_state: vehicle.doors.lock_state,
-          },
+        : { open_state: doors.openState, lock_state: doors.lockState },
     annunciators:
-      vehicle.annunciators === null
+      annunciators === undefined
         ? null
         : {
-            power: vehicle.annunciators.pwr,
-            weapons: vehicle.annunciators.wpn,
-            thrusters: vehicle.annunciators.thr,
-            shields: vehicle.annunciators.shld,
-            coolers: vehicle.annunciators.cool,
-            quantum_drive: vehicle.annunciators.qdrv,
-            radar: vehicle.annunciators.radr,
-            proximity: vehicle.annunciators.prox,
-            hit: vehicle.annunciators.hit,
-            missile: vehicle.annunciators.misl,
+            power: annunciators.pwr,
+            weapons: annunciators.wpn,
+            thrusters: annunciators.thr,
+            shields: annunciators.shld,
+            coolers: annunciators.cool,
+            quantum_drive: annunciators.qdrv,
+            radar: annunciators.radr,
+            proximity: annunciators.prox,
+            hit: annunciators.hit,
+            missile: annunciators.misl,
           },
     master_mode:
-      vehicle.master_mode === null
+      masterMode === undefined
         ? null
-        : {
-            mode: vehicle.master_mode.mode,
-            is_spooled: vehicle.master_mode.spooled,
-          },
+        : { mode: masterMode.mode, is_spooled: masterMode.spooled },
     shields:
-      vehicle.shields === null
+      shields === undefined
         ? null
-        : { total: vehicle.shields.level, faces: vehicle.shields.faces },
-    hull_health: vehicle.health,
-    flight_settings: mapFlightSettings(vehicle.flight?.settings ?? null),
+        : { total: shields.level, faces: shields.faces },
+    hull_health: vehicle.health ?? null,
+    flight_settings: mapFlightSettings(vehicle.flight?.settings),
     quantum_travel:
-      vehicle.quantum_travel === null
-        ? null
-        : mapQuantumTravel(vehicle.quantum_travel),
+      quantumTravel === undefined ? null : mapQuantumTravel(quantumTravel),
   };
 };
 
@@ -299,47 +292,47 @@ const mapWeapons = (weapons: WeaponsFrame): WeaponsStatus => {
 
   return {
     settings: {
-      is_gimbal_locked: settings?.gimbals_locked ?? false,
-      has_staggered_fire: settings?.staggered_fire ?? false,
-      has_pip_lag: settings?.use_lag_pips ?? false,
-      has_pip_single: settings?.use_single_pips ?? false,
-      has_pip_fade: settings?.use_fading_pips ?? false,
-      has_precision_lines: settings?.precision_lines ?? false,
-      has_magnified_ui: settings?.magnified_ui ?? false,
+      is_gimbal_locked: settings?.gimbalsLocked ?? false,
+      has_staggered_fire: settings?.staggeredFire ?? false,
+      has_pip_lag: settings?.useLagPips ?? false,
+      has_pip_single: settings?.useSinglePips ?? false,
+      has_pip_fade: settings?.useFadingPips ?? false,
+      has_precision_lines: settings?.precisionLines ?? false,
+      has_magnified_ui: settings?.magnifiedUi ?? false,
       has_fallback_convergence_distance:
-        settings?.fallback_convergence_distance ?? false,
+        settings?.fallbackConvergenceDistance ?? false,
     },
-    preset_index: weapons.preset_index,
-    preset_name: toNullableText(weapons.preset_name),
+    preset_index: weapons.presetIndex,
+    preset_name: toNullableText(weapons.presetName),
     weapons: weapons.weapons.map((weapon) => ({
       name: weapon.name,
-      is_powered: weapon.is_powered,
-      is_ready: weapon.ready_to_fire,
-      is_in_preset: weapon.contained_in_preset,
+      is_powered: weapon.isPowered,
+      is_ready: weapon.readyToFire,
+      is_in_preset: weapon.containedInPreset,
     })),
   };
 };
 
 const mapContractDetails = (details: ContractDetails): TrackedContract => ({
-  id: toNullableText(details.contract_id),
+  id: toNullableText(details.contractId),
   title: toNullableText(details.title),
-  giver: toNullableText(details.giver_name),
-  objective: toNullableText(details.current_objective?.text ?? null),
-  objectives_completed: details.objectives_completed,
-  objectives_total: details.objectives_total,
+  giver: toNullableText(details.giverName),
+  objective: toNullableText(details.currentObjective?.text),
+  objectives_completed: details.objectivesCompleted,
+  objectives_total: details.objectivesTotal,
   // The schema refuses a time above `Number.MAX_SAFE_INTEGER`
   ends_at:
-    details.ends_at_unix_ms === null ? null : Number(details.ends_at_unix_ms),
+    details.endsAtUnixMs === undefined ? null : Number(details.endsAtUnixMs),
 });
 
 /**
  * A tracked contract has a revision above 0. The game sends the details once
  * for each revision.
  */
-const getTrackedContractInFrame = (contract: ActorContract | null) => {
-  if (contract === null || contract.revision === 0)
+const getTrackedContractInFrame = (contract: ActorContract | undefined) => {
+  if (contract === undefined || contract.revision === 0)
     return TrackedContractInFrame.None;
-  return contract.details === null
+  return contract.details === undefined
     ? TrackedContractInFrame.WithoutDetails
     : TrackedContractInFrame.Details;
 };
@@ -350,7 +343,7 @@ const mapLocation = (
 ): LocationValue => ({
   locations: location.hierarchy.map(mapLocationName),
   jurisdiction:
-    location.jurisdiction === null
+    location.jurisdiction === undefined
       ? null
       : checkStatePart(
           gameNamedIdSchema,
@@ -359,19 +352,19 @@ const mapLocation = (
           ["value", "jurisdiction"],
           refusedFields,
         ),
-  is_armistice_zone: location.armistice_zone,
+  is_armistice_zone: location.armisticeZone,
 });
 
 const mapDebugInfo = (debugInfo: GameDebugInfoFrame): GameDebugInfo => ({
   frames_per_second: debugInfo.fps,
-  frame_time_milliseconds: debugInfo.frame_time_ms,
-  video_memory_used: debugInfo.vram?.used_mb ?? 0,
-  video_memory_budget: debugInfo.vram?.budget_mb ?? 0,
-  ping_milliseconds: debugInfo.network?.ping_ms ?? 0,
+  frame_time_milliseconds: debugInfo.frameTimeMs,
+  video_memory_used: debugInfo.vram?.usedMb ?? 0,
+  video_memory_budget: debugInfo.vram?.budgetMb ?? 0,
+  ping_milliseconds: debugInfo.network?.pingMs ?? 0,
   server_frames_per_second: debugInfo.server?.fps ?? 0,
   // The schema refuses a time above `Number.MAX_SAFE_INTEGER`
-  universe_time: Number(debugInfo.universe_time_unix_ms),
-  shard: toNullableText(debugInfo.shard_id),
+  universe_time: Number(debugInfo.universeTimeUnixMs),
+  shard: toNullableText(debugInfo.shardId),
 });
 
 const mapGameSession = (
@@ -379,9 +372,9 @@ const mapGameSession = (
   refusedFields: RefusedStateField[],
 ): GameSessionValue => ({
   state: game.state,
-  game_mode: toNullableText(game.game_mode),
+  game_mode: toNullableText(game.gameMode),
   debug:
-    game.debug === null
+    game.debug === undefined
       ? null
       : checkStatePart(
           gameDebugInfoSchema,
@@ -393,9 +386,10 @@ const mapGameSession = (
 });
 
 /** The last life event of the events of the frame */
-const findLifeEvent = (events: Frame["events"]) =>
-  events?.events.findLast(({ type }) => LIFE_EVENT_TYPES.includes(type))
-    ?.type ?? null;
+const findLifeEvent = (events: TelemetryStreamResponse["events"]) =>
+  events?.events
+    .map(({ type }): number => type)
+    .findLast((type) => LIFE_EVENT_TYPES.includes(type)) ?? null;
 
 /**
  * The values of one frame:
@@ -419,7 +413,7 @@ const findLifeEvent = (events: Frame["events"]) =>
  */
 const deriveStateValues = (frame: Uint8Array): DerivedStateValues => {
   const { vehicle, weapons, events, actor, game } = decodeProtobufMessage(
-    TELEMETRY_STREAM_RESPONSE,
+    TelemetryStreamResponseSchema,
     frame,
   );
 
@@ -427,22 +421,20 @@ const deriveStateValues = (frame: Uint8Array): DerivedStateValues => {
   const values: StateValue[] = [];
   let trackedContract = TrackedContractInFrame.None;
 
-  if (actor !== null) {
+  if (actor !== undefined) {
     const vitals =
-      actor.vitals !== null && (actor.vitals.health?.max ?? 0) > 0
-        ? actor.vitals
-        : null;
-    const crewRole = actor.state?.crew_role ?? 0;
-    const contract = actor.state?.tracked_contract ?? null;
+      (actor.vitals?.health?.max ?? 0) > 0 ? actor.vitals : undefined;
+    const crewRole = actor.state?.crewRole ?? ActorCrewRole.UNSPECIFIED;
+    const contract = actor.state?.trackedContract;
     trackedContract = getTrackedContractInFrame(contract);
-    const vehicleState = vehicle?.state ?? null;
+    const vehicleState = vehicle?.state;
 
     values.push({
       capability_id: CapabilityId.PlayerStatus,
       capability_version: 4,
       value: {
         vitals:
-          vitals === null
+          vitals === undefined
             ? null
             : checkStatePart(
                 playerVitalsSchema,
@@ -452,7 +444,7 @@ const deriveStateValues = (frame: Uint8Array): DerivedStateValues => {
                 refusedFields,
               ),
         vehicle:
-          vehicleState === null
+          vehicleState === undefined
             ? null
             : checkStatePart(
                 vehicleStatusSchema,
@@ -462,7 +454,7 @@ const deriveStateValues = (frame: Uint8Array): DerivedStateValues => {
                 refusedFields,
               ),
         weapons:
-          weapons === null
+          weapons === undefined
             ? null
             : checkStatePart(
                 weaponsStatusSchema,
@@ -487,12 +479,12 @@ const deriveStateValues = (frame: Uint8Array): DerivedStateValues => {
     });
 
     const state = actor.state;
-    if (state !== null && state.uec_balance !== 0n)
+    if (state !== undefined && state.uecBalance !== 0n)
       values.push({
         capability_id: CapabilityId.WalletBalance,
         capability_version: 1,
         // The schema refuses a balance above `Number.MAX_SAFE_INTEGER`
-        value: { balance: Number(state.uec_balance) },
+        value: { balance: Number(state.uecBalance) },
       });
 
     if (state?.location && state.location.hierarchy.length > 0)
@@ -503,7 +495,7 @@ const deriveStateValues = (frame: Uint8Array): DerivedStateValues => {
       });
   }
 
-  if (game !== null)
+  if (game !== undefined)
     values.push({
       capability_id: CapabilityId.GameSession,
       capability_version: 1,
@@ -515,13 +507,13 @@ const deriveStateValues = (frame: Uint8Array): DerivedStateValues => {
     refusedFields,
     trackedContract,
     lifeEvent: findLifeEvent(events),
-    hasPlayer: actor !== null,
+    hasPlayer: actor !== undefined,
   };
 };
 
 export const GRPC_FRAME_MAPPING_V4: GrpcFrameMapping = {
   version: 4,
-  frameDefinition: TELEMETRY_STREAM_RESPONSE,
+  frameDefinition: TelemetryStreamResponseSchema,
   fieldSources: GRPC_FRAME_FIELD_SOURCES_V4,
   deriveStateValues,
 };

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { CapabilityId, STATE_CAPABILITY_IDS } from "./catalog.js";
-import { GAME_TELEMETRY_DESCRIPTIONS } from "./gameTelemetryDescriptions.js";
+import { GAME_TELEMETRY_DESCRIPTIONS } from "./gameTelemetryProto/descriptions.js";
 import { GRPC_FRAME_MAPPING_REGISTRY } from "./grpcFrameMappings.js";
 import {
   getRawFieldDescription,

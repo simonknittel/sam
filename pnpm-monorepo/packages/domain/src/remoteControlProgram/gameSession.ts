@@ -1,4 +1,4 @@
-import { GameSessionState } from "./gameTelemetryDefinitions.js";
+import { GameSessionState } from "./gameTelemetryEnums.js";
 
 /**
  * In the main menu and in a loading screen. The last values of the player, the

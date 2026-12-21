@@ -38,8 +38,8 @@ const ANNUNCIATOR_MEANINGS: EnumMeanings = {
 };
 
 /**
- * The meanings of the raw values of the game: the official enums of the
- * definitions (`gameTelemetryDefinitions.ts` of the domain). Only these
+ * The meanings of the raw values of the game: the official enums
+ * (`gameTelemetryEnums.ts` of the domain). Only these
  * fields have a map: all other values show as they are. The game can send
  * other values, which show without a meaning.
  */

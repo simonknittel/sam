@@ -1,6 +1,6 @@
 import { BinaryWriter, WireType } from "@bufbuild/protobuf/wire";
 import { expect, test } from "vitest";
-import { TELEMETRY_STREAM_RESPONSE } from "./gameTelemetryDefinitions.js";
+import { TelemetryStreamResponseSchema } from "./gameTelemetryProto/sc/game/telemetry/v1/api_pb.js";
 import { RawFrameFieldKind, readRawFrameFields } from "./rawFrameFields.js";
 
 const SHIELD_FACES = new Uint8Array([0, 0, 128, 63, 0, 0, 0, 63]);
@@ -62,7 +62,7 @@ const FRAME = new BinaryWriter()
   .finish();
 
 test("gives each value with its path, its official name and its kind", () => {
-  expect(readRawFrameFields(FRAME, TELEMETRY_STREAM_RESPONSE)).toEqual([
+  expect(readRawFrameFields(FRAME, TelemetryStreamResponseSchema)).toEqual([
     {
       path: "3.2.1",
       name: "vehicle.state.name",

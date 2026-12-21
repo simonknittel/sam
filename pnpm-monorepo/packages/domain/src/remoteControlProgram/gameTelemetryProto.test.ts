@@ -4,6 +4,36 @@ import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { promisify } from "node:util";
 import { expect, test } from "vitest";
+import {
+  GameAnnunciatorState,
+  GameCountermeasureType,
+  GameCrewRole,
+  GameDeploymentState,
+  GameDoorLockState,
+  GameDoorOpenState,
+  GameEventType,
+  GameLocomotion,
+  GameMasterMode,
+  GameOperatorMode,
+  GameQuantumTravelState,
+  GameSessionState,
+  GameVehicleType,
+} from "./gameTelemetryEnums.js";
+import {
+  ActorCrewRole,
+  ActorLocomotionState,
+  ActorOperatorMode,
+  Countermeasures_CountermeasureType,
+  GameEvent_GameEventType,
+  GameState,
+  QuantumTravelState,
+  VehicleAnnunciator_AnnunciatorState,
+  VehicleComponentDeploymentState,
+  VehicleDoorState_DoorLockState,
+  VehicleDoorState_DoorOpenState,
+  VehicleMasterMode,
+  VehicleType,
+} from "./gameTelemetryProto/sc/game/telemetry/v1/types_pb.js";
 
 const PACKAGE_FOLDER = join(import.meta.dirname, "..", "..");
 const GENERATED_FOLDER = join(
@@ -48,5 +78,43 @@ test(
     } finally {
       await rm(outputFolder, { recursive: true, force: true });
     }
+  },
+);
+
+const toPascalCase = (screamingSnakeCase: string) =>
+  screamingSnakeCase
+    .split("_")
+    .map((part) => part.charAt(0) + part.slice(1).toLowerCase())
+    .join("");
+
+/** The names and the numbers of a TypeScript enum with numbers */
+const listEnumValues = (
+  enumValues: Readonly<Record<string, string | number>>,
+) =>
+  Object.entries(enumValues).filter(([, value]) => typeof value === "number");
+
+test.each([
+  [GameDeploymentState, VehicleComponentDeploymentState],
+  [GameDoorOpenState, VehicleDoorState_DoorOpenState],
+  [GameDoorLockState, VehicleDoorState_DoorLockState],
+  [GameVehicleType, VehicleType],
+  [GameMasterMode, VehicleMasterMode],
+  [GameAnnunciatorState, VehicleAnnunciator_AnnunciatorState],
+  [GameCountermeasureType, Countermeasures_CountermeasureType],
+  [GameEventType, GameEvent_GameEventType],
+  [GameLocomotion, ActorLocomotionState],
+  [GameCrewRole, ActorCrewRole],
+  [GameOperatorMode, ActorOperatorMode],
+  [GameQuantumTravelState, QuantumTravelState],
+  [GameSessionState, GameState],
+])(
+  "the enum of SAM has the values of the official enum %#",
+  (samEnum, officialEnum) => {
+    expect(listEnumValues(samEnum)).toEqual(
+      listEnumValues(officialEnum).map(([name, value]) => [
+        toPascalCase(name),
+        value,
+      ]),
+    );
   },
 );

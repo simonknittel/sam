@@ -1,19 +1,18 @@
-import { base64Encode, BinaryReader, WireType } from "@bufbuild/protobuf/wire";
 import {
-  findProtobufField,
-  ProtobufFieldType,
-  readPackedFloats,
-  type ProtobufFieldDefinition,
-  type ProtobufMessageDefinition,
-} from "./protobufWireFormat.js";
+  ScalarType,
+  type DescField,
+  type DescMessage,
+} from "@bufbuild/protobuf";
+import { base64Encode, BinaryReader, WireType } from "@bufbuild/protobuf/wire";
+import { findProtobufField, readPackedFloats } from "./protobufWireFormat.js";
 
 /**
  * A reader of a raw frame of the gRPC interface: it gives each value of the
  * frame with its path, for example for the Game Telemetry Inspector. With
- * the definition of the frames (`frameDefinition` of the mapping of the game
- * version), each known field has its official name and its type tells the
- * kind of a length-delimited field. Without a definition, and for a field
- * that the definition does not know (for example a field of a newer game
+ * the generated schema of the frames (`frameDefinition` of the mapping of the
+ * game version), each known field has its official name and its type tells
+ * the kind of a length-delimited field. Without a schema, and for a field
+ * that the schema does not know (for example a field of a newer game
  * version), it guesses the kind:
  *
  * 1. No bytes: `empty` (an empty message or an empty text).
@@ -49,8 +48,8 @@ export type RawFrameField = {
   readonly path: string;
   /**
    * The official name of the field with the indexes of the occurrences, for
-   * example `weapons.weapons[1].name`. Null for a field that the definition
-   * does not know.
+   * example `weapons.weapons[1].name`. Null for a field that the schema does
+   * not know.
    */
   readonly name: string | null;
 } & (
@@ -154,13 +153,13 @@ const tryReadWireEntries = (bytes: Uint8Array) => {
 /** The place of a field in the frame */
 interface FieldPlace {
   readonly path: string;
-  /** Null for a field that the definition does not know */
+  /** Null for a field that the schema does not know */
   readonly name: string | null;
 }
 
-/** The place of a message and the definition of its fields */
+/** The place of a message and the schema of its fields */
 interface MessagePlace extends FieldPlace {
-  readonly definition: ProtobufMessageDefinition | null;
+  readonly definition: DescMessage | null;
 }
 
 const joinSegment = (parent: string, segment: string) =>
@@ -186,7 +185,7 @@ const appendGuessedField = (
 
   const childEntries = depth < MAXIMUM_DEPTH ? tryReadWireEntries(bytes) : null;
   if (childEntries !== null) {
-    // The definition does not know the fields of an unknown message
+    // The schema does not know the fields of an unknown message
     appendFields(
       childEntries,
       { ...place, definition: null },
@@ -204,54 +203,55 @@ const appendGuessedField = (
 };
 
 /**
- * The kind of the bytes of a field from its definition. False when the
- * bytes do not match the type: then the kind is a guess.
+ * The kind of the bytes of a field from its schema. False when the bytes do
+ * not match the type: then the kind is a guess.
  */
 const appendDefinedField = (
   bytes: Uint8Array,
   place: FieldPlace,
-  field: ProtobufFieldDefinition,
+  field: DescField,
   depth: number,
   fields: RawFrameField[],
 ) => {
-  switch (field.type) {
-    case ProtobufFieldType.String: {
-      const text = toText(bytes, false);
-      if (text === null) return false;
-      fields.push({ ...place, kind: RawFrameFieldKind.Text, value: text });
-      return true;
-    }
-
-    case ProtobufFieldType.RepeatedFloat:
-      if (bytes.length % 4 !== 0) return false;
-      fields.push({
-        ...place,
-        kind: RawFrameFieldKind.PackedFloats,
-        value: readPackedFloats(bytes, place.path),
-      });
-      return true;
-
-    case ProtobufFieldType.Message:
-    case ProtobufFieldType.RepeatedMessage: {
-      if (bytes.length === 0) {
-        fields.push({ ...place, kind: RawFrameFieldKind.Empty, value: null });
-        return true;
-      }
-      const childEntries =
-        depth < MAXIMUM_DEPTH ? tryReadWireEntries(bytes) : null;
-      if (childEntries === null) return false;
-      appendFields(
-        childEntries,
-        { ...place, definition: field.message },
-        depth + 1,
-        fields,
-      );
-      return true;
-    }
-
-    default:
-      return false;
+  const isList = field.fieldKind === "list";
+  if (field.fieldKind !== "map" && field.scalar === ScalarType.STRING) {
+    const text = toText(bytes, false);
+    if (text === null) return false;
+    fields.push({ ...place, kind: RawFrameFieldKind.Text, value: text });
+    return true;
   }
+
+  if (isList && field.scalar === ScalarType.FLOAT) {
+    if (bytes.length % 4 !== 0) return false;
+    fields.push({
+      ...place,
+      kind: RawFrameFieldKind.PackedFloats,
+      value: readPackedFloats(bytes, place.path),
+    });
+    return true;
+  }
+
+  if (
+    field.fieldKind === "message" ||
+    (isList && field.listKind === "message")
+  ) {
+    if (bytes.length === 0) {
+      fields.push({ ...place, kind: RawFrameFieldKind.Empty, value: null });
+      return true;
+    }
+    const childEntries =
+      depth < MAXIMUM_DEPTH ? tryReadWireEntries(bytes) : null;
+    if (childEntries === null) return false;
+    appendFields(
+      childEntries,
+      { ...place, definition: field.message },
+      depth + 1,
+      fields,
+    );
+    return true;
+  }
+
+  return false;
 };
 
 const appendFields = (
@@ -279,7 +279,7 @@ const appendFields = (
       name:
         definedField === undefined || parent.name === null
           ? null
-          : joinSegment(parent.name, `${definedField[0]}${index}`),
+          : joinSegment(parent.name, `${definedField.name}${index}`),
     };
 
     switch (entry.wireType) {
@@ -314,7 +314,7 @@ const appendFields = (
     const bytes = entry.bytes ?? new Uint8Array();
     if (
       definedField === undefined ||
-      !appendDefinedField(bytes, place, definedField[1], depth, fields)
+      !appendDefinedField(bytes, place, definedField, depth, fields)
     )
       appendGuessedField(bytes, place, depth, fields);
   }
@@ -325,12 +325,12 @@ const appendFields = (
  * the frame is not a protobuf message. The message of the error contains no
  * value of the frame.
  *
- * @param frameDefinition The definition of the frames of the game version.
- *   Without it, no field has a name, and the kinds are guesses.
+ * @param frameDefinition The generated schema of the frames of the game
+ *   version. Without it, no field has a name, and the kinds are guesses.
  */
 export const readRawFrameFields = (
   frame: Uint8Array,
-  frameDefinition: ProtobufMessageDefinition | null = null,
+  frameDefinition: DescMessage | null = null,
 ): RawFrameField[] => {
   const fields: RawFrameField[] = [];
   appendFields(
