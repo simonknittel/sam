@@ -58,8 +58,6 @@ export enum ActionResultReason {
   GameNotConnected = "game_not_connected",
   /** `failed`: the game refused the passphrase of the runtime */
   PassphraseWrong = "passphrase_wrong",
-  /** `failed`: the Game Telemetry or its actions are off in the game */
-  GameTelemetryOff = "game_telemetry_off",
   /** `failed`: the desktop companion has no passphrase of the game */
   PassphraseMissing = "passphrase_missing",
   /** `expired`: the time to live ended before the runtime could apply it */
