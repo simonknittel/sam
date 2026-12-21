@@ -533,12 +533,7 @@ export const createStateDelivery = ({
       const slot = getSlot(viewerCitizenId);
       const watchedOwner = getWatchedOwner(slot, ownerCitizenId);
       watchedOwner.intervalMilliseconds = Math.min(
-        ...accesses.map(
-          ({ viewer }) =>
-            // Only the lease of a feed has no interval
-            viewer.updateIntervalMilliseconds ??
-            LIVE_UPDATE_INTERVALS.slowMilliseconds,
-        ),
+        ...accesses.map(({ viewer }) => viewer.updateIntervalMilliseconds),
       );
       watchedOwner.accessCheckedAt = lookup.startedAt;
       watchedOwner.newestFrameAt = owner.newestFrameAt;

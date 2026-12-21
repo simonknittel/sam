@@ -58,7 +58,6 @@ interface LeaseChanges {
 const getDemandedInterval = ({ viewers }: ViewerLookup, now: Date) => {
   const intervals = Array.from(viewers.values()).flatMap((stateViewers) =>
     stateViewers.flatMap(({ updateIntervalMilliseconds, visibleTimeRanges }) =>
-      updateIntervalMilliseconds !== null &&
       isInVisibleTimeRanges(visibleTimeRanges, now)
         ? updateIntervalMilliseconds
         : [],

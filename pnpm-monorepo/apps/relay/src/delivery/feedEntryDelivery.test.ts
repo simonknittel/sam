@@ -11,6 +11,7 @@ import {
   CitizenRealtimeChannel,
   FEED_DELIVERY_EVENT_NAME,
   feedDeliveryEventPayloadSchema,
+  LIVE_UPDATE_INTERVALS,
   type VisibleTimeRange,
 } from "@sam-monorepo/domain";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -54,7 +55,7 @@ const createViewer = (
 ): WatchingViewer => ({
   viewerCitizenId,
   visibleTimeRanges: [visibleTimeRange],
-  updateIntervalMilliseconds: null,
+  updateIntervalMilliseconds: LIVE_UPDATE_INTERVALS.slowMilliseconds,
 });
 
 const setUp = ({
