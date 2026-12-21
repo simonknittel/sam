@@ -10,17 +10,13 @@ import { useMarkAsRead } from "@/modules/read-markers/hooks/useMarkAsRead";
 import { ReadMarkerSubject } from "@sam-monorepo/domain";
 import clsx from "clsx";
 import { useRef, type ReactNode } from "react";
-import { useUnseenEntries } from "./UnseenEntriesProvider";
 
 interface Props {
   readonly entryKey: string;
-  /** Untracked entries never carry a "Neu" indicator and are not observed */
+  /** Untracked entries never carry a "Neu" indicator */
   readonly isTracked: boolean;
+  /** Never for an entry that the viewer cannot read */
   readonly isUnseenOnServer: boolean;
-  /**
-   * A redacted entry is still marked as read once it has been scrolled past,
-   * so its dot badge clears, but it never reveals that it is new.
-   */
   readonly isRedacted?: boolean;
   readonly title: string;
   /** The kind and the apps of the entry */
@@ -37,8 +33,6 @@ export const DayItemContainer = ({
   labels,
   children,
 }: Props) => {
-  const { retainedHighlightKeys, observeEntry, dismissHighlight } =
-    useUnseenEntries();
   const { isNew, markAsRead } = useMarkAsRead(
     ReadMarkerSubject.ChangelogEntry,
     entryKey,
@@ -47,28 +41,20 @@ export const DayItemContainer = ({
   /** The entry has no link, thus its title takes the focus of the marker */
   const titleRef = useRef<HTMLElement>(null);
 
-  const isRetained = retainedHighlightKeys.has(entryKey);
-  const isUnseen = isNew && !isRetained;
-  const showsNewIndicator = !isRedacted && (isNew || isRetained);
-
   const handleNewMarkerClick = () => {
     titleRef.current?.focus();
-    dismissHighlight(entryKey);
-    // Without `isNew`, only the retained highlight shows: the entry is read
-    if (isNew) markAsRead();
+    markAsRead();
   };
 
   return (
     <li
-      ref={isUnseen ? observeEntry : undefined}
-      data-read-on-view-id={isUnseen ? entryKey : undefined}
       className={clsx("relative pl-5", {
         "border-l-2 border-neutral-800/80 py-3 pr-3": isRedacted,
-        "border-l border-l-transparent": !isRedacted && showsNewIndicator,
-        "border-l border-l-neutral-800/80": !isRedacted && !showsNewIndicator,
+        "border-l border-l-transparent": !isRedacted && isNew,
+        "border-l border-l-neutral-800/80": !isRedacted && !isNew,
       })}
     >
-      {showsNewIndicator && <UnreadEdge width={UnreadEdgeWidth.Thin} />}
+      {isNew && <UnreadEdge width={UnreadEdgeWidth.Thin} />}
 
       <div className="flex items-center gap-2">
         <strong
@@ -79,7 +65,7 @@ export const DayItemContainer = ({
           {title}
         </strong>
 
-        {showsNewIndicator && (
+        {isNew && (
           <NewMarkerButton
             onClick={handleNewMarkerClick}
             className="flex-none"

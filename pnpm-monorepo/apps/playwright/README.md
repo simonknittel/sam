@@ -89,12 +89,12 @@ can have no effect.
 - `page.goto()` always loads the page again from the server. Thus it cannot
   test `refresh()` or the client router cache.
 - Some components refresh the page by themselves: `MarkAsReadOnMount` on the
-  first visit of a new item, the read-on-view of new changelog entries, the
-  read of a notification about a new item, `trackWikiPageVisit` when the page
-  is gone, and the collab editor when its token request gives a 401, 403 or
-  404 or a changed edit right. A test that changes the target right after a
-  load can pass because of this refresh. Wait for these actions (for example
-  the visit row or the editor), or seed the read marker.
+  first visit of a new item, the read of a notification about a new item,
+  `trackWikiPageVisit` when the page is gone, and the collab editor when its
+  token request gives a 401, 403 or 404 or a changed edit right. A test that
+  changes the target right after a load can pass because of this refresh.
+  Wait for these actions (for example the visit row or the editor), or seed
+  the read marker.
 - While a page streams, React keeps a hidden copy of the content next to the
   visible copy. A strict locator then finds two elements ("strict mode
   violation"). Scope the locator of a text that streams in (for example an

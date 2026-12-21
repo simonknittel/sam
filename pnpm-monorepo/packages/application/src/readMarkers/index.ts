@@ -6,10 +6,4 @@ export {
   type MarkItemAsReadInput,
   type MarkItemAsReadOutput,
 } from "./markItemAsRead.js";
-export {
-  markItemsAsRead,
-  markItemsAsReadInputSchema,
-  type MarkItemsAsReadInput,
-  type MarkItemsAsReadOutput,
-} from "./markItemsAsRead.js";
 export { ReadMarkerErrorMessage } from "./readMarkerErrors.js";

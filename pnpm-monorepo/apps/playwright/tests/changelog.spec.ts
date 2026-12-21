@@ -17,8 +17,8 @@ const newEntryIndicators = (page: Page) => page.locator("[data-new-badge]");
 const newMarkerButtons = (scope: Page | Locator) =>
   scope.getByRole("button", { name: "Neu – als gelesen markieren" });
 
-/** Dwell time + flush debounce + server action, with headroom. */
-const READ_ON_VIEW_TIMEOUT = 15_000;
+/** The server action, with headroom */
+const READ_TIMEOUT = 15_000;
 
 /** Long before the first changelog entry, so every tracked entry is new */
 const BEFORE_THE_FIRST_ENTRY = new Date("2020-01-01T00:00:00.000Z");
@@ -30,53 +30,7 @@ const BEFORE_THE_FIRST_ENTRY = new Date("2020-01-01T00:00:00.000Z");
  */
 const openChangelog = (page: Page) => page.goto("/app/changelog/2026-q3");
 
-test("entries are marked as seen in view and keep their indicator", async ({
-  page,
-  prisma,
-  signIn,
-}) => {
-  const citizen = await createCitizen(prisma, {
-    handle: "changelog-reader",
-    emailVerified: BEFORE_THE_FIRST_ENTRY,
-  });
-  await signIn(citizen.user);
-
-  await openChangelog(page);
-  await expect(newEntryIndicators(page).first()).toBeVisible();
-  const indicatorCount = await newEntryIndicators(page).count();
-
-  const seenCount = () =>
-    prisma.readMarker.count({
-      where: {
-        citizenId: citizen.entity.id,
-        changelogEntryKey: { not: null },
-      },
-    });
-
-  /**
-   * One entry between the first indicators needs a permission this citizen
-   * does not have, thus it is redacted and marked without ever carrying an
-   * indicator. Scrolling to an entry further down makes sure that indicators
-   * are marked as well — more than one seen entry can then only mean an entry
-   * with an indicator.
-   */
-  await newEntryIndicators(page).nth(3).scrollIntoViewIfNeeded();
-  await expect
-    .poll(seenCount, { timeout: READ_ON_VIEW_TIMEOUT })
-    .toBeGreaterThan(1);
-
-  await expect(newEntryIndicators(page)).toHaveCount(indicatorCount);
-
-  /**
-   * The two counts do not subtract to each other: a redacted entry is marked as
-   * well, but never carries an indicator.
-   */
-  await page.reload();
-  await expect(newEntryIndicators(page).first()).toBeVisible();
-  expect(await newEntryIndicators(page).count()).toBeLessThan(indicatorCount);
-});
-
-test("the marker of an entry marks it as read and removes its indicator at once", async ({
+test("only the marker of an entry marks it as read, and its indicator goes at once", async ({
   page,
   prisma,
   signIn,
@@ -92,27 +46,23 @@ test("the marker of an entry marks it as read and removes its indicator at once"
   await expect(newEntryIndicators(page).first()).toBeVisible();
   const indicatorCount = await newEntryIndicators(page).count();
 
-  // The last entry is out of view, thus it is not read yet and has its key
-  const entry = page
-    .locator("li[data-read-on-view-id]")
-    .filter({ has: newMarkerButtons(page) })
-    .last();
-  const entryKey = await entry.getAttribute("data-read-on-view-id");
-  await newMarkerButtons(entry).click();
+  await newMarkerButtons(page).last().click();
 
   await expect(newEntryIndicators(page)).toHaveCount(indicatorCount - 1);
   await expect
     .poll(
       () =>
         prisma.readMarker.count({
-          where: {
-            citizenId: citizen.entity.id,
-            changelogEntryKey: entryKey,
-          },
+          where: { citizenId: citizen.entity.id },
         }),
-      { timeout: READ_ON_VIEW_TIMEOUT },
+      { timeout: READ_TIMEOUT },
     )
     .toBe(1);
+
+  // The read stays after a reload
+  await page.reload();
+  await expect(newEntryIndicators(page).first()).toBeVisible();
+  await expect(newEntryIndicators(page)).toHaveCount(indicatorCount - 1);
 });
 
 test("entries published before the email confirmation are not new", async ({
