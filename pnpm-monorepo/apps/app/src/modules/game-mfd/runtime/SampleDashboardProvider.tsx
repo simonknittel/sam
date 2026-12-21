@@ -18,8 +18,7 @@ import {
   type DashboardRuntime,
 } from "./DashboardRuntimeContext";
 import { GameConnectionStatus } from "./gameConnectionStatus";
-import type { GroupCitizen } from "./groupEntries";
-import { createSampleGroups } from "./sampleGroups";
+import { createSampleGroups, type SampleGroupCitizens } from "./sampleGroups";
 import {
   SAMPLE_GAME_SESSION,
   SAMPLE_LOCATION,
@@ -63,15 +62,17 @@ const SAMPLE_RUNTIME: DashboardRuntime = {
   requestAction: () => Promise.resolve(false),
 };
 
-const NO_CITIZENS: readonly GroupCitizen[] = [];
+const NO_GROUP_CITIZENS: SampleGroupCitizens = {
+  citizens: [],
+  candidates: [],
+};
 
 const ignore = () => undefined;
 
 interface Props {
   readonly pages: readonly { readonly id: string; readonly name: string }[];
   readonly currentPageId: string;
-  /** The citizens that a group widget can select, with their names */
-  readonly groupCitizens?: readonly GroupCitizen[];
+  readonly groupCitizens?: SampleGroupCitizens;
   readonly children: ReactNode;
 }
 
@@ -79,12 +80,12 @@ interface Props {
 export const SampleDashboardProvider = ({
   pages,
   currentPageId,
-  groupCitizens = NO_CITIZENS,
+  groupCitizens: { citizens, candidates } = NO_GROUP_CITIZENS,
   children,
 }: Props) => {
   const groups = useMemo(
-    () => createSampleGroups(SAMPLE_RUNTIME, groupCitizens),
-    [groupCitizens],
+    () => createSampleGroups(SAMPLE_RUNTIME, { citizens, candidates }),
+    [citizens, candidates],
   );
 
   return (

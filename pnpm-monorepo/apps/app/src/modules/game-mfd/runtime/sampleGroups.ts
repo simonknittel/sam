@@ -153,25 +153,37 @@ const createSampleRuntime = (
   };
 };
 
+/** The real citizens that the editor knows */
+export interface SampleGroupCitizens {
+  /** The citizens with a known name */
+  readonly citizens: readonly GroupCitizen[];
+  /** The citizens who share with the owner. Null while they load. */
+  readonly candidates: readonly GroupCitizen[] | null;
+}
+
+const toSampleCandidate = (citizen: GroupCitizen): GroupCandidate => ({
+  citizen,
+  actionNames: GAME_ACTION_NAMES,
+  isOnline: true,
+  isOnSameShard: true,
+});
+
 /**
- * Invented citizens for the editor and the previews. A selection shows its
- * names with invented values.
+ * Invented citizens for the editor and the previews. A selection shows the
+ * names of the real citizens with invented values, and NO ACCESS for a
+ * citizen who does not share with the owner.
  */
 export const createSampleGroups = (
   ownRuntime: DashboardRuntime,
-  selectedCitizens: readonly GroupCitizen[],
+  { citizens, candidates }: SampleGroupCitizens,
 ): DashboardGroups => {
-  const candidates: readonly GroupCandidate[] = [
-    ...SAMPLE_CANDIDATES,
-    ...selectedCitizens.map((citizen) => ({
-      citizen,
-      actionNames: GAME_ACTION_NAMES,
-      isOnline: true,
-      isOnSameShard: true,
-    })),
-  ];
+  // While the candidates load, each selected citizen gets invented values
+  const sharingCitizens = candidates ?? citizens;
   const runtimes = new Map(
-    candidates.map(({ citizen }, index) => [
+    [
+      ...SAMPLE_CANDIDATES.map(({ citizen }) => citizen),
+      ...sharingCitizens,
+    ].map((citizen, index) => [
       citizen.id,
       createSampleRuntime(ownRuntime, VARIANTS[index % VARIANTS.length]),
     ]),
@@ -180,11 +192,21 @@ export const createSampleGroups = (
   return {
     isPressBlocked: () => false,
     getEntries: (widget) => {
+      // Only a selection has `citizen_ids`, thus only it lists real citizens
+      const selectedIds = new Set(widget.citizen_ids);
       const { status, entries } = listGroupEntries({
         settings: widget,
-        candidates: { candidates, hasViewerShard: true },
+        candidates: {
+          candidates: [
+            ...SAMPLE_CANDIDATES,
+            ...sharingCitizens
+              .filter(({ id }) => selectedIds.has(id))
+              .map(toSampleCandidate),
+          ],
+          hasViewerShard: true,
+        },
         viewer: { id: "sample_viewer", handle: "You" },
-        selectedCitizens,
+        selectedCitizens: citizens,
       });
 
       return {

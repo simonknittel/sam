@@ -5,13 +5,11 @@ import {
 } from "@sam-monorepo/domain";
 import { useMemo } from "react";
 import type { GroupCitizen } from "../../runtime/groupEntries";
+import type { SampleGroupCitizens } from "../../runtime/sampleGroups";
 
-export interface EditorGroupCitizens {
-  /** The citizens who share with the owner. Null while they load. */
-  readonly candidates: readonly GroupCitizen[] | null;
+/** `citizens`: the saved selection and the candidates */
+export interface EditorGroupCitizens extends SampleGroupCitizens {
   readonly isCandidatesError: boolean;
-  /** The citizens with a known name: the saved selection and the candidates */
-  readonly citizens: readonly GroupCitizen[];
 }
 
 /**

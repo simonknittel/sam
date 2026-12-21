@@ -244,7 +244,7 @@ export const DashboardEditor = ({ dashboard }: DashboardEditorProps) => {
           <SampleDashboardProvider
             pages={pages}
             currentPageId={page.id}
-            groupCitizens={groupCitizens.citizens}
+            groupCitizens={groupCitizens}
           >
             <div
               ref={gridRef}
