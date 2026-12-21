@@ -1,3 +1,4 @@
+import { GRPC_STATE_STALE_AFTER_MILLISECONDS } from "./catalog.js";
 import type { StateFieldScalar } from "./stateFields.js";
 
 /** One stored row of the history of a field */
@@ -24,9 +25,9 @@ export interface StateFieldStep {
 
 /**
  * A shorter time without an observation is no gap in the data, for example a
- * restart of the relay service. The same as the stale time of the states.
+ * restart of the relay service
  */
-const MAXIMUM_PAUSE_MILLISECONDS = 30_000;
+const MAXIMUM_PAUSE_MILLISECONDS = GRPC_STATE_STALE_AFTER_MILLISECONDS;
 
 /**
  * Without the rows at the start of a period that repeat the value before the

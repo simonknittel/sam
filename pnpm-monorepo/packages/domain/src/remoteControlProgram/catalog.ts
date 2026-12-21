@@ -306,6 +306,16 @@ export const STATE_CAPABILITY_IDS = [
 
 export type StateCapabilityId = (typeof STATE_CAPABILITY_IDS)[number];
 
+/**
+ * The shortest stale time of the states. The relay applies it to all states
+ * of a frame, and the history of the fields to the pauses of the observation.
+ */
+export const GRPC_STATE_STALE_AFTER_MILLISECONDS = Math.min(
+  ...STATE_CAPABILITY_IDS.map(
+    (capabilityId) => CAPABILITY_CATALOG[capabilityId].staleAfterMilliseconds,
+  ),
+);
+
 /** The capabilities of the kind "action", in the order of the catalog */
 export const ACTION_CAPABILITY_IDS = [
   CapabilityId.GameActions,
