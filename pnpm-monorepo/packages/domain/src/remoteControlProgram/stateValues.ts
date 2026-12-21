@@ -773,7 +773,7 @@ export interface CurrentStatesSnapshot {
   readonly states: OwnerStateSnapshot[];
 }
 
-/** What the request of a consumer of the states did with its watch leases */
+/** What the request of a consumer did with its watch leases: of the states, or of the Log Analyzer */
 export enum WatchLeaseRenewal {
   Renewed = "renewed",
   /** The consumer asked for no renewal: the renewal was not due */
