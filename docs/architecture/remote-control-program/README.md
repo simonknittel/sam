@@ -48,7 +48,7 @@ Documents in this folder:
 | Frame block | Some frames of one runtime in the order of their arrival, compressed together (`grpcFrameBlock.ts`). |
 | Period | A time in which a runtime observed the game without a gap (see [History](#history)). |
 | Capability | A typed and versioned contract for one type of data or one action. All parts share one catalog of capabilities. There are three kinds: state, feed and action. |
-| Channel | The transport of a capability between a runtime and the relay, or between the relay and a consumer. It has a direction and a timing: realtime, or periodic (planned). |
+| Channel | The transport of a capability between a runtime and the relay, or between the relay and a consumer. It has a direction. |
 | Relay | The part of SAM that receives the data of the runtimes, stores it, applies the remote access layer, gives the data to the consumers and sends the action requests to the runtimes. |
 | Local access layer | The rules in a runtime: which data leaves the machine, and which actions the runtime applies. |
 | Remote access layer | The grants in SAM: who, other than the owner, can read the data of a capability or request an action. |
@@ -72,7 +72,7 @@ flowchart LR
       logConnector["Log file connector"]
       grpcConnector["gRPC connector"]
       localAccess["Local access layer"]
-      actionLog["Local action log (desktop companion, planned)"]
+      actionLog["Local action log (desktop companion)"]
       channelClient["Channel client"]
     end
   end
@@ -111,7 +111,7 @@ flowchart LR
   popover -.-> remoteAccess
 ```
 
-The diagram shows the logical flow. The [Channels](#channels) section tells which transports carry the messages. The local action log of the desktop companion is planned ([#2292](https://github.com/simonknittel/sam/issues/2292)).
+The diagram shows the logical flow. The [Channels](#channels) section tells which transports carry the messages.
 
 ## Principles
 
@@ -156,16 +156,15 @@ Each part of the Remote Control Program obeys these rules.
 - A separate Rust program in a separate repository (decisions 2 and 32). Its UI uses GPUI (decision 33). Its local access layer protects also against a compromised SAM deployment, because SAM cannot change the code or the rules on the machine. This is true only when SAM cannot deliver a changed program or changed rules:
   - Each update has a signature with a key that only the release process holds, not the SAM deployment (decision 57). The desktop companion verifies the signature before it installs an update. This signature is separate from a code signing certificate of Windows (decision 25).
   - The shared definitions (for example the patterns of the log file and the IP rule) are compiled into the program (decision 5). SAM cannot change them at runtime.
-  - The catalog of the actions is compiled into the program (planned, [#2292](https://github.com/simonknittel/sam/issues/2292)). SAM cannot change it at runtime.
-- This protection covers only the switch of the gRPC connector, the rules of the log file connector and the actions (planned, [#2292](https://github.com/simonknittel/sam/issues/2292)). It does not cover the content of the states: SAM decides what the relay derives from the frames, and the owner accepts this risk (decision 48).
+- This protection covers only the switch of the gRPC connector, the rules of the log file connector and the switch of the actions. It does not cover the content of the states: SAM decides what the relay derives from the frames, and the owner accepts this risk (decision 48). It also does not cover the names of the game actions: the desktop companion has no list of them (decision 71). Thus, while the switch of the actions is on, a compromised SAM deployment can request each game action that the game accepts.
 - Only one copy of the program runs for each folder of settings (a lock). Two copies would use the same refresh token, and the reuse of a refresh token revokes the OAuth grant (see [OAuth design](../mcp-server.md#oauth-design)).
 - It connects directly to SAM, not through a browser tab. Thus it works without an open tab.
 - It signs in with OAuth 2.1 as a native client of the authorization server of SAM (see [OAuth design](../mcp-server.md#oauth-design)): the authorization code grant with PKCE and a loopback redirect. The Remote Control Program is a resource of its own (see [Resources](../mcp-server.md#resources) and decision 35). With its access token, the desktop companion gets the connection tokens (see [Connection and tokens](#connection-and-tokens)). The refresh token is in the credential store of the operating system (decision 36).
 - It contains the log file connector next to the gRPC connector. The log file connector supplies `log_entries`, and uploads them only when the local access layer permits it. The gRPC connector uploads the frames only while its switch is on (see [Local access layer](#local-access-layer)).
 - The owner selects the Star Citizen folder once, in the onboarding after the sign-in. Each folder inside it is also correct: the program finds the Star Citizen folder (see [The log file connector](#the-log-file-connector)).
-- The program checks the `USER.cfg` of each environment folder for the lines of the server (see [Enable the server](./grpc-interface.md#enable-game-telemetry)), and shows the result of each folder. After a confirmation of the owner, it makes a backup copy of the file and turns the lines on or off. The game reads them at its next start. A browser cannot do this: Chromium does not give access to `.cfg` files on Windows.
+- The owner turns on Game Telemetry in the settings of the game and gives the passphrase to the program (decision 60). The program reads only the port of the gRPC interface from the `USER.cfg` of the environment folder, and does not change the file.
 - It looks for a new release, and installs it only after the owner confirms it, never automatically (decisions 20, 57 and 58). [Updates](https://github.com/simonknittel/sam-desktop-companion/blob/main/docs/updates.md) of the desktop companion tells the times of the checks, the release files, the checks of the release manifest and the installation.
-- Its UI controls the local access layer, also the switch of the actions (decision 63, planned, [#2292](https://github.com/simonknittel/sam/issues/2292)). It shows no data of the game: the control UIs in SAM show the data.
+- Its UI controls the local access layer, also the switch of the actions (decision 63). It shows no data of the game: the control UIs in SAM show the data.
 
 ### Announcement
 
@@ -189,7 +188,7 @@ The relay keeps the announcement while the runtime is online (see [Presence](#pr
 | gRPC | The gRPC interface | `player_status`, `wallet_balance`, `location`, `game_session`, `game_actions` | Desktop companion |
 
 - A connector supplies capabilities and applies actions. It does not know the channels, the relay or the consumers.
-- A connector reads its interface at its own rate, for example the log file each 10 seconds. This rate is internal. It is not the timing of a channel.
+- A connector reads its interface at its own rate, for example the log file each 10 seconds. This rate is internal. It is not the rate of a channel.
 
 ### The log file connector
 
@@ -210,11 +209,12 @@ The [gRPC interface of the game client](./grpc-interface.md) has these results f
 - The game client supplies named actions (for example `v_open_all_doors`) and applies them itself. Thus the actions of the Remote Control Program need no simulated input. The capability `game_actions` contains all game actions of the interface (`GAME_ACTIONS` in [gameActions.ts](../../../pnpm-monorepo/packages/domain/src/remoteControlProgram/gameActions.ts)), also `v_self_destruct`, `v_eject` and the emergency exit (decision 64). A game action that is not in this list cannot be requested.
 - The gRPC interface is the source of truth for the state of the game client. `Game.log` does not always show the actual state. Thus the states come from the gRPC connector. The log file connector supplies only the feed of the log entries.
 - The connector is a pass-through (decision 47): it uploads the frames without a change, and the relay derives the values of the states (see [Field mappings of the gRPC frames](#field-mappings-of-the-grpc-frames)).
-- The connector leaves out each frame that is byte-identical to the frame before it. It uploads the other frames in two lanes (decision 74, see [Data flow](./data-flow.md)), with the time when the connector received each frame, and the game environment, the build number and the game version (decision 39). It also uploads frames without a game version (decision 51).
+- The connector gives each frame to the channel client of the desktop companion, with the time when the connector received the frame, and the game environment, the build number and the game version (decision 39). It also gives the frames without a game version (decision 51). The channel client uploads them:
+  - It leaves out each frame that is byte-identical to the frame before it. It uploads the other frames in two lanes (decision 74, see [Data flow](./data-flow.md)).
   - The history lane always runs. Every 20 seconds, it sends one frame block (`grpc_frame_block`, see [Protocol](#protocol)) with all these frames. When the owner ends the desktop companion, it sends the last block first.
   - The live lane runs only while the relay asks for it (`live_lane`). It sends the same frames at the interval that the relay gives (`grpc_live_frames`), and never sends a message again.
-- While the game sends only the same frame (for example in the main menu), the connector uploads blocks without frames. Thus the relay can tell an unchanged game from a closed game.
-- Without a connection to the relay, the connector keeps the frames of the last 10 minutes as compressed blocks in its memory. After the reconnect, it uploads them in their order (decision 73). The live lane does not wait for them. Nothing of them is on the disk. The connector removes them when the owner turns off the switch of the connector or signs out, and when the owner loses the access.
+  - While the game sends only the same frame (for example in the main menu), it uploads blocks without frames. Thus the relay can tell an unchanged game from a closed game.
+  - Without a connection to the relay, it keeps the frames of the last 10 minutes as compressed blocks in its memory. After the reconnect, it uploads them in their order (decision 73). The live lane does not wait for them. Nothing of them is on the disk. It removes them when the owner turns off the switch of the connector or signs out, and when the owner loses the access.
 
 The [requirements for the gRPC connector](./grpc-interface.md#requirements-for-the-grpc-connector) are in the document of the interface.
 
@@ -229,7 +229,6 @@ All parts share one catalog of capabilities: the runtimes, the relay and the con
 | Kind | State, feed or action. |
 | Schema | The Zod schema of the value or of the parameters of the action, with a limit for each array and each string. For an action, the parameters are the name of the game action and an optional hold time. All actions have the same results (see [Action lifecycle](#action-lifecycle)). |
 | Upload interval | For a feed: the minimum interval between two batches of a runtime. |
-| Timing (planned) | For a state or a feed: realtime or periodic (see [Channels](#channels)). |
 | History interval | For a field of a state: the minimum time between two rows of its history (`STATE_FIELD_DEFINITIONS` in [stateFields.ts](../../../pnpm-monorepo/packages/domain/src/remoteControlProgram/stateFields.ts), see [History](#history)). |
 | Stale time | For a state: the age after which a consumer shows the value as stale. |
 | Sensitivity | Normal or high (for example the location or the wallet balance). It is a fact for the choice of the defaults. The sharing popover shows no warning for it. |
@@ -314,13 +313,13 @@ The relay keeps all uploaded data permanently: the history of each state, the ra
 
 ## Channels
 
-A channel is the transport of a capability. All capabilities are realtime. The timing "periodic" is planned: then the catalog gives the timing of each capability. The runtime and the relay select the transport. For an overview with diagrams, see [Data flow](./data-flow.md).
+A channel is the transport of a capability. The runtime and the relay select the transport. For an overview with diagrams, see [Data flow](./data-flow.md).
 
-| Direction | Realtime | Periodic (planned) |
-| - | - | - |
-| Up: runtime to relay | Feed entries within seconds, the frames of the live lane several times each second while a viewer watches, and the frame blocks of the history lane every 20 seconds. The runtime sends a maximum of one batch of each feed capability, and one frame block, in the minimum interval of the catalog. | A batch at a fixed interval, for example each minute. |
-| Down: relay to runtime | Action requests, and the interval of the live lane. | Not for actions: an action that waits for the next interval is stale. |
-| Out: relay to consumer | New values and new entries within seconds. The action result is the answer of the request (decision 62). | Polling, for example each 60 seconds. |
+| Direction | Content |
+| - | - |
+| Up: runtime to relay | Feed entries within seconds, the frames of the live lane several times each second while a viewer watches, and the frame blocks of the history lane every 20 seconds. The runtime sends a maximum of one batch of each feed capability, and one frame block, in the minimum interval of the catalog. |
+| Down: relay to runtime | Action requests, and the interval of the live lane. |
+| Out: relay to consumer | New values and new entries within seconds. The action result is the answer of the request (decision 62). |
 
 - An action is a pair of messages: the request goes down, and the result goes up.
 - Up and down: each runtime keeps one WebSocket connection open to the relay service (see decision 14). The connection carries both directions, for the browser runtime and for the desktop companion.
@@ -576,7 +575,7 @@ The grantee kinds:
 - The deletion of the owner deletes the rows. The deletion of a requester keeps the rows without the requester.
 - The sharing popover shows the action log of the owner (see [Sharing popover](#sharing-popover)). The [Game Telemetry Inspector](#game-telemetry-inspector) shows it next to the actions.
 - The browser runtime keeps no log of its own.
-- The desktop companion also writes a local file of the action log (planned, [#2292](https://github.com/simonknittel/sam/issues/2292)). This file is the record of the machine, also when the SAM deployment is compromised.
+- The desktop companion also writes a local file of the action log. This file is the record of the machine, also when the SAM deployment is compromised.
 
 ## Consumers
 
@@ -715,7 +714,7 @@ The paths of the pnpm monorepo are relative to `pnpm-monorepo/`. Update this tab
 
 | Location | Content |
 | - | - |
-| `packages/domain/src/remoteControlProgram/` | The catalog of the capabilities, the values of the states (`stateValues.ts`), the protocol of the relay service, the pure rules of the grants with the live window, the rule of the header of the log files and the rule of the game version (`logFileHeader.ts`), the rule for the IP addresses and the hash of the feed entries. The mappings of the gRPC frames: the registry (`grpcFrameMappings.ts`), the contract of a mapping (`grpcFrameMapping.ts`), one file for each mapping version that is not retired (for example `grpcFrameMappingV3.ts`), the official definitions of the messages (`gameTelemetryDefinitions.ts`), the reader of the wire format of protobuf (`protobufWireFormat.ts`), and the decoder of a raw frame (`rawFrameFields.ts`). The patterns of the Log Analyzer are in `packages/domain/src/logAnalyzer/`. |
+| `packages/domain/src/remoteControlProgram/` | The catalog of the capabilities, the values of the states (`stateValues.ts`), the protocol of the relay service, the pure rules of the grants with the live window, the rule of the header of the log files and the rule of the game version (`logFileHeader.ts`), the rule for the IP addresses and the hash of the feed entries. The mappings of the gRPC frames: the registry (`grpcFrameMappings.ts`), the contract of a mapping (`grpcFrameMapping.ts`), one file for each mapping version that is not retired (for example `grpcFrameMappingV4.ts`), the official definitions of the messages (`gameTelemetryDefinitions.ts`), the reader of the wire format of protobuf (`protobufWireFormat.ts`), and the decoder of a raw frame (`rawFrameFields.ts`). The patterns of the Log Analyzer are in `packages/domain/src/logAnalyzer/`. |
 | `remote-control-program-definitions/` next to `pnpm-monorepo/` | The export of the shared definitions for Rust (decision 5): the JSON Schema of the protocol and the catalog, the patterns of the log file, the rule of the header of the log files with the rule of the game version, the IP rule, the values of the login of the desktop companion, and the German labels of the log entry types for the UI of the desktop companion. A script of SAM makes it, and a test makes sure that it is current (decision 32). Its folder `game-telemetry-proto/` has the official `.proto` files of the game with their licence (decision 68). |
 | `packages/application/src/remoteControlProgram/` | The use cases of the relay. Only this module touches the tables of the Remote Control Program (decision 45). |
 | `packages/application/src/logAnalyzer/`, `packages/application/src/lineup/`, `packages/application/src/auecWallet/`, `packages/application/src/gameTelemetryInspector/`, `packages/application/src/friendList/` and `packages/application/src/gameMfd/` | The use cases of the consumers (see [Control UIs](#control-uis)): of the Log Analyzer, of the lineup status next to the other use cases of the lineups, of the aUEC Wallet, of the Game Telemetry Inspector, of the friend list and of the Game MFD. |
@@ -727,7 +726,7 @@ The paths of the pnpm monorepo are relative to `pnpm-monorepo/`. Update this tab
 | `apps/app/src/modules/game-telemetry-inspector/` and `apps/app/src/server/api/routers/gameTelemetryInspector/` | The Game Telemetry Inspector: the page, and its tRPC router `gameTelemetryInspector`. The list of the action log and the German texts of the results are in `apps/app/src/modules/remote-control-program/`, because the sharing popover shows them too. |
 | `apps/app/src/modules/friend-list/` and `apps/app/src/server/api/routers/friendList/` | The friend list: the popover of the top bar and of the flyout of the mobile action bar, and its tRPC router `friendList`. |
 | `apps/app/src/modules/game-mfd/` and `apps/app/src/server/api/routers/gameMfd/` | The Game MFD: its pages, and its tRPC router `gameMfd` (see [Game MFD](../game-mfd.md#location-in-the-repository)). |
-| `packages/mcp/src/tools/remoteControlProgram/` | The MCP tools. |
+| `packages/mcp/src/tools/remoteControlProgram/` | The MCP tools (planned, [#2293](https://github.com/simonknittel/sam/issues/2293)). |
 | `apps/relay` | The relay service: a Node.js container, like `apps/collab`. |
 | The repository `sam-desktop-companion` | The desktop companion (decision 32). |
 | `remote-control-program-fixtures/` next to `pnpm-monorepo/` | The shared test data for the TypeScript and the Rust implementations. The repository of the desktop companion gets a copy (decision 32). |
