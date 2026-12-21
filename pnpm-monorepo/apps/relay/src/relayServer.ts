@@ -91,7 +91,7 @@ const DISCONNECTED_USER_MEMORY_MILLISECONDS =
 export interface RelayServerOptions {
   readonly context: ApplicationContext;
   readonly feedEntryDelivery: FeedEntryDelivery;
-  /** See `DeliveryOptions` */
+  /** See `getMaximumPayloadBytes()` of `delivery/eventBatches.ts` */
   readonly maximumEventPayloadBytes: number;
   readonly programSwitch: ProgramSwitch;
   /** The JSON Web Key Set of the app, for the tokens of the internal requests */

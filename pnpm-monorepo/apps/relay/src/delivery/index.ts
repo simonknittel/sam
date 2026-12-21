@@ -10,4 +10,3 @@ export {
   type StateDelivery,
   type StateDeliveryInput,
 } from "./stateDelivery.js";
-export type { DeliveryOptions } from "./viewerPublications.js";

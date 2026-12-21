@@ -28,10 +28,10 @@ import {
 } from "./deliveryMetrics.js";
 import {
   getJsonByteLength,
+  getMaximumPayloadBytes,
   splitIntoEventBatches,
   type PreparedItem,
 } from "./eventBatches.js";
-import { getMaximumPayloadBytes } from "./viewerPublications.js";
 
 /** The pause after a failed publication or access check */
 export const FAILURE_PAUSE_MILLISECONDS = 2_000;
@@ -200,7 +200,7 @@ export const createStateDelivery = ({
 }: {
   readonly context: ApplicationContext;
   readonly viewers: StateViewers;
-  /** See `DeliveryOptions` */
+  /** See `getMaximumPayloadBytes()` */
   readonly maximumEventPayloadBytes: number;
 }): StateDelivery => {
   const { realtime } = context;

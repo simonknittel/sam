@@ -1,3 +1,21 @@
+/**
+ * Soketi limits only the data of an event. The margin also covers the
+ * channel name (a maximum of 164 characters), the event name and the JSON
+ * of the HTTP API, for a realtime server that counts them.
+ */
+const EVENT_ENVELOPE_MARGIN_BYTES = 1_024;
+
+/**
+ * The limit of the payload of one event without the margin for the envelope
+ *
+ * @param maximumEventPayloadBytes The size limit of the realtime server for
+ * the data of one event, in bytes (see
+ * `PUSHER_CHANNELS_MAXIMUM_EVENT_PAYLOAD_KILOBYTES` and
+ * docs/development/setup-test-and-production.md#10-set-up-the-relay-service-of-the-remote-control-program)
+ */
+export const getMaximumPayloadBytes = (maximumEventPayloadBytes: number) =>
+  Math.max(0, maximumEventPayloadBytes - EVENT_ENVELOPE_MARGIN_BYTES);
+
 /** One waiting item with the form that goes into the event */
 export interface PreparedItem<Waiting, Delivered> {
   readonly waiting: Waiting;
