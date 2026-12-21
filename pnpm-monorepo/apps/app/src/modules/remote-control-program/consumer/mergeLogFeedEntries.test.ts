@@ -19,10 +19,7 @@ const OTHER_CITIZEN: LogFeedEntryOwner = { id: "other", handle: "Other" };
 const ARMISTICE_LINE =
   SAMPLE_LINES[LogAnalyzerEntryType.ArmisticeZoneNotification];
 
-const ALL_ENTRIES: LogFeedScope = {
-  entryWindow: { start: null, end: null },
-  ownerCitizenIds: null,
-};
+const ALL_ENTRIES: LogFeedScope = { entryWindow: { start: null, end: null } };
 
 /** A hash of the shape of `createLogEntryHash()` */
 const hash = (character: string) => character.repeat(64);
@@ -113,7 +110,7 @@ describe("mergeLogFeedEntries", () => {
     expect(entries.map((entry) => entry.owner.id)).toEqual(["other", "own"]);
   });
 
-  test("leaves out the entries outside of the window and of the owners", () => {
+  test("leaves out the entries outside of the window", () => {
     const seconds = [9, 10, 19, 20];
     const localEntries = seconds.map((second, index) =>
       localEntry(String(index), { second }),
@@ -123,23 +120,14 @@ describe("mergeLogFeedEntries", () => {
     );
     const entryWindow = { start: atSecond(10), end: atSecond(20) };
 
-    const entriesOfWindow = mergeLogFeedEntries({
+    const entries = mergeLogFeedEntries({
       localEntries,
       relayEntries,
-      scope: { entryWindow, ownerCitizenIds: null },
-    });
-    const entriesOfOwner = mergeLogFeedEntries({
-      localEntries,
-      relayEntries,
-      scope: { entryWindow, ownerCitizenIds: [OTHER_CITIZEN.id] },
+      scope: { entryWindow },
     });
 
-    expect(
-      entriesOfWindow.map((entry) => entry.eventAt.getTime() / 1_000),
-    ).toEqual([10, 10, 19, 19]);
-    expect(entriesOfOwner.map((entry) => entry.owner.id)).toEqual([
-      "other",
-      "other",
+    expect(entries.map((entry) => entry.eventAt.getTime() / 1_000)).toEqual([
+      10, 10, 19, 19,
     ]);
   });
 });

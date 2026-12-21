@@ -7,6 +7,7 @@ import {
   FEED_DELIVERY_EVENT_NAME,
   feedDeliveryEventPayloadSchema,
   getLiveWindowStart,
+  WatchLeaseRenewal,
   type FeedDeliveryEventPayload,
 } from "@sam-monorepo/domain";
 import type { inferRouterInputs } from "@trpc/server";
@@ -179,18 +180,7 @@ interface SnapshotProgress {
 
 const isSameScope = (first: LogFeedScope, second: LogFeedScope) =>
   first.entryWindow.start?.getTime() === second.entryWindow.start?.getTime() &&
-  first.entryWindow.end?.getTime() === second.entryWindow.end?.getTime() &&
-  isSameOwners(first.ownerCitizenIds, second.ownerCitizenIds);
-
-const isSameOwners = (
-  first: readonly string[] | null,
-  second: readonly string[] | null,
-) =>
-  first === second ||
-  (first !== null &&
-    second !== null &&
-    first.length === second.length &&
-    first.every((ownerCitizenId, index) => ownerCitizenId === second[index]));
+  first.entryWindow.end?.getTime() === second.entryWindow.end?.getTime();
 
 /** A change of an owner or of its grants needs a new snapshot */
 const createSharingOwnersSignature = (owners: readonly SharingOwner[]) =>
@@ -365,10 +355,9 @@ export class LogEntriesFeedConsumer {
     if (session.hasLease) this.#endLease(session);
   }
 
-  /** A different window or different owners need a new snapshot */
+  /** A different window needs a new snapshot */
   setScope(scope: LogFeedScope) {
-    const previousScope = this.#state.scope;
-    if (isSameScope(previousScope, scope)) return;
+    if (isSameScope(this.#state.scope, scope)) return;
 
     this.#setState({ scope });
 
@@ -378,10 +367,6 @@ export class LogEntriesFeedConsumer {
       this.#state.relayAvailability === RelayFeedAvailability.NotConfigured
     )
       return;
-
-    // The lease contains the owners
-    if (!isSameOwners(previousScope.ownerCitizenIds, scope.ownerCitizenIds))
-      void this.#renew(session);
 
     // Before the first lease, the first renewal requests the first snapshot
     if (this.#state.relayAvailability === RelayFeedAvailability.Available)
@@ -438,35 +423,55 @@ export class LogEntriesFeedConsumer {
     window.clearTimeout(session.renewalTimeout);
 
     try {
-      const { lease } = await this.#client.logAnalyzer.renewWatchLease.mutate(
-        {
-          consumer_id: session.consumerId,
-          owner_citizen_ids: [...(this.#state.scope.ownerCitizenIds ?? [])],
-        },
+      const renewal = await this.#client.logAnalyzer.renewWatchLease.mutate(
+        { consumer_id: session.consumerId },
         { signal: this.#createSignal(session, RENEWAL_TIMEOUT_MILLISECONDS) },
       );
       if (!this.#isCurrent(session)) return;
 
-      if (lease === null) {
-        session.isRenewalRunning = false;
-        window.clearTimeout(session.sharingOwnersTimeout);
-        this.#setProblem(ProblemSource.Lease, null);
-        this.#setState({
-          relayAvailability: RelayFeedAvailability.NotConfigured,
-          isLoading: false,
-          sharingOwners: [],
-          hasMoreSharingOwners: false,
-        });
-        // Without a relay service, nothing changes until the next deploy
-        return;
-      }
+      const { status } = renewal;
+      switch (status) {
+        case WatchLeaseRenewal.Renewed:
+          session.hasLease = true;
+          session.isLeaseValid = true;
+          session.renewalIntervalMilliseconds =
+            renewal.lease.renewalIntervalMilliseconds;
+          this.#setProblem(ProblemSource.Lease, null);
+          this.#setState({
+            relayAvailability: RelayFeedAvailability.Available,
+          });
+          if (!renewal.lease.isContinuous) this.#requestChanges(session);
+          break;
 
-      session.hasLease = true;
-      session.isLeaseValid = true;
-      session.renewalIntervalMilliseconds = lease.renewalIntervalMilliseconds;
-      this.#setProblem(ProblemSource.Lease, null);
-      this.#setState({ relayAvailability: RelayFeedAvailability.Available });
-      if (!lease.isContinuous) this.#requestChanges(session);
+        case WatchLeaseRenewal.WithoutRelay:
+          session.isRenewalRunning = false;
+          window.clearTimeout(session.sharingOwnersTimeout);
+          this.#setProblem(ProblemSource.Lease, null);
+          this.#setState({
+            relayAvailability: RelayFeedAvailability.NotConfigured,
+            isLoading: false,
+            sharingOwners: [],
+            hasMoreSharingOwners: false,
+          });
+          // Without a relay service, nothing changes until the next deploy
+          return;
+
+        case WatchLeaseRenewal.TooManyLeases:
+          session.isLeaseValid = false;
+          this.#setProblem(
+            ProblemSource.Lease,
+            ConsumerProblem.TooManyConsumers,
+          );
+          this.#setState({
+            relayAvailability: RelayFeedAvailability.Available,
+          });
+          break;
+
+        default:
+          throw new Error(
+            `Unknown watch lease renewal: ${status satisfies never}`,
+          );
+      }
     } catch (error) {
       if (!this.#isCurrent(session)) return;
 

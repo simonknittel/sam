@@ -37,17 +37,12 @@ export interface LogEntriesFeedOptions {
    * files of this window.
    */
   readonly entryWindow: EntryWindow;
-  /**
-   * The owners whose entries the consumer shows, a maximum of
-   * `MAXIMUM_WATCHED_OWNERS`. Null: the own entries and the entries of all
-   * owners who share with the viewer.
-   */
-  readonly ownerCitizenIds?: readonly string[] | null;
 }
 
 export interface LogEntriesFeed {
   /**
-   * The entries of the window and the owners, from the oldest to the newest
+   * The own entries of the window and the entries of all owners who share
+   * with the viewer, from the oldest to the newest
    * (`compareLogFeedEntries()`), one entry for each key
    */
   readonly entries: readonly LogFeedEntry[];
@@ -98,7 +93,6 @@ const requestWindow = (
  */
 export const useLogEntriesFeed = ({
   entryWindow,
-  ownerCitizenIds = null,
 }: LogEntriesFeedOptions): LogEntriesFeed => {
   const authentication = useAuthentication();
   const ownCitizen = authentication ? authentication.session.entity : null;
@@ -111,11 +105,7 @@ export const useLogEntriesFeed = ({
   const localMatches = useLocalLogEntries();
 
   const [consumer] = useState(
-    () =>
-      new LogEntriesFeedConsumer(utils.client, {
-        entryWindow,
-        ownerCitizenIds,
-      }),
+    () => new LogEntriesFeedConsumer(utils.client, { entryWindow }),
   );
   const state = useSyncExternalStore(
     consumer.subscribe,
@@ -124,8 +114,8 @@ export const useLogEntriesFeed = ({
   );
 
   useEffect(() => {
-    consumer.setScope({ entryWindow, ownerCitizenIds });
-  }, [consumer, entryWindow, ownerCitizenIds]);
+    consumer.setScope({ entryWindow });
+  }, [consumer, entryWindow]);
 
   useEffect(() => {
     if (ownCitizenId === null) return;

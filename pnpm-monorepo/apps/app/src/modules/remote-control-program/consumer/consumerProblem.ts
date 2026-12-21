@@ -55,7 +55,6 @@ export const toConsumerProblem = (error: unknown) => {
     const code: unknown = (error.data as { code?: unknown } | undefined)?.code;
     if (code === "UNAUTHORIZED") return ConsumerProblem.SessionExpired;
     if (code === "FORBIDDEN") return ConsumerProblem.Forbidden;
-    if (code === "CONFLICT") return ConsumerProblem.TooManyConsumers;
   }
 
   return ConsumerProblem.RequestFailed;

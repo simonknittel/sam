@@ -1,13 +1,15 @@
-import { CapabilityId } from "@sam-monorepo/domain";
+import { CapabilityId, WatchLeaseRenewal } from "@sam-monorepo/domain";
 import type * as z from "zod";
 import { requirePermission, type Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
+import { ConflictError } from "../errors.js";
 import {
   listSharingOwners,
   readFeedEntries,
   renewWatchLease,
   renewWatchLeaseInputSchema,
   type ReadFeedEntriesInput,
+  type WatchLease,
 } from "../remoteControlProgram/index.js";
 
 /**
@@ -54,12 +56,21 @@ export const listLogAnalyzerSharingOwners = async (
   });
 };
 
+/** The feed shows the entries of all owners that the viewer can read */
 export const renewLogAnalyzerWatchLeaseInputSchema =
-  renewWatchLeaseInputSchema.omit({ capability_id: true });
+  renewWatchLeaseInputSchema.pick({ consumer_id: true });
 
 export type RenewLogAnalyzerWatchLeaseInput = z.output<
   typeof renewLogAnalyzerWatchLeaseInputSchema
 >;
+
+/** Like the renewal of a consumer of the states (`WatchLeaseRenewalResult`) */
+export type LogAnalyzerWatchLeaseRenewal =
+  | { readonly status: WatchLeaseRenewal.Renewed; readonly lease: WatchLease }
+  | {
+      readonly status:
+        WatchLeaseRenewal.WithoutRelay | WatchLeaseRenewal.TooManyLeases;
+    };
 
 /**
  * The watch lease of `log_entries` (see `renewWatchLease()`). The check of
@@ -67,16 +78,31 @@ export type RenewLogAnalyzerWatchLeaseInput = z.output<
  * after a removal of the permission.
  *
  * @throws ForbiddenError without `logAnalyzer;read`, and the errors of
- * `renewWatchLease()`
+ * `renewWatchLease()` except the `ConflictError`
  */
 export const renewLogAnalyzerWatchLease = async (
   context: ApplicationContext,
   actor: Actor,
   input: RenewLogAnalyzerWatchLeaseInput,
-) => {
+): Promise<LogAnalyzerWatchLeaseRenewal> => {
   requireLogAnalyzerRead(actor);
-  return renewWatchLease(context, actor, {
-    ...input,
-    capability_id: CapabilityId.LogEntries,
-  });
+  // No entry arrives through the relay, thus a lease has no effect
+  if (context.relay === null) return { status: WatchLeaseRenewal.WithoutRelay };
+
+  try {
+    return {
+      status: WatchLeaseRenewal.Renewed,
+      lease: await renewWatchLease(context, actor, {
+        consumer_id: input.consumer_id,
+        capability_id: CapabilityId.LogEntries,
+        owner_citizen_ids: [],
+      }),
+    };
+  } catch (error) {
+    // The reads still work: the consumer reads the new entries at its renewals
+    if (error instanceof ConflictError)
+      return { status: WatchLeaseRenewal.TooManyLeases };
+
+    throw error;
+  }
 };

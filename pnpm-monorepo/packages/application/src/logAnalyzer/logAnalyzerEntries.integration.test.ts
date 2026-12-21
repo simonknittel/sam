@@ -32,10 +32,7 @@ test("the Log Analyzer checks its own permission before the Remote Control Progr
   const snapshotInput = readFeedEntriesInputSchema.parse({
     mode: FeedEntryReadMode.Snapshot,
   });
-  const leaseInput = {
-    consumer_id: crypto.randomUUID(),
-    owner_citizen_ids: [],
-  };
+  const leaseInput = { consumer_id: crypto.randomUUID() };
 
   const snapshot = await readLogAnalyzerEntries(context, viewer, snapshotInput);
   expect(snapshot.entries).toHaveLength(1);
