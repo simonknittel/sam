@@ -3,7 +3,7 @@
 import {
   getShipRatioSeverity,
   LiveStatusSeverity,
-} from "@/modules/events/utils/lineupLiveStatus";
+} from "@/modules/remote-control-program/utils/liveStatus";
 import {
   GameMasterMode,
   GaugeFieldId,

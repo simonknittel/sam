@@ -3,6 +3,7 @@ import {
   GameCrewRole,
   GameLocomotion,
   GameMasterMode,
+  GameSessionState,
 } from "@sam-monorepo/domain";
 import type { IconType } from "react-icons";
 import {
@@ -40,7 +41,19 @@ import {
   LifeState,
   LiveStatusSeverity,
   type StatusWithoutValue,
-} from "../../utils/lineupLiveStatus";
+} from "../../utils/liveStatus";
+
+/** Also for Arena Commander, thus not "Im Universum" */
+const SESSION_STATE_TEXTS: ReadonlyMap<number, string> = new Map([
+  [GameSessionState.FrontEnd, "Hauptmenü"],
+  [GameSessionState.Loading, "Lädt"],
+  [GameSessionState.InGame, "Im Spiel"],
+]);
+
+/** "Online" without a shared session state, and for an unknown value of the game */
+export const formatSessionState = (sessionState: number | null) =>
+  (sessionState === null ? null : SESSION_STATE_TEXTS.get(sessionState)) ??
+  "Online";
 
 /**
  * The ship of the cell and of the popover: the icon of the org fleet in the

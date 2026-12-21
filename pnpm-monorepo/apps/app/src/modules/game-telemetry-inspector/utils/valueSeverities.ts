@@ -5,7 +5,7 @@ import {
   getVitalSeverities,
   LifeState,
   LiveStatusSeverity,
-} from "@/modules/events/utils/lineupLiveStatus";
+} from "@/modules/remote-control-program/utils/liveStatus";
 import { CapabilityId, type StateValue } from "@sam-monorepo/domain";
 
 /**

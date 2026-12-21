@@ -4,7 +4,6 @@ import {
   RelativeDate,
   RelativeDateVariant,
 } from "@/modules/common/components/RelativeDate";
-import { formatSessionState } from "@/modules/friend-list/utils/friendListTexts";
 import { formatClock } from "@/modules/game-mfd/gauges/formatGaugeNumber";
 import { formatShard } from "@/modules/log-analyzer/utils/formatShard";
 import { CurrentStateStatus } from "@/modules/remote-control-program/consumer/currentStates";
@@ -31,12 +30,13 @@ import {
   type LineupStateViewWithValue,
   type LineupStatus,
   type StatusWithoutValue,
-} from "../../utils/lineupLiveStatus";
+} from "../../utils/liveStatus";
 import { LIVE_STATUS_SEVERITY_CLASS_NAMES } from "./liveStatusSeverityClassNames";
 import {
   formatCrewRole,
   formatLocomotion,
   formatMasterMode,
+  formatSessionState,
   LIFE_STATE_TEXTS,
   LIVE_STATUS_FIELD_LABELS,
   LiveStatusField,

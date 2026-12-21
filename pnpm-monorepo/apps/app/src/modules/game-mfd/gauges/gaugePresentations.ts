@@ -6,7 +6,7 @@ import {
   type CountermeasureSeverities,
   type ShipValueSeverities,
   type VitalSeverities,
-} from "@/modules/events/utils/lineupLiveStatus";
+} from "@/modules/remote-control-program/utils/liveStatus";
 import { GaugeFieldId, type PlayerStatusValue } from "@sam-monorepo/domain";
 import { HudIconName } from "../utils/hudIcons";
 

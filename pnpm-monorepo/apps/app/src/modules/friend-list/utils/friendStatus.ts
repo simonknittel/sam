@@ -2,10 +2,10 @@ import {
   CurrentStateStatus,
   type CurrentStateView,
 } from "@/modules/remote-control-program/consumer/currentStates";
+import { getServerActivity } from "@/modules/remote-control-program/utils/liveStatus";
 import {
   isOutsideOfUniverse,
   type CapabilityId,
-  type GameDebugInfo,
   type LocationValue,
   type PlayerStatusValue,
   type TrackedContract,
@@ -84,16 +84,6 @@ const getUniverseActivity = (
     ? null
     : (playerStatus?.vitals?.locomotion ?? null),
   contract: playerStatus?.tracked_contract ?? null,
-});
-
-/** The shard and the server. Null: without the debug info of the game. */
-export const getServerActivity = (debugInfo: GameDebugInfo | null) => ({
-  shard: debugInfo?.shard ?? null,
-  // The mapping gives 0 when the game does not tell the value
-  serverFramesPerSecond:
-    debugInfo && debugInfo.server_frames_per_second > 0
-      ? debugInfo.server_frames_per_second
-      : null,
 });
 
 /** Derives the status of one citizen from the values that the viewer can read */

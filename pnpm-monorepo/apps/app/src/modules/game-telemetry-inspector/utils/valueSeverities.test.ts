@@ -1,4 +1,4 @@
-import { LiveStatusSeverity } from "@/modules/events/utils/lineupLiveStatus";
+import { LiveStatusSeverity } from "@/modules/remote-control-program/utils/liveStatus";
 import {
   CapabilityId,
   GameEventType,

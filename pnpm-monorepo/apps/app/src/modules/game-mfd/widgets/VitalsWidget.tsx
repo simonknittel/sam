@@ -3,7 +3,7 @@
 import {
   getLifeState,
   LifeState,
-} from "@/modules/events/utils/lineupLiveStatus";
+} from "@/modules/remote-control-program/utils/liveStatus";
 import { GaugeFieldId, type DashboardWidgetType } from "@sam-monorepo/domain";
 import clsx from "clsx";
 import { useId, type CSSProperties } from "react";

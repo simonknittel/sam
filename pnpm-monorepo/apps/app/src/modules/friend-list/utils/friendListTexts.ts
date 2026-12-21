@@ -1,23 +1,7 @@
-import {
-  GameLocomotion,
-  GameSessionState,
-  GameVehicleType,
-} from "@sam-monorepo/domain";
+import { GameLocomotion, GameVehicleType } from "@sam-monorepo/domain";
 
 /** The accessible name of the popover and of its trigger */
 export const FRIEND_LIST_TITLE = "Freundesliste";
-
-/** Also for Arena Commander, thus not "Im Universum" */
-const SESSION_STATE_TEXTS: ReadonlyMap<number, string> = new Map([
-  [GameSessionState.FrontEnd, "Hauptmenü"],
-  [GameSessionState.Loading, "Lädt"],
-  [GameSessionState.InGame, "Im Spiel"],
-]);
-
-/** "Online" without a shared session state, and for an unknown value of the game */
-export const formatSessionState = (sessionState: number | null) =>
-  (sessionState === null ? null : SESSION_STATE_TEXTS.get(sessionState)) ??
-  "Online";
 
 const LOCOMOTION_TEXTS: ReadonlyMap<number, string> = new Map([
   [GameLocomotion.OnFoot, "Zu Fuß"],

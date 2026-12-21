@@ -1,15 +1,18 @@
 "use client";
 
-import { formatSessionState } from "@/modules/friend-list/utils/friendListTexts";
-import { CurrentStateStatus } from "@/modules/remote-control-program/consumer/currentStates";
+import { LiveStatusPopover } from "@/modules/remote-control-program/components/live-status/LiveStatusPopover";
+import { LIVE_STATUS_SEVERITY_CLASS_NAMES } from "@/modules/remote-control-program/components/live-status/liveStatusSeverityClassNames";
 import {
-  CapabilityId,
-  type PlayerVitals,
-  type VehicleStatus,
-} from "@sam-monorepo/domain";
-import clsx from "clsx";
-import type { IconType } from "react-icons";
-import { FaSkull, FaUser, FaUserInjured } from "react-icons/fa6";
+  formatSessionState,
+  LIFE_STATE_TEXTS,
+  LINEUP_SHIP_ICON,
+  PERSON_SEVERITY_TEXTS,
+  SHIP_SEVERITY_TEXTS,
+  STALE_PERSON_TEXT,
+  STALE_SHIP_TEXT,
+  STATUS_WITHOUT_VALUE_TEXTS,
+} from "@/modules/remote-control-program/components/live-status/liveStatusTexts";
+import { CurrentStateStatus } from "@/modules/remote-control-program/consumer/currentStates";
 import {
   getLineupStatus,
   getPersonSeverity,
@@ -18,19 +21,16 @@ import {
   LiveStatusSeverity,
   type LineupStatus,
   type LineupStatusPartView,
-} from "../../utils/lineupLiveStatus";
-import { useLineupLiveStatus } from "./LineupLiveStatusProvider";
-import { LiveStatusPopover } from "./LiveStatusPopover";
-import { LIVE_STATUS_SEVERITY_CLASS_NAMES } from "./liveStatusSeverityClassNames";
+} from "@/modules/remote-control-program/utils/liveStatus";
 import {
-  LIFE_STATE_TEXTS,
-  LINEUP_SHIP_ICON,
-  PERSON_SEVERITY_TEXTS,
-  SHIP_SEVERITY_TEXTS,
-  STALE_PERSON_TEXT,
-  STALE_SHIP_TEXT,
-  STATUS_WITHOUT_VALUE_TEXTS,
-} from "./liveStatusTexts";
+  CapabilityId,
+  type PlayerVitals,
+  type VehicleStatus,
+} from "@sam-monorepo/domain";
+import clsx from "clsx";
+import type { IconType } from "react-icons";
+import { FaSkull, FaUser, FaUserInjured } from "react-icons/fa6";
+import { useLineupLiveStatus } from "./LineupLiveStatusProvider";
 
 /** Without readable live data, or with a stale value */
 const GREY_ICON_CLASS_NAME = "text-neutral-600";

@@ -1,12 +1,8 @@
-import { getServerActivity } from "@/modules/friend-list/utils/friendStatus";
-import {
-  CurrentStateStatus,
-  type CurrentStateView,
-} from "@/modules/remote-control-program/consumer/currentStates";
 import {
   GameEventType,
   isOutsideOfUniverse,
   type CapabilityId,
+  type GameDebugInfo,
   type LifeEvent,
   type LocationValue,
   type PlayerVitals,
@@ -14,15 +10,21 @@ import {
   type TrackedContract,
   type VehicleStatus,
 } from "@sam-monorepo/domain";
+import {
+  CurrentStateStatus,
+  type CurrentStateView,
+} from "../consumer/currentStates";
 
 /**
  * The derivations of the lineup status (see "Lineup status" of
- * `docs/architecture/remote-control-program/README.md`). The connector uploads raw
- * values (principle 15), thus the limits stay in the app. The limits of the
- * health, the oxygen, the body temperature, the fuel, the outside
- * temperature and the radiation are the limits of the official display of
- * the game (`fields.toml` of the SDK `cig-oss/starcitizen-sdk`, tag
- * `sc-5.0.4`). The SDK has no limits for the other values.
+ * `docs/architecture/remote-control-program/README.md`). The popover of the
+ * lineup and of the friend list, the Game MFD and the Game Telemetry
+ * Inspector use the same limits. The connector uploads raw values (principle
+ * 15), thus the limits stay in the app. The limits of the health, the
+ * oxygen, the body temperature, the fuel, the outside temperature and the
+ * radiation are the limits of the official display of the game
+ * (`fields.toml` of the SDK `cig-oss/starcitizen-sdk`, tag `sc-5.0.4`). The
+ * SDK has no limits for the other values.
  */
 
 /**
@@ -386,6 +388,16 @@ export const getShipSeverity = (vehicle: VehicleStatus): LiveStatusSeverity => {
         ),
   ]);
 };
+
+/** The shard and the server. Null: without the debug info of the game. */
+export const getServerActivity = (debugInfo: GameDebugInfo | null) => ({
+  shard: debugInfo?.shard ?? null,
+  // The mapping gives 0 when the game does not tell the value
+  serverFramesPerSecond:
+    debugInfo && debugInfo.server_frames_per_second > 0
+      ? debugInfo.server_frames_per_second
+      : null,
+});
 
 /** The statuses of a state without a value */
 export type StatusWithoutValue = Extract<

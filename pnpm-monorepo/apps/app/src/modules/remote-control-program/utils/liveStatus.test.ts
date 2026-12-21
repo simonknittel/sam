@@ -32,7 +32,7 @@ import {
   LiveStatusSeverity,
   type LineupStateViews,
   type VitalSeverities,
-} from "./lineupLiveStatus";
+} from "./liveStatus";
 
 /** The values of a player on foot in a hangar (made-up values) */
 const HEALTHY_VITALS: PlayerVitals = {
