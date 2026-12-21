@@ -6,10 +6,8 @@ import {
 } from "@sam-monorepo/domain";
 import type { Actor } from "../../actor.js";
 import type { ApplicationContext, RelayLiveFrame } from "../../context.js";
-import { ForbiddenError } from "../../errors.js";
 import { withSpan } from "../../withSpan.js";
-import { RemoteControlProgramErrorMessage } from "../access/remoteControlProgramErrors.js";
-import { requireRemoteControlProgramUse } from "../access/remoteControlProgramPermissions.js";
+import { requireRemoteControlProgramOn } from "../access/remoteControlProgramPermissions.js";
 import { readGrpcFrameBlock } from "./grpcFrameBlocks.js";
 
 /** The newest frame of the owner with its decoded fields */
@@ -132,12 +130,7 @@ export const readOwnLatestRawFrame = (
   actor: Actor,
 ): Promise<ReadOwnLatestRawFrameOutput> =>
   withSpan(context, "readOwnLatestRawFrame", async (span) => {
-    const citizen = requireRemoteControlProgramUse(actor);
-
-    if (await context.isRemoteControlProgramTurnedOff())
-      throw new ForbiddenError(
-        RemoteControlProgramErrorMessage.ProgramTurnedOff,
-      );
+    const citizen = await requireRemoteControlProgramOn(context, actor);
 
     const newestFrame =
       (await readNewestLiveFrame(context, citizen.id)) ??

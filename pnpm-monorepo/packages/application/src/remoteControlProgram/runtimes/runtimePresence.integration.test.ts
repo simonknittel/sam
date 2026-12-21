@@ -9,11 +9,8 @@ import {
   createCitizenActor,
   LOG_FILE_ANNOUNCEMENT,
 } from "../../../test/remoteControlProgram.js";
-import type { Actor } from "../../actor.js";
-import type { ApplicationContext } from "../../context.js";
 import { ConflictError } from "../../errors.js";
 import { RemoteControlProgramErrorMessage } from "../access/remoteControlProgramErrors.js";
-import { checkRuntimeHello } from "./checkRuntimeHello.js";
 import { claimRuntimePresence } from "./claimRuntimePresence.js";
 import { endRuntimeLease } from "./endRuntimeLease.js";
 import { listOwnRuntimes } from "./listOwnRuntimes.js";
@@ -36,16 +33,6 @@ const createHello = (runtimeId: string, runtimeVersion = "1.0.0") => ({
   oauth_grant_id: null,
 });
 
-/** The handshake of the relay service: the check of the `hello`, then the claim at the open */
-const connect = async (
-  context: ApplicationContext,
-  owner: Actor,
-  hello: ReturnType<typeof createHello>,
-) => {
-  await checkRuntimeHello(context, owner, { runtime_id: hello.runtime_id });
-  return claimRuntimePresence(context, owner, hello);
-};
-
 const addMilliseconds = (date: Date, milliseconds: number) =>
   new Date(date.getTime() + milliseconds);
 
@@ -53,12 +40,15 @@ test("claims the presence of a runtime at the open, stores its announcement, and
   const owner = await createOwner();
   const { context } = createTestApplicationContext();
 
-  const first = await connect(context, owner, createHello(RUNTIME_ID));
+  const first = await claimRuntimePresence(
+    context,
+    owner,
+    createHello(RUNTIME_ID),
+  );
   expect(first).toEqual({
     runtimeId: RUNTIME_ID,
     kind: RuntimeKind.browser,
     runtimeVersion: "1.0.0",
-    isOnline: true,
     connectedAt: TEST_NOW,
     leaseExpiresAt: addMilliseconds(
       TEST_NOW,
@@ -73,19 +63,11 @@ test("claims the presence of a runtime at the open, stores its announcement, and
     }),
   ).resolves.toMatchObject({ announcement: LOG_FILE_ANNOUNCEMENT });
 
-  // The hello of a second connection that then fails changes nothing
+  // The next open connection of the same runtime starts without the announcement
   const reconnectedAt = addMilliseconds(TEST_NOW, 60_000);
   const reconnectContext = createTestApplicationContext({
     now: reconnectedAt,
   }).context;
-  await expect(
-    checkRuntimeHello(reconnectContext, owner, { runtime_id: RUNTIME_ID }),
-  ).resolves.toBeUndefined();
-  await expect(listOwnRuntimes(reconnectContext, owner)).resolves.toEqual({
-    runtimes: [{ ...first, announcement: LOG_FILE_ANNOUNCEMENT }],
-  });
-
-  // The next open connection of the same runtime starts without the announcement
   const second = await claimRuntimePresence(
     reconnectContext,
     owner,
@@ -104,7 +86,6 @@ test("claims the presence of a runtime at the open, stores its announcement, and
   await expect(
     renewRuntimeLease(heartbeatContext, owner, { runtime_id: RUNTIME_ID }),
   ).resolves.toMatchObject({
-    isOnline: true,
     leaseExpiresAt: addMilliseconds(
       heartbeatAt,
       RELAY_LIMITS.presenceLeaseMilliseconds,
@@ -140,22 +121,18 @@ test("refuses a runtime above the limit of the owner until a different runtime g
   const onlineRuntimeIds = runtimeIds.slice(0, -1);
   const extraRuntimeId = runtimeIds.at(-1)!;
   for (const runtimeId of onlineRuntimeIds)
-    await connect(context, owner, createHello(runtimeId));
+    await claimRuntimePresence(context, owner, createHello(runtimeId));
 
   const tooManyRuntimes = new ConflictError(
     RemoteControlProgramErrorMessage.TooManyRuntimes,
   );
   await expect(
-    checkRuntimeHello(context, owner, { runtime_id: extraRuntimeId }),
-  ).rejects.toThrow(tooManyRuntimes);
-  // Two parallel connections can both pass the hello, thus the claim checks the limit again
-  await expect(
     claimRuntimePresence(context, owner, createHello(extraRuntimeId)),
   ).rejects.toThrow(tooManyRuntimes);
   // A runtime that is online already connects again
   await expect(
-    connect(context, owner, createHello(onlineRuntimeIds[0]!)),
-  ).resolves.toMatchObject({ isOnline: true });
+    claimRuntimePresence(context, owner, createHello(onlineRuntimeIds[0]!)),
+  ).resolves.toMatchObject({ runtimeId: onlineRuntimeIds[0] });
 
   const [, offlineRuntimeId] = onlineRuntimeIds;
   await endRuntimeLease(context, owner, {
@@ -163,6 +140,6 @@ test("refuses a runtime above the limit of the owner until a different runtime g
     connected_at: TEST_NOW,
   });
   await expect(
-    connect(context, owner, createHello(extraRuntimeId)),
+    claimRuntimePresence(context, owner, createHello(extraRuntimeId)),
   ).resolves.toMatchObject({ runtimeId: extraRuntimeId });
 });

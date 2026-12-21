@@ -60,17 +60,15 @@ export const createReadableGrantWhere = (
 });
 
 /**
- * The grants for actions of the owner, if the owner is not deleted, which
- * give the capability and are valid at the time. Null: the grants of all
- * owners. The filter only makes the query small:
- * `getEffectiveRequestAccess()` of the domain applies the full rule again.
+ * The grants for actions of owners that are not deleted, which give the
+ * capability and are valid at the time. The filter only makes the query
+ * small: `getEffectiveRequestAccess()` of the domain applies the full rule
+ * again.
  */
 export const createRequestableGrantWhere = (
-  ownerCitizenId: string | null,
   capabilityId: ActionCapabilityId,
   now: Date,
 ): Prisma.ShareGrantWhereInput => ({
-  ...(ownerCitizenId !== null && { ownerId: ownerCitizenId }),
   owner: ACTIVE_CITIZEN_WHERE,
   capabilityIds: { has: capabilityId },
   operations: { has: GrantOperation.Request },

@@ -1,9 +1,16 @@
-import { SpanStatusCode } from "@opentelemetry/api";
+import {
+  context as otelContext,
+  ROOT_CONTEXT,
+  SpanStatusCode,
+} from "@opentelemetry/api";
 import {
   findWatchingViewers,
   withSpan,
+  type ApplicationContext,
   type CitizenRealtimeEvent,
   type FeedLogEntry,
+  type FindWatchingViewersInput,
+  type WatchingViewers,
 } from "@sam-monorepo/application";
 import {
   CapabilityId,
@@ -15,21 +22,30 @@ import {
 } from "@sam-monorepo/domain";
 import { MILLISECONDS_PER_SECOND } from "../time.js";
 import {
-  createFeedEntryDeliveryMetrics,
+  createDeliveryMetrics,
+  DeliveredData,
   DeliveryStage,
   DroppedDataReason,
 } from "./deliveryMetrics.js";
 import {
   getJsonByteLength,
+  getMaximumPayloadBytes,
   splitIntoEventBatches,
   type PreparedItem,
 } from "./eventBatches.js";
-import {
-  getMaximumPayloadBytes,
-  MAXIMUM_WAITING_MILLISECONDS,
-  ViewerPublications,
-  type DeliveryOptions,
-} from "./viewerPublications.js";
+
+/**
+ * A maximum of one publication to each viewer in this interval (see
+ * "Channels" of `docs/architecture/remote-control-program/README.md`)
+ */
+const PUBLICATION_INTERVAL_MILLISECONDS = 2_000;
+
+/**
+ * The access check is at the acceptance of the entries. Entries that wait
+ * longer, for example after failed publications, go away. Thus a revoked
+ * grant stops the entries within seconds (principle 5).
+ */
+const MAXIMUM_WAITING_MILLISECONDS = 10_000;
 
 /**
  * In the interval, one owner sends a maximum of approximately 7 batches of
@@ -75,7 +91,16 @@ export interface FeedEntryDelivery {
   readonly close: () => Promise<void>;
 }
 
-export type FeedEntryDeliveryOptions = DeliveryOptions;
+export interface FeedEntryDeliveryOptions {
+  readonly context: ApplicationContext;
+  /** See `getMaximumPayloadBytes()` */
+  readonly maximumEventPayloadBytes: number;
+  /** For the tests. The default is the use case `findWatchingViewers`. */
+  readonly findWatchingViewers?: (
+    context: ApplicationContext,
+    input: FindWatchingViewersInput,
+  ) => Promise<WatchingViewers>;
+}
 
 type DeliveredLogEntry = FeedDeliveryEventPayload["entries"][number];
 
@@ -88,15 +113,20 @@ interface WaitingEntry {
 
 type PreparedEntry = PreparedItem<WaitingEntry, DeliveredLogEntry>;
 
-/** The waiting entries of one viewer */
-interface ViewerQueue {
+/** The waiting entries of one viewer and the timing of its publications */
+interface ViewerSlot {
   waitingEntries: WaitingEntry[];
   /**
-   * The dropped entries that the next event tells the viewer. A queue with a
-   * count stays until the next event, thus the number of queues has the
+   * The dropped entries that the next event tells the viewer. A slot with a
+   * count stays until the next event, thus the number of slots has the
    * number of citizens as its limit.
    */
   droppedEntryCount: number;
+  lastPublicationStartedAt: number;
+  /** The end of the interval after the last publication */
+  timer: ReturnType<typeof setTimeout> | null;
+  /** The running publication. It does not reject. */
+  publication: Promise<void> | null;
 }
 
 const toDeliveredLogEntry = ({ entry }: WaitingEntry): DeliveredLogEntry => ({
@@ -132,13 +162,15 @@ const compareWaitingEntries = (
  * The realtime delivery of the new feed entries to the watching viewers (see
  * "Delivery to the consumers" of `docs/architecture/remote-control-program/README.md`). Each
  * `deliver` checks the access at once (`findWatchingViewers`) and puts the
- * visible entries into the queue of each viewer. Unlike the state delivery,
+ * visible entries into the slot of each viewer. Unlike the state delivery,
  * it reuses no lookup: a consumer registers its watch lease before it reads
  * the snapshot, and an old lookup without the new lease would lose the
  * entries of the time between them. A viewer gets a maximum of one
- * publication in the interval (`ViewerPublications`). A publication sends
- * one or more events of `FEED_DELIVERY_EVENT_NAME` to the private channel of
- * the Remote Control Program of the viewer, each below the size limit.
+ * publication in `PUBLICATION_INTERVAL_MILLISECONDS`: the first entries of
+ * a quiet viewer go out at once, the next entries at the end of the
+ * interval. A publication sends one or more events of
+ * `FEED_DELIVERY_EVENT_NAME` to the private channel of the Remote Control
+ * Program of the viewer, each below the size limit.
  *
  * The state is in memory. The consumer client reads the changes since its
  * cursor after a reconnect of the realtime service and after an event with
@@ -157,46 +189,50 @@ export const createFeedEntryDelivery = ({
     return { deliver: () => undefined, close: async () => undefined };
   }
 
-  const metrics = createFeedEntryDeliveryMetrics();
+  const metrics = createDeliveryMetrics(DeliveredData.LogEntries);
   const maximumPayloadBytes = getMaximumPayloadBytes(maximumEventPayloadBytes);
+  const slots = new Map<string, ViewerSlot>();
+  const pendingCollections = new Set<Promise<void>>();
   let waitingEntryCount = 0;
+  let isClosing = false;
+  let closing: Promise<void> | undefined;
 
   const dropOldestEntries = (
-    queue: ViewerQueue,
+    slot: ViewerSlot,
     count: number,
     reason: DroppedDataReason,
   ) => {
-    queue.waitingEntries.splice(0, count);
+    slot.waitingEntries.splice(0, count);
     waitingEntryCount -= count;
-    queue.droppedEntryCount += count;
+    slot.droppedEntryCount += count;
     metrics.dropped.add(count, { reason });
   };
 
-  /** Call it after each addition to the waiting entries of the queue */
-  const applyViewerLimit = (queue: ViewerQueue) => {
+  /** Call it after each addition to the waiting entries of the slot */
+  const applyViewerLimit = (slot: ViewerSlot) => {
     const viewerExcess =
-      queue.waitingEntries.length - MAXIMUM_WAITING_ENTRIES_PER_VIEWER;
+      slot.waitingEntries.length - MAXIMUM_WAITING_ENTRIES_PER_VIEWER;
     if (viewerExcess > 0)
-      dropOldestEntries(queue, viewerExcess, DroppedDataReason.ViewerLimit);
+      dropOldestEntries(slot, viewerExcess, DroppedDataReason.ViewerLimit);
   };
 
-  /** Drops the oldest entries of the largest queues */
+  /** Drops the oldest entries of the largest slots */
   const applyTotalLimit = () => {
     while (waitingEntryCount > MAXIMUM_WAITING_ENTRIES) {
-      let largestQueue: ViewerQueue | null = null;
-      for (const queue of publications.queues)
+      let largestSlot: ViewerSlot | null = null;
+      for (const slot of slots.values())
         if (
-          !largestQueue ||
-          queue.waitingEntries.length > largestQueue.waitingEntries.length
+          !largestSlot ||
+          slot.waitingEntries.length > largestSlot.waitingEntries.length
         )
-          largestQueue = queue;
-      if (!largestQueue) return;
+          largestSlot = slot;
+      if (!largestSlot) return;
 
       dropOldestEntries(
-        largestQueue,
+        largestSlot,
         Math.min(
           waitingEntryCount - MAXIMUM_WAITING_ENTRIES,
-          largestQueue.waitingEntries.length,
+          largestSlot.waitingEntries.length,
         ),
         DroppedDataReason.TotalLimit,
       );
@@ -217,13 +253,13 @@ export const createFeedEntryDelivery = ({
     metrics.deliveredEvents.add(batches.length);
   };
 
-  const publish = (viewerCitizenId: string, queue: ViewerQueue) =>
+  const publish = (viewerCitizenId: string, slot: ViewerSlot) =>
     withSpan(context, "flushFeedEntryDelivery", async (span) => {
       const now = Date.now();
 
       // The order of the changes of `readFeedEntries`. The uploads of parallel runtimes and the entries of a failed publication can come in a different order.
-      const takenEntries = queue.waitingEntries.sort(compareWaitingEntries);
-      queue.waitingEntries = [];
+      const takenEntries = slot.waitingEntries.sort(compareWaitingEntries);
+      slot.waitingEntries = [];
       waitingEntryCount -= takenEntries.length;
 
       const freshEntries = takenEntries.filter(
@@ -231,7 +267,7 @@ export const createFeedEntryDelivery = ({
       );
       const expiredEntryCount = takenEntries.length - freshEntries.length;
       if (expiredEntryCount > 0) {
-        queue.droppedEntryCount += expiredEntryCount;
+        slot.droppedEntryCount += expiredEntryCount;
         metrics.dropped.add(expiredEntryCount, {
           reason: DroppedDataReason.Expired,
         });
@@ -244,7 +280,7 @@ export const createFeedEntryDelivery = ({
         maximumPayloadBytes,
       });
       if (tooLargeItems.length > 0) {
-        queue.droppedEntryCount += tooLargeItems.length;
+        slot.droppedEntryCount += tooLargeItems.length;
         metrics.dropped.add(tooLargeItems.length, {
           reason: DroppedDataReason.TooLarge,
         });
@@ -253,8 +289,8 @@ export const createFeedEntryDelivery = ({
       const [firstBatch] = batches;
       if (!firstBatch) return;
 
-      const droppedEntryCount = queue.droppedEntryCount;
-      queue.droppedEntryCount = 0;
+      const droppedEntryCount = slot.droppedEntryCount;
+      slot.droppedEntryCount = 0;
 
       const events = batches.map((batch, index): CitizenRealtimeEvent => ({
         channel: CitizenRealtimeChannel.RemoteControlProgram,
@@ -290,7 +326,7 @@ export const createFeedEntryDelivery = ({
           error,
         });
 
-        if (publications.isClosing) {
+        if (isClosing) {
           metrics.dropped.add(sentEntryCount, {
             reason: DroppedDataReason.Closed,
           });
@@ -298,20 +334,73 @@ export const createFeedEntryDelivery = ({
         }
 
         // The next publication sends them again. The consumer client removes the duplicates of the events that arrived.
-        queue.droppedEntryCount += droppedEntryCount;
-        queue.waitingEntries.unshift(
+        slot.droppedEntryCount += droppedEntryCount;
+        slot.waitingEntries.unshift(
           ...batches.flatMap((batch) => batch.map(({ waiting }) => waiting)),
         );
         waitingEntryCount += sentEntryCount;
-        applyViewerLimit(queue);
+        applyViewerLimit(slot);
         applyTotalLimit();
       }
     });
 
+  /**
+   * Each publication is the root of its own trace. It sends the entries of
+   * many uploads, and else it and the timers after it would stay in the
+   * trace of the upload that started the first publication of the viewer.
+   */
+  const startPublication = (viewerCitizenId: string, slot: ViewerSlot) => {
+    otelContext.with(ROOT_CONTEXT, () => {
+      slot.lastPublicationStartedAt = Date.now();
+      slot.publication = publish(viewerCitizenId, slot)
+        .catch((error: unknown) => {
+          metrics.errors.add(1, { stage: DeliveryStage.Publication });
+          context.log.error("Failed to flush the feed entries of a viewer", {
+            error,
+          });
+        })
+        .finally(() => {
+          slot.publication = null;
+          if (isClosing) return;
+
+          slot.timer = setTimeout(
+            () => {
+              slot.timer = null;
+              if (slot.waitingEntries.length > 0)
+                startPublication(viewerCitizenId, slot);
+              else if (slot.droppedEntryCount === 0)
+                slots.delete(viewerCitizenId);
+            },
+            Math.max(
+              0,
+              slot.lastPublicationStartedAt +
+                PUBLICATION_INTERVAL_MILLISECONDS -
+                Date.now(),
+            ),
+          );
+        });
+    });
+  };
+
+  const getSlot = (viewerCitizenId: string) => {
+    let slot = slots.get(viewerCitizenId);
+    if (!slot) {
+      slot = {
+        waitingEntries: [],
+        droppedEntryCount: 0,
+        lastPublicationStartedAt: 0,
+        timer: null,
+        publication: null,
+      };
+      slots.set(viewerCitizenId, slot);
+    }
+
+    return slot;
+  };
+
   const collect = async (
     { ownerCitizenId, capabilityId, entries }: FeedEntryDeliveryInput,
     acceptedAt: number,
-    getQueue: (viewerCitizenId: string) => ViewerQueue,
   ) => {
     const viewers =
       (
@@ -321,7 +410,7 @@ export const createFeedEntryDelivery = ({
         })
       ).get(capabilityId) ?? [];
 
-    const changedViewerCitizenIds: string[] = [];
+    const changedSlots = new Map<string, ViewerSlot>();
     for (const { viewerCitizenId, visibleTimeRanges } of viewers) {
       const visibleEntries = entries
         .filter((entry) =>
@@ -330,50 +419,68 @@ export const createFeedEntryDelivery = ({
         .map((entry) => ({ entry, acceptedAt }));
       if (visibleEntries.length === 0) continue;
 
-      const queue = getQueue(viewerCitizenId);
-      queue.waitingEntries.push(...visibleEntries);
+      const slot = getSlot(viewerCitizenId);
+      slot.waitingEntries.push(...visibleEntries);
       waitingEntryCount += visibleEntries.length;
-      applyViewerLimit(queue);
-      changedViewerCitizenIds.push(viewerCitizenId);
+      applyViewerLimit(slot);
+      changedSlots.set(viewerCitizenId, slot);
     }
     applyTotalLimit();
 
-    return changedViewerCitizenIds;
+    // A slot without a running publication and without a timer has no publication in the interval
+    for (const [viewerCitizenId, slot] of changedSlots)
+      if (!slot.publication && !slot.timer && !isClosing)
+        startPublication(viewerCitizenId, slot);
   };
 
-  const publications = new ViewerPublications<
-    FeedEntryDeliveryInput,
-    ViewerQueue
-  >({
-    createQueue: () => ({ waitingEntries: [], droppedEntryCount: 0 }),
-    collect,
-    publish,
-    hasWaitingData: (queue) => queue.waitingEntries.length > 0,
-    canRemove: (queue) => queue.droppedEntryCount === 0,
-    onCollectionError: (error, input) => {
-      metrics.errors.add(1, { stage: DeliveryStage.Collection });
-      // No ids of citizens and no entries
-      context.log.error("Failed to collect new feed entries for the viewers", {
-        capabilityId: input.capabilityId,
-        entryCount: input.entries.length,
-        error,
-      });
-    },
-    onPublicationError: (error) => {
-      metrics.errors.add(1, { stage: DeliveryStage.Publication });
-      context.log.error("Failed to flush the feed entries of a viewer", {
-        error,
-      });
-    },
-  });
+  const closeSlots = async () => {
+    await Promise.allSettled(pendingCollections);
+
+    for (const slot of slots.values()) {
+      if (slot.timer) clearTimeout(slot.timer);
+      slot.timer = null;
+    }
+    await Promise.allSettled(
+      Array.from(slots.values(), (slot) => slot.publication),
+    );
+
+    for (const [viewerCitizenId, slot] of slots)
+      if (slot.waitingEntries.length > 0)
+        startPublication(viewerCitizenId, slot);
+    await Promise.allSettled(
+      Array.from(slots.values(), (slot) => slot.publication),
+    );
+
+    slots.clear();
+    waitingEntryCount = 0;
+  };
 
   return {
     deliver: (input) => {
-      if (input.entries.length > 0) publications.deliver(input);
+      if (isClosing || input.entries.length === 0) return;
+
+      const collection: Promise<void> = collect(input, Date.now())
+        .catch((error: unknown) => {
+          metrics.errors.add(1, { stage: DeliveryStage.Collection });
+          // No ids of citizens and no entries
+          context.log.error(
+            "Failed to collect new feed entries for the viewers",
+            {
+              capabilityId: input.capabilityId,
+              entryCount: input.entries.length,
+              error,
+            },
+          );
+        })
+        .finally(() => {
+          pendingCollections.delete(collection);
+        });
+      pendingCollections.add(collection);
     },
-    close: async () => {
-      await publications.close();
-      waitingEntryCount = 0;
+    close: () => {
+      isClosing = true;
+      closing ??= closeSlots();
+      return closing;
     },
   };
 };

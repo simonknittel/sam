@@ -3,11 +3,9 @@ export {
   createFeedEntryDelivery,
   type FeedEntryDelivery,
   type FeedEntryDeliveryInput,
-  type FeedEntryDeliveryOptions,
 } from "./feedEntryDelivery.js";
 export {
   createStateDelivery,
   type StateDelivery,
   type StateDeliveryInput,
 } from "./stateDelivery.js";
-export type { DeliveryOptions } from "./viewerPublications.js";

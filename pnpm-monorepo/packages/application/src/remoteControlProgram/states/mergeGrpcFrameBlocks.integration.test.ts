@@ -39,7 +39,7 @@ test("merges the blocks of each completed minute of a stream without a change of
     "login;manage",
     "remoteControlProgram;use",
   ]);
-  let stateUploadMemory = new StateUploadMemory();
+  let memory = new StateUploadMemory();
   const publishAt = (
     seconds: number,
     firstSequence: number,
@@ -47,7 +47,7 @@ test("merges the blocks of each completed minute of a stream without a change of
   ) => {
     const now = getTimeAfterNow(seconds * 1_000);
     return publishGrpcFrames(
-      createTestApplicationContext({ now, stateUploadMemory }).context,
+      createTestApplicationContext({ now }).context,
       owner,
       {
         runtime_id: runtimeId,
@@ -60,6 +60,7 @@ test("merges the blocks of each completed minute of a stream without a change of
           { sentAt: now, firstSequence },
         ),
       },
+      memory,
     );
   };
   const mergeAt = (seconds: number) =>
@@ -119,7 +120,7 @@ test("merges the blocks of each completed minute of a stream without a change of
   expect(sortFrames(await findStoredGrpcFrames())).toEqual(sortFrames(frames));
 
   // A restart of the relay service finds the position of the stream in a merged block
-  stateUploadMemory = new StateUploadMemory();
+  memory = new StateUploadMemory();
   await publishAt(6, 0, OTHER_RUNTIME_ID);
   expect(await findStoredGrpcFrames()).toHaveLength(frames.length);
 });

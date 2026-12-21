@@ -1,4 +1,5 @@
 import type { Actor, ActorCitizen } from "../../actor.js";
+import type { ApplicationContext } from "../../context.js";
 import { ForbiddenError } from "../../errors.js";
 import { RemoteControlProgramErrorMessage } from "./remoteControlProgramErrors.js";
 
@@ -64,6 +65,25 @@ export const requireRemoteControlProgramUse = (actor: Actor): ActorCitizen => {
     throw new ForbiddenError(
       RemoteControlProgramErrorMessage.PermissionMissing,
     );
+
+  return citizen;
+};
+
+/**
+ * `requireRemoteControlProgramUse()` for the uploads of the runtimes and the
+ * own data: the switch of the full Remote Control Program must also be on
+ *
+ * @throws ForbiddenError for the errors of `requireRemoteControlProgramUse()`,
+ * or when the switch is off (`RemoteControlProgramErrorMessage.ProgramTurnedOff`)
+ */
+export const requireRemoteControlProgramOn = async (
+  context: Pick<ApplicationContext, "isRemoteControlProgramTurnedOff">,
+  actor: Actor,
+): Promise<ActorCitizen> => {
+  const citizen = requireRemoteControlProgramUse(actor);
+
+  if (await context.isRemoteControlProgramTurnedOff())
+    throw new ForbiddenError(RemoteControlProgramErrorMessage.ProgramTurnedOff);
 
   return citizen;
 };

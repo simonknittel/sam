@@ -81,9 +81,7 @@ export const listOwnDesktopCompanionSignIns = (
     return {
       signIns: grants.map(({ remoteControlProgramRuntimes, ...grant }) => ({
         ...grant,
-        onlineRuntimes: remoteControlProgramRuntimes.map((runtime) =>
-          toOwnRuntime(runtime, now),
-        ),
+        onlineRuntimes: remoteControlProgramRuntimes.map(toOwnRuntime),
       })),
     };
   });

@@ -2,7 +2,6 @@ import { SpanStatusCode, trace } from "@opentelemetry/api";
 import {
   appendFeedEntries,
   authenticateRuntimeConnection,
-  checkRuntimeHello,
   claimRuntimePresence,
   ConflictError,
   endRuntimeLease,
@@ -24,6 +23,7 @@ import {
   type PublishLiveGrpcFramesOutput,
   type RelayLiveFrame,
   type RuntimeConnection,
+  type StateUploadMemory,
 } from "@sam-monorepo/application";
 import {
   AcknowledgementErrorCode,
@@ -36,7 +36,6 @@ import {
   getRefusalReasonOfProtocolVersion,
   GRPC_CONNECTOR,
   isActionRuleOn,
-  isCapabilitySourceAnnounced,
   isConnectorAnnounced,
   parseBinaryUpMessage,
   parseUpMessage,
@@ -65,6 +64,7 @@ import {
   StateValueResult,
   toMappingVersionAttribute,
   UnexplainedCloseReason,
+  UploadedData,
   UploadResult,
   type RelayMetrics,
 } from "./metrics.js";
@@ -137,6 +137,8 @@ export interface ConnectionHub {
   readonly timing: RelayTiming;
   /** The limits of the owners and the runtimes, for all connections */
   readonly rateLimits: OwnerRateLimits;
+  /** The state of the uploads of the frames of each runtime */
+  readonly stateUploadMemory: StateUploadMemory;
   /** The waiting action requests of the app */
   readonly actionRequests: ActionRequestBroker;
   /**
@@ -200,14 +202,6 @@ const CONTROL_MESSAGE_RATES = {
  */
 const BINARY_MESSAGE_RATE: Rate = { intervalMilliseconds: 100, burstSize: 20 };
 
-/**
- * A `heartbeat` renews the lease in the database only when the last renewal
- * is older. A correct runtime sends one `heartbeat` each 15 seconds, thus
- * each of its heartbeats renews the lease, and the lease
- * (`RELAY_LIMITS.presenceLeaseMilliseconds`) stays far longer.
- */
-const MINIMUM_LEASE_RENEWAL_INTERVAL_MILLISECONDS = 10_000;
-
 const RUNTIME_ID_SPAN_ATTRIBUTE = "remote_control_program.runtime_id";
 
 /**
@@ -228,6 +222,9 @@ const MAXIMUM_WAITING_LIVE_MESSAGES = 4;
 
 /** The value of the attribute `message_type` for a message that the relay service cannot read */
 const MESSAGE_TYPE_NOT_VALID = "not_valid";
+
+/** The value of the attribute `message_type` for a binary message above the rate, before the relay service reads it */
+const MESSAGE_TYPE_BINARY = "binary";
 
 /**
  * Null for an error that is not a decision about the connection: a
@@ -345,10 +342,12 @@ export class RelayConnection {
   #uploadCounts: UploadCounts | null = null;
   #isUploadCountRecordWaiting = false;
   #lastHeartbeatAt = 0;
-  /** The time of the last write of the lease */
-  #leaseRenewedAt = 0;
-  /** The times of the errors of the runtime in the last minute */
-  #errorTimes: number[] = [];
+  /** More errors close the connection */
+  readonly #errorRate = createRateLimiter({
+    intervalMilliseconds:
+      ONE_MINUTE_MILLISECONDS / RELAY_LIMITS.maximumErrorsPerMinute,
+    burstSize: RELAY_LIMITS.maximumErrorsPerMinute,
+  });
 
   constructor(socket: WebSocket, hub: ConnectionHub) {
     this.#socket = socket;
@@ -651,17 +650,6 @@ export class RelayConnection {
       return;
     }
 
-    try {
-      await checkRuntimeHello(context, runtime.actor, {
-        runtime_id: runtime.runtimeId,
-      });
-    } catch (error) {
-      this.#closeAfterHandshakeError(error, runtime.runtimeId);
-      return;
-    }
-    // Until the claim, the handshake changes nothing of an open connection of the same runtime
-    if (this.#isClosed()) return;
-
     let presence: OwnRuntime;
     try {
       presence = await claimRuntimePresence(context, runtime.actor, {
@@ -688,7 +676,6 @@ export class RelayConnection {
     clearTimeout(this.#handshakeTimer);
     const now = Date.now();
     this.#lastHeartbeatAt = now;
-    this.#leaseRenewedAt = now;
     this.#uploadCounts = new UploadCounts(presence.connectedAt);
     this.#hub.registerOpenConnection(this)?.close(RelayCloseReason.Replaced);
     this.#send(createDownMessage(DownMessageType.Welcome, {}));
@@ -704,7 +691,7 @@ export class RelayConnection {
       protocolVersion: hello.protocol_version,
     });
 
-    // A change in the handshake: `checkRuntimeHello()` read the older values
+    // A change in the handshake: `claimRuntimePresence()` read the older value
     if (programSwitch.isTurnedOff())
       this.close(RelayCloseReason.ProgramTurnedOff);
   }
@@ -741,7 +728,12 @@ export class RelayConnection {
 
   #handleBinaryMessage(data: Buffer) {
     if (!this.#binaryMessageRate.tryTake(Date.now())) {
-      this.#refuseNotValidMessage(null);
+      // Before the parse, thus without the message id for an ack
+      this.#hub.metrics.refusedMessages.add(1, {
+        message_type: MESSAGE_TYPE_BINARY,
+        error_code: AcknowledgementErrorCode.RateLimitExceeded,
+      });
+      this.#recordError();
       return;
     }
 
@@ -975,17 +967,25 @@ export class RelayConnection {
   async #publishLiveFrames(
     message: BinaryUpMessageOfType<BinaryUpMessageType.GrpcLiveFrames>,
   ) {
-    const { context, liveLaneLog, stateDelivery } = this.#hub;
+    const { context, liveLaneLog, stateDelivery, stateUploadMemory } =
+      this.#hub;
     const runtime = this.#requireRuntime();
+    const recordDuration = this.#startUploadTimer(UploadedData.GrpcLiveFrames);
 
     let output: PublishLiveGrpcFramesOutput;
     try {
-      output = await publishLiveGrpcFrames(context, runtime.actor, {
-        runtime_id: runtime.runtimeId,
-        announcement: this.#announcement,
-        message,
-      });
+      output = await publishLiveGrpcFrames(
+        context,
+        runtime.actor,
+        {
+          runtime_id: runtime.runtimeId,
+          announcement: this.#announcement,
+          message,
+        },
+        stateUploadMemory,
+      );
     } catch (error) {
+      recordDuration(UploadResult.Failed);
       const reason = getCloseReasonOfError(error);
       if (reason !== null) {
         this.close(reason);
@@ -999,11 +999,13 @@ export class RelayConnection {
     }
 
     if (output.result === AcknowledgementResult.Refused) {
+      recordDuration(UploadResult.Refused);
       this.#dropLiveMessage(DroppedLiveMessageReason.Refused);
       if (output.errorCode === AcknowledgementErrorCode.MessageNotValid)
         this.#recordError();
       return;
     }
+    recordDuration(UploadResult.Accepted);
     // The live lane can end while the use case runs
     if (this.#liveLane === null) {
       this.#dropLiveMessage(DroppedLiveMessageReason.TurnedOff);
@@ -1045,20 +1047,11 @@ export class RelayConnection {
 
   async #renewLease(message: UpMessageOfType<UpMessageType.Heartbeat>) {
     const runtime = this.#requireRuntime();
-    const now = Date.now();
-    if (
-      now - this.#leaseRenewedAt <
-      MINIMUM_LEASE_RENEWAL_INTERVAL_MILLISECONDS
-    ) {
-      this.#acknowledge(message);
-      return;
-    }
 
     try {
       await renewRuntimeLease(this.#hub.context, runtime.actor, {
         runtime_id: runtime.runtimeId,
       });
-      this.#leaseRenewedAt = now;
       this.#acknowledge(message);
     } catch (error) {
       this.#handleUseCaseError(error, message);
@@ -1133,29 +1126,13 @@ export class RelayConnection {
     const { context, metrics, feedEntryDelivery } = this.#hub;
     const runtime = this.#requireRuntime();
     const batch = message.content;
-
-    if (
-      this.#announcement === null ||
-      !isCapabilitySourceAnnounced(this.#announcement, batch)
-    ) {
-      this.#refuseMessage(
-        message,
-        AcknowledgementErrorCode.CapabilityNotAnnounced,
-      );
-      return;
-    }
-
-    const startedAt = performance.now();
-    const recordDuration = (result: UploadResult) =>
-      metrics.uploadDuration.record(
-        (performance.now() - startedAt) / MILLISECONDS_PER_SECOND,
-        { capability_id: batch.capability_id, result },
-      );
+    const recordDuration = this.#startUploadTimer(UploadedData.LogEntries);
 
     let output: AppendFeedEntriesOutput;
     try {
       output = await appendFeedEntries(context, runtime.actor, {
         runtime_id: runtime.runtimeId,
+        announcement: this.#announcement,
         batch,
       });
     } catch (error) {
@@ -1201,23 +1178,23 @@ export class RelayConnection {
 
   /** The use case checks the announcement, the catalog and the schema */
   async #publishGrpcFrames(message: GrpcFrameBlockMessage) {
-    const { context, metrics, stateDelivery, liveLanes } = this.#hub;
+    const { context, metrics, stateDelivery, liveLanes, stateUploadMemory } =
+      this.#hub;
     const runtime = this.#requireRuntime();
-
-    const startedAt = performance.now();
-    const recordDuration = (result: UploadResult) =>
-      metrics.stateUploadDuration.record(
-        (performance.now() - startedAt) / MILLISECONDS_PER_SECOND,
-        { result },
-      );
+    const recordDuration = this.#startUploadTimer(UploadedData.GrpcFrames);
 
     let output: PublishGrpcFramesOutput;
     try {
-      output = await publishGrpcFrames(context, runtime.actor, {
-        runtime_id: runtime.runtimeId,
-        announcement: this.#announcement,
-        message,
-      });
+      output = await publishGrpcFrames(
+        context,
+        runtime.actor,
+        {
+          runtime_id: runtime.runtimeId,
+          announcement: this.#announcement,
+          message,
+        },
+        stateUploadMemory,
+      );
     } catch (error) {
       recordDuration(UploadResult.Failed);
       this.#handleUseCaseError(error, message);
@@ -1316,6 +1293,16 @@ export class RelayConnection {
    * `access_denied` after a lost permission. A different error is temporary:
    * the runtime sends the message again.
    */
+  /** Call the result once, with the result of the use case of the upload */
+  #startUploadTimer(data: UploadedData) {
+    const startedAt = performance.now();
+    return (result: UploadResult) =>
+      this.#hub.metrics.uploadDuration.record(
+        (performance.now() - startedAt) / MILLISECONDS_PER_SECOND,
+        { data, result },
+      );
+  }
+
   #handleUseCaseError(error: unknown, message: AcknowledgedMessage) {
     const reason = getCloseReasonOfError(error);
     if (reason !== null) {
@@ -1366,15 +1353,8 @@ export class RelayConnection {
       }
   }
 
-  /** More than `RELAY_LIMITS.maximumErrorsPerMinute` errors close the connection */
   #recordError() {
-    const now = Date.now();
-    this.#errorTimes = this.#errorTimes.filter(
-      (time) => now - time < ONE_MINUTE_MILLISECONDS,
-    );
-    this.#errorTimes.push(now);
-
-    if (this.#errorTimes.length > RELAY_LIMITS.maximumErrorsPerMinute)
+    if (!this.#errorRate.tryTake(Date.now()))
       this.close(RelayCloseReason.TooManyErrors);
   }
 

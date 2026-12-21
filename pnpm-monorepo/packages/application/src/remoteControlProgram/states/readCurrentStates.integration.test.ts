@@ -136,28 +136,39 @@ test("gives the owner the newest own value of all runtimes, and no value for a c
   ]);
 });
 
-test("warns about a stored value of a newer version of the capability, and gives no value", async () => {
+test("skips a stored value of an older version of the capability without a warning, and warns about a value that the schema refuses", async () => {
   const owner = await createCitizenActor("owner", STATE_PERMISSIONS);
   const ownerId = owner.citizen!.id;
-  // The value also matches the current schema: only the version differs. A
-  // version above the catalog is not expected, for example after the
-  // rollback of a release. No capability of the catalog has an older version
-  // yet.
-  const newerVersion = PLAYER_STATUS_CAPABILITY.version + 1;
-  await prisma.remoteControlProgramCurrentState.create({
-    data: {
-      ownerId,
-      capabilityId: CapabilityId.PlayerStatus,
-      connectorId: ConnectorId.Grpc,
-      runtimeId: RUNTIME_ID,
-      connectorVersion: CONNECTOR_CATALOG[ConnectorId.Grpc].version,
-      capabilityVersion: newerVersion,
-      mappingVersion: GRPC_FRAME_FIXTURES.mapping_version,
-      value: PLAYER_STATUS_VALUE,
-      observedAt: TEST_NOW,
-      receivedAt: TEST_NOW,
-    },
-  });
+  const createRow = (
+    capabilityId: CapabilityId,
+    capabilityVersion: number,
+    value: object,
+  ) =>
+    prisma.remoteControlProgramCurrentState.create({
+      data: {
+        ownerId,
+        capabilityId,
+        connectorId: ConnectorId.Grpc,
+        runtimeId: RUNTIME_ID,
+        connectorVersion: CONNECTOR_CATALOG[ConnectorId.Grpc].version,
+        capabilityVersion,
+        mappingVersion: GRPC_FRAME_FIXTURES.mapping_version,
+        value,
+        observedAt: TEST_NOW,
+        receivedAt: TEST_NOW,
+      },
+    });
+  // From before the release of the current version: the next frame of the runtime replaces it
+  await createRow(
+    CapabilityId.PlayerStatus,
+    PLAYER_STATUS_CAPABILITY.version - 1,
+    PLAYER_STATUS_VALUE,
+  );
+  await createRow(
+    CapabilityId.WalletBalance,
+    WALLET_BALANCE_CAPABILITY.version,
+    { balance: "not a number" },
+  );
   const warn = vi.fn();
   const { context } = createTestApplicationContext({
     log: { info: vi.fn(), warn, error: vi.fn() },
@@ -181,9 +192,9 @@ test("warns about a stored value of a newer version of the capability, and gives
       "A stored current state does not match the catalog",
       {
         ownerCitizenId: ownerId,
-        capabilityId: CapabilityId.PlayerStatus,
-        capabilityVersion: newerVersion,
-        issuePaths: ["capability_version"],
+        capabilityId: CapabilityId.WalletBalance,
+        capabilityVersion: WALLET_BALANCE_CAPABILITY.version,
+        issuePaths: ["value.balance"],
       },
     ],
   ]);

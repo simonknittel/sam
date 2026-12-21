@@ -29,7 +29,7 @@ export interface OpenObservationPeriod {
 
 /** What the next upload of a runtime needs from the uploads before it */
 export interface RuntimeUploadState {
-  /** Null before the first block, and after a stored block without a stream */
+  /** Null before the first block */
   readonly position: {
     readonly streamId: string;
     /** The number of the next frame that the relay did not store */
@@ -73,10 +73,10 @@ interface SharedEntry {
 
 /**
  * The memory of the relay service for `publishGrpcFrames()` and
- * `publishLiveGrpcFrames()` (the port `stateUploadMemory` of the context). An
- * upload needs the state of its runtime after the upload before it. The memory
- * is correct only while one process stores the uploads: the relay service runs
- * as one instance. After a restart, the first upload of a runtime reads the
+ * `publishLiveGrpcFrames()`. An upload needs the state of its runtime after
+ * the upload before it. The memory is correct only while one process stores
+ * the uploads: the relay service runs as one instance, with one memory. After
+ * a restart, the first upload of a runtime reads the
  * state from the database, and starts a new period.
  *
  * The two lanes run in parallel. Only the history lane changes the state of
@@ -257,16 +257,13 @@ export const loadRuntimeUploadState = async (
   const lastFrames = lastBlock ? await readGrpcFrameBlock(lastBlock.block) : [];
 
   return {
-    position:
-      lastBlock &&
-      lastBlock.streamId !== null &&
-      lastBlock.firstSequence !== null
-        ? {
-            streamId: lastBlock.streamId,
-            nextSequence:
-              Number(lastBlock.firstSequence) + lastBlock.frameCount,
-          }
-        : null,
+    position: lastBlock
+      ? {
+          // Only the blocks of protocol 6 or lower have no stream. They are older than `observedSince`.
+          streamId: lastBlock.streamId!,
+          nextSequence: Number(lastBlock.firstSequence) + lastBlock.frameCount,
+        }
+      : null,
     lastObservedAt: lastBlock?.endedAt ?? null,
     trackedContract: known?.state.trackedContract ?? null,
     lastLifeEvent,

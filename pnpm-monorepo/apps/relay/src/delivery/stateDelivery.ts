@@ -16,22 +16,22 @@ import {
   type StateCapabilityId,
   type StateDeliveryEventPayload,
 } from "@sam-monorepo/domain";
-import { createThrottledLogger } from "../logger.js";
-import type { Rate } from "../rateLimits.js";
+import { createThrottledLogger, ERROR_LOG_RATE } from "../logger.js";
 import type { StateViewers, ViewerLookup } from "../stateViewers.js";
 import { MILLISECONDS_PER_SECOND } from "../time.js";
 import {
-  createStateDeliveryMetrics,
+  createDeliveryMetrics,
+  DeliveredData,
   DeliveredStateForm,
   DeliveryStage,
   DroppedDataReason,
 } from "./deliveryMetrics.js";
 import {
   getJsonByteLength,
+  getMaximumPayloadBytes,
   splitIntoEventBatches,
   type PreparedItem,
 } from "./eventBatches.js";
-import { getMaximumPayloadBytes } from "./viewerPublications.js";
 
 /** The pause after a failed publication or access check */
 export const FAILURE_PAUSE_MILLISECONDS = 2_000;
@@ -42,9 +42,6 @@ export const FAILURE_PAUSE_MILLISECONDS = 2_000;
  * interval. Thus a revoked grant stops the states within seconds (principle 5).
  */
 const MAXIMUM_ACCESS_CHECK_AGE_MILLISECONDS = 5_000;
-
-/** The errors can repeat with each publication: 5 records at once, then 2 in each minute */
-const ERROR_LOG_RATE: Rate = { intervalMilliseconds: 30_000, burstSize: 5 };
 
 export interface StateDeliveryInput {
   readonly ownerCitizenId: string;
@@ -94,9 +91,8 @@ interface AcceptedState {
 interface OwnerMemory {
   readonly newestStates: Map<StateCapabilityId, AcceptedState>;
   newestFrameAt: number | null;
-  /** The number of the last applied lookup */
-  lookupNumber: number;
-  viewerIds: ReadonlySet<string>;
+  /** The last applied lookup */
+  lookup: ViewerLookup | null;
 }
 
 /** The last states of one capability that a viewer got */
@@ -201,7 +197,7 @@ export const createStateDelivery = ({
 }: {
   readonly context: ApplicationContext;
   readonly viewers: StateViewers;
-  /** See `DeliveryOptions` */
+  /** See `getMaximumPayloadBytes()` */
   readonly maximumEventPayloadBytes: number;
 }): StateDelivery => {
   const { realtime } = context;
@@ -217,7 +213,7 @@ export const createStateDelivery = ({
     };
   }
 
-  const metrics = createStateDeliveryMetrics();
+  const metrics = createDeliveryMetrics(DeliveredData.States);
   const log = createThrottledLogger(context.log, ERROR_LOG_RATE);
   const maximumPayloadBytes = getMaximumPayloadBytes(maximumEventPayloadBytes);
   const getChange = createSharedChanges();
@@ -229,7 +225,7 @@ export const createStateDelivery = ({
 
   /** False after the last lookup without the viewer, and after the last connection of the owner */
   const isViewer = (ownerCitizenId: string, viewerCitizenId: string) =>
-    owners.get(ownerCitizenId)?.viewerIds.has(viewerCitizenId) ?? false;
+    owners.get(ownerCitizenId)?.lookup?.viewerIds.has(viewerCitizenId) ?? false;
 
   /** Null when the viewer has the state, or gets it with the next full state */
   const createItem = (
@@ -514,38 +510,29 @@ export const createStateDelivery = ({
   const applyLookup = (
     ownerCitizenId: string,
     owner: OwnerMemory,
-    { number, startedAt, viewers: viewersByCapabilityId }: ViewerLookup,
+    lookup: ViewerLookup,
   ) => {
-    // A lookup that started later can finish earlier
-    if (number < owner.lookupNumber) return;
-    owner.lookupNumber = number;
-
     const viewerAccesses = Map.groupBy(
-      Array.from(viewersByCapabilityId).flatMap(([capabilityId, viewers]) =>
+      Array.from(lookup.viewers).flatMap(([capabilityId, viewers]) =>
         viewers.map((viewer) => ({ capabilityId, viewer })),
       ),
       ({ viewer }) => viewer.viewerCitizenId,
     );
-    for (const viewerCitizenId of owner.viewerIds)
-      if (!viewerAccesses.has(viewerCitizenId)) {
+    for (const viewerCitizenId of owner.lookup?.viewerIds ?? [])
+      if (!lookup.viewerIds.has(viewerCitizenId)) {
         const slot = slots.get(viewerCitizenId);
         slot?.owners.delete(ownerCitizenId);
         if (slot) schedule(viewerCitizenId, slot);
       }
-    owner.viewerIds = new Set(viewerAccesses.keys());
+    owner.lookup = lookup;
 
     for (const [viewerCitizenId, accesses] of viewerAccesses) {
       const slot = getSlot(viewerCitizenId);
       const watchedOwner = getWatchedOwner(slot, ownerCitizenId);
       watchedOwner.intervalMilliseconds = Math.min(
-        ...accesses.map(
-          ({ viewer }) =>
-            // Only the lease of a feed has no interval
-            viewer.updateIntervalMilliseconds ??
-            LIVE_UPDATE_INTERVALS.slowMilliseconds,
-        ),
+        ...accesses.map(({ viewer }) => viewer.updateIntervalMilliseconds),
       );
-      watchedOwner.accessCheckedAt = startedAt;
+      watchedOwner.accessCheckedAt = lookup.startedAt;
       watchedOwner.newestFrameAt = owner.newestFrameAt;
 
       // Also states from before a reconnect of the owner, which `newestStates` does not have
@@ -644,8 +631,7 @@ export const createStateDelivery = ({
         owner = {
           newestStates: new Map(),
           newestFrameAt: null,
-          lookupNumber: 0,
-          viewerIds: new Set(),
+          lookup: null,
         };
         owners.set(ownerCitizenId, owner);
       }
@@ -668,7 +654,7 @@ export const createStateDelivery = ({
     removeOwner: (ownerCitizenId) => {
       const owner = owners.get(ownerCitizenId);
       owners.delete(ownerCitizenId);
-      for (const viewerCitizenId of owner?.viewerIds ?? []) {
+      for (const viewerCitizenId of owner?.lookup?.viewerIds ?? []) {
         const slot = slots.get(viewerCitizenId);
         if (slot) schedule(viewerCitizenId, slot);
       }

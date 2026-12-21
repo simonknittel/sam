@@ -9,12 +9,9 @@ import {
 import * as z from "zod";
 import type { Actor } from "../../actor.js";
 import type { ApplicationContext, RelayLiveFrame } from "../../context.js";
-import { ForbiddenError } from "../../errors.js";
-import { RemoteControlProgramErrorMessage } from "../access/remoteControlProgramErrors.js";
-import { requireRemoteControlProgramUse } from "../access/remoteControlProgramPermissions.js";
 import { deriveStateObservations } from "./deriveStateValues.js";
 import {
-  findGrpcContentProblem,
+  checkGrpcUpload,
   grpcLiveFramesMessageSchema,
   MAXIMUM_BUFFERED_FRAME_AGE_MILLISECONDS,
   readGrpcLiveUpload,
@@ -23,10 +20,11 @@ import {
   type GrpcLiveUpload,
 } from "./grpcFrameUpload.js";
 import { mergeNewestStates } from "./newestStates.js";
+import { FrameLane } from "./runtimeClock.js";
 import {
   loadRuntimeUploadState,
-  StateUploadMemory,
   type RuntimeOwner,
+  type StateUploadMemory,
 } from "./stateUploadMemory.js";
 import { getNewestValues, isStaleValue } from "./stateUploadWrites.js";
 
@@ -119,37 +117,31 @@ const deriveNewestStates = async (
  * Thus it has no trace span, and it does not log the frames that did not
  * decode: the history lane logs them.
  *
+ * @param memory The memory of the relay service, like for `publishGrpcFrames()`
  * @throws ForbiddenError like `publishGrpcFrames()`
  */
 export const publishLiveGrpcFrames = async (
   context: ApplicationContext,
   actor: Actor,
   input: PublishLiveGrpcFramesInput,
+  memory: StateUploadMemory,
 ): Promise<PublishLiveGrpcFramesOutput> => {
-  const citizen = requireRemoteControlProgramUse(actor);
-
-  const parsedMessage = grpcLiveFramesMessageSchema.safeParse(input.message);
-  if (!parsedMessage.success)
+  const checked = await checkGrpcUpload(
+    context,
+    actor,
+    input,
+    grpcLiveFramesMessageSchema,
+    FrameLane.Live,
+  );
+  if ("refusal" in checked)
     return {
       result: AcknowledgementResult.Refused,
-      errorCode: AcknowledgementErrorCode.MessageNotValid,
+      errorCode: checked.refusal,
     };
-  const message = parsedMessage.data;
+  const { runtime, message } = checked;
   const { content } = message;
 
-  const contentProblem = findGrpcContentProblem(
-    content.connector_version,
-    input.announcement,
-  );
-  if (contentProblem)
-    return { result: AcknowledgementResult.Refused, errorCode: contentProblem };
-
-  if (await context.isRemoteControlProgramTurnedOff())
-    throw new ForbiddenError(RemoteControlProgramErrorMessage.ProgramTurnedOff);
-
   const now = context.now();
-  const runtime = { ownerId: citizen.id, runtimeId: input.runtime_id };
-  const memory = context.stateUploadMemory ?? new StateUploadMemory();
   const upload = await readGrpcLiveUpload(
     message,
     memory.getClock(runtime, now),

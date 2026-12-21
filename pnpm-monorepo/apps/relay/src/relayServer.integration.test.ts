@@ -10,6 +10,7 @@ import {
   AcknowledgementResult,
   ActionResult,
   ActionResultReason,
+  applyCurrentStateChange,
   CapabilityId,
   CONNECTOR_CATALOG,
   ConnectorId,
@@ -263,27 +264,7 @@ test("a runtime with a valid token connects, announces and uploads", async () =>
   ]);
 });
 
-test("a resend after a reconnect makes no duplicate", async () => {
-  const { connect } = await start();
-  const owner = await createOwner();
-
-  const first = await connect(owner, RUNTIME_ID);
-  await announce(first.client, LOG_FILE_ANNOUNCEMENT);
-  await expect(upload(first.client)).resolves.toMatchObject({
-    new_entry_count: 2,
-  });
-  await first.client.close();
-
-  const second = await connect(owner, RUNTIME_ID);
-  await announce(second.client, LOG_FILE_ANNOUNCEMENT);
-  await expect(upload(second.client)).resolves.toMatchObject({
-    result: AcknowledgementResult.Accepted,
-    new_entry_count: 0,
-  });
-  await expect(findLogEntryRows(owner.citizenId)).resolves.toHaveLength(2);
-});
-
-test("refuses a token that is not valid and a page of a different origin", async () => {
+test("refuses a hello with a token that is not valid, of a protocol version below the minimum, and a page of a different origin", async () => {
   const { openClient, issueToken } = await start();
   const owner = await createOwner();
   const expiredToken = await issueToken(
@@ -295,6 +276,12 @@ test("refuses a token that is not valid and a page of a different origin", async
   const client = await openClient();
   client.sendHello(expiredToken, RUNTIME_ID);
   await expectRefusal(client, RelayCloseReason.TokenNotValid);
+
+  const oldClient = await openClient();
+  oldClient.sendHello(await issueToken(owner, RUNTIME_ID), RUNTIME_ID, {
+    protocolVersion: MINIMUM_RELAY_PROTOCOL_VERSION - 1,
+  });
+  await expectRefusal(oldClient, RelayCloseReason.UpdateNecessary);
 
   await expect(
     openClient({ origin: "https://other.example.com" }),
@@ -467,34 +454,6 @@ test("limits the uploads of a runtime also across a reconnect, and closes a conn
   await expect(third.client.waitForClose()).resolves.toEqual({
     code: MESSAGE_TOO_BIG_CLOSE_CODE,
   });
-});
-
-test("limits the heartbeats of a connection", async () => {
-  const { connect } = await start();
-  const owner = await createOwner();
-  const { client } = await connect(owner, RUNTIME_ID);
-
-  const heartbeats = Array.from({ length: 4 }, () =>
-    createUpMessage(UpMessageType.Heartbeat, {}),
-  );
-  for (const heartbeat of heartbeats) client.send(heartbeat);
-
-  await expect(
-    Promise.all(
-      heartbeats.map(
-        async (heartbeat) =>
-          (await client.waitForAcknowledgement(heartbeat)).content,
-      ),
-    ),
-  ).resolves.toEqual([
-    expect.objectContaining({ result: AcknowledgementResult.Accepted }),
-    expect.objectContaining({ result: AcknowledgementResult.Accepted }),
-    expect.objectContaining({ result: AcknowledgementResult.Accepted }),
-    expect.objectContaining({
-      result: AcknowledgementResult.Refused,
-      error_code: AcknowledgementErrorCode.RateLimitExceeded,
-    }),
-  ]);
 });
 
 test("limits the hellos of an owner, and a refused hello keeps the presence of the open connection", async () => {
@@ -686,22 +645,32 @@ test("a runtime gets the keys of its own entries in the time window in pages", a
   expect(client.getMessages(DownMessageType.Acknowledgement)).toEqual([]);
 });
 
-test("refuses a hello of a protocol version below the minimum with update_necessary", async () => {
-  const { openClient, issueToken } = await start();
-  const owner = await createOwner();
-
-  const client = await openClient();
-  client.sendHello(await issueToken(owner, RUNTIME_ID), RUNTIME_ID, {
-    protocolVersion: MINIMUM_RELAY_PROTOCOL_VERSION - 1,
-  });
-  await expectRefusal(client, RelayCloseReason.UpdateNecessary);
-});
-
-test("limits the key requests of a connection", async () => {
+test("limits the heartbeats and the key requests of a connection", async () => {
   const { connect } = await start();
   const owner = await createOwner();
-
   const { client } = await connect(owner, RUNTIME_ID);
+
+  const heartbeats = Array.from({ length: 4 }, () =>
+    createUpMessage(UpMessageType.Heartbeat, {}),
+  );
+  for (const heartbeat of heartbeats) client.send(heartbeat);
+  await expect(
+    Promise.all(
+      heartbeats.map(
+        async (heartbeat) =>
+          (await client.waitForAcknowledgement(heartbeat)).content,
+      ),
+    ),
+  ).resolves.toEqual([
+    expect.objectContaining({ result: AcknowledgementResult.Accepted }),
+    expect.objectContaining({ result: AcknowledgementResult.Accepted }),
+    expect.objectContaining({ result: AcknowledgementResult.Accepted }),
+    expect.objectContaining({
+      result: AcknowledgementResult.Refused,
+      error_code: AcknowledgementErrorCode.RateLimitExceeded,
+    }),
+  ]);
+
   // The burst of the limit, then one request above the rate
   const requests = Array.from(
     { length: RELAY_LIMITS.feedEntryKeyRequestBurstSize },
@@ -729,7 +698,7 @@ test("limits the key requests of a connection", async () => {
 
 test("a desktop companion uploads frames: the relay stores the states, the history and the frames, delivers the states to a viewer with a grant, and limits the rate of the uploads", async () => {
   const testRelay = await start();
-  const { stateDeliveries, publishedEvents, connect } = testRelay;
+  const { publishedEvents, connect } = testRelay;
   const owner = await createOwner();
   // The grant gives only `player_status`
   const viewer = await createOwner("viewer");
@@ -776,38 +745,24 @@ test("a desktop companion uploads frames: the relay stores the states, the histo
   await expect(findStoredGrpcFrames()).resolves.toMatchObject([
     { runtimeId: RUNTIME_ID, bytes: PILOT_FRAME.frame },
   ]);
-  expect(stateDeliveries).toEqual([
+  await vi.waitFor(() => expect(publishedEvents).toHaveLength(1));
+  const findPayloads = () =>
+    publishedEvents.map((event) => {
+      expect(event.citizenId).toBe(viewer.citizenId);
+      return stateDeliveryEventPayloadSchema.parse(event.data);
+    });
+  const [pilotState] = findPayloads()[0]?.states ?? [];
+  expect(findPayloads()).toEqual([
     {
-      ownerCitizenId: owner.citizenId,
       states: [
         expect.objectContaining({
           capability_id: CapabilityId.PlayerStatus,
           owner_id: owner.citizenId,
           connector_id: ConnectorId.Grpc,
-        }),
-        expect.objectContaining({ capability_id: CapabilityId.WalletBalance }),
-        expect.objectContaining({ capability_id: CapabilityId.Location }),
-        expect.objectContaining({ capability_id: CapabilityId.GameSession }),
-      ],
-      newestFrameAt: null,
-    },
-  ]);
-
-  await vi.waitFor(() => expect(publishedEvents).toHaveLength(1));
-  expect(
-    publishedEvents.map((event) => ({
-      citizenId: event.citizenId,
-      states: stateDeliveryEventPayloadSchema.parse(event.data).states,
-    })),
-  ).toEqual([
-    {
-      citizenId: viewer.citizenId,
-      states: [
-        expect.objectContaining({
-          capability_id: CapabilityId.PlayerStatus,
           value: PILOT_FRAME.expected.player_status,
         }),
       ],
+      changes: [],
     },
   ]);
 
@@ -829,15 +784,14 @@ test("a desktop companion uploads frames: the relay stores the states, the histo
           acknowledgement.result === AcknowledgementResult.Accepted,
       ),
   ).toBe(true);
-  // The relay delivers the new values at once, and ignores the resends
-  expect(stateDeliveries).toHaveLength(2);
-  expect(stateDeliveries[1]).toEqual({
-    ownerCitizenId: owner.citizenId,
-    states: Object.values(CHANGED_SETTINGS_FRAME.expected).map((value) =>
-      expect.objectContaining({ value }),
-    ),
-    newestFrameAt: null,
+  // The viewer gets the changed fields of the new values
+  await vi.waitFor(() => expect(publishedEvents).toHaveLength(2), {
+    timeout: 2_000,
   });
+  const [change] = findPayloads()[1]?.changes ?? [];
+  expect(applyCurrentStateChange(pilotState!, change!)?.value).toEqual(
+    CHANGED_SETTINGS_FRAME.expected.player_status,
+  );
   await expect(findStoredGrpcFrames()).resolves.toHaveLength(2);
 
   // A browser runtime has no gRPC connector

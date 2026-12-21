@@ -22,17 +22,11 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { createTestSigningKey } from "../../../packages/application/test/signingKey.js";
 import { createRelayApplicationContext } from "../src/applicationContext.js";
-import {
-  createStateDelivery,
-  type FeedEntryDelivery,
-  type StateDelivery,
-  type StateDeliveryInput,
-} from "../src/delivery/index.js";
+import type { FeedEntryDelivery } from "../src/delivery/index.js";
 import { parseRelayEnvironment } from "../src/env.js";
 import { createProgramSwitch } from "../src/programSwitch.js";
 import type { RelayTiming } from "../src/relayConnection.js";
 import { createRelayServer } from "../src/relayServer.js";
-import { StateViewers } from "../src/stateViewers.js";
 import { createOAuthGrant, OWNER_PERMISSION_STRINGS } from "./database.js";
 import { TestRuntimeClient } from "./runtimeClient.js";
 
@@ -160,25 +154,10 @@ export const startRelay = async ({
       },
     },
   };
-  const stateViewers = new StateViewers({ context });
-  const stateDeliveries: StateDeliveryInput[] = [];
-  const deliverStates = createStateDelivery({
-    context,
-    viewers: stateViewers,
-    maximumEventPayloadBytes: MAXIMUM_EVENT_PAYLOAD_BYTES,
-  });
-  const stateDelivery: StateDelivery = {
-    ...deliverStates,
-    deliver: (input) => {
-      stateDeliveries.push(input);
-      deliverStates.deliver(input);
-    },
-  };
   const server = createRelayServer({
     context,
     feedEntryDelivery: feedEntryDelivery.delivery,
-    stateDelivery,
-    stateViewers,
+    maximumEventPayloadBytes: MAXIMUM_EVENT_PAYLOAD_BYTES,
     programSwitch,
     keySet: relayContext.keySet,
     isDatabaseAvailable: relayContext.isDatabaseAvailable,
@@ -270,8 +249,6 @@ export const startRelay = async ({
     context,
     /** The calls of the delivery of the feed entries */
     deliveries: feedEntryDelivery.deliveries,
-    /** The calls of the delivery of the states */
-    stateDeliveries,
     /** The events of the states for the browsers of the viewers */
     publishedEvents,
     /** Sets the Unleash flag `DisableRemoteControlProgram` (the kill switch) */
@@ -296,7 +273,6 @@ export const startRelay = async ({
     },
     stop: async () => {
       await server.close();
-      await stateDelivery.close();
       keySet.server.close();
     },
   };

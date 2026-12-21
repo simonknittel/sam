@@ -12,13 +12,16 @@ import {
   type GrpcLiveFramesDescription,
 } from "@sam-monorepo/domain";
 import * as z from "zod";
+import type { Actor } from "../../actor.js";
+import type { ApplicationContext } from "../../context.js";
+import { requireRemoteControlProgramOn } from "../access/remoteControlProgramPermissions.js";
 import { readGrpcFrameBlock } from "./grpcFrameBlocks.js";
 import {
   FrameLane,
   type FrameTime,
   type RuntimeClock,
 } from "./runtimeClock.js";
-import type { RuntimeUploadState } from "./stateUploadMemory.js";
+import type { RuntimeOwner, RuntimeUploadState } from "./stateUploadMemory.js";
 
 /** The compressed frames of a message */
 const packedFramesSchema = z.custom<Uint8Array>(
@@ -52,23 +55,83 @@ export type GrpcLiveFramesMessage = z.output<
  * The error codes of a refused message. `message_not_valid`: the content does
  * not match the schema of the protocol, the block is not valid, or the version
  * of the connector is not the version of the catalog.
- * `capability_not_announced`: the announcement does not contain the gRPC
- * connector with the version.
+ * `capability_not_announced`: the announcement does not accept the connector
+ * (see `findGrpcContentProblem()`).
  */
 export type GrpcFramesRefusal =
   | AcknowledgementErrorCode.MessageNotValid
   | AcknowledgementErrorCode.CapabilityNotAnnounced;
 
-/** Null when the catalog and the announcement accept the connector of a message */
-export const findGrpcContentProblem = (
+/** The input of both lanes */
+interface GrpcUploadInput {
+  /** The runtime of the connection (`RuntimeConnection.runtimeId`) */
+  readonly runtime_id: string;
+  /** The last announcement of the connection. Null before the first `announce`. */
+  readonly announcement: AnnounceContent | null;
+  readonly message: unknown;
+}
+
+const isGrpcSwitchOn = (announcement: AnnounceContent) =>
+  announcement.local_access_layer.connector_rules.some(
+    (rule) => rule.connector_id === ConnectorId.Grpc && rule.is_on,
+  );
+
+/**
+ * The checks of both lanes before the frames: the permission, the switch of
+ * the full Remote Control Program, the schema of the protocol, the catalog and
+ * the announcement
+ *
+ * @throws ForbiddenError like `requireRemoteControlProgramOn()`
+ */
+export const checkGrpcUpload = async <
+  Message extends GrpcFrameBlockMessage | GrpcLiveFramesMessage,
+>(
+  context: ApplicationContext,
+  actor: Actor,
+  input: GrpcUploadInput,
+  messageSchema: z.ZodType<Message>,
+  lane: FrameLane,
+): Promise<
+  | { readonly runtime: RuntimeOwner; readonly message: Message }
+  | { readonly refusal: GrpcFramesRefusal }
+> => {
+  const citizen = await requireRemoteControlProgramOn(context, actor);
+
+  const parsedMessage = messageSchema.safeParse(input.message);
+  if (!parsedMessage.success)
+    return { refusal: AcknowledgementErrorCode.MessageNotValid };
+
+  const contentProblem = findGrpcContentProblem(
+    parsedMessage.data.content.connector_version,
+    input.announcement,
+    lane,
+  );
+  if (contentProblem) return { refusal: contentProblem };
+
+  return {
+    runtime: { ownerId: citizen.id, runtimeId: input.runtime_id },
+    message: parsedMessage.data,
+  };
+};
+
+/**
+ * Null when the catalog and the announcement accept the connector of a
+ * message. The live lane needs the connector in the announcement. The history
+ * lane also accepts the frames while the switch of the connector is on: the
+ * desktop companion sends the frames of its buffer also after the end of the
+ * game.
+ */
+const findGrpcContentProblem = (
   connectorVersion: number,
   announcement: AnnounceContent | null,
+  lane: FrameLane,
 ): GrpcFramesRefusal | null => {
   if (connectorVersion !== GRPC_CONNECTOR.version)
     return AcknowledgementErrorCode.MessageNotValid;
 
   return announcement !== null &&
-    isConnectorAnnounced(announcement, ConnectorId.Grpc, connectorVersion)
+    (isConnectorAnnounced(announcement, ConnectorId.Grpc, connectorVersion) ||
+      (lane === FrameLane.History && isGrpcSwitchOn(announcement)))
     ? null
     : AcknowledgementErrorCode.CapabilityNotAnnounced;
 };

@@ -17,10 +17,7 @@ import { randomUUID } from "node:crypto";
 import * as z from "zod";
 import type { Actor } from "../../actor.js";
 import type { ApplicationContext } from "../../context.js";
-import { ForbiddenError } from "../../errors.js";
 import { withSpan } from "../../withSpan.js";
-import { RemoteControlProgramErrorMessage } from "../access/remoteControlProgramErrors.js";
-import { requireRemoteControlProgramUse } from "../access/remoteControlProgramPermissions.js";
 import {
   deriveStateObservations,
   deriveStoredFrameValues,
@@ -30,7 +27,7 @@ import {
 import { createEventLoopPause } from "./eventLoopPause.js";
 import { createGrpcFrameBlock } from "./grpcFrameBlocks.js";
 import {
-  findGrpcContentProblem,
+  checkGrpcUpload,
   grpcFrameBlockMessageSchema,
   MAXIMUM_BUFFERED_FRAME_AGE_MILLISECONDS,
   readGrpcFrameUpload,
@@ -39,12 +36,12 @@ import {
   type GrpcFrameUpload,
 } from "./grpcFrameUpload.js";
 import { mergeNewestStates } from "./newestStates.js";
-import { UNKNOWN_FRAME_TIME } from "./runtimeClock.js";
+import { FrameLane, UNKNOWN_FRAME_TIME } from "./runtimeClock.js";
 import {
   loadRuntimeUploadState,
-  StateUploadMemory,
   type RuntimeOwner,
   type RuntimeUploadState,
+  type StateUploadMemory,
 } from "./stateUploadMemory.js";
 import {
   createCurrentStateWrite,
@@ -340,8 +337,7 @@ const createFrameBlockWrites = async (
 /**
  * Stores the frames of one message of a runtime of the actor (the owner):
  * the relay service calls it with the actor of the `RuntimeConnection`. It
- * checks the permission, the schema of the protocol, the version of the
- * connector, the announcement and the Unleash flag. The relay service applies
+ * checks the message with `checkGrpcUpload()`. The relay service applies
  * the rate limit of the uploads
  * (`GRPC_CONNECTOR.minimumUploadIntervalMilliseconds`) and the runtime kind
  * before the call.
@@ -363,12 +359,12 @@ const createFrameBlockWrites = async (
  * reasons of the frames that did not decode and the refused fields, without
  * the frames and without values.
  *
- * The memory of the relay service (`context.stateUploadMemory`) keeps the
- * state of the runtime for its next upload. The time of the arrival is
- * `context.now()`, the time of the relay. The viewers get the newest states of
- * this lane and of the live lane (see `mergeNewestStates()`). The database gets
- * the values of this message.
+ * The time of the arrival is `context.now()`, the time of the relay. The
+ * viewers get the newest states of this lane and of the live lane (see
+ * `mergeNewestStates()`). The database gets the values of this message.
  *
+ * @param memory The memory of the relay service. It keeps the state of the
+ * runtime for its next upload.
  * @throws ForbiddenError without `remoteControlProgram;use` or a citizen
  * (the relay service closes with `access_denied`), or when the switch of the
  * full Remote Control Program is off
@@ -381,28 +377,18 @@ export const publishGrpcFrames = (
   context: ApplicationContext,
   actor: Actor,
   input: PublishGrpcFramesInput,
+  memory: StateUploadMemory,
 ): Promise<PublishGrpcFramesOutput> =>
   withSpan(context, "publishGrpcFrames", async (span) => {
-    const citizen = requireRemoteControlProgramUse(actor);
-
-    const parsedMessage = grpcFrameBlockMessageSchema.safeParse(input.message);
-    if (!parsedMessage.success)
-      return refuse(AcknowledgementErrorCode.MessageNotValid);
-    const message = parsedMessage.data;
-
-    const contentProblem = findGrpcContentProblem(
-      message.content.connector_version,
-      input.announcement,
+    const checked = await checkGrpcUpload(
+      context,
+      actor,
+      input,
+      grpcFrameBlockMessageSchema,
+      FrameLane.History,
     );
-    if (contentProblem) return refuse(contentProblem);
-
-    if (await context.isRemoteControlProgramTurnedOff())
-      throw new ForbiddenError(
-        RemoteControlProgramErrorMessage.ProgramTurnedOff,
-      );
-
-    const runtime = { ownerId: citizen.id, runtimeId: input.runtime_id };
-    const memory = context.stateUploadMemory ?? new StateUploadMemory();
+    if ("refusal" in checked) return refuse(checked.refusal);
+    const { runtime, message } = checked;
 
     return memory.runExclusive(runtime, async () => {
       const now = context.now();
@@ -444,7 +430,7 @@ export const publishGrpcFrames = (
       });
 
       const logContext = {
-        ownerCitizenId: citizen.id,
+        ownerCitizenId: runtime.ownerId,
         runtimeId: input.runtime_id,
         gameVersion: content.game_version,
         mappingVersion: mapping?.version ?? null,

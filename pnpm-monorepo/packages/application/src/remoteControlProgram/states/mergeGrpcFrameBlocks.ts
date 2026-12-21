@@ -37,11 +37,11 @@ const toGroupKey = (block: UnmergedBlock) =>
 /**
  * The merged block has the numbers of its frames only through
  * `firstSequence` and `frameCount`, thus no frame can be missing between the
- * blocks of a stream
+ * blocks of a stream. Only the blocks of protocol 6 or lower have no stream,
+ * and they are merged.
  */
 const isNextInStream = (previous: UnmergedBlock, next: UnmergedBlock) =>
-  previous.firstSequence === null ||
-  next.firstSequence === previous.firstSequence + BigInt(previous.frameCount);
+  next.firstSequence === previous.firstSequence! + BigInt(previous.frameCount);
 
 /** The blocks in the order of the query, in groups that become one block */
 const groupBlocks = (blocks: readonly UnmergedBlock[]) => {

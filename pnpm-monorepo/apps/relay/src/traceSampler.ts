@@ -19,10 +19,6 @@ export const STATE_UPLOAD_SPAN_NAME = "handleRuntimeGrpcFrames";
  */
 const FREQUENT_TRACE_RATIO = 0.1;
 
-const FREQUENT_ROOT_SPAN_NAMES: ReadonlySet<string> = new Set([
-  STATE_UPLOAD_SPAN_NAME,
-]);
-
 /**
  * The decision for a root span: the frequent traces by the trace id, all
  * other traces always
@@ -37,7 +33,7 @@ class RelayRootSampler implements Sampler {
     traceId: string,
     spanName: string,
   ): SamplingResult {
-    if (FREQUENT_ROOT_SPAN_NAMES.has(spanName))
+    if (spanName === STATE_UPLOAD_SPAN_NAME)
       return this.#frequentTraceSampler.shouldSample(context, traceId);
 
     return { decision: SamplingDecision.RECORD_AND_SAMPLED };

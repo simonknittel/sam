@@ -1,6 +1,7 @@
 import {
   MAXIMUM_BUFFERED_FRAME_AGE_MILLISECONDS,
   mergeGrpcFrameBlocks,
+  StateUploadMemory,
   type ApplicationContext,
 } from "@sam-monorepo/application";
 import { RELAY_LIMITS, RelayCloseReason } from "@sam-monorepo/domain";
@@ -16,10 +17,13 @@ import type { AddressInfo } from "node:net";
 import type { Duplex } from "node:stream";
 import { WebSocketServer } from "ws";
 import { ActionRequestBroker } from "./actionRequests.js";
-import type { FeedEntryDelivery, StateDelivery } from "./delivery/index.js";
+import {
+  createStateDelivery,
+  type FeedEntryDelivery,
+} from "./delivery/index.js";
 import { createHttpRequestHandler, getRequestPath } from "./httpEndpoints.js";
 import { LiveLanes } from "./liveLanes.js";
-import { createThrottledLogger } from "./logger.js";
+import { createThrottledLogger, ERROR_LOG_RATE } from "./logger.js";
 import { createRelayMetrics } from "./metrics.js";
 import type { ProgramSwitch } from "./programSwitch.js";
 import { OwnerRateLimits, type Rate } from "./rateLimits.js";
@@ -29,7 +33,7 @@ import {
   type ConnectionHub,
   type RelayTiming,
 } from "./relayConnection.js";
-import type { StateViewers } from "./stateViewers.js";
+import { StateViewers } from "./stateViewers.js";
 
 /** The path of the WebSocket endpoint of the runtimes */
 const WEB_SOCKET_PATH = "/";
@@ -70,9 +74,6 @@ const HEALTH_CHECK_MAXIMUM_AGE_MILLISECONDS = 5_000;
  */
 const THROTTLED_LOG_RATE: Rate = { intervalMilliseconds: 6_000, burstSize: 20 };
 
-/** The errors of the live lanes of all owners: 5 records at once, then 2 in each minute */
-const LIVE_LANE_LOG_RATE: Rate = { intervalMilliseconds: 30_000, burstSize: 5 };
-
 /**
  * The relay service keeps the ids of the disconnected users for this time.
  * The handshake of a connection can read the user before the ban, and
@@ -87,9 +88,8 @@ const DISCONNECTED_USER_MEMORY_MILLISECONDS =
 export interface RelayServerOptions {
   readonly context: ApplicationContext;
   readonly feedEntryDelivery: FeedEntryDelivery;
-  readonly stateDelivery: StateDelivery;
-  /** The same as for the state delivery */
-  readonly stateViewers: StateViewers;
+  /** See `getMaximumPayloadBytes()` of `delivery/eventBatches.ts` */
+  readonly maximumEventPayloadBytes: number;
   readonly programSwitch: ProgramSwitch;
   /** The JSON Web Key Set of the app, for the tokens of the internal requests */
   readonly keySet: JWTVerifyGetKey;
@@ -110,8 +110,9 @@ export interface RelayServer {
   readonly listen: (port: number) => Promise<number>;
   /**
    * The controlled close: stops the new connections, closes each connection
-   * with `relay_service_restart`, and waits until the relay service wrote
-   * the upload counts and ended the leases
+   * with `relay_service_restart`, waits until the relay service wrote the
+   * upload counts and ended the leases, then the deliveries send the waiting
+   * data
    */
   readonly close: () => Promise<void>;
 }
@@ -131,8 +132,7 @@ const refuseUpgrade = (socket: Duplex, status: number) => {
 export const createRelayServer = ({
   context,
   feedEntryDelivery,
-  stateDelivery,
-  stateViewers,
+  maximumEventPayloadBytes,
   programSwitch,
   keySet,
   isDatabaseAvailable,
@@ -155,6 +155,14 @@ export const createRelayServer = ({
   /** The time until which the relay service keeps the id of each disconnected user */
   const disconnectedUsers = new Map<string, number>();
   const rateLimits = new OwnerRateLimits();
+  // The relay service runs as one instance (see "Presence" of the concept)
+  const stateUploadMemory = new StateUploadMemory();
+  const stateViewers = new StateViewers({ context });
+  const stateDelivery = createStateDelivery({
+    context,
+    viewers: stateViewers,
+    maximumEventPayloadBytes,
+  });
   let isClosing = false;
   let checkInterval: ReturnType<typeof setInterval> | undefined;
   let frameBlockMergeInterval: ReturnType<typeof setInterval> | undefined;
@@ -231,9 +239,10 @@ export const createRelayServer = ({
     programSwitch,
     timing,
     rateLimits,
+    stateUploadMemory,
     actionRequests,
     throttledLog,
-    liveLaneLog: createThrottledLogger(log, LIVE_LANE_LOG_RATE),
+    liveLaneLog: createThrottledLogger(log, ERROR_LOG_RATE),
     liveLanes,
     isUserDisconnected,
     registerOpenConnection: (connection) => {
@@ -250,12 +259,6 @@ export const createRelayServer = ({
       if (openConnectionsByRuntime.get(key) !== connection) return;
 
       openConnectionsByRuntime.delete(key);
-      const { ownerCitizenId } = connection;
-      if (
-        ownerCitizenId !== null &&
-        findConnectionsOfOwner(ownerCitizenId).length === 0
-      )
-        liveLanes.removeOwner(ownerCitizenId);
     },
   };
 
@@ -269,6 +272,7 @@ export const createRelayServer = ({
       findConnectionsOfOwner(ownerCitizenId).length > 0
     )
       return;
+    liveLanes.removeOwner(ownerCitizenId);
     stateDelivery.removeOwner(ownerCitizenId);
     stateViewers.removeOwner(ownerCitizenId);
   };
@@ -432,7 +436,12 @@ export const createRelayServer = ({
     for (const webSocket of webSocketServer.clients) webSocket.terminate();
     webSocketServer.close();
     httpServer.closeAllConnections();
-    await Promise.all([httpServerClosed, frameBlockMerge]);
+    await Promise.all([
+      httpServerClosed,
+      frameBlockMerge,
+      feedEntryDelivery.close(),
+      stateDelivery.close(),
+    ]);
   };
 
   return {
@@ -449,7 +458,7 @@ export const createRelayServer = ({
         rateLimits.removeIdle(now);
         actionRequests.removeIdle(now);
         liveLanes.removeIdle(now);
-        context.stateUploadMemory?.removeIdle(
+        stateUploadMemory.removeIdle(
           new Date(now - MAXIMUM_BUFFERED_FRAME_AGE_MILLISECONDS),
         );
         for (const [userId, expiresAt] of disconnectedUsers)

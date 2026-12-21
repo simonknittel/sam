@@ -9,11 +9,6 @@ export {
   type RuntimeConnection,
 } from "./authenticateRuntimeConnection.js";
 export {
-  checkRuntimeHello,
-  checkRuntimeHelloInputSchema,
-  type CheckRuntimeHelloInput,
-} from "./checkRuntimeHello.js";
-export {
   claimRuntimePresence,
   claimRuntimePresenceInputSchema,
   type ClaimRuntimePresenceInput,

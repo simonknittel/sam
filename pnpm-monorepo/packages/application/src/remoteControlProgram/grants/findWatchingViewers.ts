@@ -1,5 +1,6 @@
 import {
   getVisibleTimeRanges,
+  LIVE_UPDATE_INTERVALS,
   type CapabilityId,
   type VisibleTimeRange,
 } from "@sam-monorepo/domain";
@@ -27,9 +28,10 @@ export interface WatchingViewer {
   /**
    * The smallest interval of the updates of the valid leases
    * (`LIVE_UPDATE_INTERVALS`): all consumers of a viewer share one channel.
-   * Null for a feed.
+   * Only the states use it. The lease of a feed has no interval, thus a
+   * viewer of a feed gets the slow interval.
    */
-  readonly updateIntervalMilliseconds: number | null;
+  readonly updateIntervalMilliseconds: number;
 }
 
 /** One list for each capability of the input. Each viewer is in a list once. */
@@ -126,16 +128,17 @@ export const findWatchingViewers = (
             if (!access.isGranted) return [];
 
             const viewerLeases = leasesByViewerId.get(viewerCitizenId) ?? [];
-            const intervals = viewerLeases.flatMap(
-              ({ updateIntervalMilliseconds }) =>
-                updateIntervalMilliseconds ?? [],
-            );
             return [
               {
                 viewerCitizenId,
                 visibleTimeRanges: getVisibleTimeRanges(access, now),
-                updateIntervalMilliseconds:
-                  intervals.length > 0 ? Math.min(...intervals) : null,
+                updateIntervalMilliseconds: Math.min(
+                  LIVE_UPDATE_INTERVALS.slowMilliseconds,
+                  ...viewerLeases.flatMap(
+                    ({ updateIntervalMilliseconds }) =>
+                      updateIntervalMilliseconds ?? [],
+                  ),
+                ),
               },
             ];
           },

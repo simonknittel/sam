@@ -1,15 +1,15 @@
 import type { Logger } from "@sam-monorepo/application";
 import { isInVisibleTimeRanges, type RateLimiter } from "@sam-monorepo/domain";
 import type { StateDelivery } from "./delivery/index.js";
-import { createThrottledLogger } from "./logger.js";
+import { createThrottledLogger, ERROR_LOG_RATE } from "./logger.js";
 import type { RelayMetrics } from "./metrics.js";
 import { createRateLimiter, type Rate } from "./rateLimits.js";
 import type { StateViewers, ViewerLookup } from "./stateViewers.js";
 
 /**
  * While the live lane of an owner is on, the relay service checks the viewers
- * at this interval. Thus an ended lease or grant stops the lane within seconds,
- * also when the app does not tell it.
+ * at this interval. Thus an ended lease or grant stops the lane and the states
+ * within seconds, also when the app does not tell it.
  */
 const DEMAND_CHECK_INTERVAL_MILLISECONDS = 2_000;
 
@@ -22,9 +22,6 @@ const LEASE_CHANGE_RATE: Rate = { intervalMilliseconds: 1_000, burstSize: 3 };
 
 /** Bounds the parallel lookups for a viewer who watches many owners */
 const OWNERS_PER_BATCH = 5;
-
-/** The errors can repeat with each check: 5 records at once, then 2 in each minute */
-const ERROR_LOG_RATE: Rate = { intervalMilliseconds: 30_000, burstSize: 5 };
 
 /** The connection of a runtime that can have a live lane */
 export interface LiveLaneConnection {
@@ -58,7 +55,6 @@ interface LeaseChanges {
 const getDemandedInterval = ({ viewers }: ViewerLookup, now: Date) => {
   const intervals = Array.from(viewers.values()).flatMap((stateViewers) =>
     stateViewers.flatMap(({ updateIntervalMilliseconds, visibleTimeRanges }) =>
-      updateIntervalMilliseconds !== null &&
       isInVisibleTimeRanges(visibleTimeRanges, now)
         ? updateIntervalMilliseconds
         : [],
@@ -75,10 +71,10 @@ const getDemandedInterval = ({ viewers }: ViewerLookup, now: Date) => {
 export class LiveLanes {
   readonly #options: LiveLanesOptions;
   readonly #log: Logger;
-  /** The check of the demand of each owner whose live lane is on */
-  readonly #checkIntervals = new Map<string, ReturnType<typeof setInterval>>();
-  /** The number of the last lookup that set the interval, by the owner */
-  readonly #lookupNumbers = new Map<string, number>();
+  /** The owners whose live lane is on */
+  readonly #liveOwnerIds = new Set<string>();
+  /** The check of the demand of all live lanes. Only while a lane is on. */
+  #checkTimer: ReturnType<typeof setInterval> | null = null;
   /** By the viewer */
   readonly #leaseChanges = new Map<string, LeaseChanges>();
   #isClosed = false;
@@ -114,12 +110,7 @@ export class LiveLanes {
       });
       return;
     }
-    // A lookup that started later can finish earlier
-    if (
-      this.#isClosed ||
-      lookup.number < (this.#lookupNumbers.get(ownerCitizenId) ?? 0)
-    )
-      return;
+    if (this.#isClosed) return;
 
     const connections = findConnections(ownerCitizenId).filter(
       ({ canUseLiveLane }) => canUseLiveLane,
@@ -127,7 +118,6 @@ export class LiveLanes {
     // The last connection closed during the lookup
     if (connections.length === 0) return;
 
-    this.#lookupNumbers.set(ownerCitizenId, lookup.number);
     const interval = getDemandedInterval(lookup, new Date());
     if (interval === null) this.#stopLane(ownerCitizenId);
     else this.#startLane(ownerCitizenId);
@@ -136,31 +126,31 @@ export class LiveLanes {
   }
 
   #startLane(ownerCitizenId: string) {
-    if (this.#checkIntervals.has(ownerCitizenId)) return;
+    if (this.#liveOwnerIds.has(ownerCitizenId)) return;
 
-    this.#checkIntervals.set(
-      ownerCitizenId,
-      setInterval(() => {
-        void this.recalculate(ownerCitizenId);
-        void this.#options.stateDelivery.refresh(ownerCitizenId);
-      }, DEMAND_CHECK_INTERVAL_MILLISECONDS),
-    );
+    this.#liveOwnerIds.add(ownerCitizenId);
+    this.#checkTimer ??= setInterval(() => {
+      for (const liveOwnerId of [...this.#liveOwnerIds]) {
+        void this.recalculate(liveOwnerId);
+        void this.#options.stateDelivery.refresh(liveOwnerId);
+      }
+    }, DEMAND_CHECK_INTERVAL_MILLISECONDS);
     this.#options.metrics.activeLiveLanes.add(1);
   }
 
   #stopLane(ownerCitizenId: string) {
-    const checkInterval = this.#checkIntervals.get(ownerCitizenId);
-    if (checkInterval === undefined) return;
+    if (!this.#liveOwnerIds.delete(ownerCitizenId)) return;
 
-    clearInterval(checkInterval);
-    this.#checkIntervals.delete(ownerCitizenId);
     this.#options.metrics.activeLiveLanes.add(-1);
+    if (this.#liveOwnerIds.size === 0 && this.#checkTimer !== null) {
+      clearInterval(this.#checkTimer);
+      this.#checkTimer = null;
+    }
   }
 
-  /** When the owner has no open connection any more */
+  /** When the owner has no connection any more */
   removeOwner(ownerCitizenId: string) {
     this.#stopLane(ownerCitizenId);
-    this.#lookupNumbers.delete(ownerCitizenId);
   }
 
   /**
@@ -257,7 +247,7 @@ export class LiveLanes {
 
   close() {
     this.#isClosed = true;
-    for (const ownerCitizenId of [...this.#checkIntervals.keys()])
+    for (const ownerCitizenId of [...this.#liveOwnerIds])
       this.#stopLane(ownerCitizenId);
     for (const { timer } of this.#leaseChanges.values())
       if (timer !== null) clearTimeout(timer);

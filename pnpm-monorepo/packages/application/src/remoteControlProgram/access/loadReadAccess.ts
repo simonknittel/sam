@@ -84,16 +84,32 @@ const createGrantOfViewerWhere = (
 });
 
 export interface ViewerRequestAccessInput {
-  readonly ownerCitizenId: string;
   readonly capabilityId: ActionCapabilityId;
+  /**
+   * The owners whose actions the viewer wants to request. Without the list:
+   * the viewer and all owners with a valid grant for actions that names the
+   * viewer.
+   */
+  readonly ownerCitizenIds?: readonly string[];
+}
+
+export interface ViewerRequestAccess {
+  readonly viewer: RemoteControlProgramViewer;
+  /**
+   * The access of the viewer to the actions of the capability of each owner:
+   * with `ownerCitizenIds`, one value for each of them. Without it, the
+   * viewer and the owners with a valid grant. A refused access tells the
+   * reason.
+   */
+  readonly accessByOwnerCitizenId: ReadonlyMap<string, EffectiveRequestAccess>;
 }
 
 /**
  * Whether the viewer (the actor) can request the actions of the capability
- * of the owner now (`getEffectiveRequestAccess()` of the domain). Admin mode
- * replaces the permission, but not a grant. One query for the grants of the
- * owner that name the viewer. The local access layer of the runtime of the
- * owner decides later.
+ * of the owners now (`getEffectiveRequestAccess()` of the domain). Admin
+ * mode replaces the permission, but not a grant. One query for the grants of
+ * all owners and all grantee kinds. The local access layer of the runtime of
+ * the owner decides later.
  *
  * @throws ForbiddenError for the errors of
  * `requireRemoteControlProgramCitizen()`: no citizen, or an admin who assumes
@@ -102,64 +118,9 @@ export interface ViewerRequestAccessInput {
 export const loadRequestAccessOfViewer = (
   context: ApplicationContext,
   actor: Actor,
-  { ownerCitizenId, capabilityId }: ViewerRequestAccessInput,
-): Promise<EffectiveRequestAccess> =>
+  { capabilityId, ownerCitizenIds }: ViewerRequestAccessInput,
+): Promise<ViewerRequestAccess> =>
   withSpan(context, "loadRequestAccessOfViewer", async () => {
-    const citizen = requireRemoteControlProgramCitizen(actor);
-    const now = context.now();
-
-    const [isProgramTurnedOff, grants] = await Promise.all([
-      context.isRemoteControlProgramTurnedOff(),
-      // The owner needs no grant
-      citizen.id === ownerCitizenId
-        ? []
-        : context.prisma.shareGrant.findMany({
-            where: {
-              AND: [
-                createRequestableGrantWhere(ownerCitizenId, capabilityId, now),
-                createGrantOfViewerWhere(citizen.id, actor),
-              ],
-            },
-            select: SHARE_GRANT_SOURCE_SELECT,
-          }),
-    ]);
-
-    return getEffectiveRequestAccess({
-      isProgramTurnedOff,
-      // The query gives only the grants of the events of the viewer
-      viewer: toViewer(citizen.id, actor, getGranteeEventIds(grants)),
-      ownerCitizenId,
-      capabilityId,
-      grants,
-      now,
-    });
-  });
-
-export interface ViewerRequestAccessToOwners {
-  readonly viewer: RemoteControlProgramViewer;
-  /**
-   * The access of the viewer to the actions of the capability of the viewer
-   * and of each owner with a valid grant for actions that names the viewer
-   * now. A refused access tells the reason.
-   */
-  readonly accessByOwnerCitizenId: ReadonlyMap<string, EffectiveRequestAccess>;
-}
-
-/**
- * Like `loadRequestAccessOfViewer()`, but for all owners: the viewer, and
- * each owner whose grant for actions of the capability names the viewer now.
- * One query for the grants of all owners and all grantee kinds.
- *
- * @throws ForbiddenError for the errors of
- * `requireRemoteControlProgramCitizen()`: no citizen, or an admin who assumes
- * the user
- */
-export const loadRequestAccessOfViewerToOwners = (
-  context: ApplicationContext,
-  actor: Actor,
-  { capabilityId }: { readonly capabilityId: ActionCapabilityId },
-): Promise<ViewerRequestAccessToOwners> =>
-  withSpan(context, "loadRequestAccessOfViewerToOwners", async () => {
     const citizen = requireRemoteControlProgramCitizen(actor);
     const now = context.now();
 
@@ -168,7 +129,8 @@ export const loadRequestAccessOfViewerToOwners = (
       context.prisma.shareGrant.findMany({
         where: {
           AND: [
-            createRequestableGrantWhere(null, capabilityId, now),
+            createRequestableGrantWhere(capabilityId, now),
+            ownerCitizenIds ? { ownerId: { in: [...ownerCitizenIds] } } : {},
             createGrantOfViewerWhere(citizen.id, actor),
           ],
         },
@@ -182,10 +144,9 @@ export const loadRequestAccessOfViewerToOwners = (
       grantRows,
       (grant) => grant.ownerId,
     );
-    const owners = new Set([
-      viewer.citizenId,
-      ...grantsByOwnerCitizenId.keys(),
-    ]);
+    const owners = new Set(
+      ownerCitizenIds ?? [viewer.citizenId, ...grantsByOwnerCitizenId.keys()],
+    );
 
     return {
       viewer,
@@ -216,7 +177,6 @@ export interface ViewerReadAccessInput {
 }
 
 export interface ViewerReadAccess {
-  readonly isProgramTurnedOff: boolean;
   readonly viewer: RemoteControlProgramViewer;
   /**
    * The access of the viewer to each owner, for each capability: with
@@ -275,7 +235,6 @@ export const loadReadAccessOfViewer = (
     );
 
     return {
-      isProgramTurnedOff,
       viewer,
       accessByCapabilityId: new Map(
         capabilityIds.map((capabilityId) => [

@@ -45,9 +45,7 @@ const useIsRuntimeConnected = (
   return (
     isBrowserRuntimeConnected ||
     (data?.runtimes.some(
-      (ownRuntime) =>
-        ownRuntime.kind === RuntimeKind.desktop_companion &&
-        ownRuntime.isOnline,
+      (ownRuntime) => ownRuntime.kind === RuntimeKind.desktop_companion,
     ) ??
       false)
   );
