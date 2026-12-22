@@ -23,6 +23,8 @@ const FLIGHT_ASSIST_CONTROL_IDS = [
   GameControlId.WindCompensation,
   GameControlId.IfcsCore,
   GameControlId.CommandBehaviour,
+  // Only some ships have it, thus it is the last key
+  GameControlId.Vtol,
 ];
 
 export const FlightAssistsWidget = ({

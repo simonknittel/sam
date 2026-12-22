@@ -202,7 +202,7 @@ export const DASHBOARD_WIDGETS = {
   [DashboardWidgetType.FlightAssists]: {
     name: "FLIGHT ASSISTS",
     description:
-      "The settings of the flight control, for example G-Safe and ESP",
+      "The settings of the flight control, for example G-Safe and ESP, and the VTOL",
     group: DashboardWidgetGroup.Ship,
     sizes: createSizes([3, 2], [4, 3], [12, 8]),
     capabilityIds: [CapabilityId.PlayerStatus],
