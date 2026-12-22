@@ -22,8 +22,6 @@ interface Options {
 
 export interface LiveDashboardRuntime {
   readonly runtime: DashboardRuntime;
-  /** The time of the newest value. Null without a value. */
-  readonly newestValueAt: Date | null;
   readonly problem: ConsumerProblem | null;
 }
 
@@ -51,7 +49,7 @@ export const useLiveDashboardRuntime = ({
       GAME_ACTION_PRESENTATIONS[actionName].label,
   });
 
-  const { runtime, newestValueAt } = createCitizenRuntime({
+  const runtime = createCitizenRuntime({
     citizenName: null,
     capabilityIds,
     getState: (capabilityId) => getState(ownCitizenId, capabilityId),
@@ -66,5 +64,5 @@ export const useLiveDashboardRuntime = ({
     isPressBlocked,
   });
 
-  return { runtime, newestValueAt, problem };
+  return { runtime, problem };
 };

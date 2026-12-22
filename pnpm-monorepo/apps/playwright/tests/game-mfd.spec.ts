@@ -374,6 +374,13 @@ test("a group widget shows a citizen who shares and NO ACCESS for one who does n
     "NO ACCESS",
   );
 
+  // The leader has no game data, and the banner for it covers the group
+  const banner = page
+    .getByRole("status")
+    .filter({ hasText: "Es kommen noch keine Daten aus dem Spiel an." });
+  await banner.getByRole("button", { name: "Schließen" }).click();
+  await expect(banner).toBeHidden();
+
   const findRequests = () =>
     prisma.remoteControlProgramActionRequest.findMany({
       where: { requesterId: leader.entity.id },
@@ -381,8 +388,7 @@ test("a group widget shows a citizen who shares and NO ACCESS for one who does n
       select: { ownerId: true, actionName: true },
     });
   // The lights of the pilot are off, and the grant names only the toggle.
-  // The banner of the leader without game data moves the keys, and a press in
-  // the 500 ms after it does nothing.
+  // A press in the 500 ms after the end of the banner does nothing.
   const lightsKey = page.getByRole("button", { name: "LIGHTS for all" });
   await expect(async () => {
     await lightsKey.click();

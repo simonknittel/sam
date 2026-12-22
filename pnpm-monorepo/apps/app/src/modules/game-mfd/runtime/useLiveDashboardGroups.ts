@@ -145,7 +145,7 @@ export const useLiveDashboardGroups = ({
           options,
         ),
       isPressBlocked,
-    }).runtime;
+    });
   };
 
   const toEntry = (source: GroupEntrySource): DashboardGroupEntry => {

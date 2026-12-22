@@ -1,7 +1,6 @@
 import {
   CurrentStateStatus,
   getCurrentSessionState,
-  getNewestView,
   hideOutsideOfUniverse,
   type CurrentStateView,
 } from "@/modules/remote-control-program/consumer/currentStates";
@@ -91,11 +90,7 @@ export const createCitizenRuntime = ({
   canRequestAction,
   requestAction,
   isPressBlocked,
-}: Options): {
-  readonly runtime: DashboardRuntime;
-  /** The time of the newest value. Null without a value. */
-  readonly newestValueAt: Date | null;
-} => {
+}: Options): DashboardRuntime => {
   const views = capabilityIds.map((capabilityId) => getState(capabilityId));
   const sessionState = getCurrentSessionState(
     getState(CapabilityId.GameSession),
@@ -103,31 +98,24 @@ export const createCitizenRuntime = ({
   const status = getConnectionStatus(views, !isOutsideOfUniverse(sessionState));
 
   return {
-    runtime: {
-      getState: (capabilityId) =>
-        hideOutsideOfUniverse(
-          capabilityId,
-          getState(capabilityId),
-          sessionState,
-        ),
-      status,
-      now,
-      pendingActionNames,
-      canRequestAction,
-      requestAction: async (actionName, holdMilliseconds, options = {}) => {
-        if (isPressBlocked() || !canRequestAction(actionName)) return false;
+    getState: (capabilityId) =>
+      hideOutsideOfUniverse(capabilityId, getState(capabilityId), sessionState),
+    status,
+    now,
+    pendingActionNames,
+    canRequestAction,
+    requestAction: async (actionName, holdMilliseconds, options = {}) => {
+      if (isPressBlocked() || !canRequestAction(actionName)) return false;
 
-        const refusedActionText = getRefusedActionText(status, citizenName);
-        if (refusedActionText !== null) {
-          // Each press replaces the toast of the press before
-          if (options.hasToast ?? true)
-            toast.error(refusedActionText, { id: "game_mfd_refused_action" });
-          return false;
-        }
+      const refusedActionText = getRefusedActionText(status, citizenName);
+      if (refusedActionText !== null) {
+        // Each press replaces the toast of the press before
+        if (options.hasToast ?? true)
+          toast.error(refusedActionText, { id: "game_mfd_refused_action" });
+        return false;
+      }
 
-        return requestAction(actionName, holdMilliseconds, options);
-      },
+      return requestAction(actionName, holdMilliseconds, options);
     },
-    newestValueAt: getNewestView(views)?.receivedAt ?? null,
   };
 };

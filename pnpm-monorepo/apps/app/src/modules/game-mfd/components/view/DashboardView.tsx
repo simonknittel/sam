@@ -5,7 +5,7 @@ import { useStoredValue } from "@/modules/common/utils/useStoredValue";
 import type { GameMfdDashboardDetails } from "@sam-monorepo/application";
 import clsx from "clsx";
 import { parseAsString, useQueryState } from "nuqs";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FaExpand } from "react-icons/fa6";
 import { useAutomaticPage } from "../../hooks/useAutomaticPage";
 import { useFullscreen } from "../../hooks/useFullscreen";
@@ -27,9 +27,9 @@ import { ExitFullscreenButton } from "./ExitFullscreenButton";
 const AUTOMATIC_PAGE_STORAGE_KEY = "game_mfd_is_page_automatic";
 
 /**
- * After an automatic switch, a change of the size of the panel or a change of
- * the citizens of a group widget, the finger of the user is possibly on its
- * way to a key that was there before
+ * After an automatic switch, the start or the end of the banner, or a change
+ * of the citizens of a group widget, the finger of the user is possibly on its
+ * way to a key or a button that was there before
  */
 const PRESS_BLOCK_MILLISECONDS = 500;
 
@@ -87,7 +87,12 @@ export const DashboardView = ({
     },
   });
 
-  const hasBanner = getBannerText(connection) !== null;
+  const bannerText = getBannerText(connection);
+  const [closedBannerText, setClosedBannerText] = useState<string | null>(null);
+  // A closed banner comes back when the state of the connection changes
+  if (closedBannerText !== null && closedBannerText !== bannerText)
+    setClosedBannerText(null);
+  const hasBanner = bannerText !== null && bannerText !== closedBannerText;
   useEffect(() => {
     keysMovedAtRef.current = performance.now();
   }, [hasBanner, groups.arrangement]);
@@ -138,12 +143,7 @@ export const DashboardView = ({
         </div>
       )}
 
-      <ConnectionBanner
-        connection={connection}
-        onBeforeOpenSharingPopover={fullscreen.exit}
-      />
-
-      <div className="min-h-0 flex-1">
+      <div className="relative isolate min-h-0 flex-1">
         <DashboardRuntimeProvider value={connection.runtime}>
           <DashboardGroupsProvider value={groups}>
             <DashboardPagesProvider
@@ -168,6 +168,14 @@ export const DashboardView = ({
             </DashboardPagesProvider>
           </DashboardGroupsProvider>
         </DashboardRuntimeProvider>
+
+        {hasBanner && (
+          <ConnectionBanner
+            connection={connection}
+            onBeforeOpenSharingPopover={fullscreen.exit}
+            onClose={() => setClosedBannerText(bannerText)}
+          />
+        )}
       </div>
     </div>
   );
