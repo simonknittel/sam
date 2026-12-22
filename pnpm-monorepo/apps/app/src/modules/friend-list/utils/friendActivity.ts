@@ -1,7 +1,6 @@
 import {
   CurrentStateStatus,
   getCurrentSessionState,
-  getNewestView,
   type CurrentStateView,
   type PresenceStateViews,
 } from "@/modules/remote-control-program/consumer/currentStates";
@@ -45,13 +44,6 @@ export interface FriendActivity {
   readonly contract: TrackedContract | null;
 }
 
-export interface FriendStatus {
-  /** Null for a citizen whose game sends no data now */
-  readonly activity: FriendActivity | null;
-  /** The arrival of the newest stale value. Null without one. */
-  readonly lastSeenAt: Date | null;
-}
-
 const getCurrentValue = <Id extends StateCapabilityId>(
   view: CurrentStateView<Id>,
 ) => (view.status === CurrentStateStatus.Current ? view.state : null);
@@ -68,47 +60,41 @@ const getUniverseActivity = (
   contract: playerStatus?.tracked_contract ?? null,
 });
 
-/** Derives the status of one citizen from the values that the viewer can read */
-export const getFriendStatus = ({
+/**
+ * Derives the activity of one citizen from the values that the viewer can
+ * read. Null for a citizen whose game sends no data now.
+ */
+export const getFriendActivity = ({
   playerStatus,
   location,
   gameSession,
-}: PresenceStateViews): FriendStatus => {
+}: PresenceStateViews): FriendActivity | null => {
   const currentPlayerStatus = getCurrentValue(playerStatus);
   const currentLocation = getCurrentValue(location);
   const currentGameSession = getCurrentValue(gameSession);
 
   const newestState =
     currentGameSession ?? currentPlayerStatus ?? currentLocation;
-  if (newestState === null)
-    return {
-      activity: null,
-      lastSeenAt:
-        getNewestView([playerStatus, location, gameSession])?.receivedAt ??
-        null,
-    };
+  if (newestState === null) return null;
 
   const sessionState = getCurrentSessionState(gameSession);
   const isInUniverse = !isOutsideOfUniverse(sessionState);
 
   return {
-    activity: {
-      sessionState,
-      gameEnvironment: newestState.game_environment,
-      ...getServerActivity(
-        isInUniverse ? (currentGameSession?.value.debug ?? null) : null,
-      ),
-      ...getUniverseActivity(
-        isInUniverse ? (currentPlayerStatus?.value ?? null) : null,
-        isInUniverse ? (currentLocation?.value ?? null) : null,
-      ),
-    },
-    lastSeenAt: null,
+    sessionState,
+    gameEnvironment: newestState.game_environment,
+    ...getServerActivity(
+      isInUniverse ? (currentGameSession?.value.debug ?? null) : null,
+    ),
+    ...getUniverseActivity(
+      isInUniverse ? (currentPlayerStatus?.value ?? null) : null,
+      isInUniverse ? (currentLocation?.value ?? null) : null,
+    ),
   };
 };
 
 /** The first snapshot of the citizen is missing */
-export const isFriendStatusLoading = ({
+export const isFriendActivityLoading = ({
   playerStatus,
   location,
   gameSession,

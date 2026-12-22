@@ -133,7 +133,6 @@ test("the friend list shows the viewer, who shares live data with them and what 
 
   const offlineSection = popover.getByRole("region", { name: "Offline (1)" });
   await expect(offlineSection).toContainText("friends-absent");
-  await expect(offlineSection).toContainText("vor 5 Minuten");
   await expect(popover).not.toContainText("friends-stranger");
 
   // The popover of the lineup status opens next to the list, and the list stays open

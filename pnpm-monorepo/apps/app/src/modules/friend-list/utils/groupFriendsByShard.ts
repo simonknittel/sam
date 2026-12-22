@@ -1,4 +1,4 @@
-import type { FriendActivity } from "./friendStatus";
+import type { FriendActivity } from "./friendActivity";
 
 export interface ShardGroup<Friend> {
   /** The name of the game. Null for the citizens without a known shard. */

@@ -15,11 +15,11 @@ import {
   FaPersonWalking,
   FaRocket,
 } from "react-icons/fa6";
+import type { FriendActivity } from "../utils/friendActivity";
 import {
   formatServerFramesPerSecond,
   formatVehicleType,
 } from "../utils/friendListTexts";
-import type { FriendActivity } from "../utils/friendStatus";
 import { FriendActivityRow } from "./FriendActivityRow";
 
 interface Props {

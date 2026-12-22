@@ -1,6 +1,6 @@
 import type { PresenceStateViews } from "@/modules/remote-control-program/consumer/currentStates";
 import type { CitizenReference } from "@sam-monorepo/application";
-import type { FriendActivity } from "../utils/friendStatus";
+import type { FriendActivity } from "../utils/friendActivity";
 import { groupFriendsByShard } from "../utils/groupFriendsByShard";
 import { ActiveFriend } from "./ActiveFriend";
 import { FriendItems } from "./FriendItems";

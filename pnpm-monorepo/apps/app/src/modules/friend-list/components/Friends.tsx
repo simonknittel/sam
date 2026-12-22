@@ -8,7 +8,10 @@ import {
   PRESENCE_CAPABILITY_IDS,
 } from "@sam-monorepo/domain";
 import { useMemo } from "react";
-import { getFriendStatus, isFriendStatusLoading } from "../utils/friendStatus";
+import {
+  getFriendActivity,
+  isFriendActivityLoading,
+} from "../utils/friendActivity";
 import { ActiveFriends } from "./ActiveFriends";
 import { FriendItems } from "./FriendItems";
 import { FriendSection } from "./FriendSection";
@@ -41,16 +44,14 @@ export const Friends = ({ friendList }: Props) => {
       location: getState(citizen.id, CapabilityId.Location),
       gameSession: getState(citizen.id, CapabilityId.GameSession),
     };
-    const status = getFriendStatus(views);
+    const activity = getFriendActivity(views);
 
     return {
       citizen,
       views,
-      ...status,
+      activity,
       // Until the first snapshot, the list keeps its sections
-      isActive: isFriendStatusLoading(views)
-        ? isActive
-        : status.activity !== null,
+      isActive: isFriendActivityLoading(views) ? isActive : activity !== null,
     };
   });
   const activeCitizens = citizensWithStatus.filter(({ isActive }) => isActive);
@@ -71,13 +72,8 @@ export const Friends = ({ friendList }: Props) => {
       {inactiveCitizens.length > 0 && (
         <FriendSection title="Offline" count={inactiveCitizens.length}>
           <FriendItems>
-            {inactiveCitizens.map(({ citizen, lastSeenAt }) => (
-              <InactiveFriend
-                key={citizen.id}
-                citizen={citizen}
-                lastSeenAt={lastSeenAt}
-                now={now}
-              />
+            {inactiveCitizens.map(({ citizen }) => (
+              <InactiveFriend key={citizen.id} citizen={citizen} />
             ))}
           </FriendItems>
         </FriendSection>

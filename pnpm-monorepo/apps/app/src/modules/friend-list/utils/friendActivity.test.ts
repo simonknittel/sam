@@ -12,7 +12,7 @@ import {
   type StateCapabilityId,
 } from "@sam-monorepo/domain";
 import { expect, test } from "vitest";
-import { getFriendStatus } from "./friendStatus";
+import { getFriendActivity } from "./friendActivity";
 
 const RECEIVED_AT = new Date("2026-12-18T20:00:00.000Z");
 
@@ -25,22 +25,18 @@ const NOT_SHARED = {
 const createView = <Id extends StateCapabilityId>(
   capabilityId: Id,
   value: unknown,
-  {
-    status = CurrentStateStatus.Current,
-    receivedAt = RECEIVED_AT,
-  }: {
-    readonly status?: CurrentStateStatus.Current | CurrentStateStatus.Stale;
-    readonly receivedAt?: Date;
-  } = {},
+  status:
+    | CurrentStateStatus.Current
+    | CurrentStateStatus.Stale = CurrentStateStatus.Current,
 ): CurrentStateView<Id> => ({
   status,
-  receivedAt,
+  receivedAt: RECEIVED_AT,
   state: {
     capability_id: capabilityId,
     value,
     game_environment: "LIVE",
     connector_id: ConnectorId.Grpc,
-    received_at: receivedAt.toISOString(),
+    received_at: RECEIVED_AT.toISOString(),
   } as unknown as StateOfCapability<Id>,
 });
 
@@ -73,8 +69,8 @@ const createViews = (
 test("a player in the universe has all values, in a ship and on foot", () => {
   const ship = { name: "RSI Apollo Medivac", type: 1 };
 
-  expect(getFriendStatus(createViews(GameSessionState.InGame, ship))).toEqual({
-    activity: {
+  expect(getFriendActivity(createViews(GameSessionState.InGame, ship))).toEqual(
+    {
       sessionState: GameSessionState.InGame,
       gameEnvironment: "LIVE",
       shard: SHARD,
@@ -84,22 +80,21 @@ test("a player in the universe has all values, in a ship and on foot", () => {
       locomotion: null,
       contract: CONTRACT,
     },
-    lastSeenAt: null,
-  });
+  );
   expect(
-    getFriendStatus(createViews(GameSessionState.InGame, null)).activity,
+    getFriendActivity(createViews(GameSessionState.InGame, null)),
   ).toMatchObject({ vehicle: null, locomotion: GameLocomotion.OnFoot });
 });
 
 test("a server value of 0 is a missing value", () => {
   expect(
-    getFriendStatus(createViews(GameSessionState.InGame, null, 0)).activity,
+    getFriendActivity(createViews(GameSessionState.InGame, null, 0)),
   ).toMatchObject({ shard: SHARD, serverFramesPerSecond: null });
 });
 
 test("the main menu hides the last values of the universe", () => {
   expect(
-    getFriendStatus(createViews(GameSessionState.FrontEnd, null)).activity,
+    getFriendActivity(createViews(GameSessionState.FrontEnd, null)),
   ).toEqual({
     sessionState: GameSessionState.FrontEnd,
     gameEnvironment: "LIVE",
@@ -114,11 +109,11 @@ test("the main menu hides the last values of the universe", () => {
 
 test("a player who shares only the location is active without a session state", () => {
   expect(
-    getFriendStatus({
+    getFriendActivity({
       playerStatus: NOT_SHARED,
       location: createView(CapabilityId.Location, { locations: LOCATIONS }),
       gameSession: NOT_SHARED,
-    }).activity,
+    }),
   ).toMatchObject({
     sessionState: null,
     gameEnvironment: "LIVE",
@@ -126,22 +121,20 @@ test("a player who shares only the location is active without a session state", 
   });
 });
 
-test("only stale values give the time of the newest one and no activity", () => {
-  const newest = new Date(RECEIVED_AT.getTime() + 60_000);
-
+test("only stale values give no activity", () => {
   expect(
-    getFriendStatus({
+    getFriendActivity({
       playerStatus: NOT_SHARED,
       location: createView(
         CapabilityId.Location,
         { locations: LOCATIONS },
-        { status: CurrentStateStatus.Stale },
+        CurrentStateStatus.Stale,
       ),
       gameSession: createView(
         CapabilityId.GameSession,
         { state: GameSessionState.InGame, debug: null },
-        { status: CurrentStateStatus.Stale, receivedAt: newest },
+        CurrentStateStatus.Stale,
       ),
     }),
-  ).toEqual({ activity: null, lastSeenAt: newest });
+  ).toBeNull();
 });
