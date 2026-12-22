@@ -185,11 +185,7 @@ export class BrowserRuntimeController {
     this.#entrySubscriberCount += 1;
 
     const connection = this.#connection;
-    if (
-      this.#entrySubscriberCount === 1 &&
-      connection !== null &&
-      connection.leadership === null
-    )
+    if (this.#entrySubscriberCount === 1 && connection?.leadership === null)
       this.#post(connection, {
         type: TabMessageType.SnapshotRequested,
         includesEntries: true,

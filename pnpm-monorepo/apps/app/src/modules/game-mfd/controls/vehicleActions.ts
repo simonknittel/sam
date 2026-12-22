@@ -23,7 +23,4 @@ const VEHICLE_ACTION_NAMES: ReadonlySet<string> = new Set(
 export const isActionInactive = (
   actionName: GameActionName,
   state: PlayerStatusState | null,
-) =>
-  state !== null &&
-  state.value.vehicle === null &&
-  VEHICLE_ACTION_NAMES.has(actionName);
+) => state?.value.vehicle === null && VEHICLE_ACTION_NAMES.has(actionName);

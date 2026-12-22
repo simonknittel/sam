@@ -16,9 +16,9 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@aws-sdk/client-eventbridge": "3.1188.0",
-    "@aws-sdk/client-s3": "3.1188.0",
-    "@aws-sdk/s3-request-presigner": "3.1188.0",
+    "@aws-sdk/client-eventbridge": "3.1190.0",
+    "@aws-sdk/client-s3": "3.1190.0",
+    "@aws-sdk/s3-request-presigner": "3.1190.0",
     "@paralleldrive/cuid2": "3.3.0",
     "@sam-monorepo/application": "workspace:*",
     "@sam-monorepo/database": "workspace:*",
@@ -31,7 +31,7 @@
     "@sam-monorepo/wiki-editor": "workspace:*",
     "@types/node": "26.6.12",
     "typescript": "7.0.2",
-    "vite": "8.4.2",
+    "vite": "8.4.3",
     "vitest": "5.1.2"
   }
 }
