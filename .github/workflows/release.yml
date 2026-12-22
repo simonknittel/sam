@@ -116,7 +116,7 @@ jobs:
           node-version-file: "pnpm-monorepo/.nvmrc"
 
       - name: Install Vercel CLI
-        run: npm install --global vercel@68.9.0
+        run: npm install --global vercel@69.2.0
 
       # Exchanges the OIDC token of the job for a short-lived Vercel token, and
       # sets VERCEL_TOKEN and VERCEL_ORG_ID for the next steps
