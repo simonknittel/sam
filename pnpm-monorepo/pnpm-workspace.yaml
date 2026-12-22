@@ -15,14 +15,11 @@ syncInjectedDepsAfterScripts:
   - migrate:dev
 
 overrides:
-  bn.js@<4.12.3: ">=4.12.3"
-  # GHSA-ghv9-86vm-4v8m. Exact, because a range resolves to the major 8.
-  cross-spawn@>=7.0.0 <7.1.0: 7.1.2
-  fast-xml-parser@>=5.0.0 <5.3.8: ">=5.12.0"
-  jws@=4.0.0: ">=4.0.1"
   "@auth/core": 0.41.3
-  "@types/react": 19.3.3
+  "@types/react": 19.3.4
   "@types/react-dom": 19.3.0
+  # See "Held versions" in docs/development/dependency-updates.md
+  prosemirror-view: 1.42.6
   zod-validation-error: 5.0.0
   # eslint-config-next depends on `typescript-eslint: ^8.56.0`, which resolves
   # to a second copy of the package next to the exact version that apps/app
@@ -30,7 +27,7 @@ overrides:
   # and apps/app/eslint.config.mjs register two different plugin objects under
   # the name `@typescript-eslint`. Keep this in sync with the version in
   # apps/app/package.json.
-  typescript-eslint: 8.75.0
+  typescript-eslint: 8.76.0
 
 preferFrozenLockfile: true
 saveExact: true
@@ -91,4 +88,6 @@ minimumReleaseAgeExclude:
     "@next/swc-win32-x64-msvc@16.5.2",
     eslint-config-next@16.5.2,
     next@16.5.2,
+    # Security update: GHSA-25qv-j4h4-x525 and GHSA-8862-65x6-997w
+    ws@8.23.4,
   ]

@@ -22,16 +22,16 @@
     "@sam-monorepo/infrastructure": "workspace:*",
     "jose": "6.3.1",
     "unleash-client": "6.12.2",
-    "ws": "8.23.2",
+    "ws": "8.23.4",
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@testcontainers/postgresql": "12.2.2",
+    "@testcontainers/postgresql": "12.2.3",
     "@types/node": "26.6.12",
     "@types/ws": "8.18.2",
-    "tsx": "4.23.15",
+    "tsx": "4.23.16",
     "typescript": "7.0.2",
-    "vite": "8.4.2",
+    "vite": "8.4.3",
     "vitest": "5.1.2"
   }
 }
