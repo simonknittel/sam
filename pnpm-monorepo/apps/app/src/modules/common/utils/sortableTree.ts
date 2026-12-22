@@ -215,8 +215,7 @@ export const isSameTreeDropSlot = (
 ) =>
   first === second ||
   (first !== null &&
-    second !== null &&
-    first.parentId === second.parentId &&
+    first.parentId === second?.parentId &&
     first.index === second.index);
 
 const isTreeDropSlotAllowed = (
