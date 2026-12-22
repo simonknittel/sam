@@ -62,7 +62,10 @@ export const EditorGrid = ({
   onRemove,
 }: Props) => {
   const { columns, rows, widgets } = page;
-  const { width, containerRef, mounted } = useContainerWidth();
+  // Without the measured width, the widgets move from the places of a default width to their own places
+  const { width, containerRef, mounted } = useContainerWidth({
+    measureBeforeMount: true,
+  });
 
   const handleChangeEnd: EventCallback = (_layout, _oldItem, item) => {
     const widget = widgets.find(({ id }) => id === item?.i);
@@ -81,7 +84,8 @@ export const EditorGrid = ({
     <HudPanel columns={columns} rows={rows} spacing={spacing}>
       <div
         ref={containerRef}
-        className="col-span-full row-span-full outline outline-(--hud-faint)"
+        // The page fades in when the user opens it
+        className="col-span-full row-span-full outline outline-(--hud-faint) transition-opacity duration-200 starting:opacity-0"
         onPointerDown={(event) => {
           const isWidget =
             event.target instanceof Element &&
