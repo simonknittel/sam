@@ -68,6 +68,7 @@ export const useSearchRecording = (
     mutate({
       place,
       query: endedSearch.query,
+      type: endedSearch.type,
       exactHitCount: endedSearch.exactHits.length,
       meaningHitCount: endedSearch.isComplete
         ? endedSearch.meaningHits.length

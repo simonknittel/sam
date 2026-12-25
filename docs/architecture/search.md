@@ -32,17 +32,19 @@ The language model uses the CPU of the server for each search by meaning. The Un
 
 Past events and closed tasks count less than current items. Hits by meaning show all current items first.
 
+In Ctrl+K and in the Spynet searches, a user can limit the search to one type of content. `listSearchContentTypes()` gives only the types in which the user can find something.
+
 The same search runs in all places. Only the types of content are different: Ctrl+K and the MCP tool `search` find all types, the Spynet searches find the types of the app Spynet, and the wiki search finds the pages of one wiki or of one briefing. The tool settings of an MCP client do not limit the hits of `search`.
 
 ## The record of a finished search
 
 Each search leaves one record when it is finished: when the user opens a hit, closes the search or replaces its text, and for an MCP client after each call. A text that opens an entry of the menu or a wiki tag leaves no record. The traces also contain the search terms while the user types, because the browser sends them in the URL of the request.
 
-| Record                                 | Content                                                              | Reader                                |
-| -------------------------------------- | -------------------------------------------------------------------- | ------------------------------------- |
-| "Search finished" in the app log       | The search term, the user, the number of hits and the opened hit     | The maintainers, for search analytics |
-| An event in the system log (web app)   | The search term and the place                                        | Users who can read the system log     |
-| An event in the system log (MCP tools) | The arguments of the tool, like for each read tool of the MCP server | Users who can read the system log     |
+| Record                                 | Content                                                                      | Reader                                |
+| -------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------- |
+| "Search finished" in the app log       | The search term, the filter, the user, the number of hits and the opened hit | The maintainers, for search analytics |
+| An event in the system log (web app)   | The search term, the filter and the place                                    | Users who can read the system log     |
+| An event in the system log (MCP tools) | The arguments of the tool, like for each read tool of the MCP server         | Users who can read the system log     |
 
 The app log usually contains no personal data. This record is the one exception, see `logFinishedSearch()`.
 

@@ -1,4 +1,7 @@
-import { SEARCH_QUERY_MINIMUM_LENGTH } from "@sam-monorepo/domain";
+import {
+  SEARCH_QUERY_MINIMUM_LENGTH,
+  type SearchContentType,
+} from "@sam-monorepo/domain";
 
 export enum SearchStatus {
   Idle = "idle",
@@ -9,6 +12,8 @@ export enum SearchStatus {
 
 /** The text of the search field, and the two delayed copies that are searched */
 export interface SearchTerms {
+  /** The filter of the user. Null: all types. */
+  readonly type: SearchContentType | null;
   readonly current: string;
   readonly exact: string;
   readonly meaning: string;
@@ -27,6 +32,7 @@ interface SearchRequest<Hit> {
 export interface SearchState<Hit> {
   readonly status: SearchStatus;
   readonly query: string;
+  readonly type: SearchContentType | null;
   readonly exactHits: readonly Hit[];
   /** Without the items that are already exact hits */
   readonly meaningHits: readonly Hit[];
@@ -36,9 +42,10 @@ export interface SearchState<Hit> {
   readonly durationMilliseconds: number | null;
 }
 
-const withoutHits = (status: SearchStatus, { current }: SearchTerms) => ({
+const withoutHits = (status: SearchStatus, { current, type }: SearchTerms) => ({
   status,
   query: current,
+  type,
   exactHits: [],
   meaningHits: [],
   isComplete: status !== SearchStatus.Loading,
@@ -69,6 +76,7 @@ export const getSearchState = <Hit extends { readonly id: string }>(
   return {
     status: SearchStatus.Success,
     query: terms.current,
+    type: terms.type,
     exactHits: exact.data.hits,
     meaningHits: isMeaningCurrent
       ? (meaning.data?.hits ?? []).filter(({ id }) => !exactIds.has(id))

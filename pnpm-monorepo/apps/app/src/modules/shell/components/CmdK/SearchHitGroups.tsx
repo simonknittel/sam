@@ -3,6 +3,7 @@ import {
   type SearchState,
 } from "@/modules/search/utils/getSearchState";
 import type { LinkedSearchHit } from "@sam-monorepo/application";
+import { SEARCH_QUERY_MINIMUM_LENGTH } from "@sam-monorepo/domain";
 import { Command } from "cmdk";
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
@@ -25,7 +26,13 @@ export const SearchHitGroups = <Hit extends LinkedSearchHit>({
 }: Props<Hit>) => {
   switch (status) {
     case SearchStatus.Idle:
-      return null;
+      return showsEmptyMessage ? (
+        <Command.Group heading={heading}>
+          <Command.Item disabled>
+            Mindestens {SEARCH_QUERY_MINIMUM_LENGTH} Zeichen eingeben
+          </Command.Item>
+        </Command.Group>
+      ) : null;
 
     case SearchStatus.Loading:
       return (

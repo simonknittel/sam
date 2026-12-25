@@ -1,3 +1,7 @@
+import { CommandMenuPage } from "@/modules/apps/utils/types";
+import { SearchTypeFilter } from "@/modules/search/components/SearchTypeFilter";
+import { useSearchContentTypes } from "@/modules/search/hooks/useSearchContentTypes";
+import { AppId } from "@sam-monorepo/domain";
 import clsx from "clsx";
 import { Command } from "cmdk";
 import { type MouseEventHandler } from "react";
@@ -7,8 +11,25 @@ import { useCmdKContext } from "./CmdKContext";
 import { List } from "./List";
 
 export const CmdKDialog = () => {
-  const { open, setOpen, search, setSearch, pages, setPages } =
-    useCmdKContext();
+  const {
+    open,
+    setOpen,
+    search,
+    setSearch,
+    searchType,
+    setSearchType,
+    pages,
+    setPages,
+  } = useCmdKContext();
+  const page = pages.at(-1);
+  const isSpynetSearch = page === CommandMenuPage.SpynetSearch;
+  const types = useSearchContentTypes(
+    open,
+    isSpynetSearch ? AppId.Spynet : undefined,
+  );
+  /** The other pages of the menu do not search in the content */
+  const isTypeFilterVisible =
+    search.trim() !== "" && (page === undefined || isSpynetSearch);
 
   /** The text belongs to the page, thus the page before starts without it */
   const goBack = () => {
@@ -60,6 +81,15 @@ export const CmdKDialog = () => {
           </button>
         )}
       </div>
+
+      {isTypeFilterVisible && (
+        <SearchTypeFilter
+          types={types}
+          selectedType={searchType}
+          onSelect={setSearchType}
+          className="mx-4 mb-3"
+        />
+      )}
 
       <List />
     </Command.Dialog>

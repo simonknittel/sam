@@ -308,3 +308,38 @@ test("the Cmd+K search opens a citizen", async ({
   ).toBeVisible();
   await expect(page).toHaveURL(`/app/spynet/citizen/${target.entity.id}`);
 });
+
+test("a chip limits the tile to one source, and an empty text removes it", async ({
+  page,
+  prisma,
+  signIn,
+  synchronizeSearchIndex,
+}) => {
+  const viewer = await createCitizen(prisma, {
+    handle: "sternwacht",
+    permissionStrings: ["citizen;read", "organization;read"],
+  });
+  const organization = await createOrganization(
+    prisma,
+    viewer,
+    "Sternwacht Kollektiv",
+    "STERNW",
+  );
+  await synchronizeSearchIndex();
+  await signIn(viewer.user);
+
+  await searchInTile(page, "sternwacht", hitOf(page, organization.id));
+  await expect(tileHits(page)).toHaveCount(2);
+
+  // With the keyboard: the popup is not next to the input in the document
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Citizens" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  await expect(tileHits(page)).toHaveCount(1);
+  await expect(hitOf(page, organization.id)).toBeVisible();
+
+  await tileInput(page).fill("");
+  await tileInput(page).fill("sternwacht");
+  await expect(tileHits(page)).toHaveCount(2);
+});

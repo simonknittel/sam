@@ -1,15 +1,11 @@
 import { getApplicationContext, toActor } from "@/modules/application";
-import {
-  findLinkedSearchHits,
-  searchQuerySchema,
-} from "@sam-monorepo/application";
-import { SearchMatchKind } from "@sam-monorepo/domain";
-import * as z from "zod";
+import { findLinkedSearchHits } from "@sam-monorepo/application";
 import { protectedProcedure, toTrpcError } from "../../trpc";
+import { searchInputSchema } from "./searchInputSchema";
 import { withDuration } from "./withDuration";
 
 export const find = protectedProcedure
-  .input(z.object({ query: searchQuerySchema, match: z.enum(SearchMatchKind) }))
+  .input(searchInputSchema)
   .query(async ({ ctx, input }) => {
     try {
       const actor = await toActor(ctx.session);

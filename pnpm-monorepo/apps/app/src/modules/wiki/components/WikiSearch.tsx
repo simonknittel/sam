@@ -40,7 +40,8 @@ interface Props {
 
 const useWikiSearch = (input: string) => {
   const { container, variantId } = useWikiPageHrefMode();
-  const terms = useSearchTerms(input);
+  // The pages of a wiki are one type, thus the search has no filter
+  const terms = useSearchTerms(input, null);
   const scope = {
     container: container ?? undefined,
     variantId: variantId ?? undefined,

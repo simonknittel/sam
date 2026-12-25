@@ -34,6 +34,7 @@ import { requestGameAction } from "./routers/remoteControlProgram/requestGameAct
 import { watchCurrentStates } from "./routers/remoteControlProgram/watchCurrentStates";
 import { getAssignableRoles } from "./routers/roles/getAssignableRoles";
 import { find as findSearchHits } from "./routers/search/find";
+import { listTypes as listSearchTypes } from "./routers/search/listTypes";
 import { recordFinished as recordFinishedSearch } from "./routers/search/recordFinished";
 import { getRolesForSalaries } from "./routers/silc/getRolesForSalaries";
 import { search as searchSpynet } from "./routers/spynet/search";
@@ -117,6 +118,7 @@ export const appRouter = createTRPCRouter({
   }),
   search: createTRPCRouter({
     find: findSearchHits,
+    listTypes: listSearchTypes,
     recordFinished: recordFinishedSearch,
   }),
   spynet: createTRPCRouter({

@@ -8,6 +8,7 @@ const answerWith = (...ids: string[]) => ({
   isError: false,
 });
 const termsOf = (current: string, exact = current, meaning = exact) => ({
+  type: null,
   current,
   exact,
   meaning,

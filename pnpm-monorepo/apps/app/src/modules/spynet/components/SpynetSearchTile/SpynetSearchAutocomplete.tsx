@@ -1,6 +1,8 @@
 "use client";
 
 import { AsciiSpinner } from "@/modules/common/components/AsciiSpinner";
+import { SearchTypeFilter } from "@/modules/search/components/SearchTypeFilter";
+import { useSearchContentTypes } from "@/modules/search/hooks/useSearchContentTypes";
 import { useSearchRecording } from "@/modules/search/hooks/useSearchRecording";
 import {
   SearchStatus,
@@ -9,15 +11,23 @@ import {
 import { useSpynetSearch } from "@/modules/spynet/hooks/useSpynetSearch";
 import { Autocomplete } from "@base-ui/react/autocomplete";
 import type { SpynetSearchHit } from "@sam-monorepo/application";
-import { SearchPlace } from "@sam-monorepo/domain";
-import { useRef, useState, type ReactNode } from "react";
+import {
+  AppId,
+  SearchPlace,
+  type SearchContentType,
+} from "@sam-monorepo/domain";
+import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { FaSearch, FaTimes } from "react-icons/fa";
 import { SpynetSearchAutocompleteHit } from "./SpynetSearchAutocompleteHit";
 
 export const SpynetSearchAutocomplete = () => {
   const [query, setQuery] = useState("");
+  const [type, setType] = useState<SearchContentType | null>(null);
   const [isOpenRequested, setIsOpenRequested] = useState(false);
-  const search = useSpynetSearch(query);
+  const search = useSpynetSearch(query, type);
+  const types = useSearchContentTypes(isOpenRequested, AppId.Spynet);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const filterRef = useRef<HTMLDivElement>(null);
   const endedQueryRef = useRef<string | null>(null);
   const { status, exactHits, meaningHits } = search;
   const { recordOpenedHit, recordClosedSearch } = useSearchRecording(
@@ -26,13 +36,39 @@ export const SpynetSearchAutocomplete = () => {
     endedQueryRef,
   );
 
+  /**
+   * The popup is not next to the input in the document. Without this, the Tab
+   * key goes past the chips and closes the popup.
+   */
+  const handleKeyDown = (event: KeyboardEvent) => {
+    const input = inputRef.current;
+    const firstChip = filterRef.current?.querySelector("button");
+    if (!input || !firstChip) return;
+
+    if (event.key === "Escape") {
+      input.focus();
+    } else if (event.key === "Tab") {
+      const [start, end] = event.shiftKey
+        ? [firstChip, input]
+        : [input, firstChip];
+      if (event.target !== start) return;
+
+      event.preventDefault();
+      end.focus();
+    }
+  };
+
   return (
     <Autocomplete.Root
       items={[...exactHits, ...meaningHits]}
       // The server sorts and filters the hits, thus Base UI must show all of them
       filter={null}
       value={query}
-      onValueChange={setQuery}
+      onValueChange={(value) => {
+        setQuery(value);
+        // Each new search is in all types, like in the menu of Ctrl+K
+        if (value === "") setType(null);
+      }}
       open={isOpenRequested && status !== SearchStatus.Idle}
       onOpenChange={(isOpen) => {
         setIsOpenRequested(isOpen);
@@ -48,6 +84,8 @@ export const SpynetSearchAutocomplete = () => {
         />
 
         <Autocomplete.Input
+          ref={inputRef}
+          onKeyDown={handleKeyDown}
           aria-label="Spynet durchsuchen"
           placeholder="Suche"
           className="size-full min-w-0 flex-1 bg-transparent text-white outline-hidden placeholder:text-neutral-500"
@@ -73,7 +111,18 @@ export const SpynetSearchAutocomplete = () => {
           align="start"
           className="z-30 outline-hidden"
         >
-          <Autocomplete.Popup className="max-h-[min(var(--available-height),40rem)] w-(--anchor-width) max-w-(--available-width) overflow-y-auto overscroll-contain rounded-secondary bg-neutral-800 shadow-lg shadow-black/50">
+          <Autocomplete.Popup
+            onKeyDown={handleKeyDown}
+            className="max-h-[min(var(--available-height),40rem)] w-(--anchor-width) max-w-(--available-width) overflow-y-auto overscroll-contain rounded-secondary bg-neutral-800 shadow-lg shadow-black/50"
+          >
+            <SearchTypeFilter
+              ref={filterRef}
+              types={types}
+              selectedType={type}
+              onSelect={setType}
+              className="p-2"
+            />
+
             <Autocomplete.Status>
               <StatusMessage search={search} />
             </Autocomplete.Status>

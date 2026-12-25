@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import {
   AuditEventType,
+  SearchContentType,
   SearchPlace,
   WikiPageVisibilityChoice,
 } from "@sam-monorepo/domain";
@@ -177,6 +178,81 @@ test("each finished search is recorded one time", async ({
         { query: "falkenaug", place: SearchPlace.Spynet },
       ].map((input) => ({ arguments: input })),
     );
+});
+
+test("a chip limits the search to one source", async ({
+  page,
+  prisma,
+  signIn,
+  synchronizeSearchIndex,
+}) => {
+  const viewer = await createCitizen(prisma, {
+    handle: "falkenauge",
+    permissionStrings: ["citizen;read", "event;read"],
+  });
+  const wikiPage = await createWikiPage(prisma, {
+    title: "Changelog der Falken",
+    visibility: WikiPageVisibilityChoice.Public,
+  });
+  await synchronizeSearchIndex();
+  await signIn(viewer.user);
+
+  const options = menuOf(page).getByRole("option");
+  const filter = menuOf(page).getByRole("group", {
+    name: "Nach Quelle filtern",
+  });
+  const wikiChip = filter.getByRole("button", { name: "Wiki" });
+  const input = menuOf(page).getByPlaceholder("Suche ...");
+
+  await searchInMenu(page, "falken", options.first());
+  await expect(options).toHaveCount(2);
+  // The viewer can read events, but no event exists
+  await expect(filter.getByRole("button")).toHaveText(["Citizens", "Wiki"]);
+
+  await wikiChip.click();
+  await expect(wikiChip).toHaveAttribute("aria-pressed", "true");
+  await expect(options).toHaveCount(1);
+  await expect(options).toContainText("Changelog der Falken");
+  await expect(input).toBeFocused();
+
+  // The second click finds everything again, also with the keyboard
+  await wikiChip.press("Enter");
+  await expect(wikiChip).toHaveAttribute("aria-pressed", "false");
+  await expect(options).toHaveCount(2);
+
+  // The filter stays for a changed text, and also hides the entries of the menu
+  await wikiChip.click();
+  await input.fill("changelog");
+  await expect(options).toHaveCount(1);
+  await expect(options).toContainText("Changelog der Falken");
+
+  // An empty text removes the filter
+  await input.fill("");
+  await input.fill("falken");
+  await expect(options).toHaveCount(2);
+  await expect(wikiChip).toHaveAttribute("aria-pressed", "false");
+
+  await wikiChip.click();
+  await expect(options).toHaveCount(1);
+  await input.press("Enter");
+  await expect(page).toHaveURL(`/app/wiki/${wikiPage.id}/${wikiPage.slug}`);
+
+  await expect
+    .poll(async () => {
+      const events = await prisma.auditEvent.findMany({
+        where: { type: AuditEventType.CONTENT_SEARCHED },
+        select: { data: true },
+        orderBy: { createdAt: "asc" },
+      });
+      return events.map(({ data }) => data);
+    })
+    .toContainEqual({
+      arguments: {
+        query: "falken",
+        place: SearchPlace.CommandMenu,
+        types: [SearchContentType.WikiPage],
+      },
+    });
 });
 
 test("the entries of Ctrl+K stay on top and selected while the hits arrive", async ({

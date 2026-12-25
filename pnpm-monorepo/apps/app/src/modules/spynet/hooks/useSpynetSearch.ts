@@ -4,18 +4,21 @@ import {
 } from "@/modules/search/hooks/useSearchTerms";
 import { getSearchState } from "@/modules/search/utils/getSearchState";
 import { api } from "@/trpc/react";
-import { SearchMatchKind } from "@sam-monorepo/domain";
+import { SearchMatchKind, type SearchContentType } from "@sam-monorepo/domain";
 
 /** The search in everything that belongs to the Spynet */
-export const useSpynetSearch = (input: string) => {
-  const terms = useSearchTerms(input);
+export const useSpynetSearch = (
+  input: string,
+  type: SearchContentType | null,
+) => {
+  const terms = useSearchTerms(input, type);
 
   const exact = api.spynet.search.useQuery(
-    { query: terms.exact, match: SearchMatchKind.Exact },
+    { query: terms.exact, match: SearchMatchKind.Exact, type },
     getSearchQueryOptions(terms.exact),
   );
   const meaning = api.spynet.search.useQuery(
-    { query: terms.meaning, match: SearchMatchKind.Meaning },
+    { query: terms.meaning, match: SearchMatchKind.Meaning, type },
     getSearchQueryOptions(terms.meaning),
   );
 

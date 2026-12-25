@@ -72,7 +72,7 @@ const useMenuActions = () => {
 };
 
 export const List = () => {
-  const { search, pages, appEntries } = useCmdKContext();
+  const { search, searchType, pages, appEntries } = useCmdKContext();
   const { close } = useMenuActions();
   const createItems = useCreateItems();
 
@@ -90,7 +90,7 @@ export const List = () => {
       {appPageEntry && <AppPage entry={appPageEntry} />}
 
       {page === CommandMenuPage.SpynetSearch && (
-        <SpynetSearchPage query={search} onSelect={close} />
+        <SpynetSearchPage query={search} type={searchType} onSelect={close} />
       )}
     </Command.List>
   );
@@ -98,9 +98,9 @@ export const List = () => {
 
 /** All apps, and with a search also the hits from their content */
 const RootPage = () => {
-  const { search, appEntries, endedQueryRef } = useCmdKContext();
+  const { search, searchType, appEntries, endedQueryRef } = useCmdKContext();
   const { close, navigate, openPage, openTarget } = useMenuActions();
-  const contentSearch = useContentSearch(search);
+  const contentSearch = useContentSearch(search, searchType);
   const { recordOpenedHit, discardSearch } = useSearchRecording(
     SearchPlace.CommandMenu,
     contentSearch,
@@ -165,10 +165,15 @@ const RootPage = () => {
       }),
     ),
   );
-  const visibleItems =
-    search.trim() === ""
-      ? sortedItems
-      : filterMenuItems([...sortedItems, ...subItems], search);
+
+  const getVisibleItems = () => {
+    if (search.trim() === "") return sortedItems;
+    // The user wants only the hits of one source
+    if (searchType) return [];
+
+    return filterMenuItems([...sortedItems, ...subItems], search);
+  };
+  const visibleItems = getVisibleItems();
 
   return (
     <>
