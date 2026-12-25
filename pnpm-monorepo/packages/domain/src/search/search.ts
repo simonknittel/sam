@@ -1,0 +1,41 @@
+/**
+ * The types of content in the search index. The index stores the values: a
+ * changed value makes the index job send all content of the type again.
+ */
+export enum SearchContentType {
+  Citizen = "citizen",
+  Organization = "organization",
+  Note = "note",
+  WikiPage = "wiki_page",
+  /** The pages of the briefings of the events and of the event templates */
+  BriefingPage = "briefing_page",
+  Event = "event",
+  EventTemplate = "event_template",
+  Task = "task",
+  Role = "role",
+  ShipVariant = "ship_variant",
+  CareerFlow = "career_flow",
+  GameMfdDashboard = "game_mfd_dashboard",
+}
+
+/** Why a hit is in the results */
+export enum SearchMatchKind {
+  /** The words of the search are in the content */
+  Exact = "exact",
+  /** A language model finds the content similar to the search */
+  Meaning = "meaning",
+}
+
+/** The start of the names of the indexes of the search engine */
+export const DEFAULT_SEARCH_INDEX_PREFIX = "sam";
+
+export const SEARCH_QUERY_MINIMUM_LENGTH = 2;
+export const SEARCH_QUERY_MAXIMUM_LENGTH = 200;
+
+/**
+ * The marks around the matched words in the titles and the previews of the
+ * hits. Control characters do not occur in the content, thus a split at them
+ * is unambiguous (HTML tags can occur in the content).
+ */
+export const SEARCH_MARK_START = "\u0001";
+export const SEARCH_MARK_END = "\u0002";

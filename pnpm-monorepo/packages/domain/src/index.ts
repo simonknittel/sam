@@ -411,6 +411,15 @@ export {
   ROLE_TAG_DESCRIPTION_MAXIMUM_LENGTH,
   ROLE_TAG_NAME_MAXIMUM_LENGTH,
 } from "./roles/roleTagLimits.js";
+export {
+  DEFAULT_SEARCH_INDEX_PREFIX,
+  SEARCH_MARK_END,
+  SEARCH_MARK_START,
+  SEARCH_QUERY_MAXIMUM_LENGTH,
+  SEARCH_QUERY_MINIMUM_LENGTH,
+  SearchContentType,
+  SearchMatchKind,
+} from "./search/search.js";
 export { getInGameYear } from "./seasonal/inGameYear.js";
 export {
   SEASONAL_EVENT_DEFINITIONS,
