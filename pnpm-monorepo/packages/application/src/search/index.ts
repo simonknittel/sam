@@ -7,6 +7,10 @@ export {
   type SearchHit,
 } from "./findSearchHits.js";
 export {
+  listSearchContentTypes,
+  type AvailableSearchContentType,
+} from "./listSearchContentTypes.js";
+export {
   recordFinishedSearch,
   recordFinishedSearchInputSchema,
   type RecordFinishedSearchInput,

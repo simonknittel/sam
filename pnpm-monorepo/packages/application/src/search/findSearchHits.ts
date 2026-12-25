@@ -80,7 +80,7 @@ type VisibleIds = ReadonlyMap<SearchContentDefinition, ReadonlySet<string>>;
  * A type whose ids do not load is not in the result, thus an error in one app
  * does not stop the search of the others
  */
-const loadVisibleIds = async (
+export const loadVisibleIds = async (
   context: ApplicationContext,
   actor: Actor,
   definitions: readonly SearchContentDefinition[],

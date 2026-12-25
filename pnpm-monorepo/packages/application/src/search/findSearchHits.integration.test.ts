@@ -39,6 +39,7 @@ import {
 import type { WikiScopeTarget } from "../wiki/wikiScope.js";
 import { findWikiSearchResults } from "../wiki/wikiSearch.js";
 import { findLinkedSearchHits, findSearchHits } from "./findSearchHits.js";
+import { listSearchContentTypes } from "./listSearchContentTypes.js";
 import { searchContent } from "./searchContent.js";
 import { GLOBAL_SEARCH_CONTENT_TYPES } from "./searchContentDefinitions.js";
 import { synchronizeSearchIndex } from "./synchronizeSearchIndex.js";
@@ -516,6 +517,30 @@ describe("findSearchHits", () => {
   });
 });
 
+test("listSearchContentTypes gives only the types in which the actor finds something", async () => {
+  const { context } = createSearchStack();
+  const listTypes = async (actor: Actor) =>
+    (await listSearchContentTypes(context, actor)).map(({ type }) => type);
+
+  expect(await listTypes(createActorWith([]))).toEqual([
+    SearchContentType.WikiPage,
+  ]);
+  // The actor sees the role, but cannot open its page
+  expect(
+    await listTypes(
+      createActorWith([
+        "citizen;read",
+        "event;read",
+        "otherRole;read;roleId=role",
+      ]),
+    ),
+  ).toEqual([
+    SearchContentType.Citizen,
+    SearchContentType.WikiPage,
+    SearchContentType.Event,
+  ]);
+});
+
 describe("searchContent", () => {
   test("searches by meaning only in the types with texts, and gives an item one time", async () => {
     const { context, requests } = createSearchStack();
@@ -574,6 +599,18 @@ describe("the search of one app", () => {
       [OWNER.id, SearchContentType.Citizen],
       [VIEWER.id, SearchContentType.Citizen],
     ]);
+
+    const findOfType = async (type: SearchContentType) =>
+      (
+        await findSpynetSearchHits(context, actor, {
+          ...EXACT_SEARCH,
+          types: [type],
+        })
+      ).map(({ id }) => id);
+    expect(await findOfType(SearchContentType.Organization)).toEqual([
+      "organization",
+    ]);
+    expect(await findOfType(SearchContentType.Event)).toEqual([]);
   });
 
   test("the search for citizens and organizations refuses an actor without a permission", async () => {

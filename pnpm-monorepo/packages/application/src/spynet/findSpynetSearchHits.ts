@@ -27,12 +27,14 @@ const PROFILE_TYPES: ReadonlySet<SearchContentType> = new Set([
 export const findSpynetSearchHits = (
   context: ApplicationContext,
   actor: Actor,
-  input: Pick<FindSearchHitsInput, "query" | "match" | "limit">,
+  { types, ...input }: FindSearchHitsInput,
 ): Promise<SpynetSearchHit[]> =>
   withSpan(context, "findSpynetSearchHits", async () => {
     const hits = await findLinkedSearchHits(context, actor, {
       ...input,
-      types: getSearchContentTypesOfApp(AppId.Spynet),
+      types: getSearchContentTypesOfApp(AppId.Spynet).filter(
+        (type) => types === undefined || types.includes(type),
+      ),
     });
     const profiles = await loadSpynetSearchProfiles(context, hits);
 

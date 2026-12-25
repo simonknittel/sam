@@ -21,6 +21,8 @@ const hitCountSchema = z.int().min(0).max(MAXIMUM_HIT_COUNT);
 export const recordFinishedSearchInputSchema = z.object({
   place: z.enum(SearchPlace).exclude(["Mcp"]),
   query: searchQuerySchema,
+  /** The filter of the user. Null: the search was in all types. */
+  type: z.enum(SearchContentType).nullable().default(null),
   exactHitCount: hitCountSchema,
   meaningHitCount: hitCountSchema.nullable(),
   durationMilliseconds: z.number().min(0).max(MAXIMUM_DURATION_MILLISECONDS),
@@ -47,15 +49,23 @@ export type RecordFinishedSearchInput = z.output<
 export const recordFinishedSearch = (
   context: ApplicationContext,
   actor: Actor,
-  input: RecordFinishedSearchInput,
+  { type, ...search }: RecordFinishedSearchInput,
 ): Promise<void> =>
   withSpan(context, "recordFinishedSearch", async () => {
-    logFinishedSearch(context, actor, input);
+    const types = type ? [type] : undefined;
+    logFinishedSearch(context, actor, { ...search, types });
 
     await context.audit.create([
       {
         type: AuditEventType.CONTENT_SEARCHED,
-        data: { arguments: { query: input.query, place: input.place } },
+        data: {
+          arguments: {
+            query: search.query,
+            place: search.place,
+            // The same name as in the arguments of the MCP tool `search`
+            ...(types && { types }),
+          },
+        },
         createdById: actor.userId,
       },
     ]);

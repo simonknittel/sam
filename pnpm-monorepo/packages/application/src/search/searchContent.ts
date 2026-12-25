@@ -95,6 +95,7 @@ export const searchContent = (
     logFinishedSearch(context, actor, {
       place: SearchPlace.Mcp,
       query,
+      types,
       exactHitCount: exactHits.length,
       meaningHitCount: otherMeaningHits?.length ?? null,
       durationMilliseconds: performance.now() - startedAt,
