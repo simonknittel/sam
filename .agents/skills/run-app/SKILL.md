@@ -42,8 +42,8 @@ The app is a Next.js app at `pnpm-monorepo/apps/app` (package
 (the relay service of the Remote Control Program), `rustfs`
 (S3-compatible upload storage), `unleash` (feature flags),
 `otel-collector` (headless OpenTelemetry sink, see
-`docs/development/setup-local-machine.md`) and `grafana` (the dashboard of the statistics
-page). The one-shot
+`docs/development/setup-local-machine.md`), `grafana` (the dashboard of the statistics
+page) and `meilisearch` (the search index). The one-shot
 `rustfs-bootstrap` and `unleash-bootstrap` services create the bucket —
 together with the anonymous-read policy and the CORS rules — and the flags of
 the app, all disabled. The one-shot `grafana-bootstrap` service makes the
@@ -63,8 +63,10 @@ the details. In the main checkout, the script starts the containers with
 `docker start`. When the image of `sam-psql-1` is not the `psql` image of
 `compose.yml`, the script first makes the container again. In each
 checkout, the script updates the extension `timescaledb` when the image has
-a newer version. The one named volume, `otel-collector-output`, holds
-throw-away telemetry.
+a newer version. The named volume `otel-collector-output` holds
+throw-away telemetry, and `meilisearch-data` holds the search index. The script
+fills the index on each run. To find content that you made after it, see the
+search section of `docs/development/setup-local-machine.md`.
 
 ### Port slots
 
@@ -85,6 +87,7 @@ defaults apply.
 | unleash flags      | 4242          | 4242 + N |
 | otel collector     | 4318          | 4318 + N |
 | grafana            | 3100          | 3100 + N |
+| meilisearch        | 7700          | 7700 + N |
 
 Grafana listens on `127.0.0.1` only, and the app opens it as
 `http://127.0.0.1:<port>`: a different site than the app on `localhost`,
@@ -287,7 +290,7 @@ rebuildable, but tell the user.
 - **Type errors after a merge** (`Property 'X' does not exist`,
   `does not satisfy AppRoutes`, `has no exported member`) — generated code
   is old. Run `pnpm run build` in `packages/database`, `pnpm exec next
-  typegen` in `apps/app`, or
+typegen` in `apps/app`, or
   `pnpm run --filter "@sam-monorepo/app^..." build` in `pnpm-monorepo`.
 - **`has no exported member` stays after the build, or the dev server does
   not find a module that the `dist` of a workspace package has** — the app

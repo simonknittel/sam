@@ -8,7 +8,6 @@
 x-soketi-maximum-event-payload-kilobytes: &soketi-maximum-event-payload-kilobytes "100"
 
 services:
-
   # PostgreSQL with TimescaleDB, like the servers (see
   # docs/development/setup-local-machine.md). The Playwright stack and the integration
   # tests of the application package use the same image and options.
@@ -85,7 +84,8 @@ services:
     ports:
       - ${SAM_RUSTFS_PORT:-9000}:9000
     healthcheck:
-      test: ["CMD", "curl", "--silent", "--fail", "http://localhost:9000/health"]
+      test:
+        ["CMD", "curl", "--silent", "--fail", "http://localhost:9000/health"]
       interval: 5s
       timeout: 3s
       retries: 12
@@ -114,6 +114,32 @@ services:
       || aws --endpoint-url http://rustfs:9000 s3api create-bucket --bucket uploads;
       aws --endpoint-url http://rustfs:9000 s3api put-bucket-policy --bucket uploads --policy file:///bootstrap/policy.json
       && aws --endpoint-url http://rustfs:9000 s3api put-bucket-cors --bucket uploads --cors-configuration file:///bootstrap/cors.json"
+
+  # The search index of the app (see
+  # docs/development/setup-local-machine.md#search-meilisearch). It holds a copy
+  # of the content of the database, thus it listens only on the loopback
+  # interface. The Playwright stack uses the same image.
+  meilisearch:
+    image: getmeili/meilisearch:v1.60.2@sha256:b157ba34b1b66bd0a9bfe88a67b50bcd75048a33eea23d5b3a421b42de9fcc64
+    restart: no
+    # Local-only key; must match MEILISEARCH_SEARCH_KEY in
+    # pnpm-monorepo/apps/app/.env.example
+    environment:
+      MEILI_MASTER_KEY: sam-insecure-meilisearch-master-key
+      MEILI_NO_ANALYTICS: "true"
+      # Meilisearch keeps the language model below the home directory, thus the
+      # volume also keeps the model
+      HOME: /meili_data
+    volumes:
+      - meilisearch-data:/meili_data
+    ports:
+      - 127.0.0.1:${SAM_MEILISEARCH_PORT:-7700}:7700
+    healthcheck:
+      test:
+        ["CMD", "curl", "--silent", "--fail", "http://127.0.0.1:7700/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
 
   # Local feature flag server (see docs/development/setup-local-machine.md for the
   # app-side environment variables). Admin UI: http://localhost:4242 with
@@ -321,6 +347,8 @@ services:
 volumes:
   # Holds the received telemetry (see docs/development/setup-local-machine.md).
   otel-collector-output:
+  # Holds the search index, which a script can fill again, and the language model
+  meilisearch-data:
 
 configs:
   psql-create-unleash-db:

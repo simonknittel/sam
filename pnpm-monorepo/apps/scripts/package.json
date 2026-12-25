@@ -6,8 +6,11 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@opentelemetry/api": "1.9.1",
+    "@sam-monorepo/application": "workspace:*",
     "@sam-monorepo/database": "workspace:*",
     "@sam-monorepo/domain": "workspace:*",
+    "@sam-monorepo/infrastructure": "workspace:*",
     "@sam-monorepo/wiki-editor": "workspace:*",
     "csv": "6.6.4",
     "date-fns": "4.4.0",

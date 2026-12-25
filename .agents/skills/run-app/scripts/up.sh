@@ -50,7 +50,8 @@ elif [ -z "$SLOT" ]; then
 or sport = :$((6001 + candidate)) or sport = :$((9601 + candidate)) \
 or sport = :$((5210 + candidate)) or sport = :$((9000 + candidate)) \
 or sport = :$((4242 + candidate)) or sport = :$((4318 + candidate)) \
-or sport = :$((3100 + candidate)) or sport = :$((5220 + candidate)) )"
+or sport = :$((3100 + candidate)) or sport = :$((5220 + candidate)) \
+or sport = :$((7700 + candidate)) )"
       if [ -z "$(ss -ltn "$ports" | tail -n +2)" ]; then SLOT=$candidate; break; fi
     done
   fi
@@ -67,6 +68,7 @@ UNLEASH_PORT=$((4242 + SLOT))
 OTEL_COLLECTOR_PORT=$((4318 + SLOT))
 GRAFANA_PORT=$((3100 + SLOT))
 RELAY_PORT=$((5220 + SLOT))
+MEILISEARCH_PORT=$((7700 + SLOT))
 echo "==> slot $SLOT (app :$APP_PORT, psql :$PSQL_PORT)"
 
 # ------------------------------------------------------------------- config
@@ -99,6 +101,7 @@ SAM_UNLEASH_PORT=$UNLEASH_PORT
 SAM_OTEL_COLLECTOR_PORT=$OTEL_COLLECTOR_PORT
 SAM_GRAFANA_PORT=$GRAFANA_PORT
 SAM_RELAY_PORT=$RELAY_PORT
+SAM_MEILISEARCH_PORT=$MEILISEARCH_PORT
 EOF
 
   write_fresh "$CHECKOUT/pnpm-monorepo/packages/database/.env" <<EOF
@@ -122,6 +125,7 @@ EOF
     -e "s|^(NEXT_PUBLIC_PUSHER_CHANNELS_PORT=\")[0-9]+|\1$SOKETI_PORT|" \
     -e "s|^(STATISTICS_GRAFANA_URL=.*127\.0\.0\.1:)[0-9]+|\1$GRAFANA_PORT|" \
     -e "s|^(RELAY_URL=.*localhost:)[0-9]+|\1$RELAY_PORT|" \
+    -e "s|^(MEILISEARCH_URL=.*127\.0\.0\.1:)[0-9]+|\1$MEILISEARCH_PORT|" \
     "$APP_ENV")"
   printf '%s\n' "$PATCHED" | write_fresh "$APP_ENV"
 
@@ -150,6 +154,13 @@ fi
 # The relay service of the Remote Control Program. The same append as above.
 if [ -f "$APP_ENV" ] && ! grep -q '^RELAY_URL=' "$APP_ENV"; then
   printf '\nRELAY_URL="ws://localhost:%s"\n' "$RELAY_PORT" >> "$APP_ENV"
+fi
+
+# The search index. The same append as above. The hits by meaning are off,
+# because they need a large language model (see the search section of
+# docs/development/setup-local-machine.md).
+if [ -f "$APP_ENV" ] && ! grep -q '^MEILISEARCH_URL=' "$APP_ENV"; then
+  printf '\nMEILISEARCH_URL="http://127.0.0.1:%s"\nMEILISEARCH_SEARCH_KEY="sam-insecure-meilisearch-master-key"\nMEILISEARCH_DISABLE_MEANING="1"\n' "$MEILISEARCH_PORT" >> "$APP_ENV"
 fi
 
 # Grafana and the relay service verify the tokens of the app with the public
@@ -223,13 +234,13 @@ if [ -n "$(psql_local -tAc "SELECT 1 FROM pg_extension AS installed JOIN pg_avai
 fi
 
 if [ "$SLOT" -eq 0 ]; then
-  # `up` and not `docker start`: it makes the two containers in a main
+  # `up` and not `docker start`: it makes the containers in a main
   # checkout that is older than them, and applies a changed root .env.
   # --no-deps keeps psql as it is (see above). Compose waits until
   # grafana-bootstrap made the database role, thus before the migrations.
   GRAFANA_LOG="$(mktemp /tmp/sam-grafana-XXXXXX.log)"
-  if ! docker compose up -d --no-deps grafana-bootstrap grafana >"$GRAFANA_LOG" 2>&1; then
-    echo "the start of grafana failed; log: $GRAFANA_LOG" >&2
+  if ! docker compose up -d --no-deps grafana-bootstrap grafana meilisearch >"$GRAFANA_LOG" 2>&1; then
+    echo "the start of grafana or meilisearch failed; log: $GRAFANA_LOG" >&2
     tail -20 "$GRAFANA_LOG" >&2
     exit 1
   fi
@@ -275,6 +286,19 @@ else
   echo "prisma migrate deploy failed; log: $MIGRATE_LOG" >&2
   tail -20 "$MIGRATE_LOG" >&2
   exit 1
+fi
+
+# ------------------------------------------------------------- search index
+
+# After the migrations. The app works without the search index (the searches
+# show an error), thus a failure only warns.
+echo "==> filling the search index"
+SEARCH_LOG="$(mktemp /tmp/sam-search-XXXXXX.log)"
+if ! ( cd "$CHECKOUT/pnpm-monorepo/apps/scripts" \
+  && DATABASE_URL="postgresql://postgres:admin@localhost:$PSQL_PORT/db" \
+    MEILISEARCH_URL="http://127.0.0.1:$MEILISEARCH_PORT" \
+    pnpm exec tsx src/search/synchronize-search-index.ts ) >"$SEARCH_LOG" 2>&1; then
+  echo "WARNING: the search index is not filled; log: $SEARCH_LOG" >&2
 fi
 
 # -------------------------------------------------------------------- relay

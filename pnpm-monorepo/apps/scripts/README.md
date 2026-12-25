@@ -1,6 +1,6 @@
 # Scripts
 
-This app contains one-time database migration scripts, game-data import scripts and content-generation scripts.
+This app contains one-time database migration scripts, game-data import scripts, content-generation scripts and the script that fills the local search index.
 
 ## Usage
 
@@ -28,6 +28,10 @@ pnpm exec tsx src/wiki/demo-content.ts --out wiki-demo-content.json
 ```
 
 Nodes that point to real records (page links, citizen mentions, images, the file attachment, the Google document, tag ids) default to documented placeholders. Replace the placeholders through CLI flags or after the import. Put the host of the generic iframe on the iframe allowlist of the wiki before the import; without this, the wiki rejects the import.
+
+## Local search index
+
+The script `src/search/synchronize-search-index.ts` fills the search index of the local stack. See [Search (Meilisearch)](../../../docs/development/setup-local-machine.md#search-meilisearch).
 
 ## Seed of the aUEC Wallet
 
