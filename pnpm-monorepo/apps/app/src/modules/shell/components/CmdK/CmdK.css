@@ -64,3 +64,18 @@
   margin-left: 2rem;
   margin-right: 2rem;
 }
+
+/*
+ * The breakpoint `lg`, below which the mobile action bar shows. The menu
+ * starts at the top because of the on-screen keyboard, and a part of the
+ * overlay stays free: a tap on it closes the menu.
+ */
+@media (width < 64rem) {
+  .cmdk[cmdk-dialog] {
+    top: 1rem;
+  }
+
+  .cmdk [cmdk-list] {
+    max-height: min(480px, calc(100dvh - 12rem));
+  }
+}

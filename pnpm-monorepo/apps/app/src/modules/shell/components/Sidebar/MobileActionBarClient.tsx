@@ -22,6 +22,7 @@ import { BarItemContent, barItemClassName } from "./BarItemContent";
 import { Create } from "./Create";
 import { MobileActionBarFlyout } from "./MobileActionBarFlyout";
 import { Notifications } from "./Notifications";
+import { Search } from "./Search";
 
 /** The apps of the bar, in this order, if the viewer may open them */
 const BAR_APP_IDS: readonly AppId[] = [
@@ -94,7 +95,10 @@ export const MobileActionBarClient = ({ supportHref }: Props) => {
           <Account supportHref={supportHref} />
 
           <div className="p-4">
-            <Create />
+            <div className="flex flex-col gap-2">
+              <Search />
+              <Create />
+            </div>
 
             {featured && (
               <div className="mt-4">

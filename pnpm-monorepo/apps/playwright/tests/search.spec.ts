@@ -16,6 +16,7 @@ import {
   wikiParagraph,
 } from "../fixtures/factories";
 import {
+  clickUntilVisible,
   fillUntilVisible,
   waitForAppShellHydration,
 } from "../fixtures/interactions";
@@ -235,4 +236,40 @@ test("the entries of Ctrl+K still work without the search engine", async ({
   );
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL("/app/changelog");
+});
+
+test.describe("mobile", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("the button in the flyout opens the search", async ({
+    page,
+    prisma,
+    signIn,
+    synchronizeSearchIndex,
+  }) => {
+    const viewer = await createCitizen(prisma, {
+      handle: "falkenauge",
+      permissionStrings: ["citizen;read"],
+    });
+    await synchronizeSearchIndex();
+    await signIn(viewer.user);
+    await page.goto("/app/dashboard");
+
+    const flyoutToggle = page.getByRole("button", { name: "Apps" });
+    const searchButton = page.getByRole("button", {
+      name: "Suche",
+      exact: true,
+    });
+    await clickUntilVisible(flyoutToggle, searchButton);
+    await searchButton.click();
+    await expect(searchButton).toBeHidden();
+
+    const input = menuOf(page).getByPlaceholder("Suche ...");
+    await expect(input).toBeFocused();
+    const hit = menuOf(page).getByRole("option", { name: /falkenauge/ });
+    await fillUntilVisible(input, "falken", hit);
+    await hit.click();
+    await expect(page).toHaveURL(`/app/spynet/citizen/${viewer.entity.id}`);
+    await expect(menuOf(page)).toBeHidden();
+  });
 });

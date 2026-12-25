@@ -1,6 +1,6 @@
 # Search
 
-One search index holds the content of all apps. Ctrl+K, the Spynet search, the wiki search and the MCP tools find their hits in it.
+One search index holds the content of all apps. Ctrl+K, the Spynet search, the wiki search and the MCP tools find their hits in it. Below the breakpoint `lg`, a button in the flyout of the mobile action bar opens the menu of Ctrl+K.
 
 ```mermaid
 flowchart LR
