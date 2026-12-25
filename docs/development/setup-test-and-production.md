@@ -227,3 +227,31 @@ works only on the machine. The preview deployments have no relay service.
 5. Set `RELAY_URL` (for example `wss://sam-relay.example.com`) in the
    Production environment of Vercel, not in the Preview environment. The
    app sends the internal requests to the same host with HTTPS.
+
+## 11. Set up the search index
+
+The searches of the app need a Meilisearch (see
+[Search](../architecture/search.md)). Without it, they show an error. The
+preview deployments have no search index.
+
+1. Run the image of [compose.yml](../../compose.yml) with a master key and with
+   a public host name with TLS. The language model of the hits by meaning needs
+   5 GB of memory. The container downloads the model from Hugging Face, thus
+   keep the home directory of the container in a volume.
+2. The proxy in front of the container must pass these paths: `/multi-search`,
+   `/tasks`, and for each of the indexes `sam_content` and `sam_passages` the
+   paths `/indexes/<index>/settings`, `/indexes/<index>/documents`,
+   `/indexes/<index>/documents/fetch` and
+   `/indexes/<index>/documents/delete-batch`.
+3. Make two API keys for the two indexes. Do not use the master key in the app
+   or in the job.
+   - The key of the app: `search`
+   - The key of the job: `documents.add`, `documents.delete`, `documents.get`,
+     `indexes.create`, `settings.update` and `tasks.get`
+4. Set `TF_VAR_search_index_environment_variables` (see
+   [variables.tf](../../terraform/variables.tf)), apply Terraform, and write the
+   key of the job into the SSM parameter `/meilisearch/index_key`.
+5. Deploy the Lambda function `search-index`. The first run fills the index. The
+   hits by meaning are complete after approximately 20 minutes.
+6. Set `MEILISEARCH_URL` and `MEILISEARCH_SEARCH_KEY` (the key of the app) in
+   the Production environment of Vercel, not in the Preview environment.

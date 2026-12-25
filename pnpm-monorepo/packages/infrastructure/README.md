@@ -20,6 +20,9 @@ This package holds the shared implementations of the ports of the use cases. The
 | `createPusherClient`                   | none: the client of the realtime server (Pusher Channels or Soketi), with a timeout. The app also signs the subscriptions with it.        |
 | `createRelayClient`                    | `relay`: the internal endpoints of the relay service of the Remote Control Program                                                        |
 | `verifyRelayInternalRequestToken`      | none: the check of the tokens of the internal endpoints, for the relay service (with `RELAY_INTERNAL_PATHS` and `RelayInternalOperation`) |
+| `createMeilisearchSearchEngine`        | `searchEngine` (see [Search](../../../docs/architecture/search.md))                                                                       |
+| `createMeilisearchSearchIndex`         | `searchIndex`                                                                                                                             |
+| `createMeilisearchClient`              | none: the HTTP client of the two adapters, with a timeout                                                                                 |
 
 ## Rules
 

@@ -1,0 +1,42 @@
+# Search
+
+One search index holds the content of all apps. Ctrl+K, the Spynet search, the wiki search and the MCP tools find their hits in it.
+
+```mermaid
+flowchart LR
+  database[("PostgreSQL")] -- "all content, every 5 minutes" --> job["search-index (Lambda)"]
+  job -- "new, changed and deleted content" --> index[("Meilisearch")]
+  hosts["App and MCP server"] --> useCase["findSearchHits()"]
+  useCase -- "1. the visible ids" --> database
+  useCase -- "2. the query with these ids" --> index
+```
+
+## Permissions
+
+The search index does not know the permissions. For each search, PostgreSQL gives the ids of the items that the actor can see, with the same rules as the lists of the apps. The search engine finds only in these ids, and `findSearchHits()` checks each hit again. Thus a deletion and a lost permission apply at once, also when the index is older.
+
+The admin mode works like in the apps: off, an admin finds only what the admin can see without it; on, all content. One exception: Game MFD dashboards that other citizens did not share stay out, because the app does not open them for an admin.
+
+An item can be visible although its page is not (for example a role without `role;manage`). The web app leaves out such a hit, because a hit is a link. The MCP server gives it without a path.
+
+## Two kinds of hits
+
+| Kind       | Finds                                                                            | Index                                                                                 |
+| ---------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Exact      | The words of the search, also with small typing errors, in names, tags and texts | `sam_content`: one document for each item                                             |
+| By meaning | Texts about the same topic with different words                                  | `sam_passages`: the texts in passages of up to 350 characters, each with an embedding |
+
+A long text has many topics, and one embedding would mix them. Thus each passage has its own embedding, and an item appears with its best passage. Only types with texts have hits by meaning (`hasMeaning`): a name has no meaning that a language model can compare.
+
+Past events and closed tasks appear below current items.
+
+## The index job
+
+The use case `synchronizeSearchIndex()` reads all content, compares its hashes with the hashes in the index, and sends only the difference. Thus the index repairs itself, and an empty index fills again. A run stops early while Meilisearch still processes the changes of an earlier run.
+
+## How to add a type of content
+
+1. Add the type to `SearchContentType` in `domain`.
+2. Add a `SearchContentDefinition` in `application/src/search/contents`, with the visibility rule of the existing list of the app, and register it in `SEARCH_CONTENT_DEFINITIONS`.
+3. Add its cases to `findSearchHits.integration.test.ts`.
+4. Add the name and the icon of the type to the app.

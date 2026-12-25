@@ -61,6 +61,21 @@ To test the desktop companion with the local stack:
 
 Uploads go to the S3-compatible `rustfs` container. Keep the `S3_*` defaults from `.env.example`. `docker compose up` creates the bucket. You can also use a different S3-compatible provider, for example Cloudflare R2 (see the comments in `.env.example`).
 
+### Search (Meilisearch)
+
+The searches of the app read the search index in the `meilisearch` container (see [Search](../architecture/search.md)). Keep the `MEILISEARCH_*` defaults from `.env.example`. No job fills the index locally. Fill it with a script, again after each change that a search must find:
+
+```sh
+cd pnpm-monorepo
+pnpm run build:scripts
+cd apps/scripts
+DATABASE_URL="postgresql://postgres:admin@localhost:5432/db" pnpm exec tsx src/search/synchronize-search-index.ts
+```
+
+With `--watch`, the script repeats every 10 seconds. The `up.sh` script of the [run-app skill](../../.agents/skills/run-app/SKILL.md) fills the index one time.
+
+The hits by meaning are off locally, because their language model needs 2.3 GB on the disk and up to 4.4 GB of memory. To use them, remove `MEILISEARCH_DISABLE_MEANING` from `pnpm-monorepo/apps/app/.env` and run the script with `--meaning`. The first run downloads the model, and the container then works for approximately 15 minutes.
+
 ### Feature flags (Unleash)
 
 The app reads its feature flags from the `unleash` container. Keep the `UNLEASH_*` defaults from `.env.example`. `docker compose up` creates all flags of the `UNLEASH_FLAG` enum, disabled. Toggle them at <http://localhost:4242> (`admin` / `unleash4all`). Without the `UNLEASH_*` variables, all flags are disabled.
@@ -123,7 +138,7 @@ To change the dashboard:
 ### Optional environment settings
 
 - `SKIP_VALIDATION=1` skips the validation of the environment variables, for example for a build without a complete `.env`: `SKIP_VALIDATION=1 pnpm --filter @sam-monorepo/app run build`
-- To run the stacks of more than one checkout (for example git worktrees) at the same time, set other host ports in a gitignored `.env` file next to [compose.yml](../../compose.yml): `SAM_PSQL_PORT`, `SAM_SOKETI_PORT`, `SAM_SOKETI_METRICS_PORT`, `SAM_COLLAB_PORT`, `SAM_RELAY_PORT`, `SAM_RUSTFS_PORT`, `SAM_UNLEASH_PORT`, `SAM_OTEL_COLLECTOR_PORT` and `SAM_GRAFANA_PORT`. Set `NEXTAUTH_URL` to the URL of the dev server. Each port has its own login, because the name of the session cookie contains the port. For the [statistics dashboard](#statistics-dashboard-grafana) and the [relay service](#remote-control-program-relay-service), also change the ports of `STATISTICS_GRAFANA_URL` and `RELAY_URL`, and set `SAM_APP_ORIGIN` to the URL of the dev server (default: `http://localhost:3000`).
+- To run the stacks of more than one checkout (for example git worktrees) at the same time, set other host ports in a gitignored `.env` file next to [compose.yml](../../compose.yml): `SAM_PSQL_PORT`, `SAM_SOKETI_PORT`, `SAM_SOKETI_METRICS_PORT`, `SAM_COLLAB_PORT`, `SAM_RELAY_PORT`, `SAM_RUSTFS_PORT`, `SAM_UNLEASH_PORT`, `SAM_OTEL_COLLECTOR_PORT`, `SAM_MEILISEARCH_PORT` and `SAM_GRAFANA_PORT`. Set `NEXTAUTH_URL` to the URL of the dev server. Each port has its own login, because the name of the session cookie contains the port. For the [statistics dashboard](#statistics-dashboard-grafana) and the [relay service](#remote-control-program-relay-service), also change the ports of `STATISTICS_GRAFANA_URL` and `RELAY_URL`, and set `SAM_APP_ORIGIN` to the URL of the dev server (default: `http://localhost:3000`).
 
 ## Bot invite link with required scopes
 
@@ -133,12 +148,12 @@ Replace `XXX` with the client id of the Discord application (`DISCORD_CLIENT_ID`
 https://discord.com/oauth2/authorize?client_id=XXX&scope=bot&permissions=17600777028608
 ```
 
-| Permission      | Bit       | Value          | Necessary for                                                                                       |
-| --------------- | --------- | -------------- | --------------------------------------------------------------------------------------------------- |
-| `VIEW_CHANNEL`  | `1 << 10` | 1024           | List the voice and stage channels into which the app can publish an event                           |
+| Permission      | Bit       | Value          | Necessary for                                                                                      |
+| --------------- | --------- | -------------- | -------------------------------------------------------------------------------------------------- |
+| `VIEW_CHANNEL`  | `1 << 10` | 1024           | List the voice and stage channels into which the app can publish an event                          |
 | `CONNECT`       | `1 << 20` | 1048576        | Create an event in a voice channel — Discord requires this permission together with `VIEW_CHANNEL` |
-| `MANAGE_EVENTS` | `1 << 33` | 8589934592     | Edit and delete guild scheduled events, also events that the bot did not create                     |
-| `CREATE_EVENTS` | `1 << 44` | 17592186044416 | Create guild scheduled events                                                                       |
+| `MANAGE_EVENTS` | `1 << 33` | 8589934592     | Edit and delete guild scheduled events, also events that the bot did not create                    |
+| `CREATE_EVENTS` | `1 << 44` | 17592186044416 | Create guild scheduled events                                                                      |
 
 Without these permissions, only the [publication of events](../../pnpm-monorepo/apps/app/src/modules/events/utils/discordPublishing.ts) fails (`Missing Permissions`). `@everyone` usually has `VIEW_CHANNEL`, but give it to the role of the bot too.
 
