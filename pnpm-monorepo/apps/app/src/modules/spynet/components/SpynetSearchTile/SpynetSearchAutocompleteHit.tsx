@@ -19,6 +19,10 @@ export const SpynetSearchAutocompleteHit = ({ hit, onSelect }: Props) => {
       value={hit}
       render={<Link href={hit.path} />}
       onClick={() => onSelect(hit)}
+      // The middle click is not a click event
+      onAuxClick={(event) => {
+        if (event.button === 1) onSelect(hit);
+      }}
       className="flex cursor-pointer p-2 text-white hover:bg-neutral-700 active:bg-neutral-600 data-highlighted:bg-neutral-700"
     >
       <SpynetSearchHitContent hit={hit} />

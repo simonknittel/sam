@@ -1,8 +1,8 @@
 "use client";
 
 import type { CommandMenuAppEntry } from "@/modules/apps/utils/types";
-import type { Dispatch, ReactNode, SetStateAction } from "react";
-import { createContext, useContext, useState } from "react";
+import type { Dispatch, ReactNode, RefObject, SetStateAction } from "react";
+import { createContext, useContext, useRef, useState } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
 
 interface CmdKContext {
@@ -13,6 +13,8 @@ interface CmdKContext {
   readonly pages: string[];
   readonly setPages: Dispatch<SetStateAction<string[]>>;
   readonly appEntries: readonly CommandMenuAppEntry[];
+  /** See `useSearchRecording()`. The text stays in the closed menu. */
+  readonly endedQueryRef: RefObject<string | null>;
 }
 
 const CmdKContext = createContext<CmdKContext | undefined>(undefined);
@@ -27,6 +29,7 @@ export const CmdKProvider = ({ children, appEntries }: Props) => {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [pages, setPages] = useState<string[]>([]);
+  const endedQueryRef = useRef<string | null>(null);
 
   /**
    * Ctrl+K and Cmd+K on all platforms. With `useKey`, the K of the keyboard
@@ -54,6 +57,7 @@ export const CmdKProvider = ({ children, appEntries }: Props) => {
     pages,
     setPages,
     appEntries,
+    endedQueryRef,
   };
 
   return <CmdKContext value={value}>{children}</CmdKContext>;

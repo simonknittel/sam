@@ -4,7 +4,7 @@ import {
   type SearchContentType,
   type SearchPlace,
 } from "@sam-monorepo/domain";
-import { useRef } from "react";
+import { useEffect, useEffectEvent, useRef, type RefObject } from "react";
 import { SearchStatus, type SearchState } from "../utils/getSearchState";
 
 interface OpenedHit {
@@ -14,59 +14,94 @@ interface OpenedHit {
   readonly path: string;
 }
 
-/** Null for a hit that is not in the list anymore */
-const locateHit = (
-  { exactHits, meaningHits }: SearchState<{ readonly id: string }>,
-  { id, type, title, path }: OpenedHit,
-) => {
-  const index = [...exactHits, ...meaningHits].findIndex(
-    (hit) => hit.id === id,
-  );
-  if (index === -1) return null;
+type RecordedSearch = SearchState<{ readonly id: string }>;
 
-  return {
-    type,
-    title,
-    path,
-    match:
-      index < exactHits.length
-        ? SearchMatchKind.Exact
-        : SearchMatchKind.Meaning,
-    position: index + 1,
-  };
-};
+/** False when the user replaces the text, true while the user completes it */
+const isSameSearch = (firstQuery: string, secondQuery: string) =>
+  secondQuery !== "" &&
+  (firstQuery.startsWith(secondQuery) || secondQuery.startsWith(firstQuery));
+
+const locateHit = (
+  { exactHits, meaningHits }: RecordedSearch,
+  { id, type, title, path }: OpenedHit,
+) => ({
+  type,
+  title,
+  path,
+  match: exactHits.some((hit) => hit.id === id)
+    ? SearchMatchKind.Exact
+    : SearchMatchKind.Meaning,
+  position:
+    [...exactHits, ...meaningHits].findIndex((hit) => hit.id === id) + 1,
+});
 
 /**
- * Records a search one time, when the user opens a hit or closes the search:
- * for the system log and for the search analytics. A search whose hits did not
- * arrive before is not recorded.
+ * Records a search one time, for the system log and for the search analytics:
+ * when the user opens a hit, closes the search or replaces its text. A search
+ * whose hits did not arrive before is not recorded.
+ *
+ * @param endedQueryRef The text of the last ended search: the same text is a
+ * new search only after a change. The ref must live as long as the text of the
+ * search field.
  */
 export const useSearchRecording = (
   place: Exclude<SearchPlace, SearchPlace.Mcp>,
-  search: SearchState<{ readonly id: string }>,
+  search: RecordedSearch,
+  endedQueryRef: RefObject<string | null>,
 ) => {
   const { mutate } = api.search.recordFinished.useMutation();
-  const recordedQueryRef = useRef<string | null>(null);
+  /** The last search with hits, until it ends */
+  const openSearchRef = useRef<RecordedSearch | null>(null);
+
+  const endSearch = () => {
+    const endedSearch = openSearchRef.current;
+    openSearchRef.current = null;
+    if (endedSearch) endedQueryRef.current = endedSearch.query;
+
+    return endedSearch;
+  };
 
   const record = (openedHit: OpenedHit | null) => {
-    if (search.status !== SearchStatus.Success) return;
+    const endedSearch = endSearch();
+    if (!endedSearch) return;
 
-    recordedQueryRef.current = search.query;
     mutate({
       place,
-      query: search.query,
-      exactHitCount: search.exactHits.length,
-      meaningHitCount: search.isComplete ? search.meaningHits.length : null,
-      durationMilliseconds: search.durationMilliseconds ?? 0,
-      openedHit: openedHit && locateHit(search, openedHit),
+      query: endedSearch.query,
+      exactHitCount: endedSearch.exactHits.length,
+      meaningHitCount: endedSearch.isComplete
+        ? endedSearch.meaningHits.length
+        : null,
+      durationMilliseconds: endedSearch.durationMilliseconds ?? 0,
+      openedHit: openedHit && locateHit(endedSearch, openedHit),
     });
   };
 
+  const followSearch = useEffectEvent((currentSearch: RecordedSearch) => {
+    if (
+      openSearchRef.current &&
+      !isSameSearch(openSearchRef.current.query, currentSearch.query)
+    )
+      record(null);
+    if (currentSearch.query !== endedQueryRef.current)
+      endedQueryRef.current = null;
+    if (
+      currentSearch.status === SearchStatus.Success &&
+      endedQueryRef.current === null
+    )
+      openSearchRef.current = currentSearch;
+  });
+  useEffect(() => followSearch(search), [search]);
+
+  const handleUnmount = useEffectEvent(() => record(null));
+  useEffect(() => () => handleUnmount(), []);
+
   return {
     recordOpenedHit: record,
-    recordClosedSearch: () => {
-      // The search also closes after the user opened a hit
-      if (recordedQueryRef.current !== search.query) record(null);
+    recordClosedSearch: () => record(null),
+    /** The user found something that is not a hit, for example a menu entry */
+    discardSearch: () => {
+      endSearch();
     },
   };
 };

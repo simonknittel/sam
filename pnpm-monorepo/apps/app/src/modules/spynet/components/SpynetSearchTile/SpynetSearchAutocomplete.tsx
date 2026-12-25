@@ -10,7 +10,7 @@ import { useSpynetSearch } from "@/modules/spynet/hooks/useSpynetSearch";
 import { Autocomplete } from "@base-ui/react/autocomplete";
 import type { SpynetSearchHit } from "@sam-monorepo/application";
 import { SearchPlace } from "@sam-monorepo/domain";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { FaSearch, FaTimes } from "react-icons/fa";
 import { SpynetSearchAutocompleteHit } from "./SpynetSearchAutocompleteHit";
 
@@ -18,10 +18,12 @@ export const SpynetSearchAutocomplete = () => {
   const [query, setQuery] = useState("");
   const [isOpenRequested, setIsOpenRequested] = useState(false);
   const search = useSpynetSearch(query);
+  const endedQueryRef = useRef<string | null>(null);
   const { status, exactHits, meaningHits } = search;
   const { recordOpenedHit, recordClosedSearch } = useSearchRecording(
     SearchPlace.Spynet,
     search,
+    endedQueryRef,
   );
 
   return (

@@ -5,10 +5,14 @@ import {
 } from "@/modules/apps/utils/types";
 import { useCreateContext } from "@/modules/common/components/CreateContext";
 import { useEndBrowserRuntimeSession } from "@/modules/remote-control-program/runtime/useBrowserRuntime";
+import { SearchHitContent } from "@/modules/search/components/SearchHitContent";
+import { useContentSearch } from "@/modules/search/hooks/useContentSearch";
+import { useSearchRecording } from "@/modules/search/hooks/useSearchRecording";
+import { SearchPlace } from "@sam-monorepo/domain";
 import { Command } from "cmdk";
 import { signOut } from "next-auth/react";
 import { useRouter } from "next/navigation";
-import { useRef, type ReactElement } from "react";
+import type { ReactElement } from "react";
 import { AiFillAppstore } from "react-icons/ai";
 import { FaPlus } from "react-icons/fa";
 import { RiLogoutCircleRLine } from "react-icons/ri";
@@ -18,9 +22,9 @@ import {
   type CreateItem,
 } from "../../hooks/useCreateItems";
 import { useCmdKContext } from "./CmdKContext";
-import { ContentSearchHits } from "./ContentSearchHits";
 import { filterMenuItems } from "./filterMenuItems";
 import { Item } from "./Item";
+import { SearchHitGroups } from "./SearchHitGroups";
 import { SpynetSearchPage } from "./SpynetSearchPage";
 
 interface MenuItem {
@@ -94,9 +98,14 @@ export const List = () => {
 
 /** All apps, and with a search also the hits from their content */
 const RootPage = () => {
-  const { search, appEntries } = useCmdKContext();
+  const { search, appEntries, endedQueryRef } = useCmdKContext();
   const { close, navigate, openPage, openTarget } = useMenuActions();
-  const isMenuItemOpenedRef = useRef(false);
+  const contentSearch = useContentSearch(search);
+  const { recordOpenedHit, discardSearch } = useSearchRecording(
+    SearchPlace.CommandMenu,
+    contentSearch,
+    endedQueryRef,
+  );
   const createItems = useCreateItems();
   const endBrowserRuntimeSession = useEndBrowserRuntimeSession();
 
@@ -156,28 +165,25 @@ const RootPage = () => {
       }),
     ),
   );
-  const hasSearch = search.trim() !== "";
-  const visibleItems = hasSearch
-    ? filterMenuItems([...sortedItems, ...subItems], search)
-    : sortedItems;
+  const visibleItems =
+    search.trim() === ""
+      ? sortedItems
+      : filterMenuItems([...sortedItems, ...subItems], search);
 
   return (
     <>
-      <Items
-        items={visibleItems}
-        onOpen={() => {
-          isMenuItemOpenedRef.current = true;
-        }}
-      />
+      <Items items={visibleItems} onOpen={discardSearch} />
 
-      {hasSearch && (
-        <ContentSearchHits
-          query={search}
-          hasMenuItems={visibleItems.length > 0}
-          isMenuItemOpenedRef={isMenuItemOpenedRef}
-          onSelect={close}
-        />
-      )}
+      <SearchHitGroups
+        search={contentSearch}
+        heading="Inhalte"
+        renderHit={(hit) => <SearchHitContent hit={hit} />}
+        onSelect={(hit) => {
+          recordOpenedHit(hit);
+          close();
+        }}
+        showsEmptyMessage={visibleItems.length === 0}
+      />
     </>
   );
 };

@@ -10,9 +10,15 @@ export const CmdKDialog = () => {
   const { open, setOpen, search, setSearch, pages, setPages } =
     useCmdKContext();
 
+  /** The text belongs to the page, thus the page before starts without it */
+  const goBack = () => {
+    setPages((pages) => pages.slice(0, -1));
+    setSearch("");
+  };
+
   const handleBack: MouseEventHandler<HTMLButtonElement> = (e) => {
     e.preventDefault();
-    setPages((pages) => pages.slice(0, -1));
+    goBack();
   };
 
   return (
@@ -26,7 +32,7 @@ export const CmdKDialog = () => {
 
         if (e.key === "Escape" || (e.key === "Backspace" && !search)) {
           e.preventDefault();
-          setPages((pages) => pages.slice(0, -1));
+          goBack();
         }
       }}
       // The list filters its entries itself: cmdk sorts the list again when

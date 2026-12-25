@@ -24,7 +24,7 @@ import {
   SearchPlace,
 } from "@sam-monorepo/domain";
 import clsx from "clsx";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { FaSearch, FaTag } from "react-icons/fa";
 import { buildWikiPageHref, buildWikiTagHref } from "../utils/wikiPageHref";
 import { useWikiPageHrefMode } from "./WikiPageHrefModeProvider";
@@ -69,11 +69,10 @@ export const WikiSearch = ({ className, compact }: Props) => {
   const [query, setQuery] = useState("");
   const [isOpenRequested, setIsOpenRequested] = useState(false);
   const { search, tags } = useWikiSearch(query);
+  const endedQueryRef = useRef<string | null>(null);
   const { status, exactHits, meaningHits, isComplete } = search;
-  const { recordOpenedHit, recordClosedSearch } = useSearchRecording(
-    SearchPlace.Wiki,
-    search,
-  );
+  const { recordOpenedHit, recordClosedSearch, discardSearch } =
+    useSearchRecording(SearchPlace.Wiki, search, endedQueryRef);
   const isEmpty = tags.length + exactHits.length + meaningHits.length === 0;
 
   /**
@@ -82,7 +81,7 @@ export const WikiSearch = ({ className, compact }: Props) => {
    */
   const close = () => setIsOpenRequested(false);
 
-  const openPage = (page: WikiSearchPageResult) => {
+  const recordOpenedPage = (page: WikiSearchPageResult) =>
     recordOpenedHit({
       id: page.id,
       type: hrefMode.container
@@ -91,8 +90,6 @@ export const WikiSearch = ({ className, compact }: Props) => {
       title: page.title,
       path: buildWikiPageHref(hrefMode, page),
     });
-    close();
-  };
 
   return (
     <div className={className}>
@@ -178,7 +175,7 @@ export const WikiSearch = ({ className, compact }: Props) => {
                       href={buildWikiTagHref(hrefMode, tag.id)}
                       tag={tag}
                       onSelect={() => {
-                        recordClosedSearch();
+                        discardSearch();
                         close();
                       }}
                     />
@@ -191,7 +188,11 @@ export const WikiSearch = ({ className, compact }: Props) => {
                       key={page.id}
                       href={buildWikiPageHref(hrefMode, page)}
                       page={page}
-                      onSelect={() => openPage(page)}
+                      onSelect={() => {
+                        recordOpenedPage(page);
+                        close();
+                      }}
+                      onOpenInNewTab={() => recordOpenedPage(page)}
                     />
                   ))}
                 </ResultGroup>
@@ -202,7 +203,11 @@ export const WikiSearch = ({ className, compact }: Props) => {
                       key={page.id}
                       href={buildWikiPageHref(hrefMode, page)}
                       page={page}
-                      onSelect={() => openPage(page)}
+                      onSelect={() => {
+                        recordOpenedPage(page);
+                        close();
+                      }}
+                      onOpenInNewTab={() => recordOpenedPage(page)}
                     />
                   ))}
                 </ResultGroup>
@@ -270,9 +275,15 @@ interface PageResultProps {
   readonly href: string;
   readonly page: WikiSearchPageResult;
   readonly onSelect: () => void;
+  readonly onOpenInNewTab: () => void;
 }
 
-const PageResult = ({ href, page, onSelect }: PageResultProps) => {
+const PageResult = ({
+  href,
+  page,
+  onSelect,
+  onOpenInNewTab,
+}: PageResultProps) => {
   const breadcrumb = page.breadcrumb.join(" › ");
 
   return (
@@ -280,6 +291,10 @@ const PageResult = ({ href, page, onSelect }: PageResultProps) => {
       value={page}
       render={<Link href={href} />}
       onClick={onSelect}
+      // The middle click is not a click event
+      onAuxClick={(event) => {
+        if (event.button === 1) onOpenInNewTab();
+      }}
       className={clsx(RESULT_CLASS_NAME, "block text-sm")}
     >
       <SearchHitLayout
