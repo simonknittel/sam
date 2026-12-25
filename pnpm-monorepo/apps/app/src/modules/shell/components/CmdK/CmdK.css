@@ -45,6 +45,11 @@
   margin-bottom: 0.5rem;
 }
 
+/* More space above the heading than below it, thus it belongs to its entries */
+.cmdk * + [cmdk-group] {
+  margin-top: 1rem;
+}
+
 .cmdk [cmdk-item] {
   padding: 0.5rem;
   display: flex;
