@@ -1,73 +1,44 @@
-import {
-  SpynetSearchStatus,
-  useSpynetSearch,
-} from "@/modules/spynet/hooks/useSpynetSearch";
-import {
-  SPYNET_SEARCH_QUERY_MINIMUM_LENGTH,
-  type SpynetSearchHit,
-} from "@/modules/spynet/utils/spynetSearch";
+import { SearchStatus } from "@/modules/search/utils/getSearchState";
+import { SpynetSearchHitContent } from "@/modules/spynet/components/SpynetSearchHitContent";
+import { useSpynetSearch } from "@/modules/spynet/hooks/useSpynetSearch";
+import { SEARCH_QUERY_MINIMUM_LENGTH, SearchPlace } from "@sam-monorepo/domain";
 import { Command } from "cmdk";
-import { SpynetSearchResultEntry } from "./SpynetSearchResultEntry";
+import { SearchHitGroups } from "./SearchHitGroups";
+import { useMenuSearchRecording } from "./useMenuSearchRecording";
 
-/** Fewer hits than in the tile, because the dialog has less space */
-const RESULT_LIMIT = 5;
+const HEADING = "Spynet durchsuchen";
 
 interface Props {
-  readonly search: string;
+  readonly query: string;
   readonly onSelect: () => void;
 }
 
-export const SpynetSearchPage = ({ search, onSelect }: Props) => {
-  const { status, hits } = useSpynetSearch(search, RESULT_LIMIT);
+export const SpynetSearchPage = ({ query, onSelect }: Props) => {
+  const search = useSpynetSearch(query);
+  const recordOpenedHit = useMenuSearchRecording({
+    place: SearchPlace.Spynet,
+    search,
+  });
+
+  if (search.status === SearchStatus.Idle)
+    return (
+      <Command.Group heading={HEADING}>
+        <Command.Item disabled>
+          Mindestens {SEARCH_QUERY_MINIMUM_LENGTH} Zeichen eingeben
+        </Command.Item>
+      </Command.Group>
+    );
 
   return (
-    <Command.Group
-      heading={
-        <div className="flex items-baseline gap-2">
-          Profil suchen
-          <span className="text-xs text-neutral-700">Spynet</span>
-        </div>
-      }
-    >
-      <SearchResults status={status} hits={hits} onSelect={onSelect} />
-    </Command.Group>
+    <SearchHitGroups
+      search={search}
+      heading={HEADING}
+      renderHit={(hit) => <SpynetSearchHitContent hit={hit} />}
+      onSelect={(hit) => {
+        recordOpenedHit(hit);
+        onSelect();
+      }}
+      showsEmptyMessage
+    />
   );
-};
-
-interface SearchResultsProps {
-  readonly status: SpynetSearchStatus;
-  readonly hits: readonly SpynetSearchHit[];
-  readonly onSelect: () => void;
-}
-
-const SearchResults = ({ status, hits, onSelect }: SearchResultsProps) => {
-  switch (status) {
-    case SpynetSearchStatus.Idle:
-      return (
-        <Command.Item disabled>
-          Mindestens {SPYNET_SEARCH_QUERY_MINIMUM_LENGTH} Zeichen eingeben
-        </Command.Item>
-      );
-
-    case SpynetSearchStatus.Loading:
-      return (
-        <div className="mx-2 h-24 animate-pulse rounded-secondary bg-neutral-800" />
-      );
-
-    case SpynetSearchStatus.Error:
-      return (
-        <Command.Item disabled>Die Suche ist fehlgeschlagen.</Command.Item>
-      );
-
-    case SpynetSearchStatus.Success:
-      if (hits.length === 0)
-        return <Command.Item disabled>Keine Ergebnisse</Command.Item>;
-
-      return hits.map((hit) => (
-        <SpynetSearchResultEntry key={hit.id} hit={hit} onSelect={onSelect} />
-      ));
-
-    default:
-      throw new Error(`Unknown status: ${status satisfies never}`);
-  }
 };

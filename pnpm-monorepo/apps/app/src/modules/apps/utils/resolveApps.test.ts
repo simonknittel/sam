@@ -170,10 +170,10 @@ describe("the rules of the manifest", () => {
 
     expect(await subEntriesOf(viewer)).toEqual([
       "Mein Profil",
-      "Profil suchen",
+      "Spynet durchsuchen",
     ]);
     expect(await subEntriesOf(createTestActor(["organization;read"]))).toEqual([
-      "Profil suchen",
+      "Spynet durchsuchen",
     ]);
 
     const activityEntry = await commandMenuEntryOf(
@@ -183,6 +183,7 @@ describe("the rules of the manifest", () => {
     expect(activityEntry).toMatchObject({
       href: "/app/spynet",
       subEntries: null,
+      tabs: [{ label: "Aktivität", target: { href: "/app/spynet/activity" } }],
     });
   });
 });

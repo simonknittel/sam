@@ -263,6 +263,8 @@ export interface CommandMenuAppEntry {
   readonly href: string;
   /** Null for an entry that opens the app directly */
   readonly subEntries: readonly CommandMenuSubEntry[] | null;
+  /** The tabs of the app that are not a sub-entry: only a search shows them */
+  readonly tabs: readonly CommandMenuSubEntry[];
 }
 
 export type CommandMenuSubEntry = Omit<CommandMenuSubEntryDefinition, "access">;

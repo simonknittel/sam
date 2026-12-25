@@ -1,4 +1,3 @@
-import { CommandMenuPage } from "@/modules/apps/utils/types";
 import clsx from "clsx";
 import { Command } from "cmdk";
 import { type MouseEventHandler } from "react";
@@ -16,8 +15,6 @@ export const CmdKDialog = () => {
     setPages((pages) => pages.slice(0, -1));
   };
 
-  const page = pages.at(-1);
-
   return (
     <Command.Dialog
       open={open}
@@ -32,7 +29,9 @@ export const CmdKDialog = () => {
           setPages((pages) => pages.slice(0, -1));
         }
       }}
-      shouldFilter={page !== CommandMenuPage.SpynetSearch}
+      // The list filters its entries itself: cmdk sorts the list again when
+      // entries arrive later, and this moves the hits of the search
+      shouldFilter={false}
       label="Navigation"
     >
       <div className="relative">

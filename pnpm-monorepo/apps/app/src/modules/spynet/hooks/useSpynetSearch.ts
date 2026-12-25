@@ -1,44 +1,23 @@
-import { api } from "@/trpc/react";
-import { useDebounce } from "@uidotdev/usehooks";
 import {
-  SPYNET_SEARCH_QUERY_MAXIMUM_LENGTH,
-  SPYNET_SEARCH_QUERY_MINIMUM_LENGTH,
-} from "../utils/spynetSearch";
+  getSearchQueryOptions,
+  useSearchTerms,
+} from "@/modules/search/hooks/useSearchTerms";
+import { getSearchState } from "@/modules/search/utils/getSearchState";
+import { api } from "@/trpc/react";
+import { SearchMatchKind } from "@sam-monorepo/domain";
 
-const DEBOUNCE_MILLISECONDS = 300;
+/** The search in everything that belongs to the Spynet */
+export const useSpynetSearch = (input: string) => {
+  const terms = useSearchTerms(input);
 
-export enum SpynetSearchStatus {
-  Idle = "idle",
-  Loading = "loading",
-  Error = "error",
-  Success = "success",
-}
-
-/**
- * The hits always belong to the current query, thus Enter cannot open a hit of
- * an earlier query.
- */
-export const useSpynetSearch = (query: string, limit?: number) => {
-  // The procedure refuses a longer query, thus only its start is sent
-  const currentQuery = query
-    .trim()
-    .slice(0, SPYNET_SEARCH_QUERY_MAXIMUM_LENGTH);
-  const debouncedQuery = useDebounce(currentQuery, DEBOUNCE_MILLISECONDS);
-
-  const { data, isError } = api.spynet.search.useQuery(
-    { query: debouncedQuery, limit },
-    {
-      enabled: debouncedQuery.length >= SPYNET_SEARCH_QUERY_MINIMUM_LENGTH,
-      // The next keystroke sends a new request, thus a retry only delays the error
-      retry: false,
-    },
+  const exact = api.spynet.search.useQuery(
+    { query: terms.exact, match: SearchMatchKind.Exact },
+    getSearchQueryOptions(terms.exact),
+  );
+  const meaning = api.spynet.search.useQuery(
+    { query: terms.meaning, match: SearchMatchKind.Meaning },
+    getSearchQueryOptions(terms.meaning),
   );
 
-  if (currentQuery.length < SPYNET_SEARCH_QUERY_MINIMUM_LENGTH)
-    return { status: SpynetSearchStatus.Idle, hits: [] } as const;
-  if (debouncedQuery !== currentQuery)
-    return { status: SpynetSearchStatus.Loading, hits: [] } as const;
-  if (isError) return { status: SpynetSearchStatus.Error, hits: [] } as const;
-  if (!data) return { status: SpynetSearchStatus.Loading, hits: [] } as const;
-  return { status: SpynetSearchStatus.Success, hits: data } as const;
+  return getSearchState(terms, exact, meaning);
 };

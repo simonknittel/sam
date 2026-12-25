@@ -17,6 +17,7 @@
   border-radius: var(--radius-primary);
   overflow: hidden;
   width: 640px;
+  max-width: calc(100vw - 2rem);
 }
 
 .cmdk [cmdk-input] {

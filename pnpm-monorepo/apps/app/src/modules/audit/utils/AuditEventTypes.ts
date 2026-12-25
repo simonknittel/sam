@@ -35,6 +35,7 @@ export enum SystemLogArea {
   Notifications = "Benachrichtigungen",
   Other = "Sonstiges",
   RemoteControlProgram = "Remote Control Program",
+  Search = "Suche",
   Settings = "Einstellungen",
 }
 
@@ -3987,5 +3988,12 @@ export const AuditEventDefinitions: {
     app: AppId.GameMfd,
     data: { arguments: {} },
     message: (data) => toReadMessage("Game MFD catalog read", data),
+  },
+
+  [AuditEventType.CONTENT_SEARCHED]: {
+    type: AuditEventType.CONTENT_SEARCHED,
+    app: SystemLogArea.Search,
+    data: { arguments: {} },
+    message: (data) => toReadMessage("Content searched", data),
   },
 };

@@ -2,11 +2,14 @@
 
 import { AsciiSpinner } from "@/modules/common/components/AsciiSpinner";
 import {
-  SpynetSearchStatus,
-  useSpynetSearch,
-} from "@/modules/spynet/hooks/useSpynetSearch";
-import { type SpynetSearchHit } from "@/modules/spynet/utils/spynetSearch";
+  SearchStatus,
+  type SearchState,
+} from "@/modules/search/utils/getSearchState";
+import { useSearchRecording } from "@/modules/search/hooks/useSearchRecording";
+import { useSpynetSearch } from "@/modules/spynet/hooks/useSpynetSearch";
 import { Autocomplete } from "@base-ui/react/autocomplete";
+import type { SpynetSearchHit } from "@sam-monorepo/application";
+import { SearchPlace } from "@sam-monorepo/domain";
 import { useState, type ReactNode } from "react";
 import { FaSearch, FaTimes } from "react-icons/fa";
 import { SpynetSearchAutocompleteHit } from "./SpynetSearchAutocompleteHit";
@@ -14,17 +17,25 @@ import { SpynetSearchAutocompleteHit } from "./SpynetSearchAutocompleteHit";
 export const SpynetSearchAutocomplete = () => {
   const [query, setQuery] = useState("");
   const [isOpenRequested, setIsOpenRequested] = useState(false);
-  const { status, hits } = useSpynetSearch(query);
+  const search = useSpynetSearch(query);
+  const { status, exactHits, meaningHits } = search;
+  const { recordOpenedHit, recordClosedSearch } = useSearchRecording(
+    SearchPlace.Spynet,
+    search,
+  );
 
   return (
     <Autocomplete.Root
-      items={hits}
+      items={[...exactHits, ...meaningHits]}
       // The server sorts and filters the hits, thus Base UI must show all of them
       filter={null}
       value={query}
       onValueChange={setQuery}
-      open={isOpenRequested && status !== SpynetSearchStatus.Idle}
-      onOpenChange={setIsOpenRequested}
+      open={isOpenRequested && status !== SearchStatus.Idle}
+      onOpenChange={(isOpen) => {
+        setIsOpenRequested(isOpen);
+        if (!isOpen) recordClosedSearch();
+      }}
       openOnInputClick
     >
       {/* The seasonal decorations of the tile are drawn for this height */}
@@ -62,12 +73,32 @@ export const SpynetSearchAutocomplete = () => {
         >
           <Autocomplete.Popup className="max-h-[min(var(--available-height),40rem)] w-(--anchor-width) max-w-(--available-width) overflow-y-auto overscroll-contain rounded-secondary bg-neutral-800 shadow-lg shadow-black/50">
             <Autocomplete.Status>
-              <StatusMessage status={status} hasHits={hits.length > 0} />
+              <StatusMessage search={search} />
             </Autocomplete.Status>
 
             <Autocomplete.List>
-              {(hit: SpynetSearchHit) => (
-                <SpynetSearchAutocompleteHit key={hit.id} hit={hit} />
+              {exactHits.map((hit) => (
+                <SpynetSearchAutocompleteHit
+                  key={hit.id}
+                  hit={hit}
+                  onSelect={recordOpenedHit}
+                />
+              ))}
+
+              {meaningHits.length > 0 && (
+                <Autocomplete.Group>
+                  <Autocomplete.GroupLabel className="px-2 pt-3 pb-1 text-xs text-neutral-500">
+                    Thematisch passend
+                  </Autocomplete.GroupLabel>
+
+                  {meaningHits.map((hit) => (
+                    <SpynetSearchAutocompleteHit
+                      key={hit.id}
+                      hit={hit}
+                      onSelect={recordOpenedHit}
+                    />
+                  ))}
+                </Autocomplete.Group>
               )}
             </Autocomplete.List>
           </Autocomplete.Popup>
@@ -78,33 +109,43 @@ export const SpynetSearchAutocomplete = () => {
 };
 
 interface StatusMessageProps {
-  readonly status: SpynetSearchStatus;
-  readonly hasHits: boolean;
+  readonly search: SearchState<SpynetSearchHit>;
 }
 
-const StatusMessage = ({ status, hasHits }: StatusMessageProps) => {
+const StatusMessage = ({ search }: StatusMessageProps) => {
+  const { status, exactHits, meaningHits, isComplete } = search;
+
   switch (status) {
-    case SpynetSearchStatus.Idle:
+    case SearchStatus.Idle:
       return null;
 
-    case SpynetSearchStatus.Loading:
-      return (
-        <StatusRow>
-          <AsciiSpinner />
-          Suche läuft …
-        </StatusRow>
-      );
+    case SearchStatus.Loading:
+      return <LoadingRow />;
 
-    case SpynetSearchStatus.Error:
+    case SearchStatus.Error:
       return <StatusRow>Die Suche ist fehlgeschlagen.</StatusRow>;
 
-    case SpynetSearchStatus.Success:
-      if (hasHits) return null;
-      return <StatusRow>Keine Ergebnisse</StatusRow>;
+    case SearchStatus.Success:
+      if (exactHits.length + meaningHits.length > 0) return null;
+
+      return isComplete ? (
+        <StatusRow>Keine Ergebnisse</StatusRow>
+      ) : (
+        <LoadingRow />
+      );
 
     default:
       throw new Error(`Unknown status: ${status satisfies never}`);
   }
+};
+
+const LoadingRow = () => {
+  return (
+    <StatusRow>
+      <AsciiSpinner />
+      Suche läuft …
+    </StatusRow>
+  );
 };
 
 interface StatusRowProps {

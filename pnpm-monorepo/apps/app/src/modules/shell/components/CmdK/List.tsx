@@ -1,13 +1,14 @@
 import {
   CommandMenuPage,
   type CommandMenuAppEntry,
+  type CommandMenuSubEntry,
 } from "@/modules/apps/utils/types";
 import { useCreateContext } from "@/modules/common/components/CreateContext";
 import { useEndBrowserRuntimeSession } from "@/modules/remote-control-program/runtime/useBrowserRuntime";
 import { Command } from "cmdk";
 import { signOut } from "next-auth/react";
 import { useRouter } from "next/navigation";
-import type { ReactElement } from "react";
+import { useRef, type ReactElement } from "react";
 import { AiFillAppstore } from "react-icons/ai";
 import { FaPlus } from "react-icons/fa";
 import { RiLogoutCircleRLine } from "react-icons/ri";
@@ -17,6 +18,8 @@ import {
   type CreateItem,
 } from "../../hooks/useCreateItems";
 import { useCmdKContext } from "./CmdKContext";
+import { ContentSearchHits } from "./ContentSearchHits";
+import { filterMenuItems } from "./filterMenuItems";
 import { Item } from "./Item";
 import { SpynetSearchPage } from "./SpynetSearchPage";
 
@@ -25,6 +28,8 @@ interface MenuItem {
   readonly label: string;
   readonly keywords?: readonly string[];
   readonly icon: ReactElement;
+  /** Only for a sub-entry: the name of its app */
+  readonly appLabel?: string;
   readonly onSelect: () => void;
 }
 
@@ -43,22 +48,55 @@ const useMenuActions = () => {
     setPages([]);
   };
 
+  const navigate = (href: string) => () => {
+    router.push(href);
+    close();
+  };
+
+  const openPage = (page: string) => () => {
+    setPages((pages) => [...pages, page]);
+    setSearch("");
+  };
+
   return {
     close,
-    navigate: (href: string) => () => {
-      router.push(href);
-      close();
-    },
-    openPage: (page: string) => () => {
-      setPages((pages) => [...pages, page]);
-      setSearch("");
-    },
+    navigate,
+    openPage,
+    openTarget: (target: CommandMenuSubEntry["target"]) =>
+      "href" in target ? navigate(target.href) : openPage(target.page),
   };
 };
 
 export const List = () => {
   const { search, pages, appEntries } = useCmdKContext();
-  const { close, navigate, openPage } = useMenuActions();
+  const { close } = useMenuActions();
+  const createItems = useCreateItems();
+
+  const page = pages.at(-1);
+  const appPageEntry = page?.startsWith(APP_PAGE_PREFIX)
+    ? appEntries.find((entry) => `${APP_PAGE_PREFIX}${entry.slug}` === page)
+    : undefined;
+
+  return (
+    <Command.List>
+      {!page && <RootPage />}
+
+      {page === CREATE_PAGE && <CreatePage items={createItems} />}
+
+      {appPageEntry && <AppPage entry={appPageEntry} />}
+
+      {page === CommandMenuPage.SpynetSearch && (
+        <SpynetSearchPage query={search} onSelect={close} />
+      )}
+    </Command.List>
+  );
+};
+
+/** All apps, and with a search also the hits from their content */
+const RootPage = () => {
+  const { search, appEntries } = useCmdKContext();
+  const { close, navigate, openPage, openTarget } = useMenuActions();
+  const isMenuItemOpenedRef = useRef(false);
   const createItems = useCreateItems();
   const endBrowserRuntimeSession = useEndBrowserRuntimeSession();
 
@@ -105,32 +143,71 @@ export const List = () => {
     first.label.localeCompare(second.label, "de"),
   );
 
-  const page = pages.at(-1);
-  const appPageEntry = page?.startsWith(APP_PAGE_PREFIX)
-    ? appEntries.find((entry) => `${APP_PAGE_PREFIX}${entry.slug}` === page)
-    : undefined;
+  /** Without a search, a sub-entry is only on the page of its app */
+  const subItems = appEntries.flatMap((entry) =>
+    [...(entry.subEntries ?? []), ...entry.tabs].map(
+      ({ label, keywords, target }): MenuItem => ({
+        id: `${entry.slug}:${label}`,
+        label,
+        keywords,
+        icon: entry.icon,
+        appLabel: entry.label,
+        onSelect: openTarget(target),
+      }),
+    ),
+  );
+  const hasSearch = search.trim() !== "";
+  const visibleItems = hasSearch
+    ? filterMenuItems([...sortedItems, ...subItems], search)
+    : sortedItems;
 
   return (
-    <Command.List>
-      {!page &&
-        sortedItems.map(({ id, ...item }) => <Item key={id} {...item} />)}
+    <>
+      <Items
+        items={visibleItems}
+        onOpen={() => {
+          isMenuItemOpenedRef.current = true;
+        }}
+      />
 
-      {page === CREATE_PAGE && <CreatePage items={createItems} />}
-
-      {appPageEntry && <AppPage entry={appPageEntry} />}
-
-      {page === CommandMenuPage.SpynetSearch && (
-        <SpynetSearchPage search={search} onSelect={close} />
+      {hasSearch && (
+        <ContentSearchHits
+          query={search}
+          hasMenuItems={visibleItems.length > 0}
+          isMenuItemOpenedRef={isMenuItemOpenedRef}
+          onSelect={close}
+        />
       )}
-    </Command.List>
+    </>
   );
 };
+
+interface ItemsProps {
+  readonly items: readonly MenuItem[];
+  readonly onOpen?: () => void;
+}
+
+const Items = ({ items, onOpen }: ItemsProps) =>
+  items.map(({ id, icon, label, appLabel, onSelect }) => (
+    <Item
+      key={id}
+      id={id}
+      icon={icon}
+      label={label}
+      appLabel={appLabel}
+      onSelect={() => {
+        onOpen?.();
+        onSelect();
+      }}
+    />
+  ));
 
 interface CreatePageProps {
   readonly items: CreateItem[];
 }
 
 const CreatePage = ({ items }: CreatePageProps) => {
+  const { search } = useCmdKContext();
   const { close, navigate } = useMenuActions();
   const { openCreateModal } = useCreateContext();
 
@@ -154,14 +231,14 @@ const CreatePage = ({ items }: CreatePageProps) => {
     <Command.Group
       heading={<div className="flex items-baseline gap-2">Neu erstellen</div>}
     >
-      {items.map((item) => (
-        <Item
-          key={item.label}
-          label={item.label}
-          icon={<FaPlus />}
-          onSelect={getOnSelect(item)}
-        />
-      ))}
+      <Items
+        items={filterMenuItems(items, search).map((item) => ({
+          id: item.label,
+          label: item.label,
+          icon: <FaPlus />,
+          onSelect: getOnSelect(item),
+        }))}
+      />
     </Command.Group>
   );
 };
@@ -172,30 +249,31 @@ interface AppPageProps {
 
 /** The sub-entries of an app, and the app itself */
 const AppPage = ({ entry }: AppPageProps) => {
-  const { navigate, openPage } = useMenuActions();
+  const { search } = useCmdKContext();
+  const { navigate, openTarget } = useMenuActions();
+
+  const items: MenuItem[] = [
+    {
+      id: "open",
+      label: `${entry.label} öffnen`,
+      keywords: entry.keywords,
+      icon: entry.icon,
+      onSelect: navigate(entry.href),
+    },
+    ...(entry.subEntries?.map(({ label, keywords, target }) => ({
+      id: label,
+      label,
+      keywords,
+      icon: entry.icon,
+      onSelect: openTarget(target),
+    })) ?? []),
+  ];
 
   return (
     <Command.Group
       heading={<div className="flex items-baseline gap-2">{entry.label}</div>}
     >
-      <Item
-        label={`${entry.label} öffnen`}
-        keywords={entry.keywords}
-        icon={entry.icon}
-        onSelect={navigate(entry.href)}
-      />
-
-      {entry.subEntries?.map(({ label, keywords, target }) => (
-        <Item
-          key={label}
-          label={label}
-          keywords={keywords}
-          icon={entry.icon}
-          onSelect={
-            "href" in target ? navigate(target.href) : openPage(target.page)
-          }
-        />
-      ))}
+      <Items items={filterMenuItems(items, search)} />
     </Command.Group>
   );
 };

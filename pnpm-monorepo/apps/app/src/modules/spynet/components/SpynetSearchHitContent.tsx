@@ -1,72 +1,79 @@
-import {
-  SpynetSearchHitType,
-  type CitizenSearchHit,
-  type OrganizationSearchHit,
-  type SpynetSearchHit,
-} from "../utils/spynetSearch";
+import { SearchHitContent } from "@/modules/search/components/SearchHitContent";
+import type {
+  CitizenSearchHit,
+  OrganizationSearchHit,
+  SpynetSearchHit,
+} from "@sam-monorepo/application";
+import { SearchContentType } from "@sam-monorepo/domain";
 
 interface Props {
   readonly hit: SpynetSearchHit;
 }
 
 export const SpynetSearchHitContent = ({ hit }: Props) => {
-  switch (hit.type) {
-    case SpynetSearchHitType.Citizen:
-      return <CitizenHitContent hit={hit} />;
+  const { profile } = hit;
+  if (!profile) return <SearchHitContent hit={hit} />;
 
-    case SpynetSearchHitType.Organization:
-      return <OrganizationHitContent hit={hit} />;
+  switch (profile.type) {
+    case SearchContentType.Citizen:
+      return <CitizenHitContent profile={profile} />;
+
+    case SearchContentType.Organization:
+      return <OrganizationHitContent profile={profile} />;
 
     default:
-      throw new Error(`Unknown hit type: ${hit satisfies never}`);
+      throw new Error(`Unknown profile type: ${profile satisfies never}`);
   }
 };
 
 interface CitizenHitContentProps {
-  readonly hit: CitizenSearchHit;
+  readonly profile: CitizenSearchHit;
 }
 
-const CitizenHitContent = ({ hit }: CitizenHitContentProps) => {
+const CitizenHitContent = ({ profile }: CitizenHitContentProps) => {
   return (
     <span className="flex w-full min-w-0 flex-col">
-      {hit.handle ? (
-        <span className="truncate" title={hit.handle}>
-          {hit.handle}
+      {profile.handle ? (
+        <span className="truncate" title={profile.handle}>
+          {profile.handle}
         </span>
       ) : (
         <span className="text-neutral-500 italic">Unbekannt</span>
       )}
 
       <span className="text-sm text-neutral-500">
-        {hit.community_moniker && (
-          <HitDetail label="Community Moniker" value={hit.community_moniker} />
+        {profile.community_moniker && (
+          <HitDetail
+            label="Community Moniker"
+            value={profile.community_moniker}
+          />
         )}
-        {hit.spectrum_id && (
-          <HitDetail label="Spectrum ID" value={hit.spectrum_id} />
+        {profile.spectrum_id && (
+          <HitDetail label="Spectrum ID" value={profile.spectrum_id} />
         )}
-        {hit.citizen_record && (
-          <HitDetail label="Citizen ID" value={hit.citizen_record} />
+        {profile.citizen_record && (
+          <HitDetail label="Citizen ID" value={profile.citizen_record} />
         )}
-        <HitDetail label="Internal ID" value={hit.id} />
+        <HitDetail label="Internal ID" value={profile.id} />
       </span>
     </span>
   );
 };
 
 interface OrganizationHitContentProps {
-  readonly hit: OrganizationSearchHit;
+  readonly profile: OrganizationSearchHit;
 }
 
-const OrganizationHitContent = ({ hit }: OrganizationHitContentProps) => {
+const OrganizationHitContent = ({ profile }: OrganizationHitContentProps) => {
   return (
     <span className="flex w-full min-w-0 flex-col">
-      <span className="truncate" title={hit.name}>
-        {hit.name}
+      <span className="truncate" title={profile.name}>
+        {profile.name}
       </span>
 
       <span className="text-sm text-neutral-500">
-        <HitDetail label="Spectrum ID" value={hit.spectrum_id} />
-        <HitDetail label="Internal ID" value={hit.id} />
+        <HitDetail label="Spectrum ID" value={profile.spectrum_id} />
+        <HitDetail label="Internal ID" value={profile.id} />
       </span>
     </span>
   );

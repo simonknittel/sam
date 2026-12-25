@@ -1,25 +1,25 @@
 import { getApplicationContext, toActor } from "@/modules/application";
 import {
-  ForbiddenError,
-  searchCitizensAndOrganizations,
-  searchCitizensAndOrganizationsInputSchema,
+  findSpynetSearchHits,
+  searchQuerySchema,
 } from "@sam-monorepo/application";
+import { SearchMatchKind } from "@sam-monorepo/domain";
+import * as z from "zod";
 import { protectedProcedure, toTrpcError } from "../../trpc";
+import { withDuration } from "../search/withDuration";
 
 export const search = protectedProcedure
-  .input(searchCitizensAndOrganizationsInputSchema)
+  .input(
+    z.object({ query: searchQuerySchema, match: z.enum(SearchMatchKind) }),
+  )
   .query(async ({ ctx, input }) => {
     try {
-      const { hits } = await searchCitizensAndOrganizations(
-        getApplicationContext(),
-        await toActor(ctx.session),
-        input,
-      );
+      const actor = await toActor(ctx.session);
 
-      return hits;
+      return await withDuration(async () => ({
+        hits: await findSpynetSearchHits(getApplicationContext(), actor, input),
+      }));
     } catch (error) {
-      if (error instanceof ForbiddenError) return [];
-
-      throw toTrpcError(error, "Failed to search Spynet");
+      throw toTrpcError(error, "Failed to search the Spynet");
     }
   });

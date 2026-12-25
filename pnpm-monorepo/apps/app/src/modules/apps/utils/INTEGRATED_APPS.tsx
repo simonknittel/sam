@@ -802,7 +802,8 @@ export const INTEGRATED_APPS: IntegratedApps = {
             ]
           : []),
         {
-          label: "Profil suchen",
+          label: "Spynet durchsuchen",
+          keywords: ["Profil suchen", "Citizen", "Organisationen", "Notizen"],
           access: SPYNET_SEARCH_ACCESS,
           target: { page: CommandMenuPage.SpynetSearch },
         },

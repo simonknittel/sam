@@ -9,6 +9,7 @@ import {
   AppKind,
   type AppAccessRule,
   type AppLink,
+  type AppTabDefinition,
   type CommandMenuAppEntry,
   type CommandMenuSubEntry,
   type CreateFormEntry,
@@ -176,20 +177,51 @@ const resolveCommandMenuSubEntries = async (
   }));
 };
 
+/**
+ * Without the tabs that come from data and the tabs that open a different
+ * site. The entry of the app already opens its first page.
+ */
+const resolveCommandMenuTabs = async (
+  app: IntegratedAppDefinition,
+  actor: Actor,
+  subEntries: readonly CommandMenuSubEntry[] | null,
+): Promise<CommandMenuSubEntry[]> => {
+  const knownHrefs = new Set([
+    app.href,
+    ...(subEntries ?? []).flatMap(({ target }) =>
+      "href" in target ? target.href : [],
+    ),
+  ]);
+  const tabs = app.navigation.filter(
+    (entry): entry is AppTabDefinition =>
+      !("load" in entry) && !entry.external && !knownHrefs.has(entry.url),
+  );
+
+  return (await filterAllowed(tabs, actor)).map(({ title, url }) => ({
+    label: title,
+    target: { href: url },
+  }));
+};
+
 /** Only the apps that the actor may open */
 export const resolveCommandMenuEntries = async (
   actor: Actor,
 ): Promise<CommandMenuAppEntry[]> => {
   const integratedEntries = await Promise.all(
     (await filterAllowed(Object.values(INTEGRATED_APPS), actor)).map(
-      async (app): Promise<CommandMenuAppEntry> => ({
-        slug: app.id,
-        label: APP_NAMES[app.id],
-        keywords: app.commandMenu.keywords,
-        icon: app.icon,
-        href: app.href,
-        subEntries: await resolveCommandMenuSubEntries(app, actor),
-      }),
+      async (app): Promise<CommandMenuAppEntry> => {
+        const subEntries = await resolveCommandMenuSubEntries(app, actor);
+
+        return {
+          slug: app.id,
+          label: APP_NAMES[app.id],
+          keywords: app.commandMenu.keywords,
+          icon: app.icon,
+          href: app.href,
+          subEntries,
+          tabs: await resolveCommandMenuTabs(app, actor, subEntries),
+        };
+      },
     ),
   );
 
@@ -201,6 +233,7 @@ export const resolveCommandMenuEntries = async (
       icon: app.icon,
       href: `/app/external/${app.slug}`,
       subEntries: null,
+      tabs: [],
     }),
   );
 

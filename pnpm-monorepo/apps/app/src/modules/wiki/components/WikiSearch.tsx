@@ -2,22 +2,33 @@
 
 import { AsciiSpinner } from "@/modules/common/components/AsciiSpinner";
 import { Link } from "@/modules/common/components/Link";
+import { SearchHitLayout } from "@/modules/search/components/SearchHitLayout";
+import { useSearchRecording } from "@/modules/search/hooks/useSearchRecording";
+import {
+  getSearchQueryOptions,
+  useSearchTerms,
+} from "@/modules/search/hooks/useSearchTerms";
+import {
+  getSearchState,
+  SearchStatus,
+} from "@/modules/search/utils/getSearchState";
 import { api } from "@/trpc/react";
 import { Autocomplete } from "@base-ui/react/autocomplete";
 import type {
   WikiSearchPageResult,
   WikiSearchTagResult,
 } from "@sam-monorepo/application";
-import { useDebounce } from "@uidotdev/usehooks";
+import {
+  SearchContentType,
+  SearchMatchKind,
+  SearchPlace,
+} from "@sam-monorepo/domain";
 import clsx from "clsx";
-import { Fragment, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { FaSearch, FaTag } from "react-icons/fa";
 import { buildWikiPageHref, buildWikiTagHref } from "../utils/wikiPageHref";
-import { parseWikiSearchSnippet } from "../utils/wikiSearchSnippet";
 import { useWikiPageHrefMode } from "./WikiPageHrefModeProvider";
 import { WikiPageIcon } from "./WikiPageIcon";
-
-const MIN_QUERY_LENGTH = 2;
 
 const RESULT_CLASS_NAME =
   "rounded-secondary p-2 outline-interaction-700 hover:bg-neutral-800 focus-visible:outline-2 active:bg-neutral-700 data-highlighted:bg-neutral-800";
@@ -27,37 +38,61 @@ interface Props {
   readonly compact?: boolean;
 }
 
+const useWikiSearch = (input: string) => {
+  const { container, variantId } = useWikiPageHrefMode();
+  const terms = useSearchTerms(input);
+  const scope = {
+    container: container ?? undefined,
+    variantId: variantId ?? undefined,
+  };
+
+  const exact = api.wiki.search.useQuery(
+    { ...scope, query: terms.exact, match: SearchMatchKind.Exact },
+    getSearchQueryOptions(terms.exact),
+  );
+  const meaning = api.wiki.search.useQuery(
+    { ...scope, query: terms.meaning, match: SearchMatchKind.Meaning },
+    getSearchQueryOptions(terms.meaning),
+  );
+
+  const search = getSearchState(terms, exact, meaning);
+
+  return {
+    search,
+    tags:
+      search.status === SearchStatus.Success ? (exact.data?.tags ?? []) : [],
+  };
+};
+
 export const WikiSearch = ({ className, compact }: Props) => {
   const hrefMode = useWikiPageHrefMode();
   const [query, setQuery] = useState("");
   const [isOpenRequested, setIsOpenRequested] = useState(false);
-  const debouncedQuery = useDebounce(query, 300).trim();
-
-  const enabled = debouncedQuery.length >= MIN_QUERY_LENGTH;
-  const { data, isFetching } = api.wiki.search.useQuery(
-    {
-      query: debouncedQuery,
-      container: hrefMode.container ?? undefined,
-      variantId: hrefMode.variantId ?? undefined,
-    },
-    { enabled },
+  const { search, tags } = useWikiSearch(query);
+  const { status, exactHits, meaningHits, isComplete } = search;
+  const { recordOpenedHit, recordClosedSearch } = useSearchRecording(
+    SearchPlace.Wiki,
+    search,
   );
-
-  /**
-   * The popup shows only the results of the query in the input. While the
-   * debounce runs or the results load, it shows the spinner, thus Enter
-   * cannot open a result of an older query.
-   */
-  const isQueryCurrent = query.trim() === debouncedQuery;
-  const results = isQueryCurrent ? data : undefined;
-  const tags = results?.tags ?? [];
-  const pages = results?.pages ?? [];
+  const isEmpty = tags.length + exactHits.length + meaningHits.length === 0;
 
   /**
    * Base UI lets a link result navigate by itself and keeps the popup open.
    * The sidebar survives the navigation, thus the popup must close here.
    */
   const close = () => setIsOpenRequested(false);
+
+  const openPage = (page: WikiSearchPageResult) => {
+    recordOpenedHit({
+      id: page.id,
+      type: hrefMode.container
+        ? SearchContentType.BriefingPage
+        : SearchContentType.WikiPage,
+      title: page.title,
+      path: buildWikiPageHref(hrefMode, page),
+    });
+    close();
+  };
 
   return (
     <div className={className}>
@@ -72,13 +107,16 @@ export const WikiSearch = ({ className, compact }: Props) => {
       )}
 
       <Autocomplete.Root
-        items={[...tags, ...pages]}
+        items={[...tags, ...exactHits, ...meaningHits]}
         // The server sorts and filters the results, thus Base UI must show all of them
         filter={null}
         value={query}
         onValueChange={setQuery}
-        open={isOpenRequested && enabled}
-        onOpenChange={setIsOpenRequested}
+        open={isOpenRequested && status !== SearchStatus.Idle}
+        onOpenChange={(isOpen) => {
+          setIsOpenRequested(isOpen);
+          if (!isOpen) recordClosedSearch();
+        }}
         openOnInputClick
         autoHighlight="always"
       >
@@ -108,14 +146,23 @@ export const WikiSearch = ({ className, compact }: Props) => {
           >
             <Autocomplete.Popup className="max-h-[min(var(--available-height),24rem)] w-(--anchor-width) max-w-(--available-width) overflow-y-auto overscroll-contain rounded-secondary border border-neutral-800 bg-neutral-900 p-1 shadow-lg">
               <Autocomplete.Status>
-                {!results && (isFetching || !isQueryCurrent) && (
+                {(status === SearchStatus.Loading ||
+                  (status === SearchStatus.Success &&
+                    isEmpty &&
+                    !isComplete)) && (
                   <div className="flex justify-center p-4">
                     <AsciiSpinner className="text-2xl text-neutral-500" />
                     <span className="sr-only">Suche läuft …</span>
                   </div>
                 )}
 
-                {results && tags.length + pages.length === 0 && (
+                {status === SearchStatus.Error && (
+                  <p className="p-2 text-sm text-neutral-400">
+                    Die Suche ist fehlgeschlagen.
+                  </p>
+                )}
+
+                {status === SearchStatus.Success && isEmpty && isComplete && (
                   <p className="p-2 text-sm text-neutral-400">Keine Treffer.</p>
                 )}
               </Autocomplete.Status>
@@ -130,18 +177,32 @@ export const WikiSearch = ({ className, compact }: Props) => {
                       key={tag.id}
                       href={buildWikiTagHref(hrefMode, tag.id)}
                       tag={tag}
-                      onSelect={close}
+                      onSelect={() => {
+                        recordClosedSearch();
+                        close();
+                      }}
                     />
                   ))}
                 </ResultGroup>
 
                 <ResultGroup label="Seiten">
-                  {pages.map((page) => (
+                  {exactHits.map((page) => (
                     <PageResult
                       key={page.id}
                       href={buildWikiPageHref(hrefMode, page)}
                       page={page}
-                      onSelect={close}
+                      onSelect={() => openPage(page)}
+                    />
+                  ))}
+                </ResultGroup>
+
+                <ResultGroup label="Thematisch passend" isLabelVisible>
+                  {meaningHits.map((page) => (
+                    <PageResult
+                      key={page.id}
+                      href={buildWikiPageHref(hrefMode, page)}
+                      page={page}
+                      onSelect={() => openPage(page)}
                     />
                   ))}
                 </ResultGroup>
@@ -156,16 +217,26 @@ export const WikiSearch = ({ className, compact }: Props) => {
 
 interface ResultGroupProps {
   readonly label: string;
+  /** The tags and the pages show their type, thus they need no visible label */
+  readonly isLabelVisible?: boolean;
   readonly children: ReactNode[];
 }
 
-/** The results show their type, thus the label is for screen readers only */
-const ResultGroup = ({ label, children }: ResultGroupProps) => {
+const ResultGroup = ({
+  label,
+  isLabelVisible = false,
+  children,
+}: ResultGroupProps) => {
   if (children.length === 0) return null;
 
   return (
     <Autocomplete.Group className="flex flex-col divide-y divide-neutral-800">
-      <Autocomplete.GroupLabel className="sr-only">
+      <Autocomplete.GroupLabel
+        className={clsx({
+          "px-2 pt-3 pb-1 text-xs text-neutral-500": isLabelVisible,
+          "sr-only": !isLabelVisible,
+        })}
+      >
         {label}
       </Autocomplete.GroupLabel>
       {children}
@@ -209,54 +280,17 @@ const PageResult = ({ href, page, onSelect }: PageResultProps) => {
       value={page}
       render={<Link href={href} />}
       onClick={onSelect}
-      className={clsx(RESULT_CLASS_NAME, "block")}
+      className={clsx(RESULT_CLASS_NAME, "block text-sm")}
     >
-      {breadcrumb && (
-        <span
-          className="block truncate text-xs text-neutral-500"
-          title={breadcrumb}
-        >
-          {breadcrumb}
-        </span>
-      )}
-
-      <span className="flex items-center gap-2 text-sm font-bold text-interaction-500">
-        {page.iconId && <WikiPageIcon iconId={page.iconId} />}
-        {page.title}
-      </span>
-
-      <span className="block text-xs text-neutral-400">
-        {parseWikiSearchSnippet(page.snippet).map((segment, index) =>
-          segment.highlighted ? (
-            <mark
-              key={index}
-              className="bg-transparent font-bold text-neutral-100"
-            >
-              {segment.text}
-            </mark>
-          ) : (
-            <Fragment key={index}>{segment.text}</Fragment>
-          ),
-        )}
-      </span>
-
-      {/**
-       * The whole result is one link, so unlike the chips in the page
-       * header these don't link to the tag's list page.
-       */}
-      {page.matchedTags.length > 0 && (
-        <span className="mt-1 flex flex-wrap gap-1">
-          {page.matchedTags.map((name) => (
-            <span
-              key={name}
-              className="flex items-center gap-1 rounded-secondary bg-neutral-700/50 px-1.5 py-0.5 text-xs text-neutral-300"
-            >
-              <FaTag className="size-2.5 flex-none text-neutral-500" />
-              {name}
-            </span>
-          ))}
-        </span>
-      )}
+      <SearchHitLayout
+        icon={page.iconId ? <WikiPageIcon iconId={page.iconId} /> : null}
+        title={page.markedTitle}
+        source={null}
+        details={breadcrumb ? [breadcrumb] : []}
+        preview={page.preview}
+        matchedTags={page.matchedTags}
+        isDimmed={false}
+      />
     </Autocomplete.Item>
   );
 };
