@@ -16,6 +16,7 @@ import {
   type ApplicationContext,
 } from "@sam-monorepo/application";
 import { prisma } from "@sam-monorepo/database";
+import { DEFAULT_SEARCH_INDEX_PREFIX } from "@sam-monorepo/domain";
 import {
   createClientMetadataFetcher,
   createCollabClient,
@@ -136,7 +137,8 @@ const createApplicationContext = (): ApplicationContext => ({
             // The user waits for the hits
             requestTimeoutMilliseconds: 5_000,
           }),
-          indexPrefix: env.MEILISEARCH_INDEX_PREFIX,
+          indexPrefix:
+            env.MEILISEARCH_INDEX_PREFIX ?? DEFAULT_SEARCH_INDEX_PREFIX,
           isMeaningEnabled: isSearchByMeaningEnabled,
         })
       : null,
