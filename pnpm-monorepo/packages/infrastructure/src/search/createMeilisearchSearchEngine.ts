@@ -161,8 +161,10 @@ export const createMeilisearchSearchEngine = ({
   request,
   indexPrefix,
   isMeaningEnabled,
-}: MeilisearchIndexOptions & {
+}: Pick<MeilisearchIndexOptions, "indexPrefix"> & {
   readonly request: MeilisearchClient;
+  /** Before each search by meaning, thus a feature flag can turn it off */
+  readonly isMeaningEnabled: () => Promise<boolean>;
 }): SearchEngine => ({
   findExact: async (searchRequest) => {
     if (canFindNothing(searchRequest)) return [];
@@ -229,7 +231,7 @@ export const createMeilisearchSearchEngine = ({
   },
 
   findByMeaning: async (searchRequest) => {
-    if (!isMeaningEnabled || canFindNothing(searchRequest)) return [];
+    if (canFindNothing(searchRequest) || !(await isMeaningEnabled())) return [];
 
     const { query, scope, limit } = searchRequest;
     const answer = meaningAnswerSchema.parse(

@@ -28,6 +28,8 @@ An item can be visible although its page is not (for example a role without `rol
 
 A long text has many topics, and one embedding would mix them. Thus each passage has its own embedding, and an item appears with its best passage. Only wiki pages, events, tasks and notes have hits by meaning (`hasMeaning`): the other types have mostly names, and a name has no meaning that a language model can compare.
 
+The language model uses the CPU of the server for each search by meaning. The Unleash flag `DisableSearchByMeaning` turns this search off in all places, and the exact hits stay. The flag does not stop the index job: it still calculates the embeddings of new and changed texts.
+
 Past events and closed tasks count less than current items. Hits by meaning show all current items first.
 
 The same search runs in all places. Only the types of content are different: Ctrl+K and the MCP tool `search` find all types, the Spynet searches find the types of the app Spynet, and the wiki search finds the pages of one wiki or of one briefing. The tool settings of an MCP client do not limit the hits of `search`.

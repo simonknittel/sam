@@ -365,6 +365,7 @@ configs:
         "DisableRoleNameSuggestions",
         "CrashLogAnalyzer",
         "DisableMcpServer",
+        "DisableSearchByMeaning",
         "DisableRemoteControlProgram",
         "EnableDesktopCompanionDownload",
       ];

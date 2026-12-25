@@ -98,6 +98,28 @@ test("a batch has at most 900 values, and all documents are in a batch", () => {
   ).toEqual([900, 300]);
 });
 
+test("the language model gets no request while the search by meaning is off", async () => {
+  const request = vi.fn(async () => ({ results: [{ hits: [] }] }));
+  const isMeaningEnabled = vi.fn(async () => false);
+  const engine = createMeilisearchSearchEngine({
+    request,
+    indexPrefix: "sam",
+    isMeaningEnabled,
+  });
+  const searchRequest = {
+    query: "suche",
+    scope: { types: [], ids: ["page"] },
+    limit: 5,
+  };
+
+  expect(await engine.findByMeaning(searchRequest)).toEqual([]);
+  expect(request).not.toHaveBeenCalled();
+
+  isMeaningEnabled.mockResolvedValue(true);
+  await engine.findByMeaning(searchRequest);
+  expect(request).toHaveBeenCalledOnce();
+});
+
 test.each([
   { name: "an empty scope", query: "suche", ids: [] },
   { name: "a query without a word", query: "-- %%", ids: ["event"] },
@@ -108,7 +130,7 @@ test.each([
     const engine = createMeilisearchSearchEngine({
       request,
       indexPrefix: "sam",
-      isMeaningEnabled: true,
+      isMeaningEnabled: async () => true,
     });
     const searchRequest = { query, scope: { types: [], ids }, limit: 10 };
 
@@ -146,7 +168,7 @@ test.each([
         ],
       }),
       indexPrefix: "sam",
-      isMeaningEnabled: false,
+      isMeaningEnabled: async () => false,
     });
 
     const [hit] = await engine.findExact({

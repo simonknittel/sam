@@ -9,6 +9,7 @@ import { getEmbedSigningKey } from "@/modules/embed-authentication/utils/getEmbe
 import { emitEvents } from "@/modules/eventbridge/utils";
 import { log } from "@/modules/logging";
 import { channelsClient } from "@/modules/pusher/utils/channelsClient";
+import { isSearchByMeaningEnabled } from "@/modules/search/utils/isSearchByMeaningEnabled";
 import { getTracer } from "@/modules/tracing/utils/getTracer";
 import {
   createApplicationUrls,
@@ -136,7 +137,7 @@ const createApplicationContext = (): ApplicationContext => ({
             requestTimeoutMilliseconds: 5_000,
           }),
           indexPrefix: env.MEILISEARCH_INDEX_PREFIX,
-          isMeaningEnabled: env.MEILISEARCH_DISABLE_MEANING !== "1",
+          isMeaningEnabled: isSearchByMeaningEnabled,
         })
       : null,
   // Only the index job writes the search index
