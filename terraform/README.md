@@ -8,7 +8,7 @@ Infrastructure for the AWS-hosted parts of the project: the Lambda functions wit
 ## Layout
 
 - The root module has one `.tf` file for each concern (for example `midnight-automations.tf`, `notification-router.tf`, `guardduty.tf`, `budgets.tf`)
-- `modules/scheduled-lambda`: a Lambda function that an EventBridge schedule triggers (`midnight-automations`, `frequent-automations` and `scrape-discord-events-function` use it)
+- `modules/scheduled-lambda`: a Lambda function that an EventBridge schedule triggers (`midnight-automations`, `frequent-automations`, `scrape-discord-events-function` and `search-index` use it)
 - `modules/eventbridge-sqs-lambda`: a Lambda function that consumes EventBridge events through an SQS queue (`notification-router` and `email-function` use it)
 
 The code of the Lambda functions is in `pnpm-monorepo/apps/lambda`, and the GitHub workflows deploy it ([docs/development/releasing.md](../docs/development/releasing.md)). Terraform only provisions the functions with a placeholder and ignores subsequent code changes.

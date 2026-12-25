@@ -22,6 +22,12 @@ variable "frequent_automations_environment_variables" {
   sensitive = true
 }
 
+# TF_VAR_search_index_environment_variables = {"MEILISEARCH_URL":"https://search.example.com"}
+variable "search_index_environment_variables" {
+  type      = map(string)
+  sensitive = true
+}
+
 # TF_VAR_email_function_environment_variables = {"VAR_1":"value","VAR_2":"value"}
 variable "email_function_environment_variables" {
   type      = map(string)

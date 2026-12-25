@@ -21,6 +21,8 @@ import {
   createDiscordGateway,
   createEventBridgeEmailRequester,
   createEventBridgeNotificationTrigger,
+  createMeilisearchClient,
+  createMeilisearchSearchEngine,
   createPrismaAuditWriter,
   createPusherRealtimeServer,
   createRelayClient,
@@ -124,6 +126,21 @@ const createApplicationContext = (): ApplicationContext => ({
   }),
   storage: createStorage(),
   images: sharpImageReader,
+  searchEngine:
+    env.MEILISEARCH_URL && env.MEILISEARCH_SEARCH_KEY
+      ? createMeilisearchSearchEngine({
+          request: createMeilisearchClient({
+            url: env.MEILISEARCH_URL,
+            apiKey: env.MEILISEARCH_SEARCH_KEY,
+            // The user waits for the hits
+            requestTimeoutMilliseconds: 5_000,
+          }),
+          indexPrefix: env.MEILISEARCH_INDEX_PREFIX,
+          isMeaningEnabled: env.MEILISEARCH_DISABLE_MEANING !== "1",
+        })
+      : null,
+  // Only the index job writes the search index
+  searchIndex: null,
   urls: getApplicationUrls(),
   signingKey: getSigningKey,
   clientMetadata: createClientMetadataFetcher(),

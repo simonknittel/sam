@@ -50,6 +50,7 @@ jobs:
         function:
           - midnight-automations
           - frequent-automations
+          - search-index
           - scrape-discord-events-function
           - notification-router
           - email-function

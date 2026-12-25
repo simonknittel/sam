@@ -1,3 +1,4 @@
+import { DEFAULT_SEARCH_INDEX_PREFIX } from "@sam-monorepo/domain";
 import { createEnv } from "@t3-oss/env-nextjs";
 import * as z from "zod/mini";
 
@@ -146,6 +147,33 @@ export const env = createEnv({
      * test stack).
      */
     RELAY_URL: z.optional(z.url({ protocol: /^wss?$/ })),
+    /**
+     * The search index (Meilisearch). The searches of the app show an error if
+     * the URL or the key is unset. Plain HTTP is refused unless it points at
+     * the local machine: the answers contain content with permissions.
+     */
+    MEILISEARCH_URL: z.optional(
+      z
+        .url({ protocol: /^https?$/ })
+        .check(
+          z.refine(
+            isEncryptedOrLoopbackUrl,
+            "must use https unless it is loopback",
+          ),
+        ),
+    ),
+    /** An API key that can only search */
+    MEILISEARCH_SEARCH_KEY: z.optional(z.string()),
+    /** Several databases can share one Meilisearch, each with its own prefix */
+    MEILISEARCH_INDEX_PREFIX: z._default(
+      z.string().check(z.regex(/^\w+$/)),
+      DEFAULT_SEARCH_INDEX_PREFIX,
+    ),
+    /**
+     * Turns off the hits by meaning, for a Meilisearch without the language
+     * model (see docs/development/setup-local-machine.md#search-meilisearch)
+     */
+    MEILISEARCH_DISABLE_MEANING: z.optional(z.enum(["1"])),
     /**
      * Base64-encoded PKCS#8 PEM of an ES256 (P-256) private key. It signs the
      * embed tokens and the MCP access tokens, and both are disabled if unset.

@@ -58,6 +58,13 @@ jobs:
           path: pnpm-monorepo/apps/lambda/build/frequent-automations.zip
           retention-days: 1
 
+      - name: Store artifact (search-index)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: search-index-dist
+          path: pnpm-monorepo/apps/lambda/build/search-index.zip
+          retention-days: 1
+
       - name: Store artifact (notification-router)
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

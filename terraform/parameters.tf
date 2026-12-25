@@ -42,6 +42,16 @@ resource "aws_ssm_parameter" "discord_bot_token" {
   }
 }
 
+resource "aws_ssm_parameter" "meilisearch_index_key" {
+  name  = "/meilisearch/index_key"
+  type  = "SecureString"
+  value = "PLACEHOLDER"
+
+  lifecycle {
+    ignore_changes = [value]
+  }
+}
+
 import {
   to = aws_ssm_parameter.mailgun_api_key
   id = "/mailgun/api_key"

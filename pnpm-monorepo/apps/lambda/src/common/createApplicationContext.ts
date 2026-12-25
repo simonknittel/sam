@@ -26,6 +26,7 @@ interface ApplicationContextOptions {
   readonly publicUploadBaseUrl: string;
   readonly discord?: ApplicationContext["discord"];
   readonly storage?: FileStorage | null;
+  readonly searchIndex?: ApplicationContext["searchIndex"];
 }
 
 export const createApplicationContext = ({
@@ -34,6 +35,7 @@ export const createApplicationContext = ({
   publicUploadBaseUrl,
   discord = null,
   storage = null,
+  searchIndex = null,
 }: ApplicationContextOptions): ApplicationContext => {
   const emitEvents = createEventBridgeEmitter({
     client: createEventBridgeClient(),
@@ -59,6 +61,8 @@ export const createApplicationContext = ({
     discord,
     storage,
     images: null,
+    searchEngine: null,
+    searchIndex,
     urls: createApplicationUrls({ baseUrl, publicUploadBaseUrl }),
     signingKey: async () => null,
     clientMetadata: null,
