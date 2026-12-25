@@ -9,7 +9,8 @@ database for each test case.
 - **Global setup** (`setup/global-setup.ts`): starts one Postgres container
   (through testcontainers) and applies the Prisma migrations to a template
   database. It also starts one RustFS (S3) container, one Unleash (feature
-  flags) container and one Soketi (realtime) container, builds the collab
+  flags) container, one Soketi (realtime) container and one Meilisearch
+  (search) container, builds the collab
   image from `apps/collab/Dockerfile` and the relay image from
   `apps/relay/Dockerfile`, and runs `next build` for the app. The values of
   `appDummyEnvironment` and `soketiEnvironment` (`setup/stack.ts`) win over
@@ -34,6 +35,10 @@ database for each test case.
 - **Per test**: an automatic fixture truncates all tables and resets the
   Discord mock. Thus each test starts from an empty database and seeds
   exactly what it needs through the factories in `fixtures/factories.ts`.
+- **Search**: each worker has its own search index. No job fills it, thus a
+  test of a search calls the fixture `synchronizeSearchIndex()` after the
+  factories. The search by meaning is off, because its model is a download of
+  2 GB.
 - **Auth**: `signIn(user)` inserts a next-auth database session and sets the
   session cookie — no OAuth flow is involved. Users come from
   `createCitizen()`, which creates the User, the Discord account, the

@@ -67,6 +67,7 @@ test("a fleet reader browses the linked wiki of a variant: only the subtree, sub
   page,
   prisma,
   signIn,
+  synchronizeSearchIndex,
 }) => {
   const citizen = await createCitizen(prisma, {
     handle: "leser",
@@ -75,6 +76,7 @@ test("a fleet reader browses the linked wiki of a variant: only the subtree, sub
   const { rootPage, childPage, outsidePage, variant } =
     await seedLinkedVariant(prisma);
   const tag = await createWikiTag(prisma, childPage, "Bewaffnung");
+  await synchronizeSearchIndex();
   await signIn(citizen.user);
 
   await page.goto(`/app/fleet/variant/${variant.id}`);

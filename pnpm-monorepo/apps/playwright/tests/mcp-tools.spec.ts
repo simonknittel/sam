@@ -42,6 +42,7 @@ const TOOLS_WITHOUT_PERMISSION = [
   "get_user",
   "list_my_notifications",
   "update_notification",
+  "search",
   "get_citizen",
   "get_permission_catalog",
   "get_wiki_page",
@@ -106,6 +107,7 @@ test.describe("the read tools of the MCP server", () => {
     prisma,
     authorizeMcpClient,
     connectMcpClient,
+    synchronizeSearchIndex,
   }) => {
     const observation = await prisma.noteType.create({
       data: { name: "Beobachtung" },
@@ -160,6 +162,7 @@ test.describe("the read tools of the MCP server", () => {
         },
       ],
     });
+    await synchronizeSearchIndex();
     const client = await connectMcpClient(
       (await authorizeMcpClient(analyst.user)).accessToken,
     );
@@ -356,6 +359,7 @@ test.describe("the read tools of the MCP server", () => {
     prisma,
     authorizeMcpClient,
     connectMcpClient,
+    synchronizeSearchIndex,
   }) => {
     const reader = await createMcpCitizen(prisma, { handle: "mcp-leser" });
     const secretRole = await createRole(prisma, { name: "mcp-geheim" });
@@ -373,6 +377,7 @@ test.describe("the read tools of the MCP server", () => {
       grants: [roleGrant(secretRole.id, AccessLevel.View)],
       content: wikiDocument(wikiParagraph("Ein geheimer Sprungpunkt.")),
     });
+    await synchronizeSearchIndex();
     const client = await connectMcpClient(
       (await authorizeMcpClient(reader.user)).accessToken,
     );
@@ -386,6 +391,18 @@ test.describe("the read tools of the MCP server", () => {
       query: "Sprungpunkt",
     });
     expect(search.pages).toEqual([expect.objectContaining({ id: page.id })]);
+
+    const contentSearch = await callForContent(client, "search", {
+      query: "Sprungpunkt",
+    });
+    expect(contentSearch.hits).toEqual([
+      expect.objectContaining({
+        type: "wiki_page",
+        id: page.id,
+        path: `/app/wiki/${page.id}/${page.slug}`,
+        preview: expect.stringContaining("**Sprungpunkt**"),
+      }),
+    ]);
 
     const wikiPage = await callForContent(client, "get_wiki_page", {
       page_id: page.id,

@@ -281,6 +281,14 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
         await waitForHttpOk(baseURL, appProcess);
 
         const prisma = createPrismaClient(workerDatabaseUrl);
+        const synchronizeSearchIndex = createSearchIndexSynchronizer({
+          prisma,
+          state,
+          workerIndex: workerInfo.workerIndex,
+        });
+        // A search without an index fails
+        await synchronizeSearchIndex();
+
         await use({
           baseURL,
           prisma,
@@ -288,11 +296,7 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
           discordMock,
           unleashAppName: appName,
           relayUrl,
-          synchronizeSearchIndex: createSearchIndexSynchronizer({
-            prisma,
-            state,
-            workerIndex: workerInfo.workerIndex,
-          }),
+          synchronizeSearchIndex,
         });
         await prisma.$disconnect();
       } finally {

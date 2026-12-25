@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { SearchMatchKind } from "@sam-monorepo/domain";
 import { createCitizen } from "../fixtures/factories";
 import { expect, test } from "../fixtures/test";
 
@@ -8,7 +9,9 @@ const HEADING = "Zwei-Faktor-Authentifizierung erforderlich";
 const requestSpynetSearch = (page: Page) =>
   page.request.get("/api/trpc/spynet.search", {
     params: new URLSearchParams({
-      input: JSON.stringify({ json: { query: "falke" } }),
+      input: JSON.stringify({
+        json: { query: "falke", match: SearchMatchKind.Exact },
+      }),
     }),
   });
 

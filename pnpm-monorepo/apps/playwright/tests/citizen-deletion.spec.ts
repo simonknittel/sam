@@ -47,6 +47,7 @@ test("a deleted citizen leaves the lists and its records name it as deleted", as
   prisma,
   signIn,
   switchUser,
+  synchronizeSearchIndex,
 }) => {
   const admin = await createCitizen(prisma, {
     handle: "spynet-admin",
@@ -108,6 +109,7 @@ test("a deleted citizen leaves the lists and its records name it as deleted", as
     },
   });
 
+  await synchronizeSearchIndex();
   await signIn(admin.user);
 
   await searchInTile(page, "verschwinder", searchHitOf(page, target.entity.id));
@@ -162,6 +164,7 @@ test("a deleted citizen leaves the lists and its records name it as deleted", as
   await page.goto(`/app/spynet/citizen/${target.entity.id}`);
   await expect(page.getByText(NOT_FOUND_TEXT)).toBeVisible();
 
+  // The search index still contains the citizen
   await searchInTile(page, "verschwinder", page.getByText("Keine Ergebnisse"));
 
   await page.goto(`/app/events/${event.id}/participants`);

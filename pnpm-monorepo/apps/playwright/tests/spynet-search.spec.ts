@@ -1,17 +1,12 @@
 import type { Locator, Page } from "@playwright/test";
 import type { PrismaClient } from "@sam-monorepo/database/client";
+import { SearchMatchKind } from "@sam-monorepo/domain";
 import { createCitizen, type TestCitizen } from "../fixtures/factories";
 import {
   fillUntilVisible,
   waitForAppShellHydration,
 } from "../fixtures/interactions";
 import { expect, test } from "../fixtures/test";
-
-/**
- * The trigram similarity between the query of a test and each row that must
- * not match is below the typo threshold of the search. Thus the typo
- * tolerance cannot add a row that a test does not expect.
- */
 
 const NO_RESULTS_TEXT = "Keine Ergebnisse";
 
@@ -37,7 +32,9 @@ const searchInTile = async (page: Page, query: string, reaction: Locator) => {
 /** The request of the tRPC client without a batch, with a superjson input */
 const requestSearch = (page: Page, query: string) =>
   page.request.get("/api/trpc/spynet.search", {
-    params: new URLSearchParams({ input: JSON.stringify({ json: { query } }) }),
+    params: new URLSearchParams({
+      input: JSON.stringify({ json: { query, match: SearchMatchKind.Exact } }),
+    }),
   });
 
 const createOrganization = (
@@ -54,6 +51,7 @@ test("the tile finds a citizen by a part of the handle and opens the citizen", a
   page,
   prisma,
   signIn,
+  synchronizeSearchIndex,
 }) => {
   const viewer = await createCitizen(prisma, {
     handle: "spynet-leser",
@@ -62,6 +60,7 @@ test("the tile finds a citizen by a part of the handle and opens the citizen", a
   const target = await createCitizen(prisma, { handle: "wanderfalke" });
   await createCitizen(prisma, { handle: "eisvogel" });
 
+  await synchronizeSearchIndex();
   await signIn(viewer.user);
   await searchInTile(page, "derfal", hitOf(page, target.entity.id));
   await expect(tileHits(page)).toHaveCount(1);
@@ -78,6 +77,7 @@ test("the search finds a handle and an organization name with one wrong letter",
   page,
   prisma,
   signIn,
+  synchronizeSearchIndex,
 }) => {
   const viewer = await createCitizen(prisma, {
     handle: "spynet-leser",
@@ -85,7 +85,6 @@ test("the search finds a handle and an organization name with one wrong letter",
   });
   const target = await createCitizen(prisma, { handle: "kopernikus" });
   await createCitizen(prisma, { handle: "blaumeise" });
-  /** A Spectrum ID does not tolerate typos, thus only the name can match */
   const organization = await createOrganization(
     prisma,
     viewer,
@@ -93,6 +92,7 @@ test("the search finds a handle and an organization name with one wrong letter",
     "STWK",
   );
 
+  await synchronizeSearchIndex();
   await signIn(viewer.user);
 
   await searchInTile(page, "koperlikus", hitOf(page, target.entity.id));
@@ -106,6 +106,7 @@ test("the arrow keys and Enter open an organization from the tile", async ({
   page,
   prisma,
   signIn,
+  synchronizeSearchIndex,
 }) => {
   const viewer = await createCitizen(prisma, {
     handle: "spynet-leser",
@@ -127,6 +128,7 @@ test("the arrow keys and Enter open an organization from the tile", async ({
     "SIRIUSKARTELL",
   );
 
+  await synchronizeSearchIndex();
   await signIn(viewer.user);
   await searchInTile(page, "sirius", hitOf(page, organization.id));
 
@@ -166,6 +168,7 @@ test.describe("permissions", () => {
     page,
     prisma,
     signIn,
+    synchronizeSearchIndex,
   }) => {
     const viewer = await createCitizen(prisma, {
       handle: "nur-citizens",
@@ -176,6 +179,7 @@ test.describe("permissions", () => {
       viewer,
     );
 
+    await synchronizeSearchIndex();
     await signIn(viewer.user);
     await searchInTile(page, MATCHING_QUERY, hitOf(page, citizen.entity.id));
     await expect(tileHits(page)).toHaveCount(1);
@@ -186,12 +190,8 @@ test.describe("permissions", () => {
      */
     const response = await requestSearch(page, MATCHING_QUERY);
     expect(response.status()).toBe(200);
-    expect(await response.json()).toEqual({
-      result: {
-        data: {
-          json: [expect.objectContaining({ id: citizen.entity.id })],
-        },
-      },
+    expect(await response.json()).toMatchObject({
+      result: { data: { json: { hits: [{ id: citizen.entity.id }] } } },
     });
   });
 
@@ -199,6 +199,7 @@ test.describe("permissions", () => {
     page,
     prisma,
     signIn,
+    synchronizeSearchIndex,
   }) => {
     const viewer = await createCitizen(prisma, {
       handle: "nur-organisationen",
@@ -209,6 +210,7 @@ test.describe("permissions", () => {
       viewer,
     );
 
+    await synchronizeSearchIndex();
     await signIn(viewer.user);
     await searchInTile(page, MATCHING_QUERY, hitOf(page, organization.id));
     await expect(tileHits(page)).toHaveCount(1);
@@ -218,10 +220,12 @@ test.describe("permissions", () => {
     page,
     prisma,
     signIn,
+    synchronizeSearchIndex,
   }) => {
     const viewer = await createCitizen(prisma, { handle: "ohne-spynet" });
     await createMatchingCitizenAndOrganization(prisma, viewer);
 
+    await synchronizeSearchIndex();
     await signIn(viewer.user);
     await page.goto("/app/dashboard");
 
@@ -233,14 +237,17 @@ test.describe("permissions", () => {
 
     const response = await requestSearch(page, MATCHING_QUERY);
     expect(response.status()).toBe(200);
-    expect(await response.json()).toEqual({ result: { data: { json: [] } } });
+    expect(await response.json()).toMatchObject({
+      result: { data: { json: { hits: [] } } },
+    });
   });
 });
 
-test("the wildcards of a LIKE pattern match only literally", async ({
+test("a search that contains only special characters finds nothing", async ({
   page,
   prisma,
   signIn,
+  synchronizeSearchIndex,
 }) => {
   const viewer = await createCitizen(prisma, {
     handle: "spynet-leser",
@@ -250,15 +257,21 @@ test("the wildcards of a LIKE pattern match only literally", async ({
   await createCitizen(prisma, { handle: "eisvogel" });
   await createOrganization(prisma, viewer, "Sternwacht Kollektiv", "STWK");
 
+  await synchronizeSearchIndex();
   await signIn(viewer.user);
 
-  /** Without the escape, each of these queries matches all rows */
+  // The search engine finds everything for an empty search
   for (const query of ["%%", "__"]) {
     await searchInTile(page, query, page.getByText(NO_RESULTS_TEXT));
   }
 });
 
-test("the Cmd+K search opens a citizen", async ({ page, prisma, signIn }) => {
+test("the Cmd+K search opens a citizen", async ({
+  page,
+  prisma,
+  signIn,
+  synchronizeSearchIndex,
+}) => {
   const viewer = await createCitizen(prisma, {
     handle: "spynet-leser",
     permissionStrings: ["citizen;read"],
@@ -266,6 +279,7 @@ test("the Cmd+K search opens a citizen", async ({ page, prisma, signIn }) => {
   const target = await createCitizen(prisma, { handle: "wanderfalke" });
   await createCitizen(prisma, { handle: "eisvogel" });
 
+  await synchronizeSearchIndex();
   await signIn(viewer.user);
   await page.goto("/app/dashboard");
   await waitForAppShellHydration(page);
@@ -275,7 +289,7 @@ test("the Cmd+K search opens a citizen", async ({ page, prisma, signIn }) => {
   await expect(dialog).toBeVisible();
 
   await dialog.getByRole("option", { name: "Spynet", exact: true }).click();
-  await dialog.getByRole("option", { name: /^Profil suchen/ }).click();
+  await dialog.getByRole("option", { name: "Spynet durchsuchen" }).click();
   await expect(dialog.getByText("Mindestens 2 Zeichen eingeben")).toBeVisible();
 
   await fillUntilVisible(

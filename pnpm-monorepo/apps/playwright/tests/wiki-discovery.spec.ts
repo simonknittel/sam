@@ -39,6 +39,7 @@ test("search finds readable pages and never the others", async ({
   page,
   prisma,
   signIn,
+  synchronizeSearchIndex,
   switchUser,
 }) => {
   const readerRole = await createRole(prisma, { name: "vorstand" });
@@ -57,6 +58,7 @@ test("search finds readable pages and never the others", async ({
     grants: [roleGrant(readerRole.id, AccessLevel.View)],
     content: wikiDocument(wikiParagraph("Vertrauliche Beschlüsse.")),
   });
+  await synchronizeSearchIndex();
   await signIn(member.user);
 
   await page.goto("/app/wiki");
@@ -195,6 +197,7 @@ test("the keyboard opens search results, and Escape closes them", async ({
   page,
   prisma,
   signIn,
+  synchronizeSearchIndex,
 }) => {
   const citizen = await createCitizen(prisma, { handle: "reader" });
   const wikiPage = await createWikiPage(prisma, {
@@ -202,6 +205,7 @@ test("the keyboard opens search results, and Escape closes them", async ({
     visibility: WikiPageVisibilityChoice.Public,
   });
   const tag = await createWikiTag(prisma, wikiPage, "Wirtschaft");
+  await synchronizeSearchIndex();
   await signIn(citizen.user);
 
   /**
@@ -246,6 +250,7 @@ test("the search shows no results of an older query while the new results load",
   page,
   prisma,
   signIn,
+  synchronizeSearchIndex,
 }) => {
   const citizen = await createCitizen(prisma, { handle: "reader" });
   await createWikiPage(prisma, {
@@ -256,6 +261,7 @@ test("the search shows no results of an older query while the new results load",
     title: "Handelsrouten",
     visibility: WikiPageVisibilityChoice.Public,
   });
+  await synchronizeSearchIndex();
   await signIn(citizen.user);
 
   await page.goto("/app/wiki");
