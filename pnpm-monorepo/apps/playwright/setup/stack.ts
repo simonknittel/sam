@@ -125,6 +125,32 @@ export const unleashEnvironment = (unleashPort: number, appName: string) =>
     UNLEASH_REVALIDATE_SECONDS: "1",
   }) as const;
 
+/** Same pinned image as compose.yml (search index). */
+export const meilisearchImage =
+  "getmeili/meilisearch:v1.60.2@sha256:b157ba34b1b66bd0a9bfe88a67b50bcd75048a33eea23d5b3a421b42de9fcc64";
+
+export const meilisearchContainerPort = 7700;
+export const meilisearchMasterKey = "playwright-insecure-meilisearch-key";
+
+/** The workers share one Meilisearch, thus each worker has its own indexes */
+export const meilisearchIndexPrefix = (workerIndex: number) =>
+  `worker_${workerIndex}`;
+
+export const meilisearchUrl = (state: Pick<StackState, "meilisearchPort">) =>
+  `http://127.0.0.1:${state.meilisearchPort}`;
+
+export const meilisearchEnvironment = (
+  state: Pick<StackState, "meilisearchPort">,
+  workerIndex: number,
+) =>
+  ({
+    MEILISEARCH_URL: meilisearchUrl(state),
+    MEILISEARCH_SEARCH_KEY: meilisearchMasterKey,
+    MEILISEARCH_INDEX_PREFIX: meilisearchIndexPrefix(workerIndex),
+    // The language model is too large for the tests
+    MEILISEARCH_DISABLE_MEANING: "1",
+  }) as const;
+
 export const collabImageTag = `sam-collab-playwright:${checkoutId}`;
 
 export const collabJwtSecret = "playwright-insecure-collab-secret";
@@ -203,6 +229,7 @@ export interface StackState {
   readonly networkName: string;
   readonly s3Port: number;
   readonly unleashPort: number;
+  readonly meilisearchPort: number;
 }
 
 /**

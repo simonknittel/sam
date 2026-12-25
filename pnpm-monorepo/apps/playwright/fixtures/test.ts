@@ -18,6 +18,7 @@ import {
   collabPort,
   containerDatabaseUrl,
   hostDatabaseUrl,
+  meilisearchEnvironment,
   readStackState,
   relayEnvironment,
   relayImageTag,
@@ -39,6 +40,7 @@ import {
   type AuthorizeMcpClientOptions,
   type McpAuthorization,
 } from "./oauth";
+import { createSearchIndexSynchronizer } from "./search-index";
 import type { StackScope } from "./unleash";
 
 interface WorkerStack {
@@ -49,6 +51,7 @@ interface WorkerStack {
   readonly unleashAppName: string;
   /** The WebSocket URL of the worker's relay container */
   readonly relayUrl: string;
+  readonly synchronizeSearchIndex: () => Promise<void>;
 }
 
 interface Fixtures {
@@ -74,6 +77,11 @@ interface Fixtures {
    * browser runtime
    */
   readonly relayUrl: string;
+  /**
+   * Makes the search index the same as the database. Call it after the
+   * factories and before the search: no job does this in the tests.
+   */
+  readonly synchronizeSearchIndex: () => Promise<void>;
   /** Only effective for users whose `User.role` is ADMIN. */
   readonly enableAdminMode: () => Promise<void>;
   /** Overrides the date (`YYYY-MM-DD`) that the seasonal themes resolve for. */
@@ -257,6 +265,7 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
             // suite must never talk to a live flag provider
             ...unleashEnvironment(state.unleashPort, appName),
             ...soketiEnvironment,
+            ...meilisearchEnvironment(state, workerInfo.workerIndex),
             DATABASE_URL: workerDatabaseUrl,
             NEXTAUTH_URL: baseURL,
             COLLAB_URL: `ws://localhost:${collabContainer.getMappedPort(collabPort)}`,
@@ -279,6 +288,11 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
           discordMock,
           unleashAppName: appName,
           relayUrl,
+          synchronizeSearchIndex: createSearchIndexSynchronizer({
+            prisma,
+            state,
+            workerIndex: workerInfo.workerIndex,
+          }),
         });
         await prisma.$disconnect();
       } finally {
@@ -335,6 +349,10 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
 
   relayUrl: async ({ stack }, use) => {
     await use(stack.relayUrl);
+  },
+
+  synchronizeSearchIndex: async ({ stack }, use) => {
+    await use(stack.synchronizeSearchIndex);
   },
 
   signIn: async ({ stack, context }, use) => {

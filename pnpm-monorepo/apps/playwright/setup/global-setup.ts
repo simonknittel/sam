@@ -16,6 +16,9 @@ import {
   appDirectory,
   appDummyEnvironment,
   collabImageTag,
+  meilisearchContainerPort,
+  meilisearchImage,
+  meilisearchMasterKey,
   monorepoRoot,
   postgresCommand,
   postgresEnvironment,
@@ -260,9 +263,20 @@ const globalSetup = async () => {
     .withWaitStrategy(Wait.forHttp("/ready", soketiContainerPort))
     .start();
 
-  const [unleash, soketi] = await Promise.all([
+  console.log("[stack] Starting Meilisearch…");
+  const meilisearchStart = new GenericContainer(meilisearchImage)
+    .withEnvironment({
+      MEILI_MASTER_KEY: meilisearchMasterKey,
+      MEILI_NO_ANALYTICS: "true",
+    })
+    .withExposedPorts(meilisearchContainerPort)
+    .withWaitStrategy(Wait.forHttp("/health", meilisearchContainerPort))
+    .start();
+
+  const [unleash, soketi, meilisearch] = await Promise.all([
     unleashStart,
     soketiStart,
+    meilisearchStart,
     ...builds,
   ]);
 
@@ -272,11 +286,13 @@ const globalSetup = async () => {
     networkName: network.getName(),
     s3Port,
     unleashPort: unleash.getMappedPort(unleashContainerPort),
+    meilisearchPort: meilisearch.getMappedPort(meilisearchContainerPort),
   });
 
   console.log("[stack] Ready");
 
   return async () => {
+    await meilisearch.stop();
     await soketi.stop();
     await unleash.stop();
     await postgres.stop();
