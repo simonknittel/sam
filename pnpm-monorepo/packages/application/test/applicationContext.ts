@@ -73,6 +73,8 @@ export const createTestApplicationContext = ({
     discord: null,
     storage: null,
     images: null,
+    searchEngine: null,
+    searchIndex: null,
     urls: createApplicationUrls({
       baseUrl: "https://sam.example.com",
       publicUploadBaseUrl: "https://uploads.example.com",

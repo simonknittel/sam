@@ -17,12 +17,14 @@ import type { ChangelogSource } from "./ports/changelog.js";
 import type { ClientMetadataFetcher } from "./ports/clientMetadata.js";
 import type { EmailRequester } from "./ports/email.js";
 import type { ImageReader } from "./ports/images.js";
+import type { SearchEngine, SearchIndex } from "./ports/search.js";
 import type { FileStorage } from "./ports/storage.js";
 
 export * from "./ports/changelog.js";
 export * from "./ports/clientMetadata.js";
 export * from "./ports/email.js";
 export * from "./ports/images.js";
+export * from "./ports/search.js";
 export * from "./ports/storage.js";
 
 /**
@@ -318,6 +320,13 @@ export interface ApplicationContext {
   readonly storage: FileStorage | null;
   /** Null when the host cannot decode images (the Lambda functions) */
   readonly images: ImageReader | null;
+  /**
+   * Null when the host has no access to the search index. Then each search
+   * throws a `ConflictError`.
+   */
+  readonly searchEngine: SearchEngine | null;
+  /** Null in each host that does not write the search index */
+  readonly searchIndex: SearchIndex | null;
   readonly urls: {
     readonly baseUrl: URL;
     /** The base URL without the trailing slash */

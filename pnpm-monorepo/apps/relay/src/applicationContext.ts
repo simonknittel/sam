@@ -184,6 +184,8 @@ export const createRelayApplicationContext = ({
     discord: null,
     storage: null,
     images: null,
+    searchEngine: null,
+    searchIndex: null,
     urls: createApplicationUrls({
       baseUrl: environment.APP_BASE_URL,
       // The relay service shows no uploads. With an empty base, `getPublicUploadUrl()` throws, thus a wrong use fails.

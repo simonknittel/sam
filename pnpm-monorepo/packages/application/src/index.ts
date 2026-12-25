@@ -44,6 +44,14 @@ export {
   type RelayActionRequest,
   type RelayLiveFrame,
   type RelayService,
+  type SearchContent,
+  type SearchEngine,
+  type SearchEngineHit,
+  type SearchEngineRequest,
+  type SearchEngineScope,
+  type SearchIndex,
+  type SearchIndexState,
+  type SearchIndexSynchronization,
   type SigningKey,
   type StorageDeleteFailure,
   type StoredObject,
@@ -97,6 +105,7 @@ export {
 export type { SendRemindersOutput } from "./reminders/reminders.js";
 export * from "./remoteControlProgram/index.js";
 export * from "./roles/index.js";
+export * from "./search/index.js";
 export * from "./seasonal/index.js";
 export * from "./settings/index.js";
 export * from "./silc/index.js";

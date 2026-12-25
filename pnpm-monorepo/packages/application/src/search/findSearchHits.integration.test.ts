@@ -1,0 +1,518 @@
+import { prisma } from "@sam-monorepo/database";
+import {
+  AccessGrantGranteeKind,
+  AccessGrantLevel,
+  ConfirmationStatus,
+  EventSource,
+  TaskRewardType,
+  TaskVisibility,
+  WikiPageNamespace,
+  WikiPageVisibility,
+} from "@sam-monorepo/database/browser";
+import type { Prisma } from "@sam-monorepo/database/client";
+import {
+  AccessItemKind,
+  createDashboardTemplateDocument,
+  DashboardSpacing,
+  DashboardTemplateId,
+  SearchContentType,
+  SearchMatchKind,
+} from "@sam-monorepo/domain";
+import { beforeEach, describe, expect, test, vi } from "vitest";
+import { accessOwnerData, eventAccessData } from "../../test/accessData.js";
+import {
+  createTestActor,
+  createTestApplicationContext,
+  TEST_NOW,
+} from "../../test/applicationContext.js";
+import { truncateAllTables } from "../../test/database.js";
+import type { Actor } from "../actor.js";
+import type { SearchContent, SearchEngineRequest } from "../context.js";
+import { findSearchHits } from "./findSearchHits.js";
+import { searchContent } from "./searchContent.js";
+import { GLOBAL_SEARCH_CONTENT_TYPES } from "./searchContentDefinitions.js";
+import { synchronizeSearchIndex } from "./synchronizeSearchIndex.js";
+
+const HOUR = 60 * 60 * 1_000;
+
+const VIEWER = { id: "viewer-citizen", handle: "viewer" };
+const OWNER = { id: "owner-citizen", handle: "owner" };
+
+/**
+ * A search engine that finds all items of the index for each search. With
+ * `ignoresScope`, it also gives the items that the caller did not permit.
+ */
+const createSearchStack = ({ ignoresScope = false } = {}) => {
+  let contents: readonly SearchContent[] = [];
+  const requests: SearchEngineRequest[] = [];
+
+  const find = async (request: SearchEngineRequest) => {
+    requests.push(request);
+
+    return contents
+      .filter(
+        ({ type, id }) =>
+          ignoresScope ||
+          request.scope.types.includes(type) ||
+          request.scope.ids.includes(id),
+      )
+      .map(({ type, id, title, context, date, path, isCurrent }) => ({
+        type,
+        id,
+        title,
+        markedTitle: title,
+        matchedKeywords: [],
+        matchedTags: [],
+        context,
+        date,
+        path,
+        isCurrent,
+        preview: null,
+      }));
+  };
+
+  const { context } = createTestApplicationContext({
+    searchEngine: { findExact: find, findByMeaning: find },
+    searchIndex: {
+      getState: async () => ({ isBusy: false, recentErrorCodes: [] }),
+      synchronize: async (newContents) => {
+        contents = newContents;
+        return { updatedCount: newContents.length, deletedCount: 0 };
+      },
+    },
+  });
+
+  return { context, requests };
+};
+
+const createActorWith = (
+  permissionStrings: readonly string[],
+  options: Partial<Parameters<typeof createTestActor>[0]> = {},
+) =>
+  createTestActor({
+    userId: "viewer",
+    citizen: VIEWER,
+    permissionStrings,
+    ...options,
+  });
+
+/**
+ * One item of each type that everyone with the permission of its app can see,
+ * and one that only its owner or a role can see. The ids name them. The wiki
+ * needs no permission, thus each actor sees "wiki-open".
+ */
+const createItems = async () => {
+  await prisma.citizen.createMany({ data: [VIEWER, OWNER] });
+  await prisma.organization.create({
+    data: { id: "organization", name: "Orga", spectrumId: "ORGA" },
+  });
+
+  await prisma.noteType.create({ data: { id: "note-type", name: "Notiz" } });
+  await prisma.classificationLevel.createMany({
+    data: [
+      { id: "level-open", name: "Offen" },
+      { id: "level-secret", name: "Geheim" },
+    ],
+  });
+  await prisma.citizenLog.createMany({
+    data: [
+      { id: "note-open", classificationLevelId: "level-open" },
+      { id: "note-secret", classificationLevelId: "level-secret" },
+    ].map((note) => ({
+      ...note,
+      type: "note",
+      citizenId: OWNER.id,
+      noteTypeId: "note-type",
+      content: "Text",
+      confirmed: ConfirmationStatus.CONFIRMED,
+      confirmedAt: TEST_NOW,
+    })),
+  });
+
+  await prisma.role.create({ data: { id: "role", name: "Pilot" } });
+
+  await prisma.wikiPage.create({
+    data: {
+      id: "wiki-open",
+      title: "Offen",
+      slug: "offen",
+      visibility: WikiPageVisibility.RESTRICTED,
+      accessGrants: {
+        create: [
+          {
+            granteeKind: AccessGrantGranteeKind.everyone,
+            level: AccessGrantLevel.view,
+          },
+        ],
+      },
+    },
+  });
+  await prisma.wikiPage.create({
+    data: {
+      id: "wiki-secret",
+      title: "Geheim",
+      slug: "geheim",
+      visibility: WikiPageVisibility.RESTRICTED,
+      accessGrants: {
+        create: [
+          {
+            granteeKind: AccessGrantGranteeKind.role,
+            granteeRoleId: "role",
+            level: AccessGrantLevel.view,
+          },
+        ],
+      },
+    },
+  });
+
+  const eventFields = {
+    source: EventSource.APP,
+    startTime: new Date(TEST_NOW.getTime() + HOUR),
+  };
+  await prisma.event.create({
+    data: {
+      id: "event-open",
+      name: "Offen",
+      ...eventFields,
+      ...eventAccessData({ ownerId: OWNER.id }),
+    },
+  });
+  await prisma.event.create({
+    data: {
+      id: "event-secret",
+      name: "Geheim",
+      ...eventFields,
+      ...eventAccessData({
+        ownerId: OWNER.id,
+        isPublic: false,
+        viewerRoleIds: ["role"],
+      }),
+    },
+  });
+  await prisma.wikiPage.create({
+    data: {
+      id: "briefing",
+      title: "Briefing",
+      slug: "briefing",
+      namespace: WikiPageNamespace.EVENT,
+      eventId: "event-open",
+    },
+  });
+  await prisma.eventTemplate.create({
+    data: {
+      id: "event-template-secret",
+      name: "Vorlage",
+      ...accessOwnerData(AccessItemKind.EventTemplate, OWNER.id),
+    },
+  });
+
+  const reward = {
+    rewardType: TaskRewardType.TEXT,
+    rewardTypeTextValue: "Ruhm",
+  };
+  await prisma.task.create({
+    data: {
+      id: "task-open",
+      title: "Offen",
+      visibility: TaskVisibility.PUBLIC,
+      ...reward,
+    },
+  });
+  await prisma.task.create({
+    data: {
+      id: "task-secret",
+      title: "Geheim",
+      visibility: TaskVisibility.PERSONALIZED,
+      assignments: { create: [{ citizenId: OWNER.id }] },
+      ...reward,
+    },
+  });
+
+  const manufacturer = await prisma.manufacturer.create({
+    data: { name: "Hersteller" },
+  });
+  const series = await prisma.series.create({
+    data: { name: "Serie", manufacturerId: manufacturer.id },
+  });
+  await prisma.variant.create({
+    data: { id: "variant", name: "Variante", seriesId: series.id },
+  });
+
+  await prisma.flow.create({
+    data: { id: "flow-secret", name: "Karriere", slug: "karriere" },
+  });
+
+  const document = createDashboardTemplateDocument(DashboardTemplateId.OnFoot);
+  await prisma.gameMfdDashboard.create({
+    data: {
+      id: "dashboard-secret",
+      name: "Dashboard",
+      spacing: DashboardSpacing.Medium,
+      document: document as unknown as Prisma.InputJsonObject,
+      ...accessOwnerData(AccessItemKind.GameMfdDashboard, OWNER.id),
+    },
+  });
+};
+
+const ALL_IDS = [
+  VIEWER.id,
+  OWNER.id,
+  "organization",
+  "note-open",
+  "note-secret",
+  "wiki-secret",
+  "event-open",
+  "event-secret",
+  "event-template-secret",
+  "task-open",
+  "task-secret",
+  "role",
+  "variant",
+  "flow-secret",
+];
+
+const NOTE_OPEN_PERMISSION =
+  "note;read;noteTypeId=note-type;classificationLevelId=level-open";
+
+const VISIBLE_IDS: readonly {
+  readonly name: string;
+  readonly actor: () => Actor;
+  readonly ids: readonly string[];
+}[] = [
+  { name: "no permission", actor: () => createActorWith([]), ids: [] },
+  {
+    name: "a role of a secret wiki page and a secret event",
+    actor: () => createActorWith([], { roleIds: ["role"] }),
+    ids: ["wiki-secret"],
+  },
+  {
+    name: "citizen;read",
+    actor: () => createActorWith(["citizen;read"]),
+    ids: [VIEWER.id, OWNER.id],
+  },
+  {
+    name: "organization;read",
+    actor: () => createActorWith(["organization;read"]),
+    ids: ["organization"],
+  },
+  {
+    name: "a permission for some notes",
+    actor: () => createActorWith(["citizen;read", NOTE_OPEN_PERMISSION]),
+    ids: [VIEWER.id, OWNER.id, "note-open"],
+  },
+  {
+    name: "a permission for notes without citizen;read",
+    actor: () => createActorWith([NOTE_OPEN_PERMISSION]),
+    ids: [],
+  },
+  {
+    name: "a permission for redacted notes",
+    actor: () =>
+      createActorWith([
+        "citizen;read",
+        NOTE_OPEN_PERMISSION.replace(";read;", ";readRedacted;"),
+      ]),
+    ids: [VIEWER.id, OWNER.id],
+  },
+  {
+    name: "event;read",
+    actor: () => createActorWith(["event;read"]),
+    ids: ["event-open", "variant"],
+  },
+  {
+    name: "event;read and the role of the secret event",
+    actor: () => createActorWith(["event;read"], { roleIds: ["role"] }),
+    ids: ["event-open", "event-secret", "variant", "wiki-secret"],
+  },
+  {
+    name: "task;read",
+    actor: () => createActorWith(["task;read"]),
+    ids: ["task-open"],
+  },
+  {
+    name: "the owner of the items",
+    actor: () =>
+      createActorWith(["task;read", "event;read", "remoteControlProgram;use"], {
+        userId: "owner",
+        citizen: OWNER,
+      }),
+    ids: [
+      "dashboard-secret",
+      "event-open",
+      "event-secret",
+      "event-template-secret",
+      "task-open",
+      "task-secret",
+      "variant",
+    ],
+  },
+  {
+    name: "otherRole;read",
+    actor: () => createActorWith(["otherRole;read;roleId=role"]),
+    ids: ["role"],
+  },
+  {
+    name: "an admin with admin mode off",
+    actor: () => createActorWith(["task;read"], { admin: true }),
+    ids: ["task-open"],
+  },
+  {
+    name: "an admin with admin mode on",
+    actor: () => createActorWith([], { adminMode: true }),
+    ids: ALL_IDS,
+  },
+  {
+    name: "an admin without a citizen with admin mode on",
+    actor: () => createActorWith([], { adminMode: true, citizen: null }),
+    ids: ALL_IDS,
+  },
+];
+
+const EXACT_SEARCH = { query: "suche", match: SearchMatchKind.Exact };
+
+beforeEach(async () => {
+  await truncateAllTables();
+  await createItems();
+});
+
+describe("findSearchHits", () => {
+  test.each(VISIBLE_IDS)(
+    "$name: finds only the visible items, also when the search engine gives all",
+    async ({ actor, ids }) => {
+      const strict = createSearchStack();
+      const careless = createSearchStack({ ignoresScope: true });
+
+      for (const { context } of [strict, careless]) {
+        await synchronizeSearchIndex(context);
+        const hits = await findSearchHits(context, actor(), EXACT_SEARCH);
+
+        expect(hits.map(({ id }) => id).toSorted()).toEqual(
+          ["wiki-open", ...ids].toSorted(),
+        );
+      }
+    },
+  );
+
+  test("does not find an item that was deleted after the last run of the index job", async () => {
+    const { context } = createSearchStack({ ignoresScope: true });
+    await synchronizeSearchIndex(context);
+    const deletedAt = TEST_NOW;
+    await prisma.citizen.updateMany({ data: { deletedAt } });
+    await prisma.wikiPage.updateMany({ data: { deletedAt } });
+    await prisma.event.updateMany({ data: { deletedAt } });
+    await prisma.eventTemplate.updateMany({ data: { deletedAt } });
+    await prisma.task.updateMany({ data: { deletedAt } });
+    await prisma.flow.updateMany({ data: { deletedAt } });
+
+    const hits = await findSearchHits(
+      context,
+      createActorWith([], { adminMode: true }),
+      EXACT_SEARCH,
+    );
+
+    // These types have no soft delete. A note goes with its citizen.
+    expect(hits.map(({ id }) => id).toSorted()).toEqual([
+      "organization",
+      "role",
+      "variant",
+    ]);
+  });
+
+  test("gives no path without the permission for the page", async () => {
+    const { context } = createSearchStack();
+    await synchronizeSearchIndex(context);
+    const actor = createActorWith(["otherRole;read;roleId=role"]);
+
+    const search = {
+      ...EXACT_SEARCH,
+      types: [SearchContentType.Role],
+    };
+    expect(await findSearchHits(context, actor, search)).toMatchObject([
+      { id: "role", path: null },
+    ]);
+    expect(
+      await findSearchHits(context, actor, { ...search, onlyWithPage: true }),
+    ).toEqual([]);
+  });
+
+  test("finds the other types when one type fails", async () => {
+    const { context } = createSearchStack();
+    await synchronizeSearchIndex(context);
+    vi.spyOn(prisma.organization, "findMany").mockRejectedValueOnce(
+      new Error("Timeout"),
+    );
+
+    const hits = await findSearchHits(
+      context,
+      createActorWith(["citizen;read", "organization;read"]),
+      EXACT_SEARCH,
+    );
+
+    expect(hits.map(({ id }) => id).toSorted()).toEqual([
+      OWNER.id,
+      VIEWER.id,
+      "wiki-open",
+    ]);
+  });
+});
+
+describe("searchContent", () => {
+  test("searches by meaning only in the types with texts, and gives an item one time", async () => {
+    const { context, requests } = createSearchStack();
+    await synchronizeSearchIndex(context);
+
+    const { hits } = await searchContent(
+      context,
+      createActorWith(["citizen;read"]),
+      { query: "suche", limit: 10 },
+    );
+
+    expect(requests.map(({ scope }) => scope)).toEqual(
+      expect.arrayContaining([
+        { types: [SearchContentType.Citizen], ids: ["wiki-open"] },
+        { types: [], ids: ["wiki-open"] },
+      ]),
+    );
+    expect(hits.filter(({ id }) => id === "wiki-open")).toMatchObject([
+      { match: SearchMatchKind.Exact },
+    ]);
+  });
+});
+
+describe("synchronizeSearchIndex", () => {
+  test("sends each type of content", async () => {
+    const synchronize = vi.fn(async (contents: readonly SearchContent[]) => ({
+      updatedCount: contents.length,
+      deletedCount: 0,
+    }));
+    const { context } = createTestApplicationContext({
+      searchIndex: {
+        getState: async () => ({ isBusy: false, recentErrorCodes: [] }),
+        synchronize,
+      },
+    });
+
+    await synchronizeSearchIndex(context);
+
+    const contents = synchronize.mock.calls[0]?.[0] ?? [];
+    expect(new Set(contents.map(({ type }) => type))).toEqual(
+      new Set([...GLOBAL_SEARCH_CONTENT_TYPES, SearchContentType.BriefingPage]),
+    );
+    expect(contents.every(({ path }) => path.startsWith("/app/"))).toBe(true);
+  });
+
+  test("waits while the search index is busy", async () => {
+    const synchronize = vi.fn();
+    const { context } = createTestApplicationContext({
+      searchIndex: {
+        getState: async () => ({ isBusy: true, recentErrorCodes: [] }),
+        synchronize,
+      },
+    });
+
+    expect(await synchronizeSearchIndex(context)).toMatchObject({
+      synchronized: false,
+    });
+    expect(synchronize).not.toHaveBeenCalled();
+  });
+});

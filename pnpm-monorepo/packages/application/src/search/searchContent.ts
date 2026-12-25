@@ -1,0 +1,87 @@
+import {
+  SEARCH_MARK_END,
+  SEARCH_MARK_START,
+  SearchContentType,
+  SearchMatchKind,
+} from "@sam-monorepo/domain";
+import * as z from "zod";
+import type { Actor } from "../actor.js";
+import type { ApplicationContext } from "../context.js";
+import { withSpan } from "../withSpan.js";
+import {
+  DEFAULT_EXACT_HITS,
+  findSearchHits,
+  MAXIMUM_EXACT_HITS,
+  searchQuerySchema,
+  type SearchHit,
+} from "./findSearchHits.js";
+
+export const searchContentInputSchema = z.object({
+  query: searchQuerySchema,
+  types: z
+    .array(z.enum(SearchContentType).exclude(["BriefingPage"]))
+    .min(1)
+    .max(Object.keys(SearchContentType).length)
+    .optional()
+    .describe("Only the hits of these types. Without it, all types."),
+  limit: z
+    .int()
+    .min(1)
+    .max(MAXIMUM_EXACT_HITS)
+    .default(DEFAULT_EXACT_HITS)
+    .describe("The maximum number of exact hits."),
+});
+
+export type SearchContentInput = z.output<typeof searchContentInputSchema>;
+
+export interface SearchContentOutput {
+  /** The exact hits, then the hits by meaning. The best match first. */
+  readonly hits: {
+    readonly type: SearchContentType;
+    readonly id: string;
+    readonly title: string;
+    readonly path: string | null;
+    readonly match: SearchMatchKind;
+    readonly context: string | null;
+    readonly date: string | null;
+    readonly is_current: boolean;
+    /** Plain text, with the matches of an exact hit in `**` */
+    readonly preview: string | null;
+  }[];
+}
+
+export const toMarkdownMarks = (text: string) =>
+  text.replaceAll(SEARCH_MARK_START, "**").replaceAll(SEARCH_MARK_END, "**");
+
+const toOutputHit = (hit: SearchHit): SearchContentOutput["hits"][number] => ({
+  type: hit.type,
+  id: hit.id,
+  title: hit.title,
+  path: hit.path,
+  match: hit.match,
+  context: hit.context,
+  date: hit.date?.toISOString() ?? null,
+  is_current: hit.isCurrent,
+  preview: hit.preview === null ? null : toMarkdownMarks(hit.preview),
+});
+
+export const searchContent = (
+  context: ApplicationContext,
+  actor: Actor,
+  { query, types, limit }: SearchContentInput,
+): Promise<SearchContentOutput> =>
+  withSpan(context, "searchContent", async () => {
+    const [exactHits, meaningHits] = await Promise.all(
+      [SearchMatchKind.Exact, SearchMatchKind.Meaning].map((match) =>
+        findSearchHits(context, actor, { query, types, limit, match }),
+      ),
+    );
+    const exactIds = new Set(exactHits?.map((hit) => hit.id));
+
+    return {
+      hits: [
+        ...(exactHits ?? []),
+        ...(meaningHits ?? []).filter((hit) => !exactIds.has(hit.id)),
+      ].map(toOutputHit),
+    };
+  });
