@@ -1,9 +1,11 @@
 import type { CitizenAvatarSize } from "@/modules/common/components/CitizenAvatarSize";
 import { CitizenLinkAvatar } from "@/modules/common/components/CitizenLinkAvatar";
+import { UploadedIconAvatar } from "@/modules/common/components/UploadedIconAvatar";
 import { OrganizationAvatar } from "@/modules/organizations/components/OrganizationAvatar";
-import { RoleAvatar } from "@/modules/roles/components/RoleAvatar";
 import type { LinkedSearchHit } from "@sam-monorepo/application";
 import { SearchContentType } from "@sam-monorepo/domain";
+import { FaLock } from "react-icons/fa";
+import { MdWorkspaces } from "react-icons/md";
 
 /** Null for the types that have no avatar */
 export const getSearchHitAvatar = (
@@ -18,7 +20,22 @@ export const getSearchHitAvatar = (
       return <OrganizationAvatar logoUrl={logoUrl} size={size} />;
 
     case SearchContentType.Role:
-      return <RoleAvatar icon={icon} size={size} />;
+      return (
+        <UploadedIconAvatar
+          upload={icon}
+          placeholderIcon={FaLock}
+          size={size}
+        />
+      );
+
+    case SearchContentType.ShipVariant:
+      return (
+        <UploadedIconAvatar
+          upload={icon}
+          placeholderIcon={MdWorkspaces}
+          size={size}
+        />
+      );
 
     default:
       return null;

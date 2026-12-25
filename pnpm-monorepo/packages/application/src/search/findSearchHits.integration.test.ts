@@ -442,7 +442,7 @@ describe("findSearchHits", () => {
     ]);
   });
 
-  test("gives the logo of an organization and the icons of wiki pages and roles", async () => {
+  test("gives the logo of an organization and the icons of wiki pages, roles and ship manufacturers", async () => {
     const { context } = createSearchStack();
     await synchronizeSearchIndex(context);
     await prisma.organization.update({
@@ -459,10 +459,16 @@ describe("findSearchHits", () => {
       where: { id: "role" },
       data: { iconId: icon.id },
     });
+    await prisma.manufacturer.updateMany({ data: { imageId: icon.id } });
 
     const hits = await findLinkedSearchHits(
       context,
-      createActorWith(["citizen;read", "organization;read", "role;manage"]),
+      createActorWith([
+        "citizen;read",
+        "organization;read",
+        "role;manage",
+        "ship;manage",
+      ]),
       EXACT_SEARCH,
     );
 
@@ -478,6 +484,7 @@ describe("findSearchHits", () => {
       },
       "wiki-open": { logoUrl: null, icon },
       role: { logoUrl: null, icon },
+      variant: { logoUrl: null, icon },
     });
   });
 

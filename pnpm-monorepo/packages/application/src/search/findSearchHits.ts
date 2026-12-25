@@ -43,7 +43,7 @@ interface SearchHitIcon {
 export interface LinkedSearchHit extends VisibleSearchHit {
   /** Null for the other types and for an organization without a logo */
   readonly logoUrl: string | null;
-  /** The upload with the icon of a wiki page or of a role, when it has one */
+  /** The upload with the icon of a wiki page, a role or the ship manufacturer */
   readonly icon: SearchHitIcon | null;
 }
 
@@ -214,12 +214,11 @@ const loadPictures = async (
   const organizationIds = getIds(SearchContentType.Organization);
   const wikiPageIds = getIds(SearchContentType.WikiPage);
   const roleIds = getIds(SearchContentType.Role);
-  const iconSelect = {
-    id: true,
-    icon: { select: { id: true, mimeType: true } },
-  } as const;
+  const variantIds = getIds(SearchContentType.ShipVariant);
+  const uploadSelect = { select: { id: true, mimeType: true } } as const;
+  const iconSelect = { id: true, icon: uploadSelect } as const;
 
-  const [organizations, wikiPages, roles] = await Promise.all([
+  const [organizations, wikiPages, roles, variants] = await Promise.all([
     organizationIds.length > 0
       ? prisma.organization.findMany({
           where: { id: { in: organizationIds } },
@@ -238,11 +237,27 @@ const loadPictures = async (
           select: iconSelect,
         })
       : [],
+    variantIds.length > 0
+      ? prisma.variant.findMany({
+          where: { id: { in: variantIds } },
+          select: {
+            id: true,
+            series: {
+              select: { manufacturer: { select: { image: uploadSelect } } },
+            },
+          },
+        })
+      : [],
   ]);
 
   return {
     logos: new Map(organizations.map(({ id, logo }) => [id, logo])),
-    icons: new Map([...wikiPages, ...roles].map(({ id, icon }) => [id, icon])),
+    icons: new Map([
+      ...[...wikiPages, ...roles].map(({ id, icon }) => [id, icon] as const),
+      ...variants.map(
+        ({ id, series }) => [id, series.manufacturer.image] as const,
+      ),
+    ]),
   };
 };
 
