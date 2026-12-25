@@ -39,7 +39,11 @@ export const ROLE_SEARCH_CONTENT: SearchContentDefinition = {
       isCurrent: true,
     }));
   },
-  loadVisibleIds: loadVisibleRoleIds,
+  /** The role administration shows all roles, also without `otherRole;read` */
+  loadVisibleIds: async (context, actor) =>
+    actor.authorize("role", "manage")
+      ? toIds(await context.prisma.role.findMany({ select: { id: true } }))
+      : loadVisibleRoleIds(context, actor),
 };
 
 export const SHIP_VARIANT_SEARCH_CONTENT: SearchContentDefinition = {

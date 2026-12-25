@@ -16,6 +16,9 @@ export interface SynchronizeSearchIndexOutput {
   readonly deletedCount: number;
 }
 
+/** The first fill takes approximately 20 minutes */
+const MAXIMUM_BUSY_MILLISECONDS = 60 * 60 * 1_000;
+
 const SKIPPED: SynchronizeSearchIndexOutput = {
   synchronized: false,
   contentCount: 0,
@@ -55,10 +58,19 @@ export const synchronizeSearchIndex = (
       return SKIPPED;
     }
 
-    const { isBusy, recentErrorCodes } = await searchIndex.getState();
+    const { busySince, recentErrorCodes } = await searchIndex.getState();
     if (recentErrorCodes.length > 0)
       log.error("The search index refused changes", { recentErrorCodes });
-    if (isBusy) return SKIPPED;
+    if (busySince) {
+      // The failed run gives an alarm: else nobody sees that the index is old
+      if (
+        context.now().getTime() - busySince.getTime() >
+        MAXIMUM_BUSY_MILLISECONDS
+      )
+        throw new Error("The search index does not finish its changes");
+
+      return SKIPPED;
+    }
 
     const contents = await loadAllContents(context);
 

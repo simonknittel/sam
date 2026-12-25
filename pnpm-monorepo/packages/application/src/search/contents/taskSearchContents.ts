@@ -31,7 +31,8 @@ export const TASK_SEARCH_CONTENT: SearchContentDefinition = {
   appId: AppId.Tasks,
   hasMeaning: true,
   isAllOrNothing: false,
-  canOpenPages: () => true,
+  // The pages of the tasks refuse an actor without a citizen
+  canOpenPages: (actor) => actor.citizen !== null,
   loadContents: async ({ prisma, now }) => {
     const tasks = await prisma.task.findMany({
       where: { deletedAt: null },

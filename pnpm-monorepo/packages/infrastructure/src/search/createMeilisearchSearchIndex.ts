@@ -21,15 +21,23 @@ import {
 /** Proxies in front of Meilisearch refuse a large body */
 const MAXIMUM_BATCH_BYTES = 2_000_000;
 
+/**
+ * Web application firewalls refuse a JSON body with more than 1,000 values
+ * (the default of ModSecurity and Coraza). The settings are far below it.
+ */
+const MAXIMUM_BATCH_VALUES = 900;
+
 const DOCUMENTS_PER_PAGE = 5_000;
 
 /** The index job runs every 5 minutes, thus one run reports each error */
 const RECENT_ERROR_MILLISECONDS = 6 * 60 * 1_000;
 
 const tasksSchema = z.object({
-  total: z.number(),
   results: z.array(
-    z.object({ error: z.object({ code: z.string() }).nullish() }),
+    z.object({
+      enqueuedAt: z.coerce.date(),
+      error: z.object({ code: z.string() }).nullish(),
+    }),
   ),
 });
 
@@ -38,20 +46,36 @@ const storedDocumentsSchema = z.object({
   results: z.array(z.object({ id: z.string(), hash: z.string().optional() })),
 });
 
-const splitIntoBatches = (
-  documents: readonly MeilisearchDocument[],
-): MeilisearchDocument[][] => {
-  const batches: MeilisearchDocument[][] = [];
-  let currentBytes = Infinity;
+/** An array counts as a value itself, because some firewalls count it */
+const countValues = (value: unknown): number =>
+  typeof value === "object" && value !== null
+    ? Object.values(value).reduce<number>(
+        (count, item) => count + countValues(item),
+        1,
+      )
+    : 1;
 
-  for (const document of documents) {
-    const bytes = Buffer.byteLength(JSON.stringify(document));
-    if (currentBytes + bytes > MAXIMUM_BATCH_BYTES) {
+export const splitIntoBatches = <Item extends MeilisearchDocument | string>(
+  items: readonly Item[],
+): Item[][] => {
+  const batches: Item[][] = [];
+  let currentBytes = Infinity;
+  let currentValues = Infinity;
+
+  for (const item of items) {
+    const bytes = Buffer.byteLength(JSON.stringify(item));
+    const values = countValues(item);
+    if (
+      currentBytes + bytes > MAXIMUM_BATCH_BYTES ||
+      currentValues + values > MAXIMUM_BATCH_VALUES
+    ) {
       batches.push([]);
       currentBytes = 0;
+      currentValues = 0;
     }
-    batches.at(-1)?.push(document);
+    batches.at(-1)?.push(item);
     currentBytes += bytes;
+    currentValues += values;
   }
 
   return batches;
@@ -135,11 +159,11 @@ export const createMeilisearchSearchIndex = ({
         `/indexes/${indexName}/documents?primaryKey=id`,
         batch,
       );
-    if (deletedIds.length > 0)
+    for (const batch of splitIntoBatches(deletedIds))
       await request(
         MeilisearchMethod.Post,
         `/indexes/${indexName}/documents/delete-batch`,
-        deletedIds,
+        batch,
       );
 
     return {
@@ -151,7 +175,12 @@ export const createMeilisearchSearchIndex = ({
   return {
     getState: async () => {
       const [pendingTasks, failedTasks] = await Promise.all([
-        findTasks({ statuses: "enqueued,processing", limit: "1" }),
+        findTasks({
+          statuses: "enqueued,processing",
+          // The oldest one
+          reverse: "true",
+          limit: "1",
+        }),
         findTasks({
           statuses: "failed",
           afterFinishedAt: new Date(
@@ -161,7 +190,7 @@ export const createMeilisearchSearchIndex = ({
       ]);
 
       return {
-        isBusy: pendingTasks.total > 0,
+        busySince: pendingTasks.results[0]?.enqueuedAt ?? null,
         // Not the messages: they can contain parts of the documents
         recentErrorCodes: [
           ...new Set(

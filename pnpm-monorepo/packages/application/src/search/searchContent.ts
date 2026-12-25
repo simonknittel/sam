@@ -70,22 +70,37 @@ export const searchContent = (
 ): Promise<SearchContentOutput> =>
   withSpan(context, "searchContent", async () => {
     const startedAt = performance.now();
-    const [exactHits = [], meaningHits = []] = await Promise.all(
-      [SearchMatchKind.Exact, SearchMatchKind.Meaning].map((match) =>
-        findSearchHits(context, actor, { query, types, limit, match }),
-      ),
-    );
+    const input = { query, types, limit };
+    const [exactHits, meaningHits] = await Promise.all([
+      findSearchHits(context, actor, {
+        ...input,
+        match: SearchMatchKind.Exact,
+      }),
+      // The exact hits are still correct when the language model is too slow
+      findSearchHits(context, actor, {
+        ...input,
+        match: SearchMatchKind.Meaning,
+      }).catch((error: unknown) => {
+        context.log.error("The search by meaning failed", {
+          errorName: error instanceof Error ? error.name : typeof error,
+        });
+        return null;
+      }),
+    ]);
     const exactIds = new Set(exactHits.map((hit) => hit.id));
-    const otherMeaningHits = meaningHits.filter((hit) => !exactIds.has(hit.id));
+    const otherMeaningHits =
+      meaningHits?.filter((hit) => !exactIds.has(hit.id)) ?? null;
 
     logFinishedSearch(context, actor, {
       place: SearchPlace.Mcp,
       query,
       exactHitCount: exactHits.length,
-      meaningHitCount: otherMeaningHits.length,
+      meaningHitCount: otherMeaningHits?.length ?? null,
       durationMilliseconds: performance.now() - startedAt,
       openedHit: null,
     });
 
-    return { hits: [...exactHits, ...otherMeaningHits].map(toOutputHit) };
+    return {
+      hits: [...exactHits, ...(otherMeaningHits ?? [])].map(toOutputHit),
+    };
   });

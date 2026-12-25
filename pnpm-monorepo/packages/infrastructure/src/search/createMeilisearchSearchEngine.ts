@@ -248,12 +248,14 @@ export const createMeilisearchSearchEngine = ({
       }),
     );
 
-    return (answer.results[0]?.hits ?? []).map(({ text, ...hit }) => ({
-      ...toCommonFields(hit),
-      markedTitle: hit.title,
-      matchedKeywords: [],
-      matchedTags: [],
-      preview: text || null,
-    }));
+    return (answer.results[0]?.hits ?? [])
+      .toSorted((first, second) => second.is_current - first.is_current)
+      .map(({ text, ...hit }) => ({
+        ...toCommonFields(hit),
+        markedTitle: hit.title,
+        matchedKeywords: [],
+        matchedTags: [],
+        preview: text || null,
+      }));
   },
 });

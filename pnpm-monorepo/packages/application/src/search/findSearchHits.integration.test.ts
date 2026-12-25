@@ -52,7 +52,10 @@ const OWNER = { id: "owner-citizen", handle: "owner" };
  * A search engine that finds all items of the index for each search. With
  * `ignoresScope`, it also gives the items that the caller did not permit.
  */
-const createSearchStack = ({ ignoresScope = false } = {}) => {
+const createSearchStack = ({
+  ignoresScope = false,
+  failsByMeaning = false,
+} = {}) => {
   let contents: readonly SearchContent[] = [];
   const requests: SearchEngineRequest[] = [];
 
@@ -82,9 +85,14 @@ const createSearchStack = ({ ignoresScope = false } = {}) => {
   };
 
   const { context } = createTestApplicationContext({
-    searchEngine: { findExact: find, findByMeaning: find },
+    searchEngine: {
+      findExact: find,
+      findByMeaning: failsByMeaning
+        ? () => Promise.reject(new Error("Timeout"))
+        : find,
+    },
     searchIndex: {
-      getState: async () => ({ isBusy: false, recentErrorCodes: [] }),
+      getState: async () => ({ busySince: null, recentErrorCodes: [] }),
       synchronize: async (newContents) => {
         contents = newContents;
         return { updatedCount: newContents.length, deletedCount: 0 };
@@ -362,6 +370,11 @@ const VISIBLE_IDS: readonly {
     ids: ["role"],
   },
   {
+    name: "role;manage",
+    actor: () => createActorWith(["role;manage"]),
+    ids: ["role"],
+  },
+  {
     name: "an admin with admin mode off",
     actor: () => createActorWith(["task;read"], { admin: true }),
     ids: ["task-open"],
@@ -487,6 +500,20 @@ describe("searchContent", () => {
   });
 });
 
+test("searchContent gives the exact hits when the search by meaning fails", async () => {
+  const { context } = createSearchStack({ failsByMeaning: true });
+  await synchronizeSearchIndex(context);
+
+  const { hits } = await searchContent(context, createActorWith([]), {
+    query: "suche",
+    limit: 10,
+  });
+
+  expect(hits).toMatchObject([
+    { id: "wiki-open", match: SearchMatchKind.Exact },
+  ]);
+});
+
 describe("the search of one app", () => {
   test("the Spynet search finds each type of the Spynet and nothing else", async () => {
     const { context } = createSearchStack({ ignoresScope: true });
@@ -591,7 +618,7 @@ describe("synchronizeSearchIndex", () => {
     }));
     const { context } = createTestApplicationContext({
       searchIndex: {
-        getState: async () => ({ isBusy: false, recentErrorCodes: [] }),
+        getState: async () => ({ busySince: null, recentErrorCodes: [] }),
         synchronize,
       },
     });
@@ -605,18 +632,52 @@ describe("synchronizeSearchIndex", () => {
     expect(contents.every(({ path }) => path.startsWith("/app/"))).toBe(true);
   });
 
-  test("waits while the search index is busy", async () => {
+  test("waits while the search index is busy, and fails when it stays busy", async () => {
     const synchronize = vi.fn();
+    const synchronizeBusyIndex = (busyMilliseconds: number) =>
+      synchronizeSearchIndex(
+        createTestApplicationContext({
+          searchIndex: {
+            getState: async () => ({
+              busySince: new Date(TEST_NOW.getTime() - busyMilliseconds),
+              recentErrorCodes: [],
+            }),
+            synchronize,
+          },
+        }).context,
+      );
+
+    expect(await synchronizeBusyIndex(HOUR / 2)).toMatchObject({
+      synchronized: false,
+    });
+    await expect(synchronizeBusyIndex(2 * HOUR)).rejects.toThrow();
+    expect(synchronize).not.toHaveBeenCalled();
+  });
+
+  test("a note has the handles of the mentioned citizens", async () => {
+    await prisma.citizen.update({
+      where: { id: OWNER.id },
+      data: { spectrumId: "12345" },
+    });
+    await prisma.citizenLog.update({
+      where: { id: "note-open" },
+      data: { content: "Fliegt mit @citizen:12345 und @citizen:99999." },
+    });
+    const synchronize = vi.fn(async (contents: readonly SearchContent[]) => ({
+      updatedCount: contents.length,
+      deletedCount: 0,
+    }));
     const { context } = createTestApplicationContext({
       searchIndex: {
-        getState: async () => ({ isBusy: true, recentErrorCodes: [] }),
+        getState: async () => ({ busySince: null, recentErrorCodes: [] }),
         synchronize,
       },
     });
 
-    expect(await synchronizeSearchIndex(context)).toMatchObject({
-      synchronized: false,
-    });
-    expect(synchronize).not.toHaveBeenCalled();
+    await synchronizeSearchIndex(context);
+
+    expect(
+      synchronize.mock.calls[0]?.[0].find(({ id }) => id === "note-open")?.body,
+    ).toBe(`Fliegt mit ${OWNER.handle} und @citizen:99999.`);
   });
 });

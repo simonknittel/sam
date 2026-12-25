@@ -6,6 +6,7 @@ import {
 } from "@sam-monorepo/domain";
 import { describe, expect, test, vi } from "vitest";
 import { createMeilisearchSearchEngine } from "./createMeilisearchSearchEngine.js";
+import { splitIntoBatches } from "./createMeilisearchSearchIndex.js";
 import {
   splitPassages,
   toContentDocument,
@@ -70,6 +71,31 @@ describe("documents", () => {
   test("have no passages for a type without a meaning", () => {
     expect(toPassageDocuments({ ...CONTENT, hasMeaning: false })).toEqual([]);
   });
+});
+
+test("a batch has at most 900 values, and all documents are in a batch", () => {
+  const document = toContentDocument({
+    ...CONTENT,
+    title: "Handelsroutenplanung",
+  });
+  const documents = Array.from({ length: 200 }, (_, index) => ({
+    ...document,
+    id: String(index),
+  }));
+  const valuesPerDocument = Object.values(document).flat().length;
+
+  const batches = splitIntoBatches(documents);
+
+  expect(batches.flat()).toEqual(documents);
+  expect(
+    Math.max(...batches.map((batch) => batch.length)) * valuesPerDocument,
+  ).toBeLessThan(900);
+  // The ids of deleted documents
+  expect(
+    splitIntoBatches(Array.from({ length: 1_200 }, String)).map(
+      ({ length }) => length,
+    ),
+  ).toEqual([900, 300]);
 });
 
 test.each([

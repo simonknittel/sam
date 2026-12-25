@@ -80,8 +80,11 @@ export interface SearchIndexSynchronization {
 }
 
 export interface SearchIndexState {
-  /** Whether the search index still processes earlier changes */
-  readonly isBusy: boolean;
+  /**
+   * The start of the oldest change that the search index still processes. Null
+   * when it processed all changes.
+   */
+  readonly busySince: Date | null;
   /**
    * The error codes of the changes that the search index refused in the last
    * minutes. It processes the changes later, thus the function that sent them

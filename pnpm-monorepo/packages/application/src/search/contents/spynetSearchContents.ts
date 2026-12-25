@@ -1,5 +1,6 @@
 import {
   AppId,
+  CITIZEN_MENTION_PATTERN,
   getCitizenDisplayName,
   SearchContentType,
 } from "@sam-monorepo/domain";
@@ -97,6 +98,16 @@ export const NOTE_SEARCH_CONTENT: SearchContentDefinition = {
   isAllOrNothing: false,
   canOpenPages: () => true,
   loadContents: async ({ prisma }) => {
+    const citizens = await prisma.citizen.findMany({
+      where: { deletedAt: null, spectrumId: { not: null } },
+      select: { id: true, spectrumId: true, handle: true, deletedAt: true },
+    });
+    const namesBySpectrumId = new Map(
+      citizens.map((citizen) => [
+        citizen.spectrumId,
+        getCitizenDisplayName(citizen),
+      ]),
+    );
     const notes = await prisma.citizenLog.findMany({
       where: { type: NOTE_LOG_TYPE, citizen: { deletedAt: null } },
       select: {
@@ -114,7 +125,12 @@ export const NOTE_SEARCH_CONTENT: SearchContentDefinition = {
       title: `Notiz zu ${getCitizenDisplayName(note.citizen)}`,
       keywords: [],
       tags: [],
-      body: note.content ?? "",
+      // Who reads a note can also see the citizens, but not the organizations
+      body: (note.content ?? "").replaceAll(
+        new RegExp(CITIZEN_MENTION_PATTERN, "g"),
+        (mention, spectrumId: string) =>
+          namesBySpectrumId.get(spectrumId) ?? mention,
+      ),
       context: note.noteType?.name ?? null,
       date: note.createdAt,
       path: `/app/spynet/citizen/${note.citizenId}/notes`,
