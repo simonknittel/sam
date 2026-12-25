@@ -2,7 +2,7 @@ import { AuditEventType } from "./AuditEventTypes.js";
 
 /**
  * These types are frequent, for example one per login, per page view, per
- * opened notification or per upload. They would hide all other events. The
+ * opened notification, per search or per upload. They would hide all other events. The
  * system log and the MCP tool show them only with an explicit type filter,
  * with the volume setting "all" or with `include_high_volume`.
  */
@@ -26,4 +26,8 @@ export const HIGH_VOLUME_AUDIT_EVENT_TYPES: ReadonlySet<AuditEventType> =
     AuditEventType.READ_MARKER_CREATED,
     AuditEventType.READ_MARKERS_CREATED,
     AuditEventType.AUDIT_EVENTS_LISTED,
+    AuditEventType.CONTENT_SEARCHED,
+    AuditEventType.CITIZENS_AND_ORGANIZATIONS_SEARCHED,
+    AuditEventType.SHIP_VARIANTS_SEARCHED,
+    AuditEventType.WIKI_SEARCHED,
   ]);

@@ -419,6 +419,7 @@ export {
   SEARCH_QUERY_MINIMUM_LENGTH,
   SearchContentType,
   SearchMatchKind,
+  SearchPlace,
 } from "./search/search.js";
 export { getInGameYear } from "./seasonal/inGameYear.js";
 export {
@@ -495,11 +496,6 @@ export {
   getNoteMentionSpectrumIds,
 } from "./spynet/noteMentions.js";
 export {
-  SPYNET_SEARCH_QUERY_MAXIMUM_LENGTH,
-  SPYNET_SEARCH_QUERY_MINIMUM_LENGTH,
-  SpynetSearchHitType,
-} from "./spynet/spynetSearch.js";
-export {
   TASK_DESCRIPTION_MAX_LENGTH,
   TASK_MAX_CITIZENS,
   TASK_MAX_REQUIRED_ROLES,
@@ -575,10 +571,6 @@ export {
   getVariantWikiRootPath,
 } from "./wiki/wikiRoutes.js";
 export { WikiScopeKind } from "./wiki/wikiScopeKind.js";
-export {
-  WIKI_SEARCH_MARK_END,
-  WIKI_SEARCH_MARK_START,
-} from "./wiki/wikiSearch.js";
 export {
   MAXIMUM_WIKI_FEATURED_PAGES,
   WikiPageLinkKey,

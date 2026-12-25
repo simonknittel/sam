@@ -1,10 +1,16 @@
 export {
-  MAXIMUM_EXACT_HITS,
+  findLinkedSearchHits,
   findSearchHits,
   searchQuerySchema,
   type FindSearchHitsInput,
+  type LinkedSearchHit,
   type SearchHit,
 } from "./findSearchHits.js";
+export {
+  recordFinishedSearch,
+  recordFinishedSearchInputSchema,
+  type RecordFinishedSearchInput,
+} from "./recordFinishedSearch.js";
 export {
   searchContent,
   searchContentInputSchema,

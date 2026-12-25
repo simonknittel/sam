@@ -1,4 +1,4 @@
-import type { SearchContentType } from "@sam-monorepo/domain";
+import type { AppId, SearchContentType } from "@sam-monorepo/domain";
 import {
   EVENT_SEARCH_CONTENT,
   EVENT_TEMPLATE_SEARCH_CONTENT,
@@ -44,4 +44,11 @@ export const SEARCH_CONTENT_DEFINITIONS: readonly SearchContentDefinition[] = [
 export const GLOBAL_SEARCH_CONTENT_TYPES: readonly SearchContentType[] =
   SEARCH_CONTENT_DEFINITIONS.filter(
     ({ loadVisibleIds }) => loadVisibleIds !== null,
+  ).map(({ type }) => type);
+
+export const getSearchContentTypesOfApp = (
+  appId: AppId,
+): readonly SearchContentType[] =>
+  SEARCH_CONTENT_DEFINITIONS.filter(
+    (definition) => definition.appId === appId,
   ).map(({ type }) => type);

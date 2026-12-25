@@ -38,7 +38,10 @@ export type Notification = NotificationTrigger;
 
 export type LogArguments = Record<string, unknown>;
 
-/** Never put tokens, secrets or personal data into a log record */
+/**
+ * Never put tokens, secrets or personal data into a log record. The only
+ * exception is the record of a finished search (`logFinishedSearch()`).
+ */
 export interface Logger {
   readonly info: (message: string, args?: LogArguments) => void;
   readonly warn: (message: string, args?: LogArguments) => void;

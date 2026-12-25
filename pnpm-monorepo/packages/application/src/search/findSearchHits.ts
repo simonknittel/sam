@@ -30,8 +30,11 @@ export const MAXIMUM_EXACT_HITS = 50;
 /** A longer list contains too many hits that do not fit */
 export const MAXIMUM_MEANING_HITS = 5;
 
-export interface SearchHit extends Omit<SearchEngineHit, "path"> {
+export interface LinkedSearchHit extends SearchEngineHit {
   readonly match: SearchMatchKind;
+}
+
+export interface SearchHit extends Omit<LinkedSearchHit, "path"> {
   /** Null when the actor can see the item, but not open its page */
   readonly path: string | null;
 }
@@ -42,8 +45,6 @@ export interface FindSearchHitsInput {
   /** Without it, all types that a search of all apps finds */
   readonly types?: readonly SearchContentType[];
   readonly limit?: number;
-  /** For the web app, where a hit is a link */
-  readonly onlyWithPage?: boolean;
 }
 
 export const requireSearchEngine = (
@@ -54,6 +55,11 @@ export const requireSearchEngine = (
 
   return context.searchEngine;
 };
+
+const canOpenPagesOfType = (actor: Actor, type: SearchContentType) =>
+  SEARCH_CONTENT_DEFINITIONS.some(
+    (definition) => definition.type === type && definition.canOpenPages(actor),
+  );
 
 type VisibleIds = ReadonlyMap<SearchContentDefinition, ReadonlySet<string>>;
 
@@ -130,6 +136,38 @@ export const findEngineHits = async (
   }
 };
 
+const findHits = async (
+  context: ApplicationContext,
+  actor: Actor,
+  { query, match, types, limit = DEFAULT_EXACT_HITS }: FindSearchHitsInput,
+  canFind: (definition: SearchContentDefinition) => boolean = () => true,
+): Promise<LinkedSearchHit[]> => {
+  const engine = requireSearchEngine(context);
+  const definitions = SEARCH_CONTENT_DEFINITIONS.filter(
+    (definition) =>
+      definition.loadVisibleIds !== null &&
+      (types === undefined || types.includes(definition.type)) &&
+      (match === SearchMatchKind.Exact || definition.hasMeaning) &&
+      canFind(definition),
+  );
+  const visibleIds = await loadVisibleIds(context, actor, definitions);
+
+  const hits = await findEngineHits(engine, match, {
+    query,
+    scope: toScope(visibleIds),
+    limit,
+  });
+
+  return hits.flatMap((hit) => {
+    const definition = definitions.find(({ type }) => type === hit.type);
+
+    // Never trust the index: it can contain items that are deleted
+    return definition && visibleIds.get(definition)?.has(hit.id)
+      ? [{ ...hit, match }]
+      : [];
+  });
+};
+
 /**
  * The hits that the actor can see, the best match first. PostgreSQL gives the
  * ids of the visible items for each search, thus a deletion and a lost
@@ -138,42 +176,26 @@ export const findEngineHits = async (
 export const findSearchHits = (
   context: ApplicationContext,
   actor: Actor,
-  {
-    query,
-    match,
-    types,
-    limit = DEFAULT_EXACT_HITS,
-    onlyWithPage = false,
-  }: FindSearchHitsInput,
+  input: FindSearchHitsInput,
 ): Promise<SearchHit[]> =>
   withSpan(context, "findSearchHits", async () => {
-    const engine = requireSearchEngine(context);
-    const definitions = SEARCH_CONTENT_DEFINITIONS.filter(
-      (definition) =>
-        definition.loadVisibleIds !== null &&
-        (types === undefined || types.includes(definition.type)) &&
-        (match === SearchMatchKind.Exact || definition.hasMeaning) &&
-        (!onlyWithPage || definition.canOpenPages(actor)),
-    );
-    const visibleIds = await loadVisibleIds(context, actor, definitions);
+    const hits = await findHits(context, actor, input);
 
-    const hits = await findEngineHits(engine, match, {
-      query,
-      scope: toScope(visibleIds),
-      limit,
-    });
-
-    return hits.flatMap((hit): SearchHit[] => {
-      const definition = definitions.find(({ type }) => type === hit.type);
-      // Never trust the index: it can contain items that are deleted
-      if (!definition || !visibleIds.get(definition)?.has(hit.id)) return [];
-
-      return [
-        {
-          ...hit,
-          match,
-          path: definition.canOpenPages(actor) ? hit.path : null,
-        },
-      ];
-    });
+    return hits.map((hit) => ({
+      ...hit,
+      path: canOpenPagesOfType(actor, hit.type) ? hit.path : null,
+    }));
   });
+
+/**
+ * `findSearchHits()` for the web app, where a hit is a link: only the items
+ * whose page the actor can open
+ */
+export const findLinkedSearchHits = (
+  context: ApplicationContext,
+  actor: Actor,
+  input: FindSearchHitsInput,
+): Promise<LinkedSearchHit[]> =>
+  withSpan(context, "findLinkedSearchHits", () =>
+    findHits(context, actor, input, ({ canOpenPages }) => canOpenPages(actor)),
+  );

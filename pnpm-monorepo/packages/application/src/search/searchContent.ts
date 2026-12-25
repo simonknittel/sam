@@ -1,8 +1,7 @@
 import {
-  SEARCH_MARK_END,
-  SEARCH_MARK_START,
   SearchContentType,
   SearchMatchKind,
+  SearchPlace,
 } from "@sam-monorepo/domain";
 import * as z from "zod";
 import type { Actor } from "../actor.js";
@@ -15,6 +14,8 @@ import {
   searchQuerySchema,
   type SearchHit,
 } from "./findSearchHits.js";
+import { logFinishedSearch } from "./logFinishedSearch.js";
+import { toMarkdownMarks } from "./searchMarks.js";
 
 export const searchContentInputSchema = z.object({
   query: searchQuerySchema,
@@ -50,9 +51,6 @@ export interface SearchContentOutput {
   }[];
 }
 
-export const toMarkdownMarks = (text: string) =>
-  text.replaceAll(SEARCH_MARK_START, "**").replaceAll(SEARCH_MARK_END, "**");
-
 const toOutputHit = (hit: SearchHit): SearchContentOutput["hits"][number] => ({
   type: hit.type,
   id: hit.id,
@@ -71,17 +69,23 @@ export const searchContent = (
   { query, types, limit }: SearchContentInput,
 ): Promise<SearchContentOutput> =>
   withSpan(context, "searchContent", async () => {
-    const [exactHits, meaningHits] = await Promise.all(
+    const startedAt = performance.now();
+    const [exactHits = [], meaningHits = []] = await Promise.all(
       [SearchMatchKind.Exact, SearchMatchKind.Meaning].map((match) =>
         findSearchHits(context, actor, { query, types, limit, match }),
       ),
     );
-    const exactIds = new Set(exactHits?.map((hit) => hit.id));
+    const exactIds = new Set(exactHits.map((hit) => hit.id));
+    const otherMeaningHits = meaningHits.filter((hit) => !exactIds.has(hit.id));
 
-    return {
-      hits: [
-        ...(exactHits ?? []),
-        ...(meaningHits ?? []).filter((hit) => !exactIds.has(hit.id)),
-      ].map(toOutputHit),
-    };
+    logFinishedSearch(context, actor, {
+      place: SearchPlace.Mcp,
+      query,
+      exactHitCount: exactHits.length,
+      meaningHitCount: otherMeaningHits.length,
+      durationMilliseconds: performance.now() - startedAt,
+      openedHit: null,
+    });
+
+    return { hits: [...exactHits, ...otherMeaningHits].map(toOutputHit) };
   });

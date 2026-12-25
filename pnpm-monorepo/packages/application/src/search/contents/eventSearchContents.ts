@@ -30,17 +30,21 @@ export const EVENT_SEARCH_CONTENT: SearchContentDefinition = {
       },
     });
 
-    return events.map((event) => ({
-      id: event.id,
-      title: event.name,
-      keywords: withoutEmptyTexts([event.location]),
-      tags: [],
-      body: event.description ?? "",
-      context: null,
-      date: event.startTime,
-      path: `/app/events/${event.id}`,
-      isCurrent: isEventUpdatable(event, now()),
-    }));
+    return events.map((event) => {
+      const isCurrent = isEventUpdatable(event, now());
+
+      return {
+        id: event.id,
+        title: event.name,
+        keywords: withoutEmptyTexts([event.location]),
+        tags: [],
+        body: event.description ?? "",
+        context: isCurrent ? null : "Vergangen",
+        date: event.startTime,
+        path: `/app/events/${event.id}`,
+        isCurrent,
+      };
+    });
   },
   loadVisibleIds: async ({ prisma }, actor) =>
     actor.authorize("event", "read")

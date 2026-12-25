@@ -1,11 +1,19 @@
 import { AppId, SearchContentType, TASK_ACCESS } from "@sam-monorepo/domain";
 import { toAccessViewer } from "../../access/accessViewer.js";
 import type { Actor } from "../../actor.js";
+import { getTaskStatus, TaskStatus } from "../../tasks/taskRules.js";
 import { getVisibleTasksWhere } from "../../tasks/taskWhere.js";
 import {
   toIds,
   type SearchContentDefinition,
 } from "../searchContentDefinition.js";
+
+const TASK_STATUS_TEXTS: Readonly<Record<TaskStatus, string>> = {
+  [TaskStatus.Open]: "Offen",
+  [TaskStatus.Completed]: "Erfüllt",
+  [TaskStatus.Cancelled]: "Abgebrochen",
+  [TaskStatus.Expired]: "Abgelaufen",
+};
 
 /**
  * `getVisibleTasksWhere()` refuses an actor without a citizen, also one who
@@ -38,20 +46,21 @@ export const TASK_SEARCH_CONTENT: SearchContentDefinition = {
     });
     const currentTime = now();
 
-    return tasks.map((task) => ({
-      id: task.id,
-      title: task.title,
-      keywords: [],
-      tags: [],
-      body: task.description ?? "",
-      context: null,
-      date: task.expiresAt,
-      path: `/app/tasks/${task.id}`,
-      isCurrent:
-        task.completedAt === null &&
-        task.cancelledAt === null &&
-        (task.expiresAt === null || task.expiresAt > currentTime),
-    }));
+    return tasks.map((task) => {
+      const status = getTaskStatus(task, currentTime);
+
+      return {
+        id: task.id,
+        title: task.title,
+        keywords: [],
+        tags: [],
+        body: task.description ?? "",
+        context: TASK_STATUS_TEXTS[status],
+        date: task.expiresAt,
+        path: `/app/tasks/${task.id}`,
+        isCurrent: status === TaskStatus.Open,
+      };
+    });
   },
   loadVisibleIds: async ({ prisma }, actor) => {
     const where = getSearchableTasksWhere(actor);

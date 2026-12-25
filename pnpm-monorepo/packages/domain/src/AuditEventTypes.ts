@@ -396,6 +396,7 @@ export enum AuditEventType {
   GAME_MFD_DASHBOARDS_LISTED = "GAME_MFD_DASHBOARDS_LISTED",
   GAME_MFD_DASHBOARD_READ = "GAME_MFD_DASHBOARD_READ",
   GAME_MFD_CATALOG_READ = "GAME_MFD_CATALOG_READ",
+  CONTENT_SEARCHED = "CONTENT_SEARCHED",
 }
 
 /** A type alias for the same reason as `WikiPageAuditScope` */
@@ -2568,6 +2569,11 @@ export interface AuditEventDataByType {
   [AuditEventType.GAME_MFD_DASHBOARDS_LISTED]: ReadAuditEventData;
   [AuditEventType.GAME_MFD_DASHBOARD_READ]: ReadAuditEventData;
   [AuditEventType.GAME_MFD_CATALOG_READ]: ReadAuditEventData;
+  /**
+   * The web app writes one for each finished search, with the place of the
+   * search in the arguments
+   */
+  [AuditEventType.CONTENT_SEARCHED]: ReadAuditEventData;
 }
 
 /**

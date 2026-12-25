@@ -1,20 +1,24 @@
+import { SearchMatchKind } from "@sam-monorepo/domain";
 import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
 import { withSpan } from "../withSpan.js";
 import { buildVisibleWikiBreadcrumb } from "./wikiBreadcrumb.js";
 import { findReadableWikiScope, type WikiScopeTarget } from "./wikiScope.js";
-import { queryWikiSearch } from "./wikiSearchQuery.js";
+import { findWikiSearchPages, findWikiSearchTags } from "./wikiSearchQuery.js";
 
 const MAXIMUM_WIKI_SEARCH_PAGES = 20;
 
 export interface WikiSearchPageResult {
   readonly id: string;
   readonly title: string;
+  /** With `SEARCH_MARK_START` and `SEARCH_MARK_END` around the matches */
+  readonly markedTitle: string;
   readonly slug: string;
   readonly iconId: string | null;
   readonly breadcrumb: string[];
-  readonly snippet: string;
-  readonly matchedTags: string[];
+  /** The text around the first match, with marks. Null without a match in it */
+  readonly preview: string | null;
+  readonly matchedTags: readonly string[];
 }
 
 export interface WikiSearchTagResult {
@@ -27,15 +31,18 @@ export interface WikiSearchResults {
   readonly pages: WikiSearchPageResult[];
 }
 
+export interface FindWikiSearchResultsInput {
+  readonly query: string;
+  readonly match: SearchMatchKind;
+  readonly target: WikiScopeTarget;
+}
+
 const EMPTY_RESULTS: WikiSearchResults = { tags: [], pages: [] };
 
 export const findWikiSearchResults = (
   context: ApplicationContext,
   actor: Actor,
-  {
-    query,
-    target,
-  }: { readonly query: string; readonly target: WikiScopeTarget },
+  { query, match, target }: FindWikiSearchResultsInput,
 ): Promise<WikiSearchResults> =>
   withSpan(context, "findWikiSearchResults", async () => {
     /**
@@ -46,22 +53,29 @@ export const findWikiSearchResults = (
     const scope = await findReadableWikiScope(context, actor, target);
     if (!scope) return EMPTY_RESULTS;
 
-    const result = await queryWikiSearch(context.prisma, {
-      query,
-      scope,
-      pageLimit: MAXIMUM_WIKI_SEARCH_PAGES,
-    });
+    const [tags, pages] = await Promise.all([
+      match === SearchMatchKind.Exact
+        ? findWikiSearchTags(context, { query, scope })
+        : [],
+      findWikiSearchPages(context, {
+        query,
+        match,
+        scope,
+        limit: MAXIMUM_WIKI_SEARCH_PAGES,
+      }),
+    ]);
 
     return {
-      tags: result.tags,
-      pages: result.pages.map(({ page, snippet, matchedTags }) => ({
+      tags,
+      pages: pages.map(({ page, hit }) => ({
         id: page.id,
         title: page.title,
+        markedTitle: hit.markedTitle,
         slug: page.slug,
         iconId: page.iconId,
         breadcrumb: buildVisibleWikiBreadcrumb(scope, page),
-        snippet,
-        matchedTags,
+        preview: hit.preview,
+        matchedTags: hit.matchedTags,
       })),
     };
   });

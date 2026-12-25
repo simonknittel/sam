@@ -85,6 +85,10 @@ export {
 } from "./findNoteTablePage.js";
 export { findSpynetCitizen, type SpynetCitizen } from "./findSpynetCitizen.js";
 export {
+  findSpynetSearchHits,
+  type SpynetSearchHit,
+} from "./findSpynetSearchHits.js";
+export {
   getCitizen,
   getCitizenInputSchema,
   type GetCitizenOutput,
@@ -146,15 +150,17 @@ export { getNotePermissionAttributes } from "./notePermissions.js";
 export {
   searchCitizensAndOrganizations,
   searchCitizensAndOrganizationsInputSchema,
-  type CitizenSearchHit,
-  type OrganizationSearchHit,
   type SearchCitizensAndOrganizationsOutput,
-  type SpynetSearchHit,
 } from "./searchCitizensAndOrganizations.js";
 export {
   findSpynetActivityActors,
   type SpynetActivityActor,
 } from "./spynetActivityActors.js";
+export type {
+  CitizenSearchHit,
+  OrganizationSearchHit,
+  SpynetSearchProfile,
+} from "./spynetSearchProfiles.js";
 export {
   updateClassificationLevel,
   updateClassificationLevelInputSchema,

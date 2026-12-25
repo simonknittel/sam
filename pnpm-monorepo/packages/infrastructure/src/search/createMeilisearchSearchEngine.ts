@@ -1,6 +1,5 @@
 import type {
   SearchEngine,
-  SearchEngineHit,
   SearchEngineRequest,
   SearchEngineScope,
 } from "@sam-monorepo/application";
@@ -14,7 +13,7 @@ import {
   MeilisearchMethod,
   type MeilisearchClient,
 } from "./createMeilisearchClient.js";
-import { replaceSharpS } from "./meilisearchDocuments.js";
+import { replaceSharpS, splitWords } from "./meilisearchDocuments.js";
 import {
   EMBEDDER_NAME,
   getContentIndexName,
@@ -96,13 +95,39 @@ const toFilter = ({ types, ids }: SearchEngineScope) =>
     .filter((condition) => condition !== null)
     .join(" OR ");
 
-/** Meilisearch ignores an empty filter, and finds all items without a filter */
-const isEmptyScope = ({ types, ids }: SearchEngineScope) =>
-  types.length === 0 && ids.length === 0;
+/**
+ * Meilisearch ignores an empty filter, and finds all items without a filter.
+ * It also finds all items for a query without a word, for example "--".
+ */
+const canFindNothing = ({ query, scope }: SearchEngineRequest) =>
+  (scope.types.length === 0 && scope.ids.length === 0) ||
+  !/[\p{L}\p{N}]/u.test(query);
 
-/** Meilisearch marks each part of a compound word by itself */
-const joinMarks = (text: string) =>
-  text.replaceAll(`${SEARCH_MARK_END}${SEARCH_MARK_START}`, "");
+const MARKED_PART = new RegExp(
+  `${SEARCH_MARK_START}(.*?)${SEARCH_MARK_END}`,
+  "gsu",
+);
+
+/** A shorter mark is a word ending, unless the query has such a short word */
+const MINIMUM_MARK_LENGTH = 3;
+
+/**
+ * Meilisearch splits German words and marks each part by itself. A search for
+ * "schiffe" thus also marks each "e" at the start of a different part, for
+ * example in "Station|en".
+ */
+const cleanMarks = (text: string, query: string) => {
+  const minimumLength = Math.min(
+    MINIMUM_MARK_LENGTH,
+    ...splitWords(query).map(({ length }) => length),
+  );
+
+  return text
+    .replaceAll(`${SEARCH_MARK_END}${SEARCH_MARK_START}`, "")
+    .replaceAll(MARKED_PART, (markedPart, part: string) =>
+      part.length < minimumLength ? part : markedPart,
+    );
+};
 
 const hasMark = (text: string) => text.includes(SEARCH_MARK_START);
 
@@ -139,13 +164,10 @@ export const createMeilisearchSearchEngine = ({
 }: MeilisearchIndexOptions & {
   readonly request: MeilisearchClient;
 }): SearchEngine => ({
-  findExact: async ({
-    query,
-    scope,
-    limit,
-  }: SearchEngineRequest): Promise<SearchEngineHit[]> => {
-    if (isEmptyScope(scope)) return [];
+  findExact: async (searchRequest) => {
+    if (canFindNothing(searchRequest)) return [];
 
+    const { query, scope, limit } = searchRequest;
     const filter = toFilter(scope);
     const sharedQuery = {
       indexUid: getContentIndexName(indexPrefix),
@@ -190,25 +212,26 @@ export const createMeilisearchSearchEngine = ({
       }),
     );
 
-    return answer.hits.map(({ _formatted: formatted, ...hit }) => ({
-      ...toCommonFields(hit),
-      markedTitle: markWordParts(joinMarks(formatted.title), query),
-      matchedKeywords: formatted.keywords
-        .map((keyword) => markWordParts(keyword, query))
-        .filter(hasMark)
-        .map(removeMarks),
-      matchedTags: formatted.tags.filter(hasMark).map(removeMarks),
-      preview: hasMark(formatted.body) ? joinMarks(formatted.body) : null,
-    }));
+    return answer.hits.map(({ _formatted: formatted, ...hit }) => {
+      const body = cleanMarks(formatted.body, query);
+
+      return {
+        ...toCommonFields(hit),
+        markedTitle: markWordParts(cleanMarks(formatted.title, query), query),
+        matchedKeywords: formatted.keywords
+          .map((keyword) => markWordParts(keyword, query))
+          .filter(hasMark)
+          .map(removeMarks),
+        matchedTags: formatted.tags.filter(hasMark).map(removeMarks),
+        preview: hasMark(body) ? body : null,
+      };
+    });
   },
 
-  findByMeaning: async ({
-    query,
-    scope,
-    limit,
-  }: SearchEngineRequest): Promise<SearchEngineHit[]> => {
-    if (!isMeaningEnabled || isEmptyScope(scope)) return [];
+  findByMeaning: async (searchRequest) => {
+    if (!isMeaningEnabled || canFindNothing(searchRequest)) return [];
 
+    const { query, scope, limit } = searchRequest;
     const answer = meaningAnswerSchema.parse(
       await request(MeilisearchMethod.Post, "/multi-search", {
         queries: [

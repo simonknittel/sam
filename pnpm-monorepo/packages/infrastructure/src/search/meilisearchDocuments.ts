@@ -26,7 +26,7 @@ const withHash = (
     .digest("base64url"),
 });
 
-const splitWords = (text: string) =>
+export const splitWords = (text: string) =>
   text.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 
 /**

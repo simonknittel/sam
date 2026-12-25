@@ -17,6 +17,8 @@ import {
   DashboardTemplateId,
   SearchContentType,
   SearchMatchKind,
+  toEventContainer,
+  WikiScopeKind,
 } from "@sam-monorepo/domain";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { accessOwnerData, eventAccessData } from "../../test/accessData.js";
@@ -28,7 +30,15 @@ import {
 import { truncateAllTables } from "../../test/database.js";
 import type { Actor } from "../actor.js";
 import type { SearchContent, SearchEngineRequest } from "../context.js";
-import { findSearchHits } from "./findSearchHits.js";
+import { ForbiddenError } from "../errors.js";
+import { findSpynetSearchHits } from "../spynet/findSpynetSearchHits.js";
+import {
+  searchCitizensAndOrganizations,
+  SpynetSearchInclude,
+} from "../spynet/searchCitizensAndOrganizations.js";
+import type { WikiScopeTarget } from "../wiki/wikiScope.js";
+import { findWikiSearchResults } from "../wiki/wikiSearch.js";
+import { findLinkedSearchHits, findSearchHits } from "./findSearchHits.js";
 import { searchContent } from "./searchContent.js";
 import { GLOBAL_SEARCH_CONTENT_TYPES } from "./searchContentDefinitions.js";
 import { synchronizeSearchIndex } from "./synchronizeSearchIndex.js";
@@ -430,9 +440,7 @@ describe("findSearchHits", () => {
     expect(await findSearchHits(context, actor, search)).toMatchObject([
       { id: "role", path: null },
     ]);
-    expect(
-      await findSearchHits(context, actor, { ...search, onlyWithPage: true }),
-    ).toEqual([]);
+    expect(await findLinkedSearchHits(context, actor, search)).toEqual([]);
   });
 
   test("finds the other types when one type fails", async () => {
@@ -476,6 +484,102 @@ describe("searchContent", () => {
     expect(hits.filter(({ id }) => id === "wiki-open")).toMatchObject([
       { match: SearchMatchKind.Exact },
     ]);
+  });
+});
+
+describe("the search of one app", () => {
+  test("the Spynet search finds each type of the Spynet and nothing else", async () => {
+    const { context } = createSearchStack({ ignoresScope: true });
+    await synchronizeSearchIndex(context);
+    const actor = createActorWith([
+      "citizen;read",
+      "organization;read",
+      "event;read",
+      NOTE_OPEN_PERMISSION,
+    ]);
+
+    const hits = await findSpynetSearchHits(context, actor, EXACT_SEARCH);
+
+    expect(
+      hits.map(({ id, profile }) => [id, profile?.type ?? null]).toSorted(),
+    ).toEqual([
+      ["note-open", null],
+      ["organization", SearchContentType.Organization],
+      [OWNER.id, SearchContentType.Citizen],
+      [VIEWER.id, SearchContentType.Citizen],
+    ]);
+  });
+
+  test("the search for citizens and organizations refuses an actor without a permission", async () => {
+    const { context } = createSearchStack();
+    const search = (actor: Actor, include: SpynetSearchInclude) =>
+      searchCitizensAndOrganizations(context, actor, {
+        query: "suche",
+        include,
+        limit: 10,
+      });
+    await synchronizeSearchIndex(context);
+    const actor = createActorWith(["organization;read"]);
+
+    expect(await search(actor, SpynetSearchInclude.All)).toEqual({
+      hits: [
+        {
+          type: SearchContentType.Organization,
+          id: "organization",
+          name: "Orga",
+          spectrum_id: "ORGA",
+        },
+      ],
+    });
+    await expect(search(actor, SpynetSearchInclude.Citizens)).rejects.toThrow(
+      ForbiddenError,
+    );
+  });
+
+  test("the wiki search finds only the pages and the tags of its scope", async () => {
+    await prisma.wikiPage.update({
+      where: { id: "briefing" },
+      data: {
+        visibility: WikiPageVisibility.RESTRICTED,
+        accessGrants: {
+          create: [
+            {
+              granteeKind: AccessGrantGranteeKind.event_viewers,
+              level: AccessGrantLevel.view,
+            },
+          ],
+        },
+      },
+    });
+    await prisma.wikiTag.createMany({
+      data: [
+        { id: "tag-wiki", name: "100% Suche" },
+        { id: "tag-briefing", name: "Suche", eventId: "event-open" },
+      ],
+    });
+    const { context } = createSearchStack({ ignoresScope: true });
+    await synchronizeSearchIndex(context);
+    const search = async (query: string, target: WikiScopeTarget) => {
+      const { pages, tags } = await findWikiSearchResults(
+        context,
+        createActorWith(["event;read"]),
+        { query, match: SearchMatchKind.Exact, target },
+      );
+
+      return [...pages, ...tags].map(({ id }) => id);
+    };
+    const wiki = { kind: WikiScopeKind.Wiki } as const;
+
+    expect(await search("suche", wiki)).toEqual(["wiki-open", "tag-wiki"]);
+    // Not a wildcard: it does not find all tags
+    expect(await search("0% suche", wiki)).toEqual(["wiki-open", "tag-wiki"]);
+    expect(await search("1%0 suche", wiki)).toEqual(["wiki-open"]);
+    expect(
+      await search("suche", {
+        kind: WikiScopeKind.Briefing,
+        container: toEventContainer("event-open"),
+      }),
+    ).toEqual(["briefing", "tag-briefing"]);
   });
 });
 

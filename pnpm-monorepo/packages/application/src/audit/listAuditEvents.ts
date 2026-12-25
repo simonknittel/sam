@@ -77,13 +77,13 @@ export const listAuditEventsInputSchema = z.object({
     .boolean()
     .default(false)
     .describe(
-      `Also the frequent types (for example one per login, per page view, per notification or per upload), which the list hides without this flag or a type filter: ${[...HIGH_VOLUME_AUDIT_EVENT_TYPES].join(", ")}.`,
+      `Also the frequent types (for example one per login, per page view, per notification, per search or per upload), which the list hides without this flag or a type filter: ${[...HIGH_VOLUME_AUDIT_EVENT_TYPES].join(", ")}.`,
     ),
   access: z
     .enum(AuditEventAccess)
     .default(AuditEventAccess.Write)
     .describe(
-      "write (default): the changes and the other events, without the reads. read: only the reads. The MCP server writes one for each successful call of a read tool, one type per tool (for example CITIZEN_READ or TASKS_LISTED). The system log of the web app writes AUDIT_EVENTS_LISTED for each view. all: both.",
+      "write (default): the changes and the other events, without the reads. read: only the reads. The MCP server writes one for each successful call of a read tool, one type per tool (for example CITIZEN_READ or TASKS_LISTED). The web app writes AUDIT_EVENTS_LISTED for each view of the system log and CONTENT_SEARCHED for each search. all: both.",
     ),
   limit: pageLimitSchema,
   cursor: cursorSchema.optional(),

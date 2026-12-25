@@ -1,5 +1,9 @@
 import type { SearchContent } from "@sam-monorepo/application";
-import { SearchContentType } from "@sam-monorepo/domain";
+import {
+  SEARCH_MARK_END,
+  SEARCH_MARK_START,
+  SearchContentType,
+} from "@sam-monorepo/domain";
 import { describe, expect, test, vi } from "vitest";
 import { createMeilisearchSearchEngine } from "./createMeilisearchSearchEngine.js";
 import {
@@ -68,20 +72,63 @@ describe("documents", () => {
   });
 });
 
-test("an empty scope finds nothing: without a filter, Meilisearch finds all", async () => {
-  const request = vi.fn();
-  const engine = createMeilisearchSearchEngine({
-    request,
-    indexPrefix: "sam",
-    isMeaningEnabled: true,
-  });
-  const emptyRequest = {
-    query: "suche",
-    scope: { types: [], ids: [] },
-    limit: 10,
-  };
+test.each([
+  { name: "an empty scope", query: "suche", ids: [] },
+  { name: "a query without a word", query: "-- %%", ids: ["event"] },
+])(
+  "$name finds nothing, because Meilisearch finds all for it",
+  async ({ query, ids }) => {
+    const request = vi.fn();
+    const engine = createMeilisearchSearchEngine({
+      request,
+      indexPrefix: "sam",
+      isMeaningEnabled: true,
+    });
+    const searchRequest = { query, scope: { types: [], ids }, limit: 10 };
 
-  expect(await engine.findExact(emptyRequest)).toEqual([]);
-  expect(await engine.findByMeaning(emptyRequest)).toEqual([]);
-  expect(request).not.toHaveBeenCalled();
-});
+    expect(await engine.findExact(searchRequest)).toEqual([]);
+    expect(await engine.findByMeaning(searchRequest)).toEqual([]);
+    expect(request).not.toHaveBeenCalled();
+  },
+);
+
+test.each([
+  {
+    query: "schiffe",
+    body: "Station[e]n für all[e] [Schiff][e]",
+    preview: "Stationen für alle [Schiffe]",
+  },
+  { query: "Schiff KI", body: "Di[e] [KI]", preview: "Die [KI]" },
+  { query: "schiffe", body: "[E]in[e] Station", preview: null },
+])(
+  "the preview for $query has no marks of word endings",
+  async ({ query, body, preview }) => {
+    const toMarks = (text: string) =>
+      text.replaceAll("[", SEARCH_MARK_START).replaceAll("]", SEARCH_MARK_END);
+    const engine = createMeilisearchSearchEngine({
+      request: async () => ({
+        hits: [
+          {
+            ...toContentDocument(CONTENT),
+            _formatted: {
+              title: CONTENT.title,
+              keywords: [],
+              tags: [],
+              body: toMarks(body),
+            },
+          },
+        ],
+      }),
+      indexPrefix: "sam",
+      isMeaningEnabled: false,
+    });
+
+    const [hit] = await engine.findExact({
+      query,
+      scope: { types: [], ids: ["page"] },
+      limit: 10,
+    });
+
+    expect(hit?.preview).toBe(preview && toMarks(preview));
+  },
+);

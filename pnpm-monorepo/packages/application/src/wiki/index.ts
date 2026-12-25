@@ -259,6 +259,7 @@ export {
 export { findWikiScopeTags, type WikiScopeTag } from "./wikiScopeTags.js";
 export {
   findWikiSearchResults,
+  type FindWikiSearchResultsInput,
   type WikiSearchPageResult,
   type WikiSearchResults,
   type WikiSearchTagResult,

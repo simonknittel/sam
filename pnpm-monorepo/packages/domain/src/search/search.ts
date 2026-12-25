@@ -26,6 +26,16 @@ export enum SearchMatchKind {
   Meaning = "meaning",
 }
 
+/** Where a user searches */
+export enum SearchPlace {
+  /** The menu of Ctrl+K, in the content of all apps */
+  CommandMenu = "command_menu",
+  Spynet = "spynet",
+  /** Also the briefings and the wiki on the pages of the ship variants */
+  Wiki = "wiki",
+  Mcp = "mcp",
+}
+
 /** The start of the names of the indexes of the search engine */
 export const DEFAULT_SEARCH_INDEX_PREFIX = "sam";
 
