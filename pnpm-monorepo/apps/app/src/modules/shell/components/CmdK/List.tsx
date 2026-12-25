@@ -184,6 +184,8 @@ const RootPage = () => {
       <Items items={visibleItems} onOpen={discardSearch} />
 
       <SearchHitGroups
+        // A new filter also adds the same hits again (see CmdKDialog)
+        key={contentSearch.type}
         search={contentSearch}
         heading="Inhalte"
         renderHit={(hit) => <SearchHitContent hit={hit} />}

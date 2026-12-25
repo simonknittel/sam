@@ -232,6 +232,19 @@ test("a chip limits the search to one source", async ({
   await expect(options).toHaveCount(2);
   await expect(wikiChip).toHaveAttribute("aria-pressed", "false");
 
+  // One of the two chips removes the selected hit from the list
+  for (const chip of [
+    filter.getByRole("button", { name: "Citizens" }),
+    wikiChip,
+  ]) {
+    await chip.click();
+    await expect(options).toHaveCount(1);
+    await expect(options).toHaveAttribute("aria-selected", "true");
+    await chip.click();
+    await expect(options).toHaveCount(2);
+    await expect(options.first()).toHaveAttribute("aria-selected", "true");
+  }
+
   // The keyboard: from the input to the chips, and then to the hits
   await input.press("Tab");
   await expect(filter.getByRole("button", { name: "Citizens" })).toBeFocused();

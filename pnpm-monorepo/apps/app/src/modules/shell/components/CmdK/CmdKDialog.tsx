@@ -1,10 +1,15 @@
 import { CommandMenuPage } from "@/modules/apps/utils/types";
 import { SearchTypeFilter } from "@/modules/search/components/SearchTypeFilter";
 import { useSearchContentTypes } from "@/modules/search/hooks/useSearchContentTypes";
-import { AppId } from "@sam-monorepo/domain";
+import { AppId, type SearchContentType } from "@sam-monorepo/domain";
 import clsx from "clsx";
 import { Command } from "cmdk";
-import { useRef, type KeyboardEvent, type MouseEventHandler } from "react";
+import {
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type MouseEventHandler,
+} from "react";
 import { FaArrowLeft } from "react-icons/fa";
 import "./CmdK.css";
 import { useCmdKContext } from "./CmdKContext";
@@ -30,6 +35,19 @@ export const CmdKDialog = () => {
   /** The other pages of the menu do not search in the content */
   const isTypeFilterVisible =
     search.trim() !== "" && (page === undefined || isSpynetSearch);
+
+  /**
+   * The entry that Enter opens. An empty value makes cmdk select the first
+   * entry that it adds to the list. cmdk itself does this only for a new text,
+   * thus a new filter would leave the list without a selected entry.
+   */
+  const [selectedEntry, setSelectedEntry] = useState("");
+  if (!open && selectedEntry !== "") setSelectedEntry("");
+
+  const selectType = (type: SearchContentType | null) => {
+    setSearchType(type);
+    setSelectedEntry("");
+  };
 
   const inputRef = useRef<HTMLInputElement>(null);
   const filterRef = useRef<HTMLDivElement>(null);
@@ -78,6 +96,8 @@ export const CmdKDialog = () => {
       // The list filters its entries itself: cmdk sorts the list again when
       // entries arrive later, and this moves the hits of the search
       shouldFilter={false}
+      value={selectedEntry}
+      onValueChange={setSelectedEntry}
       label="Navigation"
     >
       <div className="relative">
@@ -107,7 +127,7 @@ export const CmdKDialog = () => {
           ref={filterRef}
           types={types}
           selectedType={searchType}
-          onSelect={setSearchType}
+          onSelect={selectType}
           className="mx-3 mb-2 p-1"
         />
       )}

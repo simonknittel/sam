@@ -22,6 +22,8 @@ export const SpynetSearchPage = ({ query, type, onSelect }: Props) => {
 
   return (
     <SearchHitGroups
+      // A new filter also adds the same hits again (see CmdKDialog)
+      key={search.type}
       search={search}
       heading="Spynet durchsuchen"
       renderHit={(hit) => <SpynetSearchHitContent hit={hit} />}
