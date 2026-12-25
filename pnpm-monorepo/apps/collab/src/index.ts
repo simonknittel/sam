@@ -640,8 +640,8 @@ const server = new Server<ConnectionContext>({
             data: {
               ydoc,
               content,
-              // The index `WikiPage_fts_idx` refuses a tsvector of 1 MB, and
-              // then each store of the page fails
+              // Only the search index reads this text, and a request of its job
+              // has a maximum size
               searchText: extractWikiPageText(content).slice(0, 200_000),
               ...(lastEditorEntityId
                 ? { updatedById: lastEditorEntityId }

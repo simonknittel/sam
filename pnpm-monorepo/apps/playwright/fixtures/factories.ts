@@ -419,31 +419,9 @@ export const createWikiTag = async (
   page: Pick<WikiPage, "id">,
   name: string,
 ) => {
-  const tag = await prisma.wikiTag.create({
-    data: {
-      name,
-      pages: {
-        create: {
-          pageId: page.id,
-        },
-      },
-    },
+  return prisma.wikiTag.create({
+    data: { name, pages: { create: { pageId: page.id } } },
   });
-
-  // tagsText is denormalized for the full-text search index and normally
-  // kept in sync by updateWikiPageTags
-  const assignments = await prisma.wikiPageTag.findMany({
-    where: { pageId: page.id },
-    include: { tag: true },
-  });
-  await prisma.wikiPage.update({
-    where: { id: page.id },
-    data: {
-      tagsText: assignments.map((assignment) => assignment.tag.name).join(" "),
-    },
-  });
-
-  return tag;
 };
 
 interface CreateOnSiteNotificationOptions {

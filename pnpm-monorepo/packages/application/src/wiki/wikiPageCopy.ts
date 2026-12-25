@@ -17,7 +17,7 @@ import {
   toWikiPagePermissionsCreateData,
   type NewWikiPagePermissions,
 } from "./wikiPageDefaults.js";
-import { findOrCreateWikiTags, toWikiPageTagsText } from "./wikiTags.js";
+import { findOrCreateWikiTags } from "./wikiTags.js";
 
 export interface CopiedWikiPage {
   readonly id: string;
@@ -160,7 +160,7 @@ export const copyWikiPagesIntoContainer = async (
         templateId: null,
       };
 
-  const tagsOf = async (sourcePageId: string) => {
+  const findTagIds = async (sourcePageId: string) => {
     const tags = await findOrCreateWikiTags(
       transaction,
       (tagAssignmentsByPageId.get(sourcePageId) ?? []).map(
@@ -169,10 +169,7 @@ export const copyWikiPagesIntoContainer = async (
       params.targetContainer,
       params.createdByEntityId,
     );
-    return {
-      tagIds: tags.map((tag) => tag.id),
-      tagsText: toWikiPageTagsText(tags.map((tag) => tag.name)),
-    };
+    return tags.map((tag) => tag.id);
   };
 
   const newIdBySourceId = new Map(params.initialIdBySourceId ?? []);
@@ -184,7 +181,7 @@ export const copyWikiPagesIntoContainer = async (
       ? (newIdBySourceId.get(entry.parentSourceId) ?? null)
       : params.rootParentId;
     const content = contentById.get(entry.source.id);
-    const { tagIds, tagsText } = await tagsOf(entry.source.id);
+    const tagIds = await findTagIds(entry.source.id);
 
     const copy = await transaction.wikiPage.create({
       data: {
@@ -197,7 +194,6 @@ export const copyWikiPagesIntoContainer = async (
         iconId: entry.source.iconId,
         content: content?.content ?? undefined,
         searchText: content?.searchText ?? "",
-        tagsText,
         ydoc: content?.ydoc ?? undefined,
         uploads:
           content && content.uploads.length > 0

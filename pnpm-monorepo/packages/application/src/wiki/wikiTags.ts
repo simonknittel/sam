@@ -50,13 +50,6 @@ export const findOrCreateWikiTags = async (
   });
 };
 
-/**
- * The copy of the tag names of a page for the full-text search (see
- * `WikiPage.tagsText`)
- */
-export const toWikiPageTagsText = (names: readonly string[]) =>
-  names.toSorted((first, second) => first.localeCompare(second)).join(" ");
-
 interface WikiPageTags {
   readonly pageId: string;
   /** The complete set of tags. A tag that is not in it is removed. */
@@ -116,10 +109,7 @@ export const setWikiPageTags = async (
     () =>
       transaction.wikiPage.update({
         where: { id: pageId, deletedAt: null },
-        data: {
-          tagsText: toWikiPageTagsText(requestedTags.map((tag) => tag.name)),
-          updatedById: createdById,
-        },
+        data: { updatedById: createdById },
         select: { id: true },
       }),
     WikiErrorMessage.PageNotFound,
