@@ -7,6 +7,7 @@ import { APP_NAMES, AppId } from "@sam-monorepo/domain";
 export enum ToolGroup {
   Users = "users",
   Notifications = "notifications",
+  Search = "search",
   Spynet = "spynet",
   Roles = "roles",
   PenaltyPoints = "penalty_points",
@@ -30,6 +31,7 @@ export enum ToolGroup {
 export const TOOL_GROUP_TITLES: Readonly<Record<ToolGroup, string>> = {
   [ToolGroup.Users]: "Benutzer",
   [ToolGroup.Notifications]: "Meine Benachrichtigungen",
+  [ToolGroup.Search]: "Suche",
   [ToolGroup.Spynet]: APP_NAMES[AppId.Spynet],
   [ToolGroup.Roles]: "Rollen",
   [ToolGroup.PenaltyPoints]: APP_NAMES[AppId.PenaltyPoints],

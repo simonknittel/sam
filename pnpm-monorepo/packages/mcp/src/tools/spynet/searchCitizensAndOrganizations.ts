@@ -2,7 +2,7 @@ import {
   searchCitizensAndOrganizations,
   searchCitizensAndOrganizationsInputSchema,
 } from "@sam-monorepo/application";
-import { AuditEventType, SpynetSearchHitType } from "@sam-monorepo/domain";
+import { AuditEventType, SearchContentType } from "@sam-monorepo/domain";
 import * as z from "zod";
 import {
   defineTool,
@@ -23,7 +23,7 @@ export const searchCitizensAndOrganizationsTool = defineTool({
     hits: z.array(
       z.discriminatedUnion("type", [
         z.strictObject({
-          type: z.literal(SpynetSearchHitType.Citizen),
+          type: z.literal(SearchContentType.Citizen),
           id: z.string(),
           handle: z.string().nullable(),
           community_moniker: z.string().nullable(),
@@ -31,7 +31,7 @@ export const searchCitizensAndOrganizationsTool = defineTool({
           spectrum_id: z.string().nullable(),
         }),
         z.strictObject({
-          type: z.literal(SpynetSearchHitType.Organization),
+          type: z.literal(SearchContentType.Organization),
           id: z.string(),
           name: z.string(),
           spectrum_id: z.string(),

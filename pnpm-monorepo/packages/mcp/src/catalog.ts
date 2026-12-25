@@ -15,6 +15,7 @@ import { manualNotificationTools } from "./tools/manualNotifications/index.js";
 import { notificationTools } from "./tools/notifications/index.js";
 import { penaltyPointsTools } from "./tools/penaltyPoints/index.js";
 import { rolesTools } from "./tools/roles/index.js";
+import { searchTools } from "./tools/search/index.js";
 import { spynetTools } from "./tools/spynet/index.js";
 import { statisticsTools } from "./tools/statistics/index.js";
 import { systemLogTools } from "./tools/systemLog/index.js";
@@ -30,6 +31,7 @@ const compareTools = (first: CatalogTool, second: CatalogTool) =>
 export const TOOL_CATALOG: readonly CatalogTool[] = [
   ...usersTools,
   ...notificationTools,
+  ...searchTools,
   ...spynetTools,
   ...rolesTools,
   ...penaltyPointsTools,
