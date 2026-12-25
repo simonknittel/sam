@@ -46,6 +46,9 @@ jobs:
     environment: lambda-functions-${{ inputs.environment || 'test' }}
 
     strategy:
+      # A function that fails (for example a new one that Terraform did not make
+      # yet) must not stop the deployment of the others
+      fail-fast: false
       matrix:
         function:
           - midnight-automations
