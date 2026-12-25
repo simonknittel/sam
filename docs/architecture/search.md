@@ -30,6 +30,20 @@ A long text has many topics, and one embedding would mix them. Thus each passage
 
 Past events and closed tasks appear below current items.
 
+The same search runs in all places. Only the types of content are different: Ctrl+K and the MCP tool `search` find all types, the Spynet searches find the types of the app Spynet, and the wiki search finds the pages of one wiki or of one briefing. The tool settings of an MCP client do not limit the hits of `search`.
+
+## The record of a finished search
+
+Each search leaves one record when it is finished: when the user opens a hit or closes the search, and for an MCP client after each call. The letters that the user types leave no record.
+
+| Record                                 | Content                                                              | Reader                                |
+| -------------------------------------- | -------------------------------------------------------------------- | ------------------------------------- |
+| "Search finished" in the app log       | The search term, the user, the number of hits and the opened hit     | The maintainers, for search analytics |
+| An event in the system log (web app)   | The search term and the place                                        | Users who can read the system log     |
+| An event in the system log (MCP tools) | The arguments of the tool, like for each read tool of the MCP server | Users who can read the system log     |
+
+The app log usually contains no personal data. This record is the one exception, see `logFinishedSearch()`.
+
 ## The index job
 
 The use case `synchronizeSearchIndex()` reads all content, compares its hashes with the hashes in the index, and sends only the difference. Thus the index repairs itself, and an empty index fills again. A run stops early while Meilisearch still processes the changes of an earlier run.
