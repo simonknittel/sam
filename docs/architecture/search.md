@@ -13,7 +13,7 @@ flowchart LR
 
 ## Permissions
 
-The search index does not know the permissions. For each search, PostgreSQL gives the ids of the items that the actor can see, with the same rules as the lists of the apps. The search engine finds only in these ids, and `findSearchHits()` checks each hit again. Thus a deletion and a lost permission apply at once, also when the index is older.
+The search index does not know the permissions. For each search, PostgreSQL gives the ids of the items that the actor can see, with the same rules as the lists of the apps. The search engine finds only in these ids, and `findSearchHits()` checks each hit again. Thus a deletion and a lost permission apply at once, also when the index is older. The title and the preview come from the index: after a change of a text, they can show the old text until the next run of the index job.
 
 The admin mode works like in the apps: off, an admin finds only what the admin can see without it; on, all content. One exception: Game MFD dashboards that other citizens did not share stay out, because the app does not open them for an admin.
 
@@ -26,15 +26,15 @@ An item can be visible although its page is not (for example a role without `rol
 | Exact      | The words of the search, also with small typing errors, in names, tags and texts | `sam_content`: one document for each item                                             |
 | By meaning | Texts about the same topic with different words                                  | `sam_passages`: the texts in passages of up to 350 characters, each with an embedding |
 
-A long text has many topics, and one embedding would mix them. Thus each passage has its own embedding, and an item appears with its best passage. Only types with texts have hits by meaning (`hasMeaning`): a name has no meaning that a language model can compare.
+A long text has many topics, and one embedding would mix them. Thus each passage has its own embedding, and an item appears with its best passage. Only wiki pages, events, tasks and notes have hits by meaning (`hasMeaning`): the other types have mostly names, and a name has no meaning that a language model can compare.
 
-Past events and closed tasks appear below current items.
+Past events and closed tasks count less than current items. Hits by meaning show all current items first.
 
 The same search runs in all places. Only the types of content are different: Ctrl+K and the MCP tool `search` find all types, the Spynet searches find the types of the app Spynet, and the wiki search finds the pages of one wiki or of one briefing. The tool settings of an MCP client do not limit the hits of `search`.
 
 ## The record of a finished search
 
-Each search leaves one record when it is finished: when the user opens a hit or closes the search, and for an MCP client after each call. The letters that the user types leave no record.
+Each search leaves one record when it is finished: when the user opens a hit, closes the search or replaces its text, and for an MCP client after each call. A text that opens an entry of the menu or a wiki tag leaves no record. The traces also contain the search terms while the user types, because the browser sends them in the URL of the request.
 
 | Record                                 | Content                                                              | Reader                                |
 | -------------------------------------- | -------------------------------------------------------------------- | ------------------------------------- |
@@ -46,7 +46,7 @@ The app log usually contains no personal data. This record is the one exception,
 
 ## The index job
 
-The use case `synchronizeSearchIndex()` reads all content, compares its hashes with the hashes in the index, and sends only the difference. Thus the index repairs itself, and an empty index fills again. A run stops early while Meilisearch still processes the changes of an earlier run.
+The use case `synchronizeSearchIndex()` reads all content, compares its hashes with the hashes in the index, and sends only the difference. Thus the index repairs itself, and an empty index fills again. A run stops early while Meilisearch still processes the changes of an earlier run, and it fails when this takes more than one hour.
 
 ## How to add a type of content
 

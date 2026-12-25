@@ -232,7 +232,9 @@ works only on the machine. The preview deployments have no relay service.
 
 The searches of the app need a Meilisearch (see
 [Search](../architecture/search.md)). Without it, they show an error. The
-preview deployments have no search index.
+preview deployments have no search index. Do the steps in this order, and
+release the app only after the last step: else the searches show an error or
+find nothing.
 
 1. Run the image of [compose.yml](../../compose.yml) with a master key and with
    a public host name with TLS. The language model of the hits by meaning needs
@@ -242,16 +244,25 @@ preview deployments have no search index.
    `/tasks`, and for each of the indexes `sam_content` and `sam_passages` the
    paths `/indexes/<index>/settings`, `/indexes/<index>/documents`,
    `/indexes/<index>/documents/fetch` and
-   `/indexes/<index>/documents/delete-batch`.
+   `/indexes/<index>/documents/delete-batch`. A web application firewall must
+   accept the methods `PUT` and `PATCH` and JSON bodies of up to 2 MB with up to
+   1,000 values.
 3. Make two API keys for the two indexes. Do not use the master key in the app
    or in the job.
    - The key of the app: `search`
    - The key of the job: `documents.add`, `documents.delete`, `documents.get`,
      `indexes.create`, `settings.update` and `tasks.get`
-4. Set `TF_VAR_search_index_environment_variables` (see
-   [variables.tf](../../terraform/variables.tf)), apply Terraform, and write the
-   key of the job into the SSM parameter `/meilisearch/index_key`.
-5. Deploy the Lambda function `search-index`. The first run fills the index. The
-   hits by meaning are complete after approximately 20 minutes.
-6. Set `MEILISEARCH_URL` and `MEILISEARCH_SEARCH_KEY` (the key of the app) in
-   the Production environment of Vercel, not in the Preview environment.
+4. Add `search_index_environment_variables` (see
+   [variables.tf](../../terraform/variables.tf)) to the tfvars file and to the
+   GitHub variable `TFVARS`, and apply Terraform. Then write the key of the job
+   into the SSM parameter `/meilisearch/index_key`. The function reads the key
+   only when it starts: after a later change of the key, deploy the function
+   again.
+5. Run the workflow "Deploy Lambda functions". The first run of the function
+   `search-index` fills the index. The hits by meaning are complete after
+   approximately 20 minutes.
+6. Make sure that the key of the app works: a server can ban a client that sends
+   many requests with a wrong key. Then set `MEILISEARCH_URL` and
+   `MEILISEARCH_SEARCH_KEY` (the key of the app) in the Production environment
+   of Vercel, not in the Preview environment. The next deployment of the app
+   uses them.
