@@ -12,7 +12,7 @@ import { SearchPlace } from "@sam-monorepo/domain";
 import { Command } from "cmdk";
 import { signOut } from "next-auth/react";
 import { useRouter } from "next/navigation";
-import type { ReactElement } from "react";
+import type { ReactElement, Ref } from "react";
 import { AiFillAppstore } from "react-icons/ai";
 import { FaPlus } from "react-icons/fa";
 import { RiLogoutCircleRLine } from "react-icons/ri";
@@ -71,7 +71,11 @@ const useMenuActions = () => {
   };
 };
 
-export const List = () => {
+interface ListProps {
+  readonly ref: Ref<HTMLDivElement>;
+}
+
+export const List = ({ ref }: ListProps) => {
   const { search, searchType, pages, appEntries } = useCmdKContext();
   const { close } = useMenuActions();
   const createItems = useCreateItems();
@@ -82,7 +86,7 @@ export const List = () => {
     : undefined;
 
   return (
-    <Command.List>
+    <Command.List ref={ref}>
       {!page && <RootPage />}
 
       {page === CREATE_PAGE && <CreatePage items={createItems} />}

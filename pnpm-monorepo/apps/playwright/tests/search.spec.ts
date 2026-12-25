@@ -232,9 +232,16 @@ test("a chip limits the search to one source", async ({
   await expect(options).toHaveCount(2);
   await expect(wikiChip).toHaveAttribute("aria-pressed", "false");
 
-  await wikiChip.click();
+  // The keyboard: from the input to the chips, and then to the hits
+  await input.press("Tab");
+  await expect(filter.getByRole("button", { name: "Citizens" })).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(wikiChip).toBeFocused();
+  await page.keyboard.press("Enter");
   await expect(options).toHaveCount(1);
-  await input.press("Enter");
+  await page.keyboard.press("Tab");
+  await expect(menuOf(page).getByRole("listbox")).toBeFocused();
+  await page.keyboard.press("Enter");
   await expect(page).toHaveURL(`/app/wiki/${wikiPage.id}/${wikiPage.slug}`);
 
   await expect

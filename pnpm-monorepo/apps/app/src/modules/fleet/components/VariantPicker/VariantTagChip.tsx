@@ -14,7 +14,7 @@ export const VariantTagChip = ({ tag, isPressed, onClick }: Props) => {
     <FilterChip
       isPressed={isPressed}
       // The flex layout drops the space between the key and the value
-      label={`${tag.key}: ${tag.value}`}
+      aria-label={`${tag.key}: ${tag.value}`}
       onClick={() => onClick(tag)}
     >
       <span className="opacity-60">{tag.key}:</span>

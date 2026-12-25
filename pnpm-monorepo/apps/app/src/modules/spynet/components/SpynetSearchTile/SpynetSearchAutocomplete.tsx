@@ -16,7 +16,12 @@ import {
   SearchPlace,
   type SearchContentType,
 } from "@sam-monorepo/domain";
-import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import {
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
+} from "react";
 import { FaSearch, FaTimes } from "react-icons/fa";
 import { SpynetSearchAutocompleteHit } from "./SpynetSearchAutocompleteHit";
 
@@ -28,6 +33,8 @@ export const SpynetSearchAutocomplete = () => {
   const types = useSearchContentTypes(isOpenRequested, AppId.Spynet);
   const inputRef = useRef<HTMLInputElement>(null);
   const filterRef = useRef<HTMLDivElement>(null);
+  /** True after the Tab key went from the chips to the hits */
+  const isInHitsRef = useRef(false);
   const endedQueryRef = useRef<string | null>(null);
   const { status, exactHits, meaningHits } = search;
   const { recordOpenedHit, recordClosedSearch } = useSearchRecording(
@@ -37,25 +44,40 @@ export const SpynetSearchAutocomplete = () => {
   );
 
   /**
-   * The popup is not next to the input in the document. Without this, the Tab
-   * key goes past the chips and closes the popup.
+   * The Tab key goes from the input to the chips, to the hits, and then out of
+   * the search. Without this, it closes the popup, because the popup is not
+   * next to the input in the document. The focus stays in the input for the
+   * hits: Base UI only highlights the current one.
    */
-  const handleKeyDown = (event: KeyboardEvent) => {
+  const handleTab = (event: ReactKeyboardEvent) => {
     const input = inputRef.current;
-    const firstChip = filterRef.current?.querySelector("button");
-    if (!input || !firstChip) return;
+    const chip =
+      filterRef.current?.querySelector<HTMLElement>("[tabindex='0']");
+    if (!input || !chip) return;
 
-    if (event.key === "Escape") {
-      input.focus();
-    } else if (event.key === "Tab") {
-      const [start, end] = event.shiftKey
-        ? [firstChip, input]
-        : [input, firstChip];
-      if (event.target !== start) return;
+    if (event.target === input) {
+      // Only these two steps leave the search
+      if (isInHitsRef.current !== event.shiftKey) return;
 
       event.preventDefault();
-      end.focus();
+      chip.focus();
+      return;
     }
+
+    event.preventDefault();
+    input.focus();
+    isInHitsRef.current = !event.shiftKey;
+    if (isInHitsRef.current && !input.hasAttribute("aria-activedescendant"))
+      // Base UI has no function that highlights a hit
+      input.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }),
+      );
+  };
+
+  const handleKeyDown = (event: ReactKeyboardEvent) => {
+    if (event.key === "Tab") handleTab(event);
+    // The popup closes, thus a chip must not keep the focus
+    if (event.key === "Escape") inputRef.current?.focus();
   };
 
   return (
@@ -66,12 +88,14 @@ export const SpynetSearchAutocomplete = () => {
       value={query}
       onValueChange={(value) => {
         setQuery(value);
+        isInHitsRef.current = false;
         // Each new search is in all types, like in the menu of Ctrl+K
         if (value === "") setType(null);
       }}
       open={isOpenRequested && status !== SearchStatus.Idle}
       onOpenChange={(isOpen) => {
         setIsOpenRequested(isOpen);
+        isInHitsRef.current = false;
         if (!isOpen) recordClosedSearch();
       }}
       openOnInputClick

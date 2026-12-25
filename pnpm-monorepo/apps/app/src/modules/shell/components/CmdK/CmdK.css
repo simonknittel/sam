@@ -37,6 +37,16 @@
   overflow-y: auto;
 }
 
+/* The selected entry shows the focus of the list */
+.cmdk [cmdk-list]:focus-visible {
+  outline: none;
+}
+
+.cmdk [cmdk-list]:focus-visible [cmdk-item][data-selected="true"] {
+  outline: 2px solid var(--color-interaction-700);
+  outline-offset: -2px;
+}
+
 .cmdk [cmdk-group-heading] {
   color: rgb(115 115 115);
   padding-left: 1rem;

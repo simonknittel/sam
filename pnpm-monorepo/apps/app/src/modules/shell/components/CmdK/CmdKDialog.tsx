@@ -4,7 +4,7 @@ import { useSearchContentTypes } from "@/modules/search/hooks/useSearchContentTy
 import { AppId } from "@sam-monorepo/domain";
 import clsx from "clsx";
 import { Command } from "cmdk";
-import { type MouseEventHandler } from "react";
+import { useRef, type KeyboardEvent, type MouseEventHandler } from "react";
 import { FaArrowLeft } from "react-icons/fa";
 import "./CmdK.css";
 import { useCmdKContext } from "./CmdKContext";
@@ -31,6 +31,24 @@ export const CmdKDialog = () => {
   const isTypeFilterVisible =
     search.trim() !== "" && (page === undefined || isSpynetSearch);
 
+  const inputRef = useRef<HTMLInputElement>(null);
+  const filterRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+
+  /**
+   * The Tab key goes from the chips to the hits, and from there to the input.
+   * The list of cmdk is not a stop of the Tab key, but it accepts the focus:
+   * the arrow keys and Enter then operate like in the input.
+   */
+  const moveFocusForward = (event: KeyboardEvent) => {
+    const isInFilter = filterRef.current?.contains(document.activeElement);
+    const isInList = document.activeElement === listRef.current;
+    if (!isInFilter && !isInList) return;
+
+    event.preventDefault();
+    (isInFilter ? listRef : inputRef).current?.focus();
+  };
+
   /** The text belongs to the page, thus the page before starts without it */
   const goBack = () => {
     setPages((pages) => pages.slice(0, -1));
@@ -49,6 +67,7 @@ export const CmdKDialog = () => {
       overlayClassName="cmdk"
       contentClassName="cmdk"
       onKeyDown={(e) => {
+        if (e.key === "Tab" && !e.shiftKey) moveFocusForward(e);
         if (pages.length === 0) return;
 
         if (e.key === "Escape" || (e.key === "Backspace" && !search)) {
@@ -63,6 +82,7 @@ export const CmdKDialog = () => {
     >
       <div className="relative">
         <Command.Input
+          ref={inputRef}
           value={search}
           onValueChange={setSearch}
           placeholder="Suche ..."
@@ -84,14 +104,15 @@ export const CmdKDialog = () => {
 
       {isTypeFilterVisible && (
         <SearchTypeFilter
+          ref={filterRef}
           types={types}
           selectedType={searchType}
           onSelect={setSearchType}
-          className="mx-4 mb-3"
+          className="mx-3 mb-2 p-1"
         />
       )}
 
-      <List />
+      <List ref={listRef} />
     </Command.Dialog>
   );
 };

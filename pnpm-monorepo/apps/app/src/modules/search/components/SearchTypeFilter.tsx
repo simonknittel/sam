@@ -1,4 +1,6 @@
 import { FilterChip } from "@/modules/common/components/FilterChip";
+import { Toggle } from "@base-ui/react/toggle";
+import { ToggleGroup } from "@base-ui/react/toggle-group";
 import type { SearchContentType } from "@sam-monorepo/domain";
 import clsx from "clsx";
 import type { Ref } from "react";
@@ -10,10 +12,15 @@ interface Props {
   /** Null: the search is in all types */
   readonly selectedType: SearchContentType | null;
   readonly onSelect: (type: SearchContentType | null) => void;
-  readonly className?: string;
+  /** With a padding: the scroll area cuts off the outline of a chip */
+  readonly className: string;
 }
 
-/** One chip for each source. The chips scroll sideways on a small screen. */
+/**
+ * One chip for each source. The chips scroll sideways on a small screen. They
+ * are one stop of the Tab key, and the arrow keys move between them. The
+ * parent moves the focus to the hits, because each list of hits is different.
+ */
 export const SearchTypeFilter = ({
   ref,
   types,
@@ -25,10 +32,11 @@ export const SearchTypeFilter = ({
   if (types.length < 2) return null;
 
   return (
-    <div
+    <ToggleGroup
       ref={ref}
-      role="group"
       aria-label="Nach Quelle filtern"
+      value={selectedType ? [selectedType] : []}
+      onValueChange={([type]) => onSelect(type ?? null)}
       className={clsx("flex gap-1 overflow-x-auto lg:flex-wrap", className)}
       // The focus stays in the search field, thus the user can continue to type
       onMouseDown={(event) => event.preventDefault()}
@@ -40,19 +48,18 @@ export const SearchTypeFilter = ({
     >
       {types.map((type) => {
         const { pluralLabel, icon } = SEARCH_CONTENT_TYPE_DISPLAYS[type];
-        const isSelected = type === selectedType;
 
         return (
-          <FilterChip
+          <Toggle
             key={type}
-            isPressed={isSelected}
-            onClick={() => onSelect(isSelected ? null : type)}
+            value={type}
+            render={<FilterChip isPressed={type === selectedType} />}
           >
             {icon}
             {pluralLabel}
-          </FilterChip>
+          </Toggle>
         );
       })}
-    </div>
+    </ToggleGroup>
   );
 };

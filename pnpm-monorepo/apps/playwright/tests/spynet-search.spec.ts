@@ -332,9 +332,10 @@ test("a chip limits the tile to one source, and an empty text removes it", async
   await expect(tileHits(page)).toHaveCount(2);
 
   // With the keyboard: the popup is not next to the input in the document
+  const citizenChip = page.getByRole("button", { name: "Citizens" });
   await page.keyboard.press("Tab");
-  await expect(page.getByRole("button", { name: "Citizens" })).toBeFocused();
-  await page.keyboard.press("Tab");
+  await expect(citizenChip).toBeFocused();
+  await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Enter");
   await expect(tileHits(page)).toHaveCount(1);
   await expect(hitOf(page, organization.id)).toBeVisible();
@@ -342,4 +343,17 @@ test("a chip limits the tile to one source, and an empty text removes it", async
   await tileInput(page).fill("");
   await tileInput(page).fill("sternwacht");
   await expect(tileHits(page)).toHaveCount(2);
+
+  // From the chips to the hits, back, and out of the search
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await expect(tileInput(page)).toBeFocused();
+  await expect(tileHits(page).first()).toHaveAttribute("data-highlighted");
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Shift+Tab");
+  await expect(tileInput(page)).toBeFocused();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await expect(tileHits(page)).toHaveCount(0);
 });
