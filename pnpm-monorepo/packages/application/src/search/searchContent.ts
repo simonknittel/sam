@@ -1,4 +1,5 @@
 import {
+  SearchContentStatus,
   SearchContentType,
   SearchMatchKind,
   SearchPlace,
@@ -45,7 +46,7 @@ export interface SearchContentOutput {
     readonly match: SearchMatchKind;
     readonly context: string | null;
     readonly date: string | null;
-    readonly is_current: boolean;
+    readonly status: SearchContentStatus | null;
     /** Plain text, with the matches of an exact hit in `**` */
     readonly preview: string | null;
   }[];
@@ -59,7 +60,7 @@ const toOutputHit = (hit: SearchHit): SearchContentOutput["hits"][number] => ({
   match: hit.match,
   context: hit.context,
   date: hit.date?.toISOString() ?? null,
-  is_current: hit.isCurrent,
+  status: hit.status,
   preview: hit.preview === null ? null : toMarkdownMarks(hit.preview),
 });
 

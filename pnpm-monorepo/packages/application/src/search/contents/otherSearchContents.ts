@@ -36,7 +36,7 @@ export const ROLE_SEARCH_CONTENT: SearchContentDefinition = {
       context: null,
       date: null,
       path: `/app/roles/${role.id}`,
-      isCurrent: true,
+      status: null,
     }));
   },
   /** The role administration shows all roles, also without `otherRole;read` */
@@ -72,7 +72,7 @@ export const SHIP_VARIANT_SEARCH_CONTENT: SearchContentDefinition = {
       context: variant.series.manufacturer.name,
       date: null,
       path: `/app/fleet/variant/${variant.id}`,
-      isCurrent: true,
+      status: null,
     }));
   },
   loadVisibleIds: async ({ prisma }, actor) =>
@@ -102,7 +102,7 @@ export const CAREER_FLOW_SEARCH_CONTENT: SearchContentDefinition = {
       context: null,
       date: null,
       path: `/app/career/${flow.slug}`,
-      isCurrent: true,
+      status: null,
     }));
   },
   loadVisibleIds: async (context, actor) =>
@@ -130,7 +130,7 @@ export const GAME_MFD_DASHBOARD_SEARCH_CONTENT: SearchContentDefinition = {
       context: null,
       date: null,
       path: `/app/game-mfd/${dashboard.id}`,
-      isCurrent: true,
+      status: null,
     }));
   },
   /**

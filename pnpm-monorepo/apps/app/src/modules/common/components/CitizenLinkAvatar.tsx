@@ -9,7 +9,8 @@ import clsx from "clsx";
 import Image from "next/image";
 import { useState } from "react";
 import { FaUser } from "react-icons/fa";
-import { CitizenAvatarSize } from "./CitizenAvatarSize";
+import { AvatarPlaceholder } from "./AvatarPlaceholder";
+import { AVATAR_SIZE_CLASS_NAMES, CitizenAvatarSize } from "./CitizenAvatarSize";
 
 /**
  * The largest `CitizenAvatarSize` (`List`), the Discord image has twice this
@@ -33,12 +34,6 @@ export const CitizenLinkAvatar = ({ citizenId, size }: Props) => {
 
   if (size === CitizenAvatarSize.None) return null;
 
-  const className = clsx("inline-block shrink-0 rounded", {
-    "mr-[0.3em] size-[1.25em] align-[-0.25em]": size === CitizenAvatarSize.Text,
-    "mr-1.5 size-6 align-middle": size === CitizenAvatarSize.Row,
-    "mr-2 size-8 align-middle": size === CitizenAvatarSize.List,
-  });
-
   const source =
     avatarUrl && avatarUrl !== failedAvatarUrl
       ? getDiscordAvatarSource(
@@ -48,16 +43,7 @@ export const CitizenLinkAvatar = ({ citizenId, size }: Props) => {
         )
       : null;
 
-  if (!source)
-    return (
-      <span
-        className={clsx(className, "relative bg-neutral-700 text-neutral-400")}
-        aria-hidden
-      >
-        {/* Out of the flow, thus the box has the baseline of an image */}
-        <FaUser className="absolute inset-0 m-auto size-[55%]" />
-      </span>
-    );
+  if (!source) return <AvatarPlaceholder icon={FaUser} size={size} />;
 
   return (
     <Image
@@ -67,7 +53,10 @@ export const CitizenLinkAvatar = ({ citizenId, size }: Props) => {
       height={LARGEST_CSS_SIZE}
       unoptimized
       loading="lazy"
-      className={clsx(className, "object-cover")}
+      className={clsx(
+        "inline-block shrink-0 rounded object-cover",
+        AVATAR_SIZE_CLASS_NAMES[size],
+      )}
       data-citizen-avatar=""
       onError={() => setFailedAvatarUrl(avatarUrl)}
     />

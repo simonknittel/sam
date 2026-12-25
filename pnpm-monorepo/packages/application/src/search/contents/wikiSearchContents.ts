@@ -56,7 +56,7 @@ const loadWikiPages = async (
       context: breadcrumb.length > 0 ? breadcrumb.join(" › ") : null,
       date: null,
       path: toPath(page),
-      isCurrent: true,
+      status: null,
     };
   });
 };

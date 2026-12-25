@@ -1,4 +1,8 @@
-import { AppId, SearchContentType } from "@sam-monorepo/domain";
+import {
+  AppId,
+  SearchContentStatus,
+  SearchContentType,
+} from "@sam-monorepo/domain";
 import { isEventUpdatable } from "../../events/eventManageRules.js";
 import { buildVisibleEventsWhere } from "../../events/eventMembership.js";
 import {
@@ -30,21 +34,17 @@ export const EVENT_SEARCH_CONTENT: SearchContentDefinition = {
       },
     });
 
-    return events.map((event) => {
-      const isCurrent = isEventUpdatable(event, now());
-
-      return {
-        id: event.id,
-        title: event.name,
-        keywords: withoutEmptyTexts([event.location]),
-        tags: [],
-        body: event.description ?? "",
-        context: isCurrent ? null : "Vergangen",
-        date: event.startTime,
-        path: `/app/events/${event.id}`,
-        isCurrent,
-      };
-    });
+    return events.map((event) => ({
+      id: event.id,
+      title: event.name,
+      keywords: withoutEmptyTexts([event.location]),
+      tags: [],
+      body: event.description ?? "",
+      context: null,
+      date: event.startTime,
+      path: `/app/events/${event.id}`,
+      status: isEventUpdatable(event, now()) ? null : SearchContentStatus.Past,
+    }));
   },
   loadVisibleIds: async ({ prisma }, actor) =>
     actor.authorize("event", "read")
@@ -78,7 +78,7 @@ export const EVENT_TEMPLATE_SEARCH_CONTENT: SearchContentDefinition = {
       context: null,
       date: null,
       path: `/app/events/templates/${template.id}`,
-      isCurrent: true,
+      status: null,
     }));
   },
   loadVisibleIds: async ({ prisma }, actor) =>

@@ -1,8 +1,9 @@
 import {
+  getOrganizationLogoUrl,
   SEARCH_QUERY_MAXIMUM_LENGTH,
   SEARCH_QUERY_MINIMUM_LENGTH,
+  SearchContentType,
   SearchMatchKind,
-  type SearchContentType,
 } from "@sam-monorepo/domain";
 import * as z from "zod";
 import type { Actor } from "../actor.js";
@@ -30,11 +31,23 @@ export const MAXIMUM_EXACT_HITS = 50;
 /** A longer list contains too many hits that do not fit */
 export const MAXIMUM_MEANING_HITS = 5;
 
-export interface LinkedSearchHit extends SearchEngineHit {
+interface VisibleSearchHit extends SearchEngineHit {
   readonly match: SearchMatchKind;
 }
 
-export interface SearchHit extends Omit<LinkedSearchHit, "path"> {
+interface SearchHitIcon {
+  readonly id: string;
+  readonly mimeType: string;
+}
+
+export interface LinkedSearchHit extends VisibleSearchHit {
+  /** Null for the other types and for an organization without a logo */
+  readonly logoUrl: string | null;
+  /** The upload with the icon of a wiki page or of a role, when it has one */
+  readonly icon: SearchHitIcon | null;
+}
+
+export interface SearchHit extends Omit<VisibleSearchHit, "path"> {
   /** Null when the actor can see the item, but not open its page */
   readonly path: string | null;
 }
@@ -141,7 +154,7 @@ const findHits = async (
   actor: Actor,
   { query, match, types, limit = DEFAULT_EXACT_HITS }: FindSearchHitsInput,
   canFind: (definition: SearchContentDefinition) => boolean = () => true,
-): Promise<LinkedSearchHit[]> => {
+): Promise<VisibleSearchHit[]> => {
   const engine = requireSearchEngine(context);
   const definitions = SEARCH_CONTENT_DEFINITIONS.filter(
     (definition) =>
@@ -187,15 +200,70 @@ export const findSearchHits = (
     }));
   });
 
+interface SearchHitPictures {
+  readonly logos: ReadonlyMap<string, string | null>;
+  readonly icons: ReadonlyMap<string, SearchHitIcon | null>;
+}
+
+const loadPictures = async (
+  { prisma }: ApplicationContext,
+  hits: readonly VisibleSearchHit[],
+): Promise<SearchHitPictures> => {
+  const getIds = (type: SearchContentType) =>
+    hits.filter((hit) => hit.type === type).map(({ id }) => id);
+  const organizationIds = getIds(SearchContentType.Organization);
+  const wikiPageIds = getIds(SearchContentType.WikiPage);
+  const roleIds = getIds(SearchContentType.Role);
+  const iconSelect = {
+    id: true,
+    icon: { select: { id: true, mimeType: true } },
+  } as const;
+
+  const [organizations, wikiPages, roles] = await Promise.all([
+    organizationIds.length > 0
+      ? prisma.organization.findMany({
+          where: { id: { in: organizationIds } },
+          select: { id: true, logo: true },
+        })
+      : [],
+    wikiPageIds.length > 0
+      ? prisma.wikiPage.findMany({
+          where: { id: { in: wikiPageIds } },
+          select: iconSelect,
+        })
+      : [],
+    roleIds.length > 0
+      ? prisma.role.findMany({
+          where: { id: { in: roleIds } },
+          select: iconSelect,
+        })
+      : [],
+  ]);
+
+  return {
+    logos: new Map(organizations.map(({ id, logo }) => [id, logo])),
+    icons: new Map([...wikiPages, ...roles].map(({ id, icon }) => [id, icon])),
+  };
+};
+
 /**
- * `findSearchHits()` for the web app, where a hit is a link: only the items
- * whose page the actor can open
+ * `findSearchHits()` for the web app, where a hit is a link with a picture:
+ * only the items whose page the actor can open
  */
 export const findLinkedSearchHits = (
   context: ApplicationContext,
   actor: Actor,
   input: FindSearchHitsInput,
 ): Promise<LinkedSearchHit[]> =>
-  withSpan(context, "findLinkedSearchHits", () =>
-    findHits(context, actor, input, ({ canOpenPages }) => canOpenPages(actor)),
-  );
+  withSpan(context, "findLinkedSearchHits", async () => {
+    const hits = await findHits(context, actor, input, ({ canOpenPages }) =>
+      canOpenPages(actor),
+    );
+    const { logos, icons } = await loadPictures(context, hits);
+
+    return hits.map((hit) => ({
+      ...hit,
+      logoUrl: getOrganizationLogoUrl(logos.get(hit.id) ?? null),
+      icon: icons.get(hit.id) ?? null,
+    }));
+  });

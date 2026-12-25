@@ -1,4 +1,9 @@
-import { AppId, SearchContentType, TASK_ACCESS } from "@sam-monorepo/domain";
+import {
+  AppId,
+  SearchContentStatus,
+  SearchContentType,
+  TASK_ACCESS,
+} from "@sam-monorepo/domain";
 import { toAccessViewer } from "../../access/accessViewer.js";
 import type { Actor } from "../../actor.js";
 import { getTaskStatus, TaskStatus } from "../../tasks/taskRules.js";
@@ -8,11 +13,13 @@ import {
   type SearchContentDefinition,
 } from "../searchContentDefinition.js";
 
-const TASK_STATUS_TEXTS: Readonly<Record<TaskStatus, string>> = {
-  [TaskStatus.Open]: "Offen",
-  [TaskStatus.Completed]: "Erfüllt",
-  [TaskStatus.Cancelled]: "Abgebrochen",
-  [TaskStatus.Expired]: "Abgelaufen",
+const SEARCH_CONTENT_STATUSES: Readonly<
+  Record<TaskStatus, SearchContentStatus | null>
+> = {
+  [TaskStatus.Open]: null,
+  [TaskStatus.Completed]: SearchContentStatus.Completed,
+  [TaskStatus.Cancelled]: SearchContentStatus.Cancelled,
+  [TaskStatus.Expired]: SearchContentStatus.Expired,
 };
 
 /**
@@ -47,21 +54,17 @@ export const TASK_SEARCH_CONTENT: SearchContentDefinition = {
     });
     const currentTime = now();
 
-    return tasks.map((task) => {
-      const status = getTaskStatus(task, currentTime);
-
-      return {
-        id: task.id,
-        title: task.title,
-        keywords: [],
-        tags: [],
-        body: task.description ?? "",
-        context: TASK_STATUS_TEXTS[status],
-        date: task.expiresAt,
-        path: `/app/tasks/${task.id}`,
-        isCurrent: status === TaskStatus.Open,
-      };
-    });
+    return tasks.map((task) => ({
+      id: task.id,
+      title: task.title,
+      keywords: [],
+      tags: [],
+      body: task.description ?? "",
+      context: null,
+      date: task.expiresAt,
+      path: `/app/tasks/${task.id}`,
+      status: SEARCH_CONTENT_STATUSES[getTaskStatus(task, currentTime)],
+    }));
   },
   loadVisibleIds: async ({ prisma }, actor) => {
     const where = getSearchableTasksWhere(actor);

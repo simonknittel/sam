@@ -18,6 +18,15 @@ export enum SearchContentType {
   GameMfdDashboard = "game_mfd_dashboard",
 }
 
+/** Why an item is past or closed. The index also stores these values. */
+export enum SearchContentStatus {
+  /** An event that is over */
+  Past = "past",
+  Completed = "completed",
+  Cancelled = "cancelled",
+  Expired = "expired",
+}
+
 /** Why a hit is in the results */
 export enum SearchMatchKind {
   /** The words of the search are in the content */

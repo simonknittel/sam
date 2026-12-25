@@ -69,7 +69,7 @@ const createSearchStack = ({
           request.scope.types.includes(type) ||
           request.scope.ids.includes(id),
       )
-      .map(({ type, id, title, context, date, path, isCurrent }) => ({
+      .map(({ type, id, title, context, date, path, status }) => ({
         type,
         id,
         title,
@@ -79,7 +79,7 @@ const createSearchStack = ({
         context,
         date,
         path,
-        isCurrent,
+        status,
         preview: null,
       }));
   };
@@ -439,6 +439,45 @@ describe("findSearchHits", () => {
       "role",
       "variant",
     ]);
+  });
+
+  test("gives the logo of an organization and the icons of wiki pages and roles", async () => {
+    const { context } = createSearchStack();
+    await synchronizeSearchIndex(context);
+    await prisma.organization.update({
+      where: { id: "organization" },
+      data: { logo: "/media/logo.png" },
+    });
+    const icon = { id: "icon", mimeType: "image/png" };
+    await prisma.upload.create({ data: { ...icon, fileName: "icon.png" } });
+    await prisma.wikiPage.update({
+      where: { id: "wiki-open" },
+      data: { iconId: icon.id },
+    });
+    await prisma.role.update({
+      where: { id: "role" },
+      data: { iconId: icon.id },
+    });
+
+    const hits = await findLinkedSearchHits(
+      context,
+      createActorWith(["citizen;read", "organization;read", "role;manage"]),
+      EXACT_SEARCH,
+    );
+
+    const picturesById = Object.fromEntries(
+      hits.map(({ id, logoUrl, icon }) => [id, { logoUrl, icon }]),
+    );
+    expect(picturesById).toEqual({
+      [VIEWER.id]: { logoUrl: null, icon: null },
+      [OWNER.id]: { logoUrl: null, icon: null },
+      organization: {
+        logoUrl: "https://robertsspaceindustries.com/media/logo.png",
+        icon: null,
+      },
+      "wiki-open": { logoUrl: null, icon },
+      role: { logoUrl: null, icon },
+    });
   });
 
   test("gives no path without the permission for the page", async () => {

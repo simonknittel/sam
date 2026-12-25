@@ -11,3 +11,13 @@ export enum CitizenAvatarSize {
   List = "list",
   None = "none",
 }
+
+/** With the space to the name after the avatar */
+export const AVATAR_SIZE_CLASS_NAMES: Readonly<
+  Record<CitizenAvatarSize, string>
+> = {
+  [CitizenAvatarSize.Text]: "mr-[0.3em] size-[1.25em] align-[-0.25em]",
+  [CitizenAvatarSize.Row]: "mr-1.5 size-6 align-middle",
+  [CitizenAvatarSize.List]: "mr-2 size-8 align-middle",
+  [CitizenAvatarSize.None]: "hidden",
+};

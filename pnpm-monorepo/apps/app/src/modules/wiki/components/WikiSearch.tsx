@@ -304,7 +304,7 @@ const PageResult = ({
         details={breadcrumb ? [breadcrumb] : []}
         preview={page.preview}
         matchedTags={page.matchedTags}
-        isDimmed={false}
+        status={null}
       />
     </Autocomplete.Item>
   );

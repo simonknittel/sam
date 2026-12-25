@@ -1,6 +1,9 @@
+import { CitizenAvatarSize } from "@/modules/common/components/CitizenAvatarSize";
 import { formatDate } from "@/modules/common/utils/formatDate";
+import { WikiPageIcon } from "@/modules/wiki/components/WikiPageIcon";
 import type { LinkedSearchHit } from "@sam-monorepo/application";
 import { SearchContentType } from "@sam-monorepo/domain";
+import { getSearchHitAvatar } from "../utils/getSearchHitAvatar";
 import { SEARCH_CONTENT_TYPE_DISPLAYS } from "../utils/searchContentTypes";
 import { hasSearchMark } from "../utils/searchMarks";
 import { SearchHitLayout } from "./SearchHitLayout";
@@ -30,17 +33,24 @@ interface Props {
 }
 
 export const SearchHitContent = ({ hit }: Props) => {
-  const { icon, label } = SEARCH_CONTENT_TYPE_DISPLAYS[hit.type];
+  const { icon: typeIcon, label } = SEARCH_CONTENT_TYPE_DISPLAYS[hit.type];
+  const avatar = getSearchHitAvatar(hit, CitizenAvatarSize.Text);
+  const icon = hit.icon ? (
+    <WikiPageIcon iconId={hit.icon.id} />
+  ) : (
+    typeIcon
+  );
 
   return (
     <SearchHitLayout
-      icon={icon}
+      icon={avatar ? null : icon}
+      avatar={avatar}
       title={hit.markedTitle}
       source={label}
       details={getDetails(hit)}
       preview={hit.preview}
       matchedTags={hit.matchedTags}
-      isDimmed={!hit.isCurrent}
+      status={hit.status}
     />
   );
 };

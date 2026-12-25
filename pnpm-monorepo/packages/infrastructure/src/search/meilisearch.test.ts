@@ -2,6 +2,7 @@ import type { SearchContent } from "@sam-monorepo/application";
 import {
   SEARCH_MARK_END,
   SEARCH_MARK_START,
+  SearchContentStatus,
   SearchContentType,
 } from "@sam-monorepo/domain";
 import { describe, expect, test, vi } from "vitest";
@@ -23,7 +24,7 @@ const CONTENT: SearchContent = {
   context: null,
   date: null,
   path: "/app/wiki/strassenverkehr-page",
-  isCurrent: true,
+  status: null,
   hasMeaning: true,
 };
 
@@ -63,9 +64,9 @@ describe("documents", () => {
     const { hash } = toContentDocument(CONTENT);
 
     expect(toContentDocument({ ...CONTENT }).hash).toBe(hash);
-    expect(toContentDocument({ ...CONTENT, isCurrent: false }).hash).not.toBe(
-      hash,
-    );
+    expect(
+      toContentDocument({ ...CONTENT, status: SearchContentStatus.Past }).hash,
+    ).not.toBe(hash);
   });
 
   test("have no passages for a type without a meaning", () => {

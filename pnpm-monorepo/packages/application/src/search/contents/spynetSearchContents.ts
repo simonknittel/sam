@@ -46,7 +46,7 @@ export const CITIZEN_SEARCH_CONTENT: SearchContentDefinition = {
       context: null,
       date: null,
       path: `/app/spynet/citizen/${citizen.id}`,
-      isCurrent: true,
+      status: null,
     }));
   },
   loadVisibleIds: async ({ prisma }, actor) =>
@@ -80,7 +80,7 @@ export const ORGANIZATION_SEARCH_CONTENT: SearchContentDefinition = {
       context: organization.spectrumId,
       date: null,
       path: `/app/spynet/organization/${organization.id}`,
-      isCurrent: true,
+      status: null,
     }));
   },
   loadVisibleIds: async ({ prisma }, actor) =>
@@ -134,7 +134,7 @@ export const NOTE_SEARCH_CONTENT: SearchContentDefinition = {
       context: note.noteType?.name ?? null,
       date: note.createdAt,
       path: `/app/spynet/citizen/${note.citizenId}/notes`,
-      isCurrent: true,
+      status: null,
     }));
   },
   /** Each view of the notes also needs the permission for the citizens */

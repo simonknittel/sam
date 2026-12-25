@@ -6,6 +6,7 @@ import type {
 import {
   SEARCH_MARK_END,
   SEARCH_MARK_START,
+  SearchContentStatus,
   SearchContentType,
 } from "@sam-monorepo/domain";
 import * as z from "zod";
@@ -46,7 +47,7 @@ const commonHitShape = {
   date: z.coerce.date().nullable(),
   // A hit is a link, thus the path must stay on SAM
   path: z.string().startsWith("/app/"),
-  is_current: z.number(),
+  status: z.enum(SearchContentStatus).nullable(),
 };
 
 const COMMON_ATTRIBUTES = Object.keys(commonHitShape);
@@ -84,7 +85,7 @@ const toCommonFields = (hit: CommonHit) => ({
   context: hit.context,
   date: hit.date,
   path: hit.path,
-  isCurrent: hit.is_current === 1,
+  status: hit.status,
 });
 
 const toFilter = ({ types, ids }: SearchEngineScope) =>
@@ -251,7 +252,10 @@ export const createMeilisearchSearchEngine = ({
     );
 
     return (answer.results[0]?.hits ?? [])
-      .toSorted((first, second) => second.is_current - first.is_current)
+      .toSorted(
+        (first, second) =>
+          Number(second.status === null) - Number(first.status === null),
+      )
       .map(({ text, ...hit }) => ({
         ...toCommonFields(hit),
         markedTitle: hit.title,

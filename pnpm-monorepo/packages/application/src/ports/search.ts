@@ -1,4 +1,7 @@
-import type { SearchContentType } from "@sam-monorepo/domain";
+import type {
+  SearchContentStatus,
+  SearchContentType,
+} from "@sam-monorepo/domain";
 
 /** One item of SAM, as the search index stores it */
 export interface SearchContent {
@@ -15,8 +18,8 @@ export interface SearchContent {
   readonly date: Date | null;
   /** The page of the item, relative to the base URL of SAM */
   readonly path: string;
-  /** False for past and closed items: they appear below the current items */
-  readonly isCurrent: boolean;
+  /** Null for a current item. The other items appear below the current ones. */
+  readonly status: SearchContentStatus | null;
   /** Whether the search by meaning finds the item */
   readonly hasMeaning: boolean;
 }
@@ -51,7 +54,7 @@ export interface SearchEngineHit {
   readonly context: string | null;
   readonly date: Date | null;
   readonly path: string;
-  readonly isCurrent: boolean;
+  readonly status: SearchContentStatus | null;
   /**
    * The text around the first match, with marks. For a hit by meaning, the
    * passage that fits, without marks. Null when the text does not match.

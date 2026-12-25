@@ -1,8 +1,11 @@
+import { CitizenAvatarSize } from "@/modules/common/components/CitizenAvatarSize";
 import { SearchHitContent } from "@/modules/search/components/SearchHitContent";
+import { getSearchHitAvatar } from "@/modules/search/utils/getSearchHitAvatar";
 import type {
   CitizenSearchHit,
   OrganizationSearchHit,
   SpynetSearchHit,
+  SpynetSearchProfile,
 } from "@sam-monorepo/application";
 import { SearchContentType } from "@sam-monorepo/domain";
 
@@ -14,25 +17,38 @@ export const SpynetSearchHitContent = ({ hit }: Props) => {
   const { profile } = hit;
   if (!profile) return <SearchHitContent hit={hit} />;
 
+  return (
+    <span className="flex w-full min-w-0 items-start">
+      {getSearchHitAvatar(hit, CitizenAvatarSize.List)}
+      <ProfileText profile={profile} />
+    </span>
+  );
+};
+
+interface ProfileTextProps {
+  readonly profile: SpynetSearchProfile;
+}
+
+const ProfileText = ({ profile }: ProfileTextProps) => {
   switch (profile.type) {
     case SearchContentType.Citizen:
-      return <CitizenHitContent profile={profile} />;
+      return <CitizenText profile={profile} />;
 
     case SearchContentType.Organization:
-      return <OrganizationHitContent profile={profile} />;
+      return <OrganizationText profile={profile} />;
 
     default:
       throw new Error(`Unknown profile type: ${profile satisfies never}`);
   }
 };
 
-interface CitizenHitContentProps {
+interface CitizenTextProps {
   readonly profile: CitizenSearchHit;
 }
 
-const CitizenHitContent = ({ profile }: CitizenHitContentProps) => {
+const CitizenText = ({ profile }: CitizenTextProps) => {
   return (
-    <span className="flex w-full min-w-0 flex-col">
+    <span className="flex min-w-0 flex-1 flex-col">
       {profile.handle ? (
         <span className="truncate" title={profile.handle}>
           {profile.handle}
@@ -60,13 +76,13 @@ const CitizenHitContent = ({ profile }: CitizenHitContentProps) => {
   );
 };
 
-interface OrganizationHitContentProps {
+interface OrganizationTextProps {
   readonly profile: OrganizationSearchHit;
 }
 
-const OrganizationHitContent = ({ profile }: OrganizationHitContentProps) => {
+const OrganizationText = ({ profile }: OrganizationTextProps) => {
   return (
-    <span className="flex w-full min-w-0 flex-col">
+    <span className="flex min-w-0 flex-1 flex-col">
       <span className="truncate" title={profile.name}>
         {profile.name}
       </span>

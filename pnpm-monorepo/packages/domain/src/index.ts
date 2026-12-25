@@ -417,6 +417,7 @@ export {
   SEARCH_MARK_START,
   SEARCH_QUERY_MAXIMUM_LENGTH,
   SEARCH_QUERY_MINIMUM_LENGTH,
+  SearchContentStatus,
   SearchContentType,
   SearchMatchKind,
   SearchPlace,

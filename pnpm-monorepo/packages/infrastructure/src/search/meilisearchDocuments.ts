@@ -92,8 +92,9 @@ const toCommonFields = (content: SearchContent) => ({
   context: content.context,
   date: content.date?.toISOString() ?? null,
   path: content.path,
+  status: content.status,
   // Meilisearch sorts numbers
-  is_current: content.isCurrent ? 1 : 0,
+  is_current: content.status === null ? 1 : 0,
 });
 
 const toContentDocumentId = (content: SearchContent) =>
