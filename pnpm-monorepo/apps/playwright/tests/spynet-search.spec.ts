@@ -20,9 +20,8 @@ const hitOf = (scope: Page | Locator, id: string) =>
   scope.getByRole("option").filter({ hasText: `Internal ID: ${id}` });
 
 /**
- * Each search starts with a new page load. While a request runs, the tile
- * keeps the hits of the previous query. Thus on the same page, an assertion
- * could pass on the hits of the previous query.
+ * Each search starts with a new page load, thus an assertion cannot pass on
+ * the hits of the previous query
  */
 const searchInTile = async (page: Page, query: string, reaction: Locator) => {
   await page.goto("/app/dashboard");

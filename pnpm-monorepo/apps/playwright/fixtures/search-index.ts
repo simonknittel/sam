@@ -43,11 +43,11 @@ export const createSearchIndexSynchronizer = ({
 
   const waitUntilIdle = () =>
     expect
-      .poll(async () => (await searchIndex.getState()).isBusy, {
+      .poll(async () => (await searchIndex.getState()).busySince, {
         intervals: [50, 100, 250],
         timeout: 20_000,
       })
-      .toBe(false);
+      .toBeNull();
 
   return async () => {
     await waitUntilIdle();

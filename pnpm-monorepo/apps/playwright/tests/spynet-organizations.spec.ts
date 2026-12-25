@@ -1012,6 +1012,7 @@ test("without the membership permission the organization page is forbidden, not 
   page,
   prisma,
   signIn,
+  synchronizeSearchIndex,
 }) => {
   const viewer = await createCitizen(prisma, {
     handle: "org-betrachter",
@@ -1025,6 +1026,7 @@ test("without the membership permission the organization page is forbidden, not 
     },
   });
 
+  await synchronizeSearchIndex();
   await signIn(viewer.user);
 
   const forbidden = page.getByText(FORBIDDEN_TEXT);

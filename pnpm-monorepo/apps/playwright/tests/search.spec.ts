@@ -100,6 +100,8 @@ test("Ctrl+K finds the content that the viewer can access, and the admin mode fi
   await expect(wikiHit).toContainText("Am Falkenhorst tanken");
   await expect(secretHit).toHaveCount(0);
 
+  await expect(options.filter({ hasText: "Falkenflug" })).toBeVisible();
+  await expect(options.filter({ hasText: "Falkenjagd" })).toBeVisible();
   const titles = await options.allInnerTexts();
   const positionOf = (title: string) =>
     titles.findIndex((text) => text.includes(title));
@@ -107,22 +109,6 @@ test("Ctrl+K finds the content that the viewer can access, and the admin mode fi
 
   await wikiHit.click();
   await expect(page).toHaveURL(`/app/wiki/${wikiPage.id}/${wikiPage.slug}`);
-  // One event for the search, not one for each letter
-  await expect
-    .poll(() =>
-      prisma.auditEvent.findMany({
-        where: { type: AuditEventType.CONTENT_SEARCHED },
-        select: { createdById: true, data: true },
-      }),
-    )
-    .toEqual([
-      {
-        createdById: viewer.user.id,
-        data: {
-          arguments: { query: "falken", place: SearchPlace.CommandMenu },
-        },
-      },
-    ]);
 
   await switchUser(admin.user);
   await searchInMenu(page, "falken", wikiHit);
@@ -130,6 +116,66 @@ test("Ctrl+K finds the content that the viewer can access, and the admin mode fi
 
   await enableAdminMode();
   await searchInMenu(page, "falken", secretHit);
+});
+
+test("each finished search is recorded one time", async ({
+  page,
+  prisma,
+  signIn,
+  synchronizeSearchIndex,
+}) => {
+  const viewer = await createCitizen(prisma, {
+    handle: "falkenauge",
+    permissionStrings: ["citizen;read"],
+  });
+  await synchronizeSearchIndex();
+  await signIn(viewer.user);
+
+  const hit = page.getByRole("option").filter({ hasText: "falkenauge" });
+  const menuInput = menuOf(page).getByPlaceholder("Suche ...");
+
+  /** The text stays in the closed menu, and is not a second search */
+  await searchInMenu(page, "falken", hit);
+  await page.keyboard.press("Escape");
+  await expect(menuOf(page)).toBeHidden();
+  await page.keyboard.press("ControlOrMeta+k");
+  await expect(hit).toBeVisible();
+
+  /** A different text ends the search before, an entry of the menu is no search */
+  await menuInput.fill("auge");
+  await expect(hit).toBeVisible();
+  await menuInput.fill("changelog");
+  await expect(menuOf(page).getByText("Suche läuft …")).toHaveCount(0);
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL("/app/changelog");
+
+  await page.goto("/app/dashboard");
+  const tileInput = page.getByRole("combobox", { name: "Spynet durchsuchen" });
+  await fillUntilVisible(tileInput, "falkenau", hit);
+  // Not by its role: the open popup hides the button from screen readers
+  await page.getByLabel("Suche löschen").click();
+  await expect(hit).toBeHidden();
+  await fillUntilVisible(tileInput, "falkenaug", hit);
+  await hit.click();
+  await expect(page).toHaveURL(`/app/spynet/citizen/${viewer.entity.id}`);
+
+  await expect
+    .poll(async () => {
+      const events = await prisma.auditEvent.findMany({
+        where: { type: AuditEventType.CONTENT_SEARCHED },
+        select: { data: true },
+        orderBy: { createdAt: "asc" },
+      });
+      return events.map(({ data }) => data);
+    })
+    .toEqual(
+      [
+        { query: "falken", place: SearchPlace.CommandMenu },
+        { query: "auge", place: SearchPlace.CommandMenu },
+        { query: "falkenau", place: SearchPlace.Spynet },
+        { query: "falkenaug", place: SearchPlace.Spynet },
+      ].map((input) => ({ arguments: input })),
+    );
 });
 
 test("the entries of Ctrl+K stay on top and selected while the hits arrive", async ({
