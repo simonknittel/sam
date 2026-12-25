@@ -35,11 +35,7 @@ interface Props {
 export const SearchHitContent = ({ hit }: Props) => {
   const { icon: typeIcon, label } = SEARCH_CONTENT_TYPE_DISPLAYS[hit.type];
   const avatar = getSearchHitAvatar(hit, CitizenAvatarSize.Text);
-  const icon = hit.icon ? (
-    <WikiPageIcon iconId={hit.icon.id} />
-  ) : (
-    typeIcon
-  );
+  const icon = hit.icon ? <WikiPageIcon iconId={hit.icon.id} /> : typeIcon;
 
   return (
     <SearchHitLayout

@@ -39,7 +39,9 @@ export const SearchHitLayout = ({
 
   return (
     <span className="flex w-full min-w-0 flex-col gap-0.5">
-      <span className={clsx("flex min-w-0 items-center gap-2", dimmedClassName)}>
+      <span
+        className={clsx("flex min-w-0 items-center gap-2", dimmedClassName)}
+      >
         {icon && (
           <span className="flex-none text-sm text-neutral-500">{icon}</span>
         )}

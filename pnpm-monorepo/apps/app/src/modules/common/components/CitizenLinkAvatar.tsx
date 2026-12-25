@@ -10,7 +10,10 @@ import Image from "next/image";
 import { useState } from "react";
 import { FaUser } from "react-icons/fa";
 import { AvatarPlaceholder } from "./AvatarPlaceholder";
-import { AVATAR_SIZE_CLASS_NAMES, CitizenAvatarSize } from "./CitizenAvatarSize";
+import {
+  AVATAR_SIZE_CLASS_NAMES,
+  CitizenAvatarSize,
+} from "./CitizenAvatarSize";
 
 /**
  * The largest `CitizenAvatarSize` (`List`), the Discord image has twice this

@@ -21,10 +21,9 @@ export const startNearSearchMark = (markedText: string) => {
   if (rest.length === 0 || words.length <= WORDS_BEFORE_MATCH + 1)
     return markedText;
 
-  return [
-    `…${words.slice(-WORDS_BEFORE_MATCH - 1).join(" ")}`,
-    ...rest,
-  ].join(SEARCH_MARK_START);
+  return [`…${words.slice(-WORDS_BEFORE_MATCH - 1).join(" ")}`, ...rest].join(
+    SEARCH_MARK_START,
+  );
 };
 
 export const parseSearchMarks = (markedText: string): MarkedTextSegment[] => {

@@ -1,11 +1,11 @@
 "use client";
 
 import { AsciiSpinner } from "@/modules/common/components/AsciiSpinner";
+import { useSearchRecording } from "@/modules/search/hooks/useSearchRecording";
 import {
   SearchStatus,
   type SearchState,
 } from "@/modules/search/utils/getSearchState";
-import { useSearchRecording } from "@/modules/search/hooks/useSearchRecording";
 import { useSpynetSearch } from "@/modules/spynet/hooks/useSpynetSearch";
 import { Autocomplete } from "@base-ui/react/autocomplete";
 import type { SpynetSearchHit } from "@sam-monorepo/application";

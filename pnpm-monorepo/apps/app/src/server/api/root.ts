@@ -33,9 +33,9 @@ import { readOwnLatestRawFrame } from "./routers/remoteControlProgram/readOwnLat
 import { requestGameAction } from "./routers/remoteControlProgram/requestGameAction";
 import { watchCurrentStates } from "./routers/remoteControlProgram/watchCurrentStates";
 import { getAssignableRoles } from "./routers/roles/getAssignableRoles";
-import { getRolesForSalaries } from "./routers/silc/getRolesForSalaries";
 import { find as findSearchHits } from "./routers/search/find";
 import { recordFinished as recordFinishedSearch } from "./routers/search/recordFinished";
+import { getRolesForSalaries } from "./routers/silc/getRolesForSalaries";
 import { search as searchSpynet } from "./routers/spynet/search";
 import { getAssumableUsers } from "./routers/users/getAssumableUsers";
 import { getAll as getAllVariants } from "./routers/variant/getAll";

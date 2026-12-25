@@ -61,7 +61,11 @@ export const SearchHitGroups = <Hit extends LinkedSearchHit>({
         <>
           {exactHits.length > 0 && (
             <Command.Group heading={heading}>
-              <Hits hits={exactHits} renderHit={renderHit} onSelect={onSelect} />
+              <Hits
+                hits={exactHits}
+                renderHit={renderHit}
+                onSelect={onSelect}
+              />
             </Command.Group>
           )}
 

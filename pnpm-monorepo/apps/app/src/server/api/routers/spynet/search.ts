@@ -9,9 +9,7 @@ import { protectedProcedure, toTrpcError } from "../../trpc";
 import { withDuration } from "../search/withDuration";
 
 export const search = protectedProcedure
-  .input(
-    z.object({ query: searchQuerySchema, match: z.enum(SearchMatchKind) }),
-  )
+  .input(z.object({ query: searchQuerySchema, match: z.enum(SearchMatchKind) }))
   .query(async ({ ctx, input }) => {
     try {
       const actor = await toActor(ctx.session);

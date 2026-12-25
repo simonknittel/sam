@@ -15,7 +15,11 @@ const termsOf = (current: string, exact = current, meaning = exact) => ({
 
 test("shows an item only one time, as an exact hit", () => {
   expect(
-    getSearchState(termsOf("falke"), answerWith("a", "b"), answerWith("b", "c")),
+    getSearchState(
+      termsOf("falke"),
+      answerWith("a", "b"),
+      answerWith("b", "c"),
+    ),
   ).toMatchObject({
     status: SearchStatus.Success,
     exactHits: [{ id: "a" }, { id: "b" }],
