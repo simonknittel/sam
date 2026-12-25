@@ -32,6 +32,7 @@ import {
 import { buildOwnedAccessItemWhere } from "../access/accessOwner.js";
 import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
+import { matchesAny } from "../matchesAny.js";
 
 /**
  * The named sets of the members of an event (owner, managers, participants,
@@ -322,8 +323,7 @@ export const buildEventMembershipWhere = (
   if (conditions.some((condition) => Object.keys(condition).length === 0))
     return { deletedAt: null };
 
-  /** Prisma reads an empty OR as "matches nothing", which is correct here */
-  return { deletedAt: null, OR: conditions };
+  return { deletedAt: null, ...matchesAny(conditions) };
 };
 
 /** The events that the actor may see. The callers check `event;read`. */
@@ -433,5 +433,5 @@ export const buildEventMemberCandidatesWhere = (
   if (conditions.some((condition) => Object.keys(condition).length === 0))
     return {};
 
-  return { OR: conditions };
+  return matchesAny(conditions);
 };

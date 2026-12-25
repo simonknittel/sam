@@ -16,6 +16,7 @@ import {
 } from "../citizenReference.js";
 import type { ApplicationContext } from "../context.js";
 import { NotFoundError, ValidationError } from "../errors.js";
+import { matchesAny } from "../matchesAny.js";
 import { cursorSchema, idSchema, pageLimitSchema } from "../pagination.js";
 import { withSpan } from "../withSpan.js";
 import { CitizenErrorMessage } from "./citizenErrors.js";
@@ -144,7 +145,7 @@ export const listCitizenNotes = async (
           {
             citizenId: input.citizen_id,
             type: "note",
-            OR: visibleClassifications,
+            ...matchesAny(visibleClassifications),
           },
           ...buildCursorConditions(
             position,

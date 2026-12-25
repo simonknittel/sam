@@ -6,6 +6,7 @@ import type {
 } from "@sam-monorepo/domain";
 import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
+import { matchesAny } from "../matchesAny.js";
 import { getNotePermissionAttributes } from "./notePermissions.js";
 
 export type CitizenLogTableType = GenericCitizenLogType | "note";
@@ -93,7 +94,9 @@ export const getReadableCitizenLogWhere = async (
       return [
         {
           type: "note",
-          OR: getNoteClassificationConditions(actor, "read", classifications),
+          ...matchesAny(
+            getNoteClassificationConditions(actor, "read", classifications),
+          ),
         },
       ];
 
@@ -108,5 +111,5 @@ export const getReadableCitizenLogWhere = async (
       : [{ type, confirmed: ConfirmationStatus.CONFIRMED }];
   });
 
-  return { OR: conditions };
+  return matchesAny(conditions);
 };

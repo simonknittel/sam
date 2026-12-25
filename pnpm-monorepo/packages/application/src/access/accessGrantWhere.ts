@@ -8,6 +8,7 @@ import {
   type AccessLevel,
   type AccessViewer,
 } from "@sam-monorepo/domain";
+import { matchesAny } from "../matchesAny.js";
 import { getAccessGrantLevelsFrom } from "./accessGrantRows.js";
 
 /**
@@ -47,8 +48,7 @@ export const buildViewerAccessGrantWhere = (
     level: {
       in: getAccessGrantLevelsFrom(minimumLevel, configuration.allowedLevels),
     },
-    /** Prisma reads an empty OR as "matches nothing", which is correct here */
-    OR: granteeConditions,
+    ...matchesAny(granteeConditions),
   };
 };
 

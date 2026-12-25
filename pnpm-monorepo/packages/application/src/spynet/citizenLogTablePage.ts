@@ -6,6 +6,7 @@ import {
 } from "@sam-monorepo/domain";
 import { CITIZEN_REFERENCE_SELECT } from "../citizenReference.js";
 import type { ApplicationContext } from "../context.js";
+import { matchesAny } from "../matchesAny.js";
 import { paginateByDatabaseCursor, type PageOptions } from "../pagination.js";
 
 /**
@@ -63,14 +64,13 @@ export const getConfirmationFilterWhere = (
   if (confirmationValues.length === 0) return {};
 
   /**
-   * An unknown value adds no condition, thus only unknown values give an
-   * empty OR, which matches no log
+   * An unknown value adds no condition, thus only unknown values match no log
    */
-  return {
-    OR: confirmationValues
+  return matchesAny(
+    confirmationValues
       .filter(isConfirmationValue)
       .map((value) => ({ confirmed: toConfirmationStatus(value) })),
-  };
+  );
 };
 
 const getOrderBy = (
