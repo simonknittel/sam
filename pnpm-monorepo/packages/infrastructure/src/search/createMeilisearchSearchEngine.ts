@@ -1,0 +1,236 @@
+import type {
+  SearchEngine,
+  SearchEngineHit,
+  SearchEngineRequest,
+  SearchEngineScope,
+} from "@sam-monorepo/application";
+import {
+  SEARCH_MARK_END,
+  SEARCH_MARK_START,
+  SearchContentType,
+} from "@sam-monorepo/domain";
+import * as z from "zod";
+import {
+  MeilisearchMethod,
+  type MeilisearchClient,
+} from "./createMeilisearchClient.js";
+import { replaceSharpS } from "./meilisearchDocuments.js";
+import {
+  EMBEDDER_NAME,
+  getContentIndexName,
+  getPassageIndexName,
+  type MeilisearchIndexOptions,
+} from "./meilisearchIndexes.js";
+
+/**
+ * The lowest score of a hit by meaning. Measured with `bge-m3`: at this value,
+ * almost no search without a sense has hits, and most sensible searches do.
+ */
+const MINIMUM_MEANING_SCORE = 0.76;
+
+/** The words of the preview */
+const PREVIEW_LENGTH = 25;
+
+/**
+ * A match in a name counts more than a match in a text, and a past or closed
+ * item counts less than a current one
+ */
+const NAME_WEIGHT = 1;
+const BODY_WEIGHT = 0.8;
+const PAST_WEIGHT = 0.7;
+
+const commonHitShape = {
+  object_id: z.string(),
+  type: z.enum(SearchContentType),
+  title: z.string(),
+  context: z.string().nullable(),
+  date: z.coerce.date().nullable(),
+  // A hit is a link, thus the path must stay on SAM
+  path: z.string().startsWith("/app/"),
+  is_current: z.number(),
+};
+
+const COMMON_ATTRIBUTES = Object.keys(commonHitShape);
+
+const exactAnswerSchema = z.object({
+  hits: z.array(
+    z.object({
+      ...commonHitShape,
+      _formatted: z.object({
+        title: z.string(),
+        keywords: z.array(z.string()),
+        tags: z.array(z.string()),
+        body: z.string(),
+      }),
+    }),
+  ),
+});
+
+const meaningAnswerSchema = z.object({
+  results: z
+    .array(
+      z.object({
+        hits: z.array(z.object({ ...commonHitShape, text: z.string() })),
+      }),
+    )
+    .length(1),
+});
+
+type CommonHit = z.output<z.ZodObject<typeof commonHitShape>>;
+
+const toCommonFields = (hit: CommonHit) => ({
+  type: hit.type,
+  id: hit.object_id,
+  title: hit.title,
+  context: hit.context,
+  date: hit.date,
+  path: hit.path,
+  isCurrent: hit.is_current === 1,
+});
+
+const toFilter = ({ types, ids }: SearchEngineScope) =>
+  [
+    types.length > 0 ? `type IN [${types.join(", ")}]` : null,
+    ids.length > 0 ? `object_id IN [${ids.join(", ")}]` : null,
+  ]
+    .filter((condition) => condition !== null)
+    .join(" OR ");
+
+/** Meilisearch ignores an empty filter, and finds all items without a filter */
+const isEmptyScope = ({ types, ids }: SearchEngineScope) =>
+  types.length === 0 && ids.length === 0;
+
+/** Meilisearch marks each part of a compound word by itself */
+const joinMarks = (text: string) =>
+  text.replaceAll(`${SEARCH_MARK_END}${SEARCH_MARK_START}`, "");
+
+const hasMark = (text: string) => text.includes(SEARCH_MARK_START);
+
+const removeMarks = (text: string) =>
+  text.replaceAll(SEARCH_MARK_START, "").replaceAll(SEARCH_MARK_END, "");
+
+/**
+ * Meilisearch marks a match only at the start of a word. A match through the
+ * endings (see `getWordEndings()`) gets its mark here.
+ */
+const markWordParts = (text: string, query: string) => {
+  if (hasMark(text)) return text;
+
+  const lowerCaseText = text.toLowerCase();
+  // The indexes are correct only when each letter keeps its length
+  if (lowerCaseText.length !== text.length) return text;
+
+  for (const word of query.toLowerCase().split(/\s+/).filter(Boolean)) {
+    const start = lowerCaseText.indexOf(word);
+    if (start === -1) continue;
+
+    const end = start + word.length;
+    return `${text.slice(0, start)}${SEARCH_MARK_START}${text.slice(start, end)}${SEARCH_MARK_END}${text.slice(end)}`;
+  }
+
+  return text;
+};
+
+/** Finds only with an API key that has the permission `search` */
+export const createMeilisearchSearchEngine = ({
+  request,
+  indexPrefix,
+  isMeaningEnabled,
+}: MeilisearchIndexOptions & {
+  readonly request: MeilisearchClient;
+}): SearchEngine => ({
+  findExact: async ({
+    query,
+    scope,
+    limit,
+  }: SearchEngineRequest): Promise<SearchEngineHit[]> => {
+    if (isEmptyScope(scope)) return [];
+
+    const filter = toFilter(scope);
+    const sharedQuery = {
+      indexUid: getContentIndexName(indexPrefix),
+      q: replaceSharpS(query),
+      attributesToRetrieve: COMMON_ATTRIBUTES,
+      attributesToHighlight: ["title", "keywords", "tags", "body"],
+      highlightPreTag: SEARCH_MARK_START,
+      highlightPostTag: SEARCH_MARK_END,
+      attributesToCrop: ["body"],
+      cropLength: PREVIEW_LENGTH,
+    };
+
+    const answer = exactAnswerSchema.parse(
+      await request(MeilisearchMethod.Post, "/multi-search", {
+        federation: { limit },
+        queries: [true, false].flatMap((isCurrent) => {
+          const currentFilter = [filter, `is_current = ${isCurrent ? 1 : 0}`];
+          const currentWeight = isCurrent ? 1 : PAST_WEIGHT;
+
+          return [
+            {
+              ...sharedQuery,
+              filter: currentFilter,
+              attributesToSearchOn: [
+                "title",
+                "keywords",
+                "tags",
+                "spellings",
+                "endings",
+              ],
+              federationOptions: { weight: NAME_WEIGHT * currentWeight },
+            },
+            {
+              ...sharedQuery,
+              filter: currentFilter,
+              attributesToSearchOn: ["body"],
+              locales: ["deu"],
+              federationOptions: { weight: BODY_WEIGHT * currentWeight },
+            },
+          ];
+        }),
+      }),
+    );
+
+    return answer.hits.map(({ _formatted: formatted, ...hit }) => ({
+      ...toCommonFields(hit),
+      markedTitle: markWordParts(joinMarks(formatted.title), query),
+      matchedKeywords: formatted.keywords
+        .map((keyword) => markWordParts(keyword, query))
+        .filter(hasMark)
+        .map(removeMarks),
+      matchedTags: formatted.tags.filter(hasMark).map(removeMarks),
+      preview: hasMark(formatted.body) ? joinMarks(formatted.body) : null,
+    }));
+  },
+
+  findByMeaning: async ({
+    query,
+    scope,
+    limit,
+  }: SearchEngineRequest): Promise<SearchEngineHit[]> => {
+    if (!isMeaningEnabled || isEmptyScope(scope)) return [];
+
+    const answer = meaningAnswerSchema.parse(
+      await request(MeilisearchMethod.Post, "/multi-search", {
+        queries: [
+          {
+            indexUid: getPassageIndexName(indexPrefix),
+            q: query,
+            filter: toFilter(scope),
+            limit,
+            hybrid: { embedder: EMBEDDER_NAME, semanticRatio: 1 },
+            rankingScoreThreshold: MINIMUM_MEANING_SCORE,
+            attributesToRetrieve: [...COMMON_ATTRIBUTES, "text"],
+          },
+        ],
+      }),
+    );
+
+    return (answer.results[0]?.hits ?? []).map(({ text, ...hit }) => ({
+      ...toCommonFields(hit),
+      markedTitle: hit.title,
+      matchedKeywords: [],
+      matchedTags: [],
+      preview: text || null,
+    }));
+  },
+});

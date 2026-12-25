@@ -55,6 +55,13 @@ export {
   type RelayInternalRequest,
 } from "./relay/relayInternalRequestToken.js";
 export {
+  createMeilisearchClient,
+  type MeilisearchClientOptions,
+} from "./search/createMeilisearchClient.js";
+export { createMeilisearchSearchEngine } from "./search/createMeilisearchSearchEngine.js";
+export { createMeilisearchSearchIndex } from "./search/createMeilisearchSearchIndex.js";
+export type { MeilisearchIndexOptions } from "./search/meilisearchIndexes.js";
+export {
   createS3Client,
   type S3ClientOptions,
 } from "./storage/createS3Client.js";
