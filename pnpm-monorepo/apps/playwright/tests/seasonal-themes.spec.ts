@@ -2,7 +2,7 @@ import { createCitizen } from "../fixtures/factories";
 import { themeRoot } from "../fixtures/interactions";
 import { expect, test } from "../fixtures/test";
 
-test("the Christmas theme dresses the app during its range only, New Year follows on December 27, and the banner greets on the dashboard on a greeting day only", async ({
+test("the Christmas theme dresses the app during its range only, New Year starts on December 31, and the banner greets on the dashboard on a greeting day only", async ({
   page,
   prisma,
   signIn,
@@ -34,7 +34,7 @@ test("the Christmas theme dresses the app during its range only, New Year follow
   await expect(page.getByRole("heading", { name: "Spynet" })).toBeVisible();
   await expect(themeRoot(page)).toHaveCount(0);
 
-  await setSeasonalDate("2026-12-27");
+  await setSeasonalDate("2026-12-31");
   await page.goto("/app/dashboard");
   await expect(themeRoot(page)).toHaveAttribute(
     "data-seasonal-event",

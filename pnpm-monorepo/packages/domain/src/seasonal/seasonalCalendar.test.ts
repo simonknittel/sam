@@ -32,7 +32,7 @@ describe("the theme ranges", () => {
     expect(getActiveSeasonalEvent(localDate(11, 1))).toBeNull();
   });
 
-  test("Christmas runs from December 10 to December 26, and New Year follows on December 27", () => {
+  test("Christmas runs from December 10 to December 26", () => {
     expect(getActiveSeasonalEvent(localDate(12, 9))).toBeNull();
     expect(getActiveSeasonalEvent(localDate(12, 10))).toBe(
       SeasonalEventKey.Christmas,
@@ -40,12 +40,11 @@ describe("the theme ranges", () => {
     expect(getActiveSeasonalEvent(localDate(12, 26))).toBe(
       SeasonalEventKey.Christmas,
     );
-    expect(getActiveSeasonalEvent(localDate(12, 27))).toBe(
-      SeasonalEventKey.NewYear,
-    );
+    expect(getActiveSeasonalEvent(localDate(12, 27))).toBeNull();
   });
 
-  test("the New Year range holds both sides of the turn of the year", () => {
+  test("New Year runs from December 31 to January 1", () => {
+    expect(getActiveSeasonalEvent(localDate(12, 30, 2026))).toBeNull();
     expect(getActiveSeasonalEvent(localDate(12, 31, 2026))).toBe(
       SeasonalEventKey.NewYear,
     );
@@ -127,8 +126,8 @@ describe("the next dates", () => {
     ).toEqual(localDate(1, 1, DEFAULT_YEAR + 1));
   });
 
-  test("find the first day after the themes of the turn of the year", () => {
-    expect(getNextDayWithoutSeasonalEvent(localDate(12, 10))).toEqual(
+  test("find the first day after a theme that crosses the turn of the year", () => {
+    expect(getNextDayWithoutSeasonalEvent(localDate(12, 31))).toEqual(
       localDate(1, 2, DEFAULT_YEAR + 1),
     );
   });
