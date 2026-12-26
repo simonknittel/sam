@@ -52,7 +52,7 @@ The app log usually contains no personal data. This record is the one exception,
 
 ## The index job
 
-The use case `synchronizeSearchIndex()` reads all content, compares its hashes with the hashes in the index, and sends only the difference. Thus the index repairs itself, and an empty index fills again. A run stops early while Meilisearch still processes the changes of an earlier run, and it fails when this takes more than one hour.
+The use case `synchronizeSearchIndex()` reads all content, compares its hashes with the hashes in the index, and sends only the difference. Thus the index repairs itself, and an empty index fills again. A run stops early while Meilisearch still processes the changes of an earlier run, and it fails when this takes more than one hour. The job sends the settings of an index only after a change, because Meilisearch loads the language model again for each update of the settings.
 
 ## How to add a type of content
 

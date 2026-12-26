@@ -1,4 +1,5 @@
 import type { SearchContent, SearchIndex } from "@sam-monorepo/application";
+import { isDeepStrictEqual } from "node:util";
 import * as z from "zod";
 import {
   MeilisearchError,
@@ -37,6 +38,7 @@ const tasksSchema = z.object({
     z.object({
       enqueuedAt: z.coerce.date(),
       error: z.object({ code: z.string() }).nullish(),
+      details: z.unknown(),
     }),
   ),
 });
@@ -97,10 +99,11 @@ export const createMeilisearchSearchIndex = ({
 
   const findTasks = async (
     parameters: Readonly<Record<string, string>>,
+    indexNames: readonly string[] = [contentIndexName, passageIndexName],
   ): Promise<z.output<typeof tasksSchema>> => {
     const searchParameters = new URLSearchParams({
       ...parameters,
-      indexUids: [contentIndexName, passageIndexName].join(","),
+      indexUids: indexNames.join(","),
     });
 
     return tasksSchema.parse(
@@ -136,6 +139,16 @@ export const createMeilisearchSearchIndex = ({
     }
   };
 
+  /** The details of a task contain the settings as they were sent */
+  const isLastSentSettings = async (indexName: string, settings: object) => {
+    const { results } = await findTasks(
+      { types: "settingsUpdate", statuses: "succeeded", limit: "1" },
+      [indexName],
+    );
+
+    return isDeepStrictEqual(results[0]?.details, settings);
+  };
+
   const synchronizeIndex = async (
     indexName: string,
     settings: object,
@@ -150,12 +163,18 @@ export const createMeilisearchSearchIndex = ({
       (id) => !documentIds.has(id),
     );
 
-    // Also makes the index. Meilisearch does nothing when they are the same.
-    await request(
-      MeilisearchMethod.Patch,
-      `/indexes/${indexName}/settings`,
-      settings,
-    );
+    // Meilisearch loads the language model again for the same settings. With
+    // the model of the searches, this is more memory than the server has. An
+    // empty index can be a new one, which the settings make.
+    if (
+      storedHashes.size === 0 ||
+      !(await isLastSentSettings(indexName, settings))
+    )
+      await request(
+        MeilisearchMethod.Patch,
+        `/indexes/${indexName}/settings`,
+        settings,
+      );
     for (const batch of splitIntoBatches(changedDocuments))
       await request(
         MeilisearchMethod.Put,

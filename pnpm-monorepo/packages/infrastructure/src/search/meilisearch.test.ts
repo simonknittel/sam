@@ -6,13 +6,18 @@ import {
   SearchContentType,
 } from "@sam-monorepo/domain";
 import { describe, expect, test, vi } from "vitest";
+import { MeilisearchMethod } from "./createMeilisearchClient.js";
 import { createMeilisearchSearchEngine } from "./createMeilisearchSearchEngine.js";
-import { splitIntoBatches } from "./createMeilisearchSearchIndex.js";
+import {
+  createMeilisearchSearchIndex,
+  splitIntoBatches,
+} from "./createMeilisearchSearchIndex.js";
 import {
   splitPassages,
   toContentDocument,
   toPassageDocuments,
 } from "./meilisearchDocuments.js";
+import { CONTENT_INDEX_SETTINGS } from "./meilisearchIndexes.js";
 
 const CONTENT: SearchContent = {
   type: SearchContentType.WikiPage,
@@ -98,6 +103,46 @@ test("a batch has at most 900 values, and all documents are in a batch", () => {
     ),
   ).toEqual([900, 300]);
 });
+
+test.each([
+  {
+    name: "are not sent again",
+    storedDocuments: [{ id: "page" }],
+    lastSettings: CONTENT_INDEX_SETTINGS,
+    isSent: false,
+  },
+  {
+    name: "are sent after a change",
+    storedDocuments: [{ id: "page" }],
+    lastSettings: { ...CONTENT_INDEX_SETTINGS, synonyms: {} },
+    isSent: true,
+  },
+  {
+    name: "are sent to a new index with the name of a deleted one",
+    storedDocuments: [],
+    lastSettings: CONTENT_INDEX_SETTINGS,
+    isSent: true,
+  },
+])(
+  "the settings of an index $name",
+  async ({ storedDocuments, lastSettings, isSent }) => {
+    const request = vi.fn(async (_method: MeilisearchMethod, path: string) =>
+      path.startsWith("/tasks")
+        ? { results: [{ enqueuedAt: "2026-12-26", details: lastSettings }] }
+        : { total: storedDocuments.length, results: storedDocuments },
+    );
+
+    await createMeilisearchSearchIndex({
+      request,
+      indexPrefix: "sam",
+      isMeaningEnabled: false,
+    }).synchronize([CONTENT]);
+
+    expect(
+      request.mock.calls.some(([method]) => method === MeilisearchMethod.Patch),
+    ).toBe(isSent);
+  },
+);
 
 test("the language model gets no request while the search by meaning is off", async () => {
   const request = vi.fn(async () => ({ results: [{ hits: [] }] }));
