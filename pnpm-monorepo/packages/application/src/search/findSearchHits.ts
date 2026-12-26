@@ -24,6 +24,13 @@ export const searchQuerySchema = z
   .min(SEARCH_QUERY_MINIMUM_LENGTH)
   .max(SEARCH_QUERY_MAXIMUM_LENGTH);
 
+/** The filter of the user in the web app. No type: the search is in all types. */
+export const searchTypeFilterSchema = z
+  .array(z.enum(SearchContentType))
+  .max(Object.keys(SearchContentType).length)
+  .default([])
+  .transform((types) => (types.length > 0 ? types : undefined));
+
 export const DEFAULT_EXACT_HITS = 10;
 
 export const MAXIMUM_EXACT_HITS = 50;
@@ -149,13 +156,17 @@ export const findEngineHits = async (
   }
 };
 
-const findHits = async (
+/**
+ * What the search engine may find for the actor, and the check of its hits.
+ *
+ * @param canFind Limits the types in addition to the input
+ */
+export const createSearchScope = async (
   context: ApplicationContext,
   actor: Actor,
-  { query, match, types, limit = DEFAULT_EXACT_HITS }: FindSearchHitsInput,
+  { match, types }: Pick<FindSearchHitsInput, "match" | "types">,
   canFind: (definition: SearchContentDefinition) => boolean = () => true,
-): Promise<VisibleSearchHit[]> => {
-  const engine = requireSearchEngine(context);
+) => {
   const definitions = SEARCH_CONTENT_DEFINITIONS.filter(
     (definition) =>
       definition.loadVisibleIds !== null &&
@@ -165,20 +176,37 @@ const findHits = async (
   );
   const visibleIds = await loadVisibleIds(context, actor, definitions);
 
-  const hits = await findEngineHits(engine, match, {
-    query,
+  return {
     scope: toScope(visibleIds),
-    limit,
-  });
+    /** Never trust the index: it can contain items that are deleted */
+    keepVisibleHits: (hits: readonly SearchEngineHit[]): VisibleSearchHit[] =>
+      hits.flatMap((hit) => {
+        const definition = definitions.find(({ type }) => type === hit.type);
 
-  return hits.flatMap((hit) => {
-    const definition = definitions.find(({ type }) => type === hit.type);
+        return definition && visibleIds.get(definition)?.has(hit.id)
+          ? [{ ...hit, match }]
+          : [];
+      }),
+  };
+};
 
-    // Never trust the index: it can contain items that are deleted
-    return definition && visibleIds.get(definition)?.has(hit.id)
-      ? [{ ...hit, match }]
-      : [];
-  });
+const findHits = async (
+  context: ApplicationContext,
+  actor: Actor,
+  { query, limit = DEFAULT_EXACT_HITS, ...input }: FindSearchHitsInput,
+  canFind?: (definition: SearchContentDefinition) => boolean,
+): Promise<VisibleSearchHit[]> => {
+  const engine = requireSearchEngine(context);
+  const { scope, keepVisibleHits } = await createSearchScope(
+    context,
+    actor,
+    input,
+    canFind,
+  );
+
+  return keepVisibleHits(
+    await findEngineHits(engine, input.match, { query, scope, limit }),
+  );
 };
 
 /**
@@ -261,6 +289,19 @@ const loadPictures = async (
   };
 };
 
+export const addPictures = async (
+  context: ApplicationContext,
+  hits: readonly VisibleSearchHit[],
+): Promise<LinkedSearchHit[]> => {
+  const { logos, icons } = await loadPictures(context, hits);
+
+  return hits.map((hit) => ({
+    ...hit,
+    logoUrl: getOrganizationLogoUrl(logos.get(hit.id) ?? null),
+    icon: icons.get(hit.id) ?? null,
+  }));
+};
+
 /**
  * `findSearchHits()` for the web app, where a hit is a link with a picture:
  * only the items whose page the actor can open
@@ -274,11 +315,6 @@ export const findLinkedSearchHits = (
     const hits = await findHits(context, actor, input, ({ canOpenPages }) =>
       canOpenPages(actor),
     );
-    const { logos, icons } = await loadPictures(context, hits);
 
-    return hits.map((hit) => ({
-      ...hit,
-      logoUrl: getOrganizationLogoUrl(logos.get(hit.id) ?? null),
-      icon: icons.get(hit.id) ?? null,
-    }));
+    return addPictures(context, hits);
   });

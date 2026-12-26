@@ -23,6 +23,21 @@ const PROFILE_TYPES: ReadonlySet<SearchContentType> = new Set([
   SearchContentType.Organization,
 ]);
 
+/** The hits with the profiles of the citizens and of the organizations */
+export const addSpynetProfiles = async (
+  context: ApplicationContext,
+  hits: readonly LinkedSearchHit[],
+): Promise<SpynetSearchHit[]> => {
+  const profiles = await loadSpynetSearchProfiles(context, hits);
+
+  return hits.flatMap((hit) => {
+    const profile = profiles.get(hit.id) ?? null;
+
+    // The citizen or the organization was deleted during the search
+    return !profile && PROFILE_TYPES.has(hit.type) ? [] : [{ ...hit, profile }];
+  });
+};
+
 /** The search in everything that the search index has from the Spynet */
 export const findSpynetSearchHits = (
   context: ApplicationContext,
@@ -36,14 +51,6 @@ export const findSpynetSearchHits = (
         (type) => types === undefined || types.includes(type),
       ),
     });
-    const profiles = await loadSpynetSearchProfiles(context, hits);
 
-    return hits.flatMap((hit) => {
-      const profile = profiles.get(hit.id) ?? null;
-
-      // The citizen or the organization was deleted during the search
-      return !profile && PROFILE_TYPES.has(hit.type)
-        ? []
-        : [{ ...hit, profile }];
-    });
+    return addSpynetProfiles(context, hits);
   });

@@ -1,5 +1,6 @@
 import type {
   SearchEngine,
+  SearchEngineHit,
   SearchEngineRequest,
   SearchEngineScope,
 } from "@sam-monorepo/application";
@@ -30,6 +31,7 @@ const MINIMUM_MEANING_SCORE = 0.76;
 
 /** The words of the preview */
 const PREVIEW_LENGTH = 25;
+const LONG_PREVIEW_LENGTH = 60;
 
 /**
  * A match in a name counts more than a match in a text, and a past or closed
@@ -66,6 +68,10 @@ const exactAnswerSchema = z.object({
   ),
 });
 
+const exactPageAnswerSchema = exactAnswerSchema.extend({
+  totalHits: z.int().min(0),
+});
+
 const meaningAnswerSchema = z.object({
   results: z
     .array(
@@ -100,7 +106,10 @@ const toFilter = ({ types, ids }: SearchEngineScope) =>
  * Meilisearch ignores an empty filter, and finds all items without a filter.
  * It also finds all items for a query without a word, for example "--".
  */
-const canFindNothing = ({ query, scope }: SearchEngineRequest) =>
+const canFindNothing = ({
+  query,
+  scope,
+}: Pick<SearchEngineRequest, "query" | "scope">) =>
   (scope.types.length === 0 && scope.ids.length === 0) ||
   !/[\p{L}\p{N}]/u.test(query);
 
@@ -157,6 +166,82 @@ const markWordParts = (text: string, query: string) => {
   return text;
 };
 
+interface ExactSearchOptions extends Pick<
+  SearchEngineRequest,
+  "query" | "scope"
+> {
+  readonly indexPrefix: string;
+  readonly previewLength: number;
+}
+
+/**
+ * Meilisearch merges the hits of the queries, and an item that several queries
+ * find is one hit
+ */
+const createExactQueries = ({
+  query,
+  scope,
+  indexPrefix,
+  previewLength,
+}: ExactSearchOptions) => {
+  const filter = toFilter(scope);
+  const sharedQuery = {
+    indexUid: getContentIndexName(indexPrefix),
+    q: replaceSharpS(query),
+    attributesToRetrieve: COMMON_ATTRIBUTES,
+    attributesToHighlight: ["title", "keywords", "tags", "body"],
+    highlightPreTag: SEARCH_MARK_START,
+    highlightPostTag: SEARCH_MARK_END,
+    attributesToCrop: ["body"],
+    cropLength: previewLength,
+  };
+
+  return [true, false].flatMap((isCurrent) => {
+    const currentFilter = [filter, `is_current = ${isCurrent ? 1 : 0}`];
+    const currentWeight = isCurrent ? 1 : PAST_WEIGHT;
+
+    return [
+      {
+        ...sharedQuery,
+        filter: currentFilter,
+        attributesToSearchOn: [
+          "title",
+          "keywords",
+          "tags",
+          "spellings",
+          "endings",
+        ],
+        federationOptions: { weight: NAME_WEIGHT * currentWeight },
+      },
+      {
+        ...sharedQuery,
+        filter: currentFilter,
+        attributesToSearchOn: ["body"],
+        locales: ["deu"],
+        federationOptions: { weight: BODY_WEIGHT * currentWeight },
+      },
+    ];
+  });
+};
+
+/** The preview is the text around the first match, or the start of the text */
+const toExactHit = (
+  {
+    _formatted: formatted,
+    ...hit
+  }: z.output<typeof exactAnswerSchema>["hits"][number],
+  query: string,
+): SearchEngineHit => ({
+  ...toCommonFields(hit),
+  markedTitle: markWordParts(cleanMarks(formatted.title, query), query),
+  matchedKeywords: formatted.keywords
+    .map((keyword) => markWordParts(keyword, query))
+    .filter(hasMark)
+    .map(removeMarks),
+  matchedTags: formatted.tags.filter(hasMark).map(removeMarks),
+  preview: cleanMarks(formatted.body, query) || null,
+});
+
 /** Finds only with an API key that has the permission `search` */
 export const createMeilisearchSearchEngine = ({
   request,
@@ -171,64 +256,49 @@ export const createMeilisearchSearchEngine = ({
     if (canFindNothing(searchRequest)) return [];
 
     const { query, scope, limit } = searchRequest;
-    const filter = toFilter(scope);
-    const sharedQuery = {
-      indexUid: getContentIndexName(indexPrefix),
-      q: replaceSharpS(query),
-      attributesToRetrieve: COMMON_ATTRIBUTES,
-      attributesToHighlight: ["title", "keywords", "tags", "body"],
-      highlightPreTag: SEARCH_MARK_START,
-      highlightPostTag: SEARCH_MARK_END,
-      attributesToCrop: ["body"],
-      cropLength: PREVIEW_LENGTH,
-    };
-
     const answer = exactAnswerSchema.parse(
       await request(MeilisearchMethod.Post, "/multi-search", {
         federation: { limit },
-        queries: [true, false].flatMap((isCurrent) => {
-          const currentFilter = [filter, `is_current = ${isCurrent ? 1 : 0}`];
-          const currentWeight = isCurrent ? 1 : PAST_WEIGHT;
-
-          return [
-            {
-              ...sharedQuery,
-              filter: currentFilter,
-              attributesToSearchOn: [
-                "title",
-                "keywords",
-                "tags",
-                "spellings",
-                "endings",
-              ],
-              federationOptions: { weight: NAME_WEIGHT * currentWeight },
-            },
-            {
-              ...sharedQuery,
-              filter: currentFilter,
-              attributesToSearchOn: ["body"],
-              locales: ["deu"],
-              federationOptions: { weight: BODY_WEIGHT * currentWeight },
-            },
-          ];
+        queries: createExactQueries({
+          query,
+          scope,
+          indexPrefix,
+          previewLength: PREVIEW_LENGTH,
         }),
       }),
     );
 
-    return answer.hits.map(({ _formatted: formatted, ...hit }) => {
-      const body = cleanMarks(formatted.body, query);
+    return answer.hits.map((answerHit) => {
+      const hit = toExactHit(answerHit, query);
 
       return {
-        ...toCommonFields(hit),
-        markedTitle: markWordParts(cleanMarks(formatted.title, query), query),
-        matchedKeywords: formatted.keywords
-          .map((keyword) => markWordParts(keyword, query))
-          .filter(hasMark)
-          .map(removeMarks),
-        matchedTags: formatted.tags.filter(hasMark).map(removeMarks),
-        preview: hasMark(body) ? body : null,
+        ...hit,
+        preview: hit.preview && hasMark(hit.preview) ? hit.preview : null,
       };
     });
+  },
+
+  findExactPage: async (searchRequest) => {
+    if (canFindNothing(searchRequest)) return { hits: [], totalCount: 0 };
+
+    const { query, scope, page, pageSize } = searchRequest;
+    const answer = exactPageAnswerSchema.parse(
+      await request(MeilisearchMethod.Post, "/multi-search", {
+        // With `limit` and `offset`, the total is only an estimate
+        federation: { page, hitsPerPage: pageSize },
+        queries: createExactQueries({
+          query,
+          scope,
+          indexPrefix,
+          previewLength: LONG_PREVIEW_LENGTH,
+        }),
+      }),
+    );
+
+    return {
+      hits: answer.hits.map((hit) => toExactHit(hit, query)),
+      totalCount: answer.totalHits,
+    };
   },
 
   findByMeaning: async (searchRequest) => {

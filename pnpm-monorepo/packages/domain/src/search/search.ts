@@ -42,6 +42,8 @@ export enum SearchPlace {
   Spynet = "spynet",
   /** Also the briefings and the wiki on the pages of the ship variants */
   Wiki = "wiki",
+  /** The page with all results. A search of the other places continues there. */
+  ResultsPage = "results_page",
   Mcp = "mcp",
 }
 
@@ -50,6 +52,12 @@ export const DEFAULT_SEARCH_INDEX_PREFIX = "sam";
 
 export const SEARCH_QUERY_MINIMUM_LENGTH = 2;
 export const SEARCH_QUERY_MAXIMUM_LENGTH = 200;
+
+/**
+ * The search engine counts and gives at most this number of exact hits (the
+ * default of `maxTotalHits` of Meilisearch)
+ */
+export const SEARCH_MAXIMUM_RESULTS = 1_000;
 
 /**
  * The marks around the matched words in the titles and the previews of the

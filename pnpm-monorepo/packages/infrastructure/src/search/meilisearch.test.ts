@@ -181,6 +181,9 @@ test.each([
     const searchRequest = { query, scope: { types: [], ids }, limit: 10 };
 
     expect(await engine.findExact(searchRequest)).toEqual([]);
+    expect(
+      await engine.findExactPage({ ...searchRequest, page: 1, pageSize: 25 }),
+    ).toEqual({ hits: [], totalCount: 0 });
     expect(await engine.findByMeaning(searchRequest)).toEqual([]);
     expect(request).not.toHaveBeenCalled();
   },

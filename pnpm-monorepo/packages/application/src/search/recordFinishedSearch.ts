@@ -1,5 +1,6 @@
 import {
   AuditEventType,
+  SEARCH_MAXIMUM_RESULTS,
   SearchContentType,
   SearchMatchKind,
   SearchPlace,
@@ -8,21 +9,25 @@ import * as z from "zod";
 import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
 import { withSpan } from "../withSpan.js";
-import { searchQuerySchema } from "./findSearchHits.js";
+import {
+  MAXIMUM_MEANING_HITS,
+  searchQuerySchema,
+  searchTypeFilterSchema,
+} from "./findSearchHits.js";
 import { logFinishedSearch } from "./logFinishedSearch.js";
 
-const MAXIMUM_HIT_COUNT = 100;
+/** The hits by meaning come after the exact hits, thus their positions too */
+const MAXIMUM_HIT_POSITION = SEARCH_MAXIMUM_RESULTS + MAXIMUM_MEANING_HITS;
 const MAXIMUM_DURATION_MILLISECONDS = 60_000;
 const MAXIMUM_TEXT_LENGTH = 500;
 
-const hitCountSchema = z.int().min(0).max(MAXIMUM_HIT_COUNT);
+const hitCountSchema = z.int().min(0).max(SEARCH_MAXIMUM_RESULTS);
 
 /** The browser sends all values, thus use them only for the analytics */
 export const recordFinishedSearchInputSchema = z.object({
   place: z.enum(SearchPlace).exclude(["Mcp"]),
   query: searchQuerySchema,
-  /** The filter of the user. Null: the search was in all types. */
-  type: z.enum(SearchContentType).nullable().default(null),
+  types: searchTypeFilterSchema,
   exactHitCount: hitCountSchema,
   meaningHitCount: hitCountSchema.nullable(),
   durationMilliseconds: z.number().min(0).max(MAXIMUM_DURATION_MILLISECONDS),
@@ -32,7 +37,7 @@ export const recordFinishedSearchInputSchema = z.object({
       title: z.string().max(MAXIMUM_TEXT_LENGTH),
       path: z.string().startsWith("/app/").max(MAXIMUM_TEXT_LENGTH),
       match: z.enum(SearchMatchKind),
-      position: z.int().min(1).max(MAXIMUM_HIT_COUNT),
+      position: z.int().min(1).max(MAXIMUM_HIT_POSITION),
     })
     .nullable(),
 });
@@ -49,10 +54,9 @@ export type RecordFinishedSearchInput = z.output<
 export const recordFinishedSearch = (
   context: ApplicationContext,
   actor: Actor,
-  { type, ...search }: RecordFinishedSearchInput,
+  { types, ...search }: RecordFinishedSearchInput,
 ): Promise<void> =>
   withSpan(context, "recordFinishedSearch", async () => {
-    const types = type ? [type] : undefined;
     logFinishedSearch(context, actor, { ...search, types });
 
     await context.audit.create([

@@ -2,10 +2,16 @@ export {
   findLinkedSearchHits,
   findSearchHits,
   searchQuerySchema,
+  searchTypeFilterSchema,
   type FindSearchHitsInput,
   type LinkedSearchHit,
   type SearchHit,
 } from "./findSearchHits.js";
+export {
+  findSearchResults,
+  type FindSearchResultsInput,
+  type SearchResults,
+} from "./findSearchResults.js";
 export {
   listSearchContentTypes,
   type AvailableSearchContentType,

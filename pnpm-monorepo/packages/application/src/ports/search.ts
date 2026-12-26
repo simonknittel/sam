@@ -42,6 +42,15 @@ export interface SearchEngineRequest {
   readonly limit: number;
 }
 
+export interface SearchEnginePageRequest extends Omit<
+  SearchEngineRequest,
+  "limit"
+> {
+  /** 1 for the first page */
+  readonly page: number;
+  readonly pageSize: number;
+}
+
 export interface SearchEngineHit {
   readonly type: SearchContentType;
   readonly id: string;
@@ -62,12 +71,26 @@ export interface SearchEngineHit {
   readonly preview: string | null;
 }
 
+export interface SearchEnginePage {
+  /**
+   * With a longer preview than the hits of `findExact()`. It is the start of
+   * the text when the text does not match.
+   */
+  readonly hits: SearchEngineHit[];
+  /** Of all pages, at most `SEARCH_MAXIMUM_RESULTS` */
+  readonly totalCount: number;
+}
+
 /** Reads the search index. All functions throw when it cannot be reached. */
 export interface SearchEngine {
   /** The items that contain the words of the search, the best match first */
   readonly findExact: (
     request: SearchEngineRequest,
   ) => Promise<SearchEngineHit[]>;
+  /** The same items as `findExact()`, in pages */
+  readonly findExactPage: (
+    request: SearchEnginePageRequest,
+  ) => Promise<SearchEnginePage>;
   /**
    * The items whose text is similar to the search, the best match first.
    * Empty when no item is similar enough.

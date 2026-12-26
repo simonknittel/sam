@@ -29,7 +29,11 @@ import {
 } from "../../test/applicationContext.js";
 import { truncateAllTables } from "../../test/database.js";
 import type { Actor } from "../actor.js";
-import type { SearchContent, SearchEngineRequest } from "../context.js";
+import type {
+  SearchContent,
+  SearchEnginePageRequest,
+  SearchEngineRequest,
+} from "../context.js";
 import { ForbiddenError } from "../errors.js";
 import { findSpynetSearchHits } from "../spynet/findSpynetSearchHits.js";
 import {
@@ -39,6 +43,7 @@ import {
 import type { WikiScopeTarget } from "../wiki/wikiScope.js";
 import { findWikiSearchResults } from "../wiki/wikiSearch.js";
 import { findLinkedSearchHits, findSearchHits } from "./findSearchHits.js";
+import { findSearchResults } from "./findSearchResults.js";
 import { listSearchContentTypes } from "./listSearchContentTypes.js";
 import { searchContent } from "./searchContent.js";
 import { GLOBAL_SEARCH_CONTENT_TYPES } from "./searchContentDefinitions.js";
@@ -60,15 +65,11 @@ const createSearchStack = ({
   let contents: readonly SearchContent[] = [];
   const requests: SearchEngineRequest[] = [];
 
-  const find = async (request: SearchEngineRequest) => {
-    requests.push(request);
-
-    return contents
+  const findInScope = ({ scope }: Pick<SearchEngineRequest, "scope">) =>
+    contents
       .filter(
         ({ type, id }) =>
-          ignoresScope ||
-          request.scope.types.includes(type) ||
-          request.scope.ids.includes(id),
+          ignoresScope || scope.types.includes(type) || scope.ids.includes(id),
       )
       .map(({ type, id, title, context, date, path, status }) => ({
         type,
@@ -83,11 +84,26 @@ const createSearchStack = ({
         status,
         preview: null,
       }));
+
+  const find = async (request: SearchEngineRequest) => {
+    requests.push(request);
+    return findInScope(request);
+  };
+
+  const findPage = async (request: SearchEnginePageRequest) => {
+    const { page, pageSize } = request;
+    const hits = findInScope(request);
+
+    return {
+      hits: hits.slice((page - 1) * pageSize, page * pageSize),
+      totalCount: hits.length,
+    };
   };
 
   const { context } = createTestApplicationContext({
     searchEngine: {
       findExact: find,
+      findExactPage: findPage,
       findByMeaning: failsByMeaning
         ? () => Promise.reject(new Error("Timeout"))
         : find,
@@ -521,6 +537,89 @@ describe("findSearchHits", () => {
       VIEWER.id,
       "wiki-open",
     ]);
+  });
+});
+
+describe("findSearchResults", () => {
+  test("gives only the items whose page the actor can open, with the profiles", async () => {
+    const { context } = createSearchStack({ ignoresScope: true });
+    await synchronizeSearchIndex(context);
+    const actor = createActorWith([
+      "citizen;read",
+      NOTE_OPEN_PERMISSION,
+      "otherRole;read;roleId=role",
+    ]);
+
+    const { hits } = await findSearchResults(context, actor, {
+      query: "suche",
+    });
+    expect(
+      hits.map(({ id, profile }) => [id, profile?.type ?? null]).toSorted(),
+    ).toEqual([
+      ["note-open", null],
+      [OWNER.id, SearchContentType.Citizen],
+      [VIEWER.id, SearchContentType.Citizen],
+      ["wiki-open", null],
+    ]);
+
+    const ofTwoTypes = await findSearchResults(context, actor, {
+      query: "suche",
+      types: [SearchContentType.Note, SearchContentType.WikiPage],
+    });
+    expect(ofTwoTypes.hits.map(({ id }) => id).toSorted()).toEqual([
+      "note-open",
+      "wiki-open",
+    ]);
+  });
+
+  test("gives each item on one page, and the first page for an unknown cursor", async () => {
+    await prisma.organization.createMany({
+      data: Array.from({ length: 59 }, (_, index) => ({
+        name: `Orga ${index}`,
+        spectrumId: `ORGA${index}`,
+      })),
+    });
+    const { context } = createSearchStack();
+    await synchronizeSearchIndex(context);
+    const findPage = (cursor?: string | null) =>
+      findSearchResults(context, createActorWith(["organization;read"]), {
+        query: "suche",
+        types: [SearchContentType.Organization],
+        cursor,
+      });
+
+    const firstPage = await findPage();
+    const secondPage = await findPage(firstPage.nextCursor);
+    const lastPage = await findPage(secondPage.nextCursor);
+    const pages = [firstPage, secondPage, lastPage];
+
+    expect(pages.map(({ hits }) => hits.length)).toEqual([25, 25, 10]);
+    expect(
+      new Set(pages.flatMap(({ hits }) => hits.map(({ id }) => id))).size,
+    ).toBe(60);
+    expect(
+      pages.map(({ totalCount, precedingCount }) => [
+        totalCount,
+        precedingCount,
+      ]),
+    ).toEqual([
+      [60, 0],
+      [60, 25],
+      [60, 50],
+    ]);
+    expect(firstPage.previousCursor).toBeNull();
+    expect(lastPage.nextCursor).toBeNull();
+    expect(await findPage(lastPage.previousCursor)).toEqual(secondPage);
+
+    for (const cursor of ["0", "-1", "1.5", "abc", "999999"])
+      expect(await findPage(cursor)).toEqual(firstPage);
+
+    // The index can get smaller while a page is open
+    expect(await findPage("9")).toMatchObject({
+      hits: [],
+      previousCursor: "3",
+      nextCursor: null,
+    });
   });
 });
 
