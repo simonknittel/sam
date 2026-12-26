@@ -16,46 +16,49 @@ flowchart LR
   subgraph own [Our own systems]
     grafana["<b>Grafana</b><br/>statistics<br/>dashboard"]
     relay["<b>Relay service</b><br/>live data and actions<br/>of the game client"]
-    app["<b>Next.js app</b> (Vercel)<br/>pages, login, permissions,<br/>MCP server"]
-    lambda["<b>Lambda functions</b> (AWS)<br/>scheduled jobs,<br/>notifications, emails"]
     collab["<b>Collab server</b><br/>realtime editing<br/>of the wiki"]
+    lambda["<b>Lambda functions</b> (AWS)<br/>scheduled jobs,<br/>notifications, emails"]
+    app["<b>Next.js app</b> (Vercel)<br/>pages, login, permissions,<br/>MCP server"]
   end
 
   subgraph infrastructure [Infrastructure services]
-    unleash["<b>Unleash</b><br/>feature flags"]
     database[("<b>PostgreSQL</b><br/>all data of SAM")]
     meilisearch[("<b>Meilisearch</b><br/>search index")]
+    unleash["<b>Unleash</b><br/>feature flags"]
+    alloy["<b>Alloy</b><br/>OpenTelemetry:<br/>logs, traces,<br/>metrics"]
     soketi["<b>Soketi</b><br/>realtime messages<br/>to the browsers"]
   end
 
   subgraph external [External services]
-    webPush["<b>Web push<br/>services</b><br/>notifications"]
+    storage[("<b>Object storage</b><br/>uploaded files")]
     discord["<b>Discord</b><br/>login and events"]
     mailgun["<b>Mailgun</b><br/>emails"]
-    storage[("<b>Object storage</b><br/>uploaded files")]
+    webPush["<b>Web push<br/>services</b><br/>notifications"]
   end
 
   relay --> soketi
-  lambda --> soketi
-  lambda --> database
-  lambda --> meilisearch
-  app --> database
-  browser --> grafana
-  app --> meilisearch
-  app --> unleash
-  agents --> app
-  browser --> relay
-  browser --> collab
   grafana --> database
-  browser --> app
+  app --> database
   relay --> database
-  lambda --> mailgun
+  lambda --> database
+  browser --> grafana
+  lambda --> soketi
+  browser --> relay
+  app --> alloy
+  browser --> collab
+  lambda --> meilisearch
+  app --> meilisearch
+  collab --> database
+  app --> unleash
+  browser --> app
   lambda --> webPush
+  companion --> relay
+  lambda --> mailgun
   lambda --> discord
+  agents --> app
+  relay --> alloy
   app --> discord
   app --> storage
-  companion --> relay
-  collab --> database
 ```
 
 An arrow points from the system that sends the requests to the system that answers them. The diagram shows only the main connections and the main external services. The sections below also give the others.
@@ -79,6 +82,7 @@ Mermaid selects the positions from the sequence of the lines. After a change, ma
 | PostgreSQL | The one source of all data, without the content of the uploaded files. The extension TimescaleDB stores the time series. | [Set up a PostgreSQL database](../development/setup-test-and-production.md#1-set-up-a-postgresql-database) |
 | Meilisearch | The index of the search: a copy of the content of the database, which a Lambda function updates. It does not know the permissions. | [Search](./search.md) |
 | Soketi | Sends realtime messages to the open browsers: new notifications, the live data of the Remote Control Program, and the notice about a new release. Each browser keeps a connection to it. | [Release workflow](../development/releasing.md#release-workflow) |
+| Alloy | Receives the telemetry and passes it on to the monitoring: the logs and the traces of the app, and the metrics and the traces of the relay service. The Lambda functions do not use it: their logs and traces are in CloudWatch and X-Ray of AWS. | [Tracing and logs](../development/setup-local-machine.md#tracing-and-logs-opentelemetry) |
 | Unleash | The feature flags, also the switches that turn off a feature in an emergency. The app and the relay service read them. | |
 
 ## Lambda functions
@@ -130,4 +134,3 @@ flowchart LR
 | OpenAI-compatible API | Suggests names for new roles. |
 | Website of Star Citizen | Gives the logos of the organizations. |
 | Plausible | Counts the visits of the pages. |
-| OpenTelemetry backend | Receives the traces and the logs of the app, and the traces and the metrics of the relay service. The Lambda functions use CloudWatch and X-Ray of AWS. |
