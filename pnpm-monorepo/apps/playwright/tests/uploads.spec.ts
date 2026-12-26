@@ -1,3 +1,4 @@
+import type { Route } from "@playwright/test";
 import { WikiPageUploadKind } from "@sam-monorepo/database/client";
 import path from "node:path";
 import { openCreateEventForm } from "../fixtures/app-create-menu";
@@ -187,13 +188,19 @@ test("the cover field of a new event cancels a running upload, removes a cover a
   });
 
   /** The registration of the upload waits until the test cancels it */
-  await page.route("**/api/upload", () => {});
+  const heldRequests: Route[] = [];
+  await page.route("**/api/upload", (route) => {
+    heldRequests.push(route);
+  });
   await coverInput.focus();
   await coverInput.setInputFiles(imagePath);
   /** The focus of the keyboard moves to the control that replaces the input */
   await expect(cancelButton).toBeFocused();
   await cancelButton.click();
   await expect(coverInput).toBeFocused();
+  // Else the end of the interception can send a request that the browser
+  // has not cancelled yet
+  await Promise.all(heldRequests.map((route) => route.abort()));
   await page.unroute("**/api/upload");
 
   await coverInput.setInputFiles(imagePath);

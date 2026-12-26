@@ -399,6 +399,10 @@ test("an event created from a template links the uploads of its briefing copy", 
     modal(page, "Neues Event"),
   );
   const createDialog = modal(page, "Neues Event");
+  // Without the title of the template, the browser refuses the submission
+  await expect(createDialog.getByLabel("Titel", { exact: true })).toHaveValue(
+    "Bildbriefing",
+  );
   await fillUntilValue(createDialog.getByLabel("Start"), "2999-01-01T18:00");
   await fillUntilValue(createDialog.getByLabel("Ende"), "2999-01-01T20:00");
   await createDialog.getByRole("button", { name: "Speichern" }).click();
