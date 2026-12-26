@@ -1,6 +1,6 @@
 # Search
 
-One search index holds the content of all apps. Ctrl+K, the Spynet search, the wiki search and the MCP tools find their hits in it. Below the breakpoint `lg`, a button in the flyout of the mobile action bar opens the menu of Ctrl+K.
+One search index holds the content of all apps. Ctrl+K, the Spynet search, the wiki search and the MCP tools find their hits in it. Below the breakpoint `lg`, a button in the flyout of the mobile action bar opens the menu of Ctrl+K. Each of these searches in the app has a link to the [results page](#the-results-page).
 
 ```mermaid
 flowchart LR
@@ -34,13 +34,22 @@ The language model uses the CPU of the server for each search by meaning. The Un
 
 Past events and closed tasks count less than current items. Hits by meaning show all current items first.
 
-In Ctrl+K and in the Spynet searches, a user can limit the search to one type of content. `listSearchContentTypes()` gives only the types in which the user can find something.
+In Ctrl+K and in the Spynet searches, a user can limit the search to one type of content, and on the results page to several types. `listSearchContentTypes()` gives only the types in which the user can find something.
 
 The same search runs in all places. Only the types of content are different: Ctrl+K and the MCP tool `search` find all types, the Spynet searches find the types of the app Spynet, and the wiki search finds the pages of one wiki or of one briefing. The tool settings of an MCP client do not limit the hits of `search`.
 
+## The results page
+
+The page `/app/search` shows all exact hits in pages, with longer previews. The search term, the types and the page are in the URL. The page shows the hits by meaning only below the first page of the exact hits, with the same limit as the other searches.
+
+- The search gives only the items that match, never the complete index. For a search with several words, these are also the items that have only the first words. They come after the items with all words, but a past item with all words can come after a current item with only the first word.
+- Meilisearch counts and gives at most 1000 hits (`SEARCH_MAXIMUM_RESULTS`).
+- A search by meaning has no natural end, because each text is similar to the search to some degree. Thus it has a minimum score and a maximum number of hits.
+- The wiki of a briefing and the wiki of a ship variant have no link to the results page, because the page cannot limit the search to them.
+
 ## The record of a finished search
 
-Each search leaves one record when it is finished: when the user opens a hit, closes the search or replaces its text, and for an MCP client after each call. A text that opens an entry of the menu or a wiki tag leaves no record. The traces also contain the search terms while the user types, because the browser sends them in the URL of the request.
+Each search leaves one record when it is finished: when the user opens a hit, closes the search or replaces its text, and for an MCP client after each call. A search that continues on the results page leaves its record there. A text that opens an entry of the menu or a wiki tag leaves no record. The traces also contain the search terms while the user types, because the browser sends them in the URL of the request.
 
 | Record                                 | Content                                                                      | Reader                                |
 | -------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------- |
