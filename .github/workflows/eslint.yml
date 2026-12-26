@@ -1,0 +1,88 @@
+# Sends the findings of ESLint for the whole monorepo to GitHub code scanning.
+# A finding does not fail this workflow: the `lint` job of validate-app.yml is
+# the check for apps/app.
+
+name: ESLint
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - .github/workflows/eslint.yml
+      - pnpm-monorepo/**
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/eslint.yml
+      - pnpm-monorepo/**
+
+# Only one run per branch at a time. A new run cancels the run that is still
+# in progress, because only the result for the latest commit matters.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  code_scanning:
+    name: Code scanning (${{ matrix.scope }})
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      security-events: write # Required for github/codeql-action/upload-sarif
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - scope: app
+            directory: pnpm-monorepo/apps/app
+          # All packages and the other apps
+          - scope: packages
+            directory: pnpm-monorepo
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: pnpm-monorepo/package.json
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: "pnpm-monorepo/.nvmrc"
+          cache: "pnpm"
+          cache-dependency-path: "pnpm-monorepo/pnpm-lock.yaml"
+
+      - name: pnpm audit guard
+        run: pnpm audit
+        working-directory: pnpm-monorepo
+
+      # The rules with type information need the build of the packages, which
+      # their postinstall scripts create
+      - name: Install dependencies
+        run: pnpm install
+        working-directory: pnpm-monorepo
+        env:
+          # See the install step of the lint job in validate-app.yml
+          SKIP_VALIDATION: "1"
+
+      # ESLint exits with 1 for findings. It exits with 2 when it cannot
+      # examine a file, for example a file that belongs to no tsconfig.json.
+      - name: Lint
+        run: |
+          pnpm run lint --exit-on-fatal-error \
+            --format @microsoft/eslint-formatter-sarif --output-file eslint.sarif \
+            || [ $? -eq 1 ]
+        working-directory: ${{ matrix.directory }}
+        env:
+          # Code scanning would show the findings that a comment disables
+          SARIF_ESLINT_IGNORE_SUPPRESSED: "true"
+
+      - name: Upload the findings to code scanning
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: ${{ matrix.directory }}/eslint.sarif
+          category: eslint-${{ matrix.scope }}

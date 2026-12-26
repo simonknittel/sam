@@ -69,6 +69,7 @@ Commit messages must follow [Conventional Commits](https://www.conventionalcommi
 - **Playwright tests**: the full end-to-end suite against a self-contained stack. Runs on changes to the app, the collab server, the workspace packages or the workspace plumbing.
 - **Validate commit messages**: enforces Conventional Commits on pull request commits (currently disabled)
 - **CodeQL**: static security analysis of the TypeScript code and the workflows. Runs on pull requests, on pushes to `main` and each week. [`.github/codeql`](./.github/codeql) excludes the tests and has the models for libraries that CodeQL does not know.
+- **ESLint**: sends the lint findings of the whole monorepo to [code scanning](https://github.com/simonknittel/sam/security/code-scanning). Findings do not fail this workflow. The lint job of "Validate app" fails for errors in `apps/app`.
 - **Build collab server**: builds and pushes the collab server image on pushes to `main` (see [docs/development/releasing.md](./docs/development/releasing.md))
 - **terraform validate / plan / apply**: infrastructure changes (see [docs/development/setup-test-and-production.md](./docs/development/setup-test-and-production.md))
 - **Release**, **Deploy Lambda functions**: production deployments (see [docs/development/releasing.md](./docs/development/releasing.md))
