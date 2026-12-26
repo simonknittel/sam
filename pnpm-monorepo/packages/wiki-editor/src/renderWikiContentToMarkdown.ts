@@ -21,6 +21,7 @@ import {
 import { WIKI_COLOR_LABELS } from "./wikiColorTokens.js";
 import { getWikiEditorExtensions } from "./wikiEditorExtensions.js";
 import { isAllowedWikiEmbedSrc } from "./wikiEmbedNode.js";
+import { WikiEmbedProvider } from "./wikiEmbedProvider.js";
 
 export interface WikiMarkdownOptions {
   readonly baseUrl: string | URL;
@@ -111,7 +112,7 @@ const markdownLink = (text: string, url: string) =>
 const toEmbedPageUrl = (provider: string, src: string): string => {
   const url = new URL(src);
 
-  if (provider === "youtube") {
+  if (provider === WikiEmbedProvider.Youtube) {
     const videoId = url.pathname.split("/").filter(Boolean)[1] ?? "";
     const pageUrl = new URL("https://www.youtube.com/watch");
     pageUrl.searchParams.set("v", videoId);
@@ -120,7 +121,7 @@ const toEmbedPageUrl = (provider: string, src: string): string => {
     return pageUrl.href;
   }
 
-  if (provider === "twitch") {
+  if (provider === WikiEmbedProvider.Twitch) {
     const clip = url.searchParams.get("clip");
     if (clip)
       return new URL(`/${encodeURIComponent(clip)}`, "https://clips.twitch.tv")
@@ -264,9 +265,10 @@ const createNodeMapping = ({
   wikiGrid: ({ children }: NodeProps) => joinBlocks(children),
   wikiGridCell: ({ children }: NodeProps) => joinBlocks(children),
   wikiCallout: ({ node, children }: NodeProps) => {
-    const color = WIKI_CALLOUT_COLORS.includes(node.attrs.color)
-      ? (node.attrs.color as WikiCalloutColor)
-      : "blue";
+    const color =
+      WIKI_CALLOUT_COLORS.find(
+        (calloutColor) => calloutColor === node.attrs.color,
+      ) ?? "blue";
     const label = `**Hinweis (${CALLOUT_LABELS[color]})**`;
     const content = joinBlocks(children);
 

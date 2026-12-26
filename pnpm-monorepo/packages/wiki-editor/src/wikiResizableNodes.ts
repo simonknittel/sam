@@ -1,5 +1,6 @@
 import type { Node } from "@tiptap/core";
 import type { EditorState, Transaction } from "@tiptap/pm/state";
+import { WikiEmbedProvider } from "./wikiEmbedProvider.js";
 
 /**
  * Node types whose width can be resized via drag handles in the editor —
@@ -59,7 +60,8 @@ export const clampWikiWidthPx = (value: number): number =>
 export const isWikiHeightResizable = (
   nodeTypeName: string,
   provider: unknown,
-): boolean => nodeTypeName === "wikiEmbed" && provider === "iframe";
+): boolean =>
+  nodeTypeName === "wikiEmbed" && provider === WikiEmbedProvider.Iframe;
 
 export const MIN_WIKI_IFRAME_HEIGHT_PX = 120;
 export const MAX_WIKI_IFRAME_HEIGHT_PX = 2000;

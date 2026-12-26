@@ -2,6 +2,7 @@ import { mergeAttributes, Node } from "@tiptap/core";
 import { parseHttpUrl } from "./parseHttpUrl.js";
 import { walkWikiContent } from "./walkWikiContent.js";
 import { renderWikiBlockedPlaceholder } from "./wikiBlockedPlaceholder.js";
+import { WikiEmbedProvider } from "./wikiEmbedProvider.js";
 import {
   WIKI_WIDE_WIDTH_PX,
   wikiAlignAttribute,
@@ -9,16 +10,6 @@ import {
   wikiWidthPxAttribute,
   type WikiNodeAlignment,
 } from "./wikiResizableNodes.js";
-
-/** "iframe" is the generic, allowlist-validated website embed. */
-const WIKI_EMBED_PROVIDERS = [
-  "youtube",
-  "twitch",
-  "spotify",
-  "google",
-  "iframe",
-] as const;
-type WikiEmbedProvider = (typeof WIKI_EMBED_PROVIDERS)[number];
 
 declare module "@tiptap/core" {
   interface Commands<ReturnType> {
@@ -269,16 +260,16 @@ export const normalizeWikiEmbedUrl = (
   if (!url) return null;
 
   const youtube = normalizeYoutubeUrl(url);
-  if (youtube) return { provider: "youtube", src: youtube };
+  if (youtube) return { provider: WikiEmbedProvider.Youtube, src: youtube };
 
   const twitch = normalizeTwitchUrl(url);
-  if (twitch) return { provider: "twitch", src: twitch };
+  if (twitch) return { provider: WikiEmbedProvider.Twitch, src: twitch };
 
   const spotify = normalizeSpotifyUrl(url);
-  if (spotify) return { provider: "spotify", src: spotify };
+  if (spotify) return { provider: WikiEmbedProvider.Spotify, src: spotify };
 
   const google = normalizeGoogleUrl(url);
-  if (google) return { provider: "google", src: google };
+  if (google) return { provider: WikiEmbedProvider.Google, src: google };
 
   return null;
 };
@@ -306,7 +297,7 @@ export const collectWikiIframeSrcs = (content: unknown): string[] => {
   walkWikiContent(content, (node) => {
     if (
       node.type === "wikiEmbed" &&
-      node.attrs?.provider === "iframe" &&
+      node.attrs?.provider === WikiEmbedProvider.Iframe &&
       typeof node.attrs.src === "string"
     )
       srcs.add(node.attrs.src);
@@ -333,7 +324,7 @@ export const isAllowedWikiEmbedSrc = (
   const [first, second, third, fourth] = segments;
 
   switch (provider) {
-    case "youtube":
+    case WikiEmbedProvider.Youtube:
       return (
         url.hostname === "www.youtube-nocookie.com" &&
         segments.length === 2 &&
@@ -342,7 +333,7 @@ export const isAllowedWikiEmbedSrc = (
         YOUTUBE_ID_PATTERN.test(second)
       );
 
-    case "twitch":
+    case WikiEmbedProvider.Twitch:
       return (
         (url.hostname === "player.twitch.tv" && segments.length === 0) ||
         (url.hostname === "clips.twitch.tv" &&
@@ -350,7 +341,7 @@ export const isAllowedWikiEmbedSrc = (
           first === "embed")
       );
 
-    case "spotify":
+    case WikiEmbedProvider.Spotify:
       return (
         url.hostname === "open.spotify.com" &&
         segments.length === 3 &&
@@ -359,7 +350,7 @@ export const isAllowedWikiEmbedSrc = (
         SPOTIFY_TYPES.includes(second)
       );
 
-    case "google":
+    case WikiEmbedProvider.Google:
       if (url.hostname === "docs.google.com")
         return (
           segments.length === 4 &&
@@ -381,7 +372,7 @@ export const isAllowedWikiEmbedSrc = (
         fourth === "preview"
       );
 
-    case "iframe":
+    case WikiEmbedProvider.Iframe:
       return isWikiIframeSrcAllowed(src, iframeAllowlist);
 
     default:
@@ -444,13 +435,13 @@ export const WikiEmbed = Node.create<WikiEmbedOptions>({
     if (!isAllowedWikiEmbedSrc(provider, src, this.options.iframeAllowlist))
       return renderWikiBlockedPlaceholder(
         HTMLAttributes,
-        provider === "iframe"
+        provider === WikiEmbedProvider.Iframe
           ? `Eingebettete Inhalte von dieser Domain sind nicht erlaubt: ${String(src ?? "")}`
           : undefined,
       );
 
     let iframeSrc = String(src);
-    if (provider === "twitch") {
+    if (provider === WikiEmbedProvider.Twitch) {
       /**
        * Twitch requires the embedding site's hostname as `parent` — it is
        * appended at render time so stored documents stay host-independent.
@@ -471,7 +462,7 @@ export const WikiEmbed = Node.create<WikiEmbedOptions>({
            * Generic websites are untrusted and run sandboxed; the dedicated
            * providers keep their player-specific permissions.
            */
-          ...(provider === "iframe"
+          ...(provider === WikiEmbedProvider.Iframe
             ? {
                 sandbox:
                   "allow-scripts allow-same-origin allow-forms allow-popups allow-presentation",
@@ -479,7 +470,7 @@ export const WikiEmbed = Node.create<WikiEmbedOptions>({
               }
             : {
                 allow:
-                  provider === "youtube"
+                  provider === WikiEmbedProvider.Youtube
                     ? "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                     : "autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture",
               }),

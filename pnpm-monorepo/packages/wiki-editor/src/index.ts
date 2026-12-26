@@ -42,6 +42,7 @@ export {
   isWikiIframeSrcAllowed,
   normalizeWikiEmbedUrl,
 } from "./wikiEmbedNode.js";
+export { WikiEmbedProvider } from "./wikiEmbedProvider.js";
 export {
   WIKI_FLOAT_IMAGE_FALLBACK_WIDTH_PX,
   WIKI_FLOAT_IMAGE_SIDES,

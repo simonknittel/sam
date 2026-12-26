@@ -1,7 +1,10 @@
 "use client";
 
 import { runAction } from "@/modules/actions/utils/runAction";
-import { normalizeWikiEmbedUrl } from "@sam-monorepo/wiki-editor";
+import {
+  normalizeWikiEmbedUrl,
+  WikiEmbedProvider,
+} from "@sam-monorepo/wiki-editor";
 import { NodeSelection } from "@tiptap/pm/state";
 import type { Editor } from "@tiptap/react";
 import { validateWikiIframeSrc } from "../actions/validateWikiIframeSrc";
@@ -40,12 +43,15 @@ const getReplacedEmbedLayout = (editor: Editor): PreviousEmbedLayout | null => {
  * height/aspect ratio), so the layout only carries over while the update
  * stays on the same side of that boundary.
  */
-const withPreviousLayout = <T extends { readonly provider: string }>(
+const withPreviousLayout = <T extends { readonly provider: WikiEmbedProvider }>(
   attributes: T,
   previous: PreviousEmbedLayout | null,
 ): T => {
   if (!previous) return attributes;
-  if ((previous.provider === "iframe") !== (attributes.provider === "iframe"))
+  if (
+    (previous.provider === WikiEmbedProvider.Iframe) !==
+    (attributes.provider === WikiEmbedProvider.Iframe)
+  )
     return attributes;
   return {
     ...attributes,
@@ -86,7 +92,7 @@ export const insertWikiEmbedFromUrl = async (
     .focus()
     .setWikiEmbed(
       withPreviousLayout(
-        { provider: "iframe" as const, src: trimmed },
+        { provider: WikiEmbedProvider.Iframe, src: trimmed },
         previous,
       ),
     )
