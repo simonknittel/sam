@@ -137,7 +137,9 @@ test("a new task stays new until the viewer opens it, also after a back navigati
   await page.goBack();
   await expect(page).toHaveURL(/\/app\/dashboard$/);
   // Only the dashboard shows it, thus the task page is gone
-  await expect(page.getByRole("heading", { name: "Spynet" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Mein Profil" }),
+  ).toBeVisible();
   await expect(sectionByHeading(page, "Neue Tasks")).toHaveCount(0);
   await openAppsPopover(page);
   await expect(appDot(page, "Tasks")).toHaveCount(0);
@@ -368,7 +370,9 @@ test("tasks from before the start of the read markers and invisible tasks are no
   await signIn(viewer.user);
 
   await page.goto("/app/dashboard");
-  await expect(page.getByRole("heading", { name: "Spynet" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Mein Profil" }),
+  ).toBeVisible();
   await expect(sectionByHeading(page, "Neue Tasks")).toHaveCount(0);
   await openAppsPopover(page);
   await expect(appDot(page, "Tasks")).toHaveCount(0);

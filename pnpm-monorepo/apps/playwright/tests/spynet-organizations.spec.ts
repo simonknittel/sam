@@ -5,12 +5,16 @@ import {
   OrganizationMembershipVisibility,
   type PrismaClient,
 } from "@sam-monorepo/database/client";
+import {
+  openAppCreateForm,
+  openAppCreateMenu,
+} from "../fixtures/app-create-menu";
 import { expectAuditEvents } from "../fixtures/audit";
+import { menuOf, searchInMenu } from "../fixtures/command-menu";
 import { countLockWaits, startParallelChange } from "../fixtures/database";
 import { createCitizen } from "../fixtures/factories";
 import {
   clickUntilVisible,
-  fillUntilVisible,
   FORBIDDEN_TEXT,
   modal,
   NOT_FOUND_TEXT,
@@ -81,18 +85,19 @@ test("an organization is created, staffed and cleared out again", async ({
 }) => {
   const admin = await createCitizen(prisma, {
     handle: "spynet-organisator",
-    permissionStrings: ORGANIZATION_ADMIN_PERMISSIONS,
+    permissionStrings: [...ORGANIZATION_ADMIN_PERMISSIONS, "citizen;create"],
   });
   const member = await createCitizen(prisma, { handle: "org-mitglied" });
 
   await signIn(admin.user);
   await page.goto("/app/spynet");
-
+  const createMenu = await openAppCreateMenu(page, "Citizen oder Organisation");
+  await expect(createMenu.getByRole("button")).toHaveText([
+    "Citizen",
+    "Organisation",
+  ]);
   const createDialog = modal(page, "Neue Organisation");
-  await clickUntilVisible(
-    page.getByRole("button", { name: "Organisation" }),
-    createDialog,
-  );
+  await createMenu.getByRole("button", { name: "Organisation" }).click();
   await createDialog.getByLabel("Spectrum ID").fill("TESTORG");
   await createDialog.getByLabel("Name").fill("Testorganisation");
   await createDialog.getByRole("button", { name: "Anlegen" }).click();
@@ -200,13 +205,9 @@ test("an organization with a known Spectrum ID is not created again", async ({
   });
 
   await signIn(admin.user);
-  await page.goto("/app/spynet");
-
   const createDialog = modal(page, "Neue Organisation");
-  await clickUntilVisible(
-    page.getByRole("button", { name: "Organisation" }),
-    createDialog,
-  );
+  await page.goto("/app/spynet");
+  await openAppCreateForm(page, "Organisation", createDialog);
   await createDialog.getByLabel("Spectrum ID").fill("TESTORG");
   await createDialog.getByLabel("Name").fill("Zweite Organisation");
   await createDialog.getByRole("button", { name: "Anlegen" }).click();
@@ -220,7 +221,7 @@ test("an organization with a known Spectrum ID is not created again", async ({
   await expect(createDialog.getByLabel("Name")).toHaveValue(
     "Zweite Organisation",
   );
-  await expect(page).toHaveURL("/app/spynet");
+  await expect(page).toHaveURL("/app/spynet/birthdays");
 
   expect(await prisma.organization.count()).toBe(1);
   expect(
@@ -1037,19 +1038,13 @@ test("without the membership permission the organization page is forbidden, not 
   await expect(retryButton).toHaveCount(0);
 
   /**
-   * The Spynet search leads such a viewer to the page with a client
-   * navigation. A marker on `window` survives only a client navigation.
+   * The search leads such a viewer to the page with a client navigation. A
+   * marker on `window` survives only a client navigation.
    */
-  await page.goto("/app/dashboard");
-  const hit = page
-    .getByRole("listbox")
+  const hit = menuOf(page)
     .getByRole("option")
-    .filter({ hasText: `Internal ID: ${organization.id}` });
-  await fillUntilVisible(
-    page.getByRole("combobox", { name: "Spynet durchsuchen" }),
-    "Testorganisation",
-    hit,
-  );
+    .filter({ hasText: "Testorganisation" });
+  await searchInMenu(page, "Testorganisation", hit);
   await page.evaluate(() => {
     Object.assign(window, { clientNavigationMarker: true });
   });

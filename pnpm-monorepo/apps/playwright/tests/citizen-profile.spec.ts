@@ -390,14 +390,14 @@ test("the dashboard tile shows the profile of the own citizen", async ({
   await signIn(citizen.user);
   await page.goto("/app/dashboard");
 
-  const spynetSection = sectionByHeading(page, "Spynet");
-  await expect(spynetSection).toContainText(citizen.entity.handle!);
-  await expect(spynetSection).toContainText("Europe/Berlin");
+  const profileTile = sectionByHeading(page, "Mein Profil");
+  await expect(profileTile).toContainText(citizen.entity.handle!);
+  await expect(profileTile).toContainText("Europe/Berlin");
   await expect(
-    spynetSection.getByRole("link", { name: "Spynet öffnen" }),
+    profileTile.getByRole("link", { name: "Spynet öffnen" }),
   ).toHaveAttribute("href", `/app/spynet/citizen/${citizen.entity.id}`);
 
-  await expectMetricLinks(spynetSection, citizen.entity.id);
+  await expectMetricLinks(profileTile, citizen.entity.id);
 });
 
 test("the dashboard tile hides what the own permissions do not cover", async ({
@@ -415,13 +415,13 @@ test("the dashboard tile hides what the own permissions do not cover", async ({
   await signIn(citizen.user);
   await page.goto("/app/dashboard");
 
-  const spynetSection = sectionByHeading(page, "Spynet");
-  await expect(spynetSection).toContainText(citizen.entity.handle!);
-  await expect(spynetSection).not.toContainText("SILC");
-  await expect(spynetSection).not.toContainText("Strafpunkte");
+  const profileTile = sectionByHeading(page, "Mein Profil");
+  await expect(profileTile).toContainText(citizen.entity.handle!);
+  await expect(profileTile).not.toContainText("SILC");
+  await expect(profileTile).not.toContainText("Strafpunkte");
 
-  await expect(spynetSection).toContainText("Flotte");
-  await expect(spynetSection.getByRole("link", { name: "Flotte" })).toHaveCount(
+  await expect(profileTile).toContainText("Flotte");
+  await expect(profileTile.getByRole("link", { name: "Flotte" })).toHaveCount(
     0,
   );
 });
@@ -660,7 +660,7 @@ test.describe("birthdays", () => {
     await signIn(birthdayChild.user);
 
     await page.goto("/app/dashboard");
-    const profileTile = sectionByHeading(page, "Spynet");
+    const profileTile = sectionByHeading(page, "Mein Profil");
     await expect(birthdayHats(profileTile).first()).toBeVisible();
     await expect(profileTile).toContainText("Happy Birthday");
     await expect(

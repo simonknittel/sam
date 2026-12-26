@@ -6,8 +6,7 @@ import { SuspenseWithErrorBoundaryTile } from "@/modules/common/components/Suspe
 import { ErrorBoundary } from "@/modules/common/components/SuspenseWithErrorBoundaryTile/ErrorBoundary";
 import { DashboardFooter } from "@/modules/dashboard/components/DashboardFooter";
 import { DashboardGreetingBanner } from "@/modules/dashboard/components/DashboardGreetingBanner";
-import { SeasonalSpynetSearchTileSlot } from "@/modules/seasonal-events/components/SeasonalSpynetSearchTileSlot";
-import { SpynetSearchTile } from "@/modules/spynet/components/SpynetSearchTile/SpynetSearchTile";
+import { SeasonalProfileTileSlot } from "@/modules/seasonal-events/components/SeasonalProfileTileSlot";
 import { TasksDashboardTile } from "@/modules/tasks/components/DashboardTile";
 import { NewTasksDashboardTile } from "@/modules/tasks/components/NewTasksDashboardTile";
 import { WikiDashboardPageTile } from "@/modules/wiki/components/WikiDashboardPageTile";
@@ -22,13 +21,7 @@ export default async function Page() {
   );
   if (!authentication.session.entity) forbidden();
 
-  const [canCitizenRead, canOrgRead, canTaskRead] = await Promise.all([
-    authentication.authorize("citizen", "read"),
-    authentication.authorize("organization", "read"),
-    authentication.authorize("task", "read"),
-  ]);
-
-  const showSpynetSearchTile = canCitizenRead || canOrgRead;
+  const canTaskRead = await authentication.authorize("task", "read");
 
   return (
     <div className="flex flex-col gap-6">
@@ -56,19 +49,16 @@ export default async function Page() {
 
           <section className="flex flex-none flex-col gap-0.5">
             <h2 className="mb-2 self-start font-mono text-lg text-white/60 uppercase">
-              Spynet
+              Mein Profil
             </h2>
 
-            {showSpynetSearchTile && (
-              <div className="relative">
-                <SpynetSearchTile />
-                <SeasonalSpynetSearchTileSlot />
-              </div>
-            )}
+            <div className="relative">
+              <SuspenseWithErrorBoundaryTile>
+                <ProfileTile citizenId={authentication.session.entity.id} />
+              </SuspenseWithErrorBoundaryTile>
 
-            <SuspenseWithErrorBoundaryTile>
-              <ProfileTile citizenId={authentication.session.entity.id} />
-            </SuspenseWithErrorBoundaryTile>
+              <SeasonalProfileTileSlot />
+            </div>
           </section>
 
           <SuspenseWithErrorBoundaryTile>

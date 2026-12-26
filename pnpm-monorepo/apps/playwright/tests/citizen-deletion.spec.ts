@@ -1,10 +1,12 @@
-import type { Locator, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import {
   EventSource,
   OrganizationMembershipType,
   OrganizationMembershipVisibility,
 } from "@sam-monorepo/database/client";
+import { openAppCreateForm } from "../fixtures/app-create-menu";
 import { expectAuditEvents } from "../fixtures/audit";
+import { menuOf, searchInSpynet } from "../fixtures/command-menu";
 import {
   createAppEvent,
   createCitizen,
@@ -15,7 +17,6 @@ import {
 import {
   clickUntilVisible,
   DELETED_TEXT,
-  fillUntilVisible,
   modal,
   NOT_FOUND_TEXT,
   sectionByHeading,
@@ -24,21 +25,8 @@ import { expect, test } from "../fixtures/test";
 
 const DELETED_CITIZEN_LABEL = "Gelöschter Citizen";
 
-/**
- * A new page load for each search, see searchInTile in spynet-search.spec.ts
- */
-const searchInTile = async (page: Page, query: string, reaction: Locator) => {
-  await page.goto("/app/dashboard");
-  await fillUntilVisible(
-    page.getByRole("combobox", { name: "Spynet durchsuchen" }),
-    query,
-    reaction,
-  );
-};
-
 const searchHitOf = (page: Page, citizenId: string) =>
-  page
-    .getByRole("listbox")
+  menuOf(page)
     .getByRole("option")
     .filter({ hasText: `Internal ID: ${citizenId}` });
 
@@ -112,7 +100,11 @@ test("a deleted citizen leaves the lists and its records name it as deleted", as
   await synchronizeSearchIndex();
   await signIn(admin.user);
 
-  await searchInTile(page, "verschwinder", searchHitOf(page, target.entity.id));
+  await searchInSpynet(
+    page,
+    "verschwinder",
+    searchHitOf(page, target.entity.id),
+  );
 
   await page.goto(`/app/spynet/citizen/${target.entity.id}`);
 
@@ -165,7 +157,11 @@ test("a deleted citizen leaves the lists and its records name it as deleted", as
   await expect(page.getByText(NOT_FOUND_TEXT)).toBeVisible();
 
   // The search index still contains the citizen
-  await searchInTile(page, "verschwinder", page.getByText("Keine Ergebnisse"));
+  await searchInSpynet(
+    page,
+    "verschwinder",
+    menuOf(page).getByText("Keine Ergebnisse"),
+  );
 
   await page.goto(`/app/events/${event.id}/participants`);
   await expect(page.getByText(DELETED_CITIZEN_LABEL)).toBeVisible();
@@ -275,13 +271,9 @@ test("a citizen can be added again with the Spectrum ID of a deleted one", async
   });
 
   await signIn(admin.user);
-  await page.goto("/app/spynet");
-
   const createDialog = modal(page, "Neuer Citizen");
-  await clickUntilVisible(
-    page.getByRole("button", { name: "Citizen" }),
-    createDialog,
-  );
+  await page.goto("/app/spynet");
+  await openAppCreateForm(page, "Citizen", createDialog);
   await createDialog.getByLabel("Spectrum ID").fill("RUECKKEHRER");
   await createDialog.getByRole("button", { name: "Anlegen" }).click();
 

@@ -83,7 +83,10 @@ const GATED_ROUTES = [
  */
 const OPEN_ROUTES: readonly [route: string, marker: (page: Page) => Locator][] =
   [
-    ["/app/dashboard", (page) => page.getByRole("heading", { name: "Spynet" })],
+    [
+      "/app/dashboard",
+      (page) => page.getByRole("heading", { name: "Mein Profil" }),
+    ],
     ["/app/apps", (page) => page.getByRole("link", { name: "Changelog" })],
     /** The search finds only what the viewer can see in the apps */
     [

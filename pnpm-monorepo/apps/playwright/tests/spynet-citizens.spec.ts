@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { ConfirmationStatus, type Prisma } from "@sam-monorepo/database/client";
+import { openAppCreateForm } from "../fixtures/app-create-menu";
 import { expectAuditEvents } from "../fixtures/audit";
 import { startParallelChange } from "../fixtures/database";
 import {
@@ -48,13 +49,9 @@ test("a citizen is created from a Spectrum ID", async ({
   });
 
   await signIn(admin.user);
-  await page.goto("/app/spynet");
-
   const createDialog = modal(page, "Neuer Citizen");
-  await clickUntilVisible(
-    page.getByRole("button", { name: "Citizen" }),
-    createDialog,
-  );
+  await page.goto("/app/spynet");
+  await openAppCreateForm(page, "Citizen", createDialog);
   await createDialog.getByLabel("Spectrum ID").fill("NEWCOMER");
   await createDialog.getByRole("button", { name: "Anlegen" }).click();
 
@@ -90,13 +87,9 @@ test("a Spectrum ID of only spaces creates no citizen, and a known Spectrum ID o
   });
 
   await signIn(admin.user);
-  await page.goto("/app/spynet");
-
   const createDialog = modal(page, "Neuer Citizen");
-  await clickUntilVisible(
-    page.getByRole("button", { name: "Citizen" }),
-    createDialog,
-  );
+  await page.goto("/app/spynet");
+  await openAppCreateForm(page, "Citizen", createDialog);
   await createDialog.getByLabel("Spectrum ID").fill("   ");
   await createDialog.getByRole("button", { name: "Anlegen" }).click();
   await expect(createDialog.getByText(BAD_REQUEST_TEXT)).toBeVisible();
@@ -133,13 +126,9 @@ test("a citizen that a different user creates at the same time opens, and no sec
   });
 
   await signIn(admin.user);
-  await page.goto("/app/spynet");
-
   const createDialog = modal(page, "Neuer Citizen");
-  await clickUntilVisible(
-    page.getByRole("button", { name: "Citizen" }),
-    createDialog,
-  );
+  await page.goto("/app/spynet");
+  await openAppCreateForm(page, "Citizen", createDialog);
   await createDialog.getByLabel("Spectrum ID").fill("GLEICHZEITIG");
 
   /**

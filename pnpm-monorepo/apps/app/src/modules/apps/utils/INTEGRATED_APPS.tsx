@@ -121,10 +121,6 @@ const EVENT_TEMPLATES_ACCESS: AppAccessRule = {
   check: () => hasEventTemplatesAccess(),
 };
 
-const SPYNET_SEARCH_ACCESS: AppAccessRule = {
-  permissionStrings: ["citizen;read", "organization;read"],
-};
-
 /**
  * Each integrated app, completely: a new app is one entry. Do not change an
  * id, see `AppId`.
@@ -777,18 +773,22 @@ export const INTEGRATED_APPS: IntegratedApps = {
     description: "Übersicht und Verwaltung von Citizen und Organisations",
     tags: [AppTag.Security],
     featured: true,
-    /** Each permission opens at least one page or the create buttons */
+    /** Each permission opens at least one tab */
     access: {
       permissionStrings: [
         "citizen;read",
-        "organization;read",
-        "citizen;create",
-        "organization;create",
         "spynetActivity;read",
         "noteType;manage",
         "classificationLevel;manage",
       ],
     },
+    /** No tab lists the organizations, but links and the search open them */
+    pageRules: [
+      {
+        path: "/app/spynet/organization",
+        access: { permissionStrings: ["organization;read"] },
+      },
+    ],
     commandMenu: {
       keywords: [],
       subEntries: (actor) => [
@@ -804,13 +804,14 @@ export const INTEGRATED_APPS: IntegratedApps = {
         {
           label: "Spynet durchsuchen",
           keywords: ["Profil suchen", "Citizen", "Organisationen", "Notizen"],
-          access: SPYNET_SEARCH_ACCESS,
+          access: {
+            permissionStrings: ["citizen;read", "organization;read"],
+          },
           target: { page: CommandMenuPage.SpynetSearch },
         },
       ],
     },
     navigation: [
-      { title: "Suche", url: "/app/spynet", access: SPYNET_SEARCH_ACCESS },
       {
         title: "Aktivität",
         url: "/app/spynet/activity",

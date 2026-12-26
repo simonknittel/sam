@@ -117,10 +117,7 @@ describe("the rules of the manifest", () => {
     mockDataAccess(false);
 
     expect(await tabsOf(AppId.Events, viewer)).toEqual(["Alle Events"]);
-    expect(await tabsOf(AppId.Spynet, viewer)).toEqual([
-      "Suche",
-      "Geburtstage",
-    ]);
+    expect(await tabsOf(AppId.Spynet, viewer)).toEqual(["Geburtstage"]);
     expect(await tabsOf(AppId.Wiki, viewer)).toEqual([
       "Startseite",
       "Papierkorb",
@@ -172,9 +169,11 @@ describe("the rules of the manifest", () => {
       "Mein Profil",
       "Spynet durchsuchen",
     ]);
-    expect(await subEntriesOf(createTestActor(["organization;read"]))).toEqual([
-      "Spynet durchsuchen",
-    ]);
+    expect(
+      await subEntriesOf(
+        createTestActor(["spynetActivity;read", "organization;read"]),
+      ),
+    ).toEqual(["Spynet durchsuchen"]);
 
     const activityEntry = await commandMenuEntryOf(
       AppId.Spynet,
@@ -268,6 +267,21 @@ describe("no lockout", () => {
         createTestActor(["logAnalyzer;read"]),
       ),
     ).toBe(false);
+  });
+
+  test("an organization opens with only organization;read, although the Spynet has no tab for it", async () => {
+    const spynet = INTEGRATED_APPS[AppId.Spynet];
+    const organizationReader = createTestActor(["organization;read"]);
+
+    expect(
+      await isAllowedByRule(
+        getPageAccessRule(spynet, "/app/spynet/organization/[id]"),
+        organizationReader,
+      ),
+    ).toBe(true);
+    expect(await isAllowedByRule(spynet.access, organizationReader)).toBe(
+      false,
+    );
   });
 
   test("the pages of the event templates have the rule of the templates instead of event;read", async () => {

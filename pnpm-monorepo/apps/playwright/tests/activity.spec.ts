@@ -76,9 +76,11 @@ test("the spynet activity table paginates and filters", async ({
     .getByText("Erstellt unter dem Namen");
 
   await signIn(viewer.user);
-  await page.goto("/app/spynet/activity");
+  /** The activity is the first tab of the Spynet */
+  await page.goto("/app/spynet");
 
   await expect(rows).toHaveCount(ACTIVITY_PAGE_SIZE);
+  await expect(page).toHaveURL("/app/spynet/activity");
   await expect(rows.first()).toContainText("Rolle");
   await expect(page.getByRole("button", { name: "Zurück" })).toBeDisabled();
 
