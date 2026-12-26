@@ -20,5 +20,5 @@ export const walkWikiContent = (
     }
   };
 
-  walk(content as WikiJsonContentNode);
+  walk(content);
 };

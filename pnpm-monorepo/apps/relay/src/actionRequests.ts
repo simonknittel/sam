@@ -4,9 +4,9 @@ import {
   ActionResultReason,
   CapabilityId,
   GAME_ACTIONS_CAPABILITY,
-  RateLimiter,
   type ActionRequestContent,
   type ActionResultContent,
+  type RateLimiter,
 } from "@sam-monorepo/domain";
 import {
   RELAY_INTERNAL_REQUEST_TOKEN_LIFETIME_MILLISECONDS,
@@ -145,8 +145,7 @@ export class ActionRequestBroker {
   ) {
     const pending = this.#pending.get(content.request_id);
     if (
-      pending === undefined ||
-      pending.ownerCitizenId !== ownerCitizenId ||
+      pending?.ownerCitizenId !== ownerCitizenId ||
       pending.runtimeId !== runtimeId
     ) {
       // A result after the end of the wait, or a defect of the runtime

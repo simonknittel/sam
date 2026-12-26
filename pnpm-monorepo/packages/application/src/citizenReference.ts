@@ -23,7 +23,7 @@ export type CitizenReferenceRow = Prisma.CitizenGetPayload<{
 export const toCitizenReference = (
   citizen: CitizenReferenceRow | null,
 ): CitizenReference | null =>
-  citizen && citizen.deletedAt === null
+  citizen?.deletedAt === null
     ? { id: citizen.id, handle: citizen.handle }
     : null;
 

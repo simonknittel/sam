@@ -154,12 +154,12 @@ test("gives the own entries, the live window of the valid live grants and the ol
   await createLogEntryRow(viewerId, getTimeBeforeNow(10 * DAY_MILLISECONDS));
   await createLogEntryRow(viewerId, getTimeBeforeNow(HOUR_MILLISECONDS));
   for (const owner of owners) {
-    await createLogEntryRow(owner!.id, getTimeBeforeNow(HOUR_MILLISECONDS));
+    await createLogEntryRow(owner.id, getTimeBeforeNow(HOUR_MILLISECONDS));
     await createLogEntryRow(
-      owner!.id,
+      owner.id,
       getTimeBeforeNow(100 * MINUTE_MILLISECONDS),
     );
-    await createLogEntryRow(owner!.id, historyEventAt);
+    await createLogEntryRow(owner.id, historyEventAt);
   }
   const { context } = createTestApplicationContext();
 

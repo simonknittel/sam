@@ -1,10 +1,10 @@
 import { EventActivityType } from "@sam-monorepo/database/browser";
 import type { Citizen, Event, Prisma } from "@sam-monorepo/database/client";
 import {
-  AuditEventType,
-  EventInvitationAnswer,
   NotificationKind,
   type AuditEventInput,
+  type AuditEventType,
+  type EventInvitationAnswer,
 } from "@sam-monorepo/domain";
 import type { Notification } from "../context.js";
 import { createEventActivity } from "./eventActivity.js";

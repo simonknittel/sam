@@ -573,14 +573,14 @@ describe("save", () => {
     ).rejects.toMatchObject({
       message: GameMfdErrorMessage.WidgetNotAllowed,
       details: [
-        `document.pages.0.widgets.0.width (fuel widget ${narrow!.id} on the page "Pilot"): The type fuel has a width of 3 to 8 columns`,
+        `document.pages.0.widgets.0.width (fuel widget ${narrow.id} on the page "Pilot"): The type fuel has a width of 3 to 8 columns`,
         expect.stringMatching(
           /^document\.pages\.0\.widgets\.1\.action_name \(action widget /,
         ),
         expect.stringMatching(
           /^document\.pages\.0\.widgets\.1\.hold_milliseconds \(action widget /,
         ),
-        `document.pages.0.widgets.2.type (radar widget ${unknown!.id} on the page "Pilot"): The type of the widget does not exist`,
+        `document.pages.0.widgets.2.type (radar widget ${unknown.id} on the page "Pilot"): The type of the widget does not exist`,
       ],
     });
   });

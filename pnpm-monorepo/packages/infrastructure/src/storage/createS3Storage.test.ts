@@ -21,9 +21,9 @@ const BUCKET_NAME = "uploads";
 /** One hour, the lifetime of the upload URLs of the app */
 const UPLOAD_URL_EXPIRY_SECONDS = 3_600;
 
-type Body = {
+interface Body {
   readonly transformToByteArray: () => Promise<Uint8Array>;
-};
+}
 
 const createBody = (bytes: Uint8Array): Body => ({
   transformToByteArray: vi.fn(async () => bytes),

@@ -361,14 +361,14 @@ test("gives the viewers with a valid lease and a valid grant, with their time ra
     toCitizenGrantee(historyGrantViewer.id),
   );
   for (const viewer of [withoutLease, expiredLease, otherOwnerLease])
-    await createShareGrantRow(owner.id, toCitizenGrantee(viewer!.id));
+    await createShareGrantRow(owner.id, toCitizenGrantee(viewer.id));
 
   await createLease(owner.id);
   await createLease(citizenGrantViewer.id);
   await createLease(historyGrantViewer.id);
   await createLease(roleGrantViewer.id, { ownerIds: [owner.id] });
-  await createLease(expiredLease!.id, { expiresAt: TEST_NOW });
-  await createLease(otherOwnerLease!.id, { ownerIds: [citizenGrantViewer.id] });
+  await createLease(expiredLease.id, { expiresAt: TEST_NOW });
+  await createLease(otherOwnerLease.id, { ownerIds: [citizenGrantViewer.id] });
   const { context } = createTestApplicationContext();
 
   await expect(findViewerRanges(context, owner.id)).resolves.toEqual({

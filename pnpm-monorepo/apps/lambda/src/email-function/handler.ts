@@ -1,7 +1,7 @@
 import Mailgun from "mailgun.js";
-import * as z from "zod";
+import type * as z from "zod";
 import { log } from "../common/logger";
-import { requestBodySchema } from "../email-function";
+import type { requestBodySchema } from "../email-function";
 import { env } from "./setup";
 import { emailConfirmation } from "./templates/emailConfirmation";
 

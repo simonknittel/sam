@@ -375,11 +375,11 @@ test("each problem tells the position in the document, the page, the widget and 
   ).toEqual([
     [
       "pages.0.widgets.1",
-      `The wallet widget ${wallet!.id} on the page "Pilot" overlaps the crime_stat widget ${crimeStat!.id}`,
+      `The wallet widget ${wallet.id} on the page "Pilot" overlaps the crime_stat widget ${crimeStat.id}`,
     ],
     [
       "pages.0.widgets.2",
-      `The crime_stat widget ${outside!.id} on the page "Pilot" ends at column 13 and row 2, but the page has 12 columns and 8 rows`,
+      `The crime_stat widget ${outside.id} on the page "Pilot" ends at column 13 and row 2, but the page has 12 columns and 8 rows`,
     ],
     [
       "pages.1.situations.0",

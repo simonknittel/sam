@@ -109,7 +109,7 @@ const checkLogEntry = (entry: LogEntryOfBatch): LogEntryCheck => {
 
   // The match must cover the full raw line, else text around the match passes without a check
   const match = matchLogAnalyzerEntryLine(entry.type, entry.raw_line);
-  if (!match || match.index !== 0 || match[0].length !== entry.raw_line.length)
+  if (match?.index !== 0 || match[0].length !== entry.raw_line.length)
     return refuse(LogEntryProblem.PatternMismatch);
 
   const isoDate = takesTimeOfPrecedingLine(entry.type)

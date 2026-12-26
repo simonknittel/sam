@@ -158,7 +158,7 @@ export const runWikiPagePermissionsWrite = async (
       prisma.$transaction(async (transaction) => {
         const lockedPages = await lockWikiPages(transaction, lockedPageIds);
         const lockedPage = lockedPages.find(({ id }) => id === pageId);
-        if (!lockedPage || lockedPage.deletedAt !== null)
+        if (lockedPage?.deletedAt !== null)
           throw new NotFoundError(WikiErrorMessage.PageNotFound);
         /**
          * Also when the dialog keeps the owner: the dialog removed the

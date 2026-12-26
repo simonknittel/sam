@@ -1,7 +1,7 @@
 import {
   WikiPageEditability,
-  WikiPageUploadability,
   WikiPageVisibility,
+  type WikiPageUploadability,
 } from "@sam-monorepo/database/browser";
 import { mergeAccessGrants, type AccessGrant } from "./accessGrant.js";
 import { AccessGranteeKind, type AccessGrantee } from "./accessGrantee.js";

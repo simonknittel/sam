@@ -415,7 +415,7 @@ type AuditJsonValue =
  */
 // eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- See `WikiPageAuditScope`
 type ReadAuditEventData = {
-  arguments: { [key: string]: AuditJsonValue };
+  arguments: Record<string, AuditJsonValue>;
 };
 
 /**

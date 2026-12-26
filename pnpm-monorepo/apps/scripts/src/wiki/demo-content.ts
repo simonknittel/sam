@@ -215,7 +215,7 @@ const details = (summary: string, ...content: DemoNode[]): DemoNode => ({
  */
 const embed = (provider: string, url: string): DemoNode => {
   const normalized = normalizeWikiEmbedUrl(url);
-  if (!normalized || normalized.provider !== provider)
+  if (normalized?.provider !== provider)
     throw new Error(`URL did not normalize to a ${provider} embed: ${url}`);
   return { type: "wikiEmbed", attrs: normalized };
 };

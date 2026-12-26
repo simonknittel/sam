@@ -67,7 +67,7 @@ export const parseClientId = (
   allowInsecureLoopback: boolean,
 ): URL | null => {
   const url = URL.parse(clientId);
-  if (!url || url.href !== clientId) return null;
+  if (url?.href !== clientId) return null;
 
   // `URL.hash` is empty also for a URL that ends with "#"
   if (clientId.includes("#") || url.username || url.password) return null;

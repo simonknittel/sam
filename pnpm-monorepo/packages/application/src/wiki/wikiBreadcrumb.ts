@@ -16,8 +16,7 @@ export const collectVisibleWikiPageAncestors = (
     .flatMap((ancestorId) => {
       const ancestor = scope.pagesById.get(ancestorId);
 
-      return ancestor &&
-        ancestor.deletedAt === null &&
+      return ancestor?.deletedAt === null &&
         scope.permissions.get(ancestor.id)?.canRead
         ? [ancestor]
         : [];

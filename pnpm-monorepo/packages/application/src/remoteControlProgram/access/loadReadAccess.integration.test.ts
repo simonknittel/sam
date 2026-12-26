@@ -262,11 +262,11 @@ test("gives no access to a viewer who does not pass the clearance page or misses
     VIEWER_PERMISSIONS,
   );
   await prisma.user.update({
-    where: { id: banned!.userId! },
+    where: { id: banned.userId! },
     data: { bannedAt: TEST_NOW },
   });
   await prisma.user.update({
-    where: { id: unconfirmed!.userId! },
+    where: { id: unconfirmed.userId! },
     data: { emailVerified: null },
   });
   const { context } = createTestApplicationContext();
@@ -277,11 +277,11 @@ test("gives no access to a viewer who does not pass the clearance page or misses
     viewers: [
       cleared,
       withoutClearance,
-      banned!,
-      unconfirmed!,
-      withoutTwoFactor!,
-      withoutConsumerPermission!,
-      withoutRemoteControlProgramUse!,
+      banned,
+      unconfirmed,
+      withoutTwoFactor,
+      withoutConsumerPermission,
+      withoutRemoteControlProgramUse,
       withoutUser,
     ].map(({ id }) => ({ citizenId: id, adminMode: false })),
   });
@@ -291,7 +291,7 @@ test("gives no access to a viewer who does not pass the clearance page or misses
       isGranted ? [citizenId] : [],
     ),
     // The consumer checks its own permission, for example `logAnalyzer;read`
-  ).toEqual([cleared.id, withoutConsumerPermission!.id]);
+  ).toEqual([cleared.id, withoutConsumerPermission.id]);
 });
 
 test("lets admin mode replace the permissions of an admin, but never a grant", async () => {

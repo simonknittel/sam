@@ -154,8 +154,7 @@ export const authenticateRuntimeConnection = (
     if (user.bannedAt)
       throw new ForbiddenError(RemoteControlProgramErrorMessage.UserBanned);
 
-    const citizen =
-      user.citizen && user.citizen.deletedAt === null ? user.citizen : null;
+    const citizen = user.citizen?.deletedAt === null ? user.citizen : null;
     if (!citizen)
       throw new ForbiddenError(RemoteControlProgramErrorMessage.CitizenMissing);
     // The user has a different citizen now: the runtime gets a new token

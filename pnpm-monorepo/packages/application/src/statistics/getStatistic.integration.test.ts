@@ -1,7 +1,7 @@
 import { prisma } from "@sam-monorepo/database";
 import { EventSource } from "@sam-monorepo/database/client";
 import { beforeEach, expect, test } from "vitest";
-import * as z from "zod";
+import type * as z from "zod";
 import {
   createTestActor,
   createTestApplicationContext,

@@ -35,7 +35,9 @@ export const EVENT_ACCESS_SELECT = {
   },
 } as const satisfies Prisma.EventSelect;
 
-type EventGrantsInput = { readonly accessGrants: readonly AccessGrantRow[] };
+interface EventGrantsInput {
+  readonly accessGrants: readonly AccessGrantRow[];
+}
 
 /** An "everyone" grant makes the event public */
 export const getEventVisibility = (event: EventGrantsInput): EventVisibility =>

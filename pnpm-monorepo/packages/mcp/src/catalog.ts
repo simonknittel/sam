@@ -4,7 +4,11 @@ import {
   type CatalogTool,
   type ToolCatalogEntry,
 } from "./toolDefinition.js";
-import { TOOL_GROUP_ORDER, TOOL_GROUP_TITLES, ToolGroup } from "./toolGroup.js";
+import {
+  TOOL_GROUP_ORDER,
+  TOOL_GROUP_TITLES,
+  type ToolGroup,
+} from "./toolGroup.js";
 import { changelogTools } from "./tools/changelog/index.js";
 import { eventsTools } from "./tools/events/index.js";
 import { fleetTools } from "./tools/fleet/index.js";

@@ -96,7 +96,7 @@ export const findWikiSearchPages = async (
     [...scope.permissions].flatMap(([pageId, permissions]) => {
       const page = scope.pagesById.get(pageId);
 
-      return page && page.deletedAt === null && permissions.canRead
+      return page?.deletedAt === null && permissions.canRead
         ? [[pageId, page] as const]
         : [];
     }),

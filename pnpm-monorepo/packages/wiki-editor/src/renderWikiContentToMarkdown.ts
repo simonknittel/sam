@@ -1,4 +1,3 @@
-import type { JSONContent } from "@tiptap/core";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { renderToMarkdown } from "@tiptap/static-renderer/pm/markdown";
 import { formatWikiAttachmentSize } from "./formatWikiAttachmentSize.js";
@@ -365,7 +364,7 @@ export const renderWikiContentToMarkdown = (
   if (!content || typeof content !== "object") return "";
 
   const markdown = renderToMarkdown({
-    content: content as JSONContent,
+    content,
     extensions: getWikiEditorExtensions(),
     options: {
       nodeMapping: createNodeMapping(options),

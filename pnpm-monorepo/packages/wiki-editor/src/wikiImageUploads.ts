@@ -25,8 +25,7 @@ export const getWikiImageUploadId = (
   const base = parsePublicUrlBase(publicUrl);
   if (base === null || typeof src !== "string") return null;
   const url = parseHttpUrl(src);
-  if (!url || url.protocol !== base.protocol || url.host !== base.host)
-    return null;
+  if (url?.protocol !== base.protocol || url.host !== base.host) return null;
   const basePath =
     base.pathname === "/" ? "" : base.pathname.replace(/\/+$/, "");
   if (!url.pathname.startsWith(`${basePath}/`)) return null;

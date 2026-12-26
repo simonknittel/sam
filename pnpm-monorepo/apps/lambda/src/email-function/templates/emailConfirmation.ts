@@ -9,10 +9,10 @@ const subject =
 
 export const emailConfirmation = async (
   mg: Interfaces.IMailgunClient,
-  messages: Array<{
+  messages: {
     to: string;
     templateProps: Record<string, string>;
-  }>,
+  }[],
 ) => {
   const htmlEmail = await renderHtmlEmail({
     baseUrl: "%recipient.baseUrl%",

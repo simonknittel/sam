@@ -1,7 +1,7 @@
 import * as z from "zod";
 import {
   CAPABILITY_CATALOG,
-  CapabilityId,
+  type CapabilityId,
   ConnectorId,
   GAME_SESSION_CAPABILITY,
   LOCATION_CAPABILITY,

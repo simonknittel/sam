@@ -104,10 +104,7 @@ export const listCitizenNotes = async (
   requirePermission(actor, "citizen", "read");
 
   const position = decodeCursor(input.cursor);
-  if (
-    input.cursor &&
-    (!position || position.sourceKey !== NOTE_CURSOR_SOURCE_KEY)
-  )
+  if (input.cursor && position?.sourceKey !== NOTE_CURSOR_SOURCE_KEY)
     throw new ValidationError("Unknown cursor");
 
   /**

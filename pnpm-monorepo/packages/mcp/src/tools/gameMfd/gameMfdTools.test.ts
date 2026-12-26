@@ -3,8 +3,8 @@ import {
   type ApplicationContext,
 } from "@sam-monorepo/application";
 import {
-  DashboardWidgetSettings,
   isDashboardWidgetAllowed,
+  type DashboardWidgetSettings,
   type PermissionSet,
 } from "@sam-monorepo/domain";
 import { expect, test } from "vitest";

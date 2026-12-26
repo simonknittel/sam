@@ -1,8 +1,8 @@
 import {
-  SearchContentStatus,
   SearchContentType,
   SearchMatchKind,
   SearchPlace,
+  type SearchContentStatus,
 } from "@sam-monorepo/domain";
 import * as z from "zod";
 import type { Actor } from "../actor.js";

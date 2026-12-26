@@ -17,7 +17,7 @@ import type {
 import {
   isNotificationKind,
   NOTIFICATION_KINDS,
-  NotificationKind,
+  type NotificationKind,
 } from "./notificationKind.js";
 
 /**
