@@ -26,6 +26,8 @@ An item can be visible although its page is not (for example a role without `rol
 | Exact      | The words of the search, also with small typing errors, in names, tags and texts | `sam_content`: one document for each item                                             |
 | By meaning | Texts about the same topic with different words                                  | `sam_passages`: the texts in passages of up to 350 characters, each with an embedding |
 
+The exact search also finds synonyms, for example "Stealth" for "Tarnung". Their list is in [`meilisearchSynonyms.ts`](../../pnpm-monorepo/packages/infrastructure/src/search/meilisearchSynonyms.ts).
+
 A long text has many topics, and one embedding would mix them. Thus each passage has its own embedding, and an item appears with its best passage. Only wiki pages, events, tasks and notes have hits by meaning (`hasMeaning`): the other types have mostly names, and a name has no meaning that a language model can compare.
 
 The language model uses the CPU of the server for each search by meaning. The Unleash flag `DisableSearchByMeaning` turns this search off in all places, and the exact hits stay. The flag does not stop the index job: it still calculates the embeddings of new and changed texts.

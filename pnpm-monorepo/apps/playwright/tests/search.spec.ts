@@ -120,6 +120,29 @@ test("Ctrl+K finds the content that the viewer can access, and the admin mode fi
   await searchInMenu(page, "falken", secretHit);
 });
 
+test("Ctrl+K finds the synonyms of a word and the full text of an abbreviation", async ({
+  page,
+  prisma,
+  signIn,
+  synchronizeSearchIndex,
+}) => {
+  const viewer = await createCitizen(prisma, { handle: "leser" });
+  for (const title of ["Stealth", "Rules of Engagement"])
+    await createWikiPage(prisma, {
+      title,
+      visibility: WikiPageVisibilityChoice.Public,
+    });
+  await synchronizeSearchIndex();
+  await signIn(viewer.user);
+
+  const options = menuOf(page).getByRole("option");
+  await searchInMenu(page, "Tarnung", options.filter({ hasText: "Stealth" }));
+  await expect(options).toHaveCount(1);
+
+  await menuOf(page).getByPlaceholder("Suche ...").fill("ROE");
+  await expect(options).toHaveText(/Rules of Engagement/);
+});
+
 test("each finished search is recorded one time", async ({
   page,
   prisma,

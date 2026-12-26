@@ -1,3 +1,5 @@
+import { CONTENT_SYNONYMS } from "./meilisearchSynonyms.js";
+
 /** The search by meaning can be off, for example in the tests */
 export interface MeilisearchIndexOptions {
   /** Several databases can share one server, each with its own prefix */
@@ -24,6 +26,8 @@ export const EMBEDDER_NAME = "local";
  *   when they match equally.
  * - The body has German word splitting. The names have no language, because a
  *   handle is not a German word.
+ * - Meilisearch keeps the value of a setting that is not here. To remove a
+ *   setting, for example the synonyms, first send its empty value.
  */
 export const CONTENT_INDEX_SETTINGS = {
   searchableAttributes: [
@@ -46,6 +50,7 @@ export const CONTENT_INDEX_SETTINGS = {
     "exactness",
   ],
   localizedAttributes: [{ attributePatterns: ["body"], locales: ["deu"] }],
+  synonyms: CONTENT_SYNONYMS,
 } as const;
 
 /**
