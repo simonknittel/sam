@@ -1,14 +1,22 @@
 import type { Page } from "@playwright/test";
-import { ConfirmationStatus } from "@sam-monorepo/database/browser";
+import {
+  ConfirmationStatus,
+  TaskRewardType,
+  TaskVisibility,
+} from "@sam-monorepo/database/browser";
 import {
   AuditEventType,
+  SearchContentAge,
   SearchContentType,
   SearchPlace,
   WikiPageVisibilityChoice,
 } from "@sam-monorepo/domain";
+import { menuOf, searchInMenu, searchInSpynet } from "../fixtures/command-menu";
 import {
+  createAppEvent,
   createCitizen,
   createWikiPage,
+  futureEvent,
   wikiDocument,
   wikiParagraph,
 } from "../fixtures/factories";
@@ -18,6 +26,8 @@ import {
   waitForAppShellHydration,
 } from "../fixtures/interactions";
 import { expect, test } from "../fixtures/test";
+
+const DAY = 24 * 60 * 60 * 1_000;
 
 const resultsOf = (page: Page) =>
   page.locator("#main-content").getByRole("listitem");
@@ -149,6 +159,87 @@ test("Ctrl+K leads to the page with all results, which shows the text of the not
     ]);
 });
 
+test("the page with all results shows either the current content or the past events and closed tasks", async ({
+  page,
+  prisma,
+  signIn,
+  synchronizeSearchIndex,
+}) => {
+  const viewer = await createCitizen(prisma, {
+    handle: "leser",
+    permissionStrings: ["event;read", "task;read"],
+  });
+  await createAppEvent(prisma, {
+    name: "Falkenflug",
+    createdById: viewer.entity.id,
+    ...futureEvent(),
+  });
+  await createAppEvent(prisma, {
+    name: "Falkenjagd",
+    createdById: viewer.entity.id,
+    startTime: new Date(Date.now() - 2 * DAY),
+    endTime: new Date(Date.now() - DAY),
+  });
+  await prisma.task.create({
+    data: {
+      title: "Falken zählen",
+      visibility: TaskVisibility.PUBLIC,
+      rewardType: TaskRewardType.TEXT,
+      rewardTypeTextValue: "Ruhm und Ehre",
+      completedAt: new Date(),
+    },
+  });
+  await createWikiPage(prisma, {
+    title: "Falkenkunde",
+    visibility: WikiPageVisibilityChoice.Public,
+  });
+  await synchronizeSearchIndex();
+  await signIn(viewer.user);
+
+  const options = menuOf(page).getByRole("option");
+  await searchInMenu(page, "falken", options.filter({ hasText: "Falkenflug" }));
+  await expect(options).toHaveCount(3);
+  await expect(options.filter({ hasText: "Falkenkunde" })).toBeVisible();
+  await expect(options.last()).toHaveText(ALL_RESULTS_TEXT);
+
+  /** Without a hit, the menu leads to the outdated content */
+  const outdatedResultsLink = options.filter({
+    hasText: "Vergangenes und Abgeschlossenes durchsuchen",
+  });
+  await searchInMenu(page, "falkenjagd", outdatedResultsLink);
+  await outdatedResultsLink.click();
+
+  const results = resultsOf(page);
+  await expect(results).toHaveCount(1);
+  await expect(results).toContainText("Falkenjagd");
+  await expect(results).toContainText("Vergangen");
+  expect(searchParametersOf(page)).toEqual({
+    q: "falkenjagd",
+    age: SearchContentAge.Outdated,
+  });
+
+  await page.getByRole("textbox", { name: "Suchbegriff" }).fill("falken");
+  await expect(results).toHaveCount(2);
+  await expect(results.filter({ hasText: "Falkenjagd" })).toBeVisible();
+  await expect(results.filter({ hasText: "Falken zählen" })).toContainText(
+    "Erfüllt",
+  );
+  const sources = page
+    .getByRole("group", { name: "Nach Quelle filtern" })
+    .getByRole("button");
+  await expect(sources).toHaveText(["Events", "Tasks"]);
+
+  await page
+    .getByRole("radiogroup", { name: "Aktualität" })
+    .getByText("Aktuell")
+    .click();
+  await expect(results.filter({ hasText: "Falkenflug" })).toBeVisible();
+  await expect(results.filter({ hasText: "Falkenkunde" })).toBeVisible();
+  await expect(results).toHaveCount(2);
+  await expect(sources).toHaveText(["Wiki", "Events", "Tasks"]);
+  expect(searchParametersOf(page)).toEqual({ q: "falken" });
+});
+
 test("the results have pages, and a new search term starts with the first page", async ({
   page,
   prisma,
@@ -222,16 +313,8 @@ test("the Spynet search and the wiki search lead to the results of their sources
   const results = resultsOf(page);
   const link = allResultsLink(page);
 
-  await page.goto("/app/dashboard");
-  await fillUntilVisible(
-    page.getByRole("combobox", { name: "Spynet durchsuchen" }),
-    "falken",
-    link,
-  );
-  // From the input, the arrow up goes to the last entry
-  await page.keyboard.press("ArrowUp");
-  await expect(link).toHaveAttribute("data-highlighted", "");
-  await page.keyboard.press("Enter");
+  await searchInSpynet(page, "falken", link);
+  await link.click();
   await expect(results).toHaveCount(2);
   await expect(results.filter({ hasText: "Falkenkunde" })).toHaveCount(0);
   expect(searchParametersOf(page)).toEqual({

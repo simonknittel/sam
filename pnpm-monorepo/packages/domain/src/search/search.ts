@@ -27,6 +27,17 @@ export enum SearchContentStatus {
   Expired = "expired",
 }
 
+export enum SearchContentAge {
+  /** All items without a `SearchContentStatus` */
+  Current = "current",
+  /** Only the items with a `SearchContentStatus` */
+  Outdated = "outdated",
+}
+
+/** The types whose items can have a `SearchContentStatus` */
+export const OUTDATABLE_SEARCH_CONTENT_TYPES: ReadonlySet<SearchContentType> =
+  new Set([SearchContentType.Event, SearchContentType.Task]);
+
 /** Why a hit is in the results */
 export enum SearchMatchKind {
   /** The words of the search are in the content */

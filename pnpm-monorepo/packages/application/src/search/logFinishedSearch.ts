@@ -1,4 +1,8 @@
-import type { SearchContentType, SearchPlace } from "@sam-monorepo/domain";
+import type {
+  SearchContentAge,
+  SearchContentType,
+  SearchPlace,
+} from "@sam-monorepo/domain";
 import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
 
@@ -7,6 +11,8 @@ export interface FinishedSearch {
   readonly query: string;
   /** The filter of the search. Undefined without a filter. */
   readonly types?: readonly SearchContentType[] | undefined;
+  /** Undefined when the search found current and outdated items */
+  readonly age?: SearchContentAge | undefined;
   readonly exactHitCount: number;
   /** Null when the search by meaning did not run or did not answer in time */
   readonly meaningHitCount: number | null;
@@ -30,11 +36,12 @@ export interface FinishedSearch {
 export const logFinishedSearch = (
   { log }: Pick<ApplicationContext, "log">,
   actor: Actor,
-  { openedHit, durationMilliseconds, types, ...search }: FinishedSearch,
+  { openedHit, durationMilliseconds, types, age, ...search }: FinishedSearch,
 ) => {
   log.info("Search finished", {
     ...search,
     types: types?.join(",") ?? null,
+    age: age ?? null,
     durationMilliseconds: Math.round(durationMilliseconds),
     userId: actor.userId,
     citizenId: actor.citizen?.id ?? null,

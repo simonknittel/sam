@@ -1,6 +1,6 @@
 # Search
 
-One search index holds the content of all apps. Ctrl+K, the Spynet search, the wiki search and the MCP tools find their hits in it. Below the breakpoint `lg`, a button in the flyout of the mobile action bar opens the menu of Ctrl+K. Each of these searches in the app has a link to the [results page](#the-results-page).
+One search index holds the content of all apps. Ctrl+K with its page "Spynet durchsuchen", the wiki search and the MCP tools find their hits in it. Below the breakpoint `lg`, a button in the flyout of the mobile action bar opens the menu of Ctrl+K. Each of these searches in the app has a link to the [results page](#the-results-page).
 
 ```mermaid
 flowchart LR
@@ -32,15 +32,15 @@ A long text has many topics, and one embedding would mix them. Thus each passage
 
 The language model uses the CPU of the server for each search by meaning. The Unleash flag `DisableSearchByMeaning` turns this search off in all places, and the exact hits stay. The flag does not stop the index job: it still calculates the embeddings of new and changed texts.
 
-Past events and closed tasks count less than current items. Hits by meaning show all current items first.
+Past events and closed tasks are outdated, and all other content is current (`SearchContentAge`). Ctrl+K finds only current content. A filter on the results page selects current or outdated content, and the MCP tool `search` finds both. PostgreSQL applies this filter together with the permissions, thus a closed task goes out of the hits at once. Where the search finds them, they count less than current items, and hits by meaning show all current items first.
 
-In Ctrl+K and in the Spynet searches, a user can limit the search to one type of content, and on the results page to several types. `listSearchContentTypes()` gives only the types in which the user can find something.
+In Ctrl+K, a user can limit the search to one type of content, and on the results page to several types. `listSearchContentTypes()` gives only the types in which the user can find something. While the search field of Ctrl+K is empty, its placeholder names these types one after the other.
 
-The same search runs in all places. Only the types of content are different: Ctrl+K and the MCP tool `search` find all types, the Spynet searches find the types of the app Spynet, and the wiki search finds the pages of one wiki or of one briefing. The tool settings of an MCP client do not limit the hits of `search`.
+The same search runs in all places. Only the types of content are different: Ctrl+K and the MCP tool `search` find all types, the page "Spynet durchsuchen" of Ctrl+K finds the types of the app Spynet, and the wiki search finds the pages of one wiki or of one briefing. The tool settings of an MCP client do not limit the hits of `search`.
 
 ## The results page
 
-The page `/app/search` shows all exact hits in pages, with longer previews. The search term, the types and the page are in the URL. The page shows the hits by meaning only below the first page of the exact hits, with the same limit as the other searches.
+The page `/app/search` shows all exact hits in pages, with longer previews. The search term, the filters and the page are in the URL. The page shows the hits by meaning only below the first page of the exact hits, with the same limit as the other searches.
 
 - The search gives only the items that match, never the complete index. For a search with several words, these are also the items that have only the first words. They come after the items with all words, but a past item with all words can come after a current item with only the first word.
 - Meilisearch counts and gives at most 1000 hits (`SEARCH_MAXIMUM_RESULTS`).
@@ -66,6 +66,6 @@ The use case `synchronizeSearchIndex()` reads all content, compares its hashes w
 ## How to add a type of content
 
 1. Add the type to `SearchContentType` in `domain`.
-2. Add a `SearchContentDefinition` in `application/src/search/contents`, with the visibility rule of the existing list of the app, and register it in `SEARCH_CONTENT_DEFINITIONS`.
+2. Add a `SearchContentDefinition` in `application/src/search/contents`, with the visibility rule of the existing list of the app, and register it in `SEARCH_CONTENT_DEFINITIONS`. If an item of the type can become outdated, add the type to `OUTDATABLE_SEARCH_CONTENT_TYPES`, and make `loadVisibleIds()` obey `age`.
 3. Add its cases to `findSearchHits.integration.test.ts`.
-4. Add the name and the icon of the type to the app.
+4. Add the names and the icon of the type to the app.

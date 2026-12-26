@@ -1,10 +1,16 @@
+import type { Prisma } from "@sam-monorepo/database/client";
 import {
   AppId,
+  SearchContentAge,
   SearchContentStatus,
   SearchContentType,
 } from "@sam-monorepo/domain";
 import { isEventUpdatable } from "../../events/eventManageRules.js";
 import { buildVisibleEventsWhere } from "../../events/eventMembership.js";
+import {
+  getEndedEventsWhere,
+  getNotEndedEventsWhere,
+} from "../../events/openEvents.js";
 import {
   buildVisibleEventTemplatesWhere,
   toEventTemplateViewer,
@@ -14,6 +20,13 @@ import {
   withoutEmptyTexts,
   type SearchContentDefinition,
 } from "../searchContentDefinition.js";
+
+const EVENT_AGE_FILTERS: Readonly<
+  Record<SearchContentAge, (now: Date) => Prisma.EventWhereInput>
+> = {
+  [SearchContentAge.Current]: getNotEndedEventsWhere,
+  [SearchContentAge.Outdated]: getEndedEventsWhere,
+};
 
 export const EVENT_SEARCH_CONTENT: SearchContentDefinition = {
   type: SearchContentType.Event,
@@ -46,11 +59,16 @@ export const EVENT_SEARCH_CONTENT: SearchContentDefinition = {
       status: isEventUpdatable(event, now()) ? null : SearchContentStatus.Past,
     }));
   },
-  loadVisibleIds: async ({ prisma }, actor) =>
+  loadVisibleIds: async ({ prisma, now }, actor, { age }) =>
     actor.authorize("event", "read")
       ? toIds(
           await prisma.event.findMany({
-            where: buildVisibleEventsWhere(actor),
+            where: {
+              AND: [
+                buildVisibleEventsWhere(actor),
+                age ? EVENT_AGE_FILTERS[age](now()) : {},
+              ],
+            },
             select: { id: true },
           }),
         )

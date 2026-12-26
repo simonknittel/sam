@@ -15,6 +15,7 @@ import {
   SEARCH_MAXIMUM_RESULTS,
   SearchMatchKind,
   SearchPlace,
+  type SearchContentAge,
   type SearchContentType,
 } from "@sam-monorepo/domain";
 import { useSearchRecording } from "../hooks/useSearchRecording";
@@ -41,16 +42,22 @@ interface Props {
   readonly query: string;
   /** Empty: all types */
   readonly types: readonly SearchContentType[];
+  readonly age: SearchContentAge;
   readonly results: SearchResults & { readonly durationMilliseconds: number };
 }
 
-export const SearchResultList = ({ query, types, results }: Props) => {
+export const SearchResultList = ({ query, types, age, results }: Props) => {
   const { totalCount, precedingCount, nextCursor, previousCursor } = results;
   const isFirstPage = precedingCount === 0;
 
   /** Not with the exact hits, because the language model is slower */
   const meaning = api.search.find.useQuery(
-    { query, match: SearchMatchKind.Meaning, types: [...types] },
+    {
+      query,
+      match: SearchMatchKind.Meaning,
+      types: [...types],
+      age,
+    },
     { ...getSearchQueryOptions(query), enabled: isFirstPage },
   );
   const search = getSearchState<LinkedSearchHit | SpynetSearchHit>(
@@ -60,7 +67,7 @@ export const SearchResultList = ({ query, types, results }: Props) => {
   );
   const { recordOpenedHit } = useSearchRecording(
     SearchPlace.ResultsPage,
-    { ...search, page: { totalCount, precedingCount } },
+    { ...search, page: { totalCount, precedingCount, age } },
     endedQueryRef,
   );
 

@@ -1,8 +1,20 @@
-import type { AppId, SearchContentType } from "@sam-monorepo/domain";
+import type {
+  AppId,
+  SearchContentAge,
+  SearchContentType,
+} from "@sam-monorepo/domain";
 import type { Actor } from "../actor.js";
 import type { ApplicationContext, SearchContent } from "../context.js";
 
 export type SearchContentFields = Omit<SearchContent, "type" | "hasMeaning">;
+
+export interface VisibleContentFilter {
+  /**
+   * Without it, all items. Only the types of `OUTDATABLE_SEARCH_CONTENT_TYPES`
+   * must obey it.
+   */
+  readonly age?: SearchContentAge | undefined;
+}
 
 /** Everything that the search knows about a type of content */
 export interface SearchContentDefinition {
@@ -24,7 +36,12 @@ export interface SearchContentDefinition {
    * search of the app itself finds the items.
    */
   readonly loadVisibleIds:
-    ((context: ApplicationContext, actor: Actor) => Promise<string[]>) | null;
+    | ((
+        context: ApplicationContext,
+        actor: Actor,
+        filter: VisibleContentFilter,
+      ) => Promise<string[]>)
+    | null;
   /**
    * True when each actor sees all items or none. Then the request to the
    * search engine contains the type instead of all ids.

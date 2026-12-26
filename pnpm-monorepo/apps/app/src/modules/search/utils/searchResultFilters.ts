@@ -1,9 +1,10 @@
 import {
+  choiceFilter,
   defineListFilters,
   multiChoiceFilter,
   textFilter,
 } from "@/modules/common/utils/listFilters";
-import { SearchContentType } from "@sam-monorepo/domain";
+import { SearchContentAge, SearchContentType } from "@sam-monorepo/domain";
 import { createSerializer } from "nuqs/server";
 import { SEARCH_CONTENT_TYPE_DISPLAYS } from "./searchContentTypes";
 
@@ -17,6 +18,14 @@ export const searchResultFilters = defineListFilters(
         label: SEARCH_CONTENT_TYPE_DISPLAYS[type].pluralLabel,
       })),
     }),
+    age: choiceFilter({
+      label: "Aktualität",
+      choices: [
+        { value: SearchContentAge.Current, label: "Aktuell" },
+        { value: SearchContentAge.Outdated, label: "Vergangen" },
+      ],
+      defaultValue: SearchContentAge.Current,
+    }),
   },
   { cursorPagination: true },
 );
@@ -29,4 +38,10 @@ const serializeSearchResultFilters = createSerializer(
 export const getSearchResultsHref = (
   query: string,
   types: readonly SearchContentType[],
-) => serializeSearchResultFilters("/app/search", { q: query, type: types });
+  age = SearchContentAge.Current,
+) =>
+  serializeSearchResultFilters("/app/search", {
+    q: query,
+    type: types,
+    age,
+  });

@@ -1,4 +1,9 @@
 import {
+  CreateItemType,
+  useCreateItems,
+  type CreateItem,
+} from "@/modules/apps/hooks/useCreateItems";
+import {
   CommandMenuPage,
   type CommandMenuAppEntry,
   type CommandMenuSubEntry,
@@ -8,7 +13,10 @@ import { useEndBrowserRuntimeSession } from "@/modules/remote-control-program/ru
 import { SearchHitContent } from "@/modules/search/components/SearchHitContent";
 import { useContentSearch } from "@/modules/search/hooks/useContentSearch";
 import { useSearchRecording } from "@/modules/search/hooks/useSearchRecording";
-import { SearchPlace } from "@sam-monorepo/domain";
+import {
+  OUTDATABLE_SEARCH_CONTENT_TYPES,
+  SearchPlace,
+} from "@sam-monorepo/domain";
 import { Command } from "cmdk";
 import { signOut } from "next-auth/react";
 import { useRouter } from "next/navigation";
@@ -16,11 +24,6 @@ import type { ReactElement, Ref } from "react";
 import { AiFillAppstore } from "react-icons/ai";
 import { FaPlus } from "react-icons/fa";
 import { RiLogoutCircleRLine } from "react-icons/ri";
-import {
-  CreateItemType,
-  useCreateItems,
-  type CreateItem,
-} from "../../hooks/useCreateItems";
 import { useCmdKContext } from "./CmdKContext";
 import { filterMenuItems } from "./filterMenuItems";
 import { Item } from "./Item";
@@ -200,6 +203,9 @@ const RootPage = () => {
           close();
         }}
         showsEmptyMessage={visibleItems.length === 0}
+        hasOutdatedItems={
+          !searchType || OUTDATABLE_SEARCH_CONTENT_TYPES.has(searchType)
+        }
       />
     </>
   );

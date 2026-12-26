@@ -413,11 +413,13 @@ export {
 } from "./roles/roleTagLimits.js";
 export {
   DEFAULT_SEARCH_INDEX_PREFIX,
+  OUTDATABLE_SEARCH_CONTENT_TYPES,
   SEARCH_MARK_END,
   SEARCH_MARK_START,
   SEARCH_MAXIMUM_RESULTS,
   SEARCH_QUERY_MAXIMUM_LENGTH,
   SEARCH_QUERY_MINIMUM_LENGTH,
+  SearchContentAge,
   SearchContentStatus,
   SearchContentType,
   SearchMatchKind,

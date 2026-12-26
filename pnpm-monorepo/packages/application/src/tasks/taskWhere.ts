@@ -2,6 +2,7 @@ import { TaskVisibility } from "@sam-monorepo/database/browser";
 import type { Prisma } from "@sam-monorepo/database/client";
 import {
   AccessLevel,
+  getExpiredWhere,
   getNotExpiredWhere,
   TASK_ACCESS,
   type AccessViewer,
@@ -15,6 +16,16 @@ export const getOpenTasksWhere = (now: Date): Prisma.TaskWhereInput => ({
   deletedAt: null,
   completedAt: null,
   ...getNotExpiredWhere(now),
+});
+
+/** Completed, cancelled or expired */
+export const getClosedTasksWhere = (now: Date): Prisma.TaskWhereInput => ({
+  deletedAt: null,
+  OR: [
+    { completedAt: { not: null } },
+    { cancelledAt: { not: null } },
+    getExpiredWhere(now),
+  ],
 });
 
 /**

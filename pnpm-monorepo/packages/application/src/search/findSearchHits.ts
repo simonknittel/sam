@@ -1,7 +1,9 @@
 import {
   getOrganizationLogoUrl,
+  OUTDATABLE_SEARCH_CONTENT_TYPES,
   SEARCH_QUERY_MAXIMUM_LENGTH,
   SEARCH_QUERY_MINIMUM_LENGTH,
+  SearchContentAge,
   SearchContentType,
   SearchMatchKind,
 } from "@sam-monorepo/domain";
@@ -15,7 +17,10 @@ import type {
 } from "../context.js";
 import { ConflictError } from "../errors.js";
 import { withSpan } from "../withSpan.js";
-import type { SearchContentDefinition } from "./searchContentDefinition.js";
+import type {
+  SearchContentDefinition,
+  VisibleContentFilter,
+} from "./searchContentDefinition.js";
 import { SEARCH_CONTENT_DEFINITIONS } from "./searchContentDefinitions.js";
 
 export const searchQuerySchema = z
@@ -59,7 +64,7 @@ export interface SearchHit extends Omit<VisibleSearchHit, "path"> {
   readonly path: string | null;
 }
 
-export interface FindSearchHitsInput {
+export interface FindSearchHitsInput extends VisibleContentFilter {
   readonly query: string;
   readonly match: SearchMatchKind;
   /** Without it, all types that a search of all apps finds */
@@ -91,14 +96,22 @@ export const loadVisibleIds = async (
   context: ApplicationContext,
   actor: Actor,
   definitions: readonly SearchContentDefinition[],
+  filter: VisibleContentFilter,
 ): Promise<VisibleIds> => {
+  const loadIds = async (definition: SearchContentDefinition) => {
+    if (
+      filter.age === SearchContentAge.Outdated &&
+      !OUTDATABLE_SEARCH_CONTENT_TYPES.has(definition.type)
+    )
+      return [];
+
+    return (await definition.loadVisibleIds?.(context, actor, filter)) ?? [];
+  };
+
   const results = await Promise.allSettled(
     definitions.map(
       async (definition) =>
-        [
-          definition,
-          new Set((await definition.loadVisibleIds?.(context, actor)) ?? []),
-        ] as const,
+        [definition, new Set(await loadIds(definition))] as const,
     ),
   );
 
@@ -164,7 +177,7 @@ export const findEngineHits = async (
 export const createSearchScope = async (
   context: ApplicationContext,
   actor: Actor,
-  { match, types }: Pick<FindSearchHitsInput, "match" | "types">,
+  { match, types, age }: Pick<FindSearchHitsInput, "match" | "types" | "age">,
   canFind: (definition: SearchContentDefinition) => boolean = () => true,
 ) => {
   const definitions = SEARCH_CONTENT_DEFINITIONS.filter(
@@ -174,7 +187,9 @@ export const createSearchScope = async (
       (match === SearchMatchKind.Exact || definition.hasMeaning) &&
       canFind(definition),
   );
-  const visibleIds = await loadVisibleIds(context, actor, definitions);
+  const visibleIds = await loadVisibleIds(context, actor, definitions, {
+    age,
+  });
 
   return {
     scope: toScope(visibleIds),

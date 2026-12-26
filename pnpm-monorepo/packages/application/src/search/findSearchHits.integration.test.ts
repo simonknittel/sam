@@ -15,6 +15,7 @@ import {
   createDashboardTemplateDocument,
   DashboardSpacing,
   DashboardTemplateId,
+  SearchContentAge,
   SearchContentType,
   SearchMatchKind,
   toEventContainer,
@@ -623,10 +624,106 @@ describe("findSearchResults", () => {
   });
 });
 
+test("a search finds current or outdated items, without an overlap and also when the index is older", async () => {
+  const { context } = createSearchStack({ ignoresScope: true });
+  const actor = createActorWith(["event;read", "task;read"]);
+  const types = [
+    SearchContentType.Event,
+    SearchContentType.Task,
+    SearchContentType.WikiPage,
+  ];
+  const createClosableTask = (id: string) =>
+    prisma.task.create({
+      data: {
+        id,
+        title: id,
+        visibility: TaskVisibility.PUBLIC,
+        rewardType: TaskRewardType.TEXT,
+        rewardTypeTextValue: "Ruhm",
+      },
+    });
+  for (const id of ["completed", "cancelled", "expired"])
+    await createClosableTask(id);
+  // Without an end, an event ends 4 hours after its start
+  for (const [id, startedBeforeHours] of [
+    ["event-running", 3],
+    ["event-past", 5],
+  ] as const)
+    await prisma.event.create({
+      data: {
+        id,
+        name: id,
+        source: EventSource.APP,
+        startTime: new Date(TEST_NOW.getTime() - startedBeforeHours * HOUR),
+        ...eventAccessData({ ownerId: OWNER.id }),
+      },
+    });
+  await synchronizeSearchIndex(context);
+
+  const past = new Date(TEST_NOW.getTime() - HOUR);
+  await Promise.all([
+    prisma.task.update({
+      where: { id: "completed" },
+      data: { completedAt: past },
+    }),
+    prisma.task.update({
+      where: { id: "cancelled" },
+      data: { cancelledAt: past },
+    }),
+    prisma.task.update({ where: { id: "expired" }, data: { expiresAt: past } }),
+  ]);
+
+  const currentIds = ["event-open", "event-running", "task-open", "wiki-open"];
+  const outdatedIds = ["event-past", "completed", "cancelled", "expired"];
+  for (const { age, ids } of [
+    { age: SearchContentAge.Current, ids: currentIds },
+    { age: SearchContentAge.Outdated, ids: outdatedIds },
+    { age: undefined, ids: [...currentIds, ...outdatedIds] },
+  ]) {
+    const { hits: results } = await findSearchResults(context, actor, {
+      query: "suche",
+      types,
+      age,
+    });
+    expect(results.map(({ id }) => id).toSorted()).toEqual(ids.toSorted());
+
+    for (const match of Object.values(SearchMatchKind)) {
+      const hits = await findLinkedSearchHits(context, actor, {
+        query: "suche",
+        match,
+        types,
+        age,
+      });
+      expect(hits.map(({ id }) => id).toSorted()).toEqual(ids.toSorted());
+    }
+  }
+
+  await prisma.task.update({
+    where: { id: "task-open" },
+    data: { completedAt: past },
+  });
+  const listTypes = async (age?: SearchContentAge) =>
+    (await listSearchContentTypes(context, actor, { age })).map(
+      ({ type }) => type,
+    );
+  expect(await listTypes(SearchContentAge.Current)).not.toContain(
+    SearchContentType.Task,
+  );
+  expect(await listTypes()).toContain(SearchContentType.Task);
+  expect((await listTypes(SearchContentAge.Outdated)).toSorted()).toEqual([
+    SearchContentType.Event,
+    SearchContentType.Task,
+  ]);
+});
+
 test("listSearchContentTypes gives only the types in which the actor finds something", async () => {
   const { context } = createSearchStack();
   const listTypes = async (actor: Actor) =>
-    (await listSearchContentTypes(context, actor)).map(({ type }) => type);
+    (
+      await listSearchContentTypes(context, actor, {
+        age: SearchContentAge.Current,
+      })
+    ).map(({ type }) => type);
 
   expect(await listTypes(createActorWith([]))).toEqual([
     SearchContentType.WikiPage,

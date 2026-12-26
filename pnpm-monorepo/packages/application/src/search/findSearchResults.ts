@@ -1,8 +1,4 @@
-import {
-  SEARCH_MAXIMUM_RESULTS,
-  SearchMatchKind,
-  type SearchContentType,
-} from "@sam-monorepo/domain";
+import { SEARCH_MAXIMUM_RESULTS, SearchMatchKind } from "@sam-monorepo/domain";
 import * as z from "zod";
 import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
@@ -16,6 +12,7 @@ import {
   addPictures,
   createSearchScope,
   requireSearchEngine,
+  type FindSearchHitsInput,
 } from "./findSearchHits.js";
 
 const PAGE_SIZE = DEFAULT_PAGE_LIMIT;
@@ -30,10 +27,10 @@ const pageSchema = z.coerce
   .max(Math.ceil(SEARCH_MAXIMUM_RESULTS / PAGE_SIZE))
   .catch(FIRST_PAGE);
 
-export interface FindSearchResultsInput {
-  readonly query: string;
-  /** Without it, all types that a search of all apps finds */
-  readonly types?: readonly SearchContentType[];
+export interface FindSearchResultsInput extends Pick<
+  FindSearchHitsInput,
+  "query" | "types" | "age"
+> {
   readonly cursor?: string | null;
 }
 
@@ -55,7 +52,7 @@ export interface SearchResults {
 export const findSearchResults = (
   context: ApplicationContext,
   actor: Actor,
-  { query, types, cursor }: FindSearchResultsInput,
+  { query, cursor, ...input }: FindSearchResultsInput,
 ): Promise<SearchResults> =>
   withSpan(context, "findSearchResults", async () => {
     const engine = requireSearchEngine(context);
@@ -63,7 +60,7 @@ export const findSearchResults = (
     const { scope, keepVisibleHits } = await createSearchScope(
       context,
       actor,
-      { match: SearchMatchKind.Exact, types },
+      { ...input, match: SearchMatchKind.Exact },
       ({ canOpenPages }) => canOpenPages(actor),
     );
 

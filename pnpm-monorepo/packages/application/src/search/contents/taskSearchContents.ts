@@ -1,5 +1,7 @@
+import type { Prisma } from "@sam-monorepo/database/client";
 import {
   AppId,
+  SearchContentAge,
   SearchContentStatus,
   SearchContentType,
   TASK_ACCESS,
@@ -7,7 +9,11 @@ import {
 import { toAccessViewer } from "../../access/accessViewer.js";
 import type { Actor } from "../../actor.js";
 import { getTaskStatus, TaskStatus } from "../../tasks/taskRules.js";
-import { getVisibleTasksWhere } from "../../tasks/taskWhere.js";
+import {
+  getClosedTasksWhere,
+  getOpenTasksWhere,
+  getVisibleTasksWhere,
+} from "../../tasks/taskWhere.js";
 import {
   toIds,
   type SearchContentDefinition,
@@ -20,6 +26,13 @@ const SEARCH_CONTENT_STATUSES: Readonly<
   [TaskStatus.Completed]: SearchContentStatus.Completed,
   [TaskStatus.Cancelled]: SearchContentStatus.Cancelled,
   [TaskStatus.Expired]: SearchContentStatus.Expired,
+};
+
+const TASK_AGE_FILTERS: Readonly<
+  Record<SearchContentAge, (now: Date) => Prisma.TaskWhereInput>
+> = {
+  [SearchContentAge.Current]: getOpenTasksWhere,
+  [SearchContentAge.Outdated]: getClosedTasksWhere,
 };
 
 /**
@@ -66,13 +79,19 @@ export const TASK_SEARCH_CONTENT: SearchContentDefinition = {
       status: SEARCH_CONTENT_STATUSES[getTaskStatus(task, currentTime)],
     }));
   },
-  loadVisibleIds: async ({ prisma }, actor) => {
+  loadVisibleIds: async ({ prisma, now }, actor, { age }) => {
     const where = getSearchableTasksWhere(actor);
     if (!where) return [];
 
     return toIds(
       await prisma.task.findMany({
-        where: { AND: [where, { deletedAt: null }] },
+        where: {
+          AND: [
+            where,
+            { deletedAt: null },
+            age ? TASK_AGE_FILTERS[age](now()) : {},
+          ],
+        },
         select: { id: true },
       }),
     );

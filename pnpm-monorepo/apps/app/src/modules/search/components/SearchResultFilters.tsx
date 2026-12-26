@@ -1,23 +1,40 @@
 "use client";
 
 import { FilterFrame } from "@/modules/common/components/layouts/SidebarLayout/Filters/FilterFrame";
+import { RadioFilter } from "@/modules/common/components/layouts/SidebarLayout/Filters/RadioFilter";
 import { TextSearchFilter } from "@/modules/common/components/layouts/SidebarLayout/Filters/TextSearchFilter";
 import { useListFilterUpdate } from "@/modules/common/components/layouts/SidebarLayout/Filters/useListFilterUpdate";
 import { getFilterParser } from "@/modules/common/utils/listFilters";
-import type { SearchContentType } from "@sam-monorepo/domain";
+import {
+  OUTDATABLE_SEARCH_CONTENT_TYPES,
+  SearchContentAge,
+  type SearchContentType,
+} from "@sam-monorepo/domain";
 import { useQueryState } from "nuqs";
 import { useSearchContentTypes } from "../hooks/useSearchContentTypes";
 import { searchResultFilters } from "../utils/searchResultFilters";
 import { SearchTypeFilter } from "./SearchTypeFilter";
 
-const { q: queryFilter, type: typeFilter } = searchResultFilters.fields;
+const {
+  q: queryFilter,
+  type: typeFilter,
+  age: ageFilter,
+} = searchResultFilters.fields;
 
 export const SearchResultFilters = () => {
-  const types = useSearchContentTypes(true);
   const { options, resetPagination } = useListFilterUpdate(typeFilter);
   const [selectedTypes, setSelectedTypes] = useQueryState(
     typeFilter.name,
     getFilterParser(typeFilter).withOptions(options),
+  );
+
+  const [age] = useQueryState(ageFilter.name, getFilterParser(ageFilter));
+  const types = useSearchContentTypes({ isOpen: true }).filter(
+    (type) =>
+      age !== SearchContentAge.Outdated ||
+      OUTDATABLE_SEARCH_CONTENT_TYPES.has(type) ||
+      // The user can still remove it
+      selectedTypes.includes(type),
   );
 
   const selectTypes = (newTypes: SearchContentType[]) => {
@@ -41,6 +58,8 @@ export const SearchResultFilters = () => {
           />
         </FilterFrame>
       )}
+
+      <RadioFilter filter={ageFilter} />
     </>
   );
 };

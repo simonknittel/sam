@@ -27,7 +27,7 @@ SAM (Sinister Administration Module) is the internal tooling, ERP and CRM of our
 - **Access**: a user must be a member of the Discord server of the organization. A new user must confirm their email address and needs the clearance from Human Resources.
 - **SILC**: the internal currency of the organization. Members earn it, for example with tasks, and SINcome turns it into aUEC, the money of Star Citizen.
 - **Notifications**: SAM notifies members in the app and with web push, for example about new events, tasks or roles. The notification center of the app (the bell) has an inbox and an archive; \`list_my_notifications\` and \`update_notification\` read and change them. Each user can switch off web push per kind and the automatic opening of the inbox on \`/app/account/notifications\`.
-- **Search**: Ctrl+K in the web app and the tool \`search\` find the content of all apps that the user can access. New and changed content is found after a few minutes. The Spynet and the wiki have own search fields for their content.
+- **Search**: Ctrl+K in the web app and the tool \`search\` find the content of all apps that the user can access. New and changed content is found after a few minutes. Ctrl+K leaves out past events and closed tasks: the tool finds them, and on \`/app/search\` a filter shows either the current content or only them. Ctrl+K has an own page for the content of the Spynet ("Spynet durchsuchen"), and the wiki has an own search field.
 - **System log**: the changes and each call of a read tool of this server write an entry to the system log (audit log).
 - **Game patches**: the releases of the patches of Star Citizen on the LIVE servers, with the version, an optional name, the release time and a wipe mark. The statistics dashboard, the aUEC Wallet and the calendar show them. The web app has no page to change them. Tools: ${formatToolNames(ToolGroup.GamePatches)}; the writes need \`gamePatch;manage\`.
 
@@ -37,7 +37,7 @@ The paths are on the host of this MCP server. \`/app/apps\` lists all apps of th
 
 | App | Path | Purpose | Tools |
 | --- | --- | --- | --- |
-| Dashboard | \`/app/dashboard\` | Start page with the calendar, the tasks, a wiki page and the Spynet search | – |
+| Dashboard | \`/app/dashboard\` | Start page with the calendar, the tasks, the own profile and a wiki page | – |
 | Kalender | \`/app/calendar\` | All dated entries that the user may see: events, birthdays, deadlines of own tasks, own SILC salaries, SINcome phase ends, expiry of own penalty points, seasonal events and game patches | – |
 | Spynet | \`/app/spynet\` | Intelligence database: citizens, organizations and notes. See [references/spynet.md](references/spynet.md). | ${ToolGroup.Spynet} |
 | IAM | \`/app/iam\` | Roles, role tags (groups of roles), permission matrix, inheritance matrix and users. See the skill \`sam-permissions\`. | ${ToolGroup.Roles}, ${ToolGroup.Users} |

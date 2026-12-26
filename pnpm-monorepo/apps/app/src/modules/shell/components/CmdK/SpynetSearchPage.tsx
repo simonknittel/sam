@@ -4,6 +4,7 @@ import { SpynetSearchHitContent } from "@/modules/spynet/components/SpynetSearch
 import { useSpynetSearch } from "@/modules/spynet/hooks/useSpynetSearch";
 import {
   AppId,
+  SearchContentAge,
   SearchPlace,
   type SearchContentType,
 } from "@sam-monorepo/domain";
@@ -18,7 +19,11 @@ interface Props {
 
 export const SpynetSearchPage = ({ query, type, onSelect }: Props) => {
   const search = useSpynetSearch(query, type);
-  const types = useSearchContentTypes(true, AppId.Spynet);
+  const types = useSearchContentTypes({
+    isOpen: true,
+    age: SearchContentAge.Current,
+    appId: AppId.Spynet,
+  });
   const { endedQueryRef } = useCmdKContext();
   const { recordOpenedHit, discardSearch } = useSearchRecording(
     SearchPlace.Spynet,

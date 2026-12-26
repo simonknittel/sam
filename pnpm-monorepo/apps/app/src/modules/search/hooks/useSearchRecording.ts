@@ -1,6 +1,7 @@
 import { api } from "@/trpc/react";
 import {
   SearchMatchKind,
+  type SearchContentAge,
   type SearchContentType,
   type SearchPlace,
 } from "@sam-monorepo/domain";
@@ -19,6 +20,7 @@ interface RecordedSearch extends SearchState<{ readonly id: string }> {
   readonly page?: {
     readonly totalCount: number;
     readonly precedingCount: number;
+    readonly age: SearchContentAge;
   };
 }
 
@@ -77,6 +79,7 @@ export const useSearchRecording = (
       place,
       query: endedSearch.query,
       types: [...endedSearch.types],
+      age: endedSearch.page?.age,
       exactHitCount:
         endedSearch.page?.totalCount ?? endedSearch.exactHits.length,
       meaningHitCount: endedSearch.isComplete

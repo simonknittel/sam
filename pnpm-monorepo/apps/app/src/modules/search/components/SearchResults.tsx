@@ -18,6 +18,7 @@ export const SearchResults = async ({ searchParams }: Props) => {
   const {
     q,
     type: types,
+    age,
     cursor,
   } = await searchResultFilters.load(searchParams);
   const query = (q ?? "").trim().slice(0, SEARCH_QUERY_MAXIMUM_LENGTH);
@@ -35,6 +36,7 @@ export const SearchResults = async ({ searchParams }: Props) => {
   const results = await getSearchResults({
     query,
     types: types.length > 0 ? types : undefined,
+    age,
     cursor,
   });
   if (!results)
@@ -44,5 +46,7 @@ export const SearchResults = async ({ searchParams }: Props) => {
       </Tile>
     );
 
-  return <SearchResultList query={query} types={types} results={results} />;
+  return (
+    <SearchResultList query={query} types={types} age={age} results={results} />
+  );
 };

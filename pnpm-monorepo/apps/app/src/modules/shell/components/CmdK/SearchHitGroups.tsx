@@ -7,6 +7,7 @@ import { getSearchResultsHref } from "@/modules/search/utils/searchResultFilters
 import type { LinkedSearchHit } from "@sam-monorepo/application";
 import {
   SEARCH_QUERY_MINIMUM_LENGTH,
+  SearchContentAge,
   type SearchContentType,
 } from "@sam-monorepo/domain";
 import { Command } from "cmdk";
@@ -23,6 +24,11 @@ interface Props<Hit extends LinkedSearchHit> {
   readonly onShowAllResults: () => void;
   /** False when other entries match, thus the list is not empty */
   readonly showsEmptyMessage: boolean;
+  /**
+   * Whether the types can have outdated items: without a hit, a link then
+   * leads to them
+   */
+  readonly hasOutdatedItems?: boolean;
 }
 
 export const SearchHitGroups = <Hit extends LinkedSearchHit>({
@@ -33,8 +39,14 @@ export const SearchHitGroups = <Hit extends LinkedSearchHit>({
   resultTypes,
   onShowAllResults,
   showsEmptyMessage,
+  hasOutdatedItems = false,
 }: Props<Hit>) => {
   const router = useRouter();
+
+  const showResultsPage = (age: SearchContentAge) => () => {
+    router.push(getSearchResultsHref(query, resultTypes, age));
+    onShowAllResults();
+  };
 
   switch (status) {
     case SearchStatus.Idle:
@@ -69,11 +81,27 @@ export const SearchHitGroups = <Hit extends LinkedSearchHit>({
             </Command.Group>
           );
 
-        return showsEmptyMessage ? (
-          <Command.Group heading={heading}>
-            <Command.Item disabled>Keine Ergebnisse</Command.Item>
-          </Command.Group>
-        ) : null;
+        return (
+          <>
+            {showsEmptyMessage && (
+              <Command.Group heading={heading}>
+                <Command.Item disabled>Keine Ergebnisse</Command.Item>
+              </Command.Group>
+            )}
+
+            {hasOutdatedItems && (
+              <Command.Item
+                value="outdated-results"
+                className="cmdk-all-results"
+                onSelect={showResultsPage(SearchContentAge.Outdated)}
+              >
+                <AllResultsLabel>
+                  Vergangenes und Abgeschlossenes durchsuchen
+                </AllResultsLabel>
+              </Command.Item>
+            )}
+          </>
+        );
       }
 
       return (
@@ -102,10 +130,7 @@ export const SearchHitGroups = <Hit extends LinkedSearchHit>({
           <Command.Item
             value="all-results"
             className="cmdk-all-results"
-            onSelect={() => {
-              router.push(getSearchResultsHref(query, resultTypes));
-              onShowAllResults();
-            }}
+            onSelect={showResultsPage(SearchContentAge.Current)}
           >
             <AllResultsLabel />
           </Command.Item>

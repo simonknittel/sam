@@ -1,6 +1,7 @@
 import {
   AuditEventType,
   SEARCH_MAXIMUM_RESULTS,
+  SearchContentAge,
   SearchContentType,
   SearchMatchKind,
   SearchPlace,
@@ -28,6 +29,7 @@ export const recordFinishedSearchInputSchema = z.object({
   place: z.enum(SearchPlace).exclude(["Mcp"]),
   query: searchQuerySchema,
   types: searchTypeFilterSchema,
+  age: z.enum(SearchContentAge).default(SearchContentAge.Current),
   exactHitCount: hitCountSchema,
   meaningHitCount: hitCountSchema.nullable(),
   durationMilliseconds: z.number().min(0).max(MAXIMUM_DURATION_MILLISECONDS),
@@ -54,20 +56,23 @@ export type RecordFinishedSearchInput = z.output<
 export const recordFinishedSearch = (
   context: ApplicationContext,
   actor: Actor,
-  { types, ...search }: RecordFinishedSearchInput,
+  search: RecordFinishedSearchInput,
 ): Promise<void> =>
   withSpan(context, "recordFinishedSearch", async () => {
-    logFinishedSearch(context, actor, { ...search, types });
+    logFinishedSearch(context, actor, search);
+    const { query, place, types, age } = search;
 
     await context.audit.create([
       {
         type: AuditEventType.CONTENT_SEARCHED,
         data: {
           arguments: {
-            query: search.query,
-            place: search.place,
+            query,
+            place,
             // The same name as in the arguments of the MCP tool `search`
             ...(types && { types }),
+            // Only when the user changed it
+            ...(age !== SearchContentAge.Current && { age }),
           },
         },
         createdById: actor.userId,

@@ -25,6 +25,22 @@ export const getNotEndedEventsWhere = (now: Date): Prisma.EventWhereInput => ({
 });
 
 /**
+ * All other events. Not `NOT` with the condition above: for an event without an
+ * end, PostgreSQL then compares with NULL and leaves the event out.
+ */
+export const getEndedEventsWhere = (now: Date): Prisma.EventWhereInput => ({
+  OR: [
+    { endTime: { lte: now } },
+    {
+      endTime: null,
+      startTime: {
+        lte: new Date(now.getTime() - FALLBACK_EVENT_DURATION_MILLISECONDS),
+      },
+    },
+  ],
+});
+
+/**
  * The visibility is not checked again: the ids come from queries which already
  * applied it
  */
