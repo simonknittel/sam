@@ -6,6 +6,7 @@ import {
   EventDiscordPublishTarget,
   EventVisibility,
 } from "@sam-monorepo/database/client";
+import { openCreateEventForm } from "../fixtures/app-create-menu";
 import { expectAuditEvents } from "../fixtures/audit";
 import {
   AccessLevel,
@@ -1061,10 +1062,7 @@ test("starred templates come first in the list and form their own group in the t
   await expect(templateLinks).toHaveText(["Charlie", "Alpha", "Bravo"]);
 
   await page.goto("/app/events");
-  await clickUntilVisible(
-    page.getByRole("button", { name: "Event erstellen" }),
-    modal(page, "Neues Event"),
-  );
+  await openCreateEventForm(page);
   const templatePicker = modal(page, "Neues Event").getByLabel(
     "Vorlage (optional)",
   );
@@ -1108,10 +1106,7 @@ test("the picker of templates offers only the usable templates, and a template p
 
   await signIn(owner.user);
   await page.goto("/app/events");
-  await clickUntilVisible(
-    page.getByRole("button", { name: "Event erstellen" }),
-    modal(page, "Neues Event"),
-  );
+  await openCreateEventForm(page);
 
   const createDialog = modal(page, "Neues Event");
   const templatePicker = createDialog.getByLabel("Vorlage (optional)");

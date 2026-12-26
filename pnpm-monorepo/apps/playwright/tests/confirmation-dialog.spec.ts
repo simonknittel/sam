@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { openCreateEventForm } from "../fixtures/app-create-menu";
 import {
   assignRole,
   createAppEvent,
@@ -147,10 +148,7 @@ test("the browser validates the form in a modal before the confirmation dialog o
 
   await signIn(creator.user);
   await page.goto("/app/events");
-  await clickUntilVisible(
-    page.getByRole("button", { name: "Event erstellen" }),
-    page.getByRole("heading", { name: "Neues Event" }),
-  );
+  await openCreateEventForm(page);
 
   await fillUntilValue(page.getByLabel("Start"), "2027-06-01T20:00");
   await fillUntilValue(page.getByLabel("Ende"), "2027-06-01T22:00");

@@ -1,3 +1,4 @@
+import { openCreateEventForm } from "../fixtures/app-create-menu";
 import {
   assignRole,
   createAppEvent,
@@ -49,10 +50,7 @@ test("an authorized user creates a public event with a formatted description via
   await signIn(creator.user);
   await page.goto("/app/events");
 
-  await clickUntilVisible(
-    page.getByRole("button", { name: "Event erstellen" }),
-    page.getByRole("heading", { name: "Neues Event" }),
-  );
+  await openCreateEventForm(page);
   await expect(
     page.getByRole("link", { name: "Formatierungen wie auf Discord" }),
   ).toBeVisible();
@@ -158,9 +156,7 @@ test("a user without event;create sees no create button and cannot open foreign 
   await expect(
     page.getByRole("heading", { name: "Operation Fremdes Event" }),
   ).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Event erstellen" }),
-  ).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Neu: / })).toHaveCount(0);
 
   await page.goto(`/app/events/${event.id}`);
   await expect(page.getByRole("link", { name: "Einstellungen" })).toHaveCount(

@@ -1,3 +1,4 @@
+import { openAppCreateForm } from "../fixtures/app-create-menu";
 import { expectAuditEvents } from "../fixtures/audit";
 import {
   assignRole,
@@ -53,10 +54,7 @@ test("a role created and assigned through the UI grants its permission", async (
 
   await switchUser(admin.user);
   await page.goto("/app/iam/roles");
-  await clickUntilVisible(
-    page.getByRole("button", { name: "Neue Rolle" }),
-    modal(page, "Neue Rolle"),
-  );
+  await openAppCreateForm(page, "Rolle", modal(page, "Neue Rolle"));
   await modal(page, "Neue Rolle").getByLabel("Name").fill("Aufgabenleser");
   await modal(page, "Neue Rolle")
     .getByRole("button", { name: "Speichern" })
@@ -134,10 +132,7 @@ test("a role name that exists already shows the error in the create dialog", asy
   await signIn(admin.user);
   await page.goto("/app/iam/roles");
   const createDialog = modal(page, "Neue Rolle");
-  await clickUntilVisible(
-    page.getByRole("button", { name: "Neue Rolle" }),
-    createDialog,
-  );
+  await openAppCreateForm(page, "Rolle", createDialog);
   const nameInput = createDialog.getByLabel("Name");
   await nameInput.fill("Aufgabenleser");
   await createDialog.getByRole("button", { name: "Speichern" }).click();

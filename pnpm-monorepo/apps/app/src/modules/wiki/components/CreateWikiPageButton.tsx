@@ -1,12 +1,12 @@
 "use client";
 
 import { Button2 } from "@/modules/common/components/Button2";
-import clsx from "clsx";
 import { FaPlus } from "react-icons/fa";
 import { useCreateWikiPage } from "./CreateWikiPageProvider";
 
+const LABEL = "Neu: Wiki-Seite";
+
 interface Props {
-  readonly className?: string;
   /**
    * Shown disabled when there is nowhere to create: the viewer manages no
    * page and may not create at the top level either.
@@ -14,7 +14,11 @@ interface Props {
   readonly canCreate: boolean;
 }
 
-export const CreateWikiPageButton = ({ className, canCreate }: Props) => {
+/**
+ * Replaces `AppCreateMenu` in the wiki: its modal selects the open page as
+ * the parent and can paste copied pages.
+ */
+export const CreateWikiPageButton = ({ canCreate }: Props) => {
   const { openCreateWikiPageModal } = useCreateWikiPage();
 
   return (
@@ -22,15 +26,15 @@ export const CreateWikiPageButton = ({ className, canCreate }: Props) => {
       type="button"
       onClick={() => openCreateWikiPageModal()}
       disabled={!canCreate}
-      className={clsx(className)}
       title={
         canCreate
-          ? "Neue Seite erstellen"
+          ? LABEL
           : "Neue Seiten kannst du nur in Seiten anlegen, die du verwaltest"
       }
+      aria-label={LABEL}
     >
       <FaPlus />
-      <span className="hidden sm:inline">Neue Seite</span>
+      Neu
     </Button2>
   );
 };

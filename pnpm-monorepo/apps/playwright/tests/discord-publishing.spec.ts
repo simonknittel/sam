@@ -3,6 +3,7 @@ import {
   AccessGrantLevel,
   EventDiscordPublishTarget,
 } from "@sam-monorepo/database/client";
+import { openCreateEventForm } from "../fixtures/app-create-menu";
 import {
   MOCK_STAGE_CHANNEL,
   MOCK_TEXT_CHANNEL,
@@ -19,7 +20,6 @@ import {
   futureEvent,
 } from "../fixtures/factories";
 import {
-  clickUntilVisible,
   fillUntilValue,
   NOT_FOUND_TEXT,
   openFormSection,
@@ -454,10 +454,7 @@ test("a template's publish preference prefills the create form and publishes the
 
   await signIn(creator.user);
   await page.goto("/app/events");
-  await clickUntilVisible(
-    page.getByRole("button", { name: "Event erstellen" }),
-    page.getByRole("heading", { name: "Neues Event" }),
-  );
+  await openCreateEventForm(page);
 
   await page
     .getByLabel("Vorlage (optional)")
@@ -597,10 +594,7 @@ test("creating a restricted event with publishing needs the same confirmation", 
 
   await signIn(creator.user);
   await page.goto("/app/events");
-  await clickUntilVisible(
-    page.getByRole("button", { name: "Event erstellen" }),
-    page.getByRole("heading", { name: "Neues Event" }),
-  );
+  await openCreateEventForm(page);
 
   await fillUntilValue(
     page.getByLabel("Titel", { exact: true }),

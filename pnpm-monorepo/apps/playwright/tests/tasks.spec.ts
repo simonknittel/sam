@@ -5,6 +5,7 @@ import {
   TaskRewardType,
   TaskVisibility,
 } from "@sam-monorepo/database/client";
+import { openAppCreateForm } from "../fixtures/app-create-menu";
 import { expectAuditEvents } from "../fixtures/audit";
 import { startParallelChange } from "../fixtures/database";
 import {
@@ -100,10 +101,7 @@ test("a task can be created and three of its fields edited inline", async ({
   await page.goto("/app/tasks");
 
   const createModal = modal(page, "Neuer Task");
-  await clickUntilVisible(
-    page.getByRole("button", { name: "Neuer Task" }),
-    createModal,
-  );
+  await openAppCreateForm(page, "Task", createModal);
 
   await createModal.getByLabel("Titel").fill("Erztransport eskortieren");
   await createModal.getByRole("button", { name: "Weiter" }).click();
@@ -191,10 +189,7 @@ test.describe("in a browser outside the time zone of the organization", () => {
     await page.goto("/app/tasks");
 
     const createModal = modal(page, "Neuer Task");
-    await clickUntilVisible(
-      page.getByRole("button", { name: "Neuer Task" }),
-      createModal,
-    );
+    await openAppCreateForm(page, "Task", createModal);
     await createModal.getByLabel("Titel").fill("Frist einhalten");
     await createModal.getByRole("button", { name: "Weiter" }).click();
     await createModal.getByRole("button", { name: "Weiter" }).click();
@@ -1117,7 +1112,9 @@ test("a citizen sees exactly the tasks they may see, in each list and on the tas
 
   await switchUser(outsider.user);
   await page.goto("/app/dashboard");
-  await expect(page.getByRole("heading", { name: "Spynet" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Mein Profil" }),
+  ).toBeVisible();
   await expect(page.getByText(FORBIDDEN_TEXT)).not.toBeVisible();
 });
 

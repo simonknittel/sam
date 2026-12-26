@@ -1,3 +1,4 @@
+import { openAppCreateForm } from "../fixtures/app-create-menu";
 import { expectAuditEvents } from "../fixtures/audit";
 import {
   createCitizen,
@@ -176,10 +177,7 @@ test("a manager runs a cycle from its creation to a closed payout, and a partici
   await page.goto("/app/sincome");
 
   const createDialog = modal(page, "Neuer SINcome-Zeitraum");
-  await clickUntilVisible(
-    page.getByRole("button", { name: "Neuer SINcome-Zeitraum" }),
-    createDialog,
-  );
+  await openAppCreateForm(page, "SINcome-Zeitraum", createDialog);
   await createDialog.getByLabel("Titel").fill("Q4 Zyklus");
   await createDialog
     .getByLabel("Ende der Sammelphase")

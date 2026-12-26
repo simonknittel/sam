@@ -1,3 +1,4 @@
+import { openAppCreateForm } from "../fixtures/app-create-menu";
 import { expectAuditEvents } from "../fixtures/audit";
 import { createCitizen, ONE_DAY_MS } from "../fixtures/factories";
 import {
@@ -36,10 +37,7 @@ test("an entry is booked on a citizen, shows on their tab and is deleted again",
   await expect(page.getByText("Noch keine Strafpunkte.")).toBeVisible();
 
   const createDialog = modal(page, "Neue Strafpunkte");
-  await clickUntilVisible(
-    page.getByRole("button", { name: "Neue Strafpunkte" }),
-    createDialog,
-  );
+  await openAppCreateForm(page, "Strafpunkte", createDialog);
 
   await pickFromSearch(
     page,

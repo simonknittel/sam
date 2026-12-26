@@ -189,8 +189,8 @@ export const TasksGuide = ({ className }: Props) => {
               content: (
                 <>
                   Mitglieder mit der passenden Rolle erstellen über{" "}
-                  <UiLabel icon={FaPlus}>Neuer Task</UiLabel> eigene Tasks, in
-                  vier Schritten: Briefing, Zielgruppe, Belohnung und Sonstiges.
+                  <UiLabel icon={FaPlus}>Neu</UiLabel> eigene Tasks, in vier
+                  Schritten: Briefing, Zielgruppe, Belohnung und Sonstiges.
                   Unter Sonstiges trägst du auf Wunsch Manager ein.
                 </>
               ),

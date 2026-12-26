@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { openAppCreateForm } from "../fixtures/app-create-menu";
 import { expectAuditEvents } from "../fixtures/audit";
 import { createCitizen, createRole } from "../fixtures/factories";
 import {
@@ -156,10 +157,7 @@ test("the form refuses a notification without receivers", async ({
   await page.goto(MANUAL_NOTIFICATIONS_PAGE);
 
   const dialog = createDialog(page);
-  await clickUntilVisible(
-    page.getByRole("button", { name: "Neue Benachrichtigung" }),
-    dialog,
-  );
+  await openAppCreateForm(page, "Benachrichtigung", dialog);
 
   await fillUntilValue(
     dialog.getByLabel("Titel", { exact: true }),

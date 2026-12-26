@@ -61,7 +61,7 @@ export const CopyWikiPageModal = ({
         heading={<h2>Seite kopieren</h2>}
       >
         <p>
-          Einfügen kannst du sie über „Neue Seite“ oder das Plus im
+          Einfügen kannst du sie über „Neu“ im Wiki oder das Plus im
           Inhaltsverzeichnis. Dies ist auch zwischen Wiki und Events möglich.
         </p>
 

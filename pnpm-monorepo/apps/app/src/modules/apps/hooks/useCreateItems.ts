@@ -1,7 +1,7 @@
 "use client";
 
-import type { CreateFormId } from "@/modules/apps/utils/types";
 import { useCreateContext } from "@/modules/common/components/CreateContext";
+import type { CreateFormEntry, CreateFormId } from "../utils/types";
 
 export enum CreateItemType {
   Modal = "modal",
@@ -22,6 +22,12 @@ interface LinkCreateItem {
 
 export type CreateItem = ModalCreateItem | LinkCreateItem;
 
+export const toCreateItem = (form: CreateFormEntry): ModalCreateItem => ({
+  type: CreateItemType.Modal,
+  label: form.label,
+  formId: form.id,
+});
+
 /** The entries of the menu "Neu", from the manifest */
 export const useCreateItems = (): CreateItem[] => {
   const { forms, links } = useCreateContext();
@@ -32,10 +38,6 @@ export const useCreateItems = (): CreateItem[] => {
       label: link.label,
       href: link.href,
     })),
-    ...forms.map((form): ModalCreateItem => ({
-      type: CreateItemType.Modal,
-      label: form.label,
-      formId: form.id,
-    })),
+    ...forms.map(toCreateItem),
   ].toSorted((first, second) => first.label.localeCompare(second.label));
 };

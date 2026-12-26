@@ -1,8 +1,8 @@
 import { WikiPageUploadKind } from "@sam-monorepo/database/client";
 import path from "node:path";
+import { openCreateEventForm } from "../fixtures/app-create-menu";
 import { createCitizen, createUserWithoutCitizen } from "../fixtures/factories";
 import {
-  clickUntilVisible,
   fillUntilValue,
   modal,
   openFormSection,
@@ -167,10 +167,7 @@ test("the cover field of a new event cancels a running upload, removes a cover a
   });
   await signIn(creator.user);
   await page.goto("/app/events");
-  await clickUntilVisible(
-    page.getByRole("button", { name: "Event erstellen" }),
-    modal(page, "Neues Event"),
-  );
+  await openCreateEventForm(page);
 
   const createDialog = modal(page, "Neues Event");
   await fillUntilValue(

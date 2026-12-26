@@ -5,6 +5,7 @@ import {
   WikiPageUploadKind,
 } from "@sam-monorepo/database/client";
 import { WikiPageVisibilityChoice } from "@sam-monorepo/domain";
+import { openAppCreateForm } from "../fixtures/app-create-menu";
 import { expectAuditEvents } from "../fixtures/audit";
 import {
   AccessLevel,
@@ -45,8 +46,9 @@ const copyPageToClipboard = async (page: Page) => {
 };
 
 const openCreatePageModal = async (page: Page) => {
-  await clickUntilVisible(
-    page.getByRole("button", { name: "Neue Seite" }),
+  await openAppCreateForm(
+    page,
+    "Wiki-Seite",
     page.getByRole("heading", { name: "Neue Seite" }),
   );
 };
