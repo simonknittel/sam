@@ -38,6 +38,23 @@ const eslintConfig = defineConfig([
     },
     rules: sharedRules,
   },
+
+  {
+    name: "tests",
+    files: [
+      "**/*.test.ts",
+      "apps/playwright/**",
+      "apps/relay/test/**",
+      "packages/application/test/**",
+    ],
+    rules: {
+      // The matchers of Vitest, for example `expect.any()`, have the type
+      // `any`. A wrong value makes the test fail.
+      "@typescript-eslint/no-base-to-string": "off",
+      "@typescript-eslint/no-unsafe-assignment": "off",
+      "@typescript-eslint/no-unsafe-return": "off",
+    },
+  },
 ]);
 
 export default eslintConfig;

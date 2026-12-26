@@ -120,7 +120,6 @@ interface ScheduleInput {
  */
 export const createEventScheduleSource =
   ({ event, filters }: ScheduleInput): ActivitySource =>
-  // eslint-disable-next-line @typescript-eslint/require-await
   async ({ position, direction, take }: MergedCursorSourceInput) => {
     /** Nobody caused these, so an actor filter can only exclude them */
     if (filters?.actorIds) return [];

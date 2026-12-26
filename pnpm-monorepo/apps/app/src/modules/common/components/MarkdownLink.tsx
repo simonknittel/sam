@@ -11,7 +11,6 @@ type Props = ComponentProps<"a"> & ExtraProps;
  */
 export const MarkdownLink = (props: Props) => {
   // `node` is the syntax tree of the element, not an attribute
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { href, node, children, ...attributes } = props;
 
   /**

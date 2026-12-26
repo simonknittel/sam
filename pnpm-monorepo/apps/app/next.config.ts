@@ -59,7 +59,6 @@ const nextConfig: NextConfig = {
    */
   reactCompiler: true,
 
-  // eslint-disable-next-line @typescript-eslint/require-await
   headers: async () => [
     {
       source: "/:path*",
@@ -131,7 +130,6 @@ const nextConfig: NextConfig = {
     },
   },
 
-  // eslint-disable-next-line @typescript-eslint/require-await
   redirects: async () => [
     {
       source: "/app/external/schwarzmarkt-ankauf",

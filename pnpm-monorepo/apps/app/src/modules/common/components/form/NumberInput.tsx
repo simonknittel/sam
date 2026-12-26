@@ -9,7 +9,6 @@ interface Props extends ComponentProps<"input"> {
 }
 
 export const NumberInput = (props: Props) => {
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { type, className, label, labelClassName, hint, ...rest } = props;
 
   const _id = useId();
@@ -48,7 +47,6 @@ interface PropsFormatted extends ComponentProps<typeof NumericFormat> {
 }
 
 export const NumberInputFormatted = (props: PropsFormatted) => {
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { type, className, label, labelClassName, hint, ...rest } = props;
 
   const _id = useId();

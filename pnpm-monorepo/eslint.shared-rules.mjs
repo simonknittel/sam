@@ -26,6 +26,30 @@ export const sharedRules = {
     },
   ],
 
+  // Interfaces often need a function that returns a promise, also when an
+  // implementation has nothing to wait for. `no-floating-promises` finds a
+  // forgotten `await`.
+  "@typescript-eslint/require-await": "off",
+
+  // The code compares enums with text from the database, the game and error
+  // messages. TypeScript refuses the comparison of two different enums.
+  "@typescript-eslint/no-unsafe-enum-comparison": "off",
+
+  "@typescript-eslint/no-empty-function": [
+    "error",
+    {
+      allow: ["arrowFunctions"],
+    },
+  ],
+
+  "@typescript-eslint/no-unused-vars": [
+    "error",
+    {
+      argsIgnorePattern: "^_",
+      ignoreRestSiblings: true,
+    },
+  ],
+
   // Some JSX attributes get handlers that return a promise: the URL state
   // setters of nuqs, the `refetch()` of tRPC, the notification mutations
   // and the async items of the command menu. React ignores the promise.

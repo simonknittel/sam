@@ -8,7 +8,6 @@ interface Props extends ComponentProps<"input"> {
 }
 
 export const DateInput = (props: Props) => {
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { type, className, label, labelClassName, hint, ...rest } = props;
 
   const _id = useId();
