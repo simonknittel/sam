@@ -44,6 +44,7 @@ export const WikiFloatImage = WikiImage.extend({
   addOptions() {
     return {
       // The cast widens `this.parent?.()`, same as WikiImageNodeView does
+      // eslint-disable-next-line @typescript-eslint/non-nullable-type-assertion-style -- `no-non-null-asserted-optional-chain` refuses `this.parent?.()!`
       ...(this.parent?.() as WikiImageOptions),
       // The stock Image reads this for its `inline`/`group` config
       inline: true,

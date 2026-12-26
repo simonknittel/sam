@@ -130,6 +130,7 @@ export const stubDirectoryPicker = (
       const lastModifiedByName = new Map(
         backups.map((backup) => [backup.name, backup.lastModified]),
       );
+      // eslint-disable-next-line @typescript-eslint/unbound-method -- The replacement calls it with the correct `this`
       const getFile = FileSystemFileHandle.prototype.getFile;
       FileSystemFileHandle.prototype.getFile = async function (
         this: FileSystemFileHandle,

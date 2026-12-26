@@ -612,11 +612,15 @@ export const createStateDelivery = ({
       if (slot.timer) clearTimeout(slot.timer);
       slot.timer = null;
     }
-    await Promise.all(Array.from(slots.values(), (slot) => slot.publication));
+    await Promise.all(
+      [...slots.values()].flatMap((slot) => slot.publication ?? []),
+    );
 
     for (const [viewerCitizenId, slot] of slots)
       startPublication(viewerCitizenId, slot);
-    await Promise.all(Array.from(slots.values(), (slot) => slot.publication));
+    await Promise.all(
+      [...slots.values()].flatMap((slot) => slot.publication ?? []),
+    );
 
     slots.clear();
     owners.clear();

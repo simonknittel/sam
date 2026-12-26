@@ -441,14 +441,14 @@ export const createFeedEntryDelivery = ({
       slot.timer = null;
     }
     await Promise.allSettled(
-      Array.from(slots.values(), (slot) => slot.publication),
+      [...slots.values()].flatMap((slot) => slot.publication ?? []),
     );
 
     for (const [viewerCitizenId, slot] of slots)
       if (slot.waitingEntries.length > 0)
         startPublication(viewerCitizenId, slot);
     await Promise.allSettled(
-      Array.from(slots.values(), (slot) => slot.publication),
+      [...slots.values()].flatMap((slot) => slot.publication ?? []),
     );
 
     slots.clear();

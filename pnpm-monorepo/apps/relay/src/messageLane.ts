@@ -45,7 +45,7 @@ export class MessageLane {
 
   async #runWaitingTasks() {
     // The loop must not end before `enqueue()` keeps its promise, also when a task throws at once
-    await null;
+    await Promise.resolve();
 
     for (
       let task = this.#waitingTasks.shift();

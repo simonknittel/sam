@@ -496,6 +496,7 @@ const server = new Server<ConnectionContext>({
      */
     if (data.request.method === "GET" && data.request.url === "/health") {
       respondJson(data.response, 200, { status: "ok" });
+      // eslint-disable-next-line @typescript-eslint/only-throw-error -- Stops the default request handler, see below
       throw null;
     }
 
@@ -518,6 +519,7 @@ const server = new Server<ConnectionContext>({
        * Rejecting with a falsy value stops Hocuspocus' default request
        * handler without crashing the HTTP server (see Server.requestHandler).
        */
+      // eslint-disable-next-line @typescript-eslint/only-throw-error -- See above
       throw null;
     }
   },

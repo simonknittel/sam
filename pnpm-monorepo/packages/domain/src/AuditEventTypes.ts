@@ -413,6 +413,7 @@ type AuditJsonValue =
  * after the validation, with the default values. The result of the read stays
  * out of the log.
  */
+// eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- See `WikiPageAuditScope`
 type ReadAuditEventData = {
   arguments: { [key: string]: AuditJsonValue };
 };
@@ -425,6 +426,7 @@ type ReadAuditEventData = {
  * A type alias, not an interface: Prisma accepts a payload as a JSON value
  * only if its type has an implicit index signature, and an interface has none.
  */
+// eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- See above
 type WikiPageAuditScope = {
   eventId?: string;
 };
@@ -433,6 +435,7 @@ type WikiPageAuditScope = {
  * A grant in the system log (see `toAuditAccessGrants()`). The id of the
  * grantee kind is set, the others are null.
  */
+// eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- See `WikiPageAuditScope`
 export type AuditAccessGrant = {
   granteeKind: AccessGranteeKind;
   citizenId: string | null;

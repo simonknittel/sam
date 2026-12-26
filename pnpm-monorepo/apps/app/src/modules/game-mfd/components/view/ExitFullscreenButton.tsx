@@ -39,6 +39,7 @@ export const ExitFullscreenButton = ({ onExit }: Props) => {
       hideLater();
     };
 
+    // eslint-disable-next-line react-you-might-not-need-an-effect/no-external-store-subscription -- A timer hides the button: there is no store to read.
     hideLater();
     window.addEventListener("pointermove", show);
     window.addEventListener("pointerdown", show);
