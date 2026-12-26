@@ -4,6 +4,7 @@ The architecture and the systems of SAM. The guides for the work on the reposito
 
 ## Overview
 
+- [Systems](./systems.md): the systems that SAM consists of, their responsibilities and their connections.
 - [Code structure](./code-structure.md): the hosts and the packages of the monorepo, the dependency rule, and the location of new code.
 
 ## Access

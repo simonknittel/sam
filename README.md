@@ -35,7 +35,7 @@ A selection of the features:
 
 Next.js, PostgreSQL, Vercel, Tailwind CSS, TypeScript, React, AWS
 
-See [docs/architecture](./docs/architecture/README.md) for the layout of the monorepo and the rules that keep the direction.
+See [docs/architecture](./docs/architecture/README.md) for the systems, the structure of the code and the design of the features.
 
 ## License
 
