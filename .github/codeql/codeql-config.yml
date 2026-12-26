@@ -1,0 +1,9 @@
+name: "CodeQL configuration"
+
+# The code of the tests does not run in production
+paths-ignore:
+  - '**/*.test.ts'
+  - '**/*.test.tsx'
+  - pnpm-monorepo/apps/playwright
+  - pnpm-monorepo/apps/relay/test
+  - pnpm-monorepo/packages/application/test
