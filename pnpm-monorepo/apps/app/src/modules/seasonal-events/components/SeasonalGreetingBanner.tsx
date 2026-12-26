@@ -4,10 +4,10 @@ import {
 } from "@/modules/dashboard/components/GreetingBanner";
 import { pickRandomWording } from "@/modules/dashboard/utils/greetingWordings";
 import { getInGameYear } from "@sam-monorepo/domain";
-import { getActiveSeasonalTheme } from "../queries/getActiveSeasonalTheme";
+import { getSeasonalThemeResolution } from "../queries/getSeasonalThemeResolution";
 
 export const SeasonalGreetingBanner = async () => {
-  const resolution = await getActiveSeasonalTheme();
+  const resolution = await getSeasonalThemeResolution();
 
   if (!resolution?.isGreetingDay) return null;
 

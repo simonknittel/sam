@@ -31,8 +31,9 @@ export interface SeasonalTheme {
   /** German, for example "Halloween" */
   readonly title: string;
   /**
-   * False: no viewer sees the theme or its greeting banner. The date override
-   * of the admin toolbar still shows them, thus an admin can examine the theme.
+   * False: no viewer sees the decorations and the hero font. The greeting
+   * banner still shows on the greeting days. The date override of the admin
+   * toolbar shows everything, thus an admin can examine the theme.
    */
   readonly isEnabled: boolean;
   readonly font: SeasonalFont;
