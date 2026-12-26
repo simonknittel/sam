@@ -1,7 +1,12 @@
 import { CommandMenuPage } from "@/modules/apps/utils/types";
 import { SearchTypeFilter } from "@/modules/search/components/SearchTypeFilter";
 import { useSearchContentTypes } from "@/modules/search/hooks/useSearchContentTypes";
-import { AppId, type SearchContentType } from "@sam-monorepo/domain";
+import { useSearchPlaceholder } from "@/modules/search/hooks/useSearchPlaceholder";
+import {
+  AppId,
+  SearchContentAge,
+  type SearchContentType,
+} from "@sam-monorepo/domain";
 import clsx from "clsx";
 import { Command } from "cmdk";
 import {
@@ -29,13 +34,18 @@ export const CmdKDialog = () => {
   } = useCmdKContext();
   const page = pages.at(-1);
   const isSpynetSearch = page === CommandMenuPage.SpynetSearch;
-  const types = useSearchContentTypes(
-    open,
-    isSpynetSearch ? AppId.Spynet : undefined,
-  );
+  const types = useSearchContentTypes({
+    isOpen: open,
+    age: SearchContentAge.Current,
+    appId: isSpynetSearch ? AppId.Spynet : undefined,
+  });
   /** The other pages of the menu do not search in the content */
-  const isTypeFilterVisible =
-    search.trim() !== "" && (page === undefined || isSpynetSearch);
+  const isContentSearch = page === undefined || isSpynetSearch;
+  const isTypeFilterVisible = search.trim() !== "" && isContentSearch;
+  const placeholder = useSearchPlaceholder(
+    types,
+    open && search === "" && isContentSearch,
+  );
 
   /**
    * The entry that Enter opens. An empty value makes cmdk select the first
@@ -123,7 +133,7 @@ export const CmdKDialog = () => {
           ref={inputRef}
           value={search}
           onValueChange={setSearch}
-          placeholder="Suche ..."
+          placeholder={placeholder}
           className={clsx("p-4", {
             "pl-10": pages.length > 0,
           })}

@@ -1,10 +1,16 @@
-import type { Locator, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import {
   AuditEventType,
   SearchContentType,
   SearchPlace,
   WikiPageVisibilityChoice,
 } from "@sam-monorepo/domain";
+import {
+  menuOf,
+  openMenu,
+  searchInMenu,
+  searchInSpynet,
+} from "../fixtures/command-menu";
 import {
   AccessLevel,
   createAppEvent,
@@ -20,33 +26,12 @@ import {
   ALL_RESULTS_TEXT,
   clickUntilVisible,
   fillUntilVisible,
-  waitForAppShellHydration,
 } from "../fixtures/interactions";
 import { expect, test } from "../fixtures/test";
-
-const DAY = 24 * 60 * 60 * 1_000;
-
-const menuOf = (page: Page) => page.getByRole("dialog", { name: "Navigation" });
 
 /** The entries of the menu and the hits, without the link to all results */
 const optionsOf = (page: Page) =>
   menuOf(page).getByRole("option").filter({ hasNotText: ALL_RESULTS_TEXT });
-
-const openMenu = async (page: Page) => {
-  await page.goto("/app/dashboard");
-  await waitForAppShellHydration(page);
-  await page.keyboard.press("ControlOrMeta+k");
-  await expect(menuOf(page)).toBeVisible();
-};
-
-const searchInMenu = async (page: Page, query: string, reaction: Locator) => {
-  await openMenu(page);
-  await fillUntilVisible(
-    menuOf(page).getByPlaceholder("Suche ..."),
-    query,
-    reaction,
-  );
-};
 
 const isSearchRequest = (url: URL) =>
   url.pathname.startsWith("/api/trpc/") && url.pathname.includes("search.find");
@@ -84,12 +69,6 @@ test("Ctrl+K finds the content that the viewer can access, and the admin mode fi
     grants: [roleGrant(secretRole.id, AccessLevel.View)],
   });
   await createAppEvent(prisma, {
-    name: "Falkenjagd",
-    createdById: viewer.entity.id,
-    startTime: new Date(Date.now() - 2 * DAY),
-    endTime: new Date(Date.now() - DAY),
-  });
-  await createAppEvent(prisma, {
     name: "Falkenflug",
     createdById: viewer.entity.id,
     ...futureEvent(),
@@ -108,11 +87,6 @@ test("Ctrl+K finds the content that the viewer can access, and the admin mode fi
   await expect(secretHit).toHaveCount(0);
 
   await expect(options.filter({ hasText: "Falkenflug" })).toBeVisible();
-  await expect(options.filter({ hasText: "Falkenjagd" })).toBeVisible();
-  const titles = await options.allInnerTexts();
-  const positionOf = (title: string) =>
-    titles.findIndex((text) => text.includes(title));
-  expect(positionOf("Falkenflug")).toBeLessThan(positionOf("Falkenjagd"));
 
   await wikiHit.click();
   await expect(page).toHaveURL(`/app/wiki/${wikiPage.id}/${wikiPage.slug}`);
@@ -179,13 +153,11 @@ test("each finished search is recorded one time", async ({
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL("/app/changelog");
 
-  await page.goto("/app/dashboard");
-  const tileInput = page.getByRole("combobox", { name: "Spynet durchsuchen" });
-  await fillUntilVisible(tileInput, "falkenau", hit);
-  // Not by its role: the open popup hides the button from screen readers
-  await page.getByLabel("Suche löschen").click();
+  /** An empty text ends the search, thus the longer text is a second one */
+  await searchInSpynet(page, "falkenau", hit);
+  await menuInput.fill("");
   await expect(hit).toBeHidden();
-  await fillUntilVisible(tileInput, "falkenaug", hit);
+  await fillUntilVisible(menuInput, "falkenaug", hit);
   await hit.click();
   await expect(page).toHaveURL(`/app/spynet/citizen/${viewer.entity.id}`);
 
@@ -301,6 +273,35 @@ test("a chip limits the search to one source", async ({
         types: [SearchContentType.WikiPage],
       },
     });
+});
+
+test("the empty search field names the sources one after the other", async ({
+  page,
+  prisma,
+  signIn,
+  synchronizeSearchIndex,
+}) => {
+  const viewer = await createCitizen(prisma, {
+    handle: "falkenauge",
+    permissionStrings: ["citizen;read"],
+  });
+  await createWikiPage(prisma, {
+    title: "Handbuch",
+    visibility: WikiPageVisibilityChoice.Public,
+  });
+  await synchronizeSearchIndex();
+  await signIn(viewer.user);
+  await openMenu(page);
+
+  const input = menuOf(page).getByRole("combobox");
+  await expect(input).toHaveAttribute("placeholder", "Suche ...");
+
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  for (const source of ["Citizens", "Wiki-Seiten", "Citizens"])
+    await expect(input).toHaveAttribute(
+      "placeholder",
+      `Suche nach ${source} ...`,
+    );
 });
 
 test("the entries of Ctrl+K stay on top and selected while the hits arrive", async ({
