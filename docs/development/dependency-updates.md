@@ -19,6 +19,7 @@ No check finds a difference between these files. Update them together:
 
 - **Container images of [compose.yml](../../compose.yml):** `pnpm-monorepo/apps/playwright/setup/stack.ts`, `pnpm-monorepo/packages/application/test/postgres.ts` and `scripts/mirror-database-production-to-stage.sh` pin some of the same images.
 - **Node.js:** `pnpm-monorepo/.nvmrc`, `pnpm-monorepo/apps/app/.vscode/launch.json` and the Dockerfiles of the collab server and the relay service.
+- **ESLint:** `eslint`, `eslint-config-prettier` and `typescript-eslint` in `pnpm-monorepo/package.json` and in `pnpm-monorepo/apps/app/package.json`. `typescript-eslint` also has an override in `pnpm-workspace.yaml`.
 - **pnpm:** `packageManager` in `package.json` and in `pnpm-monorepo/package.json`.
 - **`next-devtools-mcp`:** `.mcp.json` and `pnpm-monorepo/apps/app/.vscode/mcp.json`.
 

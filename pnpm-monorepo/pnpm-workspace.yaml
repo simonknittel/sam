@@ -31,8 +31,11 @@ overrides:
   # depends on. ESLint then refuses the app config, because the Next.js preset
   # and apps/app/eslint.config.mjs register two different plugin objects under
   # the name `@typescript-eslint`. Keep this in sync with the version in
-  # apps/app/package.json.
+  # package.json and apps/app/package.json.
   typescript-eslint: 8.76.0
+  # The formatter depends on ESLint 8, which gets no more updates, but it only
+  # uses the ESLint that calls it.
+  "@microsoft/eslint-formatter-sarif>eslint": "-"
 
 preferFrozenLockfile: true
 saveExact: true

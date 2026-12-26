@@ -4,6 +4,7 @@ import prettier from "eslint-config-prettier/flat";
 import reactYouMightNotNeedAnEffect from "eslint-plugin-react-you-might-not-need-an-effect";
 import { defineConfig, globalIgnores } from "eslint/config";
 import tseslint from "typescript-eslint";
+import { sharedRules } from "../../eslint.shared-rules.mjs";
 
 // A later configuration object that sets `no-restricted-imports` replaces the
 // whole option array of the rule for its files. Thus it spreads this list.
@@ -70,37 +71,7 @@ const eslintConfig = defineConfig([
       },
     },
     rules: {
-      "@typescript-eslint/consistent-type-imports": [
-        "error",
-        {
-          prefer: "type-imports",
-          fixStyle: "inline-type-imports",
-        },
-      ],
-
-      "@typescript-eslint/prefer-nullish-coalescing": "off",
-
-      "@typescript-eslint/ban-ts-comment": [
-        "warn",
-        {
-          "ts-expect-error": "allow-with-description",
-          "ts-ignore": true,
-          "ts-nocheck": "allow-with-description",
-          "ts-check": false,
-        },
-      ],
-
-      // Some JSX attributes get handlers that return a promise: the URL state
-      // setters of nuqs, the `refetch()` of tRPC, the notification mutations
-      // and the async items of the command menu. React ignores the promise.
-      "@typescript-eslint/no-misused-promises": [
-        2,
-        {
-          checksVoidReturn: {
-            attributes: false,
-          },
-        },
-      ],
+      ...sharedRules,
 
       "no-restricted-imports": ["error", ...sharedRestrictedImports],
 
@@ -133,14 +104,6 @@ const eslintConfig = defineConfig([
       // the build: each compiled component calls the cache of the compiler.
       "react-hooks/todo": "error",
       "react-hooks/invariant": "error",
-
-      "@typescript-eslint/restrict-template-expressions": [
-        "error",
-        {
-          // For the `satisfies never` check of exhaustive `switch` statements
-          allowNever: true,
-        },
-      ],
     },
   },
 

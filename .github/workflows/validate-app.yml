@@ -12,6 +12,7 @@ on:
       - pnpm-monorepo/apps/relay/**
       - pnpm-monorepo/apps/scripts/**
       - pnpm-monorepo/packages/**
+      - pnpm-monorepo/eslint.shared-rules.mjs
       - pnpm-monorepo/pnpm-lock.yaml
       - pnpm-monorepo/pnpm-workspace.yaml
       - pnpm-monorepo/package.json
@@ -29,6 +30,7 @@ on:
       - pnpm-monorepo/apps/relay/**
       - pnpm-monorepo/apps/scripts/**
       - pnpm-monorepo/packages/**
+      - pnpm-monorepo/eslint.shared-rules.mjs
       - pnpm-monorepo/pnpm-lock.yaml
       - pnpm-monorepo/pnpm-workspace.yaml
       - pnpm-monorepo/package.json
