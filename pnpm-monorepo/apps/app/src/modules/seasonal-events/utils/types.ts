@@ -44,6 +44,8 @@ export interface SeasonalTheme {
    * content of the login page.
    */
   readonly hasConfetti: boolean;
+  /** Behind the greeting of the banner, which clips it at its edges */
+  readonly BannerDecoration?: SeasonalDecorationComponent;
   readonly TopBarDecoration: SeasonalDecorationComponent;
   readonly ViewportDecoration: SeasonalDecorationComponent;
   readonly SpynetSearchTileDecoration: SeasonalDecorationComponent;

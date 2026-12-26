@@ -18,13 +18,14 @@ export const SeasonalGreetingBanner = async () => {
   });
   if (!wording) return null;
 
-  const { HeroOrnament } = theme;
+  const { BannerDecoration, HeroOrnament } = theme;
 
   return (
     <GreetingBanner
       marker={GreetingBannerMarker.Seasonal}
       surfaceClassName={theme.bannerSurfaceClassName}
       hasConfetti={theme.hasConfetti}
+      surfaceDecoration={BannerDecoration && <BannerDecoration />}
       ornament={<HeroOrnament className="size-full" />}
       title={wording.title}
       body={wording.body}

@@ -9,6 +9,7 @@ import { HalloweenHeroOrnament } from "../components/halloween/HeroOrnament";
 import { HalloweenSpynetSearchTileDecoration } from "../components/halloween/SpynetSearchTileDecoration";
 import { HalloweenTopBarDecoration } from "../components/halloween/TopBarDecoration";
 import { HalloweenViewportDecoration } from "../components/halloween/ViewportDecoration";
+import { NewYearBannerDecoration } from "../components/new-year/BannerDecoration";
 import { NewYearHeroOrnament } from "../components/new-year/HeroOrnament";
 import { NewYearSpynetSearchTileDecoration } from "../components/new-year/SpynetSearchTileDecoration";
 import { NewYearTopBarDecoration } from "../components/new-year/TopBarDecoration";
@@ -58,6 +59,7 @@ export const SEASONAL_THEMES: Record<SeasonalEventKey, SeasonalTheme> = {
     wordings: NEW_YEAR_WORDINGS,
     bannerSurfaceClassName: "background-new-year",
     hasConfetti: true,
+    BannerDecoration: NewYearBannerDecoration,
     TopBarDecoration: NewYearTopBarDecoration,
     ViewportDecoration: NewYearViewportDecoration,
     SpynetSearchTileDecoration: NewYearSpynetSearchTileDecoration,

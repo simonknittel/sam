@@ -38,6 +38,8 @@ interface Props {
   readonly marker: GreetingBannerMarker;
   readonly surfaceClassName: string;
   readonly hasConfetti: boolean;
+  /** Places its parts absolutely on the surface, which clips them */
+  readonly surfaceDecoration?: ReactNode;
   /** Fills the box that the banner gives it */
   readonly ornament: ReactNode;
   readonly title: string;
@@ -50,9 +52,9 @@ interface Props {
  * region.
  *
  * The ornament rises above the upper edge of the banner. The surface is thus a
- * layer of its own: it clips the confetti and the colour clouds at its round
- * corners, but not the ornament. On a small viewport the ornament would squeeze
- * the text into a narrow column, thus it does not show.
+ * layer of its own: it clips the confetti, the colour clouds and the decoration
+ * at its round corners, but not the ornament. On a small viewport the ornament
+ * would squeeze the text into a narrow column, thus it does not show.
  *
  * The ornament lets every pointer through: a click or a drag of text over the
  * drawing must reach what lies beneath it.
@@ -61,6 +63,7 @@ export const GreetingBanner = ({
   marker,
   surfaceClassName,
   hasConfetti,
+  surfaceDecoration,
   ornament,
   title,
   body,
@@ -84,6 +87,8 @@ export const GreetingBanner = ({
           className="absolute inset-0 -z-10 size-full"
         />
       )}
+
+      {surfaceDecoration}
     </div>
 
     <div
