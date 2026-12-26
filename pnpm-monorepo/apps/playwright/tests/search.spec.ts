@@ -17,6 +17,7 @@ import {
   wikiParagraph,
 } from "../fixtures/factories";
 import {
+  ALL_RESULTS_TEXT,
   clickUntilVisible,
   fillUntilVisible,
   waitForAppShellHydration,
@@ -26,6 +27,10 @@ import { expect, test } from "../fixtures/test";
 const DAY = 24 * 60 * 60 * 1_000;
 
 const menuOf = (page: Page) => page.getByRole("dialog", { name: "Navigation" });
+
+/** The entries of the menu and the hits, without the link to all results */
+const optionsOf = (page: Page) =>
+  menuOf(page).getByRole("option").filter({ hasNotText: ALL_RESULTS_TEXT });
 
 const openMenu = async (page: Page) => {
   await page.goto("/app/dashboard");
@@ -91,7 +96,7 @@ test("Ctrl+K finds the content that the viewer can access, and the admin mode fi
   });
   await synchronizeSearchIndex();
 
-  const options = menuOf(page).getByRole("option");
+  const options = optionsOf(page);
   const wikiHit = options.filter({ hasText: "Stationen" });
   const secretHit = options.filter({ hasText: "Falkenplan" });
 
@@ -135,7 +140,7 @@ test("Ctrl+K finds the synonyms of a word and the full text of an abbreviation",
   await synchronizeSearchIndex();
   await signIn(viewer.user);
 
-  const options = menuOf(page).getByRole("option");
+  const options = optionsOf(page);
   await searchInMenu(page, "Tarnung", options.filter({ hasText: "Stealth" }));
   await expect(options).toHaveCount(1);
 
@@ -220,7 +225,7 @@ test("a chip limits the search to one source", async ({
   await synchronizeSearchIndex();
   await signIn(viewer.user);
 
-  const options = menuOf(page).getByRole("option");
+  const options = optionsOf(page);
   const filter = menuOf(page).getByRole("group", {
     name: "Nach Quelle filtern",
   });
@@ -330,7 +335,7 @@ test("the entries of Ctrl+K stay on top and selected while the hits arrive", asy
   await expect(menuEntry).toHaveAttribute("aria-selected", "true");
 
   response.resolve();
-  const options = menuOf(page).getByRole("option");
+  const options = optionsOf(page);
   await expect(options).toHaveCount(2);
   await expect(options.last()).toContainText("Meine Schiffe verwalten");
   await expect(options.first()).toHaveAttribute("aria-selected", "true");

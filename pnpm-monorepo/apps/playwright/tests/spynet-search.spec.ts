@@ -3,6 +3,7 @@ import type { PrismaClient } from "@sam-monorepo/database/client";
 import { SearchMatchKind } from "@sam-monorepo/domain";
 import { createCitizen, type TestCitizen } from "../fixtures/factories";
 import {
+  ALL_RESULTS_TEXT,
   fillUntilVisible,
   waitForAppShellHydration,
 } from "../fixtures/interactions";
@@ -13,8 +14,12 @@ const NO_RESULTS_TEXT = "Keine Ergebnisse";
 const tileInput = (page: Page) =>
   page.getByRole("combobox", { name: "Spynet durchsuchen" });
 
+/** Without the link to all results */
+const hitsIn = (scope: Locator) =>
+  scope.getByRole("option").filter({ hasNotText: ALL_RESULTS_TEXT });
+
 /** The popup of the tile is in a portal, thus the hits are not in the tile */
-const tileHits = (page: Page) => page.getByRole("listbox").getByRole("option");
+const tileHits = (page: Page) => hitsIn(page.getByRole("listbox"));
 
 const hitOf = (scope: Page | Locator, id: string) =>
   scope.getByRole("option").filter({ hasText: `Internal ID: ${id}` });
@@ -296,7 +301,7 @@ test("the Cmd+K search opens a citizen", async ({
     "anderf",
     hitOf(dialog, target.entity.id),
   );
-  await expect(dialog.getByRole("option")).toHaveCount(1);
+  await expect(hitsIn(dialog)).toHaveCount(1);
   await expect(hitOf(dialog, target.entity.id)).toHaveAttribute(
     "aria-selected",
     "true",

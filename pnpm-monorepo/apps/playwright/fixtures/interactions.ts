@@ -466,3 +466,6 @@ export const collectHydrationErrors = (page: Page) => {
   });
   return hydrationErrors;
 };
+
+/** The last entry of each list of search hits */
+export const ALL_RESULTS_TEXT = "Alle Ergebnisse anzeigen";

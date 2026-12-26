@@ -85,6 +85,11 @@ const OPEN_ROUTES: readonly [route: string, marker: (page: Page) => Locator][] =
   [
     ["/app/dashboard", (page) => page.getByRole("heading", { name: "Spynet" })],
     ["/app/apps", (page) => page.getByRole("link", { name: "Changelog" })],
+    /** The search finds only what the viewer can see in the apps */
+    [
+      "/app/search",
+      (page) => page.getByText("Gib einen Suchbegriff mit mindestens"),
+    ],
     /** Each entry type keeps the read rule of its source */
     [
       "/app/calendar",
