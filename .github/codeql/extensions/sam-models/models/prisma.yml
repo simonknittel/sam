@@ -1,0 +1,8 @@
+# CodeQL has no model for Prisma. The tagged templates `$queryRaw` and
+# `$executeRaw` are not here, because Prisma sends their values as parameters.
+extensions:
+  - addsTo:
+      pack: codeql/javascript-all
+      extensible: sinkModel
+    data:
+      - ["@sam-monorepo/database", "Fuzzy.Member[$queryRawUnsafe,$executeRawUnsafe].Argument[0]", "sql-injection"]
