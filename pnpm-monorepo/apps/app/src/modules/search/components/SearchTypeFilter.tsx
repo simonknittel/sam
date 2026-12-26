@@ -59,7 +59,7 @@ export const SearchTypeFilter = ({
             value={type}
             render={<FilterChip isPressed={selectedTypes.includes(type)} />}
           >
-            {icon}
+            <span className="opacity-50">{icon}</span>
             {pluralLabel}
           </Toggle>
         );
