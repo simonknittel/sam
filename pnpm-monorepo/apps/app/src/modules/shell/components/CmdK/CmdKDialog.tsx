@@ -5,6 +5,7 @@ import { AppId, type SearchContentType } from "@sam-monorepo/domain";
 import clsx from "clsx";
 import { Command } from "cmdk";
 import {
+  useEffect,
   useRef,
   useState,
   type KeyboardEvent,
@@ -52,6 +53,23 @@ export const CmdKDialog = () => {
   const inputRef = useRef<HTMLInputElement>(null);
   const filterRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+
+  /**
+   * cmdk scrolls before its entries get the new value of `selectedEntry`, thus
+   * its list stays one entry behind the arrow keys. The pointer also selects
+   * an entry, and the list must not move below the pointer.
+   */
+  /* eslint-disable react-you-might-not-need-an-effect/no-event-handler -- cmdk scrolls after its event handler, and this would undo a jump to the first or last entry. */
+  useEffect(() => {
+    if (selectedEntry === "") return;
+
+    const entry = listRef.current?.querySelector(
+      `[cmdk-item][data-value="${CSS.escape(selectedEntry)}"]`,
+    );
+    if (entry && !entry.matches(":hover"))
+      entry.scrollIntoView({ block: "nearest" });
+  }, [selectedEntry]);
+  /* eslint-enable react-you-might-not-need-an-effect/no-event-handler */
 
   /**
    * The Tab key goes from the chips to the hits, and from there to the input.
