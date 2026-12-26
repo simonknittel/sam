@@ -5,12 +5,16 @@
 const MASK = "***";
 
 /**
- * An email address in a text. It is simpler than RFC 5322, but it finds the
- * usual addresses, also with letters that are not ASCII. A dot at the end of
- * a sentence is not a part of the address.
+ * An email address in a text, or a word without an address. It is simpler
+ * than RFC 5322, but it finds the usual addresses, also with letters that are
+ * not ASCII. A dot at the end of a sentence is not a part of the address.
+ *
+ * The domain is optional, thus a match always takes the full word. Without
+ * that, the search starts again at each character of a long word, and its
+ * time is quadratic.
  */
-const EMAIL_ADDRESS_PATTERN =
-  /[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+/gu;
+const EMAIL_ADDRESS_OR_WORD_PATTERN =
+  /[\p{L}\p{N}._%+-]+(?:@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+)?/gu;
 
 const redactPart = (part: string) => {
   const characters = Array.from(part);
@@ -45,7 +49,9 @@ export const redactEmailAddress = (emailAddress: string) => {
 /** Also in a JSON-encoded string */
 export const redactEmailAddressesInJson = (value: unknown): unknown => {
   if (typeof value === "string")
-    return value.replaceAll(EMAIL_ADDRESS_PATTERN, redactEmailAddress);
+    return value.replaceAll(EMAIL_ADDRESS_OR_WORD_PATTERN, (match) =>
+      match.includes("@") ? redactEmailAddress(match) : match,
+    );
 
   if (Array.isArray(value)) return value.map(redactEmailAddressesInJson);
 
