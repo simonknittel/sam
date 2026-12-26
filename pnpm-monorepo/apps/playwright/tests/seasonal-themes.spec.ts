@@ -31,7 +31,9 @@ test("the Christmas theme dresses the app during its range only, New Year starts
   await setSeasonalDate("2026-12-09");
   await page.goto("/app/dashboard");
   // The page must be there, else the missing theme proves nothing
-  await expect(page.getByRole("heading", { name: "Spynet" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Mein Profil" }),
+  ).toBeVisible();
   await expect(themeRoot(page)).toHaveCount(0);
 
   await setSeasonalDate("2026-12-31");

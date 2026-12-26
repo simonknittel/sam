@@ -7,11 +7,10 @@ import { SeasonalImage } from "../SeasonalImage";
 /**
  * The three drawings share one box: it starts 56 pixels above the edge of the
  * tile and goes 48 pixels down into the tile, thus the edge lies at y 56 in
- * each drawing. The long drips run down only where the search field never shows
- * text or an icon: between the end of the input and the clear button, and to
- * the right of the clear button. The other drips end above the text.
+ * each drawing. The long drip runs down in the padding of the tile, and the
+ * other drips end above the name.
  */
-export const HalloweenSpynetSearchTileDecoration = () => (
+export const HalloweenProfileTileDecoration = () => (
   <div className="absolute -top-14 right-0 h-26 w-16">
     <SeasonalImage
       src={svgToStaticImageData(candles)}

@@ -2,16 +2,16 @@ import "server-only";
 
 import { SeasonalEventKey } from "@sam-monorepo/domain";
 import { ChristmasHeroOrnament } from "../components/christmas/HeroOrnament";
-import { ChristmasSpynetSearchTileDecoration } from "../components/christmas/SpynetSearchTileDecoration";
+import { ChristmasProfileTileDecoration } from "../components/christmas/ProfileTileDecoration";
 import { ChristmasTopBarDecoration } from "../components/christmas/TopBarDecoration";
 import { ChristmasViewportDecoration } from "../components/christmas/ViewportDecoration";
 import { HalloweenHeroOrnament } from "../components/halloween/HeroOrnament";
-import { HalloweenSpynetSearchTileDecoration } from "../components/halloween/SpynetSearchTileDecoration";
+import { HalloweenProfileTileDecoration } from "../components/halloween/ProfileTileDecoration";
 import { HalloweenTopBarDecoration } from "../components/halloween/TopBarDecoration";
 import { HalloweenViewportDecoration } from "../components/halloween/ViewportDecoration";
 import { NewYearBannerDecoration } from "../components/new-year/BannerDecoration";
 import { NewYearHeroOrnament } from "../components/new-year/HeroOrnament";
-import { NewYearSpynetSearchTileDecoration } from "../components/new-year/SpynetSearchTileDecoration";
+import { NewYearProfileTileDecoration } from "../components/new-year/ProfileTileDecoration";
 import { NewYearTopBarDecoration } from "../components/new-year/TopBarDecoration";
 import { NewYearViewportDecoration } from "../components/new-year/ViewportDecoration";
 import { CHRISTMAS_WORDINGS } from "../wordings/christmas";
@@ -37,7 +37,7 @@ export const SEASONAL_THEMES: Record<SeasonalEventKey, SeasonalTheme> = {
     hasConfetti: false,
     TopBarDecoration: HalloweenTopBarDecoration,
     ViewportDecoration: HalloweenViewportDecoration,
-    SpynetSearchTileDecoration: HalloweenSpynetSearchTileDecoration,
+    ProfileTileDecoration: HalloweenProfileTileDecoration,
     HeroOrnament: HalloweenHeroOrnament,
   },
   [SeasonalEventKey.Christmas]: {
@@ -49,7 +49,7 @@ export const SEASONAL_THEMES: Record<SeasonalEventKey, SeasonalTheme> = {
     hasConfetti: false,
     TopBarDecoration: ChristmasTopBarDecoration,
     ViewportDecoration: ChristmasViewportDecoration,
-    SpynetSearchTileDecoration: ChristmasSpynetSearchTileDecoration,
+    ProfileTileDecoration: ChristmasProfileTileDecoration,
     HeroOrnament: ChristmasHeroOrnament,
   },
   [SeasonalEventKey.NewYear]: {
@@ -62,7 +62,7 @@ export const SEASONAL_THEMES: Record<SeasonalEventKey, SeasonalTheme> = {
     BannerDecoration: NewYearBannerDecoration,
     TopBarDecoration: NewYearTopBarDecoration,
     ViewportDecoration: NewYearViewportDecoration,
-    SpynetSearchTileDecoration: NewYearSpynetSearchTileDecoration,
+    ProfileTileDecoration: NewYearProfileTileDecoration,
     HeroOrnament: NewYearHeroOrnament,
   },
 };

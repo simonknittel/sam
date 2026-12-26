@@ -48,7 +48,7 @@ export interface SeasonalTheme {
   readonly BannerDecoration?: SeasonalDecorationComponent;
   readonly TopBarDecoration: SeasonalDecorationComponent;
   readonly ViewportDecoration: SeasonalDecorationComponent;
-  readonly SpynetSearchTileDecoration: SeasonalDecorationComponent;
+  readonly ProfileTileDecoration: SeasonalDecorationComponent;
   readonly HeroOrnament: SeasonalDecorationComponent;
 }
 
