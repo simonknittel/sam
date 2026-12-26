@@ -22,7 +22,7 @@ import {
 
 /**
  * To add a kind, see "How to add a notification kind" in
- * `docs/architecture/README.md`
+ * `docs/architecture/notifications.md`
  */
 export const NOTIFICATION_DEFINITIONS = {
   ...CAREER_NOTIFICATIONS,

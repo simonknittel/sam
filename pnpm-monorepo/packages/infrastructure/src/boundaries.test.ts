@@ -13,7 +13,7 @@ const FORBIDDEN_IMPORT =
 const IMPORT_SPECIFIER =
   /(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\s*\(\s*)["']([^"']+)["']/g;
 
-/** The dependency directions of `docs/architecture/README.md` */
+/** The dependency directions of `docs/architecture/code-structure.md` */
 const ALLOWED_PACKAGES = [
   "@sam-monorepo/application",
   "@sam-monorepo/database",

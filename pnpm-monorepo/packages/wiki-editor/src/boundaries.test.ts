@@ -8,7 +8,7 @@ const FORBIDDEN_IMPORT =
 const IMPORT_SPECIFIER =
   /(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\s*\(\s*)["']([^"']+)["']/g;
 
-/** See the dependency directions of `docs/architecture/README.md` */
+/** See the dependency directions of `docs/architecture/code-structure.md` */
 const ALLOWED_PACKAGES: readonly string[] = [];
 
 test("the package does not import Next.js, React, a host or another package of the monorepo", async () => {

@@ -85,3 +85,7 @@ The pages of the wiki and of the briefings are trees. Their access settings add 
 | Task | Yes | Manage | Citizen, Role | `task;manage` | The audience of a task is a separate system (see [Access](./access.md)). |
 | Game MFD dashboard | Yes | View | Citizen, Role, Everyone | None | The grants share only the configuration (see [Game MFD](./game-mfd.md#access)). |
 | Career flow | None | View, Edit | Role | `career;manage` | Only the holders of the override permission change the access. |
+
+## Open items
+
+- **The upload table and the restricted wiki pages.** A user without `upload;manage` sees the titles, the slugs and the event ids of restricted or trashed wiki pages that hold the own image. The table must replace each usage of a page that the user cannot read with a redacted entry, with one access check per scope and not one query per row.

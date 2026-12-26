@@ -122,7 +122,7 @@ Each part of the Remote Control Program obeys these rules.
 3. **The local access layer is the upper limit.** SAM cannot change the rules of a local access layer. A grant cannot give access to data that does not leave the machine, or to an action that the runtime refuses.
 4. **The access is the intersection of all layers.** See [Effective access](#effective-access). A consumer can limit the access more with its own permission (decision 24).
 5. **The remote access layer applies at each delivery and at each read.** A subscription does not keep an access. Each delivery and each read applies the grants again, with the current live window. When a live grant expires or the owner revokes it, the live data stops within seconds. When the owner revokes a history grant, the next read gives no older data. A change of a grant applies in the same way.
-6. **The use cases enforce the remote access layer.** The relay is a set of use cases in `application`, like the permission checks (see [Architecture](../README.md#the-layers)). Only these use cases touch the tables of the Remote Control Program (decision 45). Thus a new consumer cannot forget a check. Only the relay sends messages to the realtime service. A runtime never publishes to it directly.
+6. **The use cases enforce the remote access layer.** The relay is a set of use cases in `application`, like the permission checks (see [Code structure](../code-structure.md#the-layers)). Only these use cases touch the tables of the Remote Control Program (decision 45). Thus a new consumer cannot forget a check. Only the relay sends messages to the realtime service. A runtime never publishes to it directly.
 7. **Actions are named and typed.** An action is an entry in the catalog with a schema for its parameters. A connector never applies free-form input from SAM. A game action that the catalog does not contain cannot be requested.
 8. **Actions expire.** Each action request has a time to live. A runtime does not apply a request after its time to live (result `expired`). When no runtime of the owner can apply a request, the relay answers immediately (result `unavailable`).
 9. **Each action request goes into the action log.** The relay stores each action request with its result in the database and writes an audit event (see [Action log](#action-log)).
@@ -351,7 +351,7 @@ A channel is the transport of a capability. The runtime and the relay select the
 ## Relay
 
 - The relay is a set of use cases in `application`: accept a frame block, derive the states of a live message, merge the frame blocks, append feed entries, read the current state, the history and the feeds, describe the access of a viewer, announce a runtime, request an action and report an action result, manage grants, manage access requests (planned, [#2288](https://github.com/simonknittel/sam/issues/2288)).
-- The relay service is a separate host, outside of the Next.js app and Vercel (see decision 14). It keeps the WebSocket connections of the runtimes and calls the use cases. It builds its own application context, like each host (see [Architecture](../README.md#the-layers)).
+- The relay service is a separate host, outside of the Next.js app and Vercel (see decision 14). It keeps the WebSocket connections of the runtimes and calls the use cases. It builds its own application context, like each host (see [Code structure](../code-structure.md#the-layers)).
 - The app and the MCP server call the grant use cases directly. They call the read use cases through the use cases of the consumers (decision 24). They send an action request to the relay service through an internal HTTP endpoint (`POST /internal/request-action`, decision 62). The endpoint waits for the result of the runtime and answers with it, after a maximum of `ACTION_RESULT_WAIT_MILLISECONDS`: the time to live and 2 seconds. The endpoint accepts only requests with a short-lived ES256 token of the app for this one request, like the internal endpoint of a ban, and only once for each request id.
 - Each use case validates its input with the schema of the catalog.
 - The use case of a frame block (`publishGrpcFrames()`) checks the block, selects the mapping with the game version, and derives the values of the states of each frame (see [Field mappings of the gRPC frames](#field-mappings-of-the-grpc-frames)). One transaction stores the raw frames, the changes of the fields with their period (see [History](#history)), and the newest value of each state as the current state. A value that is older than the stale time does not become the current state and does not go to the viewers: it waited for the connection.
@@ -709,7 +709,7 @@ The MCP server is stateless and has no subscriptions (see [MCP Server](../mcp-se
 
 ## Location in the repository
 
-The paths of the pnpm monorepo are relative to `pnpm-monorepo/`. Update this table and [Architecture](../README.md) when a location changes.
+The paths of the pnpm monorepo are relative to `pnpm-monorepo/`. Update this table and [Code structure](../code-structure.md) when a location changes.
 
 | Location | Content |
 | - | - |

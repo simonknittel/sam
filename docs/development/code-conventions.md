@@ -1,6 +1,6 @@
 # Code conventions
 
-For the format of the code and the commit messages, see [CONTRIBUTING.md](../../CONTRIBUTING.md#format-the-code). For the location of new code, see [How to add a piece of logic](../architecture/README.md#how-to-add-a-piece-of-logic).
+For the format of the code and the commit messages, see [CONTRIBUTING.md](../../CONTRIBUTING.md#format-the-code). For the location of new code, see [How to add a piece of logic](../architecture/code-structure.md#how-to-add-a-piece-of-logic).
 
 ## Common module
 

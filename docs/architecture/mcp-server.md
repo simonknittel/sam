@@ -215,4 +215,4 @@ Thus the app also serves the skills and the MCP server as files.
 
 The code of the MCP server and of the OAuth server is in the packages
 `application` and `mcp` and in the adapter modules of the Next.js app. See
-[Architecture](./README.md).
+[Code structure](./code-structure.md).

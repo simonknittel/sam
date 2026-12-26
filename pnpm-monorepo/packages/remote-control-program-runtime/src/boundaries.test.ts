@@ -18,7 +18,7 @@ const IMPORT_SPECIFIER =
 
 /**
  * The packages of the monorepo that the `package.json` of this package may
- * list. They are the dependency directions of `docs/architecture/README.md`.
+ * list. They are the dependency directions of `docs/architecture/code-structure.md`.
  */
 const ALLOWED_PACKAGES = ["@sam-monorepo/domain"];
 
