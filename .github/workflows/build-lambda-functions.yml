@@ -13,6 +13,9 @@ on:
 env:
   SKIP_VALIDATION: "1"
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-26.04

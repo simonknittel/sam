@@ -27,6 +27,9 @@ on:
 
 jobs:
   build:
+    permissions:
+      contents: read
+
     uses: ./.github/workflows/build-lambda-functions.yml
     with:
       git_ref: ${{ inputs.git_ref }}
