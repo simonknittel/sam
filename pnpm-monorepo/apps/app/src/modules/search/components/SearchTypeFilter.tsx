@@ -9,9 +9,11 @@ import { SEARCH_CONTENT_TYPE_DISPLAYS } from "../utils/searchContentTypes";
 interface Props {
   readonly ref?: Ref<HTMLDivElement>;
   readonly types: readonly SearchContentType[];
-  /** Null: the search is in all types */
-  readonly selectedType: SearchContentType | null;
-  readonly onSelect: (type: SearchContentType | null) => void;
+  /** Empty: the search is in all types */
+  readonly selectedTypes: readonly SearchContentType[];
+  readonly onSelect: (types: SearchContentType[]) => void;
+  /** Without it, a click on a chip removes the other type */
+  readonly isMultiple?: boolean;
   /** With a padding: the scroll area cuts off the outline of a chip */
   readonly className: string;
 }
@@ -24,8 +26,9 @@ interface Props {
 export const SearchTypeFilter = ({
   ref,
   types,
-  selectedType,
+  selectedTypes,
   onSelect,
+  isMultiple = false,
   className,
 }: Props) => {
   // One type is the same as all types
@@ -35,8 +38,9 @@ export const SearchTypeFilter = ({
     <ToggleGroup
       ref={ref}
       aria-label="Nach Quelle filtern"
-      value={selectedType ? [selectedType] : []}
-      onValueChange={([type]) => onSelect(type ?? null)}
+      multiple={isMultiple}
+      value={selectedTypes}
+      onValueChange={onSelect}
       className={clsx("flex gap-1 overflow-x-auto lg:flex-wrap", className)}
       // The focus stays in the search field, thus the user can continue to type
       onMouseDown={(event) => event.preventDefault()}
@@ -53,7 +57,7 @@ export const SearchTypeFilter = ({
           <Toggle
             key={type}
             value={type}
-            render={<FilterChip isPressed={type === selectedType} />}
+            render={<FilterChip isPressed={selectedTypes.includes(type)} />}
           >
             {icon}
             {pluralLabel}

@@ -12,8 +12,8 @@ export enum SearchStatus {
 
 /** The text of the search field, and the two delayed copies that are searched */
 export interface SearchTerms {
-  /** The filter of the user. Null: all types. */
-  readonly type: SearchContentType | null;
+  /** The filter of the user. Empty: all types. */
+  readonly types: readonly SearchContentType[];
   readonly current: string;
   readonly exact: string;
   readonly meaning: string;
@@ -32,7 +32,7 @@ interface SearchRequest<Hit> {
 export interface SearchState<Hit> {
   readonly status: SearchStatus;
   readonly query: string;
-  readonly type: SearchContentType | null;
+  readonly types: readonly SearchContentType[];
   readonly exactHits: readonly Hit[];
   /** Without the items that are already exact hits */
   readonly meaningHits: readonly Hit[];
@@ -42,10 +42,13 @@ export interface SearchState<Hit> {
   readonly durationMilliseconds: number | null;
 }
 
-const withoutHits = (status: SearchStatus, { current, type }: SearchTerms) => ({
+const withoutHits = (
+  status: SearchStatus,
+  { current, types }: SearchTerms,
+) => ({
   status,
   query: current,
-  type,
+  types,
   exactHits: [],
   meaningHits: [],
   isComplete: status !== SearchStatus.Loading,
@@ -76,7 +79,7 @@ export const getSearchState = <Hit extends { readonly id: string }>(
   return {
     status: SearchStatus.Success,
     query: terms.current,
-    type: terms.type,
+    types: terms.types,
     exactHits: exact.data.hits,
     meaningHits: isMeaningCurrent
       ? (meaning.data?.hits ?? []).filter(({ id }) => !exactIds.has(id))

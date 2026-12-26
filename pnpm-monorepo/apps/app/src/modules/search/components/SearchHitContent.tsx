@@ -30,9 +30,13 @@ const getDetails = (hit: LinkedSearchHit): string[] => [
 
 interface Props {
   readonly hit: LinkedSearchHit;
+  /** Instead of the usual details of the hit */
+  readonly details?: readonly string[];
+  /** See `SearchHitLayout` */
+  readonly hasLongPreview?: boolean;
 }
 
-export const SearchHitContent = ({ hit }: Props) => {
+export const SearchHitContent = ({ hit, details, hasLongPreview }: Props) => {
   const { icon: typeIcon, label } = SEARCH_CONTENT_TYPE_DISPLAYS[hit.type];
   const avatar = getSearchHitAvatar(hit, CitizenAvatarSize.Text);
   const icon = hit.icon ? <WikiPageIcon iconId={hit.icon.id} /> : typeIcon;
@@ -43,8 +47,9 @@ export const SearchHitContent = ({ hit }: Props) => {
       avatar={avatar}
       title={hit.markedTitle}
       source={label}
-      details={getDetails(hit)}
+      details={details ?? getDetails(hit)}
       preview={hit.preview}
+      hasLongPreview={hasLongPreview}
       matchedTags={hit.matchedTags}
       status={hit.status}
     />

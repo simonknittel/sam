@@ -8,14 +8,15 @@ export const useContentSearch = (
   input: string,
   type: SearchContentType | null,
 ) => {
-  const terms = useSearchTerms(input, type);
+  const types = type ? [type] : [];
+  const terms = useSearchTerms(input, types);
 
   const exact = api.search.find.useQuery(
-    { query: terms.exact, match: SearchMatchKind.Exact, type },
+    { query: terms.exact, match: SearchMatchKind.Exact, types },
     getSearchQueryOptions(terms.exact),
   );
   const meaning = api.search.find.useQuery(
-    { query: terms.meaning, match: SearchMatchKind.Meaning, type },
+    { query: terms.meaning, match: SearchMatchKind.Meaning, types },
     getSearchQueryOptions(terms.meaning),
   );
 

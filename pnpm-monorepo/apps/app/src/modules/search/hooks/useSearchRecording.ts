@@ -14,7 +14,13 @@ interface OpenedHit {
   readonly path: string;
 }
 
-type RecordedSearch = SearchState<{ readonly id: string }>;
+interface RecordedSearch extends SearchState<{ readonly id: string }> {
+  /** For a search whose exact hits have pages: the hits are one page */
+  readonly page?: {
+    readonly totalCount: number;
+    readonly precedingCount: number;
+  };
+}
 
 /** False when the user replaces the text, true while the user completes it */
 const isSameSearch = (firstQuery: string, secondQuery: string) =>
@@ -22,7 +28,7 @@ const isSameSearch = (firstQuery: string, secondQuery: string) =>
   (firstQuery.startsWith(secondQuery) || secondQuery.startsWith(firstQuery));
 
 const locateHit = (
-  { exactHits, meaningHits }: RecordedSearch,
+  { exactHits, meaningHits, page }: RecordedSearch,
   { id, type, title, path }: OpenedHit,
 ) => ({
   type,
@@ -32,7 +38,9 @@ const locateHit = (
     ? SearchMatchKind.Exact
     : SearchMatchKind.Meaning,
   position:
-    [...exactHits, ...meaningHits].findIndex((hit) => hit.id === id) + 1,
+    (page?.precedingCount ?? 0) +
+    [...exactHits, ...meaningHits].findIndex((hit) => hit.id === id) +
+    1,
 });
 
 /**
@@ -68,8 +76,9 @@ export const useSearchRecording = (
     mutate({
       place,
       query: endedSearch.query,
-      type: endedSearch.type,
-      exactHitCount: endedSearch.exactHits.length,
+      types: [...endedSearch.types],
+      exactHitCount:
+        endedSearch.page?.totalCount ?? endedSearch.exactHits.length,
       meaningHitCount: endedSearch.isComplete
         ? endedSearch.meaningHits.length
         : null,

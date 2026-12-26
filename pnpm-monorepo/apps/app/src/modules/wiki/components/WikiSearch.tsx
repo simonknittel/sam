@@ -2,6 +2,10 @@
 
 import { AsciiSpinner } from "@/modules/common/components/AsciiSpinner";
 import { Link } from "@/modules/common/components/Link";
+import {
+  ALL_RESULTS_ITEM,
+  AllResultsAutocompleteItem,
+} from "@/modules/search/components/AllResultsAutocompleteItem";
 import { SearchHitLayout } from "@/modules/search/components/SearchHitLayout";
 import { useSearchRecording } from "@/modules/search/hooks/useSearchRecording";
 import {
@@ -22,6 +26,7 @@ import {
   SearchContentType,
   SearchMatchKind,
   SearchPlace,
+  WikiScopeKind,
 } from "@sam-monorepo/domain";
 import clsx from "clsx";
 import { useRef, useState, type ReactNode } from "react";
@@ -41,7 +46,7 @@ interface Props {
 const useWikiSearch = (input: string) => {
   const { container, variantId } = useWikiPageHrefMode();
   // The pages of a wiki are one type, thus the search has no filter
-  const terms = useSearchTerms(input, null);
+  const terms = useSearchTerms(input, []);
   const scope = {
     container: container ?? undefined,
     variantId: variantId ?? undefined,
@@ -74,7 +79,11 @@ export const WikiSearch = ({ className, compact }: Props) => {
   const { status, exactHits, meaningHits, isComplete } = search;
   const { recordOpenedHit, recordClosedSearch, discardSearch } =
     useSearchRecording(SearchPlace.Wiki, search, endedQueryRef);
-  const isEmpty = tags.length + exactHits.length + meaningHits.length === 0;
+  const pageCount = exactHits.length + meaningHits.length;
+  const isEmpty = tags.length + pageCount === 0;
+  /** The results page finds neither briefings nor only the pages of a variant */
+  const hasAllResultsLink =
+    hrefMode.scope === WikiScopeKind.Wiki && pageCount > 0;
 
   /**
    * Base UI lets a link result navigate by itself and keeps the popup open.
@@ -105,7 +114,12 @@ export const WikiSearch = ({ className, compact }: Props) => {
       )}
 
       <Autocomplete.Root
-        items={[...tags, ...exactHits, ...meaningHits]}
+        items={[
+          ...tags,
+          ...exactHits,
+          ...meaningHits,
+          ...(hasAllResultsLink ? [ALL_RESULTS_ITEM] : []),
+        ]}
         // The server sorts and filters the results, thus Base UI must show all of them
         filter={null}
         value={query}
@@ -142,7 +156,7 @@ export const WikiSearch = ({ className, compact }: Props) => {
             align="start"
             className="z-30 outline-hidden"
           >
-            <Autocomplete.Popup className="max-h-[min(var(--available-height),24rem)] w-(--anchor-width) max-w-(--available-width) overflow-y-auto overscroll-contain rounded-secondary border border-neutral-800 bg-neutral-900 p-1 shadow-lg">
+            <Autocomplete.Popup className="max-h-[min(var(--available-height),24rem)] w-(--anchor-width) max-w-(--available-width) scroll-pb-12 overflow-y-auto overscroll-contain rounded-secondary border border-neutral-800 bg-neutral-900 p-1 shadow-lg">
               <Autocomplete.Status>
                 {(status === SearchStatus.Loading ||
                   (status === SearchStatus.Success &&
@@ -212,6 +226,22 @@ export const WikiSearch = ({ className, compact }: Props) => {
                     />
                   ))}
                 </ResultGroup>
+
+                {hasAllResultsLink && (
+                  <AllResultsAutocompleteItem
+                    query={search.query}
+                    types={[SearchContentType.WikiPage]}
+                    // The search continues on the results page, which records it
+                    onSelect={() => {
+                      discardSearch();
+                      close();
+                    }}
+                    className={clsx(
+                      RESULT_CLASS_NAME,
+                      "bg-neutral-900 text-sm",
+                    )}
+                  />
+                )}
               </Autocomplete.List>
             </Autocomplete.Popup>
           </Autocomplete.Positioner>

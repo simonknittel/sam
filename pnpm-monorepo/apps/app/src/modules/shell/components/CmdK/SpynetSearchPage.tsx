@@ -1,7 +1,12 @@
+import { useSearchContentTypes } from "@/modules/search/hooks/useSearchContentTypes";
 import { useSearchRecording } from "@/modules/search/hooks/useSearchRecording";
 import { SpynetSearchHitContent } from "@/modules/spynet/components/SpynetSearchHitContent";
 import { useSpynetSearch } from "@/modules/spynet/hooks/useSpynetSearch";
-import { SearchPlace, type SearchContentType } from "@sam-monorepo/domain";
+import {
+  AppId,
+  SearchPlace,
+  type SearchContentType,
+} from "@sam-monorepo/domain";
 import { useCmdKContext } from "./CmdKContext";
 import { SearchHitGroups } from "./SearchHitGroups";
 
@@ -13,8 +18,9 @@ interface Props {
 
 export const SpynetSearchPage = ({ query, type, onSelect }: Props) => {
   const search = useSpynetSearch(query, type);
+  const types = useSearchContentTypes(true, AppId.Spynet);
   const { endedQueryRef } = useCmdKContext();
-  const { recordOpenedHit } = useSearchRecording(
+  const { recordOpenedHit, discardSearch } = useSearchRecording(
     SearchPlace.Spynet,
     search,
     endedQueryRef,
@@ -23,12 +29,18 @@ export const SpynetSearchPage = ({ query, type, onSelect }: Props) => {
   return (
     <SearchHitGroups
       // A new filter also adds the same hits again (see CmdKDialog)
-      key={search.type}
+      key={search.types.join()}
       search={search}
       heading="Spynet durchsuchen"
       renderHit={(hit) => <SpynetSearchHitContent hit={hit} />}
       onSelect={(hit) => {
         recordOpenedHit(hit);
+        onSelect();
+      }}
+      resultTypes={type ? [type] : types}
+      // The search continues on the results page, which records it
+      onShowAllResults={() => {
+        discardSearch();
         onSelect();
       }}
       showsEmptyMessage

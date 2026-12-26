@@ -17,6 +17,8 @@ interface Props {
   /** What tells similar hits apart */
   readonly details: readonly string[];
   readonly preview: string | null;
+  /** Shows the complete preview instead of one line */
+  readonly hasLongPreview?: boolean;
   readonly matchedTags: readonly string[];
   /** Dims a past or closed hit and shows its badge. Null for a current hit. */
   readonly status: SearchContentStatus | null;
@@ -30,6 +32,7 @@ export const SearchHitLayout = ({
   source,
   details,
   preview,
+  hasLongPreview = false,
   matchedTags,
   status,
 }: Props) => {
@@ -76,7 +79,18 @@ export const SearchHitLayout = ({
         </span>
       )}
 
-      {preview && (
+      {preview && hasLongPreview && (
+        <span
+          className={clsx(
+            "block text-sm wrap-anywhere text-neutral-400",
+            dimmedClassName,
+          )}
+        >
+          <MarkedText text={preview} />
+        </span>
+      )}
+
+      {preview && !hasLongPreview && (
         <span
           className={clsx(
             "block truncate text-xs text-neutral-400",

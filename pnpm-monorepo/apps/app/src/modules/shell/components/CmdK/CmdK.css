@@ -35,6 +35,8 @@
 .cmdk [cmdk-list] {
   max-height: 480px;
   overflow-y: auto;
+  /* The height of the link to all results, which covers the end of the list */
+  scroll-padding-bottom: 3rem;
 }
 
 /* The selected entry shows the focus of the list */
@@ -73,6 +75,14 @@
   background-color: rgb(38 38 38);
   border-radius: 0.25rem;
   cursor: pointer;
+}
+
+.cmdk .cmdk-all-results {
+  position: sticky;
+  bottom: 0;
+  margin-top: 0.5rem;
+  align-items: center;
+  background-color: rgb(20 20 20);
 }
 
 .cmdk [cmdk-empty] {

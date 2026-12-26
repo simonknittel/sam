@@ -1,6 +1,10 @@
 "use client";
 
 import { AsciiSpinner } from "@/modules/common/components/AsciiSpinner";
+import {
+  ALL_RESULTS_ITEM,
+  AllResultsAutocompleteItem,
+} from "@/modules/search/components/AllResultsAutocompleteItem";
 import { SearchTypeFilter } from "@/modules/search/components/SearchTypeFilter";
 import { useSearchContentTypes } from "@/modules/search/hooks/useSearchContentTypes";
 import { useSearchRecording } from "@/modules/search/hooks/useSearchRecording";
@@ -37,11 +41,9 @@ export const SpynetSearchAutocomplete = () => {
   const isInHitsRef = useRef(false);
   const endedQueryRef = useRef<string | null>(null);
   const { status, exactHits, meaningHits } = search;
-  const { recordOpenedHit, recordClosedSearch } = useSearchRecording(
-    SearchPlace.Spynet,
-    search,
-    endedQueryRef,
-  );
+  const { recordOpenedHit, recordClosedSearch, discardSearch } =
+    useSearchRecording(SearchPlace.Spynet, search, endedQueryRef);
+  const hits = [...exactHits, ...meaningHits];
 
   /**
    * The Tab key goes from the input to the chips, to the hits, and then out of
@@ -82,7 +84,7 @@ export const SpynetSearchAutocomplete = () => {
 
   return (
     <Autocomplete.Root
-      items={[...exactHits, ...meaningHits]}
+      items={hits.length > 0 ? [...hits, ALL_RESULTS_ITEM] : []}
       // The server sorts and filters the hits, thus Base UI must show all of them
       filter={null}
       value={query}
@@ -137,13 +139,13 @@ export const SpynetSearchAutocomplete = () => {
         >
           <Autocomplete.Popup
             onKeyDown={handleKeyDown}
-            className="max-h-[min(var(--available-height),40rem)] w-(--anchor-width) max-w-(--available-width) overflow-y-auto overscroll-contain rounded-secondary bg-neutral-800 shadow-lg shadow-black/50"
+            className="max-h-[min(var(--available-height),40rem)] w-(--anchor-width) max-w-(--available-width) scroll-pb-12 overflow-y-auto overscroll-contain rounded-secondary bg-neutral-800 shadow-lg shadow-black/50"
           >
             <SearchTypeFilter
               ref={filterRef}
               types={types}
-              selectedType={type}
-              onSelect={setType}
+              selectedTypes={type ? [type] : []}
+              onSelect={([selectedType]) => setType(selectedType ?? null)}
               className="p-2"
             />
 
@@ -174,6 +176,16 @@ export const SpynetSearchAutocomplete = () => {
                     />
                   ))}
                 </Autocomplete.Group>
+              )}
+
+              {hits.length > 0 && (
+                <AllResultsAutocompleteItem
+                  query={search.query}
+                  types={type ? [type] : types}
+                  // The search continues on the results page, which records it
+                  onSelect={discardSearch}
+                  className="cursor-pointer border-t border-neutral-700 bg-neutral-800 p-2 text-white hover:bg-neutral-700 active:bg-neutral-600 data-highlighted:bg-neutral-700"
+                />
               )}
             </Autocomplete.List>
           </Autocomplete.Popup>

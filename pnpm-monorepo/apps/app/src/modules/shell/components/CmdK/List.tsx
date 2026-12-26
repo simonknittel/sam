@@ -185,12 +185,18 @@ const RootPage = () => {
 
       <SearchHitGroups
         // A new filter also adds the same hits again (see CmdKDialog)
-        key={contentSearch.type}
+        key={contentSearch.types.join()}
         search={contentSearch}
         heading="Inhalte"
         renderHit={(hit) => <SearchHitContent hit={hit} />}
         onSelect={(hit) => {
           recordOpenedHit(hit);
+          close();
+        }}
+        resultTypes={contentSearch.types}
+        // The search continues on the results page, which records it
+        onShowAllResults={() => {
+          discardSearch();
           close();
         }}
         showsEmptyMessage={visibleItems.length === 0}

@@ -13,13 +13,13 @@ const MEANING_DELAY_MILLISECONDS = 600;
 
 export const useSearchTerms = (
   input: string,
-  type: SearchContentType | null,
+  types: readonly SearchContentType[],
 ): SearchTerms => {
   // The procedures refuse a longer text, thus only its start is sent
   const current = input.trim().slice(0, SEARCH_QUERY_MAXIMUM_LENGTH);
 
   return {
-    type,
+    types,
     current,
     exact: useDebounce(current, EXACT_DELAY_MILLISECONDS),
     meaning: useDebounce(current, MEANING_DELAY_MILLISECONDS),

@@ -1,9 +1,14 @@
+import { AllResultsLabel } from "@/modules/search/components/AllResultsLabel";
 import {
   SearchStatus,
   type SearchState,
 } from "@/modules/search/utils/getSearchState";
+import { getSearchResultsHref } from "@/modules/search/utils/searchResultFilters";
 import type { LinkedSearchHit } from "@sam-monorepo/application";
-import { SEARCH_QUERY_MINIMUM_LENGTH } from "@sam-monorepo/domain";
+import {
+  SEARCH_QUERY_MINIMUM_LENGTH,
+  type SearchContentType,
+} from "@sam-monorepo/domain";
 import { Command } from "cmdk";
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
@@ -13,17 +18,24 @@ interface Props<Hit extends LinkedSearchHit> {
   readonly heading: ReactNode;
   readonly renderHit: (hit: Hit) => ReactNode;
   readonly onSelect: (hit: Hit) => void;
+  /** The types of the results page. Empty: all types. */
+  readonly resultTypes: readonly SearchContentType[];
+  readonly onShowAllResults: () => void;
   /** False when other entries match, thus the list is not empty */
   readonly showsEmptyMessage: boolean;
 }
 
 export const SearchHitGroups = <Hit extends LinkedSearchHit>({
-  search: { status, exactHits, meaningHits, isComplete },
+  search: { status, query, exactHits, meaningHits, isComplete },
   heading,
   renderHit,
   onSelect,
+  resultTypes,
+  onShowAllResults,
   showsEmptyMessage,
 }: Props<Hit>) => {
+  const router = useRouter();
+
   switch (status) {
     case SearchStatus.Idle:
       return showsEmptyMessage ? (
@@ -85,6 +97,18 @@ export const SearchHitGroups = <Hit extends LinkedSearchHit>({
               />
             </Command.Group>
           )}
+
+          {/* Not before the hits: cmdk selects the first entry that it gets */}
+          <Command.Item
+            value="all-results"
+            className="cmdk-all-results"
+            onSelect={() => {
+              router.push(getSearchResultsHref(query, resultTypes));
+              onShowAllResults();
+            }}
+          >
+            <AllResultsLabel />
+          </Command.Item>
         </>
       );
 

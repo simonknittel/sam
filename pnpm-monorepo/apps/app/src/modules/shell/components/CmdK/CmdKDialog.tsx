@@ -45,8 +45,8 @@ export const CmdKDialog = () => {
   const [selectedEntry, setSelectedEntry] = useState("");
   if (!open && selectedEntry !== "") setSelectedEntry("");
 
-  const selectType = (type: SearchContentType | null) => {
-    setSearchType(type);
+  const selectType = ([type]: SearchContentType[]) => {
+    setSearchType(type ?? null);
     setSelectedEntry("");
   };
 
@@ -144,7 +144,7 @@ export const CmdKDialog = () => {
         <SearchTypeFilter
           ref={filterRef}
           types={types}
-          selectedType={searchType}
+          selectedTypes={searchType ? [searchType] : []}
           onSelect={selectType}
           className="mx-3 mb-2 p-1"
         />
