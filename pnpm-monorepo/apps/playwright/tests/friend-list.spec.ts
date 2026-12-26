@@ -17,8 +17,6 @@ import { expect, test } from "../fixtures/test";
  * docs/architecture/remote-control-program/README.md)
  */
 
-type PrismaClient = Parameters<typeof createCitizen>[0];
-
 const MINUTE_MS = 60 * 1000;
 
 const PILOT_STATES = getGrpcFrameStates(

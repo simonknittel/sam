@@ -300,7 +300,10 @@ interface CacheableResult {
 
 interface SkillEntry {
   readonly uri: string;
-  readonly frontmatter: Record<string, unknown>;
+  readonly frontmatter: {
+    readonly name: string;
+    readonly description: string;
+  };
   readonly resources: readonly {
     readonly uri: string;
     readonly digest: string;

@@ -104,8 +104,8 @@ test("gives the own entries, the live window of the valid live grants and the ol
       "revokedGrantOwner",
       "historyOwner",
       "revokedHistoryOwner",
-      "ownerWithoutGrant",
       "deletedOwner",
+      "ownerWithoutGrant",
     ].map((handle) => createClearedCitizen(handle)),
   );
   const [
@@ -115,7 +115,6 @@ test("gives the own entries, the live window of the valid live grants and the ol
     revokedGrantOwner,
     historyOwner,
     revokedHistoryOwner,
-    ownerWithoutGrant,
     deletedOwner,
   ] = owners;
   await prisma.citizen.update({

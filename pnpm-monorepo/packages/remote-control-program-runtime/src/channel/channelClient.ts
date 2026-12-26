@@ -391,7 +391,7 @@ export class ChannelClient<Batch extends UploadBatch> {
         new Promise<never>((_resolve, reject) => {
           controller.signal.addEventListener(
             "abort",
-            () => reject(controller.signal.reason),
+            () => reject(controller.signal.reason as Error),
             { once: true },
           );
         }),

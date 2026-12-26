@@ -135,8 +135,8 @@ const closeConnection = (
 };
 
 const getEditorConnections = (): Connection<ConnectionContext>[] =>
-  [...server.hocuspocus.documents.values()].flatMap((document) =>
-    document.getConnections(),
+  [...server.hocuspocus.documents.values()].flatMap(
+    (document) => document.getConnections() as Connection<ConnectionContext>[],
   );
 
 /** A periodic check also finds a reader that sends no messages. */
@@ -598,7 +598,7 @@ const server = new Server<ConnectionContext>({
         clientsCount: data.document.getConnectionsCount(),
         document: data.document,
         documentName: data.documentName,
-        lastContext: data.connection.context,
+        lastContext: data.connection.context as ConnectionContext,
         lastTransactionOrigin: null,
       },
       true,

@@ -10,9 +10,11 @@ setContextMissingStrategy(
     : "LOG_ERROR",
 );
 
-// @ts-expect-error
-export const captureAsyncFunc: typeof _captureAsyncFunc = (name, callback) => {
-  return _captureAsyncFunc(name, async (subsegment) => {
+export const captureAsyncFunc = <Result>(
+  name: string,
+  callback: () => Promise<Result>,
+): Promise<Result> =>
+  _captureAsyncFunc(name, async (subsegment) => {
     try {
       const result = await callback();
 
@@ -21,11 +23,9 @@ export const captureAsyncFunc: typeof _captureAsyncFunc = (name, callback) => {
 
       return result;
     } catch (error) {
-      // @ts-expect-error
-      subsegment?.close(error);
+      subsegment?.close(error instanceof Error ? error : String(error));
       subsegment?.flush();
 
       throw error;
     }
   });
-};

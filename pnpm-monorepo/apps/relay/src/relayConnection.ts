@@ -1411,7 +1411,7 @@ export class RelayConnection {
   ) {
     if (this.#isClosed()) return;
 
-    const { context, metrics } = this.#hub;
+    const { metrics } = this.#hub;
     const isRefusal = messageType === DownMessageType.Refusal;
     this.#send(
       isRefusal

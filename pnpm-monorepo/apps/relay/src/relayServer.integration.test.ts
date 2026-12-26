@@ -543,14 +543,8 @@ test("the Unleash flag of the program closes the connections and refuses new one
 });
 
 test("a ban closes the connections, also in their handshake", async () => {
-  const {
-    connect,
-    openClient,
-    createAppContext,
-    createOwnerActor,
-    getHttpUrl,
-    issueToken,
-  } = await start();
+  const { connect, openClient, createAppContext, getHttpUrl, issueToken } =
+    await start();
   const owner = await createOwner();
   const { client } = await connect(owner, RUNTIME_ID);
   await announce(client, LOG_FILE_ANNOUNCEMENT);

@@ -43,7 +43,7 @@ export const ownerShipsInputShape = {
   cursor: cursorSchema.optional(),
 };
 
-const ownerShipsInputSchema = z.object(ownerShipsInputShape);
+type OwnerShipsInput = z.output<z.ZodObject<typeof ownerShipsInputShape>>;
 
 export interface ShipOutput {
   readonly id: string;
@@ -107,7 +107,7 @@ const compareShips =
 export const listOwnerShips = async (
   context: ApplicationContext,
   ownerId: string,
-  input: z.infer<typeof ownerShipsInputSchema>,
+  input: OwnerShipsInput,
   options: PageOptions,
 ): Promise<ListShipsOutput> => {
   const ships = await context.prisma.ship.findMany({

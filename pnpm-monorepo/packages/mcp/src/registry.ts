@@ -8,6 +8,10 @@ import {
   type Actor,
   type ApplicationContext,
 } from "@sam-monorepo/application";
+import type {
+  AuditEventDataByType,
+  ReadAuditEventType,
+} from "@sam-monorepo/domain";
 import * as z from "zod";
 import { TOOL_CATALOG, toToolCatalogEntry } from "./catalog.js";
 import type { CatalogTool, ToolRequestScope } from "./toolDefinition.js";
@@ -75,7 +79,11 @@ const callTool = async (
       {
         type: tool.readAuditEventType,
         // Gives the dates of the parsed arguments as ISO strings
-        data: { arguments: JSON.parse(JSON.stringify(input)) },
+        data: {
+          arguments: JSON.parse(
+            JSON.stringify(input),
+          ) as AuditEventDataByType[ReadAuditEventType]["arguments"],
+        },
         createdById: actor.userId,
       },
     ]);

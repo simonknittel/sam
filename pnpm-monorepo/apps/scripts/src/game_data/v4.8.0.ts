@@ -129,7 +129,7 @@ async function main() {
   for (const xmlFile of xmlFiles) {
     try {
       const content = fs.readFileSync(xmlFile, "utf-8");
-      const result = parser.parse(content);
+      const result = parser.parse(content) as Record<string, unknown>;
 
       const rootTag = Object.keys(result)[0];
       if (!rootTag) continue;

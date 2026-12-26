@@ -34,7 +34,6 @@ const createOrganizedEvent = async () => {
   const [
     creator,
     manager,
-    discordCreator,
     actingManager,
     managerWithoutLogin,
     managerWithoutShipRead,
@@ -46,12 +45,6 @@ const createOrganizedEvent = async () => {
     createCitizenWithPermissions(
       "manager",
       LINEUP_NOTIFIABLE_PERMISSION_STRINGS,
-    ),
-    createCitizenWithPermissions(
-      "discord-creator",
-      LINEUP_NOTIFIABLE_PERMISSION_STRINGS,
-      [],
-      { discordId: DISCORD_CREATOR_ID },
     ),
     createCitizenWithPermissions(
       "acting-manager",
@@ -70,6 +63,12 @@ const createOrganizedEvent = async () => {
     "role-manager",
     LINEUP_NOTIFIABLE_PERMISSION_STRINGS,
     [managerRole.id],
+  );
+  await createCitizenWithPermissions(
+    "discord-creator",
+    LINEUP_NOTIFIABLE_PERMISSION_STRINGS,
+    [],
+    { discordId: DISCORD_CREATOR_ID },
   );
   await createCitizenWithPermissions("event-manager", [
     ...LINEUP_NOTIFIABLE_PERMISSION_STRINGS,

@@ -146,7 +146,9 @@ export const listOwnersOfViewer = (
       for (const [ownerCitizenId, access] of accessByOwnerCitizenId) {
         if (ownerCitizenId === viewer.id || !access.isGranted) continue;
 
-        const grants = grantsByOwnerCitizenId.get(ownerCitizenId) ?? new Map();
+        const grants =
+          grantsByOwnerCitizenId.get(ownerCitizenId) ??
+          new Map<ReadableCapabilityId, ReadAccessGrants>();
         grants.set(capabilityId, {
           liveTimeRange: access.liveTimeRange,
           hasHistory: access.hasHistory,

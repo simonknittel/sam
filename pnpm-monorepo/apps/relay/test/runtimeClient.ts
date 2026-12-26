@@ -37,9 +37,10 @@ export class TestRuntimeClient {
       socket.once("close", (code) => resolve({ code }));
     });
     socket.on("message", (data) => {
-      const result = parseDownMessage(String(data));
+      const text = String(data);
+      const result = parseDownMessage(text);
       if (!result.success)
-        throw new Error(`The relay sent a message that is not valid: ${data}`);
+        throw new Error(`The relay sent a message that is not valid: ${text}`);
 
       this.#messages.push(result.message);
       for (const listener of this.#listeners) listener();

@@ -104,7 +104,10 @@ export const createMeilisearchSearchIndex = ({
     });
 
     return tasksSchema.parse(
-      await request(MeilisearchMethod.Get, `/tasks?${searchParameters}`),
+      await request(
+        MeilisearchMethod.Get,
+        `/tasks?${searchParameters.toString()}`,
+      ),
     );
   };
 

@@ -76,7 +76,7 @@ export const createPusherRealtimeServer = ({
     const failures = results.filter((result) => result.status === "rejected");
     if (failures.length > 0)
       throw new AggregateError(
-        failures.map((failure) => failure.reason),
+        failures.map((failure) => failure.reason as unknown),
         `The realtime server refused ${failures.length} of ${batches.length} batches of events`,
       );
   },

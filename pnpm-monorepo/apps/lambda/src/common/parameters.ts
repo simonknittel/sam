@@ -43,11 +43,9 @@ export const fetchParameters = async <T extends Record<string, string>>(
       throw new Error("Failed to fetch parameter");
     }
 
-    const resolvedEntries = entries.map(([key, name]) => [
-      key,
-      valueMap.get(name)!,
-    ]);
-    return Object.fromEntries(resolvedEntries);
+    return Object.fromEntries(
+      entries.map(([key, name]) => [key, valueMap.get(name)!] as const),
+    ) as T;
   } catch (error) {
     log.error("Failed to fetch parameter", { error });
     throw error instanceof Error
