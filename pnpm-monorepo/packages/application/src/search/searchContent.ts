@@ -15,7 +15,7 @@ import {
   searchQuerySchema,
   type SearchHit,
 } from "./findSearchHits.js";
-import { logFinishedSearch } from "./logFinishedSearch.js";
+import { logFinishedSearch, logSearchAttempt } from "./searchLog.js";
 import { toMarkdownMarks } from "./searchMarks.js";
 
 export const searchContentInputSchema = z.object({
@@ -71,6 +71,9 @@ export const searchContent = (
 ): Promise<SearchContentOutput> =>
   withSpan(context, "searchContent", async () => {
     const startedAt = performance.now();
+    const attempt = { place: SearchPlace.Mcp, query, types };
+    logSearchAttempt(context, actor, attempt);
+
     const input = { query, types, limit };
     const [exactHits, meaningHits] = await Promise.all([
       findSearchHits(context, actor, {
@@ -93,9 +96,7 @@ export const searchContent = (
       meaningHits?.filter((hit) => !exactIds.has(hit.id)) ?? null;
 
     logFinishedSearch(context, actor, {
-      place: SearchPlace.Mcp,
-      query,
-      types,
+      ...attempt,
       exactHitCount: exactHits.length,
       meaningHitCount: otherMeaningHits?.length ?? null,
       durationMilliseconds: performance.now() - startedAt,

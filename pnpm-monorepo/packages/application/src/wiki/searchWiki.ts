@@ -5,7 +5,7 @@ import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
 import { idSchema, pageLimitSchema } from "../pagination.js";
 import { searchQuerySchema } from "../search/findSearchHits.js";
-import { logFinishedSearch } from "../search/logFinishedSearch.js";
+import { logFinishedSearch, logSearchAttempt } from "../search/searchLog.js";
 import { toMarkdownMarks } from "../search/searchMarks.js";
 import { withSpan } from "../withSpan.js";
 import { loadReadableWikiScope } from "./readableWikiScope.js";
@@ -44,8 +44,11 @@ export const searchWiki = (
 ): Promise<SearchWikiOutput> =>
   withSpan(context, "searchWiki", async () => {
     const startedAt = performance.now();
-    const scope = await loadReadableWikiScope(context, actor, input.event_id);
     const { query, limit } = input;
+    const attempt = { place: SearchPlace.Mcp, query };
+    logSearchAttempt(context, actor, attempt);
+
+    const scope = await loadReadableWikiScope(context, actor, input.event_id);
     const [tags, pages] = await Promise.all([
       findWikiSearchTags(context, { query, scope }),
       findWikiSearchPages(context, {
@@ -57,8 +60,7 @@ export const searchWiki = (
     ]);
 
     logFinishedSearch(context, actor, {
-      place: SearchPlace.Mcp,
-      query,
+      ...attempt,
       exactHitCount: pages.length,
       meaningHitCount: null,
       durationMilliseconds: performance.now() - startedAt,

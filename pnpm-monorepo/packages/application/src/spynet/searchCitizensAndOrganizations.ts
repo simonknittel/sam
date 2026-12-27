@@ -8,7 +8,7 @@ import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
 import { ForbiddenError } from "../errors.js";
 import { findSearchHits, searchQuerySchema } from "../search/findSearchHits.js";
-import { logFinishedSearch } from "../search/logFinishedSearch.js";
+import { logFinishedSearch, logSearchAttempt } from "../search/searchLog.js";
 import { withSpan } from "../withSpan.js";
 import {
   loadSpynetSearchProfiles,
@@ -72,6 +72,9 @@ export const searchCitizensAndOrganizations = async (
 
   return withSpan(context, "searchCitizensAndOrganizations", async () => {
     const startedAt = performance.now();
+    const attempt = { place: SearchPlace.Mcp, query };
+    logSearchAttempt(context, actor, attempt);
+
     const hits = await findSearchHits(context, actor, {
       query,
       types,
@@ -81,8 +84,7 @@ export const searchCitizensAndOrganizations = async (
     const profiles = await loadSpynetSearchProfiles(context, hits);
 
     logFinishedSearch(context, actor, {
-      place: SearchPlace.Mcp,
-      query,
+      ...attempt,
       exactHitCount: hits.length,
       meaningHitCount: null,
       durationMilliseconds: performance.now() - startedAt,

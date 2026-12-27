@@ -7,6 +7,7 @@ import {
   SearchContentAge,
   SearchContentType,
   SearchMatchKind,
+  SearchPlace,
   type PermissionSet,
 } from "@sam-monorepo/domain";
 import * as z from "zod";
@@ -24,6 +25,7 @@ import type {
   VisibleContentFilter,
 } from "./searchContentDefinition.js";
 import { SEARCH_CONTENT_DEFINITIONS } from "./searchContentDefinitions.js";
+import { logSearchAttempt } from "./searchLog.js";
 
 export const searchQuerySchema = z
   .string()
@@ -331,8 +333,24 @@ export const addPictures = async (
 };
 
 /**
- * `findSearchHits()` for the web app, where a hit is a link with a picture:
- * only the items whose page the actor can open
+ * The hits for the web app, where a hit is a link with a picture: only the
+ * items whose page the actor can open
+ */
+export const findHitsWithPictures = async (
+  context: ApplicationContext,
+  actor: Actor,
+  input: FindSearchHitsInput,
+): Promise<LinkedSearchHit[]> => {
+  const hits = await findHits(context, actor, input, ({ canOpenPages }) =>
+    canOpenPages(actor),
+  );
+
+  return addPictures(context, hits);
+};
+
+/**
+ * The search of Ctrl+K in the content of all apps. The results page gets only
+ * its hits by meaning here.
  */
 export const findLinkedSearchHits = (
   context: ApplicationContext,
@@ -340,9 +358,11 @@ export const findLinkedSearchHits = (
   input: FindSearchHitsInput,
 ): Promise<LinkedSearchHit[]> =>
   withSpan(context, "findLinkedSearchHits", async () => {
-    const hits = await findHits(context, actor, input, ({ canOpenPages }) =>
-      canOpenPages(actor),
-    );
+    if (input.match === SearchMatchKind.Exact)
+      logSearchAttempt(context, actor, {
+        ...input,
+        place: SearchPlace.CommandMenu,
+      });
 
-    return addPictures(context, hits);
+    return findHitsWithPictures(context, actor, input);
   });

@@ -15,7 +15,7 @@ import {
   searchQuerySchema,
   searchTypeFilterSchema,
 } from "./findSearchHits.js";
-import { logFinishedSearch } from "./logFinishedSearch.js";
+import { logFinishedSearch } from "./searchLog.js";
 
 /** The hits by meaning come after the exact hits, thus their positions too */
 const MAXIMUM_HIT_POSITION = SEARCH_MAXIMUM_RESULTS + MAXIMUM_MEANING_HITS;

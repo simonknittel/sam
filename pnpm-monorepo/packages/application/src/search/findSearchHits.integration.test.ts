@@ -19,6 +19,7 @@ import {
   SearchContentAge,
   SearchContentType,
   SearchMatchKind,
+  SearchPlace,
   toEventContainer,
   WikiScopeKind,
 } from "@sam-monorepo/domain";
@@ -32,16 +33,18 @@ import {
 import { truncateAllTables } from "../../test/database.js";
 import type { Actor } from "../actor.js";
 import type {
+  LogArguments,
   SearchContent,
   SearchEnginePageRequest,
   SearchEngineRequest,
 } from "../context.js";
-import { ForbiddenError } from "../errors.js";
+import { ConflictError, ForbiddenError } from "../errors.js";
 import { findSpynetSearchHits } from "../spynet/findSpynetSearchHits.js";
 import {
   searchCitizensAndOrganizations,
   SpynetSearchInclude,
 } from "../spynet/searchCitizensAndOrganizations.js";
+import { searchWiki } from "../wiki/searchWiki.js";
 import type { WikiScopeTarget } from "../wiki/wikiScope.js";
 import { findWikiSearchResults } from "../wiki/wikiSearch.js";
 import { findLinkedSearchHits, findSearchHits } from "./findSearchHits.js";
@@ -921,6 +924,62 @@ describe("the search of one app", () => {
       }),
     ).toEqual(["briefing", "tag-briefing"]);
   });
+});
+
+test("each search leaves one record of the attempt, also when it fails", async () => {
+  const attempts: unknown[] = [];
+  const log = {
+    info: (message: string, args?: LogArguments) => {
+      if (message === "Search attempted") attempts.push(args);
+    },
+    warn: () => undefined,
+    error: () => undefined,
+  };
+  const context = { ...createSearchStack().context, log };
+  const actor = createActorWith(["citizen;read"]);
+  const query = "suche";
+  const types = [SearchContentType.Citizen];
+  const wiki = { kind: WikiScopeKind.Wiki } as const;
+
+  for (const match of Object.values(SearchMatchKind)) {
+    await findLinkedSearchHits(context, actor, { query, match, types });
+    await findSpynetSearchHits(context, actor, { query, match });
+    await findWikiSearchResults(context, actor, { query, match, target: wiki });
+  }
+  for (const cursor of [null, "2"])
+    await findSearchResults(context, actor, { query, cursor });
+  await searchContent(context, actor, { query, limit: 10 });
+  await searchCitizensAndOrganizations(context, actor, {
+    query,
+    include: SpynetSearchInclude.All,
+    limit: 10,
+  });
+  await searchWiki(context, actor, { query, limit: 10 });
+  await expect(
+    findSpynetSearchHits({ ...context, searchEngine: null }, actor, {
+      ...EXACT_SEARCH,
+      query: "fehler",
+    }),
+  ).rejects.toThrow(ConflictError);
+
+  const attempt = {
+    query,
+    types: null,
+    age: null,
+    userId: actor.userId,
+    citizenId: VIEWER.id,
+    citizenHandle: VIEWER.handle,
+  };
+  expect(attempts).toEqual([
+    { ...attempt, place: SearchPlace.CommandMenu, types: "citizen" },
+    { ...attempt, place: SearchPlace.Spynet },
+    { ...attempt, place: SearchPlace.Wiki },
+    { ...attempt, place: SearchPlace.ResultsPage },
+    { ...attempt, place: SearchPlace.Mcp },
+    { ...attempt, place: SearchPlace.Mcp },
+    { ...attempt, place: SearchPlace.Mcp },
+    { ...attempt, place: SearchPlace.Spynet, query: "fehler" },
+  ]);
 });
 
 describe("synchronizeSearchIndex", () => {

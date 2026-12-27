@@ -49,17 +49,20 @@ The page `/app/search` shows all exact hits in pages, with longer previews. The 
 - A search by meaning has no natural end, because each text is similar to the search to some degree. Thus it has a minimum score and a maximum number of hits.
 - The wiki of a briefing and the wiki of a ship variant have no link to the results page, because the page cannot limit the search to them.
 
-## The record of a finished search
+## The records of a search
 
-Each search leaves one record when it is finished: when the user opens a hit, closes the search or replaces its text, and for an MCP client after each call. A search that continues on the results page leaves its record there. A text that opens an entry of the menu or a wiki tag leaves no record. The traces also contain the search terms while the user types, because the browser sends them in the URL of the request.
+Each text that the search gets leaves a record of the attempt in the app log, also while the user types and when the search fails. The search by meaning and the next pages of the results page belong to the same attempt.
+
+Each search leaves a second record when it is finished: when the user opens a hit, closes the search or replaces its text, and for an MCP client after each call. A search that continues on the results page leaves this record there. A text that opens an entry of the menu or a wiki tag does not leave it. The traces also contain the search terms while the user types, because the browser sends them in the URL of the request.
 
 | Record                                 | Content                                                                      | Reader                                |
 | -------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------- |
-| "Search finished" in the app log       | The search term, the filter, the user, the number of hits and the opened hit | The maintainers, for search analytics |
+| "Search attempted" in the app log      | The search term, the filter, the place and the user                          | The maintainers, for search analytics |
+| "Search finished" in the app log       | The same, with the number of hits and the opened hit                         | The maintainers, for search analytics |
 | An event in the system log (web app)   | The search term, the filter and the place                                    | Users who can read the system log     |
 | An event in the system log (MCP tools) | The arguments of the tool, like for each read tool of the MCP server         | Users who can read the system log     |
 
-The app log usually contains no personal data. This record is the one exception, see `logFinishedSearch()`.
+The app log usually contains no personal data. Its two records of the searches are the one exception, see [`searchLog.ts`](../../pnpm-monorepo/packages/application/src/search/searchLog.ts).
 
 ## The index job
 

@@ -1,4 +1,8 @@
-import { SEARCH_MAXIMUM_RESULTS, SearchMatchKind } from "@sam-monorepo/domain";
+import {
+  SEARCH_MAXIMUM_RESULTS,
+  SearchMatchKind,
+  SearchPlace,
+} from "@sam-monorepo/domain";
 import * as z from "zod";
 import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
@@ -14,6 +18,7 @@ import {
   requireSearchEngine,
   type FindSearchHitsInput,
 } from "./findSearchHits.js";
+import { logSearchAttempt } from "./searchLog.js";
 
 const PAGE_SIZE = DEFAULT_PAGE_LIMIT;
 
@@ -55,8 +60,16 @@ export const findSearchResults = (
   { query, cursor, ...input }: FindSearchResultsInput,
 ): Promise<SearchResults> =>
   withSpan(context, "findSearchResults", async () => {
-    const engine = requireSearchEngine(context);
     const page = pageSchema.parse(cursor);
+    // The other pages belong to the same attempt
+    if (page === FIRST_PAGE)
+      logSearchAttempt(context, actor, {
+        ...input,
+        place: SearchPlace.ResultsPage,
+        query,
+      });
+
+    const engine = requireSearchEngine(context);
     const { scope, keepVisibleHits } = await createSearchScope(
       context,
       actor,

@@ -6,13 +6,16 @@ import type {
 import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
 
-export interface FinishedSearch {
+export interface SearchAttempt {
   readonly place: SearchPlace;
   readonly query: string;
   /** The filter of the search. Undefined without a filter. */
   readonly types?: readonly SearchContentType[] | undefined;
-  /** Undefined when the search found current and outdated items */
+  /** Undefined when the search finds current and outdated items */
   readonly age?: SearchContentAge | undefined;
+}
+
+export interface FinishedSearch extends SearchAttempt {
   readonly exactHitCount: number;
   /** Null when the search by meaning did not run or did not answer in time */
   readonly meaningHitCount: number | null;
@@ -29,23 +32,49 @@ export interface FinishedSearch {
 }
 
 /**
- * The source of the search analytics of the maintainers. Exception to the rule
- * of `Logger`: the record contains the search term and the user on purpose,
- * because only the maintainers can read the log.
+ * The records are the source of the search analytics of the maintainers.
+ * Exception to the rule of `Logger`: they contain the search term and the user
+ * on purpose, because only the maintainers can read the log.
  */
+const toLogArguments = (
+  actor: Actor,
+  { place, query, types, age }: SearchAttempt,
+) => ({
+  place,
+  query,
+  types: types?.join(",") ?? null,
+  age: age ?? null,
+  userId: actor.userId,
+  citizenId: actor.citizen?.id ?? null,
+  citizenHandle: actor.citizen?.handle ?? null,
+});
+
+/**
+ * One record for each text that the search gets, also while the user types and
+ * when the search fails. Call it only for the exact search: the search by
+ * meaning gets the same text and is not a second attempt.
+ */
+export const logSearchAttempt = (
+  { log }: Pick<ApplicationContext, "log">,
+  actor: Actor,
+  attempt: SearchAttempt,
+) => {
+  log.info("Search attempted", toLogArguments(actor, attempt));
+};
+
 export const logFinishedSearch = (
   { log }: Pick<ApplicationContext, "log">,
   actor: Actor,
-  { openedHit, durationMilliseconds, types, age, ...search }: FinishedSearch,
+  search: FinishedSearch,
 ) => {
+  const { exactHitCount, meaningHitCount, durationMilliseconds, openedHit } =
+    search;
+
   log.info("Search finished", {
-    ...search,
-    types: types?.join(",") ?? null,
-    age: age ?? null,
+    ...toLogArguments(actor, search),
+    exactHitCount,
+    meaningHitCount,
     durationMilliseconds: Math.round(durationMilliseconds),
-    userId: actor.userId,
-    citizenId: actor.citizen?.id ?? null,
-    citizenHandle: actor.citizen?.handle ?? null,
     openedHitType: openedHit?.type ?? null,
     openedHitTitle: openedHit?.title ?? null,
     openedHitPath: openedHit?.path ?? null,

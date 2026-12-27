@@ -1,6 +1,7 @@
-import { SearchMatchKind } from "@sam-monorepo/domain";
+import { SearchMatchKind, SearchPlace } from "@sam-monorepo/domain";
 import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
+import { logSearchAttempt } from "../search/searchLog.js";
 import { withSpan } from "../withSpan.js";
 import { buildVisibleWikiBreadcrumb } from "./wikiBreadcrumb.js";
 import { findReadableWikiScope, type WikiScopeTarget } from "./wikiScope.js";
@@ -45,6 +46,9 @@ export const findWikiSearchResults = (
   { query, match, target }: FindWikiSearchResultsInput,
 ): Promise<WikiSearchResults> =>
   withSpan(context, "findWikiSearchResults", async () => {
+    if (match === SearchMatchKind.Exact)
+      logSearchAttempt(context, actor, { place: SearchPlace.Wiki, query });
+
     /**
      * The gate of the briefing: without it, the page results are empty (the
      * gate of the parent), but the tag results give the names of the tags

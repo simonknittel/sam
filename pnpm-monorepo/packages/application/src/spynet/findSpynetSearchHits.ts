@@ -1,12 +1,18 @@
-import { AppId, SearchContentType } from "@sam-monorepo/domain";
+import {
+  AppId,
+  SearchContentType,
+  SearchMatchKind,
+  SearchPlace,
+} from "@sam-monorepo/domain";
 import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
 import {
-  findLinkedSearchHits,
+  findHitsWithPictures,
   type FindSearchHitsInput,
   type LinkedSearchHit,
 } from "../search/findSearchHits.js";
 import { getSearchContentTypesOfApp } from "../search/searchContentDefinitions.js";
+import { logSearchAttempt } from "../search/searchLog.js";
 import { withSpan } from "../withSpan.js";
 import {
   loadSpynetSearchProfiles,
@@ -42,13 +48,19 @@ export const addSpynetProfiles = async (
 export const findSpynetSearchHits = (
   context: ApplicationContext,
   actor: Actor,
-  { types, ...input }: FindSearchHitsInput,
+  input: FindSearchHitsInput,
 ): Promise<SpynetSearchHit[]> =>
   withSpan(context, "findSpynetSearchHits", async () => {
-    const hits = await findLinkedSearchHits(context, actor, {
+    if (input.match === SearchMatchKind.Exact)
+      logSearchAttempt(context, actor, {
+        ...input,
+        place: SearchPlace.Spynet,
+      });
+
+    const hits = await findHitsWithPictures(context, actor, {
       ...input,
       types: getSearchContentTypesOfApp(AppId.Spynet).filter(
-        (type) => types === undefined || types.includes(type),
+        (type) => input.types === undefined || input.types.includes(type),
       ),
     });
 
