@@ -1,4 +1,5 @@
 import accountScreenshot from "@/modules/account/assets/screenshot.png";
+import systemLogScreenshot from "@/modules/audit/assets/screenshot.png";
 import auecWalletScreenshot from "@/modules/auec-wallet/assets/screenshot.png";
 import avatarCreatorScreenshot from "@/modules/avatar-creator/assets/screenshot.png";
 import calendarScreenshot from "@/modules/calendar/assets/screenshot.png";
@@ -21,12 +22,16 @@ import gameMfdScreenshot from "@/modules/game-mfd/assets/screenshot.png";
 import gameTelemetryInspectorScreenshot from "@/modules/game-telemetry-inspector/assets/screenshot.png";
 import iamScreenshot from "@/modules/iam/assets/screenshot.png";
 import logAnalyzerScreenshot from "@/modules/log-analyzer/assets/screenshot.png";
+import manualNotificationsScreenshot from "@/modules/manual-notifications/assets/screenshot.png";
+import aiAgentsScreenshot from "@/modules/mcp-settings/assets/screenshot.png";
 import penaltyPointsScreenshot from "@/modules/penalty-points/assets/screenshot.png";
 import profitDistributionScreenshot from "@/modules/profit-distribution/assets/screenshot.png";
 import silcScreenshot from "@/modules/silc/assets/screenshot.png";
 import spynetScreenshot from "@/modules/spynet/assets/screenshot.png";
+import statisticsScreenshot from "@/modules/statistics/assets/screenshot.png";
 import tasksScreenshot from "@/modules/tasks/assets/screenshot.png";
 import timezonesScreenshot from "@/modules/timezones/assets/screenshot.png";
+import uploadsScreenshot from "@/modules/uploads/assets/screenshot.png";
 import wikiScreenshot from "@/modules/wiki/assets/screenshot.png";
 import { getOpenWikiPageReportCount } from "@/modules/wiki/queries/getOpenWikiPageReportCount";
 import {
@@ -438,7 +443,6 @@ export const INTEGRATED_APPS: IntegratedApps = {
   [AppId.GameTelemetryInspector]: {
     id: AppId.GameTelemetryInspector,
     href: "/app/game-telemetry-inspector",
-    // A placeholder: the screenshot of the aUEC Wallet
     imageSrc: gameTelemetryInspectorScreenshot,
     icon: <FaSatelliteDish />,
     description:
@@ -644,7 +648,7 @@ export const INTEGRATED_APPS: IntegratedApps = {
   [AppId.ManualNotifications]: {
     id: AppId.ManualNotifications,
     href: "/app/manual-notifications",
-    imageSrc: null,
+    imageSrc: manualNotificationsScreenshot,
     icon: <FaBullhorn />,
     description: "Benachrichtigungen an Citizens oder Rollen senden",
     tags: [AppTag.System],
@@ -670,7 +674,7 @@ export const INTEGRATED_APPS: IntegratedApps = {
   [AppId.AiAgents]: {
     id: AppId.AiAgents,
     href: "/app/ai-agents",
-    imageSrc: null,
+    imageSrc: aiAgentsScreenshot,
     icon: <FaRobot />,
     description:
       "Verbinde KI-Clients wie Claude oder ChatGPT mit SAM, installiere das Plugin und die Skills und wähle die Tools",
@@ -748,7 +752,7 @@ export const INTEGRATED_APPS: IntegratedApps = {
   [AppId.Statistics]: {
     id: AppId.Statistics,
     href: "/app/statistics",
-    imageSrc: null,
+    imageSrc: statisticsScreenshot,
     icon: <FaChartLine />,
     description: "Diverse Statistiken zur Nutzung vom SAM",
     tags: [AppTag.System],
@@ -897,7 +901,7 @@ export const INTEGRATED_APPS: IntegratedApps = {
   [AppId.SystemLog]: {
     id: AppId.SystemLog,
     href: "/app/system-log",
-    imageSrc: null,
+    imageSrc: systemLogScreenshot,
     icon: <FaTableList />,
     description: "Systemprotokoll aller Ereignisse",
     tags: [AppTag.System],
@@ -952,7 +956,7 @@ export const INTEGRATED_APPS: IntegratedApps = {
   [AppId.Uploads]: {
     id: AppId.Uploads,
     href: "/app/uploads",
-    imageSrc: null,
+    imageSrc: uploadsScreenshot,
     icon: <FaFileArrowUp />,
     description:
       "Übersicht der von dir hochgeladenen Dateien und wo sie verwendet werden",
