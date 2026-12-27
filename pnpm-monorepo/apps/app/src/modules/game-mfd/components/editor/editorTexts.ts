@@ -79,4 +79,5 @@ export const GAUGE_DISPLAY_LABELS: Readonly<Record<GaugeDisplay, string>> = {
   [GaugeDisplay.Bar]: "Balken",
   [GaugeDisplay.Ring]: "Ring",
   [GaugeDisplay.Lamp]: "Lampe",
+  [GaugeDisplay.Text]: "Text",
 };

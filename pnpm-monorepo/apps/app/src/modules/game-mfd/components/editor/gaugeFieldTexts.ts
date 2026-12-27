@@ -65,6 +65,7 @@ export const GAUGE_FIELD_TEXTS: Readonly<Record<GaugeFieldId, GaugeFieldText>> =
     [GaugeFieldId.BreathableAir]: surroundings("Atembare Luft"),
     [GaugeFieldId.CrimeStat]: player("CrimeStat"),
 
+    [GaugeFieldId.ShipName]: ship("Name des Schiffs"),
     [GaugeFieldId.Speed]: flight("Geschwindigkeit"),
     [GaugeFieldId.VerticalSpeed]: flight("Steigrate"),
     [GaugeFieldId.Heading]: flight("Flugrichtung"),

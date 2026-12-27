@@ -14,6 +14,7 @@ import { ActionKey } from "../../controls/ActionKey";
 import { GaugeLamp } from "../../gauges/GaugeLamp";
 import { GaugeNumber } from "../../gauges/GaugeNumber";
 import { GAUGE_PRESENTATIONS } from "../../gauges/gaugePresentations";
+import { GaugeText } from "../../gauges/GaugeText";
 import { useNumberGauge } from "../../gauges/useGauge";
 import { GAME_ACTION_PRESENTATIONS } from "../../utils/gameActionPresentations";
 
@@ -87,6 +88,8 @@ const GroupGauge = ({ fieldId, display }: GroupGaugeProps) => {
       return <GroupRing fieldId={fieldId} />;
     case GaugeDisplay.Lamp:
       return <GaugeLamp fieldId={fieldId} className="max-w-full text-xs" />;
+    case GaugeDisplay.Text:
+      return <GaugeText fieldId={fieldId} className="px-1 text-center" />;
     default:
       throw new Error(`Unknown display: ${display satisfies never}`);
   }

@@ -32,7 +32,8 @@ interface SampleVariant {
   readonly hullHealth: number;
   readonly shields: number;
   readonly hasLightsOn: boolean;
-  readonly hasVehicle: boolean;
+  /** Null: without a vehicle */
+  readonly shipName: string | null;
   readonly isStale: boolean;
 }
 
@@ -42,7 +43,7 @@ const VARIANTS: readonly SampleVariant[] = [
     hullHealth: 0.95,
     shields: 0.88,
     hasLightsOn: true,
-    hasVehicle: true,
+    shipName: "Aegis Gladius",
     isStale: false,
   },
   {
@@ -50,7 +51,7 @@ const VARIANTS: readonly SampleVariant[] = [
     hullHealth: 0.71,
     shields: 0.42,
     hasLightsOn: false,
-    hasVehicle: true,
+    shipName: "Drake Cutlass Black",
     isStale: false,
   },
   {
@@ -58,7 +59,7 @@ const VARIANTS: readonly SampleVariant[] = [
     hullHealth: 0,
     shields: 0,
     hasLightsOn: false,
-    hasVehicle: false,
+    shipName: null,
     isStale: false,
   },
   {
@@ -66,7 +67,7 @@ const VARIANTS: readonly SampleVariant[] = [
     hullHealth: 0.83,
     shields: 0.6,
     hasLightsOn: true,
-    hasVehicle: true,
+    shipName: "Crusader Mercury Star Runner",
     isStale: true,
   },
   {
@@ -74,7 +75,7 @@ const VARIANTS: readonly SampleVariant[] = [
     hullHealth: 0.4,
     shields: 0.12,
     hasLightsOn: true,
-    hasVehicle: true,
+    shipName: "Anvil F7A Hornet Mk II",
     isStale: false,
   },
 ];
@@ -85,9 +86,10 @@ const createPlayerStatus = (variant: SampleVariant): PlayerStatusValue => ({
     ...SAMPLE_VITALS,
     health: { current: variant.health, maximum: 100 },
   },
-  vehicle: variant.hasVehicle
+  vehicle: variant.shipName
     ? {
         ...SAMPLE_VEHICLE,
+        name: variant.shipName,
         hull_health: variant.hullHealth,
         shields: {
           total: variant.shields,

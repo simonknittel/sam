@@ -33,6 +33,7 @@ export enum GaugeFieldId {
   BreathableAir = "breathable_air",
   CrimeStat = "crime_stat",
 
+  ShipName = "ship_name",
   Speed = "speed",
   VerticalSpeed = "vertical_speed",
   Heading = "heading",
@@ -121,6 +122,7 @@ export enum GaugeFieldKind {
   Flag = "flag",
   /** A warning lamp of the game: the value is a `GameAnnunciatorState` */
   Annunciator = "annunciator",
+  Text = "text",
 }
 
 /** The unit of the value that `readGaugeField()` gives */
@@ -146,10 +148,11 @@ export enum GaugeDisplay {
   Bar = "bar",
   Ring = "ring",
   Lamp = "lamp",
+  Text = "text",
 }
 
 /** Null: unknown. An unknown value is not 0 and not "off". */
-export type GaugeValue = number | boolean | null;
+export type GaugeValue = number | boolean | string | null;
 
 export interface GaugeField {
   /** English, like the terms of the game */
@@ -199,6 +202,13 @@ const describePercent = (name: string) =>
 const describeFlag = (name: string): GaugeFieldDescription => ({
   name,
   kind: GaugeFieldKind.Flag,
+  unit: null,
+  maximum: null,
+});
+
+const describeText = (name: string): GaugeFieldDescription => ({
+  name,
+  kind: GaugeFieldKind.Text,
   unit: null,
   maximum: null,
 });
@@ -381,6 +391,11 @@ export const GAUGE_FIELDS: Readonly<Record<GaugeFieldId, GaugeField>> = {
     (vitals) => vitals.crime_stat,
   ),
 
+  [GaugeFieldId.ShipName]: createVehicleField(
+    "name",
+    describeText("Vehicle Name"),
+    ({ name }) => name,
+  ),
   [GaugeFieldId.Speed]: createVehicleField(
     "speed",
     describeNumber("Speed", GaugeUnit.MetersPerSecond),
@@ -726,6 +741,8 @@ export const getGaugeDisplays = (
     case GaugeFieldKind.Flag:
     case GaugeFieldKind.Annunciator:
       return [GaugeDisplay.Lamp];
+    case GaugeFieldKind.Text:
+      return [GaugeDisplay.Text];
     default:
       throw new Error(`Unknown gauge field kind: ${kind satisfies never}`);
   }

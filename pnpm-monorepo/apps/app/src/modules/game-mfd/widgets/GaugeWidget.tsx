@@ -14,6 +14,7 @@ import { HudSvgNumber } from "../components/hud/HudSvgNumber";
 import { GaugeLamp } from "../gauges/GaugeLamp";
 import { GaugeNumber } from "../gauges/GaugeNumber";
 import { GAUGE_PRESENTATIONS } from "../gauges/gaugePresentations";
+import { GaugeText } from "../gauges/GaugeText";
 import { useNumberGauge } from "../gauges/useGauge";
 import { StateDisplay } from "./StateDisplay";
 import type { WidgetOfType } from "./widgetDefinition";
@@ -25,13 +26,13 @@ interface Props {
 /** A gauge fills one cell. A wide gauge has more space for a long value. */
 export const GAUGE_DESIGN_SIZE: DashboardWidgetSize = { width: 1, height: 1 };
 
-/** One value that the user selected, as a number, a bar, a ring or a lamp */
+/** One value that the user selected, as a number, a bar, a ring, a lamp or a text */
 export const GaugeWidget = ({ widget }: Props) => {
   const { field_id: fieldId, display } = widget;
   const label = widget.label ?? GAUGE_PRESENTATIONS[fieldId].label;
   // The ring and the lamp have the label in the drawing
   const hasTitle =
-    display === GaugeDisplay.Number || display === GaugeDisplay.Bar;
+    display !== GaugeDisplay.Ring && display !== GaugeDisplay.Lamp;
 
   return (
     <StateDisplay
@@ -73,6 +74,8 @@ const GaugeContent = ({ fieldId, display, label }: GaugeContentProps) => {
           className="min-h-0 flex-1 text-lg"
         />
       );
+    case GaugeDisplay.Text:
+      return <GaugeText fieldId={fieldId} />;
     default:
       throw new Error(`Unknown display: ${display satisfies never}`);
   }

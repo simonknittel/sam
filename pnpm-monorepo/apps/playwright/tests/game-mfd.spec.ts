@@ -360,6 +360,11 @@ test("a group widget shows a citizen who shares and NO ACCESS for one who does n
     cells: [
       {
         kind: DashboardGroupCellKind.Gauge,
+        field_id: GaugeFieldId.ShipName,
+        display: GaugeDisplay.Text,
+      },
+      {
+        kind: DashboardGroupCellKind.Gauge,
         field_id: GaugeFieldId.Hull,
         display: GaugeDisplay.Number,
       },
@@ -379,6 +384,9 @@ test("a group widget shows a citizen who shares and NO ACCESS for one who does n
   await signIn(leader.user);
   await page.goto(`/app/game-mfd/${dashboardId}`);
 
+  await expect(groupEntry(page, "mfd-group-wingman")).toContainText(
+    "Apollo Medivac",
+  );
   // The hull of the pilot is 100 %
   await expect(groupEntry(page, "mfd-group-wingman")).toContainText("100");
   await expect(groupEntry(page, "mfd-group-stranger")).toContainText(

@@ -8,6 +8,7 @@ import {
   type VitalSeverities,
 } from "@/modules/remote-control-program/utils/liveStatus";
 import { GaugeFieldId, type PlayerStatusValue } from "@sam-monorepo/domain";
+import { formatShipName } from "../utils/formatShipName";
 import { HudIconName } from "../utils/hudIcons";
 
 export interface GaugePresentation {
@@ -15,6 +16,8 @@ export interface GaugePresentation {
   readonly label: string;
   readonly icon?: HudIconName;
   readonly fractionDigits?: number;
+  /** For a value of the kind "text" */
+  readonly formatText?: (text: string) => string;
   /**
    * For a value with limits, which give the color. The limits are those of the
    * lineup status, thus SAM has one rule. Null: the game gives no value.
@@ -99,6 +102,7 @@ export const GAUGE_PRESENTATIONS: Readonly<
     isRating: true,
   },
 
+  [GaugeFieldId.ShipName]: { label: "SHIP", formatText: formatShipName },
   [GaugeFieldId.Speed]: { label: "SPEED" },
   [GaugeFieldId.VerticalSpeed]: { label: "VS" },
   [GaugeFieldId.Heading]: { label: "HDG" },

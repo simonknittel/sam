@@ -183,6 +183,25 @@
   white-space: nowrap;
 }
 
+/* `HudText` sets `--hud-line-length`: the characters of its longer line */
+.text {
+  container-type: size;
+  display: grid;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  font-weight: 500;
+  line-height: 1;
+  text-wrap: balance;
+}
+
+/* Two lines fit into the height, and the longer line into the width. 0.6 is the width of one character, as a part of the size of the text. */
+.text > * {
+  font-size: min(48cqh, 100cqw / (var(--hud-line-length) * 0.6));
+}
+
 .label {
   color: var(--hud-dim);
   font-stretch: 88%;

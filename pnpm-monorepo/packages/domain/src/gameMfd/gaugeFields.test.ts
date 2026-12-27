@@ -89,6 +89,7 @@ describe("gauge fields", () => {
       vitals!.oxygen = { current: 0.75, maximum: 1 };
     });
 
+    expect(readField(GaugeFieldId.ShipName, values)).toBe("RSI Apollo Medivac");
     expect(readField(GaugeFieldId.Speed, values)).toBe(100);
     expect(readField(GaugeFieldId.Shields, values)).toBe(50);
     expect(readField(GaugeFieldId.Oxygen, values)).toBe(75);
@@ -141,6 +142,7 @@ describe("gauge fields", () => {
 
     expect(readField(GaugeFieldId.Health, ON_FOOT)).toBe(100);
     for (const fieldId of [
+      GaugeFieldId.ShipName,
       GaugeFieldId.Speed,
       GaugeFieldId.Landed,
       GaugeFieldId.StaggeredFire,

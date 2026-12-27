@@ -1,6 +1,7 @@
 import {
   DashboardGroupCellKind,
   DashboardGroupLayout,
+  GaugeDisplay,
   type DashboardGroupCell,
   type DashboardWidgetSize,
 } from "@sam-monorepo/domain";
@@ -16,6 +17,8 @@ const ROW_CELL_WIDTHS: Readonly<Record<DashboardGroupCellKind, number>> = {
   [DashboardGroupCellKind.Gauge]: 1,
   [DashboardGroupCellKind.Action]: 0.6,
 };
+/** For example the name of a ship */
+const ROW_TEXT_WIDTH = 1.6;
 
 const COLUMN_WIDTH = 0.9;
 /** The name stands vertically */
@@ -59,7 +62,12 @@ const sum = (values: readonly number[]) =>
 /** The width of each part of a row, in the order of the row */
 export const getRowTracks = (cells: readonly DashboardGroupCell[]) => [
   NAME_WIDTH,
-  ...cells.map(({ kind }) => ROW_CELL_WIDTHS[kind]),
+  ...cells.map((cell) =>
+    cell.kind === DashboardGroupCellKind.Gauge &&
+    cell.display === GaugeDisplay.Text
+      ? ROW_TEXT_WIDTH
+      : ROW_CELL_WIDTHS[cell.kind],
+  ),
 ];
 
 /** The height of each part of a column, in the order of the column */

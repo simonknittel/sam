@@ -318,7 +318,8 @@ export const DASHBOARD_WIDGETS = {
   },
   [DashboardWidgetType.Gauge]: {
     name: "GAUGE",
-    description: "One selected value as a number, a bar, a ring or a lamp",
+    description:
+      "One selected value as a number, a bar, a ring, a lamp or a text",
     group: DashboardWidgetGroup.General,
     sizes: createSizes([1, 1], [2, 1], [12, 8]),
     capabilityIds: [],
