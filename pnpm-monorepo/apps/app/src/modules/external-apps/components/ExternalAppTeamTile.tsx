@@ -6,6 +6,7 @@ import { Tile } from "@/modules/common/components/Tile";
 import { api } from "@/trpc/react";
 import type { EditableExternalApp } from "@sam-monorepo/application";
 import { updateExternalAppTeam } from "../actions/updateExternalAppTeam";
+import { EXTERNAL_APP_SECTIONS } from "../utils/externalAppSections";
 import { ExternalAppForm } from "./ExternalAppForm";
 import { ExternalAppTeam } from "./ExternalAppTeam";
 
@@ -18,7 +19,8 @@ export const ExternalAppTeamTile = ({ app }: Props) => {
 
   return (
     <Tile
-      heading="Verantwortliche"
+      id={EXTERNAL_APP_SECTIONS.team.id}
+      heading={EXTERNAL_APP_SECTIONS.team.label}
       subheading="Die Verantwortlichen können die Beschreibung und den Screenshot der App ändern."
     >
       {canChooseCitizens ? (

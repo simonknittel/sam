@@ -8,6 +8,7 @@ import type { EditableExternalApp } from "@sam-monorepo/application";
 import { useState } from "react";
 import { FaGlobe, FaLock } from "react-icons/fa";
 import { updateExternalAppVisibility } from "../actions/updateExternalAppVisibility";
+import { EXTERNAL_APP_SECTIONS } from "../utils/externalAppSections";
 import { ExternalAppVisibilityChoice } from "../utils/externalAppVisibilityChoice";
 import { ExternalAppForm } from "./ExternalAppForm";
 
@@ -24,7 +25,10 @@ export const ExternalAppVisibilityTile = ({ app }: Props) => {
   );
 
   return (
-    <Tile heading="Sichtbarkeit">
+    <Tile
+      id={EXTERNAL_APP_SECTIONS.visibility.id}
+      heading={EXTERNAL_APP_SECTIONS.visibility.label}
+    >
       <ExternalAppForm
         externalAppId={app.id}
         action={updateExternalAppVisibility}

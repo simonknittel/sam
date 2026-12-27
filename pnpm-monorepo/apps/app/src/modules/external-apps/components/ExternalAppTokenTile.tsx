@@ -7,6 +7,7 @@ import type { ExternalAppToken } from "@sam-monorepo/application";
 import { EXTERNAL_APP_TOKEN_AUDIENCE_MAXIMUM_LENGTH } from "@sam-monorepo/domain";
 import { useId, useState } from "react";
 import { updateExternalAppToken } from "../actions/updateExternalAppToken";
+import { EXTERNAL_APP_SECTIONS } from "../utils/externalAppSections";
 import { ExternalAppForm } from "./ExternalAppForm";
 import { TokenResourcePicker } from "./TokenResourcePicker";
 
@@ -21,7 +22,8 @@ export const ExternalAppTokenTile = ({ externalAppId, token }: Props) => {
 
   return (
     <Tile
-      heading="Anmeldung"
+      id={EXTERNAL_APP_SECTIONS.token.id}
+      heading={EXTERNAL_APP_SECTIONS.token.label}
       subheading="Damit erfährt die App, wer sie öffnet und welche der ausgewählten Berechtigungen die Person hat."
     >
       <ExternalAppForm

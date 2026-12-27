@@ -241,6 +241,9 @@ test("a manager adds a citizen to the team, who then changes only the descriptio
   await waitForAppShellHydration(page);
   for (const heading of ["Sichtbarkeit", "Verantwortliche", "Iframe"])
     await expect(sectionByHeading(page, heading)).toHaveCount(0);
+  await expect(
+    page.getByRole("navigation", { name: "Inhalt" }).getByRole("link"),
+  ).toHaveText(["Allgemein", "Screenshot"]);
 
   const details = sectionByHeading(page, "Allgemein");
   await expect(details.getByLabel("Name", { exact: true })).toHaveCount(0);

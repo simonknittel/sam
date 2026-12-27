@@ -6,13 +6,17 @@ import {
 } from "@/modules/common/utils/uploadTarget";
 import type { EditableExternalApp } from "@sam-monorepo/application";
 import clsx from "clsx";
+import { EXTERNAL_APP_SECTIONS } from "../utils/externalAppSections";
 
 interface Props {
   readonly app: Pick<EditableExternalApp, "id" | "image">;
 }
 
 export const ExternalAppImageTile = ({ app }: Props) => (
-  <Tile heading="Screenshot">
+  <Tile
+    id={EXTERNAL_APP_SECTIONS.image.id}
+    heading={EXTERNAL_APP_SECTIONS.image.label}
+  >
     <AttachedImageUpload
       label="Screenshot"
       target={{

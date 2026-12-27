@@ -1,5 +1,7 @@
 import { requireAuthenticationPage } from "@/modules/auth/server";
 import { Button2, Button2Variant } from "@/modules/common/components/Button2";
+import { SidebarLayout } from "@/modules/common/components/layouts/SidebarLayout";
+import { TableOfContents } from "@/modules/common/components/layouts/SidebarLayout/TableOfContents";
 import { Link } from "@/modules/common/components/Link";
 import { generateMetadataWithTryCatch } from "@/modules/common/utils/generateMetadataWithTryCatch";
 import { DeleteExternalAppTile } from "@/modules/external-apps/components/DeleteExternalAppTile";
@@ -15,7 +17,9 @@ import {
   EXTERNAL_APP_ADMINISTRATION_HREF,
   getExternalAppHref,
 } from "@/modules/external-apps/utils/externalAppHref";
+import { EXTERNAL_APP_SECTIONS } from "@/modules/external-apps/utils/externalAppSections";
 import { notFound } from "next/navigation";
+import { FaListUl } from "react-icons/fa";
 
 /**
  * A form starts again when its saved values change. Thus after a refresh it
@@ -73,7 +77,30 @@ export default async function Page({
         )}
       </div>
 
-      <div className="mt-4 flex flex-col gap-2">
+      <SidebarLayout
+        className="mt-4"
+        sidebar={
+          <TableOfContents
+            items={[
+              EXTERNAL_APP_SECTIONS.details,
+              EXTERNAL_APP_SECTIONS.image,
+              ...(app.canManage
+                ? [
+                    EXTERNAL_APP_SECTIONS.visibility,
+                    EXTERNAL_APP_SECTIONS.team,
+                    EXTERNAL_APP_SECTIONS.iframe,
+                    ...(app.iframe ? [EXTERNAL_APP_SECTIONS.token] : []),
+                    EXTERNAL_APP_SECTIONS.dangerZone,
+                  ]
+                : []),
+            ]}
+          />
+        }
+        mobileToggleLabel="Inhalt"
+        mobileToggleIcon={<FaListUl />}
+        isSticky
+        childrenContainerClassName="flex flex-col gap-2"
+      >
         {app.canManage ? (
           <ExternalAppDetailsTile
             key={getTileKey(
@@ -121,7 +148,7 @@ export default async function Page({
             <DeleteExternalAppTile app={app} />
           </>
         )}
-      </div>
+      </SidebarLayout>
     </>
   );
 }

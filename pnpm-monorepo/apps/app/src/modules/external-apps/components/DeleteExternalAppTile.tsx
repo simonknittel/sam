@@ -7,13 +7,18 @@ import { Tile, TileVariant } from "@/modules/common/components/Tile";
 import type { EditableExternalApp } from "@sam-monorepo/application";
 import { FaTrash } from "react-icons/fa";
 import { deleteExternalApp } from "../actions/deleteExternalApp";
+import { EXTERNAL_APP_SECTIONS } from "../utils/externalAppSections";
 
 interface Props {
   readonly app: Pick<EditableExternalApp, "id" | "name">;
 }
 
 export const DeleteExternalAppTile = ({ app }: Props) => (
-  <Tile heading="Danger Zone" variant={TileVariant.Danger}>
+  <Tile
+    id={EXTERNAL_APP_SECTIONS.dangerZone.id}
+    heading={EXTERNAL_APP_SECTIONS.dangerZone.label}
+    variant={TileVariant.Danger}
+  >
     <ConfirmActionButton
       action={deleteExternalApp}
       hiddenFields={[{ name: "externalAppId", value: app.id }]}

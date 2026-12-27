@@ -15,6 +15,7 @@ import { useId, useState } from "react";
 import { updateExternalAppDetails } from "../actions/updateExternalAppDetails";
 import { toDetailsChanges } from "../utils/externalAppDetailsChanges";
 import { getExternalAppHref } from "../utils/externalAppHref";
+import { EXTERNAL_APP_SECTIONS } from "../utils/externalAppSections";
 import { ExternalAppDescriptionField } from "./ExternalAppDescriptionField";
 import { ExternalAppForm } from "./ExternalAppForm";
 import { ExternalAppIconField } from "./ExternalAppIconField";
@@ -29,7 +30,10 @@ export const ExternalAppDetailsTile = ({ app }: Props) => {
   const [slug, setSlug] = useState(app.slug);
 
   return (
-    <Tile heading="Allgemein">
+    <Tile
+      id={EXTERNAL_APP_SECTIONS.details.id}
+      heading={EXTERNAL_APP_SECTIONS.details.label}
+    >
       <ExternalAppForm
         externalAppId={app.id}
         action={(formData) =>

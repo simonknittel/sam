@@ -11,6 +11,7 @@ import { EXTERNAL_APP_IFRAME_ATTRIBUTE_MAXIMUM_LENGTH } from "@sam-monorepo/doma
 import { FaPowerOff } from "react-icons/fa";
 import { turnOffExternalAppIframe } from "../actions/turnOffExternalAppIframe";
 import { updateExternalAppIframe } from "../actions/updateExternalAppIframe";
+import { EXTERNAL_APP_SECTIONS } from "../utils/externalAppSections";
 import { ExternalAppForm } from "./ExternalAppForm";
 import { ExternalAppPagesField } from "./ExternalAppPagesField";
 
@@ -23,7 +24,8 @@ export const ExternalAppIframeTile = ({ app }: Props) => {
 
   return (
     <Tile
-      heading="Iframe"
+      id={EXTERNAL_APP_SECTIONS.iframe.id}
+      heading={EXTERNAL_APP_SECTIONS.iframe.label}
       subheading="Hier legst du fest, welche Seiten der App im SAM erscheinen. Ohne Iframe kann niemand die App öffnen."
       cta={iframe && <TurnOffButton app={app} />}
     >
