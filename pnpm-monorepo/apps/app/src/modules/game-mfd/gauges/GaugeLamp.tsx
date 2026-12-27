@@ -3,6 +3,7 @@
 import type { GaugeFieldId, GaugeValue } from "@sam-monorepo/domain";
 import { GameAnnunciatorState, GaugeFieldKind } from "@sam-monorepo/domain";
 import { HudLamp, HudLampLevel } from "../components/hud/HudLamp";
+import { getTextWidth } from "../components/hud/hudTextSize";
 import { HudTone } from "../utils/hudTones";
 import { useGauge } from "./useGauge";
 
@@ -13,9 +14,17 @@ interface Props {
   readonly className?: string;
 }
 
+/** The space between the text and the frame, in percent of the size of the text */
+const TEXT_MARGIN = 40;
+
+/** A long label gets smaller, so that it fits into the width of the gauge or of the cell */
+const getLabelFontSize = (label: string) =>
+  `min(1em, 100cqw / ${(getTextWidth(label) + TEXT_MARGIN) / 100})`;
+
 /** A lamp for a value of the kind "flag" or "annunciator" */
 export const GaugeLamp = ({ fieldId, label, className }: Props) => {
   const { field, presentation, value, tone } = useGauge(fieldId);
+  const shownLabel = label ?? presentation.label;
   const { level, isFlashing } =
     field.kind === GaugeFieldKind.Annunciator
       ? getAnnunciatorLight(value)
@@ -23,7 +32,9 @@ export const GaugeLamp = ({ fieldId, label, className }: Props) => {
 
   return (
     <HudLamp level={level} isFlashing={isFlashing} className={className}>
-      {label ?? presentation.label}
+      <span style={{ fontSize: getLabelFontSize(shownLabel) }}>
+        {shownLabel}
+      </span>
     </HudLamp>
   );
 };
