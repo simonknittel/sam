@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { ConfirmationStatus } from "@sam-monorepo/database/browser";
 import type { PrismaClient } from "@sam-monorepo/database/client";
 import { SearchMatchKind } from "@sam-monorepo/domain";
 import { menuOf, searchInMenu, searchInSpynet } from "../fixtures/command-menu";
@@ -60,6 +61,95 @@ test("the search finds a citizen by a part of the handle and opens the citizen",
     page.getByRole("heading", { level: 1, name: "wanderfalke" }),
   ).toBeVisible();
   await expect(page).toHaveURL(`/app/spynet/citizen/${target.entity.id}`);
+});
+
+test("the search finds a citizen by earlier names, and by the Discord ID and the TeamSpeak ID only with their permissions", async ({
+  page,
+  prisma,
+  signIn,
+  switchUser,
+  synchronizeSearchIndex,
+}) => {
+  const viewer = await createCitizen(prisma, {
+    handle: "spynet-leser",
+    permissionStrings: ["citizen;read"],
+  });
+  const privilegedViewer = await createCitizen(prisma, {
+    handle: "spynet-ermittler",
+    permissionStrings: ["citizen;read", "discord-id;read", "teamspeak-id;read"],
+  });
+  const target = await createCitizen(prisma, { handle: "wanderfalke" });
+  const values = {
+    earlierHandle: "nachtschatten",
+    earlierMoniker: "Dunkelstern",
+    earlierDiscordId: "173920485610293847",
+    discordId: "982374650192837465",
+    earlierTeamspeakId: "kT4mWq8/ZxR2+vLpN6yHsJ0bGfE=",
+    teamspeakId: "Yb7nUc3+PdV9/aSgM1tQiO5rKwX=",
+  };
+  await prisma.citizen.update({
+    where: { id: target.entity.id },
+    data: { discordId: values.discordId, teamspeakId: values.teamspeakId },
+  });
+  await prisma.citizenLog.createMany({
+    data: [
+      { type: "handle", content: values.earlierHandle },
+      { type: "community-moniker", content: values.earlierMoniker },
+      { type: "discord-id", content: values.earlierDiscordId },
+      { type: "teamspeak-id", content: values.earlierTeamspeakId },
+    ].map((log) => ({
+      ...log,
+      citizenId: target.entity.id,
+      confirmed: ConfirmationStatus.CONFIRMED,
+      confirmedAt: new Date(),
+    })),
+  });
+  await synchronizeSearchIndex();
+
+  const findIds = async (query: string) => {
+    const response = await requestSearch(page, query);
+    expect(response.status()).toBe(200);
+    const body: {
+      result: { data: { json: { hits: { id: string }[] } } };
+    } = await response.json();
+
+    return body.result.data.json.hits.map(({ id }) => id);
+  };
+
+  await signIn(viewer.user);
+  await searchInSpynet(
+    page,
+    values.earlierHandle,
+    hitOf(page, target.entity.id),
+  );
+  await expect(hitOf(page, target.entity.id)).toContainText("wanderfalke");
+  await expect(hitOf(page, target.entity.id)).toContainText(
+    `Gefunden über: ${values.earlierHandle}`,
+  );
+  expect(await findIds(values.earlierMoniker)).toEqual([target.entity.id]);
+  for (const id of [
+    values.discordId,
+    values.earlierDiscordId,
+    values.teamspeakId,
+    values.earlierTeamspeakId,
+  ])
+    expect(await findIds(id)).toEqual([]);
+
+  await switchUser(privilegedViewer.user);
+  for (const id of [
+    values.discordId,
+    values.earlierDiscordId,
+    values.teamspeakId,
+    values.earlierTeamspeakId,
+  ])
+    expect(await findIds(id)).toEqual([target.entity.id]);
+
+  await page.goto(
+    `/app/search?${new URLSearchParams({ q: values.earlierDiscordId }).toString()}`,
+  );
+  await expect(
+    page.locator("#main-content").getByRole("listitem"),
+  ).toContainText([`Gefunden über: ${values.earlierDiscordId}`]);
 });
 
 test("the search finds a handle and an organization name with one wrong letter", async ({
