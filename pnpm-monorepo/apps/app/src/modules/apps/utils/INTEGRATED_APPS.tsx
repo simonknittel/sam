@@ -1,3 +1,4 @@
+import payslipScreenshot from "@/assets/payslip-screenshot.png";
 import siloAnfrageScreenshot from "@/assets/silo-anfrage-screenshot.png";
 import accountScreenshot from "@/modules/account/assets/screenshot.png";
 import auecWalletScreenshot from "@/modules/auec-wallet/assets/screenshot.png";
@@ -56,6 +57,7 @@ import {
   FaBarsProgress,
   FaCodePullRequest,
   FaFileArrowUp,
+  FaFileInvoiceDollar,
   FaGaugeHigh,
   FaSatelliteDish,
   FaScaleBalanced,
@@ -1100,5 +1102,28 @@ export const EXTERNAL_APPS: readonly ExternalAppDefinition[] = [
         handle: "Redilian",
       },
     ],
+  },
+  {
+    id: "j9u0oufr7x52vcfn352ec15j",
+    name: "SC Payslip",
+    slug: "payslip",
+    icon: <FaFileInvoiceDollar />,
+    imageSrc: payslipScreenshot,
+    description:
+      "Teile den Gewinn deiner Crew fair auf und erfahre, wer wem wie viel aUEC überweisen muss",
+    tags: [AppTag.Economics],
+    featured: false,
+    access: {},
+    defaultPage: {
+      iframeUrl: "https://payslip.cheesy.cloud/",
+    },
+    pages: [],
+    createLinks: [],
+    team: [
+      {
+        handle: "Mittelalter_Gouda",
+      },
+    ],
+    iframeAllow: "clipboard-write",
   },
 ];
