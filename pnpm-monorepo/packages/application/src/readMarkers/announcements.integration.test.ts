@@ -4,7 +4,11 @@ import {
   TaskRewardType,
   TaskVisibility,
 } from "@sam-monorepo/database";
-import { AuditEventType, ReadMarkerSubject } from "@sam-monorepo/domain";
+import {
+  AuditEventType,
+  ChangelogEntryKind,
+  ReadMarkerSubject,
+} from "@sam-monorepo/domain";
 import { beforeEach, describe, expect, test } from "vitest";
 import { eventAccessData } from "../../test/accessData.js";
 import {
@@ -14,7 +18,7 @@ import {
 } from "../../test/applicationContext.js";
 import { truncateAllTables } from "../../test/database.js";
 import { markAllChangelogEntriesAsRead } from "../changelog/markAllChangelogEntriesAsRead.js";
-import type { ChangelogSource } from "../context.js";
+import type { ChangelogSource, TrackedChangelogEntry } from "../context.js";
 import { NotFoundError } from "../errors.js";
 import { markAllOnSiteNotificationsRead } from "../notifications/markAllOnSiteNotificationsRead.js";
 import { markOnSiteNotificationRead } from "../notifications/markOnSiteNotificationRead.js";
@@ -272,25 +276,80 @@ describe("item read → notification read", () => {
 });
 
 describe("changelog entries", () => {
+  const createEntry = (
+    key: string,
+    requiresAuth: TrackedChangelogEntry["requiresAuth"] = null,
+  ): TrackedChangelogEntry => ({
+    key,
+    date: key.slice(0, "YYYY-MM-DD".length),
+    title: key,
+    kind: ChangelogEntryKind.New,
+    requiresAuth,
+  });
+
   const changelog: ChangelogSource = {
     list: () => [],
     listTrackedEntries: () => [
       // Before the confirmation day of the test actor (`TEST_NOW`)
-      { key: "2026-06-14-alt", date: "2026-06-14", requiresAuth: null },
-      {
-        key: "2026-06-15-schiffe-löschen",
-        date: "2026-06-15",
-        requiresAuth: null,
-      },
-      { key: "2026-07-01-flotte", date: "2026-07-01", requiresAuth: null },
+      createEntry("2026-06-14-alt"),
+      createEntry("2026-06-15-schiffe-löschen"),
+      createEntry("2026-07-01-flotte"),
       // The reader does not have the permission
-      {
-        key: "2026-07-02-berechtigungsmatrix",
-        date: "2026-07-02",
-        requiresAuth: { resource: "role", operation: "manage" },
-      },
+      createEntry("2026-07-02-berechtigungsmatrix", {
+        resource: "role",
+        operation: "manage",
+      }),
     ],
   };
+
+  const createEntryNotification = (
+    citizenId: string,
+    changelogEntryKey: string,
+  ) =>
+    prisma.onSiteNotification.create({
+      data: {
+        citizenId,
+        notificationType: "changelog_entry_published",
+        payload: {
+          changelogEntryKey,
+          title: changelogEntryKey,
+          kind: "new",
+          date: changelogEntryKey.slice(0, "YYYY-MM-DD".length),
+        },
+      },
+    });
+
+  test("a notification and its entry are one read state in both directions, and mark all includes the notifications", async () => {
+    const { citizen, actor } = await createReader();
+    const { context } = createTestApplicationContext({ changelog });
+    const shipNotification = await createEntryNotification(
+      citizen.id,
+      "2026-06-15-schiffe-löschen",
+    );
+    const fleetNotification = await createEntryNotification(
+      citizen.id,
+      "2026-07-01-flotte",
+    );
+
+    await markOnSiteNotificationRead(context, actor, {
+      notification_id: shipNotification.id,
+    });
+    expect(await findMarkerSubjectIds(citizen.id)).toEqual([
+      "2026-06-15-schiffe-löschen",
+    ]);
+
+    await markItemAsRead(context, actor, {
+      subject: ReadMarkerSubject.ChangelogEntry,
+      subject_id: "2026-07-01-flotte",
+    });
+    expect(await isRead(fleetNotification.id)).toBe(true);
+
+    await prisma.readMarker.deleteMany();
+    await prisma.onSiteNotification.updateMany({ data: { readAt: null } });
+    await markAllChangelogEntriesAsRead(context, actor);
+    expect(await isRead(shipNotification.id)).toBe(true);
+    expect(await isRead(fleetNotification.id)).toBe(true);
+  });
 
   test("only readable tracked entries from the confirmation day on are new, and mark all marks only them", async () => {
     const { citizen, actor } = await createReader();

@@ -1,7 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { createCitizen } from "../fixtures/factories";
+import { createCitizen, createOnSiteNotification } from "../fixtures/factories";
 import { waitForAppShellHydration } from "../fixtures/interactions";
 import {
   REMOTE_CONTROL_PROGRAM_PERMISSION,
@@ -50,10 +50,17 @@ const TRACKED_ENTRIES = readdirSync(ENTRIES_DIRECTORY)
     }),
   }))
   .filter(({ text }) => /^tracked: true$/m.test(text))
-  .map(({ key, text }) => ({
-    key,
-    isRedactable: /^requires_permission:/m.test(text),
-  }))
+  .map(({ key, text }) => {
+    const [, resource, action] =
+      /^requires_permission:\n {2}resource: (.+)\n {2}action: (.+)$/m.exec(
+        text,
+      ) ?? [];
+
+    return {
+      key,
+      requiredPermission: resource ? `${resource};${action}` : null,
+    };
+  })
   .toSorted((first, second) => first.key.localeCompare(second.key));
 
 const appsButtonDot = (page: Page) =>
@@ -202,7 +209,7 @@ test("the page Neu lists the new readable entries of all quarters, and its butto
     emailVerified: BEFORE_THE_FIRST_ENTRY,
   });
   const readableEntries = TRACKED_ENTRIES.filter(
-    (entry) => !entry.isRedactable,
+    (entry) => !entry.requiredPermission,
   );
   /**
    * The oldest and the newest readable entry stay new: their quarters differ.
@@ -242,4 +249,85 @@ test("the page Neu lists the new readable entries of all quarters, and its butto
   expect(
     await prisma.readMarker.count({ where: { citizenId: citizen.entity.id } }),
   ).toBe(readableEntries.length);
+});
+
+test("a notification opens its entry and marks it as read, and the page Neu also marks the other notifications as read", async ({
+  page,
+  prisma,
+  signIn,
+}) => {
+  const citizen = await createCitizen(prisma, {
+    handle: "changelog-notified",
+    emailVerified: BEFORE_THE_FIRST_ENTRY,
+  });
+  // Not at the top of the page of its quarter
+  const [entry, pushedEntry, otherEntry] = TRACKED_ENTRIES.filter(
+    ({ key, requiredPermission }) =>
+      key.startsWith("2026-08-") && !requiredPermission,
+  );
+  if (!entry || !pushedEntry || !otherEntry)
+    throw new Error("The entries are missing");
+  for (const { key } of [entry, pushedEntry, otherEntry])
+    await createOnSiteNotification(prisma, {
+      citizenId: citizen.entity.id,
+      notificationType: "changelog_entry_published",
+      payload: {
+        changelogEntryKey: key,
+        title: `Titel von ${key}`,
+        kind: "new",
+        date: key.slice(0, "YYYY-MM-DD".length),
+      },
+    });
+  await signIn(citizen.user);
+
+  await page.goto("/app/dashboard");
+  await expect(page).toHaveTitle(/^\(3\)/);
+  // The unread notifications open the notification center by itself
+  await page
+    .getByRole("dialog", { name: "Benachrichtigungen" })
+    .getByRole("listitem")
+    .filter({ hasText: `Titel von ${entry.key}` })
+    .getByRole("link", { name: "Neue Funktion" })
+    .click();
+
+  const getEntryUrl = (key: string) =>
+    `/app/changelog/2026-q3?entry=${key}#${key}`;
+  const expectOpenedEntry = async (key: string) => {
+    const listedEntry = page.locator(`[id="${key}"]`);
+    await expect(newMarkerButtons(listedEntry)).toHaveCount(0);
+    await expect(listedEntry).toBeInViewport();
+  };
+  await expect(page).toHaveURL(getEntryUrl(entry.key));
+  await expect(page).toHaveTitle(/^\(2\)/);
+  await expectOpenedEntry(entry.key);
+
+  // A click on a web push only opens the address
+  await page.goto(getEntryUrl(pushedEntry.key));
+  await expect(page).toHaveTitle(/^\(1\)/);
+  await expectOpenedEntry(pushedEntry.key);
+  await expect(newEntryIndicators(page).first()).toBeAttached();
+
+  await page.getByRole("link", { name: "Neue Einträge", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Alle als gelesen markieren" })
+    .click();
+  await expect(page).toHaveTitle(/^[^(]/);
+});
+
+test("the public list for the notifications has each tracked entry with its permission", async ({
+  request,
+}) => {
+  const response = await request.get("/api/changelog/tracked-entries");
+  const { entries } = (await response.json()) as {
+    entries: { key: string; required_permission: string | null }[];
+  };
+
+  expect(
+    entries
+      .map((entry) => ({
+        key: entry.key,
+        requiredPermission: entry.required_permission,
+      }))
+      .toSorted((first, second) => first.key.localeCompare(second.key)),
+  ).toEqual(TRACKED_ENTRIES);
 });

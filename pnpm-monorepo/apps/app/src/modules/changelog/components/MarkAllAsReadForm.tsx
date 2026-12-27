@@ -3,6 +3,7 @@
 import { useAction } from "@/modules/actions/utils/useAction";
 import { Button2Variant } from "@/modules/common/components/Button2";
 import { SubmitButton } from "@/modules/common/components/SubmitButton";
+import { useRefetchOnSiteNotifications } from "@/modules/notifications/hooks/useRefetchOnSiteNotifications";
 import { FaCheckDouble } from "react-icons/fa";
 import { markAllChangelogEntriesAsRead } from "../actions/markAllChangelogEntriesAsRead";
 
@@ -11,7 +12,10 @@ interface Props {
 }
 
 export const MarkAllAsReadForm = ({ className }: Props) => {
-  const { formAction } = useAction(markAllChangelogEntriesAsRead);
+  const refetchOnSiteNotifications = useRefetchOnSiteNotifications();
+  const { formAction } = useAction(markAllChangelogEntriesAsRead, {
+    onSuccess: refetchOnSiteNotifications,
+  });
 
   return (
     <form action={formAction} className={className}>

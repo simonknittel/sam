@@ -63,8 +63,8 @@ interface ReadMarkerSubjectRule {
     context: ApplicationContext,
     actor: Actor,
   ) => Promise<number>;
-  /** Null when no notification announces the items of the subject type */
-  readonly announcement: ReadMarkerAnnouncement | null;
+  /** The notification which announces a new item */
+  readonly announcement: ReadMarkerAnnouncement;
 }
 
 /**
@@ -81,10 +81,9 @@ interface ReadMarkerSubjectRule {
  *    `READ_MARKER_TRACKED_SINCE` in `unreadWhere.ts`. The subject model must
  *    have `createdAt`, `createdById` and the relation `readMarkers`, thus
  *    `UnreadWhere` fits it.
- * 4. Add a rule here. When a notification announces a new item, name it in
- *    the rule. Add a badge source of the subject type to its app in
- *    `INTEGRATED_APPS` of the app; subjects of one app share its dot badge,
- *    and the counts add up.
+ * 4. Add a rule here, with the notification that announces a new item. Add a
+ *    badge source of the subject type to its app in `INTEGRATED_APPS` of the
+ *    app; subjects of one app share its dot badge, and the counts add up.
  * 5. In the lists: get the new items of each page with `getNewIds()` of the
  *    app, and show them with `useMarkAsRead()`, `<UnreadEdge>` and
  *    `<NewMarkerButton>`.
@@ -188,6 +187,9 @@ export const READ_MARKER_SUBJECT_RULES: Record<
       findReadableChangelogEntryKeys(context, actor, subjectIds),
     findNewIds: findNewChangelogEntryKeys,
     countNew: countNewChangelogEntries,
-    announcement: null,
+    announcement: announcedBy(
+      NotificationKind.ChangelogEntryPublished,
+      "changelogEntryKey",
+    ),
   },
 };

@@ -32,7 +32,7 @@ const findAnnouncedItem = (
 
   for (const subject of Object.values(ReadMarkerSubject)) {
     const announcement = READ_MARKER_SUBJECT_RULES[subject].announcement;
-    if (announcement?.notificationType !== parsed.notificationType) continue;
+    if (announcement.notificationType !== parsed.notificationType) continue;
 
     const payload: Readonly<Record<string, unknown>> = parsed.payload;
     const subjectId = payload[announcement.subjectIdKey];
@@ -73,23 +73,17 @@ export const markAnnouncementsAsRead = async (
 ): Promise<number> => {
   const citizenId = requireCitizen(actor).id;
 
-  const announcementFilters = items.flatMap(
-    (item): Prisma.OnSiteNotificationWhereInput[] => {
-      const announcement = READ_MARKER_SUBJECT_RULES[item.subject].announcement;
-      if (!announcement) return [];
+  const announcementFilters = items.map(
+    (item): Prisma.OnSiteNotificationWhereInput => {
+      const { notificationType, subjectIdKey } =
+        READ_MARKER_SUBJECT_RULES[item.subject].announcement;
 
-      return [
-        {
-          notificationType: announcement.notificationType,
-          payloadVersion:
-            NOTIFICATION_DEFINITIONS[announcement.notificationType].payload
-              .version,
-          payload: {
-            path: [announcement.subjectIdKey],
-            equals: item.subjectId,
-          },
-        },
-      ];
+      return {
+        notificationType,
+        payloadVersion:
+          NOTIFICATION_DEFINITIONS[notificationType].payload.version,
+        payload: { path: [subjectIdKey], equals: item.subjectId },
+      };
     },
   );
   if (announcementFilters.length === 0) return 0;

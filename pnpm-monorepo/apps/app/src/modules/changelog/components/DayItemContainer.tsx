@@ -48,7 +48,8 @@ export const DayItemContainer = ({
 
   return (
     <li
-      className={clsx("relative pl-5", {
+      id={entryKey}
+      className={clsx("relative scroll-mt-16 pl-5 lg:scroll-mt-32", {
         "border-l-2 border-neutral-800/80 py-3 pr-3": isRedacted,
         "border-l border-l-transparent": !isRedacted && isNew,
         "border-l border-l-neutral-800/80": !isRedacted && !isNew,
