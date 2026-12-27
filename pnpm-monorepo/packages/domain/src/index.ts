@@ -24,6 +24,7 @@ export {
   AccessItemKind,
   EVENT_ACCESS,
   EVENT_TEMPLATE_ACCESS,
+  EXTERNAL_APP_ACCESS,
   FLOW_ACCESS,
   GAME_MFD_DASHBOARD_ACCESS,
   TASK_ACCESS,
@@ -83,11 +84,13 @@ export {
 export type { WikiPageAccessFields } from "./access/wikiTreeAccess.js";
 export * from "./apps/appId.js";
 export * from "./apps/appKeys.js";
+export * from "./apps/appTag.js";
 export {
   AuditEventType,
   type AuditAccessGrant,
   type AuditEventDataByType,
   type AuditEventInput,
+  type AuditExternalApp,
 } from "./AuditEventTypes.js";
 export { AUEC_LOG_ENTRY_TYPES } from "./auecWallet/auecLogEntryTypes.js";
 export {
@@ -246,6 +249,7 @@ export {
   type PositionSubtree,
 } from "./events/positionTree.js";
 export { getExpiredWhere, getNotExpiredWhere, isExpired } from "./expiry.js";
+export * from "./externalApps/index.js";
 export { FavoriteSubject } from "./favorites/FavoriteSubject.js";
 export { ExternalService } from "./fleet/externalService.js";
 export * from "./gameMfd/createDefaultWidget.js";

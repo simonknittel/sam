@@ -12,6 +12,7 @@ export const TWO_FACTOR_AUTHENTICATION_PERMISSION_SETS = [
   { resource: "discord-id", operation: "delete" },
   { resource: "classificationLevel", operation: "manage" },
   { resource: "noteType", operation: "manage" },
+  { resource: "externalApp", operation: "manage" },
 ] as const satisfies readonly PermissionSet[];
 
 /**

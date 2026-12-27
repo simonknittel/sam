@@ -1,25 +1,9 @@
 import type { Page } from "@/modules/common/components/layouts/DefaultLayout/Navigation";
 import type { EmbedAuthentication } from "@/modules/embed-authentication/utils/types";
 import type { Actor } from "@sam-monorepo/application";
-import type { AppId, ReadMarkerSubject } from "@sam-monorepo/domain";
+import type { AppId, AppTag, ReadMarkerSubject } from "@sam-monorepo/domain";
 import type { StaticImageData } from "next/image";
 import type { ComponentType, ReactElement, ReactNode } from "react";
-
-export enum AppTag {
-  Economics = "economics",
-  Fun = "fun",
-  RemoteControlProgram = "remote_control_program",
-  Security = "security",
-  System = "system",
-}
-
-export const APP_TAG_LABELS: Readonly<Record<AppTag, string>> = {
-  [AppTag.Economics]: "Economics",
-  [AppTag.Fun]: "Fun",
-  [AppTag.RemoteControlProgram]: "Remote Control Program",
-  [AppTag.Security]: "Security",
-  [AppTag.System]: "System",
-};
 
 /**
  * Who may use an app, a tab or an entry. An empty rule lets everybody with

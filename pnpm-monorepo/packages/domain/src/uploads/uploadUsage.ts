@@ -12,6 +12,7 @@ export enum UploadUsageType {
   ManufacturerLogo = "manufacturerLogo",
   EventCover = "eventCover",
   EventTemplateCover = "eventTemplateCover",
+  ExternalAppImage = "externalAppImage",
   WikiPageIcon = "wikiPageIcon",
   WikiPageAttachment = "wikiPageAttachment",
   WikiPageSnapshot = "wikiPageSnapshot",
@@ -36,6 +37,7 @@ export const UPLOAD_USAGE_RELATION_BY_TYPE = {
   [UploadUsageType.ManufacturerLogo]: "manufacturers",
   [UploadUsageType.EventCover]: "eventCovers",
   [UploadUsageType.EventTemplateCover]: "eventTemplateCovers",
+  [UploadUsageType.ExternalAppImage]: "externalApps",
   [UploadUsageType.WikiPageIcon]: "wikiPageIcons",
   [UploadUsageType.WikiPageAttachment]: "wikiPageLinks",
   [UploadUsageType.WikiPageSnapshot]: "wikiPageSnapshotLinks",
@@ -58,6 +60,7 @@ export const UPLOAD_USAGE_TYPE_LABELS: Readonly<
   [UploadUsageType.ManufacturerLogo]: "Hersteller-Bild",
   [UploadUsageType.EventCover]: "Event-Titelbild",
   [UploadUsageType.EventTemplateCover]: "Vorlagen-Titelbild",
+  [UploadUsageType.ExternalAppImage]: "Screenshot einer externen App",
   [UploadUsageType.WikiPageIcon]: "Wiki-Icon",
   [UploadUsageType.WikiPageAttachment]: "Wiki-Bild/-Anhang",
   [UploadUsageType.WikiPageSnapshot]: "Wiki-Snapshot",
@@ -84,6 +87,7 @@ export interface UploadUsageSource {
   readonly manufacturers: readonly UploadUsageNamedResource[];
   readonly eventCovers: readonly UploadUsageNamedResource[];
   readonly eventTemplateCovers: readonly UploadUsageNamedResource[];
+  readonly externalApps: readonly UploadUsageNamedResource[];
   readonly wikiPageIcons: readonly UploadUsageWikiPage[];
   /** One link for each page, also when the page uses the upload two times */
   readonly wikiPageLinks: readonly { readonly page: UploadUsageWikiPage }[];
@@ -107,7 +111,8 @@ export type UploadUsageLocation = UploadUsageLocationFields &
           | UploadUsageType.RoleTagIcon
           | UploadUsageType.ManufacturerLogo
           | UploadUsageType.EventCover
-          | UploadUsageType.EventTemplateCover;
+          | UploadUsageType.EventTemplateCover
+          | UploadUsageType.ExternalAppImage;
         readonly resource: { readonly id: string };
       }
     | {
@@ -126,6 +131,7 @@ const NAMED_RESOURCE_USAGE_TYPES = [
   UploadUsageType.ManufacturerLogo,
   UploadUsageType.EventCover,
   UploadUsageType.EventTemplateCover,
+  UploadUsageType.ExternalAppImage,
 ] as const;
 
 /**

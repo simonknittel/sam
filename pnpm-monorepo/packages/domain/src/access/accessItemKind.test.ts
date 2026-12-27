@@ -4,6 +4,7 @@ import {
   BRIEFING_PAGE_ACCESS,
   EVENT_ACCESS,
   EVENT_TEMPLATE_ACCESS,
+  EXTERNAL_APP_ACCESS,
   FLOW_ACCESS,
   GAME_MFD_DASHBOARD_ACCESS,
   TASK_ACCESS,
@@ -24,6 +25,7 @@ describe("access item kind configurations", () => {
       TASK_ACCESS,
       FLOW_ACCESS,
       GAME_MFD_DASHBOARD_ACCESS,
+      EXTERNAL_APP_ACCESS,
     ]) {
       for (const permission of [overridePermission, sharePermission])
         if (permission)

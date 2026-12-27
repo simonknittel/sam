@@ -351,6 +351,9 @@ export enum AuditEventType {
   GAME_PATCH_CREATED = "GAME_PATCH_CREATED",
   GAME_PATCH_UPDATED = "GAME_PATCH_UPDATED",
   GAME_PATCH_DELETED = "GAME_PATCH_DELETED",
+  EXTERNAL_APP_CREATED = "EXTERNAL_APP_CREATED",
+  EXTERNAL_APP_UPDATED = "EXTERNAL_APP_UPDATED",
+  EXTERNAL_APP_DELETED = "EXTERNAL_APP_DELETED",
   SETTING_UPDATED = "SETTING_UPDATED",
   FAVORITE_UPDATED = "FAVORITE_UPDATED",
   GAME_MFD_DASHBOARD_CREATED = "GAME_MFD_DASHBOARD_CREATED",
@@ -393,6 +396,7 @@ export enum AuditEventType {
   STATISTICS_LISTED = "STATISTICS_LISTED",
   STATISTIC_READ = "STATISTIC_READ",
   GAME_PATCHES_LISTED = "GAME_PATCHES_LISTED",
+  EXTERNAL_APPS_LISTED = "EXTERNAL_APPS_LISTED",
   GAME_MFD_DASHBOARDS_LISTED = "GAME_MFD_DASHBOARDS_LISTED",
   GAME_MFD_DASHBOARD_READ = "GAME_MFD_DASHBOARD_READ",
   GAME_MFD_CATALOG_READ = "GAME_MFD_CATALOG_READ",
@@ -442,6 +446,37 @@ export type AuditAccessGrant = {
   roleId: string | null;
   positionId: string | null;
   level: AccessLevel;
+};
+
+/**
+ * The settings of an external app in the system log. The log is immutable: a
+ * new feature or a changed field needs a new version of the event types.
+ */
+// eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- See `WikiPageAuditScope`
+export type AuditExternalApp = {
+  name: string;
+  slug: string;
+  description: string | null;
+  icon: string;
+  tags: string[];
+  isFeatured: boolean;
+  isPublished: boolean;
+  /** The upload of the screenshot */
+  imageId: string | null;
+  /** Null: the feature is off */
+  iframe: {
+    allow: string | null;
+    sandbox: string | null;
+    /** Null: the app gets no token */
+    token: { audience: string; permissionResources: string[] } | null;
+    /** In the order of the tabs. The start page has an empty slug. */
+    pages: {
+      slug: string;
+      title: string;
+      url: string;
+      isInCreateMenu: boolean;
+    }[];
+  } | null;
 };
 
 export interface AuditEventDataByType {
@@ -2485,6 +2520,28 @@ export interface AuditEventDataByType {
     isWipe: boolean;
   };
 
+  /** Each new app has a View grant for everyone */
+  [AuditEventType.EXTERNAL_APP_CREATED]: {
+    externalAppId: string;
+    externalApp: AuditExternalApp;
+  };
+
+  /**
+   * Only a real change writes it. A change of the access writes
+   * ACCESS_GRANTS_REPLACED.
+   */
+  [AuditEventType.EXTERNAL_APP_UPDATED]: {
+    externalAppId: string;
+    previousExternalApp: AuditExternalApp;
+    newExternalApp: AuditExternalApp;
+  };
+
+  [AuditEventType.EXTERNAL_APP_DELETED]: {
+    externalAppId: string;
+    externalApp: AuditExternalApp;
+    grants: AuditAccessGrant[];
+  };
+
   /**
    * One change of a setting of the registry (`SETTINGS`, `SETTING_FAMILIES`).
    * The values are the values that applied: the default of the key without a
@@ -2569,6 +2626,7 @@ export interface AuditEventDataByType {
   [AuditEventType.STATISTICS_LISTED]: ReadAuditEventData;
   [AuditEventType.STATISTIC_READ]: ReadAuditEventData;
   [AuditEventType.GAME_PATCHES_LISTED]: ReadAuditEventData;
+  [AuditEventType.EXTERNAL_APPS_LISTED]: ReadAuditEventData;
   [AuditEventType.GAME_MFD_DASHBOARDS_LISTED]: ReadAuditEventData;
   [AuditEventType.GAME_MFD_DASHBOARD_READ]: ReadAuditEventData;
   [AuditEventType.GAME_MFD_CATALOG_READ]: ReadAuditEventData;

@@ -1,6 +1,7 @@
+import { AppTag } from "@sam-monorepo/domain";
 import { describe, expect, test } from "vitest";
 import { groupByFeatured } from "./groupByFeatured";
-import { AppKind, AppTag, type AppLink } from "./types";
+import { AppKind, type AppLink } from "./types";
 
 const app = (
   kind: AppKind.Integrated | AppKind.External,

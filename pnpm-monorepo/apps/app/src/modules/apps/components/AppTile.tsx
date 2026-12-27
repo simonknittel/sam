@@ -7,12 +7,12 @@ import {
   FavoriteButton,
   FavoriteButtonSize,
 } from "@/modules/favorites/components/FavoriteButton";
-import { FavoriteSubject } from "@sam-monorepo/domain";
+import { APP_TAG_LABELS, FavoriteSubject } from "@sam-monorepo/domain";
 import clsx from "clsx";
 import Image from "next/image";
 import { FaExternalLinkAlt, FaInfoCircle } from "react-icons/fa";
 import { getAppKey } from "../utils/getAppKey";
-import { APP_TAG_LABELS, type OpenableAppLink } from "../utils/types";
+import type { OpenableAppLink } from "../utils/types";
 import { APP_TILE_IMAGE_SIZES } from "./AppTileGrid";
 import { useAppsContext } from "./AppsContext";
 

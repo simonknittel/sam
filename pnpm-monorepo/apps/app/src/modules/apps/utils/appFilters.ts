@@ -1,4 +1,5 @@
-import { APP_TAG_LABELS, type AppLink, type AppTag } from "./types";
+import { APP_TAG_LABELS, type AppTag } from "@sam-monorepo/domain";
+import type { AppLink } from "./types";
 
 /** The filters of the app overview that are not a tag */
 export enum AppFilterKey {

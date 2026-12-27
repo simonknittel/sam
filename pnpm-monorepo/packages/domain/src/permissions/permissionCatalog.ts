@@ -790,6 +790,14 @@ export const PERMISSION_CATALOG: readonly CatalogPermission[] = [
       "Die LIVE-Patches von Star Citizen mit einem KI-Client wie Claude über den MCP-Server eintragen, ändern und löschen. Das Statistik-Dashboard, das aUEC Wallet und der Kalender zeigen diese Patches an.",
     group: PermissionGroup.Other,
   },
+  {
+    section: "Sonstiges",
+    title: "Externe Apps verwalten",
+    permissionString: "externalApp;manage",
+    description:
+      "Unter Apps → Externe Apps alle externen Apps anlegen, bearbeiten, veröffentlichen und löschen. Dabei lässt sich auch festlegen, dass eine App erfährt, wer sie öffnet und welche Berechtigungen die Person hat.",
+    group: PermissionGroup.Other,
+  },
 
   {
     section: "Karriere",
@@ -857,6 +865,9 @@ export const NOTE_RULE_OPERATIONS = [
   "delete",
   "confirm",
 ] as const;
+
+/** The resources of `isPermissionRule()`. They have no entry in the catalog. */
+export const PERMISSION_RULE_RESOURCES = ["note", "otherRole"] as const;
 
 const RULE_TARGET = String.raw`(?:\*|[\w-]+)`;
 

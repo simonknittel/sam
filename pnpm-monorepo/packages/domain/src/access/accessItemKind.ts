@@ -19,6 +19,7 @@ export enum AccessItemKind {
   /** A career flow */
   Flow = "flow",
   GameMfdDashboard = "game_mfd_dashboard",
+  ExternalApp = "external_app",
 }
 
 export enum DeletedItemAccess {
@@ -267,6 +268,30 @@ export const GAME_MFD_DASHBOARD_ACCESS: AccessItemKindConfiguration = {
   deletedItemAccess: DeletedItemAccess.Nobody,
 };
 
+/**
+ * The View grants of everyone and of roles name who can open an app. The Edit
+ * grants of citizens name its team ("Verantwortliche"), which changes the
+ * description and the image. `externalApp;manage` gives Manage on all apps
+ * and is the only way to change the access: the apps have no owner. The save
+ * refuses the other combinations of a level and a grantee (see
+ * `loadExternalAppAccessTarget()`). There is no trash.
+ */
+export const EXTERNAL_APP_ACCESS: AccessItemKindConfiguration = {
+  kind: AccessItemKind.ExternalApp,
+  overridePermission: { resource: "externalApp", operation: "manage" },
+  sharePermission: null,
+  allowedLevels: [AccessLevel.View, AccessLevel.Edit],
+  allowedGranteeKinds: [
+    AccessGranteeKind.Citizen,
+    AccessGranteeKind.Role,
+    AccessGranteeKind.Everyone,
+  ],
+  grantsPerGrantee: AccessGrantsPerGrantee.One,
+  maximumRoleGrants: DEFAULT_MAXIMUM_ROLE_GRANTS,
+  maximumCitizenGrants: DEFAULT_MAXIMUM_CITIZEN_GRANTS,
+  deletedItemAccess: DeletedItemAccess.Nobody,
+};
+
 export const getAccessItemKindConfiguration = (
   kind: AccessItemKind,
 ): AccessItemKindConfiguration => {
@@ -285,6 +310,8 @@ export const getAccessItemKindConfiguration = (
       return FLOW_ACCESS;
     case AccessItemKind.GameMfdDashboard:
       return GAME_MFD_DASHBOARD_ACCESS;
+    case AccessItemKind.ExternalApp:
+      return EXTERNAL_APP_ACCESS;
     default:
       throw new Error(`Unknown access item kind: ${kind satisfies never}`);
   }
