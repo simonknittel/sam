@@ -3,13 +3,16 @@
 import { YesNoCheckbox } from "@/modules/common/components/form/YesNoCheckbox";
 import {
   CAPABILITY_CATALOG,
+  CapabilityKind,
   CapabilitySensitivity,
   READABLE_CAPABILITY_IDS,
   type CapabilityId,
   type ReadableCapabilityId,
+  type StateCapabilityId,
 } from "@sam-monorepo/domain";
 import { useId, useState } from "react";
 import { ShareGrantFormField } from "../../utils/shareGrantFormFields";
+import { CapabilityFieldNamesPopover } from "./CapabilityFieldNamesPopover";
 import { CAPABILITY_LABELS } from "./catalogTexts";
 
 /**
@@ -22,6 +25,12 @@ const DEFAULT_CAPABILITY_IDS = READABLE_CAPABILITY_IDS.filter(
     CAPABILITY_CATALOG[capabilityId].sensitivity ===
     CapabilitySensitivity.Normal,
 );
+
+/** Only a state has fields with names. The log entries have types. */
+const isStateCapabilityId = (
+  capabilityId: ReadableCapabilityId,
+): capabilityId is StateCapabilityId =>
+  CAPABILITY_CATALOG[capabilityId].kind === CapabilityKind.State;
 
 interface Props {
   /** The capabilities of the grant that the owner changes. Null for a new grant. */
@@ -105,6 +114,10 @@ const CapabilityOption = ({
       >
         {CAPABILITY_LABELS[capabilityId]}
       </label>
+
+      {isStateCapabilityId(capabilityId) && (
+        <CapabilityFieldNamesPopover capabilityId={capabilityId} />
+      )}
     </li>
   );
 };
