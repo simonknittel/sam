@@ -23,10 +23,9 @@ import {
   SAMPLE_GAME_SESSION,
   SAMPLE_LOCATION,
   SAMPLE_PLAYER_STATUS,
+  SAMPLE_TIME,
   SAMPLE_WALLET_BALANCE,
 } from "./sampleStates";
-
-const SAMPLE_TIME = new Date(0);
 
 const SAMPLE_VALUES: {
   readonly [Id in StateCapabilityId]: StateOfCapability<Id>["value"];

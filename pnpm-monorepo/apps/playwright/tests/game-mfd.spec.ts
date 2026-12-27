@@ -331,7 +331,11 @@ test("a group widget shows a citizen who shares and NO ACCESS for one who does n
     ownerId: wingman.entity.id,
     granteeCitizenId: leader.entity.id,
     startsAt,
-    capabilityIds: [CapabilityId.PlayerStatus, CapabilityId.GameSession],
+    capabilityIds: [
+      CapabilityId.PlayerStatus,
+      CapabilityId.Location,
+      CapabilityId.GameSession,
+    ],
   });
   await createShareGrant(prisma, {
     ownerId: wingman.entity.id,
@@ -365,6 +369,16 @@ test("a group widget shows a citizen who shares and NO ACCESS for one who does n
       },
       {
         kind: DashboardGroupCellKind.Gauge,
+        field_id: GaugeFieldId.Location,
+        display: GaugeDisplay.Text,
+      },
+      {
+        kind: DashboardGroupCellKind.Gauge,
+        field_id: GaugeFieldId.CrewRole,
+        display: GaugeDisplay.Text,
+      },
+      {
+        kind: DashboardGroupCellKind.Gauge,
         field_id: GaugeFieldId.Hull,
         display: GaugeDisplay.Number,
       },
@@ -387,6 +401,8 @@ test("a group widget shows a citizen who shares and NO ACCESS for one who does n
   await expect(groupEntry(page, "mfd-group-wingman")).toContainText(
     "Apollo Medivac",
   );
+  await expect(groupEntry(page, "mfd-group-wingman")).toContainText("Levski");
+  await expect(groupEntry(page, "mfd-group-wingman")).toContainText("PILOT");
   // The hull of the pilot is 100 %
   await expect(groupEntry(page, "mfd-group-wingman")).toContainText("100");
   await expect(groupEntry(page, "mfd-group-stranger")).toContainText(

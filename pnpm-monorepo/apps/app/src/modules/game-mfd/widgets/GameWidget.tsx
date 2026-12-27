@@ -2,13 +2,13 @@
 
 import { formatShard } from "@/modules/log-analyzer/utils/formatShard";
 import {
-  GameSessionState,
   GaugeFieldId,
   isOutsideOfUniverse,
   type DashboardWidgetType,
   type GameSessionValue,
 } from "@sam-monorepo/domain";
 import { HudLabel } from "../components/hud/HudLabel";
+import { SESSION_STATE_TEXTS } from "../gauges/codeTexts";
 import { GaugeReadout } from "../gauges/GaugeReadout";
 import type { StateWidgetProps } from "./widgetDefinition";
 
@@ -18,19 +18,6 @@ const FIELD_IDS = [
   GaugeFieldId.FrameRate,
 ];
 
-const getSessionText = (state: GameSessionState) => {
-  switch (state) {
-    case GameSessionState.FrontEnd:
-      return "MAIN MENU";
-    case GameSessionState.Loading:
-      return "LOADING";
-    case GameSessionState.InGame:
-      return "IN GAME";
-    default:
-      return null;
-  }
-};
-
 /**
  * Without the debug info of the game, only the state of the game. Also outside
  * of the universe: the game has no shard there.
@@ -38,7 +25,7 @@ const getSessionText = (state: GameSessionState) => {
 export const GameWidget = ({
   data,
 }: StateWidgetProps<DashboardWidgetType.Game, GameSessionValue>) => {
-  const sessionText = getSessionText(data.state);
+  const sessionText = SESSION_STATE_TEXTS.get(data.state);
   const debug = isOutsideOfUniverse(data.state) ? null : data.debug;
 
   if (!debug)

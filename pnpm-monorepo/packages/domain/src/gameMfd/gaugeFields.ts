@@ -5,10 +5,13 @@ import {
 import { GameAnnunciatorState } from "../remoteControlProgram/gameTelemetryEnums.js";
 import type {
   GameDebugInfo,
+  GameSessionValue,
+  LocationValue,
   PlayerStatusValue,
   PlayerVitals,
   StatValue,
   StateValue,
+  TrackedContract,
   VehicleStatus,
   WeaponsStatus,
 } from "../remoteControlProgram/stateValues.js";
@@ -32,8 +35,19 @@ export enum GaugeFieldId {
   Radiation = "radiation",
   BreathableAir = "breathable_air",
   CrimeStat = "crime_stat",
+  IntoxicationLevel = "intoxication_level",
+  Locomotion = "locomotion",
+  CrewRole = "crew_role",
+  SeatName = "seat_name",
+  OperatorMode = "operator_mode",
+  PlayerName = "player_name",
+  LastLifeEvent = "last_life_event",
+  LastLifeEventTime = "last_life_event_time",
 
   ShipName = "ship_name",
+  ShipClass = "ship_class",
+  ShipManufacturer = "ship_manufacturer",
+  ShipType = "ship_type",
   Speed = "speed",
   VerticalSpeed = "vertical_speed",
   Heading = "heading",
@@ -50,11 +64,21 @@ export enum GaugeFieldId {
   BoostCritical = "boost_critical",
   Hull = "hull",
   Shields = "shields",
+  ShieldFront = "shield_front",
+  ShieldBack = "shield_back",
+  ShieldLeft = "shield_left",
+  ShieldRight = "shield_right",
   Decoys = "decoys",
   Noise = "noise",
   Landed = "landed",
   Lights = "lights",
   LightAmplification = "light_amplification",
+  LandingGear = "landing_gear",
+  Vtol = "vtol",
+  Transformation = "transformation",
+  Doors = "doors",
+  DoorLocks = "door_locks",
+  MasterMode = "master_mode",
   MasterModeSpooled = "master_mode_spooled",
 
   PowerMain = "power_main",
@@ -85,6 +109,22 @@ export enum GaugeFieldId {
   AdvancedHudLabels = "advanced_hud_labels",
   CoursePrediction = "course_prediction",
 
+  DecoupledActive = "decoupled_active",
+  EnhancedStickPrecisionActive = "enhanced_stick_precision_active",
+  GravityCompensationActive = "gravity_compensation_active",
+  GSafeActive = "g_safe_active",
+  CruiseControlActive = "cruise_control_active",
+  SpeedLimiterActive = "speed_limiter_active",
+  ProximityAssistActive = "proximity_assist_active",
+  LandingProximityAssistActive = "landing_proximity_assist_active",
+  StabilityAssistActive = "stability_assist_active",
+  IfcsCoreActive = "ifcs_core_active",
+  WindCompensationActive = "wind_compensation_active",
+  CommandBehaviourActive = "command_behaviour_active",
+
+  QuantumState = "quantum_state",
+  QuantumDestination = "quantum_destination",
+  QuantumDestinationId = "quantum_destination_id",
   QuantumSpool = "quantum_spool",
   QuantumCalibration = "quantum_calibration",
   QuantumTimeToArrival = "quantum_time_to_arrival",
@@ -108,12 +148,42 @@ export enum GaugeFieldId {
   LagPips = "lag_pips",
   FadingPips = "fading_pips",
   MagnifiedWeaponUi = "magnified_weapon_ui",
+  FallbackConvergence = "fallback_convergence",
+  WeaponPreset = "weapon_preset",
+  WeaponPresetIndex = "weapon_preset_index",
+  WeaponNames = "weapon_names",
+  WeaponsInstalled = "weapons_installed",
+  WeaponsReady = "weapons_ready",
+  WeaponsPowered = "weapons_powered",
+  WeaponsInPreset = "weapons_in_preset",
+
+  ContractTitle = "contract_title",
+  ContractObjective = "contract_objective",
+  ContractGiver = "contract_giver",
+  ContractObjectivesCompleted = "contract_objectives_completed",
+  ContractObjectivesTotal = "contract_objectives_total",
+  ContractEnd = "contract_end",
+  ContractId = "contract_id",
+
+  Location = "location",
+  StarSystem = "star_system",
+  LocationLevels = "location_levels",
+  LocationId = "location_id",
+  Jurisdiction = "jurisdiction",
+  JurisdictionId = "jurisdiction_id",
 
   ArmisticeZone = "armistice_zone",
   Balance = "balance",
   FrameRate = "frame_rate",
   ServerFrameRate = "server_frame_rate",
   Ping = "ping",
+  SessionState = "session_state",
+  GameMode = "game_mode",
+  Shard = "shard",
+  UniverseTime = "universe_time",
+  FrameTime = "frame_time",
+  VideoMemoryUsed = "video_memory_used",
+  VideoMemoryBudget = "video_memory_budget",
 }
 
 export enum GaugeFieldKind {
@@ -123,6 +193,10 @@ export enum GaugeFieldKind {
   /** A warning lamp of the game: the value is a `GameAnnunciatorState` */
   Annunciator = "annunciator",
   Text = "text",
+  /** A raw enum value of the game (see `gameTelemetryEnums.ts`), which shows as a word */
+  Code = "code",
+  /** A moment, in milliseconds since the Unix epoch */
+  Time = "time",
 }
 
 /** The unit of the value that `readGaugeField()` gives */
@@ -141,6 +215,7 @@ export enum GaugeUnit {
   Milliseconds = "milliseconds",
   FramesPerSecond = "frames_per_second",
   AlphaUec = "alpha_uec",
+  Mebibytes = "mebibytes",
 }
 
 export enum GaugeDisplay {
@@ -161,7 +236,8 @@ export interface GaugeField {
   /**
    * The path in the state, for example `vehicle.hull_health` (see
    * `STATE_FIELD_DEFINITIONS`). A value from more than one field has the path
-   * of their common part.
+   * of their common part. A value from all items of a list, or from the last
+   * item, has `[]` as the index.
    */
   readonly path: string;
   readonly kind: GaugeFieldKind;
@@ -180,6 +256,9 @@ type GaugeFieldDescription = Pick<
   GaugeField,
   "name" | "kind" | "unit" | "maximum"
 >;
+
+/** Between the items of a list in one text, for example the names of the weapons */
+export const GAUGE_TEXT_SEPARATOR = ", ";
 
 const MAXIMUM_PERCENT = 100;
 const MAXIMUM_CRIME_STAT = 5;
@@ -209,6 +288,20 @@ const describeFlag = (name: string): GaugeFieldDescription => ({
 const describeText = (name: string): GaugeFieldDescription => ({
   name,
   kind: GaugeFieldKind.Text,
+  unit: null,
+  maximum: null,
+});
+
+const describeCode = (name: string): GaugeFieldDescription => ({
+  name,
+  kind: GaugeFieldKind.Code,
+  unit: null,
+  maximum: null,
+});
+
+const describeTime = (name: string): GaugeFieldDescription => ({
+  name,
+  kind: GaugeFieldKind.Time,
   unit: null,
   maximum: null,
 });
@@ -277,6 +370,28 @@ const createFlightSettingField = (name: string, setting: FlightSettingName) =>
     (vehicle) => vehicle.flight_settings[setting].is_enabled,
   );
 
+/** Whether the setting is in effect */
+const createActiveFlightSettingField = (
+  name: string,
+  setting: FlightSettingName,
+) =>
+  createVehicleField(
+    `flight_settings.${setting}.is_active`,
+    describeFlag(`${name} In Effect`),
+    (vehicle) => vehicle.flight_settings[setting].is_active,
+  );
+
+/**
+ * The faces have the order front, back, left and right. A vehicle has 1, 2 or
+ * 4 of them, and a face that it does not have gives no value.
+ */
+const createShieldFaceField = (name: string, index: number) =>
+  createVehicleField(
+    `shields.faces[${index}]`,
+    describePercent(name),
+    ({ shields }) => toPercent(shields?.faces[index] ?? null),
+  );
+
 const KNOWN_ANNUNCIATOR_STATES: ReadonlySet<number> = new Set([
   GameAnnunciatorState.Nominal,
   GameAnnunciatorState.Off,
@@ -311,18 +426,63 @@ const createWeaponSettingField = (
     ({ weapons }) => weapons?.settings[setting] ?? null,
   );
 
+type Weapon = WeaponsStatus["weapons"][number];
+
+/** The number of the weapons for which the flag is on */
+const createWeaponCountField = (
+  name: string,
+  flag: Exclude<keyof Weapon, "name">,
+) =>
+  createPlayerStatusField(
+    `weapons.weapons[].${flag}`,
+    describeNumber(name, null),
+    ({ weapons }) =>
+      weapons?.weapons.filter((weapon) => weapon[flag]).length ?? null,
+  );
+
+const createContractField = (
+  description: GaugeFieldDescription,
+  field: keyof TrackedContract,
+) =>
+  createPlayerStatusField(
+    `tracked_contract.${field}`,
+    description,
+    (value) => value.tracked_contract?.[field] ?? null,
+  );
+
+const createLocationField = (
+  path: string,
+  description: GaugeFieldDescription,
+  read: (value: LocationValue) => GaugeValue,
+): GaugeField => ({
+  ...description,
+  path,
+  capabilityId: CapabilityId.Location,
+  read: (state) =>
+    state.capability_id === CapabilityId.Location ? read(state.value) : null,
+});
+
+const createGameSessionField = (
+  path: string,
+  description: GaugeFieldDescription,
+  read: (value: GameSessionValue) => GaugeValue,
+): GaugeField => ({
+  ...description,
+  path,
+  capabilityId: CapabilityId.GameSession,
+  read: (state) =>
+    state.capability_id === CapabilityId.GameSession ? read(state.value) : null,
+});
+
 const createDebugField = (
   description: GaugeFieldDescription,
   field: keyof GameDebugInfo,
-): GaugeField => ({
-  ...description,
-  path: `debug.${field}`,
-  capabilityId: CapabilityId.GameSession,
-  read: (state) =>
-    state.capability_id === CapabilityId.GameSession
-      ? (state.value.debug?.[field] ?? null)
-      : null,
-});
+) =>
+  createGameSessionField(
+    `debug.${field}`,
+    description,
+    ({ debug }) => debug?.[field] ?? null,
+  );
 
 /**
  * The names and the units follow the field catalog of the official SDK
@@ -391,10 +551,67 @@ export const GAUGE_FIELDS: Readonly<Record<GaugeFieldId, GaugeField>> = {
     (vitals) => vitals.crime_stat,
   ),
 
+  [GaugeFieldId.IntoxicationLevel]: createVitalsField(
+    "intoxication_level",
+    describeCode("Intoxication Level"),
+    (vitals) => vitals.intoxication_level,
+  ),
+  [GaugeFieldId.Locomotion]: createVitalsField(
+    "locomotion",
+    describeCode("Locomotion State"),
+    ({ locomotion }) => locomotion,
+  ),
+  [GaugeFieldId.CrewRole]: createVitalsField(
+    "crew_role",
+    describeCode("Crew Role"),
+    (vitals) => vitals.crew_role,
+  ),
+  [GaugeFieldId.SeatName]: createVitalsField(
+    "seat_name",
+    describeText("Seat Name"),
+    (vitals) => vitals.seat_name,
+  ),
+  [GaugeFieldId.OperatorMode]: createVitalsField(
+    "operator_mode",
+    describeCode("Operator Mode"),
+    (vitals) => vitals.operator_mode,
+  ),
+  [GaugeFieldId.PlayerName]: createVitalsField(
+    "player_name",
+    describeText("Player Name"),
+    (vitals) => vitals.player_name,
+  ),
+  [GaugeFieldId.LastLifeEvent]: createPlayerStatusField(
+    "last_life_event.type",
+    describeCode("Last Spawn, Death or Downing"),
+    (value) => value.last_life_event?.type ?? null,
+  ),
+  [GaugeFieldId.LastLifeEventTime]: createPlayerStatusField(
+    "last_life_event.occurred_at",
+    describeTime("Time Since Last Spawn, Death or Downing"),
+    (value) =>
+      value.last_life_event && Date.parse(value.last_life_event.occurred_at),
+  ),
+
   [GaugeFieldId.ShipName]: createVehicleField(
     "name",
     describeText("Vehicle Name"),
     ({ name }) => name,
+  ),
+  [GaugeFieldId.ShipClass]: createVehicleField(
+    "class_name",
+    describeText("Vehicle Class"),
+    (vehicle) => vehicle.class_name,
+  ),
+  [GaugeFieldId.ShipManufacturer]: createVehicleField(
+    "manufacturer",
+    describeText("Manufacturer"),
+    ({ manufacturer }) => manufacturer,
+  ),
+  [GaugeFieldId.ShipType]: createVehicleField(
+    "type",
+    describeCode("Vehicle Type"),
+    ({ type }) => type,
   ),
   [GaugeFieldId.Speed]: createVehicleField(
     "speed",
@@ -476,6 +693,10 @@ export const GAUGE_FIELDS: Readonly<Record<GaugeFieldId, GaugeField>> = {
     describePercent("Shield Level"),
     ({ shields }) => toPercent(shields?.total ?? null),
   ),
+  [GaugeFieldId.ShieldFront]: createShieldFaceField("Front Shield", 0),
+  [GaugeFieldId.ShieldBack]: createShieldFaceField("Back Shield", 1),
+  [GaugeFieldId.ShieldLeft]: createShieldFaceField("Left Shield", 2),
+  [GaugeFieldId.ShieldRight]: createShieldFaceField("Right Shield", 3),
   [GaugeFieldId.Decoys]: createVehicleField(
     "countermeasures.decoys",
     describeNumber("Decoys", null),
@@ -500,6 +721,36 @@ export const GAUGE_FIELDS: Readonly<Record<GaugeFieldId, GaugeField>> = {
     "flight_settings.has_light_amplification",
     describeFlag("Cockpit Light Amplification"),
     (vehicle) => vehicle.flight_settings.has_light_amplification,
+  ),
+  [GaugeFieldId.LandingGear]: createVehicleField(
+    "landing_gear",
+    describeCode("Landing Gear"),
+    (vehicle) => vehicle.landing_gear,
+  ),
+  [GaugeFieldId.Vtol]: createVehicleField(
+    "vtol",
+    describeCode("VTOL Thrusters"),
+    ({ vtol }) => vtol,
+  ),
+  [GaugeFieldId.Transformation]: createVehicleField(
+    "transformation",
+    describeCode("Transformation"),
+    ({ transformation }) => transformation,
+  ),
+  [GaugeFieldId.Doors]: createVehicleField(
+    "doors.open_state",
+    describeCode("Doors"),
+    ({ doors }) => doors?.open_state ?? null,
+  ),
+  [GaugeFieldId.DoorLocks]: createVehicleField(
+    "doors.lock_state",
+    describeCode("Door Locks"),
+    ({ doors }) => doors?.lock_state ?? null,
+  ),
+  [GaugeFieldId.MasterMode]: createVehicleField(
+    "master_mode.mode",
+    describeCode("Master Mode"),
+    (vehicle) => vehicle.master_mode?.mode ?? null,
   ),
   [GaugeFieldId.MasterModeSpooled]: createVehicleField(
     "master_mode.is_spooled",
@@ -597,6 +848,72 @@ export const GAUGE_FIELDS: Readonly<Record<GaugeFieldId, GaugeField>> = {
     (vehicle) => vehicle.flight_settings.has_course_prediction,
   ),
 
+  // The opposite of the field of the game
+  [GaugeFieldId.DecoupledActive]: createVehicleField(
+    "flight_settings.coupled.is_active",
+    describeFlag("Decoupled Flight Mode In Effect"),
+    (vehicle) => !vehicle.flight_settings.coupled.is_active,
+  ),
+  [GaugeFieldId.EnhancedStickPrecisionActive]: createActiveFlightSettingField(
+    "Enhanced Stick Precision",
+    "esp",
+  ),
+  [GaugeFieldId.GravityCompensationActive]: createActiveFlightSettingField(
+    "Gravity Compensation",
+    "gravity_compensation",
+  ),
+  [GaugeFieldId.GSafeActive]: createActiveFlightSettingField(
+    "G-Safe",
+    "g_safe",
+  ),
+  [GaugeFieldId.CruiseControlActive]: createActiveFlightSettingField(
+    "Cruise Control",
+    "cruise_control",
+  ),
+  [GaugeFieldId.SpeedLimiterActive]: createActiveFlightSettingField(
+    "Speed Limiter",
+    "speed_limiter",
+  ),
+  [GaugeFieldId.ProximityAssistActive]: createActiveFlightSettingField(
+    "Proximity Assist",
+    "proximity_assist",
+  ),
+  [GaugeFieldId.LandingProximityAssistActive]: createActiveFlightSettingField(
+    "Proximity Assist (Landing)",
+    "landing_proximity_assist",
+  ),
+  [GaugeFieldId.StabilityAssistActive]: createActiveFlightSettingField(
+    "Stability Assist",
+    "stability_assist",
+  ),
+  [GaugeFieldId.IfcsCoreActive]: createActiveFlightSettingField(
+    "IFCS Core",
+    "ifcs_core",
+  ),
+  [GaugeFieldId.WindCompensationActive]: createActiveFlightSettingField(
+    "Wind Compensation",
+    "wind_compensation",
+  ),
+  [GaugeFieldId.CommandBehaviourActive]: createActiveFlightSettingField(
+    "Command Behaviour",
+    "command_behaviour",
+  ),
+
+  [GaugeFieldId.QuantumState]: createVehicleField(
+    "quantum_travel.state",
+    describeCode("Quantum Travel"),
+    (vehicle) => vehicle.quantum_travel?.state ?? null,
+  ),
+  [GaugeFieldId.QuantumDestination]: createVehicleField(
+    "quantum_travel.destination.name",
+    describeText("Quantum Destination"),
+    (vehicle) => vehicle.quantum_travel?.destination?.name ?? null,
+  ),
+  [GaugeFieldId.QuantumDestinationId]: createVehicleField(
+    "quantum_travel.destination.id",
+    describeText("Quantum Destination Id"),
+    (vehicle) => vehicle.quantum_travel?.destination?.id ?? null,
+  ),
   [GaugeFieldId.QuantumSpool]: createVehicleField(
     "quantum_travel.spool",
     describePercent("Quantum Spool"),
@@ -684,15 +1001,112 @@ export const GAUGE_FIELDS: Readonly<Record<GaugeFieldId, GaugeField>> = {
     "has_magnified_ui",
   ),
 
-  [GaugeFieldId.ArmisticeZone]: {
-    ...describeFlag("Armistice Zone"),
-    capabilityId: CapabilityId.Location,
-    path: "is_armistice_zone",
-    read: (state) =>
-      state.capability_id === CapabilityId.Location
-        ? state.value.is_armistice_zone
+  [GaugeFieldId.FallbackConvergence]: createWeaponSettingField(
+    "Fallback Convergence Distance",
+    "has_fallback_convergence_distance",
+  ),
+  [GaugeFieldId.WeaponPreset]: createPlayerStatusField(
+    "weapons.preset_name",
+    describeText("Active Weapon Preset"),
+    ({ weapons }) => weapons?.preset_name ?? null,
+  ),
+  // The game counts from 0
+  [GaugeFieldId.WeaponPresetIndex]: createPlayerStatusField(
+    "weapons.preset_index",
+    describeNumber("Active Weapon Preset Index", null),
+    ({ weapons }) => weapons?.preset_index ?? null,
+  ),
+  [GaugeFieldId.WeaponNames]: createPlayerStatusField(
+    "weapons.weapons[].name",
+    describeText("Weapon Names"),
+    ({ weapons }) =>
+      weapons?.weapons.length
+        ? weapons.weapons.map(({ name }) => name).join(GAUGE_TEXT_SEPARATOR)
         : null,
-  },
+  ),
+  [GaugeFieldId.WeaponsInstalled]: createPlayerStatusField(
+    "weapons.weapons",
+    describeNumber("Weapons Installed", null),
+    ({ weapons }) => weapons?.weapons.length ?? null,
+  ),
+  [GaugeFieldId.WeaponsReady]: createWeaponCountField(
+    "Weapons Ready To Fire",
+    "is_ready",
+  ),
+  [GaugeFieldId.WeaponsPowered]: createWeaponCountField(
+    "Weapons With Power",
+    "is_powered",
+  ),
+  [GaugeFieldId.WeaponsInPreset]: createWeaponCountField(
+    "Weapons In The Active Preset",
+    "is_in_preset",
+  ),
+
+  [GaugeFieldId.ContractTitle]: createContractField(
+    describeText("Contract Title"),
+    "title",
+  ),
+  [GaugeFieldId.ContractObjective]: createContractField(
+    describeText("Contract Objective"),
+    "objective",
+  ),
+  [GaugeFieldId.ContractGiver]: createContractField(
+    describeText("Contract Giver"),
+    "giver",
+  ),
+  [GaugeFieldId.ContractObjectivesCompleted]: createContractField(
+    describeNumber("Contract Objectives Completed", null),
+    "objectives_completed",
+  ),
+  [GaugeFieldId.ContractObjectivesTotal]: createContractField(
+    describeNumber("Contract Objectives", null),
+    "objectives_total",
+  ),
+  [GaugeFieldId.ContractEnd]: createContractField(
+    describeTime("Contract Time Left"),
+    "ends_at",
+  ),
+  [GaugeFieldId.ContractId]: createContractField(
+    describeText("Contract Id"),
+    "id",
+  ),
+
+  // The last level is the smallest one
+  [GaugeFieldId.Location]: createLocationField(
+    "locations[].name",
+    describeText("Location"),
+    ({ locations }) => locations.at(-1)?.name ?? null,
+  ),
+  [GaugeFieldId.StarSystem]: createLocationField(
+    "locations[0].name",
+    describeText("Star System"),
+    ({ locations }) => locations[0]?.name ?? null,
+  ),
+  [GaugeFieldId.LocationLevels]: createLocationField(
+    "locations",
+    describeText("Location With All Levels"),
+    ({ locations }) => locations.map(({ name }) => name).join(" / "),
+  ),
+  [GaugeFieldId.LocationId]: createLocationField(
+    "locations[].id",
+    describeText("Location Id"),
+    ({ locations }) => locations.at(-1)?.id ?? null,
+  ),
+  [GaugeFieldId.Jurisdiction]: createLocationField(
+    "jurisdiction.name",
+    describeText("Jurisdiction"),
+    ({ jurisdiction }) => jurisdiction?.name ?? null,
+  ),
+  [GaugeFieldId.JurisdictionId]: createLocationField(
+    "jurisdiction.id",
+    describeText("Jurisdiction Id"),
+    ({ jurisdiction }) => jurisdiction?.id ?? null,
+  ),
+  [GaugeFieldId.ArmisticeZone]: createLocationField(
+    "is_armistice_zone",
+    describeFlag("Armistice Zone"),
+    (value) => value.is_armistice_zone,
+  ),
   [GaugeFieldId.Balance]: {
     ...describeNumber("UEC Balance", GaugeUnit.AlphaUec),
     capabilityId: CapabilityId.WalletBalance,
@@ -715,6 +1129,33 @@ export const GAUGE_FIELDS: Readonly<Record<GaugeFieldId, GaugeField>> = {
   [GaugeFieldId.Ping]: createDebugField(
     describeNumber("Ping", GaugeUnit.Milliseconds),
     "ping_milliseconds",
+  ),
+  [GaugeFieldId.SessionState]: createGameSessionField(
+    "state",
+    describeCode("Game State"),
+    ({ state }) => state,
+  ),
+  [GaugeFieldId.GameMode]: createGameSessionField(
+    "game_mode",
+    describeText("Game Mode"),
+    (value) => value.game_mode,
+  ),
+  [GaugeFieldId.Shard]: createDebugField(describeText("Shard"), "shard"),
+  [GaugeFieldId.UniverseTime]: createDebugField(
+    describeTime("Universe Time"),
+    "universe_time",
+  ),
+  [GaugeFieldId.FrameTime]: createDebugField(
+    describeNumber("Frame Time", GaugeUnit.Milliseconds),
+    "frame_time_milliseconds",
+  ),
+  [GaugeFieldId.VideoMemoryUsed]: createDebugField(
+    describeNumber("Video Memory Used", GaugeUnit.Mebibytes),
+    "video_memory_used",
+  ),
+  [GaugeFieldId.VideoMemoryBudget]: createDebugField(
+    describeNumber("Video Memory Budget", GaugeUnit.Mebibytes),
+    "video_memory_budget",
   ),
 };
 
@@ -742,6 +1183,8 @@ export const getGaugeDisplays = (
     case GaugeFieldKind.Annunciator:
       return [GaugeDisplay.Lamp];
     case GaugeFieldKind.Text:
+    case GaugeFieldKind.Code:
+    case GaugeFieldKind.Time:
       return [GaugeDisplay.Text];
     default:
       throw new Error(`Unknown gauge field kind: ${kind satisfies never}`);

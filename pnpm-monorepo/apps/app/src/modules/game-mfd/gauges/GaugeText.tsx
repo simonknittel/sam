@@ -2,6 +2,8 @@
 
 import type { GaugeFieldId } from "@sam-monorepo/domain";
 import { HudText } from "../components/hud/HudText";
+import { useDashboardRuntime } from "../runtime/DashboardRuntimeContext";
+import { getGaugeText } from "./gaugeText";
 import { useGauge } from "./useGauge";
 
 interface Props {
@@ -9,15 +11,12 @@ interface Props {
   readonly className?: string;
 }
 
-/** A value of the kind "text". It fills its place. */
+/** A value of the kind "text", "code" or "time". It fills its place. */
 export const GaugeText = ({ fieldId, className }: Props) => {
-  const { value, presentation } = useGauge(fieldId);
-  const text = typeof value === "string" ? value : null;
+  const { now } = useDashboardRuntime();
+  const { value } = useGauge(fieldId);
 
   return (
-    <HudText
-      text={text && (presentation.formatText?.(text) ?? text)}
-      className={className}
-    />
+    <HudText text={getGaugeText(fieldId, value, now)} className={className} />
   );
 };

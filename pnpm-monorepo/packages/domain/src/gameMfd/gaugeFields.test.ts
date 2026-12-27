@@ -5,11 +5,11 @@ import {
   CAPABILITY_CATALOG,
   type StateCapabilityId,
 } from "../remoteControlProgram/catalog.js";
-import { GameAnnunciatorState } from "../remoteControlProgram/gameTelemetryEnums.js";
 import {
-  getStateFieldDefinition,
-  listStateFieldPathsBelow,
-} from "../remoteControlProgram/stateFields.js";
+  GameAnnunciatorState,
+  GameEventType,
+} from "../remoteControlProgram/gameTelemetryEnums.js";
+import { STATE_FIELD_DEFINITIONS } from "../remoteControlProgram/stateFields.js";
 import {
   stateValueSchema,
   type PlayerStatusValue,
@@ -70,16 +70,42 @@ const changePlayerStatus = (
 };
 
 describe("gauge fields", () => {
-  test("each path is a field of the state, or a part of it with fields", () => {
-    for (const fieldId of Object.values(GaugeFieldId)) {
-      const { capabilityId, path } = GAUGE_FIELDS[fieldId];
+  test("each field of the states has a gauge, and each path is a field or a part with fields", () => {
+    const gauges = Object.values(GAUGE_FIELDS).map(
+      ({ capabilityId, path }) => ({
+        capabilityId,
+        path: path.replaceAll(/\[\d\]/g, "[]"),
+      }),
+    );
+    const isPartOf = (path: string, part: string) =>
+      path === part ||
+      path.startsWith(`${part}.`) ||
+      path.startsWith(`${part}[]`);
+    const fields = Object.entries(STATE_FIELD_DEFINITIONS).flatMap(
+      ([capabilityId, definitions]) =>
+        Object.keys(definitions).map((path) => ({ capabilityId, path })),
+    );
 
-      expect(
-        getStateFieldDefinition(capabilityId, path) !== undefined ||
-          listStateFieldPathsBelow(capabilityId, path).length > 0,
-        path,
-      ).toBe(true);
-    }
+    // A part with a list has a gauge for each field of its items
+    expect(
+      fields.filter(
+        (field) =>
+          !gauges.some(
+            ({ capabilityId, path }) =>
+              capabilityId === field.capabilityId &&
+              (path === field.path || field.path.startsWith(`${path}.`)),
+          ),
+      ),
+    ).toEqual([]);
+    expect(
+      gauges.filter(
+        (gauge) =>
+          !fields.some(
+            ({ capabilityId, path }) =>
+              capabilityId === gauge.capabilityId && isPartOf(path, gauge.path),
+          ),
+      ),
+    ).toEqual([]);
   });
 
   test("the values are in the unit of the field", () => {
@@ -114,6 +140,37 @@ describe("gauge fields", () => {
     expect(readField(GaugeFieldId.FreeGimbals, values)).toBe(true);
     expect(readField(GaugeFieldId.Decoupled, PILOT)).toBe(true);
     expect(readField(GaugeFieldId.FreeGimbals, PILOT)).toBe(false);
+  });
+
+  test("a text of a list gives the smallest place, the system and all levels", () => {
+    expect(readField(GaugeFieldId.Location, PILOT)).toBe("Levski");
+    expect(readField(GaugeFieldId.StarSystem, PILOT)).toBe("Nyx System");
+    expect(readField(GaugeFieldId.LocationLevels, PILOT)).toBe(
+      "Nyx System / Nyx / Levski",
+    );
+    expect(readField(GaugeFieldId.WeaponsInstalled, PILOT)).toBe(4);
+  });
+
+  test("a ship with one shield face has only the front", () => {
+    expect(readField(GaugeFieldId.ShieldFront, PILOT)).toBe(100);
+    expect(readField(GaugeFieldId.ShieldBack, PILOT)).toBeNull();
+  });
+
+  test("a moment is in milliseconds", () => {
+    const values = changePlayerStatus((value) => {
+      value.last_life_event = {
+        type: GameEventType.ActorDowned,
+        occurred_at: "2026-12-27T10:00:00.000Z",
+      };
+    });
+
+    expect(readField(GaugeFieldId.LastLifeEvent, values)).toBe(
+      GameEventType.ActorDowned,
+    );
+    expect(readField(GaugeFieldId.LastLifeEventTime, values)).toBe(
+      Date.UTC(2026, 11, 27, 10),
+    );
+    expect(readField(GaugeFieldId.LastLifeEventTime, PILOT)).toBeNull();
   });
 
   test("an unknown value is not 0 and not off", () => {

@@ -2,6 +2,7 @@ import {
   GameAnnunciatorState,
   GameCrewRole,
   GameDeploymentState,
+  GameEventType,
   GameLocomotion,
   GameMasterMode,
   GameOperatorMode,
@@ -18,6 +19,11 @@ import {
  * something to show
  */
 
+/** The time of SAM in the editor */
+export const SAMPLE_TIME = new Date(0);
+
+const MILLISECONDS_PER_MINUTE = 60_000;
+
 const IN_EFFECT = { is_enabled: true, is_active: true };
 const TURNED_OFF = { is_enabled: false, is_active: false };
 
@@ -32,9 +38,9 @@ export const SAMPLE_PLAYER_STATUS: PlayerStatusValue = {
     gravity: 1,
     pressure: 0.98,
     intoxication_level: 0,
-    locomotion: GameLocomotion.Unspecified,
+    locomotion: GameLocomotion.Seated,
     crew_role: GameCrewRole.Pilot,
-    seat_name: null,
+    seat_name: "AEGS_Gladius_Seat_Pilot_1",
     outside_temperature: 21,
     has_breathable_air: true,
     ambient_radiation_rate: 0,
@@ -78,7 +84,7 @@ export const SAMPLE_PLAYER_STATUS: PlayerStatusValue = {
     is_landed: false,
     landing_gear: GameDeploymentState.Retracted,
     vtol: GameDeploymentState.Retracted,
-    transformation: null,
+    transformation: GameDeploymentState.Retracted,
     doors: { open_state: 2, lock_state: 1 },
     annunciators: {
       power: GameAnnunciatorState.Off,
@@ -137,7 +143,7 @@ export const SAMPLE_PLAYER_STATUS: PlayerStatusValue = {
       has_fallback_convergence_distance: false,
     },
     preset_index: 0,
-    preset_name: null,
+    preset_name: "All Weapons",
     weapons: [
       {
         name: "KLWE_LaserRepeater_S3_1",
@@ -160,15 +166,20 @@ export const SAMPLE_PLAYER_STATUS: PlayerStatusValue = {
     ],
   },
   tracked_contract: {
-    id: null,
-    giver: null,
+    id: "sample_contract",
+    giver: "Sample Shipping Company",
     title: "Sample Contract: Small Cargo Haul",
     objective: "Deliver 4 SCU of cargo to the freight elevator",
     objectives_completed: 2,
     objectives_total: 5,
-    ends_at: null,
+    ends_at: 25.5 * MILLISECONDS_PER_MINUTE,
   },
-  last_life_event: null,
+  last_life_event: {
+    type: GameEventType.ActorSpawn,
+    occurred_at: new Date(
+      SAMPLE_TIME.getTime() - 42 * MILLISECONDS_PER_MINUTE,
+    ).toISOString(),
+  },
 };
 
 export const SAMPLE_WALLET_BALANCE: WalletBalanceValue = { balance: 1_250_000 };
@@ -193,7 +204,7 @@ export const SAMPLE_GAME_SESSION: GameSessionValue = {
     video_memory_budget: 24_000,
     ping_milliseconds: 38,
     server_frames_per_second: 28,
-    universe_time: 0,
+    universe_time: Date.UTC(2954, 0, 12, 8, 53),
     shard: "pub_euw1b_0000000_100",
   },
 };

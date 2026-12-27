@@ -4,8 +4,8 @@ import type { DashboardWidgetType, WeaponsStatus } from "@sam-monorepo/domain";
 import clsx from "clsx";
 import { ControlPanel } from "../../controls/ControlPanel";
 import { GameControlId } from "../../controls/gameControls";
+import { formatEntityName } from "../../utils/formatEntityName";
 import type { StateWidgetProps } from "../widgetDefinition";
-import { formatWeaponName } from "./formatWeaponName";
 
 const CONTROL_IDS = [
   GameControlId.FreeGimbals,
@@ -53,8 +53,8 @@ export const WeaponsWidget = ({
                 "border-(--hud-line)": !weapon.is_ready,
               })}
             />
-            <span className="truncate" title={formatWeaponName(weapon.name)}>
-              {formatWeaponName(weapon.name)}
+            <span className="truncate" title={formatEntityName(weapon.name)}>
+              {formatEntityName(weapon.name)}
             </span>
             {!weapon.is_powered && (
               <span className="ml-auto text-(--hud-caution)">NO POWER</span>

@@ -183,7 +183,7 @@
   white-space: nowrap;
 }
 
-/* `HudText` sets `--hud-line-length`: the characters of its longer line */
+/* The place of `HudText`, which sets the size of the text */
 .text {
   container-type: size;
   display: grid;
@@ -197,9 +197,10 @@
   text-wrap: balance;
 }
 
-/* Two lines fit into the height, and the longer line into the width. 0.6 is the width of one character, as a part of the size of the text. */
+/* The lines are as high as the text, and the browser cuts a text with a line clamp at its box. Thus the box needs space for the parts of the letters below and above the lines. */
 .text > * {
-  font-size: min(48cqh, 100cqw / (var(--hud-line-length) * 0.6));
+  margin-block: -0.2em;
+  padding-block: 0.2em;
 }
 
 .label {

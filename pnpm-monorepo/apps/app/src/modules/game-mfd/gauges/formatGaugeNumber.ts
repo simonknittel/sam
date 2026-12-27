@@ -22,6 +22,7 @@ const UNIT_TEXTS: Readonly<Record<GaugeUnit, string | null>> = {
   // The labels of the frame rates tell it
   [GaugeUnit.FramesPerSecond]: null,
   [GaugeUnit.AlphaUec]: "aUEC",
+  [GaugeUnit.Mebibytes]: "MiB",
 };
 
 /** From these distances, the larger unit shows one decimal */

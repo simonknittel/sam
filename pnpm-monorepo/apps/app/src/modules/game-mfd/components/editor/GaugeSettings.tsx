@@ -20,12 +20,15 @@ const GAUGE_ITEMS = Object.values(GaugeFieldGroup).flatMap((group) =>
     .filter((id) => GAUGE_FIELD_TEXTS[id].group === group)
     .map((id) => {
       const { path } = GAUGE_FIELDS[id];
+      const { name } = GAUGE_FIELD_TEXTS[id];
 
       return {
         id,
-        name: GAUGE_FIELD_TEXTS[id].name,
+        name,
         description: path,
+        // The search finds a term only near the start of a text
         searchTerms: [
+          ...name.split(" "),
           GAUGE_PRESENTATIONS[id].label,
           id,
           path,

@@ -5,6 +5,9 @@ import {
 import {
   CapabilityId,
   GAME_ACTION_NAMES,
+  GameCrewRole,
+  GameLocomotion,
+  type LocationValue,
   type PlayerStatusValue,
   type StateCapabilityId,
 } from "@sam-monorepo/domain";
@@ -20,7 +23,7 @@ import {
   type GroupCandidate,
   type GroupCitizen,
 } from "./groupEntries";
-import { SAMPLE_PLAYER_STATUS } from "./sampleStates";
+import { SAMPLE_LOCATION, SAMPLE_PLAYER_STATUS } from "./sampleStates";
 
 // The sample values have vitals, a vehicle and shields
 const SAMPLE_VITALS = SAMPLE_PLAYER_STATUS.vitals!;
@@ -34,6 +37,8 @@ interface SampleVariant {
   readonly hasLightsOn: boolean;
   /** Null: without a vehicle */
   readonly shipName: string | null;
+  /** The smallest level of the location */
+  readonly place: string;
   readonly isStale: boolean;
 }
 
@@ -44,6 +49,7 @@ const VARIANTS: readonly SampleVariant[] = [
     shields: 0.88,
     hasLightsOn: true,
     shipName: "Aegis Gladius",
+    place: "Orison",
     isStale: false,
   },
   {
@@ -52,6 +58,7 @@ const VARIANTS: readonly SampleVariant[] = [
     shields: 0.42,
     hasLightsOn: false,
     shipName: "Drake Cutlass Black",
+    place: "Seraphim Station",
     isStale: false,
   },
   {
@@ -60,6 +67,7 @@ const VARIANTS: readonly SampleVariant[] = [
     shields: 0,
     hasLightsOn: false,
     shipName: null,
+    place: "Area18",
     isStale: false,
   },
   {
@@ -68,6 +76,7 @@ const VARIANTS: readonly SampleVariant[] = [
     shields: 0.6,
     hasLightsOn: true,
     shipName: "Crusader Mercury Star Runner",
+    place: "Levski",
     isStale: true,
   },
   {
@@ -76,15 +85,24 @@ const VARIANTS: readonly SampleVariant[] = [
     shields: 0.12,
     hasLightsOn: true,
     shipName: "Anvil F7A Hornet Mk II",
+    place: "Crusader",
     isStale: false,
   },
 ];
+
+const ON_FOOT = {
+  locomotion: GameLocomotion.OnFoot,
+  crew_role: GameCrewRole.Unspecified,
+  seat_name: null,
+  operator_mode: null,
+};
 
 const createPlayerStatus = (variant: SampleVariant): PlayerStatusValue => ({
   ...SAMPLE_PLAYER_STATUS,
   vitals: {
     ...SAMPLE_VITALS,
     health: { current: variant.health, maximum: 100 },
+    ...(variant.shipName === null && ON_FOOT),
   },
   vehicle: variant.shipName
     ? {
@@ -98,6 +116,14 @@ const createPlayerStatus = (variant: SampleVariant): PlayerStatusValue => ({
         has_lights_on: variant.hasLightsOn,
       }
     : null,
+});
+
+const createLocation = ({ place }: SampleVariant): LocationValue => ({
+  ...SAMPLE_LOCATION,
+  locations: [
+    ...SAMPLE_LOCATION.locations.slice(0, -1),
+    { id: place, name: place },
+  ],
 });
 
 /** The age of the values of an old sample citizen */
@@ -127,7 +153,10 @@ const createSampleRuntime = (
   const receivedAt = new Date(
     ownRuntime.now.getTime() - (variant.isStale ? STALE_AGE_MILLISECONDS : 0),
   );
-  const playerStatus = createPlayerStatus(variant);
+  const values: Partial<Record<StateCapabilityId, unknown>> = {
+    [CapabilityId.PlayerStatus]: createPlayerStatus(variant),
+    [CapabilityId.Location]: createLocation(variant),
+  };
 
   return {
     ...ownRuntime,
@@ -141,8 +170,8 @@ const createSampleRuntime = (
       if (view.state === null) return view;
 
       const state =
-        capabilityId === CapabilityId.PlayerStatus
-          ? { ...view.state, value: playerStatus }
+        capabilityId in values
+          ? { ...view.state, value: values[capabilityId] }
           : view.state;
       return {
         status: variant.isStale
