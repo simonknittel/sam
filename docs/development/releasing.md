@@ -59,7 +59,7 @@ To deploy a new version:
 2. Pin the deployment to the tag of the commit SHA, and restart the container. The relay service closes the connections of the runtimes at the stop, and the runtimes connect again after a random delay.
 3. Make sure that `/health` answers.
 
-The browser runtime is a part of the app. When a release of the app needs a new version of the relay service (for example a new message of the protocol), deploy the relay service first.
+The browser runtime is a part of the app. When a release of the app needs a new version of the relay service (for example a new message of the protocol, or a new rule for the access of the viewers), deploy the relay service first.
 
 ## Releases and rollbacks
 
