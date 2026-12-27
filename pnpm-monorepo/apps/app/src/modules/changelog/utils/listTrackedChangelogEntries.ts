@@ -7,6 +7,8 @@ const TRACKED_CHANGELOG_ENTRIES: readonly TrackedChangelogEntry[] =
   CHANGELOG_ENTRIES.filter((entry) => entry.isTracked).map((entry) => ({
     key: entry.key,
     date: entry.date,
+    title: entry.title,
+    kind: entry.kind,
     requiresAuth: toChangelogRequiresAuth(entry),
   }));
 

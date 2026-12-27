@@ -1,3 +1,7 @@
+export {
+  announceChangelogEntries,
+  type AnnounceChangelogEntriesOutput,
+} from "./announceChangelogEntries.js";
 export { ChangelogErrorMessage } from "./changelogErrors.js";
 export {
   listChangelogEntries,

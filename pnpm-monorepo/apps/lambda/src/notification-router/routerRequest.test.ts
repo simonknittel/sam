@@ -37,3 +37,18 @@ test("an unknown type or an invalid payload throws", () => {
     }),
   ).toThrow();
 });
+
+test("a trigger of a changelog entry without its permission throws and does not notify everybody", () => {
+  expect(() =>
+    parseRouterRequest({
+      type: NotificationKind.ChangelogEntryPublished,
+      payload: {
+        changelogEntryKey: "2027-01-11-meldungen",
+        title: "Meldungen im Wiki",
+        kind: "change",
+        date: "2027-01-11",
+      },
+      requestId: REQUEST_ID,
+    }),
+  ).toThrow("requiredPermissionString");
+});

@@ -179,6 +179,7 @@ export const createRelayApplicationContext = ({
     tracer: trace.getTracer("sam-relay"),
     now: () => new Date(),
     changelog: null,
+    liveChangelog: null,
     collab: null,
     realtime: createRealtimeServer(environment),
     discord: null,

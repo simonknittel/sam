@@ -3,6 +3,11 @@ export {
   type PrismaAuditWriterOptions,
 } from "./audit/createPrismaAuditWriter.js";
 export {
+  createLiveChangelog,
+  createTrackedChangelogEntriesAnswer,
+  type LiveChangelogOptions,
+} from "./changelog/createLiveChangelog.js";
+export {
   createCollabClient,
   type CollabClientOptions,
 } from "./collab/createCollabClient.js";

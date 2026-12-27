@@ -13,7 +13,7 @@ import {
 } from "@sam-monorepo/domain";
 import type { JWK, JWTVerifyGetKey } from "jose";
 import type { KeyObject } from "node:crypto";
-import type { ChangelogSource } from "./ports/changelog.js";
+import type { ChangelogSource, LiveChangelog } from "./ports/changelog.js";
 import type { ClientMetadataFetcher } from "./ports/clientMetadata.js";
 import type { EmailRequester } from "./ports/email.js";
 import type { ImageReader } from "./ports/images.js";
@@ -278,6 +278,8 @@ export interface ApplicationContext {
   readonly now: () => Date;
   /** Null when the host has no changelog entries (the Lambda functions) */
   readonly changelog: ChangelogSource | null;
+  /** Null for each host except the job that announces the entries */
+  readonly liveChangelog: LiveChangelog | null;
   /**
    * The collab server of the wiki editor. Null when the collab server is not
    * configured: then the wiki content is read-only and the app does not

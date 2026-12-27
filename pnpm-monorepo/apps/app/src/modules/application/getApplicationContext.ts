@@ -98,6 +98,7 @@ const createApplicationContext = (): ApplicationContext => ({
     list: listChangelogEntriesAsMarkdown,
     listTrackedEntries: listTrackedChangelogEntries,
   },
+  liveChangelog: null,
   // The condition of `getWikiCollabUrl()`
   collab:
     env.COLLAB_URL && env.COLLAB_JWT_SECRET

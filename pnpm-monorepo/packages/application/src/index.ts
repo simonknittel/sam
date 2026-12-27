@@ -36,6 +36,7 @@ export {
   type EmailRequest,
   type FileStorage,
   type ImageDimensions,
+  type LiveChangelog,
   type LogArguments,
   type Logger,
   type Notification,

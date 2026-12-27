@@ -27,6 +27,7 @@ interface ApplicationContextOptions {
   readonly discord?: ApplicationContext["discord"];
   readonly storage?: FileStorage | null;
   readonly searchIndex?: ApplicationContext["searchIndex"];
+  readonly liveChangelog?: ApplicationContext["liveChangelog"];
 }
 
 export const createApplicationContext = ({
@@ -36,6 +37,7 @@ export const createApplicationContext = ({
   discord = null,
   storage = null,
   searchIndex = null,
+  liveChangelog = null,
 }: ApplicationContextOptions): ApplicationContext => {
   const emitEvents = createEventBridgeEmitter({
     client: createEventBridgeClient(),
@@ -56,6 +58,7 @@ export const createApplicationContext = ({
     tracer,
     now: () => new Date(),
     changelog: null,
+    liveChangelog,
     collab: null,
     realtime: null,
     discord,

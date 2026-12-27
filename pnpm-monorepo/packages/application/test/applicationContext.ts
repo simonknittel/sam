@@ -61,6 +61,7 @@ export const createTestApplicationContext = ({
     // A copy, thus a use case that changes the date does not change the clock
     now: () => new Date(now),
     changelog: null,
+    liveChangelog: null,
     collab: null,
     realtime: {
       terminateUserConnections: async (userId) => {

@@ -28,7 +28,7 @@ export interface ChangelogEntrySource {
  */
 export type TrackedChangelogEntry = Pick<
   ChangelogEntrySource,
-  "key" | "date" | "requiresAuth"
+  "key" | "date" | "title" | "kind" | "requiresAuth"
 >;
 
 /**
@@ -39,4 +39,22 @@ export interface ChangelogSource {
   readonly list: () => readonly ChangelogEntrySource[];
   /** Without the Markdown: the shell of the app reads it on each page */
   readonly listTrackedEntries: () => readonly TrackedChangelogEntry[];
+}
+
+export interface LiveChangelogEntry extends Pick<
+  ChangelogEntrySource,
+  "key" | "date" | "title" | "kind"
+> {
+  /** For example `wiki;manage`. Null for all readers. */
+  readonly requiredPermissionString: string | null;
+}
+
+/**
+ * The changelog of the app that is live, for a host without the entries. The
+ * app and the Lambda functions deploy independently, thus only the live app
+ * knows which entries its users can open.
+ */
+export interface LiveChangelog {
+  /** Throws when the app cannot be reached or its answer is not valid */
+  readonly listTrackedEntries: () => Promise<readonly LiveChangelogEntry[]>;
 }

@@ -13,6 +13,8 @@ This package holds the shared implementations of the ports of the use cases. The
 | `createEventBridgeClient`              | none: the client of the emitter, with timeouts                                                                                            |
 | `createDiscordGateway`                 | `discord`                                                                                                                                 |
 | `createCollabClient`                   | `collab`                                                                                                                                  |
+| `createLiveChangelog`                  | `liveChangelog`: the tracked changelog entries of the live app                                                                            |
+| `createTrackedChangelogEntriesAnswer`  | none: the answer of the app that `createLiveChangelog` reads                                                                              |
 | `createS3Storage`                      | `storage`: [`FileStorage`](../application/src/ports/storage.ts)                                                                           |
 | `createS3Client`                       | none: the client of the storage, with timeouts, for an R2 account or an explicit endpoint                                                 |
 | `createClientMetadataFetcher`          | `clientMetadata`: [`ClientMetadataFetcher`](../application/src/ports/clientMetadata.ts)                                                   |
