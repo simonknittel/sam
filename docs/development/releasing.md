@@ -35,6 +35,14 @@ The app and the Lambda functions send the notification triggers (`triggerNotific
 2. Start the [Deploy Lambda functions workflow](../../.github/workflows/deploy-lambda-functions.yml) before the Release workflow, so that the router accepts the new form before the app sends it.
 3. Remove the old form in a later release.
 
+## Settings of the search index
+
+The app and the index job (a Lambda function) deploy in parallel. Meilisearch refuses a search in a field that is not in `searchableAttributes` of `CONTENT_INDEX_SETTINGS`, and then the complete search fails. For a new field:
+
+1. Start the [Deploy Lambda functions workflow](../../.github/workflows/deploy-lambda-functions.yml) before the Release workflow.
+2. Wait for the next run of the index job (at most 5 minutes) and until Meilisearch processed the settings.
+3. Start the Release workflow.
+
 ## Collab server
 
 The wiki collaboration server is not part of the Release workflow. The [Build collab server workflow](../../.github/workflows/build-collab-server.yml) builds and pushes the `ghcr.io/simonknittel/sam-collab` image on each push to `main` that changes the collab server or its workspace dependencies. You can also start this workflow manually. In production, an externally managed host pins an image and runs the server.

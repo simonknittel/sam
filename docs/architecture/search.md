@@ -17,6 +17,8 @@ The search index does not know the permissions. For each search, PostgreSQL give
 
 The admin mode works like in the apps: off, an admin finds only what the admin can see without it; on, all content. One exception: Game MFD dashboards that other citizens did not share stay out, because the app does not open them for an admin.
 
+The search finds a citizen by the current and the earlier confirmed values of the names and the IDs. The Discord IDs and the TeamSpeak IDs have their own read permissions, thus they are in separate fields of the index (`RestrictedKeywordKind`). The search engine searches and gives these fields only for an actor who has the permission.
+
 An item can be visible although its page is not (for example a role without `role;manage`). The web app leaves out such a hit, because a hit is a link. The MCP server gives it without a path.
 
 ## Two kinds of hits
