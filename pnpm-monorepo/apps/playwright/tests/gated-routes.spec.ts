@@ -33,6 +33,7 @@ const GATED_ROUTES = [
   "/app/ai-agents/claude-plugin",
   "/app/ai-agents/clients",
   "/app/ai-agents/manual",
+  "/app/apps/external",
   "/app/auec-wallet",
   "/app/career",
   "/app/career/settings",

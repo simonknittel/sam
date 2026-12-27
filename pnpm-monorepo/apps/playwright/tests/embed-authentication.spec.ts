@@ -1,10 +1,8 @@
 import { expect, test } from "../fixtures/test";
 
 /**
- * The counterpart of this endpoint — an iframe `src` carrying a token — is
- * asserted in statistics.spec.ts. It cannot be asserted for an external app
- * yet: none of them opts into embed authentication (see
- * docs/architecture/embedded-app-authentication.md).
+ * statistics.spec.ts and external-apps.spec.ts assert the token in the `src` of
+ * an iframe.
  */
 test("JWKS is publicly readable without a session", async ({ request }) => {
   const response = await request.get("/.well-known/jwks.json");

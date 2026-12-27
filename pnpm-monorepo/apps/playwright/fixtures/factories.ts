@@ -32,6 +32,7 @@ import {
   CapabilityId,
   CONNECTOR_CATALOG,
   ConnectorId,
+  ExternalAppIcon,
   findGrpcFrameMapping,
   GranteeKind,
   GrantOperation,
@@ -869,6 +870,50 @@ export const createUpload = (
         : {}),
     },
   });
+
+interface CreateExternalAppOptions {
+  readonly name: string;
+  readonly slug: string;
+  readonly isPublished?: boolean;
+}
+
+/** An app with an iframe that everyone can open after its publication */
+export const createExternalApp = (
+  prisma: PrismaClient,
+  { name, slug, isPublished = true }: CreateExternalAppOptions,
+) =>
+  prisma.externalApp.create({
+    data: {
+      name,
+      slug,
+      icon: ExternalAppIcon.Globe,
+      publishedAt: isPublished ? new Date() : null,
+      accessGrants: {
+        create: toAccessGrantRows([
+          {
+            grantee: { kind: AccessGranteeKind.Everyone },
+            level: AccessLevel.View,
+          },
+        ]),
+      },
+      iframe: {
+        create: {
+          pages: {
+            create: {
+              position: 0,
+              slug: "",
+              title: name,
+              url: externalAppUrl(slug),
+              isInCreateMenu: false,
+            },
+          },
+        },
+      },
+    },
+  });
+
+/** Nothing answers there: a test answers the requests with `page.route()` */
+export const externalAppUrl = (slug: string) => `https://${slug}.test/`;
 
 interface CreateVariantOptions {
   readonly manufacturerName: string;
