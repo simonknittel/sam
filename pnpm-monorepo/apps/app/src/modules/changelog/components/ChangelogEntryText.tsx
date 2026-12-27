@@ -52,6 +52,11 @@ const createComponents = (
         <ChangelogImage src={image} alt={alt} isAboveTheFold={isAboveTheFold} />
       );
     },
+    blockquote: ({ children }) => (
+      <blockquote className="mt-2 flex flex-col gap-2 border-l-2 border-neutral-700 pl-4 text-sm text-neutral-400">
+        {children}
+      </blockquote>
+    ),
     ol: ({ children }) => (
       <ol className="flex list-decimal flex-col gap-1 pl-5">{children}</ol>
     ),
