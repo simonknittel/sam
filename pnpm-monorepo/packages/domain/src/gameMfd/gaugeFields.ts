@@ -155,6 +155,12 @@ export interface GaugeField {
   /** English, like the terms of the game */
   readonly name: string;
   readonly capabilityId: StateCapabilityId;
+  /**
+   * The path in the state, for example `vehicle.hull_health` (see
+   * `STATE_FIELD_DEFINITIONS`). A value from more than one field has the path
+   * of their common part.
+   */
+  readonly path: string;
   readonly kind: GaugeFieldKind;
   /** Null for a value without a unit */
   readonly unit: GaugeUnit | null;
@@ -204,10 +210,12 @@ const toStatPercent = ({ current, maximum }: StatValue) =>
   maximum > 0 ? toPercent(current / maximum) : null;
 
 const createPlayerStatusField = (
+  path: string,
   description: GaugeFieldDescription,
   read: PlayerStatusReader,
 ): GaugeField => ({
   ...description,
+  path,
   capabilityId: CapabilityId.PlayerStatus,
   read: (state) =>
     state.capability_id === CapabilityId.PlayerStatus
@@ -215,19 +223,23 @@ const createPlayerStatusField = (
       : null,
 });
 
+/** `path`: below `vitals` */
 const createVitalsField = (
+  path: string,
   description: GaugeFieldDescription,
   read: VitalsReader,
 ) =>
-  createPlayerStatusField(description, ({ vitals }) =>
+  createPlayerStatusField(`vitals.${path}`, description, ({ vitals }) =>
     vitals ? read(vitals) : null,
   );
 
+/** `path`: below `vehicle` */
 const createVehicleField = (
+  path: string,
   description: GaugeFieldDescription,
   read: VehicleReader,
 ) =>
-  createPlayerStatusField(description, ({ vehicle }) =>
+  createPlayerStatusField(`vehicle.${path}`, description, ({ vehicle }) =>
     vehicle ? read(vehicle) : null,
   );
 
@@ -236,6 +248,7 @@ const createPowerField = (
   system: keyof NonNullable<VehicleStatus["power"]>,
 ) =>
   createVehicleField(
+    `power.${system}`,
     describeFlag(name),
     ({ power }) => power?.[system] ?? null,
   );
@@ -249,6 +262,7 @@ type FlightSettingName = {
 /** The setting of the pilot, also while it is not in effect */
 const createFlightSettingField = (name: string, setting: FlightSettingName) =>
   createVehicleField(
+    `flight_settings.${setting}.is_enabled`,
     describeFlag(name),
     (vehicle) => vehicle.flight_settings[setting].is_enabled,
   );
@@ -267,6 +281,7 @@ const createAnnunciatorField = (
   lamp: keyof NonNullable<VehicleStatus["annunciators"]>,
 ) =>
   createVehicleField(
+    `annunciators.${lamp}`,
     { name, kind: GaugeFieldKind.Annunciator, unit: null, maximum: null },
     ({ annunciators }) => {
       const state = annunciators?.[lamp];
@@ -278,21 +293,24 @@ const createAnnunciatorField = (
 
 const createWeaponSettingField = (
   name: string,
-  read: (settings: WeaponsStatus["settings"]) => boolean,
+  setting: keyof WeaponsStatus["settings"],
 ) =>
-  createPlayerStatusField(describeFlag(name), ({ weapons }) =>
-    weapons ? read(weapons.settings) : null,
+  createPlayerStatusField(
+    `weapons.settings.${setting}`,
+    describeFlag(name),
+    ({ weapons }) => weapons?.settings[setting] ?? null,
   );
 
 const createDebugField = (
   description: GaugeFieldDescription,
-  read: (debug: GameDebugInfo) => number,
+  field: keyof GameDebugInfo,
 ): GaugeField => ({
   ...description,
+  path: `debug.${field}`,
   capabilityId: CapabilityId.GameSession,
   read: (state) =>
-    state.capability_id === CapabilityId.GameSession && state.value.debug
-      ? read(state.value.debug)
+    state.capability_id === CapabilityId.GameSession
+      ? (state.value.debug?.[field] ?? null)
       : null,
 });
 
@@ -302,140 +320,174 @@ const createDebugField = (
  */
 export const GAUGE_FIELDS: Readonly<Record<GaugeFieldId, GaugeField>> = {
   [GaugeFieldId.Health]: createVitalsField(
+    "health",
     describePercent("Health"),
     ({ health }) => toStatPercent(health),
   ),
   [GaugeFieldId.Oxygen]: createVitalsField(
+    "oxygen",
     describePercent("Blood Oxygen"),
     ({ oxygen }) => toStatPercent(oxygen),
   ),
   [GaugeFieldId.Hunger]: createVitalsField(
+    "hunger",
     describePercent("Hunger"),
     ({ hunger }) => toStatPercent(hunger),
   ),
   [GaugeFieldId.Thirst]: createVitalsField(
+    "thirst",
     describePercent("Thirst"),
     ({ thirst }) => toStatPercent(thirst),
   ),
   [GaugeFieldId.BodyTemperature]: createVitalsField(
+    "body_temperature",
     describeNumber("Body Temperature", GaugeUnit.Celsius),
     (vitals) => vitals.body_temperature,
   ),
   [GaugeFieldId.HeartRate]: createVitalsField(
+    "heart_rate",
     describeNumber("Heart Rate", GaugeUnit.BeatsPerMinute),
     (vitals) => vitals.heart_rate,
   ),
   [GaugeFieldId.Gravity]: createVitalsField(
+    "gravity",
     describeNumber("Local Gravity", GaugeUnit.StandardGravity),
     (vitals) => vitals.gravity,
   ),
   [GaugeFieldId.Pressure]: createVitalsField(
+    "pressure",
     describeNumber("Atmospheric Pressure", GaugeUnit.Hectopascals),
     (vitals) => vitals.pressure * HECTOPASCALS_PER_ATMOSPHERE,
   ),
   [GaugeFieldId.OutsideTemperature]: createVitalsField(
+    "outside_temperature",
     describeNumber("External Temperature", GaugeUnit.Celsius),
     (vitals) => vitals.outside_temperature,
   ),
   // The official catalog gives no unit
   [GaugeFieldId.Radiation]: createVitalsField(
+    "ambient_radiation_rate",
     describeNumber("Ambient Radiation", null),
     (vitals) => vitals.ambient_radiation_rate,
   ),
   [GaugeFieldId.BreathableAir]: createVitalsField(
+    "has_breathable_air",
     describeFlag("Breathable Atmosphere"),
     (vitals) => vitals.has_breathable_air,
   ),
   [GaugeFieldId.CrimeStat]: createVitalsField(
+    "crime_stat",
     describeNumber("CrimeStat", null, MAXIMUM_CRIME_STAT),
     (vitals) => vitals.crime_stat,
   ),
 
   [GaugeFieldId.Speed]: createVehicleField(
+    "speed",
     describeNumber("Speed", GaugeUnit.MetersPerSecond),
     ({ speed }) => speed,
   ),
   [GaugeFieldId.VerticalSpeed]: createVehicleField(
+    "vertical_speed",
     describeNumber("Vertical Speed", GaugeUnit.MetersPerSecond),
     (vehicle) => vehicle.vertical_speed,
   ),
   [GaugeFieldId.Heading]: createVehicleField(
+    "heading",
     describeNumber("Heading", GaugeUnit.Degrees),
     ({ heading }) => heading,
   ),
   [GaugeFieldId.AltitudeAboveGround]: createVehicleField(
+    "altitude_above_ground",
     describeNumber("Radar Altitude", GaugeUnit.Meters),
     (vehicle) => vehicle.altitude_above_ground,
   ),
   [GaugeFieldId.AltitudeAboveSeaLevel]: createVehicleField(
+    "altitude_above_sea_level",
     describeNumber("Altitude", GaugeUnit.Meters),
     (vehicle) => vehicle.altitude_above_sea_level,
   ),
   [GaugeFieldId.AtmosphericDensity]: createVehicleField(
+    "atmospheric_density",
     describeNumber("Atmospheric Density", GaugeUnit.KilogramsPerCubicMeter),
     (vehicle) => vehicle.atmospheric_density,
   ),
   [GaugeFieldId.GForce]: createVehicleField(
+    "g_load",
     describeNumber("G-Force", GaugeUnit.StandardGravity),
     (vehicle) => vehicle.g_load,
   ),
   [GaugeFieldId.GForcePeak]: createVehicleField(
+    "g_load_peak",
     describeNumber("Peak G-Force", GaugeUnit.StandardGravity),
     (vehicle) => vehicle.g_load_peak,
   ),
   [GaugeFieldId.HydrogenFuel]: createVehicleField(
+    "hydrogen_fuel",
     describePercent("Hydrogen Fuel"),
     (vehicle) => toPercent(vehicle.hydrogen_fuel),
   ),
   [GaugeFieldId.QuantumFuel]: createVehicleField(
+    "quantum_fuel",
     describePercent("Quantum Fuel"),
     (vehicle) => toPercent(vehicle.quantum_fuel),
   ),
   [GaugeFieldId.BoostOutput]: createVehicleField(
+    "boost.output",
     describePercent("Boost Output"),
     ({ boost }) => toPercent(boost.output),
   ),
   [GaugeFieldId.BoostReserves]: createVehicleField(
+    "boost.reserves",
     describePercent("Boost Reserves"),
     ({ boost }) => toPercent(boost.reserves),
   ),
   [GaugeFieldId.BoostEngaged]: createVehicleField(
+    "boost.is_engaged",
     describeFlag("Boost Engaged"),
     ({ boost }) => boost.is_engaged,
   ),
   [GaugeFieldId.BoostCritical]: createVehicleField(
+    "boost.is_critical",
     describeFlag("Boost Reserves Critical"),
     ({ boost }) => boost.is_critical,
   ),
   [GaugeFieldId.Hull]: createVehicleField(
+    "hull_health",
     describePercent("Hull Health"),
     (vehicle) => toPercent(vehicle.hull_health),
   ),
   [GaugeFieldId.Shields]: createVehicleField(
+    "shields.total",
     describePercent("Shield Level"),
     ({ shields }) => toPercent(shields?.total ?? null),
   ),
   [GaugeFieldId.Decoys]: createVehicleField(
+    "countermeasures.decoys",
     describeNumber("Decoys", null),
     ({ countermeasures }) => countermeasures?.decoys ?? null,
   ),
   [GaugeFieldId.Noise]: createVehicleField(
+    "countermeasures.noise",
     describeNumber("Noise", null),
     ({ countermeasures }) => countermeasures?.noise ?? null,
   ),
   [GaugeFieldId.Landed]: createVehicleField(
+    "is_landed",
     describeFlag("Landed"),
     (vehicle) => vehicle.is_landed,
   ),
   [GaugeFieldId.Lights]: createVehicleField(
+    "has_lights_on",
     describeFlag("Exterior Lights"),
     (vehicle) => vehicle.has_lights_on,
   ),
   [GaugeFieldId.LightAmplification]: createVehicleField(
+    "flight_settings.has_light_amplification",
     describeFlag("Cockpit Light Amplification"),
     (vehicle) => vehicle.flight_settings.has_light_amplification,
   ),
   [GaugeFieldId.MasterModeSpooled]: createVehicleField(
+    "master_mode.is_spooled",
     describeFlag("Master Mode Spooled"),
     (vehicle) => vehicle.master_mode?.is_spooled ?? null,
   ),
@@ -457,6 +509,7 @@ export const GAUGE_FIELDS: Readonly<Record<GaugeFieldId, GaugeField>> = {
 
   // The opposite of the field of the game
   [GaugeFieldId.Decoupled]: createVehicleField(
+    "flight_settings.coupled.is_enabled",
     describeFlag("Decoupled Flight Mode"),
     (vehicle) => !vehicle.flight_settings.coupled.is_enabled,
   ),
@@ -499,43 +552,53 @@ export const GAUGE_FIELDS: Readonly<Record<GaugeFieldId, GaugeField>> = {
     "command_behaviour",
   ),
   [GaugeFieldId.SpacebrakeBoost]: createVehicleField(
+    "flight_settings.has_spacebrake_boost",
     describeFlag("Spacebrake Engages Boost"),
     (vehicle) => vehicle.flight_settings.has_spacebrake_boost,
   ),
   [GaugeFieldId.GSafeOffWhileBoosting]: createVehicleField(
+    "flight_settings.has_g_safe_off_while_boosting",
     describeFlag("G-Safe Disabled By Boost"),
     (vehicle) => vehicle.flight_settings.has_g_safe_off_while_boosting,
   ),
   [GaugeFieldId.AdvancedHudScm]: createVehicleField(
+    "flight_settings.has_advanced_hud_scm",
     describeFlag("Advanced HUD (SCM)"),
     (vehicle) => vehicle.flight_settings.has_advanced_hud_scm,
   ),
   [GaugeFieldId.AdvancedHudNav]: createVehicleField(
+    "flight_settings.has_advanced_hud_nav",
     describeFlag("Advanced HUD (NAV)"),
     (vehicle) => vehicle.flight_settings.has_advanced_hud_nav,
   ),
   [GaugeFieldId.AdvancedHudLabels]: createVehicleField(
+    "flight_settings.has_advanced_hud_labels",
     describeFlag("Advanced HUD Labels"),
     (vehicle) => vehicle.flight_settings.has_advanced_hud_labels,
   ),
   [GaugeFieldId.CoursePrediction]: createVehicleField(
+    "flight_settings.has_course_prediction",
     describeFlag("Course Prediction"),
     (vehicle) => vehicle.flight_settings.has_course_prediction,
   ),
 
   [GaugeFieldId.QuantumSpool]: createVehicleField(
+    "quantum_travel.spool",
     describePercent("Quantum Spool"),
     (vehicle) => toPercent(vehicle.quantum_travel?.spool ?? null),
   ),
   [GaugeFieldId.QuantumCalibration]: createVehicleField(
+    "quantum_travel.calibration",
     describePercent("Quantum Calibration"),
     (vehicle) => toPercent(vehicle.quantum_travel?.calibration ?? null),
   ),
   [GaugeFieldId.QuantumTimeToArrival]: createVehicleField(
+    "quantum_travel.time_to_arrival_seconds",
     describeNumber("Quantum Arrival In", GaugeUnit.Seconds),
     (vehicle) => vehicle.quantum_travel?.time_to_arrival_seconds ?? null,
   ),
   [GaugeFieldId.QuantumDistance]: createVehicleField(
+    "quantum_travel.distance_meters",
     describeNumber("Quantum Distance Left", GaugeUnit.Meters),
     (vehicle) => vehicle.quantum_travel?.distance_meters ?? null,
   ),
@@ -579,38 +642,37 @@ export const GAUGE_FIELDS: Readonly<Record<GaugeFieldId, GaugeField>> = {
   ),
 
   // The opposite of the field of the game
-  [GaugeFieldId.FreeGimbals]: createWeaponSettingField(
-    "Weapon Gimbals",
-    (settings) => !settings.is_gimbal_locked,
+  [GaugeFieldId.FreeGimbals]: createPlayerStatusField(
+    "weapons.settings.is_gimbal_locked",
+    describeFlag("Weapon Gimbals"),
+    ({ weapons }) => (weapons ? !weapons.settings.is_gimbal_locked : null),
   ),
   [GaugeFieldId.StaggeredFire]: createWeaponSettingField(
     "Staggered Fire",
-    (settings) => settings.has_staggered_fire,
+    "has_staggered_fire",
   ),
   [GaugeFieldId.PrecisionLines]: createWeaponSettingField(
     "Precision Aiming Lines",
-    (settings) => settings.has_precision_lines,
+    "has_precision_lines",
   ),
   [GaugeFieldId.SinglePip]: createWeaponSettingField(
     "Single Pip Mode",
-    (settings) => settings.has_pip_single,
+    "has_pip_single",
   ),
-  [GaugeFieldId.LagPips]: createWeaponSettingField(
-    "Lag Pips",
-    (settings) => settings.has_pip_lag,
-  ),
+  [GaugeFieldId.LagPips]: createWeaponSettingField("Lag Pips", "has_pip_lag"),
   [GaugeFieldId.FadingPips]: createWeaponSettingField(
     "Fading Pips",
-    (settings) => settings.has_pip_fade,
+    "has_pip_fade",
   ),
   [GaugeFieldId.MagnifiedWeaponUi]: createWeaponSettingField(
     "Magnified Weapon UI",
-    (settings) => settings.has_magnified_ui,
+    "has_magnified_ui",
   ),
 
   [GaugeFieldId.ArmisticeZone]: {
     ...describeFlag("Armistice Zone"),
     capabilityId: CapabilityId.Location,
+    path: "is_armistice_zone",
     read: (state) =>
       state.capability_id === CapabilityId.Location
         ? state.value.is_armistice_zone
@@ -619,6 +681,7 @@ export const GAUGE_FIELDS: Readonly<Record<GaugeFieldId, GaugeField>> = {
   [GaugeFieldId.Balance]: {
     ...describeNumber("UEC Balance", GaugeUnit.AlphaUec),
     capabilityId: CapabilityId.WalletBalance,
+    path: "balance",
     // The game sends 0 while it does not know the balance
     read: (state) =>
       state.capability_id === CapabilityId.WalletBalance &&
@@ -628,15 +691,15 @@ export const GAUGE_FIELDS: Readonly<Record<GaugeFieldId, GaugeField>> = {
   },
   [GaugeFieldId.FrameRate]: createDebugField(
     describeNumber("Frame Rate", GaugeUnit.FramesPerSecond),
-    (debug) => debug.frames_per_second,
+    "frames_per_second",
   ),
   [GaugeFieldId.ServerFrameRate]: createDebugField(
     describeNumber("Server Frame Rate", GaugeUnit.FramesPerSecond),
-    (debug) => debug.server_frames_per_second,
+    "server_frames_per_second",
   ),
   [GaugeFieldId.Ping]: createDebugField(
     describeNumber("Ping", GaugeUnit.Milliseconds),
-    (debug) => debug.ping_milliseconds,
+    "ping_milliseconds",
   ),
 };
 

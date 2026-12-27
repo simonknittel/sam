@@ -62,7 +62,7 @@ flowchart TB
 
 | Part | Responsibility |
 | - | - |
-| Values | Each value that a widget can show: its name, its unit, its maximum and how to read it from a state. The names and units follow the official SDK. |
+| Values | Each value that a widget can show: its name, its path in the state, its unit, its maximum and how to read it from a state. The editor shows the path below the German name. The names and units follow the official SDK. |
 | Widget catalog | For each type of widget: its sizes, the states that it needs and the kind of its settings. The schema of the document, the states to watch, the editor and the MCP tools use it. |
 | Document | The schema and the rules between the elements, for example no overlap. A problem names its position and tells what is allowed, thus an AI agent can correct a document. |
 | Use cases | The access rules, the limits, the conflict check and the system log. The app and the MCP server call the same use cases. |

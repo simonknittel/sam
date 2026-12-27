@@ -9,6 +9,8 @@ export interface ItemPickerItem {
   readonly id: string;
   readonly name: string;
   readonly nameContent?: ReactNode;
+  /** A smaller second row below the name */
+  readonly description?: string;
   readonly icon?: ReactNode;
   readonly disabledReason?: string;
   /**
@@ -44,6 +46,7 @@ export const ItemPickerOption = ({
 }: Props) => {
   const isDisabled = item.disabledReason !== undefined;
   const hasTrailing = trailing !== undefined;
+  const hasDescription = item.description !== undefined;
 
   return (
     <div
@@ -51,7 +54,9 @@ export const ItemPickerOption = ({
       role="option"
       aria-selected={isSelected}
       aria-disabled={isDisabled || undefined}
-      title={isDisabled ? `${item.name}\n${item.disabledReason}` : item.name}
+      title={[item.name, item.description, item.disabledReason]
+        .filter((text) => text !== undefined)
+        .join("\n")}
       data-active={isActive || undefined}
       onPointerMove={() => {
         if (!isActive) onActivate(item.id);
@@ -64,9 +69,10 @@ export const ItemPickerOption = ({
       className={clsx(
         "flex items-center gap-2 rounded-secondary px-2 select-none",
         {
-          "h-8": !hasTrailing,
+          "h-8": !hasTrailing && !hasDescription,
           // A trailing control (for example a checkbox) can be as high as a compact row. The higher row keeps the controls of two rows apart.
-          "h-10": hasTrailing,
+          "h-10": hasTrailing && !hasDescription,
+          "h-12": hasDescription,
           "bg-white/10": isActive,
           "cursor-pointer hover:bg-white/10 active:bg-white/20": !isDisabled,
           "cursor-not-allowed opacity-50": isDisabled,
@@ -86,8 +92,13 @@ export const ItemPickerOption = ({
         {item.icon}
       </span>
 
-      <span className="truncate font-mono text-sm">
-        {item.nameContent ?? item.name}
+      <span className="flex min-w-0 flex-col font-mono text-sm">
+        <span className="truncate">{item.nameContent ?? item.name}</span>
+        {hasDescription && (
+          <span className="truncate text-xs text-neutral-400">
+            {item.description}
+          </span>
+        )}
       </span>
 
       {hasTrailing && (

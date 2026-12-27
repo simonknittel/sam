@@ -10,8 +10,13 @@ import { FaChevronDown } from "react-icons/fa";
 
 export interface SettingsPickerItem<Id extends string> extends ItemPickerItem {
   readonly id: Id;
-  /** The English label of the widget, which the search also finds */
-  readonly label: string;
+  /** The technical name */
+  readonly description: string;
+  /**
+   * What the search finds besides the name. It finds a term only near the
+   * start of a text, thus a long text also needs its parts.
+   */
+  readonly searchTerms: readonly string[];
 }
 
 interface Props<Id extends string> {
@@ -38,8 +43,7 @@ export const SettingsPicker = <Id extends string>({
   const selectedItem = items.find(({ id }) => id === value);
   const { matchedIds, isListed, getNameContent } = searchItems(items, query, [
     "name",
-    "label",
-    "id",
+    "searchTerms",
   ]);
 
   return (

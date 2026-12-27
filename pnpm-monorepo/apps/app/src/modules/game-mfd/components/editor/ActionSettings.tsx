@@ -20,7 +20,8 @@ const ACTION_ITEMS = GAME_ACTION_CATEGORIES.flatMap((category) =>
     ({ name }) => ({
       id: name,
       name: GAME_ACTION_TEXTS[name],
-      label: GAME_ACTION_PRESENTATIONS[name].label,
+      description: name,
+      searchTerms: [GAME_ACTION_PRESENTATIONS[name].label, name],
       icon: (
         <HudIcon
           name={GAME_ACTION_PRESENTATIONS[name].icon}

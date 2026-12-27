@@ -7,6 +7,10 @@ import {
 } from "../remoteControlProgram/catalog.js";
 import { GameAnnunciatorState } from "../remoteControlProgram/gameTelemetryEnums.js";
 import {
+  getStateFieldDefinition,
+  listStateFieldPathsBelow,
+} from "../remoteControlProgram/stateFields.js";
+import {
   stateValueSchema,
   type PlayerStatusValue,
 } from "../remoteControlProgram/stateValues.js";
@@ -66,6 +70,18 @@ const changePlayerStatus = (
 };
 
 describe("gauge fields", () => {
+  test("each path is a field of the state, or a part of it with fields", () => {
+    for (const fieldId of Object.values(GaugeFieldId)) {
+      const { capabilityId, path } = GAUGE_FIELDS[fieldId];
+
+      expect(
+        getStateFieldDefinition(capabilityId, path) !== undefined ||
+          listStateFieldPathsBelow(capabilityId, path).length > 0,
+        path,
+      ).toBe(true);
+    }
+  });
+
   test("the values are in the unit of the field", () => {
     const values = changePlayerStatus(({ vehicle, vitals }) => {
       vehicle!.speed = 100;

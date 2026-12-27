@@ -1,5 +1,6 @@
 import { RadioGroup } from "@/modules/common/components/form/RadioGroup";
 import {
+  GAUGE_FIELDS,
   GaugeFieldId,
   getGaugeDisplays,
   type DashboardWidgetSettings,
@@ -17,12 +18,22 @@ import { SettingsPicker } from "./SettingsPicker";
 const GAUGE_ITEMS = Object.values(GaugeFieldGroup).flatMap((group) =>
   Object.values(GaugeFieldId)
     .filter((id) => GAUGE_FIELD_TEXTS[id].group === group)
-    .map((id) => ({
-      id,
-      name: GAUGE_FIELD_TEXTS[id].name,
-      label: GAUGE_PRESENTATIONS[id].label,
-      group: { id: group, name: GAUGE_FIELD_GROUP_TEXTS[group] },
-    })),
+    .map((id) => {
+      const { path } = GAUGE_FIELDS[id];
+
+      return {
+        id,
+        name: GAUGE_FIELD_TEXTS[id].name,
+        description: path,
+        searchTerms: [
+          GAUGE_PRESENTATIONS[id].label,
+          id,
+          path,
+          ...path.split("."),
+        ],
+        group: { id: group, name: GAUGE_FIELD_GROUP_TEXTS[group] },
+      };
+    }),
 );
 
 /** A gauge widget, or a gauge cell of a group widget */
