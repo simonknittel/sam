@@ -10,6 +10,7 @@ import {
   type DashboardWidget,
   type StoredDashboardWidget,
 } from "@sam-monorepo/domain";
+import { useState } from "react";
 import { FaArrowLeft, FaCopy, FaTrash } from "react-icons/fa6";
 import { AccentColorField } from "./AccentColorField";
 import { ActionSettings } from "./ActionSettings";
@@ -71,26 +72,10 @@ export const WidgetSettingsPanel = ({
 
           {/* The tabs of a page switcher have the names of the pages */}
           {knownWidget.type !== DashboardWidgetType.PageSwitcher && (
-            <div>
-              <TextInput
-                label="Eigene Beschriftung"
-                value={knownWidget.label ?? ""}
-                maxLength={DASHBOARD_WIDGET_LABEL_MAXIMUM_LENGTH}
-                onChange={(event) =>
-                  onChange({
-                    ...knownWidget,
-                    // The schema refuses a label without a visible character
-                    label: event.target.value.trimStart() || null,
-                  })
-                }
-                onBlur={() =>
-                  onChange({
-                    ...knownWidget,
-                    label: knownWidget.label?.trim() || null,
-                  })
-                }
-              />
-            </div>
+            <LabelInput
+              value={knownWidget.label}
+              onChange={(label) => onChange({ ...knownWidget, label })}
+            />
           )}
 
           <AccentColorField
@@ -126,6 +111,35 @@ export const WidgetSettingsPanel = ({
       <p className="hidden text-xs text-white/40 pointer-fine:block">
         Pfeiltasten verschieben das Widget, mit Umschalt ändern sie die Größe.
       </p>
+    </div>
+  );
+};
+
+interface LabelInputProps {
+  readonly value: DashboardWidget["label"];
+  readonly onChange: (value: DashboardWidget["label"]) => void;
+}
+
+/**
+ * Keeps the typed text until the user leaves the field. A label has no spaces
+ * at its ends, thus the space before the next word is not in the document.
+ */
+const LabelInput = ({ value, onChange }: LabelInputProps) => {
+  const [typedText, setTypedText] = useState<string | null>(null);
+
+  return (
+    <div>
+      <TextInput
+        label="Eigene Beschriftung"
+        value={typedText ?? value ?? ""}
+        maxLength={DASHBOARD_WIDGET_LABEL_MAXIMUM_LENGTH}
+        onChange={(event) => {
+          setTypedText(event.target.value);
+          // The schema refuses a label without a visible character
+          onChange(event.target.value.trim() || null);
+        }}
+        onBlur={() => setTypedText(null)}
+      />
     </div>
   );
 };

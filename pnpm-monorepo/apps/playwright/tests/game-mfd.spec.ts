@@ -146,7 +146,7 @@ test("a citizen creates a dashboard from a template and shares it, and a second 
   ).toBeVisible();
 });
 
-test("the owner adds a widget to a dashboard, changes its place, size and color, and sees it with live data after the save", async ({
+test("the owner adds a widget to a dashboard, changes its place, size, color and label, and sees it with live data after the save", async ({
   page,
   prisma,
   signIn,
@@ -174,6 +174,10 @@ test("the owner adds a widget to a dashboard, changes its place, size and color,
     .poll(async () => (await widget.boundingBox())?.width)
     .toBeGreaterThan(firstBox!.width);
   await page.getByRole("radio", { name: "Amber" }).check({ force: true });
+  // One key after the other: the space is at the end of the text for a moment
+  const labelInput = page.getByLabel("Eigene Beschriftung");
+  await labelInput.pressSequentially("Mein Schiff");
+  await expect(labelInput).toHaveValue("Mein Schiff");
   await page.getByRole("button", { name: "Speichern" }).click();
 
   await expect(shipName(page)).toBeVisible();
@@ -185,7 +189,14 @@ test("the owner adds a widget to a dashboard, changes its place, size and color,
     pages: [
       {
         widgets: [
-          { type: "ship_data", x: 1, y: 1, width: 5, accent_color: "amber" },
+          {
+            type: "ship_data",
+            x: 1,
+            y: 1,
+            width: 5,
+            accent_color: "amber",
+            label: "Mein Schiff",
+          },
         ],
       },
     ],
