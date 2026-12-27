@@ -112,6 +112,7 @@ model Citizen {
   ownedShareGrants                             ShareGrant[]                         @relation("ownedShareGrants")
   receivedShareGrants                          ShareGrant[]                         @relation("receivedShareGrants")
   revokedShareGrants                           ShareGrant[]                         @relation("revokedShareGrants")
+  shareGrantExclusions                         ShareGrantExcludedCitizen[]
   receivedAccessGrants                         AccessGrant[]                        @relation("receivedAccessGrants")
   createdAccessGrants                          AccessGrant[]                        @relation("createdAccessGrants")
   remoteControlProgramRuntimes                 RemoteControlProgramRuntime[]

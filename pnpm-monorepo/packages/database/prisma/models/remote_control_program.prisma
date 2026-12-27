@@ -46,27 +46,30 @@ enum RemoteControlProgramRuntimeKind {
 /// the migration share_grant_action_names) makes sure that a grant for
 /// actions names at least one action, and that no other grant names one.
 model ShareGrant {
-  id               String                  @id @default(cuid(2))
+  id               String                      @id @default(cuid(2))
   /// The deletion of the owner deletes the grants
   ownerId          String
-  owner            Citizen                 @relation("ownedShareGrants", fields: [ownerId], references: [id], onDelete: Cascade)
+  owner            Citizen                     @relation("ownedShareGrants", fields: [ownerId], references: [id], onDelete: Cascade)
   granteeKind      ShareGrantGranteeKind
   /// Only for the grantee kind "citizen". The deletion of the citizen
   /// deletes the grant. NULL is not possible for this kind (see the CHECK
   /// constraint), thus a grant never changes into a grant for somebody else.
   granteeCitizenId String?
-  granteeCitizen   Citizen?                @relation("receivedShareGrants", fields: [granteeCitizenId], references: [id], onDelete: Cascade)
+  granteeCitizen   Citizen?                    @relation("receivedShareGrants", fields: [granteeCitizenId], references: [id], onDelete: Cascade)
   /// Only for the grantee kind "role". The grant applies to all citizens
   /// with at least one of the roles (also through inheritance) at the time of
   /// each access. A grant without a role gives no access: the roles were
   /// deleted.
   granteeRoles     ShareGrantGranteeRole[]
+  /// The exceptions: these citizens get no access from this grant. Only for
+  /// the grantee kinds with more than one citizen, thus not for "citizen".
+  excludedCitizens ShareGrantExcludedCitizen[]
   /// Only for the grantee kind "event_participants". The hard deletion of
   /// the event (a Discord event that was cancelled on Discord) deletes the
   /// grant, for the same reason as at `granteeCitizenId`. A soft-deleted
   /// event gives no access.
   granteeEventId   String?
-  granteeEvent     Event?                  @relation("shareGrantsOfEventParticipants", fields: [granteeEventId], references: [id], onDelete: Cascade)
+  granteeEvent     Event?                      @relation("shareGrantsOfEventParticipants", fields: [granteeEventId], references: [id], onDelete: Cascade)
   /// Values of `CapabilityId` of the domain, for example "log_entries". Text,
   /// not an enum of the database, thus a new capability needs no migration.
   /// An unknown value gives no access.
@@ -83,21 +86,21 @@ model ShareGrant {
   /// once. Empty for the other grants (see the CHECK constraint). Text for
   /// the same reason as `capabilityIds`: an action of a new game build needs
   /// no migration. An unknown value gives no access.
-  actionNames      String[]                @default([])
+  actionNames      String[]                    @default([])
   /// The time of the relay. A live grant can start in the past, inside the
   /// live window (decision 8). A history grant starts at its creation.
-  startsAt         DateTime                @db.Timestamptz(3)
+  startsAt         DateTime                    @db.Timestamptz(3)
   /// The grant is valid until before this time. NULL: no end. Always NULL
   /// for a history grant.
-  endsAt           DateTime?               @db.Timestamptz(3)
-  revokedAt        DateTime?               @db.Timestamptz(3)
+  endsAt           DateTime?                   @db.Timestamptz(3)
+  revokedAt        DateTime?                   @db.Timestamptz(3)
   /// The citizen who revoked the grant: the owner. NULL when the grant is
   /// not revoked, when the citizen who revoked it was deleted, or when a
   /// migration (share_grant_kinds or share_grant_player_status) revoked it.
   revokedById      String?
-  revokedBy        Citizen?                @relation("revokedShareGrants", fields: [revokedById], references: [id], onDelete: SetNull)
-  createdAt        DateTime                @default(now()) @db.Timestamptz(3)
-  updatedAt        DateTime                @updatedAt @db.Timestamptz(3)
+  revokedBy        Citizen?                    @relation("revokedShareGrants", fields: [revokedById], references: [id], onDelete: SetNull)
+  createdAt        DateTime                    @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime                    @updatedAt @db.Timestamptz(3)
 
   /// The grants of an owner: the list in the sharing popover, and the
   /// viewers of new entries of an owner at the delivery
@@ -121,6 +124,23 @@ model ShareGrantGranteeRole {
   @@unique([grantId, roleId])
   /// The grants that give a viewer access through a role
   @@index([roleId])
+}
+
+/// An exception of a grant: the citizen gets no access from the grant, also
+/// as a grantee of it. It has no effect on the other grants of the owner. The
+/// deletion of the citizen deletes the exception: a deleted citizen has no
+/// access.
+model ShareGrantExcludedCitizen {
+  id        String     @id @default(cuid(2))
+  grantId   String
+  grant     ShareGrant @relation(fields: [grantId], references: [id], onDelete: Cascade)
+  citizenId String
+  citizen   Citizen    @relation(fields: [citizenId], references: [id], onDelete: Cascade)
+  createdAt DateTime   @default(now()) @db.Timestamptz(3)
+
+  @@unique([grantId, citizenId])
+  /// The exceptions of a viewer
+  @@index([citizenId])
 }
 
 /// A runtime of an owner (see "Runtimes" and "Presence" of the concept): a
