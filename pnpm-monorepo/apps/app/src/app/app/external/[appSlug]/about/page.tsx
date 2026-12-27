@@ -1,9 +1,10 @@
-import { getExternalAppBySlug } from "@/modules/apps/utils/queries/getExternalAppBySlug";
 import { requireAuthenticationPage } from "@/modules/auth/server";
+import { CitizenLink } from "@/modules/common/components/CitizenLink";
 import { MaxWidthContent } from "@/modules/common/components/layouts/MaxWidthContent";
 import { Link } from "@/modules/common/components/Link";
 import { RichText } from "@/modules/common/components/RichText";
 import { generateMetadataWithTryCatch } from "@/modules/common/utils/generateMetadataWithTryCatch";
+import { getExternalAppBySlug } from "@/modules/external-apps/queries/getExternalAppBySlug";
 import { getWikiPageLinkTarget } from "@/modules/wiki/queries/getWikiPageLinkTarget";
 import { WikiPageLinkKey } from "@sam-monorepo/domain";
 import { notFound } from "next/navigation";
@@ -16,7 +17,7 @@ export const generateMetadata = generateMetadataWithTryCatch(
 
     return {
       title: `Über diese App - ${app.name}`,
-      description: app.description || undefined,
+      description: app.description ?? undefined,
     };
   },
 );
@@ -63,13 +64,19 @@ export default async function Page({
             .
           </p>
 
-          <h2>Verantwortliche</h2>
+          {app.team.length > 0 && (
+            <>
+              <h2>Verantwortliche</h2>
 
-          <ul>
-            {app.team.map((member) => (
-              <li key={member.handle}>{member.handle}</li>
-            ))}
-          </ul>
+              <ul>
+                {app.team.map((citizen) => (
+                  <li key={citizen.id}>
+                    <CitizenLink citizen={citizen} />
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
         </RichText>
       </section>
     </MaxWidthContent>

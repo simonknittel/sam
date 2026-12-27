@@ -9,6 +9,7 @@ import apiErrorHandler from "@/modules/common/utils/apiErrorHandler";
 import { probeUploadImageDimensions } from "@/modules/common/utils/probeUploadImageDimensions";
 import {
   EventUploadAttribute,
+  ExternalAppUploadAttribute,
   ManufacturerUploadAttribute,
   RoleTagUploadAttribute,
   UploadTargetType,
@@ -21,6 +22,8 @@ import {
 import {
   assignEventCoverImage,
   assignEventCoverImageInputSchema,
+  assignExternalAppImage,
+  assignExternalAppImageInputSchema,
   assignManufacturerImage,
   assignManufacturerImageInputSchema,
   assignRoleImage,
@@ -52,6 +55,13 @@ const bodySchema = z.discriminatedUnion("resourceType", [
   z.object({
     resourceType: z.literal(UploadTargetType.Event),
     resourceAttribute: z.enum(EventUploadAttribute),
+    resourceId: idSchema,
+    uploadId: idSchema.nullable(),
+  }),
+  /** `uploadId: null` removes the image */
+  z.object({
+    resourceType: z.literal(UploadTargetType.ExternalApp),
+    resourceAttribute: z.enum(ExternalAppUploadAttribute),
     resourceId: idSchema,
     uploadId: idSchema.nullable(),
   }),
@@ -163,6 +173,18 @@ const assignUpload = async (
         actor,
         assignManufacturerImageInputSchema.parse({
           manufacturer_id: body.resourceId,
+          upload_id: body.uploadId,
+        }),
+      );
+      return { probeUploadId: result.probe_upload_id, warning: null };
+    }
+
+    case UploadTargetType.ExternalApp: {
+      const result = await assignExternalAppImage(
+        context,
+        actor,
+        assignExternalAppImageInputSchema.parse({
+          external_app_id: body.resourceId,
           upload_id: body.uploadId,
         }),
       );

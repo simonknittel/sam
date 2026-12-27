@@ -1,4 +1,5 @@
 import { getEventTemplatePath } from "@/modules/event-templates/utils/eventTemplateConstraints";
+import { getExternalAppAdministrationHref } from "@/modules/external-apps/utils/externalAppHref";
 import {
   buildWikiPageSnapshotsHref,
   createEventWikiHrefMode,
@@ -50,6 +51,9 @@ const getUsageHref = (usage: UploadUsageLocation) => {
 
     case UploadUsageType.EventTemplateCover:
       return getEventTemplatePath(usage.resource.id);
+
+    case UploadUsageType.ExternalAppImage:
+      return getExternalAppAdministrationHref(usage.resource.id);
 
     case UploadUsageType.WikiPageIcon:
     case UploadUsageType.WikiPageAttachment:

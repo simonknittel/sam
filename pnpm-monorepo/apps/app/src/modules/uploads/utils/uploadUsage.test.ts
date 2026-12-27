@@ -9,6 +9,7 @@ const emptyUpload: UploadUsageSource = {
   manufacturers: [],
   eventCovers: [],
   eventTemplateCovers: [],
+  externalApps: [],
   wikiPageIcons: [],
   wikiPageLinks: [],
   wikiPageSnapshotLinks: [],

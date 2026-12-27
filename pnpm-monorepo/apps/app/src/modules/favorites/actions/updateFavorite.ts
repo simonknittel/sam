@@ -3,25 +3,38 @@
 import { createUseCaseAction } from "@/modules/application";
 import { getAppKey } from "@/modules/apps/utils/getAppKey";
 import { resolveAppLinks } from "@/modules/apps/utils/resolveApps";
+import { AppKind } from "@/modules/apps/utils/types";
 import {
+  findPublishedExternalApps,
   updateFavoriteInputSchema,
   updateFavorite as updateFavoriteUseCase,
   type Actor,
+  type ApplicationContext,
 } from "@sam-monorepo/application";
 import { FavoriteSubject } from "@sam-monorepo/domain";
 
-/** A redacted app has no key, thus it is never in the set */
-const findVisibleAppKeys = async (actor: Actor) =>
-  new Set(
-    (await resolveAppLinks(actor)).flatMap((app) => getAppKey(app) ?? []),
+const findVisibleAppKeys = async (
+  context: ApplicationContext,
+  actor: Actor,
+) => {
+  const apps = await resolveAppLinks(
+    actor,
+    await findPublishedExternalApps(context, actor),
   );
+
+  return new Set(
+    apps.flatMap((app) =>
+      app.kind === AppKind.Redacted ? [] : getAppKey(app),
+    ),
+  );
+};
 
 export const updateFavorite = createUseCaseAction({
   name: "updateFavorite",
   schema: updateFavoriteInputSchema,
   useCase: (context, actor, input) =>
     updateFavoriteUseCase(context, actor, input, {
-      findVisibleAppKeys: () => findVisibleAppKeys(actor),
+      findVisibleAppKeys: () => findVisibleAppKeys(context, actor),
     }),
   parseFormData: (formData) => ({
     subject: formData.get("subject"),

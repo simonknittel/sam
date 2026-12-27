@@ -1,10 +1,10 @@
 import clsx from "clsx";
 
-/** Derived from the name: a random angle would mismatch on hydration */
-const getRotationInDegrees = (name: string, maximumDegrees: number) => {
+/** Derived from the id: a random angle would mismatch on hydration */
+const getRotationInDegrees = (appId: string, maximumDegrees: number) => {
   let hash = 0;
-  for (let index = 0; index < name.length; index++) {
-    hash = (hash * 31 + name.charCodeAt(index)) | 0;
+  for (let index = 0; index < appId.length; index++) {
+    hash = (hash * 31 + appId.charCodeAt(index)) | 0;
   }
 
   const rangeInDegrees = maximumDegrees * 2 + 1;
@@ -13,14 +13,14 @@ const getRotationInDegrees = (name: string, maximumDegrees: number) => {
 
 interface Props {
   readonly className?: string;
-  /** Only for the rotation: a redacted tile never renders it */
-  readonly name: string;
+  /** For the rotation */
+  readonly appId: string;
   readonly variant?: "default" | "compact";
 }
 
 export const RedactedAppTile = ({
   className,
-  name,
+  appId,
   variant = "default",
 }: Props) => {
   if (variant === "compact") {
@@ -36,7 +36,7 @@ export const RedactedAppTile = ({
           <p
             className="relative rounded-secondary border border-brand-red-700 px-2 py-1 text-xs text-brand-red-700"
             style={{
-              transform: `rotate(${getRotationInDegrees(name, 8)}deg)`,
+              transform: `rotate(${getRotationInDegrees(appId, 8)}deg)`,
             }}
           >
             Redacted
@@ -66,7 +66,7 @@ export const RedactedAppTile = ({
           <p
             className="relative rounded-secondary border-2 border-brand-red-500 px-2 py-1 text-lg font-bold text-brand-red-500"
             style={{
-              transform: `rotate(${getRotationInDegrees(name, 15)}deg)`,
+              transform: `rotate(${getRotationInDegrees(appId, 15)}deg)`,
             }}
           >
             Redacted

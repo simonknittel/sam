@@ -1,7 +1,9 @@
-import { getExternalAppBySlug } from "@/modules/apps/utils/queries/getExternalAppBySlug";
 import { requireAuthenticationPage } from "@/modules/auth/server";
 import { DefaultLayout } from "@/modules/common/components/layouts/DefaultLayout";
 import type { Page } from "@/modules/common/components/layouts/DefaultLayout/Navigation";
+import { getExternalAppBySlug } from "@/modules/external-apps/queries/getExternalAppBySlug";
+import { getExternalAppHref } from "@/modules/external-apps/utils/externalAppHref";
+import { EXTERNAL_APP_ABOUT_PAGE_SLUG } from "@sam-monorepo/domain";
 import { notFound } from "next/navigation";
 import { FaInfoCircle } from "react-icons/fa";
 
@@ -15,38 +17,25 @@ export default async function Layout({
   const app = await getExternalAppBySlug(appSlug);
   if (!app) notFound();
 
-  const pages: Page[] = app.pages
-    .filter((page) => "slug" in page || "externalUrl" in page)
-    .map((page) => {
-      if ("slug" in page && page.slug) {
-        return {
-          ...page,
-          url: `/app/external/${app.slug}/${page.slug}`,
-        };
-      }
-
-      if ("externalUrl" in page && page.externalUrl) {
-        return {
-          ...page,
-          url: page.externalUrl,
-          external: true,
-        };
-      }
-
-      throw new Error("Page must have either a slug or an externalUrl");
-    });
-
-  pages.push({
-    title: "Über diese App",
-    url: `/app/external/${app.slug}/about`,
-    icon: <FaInfoCircle />,
-  });
+  const { pages } = app.iframe;
+  const tabs: Page[] = [
+    // The title of the layout links to a start page without other pages
+    ...(pages.length > 1 ? pages : []).map((page) => ({
+      title: page.title,
+      url: getExternalAppHref(app.slug, page.slug),
+    })),
+    {
+      title: "Über diese App",
+      url: getExternalAppHref(app.slug, EXTERNAL_APP_ABOUT_PAGE_SLUG),
+      icon: <FaInfoCircle />,
+    },
+  ];
 
   return (
     <DefaultLayout
       title={app.name}
-      pages={pages}
-      href={`/app/external/${app.slug}`}
+      pages={tabs}
+      href={getExternalAppHref(app.slug)}
     >
       {children}
     </DefaultLayout>

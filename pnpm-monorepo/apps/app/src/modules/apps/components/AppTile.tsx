@@ -10,7 +10,7 @@ import {
 import { APP_TAG_LABELS, FavoriteSubject } from "@sam-monorepo/domain";
 import clsx from "clsx";
 import Image from "next/image";
-import { FaExternalLinkAlt, FaInfoCircle } from "react-icons/fa";
+import { FaInfoCircle } from "react-icons/fa";
 import { getAppKey } from "../utils/getAppKey";
 import type { OpenableAppLink } from "../utils/types";
 import { APP_TILE_IMAGE_SIZES } from "./AppTileGrid";
@@ -60,7 +60,7 @@ export const AppTile = ({
   dotBadgeCount = 0,
   isAboveTheFold = false,
 }: Props) => {
-  const { href, aboutHref, opensExternally } = app;
+  const { href, aboutHref } = app;
   const appKey = getAppKey(app);
   const badgeLabels = [
     ...(app.featured ? ["Featured"] : []),
@@ -95,10 +95,6 @@ export const AppTile = ({
         </div>
 
         <div className="relative flex flex-none items-center gap-1.5 text-sm">
-          {opensExternally && (
-            <FaExternalLinkAlt className="flex-none text-xs text-neutral-500" />
-          )}
-
           {/* Both controls appear together, and only on hover or focus —
           including the star of an already favorited app, so the rows stay
           quiet. They keep their space in the layout and in the accessibility
@@ -116,7 +112,7 @@ export const AppTile = ({
               </Link>
             )}
 
-            {appKey && <AppFavoriteButton appKey={appKey} appName={app.name} />}
+            <AppFavoriteButton appKey={appKey} appName={app.name} />
           </div>
         </div>
       </li>
@@ -125,17 +121,17 @@ export const AppTile = ({
 
   return (
     <li className={clsx(containerClassName, "flex flex-col", className)}>
-      <div className="overflow-hidden rounded-t-primary">
-        {app.imageSrc ? (
+      <div className="relative aspect-video overflow-hidden rounded-t-primary bg-black">
+        {app.image && (
           <Image
-            src={app.imageSrc}
+            src={app.image.src}
             alt={`Screenshot der ${app.name} App`}
+            fill
             sizes={APP_TILE_IMAGE_SIZES}
+            unoptimized={app.image.isUnoptimized}
             loading={isAboveTheFold ? "eager" : "lazy"}
-            className="aspect-video flex-initial object-cover object-top grayscale transition group-focus-within/app-tile:grayscale-0 group-hover/app-tile:grayscale-0"
+            className="object-cover object-top grayscale transition group-focus-within/app-tile:grayscale-0 group-hover/app-tile:grayscale-0"
           />
-        ) : (
-          <div className="aspect-video bg-black" />
         )}
       </div>
 
@@ -172,11 +168,7 @@ export const AppTile = ({
               </Link>
             )}
 
-            {opensExternally && (
-              <FaExternalLinkAlt className="flex-none text-neutral-500" />
-            )}
-
-            {appKey && <AppFavoriteButton appKey={appKey} appName={app.name} />}
+            <AppFavoriteButton appKey={appKey} appName={app.name} />
           </div>
         </div>
 

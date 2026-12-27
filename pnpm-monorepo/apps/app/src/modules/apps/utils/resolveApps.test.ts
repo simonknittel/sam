@@ -1,8 +1,14 @@
-import { createActor, type Actor } from "@sam-monorepo/application";
+import {
+  createActor,
+  type Actor,
+  type PublishedExternalApp,
+} from "@sam-monorepo/application";
 import { UserRole } from "@sam-monorepo/database/browser";
 import {
   AppId,
+  ExternalAppIcon,
   ReadMarkerSubject,
+  toIntegratedAppKey,
   transformPermissionStringToPermissionSet,
 } from "@sam-monorepo/domain";
 import { beforeEach, describe, expect, test, vi } from "vitest";
@@ -11,10 +17,12 @@ import {
   getPageAccessRule,
   isAllowedByRule,
   resolveAppDotBadgeCounts,
+  resolveAppLinks,
   resolveCommandMenuEntries,
   resolveCreateEntries,
   resolveNavigationTabs,
 } from "./resolveApps";
+import { AppKind } from "./types";
 
 vi.mock("@/modules/career/queries/getMyReadableFlows", () => ({
   getMyReadableFlows: vi.fn(),
@@ -63,6 +71,31 @@ const viewer = createTestActor([
   "citizen;read",
 ]);
 
+const EXTERNAL_APPS: readonly PublishedExternalApp[] = [
+  {
+    id: "silo",
+    name: "SILO-Anfrage",
+    tags: [],
+    isFeatured: true,
+    canOpen: true,
+    slug: "silo-request",
+    description: null,
+    icon: ExternalAppIcon.Form,
+    image: null,
+    createMenuPages: [
+      { slug: "", title: "SILO-Anfrage" },
+      { slug: "prices", title: "Neue Preisliste" },
+    ],
+  },
+  {
+    id: "restricted",
+    name: "Aktenschrank",
+    tags: [],
+    isFeatured: false,
+    canOpen: false,
+  },
+];
+
 /** The career flows and the event templates have their access in tables */
 const mockDataAccess = (hasAccess: boolean) => {
   vi.mocked(hasAnyReadableFlow).mockResolvedValue(hasAccess);
@@ -83,23 +116,45 @@ const tabsOf = async (appId: AppId, actor: Actor) =>
 
 const commandMenuEntryOf = async (appId: AppId, actor: Actor) =>
   new Map(
-    (await resolveCommandMenuEntries(actor)).map((entry) => [
+    (await resolveCommandMenuEntries(actor, [])).map((entry) => [
       entry.slug,
       entry,
     ]),
   ).get(appId);
 
+describe("resolveAppLinks", () => {
+  test("a restricted app keeps its place in the order by name, but not its name", async () => {
+    mockDataAccess(false);
+
+    const links = await resolveAppLinks(viewer, EXTERNAL_APPS);
+    const accountIndex = links.findIndex(
+      (link) => link.kind !== AppKind.Redacted && link.slug === AppId.Account,
+    );
+
+    expect(links[accountIndex + 1]).toEqual({
+      kind: AppKind.Redacted,
+      id: "restricted",
+      tags: [],
+      featured: false,
+    });
+    expect(JSON.stringify(links)).not.toContain("Aktenschrank");
+  });
+});
+
 describe("the rules of the manifest", () => {
   test("a viewer misses the gated apps in Ctrl+K", async () => {
     mockDataAccess(false);
 
-    const slugs = (await resolveCommandMenuEntries(viewer)).map(
+    const slugs = (await resolveCommandMenuEntries(viewer, EXTERNAL_APPS)).map(
       (entry) => entry.slug,
     );
 
     expect(slugs).toEqual(
       expect.arrayContaining([AppId.Events, AppId.Spynet, AppId.Tasks]),
     );
+    expect(slugs.filter((slug) => slug.startsWith("external-"))).toEqual([
+      "external-silo-request",
+    ]);
     for (const appId of [
       AppId.AuecWallet,
       AppId.Career,
@@ -151,11 +206,12 @@ describe("the rules of the manifest", () => {
   test("a create form follows its own rule", async () => {
     mockDataAccess(false);
 
-    const entries = await resolveCreateEntries(viewer);
+    const entries = await resolveCreateEntries(viewer, EXTERNAL_APPS);
 
     expect(entries.forms.map((form) => form.label)).toEqual(["Wiki-Seite"]);
     expect(entries.links).toEqual([
-      { label: "SILO-Anfrage", href: "/app/external/silo-request/" },
+      { label: "SILO-Anfrage", href: "/app/external/silo-request" },
+      { label: "Neue Preisliste", href: "/app/external/silo-request/prices" },
     ]);
   });
 
@@ -346,8 +402,8 @@ describe("the badge sources", () => {
         [ReadMarkerSubject.ChangelogEntry]: 1,
       }),
     ).toEqual({
-      [AppId.Events]: 2,
-      [AppId.Changelog]: 1,
+      [toIntegratedAppKey(AppId.Events)]: 2,
+      [toIntegratedAppKey(AppId.Changelog)]: 1,
     });
   });
 });

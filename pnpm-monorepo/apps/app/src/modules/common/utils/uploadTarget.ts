@@ -4,6 +4,7 @@ import type { RoleImageAttribute, UploadCategory } from "@sam-monorepo/domain";
 export enum UploadTargetType {
   Manufacturer = "manufacturer",
   Event = "event",
+  ExternalApp = "externalApp",
   Role = "role",
   RoleTag = "roleTag",
   WikiPage = "wikiPage",
@@ -15,6 +16,10 @@ export enum ManufacturerUploadAttribute {
 
 export enum EventUploadAttribute {
   CoverImage = "coverImageId",
+}
+
+export enum ExternalAppUploadAttribute {
+  Image = "imageId",
 }
 
 export enum RoleTagUploadAttribute {
@@ -38,6 +43,10 @@ export type ImageUploadTarget = { readonly resourceId: string } & (
   | {
       readonly resourceType: UploadTargetType.Event;
       readonly resourceAttribute: EventUploadAttribute;
+    }
+  | {
+      readonly resourceType: UploadTargetType.ExternalApp;
+      readonly resourceAttribute: ExternalAppUploadAttribute;
     }
   | {
       readonly resourceType: UploadTargetType.Role;

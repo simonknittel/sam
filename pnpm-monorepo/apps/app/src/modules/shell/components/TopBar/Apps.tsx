@@ -4,6 +4,7 @@ import { useAppsContext } from "@/modules/apps/components/AppsContext";
 import { AppTile } from "@/modules/apps/components/AppTile";
 import { AppTileGrid } from "@/modules/apps/components/AppTileGrid";
 import { RedactedAppTile } from "@/modules/apps/components/RedactedAppTile";
+import { getAppKey, getAppListKey } from "@/modules/apps/utils/getAppKey";
 import { groupByFeatured } from "@/modules/apps/utils/groupByFeatured";
 import { AppKind, type AppLink } from "@/modules/apps/utils/types";
 import { Link } from "@/modules/common/components/Link";
@@ -131,14 +132,18 @@ const AppsSection = ({
       <AppTileGrid variant="compact" className="mt-2">
         {apps.map((app) =>
           app.kind === AppKind.Redacted ? (
-            <RedactedAppTile key={app.name} name={app.name} variant="compact" />
+            <RedactedAppTile
+              key={getAppListKey(app)}
+              appId={app.id}
+              variant="compact"
+            />
           ) : (
             <AppTile
-              key={app.name}
+              key={getAppListKey(app)}
               app={app}
               variant="compact"
               onClick={onNavigate}
-              dotBadgeCount={appDotBadgeCounts[app.slug]}
+              dotBadgeCount={appDotBadgeCounts[getAppKey(app)]}
             />
           ),
         )}

@@ -1,9 +1,8 @@
-import { getExternalAppBySlug } from "@/modules/apps/utils/queries/getExternalAppBySlug";
 import { requireAuthenticationPage } from "@/modules/auth/server";
-import { IframeLayout } from "@/modules/common/components/layouts/IframeLayout";
 import { generateMetadataWithTryCatch } from "@/modules/common/utils/generateMetadataWithTryCatch";
-import { resolveEmbedUrl } from "@/modules/embed-authentication/utils/resolveEmbedUrl";
-import { notFound, redirect } from "next/navigation";
+import { ExternalAppFrame } from "@/modules/external-apps/components/ExternalAppFrame";
+import { getExternalAppBySlug } from "@/modules/external-apps/queries/getExternalAppBySlug";
+import { notFound } from "next/navigation";
 
 export const generateMetadata = generateMetadataWithTryCatch(
   async (props: PageProps<"/app/external/[appSlug]">) => {
@@ -12,8 +11,8 @@ export const generateMetadata = generateMetadataWithTryCatch(
     if (!app) notFound();
 
     return {
-      title: `${app.name}`,
-      description: app.description || undefined,
+      title: app.name,
+      description: app.description ?? undefined,
     };
   },
 );
@@ -27,19 +26,15 @@ export default async function Page({
 
   const { appSlug } = await params;
   const app = await getExternalAppBySlug(appSlug);
-  if (!app) notFound();
-
-  if ("externalUrl" in app.defaultPage) redirect(app.defaultPage.externalUrl);
+  const startPage = app?.iframe.pages.at(0);
+  if (!app || !startPage) notFound();
 
   return (
-    <IframeLayout
+    <ExternalAppFrame
       title={app.name}
-      src={await resolveEmbedUrl(
-        app.defaultPage.iframeUrl,
-        session,
-        app.embedAuthentication,
-      )}
-      iframeProps={{ allow: app.iframeAllow }}
+      url={startPage.url}
+      iframe={app.iframe}
+      session={session}
     />
   );
 }

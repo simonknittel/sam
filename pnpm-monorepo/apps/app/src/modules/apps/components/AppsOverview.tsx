@@ -2,6 +2,7 @@
 
 import { parseAsArrayOf, parseAsString, useQueryState } from "nuqs";
 import { AppFilterKey, matchesAppFilter } from "../utils/appFilters";
+import { getAppListKey } from "../utils/getAppKey";
 import { groupByFeatured } from "../utils/groupByFeatured";
 import { AppKind, type AppLink } from "../utils/types";
 import { AppTile } from "./AppTile";
@@ -45,7 +46,7 @@ export const AppsOverview = ({ allApps }: Props) => {
           <AppTileGrid>
             {featured?.map((app, index) => (
               <OverviewTile
-                key={app.name}
+                key={getAppListKey(app)}
                 app={app}
                 isAboveTheFold={index < ABOVE_THE_FOLD_TILE_COUNT}
               />
@@ -55,7 +56,7 @@ export const AppsOverview = ({ allApps }: Props) => {
           <AppTileGrid className="mt-8">
             {other?.map((app, index) => (
               <OverviewTile
-                key={app.name}
+                key={getAppListKey(app)}
                 app={app}
                 isAboveTheFold={
                   (featured?.length ?? 0) + index < ABOVE_THE_FOLD_TILE_COUNT
@@ -66,15 +67,13 @@ export const AppsOverview = ({ allApps }: Props) => {
         </>
       ) : (
         <AppTileGrid>
-          {filteredApps
-            .toSorted((first, second) => first.name.localeCompare(second.name))
-            .map((app, index) => (
-              <OverviewTile
-                key={app.name}
-                app={app}
-                isAboveTheFold={index < ABOVE_THE_FOLD_TILE_COUNT}
-              />
-            ))}
+          {filteredApps.map((app, index) => (
+            <OverviewTile
+              key={getAppListKey(app)}
+              app={app}
+              isAboveTheFold={index < ABOVE_THE_FOLD_TILE_COUNT}
+            />
+          ))}
         </AppTileGrid>
       )}
     </>
@@ -87,7 +86,7 @@ interface OverviewTileProps {
 }
 
 const OverviewTile = ({ app, isAboveTheFold }: OverviewTileProps) => {
-  if (app.kind === AppKind.Redacted) return <RedactedAppTile name={app.name} />;
+  if (app.kind === AppKind.Redacted) return <RedactedAppTile appId={app.id} />;
 
   return <AppTile app={app} isAboveTheFold={isAboveTheFold} />;
 };

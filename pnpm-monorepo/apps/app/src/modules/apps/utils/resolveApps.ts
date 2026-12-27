@@ -1,27 +1,37 @@
 import type { Page } from "@/modules/common/components/layouts/DefaultLayout/Navigation";
+import { getPublicUploadUrl } from "@/modules/common/utils/getPublicUploadUrl";
+import { getExternalAppHref } from "@/modules/external-apps/utils/externalAppHref";
+import { renderExternalAppIcon } from "@/modules/external-apps/utils/externalAppIcons";
 import {
   satisfiesAnyPermissionString,
   type Actor,
+  type OpenablePublishedExternalApp,
+  type PublishedExternalApp,
 } from "@sam-monorepo/application";
-import { APP_NAMES, type ReadMarkerSubject } from "@sam-monorepo/domain";
-import { EXTERNAL_APPS, INTEGRATED_APPS } from "./INTEGRATED_APPS";
+import {
+  APP_NAMES,
+  EXTERNAL_APP_ABOUT_PAGE_SLUG,
+  toIntegratedAppKey,
+  type ReadMarkerSubject,
+} from "@sam-monorepo/domain";
+import { INTEGRATED_APPS } from "./INTEGRATED_APPS";
 import {
   AppKind,
   type AppAccessRule,
+  type AppImage,
   type AppLink,
   type AppTabDefinition,
   type CommandMenuAppEntry,
   type CommandMenuSubEntry,
   type CreateFormEntry,
   type CreateLinkEntry,
-  type ExternalAppDefinition,
   type IntegratedAppDefinition,
 } from "./types";
 
 /**
- * The functions of this file read the manifest (`INTEGRATED_APPS` and
- * `EXTERNAL_APPS`) for one actor. The queries of the module bind them to the
- * request.
+ * The functions of this file read the manifest (`INTEGRATED_APPS`) for one
+ * actor, and add the external apps from the database. The queries of the
+ * module bind them to the request.
  */
 
 export const isAllowedByRule = async (
@@ -46,14 +56,6 @@ export const getPageAccessRule = (
       requestPath.startsWith(`${pageRule.path}/`),
   )?.access ?? app.access;
 
-export const findExternalApp = (slug: string) =>
-  EXTERNAL_APPS.find((app) => app.slug === slug) ?? null;
-
-const getExternalAppHref = (app: ExternalAppDefinition) =>
-  "externalUrl" in app.defaultPage
-    ? app.defaultPage.externalUrl
-    : `/app/external/${app.slug}`;
-
 const filterAllowed = async <Item extends { readonly access?: AppAccessRule }>(
   items: readonly Item[],
   actor: Actor,
@@ -69,64 +71,80 @@ const toIntegratedAppLink = async (
   app: IntegratedAppDefinition,
   actor: Actor,
 ): Promise<AppLink> => {
-  const name = APP_NAMES[app.id];
-
   if (!(await isAllowedByRule(app.access, actor)))
     return {
       kind: AppKind.Redacted,
-      name,
+      id: app.id,
       tags: app.tags,
       featured: app.featured,
     };
 
   return {
     kind: AppKind.Integrated,
-    name,
+    name: APP_NAMES[app.id],
     slug: app.id,
     href: app.href,
     description: app.description,
-    imageSrc: app.imageSrc,
+    image: app.imageSrc && { src: app.imageSrc, isUnoptimized: false },
     tags: app.tags,
     featured: app.featured,
-    opensExternally: false,
     aboutHref: null,
   };
 };
 
-const toExternalAppLink = async (
-  app: ExternalAppDefinition,
-  actor: Actor,
-): Promise<AppLink> => {
-  if (!(await isAllowedByRule(app.access, actor)))
-    return {
-      kind: AppKind.Redacted,
-      name: app.name,
-      tags: app.tags,
-      featured: app.featured,
-    };
+const UNOPTIMIZED_MIME_TYPES: readonly string[] = [
+  "image/svg+xml",
+  "image/gif",
+];
+
+const toExternalAppImage = (
+  image: OpenablePublishedExternalApp["image"],
+): AppImage | null =>
+  image && {
+    src: getPublicUploadUrl(image.id),
+    isUnoptimized: UNOPTIMIZED_MIME_TYPES.includes(image.mimeType),
+  };
+
+const toExternalAppLink = (app: PublishedExternalApp): AppLink => {
+  const base = { tags: app.tags, featured: app.isFeatured };
+  if (!app.canOpen) return { ...base, kind: AppKind.Redacted, id: app.id };
 
   return {
+    ...base,
     kind: AppKind.External,
     name: app.name,
     slug: app.slug,
-    href: getExternalAppHref(app),
+    href: getExternalAppHref(app.slug),
     description: app.description,
-    imageSrc: app.imageSrc,
-    tags: app.tags,
-    featured: app.featured,
-    opensExternally: "externalUrl" in app.defaultPage,
-    aboutHref: `/app/external/${app.slug}/about`,
+    image: toExternalAppImage(app.image),
+    aboutHref: getExternalAppHref(app.slug, EXTERNAL_APP_ABOUT_PAGE_SLUG),
   };
 };
 
-/** An app that the actor may not open stays in the list, redacted */
-export const resolveAppLinks = async (actor: Actor): Promise<AppLink[]> =>
-  Promise.all([
-    ...Object.values(INTEGRATED_APPS).map((app) =>
-      toIntegratedAppLink(app, actor),
-    ),
-    ...EXTERNAL_APPS.map((app) => toExternalAppLink(app, actor)),
-  ]);
+/**
+ * Sorted by name. An app that the actor may not open stays in the list,
+ * redacted. The browser cannot sort the list, because these apps have no name
+ * there.
+ */
+export const resolveAppLinks = async (
+  actor: Actor,
+  externalApps: readonly PublishedExternalApp[],
+): Promise<AppLink[]> => {
+  const integratedLinks = await Promise.all(
+    Object.values(INTEGRATED_APPS).map(async (app) => ({
+      name: APP_NAMES[app.id],
+      link: await toIntegratedAppLink(app, actor),
+    })),
+  );
+  const externalLinks = externalApps.map((app) => ({
+    name: app.name,
+    link: toExternalAppLink(app),
+  }));
+
+  return [...integratedLinks, ...externalLinks]
+    .toSorted((first, second) => first.name.localeCompare(second.name, "de"))
+    .map(({ link }) => link);
+};
 
 /** Empty for an actor without access to the app */
 export const resolveNavigationTabs = async (
@@ -206,6 +224,7 @@ const resolveCommandMenuTabs = async (
 /** Only the apps that the actor may open */
 export const resolveCommandMenuEntries = async (
   actor: Actor,
+  externalApps: readonly PublishedExternalApp[],
 ): Promise<CommandMenuAppEntry[]> => {
   const integratedEntries = await Promise.all(
     (await filterAllowed(Object.values(INTEGRATED_APPS), actor)).map(
@@ -225,17 +244,17 @@ export const resolveCommandMenuEntries = async (
     ),
   );
 
-  const externalEntries = (await filterAllowed(EXTERNAL_APPS, actor)).map(
-    (app): CommandMenuAppEntry => ({
+  const externalEntries = externalApps
+    .filter((app) => app.canOpen)
+    .map((app): CommandMenuAppEntry => ({
       slug: `external-${app.slug}`,
       label: app.name,
       keywords: [],
-      icon: app.icon,
-      href: `/app/external/${app.slug}`,
+      icon: renderExternalAppIcon(app.icon),
+      href: getExternalAppHref(app.slug),
       subEntries: null,
       tabs: [],
-    }),
-  );
+    }));
 
   return [...integratedEntries, ...externalEntries];
 };
@@ -251,6 +270,7 @@ export interface CreateEntries {
  */
 export const resolveCreateEntries = async (
   actor: Actor,
+  externalApps: readonly PublishedExternalApp[],
 ): Promise<CreateEntries> => {
   const forms = (
     await filterAllowed(
@@ -265,18 +285,20 @@ export const resolveCreateEntries = async (
     form: definition.form,
   }));
 
-  const links = (await filterAllowed(EXTERNAL_APPS, actor)).flatMap((app) =>
-    app.createLinks.map((link): CreateLinkEntry => ({
-      label: link.title,
-      href: `/app/external/${app.slug}/${link.slug}`,
-    })),
-  );
+  const links = externalApps
+    .filter((app) => app.canOpen)
+    .flatMap((app) =>
+      app.createMenuPages.map((page): CreateLinkEntry => ({
+        label: page.title,
+        href: getExternalAppHref(app.slug, page.slug),
+      })),
+    );
 
   return { forms, links };
 };
 
 /**
- * The sum of the badge sources of each app, by the slug of the app. An app
+ * The sum of the badge sources of each app, by the key of the app. An app
  * without a count above 0 is not in the result.
  */
 export const resolveAppDotBadgeCounts = (
@@ -285,7 +307,7 @@ export const resolveAppDotBadgeCounts = (
   const countsByApp = Object.values(INTEGRATED_APPS).map(
     (app) =>
       [
-        app.id,
+        toIntegratedAppKey(app.id),
         app.badgeSources.reduce(
           (sum, subject) => sum + newItemCounts[subject],
           0,

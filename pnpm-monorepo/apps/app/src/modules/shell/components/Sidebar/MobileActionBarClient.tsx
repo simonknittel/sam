@@ -1,6 +1,7 @@
 "use client";
 
 import { useAppsContext } from "@/modules/apps/components/AppsContext";
+import { getAppKey } from "@/modules/apps/utils/getAppKey";
 import { groupByFeatured } from "@/modules/apps/utils/groupByFeatured";
 import {
   AppKind,
@@ -63,12 +64,12 @@ export const MobileActionBarClient = ({ supportHref }: Props) => {
 
   const renderAppLinks = (sectionApps: AppLink[]) =>
     sectionApps.filter(isLinkedApp).map((app) => (
-      <li key={app.name}>
+      <li key={getAppKey(app)}>
         <AppLink
           app={app}
           isCurrent={app === currentApp}
           pathname={pathname}
-          hasUnreadDot={Boolean(appDotBadgeCounts[app.slug])}
+          hasUnreadDot={Boolean(appDotBadgeCounts[getAppKey(app)])}
         />
       </li>
     ));

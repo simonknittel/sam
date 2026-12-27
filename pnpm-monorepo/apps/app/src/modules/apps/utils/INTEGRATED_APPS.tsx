@@ -1,5 +1,3 @@
-import payslipScreenshot from "@/assets/payslip-screenshot.png";
-import siloAnfrageScreenshot from "@/assets/silo-anfrage-screenshot.png";
 import accountScreenshot from "@/modules/account/assets/screenshot.png";
 import auecWalletScreenshot from "@/modules/auec-wallet/assets/screenshot.png";
 import avatarCreatorScreenshot from "@/modules/avatar-creator/assets/screenshot.png";
@@ -35,8 +33,7 @@ import {
   canUseRemoteControlProgram,
   type Actor,
 } from "@sam-monorepo/application";
-import { AppId, ReadMarkerSubject } from "@sam-monorepo/domain";
-import { AiOutlineForm } from "react-icons/ai";
+import { AppId, AppTag, ReadMarkerSubject } from "@sam-monorepo/domain";
 import {
   FaBookOpen,
   FaBullhorn,
@@ -49,15 +46,12 @@ import {
   FaLock,
   FaPiggyBank,
   FaRobot,
-  FaShoppingBasket,
   FaTools,
   FaUser,
 } from "react-icons/fa";
 import {
-  FaBarsProgress,
   FaCodePullRequest,
   FaFileArrowUp,
-  FaFileInvoiceDollar,
   FaGaugeHigh,
   FaSatelliteDish,
   FaScaleBalanced,
@@ -85,12 +79,10 @@ import {
   CreateWikiPageGlobalForm,
 } from "./createFormComponents";
 import {
-  AppTag,
   CommandMenuPage,
   CreateFormId,
   CreateFormWidth,
   type AppAccessRule,
-  type ExternalAppDefinition,
   type IntegratedApps,
 } from "./types";
 
@@ -1018,112 +1010,3 @@ export const INTEGRATED_APPS: IntegratedApps = {
     badgeSources: [],
   },
 };
-
-/**
- * Apps that other teams develop and operate outside of SAM. Do not change a
- * slug, see `AppKeyNamespace`.
- */
-export const EXTERNAL_APPS: readonly ExternalAppDefinition[] = [
-  {
-    id: "cmfavc1fu0000eo9v2ff6bfh2",
-    name: "SILO-Anfrage",
-    slug: "silo-request",
-    icon: <AiOutlineForm />,
-    imageSrc: siloAnfrageScreenshot,
-    description:
-      "Hier kannst du Materialeinträge anmelden, aktuelle Angebote und Preislisten anfordern.",
-    tags: [AppTag.Economics],
-    featured: true,
-    access: {},
-    defaultPage: {
-      iframeUrl:
-        "https://docs.google.com/forms/d/e/1FAIpQLSeHEgpv4GmnZhu7MS2aQc9zgETWQw8tusJ7oaGLsyuHeD1LMw/viewform",
-    },
-    pages: [],
-    createLinks: [
-      {
-        title: "SILO-Anfrage",
-        slug: "",
-      },
-    ],
-    team: [
-      {
-        handle: "Waffelkeks",
-      },
-    ],
-  },
-  {
-    id: "mwibr68eokqvhw23c3r7msih",
-    name: "Scrapper's Codex",
-    slug: "scrappers-codex",
-    icon: <FaShoppingBasket />,
-    imageSrc: null,
-    description:
-      "Verkaufe einfach und schnell deinen Loot gewinnbringend über den Schwarzmarkt der Org",
-    tags: [AppTag.Economics],
-    featured: true,
-    access: {},
-    defaultPage: {
-      iframeUrl:
-        "https://docs.google.com/spreadsheets/d/1W0vy49cM3f6v-OeDrvxB79fd-EUmAxHttJHqOurezvg",
-    },
-    pages: [],
-    createLinks: [],
-    team: [
-      {
-        handle: "Salbei",
-      },
-      {
-        handle: "Waffelkeks",
-      },
-    ],
-  },
-  {
-    id: "dicld2d3ciqvi3fs6i5jxw60",
-    name: "Projekte",
-    slug: "projects",
-    icon: <FaBarsProgress />,
-    imageSrc: null,
-    description: "Verfolge den Fortschritt unserer Org-internen Projekte",
-    tags: [AppTag.Economics],
-    featured: false,
-    access: {},
-    defaultPage: {
-      iframeUrl:
-        "https://script.google.com/macros/s/AKfycbwDnz0ooW3_sTLz-y7zSJsNJMyEbzpm-2BdJnmSNCdr9Rxk8171Z60Xj5ACgqNCnlEjrg/exec",
-    },
-    pages: [],
-    createLinks: [],
-    team: [
-      {
-        handle: "GeronBraginson",
-      },
-      {
-        handle: "Redilian",
-      },
-    ],
-  },
-  {
-    id: "j9u0oufr7x52vcfn352ec15j",
-    name: "SC Payslip",
-    slug: "payslip",
-    icon: <FaFileInvoiceDollar />,
-    imageSrc: payslipScreenshot,
-    description:
-      "Teile den Gewinn deiner Crew fair auf und erfahre, wer wem wie viel aUEC überweisen muss",
-    tags: [AppTag.Economics],
-    featured: false,
-    access: {},
-    defaultPage: {
-      iframeUrl: "https://payslip.cheesy.cloud/",
-    },
-    pages: [],
-    createLinks: [],
-    team: [
-      {
-        handle: "Mittelalter_Gouda",
-      },
-    ],
-    iframeAllow: "clipboard-write",
-  },
-];

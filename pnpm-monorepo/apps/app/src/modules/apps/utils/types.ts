@@ -1,5 +1,4 @@
 import type { Page } from "@/modules/common/components/layouts/DefaultLayout/Navigation";
-import type { EmbedAuthentication } from "@/modules/embed-authentication/utils/types";
 import type { Actor } from "@sam-monorepo/application";
 import type { AppId, AppTag, ReadMarkerSubject } from "@sam-monorepo/domain";
 import type { StaticImageData } from "next/image";
@@ -114,16 +113,6 @@ export interface CreateFormDefinition {
   readonly form: ComponentType<CreateFormProps>;
 }
 
-interface AppDefinitionBase {
-  readonly description: string;
-  readonly imageSrc: StaticImageData | null;
-  /** In Ctrl+K and in the mobile action bar */
-  readonly icon: ReactElement;
-  readonly tags: readonly AppTag[];
-  readonly featured: boolean;
-  readonly access: AppAccessRule;
-}
-
 /** Pages of an app with their own rule instead of the rule of the app */
 export interface AppPageRule {
   /** The route of the pages, also of its sub-routes */
@@ -132,12 +121,17 @@ export interface AppPageRule {
 }
 
 /** An entry of `INTEGRATED_APPS`: everything that the shell knows of an app */
-export interface IntegratedAppDefinition<
-  Id extends AppId = AppId,
-> extends AppDefinitionBase {
+export interface IntegratedAppDefinition<Id extends AppId = AppId> {
   /** Also the slug of the app, see `AppId` */
   readonly id: Id;
   readonly href: string;
+  readonly description: string;
+  readonly imageSrc: StaticImageData | null;
+  /** In Ctrl+K and in the mobile action bar */
+  readonly icon: ReactElement;
+  readonly tags: readonly AppTag[];
+  readonly featured: boolean;
+  readonly access: AppAccessRule;
   /** The exceptions from the rule of the app, see `authorizeAppPage()` */
   readonly pageRules?: readonly AppPageRule[];
   readonly commandMenu: AppCommandMenuDefinition;
@@ -157,62 +151,6 @@ export type IntegratedApps = {
   readonly [Id in AppId]: IntegratedAppDefinition<Id>;
 };
 
-interface DefaultPageIframe {
-  readonly iframeUrl: string;
-}
-
-interface DefaultPageExternal {
-  readonly externalUrl: string;
-}
-
-interface CreateLink {
-  readonly title: string;
-  readonly slug: string;
-}
-
-interface TeamMember {
-  readonly handle: string;
-}
-
-export type ExternalAppPage =
-  | {
-      readonly title: string;
-      readonly slug: string;
-      readonly iframeUrl: string;
-    }
-  | {
-      readonly title: string;
-      readonly externalUrl: string;
-    }
-  | {
-      readonly title: string;
-      readonly slug: string;
-    };
-
-/** An entry of `EXTERNAL_APPS` */
-export interface ExternalAppDefinition extends AppDefinitionBase {
-  readonly id: string;
-  readonly name: string;
-  /** A separate namespace from the integrated apps, see `AppKeyNamespace` */
-  readonly slug: string;
-  readonly defaultPage: DefaultPageIframe | DefaultPageExternal;
-  readonly pages: readonly ExternalAppPage[];
-  readonly createLinks: readonly CreateLink[];
-  readonly team: readonly TeamMember[];
-  readonly iframeSandbox?: string;
-  /**
-   * The `allow` attribute of all iframes of the app, for example
-   * `clipboard-write`. Without it, the browser refuses such a feature to a
-   * page of a different origin.
-   */
-  readonly iframeAllow?: string;
-  /**
-   * Set only for apps that can verify our tokens and that we control. All
-   * iframe URLs of the app receive one.
-   */
-  readonly embedAuthentication?: EmbedAuthentication;
-}
-
 export enum AppKind {
   Integrated = "integrated",
   External = "external",
@@ -220,26 +158,34 @@ export enum AppKind {
 }
 
 interface AppLinkBase {
-  readonly name: string;
   readonly tags: readonly AppTag[];
   readonly featured: boolean;
+}
+
+/** The screenshot of an app: a file of the app, or an upload */
+export interface AppImage {
+  readonly src: StaticImageData | string;
+  readonly isUnoptimized: boolean;
 }
 
 /** An app that the viewer may open, as the tiles and the lists show it */
 export interface OpenableAppLink extends AppLinkBase {
   readonly kind: AppKind.Integrated | AppKind.External;
+  readonly name: string;
   readonly slug: string;
   readonly href: string;
-  readonly description: string;
-  readonly imageSrc: StaticImageData | null;
-  /** An external app that opens outside the shell */
-  readonly opensExternally: boolean;
+  readonly description: string | null;
+  readonly image: AppImage | null;
   readonly aboutHref: string | null;
 }
 
-/** An app that the viewer may not open: only its name, for the rotation */
+/**
+ * An app that the viewer may not open. It has no name, because the browser of
+ * the viewer gets this entry.
+ */
 export interface RedactedAppLink extends AppLinkBase {
   readonly kind: AppKind.Redacted;
+  readonly id: string;
 }
 
 export type AppLink = OpenableAppLink | RedactedAppLink;

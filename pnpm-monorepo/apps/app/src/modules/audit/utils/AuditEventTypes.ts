@@ -24,6 +24,7 @@ import {
   WebPushPruneReason,
   type AuditAccessGrant,
   type AuditEventDataByType,
+  type AuditExternalApp,
 } from "@sam-monorepo/domain";
 
 /**
@@ -157,6 +158,30 @@ const formatAccessGrant = ({
 
 const formatAccessGrants = (grants: readonly AuditAccessGrant[]) =>
   grants.map(formatAccessGrant).join(", ") || "no grants";
+
+const EXTERNAL_APP_EXAMPLE: AuditExternalApp = {
+  name: "SC Payslip",
+  slug: "payslip",
+  description: null,
+  icon: "invoice",
+  tags: ["economics"],
+  isFeatured: false,
+  isPublished: true,
+  imageId: null,
+  iframe: null,
+};
+
+const formatChangedExternalAppFields = (
+  previousExternalApp: AuditExternalApp,
+  newExternalApp: AuditExternalApp,
+) =>
+  (Object.keys(newExternalApp) as (keyof AuditExternalApp)[])
+    .filter(
+      (field) =>
+        JSON.stringify(previousExternalApp[field]) !==
+        JSON.stringify(newExternalApp[field]),
+    )
+    .join(", ");
 
 const toReadMessage = (subject: string, data: { arguments: object }) =>
   `${subject}: ${JSON.stringify(data.arguments)}`;
@@ -3931,6 +3956,41 @@ export const AuditEventDefinitions: {
       `Game patch deleted: ${formatGamePatch(data)} (${data.gamePatchId})`,
   },
 
+  [AuditEventType.EXTERNAL_APP_CREATED]: {
+    type: AuditEventType.EXTERNAL_APP_CREATED,
+    app: SystemLogArea.Other,
+    data: {
+      externalAppId: "string",
+      externalApp: EXTERNAL_APP_EXAMPLE,
+    },
+    message: (data) =>
+      `External app "${data.externalApp.name}" created (${data.externalAppId})`,
+  },
+
+  [AuditEventType.EXTERNAL_APP_UPDATED]: {
+    type: AuditEventType.EXTERNAL_APP_UPDATED,
+    app: SystemLogArea.Other,
+    data: {
+      externalAppId: "string",
+      previousExternalApp: EXTERNAL_APP_EXAMPLE,
+      newExternalApp: { ...EXTERNAL_APP_EXAMPLE, isFeatured: true },
+    },
+    message: (data) =>
+      `External app "${data.newExternalApp.name}" updated: ${formatChangedExternalAppFields(data.previousExternalApp, data.newExternalApp)} (${data.externalAppId})`,
+  },
+
+  [AuditEventType.EXTERNAL_APP_DELETED]: {
+    type: AuditEventType.EXTERNAL_APP_DELETED,
+    app: SystemLogArea.Other,
+    data: {
+      externalAppId: "string",
+      externalApp: EXTERNAL_APP_EXAMPLE,
+      grants: [],
+    },
+    message: (data) =>
+      `External app "${data.externalApp.name}" deleted (${data.externalAppId})`,
+  },
+
   [AuditEventType.SETTING_UPDATED]: {
     type: AuditEventType.SETTING_UPDATED,
     app: SystemLogArea.Settings,
@@ -3967,6 +4027,13 @@ export const AuditEventDefinitions: {
     app: SystemLogArea.Other,
     data: { arguments: {} },
     message: (data) => toReadMessage("Game patches listed", data),
+  },
+
+  [AuditEventType.EXTERNAL_APPS_LISTED]: {
+    type: AuditEventType.EXTERNAL_APPS_LISTED,
+    app: SystemLogArea.Other,
+    data: { arguments: {} },
+    message: (data) => toReadMessage("External apps listed", data),
   },
 
   [AuditEventType.GAME_MFD_DASHBOARDS_LISTED]: {

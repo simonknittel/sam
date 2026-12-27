@@ -6,6 +6,7 @@ import type { AppLink } from "../utils/types";
 
 interface AppsContext {
   readonly apps: readonly AppLink[] | null;
+  /** By the key of the app (see `getAppKey()`) */
   readonly appDotBadgeCounts: Record<string, number>;
   readonly favoriteAppKeys: ReadonlySet<string>;
   readonly setAppFavorite: (appKey: string, isFavorite: boolean) => void;
