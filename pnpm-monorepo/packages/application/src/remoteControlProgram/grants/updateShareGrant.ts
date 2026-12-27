@@ -23,8 +23,9 @@ import { signalAccessChange } from "./signalAccessChange.js";
  * of the grant after the change, with the rules of `createShareGrant()`. The
  * operation cannot change, thus a grant keeps its kind. These values of the
  * grant stay possible: its roles and its event that the owner cannot see any
- * more, and its start before the live window. A history grant keeps its
- * start. Writes `REMOTE_CONTROL_PROGRAM_SHARE_GRANT_UPDATED`.
+ * more, its exceptions whose citizen was deleted, and its start before the
+ * live window. A history grant keeps its start. Writes
+ * `REMOTE_CONTROL_PROGRAM_SHARE_GRANT_UPDATED_V2`.
  *
  * The loaders of the access keep no cache, thus the next read and the next
  * lookup of the viewers apply the change. The watching grantees of a live
@@ -66,7 +67,7 @@ export const updateShareGrant = (
       now,
       previousGrant,
     );
-    const { granteeRoleIds, ...columns } = fields;
+    const { granteeRoleIds, excludedCitizenIds, ...columns } = fields;
 
     // A grant that the owner revokes at the same time stays revoked
     const grant = await context.prisma.shareGrant.update({
@@ -77,13 +78,17 @@ export const updateShareGrant = (
           deleteMany: {},
           create: granteeRoleIds.map((roleId) => ({ roleId })),
         },
+        excludedCitizens: {
+          deleteMany: {},
+          create: excludedCitizenIds.map((citizenId) => ({ citizenId })),
+        },
       },
       select: OWN_SHARE_GRANT_SELECT,
     });
 
     await context.audit.create([
       {
-        type: AuditEventType.REMOTE_CONTROL_PROGRAM_SHARE_GRANT_UPDATED,
+        type: AuditEventType.REMOTE_CONTROL_PROGRAM_SHARE_GRANT_UPDATED_V2,
         data: {
           grantId: grant.id,
           ownerCitizenId: citizen.id,
@@ -94,6 +99,9 @@ export const updateShareGrant = (
             ({ roleId }) => roleId,
           ),
           previousGranteeEventId: previousGrant.granteeEventId,
+          previousExcludedCitizenIds: previousGrant.excludedCitizens.map(
+            ({ citizenId }) => citizenId,
+          ),
           previousCapabilityIds: previousGrant.capabilityIds,
           previousActionNames: previousGrant.actionNames,
           previousStartsAt: previousGrant.startsAt,

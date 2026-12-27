@@ -2,6 +2,7 @@ import {
   ShareGrantGranteeKind as GranteeKind,
   type Event,
   type ShareGrant,
+  type ShareGrantExcludedCitizen,
   type ShareGrantGranteeRole,
 } from "@sam-monorepo/database/browser";
 import { getEventEndTime } from "../events/eventEndTime.js";
@@ -34,6 +35,12 @@ export { GranteeKind };
  * above this, and bounds the rows of each delivery.
  */
 export const MAXIMUM_GRANTEE_ROLES = 50;
+
+/**
+ * The exceptions of one grant. An owner usually excludes some citizens. 50
+ * is far above this, and bounds the rows of each delivery.
+ */
+export const MAXIMUM_EXCLUDED_CITIZENS = 50;
 
 /**
  * The owners that one consumer can watch and read at a time, for example the
@@ -95,6 +102,11 @@ export type ShareGrantSource = Readonly<
   >
 > & {
   readonly granteeRoles: readonly Pick<ShareGrantGranteeRole, "roleId">[];
+  /** The exceptions of the grant (see `isGrantee()`) */
+  readonly excludedCitizens: readonly Pick<
+    ShareGrantExcludedCitizen,
+    "citizenId"
+  >[];
 };
 
 export interface RemoteControlProgramViewer {
@@ -163,9 +175,11 @@ export interface ReadAccessInput {
 const UNLIMITED_TIME_RANGE: VisibleTimeRange = { start: null, end: null };
 
 /**
- * True when the grant names the viewer as a grantee. It does not check the
- * owner, the capabilities, the operations, the validity and the permissions
- * (see `getEffectiveReadAccess()`).
+ * True when the grant names the viewer as a grantee and does not exclude the
+ * viewer. An exception applies only to its grant: a different grant can
+ * still give the viewer access. It does not check the owner, the
+ * capabilities, the operations, the validity and the permissions (see
+ * `getEffectiveReadAccess()`).
  */
 export const isGrantee = (
   grant: ShareGrantSource,
@@ -174,6 +188,13 @@ export const isGrantee = (
     "citizenId" | "roleIds" | "eventIds"
   >,
 ) => {
+  if (
+    grant.excludedCitizens.some(
+      ({ citizenId }) => citizenId === viewer.citizenId,
+    )
+  )
+    return false;
+
   switch (grant.granteeKind) {
     case GranteeKind.citizen:
       return grant.granteeCitizenId === viewer.citizenId;

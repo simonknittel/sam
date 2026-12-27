@@ -345,6 +345,7 @@ export enum AuditEventType {
   /** @deprecated Superseded by REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V4 (adds the actions of a grant for actions) */
   REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V3 = "REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V3",
   REMOTE_CONTROL_PROGRAM_ACTION_REQUEST_COMPLETED = "REMOTE_CONTROL_PROGRAM_ACTION_REQUEST_COMPLETED",
+  /** @deprecated Superseded by REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V5 (adds the exceptions of the grant) */
   REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V4 = "REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V4",
   /** @deprecated Superseded by SETTING_UPDATED (the inbox switch moved to the Setting table) */
   INBOX_AUTO_OPEN_SETTING_UPDATED = "INBOX_AUTO_OPEN_SETTING_UPDATED",
@@ -360,7 +361,10 @@ export enum AuditEventType {
   GAME_MFD_DASHBOARD_UPDATED = "GAME_MFD_DASHBOARD_UPDATED",
   GAME_MFD_DASHBOARD_DUPLICATED = "GAME_MFD_DASHBOARD_DUPLICATED",
   GAME_MFD_DASHBOARD_DELETED = "GAME_MFD_DASHBOARD_DELETED",
+  /** @deprecated Superseded by REMOTE_CONTROL_PROGRAM_SHARE_GRANT_UPDATED_V2 (adds the exceptions of the grant) */
   REMOTE_CONTROL_PROGRAM_SHARE_GRANT_UPDATED = "REMOTE_CONTROL_PROGRAM_SHARE_GRANT_UPDATED",
+  REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V5 = "REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V5",
+  REMOTE_CONTROL_PROGRAM_SHARE_GRANT_UPDATED_V2 = "REMOTE_CONTROL_PROGRAM_SHARE_GRANT_UPDATED_V2",
   // The read accesses, see `READ_AUDIT_EVENT_TYPES`
   /** @deprecated Superseded by USER_READ (the tool get_user replaced get_current_user) */
   CURRENT_USER_READ = "CURRENT_USER_READ",
@@ -2386,6 +2390,9 @@ export interface AuditEventDataByType {
    * is the end of the event at the creation. `actionNames` has values only
    * for a grant for actions (the operation `request`): the game actions that
    * the grantee can request (decision 67).
+   *
+   * Deprecated: `REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V5` also holds
+   * the exceptions of the grant.
    */
   [AuditEventType.REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V4]: {
     grantId: string;
@@ -2403,9 +2410,39 @@ export interface AuditEventDataByType {
   };
 
   /**
+   * The owner made a grant. The actor is the owner. The times are the times
+   * of the relay. `granteeCitizenId` is set only for the grantee kind
+   * "citizen", `granteeRoleIds` has values only for the grantee kind "role",
+   * and `granteeEventId` is set only for the grantee kind
+   * "event_participants". The end of the preset "until the end of the event"
+   * is the end of the event at the creation. `actionNames` has values only
+   * for a grant for actions (the operation `request`): the game actions that
+   * the grantee can request (decision 67). `excludedCitizenIds` are the
+   * exceptions: the citizens who get no access from the grant.
+   */
+  [AuditEventType.REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V5]: {
+    grantId: string;
+    ownerCitizenId: string;
+    granteeKind: GranteeKind;
+    granteeCitizenId: string | null;
+    granteeRoleIds: string[];
+    granteeEventId: string | null;
+    excludedCitizenIds: string[];
+    capabilityIds: CapabilityId[];
+    operations: GrantOperation[];
+    actionNames: GameActionName[];
+    startsAt: Date;
+    /** Null: no end */
+    endsAt: Date | null;
+  };
+
+  /**
    * The owner changed an active grant. The actor is the owner. The fields have
    * the rules of `REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V4`. A change
    * never changes the operation, thus the kind of the grant stays.
+   *
+   * Deprecated: `REMOTE_CONTROL_PROGRAM_SHARE_GRANT_UPDATED_V2` also holds
+   * the exceptions of the grant.
    */
   [AuditEventType.REMOTE_CONTROL_PROGRAM_SHARE_GRANT_UPDATED]: {
     grantId: string;
@@ -2419,6 +2456,38 @@ export interface AuditEventDataByType {
     granteeRoleIds: string[];
     previousGranteeEventId: string | null;
     granteeEventId: string | null;
+    /** Text: an old grant can have a capability that SAM does not know any more */
+    previousCapabilityIds: string[];
+    capabilityIds: CapabilityId[];
+    /** Text: an old grant can have an action that SAM does not know any more */
+    previousActionNames: string[];
+    actionNames: GameActionName[];
+    previousStartsAt: Date;
+    startsAt: Date;
+    /** Null: no end */
+    previousEndsAt: Date | null;
+    endsAt: Date | null;
+  };
+
+  /**
+   * The owner changed an active grant. The actor is the owner. The fields have
+   * the rules of `REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V5`. A change
+   * never changes the operation, thus the kind of the grant stays.
+   */
+  [AuditEventType.REMOTE_CONTROL_PROGRAM_SHARE_GRANT_UPDATED_V2]: {
+    grantId: string;
+    ownerCitizenId: string;
+    operations: GrantOperation[];
+    previousGranteeKind: GranteeKind;
+    granteeKind: GranteeKind;
+    previousGranteeCitizenId: string | null;
+    granteeCitizenId: string | null;
+    previousGranteeRoleIds: string[];
+    granteeRoleIds: string[];
+    previousGranteeEventId: string | null;
+    granteeEventId: string | null;
+    previousExcludedCitizenIds: string[];
+    excludedCitizenIds: string[];
     /** Text: an old grant can have a capability that SAM does not know any more */
     previousCapabilityIds: string[];
     capabilityIds: CapabilityId[];

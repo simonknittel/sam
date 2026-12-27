@@ -13,6 +13,8 @@ export enum ShareGrantErrorMessage {
    * (`otherRole;read` with the id of the role)
    */
   GranteeRoleNotFound = "A role of the grant does not exist",
+  /** A `ValidationError`: an exception does not exist or is deleted */
+  ExcludedCitizenNotFound = "An excluded citizen of the grant does not exist",
   /**
    * A `ValidationError`: the event does not exist, is deleted, or the owner
    * cannot see it, or the owner is not an active participant, a manager or

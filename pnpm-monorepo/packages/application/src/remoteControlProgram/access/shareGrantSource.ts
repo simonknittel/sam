@@ -16,6 +16,7 @@ export const SHARE_GRANT_SOURCE_SELECT = {
   granteeCitizenId: true,
   granteeEventId: true,
   granteeRoles: { select: { roleId: true } },
+  excludedCitizens: { select: { citizenId: true } },
   capabilityIds: true,
   operations: true,
   actionNames: true,

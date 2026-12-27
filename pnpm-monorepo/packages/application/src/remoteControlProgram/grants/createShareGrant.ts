@@ -32,7 +32,7 @@ import { signalAccessChange } from "./signalAccessChange.js";
  * event of the grantee kind "event_participants" is an event of
  * `createShareableEventWhere()` that did not end, and the end of the preset
  * until the end of the event is a copy of the end of the event. Writes
- * `REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V4`. The grantees of a live
+ * `REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V5`. The grantees of a live
  * grant who already watch the owner get `ACCESS_CHANGED_EVENT_NAME`, thus their
  * consumers of the states show the values at once.
  *
@@ -59,7 +59,7 @@ export const createShareGrant = (
       now,
       null,
     );
-    const { granteeRoleIds, ...columns } = fields;
+    const { granteeRoleIds, excludedCitizenIds, ...columns } = fields;
 
     const grant = await context.prisma.$transaction(async (transaction) => {
       // Two parallel creations of one owner wait for each other, thus they cannot both pass the limit
@@ -78,6 +78,9 @@ export const createShareGrant = (
           granteeRoles: {
             create: granteeRoleIds.map((roleId) => ({ roleId })),
           },
+          excludedCitizens: {
+            create: excludedCitizenIds.map((citizenId) => ({ citizenId })),
+          },
         },
         select: OWN_SHARE_GRANT_SELECT,
       });
@@ -85,7 +88,7 @@ export const createShareGrant = (
 
     await context.audit.create([
       {
-        type: AuditEventType.REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V4,
+        type: AuditEventType.REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V5,
         data: { grantId: grant.id, ownerCitizenId: citizen.id, ...fields },
         createdById: actor.userId,
       },

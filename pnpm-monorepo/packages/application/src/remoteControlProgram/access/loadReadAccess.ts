@@ -59,14 +59,15 @@ const toViewer = (
 });
 
 /**
- * The grants that name the viewer as a grantee now: the citizen, a role or
- * an event of the viewer, or everyone. A relation filter matches the grants
- * to the members of an event.
+ * The grants that name the viewer as a grantee now and do not exclude the
+ * viewer: the citizen, a role or an event of the viewer, or everyone. A
+ * relation filter matches the grants to the members of an event.
  */
 const createGrantOfViewerWhere = (
   citizenId: string,
   actor: Actor,
 ): Prisma.ShareGrantWhereInput => ({
+  excludedCitizens: { none: { citizenId } },
   OR: [
     { granteeKind: GranteeKind.citizen, granteeCitizenId: citizenId },
     {

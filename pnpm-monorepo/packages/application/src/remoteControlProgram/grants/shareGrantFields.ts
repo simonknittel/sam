@@ -13,6 +13,7 @@ import {
   GrantValidityProblem,
   isHistoryGranteeKind,
   LIVE_WINDOW_HOURS,
+  MAXIMUM_EXCLUDED_CITIZENS,
   MAXIMUM_GRANTEE_ROLES,
   READABLE_CAPABILITY_IDS,
   readableCapabilityIdSchema,
@@ -68,17 +69,29 @@ const validitySchema = z.discriminatedUnion("kind", [
   }),
 ]);
 
+/** One citizen as the grantee has no exceptions */
+const exceptionFields = {
+  excluded_citizen_ids: z
+    .array(idSchema)
+    .max(MAXIMUM_EXCLUDED_CITIZENS)
+    .describe(
+      "The exceptions: these citizens get no access from this grant. A different grant can still give them access.",
+    ),
+};
+
 const granteeSchema = z
   .discriminatedUnion("kind", [
     z.object({ kind: z.literal(GranteeKind.citizen), citizen_id: idSchema }),
     z.object({
       kind: z.literal(GranteeKind.role),
       role_ids: z.array(idSchema).min(1).max(MAXIMUM_GRANTEE_ROLES),
+      ...exceptionFields,
     }),
-    z.object({ kind: z.literal(GranteeKind.everyone) }),
+    z.object({ kind: z.literal(GranteeKind.everyone), ...exceptionFields }),
     z.object({
       kind: z.literal(GranteeKind.event_participants),
       event_id: idSchema,
+      ...exceptionFields,
     }),
   ])
   .describe(
@@ -364,6 +377,31 @@ const toGrantee = async (
 };
 
 /**
+ * The exceptions of the current grant stay possible, also when their citizen
+ * was deleted since then: the owner can then still change the other fields.
+ */
+const toExcludedCitizenIds = async (
+  context: ApplicationContext,
+  grantee: ShareGrantInput["grantee"],
+  currentGrant: ShareGrantSource | null,
+): Promise<string[]> => {
+  if (grantee.kind === GranteeKind.citizen) return [];
+
+  const currentCitizenIds = new Set(
+    currentGrant?.excludedCitizens.map(({ citizenId }) => citizenId),
+  );
+  await requireActiveCitizens(
+    context,
+    grantee.excluded_citizen_ids.filter(
+      (citizenId) => !currentCitizenIds.has(citizenId),
+    ),
+    ShareGrantErrorMessage.ExcludedCitizenNotFound,
+  );
+
+  return [...new Set(grantee.excluded_citizen_ids)];
+};
+
+/**
  * A history grant is valid from its creation until the owner revokes it. A
  * grant for actions has the validity of a live grant.
  */
@@ -407,6 +445,8 @@ export interface ShareGrantFields extends GrantValidity {
   readonly granteeCitizenId: string | null;
   readonly granteeRoleIds: string[];
   readonly granteeEventId: string | null;
+  /** The exceptions. Empty for the grantee kind "citizen". */
+  readonly excludedCitizenIds: string[];
   readonly capabilityIds: CapabilityId[];
   readonly operations: GrantOperation[];
   readonly actionNames: GameActionName[];
@@ -419,9 +459,10 @@ export interface ShareGrantFields extends GrantValidity {
  * @param currentGrant The grant before the change. Null for a new grant.
  * @throws ValidationError with a `ShareGrantErrorMessage`: the grantee is
  * the owner, the citizen does not exist or is deleted, a role does not
- * exist or the owner cannot see it, the event is not an event of the owner
- * or ended, a history grant to the members of an event, the preset until the
- * end of the event without an event, or the custom validity is not valid
+ * exist or the owner cannot see it, a new exception does not exist or is
+ * deleted, the event is not an event of the owner or ended, a history grant
+ * to the members of an event, the preset until the end of the event without
+ * an event, or the custom validity is not valid
  */
 export const toShareGrantFields = async (
   context: ApplicationContext,
@@ -437,19 +478,16 @@ export const toShareGrantFields = async (
   )
     throw new ValidationError(ShareGrantErrorMessage.GranteeKindNeedsLiveGrant);
 
-  const { granteeEvent, ...grantee } = await toGrantee(
-    context,
-    actor,
-    ownerCitizenId,
-    input.grantee,
-    now,
-    currentGrant,
-  );
+  const [{ granteeEvent, ...grantee }, excludedCitizenIds] = await Promise.all([
+    toGrantee(context, actor, ownerCitizenId, input.grantee, now, currentGrant),
+    toExcludedCitizenIds(context, input.grantee, currentGrant),
+  ]);
 
   return {
     granteeKind: input.grantee.kind,
     ...grantee,
     granteeEventId: granteeEvent?.id ?? null,
+    excludedCitizenIds,
     capabilityIds: [...new Set(input.capability_ids)],
     operations: [input.operation],
     actionNames: toActionNames(input),

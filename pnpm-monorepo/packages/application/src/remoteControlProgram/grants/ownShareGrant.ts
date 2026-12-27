@@ -9,6 +9,7 @@ import {
 import {
   CITIZEN_REFERENCE_SELECT,
   toCitizenReference,
+  toCitizenReferences,
   type CitizenReference,
 } from "../../citizenReference.js";
 import { GRANT_WITH_GRANTEE_WHERE } from "../access/shareGrantSource.js";
@@ -35,6 +36,15 @@ export interface ShareGrantEvent {
   readonly startTime: Date;
 }
 
+/** The exceptions of a grant with more than one grantee */
+interface ShareGrantExceptions {
+  /**
+   * By handle, without the deleted citizens. They get no access from this
+   * grant.
+   */
+  readonly excludedCitizens: CitizenReference[];
+}
+
 /** Who a grant gives access to, for the display */
 export type ShareGrantGrantee =
   | {
@@ -42,17 +52,17 @@ export type ShareGrantGrantee =
       /** Null when the citizen was deleted: the grant gives no access */
       readonly citizen: CitizenReference | null;
     }
-  | {
+  | ({
       readonly kind: typeof GranteeKind.role;
       /** By name, at least one */
       readonly roles: ShareGrantRole[];
-    }
-  | { readonly kind: typeof GranteeKind.everyone }
-  | {
+    } & ShareGrantExceptions)
+  | ({ readonly kind: typeof GranteeKind.everyone } & ShareGrantExceptions)
+  | ({
       readonly kind: typeof GranteeKind.event_participants;
       /** Not deleted, else the grant is not active */
       readonly event: ShareGrantEvent;
-    };
+    } & ShareGrantExceptions);
 
 /** A grant of the owner, for the section "Shared with others" */
 export interface OwnShareGrant {
@@ -83,6 +93,10 @@ export const OWN_SHARE_GRANT_SELECT = {
     orderBy: [{ role: { name: "asc" } }, { roleId: "asc" }],
   },
   granteeEvent: { select: { id: true, name: true, startTime: true } },
+  excludedCitizens: {
+    select: { citizen: { select: CITIZEN_REFERENCE_SELECT } },
+    orderBy: [{ citizen: { handle: "asc" } }, { citizenId: "asc" }],
+  },
   capabilityIds: true,
   operations: true,
   actionNames: true,
@@ -113,23 +127,30 @@ export const createActiveOwnShareGrantWhere = (
 
 const toShareGrantGrantee = (row: OwnShareGrantRow): ShareGrantGrantee => {
   const kind = row.granteeKind;
+  const excludedCitizens = toCitizenReferences(
+    row.excludedCitizens.map(({ citizen }) => citizen),
+  );
 
   switch (kind) {
     case GranteeKind.citizen:
       return { kind, citizen: toCitizenReference(row.granteeCitizen) };
 
     case GranteeKind.role:
-      return { kind, roles: row.granteeRoles.map(({ role }) => role) };
+      return {
+        kind,
+        roles: row.granteeRoles.map(({ role }) => role),
+        excludedCitizens,
+      };
 
     case GranteeKind.everyone:
-      return { kind };
+      return { kind, excludedCitizens };
 
     case GranteeKind.event_participants:
       // The CHECK constraint and the cascade of the deletion keep the event
       if (!row.granteeEvent)
         throw new Error(`The event of the grant ${row.id} is missing`);
 
-      return { kind, event: row.granteeEvent };
+      return { kind, event: row.granteeEvent, excludedCitizens };
 
     default:
       throw new Error(`Unknown grantee kind: ${kind satisfies never}`);

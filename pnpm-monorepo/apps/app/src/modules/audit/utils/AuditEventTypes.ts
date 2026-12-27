@@ -72,9 +72,11 @@ interface ShareGrantGrantee {
   readonly granteeRoleIds: readonly (string | null)[];
   /** Only since `REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V3` */
   readonly granteeEventId?: string | null;
+  /** Only since `REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V5` */
+  readonly excludedCitizenIds?: readonly string[];
 }
 
-const formatShareGrantGrantee = ({
+const formatShareGrantGranteeKind = ({
   granteeKind,
   granteeCitizenId,
   granteeRoleIds,
@@ -96,6 +98,16 @@ const formatShareGrantGrantee = ({
     default:
       throw new Error(`Unknown grantee kind: ${granteeKind satisfies never}`);
   }
+};
+
+const formatShareGrantGrantee = (grantee: ShareGrantGrantee) => {
+  const { excludedCitizenIds = [] } = grantee;
+  const exceptions =
+    excludedCitizenIds.length > 0
+      ? ` except citizen ${excludedCitizenIds.join(", ")}`
+      : "";
+
+  return `${formatShareGrantGranteeKind(grantee)}${exceptions}`;
 };
 
 /** The kind of a grant (see "Remote access layer" of `docs/architecture/remote-control-program/README.md`) */
@@ -3557,6 +3569,27 @@ export const AuditEventDefinitions: {
       `Citizen ${data.ownerCitizenId} shared ${data.capabilityIds.join(", ")} (${formatShareGrantOperations(data.operations)}${formatShareGrantActionCount(data.actionNames)}) with ${formatShareGrantGrantee(data)} (grant ${data.grantId})`,
   },
 
+  [AuditEventType.REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V5]: {
+    type: AuditEventType.REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V5,
+    app: SystemLogArea.RemoteControlProgram,
+    data: {
+      grantId: "string",
+      ownerCitizenId: "string",
+      granteeKind: GranteeKind.role,
+      granteeCitizenId: null,
+      granteeRoleIds: ["string"],
+      granteeEventId: null,
+      excludedCitizenIds: ["string"],
+      capabilityIds: [CapabilityId.GameActions],
+      operations: [GrantOperation.Request],
+      actionNames: ["v_lights_on"],
+      startsAt: new Date(),
+      endsAt: new Date(),
+    },
+    message: (data) =>
+      `Citizen ${data.ownerCitizenId} shared ${data.capabilityIds.join(", ")} (${formatShareGrantOperations(data.operations)}${formatShareGrantActionCount(data.actionNames)}) with ${formatShareGrantGrantee(data)} (grant ${data.grantId})`,
+  },
+
   [AuditEventType.REMOTE_CONTROL_PROGRAM_ACTION_REQUEST_COMPLETED]: {
     type: AuditEventType.REMOTE_CONTROL_PROGRAM_ACTION_REQUEST_COMPLETED,
     app: SystemLogArea.RemoteControlProgram,
@@ -3595,6 +3628,36 @@ export const AuditEventDefinitions: {
       granteeRoleIds: [],
       previousGranteeEventId: null,
       granteeEventId: null,
+      previousCapabilityIds: [CapabilityId.PlayerStatus],
+      capabilityIds: [CapabilityId.PlayerStatus],
+      previousActionNames: [],
+      actionNames: [],
+      previousStartsAt: new Date(),
+      startsAt: new Date(),
+      previousEndsAt: null,
+      endsAt: new Date(),
+    },
+    message: (data) =>
+      `Citizen ${data.ownerCitizenId} changed the grant ${data.grantId}: shares now ${data.capabilityIds.join(", ")} (${formatShareGrantOperations(data.operations)}${formatShareGrantActionCount(data.actionNames)}) with ${formatShareGrantGrantee(data)}`,
+  },
+
+  [AuditEventType.REMOTE_CONTROL_PROGRAM_SHARE_GRANT_UPDATED_V2]: {
+    type: AuditEventType.REMOTE_CONTROL_PROGRAM_SHARE_GRANT_UPDATED_V2,
+    app: SystemLogArea.RemoteControlProgram,
+    data: {
+      grantId: "string",
+      ownerCitizenId: "string",
+      operations: [GrantOperation.Read],
+      previousGranteeKind: GranteeKind.everyone,
+      granteeKind: GranteeKind.citizen,
+      previousGranteeCitizenId: null,
+      granteeCitizenId: "string",
+      previousGranteeRoleIds: [],
+      granteeRoleIds: [],
+      previousGranteeEventId: null,
+      granteeEventId: null,
+      previousExcludedCitizenIds: ["string"],
+      excludedCitizenIds: [],
       previousCapabilityIds: [CapabilityId.PlayerStatus],
       capabilityIds: [CapabilityId.PlayerStatus],
       previousActionNames: [],

@@ -36,6 +36,7 @@ const createGrant = (
   granteeCitizenId: "viewer",
   granteeEventId: null,
   granteeRoles: [],
+  excludedCitizens: [],
   capabilityIds: [CapabilityId.LogEntries],
   operations: [GrantOperation.Read],
   actionNames: [],
@@ -180,6 +181,22 @@ describe("getEffectiveReadAccess", () => {
         }),
       ],
     ],
+    [
+      "a live grant and a history grant that exclude the viewer",
+      [
+        createGrant({
+          granteeKind: GranteeKind.role,
+          granteeCitizenId: null,
+          granteeRoles: [{ roleId: "pilot" }],
+          excludedCitizens: [{ citizenId: "x" }, { citizenId: "viewer" }],
+        }),
+        createHistoryGrant({
+          granteeKind: GranteeKind.everyone,
+          granteeCitizenId: null,
+          excludedCitizens: [{ citizenId: "viewer" }],
+        }),
+      ],
+    ],
     ["a grant of a different owner", [createGrant({ ownerId: "other" })]],
     ["a revoked grant", [createGrant({ revokedAt: ONE_HOUR_AGO })]],
     ["an expired grant", [createGrant({ startsAt: YESTERDAY, endsAt: NOW })]],
@@ -194,6 +211,26 @@ describe("getEffectiveReadAccess", () => {
       isGranted: false,
       refusal: ReadAccessRefusal.NoValidGrant,
     });
+  });
+
+  test("an exception applies only to its grant and to its citizen", () => {
+    const everyoneExcept = (citizenId: string) =>
+      createGrant({
+        granteeKind: GranteeKind.everyone,
+        granteeCitizenId: null,
+        startsAt: YESTERDAY,
+        excludedCitizens: [{ citizenId }],
+      });
+
+    // The range of the grant without the exception
+    expect(
+      getEffectiveReadAccess(
+        createInput({ grants: [everyoneExcept("viewer"), createGrant()] }),
+      ),
+    ).toMatchObject({ liveTimeRange: { start: ONE_HOUR_AGO } });
+    expect(
+      getEffectiveReadAccess(createInput({ grants: [everyoneExcept("x")] })),
+    ).toMatchObject({ liveTimeRange: { start: YESTERDAY } });
   });
 
   test("more live grants give one range from the earliest start to the latest end", () => {

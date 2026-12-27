@@ -45,6 +45,7 @@ import {
   NotFoundError,
   ValidationError,
 } from "../../errors.js";
+import { loadReadAccessToOwner } from "../access/loadReadAccess.js";
 import { RemoteControlProgramErrorMessage } from "../access/remoteControlProgramErrors.js";
 import { createShareGrant } from "./createShareGrant.js";
 import {
@@ -94,6 +95,7 @@ test("creates live grants to a citizen, to roles and to everyone, a history gran
     grantee: {
       kind: GranteeKind.role,
       role_ids: [pilotRole!.id, medicRole!.id, pilotRole!.id],
+      excluded_citizen_ids: [],
     },
     capability_ids: capabilityIds,
     operation: GrantOperation.Read,
@@ -104,7 +106,7 @@ test("creates live grants to a citizen, to roles and to everyone, a history gran
   });
   // A start in the past also shares the older entries (decision 8)
   const everyoneGrant = await createShareGrant(context, owner, {
-    grantee: { kind: GranteeKind.everyone },
+    grantee: { kind: GranteeKind.everyone, excluded_citizen_ids: [] },
     capability_ids: capabilityIds,
     operation: GrantOperation.Read,
     validity: {
@@ -155,6 +157,7 @@ test("creates live grants to a citizen, to roles and to everyone, a history gran
         { id: medicRole!.id, name: "Medics" },
         { id: pilotRole!.id, name: "Pilots" },
       ],
+      excludedCitizens: [],
     },
     startsAt: TEST_NOW,
     endsAt: null,
@@ -162,7 +165,7 @@ test("creates live grants to a citizen, to roles and to everyone, a history gran
   expect(everyoneGrant).toEqual({
     ...shared,
     id: expect.any(String),
-    grantee: { kind: GranteeKind.everyone },
+    grantee: { kind: GranteeKind.everyone, excludedCitizens: [] },
     startsAt: TWO_HOURS_AGO,
     endsAt: IN_ONE_HOUR,
   });
@@ -189,12 +192,13 @@ test("creates live grants to a citizen, to roles and to everyone, a history gran
     endsAt: Date | null,
     operation = GrantOperation.Read,
   ) => ({
-    type: AuditEventType.REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V4,
+    type: AuditEventType.REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V5,
     data: {
       grantId,
       ownerCitizenId: owner.citizen!.id,
       ...grantee,
       granteeEventId: null,
+      excludedCitizenIds: [],
       capabilityIds,
       operations: [operation],
       actionNames: [],
@@ -285,7 +289,7 @@ test("creates a grant for actions of the selected actions with the validity of a
   });
   expect(auditEvents).toEqual([
     expect.objectContaining({
-      type: AuditEventType.REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V4,
+      type: AuditEventType.REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V5,
       data: expect.objectContaining({
         grantId: actionGrant.id,
         capabilityIds: [CapabilityId.GameActions],
@@ -383,7 +387,7 @@ test("refuses a grant to the owner, a grant to a role that the owner cannot see,
   ]);
   const { context, auditEvents } = createTestApplicationContext();
   const input: CreateShareGrantInput = {
-    grantee: { kind: GranteeKind.everyone },
+    grantee: { kind: GranteeKind.everyone, excluded_citizen_ids: [] },
     capability_ids: [CapabilityId.LogEntries],
     operation: GrantOperation.Read,
     validity: {
@@ -402,7 +406,11 @@ test("refuses a grant to the owner, a grant to a role that the owner cannot see,
   await expect(
     createShareGrant(context, owner, {
       ...input,
-      grantee: { kind: GranteeKind.role, role_ids: [role.id] },
+      grantee: {
+        kind: GranteeKind.role,
+        role_ids: [role.id],
+        excluded_citizen_ids: [],
+      },
     }),
   ).rejects.toThrow(
     new ValidationError(ShareGrantErrorMessage.GranteeRoleNotFound),
@@ -549,7 +557,7 @@ test("changes the grantee, the data and the end of an own active grant, keeps it
   });
   expect(auditEvents).toEqual([
     {
-      type: AuditEventType.REMOTE_CONTROL_PROGRAM_SHARE_GRANT_UPDATED,
+      type: AuditEventType.REMOTE_CONTROL_PROGRAM_SHARE_GRANT_UPDATED_V2,
       data: {
         grantId: grant.id,
         ownerCitizenId: ownerId,
@@ -562,6 +570,8 @@ test("changes the grantee, the data and the end of an own active grant, keeps it
         granteeRoleIds: [],
         previousGranteeEventId: null,
         granteeEventId: null,
+        previousExcludedCitizenIds: [],
+        excludedCitizenIds: [],
         previousCapabilityIds: [
           CapabilityId.PlayerStatus,
           CapabilityId.LogEntries,
@@ -617,7 +627,7 @@ test("changes the actions of a grant for actions and the data of a history grant
   await expect(
     updateShareGrant(context, owner, {
       grant_id: actionGrant.id,
-      grantee: { kind: GranteeKind.everyone },
+      grantee: { kind: GranteeKind.everyone, excluded_citizen_ids: [] },
       capability_ids: [CapabilityId.GameActions],
       action_names: ["mobiglas", "v_lights_on"],
       operation: GrantOperation.Request,
@@ -631,7 +641,7 @@ test("changes the actions of a grant for actions and the data of a history grant
   await expect(
     updateShareGrant(context, owner, {
       grant_id: historyGrant.id,
-      grantee: { kind: GranteeKind.everyone },
+      grantee: { kind: GranteeKind.everyone, excluded_citizen_ids: [] },
       capability_ids: [CapabilityId.WalletBalance],
       operation: GrantOperation.ReadHistory,
     }),
@@ -645,7 +655,7 @@ test("changes the actions of a grant for actions and the data of a history grant
   // A new grant has no validity to keep
   expect(
     createShareGrantInputSchema.safeParse({
-      grantee: { kind: GranteeKind.everyone },
+      grantee: { kind: GranteeKind.everyone, excluded_citizen_ids: [] },
       capability_ids: [CapabilityId.PlayerStatus],
       operation: GrantOperation.Read,
       validity: { kind: ShareGrantValidityKind.Unchanged },
@@ -673,7 +683,7 @@ test("refuses the change of a grant of a different owner, of a grant that is not
   ) =>
     updateShareGrantInputSchema.parse({
       grant_id: grantId,
-      grantee: { kind: GranteeKind.everyone },
+      grantee: { kind: GranteeKind.everyone, excluded_citizen_ids: [] },
       capability_ids: [CapabilityId.PlayerStatus],
       operation: GrantOperation.Read,
       validity: {
@@ -757,9 +767,17 @@ test("a change keeps a role and an event that the owner cannot see any more, but
         : { kind: ShareGrantValidityKind.Unchanged },
     });
   const toRoles = (...roleIds: string[]) =>
-    ({ kind: GranteeKind.role, role_ids: roleIds }) as const;
+    ({
+      kind: GranteeKind.role,
+      role_ids: roleIds,
+      excluded_citizen_ids: [],
+    }) satisfies UpdateShareGrantInput["grantee"];
   const toEvent = (eventId: string) =>
-    ({ kind: GranteeKind.event_participants, event_id: eventId }) as const;
+    ({
+      kind: GranteeKind.event_participants,
+      event_id: eventId,
+      excluded_citizen_ids: [],
+    }) satisfies UpdateShareGrantInput["grantee"];
 
   await expect(
     change(roleGrant.id, toRoles(currentRole!.id)),
@@ -787,6 +805,142 @@ test("a change keeps a role and an event that the owner cannot see any more, but
   );
   await expect(change(eventGrant.id, toEvent(otherEvent!.id))).rejects.toThrow(
     new ValidationError(ShareGrantErrorMessage.GranteeEventNotFound),
+  );
+});
+
+test("an exception takes the data and the actions of a grant from one of its grantees, also at a change", async () => {
+  const role = await prisma.role.create({ data: { name: "Pilots" } });
+  const owner = await createCitizenActor("owner", OWNER_PERMISSIONS);
+  const ownerId = owner.citizen!.id;
+  const [grantee, excluded] = [
+    await createCitizenActor("grantee", VIEWER_PERMISSIONS, [role.id]),
+    await createCitizenActor("excluded", VIEWER_PERMISSIONS, [role.id]),
+  ];
+  const granteeId = grantee.citizen!.id;
+  const excludedId = excluded.citizen!.id;
+  for (const viewerId of [granteeId, excludedId])
+    await createWatchLease(viewerId, [ownerId]);
+  const { context, auditEvents, publishedRealtimeEvents } =
+    createTestApplicationContext();
+  const toRole = (...excludedCitizenIds: string[]) =>
+    ({
+      kind: GranteeKind.role,
+      role_ids: [role.id],
+      excluded_citizen_ids: excludedCitizenIds,
+    }) satisfies CreateShareGrantInput["grantee"];
+  const validity = {
+    kind: ShareGrantValidityKind.Preset,
+    preset: GrantValidityPreset.NoEnd,
+  } as const;
+  /** The path of the reads and of the action requests: one viewer, all owners */
+  const listOwners = async (viewer: typeof grantee) =>
+    summarizeOwners(
+      await listOwnersOfViewer(context, viewer, {
+        capabilityIds: [CapabilityId.PlayerStatus],
+        actionCapabilityId: CapabilityId.GameActions,
+      }),
+    );
+  /** The path of the delivery of the relay: one owner, all viewers */
+  const findReaders = async () => {
+    const access = await loadReadAccessToOwner(context, {
+      ownerCitizenId: ownerId,
+      viewersByCapabilityId: new Map([
+        [
+          CapabilityId.PlayerStatus,
+          [granteeId, excludedId].map((citizenId) => ({
+            citizenId,
+            adminMode: false,
+          })),
+        ],
+      ]),
+    });
+    return [...access.get(CapabilityId.PlayerStatus)!].flatMap(
+      ([citizenId, { isGranted }]) => (isGranted ? [citizenId] : []),
+    );
+  };
+
+  const liveInput = {
+    grantee: toRole(excludedId, excludedId),
+    capability_ids: [CapabilityId.PlayerStatus],
+    operation: GrantOperation.Read,
+    validity,
+  } satisfies CreateShareGrantInput;
+  const grant = await createShareGrant(context, owner, liveInput);
+  await createShareGrant(context, owner, {
+    grantee: toRole(excludedId),
+    capability_ids: [CapabilityId.GameActions],
+    action_names: ["mobiglas"],
+    operation: GrantOperation.Request,
+    validity,
+  });
+
+  expect(grant.grantee).toEqual({
+    kind: GranteeKind.role,
+    roles: [{ id: role.id, name: "Pilots" }],
+    excludedCitizens: [{ id: excludedId, handle: "excluded" }],
+  });
+  await expect(listOwners(grantee)).resolves.toEqual([
+    ["owner", [CapabilityId.PlayerStatus], ["mobiglas"]],
+  ]);
+  await expect(listOwners(excluded)).resolves.toEqual([]);
+  await expect(findReaders()).resolves.toEqual([granteeId]);
+  // The excluded citizen learns nothing about the grant
+  expect(publishedRealtimeEvents).toEqual(toAccessChangedEvents([granteeId]));
+
+  // A different grant still gives access
+  const citizenGrant = await createShareGrantRow(
+    ownerId,
+    toCitizenGrantee(excludedId),
+    undefined,
+    [CapabilityId.PlayerStatus],
+  );
+  await expect(listOwners(excluded)).resolves.toEqual([
+    ["owner", [CapabilityId.PlayerStatus], []],
+  ]);
+  await prisma.shareGrant.delete({ where: { id: citizenGrant.id } });
+
+  // The exception moves to the other citizen, and both learn that their access changed
+  publishedRealtimeEvents.length = 0;
+  await updateShareGrant(context, owner, {
+    ...liveInput,
+    grant_id: grant.id,
+    grantee: toRole(granteeId),
+  });
+  await expect(findReaders()).resolves.toEqual([excludedId]);
+  expect(sortByCitizenId(publishedRealtimeEvents)).toEqual(
+    toAccessChangedEvents([granteeId, excludedId]),
+  );
+  expect(auditEvents).toMatchObject([
+    { data: { excludedCitizenIds: [excludedId] } },
+    { data: { excludedCitizenIds: [excludedId] } },
+    {
+      data: {
+        previousExcludedCitizenIds: [excludedId],
+        excludedCitizenIds: [granteeId],
+      },
+    },
+  ]);
+
+  // Only an exception of the grant itself can be a deleted citizen
+  await prisma.citizen.updateMany({
+    where: { id: { in: [granteeId, excludedId] } },
+    data: { deletedAt: TEST_NOW, userId: null },
+  });
+  await expect(
+    updateShareGrant(context, owner, {
+      ...liveInput,
+      grant_id: grant.id,
+      grantee: toRole(granteeId),
+    }),
+  ).resolves.toMatchObject({ grantee: { excludedCitizens: [] } });
+  await expect(
+    updateShareGrant(context, owner, {
+      ...liveInput,
+      grant_id: grant.id,
+      grantee: toRole(excludedId),
+    }),
+  ).rejects.toThrow(
+    new ValidationError(ShareGrantErrorMessage.ExcludedCitizenNotFound),
   );
 });
 
@@ -1452,7 +1606,11 @@ test("creates a live grant to the members of an own event until its end, and lis
     eventId: string,
     preset = GrantValidityPreset.EventEnd,
   ): CreateShareGrantInput => ({
-    grantee: { kind: GranteeKind.event_participants, event_id: eventId },
+    grantee: {
+      kind: GranteeKind.event_participants,
+      event_id: eventId,
+      excluded_citizen_ids: [],
+    },
     capability_ids: [CapabilityId.PlayerStatus],
     operation: GrantOperation.Read,
     validity: { kind: ShareGrantValidityKind.Preset, preset },
@@ -1492,7 +1650,7 @@ test("creates a live grant to the members of an own event until its end, and lis
     ),
   ).resolves.toMatchObject({ startsAt: TEST_NOW, endsAt: IN_ONE_HOUR });
   expect(auditEvents[0]).toEqual({
-    type: AuditEventType.REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V4,
+    type: AuditEventType.REMOTE_CONTROL_PROGRAM_SHARE_GRANT_CREATED_V5,
     data: {
       grantId: grant.id,
       ownerCitizenId: ownerId,
@@ -1500,6 +1658,7 @@ test("creates a live grant to the members of an own event until its end, and lis
       granteeCitizenId: null,
       granteeRoleIds: [],
       granteeEventId: organizedEvent.id,
+      excludedCitizenIds: [],
       capabilityIds: [CapabilityId.PlayerStatus],
       operations: [GrantOperation.Read],
       actionNames: [],
@@ -1531,6 +1690,7 @@ test("creates a live grant to the members of an own event until its end, and lis
       grantee: {
         kind: GranteeKind.event_participants,
         event_id: organizedEvent.id,
+        excluded_citizen_ids: [],
       },
       capability_ids: [CapabilityId.PlayerStatus],
       operation: GrantOperation.ReadHistory,
@@ -1541,7 +1701,7 @@ test("creates a live grant to the members of an own event until its end, and lis
   await expect(
     createShareGrant(context, owner, {
       ...toEventInput(organizedEvent.id),
-      grantee: { kind: GranteeKind.everyone },
+      grantee: { kind: GranteeKind.everyone, excluded_citizen_ids: [] },
     }),
   ).rejects.toThrow(
     new ValidationError(ShareGrantErrorMessage.ValidityPresetNeedsEvent),
@@ -1576,6 +1736,7 @@ test("creates a live grant to the members of an own event until its end, and lis
     [managedEvent, runningEvent].map(({ id, name, startTime }) => ({
       kind: GranteeKind.event_participants,
       event: { id, name, startTime },
+      excludedCitizens: [],
     })),
   );
 
