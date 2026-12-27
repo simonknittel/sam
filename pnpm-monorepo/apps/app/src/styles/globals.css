@@ -840,3 +840,17 @@
     color: var(--color-interaction-300);
   }
 }
+
+/* The own citizen in a citizen link or a mention, like outside of `prose` */
+.prose a[data-own-citizen] {
+  color: var(--color-me);
+}
+
+/*
+ * The avatar of a citizen link or a mention: inline in the line of the name
+ * (see CitizenLinkAvatar), not a block image
+ */
+.prose img[data-citizen-avatar] {
+  display: inline-block;
+  margin-block: 0;
+}

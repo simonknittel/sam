@@ -55,7 +55,7 @@ export const CitizenLink = ({
           className,
         )}
         prefetch={false}
-        /* For the link colour of the wiki, which outranks `text-me` */
+        /* For the link colour of `prose`, which outranks `text-me` */
         data-own-citizen={!hasBirthdayToday && isOwnCitizen ? "" : undefined}
       >
         <CitizenLinkAvatar citizenId={citizen.id} size={avatarSize} />
