@@ -39,6 +39,7 @@ export default async function Page({
         session,
         app.embedAuthentication,
       )}
+      iframeProps={{ allow: app.iframeAllow }}
     />
   );
 }

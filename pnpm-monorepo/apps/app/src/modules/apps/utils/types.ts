@@ -217,6 +217,12 @@ export interface ExternalAppDefinition extends AppDefinitionBase {
   readonly team: readonly TeamMember[];
   readonly iframeSandbox?: string;
   /**
+   * The `allow` attribute of all iframes of the app, for example
+   * `clipboard-write`. Without it, the browser refuses such a feature to a
+   * page of a different origin.
+   */
+  readonly iframeAllow?: string;
+  /**
    * Set only for apps that can verify our tokens and that we control. All
    * iframe URLs of the app receive one.
    */

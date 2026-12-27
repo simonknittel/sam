@@ -70,6 +70,7 @@ export default async function Page({
         sandbox:
           app.iframeSandbox ||
           "allow-scripts allow-same-origin allow-forms allow-downloads",
+        allow: app.iframeAllow,
       }}
     />
   );
