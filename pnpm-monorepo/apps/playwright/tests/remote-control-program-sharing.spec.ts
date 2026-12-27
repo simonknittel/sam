@@ -1,5 +1,5 @@
-import type { Page } from "@playwright/test";
-import { CapabilityId } from "@sam-monorepo/domain";
+import type { Locator, Page } from "@playwright/test";
+import { CapabilityId, GranteeKind } from "@sam-monorepo/domain";
 import { createCitizen, createShareGrant } from "../fixtures/factories";
 import {
   clickUntilVisible,
@@ -325,6 +325,97 @@ test("the owner changes the grantee and the data of a grant, and the grant keeps
       endsAt: null,
       revokedAt: null,
     }),
+  ]);
+});
+
+test("the owner excludes a citizen from a grant to everyone, and each change of the data keeps the exception", async ({
+  page,
+  prisma,
+  signIn,
+}) => {
+  const owner = await createCitizen(prisma, {
+    handle: "rcp-eigentuemer",
+    permissionStrings: OWNER_PERMISSIONS,
+  });
+  const excludedCitizen = await createCitizen(prisma, {
+    handle: "rcp-ausgenommen",
+  });
+  await signIn(owner.user);
+  await page.goto(LOG_ANALYZER_PAGE_PATH);
+  await openSharingPopover(page);
+  const section = await showSharingPopoverSection(
+    page,
+    SharingPopoverSection.Grants,
+  );
+  const newForm = section.getByRole("form", { name: ShareGrantKind.Live });
+  await clickUntilVisible(
+    section.getByRole("button", { name: ShareGrantKind.Live }),
+    newForm,
+  );
+
+  const exceptions = (form: Locator) =>
+    form.getByRole("combobox", { name: "Ausnahmen (optional)" });
+  /** One citizen has no exceptions */
+  await expect(exceptions(newForm)).toHaveCount(0);
+  await newForm.getByText("Alle", { exact: true }).click();
+  await pickFromSearch(page, exceptions(newForm), "rcp-ausgenommen");
+  await newForm.getByRole("button", { name: "Freigeben" }).click();
+  await expect(newForm).toHaveCount(0);
+
+  const item = section
+    .getByRole("listitem")
+    .filter({ hasText: "außer rcp-ausgenommen" });
+  const editForm = section.getByRole("form", {
+    name: "Live-Freigabe bearbeiten",
+  });
+  await clickUntilVisible(
+    item.getByRole("button", { name: "Bearbeiten" }),
+    editForm,
+  );
+  await expect(
+    editForm.getByRole("link", { name: "rcp-ausgenommen" }),
+  ).toBeVisible();
+  await editForm.getByText("Game Logs", { exact: true }).click();
+  await editForm.getByRole("button", { name: "Speichern" }).click();
+  await expect(editForm).toHaveCount(0);
+  await expect(item).toBeVisible();
+
+  const findGrants = () =>
+    prisma.shareGrant.findMany({
+      select: {
+        granteeKind: true,
+        capabilityIds: true,
+        excludedCitizens: { select: { citizenId: true } },
+      },
+    });
+  const excludedCitizens = [{ citizenId: excludedCitizen.entity.id }];
+  await expect(findGrants()).resolves.toEqual([
+    {
+      granteeKind: GranteeKind.everyone,
+      capabilityIds: expect.arrayContaining([CapabilityId.LogEntries]),
+      excludedCitizens,
+    },
+  ]);
+
+  /** A save before the citizen picker loaded must not remove the exception */
+  await page.route(/getAllCitizens/, () => undefined);
+  await page.reload();
+  await openSharingPopover(page);
+  await showSharingPopoverSection(page, SharingPopoverSection.Grants);
+  await clickUntilVisible(
+    item.getByRole("button", { name: "Bearbeiten" }),
+    editForm,
+  );
+  await expect(exceptions(editForm)).toHaveCount(0);
+  await editForm.getByText("Game Logs", { exact: true }).click();
+  await editForm.getByRole("button", { name: "Speichern" }).click();
+  await expect(editForm).toHaveCount(0);
+  await expect(findGrants()).resolves.toEqual([
+    {
+      granteeKind: GranteeKind.everyone,
+      capabilityIds: expect.not.arrayContaining([CapabilityId.LogEntries]),
+      excludedCitizens,
+    },
   ]);
 });
 
