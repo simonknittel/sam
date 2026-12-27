@@ -1,4 +1,5 @@
 import type {
+  RestrictedKeywordKind,
   SearchContentStatus,
   SearchContentType,
 } from "@sam-monorepo/domain";
@@ -10,6 +11,10 @@ export interface SearchContent {
   readonly title: string;
   /** Other names of the item, for example its Spectrum ID */
   readonly keywords: readonly string[];
+  /** Other names that only a scope with their kind finds */
+  readonly restrictedKeywords?: Readonly<
+    Record<RestrictedKeywordKind, readonly string[]>
+  >;
   readonly tags: readonly string[];
   readonly body: string;
   /** Tells similar hits apart, for example the path of a wiki page */
@@ -34,6 +39,8 @@ export interface SearchEngineScope {
   readonly types: readonly SearchContentType[];
   /** Also the items with these ids */
   readonly ids: readonly string[];
+  /** The search finds and gives no restricted keywords of the other kinds */
+  readonly restrictedKeywordKinds: readonly RestrictedKeywordKind[];
 }
 
 export interface SearchEngineRequest {

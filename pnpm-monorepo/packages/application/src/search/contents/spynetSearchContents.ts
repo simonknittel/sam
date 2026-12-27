@@ -1,8 +1,12 @@
+import { ConfirmationStatus } from "@sam-monorepo/database/browser";
 import {
   AppId,
   CITIZEN_MENTION_PATTERN,
   getCitizenDisplayName,
+  IDENTITY_LOG_TYPES,
+  RestrictedKeywordKind,
   SearchContentType,
+  type GenericCitizenLogType,
 } from "@sam-monorepo/domain";
 import { getReadableCitizenLogWhere } from "../../spynet/readableCitizenLogWhere.js";
 import {
@@ -11,6 +15,10 @@ import {
   type SearchContentDefinition,
 } from "../searchContentDefinition.js";
 
+const toUniqueTexts = (texts: readonly (string | null)[]) => [
+  ...new Set(withoutEmptyTexts(texts)),
+];
+
 export const CITIZEN_SEARCH_CONTENT: SearchContentDefinition = {
   type: SearchContentType.Citizen,
   appId: AppId.Spynet,
@@ -18,8 +26,9 @@ export const CITIZEN_SEARCH_CONTENT: SearchContentDefinition = {
   isAllOrNothing: true,
   canOpenPages: () => true,
   /**
-   * Not the Discord ID and the TeamSpeak ID: they have their own read
-   * permissions
+   * The current and the earlier values. Only the confirmed ones, because the
+   * others need the permission to confirm them (see
+   * `getReadableCitizenLogWhere()`).
    */
   loadContents: async ({ prisma }) => {
     const citizens = await prisma.citizen.findMany({
@@ -30,24 +39,54 @@ export const CITIZEN_SEARCH_CONTENT: SearchContentDefinition = {
         communityMoniker: true,
         citizenRecord: true,
         spectrumId: true,
+        discordId: true,
+        teamspeakId: true,
+        logs: {
+          where: {
+            type: { in: [...IDENTITY_LOG_TYPES] },
+            confirmed: ConfirmationStatus.CONFIRMED,
+          },
+          orderBy: { createdAt: "desc" },
+          select: { type: true, content: true },
+        },
       },
     });
 
-    return citizens.map((citizen) => ({
-      id: citizen.id,
-      title: citizen.handle || "Unbekannt",
-      keywords: withoutEmptyTexts([
-        citizen.communityMoniker,
-        citizen.citizenRecord,
-        citizen.spectrumId,
-      ]),
-      tags: [],
-      body: "",
-      context: null,
-      date: null,
-      path: `/app/spynet/citizen/${citizen.id}`,
-      status: null,
-    }));
+    return citizens.map((citizen) => {
+      const getLoggedValues = (type: GenericCitizenLogType) =>
+        citizen.logs
+          .filter((log) => log.type === type)
+          .map(({ content }) => content);
+
+      return {
+        id: citizen.id,
+        title: citizen.handle || "Unbekannt",
+        keywords: toUniqueTexts([
+          citizen.communityMoniker,
+          citizen.citizenRecord,
+          citizen.spectrumId,
+          ...getLoggedValues("handle"),
+          ...getLoggedValues("community-moniker"),
+          ...getLoggedValues("citizen-id"),
+        ]),
+        restrictedKeywords: {
+          [RestrictedKeywordKind.DiscordId]: toUniqueTexts([
+            citizen.discordId,
+            ...getLoggedValues("discord-id"),
+          ]),
+          [RestrictedKeywordKind.TeamspeakId]: toUniqueTexts([
+            citizen.teamspeakId,
+            ...getLoggedValues("teamspeak-id"),
+          ]),
+        },
+        tags: [],
+        body: "",
+        context: null,
+        date: null,
+        path: `/app/spynet/citizen/${citizen.id}`,
+        status: null,
+      };
+    });
   },
   loadVisibleIds: async ({ prisma }, actor) =>
     actor.authorize("citizen", "read")

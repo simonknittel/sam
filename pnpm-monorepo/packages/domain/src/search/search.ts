@@ -18,6 +18,16 @@ export enum SearchContentType {
   GameMfdDashboard = "game_mfd_dashboard",
 }
 
+/**
+ * The IDs of a citizen that have their own read permission. Without it, the
+ * search does not find a citizen by them. The values are the names of the
+ * fields in the index.
+ */
+export enum RestrictedKeywordKind {
+  DiscordId = "discord_ids",
+  TeamspeakId = "teamspeak_ids",
+}
+
 /** Why an item is past or closed. The index also stores these values. */
 export enum SearchContentStatus {
   /** An event that is over */

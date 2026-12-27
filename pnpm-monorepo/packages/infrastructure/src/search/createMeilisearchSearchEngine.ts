@@ -5,6 +5,7 @@ import type {
   SearchEngineScope,
 } from "@sam-monorepo/application";
 import {
+  RestrictedKeywordKind,
   SEARCH_MARK_END,
   SEARCH_MARK_START,
   SearchContentStatus,
@@ -54,6 +55,9 @@ const commonHitShape = {
 
 const COMMON_ATTRIBUTES = Object.keys(commonHitShape);
 
+/** Missing for the other types and without the kind in the scope */
+const restrictedKeywordsSchema = z.array(z.string()).default([]);
+
 const exactAnswerSchema = z.object({
   hits: z.array(
     z.object({
@@ -61,6 +65,8 @@ const exactAnswerSchema = z.object({
       _formatted: z.object({
         title: z.string(),
         keywords: z.array(z.string()),
+        [RestrictedKeywordKind.DiscordId]: restrictedKeywordsSchema,
+        [RestrictedKeywordKind.TeamspeakId]: restrictedKeywordsSchema,
         tags: z.array(z.string()),
         body: z.string(),
       }),
@@ -189,7 +195,13 @@ const createExactQueries = ({
     indexUid: getContentIndexName(indexPrefix),
     q: replaceSharpS(query),
     attributesToRetrieve: COMMON_ATTRIBUTES,
-    attributesToHighlight: ["title", "keywords", "tags", "body"],
+    attributesToHighlight: [
+      "title",
+      "keywords",
+      "tags",
+      "body",
+      ...scope.restrictedKeywordKinds,
+    ],
     highlightPreTag: SEARCH_MARK_START,
     highlightPostTag: SEARCH_MARK_END,
     attributesToCrop: ["body"],
@@ -210,6 +222,7 @@ const createExactQueries = ({
           "tags",
           "spellings",
           "endings",
+          ...scope.restrictedKeywordKinds,
         ],
         federationOptions: { weight: NAME_WEIGHT * currentWeight },
       },
@@ -234,8 +247,10 @@ const toExactHit = (
 ): SearchEngineHit => ({
   ...toCommonFields(hit),
   markedTitle: markWordParts(cleanMarks(formatted.title, query), query),
-  matchedKeywords: formatted.keywords
-    .map((keyword) => markWordParts(keyword, query))
+  matchedKeywords: [
+    ...formatted.keywords.map((keyword) => markWordParts(keyword, query)),
+    ...Object.values(RestrictedKeywordKind).flatMap((kind) => formatted[kind]),
+  ]
     .filter(hasMark)
     .map(removeMarks),
   matchedTags: formatted.tags.filter(hasMark).map(removeMarks),

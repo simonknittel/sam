@@ -15,6 +15,7 @@ import {
   createDashboardTemplateDocument,
   DashboardSpacing,
   DashboardTemplateId,
+  RestrictedKeywordKind,
   SearchContentAge,
   SearchContentType,
   SearchMatchKind,
@@ -541,6 +542,35 @@ describe("findSearchHits", () => {
   });
 });
 
+test.each([
+  { name: "citizen;read", permissionStrings: ["citizen;read"], kinds: [] },
+  {
+    name: "discord-id;read",
+    permissionStrings: ["citizen;read", "discord-id;read"],
+    kinds: [RestrictedKeywordKind.DiscordId],
+  },
+  {
+    name: "teamspeak-id;read",
+    permissionStrings: ["citizen;read", "teamspeak-id;read"],
+    kinds: [RestrictedKeywordKind.TeamspeakId],
+  },
+])(
+  "with $name, a search uses only the restricted keywords that the actor can read",
+  async ({ permissionStrings, kinds }) => {
+    const { context, requests } = createSearchStack();
+
+    await findSearchHits(
+      context,
+      createActorWith(permissionStrings),
+      EXACT_SEARCH,
+    );
+
+    expect(requests.map(({ scope }) => scope.restrictedKeywordKinds)).toEqual([
+      kinds,
+    ]);
+  },
+);
+
 describe("findSearchResults", () => {
   test("gives only the items whose page the actor can open, with the profiles", async () => {
     const { context } = createSearchStack({ ignoresScope: true });
@@ -757,8 +787,12 @@ describe("searchContent", () => {
 
     expect(requests.map(({ scope }) => scope)).toEqual(
       expect.arrayContaining([
-        { types: [SearchContentType.Citizen], ids: ["wiki-open"] },
-        { types: [], ids: ["wiki-open"] },
+        {
+          types: [SearchContentType.Citizen],
+          ids: ["wiki-open"],
+          restrictedKeywordKinds: [],
+        },
+        { types: [], ids: ["wiki-open"], restrictedKeywordKinds: [] },
       ]),
     );
     expect(hits.filter(({ id }) => id === "wiki-open")).toMatchObject([
@@ -890,6 +924,67 @@ describe("the search of one app", () => {
 });
 
 describe("synchronizeSearchIndex", () => {
+  test("sends the current and the earlier confirmed values of a citizen", async () => {
+    await prisma.citizen.update({
+      where: { id: OWNER.id },
+      data: {
+        communityMoniker: "moniker-new",
+        spectrumId: "spectrum",
+        discordId: "discord-new",
+        teamspeakId: "teamspeak-new",
+      },
+    });
+    const confirmed = {
+      confirmed: ConfirmationStatus.CONFIRMED,
+      confirmedAt: TEST_NOW,
+    };
+    await prisma.citizenLog.createMany({
+      data: [
+        { type: "handle", content: "handle-old", ...confirmed },
+        { type: "handle", content: OWNER.handle, ...confirmed },
+        { type: "handle", content: "handle-unconfirmed" },
+        {
+          type: "handle",
+          content: "handle-false",
+          confirmed: ConfirmationStatus.FALSE_REPORT,
+          confirmedAt: TEST_NOW,
+        },
+        { type: "community-moniker", content: "moniker-old", ...confirmed },
+        { type: "discord-id", content: "discord-old", ...confirmed },
+        { type: "discord-id", content: "discord-new", ...confirmed },
+        { type: "discord-id", content: "discord-unconfirmed" },
+        { type: "teamspeak-id", content: "teamspeak-old", ...confirmed },
+      ].map((log) => ({ ...log, citizenId: OWNER.id })),
+    });
+    const synchronize = vi.fn(async (_contents: readonly SearchContent[]) => ({
+      updatedCount: 0,
+      deletedCount: 0,
+    }));
+    const { context } = createTestApplicationContext({
+      searchIndex: {
+        getState: async () => ({ busySince: null, recentErrorCodes: [] }),
+        synchronize,
+      },
+    });
+
+    await synchronizeSearchIndex(context);
+
+    const content = synchronize.mock.calls[0]?.[0].find(
+      ({ id }) => id === OWNER.id,
+    );
+    expect(content?.keywords.toSorted()).toEqual([
+      "handle-old",
+      "moniker-new",
+      "moniker-old",
+      OWNER.handle,
+      "spectrum",
+    ]);
+    expect(content?.restrictedKeywords).toEqual({
+      [RestrictedKeywordKind.DiscordId]: ["discord-new", "discord-old"],
+      [RestrictedKeywordKind.TeamspeakId]: ["teamspeak-new", "teamspeak-old"],
+    });
+  });
+
   test("sends each type of content", async () => {
     const synchronize = vi.fn(async (contents: readonly SearchContent[]) => ({
       updatedCount: contents.length,

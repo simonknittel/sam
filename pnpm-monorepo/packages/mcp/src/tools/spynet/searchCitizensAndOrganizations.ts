@@ -15,7 +15,7 @@ export const searchCitizensAndOrganizationsTool = defineTool({
   group: ToolGroup.Spynet,
   title: "Search citizens and organizations",
   description:
-    "Searches the citizens (by handle, community moniker, citizen record and Spectrum ID) and the organizations (by name and Spectrum ID) of the Spynet, with the best matches first. Use it to find the id of a citizen or an organization: give the id, not the handle, to the other tools. A handle is only display text.",
+    "Searches the citizens (by handle, community moniker, citizen record and Spectrum ID, and by Discord ID and TeamSpeak ID if the user can read them) and the organizations (by name and Spectrum ID) of the Spynet, with the best matches first. It also finds a citizen by an earlier value, for example an old handle, but the result shows only the current handle. Use it to find the id of a citizen or an organization: give the id, not the handle, to the other tools. A handle is only display text.",
   annotations: READ_ONLY_TOOL_ANNOTATIONS,
   readAuditEventType: AuditEventType.CITIZENS_AND_ORGANIZATIONS_SEARCHED,
   inputSchema: searchCitizensAndOrganizationsInputSchema,

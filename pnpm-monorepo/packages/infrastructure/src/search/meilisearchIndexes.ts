@@ -1,3 +1,4 @@
+import { RestrictedKeywordKind } from "@sam-monorepo/domain";
 import { CONTENT_SYNONYMS } from "./meilisearchSynonyms.js";
 
 /** The search by meaning can be off, for example in the tests */
@@ -26,6 +27,8 @@ export const EMBEDDER_NAME = "local";
  *   when they match equally.
  * - The body has German word splitting. The names have no language, because a
  *   handle is not a German word.
+ * - Each query must name the attributes that it searches
+ *   (`attributesToSearchOn`): else it also finds the restricted keywords.
  * - Meilisearch keeps the value of a setting that is not here. To remove a
  *   setting, for example the synonyms, first send its empty value.
  */
@@ -37,6 +40,7 @@ export const CONTENT_INDEX_SETTINGS = {
     "spellings",
     "endings",
     "body",
+    ...Object.values(RestrictedKeywordKind),
   ],
   filterableAttributes: ["object_id", "type", "is_current"],
   sortableAttributes: ["is_current"],

@@ -104,7 +104,11 @@ export const findWikiSearchPages = async (
 
   const hits = await findEngineHits(requireSearchEngine(context), match, {
     query,
-    scope: { types: [], ids: [...readablePages.keys()] },
+    scope: {
+      types: [],
+      ids: [...readablePages.keys()],
+      restrictedKeywordKinds: [],
+    },
     limit,
   });
 

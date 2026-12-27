@@ -107,6 +107,8 @@ export const toContentDocument = (
     ...toCommonFields(content),
     id: toContentDocumentId(content),
     keywords: content.keywords,
+    // Not in `endings`, which all actors search
+    ...content.restrictedKeywords,
     tags: content.tags,
     spellings: getSpellings([content.title, content.body]),
     endings: getWordEndings([content.title, ...content.keywords]),

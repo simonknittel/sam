@@ -154,7 +154,7 @@ test("the language model gets no request while the search by meaning is off", as
   });
   const searchRequest = {
     query: "suche",
-    scope: { types: [], ids: ["page"] },
+    scope: { types: [], ids: ["page"], restrictedKeywordKinds: [] },
     limit: 5,
   };
 
@@ -178,7 +178,11 @@ test.each([
       indexPrefix: "sam",
       isMeaningEnabled: async () => true,
     });
-    const searchRequest = { query, scope: { types: [], ids }, limit: 10 };
+    const searchRequest = {
+      query,
+      scope: { types: [], ids, restrictedKeywordKinds: [] },
+      limit: 10,
+    };
 
     expect(await engine.findExact(searchRequest)).toEqual([]);
     expect(
@@ -222,7 +226,7 @@ test.each([
 
     const [hit] = await engine.findExact({
       query,
-      scope: { types: [], ids: ["page"] },
+      scope: { types: [], ids: ["page"], restrictedKeywordKinds: [] },
       limit: 10,
     });
 

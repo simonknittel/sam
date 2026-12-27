@@ -1,11 +1,13 @@
 import {
   getOrganizationLogoUrl,
   OUTDATABLE_SEARCH_CONTENT_TYPES,
+  RestrictedKeywordKind,
   SEARCH_QUERY_MAXIMUM_LENGTH,
   SEARCH_QUERY_MINIMUM_LENGTH,
   SearchContentAge,
   SearchContentType,
   SearchMatchKind,
+  type PermissionSet,
 } from "@sam-monorepo/domain";
 import * as z from "zod";
 import type { Actor } from "../actor.js";
@@ -136,7 +138,14 @@ export const loadVisibleIds = async (
   );
 };
 
-const toScope = (visibleIds: VisibleIds): SearchEngineScope => {
+const RESOURCE_BY_RESTRICTED_KEYWORD_KIND: Readonly<
+  Record<RestrictedKeywordKind, PermissionSet["resource"]>
+> = {
+  [RestrictedKeywordKind.DiscordId]: "discord-id",
+  [RestrictedKeywordKind.TeamspeakId]: "teamspeak-id",
+};
+
+const toScope = (actor: Actor, visibleIds: VisibleIds): SearchEngineScope => {
   const visible = [...visibleIds].filter(([, ids]) => ids.size > 0);
 
   return {
@@ -146,6 +155,10 @@ const toScope = (visibleIds: VisibleIds): SearchEngineScope => {
     ids: visible
       .filter(([definition]) => !definition.isAllOrNothing)
       .flatMap(([, ids]) => [...ids]),
+    restrictedKeywordKinds: Object.values(RestrictedKeywordKind).filter(
+      (kind) =>
+        actor.authorize(RESOURCE_BY_RESTRICTED_KEYWORD_KIND[kind], "read"),
+    ),
   };
 };
 
@@ -192,7 +205,7 @@ export const createSearchScope = async (
   });
 
   return {
-    scope: toScope(visibleIds),
+    scope: toScope(actor, visibleIds),
     /** Never trust the index: it can contain items that are deleted */
     keepVisibleHits: (hits: readonly SearchEngineHit[]): VisibleSearchHit[] =>
       hits.flatMap((hit) => {
