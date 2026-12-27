@@ -25,6 +25,7 @@ import { FaBan, FaGlobe, FaPen, FaUsers } from "react-icons/fa";
 import { MdEvent } from "react-icons/md";
 import { revokeShareGrant } from "../../actions/revokeShareGrant";
 import { formatCapabilityLabels } from "./catalogTexts";
+import { ExcludedCitizensText } from "./ExcludedCitizensText";
 import { canChooseGranteeKind, type GranteeKindOptions } from "./GranteeFields";
 import { ShareGrantForm } from "./ShareGrantForm";
 import { useShareGrantFormToggle } from "./useShareGrantFormToggle";
@@ -49,6 +50,9 @@ export const ShareGrantListItem = ({
       <div className="flex items-start gap-3">
         <div className="flex min-w-0 flex-1 flex-col gap-0.5 text-sm">
           <GranteeLabel grantee={grant.grantee} />
+          {grant.grantee.kind !== GranteeKind.citizen && (
+            <ExcludedCitizensText citizens={grant.grantee.excludedCitizens} />
+          )}
 
           {grant.operation === GrantOperation.Request ? (
             <ActionNamesText actionNames={grant.actionNames} />

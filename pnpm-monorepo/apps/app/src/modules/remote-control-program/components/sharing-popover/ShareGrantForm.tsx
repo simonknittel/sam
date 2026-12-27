@@ -14,13 +14,17 @@ import {
   GranteeKind,
   GrantOperation,
   LIVE_WINDOW_HOURS,
+  MAXIMUM_EXCLUDED_CITIZENS,
 } from "@sam-monorepo/domain";
 import { useState, type FormEvent } from "react";
 import { FaFloppyDisk, FaShareNodes } from "react-icons/fa6";
 import { createShareGrant } from "../../actions/createShareGrant";
 import { updateShareGrant } from "../../actions/updateShareGrant";
 import { HISTORY_UPLOADED_DATA_TEXT } from "../../utils/remoteControlProgramTexts";
-import { ShareGrantFormField } from "../../utils/shareGrantFormFields";
+import {
+  EXCLUDED_CITIZEN_IDS_FIELD_NAME,
+  ShareGrantFormField,
+} from "../../utils/shareGrantFormFields";
 import { SHARE_GRANT_KIND_TEXTS } from "../../utils/shareGrantKinds";
 import { ActionNameFields } from "./ActionNameFields";
 import { CapabilityFields } from "./CapabilityFields";
@@ -66,6 +70,15 @@ const findFormProblem = (formData: FormData): FormProblem | null => {
     return {
       field: ShareGrantFormField.EventId,
       message: "Wähle ein Event aus.",
+    };
+
+  if (
+    formData.getAll(EXCLUDED_CITIZEN_IDS_FIELD_NAME).length >
+    MAXIMUM_EXCLUDED_CITIZENS
+  )
+    return {
+      field: ShareGrantFormField.ExcludedCitizenIds,
+      message: `Du kannst höchstens ${MAXIMUM_EXCLUDED_CITIZENS} Citizens ausnehmen.`,
     };
 
   if (
@@ -168,6 +181,9 @@ export const ShareGrantForm = ({
         citizenError={getProblemMessage(ShareGrantFormField.CitizenId)}
         rolesError={getProblemMessage(ShareGrantFormField.RoleIds)}
         eventError={getProblemMessage(ShareGrantFormField.EventId)}
+        excludedCitizensError={getProblemMessage(
+          ShareGrantFormField.ExcludedCitizenIds,
+        )}
         onGranteeChange={() => setProblem(null)}
       />
 

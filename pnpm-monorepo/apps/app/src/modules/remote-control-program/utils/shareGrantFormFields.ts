@@ -14,6 +14,8 @@ export enum ShareGrantFormField {
   CitizenId = "citizen_id",
   RoleIds = "role_ids",
   EventId = "event_id",
+  /** The exceptions. The form sends them as `EXCLUDED_CITIZEN_IDS_FIELD_NAME`. */
+  ExcludedCitizenIds = "excluded_citizen_ids",
   CapabilityIds = "capability_ids",
   /** The game actions of a grant for actions, one value for each action */
   ActionNames = "action_names",
@@ -24,6 +26,9 @@ export enum ShareGrantFormField {
   /** A wall time in the time zone of the organization. Empty: no end. */
   EndsAt = "ends_at",
 }
+
+/** `CitizenInput` adds the brackets to the name of a list of citizens */
+export const EXCLUDED_CITIZEN_IDS_FIELD_NAME = `${ShareGrantFormField.ExcludedCitizenIds}[]`;
 
 /** The value of `ShareGrantFormField.Validity` in addition to the presets */
 export enum ValidityChoice {

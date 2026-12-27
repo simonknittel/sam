@@ -1,6 +1,10 @@
 import { ShareGrantValidityKind } from "@sam-monorepo/application";
 import { GrantOperation } from "@sam-monorepo/domain";
-import { ShareGrantFormField, ValidityChoice } from "./shareGrantFormFields";
+import {
+  EXCLUDED_CITIZEN_IDS_FIELD_NAME,
+  ShareGrantFormField,
+  ValidityChoice,
+} from "./shareGrantFormFields";
 
 const parseValidity = (formData: FormData) => {
   const choice = formData.get(ShareGrantFormField.Validity);
@@ -22,7 +26,7 @@ const parseValidity = (formData: FormData) => {
   }
 };
 
-/** The use cases read only the grantee field of the kind, and only the fields of the operation */
+/** The use cases read only the grantee fields of the kind, and only the fields of the operation */
 export const parseShareGrantFormData = (formData: FormData) => {
   const operation = formData.get(ShareGrantFormField.Operation);
 
@@ -34,6 +38,7 @@ export const parseShareGrantFormData = (formData: FormData) => {
       citizen_id: formData.get(ShareGrantFormField.CitizenId) ?? undefined,
       role_ids: formData.getAll(ShareGrantFormField.RoleIds),
       event_id: formData.get(ShareGrantFormField.EventId) ?? undefined,
+      excluded_citizen_ids: formData.getAll(EXCLUDED_CITIZEN_IDS_FIELD_NAME),
     },
     capability_ids: formData.getAll(ShareGrantFormField.CapabilityIds),
     // Only a grant for actions reads them

@@ -198,12 +198,13 @@ export const LogAnalyzerGuide = ({ className }: Props) => {
           <p>
             Wer deine Einträge sehen darf, legst du unter{" "}
             <UiLabel>Freigaben</UiLabel> fest: einzelne Citizens, Rollen,
-            Event-Teilnehmer oder alle. <UiLabel>Live-Freigaben</UiLabel> gelten
-            für deine Einträge der letzten {LIVE_WINDOW_HOURS} Stunden, auf
-            Wunsch nur für eine bestimmte Zeit.{" "}
-            <UiLabel>Verlaufsfreigaben</UiLabel> gelten für alle älteren
-            Einträge, auch für die von vor der Freigabe. Freigaben kannst du
-            jederzeit bearbeiten und widerrufen.
+            Event-Teilnehmer oder alle. Unter <UiLabel>Ausnahmen</UiLabel>{" "}
+            kannst du dabei einzelne Citizens ausschließen.{" "}
+            <UiLabel>Live-Freigaben</UiLabel> gelten für deine Einträge der
+            letzten {LIVE_WINDOW_HOURS} Stunden, auf Wunsch nur für eine
+            bestimmte Zeit. <UiLabel>Verlaufsfreigaben</UiLabel> gelten für alle
+            älteren Einträge, auch für die von vor der Freigabe. Freigaben
+            kannst du jederzeit bearbeiten und widerrufen.
           </p>
 
           <p>

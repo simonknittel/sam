@@ -15,6 +15,7 @@ import type { ReactNode } from "react";
 import { FaGlobe, FaUser, FaUsers } from "react-icons/fa";
 import { MdEvent } from "react-icons/md";
 import { ShareGrantFormField } from "../../utils/shareGrantFormFields";
+import { ExcludedCitizensField } from "./ExcludedCitizensField";
 import { FieldError } from "./FieldError";
 import { GranteeEventField } from "./GranteeEventField";
 
@@ -104,6 +105,8 @@ interface Props extends GranteeKindOptions {
   readonly rolesError: string | null;
   /** When the form has no event for the kind "event_participants" */
   readonly eventError: string | null;
+  /** When the form has too many exceptions */
+  readonly excludedCitizensError: string | null;
   /** A change of the roles or of the event */
   readonly onGranteeChange: () => void;
 }
@@ -117,6 +120,7 @@ export const GranteeFields = ({
   citizenError,
   rolesError,
   eventError,
+  excludedCitizensError,
   onGranteeChange,
   ...options
 }: Props) => {
@@ -179,6 +183,18 @@ export const GranteeFields = ({
           }
           error={eventError}
           onChange={onGranteeChange}
+        />
+      )}
+
+      {granteeKind !== GranteeKind.citizen && (
+        <ExcludedCitizensField
+          currentCitizens={
+            currentGrantee && currentGrantee.kind !== GranteeKind.citizen
+              ? currentGrantee.excludedCitizens
+              : []
+          }
+          canChooseCitizen={options.canChooseCitizen}
+          error={excludedCitizensError}
         />
       )}
     </div>

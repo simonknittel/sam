@@ -37,6 +37,8 @@ export const SHARE_GRANT_ERROR_TEXTS: ApplicationErrorTexts = {
     "Diesen Citizen gibt es nicht mehr.",
   [ShareGrantErrorMessage.GranteeRoleNotFound]:
     "Eine der Rollen gibt es nicht, oder du kannst sie nicht sehen.",
+  [ShareGrantErrorMessage.ExcludedCitizenNotFound]:
+    "Einen der ausgenommenen Citizens gibt es nicht mehr.",
   [ShareGrantErrorMessage.GranteeEventNotFound]:
     "Dieses Event gibt es nicht mehr, oder du bist nicht mehr dabei.",
   [ShareGrantErrorMessage.GranteeEventEnded]: "Dieses Event ist schon vorbei.",
