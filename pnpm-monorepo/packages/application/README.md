@@ -10,7 +10,7 @@ Each use case has this signature:
 (context: ApplicationContext, actor: Actor, input: Input) => Promise<Output>;
 ```
 
-- `context` gives the services of the app that runs the use case: the ports of [`src/context.ts`](src/context.ts) and [`src/ports/`](src/ports). Their doc comments describe the calls and the meaning of a null port. A use case that needs a null `changelog` or `collab` throws a `ConflictError`. The shared implementations of the ports are in [`packages/infrastructure`](../infrastructure/README.md).
+- `context` gives the services of the app that runs the use case: the ports of [`src/context.ts`](src/context.ts) and [`src/ports/`](src/ports). Their doc comments describe the calls and the meaning of a null port. A use case that needs a null `changelog`, `liveChangelog` or `collab` throws a `ConflictError`. The shared implementations of the ports are in [`packages/infrastructure`](../infrastructure/README.md).
 - `actor` is the user for whom the use case runs (`src/actor.ts`). The Next.js app builds it from the session, the MCP server from the access token, and the relay service from the connection token of a runtime.
 - A use case without a user, for example the public token endpoint of the OAuth server, takes `(context, input)`.
 - The use cases of a feature live in `src/<feature>/` with a barrel `index.ts` that the package index re-exports.

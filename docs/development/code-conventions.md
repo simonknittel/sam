@@ -65,7 +65,9 @@ A change that modifies user-facing behavior, adds a feature, fixes a bug or remo
 
 An entry is one Markdown file (GitHub Flavored Markdown) with a YAML header block in [`changelog/entries/`](../../pnpm-monorepo/apps/app/src/modules/changelog/entries). Use an existing entry as the template. Put images into `changelog/assets/`.
 
-The `key` in the header is the file name without `.md`. Do not change the key of an existing entry, because the read markers and the system log store it.
+The `key` in the header is the file name without `.md`. Do not change the key of an existing entry, because the read markers, the notifications and the system log store it.
+
+An entry with `tracked: true` shows as new until the citizen reads it, and it notifies all citizens who can read it, a few minutes after the release (see [Changelog entries](../architecture/notifications.md#changelog-entries)). Complete the title and the text before the release: a notification cannot be changed or sent again.
 
 To check the entries, run this command in `pnpm-monorepo`:
 

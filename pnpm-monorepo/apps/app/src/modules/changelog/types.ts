@@ -19,8 +19,9 @@ export interface ChangelogImageReference {
 /** A file in `entries/`, see `utils/parseChangelogEntries.ts` */
 export interface ChangelogEntry {
   /**
-   * The file name without the extension. The read markers store the key of a
-   * tracked entry: an entry with a changed key is new again for everybody.
+   * The file name without the extension. The read markers and the
+   * announcements store the key of a tracked entry: an entry with a changed
+   * key is new again and notifies again.
    */
   readonly key: string;
   /** `YYYY-MM-DD` */

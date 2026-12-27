@@ -93,7 +93,7 @@ flowchart LR
 
   subgraph jobs [Scheduled jobs]
     midnight["<b>midnight-automations</b><br/>salaries, daily statistics,<br/>clean-up"]
-    frequent["<b>frequent-automations</b><br/>reminders and greetings"]
+    frequent["<b>frequent-automations</b><br/>reminders, greetings and<br/>changelog entries"]
     discordEvents["<b>scrape-discord-events</b><br/>imports the events<br/>of Discord"]
     searchIndex["<b>search-index</b><br/>updates the search index"]
   end
@@ -112,6 +112,7 @@ flowchart LR
 
   app --> bus
   midnight & frequent & discordEvents --> bus
+  frequent -->|new changelog entries| app
   bus --> router & email
   router --> soketi & webPush
   email --> mailgun
