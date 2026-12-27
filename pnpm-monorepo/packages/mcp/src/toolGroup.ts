@@ -22,6 +22,7 @@ export enum ToolGroup {
   Statistics = "statistics",
   GameMfd = "game_mfd",
   GamePatches = "game_patches",
+  ExternalApps = "external_apps",
 }
 
 /**
@@ -46,6 +47,7 @@ export const TOOL_GROUP_TITLES: Readonly<Record<ToolGroup, string>> = {
   [ToolGroup.Statistics]: APP_NAMES[AppId.Statistics],
   [ToolGroup.GameMfd]: APP_NAMES[AppId.GameMfd],
   [ToolGroup.GamePatches]: "Patches",
+  [ToolGroup.ExternalApps]: "Externe Apps",
 };
 
 export const TOOL_GROUP_ORDER: readonly ToolGroup[] = Object.values(ToolGroup);

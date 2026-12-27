@@ -62,7 +62,7 @@ The paths are on the host of this MCP server. \`/app/apps\` lists all apps of th
 | KI-Agenten | \`/app/ai-agents\` | Connect AI clients via MCP, and download the Claude plugin and the skills of this server | – |
 | Uploads | \`/app/uploads\` | The own file uploads, and all uploads with \`upload;manage\` | – |
 | Timezones, Avatar Creator, Dogfight Trainer, Cornerstone Image Browser | see \`/app/apps\` | Small tools and a game | – |
-| SILO-Anfrage, Scrapper's Codex, Projekte | see \`/app/apps\` | External apps: material requests and price lists, sale of loot on the black market of the organization, and the progress of the projects of the organization | – |
+| External apps | \`/app/external/<slug>\` | Apps that other teams develop and operate outside of SAM, for example for material requests. SAM shows them in a frame. Managers (\`externalApp;manage\`) change them on \`/app/apps/external\`, and the team of an app changes its description and its screenshot there. | ${ToolGroup.ExternalApps} |
 `,
   files: [
     spynetReference,

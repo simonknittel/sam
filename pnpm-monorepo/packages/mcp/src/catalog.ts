@@ -11,6 +11,7 @@ import {
 } from "./toolGroup.js";
 import { changelogTools } from "./tools/changelog/index.js";
 import { eventsTools } from "./tools/events/index.js";
+import { externalAppsTools } from "./tools/externalApps/index.js";
 import { fleetTools } from "./tools/fleet/index.js";
 import { gameMfdTools } from "./tools/gameMfd/index.js";
 import { gamePatchesTools } from "./tools/gamePatches/index.js";
@@ -50,6 +51,7 @@ export const TOOL_CATALOG: readonly CatalogTool[] = [
   ...statisticsTools,
   ...gameMfdTools,
   ...gamePatchesTools,
+  ...externalAppsTools,
 ].sort(compareTools);
 
 export const toToolCatalogEntry = (tool: CatalogTool): ToolCatalogEntry => ({
