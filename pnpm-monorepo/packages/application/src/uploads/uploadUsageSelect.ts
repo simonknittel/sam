@@ -16,6 +16,7 @@ export const UPLOAD_USAGE_SELECT = {
   manufacturers: { select: { id: true, name: true } },
   eventCovers: { select: { id: true, name: true } },
   eventTemplateCovers: { select: { id: true, name: true } },
+  externalApps: { select: { id: true, name: true } },
   wikiPageIcons: { select: UPLOAD_USAGE_WIKI_PAGE_SELECT },
   /** A page that uses the upload as an image and as an attachment is one usage */
   wikiPageLinks: {

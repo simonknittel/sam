@@ -33,6 +33,11 @@ const lockItemRow = (
         unknown[]
       >`SELECT 1 FROM "GameMfdDashboard" WHERE "id" = ${id} AND "deletedAt" IS NULL FOR UPDATE`;
 
+    case AccessItemKind.ExternalApp:
+      return transaction.$queryRaw<
+        unknown[]
+      >`SELECT 1 FROM "ExternalApp" WHERE "id" = ${id} FOR UPDATE`;
+
     default:
       throw new Error(`Unknown access item kind: ${kind satisfies never}`);
   }

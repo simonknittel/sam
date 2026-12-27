@@ -123,7 +123,9 @@ export const briefingPageAccessData = (
 export const accessOwnerData = (
   kind: Exclude<
     AccessItemKind,
-    AccessItemKind.BriefingPage | AccessItemKind.Flow
+    | AccessItemKind.BriefingPage
+    | AccessItemKind.Flow
+    | AccessItemKind.ExternalApp
   >,
   ownerId: string | null,
 ) =>

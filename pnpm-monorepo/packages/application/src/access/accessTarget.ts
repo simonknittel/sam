@@ -15,7 +15,8 @@ export type AccessTargetKind =
   | AccessItemKind.EventTemplate
   | AccessItemKind.Event
   | AccessItemKind.Task
-  | AccessItemKind.GameMfdDashboard;
+  | AccessItemKind.GameMfdDashboard
+  | AccessItemKind.ExternalApp;
 
 export interface AccessTargetItem {
   readonly kind: AccessTargetKind;

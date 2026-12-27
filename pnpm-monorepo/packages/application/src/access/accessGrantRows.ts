@@ -180,7 +180,8 @@ export type AccessGrantItemColumn =
   | "eventId"
   | "taskId"
   | "flowId"
-  | "gameMfdDashboardId";
+  | "gameMfdDashboardId"
+  | "externalAppId";
 
 /** The briefing pages share the column of the wiki pages */
 export const getAccessGrantItemColumn = (
@@ -200,6 +201,8 @@ export const getAccessGrantItemColumn = (
       return "flowId";
     case AccessItemKind.GameMfdDashboard:
       return "gameMfdDashboardId";
+    case AccessItemKind.ExternalApp:
+      return "externalAppId";
     default:
       throw new Error(`Unknown access item kind: ${kind satisfies never}`);
   }
