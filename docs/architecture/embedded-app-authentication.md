@@ -33,8 +33,8 @@ production token. Also pin `iss` to make that explicit.
 
 ## Enable the tokens for your app
 
-Embed authentication is off unless SAM is explicitly configured for your
-app. It is only enabled for apps that we control — see
+Embed authentication is off unless a manager of the external apps turns it
+on for your app. It is only enabled for apps that we control — see
 [Why the opt-in](#why-the-opt-in). Speak with us; we need:
 
 1. the audience string you want in `aud` (usually the origin of your app), and
@@ -42,6 +42,9 @@ app. It is only enabled for apps that we control — see
    [`permissions`](#permissions)).
 
 Until then, your iframe URL stays unchanged.
+
+In SAM, these settings are in the tile "Anmeldung" of the app on
+`/app/apps/external`. The MCP tool `update_external_app` changes them too.
 
 ## The token
 

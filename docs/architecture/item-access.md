@@ -85,6 +85,7 @@ The pages of the wiki and of the briefings are trees. Their access settings add 
 | Task | Yes | Manage | Citizen, Role | `task;manage` | The audience of a task is a separate system (see [Access](./access.md)). |
 | Game MFD dashboard | Yes | View | Citizen, Role, Everyone | None | The grants share only the configuration (see [Game MFD](./game-mfd.md#access)). |
 | Career flow | None | View, Edit | Role | `career;manage` | Only the holders of the override permission change the access. |
+| External app | None | View, Edit | Citizen, Role, Everyone | `externalApp;manage` | The View grants (roles or everyone) tell who can open the app. The Edit grants (citizens) are the team, which changes only the description and the screenshot. Only the holders of the override permission change the access. |
 
 ## Open items
 
