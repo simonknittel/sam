@@ -1,5 +1,6 @@
 import * as z from "zod/mini";
 import { CAREER_NOTIFICATIONS } from "./definitions/careerNotifications.js";
+import { CHANGELOG_NOTIFICATIONS } from "./definitions/changelogNotifications.js";
 import { EVENT_NOTIFICATIONS } from "./definitions/eventNotifications.js";
 import { FLEET_NOTIFICATIONS } from "./definitions/fleetNotifications.js";
 import { GREETING_NOTIFICATIONS } from "./definitions/greetingNotifications.js";
@@ -26,6 +27,7 @@ import {
  */
 export const NOTIFICATION_DEFINITIONS = {
   ...CAREER_NOTIFICATIONS,
+  ...CHANGELOG_NOTIFICATIONS,
   ...EVENT_NOTIFICATIONS,
   ...FLEET_NOTIFICATIONS,
   ...GREETING_NOTIFICATIONS,

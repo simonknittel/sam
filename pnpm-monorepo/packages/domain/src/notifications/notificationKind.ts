@@ -49,6 +49,7 @@ export enum NotificationKind {
   TaskDeleted = "task_deleted",
   WikiPageReported = "wiki_page_reported",
   WikiCitizenMentioned = "wiki_citizen_mentioned",
+  ChangelogEntryPublished = "changelog_entry_published",
   Welcome = "welcome",
 }
 

@@ -10,6 +10,7 @@ import {
   pickNewYearWording,
   pickWelcomeWording,
 } from "./greetings/greetingWordings.js";
+import { findChangelogEntryPublishedRecipients } from "./recipients/changelogEntryPublished.js";
 import { findEventApplicationRecipients } from "./recipients/eventApplicationCreated.js";
 import {
   findEventBriefingAudienceRecipients,
@@ -669,6 +670,23 @@ export const NOTIFICATION_RECIPIENTS: {
       eventId: found.mention.eventId,
     }));
   },
+
+  [NotificationKind.ChangelogEntryPublished]: async (context, trigger) =>
+    toDrafts(
+      NotificationKind.ChangelogEntryPublished,
+      {
+        recipients: await findChangelogEntryPublishedRecipients(
+          context,
+          trigger,
+        ),
+      },
+      () => ({
+        changelogEntryKey: trigger.changelogEntryKey,
+        title: trigger.title,
+        kind: trigger.kind,
+        date: trigger.date,
+      }),
+    ),
 
   [NotificationKind.Welcome]: async (context, trigger) =>
     toDraftsOfRecipient(

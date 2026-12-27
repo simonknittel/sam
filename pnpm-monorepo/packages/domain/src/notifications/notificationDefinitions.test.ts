@@ -430,6 +430,19 @@ const CASES: Record<NotificationKind, NotificationCase> = {
       url: "/app/events/event1/briefing/page1",
     },
   },
+  [NotificationKind.ChangelogEntryPublished]: {
+    payload: {
+      changelogEntryKey: "2026-11-04-schiffe-löschen",
+      title: "Schiffe löschen",
+      kind: "new",
+      date: "2026-11-04",
+    },
+    content: {
+      title: "Neue Funktion",
+      body: "Schiffe löschen",
+      url: "/app/changelog/2026-q4?entry=2026-11-04-schiffe-l%C3%B6schen#2026-11-04-schiffe-l%C3%B6schen",
+    },
+  },
   [NotificationKind.Welcome]: {
     payload: { title: "Willkommen an Bord!", body: "Schön, dass du da bist." },
     content: {
