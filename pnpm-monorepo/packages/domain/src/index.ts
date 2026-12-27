@@ -138,6 +138,12 @@ export {
   MAXIMUM_FLOW_MARKDOWN_LENGTH,
 } from "./career/flowRules.js";
 export { ChangelogEntryKind } from "./changelog/changelogEntryKind.js";
+export {
+  CHANGELOG_QUARTER_SLUG_PATTERN,
+  getQuarterOfDate,
+  type ChangelogQuarter,
+  type Quarter,
+} from "./changelog/changelogQuarter.js";
 export { ACTIVE_CITIZEN_WHERE } from "./citizen/activeCitizen.js";
 export {
   BIRTHDAY_DAY_MAX,

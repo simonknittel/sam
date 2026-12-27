@@ -1,8 +1,5 @@
 import { withTrace } from "@/modules/tracing/utils/withTrace";
-import {
-  getQuarterOfDate,
-  type ChangelogQuarter,
-} from "@sam-monorepo/application";
+import { getQuarterOfDate, type ChangelogQuarter } from "@sam-monorepo/domain";
 import { cache } from "react";
 import { CHANGELOG_ENTRIES } from "../changelogEntries";
 

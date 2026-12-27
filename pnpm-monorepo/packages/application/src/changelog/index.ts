@@ -10,4 +10,3 @@ export {
   markAllChangelogEntriesAsRead,
   type MarkAllChangelogEntriesAsReadOutput,
 } from "./markAllChangelogEntriesAsRead.js";
-export { Quarter, getQuarterOfDate, type ChangelogQuarter } from "./quarter.js";
