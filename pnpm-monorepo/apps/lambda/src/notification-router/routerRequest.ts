@@ -7,7 +7,6 @@ import {
   type NotificationTrigger,
 } from "@sam-monorepo/domain";
 import * as z from "zod";
-import { LEGACY_TRIGGER_TYPES } from "./legacyTriggerTypes";
 
 /**
  * The event of `createEventBridgeNotificationTrigger()` of the infrastructure
@@ -45,9 +44,6 @@ export const parseRouterRequest = (body: unknown): RouterRequest => {
 
   return {
     requestId: envelope.requestId,
-    trigger: parseTrigger(
-      LEGACY_TRIGGER_TYPES.get(envelope.type) ?? envelope.type,
-      envelope.payload,
-    ),
+    trigger: parseTrigger(envelope.type, envelope.payload),
   };
 };
