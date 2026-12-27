@@ -8,6 +8,7 @@ import type {
   SpynetSearchProfile,
 } from "@sam-monorepo/application";
 import { SearchContentType } from "@sam-monorepo/domain";
+import { getMatchText } from "../utils/getMatchText";
 
 interface Props {
   readonly hit: SpynetSearchHit;
@@ -20,19 +21,20 @@ export const SpynetSearchHitContent = ({ hit }: Props) => {
   return (
     <span className="flex w-full min-w-0 items-start">
       {getSearchHitAvatar(hit, CitizenAvatarSize.List)}
-      <ProfileText profile={profile} />
+      <ProfileText profile={profile} matchText={getMatchText(hit, profile)} />
     </span>
   );
 };
 
 interface ProfileTextProps {
   readonly profile: SpynetSearchProfile;
+  readonly matchText: string | null;
 }
 
-const ProfileText = ({ profile }: ProfileTextProps) => {
+const ProfileText = ({ profile, matchText }: ProfileTextProps) => {
   switch (profile.type) {
     case SearchContentType.Citizen:
-      return <CitizenText profile={profile} />;
+      return <CitizenText profile={profile} matchText={matchText} />;
 
     case SearchContentType.Organization:
       return <OrganizationText profile={profile} />;
@@ -44,9 +46,10 @@ const ProfileText = ({ profile }: ProfileTextProps) => {
 
 interface CitizenTextProps {
   readonly profile: CitizenSearchHit;
+  readonly matchText: string | null;
 }
 
-const CitizenText = ({ profile }: CitizenTextProps) => {
+const CitizenText = ({ profile, matchText }: CitizenTextProps) => {
   return (
     <span className="flex min-w-0 flex-1 flex-col">
       {profile.handle ? (
@@ -58,19 +61,17 @@ const CitizenText = ({ profile }: CitizenTextProps) => {
       )}
 
       <span className="text-sm text-neutral-500">
+        {matchText && <HitDetail text={matchText} />}
         {profile.community_moniker && (
-          <HitDetail
-            label="Community Moniker"
-            value={profile.community_moniker}
-          />
+          <HitDetail text={`Community Moniker: ${profile.community_moniker}`} />
         )}
         {profile.spectrum_id && (
-          <HitDetail label="Spectrum ID" value={profile.spectrum_id} />
+          <HitDetail text={`Spectrum ID: ${profile.spectrum_id}`} />
         )}
         {profile.citizen_record && (
-          <HitDetail label="Citizen ID" value={profile.citizen_record} />
+          <HitDetail text={`Citizen ID: ${profile.citizen_record}`} />
         )}
-        <HitDetail label="Internal ID" value={profile.id} />
+        <HitDetail text={`Internal ID: ${profile.id}`} />
       </span>
     </span>
   );
@@ -88,21 +89,18 @@ const OrganizationText = ({ profile }: OrganizationTextProps) => {
       </span>
 
       <span className="text-sm text-neutral-500">
-        <HitDetail label="Spectrum ID" value={profile.spectrum_id} />
-        <HitDetail label="Internal ID" value={profile.id} />
+        <HitDetail text={`Spectrum ID: ${profile.spectrum_id}`} />
+        <HitDetail text={`Internal ID: ${profile.id}`} />
       </span>
     </span>
   );
 };
 
 interface HitDetailProps {
-  readonly label: string;
-  readonly value: string;
+  readonly text: string;
 }
 
-const HitDetail = ({ label, value }: HitDetailProps) => {
-  const text = `${label}: ${value}`;
-
+const HitDetail = ({ text }: HitDetailProps) => {
   return (
     <span className="block truncate" title={text}>
       {text}

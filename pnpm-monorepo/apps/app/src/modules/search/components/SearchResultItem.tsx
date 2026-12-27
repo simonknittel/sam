@@ -1,4 +1,5 @@
 import { Link } from "@/modules/common/components/Link";
+import { getMatchText } from "@/modules/spynet/utils/getMatchText";
 import type {
   LinkedSearchHit,
   SpynetSearchHit,
@@ -7,7 +8,10 @@ import type {
 import { SearchContentType } from "@sam-monorepo/domain";
 import { SearchHitContent } from "./SearchHitContent";
 
-const getProfileDetails = (profile: SpynetSearchProfile): string[] => {
+const getProfileDetails = (
+  hit: LinkedSearchHit,
+  profile: SpynetSearchProfile,
+): string[] => {
   const details: readonly (readonly [label: string, value: string | null])[] =
     profile.type === SearchContentType.Citizen
       ? [
@@ -17,9 +21,14 @@ const getProfileDetails = (profile: SpynetSearchProfile): string[] => {
         ]
       : [["Spectrum ID", profile.spectrum_id]];
 
-  return details.flatMap(([label, value]) =>
-    value ? [`${label}: ${value}`] : [],
-  );
+  const matchText = getMatchText(hit, profile);
+
+  return [
+    ...(matchText ? [matchText] : []),
+    ...details.flatMap(([label, value]) =>
+      value ? [`${label}: ${value}`] : [],
+    ),
+  ];
 };
 
 interface Props {
@@ -43,7 +52,7 @@ export const SearchResultItem = ({ hit, onOpen }: Props) => {
       >
         <SearchHitContent
           hit={hit}
-          details={profile ? getProfileDetails(profile) : undefined}
+          details={profile ? getProfileDetails(hit, profile) : undefined}
           hasLongPreview
         />
       </Link>
