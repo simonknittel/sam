@@ -130,14 +130,6 @@ const nextConfig: NextConfig = {
     },
   },
 
-  redirects: async () => [
-    {
-      source: "/app/external/schwarzmarkt-ankauf",
-      destination: "/app/external/scrappers-codex",
-      permanent: true,
-    },
-  ],
-
   turbopack: {
     rules: {
       // The changelog reads its entries with `import.meta.glob`
