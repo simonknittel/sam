@@ -58,3 +58,14 @@ model SentReminder {
   @@unique([profitDistributionCycleId, reminderKey, occurrenceKey])
   @@unique([citizenId, reminderKey, occurrenceKey])
 }
+
+/// A tracked changelog entry that the automations announced with a
+/// notification. An entry is a file of the app, thus its key has no foreign
+/// key. The job writes the row before the trigger, thus the unique key lets
+/// two runs announce an entry only once. A failed trigger deletes its row
+/// again, and the next run tries again.
+model AnnouncedChangelogEntry {
+  id                String   @id @default(cuid(2))
+  changelogEntryKey String   @unique
+  announcedAt       DateTime @default(now()) @db.Timestamptz(3)
+}
