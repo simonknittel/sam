@@ -28,9 +28,10 @@ enum AccessGrantGranteeKind {
 }
 
 /// A grant of the access system of event templates, wiki pages (the global
-/// wiki and the briefings), events, tasks, career flows and Game MFD
-/// dashboards: a grantee gets a level on one item. The rules are in `packages/domain/src/access/`. The use
-/// cases replace the grants of an item, thus a grant has no update columns.
+/// wiki and the briefings), events, tasks, career flows, Game MFD dashboards
+/// and external apps: a grantee gets a level on one item. The rules are in
+/// `packages/domain/src/access/`. The use cases replace the grants of an item,
+/// thus a grant has no update columns.
 ///
 /// The owner of an item is its grant of the level `owner`. Only the use cases
 /// that create an item and the transfer of the owner write it; the changes of
@@ -76,6 +77,11 @@ enum AccessGrantGranteeKind {
 /// The migration game_mfd_dashboards adds `gameMfdDashboardId` to
 /// `AccessGrant_item_check` and both unique indexes of its column.
 ///
+/// The migration external_apps adds `externalAppId` to
+/// `AccessGrant_item_check` and the unique index
+/// `AccessGrant_externalAppId_grantee_key`. An external app has no owner,
+/// thus it has no owner index.
+///
 /// To add an item kind: add a nullable column with its relation named
 /// `accessGrants`, extend `AccessGrant_item_check` and add a unique index of
 /// each form in a new migration (the owner index only for a kind with an
@@ -96,6 +102,8 @@ model AccessGrant {
 
   gameMfdDashboardId String?
   gameMfdDashboard   GameMfdDashboard? @relation(fields: [gameMfdDashboardId], references: [id], onDelete: Cascade)
+  externalAppId      String?
+  externalApp        ExternalApp?      @relation(fields: [externalAppId], references: [id], onDelete: Cascade)
 
   granteeKind       AccessGrantGranteeKind
   /// Only for the grantee kind "citizen". The deletion of the citizen deletes

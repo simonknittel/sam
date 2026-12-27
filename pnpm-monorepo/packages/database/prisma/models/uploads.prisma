@@ -23,6 +23,7 @@ model Upload {
   wikiPageSnapshotLinks WikiPageSnapshotUpload[]
   wikiPageIcons         WikiPage[]               @relation("icon")
   wikiReports           WikiPageReport[]
+  externalApps          ExternalApp[]            @relation("externalAppImage")
 
   @@index([createdAt])
 }

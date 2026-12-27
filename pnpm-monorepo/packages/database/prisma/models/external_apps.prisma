@@ -1,0 +1,92 @@
+/// An app that another team develops and operates outside of SAM.
+///
+/// Each feature of an app has its own table with a unique `externalAppId`: a
+/// row means that the feature is on, and the delete of the row turns it off.
+/// To add a feature: add a table with this relation, extend
+/// `externalAppFields` of the application package, and add its tile to the
+/// admin page.
+///
+/// The access is in `AccessGrant` (see `EXTERNAL_APP_ACCESS` of the domain
+/// package): the View grants name who can open the app, and the Edit grants
+/// name the team ("Verantwortliche"). A delete is permanent: the audit event
+/// keeps the settings.
+model ExternalApp {
+  id          String   @id @default(cuid(2))
+  /// The `citext` type makes the name unique without letter case
+  name        String   @unique @db.Citext
+  /// The path of the app (`/app/external/<slug>`), and the key of its
+  /// favorites (see `toExternalAppKey()` of the domain package)
+  slug        String   @unique
+  /// Plain text
+  description String?
+  /// A value of `ExternalAppIcon` of the domain package
+  icon        String
+  /// Values of `AppTag` of the domain package
+  tags        String[]
+  imageId     String?
+  image       Upload?  @relation("externalAppImage", fields: [imageId], references: [id], onDelete: SetNull)
+
+  /// NULL: the app is not in the section "Featured"
+  featuredAt  DateTime? @db.Timestamptz(3)
+  /// NULL: a draft, which only the team and the holders of
+  /// `externalApp;manage` see
+  publishedAt DateTime? @db.Timestamptz(3)
+
+  iframe       ExternalAppIframe?
+  accessGrants AccessGrant[]
+
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  createdById String?
+  createdBy   Citizen? @relation("createdExternalApps", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+  updatedById String?
+  updatedBy   Citizen? @relation("updatedExternalApps", fields: [updatedById], references: [id], onDelete: SetNull)
+}
+
+/// The feature "iframe": SAM shows the pages of the app in a frame. Without
+/// this feature, the app shows only on the admin page.
+model ExternalAppIframe {
+  id            String      @id @default(cuid(2))
+  externalAppId String      @unique
+  externalApp   ExternalApp @relation(fields: [externalAppId], references: [id], onDelete: Cascade)
+
+  /// The attribute `allow` of the frame, for example `clipboard-write`. NULL:
+  /// no attribute, thus the browser refuses such features to the app.
+  allow   String?
+  /// The attribute `sandbox` of the frame. NULL: no sandbox.
+  sandbox String?
+
+  /// The `aud` claim of the signed token that all URLs of the pages get (see
+  /// docs/architecture/embedded-app-authentication.md). NULL: no token.
+  tokenAudience            String?
+  /// The resources of the permission strings in the token
+  tokenPermissionResources String[]
+
+  /// At least the start page
+  pages ExternalAppIframePage[]
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+}
+
+/// The use cases replace all pages of a frame together, thus a page has no
+/// update columns.
+model ExternalAppIframePage {
+  id       String            @id @default(cuid(2))
+  iframeId String
+  iframe   ExternalAppIframe @relation(fields: [iframeId], references: [id], onDelete: Cascade)
+
+  /// The order of the tabs. The start page has the position 0.
+  position       Int
+  /// An empty text for the start page
+  slug           String
+  title          String
+  url            String
+  /// The menu "Neu" shows the page with its title
+  isInCreateMenu Boolean
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  /// The iframe comes first, thus the index also serves the lookups by iframe
+  @@unique([iframeId, slug])
+}
