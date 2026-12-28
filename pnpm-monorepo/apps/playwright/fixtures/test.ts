@@ -9,15 +9,23 @@ import { PrismaClient, type User } from "@sam-monorepo/database/client";
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { GenericContainer, Wait } from "testcontainers";
-import { getFreePort, stopProcess, waitForHttpOk } from "../setup/processes";
 import {
-  appDirectory,
+  getFreePort,
+  removeContainer,
+  stopProcess,
+  waitForHttpOk,
+} from "../setup/processes";
+import {
+  appCacheDirectory,
   appDummyEnvironment,
+  appImageTag,
   collabImageTag,
   collabJwtSecret,
   collabPort,
   containerDatabaseUrl,
   hostDatabaseUrl,
+  InternalHost,
+  internalUrl,
   meilisearchEnvironment,
   readStackState,
   relayEnvironment,
@@ -207,6 +215,40 @@ const truncateAllTables = async (prisma: PrismaClient) => {
   ).toPass({ intervals: [250, 500], timeout: 5_000 });
 };
 
+/**
+ * The app runs from its production image, like on the server: with a
+ * read-only file system and a new volume on the cache. The host network gives
+ * the browser and the app the same addresses of the stack. The stop sends
+ * SIGTERM to the server through `docker run`.
+ */
+const startAppContainer = (
+  name: string,
+  environment: Readonly<Record<string, string>>,
+) =>
+  spawn(
+    "docker",
+    [
+      "run",
+      "--rm",
+      "--name",
+      name,
+      "--network",
+      "host",
+      "--read-only",
+      "--volume",
+      appCacheDirectory,
+      ...Object.values(InternalHost).flatMap((host) => [
+        "--add-host",
+        `${host}:127.0.0.1`,
+      ]),
+      // `--env NAME` takes the value from the environment of the Docker CLI,
+      // thus the process list shows no value
+      ...Object.keys(environment).flatMap((key) => ["--env", key]),
+      appImageTag,
+    ],
+    { env: { ...process.env, ...environment }, stdio: "inherit" },
+  );
+
 export const test = base.extend<Fixtures, WorkerFixtures>({
   stack: [
     async ({}, use, workerInfo) => {
@@ -252,33 +294,30 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
 
       const relayUrl = `ws://localhost:${relayContainer.getMappedPort(relayPort)}`;
 
-      const appProcess = spawn(
-        "pnpm",
-        ["exec", "next", "start", "--port", appPort.toString()],
-        {
-          cwd: appDirectory,
-          env: {
-            ...process.env,
-            ...appDummyEnvironment,
-            ...s3Environment(state.s3Port),
-            // Also overrides any UNLEASH_* variables of the dev shell — the
-            // suite must never talk to a live flag provider
-            ...unleashEnvironment(state.unleashPort, appName),
-            ...soketiEnvironment(state.soketiPort),
-            ...meilisearchEnvironment(state, workerInfo.workerIndex),
-            DATABASE_URL: workerDatabaseUrl,
-            APP_BASE_URL: baseURL,
-            NEXTAUTH_URL: baseURL,
-            COLLAB_URL: `ws://localhost:${collabContainer.getMappedPort(collabPort)}`,
-            COLLAB_INTERNAL_URL: "",
-            COLLAB_JWT_SECRET: collabJwtSecret,
-            RELAY_URL: relayUrl,
-            RELAY_INTERNAL_URL: "",
-            DISCORD_API_BASE_URL: discordMock.baseUrl,
-          },
-          stdio: "inherit",
-        },
-      );
+      const appContainerName = `sam-app-playwright-${process.pid}-${workerInfo.workerIndex}`;
+      const appProcess = startAppContainer(appContainerName, {
+        ...appDummyEnvironment,
+        ...s3Environment(state.s3Port),
+        ...unleashEnvironment(state.unleashPort, appName),
+        ...soketiEnvironment(state.soketiPort),
+        ...meilisearchEnvironment(state, workerInfo.workerIndex),
+        DATABASE_URL: workerDatabaseUrl,
+        APP_BASE_URL: baseURL,
+        NEXTAUTH_URL: baseURL,
+        COLLAB_URL: `ws://localhost:${collabContainer.getMappedPort(collabPort)}`,
+        COLLAB_INTERNAL_URL: internalUrl(
+          InternalHost.Collab,
+          collabContainer.getMappedPort(collabPort),
+        ),
+        COLLAB_JWT_SECRET: collabJwtSecret,
+        RELAY_URL: relayUrl,
+        RELAY_INTERNAL_URL: internalUrl(
+          InternalHost.Relay,
+          relayContainer.getMappedPort(relayPort),
+        ),
+        DISCORD_API_BASE_URL: discordMock.baseUrl,
+        PORT: appPort.toString(),
+      });
 
       try {
         await waitForHttpOk(baseURL, appProcess);
@@ -304,6 +343,7 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
         await prisma.$disconnect();
       } finally {
         await stopProcess(appProcess);
+        await removeContainer(appContainerName);
         await relayContainer.stop();
         await collabContainer.stop();
         await discordMock.close();

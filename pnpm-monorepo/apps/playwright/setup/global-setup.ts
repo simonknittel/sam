@@ -6,14 +6,13 @@ import {
 } from "@aws-sdk/client-s3";
 import { PostgreSqlContainer } from "@testcontainers/postgresql";
 import { execFile } from "node:child_process";
-import { existsSync } from "node:fs";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { promisify } from "node:util";
 import { GenericContainer, Network, Wait } from "testcontainers";
 import { runCommand } from "./processes";
 import {
-  appDirectory,
+  appImageTag,
   collabImageTag,
   meilisearchContainerPort,
   meilisearchImage,
@@ -76,17 +75,6 @@ const buildImage = (hostDirectory: string, imageTag: string) =>
     ],
     { cwd: monorepoRoot, label: `${hostDirectory} image build` },
   );
-
-/**
- * Without the settings of the stack, thus the tests fail when the build fixes
- * a setting that the app must read at its start
- */
-const buildApp = () =>
-  runCommand("pnpm", ["--filter", "@sam-monorepo/app", "run", "build"], {
-    cwd: monorepoRoot,
-    env: { SKIP_VALIDATION: "1" },
-    label: "app build",
-  });
 
 const BUCKET_BOOTSTRAP_ATTEMPTS = 5;
 
@@ -208,24 +196,18 @@ const globalSetup = async () => {
   const builds: Promise<void>[] = [];
 
   if (skipBuild) {
-    if (!existsSync(path.join(appDirectory, ".next", "BUILD_ID")))
-      throw new Error(
-        "PLAYWRIGHT_SKIP_BUILD=1 but the app has never been built — run once without the flag",
-      );
-    for (const imageTag of [collabImageTag, relayImageTag])
+    for (const imageTag of [appImageTag, collabImageTag, relayImageTag])
       if (!(await imageExists(imageTag)))
         throw new Error(
           `PLAYWRIGHT_SKIP_BUILD=1 but the image ${imageTag} does not exist — run once without the flag`,
         );
-    console.log(
-      "[stack] Skipping the builds of the app and the images (PLAYWRIGHT_SKIP_BUILD=1)",
-    );
+    console.log("[stack] Skipping the image builds (PLAYWRIGHT_SKIP_BUILD=1)");
   } else {
-    console.log(
-      "[stack] Building the app, the collab image and the relay image…",
-    );
+    console.log("[stack] Building the images of the app, collab and relay…");
+    // The app image gets no settings of the stack, thus the tests fail when
+    // the build fixes a setting that the app must read at its start
     builds.push(
-      buildApp(),
+      buildImage("app", appImageTag),
       buildImage("collab", collabImageTag),
       buildImage("relay", relayImageTag),
     );

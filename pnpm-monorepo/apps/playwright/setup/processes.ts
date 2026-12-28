@@ -85,3 +85,14 @@ export const stopProcess = async (child: ChildProcess) => {
     await exited;
   }
 };
+
+/**
+ * For a container that a killed `docker run` left behind, with its anonymous
+ * volumes. A missing container is no error.
+ */
+export const removeContainer = async (name: string) => {
+  const child = spawn("docker", ["rm", "--force", "--volumes", name], {
+    stdio: "ignore",
+  });
+  await once(child, "exit");
+};

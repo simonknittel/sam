@@ -1,14 +1,15 @@
 name: Playwright tests
 
-# The paths cover everything the test stack is built from: the app, the
-# collab image and the relay image (built from the checkout), the workspace packages, and the
-# workspace plumbing. Lambda- or scripts-only changes don't run the suite.
+# The paths cover everything the test stack is built from: the images of the
+# app, collab and relay (built from the checkout), the workspace packages, and
+# the workspace plumbing. Lambda- or scripts-only changes don't run the suite.
 on:
   pull_request:
     branches:
       - main
     paths:
       - .github/workflows/playwright-tests.yml
+      - pnpm-monorepo/.dockerignore
       - pnpm-monorepo/.nvmrc
       - pnpm-monorepo/package.json
       - pnpm-monorepo/apps/app/**
@@ -24,6 +25,7 @@ on:
       - main
     paths:
       - .github/workflows/playwright-tests.yml
+      - pnpm-monorepo/.dockerignore
       - pnpm-monorepo/.nvmrc
       - pnpm-monorepo/package.json
       - pnpm-monorepo/apps/app/**
@@ -74,19 +76,15 @@ jobs:
       - name: pnpm audit guard
         run: pnpm audit
 
+      # The app runs from its image, thus the runner does not need its
+      # dependencies
       - name: Install dependencies
-        run: pnpm install --filter @sam-monorepo/app... --filter @sam-monorepo/playwright...
-        env:
-          # The app's postinstall runs `next typegen`, which loads src/env.ts;
-          # none of the runtime secrets exist here. The tests themselves run
-          # WITH validation — the stack provides substitute values.
-          SKIP_VALIDATION: "1"
+        run: pnpm install --filter @sam-monorepo/playwright...
 
       - name: Install Playwright browsers
         run: pnpm --filter @sam-monorepo/playwright exec playwright install --with-deps chromium
 
-      # The base images of the collab and relay Dockerfiles are Docker Hardened
-      # Images
+      # The base images of the Dockerfiles are Docker Hardened Images
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: dhi.io
@@ -94,8 +92,8 @@ jobs:
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
       # Spawns the whole stack itself: Postgres, Soketi, collab and relay
-      # containers via testcontainers (the runner's Docker daemon) plus a
-      # production build of the app per worker.
+      # containers via testcontainers (the runner's Docker daemon) plus an
+      # app container per worker.
       - name: Run tests
         run: pnpm --filter @sam-monorepo/playwright exec playwright test --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 

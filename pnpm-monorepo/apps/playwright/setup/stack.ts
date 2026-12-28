@@ -135,6 +135,22 @@ export const meilisearchMasterKey = "playwright-insecure-meilisearch-key";
 export const meilisearchIndexPrefix = (workerIndex: number) =>
   `worker_${workerIndex}`;
 
+/**
+ * The app container uses the network of the local machine. In the container,
+ * these host names resolve to the local machine. Thus the app reaches the
+ * services through internal addresses (host names without a dot) like on the
+ * server, but with the ports of the local machine.
+ */
+export enum InternalHost {
+  Soketi = "soketi",
+  Collab = "collab",
+  Relay = "relay",
+  Meilisearch = "meilisearch",
+}
+
+export const internalUrl = (host: InternalHost, port: number) =>
+  `http://${host}:${port}`;
+
 export const meilisearchUrl = (state: Pick<StackState, "meilisearchPort">) =>
   `http://127.0.0.1:${state.meilisearchPort}`;
 
@@ -143,7 +159,10 @@ export const meilisearchEnvironment = (
   workerIndex: number,
 ) =>
   ({
-    MEILISEARCH_URL: meilisearchUrl(state),
+    MEILISEARCH_URL: internalUrl(
+      InternalHost.Meilisearch,
+      state.meilisearchPort,
+    ),
     MEILISEARCH_SEARCH_KEY: meilisearchMasterKey,
     MEILISEARCH_INDEX_PREFIX: meilisearchIndexPrefix(workerIndex),
     // The language model is too large for the tests
@@ -151,6 +170,10 @@ export const meilisearchEnvironment = (
   }) as const;
 
 export const collabImageTag = `sam-collab-playwright:${checkoutId}`;
+
+export const appImageTag = `sam-app-playwright:${checkoutId}`;
+/** The only writable directory of the app container, like on the server */
+export const appCacheDirectory = "/monorepo/apps/app/.next/cache";
 
 export const collabJwtSecret = "playwright-insecure-collab-secret";
 export const collabPort = 5210;
@@ -187,11 +210,7 @@ export const soketiContainerEnvironment = {
   SOKETI_EVENT_MAX_SIZE_IN_KB: soketiMaximumEventPayloadKilobytes.toString(),
 } as const;
 
-/**
- * Pusher environment of the app. The empty values win over the developer
- * `.env` (see appDummyEnvironment), which points at the Soketi of the dev
- * stack.
- */
+/** Pusher environment of the app */
 export const soketiEnvironment = (soketiPort: number) =>
   ({
     PUSHER_CHANNELS_APP_ID: soketiAppId,
@@ -199,8 +218,7 @@ export const soketiEnvironment = (soketiPort: number) =>
     PUSHER_CHANNELS_APP_SECRET: soketiAppSecret,
     PUSHER_CHANNELS_HOST: "localhost",
     PUSHER_CHANNELS_PORT: soketiPort.toString(),
-    PUSHER_CHANNELS_SECURE_PORT: "",
-    PUSHER_CHANNELS_INTERNAL_URL: "",
+    PUSHER_CHANNELS_INTERNAL_URL: internalUrl(InternalHost.Soketi, soketiPort),
   }) as const;
 
 export const relayImageTag = `sam-relay-playwright:${checkoutId}`;
@@ -258,22 +276,11 @@ export const containerDatabaseUrl = (database: string) =>
  * RSI_BASE_URL points the organization logo scrape at a dead port: creating an
  * organization must never reach out to the real website from a test.
  *
- * The AWS variables of a developer's `.env` point at the production event bus,
- * and `next start` loads that file. An empty value here wins over the file
- * (Next never overrides a variable which the process already has), and the app
- * treats an empty value as unset, thus the EventBridge client stays off and no
- * test sends a notification event to production.
+ * The app container gets only the settings of the stack, thus the AWS
+ * variables of a developer's `.env` never reach it, and no test sends a
+ * notification event to production.
  */
 export const appDummyEnvironment = {
-  /**
-   * The zone of the production server (Vercel). Without it, the app takes
-   * the zone of the machine, and a bug that reads a time in the server zone
-   * shows only in CI.
-   */
-  TZ: "UTC",
-  AWS_ACCESS_KEY_ID: "",
-  AWS_SECRET_ACCESS_KEY: "",
-  AWS_EVENT_BUS_ARN: "",
   RSI_BASE_URL: "http://localhost:9",
   DISCORD_CLIENT_ID: "playwright-dummy",
   DISCORD_CLIENT_SECRET: "playwright-dummy",
