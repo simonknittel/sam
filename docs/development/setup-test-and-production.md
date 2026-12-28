@@ -22,12 +22,14 @@ Create a database for each environment. The server must have:
 
 1. Create the variables and secrets of the repository and the environments with their variables and secrets
 
-   | Environment             | Variables                                                                                                                         | Secrets                             |
-   | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
-   | (repository)            | `DOCKERHUB_USERNAME`                                                                                                              | `DOCKERHUB_TOKEN`                   |
-   | `terraform-test`        | `IAM_ROLE_ARN`, `TFVARS`                                                                                                          |                                     |
-   | `lambda-functions-test` | `IAM_ROLE_ARN`                                                                                                                    |                                     |
-   | `Production`            | `SOKETI_APP_ID`, `SOKETI_APP_KEY`, `SOKETI_HOST`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` (see [7. Set up Vercel](#7-set-up-vercel)) | `DATABASE_URL`, `SOKETI_APP_SECRET` |
+   | Environment             | Variables                                                                                                                         | Secrets                                                                   |
+   | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+   | (repository)            | `DOCKERHUB_USERNAME`                                                                                                              | `DOCKERHUB_TOKEN`                                                         |
+   | `terraform-test`        | `IAM_ROLE_ARN`, `TFVARS`                                                                                                          |                                                                           |
+   | `lambda-functions-test` | `IAM_ROLE_ARN`                                                                                                                    |                                                                           |
+   | `Production`            | `SOKETI_APP_ID`, `SOKETI_APP_KEY`, `SOKETI_HOST`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` (see [7. Set up Vercel](#7-set-up-vercel)) | `DATABASE_URL`, `SOKETI_APP_SECRET`, `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` |
+
+   Create `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` with `openssl rand -base64 32`. Do not change it: the IDs of the server actions depend on it, thus a new key makes the open tabs fail once after the next release. The image of the app contains the key, because the build writes it into its output.
 
 2. Enable "Allow GitHub Actions to create and approve pull requests" in Settings/Actions/General/Workflow permissions
 

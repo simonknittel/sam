@@ -7,11 +7,12 @@ There is a single branch (`main`). A push to `main` alone never deploys to produ
 
 ## Release workflow
 
-The [Release workflow](../../.github/workflows/release.yml) is the only procedure that deploys to production. First, it gives the release the next release number and creates the Git tag and the GitHub release `release-<number>` on the commit. The app shows the number and the short commit SHA in the footer of the dashboard. If this job fails, the workflow stops before it changes production. Then it runs three jobs in parallel:
+The [Release workflow](../../.github/workflows/release.yml) is the only procedure that deploys to production. First, it gives the release the next release number and creates the Git tag and the GitHub release `release-<number>` on the commit. The app shows the number and the short commit SHA in the footer of the dashboard. If this job fails, the workflow stops before it changes production. Then it runs four jobs in parallel:
 
 - Send the `deploying` event to the `releases` channel of Soketi
 - Deploy the Lambda functions to AWS
 - Deploy the app to Vercel (through `vercel deploy --prod`; Vercel builds the app on its infrastructure with the production environment variables)
+- Build the image of the app, and push it to ghcr.io with the tags `latest` and the commit SHA. ghcr.io keeps the 5 newest images.
 
 When the two deployments are complete, the workflow sends the `new` event to the `releases` channel of Soketi.
 
