@@ -122,7 +122,8 @@ export const env = createEnv({
     S3_ACCESS_KEY_ID: z.string(),
     S3_SECRET_ACCESS_KEY: z.string(),
     S3_BUCKET_NAME: z.string(),
-    UNLEASH_SERVER_API_URL: z.optional(z.url()),
+    /** See PUSHER_CHANNELS_INTERNAL_URL */
+    UNLEASH_SERVER_API_URL: z.optional(internalUrlSchema),
     UNLEASH_SERVER_API_TOKEN: z.optional(z.string()),
     /**
      * Only overridden by the Playwright stack, to pick up a toggled flag
@@ -144,7 +145,8 @@ export const env = createEnv({
     AWS_SECRET_ACCESS_KEY: z.optional(z.string()),
     /** AWS_PROFILE=sam-test terraform output event_bus_arn */
     AWS_EVENT_BUS_ARN: z.optional(z.string()),
-    OPENAI_BASE_URL: z.optional(z.url()),
+    /** See PUSHER_CHANNELS_INTERNAL_URL */
+    OPENAI_BASE_URL: z.optional(internalUrlSchema),
     OPENAI_API_KEY: z.optional(z.string()),
     OPENAI_EXTRA_API_KEY: z.optional(z.string()),
     ENABLE_INSTRUMENTATION: z.optional(z.string()),
