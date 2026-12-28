@@ -76,16 +76,6 @@ jobs:
           echo "number=$number" >> "$GITHUB_OUTPUT"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
 
-  preannounce:
-    name: Preannounce release
-    needs: [create_release]
-    permissions:
-      contents: read
-    uses: ./.github/workflows/soketi-release-event.yml
-    with:
-      event: deploying
-    secrets: inherit
-
   deploy_lambda_functions:
     name: Deploy Lambda functions
     needs: [create_release]
@@ -211,13 +201,3 @@ jobs:
           package-name: sam-app
           package-type: container
           min-versions-to-keep: 15
-
-  announce:
-    name: Announce release
-    needs: [deploy_lambda_functions, deploy_app]
-    permissions:
-      contents: read
-    uses: ./.github/workflows/soketi-release-event.yml
-    with:
-      event: new
-    secrets: inherit
