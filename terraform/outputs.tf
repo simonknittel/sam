@@ -15,3 +15,13 @@ output "secret_access_key_app_vercel" {
   value     = aws_iam_access_key.app_vercel.secret
   sensitive = true
 }
+
+output "access_key_app" {
+  value     = aws_iam_access_key.app.id
+  sensitive = true
+}
+
+output "secret_access_key_app" {
+  value     = aws_iam_access_key.app.secret
+  sensitive = true
+}
