@@ -73,15 +73,6 @@ const collectSpans = (requests) =>
     ),
   );
 
-const collectLogRecords = (requests) =>
-  requests.flatMap((request) =>
-    (request.resourceLogs ?? []).flatMap((resourceLog) =>
-      (resourceLog.scopeLogs ?? []).flatMap(
-        (scopeLog) => scopeLog.logRecords ?? [],
-      ),
-    ),
-  );
-
 const shorten = (identifier) =>
   identifier.slice(0, SHORTENED_IDENTIFIER_LENGTH) + "…";
 
@@ -147,18 +138,6 @@ const reportVerdict = (orphans) => {
   return 1;
 };
 
-const reportLogRecords = (logsPath) => {
-  const logRecords = collectLogRecords(readJsonLines(logsPath));
-  console.log(`\n${logRecords.length} log records`);
-
-  for (const logRecord of logRecords.slice(0, MAXIMUM_LISTED_ENTRIES))
-    console.log(
-      `  ${logRecord.severityText ?? "?"}  ${logRecord.body?.stringValue ?? ""}`,
-    );
-  if (logRecords.length > MAXIMUM_LISTED_ENTRIES)
-    console.log(`  … and ${logRecords.length - MAXIMUM_LISTED_ENTRIES} more`);
-};
-
 using temporaryDirectory = mkdtempDisposableSync(
   join(tmpdir(), "sam-telemetry-"),
 );
@@ -174,9 +153,6 @@ if (spans.length === 0) {
   process.exitCode = 1;
 } else {
   const orphans = reportSpans(spans);
-
-  const logsPath = copyFromContainer("logs.jsonl", temporaryDirectory.path);
-  if (logsPath) reportLogRecords(logsPath);
 
   process.exitCode = reportVerdict(orphans);
 }

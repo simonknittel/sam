@@ -435,8 +435,6 @@ configs:
       exporters:
         file/traces:
           path: /output/traces.jsonl
-        file/logs:
-          path: /output/logs.jsonl
         file/metrics:
           path: /output/metrics.jsonl
 
@@ -445,9 +443,6 @@ configs:
           traces:
             receivers: [otlp]
             exporters: [file/traces]
-          logs:
-            receivers: [otlp]
-            exporters: [file/logs]
           # Only the relay service sends metrics
           metrics:
             receivers: [otlp]
