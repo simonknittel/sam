@@ -4,12 +4,8 @@ import { AwsInstrumentation } from "@opentelemetry/instrumentation-aws-sdk";
 import { HttpInstrumentation } from "@opentelemetry/instrumentation-http";
 import { UndiciInstrumentation } from "@opentelemetry/instrumentation-undici";
 import { NodeSDK } from "@opentelemetry/sdk-node";
-import {
-  BatchSpanProcessor,
-  ParentBasedSampler,
-} from "@opentelemetry/sdk-trace-node";
+import { ParentBasedSampler } from "@opentelemetry/sdk-trace-node";
 import { PrismaInstrumentation } from "@prisma/instrumentation";
-import { FlushOnRootSpanEndProcessor } from "./modules/tracing/utils/FlushOnRootSpanEndProcessor";
 import { RequestSampler } from "./modules/tracing/utils/RequestSampler";
 
 // The SDK reports a rejected export and a full queue only through this
@@ -18,22 +14,7 @@ diag.setLogger(new DiagConsoleLogger(), DiagLogLevel.WARN);
 
 const sdk = new NodeSDK({
   serviceName: "sam",
-  // The span pipeline is explicit because of the flush wrapper. The SDK makes
-  // the log pipeline from the environment variables. Both send protobuf, and
-  // all exporters read the endpoint from OTEL_EXPORTER_OTLP_ENDPOINT.
-  spanProcessors: [
-    new FlushOnRootSpanEndProcessor(
-      // One request creates hundreds of spans, and a per-span export discards
-      // whichever span ends while 30 sends are already in flight.
-      new BatchSpanProcessor(
-        new OTLPTraceExporter(),
-        // Some spans of Next.js end after the root span, thus after the flush
-        // of the request. The default of 5 seconds keeps them on hold long
-        // enough for a freeze of the function to catch them.
-        { scheduledDelayMillis: 1000 },
-      ),
-    ),
-  ],
+  traceExporter: new OTLPTraceExporter(),
   // Without this option, the SDK makes an OTLP metrics pipeline from the
   // environment variables. That pipeline sends to `/v1/metrics` of the
   // configured endpoint, which the backend does not serve, thus each send
