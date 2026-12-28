@@ -6,8 +6,8 @@ import {
   type SamplingResult,
 } from "@opentelemetry/sdk-trace-node";
 
-/** Vercel requests this path to keep the function warm. */
-const PING_PATH = "/_vercel/ping";
+/** The health check of the container requests this path again and again. */
+const HEALTH_CHECK_PATH = "/api/health";
 
 /**
  * `RUNTIME_CONNECTION_TOKEN_PATH` of the `domain` package. This module loads
@@ -80,9 +80,9 @@ const isPollingRequest = (pathname: string) => {
 };
 
 /**
- * The decision for the root span of a request: no ping, 1 of 10 polling
- * requests of the Remote Control Program (by the trace id), and all other
- * requests. Only the root span of a request carries the path.
+ * The decision for the root span of a request: no health check, 1 of 10
+ * polling requests of the Remote Control Program (by the trace id), and all
+ * other requests. Only the root span of a request carries the path.
  */
 export class RequestSampler implements Sampler {
   readonly #pollingSampler = new TraceIdRatioBasedSampler(POLLING_TRACE_RATIO);
@@ -99,7 +99,7 @@ export class RequestSampler implements Sampler {
     const target = attributes["http.target"];
     const pathname = typeof target === "string" ? getPathname(target) : null;
 
-    if (pathname === PING_PATH)
+    if (pathname === HEALTH_CHECK_PATH)
       return { decision: SamplingDecision.NOT_RECORD };
     if (pathname !== null && isPollingRequest(pathname))
       return this.#pollingSampler.shouldSample(context, traceId);

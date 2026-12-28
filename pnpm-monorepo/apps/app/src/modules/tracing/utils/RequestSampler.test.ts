@@ -45,7 +45,7 @@ describe("RequestSampler", () => {
     }
   });
 
-  it("records each other request, and no ping", () => {
+  it("records each other request, and no health check", () => {
     for (const attributes of [
       // A batch with a different procedure
       {
@@ -58,6 +58,6 @@ describe("RequestSampler", () => {
     ])
       expect(countSampledRequests(attributes)).toBe(TRACE_IDS.length);
 
-    expect(countSampledRequests({ "http.target": "/_vercel/ping" })).toBe(0);
+    expect(countSampledRequests({ "http.target": "/api/health" })).toBe(0);
   });
 });
