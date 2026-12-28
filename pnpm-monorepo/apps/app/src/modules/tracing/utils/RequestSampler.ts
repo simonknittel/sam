@@ -5,7 +5,6 @@ import {
   type Sampler,
   type SamplingResult,
 } from "@opentelemetry/sdk-trace-node";
-import { ATTR_URL_PATH } from "@opentelemetry/semantic-conventions";
 
 /** Vercel requests this path to keep the function warm. */
 const PING_PATH = "/_vercel/ping";
@@ -95,10 +94,9 @@ export class RequestSampler implements Sampler {
     spanKind: SpanKind,
     attributes: Attributes,
   ): SamplingResult {
-    // The HTTP instrumentation uses the stable attribute; the tracer of
-    // Next.js, which makes its own root spans, still uses the legacy one with
-    // the query string.
-    const target = attributes[ATTR_URL_PATH] ?? attributes["http.target"];
+    // The tracer of Next.js makes the root span of a request. It uses the
+    // legacy attribute, with the query string.
+    const target = attributes["http.target"];
     const pathname = typeof target === "string" ? getPathname(target) : null;
 
     if (pathname === PING_PATH)

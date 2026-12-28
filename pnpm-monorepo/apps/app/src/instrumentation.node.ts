@@ -46,7 +46,11 @@ const sdk = new NodeSDK({
   // queries and its spans carry the SQL, thus the spans of the driver only
   // double the volume of each trace.
   instrumentations: [
-    new HttpInstrumentation(),
+    // Next.js makes the root span of each request. A span of this
+    // instrumentation for the incoming request becomes the parent of that root
+    // span, and Next.js writes to the parent after its end. The SDK then logs a
+    // warning for each request.
+    new HttpInstrumentation({ disableIncomingRequestInstrumentation: true }),
     new UndiciInstrumentation(),
     new AwsInstrumentation(),
     // The serialization of each result is approximately a fifth of the spans of the app, and it is not slow
