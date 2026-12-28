@@ -1,12 +1,6 @@
-import { logs } from "@opentelemetry/api-logs";
-import {
-  InMemoryLogRecordExporter,
-  LoggerProvider,
-  SimpleLogRecordProcessor,
-} from "@opentelemetry/sdk-logs";
+import { trace, TraceFlags } from "@opentelemetry/api";
 import {
   afterEach,
-  beforeEach,
   describe,
   expect,
   test,
@@ -15,14 +9,6 @@ import {
 } from "vitest";
 import { log } from ".";
 
-const deferredCallbacks = vi.hoisted((): (() => Promise<void>)[] => []);
-
-vi.mock("next/server", () => ({
-  after: (callback: () => Promise<void>) => {
-    deferredCallbacks.push(callback);
-  },
-}));
-
 vi.mock("@/env", () => ({
   env: {
     NODE_ENV: "production",
@@ -30,87 +16,56 @@ vi.mock("@/env", () => ({
   },
 }));
 
-const exporter = new InMemoryLogRecordExporter();
-
-logs.setGlobalLoggerProvider(
-  new LoggerProvider({
-    processors: [new SimpleLogRecordProcessor({ exporter })],
-  }),
-);
-
-const runDeferredCallbacks = async () => {
-  await Promise.all(deferredCallbacks.splice(0).map((callback) => callback()));
-};
-
 const getConsoleEntry = (consoleMethod: MockInstance<typeof console.error>) =>
   JSON.parse(consoleMethod.mock.calls[0][0] as string) as Record<
     string,
     unknown
   >;
 
-beforeEach(() => {
-  exporter.reset();
-});
-
 afterEach(() => {
-  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
 describe("log", () => {
-  test("serializes an error for the console and for OpenTelemetry", async () => {
+  test("writes an error as one JSON line", () => {
     const consoleError = vi.spyOn(console, "error").mockReturnValue();
 
     log.error("Failed to fetch roles", {
       error: new TypeError("Database not reachable"),
       reason: "Timeout",
     });
-    await runDeferredCallbacks();
 
-    const expectedError = {
-      name: "TypeError",
-      message: "Database not reachable",
-    };
-
-    const consoleEntry = getConsoleEntry(consoleError);
-    expect(consoleEntry).toMatchObject({
+    const entry = getConsoleEntry(consoleError);
+    expect(entry).toMatchObject({
       message: "Failed to fetch roles",
       level: "error",
-      error: expectedError,
+      host: "sam.example.com",
+      error: { name: "TypeError", message: "Database not reachable" },
       reason: "Timeout",
     });
-    expect(consoleEntry.error).toHaveProperty(
+    expect(entry.error).toHaveProperty(
       "stack",
       expect.stringContaining("TypeError: Database not reachable"),
     );
-
-    const [logRecord] = exporter.getFinishedLogRecords();
-    expect(logRecord.body).toBe("Failed to fetch roles");
-    expect(logRecord.attributes).toMatchObject({
-      error: expectedError,
-      reason: "Timeout",
-    });
-    expect(logRecord.attributes.error).toHaveProperty(
-      "stack",
-      expect.stringContaining("TypeError: Database not reachable"),
-    );
+    expect(entry).not.toHaveProperty("trace_id");
   });
 
-  test("takes the timestamp and the stack at the call, not in after()", async () => {
+  test("adds the ids of the active span", () => {
     const consoleInfo = vi.spyOn(console, "info").mockReturnValue();
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date("2026-10-03T10:00:00.000Z"));
-
-    const callerOfTheLog = () => {
-      log.info("Login attempt");
+    const spanContext = {
+      traceId: "0af7651916cd43dd8448eb211c80319c",
+      spanId: "b7ad6b7169203331",
+      traceFlags: TraceFlags.SAMPLED,
     };
-    callerOfTheLog();
+    vi.spyOn(trace, "getActiveSpan").mockReturnValue(
+      trace.wrapSpanContext(spanContext),
+    );
 
-    vi.setSystemTime(new Date("2026-10-03T10:00:05.000Z"));
-    await runDeferredCallbacks();
+    log.info("Login attempt");
 
-    const entry = getConsoleEntry(consoleInfo);
-    expect(entry.timestamp).toBe("2026-10-03T10:00:00.000Z");
-    expect(entry.stack).toContain("callerOfTheLog");
+    expect(getConsoleEntry(consoleInfo)).toMatchObject({
+      trace_id: spanContext.traceId,
+      span_id: spanContext.spanId,
+    });
   });
 });

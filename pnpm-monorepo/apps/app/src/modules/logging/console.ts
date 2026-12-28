@@ -1,5 +1,5 @@
 import { env } from "@/env";
-import { LogLevel, type LogOutput } from "./types";
+import { LogLevel, type LogEntry } from "./types";
 
 const getConsoleMethod = (level: LogLevel) => {
   switch (level) {
@@ -14,7 +14,7 @@ const getConsoleMethod = (level: LogLevel) => {
   }
 };
 
-export const logToConsole: LogOutput = (logEntry) => {
+export const logToConsole = (logEntry: LogEntry) => {
   const consoleMethod = getConsoleMethod(logEntry.level);
 
   consoleMethod(

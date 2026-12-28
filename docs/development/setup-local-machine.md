@@ -82,13 +82,15 @@ The app reads its feature flags from the `unleash` container. Keep the `UNLEASH_
 
 ### Tracing and logs (OpenTelemetry)
 
-When `ENABLE_INSTRUMENTATION` and the `OTEL_EXPORTER_OTLP_*` variables are set, the app sends spans and log records over OTLP. Locally, the `otel-collector` container writes them to `/output/traces.jsonl` and `/output/logs.jsonl`. To examine them, wait some seconds after the last request, and run:
+When `ENABLE_INSTRUMENTATION` and the `OTEL_EXPORTER_OTLP_*` variables are set, the app sends spans over OTLP. Locally, the `otel-collector` container writes them to `/output/traces.jsonl`. To examine them, wait some seconds after the last request, and run:
 
 ```sh
 node scripts/check-telemetry-export.mjs
 ```
 
-The script prints the spans of each trace and the log records. It fails when a span has a parent span that the collector did not receive (a problem of the export). `docker compose restart otel-collector` empties the files.
+The script prints the spans of each trace. It fails when a span has a parent span that the collector did not receive (a problem of the export). `docker compose restart otel-collector` empties the files.
+
+The app writes its log records to the output of the process: one JSON line for each record in production, an object in development. A record that the app writes in an active span has the fields `trace_id` and `span_id` of that span.
 
 The app records only 1 of 10 polling requests of the Remote Control Program (`RequestSampler.ts` in `apps/app/src/modules/tracing/utils/` has the list). The relay service records only 1 of 10 traces of the state uploads and of the state messages to the viewers (`apps/relay/src/traceSampler.ts`). All other requests and traces are complete.
 

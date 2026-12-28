@@ -21,6 +21,11 @@ const sdk = new NodeSDK({
   // fails with a 404. The app records no metrics of its own, and an empty
   // list registers no meter provider.
   metricReaders: [],
+  // Without this option, the SDK also makes an OTLP log pipeline from the
+  // environment variables. The app writes its log records only to the output
+  // of the process (`modules/logging`). With an empty list, the logger
+  // provider sends nothing.
+  logRecordProcessors: [],
   // Only the libraries that the app uses. The auto-instrumentations package
   // loads and hooks about 40 modules in each cold start. The driver of Prisma
   // (`pg`) stays without an instrumentation: Prisma instruments the same

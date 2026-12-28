@@ -1,13 +1,11 @@
 import { env } from "@/env";
-import { after } from "next/server";
+import { isSpanContextValid, trace } from "@opentelemetry/api";
 import { serializeError } from "serialize-error";
 import { logToConsole } from "./console";
-import { logToOTel } from "./otel";
-import { LogLevel, type LogEntry } from "./types";
+import { LogLevel } from "./types";
 
 /**
- * `JSON.stringify()` gives `{}` for an `Error`, and the OpenTelemetry SDK
- * drops an attribute that is an `Error`. Thus each argument that is an
+ * `JSON.stringify()` gives `{}` for an `Error`. Thus each argument that is an
  * `Error` becomes a plain object.
  */
 const serializeErrors = (args: Record<string, unknown>) =>
@@ -18,12 +16,17 @@ const serializeErrors = (args: Record<string, unknown>) =>
     ]),
   );
 
+const getTraceContext = () => {
+  const spanContext = trace.getActiveSpan()?.spanContext();
+  if (!spanContext || !isSpanContextValid(spanContext)) return {};
+
+  return { trace_id: spanContext.traceId, span_id: spanContext.spanId };
+};
+
 const createLogLevel =
   (level: LogLevel) =>
   (message: string, args: Record<string, unknown> = {}) => {
-    // In `after()`, the timestamp and the stack would show the time after the
-    // response and the deferred callback instead of the call.
-    const logEntry: LogEntry = {
+    logToConsole({
       ...serializeErrors(args),
       timestamp: new Date().toISOString(),
       level,
@@ -31,10 +34,7 @@ const createLogLevel =
       host: new URL(env.APP_BASE_URL).host,
       stack: new Error().stack,
       ...(env.COMMIT_SHA && { commitSha: env.COMMIT_SHA }),
-    };
-
-    after(async () => {
-      await Promise.all([logToConsole(logEntry), logToOTel(logEntry)]);
+      ...getTraceContext(),
     });
   };
 

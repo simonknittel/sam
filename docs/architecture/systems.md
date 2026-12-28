@@ -25,7 +25,7 @@ flowchart LR
     database[("<b>PostgreSQL</b><br/>all data of SAM")]
     meilisearch[("<b>Meilisearch</b><br/>search index")]
     unleash["<b>Unleash</b><br/>feature flags"]
-    alloy["<b>Alloy</b><br/>OpenTelemetry:<br/>logs, traces,<br/>metrics"]
+    alloy["<b>Alloy</b><br/>OpenTelemetry:<br/>traces, metrics"]
     soketi["<b>Soketi</b><br/>realtime messages<br/>to the browsers"]
   end
 
@@ -82,7 +82,7 @@ Mermaid selects the positions from the sequence of the lines. After a change, ma
 | PostgreSQL | The one source of all data, without the content of the uploaded files. The extension TimescaleDB stores the time series. | [Set up a PostgreSQL database](../development/setup-test-and-production.md#1-set-up-a-postgresql-database) |
 | Meilisearch | The index of the search: a copy of the content of the database, which a Lambda function updates. It does not know the permissions. | [Search](./search.md) |
 | Soketi | Sends realtime messages to the open browsers: new notifications, the live data of the Remote Control Program, and the notice about a new release. Each browser keeps a connection to it. | [Release workflow](../development/releasing.md#release-workflow) |
-| Alloy | Receives the telemetry and passes it on to the monitoring: the logs and the traces of the app, and the metrics and the traces of the relay service. The Lambda functions do not use it: their logs and traces are in CloudWatch and X-Ray of AWS. | [Tracing and logs](../development/setup-local-machine.md#tracing-and-logs-opentelemetry) |
+| Alloy | Receives the telemetry and passes it on to the monitoring: the traces of the app, and the metrics and the traces of the relay service. The app and the relay service write their logs to the output of the container. The Lambda functions do not use Alloy: their logs and traces are in CloudWatch and X-Ray of AWS. | [Tracing and logs](../development/setup-local-machine.md#tracing-and-logs-opentelemetry) |
 | Unleash | The feature flags, also the switches that turn off a feature in an emergency. The app and the relay service read them. | |
 
 ## Lambda functions

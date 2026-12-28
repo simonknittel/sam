@@ -12,8 +12,9 @@ export interface LogEntry {
   host: string;
   stack?: string;
   commitSha?: string;
+  /** The active span, with the names of the log data model of OpenTelemetry */
+  trace_id?: string;
+  span_id?: string;
   /** The other arguments of the log call, each `Error` serialized */
   [key: string]: unknown;
 }
-
-export type LogOutput = (logEntry: LogEntry) => void | Promise<void>;

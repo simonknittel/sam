@@ -148,10 +148,7 @@ export const env = createEnv({
     OPENAI_API_KEY: z.optional(z.string()),
     OPENAI_EXTRA_API_KEY: z.optional(z.string()),
     ENABLE_INSTRUMENTATION: z.optional(z.string()),
-    /**
-     * The spans and the log records go as protobuf over HTTP (see
-     * instrumentation.node.ts). The SDK reads this variable for the logs.
-     */
+    /** The spans go as protobuf over HTTP (see instrumentation.node.ts) */
     OTEL_EXPORTER_OTLP_PROTOCOL: z.optional(z.literal("http/protobuf")),
     OTEL_EXPORTER_OTLP_ENDPOINT: z.optional(z.string()),
     /** Pusher Channels (or any other Pusher Channels-compatible provider like Soketi) */

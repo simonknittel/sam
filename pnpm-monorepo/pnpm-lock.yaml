@@ -249,9 +249,6 @@ importers:
       '@opentelemetry/api':
         specifier: 1.9.1
         version: 1.9.1
-      '@opentelemetry/api-logs':
-        specifier: 0.223.2
-        version: 0.223.2
       '@opentelemetry/exporter-trace-otlp-proto':
         specifier: 0.223.2
         version: 0.223.2(@opentelemetry/api@1.9.1)
@@ -478,9 +475,6 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
     devDependencies:
-      '@opentelemetry/sdk-logs':
-        specifier: 0.223.2
-        version: 0.223.2(@opentelemetry/api@1.9.1)
       '@tailwindcss/postcss':
         specifier: 4.3.5
         version: 4.3.5
