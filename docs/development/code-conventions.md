@@ -11,6 +11,7 @@ Reuse the code of [`modules/common`](../../pnpm-monorepo/apps/app/src/modules/co
 - Write a server action with [`createUseCaseAction()`](../../pnpm-monorepo/apps/app/src/modules/application/createUseCaseAction.ts) when possible. It calls one use case, maps the typed errors, refreshes, and gives the success text or a redirect.
 - An action that needs more (for example a cookie, an app-only option or its own `catch`) uses [`createAuthenticatedAction()`](../../pnpm-monorepo/apps/app/src/modules/actions/utils/createAction.tsx).
 - A client component calls an action with `useAction()` or `runAction()` of [`modules/actions`](../../pnpm-monorepo/apps/app/src/modules/actions/utils).
+- An inline action (`"use server"` in the body of a component) must not use a variable of the component. Next.js sends the values of such variables to the browser and back, encrypted with a key that the build writes into the public image of the app.
 
 ## Immutable definitions
 
