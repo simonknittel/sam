@@ -1,15 +1,11 @@
-import * as z from "zod";
+import type { revokeOwnGrantInputSchema } from "@sam-monorepo/api-contract";
+import type * as z from "zod";
 import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
 import { NotFoundError } from "../errors.js";
 import { revokeGrant } from "../oauth/revokeGrant.js";
-import { idSchema } from "../pagination.js";
 import { withSpan } from "../withSpan.js";
 import { getOwnMcpGrantWhere } from "./ownMcpGrant.js";
-
-export const revokeOwnGrantInputSchema = z.object({
-  grant_id: idSchema,
-});
 
 /**
  * No check of `mcp;use`: a user who lost the permission can still remove the

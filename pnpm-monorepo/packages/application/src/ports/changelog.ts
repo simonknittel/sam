@@ -31,10 +31,7 @@ export type TrackedChangelogEntry = Pick<
   "key" | "date" | "title" | "kind" | "requiresAuth"
 >;
 
-/**
- * The changelog entries of the host. The entries are Markdown files that the
- * Next.js app bundles, thus only the app has them.
- */
+/** The entries of the package `changelog`, for a host that deploys with them */
 export interface ChangelogSource {
   readonly list: () => readonly ChangelogEntrySource[];
   /** Without the Markdown: the shell of the app reads it on each page */

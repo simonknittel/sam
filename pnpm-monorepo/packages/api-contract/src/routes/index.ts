@@ -15,6 +15,17 @@ export {
   type ApiRoute,
 } from "./apiRoute.js";
 export {
+  listOwnDesktopCompanionSignInsRoute,
+  revokeOwnDesktopCompanionSignInRoute,
+} from "./desktopCompanionSignInRoutes.js";
+export {
+  listOwnGrantsRoute,
+  renameOwnGrantRoute,
+  revokeOwnGrantRoute,
+  setOwnGrantAdminModeRoute,
+  setOwnGrantToolRoute,
+} from "./mcpGrantRoutes.js";
+export {
   createPenaltyEntryRoute,
   deletePenaltyEntryRoute,
   listPenaltyEntriesRoute,

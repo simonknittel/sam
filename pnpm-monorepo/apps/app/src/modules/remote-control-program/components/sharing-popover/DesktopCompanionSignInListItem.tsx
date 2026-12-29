@@ -9,7 +9,7 @@ import {
 import { ConfirmActionButton } from "@/modules/common/components/ConfirmActionButton";
 import { formatDate } from "@/modules/common/utils/formatDate";
 import { formatUserAgent } from "@/modules/common/utils/formatUserAgent";
-import type { DesktopCompanionSignIn } from "@sam-monorepo/application";
+import type { DesktopCompanionSignIn } from "@sam-monorepo/api-contract";
 import clsx from "clsx";
 import { FaRightFromBracket } from "react-icons/fa6";
 import { revokeDesktopCompanionSignIn } from "../../actions/revokeDesktopCompanionSignIn";

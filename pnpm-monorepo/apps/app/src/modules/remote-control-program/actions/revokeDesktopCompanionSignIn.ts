@@ -1,10 +1,8 @@
 "use server";
 
 import { ActionRefresh, createUseCaseAction } from "@/modules/application";
-import {
-  revokeOwnDesktopCompanionSignIn,
-  revokeOwnDesktopCompanionSignInInputSchema,
-} from "@sam-monorepo/application";
+import { revokeOwnDesktopCompanionSignInInputSchema } from "@sam-monorepo/api-contract";
+import { revokeOwnDesktopCompanionSignIn } from "@sam-monorepo/application";
 import { DESKTOP_COMPANION_SIGN_IN_ERROR_TEXTS } from "../utils/remoteControlProgramErrorTexts";
 
 /**

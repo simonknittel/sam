@@ -1,41 +1,17 @@
+import type { OwnDesktopCompanionSignIns } from "@sam-monorepo/api-contract";
 import type { Actor } from "../../actor.js";
 import type { ApplicationContext } from "../../context.js";
 import { getDesktopCompanionClientIds } from "../../oauth/desktopCompanionClient.js";
 import { GRANT_WITH_REFRESH_TOKEN_WHERE } from "../../oauth/grantWithRefreshToken.js";
 import { withSpan } from "../../withSpan.js";
 import { requireRemoteControlProgramCitizen } from "../access/remoteControlProgramPermissions.js";
-import {
-  OWN_RUNTIME_SELECT,
-  toOwnRuntime,
-  type OwnRuntime,
-} from "../runtimes/ownRuntime.js";
+import { OWN_RUNTIME_SELECT, toOwnRuntime } from "../runtimes/ownRuntime.js";
 
 /**
  * Each login of the program makes a new grant. This limit is far above the
  * number of machines of one person, and it keeps the list bounded.
  */
 const MAXIMUM_SIGN_INS = 100;
-
-/** An OAuth grant of the desktop companion */
-export interface DesktopCompanionSignIn {
-  readonly id: string;
-  /** The user agent of the browser of the consent: it tells the device */
-  readonly userAgent: string | null;
-  /** The time of the consent */
-  readonly createdAt: Date;
-  /**
-   * The runtimes that are online with a connection token of this sign-in
-   * (see `claimRuntimePresence()`), the most recent connections first. Empty
-   * while the desktop companion of this sign-in is offline.
-   * `RELAY_LIMITS.maximumRuntimesPerOwner` limits the list.
-   */
-  readonly onlineRuntimes: OwnRuntime[];
-}
-
-export interface OwnDesktopCompanionSignIns {
-  /** The newest first */
-  readonly signIns: DesktopCompanionSignIn[];
-}
 
 /**
  * The sign-ins of the desktop companion of the actor with their online

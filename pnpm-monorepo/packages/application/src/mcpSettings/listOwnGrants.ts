@@ -1,3 +1,4 @@
+import type { OwnGrant } from "@sam-monorepo/api-contract";
 import { SettingFamily } from "@sam-monorepo/domain";
 import type { Actor } from "../actor.js";
 import type { ApplicationContext } from "../context.js";
@@ -13,25 +14,6 @@ import { getOwnMcpGrantWhere } from "./ownMcpGrant.js";
  * clients that one person connects, and it keeps the list bounded.
  */
 const MAXIMUM_GRANTS = 100;
-
-export interface OwnGrant {
-  readonly id: string;
-  readonly clientId: string;
-  /**
-   * The only trusted identity of the client. The consent page shows the same
-   * value.
-   */
-  readonly clientHost: string;
-  readonly clientName: string;
-  readonly customName: string | null;
-  readonly redirectHost: string;
-  readonly userAgent: string | null;
-  readonly createdAt: Date;
-  readonly lastUsedAt: Date | null;
-  /** See `createGrantActor()` */
-  readonly adminModeEnabledAt: Date | null;
-  readonly disabledToolNames: string[];
-}
 
 /**
  * The grants of the MCP server. A grant has a refresh token from the

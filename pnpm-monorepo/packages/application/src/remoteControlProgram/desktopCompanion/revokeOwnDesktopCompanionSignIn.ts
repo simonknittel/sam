@@ -1,26 +1,16 @@
-import * as z from "zod";
+import type {
+  revokeOwnDesktopCompanionSignInInputSchema,
+  RevokeOwnDesktopCompanionSignInOutput,
+} from "@sam-monorepo/api-contract";
+import type * as z from "zod";
 import type { Actor } from "../../actor.js";
 import type { ApplicationContext } from "../../context.js";
 import { NotFoundError } from "../../errors.js";
 import { getDesktopCompanionClientIds } from "../../oauth/desktopCompanionClient.js";
 import { revokeGrant } from "../../oauth/revokeGrant.js";
-import { idSchema } from "../../pagination.js";
 import { withSpan } from "../../withSpan.js";
 import { RemoteControlProgramErrorMessage } from "../access/remoteControlProgramErrors.js";
 import { requireRemoteControlProgramCitizen } from "../access/remoteControlProgramPermissions.js";
-
-export const revokeOwnDesktopCompanionSignInInputSchema = z.object({
-  grant_id: idSchema,
-});
-
-export type RevokeOwnDesktopCompanionSignInInput = z.output<
-  typeof revokeOwnDesktopCompanionSignInInputSchema
->;
-
-export interface RevokeOwnDesktopCompanionSignInOutput {
-  /** False when the sign-in had ended already: nothing changed */
-  readonly isChanged: boolean;
-}
 
 /**
  * The sign-out of one desktop companion of the actor: the revocation of its
@@ -39,7 +29,7 @@ export interface RevokeOwnDesktopCompanionSignInOutput {
 export const revokeOwnDesktopCompanionSignIn = (
   context: ApplicationContext,
   actor: Actor,
-  input: RevokeOwnDesktopCompanionSignInInput,
+  input: z.infer<typeof revokeOwnDesktopCompanionSignInInputSchema>,
 ): Promise<RevokeOwnDesktopCompanionSignInOutput> =>
   withSpan(context, "revokeOwnDesktopCompanionSignIn", async () => {
     requireRemoteControlProgramCitizen(actor);

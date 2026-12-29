@@ -3,7 +3,7 @@
 import Tab from "@/modules/common/components/tabs/Tab";
 import TabPanel from "@/modules/common/components/tabs/TabPanel";
 import { TabsProvider } from "@/modules/common/components/tabs/TabsContext";
-import type { DesktopCompanionSignIn } from "@sam-monorepo/application";
+import type { DesktopCompanionSignIn } from "@sam-monorepo/api-contract";
 import type { ReactNode, RefObject } from "react";
 import { BrowserSettingsSection } from "./BrowserSettingsSection";
 import { DesktopCompanionSection } from "./DesktopCompanionSection";

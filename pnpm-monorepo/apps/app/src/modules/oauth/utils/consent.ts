@@ -1,8 +1,10 @@
 import { getApplicationContext } from "@/modules/application";
 import {
-  AuthorizationClientErrorReason,
   grantCustomNameSchema,
   mcpToolNameSchema,
+} from "@sam-monorepo/api-contract";
+import {
+  AuthorizationClientErrorReason,
   OAuthResource,
   type AuthorizationRequestValidation,
   type AuthorizationRequestValidationKind,
