@@ -1,8 +1,11 @@
 "use client";
 
+import { Button2, Button2Variant } from "@/modules/common/components/Button2";
+import { PopoverBaseUI } from "@/modules/common/components/PopoverBaseUI";
 import type { McpToolGroup } from "@sam-monorepo/api-contract";
 import clsx from "clsx";
 import { useOptimistic } from "react";
+import { FaInfoCircle } from "react-icons/fa";
 import { updateMcpToolGroupSetting } from "../actions/updateMcpToolGroupSetting";
 import { updateMcpToolSetting } from "../actions/updateMcpToolSetting";
 import { McpSwitch } from "./McpSwitch";
@@ -102,20 +105,24 @@ const McpToolRow = ({
     useOptimistic(isEnabled);
 
   return (
-    <li className="flex items-center gap-4 py-3">
-      <div
-        className={clsx("min-w-0 flex-1", { "opacity-50": !isGroupEnabled })}
-      >
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+    <li className="flex items-center gap-4 py-2">
+      <div className="flex min-w-0 flex-1 items-center gap-2">
+        <div className={clsx("min-w-0", { "opacity-50": !isGroupEnabled })}>
           <h4 className="font-bold">{tool.title}</h4>
           <code className="font-mono text-xs break-all text-neutral-500">
             {tool.name}
           </code>
         </div>
 
-        <p className="mt-1 max-w-prose text-sm text-neutral-500">
+        <PopoverBaseUI
+          title={`Beschreibung: ${tool.title}`}
+          triggerTitle={`Beschreibung: ${tool.title}`}
+          triggerRender={<Button2 variant={Button2Variant.IconOnly} />}
+          trigger={<FaInfoCircle />}
+          childrenClassName="max-w-80 text-sm"
+        >
           {tool.description}
-        </p>
+        </PopoverBaseUI>
       </div>
 
       <McpSwitch
