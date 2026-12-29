@@ -151,7 +151,7 @@ const getRelayAnswer = async (
   if (!canRequestGameAction(access, input.action_name))
     return toRelayAnswer(ActionResult.Refused, ActionResultReason.NoValidGrant);
 
-  // For example a preview deployment
+  // The host has no relay service
   const { relay } = context;
   if (relay === null)
     return toRelayAnswer(

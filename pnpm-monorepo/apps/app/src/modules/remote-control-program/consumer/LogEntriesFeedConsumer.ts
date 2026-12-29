@@ -87,8 +87,8 @@ export enum RelayFeedAvailability {
   /** The first answer of the app is missing */
   Checking = "checking",
   /**
-   * The app has no relay service, for example a preview deployment: the
-   * consumer shows only the own entries of the browser runtime
+   * The app has no relay service (`RELAY_URL` is not set): the consumer shows
+   * only the own entries of the browser runtime
    */
   NotConfigured = "not_configured",
   Available = "available",

@@ -28,7 +28,7 @@ export const NO_ENVIRONMENT_FOLDER_TEXT = `Im ausgewählten Ordner sind keine Lo
 export const RUNTIME_TAB_NOT_ANSWERING_TEXT =
   "Ein anderer SAM-Tab reagiert nicht mehr. Schließe alle anderen SAM-Tabs, damit es hier weitergeht.";
 
-/** The app has no relay service, for example a preview deployment */
+/** The app has no relay service (`RELAY_URL` is not set) */
 export const NO_RELAY_TEXT =
   "In dieser Umgebung gibt es kein Relay. Es wird nichts hochgeladen oder geteilt, und du siehst nur deine eigenen Einträge aus diesem Browser.";
 
