@@ -35,6 +35,9 @@ const getRedirectTarget = (redirectUri: string) => {
   return url.host || url.protocol;
 };
 
+const formatToolCount = (count: number) =>
+  count === 1 ? "1 Tool" : `${count.toString()} Tools`;
+
 const renderTool = ({ name, title, description }: ToolCatalogEntry) =>
   html`<li class="tool">
     <label>
@@ -51,9 +54,7 @@ const renderTool = ({ name, title, description }: ToolCatalogEntry) =>
       class="info"
       popovertarget="description_${name}"
       aria-label="Beschreibung: ${title}"
-    >
-      i
-    </button>
+    ></button>
     <div id="description_${name}" class="popover" popover>${description}</div>
   </li>`;
 
@@ -69,7 +70,7 @@ const renderGroup = ({ group, title, tools }: ToolCatalogGroup) =>
     />
     <details>
       <summary>
-        ${title} <span class="muted">(${tools.length.toString()})</span>
+        ${title} <span class="muted">${formatToolCount(tools.length)}</span>
       </summary>
       <ul class="tools">
         ${tools.map(renderTool)}
@@ -84,7 +85,7 @@ export const renderMcpConsent = (
   clientName: string,
   toolGroups: readonly ToolCatalogGroup[],
 ) =>
-  html`<label>
+  html`<label class="field">
       Name (optional)
       <input
         name="${ConsentField.CustomName}"
@@ -93,11 +94,11 @@ export const renderMcpConsent = (
         placeholder="${clientName}"
       />
     </label>
-    <div>
+    <div class="stack">
       <details>
         <summary>
           Tools
-          <span class="muted">(${countTools(toolGroups).toString()})</span>
+          <span class="muted">${formatToolCount(countTools(toolGroups))}</span>
         </summary>
         <div class="groups">${toolGroups.map(renderGroup)}</div>
       </details>
@@ -108,16 +109,16 @@ export const renderMcpConsent = (
       </p>
     </div>`;
 
-export const DESKTOP_COMPANION_CONSENT = html`<p>
-    Mit deiner Erlaubnis kann der Desktop Companion:
-  </p>
+export const DESKTOP_COMPANION_CONSENT = html`<div class="note">
+  <p>Mit deiner Erlaubnis kann der Desktop Companion:</p>
   <ul>
     <li>sich mit dem Remote Control Program verbinden</li>
     <li>Daten hochladen, die du im SAM Desktop Companion einschaltest</li>
   </ul>
   <p class="muted">
     Die Anmeldung kannst du jederzeit in SAM im Remote Control Program beenden.
-  </p>`;
+  </p>
+</div>`;
 
 export const renderConsentPage = ({
   action,
@@ -146,7 +147,7 @@ export const renderConsentPage = ({
           ${
             // The first button, because the Enter key in the name field uses it
             html`<button
-              class="button"
+              class="button allow"
               name="${ConsentField.Decision}"
               value="${ConsentDecision.Allow}"
             >
@@ -154,7 +155,7 @@ export const renderConsentPage = ({
             </button>`
           }
           <button
-            class="button secondary"
+            class="button secondary deny"
             name="${ConsentField.Decision}"
             value="${ConsentDecision.Deny}"
           >

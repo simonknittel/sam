@@ -19,6 +19,7 @@ import {
 } from "./cookies.js";
 import { createProvider } from "./createProvider.js";
 import type { DiscordLogin } from "./discordLogin.js";
+import { registerFontRoute } from "./fontRoute.js";
 import { HEALTH_PATH, registerHealthRoute } from "./healthRoute.js";
 import { registerInteractionRoutes } from "./interactionRoutes.js";
 import { AUTHORIZATION_PATH } from "./paths.js";
@@ -96,6 +97,7 @@ export const createServer = async ({
   });
 
   registerHealthRoute(server, isHealthy);
+  await registerFontRoute(server);
   registerInteractionRoutes(server, {
     context,
     provider,

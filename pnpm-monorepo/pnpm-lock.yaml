@@ -632,6 +632,9 @@ importers:
       '@fastify/otel':
         specifier: 0.21.4
         version: 0.21.4(@opentelemetry/api@1.9.1)
+      '@fontsource-variable/roboto-mono':
+        specifier: 5.3.1
+        version: 5.3.1
       '@opentelemetry/api':
         specifier: 1.9.1
         version: 1.9.1
@@ -1982,6 +1985,9 @@ packages:
 
   '@floating-ui/utils@0.2.12':
     resolution: {integrity: sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww==}
+
+  '@fontsource-variable/roboto-mono@5.3.1':
+    resolution: {integrity: sha512-i+PJzeOpP5jZz02xSLYSW/plI1G7AVal17ar4w4JIjVb7QupvZx4sU4UWThE+7JhvmVYlYfb25SJgKLyHuR7HA==}
 
   '@formatjs/fast-memoize@3.1.8':
     resolution: {integrity: sha512-Y9YFFfeBDkAWmLWD3LVNHbHlyELsP2lYRNoY6+QhtPh1/ujCiX5QYBzAqe0cWdkCxKVezHLt0qjWz1veEUV7UA==}
@@ -9344,6 +9350,8 @@ snapshots:
       tabbable: 6.5.3
 
   '@floating-ui/utils@0.2.12': {}
+
+  '@fontsource-variable/roboto-mono@5.3.1': {}
 
   '@formatjs/fast-memoize@3.1.8': {}
 
