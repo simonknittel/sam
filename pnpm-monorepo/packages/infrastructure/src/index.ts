@@ -88,3 +88,8 @@ export {
   type S3StorageOptions,
 } from "./storage/createS3Storage.js";
 export { createDiagLogger } from "./telemetry/createDiagLogger.js";
+export {
+  createUnleashFlags,
+  type UnleashFlags,
+  type UnleashFlagsOptions,
+} from "./unleash/createUnleashFlags.js";

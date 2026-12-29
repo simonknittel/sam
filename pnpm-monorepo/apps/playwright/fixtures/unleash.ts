@@ -1,18 +1,19 @@
 import { expect } from "@playwright/test";
+import type { KillSwitchUnleashFlag } from "@sam-monorepo/domain";
 import { readStackState, unleashAdminToken } from "../setup/stack";
 
 /**
  * Mirrors apps/app/src/modules/common/utils/UNLEASH_FLAG.ts, which this package
- * cannot import, and `RemoteControlProgramUnleashFlag` of the domain package.
- * Only the flags that the tests toggle are listed.
+ * cannot import. Only the flags that the tests toggle are listed. The kill
+ * switches are `KillSwitchUnleashFlag` of the domain package.
  */
 export enum UNLEASH_FLAG {
   EnableCareBearShooter = "EnableCareBearShooter",
   CrashLogAnalyzer = "CrashLogAnalyzer",
-  DisableMcpServer = "DisableMcpServer",
-  DisableRemoteControlProgram = "DisableRemoteControlProgram",
   EnableDesktopCompanionDownload = "EnableDesktopCompanionDownload",
 }
+
+type FlagName = UNLEASH_FLAG | KillSwitchUnleashFlag;
 
 /**
  * The stack runs the app with a one second flag cache
@@ -80,10 +81,10 @@ const describeScope = (scope: FlagScope) =>
 const unleashUrl = (path: string) =>
   new URL(path, `http://localhost:${readStackState().unleashPort}`);
 
-const environmentPath = (flagName: UNLEASH_FLAG) =>
+const environmentPath = (flagName: FlagName) =>
   `${FEATURES_PATH}/${flagName}/environments/${FLAG_ENVIRONMENT}`;
 
-const createFlag = async (flagName: UNLEASH_FLAG) => {
+const createFlag = async (flagName: FlagName) => {
   const response = await fetch(unleashUrl(FEATURES_PATH), {
     method: "POST",
     headers: ADMIN_HEADERS,
@@ -94,7 +95,7 @@ const createFlag = async (flagName: UNLEASH_FLAG) => {
     throw new Error(`Creating the flag ${flagName} failed: ${response.status}`);
 };
 
-const setEnvironment = async (flagName: UNLEASH_FLAG, enabled: boolean) => {
+const setEnvironment = async (flagName: FlagName, enabled: boolean) => {
   const response = await fetch(
     unleashUrl(`${environmentPath(flagName)}/${enabled ? "on" : "off"}`),
     {
@@ -119,7 +120,7 @@ const isStrategy = (
   "title" in value &&
   (typeof value.title === "string" || value.title === null);
 
-const findStrategyId = async (flagName: UNLEASH_FLAG, title: string) => {
+const findStrategyId = async (flagName: FlagName, title: string) => {
   const response = await fetch(
     unleashUrl(`${environmentPath(flagName)}/strategies`),
     {
@@ -148,7 +149,7 @@ const findStrategyId = async (flagName: UNLEASH_FLAG, title: string) => {
  * that can occur while a different test turns on the flag for its own scope.
  */
 const setScopeStrategy = async (
-  flagName: UNLEASH_FLAG,
+  flagName: FlagName,
   enabled: boolean,
   scope: FlagScope,
 ) => {
@@ -190,7 +191,7 @@ const setScopeStrategy = async (
  * callers have to poll for the propagation.
  */
 export const setUnleashFlag = async (
-  flagName: UNLEASH_FLAG,
+  flagName: FlagName,
   enabled: boolean,
   scope?: FlagScope,
 ) => {

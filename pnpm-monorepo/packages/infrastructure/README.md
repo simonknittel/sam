@@ -28,6 +28,7 @@ This package holds the shared implementations of the ports of the use cases. The
 | `createMeilisearchSearchIndex`                                   | `searchIndex`                                                                                                                             |
 | `createMeilisearchClient`                                        | none: the HTTP client of the two adapters, with a timeout                                                                                 |
 | `createJsonLogger`                                               | `log`: JSON lines on the standard output, for the API service and the relay service                                                       |
+| `createUnleashFlags`                                             | none: the Unleash flags in memory, for the kill switches of a host without the Next.js app                                                |
 | `createDiagLogger`                                               | none: writes the reports of the OpenTelemetry SDK with the logger                                                                         |
 | `isDatabaseAvailable`                                            | none: the database query of a health check                                                                                                |
 | `exitOnUnhandledErrors`, `readEnvironmentOrExit`, `stopOnSignal` | none: the start and the controlled stop of the API service and of the relay service                                                       |

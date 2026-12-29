@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import type { PrismaClient } from "@sam-monorepo/database/client";
+import { KillSwitchUnleashFlag } from "@sam-monorepo/domain";
 import { expectAuditEvents } from "../fixtures/audit";
 import { CIMD_CLIENT_NAME } from "../fixtures/cimd-server";
 import {
@@ -27,11 +28,7 @@ import {
   type AuthorizationRequest,
 } from "../fixtures/oauth";
 import { expect, test } from "../fixtures/test";
-import {
-  expectFlagPropagation,
-  setUnleashFlag,
-  UNLEASH_FLAG,
-} from "../fixtures/unleash";
+import { expectFlagPropagation, setUnleashFlag } from "../fixtures/unleash";
 
 const ACCESS_TOKEN_LIFETIME_IN_SECONDS = 60 * 60;
 
@@ -598,7 +595,11 @@ test.describe("the OAuth server and the MCP endpoint", () => {
     await expectFlagPropagation.poll(readAvailability).toEqual(available);
 
     try {
-      await setUnleashFlag(UNLEASH_FLAG.DisableMcpServer, true, stackFlagScope);
+      await setUnleashFlag(
+        KillSwitchUnleashFlag.DisableMcpServer,
+        true,
+        stackFlagScope,
+      );
       await expectFlagPropagation.poll(readAvailability).toEqual({
         mcpEndpoint: 503,
         tokenEndpoint: 503,
@@ -607,7 +608,7 @@ test.describe("the OAuth server and the MCP endpoint", () => {
       });
     } finally {
       await setUnleashFlag(
-        UNLEASH_FLAG.DisableMcpServer,
+        KillSwitchUnleashFlag.DisableMcpServer,
         false,
         stackFlagScope,
       );

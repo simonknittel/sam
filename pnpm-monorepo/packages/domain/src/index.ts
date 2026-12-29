@@ -263,6 +263,7 @@ export * from "./gameTelemetryInspector/fieldHistoryRange.js";
 export { HIGH_VOLUME_AUDIT_EVENT_TYPES } from "./highVolumeAuditEventTypes.js";
 export { MAX_HUMAN_RESOURCES_ROLES } from "./iam/humanResourcesRoles.js";
 export { isAllowedWebPushEndpointUrl } from "./isAllowedWebPushEndpointUrl.js";
+export * from "./killSwitches/killSwitchUnleashFlag.js";
 export * from "./logAnalyzer/logAnalyzerEntries.js";
 export * from "./logAnalyzer/logAnalyzerWindow.js";
 export * from "./manualNotifications/index.js";

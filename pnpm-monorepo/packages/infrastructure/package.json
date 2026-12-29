@@ -28,6 +28,7 @@
     "@sam-monorepo/domain": "workspace:*",
     "jose": "6.3.1",
     "pusher": "5.3.4",
+    "unleash-client": "6.12.2",
     "zod": "4.6.7"
   },
   "devDependencies": {
